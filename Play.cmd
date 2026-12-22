@@ -1,0 +1,17 @@
+@echo off
+setlocal
+cd /d "%~dp0"
+set "game=microvoxel"
+if /I "%~1"=="traditional_3d" set "game=traditional_3d"
+if not exist "build\%game%.exe" goto build
+if exist "build\woodland.spv" goto play
+:build
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0Build.ps1"
+if errorlevel 1 goto failed
+:play
+"build\%game%.exe"
+if not errorlevel 1 exit /b 0
+:failed
+echo Could not build or run the clearing. See the message above.
+pause
+exit /b 1

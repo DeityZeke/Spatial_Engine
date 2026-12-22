@@ -16,5 +16,6 @@ Read the [documentation map](README.md#3-documentation-map) and the relevant sec
 2. Implement incrementally. Check correctness and failure handling, then profile the complete workload. Prefer the simplest candidate meeting the service and scaling goals. Challenge proposals when measurements warrant it.
 3. Keep [hypotheses](docs/research/README.md), [run artifacts](benchmarks/results/README.md) and [decisions](docs/Architecture_Decisions.md) separate. Preserve IDs and history. Record untested assumptions and limitations.
 4. Update the companion that owns a changed contract and link related documents to it. Flag conflicts with the master for deliberate revision. Never silently weaken its guarantees.
+5. Open, play and visually inspect playable or visual changes before handing them back. Exercise shared scenarios in both games. Fix obvious issues and repeat the affected checks. Record meaningful progress, limitations and owner guidance in [project memory](PROJECT_MEMORY/README.md).
 
 The optional sibling directory named `Spatial Engine` (space) is **read-only**. Do not run tools there that write files. Adapt useful snippets locally if appropriate, verify them here and keep builds, tests, assets and documentation independent of that checkout.

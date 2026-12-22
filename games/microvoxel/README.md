@@ -1,6 +1,8 @@
 # Microvoxel game
 
-Planned consumer of Spatial Engine. The goal is a destructible sandbox with trillions of logically addressable cells at the [minimum grid scale](../../docs/Spatial_Addressing_and_Query_Contracts.md#2-aligned-grid-ownership).
+[Play the grid clearing](Play.cmd) · [Controls and limits](../clearing/README.md)
+
+This consumer uses compact grid-aligned solids for the cabin and props with an experimental 7.8125 mm placement pitch. The long-term goal is a destructible sandbox with trillions of logically addressable cells at the [minimum grid scale](../../docs/Spatial_Addressing_and_Query_Contracts.md#2-aligned-grid-ownership). The playable scene has no destruction system yet.
 
 After reviewing the [workshop yard](../../examples/voxel_scale/index.html), the owner favours nominal **8 mm** for a visible voxel look and **4 mm** for a smoother finish. Compare selective slants, crisp creases and finer local detail if the cost is justified. The owner has left the resolution open. See [voxel asset research](../../docs/research/Voxel_Assets_and_Damage.md) for the candidate approaches.
 

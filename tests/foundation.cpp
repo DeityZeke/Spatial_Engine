@@ -1,0 +1,108 @@
+#include "spatial.hpp"
+#include "exchange.hpp"
+#include <iostream>
+#include <limits>
+using namespace spatial;
+#define CHECK(expr)                                                                                        \
+    do {                                                                                                   \
+        if (!(expr))                                                                                       \
+            throw std::runtime_error(#expr);                                                               \
+    } while (0)
+template <class Error, class Fn> void rejects(Fn fn) {
+    try {
+        fn();
+    } catch (const Error &) {
+        return;
+    }
+    throw std::runtime_error("expected rejection");
+}
+void compact() {
+    GridBox full{{0, 0, 0}, {10240, 10240, 10240}}, hole{{5120, 5120, 5120}, {5121, 5121, 5121}};
+    auto slices = full.subtract(hole);
+    std::uint64_t remaining = 0;
+    for (auto s : slices)
+        remaining += s.count();
+    CHECK(slices.size() == 6 && remaining == 1073741823999ull);
+    CHECK(full.count() == 1073741824000ull);
+    CHECK(full.subtract(full).empty());
+    rejects<std::overflow_error>([] { GridBox{{0, 0, 0}, {limit, limit, limit}}.count(); });
+    // Independent explicit oracle for overlapping, interior and disjoint cuts.
+    GridBox small{{-2, -2, -2}, {3, 3, 3}};
+    for (int x = -4; x <= 4; x++)
+        for (int y = -4; y <= 4; y++)
+            for (int z = -4; z <= 4; z++) {
+                auto slabs = small.subtract({{x, y, z}, {x + 2, y + 2, z + 2}});
+                for (int i = -2; i <= 2; i++)
+                    for (int j = -2; j <= 2; j++)
+                        for (int k = -2; k <= 2; k++) {
+                            int seen = 0;
+                            Vec p = Vec{i + .5, j + .5, k + .5} * pitch;
+                            for (auto slab : slabs)
+                                seen += slab.bounds().contains(p);
+                            CHECK(seen ==
+                                  !(i >= x && i < x + 2 && j >= y && j < y + 2 && k >= z && k < z + 2));
+                        }
+            }
+}
+void opening(int kind, Vec shift) {
+    auto frame = [&](bool open, bool narrow) {
+        Scene s;
+        auto add = [&](Vec a, Vec b, unsigned id) {
+            auto emit = (kind == 1 || (kind == 2 && id == 2)) ? meshBox : gridBox;
+            emit(s, {a + shift, b + shift}, id, 0);
+        };
+        add({-1, 0, 2}, {-.25, 2, 2.0625}, 1);
+        add({.25 - (narrow ? pitch : 0), 0, 2}, {1, 2, 2.0625}, 1);
+        add({-.25, 0, 2}, {.25, .75, 2.0625}, 1);
+        add({-.25, 1.25, 2}, {.25, 2, 2.0625}, 1);
+        double dx = open ? 1 : 0;
+        add({dx - .25, .75, 1.875}, {dx + .25, 1.25, 1.9375}, 2);
+        add({-1, 0, 4}, {1, 2, 4.0625}, 3);
+        return s;
+    };
+    auto read = [&](const Scene &s, double x, unsigned id, double z, bool complete = true) {
+        auto r = s.first(Vec{x, 1, 0} + shift, {0, 0, 2}, 5);
+        CHECK(r.complete == complete && r.closestKnown && r.closestKnown->id == id &&
+              r.closestKnown->metres == z);
+    };
+    auto closed = frame(false, false), current = frame(true, false);
+    read(closed, 0, 2, 1.875);
+    read(current, 0, 3, 4);
+    read(closed, -.5, 1, 2);
+    read(current, -.5, 1, 2);
+    read(current, .25 - pitch / 2, 3, 4);
+    current.unavailable.push_back({Vec{-1, 0, 2.5} + shift, Vec{1, 2, 3} + shift});
+    read(current, 0, 3, 4, false);
+    read(current, -.5, 1, 2);
+    current = frame(true, true);
+    read(current, .25 - pitch / 2, 1, 2);
+    current = frame(false, false);
+    read(current, 0, 2, 1.875);
+    read(closed, 0, 2, 1.875);
+}
+int main() {
+    CHECK(index(-pitch) == -1 && index(-.00001) == -1 && index(0) == 0 && index(pitch) == 1);
+    CHECK(index(-limit * pitch) == -limit);
+    rejects<std::out_of_range>([] { index(limit * pitch); });
+    rejects<std::out_of_range>([] { index(std::numeric_limits<double>::quiet_NaN()); });
+    rejects<std::invalid_argument>([] { Scene{}.first({}, {}, 1); });
+    Scene ties;
+    gridBox(ties, {{0, 0, 0}, {1, 1, 1}}, 9, 0);
+    gridBox(ties, {{0, 0, 0}, {1, 1, 1}}, 4, 0);
+    CHECK(ties.first({0, .5, -1}, {0, 0, 1}, 1).closestKnown.value().id == 4);
+    CHECK(!ties.first({1, .5, -1}, {0, 0, 1}, 1).closestKnown);
+    CHECK(ties.first({.5, .5, .5}, {-1, 0, 0}, 2).closestKnown.value().metres == .5);
+    Scene missing;
+    missing.unavailable.push_back({{0, 0, 0}, {1, 1, 1}});
+    auto partial = missing.first({.5, .5, -1}, {0, 0, 1}, 5);
+    CHECK(!partial.complete && !partial.closestKnown);
+    rejects<std::invalid_argument>([&] { gridBox(ties, {{0, 0, 0}, {.01, 1, 1}}, 1, 0); });
+    compact();
+    for (int kind = 0; kind < 3; kind++) {
+        opening(kind, {});
+        opening(kind, {-32, -12, -48});
+    }
+    CHECK(std::abs(heatTransfer(80, 20, 100, 100, 10, 1) - 3000 * (1 - std::exp(-.2))) < 1e-9);
+    CHECK(std::abs(rain(0, .05, 1, .01 / 3600, 7200).stored - .02) < 1e-12);
+    std::cout << "Grid, dense oracle, compact cut, three opening variants and numerical controls passed\n";
+}

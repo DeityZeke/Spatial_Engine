@@ -1,0 +1,425 @@
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <windowsx.h>
+#include "clearing.hpp"
+#include "preview.hpp"
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <cstdio>
+#include <cstring>
+#include <iostream>
+#include <thread>
+
+namespace clearing {
+using preview::Vulkan;
+constexpr int width = Vulkan::width, height = Vulkan::height;
+namespace {
+struct Game {
+    Style style;
+    World world;
+    Walker player;
+    Frame frame;
+    bool dirty = true, show = true, dragging = false, paused = false, capture = false;
+    bool keys[256]{};
+    POINT last{};
+    int waterLevel = -1;
+    unsigned target() const {
+        auto r = frame.geometry.first(player.eye, player.forward(), 3.8);
+        return r.complete && r.closestKnown ? r.closestKnown->id : 0;
+    }
+    void key(int k) {
+        if (k == 'E') {
+            switch (target()) {
+            case door:
+                k = 'O';
+                break;
+            case window:
+                k = 'V';
+                break;
+            case hearth:
+                k = 'F';
+                break;
+            case flue:
+                k = 'C';
+                break;
+            case lantern:
+                k = 'L';
+                break;
+            }
+        }
+        switch (k) {
+        case 'O':
+            if (world.opened && std::abs(player.eye.z) < .45 && std::abs(player.eye.x) < 1)
+                return;
+            world.apply(Action::door);
+            dirty = true;
+            break;
+        case 'V':
+            world.apply(Action::window);
+            dirty = true;
+            break;
+        case 'F':
+            world.apply(Action::fire);
+            dirty = true;
+            break;
+        case 'C':
+            world.apply(Action::flue);
+            dirty = true;
+            break;
+        case 'L':
+            world.apply(Action::lamp);
+            dirty = true;
+            break;
+        case 'R':
+            world.apply(Action::rain);
+            break;
+        case 'G':
+            world.apply(Action::wind);
+            break;
+        case 'N':
+            world.apply(Action::daylight);
+            break;
+        case 'H':
+            show = !show;
+            break;
+        case 'P':
+            paused = !paused;
+            break;
+        case VK_HOME:
+            player = Walker{};
+            break;
+        case VK_F12:
+            capture = true;
+            break;
+        }
+    }
+    void update(Vulkan &renderer) {
+        int level = int(world.water * 4000);
+        if (dirty || level != waterLevel) {
+            frame = build(style, world);
+            renderer.upload(frame.geometry);
+            dirty = false;
+            waterLevel = level;
+        }
+    }
+    void tick() {
+        player.yaw += (keys[VK_RIGHT] - keys[VK_LEFT]) * World::step * 1.6;
+        player.pitch =
+            std::clamp(player.pitch + (keys[VK_UP] - keys[VK_DOWN]) * World::step * 1.2, -1.48, 1.48);
+        player.walk(frame, keys['W'] - keys['S'], keys['D'] - keys['A'], World::step);
+        if (!paused)
+            world.tick();
+    }
+};
+LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
+    auto game = reinterpret_cast<Game *>(GetWindowLongPtr(win, GWLP_USERDATA));
+    if (!game)
+        return DefWindowProc(win, msg, w, l);
+    switch (msg) {
+    case WM_KEYDOWN:
+        if (w == VK_ESCAPE)
+            PostQuitMessage(0);
+        else if (w < 256) {
+            if (!game->keys[w])
+                game->key(int(w));
+            game->keys[w] = true;
+        }
+        return 0;
+    case WM_KEYUP:
+        if (w < 256)
+            game->keys[w] = false;
+        return 0;
+    case WM_KILLFOCUS:
+        std::fill_n(game->keys, 256, false);
+        game->dragging = false;
+        return 0;
+    case WM_LBUTTONDOWN:
+        game->dragging = true;
+        game->last = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+        SetCapture(win);
+        return 0;
+    case WM_MOUSEMOVE:
+        if (game->dragging) {
+            POINT p{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+            game->player.yaw += (p.x - game->last.x) * .004;
+            game->player.pitch = std::clamp(game->player.pitch - (p.y - game->last.y) * .004, -1.48, 1.48);
+            game->last = p;
+        }
+        return 0;
+    case WM_LBUTTONUP:
+        game->dragging = false;
+        ReleaseCapture();
+        return 0;
+    case WM_CAPTURECHANGED:
+        game->dragging = false;
+        return 0;
+    case WM_CLOSE:
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProc(win, msg, w, l);
+}
+struct Display {
+    HWND win{};
+    HDC dc = CreateCompatibleDC(nullptr);
+    HBITMAP image{};
+    void *data{};
+    HFONT font = CreateFontA(-16, 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY,
+                             0, "Segoe UI");
+    Display(Game &g, bool hidden) {
+        WNDCLASSA wc{};
+        wc.lpfnWndProc = process;
+        wc.lpszClassName = "SpatialClearing";
+        wc.hInstance = GetModuleHandle(nullptr);
+        wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+        RegisterClassA(&wc);
+        RECT area{0, 0, 1280, 720};
+        AdjustWindowRect(&area, WS_OVERLAPPEDWINDOW, FALSE);
+        win = CreateWindowA(wc.lpszClassName,
+                            g.style == Style::grid ? "Woodland  /  Microvoxel"
+                                                   : "Woodland  /  Traditional 3D",
+                            WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, area.right - area.left,
+                            area.bottom - area.top, nullptr, nullptr, wc.hInstance, nullptr);
+        if (!win)
+            throw std::runtime_error("Could not open window");
+        SetWindowLongPtr(win, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&g));
+        BITMAPINFO info{};
+        info.bmiHeader = {sizeof(BITMAPINFOHEADER), width, -height, 1, 32, BI_RGB};
+        image = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &data, nullptr, 0);
+        if (!image)
+            throw std::runtime_error("Could not allocate presentation surface");
+        SelectObject(dc, image);
+        SelectObject(dc, font);
+        SetBkMode(dc, TRANSPARENT);
+        if (!hidden)
+            ShowWindow(win, SW_SHOW);
+    }
+    ~Display() {
+        DestroyWindow(win);
+        DeleteDC(dc);
+        DeleteObject(image);
+        DeleteObject(font);
+    }
+    void caption(int x, int y, const char *s, COLORREF color) {
+        SIZE size{};
+        int n = int(std::strlen(s));
+        GetTextExtentPoint32A(dc, s, n, &size);
+        RECT box{x, y, x + size.cx + 20, y + 28};
+        auto bg = CreateSolidBrush(RGB(18, 31, 32));
+        FillRect(dc, &box, bg);
+        DeleteObject(bg);
+        SetTextColor(dc, color);
+        TextOutA(dc, x + 10, y + 3, s, n);
+    }
+    void draw(Game &g, Vulkan &renderer) {
+        g.update(renderer);
+        auto &w = g.world;
+        Vec f = g.player.forward(), e = g.player.eye;
+        preview::Camera camera{{float(e.x), float(e.y), float(e.z)},
+                               float(w.seconds),
+                               {float(f.x), float(f.y), float(f.z)},
+                               float(w.day),
+                               float(w.smoke),
+                               float(w.windy),
+                               float(w.raining),
+                               float(w.burning && w.damper && w.flow > .04),
+                               {1.1f, 1.6f, -.5f},
+                               float(w.lit),
+                               {0, .86f, 3.79f},
+                               float(w.burning)};
+        auto pixels = renderer.draw(camera);
+        GdiFlush();
+        std::memcpy(data, pixels.data(), pixels.size_bytes());
+        if (g.show) {
+            char line[256];
+            constexpr auto bright = RGB(247, 245, 226), mint = RGB(153, 234, 203);
+            std::snprintf(line, sizeof(line), "%s   /   %s    %s    %s    |    Bucket %.2f / 12 L",
+                          g.style == Style::grid ? "GRID" : "MESH", w.day ? "Day" : "Night",
+                          w.windy ? "Wind" : "Calm", w.raining ? "Rain" : "Dry", 1000 * w.water);
+            caption(14, 14, line, mint);
+            std::snprintf(line, sizeof(line), "Cabin %.1f C    Air %.2f m3/s    Smoke %.2f    |    %s   %s",
+                          w.degrees, w.flow, w.smoke, w.damper ? "Flue open" : "Flue blocked",
+                          g.paused            ? "PAUSED"
+                          : g.player.inside() ? "Inside"
+                                              : "Outside");
+            caption(14, 46, line, bright);
+            caption(14, 504,
+                    "WASD  Move     Drag / arrows  Look     O  Door     V  Window     F  Fire     C  Flue  "
+                    "   L  Lantern",
+                    bright);
+            caption(14, 536,
+                    "R  Rain     G  Wind     N  Day / night     P  Pause time     Home  Return     H  Hide "
+                    "    Esc  Exit",
+                    mint);
+            const char *actions[] = {
+                "",        "", "E   Door", "E   Window", "E   Fireplace", "E   Lantern", "Rain collector",
+                "E   Flue"};
+            unsigned t = g.target();
+            if (t >= door && t <= flue)
+                caption(452, 345, actions[t], bright);
+            else if (t == 0 && !w.opened && e.z < -4 && f.z > .5 &&
+                     std::abs(e.x - e.z * f.x / f.z) < .8)
+                caption(14, 470, "Walk forward and press E at the door", bright);
+            SetTextColor(dc, bright);
+            TextOutA(dc, 506, 277, "+", 1);
+        }
+        RECT rect{};
+        GetClientRect(win, &rect);
+        auto screen = GetDC(win);
+        int x = rect.right, y = rect.bottom;
+        int a = std::min(x, y * 16 / 9), b = a * 9 / 16;
+        if (x > a || y > b)
+            FillRect(screen, &rect, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+        StretchBlt(screen, (x - a) / 2, (y - b) / 2, a, b, dc, 0, 0, width, height, SRCCOPY);
+        ReleaseDC(win, screen);
+    }
+    void save(const std::filesystem::path &name) {
+        GdiFlush();
+        std::ofstream stream(name, std::ios::binary);
+        stream.exceptions(std::ios::badbit | std::ios::failbit);
+        stream << "P6\n" << width << " " << height << "\n255\n";
+        auto p = static_cast<unsigned char *>(data);
+        for (int i = 0; i < width * height; ++i, p += 4) {
+            stream.put(p[2]);
+            stream.put(p[1]);
+            stream.put(p[0]);
+        }
+    }
+};
+
+// Play the same inputs as the interactive host and capture the composed window surface.
+void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::path &root) {
+    std::filesystem::create_directories(root);
+    auto check = [](bool ok, const char *message) {
+        if (!ok)
+            throw std::runtime_error(message);
+    };
+    auto view = [&](const char *name) {
+        display.draw(g, renderer);
+        display.save(root / (std::string(name) + ".ppm"));
+        std::cout << name << " " << g.player.eye.x << " " << g.player.eye.z << " target " << g.target()
+                  << std::endl;
+    };
+    auto key = [&](int k, int ticks = 0) {
+        SendMessage(display.win, WM_KEYDOWN, k, 0);
+        g.update(renderer);
+        for (int i = 0; i < ticks; i++)
+            g.tick();
+        SendMessage(display.win, WM_KEYUP, k, 0);
+    };
+    view("arrival");
+    key('W', 103);
+    view("door");
+    check(g.target() == door, "could not target door");
+    key('E');
+    key('W', 74);
+    key(VK_RIGHT, 17);
+    key(VK_DOWN, 19);
+    check(g.player.inside(), "door blocked entry");
+    key('O');
+    key('C');
+    view("hearth");
+    check(g.target() == hearth, "could not target hearth");
+    key('E', 42);
+    view("warm");
+    for (int i = 0; i < 1458; ++i)
+        g.tick();
+    check(g.world.burning && g.world.smoke > 1, "blocked flue should accumulate smoke");
+    view("smoky");
+    double before = g.world.smoke;
+    key('C');
+    key('O');
+    key('V', 1800);
+    key('N');
+    check(g.world.smoke < before && g.world.flow > 3, "cross draft should reduce accumulated smoke");
+    view("fire");
+    key(VK_RIGHT, 46);
+    key(VK_UP, 19);
+    view("window");
+    key('V');
+    check(g.target() == window, "closed window target missing");
+    key('E');
+    check(g.world.vent, "window failed to open");
+    key('F');
+    key('R', 2700);
+    check(g.world.smoke < before * .15, "ventilation failed after extinguishing");
+    key(VK_HOME);
+    key('W', 65);
+    view("lantern");
+    key('L');
+    view("dark");
+    key('L');
+    key('R');
+    key('N');
+    key('W', 20);
+    key(VK_RIGHT, 37);
+    key('W', 19);
+    key(VK_DOWN, 43);
+    view("bucket");
+    check(g.target() == bucket, "collector target missing");
+    key('R', 3300);
+    check(g.world.water == World::capacity && g.world.spilled > 0, "collector did not overflow");
+    key('R');
+    view("full");
+    key(VK_HOME);
+    key('W', 65);
+    key(VK_RIGHT, 58);
+    view("stream");
+    check(g.world.water > 0, "no rain captured");
+    key(VK_HOME);
+    key('F', 400);
+    key('H');
+    view("clearing");
+}
+} // namespace
+int play(Style style, int argc, char **argv) {
+    try {
+        bool scripted = argc == 3 && std::string(argv[1]) == "--tour";
+        auto dir = std::filesystem::absolute(argv[0]).parent_path();
+        Vulkan renderer((dir / "woodland.spv").string().c_str());
+        Game g{style};
+        Display display(g, scripted);
+        if (scripted) {
+            tour(g, display, renderer, argv[2]);
+            return 0;
+        }
+        using Clock = std::chrono::steady_clock;
+        auto last = Clock::now();
+        double credit = 0;
+        while (true) {
+            MSG msg;
+            while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
+                if (msg.message == WM_QUIT)
+                    return 0;
+                TranslateMessage(&msg);
+                DispatchMessage(&msg);
+            }
+            if (IsIconic(display.win)) {
+                WaitMessage();
+                last = Clock::now();
+                continue;
+            }
+            g.update(renderer);
+            auto now = Clock::now();
+            credit += std::chrono::duration<double>(now - last).count();
+            last = now;
+            while (credit >= World::step) {
+                g.tick();
+                credit -= World::step;
+            }
+            display.draw(g, renderer);
+            if (g.capture) {
+                auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
+                display.save(dir / ("capture-" + std::to_string(stamp) + ".ppm"));
+                g.capture = false;
+            }
+            std::this_thread::sleep_until(now + std::chrono::milliseconds(16));
+        }
+    } catch (const std::exception &e) {
+        std::cerr << e.what() << std::endl;
+        return 1;
+    }
+}
+} // namespace clearing

@@ -1,0 +1,300 @@
+#include "preview.hpp"
+#include <vulkan/vulkan.h>
+#include <cstring>
+#include <fstream>
+#include <iostream>
+
+namespace preview {
+using namespace spatial;
+namespace {
+void check(VkResult r) {
+    if (r != VK_SUCCESS)
+        throw std::runtime_error("Vulkan error " + std::to_string(r));
+}
+struct F3 {
+    float x, y, z;
+    void set(Vec v) {
+        x = float(v.x);
+        y = float(v.y);
+        z = float(v.z);
+    }
+};
+struct Node {
+    F3 low;
+    unsigned end;
+    F3 high;
+    unsigned color;
+    F3 a;
+    unsigned triangle;
+    F3 b;
+    unsigned pad;
+    F3 c;
+    unsigned pad2;
+};
+static_assert(sizeof(Node) == 80 && sizeof(Camera) == 80);
+constexpr size_t maxNodes = 65536;
+struct Primitive {
+    Box bounds;
+    const Item *item;
+};
+Box bounds(Box b) {
+    return b;
+}
+Box bounds(GridBox g) {
+    return g.bounds();
+}
+Box bounds(Triangle t) {
+    auto a = t.a, b = t.b, c = t.c;
+    Vec e{.00001, .00001, .00001};
+    return {Vec{std::min({a.x, b.x, c.x}), std::min({a.y, b.y, c.y}), std::min({a.z, b.z, c.z})} - e,
+            Vec{std::max({a.x, b.x, c.x}), std::max({a.y, b.y, c.y}), std::max({a.z, b.z, c.z})} + e};
+}
+// Preorder escape indices let a shader skip a subtree without a stack.
+void bake(std::vector<Node> &out, std::span<Primitive> p) {
+    auto [lo, hi] = p.front().bounds;
+    for (auto &v : p) {
+        auto [a, b] = v.bounds;
+        lo = {std::min(lo.x, a.x), std::min(lo.y, a.y), std::min(lo.z, a.z)};
+        hi = {std::max(hi.x, b.x), std::max(hi.y, b.y), std::max(hi.z, b.z)};
+    }
+    size_t index = out.size();
+    Node node{};
+    node.low.set(lo);
+    node.high.set(hi);
+    out.push_back(node);
+    if (p.size() == 1) {
+        auto &item = *p[0].item;
+        node.color = item.color;
+        if (auto t = std::get_if<Triangle>(&item.shape)) {
+            node.triangle = 1;
+            node.a.set(t->a);
+            node.b.set(t->b - t->a);
+            node.c.set(t->c - t->a);
+        }
+    } else {
+        Vec size = hi - lo;
+        int axis = size.x > size.y ? 0 : 1;
+        if (size.z > size[axis])
+            axis = 2;
+        size_t mid = p.size() / 2;
+        auto center = [axis](Primitive a) { return (a.bounds.lo + a.bounds.hi)[axis]; };
+        std::nth_element(p.begin(), p.begin() + mid, p.end(),
+                         [&](Primitive a, Primitive b) { return center(a) < center(b); });
+        bake(out, p.first(mid));
+        bake(out, p.subspan(mid));
+    }
+    node.end = unsigned(out.size());
+    out[index] = node;
+}
+} // namespace
+struct Vulkan::Device {
+    VkInstance instance{};
+    VkPhysicalDevice gpu{};
+    VkDevice dev{};
+    VkQueue queue{};
+    VkDescriptorSetLayout layout{};
+    VkPipelineLayout pipelineLayout{};
+    VkPipeline pipeline{};
+    VkShaderModule shader{};
+    VkDescriptorPool descriptors{};
+    VkDescriptorSet set{};
+    VkCommandPool pool{};
+    VkCommandBuffer cmd{};
+    struct Storage {
+        VkBuffer handle{};
+        VkDeviceMemory memory{};
+        void *data{};
+    } buffers[2];
+    void init(const char *path) {
+        VkInstanceCreateInfo instanceInfo{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
+        check(vkCreateInstance(&instanceInfo, nullptr, &instance));
+        unsigned count = 0, family = 0;
+        check(vkEnumeratePhysicalDevices(instance, &count, nullptr));
+        std::vector<VkPhysicalDevice> devices(count);
+        check(vkEnumeratePhysicalDevices(instance, &count, devices.data()));
+        for (auto candidate : devices) {
+            VkPhysicalDeviceProperties props;
+            vkGetPhysicalDeviceProperties(candidate, &props);
+            if (gpu && props.deviceType != VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU)
+                continue;
+            unsigned n = 0;
+            vkGetPhysicalDeviceQueueFamilyProperties(candidate, &n, nullptr);
+            std::vector<VkQueueFamilyProperties> families(n);
+            vkGetPhysicalDeviceQueueFamilyProperties(candidate, &n, families.data());
+            for (unsigned j = 0; j < n; j++)
+                if (families[j].queueFlags & VK_QUEUE_COMPUTE_BIT) {
+                    gpu = candidate;
+                    family = j;
+                    break;
+                }
+        }
+        if (!gpu)
+            throw std::runtime_error("A Vulkan compute queue is required");
+        VkPhysicalDeviceProperties props;
+        vkGetPhysicalDeviceProperties(gpu, &props);
+        std::cout << "Vulkan: " << props.deviceName << std::endl;
+        float priority = 1;
+        VkDeviceQueueCreateInfo q{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
+        q.queueFamilyIndex = family;
+        q.queueCount = 1;
+        q.pQueuePriorities = &priority;
+        VkDeviceCreateInfo create{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
+        create.queueCreateInfoCount = 1;
+        create.pQueueCreateInfos = &q;
+        check(vkCreateDevice(gpu, &create, nullptr, &dev));
+        vkGetDeviceQueue(dev, family, 0, &queue);
+        VkPhysicalDeviceMemoryProperties mem;
+        vkGetPhysicalDeviceMemoryProperties(gpu, &mem);
+        VkDescriptorSetLayoutBinding bindings[2]{};
+        VkDescriptorBufferInfo infos[2]{};
+        for (unsigned i = 0; i < 2; i++) {
+            Storage &b = buffers[i];
+            VkBufferCreateInfo buffer{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+            buffer.size = i ? maxNodes * sizeof(Node) : width * height * 4;
+            buffer.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+            check(vkCreateBuffer(dev, &buffer, nullptr, &b.handle));
+            VkMemoryRequirements req;
+            vkGetBufferMemoryRequirements(dev, b.handle, &req);
+            VkMemoryAllocateInfo alloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+            alloc.allocationSize = req.size;
+            unsigned flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+            // The CPU reads the image and the GPU repeatedly reads the tree.
+            unsigned preferred =
+                i ? VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT : VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
+            unsigned choice = mem.memoryTypeCount;
+            for (unsigned j = 0; j < mem.memoryTypeCount; ++j) {
+                unsigned supported = mem.memoryTypes[j].propertyFlags;
+                if (!(req.memoryTypeBits & (1u << j)) || (supported & flags) != flags)
+                    continue;
+                choice = j;
+                if (supported & preferred)
+                    break;
+            }
+            if (choice == mem.memoryTypeCount)
+                throw std::runtime_error("No compatible coherent memory");
+            alloc.memoryTypeIndex = choice;
+            check(vkAllocateMemory(dev, &alloc, nullptr, &b.memory));
+            check(vkBindBufferMemory(dev, b.handle, b.memory, 0));
+            check(vkMapMemory(dev, b.memory, 0, req.size, 0, &b.data));
+            bindings[i] = {i, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+            infos[i] = {b.handle, 0, buffer.size};
+        }
+        VkDescriptorSetLayoutCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+        info.bindingCount = 2;
+        info.pBindings = bindings;
+        check(vkCreateDescriptorSetLayout(dev, &info, nullptr, &layout));
+        VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 2};
+        VkDescriptorPoolCreateInfo dp{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
+        dp.maxSets = 1;
+        dp.poolSizeCount = 1;
+        dp.pPoolSizes = &size;
+        check(vkCreateDescriptorPool(dev, &dp, nullptr, &descriptors));
+        VkDescriptorSetAllocateInfo ds{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+        ds.descriptorPool = descriptors;
+        ds.descriptorSetCount = 1;
+        ds.pSetLayouts = &layout;
+        check(vkAllocateDescriptorSets(dev, &ds, &set));
+        VkWriteDescriptorSet writes[2]{};
+        for (unsigned i = 0; i < 2; i++) {
+            writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            writes[i].dstSet = set;
+            writes[i].dstBinding = i;
+            writes[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            writes[i].descriptorCount = 1;
+            writes[i].pBufferInfo = &infos[i];
+        }
+        vkUpdateDescriptorSets(dev, 2, writes, 0, nullptr);
+        VkPushConstantRange range{VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(Camera)};
+        VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+        pl.setLayoutCount = 1;
+        pl.pSetLayouts = &layout;
+        pl.pushConstantRangeCount = 1;
+        pl.pPushConstantRanges = &range;
+        check(vkCreatePipelineLayout(dev, &pl, nullptr, &pipelineLayout));
+        std::ifstream input(path, std::ios::binary | std::ios::ate);
+        auto bytes = input.tellg();
+        if (!input || bytes <= 0 || bytes % 4)
+            throw std::runtime_error("Missing or invalid preview shader");
+        std::vector<unsigned> code(size_t(bytes) / 4);
+        input.seekg(0);
+        input.read(reinterpret_cast<char *>(code.data()), bytes);
+        VkShaderModuleCreateInfo module{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
+        module.codeSize = code.size() * 4;
+        module.pCode = code.data();
+        check(vkCreateShaderModule(dev, &module, nullptr, &shader));
+        VkComputePipelineCreateInfo cp{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
+        cp.layout = pipelineLayout;
+        cp.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+        cp.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
+        cp.stage.module = shader;
+        cp.stage.pName = "main";
+        check(vkCreateComputePipelines(dev, VK_NULL_HANDLE, 1, &cp, nullptr, &pipeline));
+        VkCommandPoolCreateInfo poolInfo{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
+        poolInfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+        poolInfo.queueFamilyIndex = family;
+        check(vkCreateCommandPool(dev, &poolInfo, nullptr, &pool));
+        VkCommandBufferAllocateInfo cb{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+        cb.commandPool = pool;
+        cb.commandBufferCount = 1;
+        cb.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+        check(vkAllocateCommandBuffers(dev, &cb, &cmd));
+    }
+    ~Device() {
+        if (dev) {
+            vkDeviceWaitIdle(dev);
+            vkDestroyCommandPool(dev, pool, nullptr);
+            vkDestroyPipeline(dev, pipeline, nullptr);
+            vkDestroyShaderModule(dev, shader, nullptr);
+            vkDestroyPipelineLayout(dev, pipelineLayout, nullptr);
+            vkDestroyDescriptorPool(dev, descriptors, nullptr);
+            vkDestroyDescriptorSetLayout(dev, layout, nullptr);
+            for (auto b : buffers) {
+                if (b.data)
+                    vkUnmapMemory(dev, b.memory);
+                vkDestroyBuffer(dev, b.handle, nullptr);
+                vkFreeMemory(dev, b.memory, nullptr);
+            }
+            vkDestroyDevice(dev, nullptr);
+        }
+        if (instance)
+            vkDestroyInstance(instance, nullptr);
+    }
+};
+Vulkan::Vulkan(const char *path) : device(std::make_unique<Device>()) {
+    device->init(path);
+}
+Vulkan::~Vulkan() = default;
+void Vulkan::upload(const Scene &scene) {
+    if (scene.items.empty() || scene.items.size() > maxNodes / 2)
+        throw std::length_error("preview primitive limit");
+    std::vector<Primitive> p;
+    for (auto &item : scene.items)
+        p.push_back({std::visit([](auto &a) { return bounds(a); }, item.shape), &item});
+    std::vector<Node> nodes;
+    bake(nodes, p);
+    std::memcpy(device->buffers[1].data, nodes.data(), nodes.size() * sizeof(Node));
+}
+std::span<const std::uint32_t> Vulkan::draw(const Camera &view) {
+    auto &d = *device;
+    check(vkResetCommandBuffer(d.cmd, 0));
+    VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    check(vkBeginCommandBuffer(d.cmd, &begin));
+    vkCmdBindPipeline(d.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, d.pipeline);
+    vkCmdBindDescriptorSets(d.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, d.pipelineLayout, 0, 1, &d.set, 0,
+                            nullptr);
+    vkCmdPushConstants(d.cmd, d.pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(view), &view);
+    vkCmdDispatch(d.cmd, width / 8, height / 8, 1);
+    VkMemoryBarrier barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+    barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+    barrier.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+    vkCmdPipelineBarrier(d.cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1,
+                         &barrier, 0, nullptr, 0, nullptr);
+    check(vkEndCommandBuffer(d.cmd));
+    VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    submit.commandBufferCount = 1;
+    submit.pCommandBuffers = &d.cmd;
+    check(vkQueueSubmit(d.queue, 1, &submit, VK_NULL_HANDLE));
+    check(vkQueueWaitIdle(d.queue));
+    return {static_cast<unsigned *>(d.buffers[0].data), width * height};
+}
+} // namespace preview

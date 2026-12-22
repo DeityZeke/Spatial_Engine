@@ -53,7 +53,7 @@ Define setup, action, oracle, required result and controlled variables. For opti
 
 ## 3. Foundational acceptance catalog
 
-The F-series retains the 38 scenarios of master §24.4 in their existing order. The text is reproduced as an intentionally traceable test catalog; numerical values in the master are example fixture parameters, not general performance requirements. All are proposed and not yet run.
+The F-series retains the 38 scenarios of master §24.4 in their existing order. Numerical values in the master are example fixture parameters. The [first executable checks](../tests/README.md) cover parts of selected scenarios. Full scenario acceptance remains open.
 
 | ID |  Test | Setup / action | Expected result |
 |---|---|---|---|
@@ -98,7 +98,7 @@ The F-series retains the 38 scenarios of master §24.4 in their existing order. 
 
 ## 4. Subsystem acceptance catalog
 
-The S-series retains the 26 scenarios of master §24.2 in their existing order. Physical examples should be checked under their stated assumptions (e.g. settled freshwater, vented tanks, primed path). All are proposed and not yet run.
+The S-series retains the 26 scenarios of master §24.2 in their existing order. Physical examples should be checked under their stated assumptions (e.g. settled freshwater, vented tanks, primed path). The [clearing tests](../tests/README.md) exercise early subsets. Full scenario acceptance remains open.
 
 | ID |  Test | Setup / action | Expected result |
 |---|---|---|---|

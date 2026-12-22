@@ -1,0 +1,149 @@
+#version 450
+layout(local_size_x=8,local_size_y=8) in;
+struct Node {
+    vec3 lo; uint end;
+    vec3 hi; uint color;
+    vec3 a; uint triangle;
+    vec3 u; uint pad;
+    vec3 v; uint pad2;
+};
+layout(std430,binding=0) writeonly buffer Pixels {uint pixels[];};
+layout(std430,binding=1) readonly buffer Index {Node nodes[];};
+layout(push_constant) uniform Params {
+    vec3 eye; float time;
+    vec3 forward; float daylight;
+    float smoke, wind, rain, exhaust;
+    vec3 lamp; float lit;
+    vec3 fire; float burn;
+};
+float hash(vec3 p){
+    p=fract(p*.1031); p+=dot(p,p.zyx+31.32);
+    return fract((p.x+p.y)*p.z);
+}
+vec3 rgb(uint c){return vec3((c>>16)&255u,(c>>8)&255u,c&255u)/255.;}
+float top(vec3 a){return max(a.x,max(a.y,a.z));}
+float bottom(vec3 a){return min(a.x,min(a.y,a.z));}
+struct Hit {float t; vec3 n; uint color;};
+Hit trace(vec3 o,vec3 d,float farT,bool shadow){
+    vec3 inv=1./mix(d,vec3(1e-8),lessThan(abs(d),vec3(1e-8)));
+    Hit hit=Hit(farT,vec3(0),0u);
+    uint count=nodes[0].end;
+    for(uint i=0;i<count;){
+        vec3 a=(nodes[i].lo-o)*inv,b=(nodes[i].hi-o)*inv;
+        vec3 near=min(a,b);
+        float low=top(near),high=bottom(max(a,b));
+        if(high<max(low,.0001)||low>=hit.t){i=nodes[i].end;continue;}
+        uint idx=i++;
+        if(nodes[idx].end!=i)continue;
+        uint c=nodes[idx].color,mat=c>>24;
+        if(mat==10u||mat==6u||((mat==7u||mat==11u)&&shadow)) continue;
+        vec3 n;
+        if(nodes[idx].triangle!=0u){
+            vec3 p=cross(d,nodes[idx].v),s=o-nodes[idx].a,q=cross(s,nodes[idx].u);
+            float det=dot(nodes[idx].u,p);
+            if(abs(det)<1e-10)continue;
+            vec2 bary=vec2(dot(s,p),dot(d,q))/det;
+            low=dot(nodes[idx].v,q)/det;
+            if(min(bary.x,bary.y)<-1e-6||bary.x+bary.y>1.000001||low<.0001||low>=hit.t)continue;
+            n=normalize(cross(nodes[idx].u,nodes[idx].v))*sign(det);
+        }else{
+            if(low<.0001)continue;
+            n=-sign(d)*vec3(equal(near,vec3(low)));
+        }
+        hit=Hit(low,n,c);
+        if(shadow)break;
+    }
+    return hit;
+}
+float light(vec3 p,vec3 normal,vec3 source){
+    vec3 v=source-p;
+    float dist=length(v);
+    float power=max(0.,dot(normal,v/dist));
+    if(power<.001||dist>6.)return 0.;
+    if(trace(p,v/dist,dist,true).color!=0u)return 0.;
+    return power/(.3+dist*dist);
+}
+bool room(vec3 p){return abs(p.x)<3.01&&p.z>-.02&&p.z<5.02&&p.y<4.32-abs(p.x)*.49;}
+void main(){
+    uvec2 xy=gl_GlobalInvocationID.xy;
+    vec2 uv=(vec2(xy)+.5-vec2(512,288))/475.;
+    vec3 right=normalize(cross(vec3(0,1,0),forward));
+    vec3 d=normalize(forward+right*uv.x-cross(forward,right)*uv.y);
+    vec3 sun=normalize(vec3(.72,.81,-.52));
+    vec3 haze=mix(vec3(.115,.184,.30),vec3(.99,.852,.63),daylight);
+    vec3 sky=mix(haze,mix(vec3(.023,.038,.10),vec3(.32,.64,.89),daylight),smoothstep(0.,.57,d.y));
+    float facing=max(dot(sun,d),0.);
+    sky+=vec3(1,.82,.51)*(pow(facing,48.)*.4+smoothstep(.998,.999,facing))*daylight;
+    sky=mix(sky,vec3(.38,.48,.56),rain*.65);
+    Hit h=trace(eye,d,85.,false);
+    vec3 result=sky;
+    if(h.color!=0u){
+        vec3 p=eye+d*h.t,n=h.n,q=p+n*.0004;
+        uint mat=h.color>>24;
+        vec3 base=rgb(h.color);
+        float grain=hash(floor(p*23.));
+        if(mat==1u) base*=.78+.28*grain+.25*hash(floor(p*2.));
+        if(mat==2u) base*=.81+grain*.37+.055*sin(time*2.+p.x*2.+p.z)*wind;
+        if(mat==3u) base*=.66+.55*hash(floor(p*vec3(18,2,18)));
+        if(mat==4u) {
+            vec3 size=abs(n.x)>.5?vec3(26,28,2):vec3(2,26,24);
+            base*=.85+.26*hash(floor(p*size));
+        }
+        if(mat==8u)base*=.86+.2*grain;
+        if(mat==9u)base*=.94+.14*wind*sin(p.x*4.+p.z-time*3.);
+        float direct=max(0.,dot(n,sun));
+        if(direct>0.&&trace(q,sun,35.,true).color!=0u)direct=0.;
+        vec3 ambient=mix(vec3(.22,.30,.46),vec3(.65,.75,.90),daylight)*(.73+n.y*.16);
+        if(room(q))ambient*=.55;
+        vec3 lighting=ambient+vec3(1.13,.94,.60)*direct*daylight*(1.-rain*.8);
+        if(lit>.5)lighting+=vec3(1,.56,.22)*light(q,n,lamp)*1.12;
+        if(burn>.5)lighting+=vec3(1,.44,.14)*light(q,n,fire)*(4.+.43*sin(time*17.));
+        result=base*lighting;
+        if(mat==5u){
+            float ripple=sin(p.z*35.+time*4.+sin(p.x*15.+time))*sin(p.x*11.+p.z*18.+time);
+            result=mix(result,sky,.13+.23*pow(1.-abs(d.y),3.))+.20*pow(max(ripple,0.),5.);
+            if(p.y>0.)result=mix(result,vec3(.18,.66,.74),.38);
+        }
+        if(mat==7u)result=vec3(1.55,1.12,.54);
+        float fog=1.-exp(-max(0.,h.t-5.)*(.032+.028*rain));
+        result=mix(result,haze,fog);
+    }
+    if(lit>.5){
+        vec3 v=lamp-eye;
+        float t=dot(d,v);
+        if(t>0.&&t<h.t+.23)result+=vec3(.74,.39,.09)*exp(-length(v-t*d)*5.);
+    }
+    if(burn>.5){
+        // Cross the plane of the hearth. Flames and the plume are presentation only.
+        float t=(3.96-eye.z)/d.z;
+        vec3 p=eye+t*d;
+        if(t>0.&&t<h.t&&p.y>.33&&p.y<1.25&&abs(p.x)<.53){
+            float y=p.y-.33;
+            float edge=.6-.82*abs(p.x)+.13*sin(27.*p.x+time*8.)+.07*sin(49.*p.x-time*13.);
+            result=mix(result,vec3(1.5,1.15-y,.21-y*.2),1.-smoothstep(edge-.1,edge,y));
+        }
+    }
+    if(exhaust>.0){
+        for(int i=0;i<9;++i){
+            float y=mod(time*1.05+float(i)*.46,4.14);
+            vec3 delta=vec3(-y*.62*wind+.14*sin(y*3.+time),7.30+y,4.43)-eye;
+            float t=dot(d,delta);
+            if(t>0.&&t<h.t)result=mix(result,vec3(.68,.69,.72),
+                (1.-smoothstep(0.,.27+y*.16,length(delta-t*d)))*(.54-y*.13));
+        }
+    }
+    if(smoke>0.001){
+        float density=0.;
+        for(int i=0;i<10;i++){
+            vec3 q=eye+d*((i+.5)*.1*min(8.,h.t));
+            if(room(q))density+=smoothstep(.68,2.65,q.y);
+        }
+        result=mix(result,vec3(.32,.33,.35),1.-exp(-.11*smoke*density*min(8.,h.t)));
+    }
+    if(rain>.5&&!room(eye)){
+        vec2 coords=vec2(uv.x-.18*uv.y,uv.y-time*2.3)*vec2(445,15);
+        if(hash(vec3(floor(coords),0))>.972&&fract(coords.x)<.5)result+=.19;
+    }
+    result*=1.-.105*dot(uv,uv);
+    pixels[xy.y*1024+xy.x]=packUnorm4x8(vec4(result.bgr,1));
+}

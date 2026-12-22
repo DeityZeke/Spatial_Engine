@@ -19,6 +19,8 @@ The master remains authoritative for intended guarantees. If a future decision c
 
 [Master §25.1](Spatial_Engine_Design_v0.3.md#251-major-design-decisions-still-open) leaves implementation language and host open. The [initial project direction](decisions/Initial_Project_Direction.md) records the owner's choices for this repository and [two reference games](../games/README.md). Those choices preserve the general host contract. ADR-001 originally included managed implementations, then narrowed to C and C++.
 
+The [foundation experiment](decisions/Foundation_Experiment.md) documents the provisional build, addressing, query and rendering choices exercised by the first playable clearing. The production decisions below remain open.
+
 ## 2. Stable design constraints (not implementation selections)
 
 | Constraint from v0.3 | What remains undecided |

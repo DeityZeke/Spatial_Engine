@@ -4,7 +4,29 @@
 **Design baseline:** [Spatial_Engine_Design_v0.3.md](docs/Spatial_Engine_Design_v0.3.md) (canonical master, preserved unchanged)  
 **Documentation package:** companion revision 0.2, aligned with master v0.3
 
-**Status** — Engine and games in design. [Open the voxel scale comparison](examples/voxel_scale/index.html) for an offline C++20 visual study.
+**Status** — First C++20 foundation and two playable Windows previews. The master describes longer-term goals. [Open the voxel scale comparison](examples/voxel_scale/index.html) for a separate offline visual study.
+
+## Build and play
+
+On Windows x64 with a Vulkan-capable driver, double-click [Play.cmd](Play.cmd) for the grid cabin or [games/traditional_3d/Play.cmd](games/traditional_3d/Play.cmd) for the triangle cabin. Walk forward with W and press E at the door. See [the clearing guide and controls](games/clearing/README.md).
+
+![Woodland clearing](games/clearing/clearing.png)
+
+From the repository root, rebuild after source edits with the following commands. The launchers build automatically when the executable or shader is missing.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Build.ps1 -Tours
+.\build\microvoxel.exe
+.\build\traditional_3d.exe
+```
+
+[Build.ps1](Build.ps1) fetches pinned LLVM-MinGW, Ninja, CMake, Vulkan headers and glslang archives on first use, verifies SHA-256 and caches tools under `%LOCALAPPDATA%\SpatialEngine\tools`. Requires curl.exe and tar.exe. No global SDK installation. It runs the headless tests. The optional `-Tours` flag runs both Vulkan playthroughs and writes PPM captures under `build/`. For a portable CPU-only build, use a C++20 compiler and CMake 3.20 or newer.
+
+```sh
+cmake -S . -B build-cpu -DSPATIAL_PREVIEW=OFF -DCMAKE_BUILD_TYPE=Release
+cmake --build build-cpu --config Release
+ctest --test-dir build-cpu -C Release --output-on-failure
+```
 
 > Realistic consequences, not necessarily realistic causes. Represent only what must be represented, and advance it at the cheapest fidelity that preserves the required information, interactions and consequences.
 
@@ -27,6 +49,9 @@ The [playable world goal](docs/Reference_Game_Design.md#playable-world-goal) sta
 Spatial_Engine/
 ├── README.md
 ├── AGENTS.md                        # development guidance
+├── CMakeLists.txt                   # C++20 build targets
+├── Build.ps1                        # Windows build, tests and optional tours
+├── Play.cmd                         # launch either preview
 ├── PROJECT_MEMORY/                  # handoff notes
 ├── docs/
 │   ├── Spatial_Engine_Design_v0.3.md  # unchanged canonical master
@@ -42,10 +67,11 @@ Spatial_Engine/
 │   ├── research/                    # hypotheses and sources
 │   └── decisions/                   # decision records
 ├── games/
+│   ├── clearing/                    # shared integration scene and controls
 │   ├── microvoxel/
 │   └── traditional_3d/
-├── src/                             # future implementation
-├── tests/                           # future executable acceptance tests
+├── src/                             # spatial foundation, kernels and optional preview
+├── tests/                           # headless correctness checks
 ├── benchmarks/                      # future workloads and results
 │   └── results/
 └── examples/
@@ -88,4 +114,4 @@ Some overlap is deliberate: the master remains a consolidated reference, and com
 
 Start with the smallest spatial-only experiment: checked dyadic coordinates, independent frames, exact uniform and explicit geometry providers, negative boundaries, evidence-aware queries, independent property storage and a credible brute-force reference. Use the master roadmap phases 0–1 and the acceptance IDs in the verification companion. Establish observation independence, coherent publication and required preservation before complex physics. Then add transactional resources and a small occupied-pipe/tank test; thermal/air/fire and industry follow as bounded vertical slices.
 
-Use the [shared wall and opening scenario](docs/Reference_Game_Design.md#two-reference-games) to exercise both geometry paths early. The engine build system and provider designs remain open. The [standalone visual study](examples/voxel_scale/README.md) has its own reproduction instructions. This repository requires no other project.
+The [initial tests](tests/README.md) cover selected cases from the shared wall scenario. Further work includes independent moving domains, property refinement, transactional ownership and measured scaling. The [standalone visual study](examples/voxel_scale/README.md) has its own reproduction instructions. This repository requires no other project.
