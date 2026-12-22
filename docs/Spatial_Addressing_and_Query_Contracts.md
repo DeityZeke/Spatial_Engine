@@ -1,0 +1,152 @@
+# Spatial Addressing and Query Contracts
+
+**Companion specification:** revision 0.1 · aligned with master v0.3  
+**Status:** proposed design; not an implemented or validated specification.  
+**Scope:** Mathematical addressing, frame conversions, spatial discovery, query evidence and consumer-facing semantics.
+
+**Authority:** [Spatial Engine master v0.3](Spatial_Engine_Design_v0.3.md) remains the overarching design reference. This document elaborates its applicable contracts; it does not supersede them. Any new implementation choices, example limits, interface shapes or algorithms here are proposals unless recorded through [Architecture Decisions](Architecture_Decisions.md).
+
+**Master coverage:** [Master §3.2](Spatial_Engine_Design_v0.3.md#32-transforms-and-precision), [Master §3.5](Spatial_Engine_Design_v0.3.md#35-domain-queries-and-ownership-across-changing-transforms), [Master §3.6](Spatial_Engine_Design_v0.3.md#36-mathematical-addressing-and-coordinate-conversion-contract), [Master §4.2](Spatial_Engine_Design_v0.3.md#42-evidence-aware-results), [Master §4.5](Spatial_Engine_Design_v0.3.md#45-observation-independence), [Master §5.5](Spatial_Engine_Design_v0.3.md#55-independent-resolution-and-accuracy-dimensions), [Master §6.1](Spatial_Engine_Design_v0.3.md#61-query-services-independent-of-simulation), [Master §6.2](Spatial_Engine_Design_v0.3.md#62-coarse-first-traversal-and-conservative-summaries), [Master §6.3](Spatial_Engine_Design_v0.3.md#63-aggregation-and-service-semantics), [Master §8.4](Spatial_Engine_Design_v0.3.md#84-geometry-evidence-and-localized-invalidation), [Master §21.4](Spatial_Engine_Design_v0.3.md#214-discovery-temporal-and-representation-contract-api).
+
+## 1. Public address types
+
+A position is a point with declared units and frame; a cell address identifies a bounded region in a provider's addressing scheme; a region describes a spatial support; a boundary may have zero volume. An object's stable identity is distinct from its address. Queries accept named frames and compatible transform revisions; they do not require that a moving domain align with world-grid cells.
+
+Proposed interface vocabulary (language-independent, no ABI implied):
+
+```text
+Point: frame, coordinates, unit
+CellAddress: domain, provider (if needed), signed indices, axis levels or extents
+Region: frame, shape, support, contact/containment mode
+Ray: frame, origin, direction, parameter interval, contact policy
+QueryRequirements: operation, target channel, filters, scope, time, required evidence,
+                   accuracy, completeness, conversion policy, fallback and budget
+```
+
+The storage provider may use another internal address scheme. It must still map support and guarantees into this contract. Coordinates outside a finite domain report outside scope unless the domain explicitly defines another behaviour.
+
+## 2. Aligned grid ownership
+
+For local origin `o`, positive axis sizes `s`, and signed integer indices `i`:
+
+```text
+C(i,s) = product over axes a of [o[a]+i[a]*s[a], o[a]+(i[a]+1)*s[a])
+index[a] = floor((point[a]-o[a])/s[a])
+center[a] = o[a]+(i[a]+1/2)*s[a]
+```
+
+Dyadic levels use `s[a]=2^level[a]` metres in the baseline metric frame. The minimum target grid scale is `2^-10 m = 0.9765625 mm`, distinct from exactly 1 mm. Position precision may be finer than that. A cell center may require an additional fractional bit or equivalent representation. For same-origin aligned refinement of one axis, child indices are `2*i` and `2*i+1`; coarsening by `k` levels yields `floor(i / 2^k)`. Combine child indices by Cartesian product across the chosen axes. A parent is defined by its selected coarsening directions, not unique for arbitrary anisotropic partitions.
+
+### Reference cases (origin 0 m, size 1 m)
+
+| Coordinate x | Owner index | Cell support |
+|---:|---:|---|
+| -2 | -2 | [-2,-1) |
+| -1.0001 | -2 | [-2,-1) |
+| -1 | -1 | [-1,0) |
+| -0.0001 | -1 | [-1,0) |
+| 0 | 0 | [0,1) |
+| 0.9999 | 0 | [0,1) |
+| 1 | 1 | [1,2) |
+
+Use mathematical floor, not truncation toward zero. For example, the level-0 parent of a level--1 cell with index -1 is index -1, not 0. Use checked arithmetic for indices, products, child operations, extent endpoints and intermediate representations; reject overflow and nonfinite values. Integer bit shifts alone do not constitute a portable signed-floor contract. Exact, rounded and conservative conversions must be distinguished.
+
+## 3. Reference frames and conversion
+
+The initial proposed baseline uses rigid translation/orientation. For child local point `p`, a candidate convention is `p_parent = R*p+t`, with a documented rotation representation and multiplication order. Compose parent transforms at a compatible time/revision; transform an incoming query into a provider's local frame before evaluating exact local support. Positions include translation; directions do not. Normals need the correct transform. If optional uniform positive scale is supported, lengths, areas and volumes scale by `s`, `s²`, `s³` respectively. Resizing a physical object is not a mere coordinate conversion and must preserve resource/ownership obligations. Arbitrary affine transforms are not a baseline requirement.
+
+Relative velocity between world and local medium includes frame translation and rotation; for a rigid body with origin velocity `v0` and angular velocity `omega`, the world frame velocity of a fixed local point is `v0 + omega × (p_world - origin_world)`. A fluid solver sampling relative wind must use a consistent time and frame. The host supplies motion; the engine need not implement rigid-body dynamics.
+
+| Requested conversion | Result contract |
+|---|---|
+| Exact | Lossless result or explicit unsupported/rejected status. |
+| Nearest | Rounding and tie rule plus error bound. |
+| Conservative outward | Enclosure of true support, suitable for candidate retrieval. |
+| Conservative inward | Verified subset, not necessarily complete. |
+| Bounded approximation | Meet requested error in applicable quantities, or reject. |
+
+A rotated barrel may have no exactly grid-aligned world representation. Keep local support and use conservative world bounds; do not round away a thin wall. Candidate numeric formats (fixed point, signed indices, double coordinates, region/local offsets) remain open. Each provider must document representable range and units, overflow handling, and conversions between types.
+
+## 4. Contact, intersection and traversal semantics
+
+Cell ownership is not geometric contact. Adjacent half-open cells have unique point ownership but can touch. Define whether a query includes zero-distance contacts, inside starts, tangencies, simultaneous axis crossings, boundary-only intersections or positive-measure overlap. A ray at x=0 heading left immediately enters cell -1 after its origin; the origin belongs to cell 0. A ray along an exact cell face needs a declared contact policy, not accidental results from iteration order. Stable tie-breaking is required when the operation promises a unique ordered result.
+
+| Operation | Required meaning |
+|---|---|
+| First hit | Closest qualifying intersection under the declared contact and tie policy; certify no unresolved closer candidate. |
+| Any hit | At least one verified qualifying hit; no closest-hit claim. |
+| All hits | Ordered qualifying intersections under the requested coverage; mark gaps or unresolved segments. |
+| Traversal length | Actual clipped segment length through applicable material; bounds only when labeled. |
+| Swept shape | Intersection or conservative possible contact of a shape along a trajectory over the declared interval. |
+| Region coverage | Positive-measure overlap, contact, or containment as requested; union overlap rather than double-counting. |
+| Nearest qualifying | Distance definition, candidate filter, and proof that unresolved closer support cannot invalidate a complete result. |
+
+## 5. Evidence-aware results
+
+Separate query outcome from accuracy, temporal validity, coverage, provenance and authority. A present or absent result can be verified only within the support established. Unresolved, unavailable, uninitialized, unsupported and outside scope are not zero. Partial results identify what has and has not been established. Approximate, historical and predicted are qualifiers, not replacements for availability.
+
+Example: 0–10 m empty, 10–20 m unavailable, 20–30 m empty, verified wall at 30 m. Any-hit succeeds. First-hit returns a known hit at 30 m with unverified earlier support, unless the gap can be resolved. A projectile that needs an exact first intersection must not pass through or hit as if the missing region were empty; an acoustic estimate can use an explicitly selected conservative fallback.
+
+```text
+Observation / QueryResult (logical fields)
+  value_or_bound, outcome, coverage, completeness
+  applicable_support, domain, medium, provider, authority
+  time, revision, validity_interval, provenance
+  accuracy_and_resolution, conversion_guarantee, fallback_used
+```
+
+A resolved read handle may carry common metadata for a typed batch. It does not grant access beyond its declared support or revision. A stale or incomplete index can be used only if it still gives conservative evidence or is bypassed/repaired. Unknown data must not be pruned as if known empty. An implicit procedural provider may establish verified absence or a value where its rules actually define it.
+
+## 6. Discovery and aggregation strategy
+
+The query dispatcher resolves candidate domains/providers, checks supported operation and evidence requirements, uses safe coarse summaries to eliminate irrelevant support, and descends only where needed. A min/max summary can reject a temperature threshold if its bounds prove no match; material-presence summaries can eliminate regions without qualifying fuel. Maintain summaries only when measured savings justify invalidation and storage costs. Query execution does not have to traverse a tree if a direct analytic or aggregate answer suffices.
+
+```mermaid
+flowchart TD
+  A[Resolve query scope, requirements and snapshot] --> B[Find conservative candidates]
+  B --> C{Summary sufficient and valid?}
+  C -->|Proves absence or complete answer| D[Accumulate result or prune]
+  C -->|Not sufficient| E[Inspect provider support or refine read view]
+  E --> F{Evidence adequate?}
+  F -->|Yes| D
+  F -->|No| G[Record uncertainty or apply explicit fallback]
+  D --> H[Resolve completeness, ownership and ordering]
+  G --> H
+  H --> I[Return result with applicable guarantees]
+```
+
+For sums, define whether a quantity is intensive or extensive. Integrate density over actual support, rather than summing cell values. Weight averages by the specified measure (area, volume, mass, capacity or application rule). Count each authoritative inventory once even when several indexes or descriptions overlap. Counts distinguish identities, cells at a requested scale and occupied measure; they are not interchangeable. Connected queries specify the topology type, port/filter rules and revision rather than inferring connectivity from spatial adjacency alone.
+
+## 7. Resolution and observation support
+
+| Dimension | Meaning | Illustrative value |
+|---|---|---|
+| Address precision | Precision of point/frame coordinates | 0.1 mm |
+| Geometry resolution | Detail of physical boundaries | About 1 mm |
+| Storage resolution | Spatial support of stored property records | 25 cm |
+| Simulation resolution | Effective spatial discretization of calculations | 50 cm |
+| Observation support / sampling resolution | Point, line, area, volume or sampling footprint represented by the observation | Interpolated point or 1 m³ mean |
+| Output precision | Numeric formatting or representation precision | 0.01°C |
+| Physical accuracy | Agreement with the declared target model/phenomenon, not numeric formatting | Estimated ±0.5°C |
+
+The table's values are illustrative, not accuracy targets. A millimetre-addressed point inside a 50 cm thermal simulation can yield an interpolated sample; the output may have many digits without any corresponding physical accuracy. If the requested observation accuracy is unattainable, return a qualified answer or unsupported/unavailable. Explicit simulation fidelity requests use [Interaction contracts](Interaction_and_Simulation_Contracts.md), not a hidden side effect of a high-precision query.
+
+## 8. Proposed API families and failure behaviour
+
+```text
+ResolveFrame / ConvertPoint / ConvertSupport
+AcquireSnapshot / ReleaseSnapshot
+Sample / BatchSample / QueryRegion / QueryBounds
+TraceRay / Sweep / FindNearest / FindConnected
+Integrate / Count / Classify / Enumerate
+PrepareObservation(snapshot, channel, support, requirements)
+RequestSimulationFidelity(...)  # explicit configuration operation, not a query
+```
+
+Each family states the supported filters, ordering, result lifetime, units and revision compatibility. A deadline does not turn a partial nearest hit into a verified one. A consumer may request a stricter answer, accept an explicitly bounded estimate, defer, or reject. Preparation of an index or read-only materialization is passive; authoritative detail establishment, physical advancement, and configuration changes are separate operations.
+
+## 9. Validation and first implementation
+
+Build a brute-force reference over small exact grids and shapes. Compare optimized traversal to that reference for negative positions, exact boundaries, rays in both directions, tangencies, simultaneous crossings, region clipping and ties. Generate seeded random coordinates and transform cases, including large offsets and rejected overflow. Test missing/unloaded providers, overlapping domains and revisions, and compare point, regional and directed answers under the same support semantics. Repeat passive queries in different orders; committed histories and random streams must remain equivalent.
+
+Before selecting a numeric type or traversal algorithm, set target coordinate extent, supported shape/contact policies, precision bounds and an initial provider capability matrix in [Architecture Decisions](Architecture_Decisions.md). Use [Verification](Verification_and_Benchmarking.md) for measured pass/fail criteria. No numeric storage format, ray algorithm or global coordinate range is finalized here.

@@ -1,0 +1,140 @@
+# Spatial Information and Representation
+
+**Companion specification:** revision 0.1 · aligned with master v0.3  
+**Status:** proposed design; not an implemented or validated specification.  
+**Scope:** Provider model, authority, storage choices, independent properties, spatial composition, preservation and lifecycle.
+
+**Authority:** [Spatial Engine master v0.3](Spatial_Engine_Design_v0.3.md) remains the overarching design reference. This document elaborates its applicable contracts; it does not supersede them. Any new implementation choices, example limits, interface shapes or algorithms here are proposals unless recorded through [Architecture Decisions](Architecture_Decisions.md).
+
+**Master coverage:** [Master §3.1](Spatial_Engine_Design_v0.3.md#31-independent-coordinate-spaces), [Master §3.3](Spatial_Engine_Design_v0.3.md#33-overlap-ownership-and-boundary-exchange), [Master §4.1](Spatial_Engine_Design_v0.3.md#41-information-model), [Master §4.3](Spatial_Engine_Design_v0.3.md#43-logical-existence-residency-and-obligations), [Master §4.4](Spatial_Engine_Design_v0.3.md#44-detail-obligations-and-procedural-worlds), [Master §5.1](Spatial_Engine_Design_v0.3.md#51-resolution-hierarchy), [Master §5.2](Spatial_Engine_Design_v0.3.md#52-representations), [Master §5.3](Spatial_Engine_Design_v0.3.md#53-channel-independence-and-storage-states), [Master §5.4](Spatial_Engine_Design_v0.3.md#54-compaction-and-refinement), [Master §5.5](Spatial_Engine_Design_v0.3.md#55-independent-resolution-and-accuracy-dimensions), [Master §7.1](Spatial_Engine_Design_v0.3.md#71-minimum-sufficient-representation), [Master §7.2](Spatial_Engine_Design_v0.3.md#72-composable-descriptions-and-overlapping-geometry), [Master §7.3](Spatial_Engine_Design_v0.3.md#73-required-refinement-and-predictive-preparation), [Master §7.4](Spatial_Engine_Design_v0.3.md#74-representation-lifecycle-and-maintenance), [Master §8.1](Spatial_Engine_Design_v0.3.md#81-geometry-adapters), [Master §8.4](Spatial_Engine_Design_v0.3.md#84-geometry-evidence-and-localized-invalidation), [Master §23.3](Spatial_Engine_Design_v0.3.md#233-streaming-and-persistence).
+
+## 1. Information model
+
+A domain establishes a frame and a space in which providers can describe information. A provider implements particular services over a support (shape, region, path or object membership). A channel names a typed property; a medium or owner can qualify a channel. An object identity is stable independently of the shape, current address or storage layout used to describe it. Resource ownership, where enabled, is a separate obligation.
+
+The provider's authoritative facts, indexes, caches, procedural rules and approximate descriptions may describe the same space. Their authority, purpose, accuracy, availability, coverage, provenance and temporal validity are independent dimensions, not a single enumeration. A procedural rule can be primary and exact for a declared operation. A cached pressure estimate can be derived, bounded and historical simultaneously. An evicted derived pressure cache has no water mass to recover.
+
+Proposed logical record boundaries (not physical structures):
+
+| Descriptor | Responsibilities |
+|---|---|
+| Domain | Stable ID; parent transform; frame revision; bounds; optional providers and interaction links. |
+| Object / support | Stable identity where needed; shape or membership; ownership and edit obligations. |
+| Channel | Value type; units; medium; provider/owner; overlap; interpolation and aggregation; allowable errors. |
+| Provider | Supported operations; representation form; scope; dependency revisions; publication and lifecycle policies. |
+| Representation contract | Inventory, observation, structural and evolutionary guarantees; applicable conditions; supported transitions. |
+| Snapshot / resolved handle | Validity, common provenance and dependency set for many observations without per-sample metadata duplication. |
+
+Expose the semantics without mandating a particular class hierarchy, serialization format or metadata overhead. [Addressing and queries](Spatial_Addressing_and_Query_Contracts.md) owns point/region/contact semantics. [Interaction contracts](Interaction_and_Simulation_Contracts.md) owns coherent publications, atomic changes and observation isolation.
+
+## 2. Select representation by the service required
+
+| Representation | Economical workload | Limit or preparation trigger |
+|---|---|---|
+| Implicit default or procedural | Known empty sky, unvisited terrain, ambient baseline | Overrides, unavailable input or unsupported query require explicit handling. |
+| Uniform scalar or aggregate | Room air, tank inventory, constant material | Cannot preserve required internal gradients or distinct connected regions by itself. |
+| Analytical support | Pressure with depth, source falloff, linear gradient | Breakpoints, barriers, invalid model assumptions or heavy repeated evaluations. |
+| Cuboid / slab / column | Regular walls, stratified air, elongated uniform regions | Local damage or independent identities need exceptions or partitions. |
+| Ordered intervals / paths | Pipe contents, conveyor batches | Preserve order, occupancy, transport timing and unique properties. |
+| Surface / heightfield | Runoff, exposure, wetness, snow | Overhangs, multiple levels and fully volumetric motion may need other forms. |
+| Sparse exceptions | Edited procedural terrain, localized damage | High exception density or expensive repeated composition may justify rebuild. |
+| Dense brick / grid | Active numerical stencil or localized intensive edits | Memory, allocation and migration cost; avoid dense world-wide deployment. |
+| Hierarchical tiles / graph | Sparse multiscale queries or connected components | Index maintenance, fragmentation, edge invalidation. |
+
+These are candidate provider forms, not required separate implementations. The master requires a shared public contract and the ability to adapt, not universal support for every form inside one backend. A lake can have an authoritative 0D inventory, a capacity curve, a surface and derived pressure. A graph describes connections; it is not a second lake.
+
+## 3. Independent spatial domains and property layouts
+
+A transform change updates frame state and conservative external indexes, not unchanged local voxel data. A nested barrel may carry its own tank representation, material and thermal state through vehicle motion. World-space atmosphere and cabin atmosphere must not both own the same air mass. Parent transforms do not imply parent ownership or clocks. A leak publishes water into the stationary world; once transferred, it is no longer cargo.
+
+The same structure may retain one solid occupancy cuboid, one material descriptor, many thermal regions, a surface wetness field and sparse damage. A thermal update does not subdivide unchanged occupancy. When a phase change creates ice or a structural edit removes matter, the real dependency may require occupancy/topology changes; coordinate those under the interaction contract. Co-locating commonly sampled data in a prepared block is permitted without forcing their logical resolutions to become identical.
+
+For dyadic grids, independent axis levels `(lx,ly,lz)` yield `(2^lx,2^ly,2^lz)` metre cells. At the minimum target level -10, a metre contains 1024 cells along each axis; a cubic metre would contain 1,073,741,824 cells, requiring 4 GiB for one densely stored float32 channel. A 16 × 0.25 × 16 m uniform smoke layer instead needs one slab description or 4,096 cubic 0.25 m cells. Use native rectangular descriptions or an alternate provider as appropriate; an octree need not support all anisotropic partitions natively.
+
+## 4. Composable descriptions and overlaps
+
+Geometry and property support can be expressed with union, intersection, difference, replacement, masks, translation, rotation, restriction and channel-specific combination. A wall with a window can be an exact wall-minus-opening-plus-glass composition. Intersecting construction beams can share geometric occupancy while remaining independently editable. A conservative bounding cuboid enclosing a wall and window is not exact occupancy.
+
+| Overlap | Resolution obligation |
+|---|---|
+| Geometric / representational | Count union support once for occupancy; preserve object/edit membership separately. |
+| Hierarchical / indexed | Bounds are acceleration evidence, not authoritative matter. |
+| Semantic | Multiple labels may apply without physical interaction. |
+| Environmental | Channel-specific additive, maximum, weighted, precedence or other composition. |
+| Physical | Resolve medium, free volume and exclusive accountable inventories; mixed phases follow their capacity rules. |
+| Temporal / observational | Compare compatible revisions and validity; do not sum alternative estimates of one fact. |
+| Administrative | Subscriptions/interest overlap without sharing ownership. |
+
+Unrestricted operation trees can become expensive. Candidate strategies include local simplification, spatial indexing, compiled tiles, exact union compaction and sparse edit layers. Preserve construction identity and edit order where meaningful; no automatic destructive flattening of established facts. Derived conservative indexes may overlap without affecting resource totals. A provider must expose whether composition is exact, conservative or approximate for the requested operation.
+
+## 5. Preservation contracts and transition procedure
+
+Four guarantees may apply independently: inventory (quantities), observation (current answers), structure (ownership, identity, connectivity, editable membership) and evolution (subsequent behaviour for declared operations, conditions, tolerances and horizon). Equal mean temperatures are not sufficient to merge a stratified room with a uniform room if opening a high vent must yield a different temperature. A two-layer representation may be enough; a dense room-wide solver is unnecessary if it adds no required service.
+
+| Property | Required preservation when applicable | Candidate transition |
+|---|---|---|
+| Liquid/gas/particulate | Mass and composition, connected support, required boundary fluxes | Conservative restriction; reconstruct only supported detail. |
+| Thermal | Thermal energy, capacity and relevant gradients | Weighted/layered or analytical reduction; account for phase state. |
+| Wind | Required flux, direction, protected calm regions and boundaries | Coarse field plus boundary/gradient support. |
+| Material/occupancy | Authoritative occupancy and relevant barriers; identity | Exact palette, cuboid or exception composition. |
+| Light/sound | Required direction, band, attenuation and source timing | Cached probes or propagation summaries. |
+| Items | Count, order, arrival schedule and unique state where required | Contiguous batches or explicit identities. |
+
+Proposed transition protocol:
+
+```text
+1. Identify source revision, support, authoritative owner and applicable contract.
+2. Identify the intended query or physical operation and its service requirements.
+3. Construct a candidate description; compute its error/coverage bounds and inventory.
+4. Validate structure, observations and required future operations; check resource delta.
+5. Stage publication against compatible revisions. Commit or retain old state.
+6. Invalidate dependent views; retire old storage when readers and persistence permit.
+```
+
+Exact compaction must be reversible with respect to the declared information and operations; approximate coarsening cannot promise to recreate lost established detail. If an operation requires information the current form cannot retain, prepare a suitable receiving representation before committing. A concentrated smoke front entering a single-value room may need a layer or local field. If preparation fails, defer/reject or preserve pending contents without silently averaging away required support. Optional prediction may prepare early, but correctness cannot depend on a successful prediction.
+
+Example descriptor (proposal):
+
+```yaml
+representation: layered_room_air
+support: connected_room
+preserves:
+  inventory: [gas_species_mass, thermal_energy]
+  observations: [layer_mean_temperature, total_inventory]
+  structure: [room_identity, open_port_membership]
+  evolution: [declared_vent_exchange_model]
+valid_conditions: [settled_layers, compatible_geometry_revision]
+error_limits: assigned_by_profile
+on_unsupported_operation: prepare_or_defer
+```
+
+## 6. Detail obligations and persistence
+
+Unresolved details may be generated consistently with already-defined facts, seeds and aggregate quantities. Established facts (hidden sword, contaminated well, damage, ownership, scheduled deliveries) must survive. Disposable cosmetic detail and reconstructible indexes may be discarded under policy. Generating fine inventory from an existing aggregate is allocation, not additional production. Generator version changes do not authorize overwriting established state.
+
+Persist authoritative representations or sufficient reconstruction records, their identities, schemas, dependencies and outstanding commitments; do not require persistence of every derived cache. Loading may reconstruct a read-only description without changing physical evolution. An unloaded region can retain compact authoritative summaries and scheduled commitments. Save/load and cross-owner publication requirements are in [Interaction contracts](Interaction_and_Simulation_Contracts.md).
+
+## 7. Representation lifecycle and maintenance
+
+```mermaid
+flowchart TD
+  A[Define or load authoritative description] --> B[Resolve and publish]
+  B --> C[Read or edit]
+  C --> D{Current representation sufficient?}
+  D -->|Yes| B
+  D -->|No| E[Prepare candidate and validate]
+  E -->|Valid| B
+  E -->|Not valid| F[Retain old or pending state]
+  B --> G[Monitor fragmentation and maintenance cost]
+  G --> H[Compact or rebuild locally]
+  H --> E
+  B --> I[Retire obsolete revision after obligations]
+```
+
+Track allocated versus useful records, exception density, tree depth, index overlap, lookup cost, retained snapshots and rebuild churn. Trigger bounded compaction only when expected service savings justify its cost; use hysteresis and change-rate thresholds to avoid oscillation. On edit/restore workloads measure both physical equivalence and recovery of memory/query performance. Old readers must see coherent old state until release, not a mutated mixture of revisions.
+
+## 8. Implementation candidates and minimum vertical slice
+
+Start with a small exact provider (uniform regions plus explicit or sparse exceptions), a credible dense/reference provider, independent channels and a conservative domain index. Add direct typed batch access when supported. Use the same query corpus and revision/ownership semantics for every candidate. Layered and path providers follow when their workloads justify them. Compare memory, edit/query throughput, maintenance, transition costs and accuracy; do not choose the backend in advance.
+
+Exit criteria: verify moved/rotated domains; overlapping editable beams; uniform compaction; anisotropic support; independent thermal refinement; unknown vs absent; raw conservation at a mixed-resolution transfer when resource services are present; old-snapshot retirement; repeated coarsen/refine and edit/restore workloads. See [Verification](Verification_and_Benchmarking.md) for the full acceptance catalog. Storage and composition decisions remain open in [Architecture Decisions](Architecture_Decisions.md).

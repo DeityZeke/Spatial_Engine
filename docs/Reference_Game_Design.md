@@ -1,0 +1,104 @@
+# Reference Game Design
+
+**Companion specification:** revision 0.1 · aligned with master v0.3  
+**Status:** proposed design; not an implemented or validated specification.  
+**Scope:** Proposed sandbox experience, gameplay pillars, progression candidates, environmental agency and optional fictional mechanics.
+
+**Authority:** [Spatial Engine master v0.3](Spatial_Engine_Design_v0.3.md) remains the overarching design reference. This document elaborates its applicable contracts; it does not supersede them. Any new implementation choices, example limits, interface shapes or algorithms here are proposals unless recorded through [Architecture Decisions](Architecture_Decisions.md).
+
+**Master coverage:** [Master §1.1](Spatial_Engine_Design_v0.3.md#11-target-host-games), [Master §1.2](Spatial_Engine_Design_v0.3.md#12-requirements-by-scope), [Master §19.1](Spatial_Engine_Design_v0.3.md#191-spatial-operations), [Master §19.2](Spatial_Engine_Design_v0.3.md#192-game-defined-causes-with-shared-consequences), [Master §19.3](Spatial_Engine_Design_v0.3.md#193-future-resource-dependent-magic), [Master §19.4](Spatial_Engine_Design_v0.3.md#194-source-discovery-and-persistent-effects), [Master §20.1](Spatial_Engine_Design_v0.3.md#201-world-concept), [Master §20.2](Spatial_Engine_Design_v0.3.md#202-gameplay-pillars), [Master §20.3](Spatial_Engine_Design_v0.3.md#203-example-play-scenarios), [Master §20.4](Spatial_Engine_Design_v0.3.md#204-player-feedback-and-accessibility), [Master §20.5](Spatial_Engine_Design_v0.3.md#205-world-scale-persistence), [Master §20.6](Spatial_Engine_Design_v0.3.md#206-persistent-world-generation-and-player-agency).
+
+## 1. Vision and status
+
+The reference game is an open-ended persistent sandbox in which players survive, build, engineer, explore and reshape a reactive world. It demonstrates the engine's capabilities, but its mechanics are not mandatory spatial-foundation dependencies. No title, art style, camera, progression tree, combat model, world size, narrative, multiplayer mode or platform is finalized. The game can be hosted in a voxel-like construction world, a destructible microvoxel world or conventional mesh/terrain presentation. Prototype both voxel and mesh geometry providers to demonstrate portability.
+
+The experience should reward reasoning about connected systems rather than memorizing one-off interactions. A door affects air, heat, smoke, light and sound. A lake is a resource, not only an image. A player can change the environment with an irrigation network or a fictional spell, and those consequences persist. Believable effects and controllable difficulty take precedence over scientific exactness.
+
+## 2. Gameplay pillars
+
+| Pillar | Player experience |
+|---|---|
+| Reactive survival | Shelter, warmth, water, breathable air, exposure, light and smoke matter. |
+| Construction and engineering | Build walls, barrels, reservoirs, dams, pipes, factories, vehicles and independently moving structures. |
+| Industrial automation | Collect, route, store, transform and consume resources; design networks with bottlenecks and capacity. |
+| Environmental agency | Deforest, restore, irrigate, flood, drain, divert or shelter land; observe long-term effects. |
+| Elemental/magical interaction | Use items and spells as legitimate sources of environmental change, with optional environmental resource costs. |
+| Discovery and systems mastery | Combine existing mechanics to invent solutions; inspect and learn the world's cause-and-effect rules. |
+
+### Proposed player loop (not finalized progression)
+
+Observe environmental conditions and find resources → create shelter/tools or select a source of change → build or operate a system → observe physical and logistical consequences → adapt, expand or restore the environment. Over time, settlement and industrial networks make distant resources relevant. The player should be able to accomplish objectives using several valid strategies rather than a mandatory recipe for every situation.
+
+| Example objective | Several possible approaches |
+|---|---|
+| Keep warm | Insulation, shelter from wind, fire, warmed material, a heat-emitting item. |
+| Supply water | Rain collector/gutter, stream diversion, reservoir and pump, optional water magic. |
+| Remove indoor smoke | Roof vent, open door, chimney, powered fan, source reduction. |
+| Automate production | Conveyors, buffers, splitters, power generation, fluid supplies and storage. |
+| Recover dry land | Irrigation, soil retention, suitable plants and windbreaks; account for climate and time. |
+
+These are scenario proposals, not a finalized quest system or guaranteed success from any one action.
+
+## 3. World state and environmental agency
+
+A procedural world may begin with regional climate, terrain, watersheds, vegetation suitability, resource budgets and coarse settlement facts. Unresolved detail can be generated consistently when needed; established changes persist. Faraway factories, reservoirs and ecology advance under declared causal obligations even if not rendered. Host rules define in-game time scaling, offline advancement, progression, difficulty and restoration speed. Revisit a place to see consequences, not regenerated pristine terrain.
+
+Local feedback should be intelligible: a forest creates shade and wind resistance; its removal changes those conditions; moisture and plant growth respond over time. A downstream village can be affected by an upstream dam. Drought/desertification and restoration are conditional on climate, moisture, drainage, soil, salinity and vegetation. Do not make every ecosystem collapse from a single edit, or every desert instantly green from a bucket of water.
+
+Closed-world water accounting with atmospheric recycling is the intended reference-world policy. Resource repair is a resilience feature, not a player-facing source of free water. See [Environmental and Resource Systems](Environmental_and_Resource_Systems.md) for the exact safeguards and [Interaction Contracts](Interaction_and_Simulation_Contracts.md) for persistence and causality.
+
+## 4. Core play scenarios and feedback
+
+| Scenario | Player actions | Observable response | Main capabilities |
+|---|---|---|---|
+| Early shelter | Build cabin, light fire, open/close window, place rain collector | Heat, smoke, light and sound change; exposed collector fills; shelter reduces wind | Geometry, thermal, combustion, aerosols, air, hydrology, propagation |
+| Hydraulic workshop | Construct irregular tank, connect occupied pipes, valve and lower reservoir | Correct water levels, head-driven transfer, retained pipe contents, leak/runoff | Capacity, pressure, transport, ledger |
+| Factory/smeltery | Supply ore, water/lava, energy; split/merge items and manufacture | Visible throughput, buffers, waste heat/exhaust, backpressure | Logistics, manufacturing, electrical, environment |
+| Mobile construction | Build vehicle with fuel/water tanks, cabin, machinery; move and rotate | Independent local grids, liquid surface follows gravity, external wind, persistent leaked water | Domains, transport, moving containers, atmosphere |
+| Underwater base | Construct air chamber and moonpool, operate pump/compressor, breach hull | Gas/liquid pressure balance, flooding/venting, changed audibility and light | Mixed phases, pressure, topology, propagation |
+| Watershed engineering | Dam/divert stream, clear or plant trees, irrigate dry land | Flow, soil moisture, shade, local exposure and growth evolve | Weather, runoff, ecology, causal advancement |
+| Elemental interaction | Carry warm sword, fire ice arrow, cast fire wall/water ball | Shared thermal, phase, combustion and moisture effects where permitted | Influences, transactions, magic rules |
+
+A minimal game configuration can present ordinary campfires and pipes. Enabling richer modules should add genuine interactions without requiring special code for every pair. Teach players with visible fill surfaces, smoke movement, light leakage, sound muffling, wind/vegetation cues and clear machine/blockage states. Numeric meters and overlays are optional; offer interpretable pressure, capacity, flow and resource availability where helpful.
+
+## 5. Construction and industrial gameplay
+
+Player-built geometry defines capacity and boundaries. Custom reservoirs may hold configured fluids such as water, honey or lava; connectors, valves and pumps form networks. Ordinary pipes physically contain fluid, conveyors move discrete items with spacing, and configurable tubes can carry permitted items/fluids. Splitters, mergers, storage, consumers and manufacturers use common routing and transfer constraints. Engines, windmills, waterwheels, solar generation and batteries provide candidate energy systems. Bare and insulated wires obey the selected circuit and connection policy.
+
+Example: rainwater collected from a roof feeds a reservoir; wind power drives a pump to an elevated tank; a smeltery uses water and materials, warming the workshop; ventilation removes smoke. Loss of wind stops powered supply but does not delete water already in pipes. Freezing, fuel availability and output congestion are solvable problems rather than arbitrary scripted shutdowns.
+
+Optional compact/shrink technology can change effective item occupancy while retaining identity and original properties. It may provide a fantasy or advanced technology progression; no setting or unlock mechanism is selected. Full transport semantics are in [Industrial Transport and Networks](Industrial_Transport_and_Networks.md).
+
+## 6. Items and magic as sources of change
+
+An item, projectile, spell, machine or natural source may publish a spatial influence with shape, location/frame, strength, falloff, orientation, duration, budget and relevant occlusion. Contributions already emitted remain in their owning world state. Natural and fictional sources use the same environmental systems; a spell need not be physically possible, but its declared consequences are consistent.
+
+| Example | Game-defined rule | Environmental consequence |
+|---|---|---|
+| Fire sword | Emits heat while carried/equipped | Warms its bearer, heats surroundings and may affect ice or eligible fuel. |
+| Ice arrow | Removes heat and requests freezing or configured conjuration | Ice occupies space, changes material/boundaries and can obstruct flow. |
+| Firewall | Initial mana sustains source; later mana or environmental fuel required | Heat/light, updraft, smoke and possible spread through dry vegetation. |
+| Water ball | Extract available liquid, fog or vapour; optional conjuration | Local water is debited, projectile has declared contents; moisture availability matters. |
+| Rain spell | Transfer water from atmosphere/reserve or explicitly create it | Precipitation collects in reservoirs, wets soil and affects ignition. |
+| Silence field | Change acoustic transmission/source rules | Changes audibility without requiring airflow or light changes. |
+
+Resource-dependent magic is an optional future direction. A water mage in mist may gather more existing water than in a dry desert; repeated extraction depletes accessible moisture. The designer may permit only manipulation, use mana for conjuration, or choose a hybrid. Query available resources with evidence, reachability and filters; reserve them before consuming. An inaccessible region is not free water. Extraction may also exchange thermal energy in a richer model. Exact mana costs, maximum radius and spell progression are open.
+
+A firewall on stone expires when its finite magical supply ends unless continuing energy or fuel is provided. Dry grass can ignite and persist after the source disappears; wet grass may resist. Magic-created quantities are authorized sources, not accidental deficits. Effects remain subject to module availability and game balance. The master does not require real-world chemical fidelity or automatic availability of every spell.
+
+## 7. Player-facing controls, fairness and persistence
+
+Offer simulation complexity and survival difficulty settings separately from rendering/audio quality. Module presets should explain what effects are active and what fallbacks apply. A heat overlay, tank meter or diagnostic recorder cannot change authoritative evolution by its passive use. A player action or automated controller is an explicit world input. Rendering may interpolate water surfaces and item positions without inventing quantities. Keep warnings and feedback understandable: insufficient fuel, blocked output, empty source, full tank, unsafe pressure under game rules, missing connection or unavailable information.
+
+Established player modifications, unique items, stored resources, pending deliveries and ecological consequences survive save/load and absence of observation. Game-day length, offline simulation, region activation policies, server ownership and cross-platform determinism need explicit design choices. A developer may deliberately accelerate ecology but must maintain the declared causal relationships.
+
+## 8. Reference prototype milestones
+
+1. **Cabin test:** build/edit a room, toggle atmosphere/thermal/aerosol modules, open vents and compare observable effects.
+2. **Water test:** fill arbitrary reservoirs from rain, connect primed pipes, transfer and spill water; validate reserve policy.
+3. **Industry test:** automate basic production with buffers and power, then block output and verify persistence.
+4. **Mobile and underwater tests:** rotated barrel in vehicle; cross-domain leak; trapped-air moonpool.
+5. **Regional test:** change water routing and vegetation, observe gradual response with bounded world advancement.
+6. **Optional magic integration:** reuse sources/transactions for warm sword, freezing, firewall and water extraction.
+
+This is a proposed demonstration order within the master roadmap, not a release schedule. Use shared technical [acceptance scenarios](Verification_and_Benchmarking.md) to verify these experiences. Avoid extending gameplay scope before the underlying contracts pass. Final identity of the game and its platform, art, setting, narrative, progression, rules and difficulty are intentionally unselected.

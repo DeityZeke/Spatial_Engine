@@ -1,0 +1,116 @@
+# Industrial Transport and Networks
+
+**Companion specification:** revision 0.1 · aligned with master v0.3  
+**Status:** proposed design; not an implemented or validated specification.  
+**Scope:** Generalized pathways, physically occupied transport, routing, storage, power and manufacturing.
+
+**Authority:** [Spatial Engine master v0.3](Spatial_Engine_Design_v0.3.md) remains the overarching design reference. This document elaborates its applicable contracts; it does not supersede them. Any new implementation choices, example limits, interface shapes or algorithms here are proposals unless recorded through [Architecture Decisions](Architecture_Decisions.md).
+
+**Master coverage:** [Master §8.2](Spatial_Engine_Design_v0.3.md#82-typed-topological-relationships), [Master §9.2](Spatial_Engine_Design_v0.3.md#92-containers-and-occupancy), [Master §11.1](Spatial_Engine_Design_v0.3.md#111-generalized-transport-pathway), [Master §11.2](Spatial_Engine_Design_v0.3.md#112-transfer-constraints-and-transactions), [Master §11.3](Spatial_Engine_Design_v0.3.md#113-transformation-interface), [Master §11.4](Spatial_Engine_Design_v0.3.md#114-transport-state-versus-flow-solution), [Master §16.3](Spatial_Engine_Design_v0.3.md#163-pipes-contain-actual-resources), [Master §17.1](Spatial_Engine_Design_v0.3.md#171-components-and-networks), [Master §17.2](Spatial_Engine_Design_v0.3.md#172-item-transport-and-occupancy), [Master §17.3](Spatial_Engine_Design_v0.3.md#173-fictional-transport-shrink-technology), [Master §17.4](Spatial_Engine_Design_v0.3.md#174-electrical-power-and-mechanical-generation), [Master §17.5](Spatial_Engine_Design_v0.3.md#175-manufacturing-and-environmental-coupling).
+
+## 1. Purpose and shared concepts
+
+An industrial system is a network of resource-bearing containers, spatial pathways, ports, constraints and transformations. A graph answers connectivity and routing questions; a path describes where contents physically or logically exist. The same infrastructure supports fluid pipes, conveyor belts, pneumatic tubes, electrical networks, rivers and fictional conduits without assigning them identical mathematics.
+
+For general transaction, time, revision and failure rules, use [Interaction and Simulation Contracts](Interaction_and_Simulation_Contracts.md). The global ledger, fluid pressure, phase state and environmental reserve rules are defined in [Environmental and Resource Systems](Environmental_and_Resource_Systems.md). This document adds industrial-specific constraints and proposed execution models.
+
+## 2. Transport and storage descriptor
+
+```text
+Path: stable id; domain/frame; shape/centerline/segments; endpoint ports
+      allowed payload types; mixing and exclusion rules; physical/effective capacity
+      mass/slot/pressure limits; throughput; direction; speed/drive/resistance
+      contents and occupancy; exposure/material; routing and revision
+Port: id, owner, location, orientation, admissible payloads, typed connectivity
+      available intake/dispatch, reserved capacity, valve/gate/filter state
+Container: owner, geometry, inventory, supported resource types, capacity policy
+```
+
+These are logical data contracts, not object layouts. A path can attach to moving or rotated domains, and cross-domain ports connect without grid alignment. Explicit connection rules determine whether docking creates a hydraulic, electrical or logistical edge. Physical shape, admission, occupancy and throughput can differ. A 20 L pipe may support 100 L/s throughput; a belt rated 60 items/min may hold a different number of items based on length, spacing and occupied lanes. A logical power network need not store electrical energy inside every wire; batteries and capacitors may own it.
+
+| Transport | Allowed payload | Movement model |
+|---|---|---|
+| Conveyor | Discrete items | Ordered lanes, speed, spacing, backpressure |
+| Liquid/gas pipe | Allowed fluids/gases | Pressure/head, conductance, capacity and phase state |
+| Pneumatic tube | Small items/capsules and carrier gas if enabled | Driven transport with occupancy constraints |
+| Compact/shrink conduit | Configurable items, fluids or both | Effective occupancy transformation and custom drive |
+| Electrical wire | Electrical energy / circuit state | Network-specific voltage, current and resistance |
+| River/channel | Water and optional sediment | Gravity, stage, discharge, storage |
+| Magical conduit | Mana or configured payloads | Game-defined rules |
+
+A minimal transfer-only mode is available only if the host explicitly permits it; physically meaningful fluid paths normally retain contents. A full isolated pipe can contain water even if net flow is zero. Pipe breakage releases actual contents to an eligible owner (see environmental fluids contract). Exposed hot items or pipes can exchange heat, rain can wet cargo, and freezing can restrict transport if enabled.
+
+## 3. Components and connection contracts
+
+| Component | Responsibility | Important constraints |
+|---|---|---|
+| Source / extractor | Introduce authorized supply or debit environmental inventory | Rate, resource availability, power and ownership. |
+| Storage / buffer | Retain material, discrete items or energy | Admission, occupancy, reservations, capacity, identity. |
+| Conveyor / tube / pipe | Hold and move permitted payloads | Spatial support, travel time, throughput, pressure or spacing, mixing. |
+| Splitter | Distribute accepted flow or arrivals | Routing policy, downstream availability, fairness/priority. |
+| Merger | Combine upstream supply | Arbitration, ordering, available receiving capacity. |
+| Filter / sorter | Admit or route by type/metadata/destination | Reject or retain unmatched items explicitly. |
+| Pump / motor / valve | Apply drive or regulate movement | Resource/energy requirement, pressure/load, state and transition order. |
+| Manufacturer | Transform reserved inputs into outputs | Recipe, duration, intermediates, output capacity, conditions. |
+| Consumer | Convert resources into work/effects | Demand, capacity and supply; legitimate removal or conversion. |
+| Generator / battery | Convert or store energy | Supply curves, charge/discharge limits, losses, permitted circuit connection. |
+| Sensor / controller | Observe state and submit explicit control actions | Evidence, freshness, event ordering, authority. |
+
+A sensor read is passive; a control action based on that read is an intentional simulation input. Do not allow presentation-only inspection to actuate machinery. Component states and routing decisions persist independently of their visible meshes.
+
+## 4. Transfer, congestion and routing
+
+A transfer request supplies resource, amount, source, destination, path, interval, expected revisions and acceptable partial policy. Check source amount and reservations, permitted payload, path capacity, destination intake, movement rate and applicable constraints. Prepare receiving representations before losing required information. Commit resource ownership once. Reject, defer or accept a clearly defined partial quantity; leave blocked resources in valid upstream or in-transit state.
+
+Backpressure is resource-specific. Liquid pressure reduces or reverses flow; a full belt prevents advancing into occupied space; an output buffer prevents machine completion; electrical load affects the selected circuit model. Shared interfaces expose acceptance, capacity and reason codes, not one universal equation.
+
+Example proposal: a splitter receives 120 items/min, output A can receive 60, B can receive 30. A balanced policy may allocate 60 and 30 respectively; 30 items/min remain blocked upstream (or enter valid local buffer). The exact timing of each item, arbitration and saturation depend on declared routing and spacing rules. A priority policy, round-robin, weighted distribution, destination route, overflow and lowest-congestion policy are alternatives, not mandatory algorithms. Simultaneous competing transfers must resolve consistently under the declared reproducibility requirement. A graph cycle cannot create inventory or unlimited throughput.
+
+## 5. Item path representation and adaptive advancement
+
+Represent unique items individually where identity/properties matter; fungible items may compact into ordered runs or batches. Record path occupancy and arrival schedules, not only rate. A constant speed path can derive position analytically from entry time until a drive, geometry, spacing or receiver condition changes. Congestion requires re-evaluating schedules and preserving sequence. If a downstream machine blocks, its output buffer fills, then upstream movement/production is constrained according to actual capacities.
+
+```text
+Detailed: [item A @ x0, item A @ x1, item B @ x2, unique item C @ x3]
+Compacted: ordered runs [A x2, B x1, unique C x1], with valid spacing/time support
+Aggregate: only if count, composition, order/timing and unique state obligations remain satisfied
+```
+
+Visual interpolation is a derived observation; it does not consume or deliver items. Moving a conveyor domain does not rebuild unchanged local transport state. If the item leaves a moving network, ownership and spatial support transfer explicitly. A stable solved drive or rate does not imply stationary contents. Distant factories continue obligations analytically, by events or under periodic advancement as required; unloading cannot cancel in-transit items or committed deliveries.
+
+## 6. Fictional compact/shrink transport
+
+The developer can define a conduit admitting liquids, gases, items or a mixture using effective occupancy rules. A shrink gate might reduce linear dimensions by factor `k`, reducing effective volume by `k^3` (uniform scaling assumption). Identity, original size, metadata, contents and mass rules remain recorded. The designer decides whether the fictional transformation changes effective mass, consumes energy or limits time in transit. This does not impose physically realistic material shrinkage on the world.
+
+On egress, validate that destination capacity can receive the restored item; if not, retain it in an accountable compacted buffer. If the conduit fails, a configured spill/recovery/exit policy must preserve item identity and explicitly manage physical occupancy. No duplicate item is created by restoring size. Ordinary belts need only permit discrete items; ordinary pipes may permit fluids/gases; small-cargo or magic tubes are configurable, not universal defaults.
+
+## 7. Electrical and mechanical power
+
+The minimal proposed electrical model is a supply/demand network with rated generators, storage, consumers, loss and connection constraints. Richer models solve voltage, current and resistance with appropriate circuit equations, including wire limits and dynamic load. Bare wires may create connections on contact where the host's electrical geometry policy permits; insulation restricts unintended contacts. Electrical topology is not automatically the same as physical adjacency or plumbing.
+
+Windmills sample available wind, waterwheels sample flow, engines convert configured fuel or thermal resources, and solar collectors sample incident light. Energy accounting separates generated power, stored energy, work, waste heat and explicitly allowed losses. An enabled detailed environmental model can account for energy extracted from its medium; simpler games may treat generation as authorized supply subject to a resource policy. Power transfer is not an item queue by default. Use the master ledger and thermal contribution interfaces for energy continuity.
+
+A battery has energy capacity (e.g. joules), charge/discharge power limits (watts), efficiency and state; a full battery rejects extra charge or routes it through a declared loss/export. A pump applies a head/pressure contribution based on selected power and hydraulic model; loss of power changes driving state without deleting liquid in the pipe. Wires, generators and engines may produce waste heat or sound if modules are enabled.
+
+## 8. Manufacturing and transformation
+
+A recipe/process specifies typed inputs and quantities, outputs and by-products, duration, environmental conditions, energy/mana requirements, intermediate progress and cancellation/failure behaviour. Reserve inputs before consuming them; avoid promising unavailable output space. Decide whether a machine starts only with output capacity reserved or may accumulate intermediate/finished goods in an accounted buffer.
+
+```yaml
+process: example-smeltery
+inputs: [ore, reductant, thermal_energy]
+outputs: [refined_material, slag, exhaust, waste_heat]
+conditions: [minimum_temperature, required_duration]
+output_policy: reserve_or_buffer
+cancellation_policy: preserve_or_explicitly_transform_intermediates
+```
+
+Quantities, chemistry and durations are intentionally unspecified; actual recipes are game-defined. Industrial transformations, boilers, turbines, cooking, material phase changes and magic use shared resource transactions; their kinetics/conditions remain domain-specific. A machine may receive integrated power or heat over time, not merely sample instantaneous availability. A failure cannot duplicate resources or claim completed production twice.
+
+## 9. Environmental integration scenarios
+
+A factory's smelter consumes ore/fuel and power, releases heat/exhaust, and requires ventilation. A windmill powers a pump from rain-filled reservoir to irrigated field; batteries smooth supply fluctuations. A cold night can freeze a pipe; a heater may thaw it. A boiler can generate steam, transport heat and feed a turbine according to selected fidelity. Vehicles carry their own fluid, electrical and logistics networks and can dock without grid merging. These effects are optional couplings: disabling thermal or atmospheric modules should leave a conventional industrial game with explicit fallback rules.
+
+## 10. Minimum industrial implementation and verification
+
+Start with path state, a container, source, consumer and deterministic admission; then add splitter, merger, buffer and manufacturer. Validate no loss under backpressure, unique items, ordering, travel time, changing speeds, path destruction, move/unload/save and concurrent requests. Integrate a simple power provider and a pump with occupied pipe; add hydraulic and electrical detail only where needed. The candidate representation must be compared against explicit per-item transport for correctness and complete workload cost. All rates, routing algorithms, electrical model, supported payload rules and performance targets remain proposals. See [Verification and Benchmarking](Verification_and_Benchmarking.md) and [Architecture Decisions](Architecture_Decisions.md).

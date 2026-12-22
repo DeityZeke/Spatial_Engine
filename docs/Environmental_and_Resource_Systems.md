@@ -1,0 +1,158 @@
+# Environmental and Resource Systems
+
+**Companion specification:** revision 0.1 · aligned with master v0.3  
+**Status:** proposed design; not an implemented or validated specification.  
+**Scope:** Physical and environmental module responsibilities, resource conservation, fluids, light and spatial sound.
+
+**Authority:** [Spatial Engine master v0.3](Spatial_Engine_Design_v0.3.md) remains the overarching design reference. This document elaborates its applicable contracts; it does not supersede them. Any new implementation choices, example limits, interface shapes or algorithms here are proposals unless recorded through [Architecture Decisions](Architecture_Decisions.md).
+
+**Master coverage:** [Master §9.1](Spatial_Engine_Design_v0.3.md#91-distinct-concepts), [Master §9.2](Spatial_Engine_Design_v0.3.md#92-containers-and-occupancy), [Master §10.1](Spatial_Engine_Design_v0.3.md#101-world-resource-ledger), [Master §10.2](Spatial_Engine_Design_v0.3.md#102-resource-lifecycle-and-reserve-policy), [Master §10.3](Spatial_Engine_Design_v0.3.md#103-audit-semantics), [Master §10.4](Spatial_Engine_Design_v0.3.md#104-redistribution-strategy), [Master §10.5](Spatial_Engine_Design_v0.3.md#105-availability-aware-reconciliation-and-correction-durability), [Master §15.1](Spatial_Engine_Design_v0.3.md#151-climate-atmosphere-and-wind), [Master §15.2](Spatial_Engine_Design_v0.3.md#152-thermal-and-material-exchange), [Master §15.3](Spatial_Engine_Design_v0.3.md#153-water-cycle-moisture-and-weather), [Master §15.4](Spatial_Engine_Design_v0.3.md#154-combustion-and-aerosols), [Master §15.5](Spatial_Engine_Design_v0.3.md#155-ecology-and-land-change), [Master §15.6](Spatial_Engine_Design_v0.3.md#156-shared-secondary-consumers), [Master §16.1](Spatial_Engine_Design_v0.3.md#161-settled-liquids-and-irregular-containers), [Master §16.2](Spatial_Engine_Design_v0.3.md#162-hydrostatic-pressure-and-flow), [Master §16.3](Spatial_Engine_Design_v0.3.md#163-pipes-contain-actual-resources), [Master §16.4](Spatial_Engine_Design_v0.3.md#164-rain-collection-runoff-and-surface-flow), [Master §16.5](Spatial_Engine_Design_v0.3.md#165-mixed-phase-spaces-pressurized-rooms-and-moonpools), [Master §16.6](Spatial_Engine_Design_v0.3.md#166-moving-and-destructible-containers), [Master §18.1](Spatial_Engine_Design_v0.3.md#181-light-as-simulation-data), [Master §18.2](Spatial_Engine_Design_v0.3.md#182-3d-spatial-sound).
+
+## 1. Scope and module integration
+
+This document defines the environmental behaviours and resource invariants required by the reference-world capability profile. It is not a mandatory physics stack for spatial-only hosts. The runtime and typed topology are defined in [Interaction and Simulation Contracts](Interaction_and_Simulation_Contracts.md); information support and adaptation are defined in [Spatial Information and Representation](Spatial_Information_and_Representation.md). Industrial path routing and manufacturing are detailed in [Industrial Transport and Networks](Industrial_Transport_and_Networks.md). The host controls visuals, audio, balance and fictional input sources.
+
+### Module catalog
+
+| Module | Publishes / owns | Cheap baseline | Optional interactions |
+|---|---|---|---|
+| Climate | Ambient temperature, seasonal/day cycles, background humidity | Procedural geography, elevation and time functions | Weather, vegetation, water bodies, light |
+| Atmosphere / wind | Air velocity, gas inventory, pressure or pressure perturbation | Constant/procedural wind, drag and gusts | Buoyancy, pressure exchange, rooms, thermal, terrain |
+| Thermal | Energy, medium-specific temperature | Source falloff, lumped exchange | Conduction, convection, radiation, phase changes, material storage |
+| Moisture | Atmospheric vapour, surface wetness, soil moisture as configured | Local reservoirs and evaporation | Wind, humidity, heat, infiltration, transpiration |
+| Weather / precipitation | Rain/snow rates, cloud influence | Regional procedural weather | Moisture transport, condensation, hydrology, sunlight attenuation |
+| Hydrology / liquids | Water or other fluid mass, stage, depth, flow | Containers, level curves, directed runoff | Pressure networks, flooding, infiltration, erosion, phase changes |
+| Combustion | Fuel consumption, heat, gases, light/emission events | Timed or fuel-driven fire | Oxygen, wetness, heat-driven spread, wind, aerosols |
+| Aerosols / suspended matter | Smoke, dust, fog droplet or pollutant mass | Rise, diffusion, decay/deposition | Airflow, rain scavenging, optical attenuation, inhalation |
+| Ecology | Vegetation cover, biomass, growth state | Suitability from climate/moisture | Soil, nutrients, light, water uptake, wind resistance, fire |
+| Light | Incident light, visibility, optional spectral/directional data | Ambient + local sources | Geometry, smoke, clouds, materials, plants, solar panels |
+| Acoustics | Source events, audibility, paths, frequency bands | Distance attenuation | Occlusion, portals, reflection, medium and structure transmission |
+| Electrical / power | Voltage, current, power, energy storage | Supply-demand graph | Wind/water generation, wire heating, pumps, motors, solar |
+| Logistics | Item occupancy, batches, arrivals | Graph/path transport | Filters, splitters, congestion, item properties, storage |
+| Manufacturing | Process state, resource transformations | Timed recipes | Power, heat, fluids, waste, process conditions |
+| Gravity / force provider | Gravity or effective acceleration field | Host constant gravity | Moving domains, artificial gravity, buoyancy, runoff |
+| Gameplay/custom fields | Threat, scent, visibility, radiation, mana, etc. | Analytic or coarse fields | Any registered inputs, propagation and resource rules |
+
+The catalog identifies candidate responsibilities, not permission for overlapping modules to own a resource twice. Choose one authority for each accounted inventory (e.g. atmospheric vapour); weather and moisture submit transactions or contributions to that owner. A climate baseline is not local authoritative thermal energy. A fallback must be explicitly identified, and an unavailable authoritative provider is not a disabled module or implicit empty space. The following baseline/richer models are proposals to validate, not claims of physical accuracy or finalized solvers.
+
+## 2. Materials, substances and capacity
+
+Materials describe boundary/physical behaviour (thermal capacity and conductivity, optical and acoustic transmission, permeability, drag, combustibility, absorption, strength where enabled). Substances describe phase, composition, density, viscosity, compressibility and transitions. Resources are tracked quantities or identities with accounting rules; not every resource occupies volume. Define a container by shape, ports, available capacity, permitted payloads and ownership. Containers can be authored, discovered from geometry, fixed, moving, rotated, nested or composed from non-uniform connected regions.
+
+A container separately constrains physical and effective volume, mass, slots, pressure rating, energy storage and throughput. Gas uses the remaining free volume and may compress; liquids may mix or stratify under configured rules. An edit, spill, freeze or resize must retain or move displaced contents under coordinated commit rules. A barrier's wind, water, heat, light and acoustic properties are independent. A thin transparent pane must not disappear as an airflow boundary merely because the wind field is coarse.
+
+### Resource authority and units
+
+| Resource | Conservation target | Recovery or boundary policy |
+|---|---|---|
+| Water | Mass across phases | Atmosphere, soil, surface water, global reserve |
+| Air / gases | Mass by species where modeled | Ambient atmosphere, gas reserve, explicit space venting |
+| Thermal energy | Energy, not temperature | Surrounding matter, thermal reserve, radiative boundary export |
+| Smoke / particulates | Mass or configured proxy | Air, deposits, transformations |
+| Items | Count, type, identity where unique | Inventory, physical drop, explicit recovery storage |
+| Electrical energy | Energy through work, storage and losses | Battery, useful work, waste heat, declared losses |
+| Mana | Game-defined units | Ambient mana reserve if enabled |
+| Pressure, temperature, light level, AI influence | Not independently conserved | Recompute from underlying state or source fields |
+
+Use mass for water across phases, joules for tracked energy, and count/identity for items. Show liquid-water-equivalent volume to players where useful. Pressure and temperature are derived physical states; do not inject arbitrary pressure or temperature into a global reserve. Thermal energy can be redistributed through an explicitly configured heat reserve or environmental sink. Low-cost light/acoustic models may use non-conserved proxy fields. External inputs and permitted fictional creation/removal are explicit accounting events.
+
+## 3. World Resource Ledger and reserve policy
+
+Enabled accounting tracks each conservation key once. Aggregate incrementally by owner/domain; audit compatible active and unloaded inventories, in-transit contents, committed transfers, pending buffers and environmental reserves. Reservations are counted exactly once at their owner (or transferred into a buffer, not both). Derived density/pressure/cache views are not additional inventories.
+
+```text
+expected = initial + authorized imports/creation - authorized exports/destruction
+accounted = sum(authoritative inventories, in-transit contents, reserves, pending buffers)
+residual = expected - accounted
+```
+
+Transformations use appropriate conserved components. For an audited 100 L transfer of ordinary water, 15 L in pipes, 70 L in the destination, 10 L on the ground and 5 L evaporated are 100 L liquid-equivalent, not lost water. Real accounting uses mass. A correction that restores missing mass raises `accounted`, not `expected`.
+
+### Three safeguards (reference-world policy)
+
+| Condition | Required policy |
+|---|---|
+| Known contents cannot retain their precise representation | Recover locally first; coarsen or move to regional/global reserve. Atmosphere draws from reserve at a controlled rate and returns water to the ordinary cycle. |
+| Environmental reserve full | Apply configured bleed-off. Prefer eligible closed-world environmental stores; if those are full, retain accounted pending overflow or defer. A permitted external export is logged and lowers the expected total once. |
+| Reserve verified completely empty and confirmed unexplained deficit | Inject exactly the missing difference through a uniquely identified correction into reserve for natural redistribution, staging through an accounted buffer if capacity requires it. |
+
+Uniform release weights physical eligible area or volume rather than allocated cell count; climate/capacity weighting is a richer option. Atmosphere uptake, condensation and precipitation are separate processes. With atmosphere disabled, use an explicit cheap provider or retain the reserve. Do not bypass the empty-reserve gate while it contains resources. Report persistent deficits even when repair is not allowed. Excess correction must remove the excess from eligible authoritative stores, not silently increase the expected total; quarantined inventory stays accounted until committed removal/correction.
+
+### Audit and fault procedure
+
+- Establish completeness or sufficient proof of the discrepancy at compatible revisions. Unloaded or unavailable summaries do not imply missing mass; verify that reserve balance is truly zero before injection.
+- Compare raw local and global residuals with configured absolute/relative tolerances; record affected owners, audit revision, time, resource, severity and known cause.
+- Commit corrections with durable unique operation IDs, so save/load and retries cannot repeat an injection. If a missing record returns, reconcile the resulting excess explicitly.
+- Keep raw solver tests separate from repair tests. Disable automatic correction during conservation measurements; inject controlled deficits, overflow, duplicates and incomplete evidence in reserve tests.
+
+Reserve redistribution restores global inventory, not the original distribution or local numerical correctness. A closed-world water policy includes every bleed-off store. An open-world policy can export mass or energy only as an authorized boundary operation. Exact caps, audit cadence, repair rate and severe-error handling remain open in [Architecture Decisions](Architecture_Decisions.md).
+
+## 4. Climate, air, pressure and wind
+
+The cheapest baseline is procedural ambient temperature/humidity and prevailing wind based on location, season, day cycle, elevation and weather. Add locally resolved velocity and pressure differences when required. Relative buoyancy models hot, less-dense air rising and cooler, denser air descending; a room/portal network approximates exchange, and local fields resolve obstructed airflow where useful. No global compressible CFD solver is assumed.
+
+| Model tier (proposal) | Provides | Needs |
+|---|---|---|
+| Ambient | Region/time/elevation functions, directional gusts | Geography, clock, host defaults |
+| Coarse flow | Wind exposure, porous resistance, deflection | Terrain, boundary and vegetation properties |
+| Enclosure | Gas quantity, free volume, pressure, exchange through ports | Connected volumes, temperature or configured gas model |
+| Local solver | Buoyancy, circulation, obstruction, gradients | Prepared numerical support and conservative interface fluxes |
+
+Windbreaks reduce local wind through directional porous canopy resistance; cutting trees removes that resistance and shade, without guaranteeing all wind becomes stronger. Wind influences convection and evaporation; wind chill is primarily a heat-loss/exposure effect, not an arbitrary decrease of air temperature. Coarse wind must respect protected calm regions and thin barriers within its declared service guarantees.
+
+## 5. Thermal exchange and material state
+
+A thermal owner tracks energy and effective capacity where the selected model calls for conservation. For a simple fixed-phase lump with constant heat capacity `C`, a transferred energy `Q` changes temperature by `Q/C`. Candidate conduction model between two well-mixed bodies: `P = G*(T1-T2)`, where effective conductance `G` is in W/K; integrate over time and apply equal/opposite energy changes. Clamp or substep unstable explicit updates so passive exchange does not overshoot equilibrium. Material changes and phase transitions may alter capacity and require latent-energy handling in richer models.
+
+Radiation uses direction, visibility, distance, absorption and reflection as appropriate. Convection transfers energy to/from flowing media and carries it with advected matter; insulated boundaries reduce exchange. Lumped room and wall states or analytical relaxation can be sufficient until gradients or vents require refinement. Heat from sunlight, a sword, a furnace or a fire enters as a source contribution; the thermal owner integrates it. Never sample instantaneous source power as the only record of a short pulse.
+
+## 6. Moisture, weather, runoff and ecology
+
+A water cycle consists of vapour, fog/cloud droplets where modeled, precipitation, soil and surface water, rivers/lakes, groundwater, vegetation, ice/snow, storage and reserve. Evaporation moves available water to the atmosphere based on exposed area, temperature, moisture deficit and flow; condensation reverses the transfer when conditions permit. Regional precipitation can use procedural or coarse stochastic dynamics constrained by supply where conservation is enabled. Snow accumulates, drifts, deposits and melts. All rates need units and interval semantics.
+
+Surface runoff can use a directed terrain graph or shallow surface cells, with basins, spill thresholds, infiltration and drainage. River reaches can carry 1D discharge/storage; floodplains use surface or local 3D models. Do not allow overlapping catchments to produce duplicate water. An exposed collector with rain rate `R`, area `A`, duration `dt`, efficiency `eta` receives `V=R*A*dt*eta` in consistent units; 10 mm/h × 1 m² × 2 h at full capture yields 20 L. A roof blocks direct capture; a gutter redirects captured rain; overflow remains part of the world.
+
+Ecology uses suitability from moisture, light, temperature, fertility and disturbance; more detail adds biomass, seeds, nutrient and water budgets, interception, transpiration, erosion and salinity. Vegetation supplies shade, porous drag, fuel and habitat. Dams/diversions can reduce downstream recharge and growth; irrigation can restore moisture and enable vegetation under suitable conditions. Do not hardcode desertification or greening solely from a river edit. Biomes can become classifications of evolving conditions, with host-configurable game timescales.
+
+## 7. Combustion, aerosols and emergence
+
+The combustion owner consumes eligible fuel or an explicit game-defined supply; it publishes heat, light and exhaust/smoke according to the chosen model. Independent minimum fire is a timed/fuel-driven source. With thermal exchange, oxygen, moisture and wind enabled, fuel ignition/spread and intensity respond to those inputs. The aerosol module can support smoke accumulation, rise, diffusion, deposition, dilution and advection. Rain scavenging, optical attenuation and inhalation are optional consumers. Generic conservative transport routines can be reused for smoke, dust, scent and vapour, with different source/sink and settling rules.
+
+| Enabled subset | Desired outcome |
+|---|---|
+| Fire only | Ordinary game fire; optional cosmetic smoke; no required atmospheric simulation. |
+| Fire + thermal | Material/room heating and cooling. |
+| Fire + aerosol | Smoke accumulates under ceiling with a cheap buoyancy/vent model. |
+| Fire + aerosol + wind/atmosphere | Smoke follows flow and pressure-driven ventilation. |
+| Fire + moisture + materials + oxygen | Fuel wetness, composition and ventilation affect ignition and spread. |
+
+Dust storm: dry liftable material + sufficient wind + particle transport. Firestorm: sustained intense combustion + fuel + coupled airflow and oxygen, not heat and wind alone. Fog: condensed droplets in suitable air; can supply water and attenuate light. Classify these phenomena from state rather than relying exclusively on scripted events. Feedback loops require bounded coupling and numerical stability, not unbounded amplification.
+
+## 8. Fluids, irregular reservoirs and occupied pathways
+
+For a connected settled basin under uniform gravity, derive volume `V(h)=integral A(z) dz` from cross-sectional free area; invert it at the current liquid volume. Store mass and density model, derive volume and surface elevation. A five-layer basin with 1 m layers of areas 20, 40, 80, 100 and 120 m² has 360 m³ total capacity. At 100 m³, the first two layers consume 60 m³, the next layer is half full, and the surface is 2.5 m high. A simple fill fraction is not a height fraction in an irregular tank. Clip the surface and occupancy to the connected interior; account for union volume and spill points. Disconnected basins do not equalize before a valid connection.
+
+For settled uniform-density liquid, `P=P_surface+rho*g*depth`. With water near 1,000 kg/m³ and `g=9.81 m/s²`, 1 m depth adds about 9.81 kPa gauge pressure. For a primed filled path, a candidate head model is `H=z+P/(rho*g)` and `Q=K*sign(ΔH)*sqrt(abs(ΔH))`, with `K` calibrated in consistent units. Flow direction and backpressure follow both ends' heads; a submerged receiving outlet develops backpressure, but flow stops at equal heads (without other driving forces), not simply when water first reaches the inlet. Include resistance, capacity, viscosity, valves and pumps as selected. A closed/sealed receiver or unprimed/part-filled path may need a different model; do not apply the filled-pipe equation indiscriminately.
+
+A pipe owns contents: 10 m length, 0.1 m internal diameter holds `pi*(0.05 m)^2*10 m ≈ 0.07854 m³ = 78.54 L`. Isolating it does not erase those contents; breaking it can spill the available liquid. Use occupied path segments, aggregate state or longitudinal composition intervals; transport time and identity of each resource remain subject to the contract. Flow and contents are separate: stable pressure does not stop movement of contaminants or heat. See [Industrial Transport and Networks](Industrial_Transport_and_Networks.md) for common port and congestion interfaces.
+
+### Mixed-phase and moving containers
+
+An air pocket over an opening underwater can remain partly dry because gas pressure balances external liquid pressure. A candidate lumped model uses `P*V=n*R*T` for an ideal gas with appropriate absolute pressure and temperature, plus external hydrostatic pressure. Incoming water reduces gas space; leaking air can allow flooding. Air supply, temperature and connected free volume alter equilibrium. Handle multiple connected gas/liquid spaces and capacity constraints; do not model air as an unlimited negative liquid quantity.
+
+A barrel has a local domain. Its settled liquid surface follows effective gravity, not local Y; cache/invalidate capacity curves by orientation and gravity. Open containers spill when water reaches an outlet under the selected model. Sealed containers retain mass; richer models handle acceleration, sloshing, multiple phases and zero-gravity alternatives. A leak from a moving vehicle transfers to world space, with its support and interval recorded. Changing representation or destroying a tank must not drop contents.
+
+## 9. Light and spatial sound
+
+Light and sound have independent propagation, but share boundary queries, typed portals, material data and caching. Simulation observations are separate from rendered pixels and audio waveforms.
+
+| Capability | Baseline | Richer options | Consumers |
+|---|---|---|---|
+| Light | Ambient and distance-based sources | Occlusion; transparent boundaries; portal/approximate indirect light; direction, spectral data and smoke/cloud/water attenuation | Plants, solar panels, exposure/thermal, AI and stealth |
+| Acoustic | Spatial sources and distance attenuation | Wall transmission, occlusion, around-corner/portal paths, bands, reflections/reverb, medium and structural transmission, Doppler | AI hearing, wildlife, sensors, sonar and presentation |
+
+An open door allows direct light and reflected illumination beyond direct line of sight, depending on the selected model. A closed opaque wall blocks direct light. Glass may transmit light while sealing air. Sound can pass through materials, diffract around obstacles and travel through air/water/structure; frequency-dependent attenuation may be important. Cache source events and propagation/path summaries rather than globally evolving individual acoustic pressure waves. Different domains use compatible transforms for source/listener/geometry. Optional presentation adapters translate observations into visuals or playback without authoritative changes.
+
+## 10. Validation and integration sequence
+
+First verify standalone lumped heat, gas and liquid calculations. Then integrate a constructed tank, primed occupied pipe and leak/overflow; add reserve tests separately from raw conservation. Build a small room with fire, material heat exchange and passive or driven ventilation. Test module subsets and unavailable providers, thin barriers, moving tank leaks, rain collection, pressure balance in a moonpool, light/sound door changes and regional irrigation/deforestation. The [verification catalog](Verification_and_Benchmarking.md) defines all scenarios and evidence requirements. Candidate solver tiers, material coefficients, ecology depth, time-step and performance limits remain open; no measurements or finalized physical constants database is claimed.

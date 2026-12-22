@@ -1,0 +1,150 @@
+# Interaction and Simulation Contracts
+
+**Companion specification:** revision 0.1 · aligned with master v0.3  
+**Status:** proposed design; not an implemented or validated specification.  
+**Scope:** Time, snapshots, module communication, typed topology, atomic changes, execution and reproducibility.
+
+**Authority:** [Spatial Engine master v0.3](Spatial_Engine_Design_v0.3.md) remains the overarching design reference. This document elaborates its applicable contracts; it does not supersede them. Any new implementation choices, example limits, interface shapes or algorithms here are proposals unless recorded through [Architecture Decisions](Architecture_Decisions.md).
+
+**Master coverage:** [Master §2.4](Spatial_Engine_Design_v0.3.md#24-standalone-numerical-libraries), [Master §4.5](Spatial_Engine_Design_v0.3.md#45-observation-independence), [Master §7.3](Spatial_Engine_Design_v0.3.md#73-required-refinement-and-predictive-preparation), [Master §8.2](Spatial_Engine_Design_v0.3.md#82-typed-topological-relationships), [Master §8.3](Spatial_Engine_Design_v0.3.md#83-phenomenon-specific-boundaries), [Master §11.2](Spatial_Engine_Design_v0.3.md#112-transfer-constraints-and-transactions), [Master §11.4](Spatial_Engine_Design_v0.3.md#114-transport-state-versus-flow-solution), [Master §12.1](Spatial_Engine_Design_v0.3.md#121-independently-addressed-time), [Master §12.2](Spatial_Engine_Design_v0.3.md#122-communication-contracts), [Master §12.3](Spatial_Engine_Design_v0.3.md#123-publication-and-synchronization), [Master §12.4](Spatial_Engine_Design_v0.3.md#124-coordinated-changes-across-authoritative-owners), [Master §12.5](Spatial_Engine_Design_v0.3.md#125-determinism-repeatability-and-reproducibility), [Master §13.1](Spatial_Engine_Design_v0.3.md#131-module-contracts), [Master §13.2](Spatial_Engine_Design_v0.3.md#132-scheduling-and-coupling), [Master §13.3](Spatial_Engine_Design_v0.3.md#133-fidelity-controls), [Master §13.4](Spatial_Engine_Design_v0.3.md#134-runtime-profiles-and-safe-degradation), [Master §14.1](Spatial_Engine_Design_v0.3.md#141-independent-activity-dimensions), [Master §14.2](Spatial_Engine_Design_v0.3.md#142-equilibrium-steady-state-and-execution-modes), [Master §14.3](Spatial_Engine_Design_v0.3.md#143-causal-relevance-beyond-proximity), [Master §14.4](Spatial_Engine_Design_v0.3.md#144-distinct-extents-of-a-phenomenon), [Master §22.4](Spatial_Engine_Design_v0.3.md#224-contract-precedence-and-budget-failure), [Master §23.3](Spatial_Engine_Design_v0.3.md#233-streaming-and-persistence).
+
+## 1. Capability boundaries and module descriptor
+
+An optional module declares what it owns, what it consumes, which outputs are authoritative or derived, and its fallback when an optional dependency is absent. A constant wind provider, a hand-authored wind volume or an atmospheric solver can fulfill the same velocity input contract at different fidelity. The core has no fire-specific or weather-specific rule. Standalone numerical functions accept explicit values/arrays/graphs without requiring a domain or runtime. Host advancement may replace an engine scheduler if the same logical contracts are upheld.
+
+```yaml
+module: example-thermal
+version: proposed
+owned_state: [thermal_energy]
+observations: [temperature]
+required_inputs: [] # actual solver declares requirements
+optional_inputs: [material_properties, air_velocity, moisture, light_exposure]
+fallbacks: {air_velocity: configured_still_air_or_baseline}
+contributions: [heat_energy]
+transactions: [thermal_transfer]
+clock_and_steps: defined_by_profile
+representation_contracts: defined_per_provider
+persistence_and_replay: defined_by_profile
+```
+
+This is an illustrative descriptor, not a choice of schema. Declare module disable/enable effects: retain, convert, hand off, drain or otherwise account for owned quantities and commitments. A disabled consumer may use an explicit fallback or pending store; disabling a module does not delete its inventory. Derived outputs may be evicted if their dependencies and reconstruction obligations permit.
+
+## 2. Time and observation
+
+Logical world time is separate from simulation time, observation time, publication time, presentation time and scheduled event time. Each provider declares valid intervals, accepted age, interpolation/prediction rules and retained history. Pause and acceleration require an explicit clock mapping. A slow module catching up uses retained inputs, contributions or declared approximation, not an assumption that current conditions applied for the entire gap. No universal 4D storage or unlimited event history is required.
+
+| Operation | Authorized effect |
+|---|---|
+| Passive query, rendering or recording | Read committed/qualified state without changing authoritative evolution. |
+| Observation preparation | Allocate/update derived read indexes or views; no physical advancement or world randomness consumption. |
+| Simulation fidelity request | Explicitly alter authorized solver/representation/time configuration within preservation guarantees. |
+| World intervention / sensor-driven control | Submit an intentional ordered input or transaction. |
+
+Equivalent committed initial state, ordered inputs, logical time and authorized fidelity history must produce equivalent authoritative histories under the selected reproducibility contract regardless of observation count/order. Player proximity can be an explicit gameplay input to an LOD policy; diagnostic sampling cannot silently do so. Throttle or defer optional read work rather than quietly changing solver steps. If the machine cannot keep up, report logical-time lag. Keep required gameplay inputs and deadlines explicit.
+
+## 3. Communication mechanisms
+
+| Mechanism | Purpose and semantics |
+|---|---|
+| Observation | Read a value/bound with scope, revision, validity and accepted error. |
+| Invalidation | Mark relevant data potentially stale; not a statement of its new value or integrated effect. |
+| Contribution | Accumulate a signed quantity or influence over a defined interval and support. |
+| Ordered event | Record an occurrence or transition with time, order and identity. |
+| Transfer | Debit and credit authoritative resource owners under an explicit transaction. |
+| Reservation | Commit future quantity, capacity or a scheduled delivery without counting it twice. |
+| Constraint | Describe a limit or condition another calculation must respect. |
+| Coupled advancement | Advance mutually dependent states together when lagged sampling is insufficient. |
+
+Sampling is not transfer. An invalidation conveys possible staleness, not a new value or elapsed contribution. A producer emitting 8 kW for 0.2 s supplies 1,600 J, even if the consumer samples power only before and after the pulse. Commit the integrated contribution once over its spatial and temporal support. A moving source may require swept support rather than one endpoint. A valve's opening and closing can affect flow even between consumer steps; preserve ordered transitions and relevant duration.
+
+Proposed message envelopes:
+
+```text
+Observation: provider, support, value/bound, time, revision, evidence
+Contribution: id, producer, target, unit, integrated amount, support, interval, order
+Event: id, type, logical time, ordering key, payload, dependencies
+Reservation: id, source inventory, destination/path capacity, amount, expiry/release policy
+Transfer: operation id, reservation(s), authoritative debit/credit, time, result
+Constraint: scope, owner, validity, permitted bounds or conditions
+```
+
+Batch or aggregate messages only if needed timing, distribution, ordering and quantity survive. Consumers acknowledge committed effects; retries or load recovery must not duplicate them. Retain contributions until acknowledged or safely compacted according to consumer obligations. Exactly-once effect is the logical invariant, not a requirement that physical messaging never retries. Use scoped write access; producers submit heat, moisture or resource contributions rather than overwriting another owner's fields.
+
+## 4. Coherent publication and typed topology
+
+Select snapshots with compatible transform, geometry, boundary, topology, channel and inventory revisions. A reader may retain a coherent previous revision if its requirements allow stale data. Otherwise return a qualified result or defer. Providers can use immutable snapshots, versioned buffers, locks or other candidates; no one technique is finalized. Do not require a global barrier for every unrelated update.
+
+Connectivity is typed: adjacency, structural attachment, hydraulic flow, atmospheric exchange, thermal contact, optical transmission, acoustic transmission, electrical circuit, logistical routing, navigation and computational dependency are different relations. A sealed glass door blocks walking and bulk air, passes visible light, and transfers heat and attenuated sound. A paint change may affect optical transmission without modifying hydraulic or atmospheric connectivity. Edits invalidate only relevant derived relationships, with old data marked stale or unavailable until valid. Graphs may be shared, derived or evaluated on demand; the public semantics must remain separate.
+
+## 5. Coordinated world transaction
+
+A structural edit may affect several authoritative owners. The following immediate invariants differ from physical effects that evolve after commit:
+
+| Must be coherent at structural commit | Can advance after commit under its own time contract |
+|---|---|
+| Applicable geometry and open/closed boundary state | Hydraulic flooding and gas equalization |
+| Required typed topology and ownership/identity mappings | Heat exchange, sound/light propagation |
+| Displaced/retained/transferred resource accounting and valid capacity or explicitly pending resolution | Sloshing, buoyancy updates as quantities move |
+| Host collision revision or an explicit barrier preventing inconsistent gameplay access | Derived indexes, rendered meshes and nonessential caches |
+| Required reservations, contribution/event positions and revision dependencies | Optional refinement and maintenance |
+
+Proposed state machine (implementation mechanism open):
+
+```text
+PROPOSED -> PREPARED -> VALIDATED -> COMMITTED -> PUBLISHED
+    |           |          |
+    +-----------+----------+-> ABORTED or DEFERRED (old state retained)
+```
+
+1. Identify required authorities, dependencies and expected revisions.
+2. Stage geometry/topology/ownership changes and reserve any displaced or received capacity; prepare a valid receiving representation.
+3. Validate that immediate invariants hold together. Revalidate if revisions changed while preparing.
+4. Commit coherent state, including inventory debits/credits, reservations and durable operation identity. Publish a compatible revision set.
+5. Invalidate derived views, schedule subsequent physical consequences and retire old revisions when safe.
+
+An aborted operation releases or explicitly retains reservations per policy. An unsupported atomic host edit must be rejected/deferred or use a coordinated handoff/access barrier. Do not claim global atomicity over arbitrary external physics APIs. A breach can commit the opening and inventory obligations before flooding reaches equilibrium; later flux is physical advancement, not part of the structural commit. A capacity decrease must retain displaced contents in a valid destination or accounted pending representation, rather than commit impossible over-capacity state.
+
+Persistence must recover the previous coherent state or fully committed new state, never a mixture. Include durable transaction and event positions, pending buffers, identifiers, schemas and applicable revisions. Test interruptions at every chosen commit boundary. Old readers must remain coherent through rebuild and retirement.
+
+## 6. Process advancement and coupling
+
+Separate geometry rebuild, connectivity, driving solution, transport, thermal exchange, transformation, publication, observation preparation and presentation activity. A reservoir receiving and releasing 100 L/s can retain constant level while contaminants and energy move. Reuse the stable pressure solution if valid, but still advance its contents. A resting isolated tank with no sources, exchanges or due events can potentially sleep.
+
+| Mode | Suitable case | Wake / invalidation |
+|---|---|---|
+| Dormant | No relevant process changes | New input, edit, boundary/source change, due event. |
+| Analytical | Constant-speed transport or simple relaxation with stable coefficients | Changed drive, blocked receiver, boundary or validity expiry. |
+| Event-driven | Scheduled item arrivals, recipe completion, valve transitions | Event due or cancellation/revision. |
+| Periodic | Slow environment processes or regular local integration | Tick due; adjust only by authorized policy. |
+| Adaptive | Fronts, gradients, varying timescale | Error, activity or fidelity criteria. |
+| Coupled | Gas pressure/volume, thermal phase change, fire/oxygen feedback | Participating dependencies and solver contract. |
+
+A constant-speed item can use `x(t)=x0+v*(t-t0)` over the interval of validity. On congestion or changed speed, resolve current position and rebuild arrival schedules without changing order or duplicating items. For strongly coupled states, lagged sampling may be insufficient; use bounded substeps, coupling iterations or a specialized combined solver for the selected participants. The scheduler chooses valid execution, not one universal numerical method.
+
+## 7. Selective advancement and budget hierarchy
+
+The scheduler receives declared dependencies, due commitments, process activity and relevance hints. A distant dam supplying an occupied town remains relevant; nearby inert rock may sleep. Use explicit network/dependency relationships, direction, estimated time to impact, potential consequence and ownership. Avoid an unbounded global causality graph until measured benefits justify it.
+
+A phenomenon can have different physical, source, potential influence, actual affected, dependency, observation, active and persistence extents. A moving fire sword's source follows the player; heat, smoke and ignition already emitted remain where their owning processes place them. Invalidate affected support, not every domain touched by a large conservative bounding box unless necessary.
+
+Required preparation preserves incoming information before commit. Predictive preparation is optional, cancellable and budgeted. If memory is exhausted, preserve accounted pending state or defer/reject according to the applicable contract. Follow master §22.4: immediate integrity and hard invariants precede authorized quality targets, performance and optional work. Optional diagnostic costs must not silently alter authoritative advancement.
+
+## 8. Reproducibility and random streams
+
+| Guarantee | Meaning |
+|---|---|
+| Input repeatability | Recorded commands, events, timing and configuration can be replayed. |
+| Structural determinism | Equivalent edits produce equivalent authoritative geometry, identity and ownership. |
+| Transactional determinism | Competing requests follow a stable, specified arbitration rule when required. |
+| Numerical repeatability | Computed values agree within declared tolerances on a specified configuration. |
+| Bitwise determinism | Identical bits under specified platforms/builds/execution rules; opt in only when needed and proven. |
+| Behavioural reproducibility | Supported gameplay outcomes agree within defined conditions and time horizons. |
+| Statistical reproducibility | Distributions and long-term aggregate behaviour agree within specified statistical bounds. |
+
+A contract identifies equivalence level, initial state, ordered commands, logical time, solver/platform version, authorized fidelity configuration, seed and tolerance/horizon. Use exact logical checks for identity, committed edits and no double spending. Numerical, behavioural or statistical reproducibility may be more appropriate for wind or cloud patterns; specify and test rather than assume. World-generated facts use stable keys such as seed, domain/region, phenomenon, generator version and logical event identity, not one shared sequential stream whose consumption depends on discovery or diagnostics. Persist established facts and define generator migration policy.
+
+## 9. Integration lifecycle and failure reporting
+
+A host adapter supplies stable identity, geometry/transform changes, gravity, time and external inputs; it consumes snapshots, changes and diagnostics. A notification of a committed edit is not a second edit. Declare who authoritatively applies an ice/damage geometry change, and which revisions require coordination. On missing dependency, stale snapshot, capacity conflict or budget failure, report the explicit status, affected support, held commitments and safe next action. Never make unavailable equivalent to absent.
+
+First implementation: validate standalone numerical functions; build coherent read/write boundaries; implement one transactional transfer and one structural edit across two participating owners; exercise exact pulse accounting, ordered valve events, independent observation stress, deterministic reservation arbitration and save/replay failure injection. Add coupled stepping and optional predictive scheduling only where the chosen modules demand them. See [Verification](Verification_and_Benchmarking.md) and [Architecture Decisions](Architecture_Decisions.md).

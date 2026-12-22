@@ -1,0 +1,134 @@
+# Architecture Decisions
+
+**Companion specification:** revision 0.1 · aligned with master v0.3  
+**Status:** proposed design; not an implemented or validated specification.  
+**Scope:** Open decision register, decision workflow and ADR template; separate from architectural requirements and experimental results.
+
+**Authority:** [Spatial Engine master v0.3](Spatial_Engine_Design_v0.3.md) remains the overarching design reference. This document elaborates its applicable contracts; it does not supersede them. Any new implementation choices, example limits, interface shapes or algorithms here are proposals unless recorded through [Architecture Decisions](Architecture_Decisions.md).
+
+**Master coverage:** [Master §2.1](Spatial_Engine_Design_v0.3.md#21-logical-layers-and-dependency-direction), [Master §2.2](Spatial_Engine_Design_v0.3.md#22-capability-profiles), [Master §22.2](Spatial_Engine_Design_v0.3.md#222-complete-information-lifecycle-cost), [Master §22.4](Spatial_Engine_Design_v0.3.md#224-contract-precedence-and-budget-failure), [Master §25.1](Spatial_Engine_Design_v0.3.md#251-major-design-decisions-still-open), [Master §25.2](Spatial_Engine_Design_v0.3.md#252-principal-technical-risks), [Master §25.3](Spatial_Engine_Design_v0.3.md#253-specification-limits), [Master §25.4](Spatial_Engine_Design_v0.3.md#254-foundational-architecture-decisions-to-validate).
+
+## 1. Purpose and status
+
+This register distinguishes the design constraints already stated in master v0.3 from implementation choices that require evidence. No implementation-level architecture decision is marked accepted merely because a candidate appears in the master or a companion document. No benchmark has been run. The decision IDs and priority/order below are proposed organizational choices to help begin development, not finalized selections.
+
+The master remains authoritative for intended guarantees. If a future decision conflicts with a master requirement, either reject it or explicitly revise the master and affected companions through a documented decision. Do not silently redefine a requirement in an ADR. Reference the [verification catalog](Verification_and_Benchmarking.md) for acceptance IDs; store experimental outputs separately under `benchmarks/results/`.
+
+## 2. Stable design constraints (not implementation selections)
+
+| Constraint from v0.3 | What remains undecided |
+|---|---|
+| Independent rotated/nested/moving domains | Coordinate storage, frame-index representation and numeric types. |
+| Unique half-open aligned-grid ownership, negative floor and explicit conversions | Range, bit width, exact interchange representation, algorithms. |
+| Minimum target cell size 2^-10 m (0.9765625 mm), not mandatory solver size | Maximum domain extent, native provider types and fine-scale allocation strategy. |
+| Independent properties, anisotropic support and service-preserving adaptation | Backend layout, hot blocks, compaction strategy. |
+| Evidence-aware reads and observation independence | Snapshot mechanism, cache/policy implementation, budget isolation. |
+| Typed topology and coherent immediate edits | Graph layout, enclosure algorithm, host handoff, journal/locks. |
+| Resource continuity and configurable three-tier reserve safeguards for reference world | Capacity, release/audit/correction settings, storage and numeric accounting. |
+| Modular services and standalone numerical use | Language, module packaging, host and runtime selection. |
+| Realistic consequences and game-defined causes | Fidelity, game rules, progression and fictional mechanics. |
+
+These constraints are master-level commitments for their applicable profiles, not proof of implementation readiness.
+
+## 3. Open implementation decision queue
+
+All entries below are **Open**. Candidate choices are alternatives to investigate. Phase labels refer to master §24.1, not dates or completed work.
+
+| ID | Decision | Candidate directions / trade-off | Evidence or acceptance IDs | Needed by |
+|---|---|---|---|---|
+| ADR-001 | Language, toolchain, host and platform | Compare native compiled and managed approaches, integration, profiling, SIMD/GPU access, portability and tooling; no language selected. | Reproducible build + small standalone kernel/query baseline | 0 |
+| ADR-002 | Capability packaging and dependencies | Separate libraries, feature flags, optional host scheduler; avoid dependency cycles and mandatory allocation. | F-01, F-02 | 0 |
+| ADR-003 | Numeric coordinates and units | Signed dyadic indices, fixed-point interchange, doubles, region/local offsets; choose ranges, checked operations, conversion policies and frame types. | F-03, F-04, S-01 | 0 |
+| ADR-004 | Initial provider and storage backend | Dense reference plus ordinary chunks, hierarchical tiles/bricks, cuboid/exception provider or sparse alternatives. | F-05, F-06, F-16, F-32, F-36, F-37; S-03, S-04 | 0–1 |
+| ADR-005 | Query service coverage and API | Exact/partial/bounded results, provider capability matrix, filters, contact/tie rules, native batch handles. | F-03, F-07, F-15–F-17 | 0–1 |
+| ADR-006 | Authority, ownership and overlap | Exclusive accountable stores, masks, per-channel composition, local/host authority, moving boundaries. | F-17, F-18, S-01, S-02, S-23 | 1–2 |
+| ADR-007 | Composition, editing and identity | Exact cuboids/CSG, procedural masks, sparse edits, local flattening; preserve independent edit membership. | F-21, F-32, S-06 | 1 |
+| ADR-008 | Independent property layout | Anisotropic rectangular providers, isotropic tree plus slabs, separated channels vs co-located hot blocks. | F-05–F-07; complete workload comparison | 1 |
+| ADR-009 | Preservation and refinement | Per-provider supported operations and tolerances; exact vs approximate transitions, required receiving preparation. | F-20, F-22, F-35, S-03–S-05 | 1–1b |
+| ADR-010 | Publication and observation isolation | Immutable snapshots, versioned buffers, resolved handles, locks; separate authoritative and optional read budgets. | F-08, F-09, F-25, F-34 | 1–1b |
+| ADR-011 | Clock, contributions and retention | Logical-time representation, ordered events, acknowledgement, retention/checkpoints, mixed rates and catch-up. | F-23–F-27, S-24 | 1b |
+| ADR-012 | Reproducibility and procedural randomness | Per-service equality/bounds, keyed streams, event counters, reduction order, generator versions and border identity. | F-08–F-10, F-31, F-35 | 0–1b |
+| ADR-013 | Activity and causal scheduling | Explicit dependencies, analytical/event/periodic execution, relevance hints, coupling and wake rules. | F-26–F-29 | 1b |
+| ADR-014 | Predictive preparation | On-demand baseline vs bounded lookahead; speculation budget and cancellation. | F-22, F-30; measure net latency/cost | 1b+ |
+| ADR-015 | Topology and boundaries | Typed graph or derived views; enclosure discovery, thin barriers, material transmission, localized invalidation. | F-13, S-06, S-08 | 2 |
+| ADR-016 | Coordinated commits and durable recovery | Staged revisions, optimistic checks, participant locks, journal or equivalent; host collision/geometry handoff. | F-11, F-12, F-14, F-25, S-24 | 2 |
+| ADR-017 | Conservation representation and audit | Resource numeric representation, regional summaries, reservation accounting, coherent revisions and tolerance. | F-17–F-19, F-38, S-05, S-17 | 2 |
+| ADR-018 | Reserve deployment policy | Closed-world environmental bleed-off proposed; optional recorded export, capacity/rate/audit intervals, pending overflow and excess policy; preserve empty-reserve gate. | F-19, F-38, S-14–S-17 | 2 |
+| ADR-019 | Hydraulic and mixed-phase fidelity | Level curves, head-based filled flow, occupied intervals; define partial fills, viscosity, gas pockets, slosh, siphon and transient limits. | S-07–S-13, S-23 | 3, 6 |
+| ADR-020 | Thermal/air/fire solver models | Lumped thermal, local gradients, procedural wind, portal pressure, sparse flow, stable feedback and fallbacks. | F-20, F-23, F-33, S-18, S-19 | 4 |
+| ADR-021 | Industrial transport and power | Explicit items vs ordered batches, routing/arbitration, simple supply-demand vs circuit equations, output reservations. | F-27, S-21, S-22, S-24 | 5 |
+| ADR-022 | Light and acoustic integration | Host data adapter, cached probes, rays/portals, indirect contribution, event propagation and audio integration. | F-13, S-20 | 7 |
+| ADR-023 | World/environment boundaries and ecology | Finite/open atmosphere/ocean, gravity/planet model, sunlight/radiation, groundwater, soil, nutrients, seeds and ecological timescale. | S-11, S-14–S-16, S-25 | 8 |
+| ADR-024 | Persistence and generation migration | Established/unresolved/disposable detail, schema versions, unloaded obligations, generator update constraints. | F-10, F-12, F-31, F-34, S-24 | 1–9 |
+| ADR-025 | Maintenance and workload economics | Fragmentation measures, local rebuild, hysteresis, retirement and amortized maintenance budget. | F-32, F-34–F-37 | 1–10 |
+| ADR-026 | Performance budgets and target hardware | Define representative scenes, independent scaling axes, required tolerances, latency/memory goals and failure policy. | F-09, F-14, F-30, F-36, F-37 and benchmark baselines | 0 onward |
+| ADR-027 | Multiplayer and application integration | Single-player-first vs server-authoritative, replay/rollback/lockstep, host adapters and network ownership. | F-08, F-10–F-12, S-01, S-24 | before production integration |
+| ADR-028 | Game identity, progression and fictional mechanics | Title, setting, visual style, camera, difficulty, construction approach, magic costs/shrink technology and player agency. | Reference game scenarios; S-22, S-26 where selected | 9 |
+
+The queue consolidates open areas from master §§25.1 and 25.4. Revisit each entry only when its capability is in scope. Related decisions may be split if independently testable. Keep early choices reversible, including data format/version migration plans where necessary. The implementation should not wait for all 28 entries to be decided before starting bounded tests.
+
+## 4. Principal risks to track
+
+- **Cross-resolution and cross-domain exchange:** fluxes and geometry may not align; use conservative transfer interfaces and explicit ownership.
+- **Topology churn:** repeated destruction or moving domains can make enclosure detection expensive; bound rebuilds, cache and use versioned dirty regions.
+- **Strong feedback and unstable solvers:** fire/oxygen/heat/air, gas/liquid and hydrology/ecology loops need bounded coupling and stable time steps.
+- **Resource ledger hiding bugs:** repair can preserve global totals while local behaviour remains wrong; log discrepancies and test local conservation separately.
+- **Lossy coarsening changing gameplay:** preserve item order, arrival schedules, barriers and relevant gradients; clearly define what may be approximated.
+- **Unbounded simulation scope:** use vertical slices and avoid implementing every future module upfront; reserve high fidelity for justified cases.
+- **Excessive generalization:** share interfaces and reusable mechanisms, not one storage structure or solver for every domain. Prefer small implementations proven by real workloads.
+- **Visual/simulation divergence:** ensure visual water levels, smoke, lighting and conveyor items represent authoritative state or clearly declared cosmetic approximations.
+
+Each decision record identifies affected risks, mitigation and evidence. Failure to meet a required invariant is not a performance trade-off. A candidate may be rejected for excessive lifecycle cost even if one hot loop is faster.
+
+## 5. Decision lifecycle (proposed)
+
+| Status | Meaning |
+|---|---|
+| Open | Problem and alternatives identified; no chosen mechanism. |
+| Proposed | A specific candidate with context and a verification plan. |
+| Accepted | Explicitly selected for a stated scope with rationale, evidence or clearly acknowledged untested risk and review conditions. |
+| Rejected | Candidate evaluated and not selected; rationale retained. |
+| Deferred | Capability or decision not currently needed; conditions for revisiting recorded. |
+| Superseded | An earlier decision replaced by a linked new record; retain historical rationale. |
+
+A record can be accepted for a narrow experiment without promising production adoption, but state that scope explicitly. Implementation completion is separate from decision status. Store actual experimental evidence in run records, not in the permanent decision rationale as duplicated raw output.
+
+## 6. ADR template
+
+Copy the following when a specific choice is ready for review. Suggested filename: `docs/decisions/ADR-XXX-short-title.md`. Update the queue with status and a relative link. Do not assign an accepted date or result unless actually decided.
+
+```markdown
+# ADR-XXX — Title
+
+Status: Open / Proposed / Accepted / Rejected / Deferred / Superseded
+Date: YYYY-MM-DD (when recorded)
+Scope: capability profiles and affected modules
+Master reference: v0.3 §...
+Related decisions: ...
+
+## Context and problem
+What service is required? Which constraints and invariants apply?
+
+## Options considered
+For each option: design, applicability, trade-offs, implementation cost.
+
+## Decision
+Chosen option, or explicitly unresolved. Scope and assumptions.
+
+## Evidence
+Acceptance IDs, run IDs, code/configuration versions, raw results links.
+If untested, state exactly what is not verified and why the decision is provisional.
+
+## Consequences
+Performance, correctness, dependencies, persistence, migration, failure modes.
+
+## Review and rollback criteria
+Conditions for revisiting, measurements still required, compatibility plan.
+
+## History
+Date and changes; superseding decision link if applicable.
+```
+
+## 7. Initial sequence recommendation
+
+Before foundation implementation, settle a minimal experiment's language/toolchain, coordinate types/ranges, exact reference provider, supported query operations, invariants, test oracle and workload protocol. Keep arbitrary coordinate scaling, advanced composition, adaptive physics, full environmental reserves and every industrial solver outside the initial experiment unless needed to test a declared contract. The master defines long-term scope; experiments decide economical mechanisms one at a time.

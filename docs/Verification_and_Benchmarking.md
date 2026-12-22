@@ -1,0 +1,232 @@
+# Verification and Benchmarking
+
+**Companion specification:** revision 0.1 · aligned with master v0.3  
+**Status:** proposed design; not an implemented or validated specification.  
+**Scope:** Acceptance catalog, reproducible experimental method, performance baselines and implementation exit gates.
+
+**Authority:** [Spatial Engine master v0.3](Spatial_Engine_Design_v0.3.md) remains the overarching design reference. This document elaborates its applicable contracts; it does not supersede them. Any new implementation choices, example limits, interface shapes or algorithms here are proposals unless recorded through [Architecture Decisions](Architecture_Decisions.md).
+
+**Master coverage:** [Master §22.1](Spatial_Engine_Design_v0.3.md#221-explicit-error-and-service-budgets), [Master §22.2](Spatial_Engine_Design_v0.3.md#222-complete-information-lifecycle-cost), [Master §22.3](Spatial_Engine_Design_v0.3.md#223-resource-and-fidelity-budgets), [Master §22.4](Spatial_Engine_Design_v0.3.md#224-contract-precedence-and-budget-failure), [Master §22.5](Spatial_Engine_Design_v0.3.md#225-independent-scaling-dimensions), [Master §23.4](Spatial_Engine_Design_v0.3.md#234-debugging-and-observability), [Master §23.5](Spatial_Engine_Design_v0.3.md#235-operational-observability-and-maintenance), [Master §24.1](Spatial_Engine_Design_v0.3.md#241-proposed-implementation-phases), [Master §24.2](Spatial_Engine_Design_v0.3.md#242-subsystem-acceptance-tests), [Master §24.3](Spatial_Engine_Design_v0.3.md#243-benchmark-method-and-targets-to-define), [Master §24.4](Spatial_Engine_Design_v0.3.md#244-foundational-acceptance-tests).
+
+## 1. Evidence status and method
+
+No test or benchmark has been executed as part of these design documents. This file is the test plan, not a results report. It contains the master's 64 proposed acceptance scenarios, with stable proposed IDs for linking future test code and result artifacts. Each implemented capability must pass the applicable categorical invariants and agreed numerical/behavioural budgets. An unsupported optional capability is not a passing implementation. Record not run, blocked, pass or fail explicitly in individual run records, not in this design catalog.
+
+Use a small independently understandable oracle, fixed inputs and a credible baseline before optimizing. Distinguish correctness (including raw conservation), reproducibility, performance and visual plausibility. A successful global ledger audit cannot prove local flow correctness. A convincing render cannot prove occupancy or conservation. A faster approximate method is not a fair replacement for an exact method unless their required service is equivalent.
+
+## 2. Acceptance criteria and controls
+
+| Error or guarantee | Example measurement or requirement |
+|---|---|
+| Spatial | Surface position or intersection distance error. |
+| Temporal | Event ordering, arrival error or maximum staleness. |
+| Magnitude | Temperature, pressure or concentration error. |
+| Directional | Wind, flux or light direction error. |
+| Conservation | Absolute and relative mass/energy drift, local and global. |
+| Topological | Correct separation, connectivity and permitted routes; no accidental sealed/open transition. |
+| Structural | Exact resource ownership, committed identity and edit membership. |
+| Evolutionary | Bounded divergence under supported actions over a defined horizon. |
+| Statistical | Stable aggregate rainfall, growth or turbulence distribution under refinement. |
+| Transactional | No double spending, duplication, negative inventory or duplicate committed effects. |
+
+Hard invariants (such as no duplicate committed effects, correct declared connectivity, ownership and item identity) are pass/fail. Numerical targets must be selected per test, operation, profile, time horizon and units before evaluation. A value such as 0.5°C in the master is an illustration, not an accepted tolerance. Measure localized error as well as means. Repeated fine/coarse transitions and long runs require cumulative-error checks. Compare authoritative history and commitments, not presentation output, for observation-independence tests.
+
+### Proposed test case record
+
+```yaml
+case_id: F-08
+capability_profile: to_be_defined
+implementation_revision: to_be_defined
+inputs_and_seed: to_be_defined
+initial_state_and_versions: to_be_defined
+logical_time_and_horizon: to_be_defined
+fidelity_and_observation_policy: to_be_defined
+oracle: to_be_defined
+required_invariants: []
+metrics_and_tolerances: []
+fault_or_variation: to_be_defined
+expected_result: to_be_defined
+```
+
+Define setup, action, oracle, required result and controlled variables. For optional module combinations, explicitly state missing-input/fallback policy. For persistence, capture committed history, outstanding commitments, and recovery state after injected interruption. For conservation, disable automatic repair during numerical tests and report local and global residuals before any correction; use separate intentional fault scenarios to test reserve safeguards.
+
+## 3. Foundational acceptance catalog
+
+The F-series retains the 38 scenarios of master §24.4 in their existing order. The text is reproduced as an intentionally traceable test catalog; numerical values in the master are example fixture parameters, not general performance requirements. All are proposed and not yet run.
+
+| ID |  Test | Setup / action | Expected result |
+|---|---|---|---|
+| F-01 | Standalone foundation | Build and query geometry with all simulation and accounting modules absent | Discovery and supported editing work without mandatory runtime or environmental allocations. |
+| F-02 | Standalone numerical routines | Calculate heat exchange and hydraulic flow with explicit inputs; no world handle | Correct results against simple analytical references, no required spatial/ledger/runtime allocation ([§2.4](Spatial_Engine_Design_v0.3.md#24-standalone-numerical-libraries)). |
+| F-03 | Half-open boundaries | Query exact positive/negative faces, points immediately below zero, ray origins and simultaneous crossings | Mathematical floor and declared contact/tie semantics agree across traversal, edits and aggregation ([§3.6](Spatial_Engine_Design_v0.3.md#36-mathematical-addressing-and-coordinate-conversion-contract)). |
+| F-04 | Coordinate conversion and overflow | Convert rotated/scaled domains, exact dyadic indices, centers and out-of-range positions | Exact or explicitly bounded/rounded/rejected results; no silent wrap or aliases ([§3.6](Spatial_Engine_Design_v0.3.md#36-mathematical-addressing-and-coordinate-conversion-contract)). |
+| F-05 | Anisotropic resolution | Compact a uniform thin smoke layer and refine one axis only | Required gradients/support survive; no unnecessary axis subdivision ([§5.1](Spatial_Engine_Design_v0.3.md#51-resolution-hierarchy)). |
+| F-06 | Property independence | Heat one corner of an otherwise uniform solid | Thermal detail changes; occupancy/material remain logically compact unless genuine dependency requires change ([§5.3](Spatial_Engine_Design_v0.3.md#53-channel-independence-and-storage-states)). |
+| F-07 | Resolution mismatch | Sample a coarse thermal field at a submillimetre address | Interpolation/support and accuracy reported; precise coordinates do not imply finer physics or trigger simulation change ([§5.5](Spatial_Engine_Design_v0.3.md#55-independent-resolution-and-accuracy-dimensions)). |
+| F-08 | Passive observation and query order | Replay identical initial state/inputs with zero, ordinary and heavy reordered queries | Equivalent committed history and resources under declared reproducibility contract ([§4.5](Spatial_Engine_Design_v0.3.md#45-observation-independence)). |
+| F-09 | Diagnostic stress | Add recording/overlay load while holding inputs and fidelity policy fixed | Optional read work may throttle or stall logical progress; no hidden authoritative numerical change (§§4.5, 22.4). |
+| F-10 | Generation order | Resolve same seeded regions in different orders, including shared borders | Established features, resources and edits agree; unrelated queries do not change random streams ([§12.5](Spatial_Engine_Design_v0.3.md#125-determinism-repeatability-and-reproducibility)). |
+| F-11 | Multi-owner edit failure | Inject failure after staging one participant in a hull breach | Previous coherent committed state or valid pending operation; no half-applied change ([§12.4](Spatial_Engine_Design_v0.3.md#124-coordinated-changes-across-authoritative-owners)). |
+| F-12 | Interrupted multi-owner persistence | Interrupt save/commit at each durable stage; reload/replay | Old or fully committed new state; no duplicate transfer or event ([§12.4](Spatial_Engine_Design_v0.3.md#124-coordinated-changes-across-authoritative-owners)). |
+| F-13 | Typed topology | Paint glass opaque, open door, then break it | Only affected relationship types change; airflow, light, sound and navigation obey separate rules ([§8.2](Spatial_Engine_Design_v0.3.md#82-typed-topological-relationships)). |
+| F-14 | Required work under exhausted budget | Deny receiver preparation or a required commit dependency | Preserve ownership, reservations and required invariants; explicit defer/reject, no silent loss ([§22.4](Spatial_Engine_Design_v0.3.md#224-contract-precedence-and-budget-failure)). |
+| F-15 | Any-hit vs first-hit | Ray crosses an unavailable segment before a verified wall | Any-hit can establish existence; first-hit reports uncertainty and does not falsely verify the wall as nearest. |
+| F-16 | Coarse-first discovery | Search a large uniform or empty region with localized qualifying exceptions | Skip proven irrelevant regions, find all required matches with correct completeness; compare cost to baseline. |
+| F-17 | Regional aggregation | Overlapping occupancy descriptions and distinct resource providers | Exact union coverage and authoritative inventory counted once, or explicit bounded/partial answer. |
+| F-18 | Provider authority | Evict a derived pressure cache and recreate it | No water mass is recovered, lost or duplicated. |
+| F-19 | Unavailable audit owner | Unload a tank; make its inventory summary unavailable while reserve is empty | No deficit injection until complete authoritative audit; diagnostic indicates incomplete coverage. |
+| F-20 | Representation guarantees | Equal-energy stratified vs uniform rooms; open high/low vents | Preserve applicable gradients or reject/refine; demonstrate declared observational/evolutionary accuracy. |
+| F-21 | Composed edit identity | Intersect two independently editable beams; remove one, then restore | Remaining beam unchanged, union correct, ownership/edit identity preserved. |
+| F-22 | Required preparation | Concentrated plume enters a coarse aggregate room | Preserve required concentration/support before commit; if preparation fails, accountable pending state remains. |
+| F-23 | Short contribution | 8 kW heat pulse for 200 ms between 1 s thermal observations | 1,600 J delivered exactly once under configured accounting; no lost pulse. |
+| F-24 | Ordered transitions | Brief valve opening and closure between slow consumer steps | Correct ordered interval behaviour or declared approximation; no lost/duplicated transfers. |
+| F-25 | Time and snapshot compatibility | Sample moving domain with stale geometry/topology/inventory revisions | Valid compatible snapshot selected, bounded fallback reported or request deferred; no unmarked inconsistency (§§12.1, 12.4). |
+| F-26 | Steady transport | Tank inflow equals outflow; add contaminant upstream | Level constant while contaminant and energy transport continue; pressure solve may be reused. |
+| F-27 | Analytical advancement | Constant-speed belt; block output then unblock | Correct arrival times/spacing, schedule invalidation and preserved item order. |
+| F-28 | Source extents | Move heat source through terrain and remove it | Source moves; previously emitted contributions and established heated/ignited state persist. |
+| F-29 | Causal relevance | Distant dam supplies active town while nearer unrelated region is idle | Required supply continues within its service guarantees; irrelevant work may sleep. |
+| F-30 | Predictive preparation | Compare approaching front with/without bounded lookahead | Required transfer accuracy remains; measure wasted preparation and net cost/latency, adopt only if justified. |
+| F-31 | Procedural detail | Resolve unvisited village, then save edits and unload/revisit | Generated detail consistent with established totals; committed hidden items, damage and contamination preserved. |
+| F-32 | Edit/restore fragmentation | Seeded large scattered edits, reverse them, perform bounded maintenance | Physical state restored exactly where required; measure recovery of storage and query performance. |
+| F-33 | Error localization | Protected calm region or localized high gradient under coarse solver | Targeted error checks detect significant local deviation despite good global averages; categorical boundary tests are in §24.2. |
+| F-34 | History retirement | Hold snapshot across rebuild, then release and retire | Old reader sees coherent state; stale data cannot masquerade as current; memory reclaimed per policy. |
+| F-35 | Repeated representation switching | Alternate valid fine/coarse forms under the same inputs for many cycles | Bound cumulative error and raw resource drift; preserve declared identity/order and behavioural guarantees (§§7.1, 22.1). |
+| F-36 | Expanded empty world | Increase logical unused extent with unchanged resident population and local workload | Measure address-only overhead separately; no proportional allocation solely from empty extent ([§22.5](Spatial_Engine_Design_v0.3.md#225-independent-scaling-dimensions)). |
+| F-37 | Represented/active population scaling | Increase actual records, domains or processes while holding extent fixed | Report independent scaling curves, memory, throughput and tail latency against baseline ([§22.5](Spatial_Engine_Design_v0.3.md#225-independent-scaling-dimensions)). |
+| F-38 | Audit idempotency | Replay a completed correction after save/restart | Same correction not applied twice; total and repair history remain consistent. |
+
+## 4. Subsystem acceptance catalog
+
+The S-series retains the 26 scenarios of master §24.2 in their existing order. Physical examples should be checked under their stated assumptions (e.g. settled freshwater, vented tanks, primed path). All are proposed and not yet run.
+
+| ID |  Test | Setup / action | Expected result |
+|---|---|---|---|
+| S-01 | Domain movement | Rotate and move a barrel nested in a vehicle | World/local observations remain compatible; no global resampling of unchanged local geometry. Coordinate arithmetic and conversion policies are tested separately in §24.4. |
+| S-02 | Overlap ownership | Place sealed tank and cabin inside atmosphere | No double-counted gas or liquid; physical occupancy respects boundaries. |
+| S-03 | Exact compaction | Uniform temperature over many cells | Compacts and refines to identical values and conserved state. |
+| S-04 | Approximate coarsening | Non-uniform thermal/water field | Integrated mass/energy preserved to configured tolerance; lost detail is not falsely reconstructed. |
+| S-05 | Mixed resolution | Flow crosses fine/coarse interface | Same integrated transfer debited and credited; no gaps or double counts. |
+| S-06 | Thin barrier | Thin pane within coarse air grid | Sealed airflow remains blocked; light can transmit when enabled. |
+| S-07 | Irregular tank | Five layers totaling 360 m³; add 100 m³ | Surface reaches 2.5 m; pressure and rendered fill agree. |
+| S-08 | Basin connectivity | Two basins separated by ridge | No premature shared surface; spill occurs at connecting elevation. |
+| S-09 | Pipe inventory | Fill 10 m × 0.1 m pipe, isolate and break it | Up to ~78.54 L available from pipe itself; mass transferred to environment. |
+| S-10 | Hydraulic head | Connect two vented tanks with unequal levels and primed pipe | Net flow toward lower head, decreases as heads equalize, no oscillatory mass creation. |
+| S-11 | Rain capture | 10 mm/h × 1 m² × 2 h, perfect efficiency | 20 L collected; roof blocks direct rain; overflow accounted. |
+| S-12 | Tilted barrel | Rotate sealed partly full container | Surface follows gravity and quantity stays fixed; open variant spills if above outlet. |
+| S-13 | Moonpool | Submerged air pocket, then open air leak | Gas and water pressure interact; flooding increases as air escapes. |
+| S-14 | Reserve recovery | Deactivate detailed liquid/smoke region | Contents transferred into valid coarser field or reserve, not lost. |
+| S-15 | Full reserve | Add recovery quantity exceeding capacity | Explicit overflow/bleed-off, no unlogged deletion or endless reconciliation loop. |
+| S-16 | Empty reserve deficit | Inject known missing mass into audit scenario with empty reserve | Exactly one repair entry restores expected accounted total, then gradual redistribution. |
+| S-17 | Excess and concurrency | Inject duplicate amount; run simultaneous transfers | Excess detected/corrected; no double spending or negative inventory. |
+| S-18 | Disabled modules | Toggle thermal, smoke, atmosphere independently | Documented fallbacks; surviving state remains valid and conserved. |
+| S-19 | Fire/ventilation | Fire in closed cabin; open vent; change wind | Heat/smoke follow enabled module behaviour and boundary changes. |
+| S-20 | Light and sound | Source behind wall; open door | Direct occlusion, indirect light and acoustic paths change appropriately. |
+| S-21 | Factory congestion | Stop downstream manufacturer | Belt and buffers fill; upstream production blocks; items remain accounted. |
+| S-22 | Shrink transport | Send unique item through compact conduit | Effective occupancy changes; identity and original properties preserved on exit. |
+| S-23 | Moving leak | Break a tank on moving vehicle | Water enters world space and remains behind while vehicle moves. |
+| S-24 | Persistent state | Unload, save, reload active transport network | In-transit contents, timing, ledger totals and identifiers remain consistent (see coordinated-edit fault tests in [§24.4](Spatial_Engine_Design_v0.3.md#244-foundational-acceptance-tests)). |
+| S-25 | Ecology | Remove forest or divert irrigation | Local drag/moisture/growth respond over time without hardcoded biome conversion. |
+| S-26 | Resource magic | Extract water from mist vs dry air; cast timed firewall | Mana/resource costs follow rules; local water is debited; fire persists only with allowed supply. |
+
+## 5. Detailed fixture plans for early work (proposed)
+
+| Fixture | Catalog IDs | Oracle and controlled variants |
+|---|---|---|
+| Dyadic and rotated addressing | F-03, F-04, S-01 | Exact small-grid half-open oracle, floor on negatives, corners/faces, nonzero origins, per-axis levels, overflow cases; compare continuous local-frame intersections and conservative world bounds. |
+| Incomplete traversal | F-15, F-16, F-17 | Brute-force exact ray/region reference with an explicit missing segment; compare first vs any hit and union coverage. |
+| Independent property and representation | F-05, F-06, F-20, F-21, F-35, S-03, S-04 | Uniform slab/cuboid, temperature gradient and distinct edit identities; compare direct samples, integral and edit membership before/after transitions. |
+| Observation replay | F-08, F-09, F-10 | Same committed input log, seed and authorized fidelity history; vary passive query frequency/order and recording load; compare state and events at equal logical times, not equal wall-clock elapsed time. |
+| Pulse and ordered delivery | F-23, F-24, F-26, F-27 | Analytical energy integral, valve event history, steady-throughflow contaminant movement and constant-speed arrival; block/unblock receiver. |
+| Cross-owner interruption | F-11, F-12, F-14, F-25, S-24 | Inject failure at each chosen staged/commit/publication/durable boundary; assert old or full new revision, no partial structural state or duplicated effect. |
+| Hydraulic slice | S-07–S-13, S-23 | Capacity curve, hydrostatic equilibrium/pressure, known pipe capacity, rain volume and simplified trapped gas model; hold chosen assumptions constant. |
+| Resource repair | F-18, F-19, F-38, S-14–S-17 | Known initial inventory, controlled missing/excess quantity, incomplete audit, full/empty reserve, replay and recovered owner; measure raw errors before repair. |
+| Long-run and scaling | F-32–F-37 | Seeded edit/restore, retained snapshot readers, representation switching, logical extent and separate population workloads. |
+
+Fixture plans extend the catalog without adding a claimed passing test. When implementation defines exact data types or solver equations, replace fixture sketches with executable tests linked to these IDs. Test profiles independently and in combinations; regressions must preserve previous hard guarantees.
+
+## 6. Benchmark workload design
+
+Vary independent axes while holding other factors fixed as far as practical:
+
+| Dimension | Vary while controlling other relevant dimensions |
+|---|---|
+| Logical extent | Size of addressable space, with identical local state and workload. |
+| Represented population | Allocated records, unique objects and editable regions. |
+| Domain population and motion | Number of independent frames, transform changes and overlap density. |
+| Active process population | Active solvers, scheduled deliveries, couplings and event rates. |
+| Query workload | Sample volume, filters, ray length, result selectivity and read concurrency. |
+| Edit workload | Edit rate, locality, topology changes and coordinated-owner conflicts. |
+| Connectivity | Number of nodes/edges, graph cycles, split/merge churn and cross-domain links. |
+| Property complexity | Number and resolution of independent channels and cross-property accesses. |
+| Interaction density | Contributions, transfers, contention, required preparation and publications. |
+| Fragmentation | Repeated edits, restored uniformity, index degradation and retained exceptions. |
+| History / residency | Retained snapshots, persistence records, streamed/unavailable data and reload cost. |
+
+Measure full useful work: construction, index/discovery, queries, edits, numerical advancement, publication/synchronization, persistence, maintenance and retirement. Record workload frequency and amortization horizon. Do not add bytes to milliseconds; report time, memory, accuracy and capacity separately. Separate logical extent from represented, domain and active populations. Include output-sensitive costs such as enumeration of many actual matches.
+
+### Candidate baselines
+
+| Workload | Credible baseline | Candidate to evaluate |
+|---|---|---|
+| Exact local occupancy/query | Small dense array or direct brute-force traversal | Hierarchical tiles, sparse bricks, cuboids/composition |
+| Sparse edits / restore | Ordinary chunk representation | Exceptions, local rebuild, compacted regions |
+| Moving domains | Direct candidate-domain iteration | Conservative indexed broad phase and local queries |
+| Property access | Independent simple arrays | Shared prepared hot blocks vs separate providers |
+| Transport | Explicit per-item or per-segment reference | Ordered batches, analytical/event execution |
+| Prepared observations | On-demand evaluation | Cached/indexed read view; include invalidation cost |
+| Predictive refinement | Required on-demand preparation | Bounded lookahead; include false-positive/waste cost |
+| Environment | Small explicit numerical reference or analytical fixture | Aggregate, layered or coarse solver with declared guarantees |
+
+Run cold/warm caches, uniform and fragmented scenes, read-heavy and edit-heavy cases, concurrency, high topology churn, streaming and failures. Measure CPU/GPU synchronization/transfer where applicable. Benchmark optimized builds without heavy diagnostics, then measure diagnostics separately. Record correctness failures even if a method is fast; do not omit failed workloads.
+
+## 7. Run protocol and results schema
+
+1. Define question, hypotheses, profiles, service guarantees, baselines, independent variables and measurement budget.
+2. Record code/configuration revisions, hardware/OS/compiler/runtime, solver/provider versions, units, seed, logical input history, fidelity settings, observation configuration, repair setting and data population.
+3. Run correctness oracle first. Establish warmup policy, repeat count and measurement intervals before comparing results. Log timeouts, unavailable results and failed invariants.
+4. Measure latency distributions (median, tails and maximum with sample count), throughput, peak/steady memory, edit/rebuild spikes, allocation, synchronization, save/load, raw drift and error distributions. Report repeated-run variability; do not claim universal asymptotic scaling from a few points.
+5. Store raw data and runnable reproduction instructions in `benchmarks/results/` (or equivalent tracked artifact location). Write a short analysis with limitations. Link relevant result IDs from a decision record, not from the foundational rules.
+
+```yaml
+run_id: TBD
+case_ids: []
+code_revision: TBD
+master_revision: '0.3'
+profile_and_configuration: TBD
+hardware_and_software: TBD
+workload_seed_inputs: TBD
+baseline_and_candidate: TBD
+warmup_repeats_sample_count: TBD
+observation_policy: TBD
+reconciliation_enabled: false # raw numerical conservation runs only
+oracle_and_acceptance_bounds: TBD
+raw_data_location: TBD
+results: TBD
+status: not_run
+limitations: TBD
+```
+
+This schema is a proposal for a future run record. No results, target hardware or throughput goals have been filled in.
+
+## 8. Proposed delivery gates
+
+| Phase | Deliverable | Exit condition |
+|---|---|---|
+| 0 — Contracts and benchmark harness | Units, IDs, half-open cells, negative coordinates, conversion policies, frames, provider/authority/query contracts, capability profiles, preservation/reproducibility requirements and simple baselines | Addressing and conversion oracles, query/edit/traversal workload definitions, passive observation tests and repeatable scenes. |
+| 1 — Spatial foundation | Independent transforms, nested domains, sparse fields, uniform tiles, property-independent and anisotropic representations, evidence-aware discovery, traversal, aggregation and revisioned publication | Foundation works without runtime; rotated/moving grids, negative boundaries, incomplete queries and independent compaction pass; extent/population scaling measured. |
+| 1b — Interaction/runtime contracts | Required preparation, integrated contributions, ordered events, time/validity, independent process activity, basic analytical/event execution and isolated observation workloads | Short pulses and scheduled deliveries survive mixed cadences; queries do not change authoritative evolution; no state loss under preparation, publication or unloading. |
+| 2 — Resource and geometry foundation | Occupancy, composable shapes or equivalents, materials, typed boundaries/topology, containers, transfers, coordinated world transactions, ledger/reserves | Resources survive split/merge, movement, unloading and injected faults; multi-owner failures and interrupted persistence recover coherently; thin barriers preserved; unavailable owners do not trigger repair. |
+| 3 — First hydraulic slice | Standalone hydraulic kernels, irregular reservoirs, rain collection, filled pipe transport, valves, leaks, level display | Independent numerical tests and integrated equalization, pipe capacity, spill and uncorrected mass tests pass. |
+| 4 — First thermal/air/fire slice | Standalone thermal/gas calculations, heat sources, material exchange, rooms, vents, wind, buoyancy, smoke | Cabin reacts to doors, fire and geometry with each module combination; conservation and observation independence verified at declared fidelity. |
+| 5 — Industrial slice | Conveyors, storage, filters, splitters, mergers, recipes and basic power | Factory runs under congestion and unloaded/compacted state without duplication. |
+| 6 — Moving and mixed-phase integration | Rotated containers, cross-domain leaks, mobile networks, gas/liquid exchange | Mobile vehicle and moonpool tests pass. |
+| 7 — Light and sound | Geometry-aware light, basic indirect contribution, acoustic paths and events | Open/closed doors change sampled illumination and audibility. |
+| 8 — Regional environment | Weather, evaporation, runoff, soil moisture, vegetation, reserve redistribution | Watershed responds to dams, irrigation, tree removal and recovery. |
+| 9 — Reference game integration | Host adapters, construction, player feedback, items and optional magic | Player can combine modules in a cohesive sandbox demonstration. |
+| 10 — Hardening | Profiling, edit/restore stress, persistence, representation maintenance, selective advancement, measured optional prediction/optimization, documentation | Agreed end-to-end workload, correctness and recovery budgets pass on target hardware. |
+
+The roadmap is not a schedule. Complete a small vertical slice with exact invariants and credible performance comparisons before extending scope. Early work should settle minimum coordinate/query contracts, independent domains and publication, not implement every storage backend or environmental module. Motion support in the foundation need not await moving-fluid physics; optical/acoustic work can proceed once boundaries are reliable. Reorder phases only with recorded dependency and acceptance reasoning.
+
+## 9. Maintenance and decision feedback
+
+Maintain executable tests under `tests/`, workloads under `benchmarks/`, and illustrative integration scenes under `examples/`. Keep results and implementation status out of the master and this conceptual catalog. When an experiment justifies a mechanism, record its alternatives, costs, applicability and consequences in [Architecture Decisions](Architecture_Decisions.md) and link evidence. A failed hypothesis is useful evidence; it may require a simpler candidate or a deliberate master amendment. The test catalog remains stable by ID; add new cases without silently changing the meaning of existing ones.
