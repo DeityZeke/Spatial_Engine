@@ -37,4 +37,19 @@ At 0% the door and intake have equal external pressure in this fixture. The two-
 
 [Clearing tests](clearing.cpp) compare simultaneous standing and crouching samples during six seconds of smoke descent. Check that the standing player coughs, slows and recovers in clean air while lifetime exposure stays recorded. A single doorway with zero net volume flow must still emit smoke from its upper band when its lower band admits air.
 
-For each host and both wind directions, verify the emitting side, a puff beneath the eave, motion past the roof, nonzero exterior concentration and persistence after closure. Check room smoke plus cumulative exhaust against emitted smoke. Check exhaust independently against queued, airborne and dispersed smoke within 1e-9 tracer units. A clear flue and ample intake should produce only chimney smoke. The [playthrough](../games/clearing/README.md#breathing-and-outdoor-smoke) shows both paths.
+For each host and both wind directions, verify the emitting side, a puff beneath the eave, motion past the roof, nonzero exterior concentration and persistence after closure. A clear flue and ample intake should produce only chimney smoke. The [playthrough](../games/clearing/README.md#breathing-and-outdoor-smoke) shows both paths.
+
+## Smoke re-entry
+
+[Foundation controls](foundation.cpp) numerically integrate a parcel, test its compact support and split an oversubscribed parcel between competing requests in a 1 to 3 ratio. Geometry checks distinguish blocked, divided and unavailable panels. [Clearing controls](clearing.cpp) also divide and cover a newly exposed gap with geometry from the other provider.
+
+For an initially clean room check that emitted plus received smoke equals room inventory plus gross exhaust. Across all rooms check that emitted smoke equals indoor, pending, airborne and dispersed inventories combined to within 1e-9 tracer units. Gross exhaust includes repeated crossings. Each parcel can be drawn down only once per transfer.
+
+The Windows run on 2026-12-22 accumulated smoke with a blocked flue for 31 seconds, opened both passages for six seconds and reversed the wind for 1.5 seconds. Closing both passages instead gave zero return. Calm air with the warm cabin produced simultaneous high exhaust and low inflow at both openings.
+
+| Tracer returned after reversal | Grid | Triangle |
+|---|---:|---:|
+| Window becomes inlet | 0.08139 | 0.08121 |
+| Door becomes inlet | 0.04971 | 0.04956 |
+
+The separate two-cabin test places an unlit receiver uphill at offset (−4.8, 5.1, −5.4) m. After 30 seconds of buildup the burning cabin vents through the door in reversed wind. Both cabins solve pressure independently. After 12 seconds the receiving player's exposure was 0.00274 on grid and 0.00271 on triangles in game concentration × seconds. A closed receiving window or a cabin outside the plume gave zero. This tests translated, aligned rooms with outdoor tracer transfer. It excludes a shared obstacle field, exterior heat transport and rendering the second cabin.

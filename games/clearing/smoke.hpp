@@ -1,21 +1,26 @@
 #pragma once
-#include "spatial.hpp"
+#include "parcels.hpp"
 
 namespace clearing {
 // Rates and concentrations use the same tracer units as the indoor layers.
-enum class Outlet : unsigned { doorLow, doorHigh, windowLow, windowHigh, chimney, intake, count };
+enum class Outlet : unsigned { doorLow, doorHigh, windowLow, windowHigh, chimney, intake, additional };
+constexpr unsigned firstExtra = static_cast<unsigned>(Outlet::additional);
+constexpr unsigned maxGaps = 4;
+constexpr unsigned portCount = firstExtra + 2 * maxGaps;
 struct Emission {
     spatial::Vec origin{};
     double rate{};
+    spatial::Vec normal{};
+    double width{};
+    double inflowSpeed{}, height{};
 };
-using Exhaust = std::array<Emission, static_cast<unsigned>(Outlet::count)>;
-struct Puff {
-    spatial::Vec centre;
+using Exhaust = std::array<Emission, portCount>;
+struct Puff : spatial::Parcel {
     Outlet source;
-    double amount, phase;
-    double age = 0, radius = .37;
+    double phase;
+    spatial::Vec normal;
+    double age = 0;
     bool underEave = false, clear = false;
-    double peak() const;
 };
 struct Plumes {
     std::vector<Puff> clouds;
@@ -27,9 +32,11 @@ struct Plumes {
   private:
     struct Pending {
         spatial::Vec moment{};
+        spatial::Vec normal{};
+        double width{};
         double amount{};
     };
-    std::array<Pending, static_cast<unsigned>(Outlet::count)> pending{};
+    std::array<Pending, portCount> pending{};
     double elapsed = 0;
     unsigned sequence = 0;
 };

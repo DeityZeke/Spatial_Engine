@@ -25,6 +25,7 @@ struct Game {
     bool dirty = true, show = true, dragging = false, paused = false, capture = false;
     bool keys[256]{};
     std::vector<preview::Cloud> clouds;
+    bool trails = true;
     POINT last{};
     int waterLevel = -1;
     unsigned target() const { return player.target(frame); }
@@ -49,6 +50,13 @@ struct Game {
             }
         }
         switch (k) {
+        case 'X':
+            world.apply(Action::boards);
+            dirty = true;
+            break;
+        case 'I':
+            trails = !trails;
+            break;
         case 'O':
             if (world.opened && player.inDoorway())
                 return;
@@ -264,7 +272,23 @@ struct Display {
                               float(p.age),
                               float(p.underEave)});
         }
-        auto pixels = renderer.draw(camera, clouds);
+        std::array<preview::WindTrail, portCount> streams{};
+        unsigned streamCount = 0;
+        if (g.trails) {
+            for (unsigned i = 0; i < portCount; i++) {
+                auto &band = rates.release[i];
+                if (band.inflowSpeed <= .01)
+                    continue;
+                auto c = band.origin, n = band.normal;
+                streams[streamCount++] = {{float(c.x), float(c.y), float(c.z)},
+                                          float(band.width),
+                                          {float(n.x), float(n.y), float(n.z)},
+                                          float(band.height),
+                                          float(band.inflowSpeed),
+                                          float(i) * .38197f};
+            }
+        }
+        auto pixels = renderer.draw(camera, clouds, std::span(streams).first(streamCount));
         GdiFlush();
         std::memcpy(data, pixels.data(), pixels.size_bytes());
         if (g.show) {
@@ -294,8 +318,10 @@ struct Display {
                           rounded(rates.side), rounded(rates.shaft), rounded(rates.intake));
             caption(14, 78, line, mint);
             std::snprintf(line, sizeof(line),
-                          "Air %.2f m3/s    |    Eye %.2f m    %.1f C    Light through 1 m of air  %.0f%%",
-                          rates.exchange, e.y, w.degreesAt(e), 100 * w.transmission(e));
+                          "Air %.2f m3/s   Eye %.2f m   %.1f C   Light / m %.0f%%   |   Smoke back in %.4f   "
+                          "Gaps %u  %+.2f m3/s",
+                          rates.exchange, e.y, w.degreesAt(e), 100 * w.transmission(e), w.returned,
+                          g.frame.air.count, rounded(rates.gapFlow));
             caption(14, 110, line, bright);
             const auto &breath = g.breathing;
             const bool clean = w.concentration(g.player.breathPoint()) < .011;
@@ -312,9 +338,9 @@ struct Display {
                     "   F  Fire    C  Flue    L  Lantern",
                     bright);
             caption(14, 536,
-                    "[ ]  Window     R  Rain     G  Wind     B  Reverse     N  Day / night     P  Pause     "
-                    "Home  Return     H  Hide "
-                    "    Esc  Exit",
+                    "[ ]  Window   X  Boards   R  Rain   G  Wind   B  Reverse   I  Trails   N  Day/night   P "
+                    " Pause   "
+                    "Home  Return   H  Hide   Esc  Exit",
                     mint);
             const char *actions[] = {
                 "",
@@ -462,6 +488,24 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     for (int i = 0; i < 255; ++i)
         g.tick();
     view("window-cloud");
+    g.player = Walker{{5., 1.57, -4.1}, -.68, .13};
+    view("inlet");
+    key('B', 24);
+    key('H');
+    check(g.world.returned > 0, "no tracer returned through window");
+    view("reentry");
+    key('H');
+    key('X', 180);
+    check(g.frame.air.count == 1 && g.world.draft(g.frame.air).gapFlow < 0, "missing board exhaust");
+    view("gap");
+    key('X');
+    check(g.frame.air.count == 0, "failed to reseal wall");
+    g.world = smoky;
+    g.dirty = true;
+    key('G');
+    key('V');
+    key('O', 230);
+    view("both-outlets");
     key('H');
     g.world = roomState;
     g.breathing = roomBreath;

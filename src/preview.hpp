@@ -4,6 +4,11 @@
 #include <memory>
 
 namespace preview {
+struct WindTrail {
+    float centre[3], width;
+    float normal[3], height;
+    float speed, phase, pad[2]{};
+};
 struct Cloud {
     float centre[3], radius;
     float peak, phase, age, shade;
@@ -17,6 +22,7 @@ struct Camera {
     float fire[3], burn;
     float upperExtinction, boundary, blend, strain;
     float cough;
+    unsigned trailCount{};
 };
 class Vulkan {
     struct Device;
@@ -27,6 +33,6 @@ class Vulkan {
     explicit Vulkan(const char *shader);
     ~Vulkan();
     void upload(const spatial::Scene &);
-    std::span<const std::uint32_t> draw(Camera, std::span<const Cloud>);
+    std::span<const std::uint32_t> draw(Camera, std::span<const Cloud>, std::span<const WindTrail>);
 };
 } // namespace preview

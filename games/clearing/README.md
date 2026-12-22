@@ -20,6 +20,8 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 | O / V | Slide door / toggle side window. Move clear of the doorway to close it. |
 | `[` / `]` | Slide the window shut / open in quarter steps |
 | B | Reverse the wind direction |
+| I | Show or hide incoming air trails independently of the HUD |
+| X | Remove or restore four boards to the right of the front door |
 | F / C / L | Toggle fire / chimney damper / lantern |
 | R / G / N | Toggle rain / wind / daylight |
 | P / H | Pause simulation while walking / toggle overlay |
@@ -53,15 +55,28 @@ To compare window heights, start with a smoky cabin, turn off the fire, leave th
 
 The player samples smoke 7 cm below eye height every simulation step. The game tracks accumulated exposure separately from **strain**, which rises in dense smoke and falls in cleaner air. Strain can slow walking by up to 32%. Coughs flash a warning and darken the edges of the view. Moving outside into a plume still counts as exposure. Home moves the player and preserves strain. P freezes exposure, recovery and smoke motion while allowing inspection.
 
-Each opening band exports tracer according to outward airflow and the smoke concentration at that height. The chimney also receives smoke captured directly at the hearth. Clouds rise from the emitting surface, slow and spread beneath the roof, then turn around the edge and drift with the wind. The [plume model](smoke.cpp) uses the clearing's known wall and roof dimensions. It tracks exported smoke for up to seven seconds before counting it as dispersed. Exterior air entering the room is still treated as clean.
+Each opening band exports tracer according to outward airflow and the smoke concentration at that height. The chimney also receives smoke captured directly at the hearth. Clouds start within the opening, rise beneath the roof and turn around the edge. The [plume model](smoke.cpp) uses the clearing's known wall and roof dimensions. It tracks local clouds for up to seven seconds. Dispersed smoke remains in the accounting totals and no longer affects exposure.
+
+## Wind trails and returning smoke
+
+From outside with a smoky cabin, a blocked flue and both openings open, watch the front door and side window together.
+
+1. With default wind, pale trails converge on the doorway and smoke escapes through the window. **I** toggles the trails. They show where the pressure calculation draws air in. Their paths are illustrative. Use **P** to freeze the flow and walk around it.
+2. Press **B** while smoke is still near the window. Air now enters there and smoke leaves through the door. **Smoke back in** counts the cumulative tracer carried back indoors. Smoke returning to the room is deducted from the clouds.
+3. Press **X**. Watch for a second plume beside the door. **Gaps** reports additional clear rectangles and their combined signed flow. Restore the boards with **X**. Already airborne smoke can linger.
+4. Press **G** for calm air. With a warm enough cabin, the upper portions of both openings can vent smoke while cooler air enters below.
+
+| Default wind | Reversed wind with missing boards |
+|---|---|
+| ![Air enters the doorway as smoke leaves the window](inlet.png) | ![Two plumes from the front and incoming air at the window](gap.png) |
 
 ## Scope
 
-The [scene](scene.cpp) supplies four known passages to the [shared engine](../../src/README.md). A clear ray must pass through the full depth of a passage. The window pane blocks air even though it transmits light. The shaft runs through the roof and contains a physical damper. Its outlet elevation and the wall orientations are authored. The door and window each have lower and upper measurement bands.
+The [scene](scene.cpp) scans four defined wall panels up to 2.4 m high through the [shared engine](../../src/README.md). A clear ray must pass through the full wall depth. The window pane blocks air even though it transmits light. Named regions identify the door, window and intake. Up to four additional clear rectangles receive flow bands automatically. Removing boards only changes geometry. The chimney has its own vertical search channel, physical damper and authored outlet elevation. Arbitrary buildings, roof holes and player-sized breaches need further work.
 
 The [clearing model](clearing.cpp) advances a 75 m³ room at 60 Hz with two internally mixed air layers. Wind pressure and buoyancy drive exchange through individual opening bands. The simulation uses an effective 24 m² floor area and a 6 m³ minimum per layer. The camera samples a 24 cm transition across the interface. A single wall temperature stores heat during the fire and releases it during cooldown.
 
-Balanced air volume can carry different amounts of smoke in and out. In this experiment, outward flue flow of at least 0.24 m³/s captures all new hearth smoke. Weaker draft lets the balance spill into the upper layer. Smoke already in the room still needs ventilation. The rates, fire power and optics are gameplay approximations. Arbitrary passage discovery, local eddies, breathing injury, fire spread, tree shelter and downstream water flow remain open.
+Balanced air volume can carry different amounts of smoke in and out. In this experiment, outward flue flow of at least 0.24 m³/s captures all new hearth smoke. Weaker draft lets the balance spill into the upper layer. Smoke already in the room still needs ventilation. The rates, fire power and optics are gameplay approximations. The playable scene has one cabin. A [headless comparison](../../tests/README.md#smoke-re-entry) connects two cabins outdoors. Oxygen consumption, local eddies, breathing injury, fire spread, tree shelter and downstream water flow remain open.
 
 Rain is a prescribed external supply at 1 mm/s for demonstration. A 0.125 m² collector receives 0.125 L/s and fills its 12 L capacity in 96 simulation seconds. Overflow accumulates separately. The water surface is a visual fill indicator. The demo has no persistence, multiplayer or editable terrain.
 

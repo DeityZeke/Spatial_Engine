@@ -3,24 +3,60 @@
 
 namespace clearing {
 Openings measure(const Scene &scene) {
-    // Search envelopes extend past the frames. Only clear paths through the
-    // full thickness of each passage contribute, including the shaft through the roof.
-    auto passage = [&](Box b, int axis) {
-        auto result = scene.opening(b, axis);
-        if (!result)
-            throw std::runtime_error("incomplete cabin geometry");
-        return *result;
+    // The shaft is a duct. For walls, find clear rectangles across each entire
+    // panel first. Labels provide the HUD breakdown and the legacy band splits.
+    Openings air{};
+    auto shaft = scene.opening({{-.32, 1.24, 4.10}, {.32, 7.4, 4.71}}, 1);
+    if (!shaft)
+        throw std::runtime_error("incomplete chimney geometry");
+    air.shaft = *shaft;
+    air.shaft.centre.y = 7.30;
+    auto scan = [&](Box panel, Vec normal) {
+        int axis = normal.x ? 0 : 2;
+        auto paths = scene.passages(panel, axis);
+        if (!paths)
+            throw std::runtime_error("incomplete wall geometry");
+        for (auto path : *paths) {
+            Vec centre = (path.lo + path.hi) * .5;
+            double width = path.hi[2 - axis] - path.lo[2 - axis];
+            // Ignore numerical seams between touching mesh panels.
+            if (width < 1e-8 || path.hi.y - path.lo.y < 1e-8)
+                continue;
+            auto add = [&](Aperture &a, double bottom, double top) {
+                if (bottom >= top)
+                    return;
+                double area = width * (top - bottom);
+                Vec mid = centre;
+                mid.y = .5 * (bottom + top);
+                a.centre = (a.centre * a.area + mid * area) * (1 / (a.area + area));
+                a.bottom = a.area ? std::min(a.bottom, bottom) : bottom;
+                a.top = a.area ? std::max(a.top, top) : top;
+                a.area += area;
+            };
+            auto split = [&](WallOpening &o, double height) {
+                add(o.lower, path.lo.y, std::min(height, path.hi.y));
+                add(o.upper, std::max(height, path.lo.y), path.hi.y);
+            };
+            if (normal.z < 0 && path.lo.x >= -.8 && path.hi.x <= .8 && !air.entrance.area())
+                split(air.entrance, 1.13);
+            else if (normal.x > 0 && path.lo.z >= 1.45 && path.hi.z <= 3.45 && !air.side.area())
+                split(air.side, 1.55);
+            else if (normal.x < 0 && path.lo.z >= 3.5 && path.hi.z <= 4.2 && path.hi.y < .48)
+                add(air.intake, path.lo.y, path.hi.y);
+            else {
+                if (air.count >= maxGaps)
+                    throw std::length_error("too many wall gaps for clearing preview");
+                auto &gap = air.gaps[air.count++];
+                gap.normal = normal;
+                split(gap.bands, centre.y);
+            }
+        }
     };
-    auto shaft = passage({{-.32, 1.24, 4.10}, {.32, 7.4, 4.71}}, 1);
-    shaft.centre.y = 7.30; // pressure boundary at the outlet
-    auto wall = [&](Box b, int axis, double split) {
-        Box lower = b, upper = b;
-        lower.hi.y = upper.lo.y = split;
-        return WallOpening{passage(lower, axis), passage(upper, axis)};
-    };
-    return {wall({{-.80, .01, -.30}, {.80, 2.38, .32}}, 2, 1.13),
-            wall({{2.68, .80, 1.45}, {3.18, 2.34, 3.45}}, 0, 1.55), shaft,
-            passage({{-3.1, .16, 3.5}, {-2.72, .48, 4.2}}, 0)};
+    scan({{-2.82, .01, -.30}, {2.82, 2.4, .32}}, {0, 0, -1});
+    scan({{-2.82, .01, 4.7}, {2.82, 2.4, 5.25}}, {0, 0, 1});
+    scan({{2.68, .01, .18}, {3.18, 2.4, 4.82}}, {1, 0, 0});
+    scan({{-3.18, .01, .18}, {-2.68, 2.4, 4.82}}, {-1, 0, 0});
+    return air;
 }
 
 Frame build(Style style, const World &w) {
@@ -48,13 +84,17 @@ Frame build(Style style, const World &w) {
     prop({5.45, -.42, -55}, {8.65, -.12, 70}, 0x0538818b);
     for (int i = 0; i < 19; i++) {
         double x = -3 + i * .316;
-        solid({x, 0, 0}, {x + .316, .075, 5}, i % 2 ? 0x0495653c : 0x04895a36);
+        solid({x, 0, 0}, {-3 + (i + 1) * .316, .075, 5}, i % 2 ? 0x0495653c : 0x04895a36);
     }
     for (int i = 0; i < 12; i++) {
         double y = i * .22, h = (i + 1) * .22;
         Color c = i % 3 == 0 ? 0x04a15b31 : 0x0494522a;
         solid({-3, y, 0}, {-.65, h, .17}, c);
-        solid({.65, y, 0}, {3, h, .17}, c);
+        if (w.missingBoards && i >= 6 && i < 10) {
+            solid({.65, y, 0}, {1.55, h, .17}, c);
+            solid({2.7, y, 0}, {3, h, .17}, c);
+        } else
+            solid({.65, y, 0}, {3, h, .17}, c);
         if (i >= 10)
             solid({-.65, y, 0}, {.65, h, .17}, c);
         solid({-3, y, 4.83}, {3, h, 5}, c);
@@ -143,8 +183,7 @@ Frame build(Style style, const World &w) {
             roof(.32, 4.10, 4.71);
             roof(0, 4.71, 5.53);
             // Close the gap between the upper and lower slopes along the eave.
-            solid({side > 0 ? 3.46 : -3.5, 2.40, -.62},
-                  {side > 0 ? 3.5 : -3.46, 2.58, 5.53}, timber);
+            solid({side > 0 ? 3.46 : -3.5, 2.40, -.62}, {side > 0 ? 3.5 : -3.46, 2.58, 5.53}, timber);
         }
         if (style == Style::mesh) {
             Vec a{0, 4.34, -.62}, b{side * 3.5, 2.59, -.62}, v{0, -.22, 0};
@@ -232,8 +271,10 @@ Frame build(Style style, const World &w) {
         result.blockers.push_back({{x - r, 0, z - r}, {x + r, h, z + r}});
         prop({x - r, 0, z - r}, {x + r, h * .91, z + r}, 0x03553520);
         Color green = rand() < .55 ? 0x022e6339 : 0x025d802c;
+        // Keep the drooping tips above the walking camera.
+        double crown = std::max(h * .31, 1.95 + .14 * h);
         for (int i = 0; i < 7; i++) {
-            double radius = h * (.205 - .023 * i), y = h * (.31 + .091 * i);
+            double radius = h * (.205 - .023 * i), y = std::lerp(crown, h * .856, i / 6.);
             prop({x - radius * .61, y, z - radius * .61}, {x + radius * .61, y + .125 * h, z + radius * .61},
                  green);
             for (int j = 0; j < 6; j++) {
@@ -251,7 +292,7 @@ Frame build(Style style, const World &w) {
         tree(std::sin(a) * r, 2 + std::cos(a) * r, 5 + rand() * 10);
     }
     for (Vec v : {Vec{-5, 7, 0}, Vec{-5.4, 8, 4}, Vec{-6.6, 9, -4}, Vec{4.9, 7, 4.5}, Vec{3.9, 6, 8},
-                  Vec{9.6, 8, -3}, Vec{10, 9, 3}, Vec{-3, 8, 9}, Vec{-2.9, 6, -7}, Vec{4.7, 7, -6}})
+                  Vec{9.6, 8, -3}, Vec{10, 9, 3}, Vec{-3, 8, 9}, Vec{-2.9, 6, -7}, Vec{4.7, 7, -9.8}})
         tree(v.x, v.z, v.y);
     for (int i = 0; i < 1300; i++) {
         double x = rand() * 24 - 12, z = rand() * 24 - 10;

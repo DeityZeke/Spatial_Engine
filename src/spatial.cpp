@@ -99,6 +99,23 @@ Result Scene::first(Vec o, Vec d, double reach) const {
     return result;
 }
 std::optional<Aperture> Scene::opening(Box channel, int axis) const {
+    auto paths = passages(channel, axis);
+    if (!paths)
+        return std::nullopt;
+    Aperture result;
+    for (Box path : *paths) {
+        Vec size = path.hi - path.lo;
+        double area = size[(axis + 1) % 3] * size[(axis + 2) % 3];
+        result.bottom = result.area ? std::min(result.bottom, path.lo.y) : path.lo.y;
+        result.top = result.area ? std::max(result.top, path.hi.y) : path.hi.y;
+        result.area += area;
+        result.centre = result.centre + (path.lo + path.hi) * (.5 * area);
+    }
+    if (result.area > 0)
+        result.centre = result.centre * (1 / result.area);
+    return result;
+}
+std::optional<std::vector<Box>> Scene::passages(Box channel, int axis) const {
     if (axis < 0 || axis > 2 || !std::isfinite(length(channel.hi - channel.lo)))
         throw std::invalid_argument("invalid channel");
     for (int i = 0; i < 3; ++i)
@@ -144,23 +161,31 @@ std::optional<Aperture> Scene::opening(Box channel, int axis) const {
     }
     constexpr Vec axes[] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
     double depth = channel.hi[axis] - channel.lo[axis];
-    Aperture result;
-    for (size_t i = 1; i < xs.size(); ++i)
+    std::vector<Box> result;
+    for (size_t i = 1; i < xs.size(); ++i) {
+        // Merge contiguous runs, then extend a matching run from the previous strip.
+        size_t first = 0;
         for (size_t j = 1; j < ys.size(); ++j) {
             Vec start = axes[axis] * channel.lo[axis] + axes[u] * ((xs[i] + xs[i - 1]) * .5) +
                         axes[v] * ((ys[j] + ys[j - 1]) * .5);
-            if (local.first(start, axes[axis], depth).closestKnown)
+            bool clear = !local.first(start, axes[axis], depth).closestKnown;
+            if (clear && !first)
+                first = j;
+            if (!first || (clear && j + 1 < ys.size()))
                 continue;
-            double area = (xs[i] - xs[i - 1]) * (ys[j] - ys[j - 1]);
-            double bottom = u == 1 ? xs[i - 1] : v == 1 ? ys[j - 1] : channel.lo.y;
-            double top = u == 1 ? xs[i] : v == 1 ? ys[j] : channel.hi.y;
-            result.bottom = result.area ? std::min(result.bottom, bottom) : bottom;
-            result.top = result.area ? std::max(result.top, top) : top;
-            result.area += area;
-            result.centre = result.centre + (start + axes[axis] * (depth * .5)) * area;
+            double bottom = ys[first - 1], top = ys[clear ? j : j - 1];
+            auto previous = std::find_if(result.rbegin(), result.rend(), [&](Box b) {
+                return b.hi[u] == xs[i - 1] && b.lo[v] == bottom && b.hi[v] == top;
+            });
+            Vec end = axes[axis] * channel.hi[axis] + axes[u] * xs[i] + axes[v] * top;
+            if (previous != result.rend())
+                previous->hi = end;
+            else
+                result.push_back(
+                    {axes[axis] * channel.lo[axis] + axes[u] * xs[i - 1] + axes[v] * bottom, end});
+            first = 0;
         }
-    if (result.area > 0)
-        result.centre = result.centre * (1 / result.area);
+    }
     return result;
 }
 void gridBox(Scene &s, Box b, std::uint32_t id, std::uint32_t color) {

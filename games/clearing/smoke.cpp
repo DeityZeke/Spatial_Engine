@@ -1,20 +1,11 @@
 #include "smoke.hpp"
-#include <numbers>
 
 namespace clearing {
 using namespace spatial;
-// Compact spherical kernel, integral over its support equals the puff inventory.
-double Puff::peak() const {
-    return 105 * amount / (32 * std::numbers::pi * radius * radius * radius);
-}
 double Plumes::density(Vec p) const {
     double value = 0;
-    for (auto &cloud : clouds) {
-        Vec offset = p - cloud.centre;
-        double k = 1 - dot(offset, offset) / (cloud.radius * cloud.radius);
-        if (k > 0)
-            value += cloud.peak() * k * k;
-    }
+    for (auto &cloud : clouds)
+        value += cloud.density(p);
     return value;
 }
 double Plumes::retained() const {
@@ -31,39 +22,33 @@ void drift(Puff &p, double wind, double dt) {
     const double swirl = p.phase + 2.4 * p.age;
     const double lift = 1.02 + .2 * std::sin(swirl);
     const Vec breeze{wind * .84, 0, wind * .84};
+    Vec normal = p.normal;
+    double edge = normal.z ? (normal.z < 0 ? .63 : 5.53) : 3.50;
     p.underEave = false;
     if (p.source == Outlet::chimney || p.clear) {
         Vec velocity = breeze + Vec{.22 * std::sin(swirl), lift, .25 * std::cos(swirl)};
         c = c + velocity * dt;
         // Stay on the exterior if wind turns back into the building.
-        if (c.y < 4.45) {
-            if (p.source == Outlet::doorLow || p.source == Outlet::doorHigh)
-                c.z = std::min(c.z, -.72);
-            else if (p.source == Outlet::intake)
-                c.x = std::min(c.x, -3.60);
-            else
-                c.x = std::max(c.x, 3.60);
-        }
+        if (c.y < 4.45 && !normal.y)
+            c = c + normal * std::max(0., edge + .1 - dot(c, normal));
         return;
     }
 
     // Cabin envelope in metres. Rise against the wall, slow beneath the
     // underside and turn out around the fascia before entering the free wind.
-    const bool front = p.source == Outlet::doorLow || p.source == Outlet::doorHigh;
-    Vec normal = front ? Vec{0, 0, -1} : Vec{p.source == Outlet::intake ? -1. : 1., 0, 0};
-    Vec along = front ? Vec{1, 0, 0} : Vec{0, 0, 1};
-    double edge = front ? .63 : 3.50;
+    Vec along = normal.z ? Vec{1, 0, 0} : Vec{0, 0, 1};
     double distance = dot(c, normal);
     double underside = 4.14 - .5 * std::abs(c.x);
     double ceiling = underside - std::min(.38, p.radius * .48);
     p.underEave = c.y >= ceiling - .04 && distance < edge;
     double outward = .12 + .06 * std::cos(swirl) + .045 * dot(breeze, normal);
+    outward += .87 * std::max(0., 1 - p.age / .36);
     if (p.underEave)
         outward = .31 + .12 * dot(breeze, normal);
     if (distance >= edge)
         outward = .51;
     c = c + (normal * outward + along * (.16 * std::sin(swirl) + .18 * dot(breeze, along))) * dt;
-    c.y += lift * dt;
+    c.y += lift * dt * std::clamp(.30 + 2.2 * p.age, .30, 1.);
     if (distance < edge)
         c.y = std::min(c.y, ceiling);
     if (dot(c, normal) > edge + .18)
@@ -85,29 +70,34 @@ void Plumes::tick(const Exhaust &release, double wind, double dt) {
         dispersed += p.amount;
         return true;
     });
-    // Group 0.2 s of smoke per band. Start near the mass-weighted position
-    // even if the opening moves or flow reverses before a puff is released.
+    // Group 0.1 s of smoke per band. Flush before reusing a slot for another gap.
     elapsed += dt;
     for (unsigned i = 0; i < release.size(); ++i) {
         auto &bin = pending[i];
         auto &port = release[i];
-        double amount = port.rate * dt;
-        bin.amount += amount;
-        bin.moment = bin.moment + port.origin * amount;
-        if (elapsed >= .2 - 1e-10 && bin.amount > 0) {
+        auto emit = [&] {
             double phase = 2.39996323 * sequence++;
             Vec origin = bin.moment * (1. / bin.amount);
             auto source = static_cast<Outlet>(i);
-            if (source == Outlet::doorLow || source == Outlet::doorHigh)
-                origin.x += .26 * std::sin(phase);
-            if (source == Outlet::windowLow || source == Outlet::windowHigh)
-                origin.z += .14 * std::sin(phase);
-            clouds.push_back({origin, source, bin.amount, phase});
+            Vec across = bin.normal.x ? Vec{0, 0, 1} : Vec{1, 0, 0};
+            if (!bin.normal.y)
+                origin = origin + across * (.27 * bin.width * std::sin(phase));
+            clouds.push_back({{origin, bin.amount, .37}, source, phase, bin.normal});
             bin = {};
-        }
+        };
+        if (bin.amount > 0 && (port.rate == 0 || dot(bin.normal, port.normal) != 1 ||
+                               length(bin.moment * (1 / bin.amount) - port.origin) > .5))
+            emit();
+        double amount = port.rate * dt;
+        bin.amount += amount;
+        bin.normal = port.normal;
+        bin.width = port.width;
+        bin.moment = bin.moment + port.origin * amount;
+        if (elapsed >= .1 - 1e-10 && bin.amount > 0)
+            emit();
     }
-    if (elapsed >= .2 - 1e-10)
-        elapsed = std::max(0., elapsed - .2);
+    if (elapsed >= .1 - 1e-10)
+        elapsed = std::max(0., elapsed - .1);
 }
 void Breathing::tick(double concentration, double dt) {
     // Fictional gameplay scale. Track lifetime exposure separately from

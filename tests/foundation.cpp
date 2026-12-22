@@ -1,6 +1,7 @@
 #include "spatial.hpp"
 #include "exchange.hpp"
 #include "layers.hpp"
+#include "parcels.hpp"
 #include <iostream>
 #include <limits>
 using namespace spatial;
@@ -70,10 +71,17 @@ void opening(int kind, Vec shift) {
     Box probe{Vec{-.5, .5, 1.8} + shift, Vec{.5, 1.5, 2.2} + shift};
     CHECK(closed.opening(probe, 2)->area == 0);
     CHECK(current.opening(probe, 2)->area == .25);
+    CHECK(closed.passages(probe, 2)->empty());
+    CHECK(current.passages(probe, 2)->size() == 1);
+    auto divided = current;
+    gridBox(divided, {Vec{-.0625, .5, 2} + shift, Vec{.0625, 1.5, 2.0625} + shift}, 4, 0);
+    CHECK(divided.passages(probe, 2)->size() == 2);
+    CHECK(divided.opening(probe, 2)->area == .1875);
     CHECK(frame(true, true).opening(probe, 2)->area == .25 - .5 * pitch);
     auto unknown = current;
     unknown.unavailable.push_back(probe);
     CHECK(!unknown.opening(probe, 2));
+    CHECK(!unknown.passages(probe, 2));
     read(closed, 0, 2, 1.875);
     read(current, 0, 3, 4);
     read(closed, -.5, 1, 2);
@@ -122,7 +130,26 @@ void layerControls() {
     // Retain a separate closed-form reference for the single-zone model.
     CHECK(std::abs(ventilate(1, 0, 75, 3, 30) - std::exp(-1.2)) < 1e-12);
 }
+void parcelControls() {
+    Parcel p{{}, 2, .5};
+    CHECK(p.density({.5, 0, 0}) == 0 && p.density({0, 0, 1}) == 0);
+    double integral = 0;
+    for (int i = 0; i < 10000; i++) {
+        double dr = p.radius / 10000, r = (i + .5) * dr;
+        integral += 4 * std::numbers::pi * r * r * dr * p.density({0, r, 0});
+    }
+    CHECK(std::abs(integral - p.amount) < 1e-10);
+    Vec offset{5, 3, -2};
+    std::array requests{Inlet{offset, 1, 0}, Inlet{offset, 3, 1}, Inlet{{}, 1, 2}};
+    auto pool = std::span(&p, 1);
+    rejects<std::invalid_argument>([&] { collect(pool, requests, -1, offset); });
+    CHECK(p.amount == 2);
+    collect(pool, requests, 1, offset);
+    CHECK(p.amount == 0 && requests[2].received == 0);
+    CHECK(std::abs(requests[0].received - .5) < 1e-12 && std::abs(requests[1].received - 1.5) < 1e-12);
+}
 int main() {
+    parcelControls();
     layerControls();
     CHECK(index(-pitch) == -1 && index(-.00001) == -1 && index(0) == 0 && index(pitch) == 1);
     CHECK(index(-limit * pitch) == -limit);

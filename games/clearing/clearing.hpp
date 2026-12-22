@@ -13,6 +13,7 @@ enum class Action {
     narrower,
     wider,
     ventHeight,
+    boards,
     fire,
     lamp,
     flue,
@@ -29,6 +30,12 @@ struct WallOpening {
 struct Openings {
     WallOpening entrance, side;
     Aperture shaft, intake;
+    struct Gap {
+        WallOpening bands;
+        Vec normal;
+    };
+    std::array<Gap, maxGaps> gaps{};
+    unsigned count = 0;
 };
 struct Draft {
     double entrance, side, shaft, intake;
@@ -36,16 +43,20 @@ struct Draft {
     std::array<double, 4> bands; // lower and upper door, lower and upper window
     LayerFlow low, high;
     Exhaust release{};
+    std::vector<Inlet> incoming;
+    double gapFlow = 0;
 };
 struct Frame {
     Scene geometry;
     std::vector<Box> blockers;
     Openings air;
 };
+struct Shelter;
 struct World {
     bool opened = false, burning = false, lit = true, damper = true, raining = false, windy = true,
          reversed = false, day = true;
     int windowSteps = 0;
+    bool missingBoards = false;
     Sash sash = Sash::sliding;
     static constexpr ThermalShell shell{180000, 250, 250};
     static constexpr double minVolume = 6;
@@ -53,6 +64,7 @@ struct World {
     Plumes plumes;
     double seconds = 0, emitted = 0, exhausted = 0, water = 0, spilled = 0;
     double heated = 0, lost = 0;
+    double returned = 0;
     double boundary() const { return .075 + room.low.volume / 24.; }
     double outside() const { return day ? 12 : 6; }
     double degreesAt(Vec eye) const;
@@ -64,7 +76,17 @@ struct World {
     void tick(const Openings &, double dt = step);
     static constexpr double step = 1. / 60;
     static constexpr double capacity = .012;
+
+  private:
+    void advanceRoom(Draft &, double dt);
+    friend void tickShelters(std::span<const Shelter>, double);
 };
+struct Shelter {
+    World &world;
+    const Openings &air;
+    Vec translation;
+};
+void tickShelters(std::span<const Shelter>, double dt = World::step);
 struct Walker {
     Vec eye{2, 1.57, -7.4};
     double yaw = -.26, pitch = -.023;

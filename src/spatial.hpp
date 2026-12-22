@@ -72,6 +72,8 @@ struct Scene {
     // Straight-through area in a bounded rectangular channel. End planes must be in air.
     // For boxes and rectangular mesh panels. Missing coverage invalidates the measurement.
     std::optional<Aperture> opening(Box channel, int axis) const;
+    // Disjoint clear rectangular paths through the same channel. Missing coverage is unknown.
+    std::optional<std::vector<Box>> passages(Box channel, int axis) const;
 };
 void meshBox(Scene &, Box, std::uint32_t id, std::uint32_t color);
 void gridBox(Scene &, Box, std::uint32_t id, std::uint32_t color);

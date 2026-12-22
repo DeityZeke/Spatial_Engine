@@ -31,8 +31,9 @@ struct Node {
     F3 c;
     unsigned pad2;
 };
-static_assert(sizeof(Node) == 80 && sizeof(Camera) == 100 && sizeof(Cloud) == 32);
-constexpr size_t maxClouds = 256;
+static_assert(sizeof(Node) == 80 && sizeof(Camera) == 104 && sizeof(Cloud) == 32 && sizeof(WindTrail) == 48);
+constexpr size_t maxTrails = 16, trailBytes = maxTrails * sizeof(WindTrail);
+constexpr size_t maxClouds = 1024;
 constexpr size_t maxNodes = 65536;
 struct Primitive {
     Box bounds;
@@ -151,7 +152,7 @@ struct Vulkan::Device {
         for (unsigned i = 0; i < 3; i++) {
             Storage &b = buffers[i];
             VkBufferCreateInfo buffer{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-            buffer.size = i == 2 ? maxClouds * sizeof(Cloud)
+            buffer.size = i == 2 ? trailBytes + maxClouds * sizeof(Cloud)
                           : i    ? maxNodes * sizeof(Node)
                                  : width * height * 4;
             buffer.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
@@ -276,13 +277,19 @@ void Vulkan::upload(const Scene &scene) {
     bake(nodes, p);
     std::memcpy(device->buffers[1].data, nodes.data(), nodes.size() * sizeof(Node));
 }
-std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> clouds) {
+std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> clouds,
+                                            std::span<const WindTrail> trails) {
     auto &d = *device;
     if (clouds.size() > maxClouds)
         throw std::length_error("Too many preview clouds");
     view.cloudCount = static_cast<unsigned>(clouds.size());
+    if (trails.size() > maxTrails)
+        throw std::length_error("Too many wind trails");
+    view.trailCount = static_cast<unsigned>(trails.size());
+    if (!trails.empty())
+        std::memcpy(d.buffers[2].data, trails.data(), trails.size_bytes());
     if (!clouds.empty())
-        std::memcpy(d.buffers[2].data, clouds.data(), clouds.size_bytes());
+        std::memcpy(static_cast<char *>(d.buffers[2].data) + trailBytes, clouds.data(), clouds.size_bytes());
     check(vkResetCommandBuffer(d.cmd, 0));
     VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     check(vkBeginCommandBuffer(d.cmd, &begin));

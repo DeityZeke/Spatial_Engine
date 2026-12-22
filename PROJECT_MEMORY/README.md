@@ -1,11 +1,19 @@
 # Spatial Engine handoff
 
+## 2026-12-22 · Wind trails, discovered openings and smoke re-entry
+
+- Owner wants emergent outlets. Removing material or adding a window should change airflow through the resulting geometry. Keep manual controls and HUD labels separate from the solver. [Both games](../games/clearing/README.md#wind-trails-and-returning-smoke) scan four authored wall panels using `Scene::passages`. X removes/restores boards beside the door. Up to four extra clear rectangles get pressure bands, inflow sampling and exhaust without individual registrations. The flue channel, wall bounds, roof response and collision proxies are still authored.
+- In the reported view, +4.18 m³/s at the doorway meant inflow and −4.35 at the window meant outflow. Pale tapered trails follow incoming bands and I toggles them. B swaps wind direction. G allows buoyancy-driven counterflow. Smoke now starts inside the reveal, biased toward the upper portion of each emitting span. The [plume model](../games/clearing/smoke.cpp) batches at 0.1 s and retires local clouds after seven seconds.
+- [Engine parcels](../src/parcels.hpp) provide compact concentration and capped, proportional withdrawal. `tickShelters` gathers all inlets before releasing fresh exhaust. **Smoke back in** is cumulative. Count gross exhaust only in transfer balances. [Regression results](../tests/README.md#smoke-re-entry) include closure, reversal, competing inlets and two translated rooms. The second uphill cabin is headless only. No shared exterior obstacle or heat field yet. Dispersed material is accounted for, with regional transport deferred.
+- The external review correctly distinguishes smoke strain from oxygen. Suggested next experiment is a separate oxygen inventory and ventilation-limited combustion, including controls with clear air and low oxygen. Keep oxygen, smoke and gameplay response independent. Longer-term ideas include querying real obstacles for plume deflection, connected rooms, material properties, adaptive resolution and persistence.
+- Windows CPU and Vulkan tests passed. Both native tours exercised new controls. During live play a tree obstructed the stream-side approach. Moved the trunk back and raised low foliage. Keep testing the view from the front-right corner in both games.
+
 ## 2026-12-22 · Breathing and outdoor smoke
 
 - [Both games](../games/clearing/README.md#breathing-and-outdoor-smoke) now sample smoke at the mouth. Lifetime exposure and recoverable strain are separate. Coughs, movement penalties and recovery are gameplay effects. Home preserves breathing state. P freezes transport and symptoms.
-- The owner wants smoke to leave through windows and doors, linger under the eaves and roll outside. The shared clearing [plumes](../games/clearing/smoke.cpp) use each band's outward tracer flux, including counterflow and direct flue capture. They persist after closure, move with the wind and affect outdoor exposure. The current approximation uses known roof dimensions and disperses clouds over seven seconds. Incoming exterior air is still clean.
+- The owner wants smoke to leave through windows and doors, linger under the eaves and roll outside. The shared clearing [plumes](../games/clearing/smoke.cpp) use each band's outward tracer flux, including counterflow and direct flue capture. They persist after closure, move with the wind and affect outdoor exposure. This first version assumed clean incoming air.
 - [Regression controls](../tests/README.md#breathing-and-plume-checks) track room, queued, airborne and dispersed inventories. Keep cumulative exhaust separate from remaining outdoor smoke. For a quick visual check, use a blocked flue and closed door and window with fire for 30 seconds. Press Home, B, O and V for doorway exhaust. B again switches the outlet to the side window.
-- Suggested next experiment is to sample outdoor smoke at inflowing openings and transfer that amount back into the room, preserving the combined tracer inventory. Include wind reversal and smoke carried between adjacent shelters. Keep local airflow and general obstacle discovery as separate tasks.
+- The smoke re-entry experiment proposed here is recorded above. Local airflow and general obstacle discovery remain separate tasks.
 
 ## 2026-12-22 · Heat and smoke layers
 

@@ -10,7 +10,8 @@ struct Node {
 layout(std430,binding=0) writeonly buffer Pixels {uint pixels[];};
 layout(std430,binding=1) readonly buffer Index {Node nodes[];};
 struct Cloud {vec3 centre; float radius; float peak,phase,age,shade;};
-layout(std430,binding=2) readonly buffer CloudData {Cloud clouds[];};
+struct WindTrail {vec3 centre; float width; vec3 normal; float height; float speed,phase; vec2 pad;};
+layout(std430,binding=2) readonly buffer AirData {WindTrail streams[16]; Cloud clouds[];};
 layout(push_constant) uniform Params {
     vec3 eye; float time;
     vec3 forward; float daylight;
@@ -18,7 +19,7 @@ layout(push_constant) uniform Params {
     vec3 lamp; float lit;
     vec3 fire; float burn;
     float upperExtinction, boundary, blend, strain;
-    float cough;
+    float cough; uint trailCount;
 };
 float hash(vec3 p){
     p=fract(p*.1031); p+=dot(p,p.zyx+31.32);
@@ -136,6 +137,54 @@ vec3 outsideSmoke(vec3 colour,vec3 d,float nearT,float farT,vec3 sun){
     }
     return mix(colour,scatter/max(depth,.00001),1.-exp(-depth));
 }
+// Short tapered ribbons. Advect a bright tip toward the aperture along a
+// curved streamline. Test each segment against the first opaque surface.
+float windTrails(vec3 d,float depth){
+    float strength=0.;
+    for(uint i=0;i<trailCount;i++){
+        WindTrail s=streams[i];
+        vec3 n=s.normal, across=abs(n.x)>.5 ? vec3(0,0,1) : vec3(1,0,0);
+        vec3 up=abs(n.y)>.5 ? vec3(0,0,1) : vec3(0,1,0);
+        vec3 centre=s.centre-eye;
+        vec3 mid=centre+.65*n;
+        if(length(mid-d*clamp(dot(d,mid),0.,depth))>1.5+.45*s.width)continue;
+        float speed=clamp(s.speed,.0,3.);
+        int strands=s.width>.65 ? 3 : 2;
+        for(int j=0;j<strands;j++){
+            float phase=s.phase+float(j)*.361;
+            float cycle=time*(.43+.29*speed)+phase;
+            float tip=1.87-fract(cycle)*3.30;
+            float shift=6.283*(phase+floor(cycle)*.618);
+            vec3 target=centre+across*(.32*s.width*sin(shift))+
+                        up*(.32*s.height*cos(shift*1.7));
+            vec3 prev=vec3(0);
+            for(int k=0;k<=10;k++){
+                float u=float(k)*.1;
+                float z=tip+u*1.14;
+                float spread=smoothstep(-.16,1.7,z);
+                vec3 p=target+n*z+spread*(
+                    across*(.46*sin(shift)+.24*sin(z*4.+shift))+
+                    up*(.19*cos(z*4.4-shift)+.13*sin(shift*3.)));
+                if(k>0){
+                    vec3 seg=p-prev, side=seg-d*dot(d,seg);
+                    float along=clamp(-dot(prev,side)/max(dot(side,side),1e-9),0.,1.);
+                    vec3 q=prev+seg*along;
+                    float t=dot(d,q);
+                    float f=u-.1*(1.-along);
+                    float dist=tip+f*1.14;
+                    float fade=smoothstep(-.51,-.08,dist)*(1.-smoothstep(1.45,1.85,dist));
+                    float taper=smoothstep(0.,.09,f)*(1.-smoothstep(.13,1.,f));
+                    float r=.016*taper+.0012*t;
+                    if(t>.15&&t<depth)
+                        strength=max(strength,fade*taper*(1.-smoothstep(.15*r,r,length(q-t*d)))*
+                            smoothstep(.01,.32,speed)*(.49+.16*speed));
+                }
+                prev=p;
+            }
+        }
+    }
+    return strength;
+}
 void main(){
     uvec2 xy=gl_GlobalInvocationID.xy;
     vec2 uv=(vec2(xy)+.5-vec2(512,288))/475.;
@@ -203,6 +252,8 @@ void main(){
             result=mix(result,vec3(1.5,1.15-y,.21-y*.2),1.-smoothstep(edge-.1,edge,y));
         }
     }
+    if(trailCount>0u)
+        result=mix(result,vec3(.78,.99,1.),windTrails(d,h.t));
     if(cloudCount>0u || max(lowerExtinction,upperExtinction)>.00001){
         // Composite the outdoor and indoor segments back to front. A cloud
         // straddling an aperture contributes only along exterior segments.

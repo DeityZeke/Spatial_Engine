@@ -199,14 +199,44 @@ void exposureAndExhaust(Style style) {
     w.apply(Action::window);
     auto both = build(style, w).air;
     auto inventory = [](const World &room) {
-        CHECK(std::abs(room.exhausted - room.plumes.retained() - room.plumes.dispersed) < 1e-9);
-        CHECK(std::abs(room.emitted - room.room.smoke() - room.exhausted) < 1e-9);
+        CHECK(std::abs(room.exhausted - room.returned - room.plumes.retained() - room.plumes.dispersed) <
+              1e-9);
+        CHECK(std::abs(room.emitted + room.returned - room.room.smoke() - room.exhausted) < 1e-9);
     };
+    auto calm = w;
+    calm.apply(Action::wind);
+    auto convect = calm.draft(both);
+    CHECK(convect.release[1].rate > 0 && convect.release[3].rate > 0);
+    CHECK(convect.release[0].inflowSpeed > 0 && convect.release[2].inflowSpeed > 0);
+    for (int i = 0; i < 300; i++) {
+        calm.tick(both);
+        inventory(calm);
+    }
+    auto edited = w;
+    edited.apply(Action::boards);
+    edited.apply(Action::reverse);
+    auto frame = build(style, edited);
+    CHECK(frame.air.count == 1 && both.count == 0);
+    CHECK(std::abs(frame.air.gaps[0].bands.area() - 1.15 * .88) < .015);
+    auto gap = edited.draft(frame.air);
+    CHECK(gap.gapFlow < 0 && gap.release[firstExtra + 1].rate > 0);
+    CHECK(std::abs(gap.gapFlow + gap.side + gap.intake + gap.entrance) < 1e-8);
+    // A foreign panel divides the new opening without any game action.
+    auto cover = style == Style::grid ? meshBox : gridBox;
+    cover(frame.geometry, {{2, 1.25, -.125}, {2.125, 2.25, .25}}, scenery, 0);
+    CHECK(measure(frame.geometry).count == 2);
+    cover(frame.geometry, {{1.5, 1.25, -.125}, {2.75, 2.25, .25}}, scenery, 0);
+    CHECK(measure(frame.geometry).count == 0);
     for (bool reversed : {false, true}) {
         World plume = w;
         if (reversed)
             plume.apply(Action::reverse);
         auto d = plume.draft(both);
+        auto &source = d.release[reversed ? 1 : 3];
+        CHECK(source.origin.y > 1.9 && source.origin.y < 2.19);
+        CHECK(reversed ? source.origin.z >= 0 && source.origin.z < .17
+                       : source.origin.x > 2.83 && source.origin.x < 3);
+        CHECK(d.release[reversed ? 3 : 1].inflowSpeed > 0 && source.inflowSpeed == 0);
         CHECK((d.side > 0) == reversed && (d.entrance < 0) == reversed);
         const Outlet out = reversed ? Outlet::doorHigh : Outlet::windowHigh;
         const Outlet in = reversed ? Outlet::windowHigh : Outlet::doorHigh;
@@ -222,11 +252,20 @@ void exposureAndExhaust(Style style) {
                 exited = true;
                 pooled |= p.underEave;
                 cleared |= p.clear && p.centre.y > (reversed ? 4.45 : 2.65);
-                if (p.centre.y < 2)
+                if (p.centre.y < 2.25)
                     maxDensity = std::max(maxDensity, plume.concentration(p.centre));
             }
         }
         CHECK(exited && pooled && cleared && maxDensity > 0);
+        World turned = plume;
+        CHECK(turned.returned == 0);
+        turned.apply(Action::reverse);
+        for (int i = 0; i < 90; i++) {
+            turned.tick(both);
+            inventory(turned);
+        }
+        CHECK(turned.returned > .001);
+        std::cout << "Wind reversal returned " << turned.returned << "\n";
         plume.apply(Action::door);
         plume.apply(Action::window);
         plume.tick(sealed);
@@ -234,6 +273,7 @@ void exposureAndExhaust(Style style) {
         for (int i = 0; i < 450; ++i)
             plume.tick(sealed);
         CHECK(plume.plumes.clouds.empty());
+        CHECK(plume.returned == 0);
         inventory(plume);
     }
     World hearth;
@@ -246,12 +286,59 @@ void exposureAndExhaust(Style style) {
         CHECK(p.source == Outlet::chimney);
     inventory(hearth);
 }
+void neighbours(Style style) {
+    // A second cabin on higher ground downwind of the gable. Both
+    // facades share a wind direction but solve their own room pressure.
+    World source;
+    source.apply(Action::reverse);
+    source.apply(Action::flue);
+    source.apply(Action::fire);
+    auto sealed = build(style, source).air;
+    for (int i = 0; i < 1800; i++)
+        source.tick(sealed);
+    source.apply(Action::door);
+    source.apply(Action::window);
+    auto open = build(style, source).air;
+    auto trial = [&](World emitter, bool windowOpen, Vec position) {
+        World receiver;
+        receiver.apply(Action::reverse);
+        receiver.apply(Action::flue);
+        receiver.apply(Action::door);
+        if (windowOpen)
+            receiver.apply(Action::window);
+        auto second = build(style, receiver).air;
+        std::array sites{Shelter{emitter, open, {}}, Shelter{receiver, second, position}};
+        Breathing player;
+        for (int i = 0; i < 720; i++) {
+            tickShelters(sites);
+            if (i == 60)
+                CHECK(receiver.room.smoke() == 0);
+            player.tick(receiver.concentration({0, 1.5, 2}), World::step);
+            double total = 0;
+            for (auto &site : sites) {
+                auto &w = site.world;
+                total += w.room.smoke() + w.plumes.retained() + w.plumes.dispersed;
+                CHECK(std::abs(w.emitted + w.returned - w.room.smoke() - w.exhausted) < 1e-9);
+            }
+            CHECK(std::abs(total - emitter.emitted) < 1e-9);
+        }
+        CHECK(receiver.emitted == 0);
+        return player.exposure;
+    };
+    Vec uphill{-4.8, 5.1, -5.4};
+    double dose = trial(source, true, uphill);
+    std::cout << "Downwind cabin exposure " << dose << "\n";
+    CHECK(dose > 0);
+    CHECK(trial(source, false, uphill) == 0);
+    CHECK(trial(source, true, {6, 5.1, -5.4}) == 0);
+}
 int main() {
     auto grid = purge(Style::grid), mesh = purge(Style::mesh);
     for (int i = 0; i <= 4; ++i)
         CHECK(std::abs(grid[i] - mesh[i]) < .005);
     for (auto style : {Style::grid, Style::mesh}) {
         exposureAndExhaust(style);
+        neighbours(style);
         layers(style);
         chimney(style);
         World w;
@@ -326,6 +413,7 @@ int main() {
             if ((item.color >> 24) != 2)
                 continue;
             auto foliage = std::get<Box>(item.shape);
+            CHECK(foliage.lo.y > 1.9);
             CHECK(foliage.hi.x <= -3 || foliage.lo.x >= 3 || foliage.hi.z <= 0 || foliage.lo.z >= 5);
         }
     }
