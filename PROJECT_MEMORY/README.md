@@ -2,6 +2,8 @@
 
 ## 2026-12-22 · Current direction
 
+- The owner likes nominal 8 mm for visible voxels and 4 mm for smoother forms, with adaptive detail attractive if economical. The supplied farm imagery was described as 25 mm. No pitch chosen. [Asset research](../docs/research/Voxel_Assets_and_Damage.md) records optional edge treatments, surface export, additive shell and interior data, local promotion and chopping. These ideas are hypotheses, with [proposed comparisons](../docs/Verification_and_Benchmarking.md#voxel-asset-comparisons).
+
 - The owner confirmed [C++20, optional C, Windows first, Linux portability, Vulkan and future server authority](../docs/decisions/Initial_Project_Direction.md). Use the local workstation for initial benchmarks and preserve the ability to scale down for lower-end hardware.
 - [Playable world](../docs/Reference_Game_Design.md#playable-world-goal) and [environmental comparisons](../docs/Verification_and_Benchmarking.md#environmental-comparisons) describe the desired emergence. A useful first play scenario is changing shelter, ventilation and fire in a windy cabin with a rain bucket outside.
 - The [voxel comparison](../examples/voxel_scale/README.md) is a standalone offline C++20 study. The owner will choose everyday voxel scale after comparing the candidates. No production engine, gameplay simulation, Vulkan renderer or performance benchmark yet.

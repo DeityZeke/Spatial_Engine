@@ -149,6 +149,8 @@ flowchart TD
 
 Track allocated versus useful records, exception density, tree depth, index overlap, lookup cost, retained snapshots and rebuild churn. Trigger bounded compaction only when expected service savings justify its cost; use hysteresis and change-rate thresholds to avoid oscillation. On edit/restore workloads measure both physical equivalence and recovery of memory/query performance. Old readers must see coherent old state until release, not a mutated mixture of revisions.
 
+The [voxel asset study](research/Voxel_Assets_and_Damage.md#one-source-with-several-views) applies these lifecycle rules to optional face, shell and interior views of a destructible asset. The approach is specific to that workload. Other providers retain their own storage and editing strategies.
+
 ## 8. Implementation candidates and minimum vertical slice
 
 Start with a small exact provider (uniform regions plus explicit or sparse exceptions), a credible dense/reference provider, independent channels and a conservative domain index. Add direct typed batch access when supported. Use the same query corpus and revision/ownership semantics for every candidate. Layered and path providers follow when their workloads justify them. Compare memory, edit/query throughput, maintenance, transition costs and accuracy; do not choose the backend in advance.

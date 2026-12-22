@@ -210,6 +210,29 @@ These proposed variants supplement the catalog. The listed IDs identify related 
 
 Measure steady periods, bursts, adverse conditions and recovery separately. Vary reads per edit to find where upkeep outweighs savings. Report failures and variability alongside gains. A cheap isolated query, large logical extent or amortized frame average cannot establish playable capacity.
 
+### Voxel asset comparisons
+
+Proposed variants for [voxel assets and local damage](research/Voxel_Assets_and_Damage.md). Use the [workshop yard](../examples/voxel_scale/README.md) as a visual reference. Its current renderer traces opaque cells at a single pitch per scene. It has no dynamic damage, smoothing or adaptive storage path.
+
+| Variant | Control and change | Evidence to collect |
+|---|---|---|
+| Bucket, roof and wire (F-06, F-07, S-06) | Compare nominal 8 and 4 mm with cube faces, shared normals within selected edges and fitted slants. Repeat with local 4 mm detail, half-cell offsets, rotations and moving cameras. | Compare silhouettes, crisp lips, seams, wire continuity and gaps across resolutions. Check collision and seals independently where promised. |
+| Export and promotion (F-14, F-18, F-22, F-34) | Export the same hollow log with an internal knot as a mesh, partitioned editable data and source blocks with a shell index. Load just the surface and cut into the knot. Repeat with missing interior data and a retained reader. | Match the full reference for supported operations. Check explicit refusal for unsupported cuts, no invented material and no partial commits. Report file bytes by source, index and cache, resident bytes, first-cut tail latency and reloading costs. |
+| Repeated chopping (F-11, F-12, F-21, F-32, S-01, S-25) | Use two instances of one tree. Cut across a block seam in one trunk, hit an existing void, save, reload and finish severing. Compare full rebuild, local mesh updates and direct traversal over a removal mask. | Check fresh faces, first hits, collision, support, wood accounting, unchanged second instance and eventual shelter changes. Record affected cells, remeshing, upload bytes, frame spikes and recovery after many cuts. |
+
+**Small exact oracle.** Begin with a solid 5 × 5 × 5 opaque grid surrounded by known air. Remove cells `(2,2,z)` in order from `z = 0` through `4` with zero-based indices. Compare local face changes to full enumeration after every cut and restore in reverse. Count unit faces before merging. This uses the six-neighbour shell including cavity walls.
+
+| Cells removed | Occupied | Shell | Interior | Exposed unit faces |
+|---:|---:|---:|---:|---:|
+| 0 | 125 | 98 | 27 | 150 |
+| 1 | 124 | 98 | 26 | 154 |
+| 2 | 123 | 102 | 21 | 158 |
+| 3 | 122 | 106 | 16 | 162 |
+| 4 | 121 | 109 | 12 | 166 |
+| 5 | 120 | 108 | 12 | 168 |
+
+As a separate case, remove only the centre cell. Six inward faces now border a sealed cavity. Opening a path to the outside changes exterior reachability even for cavity faces far from the new opening. Verify that each query declares which boundary it needs.
+
 ### Environmental comparisons
 
 Test the [emergent world scenarios](Environmental_and_Resource_Systems.md#emergent-world-scenarios) using paired worlds with the same initial state, weather inputs and seed. Change one cause per comparison and measure the response at equal logical times. These are proposed workload variants. Apply the referenced catalog checks where relevant. Specify the model, thresholds, expected direction, acceptable uncertainty and observation horizon before running.

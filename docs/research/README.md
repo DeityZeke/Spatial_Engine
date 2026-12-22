@@ -4,6 +4,8 @@ These are unverified hypotheses. The [principles](../Foundational_Principles.md)
 
 ## What would justify each technique?
 
+[Voxel assets, surfaces and local damage](Voxel_Assets_and_Damage.md) explores visible voxel styling, slanted faces, sharp creases, adaptive pitch, surface exports, shell and interior storage, deferred detail and tree chopping.
+
 | Question | Candidate and scope | What could rule it out? |
 |---|---|---|
 | How far can compact solids scale under real edits? | [Local exceptions](../Spatial_Information_and_Representation.md#4-composable-descriptions-and-overlaps) on a uniform or procedural base, switching to bounded dense storage in fragmented regions | Scattered edits make lookup or recovery expensive, or compaction loses edit identity. Compare clustered cuts and independent damage at fixed occupied volume. |
