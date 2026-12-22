@@ -168,7 +168,7 @@ The [playable world](Reference_Game_Design.md#playable-world-goal) should respon
 
 ### Shelter, draft and exposure
 
-The playable [clearing](../games/clearing/README.md#smoke-at-eye-height) measures four designated passages and solves for balanced flow in a room with two air layers. Each signed opening band transports heat and smoke according to its overlap with the layers. The [comparisons](../tests/README.md#layer-checks) cover part of S-19. The player samples local visibility and temperature. Cumulative exposure, injury and detailed three-dimensional circulation remain open.
+The playable [clearing](../games/clearing/README.md#smoke-at-eye-height) measures four designated passages and solves for balanced flow in a room with two air layers. Each signed opening band transports heat and smoke according to its overlap with the layers. The [comparisons](../tests/README.md#layer-checks) cover part of S-19. The host tracks [breathing exposure and outdoor plumes](../games/clearing/README.md#breathing-and-outdoor-smoke). Its roof deflection uses authored dimensions. Smoke re-entry, persistent injury and detailed three-dimensional circulation remain open.
 
 Use connected air volumes, openings at known elevations, outdoor pressure from wind exposure and buoyancy from density differences. A warm rising column in a flue can draw replacement air through a lower inlet. A blocked flue, inadequate makeup air or adverse wind may reduce or reverse the draft. An open door and window on different pressure faces can produce through-flow. Two openings at equal pressure need not produce a sustained draft.
 

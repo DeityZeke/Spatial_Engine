@@ -20,9 +20,11 @@ struct Game {
     Style style;
     World world;
     Walker player;
+    Breathing breathing;
     Frame frame;
     bool dirty = true, show = true, dragging = false, paused = false, capture = false;
     bool keys[256]{};
+    std::vector<preview::Cloud> clouds;
     POINT last{};
     int waterLevel = -1;
     unsigned target() const { return player.target(frame); }
@@ -120,9 +122,11 @@ struct Game {
         player.yaw += (keys[VK_RIGHT] - keys[VK_LEFT]) * World::step * 1.6;
         player.pitch =
             std::clamp(player.pitch + (keys[VK_UP] - keys[VK_DOWN]) * World::step * 1.2, -1.48, 1.48);
-        player.walk(frame, keys['W'] - keys['S'], keys['D'] - keys['A'], World::step);
-        if (!paused)
+        player.walk(frame, keys['W'] - keys['S'], keys['D'] - keys['A'], World::step * breathing.pace());
+        if (!paused) {
             world.tick(frame.air);
+            breathing.tick(world.concentration(player.breathPoint()), World::step);
+        }
     }
 };
 LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
@@ -230,24 +234,37 @@ struct Display {
         auto &w = g.world;
         auto rates = w.draft(g.frame.air);
         Vec f = g.player.forward(), e = g.player.eye;
-        preview::Camera camera{
-            {float(e.x), float(e.y), float(e.z)},
-            float(w.seconds),
-            {float(f.x), float(f.y), float(f.z)},
-            float(w.day),
-            float(w.extinction * w.room.low.density()),
-            w.windy ? (w.reversed ? -1.f : 1.f) : 0.f,
-            float(w.raining),
-            float(std::clamp(-rates.shaft / .45, 0., 1.) * (w.burning ? 1. : std::min(1., w.room.smoke()))),
-            {1.1f, 1.6f, -.5f},
-            float(w.lit),
-            {0, .86f, 3.79f},
-            float(w.burning),
-            float(w.extinction * w.room.high.density()),
-            float(w.boundary()),
-            float(w.blend),
-            0.f};
-        auto pixels = renderer.draw(camera);
+        preview::Camera camera{{float(e.x), float(e.y), float(e.z)},
+                               float(w.seconds),
+                               {float(f.x), float(f.y), float(f.z)},
+                               float(w.day),
+                               float(w.extinction * w.room.low.density()),
+                               w.windy ? (w.reversed ? -1.f : 1.f) : 0.f,
+                               float(w.raining),
+                               0u,
+                               {1.1f, 1.6f, -.5f},
+                               float(w.lit),
+                               {0, .86f, 3.79f},
+                               float(w.burning),
+                               float(w.extinction * w.room.high.density()),
+                               float(w.boundary()),
+                               float(w.blend),
+                               float(g.breathing.strain),
+                               float(g.breathing.cough / .55)};
+        auto &clouds = g.clouds;
+        clouds.clear();
+        clouds.reserve(w.plumes.clouds.size());
+        for (const auto &p : w.plumes.clouds) {
+            if (dot(p.centre - e, f) < -p.radius)
+                continue;
+            clouds.push_back({{float(p.centre.x), float(p.centre.y), float(p.centre.z)},
+                              float(p.radius),
+                              float(w.extinction * p.peak()),
+                              float(p.phase),
+                              float(p.age),
+                              float(p.underEave)});
+        }
+        auto pixels = renderer.draw(camera, clouds);
         GdiFlush();
         std::memcpy(data, pixels.data(), pixels.size_bytes());
         if (g.show) {
@@ -280,6 +297,16 @@ struct Display {
                           "Air %.2f m3/s    |    Eye %.2f m    %.1f C    Light through 1 m of air  %.0f%%",
                           rates.exchange, e.y, w.degreesAt(e), 100 * w.transmission(e));
             caption(14, 110, line, bright);
+            const auto &breath = g.breathing;
+            const bool clean = w.concentration(g.player.breathPoint()) < .011;
+            const char *state = breath.cough > 0                ? "Coughing"
+                                : clean && breath.strain > .005 ? "Recovering"
+                                : breath.strain >= .65          ? "Gasping"
+                                : breath.strain >= .25          ? "Laboured"
+                                : clean                         ? "Clear"
+                                                                : "Smoky";
+            std::snprintf(line, sizeof(line), "Breathing   %s    Strain %.0f%%", state, 100 * breath.strain);
+            caption(684, 14, line, breath.strain > .25 ? RGB(255, 177, 110) : mint);
             caption(14, 504,
                     "WASD  Move    Drag / arrows  Look    Z  Crouch    O  Door    V  Window    T  High / low "
                     "   F  Fire    C  Flue    L  Lantern",
@@ -397,6 +424,50 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     check(g.world.transmission(g.player.eye) > standing, "crouch should improve visibility");
     view("crouch");
     key('Z');
+    auto roomPlayer = g.player;
+    auto roomState = g.world;
+    auto roomBreath = g.breathing;
+    key('P');
+    for (int i = 0; i < 360; i++)
+        g.tick();
+    view("breathing");
+    check(g.breathing.strain > .5 && g.breathing.pace() < 1, "breathing did not respond");
+    auto smoky = g.world;
+    key(VK_HOME);
+    key('O');
+    key('V');
+    key('B');
+    key('H');
+    g.player.pitch = .20;
+    for (int i = 0; i < 270; i++) {
+        g.tick();
+        if (i == 59)
+            view("spill");
+        if (i == 159)
+            view("eave");
+    }
+    view("door-cloud");
+    key('H');
+    view("recovering");
+    key('O');
+    key('V', 840);
+    check(g.breathing.strain == 0 && g.world.plumes.clouds.empty(), "outdoor recovery failed");
+    view("recovered");
+    g.world = smoky;
+    g.dirty = true;
+    key('O');
+    key('V');
+    key('H');
+    g.player = Walker{{5., 1.57, -.75}, -.55, .18};
+    for (int i = 0; i < 255; ++i)
+        g.tick();
+    view("window-cloud");
+    key('H');
+    g.world = roomState;
+    g.breathing = roomBreath;
+    g.player = roomPlayer;
+    g.dirty = true;
+    key('P');
     key(VK_DOWN, 19);
     key('O');
     auto inside = g.player;

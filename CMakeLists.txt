@@ -11,7 +11,7 @@ if(NOT MSVC)
 endif()
 add_library(spatial src/spatial.cpp)
 target_include_directories(spatial PUBLIC src)
-add_library(clearing games/clearing/clearing.cpp games/clearing/scene.cpp)
+add_library(clearing games/clearing/clearing.cpp games/clearing/scene.cpp games/clearing/smoke.cpp)
 target_include_directories(clearing PUBLIC games/clearing)
 target_link_libraries(clearing PUBLIC spatial)
 

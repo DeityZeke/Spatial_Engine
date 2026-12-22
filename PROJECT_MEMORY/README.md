@@ -1,12 +1,19 @@
 # Spatial Engine handoff
 
+## 2026-12-22 · Breathing and outdoor smoke
+
+- [Both games](../games/clearing/README.md#breathing-and-outdoor-smoke) now sample smoke at the mouth. Lifetime exposure and recoverable strain are separate. Coughs, movement penalties and recovery are gameplay effects. Home preserves breathing state. P freezes transport and symptoms.
+- The owner wants smoke to leave through windows and doors, linger under the eaves and roll outside. The shared clearing [plumes](../games/clearing/smoke.cpp) use each band's outward tracer flux, including counterflow and direct flue capture. They persist after closure, move with the wind and affect outdoor exposure. The current approximation uses known roof dimensions and disperses clouds over seven seconds. Incoming exterior air is still clean.
+- [Regression controls](../tests/README.md#breathing-and-plume-checks) track room, queued, airborne and dispersed inventories. Keep cumulative exhaust separate from remaining outdoor smoke. For a quick visual check, use a blocked flue and closed door and window with fire for 30 seconds. Press Home, B, O and V for doorway exhaust. B again switches the outlet to the side window.
+- Suggested next experiment is to sample outdoor smoke at inflowing openings and transfer that amount back into the room, preserving the combined tracer inventory. Include wind reversal and smoke carried between adjacent shelters. Keep local airflow and general obstacle discovery as separate tasks.
+
 ## 2026-12-22 · Heat and smoke layers
 
 - Both games now use [two air layers](../src/layers.hpp) with a moving boundary, separate temperature and smoke, signed opening bands, wall heat storage and an energy and tracer balance. Keep the one-zone exponential control. [Measurements and controls](../tests/README.md#layer-checks) include high and low vents, an insulated pulse, cooldown, restricted intake, smoke clearance and timestep checks.
 - Reproduced the owner's reported smoke increase with matching intake and flue rates. The old capture cap always spilled 1% indoors. The clearing now permits full direct capture at or above 0.24 m³/s outward flue flow. Weak or reversed flow can still spill smoke. Previously accumulated smoke must leave through ventilation.
 - [Z crouches, T selects high or low window openings](../games/clearing/README.md#smoke-at-eye-height). Both CPU-only and Vulkan tests passed on Windows. Both tours and live launcher playthroughs covered standing, crouching and window height. Eye-level temperature and transmission follow the layers. Use P to compare poses at the same instant.
 - Heat Room reference consulted read-only in the sibling checkout, especially `docs/Consolidation.2E-HeatRoom.md` and `experiments/HeatRoom/Simulation/Flow.cs`. Borrowed the test ideas of stationary air, heat pulses, internal transfers and cooldown. Our reduced model has a single lining and no local velocity grid. No dependency.
-- Suggested next experiment is to track cumulative exposure at breathing height across movement, posture changes and recovery in clean air. Keep gameplay responses host-owned. The current tracer and temperature parameters are illustrative. Independent frames, adaptive properties and discovery of new openings remain open.
+- The tracer and temperature parameters are illustrative. Independent frames, adaptive properties and discovery of new openings remain open.
 
 ## 2026-12-22 · Geometry-driven ventilation
 

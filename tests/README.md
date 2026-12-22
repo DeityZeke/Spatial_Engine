@@ -32,3 +32,9 @@ At 0% the door and intake have equal external pressure in this fixture. The two-
 - Night, rain, wind and a fire with the door and window closed reproduced about 0.060 smoke after 120 seconds under the old 99% capture cap. With the flue open and the original intake clear, both hosts now have zero smoke indoors throughout that run. Reducing intake area to one quarter produces over four units of smoke. After shutdown, stored heat falls.
 - Burn for 25 seconds with the door, window and damper shut. Compare eye height and transmission while paused. Extinguish the fire, keep the flue blocked, open the door and compare high and low windows from identical states. After 10 seconds the high opening left 1.141 units of smoke in both hosts. The low opening left 1.406 in the grid cabin and 1.404 in the triangle cabin. Clear areas match within each host.
 - Both window tours capture the rainy hearth, standing and crouched views, and both window positions. The rising and descending boundary and temperature probes are also checked headlessly.
+
+## Breathing and plume checks
+
+[Clearing tests](clearing.cpp) compare simultaneous standing and crouching samples during six seconds of smoke descent. Check that the standing player coughs, slows and recovers in clean air while lifetime exposure stays recorded. A single doorway with zero net volume flow must still emit smoke from its upper band when its lower band admits air.
+
+For each host and both wind directions, verify the emitting side, a puff beneath the eave, motion past the roof, nonzero exterior concentration and persistence after closure. Check room smoke plus cumulative exhaust against emitted smoke. Check exhaust independently against queued, airborne and dispersed smoke within 1e-9 tracer units. A clear flue and ample intake should produce only chimney smoke. The [playthrough](../games/clearing/README.md#breathing-and-outdoor-smoke) shows both paths.

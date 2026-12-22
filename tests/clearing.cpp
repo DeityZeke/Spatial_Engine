@@ -162,11 +162,96 @@ void layers(Style style) {
     budget(high);
     budget(smoky);
 }
+void exposureAndExhaust(Style style) {
+    World w;
+    w.apply(Action::flue);
+    w.apply(Action::fire);
+    auto sealed = build(style, w).air;
+    for (int i = 0; i < 1500; ++i)
+        w.tick(sealed);
+    CHECK(w.plumes.clouds.empty());
+    Walker player{{0, 1.57, 2}};
+    auto sample = [&](const Walker &walker) { return w.concentration(walker.breathPoint()); };
+    Breathing standing, low;
+    bool coughed = false;
+    Walker crouched = player;
+    crouched.eye.y = .85;
+    for (int i = 0; i < 360; ++i) {
+        w.tick(sealed);
+        standing.tick(sample(player), w.step);
+        low.tick(sample(crouched), w.step);
+        coughed |= standing.cough > 0;
+    }
+    CHECK(coughed && standing.exposure > low.exposure && standing.strain > low.strain);
+    CHECK(standing.pace() < low.pace());
+    double dose = standing.exposure;
+    for (int i = 0; i < 900; ++i)
+        standing.tick(sample(Walker{}), w.step);
+    CHECK(standing.strain == 0 && standing.cough == 0 && standing.exposure == dose);
+
+    // A single warm doorway can vent smoke even at zero net volume flow.
+    w.apply(Action::door);
+    auto doorway = build(style, w).air;
+    doorway.intake.area = 0;
+    auto single = w.draft(doorway);
+    CHECK(std::abs(single.entrance) < 1e-8 && single.bands[0] > 0 && single.bands[1] < 0);
+    CHECK(single.release[0].rate == 0 && single.release[1].rate > 0);
+    w.apply(Action::window);
+    auto both = build(style, w).air;
+    auto inventory = [](const World &room) {
+        CHECK(std::abs(room.exhausted - room.plumes.retained() - room.plumes.dispersed) < 1e-9);
+        CHECK(std::abs(room.emitted - room.room.smoke() - room.exhausted) < 1e-9);
+    };
+    for (bool reversed : {false, true}) {
+        World plume = w;
+        if (reversed)
+            plume.apply(Action::reverse);
+        auto d = plume.draft(both);
+        CHECK((d.side > 0) == reversed && (d.entrance < 0) == reversed);
+        const Outlet out = reversed ? Outlet::doorHigh : Outlet::windowHigh;
+        const Outlet in = reversed ? Outlet::windowHigh : Outlet::doorHigh;
+        bool exited = false, pooled = false, cleared = false;
+        double maxDensity = 0;
+        for (int i = 0; i < 360; ++i) {
+            plume.tick(both);
+            inventory(plume);
+            for (auto &p : plume.plumes.clouds) {
+                CHECK(p.source != in && p.source != Outlet::chimney);
+                if (p.source != out)
+                    continue;
+                exited = true;
+                pooled |= p.underEave;
+                cleared |= p.clear && p.centre.y > (reversed ? 4.45 : 2.65);
+                if (p.centre.y < 2)
+                    maxDensity = std::max(maxDensity, plume.concentration(p.centre));
+            }
+        }
+        CHECK(exited && pooled && cleared && maxDensity > 0);
+        plume.apply(Action::door);
+        plume.apply(Action::window);
+        plume.tick(sealed);
+        CHECK(!plume.plumes.clouds.empty());
+        for (int i = 0; i < 450; ++i)
+            plume.tick(sealed);
+        CHECK(plume.plumes.clouds.empty());
+        inventory(plume);
+    }
+    World hearth;
+    hearth.apply(Action::fire);
+    auto flueOpen = build(style, hearth).air;
+    for (int i = 0; i < 600; i++)
+        hearth.tick(flueOpen);
+    CHECK(!hearth.plumes.clouds.empty() && hearth.room.smoke() == 0);
+    for (auto &p : hearth.plumes.clouds)
+        CHECK(p.source == Outlet::chimney);
+    inventory(hearth);
+}
 int main() {
     auto grid = purge(Style::grid), mesh = purge(Style::mesh);
     for (int i = 0; i <= 4; ++i)
         CHECK(std::abs(grid[i] - mesh[i]) < .005);
     for (auto style : {Style::grid, Style::mesh}) {
+        exposureAndExhaust(style);
         layers(style);
         chimney(style);
         World w;

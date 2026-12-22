@@ -31,7 +31,8 @@ struct Node {
     F3 c;
     unsigned pad2;
 };
-static_assert(sizeof(Node) == 80 && sizeof(Camera) == 96);
+static_assert(sizeof(Node) == 80 && sizeof(Camera) == 100 && sizeof(Cloud) == 32);
+constexpr size_t maxClouds = 256;
 constexpr size_t maxNodes = 65536;
 struct Primitive {
     Box bounds;
@@ -104,7 +105,7 @@ struct Vulkan::Device {
         VkBuffer handle{};
         VkDeviceMemory memory{};
         void *data{};
-    } buffers[2];
+    } buffers[3];
     void init(const char *path) {
         VkInstanceCreateInfo instanceInfo{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
         check(vkCreateInstance(&instanceInfo, nullptr, &instance));
@@ -145,12 +146,14 @@ struct Vulkan::Device {
         vkGetDeviceQueue(dev, family, 0, &queue);
         VkPhysicalDeviceMemoryProperties mem;
         vkGetPhysicalDeviceMemoryProperties(gpu, &mem);
-        VkDescriptorSetLayoutBinding bindings[2]{};
-        VkDescriptorBufferInfo infos[2]{};
-        for (unsigned i = 0; i < 2; i++) {
+        VkDescriptorSetLayoutBinding bindings[3]{};
+        VkDescriptorBufferInfo infos[3]{};
+        for (unsigned i = 0; i < 3; i++) {
             Storage &b = buffers[i];
             VkBufferCreateInfo buffer{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-            buffer.size = i ? maxNodes * sizeof(Node) : width * height * 4;
+            buffer.size = i == 2 ? maxClouds * sizeof(Cloud)
+                          : i    ? maxNodes * sizeof(Node)
+                                 : width * height * 4;
             buffer.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
             check(vkCreateBuffer(dev, &buffer, nullptr, &b.handle));
             VkMemoryRequirements req;
@@ -159,8 +162,7 @@ struct Vulkan::Device {
             alloc.allocationSize = req.size;
             unsigned flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
             // The CPU reads the image and the GPU repeatedly reads the tree.
-            unsigned preferred =
-                i ? VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT : VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
+            unsigned preferred = i ? VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT : VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
             unsigned choice = mem.memoryTypeCount;
             for (unsigned j = 0; j < mem.memoryTypeCount; ++j) {
                 unsigned supported = mem.memoryTypes[j].propertyFlags;
@@ -180,10 +182,10 @@ struct Vulkan::Device {
             infos[i] = {b.handle, 0, buffer.size};
         }
         VkDescriptorSetLayoutCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
-        info.bindingCount = 2;
+        info.bindingCount = 3;
         info.pBindings = bindings;
         check(vkCreateDescriptorSetLayout(dev, &info, nullptr, &layout));
-        VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 2};
+        VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 3};
         VkDescriptorPoolCreateInfo dp{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
         dp.maxSets = 1;
         dp.poolSizeCount = 1;
@@ -194,8 +196,8 @@ struct Vulkan::Device {
         ds.descriptorSetCount = 1;
         ds.pSetLayouts = &layout;
         check(vkAllocateDescriptorSets(dev, &ds, &set));
-        VkWriteDescriptorSet writes[2]{};
-        for (unsigned i = 0; i < 2; i++) {
+        VkWriteDescriptorSet writes[3]{};
+        for (unsigned i = 0; i < 3; i++) {
             writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
             writes[i].dstSet = set;
             writes[i].dstBinding = i;
@@ -203,7 +205,7 @@ struct Vulkan::Device {
             writes[i].descriptorCount = 1;
             writes[i].pBufferInfo = &infos[i];
         }
-        vkUpdateDescriptorSets(dev, 2, writes, 0, nullptr);
+        vkUpdateDescriptorSets(dev, 3, writes, 0, nullptr);
         VkPushConstantRange range{VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(Camera)};
         VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
         pl.setLayoutCount = 1;
@@ -274,8 +276,13 @@ void Vulkan::upload(const Scene &scene) {
     bake(nodes, p);
     std::memcpy(device->buffers[1].data, nodes.data(), nodes.size() * sizeof(Node));
 }
-std::span<const std::uint32_t> Vulkan::draw(const Camera &view) {
+std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> clouds) {
     auto &d = *device;
+    if (clouds.size() > maxClouds)
+        throw std::length_error("Too many preview clouds");
+    view.cloudCount = static_cast<unsigned>(clouds.size());
+    if (!clouds.empty())
+        std::memcpy(d.buffers[2].data, clouds.data(), clouds.size_bytes());
     check(vkResetCommandBuffer(d.cmd, 0));
     VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     check(vkBeginCommandBuffer(d.cmd, &begin));

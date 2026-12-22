@@ -142,6 +142,9 @@ Frame build(Style style, const World &w) {
             roof(0, -.57, 4.10);
             roof(.32, 4.10, 4.71);
             roof(0, 4.71, 5.53);
+            // Close the gap between the upper and lower slopes along the eave.
+            solid({side > 0 ? 3.46 : -3.5, 2.40, -.62},
+                  {side > 0 ? 3.5 : -3.46, 2.58, 5.53}, timber);
         }
         if (style == Style::mesh) {
             Vec a{0, 4.34, -.62}, b{side * 3.5, 2.59, -.62}, v{0, -.22, 0};

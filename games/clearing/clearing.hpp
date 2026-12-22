@@ -1,6 +1,7 @@
 #pragma once
 #include "spatial.hpp"
 #include "layers.hpp"
+#include "smoke.hpp"
 
 namespace clearing {
 using namespace spatial;
@@ -34,6 +35,7 @@ struct Draft {
     double exchange;
     std::array<double, 4> bands; // lower and upper door, lower and upper window
     LayerFlow low, high;
+    Exhaust release{};
 };
 struct Frame {
     Scene geometry;
@@ -48,11 +50,13 @@ struct World {
     static constexpr ThermalShell shell{180000, 250, 250};
     static constexpr double minVolume = 6;
     LayeredAir room{{69, 12, 0}, {6, 12, 0}, 12};
+    Plumes plumes;
     double seconds = 0, emitted = 0, exhausted = 0, water = 0, spilled = 0;
     double heated = 0, lost = 0;
     double boundary() const { return .075 + room.low.volume / 24.; }
     double outside() const { return day ? 12 : 6; }
     double degreesAt(Vec eye) const;
+    double concentration(Vec position) const;
     double transmission(Vec eye) const;
     static constexpr double extinction = 31., blend = .12;
     void apply(Action);
@@ -65,6 +69,7 @@ struct Walker {
     Vec eye{2, 1.57, -7.4};
     double yaw = -.26, pitch = -.023;
     Vec forward() const;
+    Vec breathPoint() const { return eye - Vec{0, .07, 0}; }
     unsigned target(const Frame &) const;
     bool inDoorway() const { return std::abs(eye.z) < .45 && std::abs(eye.x) < 1; }
     void walk(const Frame &, double ahead, double strafe, double dt);

@@ -57,11 +57,14 @@ double World::degreesAt(Vec eye) const {
     double fraction = std::clamp(.5 + (eye.y - boundary()) / (2 * blend), 0., 1.);
     return std::lerp(room.low.degrees, room.high.degrees, fraction);
 }
-double World::transmission(Vec eye) const {
+double World::concentration(Vec eye) const {
     if (!interior(eye))
-        return 1;
+        return plumes.density(eye);
     double fraction = std::clamp(.5 + (eye.y - boundary()) / (2 * blend), 0., 1.);
-    return std::exp(-extinction * std::lerp(room.low.density(), room.high.density(), fraction));
+    return std::lerp(room.low.density(), room.high.density(), fraction);
+}
+double World::transmission(Vec eye) const {
+    return std::exp(-extinction * concentration(eye));
 }
 Draft World::draft(const Openings &air) const {
     const double speed = windy ? (reversed ? -3. : 3.) : 0;
@@ -83,27 +86,45 @@ Draft World::draft(const Openings &air) const {
     Draft d{q[0] + q[1], q[2] + q[3], q[4], q[5], 0, {q[0], q[1], q[2], q[3]}, {}, {}};
     // The pressure solve retains the signs of both bands. Split a band cut
     // by the interface in proportion to its clear vertical span.
-    auto route = [&](const Aperture &a, double rate) {
+    auto route = [&](Outlet outlet, const Aperture &a, double rate) {
         double below = a.top > a.bottom ? std::clamp((level - a.bottom) / (a.top - a.bottom), 0., 1.)
                                         : double(a.centre.y < level);
         d.low.add(rate * below);
         d.high.add(rate * (1 - below));
+        // Use precisely the donor concentrations that will leave the layer
+        // in this step. Opposed bands must never cancel tracer export.
+        double low = std::max(0., -rate) * below * room.low.density();
+        double high = std::max(0., -rate) * (1 - below) * room.high.density();
+        Vec origin = a.centre;
+        if (low + high > 0 && a.top > a.bottom) {
+            double split = std::clamp(level, a.bottom, a.top);
+            origin.y = .5 * (split + (low * a.bottom + high * a.top) / (low + high));
+        }
+        if (outlet == Outlet::doorLow || outlet == Outlet::doorHigh)
+            origin.z = -.15;
+        if (outlet == Outlet::windowLow || outlet == Outlet::windowHigh)
+            origin.x = 3.14;
+        if (outlet == Outlet::intake)
+            origin.x = -3.12;
+        if (outlet == Outlet::chimney)
+            origin.y = air.shaft.centre.y + .12;
+        d.release[static_cast<unsigned>(outlet)] = {origin, low + high};
     };
-    route(air.entrance.lower, q[0]);
-    route(air.entrance.upper, q[1]);
-    route(air.side.lower, q[2]);
-    route(air.side.upper, q[3]);
-    route(air.intake, q[5]);
+    route(Outlet::doorLow, air.entrance.lower, q[0]);
+    route(Outlet::doorHigh, air.entrance.upper, q[1]);
+    route(Outlet::windowLow, air.side.lower, q[2]);
+    route(Outlet::windowHigh, air.side.upper, q[3]);
+    route(Outlet::intake, air.intake, q[5]);
     // The pressure boundary is on the roof, but room air enters at the hearth.
     auto mouth = air.shaft;
     mouth.bottom = .25;
     mouth.top = throat;
-    route(mouth, q[4]);
+    route(Outlet::chimney, mouth, q[4]);
     d.exchange = d.low.in + d.high.in;
     return d;
 }
 void World::tick(const Openings &air, double dt) {
-    const Draft rates = draft(air);
+    Draft rates = draft(air);
     constexpr double plumeFlow = .24;
     const double capture = std::clamp(-rates.shaft / plumeFlow, 0., 1.);
     const double source = burning ? .065 : 0;
@@ -120,6 +141,8 @@ void World::tick(const Openings &air, double dt) {
     seconds += dt;
     emitted += source * dt;
     exhausted += source * capture * dt + loss.smoke;
+    rates.release[static_cast<unsigned>(Outlet::chimney)].rate += source * capture;
+    plumes.tick(rates.release, windy ? (reversed ? -1. : 1.) : 0., dt);
     heated += power * dt;
     lost += loss.joules;
     auto result = rain(water, capacity, .125, raining ? .001 : 0, dt);

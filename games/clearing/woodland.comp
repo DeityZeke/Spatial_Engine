@@ -9,13 +9,16 @@ struct Node {
 };
 layout(std430,binding=0) writeonly buffer Pixels {uint pixels[];};
 layout(std430,binding=1) readonly buffer Index {Node nodes[];};
+struct Cloud {vec3 centre; float radius; float peak,phase,age,shade;};
+layout(std430,binding=2) readonly buffer CloudData {Cloud clouds[];};
 layout(push_constant) uniform Params {
     vec3 eye; float time;
     vec3 forward; float daylight;
-    float lowerExtinction, wind, rain, exhaust;
+    float lowerExtinction, wind, rain; uint cloudCount;
     vec3 lamp; float lit;
     vec3 fire; float burn;
-    float upperExtinction, boundary, blend, padding;
+    float upperExtinction, boundary, blend, strain;
+    float cough;
 };
 float hash(vec3 p){
     p=fract(p*.1031); p+=dot(p,p.zyx+31.32);
@@ -72,7 +75,7 @@ float upperIntegral(float y){
     float t=clamp((y-boundary+blend)/(2.*blend),0.,1.);
     return blend*t*t+max(0.,y-boundary-blend);
 }
-float smokePath(vec3 d,float farT){
+vec2 cabinInterval(vec3 d,float farT){
     vec3 inv=1./mix(d,vec3(1e-8),lessThan(abs(d),vec3(1e-8)));
     vec3 a=(vec3(-2.83,.075,.17)-eye)*inv,b=(vec3(2.83,4.14,4.83)-eye)*inv;
     float start=max(0.,top(min(a,b))),end=min(farT,bottom(max(a,b)));
@@ -81,13 +84,57 @@ float smokePath(vec3 d,float farT){
         float slope=dot(normal,d),gap=4.14-dot(normal,eye);
         if(slope>0.)end=min(end,gap/slope);
         else if(slope<0.)start=max(start,gap/slope);
-        else if(gap<0.)return 0.;
+        else if(gap<0.)return vec2(0.);
     }
-    if(end<=start)return 0.;
+    return end>start?vec2(start,end):vec2(0.);
+}
+float smokePath(vec3 d,float start,float end){
     float y0=eye.y+d.y*start,y1=eye.y+d.y*end;
     float fraction=abs(y1-y0)<.001 ? .5+(.5*(y1+y0)-boundary)/(2.*blend)
         : (upperIntegral(y1)-upperIntegral(y0))/(y1-y0);
     return (end-start)*mix(lowerExtinction,upperExtinction,clamp(fraction,0.,1.));
+}
+float cloudNoise(vec3 p){
+    vec3 i=floor(p),v=fract(p);
+    v=v*v*(3.-2.*v);
+    vec2 a=mix(vec2(hash(i),hash(i+vec3(0,0,1))),
+               vec2(hash(i+vec3(1,0,0)),hash(i+vec3(1,0,1))),v.x);
+    vec2 b=mix(vec2(hash(i+vec3(0,1,0)),hash(i+vec3(0,1,1))),
+               vec2(hash(i+vec3(1,1,0)),hash(i+vec3(1,1,1))),v.x);
+    vec2 z=mix(a,b,v.y);
+    return mix(z.x,z.y,v.z);
+}
+// Primitive of (chord² - s²)² for a ray clipped to one spherical puff.
+float integral(float s,float chord2){
+    return s*(chord2*chord2+s*s*(.2*s*s-2./3.*chord2));
+}
+vec3 outsideSmoke(vec3 colour,vec3 d,float nearT,float farT,vec3 sun){
+    float depth=0.;
+    vec3 scatter=vec3(0);
+    for(uint i=0;i<cloudCount;++i){
+        Cloud puff=clouds[i];
+        vec3 offset=puff.centre-eye;
+        float t=dot(d,offset),r=puff.radius;
+        if(t+r<=nearT||t-r>=farT)continue;
+        vec3 v=(t*d-offset)/r;
+        float chord2=1.-dot(v,v);
+        if(chord2<=0.)continue;
+        float chord=sqrt(chord2);
+        float start=max(-chord,(nearT-t)/r),end=min(chord,(farT-t)/r);
+        if(end<=start)continue;
+        vec3 samplePoint=eye+d*(t+r*.5*(start+end));
+        vec3 cell=v*2.2+vec3(.25*puff.phase,-.45*puff.age,.6*puff.phase);
+        float eddy=.64*cloudNoise(cell)+.36*cloudNoise(cell*2.7+puff.age*.24);
+        float mass=puff.peak*r*(integral(end,chord2)-integral(start,chord2));
+        float opacity=mass*max(.08,.2+1.65*eddy);
+        float light=clamp(.57+dot(v,sun)*.29+.52*(eddy-.5)-.19*puff.shade,0.,1.);
+        vec3 ambient=mix(vec3(.12,.145,.19),vec3(.28,.285,.30),daylight);
+        vec3 tint=ambient+light*mix(vec3(.13,.15,.17),vec3(.49,.49,.46),daylight);
+        if(lit>.5)tint+=vec3(.48,.21,.07)*exp(-1.9*length(samplePoint-lamp));
+        scatter+=opacity*tint;
+        depth+=opacity;
+    }
+    return mix(colour,scatter/max(depth,.00001),1.-exp(-depth));
 }
 void main(){
     uvec2 xy=gl_GlobalInvocationID.xy;
@@ -156,22 +203,24 @@ void main(){
             result=mix(result,vec3(1.5,1.15-y,.21-y*.2),1.-smoothstep(edge-.1,edge,y));
         }
     }
-    if(exhaust>.0){
-        for(int i=0;i<9;++i){
-            float y=mod(time*1.05+float(i)*.46,4.14);
-            vec3 delta=vec3(y*.45*wind+.14*sin(y*3.+time),7.30+y,4.43+y*.45*wind)-eye;
-            float t=dot(d,delta);
-            if(t>0.&&t<h.t)result=mix(result,vec3(.68,.69,.72),
-                exhaust*(1.-smoothstep(0.,.27+y*.16,length(delta-t*d)))*(.54-y*.13));
-        }
-    }
-    if(max(lowerExtinction,upperExtinction)>.00001){
-        result=mix(result,vec3(.32,.33,.35),1.-exp(-smokePath(d,h.t)));
+    if(cloudCount>0u || max(lowerExtinction,upperExtinction)>.00001){
+        // Composite the outdoor and indoor segments back to front. A cloud
+        // straddling an aperture contributes only along exterior segments.
+        vec2 interval=cabinInterval(d,h.t);
+        if(cloudCount>0u && interval.y<h.t)
+            result=outsideSmoke(result,d,interval.y,h.t,sun);
+        if(interval.y>interval.x)
+            result=mix(result,vec3(.32,.33,.35),1.-exp(-smokePath(d,interval.x,interval.y)));
+        if(cloudCount>0u && interval.x>0.)
+            result=outsideSmoke(result,d,0.,interval.x,sun);
     }
     if(rain>.5&&!room(eye)){
         vec2 coords=vec2(uv.x-.18*wind*uv.y,uv.y-time*2.3)*vec2(445,15);
         if(hash(vec3(floor(coords),0))>.972&&fract(coords.x)<.5)result+=.19;
     }
+    float edge=smoothstep(.07,1.22,dot(uv,uv));
     result*=1.-.105*dot(uv,uv);
+    result*=1.-edge*(.36*strain+.21*cough);
+    result+=vec3(.21,.048,.015)*edge*(strain*strain+.38*cough);
     pixels[xy.y*1024+xy.x]=packUnorm4x8(vec4(result.bgr,1));
 }

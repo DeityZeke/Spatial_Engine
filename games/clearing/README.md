@@ -41,6 +41,20 @@ The HUD shows sash travel and measured clear area. The frame and grid rounding a
 
 To compare window heights, start with a smoky cabin, turn off the fire, leave the flue blocked and open the door. Press T for the high opening. Repeat from the same initial state with two presses of T for the low opening. See the [controlled comparison](../../tests/README.md#layer-checks).
 
+## Breathing and outdoor smoke
+
+1. From a fresh launch enter the cabin, close the door, block the flue with C and light the fire with F. Wait about 30 seconds. Watch **Breathing** at the top right and try Z as the smoke descends.
+2. Press Home to return outdoors. Leave the flue blocked and fire burning. Press B to reverse the wind, then O and V to open the door and window. Look slightly up and watch the doorway for five seconds. H hides the overlay.
+3. Press B again. The window now exhausts smoke. Walk right along the near stream bank and turn toward the side wall. Close the window and watch the existing clouds drift away.
+
+| Reversed wind, front doorway | Default wind, side window |
+|---|---|
+| ![Smoke rising past the gable](door-cloud.png) | ![Window smoke turning around the eave](window-cloud.png) |
+
+The player samples smoke 7 cm below eye height every simulation step. The game tracks accumulated exposure separately from **strain**, which rises in dense smoke and falls in cleaner air. Strain can slow walking by up to 32%. Coughs flash a warning and darken the edges of the view. Moving outside into a plume still counts as exposure. Home moves the player and preserves strain. P freezes exposure, recovery and smoke motion while allowing inspection.
+
+Each opening band exports tracer according to outward airflow and the smoke concentration at that height. The chimney also receives smoke captured directly at the hearth. Clouds rise from the emitting surface, slow and spread beneath the roof, then turn around the edge and drift with the wind. The [plume model](smoke.cpp) uses the clearing's known wall and roof dimensions. It tracks exported smoke for up to seven seconds before counting it as dispersed. Exterior air entering the room is still treated as clean.
+
 ## Scope
 
 The [scene](scene.cpp) supplies four known passages to the [shared engine](../../src/README.md). A clear ray must pass through the full depth of a passage. The window pane blocks air even though it transmits light. The shaft runs through the roof and contains a physical damper. Its outlet elevation and the wall orientations are authored. The door and window each have lower and upper measurement bands.
