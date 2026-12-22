@@ -2,6 +2,27 @@
 #include <random>
 
 namespace clearing {
+Openings measure(const Scene &scene) {
+    // Search envelopes extend past the frames. Only clear paths through the
+    // full thickness of each passage contribute, including the shaft through the roof.
+    auto passage = [&](Box b, int axis) {
+        auto result = scene.opening(b, axis);
+        if (!result)
+            throw std::runtime_error("incomplete cabin geometry");
+        return *result;
+    };
+    auto shaft = passage({{-.32, 1.24, 4.10}, {.32, 7.4, 4.71}}, 1);
+    shaft.centre.y = 7.30; // pressure boundary at the outlet
+    auto wall = [&](Box b, int axis, double split) {
+        Box lower = b, upper = b;
+        lower.hi.y = upper.lo.y = split;
+        return WallOpening{passage(lower, axis), passage(upper, axis)};
+    };
+    return {wall({{-.80, .01, -.30}, {.80, 2.38, .32}}, 2, 1.13),
+            wall({{2.68, .80, 1.45}, {3.18, 2.34, 3.45}}, 0, 1.55), shaft,
+            passage({{-3.1, .16, 3.5}, {-2.72, .48, 4.2}}, 0)};
+}
+
 Frame build(Style style, const World &w) {
     Frame result;
     auto &s = result.geometry;
@@ -9,8 +30,7 @@ Frame build(Style style, const World &w) {
     auto solid = [&](Vec a, Vec b, Color c, unsigned id = scenery, bool blocks = false) {
         if (style == Style::grid) {
             auto snap = [](Vec v) {
-                return Vec{std::round(v.x * 128), std::round(v.y * 128), std::round(v.z * 128)} *
-                       (1. / 128);
+                return Vec{std::round(v.x * 128), std::round(v.y * 128), std::round(v.z * 128)} * (1. / 128);
             };
             a = snap(a);
             b = snap(b);
@@ -20,9 +40,7 @@ Frame build(Style style, const World &w) {
         if (blocks)
             result.blockers.push_back({a, b});
     };
-    auto prop = [&](Vec a, Vec b, Color c, unsigned id = scenery) {
-        s.items.push_back({id, Box{a, b}, c});
-    };
+    auto prop = [&](Vec a, Vec b, Color c, unsigned id = scenery) { s.items.push_back({id, Box{a, b}, c}); };
     // Both hosts share analytic scenery. Structural parts use the selected provider.
     constexpr Color timber = 0x04713c24, oak = 0x04bb7941, rock = 0x08767469;
     prop({-70, -.65, -55}, {5.45, 0, 70}, 0x0174993d);
@@ -40,7 +58,13 @@ Frame build(Style style, const World &w) {
         if (i >= 10)
             solid({-.65, y, 0}, {.65, h, .17}, c);
         solid({-3, y, 4.83}, {3, h, 5}, c);
-        solid({-3, y, .17}, {-2.83, h, 4.83}, c);
+        if (i == 1) {
+            // Low makeup-air slot with a centre bar.
+            solid({-3, y, .17}, {-2.83, h, 3.6}, c);
+            solid({-3, y, 3.83}, {-2.83, h, 3.87}, timber);
+            solid({-3, y, 4.1}, {-2.83, h, 4.83}, c);
+        } else
+            solid({-3, y, .17}, {-2.83, h, 4.83}, c);
         if (i < 4 || i >= 10)
             solid({2.83, y, .17}, {3, h, 4.83}, c);
         else {
@@ -70,28 +94,44 @@ Frame build(Style style, const World &w) {
         solid({2.72, y, 1.46}, {3.12, y + .10, 3.44}, oak, window);
     for (double z : {1.49, 3.28})
         solid({2.76, .9, z}, {3.08, 2.2, z + .12}, timber, window);
-    if (!w.vent) {
-        solid({2.9, .9, 1.59}, {2.92, 2.2, 3.31}, 0x0a96d4df, window);
-        solid({2.85, 1.5, 1.59}, {3, 1.57, 3.31}, timber, window);
-        solid({2.85, .9, 2.407}, {3, 2.2, 2.485}, timber, window);
+    if (w.windowSteps < 4) {
+        // The sash slides into the back wall. Clip the hidden part at the pocket.
+        double start = 1.59 + w.windowSteps * .43;
+        solid({2.9, .9, start}, {2.92, 2.2, 3.31}, 0x0a96d4df, window);
+        solid({2.86, 1.5, start + .06}, {2.99, 1.57, 3.31}, timber, window);
+        solid({2.85, .9, start}, {3, 2.2, start + .06}, oak, window);
+        if (start + .82 < 3.31)
+            solid({2.85, .9, start + .82}, {3, 2.2, std::min(3.31, start + .9)}, timber, window);
     }
-    for (double z : {.18, 2.4, 4.55})
+    for (double z : {.18, 2.4, 3.64})
         solid({-3, 2.42, z}, {3, 2.65, z + .18}, timber);
     // Pitched roof, stepped profile for grid host, planar panels for mesh host.
     for (int side : {-1, 1}) {
         if (style == Style::grid) {
             for (int i = 0; i < 112; i++) {
                 double a = i / 32., b = (i + 1) / 32.;
-                solid({side > 0 ? a : -b, 4.14 - b * .5, -.57}, {side > 0 ? b : -a, 4.33 - a * .5, 5.53},
-                      0x048b3925);
+                auto strip = [&](double from, double to) {
+                    solid({side > 0 ? a : -b, 4.14 - b * .5, from}, {side > 0 ? b : -a, 4.33 - a * .5, to},
+                          0x048b3925);
+                };
+                if (a < .32) {
+                    strip(-.57, 4.10);
+                    strip(4.71, 5.53);
+                } else
+                    strip(-.57, 5.53);
             }
         } else {
-            Vec a{0, 4.33, -.57}, b{side * 3.5, 2.58, -.57}, v{0, 0, 6.1};
-            for (double offset : {0., -.18}) {
-                Vec u{0, offset, 0};
-                s.items.push_back({scenery, Triangle{a + u, b + u, a + v + u}, 0x048b3925});
-                s.items.push_back({scenery, Triangle{b + u, b + u + v, a + u + v}, 0x048b3925});
-            }
+            auto roof = [&](double inner, double from, double to) {
+                Vec a{side * inner, 4.33 - .5 * inner, from}, b{side * 3.5, 2.58, from}, v{0, 0, to - from};
+                for (double offset : {0., -.18}) {
+                    Vec u{0, offset, 0};
+                    s.items.push_back({scenery, Triangle{a + u, b + u, a + v + u}, 0x048b3925});
+                    s.items.push_back({scenery, Triangle{b + u, b + u + v, a + u + v}, 0x048b3925});
+                }
+            };
+            roof(0, -.57, 4.10);
+            roof(.32, 4.10, 4.71);
+            roof(0, 4.71, 5.53);
         }
         if (style == Style::mesh) {
             Vec a{0, 4.34, -.62}, b{side * 3.5, 2.59, -.62}, v{0, -.22, 0};
@@ -108,21 +148,31 @@ Frame build(Style style, const World &w) {
         solid({-r, 2.63 + i * .113, 0}, {r, 2.744 + i * .113, .16}, i % 2 ? timber : oak);
         solid({-r, 2.63 + i * .113, 4.83}, {r, 2.744 + i * .113, 5}, timber);
     }
-    solid({-.11, 4.28, -.68}, {.11, 4.43, 5.6}, timber);
+    solid({-.11, 4.28, -.68}, {.11, 4.43, 4.10}, timber);
+    solid({-.11, 4.28, 4.71}, {.11, 4.43, 5.6}, timber);
     // Stove and flue. A decorative surround leaves the mouth open.
     solid({-.94, .07, 3.65}, {.94, .25, 4.86}, rock, hearth, true);
     for (int i = 0; i < 5; i++) {
         for (double x : {-.86, .56})
             solid({x, .25 + i * .21, 3.94}, {x + .30, .452 + i * .21, 4.78}, rock, hearth);
     }
-    solid({-.9, 1.30, 3.9}, {.9, 1.52, 4.82}, rock, hearth);
-    solid({-.96, 1.52, 3.8}, {.96, 1.66, 4.83}, oak, flue);
+    auto ring = [&](double radius, double y, double top, double front, double back, Color color,
+                    unsigned id) {
+        solid({-radius, y, front}, {radius, top, 4.16}, color, id);
+        solid({-radius, y, 4.65}, {radius, top, back}, color, id);
+        solid({-radius, y, 4.16}, {-.25, top, 4.65}, color, id);
+        solid({.25, y, 4.16}, {radius, top, 4.65}, color, id);
+    };
+    ring(.9, 1.30, 1.52, 3.9, 4.82, rock, hearth);
+    ring(.96, 1.52, 1.66, 3.8, 4.83, oak, flue);
     solid({-.55, .25, 4.67}, {.55, 1.30, 4.8}, 0x26252a, hearth);
     for (int i = 0; i < 19; i++) {
         double y = 1.66 + i * .29;
-        solid({-.42, y, 4.02}, {.42, y + .29, 4.79}, i % 2 ? rock : 0x08847b70, flue);
+        ring(.42, y, y + .29, 4.02, 4.79, i % 2 ? rock : 0x08847b70, flue);
     }
-    solid({-.52, 7.14, 3.93}, {.52, 7.30, 4.89}, rock, flue);
+    ring(.52, 7.14, 7.30, 3.93, 4.89, rock, flue);
+    if (!w.damper)
+        solid({-.26, 1.79, 4.15}, {.26, 1.85, 4.66}, 0x26252a, flue);
     solid({-.22, 1.78, 3.93}, {.22, 1.89, 4.025}, w.damper ? 0x449b70 : 0xb94323, flue);
     for (int i = 0; i < 3; i++)
         solid({-.51, .25 + i * .092, 4 + i * .16}, {.51, .354 + i * .092, 4.16 + i * .16}, timber, hearth);
@@ -168,8 +218,8 @@ Frame build(Style style, const World &w) {
         Color green = rand() < .55 ? 0x022e6339 : 0x025d802c;
         for (int i = 0; i < 7; i++) {
             double radius = h * (.205 - .023 * i), y = h * (.31 + .091 * i);
-            prop({x - radius * .61, y, z - radius * .61},
-                 {x + radius * .61, y + .125 * h, z + radius * .61}, green);
+            prop({x - radius * .61, y, z - radius * .61}, {x + radius * .61, y + .125 * h, z + radius * .61},
+                 green);
             for (int j = 0; j < 6; j++) {
                 double a = j * 1.0472 + rand() * .6;
                 Vec p{x + std::cos(a) * radius * .65, y - rand() * .07 * h, z + std::sin(a) * radius * .65};
@@ -206,6 +256,7 @@ Frame build(Style style, const World &w) {
         double x = i % 2 ? 5.45 : 8.65, z = rand() * 24 - 10, r = rand() * .4 + .1;
         prop({x - r, -.29, z - r}, {x + r, .2 * r, z + r}, rock);
     }
+    result.air = measure(s);
     return result;
 }
 } // namespace clearing

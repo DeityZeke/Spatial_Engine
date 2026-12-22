@@ -25,10 +25,7 @@ struct Game {
     bool keys[256]{};
     POINT last{};
     int waterLevel = -1;
-    unsigned target() const {
-        auto r = frame.geometry.first(player.eye, player.forward(), 3.8);
-        return r.complete && r.closestKnown ? r.closestKnown->id : 0;
-    }
+    unsigned target() const { return player.target(frame); }
     void key(int k) {
         if (k == 'E') {
             switch (target()) {
@@ -51,13 +48,18 @@ struct Game {
         }
         switch (k) {
         case 'O':
-            if (world.opened && std::abs(player.eye.z) < .45 && std::abs(player.eye.x) < 1)
+            if (world.opened && player.inDoorway())
                 return;
             world.apply(Action::door);
             dirty = true;
             break;
         case 'V':
             world.apply(Action::window);
+            dirty = true;
+            break;
+        case VK_OEM_4:
+        case VK_OEM_6:
+            world.apply(k == VK_OEM_4 ? Action::narrower : Action::wider);
             dirty = true;
             break;
         case 'F':
@@ -77,6 +79,9 @@ struct Game {
             break;
         case 'G':
             world.apply(Action::wind);
+            break;
+        case 'B':
+            world.apply(Action::reverse);
             break;
         case 'N':
             world.apply(Action::daylight);
@@ -110,7 +115,7 @@ struct Game {
             std::clamp(player.pitch + (keys[VK_UP] - keys[VK_DOWN]) * World::step * 1.2, -1.48, 1.48);
         player.walk(frame, keys['W'] - keys['S'], keys['D'] - keys['A'], World::step);
         if (!paused)
-            world.tick();
+            world.tick(frame.air);
     }
 };
 LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
@@ -177,11 +182,11 @@ struct Display {
         RegisterClassA(&wc);
         RECT area{0, 0, 1280, 720};
         AdjustWindowRect(&area, WS_OVERLAPPEDWINDOW, FALSE);
-        win = CreateWindowA(wc.lpszClassName,
-                            g.style == Style::grid ? "Woodland  /  Microvoxel"
-                                                   : "Woodland  /  Traditional 3D",
-                            WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, area.right - area.left,
-                            area.bottom - area.top, nullptr, nullptr, wc.hInstance, nullptr);
+        win =
+            CreateWindowA(wc.lpszClassName,
+                          g.style == Style::grid ? "Woodland  /  Microvoxel" : "Woodland  /  Traditional 3D",
+                          WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, area.right - area.left,
+                          area.bottom - area.top, nullptr, nullptr, wc.hInstance, nullptr);
         if (!win)
             throw std::runtime_error("Could not open window");
         SetWindowLongPtr(win, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&g));
@@ -216,19 +221,21 @@ struct Display {
     void draw(Game &g, Vulkan &renderer) {
         g.update(renderer);
         auto &w = g.world;
+        auto rates = w.draft(g.frame.air);
         Vec f = g.player.forward(), e = g.player.eye;
-        preview::Camera camera{{float(e.x), float(e.y), float(e.z)},
-                               float(w.seconds),
-                               {float(f.x), float(f.y), float(f.z)},
-                               float(w.day),
-                               float(w.smoke),
-                               float(w.windy),
-                               float(w.raining),
-                               float(w.burning && w.damper && w.flow > .04),
-                               {1.1f, 1.6f, -.5f},
-                               float(w.lit),
-                               {0, .86f, 3.79f},
-                               float(w.burning)};
+        preview::Camera camera{
+            {float(e.x), float(e.y), float(e.z)},
+            float(w.seconds),
+            {float(f.x), float(f.y), float(f.z)},
+            float(w.day),
+            float(w.smoke),
+            w.windy ? (w.reversed ? -1.f : 1.f) : 0.f,
+            float(w.raining),
+            float(std::clamp(-rates.shaft / .45, 0., 1.) * (w.burning ? 1. : std::min(1., w.smoke))),
+            {1.1f, 1.6f, -.5f},
+            float(w.lit),
+            {0, .86f, 3.79f},
+            float(w.burning)};
         auto pixels = renderer.draw(camera);
         GdiFlush();
         std::memcpy(data, pixels.data(), pixels.size_bytes());
@@ -237,30 +244,45 @@ struct Display {
             constexpr auto bright = RGB(247, 245, 226), mint = RGB(153, 234, 203);
             std::snprintf(line, sizeof(line), "%s   /   %s    %s    %s    |    Bucket %.2f / 12 L",
                           g.style == Style::grid ? "GRID" : "MESH", w.day ? "Day" : "Night",
-                          w.windy ? "Wind" : "Calm", w.raining ? "Rain" : "Dry", 1000 * w.water);
+                          w.windy ? (w.reversed ? "Wind reversed" : "Wind") : "Calm",
+                          w.raining ? "Rain" : "Dry", 1000 * w.water);
             caption(14, 14, line, mint);
             std::snprintf(line, sizeof(line), "Cabin %.1f C    Air %.2f m3/s    Smoke %.2f    |    %s   %s",
-                          w.degrees, w.flow, w.smoke, w.damper ? "Flue open" : "Flue blocked",
+                          w.degrees, rates.exchange, w.smoke,
+                          g.frame.air.shaft.area > 0 ? "Flue open" : "Flue blocked",
                           g.paused            ? "PAUSED"
                           : g.player.inside() ? "Inside"
                                               : "Outside");
             caption(14, 46, line, bright);
+            auto rounded = [](double q) { return std::abs(q) < .005 ? 0. : q; };
+            std::snprintf(line, sizeof(line),
+                          "Window %d%%  %.2f m2    |    m3/s (+ in)    Door %+.2f    Window %+.2f    Flue "
+                          "%+.2f    Intake %+.2f",
+                          w.windowSteps * 25, g.frame.air.side.area(), rounded(rates.entrance),
+                          rounded(rates.side), rounded(rates.shaft), rounded(rates.intake));
+            caption(14, 78, line, mint);
             caption(14, 504,
                     "WASD  Move     Drag / arrows  Look     O  Door     V  Window     F  Fire     C  Flue  "
                     "   L  Lantern",
                     bright);
             caption(14, 536,
-                    "R  Rain     G  Wind     N  Day / night     P  Pause time     Home  Return     H  Hide "
+                    "[ ]  Window     R  Rain     G  Wind     B  Reverse     N  Day / night     P  Pause     "
+                    "Home  Return     H  Hide "
                     "    Esc  Exit",
                     mint);
             const char *actions[] = {
-                "",        "", "E   Door", "E   Window", "E   Fireplace", "E   Lantern", "Rain collector",
+                "",
+                "",
+                w.opened ? (g.player.inDoorway() ? "Step clear of door" : "E   Close door") : "E   Open door",
+                w.windowSteps ? "E   Close window" : "E   Open window",
+                "E   Fireplace",
+                "E   Lantern",
+                "Rain collector",
                 "E   Flue"};
             unsigned t = g.target();
             if (t >= door && t <= flue)
                 caption(452, 345, actions[t], bright);
-            else if (t == 0 && !w.opened && e.z < -4 && f.z > .5 &&
-                     std::abs(e.x - e.z * f.x / f.z) < .8)
+            else if (t == 0 && !w.opened && e.z < -4 && f.z > .5 && std::abs(e.x - e.z * f.x / f.z) < .8)
                 caption(14, 470, "Walk forward and press E at the door", bright);
             SetTextColor(dc, bright);
             TextOutA(dc, 506, 277, "+", 1);
@@ -314,11 +336,21 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     view("door");
     check(g.target() == door, "could not target door");
     key('E');
-    key('W', 74);
+    key('W', 40);
+    check(g.player.inDoorway(), "missed threshold");
+    key('O');
+    check(g.world.opened, "door closed on player");
+    key('W', 34);
+    check(g.player.inside(), "door blocked entry");
+    key(VK_RIGHT, 118);
+    view("inside");
+    check(g.target() == door, "open doorway not selectable from inside");
+    key('E');
+    check(!g.world.opened, "inside close failed");
+    view("closed");
+    key(VK_LEFT, 118);
     key(VK_RIGHT, 17);
     key(VK_DOWN, 19);
-    check(g.player.inside(), "door blocked entry");
-    key('O');
     key('C');
     view("hearth");
     check(g.target() == hearth, "could not target hearth");
@@ -329,19 +361,37 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     check(g.world.burning && g.world.smoke > 1, "blocked flue should accumulate smoke");
     view("smoky");
     double before = g.world.smoke;
-    key('C');
     key('O');
+    auto inside = g.player;
+    key('P');
+    key(VK_HOME);
+    key('S', 38);
+    view("distant-smoke");
+    key('P');
+    g.player = inside;
+    key('C');
     key('V', 1800);
     key('N');
-    check(g.world.smoke < before && g.world.flow > 3, "cross draft should reduce accumulated smoke");
+    check(g.world.smoke < before && g.world.draft(g.frame.air).exchange > 3,
+          "cross draft should reduce accumulated smoke");
     view("fire");
     key(VK_RIGHT, 46);
     key(VK_UP, 19);
     view("window");
-    key('V');
+    check(g.target() == window, "open window target missing");
+    key(VK_OEM_4);
+    key(VK_OEM_4);
+    view("half");
+    auto normal = g.world.draft(g.frame.air);
+    key('B');
+    auto reverse = g.world.draft(g.frame.air);
+    check(normal.side < 0 && reverse.side > 0, "window flow did not reverse");
+    view("reverse");
+    key('B');
+    key('E');
     check(g.target() == window, "closed window target missing");
     key('E');
-    check(g.world.vent, "window failed to open");
+    check(g.world.windowSteps == 4, "window failed to open");
     key('F');
     key('R', 2700);
     check(g.world.smoke < before * .15, "ventilation failed after extinguishing");
@@ -368,6 +418,10 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     key(VK_RIGHT, 58);
     view("stream");
     check(g.world.water > 0, "no rain captured");
+    key(VK_HOME);
+    key(VK_RIGHT, 40);
+    key(VK_DOWN, 49);
+    view("grass");
     key(VK_HOME);
     key('F', 400);
     key('H');

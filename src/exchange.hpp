@@ -1,9 +1,46 @@
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <stdexcept>
 
 namespace spatial {
+// External pressure relative to the room reference, divided by air density (m²/s²).
+struct AirPort {
+    double area, head;
+};
+// A single well-mixed room. Solve for the common internal pressure at which
+// incoming and outgoing volumes balance. Positive rates enter the room (m³/s).
+template <std::size_t N> std::array<double, N> balanceAir(const std::array<AirPort, N> &ports) {
+    double lo = 0, hi = 0;
+    bool first = true;
+    for (auto [area, head] : ports) {
+        if (area < 0 || !std::isfinite(area) || !std::isfinite(head))
+            throw std::invalid_argument("invalid air port");
+        if (area == 0)
+            continue;
+        lo = first ? head : std::min(lo, head);
+        hi = first ? head : std::max(hi, head);
+        first = false;
+    }
+    std::array<double, N> rates{};
+    for (int step = 0; step < 60; ++step) {
+        double pressure = .5 * lo + .5 * hi, net = 0;
+        for (std::size_t i = 0; i < N; ++i) {
+            auto [area, head] = ports[i];
+            double delta = head - pressure;
+            rates[i] = .62 * area * std::copysign(std::sqrt(2 * std::abs(delta)), delta);
+            net += rates[i];
+        }
+        if (net == 0 || pressure == lo || pressure == hi)
+            break;
+        if (net > 0)
+            lo = pressure;
+        else
+            hi = pressure;
+    }
+    return rates;
+}
 // SI inputs. Integrated energy for two lumped thermal bodies in isolation.
 inline double heatTransfer(double t1, double t2, double c1, double c2, double conductance, double dt) {
     if (!(c1 > 0 && c2 > 0 && conductance >= 0 && dt >= 0))

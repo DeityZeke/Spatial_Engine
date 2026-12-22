@@ -6,4 +6,4 @@ The current cabin uses procedurally constructed triangle surfaces with a planar 
 
 Start with the [shared opening](../../docs/Verification_and_Benchmarking.md#shared-opening-fixture). Place a wall asset and a separate moving shutter. Query the surfaces directly, then move a jamb without changing the visual level of detail. Keep the shutter reusable over voxel terrain.
 
-Later, fit a glass pane in a cabin and test ventilation, daylight and sound. Supply an explicit sealing boundary where needed. Follow the [provider guarantees](../../docs/Spatial_Information_and_Representation.md#geometry-providers) for thin or open surfaces. No full-world voxelization is required.
+The [clearing](../clearing/README.md#reading-the-draft) uses a sliding pane that transmits light and blocks air. Later, compare acoustic transmission and imported surfaces. Follow the [provider guarantees](../../docs/Spatial_Information_and_Representation.md#geometry-providers) for thin or open surfaces. No full-world voxelization is required.

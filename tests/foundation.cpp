@@ -3,10 +3,10 @@
 #include <iostream>
 #include <limits>
 using namespace spatial;
-#define CHECK(expr)                                                                                        \
-    do {                                                                                                   \
-        if (!(expr))                                                                                       \
-            throw std::runtime_error(#expr);                                                               \
+#define CHECK(expr)                                                                                          \
+    do {                                                                                                     \
+        if (!(expr))                                                                                         \
+            throw std::runtime_error(#expr);                                                                 \
     } while (0)
 template <class Error, class Fn> void rejects(Fn fn) {
     try {
@@ -66,6 +66,13 @@ void opening(int kind, Vec shift) {
               r.closestKnown->metres == z);
     };
     auto closed = frame(false, false), current = frame(true, false);
+    Box probe{Vec{-.5, .5, 1.8} + shift, Vec{.5, 1.5, 2.2} + shift};
+    CHECK(closed.opening(probe, 2)->area == 0);
+    CHECK(current.opening(probe, 2)->area == .25);
+    CHECK(frame(true, true).opening(probe, 2)->area == .25 - .5 * pitch);
+    auto unknown = current;
+    unknown.unavailable.push_back(probe);
+    CHECK(!unknown.opening(probe, 2));
     read(closed, 0, 2, 1.875);
     read(current, 0, 3, 4);
     read(closed, -.5, 1, 2);
@@ -98,6 +105,11 @@ int main() {
     CHECK(!partial.complete && !partial.closestKnown);
     rejects<std::invalid_argument>([&] { gridBox(ties, {{0, 0, 0}, {.01, 1, 1}}, 1, 0); });
     compact();
+    // Equal port areas at opposite unit heads give zero internal pressure.
+    auto rates = balanceAir(std::array{AirPort{1, 1}, AirPort{1, -1}, AirPort{0, 50}});
+    CHECK(std::abs(rates[0] - .62 * std::sqrt(2.)) < 1e-12 && rates[1] == -rates[0] && rates[2] == 0);
+    CHECK(balanceAir(std::array{AirPort{2, 1}, AirPort{.5, 1}})[0] == 0);
+    rejects<std::invalid_argument>([] { balanceAir(std::array{AirPort{-1, 5}}); });
     for (int kind = 0; kind < 3; kind++) {
         opening(kind, {});
         opening(kind, {-32, -12, -48});

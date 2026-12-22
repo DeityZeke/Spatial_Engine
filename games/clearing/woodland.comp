@@ -64,6 +64,27 @@ float light(vec3 p,vec3 normal,vec3 source){
     return power/(.3+dist*dist);
 }
 bool room(vec3 p){return abs(p.x)<3.01&&p.z>-.02&&p.z<5.02&&p.y<4.32-abs(p.x)*.49;}
+// Clip the visible ray against the cabin envelope before integrating the
+// ceiling haze. Its path length should not depend on the distance to the cabin.
+float smokePath(vec3 d,float farT){
+    vec3 inv=1./mix(d,vec3(1e-8),lessThan(abs(d),vec3(1e-8)));
+    vec3 a=(vec3(-2.83,.075,.17)-eye)*inv,b=(vec3(2.83,4.14,4.83)-eye)*inv;
+    float start=max(0.,top(min(a,b))),end=min(farT,bottom(max(a,b)));
+    for(int i=-1;i<=1;i+=2){
+        vec3 normal=vec3(.5*float(i),1.,0.);
+        float slope=dot(normal,d),gap=4.14-dot(normal,eye);
+        if(slope>0.)end=min(end,gap/slope);
+        else if(slope<0.)start=max(start,gap/slope);
+        else if(gap<0.)return 0.;
+    }
+    if(end<=start)return 0.;
+    float density=0.;
+    for(int i=0;i<8;++i){
+        float y=eye.y+d.y*mix(start,end,(float(i)+.5)/8.);
+        density+=smoothstep(.68,2.65,y);
+    }
+    return (end-start)*density/8.;
+}
 void main(){
     uvec2 xy=gl_GlobalInvocationID.xy;
     vec2 uv=(vec2(xy)+.5-vec2(512,288))/475.;
@@ -81,13 +102,21 @@ void main(){
         vec3 p=eye+d*h.t,n=h.n,q=p+n*.0004;
         uint mat=h.color>>24;
         vec3 base=rgb(h.color);
-        float grain=hash(floor(p*23.));
-        if(mat==1u) base*=.78+.28*grain+.25*hash(floor(p*2.));
+        vec3 texel=p-n*.00005;
+        float grain=hash(floor(texel*23.));
+        if(mat==1u){
+            // On horizontal ground the reconstructed height straddles zero by a few ulps.
+            // Only sample the two ground coordinates and fade sub-pixel blades at grazing angles.
+            vec3 ground=vec3(p.x,0.,p.z);
+            float footprint=h.t*23./(475.*max(.01,abs(d.y)));
+            float fine=mix(hash(floor(ground*23.)),.5,smoothstep(.32,1.1,footprint));
+            base*=.78+.28*fine+.25*hash(floor(ground*2.));
+        }
         if(mat==2u) base*=.81+grain*.37+.055*sin(time*2.+p.x*2.+p.z)*wind;
-        if(mat==3u) base*=.66+.55*hash(floor(p*vec3(18,2,18)));
+        if(mat==3u) base*=.66+.55*hash(floor(texel*vec3(18,2,18)));
         if(mat==4u) {
             vec3 size=abs(n.x)>.5?vec3(26,28,2):vec3(2,26,24);
-            base*=.85+.26*hash(floor(p*size));
+            base*=.85+.26*hash(floor(texel*size));
         }
         if(mat==8u)base*=.86+.2*grain;
         if(mat==9u)base*=.94+.14*wind*sin(p.x*4.+p.z-time*3.);
@@ -126,22 +155,17 @@ void main(){
     if(exhaust>.0){
         for(int i=0;i<9;++i){
             float y=mod(time*1.05+float(i)*.46,4.14);
-            vec3 delta=vec3(-y*.62*wind+.14*sin(y*3.+time),7.30+y,4.43)-eye;
+            vec3 delta=vec3(y*.45*wind+.14*sin(y*3.+time),7.30+y,4.43+y*.45*wind)-eye;
             float t=dot(d,delta);
             if(t>0.&&t<h.t)result=mix(result,vec3(.68,.69,.72),
-                (1.-smoothstep(0.,.27+y*.16,length(delta-t*d)))*(.54-y*.13));
+                exhaust*(1.-smoothstep(0.,.27+y*.16,length(delta-t*d)))*(.54-y*.13));
         }
     }
     if(smoke>0.001){
-        float density=0.;
-        for(int i=0;i<10;i++){
-            vec3 q=eye+d*((i+.5)*.1*min(8.,h.t));
-            if(room(q))density+=smoothstep(.68,2.65,q.y);
-        }
-        result=mix(result,vec3(.32,.33,.35),1.-exp(-.11*smoke*density*min(8.,h.t)));
+        result=mix(result,vec3(.32,.33,.35),1.-exp(-1.1*smoke*smokePath(d,h.t)));
     }
     if(rain>.5&&!room(eye)){
-        vec2 coords=vec2(uv.x-.18*uv.y,uv.y-time*2.3)*vec2(445,15);
+        vec2 coords=vec2(uv.x-.18*wind*uv.y,uv.y-time*2.3)*vec2(445,15);
         if(hash(vec3(floor(coords),0))>.972&&fract(coords.x)<.5)result+=.19;
     }
     result*=1.-.105*dot(uv,uv);

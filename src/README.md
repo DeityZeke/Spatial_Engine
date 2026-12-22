@@ -4,4 +4,10 @@ The C++20 spatial target has no host, GPU or simulation dependency. [spatial.hpp
 
 The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies for retained scenes. Ray directions are normalized. A query can report a known hit beyond an unavailable box with incomplete nearest evidence. Inside starts return the outgoing surface, zero-distance crossings count and equal distances choose the lowest ID. Parallel box faces follow half-open ownership, isolated grazing contacts are excluded, and noncoplanar triangles include their edges. This is per-primitive surface traversal. It does not merge touching solids into one shell. Geometry inputs are expected to be finite and well formed.
 
+## Passage measurements and air exchange
+
+`Scene::opening` measures projected clear area and centroid across a supplied straight channel. The caller chooses a Cartesian axis and places both ends in air. It partitions the cross section at projected blocker bounds and queries each tile centre against local geometry. This reference method targets axis-aligned boxes and complete rectangular mesh panels. A single oblique triangle, a bent duct or a highly fragmented scene exceeds its guarantees. Overlapping unavailable coverage returns no measurement. A measured area of zero means blocked. The caller ignores the centroid in that case.
+
+`balanceAir` takes opening areas in m² and external pressure divided by density in m²/s². It solves for one room pressure by bisection with a common discharge coefficient of 0.62. Signed volume rates in m³/s sum to zero within numerical tolerance. The host supplies pressure terms, boundaries and heat sources. The solver assumes constant density for flow balance.
+
 See [tests](../tests/README.md) and [query contracts](../docs/Spatial_Addressing_and_Query_Contracts.md) for current coverage and longer-term obligations.

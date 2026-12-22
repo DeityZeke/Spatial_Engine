@@ -6,25 +6,34 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 ## Try the cabin
 
-1. Hold W until the door prompt appears. Press E and continue forward. Once inside, press O to close the door. Look down at the hearth with the mouse or arrow keys.
-2. Press C to block the flue and F to light the fire. Watch smoke accumulate for about 25 seconds. Open the flue and press O and V for cross-ventilation. Compare with calm conditions using G. Extinguish the fire and watch the smoke clear.
-3. Press Home to return outside. Use N for night and L to compare the lantern on and off. Press R to start rain. Look down into the bucket on the right. Walk farther right to the near bank of the stream.
+1. Hold W until the door prompt appears. Press E and continue forward. Step clear of the threshold, turn to face the empty doorway and press E to close it.
+2. Press C to block the flue and F to light the fire. Watch smoke accumulate for about 25 seconds. Press C again. Leave the door and window closed for a moment and watch the low intake supply air to the chimney.
+3. Open the door with O. Tap `]` twice for a half-open window, then B to reverse the wind. Watch the signs of the door and window readings. Compare with calm conditions using G. Extinguish the fire and watch smoke clear.
+4. Press Home to return outside. Use N for night and L to compare the lantern on and off. Press R to start rain. Look down into the bucket on the right. Walk farther right to the near bank of the stream.
 
 | Input | Effect |
 |---|---|
 | WASD, left drag or arrow keys | Move, look |
-| E | Interact with the indicated door, window frame, hearth, flue or lantern within 3.8 m |
+| E | Interact with the indicated doorway, window opening, hearth, flue or lantern within 3.8 m |
 | O / V | Slide door / toggle side window. Move clear of the doorway to close it. |
+| `[` / `]` | Slide the window shut / open in quarter steps |
+| B | Reverse the wind direction |
 | F / C / L | Toggle fire / chimney damper / lantern |
 | R / G / N | Toggle rain / wind / daylight |
 | P / H | Pause simulation while walking / toggle overlay |
 | Home / F12 / Esc | Return to starting viewpoint / save PPM beside executable / quit |
 
-The letter shortcuts work remotely for experiments. In an open aperture aim at the frame or the displaced panel. The bucket prompt identifies a passive collector. The HUD shows the cabin's temperature and volumetric air exchange, relative smoke quantity and captured litres.
+The shortcuts work remotely for experiments. E works through the empty space of an opening or on its trim. The bucket collects rain passively.
+
+## Reading the draft
+
+The HUD shows sash travel and measured clear area. The frame and grid rounding affect the area. Each signed reading in m³/s is the net flow at that opening. Positive means air enters the cabin. Negative means air leaves. **Air** counts all incoming air, including simultaneous inflow below and outflow above in a single opening. **Smoke** is a relative amount in the whole room.
 
 ## Scope
 
-The [clearing model](clearing.cpp) uses fixed 1/60 s steps. A single mixed air volume loses heat and smoke through balanced exchange. Wind, open area and an approximate buoyancy term affect that rate. Fire injects heat and a tracer. These are intentionally exaggerated game inputs. The upper smoke layer, flames, chimney plume and moving stream are visual approximations. Openings use explicit states. The model cannot infer a flue from arbitrary construction or simulate local eddies, fire spread, breathing injury, tree shelter or downstream water flow yet.
+The [scene](scene.cpp) supplies four known passages to the [shared engine](../../src/README.md). A clear ray must pass through the full depth of a passage. The window pane blocks air even though it transmits light. The shaft runs through the roof and contains a physical damper. Its outlet elevation and the wall orientations are authored. The door and window each have lower and upper measurement bands.
+
+The [clearing model](clearing.cpp) uses fixed 1/60 s steps. Wind pressure and buoyancy drive balanced exchange with one 75 m³ room. Flue outflow captures a fraction of newly emitted smoke before it mixes. Remaining smoke and heat leave with replacement airflow. Fire power, plume entrainment and the hot gas column are game approximations. Haze follows the visible path inside the room. The ceiling gradient, flames, chimney plume and moving stream are visual effects. The model cannot discover arbitrary passages, resolve separate smoke layers, or simulate local eddies, fire spread, breathing injury, tree shelter or downstream water flow yet.
 
 Rain is a prescribed external supply at 1 mm/s for demonstration. A 0.125 m² collector receives 0.125 L/s and fills its 12 L capacity in 96 simulation seconds. Overflow accumulates separately. The water surface is a visual fill indicator. The demo has no persistence, multiplayer or editable terrain.
 

@@ -5,17 +5,32 @@ namespace clearing {
 using namespace spatial;
 enum class Style { grid, mesh };
 enum Object : unsigned { scenery = 1, door = 2, window = 3, hearth = 4, lantern = 5, bucket = 6, flue = 7 };
-enum class Action { door, window, fire, lamp, flue, rain, wind, daylight };
+enum class Action { door, window, narrower, wider, fire, lamp, flue, rain, wind, reverse, daylight };
+struct WallOpening {
+    Aperture lower, upper;
+    double area() const { return lower.area + upper.area; }
+};
+struct Openings {
+    WallOpening entrance, side;
+    Aperture shaft, intake;
+};
+struct Draft {
+    double entrance, side, shaft, intake;
+    double exchange;
+};
 struct Frame {
     Scene geometry;
     std::vector<Box> blockers;
+    Openings air;
 };
 struct World {
-    bool opened = false, vent = false, burning = false, lit = true, damper = true, raining = false,
-         windy = true, day = true;
-    double seconds = 0, degrees = 12, smoke = 0, flow = 0, water = 0, spilled = 0;
+    bool opened = false, burning = false, lit = true, damper = true, raining = false, windy = true,
+         reversed = false, day = true;
+    int windowSteps = 0;
+    double seconds = 0, degrees = 12, smoke = 0, emitted = 0, exhausted = 0, water = 0, spilled = 0;
     void apply(Action);
-    void tick();
+    Draft draft(const Openings &) const;
+    void tick(const Openings &);
     static constexpr double step = 1. / 60;
     static constexpr double capacity = .012;
 };
@@ -23,9 +38,12 @@ struct Walker {
     Vec eye{2, 1.57, -7.4};
     double yaw = -.26, pitch = -.023;
     Vec forward() const;
+    unsigned target(const Frame &) const;
+    bool inDoorway() const { return std::abs(eye.z) < .45 && std::abs(eye.x) < 1; }
     void walk(const Frame &, double ahead, double strafe, double dt);
     bool inside() const { return eye.z > 0 && eye.z < 5 && std::abs(eye.x) < 3; }
 };
 Frame build(Style, const World &);
+Openings measure(const Scene &);
 int play(Style, int argc, char **argv);
 } // namespace clearing

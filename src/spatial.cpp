@@ -68,9 +68,7 @@ double intersect(Box b, Vec o, Vec d, bool gap = false) {
         return inf;
     return gap ? std::max(0., entry) : entry < 0 ? exit : entry;
 }
-double intersect(GridBox g, Vec o, Vec d) {
-    return intersect(g.bounds(), o, d);
-}
+double intersect(GridBox g, Vec o, Vec d) { return intersect(g.bounds(), o, d); }
 double intersect(Triangle t, Vec o, Vec d) {
     Vec u = t.b - t.a, v = t.c - t.a, p = cross(d, v), s = o - t.a, q = cross(s, u);
     double det = dot(u, p);
@@ -82,8 +80,7 @@ double intersect(Triangle t, Vec o, Vec d) {
 } // namespace
 Result Scene::first(Vec o, Vec d, double reach) const {
     double norm = length(d);
-    if (!std::isfinite(norm) || norm == 0 || !std::isfinite(length(o)) || !std::isfinite(reach) ||
-        reach < 0)
+    if (!std::isfinite(norm) || norm == 0 || !std::isfinite(length(o)) || !std::isfinite(reach) || reach < 0)
         throw std::invalid_argument("invalid ray");
     d = {d.x / norm, d.y / norm, d.z / norm};
     Result result;
@@ -97,6 +94,67 @@ Result Scene::first(Vec o, Vec d, double reach) const {
     for (auto gap : unavailable)
         if (intersect(gap, o, d, true) <= reach)
             result.complete = false;
+    return result;
+}
+std::optional<Aperture> Scene::opening(Box channel, int axis) const {
+    if (axis < 0 || axis > 2 || !std::isfinite(length(channel.hi - channel.lo)))
+        throw std::invalid_argument("invalid channel");
+    for (int i = 0; i < 3; ++i)
+        if (channel.lo[i] >= channel.hi[i])
+            throw std::invalid_argument("empty channel");
+    auto overlaps = [&](Box b) {
+        for (int i = 0; i < 3; ++i)
+            if (b.hi[i] <= channel.lo[i] || b.lo[i] >= channel.hi[i])
+                return false;
+        return true;
+    };
+    for (Box missing : unavailable)
+        if (overlaps(missing))
+            return std::nullopt;
+
+    // Partition at projected edges, so even a very narrow unobstructed strip gets a ray.
+    // Each rectangular tile contributes once regardless of overlapping blockers.
+    const int u = (axis + 1) % 3, v = (axis + 2) % 3;
+    std::vector<double> xs{channel.lo[u], channel.hi[u]}, ys{channel.lo[v], channel.hi[v]};
+    Scene local;
+    for (auto &item : items) {
+        Box bounds;
+        if (auto t = std::get_if<Triangle>(&item.shape)) {
+            auto range = [&](int i) { return std::array{t->a[i], t->b[i], t->c[i]}; };
+            auto low = [&](int i) { return std::ranges::min(range(i)); };
+            auto high = [&](int i) { return std::ranges::max(range(i)); };
+            bounds = {{low(0), low(1), low(2)}, {high(0), high(1), high(2)}};
+        } else if (auto grid = std::get_if<GridBox>(&item.shape))
+            bounds = grid->bounds();
+        else
+            bounds = std::get<Box>(item.shape);
+        if (!overlaps(bounds))
+            continue;
+        local.items.push_back(item);
+        xs.push_back(std::max(bounds.lo[u], channel.lo[u]));
+        xs.push_back(std::min(bounds.hi[u], channel.hi[u]));
+        ys.push_back(std::max(bounds.lo[v], channel.lo[v]));
+        ys.push_back(std::min(bounds.hi[v], channel.hi[v]));
+    }
+    for (auto cuts : {&xs, &ys}) {
+        std::sort(cuts->begin(), cuts->end());
+        cuts->erase(std::unique(cuts->begin(), cuts->end()), cuts->end());
+    }
+    constexpr Vec axes[] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    double depth = channel.hi[axis] - channel.lo[axis];
+    Aperture result;
+    for (size_t i = 1; i < xs.size(); ++i)
+        for (size_t j = 1; j < ys.size(); ++j) {
+            Vec start = axes[axis] * channel.lo[axis] + axes[u] * ((xs[i] + xs[i - 1]) * .5) +
+                        axes[v] * ((ys[j] + ys[j - 1]) * .5);
+            if (local.first(start, axes[axis], depth).closestKnown)
+                continue;
+            double area = (xs[i] - xs[i - 1]) * (ys[j] - ys[j - 1]);
+            result.area += area;
+            result.centre = result.centre + (start + axes[axis] * (depth * .5)) * area;
+        }
+    if (result.area > 0)
+        result.centre = result.centre * (1 / result.area);
     return result;
 }
 void gridBox(Scene &s, Box b, std::uint32_t id, std::uint32_t color) {

@@ -1,12 +1,18 @@
 # Spatial Engine handoff
 
+## 2026-12-22 · Geometry-driven ventilation
+
+- [Clearing controls](../games/clearing/README.md) now include `[` and `]` for quarter window steps and B for wind reversal. E targets the doorway or window opening, including empty space. Keep interaction targets separate from physical barriers and preserve reach, occlusion and the threshold guard.
+- [Spatial and exchange routines](../src/README.md) measure clear area and centroid through axis-aligned passages and balance signed airflow. Both games use the same solver. The door and window each have two height bands. The hollow chimney, physical damper and low intake affect exhaust. Passage locations and pressure assumptions are authored. One mixed room still drives heat and smoke.
+- [Tests and measured results](../tests/README.md#cabin-ventilation-check) passed in Windows CPU-only and Vulkan builds. Both tours and live launcher playthroughs exercised the inside door, partial window, wind reversal and grass. Keep checking close-ups. Grass speckles came from hashing reconstructed Y near zero. Smoke now integrates only across the visible cabin interior, including views beyond 8 m.
+- Suggested next experiment is to split smoke and heat into upper and lower layers. Compare high and low vents of equal area, track tracer and energy across layer transfers, and sample visibility at eye height. The current upper haze is a visual gradient. Independent frames and adaptive properties remain on the foundation roadmap.
+
 ## 2026-12-22 · First playable clearing
 
 - The owner wants both games to consume one engine. Exercise the same openings, ventilation, heat and fluid scenarios across both representations. Open and play each affected game, inspect the visuals, fix obvious defects and replay before finishing a turn.
 - [Build and play](../README.md#build-and-play) with `Build.ps1 -Tours` after edits. Both [game launchers](../games/clearing/README.md) work on the Windows workstation. The tours exercise the keyboard handler and capture PPM files. Also try real-time walking and interaction. Check the approach to the door, foliage clearance, firelight, ventilation, chimney, lantern and rain collector.
 - [Foundation experiment](../docs/decisions/Foundation_Experiment.md) and [tests](../tests/README.md) cover signed addressing, a single-cell edit of a solid representing 1,073,741,824,000 cells, shared grid/triangle queries, heat, smoke and rain. Both CPU-only and preview configurations passed CTest on Windows. Both Vulkan tours ran on the RTX 4070 Ti SUPER. No Linux run, production storage decision or performance benchmark yet.
 - The grid cabin uses provisional 7.8125 mm alignment. The traditional cabin uses generated triangles. Shared scenery, collision proxies and single-volume ventilation are simplified. The stream is visual. Weather inputs and openings are explicit. The custom Vulkan preview uses synchronous CPU readback.
-- Suggested next experiment against both games is to derive open area from the actual geometry, vary a partial opening, then measure ventilation and smoke clearance. Keep independent coordinate frames and adaptive properties on the foundation roadmap. Check the [decision queue](../docs/Architecture_Decisions.md) before expanding scope.
 
 ## 2026-12-22 · Current direction
 

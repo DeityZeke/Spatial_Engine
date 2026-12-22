@@ -168,6 +168,8 @@ The [playable world](Reference_Game_Design.md#playable-world-goal) should respon
 
 ### Shelter, draft and exposure
 
+The playable [clearing](../games/clearing/README.md#reading-the-draft) measures clear area across four designated passages and solves for balanced flow in one room. The [comparisons](../tests/README.md#cabin-ventilation-check) cover part of S-19. Layered smoke and local exposure remain open.
+
 Use connected air volumes, openings at known elevations, outdoor pressure from wind exposure and buoyancy from density differences. A warm rising column in a flue can draw replacement air through a lower inlet. A blocked flue, inadequate makeup air or adverse wind may reduce or reverse the draft. An open door and window on different pressure faces can produce through-flow. Two openings at equal pressure need not produce a sustained draft.
 
 Advect smoke with the transported air. Preserve vertical stratification where head height, a ceiling layer or a high vent matters. Account for smoke entering, leaving and settling. Sample the character's breathing position over time for coughing, impaired visibility and choking under the game's exposure policy. Indoor status alone cannot establish exposure. A torch and a hearth both supply heat, smoke and ignition potential based on fuel, contact, ventilation and enabled modules. A portable source can leave heated or burning material behind.

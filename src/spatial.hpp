@@ -59,11 +59,18 @@ struct Result {
     std::optional<Hit> closestKnown;
     bool complete = true;
 };
+struct Aperture {
+    double area{};
+    Vec centre{};
+};
 struct Scene {
     std::vector<Item> items;
     std::vector<Box> unavailable;
     // Forward surface crossings, including zero, two-sided triangles. Lowest ID wins exact ties.
     Result first(Vec origin, Vec direction, double reach) const;
+    // Straight-through area in a bounded rectangular channel. End planes must be in air.
+    // For boxes and rectangular mesh panels. Missing coverage invalidates the measurement.
+    std::optional<Aperture> opening(Box channel, int axis) const;
 };
 void meshBox(Scene &, Box, std::uint32_t id, std::uint32_t color);
 void gridBox(Scene &, Box, std::uint32_t id, std::uint32_t color);
