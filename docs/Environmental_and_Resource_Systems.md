@@ -162,6 +162,32 @@ Light and sound have independent propagation, but share boundary queries, typed 
 
 An open door allows direct light and reflected illumination beyond direct line of sight, depending on the selected model. A closed opaque wall blocks direct light. Glass may transmit light while sealing air. Sound can pass through materials, diffract around obstacles and travel through air/water/structure; frequency-dependent attenuation may be important. Cache source events and propagation/path summaries rather than globally evolving individual acoustic pressure waves. Different domains use compatible transforms for source/listener/geometry. Optional presentation adapters translate observations into visuals or playback without authoritative changes.
 
+## Emergent world scenarios
+
+The [playable world](Reference_Game_Design.md#playable-world-goal) should respond to changes in shared state. A named event describes the result. Avoid a rule that directly clears smoke because a chimney was placed, greens land because a dam was removed or lights vegetation because a storm label changed. A player-built shaft, an accidental roof opening and a manufactured flue should all work through the same applicable boundaries. The following models are candidates for producing those behaviours.
+
+### Shelter, draft and exposure
+
+Use connected air volumes, openings at known elevations, outdoor pressure from wind exposure and buoyancy from density differences. A warm rising column in a flue can draw replacement air through a lower inlet. A blocked flue, inadequate makeup air or adverse wind may reduce or reverse the draft. An open door and window on different pressure faces can produce through-flow. Two openings at equal pressure need not produce a sustained draft.
+
+Advect smoke with the transported air. Preserve vertical stratification where head height, a ceiling layer or a high vent matters. Account for smoke entering, leaving and settling. Sample the character's breathing position over time for coughing, impaired visibility and choking under the game's exposure policy. Indoor status alone cannot establish exposure. A torch and a hearth both supply heat, smoke and ignition potential based on fuel, contact, ventilation and enabled modules. A portable source can leave heated or burning material behind.
+
+### Local wind, sailing and fire
+
+Apply directional shelter and porous drag from terrain, structures and tree canopies. Cutting a tree changes downstream exposure according to wind direction, gaps and remaining cover. Combine local wind, wetness, radiation, temperature and shelter for character heat exchange. Derive apparent wind at a sail from local air velocity minus sail velocity in a common frame. Resolve drive and side force using heading and trim, with hull drag and water current. Support gusts, calm lee zones and changes of tack.
+
+Dry exposed fines can be lifted where wind forcing exceeds the material's resistance. Track airborne dust, transport, reduced visibility and deposition. Damp or vegetated ground can suppress a dust storm. Prolonged heat and strong winds can dry fuel and accelerate wildfire spread. Provide a plausible ignition path such as lightning, embers or accumulated heating that meets the selected material model. For apparently spontaneous outbreaks, allow a documented background ignition process conditioned on local susceptibility. Heat and wind alone do not guarantee fire. Reserve firestorm behaviour for sustained combustion with feedback between heat, buoyancy, inflow, oxygen and available fuel.
+
+### Rain, catchments and recovery
+
+Route precipitation through intercepted canopy and roof water, exposed buckets, infiltration, surface runoff and connected underground openings. Cave flooding depends on inflow relative to drainage and storage, including gas displacement where enabled. A dam can store water, overtop or leak. A diversion reroutes it. Downstream soil can dry as supply falls below losses. Removing a blockage can produce a surge, recharge soil and gradually restore vegetation where drainage, seeds and growing conditions permit. Preserve upstream storage, flow delay and downstream consequences even with no nearby player.
+
+### Weather from local to regional scales
+
+Relate moisture, temperature, pressure, wind, cloud water and precipitation across regional and local representations. Mist can persist with little falling rain. Vary precipitation flux continuously from sprinkling through rain to downpour. For severe thunderstorms, investigate moisture supply, instability, lift, convective updrafts, downdrafts, gust fronts, lightning and delayed thunder. Couple rainfall to runoff, gusts to local shelter and lightning to eligible ignition.
+
+Distinguish a brief rotating column reaching the surface, hurricane-force local winds and a sustained regional hurricane circulation. Investigate shear, rotation, inflow and surface contact for tornadoes. For hurricanes, test an evolving low-pressure circulation fed by ocean heat and moisture, with moving rain bands and weakening when supply is lost. High wind speed alone cannot identify either system. A moving prescribed storm is useful as a forcing fixture for testing consequences. Demonstrating emergent formation additionally requires the relevant state to evolve and organize under changing inputs without a scripted event trigger. The required detail and numerical methods remain open.
+
 ## 10. Validation and integration sequence
 
 First verify standalone lumped heat, gas and liquid calculations. Then integrate a constructed tank, primed occupied pipe and leak/overflow; add reserve tests separately from raw conservation. Build a small room with fire, material heat exchange and passive or driven ventilation. Test module subsets and unavailable providers, thin barriers, moving tank leaks, rain collection, pressure balance in a moonpool, light/sound door changes and regional irrigation/deforestation. The [verification catalog](Verification_and_Benchmarking.md) defines all scenarios and evidence requirements. Candidate solver tiers, material coefficients, ecology depth, time-step and performance limits remain open; no measurements or finalized physical constants database is claimed.

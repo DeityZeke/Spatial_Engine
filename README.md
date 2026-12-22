@@ -4,13 +4,13 @@
 **Design baseline:** [Spatial_Engine_Design_v0.3.md](docs/Spatial_Engine_Design_v0.3.md) (canonical master, preserved unchanged)  
 **Documentation package:** companion revision 0.2, aligned with master v0.3
 
-**Status:** proposed architecture and game design; no engine source, executed tests or benchmark results are included.
+**Status** — Engine and games in design. [Open the voxel scale comparison](examples/voxel_scale/index.html) for an offline C++20 visual study.
 
 > Realistic consequences, not necessarily realistic causes. Represent only what must be represented, and advance it at the cheapest fidelity that preserves the required information, interactions and consequences.
 
 ## 1. Project objective
 
-We are building a custom spatial information and simulation engine from scratch in **C and/or C++**. Independent spatial domains, adaptive properties and evidence-aware queries form the foundation. Optional topology, resources, transport and simulation services let environmental, industrial, optical, acoustic and fictional systems interact.
+We are building a custom spatial information and simulation engine from scratch in **C++20**, with C where useful. [Project direction](docs/decisions/Initial_Project_Direction.md) sets Windows first, Linux portability from the start, a custom Vulkan renderer and eventual server-authoritative multiplayer. Independent spatial domains, adaptive properties and evidence-aware queries form the foundation. Optional topology, resources, transport and simulation services let environmental, industrial, optical, acoustic and fictional systems interact.
 
 Two [reference games](games/README.md) will use the same engine as consumers, test beds and showcases for a persistent reactive sandbox.
 
@@ -18,6 +18,8 @@ Two [reference games](games/README.md) will use the same engine as consumers, te
 - [Traditional 3D](games/traditional_3d/README.md) uses conventional meshes, terrain and standard game assets directly. Mixed scenes should also work, including a moving mesh object interacting with editable voxel terrain.
 
 Both games own their gameplay and presentation. The spatial library should also work headlessly and in other hosts. See [development guidance](AGENTS.md) for project scope and open choices.
+
+The [playable world goal](docs/Reference_Game_Design.md#playable-world-goal) starts with shelter, fire, smoke, ventilation, trees and rain. Local interactions should scale into regional consequences, from a dam drying out farmland to a storm flooding a cave.
 
 ## 2. Repository structure
 
@@ -38,7 +40,7 @@ Spatial_Engine/
 │   ├── Verification_and_Benchmarking.md
 │   ├── Architecture_Decisions.md
 │   ├── research/                    # hypotheses and sources
-│   └── decisions/                   # future individual ADRs
+│   └── decisions/                   # decision records
 ├── games/
 │   ├── microvoxel/
 │   └── traditional_3d/
@@ -46,7 +48,8 @@ Spatial_Engine/
 ├── tests/                           # future executable acceptance tests
 ├── benchmarks/                      # future workloads and results
 │   └── results/
-└── examples/                        # future executable integration scenes
+└── examples/
+    └── voxel_scale/                  # offline visual comparison
 ```
 
 ## 3. Documentation map
@@ -62,7 +65,7 @@ Spatial_Engine/
 | [Industrial Transport and Networks](docs/Industrial_Transport_and_Networks.md) | Occupied pathways, logistics, routing, power, manufacturing and fictional conduits | Building factories and transport |
 | [Reference Game Design](docs/Reference_Game_Design.md) | Intended player experiences, construction, survival, ecological agency, optional magic and demo scenarios | Designing application/game features |
 | [Verification and Benchmarking](docs/Verification_and_Benchmarking.md) | Acceptance catalog (64 scenarios), IDs, fixtures, benchmarks, evidence protocol and delivery gates | Before writing or evaluating code |
-| [Architecture Decisions](docs/Architecture_Decisions.md) | Open decision queue, alternatives, risks, ADR lifecycle and record template | Selecting or revisiting an implementation mechanism |
+| [Architecture Decisions](docs/Architecture_Decisions.md) | Agreed direction, open choices, risks, ADR lifecycle and record template | Selecting or revisiting an implementation mechanism |
 | [Research questions](docs/research/README.md) | Candidate techniques, counterexamples and external inspiration | Designing a comparison |
 | [Project memory](PROJECT_MEMORY/README.md) | Current handoff and optional reference notes | Resuming work |
 
@@ -85,4 +88,4 @@ Some overlap is deliberate: the master remains a consolidated reference, and com
 
 Start with the smallest spatial-only experiment: checked dyadic coordinates, independent frames, exact uniform and explicit geometry providers, negative boundaries, evidence-aware queries, independent property storage and a credible brute-force reference. Use the master roadmap phases 0–1 and the acceptance IDs in the verification companion. Establish observation independence, coherent publication and required preservation before complex physics. Then add transactional resources and a small occupied-pipe/tank test; thermal/air/fire and industry follow as bounded vertical slices.
 
-Use the [shared wall and opening scenario](docs/Reference_Game_Design.md#two-reference-games) to exercise both geometry paths early. No build command is available yet. The exact C/C++ split, toolchain, platform and provider designs remain open. This repository requires no other project.
+Use the [shared wall and opening scenario](docs/Reference_Game_Design.md#two-reference-games) to exercise both geometry paths early. The engine build system and provider designs remain open. The [standalone visual study](examples/voxel_scale/README.md) has its own reproduction instructions. This repository requires no other project.

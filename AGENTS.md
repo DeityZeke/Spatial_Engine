@@ -4,9 +4,10 @@ Read the [documentation map](README.md#3-documentation-map) and the relevant sec
 
 ## Development scope
 
-- Design a custom engine from first principles in C and/or C++. Choose the mix, standards and toolchain for the work at hand. Established libraries, algorithms, graphics APIs, physics and audio components are candidates where they demonstrably serve the architecture. No existing engine or sibling project is required.
+- Use [the agreed project baseline](docs/decisions/Initial_Project_Direction.md). Start with C++20, using C where useful. Develop on Windows first and keep Linux portability from the outset. The custom renderer targets Vulkan first. Keep headless services independent and plan for eventual server authority.
 - Start each change with the selected capabilities, owners, supported operations, failure cases and guarantees. Keep both [games](games/README.md) as clients. Keep standalone mathematics, spatial services, optional modules and host integration separable.
-- Treat pseudocode as illustration. Choose data structures, memory layout, coordinate formats, concurrency, numerical methods and hardware acceleration by evidence. No prescribed tree, bricks, DAG, BVH, cuboid scheme, ECS, graphics API, execution device, universal backend or solver.
+- Treat pseudocode as illustration. Choose libraries, data structures, memory layout, coordinate formats, concurrency, numerical methods and hardware acceleration by evidence. No prescribed tree, bricks, DAG, BVH, cuboid scheme, ECS, execution device, universal backend or solver. No existing engine or sibling project is required.
+- Keep weather consequences driven by [shared state and interactions](docs/Environmental_and_Resource_Systems.md#emergent-world-scenarios). The owner will select the microvoxel game's working scale after comparing the four candidates. Preserve the finer engine capability.
 - Test compact large worlds and demanding local activity separately. Include conventional geometry and mixed scenes when designing shared services. Avoid allocation or update loops proportional to all possible addresses.
 
 ## Development cycle

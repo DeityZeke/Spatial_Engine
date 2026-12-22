@@ -1,11 +1,17 @@
 # Spatial Engine handoff
 
-## 2026-12-22 · Documentation baseline
+## 2026-12-22 · Current direction
+
+- The owner confirmed [C++20, optional C, Windows first, Linux portability, Vulkan and future server authority](../docs/decisions/Initial_Project_Direction.md). Use the local workstation for initial benchmarks and preserve the ability to scale down for lower-end hardware.
+- [Playable world](../docs/Reference_Game_Design.md#playable-world-goal) and [environmental comparisons](../docs/Verification_and_Benchmarking.md#environmental-comparisons) describe the desired emergence. A useful first play scenario is changing shelter, ventilation and fire in a windy cabin with a rain bucket outside.
+- The [voxel comparison](../examples/voxel_scale/README.md) is a standalone offline C++20 study. The owner will choose everyday voxel scale after comparing the candidates. No production engine, gameplay simulation, Vulkan renderer or performance benchmark yet.
+
+## 2026-12-22 · Earlier documentation baseline
 
 - Active checkout is `Spatial_Engine` (underscore). Start with [development guidance](../AGENTS.md) and the [documentation map](../README.md#3-documentation-map). Master v0.3 is canonical. Companion revision 0.2 incorporates the owner's guidance. This file is a handoff, with no independent design authority.
-- The owner wants a ground-up C and/or C++ engine serving [two games](../games/README.md) and mixed scenes. The minimum grid target is binary. Trillion-scale logical occupancy says nothing by itself about resident data or active work.
-- Documentation only so far. No engine, game executables, benchmark runs or accepted implementation decisions. All 38 F and 26 S scenarios and ADR-001 through ADR-028 remain in their original order.
-- Suggested next work once implementation starts is a small headless oracle for signed boundaries and the [opening fixture](../docs/Verification_and_Benchmarking.md#shared-opening-fixture), alongside a compact solid with a one-cell cut. Record the initial toolchain, supported range, target machine and service budgets with [the relevant decisions](../docs/Architecture_Decisions.md). No renderer or storage backend has been selected.
+- The ground-up engine serves [two games](../games/README.md) and mixed scenes. The minimum grid target is binary. Trillion-scale logical occupancy says nothing by itself about resident data or active work.
+- The documentation review preserved all 38 F and 26 S scenarios and ADR-001 through ADR-028 in their original order.
+- Suggested first engine work is a small headless oracle for signed boundaries and the [opening fixture](../docs/Verification_and_Benchmarking.md#shared-opening-fixture), alongside a compact solid with a one-cell cut. Record the toolchain, supported range and service budgets with [the relevant decisions](../docs/Architecture_Decisions.md). No production storage backend has been selected.
 
 ## Optional read-only reference
 

@@ -17,7 +17,7 @@ The master remains authoritative for intended guarantees. If a future decision c
 
 ### Repository scope and master v0.3
 
-[Master §25.1](Spatial_Engine_Design_v0.3.md#251-major-design-decisions-still-open) leaves implementation language and host open. The project owner has since narrowed this build to **C, C++ or a combination**, with a custom engine and [two reference games](../games/README.md). This resolves the language range for this repository while preserving the master’s general host contract. The original ADR-001 comparison included managed implementations. Its remaining choices are below. This scope update accepts no implementation ADR.
+[Master §25.1](Spatial_Engine_Design_v0.3.md#251-major-design-decisions-still-open) leaves implementation language and host open. The [initial project direction](decisions/Initial_Project_Direction.md) records the owner's choices for this repository and [two reference games](../games/README.md). Those choices preserve the general host contract. ADR-001 originally included managed implementations, then narrowed to C and C++.
 
 ## 2. Stable design constraints (not implementation selections)
 
@@ -37,11 +37,11 @@ These constraints are master-level commitments for their applicable profiles, no
 
 ## 3. Open implementation decision queue
 
-All entries below are **Open**. Candidate choices are alternatives to investigate. Phase labels refer to master §24.1, not dates or completed work.
+Each entry still has **open work**. ADR-001, ADR-026 and ADR-027 have agreed scope recorded below. The remaining choices are candidates to investigate. Phase labels refer to master §24.1.
 
 | ID | Decision | Candidate directions / trade-off | Evidence or acceptance IDs | Needed by |
 |---|---|---|---|---|
-| ADR-001 | Language, toolchain, host and platform | Choose C, C++ or a mixed boundary, standards, build tools, platform and host integration. Evaluate portability, profiling, SIMD and GPU access. | Reproducible build + small standalone kernel/query baseline | 0 |
+| ADR-001 | Language, toolchain, host and platform | [C++20, optional C, Windows first, Linux portability, custom Vulkan renderer](decisions/Initial_Project_Direction.md). Choose build tools, module boundaries and integration. | Reproducible build + small standalone kernel/query baseline | 0 |
 | ADR-002 | Capability packaging and dependencies | Separate libraries, feature flags, optional host scheduler; avoid dependency cycles and mandatory allocation. | F-01, F-02 | 0 |
 | ADR-003 | Numeric coordinates and units | Signed dyadic indices, fixed-point interchange, doubles, region/local offsets; choose ranges, checked operations, conversion policies and frame types. | F-03, F-04, S-01 | 0 |
 | ADR-004 | Initial provider and storage backend | Dense reference plus ordinary chunks, hierarchical tiles/bricks, cuboid/exception provider or sparse alternatives. | F-05, F-06, F-16, F-32, F-36, F-37; S-03, S-04 | 0–1 |
@@ -66,8 +66,8 @@ All entries below are **Open**. Candidate choices are alternatives to investigat
 | ADR-023 | World/environment boundaries and ecology | Finite/open atmosphere/ocean, gravity/planet model, sunlight/radiation, groundwater, soil, nutrients, seeds and ecological timescale. | S-11, S-14–S-16, S-25 | 8 |
 | ADR-024 | Persistence and generation migration | Established/unresolved/disposable detail, schema versions, unloaded obligations, generator update constraints. | F-10, F-12, F-31, F-34, S-24 | 1–9 |
 | ADR-025 | Maintenance and workload economics | Fragmentation measures, local rebuild, hysteresis, retirement and amortized maintenance budget. | F-32, F-34–F-37 | 1–10 |
-| ADR-026 | Performance budgets and target hardware | Define representative scenes, independent scaling axes, required tolerances, latency/memory goals and failure policy. | F-09, F-14, F-30, F-36, F-37 and benchmark baselines | 0 onward |
-| ADR-027 | Multiplayer and application integration | Single-player-first vs server-authoritative, replay/rollback/lockstep, host adapters and network ownership. | F-08, F-10–F-12, S-01, S-24 | before production integration |
+| ADR-026 | Performance budgets and target hardware | [Current workstation first](decisions/Initial_Project_Direction.md). Define workload, latency, memory, failure policy and later low-end targets. | F-09, F-14, F-30, F-36, F-37 and benchmark baselines | 0 onward |
+| ADR-027 | Multiplayer and application integration | [Eventual server authority](decisions/Initial_Project_Direction.md). Decide replication, prediction, replay, rollback and network ownership details. | F-08, F-10–F-12, S-01, S-24 | before production integration |
 | ADR-028 | Game identity, progression and fictional mechanics | Title, setting, visual style, camera, difficulty, construction approach, magic costs/shrink technology and player agency. | Reference game scenarios; S-22, S-26 where selected | 9 |
 
 The queue consolidates open areas from master §§25.1 and 25.4. Revisit each entry only when its capability is in scope. Related decisions may be split if independently testable. Keep early choices reversible, including data format/version migration plans where necessary. The implementation should not wait for all 28 entries to be decided before starting bounded tests.

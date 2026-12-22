@@ -1,3 +1,3 @@
 # Individual architecture decision records
 
-No decisions have been accepted yet. Use the template and open queue in [Architecture Decisions](../Architecture_Decisions.md). Add a record when a specific choice is proposed or accepted; link measured evidence rather than inserting experimental data into the master.
+[Initial project direction](Initial_Project_Direction.md) records the scope agreed for ADR-001, ADR-026 and ADR-027. Use the template and open queue in [Architecture Decisions](../Architecture_Decisions.md) for subsequent choices. Link measured evidence separately.

@@ -210,6 +210,20 @@ These proposed variants supplement the catalog. The listed IDs identify related 
 
 Measure steady periods, bursts, adverse conditions and recovery separately. Vary reads per edit to find where upkeep outweighs savings. Report failures and variability alongside gains. A cheap isolated query, large logical extent or amortized frame average cannot establish playable capacity.
 
+### Environmental comparisons
+
+Test the [emergent world scenarios](Environmental_and_Resource_Systems.md#emergent-world-scenarios) using paired worlds with the same initial state, weather inputs and seed. Change one cause per comparison and measure the response at equal logical times. These are proposed workload variants. Apply the referenced catalog checks where relevant. Specify the model, thresholds, expected direction, acceptable uncertainty and observation horizon before running.
+
+| Comparison | What would demonstrate the interaction? |
+|---|---|
+| Cabin and fire (F-13, F-20, S-06, S-19) | Compare a closed cabin, one window, opposed openings, a hot flue with a low inlet, then a blocked flue. Measure signed flows, layer temperatures, oxygen where enabled, smoke at breathing height, exposure and exhaust. Reverse wind and vary opening height. Repeat with an equivalent improvised shaft. |
+| Shelter and sailing (F-33, S-01, S-25) | Measure wind and character heat exchange upwind, behind trees and indoors. Fell trees and reverse wind. Compare identical boats in the lee and in open water across headings, trim and gusts. Record apparent wind, acceleration and speed. |
+| Torches, wildfire and dust (F-23, F-28, S-19) | Move a torch past dry and wet fuel. Vary ignition, moisture, fuel continuity and wind independently. Check persistent heat, spread, burnout and induced inflow. Compare dry loose soil with wet or covered ground for uplift, visibility and deposition. |
+| Rain and drainage (S-08, S-11, S-25) | Change rainfall rate over exposed and sheltered buckets. Track runoff, cave level, spill and drainage. Dam, divert and reopen the river. Measure upstream storage, downstream discharge, soil moisture and delayed growth with and without viable seeds. Audit water with repair disabled. |
+| Severe weather (F-08, F-29, F-33) | Compare mist, light rain, downpour and convective conditions. Record precipitation, gusts, lightning, runoff and local shelter. Compare straight-line gusts with a surface vortex and sustained ocean-fed circulation. Remove a driving condition and observe decay or a change in formation probability over repeated seeds. |
+
+Keep prescribed forcing tests separate from formation tests. For emergence, record the causal inputs and evolving fields before classification. Disabling labels, visual particles and camera observation must preserve the trajectory within its reproducibility contract. Repeat with a distant watershed and an unloaded cabin. Distinguish missed local hazards from good regional averages.
+
 ### Candidate baselines
 
 | Workload | Credible baseline | Candidate to evaluate |
@@ -255,7 +269,7 @@ status: not_run
 limitations: TBD
 ```
 
-This schema is a proposal for a future run record. No results, target hardware or throughput goals have been filled in.
+This schema is a proposal for a future run record. Start with the [initial benchmark host](decisions/Initial_Project_Direction.md) and capture actual run settings. Throughput goals and lower-end hardware targets remain open.
 
 ## 8. Proposed delivery gates
 

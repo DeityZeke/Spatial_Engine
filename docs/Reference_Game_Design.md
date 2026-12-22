@@ -11,7 +11,15 @@
 
 ## 1. Vision and status
 
-The reference game is an open-ended persistent sandbox in which players survive, build, engineer, explore and reshape a reactive world. It demonstrates the engine's capabilities, but its mechanics are not mandatory spatial-foundation dependencies. No title, art style, camera, progression tree, combat model, world size, narrative, multiplayer mode or platform is finalized. The game can be hosted in a voxel-like construction world, a destructible microvoxel world or conventional mesh/terrain presentation. Prototype both voxel and mesh geometry providers to demonstrate portability.
+The reference game is an open-ended persistent sandbox in which players survive, build, engineer, explore and reshape a reactive world. It demonstrates the engine's capabilities, but its mechanics are optional for spatial-only hosts. Follow the [platform and multiplayer direction](decisions/Initial_Project_Direction.md). Title, art style, camera, progression tree, combat model, world size and narrative remain open.
+
+### Playable world goal
+
+Start with a windswept cabin beside a stream. A player walks from exposed ground into shelter, places a torch, lights a fire and notices smoke collecting overhead. Opening a window and a door can create a draft. Building a chimney with a supply of fresh air can clear the breathing zone. Blocking it can make the room hazardous again. The player can experiment with the shape and height of openings, move fuel and extinguish or accidentally spread fire.
+
+Extend the same place outdoors. Leave a bucket in the rain, fell trees and feel the wind change, sail through the lee of the forest and out into a gust. Follow a swollen stream into a flooded cave. Divert the river, revisit drying fields, then restore the flow and watch recovery. Build up to dust storms, wildfires, firestorms, severe thunderstorms, tornadoes and hurricanes through [environmental interactions](Environmental_and_Resource_Systems.md#emergent-world-scenarios). The player should be able to discover these effects through construction, weather and resource changes that the designer never scripted as a sequence.
+
+The [voxel scale study](../examples/voxel_scale/README.md) compares the owner's four candidates for everyday objects. The game resolution remains undecided. The engine's minimum supported scale and each simulation's spatial and temporal resolution remain independent.
 
 The experience should reward reasoning about connected systems rather than memorizing one-off interactions. A door affects air, heat, smoke, light and sound. A lake is a resource, not only an image. A player can change the environment with an irrigation network or a fictional spell, and those consequences persist. Believable effects and controllable difficulty take precedence over scientific exactness.
 
@@ -99,7 +107,7 @@ A firewall on stone expires when its finite magical supply ends unless continuin
 
 Offer simulation complexity and survival difficulty settings separately from rendering/audio quality. Module presets should explain what effects are active and what fallbacks apply. A heat overlay, tank meter or diagnostic recorder cannot change authoritative evolution by its passive use. A player action or automated controller is an explicit world input. Rendering may interpolate water surfaces and item positions without inventing quantities. Keep warnings and feedback understandable: insufficient fuel, blocked output, empty source, full tank, unsafe pressure under game rules, missing connection or unavailable information.
 
-Established player modifications, unique items, stored resources, pending deliveries and ecological consequences survive save/load and absence of observation. Game-day length, offline simulation, region activation policies, server ownership and cross-platform determinism need explicit design choices. A developer may deliberately accelerate ecology but must maintain the declared causal relationships.
+Established player modifications, unique items, stored resources, pending deliveries and ecological consequences survive save/load and absence of observation. Plan for server authority even when initially running locally. Game-day length, offline simulation, region activation, replication and cross-platform determinism need explicit design choices. A developer may deliberately accelerate ecology but must maintain the declared causal relationships.
 
 ## 8. Reference prototype milestones
 
@@ -110,4 +118,4 @@ Established player modifications, unique items, stored resources, pending delive
 5. **Regional test:** change water routing and vegetation, observe gradual response with bounded world advancement.
 6. **Optional magic integration:** reuse sources/transactions for warm sword, freezing, firewall and water extraction.
 
-This is a proposed demonstration order within the master roadmap, not a release schedule. Use shared technical [acceptance scenarios](Verification_and_Benchmarking.md) to verify these experiences. Avoid extending gameplay scope before the underlying contracts pass. Final identity of the game and its platform, art, setting, narrative, progression, rules and difficulty are intentionally unselected.
+This is a proposed demonstration order within the master roadmap. Use shared technical [acceptance scenarios](Verification_and_Benchmarking.md) and [environmental comparisons](Verification_and_Benchmarking.md#environmental-comparisons) to verify these experiences. Avoid extending gameplay scope before the underlying contracts pass. Art, setting, narrative, progression, rules and difficulty remain open.
