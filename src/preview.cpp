@@ -31,7 +31,7 @@ struct Node {
     F3 c;
     unsigned pad2;
 };
-static_assert(sizeof(Node) == 80 && sizeof(Camera) == 80);
+static_assert(sizeof(Node) == 80 && sizeof(Camera) == 96);
 constexpr size_t maxNodes = 65536;
 struct Primitive {
     Box bounds;

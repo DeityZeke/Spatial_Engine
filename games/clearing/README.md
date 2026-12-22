@@ -7,13 +7,15 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 ## Try the cabin
 
 1. Hold W until the door prompt appears. Press E and continue forward. Step clear of the threshold, turn to face the empty doorway and press E to close it.
-2. Press C to block the flue and F to light the fire. Watch smoke accumulate for about 25 seconds. Press C again. Leave the door and window closed for a moment and watch the low intake supply air to the chimney.
+2. Press C to block the flue and F to light the fire. After about 25 seconds, press P to pause and Z to crouch. Compare the view and the temperature at eye height. Press Z and P again to stand and resume. Reopen the flue with C.
 3. Open the door with O. Tap `]` twice for a half-open window, then B to reverse the wind. Watch the signs of the door and window readings. Compare with calm conditions using G. Extinguish the fire and watch smoke clear.
 4. Press Home to return outside. Use N for night and L to compare the lantern on and off. Press R to start rain. Look down into the bucket on the right. Walk farther right to the near bank of the stream.
 
 | Input | Effect |
 |---|---|
 | WASD, left drag or arrow keys | Move, look |
+| Z | Toggle crouch between eye heights of 1.57 m and 0.85 m |
+| T | Alternate between opening the top and bottom half of the window. V or the brackets restore the sliding sash. |
 | E | Interact with the indicated doorway, window opening, hearth, flue or lantern within 3.8 m |
 | O / V | Slide door / toggle side window. Move clear of the doorway to close it. |
 | `[` / `]` | Slide the window shut / open in quarter steps |
@@ -29,11 +31,23 @@ The shortcuts work remotely for experiments. E works through the empty space of 
 
 The HUD shows sash travel and measured clear area. The frame and grid rounding affect the area. Each signed reading in m³/s is the net flow at that opening. Positive means air enters the cabin. Negative means air leaves. **Air** counts all incoming air, including simultaneous inflow below and outflow above in a single opening. **Smoke** is a relative amount in the whole room.
 
+## Smoke at eye height
+
+**Low** and **High** give temperatures in the two air layers. **Layer** gives the elevation of their boundary above ground. **Eye** reports the local temperature and light transmitted through one horizontal metre of air. Each layer has its own smoke concentration. The renderer integrates through both layers along the visible ray.
+
+| Standing after 25 seconds with the flue blocked | Crouched at the same instant |
+|---|---|
+| ![Standing view of the smoky hearth](standing.png) | ![Clearer view below the smoke](crouch.png) |
+
+To compare window heights, start with a smoky cabin, turn off the fire, leave the flue blocked and open the door. Press T for the high opening. Repeat from the same initial state with two presses of T for the low opening. See the [controlled comparison](../../tests/README.md#layer-checks).
+
 ## Scope
 
 The [scene](scene.cpp) supplies four known passages to the [shared engine](../../src/README.md). A clear ray must pass through the full depth of a passage. The window pane blocks air even though it transmits light. The shaft runs through the roof and contains a physical damper. Its outlet elevation and the wall orientations are authored. The door and window each have lower and upper measurement bands.
 
-The [clearing model](clearing.cpp) uses fixed 1/60 s steps. Wind pressure and buoyancy drive balanced exchange with one 75 m³ room. Flue outflow captures a fraction of newly emitted smoke before it mixes. Remaining smoke and heat leave with replacement airflow. Fire power, plume entrainment and the hot gas column are game approximations. Haze follows the visible path inside the room. The ceiling gradient, flames, chimney plume and moving stream are visual effects. The model cannot discover arbitrary passages, resolve separate smoke layers, or simulate local eddies, fire spread, breathing injury, tree shelter or downstream water flow yet.
+The [clearing model](clearing.cpp) advances a 75 m³ room at 60 Hz with two internally mixed air layers. Wind pressure and buoyancy drive exchange through individual opening bands. The simulation uses an effective 24 m² floor area and a 6 m³ minimum per layer. The camera samples a 24 cm transition across the interface. A single wall temperature stores heat during the fire and releases it during cooldown.
+
+Balanced air volume can carry different amounts of smoke in and out. In this experiment, outward flue flow of at least 0.24 m³/s captures all new hearth smoke. Weaker draft lets the balance spill into the upper layer. Smoke already in the room still needs ventilation. The rates, fire power and optics are gameplay approximations. Arbitrary passage discovery, local eddies, breathing injury, fire spread, tree shelter and downstream water flow remain open.
 
 Rain is a prescribed external supply at 1 mm/s for demonstration. A 0.125 m² collector receives 0.125 L/s and fills its 12 L capacity in 96 simulation seconds. Overflow accumulates separately. The water surface is a visual fill indicator. The demo has no persistence, multiplayer or editable terrain.
 

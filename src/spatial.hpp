@@ -62,6 +62,7 @@ struct Result {
 struct Aperture {
     double area{};
     Vec centre{};
+    double bottom{}, top{}; // vertical span of the clear tiles
 };
 struct Scene {
     std::vector<Item> items;

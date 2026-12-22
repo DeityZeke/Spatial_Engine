@@ -1,5 +1,6 @@
 #include "spatial.hpp"
 #include "exchange.hpp"
+#include "layers.hpp"
 #include <iostream>
 #include <limits>
 using namespace spatial;
@@ -87,7 +88,42 @@ void opening(int kind, Vec shift) {
     read(current, 0, 2, 1.875);
     read(closed, 0, 2, 1.875);
 }
+void layerControls() {
+    LayeredAir air{{69, 12, 0}, {6, 12, 0}, 12};
+    const ThermalShell insulated{180000, 250, 0};
+    AirForcing f{};
+    f.outside = 12;
+    auto initial = air.energy(insulated);
+    for (int i = 0; i < 100; ++i)
+        air.advance(f, insulated, 6, .1);
+    CHECK(air.energy(insulated) == initial);
+    f.highWatts = 50000;
+    f.smokePerSecond = 10;
+    air.advance(f, insulated, 6, .1);
+    CHECK(air.high.degrees > air.low.degrees && air.high.smoke == 1);
+    f.highWatts = f.smokePerSecond = 0;
+    f.mixing = .2;
+    f.rise = 2;
+    for (int i = 0; i < 500; ++i)
+        air.advance(f, insulated, 6, .1);
+    CHECK(air.low.volume == 6 && air.wall > 12 && air.low.smoke > 0);
+    f.rise = 0;
+    f.sink = 2;
+    for (int i = 0; i < 500; ++i)
+        air.advance(f, insulated, 6, .1);
+    CHECK(air.high.volume == 6 && air.volume() == 75);
+    CHECK(std::abs(air.smoke() - 1) < 1e-12);
+    CHECK(std::abs(air.energy(insulated) - initial - 5000) < 1e-6);
+    auto before = air.energy(insulated);
+    rejects<std::invalid_argument>([&] { air.advance(f, insulated, 6, 5); });
+    f.low.in = 1;
+    rejects<std::invalid_argument>([&] { air.advance(f, insulated, 6, .1); });
+    CHECK(air.energy(insulated) == before);
+    // Retain a separate closed-form reference for the single-zone model.
+    CHECK(std::abs(ventilate(1, 0, 75, 3, 30) - std::exp(-1.2)) < 1e-12);
+}
 int main() {
+    layerControls();
     CHECK(index(-pitch) == -1 && index(-.00001) == -1 && index(0) == 0 && index(pitch) == 1);
     CHECK(index(-limit * pitch) == -limit);
     rejects<std::out_of_range>([] { index(limit * pitch); });

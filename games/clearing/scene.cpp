@@ -94,7 +94,17 @@ Frame build(Style style, const World &w) {
         solid({2.72, y, 1.46}, {3.12, y + .10, 3.44}, oak, window);
     for (double z : {1.49, 3.28})
         solid({2.76, .9, z}, {3.08, 2.2, z + .12}, timber, window);
-    if (w.windowSteps < 4) {
+    if (w.sash != Sash::sliding) {
+        // Equal clear heights above and below the midpoint of the window reveal.
+        bool top = w.sash == Sash::topOpen;
+        // The snapped reveal is 163 cells tall. Keep the odd cell on the
+        // blocked side in both orientations so each gap is 81 cells tall.
+        double split = style == Style::grid ? (top ? 198. : 197.) / 128. : 1.545;
+        double y = top ? .9 : split, h = top ? split : 2.2;
+        solid({2.90, y, 1.59}, {2.92, h, 3.31}, 0x0a96d4df, window);
+        solid({2.85, top ? h - .065 : y, 1.59}, {3, top ? h : y + .065, 3.31}, oak, window);
+        solid({2.86, y, 2.41}, {2.99, h, 2.48}, timber, window);
+    } else if (w.windowSteps < 4) {
         // The sash slides into the back wall. Clip the hidden part at the pocket.
         double start = 1.59 + w.windowSteps * .43;
         solid({2.9, .9, start}, {2.92, 2.2, 3.31}, 0x0a96d4df, window);
@@ -152,6 +162,9 @@ Frame build(Style style, const World &w) {
     solid({-.11, 4.28, 4.71}, {.11, 4.43, 5.6}, timber);
     // Stove and flue. A decorative surround leaves the mouth open.
     solid({-.94, .07, 3.65}, {.94, .25, 4.86}, rock, hearth, true);
+    // Recessed mortar keeps firelight from leaking through the courses.
+    for (double x : {-.86, .56})
+        solid({x + .01, .25, 3.95}, {x + .29, 1.30, 4.77}, 0x373635, hearth);
     for (int i = 0; i < 5; i++) {
         for (double x : {-.86, .56})
             solid({x, .25 + i * .21, 3.94}, {x + .30, .452 + i * .21, 4.78}, rock, hearth);

@@ -10,4 +10,6 @@ The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies f
 
 `balanceAir` takes opening areas in m² and external pressure divided by density in m²/s². It solves for one room pressure by bisection with a common discharge coefficient of 0.62. Signed volume rates in m³/s sum to zero within numerical tolerance. The host supplies pressure terms, boundaries and heat sources. The solver assumes constant density for flow balance.
 
+[LayeredAir](layers.hpp) advances two internally mixed volumes and a thermal lining with one explicit transport step. The caller supplies separate incoming and outgoing flows per layer, heat, tracer source, circulation and mixing rates. Inflow is tracer-free. The solver moves heat and tracer at donor concentrations and redirects excess volume across the interface at either volume limit. It reports net heat lost to the environment and tracer carried out. Unbalanced inputs and unstable transport steps are rejected before publication. The clearing chooses the plume, optics and elevation mapping.
+
 See [tests](../tests/README.md) and [query contracts](../docs/Spatial_Addressing_and_Query_Contracts.md) for current coverage and longer-term obligations.

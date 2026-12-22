@@ -7,9 +7,10 @@ namespace preview {
 struct Camera {
     float eye[3], time;
     float forward[3], daylight;
-    float smoke, wind, rain, exhaust;
+    float lowerExtinction, wind, rain, exhaust;
     float lamp[3], lit;
     float fire[3], burn;
+    float upperExtinction, boundary, blend, padding;
 };
 class Vulkan {
     struct Device;

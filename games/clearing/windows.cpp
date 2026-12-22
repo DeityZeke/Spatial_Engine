@@ -57,6 +57,13 @@ struct Game {
             world.apply(Action::window);
             dirty = true;
             break;
+        case 'T':
+            world.apply(Action::ventHeight);
+            dirty = true;
+            break;
+        case 'Z':
+            player.eye.y = player.eye.y > 1. ? .85 : 1.57;
+            break;
         case VK_OEM_4:
         case VK_OEM_6:
             world.apply(k == VK_OEM_4 ? Action::narrower : Action::wider);
@@ -228,14 +235,18 @@ struct Display {
             float(w.seconds),
             {float(f.x), float(f.y), float(f.z)},
             float(w.day),
-            float(w.smoke),
+            float(w.extinction * w.room.low.density()),
             w.windy ? (w.reversed ? -1.f : 1.f) : 0.f,
             float(w.raining),
-            float(std::clamp(-rates.shaft / .45, 0., 1.) * (w.burning ? 1. : std::min(1., w.smoke))),
+            float(std::clamp(-rates.shaft / .45, 0., 1.) * (w.burning ? 1. : std::min(1., w.room.smoke()))),
             {1.1f, 1.6f, -.5f},
             float(w.lit),
             {0, .86f, 3.79f},
-            float(w.burning)};
+            float(w.burning),
+            float(w.extinction * w.room.high.density()),
+            float(w.boundary()),
+            float(w.blend),
+            0.f};
         auto pixels = renderer.draw(camera);
         GdiFlush();
         std::memcpy(data, pixels.data(), pixels.size_bytes());
@@ -247,8 +258,9 @@ struct Display {
                           w.windy ? (w.reversed ? "Wind reversed" : "Wind") : "Calm",
                           w.raining ? "Rain" : "Dry", 1000 * w.water);
             caption(14, 14, line, mint);
-            std::snprintf(line, sizeof(line), "Cabin %.1f C    Air %.2f m3/s    Smoke %.2f    |    %s   %s",
-                          w.degrees, rates.exchange, w.smoke,
+            std::snprintf(line, sizeof(line),
+                          "Low %.1f C    High %.1f C    Layer %.2f m    Smoke %.2f    |    %s   %s",
+                          w.room.low.degrees, w.room.high.degrees, w.boundary(), w.room.smoke(),
                           g.frame.air.shaft.area > 0 ? "Flue open" : "Flue blocked",
                           g.paused            ? "PAUSED"
                           : g.player.inside() ? "Inside"
@@ -256,14 +268,21 @@ struct Display {
             caption(14, 46, line, bright);
             auto rounded = [](double q) { return std::abs(q) < .005 ? 0. : q; };
             std::snprintf(line, sizeof(line),
-                          "Window %d%%  %.2f m2    |    m3/s (+ in)    Door %+.2f    Window %+.2f    Flue "
+                          "Window %s%d%%  %.2f m2    |    m3/s (+ in)    Door %+.2f    Window %+.2f    Flue "
                           "%+.2f    Intake %+.2f",
+                          w.sash == Sash::sliding   ? ""
+                          : w.sash == Sash::topOpen ? "high "
+                                                    : "low ",
                           w.windowSteps * 25, g.frame.air.side.area(), rounded(rates.entrance),
                           rounded(rates.side), rounded(rates.shaft), rounded(rates.intake));
             caption(14, 78, line, mint);
+            std::snprintf(line, sizeof(line),
+                          "Air %.2f m3/s    |    Eye %.2f m    %.1f C    Light through 1 m of air  %.0f%%",
+                          rates.exchange, e.y, w.degreesAt(e), 100 * w.transmission(e));
+            caption(14, 110, line, bright);
             caption(14, 504,
-                    "WASD  Move     Drag / arrows  Look     O  Door     V  Window     F  Fire     C  Flue  "
-                    "   L  Lantern",
+                    "WASD  Move    Drag / arrows  Look    Z  Crouch    O  Door    V  Window    T  High / low "
+                    "   F  Fire    C  Flue    L  Lantern",
                     bright);
             caption(14, 536,
                     "[ ]  Window     R  Rain     G  Wind     B  Reverse     N  Day / night     P  Pause     "
@@ -351,6 +370,15 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     key(VK_LEFT, 118);
     key(VK_RIGHT, 17);
     key(VK_DOWN, 19);
+    // Replay the closed-cabin report separately from the blocked-flue test.
+    auto clean = g.world;
+    key('N');
+    key('R');
+    key('F', 7200);
+    view("rainy-hearth");
+    check(g.world.room.smoke() == 0 && g.world.exhausted > 0, "unexpected spillage with adequate draft");
+    g.world = clean;
+    g.dirty = true;
     key('C');
     view("hearth");
     check(g.target() == hearth, "could not target hearth");
@@ -358,12 +386,20 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     view("warm");
     for (int i = 0; i < 1458; ++i)
         g.tick();
-    check(g.world.burning && g.world.smoke > 1, "blocked flue should accumulate smoke");
+    check(g.world.burning && g.world.room.smoke() > 1, "blocked flue should accumulate smoke");
     view("smoky");
-    double before = g.world.smoke;
+    double before = g.world.room.smoke();
+    key('P');
+    key(VK_UP, 19);
+    view("standing");
+    double standing = g.world.transmission(g.player.eye);
+    key('Z');
+    check(g.world.transmission(g.player.eye) > standing, "crouch should improve visibility");
+    view("crouch");
+    key('Z');
+    key(VK_DOWN, 19);
     key('O');
     auto inside = g.player;
-    key('P');
     key(VK_HOME);
     key('S', 38);
     view("distant-smoke");
@@ -372,7 +408,7 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     key('C');
     key('V', 1800);
     key('N');
-    check(g.world.smoke < before && g.world.draft(g.frame.air).exchange > 3,
+    check(g.world.room.smoke() < before && g.world.draft(g.frame.air).exchange > 3,
           "cross draft should reduce accumulated smoke");
     view("fire");
     key(VK_RIGHT, 46);
@@ -382,6 +418,12 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     key(VK_OEM_4);
     key(VK_OEM_4);
     view("half");
+    key('T');
+    view("high");
+    key('T');
+    view("low");
+    key(VK_OEM_4);
+    key(VK_OEM_6);
     auto normal = g.world.draft(g.frame.air);
     key('B');
     auto reverse = g.world.draft(g.frame.air);
@@ -394,7 +436,7 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     check(g.world.windowSteps == 4, "window failed to open");
     key('F');
     key('R', 2700);
-    check(g.world.smoke < before * .15, "ventilation failed after extinguishing");
+    check(g.world.room.smoke() < before * .15, "ventilation failed after extinguishing");
     key(VK_HOME);
     key('W', 65);
     view("lantern");

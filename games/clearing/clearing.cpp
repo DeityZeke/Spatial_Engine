@@ -8,13 +8,20 @@ void World::apply(Action a) {
         opened = !opened;
         break;
     case Action::window:
+        sash = Sash::sliding;
         windowSteps = windowSteps ? 0 : 4;
         break;
     case Action::narrower:
+        sash = Sash::sliding;
         windowSteps = std::max(0, windowSteps - 1);
         break;
     case Action::wider:
+        sash = Sash::sliding;
         windowSteps = std::min(4, windowSteps + 1);
+        break;
+    case Action::ventHeight:
+        windowSteps = 2;
+        sash = sash == Sash::topOpen ? Sash::bottomOpen : Sash::topOpen;
         break;
     case Action::fire:
         burning = !burning;
@@ -39,44 +46,83 @@ void World::apply(Action a) {
         break;
     }
 }
+namespace {
+bool interior(Vec p) {
+    return std::abs(p.x) < 2.83 && p.z > .17 && p.z < 4.83 && p.y > .075 && p.y < 4.14 - .5 * std::abs(p.x);
+}
+} // namespace
+double World::degreesAt(Vec eye) const {
+    if (!interior(eye))
+        return outside();
+    double fraction = std::clamp(.5 + (eye.y - boundary()) / (2 * blend), 0., 1.);
+    return std::lerp(room.low.degrees, room.high.degrees, fraction);
+}
+double World::transmission(Vec eye) const {
+    if (!interior(eye))
+        return 1;
+    double fraction = std::clamp(.5 + (eye.y - boundary()) / (2 * blend), 0., 1.);
+    return std::exp(-extinction * std::lerp(room.low.density(), room.high.density(), fraction));
+}
 Draft World::draft(const Openings &air) const {
-    const double outside = day ? 12 : 6;
-    // Signed inward normal speed of the prevailing wind on the front and left walls.
     const double speed = windy ? (reversed ? -3. : 3.) : 0;
-    const double lift = 9.81 * (degrees - outside) / (273.15 + degrees);
-    auto wall = [&](Aperture opening, double inward) {
-        return AirPort{opening.area, .5 * inward * std::abs(inward) - lift * opening.centre.y};
+    const double level = boundary();
+    auto lift = [&](double degrees) { return 9.81 * (degrees - outside()) / (273.15 + degrees); };
+    // Integrate the hydrostatic head up to each opening through both layers.
+    auto head = [&](double y) {
+        return lift(room.low.degrees) * std::min(y, level) +
+               lift(room.high.degrees) * std::max(0., y - level);
     };
-    // A fire heats the gas column above the hearth. Room pressure can still reverse the draft.
-    const double stackHead =
-        lift * air.shaft.centre.y + (burning ? 9.81 * (air.shaft.centre.y - 1.3) * .16 : 0);
-    // A tall opening can admit cool air below and exhaust warm air above.
-    // Count gross replacement before combining signed flows for the HUD.
+    auto wall = [&](Aperture opening, double inward) {
+        return AirPort{opening.area, .5 * inward * std::abs(inward) - head(opening.centre.y)};
+    };
+    constexpr double throat = 1.3;
+    double stackHead = head(air.shaft.centre.y) + (burning ? 9.81 * (air.shaft.centre.y - throat) * .16 : 0);
     auto q = balanceAir(std::array{wall(air.entrance.lower, speed), wall(air.entrance.upper, speed),
                                    wall(air.side.lower, -speed), wall(air.side.upper, -speed),
                                    AirPort{air.shaft.area, -stackHead}, wall(air.intake, speed)});
-    double exchange = 0;
-    for (double flux : q)
-        exchange += std::max(0., flux);
-    return {q[0] + q[1], q[2] + q[3], q[4], q[5], exchange};
+    Draft d{q[0] + q[1], q[2] + q[3], q[4], q[5], 0, {q[0], q[1], q[2], q[3]}, {}, {}};
+    // The pressure solve retains the signs of both bands. Split a band cut
+    // by the interface in proportion to its clear vertical span.
+    auto route = [&](const Aperture &a, double rate) {
+        double below = a.top > a.bottom ? std::clamp((level - a.bottom) / (a.top - a.bottom), 0., 1.)
+                                        : double(a.centre.y < level);
+        d.low.add(rate * below);
+        d.high.add(rate * (1 - below));
+    };
+    route(air.entrance.lower, q[0]);
+    route(air.entrance.upper, q[1]);
+    route(air.side.lower, q[2]);
+    route(air.side.upper, q[3]);
+    route(air.intake, q[5]);
+    // The pressure boundary is on the roof, but room air enters at the hearth.
+    auto mouth = air.shaft;
+    mouth.bottom = .25;
+    mouth.top = throat;
+    route(mouth, q[4]);
+    d.exchange = d.low.in + d.high.in;
+    return d;
 }
-void World::tick(const Openings &air) {
-    seconds += step;
-    constexpr double volume = 75, airCapacity = 1200 * volume;
-    double outside = day ? 12 : 6;
+void World::tick(const Openings &air, double dt) {
     const Draft rates = draft(air);
-    const double flow = rates.exchange;
-    // Direct capture depends on actual outward flow at the source, including starvation.
-    double source = burning ? .065 : 0;
-    constexpr double plumeFlow = .24; // demonstration entrainment rate in m³/s
-    double capture = std::clamp(-rates.shaft / plumeFlow, 0., .99);
-    double previous = smoke;
-    smoke = ventilate(smoke, source * (1 - capture), volume, flow, step);
-    emitted += source * step;
-    exhausted += previous + source * step - smoke;
-    double energy = heatTransfer(degrees, outside, airCapacity, 1e12, 125 + flow * 1200, step);
-    degrees += ((burning ? 21000 : 0) * step - energy) / airCapacity;
-    auto result = rain(water, capacity, .125, raining ? .001 : 0, step);
+    constexpr double plumeFlow = .24;
+    const double capture = std::clamp(-rates.shaft / plumeFlow, 0., 1.);
+    const double source = burning ? .065 : 0;
+    // Accelerated clearing model. Heat drives circulation even when all of
+    // the newly generated tracer leaves directly through the flue.
+    const double power = burning ? 21000 : 0;
+    const double rise = burning ? .32 + 1.30 * (1 - capture) : 0;
+    const double sink = (room.high.volume - minVolume) / (burning ? 85. : 30.);
+    const double mixing =
+        .045 + .16 * rates.exchange + .12 * std::sqrt(std::max(0., room.low.degrees - room.high.degrees));
+    auto loss = room.advance({rates.low, rates.high, outside(), rise, sink, mixing, power * .30, power * .70,
+                              source * (1 - capture)},
+                             shell, minVolume, dt);
+    seconds += dt;
+    emitted += source * dt;
+    exhausted += source * capture * dt + loss.smoke;
+    heated += power * dt;
+    lost += loss.joules;
+    auto result = rain(water, capacity, .125, raining ? .001 : 0, dt);
     water = result.stored;
     spilled += result.overflow;
 }

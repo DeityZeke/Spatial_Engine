@@ -23,12 +23,16 @@ std::array<double, 5> purge(Style style) {
         CHECK(std::abs(rates.entrance + rates.side + rates.intake + rates.shaft) < 1e-8);
         CHECK(rates.shaft == 0);
         World run = w;
-        run.smoke = 1;
+        run.room.low.smoke = 69. / 75;
+        run.room.high.smoke = 6. / 75;
+        World halfStep = run;
         for (int k = 0; k < 1800; ++k)
             run.tick(air);
-        remaining[i] = run.smoke;
-        CHECK(std::abs(run.smoke + run.exhausted - 1) < 1e-10);
-        CHECK(std::abs(run.smoke - std::exp(-rates.exchange * 30 / 75)) < 1e-10);
+        remaining[i] = run.room.smoke();
+        CHECK(std::abs(run.room.smoke() + run.exhausted - 1) < 1e-10);
+        for (int k = 0; k < 3600; ++k)
+            halfStep.tick(air, World::step * .5);
+        CHECK(std::abs(run.room.smoke() - halfStep.room.smoke()) < .001);
         if (i > 0) {
             CHECK(remaining[i] < remaining[i - 1]);
             CHECK(rates.side < 0 && rates.entrance > 0);
@@ -37,7 +41,7 @@ std::array<double, 5> purge(Style style) {
         } else
             CHECK(rates.exchange == 0);
         std::cout << (style == Style::grid ? "grid" : "mesh") << " window " << 25 * i << "%  "
-                  << air.side.area() << " m2  " << rates.exchange << " m3/s  smoke left " << run.smoke
+                  << air.side.area() << " m2  " << rates.exchange << " m3/s  smoke left " << run.room.smoke()
                   << "\n";
         if (i == 4) {
             auto cover = style == Style::grid ? meshBox : gridBox;
@@ -72,25 +76,98 @@ void chimney(Style style) {
         w.tick(frame.air);
         blocked.tick(starved);
     }
-    CHECK(w.smoke < blocked.smoke && w.degrees < blocked.degrees);
-    CHECK(std::abs(w.smoke + w.exhausted - w.emitted) < 1e-10);
+    CHECK(w.room.smoke() < blocked.room.smoke() && w.room.mean() < blocked.room.mean());
+    CHECK(std::abs(w.room.smoke() + w.exhausted - w.emitted) < 1e-10);
     // A warm room can exchange air through a single tall opening even at zero net flow.
     w.apply(Action::door);
     auto single = build(style, w).air;
     single.shaft.area = single.intake.area = 0;
     auto convection = w.draft(single);
     CHECK(std::abs(convection.entrance) < 1e-9 && convection.exchange > 0);
+    CHECK(convection.bands[0] > 0 && convection.bands[1] < 0);
     // Restoring a clear flue should reduce accumulated smoke with the fire still burning.
-    double before = blocked.smoke;
+    double before = blocked.room.smoke();
     for (int i = 0; i < 1800; ++i)
         blocked.tick(frame.air);
-    CHECK(blocked.smoke < before);
+    CHECK(blocked.room.smoke() < before);
+}
+void layers(Style style) {
+    World w;
+    w.apply(Action::fire);
+    w.apply(Action::daylight);
+    w.apply(Action::rain);
+    auto air = build(style, w).air;
+    double initial = w.room.energy(w.shell);
+    auto budget = [&](const World &v) {
+        CHECK(v.room.low.smoke >= 0 && v.room.high.smoke >= 0);
+        CHECK(std::abs(v.room.smoke() + v.exhausted - v.emitted) < 1e-9);
+        CHECK(std::abs(v.room.energy(v.shell) - initial - v.heated + v.lost) < .001);
+        CHECK(v.room.volume() == 75);
+    };
+    // Reported night/rain case. Full capture is possible only with sufficient draft.
+    auto weak = w;
+    auto partial = air;
+    partial.intake.area *= .25;
+    CHECK(weak.draft(partial).shaft < 0 && weak.draft(partial).shaft > -.24);
+    for (int i = 0; i < 7200; ++i) {
+        w.tick(air);
+        weak.tick(partial);
+        CHECK(w.room.smoke() == 0);
+        budget(w);
+        budget(weak);
+    }
+    CHECK(w.exhausted > 0 && weak.room.smoke() > 0);
+    std::cout << "Night 120 s: flue " << w.draft(air).shaft << " smoke " << w.room.smoke()
+              << " restricted intake " << weak.room.smoke() << "\n";
+    // A cold exterior takes heat from the lining after shutdown.
+    auto warm = w.room.energy(w.shell);
+    w.apply(Action::fire);
+    for (int i = 0; i < 3600; ++i)
+        w.tick(air);
+    CHECK(w.room.energy(w.shell) < warm);
+    budget(w);
+
+    World smoky;
+    smoky.apply(Action::fire);
+    smoky.apply(Action::flue);
+    auto shut = build(style, smoky).air;
+    const Vec eye{0, 1.57, 2}, crouched{0, .85, 2}, outside{0, 1.57, -2};
+    for (int i = 0; i < 1500; ++i) {
+        smoky.tick(shut);
+        if (i == 599)
+            CHECK(smoky.boundary() > eye.y && smoky.room.high.degrees > smoky.room.low.degrees);
+    }
+    budget(smoky);
+    CHECK(smoky.boundary() < eye.y && smoky.boundary() > crouched.y);
+    CHECK(smoky.room.high.density() > smoky.room.low.density());
+    CHECK(smoky.transmission(eye) < smoky.transmission(crouched));
+    CHECK(smoky.degreesAt(eye) > smoky.degreesAt(crouched));
+    CHECK(smoky.transmission(outside) == 1 && smoky.degreesAt(outside) == smoky.outside());
+    smoky.apply(Action::fire);
+    smoky.apply(Action::door);
+    smoky.apply(Action::ventHeight);
+    World high = smoky;
+    auto highAir = build(style, high).air;
+    smoky.apply(Action::ventHeight);
+    auto lowAir = build(style, smoky).air;
+    CHECK(std::abs(highAir.side.area() - lowAir.side.area()) < 1e-9);
+    CHECK(highAir.side.upper.area > lowAir.side.upper.area);
+    for (int i = 0; i < 600; ++i) {
+        high.tick(highAir);
+        smoky.tick(lowAir);
+    }
+    std::cout << "Equal-area window " << highAir.side.area() << " m2 after 10 s: high " << high.room.smoke()
+              << " low " << smoky.room.smoke() << "\n";
+    CHECK(high.room.smoke() < smoky.room.smoke());
+    budget(high);
+    budget(smoky);
 }
 int main() {
     auto grid = purge(Style::grid), mesh = purge(Style::mesh);
     for (int i = 0; i <= 4; ++i)
         CHECK(std::abs(grid[i] - mesh[i]) < .005);
     for (auto style : {Style::grid, Style::mesh}) {
+        layers(style);
         chimney(style);
         World w;
         auto initial = build(style, w);
@@ -149,14 +226,14 @@ int main() {
             vented.tick(both);
             calm.tick(both);
         }
-        CHECK(w.smoke == observed.smoke && w.degrees == observed.degrees);
-        CHECK(closed.smoke > w.smoke && w.smoke > vented.smoke);
-        CHECK(closed.degrees > vented.degrees && vented.degrees > 12);
+        CHECK(w.room.smoke() == observed.room.smoke() && w.room.mean() == observed.room.mean());
+        CHECK(closed.room.smoke() > 1 && w.room.smoke() == 0 && vented.room.smoke() == 0);
+        CHECK(closed.room.mean() > vented.room.mean() && vented.room.mean() > 12);
         CHECK(w.water == World::capacity && std::abs(w.spilled - .0005) < 1e-10);
         auto flow = w.draft(open.air).exchange;
         auto cross = vented.draft(both).exchange;
         CHECK(closed.draft(sealed).exchange < flow && flow < cross);
-        CHECK(calm.draft(both).exchange < cross && calm.smoke > vented.smoke);
+        CHECK(calm.draft(both).exchange < cross && calm.room.mean() > vented.room.mean());
         // The same provider-independent input log must keep both hosts in step.
         CHECK(flow == observed.draft(open.air).exchange && w.water == observed.water &&
               w.spilled == observed.spilled);

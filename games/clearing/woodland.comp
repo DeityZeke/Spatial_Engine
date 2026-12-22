@@ -12,9 +12,10 @@ layout(std430,binding=1) readonly buffer Index {Node nodes[];};
 layout(push_constant) uniform Params {
     vec3 eye; float time;
     vec3 forward; float daylight;
-    float smoke, wind, rain, exhaust;
+    float lowerExtinction, wind, rain, exhaust;
     vec3 lamp; float lit;
     vec3 fire; float burn;
+    float upperExtinction, boundary, blend, padding;
 };
 float hash(vec3 p){
     p=fract(p*.1031); p+=dot(p,p.zyx+31.32);
@@ -66,6 +67,11 @@ float light(vec3 p,vec3 normal,vec3 source){
 bool room(vec3 p){return abs(p.x)<3.01&&p.z>-.02&&p.z<5.02&&p.y<4.32-abs(p.x)*.49;}
 // Clip the visible ray against the cabin envelope before integrating the
 // ceiling haze. Its path length should not depend on the distance to the cabin.
+// Antiderivative of the linear transition from lower to upper extinction.
+float upperIntegral(float y){
+    float t=clamp((y-boundary+blend)/(2.*blend),0.,1.);
+    return blend*t*t+max(0.,y-boundary-blend);
+}
 float smokePath(vec3 d,float farT){
     vec3 inv=1./mix(d,vec3(1e-8),lessThan(abs(d),vec3(1e-8)));
     vec3 a=(vec3(-2.83,.075,.17)-eye)*inv,b=(vec3(2.83,4.14,4.83)-eye)*inv;
@@ -78,12 +84,10 @@ float smokePath(vec3 d,float farT){
         else if(gap<0.)return 0.;
     }
     if(end<=start)return 0.;
-    float density=0.;
-    for(int i=0;i<8;++i){
-        float y=eye.y+d.y*mix(start,end,(float(i)+.5)/8.);
-        density+=smoothstep(.68,2.65,y);
-    }
-    return (end-start)*density/8.;
+    float y0=eye.y+d.y*start,y1=eye.y+d.y*end;
+    float fraction=abs(y1-y0)<.001 ? .5+(.5*(y1+y0)-boundary)/(2.*blend)
+        : (upperIntegral(y1)-upperIntegral(y0))/(y1-y0);
+    return (end-start)*mix(lowerExtinction,upperExtinction,clamp(fraction,0.,1.));
 }
 void main(){
     uvec2 xy=gl_GlobalInvocationID.xy;
@@ -161,8 +165,8 @@ void main(){
                 exhaust*(1.-smoothstep(0.,.27+y*.16,length(delta-t*d)))*(.54-y*.13));
         }
     }
-    if(smoke>0.001){
-        result=mix(result,vec3(.32,.33,.35),1.-exp(-1.1*smoke*smokePath(d,h.t)));
+    if(max(lowerExtinction,upperExtinction)>.00001){
+        result=mix(result,vec3(.32,.33,.35),1.-exp(-smokePath(d,h.t)));
     }
     if(rain>.5&&!room(eye)){
         vec2 coords=vec2(uv.x-.18*wind*uv.y,uv.y-time*2.3)*vec2(445,15);

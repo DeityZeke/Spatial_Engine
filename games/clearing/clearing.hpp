@@ -1,11 +1,26 @@
 #pragma once
 #include "spatial.hpp"
+#include "layers.hpp"
 
 namespace clearing {
 using namespace spatial;
 enum class Style { grid, mesh };
 enum Object : unsigned { scenery = 1, door = 2, window = 3, hearth = 4, lantern = 5, bucket = 6, flue = 7 };
-enum class Action { door, window, narrower, wider, fire, lamp, flue, rain, wind, reverse, daylight };
+enum class Action {
+    door,
+    window,
+    narrower,
+    wider,
+    ventHeight,
+    fire,
+    lamp,
+    flue,
+    rain,
+    wind,
+    reverse,
+    daylight
+};
+enum class Sash { sliding, topOpen, bottomOpen };
 struct WallOpening {
     Aperture lower, upper;
     double area() const { return lower.area + upper.area; }
@@ -17,6 +32,8 @@ struct Openings {
 struct Draft {
     double entrance, side, shaft, intake;
     double exchange;
+    std::array<double, 4> bands; // lower and upper door, lower and upper window
+    LayerFlow low, high;
 };
 struct Frame {
     Scene geometry;
@@ -27,10 +44,20 @@ struct World {
     bool opened = false, burning = false, lit = true, damper = true, raining = false, windy = true,
          reversed = false, day = true;
     int windowSteps = 0;
-    double seconds = 0, degrees = 12, smoke = 0, emitted = 0, exhausted = 0, water = 0, spilled = 0;
+    Sash sash = Sash::sliding;
+    static constexpr ThermalShell shell{180000, 250, 250};
+    static constexpr double minVolume = 6;
+    LayeredAir room{{69, 12, 0}, {6, 12, 0}, 12};
+    double seconds = 0, emitted = 0, exhausted = 0, water = 0, spilled = 0;
+    double heated = 0, lost = 0;
+    double boundary() const { return .075 + room.low.volume / 24.; }
+    double outside() const { return day ? 12 : 6; }
+    double degreesAt(Vec eye) const;
+    double transmission(Vec eye) const;
+    static constexpr double extinction = 31., blend = .12;
     void apply(Action);
     Draft draft(const Openings &) const;
-    void tick(const Openings &);
+    void tick(const Openings &, double dt = step);
     static constexpr double step = 1. / 60;
     static constexpr double capacity = .012;
 };

@@ -68,7 +68,9 @@ double intersect(Box b, Vec o, Vec d, bool gap = false) {
         return inf;
     return gap ? std::max(0., entry) : entry < 0 ? exit : entry;
 }
-double intersect(GridBox g, Vec o, Vec d) { return intersect(g.bounds(), o, d); }
+double intersect(GridBox g, Vec o, Vec d) {
+    return intersect(g.bounds(), o, d);
+}
 double intersect(Triangle t, Vec o, Vec d) {
     Vec u = t.b - t.a, v = t.c - t.a, p = cross(d, v), s = o - t.a, q = cross(s, u);
     double det = dot(u, p);
@@ -150,6 +152,10 @@ std::optional<Aperture> Scene::opening(Box channel, int axis) const {
             if (local.first(start, axes[axis], depth).closestKnown)
                 continue;
             double area = (xs[i] - xs[i - 1]) * (ys[j] - ys[j - 1]);
+            double bottom = u == 1 ? xs[i - 1] : v == 1 ? ys[j - 1] : channel.lo.y;
+            double top = u == 1 ? xs[i] : v == 1 ? ys[j] : channel.hi.y;
+            result.bottom = result.area ? std::min(result.bottom, bottom) : bottom;
+            result.top = result.area ? std::max(result.top, top) : top;
             result.area += area;
             result.centre = result.centre + (start + axes[axis] * (depth * .5)) * area;
         }

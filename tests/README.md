@@ -16,12 +16,19 @@ The [foundation tests](foundation.cpp) check measured area across a one-cell cha
 
 Run `build/clearing_tests.exe` to print the 30-second comparison. The door is open, the flue blocked, the fire off and the air at 12 °C inside and out. Start with one unit of smoke and the default wind. The table gives the fraction remaining in the Windows run on 2026-12-22.
 
-| Sash travel | Grid | Triangle |
-|---|---:|---:|
-| 0% | 1.000 | 1.000 |
-| 25% | 0.581 | 0.584 |
-| 50% | 0.352 | 0.354 |
-| 75% | 0.235 | 0.237 |
-| 100% | 0.177 | 0.178 |
+| Sash travel | Grid, two layers | Triangle, two layers | Earlier grid, one zone | Earlier triangle, one zone |
+|---|---:|---:|---:|---:|
+| 0% | 1.000 | 1.000 | 1.000 | 1.000 |
+| 25% | 0.586 | 0.590 | 0.581 | 0.584 |
+| 50% | 0.362 | 0.365 | 0.352 | 0.354 |
+| 75% | 0.247 | 0.249 | 0.235 | 0.237 |
+| 100% | 0.189 | 0.190 | 0.177 | 0.178 |
 
-At 0% the door and intake have equal external pressure in this fixture. The test checks exponential decay for each measured exchange rate and a maximum absolute difference of 0.005 between hosts. Grid snapping changes the area slightly. These are simulated results under the [clearing assumptions](../games/clearing/README.md#scope).
+At 0% the door and intake have equal external pressure in this fixture. The two-layer run starts with equal concentrations in both layers and checks that halving the timestep changes remaining smoke by less than 0.001. The absolute difference between hosts must stay below 0.005. The separate single-zone control retains the exponential decay check. Grid snapping changes the area slightly. These are simulated results under the [clearing assumptions](../games/clearing/README.md#scope).
+
+## Layer checks
+
+- A stationary control, an insulated 5,000 J pulse, transfers at both volume limits and invalid steps exercise [layer transport](../src/layers.hpp). Check the combined energy of both air volumes and the lining. During gameplay, include fire input, net exterior heat loss, directly captured smoke and ventilated smoke.
+- Night, rain, wind and a fire with the door and window closed reproduced about 0.060 smoke after 120 seconds under the old 99% capture cap. With the flue open and the original intake clear, both hosts now have zero smoke indoors throughout that run. Reducing intake area to one quarter produces over four units of smoke. After shutdown, stored heat falls.
+- Burn for 25 seconds with the door, window and damper shut. Compare eye height and transmission while paused. Extinguish the fire, keep the flue blocked, open the door and compare high and low windows from identical states. After 10 seconds the high opening left 1.141 units of smoke in both hosts. The low opening left 1.406 in the grid cabin and 1.404 in the triangle cabin. Clear areas match within each host.
+- Both window tours capture the rainy hearth, standing and crouched views, and both window positions. The rising and descending boundary and temperature probes are also checked headlessly.

@@ -1,11 +1,18 @@
 # Spatial Engine handoff
 
+## 2026-12-22 · Heat and smoke layers
+
+- Both games now use [two air layers](../src/layers.hpp) with a moving boundary, separate temperature and smoke, signed opening bands, wall heat storage and an energy and tracer balance. Keep the one-zone exponential control. [Measurements and controls](../tests/README.md#layer-checks) include high and low vents, an insulated pulse, cooldown, restricted intake, smoke clearance and timestep checks.
+- Reproduced the owner's reported smoke increase with matching intake and flue rates. The old capture cap always spilled 1% indoors. The clearing now permits full direct capture at or above 0.24 m³/s outward flue flow. Weak or reversed flow can still spill smoke. Previously accumulated smoke must leave through ventilation.
+- [Z crouches, T selects high or low window openings](../games/clearing/README.md#smoke-at-eye-height). Both CPU-only and Vulkan tests passed on Windows. Both tours and live launcher playthroughs covered standing, crouching and window height. Eye-level temperature and transmission follow the layers. Use P to compare poses at the same instant.
+- Heat Room reference consulted read-only in the sibling checkout, especially `docs/Consolidation.2E-HeatRoom.md` and `experiments/HeatRoom/Simulation/Flow.cs`. Borrowed the test ideas of stationary air, heat pulses, internal transfers and cooldown. Our reduced model has a single lining and no local velocity grid. No dependency.
+- Suggested next experiment is to track cumulative exposure at breathing height across movement, posture changes and recovery in clean air. Keep gameplay responses host-owned. The current tracer and temperature parameters are illustrative. Independent frames, adaptive properties and discovery of new openings remain open.
+
 ## 2026-12-22 · Geometry-driven ventilation
 
 - [Clearing controls](../games/clearing/README.md) now include `[` and `]` for quarter window steps and B for wind reversal. E targets the doorway or window opening, including empty space. Keep interaction targets separate from physical barriers and preserve reach, occlusion and the threshold guard.
-- [Spatial and exchange routines](../src/README.md) measure clear area and centroid through axis-aligned passages and balance signed airflow. Both games use the same solver. The door and window each have two height bands. The hollow chimney, physical damper and low intake affect exhaust. Passage locations and pressure assumptions are authored. One mixed room still drives heat and smoke.
+- [Spatial and exchange routines](../src/README.md) measure clear area and centroid through axis-aligned passages and balance signed airflow. Both games use the same solver. The door and window each have two height bands. The hollow chimney, physical damper and low intake affect exhaust. Passage locations and pressure assumptions are authored. This earlier experiment used a single mixed room.
 - [Tests and measured results](../tests/README.md#cabin-ventilation-check) passed in Windows CPU-only and Vulkan builds. Both tours and live launcher playthroughs exercised the inside door, partial window, wind reversal and grass. Keep checking close-ups. Grass speckles came from hashing reconstructed Y near zero. Smoke now integrates only across the visible cabin interior, including views beyond 8 m.
-- Suggested next experiment is to split smoke and heat into upper and lower layers. Compare high and low vents of equal area, track tracer and energy across layer transfers, and sample visibility at eye height. The current upper haze is a visual gradient. Independent frames and adaptive properties remain on the foundation roadmap.
 
 ## 2026-12-22 · First playable clearing
 
