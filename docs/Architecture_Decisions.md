@@ -1,6 +1,7 @@
 # Architecture Decisions
 
-**Companion specification:** revision 0.1 · aligned with master v0.3  
+**Companion specification:** revision 0.2 · aligned with master v0.3
+
 **Status:** proposed design; not an implemented or validated specification.  
 **Scope:** Open decision register, decision workflow and ADR template; separate from architectural requirements and experimental results.
 
@@ -14,6 +15,10 @@ This register distinguishes the design constraints already stated in master v0.3
 
 The master remains authoritative for intended guarantees. If a future decision conflicts with a master requirement, either reject it or explicitly revise the master and affected companions through a documented decision. Do not silently redefine a requirement in an ADR. Reference the [verification catalog](Verification_and_Benchmarking.md) for acceptance IDs; store experimental outputs separately under `benchmarks/results/`.
 
+### Repository scope and master v0.3
+
+[Master §25.1](Spatial_Engine_Design_v0.3.md#251-major-design-decisions-still-open) leaves implementation language and host open. The project owner has since narrowed this build to **C, C++ or a combination**, with a custom engine and [two reference games](../games/README.md). This resolves the language range for this repository while preserving the master’s general host contract. The original ADR-001 comparison included managed implementations. Its remaining choices are below. This scope update accepts no implementation ADR.
+
 ## 2. Stable design constraints (not implementation selections)
 
 | Constraint from v0.3 | What remains undecided |
@@ -25,7 +30,7 @@ The master remains authoritative for intended guarantees. If a future decision c
 | Evidence-aware reads and observation independence | Snapshot mechanism, cache/policy implementation, budget isolation. |
 | Typed topology and coherent immediate edits | Graph layout, enclosure algorithm, host handoff, journal/locks. |
 | Resource continuity and configurable three-tier reserve safeguards for reference world | Capacity, release/audit/correction settings, storage and numeric accounting. |
-| Modular services and standalone numerical use | Language, module packaging, host and runtime selection. |
+| Modular services and standalone numerical use | C/C++ split, module packaging, host adapters and runtime selection. |
 | Realistic consequences and game-defined causes | Fidelity, game rules, progression and fictional mechanics. |
 
 These constraints are master-level commitments for their applicable profiles, not proof of implementation readiness.
@@ -36,7 +41,7 @@ All entries below are **Open**. Candidate choices are alternatives to investigat
 
 | ID | Decision | Candidate directions / trade-off | Evidence or acceptance IDs | Needed by |
 |---|---|---|---|---|
-| ADR-001 | Language, toolchain, host and platform | Compare native compiled and managed approaches, integration, profiling, SIMD/GPU access, portability and tooling; no language selected. | Reproducible build + small standalone kernel/query baseline | 0 |
+| ADR-001 | Language, toolchain, host and platform | Choose C, C++ or a mixed boundary, standards, build tools, platform and host integration. Evaluate portability, profiling, SIMD and GPU access. | Reproducible build + small standalone kernel/query baseline | 0 |
 | ADR-002 | Capability packaging and dependencies | Separate libraries, feature flags, optional host scheduler; avoid dependency cycles and mandatory allocation. | F-01, F-02 | 0 |
 | ADR-003 | Numeric coordinates and units | Signed dyadic indices, fixed-point interchange, doubles, region/local offsets; choose ranges, checked operations, conversion policies and frame types. | F-03, F-04, S-01 | 0 |
 | ADR-004 | Initial provider and storage backend | Dense reference plus ordinary chunks, hierarchical tiles/bricks, cuboid/exception provider or sparse alternatives. | F-05, F-06, F-16, F-32, F-36, F-37; S-03, S-04 | 0–1 |
@@ -66,6 +71,8 @@ All entries below are **Open**. Candidate choices are alternatives to investigat
 | ADR-028 | Game identity, progression and fictional mechanics | Title, setting, visual style, camera, difficulty, construction approach, magic costs/shrink technology and player agency. | Reference game scenarios; S-22, S-26 where selected | 9 |
 
 The queue consolidates open areas from master §§25.1 and 25.4. Revisit each entry only when its capability is in scope. Related decisions may be split if independently testable. Keep early choices reversible, including data format/version migration plans where necessary. The implementation should not wait for all 28 entries to be decided before starting bounded tests.
+
+Use the [research questions](research/README.md) and [workload variants](Verification_and_Benchmarking.md#supplemental-workloads) to evaluate provider specialization and summaries (ADR-004, ADR-005, ADR-025), material transitions (ADR-006, ADR-009, ADR-017), conditional advancement (ADR-011, ADR-013, ADR-021) and publication costs (ADR-010, ADR-026). A technique can be economical for one provider and unsuitable for another.
 
 ## 4. Principal risks to track
 

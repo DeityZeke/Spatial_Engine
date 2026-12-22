@@ -1,6 +1,7 @@
 # Verification and Benchmarking
 
-**Companion specification:** revision 0.1 · aligned with master v0.3  
+**Companion specification:** revision 0.2 · aligned with master v0.3
+
 **Status:** proposed design; not an implemented or validated specification.  
 **Scope:** Acceptance catalog, reproducible experimental method, performance baselines and implementation exit gates.
 
@@ -144,6 +145,15 @@ The S-series retains the 26 scenarios of master §24.2 in their existing order. 
 
 Fixture plans extend the catalog without adding a claimed passing test. When implementation defines exact data types or solver equations, replace fixture sketches with executable tests linked to these IDs. Test profiles independently and in combinations; regressions must preserve previous hard guarantees.
 
+### Shared opening fixture
+
+Proposed extension of F-03, F-08, F-15, F-16, F-25, F-34 and S-01 for the [two games](Reference_Game_Design.md#two-reference-games). Exercise the same first-hit service with voxel geometry, triangle surfaces and a moving mesh shutter over a voxel opening. Use independent plane and rectangle intersections as the oracle.
+
+1. In metres, aim rays from `(x, 1, 0)` along +Z. The wall front at `z = 2` spans `x = −1…1`, `y = 0…2`. Cut a through opening spanning `x = −0.25…0.25`, `y = 0.75…1.25`. The closed shutter has the opening's footprint and starts at `z = 1.875`. The target at `z = 4` spans the full wall footprint. Give all three a thickness of 1/16 m along +Z. Use the declared ownership and contact rules at edges.
+2. Translate the shutter 1 m along +X, then restore it. At `x = 0` expect shutter at 1.875 m, target at 4 m, shutter at 1.875 m. At `x = −0.5` expect wall at 2 m throughout. Verify owner IDs against the scene mapping and re-read the retained closed snapshot.
+3. Reopen the shutter and move the right jamb inward by `1/1024 m`. At `x = 0.25 − 1/2048` the hit must switch from target to wall, even if a coarse occupancy mask remains unchanged. Test exact edges under declared contact and tie rules. Translate the scene and rays together into negative coordinates. In a separate open-centre run, mark the segment from 2.5 to 3 m unavailable. Any-hit can confirm the target, but first-hit cannot certify it as nearest.
+4. Repeat with no display, changed camera distance, graphics settings, overlays and heavy reordered reads. Compare committed histories at equal logical times. For S-06 and S-20 add independently specified sealing and transmission properties. Reject unsupported volume claims for a surface-only provider.
+
 ## 6. Benchmark workload design
 
 Vary independent axes while holding other factors fixed as far as practical:
@@ -163,6 +173,42 @@ Vary independent axes while holding other factors fixed as far as practical:
 | History / residency | Retained snapshots, persistence records, streamed/unavailable data and reload cost. |
 
 Measure full useful work: construction, index/discovery, queries, edits, numerical advancement, publication/synchronization, persistence, maintenance and retirement. Record workload frequency and amortization horizon. Do not add bytes to milliseconds; report time, memory, accuracy and capacity separately. Separate logical extent from represented, domain and active populations. Include output-sensitive costs such as enumeration of many actual matches.
+
+### Population accounting
+
+For each phase report the following separately with units, scope, resolution, logical interval and counting convention. Distinguish unique records from repeated visits and peak residency from cumulative traffic. Mark unknown or inapplicable quantities explicitly.
+
+| Quantity | What to count |
+|---|---|
+| Logically addressable | Possible sites at stated scale and extent, where applicable |
+| Occupied | Verified occupied sites or physical measure with coverage and uncertainty |
+| Explicitly represented | Individually specified elements, exceptions or primitives by kind |
+| Stored | Actual records and bytes by representation, including indexes and retained versions |
+| Resident | In-memory records and bytes by host and device |
+| Active | Independently advanced elements, processes and due events |
+| Queried or traversed | Requests, tested records, skipped support, returned matches and gaps |
+| Modified | Logical edits, changed records, rebuild work and bytes rewritten |
+| Published | Descriptions, records and bytes visible to each consumer per revision |
+| Rendered | Visible instances, primitives or particles by kind and frame |
+
+For the [uniform 10 m cube](Spatial_Information_and_Representation.md#3-independent-spatial-domains-and-property-layouts), full occupancy can coexist with one solid description and zero individually stored cells. Count the actual metadata and indexes. For a mesh, report triangles and instances directly. Never convert a possible cell count into throughput or imply every represented site is resident, active or visible.
+
+### Supplemental workloads
+
+These proposed variants supplement the catalog. The listed IDs identify related checks. Record variants separately and evaluate each conditional service only when enabled. Use the [research questions](research/README.md) to choose comparisons.
+
+| Experiment | Controlled comparison and adverse case | Checks and measurements |
+|---|---|---|
+| Extent and local edits (F-04, F-06, F-16, F-32, F-36) | Grow empty space with fixed work. Separately fill an aligned 10 m cube and larger cubes by compact rule. Cut one interior cell, restore, then scatter and reverse seeded cuts. Refine only heat nearby. | For a single cut expect exactly one fewer occupied cell and unchanged remote samples. Check overflow, storage growth, fragmentation, rebuild time and remaining overhead after bounded maintenance. |
+| Population and batches (F-05, F-07, F-37, S-01) | At fixed extent increase resident records, active subset, moving domains, overlap and batch size independently. Mix nonuniform volumes, thin layers, columns and rotated frames. | Compare scalar and large prepared batches with equal output. Record preparation, traversal, memory, throughput and tail latency against actual populations. |
+| Traversal under edits (F-15–F-17, F-25, F-32) | Trace across a uniform mountain, sparse landscape, thin vegetation, partly occupied and unavailable regions. Toggle height bounds or other summaries. Alternate destructive bursts with long read runs, including mixed geometry. | Compare to direct traversal. Count false positives, missed matches, uncertified gaps, stale reads, index degradation and total upkeep through the first read after each edit. No false rejection is acceptable. |
+| Destruction and harvest (F-11, F-12, F-22, F-35, S-23) | Release increasing transient populations in bursts. Compare stationary rewrites, moving local shapes, explicit particles and compatible parcels. Settle, collect, unload and replay, including a full receiver and a unique item. | Check each owner and deposit after every transition, raw mass, composition and energy residuals, identity, arrangement and pending quantities. Measure write volume, peak memory and recovery time. |
+| Conditional motion (F-08, F-24, F-27, S-21, S-24) | Compare per-step reference with analytical motion and scheduled arrivals. Insert a platform mid-flight, change gravity or airflow, block a belt, change speed and restart just before an event. | Check first contact, timing, order, exactly one delivery or deposit, and cancellation of stale events. Track recomputations, fallback steps and invalidation cost. |
+| Publication (F-08, F-09, F-25, F-34) | Replay one change stream using full per-record updates, incremental changes and descriptions such as independent transforms. Vary consumers, held snapshots and burst sizes. Drop a delta and resynchronize. | Verify reconstructed state, freshness and history. Measure mutation, indexing, serialization, CPU-to-GPU bytes, GPU execution, synchronization, replication traffic where enabled, reconstruction and end-to-end latency. Include a headless control. |
+
+**Geometry comparisons.** Run the shared opening fixture first. Extend it to sealed rooms and destructible walls (F-13, S-06, S-19), light through openings and acoustic propagation (S-20), irregular reservoirs (S-07), moving vehicles (S-01, S-23), forest windbreaks (F-33, S-25) and terrain runoff (S-08, S-11). Compare meshes, voxels, hybrid scenes and applicable analytical or terrain providers using equal physical dimensions, boundary rules, stimuli and requested guarantees. Check leakage, hit order, transmission, fill level, wind shelter or routed quantities as appropriate. Report gameplay differences, unsupported services and each provider's full costs independently. Include conversion and preparation when used.
+
+Measure steady periods, bursts, adverse conditions and recovery separately. Vary reads per edit to find where upkeep outweighs savings. Report failures and variability alongside gains. A cheap isolated query, large logical extent or amortized frame average cannot establish playable capacity.
 
 ### Candidate baselines
 
@@ -195,6 +241,9 @@ master_revision: '0.3'
 profile_and_configuration: TBD
 hardware_and_software: TBD
 workload_seed_inputs: TBD
+variant_and_controlled_axes: TBD
+population_counts_units_and_interval: TBD
+phase_costs_and_recovery: TBD
 baseline_and_candidate: TBD
 warmup_repeats_sample_count: TBD
 observation_policy: TBD
@@ -229,4 +278,4 @@ The roadmap is not a schedule. Complete a small vertical slice with exact invari
 
 ## 9. Maintenance and decision feedback
 
-Maintain executable tests under `tests/`, workloads under `benchmarks/`, and illustrative integration scenes under `examples/`. Keep results and implementation status out of the master and this conceptual catalog. When an experiment justifies a mechanism, record its alternatives, costs, applicability and consequences in [Architecture Decisions](Architecture_Decisions.md) and link evidence. A failed hypothesis is useful evidence; it may require a simpler candidate or a deliberate master amendment. The test catalog remains stable by ID; add new cases without silently changing the meaning of existing ones.
+Maintain executable tests under `tests/`, workloads under `benchmarks/`, illustrative integration scenes under `examples/` and game consumers under [games](../games/README.md). Keep results and implementation status out of the master and this conceptual catalog. When an experiment justifies a mechanism, record its alternatives, costs, applicability and consequences in [Architecture Decisions](Architecture_Decisions.md) and link evidence. A failed hypothesis may warrant a simpler candidate or a deliberate master amendment. Keep catalog IDs and meanings stable.

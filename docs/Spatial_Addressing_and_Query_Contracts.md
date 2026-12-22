@@ -1,6 +1,7 @@
 # Spatial Addressing and Query Contracts
 
-**Companion specification:** revision 0.1 · aligned with master v0.3  
+**Companion specification:** revision 0.2 · aligned with master v0.3
+
 **Status:** proposed design; not an implemented or validated specification.  
 **Scope:** Mathematical addressing, frame conversions, spatial discovery, query evidence and consumer-facing semantics.
 
@@ -117,6 +118,21 @@ flowchart TD
 
 For sums, define whether a quantity is intensive or extensive. Integrate density over actual support, rather than summing cell values. Weight averages by the specified measure (area, volume, mass, capacity or application rule). Count each authoritative inventory once even when several indexes or descriptions overlap. Counts distinguish identities, cells at a requested scale and occupied measure; they are not interchangeable. Connected queries specify the topology type, port/filter rules and revision rather than inferring connectivity from spatial adjacency alone.
 
+### Conservative summaries
+
+Start with the largest economical description that can establish the requested result. A direct intersection may already suffice. Otherwise a provider may skip verified empty spans, reject whole regions or use a prepared index before inspecting finer evidence. Preserve the same filters, contact rules, world-distance ordering and coverage on native, prepared and batched paths.
+
+Summaries can be extended and maintained independently. For each summary declare the predicate or bound it supports, authority and source, spatial and channel coverage, frame, revisions, valid interval, invalidation triggers and fallback. Reuse it only for a claim it proves.
+
+| Candidate summary | Safe use under its stated coverage | Limit |
+|---|---|---|
+| Minimum and maximum occupied height | Skip a ray interval wholly above or below all covered terrain and vegetation in the same frame | Terrain alone cannot exclude a tree or passing vehicle. Include tangency per §4. |
+| Occupied bounds, occupancy mask, material or boundary presence | Reject disjoint support or a proven missing class | A positive mask may require a finer test. Separate flags do not prove co-location. |
+| Field extrema, maximum speed, conservative distance lower bound | Exclude a threshold, bound reach over a valid interval, or prune a farther candidate | Average values and instantaneous speeds without future bounds cannot prove these exclusions. |
+| Quantity total or optical transmission bound | Answer a covered integral or test a transmission threshold for a supported path | A whole-region total does not determine a clipped integral. |
+
+Apply these tests to material discovery, lighting, acoustic paths, hydrology or thermal radiation only where the phenomenon's own rules support the inference. False positives may add work. A rejection must never hide a required match or evidence gap. After an edit or motion, publish a safe bound, invalidate and bypass it, or qualify the result under §5. Measure construction, maintenance, memory, publication and query savings [together](Verification_and_Benchmarking.md#supplemental-workloads).
+
 ## 7. Resolution and observation support
 
 | Dimension | Meaning | Illustrative value |
@@ -128,6 +144,8 @@ For sums, define whether a quantity is intensive or extensive. Integrate density
 | Observation support / sampling resolution | Point, line, area, volume or sampling footprint represented by the observation | Interpolated point or 1 m³ mean |
 | Output precision | Numeric formatting or representation precision | 0.01°C |
 | Physical accuracy | Agreement with the declared target model/phenomenon, not numeric formatting | Estimated ±0.5°C |
+| Rendering fidelity | Visual detail selected for presentation | Distant simplified mesh |
+| Temporal resolution | Time step or sampling cadence for a named service | 100 ms between field publications |
 
 The table's values are illustrative, not accuracy targets. A millimetre-addressed point inside a 50 cm thermal simulation can yield an interpolated sample; the output may have many digits without any corresponding physical accuracy. If the requested observation accuracy is unattainable, return a qualified answer or unsupported/unavailable. Explicit simulation fidelity requests use [Interaction contracts](Interaction_and_Simulation_Contracts.md), not a hidden side effect of a high-precision query.
 

@@ -1,6 +1,7 @@
 # Foundational Principles
 
-**Companion specification:** revision 0.1 · aligned with master v0.3  
+**Companion specification:** revision 0.2 · aligned with master v0.3
+
 **Status:** proposed design; not an implemented or validated specification.  
 **Scope:** Stable objectives, obligation hierarchy, dependency boundaries and rules for changing the architecture.
 
@@ -13,6 +14,16 @@
 Spatial Engine is a general-purpose spatial information and simulation infrastructure for persistent, interactive worlds. Environmental simulation is a major use case, not a dependency of the spatial library. The aim is believable, game-relevant consequences with measurable computational economy, not globally exact physics. A designer can introduce natural, industrial, biological or fictional causes without rewriting the environment for each cause.
 
 The engine is not intended to replace a host renderer, audio mixer, rigid-body engine or complete game. Addressability at submillimetre scale is not a requirement to allocate or solve at that scale everywhere. No assumption of universal storage, global grid alignment, full historical retention, deterministic cross-device floating-point physics or one universal solver is part of the architecture.
+
+### Greenfield architecture
+
+Own the spatial architecture and design its contracts from first principles. Existing technologies may implement a service where their costs, limitations and guarantees fit. A host's scene graph, asset format, physics model or grid layout must remain replaceable at the integration boundary. A custom runtime, renderer or destruction system for a reference game belongs on the host side of [master §21.1](Spatial_Engine_Design_v0.3.md#211-integration-boundary). Keep rendering, audio playback, host physics and gameplay independently adaptable. Other hosts should be able to use spatial services without adopting either game.
+
+### Scale and geometry
+
+Design for billions, trillions and larger logical populations from the outset. Aim for storage and work that follow information complexity, activity, interactions and required fidelity. A uniform mountain may need less work than a burning workshop. Keep bounded dense regions available when local detail warrants them. [Representation §3](Spatial_Information_and_Representation.md#3-independent-spatial-domains-and-property-layouts) gives the scale calculation and [verification §6](Verification_and_Benchmarking.md#6-benchmark-workload-design) separates the populations to measure.
+
+Standardize what spatial information means and which guarantees a consumer can request. Allow providers to specialize how they store, traverse and edit it. A traditional mesh world, an editable voxel world and a combination of both must be viable under the same spatial contracts.
 
 ## 2. Foundational principles
 

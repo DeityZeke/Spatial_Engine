@@ -1,6 +1,7 @@
 # Interaction and Simulation Contracts
 
-**Companion specification:** revision 0.1 · aligned with master v0.3  
+**Companion specification:** revision 0.2 · aligned with master v0.3
+
 **Status:** proposed design; not an implemented or validated specification.  
 **Scope:** Time, snapshots, module communication, typed topology, atomic changes, execution and reproducibility.
 
@@ -40,7 +41,7 @@ Logical world time is separate from simulation time, observation time, publicati
 | Simulation fidelity request | Explicitly alter authorized solver/representation/time configuration within preservation guarantees. |
 | World intervention / sensor-driven control | Submit an intentional ordered input or transaction. |
 
-Equivalent committed initial state, ordered inputs, logical time and authorized fidelity history must produce equivalent authoritative histories under the selected reproducibility contract regardless of observation count/order. Player proximity can be an explicit gameplay input to an LOD policy; diagnostic sampling cannot silently do so. Throttle or defer optional read work rather than quietly changing solver steps. If the machine cannot keep up, report logical-time lag. Keep required gameplay inputs and deadlines explicit.
+Equivalent committed initial state, ordered inputs, logical time and authorized fidelity history must produce equivalent authoritative histories under the selected reproducibility contract regardless of observation count/order. Camera distance, rendering LOD, graphics settings and debugging overlays are presentation choices. Player proximity may affect authoritative fidelity only through an explicit policy with declared behavioural guarantees. Keep the [resolution dimensions](Spatial_Addressing_and_Query_Contracts.md#7-resolution-and-observation-support) independent. Throttle or defer optional reads under load and report logical-time lag. Keep required gameplay inputs and deadlines explicit.
 
 ## 3. Communication mechanisms
 
@@ -75,6 +76,12 @@ Batch or aggregate messages only if needed timing, distribution, ordering and qu
 Select snapshots with compatible transform, geometry, boundary, topology, channel and inventory revisions. A reader may retain a coherent previous revision if its requirements allow stale data. Otherwise return a qualified result or defer. Providers can use immutable snapshots, versioned buffers, locks or other candidates; no one technique is finalized. Do not require a global barrier for every unrelated update.
 
 Connectivity is typed: adjacency, structural attachment, hydraulic flow, atmospheric exchange, thermal contact, optical transmission, acoustic transmission, electrical circuit, logistical routing, navigation and computational dependency are different relations. A sealed glass door blocks walking and bulk air, passes visible light, and transfers heat and attenuated sound. A paint change may affect optical transmission without modifying hydraulic or atmospheric connectivity. Edits invalidate only relevant derived relationships, with old data marked stale or unavailable until valid. Graphs may be shared, derived or evaluated on demand; the public semantics must remain separate.
+
+### Publishing descriptions
+
+Where a consumer can reconstruct the required result, consider publishing a transform with stable local geometry, a motion function, a transport batch, a reservoir inventory with its surface rule or an analytical gradient. Identify the source revision, frame, time interval, dependencies and reconstruction error. An incremental update needs a compatible base. If it is missing, recover a coherent snapshot or qualify the gap. Reconstructing a view cannot deliver cargo or commit a landing.
+
+GPU presentation and computation are optional. Keep profiles such as the standalone foundation usable without a GPU. Any authoritative GPU path must meet the same applicable consistency, persistence, reproducibility and verification obligations, including recovery of pending effects. Compare [publication through consumption](Verification_and_Benchmarking.md#supplemental-workloads) before choosing the execution device.
 
 ## 5. Coordinated world transaction
 
@@ -120,6 +127,18 @@ Separate geometry rebuild, connectivity, driving solution, transport, thermal ex
 | Coupled | Gas pressure/volume, thermal phase change, fire/oxygen feedback | Participating dependencies and solver contract. |
 
 A constant-speed item can use `x(t)=x0+v*(t-t0)` over the interval of validity. On congestion or changed speed, resolve current position and rebuild arrival schedules without changing order or duplicating items. For strongly coupled states, lagged sampling may be insufficient; use bounded substeps, coupling iterations or a specialized combined solver for the selected participants. The scheduler chooses valid execution, not one universal numerical method.
+
+### Conditional analytical advancement
+
+When a model is sufficient, a process can retain initial state and timestamp, evolution rule, valid interval, spatial or swept support, dependency revisions, error limits, scheduled transitions and wake or recalculation rules. Candidates include ballistic fragments, deposition, cooling, filling, battery discharge, sound arrival and industrial deliveries. Evaluating a permitted prediction is passive. Only authorized advancement can commit effects.
+
+Consider a falling fragment with a predicted landing. A new platform can intersect its path even though the original destination never changed.
+
+1. Track relevant changes across the swept support and interval, including geometry, moving contacts, gravity, airflow and boundaries. Local revisions, change notifications or scheduled checks may suffice.
+2. On a relevant change, account for evolution up to the change under the prior valid conditions. Resolve simultaneous events by the declared order. Invalidate the obsolete arrival and recompute from the valid state, refine locally or switch to stepping. Missing history requires a declared bound, deferral or explicit failure.
+3. Before settlement, verify the applicable dependencies and receiver, then commit once under §§3–5. Preserve pending ownership across unloading and retries. An expired prediction cannot establish a deposit.
+
+Prefer scoped invalidation where correct. Continuous interaction or uncertainty may make direct stepping cheaper or necessary. Compare both under changing conditions before adopting global dependency tracking or per-frame validation.
 
 ## 7. Selective advancement and budget hierarchy
 

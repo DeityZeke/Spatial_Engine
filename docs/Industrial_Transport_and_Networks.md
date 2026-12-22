@@ -1,6 +1,7 @@
 # Industrial Transport and Networks
 
-**Companion specification:** revision 0.1 · aligned with master v0.3  
+**Companion specification:** revision 0.2 · aligned with master v0.3
+
 **Status:** proposed design; not an implemented or validated specification.  
 **Scope:** Generalized pathways, physically occupied transport, routing, storage, power and manufacturing.
 
@@ -77,6 +78,8 @@ Aggregate: only if count, composition, order/timing and unique state obligations
 ```
 
 Visual interpolation is a derived observation; it does not consume or deliver items. Moving a conveyor domain does not rebuild unchanged local transport state. If the item leaves a moving network, ownership and spatial support transfer explicitly. A stable solved drive or rate does not imply stationary contents. Distant factories continue obligations analytically, by events or under periodic advancement as required; unloading cannot cancel in-transit items or committed deliveries.
+
+Apply [conditional advancement](Interaction_and_Simulation_Contracts.md#conditional-analytical-advancement) to scheduled deliveries, stable pipe flow and battery discharge where valid. A changed belt speed, port, valve, receiver reservation or electrical load can end the interval. Keep in-transit ownership and timing through any reschedule. A [parcel](Environmental_and_Resource_Systems.md#detached-material-and-particle-parcels) entering a hopper becomes a batch only for the accepted quantity. Publishing a batch description can save position updates if the consumer can reconstruct the required order and spacing.
 
 ## 6. Fictional compact/shrink transport
 

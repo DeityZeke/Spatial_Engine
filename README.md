@@ -2,20 +2,30 @@
 
 **Adaptive spatial information, simulation engine & emergent game world**  
 **Design baseline:** [Spatial_Engine_Design_v0.3.md](docs/Spatial_Engine_Design_v0.3.md) (canonical master, preserved unchanged)  
-**Documentation package:** companion revision 0.1, aligned with master v0.3  
+**Documentation package:** companion revision 0.2, aligned with master v0.3
+
 **Status:** proposed architecture and game design; no engine source, executed tests or benchmark results are included.
 
 > Realistic consequences, not necessarily realistic causes. Represent only what must be represented, and advance it at the cheapest fidelity that preserves the required information, interactions and consequences.
 
 ## 1. Project objective
 
-Spatial Engine provides independent spatial domains, adaptive property representations, discovery and evidence-aware queries, optional topology/resource/transport services, and a modular simulation runtime. Environmental, industrial, optical, acoustic and fictional systems can interact through explicit contracts, without requiring a universal voxel grid or mathematical solver. The reference game is a persistent reactive sandbox that demonstrates construction, survival, ecology, industry and optional magic.
+We are building a custom spatial information and simulation engine from scratch in **C and/or C++**. Independent spatial domains, adaptive properties and evidence-aware queries form the foundation. Optional topology, resources, transport and simulation services let environmental, industrial, optical, acoustic and fictional systems interact.
+
+Two [reference games](games/README.md) will use the same engine as consumers, test beds and showcases for a persistent reactive sandbox.
+
+- [Microvoxel](games/microvoxel/README.md) targets editable worlds with trillions of addressable cells at `2^-10 m = 0.9765625 mm`. Compact regions can describe many cells. Resident and active capacity must be measured separately.
+- [Traditional 3D](games/traditional_3d/README.md) uses conventional meshes, terrain and standard game assets directly. Mixed scenes should also work, including a moving mesh object interacting with editable voxel terrain.
+
+Both games own their gameplay and presentation. The spatial library should also work headlessly and in other hosts. See [development guidance](AGENTS.md) for project scope and open choices.
 
 ## 2. Repository structure
 
 ```text
 Spatial_Engine/
 ├── README.md
+├── AGENTS.md                        # development guidance
+├── PROJECT_MEMORY/                  # handoff notes
 ├── docs/
 │   ├── Spatial_Engine_Design_v0.3.md  # unchanged canonical master
 │   ├── Foundational_Principles.md
@@ -27,7 +37,11 @@ Spatial_Engine/
 │   ├── Reference_Game_Design.md
 │   ├── Verification_and_Benchmarking.md
 │   ├── Architecture_Decisions.md
+│   ├── research/                    # hypotheses and sources
 │   └── decisions/                   # future individual ADRs
+├── games/
+│   ├── microvoxel/
+│   └── traditional_3d/
 ├── src/                             # future implementation
 ├── tests/                           # future executable acceptance tests
 ├── benchmarks/                      # future workloads and results
@@ -49,6 +63,8 @@ Spatial_Engine/
 | [Reference Game Design](docs/Reference_Game_Design.md) | Intended player experiences, construction, survival, ecological agency, optional magic and demo scenarios | Designing application/game features |
 | [Verification and Benchmarking](docs/Verification_and_Benchmarking.md) | Acceptance catalog (64 scenarios), IDs, fixtures, benchmarks, evidence protocol and delivery gates | Before writing or evaluating code |
 | [Architecture Decisions](docs/Architecture_Decisions.md) | Open decision queue, alternatives, risks, ADR lifecycle and record template | Selecting or revisiting an implementation mechanism |
+| [Research questions](docs/research/README.md) | Candidate techniques, counterexamples and external inspiration | Designing a comparison |
+| [Project memory](PROJECT_MEMORY/README.md) | Current handoff and optional reference notes | Resuming work |
 
 The documents elaborate one independent design. Read the master for canonical intent; use the companion responsible for a specific question. The master is retained in its original versioned filename rather than duplicated under `Spatial_Engine_Design.md`. Companion revisions are independent of the master version. If a companion contradicts the master, treat the master as controlling and resolve the discrepancy deliberately. New algorithms, examples, interface shapes and workflow suggestions are proposals, not accepted implementation choices.
 
@@ -69,4 +85,4 @@ Some overlap is deliberate: the master remains a consolidated reference, and com
 
 Start with the smallest spatial-only experiment: checked dyadic coordinates, independent frames, exact uniform and explicit geometry providers, negative boundaries, evidence-aware queries, independent property storage and a credible brute-force reference. Use the master roadmap phases 0–1 and the acceptance IDs in the verification companion. Establish observation independence, coherent publication and required preservation before complex physics. Then add transactional resources and a small occupied-pipe/tank test; thermal/air/fire and industry follow as bounded vertical slices.
 
-No build command or dependency installation is provided because the language, host and storage implementation are undecided. The repository folders are documentation placeholders, not working code. All implementation choices in the decision queue remain open. The design does not require any other project.
+Use the [shared wall and opening scenario](docs/Reference_Game_Design.md#two-reference-games) to exercise both geometry paths early. No build command is available yet. The exact C/C++ split, toolchain, platform and provider designs remain open. This repository requires no other project.

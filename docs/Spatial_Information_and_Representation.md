@@ -1,6 +1,7 @@
 # Spatial Information and Representation
 
-**Companion specification:** revision 0.1 · aligned with master v0.3  
+**Companion specification:** revision 0.2 · aligned with master v0.3
+
 **Status:** proposed design; not an implemented or validated specification.  
 **Scope:** Provider model, authority, storage choices, independent properties, spatial composition, preservation and lifecycle.
 
@@ -43,13 +44,28 @@ Expose the semantics without mandating a particular class hierarchy, serializati
 
 These are candidate provider forms, not required separate implementations. The master requires a shared public contract and the ability to adapt, not universal support for every form inside one backend. A lake can have an authoritative 0D inventory, a capacity curve, a surface and derived pressure. A graph describes connections; it is not a second lake.
 
+### Geometry providers
+
+Uniform and adaptive voxels, triangle meshes, analytical primitives, constructive solid geometry, heightfields, signed distance fields, implicit or procedural shapes, point clouds, splines, paths, compounds, abstract volumes and surface or volumetric fields can coexist. Each provider declares the supported operations and limitations, authority, coverage, accuracy and [evidence](Spatial_Addressing_and_Query_Contracts.md#5-evidence-aware-results) for each service. Allow native discovery, traversal, intersection, indexing, aggregation and editing, including specialized fast paths and prepared batches.
+
+| Supplied geometry | What the provider might establish | What needs separate evidence |
+|---|---|---|
+| Open triangle surface | Ray crossing and surface material | A watertight solid, inside classification or tank capacity |
+| Heightfield | Terrain elevation over covered positions | Undercuts or overlapping caves |
+| Occupancy cells | Exact occupied support under grid rules | Item ownership or optical transmission |
+| Sampled points | Observed positions within tolerance | Empty space between samples |
+
+Prefer a direct query when economical. Reuse a valid derived view, prepare an index or bounded approximation, then materialize local detail only as the service requires. Retire views whose upkeep outweighs reuse under §7. Meshes can participate without voxelization and voxels without mesh extraction. Rendering, collision, environmental boundaries, thermal contact and navigation may each use different shapes. Record the source, owner, revision compatibility, allowable error and invalidation or handoff for each. A simplified draw mesh cannot decide that a room leaks.
+
 ## 3. Independent spatial domains and property layouts
 
-A transform change updates frame state and conservative external indexes, not unchanged local voxel data. A nested barrel may carry its own tank representation, material and thermal state through vehicle motion. World-space atmosphere and cabin atmosphere must not both own the same air mass. Parent transforms do not imply parent ownership or clocks. A leak publishes water into the stationary world; once transferred, it is no longer cargo.
+A transform change updates frame state and conservative external indexes while preserving unchanged local geometry. A nested barrel may carry its own tank representation, material and thermal state through vehicle motion. World-space atmosphere and cabin atmosphere must not both own the same air mass. Parent transforms do not imply parent ownership or clocks. A leak publishes water into the stationary world. Once transferred, it is no longer cargo.
 
 The same structure may retain one solid occupancy cuboid, one material descriptor, many thermal regions, a surface wetness field and sparse damage. A thermal update does not subdivide unchanged occupancy. When a phase change creates ice or a structural edit removes matter, the real dependency may require occupancy/topology changes; coordinate those under the interaction contract. Co-locating commonly sampled data in a prepared block is permitted without forcing their logical resolutions to become identical.
 
 For dyadic grids, independent axis levels `(lx,ly,lz)` yield `(2^lx,2^ly,2^lz)` metre cells. At the minimum target level -10, a metre contains 1024 cells along each axis; a cubic metre would contain 1,073,741,824 cells, requiring 4 GiB for one densely stored float32 channel. A 16 × 0.25 × 16 m uniform smoke layer instead needs one slab description or 4,096 cubic 0.25 m cells. Use native rectangular descriptions or an alternate provider as appropriate; an octree need not support all anisotropic partitions natively.
+
+At `2^-10 m = 0.9765625 mm`, an aligned 10 × 10 × 10 m cube spans `10,240³ = 1,073,741,824,000` possible cells. An empty region and a single uniform solid can each admit one description under suitable contracts, despite opposite occupancy. A local cut should require only the affected detail and dependent updates. Avoid materializing the rest of the cube. A separate identity, gradient or interaction at every site would change the workload fundamentally. Report [actual populations](Verification_and_Benchmarking.md#population-accounting) before claiming capacity.
 
 ## 4. Composable descriptions and overlaps
 

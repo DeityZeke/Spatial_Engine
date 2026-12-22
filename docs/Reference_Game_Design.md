@@ -1,6 +1,7 @@
 # Reference Game Design
 
-**Companion specification:** revision 0.1 · aligned with master v0.3  
+**Companion specification:** revision 0.2 · aligned with master v0.3
+
 **Status:** proposed design; not an implemented or validated specification.  
 **Scope:** Proposed sandbox experience, gameplay pillars, progression candidates, environmental agency and optional fictional mechanics.
 
@@ -13,6 +14,14 @@
 The reference game is an open-ended persistent sandbox in which players survive, build, engineer, explore and reshape a reactive world. It demonstrates the engine's capabilities, but its mechanics are not mandatory spatial-foundation dependencies. No title, art style, camera, progression tree, combat model, world size, narrative, multiplayer mode or platform is finalized. The game can be hosted in a voxel-like construction world, a destructible microvoxel world or conventional mesh/terrain presentation. Prototype both voxel and mesh geometry providers to demonstrate portability.
 
 The experience should reward reasoning about connected systems rather than memorizing one-off interactions. A door affects air, heat, smoke, light and sound. A lake is a resource, not only an image. A player can change the environment with an irrigation network or a fictional spell, and those consequences persist. Believable effects and controllable difficulty take precedence over scientific exactness.
+
+### Two reference games
+
+Use the [microvoxel](../games/microvoxel/README.md) and [traditional 3D](../games/traditional_3d/README.md) games as independent consumers, test beds and showcases for this sandbox design. Each can choose its own content, controls, presentation and capability subset. They share the spatial engine and comparable scenarios. A custom game runtime can integrate its own renderer, destruction, audio and physics through the [host boundary](Spatial_Engine_Design_v0.3.md#211-integration-boundary). Keep reusable services out of game-specific code and game rules out of the foundation.
+
+**Proposed first shared scene.** Face a wall with a square opening and a sliding shutter. Start closed, open it, then close it again. A player aiming through the centre should hit the shutter, see a target behind the opening, then hit the shutter again. Aim just inside the jamb to check a narrower gap. Retain the original closed view while editing. Run the same script headlessly before adding presentation.
+
+Build the wall from editable cells in one game and conventional assets with explicit query surfaces in the other. Then slide a mesh shutter across a voxel opening in the same world. Compare world-space hits, identity and revision under equivalent conditions using the [verification fixture](Verification_and_Benchmarking.md#shared-opening-fixture). Later, add a sealed pane and test air, light and sound separately where supported. The two games need no identical assets or rendering pipeline.
 
 ## 2. Gameplay pillars
 
@@ -54,7 +63,7 @@ Closed-world water accounting with atmospheric recycling is the intended referen
 | Early shelter | Build cabin, light fire, open/close window, place rain collector | Heat, smoke, light and sound change; exposed collector fills; shelter reduces wind | Geometry, thermal, combustion, aerosols, air, hydrology, propagation |
 | Hydraulic workshop | Construct irregular tank, connect occupied pipes, valve and lower reservoir | Correct water levels, head-driven transfer, retained pipe contents, leak/runoff | Capacity, pressure, transport, ledger |
 | Factory/smeltery | Supply ore, water/lava, energy; split/merge items and manufacture | Visible throughput, buffers, waste heat/exhaust, backpressure | Logistics, manufacturing, electrical, environment |
-| Mobile construction | Build vehicle with fuel/water tanks, cabin, machinery; move and rotate | Independent local grids, liquid surface follows gravity, external wind, persistent leaked water | Domains, transport, moving containers, atmosphere |
+| Mobile construction | Build vehicle with fuel/water tanks, cabin, machinery, then move and rotate | Independent local frames, liquid surface follows gravity, external wind, persistent leaked water | Domains, transport, moving containers, atmosphere |
 | Underwater base | Construct air chamber and moonpool, operate pump/compressor, breach hull | Gas/liquid pressure balance, flooding/venting, changed audibility and light | Mixed phases, pressure, topology, propagation |
 | Watershed engineering | Dam/divert stream, clear or plant trees, irrigate dry land | Flow, soil moisture, shade, local exposure and growth evolve | Weather, runoff, ecology, causal advancement |
 | Elemental interaction | Carry warm sword, fire ice arrow, cast fire wall/water ball | Shared thermal, phase, combustion and moisture effects where permitted | Influences, transactions, magic rules |

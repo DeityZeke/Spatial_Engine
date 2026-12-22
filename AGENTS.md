@@ -1,0 +1,19 @@
+# Working on Spatial Engine
+
+Read the [documentation map](README.md#3-documentation-map) and the relevant sections of the [canonical master v0.3](docs/Spatial_Engine_Design_v0.3.md) and its companions. [Project memory](PROJECT_MEMORY/README.md) holds resumable notes. Check the current files before relying on a handoff.
+
+## Development scope
+
+- Design a custom engine from first principles in C and/or C++. Choose the mix, standards and toolchain for the work at hand. Established libraries, algorithms, graphics APIs, physics and audio components are candidates where they demonstrably serve the architecture. No existing engine or sibling project is required.
+- Start each change with the selected capabilities, owners, supported operations, failure cases and guarantees. Keep both [games](games/README.md) as clients. Keep standalone mathematics, spatial services, optional modules and host integration separable.
+- Treat pseudocode as illustration. Choose data structures, memory layout, coordinate formats, concurrency, numerical methods and hardware acceleration by evidence. No prescribed tree, bricks, DAG, BVH, cuboid scheme, ECS, graphics API, execution device, universal backend or solver.
+- Test compact large worlds and demanding local activity separately. Include conventional geometry and mixed scenes when designing shared services. Avoid allocation or update loops proportional to all possible addresses.
+
+## Development cycle
+
+1. Pick a bounded service and applicable [acceptance IDs](docs/Verification_and_Benchmarking.md). Define an independent oracle, a credible simple baseline and the guarantees to compare.
+2. Implement incrementally. Check correctness and failure handling, then profile the complete workload. Prefer the simplest candidate meeting the service and scaling goals. Challenge proposals when measurements warrant it.
+3. Keep [hypotheses](docs/research/README.md), [run artifacts](benchmarks/results/README.md) and [decisions](docs/Architecture_Decisions.md) separate. Preserve IDs and history. Record untested assumptions and limitations.
+4. Update the companion that owns a changed contract and link related documents to it. Flag conflicts with the master for deliberate revision. Never silently weaken its guarantees.
+
+The optional sibling directory named `Spatial Engine` (space) is **read-only**. Do not run tools there that write files. Adapt useful snippets locally if appropriate, verify them here and keep builds, tests, assets and documentation independent of that checkout.

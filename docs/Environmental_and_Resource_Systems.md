@@ -1,6 +1,7 @@
 # Environmental and Resource Systems
 
-**Companion specification:** revision 0.1 · aligned with master v0.3  
+**Companion specification:** revision 0.2 · aligned with master v0.3
+
 **Status:** proposed design; not an implemented or validated specification.  
 **Scope:** Physical and environmental module responsibilities, resource conservation, fluids, light and spatial sound.
 
@@ -55,6 +56,14 @@ A container separately constrains physical and effective volume, mass, slots, pr
 | Pressure, temperature, light level, AI influence | Not independently conserved | Recompute from underlying state or source fields |
 
 Use mass for water across phases, joules for tracked energy, and count/identity for items. Show liquid-water-equivalent volume to players where useful. Pressure and temperature are derived physical states; do not inject arbitrary pressure or temperature into a global reserve. Thermal energy can be redistributed through an explicitly configured heat reserve or environmental sink. Low-cost light/acoustic models may use non-conserved proxy fields. External inputs and permitted fictional creation/removal are explicit accounting events.
+
+### Detached material and particle parcels
+
+When a wall fractures or a crop is harvested, coordinate the source edit and handoff to the moving owner under [interaction §5](Interaction_and_Simulation_Contracts.md#5-coordinated-world-transaction). A large fragment may retain local geometry in a moving domain or host rigid body. Smaller pieces may use lightweight transient records, individual particles, grouped parcels, analytical motion or an aggregate field. Avoid rewriting stationary geometry on every step or assigning a heavyweight domain to every grain. Keep moving material discoverable for its required interactions.
+
+A proposed parcel for compatible dust, rain, snow, smoke or granular matter carries mass, composition, support, representative position, velocity distribution, thermal energy or a temperature with its capacity model, expected deposition region and uncertainty as needed. Split before an interaction that needs finer detail. Apply [preservation contracts](Spatial_Information_and_Representation.md#5-preservation-contracts-and-transition-procedure) to identities, arrangement and behaviour. Preserve a unique object explicitly if a distribution would lose it. Refinement must never invent a replacement identity. Cosmetic particles rendered from a parcel have no inventory.
+
+On [scheduled arrival](Interaction_and_Simulation_Contracts.md#conditional-analytical-advancement), transfer accepted contents into a persistent deposit, inventory or [transport batch](Industrial_Transport_and_Networks.md#5-item-path-representation-and-adaptive-advancement). Retain any blocked remainder with an accountable owner. For example, if 12 kg detach and 9 kg settle while 3 kg remain airborne, collecting 4 kg from the deposit leaves 5 kg settled, 3 kg airborne and 4 kg in inventory. Audit each transition under §3, including applicable energy exchanges.
 
 ## 3. World Resource Ledger and reserve policy
 
