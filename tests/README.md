@@ -4,6 +4,7 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 
 | Target | Scope and controls |
 |---|---|
+| [checkpoint_tests](checkpoint.cpp) | F-12 and F-25 subsets. Check [interrupted publication and restart](#checkpoint-recovery), invalid inputs, derived geometry and continued thermal evolution. |
 | [transfer_tests](transfer.cpp) | Parts of F-14, F-21 and F-25. Verify [heated material transfer](#heated-material-transfer) against dense occupancy and force a failed join. |
 | [thermal_tests](thermal.cpp) | Parts of F-06, F-07, F-23 and S-04. Compare [independent heat storage](#independent-thermal-field) to a dense stencil, check movement and measure recovery. |
 | [foundation_tests](foundation.cpp) | F-01 to F-04, F-15, F-17, F-34 and S-11 subsets. Signed boundaries and rejections, one-cell cut from a 10 m cube, 729 small cuts against explicit cell membership, analytical heat and rain controls, and [opening](../docs/Verification_and_Benchmarking.md#shared-opening-fixture) with grid, triangle and mixed geometry. Verify hit identity, distances, a retained closed copy, negative translations and a gap before a known hit. |
@@ -46,6 +47,26 @@ The 16 m run spent 0.34 ms on source integration, 68.67 ms on transport includin
 Estimated live body storage began at 392 bytes and recovered to 9,096 bytes on each cycle including bounded journal history. Counts cover body and material data, region capacities and live journal records. Scratch counts staged region capacity and flux or grouping arrays. These estimates omit allocator overhead, reallocation peaks, transient journal copies, additional retained snapshots, geometry, GPU and process memory. Repeated counts check representation growth only. Allocator fragmentation remains unmeasured.
 
 In both [playable labs](../games/clearing/README.md#thermal-lab) the Vulkan tour checks heating, unchanged field storage during placement, cooling and return to a suspended clearing. The existing domain movement and drill/restore checks remain separate.
+
+## Checkpoint recovery
+
+Run `ctest --test-dir build-engine -R checkpoint -V`. The [driver](checkpoint.cmake) starts a writer, terminates subsequent writers with `_Exit(73)` after exclusive open, partial write, complete write, file sync and close, and committed replacement, then launches a fresh reader each time. Before replacement the reader must recover the intact solid. After replacement it must recover both owners. The pending path is never selected. These are real process exits on the test machine. They do not simulate failed storage hardware, torn filesystem metadata or loss of power.
+
+The [reference run](checkpoint.cpp) heats for 80 steps, cuts, moves and rotates the piece and applies 17 cooling steps. A new process loads that state and builds an independent uninterrupted control. Compare canonical bytes, generated primitives, each inventory and transformed queries at all region centres on load and after each of another 140 steps, rejoining at step 70. Observed **zero byte differences** for this build. Separate controls cover mixed materials, compaction, mesh and analytical providers, retired IDs, pending heat pulses and tick phase in both [game clients](clearing.cpp).
+
+Mutations cover unsupported schema and provider, truncation, checksum mismatch, lengths, participant count, duplicate ID, parent and revision mismatch, fragment reference, invalid capacity and altered coverage. The tests recompute the checksum for semantic failures and require the prior live bytes and snapshot pointer to survive rejection. Rebuild the renderer on every successful reload. Never use a pre-load journal cursor against a restored timeline.
+
+### Local checkpoint measurements
+
+Medians of three [Windows Release run means](../benchmarks/results/2026-12-22-checkpoint-grid.txt), 12 serial save/read/restore cycles per size and run. Each has three retained grid boxes and one piece. Save includes encoding, flush and replacement. Load includes reading, validation and reconstruction. The rebuild subset includes creating the assembly, deriving the partition, indexes and placement snapshots. Timings include warm filesystem caches. No claim about other storage devices.
+
+| Side | Logical sites | Regions | File bytes | Restored field bytes | Save ms | Load ms | Rebuild ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 8 m | 2³⁹ | 285 | 21,106 | 22,800 | 1.83 | 2.98 | 0.0123 |
+| 16 m | 2⁴² | 291 | 21,538 | 23,280 | 1.83 | 2.80 | 0.0126 |
+| 32 m | 2⁴⁵ | 297 | 21,970 | 23,760 | 1.84 | 2.90 | 0.0121 |
+
+The table uses a two-byte test payload. The playable 16 m lab used 21,569 bytes with its 33-byte control payload. In that case the input buffer plus newly staged region arrays account for 44,849 bytes during restore. These are partial storage counts excluding the old live assembly, scratch material and coverage arrays, transient reconstruction, indexes, allocator, driver and OS overhead. Repeated round trips retained identical serialized bytes.
 
 ## Heated material transfer
 

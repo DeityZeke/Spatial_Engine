@@ -4,6 +4,7 @@
 #include <memory>
 
 namespace preview {
+enum class Packing { standard, minimumPitch, adaptive };
 struct WindTrail {
     float centre[3], width;
     float normal[3], height;
@@ -39,7 +40,8 @@ class Vulkan {
     static constexpr int width = 1024, height = 576;
     explicit Vulkan(const char *shader);
     ~Vulkan();
-    size_t upload(const spatial::Scene &, const spatial::Scene *second = nullptr);
+    size_t upload(const spatial::Scene &, const spatial::Scene *second = nullptr,
+                  Packing = Packing::standard);
     void uploadField(std::span<const FieldCell>);
     // Replace an independently indexed part of the second placement.
     size_t uploadPart(const spatial::Scene &);

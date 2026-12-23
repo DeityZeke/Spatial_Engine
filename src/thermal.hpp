@@ -35,6 +35,7 @@ struct HeatBudget {
     }
 };
 class ThermalBody {
+    friend struct MaterialCheckpoint;
     friend struct SolidPart;
     friend class MaterialAssembly;
     DomainId id;
@@ -58,6 +59,7 @@ class ThermalBody {
     const auto &snapshot() const { return frames; }
     const Journal &journal() const { return log; }
     const HeatBudget &budget() const { return ledger; }
+    double referenceC() const { return reference; }
     size_t storageBytes() const;
     void place(std::shared_ptr<const Domains>);
     void refine(Box local, double spacing, ThermalWork *work = nullptr);

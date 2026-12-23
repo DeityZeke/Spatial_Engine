@@ -1,4 +1,5 @@
 #include "preview.hpp"
+#include "grid_encoding.hpp"
 #include <vulkan/vulkan.h>
 #include <cstring>
 #include <fstream>
@@ -91,6 +92,7 @@ void bake(std::vector<Node> &out, std::span<Primitive> p) {
 }
 } // namespace
 struct Vulkan::Device {
+    unsigned gridBits{};
     bool hasSecond = false;
     size_t fixedNodes = 0;
     bool hasPart = false;
@@ -272,7 +274,7 @@ Vulkan::Vulkan(const char *path) : device(std::make_unique<Device>()) {
     device->init(path);
 }
 Vulkan::~Vulkan() = default;
-size_t Vulkan::upload(const Scene &scene, const Scene *second) {
+size_t Vulkan::upload(const Scene &scene, const Scene *second, Packing packing) {
     if (scene.items.empty() || scene.items.size() > maxNodes / 2 ||
         (second && (second->items.empty() || second->items.size() > maxNodes / 2 - scene.items.size())))
         throw std::length_error("preview primitive limit");
@@ -287,11 +289,62 @@ size_t Vulkan::upload(const Scene &scene, const Scene *second) {
             p.push_back({std::visit([](auto &a) { return bounds(a); }, item.shape), &item});
         bake(nodes, p);
     }
-    std::memcpy(device->buffers[1].data, nodes.data(), nodes.size() * sizeof(Node));
+    size_t bytes = nodes.size() * sizeof(Node);
+    unsigned gridBits = 0;
+    if (packing != Packing::standard) {
+        std::vector<GridBox> bounds;
+        for (auto scenePtr : {&scene, second})
+            if (scenePtr)
+                for (auto &item : scenePtr->items) {
+                    auto g = std::get_if<GridBox>(&item.shape);
+                    if (!g)
+                        throw std::invalid_argument("packing requires a grid-only allocation");
+                    bounds.push_back(*g);
+                }
+        auto encoding = GridEncoding::choose(bounds, packing == Packing::adaptive);
+        if (!encoding)
+            throw std::range_error("grid extent exceeds allocation");
+        gridBits = encoding->bits;
+        std::vector<unsigned> words;
+        words.reserve(4 + nodes.size() * (gridBits == 8 ? 4 : 5));
+        for (auto cell : encoding->origin)
+            words.push_back(std::bit_cast<unsigned>(float(cell * pitch)));
+        words.push_back(std::bit_cast<unsigned>(float(encoding->stride * pitch)));
+        // The baseline BVH is baked with float bounds. Reject any input for
+        // which either baking or the shader's local reconstruction loses bits.
+        auto encode = [&](Vec p) {
+            auto value = encoding->encode(p);
+            for (int i = 0; i < 3; i++)
+                if (float(encoding->origin[i] * pitch) + float(value[i]) * float(encoding->stride * pitch) !=
+                    p[i])
+                    throw std::range_error("inexact local grid decode");
+            return value;
+        };
+        for (auto &g : bounds) {
+            encode(g.bounds().lo);
+            encode(g.bounds().hi);
+        }
+        for (auto &node : nodes) {
+            auto a = encode({node.low.x, node.low.y, node.low.z});
+            auto b = encode({node.high.x, node.high.y, node.high.z});
+            words.push_back(node.end);
+            words.push_back(node.color);
+            if (gridBits == 8) {
+                for (auto v : {a, b})
+                    words.push_back(v[0] | (v[1] << 8) | (v[2] << 16));
+            } else
+                for (int i = 0; i < 3; i++)
+                    words.push_back(a[i] | (b[i] << 16));
+        }
+        bytes = words.size() * sizeof(unsigned);
+        std::memcpy(device->buffers[1].data, words.data(), bytes);
+    } else
+        std::memcpy(device->buffers[1].data, nodes.data(), bytes);
+    device->gridBits = gridBits;
     device->hasSecond = second != nullptr;
     device->fixedNodes = nodes.size();
     device->hasPart = false;
-    return nodes.size() * sizeof(Node);
+    return bytes;
 }
 void Vulkan::uploadField(std::span<const FieldCell> cells) {
     static_assert(sizeof(FieldCell) == 32);
@@ -303,6 +356,8 @@ void Vulkan::uploadField(std::span<const FieldCell> cells) {
     std::memcpy(data + 16, cells.data(), cells.size_bytes());
 }
 size_t Vulkan::uploadPart(const Scene &scene) {
+    if (device->gridBits)
+        throw std::logic_error("packed grid requires whole allocation publication");
     auto &d = *device;
     if (!d.hasSecond || scene.items.size() > (maxNodes - d.fixedNodes + 1) / 2)
         throw std::length_error("preview part capacity");
@@ -329,6 +384,10 @@ std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> 
     if (clouds.size() > maxClouds)
         throw std::length_error("Too many preview clouds");
     view.cloudCount = static_cast<unsigned>(clouds.size());
+    if (d.gridBits && view.highlight < 2)
+        throw std::logic_error("packed preview is lab only");
+    if (view.highlight >= 2)
+        view.time = float(d.gridBits);
     if (trails.size() > maxTrails)
         throw std::length_error("Too many wind trails");
     view.trailCount = static_cast<unsigned>(trails.size());

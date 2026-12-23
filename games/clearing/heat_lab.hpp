@@ -1,6 +1,6 @@
 #pragma once
 #include "clearing.hpp"
-#include "transfer.hpp"
+#include "checkpoint.hpp"
 
 namespace clearing {
 struct HeatLab {
@@ -11,7 +11,10 @@ struct HeatLab {
     void toggleCut();
 
     Walker orbit{{}, -.74, -.52};
-    int pulse = 80, ticks = 0, mode = 0;
+    int pulse = 80, mode = 0;
+    std::uint64_t ticks = 0;
+    save::Bytes saveState() const;
+    static HeatLab restore(Style, std::span<const std::uint8_t>);
     bool paused = false, cooling = false, shifted = false, turned = false;
     double mergedSpread = 0;
     explicit HeatLab(Style);

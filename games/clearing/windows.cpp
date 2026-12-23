@@ -20,6 +20,34 @@ namespace {
 struct Game {
     explicit Game(Style provider) : style(provider) {}
     Style style;
+    const char *notice = "";
+    ULONGLONG until{};
+    void checkpoint(bool load) {
+        try {
+            auto overrideDir = _wgetenv(L"SPATIAL_SAVE_DIR");
+            auto local = _wgetenv(L"LOCALAPPDATA");
+            if (!overrideDir && !local)
+                throw std::runtime_error("no save directory");
+            auto dir = overrideDir ? std::filesystem::path(overrideDir)
+                                   : std::filesystem::path(local) / "SpatialEngine" / "Saves";
+            auto file = dir / (style == Style::grid ? "microvoxel.spmt" : "traditional_3d.spmt");
+            if (load) {
+                auto restored = HeatLab::restore(style, save::read(file));
+                lab = std::move(restored);
+                fieldUploaded = pieceUploaded = 0;
+                notice = "Lab restored";
+            } else {
+                auto data = lab->saveState();
+                std::filesystem::create_directories(dir);
+                save::publish(file, data);
+                notice = "Lab saved";
+            }
+        } catch (const std::exception &e) {
+            std::cerr << e.what() << std::endl;
+            notice = load ? "Load failed   /   Check save" : "Save failed";
+        }
+        until = GetTickCount64() + 3000;
+    }
     World world;
     Walker player;
     Breathing breathing;
@@ -44,6 +72,7 @@ struct Game {
     unsigned target() const { return player.target(frame); }
     void key(int k) {
         if (k == 'J' && !ridge) {
+            until = 0;
             if (lab) {
                 lab.reset();
                 dirty = true;
@@ -56,6 +85,10 @@ struct Game {
         if (lab) {
             auto &l = *lab;
             switch (k) {
+            case VK_F5:
+            case VK_F9:
+                checkpoint(k == VK_F9);
+                break;
             case 'F':
                 l.cooling = false;
                 l.pulse = l.pulse ? 0 : 80;
@@ -92,6 +125,7 @@ struct Game {
                 break;
             case 'R':
                 lab.emplace(style);
+                until = 0;
                 lab->pulse = 0;
                 fieldUploaded = 0;
                 break;
@@ -539,15 +573,17 @@ struct Display {
             label(26, 445, grey, "Geometry    %zu %s", l.material.solid().scene.items.size(),
                   g.style == Style::grid ? "box" : "triangles");
         label(26, 470, mint, "Energy residual    %.2g J", budget.residual());
-        if (l.mergedSpread > 0)
+        if (GetTickCount64() < g.until)
+            label(315, 470, gold, "%s", g.notice);
+        else if (l.mergedSpread > 0)
             label(315, 470, grey, "Merged at %.4f K spread", l.mergedSpread);
         label(26, 515, white,
               "X   %s      F   %s      C   %s      V   View      M   Move      Y   Rotate      Drag   Orbit",
               piece ? "Reattach" : "Cut corner", l.pulse ? "Stop heat" : "Heat 4 s",
               l.cooling ? "Insulate" : "Cool");
         label(26, 543, mint,
-              "P   %s          R   Cold reset          J   Back to woodland          H   Hide          Esc   "
-              "Exit",
+              "P   %s      F5   Save      F9   Load      R   Cold reset      J   Back to woodland      H   "
+              "Hide      Esc   Exit",
               l.paused ? "Resume" : "Pause");
     }
     void draw(Game &g, Vulkan &renderer) {
@@ -816,6 +852,61 @@ struct Display {
 };
 
 // Play the same inputs as the interactive host and capture the composed window surface.
+void benchmarkGrid(Game &g, Display &display, Vulkan &renderer) {
+    if (g.style != Style::grid)
+        throw std::invalid_argument("Use microvoxel for grid benchmark");
+    g.key('J');
+    g.show = false;
+    for (int i = 0; i < 240; i++)
+        g.tick();
+    g.key('P');
+    g.key('Y');
+    using Clock = std::chrono::steady_clock;
+    Scene columns;
+    for (int x = 0; x < 64; x++)
+        for (int z = 0; z < 64; z++) {
+            double a = x * .25 - 8, b = z * .25 - 8;
+            double height = 8. - .25 * ((x * 5 + z * 7) % 9);
+            gridBox(columns, {{a, -8, b}, {a + .25, height, b + .25}}, 1, 0xffffff);
+        }
+    for (int phase = 0; phase < 3; phase++) {
+        if (phase) {
+            g.key('X');
+            g.key('Y');
+        }
+        g.update(renderer);
+        auto &m = g.lab->material;
+        const Scene &primary = phase == 2 ? columns : m.solid().scene;
+        int repetitions = phase == 2 ? 30 : 2000;
+        std::vector<unsigned> baseline(width * height);
+        for (auto packing :
+             {preview::Packing::standard, preview::Packing::minimumPitch, preview::Packing::adaptive}) {
+            size_t bytes{};
+            auto publish = [&] {
+                bytes = renderer.upload(primary, m.piece() ? &m.piece()->scene : nullptr, packing);
+            };
+            publish();
+            for (int i = 0; i < 4; i++)
+                display.drawHeat(g, renderer);
+            if (packing == preview::Packing::standard)
+                std::memcpy(baseline.data(), display.data, baseline.size() * 4);
+            else if (std::memcmp(baseline.data(), display.data, baseline.size() * 4))
+                throw std::runtime_error("packed grid pixels differ");
+            auto start = Clock::now();
+            for (int i = 0; i < repetitions; i++)
+                publish();
+            auto ready = Clock::now();
+            for (int i = 0; i < 60; i++)
+                display.drawHeat(g, renderer);
+            auto done = Clock::now();
+            std::cout << "fixture " << phase << " encoding " << int(packing) << " bytes " << bytes
+                      << " publish us "
+                      << std::chrono::duration<double, std::micro>(ready - start).count() / repetitions
+                      << " frame ms " << std::chrono::duration<double, std::milli>(done - ready).count() / 60
+                      << std::endl;
+        }
+    }
+}
 void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::path &root) {
     std::filesystem::create_directories(root);
     auto check = [](bool ok, const char *message) {
@@ -1166,7 +1257,12 @@ int play(Style style, int argc, char **argv) {
         auto dir = std::filesystem::absolute(argv[0]).parent_path();
         Vulkan renderer((dir / "woodland.spv").string().c_str());
         Game g{style};
-        Display display(g, scripted);
+        bool benchmark = argc == 2 && std::string(argv[1]) == "--grid-bench";
+        Display display(g, scripted || benchmark);
+        if (benchmark) {
+            benchmarkGrid(g, display, renderer);
+            return 0;
+        }
         if (scripted) {
             tour(g, display, renderer, argv[2]);
             return 0;

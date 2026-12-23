@@ -1,4 +1,5 @@
 #include "changes.hpp"
+#include "grid_encoding.hpp"
 #include <iostream>
 #include <chrono>
 using namespace spatial;
@@ -129,6 +130,18 @@ void drill() {
 }
 } // namespace
 int main() {
+    for (int power = 8; power <= 16; power++) {
+        Cell width = Cell(1) << power;
+        std::array boxes{GridBox{{-5, -7, -9}, {width - 5, width - 7, width - 9}}};
+        auto format = preview::GridEncoding::choose(boxes, false);
+        CHECK(bool(format) == (power < 16));
+        if (format) {
+            CHECK(format->bits == 16 && format->encode(boxes[0].bounds().hi)[2] == unsigned(width));
+        }
+        auto coarse = preview::GridEncoding::choose(boxes, true);
+        CHECK(coarse && coarse->bits == 8 &&
+              coarse->encode(boxes[0].bounds().hi)[0] * coarse->stride == width);
+    }
     history();
     drill();
 }

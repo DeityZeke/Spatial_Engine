@@ -247,6 +247,38 @@ vec3 fieldColor(vec3 p,vec3 n,float scale){
     }
     return vec3(1,0,1);
 }
+// Alternative view of the same read-only allocation for --grid-bench.
+layout(std430,binding=1) readonly buffer GridIndex {uint words[];};
+Hit labTrace(vec3 o,vec3 d,float farT,bool second){
+    if(time==0.)return traceLocal(o,d,farT,false,false,second?nodes[0].end:0u);
+    uint stride=time==8.?4u:5u;
+    uint root=second?words[4]:0u;
+    uint count=words[4u+stride*root];
+    vec3 origin=uintBitsToFloat(uvec3(words[0],words[1],words[2]));
+    float pitch=uintBitsToFloat(words[3]);
+    vec3 inv=1./mix(d,vec3(1e-8),lessThan(abs(d),vec3(1e-8)));
+    Hit h=Hit(farT,vec3(0),0u,second);
+    for(uint i=root;i<count;){
+        uint j=4u+stride*i;
+        uint escape=words[j];
+        uvec3 a,b;
+        if(stride==4u){
+            a=(uvec3(words[j+2])>>uvec3(0,8,16))&255u;
+            b=(uvec3(words[j+3])>>uvec3(0,8,16))&255u;
+        }else{
+            uvec3 pair=uvec3(words[j+2],words[j+3],words[j+4]);
+            a=pair&65535u;
+            b=pair>>16u;
+        }
+        vec3 lo=(origin+vec3(a)*pitch-o)*inv,hi=(origin+vec3(b)*pitch-o)*inv;
+        vec3 near=min(lo,hi);
+        float low=top(near),high=bottom(max(lo,hi));
+        if(high<max(low,.0001)||low>=h.t){i=escape;continue;}
+        if(escape==++i && low>=.0001)
+            h=Hit(low,-sign(d)*vec3(equal(near,vec3(low))),words[j+1],second);
+    }
+    return h;
+}
 vec3 heatLab(vec2 px){
     bool labels=daylight>0.;
     bool split=basis.z>0.;
@@ -279,11 +311,11 @@ vec3 heatLab(vec2 px){
     }
     vec3 o=focus-48.*forward+(right*uv.x-cross(forward,right)*uv.y)/zoom;
     vec3 ro=localPoint(o),rd=localVector(forward);
-    Hit h=traceLocal(ro,rd,96.,false,false,0u);
+    Hit h=labTrace(ro,rd,96.,false);
     if(split){
         mat3 inv=mat3(lamp.x,0,-lamp.z, 0,1,0, lamp.z,0,lamp.x);
         vec3 a=inv*(o-fire),b=inv*forward;
-        Hit piece=traceLocal(a,b,h.t,false,false,nodes[0].end);
+        Hit piece=labTrace(a,b,h.t,true);
         if(piece.t<h.t){
             h=piece;
             ro=a;

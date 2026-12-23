@@ -1,6 +1,7 @@
 #include "clearing.hpp"
 #include <chrono>
 #include <iostream>
+#include "heat_lab.hpp"
 using namespace clearing;
 #define CHECK(expr)                                                                                          \
     do {                                                                                                     \
@@ -815,6 +816,32 @@ void localEdits(Style style) {
               << total.index << " total " << local << " full " << full << " ms\n";
 }
 int main() {
+    for (auto style : {Style::grid, Style::mesh}) {
+        HeatLab lab(style);
+        for (int i = 0; i < 101; i++)
+            lab.tick();
+        auto restored = HeatLab::restore(style, lab.saveState());
+        for (auto p : {&lab, &restored}) {
+            for (int i = 0; i < 139; i++)
+                p->tick();
+            p->move(true, true);
+            p->toggleCut();
+            p->move(true, true);
+            p->cooling = true;
+            for (int i = 0; i < 26; i++)
+                p->tick();
+        }
+        CHECK(lab.saveState() == restored.saveState());
+        restored = HeatLab::restore(style, lab.saveState());
+        for (auto p : {&lab, &restored}) {
+            for (int i = 0; i < 190; i++)
+                p->tick();
+            p->toggleCut();
+            for (int i = 0; i < 20; i++)
+                p->tick();
+        }
+        CHECK(lab.saveState() == restored.saveState());
+    }
     auto grid = purge(Style::grid), mesh = purge(Style::mesh);
     for (int i = 0; i <= 4; ++i)
         CHECK(std::abs(grid[i] - mesh[i]) < .005);

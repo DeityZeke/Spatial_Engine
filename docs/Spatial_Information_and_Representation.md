@@ -134,6 +134,8 @@ on_unsupported_operation: prepare_or_defer
 
 ## 6. Detail obligations and persistence
 
+The [material checkpoint](../src/README.md#material-checkpoints) retains the current thermal support and ordering, even where the geometry has been recombined. Its authoritative values remain independent of [experimental GPU encoding](research/GPU_Rendering.md). A reload reconstructs display data from the retained descriptions.
+
 Unresolved details may be generated consistently with already-defined facts, seeds and aggregate quantities. Established facts (hidden sword, contaminated well, damage, ownership, scheduled deliveries) must survive. Disposable cosmetic detail and reconstructible indexes may be discarded under policy. Generating fine inventory from an existing aggregate is allocation, not additional production. Generator version changes do not authorize overwriting established state.
 
 Persist authoritative representations or sufficient reconstruction records, their identities, schemas, dependencies and outstanding commitments; do not require persistence of every derived cache. Loading may reconstruct a read-only description without changing physical evolution. An unloaded region can retain compact authoritative summaries and scheduled commitments. Save/load and cross-owner publication requirements are in [Interaction contracts](Interaction_and_Simulation_Contracts.md).

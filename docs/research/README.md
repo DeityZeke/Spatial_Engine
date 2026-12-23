@@ -1,6 +1,6 @@
 # Research questions
 
-These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). No technique below has been selected or measured in this repository.
+These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
 ## What would justify each technique?
 
@@ -16,6 +16,8 @@ These are unverified hypotheses. The [principles](../Foundational_Principles.md)
 | Which state should cross the publication boundary? | [Descriptions](../Interaction_and_Simulation_Contracts.md#publishing-descriptions), deltas or full updates. Test optional GPU reconstruction for presentation. | Many consumers repeat expensive work, miss a base revision or wait on synchronization. Include both producer and consumer costs and compare against direct publication. |
 
 ## External inspiration
+
+[GPU rendering and grid encoding](GPU_Rendering.md) collects PlanetSmith, Vercidium, Vulkan, meshlet and allocation references, the local packed-bound experiment and follow-up workloads.
 
 [Lithium Voxel Engine](Lithium.md) is an optional source and mathematics reference. The review maps a pinned revision to candidate tests for storage, simulation, rendering and persistence. Follow the [reuse guidance](../../AGENTS.md#external-implementation-reuse) for any adaptation.
 

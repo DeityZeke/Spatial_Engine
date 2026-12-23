@@ -54,6 +54,24 @@ The standalone [partition operation](partition.cpp) accepts authored, disjoint f
 
 The [lab](../games/clearing/README.md#cut-and-return-a-hot-piece) and [independent checks](../tests/README.md#heated-material-transfer) cover a prescribed cut. The implementation rebuilds both small geometry indexes on structural edits. It does not solve arbitrary fracture or connectivity, collision during transit, general fragment merging, durable transactions, deletion with outstanding inventory, or phase change.
 
+## Material checkpoints
+
+[MaterialCheckpoint](checkpoint.hpp) captures an assembly by value at a completed operation or tick boundary, a caller-defined tick counter and a bounded application payload. Encode off that snapshot. [Decode](checkpoint.cpp) returns a new value. Validate the application payload and provider before replacing the live object. Treat a successful load as a new observation history, drop old cursors and republish all derived views even if revision numbers match. There is no outstanding material transaction at a supported save point.
+
+The v1 layout is little-endian with unsigned counts and IEEE binary64 physical values. Lengths are bytes. It is intentionally specific to this solver and transfer model.
+
+| Section | Contract |
+|---|---|
+| Header | SPMT magic, version, SI units with binary grid exponent 10, total size, 32-bit FNV-1a payload checksum, geometry provider (1 grid, 2 triangulated, 3 analytical). The checksum covers the provider onward and detects accidental damage only. |
+| Assembly | Ticks, common domain revision, root ID and ID high-water mark, material and owner counts, reference °C and optional local cut box. One or two independent world children. Other parents are rejected. |
+| Materials | Original source indices, explicit filled supports in metres, density, specific heat, conductivity and initial temperature. Deterministic slab order reconstructs current fragment ownership from the cut. |
+| Owners | Length, ID, parent, matching placement revision, journal head, local field revision, rigid basis and origin, signed ledger, fragment and region counts. Each 72-byte region contains a fragment index, activity, support, capacity and joules. The saved ordered regions replace construction defaults. |
+| Application | Length and up to 64 KiB of host data. [HeatLab](../games/clearing/heat_lab.cpp) v1 uses 60 Hz ticks, including phase within a three-tick thermal step, remaining pulse steps, bath, pause, placement controls, view mode, orbit and merge readout. |
+
+Bounds, placement compatibility, disjoint region coverage, capacities, exact ordered energy sums, ledger balance and opposite transfer commitments are checked before publication. Geometry indexes, collision structures and GPU buffers are reconstructed. Bounded change history is discarded. IDs advance from the saved high-water mark on this branch. Loading an older slot rolls back that branch and does not reserve IDs across unrelated timelines.
+
+[File publication](save_file.cpp) limits the slot to 1 MiB. The single writer flushes a same-directory pending file and publishes by replacement. Windows uses `_commit` and `MoveFileExW` with replacement and write-through. The POSIX path uses file sync, rename and directory sync. Only the committed name is read. The [interruption tests](../tests/README.md#checkpoint-recovery) cover local Windows process exits. Power failure, concurrent writers, network or sync filesystems, cross-platform repeatability and version migration remain unverified.
+
 ## Passage measurements and air exchange
 
 `Scene::passages` returns disjoint clear boxes across a supplied panel. It merges clear tiles into runs and joins adjacent runs with identical spans. A nonrectangular opening may yield several rectangles. An empty list means no through path. Missing coverage returns no list. The clearing scans four wall panels this way and uses `opening` for the flue.

@@ -1,0 +1,195 @@
+#include "checkpoint.hpp"
+#include <chrono>
+#include <cstdlib>
+#include <iostream>
+using namespace spatial;
+namespace {
+using namespace spatial::save;
+using Clock = std::chrono::steady_clock;
+constexpr auto path = "checkpoint-test.spmt";
+constexpr Box corner{{7, 7, -8}, {8, 8, -7}}, chip{{7.125, 7.125, -8}, {8, 8, -7.125}};
+void check(bool ok) {
+    if (!ok)
+        throw std::runtime_error("checkpoint comparison");
+}
+MaterialCheckpoint hot(double side = 16, SolidGeometry geometry = SolidGeometry::grid) {
+    Box b{{8 - side, 8 - side, -8}, {8, 8, side - 8}};
+    MaterialAssembly m(geometry, 641, Rigid::rotation({1, 2, 3}, .4, {.317, -2, 9}), {{b, 1, 1000, 30, 20}},
+                       20);
+    for (int i = 0; i < 80; i++)
+        m.advance(641, {.05, 30000, corner, .25});
+    return {std::move(m), 240, {1, 0}};
+}
+void split(MaterialCheckpoint &s) {
+    s.material.cut(chip, 655);
+    s.material.place(655, Rigid::rotation({2, 4, 3}, .9, {37.128, 7, -1}));
+    for (int i = 0; i < 17; i++) {
+        s.material.advance(641, {.05});
+        s.material.advance(655, {.05, 0, {}, 0, 1, 20});
+    }
+    s.ticks += 52;
+    s.application = {1, 1};
+}
+void same(const MaterialCheckpoint &a, const MaterialCheckpoint &b) {
+    check(a.encode() == b.encode());
+    auto compare = [](const SolidPart &x, const SolidPart &y) {
+        auto i = x.inventory(), j = y.inventory();
+        check(i.volume == j.volume && i.mass == j.mass && i.capacity == j.capacity && i.energy == j.energy);
+        check(x.scene.items == y.scene.items);
+        for (auto &cell : x.body.field().regions) {
+            auto p = (cell.support.lo + cell.support.hi) * .5;
+            auto r = y.body.worldSample(x.body.pose().point(p));
+            check(r && r->support == cell.support && r->value.joules == cell.value.joules);
+        }
+    };
+    compare(a.material.solid(), b.material.solid());
+    if (a.material.piece())
+        compare(*a.material.piece(), *b.material.piece());
+}
+int stop;
+void interrupt(Boundary b) {
+    if (int(b) == stop)
+        std::_Exit(73);
+}
+void failures(MaterialCheckpoint live) {
+    auto bytes = live.encode();
+    auto retained = live.material.solid().body.snapshot();
+    auto reject = [&](const Bytes &bad) {
+        bool rejected = false;
+        try {
+            live = MaterialCheckpoint::decode(bad);
+        } catch (const std::exception &) {
+            rejected = true;
+        }
+        check(rejected && live.encode() == bytes && live.material.solid().body.snapshot() == retained);
+    };
+    auto bad = bytes;
+    bad.pop_back();
+    reject(bad);
+    bad = bytes;
+    bad.back() ^= 1;
+    reject(bad);
+    // Recompute the checksum so these hit structural and semantic validation.
+    auto change = [&](size_t offset, std::uint32_t v) {
+        bad = bytes;
+        auto put = [&](size_t n, std::uint32_t value) {
+            for (int i = 0; i < 4; i++)
+                bad.at(n + i) = std::uint8_t(value >> (8 * i));
+        };
+        put(offset, v);
+        std::uint32_t h = 2166136261u;
+        for (size_t i = 20; i < bad.size(); i++)
+            h = (h ^ bad[i]) * 16777619u;
+        put(16, h);
+        reject(bad);
+    };
+    constexpr size_t first = 72 + 48 + 84;
+    auto second = first + 188 + 72 * live.material.solid().body.field().regions.size();
+    change(4, 98);
+    change(20, 0);
+    change(60, 1);
+    change(48, 641);
+    change(first, 8);
+    change(second + 4, 641);
+    change(second + 12, 1);
+    change(second + 20, 1234);
+    change(first + 184, 65536);
+    change(first + 188, 65536);
+    change(first + 188 + 56 + 4, 0x7ff00000);
+    change(first + 188 + 8, 1);
+}
+void measure(double side) {
+    auto c = hot(side);
+    split(c);
+    double saveMs = 0, loadMs = 0, rebuild = 0;
+    RestoreWork work;
+    auto original = c.encode();
+    for (int i = 0; i < 12; i++) {
+        auto start = Clock::now();
+        auto bytes = c.encode();
+        publish(path, bytes);
+        auto middle = Clock::now();
+        auto payload = read(path);
+        auto restored = MaterialCheckpoint::decode(payload, &work);
+        auto end = Clock::now();
+        saveMs += std::chrono::duration<double, std::milli>(middle - start).count();
+        loadMs += std::chrono::duration<double, std::milli>(end - middle).count();
+        rebuild += work.rebuildMs;
+        check(restored.encode() == original);
+        c = std::move(restored);
+    }
+    std::cout << side << " m, "
+              << c.material.solid().body.field().regions.size() +
+                     c.material.piece()->body.field().regions.size()
+              << " regions, bytes " << original.size() << " field staging " << work.fieldBytes << " mean ms "
+              << saveMs / 12 << " / " << loadMs / 12 << " rebuild " << rebuild / 12 << std::endl;
+}
+} // namespace
+int main(int argc, char **argv) {
+    check(argc == 2);
+    std::string mode = argv[1];
+    auto expected = hot();
+    if (mode == "write") {
+        publish(path, expected.encode());
+        return 0;
+    }
+    if (mode == "old") {
+        same(expected, MaterialCheckpoint::decode(read(path)));
+        return 0;
+    }
+    split(expected);
+    if (mode.size() == 1) {
+        stop = mode[0] - '0';
+        publish(path, expected.encode(), interrupt);
+        return 1;
+    }
+    auto loaded = MaterialCheckpoint::decode(read(path));
+    same(expected, loaded);
+    if (mode == "new")
+        return 0;
+    failures(loaded);
+    for (int i = 0; i < 140; i++) {
+        for (auto s : {&expected, &loaded}) {
+            if (i == 70) {
+                s->material.reattach();
+                s->application = {1, 0};
+            }
+            s->material.advance(641, {.05});
+            if (s->application[1])
+                s->material.advance(655, {.05, 0, {}, 0, 1, 20});
+            s->ticks += 3;
+        }
+        same(expected, loaded);
+    }
+    auto joined = MaterialCheckpoint::decode(loaded.encode());
+    check(joined.material.highWater() == 655);
+    bool stale = false;
+    try {
+        joined.material.cut(chip, 655);
+    } catch (const std::exception &) {
+        stale = true;
+    }
+    check(stale);
+    joined.material.cut(chip, 656);
+    MaterialCheckpoint mixed{
+        MaterialAssembly(SolidGeometry::mesh, 2, {},
+                         {{{{-1, 0, 0}, {0, 1, 1}}, 2, 10, 0, 40}, {{{0, 0, 0}, {1, 1, 1}}, 3, 15, 0, 10}},
+                         20),
+        0,
+        {}};
+    mixed.material.cut({{-.25, 0, 0}, {.5, 1, 1}}, 4);
+    mixed.material.advance(4, {.05, 5, {{-.25, 0, 0}, {.5, 1, 1}}, .125});
+    same(mixed, MaterialCheckpoint::decode(mixed.encode()));
+    mixed.material.compact(4, .1);
+    same(mixed, MaterialCheckpoint::decode(mixed.encode()));
+    mixed.material.reattach();
+    same(mixed, MaterialCheckpoint::decode(mixed.encode()));
+    for (auto kind : {SolidGeometry::mesh, SolidGeometry::boxes}) {
+        auto c = hot(16, kind);
+        split(c);
+        same(c, MaterialCheckpoint::decode(c.encode()));
+    }
+    for (double side : {8, 16, 32})
+        measure(side);
+    std::filesystem::remove(path);
+}

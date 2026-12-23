@@ -1,0 +1,18 @@
+# Every command starts a new OS process. Exit 73 means the writer stopped
+# without running destructors at the selected publication boundary.
+function(run mode expected)
+    execute_process(COMMAND "${TEST}" "${mode}" RESULT_VARIABLE rc)
+    if(NOT "${rc}" STREQUAL "${expected}")
+        message(FATAL_ERROR "${mode} exited ${rc}")
+    endif()
+endfunction()
+run(write 0)
+foreach(step RANGE 0 4)
+    run(${step} 73)
+    if(step LESS 4)
+        run(old 0)
+    else()
+        run(new 0)
+    endif()
+endforeach()
+run(resume 0)

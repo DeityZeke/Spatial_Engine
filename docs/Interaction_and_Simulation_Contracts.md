@@ -119,6 +119,10 @@ An aborted operation releases or explicitly retains reservations per policy. An 
 
 Persistence must recover the previous coherent state or fully committed new state, never a mixture. Include durable transaction and event positions, pending buffers, identifiers, schemas and applicable revisions. Test interruptions at every chosen commit boundary. Old readers must remain coherent through rebuild and retirement.
 
+### Material checkpoint boundary
+
+The [thermal checkpoint](../src/README.md#material-checkpoints) captures a completed assembly operation and the lab's pending forcing together. Both bodies share one placement revision. Their fields can have distinct revisions. Publication replaces one slot after preparation. Recovery ignores pending files, validates participants and reconstructs derived views before further use. The [process interruption checks](../tests/README.md#checkpoint-recovery) exercise a bounded subset of F-12. General in-flight transactions still need durable operation identities and recovery rules.
+
 ## 6. Process advancement and coupling
 
 Separate geometry rebuild, connectivity, driving solution, transport, thermal exchange, transformation, publication, observation preparation and presentation activity. A reservoir receiving and releasing 100 L/s can retain constant level while contaminants and energy move. Reuse the stable pressure solution if valid, but still advance its contents. A resting isolated tank with no sources, exchanges or due events can potentially sleep.

@@ -1,0 +1,57 @@
+Local Windows Release run on 2026-12-22
+Base 6a2f68e plus the checkpoint and grid benchmark changes in this working tree.
+Three consecutive deterministic fixture runs. No random seed or background load control.
+Each run executed ctest --test-dir build-engine -R checkpoint -V (measurement lines only)
+then build\microvoxel.exe --grid-bench. Exit codes were zero throughout.
+Fixture 0 is intact, 1 detached, 2 columns. Encodings 0 standard, 1 minimum pitch, 2 adaptive.
+See tests/README.md and docs/research/GPU_Rendering.md for methodology and scope.
+
+AMD64 Family 25 Model 97 Stepping 2, AuthenticAMD
+10.0.19045.0
+clang version 23.1.8 (https://github.com/llvm/llvm-project.git 8bd1f7f0e77138b8a5a310dd1d74e74510aa32a3)
+Target: x86_64-w64-windows-gnu
+NVIDIA GeForce RTX 4070 Ti SUPER, 621.24
+
+CMAKE_BUILD_TYPE:STRING=Release
+Run 1
+7: 8 m, 285 regions, bytes 21106 field staging 22800 mean ms 2.07597 / 2.98029 rebuild 0.0126333
+7: 16 m, 291 regions, bytes 21538 field staging 23280 mean ms 1.81668 / 2.93332 rebuild 0.0128667
+7: 32 m, 297 regions, bytes 21970 field staging 23760 mean ms 1.83897 / 2.83812 rebuild 0.0123833
+Vulkan: NVIDIA GeForce RTX 4070 Ti SUPER
+fixture 0 encoding 0 bytes 80 publish us 0.20795 frame ms 0.588275
+fixture 0 encoding 1 bytes 36 publish us 0.49945 frame ms 0.5609
+fixture 0 encoding 2 bytes 32 publish us 0.40345 frame ms 0.629578
+fixture 1 encoding 0 bytes 480 publish us 0.5789 frame ms 0.670113
+fixture 1 encoding 1 bytes 136 publish us 1.2267 frame ms 0.592942
+fixture 1 encoding 2 bytes 112 publish us 1.23065 frame ms 0.553243
+fixture 2 encoding 0 bytes 655280 publish us 800.953 frame ms 1.79781
+fixture 2 encoding 1 bytes 163836 publish us 1348.21 frame ms 1.77694
+fixture 2 encoding 2 bytes 131072 publish us 1370.95 frame ms 1.92744
+Run 2
+7: 8 m, 285 regions, bytes 21106 field staging 22800 mean ms 1.83218 / 3.13893 rebuild 0.0122833
+7: 16 m, 291 regions, bytes 21538 field staging 23280 mean ms 1.82562 / 2.77788 rebuild 0.0120083
+7: 32 m, 297 regions, bytes 21970 field staging 23760 mean ms 1.83862 / 2.89889 rebuild 0.0114917
+Vulkan: NVIDIA GeForce RTX 4070 Ti SUPER
+fixture 0 encoding 0 bytes 80 publish us 0.1977 frame ms 0.571163
+fixture 0 encoding 1 bytes 36 publish us 0.4892 frame ms 0.573418
+fixture 0 encoding 2 bytes 32 publish us 0.37965 frame ms 0.572225
+fixture 1 encoding 0 bytes 480 publish us 0.659 frame ms 0.584472
+fixture 1 encoding 1 bytes 136 publish us 1.2162 frame ms 0.631418
+fixture 1 encoding 2 bytes 112 publish us 1.21175 frame ms 0.598842
+fixture 2 encoding 0 bytes 655280 publish us 713.87 frame ms 2.24474
+fixture 2 encoding 1 bytes 163836 publish us 1378.33 frame ms 1.72656
+fixture 2 encoding 2 bytes 131072 publish us 1371.68 frame ms 1.69744
+Run 3
+7: 8 m, 285 regions, bytes 21106 field staging 22800 mean ms 1.80122 / 2.93068 rebuild 0.0121583
+7: 16 m, 291 regions, bytes 21538 field staging 23280 mean ms 1.88483 / 2.80392 rebuild 0.012575
+7: 32 m, 297 regions, bytes 21970 field staging 23760 mean ms 1.8027 / 2.91509 rebuild 0.0120833
+Vulkan: NVIDIA GeForce RTX 4070 Ti SUPER
+fixture 0 encoding 0 bytes 80 publish us 0.1978 frame ms 0.635497
+fixture 0 encoding 1 bytes 36 publish us 0.4819 frame ms 0.624165
+fixture 0 encoding 2 bytes 32 publish us 0.37425 frame ms 0.526998
+fixture 1 encoding 0 bytes 480 publish us 0.6607 frame ms 0.57113
+fixture 1 encoding 1 bytes 136 publish us 1.28285 frame ms 0.54607
+fixture 1 encoding 2 bytes 112 publish us 1.9562 frame ms 0.583803
+fixture 2 encoding 0 bytes 655280 publish us 716.46 frame ms 1.77756
+fixture 2 encoding 1 bytes 163836 publish us 1360.67 frame ms 1.82578
+fixture 2 encoding 2 bytes 131072 publish us 1364.19 frame ms 1.88089

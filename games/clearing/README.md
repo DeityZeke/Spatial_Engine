@@ -180,6 +180,15 @@ Each game supplies [the same material and forcing](heat_lab.cpp). The grid uses 
 
 The [transfer service](../../src/README.md#material-transfer) preserves the current state of both parts. The displayed mass uses the experiment's synthetic density of 1 kg/m³. The bath acts throughout the selected material, independent of exposed area. Motion and reattachment are controlled by the host. Only one corner can be detached at a time.
 
+### Save and resume
+
+1. Open **J**, wait for heat to build, press **X** to cut and use **M** and **Y** to move and turn the piece. Start cooling with **C**.
+2. Press **F5**. Check for “Lab saved” next to the energy residual. This replaces the previous save in this game's single lab slot. **P** before saving makes it easier to compare temperatures at the same instant.
+3. Exit with **Esc**, relaunch the same game and press **J**, then **F9**. Check for “Lab restored”. A running save continues immediately. A paused save waits for **P**. Time away adds no heat or cooling.
+4. Press **X** again to reattach. The piece keeps its current heat. **R** resets the live experiment and leaves the file alone. A missing or incompatible save leaves the running lab intact.
+
+Slots live in `%LOCALAPPDATA%\SpatialEngine\Saves` as `microvoxel.spmt` and `traditional_3d.spmt`. Set `SPATIAL_SAVE_DIR` to a separate directory for isolated tests. Use one writer per slot. A sibling `.pending` file belongs to the writer and is never a load candidate. The [format](../../src/README.md#material-checkpoints) preserves the experiment, controls, orbit and timing. It excludes woodland state, window preferences and other games.
+
 ## Scope
 
 The [scene](scene.cpp) scans four defined wall panels up to 2.4 m high through the [shared engine](../../src/README.md). A clear ray must pass through the full wall depth. The window pane blocks air even though it transmits light. Named regions identify the door, window and intake. Up to four additional clear rectangles receive flow bands automatically. Removing boards only changes geometry. The chimney has its own vertical search channel, physical damper and authored outlet elevation. Arbitrary buildings, roof holes and player-sized breaches need further work.
@@ -188,7 +197,7 @@ The [clearing](clearing.cpp) configures the [environment module](../../src/READM
 
 Balanced air volume can carry different amounts of smoke and oxygen in and out. At full power, 0.24 m³/s outward flue flow captures all new hearth smoke. Required flow scales with power. Weaker draft lets the balance spill into the upper layer. Smoke already in the room still needs ventilation. The walking scene has one cabin. The ridge trial and a separate [headless comparison](../../tests/README.md#smoke-re-entry) connect two cabins outdoors. Exterior oxygen stays at 20.9% even inside smoke parcels. Finite fuel, player oxygen consumption, local eddies, breathing injury, fire spread, tree shelter and downstream water flow remain open.
 
-Rain is a prescribed external supply at 1 mm/s for demonstration. A 0.125 m² collector receives 0.125 L/s and fills its 12 L capacity in 96 simulation seconds. Overflow accumulates separately. The water surface is a visual fill indicator. The demo has no persistence, multiplayer or editable terrain.
+Rain is a prescribed external supply at 1 mm/s for demonstration. A 0.125 m² collector receives 0.125 L/s and fills its 12 L capacity in 96 simulation seconds. Overflow accumulates separately. The water surface is a visual fill indicator. Saving currently covers the thermal lab alone. Multiplayer and editable terrain remain open.
 
 The [Vulkan compute renderer](../../src/preview.cpp) traces a temporary hierarchy over the display geometry into a 1024 × 576 buffer. Windows combines the readback and HUD into a retained frame. On resize, the paint handler scales that frame to fit and clears only the surrounding bars. The lighting and collision proxies are local to this demonstration. Device readback, full rebuilds when visible state changes and the fixed view size are experimental choices. The presentation shader does not decide gameplay hits.
 

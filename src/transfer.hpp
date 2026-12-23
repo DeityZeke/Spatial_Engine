@@ -21,6 +21,7 @@ struct TransferWork {
 // One authoritative filled solid and at most one independently placed piece.
 // Copy before editing to retain a coherent snapshot. Single writer.
 class MaterialAssembly {
+    friend struct MaterialCheckpoint;
     SolidGeometry kind;
     std::vector<ThermalMaterial> original;
     SolidPart root;
@@ -33,6 +34,9 @@ class MaterialAssembly {
   public:
     MaterialAssembly(SolidGeometry, DomainId, Rigid, std::vector<ThermalMaterial>, double referenceC);
     const SolidPart &solid() const { return root; }
+    DomainId highWater() const { return lastId; }
+    SolidGeometry geometry() const { return kind; }
+    std::span<const ThermalMaterial> definitions() const { return original; }
     const SolidPart *piece() const { return detached ? &*detached : nullptr; }
     HeatBudget budget() const;
     void cut(Box local, DomainId newId, TransferWork *work = nullptr);
