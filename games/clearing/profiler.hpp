@@ -21,7 +21,7 @@ struct Profiler {
         double interval{}, simulation{}, publish{}, draw{}, edit{}, backlog{}, remainder{};
         unsigned steps{}, advances{}, targetHz{}, queries{};
         size_t upload{}, placement{}, geometry{}, tracked{}, gpu{}, working{}, committed{}, links{};
-        double conduction{};
+        double conduction{}, fuel{}, burned{}, toAir{}, ventilation{};
     };
     Sample pending{};
     static constexpr size_t capacity = 600;
@@ -97,7 +97,8 @@ struct Profiler {
         out << "frame,mode,interval_ms,steps,advances,target_hz,simulation_ms,publication_ms,draw_present_ms,"
                "edit_ms,backlog_ms,remainder_ms,pick_queries,geometry_upload_B,scene_items,tracked_B,vulkan_"
                "alloc_B,working_set_B,private_commit_B,air_setup_ms,flow_ms,rooms_ms,collect_ms,drift_ms,"
-               "inlet_samples,cloud_visits,placement_B,contact_links,conducted_J\n";
+               "inlet_samples,cloud_visits,placement_B,contact_links,conducted_J,"
+               "loaded_fuel_J,burned_J,solids_to_air_J,ventilation_loss_J\n";
         for (auto i = total - std::min(total, capacity); i < total; i++) {
             auto &s = history[i % capacity];
             out << i << ',' << s.mode << ',' << s.interval << ',' << s.steps << ',' << s.advances << ','
@@ -106,7 +107,8 @@ struct Profiler {
                 << s.geometry << ',' << s.tracked << ',' << s.gpu << ',' << s.working << ',' << s.committed
                 << ',' << s.air.setupMs << ',' << s.air.airflowMs << ',' << s.air.roomsMs << ','
                 << s.air.collectMs << ',' << s.air.driftMs << ',' << s.air.samples << ',' << s.air.clouds
-                << ',' << s.placement << ',' << s.links << ',' << s.conduction << '\n';
+                << ',' << s.placement << ',' << s.links << ',' << s.conduction << ',' << s.fuel << ','
+                << s.burned << ',' << s.toAir << ',' << s.ventilation << '\n';
         }
         out.close();
         saved = bool(out);

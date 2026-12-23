@@ -12,6 +12,13 @@ struct Reaction {
 };
 // Fuel supply and ignition are host inputs, independent of air layer selection.
 Reaction react(const Combustion &, double oxygen, bool ignited, double supply);
+// Limit the oxygen-dependent reaction by a finite stock of usable energy.
+// Commit the remainder only after all consumers accept the step.
+struct Burn {
+    double supply, remainingJ;
+    Reaction rate;
+};
+Burn planBurn(const Combustion &, double oxygen, bool ignited, double availableJ, double seconds);
 struct Profile {
     double base, area, blend;
     double boundary(const LayeredAir &) const;
@@ -49,6 +56,7 @@ struct Environment {
     Source source;
     std::vector<Vent> vents;
     std::shared_ptr<const Obstacles> obstacles;
+    double lowExchangeWatts{}, highExchangeWatts{}; // signed imports from other thermal owners
 };
 struct Flow {
     std::vector<double> bands;
@@ -69,6 +77,7 @@ struct Atmosphere {
     double seconds = 0, emitted = 0, exhausted = 0, returned = 0;
     double collected = 0; // subset of returned drawn from outdoor parcels
     double heated = 0, lost = 0, oxygenIn = 0, oxygenOut = 0, oxygenUsed = 0;
+    double exchanged{}, ventilated{}; // signed J received from solids and lost to gas transport
 };
 struct Region {
     Atmosphere &state;

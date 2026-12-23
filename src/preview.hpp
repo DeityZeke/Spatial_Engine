@@ -42,7 +42,7 @@ class Vulkan {
     std::unique_ptr<Device> device;
 
   public:
-    static constexpr int width = 1024, height = 576;
+    static constexpr int width = 1920, height = 1080;
     explicit Vulkan(const char *shader);
     ~Vulkan();
     size_t allocatedBytes() const;

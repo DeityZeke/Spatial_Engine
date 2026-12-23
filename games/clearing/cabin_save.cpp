@@ -1,0 +1,101 @@
+#include "clearing.hpp"
+#include "records.hpp"
+
+namespace clearing {
+namespace {
+using records::valid;
+constexpr unsigned magic = 0x02544f48; // HOT 2
+} // namespace
+save::Bytes World::saveCabin() const {
+    valid(stove.has_value());
+    records::Writer w;
+    auto block = [&](const save::Bytes &part) {
+        w.put(unsigned(part.size()));
+        w.data.insert(w.data.end(), part.begin(), part.end());
+    };
+    block(stove->encode());
+    block(workshop.encode());
+    for (bool on : {opened, burning, lit, damper, raining, windy, reversed, day, canopy})
+        w.put(on);
+    w.put(unsigned(sash));
+    w.put(windowSteps);
+    w.put(rack);
+    w.real(fuelJ);
+    w.real(water);
+    w.real(spilled);
+    w.put(unsigned(contact.links));
+    w.real(contact.conducted);
+    w.real(contact.supplied);
+    w.real(contact.exported);
+    w.real(copperRate);
+    auto &a = airState;
+    for (auto &layer : {a.room.low, a.room.high}) {
+        w.real(layer.volume);
+        w.real(layer.degrees);
+        w.real(layer.smoke);
+        w.real(layer.oxygenFraction);
+    }
+    for (double x : {a.room.wall, a.seconds, a.emitted, a.exhausted, a.returned, a.collected, a.heated,
+                     a.lost, a.oxygenIn, a.oxygenOut, a.oxygenUsed, a.exchanged, a.ventilated})
+        w.real(x);
+    a.plumes.writeStationary(w);
+    valid(w.data.size() <= save::maxBytes - 8);
+    records::Writer file;
+    file.put(magic);
+    file.put(records::checksum(w.data));
+    file.data.insert(file.data.end(), w.data.begin(), w.data.end());
+    return std::move(file.data);
+}
+
+World World::loadCabin(records::View bytes, Vec eye, Style style) {
+    records::Reader r{bytes};
+    valid(bytes.size() <= save::maxBytes && r.get() == magic);
+    auto hash = r.get();
+    valid(hash == records::checksum(r.rest));
+    World next;
+    next.stove = Hearth::decode(r.take(r.get()));
+    next.workshop = Workshop::decode(r.take(r.get()), eye);
+    for (auto flag : {&next.opened, &next.burning, &next.lit, &next.damper, &next.raining, &next.windy,
+                      &next.reversed, &next.day, &next.canopy}) {
+        auto bit = r.get();
+        valid(bit <= 1);
+        *flag = bit != 0;
+    }
+    auto sash = r.get(), steps = r.get();
+    valid(sash <= 2 && steps <= 4 && (sash == 0 || steps == 2));
+    next.sash = Sash(sash);
+    next.windowSteps = int(steps);
+    next.rack = r.get();
+    next.fuelJ = r.real();
+    next.water = r.real();
+    next.spilled = r.real();
+    next.contact = {r.get(), r.real(), r.real(), r.real()};
+    next.copperRate = r.real();
+    valid(next.contact.links <= 3 && next.contact.conducted >= 0 && next.contact.supplied >= 0);
+    valid(next.rack < charges && next.fuelJ >= 0 && next.fuelJ <= (charges - next.rack) * chargeJ &&
+          (!next.burning || next.fuelJ > 0) && next.water >= 0 && next.water <= capacity &&
+          next.spilled >= 0);
+    auto &a = next.airState;
+    for (auto layer : {&a.room.low, &a.room.high}) {
+        *layer = {r.real(), r.real(), r.real(), r.real()};
+        valid(layer->volume >= minVolume && layer->degrees >= -273.15 && layer->smoke >= 0 &&
+              layer->oxygenFraction >= 0 && layer->oxygenFraction <= 1);
+    }
+    for (auto value :
+         {&a.room.wall, &a.seconds, &a.emitted, &a.exhausted, &a.returned, &a.collected, &a.heated, &a.lost,
+          &a.oxygenIn, &a.oxygenOut, &a.oxygenUsed, &a.exchanged, &a.ventilated})
+        *value = r.real();
+    valid(std::abs(a.room.volume() - 75) < 1e-8 && a.room.wall >= -273.15 && a.seconds >= 0 &&
+          a.emitted >= 0 && a.exhausted >= 0 && a.returned >= 0 && a.collected >= 0 && a.heated >= 0 &&
+          a.oxygenIn >= 0 && a.oxygenOut >= 0 && a.oxygenUsed >= 0);
+    auto view = build(style, next);
+    for (auto &b : view.blockers)
+        valid(
+            !(eye.x > b.lo.x - .22 && eye.x < b.hi.x + .22 && eye.z > b.lo.z - .22 && eye.z < b.hi.z + .22));
+    ObstacleField field;
+    field.add(view.air.obstacles);
+    a.plumes = Plumes::readStationary(r, portCount, next.settings(view.air).aerosol, std::move(field));
+    valid(r.rest.empty());
+    return next;
+}
+} // namespace clearing

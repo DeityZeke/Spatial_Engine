@@ -370,8 +370,10 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
     if (!w.damper)
         solid({-.26, 1.79, 4.15}, {.26, 1.85, 4.66}, 0x26252a, flue);
     solid({-.22, 1.78, 3.93}, {.22, 1.89, 4.025}, w.damper ? 0x449b70 : 0xb94323, flue);
-    for (int i = 0; i < 3; i++)
-        solid({-.51, .25 + i * .092, 4 + i * .16}, {.51, .354 + i * .092, 4.16 + i * .16}, timber, hearth);
+    if (!w.stove || w.fuelJ > 0)
+        for (int i = 0; i < 3; i++)
+            solid({-.51, .25 + i * .092, 4 + i * .16}, {.51, .354 + i * .092, 4.16 + i * .16}, timber,
+                  hearth);
     if (w.burning)
         prop({-.48, .35, 3.98}, {.48, 1.21, 4.51}, 0x06ff9728, hearth);
     // Hanging lantern, footpath and collector.

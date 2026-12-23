@@ -957,14 +957,16 @@ void hearthTest(Style style) {
     CHECK(hot.top(1) == 3 && h.top(2) == 3 && h.piece(3).body.field().domain == Hearth::first + 3);
     auto saved = h.encode();
     auto restored = Hearth::decode(saved);
+    LayeredAir bath{{69, 12, 0}, {6, 12, 0}, 12};
+    double highJ;
     CHECK(restored.encode() == saved);
     for (int i = 0; i < 120; ++i) {
-        CHECK(h.step(1, World::step).conducted == 0);
-        restored.step(1, World::step);
+        CHECK(h.step(1, World::step, bath, 3, highJ).conducted == 0);
+        restored.step(1, World::step, bath, 3, highJ);
     }
     CHECK(h.temperature(3) < hot.temperature(3) && h.encode() == restored.encode());
     h.move(2, 1);
-    CHECK(h.step(0, World::step).conducted > 0);
+    CHECK(h.step(0, World::step, bath, 3, highJ).conducted > 0);
     auto invalid = [](auto fn) {
         try {
             fn();
@@ -990,7 +992,139 @@ void hearthTest(Style style) {
     w.tick(f.air);
     CHECK(std::abs(w.airState.heated - before + w.contact.supplied - power * World::step) < 1e-8);
 }
+void cabinHeat(Style style) {
+    World w;
+    w.stove.emplace();
+    w.stove->move(0, 1);
+    w.stove->move(2, 1);
+    w.apply(Action::fire);
+    Vec eye{2, 1.57, -7.4};
+    auto f = build(style, w);
+    auto balance = [](const World &v) {
+        auto &a = v.airState;
+        double sum = a.room.energy(v.shell) + a.lost + v.fuelJ + v.rack * v.chargeJ;
+        for (int i = 0; i < 4; ++i)
+            sum += v.stove->piece(i).inventory().energy;
+        return sum;
+    };
+    // Exact quarter of a full step. No fuel, light or new smoke next tick.
+    World shortFire = w;
+    shortFire.fuelJ = .25 * w.fullWatts * w.step;
+    auto start = balance(shortFire);
+    CHECK(shortFire.firePower() == .25);
+    shortFire.tick(f.air);
+    auto &a = shortFire.airState;
+    CHECK(!shortFire.burning && shortFire.fuelJ == 0 && shortFire.firePower() == 0);
+    CHECK(std::abs(a.emitted - .25 * w.hearthModel.smokeRate * w.step) < 1e-12);
+    CHECK(std::abs(a.oxygenUsed - .25 * w.fuelOxygenRate * w.step) < 1e-12);
+    CHECK(std::abs(a.heated + shortFire.contact.supplied - 87.5) < 1e-9);
+    double smoke = a.emitted;
+    shortFire.tick(f.air);
+    CHECK(a.emitted == smoke && std::abs(balance(shortFire) - start) < 1e-6);
+    shortFire.apply(Action::fire);
+    CHECK(!shortFire.burning);
+    for (unsigned i = 1; i < w.charges; ++i)
+        CHECK(shortFire.refuel());
+    CHECK(!shortFire.refuel() && std::abs(balance(shortFire) - start) < 1e-6);
+    // Stones and plate draw energy from a warm room with no fire.
+    World warm = w;
+    warm.burning = false;
+    warm.airState.room.low.degrees = 32;
+    start = balance(warm);
+    warm.tick(f.air);
+    CHECK(std::abs(warm.airState.exchanged + 4 * 14 * 20 * w.step) < 1e-9);
+    CHECK(warm.stove->temperature(3) > 12 && std::abs(balance(warm) - start) < 1e-6);
+    // The uppermost piece can straddle the two air layers.
+    World layers = w;
+    layers.burning = false;
+    layers.stove->move(0, 1);
+    layers.stove->move(0, 1);
+    layers.airState.room = {{6, 12, 0}, {69, 42, 0}, 12};
+    start = balance(layers);
+    layers.tick(f.air);
+    CHECK(layers.stove->temperature(2) == 12 && layers.stove->temperature(0) > 12);
+    CHECK(std::abs(balance(layers) - start) < 1e-6);
+    auto stable = w.saveCabin();
+    std::array bad{Shelter{w, f.air, {}}, Shelter{w, f.air, {}}};
+    try {
+        tickShelters(bad);
+        CHECK(false);
+    } catch (const std::invalid_argument &) {
+    }
+    CHECK(stable == w.saveCabin());
+    start = balance(w);
+    w.airState.room.low.oxygenFraction = .15;
+    w.tick(f.air);
+    CHECK(w.fuelJ > w.chargeJ - w.fullWatts * w.step && w.fuelJ < w.chargeJ);
+    w.apply(Action::window);
+    w.apply(Action::door);
+    w.workshop.move(2, 6, eye);
+    w.refuel();
+    f = build(style, w);
+    for (int i = 0; i < 1100; ++i)
+        w.tick(f.air);
+    CHECK(w.firePower() == 1 && !w.airState.plumes.clouds.empty());
+    auto saved = w.saveCabin();
+    auto resumed = World::loadCabin(saved, eye, style);
+    CHECK(w.copperRate > 0 && resumed.copperRate == w.copperRate &&
+          resumed.contact.conducted == w.contact.conducted);
+    CHECK(resumed.saveCabin() == saved);
+    saved.back() ^= 1;
+    try {
+        World::loadCabin(saved, eye, style);
+        CHECK(false);
+    } catch (const std::invalid_argument &) {
+    }
+    AtmosphereWork counters;
+    for (int i = 0; i < 400; ++i) {
+        resumed.tick(f.air, w.step, &counters);
+        w.tick(f.air);
+    }
+    CHECK(resumed.saveCabin() == w.saveCabin());
+    CHECK(w.airState.ventilated > 0 && std::abs(balance(w) - start) < 1e-5);
+    // An otherwise identical open window increases outward sensible heat.
+    World closed = warm, open = warm;
+    closed.airState.room.high.degrees = open.airState.room.high.degrees = 32;
+    open.apply(Action::window);
+    closed.tick(build(style, closed).air);
+    open.tick(build(style, open).air);
+    CHECK(open.airState.ventilated > closed.airState.ventilated);
+    for (int i = 0; i < 8000 && w.burning; ++i)
+        w.tick(f.air);
+    CHECK(!w.burning && w.fuelJ == 0 && w.stove->temperature(2) > 50);
+    auto heat = w.airState.heated, prior = w.airState.exchanged;
+    w.tick(f.air);
+    CHECK(w.airState.heated == heat && w.airState.exchanged > prior && w.contact.exported > 0);
+    CHECK(std::abs(balance(w) - start) < 1e-5);
+    std::cout << "Exhaustion " << w.airState.seconds << " s, stone " << w.stove->temperature(2)
+              << " C, copper " << w.stove->temperature(3) << " C, return " << w.contact.exported / w.step
+              << " W, residual " << balance(w) - start << " J\n";
+}
+void sandwich() {
+    Hearth bare;
+    bare.move(0, 1);
+    LayeredAir bath{{69, 12, 0}, {6, 12, 0}, 12};
+    double high;
+    for (int i = 0; i < 3600; ++i)
+        bare.step(1, World::step, bath, 3, high);
+    bare.move(2, 1);
+    for (int i = 0; i < 600; ++i)
+        bare.step(1, World::step, bath, 3, high);
+    Hearth covered = bare;
+    covered.move(0, 1);
+    double start = bare.temperature(3);
+    for (int i = 0; i < 600; ++i) {
+        bare.step(1, World::step, bath, 3, high);
+        covered.step(1, World::step, bath, 3, high);
+        CHECK(covered.temperature(3) < bare.temperature(3));
+    }
+    std::cout << "Copper at " << start << " C, 10 seconds later exposed " << bare.temperature(3)
+              << " C, covered " << covered.temperature(3) << " C\n";
+}
 int main() {
+    sandwich();
+    for (auto style : {Style::grid, Style::mesh})
+        cabinHeat(style);
     for (auto style : {Style::grid, Style::mesh})
         hearthTest(style);
     for (auto style : {Style::grid, Style::mesh})

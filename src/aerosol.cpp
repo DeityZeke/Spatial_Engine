@@ -1,4 +1,5 @@
 #include "aerosol.hpp"
+#include "records.hpp"
 namespace spatial {
 double Plumes::density(Vec p) const {
     double value = 0;
@@ -141,4 +142,65 @@ void Plumes::tickPlaced(std::span<const Emission> release, Vec wind, const Dispe
         elapsed = std::fmod(std::max(0., elapsed - model.batch), model.batch);
 }
 
+void Plumes::writeStationary(records::Writer &w) const {
+    records::valid(
+        offset == Vec{} &&
+        (!previous || (previous->origin == Vec{} && previous->x == Rigid{}.x && previous->y == Rigid{}.y)) &&
+        clouds.size() <= 8192 && pending.size() <= 8192);
+    w.real(dispersed);
+    w.real(elapsed);
+    w.put(sequence);
+    w.put(unsigned(pending.size()));
+    for (auto &p : pending) {
+        w.vec(p.moment);
+        w.vec(p.normal);
+        w.real(p.width);
+        w.real(p.amount);
+    }
+    w.put(unsigned(clouds.size()));
+    for (auto &p : clouds) {
+        w.vec(p.centre);
+        w.real(p.amount);
+        w.real(p.radius);
+        w.put(p.source);
+        w.real(p.phase);
+        w.vec(p.normal);
+        w.real(p.age);
+        w.put(unsigned(p.underObstacle) + 2u * unsigned(p.clear));
+    }
+}
+Plumes Plumes::readStationary(records::Reader &r, unsigned ports, const Dispersion &model,
+                              ObstacleField obstacles) {
+    using records::valid;
+    Plumes result;
+    result.field = std::move(obstacles);
+    result.previous = Rigid{};
+    result.dispersed = r.real();
+    result.elapsed = r.real();
+    result.sequence = r.get();
+    valid(result.dispersed >= 0 && result.elapsed >= 0 && result.elapsed < model.batch);
+    unsigned bins = r.get();
+    valid(bins <= ports && bins <= 8192);
+    for (unsigned i = 0; i < bins; ++i) {
+        Pending bin{r.vec(), r.vec(), r.real(), r.real()};
+        valid(bin.amount >= 0 && bin.width >= 0 &&
+              (bin.amount == 0 ||
+               (std::abs(length(bin.normal) - 1) < 1e-9 && std::isfinite(length(bin.moment) / bin.amount))));
+        result.pending.push_back(bin);
+    }
+    unsigned count = r.get();
+    valid(count <= 8192);
+    for (unsigned i = 0; i < count; ++i) {
+        Puff puff{{r.vec(), r.real(), r.real()}, r.get(), r.real(), r.vec(), r.real()};
+        unsigned flags = r.get();
+        valid(flags < 4 && puff.source < bins && puff.amount >= 0 && puff.age >= 0 &&
+              puff.age < model.lifetime &&
+              std::abs(puff.radius - (model.radius + model.growth * puff.age)) < 1e-10 &&
+              std::abs(length(puff.normal) - 1) < 1e-9 && std::isfinite(length(puff.centre)));
+        puff.underObstacle = flags & 1;
+        puff.clear = flags & 2;
+        result.clouds.push_back(puff);
+    }
+    return result;
+}
 } // namespace spatial

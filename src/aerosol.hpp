@@ -1,6 +1,10 @@
 #pragma once
 #include "parcels.hpp"
 namespace spatial {
+namespace records {
+struct Reader;
+struct Writer;
+} // namespace records
 inline Vec ventTangent(Vec normal) {
     // Choose a consistent direction along the opening regardless of facing.
     if (normal.x == 0)
@@ -35,6 +39,9 @@ struct Plumes {
     Vec storageOrigin(Vec initial = {}) const { return previous ? offset : initial; }
     double density(spatial::Vec p) const;
     double retained() const;
+    // Stationary sources at the world origin. Rebind derived geometry on load.
+    void writeStationary(records::Writer &) const;
+    static Plumes readStationary(records::Reader &, unsigned ports, const Dispersion &, ObstacleField);
 
   private:
     ObstacleField field;

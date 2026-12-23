@@ -1,5 +1,6 @@
 #pragma once
 #include "checkpoint.hpp"
+#include "layers.hpp"
 
 namespace clearing {
 class Hearth {
@@ -21,7 +22,8 @@ class Hearth {
     int top(int column) const;
     int receiver() const;
     void move(int from, int to);
-    spatial::ContactStep step(double intensity, double dt);
+    spatial::ContactStep step(double intensity, double dt, const spatial::LayeredAir &, double boundary,
+                              double &highJ);
     spatial::save::Bytes encode() const;
     static Hearth decode(std::span<const std::uint8_t>);
 };

@@ -24,6 +24,14 @@ Reaction react(const Combustion &m, double oxygen, bool ignited, double supply) 
     double intensity = ignited ? supply * std::clamp((oxygen - m.cutoff) / (m.full - m.cutoff), 0., 1.) : 0.;
     return {intensity, intensity * m.watts, intensity * m.smokeRate, intensity * m.oxygenRate};
 }
+Burn planBurn(const Combustion &m, double oxygen, bool ignited, double available, double dt) {
+    require(positive(dt) && available >= 0 && std::isfinite(available) && m.watts > 0);
+    auto full = react(m, oxygen, ignited, 1);
+    double demand = full.watts * dt;
+    require(std::isfinite(demand));
+    double supply = available == 0 ? 0 : demand > available ? available / demand : 1;
+    return {supply, available - std::min(available, demand), react(m, oxygen, ignited, supply)};
+}
 double Profile::boundary(const LayeredAir &room) const {
     require(positive(area) && std::isfinite(base) && positive(room.low.volume) && positive(room.high.volume));
     return base + room.low.volume / area;
@@ -249,17 +257,19 @@ void advanceRoom(Atmosphere &state, const Environment &env, const Flow &rates, d
     double mixing = c.mixing + c.flowMix * rates.exchange +
                     c.thermalMix * std::sqrt(std::max(0., room.low.degrees - room.high.degrees));
     double share = env.source.lowHeatShare;
-    auto loss =
-        room.advance({rates.low, rates.high, env.outside, rise, sink, mixing, power * share,
-                      power * (1 - share), source * (1 - capture), env.oxygen, env.source.upper ? 0. : oxygen,
-                      env.source.upper ? oxygen : 0., rates.lowFeed, rates.highFeed},
-                     env.shell, env.minVolume, dt);
+    auto loss = room.advance(
+        {rates.low, rates.high, env.outside, rise, sink, mixing, power * share + env.lowExchangeWatts,
+         power * (1 - share) + env.highExchangeWatts, source * (1 - capture), env.oxygen,
+         env.source.upper ? 0. : oxygen, env.source.upper ? oxygen : 0., rates.lowFeed, rates.highFeed},
+        env.shell, env.minVolume, dt);
     state.seconds += dt;
     state.emitted += source * dt;
     state.exhausted += source * capture * dt + loss.smoke;
     state.returned += dt * (rates.lowFeed.smoke + rates.highFeed.smoke);
 
     state.heated += power * dt;
+    state.exchanged += (env.lowExchangeWatts + env.highExchangeWatts) * dt;
+    state.ventilated += loss.ventilation;
     state.lost += loss.joules;
     state.oxygenIn += loss.oxygenIn;
     state.oxygenOut += loss.oxygenOut;

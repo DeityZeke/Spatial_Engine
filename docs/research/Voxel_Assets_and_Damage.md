@@ -4,6 +4,10 @@ Research proposals for the [microvoxel game](../../games/microvoxel/README.md). 
 
 ## Art direction and edge treatment
 
+Use the [three-dimensional texture direction](../Reference_Game_Design.md#pixelated-detail-and-natural-silhouettes) to judge a house, rounded furnace and terrain slope in the same lighting. Check bevels, oriented partial faces, hard seams and selective normal smoothing at hand distance. Keep explicit cube treatments available for intentionally stepped objects.
+
+Try independently streamable channels for the visible surface cache, shell, interior and physical properties. Measure time to first display and time to a correct first cut separately. Materialize interior detail on demand before an operation needs it. Until then, preserve the authoritative inventory and distinguish unavailable material from empty space. Repeat with shared instances and one damaged copy using the [Field Lab wall](README.md#microvoxel-field-lab-v013).
+
 The supplied farm references show pronounced steps in nearby bark, flowers and crops, with clean roof planes and long silhouettes at a distance. The owner reports a 25 mm pitch. Use that as visual context only. Camera distance, contrast, lighting and feature thickness all affect how strongly the grid reads.
 
 Start comparisons with **7.8125 mm** (nominal 8 mm) for visible voxel character and **3.90625 mm** (nominal 4 mm) for a finer finish. Hold pitch fixed while varying surface treatment, then hold treatment fixed while varying pitch.

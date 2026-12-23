@@ -68,6 +68,8 @@ This bounded experiment checks all pairs of up to 1,024 regions. There is no gra
 
 For each unordered pair, intersect the two transverse axes at an exactly coincident plane. Gaps, edges and points conduct nothing. Positive area divided by the sum of half-thickness over conductivity gives W/K. A zero conductivity insulates. Each pair uses the same old temperatures for both ends. The existing thermal step receives the equivalent coupling and bath, checks that conductance times elapsed seconds fits the heat capacity and journals temperature changes.
 
+`advanceContacts` accepts an optional `localDegrees` span with one ambient temperature in °C per owner, in input order. An empty span selects the shared bath. Callers that own a finite medium must apply the signed exchange to that medium as part of the same step.
+
 Per-owner signed exports include exchange with neighbours. These cancel in the aggregate within rounding. The step reports external supply, signed bath export and absolute internal throughput separately. Only supply minus bath export changes total energy. The [mixed-provider oracle](../tests/transfer.cpp) and [playable checks](../tests/README.md#movable-hearth) cover partial area, separation, restart and movement. Discovery scans all pairs and stages changed assemblies. A larger population will need a measured alternative.
 
 ## Selective heat network
@@ -110,6 +112,8 @@ One domain can own many fragments. A fragment split alone allocates no domain. E
 The default ceilings are 32 domains including the root, 1,024 support boxes, 4,096 thermal records in total and 1,024 per body. `EditBudget` can impose lower admission limits on a cut or join. The 1 MiB staging check counts prepared destination fragment and thermal vector capacities. It is checked before publication and excludes transient allocation peaks, source tables, geometry, journals and indexes. Exceeding a limit rejects the edit. Rebuild the changed owners' indexes and the common placement snapshot. The implementation still rebuilds each affected owner’s full geometry and can scan many fragments belonging to one source. It has no automatic fracture, physical connectivity test, transit collision, general mesh Boolean operation, arbitrary construction pose, deletion accounting or phase change.
 
 ## Material checkpoints
+
+[Binary record helpers](records.hpp) handle little-endian fields, bounds and checksums for material and cabin records. The SPMT layout is unchanged. The [cabin codec](../games/clearing/cabin_save.cpp) owns a separate format. `Plumes::writeStationary` and `readStationary` support a stationary source with stable port ordering. Save active clouds, pending emissions and emission timing. Supply the rebuilt obstacle field when restoring.
 
 [MaterialCheckpoint](checkpoint.hpp) captures an assembly by value at a completed operation or tick boundary, a caller-defined tick counter and a bounded application payload. Encode off that snapshot. [Decode](checkpoint.cpp) returns a new value. Validate the application payload and provider before replacing the live object. Treat a successful load as a new observation history, drop old cursors and republish all derived views even if revision numbers match. There is no outstanding material transaction at a supported save point.
 
@@ -164,11 +168,14 @@ The foundation already provided geometry, passage measurement, pressure balancin
 | Interface | Responsibility |
 |---|---|
 | [react](environment.hpp) | Given ignition, a normalized supply, an oxygen fraction and two thresholds, scale power in W, smoke units/s and oxygen use in equivalent m³/s together. No room or player required. |
+| [planBurn](environment.cpp) | Estimate demand in joules at the starting oxygen fraction. Limit it to available energy and return the remaining joules, effective reaction and supply fraction. Pass that fraction to the atmosphere source once. Commit the inventory only after successful advancement. |
 | [airflow](environment.cpp) | Derive wind pressure and integrated buoyancy per vent, solve signed rates, route each band across the layer interface and calculate capture, export and inlet samples. Each receiving layer uses three positions across and two heights. |
 | [Atmosphere and Region](environment.hpp) | Hold room, cloud and cumulative budgets per participant. Supply a profile, shell, circulation, exterior conditions, vents, optional exhaust index, source settings, dispersion and local obstacles. Bind a domain snapshot or use a translation for standalone fixtures. |
 | [Plumes](aerosol.hpp) | Batch emissions per band, move existing clouds, grow and disperse them, account for retired mass and query local concentration. Keep vent ordering stable across steps. |
 | [sampleAir and AirSample](environment.hpp) | Blend temperature, oxygen fraction and tracer concentration across the interface. Compute transmission along a uniform path from concentration, extinction and length. The caller selects indoor or exterior samples. |
 | [Exposure](exposure.hpp) | Optional integrated dose and bounded strain with caller-supplied severity, buildup and recovery. No player dependency in the solver. |
+
+`lowExchangeWatts` and `highExchangeWatts` add signed external power to each layer. For a single cabin, the room and wall energy change equals the change in `heated + exchanged - lost` in joules. `heated` counts the combustion share reaching the room. `ventilated` reports the part of `lost` due to net air transport. Subtracting both would count ventilation twice.
 
 `advanceAtmospheres` is the synchronous transaction boundary. Submit all competing regions together with distinct state owners and a positive step in seconds. It stages room solves and counters, samples all inlets from pre-existing clouds, credits the receiving layers, then advances the outdoor pools and queues exhaust. New emissions become eligible for collection on subsequent steps. A failed solve, invalid transport or incomplete obstacle query abandons all staged changes. Publication uses nonthrowing moves. The caller must exclude concurrent readers and writers. Direct calls to lower-level mutating kernels do not provide the group guarantee.
 
@@ -202,7 +209,7 @@ Use `outdoorDensity(regions, point)` to query all submitted pools at a shared-sp
 
 ## Integration limits
 
-The [clearing](../games/clearing/clearing.cpp) adapts authored panels, labels, ignition and tuning to engine inputs. It stages rain collection before atmosphere advancement and applies the bucket changes only after success. It also selects interior bounds, player movement, breathing thresholds and visual cues. These are scenario choices. Finite fuel, exterior oxygen depletion, continuous frame motion and automatic discovery of connected enclosures remain open. State copies and per-step allocations suit small fixtures and need profiling before scaling.
+The [clearing](../games/clearing/clearing.cpp) adapts authored panels, labels, ignition and tuning to engine inputs. It stages rain collection before atmosphere advancement and applies the bucket changes only after success. It also selects interior bounds, player movement, breathing thresholds and visual cues. These are scenario choices. Fuel harvesting, exterior oxygen depletion, continuous frame motion and automatic discovery of connected enclosures remain open. State copies and per-step allocations suit small fixtures and need profiling before scaling.
 
 The optional Windows `preview` target links the spatial foundation and Vulkan. It handles scene upload, dispatch and readback. Its camera and buffer layout still encode clearing effects. The separate `clearing_host` links the preview and scenario, builds [woodland.comp](../games/clearing/woodland.comp) and owns the window, HUD and input. Both executables use this host. Neither engine library includes or links a game. The preview estimates outdoor occlusion at the midpoint of each visible cloud chord and uses mean smoke for the uphill cabin. It never supplies concentration to gameplay. A portable rendering interface remains exploratory.
 

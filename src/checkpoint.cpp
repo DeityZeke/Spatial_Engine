@@ -1,4 +1,5 @@
 #include "checkpoint.hpp"
+#include "records.hpp"
 #include "support_validation.hpp"
 #include <bit>
 #include <chrono>
@@ -20,61 +21,9 @@ bool near(double a, double b) {
     return std::isfinite(a) && std::isfinite(b) &&
            std::abs(a - b) <= 1e-11 * std::max(std::abs(a), std::abs(b));
 }
-// Accidental corruption check on the payload. No authenticity guarantee.
-U32 checksum(View v) {
-    U32 h = 2166136261u;
-    for (auto b : v)
-        h = (h ^ b) * 16777619u;
-    return h;
-}
-struct Writer {
-    save::Bytes data;
-    void put(U32 x) {
-        for (int i = 0; i < 4; i++)
-            data.push_back(std::uint8_t(x >> (8 * i)));
-    }
-    void wide(U64 x) {
-        put(U32(x));
-        put(U32(x >> 32));
-    }
-    void real(double x) {
-        valid(std::isfinite(x));
-        wide(std::bit_cast<U64>(x));
-    }
-    void vec(Vec v) {
-        real(v.x);
-        real(v.y);
-        real(v.z);
-    }
-    void box(Box b) {
-        vec(b.lo);
-        vec(b.hi);
-    }
-};
-struct Reader {
-    View rest;
-    View take(size_t n) {
-        valid(n <= rest.size());
-        auto part = rest.first(n);
-        rest = rest.subspan(n);
-        return part;
-    }
-    U32 get() {
-        auto b = take(4);
-        return U32(b[0]) | (U32(b[1]) << 8) | (U32(b[2]) << 16) | (U32(b[3]) << 24);
-    }
-    U64 wide() {
-        U64 lo = get();
-        return lo | (U64(get()) << 32);
-    }
-    double real() {
-        double x = std::bit_cast<double>(wide());
-        valid(std::isfinite(x));
-        return x;
-    }
-    Vec vec() { return {real(), real(), real()}; }
-    Box box() { return {vec(), vec()}; }
-};
+using records::checksum;
+using records::Reader;
+using records::Writer;
 U32 provider(SolidGeometry kind) {
     switch (kind) {
     case SolidGeometry::grid:

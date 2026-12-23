@@ -25,6 +25,8 @@ The experience should reward reasoning about connected systems rather than memor
 
 ### Pixelated detail and natural silhouettes
 
+**“Pixelated, not blocky — a three-dimensional texture.”** The owner's 128 × 128 texture analogy describes the visual density of a surface. It leaves the voxel pitch and storage layout open. A voxel-authored house should read as a handcrafted building at walking distance. A rounded industrial furnace can have a curved body, hard door seams and fine pixel-scale wear. A cut should expose the material inside. Compare these alongside sloped terrain and repeated props with independent damage.
+
 At ordinary viewing distances, aim for a stylized 3D world with natural proportions. Close inspection, cutting and other edits should reveal fine voxel construction. This is a preference for the microvoxel game. The traditional game can share material and lighting studies while retaining its own assets. The engine stays geometry-independent.
 
 - Judge a tree first by its taper, branching curves, irregular crown and gaps against the sky. Check bark and leaf clusters at arm’s length. Treat the clearing's stacked foliage as a temporary proxy.

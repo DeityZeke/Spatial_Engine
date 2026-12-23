@@ -18,7 +18,32 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 
 Keep raw numerical conservation tests separate from reconciliation fault tests. There is no global ledger or automatic repair in these experiments.
 
+## Finite fuel and cabin heat
+
+Run `ctest --test-dir build-cpu -R "environment|clearing" -V` and both Vulkan tours. These cover parts of F-09, F-11, S-19 and S-24. Measurements below are Windows x64 Release on 2026-12-23.
+
+- [Environment](environment.cpp) limits the oxygen-dependent reaction to the available energy. [Clearing](clearing.cpp) gives a full-power fire just 87.5 J, a quarter of one 60 Hz step. Check proportional smoke and oxygen, extinction, no further combustion and transfer from a finite rack. Check warm air heating cold pieces, a stack spanning layers, ventilation loss with the window open and rollback when a room owner appears twice.
+- Sum loaded and reserve fuel, air and wall energy, all four solids and cumulative net loss. Start with 15% lower-layer oxygen, run one step, open the window and door, move board 3 and add a second charge. Save after another 1,100 steps with active smoke. Corrupt one byte and require rejection. Compare the valid restore with diagnostics enabled against uninterrupted play without diagnostics for 400 more steps. Both hosts reproduced the same checkpoint bytes within each host.
+- Continue to exhaustion and sample the following step. Grid and mesh reached 123.900 and 123.917 s respectively. Stone C reached 92.67 °C in both, copper about 27.89 °C. The pieces returned 1,230 and 1,229.6 W to the room with zero new combustion. Absolute residuals were below 6 × 10⁻⁹ J in these runs. The test tolerance is 10⁻⁵ J.
+- Revisit the [copper experiment](../PROJECT_MEMORY/Emergent_Play.md) using the earlier constant 12 °C surroundings. Heat the stone at 6 kW for 60 s, then add copper for 10 s. Clone at 13.907 °C and put a cold stone on one plate. Ten seconds later copper reached 15.9155 °C exposed and 15.8118 °C covered. The covered plate was cooler at every one of the 600 samples. The owner's exact initial conditions are unknown.
+- In both tours use M, 1 → 2, 3 → 2 and F. Move the plate off and back on, open the window and let a single portion run out. Compare the [burning stack](../games/clearing/fuel-hearth.png) with [stored heat after exhaustion](../games/clearing/after-fire.png). Copper was still warming at +0.150 °C/s with 0 W at the pad. Add wood with U and relight with F.
+
+### Live cabin measurements
+
+RTX 4070 Ti SUPER, 1920 × 1080 client area. Launch each Play.cmd with a separate save directory. F3, Q, 3, E moves a board. M, 1 → 2, 3 → 2, U, F starts a two-portion burn. Move the copper aside, open the window, replace the plate and close the flue. Export with F4. Each CSV contains 282 frames including 254 in hearth mode. Means and energy sums below use just the hearth rows.
+
+| Trace | Mean interval / simulation / draw and present (ms) | Burned (J) | Solids to air (J) | Net ventilation loss (J) |
+|---|---|---:|---:|---:|
+| [Grid](../benchmarks/results/2026-12-23-fuel-grid.csv) | 17.178 / 0.053 / 6.098 | 85,750 | 73.55 | 488.29 |
+| [Mesh](../benchmarks/results/2026-12-23-fuel-mesh.csv) | 17.123 / 0.054 / 7.627 | 85,400 | 72.96 | 484.51 |
+
+These short interactive samples include captures and scene rebuilds. Isolated piece moves wrote 16 B of placement data and zero static geometry. Ignition, window and flue changes still wrote megabytes. Timing varies with input and presentation.
+
+Hide the profiler, pause and save with F5. Restart, pause, press M and F9. The first 205 pixel rows of each captured frame matched that host's saved view, including contact power and the signed copper rate. Resume, walk inside, visit the lab, click the heat array and return. The test covers stationary cabin plumes and a single local writer. Moving sources, player recovery and network restart remain open.
+
 ## Movable hearth
+
+These earlier measurements describe the fixed bath and placement trial at 6792aca.
 
 Run `ctest --test-dir build-cpu -R "transfer|clearing" -V` and both [Vulkan tours](../games/clearing/windows.cpp). These cover parts of F-09, F-11, F-21, F-25, S-19 and S-24.
 
@@ -497,4 +522,4 @@ Airflow includes port preparation, solving and routing. Rooms includes state cop
 
 ## Window resize regression
 
-On an interactive Windows desktop run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tests\Resize.ps1` after building. The [probe](Resize.ps1) selects each game's own Win32 window by process and class, then samples the centre pixel of the starting scene for one second at each size. Keep the window visible and the camera stationary. The old presenter occasionally exposed a black centre while painting bars. With retained painting both games produced zero black samples at 1280 × 720, maximized 2560 × 1377, 1034 × 796 and 1444 × 526 on the development machine. This targets intermittent black clears. It cannot diagnose all driver, monitor or timing artifacts.
+On an interactive Windows desktop run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tests\Resize.ps1` after building. The [probe](Resize.ps1) selects each game's own Win32 window by process and class, then samples the centre pixel of the starting scene for one second at each size. Keep the window visible and the camera stationary. The old presenter occasionally exposed a black centre while painting bars. With retained painting both games produced zero black samples at 1280 × 720, maximized 2560 × 1377, 1034 × 796 and 1444 × 526 on the development machine. On 2026-12-23 both hosts again recorded zero black samples at the new 1920 × 1080 default, maximized 2560 × 1377, 1034 × 796 and 1444 × 526. This targets intermittent black clears. It cannot diagnose all driver, monitor or timing artifacts.

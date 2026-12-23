@@ -15,7 +15,7 @@ add_library(spatial_environment src/environment.cpp src/aerosol.cpp src/pressure
 target_link_libraries(spatial_environment PUBLIC spatial)
 option(SPATIAL_CLEARING "Build the woodland reference scenario" ON)
 if(SPATIAL_CLEARING)
-    add_library(clearing games/clearing/clearing.cpp games/clearing/scene.cpp games/clearing/ridge.cpp games/clearing/heat_lab.cpp games/clearing/workshop.cpp games/clearing/hearth.cpp)
+    add_library(clearing games/clearing/clearing.cpp games/clearing/scene.cpp games/clearing/ridge.cpp games/clearing/heat_lab.cpp games/clearing/workshop.cpp games/clearing/hearth.cpp games/clearing/cabin_save.cpp)
     target_include_directories(clearing PUBLIC games/clearing)
     target_link_libraries(clearing PUBLIC spatial_environment)
 endif()

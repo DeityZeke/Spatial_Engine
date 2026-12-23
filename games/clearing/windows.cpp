@@ -19,6 +19,8 @@
 namespace clearing {
 using preview::Vulkan;
 constexpr int width = Vulkan::width, height = Vulkan::height;
+constexpr int layoutWidth = 1024, layoutHeight = 576;
+static_assert(width * layoutHeight == height * layoutWidth && width % 8 == 0 && height % 8 == 0);
 namespace {
 struct Game {
     explicit Game(Style provider) : style(provider) {
@@ -27,6 +29,7 @@ struct Game {
     }
     void resetContacts() {
         world.contact = {};
+        world.copperRate = 0;
         world.contact.links = 4;
         for (int s = 0; s < 3; ++s)
             if (world.stove->top(s) >= 0)
@@ -156,13 +159,21 @@ struct Game {
             if (tending) {
                 file = dir / (style == Style::grid ? "microvoxel.hearth" : "traditional_3d.hearth");
                 if (load) {
-                    publish(world.workshop, Hearth::decode(save::read(file)));
+                    auto bytes = save::read(file);
+                    if (bytes.size() >= 4 && bytes[3] == 1) {
+                        publish(world.workshop, Hearth::decode(bytes));
+                        notice = "Legacy save   /   Pieces restored";
+                    } else {
+                        auto next = World::loadCabin(bytes, player.eye, style);
+                        world = std::move(next);
+                        dirty = true;
+                        notice = "Cabin and fuel restored";
+                    }
                     lifting = -1;
-                    notice = "Hearth restored";
                 } else {
                     std::filesystem::create_directories(dir);
-                    save::publish(file, world.stove->encode());
-                    notice = "Hearth saved";
+                    save::publish(file, world.saveCabin());
+                    notice = "Cabin and fuel saved";
                 }
             } else if (!lab) {
                 file = dir / (style == Style::grid ? "microvoxel.bay" : "traditional_3d.bay");
@@ -234,6 +245,16 @@ struct Game {
             return;
         }
         if (!lab && !ridge) {
+            if (k == 'U') {
+                bool empty = world.fuelJ == 0;
+                if (world.refuel()) {
+                    dirty |= empty;
+                    notice = "Added 75 g of wood";
+                } else
+                    notice = "Wood rack empty";
+                until = GetTickCount64() + 1400;
+                return;
+            }
             if (k == 'M') {
                 tending = !tending;
                 building = false;
@@ -247,7 +268,8 @@ struct Game {
                     stack(k - '1');
                     return;
                 }
-                if (k != VK_F5 && k != VK_F9 && k != VK_F12 && k != 'H' && k != 'P' && k != 'F' && k != 'C')
+                if (k != VK_F5 && k != VK_F9 && k != VK_F12 && k != 'H' && k != 'P' && k != 'F' && k != 'C' &&
+                    k != 'V' && k != 'O')
                     return;
             }
             if (k == 'Q') {
@@ -518,6 +540,11 @@ struct Game {
             dirty = true;
             break;
         case 'F':
+            if (!world.fuelJ) {
+                notice = world.rack ? "No fuel   /   U   Add wood" : "No fuel left";
+                until = GetTickCount64() + 1800;
+                break;
+            }
             world.apply(Action::fire);
             dirty = true;
             break;
@@ -659,7 +686,18 @@ struct Game {
             player.walk(frame, keys['W'] - keys['S'], keys['D'] - keys['A'], World::step * breathing.pace());
         }
         if (!paused) {
+            bool burning = world.burning;
+            double beforeFuel = world.fuelJ, beforeVent = world.airState.ventilated;
             world.tick(frame.air, World::step, profile.active ? &profile.pending.air : nullptr);
+            profile.pending.burned += beforeFuel - world.fuelJ;
+            profile.pending.toAir += world.contact.exported;
+            profile.pending.ventilation += world.airState.ventilated - beforeVent;
+            if (burning && !world.burning) {
+                dirty = true;
+                notice = world.rack ? "Fire out   /   U   Add wood     F   Relight"
+                                    : "Fire out   /   Wood rack empty";
+                until = GetTickCount64() + 3500;
+            }
             profile.pending.conduction += world.contact.conducted;
             auto mouth = player.breathPoint();
             breathing.tick(world.concentration(mouth), world.oxygenAt(mouth), World::step);
@@ -716,8 +754,8 @@ LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
             GetClientRect(win, &r);
             int w = std::min(r.right, r.bottom * 16 / 9), h = w * 9 / 16;
             if (w && h)
-                game->array->pulse((GET_X_LPARAM(l) - (r.right - w) / 2) * width / w,
-                                   (GET_Y_LPARAM(l) - (r.bottom - h) / 2) * height / h);
+                game->array->pulse((GET_X_LPARAM(l) - (r.right - w) / 2) * layoutWidth / w,
+                                   (GET_Y_LPARAM(l) - (r.bottom - h) / 2) * layoutHeight / h);
             return 0;
         }
         game->dragging = true;
@@ -760,13 +798,18 @@ struct Display {
         wc.hInstance = GetModuleHandle(nullptr);
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
         RegisterClassA(&wc);
-        RECT area{0, 0, 1280, 720};
+        RECT area{0, 0, width, height}, work{};
         AdjustWindowRect(&area, WS_OVERLAPPEDWINDOW, FALSE);
+        SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0);
+        int trimX = area.right - area.left - width, trimY = area.bottom - area.top - height;
+        int units = std::max(1, std::min({width / 16, int(work.right - work.left - trimX) / 16,
+                                          int(work.bottom - work.top - trimY) / 9}));
+        int w = units * 16 + trimX, h = units * 9 + trimY;
         win =
             CreateWindowA(wc.lpszClassName,
                           g.style == Style::grid ? "Woodland  /  Microvoxel" : "Woodland  /  Traditional 3D",
-                          WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, area.right - area.left,
-                          area.bottom - area.top, nullptr, nullptr, wc.hInstance, nullptr);
+                          WS_OVERLAPPEDWINDOW, (work.left + work.right - w) / 2,
+                          (work.top + work.bottom - h) / 2, w, h, nullptr, nullptr, wc.hInstance, nullptr);
         if (!win)
             throw std::runtime_error("Could not open window");
         SetWindowLongPtr(win, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&g));
@@ -954,8 +997,9 @@ struct Display {
                       g.world.damper ? "open" : "closed");
         caption(14, 14, line, gold);
         std::snprintf(line, sizeof(line),
-                      "Stone A  %.2f C     B  %.2f C     C  %.2f C     |     Copper  %.2f C",
-                      stove.temperature(0), stove.temperature(1), stove.temperature(2), stove.temperature(3));
+                      "Stone A %.2f C   B %.2f C   C %.2f C    |    Copper %.2f C   %+.3f C/s",
+                      stove.temperature(0), stove.temperature(1), stove.temperature(2), stove.temperature(3),
+                      g.world.copperRate);
         caption(14, 46, line, white);
         const char *names[]{"Stone A", "Stone B", "Stone C", "Copper"};
         int contacts = int(g.world.contact.links);
@@ -967,23 +1011,37 @@ struct Display {
                                    : "Rest");
             caption(448 + (s - 1) * 216, 404, line, s == g.lifting ? gold : mint, 128);
         }
-        std::snprintf(line, sizeof(line), "%d contact%s    /    %.2f W between pieces last step", contacts,
-                      contacts == 1 ? "" : "s", g.world.contact.conducted / World::step);
+        std::snprintf(line, sizeof(line), "%d contact%s    %.1f W    |    Pieces to air   %+.1f W", contacts,
+                      contacts == 1 ? "" : "s", g.world.contact.conducted / World::step,
+                      g.world.contact.exported / World::step);
         caption(14, 78, line, mint);
+        auto &w = g.world;
+        std::snprintf(line, sizeof(line), "WOOD    %.1f g     |    Rack   %u x 75 g",
+                      w.fuelJ * 1000 / World::yieldJPerKg, w.rack);
+        caption(688, 14, line, gold, 322);
+        std::snprintf(line, sizeof(line), "%.1f s at full power     U   Add wood",
+                      w.fuelJ / World::fullWatts);
+        caption(688, 46, line, white, 322);
+        std::snprintf(line, sizeof(line), "Air %.1f C    O2 %.1f%%    Window %d%%",
+                      w.airState.room.low.degrees, 100 * w.airState.room.low.oxygenFraction,
+                      25 * w.windowSteps);
+        caption(688, 78, line, mint, 322);
         if (g.lifting >= 0)
             std::snprintf(line, sizeof(line), "%s selected    /    1 - 3   Place on stack      %d   Cancel",
                           names[stove.top(g.lifting)], g.lifting + 1);
         else
             std::snprintf(line, sizeof(line), "1 - 3   Pick top piece    /    %s",
-                          stove.receiver() < 0 ? "Place a piece on 2 to draw heat from the fire"
-                          : !g.world.burning   ? "F   Light the fire to heat the centre stack"
+                          !w.fuelJ ? (w.rack ? "U   Add wood, then F to relight"
+                                             : "Rack empty   /   Watch stored heat return to the air")
+                          : stove.receiver() < 0 ? "Place a piece on 2 to draw heat from the fire"
+                          : !g.world.burning     ? "F   Light the fire to heat the centre stack"
                           : stove.top(1) == stove.receiver()
                               ? "Stack another piece on 2 to conduct heat"
                               : "Move the top piece away and watch its temperature");
         caption(14, 502, line, gold);
         caption(14, 536,
-                "M   Return      F   Fire      C   Flue      P   Pause      F5   Save hearth      F9   Load  "
-                "    F3   Stats      H   Hide",
+                "M   Return    F   Fire    C   Flue    V   Window    O   Door    P   Pause    F5   Save "
+                "cabin    F9   Load    F3   Stats    H   Hide",
                 white);
     }
     void drawBuild(Game &g, const Draft &rates) {
@@ -1066,7 +1124,7 @@ struct Display {
         auto row = [&](COLORREF color, const char *fmt, auto... args) {
             char line[136];
             std::snprintf(line, sizeof(line), fmt, args...);
-            caption(p.right ? width - 364 : 14, y, line, color, 350);
+            caption(p.right ? layoutWidth - 364 : 14, y, line, color, 350);
             y += 26;
         };
         row(cyan, "LIVE   /   %.1f fps       %.2f ms", p.fps, p.fps > 0 ? 1000 / p.fps : 0.);
@@ -1090,12 +1148,20 @@ struct Display {
     }
     void draw(Game &g, Vulkan &renderer) {
         g.update(renderer);
+        // Draw HUD primitives in logical coordinates. Restore device pixels
+        // before presenting the DIB, including on the laboratory path.
+        int saved = SaveDC(dc);
+        SetMapMode(dc, MM_ANISOTROPIC);
+        SetWindowExtEx(dc, layoutWidth, layoutHeight, nullptr);
+        SetViewportExtEx(dc, width, height, nullptr);
+        SelectObject(dc, font);
         if (g.lab) {
             if (g.array)
                 drawArray(*g.array, renderer);
             else
                 drawHeat(g, renderer);
             diagnostics(g.profile);
+            RestoreDC(dc, saved);
             g.completedFrame = dc;
             RedrawWindow(win, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
             return;
@@ -1316,9 +1382,8 @@ struct Display {
                           100 * w.airState.room.high.oxygenFraction);
             caption(706, 78, line, mint, 304);
             double fire = w.firePower();
-            const char *status = !w.burning ? "Off" : fire == 0 ? "Starved" : fire < 1 ? "Limited" : "Full";
-            std::snprintf(line, sizeof(line), "Fire  %.0f%%    |    %.1f kW    %s", 100 * fire,
-                          World::fullWatts * fire / 1000, status);
+            std::snprintf(line, sizeof(line), "Fire %.0f%%  %.1f kW  |  %.0f g  U Wood", 100 * fire,
+                          World::fullWatts * fire / 1000, w.fuelJ * 1000 / World::yieldJPerKg);
             caption(706, 110, line, w.burning && fire < 1 ? warning : bright, 304);
             caption(
                 14, 504,
@@ -1334,7 +1399,9 @@ struct Display {
                 "",
                 w.opened ? (g.player.inDoorway() ? "Step clear of door" : "E   Close door") : "E   Open door",
                 w.windowSteps ? "E   Close window" : "E   Open window",
-                w.burning ? "E   Put out fire" : "E   Light fire",
+                w.burning  ? "E   Put out fire"
+                : !w.fuelJ ? "U   Add wood"
+                           : "E   Light fire",
                 "E   Lantern",
                 "Rain collector",
                 "E   Flue"};
@@ -1349,6 +1416,7 @@ struct Display {
         if (!g.lab && !g.ridge && g.show && g.until > GetTickCount64())
             caption(14, 435, g.notice, RGB(255, 220, 164));
         diagnostics(g.profile);
+        RestoreDC(dc, saved);
         g.completedFrame = dc;
         RedrawWindow(win, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
     }
@@ -1522,6 +1590,14 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     key('3');
     key('2', 60);
     check(g.world.contact.conducted > 0, "contact not restored");
+    key('V', 1800);
+    check(!g.world.burning && !g.world.fuelJ && g.world.contact.exported > 0, "no post-fire heat");
+    view("hearth-embers");
+    key('U');
+    key('F', 120);
+    check(g.world.burning && g.world.fuelJ < World::chargeJ, "refuel failed");
+    view("hearth-relit");
+    g.until = 0;
     key('M');
     g.world = initial;
     g.dirty = true;
@@ -1566,6 +1642,8 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     // Replay the closed-cabin report separately from the blocked-flue test.
     auto clean = g.world;
     auto fresh = g.breathing;
+    key('U');
+    key('U');
     key('N');
     key('R');
     key('F', 300);
@@ -1917,6 +1995,7 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
 } // namespace
 int play(Style style, int argc, char **argv) {
     try {
+        SetProcessDPIAware();
         bool scripted = argc == 3 && std::string(argv[1]) == "--tour";
         auto dir = std::filesystem::absolute(argv[0]).parent_path();
         Vulkan renderer((dir / "woodland.spv").string().c_str());
@@ -1987,8 +2066,10 @@ int play(Style style, int argc, char **argv) {
                 sample.draw = Profiler::elapsed(drawing);
                 sample.interval = std::chrono::duration<double, std::milli>(done - presented).count();
                 sample.gpu = renderer.allocatedBytes();
-                if (!g.lab && !g.ridge)
+                if (!g.lab && !g.ridge) {
                     sample.links = g.world.contact.links;
+                    sample.fuel = g.world.fuelJ;
+                }
                 if (g.array) {
                     sample.tracked = g.array->samples.capacity() * sizeof(float);
                 } else if (g.lab) {

@@ -49,6 +49,7 @@ struct ThermalShell {
 struct AirLoss {
     double smoke, joules;
     double oxygenIn, oxygenOut, oxygenUsed;
+    double ventilation;
 };
 // Two well-mixed layers sharing a movable interface. Density is constant for
 // volume transport. All transfers use the old state, including the lining.
@@ -128,9 +129,12 @@ struct LayeredAir {
         high = upper;
         wall = lining;
         double fresh = (f.low.in - f.lowFeed.volume) + (f.high.in - f.highFeed.volume);
-        return {lowOut + highOut, exterior + ventilation,
-                dt * fresh * f.outsideOxygen + dt * (f.lowFeed.oxygen + f.highFeed.oxygen), oxygenOut,
-                dt * (f.lowOxygenUse + f.highOxygenUse)};
+        return {lowOut + highOut,
+                exterior + ventilation,
+                dt * fresh * f.outsideOxygen + dt * (f.lowFeed.oxygen + f.highFeed.oxygen),
+                oxygenOut,
+                dt * (f.lowOxygenUse + f.highOxygenUse),
+                ventilation};
     }
 };
 } // namespace spatial

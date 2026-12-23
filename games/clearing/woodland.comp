@@ -436,15 +436,19 @@ vec3 heatArray(ivec2 px){
 }
 void main(){
     uvec2 xy=gl_GlobalInvocationID.xy;
+    uvec2 viewport=gl_NumWorkGroups.xy*gl_WorkGroupSize.xy;
+    uint pixel=xy.y*viewport.x+xy.x;
+    // Preserve the logical HUD layout and field of view at native resolution.
+    vec2 px=(vec2(xy)+.5)*vec2(1024,576)/vec2(viewport);
     if(highlight==5u){
-        pixels[xy.y*1024+xy.x]=packUnorm4x8(vec4(heatArray(ivec2(xy)).bgr,1));
+        pixels[pixel]=packUnorm4x8(vec4(heatArray(ivec2(px)).bgr,1));
         return;
     }
     if(highlight>=2u && highlight<=4u){
-        pixels[xy.y*1024+xy.x]=packUnorm4x8(vec4(heatLab(vec2(xy)+.5).bgr,1));
+        pixels[pixel]=packUnorm4x8(vec4(heatLab(px).bgr,1));
         return;
     }
-    vec2 uv=(vec2(xy)+.5-vec2(512,288))/475.;
+    vec2 uv=(px-vec2(512,288))/475.;
     vec3 right=normalize(cross(vec3(0,1,0),forward));
     vec3 d=normalize(forward+right*uv.x-cross(forward,right)*uv.y);
     vec3 sun=normalize(vec3(.72,.81,-.52));
@@ -467,7 +471,7 @@ void main(){
             // On horizontal ground the reconstructed height straddles zero by a few ulps.
             // Only sample the two ground coordinates and fade sub-pixel blades at grazing angles.
             vec3 ground=vec3(p.x,0.,p.z);
-            float footprint=h.t*23./(475.*max(.01,abs(d.y)));
+            float footprint=h.t*23.*576./(float(viewport.y)*475.*max(.01,abs(d.y)));
             float fine=mix(hash(floor(ground*23.)),.5,smoothstep(.32,1.1,footprint));
             base*=.78+.28*fine+.25*hash(floor(ground*2.));
         }
@@ -582,5 +586,5 @@ void main(){
     float drain=oxygenStrain*edge;
     result=mix(result,vec3(.60,.71,.84)*dot(result,vec3(.21,.72,.07)),drain);
     result*=1.-.32*drain;
-    pixels[xy.y*1024+xy.x]=packUnorm4x8(vec4(result.bgr,1));
+    pixels[pixel]=packUnorm4x8(vec4(result.bgr,1));
 }

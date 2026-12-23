@@ -2,6 +2,15 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-23 · Finite wood and cabin heat
+
+- **Play.** In [either clearing](../games/clearing/README.md#stack-the-hearth), M, 1 → 2, 3 → 2, F. One 75 g portion lasts 60 s at 21 kW, longer with limited oxygen. U transfers another portion from the seven on the rack. F stops or relights the fire. V and O change ventilation. Watch the signed copper °C/s and pieces-to-air watts after burnout. [Nathan's sandwich experiment](Emergent_Play.md) prompted a controlled replay. Keep the temperature response observable.
+- **Ownership.** The optional module plans the fuel-limited reaction from starting oxygen. The clearing owns the rack, ignition, 16.8 MJ/kg usable yield, pad and contacts. Stage solids, fuel and rain until the atmosphere succeeds. Credit the two cabin layers by vertical overlap. Ventilation is part of total loss. Only the playable clearings opt into the finite stove. The ridge and independent fixtures can still supply a prescribed fire. Each uniform piece uses a fixed 14 W/K regardless of coverage. No phase change or thermal masonry.
+- **Recovery.** F5/F9 in M uses [HOT2](../games/clearing/cabin_save.cpp) in the game-specific .hearth slot. Includes boards, materials, fuel, weather, water, room, stationary plumes and last heat readings. HOT1 still restores just the pieces. Player, breathing and pause stay live. Walking F5/F9 is still boards only. The lab SPMT format is unchanged.
+- **Evidence.** [Tests and traces](../tests/README.md#finite-fuel-and-cabin-heat) cover fractional burnout, signed exchange, failed publication, exact 400-step continuation and active smoke. Standalone 9/9, CPU 10/10 and Vulkan 10/10. Played and inspected both tours and both Play.cmd launches through restart. Default client and render target 1920 × 1080, smaller desktops fit the window. Keep HUD and mouse mapping aligned. [Status](../docs/Implementation_Status.md) updated, master unchanged.
+- **Direction.** See the [game art direction](../docs/Reference_Game_Design.md) and [asset research](../docs/research/Voxel_Assets_and_Damage.md). Keep authored detail independent of representation choices. The sibling inventory and energy experiments were read-only references.
+- **Suggested next milestone.** Harvest a finite wood source in the clearing. Split, carry and load pieces while preserving mass and available fuel energy through moves, failed edits and restart. Keep the rack as a comparison fixture. Automatic flue discovery and lighting stress remain future work.
+
 ## 2026-12-23 · Movable hearth and placement updates
 
 - **Play in either clearing.** [M](../games/clearing/README.md#stack-the-hearth) switches cameras. Try 1 → 2, 3 → 2, F. Wait 30 seconds, use 2 → 3 to take copper off the stone, then 3 → 2 to restore contact. Three snap stacks. The player stays at the walking position. F5/F9 in M persist the four material owners separately from the .bay boards and .spmt lab. Room and fire remain transient.

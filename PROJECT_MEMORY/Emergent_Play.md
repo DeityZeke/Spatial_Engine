@@ -2,6 +2,14 @@
 
 Keep observations from ordinary play here, separate from milestones and acceptance criteria. Record what the player tried, what surprised them and what would be interesting to try again. Leave room for the behaviour to change as the simulation improves.
 
+## Copper between stones
+
+**Reported by Nathan, 2026-12-23, after 6792aca.** A heated stone brought the copper plate up to temperature. Sandwiching the plate between two cold stones kept it cool for a while. Adding a cool stone above copper already warming on a hot stone seemed to accelerate warming briefly, then slow it. A single stone on the centre pad passed 50 °C.
+
+The old fixed 12 °C bath and 14 W/K loss predict an isolated steady temperature of about 441 °C at a constant 6 kW. Actual oxygen limitation can reduce it. In a [matched replay](../tests/clearing.cpp) with that bath, copper kept warming in both branches. The covered plate warmed slightly more slowly from the first step. The original starting temperatures and timing are unknown. A rising temperature and an increasing warming rate are different observations.
+
+Try it again in **M**. Heat Stone C, add copper, save with **F5** and compare the copper rate in °C/s with and without a cold top stone. Reload with **F9** between branches. The finite fire and the surrounding air now change during the experiment.
+
 ## Smoke signals from the cabin
 
 **Reported by Nathan, 2026-12-23.** With smoke already built up indoors, Nathan experimented with the chimney damper and window. Varying the air supply and the amount of stored smoke changed how dense and dark the plume looked. Timing the damper produced visible gaps. He could make a rhythm of darker puffs and clear intervals, and kept playing just to see how much control he had.

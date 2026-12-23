@@ -71,12 +71,23 @@ void Hearth::move(int from, int to) {
     moved->place(first + i, pose(to, height(to)));
     pieces[i] = std::move(moved);
 }
-ContactStep Hearth::step(double intensity, double dt) {
+ContactStep Hearth::step(double intensity, double dt, const LayeredAir &air, double boundary, double &highJ) {
+    constexpr double coupling = 14; // W/K per piece
+    std::array<double, 4> ambient;
+    double upper = 0;
+    for (int j = 0; j < 4; ++j) {
+        auto b = bounds(j);
+        double fraction = std::clamp((b.hi.y - boundary) / (b.hi.y - b.lo.y), 0., 1.);
+        ambient[j] = std::lerp(air.low.degrees, air.high.degrees, fraction);
+        upper += fraction * coupling * (temperature(j) - air.high.degrees) * dt;
+    }
     std::array<double, 4> watts{};
     int i = receiver();
     if (i >= 0)
         watts[i] = power * intensity;
-    return advanceContacts(pieces, watts, dt, 14, 12);
+    auto result = advanceContacts(pieces, watts, dt, coupling, 0, ambient);
+    highJ = upper;
+    return result;
 }
 save::Bytes Hearth::encode() const {
     save::Bytes out{'H', 'O', 'T', 1};

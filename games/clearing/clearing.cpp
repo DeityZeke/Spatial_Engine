@@ -30,7 +30,7 @@ void World::apply(Action a) {
         sash = sash == Sash::topOpen ? Sash::bottomOpen : Sash::topOpen;
         break;
     case Action::fire:
-        burning = !burning;
+        burning = !burning && (!stove || fuelJ > 0);
         break;
     case Action::lamp:
         lit = !lit;
@@ -57,7 +57,16 @@ bool interior(Vec p) {
     return std::abs(p.x) < 2.83 && p.z > .17 && p.z < 4.83 && p.y > .075 && p.y < 4.14 - .5 * std::abs(p.x);
 }
 } // namespace
+bool World::refuel() {
+    if (!stove || !rack)
+        return false;
+    --rack;
+    fuelJ += chargeJ;
+    return true;
+}
 double World::firePower() const {
+    if (stove)
+        return planBurn(hearthModel, airState.room.low.oxygenFraction, burning, fuelJ, step).rate.intensity;
     return react(hearthModel, airState.room.low.oxygenFraction, burning, 1.).intensity;
 }
 AirSample World::sample(Vec p) const {
@@ -77,7 +86,7 @@ double World::concentration(Vec p) const {
 double World::transmission(Vec p) const {
     return sample(p).transmission(extinction);
 }
-Environment World::settings(const Openings &air) const {
+Environment World::settings(const Openings &air, double seconds, Burn *prepared) const {
     if (air.count > maxGaps)
         throw std::invalid_argument("invalid gap count");
     double speed = windy ? (reversed ? -3. : 3.) : 0.;
@@ -94,8 +103,14 @@ Environment World::settings(const Openings &air) const {
                     {hearthModel, burning, 1., false, .30, Outlet::chimney, .24, .16},
                     {},
                     air.obstacles};
-    if (stove && stove->receiver() >= 0)
-        env.source.model.watts -= Hearth::power;
+    if (stove) {
+        auto burn = planBurn(hearthModel, airState.room.low.oxygenFraction, burning, fuelJ, seconds);
+        env.source.supply = burn.supply;
+        if (prepared)
+            *prepared = burn;
+        if (stove->receiver() >= 0)
+            env.source.model.watts -= Hearth::power;
+    }
     auto shaft = air.shaft;
     shaft.bottom = .25;
     shaft.top = 1.3;
@@ -128,13 +143,23 @@ void World::tick(const Openings &air, double dt, AtmosphereWork *work) {
 void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *work) {
     std::vector<Region> regions;
     std::vector<Capture> buckets;
-    std::vector<std::pair<Hearth, ContactStep>> pending;
+    struct Prepared {
+        Hearth stove;
+        ContactStep contact;
+        double fuelJ;
+    };
+    std::vector<Prepared> pending;
     for (auto &[w, air, offset] : sites) {
+        Burn burn{};
+        auto env = w.settings(air, dt, &burn);
         if (w.stove) {
-            auto &entry = pending.emplace_back(*w.stove, ContactStep{});
-            entry.second = entry.first.step(w.firePower(), dt);
+            auto &next = pending.emplace_back(Prepared{*w.stove, {}, burn.remainingJ});
+            double highJ;
+            next.contact = next.stove.step(burn.rate.intensity, dt, w.airState.room, w.boundary(), highJ);
+            env.highExchangeWatts = highJ / dt;
+            env.lowExchangeWatts = (next.contact.exported - highJ) / dt;
         }
-        regions.push_back({w.airState, w.settings(air), offset});
+        regions.push_back({w.airState, std::move(env), offset});
         buckets.push_back(rain(w.water, w.capacity, .125, w.raining ? .001 : 0, dt));
     }
     advanceAtmospheres(regions, dt, {}, work);
@@ -143,8 +168,13 @@ void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *wor
         auto &world = sites[i].world;
         if (world.stove) {
             auto &next = pending[index++];
-            world.stove = std::move(next.first);
-            world.contact = next.second;
+            world.copperRate =
+                (next.stove.temperature(Hearth::plate) - world.stove->temperature(Hearth::plate)) / dt;
+            world.stove = std::move(next.stove);
+            world.contact = next.contact;
+            world.fuelJ = next.fuelJ;
+            if (world.fuelJ == 0)
+                world.burning = false;
         }
         sites[i].world.water = buckets[i].stored;
         sites[i].world.spilled += buckets[i].overflow;

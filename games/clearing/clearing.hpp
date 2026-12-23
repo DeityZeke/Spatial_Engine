@@ -60,6 +60,7 @@ struct World {
     Workshop workshop;
     std::optional<Hearth> stove;
     ContactStep contact;
+    double copperRate{}; // last completed step, degrees Celsius per second
     bool canopy = false;
     Sash sash = Sash::sliding;
     static constexpr ThermalShell shell{180000, 250, 250};
@@ -68,11 +69,20 @@ struct World {
     double water = 0, spilled = 0;
     static constexpr double ambientOxygen = AirLayer::ambientOxygen;
     static constexpr double fuelOxygenRate = .045, fullWatts = 21000;
+    // The playable stove starts with one charge and seven in the wood rack.
+    // Standalone atmosphere fixtures without a stove use prescribed supply.
+    static constexpr double yieldJPerKg = 16800000, chargeJ = yieldJPerKg * .075;
+    static constexpr unsigned charges = 8;
+    double fuelJ = chargeJ;
+    unsigned rack = charges - 1;
+    bool refuel();
+    save::Bytes saveCabin() const;
+    static World loadCabin(std::span<const std::uint8_t>, Vec eye, Style);
     static constexpr Profile profile{.075, 24., .12};
     static constexpr Combustion hearthModel{.145, .18, fullWatts, .065, fuelOxygenRate};
     double boundary() const { return profile.boundary(airState.room); }
     double outside() const { return day ? 12 : 6; }
-    Environment settings(const Openings &) const;
+    Environment settings(const Openings &, double seconds = step, Burn *prepared = nullptr) const;
     AirSample sample(Vec) const;
     double degreesAt(Vec eye) const;
     double oxygenAt(Vec position) const;

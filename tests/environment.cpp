@@ -37,6 +37,16 @@ Environment laboratory() {
 }
 void chemistry() {
     Combustion source{.1, .2, 900, .01, .002};
+    // Half oxygen response, but only 90 J left for a one-second step.
+    auto final = planBurn(source, .15, true, 90, 1);
+    CHECK(final.remainingJ == 0 && std::abs(final.supply - .2) < 1e-12);
+    CHECK(std::abs(final.rate.watts - 90) < 1e-12 && std::abs(final.rate.smokeRate - .001) < 1e-12 &&
+          std::abs(final.rate.oxygenRate - .0002) < 1e-12);
+    CHECK(planBurn(source, .1, true, 90, 1).remainingJ == 90);
+    CHECK(planBurn(source, .21, false, 90, 1).remainingJ == 90);
+    CHECK(planBurn(source, .21, true, 0, 1).rate.intensity == 0);
+    rejects([&] { planBurn(source, .21, true, -1, 1); });
+    rejects([&] { planBurn(source, .21, true, 10, 0); });
     CHECK(react(source, .21, true, 1).watts == 900);
     CHECK(react(source, .21, false, 1).watts == 0);
     CHECK(react(source, .21, true, 0).watts == 0);
