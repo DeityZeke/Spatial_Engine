@@ -1,6 +1,7 @@
 #pragma once
 #include "spatial.hpp"
-#include "layers.hpp"
+#include "environment.hpp"
+#include <memory>
 #include "smoke.hpp"
 
 namespace clearing {
@@ -14,6 +15,7 @@ enum class Action {
     wider,
     ventHeight,
     boards,
+    canopy,
     fire,
     lamp,
     flue,
@@ -36,15 +38,10 @@ struct Openings {
     };
     std::array<Gap, maxGaps> gaps{};
     unsigned count = 0;
+    std::shared_ptr<const Obstacles> obstacles;
 };
-struct Draft {
-    double entrance, side, shaft, intake;
-    double exchange;
-    std::array<double, 4> bands; // lower and upper door, lower and upper window
-    LayerFlow low, high;
-    Exhaust release{};
-    std::vector<Inlet> incoming;
-    double gapFlow = 0;
+struct Draft : Flow {
+    double entrance, side, shaft, intake, gapFlow;
 };
 struct Frame {
     Scene geometry;
@@ -56,35 +53,31 @@ struct World {
     bool opened = false, burning = false, lit = true, damper = true, raining = false, windy = true,
          reversed = false, day = true;
     int windowSteps = 0;
-    bool missingBoards = false;
+    bool missingBoards = false, canopy = false;
     Sash sash = Sash::sliding;
     static constexpr ThermalShell shell{180000, 250, 250};
     static constexpr double minVolume = 6;
-    LayeredAir room{{69, 12, 0}, {6, 12, 0}, 12};
-    Plumes plumes;
-    double seconds = 0, emitted = 0, exhausted = 0, water = 0, spilled = 0;
-    double heated = 0, lost = 0;
-    double oxygenIn = 0, oxygenOut = 0, oxygenUsed = 0;
+    Atmosphere airState{.room = {{69, 12, 0}, {6, 12, 0}, 12}, .plumes = {}};
+    double water = 0, spilled = 0;
     static constexpr double ambientOxygen = AirLayer::ambientOxygen;
     static constexpr double fuelOxygenRate = .045, fullWatts = 21000;
-    double returned = 0;
-    double boundary() const { return .075 + room.low.volume / 24.; }
+    static constexpr Profile profile{.075, 24., .12};
+    static constexpr Combustion hearthModel{.145, .18, fullWatts, .065, fuelOxygenRate};
+    double boundary() const { return profile.boundary(airState.room); }
     double outside() const { return day ? 12 : 6; }
+    Environment settings(const Openings &) const;
+    AirSample sample(Vec) const;
     double degreesAt(Vec eye) const;
     double oxygenAt(Vec position) const;
     double firePower() const;
     double concentration(Vec position) const;
     double transmission(Vec eye) const;
-    static constexpr double extinction = 31., blend = .12;
+    static constexpr double extinction = 31., blend = profile.blend;
     void apply(Action);
     Draft draft(const Openings &) const;
     void tick(const Openings &, double dt = step);
     static constexpr double step = 1. / 60;
     static constexpr double capacity = .012;
-
-  private:
-    void advanceRoom(Draft &, double dt);
-    friend void tickShelters(std::span<const Shelter>, double);
 };
 struct Shelter {
     World &world;

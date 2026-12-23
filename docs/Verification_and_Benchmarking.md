@@ -247,6 +247,14 @@ Test the [emergent world scenarios](Environmental_and_Resource_Systems.md#emerge
 
 Keep prescribed forcing tests separate from formation tests. For emergence, record the causal inputs and evolving fields before classification. Disabling labels, visual particles and camera observation must preserve the trajectory within its reproducibility contract. Repeat with a distant watershed and an unloaded cabin. Distinguish missed local hazards from good regional averages.
 
+### External comparison candidates
+
+Use [Lithium research notes](research/Lithium.md) to select hypotheses for existing workloads. First compare the current implementation with a simple independent oracle. Then change one mechanism at a time. At fixed physical extent, test 1/1024 m addressing and the nominal 2, 4, 8 and 16 mm pitches. Vary surface complexity, fragmentation, uniformity and edit rate. Include conventional and mixed geometry and independent property resolutions. Repeat with no observer and changing viewpoints. Check equivalence before timing.
+
+Report total CPU and GPU work, memory including scratch and history, dirty propagation, communication, synchronization, rebuilds, eviction, recovery and tail latency. Include setup and amortization for accelerators. Record upstream measurements separately with revision and conditions. A reference or proposed comparison is not a local result.
+
+For environmental transport, retain the [standalone chamber and regression comparisons](../tests/README.md#independent-environment-tests). Compare linear segment probes with indexed probes, charging index construction after edits and staging copies for coupled publication. Stress both quiet rooms and many active clouds, including failure with unavailable geometry.
+
 ### Candidate baselines
 
 | Workload | Credible baseline | Candidate to evaluate |

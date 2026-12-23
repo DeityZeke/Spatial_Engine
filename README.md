@@ -4,7 +4,7 @@
 **Design baseline:** [Spatial_Engine_Design_v0.3.md](docs/Spatial_Engine_Design_v0.3.md) (canonical master, preserved unchanged)  
 **Documentation package:** companion revision 0.2, aligned with master v0.3
 
-**Status** — First C++20 foundation and two playable Windows previews. The master describes longer-term goals. [Open the voxel scale comparison](examples/voxel_scale/index.html) for a separate offline visual study.
+**Status** — C++20 spatial foundation, [optional environmental simulation](src/README.md#environmental-module) and two playable Windows previews. Try the [removable canopy](games/clearing/README.md#change-the-overhang) or open the separate [voxel scale study](examples/voxel_scale/index.html). The master describes longer-term goals.
 
 ## Build and play
 
@@ -48,6 +48,7 @@ The [playable world goal](docs/Reference_Game_Design.md#playable-world-goal) sta
 ```text
 Spatial_Engine/
 ├── README.md
+├── THIRD_PARTY.md                   # provenance and notices
 ├── AGENTS.md                        # development guidance
 ├── CMakeLists.txt                   # C++20 build targets
 ├── Build.ps1                        # Windows build, tests and optional tours
@@ -70,7 +71,7 @@ Spatial_Engine/
 │   ├── clearing/                    # shared integration scene and controls
 │   ├── microvoxel/
 │   └── traditional_3d/
-├── src/                             # spatial foundation, kernels and optional preview
+├── src/                             # foundation, environmental module and preview
 ├── tests/                           # headless correctness checks
 ├── benchmarks/                      # future workloads and results
 │   └── results/
@@ -79,6 +80,8 @@ Spatial_Engine/
 ```
 
 ## 3. Documentation map
+
+See [third-party attribution](THIRD_PARTY.md) for implementation provenance and [external inspiration](docs/research/README.md#external-inspiration) for optional references.
 
 | Document | Its primary responsibility | Read when |
 |---|---|---|

@@ -4,6 +4,9 @@
 namespace clearing {
 void World::apply(Action a) {
     switch (a) {
+    case Action::canopy:
+        canopy = !canopy;
+        break;
     case Action::boards:
         missingBoards = !missingBoards;
         break;
@@ -55,189 +58,82 @@ bool interior(Vec p) {
 }
 } // namespace
 double World::firePower() const {
-    // The fire draws from the base of the hearth, below the lowest interface.
-    // F supplies a standing ignition source. Air determines the intensity.
-    return burning ? std::clamp((room.low.oxygenFraction - .145) / .035, 0., 1.) : 0.;
+    return react(hearthModel, airState.room.low.oxygenFraction, burning, 1.).intensity;
+}
+AirSample World::sample(Vec p) const {
+    if (interior(p))
+        return sampleAir(airState.room, profile, p.y);
+    return {outside(), ambientOxygen, airState.plumes.density(p)};
 }
 double World::oxygenAt(Vec p) const {
-    if (!interior(p))
-        return ambientOxygen;
-    double fraction = std::clamp(.5 + (p.y - boundary()) / (2 * blend), 0., 1.);
-    return std::lerp(room.low.oxygenFraction, room.high.oxygenFraction, fraction);
+    return sample(p).oxygen;
 }
-double World::degreesAt(Vec eye) const {
-    if (!interior(eye))
-        return outside();
-    double fraction = std::clamp(.5 + (eye.y - boundary()) / (2 * blend), 0., 1.);
-    return std::lerp(room.low.degrees, room.high.degrees, fraction);
+double World::degreesAt(Vec p) const {
+    return sample(p).degrees;
 }
-double World::concentration(Vec eye) const {
-    if (!interior(eye))
-        return plumes.density(eye);
-    double fraction = std::clamp(.5 + (eye.y - boundary()) / (2 * blend), 0., 1.);
-    return std::lerp(room.low.density(), room.high.density(), fraction);
+double World::concentration(Vec p) const {
+    return sample(p).smoke;
 }
-double World::transmission(Vec eye) const {
-    return std::exp(-extinction * concentration(eye));
+double World::transmission(Vec p) const {
+    return sample(p).transmission(extinction);
 }
-Draft World::draft(const Openings &air) const {
+Environment World::settings(const Openings &air) const {
     if (air.count > maxGaps)
         throw std::invalid_argument("invalid gap count");
-    const double speed = windy ? (reversed ? -3. : 3.) : 0;
-    const double level = boundary();
-    auto lift = [&](double degrees) { return 9.81 * (degrees - outside()) / (273.15 + degrees); };
-    // Integrate the hydrostatic head up to each opening through both layers.
-    auto head = [&](double y) {
-        return lift(room.low.degrees) * std::min(y, level) +
-               lift(room.high.degrees) * std::max(0., y - level);
-    };
-    auto wall = [&](Aperture opening, double inward) {
-        return AirPort{opening.area, .5 * inward * std::abs(inward) - head(opening.centre.y)};
-    };
-    constexpr double throat = 1.3;
-    double stackHead = head(air.shaft.centre.y) + firePower() * 9.81 * (air.shaft.centre.y - throat) * .16;
-    std::array<AirPort, portCount> ports{wall(air.entrance.lower, speed),     wall(air.entrance.upper, speed),
-                                         wall(air.side.lower, -speed),        wall(air.side.upper, -speed),
-                                         AirPort{air.shaft.area, -stackHead}, wall(air.intake, speed)};
-    for (unsigned i = 0; i < air.count; ++i) {
-        auto &[gap, n] = air.gaps[i];
-        double inward = -speed * (n.x + n.z);
-        ports[firstExtra + 2 * i] = wall(gap.lower, inward);
-        ports[firstExtra + 2 * i + 1] = wall(gap.upper, inward);
+    double speed = windy ? (reversed ? -3. : 3.) : 0.;
+    Vec wind{speed, 0, speed};
+    Environment env{profile,
+                    shell,
+                    minVolume,
+                    outside(),
+                    ambientOxygen,
+                    wind,
+                    wind * .28,
+                    {.32, 1.30, 30., 85., .045, .16, .12},
+                    {.1, 7., .37, .23, .12, .07, 1.02},
+                    {hearthModel, burning, 1., false, .30, Outlet::chimney, .24, .16},
+                    {},
+                    air.obstacles};
+    auto shaft = air.shaft;
+    shaft.bottom = .25;
+    shaft.top = 1.3;
+    env.vents = {{air.entrance.lower, {0, 0, -1}, .09},
+                 {air.entrance.upper, {0, 0, -1}, .09},
+                 {air.side.lower, {1, 0, 0}, .09},
+                 {air.side.upper, {1, 0, 0}, .09},
+                 {shaft, {0, 1, 0}, .12},
+                 {air.intake, {-1, 0, 0}, .09}};
+    for (unsigned i = 0; i < air.count; i++) {
+        const auto &[gap, n] = air.gaps[i];
+        env.vents.push_back({gap.lower, n, .09});
+        env.vents.push_back({gap.upper, n, .09});
     }
-    auto q = balanceAir(ports);
-    Draft d{q[0] + q[1], q[2] + q[3], q[4], q[5], 0, {q[0], q[1], q[2], q[3]}, {}, {}, {}, {}};
-    // The pressure solve retains the signs of both bands. Split a band cut
-    // by the interface in proportion to its clear vertical span.
-    auto route = [&](Outlet outlet, const Aperture &a, Vec normal) {
-        unsigned index = static_cast<unsigned>(outlet);
-        double rate = q[index];
-        double below = a.top > a.bottom ? std::clamp((level - a.bottom) / (a.top - a.bottom), 0., 1.)
-                                        : double(a.centre.y < level);
-        d.low.add(rate * below);
-        d.high.add(rate * (1 - below));
-        // Use precisely the donor concentrations that will leave the layer
-        // in this step. Opposed bands must never cancel tracer export.
-        double low = std::max(0., -rate) * below * room.low.density();
-        double high = std::max(0., -rate) * (1 - below) * room.high.density();
-        double split = std::clamp(level, a.bottom, a.top);
-        double height = a.top - a.bottom;
-        bool shaft = outlet == Outlet::chimney;
-        double width = shaft ? std::sqrt(a.area) : height > 0 ? a.area / height : 0;
-        Vec origin = a.centre;
-        if (shaft)
-            origin.y += .12;
-        else if (low + high > 0) {
-            // Hot exhaust curls upward as it crosses the reveal. Keep the
-            // source inside the donor span even for a partially opened sash.
-            origin.y =
-                (low * std::lerp(a.bottom, split, .78) + high * std::lerp(split, a.top, .78)) / (low + high);
-        }
-        d.release[index] = {origin, low + high, normal, width, rate > 0 ? rate / a.area : 0., height};
-        if (rate <= 0)
-            return;
-        // Sample each receiving layer separately on the exterior face.
-        Vec across = normal.x ? Vec{0, 0, 1} : Vec{1, 0, 0};
-        auto sample = [&](double flow, double bottom, double top, bool upper) {
-            if (flow <= 0)
-                return;
-            for (double u : {-.333333333333, 0., .333333333333})
-                for (double v : {.25, .75}) {
-                    Vec point = origin + across * (width * u);
-                    if (shaft)
-                        point.z += (v - .5) * width;
-                    else {
-                        point = point + normal * .09;
-                        point.y = std::lerp(bottom, top, v);
-                    }
-                    d.incoming.push_back({point, flow / 6, upper});
-                }
-        };
-        sample(rate * below, a.bottom, split, false);
-        sample(rate * (1 - below), split, a.top, true);
-    };
-    route(Outlet::doorLow, air.entrance.lower, {0, 0, -1});
-    route(Outlet::doorHigh, air.entrance.upper, {0, 0, -1});
-    route(Outlet::windowLow, air.side.lower, {1, 0, 0});
-    route(Outlet::windowHigh, air.side.upper, {1, 0, 0});
-    route(Outlet::intake, air.intake, {-1, 0, 0});
-    for (unsigned i = 0; i < air.count; ++i) {
-        auto &[gap, n] = air.gaps[i];
-        unsigned id = firstExtra + 2 * i;
-        route(static_cast<Outlet>(id), gap.lower, n);
-        route(static_cast<Outlet>(id + 1), gap.upper, n);
-        d.gapFlow += q[id] + q[id + 1];
-    }
-    // The pressure boundary is on the roof, but room air enters at the hearth.
-    auto mouth = air.shaft;
-    mouth.bottom = .25;
-    mouth.top = throat;
-    route(Outlet::chimney, mouth, {0, 1, 0});
-    d.exchange = d.low.in + d.high.in;
-    return d;
+    return env;
+}
+Draft World::draft(const Openings &air) const {
+    auto flow = airflow(airState.room, settings(air));
+    auto &q = flow.bands;
+    double gaps = 0;
+    for (size_t i = firstExtra; i < q.size(); i++)
+        gaps += q[i];
+    double door = q[0] + q[1], window = q[2] + q[3], shaft = q[4], intake = q[5];
+    return {std::move(flow), door, window, shaft, intake, gaps};
 }
 void World::tick(const Openings &air, double dt) {
-    Shelter cabin{*this, air, {}};
-    tickShelters(std::span(&cabin, 1), dt);
-}
-void World::advanceRoom(Draft &rates, double dt) {
-    const double intensity = firePower();
-    const double plumeFlow = .24 * intensity;
-    const double capture = plumeFlow > 0 ? std::clamp(-rates.shaft / plumeFlow, 0., 1.) : 0.;
-    const double source = .065 * intensity;
-    // Accelerated clearing model. Heat drives circulation even when all of
-    // the newly generated tracer leaves directly through the flue.
-    const double power = fullWatts * intensity;
-    const double rise = intensity * (.32 + 1.30 * (1 - capture));
-    const double sink = (room.high.volume - minVolume) / std::lerp(30., 85., intensity);
-    const double mixing =
-        .045 + .16 * rates.exchange + .12 * std::sqrt(std::max(0., room.low.degrees - room.high.degrees));
-    auto loss = room.advance({rates.low, rates.high, outside(), rise, sink, mixing, power * .30, power * .70,
-                              source * (1 - capture), ambientOxygen, fuelOxygenRate * intensity},
-                             shell, minVolume, dt);
-    seconds += dt;
-    emitted += source * dt;
-    exhausted += source * capture * dt + loss.smoke;
-    rates.release[static_cast<unsigned>(Outlet::chimney)].rate += source * capture;
-    heated += power * dt;
-    lost += loss.joules;
-    oxygenIn += loss.oxygenIn;
-    oxygenOut += loss.oxygenOut;
-    oxygenUsed += loss.oxygenUsed;
-    auto result = rain(water, capacity, .125, raining ? .001 : 0, dt);
-    water = result.stored;
-    spilled += result.overflow;
+    Shelter site{*this, air, {}};
+    tickShelters(std::span(&site, 1), dt);
 }
 void tickShelters(std::span<const Shelter> sites, double dt) {
-    std::vector<Exhaust> releases;
-    std::vector<Inlet> samples;
-    releases.reserve(sites.size());
-    for (unsigned i = 0; i < sites.size(); ++i) {
-        auto &[w, air, offset] = sites[i];
-        auto rates = w.draft(air);
-        w.advanceRoom(rates, dt);
-        releases.push_back(rates.release);
-        for (auto &sample : rates.incoming) {
-            sample.point = sample.point + offset;
-            sample.destination += 2 * i;
-        }
-        if (!i)
-            samples = std::move(rates.incoming);
-        else
-            samples.insert(samples.end(), rates.incoming.begin(), rates.incoming.end());
+    std::vector<Region> regions;
+    std::vector<Capture> buckets;
+    for (auto &[w, air, offset] : sites) {
+        regions.push_back({w.airState, w.settings(air), offset});
+        buckets.push_back(rain(w.water, w.capacity, .125, w.raining ? .001 : 0, dt));
     }
-    // Sample all rooms against the previous outdoor state. An exhaust parcel
-    // emitted this step cannot be inhaled or re-exported in that same step.
-    for (auto &site : sites)
-        collect(std::span(site.world.plumes.clouds), samples, dt, site.translation);
-    for (auto &s : samples) {
-        auto &w = sites[s.destination / 2].world;
-        (s.destination % 2 ? w.room.high : w.room.low).smoke += s.received;
-        w.returned += s.received;
-    }
-    for (unsigned i = 0; i < sites.size(); ++i) {
-        auto &w = sites[i].world;
-        w.plumes.tick(releases[i], w.windy ? (w.reversed ? -1. : 1.) : 0., dt);
+    advanceAtmospheres(regions, dt);
+    for (size_t i = 0; i < sites.size(); i++) {
+        sites[i].world.water = buckets[i].stored;
+        sites[i].world.spilled += buckets[i].overflow;
     }
 }
 Vec Walker::forward() const {
@@ -275,5 +171,20 @@ void Walker::walk(const Frame &f, double ahead, double strafe, double dt) {
         eye.x += dx;
     if (free(eye.x, eye.z + dz))
         eye.z += dz;
+}
+void Breathing::tick(double concentration, double oxygen, double dt) {
+    // Fictional gameplay scale. Track lifetime exposure separately from
+    // reversible breathing difficulty. Clearer air can reduce strain.
+    const double severity = std::clamp(concentration / .035, 0., 1.);
+    smoke.advance(concentration, severity, .15, .08, dt);
+    // Track oxygen independently. Smoke alone drives the cough reflex.
+    double deficit = std::clamp((lowOxygen - oxygen) / .035, 0., 1.);
+    shortage.advance(std::max(0., lowOxygen - oxygen), deficit, .12, deficit > 0 ? 0. : .10, dt);
+    cooldown = std::max(0., cooldown - dt);
+    cough = std::max(0., cough - dt);
+    if (smoke.strain >= .32 && severity > .35 && cooldown == 0) {
+        cough = .55;
+        cooldown = 3.1 - 1.7 * smoke.strain;
+    }
 }
 } // namespace clearing

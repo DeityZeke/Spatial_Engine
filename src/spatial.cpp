@@ -80,6 +80,84 @@ double intersect(Triangle t, Vec o, Vec d) {
     return a >= 0 && b >= 0 && a + b <= 1 && r >= 0 ? r : inf;
 }
 } // namespace
+namespace {
+Box unite(Box a, Box b) {
+    return {{std::min(a.lo.x, b.lo.x), std::min(a.lo.y, b.lo.y), std::min(a.lo.z, b.lo.z)},
+            {std::max(a.hi.x, b.hi.x), std::max(a.hi.y, b.hi.y), std::max(a.hi.z, b.hi.z)}};
+}
+Box extent(const Item &item) {
+    if (auto *g = std::get_if<GridBox>(&item.shape))
+        return g->bounds();
+    if (auto *b = std::get_if<Box>(&item.shape))
+        return *b;
+    const auto &t = std::get<Triangle>(item.shape);
+    return unite(unite({t.a, t.a}, {t.b, t.b}), {t.c, t.c});
+}
+// Closed broad phase retains flat triangles and grazing candidates.
+bool crosses(Box b, Vec o, Vec d, double end) {
+    double start = 0;
+    for (int i = 0; i < 3; i++) {
+        if (!d[i]) {
+            if (o[i] < b.lo[i] || o[i] > b.hi[i])
+                return false;
+        } else {
+            double a = (b.lo[i] - o[i]) / d[i], z = (b.hi[i] - o[i]) / d[i];
+            start = std::max(start, std::min(a, z));
+            end = std::min(end, std::max(a, z));
+        }
+    }
+    return start <= end;
+}
+} // namespace
+Obstacles::Obstacles(const Scene &s) : items(s.items), unavailable(s.unavailable) {
+    if (!items.empty())
+        build(0, items.size());
+}
+void Obstacles::build(size_t first, size_t end) {
+    size_t id = tree.size();
+    Box bounds = extent(items[first]);
+    for (size_t i = first + 1; i < end; i++)
+        bounds = unite(bounds, extent(items[i]));
+    tree.push_back({bounds, id + 1, first, end - first});
+    if (end - first <= 6)
+        return;
+    Vec size = bounds.hi - bounds.lo;
+    int axis = size.x > size.y ? 0 : 1;
+    if (size.z > size[axis])
+        axis = 2;
+    size_t mid = first + (end - first) / 2;
+    std::nth_element(items.begin() + first, items.begin() + mid, items.begin() + end, [&](auto &a, auto &b) {
+        Box x = extent(a), y = extent(b);
+        return x.lo[axis] + x.hi[axis] < y.lo[axis] + y.hi[axis];
+    });
+    build(first, mid);
+    build(mid, end);
+    tree[id].count = 0;
+    tree[id].end = tree.size();
+}
+std::optional<double> Obstacles::distance(Vec o, Vec d, double reach) const {
+    double norm = length(d);
+    if (!(norm > 0 && reach >= 0 && std::isfinite(norm + length(o) + reach)))
+        throw std::invalid_argument("invalid obstacle query");
+    d = d * (1 / norm);
+    std::optional<double> hit;
+    for (size_t i = 0; i < tree.size();) {
+        auto &node = tree[i++];
+        if (!crosses(node.bounds, o, d, reach)) {
+            i = node.end;
+            continue;
+        }
+        for (size_t j = node.begin; j < node.begin + node.count; j++) {
+            double t = std::visit([&](const auto &s) { return intersect(s, o, d); }, items[j].shape);
+            if (t <= reach)
+                hit = reach = t;
+        }
+    }
+    for (Box b : unavailable)
+        if (intersect(b, o, d, true) <= reach)
+            throw std::runtime_error("incomplete obstacle coverage");
+    return hit;
+}
 Result Scene::first(Vec o, Vec d, double reach) const {
     double norm = length(d);
     if (!std::isfinite(norm) || norm == 0 || !std::isfinite(length(o)) || !std::isfinite(reach) || reach < 0)
@@ -137,16 +215,7 @@ std::optional<std::vector<Box>> Scene::passages(Box channel, int axis) const {
     std::vector<double> xs{channel.lo[u], channel.hi[u]}, ys{channel.lo[v], channel.hi[v]};
     Scene local;
     for (auto &item : items) {
-        Box bounds;
-        if (auto t = std::get_if<Triangle>(&item.shape)) {
-            auto range = [&](int i) { return std::array{t->a[i], t->b[i], t->c[i]}; };
-            auto low = [&](int i) { return std::ranges::min(range(i)); };
-            auto high = [&](int i) { return std::ranges::max(range(i)); };
-            bounds = {{low(0), low(1), low(2)}, {high(0), high(1), high(2)}};
-        } else if (auto grid = std::get_if<GridBox>(&item.shape))
-            bounds = grid->bounds();
-        else
-            bounds = std::get<Box>(item.shape);
+        Box bounds = extent(item);
         if (!overlaps(bounds))
             continue;
         local.items.push_back(item);

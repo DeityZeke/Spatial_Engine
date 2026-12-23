@@ -1,0 +1,46 @@
+#pragma once
+#include "parcels.hpp"
+namespace spatial {
+inline Vec ventTangent(Vec normal) {
+    // Choose a consistent direction along the opening regardless of facing.
+    if (normal.x == 0)
+        return {1, 0, 0};
+    return Vec{-normal.z, 0, normal.x} * (normal.x < 0 ? -1. : 1.);
+}
+struct Emission {
+    spatial::Vec origin{};
+    double rate{};
+    spatial::Vec normal{};
+    double width{};
+    double inflowSpeed{}, height{};
+};
+struct Dispersion {
+    double batch, lifetime, radius, growth, decay, aging, lift;
+};
+struct Puff : spatial::Parcel {
+    unsigned source;
+    double phase;
+    spatial::Vec normal;
+    double age = 0;
+    bool underObstacle = false, clear = false;
+};
+struct Plumes {
+    std::vector<Puff> clouds;
+    double dispersed = 0;
+    void tick(std::span<const Emission>, Vec wind, const Dispersion &, const Obstacles *, double dt);
+    double density(spatial::Vec p) const;
+    double retained() const;
+
+  private:
+    struct Pending {
+        spatial::Vec moment{};
+        spatial::Vec normal{};
+        double width{};
+        double amount{};
+    };
+    std::vector<Pending> pending;
+    double elapsed = 0;
+    unsigned sequence = 0;
+};
+
+} // namespace spatial

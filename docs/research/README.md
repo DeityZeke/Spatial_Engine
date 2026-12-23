@@ -17,4 +17,6 @@ These are unverified hypotheses. The [principles](../Foundational_Principles.md)
 
 ## External inspiration
 
+[Lithium Voxel Engine](Lithium.md) is an optional source and mathematics reference. The review maps a pinned revision to candidate tests for storage, simulation, rendering and persistence. Follow the [reuse guidance](../../AGENTS.md#external-implementation-reuse) for any adaptation.
+
 The project brief cites a [voxel-engine demonstration](https://www.youtube.com/watch?v=UZ0Gs95shx0) as inspiration for skipping empty bricks, bounding vegetation by height, separating airborne matter from terrain, planning landings, presenting motion on the GPU, retaining deposits and stressing mass destruction. The questions above generalize those ideas to other providers and services. Watching the video is optional. Its architecture, development claims and reported frame rates have no standing as project evidence.

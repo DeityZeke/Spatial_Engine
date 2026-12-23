@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include <span>
 #include <cmath>
 #include <stdexcept>
 
@@ -11,7 +12,9 @@ struct AirPort {
 };
 // A single well-mixed room. Solve for the common internal pressure at which
 // incoming and outgoing volumes balance. Positive rates enter the room (m³/s).
-template <std::size_t N> std::array<double, N> balanceAir(const std::array<AirPort, N> &ports) {
+inline void balanceAir(std::span<const AirPort> ports, std::span<double> rates) {
+    if (rates.size() != ports.size())
+        throw std::invalid_argument("port and rate counts differ");
     double lo = 0, hi = 0;
     bool first = true;
     for (auto [area, head] : ports) {
@@ -23,10 +26,9 @@ template <std::size_t N> std::array<double, N> balanceAir(const std::array<AirPo
         hi = first ? head : std::max(hi, head);
         first = false;
     }
-    std::array<double, N> rates{};
     for (int step = 0; step < 60; ++step) {
         double pressure = .5 * lo + .5 * hi, net = 0;
-        for (std::size_t i = 0; i < N; ++i) {
+        for (std::size_t i = 0; i < ports.size(); ++i) {
             auto [area, head] = ports[i];
             double delta = head - pressure;
             rates[i] = .62 * area * std::copysign(std::sqrt(2 * std::abs(delta)), delta);
@@ -39,6 +41,10 @@ template <std::size_t N> std::array<double, N> balanceAir(const std::array<AirPo
         else
             hi = pressure;
     }
+}
+template <std::size_t N> std::array<double, N> balanceAir(const std::array<AirPort, N> &ports) {
+    std::array<double, N> rates{};
+    balanceAir(ports, rates);
     return rates;
 }
 // SI inputs. Integrated energy for two lumped thermal bodies in isolation.

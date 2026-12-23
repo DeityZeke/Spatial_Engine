@@ -10,16 +10,45 @@ The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies f
 
 `Scene::opening` measures projected clear area and centroid across a supplied straight channel. The caller chooses a Cartesian axis and places both ends in air. It partitions the cross section at projected blocker bounds and queries each tile centre against local geometry. This reference method targets axis-aligned boxes and complete rectangular mesh panels. A single oblique triangle, a bent duct or a highly fragmented scene exceeds its guarantees. Overlapping unavailable coverage returns no measurement. A measured area of zero means blocked. The caller ignores the centroid in that case.
 
-`balanceAir` takes opening areas in m² and external pressure divided by density in m²/s². It solves for one room pressure by bisection with a common discharge coefficient of 0.62. Signed volume rates in m³/s sum to zero within numerical tolerance. The host supplies pressure terms, boundaries and heat sources. The solver assumes constant density for flow balance.
+`balanceAir` takes opening areas in m² and external pressure divided by density in m²/s². It solves for one room pressure by bisection with a common discharge coefficient of 0.62. Signed volume rates in m³/s sum to zero within numerical tolerance. The optional environment module can derive pressure terms from host-supplied wind, opening geometry and layer temperatures. The solver assumes constant density for flow balance.
 
 [LayeredAir](layers.hpp) advances two internally mixed volumes and a thermal lining with one explicit transport step. The caller supplies separate incoming and outgoing flows per layer, heat, tracer source, circulation and mixing rates. The solver moves heat and tracer at donor concentrations and redirects excess volume across the interface at either volume limit. It reports net heat lost to the environment and tracer carried out. Unbalanced inputs and unstable transport steps are rejected before publication. The caller adds any incoming tracer after this step.
 
-Each layer stores an oxygen volume fraction. Multiply it by current layer volume to get the oxygen inventory in equivalent m³ at the model's fixed density. Inflows carry the specified exterior fraction. Outflow and internal transfers use the donor's old fraction. The caller supplies per-layer consumption rates and receives integrated oxygen input, output and use. Untracked reaction products replace consumed oxygen at equal volume. The update rejects invalid fractions, negative use or overdraft before publishing either layer. The [clearing](../games/clearing/README.md#oxygen-and-fire) owns its ignition, combustion and player response rules.
+Each layer stores an oxygen volume fraction. Multiply it by current layer volume to get the oxygen inventory in equivalent m³ at the model's fixed density. Inflows carry the specified exterior fraction. Outflow and internal transfers use the donor's old fraction. The caller supplies per-layer consumption rates and receives integrated oxygen input, output and use. Untracked reaction products replace consumed oxygen at equal volume. The update rejects invalid fractions, negative use or overdraft before publishing either layer. The [clearing](../games/clearing/README.md#oxygen-and-fire) owns ignition, source parameters and gameplay responses.
 
 ## Analytical parcels
 
 [Parcel](parcels.hpp) represents a finite, positive-radius sphere of nonnegative tracer. Its concentration falls as the square of one minus squared relative distance and integrates to the parcel inventory. `collect` samples concentration times incoming volume for all destinations together. If demand exceeds a parcel's inventory, each request receives the same fraction of its demand. The function debits the parcel and adds to the caller's receipts. Start with zero receipts each step and accumulate across source pools in a common coordinate frame.
 
-The clearing samples each incoming band at three positions across and two heights per occupied layer. Its [host](../games/clearing/clearing.cpp) owns the pressure terms, opening labels, layer assignments and order of updates. Roof deflection, dispersal, optics, wind trails and breathing are specific to this experiment.
+## Environmental module
+
+The [build](../CMakeLists.txt) exposes `spatial_environment`, an optional C++20 library linking only `spatial`. The [standalone chamber](../tests/environment.cpp) is a complete example. Build just the engine and its tests with a C++20 compiler and CMake.
+
+```sh
+cmake -S . -B build-engine -DSPATIAL_CLEARING=OFF -DSPATIAL_PREVIEW=OFF -DCMAKE_BUILD_TYPE=Release
+cmake --build build-engine --config Release
+ctest --test-dir build-engine -C Release --output-on-failure
+```
+
+The foundation already provided geometry, passage measurement, pressure balancing, layer transport, oxygen accounting and parcel collection. The following functions move the clearing's reusable mechanisms behind public interfaces.
+
+| Interface | Responsibility |
+|---|---|
+| [react](environment.hpp) | Given ignition, a normalized supply, an oxygen fraction and two thresholds, scale power in W, smoke units/s and oxygen use in equivalent m³/s together. No room or player required. |
+| [airflow](environment.cpp) | Derive wind pressure and integrated buoyancy per vent, solve signed rates, route each band across the layer interface and calculate capture, export and inlet samples. Each receiving layer uses three positions across and two heights. |
+| [Atmosphere and Region](environment.hpp) | Hold room, cloud and cumulative budgets per participant. Supply a profile, shell, circulation, exterior conditions, vents, optional exhaust index, source settings, dispersion and local obstacles. The translation places inlet samples and parcels in common coordinates. |
+| [Plumes](aerosol.hpp) | Batch emissions per band, move existing clouds, grow and disperse them, account for retired mass and query local concentration. Keep vent ordering stable across steps. |
+| [sampleAir and AirSample](environment.hpp) | Blend temperature, oxygen fraction and tracer concentration across the interface. Compute transmission along a uniform path from concentration, extinction and length. The caller selects indoor or exterior samples. |
+| [Exposure](exposure.hpp) | Optional integrated dose and bounded strain with caller-supplied severity, buildup and recovery. No player dependency in the solver. |
+
+`advanceAtmospheres` is the synchronous transaction boundary. Submit all competing regions together with distinct state owners and a positive step in seconds. It stages room solves and counters, samples all inlets from pre-existing clouds, credits the receiving layers, then advances the outdoor pools and queues exhaust. New emissions become eligible for collection on subsequent steps. A failed solve, invalid transport or incomplete obstacle query abandons all staged changes. Publication uses nonthrowing moves. The caller must exclude concurrent readers and writers. Direct calls to lower-level mutating kernels do not provide the group guarantee.
+
+[Obstacles](spatial.hpp) builds an immutable bounding volume hierarchy over a supplied scene, with the same primitive intersections as `Scene::first`. A segment returns the nearest surface distance in metres, no distance on a clear path, or an exception on incomplete coverage before or at the result. Rebuild after edits. [Outdoor motion](aerosol.cpp) sweeps the centre horizontally, tries alternate sideways motion on contact and limits rise using measured headroom. The snapshot is local to the emitting region. Other translated regions can collect smoke but their walls are not automatically included.
+
+## Integration limits
+
+The [clearing](../games/clearing/clearing.cpp) adapts authored panels, labels, ignition and tuning to engine inputs. It stages rain collection before atmosphere advancement and applies the bucket changes only after success. It also selects interior bounds, player movement, breathing thresholds and visual cues. These are scenario choices. Finite fuel, exterior oxygen depletion, a shared obstacle field and a general connected pressure network remain open. State copies and per-step allocations suit small fixtures and need profiling before scaling.
+
+The optional Windows `preview` target links the spatial foundation and Vulkan. It handles scene upload, dispatch and readback. Its camera and buffer layout still encode clearing effects. The separate `clearing_host` links the preview and scenario, builds [woodland.comp](../games/clearing/woodland.comp) and owns the window, HUD and input. Both executables use this host. Neither engine library includes or links a game. A portable rendering interface remains exploratory.
 
 See [tests](../tests/README.md) and [query contracts](../docs/Spatial_Addressing_and_Query_Contracts.md) for current coverage and longer-term obligations.

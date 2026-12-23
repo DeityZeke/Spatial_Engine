@@ -6,6 +6,17 @@ Openings measure(const Scene &scene) {
     // The shaft is a duct. For walls, find clear rectangles across each entire
     // panel first. Labels provide the HUD breakdown and the legacy band splits.
     Openings air{};
+    // Only physical surfaces participate. Foliage, grass, water, flame
+    // proxies and the lantern glow are presentation in this fixture.
+    Scene barriers;
+    barriers.unavailable = scene.unavailable;
+    for (auto &item : scene.items) {
+        unsigned material = item.color >> 24;
+        if (material != 1 && material != 2 && material != 5 && material != 6 && material != 7 &&
+            material != 9)
+            barriers.items.push_back(item);
+    }
+    air.obstacles = std::make_shared<Obstacles>(barriers);
     auto shaft = scene.opening({{-.32, 1.24, 4.10}, {.32, 7.4, 4.71}}, 1);
     if (!shaft)
         throw std::runtime_error("incomplete chimney geometry");
@@ -153,8 +164,15 @@ Frame build(Style style, const World &w) {
         if (start + .82 < 3.31)
             solid({2.85, .9, start + .82}, {3, 2.2, std::min(3.31, start + .9)}, timber, window);
     }
+    if (w.canopy) {
+        for (int i = 0; i < 9; i++)
+            solid({3.08 + i * .18, 2.33, 1.04}, {3.08 + (i + 1) * .18, 2.40, 3.90}, i % 2 ? oak : 0x04a36237);
+        for (double z : {1.10, 3.70})
+            solid({3., 2.21, z}, {4.72, 2.34, z + .14}, timber);
+        solid({4.63, 2.26, 1.02}, {4.74, 2.415, 3.92}, timber);
+    }
     for (double z : {.18, 2.4, 3.64})
-        solid({-3, 2.42, z}, {3, 2.65, z + .18}, timber);
+        solid({-3.015, 2.42, z}, {3.015, 2.65, z + .18}, timber);
     // Pitched roof, stepped profile for grid host, planar panels for mesh host.
     for (int side : {-1, 1}) {
         if (style == Style::grid) {
@@ -183,7 +201,8 @@ Frame build(Style style, const World &w) {
             roof(.32, 4.10, 4.71);
             roof(0, 4.71, 5.53);
             // Close the gap between the upper and lower slopes along the eave.
-            solid({side > 0 ? 3.46 : -3.5, 2.40, -.62}, {side > 0 ? 3.5 : -3.46, 2.58, 5.53}, timber);
+            // Set the end behind the front trim to avoid coplanar faces.
+            solid({side > 0 ? 3.46 : -3.5, 2.40, -.60}, {side > 0 ? 3.5 : -3.46, 2.58, 5.53}, timber);
         }
         if (style == Style::mesh) {
             Vec a{0, 4.34, -.62}, b{side * 3.5, 2.59, -.62}, v{0, -.22, 0};

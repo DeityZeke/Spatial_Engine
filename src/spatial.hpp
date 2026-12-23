@@ -75,6 +75,23 @@ struct Scene {
     // Disjoint clear rectangular paths through the same channel. Missing coverage is unknown.
     std::optional<std::vector<Box>> passages(Box channel, int axis) const;
 };
+// Immutable snapshot for repeated segment queries. Throw on incomplete
+// coverage so an unavailable region cannot silently become open air.
+class Obstacles {
+    struct Node {
+        Box bounds;
+        size_t end;
+        size_t begin, count;
+    };
+    std::vector<Node> tree;
+    std::vector<Item> items;
+    std::vector<Box> unavailable;
+    void build(size_t first, size_t end);
+
+  public:
+    explicit Obstacles(const Scene &);
+    std::optional<double> distance(Vec origin, Vec direction, double reach) const;
+};
 void meshBox(Scene &, Box, std::uint32_t id, std::uint32_t color);
 void gridBox(Scene &, Box, std::uint32_t id, std::uint32_t color);
 } // namespace spatial

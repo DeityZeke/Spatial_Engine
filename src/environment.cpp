@@ -1,0 +1,201 @@
+#include "environment.hpp"
+#include "exchange.hpp"
+#include <type_traits>
+
+namespace spatial {
+namespace {
+void require(bool valid) {
+    if (!valid)
+        throw std::invalid_argument("invalid environmental inputs");
+}
+bool positive(double v) {
+    return v > 0 && std::isfinite(v);
+}
+bool fraction(double v) {
+    return v >= 0 && v <= 1;
+}
+} // namespace
+Reaction react(const Combustion &m, double oxygen, bool ignited, double supply) {
+    require(fraction(oxygen) && fraction(supply) && fraction(m.cutoff) && fraction(m.full) &&
+            m.cutoff < m.full && m.watts >= 0 && m.smokeRate >= 0 && m.oxygenRate >= 0 &&
+            std::isfinite(m.watts + m.smokeRate + m.oxygenRate));
+    double intensity = ignited ? supply * std::clamp((oxygen - m.cutoff) / (m.full - m.cutoff), 0., 1.) : 0.;
+    return {intensity, intensity * m.watts, intensity * m.smokeRate, intensity * m.oxygenRate};
+}
+double Profile::boundary(const LayeredAir &room) const {
+    require(positive(area) && std::isfinite(base) && positive(room.low.volume) && positive(room.high.volume));
+    return base + room.low.volume / area;
+}
+AirSample sampleAir(const LayeredAir &room, Profile p, double elevation) {
+    require(positive(p.blend) && std::isfinite(elevation));
+    double t = std::clamp(.5 + (elevation - p.boundary(room)) / (2 * p.blend), 0., 1.);
+    return {std::lerp(room.low.degrees, room.high.degrees, t),
+            std::lerp(room.low.oxygenFraction, room.high.oxygenFraction, t),
+            std::lerp(room.low.density(), room.high.density(), t)};
+}
+double AirSample::transmission(double extinction, double metres) const {
+    require(smoke >= 0 && extinction >= 0 && metres >= 0 && std::isfinite(smoke + extinction + metres));
+    return std::exp(-extinction * smoke * metres);
+}
+Flow airflow(const LayeredAir &room, const Environment &env) {
+    const auto &source = env.source;
+    require(!source.exhaust || *source.exhaust < env.vents.size());
+    require(fraction(source.lowHeatShare) && source.captureFlow >= 0 && source.stackLift >= 0 &&
+            std::isfinite(source.captureFlow + source.stackLift + length(env.wind)) &&
+            env.outside > -273.15 && room.low.degrees > -273.15 && room.high.degrees > -273.15);
+    Flow d{};
+    d.fire = react(source.model, (source.upper ? room.high : room.low).oxygenFraction, source.ignited,
+                   source.supply);
+    const double level = env.profile.boundary(room);
+    auto lift = [&](double degrees) { return 9.81 * (degrees - env.outside) / (273.15 + degrees); };
+    // Integrate the hydrostatic head up to each opening through both layers.
+    auto head = [&](double y) {
+        return lift(room.low.degrees) * (std::min(y, level) - env.profile.base) +
+               lift(room.high.degrees) * std::max(0., y - level);
+    };
+
+    std::vector<AirPort> ports;
+    for (size_t i = 0; i < env.vents.size(); i++) {
+        auto &[a, n, offset] = env.vents[i];
+        require(std::abs(length(n) - 1) < 1e-9 && (n.y == 0 || std::abs(n.y) == 1) && a.top >= a.bottom &&
+                std::isfinite(length(a.centre) + std::abs(a.bottom) + std::abs(a.top) + std::abs(offset)));
+        double speed = -dot(n, env.wind);
+        double stack =
+            source.exhaust == i ? d.fire.intensity * 9.81 * (a.centre.y - a.top) * source.stackLift : 0;
+        ports.push_back({a.area, .5 * speed * std::abs(speed) - head(a.centre.y) - stack});
+    }
+    d.bands.resize(ports.size());
+    balanceAir(ports, d.bands);
+    // The pressure solve retains the signs of both bands. Split a band cut
+    // by the interface in proportion to its clear vertical span.
+    d.release.resize(ports.size());
+    for (size_t index = 0; index < ports.size(); ++index) {
+        const auto &[a, normal, offset] = env.vents[index];
+        double rate = d.bands[index];
+        double below = a.top > a.bottom ? std::clamp((level - a.bottom) / (a.top - a.bottom), 0., 1.)
+                                        : double(a.centre.y < level);
+        d.low.add(rate * below);
+        d.high.add(rate * (1 - below));
+        // Use precisely the donor concentrations that will leave the layer
+        // in this step. Opposed bands must never cancel tracer export.
+        double low = std::max(0., -rate) * below * room.low.density();
+        double high = std::max(0., -rate) * (1 - below) * room.high.density();
+        double split = std::clamp(level, a.bottom, a.top);
+        double height = a.top - a.bottom;
+        bool shaft = normal.y != 0;
+        double width = shaft ? std::sqrt(a.area) : height > 0 ? a.area / height : 0;
+        Vec origin = a.centre;
+        if (shaft)
+            origin = origin + normal * offset;
+        else if (low + high > 0) {
+            // Hot exhaust curls upward as it crosses the reveal. Keep the
+            // source inside the donor span even for a partially opened sash.
+            origin.y =
+                (low * std::lerp(a.bottom, split, .78) + high * std::lerp(split, a.top, .78)) / (low + high);
+        }
+        d.release[index] = {origin, low + high, normal, width, rate > 0 ? rate / a.area : 0., height};
+        if (rate <= 0)
+            continue;
+        // Sample each receiving layer separately on the exterior face.
+        Vec across = ventTangent(normal);
+        auto sample = [&](double flow, double bottom, double top, bool upper) {
+            if (flow <= 0)
+                return;
+            for (double u : {-.333333333333, 0., .333333333333})
+                for (double v : {.25, .75}) {
+                    Vec point = origin + across * (width * u);
+                    if (shaft)
+                        point.z += (v - .5) * width;
+                    else {
+                        point = point + normal * offset;
+                        point.y = std::lerp(bottom, top, v);
+                    }
+                    d.incoming.push_back({point, flow / 6, upper});
+                }
+        };
+        sample(rate * below, a.bottom, split, false);
+        sample(rate * (1 - below), split, a.top, true);
+    }
+
+    d.exchange = d.low.in + d.high.in;
+    if (source.exhaust) {
+        auto i = *source.exhaust;
+        double demand = source.captureFlow * d.fire.intensity;
+        if (demand > 0)
+            d.captured = std::clamp(-d.bands[i] / demand, 0., 1.);
+        d.release[i].rate += d.fire.smokeRate * d.captured;
+    }
+    return d;
+}
+
+namespace {
+void advanceRoom(Atmosphere &state, const Environment &env, const Flow &rates, double dt) {
+    auto &room = state.room;
+    const auto &c = env.circulation;
+    require(positive(c.coolTime) && positive(c.hotTime) && positive(env.minVolume) && c.rise >= 0 &&
+            c.spillRise >= 0 && c.mixing >= 0 && c.flowMix >= 0 && c.thermalMix >= 0);
+    auto [intensity, power, source, oxygen] = rates.fire;
+    double capture = rates.captured;
+    double rise = intensity * (c.rise + c.spillRise * (1 - capture));
+    double sink = (room.high.volume - env.minVolume) / std::lerp(c.coolTime, c.hotTime, intensity);
+    double mixing = c.mixing + c.flowMix * rates.exchange +
+                    c.thermalMix * std::sqrt(std::max(0., room.low.degrees - room.high.degrees));
+    double share = env.source.lowHeatShare;
+    auto loss = room.advance({rates.low, rates.high, env.outside, rise, sink, mixing, power * share,
+                              power * (1 - share), source * (1 - capture), env.oxygen,
+                              env.source.upper ? 0. : oxygen, env.source.upper ? oxygen : 0.},
+                             env.shell, env.minVolume, dt);
+    state.seconds += dt;
+    state.emitted += source * dt;
+    state.exhausted += source * capture * dt + loss.smoke;
+
+    state.heated += power * dt;
+    state.lost += loss.joules;
+    state.oxygenIn += loss.oxygenIn;
+    state.oxygenOut += loss.oxygenOut;
+    state.oxygenUsed += loss.oxygenUsed;
+}
+} // namespace
+void advanceAtmospheres(std::span<const Region> sites, double dt) {
+    require(positive(dt));
+    std::vector<Atmosphere> next;
+    std::vector<Flow> flows;
+    std::vector<Inlet> samples;
+    next.reserve(sites.size());
+    flows.reserve(sites.size());
+    for (unsigned i = 0; i < sites.size(); i++) {
+        const auto &site = sites[i];
+        for (unsigned j = 0; j < i; j++)
+            require(&sites[j].state != &site.state);
+        next.push_back(site.state);
+        auto &rates = flows.emplace_back(airflow(site.state.room, site.inputs));
+        advanceRoom(next.back(), site.inputs, rates, dt);
+        for (auto &sample : rates.incoming) {
+            sample.point = sample.point + site.translation;
+            sample.destination += 2 * i;
+        }
+        if (!i)
+            samples = std::move(rates.incoming);
+        else
+            samples.insert(samples.end(), rates.incoming.begin(), rates.incoming.end());
+    }
+    // Sample all rooms against the previous outdoor state. An exhaust parcel
+    // emitted this step cannot be inhaled or re-exported in that same step.
+    for (size_t i = 0; i < sites.size(); ++i)
+        collect(std::span(next[i].plumes.clouds), samples, dt, sites[i].translation);
+    for (auto &s : samples) {
+        auto &w = next.at(s.destination / 2);
+        (s.destination % 2 ? w.room.high : w.room.low).smoke += s.received;
+        w.returned += s.received;
+    }
+
+    for (size_t i = 0; i < sites.size(); i++) {
+        auto &env = sites[i].inputs;
+        next[i].plumes.tick(flows[i].release, env.drift, env.aerosol, env.obstacles.get(), dt);
+    }
+    // Only no-throw moves after every required update has succeeded.
+    static_assert(std::is_nothrow_move_assignable_v<Atmosphere>);
+    for (size_t i = 0; i < sites.size(); i++)
+        sites[i].state = std::move(next[i]);
+}
+} // namespace spatial

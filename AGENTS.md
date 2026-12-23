@@ -18,4 +18,16 @@ Read the [documentation map](README.md#3-documentation-map) and the relevant sec
 4. Update the companion that owns a changed contract and link related documents to it. Flag conflicts with the master for deliberate revision. Never silently weaken its guarantees.
 5. Open, play and visually inspect playable or visual changes before handing them back. Exercise shared scenarios in both games. Fix obvious issues and repeat the affected checks. Record meaningful progress, limitations and owner guidance in [project memory](PROJECT_MEMORY/README.md).
 
+## Engine integration for playable experiments
+
+Identify engine mechanisms and application policy first. Prototype at the simplest suitable boundary and verify behaviour against a baseline. A temporary game implementation is fine if the handoff records its limits and intended extraction or replacement. Promote proven reusable mechanisms into optional engine modules, test them headlessly without a game or renderer, and have both games consume them. Keep scenario configuration, controls, art and gameplay consequences with the application. Test failures before publication across all coupled participants.
+
+Report maturity per capability. **Explored** means an idea or experiment exists. **Demonstrated** means a playable scenario exercises it. **Integrated** means another application can call it through public engine interfaces. **Verified** means independent tests check the stated contracts within documented bounds. Running the same scenario in two games establishes demonstration only. Record remaining approximations and evidence gaps.
+
+## External implementation reuse
+
+Appropriately licensed algorithms, numerical routines, data structures, shaders, tests and subsystems may be translated into C or C++20, modified and optimized. Choose by technical fit, licensing compatibility, correctness, maintenance and measured full-workload cost. Attribution work alone is no reason to rewrite a suitable implementation. Preserve geometry independence, independent properties, observation independence, extreme spatial scalability and coordinated resource ownership.
+
+Before adapting code, verify terms for the exact files and incorporated components. Preserve required copyright, attribution, license and NOTICE material, mark translations and modifications in affected files and update the [register](THIRD_PARTY.md) with upstream commit, repository and paths. Distinguish independent ideas, adapted code and dependencies. Independently test correctness, compatibility and performance. Keep external claims separate from local measurements.
+
 The optional sibling directory named `Spatial Engine` (space) is **read-only**. Do not run tools there that write files. Adapt useful snippets locally if appropriate, verify them here and keep builds, tests, assets and documentation independent of that checkout.

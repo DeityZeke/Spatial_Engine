@@ -5,10 +5,19 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 | Target | Scope and controls |
 |---|---|
 | [foundation_tests](foundation.cpp) | F-01 to F-04, F-15, F-17, F-34 and S-11 subsets. Signed boundaries and rejections, one-cell cut from a 10 m cube, 729 small cuts against explicit cell membership, analytical heat and rain controls, and [opening](../docs/Verification_and_Benchmarking.md#shared-opening-fixture) with grid, triangle and mixed geometry. Verify hit identity, distances, a retained closed copy, negative translations and a gap before a known hit. |
+| [environment_tests](environment.cpp) | Standalone reaction, chamber, transfer, rollback and obstacle checks with no game dependency. |
 | [clearing_tests](clearing.cpp) | F-08, S-11 and S-19 subsets. Both host styles exercise the doorway, collision, repeated scene observation, foliage clearance and 100 seconds of fixed inputs. Compare flow, smoke and temperature order under wind and ventilation changes. Check 12 L stored and 0.5 L spilled from 12.5 L supplied. |
 | [Window tours](../games/clearing/windows.cpp) | Optional Windows Vulkan inspection. Use `Build.ps1 -Tours` or run each executable with `--tour output-directory`. Drive the shared window keyboard handler, verify interactions, capture the composed frames and exit. Inspect doorway, hearth, flue, ventilation, lamp, collector and creek visually. No image equality or performance claim. |
 
 Keep raw numerical conservation tests separate from reconciliation fault tests. There is no global ledger or automatic repair in these experiments.
+
+## Independent environment tests
+
+Use the [engine-only build](../src/README.md#environmental-module) to exclude both games and Vulkan. A separate 12 m³ chamber supplies its own source, temperatures and vents. Full output is 900 W. At 15% oxygen a one-second sealed step adds 450 J and 0.005 tracer units and consumes 0.001 equivalent m³ of oxygen. Zero oxygen stops the reaction. With both layers initially depleted and the vents reopened, lower-layer oxygen reached 13.38%, 17.27%, 18.67% and 19.31% at 15-second intervals. Power rose from zero to 838 W in 60 seconds.
+
+Two translated chambers exchange smoke and retain one initial unit across rooms, pending emissions, active clouds and dispersion within 1e-10. Repeated read-only observations leave the replay unchanged. Reject duplicate state, a later invalid volume limit, a later negative lifetime and missing obstacle coverage during transport. Verify unchanged counters and inventories and resume against a clean replay.
+
+Compare 3,362 mixed-scene segment queries with linear traversal. Repeat overhead interception, edge escape and removal with analytical boxes, grid solids and triangle surfaces. The clearing test additionally tracks the same cloud through 0.6 seconds with and without the canopy, reverses wind and checks both tracer ledgers. Rejecting a second cabin also preserves the first cabin's time, smoke and rain collection.
 
 ## Cabin ventilation check
 
@@ -67,7 +76,11 @@ The Windows run on 2026-12-22 accumulated smoke with a blocked flue for 31 secon
 
 | Tracer returned after reversal | Grid | Triangle |
 |---|---:|---:|
-| Window becomes inlet | 0.08138 | 0.08118 |
-| Door becomes inlet | 0.04911 | 0.04896 |
+| Window becomes inlet, authored roof (d81e514) | 0.08138 | 0.08118 |
+| Door becomes inlet, authored roof (d81e514) | 0.04911 | 0.04896 |
+| Window becomes inlet, measured geometry | 0.05038 | 0.04959 |
+| Door becomes inlet, measured geometry | 0.03672 | 0.03737 |
 
-The separate two-cabin test places an unlit receiver uphill at offset (−4.8, 5.1, −5.4) m. After 30 seconds of buildup the burning cabin vents through the door in reversed wind. Both cabins solve pressure independently. After 12 seconds the receiving player's exposure was 0.00274 on grid and 0.00271 on triangles in game concentration × seconds. A closed receiving window or a cabin outside the plume gave zero. This tests translated, aligned rooms with outdoor tracer transfer. It excludes a shared obstacle field, exterior heat transport and rendering the second cabin.
+The earlier run was saved before extraction. All other printed single-room controls for opening areas, purge, temperature-dependent draft, oxygen, power and high versus low openings matched at reported precision. The changed cloud trajectories alter concentrations at the intake samples. These differences establish sensitivity to geometry. They do not establish physical accuracy.
+
+The separate two-cabin test places an unlit receiver uphill at offset (−4.8, 5.1, −5.4) m. After 30 seconds of buildup the burning cabin vents through the door in reversed wind. Both cabins solve pressure independently. After 12 seconds the receiving player's exposure was 0.00236 on grid and 0.00240 on triangles in game concentration × seconds (previously 0.00274 and 0.00271 at d81e514). A closed receiving window or a cabin outside the plume gave zero. This tests translated, aligned rooms with outdoor tracer transfer. It excludes a shared obstacle field, exterior heat transport and rendering the second cabin.

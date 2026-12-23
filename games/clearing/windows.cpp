@@ -17,6 +17,7 @@ using preview::Vulkan;
 constexpr int width = Vulkan::width, height = Vulkan::height;
 namespace {
 struct Game {
+    explicit Game(Style provider) : style(provider) {}
     Style style;
     World world;
     Walker player;
@@ -50,6 +51,10 @@ struct Game {
             }
         }
         switch (k) {
+        case 'Y':
+            world.apply(Action::canopy);
+            dirty = true;
+            break;
         case 'X':
             world.apply(Action::boards);
             dirty = true;
@@ -211,7 +216,7 @@ struct Display {
             throw std::runtime_error("Could not open window");
         SetWindowLongPtr(win, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&g));
         BITMAPINFO info{};
-        info.bmiHeader = {sizeof(BITMAPINFOHEADER), width, -height, 1, 32, BI_RGB};
+        info.bmiHeader = {sizeof(BITMAPINFOHEADER), width, -height, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
         image = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &data, nullptr, 0);
         if (!image)
             throw std::runtime_error("Could not allocate presentation surface");
@@ -244,10 +249,10 @@ struct Display {
         auto rates = w.draft(g.frame.air);
         Vec f = g.player.forward(), e = g.player.eye;
         preview::Camera camera{{float(e.x), float(e.y), float(e.z)},
-                               float(w.seconds),
+                               float(w.airState.seconds),
                                {float(f.x), float(f.y), float(f.z)},
                                float(w.day),
-                               float(w.extinction * w.room.low.density()),
+                               float(w.extinction * w.airState.room.low.density()),
                                w.windy ? (w.reversed ? -1.f : 1.f) : 0.f,
                                float(w.raining),
                                0u,
@@ -255,17 +260,17 @@ struct Display {
                                float(w.lit),
                                {0, .86f, 3.79f},
                                float(w.firePower()),
-                               float(w.extinction * w.room.high.density()),
+                               float(w.extinction * w.airState.room.high.density()),
                                float(w.boundary()),
                                float(w.blend),
-                               float(g.breathing.strain),
+                               float(g.breathing.smoke.strain),
                                float(g.breathing.cough / .55),
                                0u,
-                               float(g.breathing.oxygenStrain)};
+                               float(g.breathing.shortage.strain)};
         auto &clouds = g.clouds;
         clouds.clear();
-        clouds.reserve(w.plumes.clouds.size());
-        for (const auto &p : w.plumes.clouds) {
+        clouds.reserve(w.airState.plumes.clouds.size());
+        for (const auto &p : w.airState.plumes.clouds) {
             if (dot(p.centre - e, f) < -p.radius)
                 continue;
             clouds.push_back({{float(p.centre.x), float(p.centre.y), float(p.centre.z)},
@@ -273,12 +278,12 @@ struct Display {
                               float(w.extinction * p.peak()),
                               float(p.phase),
                               float(p.age),
-                              float(p.underEave)});
+                              float(p.underObstacle)});
         }
         std::array<preview::WindTrail, portCount> streams{};
         unsigned streamCount = 0;
         if (g.trails) {
-            for (unsigned i = 0; i < portCount; i++) {
+            for (unsigned i = 0; i < rates.release.size(); i++) {
                 auto &band = rates.release[i];
                 if (band.inflowSpeed <= .01)
                     continue;
@@ -305,8 +310,8 @@ struct Display {
                           g.player.inside() ? "Inside" : "Outside", g.paused ? "PAUSED" : "");
             caption(14, 14, line, mint);
             std::snprintf(line, sizeof(line), "Low %.1f C   High %.1f C   Layer %.2f m   Smoke %.2f   |   %s",
-                          w.room.low.degrees, w.room.high.degrees, w.boundary(), w.room.smoke(),
-                          g.frame.air.shaft.area > 0 ? "Flue open" : "Flue blocked");
+                          w.airState.room.low.degrees, w.airState.room.high.degrees, w.boundary(),
+                          w.airState.room.smoke(), g.frame.air.shaft.area > 0 ? "Flue open" : "Flue blocked");
             caption(14, 46, line, bright);
             auto rounded = [](double q) { return std::abs(q) < .005 ? 0. : q; };
             std::snprintf(line, sizeof(line),
@@ -322,8 +327,8 @@ struct Display {
                           w.windowSteps * 25, g.frame.air.side.area(), rates.exchange, e.y, w.degreesAt(e),
                           100 * w.transmission(e));
             caption(14, 110, line, bright);
-            if (w.returned > 0) {
-                std::snprintf(line, sizeof(line), "Smoke back in %.4f", w.returned);
+            if (w.airState.returned > 0) {
+                std::snprintf(line, sizeof(line), "Smoke back in %.4f", w.airState.returned);
                 caption(14, 142, line, mint);
             }
             const auto &breath = g.breathing;
@@ -334,27 +339,29 @@ struct Display {
             const char *state = breath.cough > 0                  ? "Coughing"
                                 : low                             ? "Low oxygen"
                                 : clean && breath.effort() > .005 ? "Recovering"
-                                : breath.strain >= .65            ? "Gasping"
-                                : breath.strain >= .25            ? "Laboured"
+                                : breath.smoke.strain >= .65      ? "Gasping"
+                                : breath.smoke.strain >= .25      ? "Laboured"
                                 : clean                           ? "Clear"
                                                                   : "Smoky";
             std::snprintf(line, sizeof(line), "Mouth O2  %.1f%%     |     %s", 100 * oxygen, state);
             caption(706, 14, line, low || breath.effort() > .25 ? warning : mint, 304);
-            std::snprintf(line, sizeof(line), "Strain     Smoke %.0f%%     O2 %.0f%%", 100 * breath.strain,
-                          100 * breath.oxygenStrain);
+            std::snprintf(line, sizeof(line), "Strain     Smoke %.0f%%     O2 %.0f%%",
+                          100 * breath.smoke.strain, 100 * breath.shortage.strain);
             caption(706, 46, line, breath.effort() > .25 ? warning : bright, 304);
             std::snprintf(line, sizeof(line), "O2     Low %.1f%%     High %.1f%%",
-                          100 * w.room.low.oxygenFraction, 100 * w.room.high.oxygenFraction);
+                          100 * w.airState.room.low.oxygenFraction,
+                          100 * w.airState.room.high.oxygenFraction);
             caption(706, 78, line, mint, 304);
             double fire = w.firePower();
             const char *status = !w.burning ? "Off" : fire == 0 ? "Starved" : fire < 1 ? "Limited" : "Full";
             std::snprintf(line, sizeof(line), "Fire  %.0f%%    |    %.1f kW    %s", 100 * fire,
                           World::fullWatts * fire / 1000, status);
             caption(706, 110, line, w.burning && fire < 1 ? warning : bright, 304);
-            caption(14, 504,
-                    "WASD  Move    Drag / arrows  Look    Z  Crouch    O  Door    V  Window    T  High / low "
-                    "   F  Fire    C  Flue    L  Lantern",
-                    bright);
+            caption(
+                14, 504,
+                "WASD Move   Drag / arrows Look   Z Crouch   O Door   V Window   T High / low   Y Canopy   "
+                "F Fire   C Flue   L Lantern",
+                bright);
             caption(14, 536,
                     "[ ]  Window   X  Boards   R  Rain   G  Wind   B  Reverse   I  Trails   N  Day/night   P "
                     " Pause   "
@@ -451,13 +458,14 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     for (int i = 0; i < 6900; ++i)
         g.tick();
     view("rainy-hearth");
-    check(g.world.room.smoke() == 0 && g.world.exhausted > 0, "unexpected spillage with adequate draft");
-    check(g.world.firePower() < .7 && g.breathing.oxygenStrain > .5 && g.breathing.strain == 0,
+    check(g.world.airState.room.smoke() == 0 && g.world.airState.exhausted > 0,
+          "unexpected spillage with adequate draft");
+    check(g.world.firePower() < .7 && g.breathing.shortage.strain > .5 && g.breathing.smoke.strain == 0,
           "oxygen shortage in clear air did not affect fire and player");
     key('P');
-    double saved = g.world.room.oxygen();
+    double saved = g.world.airState.room.oxygen();
     key('V', 60);
-    check(saved == g.world.room.oxygen(), "oxygen changed while paused");
+    check(saved == g.world.airState.room.oxygen(), "oxygen changed while paused");
     key('P');
     key('O', 1500);
     view("fresh-air");
@@ -472,9 +480,9 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     view("warm");
     for (int i = 0; i < 1458; ++i)
         g.tick();
-    check(g.world.burning && g.world.room.smoke() > 1, "blocked flue should accumulate smoke");
+    check(g.world.burning && g.world.airState.room.smoke() > 1, "blocked flue should accumulate smoke");
     view("smoky");
-    double before = g.world.room.smoke();
+    double before = g.world.airState.room.smoke();
     key('P');
     key(VK_UP, 19);
     view("standing");
@@ -490,7 +498,7 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     for (int i = 0; i < 360; i++)
         g.tick();
     view("breathing");
-    check(g.breathing.strain > .5 && g.breathing.pace() < 1, "breathing did not respond");
+    check(g.breathing.smoke.strain > .5 && g.breathing.pace() < 1, "breathing did not respond");
     auto smoky = g.world;
     key(VK_HOME);
     key('O');
@@ -510,7 +518,7 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     view("recovering");
     key('O');
     key('V', 840);
-    check(g.breathing.strain == 0 && g.world.plumes.clouds.empty(), "outdoor recovery failed");
+    check(g.breathing.smoke.strain == 0 && g.world.airState.plumes.clouds.empty(), "outdoor recovery failed");
     view("recovered");
     g.world = smoky;
     g.dirty = true;
@@ -518,14 +526,24 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     key('V');
     key('H');
     g.player = Walker{{5., 1.57, -.75}, -.55, .18};
+    auto beforeCanopy = g.world;
     for (int i = 0; i < 255; ++i)
         g.tick();
     view("window-cloud");
+    g.world = beforeCanopy;
+    key('Y', 255);
+    view("canopy");
+    bool under = false;
+    for (auto &p : g.world.airState.plumes.clouds)
+        under |= p.underObstacle && p.centre.x > 3.55 && p.centre.x < 4.74;
+    check(under, "no smoke below new canopy");
+    key('Y', 65);
+    view("uncovered");
     g.player = Walker{{5., 1.57, -4.1}, -.68, .13};
     view("inlet");
     key('B', 24);
     key('H');
-    check(g.world.returned > 0, "no tracer returned through window");
+    check(g.world.airState.returned > 0, "no tracer returned through window");
     view("reentry");
     key('H');
     key('X', 180);
@@ -556,7 +574,7 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     key('C');
     key('V', 1800);
     key('N');
-    check(g.world.room.smoke() < before && g.world.draft(g.frame.air).exchange > 3,
+    check(g.world.airState.room.smoke() < before && g.world.draft(g.frame.air).exchange > 3,
           "cross draft should reduce accumulated smoke");
     view("fire");
     key(VK_RIGHT, 46);
@@ -584,7 +602,7 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     check(g.world.windowSteps == 4, "window failed to open");
     key('F');
     key('R', 2700);
-    check(g.world.room.smoke() < before * .15, "ventilation failed after extinguishing");
+    check(g.world.airState.room.smoke() < before * .15, "ventilation failed after extinguishing");
     key(VK_HOME);
     key('W', 65);
     view("lantern");
