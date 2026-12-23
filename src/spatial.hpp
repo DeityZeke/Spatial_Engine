@@ -13,6 +13,7 @@
 
 namespace spatial {
 struct Vec {
+    bool operator==(const Vec &) const = default;
     double x{}, y{}, z{};
     Vec operator+(Vec b) const { return {x + b.x, y + b.y, z + b.z}; }
     Vec operator-(Vec b) const { return {x - b.x, y - b.y, z - b.z}; }
@@ -29,12 +30,14 @@ inline double length(Vec a) {
     return std::hypot(a.x, a.y, a.z);
 }
 struct Box {
+    bool operator==(const Box &) const = default;
     Vec lo, hi;
     bool contains(Vec p) const {
         return lo.x <= p.x && p.x < hi.x && lo.y <= p.y && p.y < hi.y && lo.z <= p.z && p.z < hi.z;
     }
 };
 struct Triangle {
+    bool operator==(const Triangle &) const = default;
     Vec a, b, c;
 };
 using Cell = std::int64_t;
@@ -42,6 +45,7 @@ constexpr Cell limit = Cell{1} << 40;
 constexpr double pitch = 1. / 1024;
 Cell index(double metres);
 struct GridBox {
+    bool operator==(const GridBox &) const = default;
     std::array<Cell, 3> lo, hi;
     Box bounds() const;
     std::uint64_t count() const;
@@ -50,6 +54,8 @@ struct GridBox {
 };
 using Shape = std::variant<Box, Triangle, GridBox>;
 struct Item {
+    bool operator==(const Item &) const = default;
+    Box bounds() const;
     std::uint32_t id;
     Shape shape;
     std::uint32_t color;

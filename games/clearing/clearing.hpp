@@ -1,5 +1,6 @@
 #pragma once
 #include "spatial.hpp"
+#include "changes.hpp"
 #include "environment.hpp"
 #include <memory>
 #include "smoke.hpp"
@@ -96,7 +97,12 @@ struct Walker {
     bool inside() const { return eye.z > 0 && eye.z < 5 && std::abs(eye.x) < 3; }
 };
 enum class Layout { clearing, valley, screen, gap, bare };
-Frame build(Style, const World &, Layout = Layout::clearing);
+Frame build(Style, const World &, Layout = Layout::clearing, const Scene *customScreen = nullptr);
+Scene makeScreen(Style, int missing, bool painted);
+std::vector<Vent> screenVents(const Scene &);
+struct EditWork {
+    double author{}, journal{}, discovery{}, openings{}, index{};
+};
 // Separate, repeatable two-cabin trial. Keep the player's original clearing intact.
 struct Ridge {
     static constexpr Vec offset{-5.25, 4.875, -5.5};
@@ -107,7 +113,12 @@ struct Ridge {
     std::vector<AirLink> links;
     Frame view;
     Scene terrace;
-    static constexpr DomainId lower = 101, upper = 202, vestibule = 303;
+    static constexpr DomainId lower = 101, upper = 202, vestibule = 303, panel = 404;
+    Scene boards, surround;
+    Journal journal;
+    Style style{};
+    int missing = 0; // -1 removes the entire screen including its frame
+    bool painted = false;
     std::shared_ptr<const Domains> frames;
     bool shifted = false, turned = false;
     void place(bool shift, bool turn);
@@ -116,7 +127,9 @@ struct Ridge {
     double elapsed = 0, firstArrival = -1;
     double receivedRate = 0;
     void reset(Style);
-    void rebuild(Style);
+    void edit(int count, bool paint, EditWork *work = nullptr);
+    void adjust(int delta);
+    void cycle();
     std::array<Region, 3> regions();
     void reverse();
     void tick(AtmosphereWork *work = nullptr);

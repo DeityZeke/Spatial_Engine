@@ -1,7 +1,26 @@
 #include "clearing.hpp"
 #include <numbers>
+#include <chrono>
 namespace clearing {
-void Ridge::reset(Style style) {
+namespace {
+constexpr Box channel{{3.5, .001, 1.25}, {3.91, 2.3125, 3.625}};
+constexpr Box porchBounds{{3, 0, 1.25}, {3.875, 2.5, 3.75}};
+std::shared_ptr<const Domains> snapshot(const Ridge &r, Revision revision, const Rigid &pose,
+                                        std::shared_ptr<const Obstacles> boards) {
+    std::array records{Domain{Ridge::lower, 0, {}, r.view.air.obstacles},
+                       Domain{Ridge::upper, 0, pose, r.receiver.obstacles},
+                       Domain{Ridge::vestibule, Ridge::upper, {}, {}},
+                       Domain{Ridge::panel, Ridge::upper, {}, std::move(boards)}};
+    return std::make_shared<const Domains>(revision, records);
+}
+std::vector<Vent> measureScreen(const Scene &surround, const Scene &panel) {
+    Scene local = surround;
+    local.items.insert(local.items.end(), panel.items.begin(), panel.items.end());
+    return screenVents(local);
+}
+} // namespace
+void Ridge::reset(Style mode) {
+    style = mode;
     shifted = turned = false;
     valley = World{};
     valley.apply(Action::reverse);
@@ -29,18 +48,36 @@ void Ridge::reset(Style style) {
     porch.room = {{area * 1.55, 12, 0}, {area * (2.3125 - 1.55), 12, 0}, 12};
     elapsed = receivedRate = 0;
     firstArrival = -1;
-    rebuild(style);
-}
-void Ridge::rebuild(Style style) {
     view = build(style, valley, Layout::valley);
-    auto other = build(style, uphill, layout);
+    auto other = build(style, uphill, Layout::bare);
     receiver = std::move(other.air);
-    // Only the panel normal to the window is the exterior boundary in this
-    // trial. Keep the same control volume when the timber is removed.
-    auto paths = other.geometry.passages({{3.5, .001, 1.25}, {3.91, 2.3125, 3.625}}, 0);
+    terrace = std::move(other.geometry);
+    links.clear();
+    for (auto a : {receiver.side.lower, receiver.side.upper})
+        if (a.area > 0)
+            links.push_back({2, 1, a, a.centre});
+    // Keep only fixed channel neighbours for all subsequent opening measurements.
+    surround = {};
+    for (auto &item : terrace.items)
+        if (overlaps(item.bounds(), channel))
+            surround.items.push_back(item);
+    surround.unavailable = terrace.unavailable;
+    if (layout == Layout::screen)
+        missing = 0;
+    else if (layout == Layout::bare)
+        missing = -1;
+    else if (missing <= 0)
+        missing = 7;
+    boards = makeScreen(style, missing, painted);
+    screen = measureScreen(surround, boards);
+    journal = Journal(journal.revision() + 1);
+    frames = snapshot(*this, journal.revision(), Rigid{offset}, std::make_shared<const Obstacles>(boards));
+}
+std::vector<Vent> screenVents(const Scene &geometry) {
+    std::vector<Vent> screen;
+    auto paths = geometry.passages(channel, 0);
     if (!paths)
         throw std::runtime_error("incomplete outer screen");
-    screen.clear();
     for (auto &path : *paths) {
         double width = path.hi.z - path.lo.z;
         if (width < 1e-8 || path.hi.y - path.lo.y < 1e-8)
@@ -53,20 +90,75 @@ void Ridge::rebuild(Style style) {
         band(path.lo.y, mid);
         band(mid, path.hi.y);
     }
-    links.clear();
-    for (auto a : {receiver.side.lower, receiver.side.upper})
-        if (a.area > 0)
-            links.push_back({2, 1, a, a.centre});
-    terrace = std::move(other.geometry);
-    place(shifted, turned);
+    return screen;
+}
+void Ridge::cycle() {
+    edit(missing == 0 ? 7 : missing < 0 ? 0 : -1, painted);
+}
+void Ridge::adjust(int delta) {
+    edit(std::clamp(std::max(0, missing) + delta, 0, 11), painted);
+}
+void Ridge::edit(int count, bool paint, EditWork *work) {
+    using Clock = std::chrono::steady_clock;
+    auto last = Clock::now();
+    EditWork times;
+    auto mark = [&](double &value) {
+        auto now = Clock::now();
+        value = std::chrono::duration<double, std::milli>(now - last).count();
+        last = now;
+    };
+    auto next = makeScreen(style, count, paint);
+    auto change = comparePart(panel, frames->world(panel), boards, next);
+    if (!change)
+        return;
+    mark(times.author);
+    auto cursor = journal.revision();
+    auto changes = journal.stage(cursor, change->channel == Channel::appearance ? 2 : 1, {*change});
+    mark(times.journal);
+    bool remeasure = changes.affects(
+        cursor, panel, {Channel::geometry, Channel::availability, Channel::permeability}, channel);
+    bool reindex = changes.affects(cursor, panel, {Channel::geometry, Channel::availability});
+    mark(times.discovery);
+    std::vector<Vent> vents;
+    if (remeasure)
+        vents = measureScreen(surround, next);
+    mark(times.openings);
+    auto placed = frames;
+    if (reindex)
+        placed = snapshot(*this, changes.revision(), frames->world(upper),
+                          std::make_shared<const Obstacles>(next));
+    mark(times.index);
+    // Only nonthrowing publication follows. Frame revision may precede a paint-only change.
+    frames = std::move(placed);
+    journal = std::move(changes);
+    boards = std::move(next);
+    if (remeasure)
+        screen = std::move(vents);
+    missing = count;
+    painted = paint;
+    layout = count < 0 ? Layout::bare : count == 0 ? Layout::screen : Layout::gap;
+    if (work)
+        *work = times;
 }
 void Ridge::place(bool shift, bool turn) {
+    if (shifted == shift && turned == turn)
+        return;
     constexpr Vec pivot{-2, 0, 0};
     auto pose = Rigid::rotation({0, 1, 0}, turn ? std::numbers::pi / 6 : 0.);
     pose.origin = offset + pivot - pose.direction(pivot) + Vec{shift ? -3. : 0., 0, 0};
-    std::array records{Domain{lower, 0, {}, view.air.obstacles}, Domain{upper, 0, pose, receiver.obstacles},
-                       Domain{vestibule, upper, {}, {}}};
-    frames = std::make_shared<const Domains>(frames ? frames->revision() + 1 : 1, records);
+    auto index = frames->get(panel).geometry;
+    std::vector<Change> moves;
+    auto record = [&](DomainId id, Box local) {
+        moves.push_back({id, Channel::pose, Support(local, frames->world(id)), Support(local, pose)});
+    };
+    record(upper, receiver.obstacles->bounds().value());
+    record(vestibule, porchBounds);
+    if (auto b = index->bounds())
+        record(panel, *b);
+    auto changes = journal.stage(journal.revision(), 3, std::move(moves));
+    auto placed = snapshot(*this, changes.revision(), pose, index);
+    frames = std::move(placed);
+    journal = std::move(changes);
     shifted = shift;
     turned = turn;
 }

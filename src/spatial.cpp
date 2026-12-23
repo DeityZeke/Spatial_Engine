@@ -109,6 +109,9 @@ bool crosses(Box b, Vec o, Vec d, double end) {
     return start <= end;
 }
 } // namespace
+Box Item::bounds() const {
+    return extent(*this);
+}
 Obstacles::Obstacles(const Scene &s) : items(s.items), unavailable(s.unavailable) {
     if (!items.empty()) {
         build(0, items.size());

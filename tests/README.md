@@ -6,6 +6,7 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 |---|---|
 | [foundation_tests](foundation.cpp) | F-01 to F-04, F-15, F-17, F-34 and S-11 subsets. Signed boundaries and rejections, one-cell cut from a 10 m cube, 729 small cuts against explicit cell membership, analytical heat and rain controls, and [opening](../docs/Verification_and_Benchmarking.md#shared-opening-fixture) with grid, triangle and mixed geometry. Verify hit identity, distances, a retained closed copy, negative translations and a gap before a known hit. |
 | [domain_tests](domains.cpp) | Parts of F-04, F-25 and S-01. Compare transformed mixed-geometry queries with baked triangles, retain old snapshots and measure placement separately from construction. |
+| [change_tests](changes.cpp) | Parts of F-01, F-11, F-13, F-25, F-32 and F-34. Check typed dependencies, old and new extents, invalid revisions, bounded history and compact drill/restore cycles. |
 | [environment_tests](environment.cpp) | Standalone reaction, chamber, transfer, rollback and obstacle checks with no game dependency. |
 | [clearing_tests](clearing.cpp) | F-08, S-11 and S-19 subsets. Both host styles exercise the doorway, collision, repeated scene observation, foliage clearance and 100 seconds of fixed inputs. Compare flow, smoke and temperature order under wind and ventilation changes. Check 12 L stored and 0.5 L spilled from 12.5 L supplied. |
 | [Window tours](../games/clearing/windows.cpp) | Optional Windows Vulkan inspection. Use `Build.ps1 -Tours` or run each executable with `--tour output-directory`. Drive the shared window keyboard handler, verify interactions, capture the composed frames and exit. Inspect doorway, hearth, flue, ventilation, lamp, collector and creek visually. No image equality or performance claim. |
@@ -34,6 +35,47 @@ One CPU Release run on the development machine gave the following elapsed times.
 Both boxes have one stored record. This checks that placement avoids cell enumeration. It says little about a large active population. Timings include clock overhead, and the linear oracle uses more primitives. No throughput or general speedup claim follows.
 
 [Environmental checks](environment.cpp) move a rotated barrier between observations. A stored plume retains the old occlusion and the current query sees the newly clear path. Move and turn an emitter after seven steps, with one active batch and one pending. The old two batches stay near the old opening. New exhaust leaves along the rotated normal. Track 0.8 total tracer units within 1e-10. Reject mixed snapshots, misaligned anchors, tilted atmospheres and mismatched local geometry. [Both ridge styles](clearing.cpp) move while the upper window exhausts, retain the same geometry and indoor inventory, verify changed flow and audit 120 more steps. The [visual comparison](../games/clearing/README.md#move-the-uphill-cabin) freezes both views at 11.5 seconds.
+
+## Localized edits
+
+[Standalone checks](changes.cpp) alternate 2,000 drills and 2,000 restorations in a rotated 16 m cube at 1/1024 m pitch. One through-hole spans 1 × 16,384 × 1 cells. The four remaining disjoint boxes plus the removed column must account for exactly 2^42 cells. A cached ray through the bore must change on both removal and insertion. An adjacent ray still hits. Each restoration explicitly reuses the original solid and index. This measures known inverse edits. Automatic compaction of arbitrary damage and material transfer to debris remain open.
+
+Check rejection of stale and overflowing revisions, missing support, incomplete geometry and a future consumer cursor. Test appearance, availability and temperature subscriptions separately. Test both world placements and local support. Hold the initial snapshot across the loop, check retirement of an intermediate index by weak reference and require exactly 32 retained commits. A consumer older than the retained history must refresh even for a different domain.
+
+One standalone Release run measured 0.878 ms authoring, 4.238 ms journal preparation, 0.348 ms dependency discovery and 1.857 ms for indices and placement across all 4,000 changes. Total time including checks was 10.516 ms. The journal currently copies the bounded history while staging. This fixture has one change per commit.
+
+### Screen edit comparison
+
+The [clearing test](clearing.cpp) shifts and turns the terrace, verifies a one-board change covers 0.1875 m vertically and retains the old obstruction snapshot. Repaint and check frame identity, measured band storage and pressure. Inject unavailable channel coverage and require the failed edit to leave journal, boards, frame and measurements unchanged. Replace the board and verify a formerly clear ray is blocked.
+
+Start with smoke already in the uphill cabin. Reverse wind and compare 39 edits in the moved frame, cycling through eleven openings, full removal and closure three times. The reference regenerates both cabins with the same authored boards merged into the upper scene. It remeasures the entire cabin and outer screen and rebuilds both indices. Check every band, 24 rays per edit, pressure link rates, outdoor uptake and cabin smoke after seven steps per edit. The local update keeps both fixed indices. Physical accuracy remains unverified.
+
+One CPU Release run gave these cumulative milliseconds over 39 changes. Timing of edits excludes the seven simulation steps and correctness checks.
+
+| Work | Grid | Triangles |
+|---|---:|---:|
+| Generate boards and compare changed records | 0.072 | 0.418 |
+| Stage journal | 0.065 | 0.087 |
+| Check dependencies | 0.007 | 0.007 |
+| Remeasure outside passages | 1.060 | 3.603 |
+| Replace screen index and refresh placements | 0.137 | 0.885 |
+| Total local edit including publication and timing overhead | 1.413 | 5.099 |
+| Total full rebuild | 150.836 | 606.861 |
+
+Separately, the existing [720-step connected trial](#instrumented-connected-trial) with the screen removed used 41.97 / 46.53 ms on airflow, 1.27 / 1.39 ms on room updates, 614.21 / 1,226.54 ms on collection and 184.16 / 315.68 ms on drift and publication (grid / triangles). The fixed-pressure control still uses one combined upper index.
+
+Both [Vulkan tours](../games/clearing/windows.cpp) verify that turning skips the screen upload and painting reuses the physical snapshot. They compare the paused frame after removing one board byte-for-byte with a fresh upload of every hierarchy. On the development GPU, fixed geometry occupied 2,237,280 / 3,757,760 bytes. The screen alone used 2,640 / 32,560 bytes after removing a board. One tour measured 3.856 / 6.639 ms for fixed geometry preparation and 0.0065 / 0.0369 ms for the edited part. These are host-side hierarchy builds and mapped buffer writes. They exclude shader execution and frame presentation. The whole small screen is replaced each time.
+
+### Parcel filter comparison
+
+Every sixth step of a separate 720-step open-screen run, [filterTrial](clearing.cpp) copies all active pools and current inlets. Run [all-pairs and grouped sampling](../src/parcels.hpp) in alternating order on identical inputs. Require exact agreement on every final parcel amount and sample receipt. The [standalone fixtures](foundation.cpp) also check oversubscribed proportional sharing and unknown space on a required visibility path.
+
+| Style | All pairs | Group candidates | Positive-density visibility checks | All-pairs ms | Grouped ms |
+|---|---:|---:|---:|---:|---:|
+| Grid | 1,962,990 | 182,418 | 154,547 | 108.334 | 106.710 |
+| Mesh | 1,976,490 | 175,476 | 148,442 | 201.324 | 199.224 |
+
+These CPU Release totals include filter preparation and exclude copying the fixtures. The filter rejects about 91% of pairs. The original density check already skips visibility for zero-density pairs. The measured time difference is small and varies between runs. Keep all-pairs collection as the default. Investigate the cost of the remaining visibility queries before choosing an acceleration strategy.
 
 ## Independent environment tests
 

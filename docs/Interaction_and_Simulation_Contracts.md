@@ -83,6 +83,12 @@ Where a consumer can reconstruct the required result, consider publishing a tran
 
 GPU presentation and computation are optional. Keep profiles such as the standalone foundation usable without a GPU. Any authoritative GPU path must meet the same applicable consistency, persistence, reproducibility and verification obligations, including recovery of pending effects. Compare [publication through consumption](Verification_and_Benchmarking.md#supplemental-workloads) before choosing the execution device.
 
+### Implemented change notifications
+
+The [spatial journal](../src/README.md#change-journal) distinguishes geometry, appearance, temperature, permeability, pose, representation, availability and derived updates. An invalidation names the previous and next revision, origin, domain and affected support. Consumers declare their relevant channels and test either local or world bounds. Losing history requires refreshing the observation. A cached clear path must respond to a new blocker even if its previous result contained no object IDs.
+
+In the [ridge trial](../games/clearing/README.md#edit-the-screen), a local edit can change the flow of the entire connected set. The host publishes new opening bands with the matching obstacle snapshot, keeps the existing inventories and resolves pressure for the connected rooms. A paint change leaves those physical inputs intact. Derived GPU publication has a separate consumption cursor. The prototype uses a single synchronous writer and supports no durable replay.
+
 ## 5. Coordinated world transaction
 
 A structural edit may affect several authoritative owners. The following immediate invariants differ from physical effects that evolve after commit:

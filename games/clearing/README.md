@@ -114,6 +114,21 @@ Press **K** in either game. The clearing waits while you observe a separate expe
 
 ![Warm start with opposite flows through the sealed porch window](ridge-counterflow.png)
 
+### Edit the screen
+
+These controls apply inside the **K** ridge trial. The walking scene retains its separate window and fireplace controls.
+
+1. Start with a sealed screen. Press **P** to pause, then **Y** to face the window toward you. **M** moves the terrace. Both controls keep the current edits.
+2. Press **C** to toggle teal paint. **Rev** advances while the opening area, pressure, stored air and smoke stay the same.
+3. Press `]` to remove one board. Watch the area and signed flow change immediately. Repeat to widen the opening, up to eleven boards. Press `[` to replace one. **X** still cycles between sealed, seven boards removed and the entire screen removed. From a custom gap, **X** removes the whole screen.
+4. Return to the original pose and unpause to let the outdoor plume reach the gap. Reseal it and compare **Outside to porch** with the smoke already inside. **R** restarts the experiment with the current board count and finish.
+
+| One board out, paused | Seven boards out, running |
+|---|---|
+| ![One missing board on the painted grid screen](ridge-board.png) | ![Open painted mesh screen and wind trails](ridge-local.png) |
+
+The screen has its own stable ID and local index. Changing a board rebuilds that small part and measures its opening against the fixed surroundings. The connected rooms still respond together. Paint changes only the visible finish. **Rev** counts published changes, including moves and restarts. These edits last for the current trial. See [how the engine tracks changes](../../src/README.md#change-journal).
+
 ### Move the uphill cabin
 
 In the ridge trial, **M** toggles a 3 m shift toward negative world X. **Y** toggles a 30° turn about a vertical pivot near the front wall. They work independently, including while paused. **X** keeps the placement when editing the screen. **R** and **T** restart at the original placement.
@@ -127,7 +142,7 @@ In the ridge trial, **M** toggles a 3 m shift toward negative world X. **Y** tog
 |---|---|
 | ![Smoke emerging from the original uphill window](ridge-before.png) | ![Turned cabin with the previous plume left in the air](ridge-moved.png) |
 
-The preview keeps two local acceleration structures on the GPU. The second receives the same pose as the [simulation](../../src/README.md#air-and-moving-frames). Only the placement changes on M or Y. The experiment uses discrete moves and assumes the structure is stationary between them. It omits motion-induced wind, displacement of outdoor air and collisions during the move.
+The preview keeps the valley, terrace and editable screen in separate GPU hierarchies. The terrace and screen receive the same pose as the [simulation](../../src/README.md#air-and-moving-frames). Only the placement changes on M or Y. The experiment uses discrete moves and assumes the structure is stationary between them. It omits motion-induced wind, displacement of outdoor air and collisions during the move.
 
 ### Reading the ridge instruments
 

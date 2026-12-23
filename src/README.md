@@ -14,6 +14,18 @@ Build a new `Domains(revision, records)` before swapping the shared snapshot. Su
 
 Movement rebuilds the small placement list, reusing cached local bounds and local acceleration structures. This baseline has linear discovery cost in the number of placements. See the [conversion contract](../docs/Spatial_Addressing_and_Query_Contracts.md#3-reference-frames-and-conversion) and [tests and timings](../tests/README.md#domain-motion-and-detachment).
 
+## Change journal
+
+[Journal](changes.hpp) is a small, synchronous spatial library service. One history has one writer. `stage(expected, origin, changes)` returns a new value at the next revision. Supply the current revision and an application-defined operation origin. Stage any dependent changes before publishing. A stale base, revision overflow, empty commit, missing domain, malformed bounds or a pose without both supports fails. The original journal is unchanged. Retain the journal value alongside a compatible domain snapshot if a reader needs the old history.
+
+Each change names a stable domain and channel. `Support` pairs local bounds with a conservative world enclosure at the corresponding pose. Supply old support for removal, new support for insertion and both for movement or replacement. Include moved children whose consumers need world invalidation. Bounds describe the changed information. Consumers decide how far consequences propagate.
+
+Use `affects(cursor, domain, channels, region)` to test a cached observation, including an empty observation. A named domain compares local bounds. Domain zero searches all world bounds. Omit the region for a whole-domain dependency. Contact with either extent counts. The last 32 commits are retained, with variable numbers of changes per commit. Older cursors require a refresh, future cursors fail. Keep cursors within one history. This in-memory record of invalidations cannot replay payloads or undo edits.
+
+[comparePart](changes.cpp) compares complete, ordered scenes for one editable part at a fixed pose. It strips equal prefixes and suffixes and bounds the remaining runs. It recognizes a colour-only update when IDs and shapes agree. A combined shape and colour edit uses the geometry channel, so visual consumers subscribe to both. Unavailable input rejects the comparison. Providers with exact edit knowledge may report a tighter support directly.
+
+The [ridge](../games/clearing/ridge.cpp) assigns domain 404 to the screen under the uphill cabin. It stages new boards, journal, measured bands and a new shared placement snapshot before publishing. A colour edit retains the physical frame revision. A pose edit leaves all local indices intact. The preview consumes pending changes before drawing and uploads only the screen hierarchy for a board or finish edit. Reset establishes a new baseline. The implementation still scans the small placement list and replaces a complete edited part. General topology propagation, persistent history and concurrent publication remain open. See [edit verification](../tests/README.md#localized-edits).
+
 ## Passage measurements and air exchange
 
 `Scene::passages` returns disjoint clear boxes across a supplied panel. It merges clear tiles into runs and joins adjacent runs with identical spans. A nonrectangular opening may yield several rectangles. An empty list means no through path. Missing coverage returns no list. The clearing scans four wall panels this way and uses `opening` for the flue.
@@ -29,6 +41,8 @@ Each layer stores an oxygen volume fraction. Multiply it by current layer volume
 ## Analytical parcels
 
 [Parcel](parcels.hpp) represents a finite, positive-radius sphere of nonnegative tracer. Its concentration falls as the square of one minus squared relative distance and integrates to the parcel inventory. `collect` samples concentration times incoming volume for all destinations together. If demand exceeds a parcel's inventory, each request receives the same fraction of its demand. The function debits the parcel and adds to the caller's receipts. Start with zero receipts each step and accumulate across source pools in a common coordinate frame.
+
+The optional `collectFiltered` experiment bounds groups of six adjacent samples in each source frame. Candidate parcels still use individual density and visibility tests and compete in the original order. The [comparison](../tests/README.md#parcel-filter-comparison) retains all-pairs `collect` as the runtime default.
 
 ## Environmental module
 

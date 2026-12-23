@@ -71,7 +71,12 @@ Hit traceLocal(vec3 o,vec3 d,float farT,bool shadow,bool aerosol,uint root){
 Hit trace(vec3 o,vec3 d,float farT,bool shadow,bool aerosol){
     Hit h=traceLocal(o,d,farT,shadow,aerosol,0u);
     if(basis.z==0. || (shadow && h.color!=0u))return h;
-    Hit u=traceLocal(localPoint(o),localVector(d),h.t,shadow,aerosol,nodes[0].end);
+    vec3 p=localPoint(o), v=localVector(d);
+    Hit u=traceLocal(p,v,h.t,shadow,aerosol,nodes[0].end);
+    if(basis.w>0. && !(shadow && u.color!=0u)){
+        Hit part=traceLocal(p,v,u.t,shadow,aerosol,uint(basis.w));
+        if(part.color!=0u)u=part;
+    }
     if(u.color==0u)return h;
     u.n.xz=mat2(basis.xy,vec2(-basis.y,basis.x))*u.n.xz;
     return u;

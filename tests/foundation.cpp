@@ -182,9 +182,27 @@ void parcelControls() {
     auto pool = std::span(&p, 1);
     rejects<std::invalid_argument>([&] { collect(pool, requests, -1, offset); });
     CHECK(p.amount == 2);
+    auto filtered = p;
+    auto receipts = requests;
+    collectFiltered(std::span(&filtered, 1), receipts, 1, offset);
     collect(pool, requests, 1, offset);
+    CHECK(filtered.amount == p.amount);
+    for (size_t i = 0; i < requests.size(); ++i)
+        CHECK(receipts[i].received == requests[i].received);
     CHECK(p.amount == 0 && requests[2].received == 0);
     CHECK(std::abs(requests[0].received - .5) < 1e-12 && std::abs(requests[1].received - 1.5) < 1e-12);
+    // Both routes must reject a potential recipient behind unknown space.
+    Scene gap;
+    gap.unavailable.push_back({{.1, -1, -1}, {.2, 1, 1}});
+    ObstacleField obstacles;
+    obstacles.add(std::make_shared<Obstacles>(gap));
+    Parcel cloud{{}, 1, 1};
+    std::array<Inlet, 7> probes{};
+    probes.back() = {{.3, 0, 0}, 1, 0};
+    auto clouds = std::span(&cloud, 1);
+    rejects<std::runtime_error>([&] { collect(clouds, probes, 1, {}, obstacles); });
+    rejects<std::runtime_error>([&] { collectFiltered(clouds, probes, 1, {}, obstacles); });
+    CHECK(cloud.amount == 1 && probes.back().received == 0);
 }
 int main() {
     oxygenControls();

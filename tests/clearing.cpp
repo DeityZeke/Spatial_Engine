@@ -482,6 +482,8 @@ void ridgeTrial(Style style) {
         auto start = Clock::now();
         trial.layout = layout;
         trial.reset(style);
+        // The historical control uses a single combined upper index.
+        trial.receiver = build(style, trial.uphill, layout).air;
         auto rates = trial.uphill.draft(trial.receiver).bands;
         if (control.empty())
             control = rates;
@@ -504,7 +506,7 @@ void ridgeTrial(Style style) {
             CHECK(trial.firstArrival < 0 && trial.uphill.airState.returned == 0);
             auto mass = trial.valley.airState.plumes.retained();
             trial.layout = Layout::gap;
-            trial.rebuild(style);
+            trial.receiver = build(style, trial.uphill, trial.layout).air;
             CHECK(trial.valley.airState.plumes.retained() == mass);
             for (int i = 0; i < 120; i++)
                 fixed();
@@ -627,8 +629,7 @@ void connectedRidge(Style style) {
     // Close around existing smoke, then reopen without discarding the pocket.
     double trapped = r.porch.room.smoke();
     CHECK(trapped > 0);
-    r.layout = Layout::screen;
-    r.rebuild(style);
+    r.edit(0, false);
     CHECK(r.porch.room.smoke() == trapped);
     auto held = r.porch.collected, crossings = r.porch.returned;
     for (int i = 0; i < 120; i++) {
@@ -636,19 +637,190 @@ void connectedRidge(Style style) {
         audit();
     }
     CHECK(r.porch.collected == held && r.porch.returned > crossings);
-    r.layout = Layout::gap;
-    r.rebuild(style);
+    r.edit(7, false);
     for (int i = 0; i < 120; i++) {
         r.tick();
         audit();
     }
     CHECK(r.porch.collected > held);
 }
+void filterTrial(Style style) {
+    using Clock = std::chrono::steady_clock;
+    using Millis = std::chrono::duration<double, std::milli>;
+    Ridge r;
+    r.layout = Layout::bare;
+    r.reset(style);
+    double linear = 0, filtered = 0, total = 0;
+    CollectionCounts counts{};
+    for (int i = 0; i < 720; i++) {
+        r.tick();
+        if (i % 6 != 5)
+            continue;
+        auto sites = r.regions();
+        auto rates = networkAirflow(sites, r.links);
+        std::vector<Inlet> samples;
+        for (size_t k = 0; k < sites.size(); ++k) {
+            for (auto s : rates.rooms[k].incoming) {
+                s.point = sites[k].pose().point(s.point);
+                samples.push_back(s);
+            }
+        }
+        auto compare = samples;
+        auto &field = r.frames->obstacles();
+        for (auto &site : sites) {
+            auto &pool = site.state.plumes;
+            auto a = pool.clouds, b = a;
+            Vec origin = pool.storageOrigin();
+            auto baseline = [&] {
+                auto t = Clock::now();
+                collect(std::span(a), samples, World::step, origin, field);
+                linear += Millis(Clock::now() - t).count();
+            };
+            auto candidate = [&] {
+                auto t = Clock::now();
+                auto c = collectFiltered(std::span(b), compare, World::step, origin, field);
+                filtered += Millis(Clock::now() - t).count();
+                counts.pairs += c.pairs;
+                counts.candidates += c.candidates;
+                counts.visibility += c.visibility;
+            };
+            if (i % 12 == 5) {
+                baseline();
+                candidate();
+            } else {
+                candidate();
+                baseline();
+            }
+            for (size_t j = 0; j < a.size(); ++j)
+                CHECK(a[j].amount == b[j].amount);
+        }
+        for (size_t j = 0; j < samples.size(); ++j) {
+            CHECK(samples[j].received == compare[j].received);
+            total += samples[j].received;
+        }
+    }
+    CHECK(total > 0 && counts.visibility > 0 && counts.candidates < counts.pairs);
+    std::cout << "Smoke filter pairs " << counts.pairs << " candidates " << counts.candidates
+              << " visibility " << counts.visibility << " baseline " << linear << " filtered " << filtered
+              << " ms\n";
+}
+void localEdits(Style style) {
+    using Clock = std::chrono::steady_clock;
+    Ridge r;
+    r.reset(style);
+    r.place(true, true);
+    auto original = r.frames;
+    auto pose = original->world(Ridge::panel);
+    auto low = original->get(Ridge::lower).geometry, high = original->get(Ridge::upper).geometry;
+    auto sample = [&](auto &frames) {
+        return frames->obstacles().first(pose.point({4, 1.98, 2.2}), pose.direction({-1, 0, 0}), .6);
+    };
+    CHECK(sample(original).closestKnown->domain == Ridge::panel);
+    r.adjust(1);
+    CHECK(!sample(r.frames).closestKnown && sample(original).closestKnown);
+    auto delta = r.journal.records().back().changes.front();
+    CHECK(delta.before && !delta.after && delta.before->local.hi.y - delta.before->local.lo.y == .1875);
+    auto retained = r.frames;
+    auto bands = r.screen.data();
+    auto flow = networkAirflow(r.regions(), r.links);
+    r.edit(1, true);
+    CHECK(r.frames == retained && r.screen.data() == bands &&
+          r.journal.records().back().changes.front().channel == Channel::appearance);
+    CHECK(flow.links == networkAirflow(r.regions(), r.links).links);
+    auto version = r.journal.revision();
+    r.surround.unavailable.push_back({{3.6, .1, 2}, {3.8, 2, 2.2}});
+    bool rejected = false;
+    try {
+        r.edit(2, true);
+    } catch (const std::runtime_error &) {
+        rejected = true;
+    }
+    CHECK(rejected && r.frames == retained && r.journal.revision() == version && r.missing == 1 &&
+          r.screen.data() == bands);
+    r.surround.unavailable.clear();
+    r.adjust(-1);
+    CHECK(sample(r.frames).closestKnown && !sample(retained).closestKnown);
+    double full = 0, local = 0;
+    EditWork total{};
+    int edits = 0;
+    // Preload tracer so the comparison exercises transport through edited geometry.
+    r.place(false, false);
+    r.edit(-1, true);
+    for (int i = 0; i < 360; i++)
+        r.tick();
+    CHECK(r.uphill.airState.room.smoke() > 0);
+    r.reverse();
+    r.place(true, true);
+    Ridge oracle = r;
+    for (int pass = 0; pass < 3; pass++) {
+        for (int count : {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, -1, 0}) {
+            auto start = Clock::now();
+            EditWork work;
+            r.edit(count, true, &work);
+            local += std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+            total.author += work.author;
+            total.journal += work.journal;
+            total.index += work.index;
+            total.openings += work.openings;
+            total.discovery += work.discovery;
+            ++edits;
+            CHECK(low == r.frames->get(Ridge::lower).geometry &&
+                  high == r.frames->get(Ridge::upper).geometry);
+            CHECK(pose.origin == r.frames->world(Ridge::panel).origin);
+            start = Clock::now();
+            // Independently rebuild both cabins, merging the boards into the upper scene.
+            oracle.view = build(style, oracle.valley, Layout::valley);
+            auto wood = makeScreen(style, count, true);
+            auto rebuilt = build(style, oracle.uphill, Layout::bare, &wood);
+            auto &scene = rebuilt.geometry;
+            oracle.receiver = std::move(rebuilt.air);
+            oracle.links.clear();
+            for (auto a : {oracle.receiver.side.lower, oracle.receiver.side.upper})
+                if (a.area > 0)
+                    oracle.links.push_back({2, 1, a, a.centre});
+            oracle.screen = screenVents(scene);
+            std::array records{Domain{Ridge::lower, 0, {}, oracle.view.air.obstacles},
+                               Domain{Ridge::upper, 0, pose, oracle.receiver.obstacles},
+                               Domain{Ridge::vestibule, Ridge::upper, {}, {}}};
+            oracle.frames = std::make_shared<const Domains>(r.frames->revision(), records);
+            full += std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+            CHECK(r.screen.size() == oracle.screen.size());
+            for (size_t i = 0; i < r.screen.size(); i++) {
+                auto a = r.screen[i].opening, b = oracle.screen[i].opening;
+                CHECK(a.centre == b.centre && a.area == b.area && a.bottom == b.bottom && a.top == b.top);
+            }
+            for (int h = 0; h < 24; h++) {
+                auto ray = [&](auto &frames) {
+                    return frames->obstacles().first(pose.point({4, .04 + h * .09, 2.2}),
+                                                     pose.direction({-1, 0, 0}), 1.5);
+                };
+                auto a = ray(r.frames), b = ray(oracle.frames);
+                CHECK(a.complete && b.complete && bool(a.closestKnown) == bool(b.closestKnown));
+                if (a.closestKnown)
+                    CHECK(a.closestKnown->metres == b.closestKnown->metres);
+            }
+            CHECK(networkAirflow(r.regions(), r.links).links ==
+                  networkAirflow(oracle.regions(), oracle.links).links);
+            for (int j = 0; j < 7; j++) {
+                r.tick();
+                oracle.tick();
+            }
+            CHECK(r.porch.collected == oracle.porch.collected &&
+                  r.uphill.airState.room.smoke() == oracle.uphill.airState.room.smoke());
+        }
+    }
+    CHECK(r.journal.records().size() == Journal::capacity);
+    std::cout << "Local edits " << edits << " author " << total.author << " journal " << total.journal
+              << " discovery " << total.discovery << " openings " << total.openings << " indices "
+              << total.index << " total " << local << " full " << full << " ms\n";
+}
 int main() {
     auto grid = purge(Style::grid), mesh = purge(Style::mesh);
     for (int i = 0; i <= 4; ++i)
         CHECK(std::abs(grid[i] - mesh[i]) < .005);
     for (auto style : {Style::grid, Style::mesh}) {
+        localEdits(style);
+        filterTrial(style);
         connectedRidge(style);
         ridgeTrial(style);
         oxygenAndFire(style);

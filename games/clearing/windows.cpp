@@ -26,6 +26,9 @@ struct Game {
     std::optional<Ridge> ridge;
     Walker observer;
     bool ridgePaused = false, uploadTrial = false, highlight = true;
+    Revision uploaded{};
+    size_t fixedBytes{}, partBytes{}, partUploads{};
+    double fixedMs{}, partMs{};
     void overlook() { observer = Walker{{7.4, 5.15, -8.25}, -1.045, -.075}; }
     Walker &camera() { return ridge ? observer : player; }
     HDC completedFrame{};
@@ -58,11 +61,15 @@ struct Game {
                 ridge->place(ridge->shifted, !ridge->turned);
                 break;
             case 'X':
-                ridge->layout = ridge->layout == Layout::screen ? Layout::gap
-                                : ridge->layout == Layout::gap  ? Layout::bare
-                                                                : Layout::screen;
-                ridge->rebuild(style);
-                uploadTrial = true;
+                ridge->cycle();
+                break;
+            case VK_OEM_4:
+            case VK_OEM_6:
+                ridge->adjust(k == VK_OEM_6 ? 1 : -1);
+                break;
+            case 'C':
+                if (ridge->missing >= 0)
+                    ridge->edit(ridge->missing, !ridge->painted);
                 break;
             case 'R':
                 ridge->reset(style);
@@ -187,8 +194,21 @@ struct Game {
     }
     void update(Vulkan &renderer) {
         if (ridge) {
-            if (uploadTrial)
-                renderer.upload(ridge->view.geometry, &ridge->terrace);
+            using Clock = std::chrono::steady_clock;
+            if (uploadTrial) {
+                auto start = Clock::now();
+                fixedBytes = renderer.upload(ridge->view.geometry, &ridge->terrace);
+                fixedMs = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+            }
+            if (uploadTrial ||
+                ridge->journal.affects(uploaded, Ridge::panel,
+                                       {Channel::geometry, Channel::appearance, Channel::representation})) {
+                auto start = Clock::now();
+                partBytes = renderer.uploadPart(ridge->boards);
+                partMs = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+                ++partUploads;
+            }
+            uploaded = ridge->journal.revision();
             uploadTrial = false;
             return;
         }
@@ -455,8 +475,10 @@ struct Display {
             auto &r = *g.ridge;
             constexpr auto bright = RGB(247, 245, 226), mint = RGB(153, 234, 203);
             char line[256];
+            char gap[40];
+            std::snprintf(gap, sizeof(gap), "%d board%s removed", r.missing, r.missing == 1 ? "" : "s");
             const char *screen = r.layout == Layout::screen ? "Sealed"
-                                 : r.layout == Layout::gap  ? "Seven boards removed"
+                                 : r.layout == Layout::gap  ? gap
                                                             : "Removed";
             std::snprintf(line, sizeof(line), "%s  /  Ridge   %.1f s   %s   %s   %s",
                           g.style == Style::grid ? "GRID" : "MESH", r.elapsed,
@@ -464,7 +486,8 @@ struct Display {
                           r.uphill.reversed ? "Uphill wind" : "Downhill wind", g.ridgePaused ? "PAUSED" : "");
             caption(14, 14, line, mint);
             auto &room = r.uphill.airState.room;
-            std::snprintf(line, sizeof(line), "Screen   %s   %.2f m2", screen, faceArea);
+            std::snprintf(line, sizeof(line), "Screen   %s   %.2f m2    Rev %llu", screen, faceArea,
+                          static_cast<unsigned long long>(r.journal.revision()));
             caption(14, 46, line, bright);
             std::snprintf(line, sizeof(line), "Cabin   %.1f C    O2  %.2f%%", room.mean(),
                           100 * room.oxygen() / room.volume());
@@ -494,8 +517,8 @@ struct Display {
             if (g.highlight)
                 caption(792, 440, "Smoke highlighted", RGB(255, 207, 131));
             caption(14, 504,
-                    "X  Screen    B  Reverse wind    T  Warm / ambient restart    R  Restart    I  Highlight "
-                    "smoke    P  Pause    K  Back",
+                    "X  Screen   [ ]  Boards   C  Paint   B  Wind   T  Warm / ambient   R  Restart   I  "
+                    "Smoke   P  Pause   K  Back",
                     bright);
             std::snprintf(line, sizeof(line),
                           "Uphill   M  Shift %s    Y  Turn %s     WASD  Fly    Drag / arrows  Look    Home  "
@@ -869,6 +892,34 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     view("ridge-counterflow");
     flow = networkAirflow(g.ridge->regions(), g.ridge->links);
     check(flow.links[0] > 0 && flow.links[1] < 0 && g.ridge->screen.empty(), "no sealed counterflow");
+    key('P');
+    auto uploads = g.partUploads;
+    key('Y');
+    check(g.partUploads == uploads, "pose caused a board upload");
+    auto original = g.ridge->frames;
+    key('C');
+    check(g.ridge->frames == original && g.partUploads == uploads + 1,
+          "paint changed collision or missed upload");
+    view("ridge-painted");
+    key(VK_OEM_6);
+    check(g.ridge->missing == 1 && g.partUploads == uploads + 2 && !g.ridge->screen.empty(),
+          "board edit missed");
+    view("ridge-board");
+    std::cout << "ridge upload fixed " << g.fixedBytes << " bytes " << g.fixedMs << " ms, board part "
+              << g.partBytes << " bytes " << g.partMs << " ms\n";
+    // Same frozen pose, state and HUD, this time republishing every hierarchy.
+    auto pixels = static_cast<unsigned char *>(display.data);
+    std::vector<unsigned char> partial(pixels, pixels + width * height * 4);
+    g.uploadTrial = true;
+    display.draw(g, renderer);
+    GdiFlush();
+    check(std::equal(partial.begin(), partial.end(), pixels),
+          "partial screen upload differed from complete upload");
+    key(VK_OEM_4);
+    check(g.ridge->screen.empty(), "board closure failed");
+    key('X');
+    key('P', 180);
+    view("ridge-local");
     key('K');
     check(!g.ridge && g.world.airState.seconds == beforeTrial, "clearing changed during trial");
 }

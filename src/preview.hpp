@@ -35,7 +35,9 @@ class Vulkan {
     static constexpr int width = 1024, height = 576;
     explicit Vulkan(const char *shader);
     ~Vulkan();
-    void upload(const spatial::Scene &, const spatial::Scene *second = nullptr);
+    size_t upload(const spatial::Scene &, const spatial::Scene *second = nullptr);
+    // Replace an independently indexed part of the second placement.
+    size_t uploadPart(const spatial::Scene &);
     std::span<const std::uint32_t> draw(Camera, std::span<const Cloud>, std::span<const WindTrail>,
                                         spatial::Vec secondAxis = {1, 0, 0});
 };

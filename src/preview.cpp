@@ -92,6 +92,8 @@ void bake(std::vector<Node> &out, std::span<Primitive> p) {
 } // namespace
 struct Vulkan::Device {
     bool hasSecond = false;
+    size_t fixedNodes = 0;
+    bool hasPart = false;
     VkInstance instance{};
     VkPhysicalDevice gpu{};
     VkDevice dev{};
@@ -269,7 +271,7 @@ Vulkan::Vulkan(const char *path) : device(std::make_unique<Device>()) {
     device->init(path);
 }
 Vulkan::~Vulkan() = default;
-void Vulkan::upload(const Scene &scene, const Scene *second) {
+size_t Vulkan::upload(const Scene &scene, const Scene *second) {
     if (scene.items.empty() || scene.items.size() > maxNodes / 2 ||
         (second && (second->items.empty() || second->items.size() > maxNodes / 2 - scene.items.size())))
         throw std::length_error("preview primitive limit");
@@ -286,6 +288,30 @@ void Vulkan::upload(const Scene &scene, const Scene *second) {
     }
     std::memcpy(device->buffers[1].data, nodes.data(), nodes.size() * sizeof(Node));
     device->hasSecond = second != nullptr;
+    device->fixedNodes = nodes.size();
+    device->hasPart = false;
+    return nodes.size() * sizeof(Node);
+}
+size_t Vulkan::uploadPart(const Scene &scene) {
+    auto &d = *device;
+    if (!d.hasSecond || scene.items.size() > (maxNodes - d.fixedNodes + 1) / 2)
+        throw std::length_error("preview part capacity");
+    if (scene.items.empty()) {
+        d.hasPart = false;
+        return 0;
+    }
+    std::vector<Primitive> p;
+    for (auto &item : scene.items)
+        p.push_back({std::visit([](auto &a) { return bounds(a); }, item.shape), &item});
+    std::vector<Node> nodes;
+    bake(nodes, p);
+    for (auto &node : nodes)
+        node.end += static_cast<unsigned>(d.fixedNodes);
+    // draw() waits for the queue, so the preceding frame has finished reading this range.
+    std::memcpy(static_cast<char *>(d.buffers[1].data) + d.fixedNodes * sizeof(Node), nodes.data(),
+                nodes.size() * sizeof(Node));
+    d.hasPart = true;
+    return nodes.size() * sizeof(Node);
 }
 std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> clouds,
                                             std::span<const WindTrail> trails, Vec secondAxis) {
@@ -297,7 +323,8 @@ std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> 
         throw std::length_error("Too many wind trails");
     view.trailCount = static_cast<unsigned>(trails.size());
     auto *air = static_cast<char *>(d.buffers[2].data);
-    Basis basis{float(secondAxis.x), float(secondAxis.z), float(d.hasSecond), 0};
+    Basis basis{float(secondAxis.x), float(secondAxis.z), float(d.hasSecond),
+                d.hasPart ? float(d.fixedNodes) : 0.f};
     std::memcpy(air, basis.data(), sizeof(basis));
     if (!trails.empty())
         std::memcpy(air + sizeof(basis), trails.data(), trails.size_bytes());

@@ -70,22 +70,51 @@ Openings measure(const Scene &scene) {
     return air;
 }
 
-Frame build(Style style, const World &w, Layout layout) {
+namespace {
+Box structure(Scene &s, Style style, Vec a, Vec b, unsigned color, unsigned id) {
+    if (style == Style::grid) {
+        auto snap = [](Vec v) {
+            return Vec{std::round(v.x * 128), std::round(v.y * 128), std::round(v.z * 128)} * (1. / 128);
+        };
+        a = snap(a);
+        b = snap(b);
+        gridBox(s, {a, b}, id, color);
+    } else
+        meshBox(s, {a, b}, id, color);
+    return {a, b};
+}
+} // namespace
+Scene makeScreen(Style style, int missing, bool painted) {
+    if (missing < -1 || missing > 11)
+        throw std::invalid_argument("screen opening");
+    Scene s;
+    if (missing < 0)
+        return s;
+    auto solid = [&](Vec a, Vec b, unsigned color) { structure(s, style, a, b, color, scenery); };
+    constexpr unsigned timber = 0x04713c24, oak = 0x04bb7941;
+    for (double z : {1.125, 3.625}) {
+        solid({3., 0, z}, {3.75, 2.3125, z + .125}, timber);
+        solid({3.625, 0, z - .03}, {3.8125, 2.5, z + .16}, oak);
+    }
+    solid({3., 2.3125, 1.125}, {3.875, 2.40625, 3.75}, timber);
+    for (int i = 0; i < 12; i++) {
+        if (i >= 11 - missing && i < 11)
+            continue;
+        unsigned wood = i % 2 ? 0x04764426 : 0x04975a32;
+        unsigned teal = i % 2 ? 0x041e6b66 : 0x0439867a;
+        solid({3.625, i * .1875, 1.25}, {3.75, (i + 1) * .1875, 3.625}, painted ? teal : wood);
+    }
+    solid({3.625, 2.25, 1.25}, {3.75, 2.3125, 3.625}, timber);
+    return s;
+}
+Frame build(Style style, const World &w, Layout layout, const Scene *customScreen) {
     Frame result;
     auto &s = result.geometry;
     using Color = std::uint32_t;
     auto solid = [&](Vec a, Vec b, Color c, unsigned id = scenery, bool blocks = false) {
-        if (style == Style::grid) {
-            auto snap = [](Vec v) {
-                return Vec{std::round(v.x * 128), std::round(v.y * 128), std::round(v.z * 128)} * (1. / 128);
-            };
-            a = snap(a);
-            b = snap(b);
-            gridBox(s, {a, b}, id, c);
-        } else
-            meshBox(s, {a, b}, id, c);
+        auto box = structure(s, style, a, b, c, id);
         if (blocks)
-            result.blockers.push_back({a, b});
+            result.blockers.push_back(box);
     };
     auto prop = [&](Vec a, Vec b, Color c, unsigned id = scenery) { s.items.push_back({id, Box{a, b}, c}); };
     // Both hosts share analytic scenery. Structural parts use the selected provider.
@@ -310,19 +339,13 @@ Frame build(Style style, const World &w, Layout layout) {
                 prop(p - ext, p + ext, (i + 3 * j) % 3 ? 0x02456c27 : 0x02789131);
             }
         }
-        if (layout != Layout::bare) {
-            for (double z : {1.125, 3.625}) {
-                solid({3., 0, z}, {3.75, 2.3125, z + .125}, timber);
-                solid({3.625, 0, z - .03}, {3.8125, 2.5, z + .16}, oak);
-            }
-            solid({3., 2.3125, 1.125}, {3.875, 2.40625, 3.75}, timber);
-            for (int i = 0; i < 12; i++) {
-                if (layout == Layout::gap && i >= 4 && i < 11)
-                    continue;
-                solid({3.625, i * .1875, 1.25}, {3.75, (i + 1) * .1875, 3.625},
-                      i % 2 ? 0x04764426 : 0x04975a32);
-            }
-            solid({3.625, 2.25, 1.25}, {3.75, 2.3125, 3.625}, timber);
+        if (customScreen) {
+            s.items.insert(s.items.end(), customScreen->items.begin(), customScreen->items.end());
+            s.unavailable.insert(s.unavailable.end(), customScreen->unavailable.begin(),
+                                 customScreen->unavailable.end());
+        } else if (layout != Layout::bare) {
+            auto panel = makeScreen(style, layout == Layout::gap ? 7 : 0, false);
+            s.items.insert(s.items.end(), panel.items.begin(), panel.items.end());
         }
         result.air = measure(s);
         return result;
