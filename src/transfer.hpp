@@ -16,6 +16,10 @@ struct SolidPart {
 struct TransferWork {
     size_t stagingBytes{}; // fragment and field arrays in the prepared destinations
     size_t splitRegions{};
+    // Optional diagnostics for completed edits. Includes checks in the
+    // corresponding stage. Caller timing also captures temporary retirement.
+    double discoveryUs{}, partitionUs{}, recoveryUs{}, buildUs{}, clipUs{}, journalUs{}, stageUs{},
+        inventoryUs{}, placementUs{}, commitUs{};
 };
 
 struct EditBudget {
@@ -30,10 +34,18 @@ class MaterialAssembly {
     SolidPart root;
     std::map<DomainId, SolidPart> detached;
     DomainId lastId;
-    SolidPart build(DomainId, Revision, Rigid, double, std::vector<Fragment>) const;
+    MaterialAssembly(SolidGeometry, std::vector<ThermalMaterial>, SolidPart, DomainId);
+    static SolidPart build(SolidGeometry, const std::vector<ThermalMaterial> &, DomainId, Revision, Rigid,
+                           double, std::vector<Fragment>);
     void replace(DomainId, Box, DomainId, bool, TransferWork *, EditBudget);
-    void refresh(Revision);
-    void checkLimits(EditBudget) const;
+    // Borrow unchanged participants until all validation and allocation succeeds.
+    struct Changes {
+        const SolidPart *replacement{}, *added{};
+        DomainId retired{};
+        const ThermalBody *moving{};
+    };
+    std::shared_ptr<const Domains> prepareFrames(Revision, EditBudget, Changes) const;
+    void publishFrames(const std::shared_ptr<const Domains> &) noexcept;
     SolidPart &owner(DomainId);
     ThermalBody &select(DomainId);
 

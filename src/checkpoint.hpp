@@ -5,6 +5,7 @@ namespace spatial {
 struct RestoreWork {
     double rebuildMs{};
     size_t fieldBytes{};
+    double checksumUs{}, definitionsUs{}, fragmentsUs{}, regionsUs{}, placementsUs{};
 };
 struct MaterialCheckpoint {
     MaterialAssembly material;

@@ -47,6 +47,7 @@ class ThermalBody {
     Journal log;
     HeatBudget ledger;
     Box extent{};
+    static Heat initialHeat(const ThermalMaterial &, size_t, double reference);
     void publish(std::vector<HeatRegion> &&, HeatBudget, bool physical, bool representation, Box changed);
 
   public:

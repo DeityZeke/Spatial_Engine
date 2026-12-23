@@ -1,5 +1,6 @@
 #include "heat_network.hpp"
 #include "checkpoint.hpp"
+#include "support_validation.hpp"
 #include <chrono>
 #include <iostream>
 #include <numeric>
@@ -14,6 +15,7 @@ struct alignas(std::max_align_t) Header {
     size_t n;
 };
 size_t live{}, peak{}, calls{};
+size_t failAt = SIZE_MAX;
 void reset() {
     peak = live;
     calls = 0;
@@ -21,6 +23,10 @@ void reset() {
 } // namespace memory
 void *operator new(size_t bytes) {
     using namespace memory;
+    if (calls == failAt) {
+        failAt = SIZE_MAX;
+        throw std::bad_alloc();
+    }
     if (bytes > SIZE_MAX - sizeof(Header))
         throw std::bad_alloc();
     auto p = static_cast<Header *>(std::malloc(bytes + sizeof(Header)));
@@ -57,6 +63,81 @@ void rejects(auto fn) {
         return;
     }
     throw std::runtime_error("missing rejection");
+}
+// Try every ordinary allocation in sequence. The first successful attempt
+// must also reproduce the independently completed operation.
+void allocationFailures() {
+    Box all{{0, 0, 0}, {1, 1, 1}};
+    MaterialCheckpoint original{
+        MaterialAssembly(SolidGeometry::mesh, 1, {}, {{all, 2, 10, 0, 45}}, 20), 0, {}};
+    auto &m = original.material;
+    m.refine(1, all, .25);
+    m.cut({{0, 0, 0}, {.5, 1, 1}}, 2);
+    m.place(2, Rigid{{3, 0, 0}});
+    m.cut({{.5, 0, 0}, {.75, 1, 1}}, 3);
+    m.place(3, Rigid{{6, 0, 0}});
+    auto bytes = original.encode();
+    auto probe = [&](const char *name, auto operation) {
+        auto control = original;
+        operation(control);
+        auto expected = control.encode();
+        auto live = original;
+        auto frames = live.material.solid().body.snapshot();
+        auto &untouched = live.material.part(3);
+        auto shape = untouched.scene.items.data();
+        auto regions = untouched.body.field().regions.data();
+        auto journal = untouched.body.journal().records().data();
+        for (size_t i = 0; i < 2000; i++) {
+            size_t prior = memory::live;
+            memory::reset();
+            memory::failAt = i;
+            try {
+                operation(live);
+            } catch (const std::bad_alloc &) {
+                memory::failAt = SIZE_MAX;
+                CHECK(memory::live == prior && live.encode() == bytes);
+                for (auto id : {1, 2, 3})
+                    CHECK(live.material.part(id).body.snapshot() == frames);
+                CHECK(untouched.scene.items.data() == shape &&
+                      untouched.body.field().regions.data() == regions &&
+                      untouched.body.journal().records().data() == journal);
+                continue;
+            }
+            memory::failAt = SIZE_MAX;
+            CHECK(i > 0 && live.encode() == expected && original.encode() == bytes);
+            if (std::string(name) != "decode") {
+                const auto &now = live.material.part(3);
+                CHECK(now.scene.items.data() == shape && now.body.field().regions.data() == regions &&
+                      now.body.journal().records().data() == journal);
+            }
+            std::cout << "failed allocations " << name << " " << i << std::endl;
+            return;
+        }
+        throw std::runtime_error("no successful allocation run");
+    };
+    probe("split", [](auto &s) { s.material.cutFrom(2, {{.125, .125, .125}, {.375, .875, .875}}, 4); });
+    probe("move", [](auto &s) { s.material.place(2, Rigid{{9, 0, 0}}); });
+    probe("join", [](auto &s) { s.material.join(2); });
+    probe("refine", [](auto &s) { s.material.refine(2, {{0, 0, 0}, {.25, .25, .25}}, .125); });
+    probe("decode", [&](auto &s) { s = MaterialCheckpoint::decode(bytes); });
+}
+void sweepReference() {
+    std::mt19937 rng(2459);
+    for (int run = 0; run < 500; run++) {
+        std::vector<Box> boxes;
+        auto n = 1 + rng() % 140;
+        for (unsigned i = 0; i < n; i++) {
+            Vec p{double(rng() % 64), double(rng() % 64), double(rng() % 64)};
+            boxes.push_back({p, p + Vec{1. + rng() % 6, 1. + rng() % 5, 1. + rng() % 4}});
+        }
+        if (run % 3 == 0 && n > 1)
+            boxes.back() = boxes.front();
+        bool clean = true;
+        for (size_t i = 0; i < n; i++)
+            for (size_t j = 0; j < i; j++)
+                clean &= volume(intersection(boxes[i], boxes[j])) == 0;
+        CHECK(detail::disjoint(boxes, std::identity{}) == clean);
+    }
 }
 void numerical() {
     std::mt19937 rng(1977);
@@ -354,9 +435,159 @@ void mixed(unsigned records) {
     cycle.print("cycle");
     std::cout << std::endl;
 }
+// Controlled phase timing is separate from the original end-to-end mixed workload.
+void profile(unsigned n) {
+    std::vector<ThermalMaterial> blocks;
+    for (unsigned i = 0; i < n; i++)
+        blocks.push_back({{{double(i) / n, 0, 0}, {double(i + 1) / n, 1, 1}}, 1, 1000, .001, 20});
+    MaterialCheckpoint state{MaterialAssembly(SolidGeometry::grid, 1, {}, blocks, 20), 0, {}};
+    TransferWork cut{}, join{};
+    RestoreWork restore{};
+    auto add = [](TransferWork &total, TransferWork w) {
+        total.discoveryUs += w.discoveryUs;
+        total.partitionUs += w.partitionUs;
+        total.recoveryUs += w.recoveryUs;
+        total.buildUs += w.buildUs;
+        total.clipUs += w.clipUs;
+        total.journalUs += w.journalUs;
+        total.stageUs += w.stageUs;
+        total.inventoryUs += w.inventoryUs;
+        total.placementUs += w.placementUs;
+        total.commitUs += w.commitUs;
+    };
+    constexpr unsigned rounds = 120;
+    for (unsigned i = 0; i < rounds; i++) {
+        auto id = i + 2;
+        TransferWork w;
+        RestoreWork r;
+        auto &m = state.material;
+        Box b{{0, 0, 0}, {.5, 1, 1}};
+        m.cut(b, id, &w);
+        add(cut, w);
+        m.place(id, Rigid::rotation({1, 1, 1}, .04 * i, {3, 1, 0}));
+        m.advance(id, {.01, 1, b, 0, .05, 20});
+        state.ticks++;
+        state = MaterialCheckpoint::decode(state.encode(), &r);
+        restore.checksumUs += r.checksumUs;
+        restore.definitionsUs += r.definitionsUs;
+        restore.fragmentsUs += r.fragmentsUs;
+        restore.regionsUs += r.regionsUs;
+        restore.placementsUs += r.placementsUs;
+        restore.rebuildMs += r.rebuildMs;
+        m.join(id, &w);
+        add(join, w);
+    }
+    auto print = [&](const char *name, TransferWork w) {
+        std::cout << "profile " << n << " " << name;
+        for (double us : {w.discoveryUs, w.partitionUs, w.recoveryUs, w.buildUs, w.clipUs, w.journalUs,
+                          w.stageUs, w.inventoryUs, w.placementUs, w.commitUs})
+            std::cout << " " << us / rounds;
+        std::cout << std::endl;
+    };
+    print("cut", cut);
+    print("join", join);
+    std::cout << "profile " << n << " decode";
+    for (double us : {restore.checksumUs, restore.definitionsUs, restore.fragmentsUs, restore.regionsUs,
+                      restore.placementsUs, restore.rebuildMs * 1000})
+        std::cout << " " << us / rounds;
+    std::cout << std::endl;
+}
+
+void repeated(unsigned n, unsigned away, unsigned holes, unsigned fine, unsigned keep, double width) {
+    Timing cut, join, hold, retire;
+    std::vector<MaterialCheckpoint> history;
+    history.reserve(keep);
+    std::vector<ThermalMaterial> blocks;
+    for (unsigned i = 0; i < n; i++)
+        blocks.push_back({{{double(i) / n, 0, 0}, {double(i + 1) / n, 1, 1}}, 1, 1000, 0, 23});
+    const auto base = memory::live;
+    MaterialCheckpoint state{MaterialAssembly(SolidGeometry::grid, 1, {}, blocks, 20), 0, {}};
+    auto &m = state.material;
+    if (fine)
+        m.refine(1, {{0, 0, 0}, {1, 1, 1}}, 1. / fine);
+    for (unsigned i = 0; i < away; i++) {
+        double x = 1. - double(i + 1) / n;
+        m.cut({{x, 0, 0}, {x + 1. / n, 1, 1}}, m.highWater() + 1);
+        m.place(m.highWater(), Rigid{{3. * (i + 1), 0, 0}});
+    }
+    for (unsigned i = 0; i < holes; i++) {
+        Vec p{.375 + (i % 4) * .125, .125 + (i / 4) * .125, .375};
+        m.cut({p, p + Vec{.0625, .0625, .0625}}, m.highWater() + 1);
+    }
+    Box b{{0, 0, 0}, {width, 1, 1}};
+    size_t peak = 0, alloc = 0, resident = 0, steady = 0, readerBytes = 0;
+    std::uint64_t fingerprint = 0;
+    for (unsigned i = 0; i < 120; i++) {
+        if (keep) {
+            if (history.size() == keep)
+                retire.measure([&] { history.erase(history.begin()); });
+            auto prior = memory::live;
+            hold.measure([&] { history.push_back(state); });
+            readerBytes = std::max(readerBytes, memory::live - prior);
+        }
+        auto id = m.highWater() + 1;
+        auto start = memory::live;
+        memory::reset();
+        cut.measure([&] { m.cut(b, id); });
+        peak = std::max(peak, memory::peak - start);
+        alloc = std::max(alloc, memory::calls);
+        m.advance(id, {.05, 1, b, 0, .1, 20});
+        if (i % 20 == 0)
+            for (auto byte : state.encode())
+                fingerprint = fingerprint * 131 + byte;
+        start = memory::live;
+        memory::reset();
+        join.measure([&] { m.join(id); });
+        peak = std::max(peak, memory::peak - start);
+        alloc = std::max(alloc, memory::calls);
+        CHECK(m.budget().balanced() && m.pieces().size() == away + holes);
+        if (keep)
+            CHECK(history.back().material.highWater() == id - 1);
+        if (i == 79)
+            steady = memory::live - base;
+        resident = memory::live - base;
+    }
+    CHECK(m.solid().body.journal().records().size() == Journal::capacity && steady == resident);
+    for (auto byte : state.encode())
+        fingerprint = fingerprint * 131 + byte;
+    std::cout << "repeat sources " << n << " away " << away << " holes " << holes << " fine " << fine
+              << " keep " << keep << " width " << width << " root_boxes " << m.solid().fragments.size()
+              << " regions " << m.solid().body.field().regions.size() << " resident_B " << resident
+              << " snapshot_B " << readerBytes << " extra_peak_B " << peak << " alloc " << alloc << " digest "
+              << fingerprint;
+    cut.print("cut");
+    join.print("join");
+    if (keep) {
+        hold.print("retain");
+        retire.print("retire");
+    }
+    std::cout << std::endl;
+}
+void transactions() {
+    for (unsigned n : {8, 32, 128, 512}) {
+        mixed(n);
+        profile(n);
+    }
+    for (unsigned away : {0, 8, 24})
+        repeated(64, away, 0, 0, 0, 1. / 64);
+    for (unsigned fine : {0, 4, 8})
+        repeated(1, 0, 0, fine, 0, .125);
+    for (unsigned holes : {8, 24})
+        repeated(1, 0, holes, 0, 0, .125);
+    for (unsigned keep : {1, 8})
+        repeated(64, 24, 0, 0, keep, 1. / 64);
+    for (double w : {1. / 512, .125, .5})
+        repeated(512, 0, 0, 0, 0, w);
+}
 } // namespace
 int main(int argc, char **argv) {
+    if (argc == 2 && std::string(argv[1]) == "--transactions") {
+        transactions();
+        return 0;
+    }
     numerical();
+    sweepReference();
+    allocationFailures();
     spatialChecks();
     motion(100, 1, true);
     mixed(8);

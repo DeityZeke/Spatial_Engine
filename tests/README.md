@@ -4,7 +4,7 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 
 | Target | Scope and controls |
 |---|---|
-| [population_tests](population.cpp) | F-37 subset. Compare [indexed placements and selective heat](#represented-and-active-populations) with direct queries and independent numerical controls. |
+| [population_tests](population.cpp) | F-12, F-25 and F-37 subsets. Check [localized transactions](#localized-material-transactions) and allocation failure recovery. Compare [indexed placements and selective heat](#represented-and-active-populations) with direct queries and independent numerical controls. |
 | [checkpoint_tests](checkpoint.cpp) | F-12 and F-25 subsets. Check [interrupted publication and restart](#checkpoint-recovery), invalid inputs, derived geometry and continued thermal evolution. |
 | [fragment_tests](fragments.cpp) | Parts of F-12, F-14, F-21 and F-25. Compare [fragmentation and recovery](#fragmentation-and-recovery) with a dense reference and measure varied cuts. |
 | [transfer_tests](transfer.cpp) | Parts of F-14, F-21 and F-25. Verify [heated material transfer](#heated-material-transfer) against dense occupancy and force a failed join. |
@@ -110,6 +110,45 @@ The 16 m run spent 0.34 ms on source integration, 68.67 ms on transport includin
 Estimated live body storage began at 392 bytes and recovered to 9,096 bytes on each cycle including bounded journal history. Counts cover body and material data, region capacities and live journal records. Scratch counts staged region capacity and flux or grouping arrays. These estimates omit allocator overhead, reallocation peaks, transient journal copies, additional retained snapshots, geometry, GPU and process memory. Repeated counts check representation growth only. Allocator fragmentation remains unmeasured.
 
 In both [playable labs](../games/clearing/README.md#thermal-lab) the Vulkan tour checks heating, unchanged field storage during placement, cooling and return to a suspended clearing. The existing domain movement and drill/restore checks remain separate.
+
+## Localized material transactions
+
+Run `build-engine/population_tests.exe --transactions` for the [transaction workloads](population.cpp). The ordinary population test includes the fault sweep and independent overlap checks. The [raw measurements](../benchmarks/results/2026-12-23-transactions.txt) contain three runs before and three after optimization, Windows x64 Release on 2026-12-23. The baseline uses 9e6021b with the workload driver and timing probes added first. The original [mixed control](#mixed-material-workload) uses the same 120 cycles in both versions. Each cycle retains a copy, cuts half the material, moves, heats, exchanges heat with the bath, encodes, restores from memory and rejoins. It includes temporary retirement and invariant checks. Filesystem and renderer work are separate.
+
+### Before and after
+
+Median of three run medians in µs. Peak extra live bytes and maximum ordinary allocation counts are for one complete cycle. Timings in the raw file include upper median, nearest-rank p95, p99, maximum and throughput.
+
+| Sources | Before µs | After µs | Before peak bytes | After peak bytes | Allocations before / after |
+|---:|---:|---:|---:|---:|---:|
+| 8 | 35.0 | 26.6 | 22,160 | 21,612 | 335 / 174 |
+| 32 | 92.1 | 63.8 | 62,256 | 54,252 | 525 / 195 |
+| 128 | 485.3 | 283.8 | 221,808 | 187,596 | 1,035 / 215 |
+| 512 | 4,019.9 | 1,032.6 | 860,016 | 723,660 | 2,841 / 227 |
+
+For 512 sources, the three median cycles ranged from 3.978 to 4.163 ms before and 1.021 to 1.067 ms after. The median p99 went from 4.430 to 1.193 ms. Median cut time went from 1,278.3 to 203.2 µs, return from 1,187.8 to 162.8 µs and in-memory restore from 1,082.0 to 317.6 µs. Operation medians do not add up to a cycle median.
+
+The separate profile reports stage means. In the first 512-source trial the cut's inventory pass went from 443 to 5.3 µs and clipping from 141 to 9.2 µs. Partition includes lattice validation and support checks. Recovery includes disjointness and grouping. Build includes local indexes and initial thermal validation. Journal includes field preparation. Staging covers the former assembly copy and map updates, now just insertion for a cut. Placement includes participant validation and shared frame preparation. Commit includes live replacement and immediate retirement. Later destruction of scratch values falls outside the individual probes. The decode rebuild subset overlaps construction and placement. The optimized reader no longer creates a temporary index for the entire original solid.
+
+### Sustained edits and retained readers
+
+Each of 13 additional cases makes 120 cuts and returns without reloading. The root journal fills and rotates. Apply a heater and bath to the detached piece between operations. Verify the ledger, ownership count and live allocation totals at cycles 80 and 120. The recorded fingerprints of six detached states and the final joined v2 bytes agreed for every corresponding case across all six runs. These are regression checks alongside the [dense oracle](#fragmentation-and-recovery).
+
+| Variable | Control | First optimized run |
+|---|---|---|
+| Other owners | 64 source stripes, one stripe edited, 0 / 8 / 24 other stripes detached and moved | Median cut 21.7 / 25.7 / 29.6 µs |
+| Fragmentation | One material, 0 / 8 / 24 persistent holes with their own pieces | 1 / 33 / 81 root boxes, median cut 5.8 / 25.9 / 73.6 µs |
+| Thermal detail | One material, intact box, no pre-refinement or 4³ / 8³ | 2 / 80 / 512 heat regions after return, median cut 5.8 / 8.3 / 18.8 µs |
+| Retained snapshots | 24 moved owners, 0 / 1 / 8 old snapshots | 127,928 / 242,608 / 1,045,368 live payload bytes |
+| Changed fraction | 512 stripes, 1 / 64 / 256 stripes removed | Median cut 164.5 / 165.6 / 159.5 µs |
+
+The last row exposes the remaining cost of rebuilding the affected owner's whole index. Detached holes also change owner count. Compare the separate moved-owner series before attributing cost to fragmentation. Retaining eight snapshots cost 6.2 µs per copy and 3.8 µs per retirement at the median, including vector maintenance.
+
+The repeated cases measure extra peak bytes and allocation count for the largest individual cut or join. Resident bytes count live ordinary C++ allocation payload above a baseline taken after allocating the input, timer vectors and history slots. The snapshot column measures incremental payload at copy time. Shared arrays can stay live longer after subsequent writes. The [allocation exclusions](#represented-and-active-populations) apply throughout. `TransferWork::stagingBytes` remains a separate destination-array admission check.
+
+### Rejection checks
+
+The ordinary test fails each successive ordinary C++ allocation until an operation succeeds. On the reference build this exercised 91 detached split, 30 motion, 47 return, 10 refinement and 76 decode failures. Compare encoded state, placement snapshots and untouched scene, journal and field storage after rejection. Compare the successful result with a control. These tests use exclusive access and do not model a concurrent reader racing publication. Compare the interval sweep against direct pair tests for 500 randomized collections (seed 2459). The [checkpoint tests](checkpoint.cpp) also reject duplicated heat regions and cross-owner overlaps with matching volume totals and recomputed checksums, and migrate single-slab v1 states with one and two owners.
 
 ## Checkpoint recovery
 

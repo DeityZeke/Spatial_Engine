@@ -100,6 +100,82 @@ void failures(MaterialCheckpoint live) {
     change(regions + 8, 1);
     change(first + 188 + 4, 1);
 }
+void putWord(Bytes &data, size_t pos, std::uint32_t x) {
+    for (int i = 0; i < 4; i++)
+        data.at(pos + i) = std::uint8_t(x >> (8 * i));
+}
+void seal(Bytes &data) {
+    putWord(data, 12, std::uint32_t(data.size()));
+    std::uint32_t h = 2166136261u;
+    for (size_t i = 20; i < data.size(); i++)
+        h = (h ^ data[i]) * 16777619u;
+    putWord(data, 16, h);
+}
+void coverageAndMigration() {
+    Box all{{0, 0, 0}, {1, 1, 1}};
+    MaterialCheckpoint live{MaterialAssembly(SolidGeometry::grid, 1, {}, {{all, 1, 1000, 0, 20}}, 20), 0, {}};
+    constexpr size_t header = 72, material = 84, owner = 188, fragment = 52, region = 72;
+    constexpr size_t start = header + material;
+    auto migrate = [&](bool loose) {
+        // A single slab per owner has the same order in both versions.
+        auto bytes = live.encode();
+        constexpr size_t stride = owner + fragment + region;
+        Bytes old(bytes.begin(), bytes.begin() + header);
+        putWord(old, 4, 1);
+        if (loose) {
+            auto box = bytes.begin() + start + stride + owner + 4;
+            old.insert(old.end(), box, box + 48);
+        }
+        old.insert(old.end(), bytes.begin() + header, bytes.begin() + start);
+        for (int i = 0; i < 1 + int(loose); i++) {
+            auto p = bytes.begin() + start + i * stride;
+            size_t dest = old.size();
+            old.insert(old.end(), p, p + owner);
+            putWord(old, dest, owner + region);
+            old.insert(old.end(), p + owner + fragment, p + stride);
+        }
+        old.insert(old.end(), 4, 0);
+        seal(old);
+        same(live, MaterialCheckpoint::decode(old));
+    };
+    auto reject = [&](Bytes bad) {
+        seal(bad);
+        auto control = live.encode();
+        bool failed = false;
+        try {
+            live = MaterialCheckpoint::decode(bad);
+        } catch (const std::invalid_argument &) {
+            failed = true;
+        }
+        check(failed && live.encode() == control);
+    };
+    migrate(false);
+    live.material.cut({{0, 0, 0}, {.5, 1, 1}}, 2);
+    migrate(true);
+    live.material.place(2, Rigid{{3, 0, 0}});
+    auto bad = live.encode();
+    // Replace one owner's fragment and heat support with its sibling's.
+    // Per-owner coverage and aggregate counts still match.
+    std::copy_n(bad.begin() + start + owner, fragment + region,
+                bad.begin() + start + owner * 2 + fragment + region);
+    reject(bad);
+    live.material.join(2);
+    live.material.compact(1);
+    live.material.refine(1, all, .25);
+    bad = live.encode();
+    auto first = bad.begin() + start + owner + fragment;
+    std::copy_n(first, region, first + 63 * region);
+    reject(bad);
+    // Recompute source disjointness even for a file with valid per-source
+    // capacities, active regions and matching initial energy.
+    std::vector<ThermalMaterial> stripes;
+    for (int i = 0; i < 32; i++)
+        stripes.push_back({{{i / 32., 0, 0}, {(i + 1) / 32., 1, 1}}, 1, 1000, 0, 20});
+    MaterialCheckpoint many{MaterialAssembly(SolidGeometry::grid, 1, {}, stripes, 20), 0, {}};
+    bad = many.encode();
+    std::copy_n(bad.begin() + header + 4, 48, bad.begin() + header + 31 * material + 4);
+    reject(bad);
+}
 void measure(double side) {
     auto c = hot(side);
     split(c);
@@ -169,6 +245,7 @@ int main(int argc, char **argv) {
     if (mode == "new")
         return 0;
     failures(loaded);
+    coverageAndMigration();
     for (int i = 0; i < 140; i++) {
         for (auto s : {&expected, &loaded}) {
             if (i == 70) {

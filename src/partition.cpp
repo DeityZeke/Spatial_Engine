@@ -1,4 +1,5 @@
 #include "property.hpp"
+#include "support_validation.hpp"
 
 namespace spatial {
 Partition partition(std::span<const Box> filled, Box cut) {
@@ -9,33 +10,46 @@ Partition partition(std::span<const Box> filled, Box cut) {
     auto tool = alignedBox(cut);
     auto missing = tool.count();
     Partition result;
+    result.remainder.reserve(filled.size());
     for (size_t i = 0; i < filled.size(); i++) {
         auto box = alignedBox(filled[i]);
-        for (size_t j = 0; j < i; j++)
-            require(volume(intersection(filled[i], filled[j])) == 0);
-        for (auto slab : box.subtract(tool))
-            result.remainder.push_back({slab.bounds(), i});
         auto inside = intersection(filled[i], cut);
         if (volume(inside) > 0) {
+            if (inside != filled[i])
+                for (auto slab : box.subtract(tool))
+                    result.remainder.push_back({slab.bounds(), i});
             auto count = alignedBox(inside).count();
             require(count <= missing);
             missing -= count;
             result.removed.push_back({inside, i});
-        }
+        } else
+            result.remainder.push_back({filled[i], i});
     }
-    require(!missing && !result.remainder.empty());
+    require(!missing && !result.remainder.empty() && detail::disjoint(filled, std::identity{}));
     return result;
 }
 std::vector<Fragment> recoverSupport(std::vector<Fragment> input) {
-    std::map<size_t, std::vector<GridBox>> groups;
-    for (size_t i = 0; i < input.size(); i++) {
-        for (size_t j = 0; j < i; j++)
-            if (volume(intersection(input[i].support, input[j].support)))
-                throw std::invalid_argument("overlapping ownership");
-        groups[input[i].source].push_back(alignedBox(input[i].support));
-    }
-    std::vector<Fragment> out;
-    for (auto &[source, boxes] : groups) {
+    auto less = [](const Fragment &a, const Fragment &b) { return a.source < b.source; };
+    if (!std::is_sorted(input.begin(), input.end(), less))
+        std::sort(input.begin(), input.end(), less);
+    for (auto &part : input)
+        alignedBox(part.support).count();
+    if (!detail::disjoint(input, &Fragment::support))
+        throw std::invalid_argument("overlapping ownership");
+    std::vector<GridBox> boxes;
+    size_t write = 0;
+    for (size_t first = 0; first < input.size();) {
+        auto source = input[first].source;
+        auto end = first + 1;
+        while (end < input.size() && input[end].source == source)
+            end++;
+        if (end == first + 1) {
+            input[write++] = input[first++];
+            continue;
+        }
+        boxes.clear();
+        while (first < end)
+            boxes.push_back(alignedBox(input[first++].support));
         GridBox cover = boxes.front();
         for (auto &b : boxes)
             for (int d = 0; d < 3; d++) {
@@ -47,7 +61,7 @@ std::vector<Fragment> recoverSupport(std::vector<Fragment> input) {
         for (auto &b : boxes)
             missing -= b.count();
         if (!missing) {
-            out.push_back({cover.bounds(), source});
+            input[write++] = {cover.bounds(), source};
             continue;
         }
         size_t previous;
@@ -72,8 +86,9 @@ std::vector<Fragment> recoverSupport(std::vector<Fragment> input) {
             }
         } while (previous != boxes.size());
         for (auto &b : boxes)
-            out.push_back({b.bounds(), source});
+            input[write++] = {b.bounds(), source};
     }
-    return out;
+    input.resize(write);
+    return input;
 }
 } // namespace spatial

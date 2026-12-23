@@ -1,4 +1,5 @@
 #include "checkpoint.hpp"
+#include "support_validation.hpp"
 #include <bit>
 #include <chrono>
 #include <limits>
@@ -91,8 +92,13 @@ save::Bytes MaterialCheckpoint::encode() const {
     auto &root = m.root.body;
     valid(application.size() <= 65536);
     Writer w;
-    w.data.reserve(512 + m.original.size() * materialBytes + application.size() +
-                   regionBytes * (root.cells->size() + (m.piece() ? m.piece()->body.cells->size() : 0)));
+    auto ownerBytes = [](const SolidPart &p) {
+        return fixedOwner + p.fragments.size() * fragmentBytes + p.body.field().regions.size() * regionBytes;
+    };
+    size_t length = 72 + m.original.size() * materialBytes + ownerBytes(m.root) + 4 + application.size();
+    for (auto &[id, p] : m.detached)
+        length += ownerBytes(p);
+    w.data.reserve(length);
     w.put(magic);
     w.put(version);
     w.put(units);
@@ -119,7 +125,7 @@ save::Bytes MaterialCheckpoint::encode() const {
         auto &b = part.body;
         valid(b.frames == root.frames);
         auto &d = b.frames->get(b.id);
-        w.put(U32(fixedOwner + part.fragments.size() * fragmentBytes + b.cells->size() * regionBytes));
+        w.put(U32(ownerBytes(part)));
         w.wide(b.id);
         w.wide(d.parent);
         w.wide(b.frames->revision());
@@ -162,12 +168,14 @@ save::Bytes MaterialCheckpoint::encode() const {
 }
 
 MaterialCheckpoint MaterialCheckpoint::decode(View bytes, RestoreWork *work) {
+    auto begin = std::chrono::steady_clock::now();
     valid(bytes.size() >= header && bytes.size() <= save::maxBytes);
     Reader in{bytes};
     valid(in.get() == magic);
     auto v = in.get();
     valid((v == 1 || v == version) && in.get() == units && in.get() == bytes.size());
     valid(in.get() == checksum(bytes.subspan(header - 4)));
+    auto checked = std::chrono::steady_clock::now();
     auto tag = in.get();
     valid(tag >= 1 && tag <= 3);
     auto kind = tag == 1 ? SolidGeometry::grid : tag == 2 ? SolidGeometry::mesh : SolidGeometry::boxes;
@@ -183,18 +191,27 @@ MaterialCheckpoint MaterialCheckpoint::decode(View bytes, RestoreWork *work) {
     if (v == 1 && owners == 2)
         cut = in.box();
     std::vector<ThermalMaterial> blocks;
+    blocks.reserve(materials);
     for (U32 i = 0; i < materials; i++) {
         valid(in.get() == i);
         blocks.push_back({in.box(), in.real(), in.real(), in.real(), in.real()});
     }
     auto start = std::chrono::steady_clock::now();
-    MaterialAssembly result(kind, id, {}, std::move(blocks), reference);
-    auto initial = result.budget().initial;
-    result.lastId = last;
+    // Re-establish the original material ledger independently. Only current
+    // supports need a geometry index, even on a legacy restore.
+    valid(reference >= -273.15);
+    double initial = 0;
+    std::vector<U64> missing;
+    missing.reserve(materials);
+    for (size_t i = 0; i < blocks.size(); i++) {
+        missing.push_back(alignedBox(blocks[i].support).count());
+        initial += ThermalBody::initialHeat(blocks[i], i, reference).joules;
+    }
+    valid(std::isfinite(initial) && detail::disjoint(blocks, &ThermalMaterial::support));
     Partition legacy;
     if (v == 1 && owners == 2) {
         std::vector<Box> boxes;
-        for (auto &m : result.original)
+        for (auto &m : blocks)
             boxes.push_back(m.support);
         legacy = partition(boxes, cut);
     }
@@ -202,15 +219,16 @@ MaterialCheckpoint MaterialCheckpoint::decode(View bytes, RestoreWork *work) {
     auto elapsed = [&] {
         return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     };
-    cost.rebuildMs = elapsed();
+    cost.checksumUs = std::chrono::duration<double, std::micro>(checked - begin).count();
+    cost.definitionsUs =
+        std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - checked).count();
     std::vector<Fragment> seen;
-    std::vector<U64> missing;
-    for (auto &m : result.original)
-        missing.push_back(alignedBox(m.support).count());
+    seen.reserve(materials);
     U64 previous = 0;
     size_t cellCount = 0;
     double transferScale = 1;
-    auto restore = [&](bool piece) {
+    auto restore = [&](bool piece, const std::vector<ThermalMaterial> &definitions) {
+        start = std::chrono::steady_clock::now();
         auto size = in.get();
         valid(size >= fixedOwner);
         Reader record{in.take(size - 4)};
@@ -230,9 +248,11 @@ MaterialCheckpoint MaterialCheckpoint::decode(View bytes, RestoreWork *work) {
               cellCount <= EditBudget{}.regions &&
               record.rest.size() == n * regionBytes + (v == 1 ? 0 : count * fragmentBytes));
         std::vector<Fragment> fragments;
+        fragments.reserve(count);
         if (v == 1) {
             if (owners == 1)
-                fragments = result.root.fragments;
+                for (size_t i = 0; i < definitions.size(); i++)
+                    fragments.push_back({definitions[i].support, i});
             else
                 fragments = piece ? legacy.removed : legacy.remainder;
             valid(fragments.size() == count && (!piece || who == last));
@@ -243,17 +263,18 @@ MaterialCheckpoint MaterialCheckpoint::decode(View bytes, RestoreWork *work) {
             }
         for (auto &f : fragments) {
             valid(f.source < materials &&
-                  intersection(f.support, result.original[f.source].support) == f.support);
+                  intersection(f.support, definitions[f.source].support) == f.support);
             auto cells = alignedBox(f.support).count();
             valid(cells <= missing[f.source]);
             missing[f.source] -= cells;
-            for (auto &old : seen)
-                valid(!volume(intersection(old.support, f.support)));
             seen.push_back(f);
         }
+        cost.fragmentsUs += elapsed() * 1000;
         start = std::chrono::steady_clock::now();
-        auto restored = result.build(who, rev, pose, reference, std::move(fragments));
+        auto restored =
+            MaterialAssembly::build(kind, definitions, who, rev, pose, reference, std::move(fragments));
         cost.rebuildMs += elapsed();
+        start = std::chrono::steady_clock::now();
         auto &b = restored.body;
         transferScale += std::abs(ledger.transferred);
         std::vector<HeatRegion> regions;
@@ -270,12 +291,11 @@ MaterialCheckpoint MaterialCheckpoint::decode(View bytes, RestoreWork *work) {
             valid(v > 0 && intersection(m.support, support) == support && value.capacity > 0 &&
                   near(value.capacity, m.density * m.specificHeat * v) && std::isfinite(b.degrees(value)) &&
                   b.degrees(value) >= -273.15);
-            for (auto &old : regions)
-                valid(!volume(intersection(old.support, support)));
             coverage[source] += v;
             sum += value.joules;
             regions.push_back({support, value, bool(active)});
         }
+        valid(detail::disjoint(regions, &HeatRegion::support));
         for (size_t i = 0; i < coverage.size(); i++)
             valid(near(coverage[i], volume((*b.materials)[i].support)));
         valid(sum == ledger.stored);
@@ -284,19 +304,25 @@ MaterialCheckpoint MaterialCheckpoint::decode(View bytes, RestoreWork *work) {
         b.ledger = ledger;
         b.fieldRevision = field;
         b.log = Journal(head);
-        if (piece)
-            result.detached.emplace(who, std::move(restored));
-        else
-            result.root = std::move(restored);
+        cost.regionsUs += elapsed() * 1000;
+        return restored;
     };
-    for (U32 i = 0; i < owners; i++)
-        restore(i != 0);
+    auto first = restore(false, blocks);
+    MaterialAssembly result(kind, std::move(blocks), std::move(first), last);
+    for (U32 i = 1; i < owners; i++) {
+        auto p = restore(true, result.original);
+        result.detached.emplace(p.body.id, std::move(p));
+    }
+    start = std::chrono::steady_clock::now();
+    valid(detail::disjoint(seen, &Fragment::support));
     for (auto n : missing)
         valid(!n);
+    cost.fragmentsUs += elapsed() * 1000;
     valid(std::abs(result.budget().transferred) <= 1e-10 * transferScale && result.budget().balanced());
     start = std::chrono::steady_clock::now();
-    result.refresh(rev);
+    result.publishFrames(result.prepareFrames(rev, {}, {}));
     cost.rebuildMs += elapsed();
+    cost.placementsUs = elapsed() * 1000;
     auto length = in.get();
     valid(length <= 65536 && length == in.rest.size());
     if (work)

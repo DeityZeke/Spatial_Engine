@@ -1,4 +1,5 @@
 #include "thermal.hpp"
+#include "support_validation.hpp"
 #include <chrono>
 
 namespace spatial {
@@ -65,6 +66,14 @@ double conductance(Box a, Box b, double k1, double k2) {
     return 0;
 }
 } // namespace
+Heat ThermalBody::initialHeat(const ThermalMaterial &m, size_t i, double reference) {
+    require(valid(m.support) && m.density > 0 && m.specificHeat > 0 && m.conductivity >= 0 &&
+            m.initial >= -273.15 && std::isfinite(m.conductivity + std::abs(m.initial)));
+    double c = m.density * m.specificHeat * volume(m.support);
+    double energy = c * (m.initial - reference);
+    require(c > 0 && std::isfinite(c + std::abs(energy)));
+    return {i, c, energy};
+}
 ThermalBody::ThermalBody(DomainId domain, std::shared_ptr<const Domains> space,
                          std::vector<ThermalMaterial> blocks, double referenceC)
     : id(domain), reference(referenceC), frames(std::move(space)) {
@@ -73,22 +82,17 @@ ThermalBody::ThermalBody(DomainId domain, std::shared_ptr<const Domains> space,
     auto index = frames->get(id).geometry;
     require(index && index->complete() && index->bounds().has_value());
     Cells initial;
+    initial.reserve(blocks.size());
     std::optional<Box> bounds;
     for (size_t i = 0; i < blocks.size(); i++) {
         auto &m = blocks[i];
-        require(valid(m.support) && intersection(m.support, *index->bounds()) == m.support && m.density > 0 &&
-                m.specificHeat > 0 && m.conductivity >= 0 && m.initial >= -273.15 &&
-                std::isfinite(m.conductivity + std::abs(m.initial)));
-        for (size_t j = 0; j < i; j++)
-            require(volume(intersection(m.support, blocks[j].support)) == 0);
-        double c = m.density * m.specificHeat * volume(m.support);
-        double energy = c * (m.initial - reference);
-        require(c > 0 && std::isfinite(c + std::abs(energy)));
-        initial.push_back({m.support, {i, c, energy}});
-        ledger.initial += energy;
+        require(intersection(m.support, *index->bounds()) == m.support);
+        auto heat = initialHeat(m, i, reference);
+        initial.push_back({m.support, heat});
+        ledger.initial += heat.joules;
         include(bounds, m.support);
     }
-    require(std::isfinite(ledger.initial));
+    require(std::isfinite(ledger.initial) && detail::disjoint(blocks, &ThermalMaterial::support));
     ledger.stored = ledger.initial;
     extent = *bounds;
     materials = std::make_shared<const std::vector<ThermalMaterial>>(std::move(blocks));
