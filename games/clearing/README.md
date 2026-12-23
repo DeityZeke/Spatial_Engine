@@ -4,6 +4,33 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 ![Woodland clearing with the cabin open and fireplace lit](clearing.png)
 
+## Build with the cabin boards
+
+![A selected plank at the cabin, the side fence preview and the live profiler](board-preview.png)
+
+Start in the clearing and press **Q**. The four horizontal oak planks to the right of the lantern can move between the wall and the two fence spans near the creek. Gold outlines the selected plank. A hatched outline previews its destination in mint or shows a blocked slot in red. The outlines are planning guides visible through intervening scenery.
+
+1. Press **3**, then **E**. The board moves to the front fence, leaving a 0.253 m² opening. **E** again places the next board. Watch the opening area, signed flow and indoor smoke. **B** reverses wind. **C** closes the flue and **F** lights the hearth from the initial state.
+2. Press **2** then **Tab** to turn that plank onto the side fence. Use **[** and **]** to cycle through the four rows, numbered upwards. **E** commits. Walk up to the fence and try placing through another plank or your body.
+3. Select by **1–4** from anywhere or aim the reticle at a slot and press **Space**. A filled slot selects its board. An empty slot sets the destination. **Tab** cycles cabin, front fence and side fence. Changing the preview or leaving with **Q** costs no material.
+4. **X** moves the whole set to the front fence if any boards remain in the wall. With the wall open, **X** fills it. Check the opening returns to zero, then walk through the cleared span. A blocked section move leaves every board in place.
+5. Use **F5** in the clearing to save the four boards and **F9** to load, including after restarting. Each game has a separate `.bay` file in the [save folder](#save-and-resume). Restoring through the player is rejected. The weather, player, fire and other controls keep their current values.
+
+The [workshop](workshop.cpp) uses four independently placed material assemblies. Each owns one solid support, a stable ID, density, heat capacity, conductivity and thermal state. Their poses determine occupancy. Both games derive geometry from those poses. The grid host uses aligned boxes and the mesh host uses triangles. Movement keeps the same material and stored energy. Boards start at 12 °C and remain insulated in this slice. The separate room model still has its own lumped thermal shell.
+
+The 12 predefined sockets accept compatible boards within 10 m of the player. Installed fence planks and posts block walking. The cabin sill stays in place, so the wall gap is too high to walk through. The [wall scan](scene.cpp) measures paths through the four existing walls after a successful edit. Installed boards obstruct smoke and direct light. Free placement, structural load, arbitrary enclosure discovery and geometry-derived chimney routing remain future experiments.
+
+## Live profiler
+
+Press **F3** in either game, including the ridge, lab and heat array. **F2** moves the panel. **F4** writes the most recent 600 frames or fewer to `profile-grid-*.csv` or `profile-mesh-*.csv` beside the game executable. Closing and reopening the panel starts a new history. File export is synchronous and may affect the following interval.
+
+- FPS and frame times use wall intervals between completed draws including pacing. Percentiles and maximum use up to 120 recent frames in the same view, refreshed every 12 frames or on a view change. Update Hz counts physical advances. Pause stops those advances while the 60 Hz input loop continues. The thermal lab advances every third step at 20 Hz.
+- Debt reports the extra whole steps serviced this frame in milliseconds. Carry is the fraction saved for the next step. Sim includes input movement and fixed updates. Draw includes host preparation, Vulkan dispatch, queue wait, readback and presentation. Separate GPU timestamps are unavailable.
+- Flow and smoke timings cover the latest frame's atmosphere steps. Smoke includes collection and drift. Pick counts cover host targeting and slot selection. Last publish shows the most recent scene update with a geometry upload. A board edit stages the CPU scene in the input handler, recorded separately as `edit_ms`. The array updates a separate field buffer.
+- RAM is the process working set. Private is private committed memory. Tracked covers selected scene arrays and the main obstacle index, lab material and scene storage, or the heat sample array. Vulkan counts four mapped buffer allocations, which may use shared memory. These counters overlap. Allocator-wide tracking and physical VRAM residency remain open.
+
+See the [checks and sample exports](../../tests/README.md#construction-and-live-profiling).
+
 ## Try the cabin
 
 1. Hold W until the door prompt appears. Press E and continue forward. Step clear of the threshold, turn to face the empty doorway and press E to close it.
@@ -23,7 +50,8 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 | I | Show or hide incoming air trails independently of the HUD |
 | K | Enter the two-cabin ridge trial or return to the clearing |
 | Y | Add or remove the wooden canopy above the side window |
-| X | Remove or restore four boards to the right of the front door |
+| Q / X | Build mode / transfer the four boards between cabin and fence |
+| F2 / F3 / F4 | Change profiler side / toggle profiler / export recent frames |
 | F / C / L | Toggle fire / chimney damper / lantern |
 | R / G / N | Toggle rain / wind / daylight |
 | P / H | Pause simulation while walking / toggle overlay |
@@ -219,7 +247,7 @@ The [clearing](clearing.cpp) configures the [environment module](../../src/READM
 
 Balanced air volume can carry different amounts of smoke and oxygen in and out. At full power, 0.24 m³/s outward flue flow captures all new hearth smoke. Required flow scales with power. Weaker draft lets the balance spill into the upper layer. Smoke already in the room still needs ventilation. The walking scene has one cabin. The ridge trial and a separate [headless comparison](../../tests/README.md#smoke-re-entry) connect two cabins outdoors. Exterior oxygen stays at 20.9% even inside smoke parcels. Finite fuel, player oxygen consumption, local eddies, breathing injury, fire spread, tree shelter and downstream water flow remain open.
 
-Rain is a prescribed external supply at 1 mm/s for demonstration. A 0.125 m² collector receives 0.125 L/s and fills its 12 L capacity in 96 simulation seconds. Overflow accumulates separately. The water surface is a visual fill indicator. Saving currently covers the thermal lab alone. Multiplayer and editable terrain remain open.
+Rain is a prescribed external supply at 1 mm/s for demonstration. A 0.125 m² collector receives 0.125 L/s and fills its 12 L capacity in 96 simulation seconds. Overflow accumulates separately. The water surface is a visual fill indicator. Construction and thermal lab saves use separate slots. Multiplayer and editable terrain remain open.
 
 The [Vulkan compute renderer](../../src/preview.cpp) traces a temporary hierarchy over the display geometry into a 1024 × 576 buffer. Windows combines the readback and HUD into a retained frame. On resize, the paint handler scales that frame to fit and clears only the surrounding bars. The lighting and collision proxies are local to this demonstration. Device readback, full rebuilds when visible state changes and the fixed view size are experimental choices. The presentation shader does not decide gameplay hits.
 

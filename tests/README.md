@@ -18,6 +18,19 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 
 Keep raw numerical conservation tests separate from reconciliation fault tests. There is no global ledger or automatic repair in these experiments.
 
+## Construction and live profiling
+
+Run `ctest --test-dir build-cpu -R clearing -V` and both [window tours](../games/clearing/windows.cpp). The [construction fixture](clearing.cpp) covers subsets of F-08, F-09, F-11, F-21, S-06, S-19 and S-24. See the [status register](../docs/Implementation_Status.md) for the remaining criteria.
+
+- Compare all 16 installed subsets per host with removed count × 1.15625 m × 0.21875 m. Ray-test each row independently and check identity, mass, energy, a held layout and save/load bytes. Verify movement through the empty span and collision with installed material.
+- Try a single blocked slot, a blocked section, an out-of-range destination, a corrupted checkpoint and a restore overlapping the player. Exchange rows and turn a board onto the side fence. Confirm the fully rebuilt wall seals. Existing atmosphere tests check smoke release through a missing section under reversed wind.
+- Compare 180 steps with extra targeting and atmosphere counters against ordinary advancement. Require identical room smoke, average temperature and board bytes. This checks those observations under fixed inputs. Sustained concurrent diagnostic load remains open.
+- The tours preview, place, turn and restore one plank through normal key handling. Use the [play instructions](../games/clearing/README.md#build-with-the-cabin-boards) to reproduce the separate live run. Set `SPATIAL_SAVE_DIR` to an isolated directory.
+
+On 2026-12-23 both Play.cmd hosts ran on Windows x64 Release with the RTX 4070 Ti SUPER. [Grid CSV](../benchmarks/results/2026-12-23-build-grid.csv) has 560 samples and [mesh CSV](../benchmarks/results/2026-12-23-build-mesh.csv) has 554. Enable F3, press Q, 3, E, E, 2, Tab, E and F5. Pause and resume, light the fire and block the flue. Visit the lab, switch profiler sides with F2, visit the array, return via the clearing and visit the ridge. Return and export with F4. Restart, enter build mode, load with F9 and check three missing boards, 0.759 m² and the rotated piece. Use X twice to restore the cabin. Inspect airflow, smoke and the preview from closer up.
+
+Each of three individual board moves rebuilt and uploaded the complete scene. Grid moves staged in 2.79–3.00 ms in this trace and uploaded 2,208,720 B each. Mesh moves staged in 10.54–11.02 ms and uploaded 2,887,120 B each. The separate publication column includes geometry preparation and host writes to mapped buffers. The [column definitions](../games/clearing/README.md#live-profiler) distinguish selected storage, process counters and Vulkan allocations. This short interaction trace includes screenshot requests and changing workloads. Avoid treating it as a controlled frame-rate comparison or a measurement of GPU execution alone.
+
 ## Immutable publication
 
 Run `ctest --test-dir build-engine -R population -V` for the short checks. In [population.cpp](population.cpp), `publicationChecks` exercises parts of F-11, F-25, F-32, F-34 and F-37. It checks a non-power-of-two page directory, erasure of extrema, empty geometry, repeated labels, exact ties, gaps, stale bases, malformed batches, sparse IDs up to UINT64_MAX, reparenting, cycles and retained observations. For 300 batches, seed 412, compare 3,000 ray results with freshly resolved domains. Cut across a page boundary, move and restore grid, triangle and box materials. Compare each local index against 1,024 scene rays per representation. Check exact checkpoint re-encoding and the original reader after rejoining. Successive ordinary allocation failures cover 79 split, 26 move, 42 join, 10 refine, 66 decode, 72 multi-page cut and 14 combined index publication sites in this build. These are single-writer, serial tests.

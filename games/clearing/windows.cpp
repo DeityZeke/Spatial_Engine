@@ -6,6 +6,7 @@
 #include "heat_lab.hpp"
 #include "heat_array.hpp"
 #include "preview.hpp"
+#include "profiler.hpp"
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -21,6 +22,55 @@ namespace {
 struct Game {
     explicit Game(Style provider) : style(provider) {}
     Style style;
+    Profiler profile;
+    bool building{}, stagedUpload{};
+    int selected{}, destination{};
+    void choose(int i) {
+        selected = i;
+        int from = world.workshop.slot(i);
+        destination = from < 4 ? from + 4 : from % 4;
+        until = 0;
+    }
+    void selectAim() {
+        ++profile.pending.queries;
+        int s = world.workshop.aim(player.eye, player.forward());
+        if (s < 0)
+            return;
+        int i = world.workshop.occupant(s);
+        if (i >= 0)
+            choose(i);
+        else {
+            destination = s;
+            until = 0;
+        }
+    }
+    void publish(Workshop next) {
+        World proposal = world;
+        proposal.workshop = std::move(next);
+        auto view = build(style, proposal);
+        frame = std::move(view);
+        world.workshop = std::move(proposal.workshop);
+        waterLevel = int(world.water * 4000);
+        dirty = false;
+        stagedUpload = true;
+    }
+    void construct(bool section) {
+        auto start = Profiler::Clock::now();
+        try {
+            auto next = world.workshop;
+            if (section)
+                next.section(player.eye);
+            else
+                next.move(selected, destination, player.eye);
+            publish(std::move(next));
+            choose(section ? selected : (selected + 1) % 4);
+            notice = section ? "Section moved" : "Board placed";
+        } catch (const std::exception &) {
+            notice = "Move rejected   /   Check slot, reach and clearance";
+        }
+        profile.pending.edit += Profiler::elapsed(start);
+        until = GetTickCount64() + 1500;
+    }
     const char *notice = "";
     ULONGLONG until{};
     void checkpoint(bool load) {
@@ -32,7 +82,18 @@ struct Game {
             auto dir = overrideDir ? std::filesystem::path(overrideDir)
                                    : std::filesystem::path(local) / "SpatialEngine" / "Saves";
             auto file = dir / (style == Style::grid ? "microvoxel.spmt" : "traditional_3d.spmt");
-            if (load) {
+            if (!lab) {
+                file = dir / (style == Style::grid ? "microvoxel.bay" : "traditional_3d.bay");
+                if (load) {
+                    publish(Workshop::decode(save::read(file), player.eye));
+                    choose(selected);
+                    notice = "Construction restored";
+                } else {
+                    std::filesystem::create_directories(dir);
+                    save::publish(file, world.workshop.encode());
+                    notice = "Construction saved";
+                }
+            } else if (load) {
                 auto restored = HeatLab::restore(style, save::read(file));
                 lab = std::move(restored);
                 fieldUploaded = 0;
@@ -73,8 +134,63 @@ struct Game {
     bool trails = true;
     POINT last{};
     int waterLevel = -1;
-    unsigned target() const { return player.target(frame); }
+    unsigned target() {
+        ++profile.pending.queries;
+        return player.target(frame);
+    }
     void key(int k) {
+        if (k == VK_F2 && profile.active) {
+            profile.right = !profile.right;
+            return;
+        }
+        if (k == VK_F3) {
+            profile.toggle();
+            return;
+        }
+        if (k == VK_F4 && profile.active) {
+            profile.request = true;
+            return;
+        }
+        if (!lab && !ridge) {
+            if (k == 'Q') {
+                building = !building;
+                if (building) {
+                    show = true;
+                    choose(2);
+                    selectAim();
+                }
+                until = 0;
+                return;
+            }
+            if (k == VK_F5 || k == VK_F9) {
+                checkpoint(k == VK_F9);
+                return;
+            }
+            if (building) {
+                if (k >= '1' && k <= '4') {
+                    choose(k - '1');
+                    return;
+                }
+                if (k == VK_SPACE) {
+                    selectAim();
+                    return;
+                }
+                if (k == VK_TAB) {
+                    destination = (destination + 4) % 12;
+                    until = 0;
+                    return;
+                }
+                if (k == VK_OEM_4 || k == VK_OEM_6) {
+                    destination = destination / 4 * 4 + (destination % 4 + (k == VK_OEM_4 ? 3 : 1)) % 4;
+                    until = 0;
+                    return;
+                }
+                if (k == 'E') {
+                    construct(false);
+                    return;
+                }
+            }
+        }
         if (lab && k == 'A') {
             if (array) {
                 array.reset();
@@ -276,8 +392,7 @@ struct Game {
             dirty = true;
             break;
         case 'X':
-            world.apply(Action::boards);
-            dirty = true;
+            construct(true);
             break;
         case 'I':
             trails = !trails;
@@ -360,6 +475,7 @@ struct Game {
                         extra.push_back(&p.scene);
                 labBytes = renderer.upload(solid.scene, piece ? &piece->scene : nullptr,
                                            preview::Packing::standard, extra);
+                profile.pending.upload += labBytes;
             }
             if (fieldUploaded != solid.body.field().revision || pieceUploaded != otherRevision) {
                 std::vector<preview::FieldCell> cells;
@@ -388,6 +504,7 @@ struct Game {
             if (uploadTrial) {
                 auto start = Clock::now();
                 fixedBytes = renderer.upload(ridge->view.geometry, &ridge->terrace);
+                profile.pending.upload += fixedBytes;
                 fixedMs = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
             }
             if (uploadTrial ||
@@ -395,6 +512,7 @@ struct Game {
                                        {Channel::geometry, Channel::appearance, Channel::representation})) {
                 auto start = Clock::now();
                 partBytes = renderer.uploadPart(ridge->boards);
+                profile.pending.upload += partBytes;
                 partMs = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
                 ++partUploads;
             }
@@ -403,9 +521,11 @@ struct Game {
             return;
         }
         int level = int(world.water * 4000);
-        if (dirty || level != waterLevel) {
-            frame = build(style, world);
-            renderer.upload(frame.geometry);
+        if (dirty || stagedUpload || level != waterLevel) {
+            if (dirty || level != waterLevel)
+                frame = build(style, world);
+            profile.pending.upload += renderer.upload(frame.geometry);
+            stagedUpload = false;
             dirty = false;
             waterLevel = level;
         }
@@ -428,7 +548,7 @@ struct Game {
                                         (4 * World::step);
             observer.eye = {std::clamp(p.x, -3., 8.), std::clamp(p.y, 1., 12.), std::clamp(p.z, -14., -6.5)};
             if (!ridgePaused)
-                ridge->tick();
+                ridge->tick(profile.active ? &profile.pending.air : nullptr);
             return;
         }
         player.yaw += (keys[VK_RIGHT] - keys[VK_LEFT]) * World::step * 1.6;
@@ -436,7 +556,7 @@ struct Game {
             std::clamp(player.pitch + (keys[VK_UP] - keys[VK_DOWN]) * World::step * 1.2, -1.48, 1.48);
         player.walk(frame, keys['W'] - keys['S'], keys['D'] - keys['A'], World::step * breathing.pace());
         if (!paused) {
-            world.tick(frame.air);
+            world.tick(frame.air, World::step, profile.active ? &profile.pending.air : nullptr);
             auto mouth = player.breathPoint();
             breathing.tick(world.concentration(mouth), world.oxygenAt(mouth), World::step);
         }
@@ -720,6 +840,105 @@ struct Display {
               a.paused ? "Resume" : "Pause");
         label(18, 542, mint, "%s", "A   Return to thermal lab      Esc   Exit");
     }
+    void drawBuild(Game &g, const Draft &rates) {
+        auto &kit = g.world.workshop;
+        auto from = kit.slot(g.selected), to = g.destination;
+        auto reason = kit.blocked(g.selected, to, g.player.eye);
+        constexpr auto mint = RGB(116, 245, 203), gold = RGB(255, 201, 99), white = RGB(250, 248, 227),
+                       coral = RGB(255, 119, 99);
+        auto edge = reason ? coral : mint;
+        auto forward = g.player.forward();
+        Vec right{std::cos(g.player.yaw), 0, -std::sin(g.player.yaw)}, up = cross(forward, right);
+        auto outline = [&](int slot, COLORREF color, bool ghost) {
+            auto b = Workshop::bounds(slot);
+            POINT p[8];
+            for (int i = 0; i < 8; ++i) {
+                Vec v = Vec{i & 1 ? b.hi.x : b.lo.x, i & 2 ? b.hi.y : b.lo.y, i & 4 ? b.hi.z : b.lo.z} -
+                        g.player.eye;
+                double z = dot(v, forward);
+                if (z < .08)
+                    return;
+                p[i] = {LONG(512 + 475 * dot(v, right) / z), LONG(288 - 475 * dot(v, up) / z)};
+            }
+            auto pen = CreatePen(PS_SOLID, 2, color);
+            auto old = SelectObject(dc, pen);
+            for (int i = 0; i < 8; i++)
+                for (int bit : {1, 2, 4})
+                    if (!(i & bit)) {
+                        MoveToEx(dc, p[i].x, p[i].y, nullptr);
+                        LineTo(dc, p[i | bit].x, p[i | bit].y);
+                    }
+            if (ghost) {
+                int a = slot >= 8 ? 4 : 1;
+                POINT face[]{p[0], p[a], p[a + 2], p[2]};
+                auto brush = CreateHatchBrush(HS_BDIAGONAL, color);
+                auto prev = SelectObject(dc, brush);
+                Polygon(dc, face, 4);
+                SelectObject(dc, prev);
+                DeleteObject(brush);
+            }
+            SelectObject(dc, old);
+            DeleteObject(pen);
+        };
+        outline(from, gold, false);
+        outline(to, edge, true);
+        char line[192];
+        auto &piece = kit.board(g.selected);
+        auto inv = piece.inventory();
+        std::snprintf(line, sizeof(line), "BUILD   /   Oak %d     %.1f kg    %.1f C     |     %s   %d",
+                      g.selected + 1, inv.mass, piece.body.degrees(piece.body.field().regions.front().value),
+                      Workshop::site(from), from % 4 + 1);
+        caption(14, 14, line, gold);
+        std::snprintf(line, sizeof(line), "To   %s   %d    /    %s", Workshop::site(to), to % 4 + 1,
+                      reason ? reason : "Ready");
+        caption(14, 46, line, edge);
+        double area = 0;
+        for (unsigned i = 0; i < g.frame.air.count; ++i)
+            area += g.frame.air.gaps[i].bands.area();
+        std::snprintf(line, sizeof(line),
+                      "Cabin opening   %.3f m2     |     Air   %+.2f m3/s  (+ in)     Smoke   %.2f", area,
+                      rates.gapFlow, g.world.airState.room.smoke());
+        caption(14, 468, line, white);
+        caption(14, 502,
+                "1-4   Board       Space   Pick at sight       Tab   Change wall / rotate       [ ]   Row    "
+                "   E   Place       X   Move section",
+                white);
+        caption(14, 536,
+                "Q   Leave build      WASD   Walk      Drag / arrows   Look      F5   Save      F9   Load    "
+                "  F3   Profiler",
+                mint);
+        SetTextColor(dc, white);
+        TextOutA(dc, 506, 277, "+", 1);
+    }
+    void diagnostics(Profiler &p) {
+        if (!p.active)
+            return;
+        auto &s = p.last();
+        constexpr auto cyan = RGB(115, 236, 211), white = RGB(240, 243, 239), grey = RGB(185, 209, 222);
+        constexpr double mib = 1024 * 1024;
+        int y = 146;
+        auto row = [&](COLORREF color, const char *fmt, auto... args) {
+            char line[136];
+            std::snprintf(line, sizeof(line), fmt, args...);
+            caption(p.right ? width - 364 : 14, y, line, color, 350);
+            y += 26;
+        };
+        row(cyan, "LIVE   /   %.1f fps       %.2f ms", p.fps, p.fps > 0 ? 1000 / p.fps : 0.);
+        row(white, "Frame p95 / 99 / max    %.1f   %.1f   %.1f", p.p95, p.p99, p.worst);
+        row(white, "Updates   %.1f / %u Hz     Steps   %u", p.hz, s.targetHz, s.steps);
+        row(grey, "Sim  %.2f ms     Draw + wait  %.2f ms", p.meanTick, p.meanDraw);
+        row(grey, "Debt  %.1f ms     Carry  %.1f ms", s.backlog, s.remainder);
+        if (s.mode == "clearing" || s.mode == "ridge")
+            row(grey, "Flow  %.1f us    Smoke  %.1f us", s.air.airflowMs * 1000,
+                (s.air.collectMs + s.air.driftMs) * 1000);
+        row(white, "Last publish   %.2f ms    %.1f KiB", p.lastPublication, p.lastBytes / 1024.);
+        row(grey, "Items   %zu     Pick queries   %u", s.geometry, s.queries);
+        row(white, "RAM   %.1f MiB     Private   %.1f MiB", s.working / mib, s.committed / mib);
+        row(white, "Tracked   %.2f MiB    Vulkan   %.1f MiB", s.tracked / mib, s.gpu / mib);
+        row(cyan, "%s",
+            GetTickCount64() < p.feedback ? (p.saved ? "CSV exported beside executable" : "CSV export failed")
+                                          : "F2   Side       F3   Close       F4   CSV");
+    }
     void draw(Game &g, Vulkan &renderer) {
         g.update(renderer);
         if (g.lab) {
@@ -727,6 +946,7 @@ struct Display {
                 drawArray(*g.array, renderer);
             else
                 drawHeat(g, renderer);
+            diagnostics(g.profile);
             g.completedFrame = dc;
             RedrawWindow(win, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
             return;
@@ -887,6 +1107,8 @@ struct Display {
                           "View    H  Hide    Esc  Exit",
                           r.shifted ? "-3 m" : "0 m", r.turned ? "30 deg" : "0 deg");
             caption(14, 536, line, mint);
+        } else if (g.show && g.building && !g.ridge) {
+            drawBuild(g, rates);
         } else if (g.show) {
             char line[256];
             constexpr auto bright = RGB(247, 245, 226), mint = RGB(153, 234, 203);
@@ -952,7 +1174,7 @@ struct Display {
                 bright);
             caption(14, 536,
                     "[] Window  X Boards  R Rain  G Wind  B Reverse  I Trails  N Night  P Pause  "
-                    "Home Reset  K Ridge  J Heat  H Hide  Esc Exit",
+                    "Q Build  J Heat  K Ridge  F3 Stats  H Hide",
                     mint);
             const char *actions[] = {
                 "",
@@ -971,6 +1193,9 @@ struct Display {
             SetTextColor(dc, bright);
             TextOutA(dc, 506, 277, "+", 1);
         }
+        if (!g.lab && !g.ridge && g.show && g.until > GetTickCount64())
+            caption(14, 435, g.notice, RGB(255, 220, 164));
+        diagnostics(g.profile);
         g.completedFrame = dc;
         RedrawWindow(win, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
     }
@@ -1123,6 +1348,21 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
         SendMessage(display.win, WM_KEYUP, k, 0);
     };
     view("arrival");
+    key('Q');
+    key('3');
+    view("bay-preview");
+    key('E');
+    check(g.world.workshop.slot(2) == 6 && g.frame.air.count == 1, "board not transferred");
+    view("bay-open");
+    key('3');
+    key(VK_TAB);
+    key(VK_TAB);
+    key('E');
+    check(g.world.workshop.slot(2) == 10, "return placement");
+    key('3');
+    key('E');
+    check(!g.frame.air.count, "reseal failed");
+    key('Q');
     key('W', 103);
     view("door");
     check(g.target() == door, "could not target door");
@@ -1516,6 +1756,7 @@ int play(Style style, int argc, char **argv) {
         }
         using Clock = std::chrono::steady_clock;
         auto last = Clock::now();
+        auto presented = last;
         double credit = 0;
         while (true) {
             MSG msg;
@@ -1528,17 +1769,73 @@ int play(Style style, int argc, char **argv) {
             if (IsIconic(display.win)) {
                 WaitMessage();
                 last = Clock::now();
+                presented = last;
                 continue;
             }
+            auto &profile = g.profile;
+            auto &sample = profile.pending;
+            auto updateStart = Clock::now();
             g.update(renderer);
+            sample.publish = Profiler::elapsed(updateStart);
             auto now = Clock::now();
             credit += std::chrono::duration<double>(now - last).count();
             last = now;
+            sample.mode = g.array ? "array" : g.lab ? "lab" : g.ridge ? "ridge" : "clearing";
+            sample.targetHz = g.lab && !g.array ? 20 : 60;
             while (credit >= World::step) {
+                ++sample.steps;
+                if (g.array   ? !g.array->paused
+                    : g.lab   ? (!g.lab->paused && (g.lab->ticks + 1) % 3 == 0)
+                    : g.ridge ? !g.ridgePaused
+                              : !g.paused)
+                    ++sample.advances;
                 g.tick();
                 credit -= World::step;
             }
+            sample.remainder = credit * 1000;
+            sample.backlog = sample.steps > 1 ? (sample.steps - 1) * World::step * 1000 : 0;
+            sample.simulation = Profiler::elapsed(now);
+            auto drawing = Clock::now();
             display.draw(g, renderer);
+            auto done = Clock::now();
+            if (profile.active) {
+                sample.draw = Profiler::elapsed(drawing);
+                sample.interval = std::chrono::duration<double, std::milli>(done - presented).count();
+                sample.gpu = renderer.allocatedBytes();
+                if (g.array) {
+                    sample.tracked = g.array->samples.capacity() * sizeof(float);
+                } else if (g.lab) {
+                    auto count = [&](const SolidPart &part) {
+                        sample.tracked +=
+                            part.body.storageBytes() + part.scene.items.capacity() * sizeof(Item);
+                        sample.geometry += part.scene.items.size();
+                    };
+                    count(g.lab->material.solid());
+                    for (auto &[id, piece] : g.lab->material.pieces())
+                        count(piece);
+                } else {
+                    auto &f = g.ridge ? g.ridge->view : g.frame;
+                    auto scene = [&](const Scene &s) {
+                        sample.geometry += s.items.size();
+                        sample.tracked += s.items.capacity() * sizeof(Item);
+                    };
+                    scene(f.geometry);
+                    if (g.ridge) {
+                        scene(g.ridge->terrace);
+                        scene(g.ridge->boards);
+                    }
+                    if (f.air.obstacles)
+                        sample.tracked += f.air.obstacles->storageBytes();
+                }
+                profile.record();
+                if (profile.request) {
+                    auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
+                    profile.exportCsv(dir / ((style == Style::grid ? "profile-grid-" : "profile-mesh-") +
+                                             std::to_string(stamp) + ".csv"));
+                }
+            } else
+                sample = {};
+            presented = done;
             if (g.capture) {
                 auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
                 display.save(dir / ("capture-" + std::to_string(stamp) + ".ppm"));

@@ -1,0 +1,114 @@
+#pragma once
+#include "environment.hpp"
+#include <windows.h>
+#include <psapi.h>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <algorithm>
+#include <array>
+#include <string_view>
+
+namespace clearing {
+struct Profiler {
+    using Clock = std::chrono::steady_clock;
+    static double elapsed(Clock::time_point start) {
+        return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+    }
+    struct Sample {
+        std::string_view mode{};
+        spatial::AtmosphereWork air;
+        double interval{}, simulation{}, publish{}, draw{}, edit{}, backlog{}, remainder{};
+        unsigned steps{}, advances{}, targetHz{}, queries{};
+        size_t upload{}, geometry{}, tracked{}, gpu{}, working{}, committed{};
+    };
+    Sample pending{};
+    static constexpr size_t capacity = 600;
+    std::array<Sample, capacity> history{};
+    size_t total{};
+    bool active{}, request{}, right{};
+    ULONGLONG feedback{};
+    bool saved{};
+    double fps{}, hz{}, p95{}, p99{}, worst{}, meanTick{}, meanDraw{}, lastPublication{};
+    size_t lastBytes{};
+    const Sample &last() const { return history[(total + capacity - 1) % capacity]; }
+    void toggle() {
+        active = !active;
+        request = false;
+        if (active) {
+            total = 0;
+            history.back() = {};
+            pending = {};
+            lastBytes = 0;
+            fps = hz = p95 = p99 = worst = meanTick = meanDraw = lastPublication = 0;
+            feedback = 0;
+        }
+    }
+    void record() {
+        const bool changed = !total || pending.mode != last().mode;
+        if (changed) {
+            lastBytes = 0;
+            lastPublication = 0;
+        }
+        PROCESS_MEMORY_COUNTERS_EX info{};
+        info.cb = sizeof(info);
+        if (GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&info),
+                                 sizeof(info))) {
+            pending.working = info.WorkingSetSize;
+            pending.committed = info.PrivateUsage;
+        }
+        if (pending.upload) {
+            lastBytes = pending.upload;
+            lastPublication = pending.publish;
+        }
+        history[total % capacity] = pending;
+        ++total;
+        pending = {};
+        if (!changed && total % 12)
+            return;
+        std::array<double, 120> times{};
+        double wall = 0, sim = 0, draw = 0, advances = 0;
+        size_t n = 0;
+        while (n < std::min(total, times.size())) {
+            auto &s = history[(total - n - 1) % capacity];
+            if (s.mode != last().mode)
+                break;
+            times[n++] = s.interval;
+            wall += s.interval;
+            sim += s.simulation;
+            advances += s.advances;
+            draw += s.draw;
+        }
+        std::sort(times.begin(), times.begin() + n);
+        fps = wall > 0 ? n * 1000. / wall : 0;
+        hz = wall > 0 ? advances * 1000. / wall : 0;
+        meanTick = sim / n;
+        meanDraw = draw / n;
+        p95 = times[(95 * n - 1) / 100];
+        p99 = times[(99 * n - 1) / 100];
+        worst = times[n - 1];
+    }
+    void exportCsv(const std::filesystem::path &file) {
+        request = false;
+        feedback = GetTickCount64() + 2500;
+        saved = false;
+        std::ofstream out(file);
+        out << "frame,mode,interval_ms,steps,advances,target_hz,simulation_ms,publication_ms,draw_present_ms,"
+               "edit_ms,backlog_ms,remainder_ms,pick_queries,geometry_upload_B,scene_items,tracked_B,vulkan_"
+               "alloc_B,working_set_B,private_commit_B,air_setup_ms,flow_ms,rooms_ms,collect_ms,drift_ms,"
+               "inlet_samples,cloud_visits\n";
+        for (auto i = total - std::min(total, capacity); i < total; i++) {
+            auto &s = history[i % capacity];
+            out << i << ',' << s.mode << ',' << s.interval << ',' << s.steps << ',' << s.advances << ','
+                << s.targetHz << ',' << s.simulation << ',' << s.publish << ',' << s.draw << ',' << s.edit
+                << ',' << s.backlog << ',' << s.remainder << ',' << s.queries << ',' << s.upload << ','
+                << s.geometry << ',' << s.tracked << ',' << s.gpu << ',' << s.working << ',' << s.committed
+                << ',' << s.air.setupMs << ',' << s.air.airflowMs << ',' << s.air.roomsMs << ','
+                << s.air.collectMs << ',' << s.air.driftMs << ',' << s.air.samples << ',' << s.air.clouds
+                << '\n';
+        }
+        out.close();
+        saved = bool(out);
+    }
+};
+} // namespace clearing

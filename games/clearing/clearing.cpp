@@ -8,7 +8,7 @@ void World::apply(Action a) {
         canopy = !canopy;
         break;
     case Action::boards:
-        missingBoards = !missingBoards;
+        workshop.section({});
         break;
     case Action::door:
         opened = !opened;
@@ -119,18 +119,18 @@ Draft World::draft(const Openings &air) const {
     double door = q[0] + q[1], window = q[2] + q[3], shaft = q[4], intake = q[5];
     return {std::move(flow), door, window, shaft, intake, gaps};
 }
-void World::tick(const Openings &air, double dt) {
+void World::tick(const Openings &air, double dt, AtmosphereWork *work) {
     Shelter site{*this, air, {}};
-    tickShelters(std::span(&site, 1), dt);
+    tickShelters(std::span(&site, 1), dt, work);
 }
-void tickShelters(std::span<const Shelter> sites, double dt) {
+void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *work) {
     std::vector<Region> regions;
     std::vector<Capture> buckets;
     for (auto &[w, air, offset] : sites) {
         regions.push_back({w.airState, w.settings(air), offset});
         buckets.push_back(rain(w.water, w.capacity, .125, w.raining ? .001 : 0, dt));
     }
-    advanceAtmospheres(regions, dt);
+    advanceAtmospheres(regions, dt, {}, work);
     for (size_t i = 0; i < sites.size(); i++) {
         sites[i].world.water = buckets[i].stored;
         sites[i].world.spilled += buckets[i].overflow;

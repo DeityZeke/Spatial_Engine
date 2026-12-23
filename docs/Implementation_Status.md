@@ -1,0 +1,84 @@
+# Implementation status
+
+Updated 2026-12-23 for the construction and profiler changes following ce65e8c. The [canonical master v0.3](Spatial_Engine_Design_v0.3.md) defines the design. The [verification catalog](Verification_and_Benchmarking.md) owns the acceptance criteria. This register tracks evidence against those 64 IDs. **No row certifies an entire scenario.**
+
+- **Planned** has no direct implementation evidence yet. **Explored** has a related experiment.
+- **Demonstrated** has a playable example. **Integrated** has a reusable interface. **Verified** has independent checks for the specific subset in the evidence column.
+- The latest [test register](../tests/README.md) links fixtures and commands. Historical [benchmark records](../benchmarks/results/README.md) retain their original workloads and revisions. Repeating a workload in several builds gives additional coverage of that workload.
+- Update the affected rows alongside code, tests and project memory. Keep one row per catalog ID, cite failing evidence as well as successes and identify the next missing check. Leave master and catalog edits to deliberate design revisions.
+
+The current playable focus is [reusing four cabin planks](../games/clearing/README.md#build-with-the-cabin-boards). The [live profiler](../games/clearing/README.md#live-profiler) records the current workload. The next interaction proposed is a movable hearth with heat crossing actual compatible contacts. [Enclosure discovery and lighting stress](research/README.md#future-playable-experiments) remain open.
+
+## Foundation
+
+| ID | Scenario | Maturity | Test or reference and current evidence | Outstanding work |
+|---|---|---|---|---|
+| [F-01](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Standalone foundation | Verified | [foundation](../tests/foundation.cpp) · Headless grid edits and mixed rays run without atmosphere | Exercise more providers and regional edits. |
+| [F-02](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Standalone numerical routines | Verified | [foundation](../tests/foundation.cpp) · Analytical heat exchange and rain controls pass | Add independent hydraulic flow controls. |
+| [F-03](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Half-open boundaries | Verified | [foundation](../tests/foundation.cpp) · Signed floor, face and ray tie checks | Extend simultaneous crossings to aggregation. |
+| [F-04](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Coordinate conversion and overflow | Verified | [domains](../tests/domains.cpp) · Rigid transforms agree with baked geometry, grid range failures checked separately | Define scaled conversion and bounds. |
+| [F-05](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Anisotropic resolution | Planned | No axis-selective smoke refinement | Retain a thin layer while refining one axis. |
+| [F-06](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Property independence | Verified | [thermal](../tests/thermal.cpp) · Corner heating leaves geometry unchanged | Repeat on interacting moving bodies. |
+| [F-07](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Resolution mismatch | Verified | [thermal](../tests/thermal.cpp) · Nearby submillimetre samples share a 0.25 m support without refining | Expose explicit interpolation error. |
+| [F-08](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Passive observation and query order | Verified | [clearing](../tests/clearing.cpp) · Extra scene observations preserve the tested room and rain state | Replay reordered heavy queries across all owners. |
+| [F-09](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Diagnostic stress | Demonstrated | [build](../tests/README.md#construction-and-live-profiling) · Live overlay and CSV exercised, measured and plain room steps compared | Stress capture load and compare complete histories. |
+| [F-10](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Generation order | Planned | Only a fixed clearing seed | Permute generation and border requests. |
+| [F-11](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Multi-owner edit failure | Verified | [publication](../tests/README.md#immutable-publication) · Allocation failures retain prior owner data and frames | Extend to a coupled breach and resource transfer. |
+| [F-12](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Interrupted multi-owner persistence | Verified | [checkpoint](../tests/checkpoint.cpp) · Interrupted material writes recover one committed generation | Exercise several persistent stores and event replay. |
+| [F-13](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Typed topology | Verified | [changes](../tests/changes.cpp) · Typed changes distinguish appearance, pose and physical edits | Exercise shared glass, acoustics and navigation. |
+| [F-14](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Required work under exhausted budget | Verified | [fragments](../tests/fragments.cpp) · Bounded edits reject exhausted capacity | Cover deferred receivers, reservations and wakeup. |
+| [F-15](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Any-hit vs first-hit | Verified | [foundation](../tests/foundation.cpp) · Unknown coverage before a known hit prevents nearest certification | Add explicit any-hit service. |
+| [F-16](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Coarse-first discovery | Integrated | [population](../tests/README.md#represented-and-active-populations) · Indexed candidates prune disjoint boxes | Verify predicate summaries on procedural exceptions. |
+| [F-17](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Regional aggregation | Verified | [foundation](../tests/foundation.cpp) · Measured unobstructed channels checked across mixed geometry | Add overlapping resource providers and partial coverage. |
+| [F-18](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Provider authority | Planned | No authoritative water or pressure-cache lifecycle | Compare inventory before and after cache eviction. |
+| [F-19](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Unavailable audit owner | Planned | No unloaded tank audit | Block deficit repair on missing evidence. |
+| [F-20](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Representation guarantees | Verified | [clearing](../tests/clearing.cpp) · Layer samples and vent heights alter exchange | Compare stratified and uniform histories at equal energy. |
+| [F-21](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Composed edit identity | Verified | [transfer](../tests/transfer.cpp) · Source identity and dense coverage survive disjoint fragmentation | Remove one of two intersecting owners. |
+| [F-22](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Required preparation | Explored | [environment](../tests/environment.cpp) · Room exchange stages state before publication | Require local plume support and account for rejected preparation. |
+| [F-23](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Short contribution | Verified | [thermal](../tests/thermal.cpp) · A 200 ms pulse at 8 kW stores 1,600 J | Test delivery across asynchronous observation intervals. |
+| [F-24](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Ordered transitions | Planned | No valve transition log | Replay intermediate open and close intervals. |
+| [F-25](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Time and snapshot compatibility | Verified | [publication](../tests/README.md#immutable-publication) · Stale revisions rejected, moved descendants and held readers checked | Combine topology and inventory clocks. |
+| [F-26](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Steady transport | Explored | [environment](../tests/environment.cpp) · Balanced air exchange carries smoke | Keep liquid level fixed while moving tracer and heat. |
+| [F-27](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Analytical advancement | Explored | [environment](../tests/environment.cpp) · Released parcels persist in air | Add ordered belt arrivals, blockage and invalidation. |
+| [F-28](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Source extents | Verified | [transfer](../tests/transfer.cpp) · A heated fragment retains energy through movement | Move a source independently of heated terrain. |
+| [F-29](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Causal relevance | Explored | [population](../tests/README.md#represented-and-active-populations) · Selective heat scheduling agrees with full sweeps | Verify a distant supply dependency under sleep. |
+| [F-30](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Predictive preparation | Planned | No lookahead trial | Compare front arrival accuracy and wasted preparation. |
+| [F-31](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Procedural detail | Planned | No persistent generated settlement | Revisit hidden inventory and damage after unloading. |
+| [F-32](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Edit/restore fragmentation | Verified | [fragments](../tests/fragments.cpp) · Cut, recover and recut against a dense oracle | Sustain scattered maintenance across streaming boundaries. |
+| [F-33](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Error localization | Verified | [thermal](../tests/thermal.cpp) · Dense temperature comparisons include local errors | Add protected-region and categorical boundary tests. |
+| [F-34](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | History retirement | Verified | [publication](../tests/README.md#immutable-publication) · Readers retain earlier hits and allocation payload drains | Exercise concurrent release, streaming and tail stalls. |
+| [F-35](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Repeated representation switching | Explored | [thermal](../tests/thermal.cpp) · Refinement and compaction tested separately | Bound long alternating approximation histories. |
+| [F-36](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Expanded empty world | Verified | [fragments](../tests/fragments.cpp) · Fixed cuts at increasing logical sizes | Isolate empty extent across providers at fixed residency. |
+| [F-37](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Represented/active population scaling | Verified | [population](../tests/README.md#represented-and-active-populations) · Represented and active sweeps plus separate publication controls | Repeat at fixed extent with coupled systems. |
+| [F-38](Verification_and_Benchmarking.md#3-foundational-acceptance-catalog) | Audit idempotency | Planned | No correction history | Replay one completed repair after restart. |
+
+## Subsystems
+
+| ID | Scenario | Maturity | Test or reference and current evidence | Outstanding work |
+|---|---|---|---|---|
+| [S-01](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Domain movement | Verified | [domains](../tests/domains.cpp) · Nested rigid motion and world queries agree | Add a partially filled barrel and gravity. |
+| [S-02](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Overlap ownership | Planned | No displaced ambient volume accounting | Verify sealed nested fluid and gas ownership. |
+| [S-03](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Exact compaction | Verified | [thermal](../tests/thermal.cpp) · Uniform thermal support recovers compact storage | Verify repeated reconstruction across providers. |
+| [S-04](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Approximate coarsening | Verified | [thermal](../tests/thermal.cpp) · Tolerance limits thermal merging and preserves energy | Bound long-term water and temperature error. |
+| [S-05](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Mixed resolution | Verified | [thermal](../tests/thermal.cpp) · Four fine conductive faces balance a coarse neighbour | Verify transported fluid across a mixed interface. |
+| [S-06](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Thin barrier | Demonstrated | [build](../tests/README.md#construction-and-live-profiling) · Closed boards seal the measured channels | Add light-transmitting airtight glass on a coarse grid. |
+| [S-07](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Irregular tank | Planned | No layered tank | Verify 100 m³ reaches 2.5 m with matching pressure and display. |
+| [S-08](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Basin connectivity | Planned | No basin connectivity solver | Test independent levels and spill threshold. |
+| [S-09](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Pipe inventory | Planned | No persistent pipe contents | Break a filled isolated pipe and recover its water. |
+| [S-10](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Hydraulic head | Planned | No liquid head solver | Test primed equalization without mass creation. |
+| [S-11](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Rain capture | Verified | [foundation](../tests/foundation.cpp) · Analytical rain returns 20 L, clearing checks capacity and overflow | Test roof interception. |
+| [S-12](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Tilted barrel | Planned | No tilted liquid surface | Exercise sealed rotation and open spill. |
+| [S-13](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Moonpool | Planned | No coupled submerged pocket | Measure flooding as air vents. |
+| [S-14](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Reserve recovery | Planned | No reserve handoff | Retire detailed fluid support without losing contents. |
+| [S-15](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Full reserve | Planned | No finite reserve | Log explicit overflow during recovery. |
+| [S-16](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Empty reserve deficit | Planned | No authoritative repair ledger | Detect one deficit and redistribute once. |
+| [S-17](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Excess and concurrency | Planned | No concurrent reservoir transfer | Reject duplicate spending and reconcile excess. |
+| [S-18](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Disabled modules | Explored | [foundation](../tests/foundation.cpp) · Foundation runs without the optional environment | Toggle live modules independently with conserved fallbacks. |
+| [S-19](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Fire/ventilation | Verified | [build](../tests/README.md#construction-and-live-profiling) · Board openings, wind and cabin fire respond to measured channels | Discover arbitrary enclosures, ducts and finite fuel. |
+| [S-20](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Light and sound | Demonstrated | [lighting](../games/clearing/woodland.comp) · Direct shadows and local emitters visible in both previews | Measure indirect illumination and acoustic paths. |
+| [S-21](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Factory congestion | Planned | No manufacturing buffers | Propagate downstream blockage upstream. |
+| [S-22](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Shrink transport | Planned | No compact item transit | Restore identity and normal size at exit. |
+| [S-23](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Moving leak | Explored | [domains](../tests/domains.cpp) · Moving frames support spatial queries | Emit persistent water from a moving damaged tank. |
+| [S-24](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Persistent state | Demonstrated | [build](../tests/README.md#construction-and-live-profiling) · Board material checkpoints survive a restart | Recover active transport, timing and in-flight claims. |
+| [S-25](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Ecology | Planned | Vegetation is scenery | Connect harvested trees and irrigation changes to growth and wind. |
+| [S-26](Verification_and_Benchmarking.md#4-subsystem-acceptance-catalog) | Resource magic | Planned | No resource spell system | Account for atmospheric extraction, mana and timed supply. |

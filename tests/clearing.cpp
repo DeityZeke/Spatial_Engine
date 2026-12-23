@@ -1,5 +1,6 @@
 #include "clearing.hpp"
 #include <chrono>
+#include <bit>
 #include <iostream>
 #include "heat_lab.hpp"
 #include "heat_array.hpp"
@@ -816,7 +817,88 @@ void localEdits(Style style) {
               << " discovery " << total.discovery << " openings " << total.openings << " indices "
               << total.index << " total " << local << " full " << full << " ms\n";
 }
+void construction(Style style) {
+    World w;
+    auto &kit = w.workshop;
+    Vec eye{2, 1.57, -5};
+    auto old = kit;
+    auto before = kit.encode();
+    auto reject = [](auto f) {
+        try {
+            f();
+        } catch (const std::exception &) {
+            return;
+        }
+        throw std::runtime_error("accepted invalid construction");
+    };
+    reject([&] { kit.move(1, 0, eye); });
+    reject([&] { kit.section({3.8, 1.57, -1.4}); });
+    reject([&] { kit.move(1, 4, {-10, 1, -8}); });
+    CHECK(kit.encode() == before && kit.aim(eye, {0, 0, 1}) == 1);
+    double cross = 0;
+    for (unsigned mask = 0; mask < 16; mask++) {
+        kit = old;
+        for (int i = 0; i < 4; i++)
+            if (mask & (1u << i))
+                kit.move(i, i + 4, eye);
+        auto frame = build(style, w);
+        double open = 0;
+        for (unsigned i = 0; i < frame.air.count; ++i)
+            open += frame.air.gaps[i].bands.area();
+        CHECK(std::abs(open - std::popcount(mask) * 1.15625 * .21875) < 1e-9);
+        auto q = w.draft(frame.air);
+        if (mask == 15)
+            cross = q.gapFlow;
+        for (int i = 0; i < 4; i++) {
+            auto b = Workshop::bounds(i);
+            auto hit = frame.geometry.first({2, (b.lo.y + b.hi.y) * .5, -.25}, {0, 0, 1}, .5);
+            CHECK(hit.complete && bool(hit.closestKnown) == !(mask & (1u << i)));
+            CHECK(kit.board(i).body.field().domain == Workshop::first + i);
+            CHECK(kit.board(i).inventory().mass == old.board(i).inventory().mass);
+            CHECK(kit.board(i).inventory().energy == old.board(i).inventory().energy);
+        }
+        auto saved = kit.encode();
+        CHECK(Workshop::decode(saved, eye).encode() == saved);
+    }
+    CHECK(std::abs(cross) > .001 && old.encode() == before);
+    // Diagnostic counters and preview queries must not change continuation.
+    auto measured = w;
+    measured.burning = w.burning = true;
+    measured.damper = w.damper = false;
+    auto air = build(style, w).air;
+    AtmosphereWork counters{};
+    for (int t = 0; t < 180; t++) {
+        measured.workshop.aim(eye, {0, 0, 1});
+        measured.tick(air, World::step, &counters);
+        w.tick(air);
+    }
+    CHECK(measured.airState.room.smoke() == w.airState.room.smoke() &&
+          measured.airState.room.mean() == w.airState.room.mean() &&
+          measured.workshop.encode() == kit.encode());
+    Walker player{{3.7, 1.57, -2.2}, 0, 0};
+    auto fence = build(style, w);
+    for (int i = 0; i < 20; ++i)
+        player.walk(fence, 1, 0, World::step);
+    CHECK(player.eye.z < -1.5);
+    auto bytes = kit.encode();
+    reject([&] { Workshop::decode(bytes, {3.6, 1.57, -1.4}); });
+    bytes.back() ^= 1;
+    reject([&] { Workshop::decode(bytes, eye); });
+    kit.move(3, 8, eye);
+    kit.move(0, 3, eye);
+    CHECK(kit.occupant(8) == 3 && kit.occupant(3) == 0);
+    kit = Workshop::decode(kit.encode(), eye);
+    kit.section(eye);
+    kit.section(eye);
+    auto sealed = build(style, w);
+    CHECK(sealed.air.count == 0);
+    for (int i = 0; i < 20; ++i)
+        player.walk(sealed, 1, 0, World::step);
+    CHECK(player.eye.z > -1.);
+}
 int main() {
+    for (auto style : {Style::grid, Style::mesh})
+        construction(style);
     {
         HeatArray a(128, 0), b(128, 0);
         b.fullSweep = true;

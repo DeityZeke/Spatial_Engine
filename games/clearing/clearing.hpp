@@ -4,6 +4,7 @@
 #include "environment.hpp"
 #include <memory>
 #include "smoke.hpp"
+#include "workshop.hpp"
 
 namespace clearing {
 using namespace spatial;
@@ -54,7 +55,8 @@ struct World {
     bool opened = false, burning = false, lit = true, damper = true, raining = false, windy = true,
          reversed = false, day = true;
     int windowSteps = 0;
-    bool missingBoards = false, canopy = false;
+    Workshop workshop;
+    bool canopy = false;
     Sash sash = Sash::sliding;
     static constexpr ThermalShell shell{180000, 250, 250};
     static constexpr double minVolume = 6;
@@ -76,7 +78,7 @@ struct World {
     static constexpr double extinction = 31., blend = profile.blend;
     void apply(Action);
     Draft draft(const Openings &) const;
-    void tick(const Openings &, double dt = step);
+    void tick(const Openings &, double dt = step, AtmosphereWork *work = nullptr);
     static constexpr double step = 1. / 60;
     static constexpr double capacity = .012;
 };
@@ -85,7 +87,7 @@ struct Shelter {
     const Openings &air;
     Vec translation;
 };
-void tickShelters(std::span<const Shelter>, double dt = World::step);
+void tickShelters(std::span<const Shelter>, double dt = World::step, AtmosphereWork *work = nullptr);
 struct Walker {
     Vec eye{2, 1.57, -7.4};
     double yaw = -.26, pitch = -.023;

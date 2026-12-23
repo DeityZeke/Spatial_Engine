@@ -114,6 +114,7 @@ struct Vulkan::Device {
         VkDeviceMemory memory{};
         void *data{};
     } buffers[4];
+    size_t allocated{};
     void init(const char *path) {
         VkInstanceCreateInfo instanceInfo{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
         check(vkCreateInstance(&instanceInfo, nullptr, &instance));
@@ -185,6 +186,7 @@ struct Vulkan::Device {
                 throw std::runtime_error("No compatible coherent memory");
             alloc.memoryTypeIndex = choice;
             check(vkAllocateMemory(dev, &alloc, nullptr, &b.memory));
+            allocated+=req.size;
             check(vkBindBufferMemory(dev, b.handle, b.memory, 0));
             check(vkMapMemory(dev, b.memory, 0, req.size, 0, &b.data));
             bindings[i] = {i, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
@@ -275,6 +277,7 @@ Vulkan::Vulkan(const char *path) : device(std::make_unique<Device>()) {
     device->init(path);
 }
 Vulkan::~Vulkan() = default;
+size_t Vulkan::allocatedBytes() const {return device->allocated;}
 size_t Vulkan::upload(const Scene &scene, const Scene *second, Packing packing,
                       std::span<const Scene *const> additional) {
     if (!additional.empty() && (!second || packing != Packing::standard))

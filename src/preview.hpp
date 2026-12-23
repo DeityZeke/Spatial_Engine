@@ -45,6 +45,7 @@ class Vulkan {
     static constexpr int width = 1024, height = 576;
     explicit Vulkan(const char *shader);
     ~Vulkan();
+    size_t allocatedBytes() const;
     size_t upload(const spatial::Scene &, const spatial::Scene *second = nullptr, Packing = Packing::standard,
                   std::span<const spatial::Scene *const> additional = {});
     void uploadField(std::span<const FieldCell>);

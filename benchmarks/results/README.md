@@ -1,5 +1,7 @@
 # Experimental results
 
+The [grid](2026-12-23-build-grid.csv) and [mesh](2026-12-23-build-mesh.csv) profiler exports cover the [first construction sessions](../../tests/README.md#construction-and-live-profiling). They are interactive samples with pauses, captures and mode switches.
+
 The [2026-12-23 immutable publication trials](2026-12-23-publication.txt) compare geometry and placement publication, exclusive refit, reader retirement, scattered IDs and complete transactions. See [controls and limitations](../../tests/README.md#immutable-publication).
 
 The [2026-12-23 material transaction trials](2026-12-23-transactions.txt) compare three before and three after runs. See [phase timings and allocation boundaries](../../tests/README.md#localized-material-transactions).

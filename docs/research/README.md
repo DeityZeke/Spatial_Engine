@@ -40,9 +40,21 @@ The optional [Spatial-Engine reference at 781dfc08](https://github.com/DeityZeke
 
 ### Proposed next playable slice
 
+The [first construction slice](../../games/clearing/README.md#build-with-the-cabin-boards) now uses real material owners, an existing wall and two fence spans. Free placement, additional kits, automatic enclosures and thermal contacts remain proposals.
+
 Use Windward's `docs/PW.0B.md`, `docs/PW.0B.1.md` and `games/Spatial.PlayableWorld/{Kit,Joinery,Building,Edits,Settlement}.cs` as interaction references. Its starting recipe uses ordinary editable parts. Nearby owners provide snap sites even for rays through an opening.
 
 In **both woodland games**, start with a small editable bay by the hearth. Let the player take down a panel, preview and rotate it, place it at a compatible snap site and restore it. Aim through empty openings and reject placement through the player. Compare a manually built frame with a preassembled section and try an offset free placement. Show the changed airflow after opening and sealing the bay. Start the scene through the same placement operations. Carry the same material identity, inventory and thermal state through removal, relocation and restart. A cancelled preview or failed commit must leave the old scene intact. Keep artwork, input and kit choices in the games. Avoid a second authoritative inventory. These are candidates for playtesting.
+
+### Future playable experiments
+
+**Build a working chimney** in both games. First discover an enclosed room from ordinary placed walls and verify splitting, merging and unsealing it without losing air, heat or smoke. Next construct an initially cold vertical duct with ordinary pieces. Compare a capped shaft, an elbow, a leak, a change of height and a second shaft. Vary fire, wind and replacement air. Require pressure, buoyancy, smoke direction and heat exchange to respond to measured connectivity and obstruction. Check backdraft and exhaust after opening a door. A special exhaust flag would invalidate the test. Today's cabin measures a prescribed shaft and couples it to one configured hearth. See S-19, F-13, F-20 and F-25.
+
+**Million-torch field** is a proposed repeatable walkable and flyable world for S-20, F-08, F-09 and F-37. Try 0, 1, 5, 50, 500, 5,000, 50,000, 100,000 and eventually 1,000,000 independently addressable emitters as resources permit. Share meshes where useful. Compare procedural repetition with separately stored records. Walk among torches, pick and extinguish one, remove groups and build opaque barriers. Match conditions in both games.
+
+1. Compare stationary overlapping contributions with a small direct-light reference before display mapping. Check removing one source and opening or closing an occluder. Separate transmission, reflected light and colour bleeding. Bound aggregate error from many weak lights. Keep gameplay illumination independent of the view.
+2. Vary total population, local overlap and density, activity, visibility, residency and geometric detail independently. Compare expanding fields and clusters. Then add flicker, movement and mass edits. Measure fuel, heat and smoke individually before coupling them.
+3. Extend the [profiler](../../games/clearing/README.md#live-profiler) to measure candidate discovery, occlusion, propagation, uploads, GPU execution and synchronization. Record median, p95, p99, maximum, sustained and spike costs, update debt, RAM, allocator and resident VRAM budgets. Report headless, resident, rendered and playable limits separately. Current local lighting is a preview. No million-source capacity is established.
 
 ### Later experiments
 

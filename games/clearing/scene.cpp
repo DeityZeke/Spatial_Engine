@@ -133,9 +133,14 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
         double y = i * .22, h = (i + 1) * .22;
         Color c = i % 3 == 0 ? 0x04a15b31 : 0x0494522a;
         solid({-3, y, 0}, {-.65, h, .17}, c);
-        if (w.missingBoards && i >= 6 && i < 10) {
-            solid({.65, y, 0}, {1.55, h, .17}, c);
-            solid({2.7, y, 0}, {3, h, .17}, c);
+        if (i >= 6 && i < 10) {
+            solid({.65, y, 0}, {Workshop::left, h, .17}, c);
+            solid({Workshop::right, y, 0}, {3, h, .17}, c);
+        } else if (i == 5 || i == 10) {
+            solid({.65, y, 0}, {Workshop::left, h, .17}, c);
+            solid({Workshop::right, y, 0}, {3, h, .17}, c);
+            solid({Workshop::left, i == 5 ? y : Workshop::top, 0},
+                  {Workshop::right, i == 5 ? Workshop::bottom : h, .17}, c);
         } else
             solid({.65, y, 0}, {3, h, .17}, c);
         if (i >= 10)
@@ -163,6 +168,22 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
                        {{-3, 0, 4.83}, {3, 2.6, 5}}};
     for (double x : {-3., -.75, .59, 2.86})
         solid({x, 0, -.09}, {x + .16, 2.76, .23}, timber);
+    if (layout == Layout::clearing) {
+        // Two fence spans share the corner post. Socket interiors stay walkable until filled.
+        for (Vec p : {Vec{3., 0, -1.5}, Vec{4.28125, 0, -1.5}, Vec{4.28125, 0, -.171875}}) {
+            solid(p, p + Vec{.125, 1.25, .171875}, timber, scenery, true);
+            solid(p + Vec{-.02, 1.25, -.02}, p + Vec{.145, 1.31, .192}, oak);
+        }
+        for (double x : {Workshop::left - .0859375, Workshop::right})
+            solid({x, Workshop::bottom, -.046875}, {x + .0859375, Workshop::top, 0}, timber);
+        for (double y : {Workshop::bottom - .09375, Workshop::top})
+            solid({Workshop::left - .125, y, -.078125}, {Workshop::right + .125, y + .09375, 0}, oak);
+    }
+    for (int i = 0; i < Workshop::count; ++i) {
+        auto slot = w.workshop.slot(i);
+        auto b = Workshop::bounds(slot);
+        solid(b.lo, b.hi, Workshop::wood[i], Workshop::first + i, slot >= 4);
+    }
     solid({-.78, 2.18, -.11}, {.78, 2.4, .25}, timber);
     double doorX = w.opened ? -1.97 : -.65;
     for (int i = 0; i < 6; i++) {
