@@ -4,7 +4,7 @@
 namespace clearing {
 namespace {
 using records::valid;
-constexpr unsigned legacy = 0x02544f48, magic = 0x03544f48; // HOT 2 and HOT 3
+constexpr unsigned legacy = 0x02544f48, timber = 0x03544f48, magic = 0x04544f48; // HOT 2–4
 } // namespace
 save::Bytes World::saveCabin() const {
     valid(stove.has_value());
@@ -22,6 +22,7 @@ save::Bytes World::saveCabin() const {
     w.put(rack);
     w.real(starterJ);
     wood.write(w);
+    w.put(fixedCooling);
     w.real(water);
     w.real(spilled);
     w.put(unsigned(contact.links));
@@ -51,7 +52,7 @@ save::Bytes World::saveCabin() const {
 World World::loadCabin(records::View bytes, Vec eye, Style style) {
     records::Reader r{bytes};
     auto version = r.get();
-    valid(bytes.size() <= save::maxBytes && (version == magic || version == legacy));
+    valid(bytes.size() <= save::maxBytes && (version == magic || version == timber || version == legacy));
     auto hash = r.get();
     valid(hash == records::checksum(r.rest));
     World next;
@@ -69,8 +70,11 @@ World World::loadCabin(records::View bytes, Vec eye, Style style) {
     next.windowSteps = int(steps);
     next.rack = r.get();
     next.starterJ = r.real();
-    if (version == magic)
+    if (version != legacy)
         next.wood = Timber::read(r);
+    auto fixed = version == magic ? r.get() : 1u;
+    valid(fixed <= 1);
+    next.fixedCooling = fixed != 0;
     next.water = r.real();
     next.spilled = r.real();
     next.contact = {r.get(), r.real(), r.real(), r.real()};

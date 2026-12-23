@@ -10,9 +10,13 @@ The old fixed 12 °C bath and 14 W/K loss predict an isolated steady temperature
 
 **Nathan's clarified sequence.** In **M**, move copper 3 → 2, Stone C 1 → 3, copper 2 → 3 and Stone B 1 → 3. Copper can cool between the two stones while Stone A heats alone on 1 → 2. At about 60 °C turn off the fire, move B 3 → 1 and copper 3 → 2. Watch it warm. Save with **F5** before adding C 3 → 2. Compare with an uncovered run using **F9**.
 
-**Follow-up replay.** Rebuilt 6792aca and compared with de5328e. Tried 0, 2 and 10 s of initial copper heating and waits of 1, 5, 10 and 30 s before covering it. The current build used two wood portions. In both host styles the cooler cap reduced copper's initial warming rate and the covered rate stayed below the uncovered one over the next 600 steps. The exact player timings remain unknown.
+**Follow-up replay.** Rebuilt 6792aca and compared with de5328e. Tried 0, 2 and 10 s of initial copper heating and waits of 1, 5, 10 and 30 s before covering it. The de5328e run used two wood portions. In both host styles the cooler cap reduced copper's initial warming rate and the covered rate stayed below the uncovered one over the next 600 steps. The exact player timings remain unknown.
 
-In the 2 s preheat, 5 s wait grid example, the original copper cooled from 14.27 to 13.25 °C in slot 3. At the final placement its warming rate went from +0.163 to +0.156 °C/s. In the current build it went from +0.176 to +0.169 °C/s. Sampling the rounded temperature every 0.2 s gave jumps of 0.03–0.04 °C while the rate fell. That interval illustrates a possible reading effect. The simulation runs at 60 Hz. The live contact watts can rise because they sum both transfers, including heat leaving copper for the top stone.
+In the 2 s preheat, 5 s wait grid example, the original copper cooled from 14.27 to 13.25 °C in slot 3. At the final placement its warming rate went from +0.163 to +0.156 °C/s. In de5328e it went from +0.176 to +0.169 °C/s. Sampling the rounded temperature every 0.2 s gave jumps of 0.03–0.04 °C while the rate fell. That interval illustrates a possible reading effect. The simulation runs at 60 Hz. The live contact watts can rise because they sum both transfers, including heat leaving copper for the top stone.
+
+**After adding exposed-area exchange.** In the clarified sequence with two seconds of copper preheating and five seconds on the hot stone, putting on the cold stone still slowed warming. The surrounding air was warmer than the plate, so covering it reduced incoming heat. In a second trial we prewarmed the upper stone to 18.28 °C and put it on 19.34 °C copper. The copper lost about 62 W less to the cooler air and gave about 21 W to the stone. Its warming rate increased from 0.115 to 0.123 °C/s. This establishes a related effect under the new model. The original observation remains uncertain.
+
+[Try both cooling rules](../games/clearing/README.md#compare-copper-cooling) on the same frozen state. The launcher replays ordinary inputs. No special heating behaviour is attached to a sandwich.
 
 ## Smoke signals from the cabin
 

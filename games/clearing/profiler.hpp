@@ -21,6 +21,8 @@ struct Profiler {
         double interval{}, simulation{}, publish{}, draw{}, edit{}, backlog{}, remainder{};
         unsigned steps{}, advances{}, targetHz{}, queries{};
         size_t upload{}, placement{}, geometry{}, tracked{}, gpu{}, working{}, committed{}, links{};
+        bool fixedCooling{};
+        double exposure{}, plateToAir{}, plateFromStone{}, plateRate{};
         double conduction{}, fuel{}, burned{}, toAir{}, ventilation{};
     };
     Sample pending{};
@@ -98,7 +100,8 @@ struct Profiler {
                "edit_ms,backlog_ms,remainder_ms,pick_queries,geometry_upload_B,scene_items,tracked_B,vulkan_"
                "alloc_B,working_set_B,private_commit_B,air_setup_ms,flow_ms,rooms_ms,collect_ms,drift_ms,"
                "inlet_samples,cloud_visits,placement_B,contact_links,conducted_J,"
-               "loaded_fuel_J,burned_J,solids_to_air_J,ventilation_loss_J\n";
+               "loaded_fuel_J,burned_J,solids_to_air_J,ventilation_loss_J,"
+               "fixed_cooling,copper_exposed_fraction,copper_to_air_W,stones_to_copper_W,copper_rate_C_s\n";
         for (auto i = total - std::min(total, capacity); i < total; i++) {
             auto &s = history[i % capacity];
             out << i << ',' << s.mode << ',' << s.interval << ',' << s.steps << ',' << s.advances << ','
@@ -108,7 +111,8 @@ struct Profiler {
                 << ',' << s.air.setupMs << ',' << s.air.airflowMs << ',' << s.air.roomsMs << ','
                 << s.air.collectMs << ',' << s.air.driftMs << ',' << s.air.samples << ',' << s.air.clouds
                 << ',' << s.placement << ',' << s.links << ',' << s.conduction << ',' << s.fuel << ','
-                << s.burned << ',' << s.toAir << ',' << s.ventilation << '\n';
+                << s.burned << ',' << s.toAir << ',' << s.ventilation << ',' << s.fixedCooling << ','
+                << s.exposure << ',' << s.plateToAir << ',' << s.plateFromStone << ',' << s.plateRate << '\n';
         }
         out.close();
         saved = bool(out);

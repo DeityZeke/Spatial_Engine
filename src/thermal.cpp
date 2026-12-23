@@ -1,4 +1,5 @@
 #include "thermal.hpp"
+#include "surfaces.hpp"
 #include "support_validation.hpp"
 #include <chrono>
 
@@ -55,16 +56,11 @@ void subdivide(Cells &cells, Box focus, double spacing, std::optional<Box> &chan
 double faceConductance(Box a, Box b, double k1, double k2) {
     if (k1 == 0 || k2 == 0)
         return 0;
-    for (int axis = 0; axis < 3; axis++) {
-        if (a.hi[axis] != b.lo[axis] && b.hi[axis] != a.lo[axis])
-            continue;
-        auto overlap = [&](int i) {
-            return std::max(0., std::min(a.hi[i], b.hi[i]) - std::max(a.lo[i], b.lo[i]));
-        };
-        double area = overlap((axis + 1) % 3) * overlap((axis + 2) % 3);
-        return area / (.5 * ((a.hi[axis] - a.lo[axis]) / k1 + (b.hi[axis] - b.lo[axis]) / k2));
-    }
-    return 0;
+    auto patch = faceContact(a, b);
+    if (!patch)
+        return 0;
+    auto axis = patch->axis;
+    return patch->area() / (.5 * ((a.hi[axis] - a.lo[axis]) / k1 + (b.hi[axis] - b.lo[axis]) / k2));
 }
 Heat ThermalBody::initialHeat(const ThermalMaterial &m, size_t i, double reference) {
     require(valid(m.support) && m.density > 0 && m.specificHeat > 0 && m.conductivity >= 0 &&

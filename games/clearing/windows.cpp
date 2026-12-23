@@ -75,6 +75,7 @@ struct Game {
     }
     Walker closeup{{0, 1.02, 2.81}, 0, -.66};
     bool tending{};
+    bool copperTrial{};
     int lifting = -1;
     void stack(int s) {
         until = 0;
@@ -165,6 +166,8 @@ struct Game {
                 throw std::runtime_error("no save directory");
             auto dir = overrideDir ? std::filesystem::path(overrideDir)
                                    : std::filesystem::path(local) / "SpatialEngine" / "Saves";
+            if (copperTrial)
+                dir /= "CopperTrial";
             auto file = dir / (style == Style::grid ? "microvoxel.spmt" : "traditional_3d.spmt");
             if (tending) {
                 file = dir / (style == Style::grid ? "microvoxel.hearth" : "traditional_3d.hearth");
@@ -329,6 +332,10 @@ struct Game {
                 return;
             }
             if (tending) {
+                if (k == VK_TAB) {
+                    world.fixedCooling = !world.fixedCooling;
+                    return;
+                }
                 if (k >= '1' && k <= '3') {
                     stack(k - '1');
                     return;
@@ -1069,6 +1076,8 @@ struct Display {
         auto &stove = *g.world.stove;
         constexpr auto mint = RGB(116, 245, 203), gold = RGB(255, 203, 118), white = RGB(248, 244, 229);
         char line[176];
+        auto reading = stove.copper(g.world.airState.room, g.world.boundary(), g.world.fixedCooling,
+                                    g.world.firePower());
         double watts = stove.receiver() < 0 ? 0 : stove.power * g.world.firePower();
         std::snprintf(line, sizeof(line), "HEARTH   /   %s    |    Fire  %.0f%%     Pad  %.0f W     Flue  %s",
                       g.paused ? "Paused" : "Live", 100 * g.world.firePower(), watts,
@@ -1077,7 +1086,7 @@ struct Display {
         std::snprintf(line, sizeof(line),
                       "Stone A %.2f C   B %.2f C   C %.2f C    |    Copper %.2f C   %+.3f C/s",
                       stove.temperature(0), stove.temperature(1), stove.temperature(2), stove.temperature(3),
-                      g.world.copperRate);
+                      reading.rate);
         caption(14, 46, line, white);
         const char *names[]{"Stone A", "Stone B", "Stone C", "Copper"};
         int contacts = int(g.world.contact.links);
@@ -1090,10 +1099,16 @@ struct Display {
             caption(448 + (s - 1) * 216, 404, line, s == g.lifting ? gold : mint, 128);
         }
         std::snprintf(line, sizeof(line), "%d contact%s    %.1f W    |    Pieces to air   %+.1f W", contacts,
-                      contacts == 1 ? "" : "s", g.world.contact.conducted / World::step,
-                      g.world.contact.exported / World::step);
+                      contacts == 1 ? "" : "s", reading.throughput, reading.allToAir);
         caption(14, 78, line, mint);
         auto &w = g.world;
+        std::snprintf(line, sizeof(line),
+                      "Copper   %.1f%% exposed    |    From stones  %+.1f W    To air  %+.1f W",
+                      100 * reading.fraction, reading.contactWatts, reading.airWatts);
+        caption(14, 110, line, white);
+        caption(688, 110,
+                w.fixedCooling ? "Tab   Cooling   /   Fixed 14 W/K" : "Tab   Cooling   /   Exposed area",
+                gold, 322);
         std::snprintf(line, sizeof(line), "WOOD    %.1f g     |    Rack   %u x 75 g",
                       w.fuelJ() * 1000 / World::yieldJPerKg, w.rack);
         caption(688, 14, line, gold, 322);
@@ -1107,13 +1122,20 @@ struct Display {
         if (w.wood.loadedJ() > 0 || w.wood.consumedKg() > 0 || g.carrying()) {
             std::snprintf(line, sizeof(line), "Cut wood   %.1f g    Ash   %.2f g",
                           1000 * w.wood.loadedJ() / Timber::yield, 1000 * w.wood.ashKg());
-            caption(688, 110, line, gold, 322);
+            caption(688, 142, line, gold, 322);
             if (g.carrying())
-                caption(688, 142, "M   Walk to fireplace to load", white, 322);
+                caption(688, 174, "M   Walk to fireplace to load", white, 322);
         }
         if (g.lifting >= 0)
             std::snprintf(line, sizeof(line), "%s selected    /    1 - 3   Place on stack      %d   Cancel",
                           names[stove.top(g.lifting)], g.lifting + 1);
+        else if (g.copperTrial && g.paused)
+            std::snprintf(line, sizeof(line), "Copper trial   /   %s    Tab   Compare cooling    P   Resume",
+                          stove.top(1) == 1 && stove.column(3) == 1 &&
+                                  stove.bounds(3).hi.y == stove.bounds(1).lo.y
+                              ? "2 then 1   Uncover copper"
+                          : stove.top(1) == 3 && stove.top(0) == 1 ? "1 then 2   Cover copper"
+                                                                   : "1 - 3   Move pieces");
         else
             std::snprintf(line, sizeof(line), "1 - 3   Pick top piece    /    %s",
                           !w.fuelJ()             ? (w.rack ? "U   Add wood, then F to relight"
@@ -1655,6 +1677,29 @@ void benchmarkGrid(Game &g, Display &display, Vulkan &renderer) {
         }
     }
 }
+// Run ordinary controls and simulation ticks. No temperatures or rates are
+// assigned by the trial. Leave the last placement for the player.
+template <class Input> void prepareCopper(Input key) {
+    key('M');
+    key('U');
+    key('O');
+    key('V');
+    key('1');
+    key('2');
+    key('F', 3600);
+    key('2');
+    key('3');
+    key('1');
+    key('2', 480);
+    key('F');
+    key('2');
+    key('1');
+    key('3');
+    key('2');
+    key('3');
+    key('2', 2400);
+    key('P');
+}
 void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::path &root) {
     std::filesystem::create_directories(root);
     auto check = [](bool ok, const char *message) {
@@ -1723,7 +1768,32 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     g.player = {};
     g.until = 0;
     g.dirty = true;
-    key('M');
+    prepareCopper(key);
+    const auto &trial = *g.world.stove;
+    auto rate = [&] {
+        return trial.copper(g.world.airState.room, g.world.boundary(), g.world.fixedCooling, 0).rate;
+    };
+    double bareRate = rate();
+    view("area-open");
+    auto now = g.world.airState.seconds;
+    key('1');
+    key('2');
+    check(trial.temperature(1) < trial.temperature(3) && rate() > bareRate,
+          "covered plate did not accelerate");
+    view("area-covered");
+    key(VK_TAB);
+    check(g.world.fixedCooling && rate() < bareRate, "fixed cooling switch failed");
+    view("area-fixed");
+    key(VK_TAB);
+    key('2');
+    key('1');
+    check(!g.world.fixedCooling && rate() == bareRate && g.world.airState.seconds == now,
+          "paused stack changed");
+    key('P');
+    g.world = initial;
+    g.dirty = true;
+    g.resetContacts();
+    g.update(renderer);
     view("hearth-start");
     key('1');
     auto bytes = g.profile.pending.placement, fixed = g.profile.pending.upload;
@@ -1738,11 +1808,14 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     view("hearth-heat");
     key('2');
     key('3', 60);
-    check(stove.temperature(3) > 12 && g.world.contact.conducted == 0, "hot plate did not separate");
+    check(stove.temperature(3) > 12 &&
+              stove.copper(g.world.airState.room, g.world.boundary(), false, 1).contactWatts == 0,
+          "hot plate did not separate");
     view("hearth-rest");
     key('3');
     key('2', 60);
-    check(g.world.contact.conducted > 0, "contact not restored");
+    check(stove.copper(g.world.airState.room, g.world.boundary(), false, 1).contactWatts > 0,
+          "contact not restored");
     key('V', 1800);
     check(!g.world.burning && !g.world.fuelJ() && g.world.contact.exported > 0, "no post-fire heat");
     view("hearth-embers");
@@ -2157,6 +2230,16 @@ int play(Style style, int argc, char **argv) {
             return 0;
         }
         Game g{style};
+        if (argc == 2 && std::string(argv[1]) == "--copper") {
+            g.copperTrial = true;
+            prepareCopper([&](int k, int steps = 0) {
+                g.key(k);
+                g.update(renderer);
+                for (int i = 0; i < steps; i++)
+                    g.tick();
+            });
+            g.until = 0;
+        }
         bool benchmark = argc == 2 && std::string(argv[1]) == "--grid-bench";
         Display display(g, scripted || benchmark);
         if (benchmark) {
@@ -2222,6 +2305,13 @@ int play(Style style, int argc, char **argv) {
                 if (!g.lab && !g.ridge) {
                     sample.links = g.world.contact.links;
                     sample.fuel = g.world.fuelJ();
+                    auto &w = g.world;
+                    auto q = w.stove->copper(w.airState.room, w.boundary(), w.fixedCooling, w.firePower());
+                    sample.fixedCooling = w.fixedCooling;
+                    sample.exposure = q.fraction;
+                    sample.plateToAir = q.airWatts;
+                    sample.plateFromStone = q.contactWatts;
+                    sample.plateRate = q.rate;
                 }
                 if (g.array) {
                     sample.tracked = g.array->samples.capacity() * sizeof(float);

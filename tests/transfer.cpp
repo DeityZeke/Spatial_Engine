@@ -191,6 +191,19 @@ void contacts() {
     std::array<SolidOwner, 2> pair{body(1, {}, 60, 1), body(2, {{1, .5, 0}}, 30, 2)};
     auto initial = pair;
     std::array<double, 2> power{10, 0};
+    auto variable = initial;
+    std::array<double, 2> coupling{0, 2}, ambient{20, 40};
+    auto local = advanceContacts(variable, power, .25, 0, 0, ambient, coupling);
+    CHECK(near(local.exported, -5) && near(local.conducted, 5) &&
+          near(variable[0]->budget().stored, 5997.5) && near(variable[1]->budget().stored, 3010));
+    auto prior = variable;
+    for (double k : {-1., 500.}) {
+        coupling[1] = k;
+        reject([&] { advanceContacts(variable, power, .25, 0, 0, ambient, coupling); });
+        CHECK(variable == prior);
+    }
+    reject([&] { advanceContacts(variable, power, .25, 0, 0, ambient, std::span(coupling).first(1)); });
+    CHECK(variable == prior);
     auto work = advanceContacts(pair, power, .25, 1, 20);
     // Half a square metre divided by (0.5/1 + 0.5/2) gives 2/3 W/K.
     CHECK(work.links == 1 && near(work.conducted, 5) && near(work.supplied, 2.5) &&

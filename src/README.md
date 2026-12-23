@@ -62,13 +62,21 @@ The [solver](thermal.cpp) uses constant coefficients. Capacity in J/K is occupie
 
 This bounded experiment checks all pairs of up to 1,024 regions. There is no gradient tracker away from the source, cached adjacency, phase change or coupling to cabin air. The [lab](../games/clearing/README.md#thermal-lab) uploads a separate display buffer when the field revision changes. The shader samples that copy after intersecting the original scene, and has no authority over simulation. See [measurements and limitations](../tests/README.md#independent-thermal-field).
 
+## Physical surface exposure
+
+The standalone [surface query](surfaces.hpp) takes a positive axis-aligned box and explicit neighbouring supports in the same metre frame. `faceContact` returns an optional planar rectangle with the axis and outward direction of the first box. Give it valid disjoint interiors. Only exact coplanarity and positive area count. Both [thermal conduction](thermal.cpp) and the exposure query use this rule.
+
+`surfaceExposure` starts with all six faces. For each touching neighbour, remove the contact rectangle from the remaining patches. Duplicate or overlapping masks therefore remove each point once. Penetration into the target, nonfinite bounds or degenerate boxes fail. The result retains disjoint open rectangles by face, total and exposed areas in m². `above(y)` clips vertical strips at a horizontal plane. A horizontal patch exactly at the boundary uses its outward side. The remaining area lies below.
+
+Callers supply a complete local neighbourhood and decide which medium touches each side. A free patch in a sealed void can have no path to outdoor air or light. Do separate connectivity and visibility queries for those effects. This small-set implementation scans neighbours and remaining patches. Fragmentation can increase work. See [the tests](../tests/README.md#surface-exposure-and-copper) and the [clearing consumer](../games/clearing/hearth.cpp).
+
 ## Contact between material owners
 
 [`advanceContacts`](transfer.cpp) takes immutable assembly handles, source watts per owner, elapsed seconds and an optional shared bath temperature and coupling in W/K per body. This small-group solver supports one intact uniform box per unique domain, translated with exactly representable extents. Supply the physical supports explicitly. Rotation, fragmentation, refinement, overlapping solids, duplicate IDs and unstable steps reject the group before handle replacement. A retained input handle continues to expose the old state.
 
 For each unordered pair, intersect the two transverse axes at an exactly coincident plane. Gaps, edges and points conduct nothing. Positive area divided by the sum of half-thickness over conductivity gives W/K. A zero conductivity insulates. Each pair uses the same old temperatures for both ends. The existing thermal step receives the equivalent coupling and bath, checks that conductance times elapsed seconds fits the heat capacity and journals temperature changes.
 
-`advanceContacts` accepts an optional `localDegrees` span with one ambient temperature in °C per owner, in input order. An empty span selects the shared bath. Callers that own a finite medium must apply the signed exchange to that medium as part of the same step.
+`advanceContacts` accepts optional `localDegrees` and `localWattsPerK` spans in owner order. Each nonempty span must have one value per owner. Each empty span independently selects its shared default. Zero coupling insulates a body from the bath while solid conduction continues. Callers that own a finite medium must apply the signed exchange to that medium as part of the same step.
 
 Per-owner signed exports include exchange with neighbours. These cancel in the aggregate within rounding. The step reports external supply, signed bath export and absolute internal throughput separately. Only supply minus bath export changes total energy. The [mixed-provider oracle](../tests/transfer.cpp) and [playable checks](../tests/README.md#movable-hearth) cover partial area, separation, restart and movement. Discovery scans all pairs and stages changed assemblies. A larger population will need a measured alternative.
 

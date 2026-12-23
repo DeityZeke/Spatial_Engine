@@ -2,6 +2,13 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-23 · Surface exposure and copper
+
+- **Play.** [Copper.cmd in either game](../games/clearing/README.md#compare-copper-cooling) runs ordinary controls through 108 simulated seconds, then pauses. Use 1 → 2, Tab, 2 → 1 and P. Separate CopperTrial save subfolder. In any M view Tab toggles the fixed comparison. HOT4 saves the mode. HOT2/3 resume in fixed mode. Old HOT1 still restores pieces only.
+- **Mechanism.** [Standalone box surfaces](../src/README.md#physical-surface-exposure) subtract the union of exact contacts. Geometry is shared by conduction and exposure. The hearth caches remaining patches on move or restore and clips them to the moving air interface. The ledge blocks the bottom face. Calibrate one supported stone at 14 W/K. A free face alone proves neither ventilation nor visibility. Current supports are translated boxes with uniform temperature.
+- **Evidence.** [Two outcomes](../tests/README.md#two-sandwich-outcomes) for Nathan's [observation](Emergent_Play.md#copper-between-stones). A cold top stone slowed heating. A prewarmed but cooler stone accelerated it under the area rule. The instant HUD and CSV readings match the next simulation step. Live restarts verified in both hosts. Standalone 9/9, CPU 10/10, Vulkan 10/10 and both window tours passed. [Status](../docs/Implementation_Status.md) updated. Master unchanged.
+- **Next candidate.** Test radiant heating across a gap with a movable shield, source energy accounting and a control with conduction disabled. Reuse oriented patches, test visibility separately and let any glow follow temperature. Keep timber construction and tree harvesting open.
+
 ## 2026-12-23 · Harvested timber
 
 - **Play.** [Wood bench left of the path](../games/clearing/README.md#cut-and-carry-wood). E to saw, E to split, E to pick up or return. Walk through the door and E at the fireplace to load. F ignites. M shows remaining cut wood and ash. U still draws from the separate starter rack.

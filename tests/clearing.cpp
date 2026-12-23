@@ -961,12 +961,14 @@ void hearthTest(Style style) {
     double highJ;
     CHECK(restored.encode() == saved);
     for (int i = 0; i < 120; ++i) {
-        CHECK(h.step(1, World::step, bath, 3, highJ).conducted == 0);
+        // Stones A and B still touch and can be at different temperatures.
+        CHECK(h.step(1, World::step, bath, 3, highJ).links == 1);
+        CHECK(h.copper(bath, 3, false, 1).contactWatts == 0);
         restored.step(1, World::step, bath, 3, highJ);
     }
     CHECK(h.temperature(3) < hot.temperature(3) && h.encode() == restored.encode());
     h.move(2, 1);
-    CHECK(h.step(0, World::step, bath, 3, highJ).conducted > 0);
+    CHECK(h.step(0, World::step, bath, 3, highJ).links == 2 && h.copper(bath, 3, false, 0).contactWatts > 0);
     auto invalid = [](auto fn) {
         try {
             fn();
@@ -1032,7 +1034,9 @@ void cabinHeat(Style style) {
     warm.airState.room.low.degrees = 32;
     start = balance(warm);
     warm.tick(f.air);
-    CHECK(std::abs(warm.airState.exchanged + 4 * 14 * 20 * w.step) < 1e-9);
+    // Two uncovered tops and four sets of side walls, no exposed undersides.
+    double area = 2 * .3125 * .3125 + 4 * .3125 * (3 * .0390625 + .015625);
+    CHECK(std::abs(warm.airState.exchanged + area * (14 / .146484375) * 20 * w.step) < 1e-9);
     CHECK(warm.stove->temperature(3) > 12 && std::abs(balance(warm) - start) < 1e-6);
     // The uppermost piece can straddle the two air layers.
     World layers = w;
@@ -1106,16 +1110,16 @@ void sandwich() {
     LayeredAir bath{{69, 12, 0}, {6, 12, 0}, 12};
     double high;
     for (int i = 0; i < 3600; ++i)
-        bare.step(1, World::step, bath, 3, high);
+        bare.step(1, World::step, bath, 3, high, true);
     bare.move(2, 1);
     for (int i = 0; i < 600; ++i)
-        bare.step(1, World::step, bath, 3, high);
+        bare.step(1, World::step, bath, 3, high, true);
     Hearth covered = bare;
     covered.move(0, 1);
     double start = bare.temperature(3);
     for (int i = 0; i < 600; ++i) {
-        bare.step(1, World::step, bath, 3, high);
-        covered.step(1, World::step, bath, 3, high);
+        bare.step(1, World::step, bath, 3, high, true);
+        covered.step(1, World::step, bath, 3, high, true);
         CHECK(covered.temperature(3) < bare.temperature(3));
     }
     std::cout << "Copper at " << start << " C, 10 seconds later exposed " << bare.temperature(3)
@@ -1139,15 +1143,21 @@ void timberTest(Style style) {
         pos += 4 + r.get();
     }
     pos += 12 * 4 + 8;
-    old[3] = 2;
-    old.erase(old.begin() + pos, old.begin() + pos + 8);
+    old[3] = 3;
+    old.erase(old.begin() + pos + 8, old.begin() + pos + 12);
     auto seal = [](save::Bytes &b) {
         auto sum = records::checksum(records::View(b).subspan(8));
         for (int i = 0; i < 4; i++)
             b[4 + i] = std::uint8_t(sum >> (8 * i));
     };
     seal(old);
-    CHECK(World::loadCabin(old, eye, style).saveCabin() == w.saveCabin());
+    auto legacy = w;
+    legacy.fixedCooling = true;
+    CHECK(World::loadCabin(old, eye, style).saveCabin() == legacy.saveCabin());
+    old[3] = 2;
+    old.erase(old.begin() + pos, old.begin() + pos + 8);
+    seal(old);
+    CHECK(World::loadCabin(old, eye, style).saveCabin() == legacy.saveCabin());
     auto &wood = w.wood;
     auto view = build(style, w);
     auto compare = [&] {
@@ -1271,7 +1281,123 @@ void timberTest(Style style) {
     restart();
     CHECK(!wood.saw());
 }
+void plateTrial(Style style) {
+    // Actual geometry and a moving air interface, with an insulating ledge.
+    Hearth stack;
+    LayeredAir air{{69, 12, 0}, {6, 32, 0}, 12};
+    stack.move(0, 1);
+    stack.move(2, 1);
+    const auto &s = stack.surface(3);
+    CHECK(s.total == .21484375 && s.exposed == .1171875);
+    auto q = stack.exchange(3, air, .296875, false);
+    // Level bisects copper. Top plus half of four edges touch warm air.
+    CHECK(std::abs(q.upperWatts + 20 * (.09765625 + .009765625) * 14 / .146484375) < 1e-10);
+    auto held = stack;
+    stack.move(0, 1);
+    CHECK(stack.surface(3).exposed == .01953125 && held.surface(3).exposed == .1171875);
+    CHECK(std::abs(stack.exchange(3, air, .296875, false).upperWatts + 20 * .009765625 * 14 / .146484375) <
+          1e-10);
+    stack.move(1, 0);
+    CHECK(stack.surface(3).exposed == held.surface(3).exposed);
+    auto tick = [&](World &w, int steps) {
+        auto f = build(style, w);
+        for (int i = 0; i < steps; i++)
+            w.tick(f.air);
+    };
+    auto read = [](const World &w) {
+        return w.stove->copper(w.airState.room, w.boundary(), w.fixedCooling, w.firePower());
+    };
+    auto checkRate = [&](World w) {
+        auto before = read(w);
+        tick(w, 1);
+        CHECK(std::abs(w.copperRate - before.rate) < 1e-10);
+        CHECK(std::abs(w.contact.exported / World::step - before.allToAir) < 1e-9);
+        CHECK(std::abs(w.contact.conducted / World::step - before.throughput) < 1e-9);
+    };
+    // Nathan's initial sandwich in slot 3. Let the remaining stone reach 60 C.
+    World original;
+    original.stove.emplace();
+    original.refuel();
+    auto &h = *original.stove;
+    h.move(2, 1);
+    original.apply(Action::fire);
+    tick(original, 60);
+    h.move(0, 2);
+    tick(original, 60);
+    h.move(1, 2);
+    tick(original, 60);
+    h.move(0, 2);
+    tick(original, 60);
+    h.move(0, 1);
+    auto frame = build(style, original);
+    for (int i = 0; i < 6000 && h.temperature(0) < 60; i++)
+        original.tick(frame.air);
+    CHECK(h.temperature(0) >= 60 && original.burning);
+    original.apply(Action::fire);
+    tick(original, 60);
+    h.move(2, 0);
+    tick(original, 60);
+    h.move(2, 1);
+    tick(original, 300);
+    auto open = read(original);
+    checkRate(original);
+    h.move(2, 1);
+    auto closed = read(original);
+    checkRate(original);
+    CHECK(open.rate > closed.rate && closed.rate > 0);
+    std::cout << "Cold cap rates " << open.rate << " -> " << closed.rate << " C/s, air " << open.airWatts
+              << " -> " << closed.airWatts << " W\n";
+
+    // A cooler cap on warm copper can save more air loss than it draws.
+    World w;
+    w.stove.emplace();
+    w.refuel();
+    w.apply(Action::window);
+    w.apply(Action::door);
+    w.apply(Action::fire);
+    auto &plate = *w.stove;
+    plate.move(0, 1);
+    tick(w, 3600);
+    plate.move(1, 2);
+    plate.move(0, 1);
+    tick(w, 480);
+    w.apply(Action::fire);
+    plate.move(1, 0);
+    plate.move(2, 1);
+    plate.move(2, 1);
+    tick(w, 2400);
+    CHECK(plate.temperature(1) < plate.temperature(3) && plate.temperature(3) < plate.temperature(2));
+    auto uncovered = read(w);
+    checkRate(w);
+    auto baseline = w;
+    baseline.fixedCooling = true;
+    auto fixed = read(baseline);
+    baseline.stove->move(0, 1);
+    CHECK(read(baseline).rate < fixed.rate);
+    checkRate(baseline);
+    auto saved = baseline.saveCabin();
+    auto restored = World::loadCabin(saved, {2, 1.57, -7.4}, style);
+    CHECK(restored.fixedCooling && restored.saveCabin() == saved);
+    auto bare = w;
+    plate.move(0, 1);
+    auto covered = read(w);
+    checkRate(w);
+    CHECK(covered.rate > uncovered.rate && covered.airWatts < uncovered.airWatts &&
+          covered.contactWatts < uncovered.contactWatts && read(baseline).airWatts == fixed.airWatts);
+    std::cout << "Warm cap " << plate.temperature(1) << " C on copper " << plate.temperature(3)
+              << " C, rates " << uncovered.rate << " -> " << covered.rate << " C/s, saved "
+              << uncovered.airWatts - covered.airWatts << " W, drawn "
+              << uncovered.contactWatts - covered.contactWatts << " W, fixed " << fixed.rate << " -> "
+              << read(baseline).rate << " C/s\n";
+    tick(bare, 600);
+    tick(w, 600);
+    CHECK(plate.temperature(3) > bare.stove->temperature(3));
+    std::cout << "After 10 s bare " << bare.stove->temperature(3) << " C, covered " << plate.temperature(3)
+              << " C\n";
+}
 int main() {
+    for (auto style : {Style::grid, Style::mesh})
+        plateTrial(style);
     for (auto style : {Style::grid, Style::mesh})
         timberTest(style);
     sandwich();

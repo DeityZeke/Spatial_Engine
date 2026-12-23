@@ -155,7 +155,8 @@ void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *wor
         if (w.stove) {
             auto &next = pending.emplace_back(Prepared{*w.stove, {}, burn.remainingJ});
             double highJ;
-            next.contact = next.stove.step(burn.rate.intensity, dt, w.airState.room, w.boundary(), highJ);
+            next.contact = next.stove.step(burn.rate.intensity, dt, w.airState.room, w.boundary(), highJ,
+                                           w.fixedCooling);
             env.highExchangeWatts = highJ / dt;
             env.lowExchangeWatts = (next.contact.exported - highJ) / dt;
         }

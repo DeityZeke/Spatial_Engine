@@ -79,5 +79,6 @@ struct ContactStep {
 // One uniform translated box per owner. Reject invalid or unstable groups atomically.
 ContactStep advanceContacts(std::span<SolidOwner>, std::span<const double> watts, double seconds,
                             double bathWattsPerK = 0, double bathDegrees = 0,
-                            std::span<const double> localDegrees = {});
+                            std::span<const double> localDegrees = {},
+                            std::span<const double> localWattsPerK = {});
 } // namespace spatial

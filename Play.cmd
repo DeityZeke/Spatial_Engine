@@ -9,7 +9,9 @@ if exist "build\woodland.spv" goto play
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0Build.ps1"
 if errorlevel 1 goto failed
 :play
-"build\%game%.exe"
+set "scenario="
+if /I "%~2"=="copper" set "scenario=--copper"
+"build\%game%.exe" %scenario%
 if not errorlevel 1 exit /b 0
 :failed
 echo Could not build or run the clearing. See the message above.

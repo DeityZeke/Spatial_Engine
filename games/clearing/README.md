@@ -19,11 +19,11 @@ The default render target and screenshots are **1920 × 1080**. The starting win
 
 The log yields twelve splits. Each stays full size until consumed. The carried view has no separate collision body. This first experiment uses fixed cuts, one hand and designated locations. Tree felling, loose placement and building with these pieces remain future work.
 
-To save while carrying, press **M** and **F5**. Use **M** and **F9** after a restart. The hand contents, bench, grate and partially burned pieces persist. Your walking position stays live. The new cabin format reads earlier cabin saves with a fresh log. Saving upgrades the slot, which older builds cannot read. The walking view still saves boards only.
+To save while carrying, press **M** and **F5**. Use **M** and **F9** after a restart. The hand contents, bench, grate and partially burned pieces persist. Your walking position stays live. Cabin saves from before the timber milestone start with a fresh log. Saving upgrades the slot, which older builds cannot read. The walking view still saves boards only.
 
 ## Stack the hearth
 
-![A copper plate on Stone C above the centre heat pad](fuel-hearth.png)
+![A copper plate on Stone C above the centre heat pad](copper-open.png)
 
 Press **M** in the clearing to look closely at the fireplace. This camera works from anywhere. Your character stays where you left them and continues breathing there. The same pieces remain visible and continue exchanging heat when you return to walking with **M**.
 
@@ -35,15 +35,29 @@ Press **M** in the clearing to look closely at the fireplace. This camera works 
 
 The [hearth](hearth.cpp) has three snap locations. Only a piece resting directly on the centre pad draws heat. It receives up to 6 kW of the 21 kW fire, scaled by the same oxygen response. The remaining power heats the cabin. The [contact solver](../../src/README.md#contact-between-material-owners) measures adjoining material faces each tick. The readout sums absolute power across those contacts. Two pieces can touch at equal temperatures and exchange zero watts.
 
+### Compare copper cooling
+
+Launch [Microvoxel Copper.cmd](../microvoxel/Copper.cmd) or [Traditional 3D Copper.cmd](../traditional_3d/Copper.cmd). The game runs 108 seconds of simulation and pauses just before the final move. The trial uses its own `CopperTrial` save folder under the normal save root.
+
+1. Check **Copper** at the top left. Its signed °C/s reading shows how quickly it would change at the current temperatures, even while paused. **From stones** is net heat conducted into copper. **To air** is heat leaving copper for air. A negative reading means heat flows in the opposite direction. Direct pad heating is separate.
+2. Press **1 → 2**. The top stone is slightly cooler than the plate. It draws some heat, but covering the upper face saves even more heat. In this setup, copper warms faster.
+3. Press **Tab** to compare the original fixed 14 W/K per piece. Press **2 → 1** to uncover the plate and compare again. Tab works in any hearth view. **P** resumes time. **F5** and **F9** preserve the selected model along with the cabin. Older HOT2 and HOT3 saves resume in fixed mode. New games default to exposed area.
+
+![The plate between two stones with its edges still exposed](copper-covered.png)
+
+To reproduce this setup from a fresh clearing, enter **M**, add one portion with **U** and open the door and window with **O** and **V**. Move Stone C **1 → 2** and light the fire for 60 seconds. Move C onto the plate **2 → 3** and B onto the pad **1 → 2**. Heat for eight seconds. Extinguish the fire. Move B back **2 → 1**, then use **3 → 2** twice to put C on the pad and copper on C. Wait 40 seconds. Pause during moves to keep the timing close.
+
+An especially cold top stone can reverse the result. [The matched trials](../../tests/README.md#surface-exposure-and-copper) include both outcomes.
+
 ### Fuel and stored heat
 
 Start with 75 g of wood loaded and seven more portions on the rack. **U** adds one portion, even while burning. Each provides 1.26 MJ at the game's assumed usable yield of 16.8 MJ/kg. That lasts 60 seconds at full power and longer under oxygen restriction. **F** toggles ignition and preserves unused wood. At exhaustion the fire goes out. Add wood and press **F** to relight. The rack lasts for this session or until you load an earlier cabin save.
 
-Each piece has a uniform temperature and exchanges heat with the surrounding air at 14 W/K. **Pieces to air** is positive while the stack warms the room and negative while the room warms the pieces. The direction can change after opening a window. Ventilation can remove energy faster than a hot stone returns it, so the air may still cool. The displayed contact power measures a separate process, heat conducted between touching pieces.
+Each piece has a uniform temperature. Its uncovered faces exchange heat with the air touching them. **Pieces to air** is positive while the stack warms the room and negative while the room warms the pieces. The direction can change after opening a window. Ventilation can remove energy faster than a hot stone returns it, so the air may still cool. The displayed contact power measures a separate process, heat conducted between touching pieces.
 
 ![The stack returns stored heat after the last wood burns](after-fire.png)
 
-There is no artificial temperature cap or phase change. The centre pad, three stacks, fixed per-piece exchange coefficient and room boundaries are simplified. Covering a face changes conduction but leaves the air coefficient unchanged. The hearth masonry has no separate thermal inventory. See [the measurements](../../tests/README.md#finite-fuel-and-cabin-heat).
+There is no artificial temperature cap or phase change. The centre pad, three stacks, constant heat transfer per exposed square metre and room boundaries are simplified. The supporting ledge covers the bottom of a stack. The hearth masonry has no separate thermal inventory. The image above shows the earlier fixed model. See [the measurements](../../tests/README.md#finite-fuel-and-cabin-heat).
 
 ## Build with the cabin boards
 
@@ -68,7 +82,7 @@ Press **F3** in either game, including the ridge, lab and heat array. **F2** mov
 - FPS and frame times use wall intervals between completed draws including pacing. Percentiles and maximum use up to 120 recent frames in the same view, refreshed every 12 frames or on a view change. Update Hz counts physical advances. Pause stops those advances while the 60 Hz input loop continues. The thermal lab advances every third step at 20 Hz.
 - Debt reports the extra whole steps serviced this frame in milliseconds. Carry is the fraction saved for the next step. Sim includes input movement and fixed updates. Draw includes host preparation, Vulkan dispatch, queue wait, readback and presentation. Separate GPU timestamps are unavailable.
 - Flow and smoke timings cover the latest frame's atmosphere steps. Smoke includes collection and drift. Pick counts cover host targeting and slot selection. Last publish sums geometry and construction buffer writes. CSV separates `geometry_upload_B` from `placement_B` (including shared extents on initial upload). `edit_ms` covers CPU placement and timber work in the input handler. `contact_links` counts current hearth interfaces and `conducted_J` sums absolute inter-piece transfer over the frame's steps. The heat array updates a separate field buffer.
-- During clearing and hearth play, `loaded_fuel_J` gives the remaining usable energy on the fire. `burned_J`, `solids_to_air_J` and `ventilation_loss_J` are frame totals. Positive ventilation loss means net heat left with the air.
+- During clearing and hearth play, `loaded_fuel_J` gives the remaining usable energy on the fire. `burned_J`, `solids_to_air_J` and `ventilation_loss_J` are frame totals. Positive ventilation loss means net heat left with the air. The last five columns record the cooling mode (1 for fixed), fraction of copper surface exposed, signed copper-to-air and stone-to-copper watts, and instantaneous copper °C/s. These are readings at frame end.
 - RAM is the process working set. Private is private committed memory. Tracked covers selected scene arrays and the main obstacle index, lab material and scene storage, or the heat sample array. Vulkan counts four mapped buffer allocations, which may use shared memory. These counters overlap. Allocator-wide tracking and physical VRAM residency remain open.
 
 See the [checks and sample exports](../../tests/README.md#construction-and-live-profiling).

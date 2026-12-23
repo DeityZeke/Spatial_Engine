@@ -8,6 +8,8 @@
 
 ## Build and play
 
+Try the [copper experiment](games/clearing/README.md#compare-copper-cooling) with [Microvoxel](games/microvoxel/Copper.cmd) or [Traditional 3D](games/traditional_3d/Copper.cmd). It starts paused. Press **1 → 2** to cover the plate with a slightly cooler stone. Watch the warming rate change. **Tab** switches between exposed-area cooling and the previous fixed coefficient.
+
 Visit the [wood bench](games/clearing/README.md#cut-and-carry-wood) to the left of the path in either game. Press **E** to saw, split and pick up wood. Carry it to the cabin, use **E** at the fireplace and light it with **F**.
 
 Press **M** in either clearing to [stack the hearth](games/clearing/README.md#stack-the-hearth). Press **1 → 2**, then **3 → 2**, and **F**. Watch the copper keep warming after the fire goes out. **U** adds 75 g of wood, enough for another minute at full power. Press **F** to relight.

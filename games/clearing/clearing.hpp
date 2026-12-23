@@ -75,6 +75,7 @@ struct World {
     Workshop workshop;
     std::optional<Hearth> stove;
     ContactStep contact;
+    bool fixedCooling{}; // comparison with the original 14 W/K per piece
     double copperRate{}; // last completed step, degrees Celsius per second
     bool canopy = false;
     Sash sash = Sash::sliding;

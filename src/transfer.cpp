@@ -461,7 +461,9 @@ void MaterialAssembly::replace(DomainId id, Box cut, DomainId newId, bool joinin
         *work = cost;
 }
 ContactStep advanceContacts(std::span<SolidOwner> owners, std::span<const double> watts, double dt,
-                            double bathK, double bath, std::span<const double> localDegrees) {
+                            double bathK, double bath, std::span<const double> localDegrees,
+                            std::span<const double> localWattsPerK) {
+    require(localWattsPerK.empty() || localWattsPerK.size() == owners.size());
     require(localDegrees.empty() || localDegrees.size() == owners.size());
     require(owners.size() == watts.size() && dt > 0 && bathK >= 0 && bath >= -273.15 &&
             std::isfinite(dt + bathK + std::abs(bath)));
@@ -480,13 +482,15 @@ ContactStep advanceContacts(std::span<SolidOwner> owners, std::span<const double
         require(p.x == Rigid{}.x && p.y == Rigid{}.y && p.z == Rigid{}.z);
         auto &r = b.field().regions.front();
         double t = b.degrees(r.value);
+        double h = localWattsPerK.empty() ? bathK : localWattsPerK[i];
+        require(h >= 0 && std::isfinite(h));
         double ambient = localDegrees.empty() ? bath : localDegrees[i];
         require(std::isfinite(ambient) && ambient >= -273.15);
         Site a{{r.support.lo + p.origin, r.support.hi + p.origin},
                t,
                m->definitions()[0].conductivity,
-               bathK,
-               bathK * (t - ambient)};
+               h,
+               h * (t - ambient)};
         require(a.world.hi - a.world.lo == r.support.hi - r.support.lo);
         result.supplied += dt * watts[i];
         result.exported += dt * a.loss;

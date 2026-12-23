@@ -26,6 +26,7 @@ Hearth::Hearth() {
                                                              std::vector<ThermalMaterial>{d}, 0);
         y += d.support.hi.y;
     }
+    refreshSurfaces();
 }
 Box Hearth::bounds(int i) const {
     auto &p = piece(i);
@@ -69,23 +70,77 @@ void Hearth::move(int from, int to) {
     require(i >= 0 && from != to);
     auto moved = std::make_shared<MaterialAssembly>(*pieces[i]);
     moved->place(first + i, pose(to, height(to)));
-    pieces[i] = std::move(moved);
+    auto next = *this;
+    next.pieces[i] = std::move(moved);
+    next.refreshSurfaces();
+    *this = std::move(next);
 }
-ContactStep Hearth::step(double intensity, double dt, const LayeredAir &air, double boundary, double &highJ) {
-    constexpr double coupling = 14; // W/K per piece
-    std::array<double, 4> ambient;
+void Hearth::refreshSurfaces() {
+    auto next = std::make_shared<Surfaces>();
+    // The ledge supports every stack. It screens the underside, with no
+    // separate masonry heat inventory. Pad power is a distinct source.
+    std::array<Box, 4> neighbours{};
+    neighbours[0] = {{-.9375, .07, 3.4375}, {.9375, base, 4.86}};
+    for (int i = 0; i < 4; i++) {
+        int n = 1;
+        for (int j = 0; j < 4; j++)
+            if (i != j)
+                neighbours[n++] = bounds(j);
+        (*next)[i] = surfaceExposure(bounds(i), neighbours);
+    }
+    skin = std::move(next);
+}
+Hearth::Exchange Hearth::exchange(int i, const LayeredAir &air, double boundary, bool fixed) const {
+    // Preserve the 14 W/K reference for a single stone resting on the ledge.
+    constexpr double side = 2 * half;
+    constexpr double film = 14 / (side * side + 4 * side * .0390625);
+    const auto &s = surface(i);
+    double coupling = fixed ? 14 : film * s.exposed;
+    double fraction = 0;
+    if (fixed) {
+        auto b = bounds(i);
+        fraction = std::clamp((b.hi.y - boundary) / (b.hi.y - b.lo.y), 0., 1.);
+    } else if (s.exposed > 0)
+        fraction = s.above(boundary) / s.exposed;
+    double ambient = std::lerp(air.low.degrees, air.high.degrees, fraction);
+    double t = temperature(i);
+    return {coupling, ambient, coupling * fraction * (t - air.high.degrees), coupling * (t - ambient)};
+}
+Hearth::Reading Hearth::copper(const LayeredAir &air, double boundary, bool fixed, double intensity) const {
+    Reading result;
+    result.fraction = surface(plate).exposed / surface(plate).total;
+    for (int i = 0; i < 4; i++) {
+        auto bath = exchange(i, air, boundary, fixed);
+        result.allToAir += bath.airWatts;
+        if (i == plate)
+            result.airWatts = bath.airWatts;
+        for (int j = 0; j < i; j++) {
+            auto g = faceConductance(bounds(i), bounds(j), recipe(i).conductivity, recipe(j).conductivity);
+            double received = g * (temperature(j) - temperature(i));
+            result.throughput += std::abs(received);
+            if (i == plate)
+                result.contactWatts += received;
+        }
+    }
+    double pad = receiver() == plate ? intensity * power : 0;
+    result.rate = (pad + result.contactWatts - result.airWatts) / piece(plate).inventory().capacity;
+    return result;
+}
+ContactStep Hearth::step(double intensity, double dt, const LayeredAir &air, double boundary, double &highJ,
+                         bool fixed) {
+    std::array<double, 4> ambient, coupling;
     double upper = 0;
-    for (int j = 0; j < 4; ++j) {
-        auto b = bounds(j);
-        double fraction = std::clamp((b.hi.y - boundary) / (b.hi.y - b.lo.y), 0., 1.);
-        ambient[j] = std::lerp(air.low.degrees, air.high.degrees, fraction);
-        upper += fraction * coupling * (temperature(j) - air.high.degrees) * dt;
+    for (int j = 0; j < 4; j++) {
+        auto q = exchange(j, air, boundary, fixed);
+        ambient[j] = q.ambient;
+        coupling[j] = q.coupling;
+        upper += q.upperWatts * dt;
     }
     std::array<double, 4> watts{};
     int i = receiver();
     if (i >= 0)
         watts[i] = power * intensity;
-    auto result = advanceContacts(pieces, watts, dt, coupling, 0, ambient);
+    auto result = advanceContacts(pieces, watts, dt, 0, 0, ambient, coupling);
     highJ = upper;
     return result;
 }
@@ -136,6 +191,7 @@ Hearth Hearth::decode(std::span<const std::uint8_t> data) {
         require(b.lo.y == level);
         level = b.hi.y;
     }
+    next.refreshSurfaces();
     return next;
 }
 } // namespace clearing

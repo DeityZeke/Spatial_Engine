@@ -18,6 +18,41 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 
 Keep raw numerical conservation tests separate from reconciliation fault tests. There is no global ledger or automatic repair in these experiments.
 
+## Surface exposure and copper
+
+Run the standalone foundation and transfer tests, both clearing styles in `clearing_tests` and both [Vulkan tours](../games/clearing/windows.cpp). These cover subsets of F-01, F-03, F-09, F-11, S-19 and S-24.
+
+- [Foundation](foundation.cpp) checks all six directions, a sealed cube, a one-pitch gap, edge and corner touches, partial coverage, duplicate and overlapping rectangles and invalid supports. Compare every cyclic ordering of the masks against an independent 8 × 8 face count. Clip at mid-height and sample exactly on horizontal boundaries.
+- [Transfer](transfer.cpp) checks unequal couplings including zero, heat entering a solid, identical inter-solid conductance and rejection of negative, unstable or incorrectly sized input without changing owners.
+- [Clearing](clearing.cpp) checks the 0.21484375 m² plate on a stone, covered and uncovered again. Compare the upper layer against the top plus half the edge area or just half the edges. Check held snapshots, readouts against the following tick, failed room advancement, continued runs and HOT2/3/4 recovery. Two stacked stones can still exchange heat after copper leaves. The separation check now isolates copper.
+- The previous two-charge burnout fixture now reaches about 98.62 °C stone and 28.91 °C copper in both games. Return after burnout is about 521 W. Both absolute energy residuals were below 2 × 10⁻⁸ J. The earlier [fixed measurements](#finite-fuel-and-cabin-heat) remain historical controls.
+
+### Two sandwich outcomes
+
+For the [owner's sequence](../PROJECT_MEMORY/Emergent_Play.md#copper-between-stones), preheat copper for two seconds, place it between cold stones in slot 3 and heat Stone A to 60 °C. Extinguish the fire, remove the top stone and put copper on A with one second between actions. After five seconds, compare the current rate with and without the remaining cold stone. Both hosts went from about +0.176 to +0.163 °C/s. The warm air supplied approximately 40 W before covering and 7 W afterward.
+
+For the [prewarmed stone trial](../games/clearing/README.md#compare-copper-cooling), compare identical temperatures and layouts before advancing. The grid trace gives the following instantaneous values. Positive stone heat enters the plate and positive air heat leaves it.
+
+| Cooling | Exposed | Net from stones | To air | Copper rate |
+|---|---:|---:|---:|---:|
+| Area, top open | 54.55% | 681.52 W | 74.83 W | +0.11526 °C/s |
+| Area, covered | 9.09% | 660.47 W | 12.47 W | +0.12311 °C/s |
+| Fixed, top open | 54.55% | 681.52 W | 93.54 W | +0.11170 °C/s |
+| Fixed, covered | 9.09% | 660.47 W | 93.54 W | +0.10771 °C/s |
+
+After ten seconds under the area rule the open and covered plates reached 20.4291 and 20.4944 °C in grid, 20.4301 and 20.4953 °C in mesh. These are simulation outcomes under a calibrated coefficient. No real-world heat-transfer accuracy is inferred.
+
+### Live copper measurements
+
+Windows x64 Release, RTX 4070 Ti SUPER, 1920 × 1080, 2026-12-23. Launch each Copper.cmd, cover the plate, press Tab and save. Restart and press F9. The upper 265 pixel rows matched each host's paused save. Enable F3, uncover, switch to area, cover, resume and switch back to fixed after 1.5 seconds. Export after another 1.5 seconds. Both movements in each trace wrote 16 B with zero static geometry. Instantaneous rate and flux are sampled after frame simulation. Energy totals accumulate during the frame.
+
+| Trace | Total frames | Single-step area / fixed frames | Mean simulation ms, area / fixed | Mean draw and present ms, area / fixed |
+|---|---:|---:|---:|---:|
+| [Grid](../benchmarks/results/2026-12-23-exposure-grid.csv) | 275 | 91 / 90 | 0.033 / 0.029 | 5.95 / 6.39 |
+| [Mesh](../benchmarks/results/2026-12-23-exposure-mesh.csv) | 274 | 90 / 90 | 0.029 / 0.032 | 6.91 / 7.26 |
+
+Means use rows with one advance. The short sequential samples have different room histories and include diagnostics. They cannot resolve a timing advantage or predict costs for dense contact sets.
+
 ## Harvested timber
 
 Run `ctest --test-dir build-cpu -R clearing -V` and both [Vulkan tours](../games/clearing/windows.cpp). These checks cover parts of F-09, F-11, F-14, F-21, S-19 and S-24.

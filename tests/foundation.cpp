@@ -1,4 +1,5 @@
 #include "spatial.hpp"
+#include "surfaces.hpp"
 #include "exchange.hpp"
 #include "layers.hpp"
 #include "parcels.hpp"
@@ -17,6 +18,46 @@ template <class Error, class Fn> void rejects(Fn fn) {
         return;
     }
     throw std::runtime_error("expected rejection");
+}
+void exposedFaces() {
+    Box cube{{0, 0, 0}, {1, 1, 1}};
+    auto bare = surfaceExposure(cube, {});
+    CHECK(bare.total == 6 && bare.exposed == 6 && bare.patches.size() == 6);
+    CHECK(bare.above(-1) == 6 && bare.above(0) == 5 && bare.above(.5) == 3 && bare.above(1) == 1 &&
+          bare.above(2) == 0);
+    std::array shell{Box{{-1, 0, 0}, {0, 1, 1}}, Box{{1, 0, 0}, {2, 1, 1}},  Box{{0, -1, 0}, {1, 0, 1}},
+                     Box{{0, 1, 0}, {1, 2, 1}},  Box{{0, 0, -1}, {1, 1, 0}}, Box{{0, 0, 1}, {1, 1, 2}}};
+    auto hidden = surfaceExposure(cube, shell);
+    CHECK(hidden.exposed == 0 && hidden.patches.empty());
+    for (auto b : shell) {
+        auto p = faceContact(cube, b), q = faceContact(b, cube);
+        CHECK(p && q && p->axis == q->axis && p->positive != q->positive && p->bounds == q->bounds &&
+              p->area() == 1);
+    }
+    // Overlapping masks, duplicate masks, clipping across edges and partial
+    // side coverage. Count free squares on an independent 8 by 8 grid.
+    std::array masks{Box{{1, .125, -1}, {2, .75, .625}}, Box{{1, .25, .25}, {2, 1, 1.25}},
+                     Box{{1, .125, -1}, {2, .75, .625}}, Box{{1, 0, .75}, {2, .125, 1}},
+                     Box{{-2, 0, 1 + pitch}, {2, 1, 2}}, Box{{1, 1, 0}, {2, 2, 1}},
+                     Box{{1, 1, 1}, {2, 2, 2}}};
+    int free = 0, upper = 0;
+    for (int y = 0; y < 8; ++y)
+        for (int z = 0; z < 8; ++z) {
+            Vec site{1, (y + .5) / 8, (z + .5) / 8};
+            if (std::none_of(masks.begin(), masks.end(), [&](auto &b) { return b.contains(site); })) {
+                ++free;
+                upper += y >= 4;
+            }
+        }
+    for (size_t i = 0; i < masks.size(); i++) {
+        auto s = surfaceExposure(cube, masks);
+        CHECK(s.exposed == 5 + free / 64. && s.above(.5) == 2.5 + upper / 64.);
+        std::rotate(masks.begin(), masks.begin() + 1, masks.end());
+    }
+    std::array bad{Box{{.99, 0, 0}, {2, 1, 1}}};
+    rejects<std::invalid_argument>([&] { surfaceExposure(cube, bad); });
+    rejects<std::invalid_argument>([&] { surfaceExposure({}, shell); });
+    rejects<std::invalid_argument>([&] { bare.above(std::numeric_limits<double>::quiet_NaN()); });
 }
 void compact() {
     GridBox full{{0, 0, 0}, {10240, 10240, 10240}}, hole{{5120, 5120, 5120}, {5121, 5121, 5121}};
@@ -205,6 +246,7 @@ void parcelControls() {
     CHECK(cloud.amount == 1 && probes.back().received == 0);
 }
 int main() {
+    exposedFaces();
     oxygenControls();
     parcelControls();
     layerControls();
