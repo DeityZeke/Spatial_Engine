@@ -1,4 +1,5 @@
 #include "clearing.hpp"
+#include <chrono>
 #include <iostream>
 using namespace clearing;
 #define CHECK(expr)                                                                                          \
@@ -462,11 +463,59 @@ void neighbours(Style style) {
     CHECK(trial(source, false, uphill) == 0);
     CHECK(trial(source, true, {6, 5.1, -5.4}) == 0);
 }
+void ridgeTrial(Style style) {
+    Ridge trial;
+    double gapTime = 0, gapAmount = 0;
+    std::vector<double> control;
+    for (auto layout : {Layout::screen, Layout::gap, Layout::bare}) {
+        using Clock = std::chrono::steady_clock;
+        using Millis = std::chrono::duration<double, std::milli>;
+        auto start = Clock::now();
+        trial.layout = layout;
+        trial.reset(style);
+        auto rates = trial.uphill.draft(trial.receiver).bands;
+        if (control.empty())
+            control = rates;
+        CHECK(rates == control);
+        auto ready = Clock::now();
+        for (int i = 0; i < 720; i++) {
+            trial.tick();
+            double total = 0;
+            for (auto *state : {&trial.valley.airState, &trial.uphill.airState})
+                total += state->room.smoke() + state->plumes.retained() + state->plumes.dispersed;
+            CHECK(std::abs(total - trial.valley.airState.emitted) < 1e-9);
+        }
+        auto done = Clock::now();
+        auto name = layout == Layout::screen ? "sealed" : layout == Layout::gap ? "gap" : "bare";
+        std::cout << "Ridge " << (style == Style::grid ? "grid " : "mesh ") << name << " first "
+                  << trial.firstArrival << " received " << trial.uphill.airState.returned
+                  << " setup ms " << Millis(ready - start).count()
+                  << " 720 steps ms " << Millis(done - ready).count() << std::endl;
+        if (layout == Layout::screen) {
+            CHECK(trial.firstArrival < 0 && trial.uphill.airState.returned == 0);
+            auto mass = trial.valley.airState.plumes.retained();
+            trial.layout = Layout::gap;
+            trial.rebuild(style);
+            CHECK(trial.valley.airState.plumes.retained() == mass);
+            for (int i = 0; i < 120; i++)
+                trial.tick();
+            CHECK(trial.uphill.airState.returned > 0);
+        } else if (layout == Layout::gap) {
+            gapTime = trial.firstArrival;
+            gapAmount = trial.uphill.airState.returned;
+            CHECK(gapTime > 0 && gapAmount > 0);
+        } else {
+            CHECK(trial.firstArrival > 0 && trial.firstArrival < gapTime);
+            CHECK(trial.uphill.airState.returned > gapAmount);
+        }
+    }
+}
 int main() {
     auto grid = purge(Style::grid), mesh = purge(Style::mesh);
     for (int i = 0; i <= 4; ++i)
         CHECK(std::abs(grid[i] - mesh[i]) < .005);
     for (auto style : {Style::grid, Style::mesh}) {
+        ridgeTrial(style);
         oxygenAndFire(style);
         exposureAndExhaust(style);
         neighbours(style);

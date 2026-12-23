@@ -140,7 +140,14 @@ std::optional<double> Obstacles::distance(Vec o, Vec d, double reach) const {
     if (!(norm > 0 && reach >= 0 && std::isfinite(norm + length(o) + reach)))
         throw std::invalid_argument("invalid obstacle query");
     d = d * (1 / norm);
-    std::optional<double> hit;
+    double missing = inf;
+    bool hit = false;
+    probe(o, d, reach, hit, missing);
+    if (missing <= reach)
+        throw std::runtime_error("incomplete obstacle coverage");
+    return hit ? std::optional<double>{reach} : std::nullopt;
+}
+void Obstacles::probe(Vec o, Vec d, double &reach, bool &hit, double &missing) const {
     for (size_t i = 0; i < tree.size();) {
         auto &node = tree[i++];
         if (!crosses(node.bounds, o, d, reach)) {
@@ -149,14 +156,39 @@ std::optional<double> Obstacles::distance(Vec o, Vec d, double reach) const {
         }
         for (size_t j = node.begin; j < node.begin + node.count; j++) {
             double t = std::visit([&](const auto &s) { return intersect(s, o, d); }, items[j].shape);
-            if (t <= reach)
-                hit = reach = t;
+            if (t <= reach) {
+                hit = true;
+                reach = t;
+            }
         }
     }
     for (Box b : unavailable)
-        if (intersect(b, o, d, true) <= reach)
-            throw std::runtime_error("incomplete obstacle coverage");
-    return hit;
+        missing = std::min(missing, intersect(b, o, d, true));
+}
+void ObstacleField::add(std::shared_ptr<const Obstacles> index, Vec translation) {
+    if (!std::isfinite(length(translation)))
+        throw std::invalid_argument("invalid obstacle placement");
+    if (index)
+        instances.push_back({std::move(index), translation});
+}
+std::optional<double> ObstacleField::distance(Vec o, Vec d, double reach, Vec translation) const {
+    double norm = length(d);
+    if (!(norm > 0 && reach >= 0 && std::isfinite(norm + length(o) + reach + length(translation))))
+        throw std::invalid_argument("invalid obstacle query");
+    d = d * (1 / norm);
+    double missing = inf;
+    bool hit = false;
+    for (auto &[index, offset] : instances)
+        index->probe(o + (translation - offset), d, reach, hit, missing);
+    // Unknown space behind a closer solid in another index cannot change the result.
+    if (missing <= reach)
+        throw std::runtime_error("incomplete obstacle coverage");
+    return hit ? std::optional<double>{reach} : std::nullopt;
+}
+bool ObstacleField::clear(Vec from, Vec to, Vec translation) const {
+    Vec delta = to - from;
+    double reach = length(delta);
+    return reach == 0 || !distance(from, delta, reach, translation);
 }
 Result Scene::first(Vec o, Vec d, double reach) const {
     double norm = length(d);

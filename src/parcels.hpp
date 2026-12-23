@@ -14,6 +14,10 @@ struct Parcel {
         double k = 1 - dot(offset, offset) / (radius * radius);
         return k > 0 ? peak() * k * k : 0;
     }
+    double density(Vec point, const ObstacleField &field, Vec translation = {}) const {
+        double raw = density(point);
+        return raw > 0 && field.clear(centre, point, translation) ? raw : 0.;
+    }
 };
 struct Inlet {
     Vec point;
@@ -24,7 +28,8 @@ struct Inlet {
 // Submit all competing inlets together. Receipts accumulate across source
 // pools. The translation maps the source's local coordinates to sample space.
 template <class T>
-void collect(std::span<T> pool, std::span<Inlet> samples, double dt, Vec translation = {}) {
+void collect(std::span<T> pool, std::span<Inlet> samples, double dt, Vec translation = {},
+             const ObstacleField &field = {}) {
     if (!(dt > 0 && std::isfinite(dt) && std::isfinite(length(translation))))
         throw std::invalid_argument("invalid sampling step");
     for (auto &s : samples)
@@ -34,18 +39,26 @@ void collect(std::span<T> pool, std::span<Inlet> samples, double dt, Vec transla
         if (!(p.radius > 0 && p.amount >= 0 && std::isfinite(p.radius + p.amount) &&
               std::isfinite(p.peak()) && std::isfinite(length(p.centre))))
             throw std::invalid_argument("invalid parcel");
+    if (pool.empty() || samples.empty())
+        return;
+    // Retain each unobstructed request for proportional sharing. A second
+    // traversal for the same source and sample can be quite expensive.
+    std::vector<double> requests(samples.size());
     for (Parcel &p : pool) {
-        auto request = [&](const Inlet &s) { return p.density(s.point - translation) * (s.flow * dt); };
         double demand = 0;
-        for (auto &s : samples)
-            demand += request(s);
+        for (size_t i = 0; i < samples.size(); ++i) {
+            auto &s = samples[i];
+            requests[i] =
+                s.flow > 0 ? p.density(s.point - translation, field, translation) * (s.flow * dt) : 0.;
+            demand += requests[i];
+        }
         if (demand <= 0)
             continue;
         if (!std::isfinite(demand))
             throw std::overflow_error("parcel demand");
         double taken = std::min(demand, p.amount);
-        for (auto &s : samples)
-            s.received += request(s) * (taken / demand);
+        for (size_t i = 0; i < samples.size(); ++i)
+            samples[i].received += requests[i] * (taken / demand);
         p.amount -= taken;
     }
 }

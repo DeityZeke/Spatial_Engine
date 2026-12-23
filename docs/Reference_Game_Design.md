@@ -11,7 +11,7 @@
 
 ## 1. Vision and status
 
-The reference game is an open-ended persistent sandbox in which players survive, build, engineer, explore and reshape a reactive world. It demonstrates the engine's capabilities, but its mechanics are optional for spatial-only hosts. Follow the [platform and multiplayer direction](decisions/Initial_Project_Direction.md). Title, art style, camera, progression tree, combat model, world size and narrative remain open.
+The reference game is an open-ended persistent sandbox in which players survive, build, engineer, explore and reshape a reactive world. It demonstrates the engine's capabilities, but its mechanics are optional for spatial-only hosts. Follow the [platform and multiplayer direction](decisions/Initial_Project_Direction.md). Title, camera, progression tree, combat model, world size and narrative remain open.
 
 ### Playable world goal
 
@@ -22,6 +22,17 @@ Extend the same place outdoors. Leave a bucket in the rain, fell trees and feel 
 The [voxel scale study](../examples/voxel_scale/README.md) compares the owner's four candidates for everyday objects. The game resolution remains undecided. The engine's minimum supported scale and each simulation's spatial and temporal resolution remain independent.
 
 The experience should reward reasoning about connected systems rather than memorizing one-off interactions. A door affects air, heat, smoke, light and sound. A lake is a resource, not only an image. A player can change the environment with an irrigation network or a fictional spell, and those consequences persist. Believable effects and controllable difficulty take precedence over scientific exactness.
+
+### Pixelated detail and natural silhouettes
+
+At ordinary viewing distances, aim for a stylized 3D world with natural proportions. Close inspection, cutting and other edits should reveal fine voxel construction. This is a preference for the microvoxel game. The traditional game can share material and lighting studies while retaining its own assets. The engine stays geometry-independent.
+
+- Judge a tree first by its taper, branching curves, irregular crown and gaps against the sky. Check bark and leaf clusters at arm’s length. Treat the clearing's stacked foliage as a temporary proxy.
+- Use shaped boundaries for arches, sloping roofs, chamfers, rounded handles and worked stone. Keep a manufactured rim sharp while smoothing the curve around it. Give wood, stone and metal recognizable grain, colour variation and light response.
+- Compare soft shadows, indirect light and atmospheric scattering in daylight, haze and firelight. Keep silhouettes readable through the weather.
+- Start with nominal 8 and 4 mm comparisons in the [asset experiments](research/Voxel_Assets_and_Damage.md). Compare local refinement, shaped boundaries, surface normals and derived surfaces at matched views before paying for finer material storage everywhere. Retain the 2 and 16 mm controls.
+
+Keep editable material and physical geometry independently addressable. Repeat the same cuts, collision, containment, inventory and atmospheric checks with presentation optimizations enabled and disabled. A change to a visible surface alone must leave authoritative results unchanged. Flag intentional physical edits separately.
 
 ### Two reference games
 

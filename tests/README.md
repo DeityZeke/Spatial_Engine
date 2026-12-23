@@ -78,9 +78,29 @@ The Windows run on 2026-12-22 accumulated smoke with a blocked flue for 31 secon
 |---|---:|---:|
 | Window becomes inlet, authored roof (d81e514) | 0.08138 | 0.08118 |
 | Door becomes inlet, authored roof (d81e514) | 0.04911 | 0.04896 |
-| Window becomes inlet, measured geometry | 0.05038 | 0.04959 |
-| Door becomes inlet, measured geometry | 0.03672 | 0.03737 |
+| Window becomes inlet, local geometry (39bd05d) | 0.05038 | 0.04959 |
+| Door becomes inlet, local geometry (39bd05d) | 0.03672 | 0.03737 |
+| Window becomes inlet, shared geometry and masked intake | 0.04990 | 0.04909 |
+| Door becomes inlet, shared geometry and masked intake | 0.03656 | 0.03716 |
 
 The earlier run was saved before extraction. All other printed single-room controls for opening areas, purge, temperature-dependent draft, oxygen, power and high versus low openings matched at reported precision. The changed cloud trajectories alter concentrations at the intake samples. These differences establish sensitivity to geometry. They do not establish physical accuracy.
 
-The separate two-cabin test places an unlit receiver uphill at offset (−4.8, 5.1, −5.4) m. After 30 seconds of buildup the burning cabin vents through the door in reversed wind. Both cabins solve pressure independently. After 12 seconds the receiving player's exposure was 0.00236 on grid and 0.00240 on triangles in game concentration × seconds (previously 0.00274 and 0.00271 at d81e514). A closed receiving window or a cabin outside the plume gave zero. This tests translated, aligned rooms with outdoor tracer transfer. It excludes a shared obstacle field, exterior heat transport and rendering the second cabin.
+The separate two-cabin test places an unlit receiver uphill at offset (−4.8, 5.1, −5.4) m. After 30 seconds of buildup the burning cabin vents through the door in reversed wind. Both cabins solve pressure independently. After 12 seconds the receiving player's exposure was 0.00132 on grid and 0.00135 on triangles in game concentration × seconds (0.00236 and 0.00240 at 39bd05d, 0.00274 and 0.00271 at d81e514). A closed receiving window or a cabin outside the plume gave zero. This tests translated, aligned rooms with outdoor tracer transfer. It includes shared obstructions. Exterior heat transport remains open.
+
+## Shared obstructions
+
+[Independent tests](environment.cpp) put a screen only in the receiving region, translate both sites and compare analytical boxes, grid solids and triangle meshes. Force a parcel's free-space radius through the screen. Its centre stays on the source side, masked density across the screen is zero, same-side density is positive and the inlet receives nothing. Open a gap during observation, check the retained prior snapshot, then advance and verify crossing, delivery and total tracer within 1e-10. Unknown space in front of a known blocker rejects a probe in either placement order. Unknown space behind it is irrelevant. A failed sampling step publishes no changes.
+
+The [playable ridge](../games/clearing/README.md#two-cabins-on-the-ridge) places the unlit receiver at (−5.25, 4.875, −5.5) m on a stone terrace. The [clearing test](clearing.cpp) repeats each layout from a clean reset. Both cabins have opposing openings, reversed wind and blocked flues. The receiver has identical initial pressure bands for all screens. The following results cover 720 steps at 60 Hz after 30 seconds of lower cabin buildup.
+
+| Screen | Grid first arrival | Triangle first arrival | Grid received | Triangle received |
+|---|---:|---:|---:|---:|
+| Sealed | None | None | 0 | 0 |
+| Seven boards removed | 4.23 s | 4.10 s | 0.02584 | 0.02659 |
+| Removed | 3.75 s | 3.67 s | 0.04170 | 0.04406 |
+
+Check the combined tracer budget every step to 1e-9. Also remove boards during the sealed run, require no inventory change at the edit and verify intake within two seconds. The Vulkan tour edits at eight seconds, so its arrival clock differs from these fresh starts. Setup and 720-step CPU timings printed by the test are diagnostics, including conservation checks and excluding rendering. They cannot establish frame rate or general scalability.
+
+## Window resize regression
+
+On an interactive Windows desktop run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tests\Resize.ps1` after building. The [probe](Resize.ps1) selects each game's own Win32 window by process and class, then samples the centre pixel of the starting scene for one second at each size. Keep the window visible and the camera stationary. The old presenter occasionally exposed a black centre while painting bars. With retained painting both games produced zero black samples at 1280 × 720, maximized 2560 × 1377, 1034 × 796 and 1444 × 526 on the development machine. This targets intermittent black clears. It cannot diagnose all driver, monitor or timing artifacts.

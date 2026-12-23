@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <variant>
@@ -87,10 +88,26 @@ class Obstacles {
     std::vector<Item> items;
     std::vector<Box> unavailable;
     void build(size_t first, size_t end);
+    friend class ObstacleField;
+    void probe(Vec, Vec, double &, bool &, double &) const;
 
   public:
     explicit Obstacles(const Scene &);
     std::optional<double> distance(Vec origin, Vec direction, double reach) const;
+};
+// Immutable local indices placed in one shared coordinate frame. Query
+// offsets keep small local displacements independent of a large common origin.
+class ObstacleField {
+    struct Placement {
+        std::shared_ptr<const Obstacles> index;
+        Vec translation;
+    };
+    std::vector<Placement> instances;
+
+  public:
+    void add(std::shared_ptr<const Obstacles>, Vec translation = {});
+    std::optional<double> distance(Vec origin, Vec direction, double reach, Vec translation = {}) const;
+    bool clear(Vec from, Vec to, Vec translation = {}) const;
 };
 void meshBox(Scene &, Box, std::uint32_t id, std::uint32_t color);
 void gridBox(Scene &, Box, std::uint32_t id, std::uint32_t color);

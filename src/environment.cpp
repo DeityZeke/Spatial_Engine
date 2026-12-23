@@ -155,18 +155,35 @@ void advanceRoom(Atmosphere &state, const Environment &env, const Flow &rates, d
     state.oxygenOut += loss.oxygenOut;
     state.oxygenUsed += loss.oxygenUsed;
 }
+ObstacleField sharedField(std::span<const Region> sites) {
+    ObstacleField field;
+    for (size_t i = 0; i < sites.size(); i++) {
+        for (size_t j = 0; j < i; j++)
+            require(&sites[j].state != &sites[i].state);
+        field.add(sites[i].inputs.obstacles, sites[i].translation);
+    }
+    return field;
+}
 } // namespace
+double outdoorDensity(std::span<const Region> sites, Vec point) {
+    require(std::isfinite(length(point)));
+    auto field = sharedField(sites);
+    double total = 0;
+    for (auto &site : sites)
+        for (auto &p : site.state.plumes.clouds)
+            total += p.density(point - site.translation, field, site.translation);
+    return total;
+}
 void advanceAtmospheres(std::span<const Region> sites, double dt) {
     require(positive(dt));
     std::vector<Atmosphere> next;
     std::vector<Flow> flows;
     std::vector<Inlet> samples;
+    auto field = sharedField(sites);
     next.reserve(sites.size());
     flows.reserve(sites.size());
     for (unsigned i = 0; i < sites.size(); i++) {
         const auto &site = sites[i];
-        for (unsigned j = 0; j < i; j++)
-            require(&sites[j].state != &site.state);
         next.push_back(site.state);
         auto &rates = flows.emplace_back(airflow(site.state.room, site.inputs));
         advanceRoom(next.back(), site.inputs, rates, dt);
@@ -182,7 +199,7 @@ void advanceAtmospheres(std::span<const Region> sites, double dt) {
     // Sample all rooms against the previous outdoor state. An exhaust parcel
     // emitted this step cannot be inhaled or re-exported in that same step.
     for (size_t i = 0; i < sites.size(); ++i)
-        collect(std::span(next[i].plumes.clouds), samples, dt, sites[i].translation);
+        collect(std::span(next[i].plumes.clouds), samples, dt, sites[i].translation, field);
     for (auto &s : samples) {
         auto &w = next.at(s.destination / 2);
         (s.destination % 2 ? w.room.high : w.room.low).smoke += s.received;
@@ -191,7 +208,7 @@ void advanceAtmospheres(std::span<const Region> sites, double dt) {
 
     for (size_t i = 0; i < sites.size(); i++) {
         auto &env = sites[i].inputs;
-        next[i].plumes.tick(flows[i].release, env.drift, env.aerosol, env.obstacles.get(), dt);
+        next[i].plumes.tick(flows[i].release, env.drift, env.aerosol, field, dt, sites[i].translation);
     }
     // Only no-throw moves after every required update has succeeded.
     static_assert(std::is_nothrow_move_assignable_v<Atmosphere>);

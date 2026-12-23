@@ -27,11 +27,14 @@ struct Puff : spatial::Parcel {
 struct Plumes {
     std::vector<Puff> clouds;
     double dispersed = 0;
-    void tick(std::span<const Emission>, Vec wind, const Dispersion &, const Obstacles *, double dt);
+    void tick(std::span<const Emission>, Vec wind, const Dispersion &, const ObstacleField &, double dt,
+              Vec translation = {});
     double density(spatial::Vec p) const;
     double retained() const;
 
   private:
+    ObstacleField field;
+    Vec offset{};
     struct Pending {
         spatial::Vec moment{};
         spatial::Vec normal{};

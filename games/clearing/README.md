@@ -21,6 +21,7 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 | `[` / `]` | Slide the window shut / open in quarter steps |
 | B | Reverse the wind direction |
 | I | Show or hide incoming air trails independently of the HUD |
+| K | Enter the two-cabin ridge trial or return to the clearing |
 | Y | Add or remove the wooden canopy above the side window |
 | X | Remove or restore four boards to the right of the front door |
 | F / C / L | Toggle fire / chimney damper / lantern |
@@ -97,16 +98,33 @@ From outside with a smoky cabin, a blocked flue and both openings open, watch th
 |---|---|
 | ![Air enters the doorway as smoke leaves the window](inlet.png) | ![Two plumes from the front and incoming air at the window](gap.png) |
 
+## Two cabins on the ridge
+
+Press **K** in either game. The clearing waits while you observe a separate experiment. The lower cabin starts with 30 seconds of smoke buildup. Its door and window open at trial time zero. Reversed wind carries the exhaust toward the upper cabin's open window. A wooden screen covers the outside of that window.
+
+| Sealed screen | Seven boards removed |
+|---|---|
+| ![The plume outside the closed screen](ridge-closed.png) | ![Opening in the screen with measured intake](ridge-gap.png) |
+
+1. Wait six seconds. Smoke reaches the screen but the **At sill** and **Received** readings stay at zero.
+2. Press **X** to take out seven boards. Smoke already outside can reach the window. Press **X** again to remove the screen completely. A third press restores it. Existing smoke on the inside of the screen can still enter the room.
+3. Press **R** to restart with the chosen geometry. Compare **First arrival** after fresh starts. Editing mid-run keeps the original clock, clouds and totals.
+4. Press **I** to toggle the amber highlight for thin outdoor smoke. Use **P** to pause, **WASD** to move the observation camera, drag or use arrows to look, and **Home** to reset the view. **H** hides the HUD. **K** resumes your previous clearing.
+
+**At sill** samples exterior tracer concentration between the screen and the window. **Rate** is the last step's intake per second. **Received** accumulates all incoming tracer, including repeat crossings. **Room** counts what remains indoors after exhaust. Units are relative. The [controlled runs](../../tests/README.md#shared-obstructions) use the same starting state for every comparison.
+
+The [scenario](ridge.cpp) supplies geometry and transforms. The [engine](../../src/README.md#shared-obstacles) checks motion and concentration against both buildings. No screen-specific smoke outlet is registered. The screen lies beyond the pressure solver's wall channel. This isolates tracer obstruction at fixed initial airflow. The solver still assumes exterior make-up air at each opening and cannot resolve pressure in the space behind the boards.
+
 ## Scope
 
 The [scene](scene.cpp) scans four defined wall panels up to 2.4 m high through the [shared engine](../../src/README.md). A clear ray must pass through the full wall depth. The window pane blocks air even though it transmits light. Named regions identify the door, window and intake. Up to four additional clear rectangles receive flow bands automatically. Removing boards only changes geometry. The chimney has its own vertical search channel, physical damper and authored outlet elevation. Arbitrary buildings, roof holes and player-sized breaches need further work.
 
 The [clearing](clearing.cpp) configures the [environment module](../../src/README.md#environmental-module) to advance a 75 m³ room at 60 Hz with two internally mixed air layers. Wind pressure and buoyancy drive exchange through individual opening bands. The simulation uses an effective 24 m² floor area and a 6 m³ minimum per layer. The camera samples a 24 cm transition across the interface. A single wall temperature stores heat during the fire and releases it during cooldown.
 
-Balanced air volume can carry different amounts of smoke and oxygen in and out. At full power, 0.24 m³/s outward flue flow captures all new hearth smoke. Required flow scales with power. Weaker draft lets the balance spill into the upper layer. Smoke already in the room still needs ventilation. The playable scene has one cabin. A [headless comparison](../../tests/README.md#smoke-re-entry) connects two cabins outdoors. Exterior oxygen stays at 20.9% even inside smoke parcels. Finite fuel, player oxygen consumption, local eddies, breathing injury, fire spread, tree shelter and downstream water flow remain open.
+Balanced air volume can carry different amounts of smoke and oxygen in and out. At full power, 0.24 m³/s outward flue flow captures all new hearth smoke. Required flow scales with power. Weaker draft lets the balance spill into the upper layer. Smoke already in the room still needs ventilation. The walking scene has one cabin. The ridge trial and a separate [headless comparison](../../tests/README.md#smoke-re-entry) connect two cabins outdoors. Exterior oxygen stays at 20.9% even inside smoke parcels. Finite fuel, player oxygen consumption, local eddies, breathing injury, fire spread, tree shelter and downstream water flow remain open.
 
 Rain is a prescribed external supply at 1 mm/s for demonstration. A 0.125 m² collector receives 0.125 L/s and fills its 12 L capacity in 96 simulation seconds. Overflow accumulates separately. The water surface is a visual fill indicator. The demo has no persistence, multiplayer or editable terrain.
 
-The [Vulkan compute renderer](../../src/preview.cpp) traces a temporary hierarchy over the display geometry into a 1024 × 576 buffer. Windows presents the readback and adds the HUD. The lighting and collision proxies are local to this demonstration. Device readback, full rebuilds when visible state changes and the fixed view size are experimental choices. The presentation shader does not decide gameplay hits.
+The [Vulkan compute renderer](../../src/preview.cpp) traces a temporary hierarchy over the display geometry into a 1024 × 576 buffer. Windows combines the readback and HUD into a retained frame. On resize, the paint handler scales that frame to fit and clears only the surrounding bars. The lighting and collision proxies are local to this demonstration. Device readback, full rebuilds when visible state changes and the fixed view size are experimental choices. The presentation shader does not decide gameplay hits.
 
 See [test instructions](../../tests/README.md) for scripted playthroughs and [build instructions](../../README.md#build-and-play) for a clean checkout.

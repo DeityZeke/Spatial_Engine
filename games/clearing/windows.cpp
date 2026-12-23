@@ -23,6 +23,12 @@ struct Game {
     Walker player;
     Breathing breathing;
     Frame frame;
+    std::optional<Ridge> ridge;
+    Walker observer;
+    bool ridgePaused = false, uploadTrial = false, highlight = true;
+    void overlook() { observer = Walker{{7.4, 5.15, -8.25}, -1.045, -.075}; }
+    Walker &camera() { return ridge ? observer : player; }
+    HDC completedFrame{};
     bool dirty = true, show = true, dragging = false, paused = false, capture = false;
     bool keys[256]{};
     std::vector<preview::Cloud> clouds;
@@ -31,6 +37,49 @@ struct Game {
     int waterLevel = -1;
     unsigned target() const { return player.target(frame); }
     void key(int k) {
+        if (k == 'K') {
+            if (ridge) {
+                ridge.reset();
+                dirty = true;
+            } else {
+                ridge.emplace().reset(style);
+                overlook();
+                ridgePaused = false;
+                uploadTrial = true;
+            }
+            return;
+        }
+        if (ridge) {
+            switch (k) {
+            case 'X':
+                ridge->layout = ridge->layout == Layout::screen ? Layout::gap
+                                : ridge->layout == Layout::gap  ? Layout::bare
+                                                                : Layout::screen;
+                ridge->rebuild(style);
+                uploadTrial = true;
+                break;
+            case 'R':
+                ridge->reset(style);
+                uploadTrial = true;
+                break;
+            case 'P':
+                ridgePaused = !ridgePaused;
+                break;
+            case 'I':
+                highlight = !highlight;
+                break;
+            case 'H':
+                show = !show;
+                break;
+            case VK_HOME:
+                overlook();
+                break;
+            case VK_F12:
+                capture = true;
+                break;
+            }
+            return;
+        }
         if (k == 'E') {
             switch (target()) {
             case door:
@@ -123,6 +172,12 @@ struct Game {
         }
     }
     void update(Vulkan &renderer) {
+        if (ridge) {
+            if (uploadTrial)
+                renderer.upload(ridge->view.geometry);
+            uploadTrial = false;
+            return;
+        }
         int level = int(world.water * 4000);
         if (dirty || level != waterLevel) {
             frame = build(style, world);
@@ -132,6 +187,18 @@ struct Game {
         }
     }
     void tick() {
+        if (ridge) {
+            observer.yaw += (keys[VK_RIGHT] - keys[VK_LEFT]) * World::step * 1.6;
+            observer.pitch =
+                std::clamp(observer.pitch + (keys[VK_UP] - keys[VK_DOWN]) * World::step * 1.2, -1.48, 1.48);
+            Vec forward = observer.forward(), right{std::cos(observer.yaw), 0, -std::sin(observer.yaw)};
+            auto p = observer.eye + (forward * (keys['W'] - keys['S']) + right * (keys['D'] - keys['A'])) *
+                                        (4 * World::step);
+            observer.eye = {std::clamp(p.x, -3., 8.), std::clamp(p.y, 1., 12.), std::clamp(p.z, -14., -6.5)};
+            if (!ridgePaused)
+                ridge->tick();
+            return;
+        }
         player.yaw += (keys[VK_RIGHT] - keys[VK_LEFT]) * World::step * 1.6;
         player.pitch =
             std::clamp(player.pitch + (keys[VK_UP] - keys[VK_DOWN]) * World::step * 1.2, -1.48, 1.48);
@@ -148,6 +215,28 @@ LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
     if (!game)
         return DefWindowProc(win, msg, w, l);
     switch (msg) {
+    case WM_ERASEBKGND:
+        return 1;
+    case WM_SIZE:
+        InvalidateRect(win, nullptr, FALSE);
+        return 0;
+    case WM_PAINT: {
+        PAINTSTRUCT paint{};
+        auto screen = BeginPaint(win, &paint);
+        RECT rect{};
+        GetClientRect(win, &rect);
+        int x = rect.right, y = rect.bottom;
+        int a = std::min(x, y * 16 / 9), b = a * 9 / 16;
+        if (game->completedFrame && a > 0 && b > 0) {
+            int left = (x - a) / 2, top = (y - b) / 2;
+            StretchBlt(screen, left, top, a, b, game->completedFrame, 0, 0, width, height, SRCCOPY);
+            // Never flash a black frame between the viewport and its letterbox bars.
+            ExcludeClipRect(screen, left, top, left + a, top + b);
+        }
+        FillRect(screen, &rect, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+        EndPaint(win, &paint);
+        return 0;
+    }
     case WM_KEYDOWN:
         if (w == VK_ESCAPE)
             PostQuitMessage(0);
@@ -173,8 +262,9 @@ LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
     case WM_MOUSEMOVE:
         if (game->dragging) {
             POINT p{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
-            game->player.yaw += (p.x - game->last.x) * .004;
-            game->player.pitch = std::clamp(game->player.pitch - (p.y - game->last.y) * .004, -1.48, 1.48);
+            auto &camera = game->camera();
+            camera.yaw += (p.x - game->last.x) * .004;
+            camera.pitch = std::clamp(camera.pitch - (p.y - game->last.y) * .004, -1.48, 1.48);
             game->last = p;
         }
         return 0;
@@ -245,9 +335,9 @@ struct Display {
     }
     void draw(Game &g, Vulkan &renderer) {
         g.update(renderer);
-        auto &w = g.world;
-        auto rates = w.draft(g.frame.air);
-        Vec f = g.player.forward(), e = g.player.eye;
+        auto &w = g.ridge ? g.ridge->valley : g.world;
+        auto rates = w.draft(g.ridge ? g.ridge->view.air : g.frame.air);
+        Vec f = g.camera().forward(), e = g.camera().eye;
         preview::Camera camera{{float(e.x), float(e.y), float(e.z)},
                                float(w.airState.seconds),
                                {float(f.x), float(f.y), float(f.z)},
@@ -270,19 +360,33 @@ struct Display {
         auto &clouds = g.clouds;
         clouds.clear();
         clouds.reserve(w.airState.plumes.clouds.size());
-        for (const auto &p : w.airState.plumes.clouds) {
-            if (dot(p.centre - e, f) < -p.radius)
-                continue;
-            clouds.push_back({{float(p.centre.x), float(p.centre.y), float(p.centre.z)},
-                              float(p.radius),
-                              float(w.extinction * p.peak()),
-                              float(p.phase),
-                              float(p.age),
-                              float(p.underObstacle)});
+        auto addClouds = [&](const World &source, Vec offset) {
+            for (const auto &p : source.airState.plumes.clouds) {
+                auto pos = p.centre + offset;
+                if (dot(pos - e, f) < -p.radius)
+                    continue;
+                clouds.push_back({{float(pos.x), float(pos.y), float(pos.z)},
+                                  float(p.radius),
+                                  float(w.extinction * p.peak()),
+                                  float(p.phase),
+                                  float(p.age),
+                                  float(p.underObstacle)});
+            }
+        };
+        addClouds(w, {});
+        if (g.ridge) {
+            auto &up = g.ridge->uphill;
+            addClouds(up, Ridge::offset);
+            camera.strain = camera.cough = camera.oxygenStrain = 0;
+            camera.hillX = Ridge::offset.x;
+            camera.hillY = Ridge::offset.y;
+            camera.hillZ = Ridge::offset.z;
+            camera.hillSmoke = float(w.extinction * up.airState.room.smoke() / up.airState.room.volume());
+            camera.highlight = g.highlight;
         }
         std::array<preview::WindTrail, portCount> streams{};
         unsigned streamCount = 0;
-        if (g.trails) {
+        if (g.trails && !g.ridge) {
             for (unsigned i = 0; i < rates.release.size(); i++) {
                 auto &band = rates.release[i];
                 if (band.inflowSpeed <= .01)
@@ -299,7 +403,39 @@ struct Display {
         auto pixels = renderer.draw(camera, clouds, std::span(streams).first(streamCount));
         GdiFlush();
         std::memcpy(data, pixels.data(), pixels.size_bytes());
-        if (g.show) {
+        if (g.show && g.ridge) {
+            auto &r = *g.ridge;
+            constexpr auto bright = RGB(247, 245, 226), mint = RGB(153, 234, 203);
+            char line[256];
+            const char *screen = r.layout == Layout::screen ? "Sealed"
+                                 : r.layout == Layout::gap  ? "Seven boards removed"
+                                                            : "Removed";
+            std::snprintf(line, sizeof(line), "%s   /   Ridge    %.1f s    Screen   %s   %s",
+                          g.style == Style::grid ? "GRID" : "MESH", r.elapsed, screen,
+                          g.ridgePaused ? "PAUSED" : "");
+            caption(14, 14, line, mint);
+            std::snprintf(line, sizeof(line), "Uphill    Received %.5f    Rate %.5f/s    Room %.5f",
+                          r.uphill.airState.returned, r.receivedRate, r.uphill.airState.room.smoke());
+            caption(14, 46, line, bright);
+            if (r.firstArrival >= 0)
+                std::snprintf(line, sizeof(line), "First arrival   %.2f s", r.firstArrival);
+            else
+                std::snprintf(line, sizeof(line), "Awaiting smoke");
+            caption(14, 78, line, mint);
+            if (g.highlight)
+                caption(791, 14, "Smoke highlighted", RGB(255, 207, 131));
+            std::array sites{Region{r.valley.airState, r.valley.settings(r.view.air)},
+                             Region{r.uphill.airState, r.uphill.settings(r.receiver), Ridge::offset}};
+            auto probe = Ridge::offset + Vec{3.25, 1.55, 2.45};
+            std::snprintf(line, sizeof(line), "At sill    %.5f / m3", outdoorDensity(sites, probe));
+            caption(791, 46, line, bright);
+            caption(14, 504,
+                    "X  Change screen     R  Restart trial     I  Highlight smoke     P  Pause     K  Back "
+                    "to clearing",
+                    bright);
+            caption(14, 536,
+                    "WASD  Fly     Drag / arrows  Look     Home  Reset view     H  Hide     Esc  Exit", mint);
+        } else if (g.show) {
             char line[256];
             constexpr auto bright = RGB(247, 245, 226), mint = RGB(153, 234, 203);
             constexpr auto warning = RGB(255, 177, 110);
@@ -362,11 +498,11 @@ struct Display {
                 "WASD Move   Drag / arrows Look   Z Crouch   O Door   V Window   T High / low   Y Canopy   "
                 "F Fire   C Flue   L Lantern",
                 bright);
-            caption(14, 536,
-                    "[ ]  Window   X  Boards   R  Rain   G  Wind   B  Reverse   I  Trails   N  Day/night   P "
-                    " Pause   "
-                    "Home  Return   H  Hide   Esc  Exit",
-                    mint);
+            caption(
+                14, 536,
+                "[ ] Window   X Boards   R Rain   G Wind   B Reverse   I Trails   N Day/night   P Pause   "
+                "Home Return   K Ridge   H Hide   Esc Exit",
+                mint);
             const char *actions[] = {
                 "",
                 "",
@@ -384,15 +520,8 @@ struct Display {
             SetTextColor(dc, bright);
             TextOutA(dc, 506, 277, "+", 1);
         }
-        RECT rect{};
-        GetClientRect(win, &rect);
-        auto screen = GetDC(win);
-        int x = rect.right, y = rect.bottom;
-        int a = std::min(x, y * 16 / 9), b = a * 9 / 16;
-        if (x > a || y > b)
-            FillRect(screen, &rect, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
-        StretchBlt(screen, (x - a) / 2, (y - b) / 2, a, b, dc, 0, 0, width, height, SRCCOPY);
-        ReleaseDC(win, screen);
+        g.completedFrame = dc;
+        RedrawWindow(win, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
     }
     void save(const std::filesystem::path &name) {
         GdiFlush();
@@ -418,7 +547,7 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     auto view = [&](const char *name) {
         display.draw(g, renderer);
         display.save(root / (std::string(name) + ".ppm"));
-        std::cout << name << " " << g.player.eye.x << " " << g.player.eye.z << " target " << g.target()
+        std::cout << name << " " << g.camera().eye.x << " " << g.camera().eye.z << " target " << g.target()
                   << std::endl;
     };
     auto key = [&](int k, int ticks = 0) {
@@ -634,6 +763,22 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     key('F', 400);
     key('H');
     view("clearing");
+    key('H');
+    auto beforeTrial = g.world.airState.seconds;
+    key('K', 480);
+    view("ridge-closed");
+    check(g.ridge->uphill.airState.returned == 0, "sealed screen leaked");
+    key('X', 360);
+    view("ridge-gap");
+    check(g.ridge->uphill.airState.returned > 0, "no smoke after removing boards");
+    key('X');
+    key('R', 480);
+    view("ridge-bare");
+    key('I');
+    view("ridge-normal");
+    check(g.ridge->firstArrival > 0, "missing open arrival");
+    key('K');
+    check(!g.ridge && g.world.airState.seconds == beforeTrial, "clearing changed during trial");
 }
 } // namespace
 int play(Style style, int argc, char **argv) {

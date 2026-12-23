@@ -70,7 +70,7 @@ Openings measure(const Scene &scene) {
     return air;
 }
 
-Frame build(Style style, const World &w) {
+Frame build(Style style, const World &w, Layout layout) {
     Frame result;
     auto &s = result.geometry;
     using Color = std::uint32_t;
@@ -90,9 +90,12 @@ Frame build(Style style, const World &w) {
     auto prop = [&](Vec a, Vec b, Color c, unsigned id = scenery) { s.items.push_back({id, Box{a, b}, c}); };
     // Both hosts share analytic scenery. Structural parts use the selected provider.
     constexpr Color timber = 0x04713c24, oak = 0x04bb7941, rock = 0x08767469;
-    prop({-70, -.65, -55}, {5.45, 0, 70}, 0x0174993d);
-    prop({8.65, -.65, -55}, {70, 0, 70}, 0x01698235);
-    prop({5.45, -.42, -55}, {8.65, -.12, 70}, 0x0538818b);
+    bool upper = layout != Layout::clearing && layout != Layout::valley;
+    if (!upper) {
+        prop({-70, -.65, -55}, {5.45, 0, 70}, 0x0174993d);
+        prop({8.65, -.65, -55}, {70, 0, 70}, 0x01698235);
+        prop({5.45, -.42, -55}, {8.65, -.12, 70}, 0x0538818b);
+    }
     for (int i = 0; i < 19; i++) {
         double x = -3 + i * .316;
         solid({x, 0, 0}, {-3 + (i + 1) * .316, .075, 5}, i % 2 ? 0x0495653c : 0x04895a36);
@@ -260,6 +263,70 @@ Frame build(Style style, const World &w) {
     solid({.986, 1.46, -.60}, {1.214, 1.735, -.36}, w.lit ? 0x07ffe4a0 : 0x645538, lantern);
     for (double x : {.97, 1.20})
         solid({x, 1.44, -.62}, {x + .03, 1.74, -.59}, 0x0b302f2a, lantern);
+    if (upper) {
+        // Stone retaining wall and sill. The removable timber screen is
+        // wholly outside the vent measurement channel.
+        for (int row = 0; row < 13; row++) {
+            double y = -4.875 + row * .375;
+            for (int j = 0; j < 7; j++) {
+                double z = -.625 + j * .875;
+                double x = 3.76 + .018 * ((row * 3 + j * 5) % 4);
+                solid({-4., y, z}, {x, y + .375, z + .875}, (row + j) % 3 ? 0x0c827a6e : 0x0c736e67);
+            }
+        }
+        solid({-4.1, -.15, -.73}, {3.92, 0, 5.62}, 0x08968f7d);
+        // A closed arched cellar door on the downhill face. Fine stepped
+        // contours sit in front of the continuous retaining wall.
+        constexpr double base = -4.875, spring = base + 1.86;
+        for (int i = 0; i < 96; i++) {
+            double x = (i - 48) * .025, u = std::abs(x + .0125);
+            double inner = std::sqrt(std::max(0., .91 * .91 - u * u));
+            double outer = std::sqrt(std::max(0., 1.2 * 1.2 - u * u));
+            int stone = int(std::asin(u / 1.2) * 8);
+            if (inner > 0)
+                solid({x, base, -.705}, {x + .025, spring + inner, -.62},
+                      (i / 6) % 2 ? 0x04422b20 : 0x04543a26);
+            solid({x, u > .91 ? base : spring + inner, -.84 - .015 * (stone % 3)},
+                  {x + .025, spring + outer, -.62}, stone % 2 ? 0x08b6a48a : 0x08998770);
+        }
+        for (int side : {-1, 1}) {
+            for (double h : {.3, 1.6})
+                solid({side * .52 - .305, base + h, -.735}, {side * .52 + .305, base + h + .09, -.7},
+                      0x24292a);
+            solid({side * .18 - .055, base + .94, -.79}, {side * .18 + .055, base + 1.08, -.69}, 0xca8c40);
+            for (double h : {.25, 1.6, 3.1})
+                solid({side * 3.66 - .37, base + h, -.85}, {side * 3.66 + .37, base + h + 1.36, -.61},
+                      0x0c918575);
+        }
+        // Decorative leaves are excluded from the structural index.
+        for (int i = 0; i < 48; i++) {
+            double u = i * .127, drop = .4 + 1.85 * std::pow(.5 + .5 * std::sin(u * 3.35), 2.);
+            for (int j = 0; j < drop * 9; j++) {
+                double v = j * .108, t = u + .08 * std::sin(v * 6 + i),
+                       r = .06 + .075 * std::abs(std::sin(i * 31. + j * 11));
+                Vec p = i < 23 ? Vec{3.9 + .06 * std::sin(i + j), -.08 - v, t + 2.65}
+                               : Vec{t - 2.22, -.08 - v, -.78};
+                Vec ext{r, .105, r};
+                prop(p - ext, p + ext, (i + 3 * j) % 3 ? 0x02456c27 : 0x02789131);
+            }
+        }
+        if (layout != Layout::bare) {
+            for (double z : {1.125, 3.625}) {
+                solid({3., 0, z}, {3.75, 2.3125, z + .125}, timber);
+                solid({3.625, 0, z - .03}, {3.8125, 2.5, z + .16}, oak);
+            }
+            solid({3., 2.3125, 1.125}, {3.875, 2.40625, 3.75}, timber);
+            for (int i = 0; i < 12; i++) {
+                if (layout == Layout::gap && i >= 4 && i < 11)
+                    continue;
+                solid({3.625, i * .1875, 1.25}, {3.75, (i + 1) * .1875, 3.625},
+                      i % 2 ? 0x04764426 : 0x04975a32);
+            }
+            solid({3.625, 2.25, 1.25}, {3.75, 2.3125, 3.625}, timber);
+        }
+        result.air = measure(s);
+        return result;
+    }
     for (int i = 0; i < 10; i++)
         prop({-.78, .001, -1 - i * 1.}, {.78, .015, -.014 - i * 1.}, 0x08a49577);
     for (int i = 0; i < 28; i++) {
@@ -286,6 +353,8 @@ Frame build(Style style, const World &w) {
     std::mt19937 rng(327);
     auto rand = [&]() { return double(rng()) / 4294967296.; };
     auto tree = [&](double x, double z, double h) {
+        if (layout == Layout::valley && x > -12 && x < 8 && z < 1 && z > -16)
+            return;
         double r = h * .025;
         result.blockers.push_back({{x - r, 0, z - r}, {x + r, h, z + r}});
         prop({x - r, 0, z - r}, {x + r, h * .91, z + r}, 0x03553520);

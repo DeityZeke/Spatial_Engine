@@ -20,6 +20,8 @@ layout(push_constant) uniform Params {
     vec3 fire; float burn;
     float upperExtinction, boundary, blend, strain;
     float cough; uint trailCount; float oxygenStrain;
+    float hillX,hillY,hillZ,hillSmoke;
+    uint highlight;
 };
 float hash(vec3 p){
     p=fract(p*.1031); p+=dot(p,p.zyx+31.32);
@@ -29,7 +31,7 @@ vec3 rgb(uint c){return vec3((c>>16)&255u,(c>>8)&255u,c&255u)/255.;}
 float top(vec3 a){return max(a.x,max(a.y,a.z));}
 float bottom(vec3 a){return min(a.x,min(a.y,a.z));}
 struct Hit {float t; vec3 n; uint color;};
-Hit trace(vec3 o,vec3 d,float farT,bool shadow){
+Hit trace(vec3 o,vec3 d,float farT,bool shadow,bool aerosol){
     vec3 inv=1./mix(d,vec3(1e-8),lessThan(abs(d),vec3(1e-8)));
     Hit hit=Hit(farT,vec3(0),0u);
     uint count=nodes[0].end;
@@ -41,7 +43,9 @@ Hit trace(vec3 o,vec3 d,float farT,bool shadow){
         uint idx=i++;
         if(nodes[idx].end!=i)continue;
         uint c=nodes[idx].color,mat=c>>24;
-        if(mat==10u||mat==6u||((mat==7u||mat==11u)&&shadow)) continue;
+        if(aerosol){
+            if(mat==1u||mat==2u||mat==5u||mat==6u||mat==7u||mat==9u)continue;
+        }else if(mat==10u||mat==6u||((mat==7u||mat==11u)&&shadow)) continue;
         vec3 n;
         if(nodes[idx].triangle!=0u){
             vec3 p=cross(d,nodes[idx].v),s=o-nodes[idx].a,q=cross(s,nodes[idx].u);
@@ -60,6 +64,7 @@ Hit trace(vec3 o,vec3 d,float farT,bool shadow){
     }
     return hit;
 }
+Hit trace(vec3 o,vec3 d,float farT,bool shadow){return trace(o,d,farT,shadow,false);}
 float light(vec3 p,vec3 normal,vec3 source){
     vec3 v=source-p;
     float dist=length(v);
@@ -76,13 +81,13 @@ float upperIntegral(float y){
     float t=clamp((y-boundary+blend)/(2.*blend),0.,1.);
     return blend*t*t+max(0.,y-boundary-blend);
 }
-vec2 cabinInterval(vec3 d,float farT){
+vec2 cabinInterval(vec3 origin,vec3 d,float farT){
     vec3 inv=1./mix(d,vec3(1e-8),lessThan(abs(d),vec3(1e-8)));
-    vec3 a=(vec3(-2.83,.075,.17)-eye)*inv,b=(vec3(2.83,4.14,4.83)-eye)*inv;
+    vec3 a=(vec3(-2.83,.075,.17)-origin)*inv,b=(vec3(2.83,4.14,4.83)-origin)*inv;
     float start=max(0.,top(min(a,b))),end=min(farT,bottom(max(a,b)));
     for(int i=-1;i<=1;i+=2){
         vec3 normal=vec3(.5*float(i),1.,0.);
-        float slope=dot(normal,d),gap=4.14-dot(normal,eye);
+        float slope=dot(normal,d),gap=4.14-dot(normal,origin);
         if(slope>0.)end=min(end,gap/slope);
         else if(slope<0.)start=max(start,gap/slope);
         else if(gap<0.)return vec2(0.);
@@ -124,6 +129,11 @@ vec3 outsideSmoke(vec3 colour,vec3 d,float nearT,float farT,vec3 sun){
         float start=max(-chord,(nearT-t)/r),end=min(chord,(farT-t)/r);
         if(end<=start)continue;
         vec3 samplePoint=eye+d*(t+r*.5*(start+end));
+        // Approximate occlusion of the chord at its midpoint. CPU point
+        // samples and transfer accounting use independent structural queries.
+        vec3 path=samplePoint-puff.centre;
+        float reach=length(path);
+        if(reach>.001 && trace(puff.centre,path/reach,reach,true,true).color!=0u)continue;
         vec3 cell=v*2.2+vec3(.25*puff.phase,-.45*puff.age,.6*puff.phase);
         float eddy=.64*cloudNoise(cell)+.36*cloudNoise(cell*2.7+puff.age*.24);
         float mass=puff.peak*r*(integral(end,chord2)-integral(start,chord2));
@@ -134,6 +144,12 @@ vec3 outsideSmoke(vec3 colour,vec3 d,float nearT,float farT,vec3 sun){
         if(lit>.5)tint+=vec3(.48,.21,.07)*exp(-1.9*length(samplePoint-lamp));
         scatter+=opacity*tint;
         depth+=opacity;
+    }
+    if(highlight!=0u && depth>0.){
+        // Diagnostic gain for tenuous outdoor smoke. Keep structure visible.
+        float strength=1.-exp(-4.*sqrt(depth));
+        vec3 tint=mix(vec3(.95,.31,.06),vec3(1.,.93,.62),strength);
+        return mix(colour,tint,.82*strength);
     }
     return mix(colour,scatter/max(depth,.00001),1.-exp(-depth));
 }
@@ -219,11 +235,18 @@ void main(){
             base*=.85+.26*hash(floor(texel*size));
         }
         if(mat==8u)base*=.86+.2*grain;
+        if(mat==12u){
+            vec2 stone=vec2((abs(n.x)>.5?p.z:p.x)*1.22,p.y*2.666667);
+            stone.x+=.5*mod(floor(stone.y),2.);
+            vec2 joint=abs(fract(stone)-.5);
+            float edge=smoothstep(.434,.493,max(joint.x,joint.y));
+            base*=(.73+.34*hash(vec3(floor(stone),1.))+.14*grain)*(1.-.34*edge);
+        }
         if(mat==9u)base*=.94+.14*wind*sin(p.x*4.+p.z-time*3.);
         float direct=max(0.,dot(n,sun));
         if(direct>0.&&trace(q,sun,35.,true).color!=0u)direct=0.;
         vec3 ambient=mix(vec3(.22,.30,.46),vec3(.65,.75,.90),daylight)*(.73+n.y*.16);
-        if(room(q))ambient*=.55;
+        if(room(q)||(hillY>0. && room(q-vec3(hillX,hillY,hillZ))))ambient*=.55;
         vec3 lighting=ambient+vec3(1.13,.94,.60)*direct*daylight*(1.-rain*.8);
         if(lit>.5)lighting+=vec3(1,.56,.22)*light(q,n,lamp)*1.12;
         if(burn>0.)lighting+=vec3(1,.44,.14)*light(q,n,fire)*burn*(4.+.43*sin(time*17.));
@@ -262,15 +285,20 @@ void main(){
     if(trailCount>0u)
         result=mix(result,vec3(.78,.99,1.),windTrails(d,h.t));
     if(cloudCount>0u || max(lowerExtinction,upperExtinction)>.00001){
-        // Composite the outdoor and indoor segments back to front. A cloud
-        // straddling an aperture contributes only along exterior segments.
-        vec2 interval=cabinInterval(d,h.t);
-        if(cloudCount>0u && interval.y<h.t)
-            result=outsideSmoke(result,d,interval.y,h.t,sun);
-        if(interval.y>interval.x)
-            result=mix(result,vec3(.32,.33,.35),1.-exp(-smokePath(d,interval.x,interval.y)));
-        if(cloudCount>0u && interval.x>0.)
-            result=outsideSmoke(result,d,0.,interval.x,sun);
+        // Sort the two disjoint indoor segments and composite back to front.
+        vec2 interval=cabinInterval(eye,d,h.t);
+        vec2 uphill=hillY>0.?cabinInterval(eye-vec3(hillX,hillY,hillZ),d,h.t):vec2(0.);
+        float farT=h.t;
+        for(int i=0;i<2;i++){
+            bool second=(interval.x<uphill.x)==(i==0);
+            vec2 seg=second?uphill:interval;
+            if(seg.y<=seg.x)continue;
+            if(cloudCount>0u && seg.y<farT)result=outsideSmoke(result,d,seg.y,farT,sun);
+            float depth=second?(seg.y-seg.x)*hillSmoke:smokePath(d,seg.x,seg.y);
+            result=mix(result,vec3(.32,.33,.35),1.-exp(-depth));
+            farT=seg.x;
+        }
+        if(cloudCount>0u && farT>0.)result=outsideSmoke(result,d,0.,farT,sun);
     }
     if(rain>.5&&!room(eye)){
         vec2 coords=vec2(uv.x-.18*wind*uv.y,uv.y-time*2.3)*vec2(445,15);

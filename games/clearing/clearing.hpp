@@ -95,7 +95,21 @@ struct Walker {
     void walk(const Frame &, double ahead, double strafe, double dt);
     bool inside() const { return eye.z > 0 && eye.z < 5 && std::abs(eye.x) < 3; }
 };
-Frame build(Style, const World &);
+enum class Layout { clearing, valley, screen, gap, bare };
+Frame build(Style, const World &, Layout = Layout::clearing);
+// Separate, repeatable two-cabin trial. Keep the player's original clearing intact.
+struct Ridge {
+    static constexpr Vec offset{-5.25, 4.875, -5.5};
+    World valley, uphill;
+    Frame view;
+    Openings receiver;
+    Layout layout = Layout::screen;
+    double elapsed = 0, firstArrival = -1;
+    double receivedRate = 0;
+    void reset(Style);
+    void rebuild(Style);
+    void tick();
+};
 Openings measure(const Scene &);
 int play(Style, int argc, char **argv);
 } // namespace clearing

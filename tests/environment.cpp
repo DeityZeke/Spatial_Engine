@@ -157,7 +157,10 @@ void obstruction() {
             gridBox(s, roof, 12, 0);
         else
             meshBox(s, roof, 12, 0);
-        Obstacles surfaces(s);
+        auto index = std::make_shared<Obstacles>(s);
+        const auto &surfaces = *index;
+        ObstacleField field;
+        field.add(index);
         auto d = surfaces.distance({0, 1, 0}, {0, 1, 0}, 1);
         CHECK(d && *d == .5);
         CHECK(!surfaces.distance({1.1, 1, 0}, {0, 1, 0}, 2));
@@ -166,8 +169,8 @@ void obstruction() {
         auto free = held;
         bool pooled = false, escaped = false;
         for (int i = 0; i < 225; i++) {
-            held.tick({}, e.drift, e.aerosol, &surfaces, step);
-            free.tick({}, e.drift, e.aerosol, nullptr, step);
+            held.tick({}, e.drift, e.aerosol, field, step);
+            free.tick({}, e.drift, e.aerosol, {}, step);
             const auto &p = held.clouds.front();
             if (p.centre.x < 1)
                 CHECK(p.centre.y < 1.5);
@@ -177,7 +180,7 @@ void obstruction() {
             if (i == 90) {
                 auto removed = held;
                 for (int j = 0; j < 60; j++)
-                    removed.tick({}, e.drift, e.aerosol, nullptr, step);
+                    removed.tick({}, e.drift, e.aerosol, {}, step);
                 CHECK(removed.clouds.front().centre.y > 1.5 && free.clouds.front().centre.y > 1.5);
             }
         }
@@ -186,7 +189,84 @@ void obstruction() {
         rejects<std::runtime_error>([&] { Obstacles(s).distance({0, 1, 0}, {0, 1, 0}, 1); });
     }
 }
+void sharedBoundary() {
+    // Only the receiver provides the solid. The emitter's cloud is large
+    // enough to reach every intake sample through it without occlusion.
+    for (int provider = 0; provider < 3; ++provider) {
+        Scene screen;
+        auto board = [&](double lo, double hi) {
+            Box b{{-1.25, lo, -3}, {-1.1875, hi, 3}};
+            if (provider == 0)
+                screen.items.push_back({1, b, 0});
+            else if (provider == 1)
+                gridBox(screen, b, 1, 0);
+            else
+                meshBox(screen, b, 1, 0);
+        };
+        board(-1, .5);
+        board(1.5, 4);
+        auto gap = std::make_shared<Obstacles>(screen);
+        board(.5, 1.5);
+        auto sealed = std::make_shared<Obstacles>(screen);
+        Vec origin{-7, 4, -8}, other = origin + Vec{2.375, 0, 0};
+        auto a = chamber(), b = chamber();
+        a.plumes.clouds.push_back({{{1., 1, 0}, 1, .95}, 0, 0, {1, 0, 0}});
+        std::array sites{Region{a, laboratory(), origin}, Region{b, laboratory(), other}};
+        auto &env = sites[0].inputs;
+        env.aerosol.radius = .95;
+        env.aerosol.lift = 0;
+        env.aerosol.growth = 0;
+        env.drift = {1, 0, 0};
+        auto &barrier = sites[1].inputs.obstacles;
+        barrier = sealed;
+        for (int i = 0; i < 18; i++) {
+            advanceAtmospheres(sites, step);
+            CHECK(a.plumes.clouds.front().centre.x < 1.125);
+            CHECK(b.returned == 0 && b.room.smoke() == 0);
+        }
+        Vec farSide{1.375, 1, 0};
+        CHECK(a.plumes.clouds.front().density(farSide) > 0 && a.plumes.density(farSide) == 0);
+        CHECK(a.plumes.density({1., 1, 0}) > 0);
+        auto snapshot = a;
+        CHECK(outdoorDensity(sites, origin + farSide) == 0);
+        barrier = gap;
+        CHECK(outdoorDensity(sites, origin + farSide) > 0);
+        CHECK(b.returned == 0 && a.plumes.retained() == snapshot.plumes.retained());
+        for (int i = 0; i < 24; i++)
+            advanceAtmospheres(sites, step);
+        CHECK(b.returned > 0 && a.plumes.clouds.front().centre.x > 1.1875);
+        CHECK(a.plumes.density(farSide) > 0 && snapshot.plumes.density(farSide) == 0);
+        double sum = 0;
+        for (auto &r : sites)
+            sum += r.state.room.smoke() + r.state.plumes.retained() + r.state.plumes.dispersed;
+        CHECK(std::abs(sum - 1) < 1e-10);
+
+        // Missing evidence behind the nearest known blocker is irrelevant,
+        // regardless of placement order. Missing coverage in front must fail.
+        Scene unknown;
+        unknown.unavailable.push_back({{1.26, -1, -1}, {1.3, 3, 1}});
+        auto unavailable = std::make_shared<Obstacles>(unknown);
+        for (bool reverse : {false, true}) {
+            ObstacleField field;
+            if (reverse)
+                field.add(unavailable, origin);
+            field.add(sealed, other);
+            if (!reverse)
+                field.add(unavailable, origin);
+            CHECK(!field.clear({1, 1, 0}, farSide, origin));
+            rejects<std::runtime_error>([&] { field.clear(farSide, {1, 1, 0}, origin); });
+        }
+        // A rejected inlet probe cannot leave even a partial withdrawal.
+        auto c = chamber(), d = chamber();
+        c.plumes.clouds.push_back({{{1., 1, 0}, 1, .95}, 0, 0, {1, 0, 0}});
+        std::array bad{Region{c, laboratory(), origin}, Region{d, laboratory(), other}};
+        bad[0].inputs.obstacles = unavailable;
+        rejects<std::runtime_error>([&] { advanceAtmospheres(bad, step); });
+        CHECK(c.plumes.retained() == 1 && c.seconds == 0 && d.seconds == 0 && d.returned == 0);
+    }
+}
 int main() {
+    sharedBoundary();
     chemistry();
     transfer();
     obstruction();

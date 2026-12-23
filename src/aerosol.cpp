@@ -3,7 +3,7 @@ namespace spatial {
 double Plumes::density(Vec p) const {
     double value = 0;
     for (auto &cloud : clouds)
-        value += cloud.density(p);
+        value += cloud.density(p, field, offset);
     return value;
 }
 double Plumes::retained() const {
@@ -18,12 +18,10 @@ double Plumes::retained() const {
 namespace {
 // Probe from the current centre. Sweep sideways first, then rise only as
 // far as the nearest overhead surface permits. Retest after every edit.
-void drift(Puff &p, Vec wind, double dt, const Obstacles *obstacles, double rise) {
+void drift(Puff &p, Vec wind, double dt, const ObstacleField &field, Vec offset, double rise) {
     auto &c = p.centre;
     constexpr Vec up{0, 1, 0};
-    auto ray = [&](Vec o, Vec d, double reach) {
-        return obstacles ? obstacles->distance(o, d, reach) : std::optional<double>{};
-    };
+    auto ray = [&](Vec o, Vec d, double reach) { return field.distance(o, d, reach, offset); };
     double swirl = p.phase + 2.4 * p.age;
     double lift = rise * (1 + .2 * std::sin(swirl));
     double margin = std::min(.38, p.radius * .48);
@@ -73,7 +71,7 @@ void drift(Puff &p, Vec wind, double dt, const Obstacles *obstacles, double rise
 }
 } // namespace
 void Plumes::tick(std::span<const Emission> release, Vec wind, const Dispersion &model,
-                  const Obstacles *obstacles, double dt) {
+                  const ObstacleField &obstacles, double dt, Vec translation) {
     if (!(dt > 0 && model.batch > 0 && model.radius > 0 && model.lifetime > 0 && model.growth >= 0 &&
           model.decay >= 0 && model.aging >= 0 && model.lift >= 0 &&
           std::isfinite(dt + length(wind) + model.batch + model.lifetime + model.radius + model.growth +
@@ -83,9 +81,11 @@ void Plumes::tick(std::span<const Emission> release, Vec wind, const Dispersion 
         if (!(e.rate >= 0 && e.width >= 0 && std::isfinite(e.rate + e.width + length(e.origin)) &&
               (e.rate == 0 || std::abs(length(e.normal) - 1) < 1e-9)))
             throw std::invalid_argument("invalid emission");
+    field = obstacles;
+    offset = translation;
     for (auto &cloud : clouds) {
         cloud.age += dt;
-        drift(cloud, wind, dt, obstacles, model.lift);
+        drift(cloud, wind, dt, field, offset, model.lift);
         cloud.radius = model.radius + model.growth * cloud.age;
         double amount = cloud.amount * std::exp(-dt * (model.decay + cloud.age * model.aging));
         dispersed += cloud.amount - amount;

@@ -72,6 +72,8 @@ struct Region {
     Environment inputs;
     Vec translation{};
 };
+// Query all participating pools in current geometry, including paused edits.
+double outdoorDensity(std::span<const Region>, Vec point);
 // Synchronous step. Participants have unique owners. On failure no state is published.
 void advanceAtmospheres(std::span<const Region>, double dt);
 } // namespace spatial

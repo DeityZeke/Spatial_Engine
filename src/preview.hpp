@@ -24,6 +24,8 @@ struct Camera {
     float cough;
     unsigned trailCount{};
     float oxygenStrain{};
+    float hillX{}, hillY{}, hillZ{}, hillSmoke{};
+    unsigned highlight{};
 };
 class Vulkan {
     struct Device;
