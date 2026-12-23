@@ -1,4 +1,5 @@
 #include "spatial.hpp"
+#include "placement_tree.hpp"
 #include <limits>
 
 namespace spatial {
@@ -136,8 +137,18 @@ void buildTree(auto &tree, auto &items, auto extent, size_t first, size_t end) {
     tree[id].end = tree.size();
 }
 } // namespace
-Obstacles::Obstacles(const Scene &s) : items(s.items), unavailable(s.unavailable) {
+Obstacles::Obstacles(const Scene &s) : Obstacles(s.items, s.unavailable) {}
+Obstacles::Obstacles(std::span<const Item> input, std::span<const Box> gaps)
+    : items(input.begin(), input.end()), unavailable(gaps.begin(), gaps.end()), unknown(!gaps.empty()) {
     if (!items.empty()) {
+        // Median splitting stops at six items. Count the complete levels
+        // and the parents of size seven on the final uneven level.
+        size_t leaves = 1;
+        while (items.size() / leaves > 6)
+            leaves *= 2;
+        if (items.size() / leaves == 6)
+            leaves += items.size() % leaves;
+        tree.reserve(2 * leaves - 1);
         buildTree(tree, items, extent, 0, items.size());
         coverage = tree.front().bounds;
     }
@@ -145,13 +156,80 @@ Obstacles::Obstacles(const Scene &s) : items(s.items), unavailable(s.unavailable
         coverage = coverage ? unite(*coverage, gap) : gap;
 }
 
+std::shared_ptr<const Obstacles> Obstacles::publish(size_t count, std::span<const GeometryPage> edits,
+                                                    std::shared_ptr<const Obstacles> base, PageWork *work) {
+    if (!count || (base && base->slots != count))
+        throw std::invalid_argument("incompatible geometry directory");
+    for (size_t i = 0; i < edits.size(); ++i)
+        if (edits[i].slot >= count || (i && edits[i - 1].slot >= edits[i].slot))
+            throw std::invalid_argument("invalid geometry page order or slot");
+    PageWork cost;
+    if (edits.size() == count)
+        base.reset();
+    using Ptr = std::shared_ptr<const Obstacles>;
+    // A missing subtree consumes no storage. Keep a root even for an empty snapshot.
+    auto update = [&](auto &self, size_t lo, size_t hi, std::span<const GeometryPage> changes,
+                      const Ptr &prior) -> Ptr {
+        if (changes.empty() && (prior || hi - lo != count)) {
+            if (prior)
+                cost.reused += prior->occupied;
+            return prior;
+        }
+        std::shared_ptr<Obstacles> node;
+        if (hi - lo == 1 && !changes.empty()) {
+            const auto &page = changes.front();
+            ++cost.rebuilt;
+            cost.items += page.items.size();
+            if (page.items.empty() && page.unavailable.empty() && count != 1)
+                return {};
+            node = std::make_shared<Obstacles>(page.items, page.unavailable);
+            node->occupied = node->coverage.has_value();
+        } else {
+            node = std::make_shared<Obstacles>(Scene{});
+            if (!changes.empty()) {
+                ++cost.branches;
+                auto mid = lo + (hi - lo) / 2;
+                auto left = std::partition_point(changes.begin(), changes.end(),
+                                                 [&](auto &page) { return page.slot < mid; }) -
+                            changes.begin();
+                for (int i = 0; i < 2; ++i) {
+                    auto &child = node->children[i];
+                    child = self(self, i ? mid : lo, i ? hi : mid,
+                                 i ? changes.subspan(left) : changes.first(left),
+                                 prior ? prior->children[i] : Ptr{});
+                    if (!child)
+                        continue;
+                    node->coverage =
+                        node->coverage ? unite(*node->coverage, *child->coverage) : child->coverage;
+                    node->unknown |= child->unknown;
+                    node->occupied += child->occupied;
+                }
+                if (!node->coverage && hi - lo != count)
+                    return {};
+            }
+        }
+        node->slots = hi - lo;
+        return node;
+    };
+    auto result = update(update, 0, count, edits, base);
+    if (work)
+        *work = cost;
+    return result;
+}
 size_t Obstacles::storageBytes() const {
-    return tree.capacity() * sizeof(Node) + items.capacity() * sizeof(Item) +
-           unavailable.capacity() * sizeof(Box);
+    size_t bytes = tree.capacity() * sizeof(Node) + items.capacity() * sizeof(Item) +
+                   unavailable.capacity() * sizeof(Box);
+    for (auto &child : children)
+        if (child)
+            bytes += sizeof(Obstacles) + child->storageBytes();
+    return bytes;
 }
 std::optional<size_t> Obstacles::candidates(Box b) const {
     if (!std::isfinite(length(b.lo) + length(b.hi)) || b.lo.x > b.hi.x || b.lo.y > b.hi.y || b.lo.z > b.hi.z)
         throw std::invalid_argument("invalid query bounds");
+    return countCandidates(b);
+}
+std::optional<size_t> Obstacles::countCandidates(Box b) const {
     auto touches = [&](Box a) {
         return a.lo.x <= b.hi.x && a.hi.x >= b.lo.x && a.lo.y <= b.hi.y && a.hi.y >= b.lo.y &&
                a.lo.z <= b.hi.z && a.hi.z >= b.lo.z;
@@ -159,6 +237,13 @@ std::optional<size_t> Obstacles::candidates(Box b) const {
     if (std::any_of(unavailable.begin(), unavailable.end(), touches))
         return {};
     size_t n = 0;
+    for (auto &child : children)
+        if (child && touches(*child->coverage)) {
+            auto count = child->countCandidates(b);
+            if (!count)
+                return {};
+            n += *count;
+        }
     for (size_t i = 0; i < tree.size();) {
         auto &node = tree[i++];
         if (!touches(node.bounds)) {
@@ -184,6 +269,9 @@ std::optional<double> Obstacles::distance(Vec o, Vec d, double reach) const {
 }
 void Obstacles::probe(Vec o, Vec d, double &reach, std::optional<Hit> &hit, double &missing,
                       DomainId domain) const {
+    for (auto &child : children)
+        if (child && crosses(*child->coverage, o, d, reach))
+            child->probe(o, d, reach, hit, missing, domain);
     for (size_t i = 0; i < tree.size();) {
         auto &node = tree[i++];
         if (!crosses(node.bounds, o, d, reach)) {
@@ -225,6 +313,8 @@ void ObstacleField::indexPlacements() {
     tree.swap(staged);
 }
 void ObstacleField::prepareMotion() {
+    if (directory)
+        throw std::invalid_argument("immutable placement directory");
     indexPlacements();
     decltype(lookup) next;
     next.reserve(instances.size());
@@ -259,8 +349,8 @@ void ObstacleField::relocate(DomainId id, const Rigid &pose) {
     refit(0, found->second);
 }
 size_t ObstacleField::storageBytes() const {
-    return instances.capacity() * sizeof(Placement) + tree.capacity() * sizeof(Obstacles::Node) +
-           lookup.capacity() * sizeof(lookup[0]);
+    return (directory ? directory->bytes : 0) + instances.capacity() * sizeof(Placement) +
+           tree.capacity() * sizeof(Obstacles::Node) + lookup.capacity() * sizeof(lookup[0]);
 }
 Result ObstacleField::first(Vec o, Vec d, double reach, Vec translation) const {
     double norm = length(d);
@@ -289,6 +379,26 @@ Result ObstacleField::first(Vec o, Vec d, double reach, Vec translation) const {
             for (size_t j = node.begin; j < node.begin + node.count; j++)
                 probe(instances[j]);
         }
+    if (directory) {
+        auto visit = [&](auto &self, const PlacementTree &node) -> void {
+            if (!node.bounds || !crosses(*node.bounds, o + translation, d, reach))
+                return;
+            if (node.left) {
+                self(self, *node.left);
+                self(self, *node.right);
+                return;
+            }
+            for (auto &[domain, box] : node.records) {
+                if (!box || !crosses(*box, o + translation, d, reach))
+                    continue;
+                auto &pose = domain.local;
+                domain.geometry->probe(pose.localDirection(o + (translation - pose.origin)),
+                                       pose.localDirection(d), reach, result.closestKnown, missing,
+                                       domain.id);
+            }
+        };
+        visit(visit, *directory);
+    }
     // Unknown space behind a closer solid in another index cannot change the result.
     result.complete = missing > reach;
     return result;

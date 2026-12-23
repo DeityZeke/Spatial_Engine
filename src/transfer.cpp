@@ -24,6 +24,43 @@ std::vector<Fragment> whole(std::span<const ThermalMaterial> input) {
 std::shared_ptr<const Domains> snapshot(Revision rev, Domain first) {
     return std::make_shared<const Domains>(rev, std::span(&first, 1));
 }
+// Original labels survive cut, reordering and recovery. A source may occupy
+// many slabs, each of which contributes one box or twelve triangles.
+std::shared_ptr<const Obstacles> materialIndex(DomainId id, size_t sources, const Scene &scene,
+                                               const SolidPart *prior, PageWork *work) {
+    constexpr size_t width = 32;
+    auto slot = [](const Item &item) { return (item.id - 1) / width; };
+    if (sources < 64 || scene.items.size() < 32 ||
+        !std::is_sorted(
+            scene.items.begin(), scene.items.end(), [&](auto &a, auto &b) { return slot(a) < slot(b); }))
+        return std::make_shared<const Obstacles>(scene);
+    std::shared_ptr<const Obstacles> base;
+    std::span<const Item> old, now(scene.items);
+    if (prior) {
+        auto &index = prior->body.snapshot()->get(id).geometry;
+        if (index->pageCount()) {
+            base = index;
+            old = prior->scene.items;
+        }
+    }
+    size_t count = (sources + width - 1) / width;
+    std::vector<GeometryPage> changes;
+    changes.reserve(count);
+    for (size_t i = 0; i < count; i++) {
+        auto take = [&](std::span<const Item> &input) {
+            size_t n = 0;
+            while (n < input.size() && slot(input[n]) == i)
+                ++n;
+            auto page = input.first(n);
+            input = input.subspan(n);
+            return page;
+        };
+        auto a = take(old), b = take(now);
+        if (!std::equal(a.begin(), a.end(), b.begin(), b.end()))
+            changes.push_back({i, b});
+    }
+    return Obstacles::publish(count, changes, base, work);
+}
 } // namespace
 
 Inventory SolidPart::inventory(std::optional<size_t> source) const {
@@ -41,7 +78,7 @@ Inventory SolidPart::inventory(std::optional<size_t> source) const {
 }
 SolidPart MaterialAssembly::build(SolidGeometry kind, const std::vector<ThermalMaterial> &original,
                                   DomainId id, Revision rev, Rigid pose, double ref,
-                                  std::vector<Fragment> parts) {
+                                  std::vector<Fragment> parts, const SolidPart *prior, PageWork *work) {
     require(!parts.empty() && parts.size() <= ThermalBody::limit);
     Scene scene;
     std::vector<ThermalMaterial> blocks;
@@ -59,7 +96,7 @@ SolidPart MaterialAssembly::build(SolidGeometry kind, const std::vector<ThermalM
         else
             scene.items.push_back({label, part.support, 0xffffff});
     }
-    auto space = snapshot(rev, {id, 0, pose, std::make_shared<const Obstacles>(scene)});
+    auto space = snapshot(rev, {id, 0, pose, materialIndex(id, original.size(), scene, prior, work)});
     return {std::move(scene), std::move(parts), ThermalBody(id, space, std::move(blocks), ref)};
 }
 MaterialAssembly::MaterialAssembly(SolidGeometry geometry, DomainId id, Rigid pose,
@@ -127,7 +164,9 @@ std::shared_ptr<const Domains> MaterialAssembly::prepareFrames(Revision rev, Edi
     std::vector<View> owners;
     std::vector<Domain> frames;
     owners.reserve(detached.size() + 2);
-    frames.reserve(detached.size() + 2);
+    // The first split and checkpoint restore have no paged base.
+    const bool incremental = (edits.replacement || edits.moving) && !detached.empty();
+    frames.reserve(incremental ? 2 : detached.size() + 2);
     size_t fragments = 0, regions = 0;
     HeatBudget total;
     // During decode there is no trusted prior snapshot. Recheck all pairs.
@@ -145,8 +184,9 @@ std::shared_ptr<const Domains> MaterialAssembly::prepareFrames(Revision rev, Edi
             combine(total, body.budget());
         fragments += part.fragments.size();
         regions += body.cells->size();
-        frames.push_back(body.frames->get(body.id));
         owners.push_back({part, body, fresh || replace || move || &p == edits.added});
+        if (!incremental || owners.back().changed)
+            frames.push_back(body.frames->get(body.id));
     };
     add(root);
     for (auto &[id, p] : detached)
@@ -177,7 +217,11 @@ std::shared_ptr<const Domains> MaterialAssembly::prepareFrames(Revision rev, Edi
             }
         }
     }
-    return std::make_shared<const Domains>(rev, frames);
+    if (incremental) {
+        std::span<const DomainId> retired(&edits.retired, edits.retired ? 1 : 0);
+        return root.body.frames->updated(rev - 1, frames, retired);
+    }
+    return Domains::paged(rev, frames);
 }
 void MaterialAssembly::publishFrames(const std::shared_ptr<const Domains> &frames) noexcept {
     root.body.frames = frames;
@@ -260,10 +304,12 @@ void MaterialAssembly::replace(DomainId id, Box cut, DomainId newId, bool joinin
     if (!joining)
         parts.removed = recoverSupport(std::move(parts.removed));
     mark(cost.recoveryUs);
-    auto next = build(kind, original, id, rev, pose, before.reference, std::move(parts.remainder));
+    auto next = build(kind, original, id, rev, pose, before.reference, std::move(parts.remainder), &source,
+                      &cost.retainedIndex);
     std::optional<SolidPart> other;
     if (!joining)
-        other = build(kind, original, newId, rev, pose, before.reference, std::move(parts.removed));
+        other = build(kind, original, newId, rev, pose, before.reference, std::move(parts.removed), nullptr,
+                      &cost.detachedIndex);
     mark(cost.buildUs);
     // Clip against the destination material slabs. The two local coordinate
     // systems coincide at the join, even after independent world motion.

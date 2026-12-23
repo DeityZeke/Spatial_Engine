@@ -14,6 +14,7 @@ struct SolidPart {
     Inventory inventory(std::optional<size_t> source = {}) const;
 };
 struct TransferWork {
+    PageWork retainedIndex{}, detachedIndex{};
     size_t stagingBytes{}; // fragment and field arrays in the prepared destinations
     size_t splitRegions{};
     // Optional diagnostics for completed edits. Includes checks in the
@@ -36,7 +37,8 @@ class MaterialAssembly {
     DomainId lastId;
     MaterialAssembly(SolidGeometry, std::vector<ThermalMaterial>, SolidPart, DomainId);
     static SolidPart build(SolidGeometry, const std::vector<ThermalMaterial> &, DomainId, Revision, Rigid,
-                           double, std::vector<Fragment>);
+                           double, std::vector<Fragment>, const SolidPart *prior = nullptr,
+                           PageWork *work = nullptr);
     void replace(DomainId, Box, DomainId, bool, TransferWork *, EditBudget);
     // Borrow unchanged participants until all validation and allocation succeeds.
     struct Changes {

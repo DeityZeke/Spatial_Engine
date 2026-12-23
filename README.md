@@ -8,6 +8,8 @@
 
 ## Build and play
 
+The [immutable publication tests](tests/README.md#immutable-publication) cover small geometry edits, moving objects and readers retaining old snapshots. The thermal lab uses the shared placement updates in both games.
+
 Press **J** in either woodland clearing to open the [thermal lab](games/clearing/README.md#thermal-lab). Press **X** to [cut off the heated corner](games/clearing/README.md#cut-and-return-a-hot-piece), **C** to cool the piece independently or **D** to [divide a detached piece](games/clearing/README.md#divide-and-rebuild). Use **Tab** to select a piece. **X** returns the selection.
 
 Press **J** then **A** for the [heat array](games/clearing/README.md#heat-array). Click to add heat, change the active population and compare selective advancement with a full sweep. The [population measurements](tests/README.md#represented-and-active-populations) cover larger headless workloads separately.

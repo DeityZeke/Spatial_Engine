@@ -120,6 +120,14 @@ void allocationFailures() {
     probe("join", [](auto &s) { s.material.join(2); });
     probe("refine", [](auto &s) { s.material.refine(2, {{0, 0, 0}, {.25, .25, .25}}, .125); });
     probe("decode", [&](auto &s) { s = MaterialCheckpoint::decode(bytes); });
+    std::vector<ThermalMaterial> blocks;
+    for (unsigned i = 0; i < 128; i++)
+        blocks.push_back({{{double(i), 0, 0}, {double(i + 1), 1, 1}}, 1, 100, 0, 20});
+    original = {MaterialAssembly(SolidGeometry::grid, 1, {}, blocks, 20), 0, {}};
+    m.cut({{0, 0, 0}, {1, 1, 1}}, 2);
+    m.cut({{1, 0, 0}, {2, 1, 1}}, 3);
+    bytes = original.encode();
+    probe("paged-cut", [](auto &s) { s.material.cut({{31.25, .25, 0}, {32.75, .75, 1}}, 4); });
 }
 void sweepReference() {
     std::mt19937 rng(2459);
@@ -244,6 +252,166 @@ void spatialChecks() {
     indexed.place(a, Rigid{{100, 10, 10}}, 302);
     rejects([&] { indexed.relocate(301, {}); });
     CHECK(indexed.first({100, 10, 0}, {0, 0, 1}, 16).closestKnown->domain == 302);
+}
+void publicationChecks() {
+    Scene s;
+    Box unit{{0, 0, 0}, {1, 1, 1}}, gap{{0, 0, -1}, {1, 1, -.5}};
+    gridBox(s, unit, 9, 0);
+    meshBox(s, unit, 3, 0);
+    s.items.push_back({3, Box{{2, 0, 0}, {3, 1, 1}}, 0});
+    std::span<const Item> items(s.items);
+    GeometryPage pages[]{{0, items.first(1)}, {2, items.subspan(1, 12)}, {6, items.last(1)}};
+    auto initial = Obstacles::publish(7, pages);
+    CHECK(initial->bounds() == Obstacles(s).bounds() && initial->complete());
+    CHECK(Obstacles::publish(7, {}, initial) == initial);
+    rejects([&] { Obstacles::publish(6, {}, initial); });
+    rejects([&] { Obstacles::publish(7, {}, asset()); });
+    rejects([&] { Obstacles::publish(6, pages); });
+    GeometryPage duplicate[]{pages[1], pages[1]};
+    rejects([&] { Obstacles::publish(7, duplicate); });
+    GeometryPage edit[]{{2, {}, std::span(&gap, 1)}, {6, {}}};
+    PageWork work;
+    auto next = Obstacles::publish(7, edit, initial, &work);
+    CHECK(work.rebuilt == 2 && work.reused == 1 && !next->complete());
+    CHECK(next->bounds()->hi == unit.hi && next->bounds()->lo == gap.lo && !next->candidates(gap));
+    CHECK(initial->candidates(unit) == 13 && next->candidates(unit) == 1);
+    Vec start{.5, .5, -2}, dir{0, 0, 1};
+    rejects([&] { next->distance(start, dir, 4); });
+    CHECK(next->distance({.5, .5, 2}, {0, 0, -1}, 4) == 1);
+    CHECK(!next->distance({2.5, .5, -2}, dir, 4));
+    GeometryPage clear[]{{0, {}}, {2, {}}};
+    auto empty = Obstacles::publish(7, clear, next);
+    CHECK(!empty->bounds() && empty->complete() && !empty->distance(start, dir, 4));
+    Domain input[]{{UINT64_MAX, 0, {}, initial}, {1, 0, {}, initial}, {17, 0, {}, {}}, {33, 0, {}, empty}};
+    auto prior = Domains::paged(9, input);
+    auto hit = prior->obstacles().first(start, dir, 5);
+    CHECK(hit.complete && hit.closestKnown->domain == 1 && hit.closestKnown->id == 3);
+    Domain change[]{{1, 0, Rigid{{4, 0, 0}}, next}, {65, 0, {}, next}};
+    DomainId remove[]{UINT64_MAX};
+    DomainWork cost;
+    Domain dense[]{{2, 0, {}, initial}, {1, 0, {}, next}};
+    auto two = Domains::paged(1, dense);
+    std::swap(dense[0].geometry, dense[1].geometry);
+    auto both = two->updated(1, dense, {}, &cost);
+    CHECK(cost.full && both->get(2).geometry == next && two->get(2).geometry == initial);
+    dense[0].id = 3;
+    auto three = two->updated(1, dense, {}, &cost);
+    CHECK(!cost.full && three->get(2).geometry == initial && three->get(3).geometry == next);
+    DomainId erase[]{2, 3, 1};
+    CHECK(!three->updated(2, {}, erase)->obstacles().first(start, dir, 5).closestKnown);
+    auto batch = prior->updated(9, change, remove, &cost);
+    CHECK(cost.reused == 2 && !cost.full && batch->revision() == 10);
+    CHECK(batch->world(1).origin.x == 4 && prior->world(1).origin.x == 0);
+    rejects([&] { batch->get(UINT64_MAX); });
+    auto after = batch->obstacles().first(start, dir, 4);
+    CHECK(!after.complete && after.closestKnown->domain == 65 && after.closestKnown->id == 9);
+    compare(hit, prior->obstacles().first(start, dir, 5));
+    rejects([&] { batch->updated(9, change); });
+    rejects([&] { batch->updated(10, {}, remove); });
+    DomainId clash[]{65};
+    rejects([&] { batch->updated(10, change, clash); });
+    auto invalid = change[1];
+    invalid.local.x = {};
+    rejects([&] { batch->updated(10, std::span(&invalid, 1)); });
+    Domain hierarchy[]{{17, 1, Rigid{{1, 0, 0}}, initial}, {33, 17, Rigid{{1, 0, 0}}, initial}};
+    auto children = batch->updated(10, hierarchy, {}, &cost);
+    CHECK(cost.full && children->world(33).origin.x == 6);
+    Domain root{1, 0, Rigid{{7, 0, 0}}, {}};
+    auto moved = children->updated(11, std::span(&root, 1));
+    CHECK(moved->world(33).origin.x == 9 && children->world(33).origin.x == 6);
+    root.parent = 33;
+    rejects([&] { children->updated(11, std::span(&root, 1)); });
+    DomainId missing[]{1};
+    rejects([&] { children->updated(11, {}, missing); });
+    // Mutation of the live pointer occurs only after both indexes succeed.
+    auto live = prior;
+    for (size_t i = 0;; ++i) {
+        CHECK(i < 256);
+        auto bytes = memory::live;
+        memory::reset();
+        memory::failAt = i;
+        try {
+            Domain replace = change[0];
+            replace.geometry = Obstacles::publish(7, edit, initial);
+            live = live->updated(9, std::span(&replace, 1), remove);
+        } catch (const std::bad_alloc &) {
+            memory::failAt = SIZE_MAX;
+            CHECK(memory::live == bytes && live == prior);
+            compare(hit, live->obstacles().first(start, dir, 5));
+            continue;
+        }
+        memory::failAt = SIZE_MAX;
+        CHECK(i > 0 && live->revision() == 10);
+        std::cout << "failed allocations publication " << i << std::endl;
+        break;
+    }
+    // Resolve changing sparse prefixes, negative queries, gaps and rotations
+    // independently through the complete map and placement BVH.
+    std::mt19937_64 rng(412);
+    auto current = Domains::paged(1, {});
+    std::map<DomainId, Domain> known;
+    std::array assets{initial, next, empty, asset(true)};
+    for (unsigned t = 0; t < 300; t++) {
+        std::vector<Domain> changes;
+        std::vector<DomainId> gone;
+        for (unsigned j = 0; j < 7; j++) {
+            DomainId k = (t * 11 + j * 37) % 193 + 1;
+            if (k % 3 == 0)
+                k <<= 56;
+            if (known.contains(k) && rng() % 3 == 0) {
+                gone.push_back(k);
+                known.erase(k);
+            } else {
+                Domain d{k, 0,
+                         Rigid::rotation({1, 2, 1}, .03 * t, {double(rng() % 12), double(rng() % 8), 0}),
+                         assets[rng() % assets.size()]};
+                changes.push_back(d);
+                known[k] = d;
+            }
+        }
+        current = current->updated(t + 1, changes, gone);
+        std::vector<Domain> all;
+        for (auto &[id, d] : known) {
+            CHECK(current->world(id).origin == d.local.origin && current->get(id).geometry == d.geometry);
+            all.push_back(d);
+        }
+        Domains oracle(t + 2, all);
+        for (unsigned j = 0; j < 10; j++) {
+            Vec p{double(rng() % 16) + .25, double(rng() % 10) + .25, -4};
+            compare(oracle.obstacles().first(p, dir, 10), current->obstacles().first(p, dir, 10));
+        }
+    }
+    for (auto kind : {SolidGeometry::grid, SolidGeometry::mesh, SolidGeometry::boxes}) {
+        std::vector<ThermalMaterial> blocks;
+        for (unsigned i = 0; i < 128; i++)
+            blocks.push_back({{{double(i), 0, 0}, {double(i + 1), 1, 1}}, 1, 100, 0, 20});
+        MaterialCheckpoint state{MaterialAssembly(kind, 1, {}, blocks, 20), 0, {}};
+        auto &m = state.material;
+        auto original = m.solid().body.snapshot();
+        TransferWork w;
+        m.cut({{31.25, .25, 0}, {32.75, .75, 1}}, 2, &w);
+        CHECK(w.retainedIndex.rebuilt == 2 && w.retainedIndex.reused == 2 && w.retainedIndex.branches == 2);
+        m.place(2, Rigid{{0, 5, 0}});
+        Vec hole{31.5, .5, -2};
+        CHECK(!m.solid().body.snapshot()->obstacles().first(hole, dir, 5).closestKnown);
+        CHECK(original->obstacles().first(hole, dir, 5).closestKnown->id == 32);
+        auto encoded = state.encode();
+        auto decoded = MaterialCheckpoint::decode(encoded);
+        CHECK(decoded.encode() == encoded);
+        auto restored = decoded.material.solid().body.snapshot();
+        ObstacleField local;
+        local.add(restored->get(1).geometry);
+        for (int j = 0; j < 1024; j++) {
+            Vec p{j / 8. + .0625, .5, -2};
+            compare(restored->obstacles().first(p, dir, 5),
+                    m.solid().body.snapshot()->obstacles().first(p, dir, 5));
+            compare(m.solid().scene.first(p, dir, 5), local.first(p, dir, 5));
+        }
+        m.join(2, &w);
+        CHECK(w.retainedIndex.rebuilt == 2 && w.retainedIndex.reused == 2);
+        compare(original->obstacles().first(hole, dir, 5),
+                m.solid().body.snapshot()->obstacles().first(hole, dir, 5));
+    }
 }
 struct Timing {
     std::vector<double> us;
@@ -563,6 +731,124 @@ void repeated(unsigned n, unsigned away, unsigned holes, unsigned fine, unsigned
     }
     std::cout << std::endl;
 }
+// Capture exactly the query snapshot a reader needs. Release overwritten
+// snapshots separately so last-owner retirement does not disappear in averages.
+void historyTrial(const char *mode, unsigned n, unsigned count, unsigned keep, bool scattered, auto build,
+                  auto update, auto query) {
+    using Ptr = decltype(build());
+    Timing publish, read, release;
+    std::vector<Ptr> readers(keep);
+    auto base = memory::live;
+    auto live = build();
+    auto initial = memory::live - base;
+    size_t peak = 0, calls = 0, held = 0;
+    for (unsigned t = 0; t < 128; t++) {
+        if (keep) {
+            auto &reader = readers[t % keep];
+            if (reader) {
+                if (t > keep)
+                    query(*reader, t - keep - 1);
+                release.measure([&] { reader.reset(); });
+            }
+            reader = live;
+        }
+        auto start = memory::live;
+        memory::reset();
+        publish.measure([&] { live = update(live, t); });
+        peak = std::max(peak, memory::peak - start);
+        calls = std::max(calls, memory::calls);
+        read.measure([&] { query(*live, t); });
+        held = std::max(held, memory::live - base);
+    }
+    readers.clear();
+    size_t final = memory::live - base;
+    CHECK(initial == final);
+    live.reset();
+    CHECK(memory::live == base);
+    std::cout << mode << " n " << n << " changed " << count << " keep " << keep << " shuffled " << scattered
+              << " initial_B " << initial << " retained_peak_B " << held << " drained_B " << final
+              << " extra_peak_B " << peak << " alloc " << calls;
+    publish.print("publish");
+    read.print("four_rays");
+    if (keep)
+        release.print("retire");
+    std::cout << std::endl;
+}
+void publicationBench(unsigned n, unsigned changed, unsigned keep, bool shuffled) {
+    auto x = [&](unsigned i) { return double(shuffled ? (i * 7919) % n : i); };
+    auto y = [](unsigned t) { return 1. + double(t) / 256; };
+    auto local = asset();
+    auto rays = [&](auto hit, unsigned t) {
+        for (unsigned i : {0u, changed - 1, n / 2, n - 1}) {
+            auto h = hit(Vec{x(i), 4, 0});
+            CHECK(h == 3.75 - (i < changed ? y(t) : 0.));
+        }
+    };
+    for (bool paged : {false, true}) {
+        Scene data;
+        for (unsigned i = 0; i < n; i++) {
+            Vec p{x(i), 0, 0};
+            data.items.push_back({i + 1, Box{p - Vec{.25, .25, .25}, p + Vec{.25, .25, .25}}, 0});
+        }
+        std::vector<GeometryPage> pages;
+        for (unsigned i = 0; i < n; i += 16)
+            pages.push_back({i / 16, std::span(data.items).subspan(i, 16)});
+        auto build = [&] {
+            return paged ? Obstacles::publish(pages.size(), pages) : std::make_shared<const Obstacles>(data);
+        };
+        auto update = [&](const auto &ptr, unsigned t) {
+            for (unsigned i = 0; i < changed; i++) {
+                auto &b = std::get<Box>(data.items[i].shape);
+                b.lo.y = y(t) - .25;
+                b.hi.y = y(t) + .25;
+            }
+            return paged ? Obstacles::publish(pages.size(), std::span(pages).first((changed + 15) / 16), ptr)
+                         : build();
+        };
+        historyTrial(paged ? "geometry-pages" : "geometry-full", n, changed, keep, shuffled, build, update,
+                     [&](auto &o, unsigned t) {
+                         rays([&](Vec p) { return o.distance(p, {0, -1, 0}, 6).value(); }, t);
+                     });
+    }
+    for (int mode : {0, 1, 2}) {
+        std::vector<Domain> records;
+        for (unsigned i = 0; i < n; i++)
+            records.push_back({i + 1, 0, Rigid{{x(i), 0, 0}}, local});
+        auto build = [&] {
+            return mode ? Domains::paged(1, records) : std::make_shared<const Domains>(1, records);
+        };
+        auto update = [&](const auto &ptr, unsigned t) {
+            for (unsigned i = 0; i < changed; i++)
+                records[i].local.origin.y = y(t);
+            if (mode == 2)
+                return ptr->updated(ptr->revision(), std::span(records).first(changed));
+            return mode == 1 ? Domains::paged(t + 2, records)
+                             : std::make_shared<const Domains>(t + 2, records);
+        };
+        historyTrial(mode == 0   ? "domains-full"
+                     : mode == 1 ? "domains-repage"
+                                 : "domains-update",
+                     n, changed, keep, shuffled, build, update, [&](auto &d, unsigned t) {
+                         rays([&](Vec p) { return d.obstacles().distance(p, {0, -1, 0}, 6).value(); }, t);
+                     });
+    }
+    ObstacleField exclusive;
+    for (unsigned i = 0; i < n; i++)
+        exclusive.place(local, Rigid{{x(i), 0, 0}}, i + 1);
+    exclusive.prepareMotion();
+    Timing refit, read;
+    for (unsigned t = 0; t < 128; t++) {
+        refit.measure([&] {
+            for (unsigned i = 0; i < changed; i++)
+                exclusive.relocate(i + 1, Rigid{{x(i), y(t), 0}});
+        });
+        read.measure([&] { rays([&](Vec p) { return exclusive.distance(p, {0, -1, 0}, 6).value(); }, t); });
+    }
+    std::cout << "exclusive n " << n << " changed " << changed << " keep 0 shuffled " << shuffled;
+    refit.print("refit");
+    read.print("four_rays");
+    std::cout << std::endl;
+}
 void transactions() {
     for (unsigned n : {8, 32, 128, 512}) {
         mixed(n);
@@ -581,6 +867,16 @@ void transactions() {
 }
 } // namespace
 int main(int argc, char **argv) {
+    if (argc == 2 && std::string(argv[1]) == "--publication") {
+        for (unsigned n : {64, 512, 4096})
+            publicationBench(n, 1, 0, false);
+        for (unsigned keep : {8, 32})
+            publicationBench(4096, 1, keep, false);
+        for (unsigned count : {64, 2048, 4096})
+            publicationBench(4096, count, 8, false);
+        publicationBench(4096, 1, 8, true);
+        return 0;
+    }
     if (argc == 2 && std::string(argv[1]) == "--transactions") {
         transactions();
         return 0;
@@ -589,6 +885,7 @@ int main(int argc, char **argv) {
     sweepReference();
     allocationFailures();
     spatialChecks();
+    publicationChecks();
     motion(100, 1, true);
     mixed(8);
     simulation(1000, 2);

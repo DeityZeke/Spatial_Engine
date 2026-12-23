@@ -1,5 +1,7 @@
 # Experimental results
 
+The [2026-12-23 immutable publication trials](2026-12-23-publication.txt) compare geometry and placement publication, exclusive refit, reader retirement, scattered IDs and complete transactions. See [controls and limitations](../../tests/README.md#immutable-publication).
+
 The [2026-12-23 material transaction trials](2026-12-23-transactions.txt) compare three before and three after runs. See [phase timings and allocation boundaries](../../tests/README.md#localized-material-transactions).
 
 The [2026-12-22 population runs](2026-12-22-populations.txt) include three CPU and three Vulkan trials. See [populations and measurement boundaries](../../tests/README.md#represented-and-active-populations) for the controls, timing columns, failures and limitations.

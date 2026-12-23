@@ -86,6 +86,15 @@ struct Scene {
     // Disjoint clear rectangular paths through the same channel. Missing coverage is unknown.
     std::optional<std::vector<Box>> passages(Box channel, int axis) const;
 };
+// One complete replacement per changed slot, sorted by slot. Empty clears it.
+struct GeometryPage {
+    size_t slot;
+    std::span<const Item> items;
+    std::span<const Box> unavailable{};
+};
+struct PageWork {
+    size_t rebuilt{}, reused{}, items{}, branches{};
+};
 // Immutable snapshot for repeated segment queries. Throw on incomplete
 // coverage so an unavailable region cannot silently become open air.
 class Obstacles {
@@ -98,12 +107,21 @@ class Obstacles {
     std::optional<Box> coverage;
     std::vector<Item> items;
     std::vector<Box> unavailable;
+    std::array<std::shared_ptr<const Obstacles>, 2> children{};
+    size_t slots{}, occupied{};
+    bool unknown{};
     friend class ObstacleField;
+    std::optional<size_t> countCandidates(Box) const;
     void probe(Vec, Vec, double &, std::optional<Hit> &, double &, DomainId) const;
 
   public:
     explicit Obstacles(const Scene &);
-    bool complete() const { return unavailable.empty(); }
+    Obstacles(std::span<const Item>, std::span<const Box>);
+    static std::shared_ptr<const Obstacles> publish(size_t slots, std::span<const GeometryPage>,
+                                                    std::shared_ptr<const Obstacles> base = {},
+                                                    PageWork * = nullptr);
+    size_t pageCount() const { return slots; }
+    bool complete() const { return !unknown; }
     std::optional<Box> bounds() const { return coverage; }
     // Closed AABB candidates. A zero extent selects a point. Unknown
     // coverage makes the count unavailable. No triangle containment implied.
@@ -126,9 +144,12 @@ struct Rigid {
     Rigid relativeTo(const Rigid &other) const;
     Box bounds(Box local) const;
 };
+struct PlacementTree;
 // Immutable local indices placed in one shared coordinate frame. Query
 // offsets keep small local displacements independent of a large common origin.
 class ObstacleField {
+    friend class Domains;
+    std::shared_ptr<const PlacementTree> directory;
     struct Placement {
         std::shared_ptr<const Obstacles> index;
         Rigid pose;
@@ -160,6 +181,10 @@ struct Domain {
     Rigid local;
     std::shared_ptr<const Obstacles> geometry;
 };
+struct DomainWork {
+    size_t rebuilt{}, reused{}, branches{};
+    bool full{};
+};
 // Build the complete snapshot before replacing the previous one.
 class Domains {
     struct Entry {
@@ -173,9 +198,15 @@ class Domains {
 
   public:
     Domains(std::uint64_t revision, std::span<const Domain>);
+    // Opt into shared pages for independent world placements. Hierarchies
+    // use the full resolver. Each ID may occur once across both edit lists.
+    static std::shared_ptr<const Domains> paged(std::uint64_t revision, std::span<const Domain>);
+    std::shared_ptr<const Domains> updated(std::uint64_t expected, std::span<const Domain> upserts,
+                                           std::span<const DomainId> removals = {},
+                                           DomainWork *work = nullptr) const;
     std::uint64_t revision() const { return version; }
-    const Domain &get(DomainId id) const { return entries.at(id).domain; }
-    const Rigid &world(DomainId id) const { return entries.at(id).world; }
+    const Domain &get(DomainId id) const;
+    const Rigid &world(DomainId id) const;
     Rigid relative(DomainId from, DomainId to) const { return world(from).relativeTo(world(to)); }
     const ObstacleField &obstacles() const { return field; }
 };

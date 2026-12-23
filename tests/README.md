@@ -18,6 +18,42 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 
 Keep raw numerical conservation tests separate from reconciliation fault tests. There is no global ledger or automatic repair in these experiments.
 
+## Immutable publication
+
+Run `ctest --test-dir build-engine -R population -V` for the short checks. In [population.cpp](population.cpp), `publicationChecks` exercises parts of F-11, F-25, F-32, F-34 and F-37. It checks a non-power-of-two page directory, erasure of extrema, empty geometry, repeated labels, exact ties, gaps, stale bases, malformed batches, sparse IDs up to UINT64_MAX, reparenting, cycles and retained observations. For 300 batches, seed 412, compare 3,000 ray results with freshly resolved domains. Cut across a page boundary, move and restore grid, triangle and box materials. Compare each local index against 1,024 scene rays per representation. Check exact checkpoint re-encoding and the original reader after rejoining. Successive ordinary allocation failures cover 79 split, 26 move, 42 join, 10 refine, 66 decode, 72 multi-page cut and 14 combined index publication sites in this build. These are single-writer, serial tests.
+
+Run `build-engine/population_tests.exe --publication` and `build-engine/population_tests.exe --transactions` separately. [Three Release trials](../benchmarks/results/2026-12-23-publication.txt) use the same [timing and allocator conventions](#represented-and-active-populations) as the earlier population runs. Tables show the median of the three per-run statistics. Treat sub-microsecond readings as approximate. No filesystem, GPU or other process memory is included.
+
+### Retained query snapshots
+
+Each case updates the first *k* records 128 times, replacing geometry or moving placements vertically. The object count varies from 64 to 4,096 along a line at one metre spacing, so extent grows with population. Local pages hold 16 boxes. Placement pages group 16 ID slots. The material adapter uses its own grouping. The driver prepares page spans before timing, writes new values inside the timer and measures the resulting shared pointer replacement. Each step checks four downward rays against expected distances. The first and last changed records coincide for one edit. The ring keeps 0, 8 or 32 old observations, checks older edits before eviction and times release separately. With no ring, publication includes release. Retained peak counts live query snapshots after publication, excluding input records, the ring array and shared source asset. Extra peak counts allocations above the live set at the start of a single update. Draining the ring must return to the initial one-snapshot payload and releasing that snapshot must return to baseline.
+
+| 4,096 records, one change, 32 older readers | Publish median / p99 µs | Four rays µs | Release median µs | Retained peak B | Drained B |
+|---|---:|---:|---:|---:|---:|
+| Full geometry BVH | 382.2 / 574.9 | 0.4 | 0.3 | 17,846,400 | 540,800 |
+| Shared geometry pages | 0.9 / 6.7 | 0.5 | 0.2 | 747,320 | 624,440 |
+| Full domain map and placement BVH | 1,117.2 / 1,678.3 | 0.7 | 120.3 | 64,353,432 | 1,950,104 |
+| Rebuild every placement page | 495.4 / 787.6 | 0.8 | 34.0 | 27,728,448 | 840,256 |
+| Shared placement pages | 0.8 / 4.2 | 0.6 | 0.2 | 995,392 | 840,256 |
+
+Exclusive refit with no retained history took 0.2 µs for one move. For 4,096 moves it took 593.4 µs. The dense batch rebuilt the placement directory in 488.5 µs with eight retained readers. Replacing every geometry page cost 137.8 µs against 417.9 µs for a full BVH, but made 1,023 allocations against three and retained 5,619,960 B against 4,867,200 B. No universal change-fraction cutoff follows.
+
+**Adverse layout.** Permuting positions by multiplying the zero-based index by 7,919 modulo 4,096 makes adjacent IDs spatially incoherent. With eight readers and one change, four rays through shared geometry pages cost 17.4 µs against 0.5 µs on a fresh spatial tree. Shared placements cost 27.9 µs against 0.7 µs. Use the spatial tree for scattered read-heavy workloads. The [paged API](../src/README.md#incremental-immutable-publication) does not infer future query frequency.
+
+### Complete transaction comparison
+
+The [existing mixed and sustained controls](#localized-material-transactions) ran before and after the changes against cdb17ac. All 13 sustained cases matched their sampled byte fingerprints in all three trials. The mixed case retains a whole application copy. The standalone publication test above only keeps query snapshots.
+
+| 512 sources | Before median µs | After median µs | Before p99 µs | After p99 µs |
+|---|---:|---:|---:|---:|
+| Cut one stripe | 163.1 | 85.1 | 227.9 | 139.5 |
+| Return one stripe | 147.7 | 70.4 | 205.3 | 117.5 |
+| Cut 64 stripes | 165.5 | 90.0 | 228.4 | 138.0 |
+| Cut 256 stripes | 159.4 | 109.4 | 243.4 | 155.3 |
+| Mixed cycle including checkpoint restore | 1,017.3 | 874.9 | 1,197.5 | 1,016.9 |
+
+One-stripe peak extra payload fell from 333,944 to 271,320 B. Mixed cycle peak fell from 723,660 to 697,404 B while allocation count rose from 227 to 318. The 64-source fixture with 24 pieces away cut in 22.6 µs versus 29.7 µs. Neither material preparation nor checkpoint restore is proportional only to changed pages. Concurrent contention, large changes in object locality and prolonged production workloads remain unmeasured.
+
 ## Represented and active populations
 
 Run `ctest --test-dir build-engine -R population -V` for the short controls. Run `build-engine/population_tests.exe --bench` and `build/microvoxel.exe --array-bench` separately for the curves. Both games also support the [interactive array](../games/clearing/README.md#heat-array) and scripted `--tour`.
