@@ -167,6 +167,19 @@ Press **J** from the clearing in either game. The clearing waits while a separat
 
 Each game supplies [the same material and forcing](heat_lab.cpp). The grid uses one filled box covering 2⁴² logical sites. The mesh uses 12 surface triangles and an explicit filled interior. The [engine](../../src/README.md#independent-thermal-regions) owns the field and energy budget. This isolated test uses synthetic material constants and a distributed heat sink. The cabin fireplace and air model remain separate.
 
+### Heat array
+
+Press **J** then **A** in either game. Each insulated plate contains 16 × 16 heat stores. Neighbours on a plate conduct heat and each store exchanges heat with a prescribed 20 °C bath. A moving heater supplies 32 J per tick to each powered plate. The scale saturates at 68 °C. The [network](../../src/README.md#selective-heat-network) keeps the actual energy.
+
+![The heat array with 16 powered plates among 32 and live workload counters](heat-array.png)
+
+1. Press **]** for 32,768 stores. Press **0** to turn off all heaters, then click on a plate. A 2 kJ pulse at the next step wakes the spot. Watch the heat spread within that plate. The others stay queryable.
+2. Press **1** for one heater, **2** for one eighth, **3** for half or **4** for all plates. These presets, **[** and **]** (size) and **R** (restart) start a fresh array. **P** pauses or resumes.
+3. Press **V** to compare selective work with a full sweep. Visited and Changed count stores on the last step. Step time includes heater setup and preparing display changes. **U** cycles automatic, changed-only and full uploads. Sent counts mapped field bytes this frame. It can drop to zero between steps. The first frame always initializes the entire field.
+4. **A** discards the experiment and resumes the previous lab at the same instant. **J** there returns to the clearing. The lab save slot excludes the array.
+
+The automatic mode uses a full copy above 1/64 of the display values changed. This is an experimental choice based on [local upload measurements](../../tests/README.md#represented-and-active-populations).
+
 ### Cut and return a hot piece
 
 1. Enter with **J** and wait for the four-second pulse to finish. Press **P** to pause, then **X** to take out a 0.875 m cube. The camera frames the cut. The light outline in the top-face inset marks the original fit, even while the piece is elsewhere.

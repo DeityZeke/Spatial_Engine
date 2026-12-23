@@ -92,6 +92,7 @@ void bake(std::vector<Node> &out, std::span<Primitive> p) {
 }
 } // namespace
 struct Vulkan::Device {
+    size_t sampleCount{};
     unsigned gridBits{};
     bool hasSecond = false;
     size_t fixedNodes = 0;
@@ -357,11 +358,28 @@ size_t Vulkan::upload(const Scene &scene, const Scene *second, Packing packing,
     device->hasPart = false;
     return bytes;
 }
+size_t Vulkan::uploadSamples(std::span<const float> samples, std::span<const unsigned> changed, bool full) {
+    if (samples.empty() || samples.size_bytes() > 4096 * sizeof(FieldCell))
+        throw std::length_error("sample buffer capacity");
+    auto out = static_cast<char *>(device->buffers[3].data);
+    if (full) {
+        std::memcpy(out, samples.data(), samples.size_bytes());
+        device->sampleCount = samples.size();
+        return samples.size_bytes();
+    }
+    if (device->sampleCount != samples.size() ||
+        std::any_of(changed.begin(), changed.end(), [&](unsigned i) { return i >= samples.size(); }))
+        throw std::invalid_argument("invalid sample patch");
+    for (auto i : changed)
+        std::memcpy(out + i * sizeof(float), &samples[i], sizeof(float));
+    return changed.size() * sizeof(float);
+}
 void Vulkan::uploadField(std::span<const FieldCell> cells) {
     static_assert(sizeof(FieldCell) == 32);
     if (cells.empty() || cells.size() > 4096)
         throw std::length_error("preview field size");
     auto *data = static_cast<char *>(device->buffers[3].data);
+    device->sampleCount = 0;
     std::uint32_t count = static_cast<std::uint32_t>(cells.size());
     std::memcpy(data, &count, sizeof(count));
     std::memcpy(data + 16, cells.data(), cells.size_bytes());
@@ -396,6 +414,9 @@ std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> 
     if (clouds.size() > maxClouds)
         throw std::length_error("Too many preview clouds");
     view.cloudCount = static_cast<unsigned>(clouds.size());
+    if (view.highlight == 5 && (!(view.eye[0] == 64 || view.eye[0] == 128 || view.eye[0] == 256) ||
+                                view.eye[0] * view.eye[0] / 2 != d.sampleCount))
+        throw std::invalid_argument("invalid heat array view");
     if (d.gridBits && view.highlight < 2)
         throw std::logic_error("packed preview is lab only");
     if (view.highlight >= 2)

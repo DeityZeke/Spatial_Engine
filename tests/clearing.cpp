@@ -2,6 +2,7 @@
 #include <chrono>
 #include <iostream>
 #include "heat_lab.hpp"
+#include "heat_array.hpp"
 using namespace clearing;
 #define CHECK(expr)                                                                                          \
     do {                                                                                                     \
@@ -816,6 +817,27 @@ void localEdits(Style style) {
               << total.index << " total " << local << " full " << full << " ms\n";
 }
 int main() {
+    {
+        HeatArray a(128, 0), b(128, 0);
+        b.fullSweep = true;
+        a.published(32768);
+        for (int tick = 0; tick < 130; tick++) {
+            if (tick == 7 || tick == 90) {
+                a.pulse(23, 90);
+                b.pulse(23, 90);
+            }
+            a.tick();
+            b.tick();
+            CHECK(a.samples == b.samples && a.last.evaluated <= 256 && b.last.evaluated == 8192);
+            CHECK(std::abs(a.stored - b.stored) < 1e-8);
+        }
+        CHECK(a.patch.size() == 256 && a.sendAll());
+        a.published(32768);
+        CHECK(!a.sendAll());
+        a.paused = true;
+        a.tick();
+        CHECK(a.patch.empty());
+    }
     for (auto style : {Style::grid, Style::mesh}) {
         HeatLab lab(style);
         for (int i = 0; i < 101; i++)

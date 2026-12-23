@@ -4,6 +4,7 @@
 #include <windowsx.h>
 #include "clearing.hpp"
 #include "heat_lab.hpp"
+#include "heat_array.hpp"
 #include "preview.hpp"
 #include <chrono>
 #include <filesystem>
@@ -54,6 +55,7 @@ struct Game {
     Frame frame;
     std::optional<Ridge> ridge;
     std::optional<HeatLab> lab;
+    std::optional<HeatArray> array;
     Revision fieldUploaded{};
     std::array<Revision, 4> pieceUploaded{};
     size_t labBytes{}, fieldBytes{};
@@ -73,6 +75,36 @@ struct Game {
     int waterLevel = -1;
     unsigned target() const { return player.target(frame); }
     void key(int k) {
+        if (lab && k == 'A') {
+            if (array) {
+                array.reset();
+                fieldUploaded = 0;
+            } else
+                array.emplace();
+            return;
+        }
+        if (array) {
+            auto &a = *array;
+            if (k >= '0' && k <= '4')
+                a.reset(a.width, k - '0');
+            if (k == VK_OEM_4 && a.width > 64)
+                a.reset(a.width / 2, a.level);
+            if (k == VK_OEM_6 && a.width < 256)
+                a.reset(a.width * 2, a.level);
+            if (k == 'R')
+                a.reset(a.width, a.level);
+            if (k == 'V')
+                a.fullSweep = !a.fullSweep;
+            if (k == 'U')
+                a.upload = a.upload == HeatArray::Upload::automatic ? HeatArray::Upload::patch
+                           : a.upload == HeatArray::Upload::patch   ? HeatArray::Upload::full
+                                                                    : HeatArray::Upload::automatic;
+            if (k == 'P')
+                a.paused = !a.paused;
+            if (k == VK_F12)
+                capture = true;
+            return;
+        }
         if (k == 'J' && !ridge) {
             until = 0;
             if (lab) {
@@ -311,6 +343,8 @@ struct Game {
         }
     }
     void update(Vulkan &renderer) {
+        if (array)
+            return;
         if (lab) {
             auto &assembly = lab->material;
             auto &solid = assembly.solid();
@@ -377,6 +411,10 @@ struct Game {
         }
     }
     void tick() {
+        if (array) {
+            array->tick();
+            return;
+        }
         if (lab) {
             lab->tick();
             return;
@@ -449,12 +487,21 @@ LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
         game->dragging = false;
         return 0;
     case WM_LBUTTONDOWN:
+        if (game->array) {
+            RECT r{};
+            GetClientRect(win, &r);
+            int w = std::min(r.right, r.bottom * 16 / 9), h = w * 9 / 16;
+            if (w && h)
+                game->array->pulse((GET_X_LPARAM(l) - (r.right - w) / 2) * width / w,
+                                   (GET_Y_LPARAM(l) - (r.bottom - h) / 2) * height / h);
+            return 0;
+        }
         game->dragging = true;
         game->last = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
         SetCapture(win);
         return 0;
     case WM_MOUSEMOVE:
-        if (game->dragging) {
+        if (game->dragging && !game->array) {
             POINT p{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
             auto &camera = game->camera();
             camera.yaw += (p.x - game->last.x) * .004;
@@ -628,14 +675,58 @@ struct Display {
               piece ? "Reattach" : "Cut corner", l.pulse ? "Stop heat" : "Heat 4 s",
               l.cooling ? "Insulate" : "Cool");
         label(26, 543, mint,
-              "P   %s      F5   Save      F9   Load      R   Cold reset      J   Back to woodland      H   "
-              "Hide      Esc   Exit",
+              "P  %s    F5  Save    F9  Load    R  Reset    A  Heat array    J  Woodland    H  Hide    Esc  "
+              "Exit",
               l.paused ? "Resume" : "Pause");
+    }
+    void drawArray(HeatArray &a, Vulkan &renderer) {
+        bool all = a.sendAll();
+        a.published(renderer.uploadSamples(a.samples, a.patch, all));
+        preview::Camera camera{};
+        camera.highlight = 5;
+        camera.eye[0] = float(a.width);
+        auto pixels = renderer.draw(camera, {}, {});
+        std::memcpy(data, pixels.data(), pixels.size_bytes());
+        constexpr auto white = RGB(229, 243, 255), mint = RGB(107, 233, 213), grey = RGB(165, 190, 215),
+                       gold = RGB(255, 194, 110);
+        auto label = [&](int x, int y, COLORREF color, const char *format, auto... args) {
+            char line[160];
+            std::snprintf(line, sizeof(line), format, args...);
+            SetTextColor(dc, color);
+            TextOutA(dc, x, y, line, int(std::strlen(line)));
+        };
+        label(18, 15, mint, "HEAT ARRAY     /     %u x %u     /     %zu stores", a.width, a.width / 2,
+              a.samples.size());
+        label(18, 42, grey, "%s", "Each plate conducts internally and cools into a 20 C bath.");
+        label(560, 15, gold, "%u of %zu heaters", a.platesOn(), a.samples.size() / 256);
+        label(816, 15, mint, "%s", a.paused ? "PAUSED" : "LIVE    /    60 Hz");
+        label(816, 91, mint, "%s", a.fullSweep ? "FULL SWEEP" : "SELECTIVE");
+        label(816, 120, white, "Visited    %zu", a.last.evaluated);
+        label(816, 147, white, "Changed   %zu", a.last.changed);
+        label(816, 174, white, "Step   %.1f us", a.stepUs);
+        label(816, 218, mint, "%s",
+              a.upload == HeatArray::Upload::automatic ? (all ? "AUTO   /   FULL" : "AUTO   /   PATCH")
+              : all                                    ? "FULL UPLOAD"
+                                                       : "CHANGED ONLY");
+        label(816, 246, white, "Sent   %zu B", a.written);
+        label(816, 272, grey, "Field   %zu B", a.samples.size() * 4);
+        label(816, 320, mint, "%s", "STORED HEAT");
+        label(816, 348, white, "%.2f kJ", a.stored / 1000);
+        label(816, 426, grey, "%s", "20 C             68+ C");
+        label(18, 470, grey, "%s",
+              "0   Idle      1   One plate      2   One eighth      3   Half      4   All plates");
+        label(18, 513, white,
+              "Click   Add heat      [ ]   Size      V   Solver      U   Upload      P   %s      R   Reset",
+              a.paused ? "Resume" : "Pause");
+        label(18, 542, mint, "%s", "A   Return to thermal lab      Esc   Exit");
     }
     void draw(Game &g, Vulkan &renderer) {
         g.update(renderer);
         if (g.lab) {
-            drawHeat(g, renderer);
+            if (g.array)
+                drawArray(*g.array, renderer);
+            else
+                drawHeat(g, renderer);
             g.completedFrame = dc;
             RedrawWindow(win, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
             return;
@@ -898,6 +989,65 @@ struct Display {
 };
 
 // Play the same inputs as the interactive host and capture the composed window surface.
+void benchmarkArray(Vulkan &renderer) {
+    using Clock = std::chrono::steady_clock;
+    for (unsigned w : {64, 128, 256})
+        for (unsigned level : {0, 1, 3, 4}) {
+            HeatArray a(w, level);
+            preview::Camera camera{};
+            camera.highlight = 5;
+            camera.eye[0] = float(w);
+            auto frame = [&] { return renderer.draw(camera, {}, {}); };
+            for (int i = 0; i < 90; i++)
+                a.tick();
+            a.published(renderer.uploadSamples(a.samples, {}, true));
+            std::vector<unsigned> pixels(width * height);
+            auto capture = [&] {
+                auto p = frame();
+                std::copy(p.begin(), p.end(), pixels.begin());
+            };
+            capture();
+            unsigned invalid[]{w + 1, unsigned(a.samples.size())};
+            auto wrong = a.samples;
+            wrong[w + 1] = 1000;
+            try {
+                renderer.uploadSamples(wrong, invalid, false);
+                throw std::runtime_error("invalid patch accepted");
+            } catch (const std::invalid_argument &) {
+            }
+            if (!std::equal(pixels.begin(), pixels.end(), frame().begin()))
+                throw std::runtime_error("invalid patch committed");
+            std::array<std::vector<double>, 5> times;
+            size_t bytes = 0;
+            for (int i = 0; i < 105; i++) {
+                auto timed = [&](int channel, auto fn) {
+                    auto start = Clock::now();
+                    fn();
+                    if (i >= 5)
+                        times[channel].push_back(
+                            std::chrono::duration<double, std::micro>(Clock::now() - start).count());
+                };
+                timed(0, [&] { a.tick(); });
+                timed(1, [&] { a.published(renderer.uploadSamples(a.samples, a.patch, false)); });
+                if (i >= 5)
+                    bytes += a.written;
+                std::span<const unsigned> result;
+                timed(2, [&] { result = frame(); });
+                std::copy(result.begin(), result.end(), pixels.begin());
+                timed(3, [&] { renderer.uploadSamples(a.samples, {}, true); });
+                timed(4, [&] { result = frame(); });
+                if (!std::equal(pixels.begin(), pixels.end(), result.begin()))
+                    throw std::runtime_error("array patch pixels differ");
+            }
+            std::cout << "array " << a.samples.size() << " heaters " << a.platesOn() << " mean_patch_B "
+                      << bytes / 100. << " full_B " << a.samples.size() * sizeof(float);
+            for (auto &v : times) {
+                std::sort(v.begin(), v.end());
+                std::cout << " us " << v[50] << "/" << v[94] << "/" << v[98] << "/" << v[99];
+            }
+            std::cout << std::endl;
+        }
+}
 void benchmarkGrid(Game &g, Display &display, Vulkan &renderer) {
     if (g.style != Style::grid)
         throw std::invalid_argument("Use microvoxel for grid benchmark");
@@ -1319,6 +1469,29 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     key('J');
     view("return-clearing");
     check(!g.lab && g.world.airState.seconds == beforeTrial, "heat lab advanced clearing");
+    key('J');
+    auto heldLab = g.lab->saveState();
+    key('A', 110);
+    view("array-half");
+    key('0', 2);
+    key('U');
+    display.draw(g, renderer);
+    g.array->pulse(150, 152);
+    key('V', 40);
+    view("array-pulse");
+    check(g.array->written > 0 && g.array->written <= 256 * 4 && g.array->last.evaluated == 8192,
+          "pulse publication");
+    key('V', 1);
+    check(g.array->last.evaluated <= 256, "inactive plates advanced");
+    key(VK_OEM_6, 1);
+    key('4', 80);
+    key('P');
+    view("array-max");
+    check(g.array->last.evaluated == 32768 && g.array->written == 131072, "array population");
+    key('A');
+    view("array-return");
+    check(g.lab->saveState() == heldLab, "array advanced lab");
+    key('J');
 }
 } // namespace
 int play(Style style, int argc, char **argv) {
@@ -1326,6 +1499,10 @@ int play(Style style, int argc, char **argv) {
         bool scripted = argc == 3 && std::string(argv[1]) == "--tour";
         auto dir = std::filesystem::absolute(argv[0]).parent_path();
         Vulkan renderer((dir / "woodland.spv").string().c_str());
+        if (argc == 2 && std::string(argv[1]) == "--array-bench") {
+            benchmarkArray(renderer);
+            return 0;
+        }
         Game g{style};
         bool benchmark = argc == 2 && std::string(argv[1]) == "--grid-bench";
         Display display(g, scripted || benchmark);

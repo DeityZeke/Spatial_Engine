@@ -98,7 +98,6 @@ class Obstacles {
     std::optional<Box> coverage;
     std::vector<Item> items;
     std::vector<Box> unavailable;
-    void build(size_t first, size_t end);
     friend class ObstacleField;
     void probe(Vec, Vec, double &, std::optional<Hit> &, double &, DomainId) const;
 
@@ -106,6 +105,10 @@ class Obstacles {
     explicit Obstacles(const Scene &);
     bool complete() const { return unavailable.empty(); }
     std::optional<Box> bounds() const { return coverage; }
+    // Closed AABB candidates. A zero extent selects a point. Unknown
+    // coverage makes the count unavailable. No triangle containment implied.
+    std::optional<size_t> candidates(Box region) const;
+    size_t storageBytes() const;
     std::optional<double> distance(Vec origin, Vec direction, double reach) const;
 };
 // Right-handed basis columns and translation in metres. No scale or shear.
@@ -133,10 +136,21 @@ class ObstacleField {
         Box worldBounds;
     };
     std::vector<Placement> instances;
+    std::vector<Obstacles::Node> tree;
+    std::vector<std::pair<DomainId, size_t>> lookup;
+    void refit(size_t node, size_t changed);
 
   public:
     void add(std::shared_ptr<const Obstacles>, Vec translation = {});
     void place(std::shared_ptr<const Obstacles>, const Rigid &, DomainId);
+    // Optional broad phase for repeated queries. Placing another object
+    // drops the acceleration structure and preserves linear semantics.
+    void indexPlacements();
+    // Unique IDs, resolved poses, single writer. Copy before moving to
+    // retain an older query snapshot. Append invalidates motion preparation.
+    void prepareMotion();
+    void relocate(DomainId, const Rigid &);
+    size_t storageBytes() const;
     Result first(Vec origin, Vec direction, double reach, Vec translation = {}) const;
     std::optional<double> distance(Vec origin, Vec direction, double reach, Vec translation = {}) const;
     bool clear(Vec from, Vec to, Vec translation = {}) const;

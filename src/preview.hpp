@@ -48,6 +48,9 @@ class Vulkan {
     size_t upload(const spatial::Scene &, const spatial::Scene *second = nullptr, Packing = Packing::standard,
                   std::span<const spatial::Scene *const> additional = {});
     void uploadField(std::span<const FieldCell>);
+    // Alternative use of the field buffer. Publish a full array first,
+    // then absolute replacements from that same generation.
+    size_t uploadSamples(std::span<const float>, std::span<const unsigned> changed, bool full);
     // Replace an independently indexed part of the second placement.
     size_t uploadPart(const spatial::Scene &);
     std::span<const std::uint32_t> draw(Camera, std::span<const Cloud>, std::span<const WindTrail>,

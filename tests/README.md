@@ -4,6 +4,7 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 
 | Target | Scope and controls |
 |---|---|
+| [population_tests](population.cpp) | F-37 subset. Compare [indexed placements and selective heat](#represented-and-active-populations) with direct queries and independent numerical controls. |
 | [checkpoint_tests](checkpoint.cpp) | F-12 and F-25 subsets. Check [interrupted publication and restart](#checkpoint-recovery), invalid inputs, derived geometry and continued thermal evolution. |
 | [fragment_tests](fragments.cpp) | Parts of F-12, F-14, F-21 and F-25. Compare [fragmentation and recovery](#fragmentation-and-recovery) with a dense reference and measure varied cuts. |
 | [transfer_tests](transfer.cpp) | Parts of F-14, F-21 and F-25. Verify [heated material transfer](#heated-material-transfer) against dense occupancy and force a failed join. |
@@ -16,6 +17,67 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 | [Window tours](../games/clearing/windows.cpp) | Optional Windows Vulkan inspection. Use `Build.ps1 -Tours` or run each executable with `--tour output-directory`. Drive the shared window keyboard handler, verify interactions, capture the composed frames and exit. Inspect doorway, hearth, flue, ventilation, lamp, collector and creek visually. No image equality or performance claim. |
 
 Keep raw numerical conservation tests separate from reconciliation fault tests. There is no global ledger or automatic repair in these experiments.
+
+## Represented and active populations
+
+Run `ctest --test-dir build-engine -R population -V` for the short controls. Run `build-engine/population_tests.exe --bench` and `build/microvoxel.exe --array-bench` separately for the curves. Both games also support the [interactive array](../games/clearing/README.md#heat-array) and scripted `--tour`.
+
+Tables use the first of [three local Windows Release runs per executable](../benchmarks/results/2026-12-22-populations.txt), 2026-12-22. The file includes throughput and median / p95 / p99 / maximum in µs, with upper middle and nearest-rank tails. Single initializations have one timing per run. Sub-microsecond intervals approach clock resolution and zeros mean below resolution. No background load control. CPU timings include the test executable's ordinary C++ allocation counters. Peak bytes count the greatest extra live payload during the operation. Capacity counts cover named arrays. Neither includes allocator metadata, aligned or foreign allocations, stack, OS or driver memory. Retained snapshots already alive at the start of an interval are outside its extra peak.
+
+### Geometry and placements
+
+Build one [local index](../src/README.md#independent-domains) of disjoint half-metre grid cubes scattered through the same 1,000 × 1,000 m footprint. Probe 200 occupied centres, downward rays and 10 × 2 × 10 m boxes. Point and region queries count closed bounding candidates. An early million-record run failed the single-owner check because the fixture permutation overflowed 32-bit multiplication. The corrected permutation uses a 64-bit product. All reported runs use the correction.
+
+| Cubes | Build ms | Index bytes | Build peak bytes | Point µs | Ray µs | Region µs |
+|---:|---:|---:|---:|---:|---:|---:|
+| 100 | 0.023 | 14,208 | 16,656 | 0.1 | 0.1 | 0.1 |
+| 1,000 | 0.327 | 132,864 | 151,440 | 0.1 | 0.2 | 0.1 |
+| 10,000 | 5.007 | 1,254,912 | 1,402,512 | 0.2 | 0.3 | 0.2 |
+| 100,000 | 59.354 | 14,318,592 | 16,678,032 | 0.3 | 0.3 | 0.4 |
+| 1,000,000 | 726.769 | 133,748,736 | 152,623,248 | 0.6 | 0.4 | 2.2 |
+
+For motion, vary placements of one shared index within a 200 m square, moving one or all each round. Over 120 rounds compare linear and indexed rays in the original frame, then rotate and translate, refit, rebuild immutable domains and compare moved queries. Keep the first snapshot. A separate 3,000-ray control includes grid and mesh placements, unavailable coverage, ties, invalid poses and invalidation on append. At 1,000 objects, one shared shape uses 168 bytes of local index arrays against 168,000 for unique copies.
+
+| Objects | Linear ray µs | Indexed ray µs | Rebuild after one move µs | Refit one µs | Refit all µs |
+|---:|---:|---:|---:|---:|---:|
+| 100 | 0.5 | 0.2 | 38.7 | 0.2 | 15.4 |
+| 1,000 | 4.2 | 0.4 | 487.4 | 0.3 | 191.9 |
+| 10,000 | 37.4 | 1.0 | 6,439.9 | 0.5 | 2,483.4 |
+
+The 10,000-placement movable field took 3.19 ms to prepare from an existing linear field. Refit had no counted allocations. It updates an exclusively held query field and carries no parent resolution, atomic batch or snapshot retention guarantee. A full domain publication provides those resolved transforms and a new snapshot, with a 6,849,168-byte incremental peak. Long-distance rearrangements can degrade pruning. The 64-record automatic index threshold remains provisional.
+
+### Thermal activity
+
+The [controls](population.cpp) check a 257-store irregular contact graph against a separate per-edge flux sum for 160 steps. Compare every store, energy balance, retained copies, pulse cancellation, rejected steps, missing endpoints and full versus selective change results. The scaling fixtures seed groups of ten, then conduct and cool for 101 measured steps without further input. Sweep degree two from 100 through one million stores. At 10,000 also compare zero, four and eight contacts per store. Only whole groups can be activated. Both paths maintain the next schedule and change list. Final energy vectors must match exactly. Construction is separate and steady steps had no counted allocations.
+
+| Active of 1 million | Selective median µs | p95 µs | p99 µs | Max µs | Full median µs |
+|---:|---:|---:|---:|---:|---:|
+| 0% | <0.1 | 0.1 | 0.1 | 0.1 | 2,837.8 |
+| 0.1% | 6.4 | 6.7 | 7.7 | 8.0 | 2,999.2 |
+| 1% | 62.7 | 66.7 | 67.3 | 69.5 | 2,967.1 |
+| 10% | 683.8 | 698.6 | 702.5 | 773.2 | 3,286.7 |
+| 100% | 5,057.5 | 5,143 | 5,439.4 | 6,588.3 | 5,044.9 |
+
+At 1% activity the three selective medians spanned 62.7–66.1 µs. Each network used 45,000,004 array bytes at one million stores with degree two, including preallocated work space. The dense case takes the same sequential path in both modes. Fixed contacts, equal capacities and spatially grouped activity limit these results. The material solver still has its original limits and pair scans.
+
+### Mixed material workload
+
+At fixed 1 m³ and one or two owners, retain a snapshot, detach half, move and rotate, heat with bath exchange, encode v2, decode in memory and return. Use 120 cycles per case. Distinct source identities keep the stripes separate even when the cube is full. Verify balance, retained identity, support count and equal live allocation totals at cycles 40 and 120. Compare with [recoverable shapes](#fragmentation-and-recovery). The file system and rendering are excluded.
+
+| Sources | Save bytes | Extra peak bytes | Median cycle µs | p99 µs |
+|---:|---:|---:|---:|---:|
+| 8 | 2,116 | 22,160 | 32.8 | 54.4 |
+| 32 | 7,108 | 62,256 | 88.6 | 112.8 |
+| 128 | 27,076 | 221,808 | 463.7 | 524.9 |
+| 512 | 106,948 | 860,016 | 3,927.9 | 4,160 |
+
+At 512 sources, median cut, restore and return cost 1,205, 1,067 and 1,168 µs respectively. Thermal advancement took 72.5 µs. Retained payload growth was 1,840 bytes across all four sizes. The experiment measures bounded reuse, with a checkpoint resetting journal history every cycle. It does not establish open-ended stability.
+
+### GPU publication
+
+The [Vulkan experiment](../games/clearing/windows.cpp) varies 2,048, 8,192 and 32,768 float samples in the same mapped allocation. Test zero, one, half and all heaters. After 90 initial steps and five warmup pairs, measure 100 pairs. Time host tick including change preparation, indexed writes plus acknowledgement, synchronous dispatch, full copy and synchronous redraw in that order. Compare all pixels and reject a patch with a late invalid offset without disturbing the previous image. Dispatch includes the queue wait. No GDI presentation, device-only timing or separate bus bandwidth measurement.
+
+At 32,768 samples, one powered plate wrote 1,024 bytes in 2.4 µs versus a 131,072-byte full copy in 10.1 µs. With half powered, scattered writes took 159.6 µs versus 10.2 µs for a full copy. The two median draws were about 321 µs each. Automatic mode therefore uses a full copy above a provisional 1/64 changed fraction. The benchmark forces both paths. The allocation remains fixed. Plate samples are directly indexed and these timings do not predict large 3D geometry rendering costs.
 
 ## Independent thermal field
 

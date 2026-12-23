@@ -81,5 +81,7 @@ Domains::Domains(std::uint64_t revision, std::span<const Domain> input) : versio
             node = child;
         }
     }
+    if (input.size() >= 64)
+        field.indexPlacements();
 }
 } // namespace spatial

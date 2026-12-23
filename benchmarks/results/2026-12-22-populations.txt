@@ -1,0 +1,256 @@
+2026-12-22 Windows x64 Release, b76816b plus the represented population changes
+AMD64 Family 25 Model 97 Stepping 2, Windows 10.0.19045, clang 23.1.8 x86_64-w64-windows-gnu
+NVIDIA RTX 4070 Ti SUPER, driver 621.24, 1024 x 576 Vulkan compute, synchronous mapped buffers
+Three consecutive runs each of build-engine\population_tests.exe --bench and build\microvoxel.exe --array-bench
+See tests/README.md under Represented and active populations for controls, samples, exclusions and reproduction.
+CPU seeds 112 and 1977 for correctness. Timed inputs deterministic. No background load control.
+All us groups are upper median / nearest rank p95 / p99 / maximum. Single build/prepare calls repeat one observation.
+ops_s is calls per second from the sum of timed intervals, with coarse timer resolution at sub-microsecond durations.
+B denotes bytes. Peak is additional requested ordinary C++ allocation payload inside the operation.
+GPU groups are host tick, patch and acknowledge, synchronized draw, full copy, synchronized redraw. All images matched.
+CPU run 1
+motion 100 moved 1 unique 1 asset_B 168 placements_B 26112 new_peak_B 59856 alloc 118 linear_us 0.5/0.6/0.6/0.7 ops_s 1.89573e+06 indexed_us 0.2/0.2/0.3/0.3 ops_s 5.6338e+06 publish_us 46.7/51.5/55.8/58.7 ops_s 21190.9 movable_B 23008 prepare_us 14.9/14.9/14.9/14.9 ops_s 67114.1 refit_us 0.2/0.2/0.3/0.3 ops_s 5.42986e+06
+mixed 8 saved_B 2116 peak_B 22160 alloc 335 retained_growth_B 1840 cut_us 7.7/10.3/13.3/33 ops_s 121041 move_us 3.4/4.4/6.1/6.5 ops_s 275545 thermal_us 0.7/0.8/1.1/5.4 ops_s 1.38889e+06 encode_us 4.3/4.6/5.3/7.5 ops_s 229183 restore_us 10.1/14.1/17.7/24.9 ops_s 92165.9 return_us 5.9/7.9/10.5/12.2 ops_s 158667 cycle_us 32.8/42.1/54.4/92.4 ops_s 28554.4
+heat 1000 degree 2 bytes 45004 build_us 11.7/11.7/11.7/11.7 ops_s 85470.1
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 4.59091e+07 full_us 2.9/3/3/3.1 ops_s 339268
+ evaluated 10 directed 20 changed_B 80 select_us 0.1/0.1/0.2/0.3 ops_s 1.12222e+07 full_us 3.1/3.1/3.2/3.2 ops_s 324030
+ evaluated 100 directed 200 changed_B 800 select_us 0.6/0.7/0.7/0.8 ops_s 1.56589e+06 full_us 3.3/3.4/3.4/3.5 ops_s 300954
+ evaluated 1000 directed 2000 changed_B 8000 select_us 4.6/4.7/4.7/6.1 ops_s 215490 full_us 4.6/4.7/4.7/6 ops_s 215812
+geometry 100 index_B 14208 build_peak_B 16656 alloc 9 candidates 200 build_us 22.6/22.6/22.6/22.6 ops_s 44247.8 point_us 0.1/0.1/0.1/0.2 ops_s 1.28205e+07 ray_us 0.1/0.2/0.3/0.3 ops_s 6.80272e+06 region_us 0.1/0.1/0.1/0.2 ops_s 1.33333e+07
+geometry 1000 index_B 132864 build_peak_B 151440 alloc 12 candidates 200 build_us 327/327/327/327 ops_s 3058.1 point_us 0.1/0.2/0.2/0.2 ops_s 8.73362e+06 ray_us 0.2/0.2/0.2/0.3 ops_s 5.57103e+06 region_us 0.1/0.2/0.2/0.2 ops_s 9.90099e+06
+geometry 10000 index_B 1254912 build_peak_B 1402512 alloc 15 candidates 558 build_us 5007.4/5007.4/5007.4/5007.4 ops_s 199.704 point_us 0.2/0.3/0.3/0.3 ops_s 5.16796e+06 ray_us 0.3/0.4/0.5/0.5 ops_s 3.32226e+06 region_us 0.2/0.3/0.3/0.4 ops_s 5.7971e+06
+geometry 100000 index_B 14318592 build_peak_B 16678032 alloc 19 candidates 2946 build_us 59354.3/59354.3/59354.3/59354.3 ops_s 16.848 point_us 0.3/0.4/0.4/0.5 ops_s 3.47826e+06 ray_us 0.3/0.4/0.5/0.5 ops_s 3.0349e+06 region_us 0.4/0.6/0.7/0.8 ops_s 2.52207e+06
+geometry 1000000 index_B 133748736 build_peak_B 152623248 alloc 22 candidates 23961 build_us 726769/726769/726769/726769 ops_s 1.37595 point_us 0.6/1.6/1.9/2.1 ops_s 1.31926e+06 ray_us 0.4/0.5/0.6/0.6 ops_s 2.6738e+06 region_us 2.2/3.8/4.7/4.9 ops_s 437158
+motion 100 moved 1 unique 1 asset_B 168 placements_B 26112 new_peak_B 59856 alloc 118 linear_us 0.5/0.6/0.7/1.1 ops_s 1.96721e+06 indexed_us 0.2/0.2/0.3/0.3 ops_s 5.76923e+06 publish_us 38.7/42.3/47.9/51.6 ops_s 25993.2 movable_B 23008 prepare_us 15.3/15.3/15.3/15.3 ops_s 65359.5 refit_us 0.2/0.2/0.3/0.6 ops_s 5.40541e+06
+motion 100 moved 100 unique 1 asset_B 168 placements_B 26112 new_peak_B 59856 alloc 118 linear_us 0.5/0.6/0.6/1 ops_s 2.00334e+06 indexed_us 0.2/0.2/0.4/0.4 ops_s 5.55556e+06 publish_us 46/51.4/59.3/62.5 ops_s 22034.9 movable_B 23008 prepare_us 10/10/10/10 ops_s 100000 refit_us 15.4/16.5/18.7/22.7 ops_s 63765.3
+motion 1000 moved 1 unique 1 asset_B 168 placements_B 208896 new_peak_B 530448 alloc 1024 linear_us 4.2/4.4/4.8/5.6 ops_s 239712 indexed_us 0.4/0.6/0.7/0.8 ops_s 2.20994e+06 publish_us 487.4/535.4/604.9/624.3 ops_s 2013.44 movable_B 220864 prepare_us 250.9/250.9/250.9/250.9 ops_s 3985.65 refit_us 0.3/0.4/0.5/0.6 ops_s 3.09278e+06
+motion 1000 moved 1000 unique 1 asset_B 168 placements_B 208896 new_peak_B 530448 alloc 1024 linear_us 4.2/4.4/5.3/8.3 ops_s 235618 indexed_us 0.4/0.6/0.6/0.7 ops_s 2.34375e+06 publish_us 536.7/578.1/595.6/640.8 ops_s 1843.88 movable_B 220864 prepare_us 246.5/246.5/246.5/246.5 ops_s 4056.8 refit_us 191.9/202.8/211.1/229.7 ops_s 5195.57
+motion 10000 moved 1 unique 1 asset_B 168 placements_B 3047424 new_peak_B 6849168 alloc 10031 linear_us 37.4/39.8/47.2/47.4 ops_s 26425.9 indexed_us 1/1.5/1.9/2.8 ops_s 970874 publish_us 6439.9/6708.9/6790.6/6904.9 ops_s 159.888 movable_B 2134912 prepare_us 3191.7/3191.7/3191.7/3191.7 ops_s 313.313 refit_us 0.5/0.8/1.4/2.6 ops_s 1.79372e+06
+motion 10000 moved 10000 unique 1 asset_B 168 placements_B 3047424 new_peak_B 6849168 alloc 10031 linear_us 36.8/41.2/52.7/56 ops_s 26735 indexed_us 1/1.3/1.7/1.7 ops_s 1.01781e+06 publish_us 6202.3/6911.2/11299/13726 ops_s 156.244 movable_B 2134912 prepare_us 3033.7/3033.7/3033.7/3033.7 ops_s 329.63 refit_us 2483.4/2587.2/3296.6/3369.1 ops_s 397.716
+motion 1000 moved 1 unique 1000 asset_B 168000 placements_B 208896 new_peak_B 530448 alloc 1024 linear_us 4.1/4.3/8.1/9.1 ops_s 237671 indexed_us 0.3/0.5/0.7/1 ops_s 2.85036e+06 publish_us 405.1/469.9/522.6/584.6 ops_s 2418.89 movable_B 220864 prepare_us 249.7/249.7/249.7/249.7 ops_s 4004.81 refit_us 0.3/0.4/0.7/2 ops_s 2.97767e+06
+heat 100 degree 2 bytes 4504 build_us 4.8/4.8/4.8/4.8 ops_s 208333
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 4.59091e+07 full_us 0.3/0.3/0.4/0.4 ops_s 3.43537e+06
+ evaluated 10 directed 20 changed_B 80 select_us 0.1/0.1/0.2/0.2 ops_s 1.18824e+07 full_us 0.3/0.4/0.4/0.4 ops_s 2.93605e+06
+ evaluated 100 directed 200 changed_B 800 select_us 0.5/0.5/0.5/0.8 ops_s 2.09979e+06 full_us 0.5/0.5/0.5/0.7 ops_s 2.10417e+06
+heat 1000 degree 2 bytes 45004 build_us 8.9/8.9/8.9/8.9 ops_s 112360
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 3.74074e+07 full_us 3/3/3.1/3.1 ops_s 332894
+ evaluated 10 directed 20 changed_B 80 select_us 0.1/0.1/0.1/0.2 ops_s 1.20238e+07 full_us 3.3/3.3/3.3/3.4 ops_s 304952
+ evaluated 100 directed 200 changed_B 800 select_us 0.6/0.7/0.7/0.8 ops_s 1.53729e+06 full_us 3.4/3.4/3.4/3.4 ops_s 298199
+ evaluated 1000 directed 2000 changed_B 8000 select_us 4.7/4.7/6.1/7.5 ops_s 212363 full_us 4.7/4.7/6/6.1 ops_s 213215
+heat 10000 degree 2 bytes 450004 build_us 103.2/103.2/103.2/103.2 ops_s 9689.92
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 4.59091e+07 full_us 29.8/30.1/33.9/39.6 ops_s 33266.4
+ evaluated 10 directed 20 changed_B 80 select_us 0.1/0.1/0.2/0.2 ops_s 1.06316e+07 full_us 30/30.1/31.1/32.7 ops_s 33288.3
+ evaluated 100 directed 200 changed_B 800 select_us 0.7/0.7/0.7/0.7 ops_s 1.50746e+06 full_us 30.1/30.3/30.3/30.3 ops_s 33169.1
+ evaluated 1000 directed 2000 changed_B 8000 select_us 6.2/6.3/6.3/6.9 ops_s 161445 full_us 32.1/33/39.6/41.5 ops_s 30740.2
+ evaluated 10000 directed 20000 changed_B 80000 select_us 46.5/47/50.6/61.2 ops_s 21390.1 full_us 46.2/46.5/50.6/60.8 ops_s 21539.8
+heat 100000 degree 2 bytes 4500004 build_us 1085.4/1085.4/1085.4/1085.4 ops_s 921.319
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.2 ops_s 3.48276e+07 full_us 302.2/311.5/315.6/318.4 ops_s 3339.56
+ evaluated 100 directed 200 changed_B 800 select_us 0.7/0.8/0.9/1 ops_s 1.41655e+06 full_us 302.3/311.3/318/363.5 ops_s 3289.38
+ evaluated 1000 directed 2000 changed_B 8000 select_us 6.3/6.5/6.5/6.5 ops_s 158010 full_us 302.8/315.8/316.6/319.8 ops_s 3294.22
+ evaluated 10000 directed 20000 changed_B 80000 select_us 62.9/64.2/67.1/67.7 ops_s 15846.1 full_us 329/340.4/342.2/342.5 ops_s 3028.18
+ evaluated 100000 directed 200000 changed_B 800000 select_us 489/506.2/534.3/681.3 ops_s 2033.42 full_us 477.5/502.7/516.6/646.1 ops_s 2078.79
+heat 1000000 degree 2 bytes 45000004 build_us 7016/7016/7016/7016 ops_s 142.531
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 3.74074e+07 full_us 2837.8/2868.9/2993.9/2997.6 ops_s 352.184
+ evaluated 1000 directed 2000 changed_B 8000 select_us 6.4/6.7/7.7/8 ops_s 154434 full_us 2999.2/3141/3401.1/4188.2 ops_s 330.472
+ evaluated 10000 directed 20000 changed_B 80000 select_us 62.7/66.7/67.3/69.5 ops_s 15907 full_us 2967.1/3089/3158.3/3162.1 ops_s 336.161
+ evaluated 100000 directed 200000 changed_B 800000 select_us 683.8/698.6/702.5/773.2 ops_s 1459.25 full_us 3286.7/3327.8/3449.4/3617.4 ops_s 303.593
+ evaluated 1000000 directed 2000000 changed_B 8000000 select_us 5057.5/5143/5439.4/6588.3 ops_s 196.799 full_us 5044.9/5121.5/6241.9/6642.1 ops_s 197.293
+heat 10000 degree 0 bytes 370004 build_us 53.6/53.6/53.6/53.6 ops_s 18656.7
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.2 ops_s 3.60714e+07 full_us 20.2/20.4/22.4/24.1 ops_s 49292.3
+ evaluated 10 directed 0 changed_B 80 select_us 0.1/0.1/0.1/0.2 ops_s 1.60317e+07 full_us 24.5/24.9/28.6/28.7 ops_s 40497.2
+ evaluated 100 directed 0 changed_B 800 select_us 0.4/0.4/0.5/0.5 ops_s 2.51244e+06 full_us 23.2/23.4/23.4/27.3 ops_s 43013.5
+ evaluated 1000 directed 0 changed_B 8000 select_us 3.8/3.9/3.9/5.1 ops_s 259640 full_us 23.9/24.1/27.9/28 ops_s 41611.7
+ evaluated 10000 directed 0 changed_B 80000 select_us 39.3/39.6/43.5/43.7 ops_s 25356.5 full_us 39/39.4/43.2/48 ops_s 25482.5
+heat 10000 degree 4 bytes 530004 build_us 142.5/142.5/142.5/142.5 ops_s 7017.54
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 3.74074e+07 full_us 31.2/31.5/35.3/35.3 ops_s 31950.9
+ evaluated 10 directed 40 changed_B 80 select_us 0.1/0.1/0.2/0.3 ops_s 9.80583e+06 full_us 34.6/35.1/38.8/38.9 ops_s 28809.4
+ evaluated 100 directed 400 changed_B 800 select_us 0.7/0.8/0.8/0.9 ops_s 1.34487e+06 full_us 33.6/33.9/37.7/37.8 ops_s 29669.2
+ evaluated 1000 directed 4000 changed_B 8000 select_us 7.4/7.5/9.2/11.5 ops_s 134166 full_us 36.9/37.2/39.5/46.7 ops_s 27001
+ evaluated 10000 directed 40000 changed_B 80000 select_us 50.2/52.8/54.9/73.3 ops_s 19797.3 full_us 50.3/51.2/58.1/73.5 ops_s 19754
+heat 10000 degree 8 bytes 690004 build_us 151.2/151.2/151.2/151.2 ops_s 6613.76
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 4.20833e+07 full_us 44.4/44.6/44.8/48.3 ops_s 22523.5
+ evaluated 10 directed 80 changed_B 80 select_us 0.1/0.2/0.2/0.2 ops_s 7.21429e+06 full_us 44.1/45.3/48.1/48.9 ops_s 22604.7
+ evaluated 100 directed 800 changed_B 800 select_us 1.1/1.2/1.6/2.3 ops_s 866953 full_us 44.8/45.5/46.9/48.9 ops_s 22194.9
+ evaluated 1000 directed 8000 changed_B 8000 select_us 10.2/10.3/11.8/14.4 ops_s 97415.1 full_us 49.9/51.6/54.2/59.3 ops_s 19950.6
+ evaluated 10000 directed 80000 changed_B 80000 select_us 61.1/65.1/65.8/99.5 ops_s 16165.7 full_us 60.6/63.7/68.6/98.9 ops_s 16271.4
+mixed 32 saved_B 7108 peak_B 62256 alloc 525 retained_growth_B 1840 cut_us 20.1/22.2/28.2/55.1 ops_s 48516.2 move_us 4.9/5.6/6.4/8.9 ops_s 202361 thermal_us 1/1.1/1.6/2.1 ops_s 957702 encode_us 13.6/14.2/15.4/17 ops_s 73126.1 restore_us 29.8/31.8/38/39.3 ops_s 33329.6 return_us 17.7/19.3/21.5/24.6 ops_s 56277.3 cycle_us 88.6/94.1/112.8/148 ops_s 11202.7
+mixed 128 saved_B 27076 peak_B 221808 alloc 1035 retained_growth_B 1840 cut_us 120.4/136.1/144.4/155.8 ops_s 8256.5 move_us 14.1/20.8/24.5/28.4 ops_s 66021.1 thermal_us 5.9/6.7/7.3/7.4 ops_s 168114 encode_us 56.5/61.6/62.4/63.9 ops_s 17772.8 restore_us 143.1/152.3/157.9/175.7 ops_s 6965.65 return_us 105.3/123.4/131.5/135 ops_s 9335.32 cycle_us 463.7/503.8/524.9/527.8 ops_s 2162.82
+mixed 512 saved_B 106948 peak_B 860016 alloc 2841 retained_growth_B 1840 cut_us 1205/1281.8/1311.6/1388.1 ops_s 815.787 move_us 115.5/123.1/130.7/141.3 ops_s 8545.85 thermal_us 72.5/75.5/78.7/85.4 ops_s 13727.3 encode_us 207.8/237/250.7/259.4 ops_s 4709.37 restore_us 1067.3/1116.1/1154.8/1169.4 ops_s 933.478 return_us 1168.2/1262.6/1283.1/1291.5 ops_s 843.664 cycle_us 3927.9/4118.6/4160/4184.5 ops_s 255.357
+CPU run 2
+motion 100 moved 1 unique 1 asset_B 168 placements_B 26112 new_peak_B 59856 alloc 118 linear_us 0.5/0.6/0.6/0.6 ops_s 1.94805e+06 indexed_us 0.2/0.2/0.3/0.3 ops_s 5.76923e+06 publish_us 45/48/51.7/52.2 ops_s 22290.7 movable_B 23008 prepare_us 15.4/15.4/15.4/15.4 ops_s 64935.1 refit_us 0.2/0.2/0.3/0.8 ops_s 5.60748e+06
+mixed 8 saved_B 2116 peak_B 22160 alloc 335 retained_growth_B 1840 cut_us 7.9/9.9/15.1/34.3 ops_s 116392 move_us 3.6/5/6.1/7.2 ops_s 261495 thermal_us 0.7/0.9/1.3/7 ops_s 1.31868e+06 encode_us 4.3/5.2/7.2/7.8 ops_s 227790 restore_us 10.3/12.9/20/25.3 ops_s 90477.3 return_us 5.9/8/10.1/10.8 ops_s 154599 cycle_us 33.6/43.3/54.7/94.9 ops_s 27743.1
+heat 1000 degree 2 bytes 45004 build_us 9.8/9.8/9.8/9.8 ops_s 102041
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 3.25806e+07 full_us 2.8/2.9/2.9/2.9 ops_s 355509
+ evaluated 10 directed 20 changed_B 80 select_us 0.1/0.1/0.2/0.2 ops_s 1.10989e+07 full_us 3/3.1/3.7/6.1 ops_s 329312
+ evaluated 100 directed 200 changed_B 800 select_us 0.7/0.7/0.8/0.8 ops_s 1.52568e+06 full_us 3.4/3.4/3.4/3.5 ops_s 295667
+ evaluated 1000 directed 2000 changed_B 8000 select_us 4.7/4.8/4.8/6.3 ops_s 211829 full_us 5.1/5.1/5.1/6.6 ops_s 196804
+geometry 100 index_B 14208 build_peak_B 16656 alloc 9 candidates 200 build_us 22.3/22.3/22.3/22.3 ops_s 44843 point_us 0.1/0.1/0.1/0.2 ops_s 1.33333e+07 ray_us 0.1/0.2/0.2/0.4 ops_s 6.87285e+06 region_us 0.1/0.1/0.1/0.2 ops_s 1.37931e+07
+geometry 1000 index_B 132864 build_peak_B 151440 alloc 12 candidates 200 build_us 328.7/328.7/328.7/328.7 ops_s 3042.29 point_us 0.1/0.2/0.2/0.2 ops_s 8.23045e+06 ray_us 0.2/0.2/0.3/0.3 ops_s 5.37634e+06 region_us 0.1/0.2/0.2/0.3 ops_s 1e+07
+geometry 10000 index_B 1254912 build_peak_B 1402512 alloc 15 candidates 558 build_us 4938.4/4938.4/4938.4/4938.4 ops_s 202.495 point_us 0.2/0.3/0.3/0.3 ops_s 5.2356e+06 ray_us 0.3/0.4/0.5/0.5 ops_s 3.3557e+06 region_us 0.2/0.3/0.3/0.3 ops_s 6.06061e+06
+geometry 100000 index_B 14318592 build_peak_B 16678032 alloc 19 candidates 2946 build_us 60891.9/60891.9/60891.9/60891.9 ops_s 16.4225 point_us 0.3/0.4/0.5/0.9 ops_s 3.50877e+06 ray_us 0.3/0.5/0.6/0.9 ops_s 2.92826e+06 region_us 0.4/0.6/0.8/0.9 ops_s 2.52845e+06
+geometry 1000000 index_B 133748736 build_peak_B 152623248 alloc 22 candidates 23961 build_us 735900/735900/735900/735900 ops_s 1.35888 point_us 0.6/1.5/1.9/2.1 ops_s 1.40548e+06 ray_us 0.4/0.5/0.6/0.7 ops_s 2.69906e+06 region_us 2.1/3.7/4.4/4.7 ops_s 457875
+motion 100 moved 1 unique 1 asset_B 168 placements_B 26112 new_peak_B 59856 alloc 118 linear_us 0.5/0.6/0.7/1 ops_s 2.00334e+06 indexed_us 0.2/0.2/0.3/0.3 ops_s 5.74163e+06 publish_us 33/37.6/53/56.4 ops_s 29445 movable_B 23008 prepare_us 17.1/17.1/17.1/17.1 ops_s 58479.5 refit_us 0.2/0.2/0.4/0.6 ops_s 5.30973e+06
+motion 100 moved 100 unique 1 asset_B 168 placements_B 26112 new_peak_B 59856 alloc 118 linear_us 0.5/0.6/0.6/0.6 ops_s 2.08333e+06 indexed_us 0.2/0.2/0.2/0.3 ops_s 6.48649e+06 publish_us 41/52.4/57.7/58.8 ops_s 23115.6 movable_B 23008 prepare_us 9.2/9.2/9.2/9.2 ops_s 108696 refit_us 15.5/16.4/19.8/20.2 ops_s 63549.2
+motion 1000 moved 1 unique 1 asset_B 168 placements_B 208896 new_peak_B 530448 alloc 1024 linear_us 4.1/4.3/4.5/8.9 ops_s 241692 indexed_us 0.5/0.7/0.9/1.5 ops_s 2.07972e+06 publish_us 496/544.7/598.2/631 ops_s 1996.79 movable_B 220864 prepare_us 248.2/248.2/248.2/248.2 ops_s 4029.01 refit_us 0.3/0.4/0.7/1.8 ops_s 2.95567e+06
+motion 1000 moved 1000 unique 1 asset_B 168 placements_B 208896 new_peak_B 530448 alloc 1024 linear_us 4.1/4.3/7.6/8.7 ops_s 240240 indexed_us 0.4/0.6/0.7/1 ops_s 2.38095e+06 publish_us 547.2/616.6/652.2/661 ops_s 1798.02 movable_B 220864 prepare_us 251.9/251.9/251.9/251.9 ops_s 3969.83 refit_us 193/204.9/208.2/208.3 ops_s 5161.67
+motion 10000 moved 1 unique 1 asset_B 168 placements_B 3047424 new_peak_B 6849168 alloc 10031 linear_us 37.4/40.3/42.4/46.9 ops_s 26583.4 indexed_us 1/1.4/1.5/1.6 ops_s 988468 publish_us 6426.2/6758.2/12256.7/13727.4 ops_s 156.161 movable_B 2134912 prepare_us 3098.8/3098.8/3098.8/3098.8 ops_s 322.706 refit_us 0.5/0.8/0.8/1.1 ops_s 1.86916e+06
+motion 10000 moved 10000 unique 1 asset_B 168 placements_B 3047424 new_peak_B 6849168 alloc 10031 linear_us 37.4/40.1/48.5/51.5 ops_s 26521.7 indexed_us 1/1.5/1.6/1.7 ops_s 1.01523e+06 publish_us 6323.7/7156.1/12911.4/13260.6 ops_s 153.191 movable_B 2134912 prepare_us 2960.5/2960.5/2960.5/2960.5 ops_s 337.781 refit_us 2477.4/2547.3/2592.7/2672.7 ops_s 401.958
+motion 1000 moved 1 unique 1000 asset_B 168000 placements_B 208896 new_peak_B 530448 alloc 1024 linear_us 4.1/4.3/7.4/9.1 ops_s 240433 indexed_us 0.3/0.4/0.5/0.5 ops_s 3.18302e+06 publish_us 405.7/579.3/658.5/674.9 ops_s 2374.64 movable_B 220864 prepare_us 249.8/249.8/249.8/249.8 ops_s 4003.2 refit_us 0.3/0.4/1.1/1.4 ops_s 3.10881e+06
+heat 100 degree 2 bytes 4504 build_us 1.8/1.8/1.8/1.8 ops_s 555556
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 3.74074e+07 full_us 0.3/0.3/0.3/0.4 ops_s 3.4471e+06
+ evaluated 10 directed 20 changed_B 80 select_us 0.1/0.1/0.2/0.3 ops_s 1.21687e+07 full_us 0.3/0.4/0.5/0.5 ops_s 2.93605e+06
+ evaluated 100 directed 200 changed_B 800 select_us 0.5/0.5/0.5/0.8 ops_s 2.12185e+06 full_us 0.5/0.5/0.6/0.7 ops_s 2.11297e+06
+heat 1000 degree 2 bytes 45004 build_us 10.5/10.5/10.5/10.5 ops_s 95238.1
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 4.20833e+07 full_us 3/3/3.1/3.1 ops_s 333004
+ evaluated 10 directed 20 changed_B 80 select_us 0.1/0.1/0.2/0.2 ops_s 1.03061e+07 full_us 3.3/3.4/5.2/5.4 ops_s 298817
+ evaluated 100 directed 200 changed_B 800 select_us 0.7/0.8/0.8/0.9 ops_s 1.42053e+06 full_us 3.4/3.4/3.5/3.5 ops_s 295149
+ evaluated 1000 directed 2000 changed_B 8000 select_us 4.7/4.8/4.9/6.2 ops_s 212007 full_us 4.7/4.8/6.2/8.6 ops_s 210768
+heat 10000 degree 2 bytes 450004 build_us 107.7/107.7/107.7/107.7 ops_s 9285.05
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 4.20833e+07 full_us 30.3/30.4/33.9/34.1 ops_s 33040
+ evaluated 10 directed 20 changed_B 80 select_us 0.1/0.1/0.3/0.3 ops_s 1.04124e+07 full_us 30.3/31.5/34/43.7 ops_s 32774.1
+ evaluated 100 directed 200 changed_B 800 select_us 0.7/0.8/1/1.4 ops_s 1.42857e+06 full_us 30.5/30.8/34.3/34.4 ops_s 32744.4
+ evaluated 1000 directed 2000 changed_B 8000 select_us 6.1/6.3/6.3/6.4 ops_s 163061 full_us 33/33.5/36.8/37.3 ops_s 30225.9
+ evaluated 10000 directed 20000 changed_B 80000 select_us 48.8/49.4/53.2/63.7 ops_s 20422.2 full_us 46.8/50.6/51.6/61.1 ops_s 21239.5
+heat 100000 degree 2 bytes 4500004 build_us 1150.4/1150.4/1150.4/1150.4 ops_s 869.263
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 3.74074e+07 full_us 281.2/288.5/291.6/292.8 ops_s 3549.59
+ evaluated 100 directed 200 changed_B 800 select_us 0.7/0.8/1/1.6 ops_s 1.40865e+06 full_us 307.9/312.4/321/338.9 ops_s 3248.92
+ evaluated 1000 directed 2000 changed_B 8000 select_us 6.1/9.1/9.6/11.6 ops_s 156759 full_us 308/363.2/445.5/445.5 ops_s 3172.9
+ evaluated 10000 directed 20000 changed_B 80000 select_us 61.1/62.6/66.3/66.5 ops_s 16282.7 full_us 334.3/344.1/347.2/352.3 ops_s 2992.47
+ evaluated 100000 directed 200000 changed_B 800000 select_us 489.6/509.9/524.8/650.6 ops_s 2034.29 full_us 497/518.6/534.7/662 ops_s 2002.49
+heat 1000000 degree 2 bytes 45000004 build_us 6572.8/6572.8/6572.8/6572.8 ops_s 152.142
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 4.20833e+07 full_us 2848.2/2909.7/3127.4/3736.8 ops_s 349.185
+ evaluated 1000 directed 2000 changed_B 8000 select_us 7/7.3/7.7/11 ops_s 140924 full_us 2948.9/3082.5/3158.4/3202.5 ops_s 337.985
+ evaluated 10000 directed 20000 changed_B 80000 select_us 63/67.6/69.9/104.8 ops_s 15631.8 full_us 2974.7/3131.9/3234.6/4398.8 ops_s 333.541
+ evaluated 100000 directed 200000 changed_B 800000 select_us 730.7/752.1/759.5/1008.2 ops_s 1362.98 full_us 3368.8/3494.9/3557.9/4743 ops_s 294.838
+ evaluated 1000000 directed 2000000 changed_B 8000000 select_us 5056.4/5159.1/5684.4/6948.7 ops_s 196.75 full_us 5095.4/5180.4/6876.6/7661.6 ops_s 194.647
+heat 10000 degree 0 bytes 370004 build_us 54.7/54.7/54.7/54.7 ops_s 18281.5
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 4.59091e+07 full_us 19.1/19.3/23.1/23.2 ops_s 52234.2
+ evaluated 10 directed 0 changed_B 80 select_us 0.1/0.1/0.1/0.2 ops_s 1.62903e+07 full_us 22.2/23.3/26.5/26.9 ops_s 43983.8
+ evaluated 100 directed 0 changed_B 800 select_us 0.4/0.4/0.5/0.8 ops_s 2.47549e+06 full_us 23.4/23.7/26.3/27.6 ops_s 42623.2
+ evaluated 1000 directed 0 changed_B 8000 select_us 3.8/3.9/3.9/3.9 ops_s 261320 full_us 23.7/24.6/27.9/35.9 ops_s 41444.4
+ evaluated 10000 directed 0 changed_B 80000 select_us 41.7/42.6/46.4/55.2 ops_s 24015 full_us 38.8/39.7/39.7/39.7 ops_s 25964.7
+heat 10000 degree 4 bytes 530004 build_us 110.2/110.2/110.2/110.2 ops_s 9074.41
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 4.3913e+07 full_us 32.6/32.8/36.7/43.4 ops_s 30703.8
+ evaluated 10 directed 40 changed_B 80 select_us 0.1/0.1/0.2/0.3 ops_s 9.5283e+06 full_us 32.1/32.5/36.3/36.5 ops_s 30943.6
+ evaluated 100 directed 400 changed_B 800 select_us 0.7/0.8/0.8/0.9 ops_s 1.34309e+06 full_us 33.9/34.6/38.3/38.3 ops_s 29398.9
+ evaluated 1000 directed 4000 changed_B 8000 select_us 7.3/7.4/7.4/7.4 ops_s 137434 full_us 37.4/37.6/41.3/41.3 ops_s 26704.7
+ evaluated 10000 directed 40000 changed_B 80000 select_us 62/64.2/70.1/87.9 ops_s 16208.8 full_us 58.5/61.8/64.4/73.1 ops_s 17055
+heat 10000 degree 8 bytes 690004 build_us 151.5/151.5/151.5/151.5 ops_s 6600.66
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 3.48276e+07 full_us 43.8/45.1/47.9/48 ops_s 22724.7
+ evaluated 10 directed 80 changed_B 80 select_us 0.1/0.2/0.3/0.3 ops_s 7.48148e+06 full_us 43.7/44.6/48.2/48.2 ops_s 22706.3
+ evaluated 100 directed 800 changed_B 800 select_us 1/1.1/1.2/2.1 ops_s 956439 full_us 45.3/45.9/49.4/49.4 ops_s 22008.7
+ evaluated 1000 directed 8000 changed_B 8000 select_us 10.1/10.3/11.3/18.5 ops_s 98201.3 full_us 50/51/54.4/54.7 ops_s 19892.5
+ evaluated 10000 directed 80000 changed_B 80000 select_us 72.3/73.5/77.3/111.3 ops_s 13707.9 full_us 61.4/65.5/69.8/100.3 ops_s 16095.1
+mixed 32 saved_B 7108 peak_B 62256 alloc 525 retained_growth_B 1840 cut_us 20.1/22/28.5/54.4 ops_s 48636.2 move_us 4.7/5.6/7.4/8.4 ops_s 209205 thermal_us 1.1/1.2/1.5/2.3 ops_s 909091 encode_us 13.3/13.5/17.5/18 ops_s 74418.6 restore_us 29.8/33.2/35.7/35.9 ops_s 33136.4 return_us 17.4/21.8/30/36.9 ops_s 56093.1 cycle_us 87.7/96.8/106.5/154.5 ops_s 11238.4
+mixed 128 saved_B 27076 peak_B 221808 alloc 1035 retained_growth_B 1840 cut_us 123.3/139.1/150.6/163.7 ops_s 8074.66 move_us 13.9/19.2/21.9/23.7 ops_s 68383.9 thermal_us 5.7/6.1/6.7/7.3 ops_s 172463 encode_us 55.9/61.2/66.3/81.9 ops_s 17782.3 restore_us 141.2/149.8/159.9/161.3 ops_s 7037.59 return_us 106.7/117.2/126.4/130.3 ops_s 9293.75 cycle_us 464.2/492.8/532.1/552 ops_s 2152.67
+mixed 512 saved_B 106948 peak_B 860016 alloc 2841 retained_growth_B 1840 cut_us 1259.9/1303.1/1369.8/1390.5 ops_s 808.723 move_us 116.3/124.6/130.7/134.2 ops_s 8510.1 thermal_us 72.7/74.3/77.2/93.9 ops_s 13702.1 encode_us 213.7/236.2/252.9/268.2 ops_s 4705.73 restore_us 1074.3/1124.4/1172.9/1191.1 ops_s 927.312 return_us 1166.1/1257.3/1294/1313.9 ops_s 846.668 cycle_us 3946.6/4146.6/4241.5/4313.5 ops_s 253.953
+CPU run 3
+motion 100 moved 1 unique 1 asset_B 168 placements_B 26112 new_peak_B 59856 alloc 118 linear_us 0.5/0.6/0.6/0.6 ops_s 1.91083e+06 indexed_us 0.2/0.2/0.3/0.4 ops_s 5.47945e+06 publish_us 45.3/50.3/57.7/64.1 ops_s 21751.3 movable_B 23008 prepare_us 17.6/17.6/17.6/17.6 ops_s 56818.2 refit_us 0.2/0.2/0.2/0.3 ops_s 5.74163e+06
+mixed 8 saved_B 2116 peak_B 22160 alloc 335 retained_growth_B 1840 cut_us 8/10.9/14.9/24.4 ops_s 116009 move_us 3.6/5/6/6 ops_s 263968 thermal_us 0.7/0.9/1.2/2.8 ops_s 1.39373e+06 encode_us 4.3/4.8/6.3/6.5 ops_s 226886 restore_us 10.4/13.1/20.9/23.1 ops_s 89786.8 return_us 6/8.3/10.5/11.6 ops_s 154044 cycle_us 34/44.1/56.7/73.5 ops_s 27700.2
+heat 1000 degree 2 bytes 45004 build_us 13.2/13.2/13.2/13.2 ops_s 75757.6
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 3.25806e+07 full_us 2.9/2.9/2.9/2.9 ops_s 349119
+ evaluated 10 directed 20 changed_B 80 select_us 0.1/0.1/0.2/0.3 ops_s 1.17442e+07 full_us 3/3.1/3.2/3.2 ops_s 331691
+ evaluated 100 directed 200 changed_B 800 select_us 0.7/0.7/0.7/0.8 ops_s 1.52799e+06 full_us 3.4/3.4/3.4/3.4 ops_s 297321
+ evaluated 1000 directed 2000 changed_B 8000 select_us 4.7/4.7/4.8/6.2 ops_s 212007 full_us 4.7/4.7/4.8/6.1 ops_s 212274
+geometry 100 index_B 14208 build_peak_B 16656 alloc 9 candidates 200 build_us 22.7/22.7/22.7/22.7 ops_s 44052.9 point_us 0.1/0.1/0.2/0.2 ops_s 1.34228e+07 ray_us 0.1/0.2/0.3/0.4 ops_s 6.89655e+06 region_us 0.1/0.1/0.1/0.2 ops_s 1.38889e+07
+geometry 1000 index_B 132864 build_peak_B 151440 alloc 12 candidates 200 build_us 324.5/324.5/324.5/324.5 ops_s 3081.66 point_us 0.1/0.2/0.2/0.2 ops_s 8.51064e+06 ray_us 0.2/0.2/0.3/0.3 ops_s 5.33333e+06 region_us 0.1/0.2/0.2/0.3 ops_s 1.02564e+07
+geometry 10000 index_B 1254912 build_peak_B 1402512 alloc 15 candidates 558 build_us 4945.3/4945.3/4945.3/4945.3 ops_s 202.212 point_us 0.2/0.3/0.4/0.5 ops_s 5.19481e+06 ray_us 0.3/0.4/0.5/0.5 ops_s 3.37268e+06 region_us 0.2/0.3/0.3/0.4 ops_s 6.15385e+06
+geometry 100000 index_B 14318592 build_peak_B 16678032 alloc 19 candidates 2946 build_us 59582.1/59582.1/59582.1/59582.1 ops_s 16.7836 point_us 0.3/0.4/0.5/0.5 ops_s 3.53357e+06 ray_us 0.3/0.4/0.5/0.6 ops_s 3.03951e+06 region_us 0.4/0.6/0.7/0.8 ops_s 2.51572e+06
+geometry 1000000 index_B 133748736 build_peak_B 152623248 alloc 22 candidates 23961 build_us 725039/725039/725039/725039 ops_s 1.37924 point_us 0.6/1.7/1.9/2.3 ops_s 1.39373e+06 ray_us 0.4/0.5/0.5/0.6 ops_s 2.73973e+06 region_us 2.1/3.6/4.6/4.8 ops_s 454545
+motion 100 moved 1 unique 1 asset_B 168 placements_B 26112 new_peak_B 59856 alloc 118 linear_us 0.5/0.6/0.7/1 ops_s 1.97044e+06 indexed_us 0.2/0.2/0.2/0.2 ops_s 5.82524e+06 publish_us 32.7/38.2/53.3/59 ops_s 29694.9 movable_B 23008 prepare_us 16.8/16.8/16.8/16.8 ops_s 59523.8 refit_us 0.2/0.2/0.4/0.6 ops_s 5.60748e+06
+motion 100 moved 100 unique 1 asset_B 168 placements_B 26112 new_peak_B 59856 alloc 118 linear_us 0.5/0.5/0.6/0.6 ops_s 2.08696e+06 indexed_us 0.2/0.2/0.3/0.4 ops_s 5.91133e+06 publish_us 40.1/53.9/58.6/59.1 ops_s 23285.6 movable_B 23008 prepare_us 9.7/9.7/9.7/9.7 ops_s 103093 refit_us 15.4/16/16.6/17 ops_s 64457.2
+motion 1000 moved 1 unique 1 asset_B 168 placements_B 208896 new_peak_B 530448 alloc 1024 linear_us 4.1/4.3/4.4/4.8 ops_s 243063 indexed_us 0.4/0.7/0.7/1.1 ops_s 2.23048e+06 publish_us 488.3/534.2/614.6/655.8 ops_s 2020.03 movable_B 220864 prepare_us 249.2/249.2/249.2/249.2 ops_s 4012.84 refit_us 0.3/0.4/0.6/0.6 ops_s 3.06122e+06
+motion 1000 moved 1000 unique 1 asset_B 168 placements_B 208896 new_peak_B 530448 alloc 1024 linear_us 4.1/4.3/4.7/4.8 ops_s 244300 indexed_us 0.4/0.6/0.6/0.9 ops_s 2.27704e+06 publish_us 541.7/608/647.2/658 ops_s 1815.34 movable_B 220864 prepare_us 254.4/254.4/254.4/254.4 ops_s 3930.82 refit_us 190.5/204.5/210/212.2 ops_s 5191.82
+motion 10000 moved 1 unique 1 asset_B 168 placements_B 3047424 new_peak_B 6849168 alloc 10031 linear_us 37.7/40.8/50.4/51.3 ops_s 26262.8 indexed_us 1/1.4/1.7/3.3 ops_s 975610 publish_us 6345.7/6723.4/6847.4/6993.7 ops_s 160.958 movable_B 2134912 prepare_us 3159.8/3159.8/3159.8/3159.8 ops_s 316.476 refit_us 0.5/0.8/2.4/2.5 ops_s 1.77515e+06
+motion 10000 moved 10000 unique 1 asset_B 168 placements_B 3047424 new_peak_B 6849168 alloc 10031 linear_us 37.5/39.3/42.2/58.8 ops_s 26430.6 indexed_us 1/1.4/1.6/2.7 ops_s 1.00418e+06 publish_us 6280.7/6955.8/7116/7382.8 ops_s 157.285 movable_B 2134912 prepare_us 2993.3/2993.3/2993.3/2993.3 ops_s 334.079 refit_us 2470.2/2542/2637.4/3468.7 ops_s 402.247
+motion 1000 moved 1 unique 1000 asset_B 168000 placements_B 208896 new_peak_B 530448 alloc 1024 linear_us 4.1/4.3/4.3/4.3 ops_s 246508 indexed_us 0.3/0.4/0.4/0.5 ops_s 3.44828e+06 publish_us 402.3/421.8/561.2/581.6 ops_s 2449.04 movable_B 220864 prepare_us 254.9/254.9/254.9/254.9 ops_s 3923.11 refit_us 0.3/0.4/0.5/0.6 ops_s 3.33333e+06
+heat 100 degree 2 bytes 4504 build_us 1.6/1.6/1.6/1.6 ops_s 625000
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 3.88462e+07 full_us 0.3/0.3/0.3/0.4 ops_s 3.41216e+06
+ evaluated 10 directed 20 changed_B 80 select_us 0.1/0.1/0.2/0.2 ops_s 1.24691e+07 full_us 0.3/0.4/0.4/0.5 ops_s 2.88571e+06
+ evaluated 100 directed 200 changed_B 800 select_us 0.5/0.5/0.5/0.7 ops_s 2.07392e+06 full_us 0.5/0.5/0.5/0.7 ops_s 2.08247e+06
+heat 1000 degree 2 bytes 45004 build_us 10.5/10.5/10.5/10.5 ops_s 95238.1
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 5.05e+07 full_us 3.1/3.2/5.1/5.3 ops_s 321451
+ evaluated 10 directed 20 changed_B 80 select_us 0.1/0.1/0.1/0.2 ops_s 1.16092e+07 full_us 3.3/3.3/3.4/3.4 ops_s 302939
+ evaluated 100 directed 200 changed_B 800 select_us 0.7/0.7/0.8/0.8 ops_s 1.51198e+06 full_us 3.4/3.4/3.4/3.5 ops_s 296623
+ evaluated 1000 directed 2000 changed_B 8000 select_us 4.8/4.8/6.2/7.5 ops_s 207733 full_us 4.8/4.9/6.1/6.3 ops_s 206038
+heat 10000 degree 2 bytes 450004 build_us 103.5/103.5/103.5/103.5 ops_s 9661.84
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 5.31579e+07 full_us 30/30.2/34/41.6 ops_s 33325.6
+ evaluated 10 directed 20 changed_B 80 select_us 0.1/0.1/0.2/0.2 ops_s 1.09783e+07 full_us 28.9/29.2/33.2/33.3 ops_s 34469.8
+ evaluated 100 directed 200 changed_B 800 select_us 0.6/0.7/0.7/0.8 ops_s 1.56832e+06 full_us 30.3/30.6/34.3/34.5 ops_s 32865.8
+ evaluated 1000 directed 2000 changed_B 8000 select_us 6.1/6.2/6.2/7.1 ops_s 164979 full_us 32.9/33.1/36.8/37 ops_s 30432.7
+ evaluated 10000 directed 20000 changed_B 80000 select_us 46.8/47.4/51.1/60.9 ops_s 21305.8 full_us 46.5/47.7/51/60.6 ops_s 21400.1
+heat 100000 degree 2 bytes 4500004 build_us 1214.7/1214.7/1214.7/1214.7 ops_s 823.249
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 3.15625e+07 full_us 298.7/310.6/312.4/315.1 ops_s 3413.78
+ evaluated 100 directed 200 changed_B 800 select_us 0.7/0.8/1/1 ops_s 1.42053e+06 full_us 298.8/307.8/311.8/312.6 ops_s 3340.83
+ evaluated 1000 directed 2000 changed_B 8000 select_us 6.1/6.2/6.3/7.3 ops_s 163351 full_us 302.6/310.5/315.1/321.1 ops_s 3310.47
+ evaluated 10000 directed 20000 changed_B 80000 select_us 66.1/67.9/71.5/95.8 ops_s 15037.4 full_us 332.2/342.8/344.8/351.1 ops_s 3015.23
+ evaluated 100000 directed 200000 changed_B 800000 select_us 505.4/539.8/542.8/667.5 ops_s 1959.68 full_us 504.4/532.1/604/656.5 ops_s 1968.83
+heat 1000000 degree 2 bytes 45000004 build_us 5674/5674/5674/5674 ops_s 176.243
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 3.60714e+07 full_us 2980.2/3018/3031.2/3125.7 ops_s 335.365
+ evaluated 1000 directed 2000 changed_B 8000 select_us 6.9/7.2/7.4/7.4 ops_s 144162 full_us 3030/3073.3/3167.5/3226.6 ops_s 329.727
+ evaluated 10000 directed 20000 changed_B 80000 select_us 66.1/68.5/70.7/70.7 ops_s 15093.6 full_us 2996.3/3045.2/3101.6/3154.3 ops_s 333.249
+ evaluated 100000 directed 200000 changed_B 800000 select_us 712.3/725.6/759.6/1013 ops_s 1401.14 full_us 3319.5/3472.2/3564/5884.2 ops_s 297.746
+ evaluated 1000000 directed 2000000 changed_B 8000000 select_us 5147.5/5259.8/6084.1/6678.8 ops_s 193.012 full_us 5043.6/5103.5/6119.5/6698.8 ops_s 197.471
+heat 10000 degree 0 bytes 370004 build_us 55.4/55.4/55.4/55.4 ops_s 18050.5
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 2.58974e+07 full_us 19.3/19.4/23.1/23.4 ops_s 51808.2
+ evaluated 10 directed 0 changed_B 80 select_us 0.1/0.1/0.1/0.2 ops_s 1.38356e+07 full_us 22.6/23.4/26.8/27.1 ops_s 43643.6
+ evaluated 100 directed 0 changed_B 800 select_us 0.4/0.5/0.5/0.5 ops_s 2.43961e+06 full_us 23.7/23.8/24.4/27.5 ops_s 42247
+ evaluated 1000 directed 0 changed_B 8000 select_us 3.8/3.9/3.9/3.9 ops_s 261117 full_us 24.7/25.2/29/29 ops_s 40108
+ evaluated 10000 directed 0 changed_B 80000 select_us 45.6/50.3/51.1/54.1 ops_s 22691.5 full_us 45.3/50.3/54.4/58 ops_s 22127.8
+heat 10000 degree 4 bytes 530004 build_us 109/109/109/109 ops_s 9174.31
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 3.06061e+07 full_us 32.4/33/36.6/41.4 ops_s 30683.2
+ evaluated 10 directed 40 changed_B 80 select_us 0.1/0.1/0.2/0.3 ops_s 9.43925e+06 full_us 32.4/32.9/36.5/36.8 ops_s 30715.9
+ evaluated 100 directed 400 changed_B 800 select_us 0.8/0.8/0.9/0.9 ops_s 1.32372e+06 full_us 33.6/34.2/37.8/38 ops_s 29547.7
+ evaluated 1000 directed 4000 changed_B 8000 select_us 7.7/7.8/8.7/11.8 ops_s 129837 full_us 37.6/39.8/43.3/46.4 ops_s 26274
+ evaluated 10000 directed 40000 changed_B 80000 select_us 49.6/50.6/53.9/74.3 ops_s 19942.7 full_us 49.5/50.6/58.6/74.3 ops_s 19945.1
+heat 10000 degree 8 bytes 690004 build_us 154.4/154.4/154.4/154.4 ops_s 6476.68
+ evaluated 0 directed 0 changed_B 0 select_us 0/0.1/0.1/0.1 ops_s 2.97059e+07 full_us 44.5/45.1/48.3/48.6 ops_s 22363.4
+ evaluated 10 directed 80 changed_B 80 select_us 0.1/0.2/0.3/0.3 ops_s 7.53731e+06 full_us 45.1/47.2/49.9/56.8 ops_s 22126.3
+ evaluated 100 directed 800 changed_B 800 select_us 1/1.1/1.2/2.1 ops_s 964661 full_us 44.9/46/48.8/49.4 ops_s 22190.5
+ evaluated 1000 directed 8000 changed_B 8000 select_us 10.1/10.3/10.3/10.5 ops_s 99029.3 full_us 50.2/54.1/54.5/55.4 ops_s 19834.6
+ evaluated 10000 directed 80000 changed_B 80000 select_us 58.9/61.7/65.9/104.8 ops_s 16704.4 full_us 59/63.5/74.8/100.5 ops_s 16606.9
+mixed 32 saved_B 7108 peak_B 62256 alloc 525 retained_growth_B 1840 cut_us 20.2/21.9/27.1/44.3 ops_s 48786.4 move_us 4.7/5.6/6.3/7.5 ops_s 210416 thermal_us 1.1/1.2/2/2.2 ops_s 903614 encode_us 13.5/13.8/16/17.7 ops_s 73466.4 restore_us 29.9/32.9/36.2/38.6 ops_s 33067.9 return_us 17.4/20/23/37.7 ops_s 56457.3 cycle_us 87.9/95.6/106.2/144.3 ops_s 11229.9
+mixed 128 saved_B 27076 peak_B 221808 alloc 1035 retained_growth_B 1840 cut_us 123.6/134.3/147.5/150.2 ops_s 8057.1 move_us 13.9/19.4/23.2/23.7 ops_s 67827.3 thermal_us 5.8/6.2/6.7/6.9 ops_s 172191 encode_us 56.6/65.1/67.6/68.7 ops_s 17506.2 restore_us 140.9/149.5/156.2/159.6 ops_s 7035.36 return_us 106.7/122.3/128.2/131.6 ops_s 9243.07 cycle_us 465.6/493.9/511.2/516.1 ops_s 2144.2
+mixed 512 saved_B 106948 peak_B 860016 alloc 2841 retained_growth_B 1840 cut_us 1251.2/1297.3/1347.3/1770.4 ops_s 808.176 move_us 116.3/124.2/140.4/172.8 ops_s 8483.92 thermal_us 72.2/75.9/79.6/129.2 ops_s 13662.4 encode_us 210.5/238.4/256.3/346.9 ops_s 4642.54 restore_us 1074/1130/1158.9/1448.5 ops_s 926.672 return_us 1169.3/1258.4/1277/1277.6 ops_s 847.92 cycle_us 3957/4110.5/4216.5/5081.4 ops_s 253.813
+GPU run 1
+Vulkan: NVIDIA GeForce RTX 4070 Ti SUPER
+array 2048 heaters 0 mean_patch_B 0 full_B 8192 us 0.2/0.2/0.2/0.2 us 0/0.1/0.1/0.1 us 318.6/339/403.2/430.2 us 0.6/0.6/0.7/1.9 us 318.7/331.8/338.8/344.5
+array 2048 heaters 1 mean_patch_B 1024 full_B 8192 us 3.3/3.6/4.2/4.5 us 1.9/2/2.3/2.3 us 318.7/329.9/340.3/405.5 us 0.2/0.3/0.3/0.3 us 318.7/335.5/506.2/518.6
+array 2048 heaters 4 mean_patch_B 4096 full_B 8192 us 11.5/13.5/21.4/23 us 5.7/5.8/7.6/8.1 us 317.9/323.9/332.5/332.9 us 0.6/0.6/0.6/0.6 us 317.7/326.4/420.4/486.9
+array 2048 heaters 8 mean_patch_B 8192 full_B 8192 us 14.1/14.5/14.7/15.5 us 1.8/1.8/1.8/3 us 317.3/325.8/394.8/432 us 0.6/0.6/0.6/0.7 us 317.9/330.5/334.3/337.4
+array 8192 heaters 0 mean_patch_B 0 full_B 32768 us 0.2/0.2/0.2/0.4 us 0/0.1/0.1/0.1 us 318.1/335.4/349.9/403 us 1.6/2.8/2.8/2.8 us 318/336.9/512.6/1439.3
+array 8192 heaters 1 mean_patch_B 1024 full_B 32768 us 3.3/4.3/5.4/5.4 us 1.7/1.8/2/2.9 us 317.9/324.6/398.3/419.1 us 1.6/2.8/2.9/2.9 us 318/325.2/337.9/350.5
+array 8192 heaters 16 mean_patch_B 16384 full_B 32768 us 45.5/47.8/53/62.5 us 22.1/23.3/23.5/26 us 318.3/331.2/401.2/459.5 us 1.5/2.5/2.9/2.9 us 318.3/330.8/416.5/454.9
+array 8192 heaters 32 mean_patch_B 32768 full_B 32768 us 54.9/57.4/60.5/68.7 us 6.8/7.1/7.9/10 us 318.2/331.5/404/471.7 us 1.5/2.9/2.9/2.9 us 318.1/326/334.2/447.9
+array 32768 heaters 0 mean_patch_B 0 full_B 131072 us 0.2/0.2/0.2/0.2 us 0/0.1/0.1/0.1 us 320.6/326.1/342.1/405.2 us 10.1/10.3/10.4/10.5 us 320.6/332.5/433.8/446.1
+array 32768 heaters 1 mean_patch_B 1024 full_B 131072 us 3.7/3.9/4/4.7 us 2.4/2.7/2.7/2.8 us 320.7/327.5/342.7/400.2 us 10.1/10.3/10.4/10.7 us 320.7/331.6/448.7/1435.6
+array 32768 heaters 64 mean_patch_B 65536 full_B 131072 us 210.2/228.1/278.5/281.7 us 159.6/163.2/164.7/164.7 us 321.4/340.4/401.7/443.5 us 10.2/10.3/10.5/11.4 us 321.5/335/345.5/411.2
+array 32768 heaters 128 mean_patch_B 131072 full_B 131072 us 237/242.8/245.8/253 us 27.4/28/31.2/31.4 us 321.4/335.1/350.4/404.7 us 10.2/10.2/10.3/10.3 us 320.7/334.8/350.2/401.3
+GPU run 2
+Vulkan: NVIDIA GeForce RTX 4070 Ti SUPER
+array 2048 heaters 0 mean_patch_B 0 full_B 8192 us 0.2/0.2/0.2/0.2 us 0/0.1/0.1/0.1 us 320.3/331.8/400.6/475.4 us 0.6/0.7/0.8/0.8 us 319.3/331.7/419/473.6
+array 2048 heaters 1 mean_patch_B 1024 full_B 8192 us 3.5/4.2/5.2/7.1 us 1.7/1.8/2.9/3.2 us 318.9/334.1/403.6/432.4 us 0.2/0.3/0.5/0.6 us 318.6/332.4/336.5/340.5
+array 2048 heaters 4 mean_patch_B 4096 full_B 8192 us 11.6/13.7/15.6/15.6 us 5.6/5.6/5.7/6.5 us 319.9/336.9/420.9/475.9 us 0.6/0.7/0.7/0.8 us 319.2/330.7/343.1/402.9
+array 2048 heaters 8 mean_patch_B 8192 full_B 8192 us 13.8/14.5/16.1/20.7 us 1.7/1.8/2.6/2.9 us 319.1/330.7/333/333.8 us 0.2/0.3/0.3/1.5 us 318.8/335.1/400.6/442.3
+array 8192 heaters 0 mean_patch_B 0 full_B 32768 us 0.2/0.2/0.2/0.2 us 0/0.1/0.1/0.1 us 317.9/329/335/337.8 us 1.8/2.7/2.8/2.8 us 318/345.1/444.9/1454.2
+array 8192 heaters 1 mean_patch_B 1024 full_B 32768 us 3.4/3.9/6.1/9.4 us 1.7/1.7/1.8/2.5 us 317.9/331.8/489.3/497.4 us 1.7/2.7/2.7/2.9 us 317.9/335.7/403.2/404.9
+array 8192 heaters 16 mean_patch_B 16384 full_B 32768 us 45.3/48.3/57/57.1 us 22.3/22.6/24.9/25.7 us 317.9/331.5/345.3/398.2 us 1.7/2.7/2.8/2.8 us 318/329/350.7/397
+array 8192 heaters 32 mean_patch_B 32768 full_B 32768 us 54.7/59.6/64.9/65.3 us 6.8/7.1/8/8.1 us 318.2/340.8/402.3/471.5 us 1.7/2.7/2.8/2.8 us 317.9/335.5/453.7/468.3
+array 32768 heaters 0 mean_patch_B 0 full_B 131072 us 0.2/0.2/0.3/0.4 us 0/0.1/0.1/0.1 us 320.7/332.8/342.4/353.5 us 10.3/10.7/11.4/11.6 us 320.5/336.5/423.6/449.3
+array 32768 heaters 1 mean_patch_B 1024 full_B 131072 us 3.7/4.7/5.4/5.8 us 1.9/2.1/2.4/2.7 us 320.9/330.3/340.9/343.9 us 10.3/11.4/13.6/14 us 320.8/339.9/476.9/1450.2
+array 32768 heaters 64 mean_patch_B 65536 full_B 131072 us 201.8/216.9/253.5/286.5 us 97.6/99.9/101.8/110.6 us 321.2/336.8/400.9/484.4 us 10.3/10.4/10.7/11.4 us 321/332.5/401.1/442
+array 32768 heaters 128 mean_patch_B 131072 full_B 131072 us 219.3/226.3/257.6/302.4 us 29.9/30.6/34.3/35.3 us 321.4/341.3/407/413.3 us 10.3/10.5/11.5/11.5 us 321.1/334.6/451.9/476.5
+GPU run 3
+Vulkan: NVIDIA GeForce RTX 4070 Ti SUPER
+array 2048 heaters 0 mean_patch_B 0 full_B 8192 us 0.2/0.2/0.2/0.2 us 0/0.1/0.1/0.1 us 317.1/326.8/392.5/463.7 us 0.2/0.6/0.6/0.6 us 316.8/327.6/395.6/408.5
+array 2048 heaters 1 mean_patch_B 1024 full_B 8192 us 3.3/5.1/5.9/6.5 us 1.7/1.8/3.4/7.5 us 317.9/332.5/351.4/371.1 us 0.5/0.6/0.7/0.7 us 318/333.6/398.6/438.3
+array 2048 heaters 4 mean_patch_B 4096 full_B 8192 us 12.9/18.9/25.5/43.9 us 5.6/5.7/8/8.1 us 321.9/344.5/428.6/499.3 us 0.2/0.4/0.4/0.4 us 320.9/335.2/348.9/400.5
+array 2048 heaters 8 mean_patch_B 8192 full_B 8192 us 13.8/17.2/23.7/23.8 us 1.8/2.1/3/3.1 us 322.4/337.5/402.7/418.9 us 0.5/0.6/0.6/0.6 us 323.7/334.5/336.7/337.1
+array 8192 heaters 0 mean_patch_B 0 full_B 32768 us 0.2/0.2/0.2/0.2 us 0/0.1/0.1/0.1 us 318.8/332.8/340.3/397.9 us 1.7/1.8/1.9/1.9 us 318.6/336.2/459.2/1472.3
+array 8192 heaters 1 mean_patch_B 1024 full_B 32768 us 3.4/3.9/4.6/6.2 us 1.7/1.8/1.9/2.1 us 319.1/329.7/346.3/442.8 us 1.7/1.9/1.9/1.9 us 319.1/328.6/334/414.2
+array 8192 heaters 16 mean_patch_B 16384 full_B 32768 us 45.9/50.2/58.6/83.6 us 21.5/22.6/30.3/30.7 us 319.4/330.1/404.9/443.3 us 1.6/1.9/1.9/1.9 us 319.2/330/345.7/404.7
+array 8192 heaters 32 mean_patch_B 32768 full_B 32768 us 55.2/60.1/66.7/81.1 us 6.8/7.2/8.1/9.5 us 319.4/325.7/333.8/407 us 1.7/1.9/1.9/2 us 319.6/337/368.2/417.4
+array 32768 heaters 0 mean_patch_B 0 full_B 131072 us 0.2/0.2/0.2/0.2 us 0/0.1/0.1/0.1 us 320.2/333.6/407.5/409.6 us 10.3/11.5/11.5/11.5 us 320.2/334/342.6/399.8
+array 32768 heaters 1 mean_patch_B 1024 full_B 131072 us 3.8/4.3/6.9/7.1 us 2.1/2.2/2.4/2.6 us 320.1/334/489.1/515.1 us 10.3/11.5/11.6/11.7 us 320.2/348/404.8/1441.5
+array 32768 heaters 64 mean_patch_B 65536 full_B 131072 us 204.8/229.3/287.3/293.9 us 143.4/146.3/150.1/151.3 us 321.2/344.6/406.6/417.4 us 10.3/10.6/11/11.5 us 320.8/339/422.5/427.3
+array 32768 heaters 128 mean_patch_B 131072 full_B 131072 us 216.6/231.4/255.6/290.5 us 27.2/27.9/31.5/32.1 us 320.5/333.5/407.9/441 us 10.3/10.6/10.9/11.5 us 320.2/331.9/336.8/348.9

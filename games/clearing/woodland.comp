@@ -387,8 +387,39 @@ vec3 heatLab(vec2 px){
     }
     return bg;
 }
+// Alternative scalar layout of the existing field allocation.
+layout(std430,binding=3) readonly buffer Samples {float excess[];};
+vec3 plateColor(float t){
+    t=clamp(t,0.,1.);
+    vec3 c=mix(vec3(.065,.145,.225),vec3(.06,.50,.63),smoothstep(.0,.35,t));
+    c=mix(c,vec3(.36,.94,.82),smoothstep(.35,.54,t));
+    c=mix(c,vec3(1.,.65,.18),smoothstep(.54,.74,t));
+    return mix(c,vec3(1.,.96,.75),smoothstep(.74,1.,t));
+}
+vec3 heatArray(ivec2 px){
+    vec3 dark=vec3(.035,.073,.11);
+    ivec2 p=px-ivec2(16,76);
+    if(p.x>=0 && p.x<768 && p.y>=0 && p.y<384){
+        int w=int(eye.x), s=768/w;
+        ivec2 q=p/s, edge=p%(16*s);
+        if(min(edge.x,edge.y)<2)return dark;
+        float t=sqrt(max(0.,excess[q.y*w+q.x])/48.);
+        vec3 c=plateColor(t);
+        if(s>3 && min(p.x%s,p.y%s)==0)c*=.81;
+        return c;
+    }
+    if(px.x>=816 && px.x<990 && px.y>=408 && px.y<420)
+        return plateColor(float(px.x-816)/173.);
+    if(px.x>=800 && px.x<1008 && px.y>=76 && px.y<460)return vec3(.063,.126,.18);
+    if(px.y>=502)return vec3(.055,.11,.16);
+    return dark;
+}
 void main(){
     uvec2 xy=gl_GlobalInvocationID.xy;
+    if(highlight==5u){
+        pixels[xy.y*1024+xy.x]=packUnorm4x8(vec4(heatArray(ivec2(xy)).bgr,1));
+        return;
+    }
     if(highlight>=2u){
         pixels[xy.y*1024+xy.x]=packUnorm4x8(vec4(heatLab(vec2(xy)+.5).bgr,1));
         return;

@@ -54,6 +54,8 @@ Use mathematical floor, not truncation toward zero. For example, the level-0 par
 
 ## 3. Reference frames and conversion
 
+The [placement index](../src/README.md#independent-domains) can accelerate world rays across many shared local shapes. The independently movable query field accepts already resolved world poses. The caller must update affected descendants and coordinate publication with authoritative state. A bounds refit changes query acceleration only. A closed point or regional candidate count includes touching enclosures and reports unavailable coverage explicitly.
+
 The initial proposed baseline uses rigid translation/orientation. For child local point `p`, a candidate convention is `p_parent = R*p+t`, with a documented rotation representation and multiplication order. Compose parent transforms at a compatible time/revision; transform an incoming query into a provider's local frame before evaluating exact local support. Positions include translation; directions do not. Normals need the correct transform. If optional uniform positive scale is supported, lengths, areas and volumes scale by `s`, `s²`, `s³` respectively. Resizing a physical object is not a mere coordinate conversion and must preserve resource/ownership obligations. Arbitrary affine transforms are not a baseline requirement.
 
 Relative velocity between world and local medium includes frame translation and rotation; for a rigid body with origin velocity `v0` and angular velocity `omega`, the world frame velocity of a fixed local point is `v0 + omega × (p_world - origin_world)`. A fluid solver sampling relative wind must use a consistent time and frame. The host supplies motion; the engine need not implement rigid-body dynamics.

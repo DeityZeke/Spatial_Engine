@@ -10,6 +10,8 @@
 
 Press **J** in either woodland clearing to open the [thermal lab](games/clearing/README.md#thermal-lab). Press **X** to [cut off the heated corner](games/clearing/README.md#cut-and-return-a-hot-piece), **C** to cool the piece independently or **D** to [divide a detached piece](games/clearing/README.md#divide-and-rebuild). Use **Tab** to select a piece. **X** returns the selection.
 
+Press **J** then **A** for the [heat array](games/clearing/README.md#heat-array). Click to add heat, change the active population and compare selective advancement with a full sweep. The [population measurements](tests/README.md#represented-and-active-populations) cover larger headless workloads separately.
+
 Use **F5** to [save the lab](games/clearing/README.md#save-and-resume) and **F9** to reload it, even after restarting. Each game has its own slot. The clearing and ridge remain separate experiments.
 
 On Windows x64 with a Vulkan-capable driver, double-click [Play.cmd](Play.cmd) for the grid cabin or [games/traditional_3d/Play.cmd](games/traditional_3d/Play.cmd) for the triangle cabin. Walk forward with W and press E at the door. Press K to compare pressure, heat, oxygen and smoke exchange between a screened porch and an uphill cabin in the [ridge trial](games/clearing/README.md#two-cabins-on-the-ridge). In that trial use M and Y to [move and turn the upper cabin](games/clearing/README.md#move-the-uphill-cabin). Press `]` to remove one board, `[` to replace it and C to [repaint the screen](games/clearing/README.md#edit-the-screen). See [the clearing guide and controls](games/clearing/README.md).

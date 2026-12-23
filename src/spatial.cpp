@@ -112,15 +112,8 @@ bool crosses(Box b, Vec o, Vec d, double end) {
 Box Item::bounds() const {
     return extent(*this);
 }
-Obstacles::Obstacles(const Scene &s) : items(s.items), unavailable(s.unavailable) {
-    if (!items.empty()) {
-        build(0, items.size());
-        coverage = tree.front().bounds;
-    }
-    for (auto gap : unavailable)
-        coverage = coverage ? unite(*coverage, gap) : gap;
-}
-void Obstacles::build(size_t first, size_t end) {
+namespace {
+void buildTree(auto &tree, auto &items, auto extent, size_t first, size_t end) {
     size_t id = tree.size();
     Box bounds = extent(items[first]);
     for (size_t i = first + 1; i < end; i++)
@@ -137,10 +130,45 @@ void Obstacles::build(size_t first, size_t end) {
         Box x = extent(a), y = extent(b);
         return x.lo[axis] + x.hi[axis] < y.lo[axis] + y.hi[axis];
     });
-    build(first, mid);
-    build(mid, end);
+    buildTree(tree, items, extent, first, mid);
+    buildTree(tree, items, extent, mid, end);
     tree[id].count = 0;
     tree[id].end = tree.size();
+}
+} // namespace
+Obstacles::Obstacles(const Scene &s) : items(s.items), unavailable(s.unavailable) {
+    if (!items.empty()) {
+        buildTree(tree, items, extent, 0, items.size());
+        coverage = tree.front().bounds;
+    }
+    for (auto gap : unavailable)
+        coverage = coverage ? unite(*coverage, gap) : gap;
+}
+
+size_t Obstacles::storageBytes() const {
+    return tree.capacity() * sizeof(Node) + items.capacity() * sizeof(Item) +
+           unavailable.capacity() * sizeof(Box);
+}
+std::optional<size_t> Obstacles::candidates(Box b) const {
+    if (!std::isfinite(length(b.lo) + length(b.hi)) || b.lo.x > b.hi.x || b.lo.y > b.hi.y || b.lo.z > b.hi.z)
+        throw std::invalid_argument("invalid query bounds");
+    auto touches = [&](Box a) {
+        return a.lo.x <= b.hi.x && a.hi.x >= b.lo.x && a.lo.y <= b.hi.y && a.hi.y >= b.lo.y &&
+               a.lo.z <= b.hi.z && a.hi.z >= b.lo.z;
+    };
+    if (std::any_of(unavailable.begin(), unavailable.end(), touches))
+        return {};
+    size_t n = 0;
+    for (size_t i = 0; i < tree.size();) {
+        auto &node = tree[i++];
+        if (!touches(node.bounds)) {
+            i = node.end;
+            continue;
+        }
+        for (size_t j = node.begin; j < node.begin + node.count; j++)
+            n += touches(items[j].bounds());
+    }
+    return n;
 }
 std::optional<double> Obstacles::distance(Vec o, Vec d, double reach) const {
     double norm = length(d);
@@ -182,8 +210,57 @@ void ObstacleField::place(std::shared_ptr<const Obstacles> index, const Rigid &p
     if (!index)
         return;
     auto b = index->bounds();
-    if (b)
+    if (b) {
         instances.push_back({std::move(index), pose, id, pose.bounds(*b)});
+        tree.clear();
+        lookup.clear();
+    }
+}
+void ObstacleField::indexPlacements() {
+    if (instances.empty() || !tree.empty())
+        return;
+    // Sorting the placements is harmless even if tree allocation fails.
+    decltype(tree) staged;
+    buildTree(staged, instances, [](const Placement &p) { return p.worldBounds; }, 0, instances.size());
+    tree.swap(staged);
+}
+void ObstacleField::prepareMotion() {
+    indexPlacements();
+    decltype(lookup) next;
+    next.reserve(instances.size());
+    for (size_t i = 0; i < instances.size(); i++)
+        next.emplace_back(instances[i].id, i);
+    std::sort(next.begin(), next.end());
+    for (size_t i = 1; i < next.size(); i++)
+        if (next[i].first == next[i - 1].first)
+            throw std::invalid_argument("ambiguous placement");
+    lookup.swap(next);
+}
+void ObstacleField::refit(size_t i, size_t changed) {
+    auto &node = tree[i];
+    if (node.count) {
+        node.bounds = instances[node.begin].worldBounds;
+        for (size_t j = 1; j < node.count; j++)
+            node.bounds = unite(node.bounds, instances[node.begin + j].worldBounds);
+        return;
+    }
+    size_t left = i + 1, right = tree[left].end;
+    refit(changed < tree[right].begin ? left : right, changed);
+    node.bounds = unite(tree[left].bounds, tree[right].bounds);
+}
+void ObstacleField::relocate(DomainId id, const Rigid &pose) {
+    auto found = std::lower_bound(lookup.begin(), lookup.end(), std::pair{id, size_t{}});
+    if (found == lookup.end() || found->first != id)
+        throw std::invalid_argument("unknown or unprepared placement");
+    auto &p = instances[found->second];
+    auto bounds = pose.bounds(*p.index->bounds());
+    p.pose = pose;
+    p.worldBounds = bounds;
+    refit(0, found->second);
+}
+size_t ObstacleField::storageBytes() const {
+    return instances.capacity() * sizeof(Placement) + tree.capacity() * sizeof(Obstacles::Node) +
+           lookup.capacity() * sizeof(lookup[0]);
 }
 Result ObstacleField::first(Vec o, Vec d, double reach, Vec translation) const {
     double norm = length(d);
@@ -192,12 +269,26 @@ Result ObstacleField::first(Vec o, Vec d, double reach, Vec translation) const {
     d = {d.x / norm, d.y / norm, d.z / norm};
     double missing = inf;
     Result result;
-    for (auto &[index, pose, id, bounds] : instances) {
+    auto probe = [&](const Placement &p) {
+        auto &[index, pose, id, bounds] = p;
         if (!crosses(bounds, o + translation, d, reach))
-            continue;
+            return;
         Vec local = pose.localDirection(o + (translation - pose.origin));
         index->probe(local, pose.localDirection(d), reach, result.closestKnown, missing, id);
-    }
+    };
+    if (tree.empty()) {
+        for (auto &p : instances)
+            probe(p);
+    } else
+        for (size_t i = 0; i < tree.size();) {
+            auto &node = tree[i++];
+            if (!crosses(node.bounds, o + translation, d, reach)) {
+                i = node.end;
+                continue;
+            }
+            for (size_t j = node.begin; j < node.begin + node.count; j++)
+                probe(instances[j]);
+        }
     // Unknown space behind a closer solid in another index cannot change the result.
     result.complete = missing > reach;
     return result;
