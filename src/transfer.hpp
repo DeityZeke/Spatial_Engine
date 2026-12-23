@@ -71,4 +71,12 @@ class MaterialAssembly {
     void refine(DomainId id, Box local, double spacing);
     double compact(DomainId id, double tolerance = 0) { return select(id).compact(tolerance); }
 };
+using SolidOwner = std::shared_ptr<const MaterialAssembly>;
+struct ContactStep {
+    size_t links{};
+    double conducted{}, supplied{}, exported{}; // J, absolute edge throughput and external totals
+};
+// One uniform translated box per owner. Reject invalid or unstable groups atomically.
+ContactStep advanceContacts(std::span<SolidOwner>, std::span<const double> watts, double seconds,
+                            double bathWattsPerK = 0, double bathDegrees = 0);
 } // namespace spatial

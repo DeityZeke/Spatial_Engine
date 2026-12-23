@@ -8,6 +8,7 @@
 #include "preview.hpp"
 #include "profiler.hpp"
 #include <chrono>
+#include <bit>
 #include <filesystem>
 #include <fstream>
 #include <cstdio>
@@ -20,7 +21,17 @@ using preview::Vulkan;
 constexpr int width = Vulkan::width, height = Vulkan::height;
 namespace {
 struct Game {
-    explicit Game(Style provider) : style(provider) {}
+    explicit Game(Style provider) : style(provider) {
+        world.stove.emplace();
+        resetContacts();
+    }
+    void resetContacts() {
+        world.contact = {};
+        world.contact.links = 4;
+        for (int s = 0; s < 3; ++s)
+            if (world.stove->top(s) >= 0)
+                --world.contact.links;
+    }
     Style style;
     Profiler profile;
     bool building{}, stagedUpload{};
@@ -44,15 +55,75 @@ struct Game {
             until = 0;
         }
     }
-    void publish(Workshop next) {
+    void publish(Workshop next, std::optional<Hearth> stove = {}) {
         World proposal = world;
         proposal.workshop = std::move(next);
-        auto view = build(style, proposal);
-        frame = std::move(view);
+        if (stove)
+            proposal.stove = std::move(stove);
+        if (!frame.fixedItems || dirty)
+            frame = build(style, proposal);
+        else
+            refreshConstruction(frame, style, proposal);
         world.workshop = std::move(proposal.workshop);
-        waterLevel = int(world.water * 4000);
-        dirty = false;
+        world.stove = std::move(proposal.stove);
+        if (stove)
+            resetContacts();
         stagedUpload = true;
+    }
+    Walker closeup{{0, 1.02, 2.81}, 0, -.66};
+    bool tending{};
+    int lifting = -1;
+    void stack(int s) {
+        until = 0;
+        if (lifting < 0) {
+            if (world.stove->top(s) >= 0)
+                lifting = s;
+            else {
+                notice = "Choose a stack with a piece";
+                until = GetTickCount64() + 1300;
+            }
+            return;
+        }
+        if (s != lifting) {
+            auto start = Profiler::Clock::now();
+            auto next = *world.stove;
+            next.move(lifting, s);
+            publish(world.workshop, std::move(next));
+            profile.pending.edit += Profiler::elapsed(start);
+        }
+        lifting = -1;
+    }
+    // Four constant local extents and eight (origin, prototype + tint) records.
+    std::array<float, 48> placements{};
+    void instances(Vulkan &renderer, bool full) {
+        auto next = placements;
+        auto extent = [&](int kind, Box b) {
+            auto v = b.hi - b.lo;
+            for (int k = 0; k < 3; ++k)
+                next[4 * kind + k] = float(v[k]);
+        };
+        auto put = [&](int id, Vec origin, unsigned kind, unsigned color) {
+            int start = 16 + id * 4;
+            for (int k = 0; k < 3; ++k)
+                next[start + k] = float(origin[k]);
+            next[start + 3] = std::bit_cast<float>(color | (kind << 28));
+        };
+        extent(0, Workshop::bounds(0));
+        extent(1, Workshop::bounds(8));
+        extent(2, world.stove->bounds(0));
+        extent(3, world.stove->bounds(Hearth::plate));
+        std::vector<unsigned> changed;
+        for (int i = 0; i < 4; ++i) {
+            int s = world.workshop.slot(i);
+            put(i, Workshop::bounds(s).lo, s >= 8 ? 1 : 0, Workshop::wood[i]);
+            put(i + 4, world.stove->bounds(i).lo, i == Hearth::plate ? 3 : 2, Hearth::colors[i]);
+        }
+        for (unsigned j = 16; j < 48; j += 4)
+            if (std::memcmp(&placements[j], &next[j], 16))
+                for (unsigned k = 0; k < 4; ++k)
+                    changed.push_back(j + k);
+        profile.pending.placement += renderer.uploadSamples(next, changed, full);
+        placements = next;
     }
     void construct(bool section) {
         auto start = Profiler::Clock::now();
@@ -82,7 +153,18 @@ struct Game {
             auto dir = overrideDir ? std::filesystem::path(overrideDir)
                                    : std::filesystem::path(local) / "SpatialEngine" / "Saves";
             auto file = dir / (style == Style::grid ? "microvoxel.spmt" : "traditional_3d.spmt");
-            if (!lab) {
+            if (tending) {
+                file = dir / (style == Style::grid ? "microvoxel.hearth" : "traditional_3d.hearth");
+                if (load) {
+                    publish(world.workshop, Hearth::decode(save::read(file)));
+                    lifting = -1;
+                    notice = "Hearth restored";
+                } else {
+                    std::filesystem::create_directories(dir);
+                    save::publish(file, world.stove->encode());
+                    notice = "Hearth saved";
+                }
+            } else if (!lab) {
                 file = dir / (style == Style::grid ? "microvoxel.bay" : "traditional_3d.bay");
                 if (load) {
                     publish(Workshop::decode(save::read(file), player.eye));
@@ -126,7 +208,7 @@ struct Game {
     size_t fixedBytes{}, partBytes{}, partUploads{};
     double fixedMs{}, partMs{};
     void overlook() { observer = Walker{{7.4, 5.15, -8.25}, -1.045, -.075}; }
-    Walker &camera() { return lab ? lab->orbit : ridge ? observer : player; }
+    Walker &camera() { return lab ? lab->orbit : ridge ? observer : tending ? closeup : player; }
     HDC completedFrame{};
     bool dirty = true, show = true, dragging = false, paused = false, capture = false;
     bool keys[256]{};
@@ -152,6 +234,22 @@ struct Game {
             return;
         }
         if (!lab && !ridge) {
+            if (k == 'M') {
+                tending = !tending;
+                building = false;
+                lifting = -1;
+                show = true;
+                until = 0;
+                return;
+            }
+            if (tending) {
+                if (k >= '1' && k <= '3') {
+                    stack(k - '1');
+                    return;
+                }
+                if (k != VK_F5 && k != VK_F9 && k != VK_F12 && k != 'H' && k != 'P' && k != 'F' && k != 'C')
+                    return;
+            }
             if (k == 'Q') {
                 building = !building;
                 if (building) {
@@ -521,14 +619,17 @@ struct Game {
             return;
         }
         int level = int(world.water * 4000);
-        if (dirty || stagedUpload || level != waterLevel) {
-            if (dirty || level != waterLevel)
-                frame = build(style, world);
-            profile.pending.upload += renderer.upload(frame.geometry);
-            stagedUpload = false;
+        if (dirty || level != waterLevel) {
+            frame = build(style, world);
+            Scene fixed;
+            fixed.items.assign(frame.geometry.items.begin(), frame.geometry.items.begin() + frame.fixedItems);
+            profile.pending.upload += renderer.upload(fixed);
+            instances(renderer, true);
             dirty = false;
             waterLevel = level;
-        }
+        } else if (stagedUpload)
+            instances(renderer, false);
+        stagedUpload = false;
     }
     void tick() {
         if (array) {
@@ -551,12 +652,15 @@ struct Game {
                 ridge->tick(profile.active ? &profile.pending.air : nullptr);
             return;
         }
-        player.yaw += (keys[VK_RIGHT] - keys[VK_LEFT]) * World::step * 1.6;
-        player.pitch =
-            std::clamp(player.pitch + (keys[VK_UP] - keys[VK_DOWN]) * World::step * 1.2, -1.48, 1.48);
-        player.walk(frame, keys['W'] - keys['S'], keys['D'] - keys['A'], World::step * breathing.pace());
+        if (!tending) {
+            player.yaw += (keys[VK_RIGHT] - keys[VK_LEFT]) * World::step * 1.6;
+            player.pitch =
+                std::clamp(player.pitch + (keys[VK_UP] - keys[VK_DOWN]) * World::step * 1.2, -1.48, 1.48);
+            player.walk(frame, keys['W'] - keys['S'], keys['D'] - keys['A'], World::step * breathing.pace());
+        }
         if (!paused) {
             world.tick(frame.air, World::step, profile.active ? &profile.pending.air : nullptr);
+            profile.pending.conduction += world.contact.conducted;
             auto mouth = player.breathPoint();
             breathing.tick(world.concentration(mouth), world.oxygenAt(mouth), World::step);
         }
@@ -621,7 +725,7 @@ LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
         SetCapture(win);
         return 0;
     case WM_MOUSEMOVE:
-        if (game->dragging && !game->array) {
+        if (game->dragging && !game->array && !game->tending) {
             POINT p{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
             auto &camera = game->camera();
             camera.yaw += (p.x - game->last.x) * .004;
@@ -840,6 +944,48 @@ struct Display {
               a.paused ? "Resume" : "Pause");
         label(18, 542, mint, "%s", "A   Return to thermal lab      Esc   Exit");
     }
+    void drawHearth(Game &g) {
+        auto &stove = *g.world.stove;
+        constexpr auto mint = RGB(116, 245, 203), gold = RGB(255, 203, 118), white = RGB(248, 244, 229);
+        char line[176];
+        double watts = stove.receiver() < 0 ? 0 : stove.power * g.world.firePower();
+        std::snprintf(line, sizeof(line), "HEARTH   /   %s    |    Fire  %.0f%%     Pad  %.0f W     Flue  %s",
+                      g.paused ? "Paused" : "Live", 100 * g.world.firePower(), watts,
+                      g.world.damper ? "open" : "closed");
+        caption(14, 14, line, gold);
+        std::snprintf(line, sizeof(line),
+                      "Stone A  %.2f C     B  %.2f C     C  %.2f C     |     Copper  %.2f C",
+                      stove.temperature(0), stove.temperature(1), stove.temperature(2), stove.temperature(3));
+        caption(14, 46, line, white);
+        const char *names[]{"Stone A", "Stone B", "Stone C", "Copper"};
+        int contacts = int(g.world.contact.links);
+        for (int s = 0; s < 3; ++s) {
+            int i = stove.top(s);
+            std::snprintf(line, sizeof(line), "%d    %s", s + 1,
+                          i >= 0   ? names[i]
+                          : s == 1 ? "Heat pad"
+                                   : "Rest");
+            caption(448 + (s - 1) * 216, 404, line, s == g.lifting ? gold : mint, 128);
+        }
+        std::snprintf(line, sizeof(line), "%d contact%s    /    %.2f W between pieces last step", contacts,
+                      contacts == 1 ? "" : "s", g.world.contact.conducted / World::step);
+        caption(14, 78, line, mint);
+        if (g.lifting >= 0)
+            std::snprintf(line, sizeof(line), "%s selected    /    1 - 3   Place on stack      %d   Cancel",
+                          names[stove.top(g.lifting)], g.lifting + 1);
+        else
+            std::snprintf(line, sizeof(line), "1 - 3   Pick top piece    /    %s",
+                          stove.receiver() < 0 ? "Place a piece on 2 to draw heat from the fire"
+                          : !g.world.burning   ? "F   Light the fire to heat the centre stack"
+                          : stove.top(1) == stove.receiver()
+                              ? "Stack another piece on 2 to conduct heat"
+                              : "Move the top piece away and watch its temperature");
+        caption(14, 502, line, gold);
+        caption(14, 536,
+                "M   Return      F   Fire      C   Flue      P   Pause      F5   Save hearth      F9   Load  "
+                "    F3   Stats      H   Hide",
+                white);
+    }
     void drawBuild(Game &g, const Draft &rates) {
         auto &kit = g.world.workshop;
         auto from = kit.slot(g.selected), to = g.destination;
@@ -916,7 +1062,7 @@ struct Display {
         auto &s = p.last();
         constexpr auto cyan = RGB(115, 236, 211), white = RGB(240, 243, 239), grey = RGB(185, 209, 222);
         constexpr double mib = 1024 * 1024;
-        int y = 146;
+        int y = s.mode == "hearth" ? 110 : 146;
         auto row = [&](COLORREF color, const char *fmt, auto... args) {
             char line[136];
             std::snprintf(line, sizeof(line), fmt, args...);
@@ -931,7 +1077,10 @@ struct Display {
         if (s.mode == "clearing" || s.mode == "ridge")
             row(grey, "Flow  %.1f us    Smoke  %.1f us", s.air.airflowMs * 1000,
                 (s.air.collectMs + s.air.driftMs) * 1000);
-        row(white, "Last publish   %.2f ms    %.1f KiB", p.lastPublication, p.lastBytes / 1024.);
+        if (p.lastBytes < 1024)
+            row(white, "Last publish   %.2f ms    %zu B", p.lastPublication, p.lastBytes);
+        else
+            row(white, "Last publish   %.2f ms    %.1f KiB", p.lastPublication, p.lastBytes / 1024.);
         row(grey, "Items   %zu     Pick queries   %u", s.geometry, s.queries);
         row(white, "RAM   %.1f MiB     Private   %.1f MiB", s.working / mib, s.committed / mib);
         row(white, "Tracked   %.2f MiB    Vulkan   %.1f MiB", s.tracked / mib, s.gpu / mib);
@@ -1050,6 +1199,8 @@ struct Display {
                                           float(i) * .38197f};
             }
         }
+        if (!g.ridge)
+            camera.highlight = 6;
         auto pixels = renderer.draw(camera, clouds, std::span(streams).first(streamCount), hill.x);
         GdiFlush();
         std::memcpy(data, pixels.data(), pixels.size_bytes());
@@ -1107,6 +1258,8 @@ struct Display {
                           "View    H  Hide    Esc  Exit",
                           r.shifted ? "-3 m" : "0 m", r.turned ? "30 deg" : "0 deg");
             caption(14, 536, line, mint);
+        } else if (g.show && g.tending) {
+            drawHearth(g);
         } else if (g.show && g.building && !g.ridge) {
             drawBuild(g, rates);
         } else if (g.show) {
@@ -1174,7 +1327,7 @@ struct Display {
                 bright);
             caption(14, 536,
                     "[] Window  X Boards  R Rain  G Wind  B Reverse  I Trails  N Night  P Pause  "
-                    "Q Build  J Heat  K Ridge  F3 Stats  H Hide",
+                    "Q Build  M Hearth  J Lab  K Ridge  F3 Stats  H Hide",
                     mint);
             const char *actions[] = {
                 "",
@@ -1348,10 +1501,38 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
         SendMessage(display.win, WM_KEYUP, k, 0);
     };
     view("arrival");
+    auto initial = g.world;
+    key('M');
+    view("hearth-start");
+    key('1');
+    auto bytes = g.profile.pending.placement, fixed = g.profile.pending.upload;
+    key('2');
+    check(g.profile.pending.placement == bytes + 16 && g.profile.pending.upload == fixed,
+          "stone republished scenery");
+    key('3');
+    key('2');
+    key('F', 1800);
+    auto &stove = *g.world.stove;
+    check(stove.temperature(3) > 12.1 && stove.temperature(2) > stove.temperature(3), "plate stayed cold");
+    view("hearth-heat");
+    key('2');
+    key('3', 60);
+    check(stove.temperature(3) > 12 && g.world.contact.conducted == 0, "hot plate did not separate");
+    view("hearth-rest");
+    key('3');
+    key('2', 60);
+    check(g.world.contact.conducted > 0, "contact not restored");
+    key('M');
+    g.world = initial;
+    g.dirty = true;
     key('Q');
     key('3');
     view("bay-preview");
+    bytes = g.profile.pending.placement;
+    fixed = g.profile.pending.upload;
     key('E');
+    check(g.profile.pending.placement == bytes + 16 && g.profile.pending.upload == fixed,
+          "board republished scenery");
     check(g.world.workshop.slot(2) == 6 && g.frame.air.count == 1, "board not transferred");
     view("bay-open");
     key('3');
@@ -1780,7 +1961,11 @@ int play(Style style, int argc, char **argv) {
             auto now = Clock::now();
             credit += std::chrono::duration<double>(now - last).count();
             last = now;
-            sample.mode = g.array ? "array" : g.lab ? "lab" : g.ridge ? "ridge" : "clearing";
+            sample.mode = g.array     ? "array"
+                          : g.lab     ? "lab"
+                          : g.ridge   ? "ridge"
+                          : g.tending ? "hearth"
+                                      : "clearing";
             sample.targetHz = g.lab && !g.array ? 20 : 60;
             while (credit >= World::step) {
                 ++sample.steps;
@@ -1802,6 +1987,8 @@ int play(Style style, int argc, char **argv) {
                 sample.draw = Profiler::elapsed(drawing);
                 sample.interval = std::chrono::duration<double, std::milli>(done - presented).count();
                 sample.gpu = renderer.allocatedBytes();
+                if (!g.lab && !g.ridge)
+                    sample.links = g.world.contact.links;
                 if (g.array) {
                     sample.tracked = g.array->samples.capacity() * sizeof(float);
                 } else if (g.lab) {

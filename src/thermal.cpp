@@ -49,9 +49,10 @@ void subdivide(Cells &cells, Box focus, double spacing, std::optional<Box> &chan
         return std::pair{left, right};
     });
 }
+} // namespace
 // Shared face area times reciprocal series resistance per unit area.
 // Every coarse/fine patch participates once, with opposite signs.
-double conductance(Box a, Box b, double k1, double k2) {
+double faceConductance(Box a, Box b, double k1, double k2) {
     if (k1 == 0 || k2 == 0)
         return 0;
     for (int axis = 0; axis < 3; axis++) {
@@ -65,7 +66,6 @@ double conductance(Box a, Box b, double k1, double k2) {
     }
     return 0;
 }
-} // namespace
 Heat ThermalBody::initialHeat(const ThermalMaterial &m, size_t i, double reference) {
     require(valid(m.support) && m.density > 0 && m.specificHeat > 0 && m.conductivity >= 0 &&
             m.initial >= -273.15 && std::isfinite(m.conductivity + std::abs(m.initial)));
@@ -183,8 +183,8 @@ void ThermalBody::advance(Heating h, ThermalWork *work) {
         balance.exported += loss;
         for (size_t j = 0; j < i; j++) {
             auto &b = next[j];
-            double g = conductance(a.support, b.support, (*materials)[a.value.material].conductivity,
-                                   (*materials)[b.value.material].conductivity);
+            double g = faceConductance(a.support, b.support, (*materials)[a.value.material].conductivity,
+                                       (*materials)[b.value.material].conductivity);
             if (g == 0)
                 continue;
             double q = h.seconds * g * (degrees(b.value) - t);

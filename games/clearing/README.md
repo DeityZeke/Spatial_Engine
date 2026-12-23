@@ -4,6 +4,21 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 ![Woodland clearing with the cabin open and fireplace lit](clearing.png)
 
+## Stack the hearth
+
+![A copper plate on Stone C above the centre heat pad](hearth.png)
+
+Press **M** in the clearing to look closely at the fireplace. This camera works from anywhere. Your character stays where you left them and continues breathing there. The same pieces remain visible and continue exchanging heat when you return to walking with **M**.
+
+1. Press **1** to select the top stone on the left. Press **2** to move it to the centre pad. Picking the same stack twice cancels.
+2. Press **3** then **2** to put the copper plate on that stone. Light the fire with **F**. Watch the stone warm first. After about 30 seconds try **2** then **3**. The copper keeps its heat while conduction across the gap stops.
+3. Put the plate back with **3** then **2**, or try copper on the bottom. **P** pauses time while you rearrange the stacks. **C** controls the flue. **H** hides the readout.
+4. In this view **F5** saves all four pieces and **F9** restores their poses, thermal state and energy budgets. Each game has its own `.hearth` file alongside the board and lab saves. Fire, player, weather and room conditions stay live and are outside the save.
+
+The [hearth](hearth.cpp) has three snap locations. Only a piece resting directly on the centre pad draws heat. It receives up to 6 kW of the 21 kW fire, scaled by the same oxygen response. The remaining power heats the cabin. The [contact solver](../../src/README.md#contact-between-material-owners) measures adjoining material faces each tick. The readout sums absolute power across those contacts. Two pieces can touch at equal temperatures and exchange zero watts.
+
+Each piece has one uniform temperature. Each loses heat to a prescribed 12 °C bath at 14 W/K. This is a separate sink. Returning this heat to room air, modelling the masonry and consuming fuel remain open. The plate finish indicates its material. Use the temperature readings to tell whether it is hot.
+
 ## Build with the cabin boards
 
 ![A selected plank at the cabin, the side fence preview and the live profiler](board-preview.png)
@@ -26,7 +41,7 @@ Press **F3** in either game, including the ridge, lab and heat array. **F2** mov
 
 - FPS and frame times use wall intervals between completed draws including pacing. Percentiles and maximum use up to 120 recent frames in the same view, refreshed every 12 frames or on a view change. Update Hz counts physical advances. Pause stops those advances while the 60 Hz input loop continues. The thermal lab advances every third step at 20 Hz.
 - Debt reports the extra whole steps serviced this frame in milliseconds. Carry is the fraction saved for the next step. Sim includes input movement and fixed updates. Draw includes host preparation, Vulkan dispatch, queue wait, readback and presentation. Separate GPU timestamps are unavailable.
-- Flow and smoke timings cover the latest frame's atmosphere steps. Smoke includes collection and drift. Pick counts cover host targeting and slot selection. Last publish shows the most recent scene update with a geometry upload. A board edit stages the CPU scene in the input handler, recorded separately as `edit_ms`. The array updates a separate field buffer.
+- Flow and smoke timings cover the latest frame's atmosphere steps. Smoke includes collection and drift. Pick counts cover host targeting and slot selection. Last publish sums geometry and construction buffer writes. CSV separates `geometry_upload_B` from `placement_B` (including shared extents on initial upload). `edit_ms` covers CPU placement work in the input handler. `contact_links` counts current hearth interfaces and `conducted_J` sums absolute inter-piece transfer over the frame's steps. The heat array updates a separate field buffer.
 - RAM is the process working set. Private is private committed memory. Tracked covers selected scene arrays and the main obstacle index, lab material and scene storage, or the heat sample array. Vulkan counts four mapped buffer allocations, which may use shared memory. These counters overlap. Allocator-wide tracking and physical VRAM residency remain open.
 
 See the [checks and sample exports](../../tests/README.md#construction-and-live-profiling).
@@ -247,8 +262,8 @@ The [clearing](clearing.cpp) configures the [environment module](../../src/READM
 
 Balanced air volume can carry different amounts of smoke and oxygen in and out. At full power, 0.24 m³/s outward flue flow captures all new hearth smoke. Required flow scales with power. Weaker draft lets the balance spill into the upper layer. Smoke already in the room still needs ventilation. The walking scene has one cabin. The ridge trial and a separate [headless comparison](../../tests/README.md#smoke-re-entry) connect two cabins outdoors. Exterior oxygen stays at 20.9% even inside smoke parcels. Finite fuel, player oxygen consumption, local eddies, breathing injury, fire spread, tree shelter and downstream water flow remain open.
 
-Rain is a prescribed external supply at 1 mm/s for demonstration. A 0.125 m² collector receives 0.125 L/s and fills its 12 L capacity in 96 simulation seconds. Overflow accumulates separately. The water surface is a visual fill indicator. Construction and thermal lab saves use separate slots. Multiplayer and editable terrain remain open.
+Rain is a prescribed external supply at 1 mm/s for demonstration. A 0.125 m² collector receives 0.125 L/s and fills its 12 L capacity in 96 simulation seconds. Overflow accumulates separately. The water surface is a visual fill indicator. Boards, hearth and thermal lab saves use separate slots. Multiplayer and editable terrain remain open.
 
-The [Vulkan compute renderer](../../src/preview.cpp) traces a temporary hierarchy over the display geometry into a 1024 × 576 buffer. Windows combines the readback and HUD into a retained frame. On resize, the paint handler scales that frame to fit and clears only the surrounding bars. The lighting and collision proxies are local to this demonstration. Device readback, full rebuilds when visible state changes and the fixed view size are experimental choices. The presentation shader does not decide gameplay hits.
+The [Vulkan compute renderer](../../src/preview.cpp) traces a temporary hierarchy over the display geometry into a 1024 × 576 buffer. Windows combines the readback and HUD into a retained frame. On resize, the paint handler scales that frame to fit and clears only the surrounding bars. The lighting and collision proxies are local to this demonstration. The clearing uses a separate placement buffer for boards and hearth pieces. Other scene changes such as an opening door or rising bucket water still rebuild the fixed hierarchy. Device readback and the fixed view size remain experimental choices. The presentation shader does not decide gameplay hits.
 
 See [test instructions](../../tests/README.md) for scripted playthroughs and [build instructions](../../README.md#build-and-play) for a clean checkout.

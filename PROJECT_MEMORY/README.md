@@ -2,6 +2,15 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-23 · Movable hearth and placement updates
+
+- **Play in either clearing.** [M](../games/clearing/README.md#stack-the-hearth) switches cameras. Try 1 → 2, 3 → 2, F. Wait 30 seconds, use 2 → 3 to take copper off the stone, then 3 → 2 to restore contact. Three snap stacks. The player stays at the walking position. F5/F9 in M persist the four material owners separately from the .bay boards and .spmt lab. Room and fire remain transient.
+- **Physical scope.** [advanceContacts](../src/README.md#contact-between-material-owners) uses the old state of each independently owned uniform translated box. Exact coincident faces, positive overlap, all pairs. Reuse the thermal ledger and journal. The centre pad redirects up to 6 of 21 kW from the same oxygen-limited fire. A fixed 12 °C bath receives cooling losses, with no feedback to room air. The existing configured flue, local source and supports remain authored.
+- **Placement path.** The clearing keeps the static obstacle page and replaces changed construction pages. Board edits rescan the wall channels. Hearth moves avoid those scans. Vulkan binding 3 holds four rectangular prototypes and eight 16 B placements in clearing mode. Restore this buffer when returning from the lab or array. Fire, door and bucket changes can still trigger full rebuilds. Keep the shared geometry independent of material identity.
+- **Evidence.** [Checks and profiler exports](../tests/README.md#movable-hearth) include 16 B per isolated board or stone move, compared with 2.21 and 2.89 MB in the previous traces. Standalone 9/9, CPU 10/10, Vulkan 10/10, both tours and both Play.cmd hosts exercised through restart. Updated [status](../docs/Implementation_Status.md). Master v0.3 unchanged.
+- **Research.** The supplied [Field Lab v0.13](../docs/research/README.md#microvoxel-field-lab-v013) remains under docs/research. Both wall payloads decoded identically. Use the wall as a future detailed asset benchmark. No runtime dependency.
+- **Suggested next milestone.** Return cooling heat to the actual cabin layers and add a finite fuel supply. Let the fire burn down, watch warm masonry keep heating the room and try moving a hot plate. Check energy through ventilation and fuel exhaustion. Preserve the [smoke experiments](Emergent_Play.md). Geometry-derived flues and the light field remain later candidates.
+
 ## 2026-12-23 · Playable construction and live profiling
 
 - **Demonstrated in both clearings.** [Q build mode](../games/clearing/README.md#build-with-the-cabin-boards) moves four existing oak boards between the front wall, fence and perpendicular side fence. Keys 1–4 or Space select, Tab changes span, brackets change row, E places and X moves the set. F5/F9 save and reload four independently identified material checkpoints in a per-game .bay slot. Lab .spmt files are separate. No world, weather or player save yet.

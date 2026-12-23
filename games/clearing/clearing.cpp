@@ -94,6 +94,8 @@ Environment World::settings(const Openings &air) const {
                     {hearthModel, burning, 1., false, .30, Outlet::chimney, .24, .16},
                     {},
                     air.obstacles};
+    if (stove && stove->receiver() >= 0)
+        env.source.model.watts -= Hearth::power;
     auto shaft = air.shaft;
     shaft.bottom = .25;
     shaft.top = 1.3;
@@ -126,12 +128,24 @@ void World::tick(const Openings &air, double dt, AtmosphereWork *work) {
 void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *work) {
     std::vector<Region> regions;
     std::vector<Capture> buckets;
+    std::vector<std::pair<Hearth, ContactStep>> pending;
     for (auto &[w, air, offset] : sites) {
+        if (w.stove) {
+            auto &entry = pending.emplace_back(*w.stove, ContactStep{});
+            entry.second = entry.first.step(w.firePower(), dt);
+        }
         regions.push_back({w.airState, w.settings(air), offset});
         buckets.push_back(rain(w.water, w.capacity, .125, w.raining ? .001 : 0, dt));
     }
     advanceAtmospheres(regions, dt, {}, work);
+    size_t index = 0;
     for (size_t i = 0; i < sites.size(); i++) {
+        auto &world = sites[i].world;
+        if (world.stove) {
+            auto &next = pending[index++];
+            world.stove = std::move(next.first);
+            world.contact = next.second;
+        }
         sites[i].world.water = buckets[i].stored;
         sites[i].world.spilled += buckets[i].overflow;
     }
@@ -153,7 +167,8 @@ unsigned Walker::target(const Frame &frame) const {
     auto proxy = controls.first(eye, direction, hit.closestKnown ? hit.closestKnown->metres : reach);
     if (proxy.closestKnown)
         return proxy.closestKnown->id;
-    return hit.closestKnown ? hit.closestKnown->id : 0;
+    auto id = hit.closestKnown ? hit.closestKnown->id : 0;
+    return id >= Hearth::first && id < Hearth::first + 4 ? unsigned(hearth) : id;
 }
 void Walker::walk(const Frame &f, double ahead, double strafe, double dt) {
     double pace = dt * 3.2 / std::max(1., std::hypot(ahead, strafe));

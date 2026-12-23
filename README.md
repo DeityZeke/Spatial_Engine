@@ -8,6 +8,8 @@
 
 ## Build and play
 
+Press **M** in either clearing to [stack the hearth](games/clearing/README.md#stack-the-hearth). Press **1 → 2**, then **3 → 2**, and **F**. Watch the stone heat the copper. Move the plate aside and check whether it keeps its heat.
+
 Press **Q** in either clearing to [build with the cabin boards](games/clearing/README.md#build-with-the-cabin-boards). **E** moves the selected board onto the fence. Watch the gap and airflow change. **F3** opens the [live profiler](games/clearing/README.md#live-profiler) and **F4** exports recent samples.
 
 The [immutable publication tests](tests/README.md#immutable-publication) cover small geometry edits, moving objects and readers retaining old snapshots. The thermal lab uses the shared placement updates in both games.
@@ -16,7 +18,7 @@ Press **J** in either woodland clearing to open the [thermal lab](games/clearing
 
 Press **J** then **A** for the [heat array](games/clearing/README.md#heat-array). Click to add heat, change the active population and compare selective advancement with a full sweep. The [population measurements](tests/README.md#represented-and-active-populations) cover larger headless workloads separately.
 
-Use **F5** to save and **F9** to reload after restarting. Each game has separate slots for the construction layout in the clearing and the [thermal lab](games/clearing/README.md#save-and-resume). Weather, player state and the ridge remain transient.
+Use **F5** to save and **F9** to reload after restarting. Each game has separate slots for the boards, hearth and [thermal lab](games/clearing/README.md#save-and-resume). Weather, player state and the ridge remain transient.
 
 On Windows x64 with a Vulkan-capable driver, double-click [Play.cmd](Play.cmd) for the grid cabin or [games/traditional_3d/Play.cmd](games/traditional_3d/Play.cmd) for the triangle cabin. Walk forward with W and press E at the door. Press K to compare pressure, heat, oxygen and smoke exchange between a screened porch and an uphill cabin in the [ridge trial](games/clearing/README.md#two-cabins-on-the-ridge). In that trial use M and Y to [move and turn the upper cabin](games/clearing/README.md#move-the-uphill-cabin). Press `]` to remove one board, `[` to replace it and C to [repaint the screen](games/clearing/README.md#edit-the-screen). See [the clearing guide and controls](games/clearing/README.md).
 

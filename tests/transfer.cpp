@@ -182,8 +182,49 @@ void cycles(double side) {
     s.advance(1, {.05, 30000, corner, .25});
     CHECK(near(s.budget().supplied, 123000));
 }
+void contacts() {
+    auto body = [](unsigned id, Rigid pose, double temp, double k) {
+        return std::make_shared<const MaterialAssembly>(
+            id == 1 ? SolidGeometry::grid : SolidGeometry::mesh, id, pose,
+            std::vector<ThermalMaterial>{{unit, 2, 50, k, temp}}, 0);
+    };
+    std::array<SolidOwner, 2> pair{body(1, {}, 60, 1), body(2, {{1, .5, 0}}, 30, 2)};
+    auto initial = pair;
+    std::array<double, 2> power{10, 0};
+    auto work = advanceContacts(pair, power, .25, 1, 20);
+    // Half a square metre divided by (0.5/1 + 0.5/2) gives 2/3 W/K.
+    CHECK(work.links == 1 && near(work.conducted, 5) && near(work.supplied, 2.5) &&
+          near(work.exported, 12.5));
+    CHECK(near(pair[0]->budget().stored, 6000 - 5 + 2.5 - 10));
+    CHECK(near(pair[1]->budget().stored, 3000 + 5 - 2.5));
+    CHECK(initial[0]->budget().stored == 6000 &&
+          pair[0]->solid().body.snapshot() == initial[0]->solid().body.snapshot());
+    auto reverse = initial;
+    std::swap(reverse[0], reverse[1]);
+    std::swap(power[0], power[1]);
+    advanceContacts(reverse, power, .25, 1, 20);
+    CHECK(reverse[0]->budget().stored == pair[1]->budget().stored);
+    for (auto origin : {Vec{1, 1, 0}, Vec{1, 1, 1}, Vec{1.0009765625, 0, 0}}) {
+        pair[1] = body(2, {origin}, 10, 2);
+        CHECK(advanceContacts(pair, power, 1).links == 0);
+    }
+    auto unchanged = [&](double dt) {
+        auto old = pair;
+        reject([&] { advanceContacts(pair, power, dt); });
+        CHECK(pair == old);
+    };
+    pair = initial;
+    unchanged(200);
+    pair[1] = body(2, {{.5, 0, 0}}, 10, 2);
+    unchanged(1);
+    pair[1] = body(1, {{1, 0, 0}}, 10, 2);
+    unchanged(1);
+    pair[1] = body(2, Rigid::rotation({0, 1, 0}, .1, {2, 0, 0}), 10, 2);
+    unchanged(1);
+}
 } // namespace
 int main() {
+    contacts();
     for (auto g : {SolidGeometry::grid, SolidGeometry::mesh, SolidGeometry::boxes})
         dense(g);
     rollback();

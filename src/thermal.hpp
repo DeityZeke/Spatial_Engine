@@ -2,6 +2,8 @@
 #include "property.hpp"
 
 namespace spatial {
+// Exact coincident planes, positive area overlap. Inputs must be disjoint.
+double faceConductance(Box, Box, double conductivityA, double conductivityB);
 // The caller explicitly supplies filled, disjoint material boxes in metres.
 // Never infer a filled volume from an obstacle index or mesh bounds.
 struct ThermalMaterial {

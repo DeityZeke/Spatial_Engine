@@ -2,6 +2,33 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Microvoxel Field Lab v0.13
+
+Nathan supplied [the standalone HTML prototype](Microvoxel_Field_Lab_v0.13.html) on 2026-12-23. The file on disk is v0.13, 53,065,151 bytes, SHA-256 `4E1AF552E1613B77938D219CAC52D009DE3765E9E6C27BFFA1737FF000614161`. Keep this research fixture independent of builds, games and saves. No JavaScript or asset was incorporated into the runtime. Check provenance and redistribution terms before republishing or adapting the file.
+
+### Castle wall baseline
+
+Local read-only inspection independently decoded the embedded `wallSource` and `layeredSource` payloads. For each signed chunk key, expand the raw or run-length values, including uniform MVX2 layers. Compare all 4,096 values in MVX1 with the disjoint union of the two layers. Reject missing, repeated or unmatched chunks. The two encodings agreed cell for cell.
+
+| Wall at 7.8125 mm pitch | Local result |
+|---|---|
+| Chunks and occupied cells | 1,256 chunks of 16³, 3,623,059 occupied |
+| MVX1 full | 2,331,781 bytes |
+| MVX2 layered | 3,184,744 bytes, 231,532 shell and 3,391,527 interior cells |
+| `faceCache12` metadata totals | 888 sections, 342,456 vertices, 183,528 triangles, 8,292,744 reported geometry bytes |
+| Group section keys by floor division at 16, 32, 64 and 128 cells | 888, 208, 32 and 8 distinct groups |
+
+The layered file is larger here. Its potential benefit lies in deferring interior access. Cache totals and group counts describe this asset only. GPU allocations, draw costs and speedups need separate measurements.
+
+### Experiments to carry forward
+
+The prototype can display cached faces before decoding volumes, share original geometry, track damage per instance and rebuild edited sections and neighbours. The [hearth and boards](../../games/clearing/README.md#stack-the-hearth) independently try shared rectangular geometry and separate placements with authoritative material owners.
+
+- For one, four and twelve walls, compare compact traversal, cached surfaces and hybrids. Vary storage, editing, simulation and render group sizes separately. Count decoded bytes, shared and private buffers, edits, scratch space, held snapshots and retirement waits. Time edits, ticks, upload, GPU work and full frames independently.
+- Cut across a boundary, repeat the cut, evict, restore and restart. Compare against full regeneration. Resolve physical material before destruction. Verify untouched instances, mass, energy, identity and property state. Missing display interiors cannot imply empty matter.
+- Inspect cached LOD variants and directional shadow invalidation when testing lighting. The height-based contact effect cannot establish indirect illumination. Keep emitter identity separate from repeated torch geometry.
+- Retain the suggested Finding Fortune procedural generation and binary cellular automata leads pending source identification. Compare the [binary greedy meshing reference](GPU_Rendering.md) with other surface paths under the same material, crease and edit constraints.
+
 ## What would justify each technique?
 
 [Voxel assets, surfaces and local damage](Voxel_Assets_and_Damage.md) explores visible voxel styling, slanted faces, sharp creases, adaptive pitch, surface exports, shell and interior storage, deferred detail and tree chopping.
@@ -40,7 +67,7 @@ The optional [Spatial-Engine reference at 781dfc08](https://github.com/DeityZeke
 
 ### Proposed next playable slice
 
-The [first construction slice](../../games/clearing/README.md#build-with-the-cabin-boards) now uses real material owners, an existing wall and two fence spans. Free placement, additional kits, automatic enclosures and thermal contacts remain proposals.
+The [first construction slice](../../games/clearing/README.md#build-with-the-cabin-boards) uses real material owners, an existing wall and two fence spans. The [hearth](../../games/clearing/README.md#stack-the-hearth) adds planar contacts between stackable solids. Free placement and automatic enclosures remain proposals.
 
 Use Windward's `docs/PW.0B.md`, `docs/PW.0B.1.md` and `games/Spatial.PlayableWorld/{Kit,Joinery,Building,Edits,Settlement}.cs` as interaction references. Its starting recipe uses ordinary editable parts. Nearby owners provide snap sites even for rays through an opening.
 

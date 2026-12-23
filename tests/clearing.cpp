@@ -896,7 +896,103 @@ void construction(Style style) {
         player.walk(sealed, 1, 0, World::step);
     CHECK(player.eye.z > -1.);
 }
+void hearthTest(Style style) {
+    World w;
+    w.stove.emplace();
+    auto &h = *w.stove;
+    w.burning = true;
+    auto f = build(style, w);
+    CHECK(h.receiver() == -1 && w.draft(f.air).fire.watts == World::fullWatts);
+    auto original = f.air.obstacles;
+    auto compare = [&] {
+        auto complete = build(style, w);
+        auto flat = measure(complete.geometry);
+        CHECK(f.geometry.items == complete.geometry.items && f.blockers == complete.blockers);
+        CHECK(f.air.count == flat.count && f.air.shaft.area == flat.shaft.area);
+        CHECK(w.draft(f.air).gapFlow == w.draft(flat).gapFlow);
+        for (double x : {-.5, 0., .5})
+            CHECK(f.air.obstacles->distance({x, 1, 3.62}, {0, -1, 0}, 2) ==
+                  flat.obstacles->distance({x, 1, 3.62}, {0, -1, 0}, 2));
+        for (double y : {1.42, 1.64, 1.86, 2.08})
+            CHECK(f.air.obstacles->distance({2, y, -1}, {0, 0, 1}, 2) ==
+                  flat.obstacles->distance({2, y, -1}, {0, 0, 1}, 2));
+    };
+    h.move(0, 1);
+    h.move(2, 1);
+    refreshConstruction(f, style, w);
+    CHECK(original->distance({0, 1, 3.62}, {0, -1, 0}, 2).value() == .75);
+    compare();
+    for (int i = 0; i < 4; ++i) {
+        w.workshop.move(i, 8 + i, {0, 1, -2});
+        refreshConstruction(f, style, w);
+        compare();
+    }
+    w.workshop.section({0, 1, -2});
+    refreshConstruction(f, style, w);
+    compare();
+    CHECK(h.receiver() == 2 && h.top(1) == 3);
+    auto hit = f.geometry.first({0, 1, 3.62}, {0, -1, 0}, 2);
+    CHECK(hit.closestKnown && hit.closestKnown->id == Hearth::first + 3);
+    CHECK(w.draft(f.air).fire.watts == World::fullWatts - Hearth::power);
+    auto energy = [&] {
+        double total = 0;
+        for (int i = 0; i < 4; ++i) {
+            CHECK(h.piece(i).body.budget().balanced());
+            total += h.piece(i).inventory().energy;
+        }
+        return total;
+    };
+    double expected = energy();
+    for (int i = 0; i < 1800; ++i) {
+        double input = World::fullWatts * w.firePower() - w.draft(f.air).fire.watts;
+        w.tick(f.air);
+        CHECK(std::abs(w.contact.supplied - input * World::step) < 1e-9);
+        expected += w.contact.supplied - w.contact.exported;
+    }
+    CHECK(std::abs(expected - energy()) < 1e-6 && h.temperature(3) > 13 && h.temperature(2) > 35);
+    auto hot = h;
+    auto old = h.piece(3).inventory();
+    h.move(1, 2);
+    CHECK(h.piece(3).inventory().energy == old.energy && h.piece(3).inventory().mass == old.mass);
+    CHECK(hot.top(1) == 3 && h.top(2) == 3 && h.piece(3).body.field().domain == Hearth::first + 3);
+    auto saved = h.encode();
+    auto restored = Hearth::decode(saved);
+    CHECK(restored.encode() == saved);
+    for (int i = 0; i < 120; ++i) {
+        CHECK(h.step(1, World::step).conducted == 0);
+        restored.step(1, World::step);
+    }
+    CHECK(h.temperature(3) < hot.temperature(3) && h.encode() == restored.encode());
+    h.move(2, 1);
+    CHECK(h.step(0, World::step).conducted > 0);
+    auto invalid = [](auto fn) {
+        try {
+            fn();
+        } catch (const std::exception &) {
+            return;
+        }
+        throw std::runtime_error("bad hearth accepted");
+    };
+    invalid([&] { h.move(2, 1); });
+    saved.pop_back();
+    invalid([&] { Hearth::decode(saved); });
+    auto stable = h.encode();
+    invalid([&] { w.tick(f.air, -1); });
+    CHECK(h.encode() == stable);
+    // Fail the atmosphere transaction after both thermal proposals exist.
+    std::array duplicate{Shelter{w, f.air, {}}, Shelter{w, f.air, {}}};
+    double before = w.airState.heated;
+    invalid([&] { tickShelters(duplicate); });
+    CHECK(h.encode() == stable && w.airState.heated == before);
+    w.airState.room.low.oxygenFraction = .1625;
+    double power = World::fullWatts * w.firePower();
+    CHECK(power > 0 && power < World::fullWatts);
+    w.tick(f.air);
+    CHECK(std::abs(w.airState.heated - before + w.contact.supplied - power * World::step) < 1e-8);
+}
 int main() {
+    for (auto style : {Style::grid, Style::mesh})
+        hearthTest(style);
     for (auto style : {Style::grid, Style::mesh})
         construction(style);
     {

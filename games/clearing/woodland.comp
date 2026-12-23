@@ -68,8 +68,28 @@ Hit traceLocal(vec3 o,vec3 d,float farT,bool shadow,bool aerosol,uint root){
     }
     return hit;
 }
+// Clearing mode aliases the lab buffer. All eight instances are opaque
+// rectangular solids, including in the shadow and aerosol visibility paths.
+layout(std430,binding=3) readonly buffer Construction {vec4 extents[4]; vec4 placed[8];};
+Hit traceConstruction(vec3 o,vec3 d,Hit h,bool shadow){
+    vec3 inv=1./mix(d,vec3(1e-8),lessThan(abs(d),vec3(1e-8)));
+    vec3 lo=(vec3(-.7,.24,-1.51)-o)*inv,hi=(vec3(4.5,2.2,3.82)-o)*inv;
+    if(bottom(max(lo,hi))<max(.0001,top(min(lo,hi)))||top(min(lo,hi))>=h.t)return h;
+    for(int i=0;i<8;++i){
+        vec4 p=placed[i];
+        uint tag=floatBitsToUint(p.w);
+        vec3 a=(p.xyz-o)*inv,b=(p.xyz+extents[tag>>28].xyz-o)*inv;
+        vec3 near=min(a,b);
+        float t=top(near);
+        if(t<.0001||t>=h.t||t>bottom(max(a,b)))continue;
+        h=Hit(t,-sign(d)*vec3(equal(near,vec3(t))),tag&0xfffffffu,false);
+        if(shadow)break;
+    }
+    return h;
+}
 Hit trace(vec3 o,vec3 d,float farT,bool shadow,bool aerosol){
     Hit h=traceLocal(o,d,farT,shadow,aerosol,0u);
+    if(highlight==6u && !(shadow && h.color!=0u))return traceConstruction(o,d,h,shadow);
     if(basis.z==0. || (shadow && h.color!=0u))return h;
     vec3 p=localPoint(o), v=localVector(d);
     Hit u=traceLocal(p,v,h.t,shadow,aerosol,nodes[0].end);
@@ -162,7 +182,7 @@ vec3 outsideSmoke(vec3 colour,vec3 d,float nearT,float farT,vec3 sun){
         scatter+=opacity*tint;
         depth+=opacity;
     }
-    if(highlight!=0u && depth>0.){
+    if(highlight==1u && depth>0.){
         // Diagnostic gain for tenuous outdoor smoke. Keep structure visible.
         float strength=1.-exp(-4.*sqrt(depth));
         vec3 tint=mix(vec3(.95,.31,.06),vec3(1.,.93,.62),strength);
@@ -420,7 +440,7 @@ void main(){
         pixels[xy.y*1024+xy.x]=packUnorm4x8(vec4(heatArray(ivec2(xy)).bgr,1));
         return;
     }
-    if(highlight>=2u){
+    if(highlight>=2u && highlight<=4u){
         pixels[xy.y*1024+xy.x]=packUnorm4x8(vec4(heatLab(vec2(xy)+.5).bgr,1));
         return;
     }
@@ -458,6 +478,28 @@ void main(){
             base*=.85+.26*hash(floor(texel*size));
         }
         if(mat==8u)base*=.86+.2*grain;
+        if(highlight==6u && mat==8u && n.y>.9 && abs(p.y-.25)<.001){
+            vec2 slot=abs(vec2(p.x-.5*round(p.x*2.),p.z-3.65625));
+            float edge=max(slot.x,slot.y);
+            if(abs(p.x)<.69 && edge<.173){
+                if(edge>.162)base=vec3(.22,.18,.15);
+                else if(abs(p.x)<.2){
+                    float ring=abs(length(slot)-.111);
+                    base=ring<.007||edge>.151?vec3(.97,.63,.25):vec3(.19,.165,.16);
+                }
+            }
+        }
+        if(mat==13u||mat==14u){
+            vec2 tile=abs(vec2(p.x-.5*round(p.x*2.),p.z-3.65625));
+            float edge=max(tile.x,tile.y);
+            float fleck=hash(floor(texel*128.));
+            if(mat==13u)base*=.72+.26*grain+.22*fleck;
+            else {
+                base*=.88+.1*fleck+.07*sin(510.*length(tile));
+                if(n.y>.9 && (edge>.147 || abs(edge-.135)<.002))base=vec3(1.,.78,.41);
+            }
+            if(n.y>.9 && edge>.151)base*=1.22;
+        }
         if(mat==12u){
             vec2 stone=vec2((abs(face.x)>.5?surface.z:surface.x)*1.22,surface.y*2.666667);
             stone.x+=.5*mod(floor(stone.y),2.);
@@ -474,6 +516,12 @@ void main(){
         if(lit>.5)lighting+=vec3(1,.56,.22)*light(q,n,lamp)*1.12;
         if(burn>0.)lighting+=vec3(1,.44,.14)*light(q,n,fire)*burn*(4.+.43*sin(time*17.));
         result=base*lighting;
+        if(highlight==6u && mat>=8u && mat!=9u && length(p-fire)<1.55){
+            // A soft shoulder keeps the inlay and contrasting materials legible near the flame.
+            vec3 exposed=base*(lighting+vec3(.19,.155,.13));
+            result=mix(result,exposed/(1.+.77*max(0.,top(exposed)-.55)),
+                       1.-smoothstep(1.12,1.55,length(p-fire)));
+        }
         if(mat==5u){
             float ripple=sin(p.z*35.+time*4.+sin(p.x*15.+time))*sin(p.x*11.+p.z*18.+time);
             result=mix(result,sky,.13+.23*pow(1.-abs(d.y),3.))+.20*pow(max(ripple,0.),5.);

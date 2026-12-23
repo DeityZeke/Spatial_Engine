@@ -2,12 +2,9 @@
 #include <random>
 
 namespace clearing {
-Openings measure(const Scene &scene) {
-    // The shaft is a duct. For walls, find clear rectangles across each entire
-    // panel first. Labels provide the HUD breakdown and the legacy band splits.
-    Openings air{};
-    // Only physical surfaces participate. Foliage, grass, water, flame
-    // proxies and the lantern glow are presentation in this fixture.
+namespace {
+Scene physical(const Scene &scene) {
+    // Exclude foliage, water, flame proxies and lighting from collision.
     Scene barriers;
     barriers.unavailable = scene.unavailable;
     for (auto &item : scene.items) {
@@ -16,7 +13,11 @@ Openings measure(const Scene &scene) {
             material != 9)
             barriers.items.push_back(item);
     }
-    air.obstacles = std::make_shared<Obstacles>(barriers);
+    return barriers;
+}
+Openings channels(const Scene &scene) {
+    // Measure whole panels before splitting into HUD bands.
+    Openings air{};
     auto shaft = scene.opening({{-.32, 1.24, 4.10}, {.32, 7.4, 4.71}}, 1);
     if (!shaft)
         throw std::runtime_error("incomplete chimney geometry");
@@ -69,6 +70,12 @@ Openings measure(const Scene &scene) {
     scan({{-3.18, .01, .18}, {-2.68, 2.4, 4.82}}, {-1, 0, 0});
     return air;
 }
+} // namespace
+Openings measure(const Scene &scene) {
+    auto air = channels(scene);
+    air.obstacles = std::make_shared<Obstacles>(physical(scene));
+    return air;
+}
 
 namespace {
 Box structure(Scene &s, Style style, Vec a, Vec b, unsigned color, unsigned id) {
@@ -106,6 +113,64 @@ Scene makeScreen(Style style, int missing, bool painted) {
     }
     solid({3.625, 2.25, 1.25}, {3.75, 2.3125, 3.625}, timber);
     return s;
+}
+void refreshConstruction(Frame &frame, Style style, const World &w) {
+    // Page zero is shared scenery. A slot has either one grid box or twelve
+    // triangles. The fixed prefix and the kit are stable until the next build.
+    const bool initial = !frame.air.obstacles;
+    Scene fixed, parts;
+    auto blockers = frame.blockers;
+    blockers.resize(frame.fixedBlockers);
+    std::vector<GeometryPage> edits;
+    if (initial) {
+        fixed = physical(frame.geometry);
+        edits.push_back({0, fixed.items, fixed.unavailable});
+    }
+    for (int i = 0; i < Workshop::count; ++i) {
+        int slot = w.workshop.slot(i);
+        auto b = Workshop::bounds(slot);
+        structure(parts, style, b.lo, b.hi, Workshop::wood[i], Workshop::first + i);
+        if (slot >= 4)
+            blockers.push_back(b);
+    }
+    if (w.stove)
+        for (int i = 0; i < 4; ++i) {
+            auto b = w.stove->bounds(i);
+            structure(parts, style, b.lo, b.hi, Hearth::colors[i], Hearth::first + i);
+        }
+    auto &items = frame.geometry.items;
+    size_t stride = style == Style::grid ? 1 : 12, count = w.stove ? 8 : 4;
+    if (parts.items.size() != stride * count ||
+        (!initial && items.size() != frame.fixedItems + parts.items.size()))
+        throw std::logic_error("construction kit changed without a static build");
+    bool walls = initial;
+    for (size_t i = 0; i < count; ++i) {
+        auto page = std::span(parts.items).subspan(i * stride, stride);
+        if (!initial && std::equal(page.begin(), page.end(), items.begin() + frame.fixedItems + i * stride))
+            continue;
+        edits.push_back({1 + i, page});
+        walls |= i < Workshop::count;
+    }
+    if (edits.empty())
+        return;
+    auto index = Obstacles::publish(1 + count, edits, frame.air.obstacles);
+    // Only boards can reach the authored opening channels. Retain the old
+    // scene until every fallible measurement and page build has succeeded.
+    auto air = frame.air;
+    if (initial) {
+        items.insert(items.end(), parts.items.begin(), parts.items.end());
+        air = channels(frame.geometry);
+    } else {
+        if (walls) {
+            Scene staged = frame.geometry;
+            std::copy(parts.items.begin(), parts.items.end(), staged.items.begin() + frame.fixedItems);
+            air = channels(staged);
+        }
+        std::copy(parts.items.begin(), parts.items.end(), items.begin() + frame.fixedItems);
+    }
+    air.obstacles = std::move(index);
+    frame.air = std::move(air);
+    frame.blockers = std::move(blockers);
 }
 Frame build(Style style, const World &w, Layout layout, const Scene *customScreen) {
     Frame result;
@@ -179,11 +244,12 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
         for (double y : {Workshop::bottom - .09375, Workshop::top})
             solid({Workshop::left - .125, y, -.078125}, {Workshop::right + .125, y + .09375, 0}, oak);
     }
-    for (int i = 0; i < Workshop::count; ++i) {
-        auto slot = w.workshop.slot(i);
-        auto b = Workshop::bounds(slot);
-        solid(b.lo, b.hi, Workshop::wood[i], Workshop::first + i, slot >= 4);
-    }
+    if (layout != Layout::clearing)
+        for (int i = 0; i < Workshop::count; ++i) {
+            auto slot = w.workshop.slot(i);
+            auto b = Workshop::bounds(slot);
+            solid(b.lo, b.hi, Workshop::wood[i], Workshop::first + i, slot >= 4);
+        }
     solid({-.78, 2.18, -.11}, {.78, 2.4, .25}, timber);
     double doorX = w.opened ? -1.97 : -.65;
     for (int i = 0; i < 6; i++) {
@@ -276,6 +342,9 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
     solid({-.11, 4.28, 4.71}, {.11, 4.43, 5.6}, timber);
     // Stove and flue. A decorative surround leaves the mouth open.
     solid({-.94, .07, 3.65}, {.94, .25, 4.86}, rock, hearth, true);
+    if (w.stove) {
+        solid({-.9375, .07, 3.4375}, {.9375, .25, 3.65}, 0x08575049, hearth, true);
+    }
     // Recessed mortar keeps firelight from leaking through the courses.
     for (double x : {-.86, .56})
         solid({x + .01, .25, 3.95}, {x + .29, 1.30, 4.77}, 0x373635, hearth);
@@ -445,7 +514,12 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
         double x = i % 2 ? 5.45 : 8.65, z = rand() * 24 - 10, r = rand() * .4 + .1;
         prop({x - r, -.29, z - r}, {x + r, .2 * r, z + r}, rock);
     }
-    result.air = measure(s);
+    if (layout == Layout::clearing) {
+        result.fixedItems = s.items.size();
+        result.fixedBlockers = result.blockers.size();
+        refreshConstruction(result, style, w);
+    } else
+        result.air = measure(s);
     return result;
 }
 } // namespace clearing

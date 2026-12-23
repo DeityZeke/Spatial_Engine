@@ -460,4 +460,66 @@ void MaterialAssembly::replace(DomainId id, Box cut, DomainId newId, bool joinin
     if (work)
         *work = cost;
 }
+ContactStep advanceContacts(std::span<SolidOwner> owners, std::span<const double> watts, double dt,
+                            double bathK, double bath) {
+    require(owners.size() == watts.size() && dt > 0 && bathK >= 0 && bath >= -273.15 &&
+            std::isfinite(dt + bathK + std::abs(bath)));
+    struct Site {
+        Box world;
+        double degrees, k, coupling, loss;
+    };
+    std::vector<Site> sites;
+    ContactStep result;
+    for (size_t i = 0; i < owners.size(); ++i) {
+        auto &m = owners[i];
+        require(m && m->pieces().empty() && m->definitions().size() == 1 &&
+                m->solid().body.field().regions.size() == 1 && watts[i] >= 0 && std::isfinite(watts[i]));
+        auto &b = m->solid().body;
+        auto &p = b.pose();
+        require(p.x == Rigid{}.x && p.y == Rigid{}.y && p.z == Rigid{}.z);
+        auto &r = b.field().regions.front();
+        double t = b.degrees(r.value);
+        Site a{{r.support.lo + p.origin, r.support.hi + p.origin},
+               t,
+               m->definitions()[0].conductivity,
+               bathK,
+               bathK * (t - bath)};
+        require(a.world.hi - a.world.lo == r.support.hi - r.support.lo);
+        result.supplied += dt * watts[i];
+        result.exported += dt * a.loss;
+        for (size_t j = 0; j < i; ++j) {
+            auto &other = sites[j];
+            require(owners[j]->solid().body.field().domain != b.field().domain &&
+                    !volume(intersection(a.world, other.world)));
+            double g = faceConductance(a.world, other.world, a.k, other.k);
+            if (!g)
+                continue;
+            double q = g * (t - other.degrees);
+            a.loss += q;
+            other.loss -= q;
+            a.coupling += g;
+            other.coupling += g;
+            ++result.links;
+            result.conducted += dt * std::abs(q);
+        }
+        sites.push_back(a);
+    }
+    // The old neighbours act as one equivalent bath during this explicit step.
+    // The ordinary solver checks stability and journals each changed owner.
+    std::vector<SolidOwner> next(owners.begin(), owners.end());
+    for (size_t i = 0; i < sites.size(); ++i) {
+        auto &s = sites[i];
+        auto &r = owners[i]->solid().body.field().regions.front();
+        require(dt * s.coupling <= r.value.capacity && std::isfinite(s.loss));
+        if (!watts[i] && !s.loss && !r.active)
+            continue;
+        auto copy = std::make_shared<MaterialAssembly>(*owners[i]);
+        double effective = s.coupling ? s.degrees - s.loss / s.coupling : 0;
+        copy->advance(copy->solid().body.field().domain,
+                      {dt, watts[i], r.support, 0, s.coupling / r.value.capacity, effective});
+        next[i] = std::move(copy);
+    }
+    std::move(next.begin(), next.end(), owners.begin());
+    return result;
+}
 } // namespace spatial

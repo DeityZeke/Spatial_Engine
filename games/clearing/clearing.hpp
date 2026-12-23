@@ -5,6 +5,7 @@
 #include <memory>
 #include "smoke.hpp"
 #include "workshop.hpp"
+#include "hearth.hpp"
 
 namespace clearing {
 using namespace spatial;
@@ -49,6 +50,7 @@ struct Frame {
     Scene geometry;
     std::vector<Box> blockers;
     Openings air;
+    size_t fixedItems{}, fixedBlockers{};
 };
 struct Shelter;
 struct World {
@@ -56,6 +58,8 @@ struct World {
          reversed = false, day = true;
     int windowSteps = 0;
     Workshop workshop;
+    std::optional<Hearth> stove;
+    ContactStep contact;
     bool canopy = false;
     Sash sash = Sash::sliding;
     static constexpr ThermalShell shell{180000, 250, 250};
@@ -100,6 +104,7 @@ struct Walker {
 };
 enum class Layout { clearing, valley, screen, gap, bare };
 Frame build(Style, const World &, Layout = Layout::clearing, const Scene *customScreen = nullptr);
+void refreshConstruction(Frame &, Style, const World &);
 Scene makeScreen(Style, int missing, bool painted);
 std::vector<Vent> screenVents(const Scene &);
 struct EditWork {

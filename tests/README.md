@@ -18,6 +18,27 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 
 Keep raw numerical conservation tests separate from reconciliation fault tests. There is no global ledger or automatic repair in these experiments.
 
+## Movable hearth
+
+Run `ctest --test-dir build-cpu -R "transfer|clearing" -V` and both [Vulkan tours](../games/clearing/windows.cpp). These cover parts of F-09, F-11, F-21, F-25, S-19 and S-24.
+
+- [Mixed-provider contact](transfer.cpp) uses two unit cubes, 0.5 m² overlap, 1 and 2 W/(m K) conductivity and a 30 K difference. Expect 20 W and 5 J over 250 ms. Check distinct bath and input terms, reversed order, retained readers, gap, edge, corner, duplicate ID, overlap, rotation and rejected time step.
+- [Clearing](clearing.cpp) compares a flat obstacle rebuild and refreshed pages for both hosts, including rays through the old and new hearth, a rotated fence and the wall. Check the 21 kW split, external sink and aggregate stored energy over 1,800 steps. Move hot copper, compare exact resumed states after another 120 steps, restore contact and reject an empty stack, a truncated save and an invalid step. Reject duplicate atmosphere owners after thermal preparation and check the combined power at reduced oxygen.
+- Both tours placed Stone C under copper, heated for 30 seconds and broke and restored contact. The [grid frame](../games/clearing/hearth.png) shows 36.19 °C stone, 13.32 °C copper and 455.38 W between pieces. Check the isolated board and stone edits each publish 16 B with zero static geometry writes.
+
+### Live placement measurements
+
+Windows x64 Release, RTX 4070 Ti SUPER, 2026-12-23. Start each Play.cmd with an isolated `SPATIAL_SAVE_DIR`. Press F3, Q, 3, E, 2, Tab, E, X, X. Press M, 1, 2, 3, 2, F. Wait about three seconds, press 2, 3, then 3, 2. Export with F4. Pause and save with F5 in the hearth view. Restart, pause, enter with M and load with F9. Both games restored Stone C at 17.96 °C and copper at 12.07 °C in these runs. Walk inside to inspect the same layout, then switch through the lab and array and check the placement buffer on return.
+
+| Trace | Single board edit, two events | Hearth move, four events | Mean hearth frame / simulation / draw and present |
+|---|---|---|---|
+| [Grid, 321 frames](../benchmarks/results/2026-12-23-hearth-grid.csv) | 1.62–1.71 ms | 0.014–0.028 ms | 16.95 / 0.035 / 3.60 ms |
+| [Mesh, 318 frames](../benchmarks/results/2026-12-23-hearth-mesh.csv) | 7.25–7.49 ms | 0.016–0.042 ms | 16.99 / 0.038 / 3.70 ms |
+
+Each isolated move wrote 16 B to the mapped placement buffer. Three and four changed records wrote 48 and 64 B. The earlier runs below wrote over 2 MB of geometry per move. The current clearing keeps four shared extents and eight placement records, 192 B together. The shader traces these opaque rectangular instances for visibility, smoke occlusion and shadows. The CPU retains the selected grid or triangle geometry. Static scenery and unchanged obstacle pages survive ordinary placement changes. Board moves still copy the scene for opening measurements. Fire toggles and unrelated scenery changes still cause a full publication.
+
+These are short interactive samples including captures, pacing and queue waits. The byte counts measure mapped writes. GPU time, transfer across the bus and large instance scaling remain unmeasured.
+
 ## Construction and live profiling
 
 Run `ctest --test-dir build-cpu -R clearing -V` and both [window tours](../games/clearing/windows.cpp). The [construction fixture](clearing.cpp) covers subsets of F-08, F-09, F-11, F-21, S-06, S-19 and S-24. See the [status register](../docs/Implementation_Status.md) for the remaining criteria.
