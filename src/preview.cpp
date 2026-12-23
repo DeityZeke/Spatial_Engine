@@ -156,7 +156,7 @@ struct Vulkan::Device {
         for (unsigned i = 0; i < 4; i++) {
             Storage &b = buffers[i];
             VkBufferCreateInfo buffer{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-            buffer.size = i == 3   ? sizeof(FieldCell) * 1024 + 16
+            buffer.size = i == 3   ? sizeof(FieldCell) * 2048 + 16
                           : i == 2 ? sizeof(Basis) + trailBytes + maxClouds * sizeof(Cloud)
                           : i      ? maxNodes * sizeof(Node)
                                    : width * height * 4;
@@ -295,7 +295,7 @@ size_t Vulkan::upload(const Scene &scene, const Scene *second) {
 }
 void Vulkan::uploadField(std::span<const FieldCell> cells) {
     static_assert(sizeof(FieldCell) == 32);
-    if (cells.empty() || cells.size() > 1024)
+    if (cells.empty() || cells.size() > 2048)
         throw std::length_error("preview field size");
     auto *data = static_cast<char *>(device->buffers[3].data);
     std::uint32_t count = static_cast<std::uint32_t>(cells.size());

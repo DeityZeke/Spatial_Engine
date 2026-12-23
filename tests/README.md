@@ -4,6 +4,7 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 
 | Target | Scope and controls |
 |---|---|
+| [transfer_tests](transfer.cpp) | Parts of F-14, F-21 and F-25. Verify [heated material transfer](#heated-material-transfer) against dense occupancy and force a failed join. |
 | [thermal_tests](thermal.cpp) | Parts of F-06, F-07, F-23 and S-04. Compare [independent heat storage](#independent-thermal-field) to a dense stencil, check movement and measure recovery. |
 | [foundation_tests](foundation.cpp) | F-01 to F-04, F-15, F-17, F-34 and S-11 subsets. Signed boundaries and rejections, one-cell cut from a 10 m cube, 729 small cuts against explicit cell membership, analytical heat and rain controls, and [opening](../docs/Verification_and_Benchmarking.md#shared-opening-fixture) with grid, triangle and mixed geometry. Verify hit identity, distances, a retained closed copy, negative translations and a gap before a known hit. |
 | [domain_tests](domains.cpp) | Parts of F-04, F-25 and S-01. Compare transformed mixed-geometry queries with baked triangles, retain old snapshots and measure placement separately from construction. |
@@ -45,6 +46,26 @@ The 16 m run spent 0.34 ms on source integration, 68.67 ms on transport includin
 Estimated live body storage began at 392 bytes and recovered to 9,096 bytes on each cycle including bounded journal history. Counts cover body and material data, region capacities and live journal records. Scratch counts staged region capacity and flux or grouping arrays. These estimates omit allocator overhead, reallocation peaks, transient journal copies, additional retained snapshots, geometry, GPU and process memory. Repeated counts check representation growth only. Allocator fragmentation remains unmeasured.
 
 In both [playable labs](../games/clearing/README.md#thermal-lab) the Vulkan tour checks heating, unchanged field storage during placement, cooling and return to a suspended clearing. The existing domain movement and drill/restore checks remain separate.
+
+## Heated material transfer
+
+Run `build-engine/transfer_tests.exe`. The [independent dense check](transfer.cpp) visits 16 × 8 × 8 cell centres in a rotated 2 × 1 × 1 m solid. Integer ranges determine membership in the source, the two materials and a cut crossing both materials and thermal regions. Different densities, specific heats and initial temperatures include negative energy relative to 20 °C. Zero conductivity isolates the analytical pulse and bath response. Check unique ownership, composition, volume, mass, capacity, temperature, signed energy, transformed queries and retained snapshots for grid, triangulated and analytical boxes.
+
+The failure cases include duplicate IDs, a second cut, a missing part of the requested volume, overlapping inputs, an off-lattice plane, an empty remainder and movement into the solid. Independently refining both halves beyond the combined 1,024-region limit forces a failed join. The test compares field storage, shared placement, journal and budget before and after rejection.
+
+### Repeated fixed cut
+
+One Windows x64 Release run on 2026-12-22. After a 120 kJ pulse, cut the same 0.875 m cube and return it 100 times per size. No intervening thermal steps. The initial grid record becomes three remainder boxes plus one piece, then returns to one. The 16 m case represents 4,398,046,511,104 logical sites. The first cut splits 72 thermal records, including splits at the retained slab boundaries. Each subsequent join keeps the same thermal count.
+
+| Side (m) | Initial regions | Solid + piece | Rejoined | Mean cut (µs) | Mean return (µs) |
+|---|---:|---:|---:|---:|---:|
+| 8 | 199 | 221 + 64 | 285 | 28.1 | 30.9 |
+| 16 | 202 | 227 + 64 | 291 | 24.7 | 29.6 |
+| 32 | 205 | 233 + 64 | 297 | 18.0 | 16.9 |
+
+The staging arrays for destination fragments and heat records occupied 25,880 bytes on the first cut and 41,016 bytes on return at each size, using vector capacities. These are partial counts. They exclude original state, temporary partition work, materials, geometry, indexes, journals, allocator and GPU memory. Timing includes rebuilding destination geometry and indexes, field clipping, verification and publication. Differences in these single-run means cannot establish a speed trend. Arbitrary cutting patterns and growing active populations remain unmeasured.
+
+A separate conducting run moves the piece away and checks its energy stays constant through 20 insulated steps on both sides. Cool the piece alone, join, cool the whole body, compact, cut again and apply new heat. [Both Vulkan tours](../games/clearing/README.md#cut-and-return-a-hot-piece) also exercise the join after moving, rotating and separately cooling the piece.
 
 ## Domain motion and detachment
 

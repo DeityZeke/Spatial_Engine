@@ -26,7 +26,7 @@ struct Game {
     Frame frame;
     std::optional<Ridge> ridge;
     std::optional<HeatLab> lab;
-    Revision fieldUploaded{};
+    Revision fieldUploaded{}, pieceUploaded{};
     Walker observer;
     bool ridgePaused = false, uploadTrial = false, highlight = true;
     Revision uploaded{};
@@ -69,10 +69,20 @@ struct Game {
                 l.mode = (l.mode + 1) % 3;
                 break;
             case 'Y':
-                l.move(l.shifted, !l.turned);
+                if (l.material.piece())
+                    l.move(l.offset, !l.spin);
+                else
+                    l.move(l.shifted, !l.turned);
                 break;
             case 'M':
-                l.move(!l.shifted, l.turned);
+                if (l.material.piece())
+                    l.move(!l.offset, l.spin);
+                else
+                    l.move(!l.shifted, l.turned);
+                break;
+            case 'X':
+                l.toggleCut();
+                fieldUploaded = 0;
                 break;
             case 'P':
                 l.paused = !l.paused;
@@ -245,21 +255,29 @@ struct Game {
     }
     void update(Vulkan &renderer) {
         if (lab) {
-            auto field = lab->body.field();
+            auto &assembly = lab->material;
+            auto &solid = assembly.solid();
+            auto piece = assembly.piece();
+            auto otherRevision = piece ? piece->body.field().revision : 0;
             if (!fieldUploaded)
-                renderer.upload(lab->scene);
-            if (fieldUploaded != field.revision) {
+                renderer.upload(solid.scene, piece ? &piece->scene : nullptr);
+            if (fieldUploaded != solid.body.field().revision || pieceUploaded != otherRevision) {
                 std::vector<preview::FieldCell> cells;
-                cells.reserve(field.regions.size());
-                for (auto &r : field.regions) {
-                    auto [a, b] = r.support;
-                    cells.push_back({{float(a.x), float(a.y), float(a.z)},
-                                     float(lab->body.degrees(r.value)),
-                                     {float(b.x), float(b.y), float(b.z)},
-                                     float(r.active)});
-                }
+                auto append = [&](const ThermalBody &body) {
+                    for (auto &r : body.field().regions) {
+                        auto [a, b] = r.support;
+                        cells.push_back({{float(a.x), float(a.y), float(a.z)},
+                                         float(body.degrees(r.value)),
+                                         {float(b.x), float(b.y), float(b.z)},
+                                         float(r.active)});
+                    }
+                };
+                append(solid.body);
+                if (piece)
+                    append(piece->body);
                 renderer.uploadField(cells);
-                fieldUploaded = field.revision;
+                fieldUploaded = solid.body.field().revision;
+                pieceUploaded = otherRevision;
             }
             return;
         }
@@ -443,7 +461,8 @@ struct Display {
     }
     void drawHeat(Game &g, Vulkan &renderer) {
         auto &l = *g.lab;
-        auto &s = l.body;
+        auto &s = l.body();
+        auto piece = l.material.piece();
         auto pose = s.pose();
         auto f = l.orbit.forward();
         preview::Camera camera{};
@@ -455,6 +474,15 @@ struct Display {
         camera.hillZ = float(pose.origin.z);
         camera.highlight = 2 + l.mode;
         camera.daylight = float(g.show);
+        if (piece) {
+            // Lab-only push constant slots for the second rigid placement.
+            auto transform = piece->body.pose();
+            camera.fire[0] = float(transform.origin.x);
+            camera.fire[1] = float(transform.origin.y);
+            camera.fire[2] = float(transform.origin.z);
+            camera.lamp[0] = float(transform.x.x);
+            camera.lamp[2] = float(transform.x.z);
+        }
         auto pixels = renderer.draw(camera, {}, {}, pose.x);
         std::memcpy(data, pixels.data(), pixels.size_bytes());
         if (!g.show)
@@ -471,34 +499,52 @@ struct Display {
         double peak = 20;
         for (auto &r : field.regions)
             peak = std::max(peak, s.degrees(r.value));
-        auto budget = s.budget();
+        auto budget = l.material.budget();
+        size_t regions = field.regions.size(), active = field.active();
+        if (piece) {
+            auto other = piece->body.field();
+            regions += other.regions.size();
+            active += other.active();
+            peak = 20;
+            for (auto &r : other.regions)
+                peak = std::max(peak, piece->body.degrees(r.value));
+        }
         label(26, 20, mint, "THERMAL LAB    /    %s", g.style == Style::grid ? "GRID" : "MESH");
         if (l.paused)
             label(302, 20, gold, "%s", "PAUSED");
-        label(26, 47, white, "16 m cube    /    %s    /    %.2f s",
+        label(26, 47, white, "%s    /    %s    /    %.2f s", piece ? "Piece" : "16 m cube",
               l.pulse     ? "Heating   30 kW"
               : l.cooling ? "Cooling   20 C bath"
                           : "Insulated",
               .05 * (l.ticks / 3));
-        label(452, 20, gold, "Peak   %.2f C", peak);
-        label(452, 47, grey, "Pose   %s m    /    %s", l.shifted ? "+3" : "0", l.turned ? "30 deg" : "0 deg");
+        label(452, 20, gold, "%s   %.2f C", piece ? "Piece peak" : "Peak", peak);
+        if (piece)
+            label(452, 47, grey, "%s  /  %s", l.offset ? "Far" : "Near", l.spin ? "Turned" : "Straight");
+        else
+            label(452, 47, grey, "Pose   %s m    /    %s", l.shifted ? "+3" : "0",
+                  l.turned ? "30 deg" : "0 deg");
         label(713, 29, mint, "%s", l.mode == 0 ? "TEMPERATURE" : l.mode == 1 ? "REGION SIZE" : "ACTIVITY");
-        label(713, 54, grey, "%s", "Top face    /    2 x 2 m corner");
+        label(713, 54, grey, "%s", piece ? "Original fit   /   2 x 2 m" : "Top face    /    2 x 2 m corner");
         label(713, 351, white, "%s", l.mode == 0 ? "20 C" : l.mode == 1 ? "16 m" : "Idle");
         label(934, 351, white, "%s", l.mode == 0 ? "140+ C" : l.mode == 1 ? "0.25 m" : "Active");
-        label(713, 390, mint, "%zu region%s    /    %zu active", field.regions.size(),
-              field.regions.size() == 1 ? "" : "s", field.active());
+        label(713, 390, mint, "%zu region%s    /    %zu active", regions, regions == 1 ? "" : "s", active);
         label(713, 419, white, "Stored      %.3f kJ", budget.stored / 1000);
         label(713, 444, white, "Input         %.3f kJ", budget.supplied / 1000);
         label(713, 469, white, "To bath    %.3f kJ", budget.exported / 1000);
-        label(26, 445, grey, "Geometry    %zu %s", l.scene.items.size(),
-              g.style == Style::grid ? "box" : "triangles");
+        if (piece) {
+            label(26, 445, white, "Solid   %.3f kJ", s.budget().stored / 1000);
+            label(270, 445, gold, "Piece   %.3f kJ   /   %.3f kg", piece->body.budget().stored / 1000,
+                  piece->inventory().mass);
+        } else
+            label(26, 445, grey, "Geometry    %zu %s", l.material.solid().scene.items.size(),
+                  g.style == Style::grid ? "box" : "triangles");
         label(26, 470, mint, "Energy residual    %.2g J", budget.residual());
         if (l.mergedSpread > 0)
             label(315, 470, grey, "Merged at %.4f K spread", l.mergedSpread);
         label(26, 515, white,
-              "F   %s       C   %s       V   Change view       M   Move       Y   Rotate       Drag   Orbit",
-              l.pulse ? "Stop heat" : "Heat 4 s", l.cooling ? "Insulate" : "Cool");
+              "X   %s      F   %s      C   %s      V   View      M   Move      Y   Rotate      Drag   Orbit",
+              piece ? "Reattach" : "Cut corner", l.pulse ? "Stop heat" : "Heat 4 s",
+              l.cooling ? "Insulate" : "Cool");
         label(26, 543, mint,
               "P   %s          R   Cold reset          J   Back to woodland          H   Hide          Esc   "
               "Exit",
@@ -1070,14 +1116,14 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
         g.tick();
     key('P');
     view("heat-hot");
-    auto hot = g.lab->body;
+    auto hot = g.lab->body();
     check(hot.budget().stored > 119999 && hot.field().regions.size() > 1, "no corner heating");
     key('V');
     key('M');
     key('Y');
     view("heat-detail");
-    check(hot.field().regions.data() == g.lab->body.field().regions.data() &&
-              g.lab->body.pose().origin.x == 3 && g.lab->turned,
+    check(hot.field().regions.data() == g.lab->body().field().regions.data() &&
+              g.lab->body().pose().origin.x == 3 && g.lab->turned,
           "thermal motion resampled field");
     key('V');
     view("heat-active");
@@ -1085,9 +1131,30 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     key('V');
     key('P', 660);
     view("heat-cool");
-    check(g.lab->body.field().regions.size() == 1 && g.lab->body.budget().exported > 119990 &&
-              std::abs(g.lab->body.budget().residual()) < 1e-5,
+    check(g.lab->body().field().regions.size() == 1 && g.lab->body().budget().exported > 119990 &&
+              std::abs(g.lab->body().budget().residual()) < 1e-5,
           "thermal recovery failed");
+    key('R');
+    key('F', 240);
+    key('P');
+    key('X');
+    view("cut-hot");
+    auto heldPiece = *g.lab->material.piece();
+    check(heldPiece.inventory().energy > 50000 && g.lab->material.budget().supplied == 120000,
+          "missing piece heat");
+    key('M');
+    key('Y');
+    key('C');
+    key('P', 210);
+    key('P');
+    view("cut-cooled");
+    auto stored = g.lab->material.budget().stored;
+    check(g.lab->material.piece()->inventory().energy < 4000 && stored > 20000, "independent bath failed");
+    key('X');
+    view("cut-returned");
+    check(!g.lab->material.piece() && std::abs(stored - g.lab->body().budget().stored) < 1e-6,
+          "lost heat on return");
+    key('P', 30);
     key('J');
     view("return-clearing");
     check(!g.lab && g.world.airState.seconds == beforeTrial, "heat lab advanced clearing");

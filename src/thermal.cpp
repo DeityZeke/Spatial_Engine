@@ -115,8 +115,7 @@ void ThermalBody::publish(Cells &&next, HeatBudget balance, bool physical, bool 
         require(c.value.capacity > 0 && std::isfinite(degrees(c.value)) && degrees(c.value) >= -273.15);
         balance.stored += c.value.joules;
     }
-    double magnitude = std::abs(balance.initial) + std::abs(balance.supplied) + std::abs(balance.exported);
-    require(std::isfinite(magnitude) && std::abs(balance.residual()) <= 1e-9 * (1 + magnitude));
+    require(balance.balanced());
     Support scope(changed, pose());
     std::vector<Change> delta;
     if (physical)

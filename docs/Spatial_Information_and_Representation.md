@@ -71,6 +71,10 @@ For dyadic grids, independent axis levels `(lx,ly,lz)` yield `(2^lx,2^ly,2^lz)` 
 
 At `2^-10 m = 0.9765625 mm`, an aligned 10 × 10 × 10 m cube spans `10,240³ = 1,073,741,824,000` possible cells. An empty region and a single uniform solid can each admit one description under suitable contracts, despite opposite occupancy. A local cut should require only the affected detail and dependent updates. Avoid materializing the rest of the cube. A separate identity, gradient or interaction at every site would change the workload fundamentally. Report [actual populations](Verification_and_Benchmarking.md#population-accounting) before claiming capacity.
 
+### Transferring a filled region
+
+The [material transfer experiment](../src/README.md#material-transfer) uses an explicit partition of filled support. Each fragment retains its source material identity. A new domain initially shares the parent's pose, then moves independently. Its local field remains addressable throughout. Rejoining can restore the original compact geometry while preserving distinct temperatures on either side of the join. [Repeated cut measurements](../tests/README.md#heated-material-transfer) count geometry and property records separately.
+
 ## 4. Composable descriptions and overlaps
 
 Geometry and property support can be expressed with union, intersection, difference, replacement, masks, translation, rotation, restriction and channel-specific combination. A wall with a window can be an exact wall-minus-opening-plus-glass composition. Intersecting construction beams can share geometric occupancy while remaining independently editable. A conservative bounding cuboid enclosing a wall and window is not exact occupancy.

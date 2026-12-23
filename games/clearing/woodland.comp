@@ -249,24 +249,56 @@ vec3 fieldColor(vec3 p,vec3 n,float scale){
 }
 vec3 heatLab(vec2 px){
     bool labels=daylight>0.;
+    bool split=basis.z>0.;
     if(labels && px.y>=504.)return vec3(.035,.075,.115);
+    if(split && labels && (px.y<78.||px.y>=434.) && px.x<690.)return vec3(.045,.093,.145);
     if(labels && px.x>=690. && px.x<1006. && px.y>=16. && px.y<500.){
         vec2 st=(px-vec2(728,83))/240.;
-        if(all(greaterThanEqual(st,vec2(0)))&&all(lessThan(st,vec2(1))))
-            return fieldColor(vec3(6.+2.*st.x,8.,-6.-2.*st.y),vec3(0,1,0),120.);
+        if(all(greaterThanEqual(st,vec2(0)))&&all(lessThan(st,vec2(1)))){
+            vec3 c=fieldColor(vec3(6.+2.*st.x,8.,-6.-2.*st.y),vec3(0,1,0),120.);
+            float edge=min(st.x,st.y)-.5625;
+            if(split && abs(edge)<.005)return vec3(1.,.95,.72);
+            return c;
+        }
         if(px.y>=337. && px.y<346. && px.x>=713. && px.x<982.)
             return scaleColor((px.x-713.)/269.);
         return vec3(.072,.137,.194);
     }
+    if(split && labels && px.x>=690.)return vec3(.045,.093,.145);
     vec2 uv=px-(labels?vec2(325,278):vec2(512,288));
     vec3 right=normalize(cross(vec3(0,1,0),forward));
     float zoom=labels?13.7:18.;
-    vec3 o=-48.*forward+(right*uv.x-cross(forward,right)*uv.y)/zoom;
+    vec3 focus=vec3(0.);
+    if(split){
+        // Frame both centres as the camera orbits, including steep views.
+        vec3 centre=vec3(7.5625,7.5625,-7.5625);
+        vec3 socket=vec3(hillX,hillY,hillZ)+vec3(dot(centre.xz,vec2(basis.x,-basis.y)),centre.y,dot(centre.xz,basis.yx));
+        vec3 part=fire+vec3(dot(centre.xz,vec2(lamp.x,-lamp.z)),centre.y,dot(centre.xz,lamp.zx));
+        zoom=min(58.,260./(1.6+abs(dot(cross(forward,right),part-socket))));
+        focus=(socket+part)*.5;
+    }
+    vec3 o=focus-48.*forward+(right*uv.x-cross(forward,right)*uv.y)/zoom;
     vec3 ro=localPoint(o),rd=localVector(forward);
     Hit h=traceLocal(ro,rd,96.,false,false,0u);
+    if(split){
+        mat3 inv=mat3(lamp.x,0,-lamp.z, 0,1,0, lamp.z,0,lamp.x);
+        vec3 a=inv*(o-fire),b=inv*forward;
+        Hit piece=traceLocal(a,b,h.t,false,false,nodes[0].end);
+        if(piece.t<h.t){
+            h=piece;
+            ro=a;
+            rd=b;
+        }
+    }
     if(h.t<96.){
-        vec3 p=ro+h.t*rd;
-        return fieldColor(p,h.n,zoom)*(.88+.24*h.n.y-.16*h.n.x);
+        vec3 p=ro+h.t*rd-h.n*.0001;
+        vec3 c=fieldColor(p,h.n,zoom)*(.88+.24*h.n.y-.16*h.n.x);
+        if(split && h.upper){
+            vec3 dist=.4375-abs(p-vec3(7.5625,7.5625,-7.5625));
+            float edge=bottom(dist+abs(h.n))*zoom;
+            c=mix(vec3(1.,.86,.53),c,smoothstep(.25,1.8,edge));
+        }
+        return c;
     }
     float fall=exp(-dot(uv,uv)*.000011);
     vec3 bg=vec3(.031,.066,.109)+fall*vec3(.065,.138,.201);

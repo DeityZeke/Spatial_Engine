@@ -27,10 +27,16 @@ struct ThermalWork {
     size_t scratchBytes{};
 };
 struct HeatBudget {
-    double initial{}, supplied{}, exported{}, stored{};
-    double residual() const { return stored - initial - supplied + exported; }
+    double initial{}, supplied{}, exported{}, stored{}, transferred{}; // signed net import with material
+    double residual() const { return stored - initial - supplied + exported - transferred; }
+    bool balanced() const {
+        double scale = std::abs(initial) + std::abs(supplied) + std::abs(exported) + std::abs(transferred);
+        return std::isfinite(scale) && std::abs(residual()) <= 1e-9 * (1 + scale);
+    }
 };
 class ThermalBody {
+    friend struct SolidPart;
+    friend class MaterialAssembly;
     DomainId id;
     double reference;
     std::shared_ptr<const Domains> frames;

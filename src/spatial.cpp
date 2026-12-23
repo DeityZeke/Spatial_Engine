@@ -312,7 +312,7 @@ std::optional<std::vector<Box>> Scene::passages(Box channel, int axis) const {
     }
     return result;
 }
-void gridBox(Scene &s, Box b, std::uint32_t id, std::uint32_t color) {
+GridBox alignedBox(Box b) {
     GridBox g;
     for (int i = 0; i < 3; i++) {
         g.lo[i] = index(b.lo[i]);
@@ -321,7 +321,10 @@ void gridBox(Scene &s, Box b, std::uint32_t id, std::uint32_t color) {
             throw std::invalid_argument("unaligned");
     }
     g.bounds();
-    s.items.push_back({id, g, color});
+    return g;
+}
+void gridBox(Scene &s, Box b, std::uint32_t id, std::uint32_t color) {
+    s.items.push_back({id, alignedBox(b), color});
 }
 void meshBox(Scene &s, Box b, std::uint32_t id, std::uint32_t color) {
     auto p = [&](int i) {

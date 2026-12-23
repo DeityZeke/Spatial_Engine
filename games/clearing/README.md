@@ -167,6 +167,19 @@ Press **J** from the clearing in either game. The clearing waits while a separat
 
 Each game supplies [the same material and forcing](heat_lab.cpp). The grid uses one filled box covering 2⁴² logical sites. The mesh uses 12 surface triangles and an explicit filled interior. The [engine](../../src/README.md#independent-thermal-regions) owns the field and energy budget. This isolated test uses synthetic material constants and a distributed heat sink. The cabin fireplace and air model remain separate.
 
+### Cut and return a hot piece
+
+1. Enter with **J** and wait for the four-second pulse to finish. Press **P** to pause, then **X** to take out a 0.875 m cube. The camera frames the cut. The light outline in the top-face inset marks the original fit, even while the piece is elsewhere.
+2. **M** and **Y** now move and rotate the detached piece. Drag to orbit. Read the energy of each part below the model. The right panel totals both owners, including bath export. Moving either object does not add heat.
+3. Press **C** and resume with **P**. Only the piece cools in the prescribed bath. The solid still conducts internally. **F** can heat the piece independently. Cutting or reattaching stops the current heater or bath.
+4. After about 3.5 seconds, pause and press **X** to snap the cooled piece back into place. Look for the blue patch in the inset. Resume to see heat flow across the join. **C** now cools the whole solid again.
+
+![A hot corner separated from the grid solid with energy shown for both owners](cut-hot.png)
+
+![The rotated mesh piece after cooling separately from the solid](cut-cooled.png)
+
+The [transfer service](../../src/README.md#material-transfer) preserves the current state of both parts. The displayed mass uses the experiment's synthetic density of 1 kg/m³. The bath acts throughout the selected material, independent of exposed area. Motion and reattachment are controlled by the host. Only one corner can be detached at a time.
+
 ## Scope
 
 The [scene](scene.cpp) scans four defined wall panels up to 2.4 m high through the [shared engine](../../src/README.md). A clear ray must pass through the full wall depth. The window pane blocks air even though it transmits light. Named regions identify the door, window and intake. Up to four additional clear rectangles receive flow bands automatically. Removing boards only changes geometry. The chimney has its own vertical search channel, physical damper and authored outlet elevation. Arbitrary buildings, roof holes and player-sized breaches need further work.

@@ -166,5 +166,15 @@ class Domains {
     const ObstacleField &obstacles() const { return field; }
 };
 void meshBox(Scene &, Box, std::uint32_t id, std::uint32_t color);
+GridBox alignedBox(Box);
+// A fragment keeps its original material identity even when split into slabs.
+struct Fragment {
+    Box support;
+    size_t source;
+};
+struct Partition {
+    std::vector<Fragment> remainder, removed;
+};
+Partition partition(std::span<const Box> filled, Box cut);
 void gridBox(Scene &, Box, std::uint32_t id, std::uint32_t color);
 } // namespace spatial

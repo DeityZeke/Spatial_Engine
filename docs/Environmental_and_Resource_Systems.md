@@ -59,7 +59,7 @@ Use mass for water across phases, joules for tracked energy, and count/identity 
 
 ### Thermal field example
 
-The [optional solid heat module](../src/README.md#independent-thermal-regions) accounts for energy relative to a fixed reference using explicit material volumes and constant heat capacities. Its prescribed bath records signed export. It has no finite inventory of its own. A future connection to room air would need to apply that exchange once to both participants and publish both budgets together. Until material transfer has an energy destination, the module rejects replacement geometry.
+The [optional solid heat module](../src/README.md#independent-thermal-regions) accounts for energy relative to a fixed reference using explicit material volumes and constant heat capacities. Its prescribed bath records signed export. It has no finite inventory of its own. A future connection to room air would need to apply that exchange once to both participants and publish both budgets together. [Material transfer](../src/README.md#material-transfer) moves the corresponding energy with a cut. The source records a signed debit and the destination an equal credit. These cancel in the combined budget. Only heater input and bath exchange can change the combined energy in this experiment. Reattachment retires the separate owner and folds its current state and external exchanges into the original owner.
 
 ### Detached material and particle parcels
 
