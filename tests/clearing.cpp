@@ -832,6 +832,32 @@ int main() {
                 p->tick();
         }
         CHECK(lab.saveState() == restored.saveState());
+        auto multiple = lab;
+        CHECK(multiple.divide() && multiple.divide() && multiple.divide() && !multiple.divide());
+        multiple.chooseNext();
+        multiple.move(true, true);
+        multiple.cooling = true;
+        auto resumed = HeatLab::restore(style, multiple.saveState());
+        for (auto p : {&multiple, &resumed}) {
+            for (int i = 0; i < 102; i++)
+                p->tick();
+            while (p->selected) {
+                p->chooseNext();
+                p->toggleCut();
+            }
+            CHECK(p->material.solid().fragments.size() == 1);
+            for (int size : {4, 6, 5, 8, 7}) {
+                p->sizeSteps = size;
+                p->toggleCut();
+                CHECK(p->divide());
+                p->pulse = 10;
+                for (int i = 0; i < 32; i++)
+                    p->tick();
+                while (p->selected)
+                    p->toggleCut();
+            }
+        }
+        CHECK(multiple.saveState() == resumed.saveState());
         restored = HeatLab::restore(style, lab.saveState());
         for (auto p : {&lab, &restored}) {
             for (int i = 0; i < 190; i++)

@@ -9,8 +9,8 @@ using U32 = std::uint32_t;
 using U64 = std::uint64_t;
 using View = std::span<const std::uint8_t>;
 static_assert(sizeof(double) == 8 && std::numeric_limits<double>::is_iec559);
-constexpr U32 magic = 0x544d5053, version = 1, units = 0x000a4953; // SPMT, SI, grid exponent 10
-constexpr size_t header = 24, materialBytes = 84, fixedOwner = 188, regionBytes = 72;
+constexpr U32 magic = 0x544d5053, version = 2, units = 0x000a4953; // SPMT, SI, grid exponent 10
+constexpr size_t header = 24, materialBytes = 84, fixedOwner = 188, fragmentBytes = 52, regionBytes = 72;
 void valid(bool ok) {
     if (!ok)
         throw std::invalid_argument("invalid material checkpoint");
@@ -104,10 +104,8 @@ save::Bytes MaterialCheckpoint::encode() const {
     w.wide(root.id);
     w.wide(m.lastId);
     w.put(U32(m.original.size()));
-    w.put(m.piece() ? 2 : 1);
+    w.put(U32(m.detached.size() + 1));
     w.real(root.reference);
-    if (m.piece())
-        w.box(m.piece()->body.extent);
     U32 index = 0;
     for (auto &a : m.original) {
         w.put(index++);
@@ -117,10 +115,11 @@ save::Bytes MaterialCheckpoint::encode() const {
         w.real(a.conductivity);
         w.real(a.initial);
     }
-    auto owner = [&](const ThermalBody &b) {
+    auto owner = [&](const SolidPart &part) {
+        auto &b = part.body;
         valid(b.frames == root.frames);
         auto &d = b.frames->get(b.id);
-        w.put(U32(fixedOwner + b.cells->size() * regionBytes));
+        w.put(U32(fixedOwner + part.fragments.size() * fragmentBytes + b.cells->size() * regionBytes));
         w.wide(b.id);
         w.wide(d.parent);
         w.wide(b.frames->revision());
@@ -138,6 +137,10 @@ save::Bytes MaterialCheckpoint::encode() const {
         w.real(l.transferred);
         w.put(U32(b.materials->size()));
         w.put(U32(b.cells->size()));
+        for (auto &f : part.fragments) {
+            w.put(U32(f.source));
+            w.box(f.support);
+        }
         for (auto &r : *b.cells) {
             w.put(U32(r.value.material));
             w.put(r.active);
@@ -146,9 +149,9 @@ save::Bytes MaterialCheckpoint::encode() const {
             w.real(r.value.joules);
         }
     };
-    owner(root);
-    if (m.piece())
-        owner(m.piece()->body);
+    owner(m.root);
+    for (auto &[key, p] : m.detached)
+        owner(p);
     w.put(U32(application.size()));
     w.data.insert(w.data.end(), application.begin(), application.end());
     Writer lengths;
@@ -161,7 +164,9 @@ save::Bytes MaterialCheckpoint::encode() const {
 MaterialCheckpoint MaterialCheckpoint::decode(View bytes, RestoreWork *work) {
     valid(bytes.size() >= header && bytes.size() <= save::maxBytes);
     Reader in{bytes};
-    valid(in.get() == magic && in.get() == version && in.get() == units && in.get() == bytes.size());
+    valid(in.get() == magic);
+    auto v = in.get();
+    valid((v == 1 || v == version) && in.get() == units && in.get() == bytes.size());
     valid(in.get() == checksum(bytes.subspan(header - 4)));
     auto tag = in.get();
     valid(tag >= 1 && tag <= 3);
@@ -171,10 +176,11 @@ MaterialCheckpoint MaterialCheckpoint::decode(View bytes, RestoreWork *work) {
     auto reference = in.real();
     constexpr auto max = std::numeric_limits<U64>::max();
     valid(rev && rev < max && id && last >= id && last < max &&
-          (owners == 1 || (owners == 2 && last > id && rev >= 2)));
+          (owners == 1 ||
+           (owners >= 2 && owners <= (v == 1 ? 2 : EditBudget{}.domains) && last > id && rev >= owners)));
     valid(materials && materials <= ThermalBody::limit && materials * materialBytes <= in.rest.size());
     Box cut{};
-    if (owners == 2)
+    if (v == 1 && owners == 2)
         cut = in.box();
     std::vector<ThermalMaterial> blocks;
     for (U32 i = 0; i < materials; i++) {
@@ -184,30 +190,72 @@ MaterialCheckpoint MaterialCheckpoint::decode(View bytes, RestoreWork *work) {
     auto start = std::chrono::steady_clock::now();
     MaterialAssembly result(kind, id, {}, std::move(blocks), reference);
     auto initial = result.budget().initial;
-    if (owners == 2)
-        result.cut(cut, last);
     result.lastId = last;
+    Partition legacy;
+    if (v == 1 && owners == 2) {
+        std::vector<Box> boxes;
+        for (auto &m : result.original)
+            boxes.push_back(m.support);
+        legacy = partition(boxes, cut);
+    }
     RestoreWork cost;
     auto elapsed = [&] {
         return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     };
     cost.rebuildMs = elapsed();
-    std::vector<Domain> frames;
-    auto restore = [&](ThermalBody &b, bool piece) {
+    std::vector<Fragment> seen;
+    std::vector<U64> missing;
+    for (auto &m : result.original)
+        missing.push_back(alignedBox(m.support).count());
+    U64 previous = 0;
+    size_t cellCount = 0;
+    double transferScale = 1;
+    auto restore = [&](bool piece) {
         auto size = in.get();
         valid(size >= fixedOwner);
         Reader record{in.take(size - 4)};
-        valid(record.wide() == b.id && record.wide() == 0 && record.wide() == rev);
+        auto who = record.wide();
+        valid((piece ? who > previous && who <= last : who == id) && record.wide() == 0 &&
+              record.wide() == rev);
+        previous = who;
         auto head = record.wide(), field = record.wide();
         valid(head && head < max && field && field <= head && (owners == 1 || field >= 2));
         Rigid pose{record.vec(), record.vec(), record.vec(), record.vec()};
         pose.validate();
-        frames.push_back({b.id, 0, pose, b.frames->get(b.id).geometry});
         HeatBudget ledger{record.real(), record.real(), record.real(), record.real(), record.real()};
         valid(ledger.initial == (piece ? 0 : initial) && ledger.supplied >= 0 && ledger.balanced());
-        valid(record.get() == b.materials->size());
-        auto n = record.get();
-        valid(n && n <= ThermalBody::limit && record.rest.size() == n * regionBytes);
+        auto count = record.get(), n = record.get();
+        cellCount += n;
+        valid(count && seen.size() + count <= EditBudget{}.fragments && n && n <= ThermalBody::limit &&
+              cellCount <= EditBudget{}.regions &&
+              record.rest.size() == n * regionBytes + (v == 1 ? 0 : count * fragmentBytes));
+        std::vector<Fragment> fragments;
+        if (v == 1) {
+            if (owners == 1)
+                fragments = result.root.fragments;
+            else
+                fragments = piece ? legacy.removed : legacy.remainder;
+            valid(fragments.size() == count && (!piece || who == last));
+        } else
+            for (U32 i = 0; i < count; i++) {
+                auto source = record.get();
+                fragments.push_back({record.box(), source});
+            }
+        for (auto &f : fragments) {
+            valid(f.source < materials &&
+                  intersection(f.support, result.original[f.source].support) == f.support);
+            auto cells = alignedBox(f.support).count();
+            valid(cells <= missing[f.source]);
+            missing[f.source] -= cells;
+            for (auto &old : seen)
+                valid(!volume(intersection(old.support, f.support)));
+            seen.push_back(f);
+        }
+        start = std::chrono::steady_clock::now();
+        auto restored = result.build(who, rev, pose, reference, std::move(fragments));
+        cost.rebuildMs += elapsed();
+        auto &b = restored.body;
+        transferScale += std::abs(ledger.transferred);
         std::vector<HeatRegion> regions;
         regions.reserve(n);
         std::vector<double> coverage(b.materials->size());
@@ -236,24 +284,18 @@ MaterialCheckpoint MaterialCheckpoint::decode(View bytes, RestoreWork *work) {
         b.ledger = ledger;
         b.fieldRevision = field;
         b.log = Journal(head);
+        if (piece)
+            result.detached.emplace(who, std::move(restored));
+        else
+            result.root = std::move(restored);
     };
-    restore(result.root.body, false);
-    if (result.detached)
-        restore(result.detached->body, true);
-    valid(result.budget().transferred == 0 && result.budget().balanced());
-    if (owners == 2) {
-        auto &a = frames[0].local, &b = frames[1].local;
-        if (a.origin != b.origin || a.x != b.x || a.y != b.y || a.z != b.z) {
-            auto projected = b.relativeTo(a).bounds(cut);
-            for (auto &part : result.root.fragments)
-                valid(!volume(intersection(part.support, projected)));
-        }
-    }
+    for (U32 i = 0; i < owners; i++)
+        restore(i != 0);
+    for (auto n : missing)
+        valid(!n);
+    valid(std::abs(result.budget().transferred) <= 1e-10 * transferScale && result.budget().balanced());
     start = std::chrono::steady_clock::now();
-    auto snapshot = std::make_shared<const Domains>(rev, frames);
-    result.root.body.frames = snapshot;
-    if (result.detached)
-        result.detached->body.frames = snapshot;
+    result.refresh(rev);
     cost.rebuildMs += elapsed();
     auto length = in.get();
     valid(length <= 65536 && length == in.rest.size());

@@ -8,7 +8,7 @@
 
 ## Build and play
 
-Press **J** in either woodland clearing to open the [thermal lab](games/clearing/README.md#thermal-lab). Press **X** to [cut off the heated corner](games/clearing/README.md#cut-and-return-a-hot-piece), **C** to cool the piece independently and **X** again to put it back.
+Press **J** in either woodland clearing to open the [thermal lab](games/clearing/README.md#thermal-lab). Press **X** to [cut off the heated corner](games/clearing/README.md#cut-and-return-a-hot-piece), **C** to cool the piece independently or **D** to [divide a detached piece](games/clearing/README.md#divide-and-rebuild). Use **Tab** to select a piece. **X** returns the selection.
 
 Use **F5** to [save the lab](games/clearing/README.md#save-and-resume) and **F9** to reload it, even after restarting. Each game has its own slot. The clearing and ridge remain separate experiments.
 

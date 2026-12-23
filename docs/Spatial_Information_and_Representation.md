@@ -73,7 +73,7 @@ At `2^-10 m = 0.9765625 mm`, an aligned 10 × 10 × 10 m cube spans `10,240³ = 
 
 ### Transferring a filled region
 
-The [material transfer experiment](../src/README.md#material-transfer) uses an explicit partition of filled support. Each fragment retains its source material identity. A new domain initially shares the parent's pose, then moves independently. Its local field remains addressable throughout. Rejoining can restore the original compact geometry while preserving distinct temperatures on either side of the join. [Repeated cut measurements](../tests/README.md#heated-material-transfer) count geometry and property records separately.
+The [material transfer experiment](../src/README.md#material-transfer) uses an explicit partition of filled support. Each fragment retains its source material identity. A new domain initially shares the parent's pose, then moves independently. Its local field remains addressable throughout. Any owner can supply another cut. A change in box count alone never creates a moving body. On return, [exact recovery](../src/README.md#exact-support-recovery) tests the current disjoint support separately for each source within that owner. A full lattice cuboid can become one box even after out-of-order joins. The thermal field retains its distinct temperatures across the former seams. [Repeated cut measurements](../tests/README.md#fragmentation-and-recovery) count domains, geometry and property records separately.
 
 ## 4. Composable descriptions and overlaps
 

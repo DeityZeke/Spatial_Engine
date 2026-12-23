@@ -121,7 +121,7 @@ Persistence must recover the previous coherent state or fully committed new stat
 
 ### Material checkpoint boundary
 
-The [thermal checkpoint](../src/README.md#material-checkpoints) captures a completed assembly operation and the lab's pending forcing together. Both bodies share one placement revision. Their fields can have distinct revisions. Publication replaces one slot after preparation. Recovery ignores pending files, validates participants and reconstructs derived views before further use. The [process interruption checks](../tests/README.md#checkpoint-recovery) exercise a bounded subset of F-12. General in-flight transactions still need durable operation identities and recovery rules.
+The [thermal checkpoint](../src/README.md#material-checkpoints) captures a completed assembly operation and the lab's pending forcing together. All owners share one placement revision. Their fields can have distinct revisions. Publication replaces one slot after preparation. Recovery ignores pending files, validates participants and reconstructs derived views before further use. The [process interruption checks](../tests/README.md#checkpoint-recovery) exercise a bounded subset of F-12. General in-flight transactions still need durable operation identities and recovery rules.
 
 ## 6. Process advancement and coupling
 

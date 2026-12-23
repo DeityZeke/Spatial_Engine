@@ -178,7 +178,16 @@ Each game supplies [the same material and forcing](heat_lab.cpp). The grid uses 
 
 ![The rotated mesh piece after cooling separately from the solid](cut-cooled.png)
 
-The [transfer service](../../src/README.md#material-transfer) preserves the current state of both parts. The displayed mass uses the experiment's synthetic density of 1 kg/m³. The bath acts throughout the selected material, independent of exposed area. Motion and reattachment are controlled by the host. Only one corner can be detached at a time.
+The [transfer service](../../src/README.md#material-transfer) preserves the current state of both parts. The displayed mass uses the experiment's synthetic density of 1 kg/m³. The bath acts throughout the selected material, independent of exposed area. Motion and reattachment are controlled by the host.
+
+### Divide and rebuild
+
+1. In **J**, press **P** to pause after heating. While the solid is whole, use **[** or **]** to set the corner edge from 0.5 to 1 m in 0.125 m steps. Press **X** to detach it.
+2. Press **D** to split the selected piece near the middle of its longest axis, aligned to 0.125 m. Repeat for up to four loose pieces. The longest side must be at least 0.5 m.
+3. **Tab** cycles through pieces. Gold corners mark the selection. Use **M** and **Y** to move and turn it. Press **C** for the bath or **F** for heat and resume with **P**. The other bodies continue conducting internally. The right panel includes all bodies. The inset shows the top surface in the original fit, so a buried piece may have no outline there.
+4. Switch pieces and press **X** to return each one in any order. Selecting, cutting or returning a piece ends the current bath or pulse. Watch the solid box count drop to one after the last return. The hot and cool areas survive. Try cutting a different size through those areas.
+
+![Four detached grid pieces, with gold corners around the selected cooling piece](fragments.png)
 
 ### Save and resume
 
@@ -187,7 +196,7 @@ The [transfer service](../../src/README.md#material-transfer) preserves the curr
 3. Exit with **Esc**, relaunch the same game and press **J**, then **F9**. Check for “Lab restored”. A running save continues immediately. A paused save waits for **P**. Time away adds no heat or cooling.
 4. Press **X** again to reattach. The piece keeps its current heat. **R** resets the live experiment and leaves the file alone. A missing or incompatible save leaves the running lab intact.
 
-Slots live in `%LOCALAPPDATA%\SpatialEngine\Saves` as `microvoxel.spmt` and `traditional_3d.spmt`. Set `SPATIAL_SAVE_DIR` to a separate directory for isolated tests. Use one writer per slot. A sibling `.pending` file belongs to the writer and is never a load candidate. The [format](../../src/README.md#material-checkpoints) preserves the experiment, controls, orbit and timing. It excludes woodland state, window preferences and other games.
+Slots live in `%LOCALAPPDATA%\SpatialEngine\Saves` as `microvoxel.spmt` and `traditional_3d.spmt`. Set `SPATIAL_SAVE_DIR` to a separate directory for isolated tests. Use one writer per slot. A sibling `.pending` file belongs to the writer and is never a load candidate. The [format](../../src/README.md#material-checkpoints) preserves the experiment, controls, orbit and timing. Version 2 also stores the selected piece, size and individual movement controls. Both games can open version 1 slots. Saving upgrades the slot and older builds cannot reopen it. The slot excludes woodland state, window preferences and other games.
 
 ## Scope
 

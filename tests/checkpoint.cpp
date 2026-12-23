@@ -43,8 +43,8 @@ void same(const MaterialCheckpoint &a, const MaterialCheckpoint &b) {
         }
     };
     compare(a.material.solid(), b.material.solid());
-    if (a.material.piece())
-        compare(*a.material.piece(), *b.material.piece());
+    for (auto &[id, p] : a.material.pieces())
+        compare(p, b.material.part(id));
 }
 int stop;
 void interrupt(Boundary b) {
@@ -83,8 +83,9 @@ void failures(MaterialCheckpoint live) {
         put(16, h);
         reject(bad);
     };
-    constexpr size_t first = 72 + 48 + 84;
-    auto second = first + 188 + 72 * live.material.solid().body.field().regions.size();
+    constexpr size_t first = 72 + 84;
+    auto regions = first + 188 + 52 * live.material.solid().fragments.size();
+    auto second = regions + 72 * live.material.solid().body.field().regions.size();
     change(4, 98);
     change(20, 0);
     change(60, 1);
@@ -95,8 +96,9 @@ void failures(MaterialCheckpoint live) {
     change(second + 20, 1234);
     change(first + 184, 65536);
     change(first + 188, 65536);
-    change(first + 188 + 56 + 4, 0x7ff00000);
-    change(first + 188 + 8, 1);
+    change(regions + 56 + 4, 0x7ff00000);
+    change(regions + 8, 1);
+    change(first + 188 + 4, 1);
 }
 void measure(double side) {
     auto c = hot(side);
@@ -138,6 +140,25 @@ int main(int argc, char **argv) {
         return 0;
     }
     split(expected);
+    if (mode == "multi" || (mode.size() == 2 && mode[0] == 'm')) {
+        expected.material.cutFrom(655, {{7.5, 7.125, -8}, {8, 8, -7.125}}, 656);
+        expected.material.place(656, Rigid{{-20, 4, 0}});
+        if (mode.size() == 2) {
+            stop = mode[1] - '0';
+            publish(path, expected.encode(), interrupt);
+            return 1;
+        }
+        auto multi = MaterialCheckpoint::decode(read(path));
+        same(expected, multi);
+        for (auto s : {&expected, &multi}) {
+            s->material.advance(656, {.05, 0, {}, 0, 1, 20});
+            s->material.join(655);
+            s->material.join(656);
+            s->material.advance(641, {.05});
+        }
+        same(expected, multi);
+        return 0;
+    }
     if (mode.size() == 1) {
         stop = mode[0] - '0';
         publish(path, expected.encode(), interrupt);

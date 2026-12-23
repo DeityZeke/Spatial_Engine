@@ -1,5 +1,6 @@
 #include "transfer.hpp"
 #include <type_traits>
+#include <limits>
 
 namespace spatial {
 namespace {
@@ -19,9 +20,8 @@ std::vector<Fragment> whole(std::span<const ThermalMaterial> input) {
     }
     return result;
 }
-std::shared_ptr<const Domains> snapshot(Revision rev, Domain first, std::optional<Domain> second = {}) {
-    std::array entries{first, second.value_or(Domain{})};
-    return std::make_shared<const Domains>(rev, std::span(entries).first(second ? 2 : 1));
+std::shared_ptr<const Domains> snapshot(Revision rev, Domain first) {
+    return std::make_shared<const Domains>(rev, std::span(&first, 1));
 }
 } // namespace
 
@@ -63,74 +63,146 @@ MaterialAssembly::MaterialAssembly(SolidGeometry geometry, DomainId id, Rigid po
     : kind(geometry), original(std::move(blocks)), root(build(id, 1, pose, ref, whole(original))),
       lastId(id) {}
 
+namespace {
+void combine(HeatBudget &total, const HeatBudget &p) {
+    total.stored += p.stored;
+    total.supplied += p.supplied;
+    total.exported += p.exported;
+    total.transferred += p.transferred;
+}
+} // namespace
 HeatBudget MaterialAssembly::budget() const {
     auto total = root.body.budget();
-    if (detached) {
-        auto &p = detached->body.budget();
-        total.stored += p.stored;
-        total.supplied += p.supplied;
-        total.exported += p.exported;
-        total.transferred += p.transferred;
-    }
+    for (auto &[id, p] : detached)
+        combine(total, p.body.budget());
     return total;
 }
-ThermalBody &MaterialAssembly::select(DomainId id) {
+SolidPart &MaterialAssembly::owner(DomainId id) {
     if (root.body.id == id)
-        return root.body;
-    require(detached && detached->body.id == id);
-    return detached->body;
+        return root;
+    require(detached.contains(id));
+    return detached.at(id);
 }
-void MaterialAssembly::place(DomainId id, Rigid pose) {
-    auto &moving = select(id);
-    auto &frames = *root.body.frames;
-    auto record = frames.get(id);
-    record.local = pose;
-    if (!detached) {
-        moving.place(snapshot(frames.revision() + 1, record));
+ThermalBody &MaterialAssembly::select(DomainId id) {
+    return owner(id).body;
+}
+void MaterialAssembly::checkLimits(EditBudget limit) const {
+    constexpr EditBudget hard{};
+    require(detached.size() + 1 <= std::min(hard.domains, limit.domains));
+    size_t fragments = root.fragments.size(), cells = root.body.cells->size();
+    for (auto &[key, p] : detached) {
+        fragments += p.fragments.size();
+        cells += p.body.cells->size();
+    }
+    require(fragments <= std::min(hard.fragments, limit.fragments) &&
+            cells <= std::min(hard.regions, limit.regions));
+}
+void MaterialAssembly::advance(DomainId id, Heating h) {
+    auto &body = select(id);
+    if (!h.watts || !h.spacing || (1 + detached.size()) * ThermalBody::limit <= EditBudget{}.regions) {
+        body.advance(h);
         return;
     }
-    require(id == detached->body.id);
-    auto projected = pose.relativeTo(root.body.pose()).bounds(moving.extent);
-    for (auto part : root.fragments)
-        require(!volume(intersection(projected, part.support)));
-    auto next = snapshot(frames.revision() + 1, frames.get(root.body.id), record);
-    auto staged = root.body.log.stage(
-        root.body.log.revision(), 3,
-        {{id, Channel::pose, Support(moving.extent, moving.pose()), Support(moving.extent, pose)}});
-    moving.place(next);
-    root.body.frames = std::move(next);
-    root.body.log = std::move(staged);
+    auto next = body;
+    next.advance(h);
+    size_t total = root.body.cells->size() + next.cells->size() - body.cells->size();
+    for (auto &[key, p] : detached)
+        total += p.body.cells->size();
+    require(total <= EditBudget{}.regions);
+    body = std::move(next);
+}
+void MaterialAssembly::refine(DomainId id, Box local, double spacing) {
+    auto staged = *this;
+    staged.select(id).refine(local, spacing);
+    staged.checkLimits({});
+    *this = std::move(staged);
+}
+// The caller stages the complete assembly before rebuilding this shared snapshot.
+void MaterialAssembly::refresh(Revision revision) {
+    std::vector<Domain> frames;
+    std::vector<const SolidPart *> owners;
+    auto add = [&](const SolidPart &p) {
+        auto &a = p.body.pose();
+        for (auto *q : owners) {
+            auto &b = q->body.pose();
+            // Canonical support is already disjoint when transforms coincide.
+            if (a.origin == b.origin && a.x == b.x && a.y == b.y && a.z == b.z)
+                continue;
+            auto relative = a.relativeTo(b);
+            for (auto &f : p.fragments) {
+                auto projected = relative.bounds(f.support);
+                for (auto &g : q->fragments)
+                    require(!volume(intersection(projected, g.support)));
+            }
+        }
+        owners.push_back(&p);
+        frames.push_back(p.body.frames->get(p.body.id));
+    };
+    add(root);
+    for (auto &[id, p] : detached)
+        add(p);
+    auto all = std::make_shared<const Domains>(revision, frames);
+    root.body.frames = all;
+    for (auto &[id, p] : detached)
+        p.body.frames = all;
+}
+void MaterialAssembly::place(DomainId id, Rigid pose) {
+    require(detached.empty() || id != root.body.id);
+    auto staged = *this;
+    auto &moving = staged.select(id);
+    auto rev = root.body.frames->revision() + 1;
+    auto record = moving.frames->get(id);
+    record.local = pose;
+    if (id != root.body.id)
+        staged.root.body.log = root.body.log.stage(
+            root.body.log.revision(), 3,
+            {{id, Channel::pose, Support(moving.extent, moving.pose()), Support(moving.extent, pose)}});
+    moving.place(snapshot(rev, record));
+    staged.refresh(rev);
+    *this = std::move(staged);
 }
 void MaterialAssembly::cut(Box local, DomainId newId, TransferWork *work) {
-    require(!detached && newId > lastId);
-    replace(local, newId, work);
+    cutFrom(root.body.id, local, newId, work);
 }
 void MaterialAssembly::reattach(TransferWork *work) {
-    require(detached.has_value());
-    replace(detached->body.extent, detached->body.id, work);
+    require(detached.size() == 1);
+    join(detached.begin()->first, work);
 }
-void MaterialAssembly::replace(Box cut, DomainId newId, TransferWork *work) {
-    bool joining = detached.has_value();
-    auto &before = root.body;
-    auto id = before.id;
+void MaterialAssembly::cutFrom(DomainId from, Box local, DomainId newId, TransferWork *work,
+                               EditBudget limit) {
+    require(newId > lastId && newId < std::numeric_limits<DomainId>::max() &&
+            detached.size() + 2 <= std::min(EditBudget{}.domains, limit.domains));
+    replace(from, local, newId, false, work, limit);
+}
+void MaterialAssembly::join(DomainId returning, TransferWork *work, EditBudget limit) {
+    require(detached.contains(returning));
+    replace(root.body.id, {}, returning, true, work, limit);
+}
+void MaterialAssembly::replace(DomainId id, Box cut, DomainId newId, bool joining, TransferWork *work,
+                               EditBudget limit) {
+    auto &source = owner(id);
+    auto &before = source.body;
     auto rev = before.frames->revision() + 1;
     auto pose = before.pose();
     Partition parts;
-    if (joining)
-        parts.remainder = whole(original);
-    else {
+    auto returning = joining ? &detached.at(newId) : nullptr;
+    if (joining) {
+        parts.remainder = source.fragments;
+        parts.remainder.insert(parts.remainder.end(), returning->fragments.begin(),
+                               returning->fragments.end());
+    } else {
         std::vector<Box> filled;
-        for (auto &b : original)
-            filled.push_back(b.support);
+        for (auto &part : source.fragments)
+            filled.push_back(part.support);
         parts = partition(filled, cut);
+        for (auto *group : {&parts.remainder, &parts.removed})
+            for (auto &p : *group)
+                p.source = source.fragments[p.source].source;
     }
-    auto next = build(id, rev, pose, before.reference, std::move(parts.remainder));
+    auto next = build(id, rev, pose, before.reference, recoverSupport(std::move(parts.remainder)));
     std::optional<SolidPart> other;
-    if (!joining) {
-        other = build(newId, rev, pose, before.reference, std::move(parts.removed));
-        auto both = snapshot(rev, next.body.frames->get(id), other->body.frames->get(newId));
-        next.body.frames = other->body.frames = both;
-    }
+    if (!joining)
+        other = build(newId, rev, pose, before.reference, recoverSupport(std::move(parts.removed)));
     // Clip against the destination material slabs. The two local coordinate
     // systems coincide at the join, even after independent world motion.
     std::vector<HeatRegion> retained, taken;
@@ -164,13 +236,21 @@ void MaterialAssembly::replace(Box cut, DomainId newId, TransferWork *work) {
                 cost.splitRegions++;
         }
     };
-    distribute(root);
+    distribute(source);
     if (joining)
-        distribute(*detached);
+        distribute(*returning);
     cost.stagingBytes =
         (taken.capacity() + retained.capacity()) * sizeof(HeatRegion) +
         (next.fragments.capacity() + (other ? other->fragments.capacity() : 0)) * sizeof(Fragment);
-    auto balance = budget();
+    require(cost.stagingBytes <= std::min(limit.stagingBytes, EditBudget{}.stagingBytes));
+    auto balance = before.budget();
+    if (joining) {
+        combine(balance, returning->body.budget());
+        // No internal transfer remains once the last piece is back. Check the
+        // combined energy against external inputs and exports in prepare().
+        if (detached.size() == 1)
+            balance.transferred = 0;
+    }
     auto changes = [&](DomainId who, std::optional<Support> old, std::optional<Support> now) {
         std::vector<Change> list;
         for (auto c : {Channel::geometry, Channel::temperature, Channel::representation})
@@ -178,7 +258,7 @@ void MaterialAssembly::replace(Box cut, DomainId newId, TransferWork *work) {
         return list;
     };
     auto delta = changes(id, Support(before.extent, pose), Support(next.body.extent, pose));
-    auto child = joining ? changes(newId, Support(cut, detached->body.pose()), {})
+    auto child = joining ? changes(newId, Support(returning->body.extent, returning->body.pose()), {})
                          : changes(newId, {}, Support(cut, pose));
     delta.insert(delta.end(), child.begin(), child.end());
     auto prepare = [&](ThermalBody &b, std::vector<HeatRegion> &&cells, HeatBudget ledger, Journal journal) {
@@ -200,23 +280,32 @@ void MaterialAssembly::replace(Box cut, DomainId newId, TransferWork *work) {
         balance.transferred -= incoming.transferred;
         prepare(other->body, std::move(taken), incoming, other->body.log.stage(1, 3, std::move(child)));
     }
+    auto staged = *this;
+    if (id != root.body.id)
+        staged.root.body.log = root.body.log.stage(root.body.log.revision(), 3, delta);
     prepare(next.body, std::move(retained), balance,
             before.log.stage(before.log.revision(), 3, std::move(delta)));
     for (size_t i = 0; i < original.size(); i++) {
-        auto sum = [&](const SolidPart &a, const std::optional<SolidPart> &b) {
+        auto sum = [&](const SolidPart &a, const SolidPart *b) {
             auto x = a.inventory(i), y = b ? b->inventory(i) : Inventory{};
             return Inventory{x.volume + y.volume, x.mass + y.mass, x.capacity + y.capacity,
                              x.energy + y.energy};
         };
-        auto old = sum(root, detached), now = sum(next, other);
+        auto old = sum(source, returning), now = sum(next, other ? &*other : nullptr);
         require(close(old.volume, now.volume) && close(old.mass, now.mass) &&
                 close(old.capacity, now.capacity) && close(old.energy, now.energy));
     }
-    static_assert(std::is_nothrow_move_assignable_v<SolidPart> &&
-                  std::is_nothrow_move_assignable_v<std::optional<SolidPart>>);
-    root = std::move(next);
-    detached = std::move(other);
-    lastId = newId;
+    staged.owner(id) = std::move(next);
+    if (other) {
+        staged.detached.emplace(newId, std::move(*other));
+        staged.lastId = newId;
+    } else
+        staged.detached.erase(newId);
+    staged.checkLimits(limit);
+    staged.refresh(rev);
+    require(staged.budget().balanced());
+    static_assert(std::is_nothrow_move_assignable_v<MaterialAssembly>);
+    *this = std::move(staged);
     if (work)
         *work = cost;
 }

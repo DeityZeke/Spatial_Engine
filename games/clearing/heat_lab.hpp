@@ -6,9 +6,19 @@ namespace clearing {
 struct HeatLab {
     MaterialAssembly material;
     const ThermalBody &body() const { return material.solid().body; }
-    DomainId last = 641;
-    bool offset = false, spin = false;
+    struct Slot {
+        int index;
+        bool offset, spin;
+    };
+    std::map<DomainId, Slot> slots;
+    DomainId selected{};
+    int sizeSteps = 7;
+    const SolidPart *piece() const { return selected ? &material.part(selected) : nullptr; }
+    Slot slot() const { return slots.at(selected); }
+    void chooseNext();
+    bool divide();
     void toggleCut();
+    void insert(DomainId source, Box cut);
 
     Walker orbit{{}, -.74, -.52};
     int pulse = 80, mode = 0;

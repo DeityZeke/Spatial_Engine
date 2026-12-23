@@ -158,7 +158,7 @@ struct Vulkan::Device {
         for (unsigned i = 0; i < 4; i++) {
             Storage &b = buffers[i];
             VkBufferCreateInfo buffer{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-            buffer.size = i == 3   ? sizeof(FieldCell) * 2048 + 16
+            buffer.size = i == 3   ? sizeof(FieldCell) * 4096 + 16
                           : i == 2 ? sizeof(Basis) + trailBytes + maxClouds * sizeof(Cloud)
                           : i      ? maxNodes * sizeof(Node)
                                    : width * height * 4;
@@ -274,7 +274,10 @@ Vulkan::Vulkan(const char *path) : device(std::make_unique<Device>()) {
     device->init(path);
 }
 Vulkan::~Vulkan() = default;
-size_t Vulkan::upload(const Scene &scene, const Scene *second, Packing packing) {
+size_t Vulkan::upload(const Scene &scene, const Scene *second, Packing packing,
+                      std::span<const Scene *const> additional) {
+    if (!additional.empty() && (!second || packing != Packing::standard))
+        throw std::invalid_argument("extra placements require a standard hierarchy");
     if (scene.items.empty() || scene.items.size() > maxNodes / 2 ||
         (second && (second->items.empty() || second->items.size() > maxNodes / 2 - scene.items.size())))
         throw std::length_error("preview primitive limit");
@@ -286,6 +289,14 @@ size_t Vulkan::upload(const Scene &scene, const Scene *second, Packing packing) 
     if (second) {
         p.clear();
         for (auto &item : second->items)
+            p.push_back({std::visit([](auto &a) { return bounds(a); }, item.shape), &item});
+        bake(nodes, p);
+    }
+    for (auto extra : additional) {
+        if (!extra || extra->items.empty() || extra->items.size() > (maxNodes - nodes.size()) / 2)
+            throw std::length_error("extra preview hierarchy");
+        p.clear();
+        for (auto &item : extra->items)
             p.push_back({std::visit([](auto &a) { return bounds(a); }, item.shape), &item});
         bake(nodes, p);
     }
@@ -348,7 +359,7 @@ size_t Vulkan::upload(const Scene &scene, const Scene *second, Packing packing) 
 }
 void Vulkan::uploadField(std::span<const FieldCell> cells) {
     static_assert(sizeof(FieldCell) == 32);
-    if (cells.empty() || cells.size() > 2048)
+    if (cells.empty() || cells.size() > 4096)
         throw std::length_error("preview field size");
     auto *data = static_cast<char *>(device->buffers[3].data);
     std::uint32_t count = static_cast<std::uint32_t>(cells.size());
@@ -379,7 +390,8 @@ size_t Vulkan::uploadPart(const Scene &scene) {
     return nodes.size() * sizeof(Node);
 }
 std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> clouds,
-                                            std::span<const WindTrail> trails, Vec secondAxis) {
+                                            std::span<const WindTrail> trails, Vec secondAxis,
+                                            std::span<const FieldPlacement> pieces) {
     auto &d = *device;
     if (clouds.size() > maxClouds)
         throw std::length_error("Too many preview clouds");
@@ -392,6 +404,14 @@ std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> 
         throw std::length_error("Too many wind trails");
     view.trailCount = static_cast<unsigned>(trails.size());
     auto *air = static_cast<char *>(d.buffers[2].data);
+    static_assert(sizeof(FieldPlacement) == sizeof(WindTrail));
+    if (!pieces.empty()) {
+        if (view.highlight < 2 || pieces.size() > 4 || !trails.empty() || !d.hasSecond ||
+            (d.gridBits && pieces.size() > 1))
+            throw std::invalid_argument("invalid lab placements");
+        view.trailCount = unsigned(pieces.size());
+        std::memcpy(air + sizeof(Basis), pieces.data(), pieces.size_bytes());
+    }
     Basis basis{float(secondAxis.x), float(secondAxis.z), float(d.hasSecond),
                 d.hasPart ? float(d.fixedNodes) : 0.f};
     std::memcpy(air, basis.data(), sizeof(basis));

@@ -249,10 +249,13 @@ vec3 fieldColor(vec3 p,vec3 n,float scale){
 }
 // Alternative view of the same read-only allocation for --grid-bench.
 layout(std430,binding=1) readonly buffer GridIndex {uint words[];};
-Hit labTrace(vec3 o,vec3 d,float farT,bool second){
-    if(time==0.)return traceLocal(o,d,farT,false,false,second?nodes[0].end:0u);
+struct Placement {vec3 origin;float xx;vec3 lo;float xz;vec3 hi;float selected;};
+layout(std430,binding=2) readonly buffer LabPoses {vec4 labBasis; Placement pieces[16];};
+Hit labTrace(vec3 o,vec3 d,float farT,uint root){
+    if(time==0.)return traceLocal(o,d,farT,false,false,root);
+    bool second=root!=0u;
     uint stride=time==8.?4u:5u;
-    uint root=second?words[4]:0u;
+    if(second)root=words[4];
     uint count=words[4u+stride*root];
     vec3 origin=uintBitsToFloat(uvec3(words[0],words[1],words[2]));
     float pitch=uintBitsToFloat(words[3]);
@@ -287,9 +290,14 @@ vec3 heatLab(vec2 px){
     if(labels && px.x>=690. && px.x<1006. && px.y>=16. && px.y<500.){
         vec2 st=(px-vec2(728,83))/240.;
         if(all(greaterThanEqual(st,vec2(0)))&&all(lessThan(st,vec2(1)))){
-            vec3 c=fieldColor(vec3(6.+2.*st.x,8.,-6.-2.*st.y),vec3(0,1,0),120.);
-            float edge=min(st.x,st.y)-.5625;
-            if(split && abs(edge)<.005)return vec3(1.,.95,.72);
+            vec3 p=vec3(6.+2.*st.x,7.9999,-6.-2.*st.y);
+            vec3 c=fieldColor(p,vec3(0,1,0),120.);
+            for(uint i=0;i<trailCount;i++){
+                Placement piece=pieces[i];
+                if(piece.hi.y<7.9999)continue;
+                vec2 dist=min(p.xz-piece.lo.xz,piece.hi.xz-p.xz);
+                if(abs(min(dist.x,dist.y))<.011)c=piece.selected>.5?vec3(1.,.86,.42):vec3(.65,.85,1.);
+            }
             return c;
         }
         if(px.y>=337. && px.y<346. && px.x>=713. && px.x<982.)
@@ -302,33 +310,68 @@ vec3 heatLab(vec2 px){
     float zoom=labels?13.7:18.;
     vec3 focus=vec3(0.);
     if(split){
-        // Frame both centres as the camera orbits, including steep views.
+        vec3 up=cross(forward,right);
         vec3 centre=vec3(7.5625,7.5625,-7.5625);
         vec3 socket=vec3(hillX,hillY,hillZ)+vec3(dot(centre.xz,vec2(basis.x,-basis.y)),centre.y,dot(centre.xz,basis.yx));
-        vec3 part=fire+vec3(dot(centre.xz,vec2(lamp.x,-lamp.z)),centre.y,dot(centre.xz,lamp.zx));
-        zoom=min(58.,260./(1.6+abs(dot(cross(forward,right),part-socket))));
-        focus=(socket+part)*.5;
+        vec2 low=vec2(0),high=vec2(0);
+        for(uint i=0;i<trailCount;i++){
+            Placement q=pieces[i];
+            vec3 mid=.5*(q.lo+q.hi);
+            vec3 delta=q.origin+vec3(mid.x*q.xx-mid.z*q.xz,mid.y,mid.x*q.xz+mid.z*q.xx)-socket;
+            vec2 projected=vec2(dot(delta,right),dot(delta,up));
+            low=min(low,projected);
+            high=max(high,projected);
+        }
+        vec2 span=high-low+vec2(2.);
+        zoom=min(64.,min(600./span.x,320./span.y));
+        vec2 pan=.5*(low+high);
+        focus=socket+pan.x*right+pan.y*up;
+        if(labels)uv.y+=22.;
+        // Keep selection legible even when the heat ramp approaches the rim colour.
+        if(labels && trailCount>1u){
+            for(uint i=0u;i<trailCount;i++){
+                Placement q=pieces[i];
+                if(q.selected<.5)continue;
+                mat3 inv=mat3(q.xx,0,-q.xz,0,1,0,q.xz,0,q.xx);
+                vec3 centre=q.origin+transpose(inv)*(.5*(q.lo+q.hi))-focus;
+                vec2 at=zoom*vec2(dot(centre,right),-dot(centre,up));
+                vec3 extent=.5*(q.hi-q.lo);
+                vec2 size=zoom*vec2(dot(abs(inv*right),extent),dot(abs(inv*up),extent));
+                vec2 border=size+7.-abs(uv-at);
+                if(min(border.x,border.y)>0. && min(border.x,border.y)<2. && max(border.x,border.y)<10.)
+                    return vec3(1.,.84,.32);
+            }
+        }
     }
     vec3 o=focus-48.*forward+(right*uv.x-cross(forward,right)*uv.y)/zoom;
     vec3 ro=localPoint(o),rd=localVector(forward);
-    Hit h=labTrace(ro,rd,96.,false);
+    Hit h=labTrace(ro,rd,96.,0u);
+    int picked=-1;
     if(split){
-        mat3 inv=mat3(lamp.x,0,-lamp.z, 0,1,0, lamp.z,0,lamp.x);
-        vec3 a=inv*(o-fire),b=inv*forward;
-        Hit piece=labTrace(a,b,h.t,true);
-        if(piece.t<h.t){
-            h=piece;
-            ro=a;
-            rd=b;
+        uint root=time==0.?nodes[0].end:1u;
+        for(uint i=0;i<trailCount;i++){
+            Placement q=pieces[i];
+            mat3 inv=mat3(q.xx,0,-q.xz,0,1,0,q.xz,0,q.xx);
+            vec3 a=inv*(o-q.origin),b=inv*forward;
+            Hit piece=labTrace(a,b,h.t,root);
+            if(piece.t<h.t){
+                h=piece;
+                ro=a;
+                rd=b;
+                picked=int(i);
+            }
+            if(i+1u<trailCount)root=nodes[root].end;
         }
     }
     if(h.t<96.){
         vec3 p=ro+h.t*rd-h.n*.0001;
         vec3 c=fieldColor(p,h.n,zoom)*(.88+.24*h.n.y-.16*h.n.x);
-        if(split && h.upper){
-            vec3 dist=.4375-abs(p-vec3(7.5625,7.5625,-7.5625));
+        if(picked>=0){
+            Placement q=pieces[picked];
+            vec3 dist=min(p-q.lo,q.hi-p);
             float edge=bottom(dist+abs(h.n))*zoom;
-            c=mix(vec3(1.,.86,.53),c,smoothstep(.25,1.8,edge));
+            vec3 rim=q.selected>.5?vec3(1.,.83,.3):vec3(.6,.85,1.);
+            c=mix(rim,c,smoothstep(.25,q.selected>.5?2.6:1.3,edge));
         }
         return c;
     }

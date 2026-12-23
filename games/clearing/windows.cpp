@@ -34,7 +34,7 @@ struct Game {
             if (load) {
                 auto restored = HeatLab::restore(style, save::read(file));
                 lab = std::move(restored);
-                fieldUploaded = pieceUploaded = 0;
+                fieldUploaded = 0;
                 notice = "Lab restored";
             } else {
                 auto data = lab->saveState();
@@ -54,7 +54,9 @@ struct Game {
     Frame frame;
     std::optional<Ridge> ridge;
     std::optional<HeatLab> lab;
-    Revision fieldUploaded{}, pieceUploaded{};
+    Revision fieldUploaded{};
+    std::array<Revision, 4> pieceUploaded{};
+    size_t labBytes{}, fieldBytes{};
     Walker observer;
     bool ridgePaused = false, uploadTrial = false, highlight = true;
     Revision uploaded{};
@@ -84,6 +86,26 @@ struct Game {
         }
         if (lab) {
             auto &l = *lab;
+            if (k == VK_TAB) {
+                if (l.selected)
+                    l.chooseNext();
+                return;
+            }
+            if (k == VK_OEM_4 || k == VK_OEM_6) {
+                if (!l.selected)
+                    l.sizeSteps = std::clamp(l.sizeSteps + (k == VK_OEM_4 ? -1 : 1), 4, 8);
+                return;
+            }
+            if (k == 'D') {
+                if (l.divide()) {
+                    fieldUploaded = 0;
+                    until = 0;
+                } else {
+                    notice = l.selected ? "Choose a larger piece or return one" : "Cut a corner with X first";
+                    until = GetTickCount64() + 2200;
+                }
+                return;
+            }
             switch (k) {
             case VK_F5:
             case VK_F9:
@@ -103,18 +125,19 @@ struct Game {
                 break;
             case 'Y':
                 if (l.material.piece())
-                    l.move(l.offset, !l.spin);
+                    l.move(l.slot().offset, !l.slot().spin);
                 else
                     l.move(l.shifted, !l.turned);
                 break;
             case 'M':
                 if (l.material.piece())
-                    l.move(!l.offset, l.spin);
+                    l.move(!l.slot().offset, l.slot().spin);
                 else
                     l.move(!l.shifted, l.turned);
                 break;
             case 'X':
                 l.toggleCut();
+                until = 0;
                 fieldUploaded = 0;
                 break;
             case 'P':
@@ -292,9 +315,18 @@ struct Game {
             auto &assembly = lab->material;
             auto &solid = assembly.solid();
             auto piece = assembly.piece();
-            auto otherRevision = piece ? piece->body.field().revision : 0;
-            if (!fieldUploaded)
-                renderer.upload(solid.scene, piece ? &piece->scene : nullptr);
+            std::array<Revision, 4> otherRevision{};
+            size_t index = 0;
+            for (auto &[id, p] : assembly.pieces())
+                otherRevision[index++] = p.body.field().revision;
+            if (!fieldUploaded) {
+                std::vector<const Scene *> extra;
+                for (auto &[id, p] : assembly.pieces())
+                    if (&p != piece)
+                        extra.push_back(&p.scene);
+                labBytes = renderer.upload(solid.scene, piece ? &piece->scene : nullptr,
+                                           preview::Packing::standard, extra);
+            }
             if (fieldUploaded != solid.body.field().revision || pieceUploaded != otherRevision) {
                 std::vector<preview::FieldCell> cells;
                 auto append = [&](const ThermalBody &body) {
@@ -308,8 +340,10 @@ struct Game {
                 };
                 append(solid.body);
                 if (piece)
-                    append(piece->body);
+                    for (auto &[id, p] : assembly.pieces())
+                        append(p.body);
                 renderer.uploadField(cells);
+                fieldBytes = 16 + cells.size() * sizeof(preview::FieldCell);
                 fieldUploaded = solid.body.field().revision;
                 pieceUploaded = otherRevision;
             }
@@ -496,7 +530,7 @@ struct Display {
     void drawHeat(Game &g, Vulkan &renderer) {
         auto &l = *g.lab;
         auto &s = l.body();
-        auto piece = l.material.piece();
+        auto piece = l.piece();
         auto pose = s.pose();
         auto f = l.orbit.forward();
         preview::Camera camera{};
@@ -508,16 +542,18 @@ struct Display {
         camera.hillZ = float(pose.origin.z);
         camera.highlight = 2 + l.mode;
         camera.daylight = float(g.show);
-        if (piece) {
-            // Lab-only push constant slots for the second rigid placement.
-            auto transform = piece->body.pose();
-            camera.fire[0] = float(transform.origin.x);
-            camera.fire[1] = float(transform.origin.y);
-            camera.fire[2] = float(transform.origin.z);
-            camera.lamp[0] = float(transform.x.x);
-            camera.lamp[2] = float(transform.x.z);
+        std::vector<preview::FieldPlacement> placements;
+        for (auto &[id, p] : l.material.pieces()) {
+            auto t = p.body.pose();
+            auto [a, b] = p.fragments.front().support;
+            placements.push_back({{float(t.origin.x), float(t.origin.y), float(t.origin.z)},
+                                  float(t.x.x),
+                                  {float(a.x), float(a.y), float(a.z)},
+                                  float(t.x.z),
+                                  {float(b.x), float(b.y), float(b.z)},
+                                  float(id == l.selected)});
         }
-        auto pixels = renderer.draw(camera, {}, {}, pose.x);
+        auto pixels = renderer.draw(camera, {}, {}, pose.x, placements);
         std::memcpy(data, pixels.data(), pixels.size_bytes());
         if (!g.show)
             return;
@@ -537,8 +573,11 @@ struct Display {
         size_t regions = field.regions.size(), active = field.active();
         if (piece) {
             auto other = piece->body.field();
-            regions += other.regions.size();
-            active += other.active();
+            for (auto &[id, p] : l.material.pieces()) {
+                regions += p.body.field().regions.size();
+                active += p.body.field().active();
+            }
+
             peak = 20;
             for (auto &r : other.regions)
                 peak = std::max(peak, piece->body.degrees(r.value));
@@ -553,7 +592,8 @@ struct Display {
               .05 * (l.ticks / 3));
         label(452, 20, gold, "%s   %.2f C", piece ? "Piece peak" : "Peak", peak);
         if (piece)
-            label(452, 47, grey, "%s  /  %s", l.offset ? "Far" : "Near", l.spin ? "Turned" : "Straight");
+            label(452, 47, grey, "#%llu   %s   %s", (unsigned long long)l.selected,
+                  l.slot().offset ? "Far" : "Near", l.slot().spin ? "Turned" : "Straight");
         else
             label(452, 47, grey, "Pose   %s m    /    %s", l.shifted ? "+3" : "0",
                   l.turned ? "30 deg" : "0 deg");
@@ -575,10 +615,16 @@ struct Display {
         label(26, 470, mint, "Energy residual    %.2g J", budget.residual());
         if (GetTickCount64() < g.until)
             label(315, 470, gold, "%s", g.notice);
+        else if (piece)
+            label(315, 470, mint, "%zu loose   /   %zu solid boxes", l.slots.size(),
+                  l.material.solid().fragments.size());
         else if (l.mergedSpread > 0)
             label(315, 470, grey, "Merged at %.4f K spread", l.mergedSpread);
+        else
+            label(315, 470, mint, "[ ]   Cut size   %.3f m", l.sizeSteps * .125);
         label(26, 515, white,
-              "X   %s      F   %s      C   %s      V   View      M   Move      Y   Rotate      Drag   Orbit",
+              "X  %s     D  Divide     Tab  Select     F  %s     C  %s     V  View     M  Move     Y  Rotate "
+              "    Drag  Orbit",
               piece ? "Reattach" : "Cut corner", l.pulse ? "Stop heat" : "Heat 4 s",
               l.cooling ? "Insulate" : "Cool");
         label(26, 543, mint,
@@ -1246,6 +1292,30 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     check(!g.lab->material.piece() && std::abs(stored - g.lab->body().budget().stored) < 1e-6,
           "lost heat on return");
     key('P', 30);
+    key('P');
+    key('X');
+    key('D');
+    key('D');
+    key('D');
+    check(g.lab->slots.size() == 4, "division failed");
+    key(VK_TAB);
+    key('Y');
+    key('M');
+    key('C');
+    key('P', 96);
+    key('P');
+    view("fragment-cooling");
+    std::cout << "fragment publication " << g.labBytes << " field " << g.fieldBytes << std::endl;
+    key('X');
+    key(VK_TAB);
+    key('X');
+    view("fragment-partial");
+    key('X');
+    key('X');
+    check(g.lab->material.solid().fragments.size() == 1 && !g.lab->piece() &&
+              g.lab->material.budget().balanced(),
+          "recovery failed");
+    view("fragment-recovered");
     key('J');
     view("return-clearing");
     check(!g.lab && g.world.airState.seconds == beforeTrial, "heat lab advanced clearing");

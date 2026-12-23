@@ -5,6 +5,7 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 | Target | Scope and controls |
 |---|---|
 | [checkpoint_tests](checkpoint.cpp) | F-12 and F-25 subsets. Check [interrupted publication and restart](#checkpoint-recovery), invalid inputs, derived geometry and continued thermal evolution. |
+| [fragment_tests](fragments.cpp) | Parts of F-12, F-14, F-21 and F-25. Compare [fragmentation and recovery](#fragmentation-and-recovery) with a dense reference and measure varied cuts. |
 | [transfer_tests](transfer.cpp) | Parts of F-14, F-21 and F-25. Verify [heated material transfer](#heated-material-transfer) against dense occupancy and force a failed join. |
 | [thermal_tests](thermal.cpp) | Parts of F-06, F-07, F-23 and S-04. Compare [independent heat storage](#independent-thermal-field) to a dense stencil, check movement and measure recovery. |
 | [foundation_tests](foundation.cpp) | F-01 to F-04, F-15, F-17, F-34 and S-11 subsets. Signed boundaries and rejections, one-cell cut from a 10 m cube, 729 small cuts against explicit cell membership, analytical heat and rain controls, and [opening](../docs/Verification_and_Benchmarking.md#shared-opening-fixture) with grid, triangle and mixed geometry. Verify hit identity, distances, a retained closed copy, negative translations and a gap before a known hit. |
@@ -50,13 +51,13 @@ In both [playable labs](../games/clearing/README.md#thermal-lab) the Vulkan tour
 
 ## Checkpoint recovery
 
-Run `ctest --test-dir build-engine -R checkpoint -V`. The [driver](checkpoint.cmake) starts a writer, terminates subsequent writers with `_Exit(73)` after exclusive open, partial write, complete write, file sync and close, and committed replacement, then launches a fresh reader each time. Before replacement the reader must recover the intact solid. After replacement it must recover both owners. The pending path is never selected. These are real process exits on the test machine. They do not simulate failed storage hardware, torn filesystem metadata or loss of power.
+Run `ctest --test-dir build-engine -R checkpoint -V`. The [driver](checkpoint.cmake) starts a writer, terminates subsequent writers with `_Exit(73)` after exclusive open, partial write, complete write, file sync and close, and committed replacement, then launches a fresh reader each time. Repeat all five stops for two transitions. First detach one piece from the intact solid, then split that piece again. The reader must recover the prior owners until replacement and the new owners afterwards. The three-owner run checks further cooling, two joins and resumed conduction against an uninterrupted control. The pending path is never selected. These are real process exits on the test machine. They do not simulate failed storage hardware, torn filesystem metadata or loss of power.
 
 The [reference run](checkpoint.cpp) heats for 80 steps, cuts, moves and rotates the piece and applies 17 cooling steps. A new process loads that state and builds an independent uninterrupted control. Compare canonical bytes, generated primitives, each inventory and transformed queries at all region centres on load and after each of another 140 steps, rejoining at step 70. Observed **zero byte differences** for this build. Separate controls cover mixed materials, compaction, mesh and analytical providers, retired IDs, pending heat pulses and tick phase in both [game clients](clearing.cpp).
 
 Mutations cover unsupported schema and provider, truncation, checksum mismatch, lengths, participant count, duplicate ID, parent and revision mismatch, fragment reference, invalid capacity and altered coverage. The tests recompute the checksum for semantic failures and require the prior live bytes and snapshot pointer to survive rejection. Rebuild the renderer on every successful reload. Never use a pre-load journal cursor against a restored timeline.
 
-### Local checkpoint measurements
+### Local checkpoint measurements (historical v1)
 
 Medians of three [Windows Release run means](../benchmarks/results/2026-12-22-checkpoint-grid.txt), 12 serial save/read/restore cycles per size and run. Each has three retained grid boxes and one piece. Save includes encoding, flush and replacement. Load includes reading, validation and reconstruction. The rebuild subset includes creating the assembly, deriving the partition, indexes and placement snapshots. Timings include warm filesystem caches. No claim about other storage devices.
 
@@ -68,11 +69,41 @@ Medians of three [Windows Release run means](../benchmarks/results/2026-12-22-ch
 
 The table uses a two-byte test payload. The playable 16 m lab used 21,569 bytes with its 33-byte control payload. In that case the input buffer plus newly staged region arrays account for 44,849 bytes during restore. These are partial storage counts excluding the old live assembly, scratch material and coverage arrays, transient reconstruction, indexes, allocator, driver and OS overhead. Repeated round trips retained identical serialized bytes.
 
+## Fragmentation and recovery
+
+Run `build-engine/fragment_tests.exe`. The [8³ dense oracle](fragments.cpp) tracks owner, material and temperature for two materials in grid and mesh providers. Each run includes a nested cut, a cut across a prior seam and both materials, then six batches of six cuts with shuffled returns (seed 1977). Check transformed samples, analytic cooling with zero conductivity, volume, mass, heat capacity, energy, observation without mutation and retained snapshots. Reload before each shuffled return sequence and compare encoded bytes after every join. Other checks cover a full pinwheel tiling without mergeable pairs, distinct provenance, exact thermal collapse on uniform material and rollback under placement and budget failures.
+
+### Local edit measurements
+
+In each of 12 rounds cut N holes of 0.25 × 0.5 × 0.25 m, add 1 J to each piece without conduction, divide the first piece and return all N + 1 pieces to the root in steps of seven modulo their count. Require one geometry box and the expected energy each round. Try exact thermal compaction and check that the recovered record count stays constant after round one. In round six, save and reload in memory just before the extra cut. The table samples that point, including the root in the owner count. Peak owners are one higher. Logical cells use 1/1024 m pitch.
+
+| Side | Logical cells | Holes | Owners | Boxes | Heat regions / active | Journal entries | Save bytes | Peak staged bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 8 m | 2³⁹ | 16 | 17 | 49 | 50 / 17 | 64 | 9,504 | 8,840 |
+| 16 m | 2⁴² | 16 | 17 | 49 | 50 / 17 | 64 | 9,504 | 8,840 |
+| 32 m | 2⁴⁵ | 16 | 17 | 49 | 50 / 17 | 64 | 9,504 | 8,840 |
+| 16 m | 2⁴² | 4 | 5 | 25 | 26 / 5 | 40 | 4,272 | 4,488 |
+| 16 m | 2⁴² | 30 | 31 | 77 | 78 / 31 | 92 | 15,608 | 12,168 |
+
+First of [three local Windows Release runs](../benchmarks/results/2026-12-22-fragments.txt). Each triplet is median / p95 / maximum in microseconds for the whole engine call. There are 12N root cuts, 12(N + 1) returns and just 12 samples each for subdivision and thermal compaction, so p95 equals maximum for the last two. Thermal steps, observations, checkpointing and rendering are outside the timers.
+
+| Side | Holes | Root cut | Return | Detached cut | Thermal compaction |
+|---|---:|---|---|---|---|
+| 8 m | 16 | 40.2 / 68 / 79.1 | 41.1 / 69.6 / 81.2 | 32 / 57.1 / 57.1 | 2.3 / 2.8 / 2.8 |
+| 16 m | 16 | 36.2 / 56.8 / 69.9 | 38 / 58 / 90.1 | 29.3 / 42 / 42 | 0.9 / 2.6 / 2.6 |
+| 32 m | 16 | 35.5 / 53.1 / 72.1 | 37.2 / 62.4 / 74.1 | 23.1 / 46.2 / 46.2 | 0.8 / 1.1 / 1.1 |
+| 16 m | 4 | 17.4 / 28.6 / 35.3 | 19.2 / 26.6 / 28.1 | 12.1 / 20 / 20 | 0.5 / 7.1 / 7.1 |
+| 16 m | 30 | 51.4 / 71 / 117.7 | 53 / 76.8 / 94.6 | 33.7 / 49.1 / 49.1 | 3 / 3.9 / 3.9 |
+
+Peak staging counts prepared destination geometry fragment and heat arrays only. See [budget exclusions](../src/README.md#exact-support-recovery). Repeating the same holes recovered one box with 26, 50 or 78 heat regions. Increasing extent at fixed cuts left the storage counts unchanged. Increasing the number of holes increased work. These fixtures leave large regions uniform and say little about fully detailed worlds. The [fixed corner control](#heated-material-transfer) has a different thermal workload and reports means.
+
+In a separate [playable lab](../games/clearing/README.md#divide-and-rebuild) Vulkan tour, four detached pieces and three remaining boxes used 720 bytes of grid hierarchy or 13,040 bytes of mesh hierarchy. Each published 9,584 field bytes for 299 regions plus a header. Four 48-byte placement records use the air buffer each frame. These are payload sizes. Allocated buffers, driver work and frame cost require separate measurement.
+
 ## Heated material transfer
 
 Run `build-engine/transfer_tests.exe`. The [independent dense check](transfer.cpp) visits 16 × 8 × 8 cell centres in a rotated 2 × 1 × 1 m solid. Integer ranges determine membership in the source, the two materials and a cut crossing both materials and thermal regions. Different densities, specific heats and initial temperatures include negative energy relative to 20 °C. Zero conductivity isolates the analytical pulse and bath response. Check unique ownership, composition, volume, mass, capacity, temperature, signed energy, transformed queries and retained snapshots for grid, triangulated and analytical boxes.
 
-The failure cases include duplicate IDs, a second cut, a missing part of the requested volume, overlapping inputs, an off-lattice plane, an empty remainder and movement into the solid. Independently refining both halves beyond the combined 1,024-region limit forces a failed join. The test compares field storage, shared placement, journal and budget before and after rejection.
+The failure cases include duplicate IDs, repeating a cut in an empty hole, a missing part of the requested volume, overlapping inputs, an off-lattice plane, an empty remainder and movement into the solid. Independently refining both halves beyond the combined 1,024-region limit forces a failed join. The test compares field storage, shared placement, journal and budget before and after rejection.
 
 ### Repeated fixed cut
 

@@ -176,5 +176,7 @@ struct Partition {
     std::vector<Fragment> remainder, removed;
 };
 Partition partition(std::span<const Box> filled, Box cut);
+// Exact full-cuboid recovery and full-face merging inside each provenance.
+std::vector<Fragment> recoverSupport(std::vector<Fragment>);
 void gridBox(Scene &, Box, std::uint32_t id, std::uint32_t color);
 } // namespace spatial
