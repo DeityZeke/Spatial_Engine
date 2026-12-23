@@ -10,9 +10,10 @@ namespace spatial {
 struct AirPort {
     double area, head;
 };
+inline constexpr double airDischarge = .62;
 // A single well-mixed room. Solve for the common internal pressure at which
 // incoming and outgoing volumes balance. Positive rates enter the room (m³/s).
-inline void balanceAir(std::span<const AirPort> ports, std::span<double> rates) {
+inline double balanceAir(std::span<const AirPort> ports, std::span<double> rates) {
     if (rates.size() != ports.size())
         throw std::invalid_argument("port and rate counts differ");
     double lo = 0, hi = 0;
@@ -31,16 +32,17 @@ inline void balanceAir(std::span<const AirPort> ports, std::span<double> rates) 
         for (std::size_t i = 0; i < ports.size(); ++i) {
             auto [area, head] = ports[i];
             double delta = head - pressure;
-            rates[i] = .62 * area * std::copysign(std::sqrt(2 * std::abs(delta)), delta);
+            rates[i] = airDischarge * area * std::copysign(std::sqrt(2 * std::abs(delta)), delta);
             net += rates[i];
         }
         if (net == 0 || pressure == lo || pressure == hi)
-            break;
+            return pressure;
         if (net > 0)
             lo = pressure;
         else
             hi = pressure;
     }
+    return .5 * lo + .5 * hi;
 }
 template <std::size_t N> std::array<double, N> balanceAir(const std::array<AirPort, N> &ports) {
     std::array<double, N> rates{};

@@ -18,6 +18,22 @@ struct LayerFlow {
         out += std::max(0., -signedRate);
     }
 };
+// Portion of total incoming flow supplied by adjacent layers. The rest
+// carries the prescribed exterior temperature and oxygen fraction.
+struct AirFeed {
+    double volume = 0, temperatureFlux = 0, oxygen = 0, smoke = 0;
+    void add(const AirLayer &donor, double rate) {
+        volume += rate;
+        temperatureFlux += rate * donor.degrees;
+        oxygen += rate * donor.oxygenFraction;
+        smoke += rate * donor.density();
+    }
+    bool valid(double incoming) const {
+        return volume >= 0 && volume <= incoming && oxygen >= 0 && oxygen <= volume && smoke >= 0 &&
+               std::isfinite(volume + oxygen + smoke + std::abs(temperatureFlux)) &&
+               (volume > 0 || (temperatureFlux == 0 && smoke == 0));
+    }
+};
 struct AirForcing {
     LayerFlow low, high;
     double outside{}, rise{}, sink{}, mixing{}; // °C and m³/s
@@ -25,6 +41,7 @@ struct AirForcing {
     // Constant density. Consumed oxygen is replaced by untracked products.
     double outsideOxygen = AirLayer::ambientOxygen;
     double lowOxygenUse{}, highOxygenUse{}; // equivalent m³/s
+    AirFeed lowFeed{}, highFeed{};
 };
 struct ThermalShell {
     double capacity, film, exterior; // J/K, W/K, W/K
@@ -54,6 +71,7 @@ struct LayeredAir {
               f.lowOxygenUse >= 0 && f.highOxygenUse >= 0 && high.smoke >= 0 && shell.capacity > 0 &&
               shell.film >= 0 && shell.exterior >= 0 && f.low.in >= 0 && f.low.out >= 0 && f.high.in >= 0 &&
               f.high.out >= 0 && f.rise >= 0 && f.sink >= 0 && f.mixing >= 0 && f.smokePerSecond >= 0 &&
+              f.lowFeed.valid(f.low.in) && f.highFeed.valid(f.high.in) &&
               std::abs(f.low.in + f.high.in - f.low.out - f.high.out) < 1e-7))
             throw std::invalid_argument("invalid or unbalanced layer inputs");
         const double total = volume();
@@ -76,27 +94,32 @@ struct LayeredAir {
         const double exterior = dt * shell.exterior * (wall - f.outside);
         const double ventilation =
             airCapacity * dt *
-            (f.low.out * (low.degrees - f.outside) + f.high.out * (high.degrees - f.outside));
+            (f.low.out * (low.degrees - f.outside) + f.high.out * (high.degrees - f.outside) -
+             (f.lowFeed.temperatureFlux - f.lowFeed.volume * f.outside) -
+             (f.highFeed.temperatureFlux - f.highFeed.volume * f.outside));
         // Write the upwind heat balance relative to each recipient temperature
         // to keep a uniform ambient state exactly stationary.
         auto update = [&](AirLayer layer, double v, double incoming, AirLayer other, double transfer,
-                          double heat, double deltaSmoke, double oxygenUse) {
-            double change =
-                incoming * dt * (f.outside - layer.degrees) + transfer * (other.degrees - layer.degrees);
+                          double heat, double deltaSmoke, double oxygenUse, const AirFeed &feed) {
+            double fresh = incoming - feed.volume;
+            double change = fresh * dt * (f.outside - layer.degrees) +
+                            transfer * (other.degrees - layer.degrees) +
+                            dt * (feed.temperatureFlux - feed.volume * layer.degrees);
             // Same volume fluxes as heat. Outflow carries the old fraction, so
             // only inflows with a different fraction and local use change it.
-            double oxygenChange = incoming * dt * (f.outsideOxygen - layer.oxygenFraction) +
+            double oxygenChange = fresh * dt * (f.outsideOxygen - layer.oxygenFraction) +
+                                  dt * (feed.oxygen - feed.volume * layer.oxygenFraction) +
                                   transfer * (other.oxygenFraction - layer.oxygenFraction) - dt * oxygenUse;
             double oxygen = layer.oxygenFraction + oxygenChange / v;
             if (!fraction(oxygen))
                 throw std::invalid_argument("oxygen demand exceeds available inventory");
-            return AirLayer{v, layer.degrees + (change + heat / airCapacity) / v, layer.smoke + deltaSmoke,
-                            oxygen};
+            return AirLayer{v, layer.degrees + (change + heat / airCapacity) / v,
+                            layer.smoke + deltaSmoke + dt * feed.smoke, oxygen};
         };
         auto lower = update(low, nextLow, f.low.in, high, down, toLow + dt * f.lowWatts, -tracer - lowOut,
-                            f.lowOxygenUse);
+                            f.lowOxygenUse, f.lowFeed);
         auto upper = update(high, total - nextLow, f.high.in, low, up, toHigh + dt * f.highWatts,
-                            tracer - highOut + dt * f.smokePerSecond, f.highOxygenUse);
+                            tracer - highOut + dt * f.smokePerSecond, f.highOxygenUse, f.highFeed);
         double lining = wall - (toLow + toHigh + exterior) / shell.capacity;
         if (!std::isfinite(lower.degrees + upper.degrees + lining + lower.smoke + upper.smoke + ventilation))
             throw std::invalid_argument("nonfinite layer result");
@@ -104,8 +127,10 @@ struct LayeredAir {
         low = lower;
         high = upper;
         wall = lining;
-        return {lowOut + highOut, exterior + ventilation, dt * (f.low.in + f.high.in) * f.outsideOxygen,
-                oxygenOut, dt * (f.lowOxygenUse + f.highOxygenUse)};
+        double fresh = (f.low.in - f.lowFeed.volume) + (f.high.in - f.highFeed.volume);
+        return {lowOut + highOut, exterior + ventilation,
+                dt * fresh * f.outsideOxygen + dt * (f.lowFeed.oxygen + f.highFeed.oxygen), oxygenOut,
+                dt * (f.lowOxygenUse + f.highOxygenUse)};
     }
 };
 } // namespace spatial

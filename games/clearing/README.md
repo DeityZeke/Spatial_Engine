@@ -106,14 +106,21 @@ Press **K** in either game. The clearing waits while you observe a separate expe
 |---|---|
 | ![The plume outside the closed screen](ridge-closed.png) | ![Opening in the screen with measured intake](ridge-gap.png) |
 
-1. Wait six seconds. Smoke reaches the screen but the **At sill** and **Received** readings stay at zero.
-2. Press **X** to take out seven boards. Smoke already outside can reach the window. Press **X** again to remove the screen completely. A third press restores it. Existing smoke on the inside of the screen can still enter the room.
-3. Press **R** to restart with the chosen geometry. Compare **First arrival** after fresh starts. Editing mid-run keeps the original clock, clouds and totals.
-4. Press **I** to toggle the amber highlight for thin outdoor smoke. Use **P** to pause, **WASD** to move the observation camera, drag or use arrows to look, and **Home** to reset the view. **H** hides the HUD. **K** resumes your previous clearing.
+1. Watch the **Screen** reading for about six seconds. With ambient temperatures and the screen sealed, the measured opening and throughflow are zero. The plume rises outside.
+2. Press **X** to remove seven boards. Air and smoke can enter the small space behind the screen, labelled **Porch**, then the upper cabin. Press **X** again to remove the screen. A third press restores it. Editing keeps the clock, clouds and stored air.
+3. Press **B** to reverse wind without resetting. Watch the signs of the flows, the direction of the pale trails and the smoke already in the porch. **R** restarts the current layout with uphill wind.
+4. With the screen sealed, press **T** to restart with a warm, oxygen-poor cabin. Watch **Window Low** and **High**. Cool air can enter low and warm air can leave high even while the screen admits nothing. Open the screen with **X** and compare cooling and oxygen recovery. Press **T** again to restart at ambient conditions.
+5. Press **I** to toggle the amber smoke highlight. **P** pauses the simulation. Use **WASD** to fly, drag or use arrows to look, and **Home** to reset the view. **H** hides the HUD. **K** returns to the previous clearing.
 
-**At sill** samples exterior tracer concentration between the screen and the window. **Rate** is the last step's intake per second. **Received** accumulates all incoming tracer, including repeat crossings. **Room** counts what remains indoors after exhaust. Units are relative. The [controlled runs](../../tests/README.md#shared-obstructions) use the same starting state for every comparison.
+![Warm start with opposite flows through the sealed porch window](ridge-counterflow.png)
 
-The [scenario](ridge.cpp) supplies geometry and transforms. The [engine](../../src/README.md#shared-obstacles) checks motion and concentration against both buildings. No screen-specific smoke outlet is registered. The screen lies beyond the pressure solver's wall channel. This isolates tracer obstruction at fixed initial airflow. The solver still assumes exterior make-up air at each opening and cannot resolve pressure in the space behind the boards.
+### Reading the ridge instruments
+
+- Positive screen flow enters the porch from outside. Positive window flow enters the cabin from the porch. Both use m³/s. The two window bands sum to the screen flow apart from rounding. The pressure display uses pascals relative to ambient at the base of each volume with an assumed 1.2 kg/m³ air density.
+- **Smoke** shows the current inventories in relative units. **Outside to porch** counts smoke drawn from outdoor clouds. **Cabin in** includes repeat crossings and **Last step** gives gross intake per second over the last step. Closing the screen stops new outdoor intake. Smoke already behind the boards can still circulate. Compare **First arrival** after fresh starts with **R**.
+- The ambient start uses 12 °C and 20.9% oxygen. The warm test initializes the unlit uphill cabin at 28 °C and 16% oxygen so heat and gas exchange are easy to see without adding another fire. Its door and low intake remain open to the exterior.
+
+The [scenario](ridge.cpp) supplies measured opening bands to the [pressure network](../../src/README.md#connected-air-volumes). The porch is an effective 3.43 m³ volume. Its outside face stays in the model when all boards are removed. Sideways wind and flow through its roof are omitted. See the [controlled results](../../tests/README.md#connected-pressure-on-the-ridge).
 
 ## Scope
 

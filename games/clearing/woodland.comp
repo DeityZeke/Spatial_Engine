@@ -164,19 +164,19 @@ float windTrails(vec3 d,float depth){
         vec3 centre=s.centre-eye;
         vec3 mid=centre+.65*n;
         if(length(mid-d*clamp(dot(d,mid),0.,depth))>1.5+.45*s.width)continue;
-        float speed=clamp(s.speed,.0,3.);
+        float speed=clamp(abs(s.speed),.0,3.);
         int strands=s.width>.65 ? 3 : 2;
         for(int j=0;j<strands;j++){
             float phase=s.phase+float(j)*.361;
             float cycle=time*(.43+.29*speed)+phase;
-            float tip=1.87-fract(cycle)*3.30;
+            float tip=s.speed>0.?1.87-fract(cycle)*3.30:-.51+fract(cycle)*3.55;
             float shift=6.283*(phase+floor(cycle)*.618);
             vec3 target=centre+across*(.32*s.width*sin(shift))+
                         up*(.32*s.height*cos(shift*1.7));
             vec3 prev=vec3(0);
             for(int k=0;k<=10;k++){
                 float u=float(k)*.1;
-                float z=tip+u*1.14;
+                float z=tip+sign(s.speed)*u*1.14;
                 float spread=smoothstep(-.16,1.7,z);
                 vec3 p=target+n*z+spread*(
                     across*(.46*sin(shift)+.24*sin(z*4.+shift))+
@@ -187,7 +187,7 @@ float windTrails(vec3 d,float depth){
                     vec3 q=prev+seg*along;
                     float t=dot(d,q);
                     float f=u-.1*(1.-along);
-                    float dist=tip+f*1.14;
+                    float dist=tip+sign(s.speed)*f*1.14;
                     float fade=smoothstep(-.51,-.08,dist)*(1.-smoothstep(1.45,1.85,dist));
                     float taper=smoothstep(0.,.09,f)*(1.-smoothstep(.13,1.,f));
                     float r=.016*taper+.0012*t;

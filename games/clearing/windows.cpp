@@ -62,6 +62,14 @@ struct Game {
                 ridge->reset(style);
                 uploadTrial = true;
                 break;
+            case 'B':
+                ridge->reverse();
+                break;
+            case 'T':
+                ridge->warm = !ridge->warm;
+                ridge->reset(style);
+                uploadTrial = true;
+                break;
             case 'P':
                 ridgePaused = !ridgePaused;
                 break;
@@ -386,6 +394,37 @@ struct Display {
         }
         std::array<preview::WindTrail, portCount> streams{};
         unsigned streamCount = 0;
+        NetworkFlow net;
+        double faceArea = 0, screenFlow = 0;
+        if (g.ridge) {
+            auto &r = *g.ridge;
+            net = networkAirflow(r.regions(), r.links);
+            auto trail = [&](const Aperture &a, double rate) {
+                if (std::abs(rate) < .01 || streamCount >= streams.size())
+                    return;
+                auto c = a.centre + Ridge::offset;
+                auto h = a.top - a.bottom;
+                float phase = float(streamCount) * .38197f;
+                streams[streamCount++] = {{float(c.x), float(c.y), float(c.z)},
+                                          float(a.area / h),
+                                          {1, 0, 0},
+                                          float(h),
+                                          float(rate / a.area),
+                                          phase};
+            };
+            for (size_t i = 0; i < r.screen.size(); i++) {
+                auto &a = r.screen[i].opening;
+                double rate = net.rooms[2].bands[i];
+                screenFlow += rate;
+                faceArea += a.area;
+                if (r.layout != Layout::bare)
+                    trail(a, rate);
+            }
+            // With the screen gone, anchor the trails to the real window.
+            if (r.layout == Layout::bare)
+                for (size_t i = 0; i < r.links.size(); i++)
+                    trail(r.links[i].band, net.links[i]);
+        }
         if (g.trails && !g.ridge) {
             for (unsigned i = 0; i < rates.release.size(); i++) {
                 auto &band = rates.release[i];
@@ -410,28 +449,44 @@ struct Display {
             const char *screen = r.layout == Layout::screen ? "Sealed"
                                  : r.layout == Layout::gap  ? "Seven boards removed"
                                                             : "Removed";
-            std::snprintf(line, sizeof(line), "%s   /   Ridge    %.1f s    Screen   %s   %s",
-                          g.style == Style::grid ? "GRID" : "MESH", r.elapsed, screen,
-                          g.ridgePaused ? "PAUSED" : "");
+            std::snprintf(line, sizeof(line), "%s  /  Ridge   %.1f s   %s   %s   %s",
+                          g.style == Style::grid ? "GRID" : "MESH", r.elapsed,
+                          r.warm ? "Warm start" : "Ambient start",
+                          r.uphill.reversed ? "Uphill wind" : "Downhill wind", g.ridgePaused ? "PAUSED" : "");
             caption(14, 14, line, mint);
-            std::snprintf(line, sizeof(line), "Uphill    Received %.5f    Rate %.5f/s    Room %.5f",
-                          r.uphill.airState.returned, r.receivedRate, r.uphill.airState.room.smoke());
+            auto &room = r.uphill.airState.room;
+            std::snprintf(line, sizeof(line), "Screen   %s   %.2f m2", screen, faceArea);
             caption(14, 46, line, bright);
+            std::snprintf(line, sizeof(line), "Cabin   %.1f C    O2  %.2f%%", room.mean(),
+                          100 * room.oxygen() / room.volume());
+            caption(14, 78, line, mint);
+            constexpr int panel = 666;
+            auto rounded = [](double q) { return std::abs(q) < .005 ? 0. : q; };
+            std::snprintf(line, sizeof(line), "Air   m3/s (+ in)    Screen  %+.2f", rounded(screenFlow));
+            caption(panel, 14, line, mint, 344);
+            std::snprintf(line, sizeof(line), "Window   Low  %+.2f    High  %+.2f", rounded(net.links.at(0)),
+                          rounded(net.links.at(1)));
+            caption(panel, 46, line, bright, 344);
+            // Normalized pressures use a reference density of 1.2 kg/m³ for display.
+            std::snprintf(line, sizeof(line), "Pa    Porch  %+.2f    Cabin  %+.2f",
+                          rounded(1.2 * net.rooms[2].pressure), rounded(1.2 * net.rooms[1].pressure));
+            caption(panel, 78, line, mint, 344);
+            std::snprintf(line, sizeof(line), "Smoke    Porch %.5f    Cabin %.5f", r.porch.room.smoke(),
+                          room.smoke());
+            caption(14, 440, line, bright);
+            std::snprintf(line, sizeof(line), "Outside to porch %.5f    Cabin in %.5f    Last step %.5f/s",
+                          r.porch.collected, r.uphill.airState.returned, r.receivedRate);
+            caption(14, 472, line, mint);
             if (r.firstArrival >= 0)
                 std::snprintf(line, sizeof(line), "First arrival   %.2f s", r.firstArrival);
             else
                 std::snprintf(line, sizeof(line), "Awaiting smoke");
-            caption(14, 78, line, mint);
+            caption(792, 472, line, mint);
             if (g.highlight)
-                caption(791, 14, "Smoke highlighted", RGB(255, 207, 131));
-            std::array sites{Region{r.valley.airState, r.valley.settings(r.view.air)},
-                             Region{r.uphill.airState, r.uphill.settings(r.receiver), Ridge::offset}};
-            auto probe = Ridge::offset + Vec{3.25, 1.55, 2.45};
-            std::snprintf(line, sizeof(line), "At sill    %.5f / m3", outdoorDensity(sites, probe));
-            caption(791, 46, line, bright);
+                caption(792, 440, "Smoke highlighted", RGB(255, 207, 131));
             caption(14, 504,
-                    "X  Change screen     R  Restart trial     I  Highlight smoke     P  Pause     K  Back "
-                    "to clearing",
+                    "X  Screen    B  Reverse wind    T  Warm / ambient restart    R  Restart    I  Highlight "
+                    "smoke    P  Pause    K  Back",
                     bright);
             caption(14, 536,
                     "WASD  Fly     Drag / arrows  Look     Home  Reset view     H  Hide     Esc  Exit", mint);
@@ -777,6 +832,17 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     key('I');
     view("ridge-normal");
     check(g.ridge->firstArrival > 0, "missing open arrival");
+    key('T', 180);
+    key('B', 90);
+    view("ridge-reverse");
+    auto flow = networkAirflow(g.ridge->regions(), g.ridge->links);
+    check(flow.links[0] + flow.links[1] < 0, "wind reversal did not exhaust through window");
+    key('X');
+    key('T');
+    key('T', 30);
+    view("ridge-counterflow");
+    flow = networkAirflow(g.ridge->regions(), g.ridge->links);
+    check(flow.links[0] > 0 && flow.links[1] < 0 && g.ridge->screen.empty(), "no sealed counterflow");
     key('K');
     check(!g.ridge && g.world.airState.seconds == beforeTrial, "clearing changed during trial");
 }

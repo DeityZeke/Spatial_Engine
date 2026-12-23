@@ -465,6 +465,15 @@ void neighbours(Style style) {
 }
 void ridgeTrial(Style style) {
     Ridge trial;
+    // Retain the original independent-pressure experiment as a control.
+    auto fixed = [&] {
+        std::array sites{Shelter{trial.valley, trial.view.air, {}},
+                         Shelter{trial.uphill, trial.receiver, Ridge::offset}};
+        tickShelters(sites);
+        trial.elapsed += World::step;
+        if (trial.firstArrival < 0 && trial.uphill.airState.returned > 0)
+            trial.firstArrival = trial.elapsed;
+    };
     double gapTime = 0, gapAmount = 0;
     std::vector<double> control;
     for (auto layout : {Layout::screen, Layout::gap, Layout::bare}) {
@@ -479,7 +488,7 @@ void ridgeTrial(Style style) {
         CHECK(rates == control);
         auto ready = Clock::now();
         for (int i = 0; i < 720; i++) {
-            trial.tick();
+            fixed();
             double total = 0;
             for (auto *state : {&trial.valley.airState, &trial.uphill.airState})
                 total += state->room.smoke() + state->plumes.retained() + state->plumes.dispersed;
@@ -488,9 +497,9 @@ void ridgeTrial(Style style) {
         auto done = Clock::now();
         auto name = layout == Layout::screen ? "sealed" : layout == Layout::gap ? "gap" : "bare";
         std::cout << "Ridge " << (style == Style::grid ? "grid " : "mesh ") << name << " first "
-                  << trial.firstArrival << " received " << trial.uphill.airState.returned
-                  << " setup ms " << Millis(ready - start).count()
-                  << " 720 steps ms " << Millis(done - ready).count() << std::endl;
+                  << trial.firstArrival << " received " << trial.uphill.airState.returned << " setup ms "
+                  << Millis(ready - start).count() << " 720 steps ms " << Millis(done - ready).count()
+                  << std::endl;
         if (layout == Layout::screen) {
             CHECK(trial.firstArrival < 0 && trial.uphill.airState.returned == 0);
             auto mass = trial.valley.airState.plumes.retained();
@@ -498,7 +507,7 @@ void ridgeTrial(Style style) {
             trial.rebuild(style);
             CHECK(trial.valley.airState.plumes.retained() == mass);
             for (int i = 0; i < 120; i++)
-                trial.tick();
+                fixed();
             CHECK(trial.uphill.airState.returned > 0);
         } else if (layout == Layout::gap) {
             gapTime = trial.firstArrival;
@@ -510,11 +519,113 @@ void ridgeTrial(Style style) {
         }
     }
 }
+void connectedRidge(Style style) {
+    using Clock = std::chrono::steady_clock;
+    using Millis = std::chrono::duration<double, std::milli>;
+    Ridge r;
+    double previousArea = -1, previousFlow = -1, previousTemp = 29, previousOxygen = 0;
+    auto audit = [&] {
+        double total = 0;
+        for (auto *state : {&r.valley.airState, &r.uphill.airState, &r.porch}) {
+            total += state->room.smoke() + state->plumes.retained() + state->plumes.dispersed;
+            CHECK(std::abs(state->emitted + state->returned - state->exhausted - state->room.smoke()) < 1e-9);
+        }
+        CHECK(std::abs(total - r.valley.airState.emitted) < 1e-9);
+    };
+    for (auto layout : {Layout::screen, Layout::gap, Layout::bare}) {
+        auto start = Clock::now();
+        r.layout = layout;
+        r.reset(style);
+        auto ready = Clock::now();
+        auto flow = networkAirflow(r.regions(), r.links);
+        CHECK(flow.links.size() == 2);
+        double q = flow.links[0] + flow.links[1];
+        double area = 0;
+        for (auto &v : r.screen)
+            area += v.opening.area;
+        CHECK(area > previousArea && q > previousFlow);
+        CHECK(std::abs(flow.rooms[2].low.in + flow.rooms[2].high.in - q) < 1e-9);
+        CHECK(flow.rooms[1].bands[windowLow] == 0 && flow.rooms[1].bands[windowHigh] == 0);
+        if (layout == Layout::screen)
+            CHECK(area == 0 && q == 0 && flow.rooms[1].exchange == 0);
+        else
+            CHECK(flow.rooms[2].pressure > flow.rooms[1].pressure && q < r.uphill.draft(r.receiver).side);
+        previousArea = area;
+        previousFlow = q;
+        std::cout << "Connected " << (style == Style::grid ? "grid " : "mesh ")
+                  << (layout == Layout::screen ? "sealed"
+                      : layout == Layout::gap  ? "gap"
+                                               : "bare")
+                  << " area " << area << " q " << q << " pressure " << flow.rooms[1].pressure << std::endl;
+        bool porchFirst = false;
+        auto begin = Clock::now();
+        for (int i = 0; i < 720; i++) {
+            r.tick();
+            audit();
+            porchFirst |= r.porch.returned > 0 && r.uphill.airState.returned == 0;
+        }
+        auto done = Clock::now();
+        if (layout == Layout::screen)
+            CHECK(r.firstArrival < 0 && r.porch.returned == 0);
+        else
+            CHECK(porchFirst && r.firstArrival > 0 && r.uphill.airState.room.smoke() > 0);
+        std::cout << "Connected first " << r.firstArrival << " received " << r.uphill.airState.returned
+                  << " porch " << r.porch.room.smoke() << " setup ms " << Millis(ready - start).count()
+                  << " 720 steps ms " << Millis(done - begin).count() << std::endl;
+        r.reverse();
+        flow = networkAirflow(r.regions(), r.links);
+        CHECK(std::abs(flow.links[0] + flow.links[1] + q) < 1e-8);
+        for (int i = 0; i < 300; i++) {
+            r.tick();
+            audit();
+        }
+        if (layout != Layout::screen)
+            CHECK(r.porch.plumes.retained() > 0);
+        r.warm = true;
+        r.reset(style);
+        if (layout == Layout::screen) {
+            auto warm = networkAirflow(r.regions(), r.links);
+            CHECK(warm.links[0] > 0 && warm.links[1] < 0);
+            CHECK(std::abs(warm.links[0] + warm.links[1]) < 1e-10);
+        }
+        for (int i = 0; i < 720; i++) {
+            r.tick();
+            audit();
+        }
+        auto &room = r.uphill.airState.room;
+        CHECK(room.mean() < previousTemp && room.oxygen() / room.volume() > previousOxygen);
+        previousTemp = room.mean();
+        previousOxygen = room.oxygen() / room.volume();
+        std::cout << "Connected warm " << r.uphill.airState.room.mean() << " oxygen "
+                  << r.uphill.airState.room.oxygen() / 75 << std::endl;
+        r.warm = false;
+    }
+    // Close around existing smoke, then reopen without discarding the pocket.
+    double trapped = r.porch.room.smoke();
+    CHECK(trapped > 0);
+    r.layout = Layout::screen;
+    r.rebuild(style);
+    CHECK(r.porch.room.smoke() == trapped);
+    auto held = r.porch.collected, crossings = r.porch.returned;
+    for (int i = 0; i < 120; i++) {
+        r.tick();
+        audit();
+    }
+    CHECK(r.porch.collected == held && r.porch.returned > crossings);
+    r.layout = Layout::gap;
+    r.rebuild(style);
+    for (int i = 0; i < 120; i++) {
+        r.tick();
+        audit();
+    }
+    CHECK(r.porch.collected > held);
+}
 int main() {
     auto grid = purge(Style::grid), mesh = purge(Style::mesh);
     for (int i = 0; i <= 4; ++i)
         CHECK(std::abs(grid[i] - mesh[i]) < .005);
     for (auto style : {Style::grid, Style::mesh}) {
+        connectedRidge(style);
         ridgeTrial(style);
         oxygenAndFire(style);
         exposureAndExhaust(style);

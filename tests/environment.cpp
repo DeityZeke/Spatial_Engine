@@ -1,5 +1,6 @@
 #include "environment.hpp"
 #include "exposure.hpp"
+#include "pressure.hpp"
 #include <iostream>
 using namespace spatial;
 #define CHECK(x)                                                                                             \
@@ -265,10 +266,92 @@ void sharedBoundary() {
         CHECK(c.plumes.retained() == 1 && c.seconds == 0 && d.seconds == 0 && d.returned == 0);
     }
 }
+void connected() {
+    // Three equal resistances in series between two fixed heads.
+    std::array path{PressureEdge{0, 1, .5, 3}, PressureEdge{1, 2, .5, 0}, PressureEdge{2, 0, .5, 3}};
+    auto series = balanceNetwork(2, path);
+    for (auto q : series.rate)
+        CHECK(std::abs(q - .62) < 1e-10);
+    CHECK(std::abs(series.pressure[1] - 1) < 1e-10 && std::abs(series.pressure[2] + 1) < 1e-10);
+    path[1].area = 0;
+    for (auto q : balanceNetwork(2, path).rate)
+        CHECK(q == 0);
+    path[1].area = -1;
+    rejects([&] { balanceNetwork(2, path); });
+    // A closed three-node loop and a disconnected dead end. Reversing
+    // edge enumeration must not change the solution.
+    std::array loop{PressureEdge{1, 2, .5, 6}, PressureEdge{2, 3, .5, 0}, PressureEdge{3, 1, .5, 0},
+                    PressureEdge{4, 5, .5, 3}};
+    auto closed = balanceNetwork(5, loop);
+    std::reverse(loop.begin(), loop.end());
+    auto permuted = balanceNetwork(5, loop);
+    for (size_t i = 0; i < loop.size(); i++) {
+        CHECK(std::abs(closed.rate[i] - (i == 3 ? 0. : .62)) < 1e-10);
+        CHECK(std::abs(closed.rate[i] - permuted.rate[3 - i]) < 1e-10);
+    }
+    // Warm, smoky, oxygen-poor air at the source with a clean neighbour.
+    auto a = chamber(), b = chamber();
+    a.room.low = {8, 28, .8, .12};
+    b.room.low = {8, 18, 0, .21};
+    std::array sites{Region{a, laboratory()}, Region{b, laboratory(), {2, .25, 0}}};
+    sites[0].inputs.vents.pop_back();
+    sites[1].inputs.vents.erase(sites[1].inputs.vents.begin());
+    std::array links{AirLink{0, 1, {.5, {1, 1, 0}, .5, 1.5}}};
+    auto rates = networkAirflow(sites, links);
+    double q = rates.links.front();
+    CHECK(q > 0 && std::abs(q - rates.rooms[0].bands[0]) < 1e-10);
+    CHECK(std::abs(q + rates.rooms[1].bands[0]) < 1e-10);
+    CHECK(std::abs(rates.rooms[1].lowFeed.smoke - q * .1) < 1e-12);
+    auto &shell = sites[0].inputs.shell;
+    auto energy = a.room.energy(shell) + b.room.energy(shell), oxygen = a.room.oxygen() + b.room.oxygen();
+    advanceAtmospheres(sites, step, links);
+    CHECK(std::abs(b.room.smoke() - step * q * .1) < 1e-12 && a.plumes.retained() == 0);
+    CHECK(b.room.low.degrees > 18 && b.room.low.oxygenFraction < .21);
+    CHECK(std::abs(a.room.smoke() + b.room.smoke() - .8) < 1e-12);
+    CHECK(std::abs(a.room.energy(shell) + b.room.energy(shell) - energy) < 1e-8);
+    CHECK(std::abs(a.room.oxygen() + b.room.oxygen() - oxygen) < 1e-12);
+    for (auto &r : sites)
+        r.inputs.wind = {-2, 0, 0};
+    CHECK(networkAirflow(sites, links).links.front() < 0);
+    advanceAtmospheres(sites, step, links);
+    CHECK(a.returned > 0);
+    auto saved = a, other = b;
+    sites[1].inputs.aerosol.batch = 0;
+    rejects([&] { advanceAtmospheres(sites, step, links); });
+    CHECK(a.room.smoke() == saved.room.smoke() && a.returned == saved.returned && a.seconds == saved.seconds);
+    CHECK(b.room.oxygen() == other.room.oxygen() && b.seconds == other.seconds);
+    links[0].to = 0;
+    rejects([&] { networkAirflow(sites, links); });
+    // Two sealed chambers with opposing exchange above and below the neutral plane.
+    a = chamber();
+    b = chamber();
+    a.room.low = {8, 36, .8, .12};
+    a.room.high = {4, 36, .4, .12};
+    for (auto &r : sites) {
+        r.inputs = laboratory();
+        r.inputs.vents.clear();
+    }
+    std::array slots{AirLink{0, 1, {.4, {1, .75, 0}, .5, 1.}}, AirLink{0, 1, {.4, {1, 2., 0}, 1.5, 2.5}}};
+    CHECK(networkAirflow(sites, std::span(slots).first(1)).links[0] == 0);
+    auto f = networkAirflow(sites, slots);
+    CHECK(f.links[0] < 0 && f.links[1] > 0 && std::abs(f.links[0] + f.links[1]) < 1e-11);
+    CHECK(std::abs(f.rooms[1].lowFeed.volume / f.links[1] - .75) < 1e-12);
+    energy = a.room.energy(shell) + b.room.energy(shell);
+    oxygen = a.room.oxygen() + b.room.oxygen();
+    for (int i = 0; i < 600; i++)
+        advanceAtmospheres(sites, step, slots);
+    CHECK(b.room.smoke() > 0 && a.returned > 0 && b.room.mean() > 18);
+    CHECK(a.plumes.retained() == 0 && b.plumes.retained() == 0);
+    CHECK(std::abs(a.room.energy(shell) + b.room.energy(shell) - energy) < 1e-6);
+    CHECK(std::abs(a.room.oxygen() + b.room.oxygen() - oxygen) < 1e-10);
+    CHECK(std::abs(a.room.smoke() + b.room.smoke() - 1.2) < 1e-10);
+    CHECK(a.collected == 0 && b.collected == 0);
+}
 int main() {
+    connected();
     sharedBoundary();
     chemistry();
     transfer();
     obstruction();
-    std::cout << "Environmental reaction, transport, obstruction, replay and rollback passed\n";
+    std::cout << "Pressure networks, reaction, transport, obstruction, replay and rollback passed\n";
 }

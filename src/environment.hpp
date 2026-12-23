@@ -58,6 +58,8 @@ struct Flow {
     std::vector<Inlet> incoming;
     Reaction fire;
     double captured = 0;
+    double pressure = 0; // relative to exterior, divided by density
+    AirFeed lowFeed{}, highFeed{};
 };
 Flow airflow(const LayeredAir &, const Environment &);
 
@@ -65,6 +67,7 @@ struct Atmosphere {
     LayeredAir room{};
     Plumes plumes;
     double seconds = 0, emitted = 0, exhausted = 0, returned = 0;
+    double collected = 0; // subset of returned drawn from outdoor parcels
     double heated = 0, lost = 0, oxygenIn = 0, oxygenOut = 0, oxygenUsed = 0;
 };
 struct Region {
@@ -72,8 +75,20 @@ struct Region {
     Environment inputs;
     Vec translation{};
 };
+// One measured internal opening band, expressed in the first region's
+// coordinates. Do not also include this opening in either exterior vent list.
+struct AirLink {
+    size_t from, to;
+    Aperture band;
+};
+struct NetworkFlow {
+    std::vector<Flow> rooms;
+    std::vector<double> links; // m³/s, positive from first region to second
+};
+NetworkFlow networkAirflow(std::span<const Region>, std::span<const AirLink>);
 // Query all participating pools in current geometry, including paused edits.
 double outdoorDensity(std::span<const Region>, Vec point);
 // Synchronous step. Participants have unique owners. On failure no state is published.
 void advanceAtmospheres(std::span<const Region>, double dt);
+void advanceAtmospheres(std::span<const Region>, double dt, std::span<const AirLink>);
 } // namespace spatial

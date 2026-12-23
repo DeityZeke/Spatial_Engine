@@ -91,7 +91,7 @@ The separate two-cabin test places an unlit receiver uphill at offset (−4.8, 5
 
 [Independent tests](environment.cpp) put a screen only in the receiving region, translate both sites and compare analytical boxes, grid solids and triangle meshes. Force a parcel's free-space radius through the screen. Its centre stays on the source side, masked density across the screen is zero, same-side density is positive and the inlet receives nothing. Open a gap during observation, check the retained prior snapshot, then advance and verify crossing, delivery and total tracer within 1e-10. Unknown space in front of a known blocker rejects a probe in either placement order. Unknown space behind it is irrelevant. A failed sampling step publishes no changes.
 
-The [playable ridge](../games/clearing/README.md#two-cabins-on-the-ridge) places the unlit receiver at (−5.25, 4.875, −5.5) m on a stone terrace. The [clearing test](clearing.cpp) repeats each layout from a clean reset. Both cabins have opposing openings, reversed wind and blocked flues. The receiver has identical initial pressure bands for all screens. The following results cover 720 steps at 60 Hz after 30 seconds of lower cabin buildup.
+The [playable ridge](../games/clearing/README.md#two-cabins-on-the-ridge) places the unlit receiver at (−5.25, 4.875, −5.5) m on a stone terrace. The [clearing test](clearing.cpp) repeats each layout from a clean reset. Both cabins have opposing openings, reversed wind and blocked flues. In the retained independent-pressure control from revision 98460dc, the receiver has identical initial pressure bands for all screens. The following results cover 720 steps at 60 Hz after 30 seconds of lower cabin buildup.
 
 | Screen | Grid first arrival | Triangle first arrival | Grid received | Triangle received |
 |---|---:|---:|---:|---:|
@@ -99,7 +99,43 @@ The [playable ridge](../games/clearing/README.md#two-cabins-on-the-ridge) places
 | Seven boards removed | 4.23 s | 4.10 s | 0.02584 | 0.02659 |
 | Removed | 3.75 s | 3.67 s | 0.04170 | 0.04406 |
 
-Check the combined tracer budget every step to 1e-9. Also remove boards during the sealed run, require no inventory change at the edit and verify intake within two seconds. The Vulkan tour edits at eight seconds, so its arrival clock differs from these fresh starts. Setup and 720-step CPU timings printed by the test are diagnostics, including conservation checks and excluding rendering. They cannot establish frame rate or general scalability.
+Check the combined tracer budget every step to 1e-9. Also remove boards during the sealed run, require no inventory change at the edit and verify intake within two seconds. Setup and 720-step CPU timings printed by the test are diagnostics, including conservation checks and excluding rendering. They cannot establish frame rate or general scalability.
+
+## Connected pressure on the ridge
+
+[Engine tests](environment.cpp) use equal orifice resistances in series with a known 0.62 m³/s solution, a sealed three-node loop, a dead end, reordered edges and a closed edge. Two vertically offset chambers check the direction of flow after a wind reversal and a 75% lower-layer share of one incoming band. After 600 sealed steps, check total energy to 1e-6 J, oxygen to 1e-10 equivalent m³ and tracer to 1e-10 units. Check for zero outdoor collection and no emitted parcels. Invalidating the second site's dispersion settings must leave both sites unchanged.
+
+The [connected trial](../games/clearing/ridge.cpp) adds the porch and uses the measured window for internal exchange. The [regression](clearing.cpp) uses the same buildup and 12 s observation period as the control. Airflow here is initial net window flow. Received is cumulative smoke entering the cabin. Each pair is grid / triangle.
+
+| Screen | Free area (m²) | Airflow (m³/s) | First arrival (s) | Received |
+|---|---:|---:|---:|---:|
+| Sealed | 0 / 0 | 0 / 0 | None / None | 0 / 0 |
+| Seven boards removed | 3.035 / 3.032 | 3.807 / 3.794 | 3.40 / 3.33 | 0.03652 / 0.03796 |
+| Removed | 5.467 / 5.467 | 4.147 / 4.131 | 3.13 / 3.07 | 0.04125 / 0.04350 |
+
+Smoke arrives earlier than in the control. The new intake samples about 0.8 m farther out at the screen and the porch layers mix incoming smoke immediately. This comparison changes both pressure and sampling location. The Vulkan tour opens the screen at eight seconds, so its arrival clock includes time spent sealed.
+
+Restart the unlit uphill cabin at 28 °C and 16% oxygen with ambient porch air at 12 °C and 20.9%. The sealed screen admits no outdoor air. At 0.5 s the window shows about 0.36 m³/s entering low and leaving high. The cabin still has an exterior door and low intake. Compare mean cabin conditions after 12 s.
+
+| Screen | Temperature (°C), grid / triangle | Oxygen (%), grid / triangle |
+|---|---:|---:|
+| Sealed | 26.26 / 26.26 | 16.54 / 16.54 |
+| Seven boards removed | 20.96 / 20.98 | 18.19 / 18.18 |
+| Removed | 20.52 / 20.54 | 18.32 / 18.32 |
+
+Reverse wind and verify that open-screen flow reverses. Reseal with smoke already present and require outdoor withdrawal to stop while allowing internal circulation. Reopen and check recovery. Check combined tracer to 1e-9 each step. These are regression observations for the configured volumes and prescribed wind. Physical validation and larger networks remain open.
+
+### CPU workload comparison
+
+One local Release run timed 720 ambient steps including tracer checks, excluding initialization and rendering. The connected run includes the porch, its outdoor samples, extra budget checks and the joint pressure solve. Each pair is grid / triangle, rounded to milliseconds.
+
+| Screen | Independent control (ms) | Connected (ms) |
+|---|---:|---:|
+| Sealed | 175 / 332 | 126 / 240 |
+| Seven boards removed | 209 / 374 | 257 / 446 |
+| Removed | 218 / 325 | 802 / 1432 |
+
+The open face was the most expensive case, about 2 ms per step for triangles. Profile the number of measured bands, inlet samples, visibility tests and pressure iterations separately before attributing the increase to one subsystem. These single-run timings give no estimate of variance.
 
 ## Window resize regression
 

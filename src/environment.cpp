@@ -1,5 +1,6 @@
 #include "environment.hpp"
 #include "exchange.hpp"
+#include "pressure.hpp"
 #include <type_traits>
 
 namespace spatial {
@@ -37,23 +38,21 @@ double AirSample::transmission(double extinction, double metres) const {
     require(smoke >= 0 && extinction >= 0 && metres >= 0 && std::isfinite(smoke + extinction + metres));
     return std::exp(-extinction * smoke * metres);
 }
-Flow airflow(const LayeredAir &room, const Environment &env) {
+namespace {
+double hydrostatic(const LayeredAir &room, const Environment &env, double y) {
+    const double level = env.profile.boundary(room);
+    auto lift = [&](double degrees) { return 9.81 * (degrees - env.outside) / (273.15 + degrees); };
+    return lift(room.low.degrees) * (std::min(y, level) - env.profile.base) +
+           lift(room.high.degrees) * std::max(0., y - level);
+}
+std::vector<AirPort> pressures(const LayeredAir &room, const Environment &env, Flow &d) {
     const auto &source = env.source;
     require(!source.exhaust || *source.exhaust < env.vents.size());
     require(fraction(source.lowHeatShare) && source.captureFlow >= 0 && source.stackLift >= 0 &&
             std::isfinite(source.captureFlow + source.stackLift + length(env.wind)) &&
             env.outside > -273.15 && room.low.degrees > -273.15 && room.high.degrees > -273.15);
-    Flow d{};
     d.fire = react(source.model, (source.upper ? room.high : room.low).oxygenFraction, source.ignited,
                    source.supply);
-    const double level = env.profile.boundary(room);
-    auto lift = [&](double degrees) { return 9.81 * (degrees - env.outside) / (273.15 + degrees); };
-    // Integrate the hydrostatic head up to each opening through both layers.
-    auto head = [&](double y) {
-        return lift(room.low.degrees) * (std::min(y, level) - env.profile.base) +
-               lift(room.high.degrees) * std::max(0., y - level);
-    };
-
     std::vector<AirPort> ports;
     for (size_t i = 0; i < env.vents.size(); i++) {
         auto &[a, n, offset] = env.vents[i];
@@ -62,14 +61,18 @@ Flow airflow(const LayeredAir &room, const Environment &env) {
         double speed = -dot(n, env.wind);
         double stack =
             source.exhaust == i ? d.fire.intensity * 9.81 * (a.centre.y - a.top) * source.stackLift : 0;
-        ports.push_back({a.area, .5 * speed * std::abs(speed) - head(a.centre.y) - stack});
+        ports.push_back({a.area, .5 * speed * std::abs(speed) - hydrostatic(room, env, a.centre.y) - stack});
     }
     d.bands.resize(ports.size());
-    balanceAir(ports, d.bands);
+    return ports;
+}
+void exterior(const LayeredAir &room, const Environment &env, Flow &d) {
+    const auto &source = env.source;
+    const double level = env.profile.boundary(room);
     // The pressure solve retains the signs of both bands. Split a band cut
     // by the interface in proportion to its clear vertical span.
-    d.release.resize(ports.size());
-    for (size_t index = 0; index < ports.size(); ++index) {
+    d.release.resize(d.bands.size());
+    for (size_t index = 0; index < d.bands.size(); ++index) {
         const auto &[a, normal, offset] = env.vents[index];
         double rate = d.bands[index];
         double below = a.top > a.bottom ? std::clamp((level - a.bottom) / (a.top - a.bottom), 0., 1.)
@@ -125,9 +128,93 @@ Flow airflow(const LayeredAir &room, const Environment &env) {
             d.captured = std::clamp(-d.bands[i] / demand, 0., 1.);
         d.release[i].rate += d.fire.smokeRate * d.captured;
     }
-    return d;
 }
 
+// Split at both old interfaces. This preserves vertical overlap even if
+// a low donor spills into both layers of its neighbour.
+void route(const AirLink &link, double rate, std::span<const Region> sites, NetworkFlow &result) {
+    const auto &[a, b, band] = link;
+    if (rate == 0)
+        return;
+    auto level = [&](size_t i) {
+        return sites[i].inputs.profile.boundary(sites[i].state.room) +
+               (sites[i].translation.y - sites[a].translation.y);
+    };
+    size_t src = rate > 0 ? a : b, dst = rate > 0 ? b : a;
+    double donor = level(src), receiver = level(dst);
+    const auto &room = sites[src].state.room;
+    auto &out = result.rooms[src], &in = result.rooms[dst];
+    std::array cuts{band.bottom, std::clamp(donor, band.bottom, band.top),
+                    std::clamp(receiver, band.bottom, band.top), band.top};
+    std::sort(cuts.begin(), cuts.end());
+    for (int i = 1; i < 4; i++) {
+        if (cuts[i] == cuts[i - 1])
+            continue;
+        double q = std::abs(rate) * ((cuts[i] - cuts[i - 1]) / (band.top - band.bottom));
+        bool low = cuts[i] <= donor;
+        (low ? out.low : out.high).out += q;
+        (cuts[i] <= receiver ? in.lowFeed : in.highFeed).add(low ? room.low : room.high, q);
+    }
+}
+} // namespace
+Flow airflow(const LayeredAir &room, const Environment &env) {
+    Flow d{};
+    auto ports = pressures(room, env, d);
+    d.pressure = balanceAir(ports, d.bands);
+    exterior(room, env, d);
+    return d;
+}
+NetworkFlow networkAirflow(std::span<const Region> sites, std::span<const AirLink> links) {
+    NetworkFlow result;
+    for (auto &site : sites)
+        require(std::isfinite(length(site.translation)));
+    result.rooms.resize(sites.size());
+    std::vector<bool> connected(sites.size());
+    std::vector<PressureEdge> edges;
+    for (auto &[a, b, band] : links) {
+        require(a < sites.size() && b < sites.size() && a != b && positive(band.area) &&
+                band.bottom < band.top && std::isfinite(band.top - band.bottom) &&
+                std::isfinite(length(band.centre)) && band.centre.y >= band.bottom &&
+                band.centre.y <= band.top);
+        connected[a] = connected[b] = true;
+        auto head = [&](size_t i) {
+            double y = band.centre.y + (sites[a].translation.y - sites[i].translation.y);
+            return hydrostatic(sites[i].state.room, sites[i].inputs, y);
+        };
+        edges.push_back({a + 1, b + 1, band.area, head(a) - head(b)});
+    }
+    for (size_t i = 0; i < sites.size(); i++) {
+        auto &r = sites[i];
+        if (!connected[i]) {
+            result.rooms[i] = airflow(r.state.room, r.inputs);
+            continue;
+        }
+        auto ports = pressures(r.state.room, r.inputs, result.rooms[i]);
+        for (auto p : ports)
+            edges.push_back({0, i + 1, p.area, p.head});
+    }
+    if (links.empty())
+        return result;
+    auto solved = balanceNetwork(sites.size(), edges);
+    size_t first = links.size();
+    for (size_t i = 0; i < sites.size(); i++)
+        if (connected[i]) {
+            auto &d = result.rooms[i];
+            d.pressure = solved.pressure[i + 1];
+            for (auto &q : d.bands)
+                q = solved.rate[first++];
+            exterior(sites[i].state.room, sites[i].inputs, d);
+        }
+    result.links.assign(solved.rate.begin(), solved.rate.begin() + links.size());
+    for (size_t i = 0; i < links.size(); i++)
+        route(links[i], result.links[i], sites, result);
+    for (auto &d : result.rooms) {
+        d.low.in += d.lowFeed.volume;
+        d.high.in += d.highFeed.volume;
+        d.exchange = d.low.in + d.high.in;
+    }
+    return result;
+}
 namespace {
 void advanceRoom(Atmosphere &state, const Environment &env, const Flow &rates, double dt) {
     auto &room = state.room;
@@ -141,13 +228,15 @@ void advanceRoom(Atmosphere &state, const Environment &env, const Flow &rates, d
     double mixing = c.mixing + c.flowMix * rates.exchange +
                     c.thermalMix * std::sqrt(std::max(0., room.low.degrees - room.high.degrees));
     double share = env.source.lowHeatShare;
-    auto loss = room.advance({rates.low, rates.high, env.outside, rise, sink, mixing, power * share,
-                              power * (1 - share), source * (1 - capture), env.oxygen,
-                              env.source.upper ? 0. : oxygen, env.source.upper ? oxygen : 0.},
-                             env.shell, env.minVolume, dt);
+    auto loss =
+        room.advance({rates.low, rates.high, env.outside, rise, sink, mixing, power * share,
+                      power * (1 - share), source * (1 - capture), env.oxygen, env.source.upper ? 0. : oxygen,
+                      env.source.upper ? oxygen : 0., rates.lowFeed, rates.highFeed},
+                     env.shell, env.minVolume, dt);
     state.seconds += dt;
     state.emitted += source * dt;
     state.exhausted += source * capture * dt + loss.smoke;
+    state.returned += dt * (rates.lowFeed.smoke + rates.highFeed.smoke);
 
     state.heated += power * dt;
     state.lost += loss.joules;
@@ -175,17 +264,19 @@ double outdoorDensity(std::span<const Region> sites, Vec point) {
     return total;
 }
 void advanceAtmospheres(std::span<const Region> sites, double dt) {
+    advanceAtmospheres(sites, dt, {});
+}
+void advanceAtmospheres(std::span<const Region> sites, double dt, std::span<const AirLink> links) {
     require(positive(dt));
     std::vector<Atmosphere> next;
-    std::vector<Flow> flows;
     std::vector<Inlet> samples;
     auto field = sharedField(sites);
     next.reserve(sites.size());
-    flows.reserve(sites.size());
+    auto flows = networkAirflow(sites, links).rooms;
     for (unsigned i = 0; i < sites.size(); i++) {
         const auto &site = sites[i];
         next.push_back(site.state);
-        auto &rates = flows.emplace_back(airflow(site.state.room, site.inputs));
+        auto &rates = flows[i];
         advanceRoom(next.back(), site.inputs, rates, dt);
         for (auto &sample : rates.incoming) {
             sample.point = sample.point + site.translation;
@@ -204,6 +295,7 @@ void advanceAtmospheres(std::span<const Region> sites, double dt) {
         auto &w = next.at(s.destination / 2);
         (s.destination % 2 ? w.room.high : w.room.low).smoke += s.received;
         w.returned += s.received;
+        w.collected += s.received;
     }
 
     for (size_t i = 0; i < sites.size(); i++) {

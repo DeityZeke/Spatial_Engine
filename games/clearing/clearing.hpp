@@ -101,6 +101,10 @@ Frame build(Style, const World &, Layout = Layout::clearing);
 struct Ridge {
     static constexpr Vec offset{-5.25, 4.875, -5.5};
     World valley, uphill;
+    Atmosphere porch;
+    bool warm = false;
+    std::vector<Vent> screen;
+    std::vector<AirLink> links;
     Frame view;
     Openings receiver;
     Layout layout = Layout::screen;
@@ -108,6 +112,8 @@ struct Ridge {
     double receivedRate = 0;
     void reset(Style);
     void rebuild(Style);
+    std::array<Region, 3> regions();
+    void reverse();
     void tick();
 };
 Openings measure(const Scene &);
