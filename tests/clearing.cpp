@@ -558,13 +558,17 @@ void connectedRidge(Style style) {
                                                : "bare")
                   << " area " << area << " q " << q << " pressure " << flow.rooms[1].pressure << std::endl;
         bool porchFirst = false;
+        AtmosphereWork work;
         auto begin = Clock::now();
         for (int i = 0; i < 720; i++) {
-            r.tick();
+            r.tick(&work);
             audit();
             porchFirst |= r.porch.returned > 0 && r.uphill.airState.returned == 0;
         }
         auto done = Clock::now();
+        std::cout << "Work ms setup " << work.setupMs << " airflow " << work.airflowMs << " rooms "
+                  << work.roomsMs << " collect " << work.collectMs << " drift " << work.driftMs << " samples "
+                  << work.samples << " clouds " << work.clouds << std::endl;
         if (layout == Layout::screen)
             CHECK(r.firstArrival < 0 && r.porch.returned == 0);
         else
@@ -581,6 +585,26 @@ void connectedRidge(Style style) {
         }
         if (layout != Layout::screen)
             CHECK(r.porch.plumes.retained() > 0);
+        if (layout == Layout::bare) {
+            auto saved = r.frames;
+            auto &pool = r.porch.plumes;
+            auto inventory = r.uphill.airState.room.smoke();
+            CHECK(!pool.clouds.empty());
+            auto p = pool.clouds.front().centre + pool.storageOrigin();
+            auto before = networkAirflow(r.regions(), r.links).links;
+            r.place(true, true);
+            CHECK(saved->get(Ridge::upper).geometry == r.frames->get(Ridge::upper).geometry);
+            CHECK(length(saved->world(Ridge::upper).origin - Ridge::offset) == 0);
+            CHECK(length(r.frames->world(Ridge::vestibule).origin - r.frames->world(Ridge::upper).origin) ==
+                  0);
+            CHECK(r.uphill.airState.room.smoke() == inventory &&
+                  networkAirflow(r.regions(), r.links).links != before);
+            CHECK(length(pool.clouds.front().centre + pool.storageOrigin() - p) == 0);
+            for (int i = 0; i < 120; i++) {
+                r.tick();
+                audit();
+            }
+        }
         r.warm = true;
         r.reset(style);
         if (layout == Layout::screen) {

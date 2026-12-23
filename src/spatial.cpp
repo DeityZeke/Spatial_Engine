@@ -110,8 +110,12 @@ bool crosses(Box b, Vec o, Vec d, double end) {
 }
 } // namespace
 Obstacles::Obstacles(const Scene &s) : items(s.items), unavailable(s.unavailable) {
-    if (!items.empty())
+    if (!items.empty()) {
         build(0, items.size());
+        coverage = tree.front().bounds;
+    }
+    for (auto gap : unavailable)
+        coverage = coverage ? unite(*coverage, gap) : gap;
 }
 void Obstacles::build(size_t first, size_t end) {
     size_t id = tree.size();
@@ -141,13 +145,14 @@ std::optional<double> Obstacles::distance(Vec o, Vec d, double reach) const {
         throw std::invalid_argument("invalid obstacle query");
     d = d * (1 / norm);
     double missing = inf;
-    bool hit = false;
-    probe(o, d, reach, hit, missing);
+    std::optional<Hit> hit;
+    probe(o, d, reach, hit, missing, 0);
     if (missing <= reach)
         throw std::runtime_error("incomplete obstacle coverage");
     return hit ? std::optional<double>{reach} : std::nullopt;
 }
-void Obstacles::probe(Vec o, Vec d, double &reach, bool &hit, double &missing) const {
+void Obstacles::probe(Vec o, Vec d, double &reach, std::optional<Hit> &hit, double &missing,
+                      DomainId domain) const {
     for (size_t i = 0; i < tree.size();) {
         auto &node = tree[i++];
         if (!crosses(node.bounds, o, d, reach)) {
@@ -156,8 +161,9 @@ void Obstacles::probe(Vec o, Vec d, double &reach, bool &hit, double &missing) c
         }
         for (size_t j = node.begin; j < node.begin + node.count; j++) {
             double t = std::visit([&](const auto &s) { return intersect(s, o, d); }, items[j].shape);
-            if (t <= reach) {
-                hit = true;
+            if (t <= reach && (!hit || t < reach || domain < hit->domain ||
+                               (domain == hit->domain && items[j].id < hit->id))) {
+                hit = Hit{items[j].id, t, domain};
                 reach = t;
             }
         }
@@ -166,24 +172,38 @@ void Obstacles::probe(Vec o, Vec d, double &reach, bool &hit, double &missing) c
         missing = std::min(missing, intersect(b, o, d, true));
 }
 void ObstacleField::add(std::shared_ptr<const Obstacles> index, Vec translation) {
-    if (!std::isfinite(length(translation)))
-        throw std::invalid_argument("invalid obstacle placement");
-    if (index)
-        instances.push_back({std::move(index), translation});
+    place(std::move(index), Rigid{translation}, 0);
 }
-std::optional<double> ObstacleField::distance(Vec o, Vec d, double reach, Vec translation) const {
+void ObstacleField::place(std::shared_ptr<const Obstacles> index, const Rigid &pose, DomainId id) {
+    pose.validate();
+    if (!index)
+        return;
+    auto b = index->bounds();
+    if (b)
+        instances.push_back({std::move(index), pose, id, pose.bounds(*b)});
+}
+Result ObstacleField::first(Vec o, Vec d, double reach, Vec translation) const {
     double norm = length(d);
     if (!(norm > 0 && reach >= 0 && std::isfinite(norm + length(o) + reach + length(translation))))
         throw std::invalid_argument("invalid obstacle query");
-    d = d * (1 / norm);
+    d = {d.x / norm, d.y / norm, d.z / norm};
     double missing = inf;
-    bool hit = false;
-    for (auto &[index, offset] : instances)
-        index->probe(o + (translation - offset), d, reach, hit, missing);
+    Result result;
+    for (auto &[index, pose, id, bounds] : instances) {
+        if (!crosses(bounds, o + translation, d, reach))
+            continue;
+        Vec local = pose.localDirection(o + (translation - pose.origin));
+        index->probe(local, pose.localDirection(d), reach, result.closestKnown, missing, id);
+    }
     // Unknown space behind a closer solid in another index cannot change the result.
-    if (missing <= reach)
+    result.complete = missing > reach;
+    return result;
+}
+std::optional<double> ObstacleField::distance(Vec o, Vec d, double reach, Vec translation) const {
+    auto result = first(o, d, reach, translation);
+    if (!result.complete)
         throw std::runtime_error("incomplete obstacle coverage");
-    return hit ? std::optional<double>{reach} : std::nullopt;
+    return result.closestKnown ? std::optional<double>{result.closestKnown->metres} : std::nullopt;
 }
 bool ObstacleField::clear(Vec from, Vec to, Vec translation) const {
     Vec delta = to - from;

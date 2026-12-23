@@ -72,6 +72,13 @@ void drift(Puff &p, Vec wind, double dt, const ObstacleField &field, Vec offset,
 } // namespace
 void Plumes::tick(std::span<const Emission> release, Vec wind, const Dispersion &model,
                   const ObstacleField &obstacles, double dt, Vec translation) {
+    tickPlaced(release, wind, model, obstacles, dt, Rigid{translation});
+}
+void Plumes::tickPlaced(std::span<const Emission> release, Vec wind, const Dispersion &model,
+                        const ObstacleField &obstacles, double dt, const Rigid &emitter) {
+    emitter.validate();
+    if (length(emitter.y - Vec{0, 1, 0}) > 1e-12)
+        throw std::invalid_argument("tilted plume source");
     if (!(dt > 0 && model.batch > 0 && model.radius > 0 && model.lifetime > 0 && model.growth >= 0 &&
           model.decay >= 0 && model.aging >= 0 && model.lift >= 0 &&
           std::isfinite(dt + length(wind) + model.batch + model.lifetime + model.radius + model.growth +
@@ -82,7 +89,10 @@ void Plumes::tick(std::span<const Emission> release, Vec wind, const Dispersion 
               (e.rate == 0 || std::abs(length(e.normal) - 1) < 1e-9)))
             throw std::invalid_argument("invalid emission");
     field = obstacles;
-    offset = translation;
+    offset = storageOrigin(emitter.origin);
+    bool moved =
+        previous && (length(emitter.origin - previous->origin) > 0 || length(emitter.x - previous->x) > 0);
+    previous = emitter;
     for (auto &cloud : clouds) {
         cloud.age += dt;
         drift(cloud, wind, dt, field, offset, model.lift);
@@ -103,6 +113,8 @@ void Plumes::tick(std::span<const Emission> release, Vec wind, const Dispersion 
     for (unsigned i = 0; i < pending.size(); ++i) {
         auto &bin = pending[i];
         auto port = i < release.size() ? release[i] : Emission{};
+        port.origin = (emitter.origin - offset) + emitter.displacement(port.origin);
+        port.normal = emitter.normal(port.normal);
         auto emit = [&] {
             double phase = 2.39996323 * sequence++;
             Vec origin = bin.moment * (1. / bin.amount);
@@ -114,7 +126,7 @@ void Plumes::tick(std::span<const Emission> release, Vec wind, const Dispersion 
             bin = {};
         };
         if (bin.amount > 0 &&
-            (port.rate == 0 || dot(bin.normal, port.normal) < 1. - 1e-9 || bin.width != port.width ||
+            (moved || port.rate == 0 || dot(bin.normal, port.normal) < 1. - 1e-9 || bin.width != port.width ||
              length(bin.moment * (1 / bin.amount) - port.origin) > .5))
             emit();
         double amount = port.rate * dt;

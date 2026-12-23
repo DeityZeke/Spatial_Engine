@@ -68,6 +68,14 @@ Relative velocity between world and local medium includes frame translation and 
 
 A rotated barrel may have no exactly grid-aligned world representation. Keep local support and use conservative world bounds; do not round away a thin wall. Candidate numeric formats (fixed point, signed indices, double coordinates, region/local offsets) remain open. Each provider must document representable range and units, overflow handling, and conversions between types.
 
+### Implemented rigid frames
+
+The [standalone foundation](../src/README.md#independent-domains) uses a right-handed orthonormal basis stored by columns. Axis angles are in radians, positions and displacements in metres. `parent.compose(child)` applies the child transform first. For a rigid pose, points use Rp + t, directions, displacements and normals use Rv and inverse conversion applies the transpose after any origin subtraction. Relative transforms subtract origins before rotating. The code rejects scale, shear and reflection. It checks squared column lengths, orthogonality and the right-handed cross product to tolerance 1e-12.
+
+Frame arithmetic uses binary64. Each supplied or composed translation, including a requested relative transform, must have finite length at most 2^40 m. The exact local grid index range is unchanged. A world point rounded at large coordinates can lose local precision. Prefer relative origins and retain local cell addresses. The [controlled tests](../tests/README.md#domain-motion-and-detachment) use a 5 µm round-trip tolerance near 2^34 m and 1e-10 m intersection tolerance in a small scene. They establish fixture-specific error bounds. Arbitrary boundary classification at those tolerances remains unverified.
+
+World bounds project the local box half-extents through the absolute basis and add a per-axis guard of `8e-12 × (1 + |origin| + |lo| + |hi|)` in metre coordinates. The guard accommodates basis tolerance and rounding, growing deliberately loose at large offsets. The local query remains authoritative. Finite, well-formed local primitives are required. This implementation offers approximate transformed intersections with exact floating-point tie comparison. It provides no certified exact conversion for rotated contacts or globally aligned cell ownership.
+
 ## 4. Contact, intersection and traversal semantics
 
 Cell ownership is not geometric contact. Adjacent half-open cells have unique point ownership but can touch. Define whether a query includes zero-distance contacts, inside starts, tangencies, simultaneous axis crossings, boundary-only intersections or positive-measure overlap. A ray at x=0 heading left immediately enters cell -1 after its origin; the origin belongs to cell 0. A ray along an exact cell face needs a declared contact policy, not accidental results from iteration order. Stable tie-breaking is required when the operation promises a unique ordered result.

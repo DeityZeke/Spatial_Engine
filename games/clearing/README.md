@@ -114,6 +114,21 @@ Press **K** in either game. The clearing waits while you observe a separate expe
 
 ![Warm start with opposite flows through the sealed porch window](ridge-counterflow.png)
 
+### Move the uphill cabin
+
+In the ridge trial, **M** toggles a 3 m shift toward negative world X. **Y** toggles a 30° turn about a vertical pivot near the front wall. They work independently, including while paused. **X** keeps the placement when editing the screen. **R** and **T** restart at the original placement.
+
+1. Press **K**, then **X** twice to remove the screen. Press **T** for a warm start and let the lower cabin smoke reach the upper window for about ten seconds.
+2. Press **B** so the uphill window starts exhausting. After about 1.5 seconds press **P** to freeze time. Look for amber smoke at the window.
+3. Press **M** and **Y**. The terrace, cabin, stored air and porch move together. The outdoor plume stays where it was. The pressure readings and trails change with the wind relative to the walls.
+4. Press **P** again. New exhaust joins the air outside the moved window. Use **I** to compare normal and highlighted smoke.
+
+| Before moving | Same instant after shifting and turning |
+|---|---|
+| ![Smoke emerging from the original uphill window](ridge-before.png) | ![Turned cabin with the previous plume left in the air](ridge-moved.png) |
+
+The preview keeps two local acceleration structures on the GPU. The second receives the same pose as the [simulation](../../src/README.md#air-and-moving-frames). Only the placement changes on M or Y. The experiment uses discrete moves and assumes the structure is stationary between them. It omits motion-induced wind, displacement of outdoor air and collisions during the move.
+
 ### Reading the ridge instruments
 
 - Positive screen flow enters the porch from outside. Positive window flow enters the cabin from the porch. Both use m³/s. The two window bands sum to the screen flow apart from rounding. The pressure display uses pascals relative to ambient at the base of each volume with an assumed 1.2 kg/m³ air density.

@@ -51,6 +51,12 @@ struct Game {
         }
         if (ridge) {
             switch (k) {
+            case 'M':
+                ridge->place(!ridge->shifted, ridge->turned);
+                break;
+            case 'Y':
+                ridge->place(ridge->shifted, !ridge->turned);
+                break;
             case 'X':
                 ridge->layout = ridge->layout == Layout::screen ? Layout::gap
                                 : ridge->layout == Layout::gap  ? Layout::bare
@@ -182,7 +188,7 @@ struct Game {
     void update(Vulkan &renderer) {
         if (ridge) {
             if (uploadTrial)
-                renderer.upload(ridge->view.geometry);
+                renderer.upload(ridge->view.geometry, &ridge->terrace);
             uploadTrial = false;
             return;
         }
@@ -368,9 +374,9 @@ struct Display {
         auto &clouds = g.clouds;
         clouds.clear();
         clouds.reserve(w.airState.plumes.clouds.size());
-        auto addClouds = [&](const World &source, Vec offset) {
-            for (const auto &p : source.airState.plumes.clouds) {
-                auto pos = p.centre + offset;
+        auto addClouds = [&](const Plumes &pool) {
+            for (const auto &p : pool.clouds) {
+                auto pos = p.centre + pool.storageOrigin();
                 if (dot(pos - e, f) < -p.radius)
                     continue;
                 clouds.push_back({{float(pos.x), float(pos.y), float(pos.z)},
@@ -381,14 +387,17 @@ struct Display {
                                   float(p.underObstacle)});
             }
         };
-        addClouds(w, {});
+        addClouds(w.airState.plumes);
+        Rigid hill{};
         if (g.ridge) {
             auto &up = g.ridge->uphill;
-            addClouds(up, Ridge::offset);
+            hill = g.ridge->frames->world(Ridge::upper);
+            addClouds(up.airState.plumes);
+            addClouds(g.ridge->porch.plumes);
             camera.strain = camera.cough = camera.oxygenStrain = 0;
-            camera.hillX = Ridge::offset.x;
-            camera.hillY = Ridge::offset.y;
-            camera.hillZ = Ridge::offset.z;
+            camera.hillX = float(hill.origin.x);
+            camera.hillY = float(hill.origin.y);
+            camera.hillZ = float(hill.origin.z);
             camera.hillSmoke = float(w.extinction * up.airState.room.smoke() / up.airState.room.volume());
             camera.highlight = g.highlight;
         }
@@ -402,12 +411,12 @@ struct Display {
             auto trail = [&](const Aperture &a, double rate) {
                 if (std::abs(rate) < .01 || streamCount >= streams.size())
                     return;
-                auto c = a.centre + Ridge::offset;
+                auto c = hill.point(a.centre);
                 auto h = a.top - a.bottom;
                 float phase = float(streamCount) * .38197f;
                 streams[streamCount++] = {{float(c.x), float(c.y), float(c.z)},
                                           float(a.area / h),
-                                          {1, 0, 0},
+                                          {float(hill.x.x), 0, float(hill.x.z)},
                                           float(h),
                                           float(rate / a.area),
                                           phase};
@@ -439,7 +448,7 @@ struct Display {
                                           float(i) * .38197f};
             }
         }
-        auto pixels = renderer.draw(camera, clouds, std::span(streams).first(streamCount));
+        auto pixels = renderer.draw(camera, clouds, std::span(streams).first(streamCount), hill.x);
         GdiFlush();
         std::memcpy(data, pixels.data(), pixels.size_bytes());
         if (g.show && g.ridge) {
@@ -488,8 +497,11 @@ struct Display {
                     "X  Screen    B  Reverse wind    T  Warm / ambient restart    R  Restart    I  Highlight "
                     "smoke    P  Pause    K  Back",
                     bright);
-            caption(14, 536,
-                    "WASD  Fly     Drag / arrows  Look     Home  Reset view     H  Hide     Esc  Exit", mint);
+            std::snprintf(line, sizeof(line),
+                          "Uphill   M  Shift %s    Y  Turn %s     WASD  Fly    Drag / arrows  Look    Home  "
+                          "View    H  Hide    Esc  Exit",
+                          r.shifted ? "-3 m" : "0 m", r.turned ? "30 deg" : "0 deg");
+            caption(14, 536, line, mint);
         } else if (g.show) {
             char line[256];
             constexpr auto bright = RGB(247, 245, 226), mint = RGB(153, 234, 203);
@@ -832,11 +844,25 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     key('I');
     view("ridge-normal");
     check(g.ridge->firstArrival > 0, "missing open arrival");
-    key('T', 180);
+    key('T', 600);
     key('B', 90);
     view("ridge-reverse");
+    check(!g.ridge->porch.plumes.clouds.empty(), "no upper exhaust before move");
     auto flow = networkAirflow(g.ridge->regions(), g.ridge->links);
     check(flow.links[0] + flow.links[1] < 0, "wind reversal did not exhaust through window");
+    key('I');
+    key('P');
+    view("ridge-before");
+    auto held = g.ridge->frames;
+    key('M');
+    key('Y');
+    view("ridge-moved");
+    check(held->revision() + 2 == g.ridge->frames->revision() &&
+              held->get(Ridge::upper).geometry == g.ridge->receiver.obstacles,
+          "pose update rebuilt the terrace");
+    key('P', 90);
+    view("ridge-turned");
+    key('I');
     key('X');
     key('T');
     key('T', 30);

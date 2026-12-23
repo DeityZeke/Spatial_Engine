@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <map>
+#include <span>
 #include <optional>
 #include <stdexcept>
 #include <variant>
@@ -52,9 +54,11 @@ struct Item {
     Shape shape;
     std::uint32_t color;
 };
+using DomainId = std::uint64_t;
 struct Hit {
     std::uint32_t id;
     double metres;
+    DomainId domain{};
 };
 struct Result {
     std::optional<Hit> closestKnown;
@@ -85,29 +89,74 @@ class Obstacles {
         size_t begin, count;
     };
     std::vector<Node> tree;
+    std::optional<Box> coverage;
     std::vector<Item> items;
     std::vector<Box> unavailable;
     void build(size_t first, size_t end);
     friend class ObstacleField;
-    void probe(Vec, Vec, double &, bool &, double &) const;
+    void probe(Vec, Vec, double &, std::optional<Hit> &, double &, DomainId) const;
 
   public:
     explicit Obstacles(const Scene &);
+    std::optional<Box> bounds() const { return coverage; }
     std::optional<double> distance(Vec origin, Vec direction, double reach) const;
+};
+// Right-handed basis columns and translation in metres. No scale or shear.
+struct Rigid {
+    Vec origin{}, x{1, 0, 0}, y{0, 1, 0}, z{0, 0, 1};
+    static Rigid rotation(Vec axis, double radians, Vec origin = {});
+    void validate() const;
+    Vec direction(Vec d) const { return x * d.x + y * d.y + z * d.z; }
+    Vec normal(Vec n) const { return direction(n); }
+    Vec displacement(Vec v) const { return direction(v); }
+    Vec point(Vec p) const { return origin + displacement(p); }
+    Vec localDirection(Vec v) const { return {dot(x, v), dot(y, v), dot(z, v)}; }
+    Vec localPoint(Vec p) const { return localDirection(p - origin); }
+    Rigid compose(const Rigid &child) const;
+    Rigid relativeTo(const Rigid &other) const;
+    Box bounds(Box local) const;
 };
 // Immutable local indices placed in one shared coordinate frame. Query
 // offsets keep small local displacements independent of a large common origin.
 class ObstacleField {
     struct Placement {
         std::shared_ptr<const Obstacles> index;
-        Vec translation;
+        Rigid pose;
+        DomainId id;
+        Box worldBounds;
     };
     std::vector<Placement> instances;
 
   public:
     void add(std::shared_ptr<const Obstacles>, Vec translation = {});
+    void place(std::shared_ptr<const Obstacles>, const Rigid &, DomainId);
+    Result first(Vec origin, Vec direction, double reach, Vec translation = {}) const;
     std::optional<double> distance(Vec origin, Vec direction, double reach, Vec translation = {}) const;
     bool clear(Vec from, Vec to, Vec translation = {}) const;
+};
+struct Domain {
+    DomainId id, parent; // Zero designates the world.
+    Rigid local;
+    std::shared_ptr<const Obstacles> geometry;
+};
+// Build the complete snapshot before replacing the previous one.
+class Domains {
+    struct Entry {
+        Domain domain;
+        Rigid world{};
+        enum { pending, visiting, resolved } state = pending;
+    };
+    std::map<DomainId, Entry> entries;
+    ObstacleField field;
+    std::uint64_t version;
+
+  public:
+    Domains(std::uint64_t revision, std::span<const Domain>);
+    std::uint64_t revision() const { return version; }
+    const Domain &get(DomainId id) const { return entries.at(id).domain; }
+    const Rigid &world(DomainId id) const { return entries.at(id).world; }
+    Rigid relative(DomainId from, DomainId to) const { return world(from).relativeTo(world(to)); }
+    const ObstacleField &obstacles() const { return field; }
 };
 void meshBox(Scene &, Box, std::uint32_t id, std::uint32_t color);
 void gridBox(Scene &, Box, std::uint32_t id, std::uint32_t color);

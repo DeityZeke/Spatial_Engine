@@ -33,6 +33,7 @@ struct Node {
 };
 static_assert(sizeof(Node) == 80 && sizeof(Camera) == 128 && sizeof(Cloud) == 32 && sizeof(WindTrail) == 48);
 constexpr size_t maxTrails = 16, trailBytes = maxTrails * sizeof(WindTrail);
+using Basis = std::array<float, 4>;
 constexpr size_t maxClouds = 1024;
 constexpr size_t maxNodes = 65536;
 struct Primitive {
@@ -90,6 +91,7 @@ void bake(std::vector<Node> &out, std::span<Primitive> p) {
 }
 } // namespace
 struct Vulkan::Device {
+    bool hasSecond = false;
     VkInstance instance{};
     VkPhysicalDevice gpu{};
     VkDevice dev{};
@@ -152,7 +154,7 @@ struct Vulkan::Device {
         for (unsigned i = 0; i < 3; i++) {
             Storage &b = buffers[i];
             VkBufferCreateInfo buffer{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-            buffer.size = i == 2 ? trailBytes + maxClouds * sizeof(Cloud)
+            buffer.size = i == 2 ? sizeof(Basis) + trailBytes + maxClouds * sizeof(Cloud)
                           : i    ? maxNodes * sizeof(Node)
                                  : width * height * 4;
             buffer.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
@@ -267,18 +269,26 @@ Vulkan::Vulkan(const char *path) : device(std::make_unique<Device>()) {
     device->init(path);
 }
 Vulkan::~Vulkan() = default;
-void Vulkan::upload(const Scene &scene) {
-    if (scene.items.empty() || scene.items.size() > maxNodes / 2)
+void Vulkan::upload(const Scene &scene, const Scene *second) {
+    if (scene.items.empty() || scene.items.size() > maxNodes / 2 ||
+        (second && (second->items.empty() || second->items.size() > maxNodes / 2 - scene.items.size())))
         throw std::length_error("preview primitive limit");
     std::vector<Primitive> p;
     for (auto &item : scene.items)
         p.push_back({std::visit([](auto &a) { return bounds(a); }, item.shape), &item});
     std::vector<Node> nodes;
     bake(nodes, p);
+    if (second) {
+        p.clear();
+        for (auto &item : second->items)
+            p.push_back({std::visit([](auto &a) { return bounds(a); }, item.shape), &item});
+        bake(nodes, p);
+    }
     std::memcpy(device->buffers[1].data, nodes.data(), nodes.size() * sizeof(Node));
+    device->hasSecond = second != nullptr;
 }
 std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> clouds,
-                                            std::span<const WindTrail> trails) {
+                                            std::span<const WindTrail> trails, Vec secondAxis) {
     auto &d = *device;
     if (clouds.size() > maxClouds)
         throw std::length_error("Too many preview clouds");
@@ -286,10 +296,13 @@ std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> 
     if (trails.size() > maxTrails)
         throw std::length_error("Too many wind trails");
     view.trailCount = static_cast<unsigned>(trails.size());
+    auto *air = static_cast<char *>(d.buffers[2].data);
+    Basis basis{float(secondAxis.x), float(secondAxis.z), float(d.hasSecond), 0};
+    std::memcpy(air, basis.data(), sizeof(basis));
     if (!trails.empty())
-        std::memcpy(d.buffers[2].data, trails.data(), trails.size_bytes());
+        std::memcpy(air + sizeof(basis), trails.data(), trails.size_bytes());
     if (!clouds.empty())
-        std::memcpy(static_cast<char *>(d.buffers[2].data) + trailBytes, clouds.data(), clouds.size_bytes());
+        std::memcpy(air + sizeof(basis) + trailBytes, clouds.data(), clouds.size_bytes());
     check(vkResetCommandBuffer(d.cmd, 0));
     VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     check(vkBeginCommandBuffer(d.cmd, &begin));

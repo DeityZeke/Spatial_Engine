@@ -106,6 +106,11 @@ struct Ridge {
     std::vector<Vent> screen;
     std::vector<AirLink> links;
     Frame view;
+    Scene terrace;
+    static constexpr DomainId lower = 101, upper = 202, vestibule = 303;
+    std::shared_ptr<const Domains> frames;
+    bool shifted = false, turned = false;
+    void place(bool shift, bool turn);
     Openings receiver;
     Layout layout = Layout::screen;
     double elapsed = 0, firstArrival = -1;
@@ -114,7 +119,7 @@ struct Ridge {
     void rebuild(Style);
     std::array<Region, 3> regions();
     void reverse();
-    void tick();
+    void tick(AtmosphereWork *work = nullptr);
 };
 Openings measure(const Scene &);
 int play(Style, int argc, char **argv);

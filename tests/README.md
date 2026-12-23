@@ -5,11 +5,35 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 | Target | Scope and controls |
 |---|---|
 | [foundation_tests](foundation.cpp) | F-01 to F-04, F-15, F-17, F-34 and S-11 subsets. Signed boundaries and rejections, one-cell cut from a 10 m cube, 729 small cuts against explicit cell membership, analytical heat and rain controls, and [opening](../docs/Verification_and_Benchmarking.md#shared-opening-fixture) with grid, triangle and mixed geometry. Verify hit identity, distances, a retained closed copy, negative translations and a gap before a known hit. |
+| [domain_tests](domains.cpp) | Parts of F-04, F-25 and S-01. Compare transformed mixed-geometry queries with baked triangles, retain old snapshots and measure placement separately from construction. |
 | [environment_tests](environment.cpp) | Standalone reaction, chamber, transfer, rollback and obstacle checks with no game dependency. |
 | [clearing_tests](clearing.cpp) | F-08, S-11 and S-19 subsets. Both host styles exercise the doorway, collision, repeated scene observation, foliage clearance and 100 seconds of fixed inputs. Compare flow, smoke and temperature order under wind and ventilation changes. Check 12 L stored and 0.5 L spilled from 12.5 L supplied. |
 | [Window tours](../games/clearing/windows.cpp) | Optional Windows Vulkan inspection. Use `Build.ps1 -Tours` or run each executable with `--tour output-directory`. Drive the shared window keyboard handler, verify interactions, capture the composed frames and exit. Inspect doorway, hearth, flue, ventilation, lamp, collector and creek visually. No image equality or performance claim. |
 
 Keep raw numerical conservation tests separate from reconciliation fault tests. There is no global ledger or automatic repair in these experiments.
+
+## Domain motion and detachment
+
+The [domain test](domains.cpp) retains a negative-origin parent near 2^34 m and a tilted child containing a single 2^42-cell solid. Check all eight corners against the world bounds, point round trips within 5 µm, vector round trips within 1e-14 and relative placement. Move the parent, reverse record order and grow the container. The old hit survives on the old snapshot and the new one misses. Both use the same local index. Duplicate IDs, reserved zero, missing parents, cycles, scale, reflection and nonfinite poses must fail without replacing the published snapshot.
+
+Compare 4,000 seeded rays across 40 poses of two placements sharing analytical boxes, grid boxes and triangles. The linear oracle triangulates boxes, explicitly applies pitch and yaw to vertices, then traces world-space triangles. Require the same hit status, domain and local ID, and distances within 1e-10 m. Separate rotated fixtures check equal-distance ties and unavailable-only domains before, at and beyond known hits in either input order.
+
+One CPU Release run on the development machine gave the following elapsed times.
+
+| Work | ms |
+|---|---:|
+| Build one local 30-item hierarchy | 0.010 |
+| Compose 40 rotations | 0.010 |
+| Resolve 40 two-domain snapshots including placement bounds | 0.034 |
+| Rebuild the triangle reference for 40 poses | 0.783 |
+| Query local indices 4,000 times | 0.426 |
+| Linear world queries including comparisons | 13.653 |
+| Build 10,000 single-domain snapshots with a one-cell box | 3.432 |
+| Same with one 16,384³-cell box | 3.328 |
+
+Both boxes have one stored record. This checks that placement avoids cell enumeration. It says little about a large active population. Timings include clock overhead, and the linear oracle uses more primitives. No throughput or general speedup claim follows.
+
+[Environmental checks](environment.cpp) move a rotated barrier between observations. A stored plume retains the old occlusion and the current query sees the newly clear path. Move and turn an emitter after seven steps, with one active batch and one pending. The old two batches stay near the old opening. New exhaust leaves along the rotated normal. Track 0.8 total tracer units within 1e-10. Reject mixed snapshots, misaligned anchors, tilted atmospheres and mismatched local geometry. [Both ridge styles](clearing.cpp) move while the upper window exhausts, retain the same geometry and indoor inventory, verify changed flow and audit 120 more steps. The [visual comparison](../games/clearing/README.md#move-the-uphill-cabin) freezes both views at 11.5 seconds.
 
 ## Independent environment tests
 
@@ -136,6 +160,21 @@ One local Release run timed 720 ambient steps including tracer checks, excluding
 | Removed | 218 / 325 | 802 / 1432 |
 
 The open face was the most expensive case, about 2 ms per step for triangles. Profile the number of measured bands, inlet samples, visibility tests and pressure iterations separately before attributing the increase to one subsystem. These single-run timings give no estimate of variance.
+
+### Instrumented connected trial
+
+The optional `AtmosphereWork` argument to `advanceAtmospheres` accumulates elapsed CPU-side wall time and counts only on successful publication. The [ridge test](clearing.cpp) prints the following stages for 720 steps. One CPU Release run after domain integration gave these totals in milliseconds.
+
+| Style and screen | Field setup | Airflow | Rooms | Collection | Drift | Inlet samples | Cloud visits | Whole trial |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Grid sealed | 0.18 | 3.24 | 0.66 | 4.13 | 120.87 | 9,762 | 106,617 | 129.48 |
+| Grid gap | 0.16 | 23.76 | 1.06 | 68.23 | 170.64 | 19,116 | 170,292 | 264.33 |
+| Grid removed | 0.16 | 40.99 | 1.37 | 614.47 | 177.44 | 48,642 | 174,081 | 835.18 |
+| Mesh sealed | 0.15 | 3.70 | 0.74 | 4.25 | 248.27 | 9,744 | 106,617 | 257.58 |
+| Mesh gap | 0.17 | 29.02 | 1.10 | 134.61 | 333.97 | 19,092 | 171,555 | 499.49 |
+| Mesh removed | 0.21 | 46.02 | 1.43 | 1,180.02 | 306.05 | 48,624 | 175,344 | 1,534.51 |
+
+Airflow includes port preparation, solving and routing. Rooms includes state copies, indoor advancement and inlet preparation. Collection includes demand, visibility and credits. Drift includes cloud movement, batching and publication. Counts sum the sample and cloud populations over steps. The whole trial also includes scenario setup per tick, cleanup and conservation checks, excluding initial reset and rendering. With the screen removed, collection cost dominated in both styles. Separate candidate rejection from visibility traversal in a follow-up measurement.
 
 ## Window resize regression
 

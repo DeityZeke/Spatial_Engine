@@ -1,6 +1,8 @@
 #include "clearing.hpp"
+#include <numbers>
 namespace clearing {
 void Ridge::reset(Style style) {
+    shifted = turned = false;
     valley = World{};
     valley.apply(Action::reverse);
     valley.apply(Action::flue);
@@ -54,26 +56,19 @@ void Ridge::rebuild(Style style) {
     links.clear();
     for (auto a : {receiver.side.lower, receiver.side.upper})
         if (a.area > 0)
-            links.push_back({2, 1, a});
-    // Render a translated copy. The solver uses the two local indices.
-    for (auto item : other.geometry.items) {
-        if (auto *b = std::get_if<Box>(&item.shape)) {
-            b->lo = b->lo + offset;
-            b->hi = b->hi + offset;
-        } else if (auto *t = std::get_if<Triangle>(&item.shape)) {
-            t->a = t->a + offset;
-            t->b = t->b + offset;
-            t->c = t->c + offset;
-        } else {
-            auto &grid = std::get<GridBox>(item.shape);
-            for (int i = 0; i < 3; i++) {
-                grid.lo[i] += index(offset[i]);
-                grid.hi[i] += index(offset[i]);
-            }
-        }
-        item.id = scenery;
-        view.geometry.items.push_back(item);
-    }
+            links.push_back({2, 1, a, a.centre});
+    terrace = std::move(other.geometry);
+    place(shifted, turned);
+}
+void Ridge::place(bool shift, bool turn) {
+    constexpr Vec pivot{-2, 0, 0};
+    auto pose = Rigid::rotation({0, 1, 0}, turn ? std::numbers::pi / 6 : 0.);
+    pose.origin = offset + pivot - pose.direction(pivot) + Vec{shift ? -3. : 0., 0, 0};
+    std::array records{Domain{lower, 0, {}, view.air.obstacles}, Domain{upper, 0, pose, receiver.obstacles},
+                       Domain{vestibule, upper, {}, {}}};
+    frames = std::make_shared<const Domains>(frames ? frames->revision() + 1 : 1, records);
+    shifted = shift;
+    turned = turn;
 }
 std::array<Region, 3> Ridge::regions() {
     auto cabin = uphill.settings(receiver);
@@ -88,17 +83,18 @@ std::array<Region, 3> Ridge::regions() {
     outer.source = {};
     outer.vents = screen;
     outer.obstacles.reset(); // already supplied by the uphill cabin
-    return {Region{valley.airState, valley.settings(view.air)},
-            Region{uphill.airState, std::move(cabin), offset}, Region{porch, std::move(outer), offset}};
+    return {Region{valley.airState, valley.settings(view.air), {}, frames, lower},
+            Region{uphill.airState, std::move(cabin), {}, frames, upper},
+            Region{porch, std::move(outer), {}, frames, vestibule}};
 }
 void Ridge::reverse() {
     valley.apply(Action::reverse);
     uphill.apply(Action::reverse);
 }
-void Ridge::tick() {
+void Ridge::tick(AtmosphereWork *work) {
     auto before = uphill.airState.returned;
     auto sites = regions();
-    advanceAtmospheres(sites, World::step, links);
+    advanceAtmospheres(sites, World::step, links, work);
     elapsed += World::step;
     receivedRate = (uphill.airState.returned - before) / World::step;
     if (firstArrival < 0 && receivedRate > 0)

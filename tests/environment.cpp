@@ -347,7 +347,86 @@ void connected() {
     CHECK(std::abs(a.room.smoke() + b.room.smoke() - 1.2) < 1e-10);
     CHECK(a.collected == 0 && b.collected == 0);
 }
+void rotatedBarrier() {
+    // A detached, independently placed wall lies between a parcel and a sample.
+    Scene wall;
+    gridBox(wall, {{-.0625, 0, -2}, {.0625, 2, 2}}, 1, 0);
+    auto air = chamber();
+    air.plumes.clouds.push_back({{{0, 1, -.25}, 1, 1}, 0, 0, {1, 0, 0}});
+    std::array records{
+        Domain{4, 0, {}, {}},
+        Domain{9, 0, {{}, {0, 0, -1}, {0, 1, 0}, {1, 0, 0}}, std::make_shared<Obstacles>(wall)}};
+    std::array site{Region{air, laboratory(), {}, std::make_shared<const Domains>(1, records), 4}};
+    site[0].inputs.aerosol.radius = 1;
+    Vec probe{0, 1, .25};
+    CHECK(outdoorDensity(site, probe) == 0);
+    advanceAtmospheres(site, step);
+    records[1].local.origin.z = 3;
+    site[0].snapshot = std::make_shared<const Domains>(2, records);
+    CHECK(air.plumes.density(probe) == 0 && outdoorDensity(site, probe) > 0);
+}
+void movingEmitter() {
+    auto a = chamber(), b = chamber();
+    a.room.low.smoke = .8;
+    auto empty = std::make_shared<Obstacles>(Scene{});
+    std::array records{Domain{11, 0, {{-2, 0, -3}}, empty}, Domain{21, 0, {{.0, 0, -3}}, {}}};
+    auto first = std::make_shared<const Domains>(1, records);
+    std::array sites{Region{a, laboratory(), {}, first, 11}, Region{b, laboratory(), {}, first, 21}};
+    sites[0].inputs.obstacles = empty;
+    auto &pool = a.plumes;
+    for (int i = 0; i < 7; i++)
+        advanceAtmospheres(sites, step);
+    CHECK(pool.clouds.size() == 1 && pool.retained() > pool.clouds[0].amount);
+    Vec original = pool.clouds[0].centre + pool.storageOrigin();
+    CHECK(outdoorDensity(sites, original) > 0);
+    auto smoke = a.room.smoke(), oxygen = a.room.oxygen();
+    // The source moves after a full batch plus one pending step.
+    records[0].local = {{9, 0, 6}, {0, 0, -1}, {0, 1, 0}, {1, 0, 0}};
+    auto next = std::make_shared<const Domains>(2, records);
+    sites[0].snapshot = next;
+    AtmosphereWork work{};
+    rejects([&] { advanceAtmospheres(sites, step, {}, &work); });
+    CHECK(a.room.smoke() == smoke && a.room.oxygen() == oxygen && work.samples == 0);
+    sites[1].snapshot = next;
+    CHECK(outdoorDensity(sites, original) > 0 && outdoorDensity(sites, {9, 1, 5}) == 0);
+    CHECK(networkAirflow(sites, {}).rooms[0].bands[1] == 0);
+    sites[0].inputs.wind = {0, 0, -2};
+    CHECK(networkAirflow(sites, {}).rooms[0].bands[1] < 0);
+    advanceAtmospheres(sites, step, {}, &work);
+    CHECK(pool.clouds.size() == 2 && work.clouds == 1 && work.samples > 0);
+    for (auto &p : pool.clouds)
+        CHECK(length(p.centre + pool.storageOrigin() - original) < .5);
+    for (int i = 0; i < 5; i++)
+        advanceAtmospheres(sites, step);
+    auto &fresh = pool.clouds.back();
+    CHECK(fresh.normal.z == -1 && length(fresh.centre + pool.storageOrigin() - Vec{9, 1.28, 5}) < .16);
+    CHECK(outdoorDensity(sites, original) > 0 && outdoorDensity(sites, {9, 1.28, 5}) > 0);
+    double total = 0;
+    for (auto &r : sites)
+        total += r.state.room.smoke() + r.state.plumes.retained() + r.state.plumes.dispersed;
+    CHECK(std::abs(total - .8) < 1e-10);
+    // Explicit links must align. A disconnected peer may not silently follow.
+    std::array port{AirLink{0, 1, {.5, {1, 1, 0}, .5, 1.5}, Vec{-1, 1, 0}}};
+    rejects([&] { advanceAtmospheres(sites, step, port); });
+    for (auto &s : sites)
+        s.snapshot = first;
+    CHECK(networkAirflow(sites, port).links.size() == 1);
+    auto before = a.seconds;
+    records[0].local = Rigid::rotation({1, 0, 0}, .1);
+    auto tilted = std::make_shared<const Domains>(3, records);
+    for (auto &s : sites)
+        s.snapshot = tilted;
+    rejects([&] { advanceAtmospheres(sites, step); });
+    CHECK(a.seconds == before && b.seconds == before);
+    for (auto &s : sites)
+        s.snapshot = first;
+    sites[0].inputs.obstacles.reset();
+    rejects([&] { advanceAtmospheres(sites, step); });
+    CHECK(a.seconds == before && b.seconds == before);
+}
 int main() {
+    rotatedBarrier();
+    movingEmitter();
     connected();
     sharedBoundary();
     chemistry();

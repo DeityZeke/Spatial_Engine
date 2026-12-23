@@ -1,6 +1,7 @@
 #include "environment.hpp"
 #include "exchange.hpp"
 #include "pressure.hpp"
+#include <chrono>
 #include <type_traits>
 
 namespace spatial {
@@ -45,7 +46,8 @@ double hydrostatic(const LayeredAir &room, const Environment &env, double y) {
     return lift(room.low.degrees) * (std::min(y, level) - env.profile.base) +
            lift(room.high.degrees) * std::max(0., y - level);
 }
-std::vector<AirPort> pressures(const LayeredAir &room, const Environment &env, Flow &d) {
+std::vector<AirPort> pressures(const LayeredAir &room, const Environment &env, Flow &d,
+                               const Rigid &pose = {}) {
     const auto &source = env.source;
     require(!source.exhaust || *source.exhaust < env.vents.size());
     require(fraction(source.lowHeatShare) && source.captureFlow >= 0 && source.stackLift >= 0 &&
@@ -58,7 +60,7 @@ std::vector<AirPort> pressures(const LayeredAir &room, const Environment &env, F
         auto &[a, n, offset] = env.vents[i];
         require(std::abs(length(n) - 1) < 1e-9 && (n.y == 0 || std::abs(n.y) == 1) && a.top >= a.bottom &&
                 std::isfinite(length(a.centre) + std::abs(a.bottom) + std::abs(a.top) + std::abs(offset)));
-        double speed = -dot(n, env.wind);
+        double speed = -dot(n, pose.localDirection(env.wind));
         double stack =
             source.exhaust == i ? d.fire.intensity * 9.81 * (a.centre.y - a.top) * source.stackLift : 0;
         ports.push_back({a.area, .5 * speed * std::abs(speed) - hydrostatic(room, env, a.centre.y) - stack});
@@ -133,12 +135,12 @@ void exterior(const LayeredAir &room, const Environment &env, Flow &d) {
 // Split at both old interfaces. This preserves vertical overlap even if
 // a low donor spills into both layers of its neighbour.
 void route(const AirLink &link, double rate, std::span<const Region> sites, NetworkFlow &result) {
-    const auto &[a, b, band] = link;
+    const auto &[a, b, band, peer] = link;
     if (rate == 0)
         return;
     auto level = [&](size_t i) {
         return sites[i].inputs.profile.boundary(sites[i].state.room) +
-               (sites[i].translation.y - sites[a].translation.y);
+               (sites[i].pose().origin.y - sites[a].pose().origin.y);
     };
     size_t src = rate > 0 ? a : b, dst = rate > 0 ? b : a;
     double donor = level(src), receiver = level(dst);
@@ -164,32 +166,51 @@ Flow airflow(const LayeredAir &room, const Environment &env) {
     exterior(room, env, d);
     return d;
 }
+Rigid Region::pose() const {
+    if (!snapshot) {
+        require(!domain);
+        Rigid frame{translation};
+        frame.validate();
+        return frame;
+    }
+    require(domain && length(translation) == 0 && snapshot->get(domain).geometry == inputs.obstacles);
+    auto &frame = snapshot->world(domain);
+    require(length(frame.y - Vec{0, 1, 0}) <= 1e-12);
+    return frame;
+}
 NetworkFlow networkAirflow(std::span<const Region> sites, std::span<const AirLink> links) {
     NetworkFlow result;
-    for (auto &site : sites)
-        require(std::isfinite(length(site.translation)));
+    std::vector<Rigid> poses;
+    for (auto &site : sites) {
+        require(site.snapshot == sites.front().snapshot);
+        poses.push_back(site.pose());
+    }
     result.rooms.resize(sites.size());
     std::vector<bool> connected(sites.size());
     std::vector<PressureEdge> edges;
-    for (auto &[a, b, band] : links) {
+    for (auto &[a, b, band, peer] : links) {
         require(a < sites.size() && b < sites.size() && a != b && positive(band.area) &&
                 band.bottom < band.top && std::isfinite(band.top - band.bottom) &&
                 std::isfinite(length(band.centre)) && band.centre.y >= band.bottom &&
                 band.centre.y <= band.top);
         connected[a] = connected[b] = true;
+        if (sites[a].snapshot || peer)
+            require(peer && length(poses[a].relativeTo(poses[b]).point(band.centre) - *peer) < 1e-7);
         auto head = [&](size_t i) {
-            double y = band.centre.y + (sites[a].translation.y - sites[i].translation.y);
+            double y = band.centre.y + (poses[a].origin.y - poses[i].origin.y);
             return hydrostatic(sites[i].state.room, sites[i].inputs, y);
         };
         edges.push_back({a + 1, b + 1, band.area, head(a) - head(b)});
     }
     for (size_t i = 0; i < sites.size(); i++) {
         auto &r = sites[i];
+        auto &flow = result.rooms[i];
+        auto ports = pressures(r.state.room, r.inputs, flow, poses[i]);
         if (!connected[i]) {
-            result.rooms[i] = airflow(r.state.room, r.inputs);
+            flow.pressure = balanceAir(ports, flow.bands);
+            exterior(r.state.room, r.inputs, flow);
             continue;
         }
-        auto ports = pressures(r.state.room, r.inputs, result.rooms[i]);
         for (auto p : ports)
             edges.push_back({0, i + 1, p.area, p.head});
     }
@@ -249,8 +270,13 @@ ObstacleField sharedField(std::span<const Region> sites) {
     for (size_t i = 0; i < sites.size(); i++) {
         for (size_t j = 0; j < i; j++)
             require(&sites[j].state != &sites[i].state);
-        field.add(sites[i].inputs.obstacles, sites[i].translation);
+        require(sites[i].snapshot == sites.front().snapshot);
+        auto pose = sites[i].pose();
+        if (!sites[i].snapshot)
+            field.add(sites[i].inputs.obstacles, pose.origin);
     }
+    if (!sites.empty() && sites.front().snapshot)
+        return sites.front().snapshot->obstacles();
     return field;
 }
 } // namespace
@@ -258,28 +284,44 @@ double outdoorDensity(std::span<const Region> sites, Vec point) {
     require(std::isfinite(length(point)));
     auto field = sharedField(sites);
     double total = 0;
-    for (auto &site : sites)
+    for (auto &site : sites) {
+        auto offset = site.state.plumes.storageOrigin(site.pose().origin);
         for (auto &p : site.state.plumes.clouds)
-            total += p.density(point - site.translation, field, site.translation);
+            total += p.density(point - offset, field, offset);
+    }
     return total;
 }
 void advanceAtmospheres(std::span<const Region> sites, double dt) {
     advanceAtmospheres(sites, dt, {});
 }
-void advanceAtmospheres(std::span<const Region> sites, double dt, std::span<const AirLink> links) {
+void advanceAtmospheres(std::span<const Region> sites, double dt, std::span<const AirLink> links,
+                        AtmosphereWork *totals) {
     require(positive(dt));
+    using Clock = std::chrono::steady_clock;
+    auto last = totals ? Clock::now() : Clock::time_point{};
+    auto mark = [&](double &counter) {
+        if (!totals)
+            return;
+        auto next = Clock::now();
+        counter += std::chrono::duration<double, std::milli>(next - last).count();
+        last = next;
+    };
+    auto work = totals ? *totals : AtmosphereWork{};
     std::vector<Atmosphere> next;
     std::vector<Inlet> samples;
     auto field = sharedField(sites);
     next.reserve(sites.size());
+    mark(work.setupMs);
     auto flows = networkAirflow(sites, links).rooms;
+    mark(work.airflowMs);
     for (unsigned i = 0; i < sites.size(); i++) {
         const auto &site = sites[i];
         next.push_back(site.state);
         auto &rates = flows[i];
         advanceRoom(next.back(), site.inputs, rates, dt);
+        auto pose = site.pose();
         for (auto &sample : rates.incoming) {
-            sample.point = sample.point + site.translation;
+            sample.point = pose.point(sample.point);
             sample.destination += 2 * i;
         }
         if (!i)
@@ -289,8 +331,13 @@ void advanceAtmospheres(std::span<const Region> sites, double dt, std::span<cons
     }
     // Sample all rooms against the previous outdoor state. An exhaust parcel
     // emitted this step cannot be inhaled or re-exported in that same step.
-    for (size_t i = 0; i < sites.size(); ++i)
-        collect(std::span(next[i].plumes.clouds), samples, dt, sites[i].translation, field);
+    mark(work.roomsMs);
+    work.samples += samples.size();
+    for (size_t i = 0; i < sites.size(); ++i) {
+        auto &plumes = next[i].plumes;
+        work.clouds += plumes.clouds.size();
+        collect(std::span(plumes.clouds), samples, dt, plumes.storageOrigin(sites[i].pose().origin), field);
+    }
     for (auto &s : samples) {
         auto &w = next.at(s.destination / 2);
         (s.destination % 2 ? w.room.high : w.room.low).smoke += s.received;
@@ -298,13 +345,17 @@ void advanceAtmospheres(std::span<const Region> sites, double dt, std::span<cons
         w.collected += s.received;
     }
 
+    mark(work.collectMs);
     for (size_t i = 0; i < sites.size(); i++) {
         auto &env = sites[i].inputs;
-        next[i].plumes.tick(flows[i].release, env.drift, env.aerosol, field, dt, sites[i].translation);
+        next[i].plumes.tickPlaced(flows[i].release, env.drift, env.aerosol, field, dt, sites[i].pose());
     }
     // Only no-throw moves after every required update has succeeded.
     static_assert(std::is_nothrow_move_assignable_v<Atmosphere>);
     for (size_t i = 0; i < sites.size(); i++)
         sites[i].state = std::move(next[i]);
+    mark(work.driftMs);
+    if (totals)
+        *totals = work;
 }
 } // namespace spatial

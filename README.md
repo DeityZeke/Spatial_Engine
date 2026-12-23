@@ -4,11 +4,11 @@
 **Design baseline:** [Spatial_Engine_Design_v0.3.md](docs/Spatial_Engine_Design_v0.3.md) (canonical master, preserved unchanged)  
 **Documentation package:** companion revision 0.2, aligned with master v0.3
 
-**Status** — C++20 spatial foundation, [optional environmental simulation](src/README.md#environmental-module) and two playable Windows previews. Try the [removable canopy](games/clearing/README.md#change-the-overhang) or open the separate [voxel scale study](examples/voxel_scale/index.html). The master describes longer-term goals.
+**Status** — C++20 spatial foundation with [independent domains](src/README.md#independent-domains), [optional environmental simulation](src/README.md#environmental-module) and two playable Windows previews. Try the [removable canopy](games/clearing/README.md#change-the-overhang) or open the separate [voxel scale study](examples/voxel_scale/index.html). The master describes longer-term goals.
 
 ## Build and play
 
-On Windows x64 with a Vulkan-capable driver, double-click [Play.cmd](Play.cmd) for the grid cabin or [games/traditional_3d/Play.cmd](games/traditional_3d/Play.cmd) for the triangle cabin. Walk forward with W and press E at the door. Press K to compare pressure, heat, oxygen and smoke exchange between a screened porch and an uphill cabin in the [ridge trial](games/clearing/README.md#two-cabins-on-the-ridge). See [the clearing guide and controls](games/clearing/README.md).
+On Windows x64 with a Vulkan-capable driver, double-click [Play.cmd](Play.cmd) for the grid cabin or [games/traditional_3d/Play.cmd](games/traditional_3d/Play.cmd) for the triangle cabin. Walk forward with W and press E at the door. Press K to compare pressure, heat, oxygen and smoke exchange between a screened porch and an uphill cabin in the [ridge trial](games/clearing/README.md#two-cabins-on-the-ridge). In that trial use M and Y to [move and turn the upper cabin](games/clearing/README.md#move-the-uphill-cabin). See [the clearing guide and controls](games/clearing/README.md).
 
 ![Woodland clearing](games/clearing/clearing.png)
 

@@ -29,12 +29,17 @@ struct Plumes {
     double dispersed = 0;
     void tick(std::span<const Emission>, Vec wind, const Dispersion &, const ObstacleField &, double dt,
               Vec translation = {});
+    void tickPlaced(std::span<const Emission>, Vec wind, const Dispersion &, const ObstacleField &, double dt,
+                    const Rigid &emitter);
+    // Outdoor positions are relative to a stationary, world-aligned origin.
+    Vec storageOrigin(Vec initial = {}) const { return previous ? offset : initial; }
     double density(spatial::Vec p) const;
     double retained() const;
 
   private:
     ObstacleField field;
     Vec offset{};
+    std::optional<Rigid> previous;
     struct Pending {
         spatial::Vec moment{};
         spatial::Vec normal{};

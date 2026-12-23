@@ -74,12 +74,16 @@ struct Region {
     Atmosphere &state;
     Environment inputs;
     Vec translation{};
+    std::shared_ptr<const Domains> snapshot{};
+    DomainId domain{};
+    Rigid pose() const;
 };
 // One measured internal opening band, expressed in the first region's
 // coordinates. Do not also include this opening in either exterior vent list.
 struct AirLink {
     size_t from, to;
     Aperture band;
+    std::optional<Vec> peerCentre{}; // second local anchor for domain links
 };
 struct NetworkFlow {
     std::vector<Flow> rooms;
@@ -90,5 +94,10 @@ NetworkFlow networkAirflow(std::span<const Region>, std::span<const AirLink>);
 double outdoorDensity(std::span<const Region>, Vec point);
 // Synchronous step. Participants have unique owners. On failure no state is published.
 void advanceAtmospheres(std::span<const Region>, double dt);
-void advanceAtmospheres(std::span<const Region>, double dt, std::span<const AirLink>);
+struct AtmosphereWork {
+    double setupMs{}, airflowMs{}, roomsMs{}, collectMs{}, driftMs{};
+    size_t samples{}, clouds{};
+};
+void advanceAtmospheres(std::span<const Region>, double dt, std::span<const AirLink>,
+                        AtmosphereWork *totals = nullptr);
 } // namespace spatial
