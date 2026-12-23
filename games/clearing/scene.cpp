@@ -114,6 +114,29 @@ Scene makeScreen(Style style, int missing, bool painted) {
     solid({3.625, 2.25, 1.25}, {3.75, 2.3125, 3.625}, timber);
     return s;
 }
+// One set of placements feeds selection, obstacles and Vulkan for both hosts.
+std::array<WoodBox, Timber::count + 2> woodGeometry(const Timber &stock) {
+    std::array<WoodBox, Timber::count + 2> boxes{};
+    if (stock.remaining()) {
+        double end = -2.625 + stock.remaining() * Timber::length;
+        boxes[0] = {{{-2.625, .84375, -3.375}, {end, .96875, -3.25}}, 0x10b3763a, sawbench};
+    }
+    if (stock.onBlock())
+        boxes[1] = {{{-1.5, .96875, -3.4375}, {-1.375, 1.21875, -3.3125}}, 0x11e1a360, sawbench};
+    for (int i = 0; i < Timber::count; i++) {
+        auto at = stock.piece(i).place;
+        if (at == Timber::Place::bench) {
+            double x = -1.671875 + (i % 4) * .1328125;
+            boxes[i + 2] = {{{x, .96875, -3.453125}, {x + .0625, 1.03125, -3.203125}},
+                            i % 2 ? 0x0fe1a360u : 0x0fc88b48u,
+                            Timber::first + i};
+        } else if (at == Timber::Place::fire) {
+            double x = -.03125 + (i % 2 ? -1 : 1) * (i / 2 + .5) * .078125;
+            boxes[i + 2] = {{{x, .3125, 3.84375}, {x + .0625, .375, 4.09375}}, 0x0fc58c54, hearth};
+        }
+    }
+    return boxes;
+}
 void refreshConstruction(Frame &frame, Style style, const World &w) {
     // Page zero is shared scenery. A slot has either one grid box or twelve
     // triangles. The fixed prefix and the kit are stable until the next build.
@@ -140,33 +163,43 @@ void refreshConstruction(Frame &frame, Style style, const World &w) {
         }
     auto &items = frame.geometry.items;
     size_t stride = style == Style::grid ? 1 : 12, count = w.stove ? 8 : 4;
-    if (parts.items.size() != stride * count ||
-        (!initial && items.size() != frame.fixedItems + parts.items.size()))
+    size_t fixedKit = stride * count;
+    if (parts.items.size() != fixedKit || (!initial && items.size() < frame.fixedItems + fixedKit))
         throw std::logic_error("construction kit changed without a static build");
+    // One variable-length page for the beam, chopping block contents and grate.
+    if (w.stove)
+        for (auto &p : woodGeometry(w.wood))
+            if (p.color)
+                structure(parts, style, p.bounds.lo, p.bounds.hi, p.color, p.id);
     bool walls = initial;
-    for (size_t i = 0; i < count; ++i) {
-        auto page = std::span(parts.items).subspan(i * stride, stride);
-        if (!initial && std::equal(page.begin(), page.end(), items.begin() + frame.fixedItems + i * stride))
-            continue;
+    for (size_t i = 0; i <= count; i++) {
+        auto page = std::span(parts.items).subspan(i * stride, i == count ? std::dynamic_extent : stride);
+        if (!initial) {
+            auto prior = std::span(items).subspan(frame.fixedItems + i * stride,
+                                                  i == count ? std::dynamic_extent : stride);
+            if (std::equal(page.begin(), page.end(), prior.begin(), prior.end()))
+                continue;
+        }
         edits.push_back({1 + i, page});
         walls |= i < Workshop::count;
     }
     if (edits.empty())
         return;
-    auto index = Obstacles::publish(1 + count, edits, frame.air.obstacles);
-    // Only boards can reach the authored opening channels. Retain the old
-    // scene until every fallible measurement and page build has succeeded.
+    auto index = Obstacles::publish(2 + count, edits, frame.air.obstacles);
     auto air = frame.air;
-    if (initial) {
-        items.insert(items.end(), parts.items.begin(), parts.items.end());
-        air = channels(frame.geometry);
+    if (walls && !initial) {
+        Scene staged = frame.geometry;
+        staged.items.resize(frame.fixedItems);
+        staged.items.insert(staged.items.end(), parts.items.begin(), parts.items.end());
+        air = channels(staged);
+        items.swap(staged.items);
     } else {
-        if (walls) {
-            Scene staged = frame.geometry;
-            std::copy(parts.items.begin(), parts.items.end(), staged.items.begin() + frame.fixedItems);
-            air = channels(staged);
-        }
-        std::copy(parts.items.begin(), parts.items.end(), items.begin() + frame.fixedItems);
+        // Only the suffix changes. Reserve before discarding the old suffix.
+        items.reserve(frame.fixedItems + parts.items.size());
+        items.resize(frame.fixedItems);
+        items.insert(items.end(), parts.items.begin(), parts.items.end());
+        if (initial)
+            air = channels(frame.geometry);
     }
     air.obstacles = std::move(index);
     frame.air = std::move(air);
@@ -370,10 +403,16 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
     if (!w.damper)
         solid({-.26, 1.79, 4.15}, {.26, 1.85, 4.66}, 0x26252a, flue);
     solid({-.22, 1.78, 3.93}, {.22, 1.89, 4.025}, w.damper ? 0x449b70 : 0xb94323, flue);
-    if (!w.stove || w.fuelJ > 0)
+    if (w.stove) {
+        // Individual splits sit on the front fire grate. Burnout removes the
+        // presentation proxy. The continuous mass stays in the material record.
+        for (double z : {3.875, 4.03125})
+            solid({-.5, .25, z}, {.5, .3125, z + .03125}, 0x0b3b3532, hearth);
+    }
+    if (!w.stove || w.starterJ > 0)
         for (int i = 0; i < 3; i++)
-            solid({-.51, .25 + i * .092, 4 + i * .16}, {.51, .354 + i * .092, 4.16 + i * .16}, timber,
-                  hearth);
+            solid({-.51, .25 + i * .092, 4.09375 + i * .16}, {.51, .354 + i * .092, 4.25375 + i * .16},
+                  timber, hearth);
     if (w.burning)
         prop({-.48, .35, 3.98}, {.48, 1.21, 4.51}, 0x06ff9728, hearth);
     // Hanging lantern, footpath and collector.
@@ -465,6 +504,42 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
         }
     }
 
+    if (layout == Layout::clearing && w.stove) {
+        // A small timber trestle west of the path. Reserve one collision footprint
+        // while the individual boards, tools and loose pieces change.
+        result.blockers.push_back({{-2.75, 0, -3.625}, {-1, .91, -2.875}});
+        auto bench = [&](Vec a, Vec b, Color c) { solid(a, b, c, sawbench); };
+        constexpr Color iron = 0x0b384046, cut = 0x0fe1a360;
+        for (double x : {-2.625, -1.25}) {
+            for (double z : {-3.5625, -3.0625}) {
+                bench({x, 0, z}, {x + .125, .75, z + .125}, timber);
+                bench({x - .016, .125, z - .016}, {x + .141, .18, z + .141}, iron);
+            }
+            bench({x - .03, .61, -3.6}, {x + .156, .75, -2.90}, oak);
+        }
+        bench({-2.625, .25, -3.32}, {-1.125, .36, -3.18}, timber);
+        for (int i = 0; i < 4; i++) {
+            double z = -3.625 + i * .1875;
+            bench({-2.75, .75, z}, {-1, .84375, z + .1796875}, i % 2 ? 0x0481492c : 0x04975a35);
+            for (double x : {-2.58, -1.23})
+                bench({x, .84375, z + .0625}, {x + .03125, .8515625, z + .09375}, iron);
+        }
+        // Dark end straps, chopping block, and an axe embedded at the back.
+        for (double x : {-2.71, -1.085})
+            bench({x, .734375, -3.6328125}, {x + .046875, .859375, -2.8671875}, iron);
+        bench({-1.75, .84375, -3.5625}, {-1.125, .9375, -3.0625}, 0x04744323);
+        bench({-1.75, .9375, -3.5625}, {-1.125, .96875, -3.0625}, 0x04c58143);
+        bench({-2.5, .84375, -3.04}, {-2.28125, .9375, -2.96875}, 0x0b9da6aa);
+        bench({-2.46, .9375, -3.03125}, {-2.31, 1.0625, -2.9765625}, iron);
+        bench({-2.3828125, 1.0625, -3.03125}, {-2.328125, 1.4921875, -2.9765625}, oak);
+        for (int i = 0; i < 6; i++)
+            bench({-2.390625, 1.203125 + i * .046875, -3.0390625},
+                  {-2.3203125, 1.2421875 + i * .046875, -2.96875}, 0x04462c21);
+        for (int i = 0; i < 12; i++) {
+            double x = -2.625 + ((i * 37) % 85) / 64., z = -3.57 + (i % 3) / 24.;
+            bench({x, .84375, z}, {x + .046875, .859375, z + .0234375}, i % 2 ? cut : oak);
+        }
+    }
     std::mt19937 rng(327);
     auto rand = [&]() { return double(rng()) / 4294967296.; };
     auto tree = [&](double x, double z, double h) {

@@ -68,11 +68,29 @@ Hit traceLocal(vec3 o,vec3 d,float farT,bool shadow,bool aerosol,uint root){
     }
     return hit;
 }
-// Clearing mode aliases the lab buffer. All eight instances are opaque
-// rectangular solids, including in the shadow and aerosol visibility paths.
-layout(std430,binding=3) readonly buffer Construction {vec4 extents[4]; vec4 placed[8];};
+// The lab buffer also serves the clearing. The timber suffix covers the
+// beam, one unsplit section and up to twelve separately owned quarters.
+layout(std430,binding=3) readonly buffer Construction {vec4 extents[4]; vec4 placed[8]; vec4 wood[28];};
+bool crosses(vec3 o,vec3 inv,vec3 a,vec3 b,float limit){
+    vec3 lo=(a-o)*inv,hi=(b-o)*inv;
+    float t=top(min(lo,hi));
+    return bottom(max(lo,hi))>=max(.0001,t) && t<limit;
+}
 Hit traceConstruction(vec3 o,vec3 d,Hit h,bool shadow){
     vec3 inv=1./mix(d,vec3(1e-8),lessThan(abs(d),vec3(1e-8)));
+    if(crosses(o,inv,vec3(-2.63,.84,-3.46),vec3(-1.15,1.22,-3.20),h.t) ||
+       crosses(o,inv,vec3(-.5,.31,3.84),vec3(.5,.38,4.10),h.t)){
+        for(int i=0;i<28;i+=2){
+            uint color=floatBitsToUint(wood[i].w);
+            if(color==0u)continue;
+            vec3 a=(wood[i].xyz-o)*inv,b=(wood[i+1].xyz-o)*inv;
+            vec3 near=min(a,b);
+            float t=top(near);
+            if(t<.0001||t>=h.t||t>bottom(max(a,b)))continue;
+            h=Hit(t,-sign(d)*vec3(equal(near,vec3(t))),color,false);
+            if(shadow)return h;
+        }
+    }
     vec3 lo=(vec3(-.7,.24,-1.51)-o)*inv,hi=(vec3(4.5,2.2,3.82)-o)*inv;
     if(bottom(max(lo,hi))<max(.0001,top(min(lo,hi)))||top(min(lo,hi))>=h.t)return h;
     for(int i=0;i<8;++i){
@@ -89,7 +107,7 @@ Hit traceConstruction(vec3 o,vec3 d,Hit h,bool shadow){
 }
 Hit trace(vec3 o,vec3 d,float farT,bool shadow,bool aerosol){
     Hit h=traceLocal(o,d,farT,shadow,aerosol,0u);
-    if(highlight==6u && !(shadow && h.color!=0u))return traceConstruction(o,d,h,shadow);
+    if(highlight>=6u && !(shadow && h.color!=0u))return traceConstruction(o,d,h,shadow);
     if(basis.z==0. || (shadow && h.color!=0u))return h;
     vec3 p=localPoint(o), v=localVector(d);
     Hit u=traceLocal(p,v,h.t,shadow,aerosol,nodes[0].end);
@@ -434,6 +452,29 @@ vec3 heatArray(ivec2 px){
     if(px.y>=502)return vec3(.055,.11,.16);
     return dark;
 }
+// First-person presentation of a 25 cm split. Independent of world hits.
+vec3 carriedWood(vec3 scene,vec2 uv){
+    vec3 axis=normalize(vec3(-.49,.21,.85));
+    vec3 side=normalize(cross(vec3(.27,1.,0.),axis));
+    mat3 frame=transpose(mat3(side,cross(axis,side),axis));
+    vec3 o=frame*vec3(-.207,.152,-.34);
+    vec3 d=frame*vec3(uv.x,-uv.y,1.);
+    vec3 extent=vec3(.03125,.03125,.125);
+    vec3 a=(-extent-o)/d,b=(extent-o)/d;
+    vec3 entry=min(a,b);
+    float t=top(entry);
+    if(t<=0. || bottom(max(a,b))<t)return scene;
+    vec3 p=o+t*d;
+    vec3 n=-sign(d)*step(vec3(t),entry);
+    float grain=hash(floor(p*vec3(275,280,21)));
+    float rings=sin(760.*length(p.xy-vec2(.013,.008))+.55*grain);
+    vec3 fresh=vec3(.91,.625,.327)*(.84+.22*grain+.08*rings);
+    vec3 bark=vec3(.40,.207,.115)*(.69+.57*grain);
+    vec3 base=mix(fresh,bark,step(.025,max(p.x,-p.y)));
+    float light=.74+.22*n.y-.21*n.x;
+    return base*light*(mix(vec3(.32,.35,.53),vec3(1.),daylight)
+        +vec3(.7,.22,.06)*burn*max(0.,1.-length(eye-fire)/3.));
+}
 void main(){
     uvec2 xy=gl_GlobalInvocationID.xy;
     uvec2 viewport=gl_NumWorkGroups.xy*gl_WorkGroupSize.xy;
@@ -481,8 +522,15 @@ void main(){
             vec3 size=abs(face.x)>.5?vec3(26,28,2):vec3(2,26,24);
             base*=.85+.26*hash(floor(texel*size));
         }
+        if(mat>=15u && mat<=17u){
+            vec3 wood=mat==16u?texel.zyx:mat==17u?texel.xzy:texel;
+            float end=mat==16u?abs(n.x):mat==17u?abs(n.y):abs(n.z);
+            float fibre=hash(floor(wood*vec3(185,160,12)));
+            float ring=sin(length(fract(wood.xy*8.)-.45)*43.+.6*fibre);
+            base*=end>.5?.88+.11*ring+.14*grain:.78+.35*fibre+.08*grain;
+        }
         if(mat==8u)base*=.86+.2*grain;
-        if(highlight==6u && mat==8u && n.y>.9 && abs(p.y-.25)<.001){
+        if(highlight>=6u && mat==8u && n.y>.9 && abs(p.y-.25)<.001){
             vec2 slot=abs(vec2(p.x-.5*round(p.x*2.),p.z-3.65625));
             float edge=max(slot.x,slot.y);
             if(abs(p.x)<.69 && edge<.173){
@@ -520,7 +568,7 @@ void main(){
         if(lit>.5)lighting+=vec3(1,.56,.22)*light(q,n,lamp)*1.12;
         if(burn>0.)lighting+=vec3(1,.44,.14)*light(q,n,fire)*burn*(4.+.43*sin(time*17.));
         result=base*lighting;
-        if(highlight==6u && mat>=8u && mat!=9u && length(p-fire)<1.55){
+        if(highlight>=6u && mat>=8u && mat!=9u && length(p-fire)<1.55){
             // A soft shoulder keeps the inlay and contrasting materials legible near the flame.
             vec3 exposed=base*(lighting+vec3(.19,.155,.13));
             result=mix(result,exposed/(1.+.77*max(0.,top(exposed)-.55)),
@@ -579,6 +627,7 @@ void main(){
         vec2 coords=vec2(uv.x-.18*wind*uv.y,uv.y-time*2.3)*vec2(445,15);
         if(hash(vec3(floor(coords),0))>.972&&fract(coords.x)<.5)result+=.19;
     }
+    if(highlight==7u)result=carriedWood(result,uv);
     float edge=smoothstep(.07,1.22,dot(uv,uv));
     result*=1.-.105*dot(uv,uv);
     result*=1.-edge*(.36*strain+.21*cough);

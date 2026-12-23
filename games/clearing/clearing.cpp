@@ -30,7 +30,7 @@ void World::apply(Action a) {
         sash = sash == Sash::topOpen ? Sash::bottomOpen : Sash::topOpen;
         break;
     case Action::fire:
-        burning = !burning && (!stove || fuelJ > 0);
+        burning = !burning && (!stove || fuelJ() > 0);
         break;
     case Action::lamp:
         lit = !lit;
@@ -61,12 +61,12 @@ bool World::refuel() {
     if (!stove || !rack)
         return false;
     --rack;
-    fuelJ += chargeJ;
+    starterJ += chargeJ;
     return true;
 }
 double World::firePower() const {
     if (stove)
-        return planBurn(hearthModel, airState.room.low.oxygenFraction, burning, fuelJ, step).rate.intensity;
+        return planBurn(hearthModel, airState.room.low.oxygenFraction, burning, fuelJ(), step).rate.intensity;
     return react(hearthModel, airState.room.low.oxygenFraction, burning, 1.).intensity;
 }
 AirSample World::sample(Vec p) const {
@@ -104,7 +104,7 @@ Environment World::settings(const Openings &air, double seconds, Burn *prepared)
                     {},
                     air.obstacles};
     if (stove) {
-        auto burn = planBurn(hearthModel, airState.room.low.oxygenFraction, burning, fuelJ, seconds);
+        auto burn = planBurn(hearthModel, airState.room.low.oxygenFraction, burning, fuelJ(), seconds);
         env.source.supply = burn.supply;
         if (prepared)
             *prepared = burn;
@@ -172,8 +172,11 @@ void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *wor
                 (next.stove.temperature(Hearth::plate) - world.stove->temperature(Hearth::plate)) / dt;
             world.stove = std::move(next.stove);
             world.contact = next.contact;
-            world.fuelJ = next.fuelJ;
-            if (world.fuelJ == 0)
+            if (next.fuelJ < world.fuelJ()) {
+                world.starterJ = std::min(world.starterJ, next.fuelJ);
+                world.wood.burnTo(next.fuelJ - world.starterJ);
+            }
+            if (next.fuelJ == 0)
                 world.burning = false;
         }
         sites[i].world.water = buckets[i].stored;

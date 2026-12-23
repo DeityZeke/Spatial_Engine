@@ -1,5 +1,7 @@
 # Experimental results
 
+The [timber comparison](../../tests/README.md#timber-publication-measurements) covers sawing through pickup in both Windows games. See grid [baseline](2026-12-23-wood-grid-before.csv) and [incremental](2026-12-23-wood-grid.csv), mesh [baseline](2026-12-23-wood-mesh-before.csv) and [incremental](2026-12-23-wood-mesh.csv). Both revisions were measured locally during the same milestone.
+
 The [grid](2026-12-23-fuel-grid.csv) and [mesh](2026-12-23-fuel-mesh.csv) traces cover [finite fuel and cabin heat at 1920 × 1080](../../tests/README.md#live-cabin-measurements). Loaded fuel is a remaining inventory. Burned energy, signed heat returned from solids and net ventilation loss are frame totals.
 
 The [grid](2026-12-23-hearth-grid.csv) and [mesh](2026-12-23-hearth-mesh.csv) sessions capture [hearth contacts and placement updates](../../tests/README.md#movable-hearth). Compare isolated edits with the earlier board runs. The three additional CSV columns report construction writes, current contact count and internal heat transferred during the frame.

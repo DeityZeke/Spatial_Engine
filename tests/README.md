@@ -18,6 +18,26 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 
 Keep raw numerical conservation tests separate from reconciliation fault tests. There is no global ledger or automatic repair in these experiments.
 
+## Harvested timber
+
+Run `ctest --test-dir build-cpu -R clearing -V` and both [Vulkan tours](../games/clearing/windows.cpp). These checks cover parts of F-09, F-11, F-14, F-21, S-19 and S-24.
+
+- [timberTest](clearing.cpp) starts with 4.5 kg, 81 kJ of sensible heat and 75.6 MJ of available chemical energy. Compare remaining material and wood-derived products after cuts, transfers and burns. A three-domain limit rejects the final cut without changing the checkpoint. A duplicate pickup, two hands in a checksummed save, double load, exhausted beam and duplicate atmosphere owner all fail. Compare fresh geometry, blockers and flat obstacle rays against incremental updates through a cleared timber page.
+- Restore after sawing, while carrying, after a partial burn and after depletion. Compare another 120 steps byte for byte. Check a synthesized HOT2 record with no timber data. Exercise a tick that consumes 175 J from a split and 175 J from the starter, then a fractional final step with 87.5 J. The boundary tests shorten the fuel inventory directly.
+- In the separate full-duration test, load one 375 g piece with no starter fuel. Put a stone on the pad, open the door and window and ignite. At 21 kW the predicted burn lasts 300 s. Both games reached **300 s, 1.8 MJ to the stone, 4.5 MJ directly to the room and 3.75 g of ash** on 2026-12-23. The combined supply tolerance is 10⁻⁵ J. This checks the [game model](../docs/Environmental_and_Resource_Systems.md#harvested-timber). It does not validate the yield or ash fraction against real wood.
+- The tours approach the bench from spawn, saw, split, take, return, pick up, open the door, enter, load and light the fireplace. Inspect [the split](../games/clearing/wood-split.png) and [the loaded grate](../games/clearing/wood-grate.png). Check that the starter stays untouched for the first ten seconds. The live Play.cmd runs saved with a piece in hand, restarted, loaded it into the fireplace, saved again during the burn, added a starter and restored. In each host, the first 270 pixel rows matched the paused burn capture after reload.
+
+### Timber publication measurements
+
+Windows x64 Release at 1920 × 1080, RTX 4070 Ti SUPER, 2026-12-23. Approach the bench, enable F3 and press E five times roughly 0.3 s apart. Press F4. Compare the five rows with positive `edit_ms`. The baseline rebuilt the entire static scene. The second run used a separate obstacle page and updated changed 16 B ranges of the placement buffer. The CPU edit time in the second run includes updating obstacles. The baseline did this during publication.
+
+| Host | Static geometry per edit before | Placement per edit after, in order | Frame interval range on edited frames before / after |
+|---|---:|---|---|
+| Grid [before](../benchmarks/results/2026-12-23-wood-grid-before.csv) / [after](../benchmarks/results/2026-12-23-wood-grid.csv) | 2,216,560–2,217,040 B | 48, 160, 32, 32, 32 B | 23.04–24.32 / 16.46–16.91 ms |
+| Mesh [before](../benchmarks/results/2026-12-23-wood-mesh-before.csv) / [after](../benchmarks/results/2026-12-23-wood-mesh.csv) | 2,981,200–2,986,960 B | 48, 160, 32, 32, 32 B | 33.80–34.65 / 16.58–17.96 ms |
+
+Each baseline event also wrote 192 B of placements. All ten final events wrote zero static geometry bytes. One run per configuration, with very few edits. Timing includes scheduling and presentation. These samples establish upload sizes for the selected actions. They cannot establish general throughput or isolated GPU costs. Full reloads, ignition and door changes still publish the static scene.
+
 ## Finite fuel and cabin heat
 
 Run `ctest --test-dir build-cpu -R "environment|clearing" -V` and both Vulkan tours. These cover parts of F-09, F-11, S-19 and S-24. Measurements below are Windows x64 Release on 2026-12-23.

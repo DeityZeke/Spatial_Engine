@@ -97,7 +97,8 @@ struct Game {
         lifting = -1;
     }
     // Four constant local extents and eight (origin, prototype + tint) records.
-    std::array<float, 48> placements{};
+    // Additional pairs of vec4 store timber bounds and color. Zero clears a slot.
+    std::array<float, 48 + 8 * (Timber::count + 2)> placements{};
     void instances(Vulkan &renderer, bool full) {
         auto next = placements;
         auto extent = [&](int kind, Box b) {
@@ -121,7 +122,16 @@ struct Game {
             put(i, Workshop::bounds(s).lo, s >= 8 ? 1 : 0, Workshop::wood[i]);
             put(i + 4, world.stove->bounds(i).lo, i == Hearth::plate ? 3 : 2, Hearth::colors[i]);
         }
-        for (unsigned j = 16; j < 48; j += 4)
+        int offset = 48;
+        for (auto &p : woodGeometry(world.wood)) {
+            for (int k = 0; k < 3; k++) {
+                next[offset + k] = float(p.bounds.lo[k]);
+                next[offset + 4 + k] = float(p.bounds.hi[k]);
+            }
+            next[offset + 3] = std::bit_cast<float>(p.color);
+            offset += 8;
+        }
+        for (unsigned j = 16; j < next.size(); j += 4)
             if (std::memcmp(&placements[j], &next[j], 16))
                 for (unsigned k = 0; k < 4; ++k)
                     changed.push_back(j + k);
@@ -227,9 +237,64 @@ struct Game {
     bool trails = true;
     POINT last{};
     int waterLevel = -1;
+    using Place = Timber::Place;
+    bool carrying() const { return world.wood.find(Place::hand) >= 0; }
     unsigned target() {
         ++profile.pending.queries;
-        return player.target(frame);
+        auto id = player.target(frame);
+        auto eye = player.eye, dir = player.forward();
+        if (carrying() && player.inside() && eye.z > 1.65 && std::abs(eye.x) < 1.15 && dir.z > .5 &&
+            dir.y < .32)
+            return hearth;
+        Vec offset = {-1.875 - eye.x, 0, -3.25 - eye.z};
+        double distance = std::hypot(offset.x, offset.z);
+        if (id == sawbench || (id >= Timber::first && id < Timber::first + Timber::count)) {
+            return distance < 2.65 ? id : 0;
+        }
+        if (distance < 2.15 && dot(dir, offset) > .58 * distance && dir.y < .25)
+            return sawbench;
+        return id;
+    }
+    static bool atBench(unsigned t) {
+        return t == sawbench || (t >= Timber::first && t < Timber::first + Timber::count);
+    }
+    void timberAction(unsigned t) {
+        Timber next = world.wood;
+        auto start = std::chrono::steady_clock::now();
+        try {
+            if (t == hearth) {
+                if (!next.load())
+                    return;
+                notice = "Loaded 375 g    /    6.30 MJ";
+            } else if (carrying()) {
+                if (!next.putBack())
+                    return;
+                notice = "Returned to bench";
+            } else if (next.onBlock()) {
+                if (!next.split())
+                    return;
+                notice = "Split into four pieces";
+            } else if (next.number(Place::bench)) {
+                if (!next.take(t == sawbench ? next.find(Place::bench) : int(t - Timber::first)))
+                    return;
+                notice = "Carrying a split log";
+            } else {
+                if (!next.saw())
+                    return;
+                notice = "Cut a 25 cm section";
+            }
+            if (!dirty && frame.fixedItems) {
+                World proposal = world;
+                proposal.wood = next;
+                refreshConstruction(frame, style, proposal);
+                stagedUpload = true;
+            }
+            world.wood = next;
+        } catch (const std::exception &) {
+            notice = "Wood unchanged   /   Cut failed";
+        }
+        profile.pending.edit += Profiler::elapsed(start);
+        until = GetTickCount64() + 1100;
     }
     void key(int k) {
         if (k == VK_F2 && profile.active) {
@@ -246,12 +311,12 @@ struct Game {
         }
         if (!lab && !ridge) {
             if (k == 'U') {
-                bool empty = world.fuelJ == 0;
+                bool empty = world.starterJ == 0;
                 if (world.refuel()) {
                     dirty |= empty;
                     notice = "Added 75 g of wood";
                 } else
-                    notice = "Wood rack empty";
+                    notice = "Rack empty   /   Cut wood left of the path";
                 until = GetTickCount64() + 1400;
                 return;
             }
@@ -488,7 +553,12 @@ struct Game {
             return;
         }
         if (k == 'E') {
-            switch (target()) {
+            auto t = target();
+            if (atBench(t) || (carrying() && t == hearth)) {
+                timberAction(t);
+                return;
+            }
+            switch (t) {
             case door:
                 k = 'O';
                 break;
@@ -540,8 +610,9 @@ struct Game {
             dirty = true;
             break;
         case 'F':
-            if (!world.fuelJ) {
-                notice = world.rack ? "No fuel   /   U   Add wood" : "No fuel left";
+            if (!world.fuelJ()) {
+                notice =
+                    world.rack ? "No fuel   /   U   Add wood" : "Find wood at the bench left of the path";
                 until = GetTickCount64() + 1800;
                 break;
             }
@@ -686,10 +757,17 @@ struct Game {
             player.walk(frame, keys['W'] - keys['S'], keys['D'] - keys['A'], World::step * breathing.pace());
         }
         if (!paused) {
+            int logs = world.wood.number(Place::fire);
+            bool starters = world.starterJ > 0;
             bool burning = world.burning;
-            double beforeFuel = world.fuelJ, beforeVent = world.airState.ventilated;
+            double beforeFuel = world.fuelJ(), beforeVent = world.airState.ventilated;
             world.tick(frame.air, World::step, profile.active ? &profile.pending.air : nullptr);
-            profile.pending.burned += beforeFuel - world.fuelJ;
+            dirty |= starters != (world.starterJ > 0);
+            if (!dirty && logs != world.wood.number(Place::fire)) {
+                refreshConstruction(frame, style, world);
+                stagedUpload = true;
+            }
+            profile.pending.burned += beforeFuel - world.fuelJ();
             profile.pending.toAir += world.contact.exported;
             profile.pending.ventilation += world.airState.ventilated - beforeVent;
             if (burning && !world.burning) {
@@ -1017,22 +1095,29 @@ struct Display {
         caption(14, 78, line, mint);
         auto &w = g.world;
         std::snprintf(line, sizeof(line), "WOOD    %.1f g     |    Rack   %u x 75 g",
-                      w.fuelJ * 1000 / World::yieldJPerKg, w.rack);
+                      w.fuelJ() * 1000 / World::yieldJPerKg, w.rack);
         caption(688, 14, line, gold, 322);
         std::snprintf(line, sizeof(line), "%.1f s at full power     U   Add wood",
-                      w.fuelJ / World::fullWatts);
+                      w.fuelJ() / World::fullWatts);
         caption(688, 46, line, white, 322);
         std::snprintf(line, sizeof(line), "Air %.1f C    O2 %.1f%%    Window %d%%",
                       w.airState.room.low.degrees, 100 * w.airState.room.low.oxygenFraction,
                       25 * w.windowSteps);
         caption(688, 78, line, mint, 322);
+        if (w.wood.loadedJ() > 0 || w.wood.consumedKg() > 0 || g.carrying()) {
+            std::snprintf(line, sizeof(line), "Cut wood   %.1f g    Ash   %.2f g",
+                          1000 * w.wood.loadedJ() / Timber::yield, 1000 * w.wood.ashKg());
+            caption(688, 110, line, gold, 322);
+            if (g.carrying())
+                caption(688, 142, "M   Walk to fireplace to load", white, 322);
+        }
         if (g.lifting >= 0)
             std::snprintf(line, sizeof(line), "%s selected    /    1 - 3   Place on stack      %d   Cancel",
                           names[stove.top(g.lifting)], g.lifting + 1);
         else
             std::snprintf(line, sizeof(line), "1 - 3   Pick top piece    /    %s",
-                          !w.fuelJ ? (w.rack ? "U   Add wood, then F to relight"
-                                             : "Rack empty   /   Watch stored heat return to the air")
+                          !w.fuelJ()             ? (w.rack ? "U   Add wood, then F to relight"
+                                                           : "M   Get wood at the bench left of the path")
                           : stove.receiver() < 0 ? "Place a piece on 2 to draw heat from the fire"
                           : !g.world.burning     ? "F   Light the fire to heat the centre stack"
                           : stove.top(1) == stove.receiver()
@@ -1266,7 +1351,7 @@ struct Display {
             }
         }
         if (!g.ridge)
-            camera.highlight = 6;
+            camera.highlight = !g.tending && g.carrying() ? 7 : 6;
         auto pixels = renderer.draw(camera, clouds, std::span(streams).first(streamCount), hill.x);
         GdiFlush();
         std::memcpy(data, pixels.data(), pixels.size_bytes());
@@ -1383,7 +1468,7 @@ struct Display {
             caption(706, 78, line, mint, 304);
             double fire = w.firePower();
             std::snprintf(line, sizeof(line), "Fire %.0f%%  %.1f kW  |  %.0f g  U Wood", 100 * fire,
-                          World::fullWatts * fire / 1000, w.fuelJ * 1000 / World::yieldJPerKg);
+                          World::fullWatts * fire / 1000, w.fuelJ() * 1000 / World::yieldJPerKg);
             caption(706, 110, line, w.burning && fire < 1 ? warning : bright, 304);
             caption(
                 14, 504,
@@ -1399,17 +1484,38 @@ struct Display {
                 "",
                 w.opened ? (g.player.inDoorway() ? "Step clear of door" : "E   Close door") : "E   Open door",
                 w.windowSteps ? "E   Close window" : "E   Open window",
-                w.burning  ? "E   Put out fire"
-                : !w.fuelJ ? "U   Add wood"
-                           : "E   Light fire",
+                w.burning    ? "E   Put out fire"
+                : !w.fuelJ() ? "U   Add wood"
+                             : "E   Light fire",
                 "E   Lantern",
                 "Rain collector",
                 "E   Flue"};
             unsigned t = g.target();
-            if (t >= door && t <= flue)
+            const auto &wood = w.wood;
+            using Place = Timber::Place;
+            if (g.carrying()) {
+                std::snprintf(line, sizeof(line), "Wood #%02d   375 g   /   %s", wood.find(Place::hand) + 1,
+                              Game::atBench(t) ? "E   Return to bench"
+                              : t == hearth    ? "Ready to load"
+                                               : "Carry to the fireplace inside");
+                caption(14, 470, line, RGB(255, 220, 164));
+            }
+            if (Game::atBench(t) && !g.carrying()) {
+                int ready = wood.number(Place::bench);
+                std::snprintf(line, sizeof(line),
+                              "Timber   /   %d sections left    %d pieces ready    |    %s", wood.remaining(),
+                              ready,
+                              wood.onBlock()     ? "E   Split section"
+                              : ready            ? "E   Pick up wood"
+                              : wood.remaining() ? "E   Saw section"
+                                                 : "Log used up");
+                caption(14, 470, line, RGB(255, 220, 164));
+            } else if (t == hearth && g.carrying()) {
+                caption(433, 345, "E   Load wood", bright);
+            } else if (t >= door && t <= flue)
                 caption(452, t == hearth ? 464 : 345, actions[t], bright);
-            else if (t == 0 && !w.opened && e.z < -4 && f.z > .5 && std::abs(e.x - e.z * f.x / f.z) < .8)
-                caption(14, 470, "Walk forward and press E at the door", bright);
+            else if (!g.carrying() && e.z < -4 && f.z > .5)
+                caption(14, 470, "E   Interact    /    Wood bench left of path    |    Cabin ahead", bright);
             SetTextColor(dc, bright);
             TextOutA(dc, 506, 277, "+", 1);
         }
@@ -1570,6 +1676,53 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     };
     view("arrival");
     auto initial = g.world;
+    key(VK_LEFT, 23);
+    key('W', 83);
+    key(VK_RIGHT, 19);
+    key(VK_DOWN, 25);
+    auto staticBytes = g.profile.pending.upload;
+    auto woodBytes = g.profile.pending.placement;
+    view("wood-bench");
+    check(Game::atBench(g.target()), "bench out of reach");
+    key('E');
+    check(g.world.wood.onBlock(), "could not saw stock");
+    view("wood-cut");
+    key('E');
+    view("wood-split");
+    key('E');
+    check(g.carrying(), "no split in hand");
+    check(g.profile.pending.upload == staticBytes &&
+              g.profile.pending.placement == woodBytes + 16 + 32 + 5 * 32 + 32,
+          "timber publication size");
+    key('E');
+    check(!g.carrying(), "return failed");
+    key('E');
+    key(VK_UP, 25);
+    key(VK_RIGHT, 25);
+    key('W', 63);
+    view("wood-carry");
+    check(g.target() == door, "lost door while carrying");
+    key('E');
+    key('W', 23);
+    key(VK_LEFT, 11);
+    key('W', 47);
+    key(VK_DOWN, 24);
+    view("wood-load");
+    check(g.target() == hearth, "lost hearth while carrying");
+    key('E');
+    check(!g.carrying() && g.world.wood.loadedJ() == Timber::pieceJ, "load failed");
+    key('M');
+    view("wood-grate");
+    key('M');
+    key('F', 600);
+    key('M');
+    view("wood-burning");
+    check(g.world.wood.ashKg() > 0 && g.world.starterJ == World::chargeJ, "wrong burn order");
+    key('M');
+    g.world = initial;
+    g.player = {};
+    g.until = 0;
+    g.dirty = true;
     key('M');
     view("hearth-start");
     key('1');
@@ -1591,11 +1744,11 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     key('2', 60);
     check(g.world.contact.conducted > 0, "contact not restored");
     key('V', 1800);
-    check(!g.world.burning && !g.world.fuelJ && g.world.contact.exported > 0, "no post-fire heat");
+    check(!g.world.burning && !g.world.fuelJ() && g.world.contact.exported > 0, "no post-fire heat");
     view("hearth-embers");
     key('U');
     key('F', 120);
-    check(g.world.burning && g.world.fuelJ < World::chargeJ, "refuel failed");
+    check(g.world.burning && g.world.fuelJ() < World::chargeJ, "refuel failed");
     view("hearth-relit");
     g.until = 0;
     key('M');
@@ -2068,7 +2221,7 @@ int play(Style style, int argc, char **argv) {
                 sample.gpu = renderer.allocatedBytes();
                 if (!g.lab && !g.ridge) {
                     sample.links = g.world.contact.links;
-                    sample.fuel = g.world.fuelJ;
+                    sample.fuel = g.world.fuelJ();
                 }
                 if (g.array) {
                     sample.tracked = g.array->samples.capacity() * sizeof(float);

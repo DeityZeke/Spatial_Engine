@@ -6,11 +6,21 @@
 #include "smoke.hpp"
 #include "workshop.hpp"
 #include "hearth.hpp"
+#include "timber.hpp"
 
 namespace clearing {
 using namespace spatial;
 enum class Style { grid, mesh };
-enum Object : unsigned { scenery = 1, door = 2, window = 3, hearth = 4, lantern = 5, bucket = 6, flue = 7 };
+enum Object : unsigned {
+    scenery = 1,
+    door = 2,
+    window = 3,
+    hearth = 4,
+    lantern = 5,
+    bucket = 6,
+    flue = 7,
+    sawbench = 8
+};
 enum class Action {
     door,
     window,
@@ -46,6 +56,11 @@ struct Openings {
 struct Draft : Flow {
     double entrance, side, shaft, intake, gapFlow;
 };
+struct WoodBox {
+    Box bounds{};
+    unsigned color{}, id{};
+};
+std::array<WoodBox, Timber::count + 2> woodGeometry(const Timber &);
 struct Frame {
     Scene geometry;
     std::vector<Box> blockers;
@@ -71,9 +86,11 @@ struct World {
     static constexpr double fuelOxygenRate = .045, fullWatts = 21000;
     // The playable stove starts with one charge and seven in the wood rack.
     // Standalone atmosphere fixtures without a stove use prescribed supply.
-    static constexpr double yieldJPerKg = 16800000, chargeJ = yieldJPerKg * .075;
+    static constexpr double yieldJPerKg = Timber::yield, chargeJ = yieldJPerKg * .075;
     static constexpr unsigned charges = 8;
-    double fuelJ = chargeJ;
+    double starterJ = chargeJ;
+    Timber wood;
+    double fuelJ() const { return starterJ + wood.loadedJ(); }
     unsigned rack = charges - 1;
     bool refuel();
     save::Bytes saveCabin() const;

@@ -4,7 +4,7 @@
 namespace clearing {
 namespace {
 using records::valid;
-constexpr unsigned magic = 0x02544f48; // HOT 2
+constexpr unsigned legacy = 0x02544f48, magic = 0x03544f48; // HOT 2 and HOT 3
 } // namespace
 save::Bytes World::saveCabin() const {
     valid(stove.has_value());
@@ -20,7 +20,8 @@ save::Bytes World::saveCabin() const {
     w.put(unsigned(sash));
     w.put(windowSteps);
     w.put(rack);
-    w.real(fuelJ);
+    w.real(starterJ);
+    wood.write(w);
     w.real(water);
     w.real(spilled);
     w.put(unsigned(contact.links));
@@ -49,7 +50,8 @@ save::Bytes World::saveCabin() const {
 
 World World::loadCabin(records::View bytes, Vec eye, Style style) {
     records::Reader r{bytes};
-    valid(bytes.size() <= save::maxBytes && r.get() == magic);
+    auto version = r.get();
+    valid(bytes.size() <= save::maxBytes && (version == magic || version == legacy));
     auto hash = r.get();
     valid(hash == records::checksum(r.rest));
     World next;
@@ -66,14 +68,16 @@ World World::loadCabin(records::View bytes, Vec eye, Style style) {
     next.sash = Sash(sash);
     next.windowSteps = int(steps);
     next.rack = r.get();
-    next.fuelJ = r.real();
+    next.starterJ = r.real();
+    if (version == magic)
+        next.wood = Timber::read(r);
     next.water = r.real();
     next.spilled = r.real();
     next.contact = {r.get(), r.real(), r.real(), r.real()};
     next.copperRate = r.real();
     valid(next.contact.links <= 3 && next.contact.conducted >= 0 && next.contact.supplied >= 0);
-    valid(next.rack < charges && next.fuelJ >= 0 && next.fuelJ <= (charges - next.rack) * chargeJ &&
-          (!next.burning || next.fuelJ > 0) && next.water >= 0 && next.water <= capacity &&
+    valid(next.rack < charges && next.starterJ >= 0 && next.starterJ <= (charges - next.rack) * chargeJ &&
+          (!next.burning || next.fuelJ() > 0) && next.water >= 0 && next.water <= capacity &&
           next.spilled >= 0);
     auto &a = next.airState;
     for (auto layer : {&a.room.low, &a.room.high}) {

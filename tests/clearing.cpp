@@ -1002,19 +1002,19 @@ void cabinHeat(Style style) {
     auto f = build(style, w);
     auto balance = [](const World &v) {
         auto &a = v.airState;
-        double sum = a.room.energy(v.shell) + a.lost + v.fuelJ + v.rack * v.chargeJ;
+        double sum = a.room.energy(v.shell) + a.lost + v.fuelJ() + v.rack * v.chargeJ;
         for (int i = 0; i < 4; ++i)
             sum += v.stove->piece(i).inventory().energy;
         return sum;
     };
     // Exact quarter of a full step. No fuel, light or new smoke next tick.
     World shortFire = w;
-    shortFire.fuelJ = .25 * w.fullWatts * w.step;
+    shortFire.starterJ = .25 * w.fullWatts * w.step;
     auto start = balance(shortFire);
     CHECK(shortFire.firePower() == .25);
     shortFire.tick(f.air);
     auto &a = shortFire.airState;
-    CHECK(!shortFire.burning && shortFire.fuelJ == 0 && shortFire.firePower() == 0);
+    CHECK(!shortFire.burning && shortFire.fuelJ() == 0 && shortFire.firePower() == 0);
     CHECK(std::abs(a.emitted - .25 * w.hearthModel.smokeRate * w.step) < 1e-12);
     CHECK(std::abs(a.oxygenUsed - .25 * w.fuelOxygenRate * w.step) < 1e-12);
     CHECK(std::abs(a.heated + shortFire.contact.supplied - 87.5) < 1e-9);
@@ -1055,7 +1055,7 @@ void cabinHeat(Style style) {
     start = balance(w);
     w.airState.room.low.oxygenFraction = .15;
     w.tick(f.air);
-    CHECK(w.fuelJ > w.chargeJ - w.fullWatts * w.step && w.fuelJ < w.chargeJ);
+    CHECK(w.fuelJ() > w.chargeJ - w.fullWatts * w.step && w.fuelJ() < w.chargeJ);
     w.apply(Action::window);
     w.apply(Action::door);
     w.workshop.move(2, 6, eye);
@@ -1091,7 +1091,7 @@ void cabinHeat(Style style) {
     CHECK(open.airState.ventilated > closed.airState.ventilated);
     for (int i = 0; i < 8000 && w.burning; ++i)
         w.tick(f.air);
-    CHECK(!w.burning && w.fuelJ == 0 && w.stove->temperature(2) > 50);
+    CHECK(!w.burning && w.fuelJ() == 0 && w.stove->temperature(2) > 50);
     auto heat = w.airState.heated, prior = w.airState.exchanged;
     w.tick(f.air);
     CHECK(w.airState.heated == heat && w.airState.exchanged > prior && w.contact.exported > 0);
@@ -1121,7 +1121,159 @@ void sandwich() {
     std::cout << "Copper at " << start << " C, 10 seconds later exposed " << bare.temperature(3)
               << " C, covered " << covered.temperature(3) << " C\n";
 }
+void timberTest(Style style) {
+    using P = Timber::Place;
+    World w;
+    w.stove.emplace();
+    Vec eye{2, 1.57, -7.4};
+    auto restart = [&]() {
+        auto saved = w.saveCabin();
+        w = World::loadCabin(saved, eye, style);
+        CHECK(saved == w.saveCabin());
+    };
+    // A HOT2 slot ends the starter inventory immediately before the water counters.
+    auto old = w.saveCabin();
+    size_t pos = 8;
+    for (int i = 0; i < 2; i++) {
+        records::Reader r{records::View(old).subspan(pos)};
+        pos += 4 + r.get();
+    }
+    pos += 12 * 4 + 8;
+    old[3] = 2;
+    old.erase(old.begin() + pos, old.begin() + pos + 8);
+    auto seal = [](save::Bytes &b) {
+        auto sum = records::checksum(records::View(b).subspan(8));
+        for (int i = 0; i < 4; i++)
+            b[4 + i] = std::uint8_t(sum >> (8 * i));
+    };
+    seal(old);
+    CHECK(World::loadCabin(old, eye, style).saveCabin() == w.saveCabin());
+    auto &wood = w.wood;
+    auto view = build(style, w);
+    auto compare = [&] {
+        refreshConstruction(view, style, w);
+        auto fresh = build(style, w);
+        CHECK(view.geometry.items == fresh.geometry.items && view.blockers == fresh.blockers);
+        auto flat = measure(fresh.geometry);
+        for (Vec ray : {Vec{-2., 2, -3.3}, Vec{-1.42, 2, -3.36}, Vec{-1.64, 2, -3.34}, Vec{-.04, 1, 3.98}})
+            CHECK(view.air.obstacles->distance(ray, {0, -1, 0}, 2) ==
+                  flat.obstacles->distance(ray, {0, -1, 0}, 2));
+    };
+    auto balance = [&]() {
+        double mass = (wood.remaining() + int(wood.onBlock())) * 1.5;
+        double heat = mass * 1500 * 12, chemical = mass * 16800000;
+        for (int i = 0; i < 12; i++) {
+            auto p = wood.piece(i);
+            mass += p.kg();
+            heat += p.thermalJ();
+            chemical += p.chemicalJ;
+        }
+        double products = wood.ashKg() + wood.exhaustKg();
+        CHECK(std::abs(mass + products - 4.5) < 1e-11);
+        CHECK(std::abs(heat + products * 1500 * 12 - 81000) < 1e-6);
+        CHECK(std::abs(chemical + products * 16800000 - 75600000) < 1e-6);
+    };
+    balance();
+    CHECK(!wood.split() && !wood.take(0) && !wood.load() && wood.saw());
+    compare();
+    restart();
+    auto saved = w.saveCabin();
+    try {
+        wood.split({.domains = 3});
+        CHECK(false);
+    } catch (const std::invalid_argument &) {
+    }
+    CHECK(w.saveCabin() == saved && wood.onBlock());
+    CHECK(wood.split() && wood.number(P::bench) == 4 && !wood.saw());
+    compare();
+    CHECK(wood.take(2) && !wood.take(1) && !wood.take(2));
+    CHECK(wood.putBack() && wood.take(1));
+    compare();
+    restart();
+    CHECK(wood.find(P::hand) == 1);
+    auto bad = w.saveCabin();
+    bad[pos + 8] = unsigned(P::hand);
+    seal(bad);
+    try {
+        World::loadCabin(bad, eye, style);
+        CHECK(false);
+    } catch (const std::invalid_argument &) {
+    }
+    CHECK(wood.load() && !wood.load() && w.fuelJ() == w.chargeJ + 6300000);
+    compare();
+    balance();
+    // Full burn with no starters. Compare the independent 375 g dry mass
+    // prediction against energy received by the two layers and the solids.
+    World only = w;
+    only.starterJ = 0;
+    only.stove->move(0, 1);
+    only.apply(Action::window);
+    only.apply(Action::door);
+    only.apply(Action::fire);
+    auto trial = build(style, only);
+    double pad = 0;
+    for (int i = 0; i < 24000 && only.burning; ++i) {
+        only.tick(trial.air);
+        pad += only.contact.supplied;
+    }
+    CHECK(!only.burning && !only.fuelJ() && only.wood.number(P::spent) == 1);
+    CHECK(only.airState.seconds >= 300 - 1e-6 && std::abs(only.wood.ashKg() - .00375) < 1e-10);
+    CHECK(std::abs(only.airState.heated + pad - 6300000) < 1e-5);
+    std::cout << "Split log " << only.airState.seconds << " s, pad " << pad << " J, room "
+              << only.airState.heated << " J, ash " << only.wood.ashKg() << " kg\n";
+    auto f = build(style, w);
+    w.apply(Action::fire);
+    for (int i = 0; i < 60; i++)
+        w.tick(f.air);
+    CHECK(w.starterJ == w.chargeJ && std::abs(wood.loadedJ() - 6279000) < 1e-6);
+    CHECK(std::abs(wood.consumedKg() - .00125) < 1e-12);
+    balance();
+    auto copy = w;
+    restart();
+    for (int i = 0; i < 120; i++) {
+        w.tick(f.air);
+        copy.tick(f.air);
+    }
+    CHECK(w.saveCabin() == copy.saveCabin());
+    auto before = w.saveCabin();
+    std::array duplicate{Shelter{w, f.air, {}}, Shelter{w, f.air, {}}};
+    try {
+        tickShelters(duplicate);
+        CHECK(false);
+    } catch (const std::invalid_argument &) {
+    }
+    CHECK(before == w.saveCabin());
+    // Finish the current piece halfway through a tick and draw the balance from starters.
+    wood.burnTo(175);
+    w.tick(f.air);
+    CHECK(wood.number(P::spent) == 1 && w.starterJ == w.chargeJ - 175);
+    for (int i = 0; i < 3; i++) {
+        if (i)
+            CHECK(wood.saw() && wood.split());
+        while (wood.number(P::bench))
+            CHECK(wood.take(wood.find(P::bench)) && wood.load());
+        balance();
+    }
+    CHECK(!wood.saw() && !wood.take(-1) && wood.remaining() == 0 && wood.loadedJ() == 69300000);
+    w.starterJ = 0;
+    w.burning = false;
+    view = build(style, w);
+    compare();
+    restart();
+    w.apply(Action::fire);
+    wood.burnTo(87.5);
+    double prior = w.airState.heated;
+    w.tick(f.air);
+    CHECK(!w.burning && !w.fuelJ() && std::abs(w.airState.heated - prior - 87.5) < 1e-6);
+    CHECK(wood.number(P::spent) == 12 && std::abs(wood.ashKg() - .045) < 1e-12);
+    compare();
+    balance();
+    restart();
+    CHECK(!wood.saw());
+}
 int main() {
+    for (auto style : {Style::grid, Style::mesh})
+        timberTest(style);
     sandwich();
     for (auto style : {Style::grid, Style::mesh})
         cabinHeat(style);

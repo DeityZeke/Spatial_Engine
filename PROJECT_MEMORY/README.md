@@ -2,6 +2,14 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-23 · Harvested timber
+
+- **Play.** [Wood bench left of the path](../games/clearing/README.md#cut-and-carry-wood). E to saw, E to split, E to pick up or return. Walk through the door and E at the fireplace to load. F ignites. M shows remaining cut wood and ash. U still draws from the separate starter rack.
+- **Ownership.** [Timber](../games/clearing/timber.cpp) uses engine material cuts on reconstructed uniform stock. A 4.5 kg squared log yields three sections of four 375 g pieces. Stable index per quarter, one hand, fixed positions. Lower indices burn first, then starters. Apply fuel debit after atmosphere success. At full power a single piece lasts 300 s. The 1% ash assumption applies only to harvested dry wood. Product mass and sensible heat are bookkeeping. No evolving wood temperature, loose objects, tree felling or construction use yet.
+- **Restart.** M then F5/F9 writes and reads HOT3, including the carried piece, partial fuel and remaining log. Player position stays live. HOT2 gets fresh stock. HOT1 restores solids only. Keep the board-only and thermal lab slots separate.
+- **Publication.** The timber geometry suffix has one variable-length obstacle page. The shader and host share fourteen pairs of vec4 after the original 48 floats at binding 3, 160 floats total. Mode 7 adds the carried view. Keep shader bounds in sync with [woodGeometry](../games/clearing/scene.cpp). [Before and after traces](../tests/README.md#timber-publication-measurements) show a pickup now writes 32 B in either host. Standalone 9/9, CPU 10/10, Vulkan 10/10, both tours and both live games through restart. Updated [status](../docs/Implementation_Status.md). Master unchanged.
+- **Next candidate.** Use measured exposed face area for stone and copper exchange with each layer. Compare covered and uncovered [sandwiches](Emergent_Play.md#copper-between-stones) from identical starting states. Preserve conservation, inspect the competing effects of insulation and contact, then consider heat-dependent material changes and using the same timber for building.
+
 ## 2026-12-23 · Finite wood and cabin heat
 
 - **Play.** In [either clearing](../games/clearing/README.md#stack-the-hearth), M, 1 → 2, 3 → 2, F. One 75 g portion lasts 60 s at 21 kW, longer with limited oxygen. U transfers another portion from the seven on the rack. F stops or relights the fire. V and O change ventilation. Watch the signed copper °C/s and pieces-to-air watts after burnout. [Nathan's sandwich experiment](Emergent_Play.md) prompted a controlled replay. Keep the temperature response observable.

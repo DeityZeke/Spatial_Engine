@@ -8,6 +8,8 @@
 
 ## Build and play
 
+Visit the [wood bench](games/clearing/README.md#cut-and-carry-wood) to the left of the path in either game. Press **E** to saw, split and pick up wood. Carry it to the cabin, use **E** at the fireplace and light it with **F**.
+
 Press **M** in either clearing to [stack the hearth](games/clearing/README.md#stack-the-hearth). Press **1 → 2**, then **3 → 2**, and **F**. Watch the copper keep warming after the fire goes out. **U** adds 75 g of wood, enough for another minute at full power. Press **F** to relight.
 
 Press **Q** in either clearing to [build with the cabin boards](games/clearing/README.md#build-with-the-cabin-boards). **E** moves the selected board onto the fence. Watch the gap and airflow change. **F3** opens the [live profiler](games/clearing/README.md#live-profiler) and **F4** exports recent samples.

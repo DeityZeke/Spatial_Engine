@@ -8,7 +8,11 @@ Keep observations from ordinary play here, separate from milestones and acceptan
 
 The old fixed 12 °C bath and 14 W/K loss predict an isolated steady temperature of about 441 °C at a constant 6 kW. Actual oxygen limitation can reduce it. In a [matched replay](../tests/clearing.cpp) with that bath, copper kept warming in both branches. The covered plate warmed slightly more slowly from the first step. The original starting temperatures and timing are unknown. A rising temperature and an increasing warming rate are different observations.
 
-Try it again in **M**. Heat Stone C, add copper, save with **F5** and compare the copper rate in °C/s with and without a cold top stone. Reload with **F9** between branches. The finite fire and the surrounding air now change during the experiment.
+**Nathan's clarified sequence.** In **M**, move copper 3 → 2, Stone C 1 → 3, copper 2 → 3 and Stone B 1 → 3. Copper can cool between the two stones while Stone A heats alone on 1 → 2. At about 60 °C turn off the fire, move B 3 → 1 and copper 3 → 2. Watch it warm. Save with **F5** before adding C 3 → 2. Compare with an uncovered run using **F9**.
+
+**Follow-up replay.** Rebuilt 6792aca and compared with de5328e. Tried 0, 2 and 10 s of initial copper heating and waits of 1, 5, 10 and 30 s before covering it. The current build used two wood portions. In both host styles the cooler cap reduced copper's initial warming rate and the covered rate stayed below the uncovered one over the next 600 steps. The exact player timings remain unknown.
+
+In the 2 s preheat, 5 s wait grid example, the original copper cooled from 14.27 to 13.25 °C in slot 3. At the final placement its warming rate went from +0.163 to +0.156 °C/s. In the current build it went from +0.176 to +0.169 °C/s. Sampling the rounded temperature every 0.2 s gave jumps of 0.03–0.04 °C while the rate fell. That interval illustrates a possible reading effect. The simulation runs at 60 Hz. The live contact watts can rise because they sum both transfers, including heat leaving copper for the top stone.
 
 ## Smoke signals from the cabin
 
