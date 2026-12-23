@@ -110,7 +110,7 @@ struct Vulkan::Device {
         VkBuffer handle{};
         VkDeviceMemory memory{};
         void *data{};
-    } buffers[3];
+    } buffers[4];
     void init(const char *path) {
         VkInstanceCreateInfo instanceInfo{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
         check(vkCreateInstance(&instanceInfo, nullptr, &instance));
@@ -151,14 +151,15 @@ struct Vulkan::Device {
         vkGetDeviceQueue(dev, family, 0, &queue);
         VkPhysicalDeviceMemoryProperties mem;
         vkGetPhysicalDeviceMemoryProperties(gpu, &mem);
-        VkDescriptorSetLayoutBinding bindings[3]{};
-        VkDescriptorBufferInfo infos[3]{};
-        for (unsigned i = 0; i < 3; i++) {
+        VkDescriptorSetLayoutBinding bindings[4]{};
+        VkDescriptorBufferInfo infos[4]{};
+        for (unsigned i = 0; i < 4; i++) {
             Storage &b = buffers[i];
             VkBufferCreateInfo buffer{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-            buffer.size = i == 2 ? sizeof(Basis) + trailBytes + maxClouds * sizeof(Cloud)
-                          : i    ? maxNodes * sizeof(Node)
-                                 : width * height * 4;
+            buffer.size = i == 3   ? sizeof(FieldCell) * 1024 + 16
+                          : i == 2 ? sizeof(Basis) + trailBytes + maxClouds * sizeof(Cloud)
+                          : i      ? maxNodes * sizeof(Node)
+                                   : width * height * 4;
             buffer.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
             check(vkCreateBuffer(dev, &buffer, nullptr, &b.handle));
             VkMemoryRequirements req;
@@ -187,10 +188,10 @@ struct Vulkan::Device {
             infos[i] = {b.handle, 0, buffer.size};
         }
         VkDescriptorSetLayoutCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
-        info.bindingCount = 3;
+        info.bindingCount = 4;
         info.pBindings = bindings;
         check(vkCreateDescriptorSetLayout(dev, &info, nullptr, &layout));
-        VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 3};
+        VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 4};
         VkDescriptorPoolCreateInfo dp{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
         dp.maxSets = 1;
         dp.poolSizeCount = 1;
@@ -201,8 +202,8 @@ struct Vulkan::Device {
         ds.descriptorSetCount = 1;
         ds.pSetLayouts = &layout;
         check(vkAllocateDescriptorSets(dev, &ds, &set));
-        VkWriteDescriptorSet writes[3]{};
-        for (unsigned i = 0; i < 3; i++) {
+        VkWriteDescriptorSet writes[4]{};
+        for (unsigned i = 0; i < 4; i++) {
             writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
             writes[i].dstSet = set;
             writes[i].dstBinding = i;
@@ -210,7 +211,7 @@ struct Vulkan::Device {
             writes[i].descriptorCount = 1;
             writes[i].pBufferInfo = &infos[i];
         }
-        vkUpdateDescriptorSets(dev, 3, writes, 0, nullptr);
+        vkUpdateDescriptorSets(dev, 4, writes, 0, nullptr);
         VkPushConstantRange range{VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(Camera)};
         VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
         pl.setLayoutCount = 1;
@@ -291,6 +292,15 @@ size_t Vulkan::upload(const Scene &scene, const Scene *second) {
     device->fixedNodes = nodes.size();
     device->hasPart = false;
     return nodes.size() * sizeof(Node);
+}
+void Vulkan::uploadField(std::span<const FieldCell> cells) {
+    static_assert(sizeof(FieldCell) == 32);
+    if (cells.empty() || cells.size() > 1024)
+        throw std::length_error("preview field size");
+    auto *data = static_cast<char *>(device->buffers[3].data);
+    std::uint32_t count = static_cast<std::uint32_t>(cells.size());
+    std::memcpy(data, &count, sizeof(count));
+    std::memcpy(data + 16, cells.data(), cells.size_bytes());
 }
 size_t Vulkan::uploadPart(const Scene &scene) {
     auto &d = *device;

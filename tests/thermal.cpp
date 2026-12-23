@@ -1,0 +1,259 @@
+#include "thermal.hpp"
+#include <iostream>
+#include <chrono>
+
+using namespace spatial;
+#define CHECK(x)                                                                                             \
+    do {                                                                                                     \
+        if (!(x))                                                                                            \
+            throw std::runtime_error(#x);                                                                    \
+    } while (false)
+namespace {
+constexpr DomainId stone = 641;
+constexpr Box solid{{-8, -8, -8}, {8, 8, 8}}, corner{{7, 7, -8}, {8, 8, -7}};
+using Clock = std::chrono::steady_clock;
+double ms(Clock::time_point t) {
+    return std::chrono::duration<double, std::milli>(Clock::now() - t).count();
+}
+auto place(Revision rev, Rigid pose, std::shared_ptr<const Obstacles> index) {
+    std::array d{Domain{stone, 0, pose, index}};
+    return std::make_shared<const Domains>(rev, d);
+}
+auto grid(Box b) {
+    Scene scene;
+    gridBox(scene, b, 8, 0);
+    return std::make_shared<const Obstacles>(scene);
+}
+ThermalBody body(Box b) {
+    return {stone, place(1, {}, grid(b)), {{b, 1, 1000, 30, 20}}, 20};
+}
+double sample(const ThermalBody &s, Vec p) {
+    auto *r = s.field().sample(p);
+    CHECK(r);
+    return s.degrees(r->value);
+}
+void reject(auto run) {
+    try {
+        run();
+    } catch (const std::exception &) {
+        return;
+    }
+    throw std::runtime_error("expected rejection");
+}
+void materials() {
+    constexpr Box a{{0, 0, 0}, {1, 1, 1}}, b{{1, 0, 0}, {1.5, 1, 1}};
+    Scene scene;
+    meshBox(scene, a, 1, 0);
+    meshBox(scene, b, 2, 0);
+    auto frames = place(1, {}, std::make_shared<const Obstacles>(scene));
+    ThermalMaterial left{a, 2, 10, 2, 60}, right{b, 5, 10, 4, 20};
+    ThermalBody s(stone, frames, {left, right}, 20);
+    CHECK(s.budget().initial == 800);
+    s.refine(b, .5);
+    CHECK(s.field().regions.size() == 5);
+    CHECK(!s.journal().affects(1, stone, {Channel::temperature, Channel::geometry}));
+    CHECK(s.journal().affects(1, stone, {Channel::representation}));
+    s.advance({.1});
+    // Four quarter-area faces. 40 K across 0.5/2 + 0.25/4 m² K/W.
+    CHECK(std::abs(sample(s, {.5, .5, .5}) - (60 - 12.8 / 20)) < 1e-12);
+    CHECK(std::abs(sample(s, {1.25, .5, .5}) - (20 + 12.8 / 25)) < 1e-12);
+    CHECK(std::abs(s.budget().residual()) < 1e-10);
+    s.compact();
+    CHECK(s.field().regions.size() == 2);
+    right.initial = 60;
+    ThermalBody equal(stone, frames, {left, right}, 20);
+    equal.advance({.1});
+    equal.compact(.1);
+    CHECK(equal.field().regions.size() == 2 && equal.budget().stored == 1800);
+    // A shaped support declared as two filled boxes, including an empty notch.
+    right.support.hi.y = .5;
+    Scene partial;
+    meshBox(partial, a, 1, 0);
+    meshBox(partial, right.support, 2, 0);
+    auto shape = place(1, {}, std::make_shared<const Obstacles>(partial));
+    ThermalBody clipped(stone, shape, {left, right}, 20);
+    CHECK(clipped.budget().stored == 1300 && !clipped.field().sample({1.3, .75, .5}));
+    reject([&] { clipped.advance({1, 10, {{1, .6, 0}, {1.5, 1, 1}}, .25}); });
+    reject([&] { ThermalBody bad(stone, shape, {left, left}, 20); });
+    CHECK(clipped.budget().stored == 1300 && clipped.journal().revision() == 1);
+}
+void recovery() {
+    auto s = body(solid);
+    auto first = s;
+    auto shortPulse = s;
+    shortPulse.advance({.2, 8000, corner, .25});
+    CHECK(shortPulse.budget().stored == 1600);
+    auto pulseRevision = shortPulse.field().revision;
+    auto *hot = shortPulse.field().sample({7.5, 7.5, -7.5});
+    CHECK(hot && spanOf(hot->support) == .25);
+    CHECK(shortPulse.field().sample({7.5001, 7.5001, -7.4999}) == hot);
+    CHECK(shortPulse.field().revision == pulseRevision);
+    CHECK(!shortPulse.journal().affects(1, stone,
+                                        {Channel::geometry, Channel::permeability, Channel::appearance}));
+    auto bath = s;
+    bath.advance({.5, 0, {}, 0, .5, 16});
+    CHECK(sample(bath, {}) == 19 && bath.budget().exported == 4096000 && bath.budget().residual() == 0);
+    s.advance({.1});
+    CHECK(s.field().regions.size() == 1 && s.journal().revision() == 1);
+    s.refine(corner, .25);
+    auto n = s.field().regions.size();
+    CHECK(n > 64 && s.field().active() == 0);
+    auto v = s.journal().revision();
+    s.compact();
+    CHECK(s.field().regions.size() == 1 && !s.journal().affects(v, stone, {Channel::temperature}));
+    s.advance({.1, 100, corner, .25});
+    auto previous = s;
+    auto rev = s.journal().revision();
+    CHECK(s.budget().stored == 10 && sample(s, {7.5, 7.5, -7.5}) == 20.01);
+    CHECK(s.compact(.001) == 0 && s.journal().revision() == rev);
+    CHECK(std::abs(s.compact(.02) - .01) < 1e-12);
+    CHECK(s.journal().affects(rev, stone, {Channel::temperature}) && s.field().regions.size() == 1);
+    CHECK(std::abs(sample(s, {}) - 20 - 10. / 4096000) < 1e-12);
+    CHECK(first.budget().stored == 0 && previous.field().regions.size() > 64);
+    s.refine(corner, .25);
+    CHECK(sample(s, {7.5, 7.5, -7.5}) == sample(s, {}));
+    auto saved = s.field().regions.data();
+    rev = s.journal().revision();
+    reject([&] { s.advance({10, 100, corner, .125}); });
+    reject([&] { s.refine(solid, .01); });
+    reject([&] { s.advance({.1, 100, {{9, 9, 9}, {10, 10, 10}}, .25}); });
+    reject([&] { s.place(place(2, {}, grid({{0, 0, 0}, {1, 1, 1}}))); });
+    reject([&] { s.place(first.snapshot()); });
+    CHECK(s.field().regions.data() == saved && s.journal().revision() == rev && s.budget().stored == 10);
+}
+// Independent, row-major, six-neighbour explicit stencil with insulated edges.
+std::vector<double> dense(int n, double dt) {
+    std::vector<double> t(n * n * n, 20), next = t;
+    double dx = 2. / n;
+    for (int step = 0; step < std::lround(2 / dt); step++) {
+        for (int i = 0; i < n * n * n; i++) {
+            double lap = 0;
+            for (int stride : {1, n, n * n}) {
+                int x = (i / stride) % n;
+                if (x)
+                    lap += t[i - stride] - t[i];
+                if (x + 1 < n)
+                    lap += t[i + stride] - t[i];
+            }
+            bool hot = i % n < n / 4 && i / n % n < n / 4 && i / (n * n) < n / 4;
+            next[i] = t[i] + dt * (.03 * lap / (dx * dx) + (hot ? 16. : 0));
+        }
+        t.swap(next);
+    }
+    return t;
+}
+void comparison() {
+    auto reference = dense(16, .0125), same = dense(8, .025);
+    auto run = [&](double dx, double dt, bool full) {
+        auto s = body({{0, 0, 0}, {2, 2, 2}});
+        if (full)
+            s.refine({{0, 0, 0}, {2, 2, 2}}, dx);
+        for (int i = 0; i < std::lround(2 / dt); i++)
+            s.advance({dt, 2000, {{0, 0, 0}, {.5, .5, .5}}, dx});
+        CHECK(std::abs(s.budget().stored - 4000) < 1e-8);
+        double squared = 0, worst = 0;
+        for (int i = 0; i < 4096; i++) {
+            Vec p{(i % 16 + .5) / 8, (i / 16 % 16 + .5) / 8, (i / 256 + .5) / 8};
+            double error = std::abs(sample(s, p) - reference[i]);
+            squared += error * error;
+            worst = std::max(worst, error);
+        }
+        if (full)
+            for (int i = 0; i < 512; i++) {
+                Vec p{(i % 8 + .5) / 4, (i / 8 % 8 + .5) / 4, (i / 64 + .5) / 4};
+                CHECK(std::abs(sample(s, p) - same[i]) < 1e-10);
+            }
+        double rms = std::sqrt(squared / 4096);
+        std::cout << "Dense comparison dx " << dx << " dt " << dt << " regions " << s.field().regions.size()
+                  << " RMS " << rms << " max " << worst << " K\n";
+        return rms;
+    };
+    run(.25, .025, true);
+    double coarse = run(.5, .05, false);
+    run(.25, .05, false);
+    double fine = run(.25, .025, false);
+    double matched = run(.125, .0125, false);
+    CHECK(matched < fine && fine < coarse && fine < 1);
+}
+void lifecycle(double side) {
+    Box b{{8 - side, 8 - side, -8}, {8, 8, side - 8}};
+    Scene compact;
+    gridBox(compact, b, 8, 0);
+    auto population = std::get<GridBox>(compact.items.at(0).shape).count();
+    CHECK(compact.items.size() == 1);
+    if (side == 16)
+        CHECK(population == (1ull << 42));
+    std::cout << "Geometry records " << compact.items.size() << " logical cells " << population << "\n";
+    auto s = body(b);
+    auto geometry = s.snapshot()->get(stone).geometry;
+    auto start = Clock::now();
+    size_t initial = s.storageBytes(), peak = 0, recovered = 0, records = 0;
+    ThermalWork work;
+    double worst = 0;
+    for (int cycle = 0; cycle < 4; cycle++) {
+        for (int i = 0; i < 80; i++) {
+            s.advance({.05, 30000, corner, .25}, &work);
+            worst = std::max(worst, std::abs(s.budget().residual()));
+        }
+        auto t = Clock::now();
+        auto held = s;
+        auto point = Vec{7.875, 7.875, -7.875};
+        auto old = s.pose().point(point);
+        auto revision = s.field().revision;
+        auto next = place(cycle + 2,
+                          Rigid::rotation({1, 2, 3}, .4 * (cycle + 1), {double((cycle + 1) * 128), 0, -12}),
+                          geometry);
+        s.place(next);
+        CHECK(s.field().regions.data() == held.field().regions.data() && s.field().revision == revision);
+        CHECK(!s.worldSample(old) && held.worldSample(old));
+        CHECK(s.worldSample(s.pose().point(point)) == s.field().sample(point));
+        CHECK(s.budget().stored == held.budget().stored && sample(s, point) > 60);
+        CHECK(!s.journal().affects(s.journal().revision() - 1, stone,
+                                   {Channel::temperature, Channel::geometry}));
+        auto moveMs = ms(t);
+        if (!cycle) {
+            records = s.field().regions.size();
+            double fineVolume = 0;
+            for (auto &r : s.field().regions)
+                if (spanOf(r.support) <= .25)
+                    fineVolume += volume(r.support);
+            std::cout << "Solid " << side << " records " << records << " active " << s.field().active()
+                      << " fine m3 " << fineVolume << " initial bytes " << initial << " hot bytes "
+                      << s.storageBytes() << " move ms " << moveMs << "\n";
+            t = Clock::now();
+            double sum = 0;
+            for (int j = 0; j < 10000; j++)
+                sum += s.worldSample(s.pose().point({8 - .125 * (1 + j % 32), 7.9, -7.9}))->value.joules;
+            CHECK(sum > 0);
+            std::cout << "10000 queries ms " << ms(t) << "\n";
+        }
+        CHECK(records == s.field().regions.size());
+        peak = std::max(peak, s.storageBytes());
+        for (int i = 0; i < 220; i++) {
+            s.advance({.05, 0, {}, 0, 1, 20}, &work);
+            if (i % 10 == 9)
+                s.compact(.02, &work);
+            peak = std::max(peak, s.storageBytes());
+            worst = std::max(worst, std::abs(s.budget().residual()));
+        }
+        CHECK(s.field().regions.size() == 1 && s.snapshot()->get(stone).geometry == geometry);
+        CHECK(s.budget().stored < 3 && s.budget().exported > 120000 * (cycle + 1) - 3);
+        if (cycle)
+            CHECK(s.storageBytes() == recovered);
+        recovered = s.storageBytes();
+        CHECK(held.field().regions.size() == records && sample(held, point) > 60);
+    }
+    CHECK(worst < 1e-6);
+    std::cout << "Four cycles ms source " << work.sourceMs << " transport " << work.transportMs << " refine "
+              << work.refineMs << " compact " << work.compactMs << " publish " << work.publishMs << " total "
+              << ms(start) << " peak bytes " << peak << " recovered " << recovered << " scratch "
+              << work.scratchBytes << " worst J " << worst << std::endl;
+}
+} // namespace
+int main() {
+    materials();
+    recovery();
+    comparison();
+    for (double side : {8, 16, 32})
+        lifecycle(side);
+}

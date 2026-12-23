@@ -104,6 +104,7 @@ class Obstacles {
 
   public:
     explicit Obstacles(const Scene &);
+    bool complete() const { return unavailable.empty(); }
     std::optional<Box> bounds() const { return coverage; }
     std::optional<double> distance(Vec origin, Vec direction, double reach) const;
 };

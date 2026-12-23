@@ -1,5 +1,13 @@
 # Spatial Engine handoff
 
+## 2026-12-22 · Independent thermal detail
+
+- **Integrated.** [PropertyView and ThermalBody](../src/README.md#independent-thermal-regions) store disjoint local thermal regions against a stable domain and immutable geometry. Copy the whole body to retain thermal state, budget and placement together. Views borrow storage. Supply actual filled material boxes. Unknown geometry and replacement indexes are rejected. Refinement splits energy and capacity, pose alone preserves the field, and a bounded merge publishes temperature and representation together.
+- **Demonstrated.** Press [J in the clearing](../games/clearing/README.md#thermal-lab) in either game for a 4 s corner pulse. P pauses, V cycles temperature, size and activity, M shifts, Y turns, C cools, F reheats, R resets and J returns. Ran both Vulkan tours and played both Play.cmd hosts. Fixed the paused readout overlap and checked again. The separate GPU field buffer is refreshed on field changes. The clearing waits during the lab.
+- **Verified within bounds.** [Thermal tests](../tests/README.md#independent-thermal-field) and existing suites passed standalone 5/5, CPU 6/6 and Vulkan build 6/6. One grid record for 2^42 logical sites or 12 mesh triangles. The 16 m test repeatedly went from 1 to 202 thermal records and back to 1 with retained journal storage. Four cycles had under 1e-8 J residual. Against the small dense stencil, 0.25 m adaptive spacing at 0.025 s gave 0.514 K RMS and 6.058 K maximum error. Conservation alone does not establish local temperature accuracy.
+- **Limits.** Synthetic coefficients, source-driven refinement, distributed bath, quadratic pair checks capped at 1,024 regions. Merging at 0.02 K spread preserves energy while losing detail. No automatic mesh interior discovery, room heat coupling, or general geometry edits while hot. Master v0.3 unchanged.
+- **Suggested next experiment.** Cut a small piece across the heated corner, give it its own domain, and move it away. Check occupied volume, material mass, capacity and energy across both bodies against an independent dense cut. Stage the two bodies and their revisions together, test rollback and keep pre-cut snapshots. Reattachment should preserve each piece's subsequent thermal history.
+
 ## 2026-12-22 · Change journal and local screen edits
 
 - **Integrated.** [Journal and part comparison](../src/README.md#change-journal) in the spatial foundation. A staged commit carries a revision interval, origin, stable domain ID, channel and previous/new support in local and world frames. Each consumer chooses its dependencies. Keep cursors within the same history and refresh on retention gaps. The 32-commit limit is an experiment. This journal records invalidation information only.

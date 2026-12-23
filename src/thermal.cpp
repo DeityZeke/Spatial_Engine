@@ -1,0 +1,257 @@
+#include "thermal.hpp"
+#include <chrono>
+
+namespace spatial {
+namespace {
+using Clock = std::chrono::steady_clock;
+using Cells = std::vector<HeatRegion>;
+void require(bool ok) {
+    if (!ok)
+        throw std::invalid_argument("invalid thermal state or forcing");
+}
+bool valid(Box b) {
+    return volume(b) > 0 && std::isfinite(volume(b) + length(b.lo) + length(b.hi));
+}
+void include(std::optional<Box> &result, Box b) {
+    if (!result) {
+        result = b;
+        return;
+    }
+    auto &[lo, hi] = *result;
+    lo = {std::min(lo.x, b.lo.x), std::min(lo.y, b.lo.y), std::min(lo.z, b.lo.z)};
+    hi = {std::max(hi.x, b.hi.x), std::max(hi.y, b.hi.y), std::max(hi.z, b.hi.z)};
+}
+struct Timer {
+    ThermalWork *out;
+    Clock::time_point last;
+    explicit Timer(ThermalWork *work) : out(work), last(work ? Clock::now() : Clock::time_point{}) {}
+    void mark(double ThermalWork::*metric) {
+        if (!out)
+            return;
+        auto now = Clock::now();
+        out->*metric += std::chrono::duration<double, std::milli>(now - last).count();
+        last = now;
+    }
+    void scratch(size_t bytes) {
+        if (out)
+            out->scratchBytes = std::max(out->scratchBytes, bytes);
+    }
+};
+void subdivide(Cells &cells, Box focus, double spacing, std::optional<Box> &changed) {
+    refineRegions(cells, focus, spacing, ThermalBody::limit, [&](Heat parent, Box a, Box b) {
+        include(changed, a);
+        include(changed, b);
+        double ratio = volume(a) / (volume(a) + volume(b));
+        Heat left{parent.material, parent.capacity * ratio, parent.joules * ratio};
+        Heat right{parent.material, parent.capacity - left.capacity, parent.joules - left.joules};
+        require(left.capacity > 0 && right.capacity > 0);
+        return std::pair{left, right};
+    });
+}
+// Shared face area times reciprocal series resistance per unit area.
+// Every coarse/fine patch participates once, with opposite signs.
+double conductance(Box a, Box b, double k1, double k2) {
+    if (k1 == 0 || k2 == 0)
+        return 0;
+    for (int axis = 0; axis < 3; axis++) {
+        if (a.hi[axis] != b.lo[axis] && b.hi[axis] != a.lo[axis])
+            continue;
+        auto overlap = [&](int i) {
+            return std::max(0., std::min(a.hi[i], b.hi[i]) - std::max(a.lo[i], b.lo[i]));
+        };
+        double area = overlap((axis + 1) % 3) * overlap((axis + 2) % 3);
+        return area / (.5 * ((a.hi[axis] - a.lo[axis]) / k1 + (b.hi[axis] - b.lo[axis]) / k2));
+    }
+    return 0;
+}
+} // namespace
+ThermalBody::ThermalBody(DomainId domain, std::shared_ptr<const Domains> space,
+                         std::vector<ThermalMaterial> blocks, double referenceC)
+    : id(domain), reference(referenceC), frames(std::move(space)) {
+    require(frames && id && !blocks.empty() && blocks.size() <= limit && std::isfinite(reference) &&
+            reference >= -273.15);
+    auto index = frames->get(id).geometry;
+    require(index && index->complete() && index->bounds().has_value());
+    Cells initial;
+    std::optional<Box> bounds;
+    for (size_t i = 0; i < blocks.size(); i++) {
+        auto &m = blocks[i];
+        require(valid(m.support) && intersection(m.support, *index->bounds()) == m.support && m.density > 0 &&
+                m.specificHeat > 0 && m.conductivity >= 0 && m.initial >= -273.15 &&
+                std::isfinite(m.conductivity + std::abs(m.initial)));
+        for (size_t j = 0; j < i; j++)
+            require(volume(intersection(m.support, blocks[j].support)) == 0);
+        double c = m.density * m.specificHeat * volume(m.support);
+        double energy = c * (m.initial - reference);
+        require(c > 0 && std::isfinite(c + std::abs(energy)));
+        initial.push_back({m.support, {i, c, energy}});
+        ledger.initial += energy;
+        include(bounds, m.support);
+    }
+    require(std::isfinite(ledger.initial));
+    ledger.stored = ledger.initial;
+    extent = *bounds;
+    materials = std::make_shared<const std::vector<ThermalMaterial>>(std::move(blocks));
+    cells = std::make_shared<const Cells>(std::move(initial));
+}
+size_t ThermalBody::storageBytes() const {
+    size_t bytes = sizeof(*this) + sizeof(*cells) + cells->capacity() * sizeof(HeatRegion) +
+                   sizeof(*materials) + materials->capacity() * sizeof(ThermalMaterial);
+    for (auto &entry : log.records())
+        bytes += sizeof(entry) + entry.changes.capacity() * sizeof(Change);
+    return bytes;
+}
+void ThermalBody::place(std::shared_ptr<const Domains> next) {
+    require(next && next->revision() > frames->revision() &&
+            next->get(id).geometry == frames->get(id).geometry);
+    auto staged = log.stage(log.revision(), 1,
+                            {{id, Channel::pose, Support(extent, pose()), Support(extent, next->world(id))}});
+    frames = std::move(next);
+    log = std::move(staged);
+}
+void ThermalBody::publish(Cells &&next, HeatBudget balance, bool physical, bool representation, Box changed) {
+    balance.stored = 0;
+    for (auto &c : next) {
+        require(c.value.capacity > 0 && std::isfinite(degrees(c.value)) && degrees(c.value) >= -273.15);
+        balance.stored += c.value.joules;
+    }
+    double magnitude = std::abs(balance.initial) + std::abs(balance.supplied) + std::abs(balance.exported);
+    require(std::isfinite(magnitude) && std::abs(balance.residual()) <= 1e-9 * (1 + magnitude));
+    Support scope(changed, pose());
+    std::vector<Change> delta;
+    if (physical)
+        delta.push_back({id, Channel::temperature, scope, scope});
+    if (representation)
+        delta.push_back({id, Channel::representation, scope, scope});
+    auto staged = log.stage(log.revision(), 2, std::move(delta));
+    auto data = std::make_shared<const Cells>(std::move(next));
+    cells = std::move(data);
+    log = std::move(staged);
+    fieldRevision = log.revision();
+    ledger = balance;
+}
+void ThermalBody::refine(Box focus, double spacing, ThermalWork *work) {
+    Timer timer(work);
+    Cells next = *cells;
+    std::optional<Box> changed;
+    subdivide(next, focus, spacing, changed);
+    timer.scratch(next.capacity() * sizeof(HeatRegion));
+    timer.mark(&ThermalWork::refineMs);
+    if (changed)
+        publish(std::move(next), ledger, false, true, *changed);
+    timer.mark(&ThermalWork::publishMs);
+}
+void ThermalBody::advance(Heating h, ThermalWork *work) {
+    require(h.seconds > 0 && h.watts >= 0 && h.exchange >= 0 && h.spacing >= 0 && h.bath >= -273.15 &&
+            std::isfinite(h.seconds + h.watts + h.exchange + h.spacing + std::abs(h.bath)) &&
+            (!h.watts || valid(h.source)));
+    Timer timer(work);
+    auto balance = ledger;
+    Cells next = *cells;
+    std::optional<Box> changed;
+    if (h.watts && h.spacing) {
+        // Leave one fine cell of receiving material around the source.
+        Vec halo{h.spacing, h.spacing, h.spacing};
+        subdivide(next, {h.source.lo - halo, h.source.hi + halo}, h.spacing, changed);
+    }
+    bool representation = changed.has_value();
+    timer.mark(&ThermalWork::refineMs);
+    struct Flux {
+        double energy{}, conductance{};
+    };
+    std::vector<Flux> flux(next.size());
+    timer.scratch(next.capacity() * sizeof(HeatRegion) + flux.capacity() * sizeof(Flux));
+    if (h.watts) {
+        double occupied = 0;
+        for (auto &r : next)
+            occupied += volume(intersection(r.support, h.source));
+        require(occupied > 0);
+        double input = h.watts * h.seconds;
+        balance.supplied += input;
+        for (size_t i = 0; i < next.size(); i++)
+            flux[i].energy = input * (volume(intersection(next[i].support, h.source)) / occupied);
+    }
+    timer.mark(&ThermalWork::sourceMs);
+    for (size_t i = 0; i < next.size(); i++) {
+        auto &a = next[i];
+        double t = degrees(a.value);
+        double loss = h.seconds * h.exchange * a.value.capacity * (t - h.bath);
+        flux[i].energy -= loss;
+        balance.exported += loss;
+        for (size_t j = 0; j < i; j++) {
+            auto &b = next[j];
+            double g = conductance(a.support, b.support, (*materials)[a.value.material].conductivity,
+                                   (*materials)[b.value.material].conductivity);
+            if (g == 0)
+                continue;
+            double q = h.seconds * g * (degrees(b.value) - t);
+            flux[i].energy += q;
+            flux[j].energy -= q;
+            flux[i].conductance += g;
+            flux[j].conductance += g;
+        }
+    }
+    bool physical = false;
+    for (size_t i = 0; i < next.size(); i++) {
+        auto &r = next[i];
+        require(h.seconds * (h.exchange + flux[i].conductance / r.value.capacity) <= 1);
+        bool active = std::abs(flux[i].energy) > r.value.capacity * 1e-7;
+        if (flux[i].energy != 0 || active != r.active)
+            include(changed, r.support);
+        physical |= flux[i].energy != 0;
+        if (active != r.active && flux[i].energy == 0)
+            representation = true;
+        r.active = active;
+        r.value.joules += flux[i].energy;
+    }
+    timer.mark(&ThermalWork::transportMs);
+    if (changed)
+        publish(std::move(next), balance, physical, representation, *changed);
+    else
+        ledger = balance; // exact source/bath balance with a stationary field
+    timer.mark(&ThermalWork::publishMs);
+}
+double ThermalBody::compact(double tolerance, ThermalWork *work) {
+    require(tolerance >= 0 && std::isfinite(tolerance));
+    Timer timer(work);
+    struct Group {
+        size_t count{};
+        double low{}, high{}, capacity{}, energy{};
+        bool active{};
+    };
+    std::vector<Group> groups(materials->size());
+    for (auto &r : *cells) {
+        auto &g = groups[r.value.material];
+        double t = degrees(r.value);
+        g.low = g.count ? std::min(g.low, t) : t;
+        g.high = g.count ? std::max(g.high, t) : t;
+        g.count++;
+        g.capacity += r.value.capacity;
+        g.energy += r.value.joules;
+        g.active |= r.active;
+    }
+    double spread = 0;
+    std::optional<Box> changed;
+    Cells next;
+    bool approximate = false;
+    for (size_t i = 0; i < groups.size(); i++) {
+        auto &g = groups[i];
+        if (g.count > 1 && g.high - g.low <= tolerance) {
+            spread = std::max(spread, g.high - g.low);
+            approximate |= g.high != g.low;
+            Box support = (*materials)[i].support;
+            include(changed, support);
+            next.push_back({support, {i, g.capacity, g.energy}, g.active});
+        } else
+            for (auto &r : *cells)
+                if (r.value.material == i)
+                    next.push_back(r);
+    }
+    timer.scratch(groups.capacity() * sizeof(Group) + next.capacity() * sizeof(HeatRegion));
+    timer.mark(&ThermalWork::compactMs);
+    if (changed)
+        publish(std::move(next), ledger, approximate, true, *changed);
+    timer.mark(&ThermalWork::publishMs);
+    return spread;
+}
+} // namespace spatial

@@ -59,6 +59,8 @@ Prefer a direct query when economical. Reuse a valid derived view, prepare an in
 
 ## 3. Independent spatial domains and property layouts
 
+The [thermal field experiment](../src/README.md#independent-thermal-regions) exercises this separation on the movable 16 m solid. A field revision identifies a local partition and its values within one history. Placement has a separate revision. A retained body keeps both snapshots together. A finer query returns the covering region and its support without refining it. [Accuracy and recovery measurements](../tests/README.md#independent-thermal-field) distinguish geometric pitch, thermal spacing and the error after compaction.
+
 The [first domain implementation](../src/README.md#independent-domains) binds stable IDs and nested transforms to retained local obstacle indices. Each snapshot publishes the transform graph and its discovery bounds together. Parentage controls placement. Inventory ownership and cross-domain transport remain explicit. The [ridge](../games/clearing/README.md#move-the-uphill-cabin) demonstrates this distinction with attached indoor air and detached outdoor smoke.
 
 A transform change updates frame state and conservative external indexes while preserving unchanged local geometry. A nested barrel may carry its own tank representation, material and thermal state through vehicle motion. World-space atmosphere and cabin atmosphere must not both own the same air mass. Parent transforms do not imply parent ownership or clocks. A leak publishes water into the stationary world. Once transferred, it is no longer cargo.

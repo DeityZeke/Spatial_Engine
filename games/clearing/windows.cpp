@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <windowsx.h>
 #include "clearing.hpp"
+#include "heat_lab.hpp"
 #include "preview.hpp"
 #include <chrono>
 #include <filesystem>
@@ -24,13 +25,15 @@ struct Game {
     Breathing breathing;
     Frame frame;
     std::optional<Ridge> ridge;
+    std::optional<HeatLab> lab;
+    Revision fieldUploaded{};
     Walker observer;
     bool ridgePaused = false, uploadTrial = false, highlight = true;
     Revision uploaded{};
     size_t fixedBytes{}, partBytes{}, partUploads{};
     double fixedMs{}, partMs{};
     void overlook() { observer = Walker{{7.4, 5.15, -8.25}, -1.045, -.075}; }
-    Walker &camera() { return ridge ? observer : player; }
+    Walker &camera() { return lab ? lab->orbit : ridge ? observer : player; }
     HDC completedFrame{};
     bool dirty = true, show = true, dragging = false, paused = false, capture = false;
     bool keys[256]{};
@@ -40,6 +43,54 @@ struct Game {
     int waterLevel = -1;
     unsigned target() const { return player.target(frame); }
     void key(int k) {
+        if (k == 'J' && !ridge) {
+            if (lab) {
+                lab.reset();
+                dirty = true;
+            } else {
+                lab.emplace(style);
+                fieldUploaded = 0;
+            }
+            return;
+        }
+        if (lab) {
+            auto &l = *lab;
+            switch (k) {
+            case 'F':
+                l.cooling = false;
+                l.pulse = l.pulse ? 0 : 80;
+                l.mergedSpread = 0;
+                break;
+            case 'C':
+                l.cooling = !l.cooling;
+                l.pulse = 0;
+                break;
+            case 'V':
+                l.mode = (l.mode + 1) % 3;
+                break;
+            case 'Y':
+                l.move(l.shifted, !l.turned);
+                break;
+            case 'M':
+                l.move(!l.shifted, l.turned);
+                break;
+            case 'P':
+                l.paused = !l.paused;
+                break;
+            case 'H':
+                show = !show;
+                break;
+            case 'R':
+                lab.emplace(style);
+                lab->pulse = 0;
+                fieldUploaded = 0;
+                break;
+            case VK_F12:
+                capture = true;
+                break;
+            }
+            return;
+        }
         if (k == 'K') {
             if (ridge) {
                 ridge.reset();
@@ -193,6 +244,25 @@ struct Game {
         }
     }
     void update(Vulkan &renderer) {
+        if (lab) {
+            auto field = lab->body.field();
+            if (!fieldUploaded)
+                renderer.upload(lab->scene);
+            if (fieldUploaded != field.revision) {
+                std::vector<preview::FieldCell> cells;
+                cells.reserve(field.regions.size());
+                for (auto &r : field.regions) {
+                    auto [a, b] = r.support;
+                    cells.push_back({{float(a.x), float(a.y), float(a.z)},
+                                     float(lab->body.degrees(r.value)),
+                                     {float(b.x), float(b.y), float(b.z)},
+                                     float(r.active)});
+                }
+                renderer.uploadField(cells);
+                fieldUploaded = field.revision;
+            }
+            return;
+        }
         if (ridge) {
             using Clock = std::chrono::steady_clock;
             if (uploadTrial) {
@@ -221,6 +291,10 @@ struct Game {
         }
     }
     void tick() {
+        if (lab) {
+            lab->tick();
+            return;
+        }
         if (ridge) {
             observer.yaw += (keys[VK_RIGHT] - keys[VK_LEFT]) * World::step * 1.6;
             observer.pitch =
@@ -367,8 +441,77 @@ struct Display {
         SetTextColor(dc, color);
         TextOutA(dc, x + 10, y + 3, s, n);
     }
+    void drawHeat(Game &g, Vulkan &renderer) {
+        auto &l = *g.lab;
+        auto &s = l.body;
+        auto pose = s.pose();
+        auto f = l.orbit.forward();
+        preview::Camera camera{};
+        camera.forward[0] = float(f.x);
+        camera.forward[1] = float(f.y);
+        camera.forward[2] = float(f.z);
+        camera.hillX = float(pose.origin.x);
+        camera.hillY = float(pose.origin.y);
+        camera.hillZ = float(pose.origin.z);
+        camera.highlight = 2 + l.mode;
+        camera.daylight = float(g.show);
+        auto pixels = renderer.draw(camera, {}, {}, pose.x);
+        std::memcpy(data, pixels.data(), pixels.size_bytes());
+        if (!g.show)
+            return;
+        constexpr auto white = RGB(229, 243, 255), mint = RGB(107, 233, 213), grey = RGB(165, 190, 215),
+                       gold = RGB(255, 194, 110);
+        auto label = [&](int x, int y, COLORREF color, const char *format, auto... args) {
+            char line[128];
+            std::snprintf(line, sizeof(line), format, args...);
+            SetTextColor(dc, color);
+            TextOutA(dc, x, y, line, int(std::strlen(line)));
+        };
+        auto field = s.field();
+        double peak = 20;
+        for (auto &r : field.regions)
+            peak = std::max(peak, s.degrees(r.value));
+        auto budget = s.budget();
+        label(26, 20, mint, "THERMAL LAB    /    %s", g.style == Style::grid ? "GRID" : "MESH");
+        if (l.paused)
+            label(302, 20, gold, "%s", "PAUSED");
+        label(26, 47, white, "16 m cube    /    %s    /    %.2f s",
+              l.pulse     ? "Heating   30 kW"
+              : l.cooling ? "Cooling   20 C bath"
+                          : "Insulated",
+              .05 * (l.ticks / 3));
+        label(452, 20, gold, "Peak   %.2f C", peak);
+        label(452, 47, grey, "Pose   %s m    /    %s", l.shifted ? "+3" : "0", l.turned ? "30 deg" : "0 deg");
+        label(713, 29, mint, "%s", l.mode == 0 ? "TEMPERATURE" : l.mode == 1 ? "REGION SIZE" : "ACTIVITY");
+        label(713, 54, grey, "%s", "Top face    /    2 x 2 m corner");
+        label(713, 351, white, "%s", l.mode == 0 ? "20 C" : l.mode == 1 ? "16 m" : "Idle");
+        label(934, 351, white, "%s", l.mode == 0 ? "140+ C" : l.mode == 1 ? "0.25 m" : "Active");
+        label(713, 390, mint, "%zu region%s    /    %zu active", field.regions.size(),
+              field.regions.size() == 1 ? "" : "s", field.active());
+        label(713, 419, white, "Stored      %.3f kJ", budget.stored / 1000);
+        label(713, 444, white, "Input         %.3f kJ", budget.supplied / 1000);
+        label(713, 469, white, "To bath    %.3f kJ", budget.exported / 1000);
+        label(26, 445, grey, "Geometry    %zu %s", l.scene.items.size(),
+              g.style == Style::grid ? "box" : "triangles");
+        label(26, 470, mint, "Energy residual    %.2g J", budget.residual());
+        if (l.mergedSpread > 0)
+            label(315, 470, grey, "Merged at %.4f K spread", l.mergedSpread);
+        label(26, 515, white,
+              "F   %s       C   %s       V   Change view       M   Move       Y   Rotate       Drag   Orbit",
+              l.pulse ? "Stop heat" : "Heat 4 s", l.cooling ? "Insulate" : "Cool");
+        label(26, 543, mint,
+              "P   %s          R   Cold reset          J   Back to woodland          H   Hide          Esc   "
+              "Exit",
+              l.paused ? "Resume" : "Pause");
+    }
     void draw(Game &g, Vulkan &renderer) {
         g.update(renderer);
+        if (g.lab) {
+            drawHeat(g, renderer);
+            g.completedFrame = dc;
+            RedrawWindow(win, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
+            return;
+        }
         auto &w = g.ridge ? g.ridge->valley : g.world;
         auto rates = w.draft(g.ridge ? g.ridge->view.air : g.frame.air);
         Vec f = g.camera().forward(), e = g.camera().eye;
@@ -588,11 +731,10 @@ struct Display {
                 "WASD Move   Drag / arrows Look   Z Crouch   O Door   V Window   T High / low   Y Canopy   "
                 "F Fire   C Flue   L Lantern",
                 bright);
-            caption(
-                14, 536,
-                "[ ] Window   X Boards   R Rain   G Wind   B Reverse   I Trails   N Day/night   P Pause   "
-                "Home Return   K Ridge   H Hide   Esc Exit",
-                mint);
+            caption(14, 536,
+                    "[] Window  X Boards  R Rain  G Wind  B Reverse  I Trails  N Night  P Pause  "
+                    "Home Reset  K Ridge  J Heat  H Hide  Esc Exit",
+                    mint);
             const char *actions[] = {
                 "",
                 "",
@@ -922,6 +1064,33 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     view("ridge-local");
     key('K');
     check(!g.ridge && g.world.airState.seconds == beforeTrial, "clearing changed during trial");
+    key('J');
+    view("heat-cold");
+    for (int i = 0; i < 240; i++)
+        g.tick();
+    key('P');
+    view("heat-hot");
+    auto hot = g.lab->body;
+    check(hot.budget().stored > 119999 && hot.field().regions.size() > 1, "no corner heating");
+    key('V');
+    key('M');
+    key('Y');
+    view("heat-detail");
+    check(hot.field().regions.data() == g.lab->body.field().regions.data() &&
+              g.lab->body.pose().origin.x == 3 && g.lab->turned,
+          "thermal motion resampled field");
+    key('V');
+    view("heat-active");
+    key('C');
+    key('V');
+    key('P', 660);
+    view("heat-cool");
+    check(g.lab->body.field().regions.size() == 1 && g.lab->body.budget().exported > 119990 &&
+              std::abs(g.lab->body.budget().residual()) < 1e-5,
+          "thermal recovery failed");
+    key('J');
+    view("return-clearing");
+    check(!g.lab && g.world.airState.seconds == beforeTrial, "heat lab advanced clearing");
 }
 } // namespace
 int play(Style style, int argc, char **argv) {

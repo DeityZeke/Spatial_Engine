@@ -152,6 +152,21 @@ The preview keeps the valley, terrace and editable screen in separate GPU hierar
 
 The [scenario](ridge.cpp) supplies measured opening bands to the [pressure network](../../src/README.md#connected-air-volumes). The porch is an effective 3.43 m³ volume. Its outside face stays in the model when all boards are removed. Sideways wind and flow through its roof are omitted. See the [controlled results](../../tests/README.md#connected-pressure-on-the-ridge).
 
+## Thermal lab
+
+Press **J** from the clearing in either game. The clearing waits while a separate 16 m solid receives a four-second, 30 kW pulse in its upper corner. Drag to orbit. The inset always follows the same 2 × 2 m patch of the top face in material coordinates.
+
+![Grid solid after 120 kJ of heating, including a magnified temperature map of the corner](heat-hot.png)
+
+1. Press **P** to pause. Use **M** to shift 3 m and **Y** to turn 30°. The hot corner travels with the solid. The stored energy and the inset stay fixed while paused.
+2. Cycle **V** through temperature, largest region dimension and activity. The temperature scale uses a square root to show small changes and saturates at 140 °C. The size scale is logarithmic. Green in the activity view marks regions whose last step changed temperature by more than 0.0000001 K. The solver still checks all regions.
+3. Resume with **P**. Use **C** for cooling in a prescribed 20 °C bath. Watch stored kJ decrease as exported kJ increase. The field can merge once the spread is at most 0.02 K. The HUD reports the spread lost. Press **C** again to insulate.
+4. **F** starts another pulse or stops the current one. **R** starts a new cold experiment with a fresh ledger. **H** hides the readouts. **J** returns to the clearing.
+
+![Triangle solid moved and turned, showing local thermal resolution](heat-detail.png)
+
+Each game supplies [the same material and forcing](heat_lab.cpp). The grid uses one filled box covering 2⁴² logical sites. The mesh uses 12 surface triangles and an explicit filled interior. The [engine](../../src/README.md#independent-thermal-regions) owns the field and energy budget. This isolated test uses synthetic material constants and a distributed heat sink. The cabin fireplace and air model remain separate.
+
 ## Scope
 
 The [scene](scene.cpp) scans four defined wall panels up to 2.4 m high through the [shared engine](../../src/README.md). A clear ray must pass through the full wall depth. The window pane blocks air even though it transmits light. Named regions identify the door, window and intake. Up to four additional clear rectangles receive flow bands automatically. Removing boards only changes geometry. The chimney has its own vertical search channel, physical damper and authored outlet elevation. Arbitrary buildings, roof holes and player-sized breaches need further work.

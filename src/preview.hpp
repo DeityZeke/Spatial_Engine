@@ -27,6 +27,10 @@ struct Camera {
     float hillX{}, hillY{}, hillZ{}, hillSmoke{};
     unsigned highlight{};
 };
+struct FieldCell {
+    float lo[3], degrees;
+    float hi[3], activity;
+};
 class Vulkan {
     struct Device;
     std::unique_ptr<Device> device;
@@ -36,6 +40,7 @@ class Vulkan {
     explicit Vulkan(const char *shader);
     ~Vulkan();
     size_t upload(const spatial::Scene &, const spatial::Scene *second = nullptr);
+    void uploadField(std::span<const FieldCell>);
     // Replace an independently indexed part of the second placement.
     size_t uploadPart(const spatial::Scene &);
     std::span<const std::uint32_t> draw(Camera, std::span<const Cloud>, std::span<const WindTrail>,

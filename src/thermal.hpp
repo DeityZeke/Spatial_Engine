@@ -1,0 +1,63 @@
+#pragma once
+#include "property.hpp"
+
+namespace spatial {
+// The caller explicitly supplies filled, disjoint material boxes in metres.
+// Never infer a filled volume from an obstacle index or mesh bounds.
+struct ThermalMaterial {
+    Box support;
+    double density, specificHeat, conductivity; // kg/m³, J/(kg K), W/(m K)
+    double initial;                             // °C
+};
+struct Heat {
+    size_t material;
+    double capacity, joules; // J/K and J above the body's reference temperature
+};
+using HeatRegion = RegionValue<Heat>;
+struct Heating {
+    double seconds;
+    double watts{};
+    Box source{};      // total power distributed over occupied overlap
+    double spacing{};  // zero retains the existing partition
+    double exchange{}; // distributed coupling to a prescribed bath, 1/s
+    double bath{};
+};
+struct ThermalWork {
+    double refineMs{}, sourceMs{}, transportMs{}, publishMs{}, compactMs{};
+    size_t scratchBytes{};
+};
+struct HeatBudget {
+    double initial{}, supplied{}, exported{}, stored{};
+    double residual() const { return stored - initial - supplied + exported; }
+};
+class ThermalBody {
+    DomainId id;
+    double reference;
+    std::shared_ptr<const Domains> frames;
+    std::shared_ptr<const std::vector<ThermalMaterial>> materials;
+    std::shared_ptr<const std::vector<HeatRegion>> cells;
+    Revision fieldRevision = 1;
+    Journal log;
+    HeatBudget ledger;
+    Box extent{};
+    void publish(std::vector<HeatRegion> &&, HeatBudget, bool physical, bool representation, Box changed);
+
+  public:
+    static constexpr size_t limit = 1024;
+    ThermalBody(DomainId, std::shared_ptr<const Domains>, std::vector<ThermalMaterial>, double referenceC);
+    PropertyView<Heat> field() const { return {id, fieldRevision, *cells}; }
+    double degrees(const Heat &heat) const { return reference + heat.joules / heat.capacity; }
+    const HeatRegion *worldSample(Vec world) const { return field().sample(pose().localPoint(world)); }
+    const Rigid &pose() const { return frames->world(id); }
+    const auto &snapshot() const { return frames; }
+    const Journal &journal() const { return log; }
+    const HeatBudget &budget() const { return ledger; }
+    size_t storageBytes() const;
+    void place(std::shared_ptr<const Domains>);
+    void refine(Box local, double spacing, ThermalWork *work = nullptr);
+    void advance(Heating, ThermalWork *work = nullptr);
+    // Recover one record per sufficiently uniform material. Return the
+    // greatest original temperature spread discarded by this call.
+    double compact(double maxSpread = 0, ThermalWork *work = nullptr);
+};
+} // namespace spatial

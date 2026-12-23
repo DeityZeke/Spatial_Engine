@@ -4,6 +4,7 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 
 | Target | Scope and controls |
 |---|---|
+| [thermal_tests](thermal.cpp) | Parts of F-06, F-07, F-23 and S-04. Compare [independent heat storage](#independent-thermal-field) to a dense stencil, check movement and measure recovery. |
 | [foundation_tests](foundation.cpp) | F-01 to F-04, F-15, F-17, F-34 and S-11 subsets. Signed boundaries and rejections, one-cell cut from a 10 m cube, 729 small cuts against explicit cell membership, analytical heat and rain controls, and [opening](../docs/Verification_and_Benchmarking.md#shared-opening-fixture) with grid, triangle and mixed geometry. Verify hit identity, distances, a retained closed copy, negative translations and a gap before a known hit. |
 | [domain_tests](domains.cpp) | Parts of F-04, F-25 and S-01. Compare transformed mixed-geometry queries with baked triangles, retain old snapshots and measure placement separately from construction. |
 | [change_tests](changes.cpp) | Parts of F-01, F-11, F-13, F-25, F-32 and F-34. Check typed dependencies, old and new extents, invalid revisions, bounded history and compact drill/restore cycles. |
@@ -12,6 +13,38 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 | [Window tours](../games/clearing/windows.cpp) | Optional Windows Vulkan inspection. Use `Build.ps1 -Tours` or run each executable with `--tour output-directory`. Drive the shared window keyboard handler, verify interactions, capture the composed frames and exit. Inspect doorway, hearth, flue, ventilation, lamp, collector and creek visually. No image equality or performance claim. |
 
 Keep raw numerical conservation tests separate from reconciliation fault tests. There is no global ledger or automatic repair in these experiments.
+
+## Independent thermal field
+
+Run `build-engine/thermal_tests.exe` in a standalone Release build. The [engine tests](thermal.cpp) exercise equilibrium, 1,600 J from a 200 ms pulse, submillimetre queries within one region, a prescribed bath, unequal capacities, four fine contacts against one coarse face, two different materials and a mesh with an empty notch. Rejected edits, an unstable timestep, excess subdivision and a missed source leave the previous field and journal available. Check exact and approximate compaction separately, including the capacity-weighted result after a nonuniform pulse.
+
+### Temperature comparison
+
+Heat a 0.5 m corner cube of an insulated 2 m cube at 2 kW for 2 s. Compare at all 4,096 cell centres of an independent six-neighbour finite difference stencil with 0.125 m spacing and 0.0125 s steps. Constant diffusivity is 0.03 m²/s. Each run stores 4,000 J within 1e-8 J. A separate uniform 8³ stencil at matching spacing and timestep agrees with the full 512-region solver within 1e-10 K. The table compares against the finer 16³ stencil, which itself has discretization error.
+
+| Partition | Finest spacing (m) | Step (s) | Regions | RMS (K) | Max absolute (K) |
+|---|---:|---:|---:|---:|---:|
+| Uniform | 0.25 | 0.025 | 512 | 0.512 | 6.046 |
+| Adaptive | 0.5 | 0.05 | 11 | 1.084 | 14.515 |
+| Adaptive | 0.25 | 0.05 | 49 | 0.516 | 6.086 |
+| Adaptive | 0.25 | 0.025 | 49 | 0.514 | 6.058 |
+| Adaptive | 0.125 | 0.0125 | 196 | 0.119 | 1.148 |
+
+### Heating, placement and recovery
+
+One local Windows x64 Release run on 2026-12-22. Each of four cycles heats 1 m³ for 4 s at 30 kW, retains a hot snapshot, moves and rotates the body, then cools for 11 s toward 20 °C at 1/s. Steps are 0.05 s. Each solid keeps one grid record. At the end of the first pulse all three have 198 active records and 2.34375 m³ at maximum side length 0.25 m or less. Thermal records return to one after every cycle with the 0.02 K merge allowance. The original placement and temperature remain queryable through the retained copy.
+
+| Side (m) | Logical sites | Hot regions | Hot bytes | Scratch bytes | Four cycles (ms) | Worst residual (J) |
+|---|---:|---:|---:|---:|---:|---:|
+| 8 | 549,755,813,888 | 199 | 24,936 | 23,664 | 71.37 | 1.01e-8 |
+| 16 | 4,398,046,511,104 | 202 | 25,176 | 23,712 | 75.60 | 9.26e-9 |
+| 32 | 35,184,372,088,832 | 205 | 25,416 | 23,760 | 74.42 | 3.44e-9 |
+
+The 16 m run spent 0.34 ms on source integration, 68.67 ms on transport including the bath, 2.02 ms on staging and refinement, 0.59 ms on compaction and 3.40 ms on field publication across four cycles. The first move including snapshot and checks took 0.0064 ms. A batch of 10,000 transformed queries took 0.245 ms. Total includes those probes and test overhead. These are indicative CPU measurements with fixed active detail. No large active population or GPU throughput claim follows.
+
+Estimated live body storage began at 392 bytes and recovered to 9,096 bytes on each cycle including bounded journal history. Counts cover body and material data, region capacities and live journal records. Scratch counts staged region capacity and flux or grouping arrays. These estimates omit allocator overhead, reallocation peaks, transient journal copies, additional retained snapshots, geometry, GPU and process memory. Repeated counts check representation growth only. Allocator fragmentation remains unmeasured.
+
+In both [playable labs](../games/clearing/README.md#thermal-lab) the Vulkan tour checks heating, unchanged field storage during placement, cooling and return to a suspended clearing. The existing domain movement and drill/restore checks remain separate.
 
 ## Domain motion and detachment
 

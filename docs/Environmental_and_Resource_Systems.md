@@ -57,6 +57,10 @@ A container separately constrains physical and effective volume, mass, slots, pr
 
 Use mass for water across phases, joules for tracked energy, and count/identity for items. Show liquid-water-equivalent volume to players where useful. Pressure and temperature are derived physical states; do not inject arbitrary pressure or temperature into a global reserve. Thermal energy can be redistributed through an explicitly configured heat reserve or environmental sink. Low-cost light/acoustic models may use non-conserved proxy fields. External inputs and permitted fictional creation/removal are explicit accounting events.
 
+### Thermal field example
+
+The [optional solid heat module](../src/README.md#independent-thermal-regions) accounts for energy relative to a fixed reference using explicit material volumes and constant heat capacities. Its prescribed bath records signed export. It has no finite inventory of its own. A future connection to room air would need to apply that exchange once to both participants and publish both budgets together. Until material transfer has an energy destination, the module rejects replacement geometry.
+
 ### Detached material and particle parcels
 
 When a wall fractures or a crop is harvested, coordinate the source edit and handoff to the moving owner under [interaction §5](Interaction_and_Simulation_Contracts.md#5-coordinated-world-transaction). A large fragment may retain local geometry in a moving domain or host rigid body. Smaller pieces may use lightweight transient records, individual particles, grouped parcels, analytical motion or an aggregate field. Avoid rewriting stationary geometry on every step or assigning a heavyweight domain to every grain. Keep moving material discoverable for its required interactions.
