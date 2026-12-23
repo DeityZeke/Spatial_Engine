@@ -130,6 +130,44 @@ void layerControls() {
     // Retain a separate closed-form reference for the single-zone model.
     CHECK(std::abs(ventilate(1, 0, 75, 3, 30) - std::exp(-1.2)) < 1e-12);
 }
+void oxygenControls() {
+    LayeredAir air{{10, 12, 0, .2}, {5, 12, 0, .1}, 12};
+    const ThermalShell shell{1000, 0, 0};
+    AirForcing f{};
+    f.outside = 12;
+    f.outsideOxygen = .25;
+    f.low.in = 2;
+    f.high.out = 2;
+    f.rise = 1;
+    f.lowOxygenUse = .1;
+    f.highOxygenUse = .05;
+    // One second. Low receives 0.5 from outside, sends 0.2 to high and
+    // reacts 0.1. High exhausts 0.2 and reacts 0.05.
+    auto loss = air.advance(f, shell, 2, 1);
+    CHECK(air.low.volume == 11 && air.high.volume == 4);
+    CHECK(std::abs(air.low.oxygen() - 2.2) < 1e-12 && std::abs(air.high.oxygen() - .45) < 1e-12);
+    CHECK(loss.oxygenIn == .5 && loss.oxygenOut == .2 && std::abs(loss.oxygenUsed - .15) < 1e-12);
+    // Reject overdraft and invalid fractions before publishing either layer.
+    double inventory = air.oxygen();
+    f.highOxygenUse = 1;
+    rejects<std::invalid_argument>([&] { air.advance(f, shell, 2, 1); });
+    f.highOxygenUse = 0;
+    f.outsideOxygen = 1.01;
+    rejects<std::invalid_argument>([&] { air.advance(f, shell, 2, 1); });
+    CHECK(air.oxygen() == inventory && air.low.volume == 11);
+    f = {};
+    f.outside = 12;
+    f.mixing = .4;
+    for (double rise : {1., 0.}) {
+        f.rise = rise;
+        f.sink = 1 - rise;
+        for (int i = 0; i < 200; i++) {
+            air.advance(f, shell, 2, .1);
+            CHECK(std::abs(air.oxygen() - inventory) < 1e-12);
+        }
+    }
+    CHECK(air.high.volume == 2);
+}
 void parcelControls() {
     Parcel p{{}, 2, .5};
     CHECK(p.density({.5, 0, 0}) == 0 && p.density({0, 0, 1}) == 0);
@@ -149,6 +187,7 @@ void parcelControls() {
     CHECK(std::abs(requests[0].received - .5) < 1e-12 && std::abs(requests[1].received - 1.5) < 1e-12);
 }
 int main() {
+    oxygenControls();
     parcelControls();
     layerControls();
     CHECK(index(-pitch) == -1 && index(-.00001) == -1 && index(0) == 0 && index(pitch) == 1);

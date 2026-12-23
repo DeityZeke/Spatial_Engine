@@ -64,10 +64,15 @@ struct World {
     Plumes plumes;
     double seconds = 0, emitted = 0, exhausted = 0, water = 0, spilled = 0;
     double heated = 0, lost = 0;
+    double oxygenIn = 0, oxygenOut = 0, oxygenUsed = 0;
+    static constexpr double ambientOxygen = AirLayer::ambientOxygen;
+    static constexpr double fuelOxygenRate = .045, fullWatts = 21000;
     double returned = 0;
     double boundary() const { return .075 + room.low.volume / 24.; }
     double outside() const { return day ? 12 : 6; }
     double degreesAt(Vec eye) const;
+    double oxygenAt(Vec position) const;
+    double firePower() const;
     double concentration(Vec position) const;
     double transmission(Vec eye) const;
     static constexpr double extinction = 31., blend = .12;

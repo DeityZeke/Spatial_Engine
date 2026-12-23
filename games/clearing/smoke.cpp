@@ -99,12 +99,15 @@ void Plumes::tick(const Exhaust &release, double wind, double dt) {
     if (elapsed >= .1 - 1e-10)
         elapsed = std::max(0., elapsed - .1);
 }
-void Breathing::tick(double concentration, double dt) {
+void Breathing::tick(double concentration, double oxygen, double dt) {
     // Fictional gameplay scale. Track lifetime exposure separately from
     // reversible breathing difficulty. Clearer air can reduce strain.
     exposure += concentration * dt;
     const double severity = std::clamp(concentration / .035, 0., 1.);
     strain = std::clamp(strain + dt * (.15 * severity - .08 * (1 - severity)), 0., 1.);
+    // Track oxygen independently. Smoke alone drives the cough reflex.
+    double deficit = std::clamp((lowOxygen - oxygen) / .035, 0., 1.);
+    oxygenStrain = std::clamp(oxygenStrain + dt * (deficit > 0 ? .12 * deficit : -.10), 0., 1.);
     cooldown = std::max(0., cooldown - dt);
     cough = std::max(0., cough - dt);
     if (strain >= .32 && severity > .35 && cooldown == 0) {

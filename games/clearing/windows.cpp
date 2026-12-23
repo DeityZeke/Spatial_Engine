@@ -133,7 +133,8 @@ struct Game {
         player.walk(frame, keys['W'] - keys['S'], keys['D'] - keys['A'], World::step * breathing.pace());
         if (!paused) {
             world.tick(frame.air);
-            breathing.tick(world.concentration(player.breathPoint()), World::step);
+            auto mouth = player.breathPoint();
+            breathing.tick(world.concentration(mouth), world.oxygenAt(mouth), World::step);
         }
     }
 };
@@ -226,11 +227,11 @@ struct Display {
         DeleteObject(image);
         DeleteObject(font);
     }
-    void caption(int x, int y, const char *s, COLORREF color) {
+    void caption(int x, int y, const char *s, COLORREF color, int minWidth = 0) {
         SIZE size{};
         int n = int(std::strlen(s));
         GetTextExtentPoint32A(dc, s, n, &size);
-        RECT box{x, y, x + size.cx + 20, y + 28};
+        RECT box{x, y, x + std::max(int(size.cx) + 20, minWidth), y + 28};
         auto bg = CreateSolidBrush(RGB(18, 31, 32));
         FillRect(dc, &box, bg);
         DeleteObject(bg);
@@ -253,12 +254,14 @@ struct Display {
                                {1.1f, 1.6f, -.5f},
                                float(w.lit),
                                {0, .86f, 3.79f},
-                               float(w.burning),
+                               float(w.firePower()),
                                float(w.extinction * w.room.high.density()),
                                float(w.boundary()),
                                float(w.blend),
                                float(g.breathing.strain),
-                               float(g.breathing.cough / .55)};
+                               float(g.breathing.cough / .55),
+                               0u,
+                               float(g.breathing.oxygenStrain)};
         auto &clouds = g.clouds;
         clouds.clear();
         clouds.reserve(w.plumes.clouds.size());
@@ -294,45 +297,60 @@ struct Display {
         if (g.show) {
             char line[256];
             constexpr auto bright = RGB(247, 245, 226), mint = RGB(153, 234, 203);
-            std::snprintf(line, sizeof(line), "%s   /   %s    %s    %s    |    Bucket %.2f / 12 L",
+            constexpr auto warning = RGB(255, 177, 110);
+            std::snprintf(line, sizeof(line), "%s  /  %s   %s   %s   |   Bucket %.2f / 12 L   |   %s  %s",
                           g.style == Style::grid ? "GRID" : "MESH", w.day ? "Day" : "Night",
                           w.windy ? (w.reversed ? "Wind reversed" : "Wind") : "Calm",
-                          w.raining ? "Rain" : "Dry", 1000 * w.water);
+                          w.raining ? "Rain" : "Dry", 1000 * w.water,
+                          g.player.inside() ? "Inside" : "Outside", g.paused ? "PAUSED" : "");
             caption(14, 14, line, mint);
-            std::snprintf(line, sizeof(line),
-                          "Low %.1f C    High %.1f C    Layer %.2f m    Smoke %.2f    |    %s   %s",
+            std::snprintf(line, sizeof(line), "Low %.1f C   High %.1f C   Layer %.2f m   Smoke %.2f   |   %s",
                           w.room.low.degrees, w.room.high.degrees, w.boundary(), w.room.smoke(),
-                          g.frame.air.shaft.area > 0 ? "Flue open" : "Flue blocked",
-                          g.paused            ? "PAUSED"
-                          : g.player.inside() ? "Inside"
-                                              : "Outside");
+                          g.frame.air.shaft.area > 0 ? "Flue open" : "Flue blocked");
             caption(14, 46, line, bright);
             auto rounded = [](double q) { return std::abs(q) < .005 ? 0. : q; };
             std::snprintf(line, sizeof(line),
-                          "Window %s%d%%  %.2f m2    |    m3/s (+ in)    Door %+.2f    Window %+.2f    Flue "
-                          "%+.2f    Intake %+.2f",
+                          "m3/s (+ in)  Door %+.2f  Window %+.2f  Flue %+.2f  Intake %+.2f  Gaps %u  %+.2f",
+                          rounded(rates.entrance), rounded(rates.side), rounded(rates.shaft),
+                          rounded(rates.intake), g.frame.air.count, rounded(rates.gapFlow));
+            caption(14, 78, line, mint);
+            std::snprintf(line, sizeof(line),
+                          "Window %s%d%%  %.2f m2   Air %.2f m3/s   Eye %.2f m  %.1f C   Light / m %.0f%%",
                           w.sash == Sash::sliding   ? ""
                           : w.sash == Sash::topOpen ? "high "
                                                     : "low ",
-                          w.windowSteps * 25, g.frame.air.side.area(), rounded(rates.entrance),
-                          rounded(rates.side), rounded(rates.shaft), rounded(rates.intake));
-            caption(14, 78, line, mint);
-            std::snprintf(line, sizeof(line),
-                          "Air %.2f m3/s   Eye %.2f m   %.1f C   Light / m %.0f%%   |   Smoke back in %.4f   "
-                          "Gaps %u  %+.2f m3/s",
-                          rates.exchange, e.y, w.degreesAt(e), 100 * w.transmission(e), w.returned,
-                          g.frame.air.count, rounded(rates.gapFlow));
+                          w.windowSteps * 25, g.frame.air.side.area(), rates.exchange, e.y, w.degreesAt(e),
+                          100 * w.transmission(e));
             caption(14, 110, line, bright);
+            if (w.returned > 0) {
+                std::snprintf(line, sizeof(line), "Smoke back in %.4f", w.returned);
+                caption(14, 142, line, mint);
+            }
             const auto &breath = g.breathing;
-            const bool clean = w.concentration(g.player.breathPoint()) < .011;
-            const char *state = breath.cough > 0                ? "Coughing"
-                                : clean && breath.strain > .005 ? "Recovering"
-                                : breath.strain >= .65          ? "Gasping"
-                                : breath.strain >= .25          ? "Laboured"
-                                : clean                         ? "Clear"
-                                                                : "Smoky";
-            std::snprintf(line, sizeof(line), "Breathing   %s    Strain %.0f%%", state, 100 * breath.strain);
-            caption(684, 14, line, breath.strain > .25 ? RGB(255, 177, 110) : mint);
+            const Vec mouth = g.player.breathPoint();
+            const double oxygen = w.oxygenAt(mouth);
+            const bool low = oxygen < Breathing::lowOxygen;
+            const bool clean = w.concentration(mouth) < .011;
+            const char *state = breath.cough > 0                  ? "Coughing"
+                                : low                             ? "Low oxygen"
+                                : clean && breath.effort() > .005 ? "Recovering"
+                                : breath.strain >= .65            ? "Gasping"
+                                : breath.strain >= .25            ? "Laboured"
+                                : clean                           ? "Clear"
+                                                                  : "Smoky";
+            std::snprintf(line, sizeof(line), "Mouth O2  %.1f%%     |     %s", 100 * oxygen, state);
+            caption(706, 14, line, low || breath.effort() > .25 ? warning : mint, 304);
+            std::snprintf(line, sizeof(line), "Strain     Smoke %.0f%%     O2 %.0f%%", 100 * breath.strain,
+                          100 * breath.oxygenStrain);
+            caption(706, 46, line, breath.effort() > .25 ? warning : bright, 304);
+            std::snprintf(line, sizeof(line), "O2     Low %.1f%%     High %.1f%%",
+                          100 * w.room.low.oxygenFraction, 100 * w.room.high.oxygenFraction);
+            caption(706, 78, line, mint, 304);
+            double fire = w.firePower();
+            const char *status = !w.burning ? "Off" : fire == 0 ? "Starved" : fire < 1 ? "Limited" : "Full";
+            std::snprintf(line, sizeof(line), "Fire  %.0f%%    |    %.1f kW    %s", 100 * fire,
+                          World::fullWatts * fire / 1000, status);
+            caption(706, 110, line, w.burning && fire < 1 ? warning : bright, 304);
             caption(14, 504,
                     "WASD  Move    Drag / arrows  Look    Z  Crouch    O  Door    V  Window    T  High / low "
                     "   F  Fire    C  Flue    L  Lantern",
@@ -347,13 +365,13 @@ struct Display {
                 "",
                 w.opened ? (g.player.inDoorway() ? "Step clear of door" : "E   Close door") : "E   Open door",
                 w.windowSteps ? "E   Close window" : "E   Open window",
-                "E   Fireplace",
+                w.burning ? "E   Put out fire" : "E   Light fire",
                 "E   Lantern",
                 "Rain collector",
                 "E   Flue"};
             unsigned t = g.target();
             if (t >= door && t <= flue)
-                caption(452, 345, actions[t], bright);
+                caption(452, t == hearth ? 464 : 345, actions[t], bright);
             else if (t == 0 && !w.opened && e.z < -4 && f.z > .5 && std::abs(e.x - e.z * f.x / f.z) < .8)
                 caption(14, 470, "Walk forward and press E at the door", bright);
             SetTextColor(dc, bright);
@@ -425,12 +443,27 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     key(VK_DOWN, 19);
     // Replay the closed-cabin report separately from the blocked-flue test.
     auto clean = g.world;
+    auto fresh = g.breathing;
     key('N');
     key('R');
-    key('F', 7200);
+    key('F', 300);
+    view("full-fire");
+    for (int i = 0; i < 6900; ++i)
+        g.tick();
     view("rainy-hearth");
     check(g.world.room.smoke() == 0 && g.world.exhausted > 0, "unexpected spillage with adequate draft");
+    check(g.world.firePower() < .7 && g.breathing.oxygenStrain > .5 && g.breathing.strain == 0,
+          "oxygen shortage in clear air did not affect fire and player");
+    key('P');
+    double saved = g.world.room.oxygen();
+    key('V', 60);
+    check(saved == g.world.room.oxygen(), "oxygen changed while paused");
+    key('P');
+    key('O', 1500);
+    view("fresh-air");
+    check(g.world.firePower() == 1 && g.breathing.effort() == 0, "cross draft did not restore oxygen");
     g.world = clean;
+    g.breathing = fresh;
     g.dirty = true;
     key('C');
     view("hearth");

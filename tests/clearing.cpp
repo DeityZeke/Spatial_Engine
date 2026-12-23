@@ -162,6 +162,75 @@ void layers(Style style) {
     budget(high);
     budget(smoky);
 }
+void oxygenAndFire(Style style) {
+    World w;
+    const double initial = w.room.oxygen();
+    auto budget = [&](const World &v) {
+        CHECK(std::abs(initial + v.oxygenIn - v.oxygenOut - v.oxygenUsed - v.room.oxygen()) < 1e-9);
+        CHECK(std::abs(v.oxygenUsed - v.heated * (World::fuelOxygenRate / World::fullWatts)) < 1e-9);
+        CHECK(std::abs(v.oxygenUsed - v.emitted * (World::fuelOxygenRate / .065)) < 1e-9);
+        CHECK(v.room.low.oxygenFraction >= 0 && v.room.high.oxygenFraction >= 0);
+    };
+    auto mouth = Walker{{0, 1.57, 2}}.breathPoint();
+    w.apply(Action::fire);
+    auto flue = build(style, w).air;
+    w.apply(Action::flue);
+    auto shut = build(style, w).air;
+    World clear = w, half = w;
+    clear.apply(Action::flue);
+    Breathing player;
+    for (int i = 0; i < 7200; i++) {
+        w.tick(shut);
+        clear.tick(flue);
+        half.tick(shut, w.step / 2);
+        half.tick(shut, w.step / 2);
+        player.tick(clear.concentration(mouth), clear.oxygenAt(mouth), clear.step);
+        CHECK(clear.room.smoke() == 0 && clear.transmission(mouth) == 1);
+        CHECK(player.cough == 0 && player.strain == 0 && player.exposure == 0);
+        budget(w);
+        budget(clear);
+        if (i == 599) {
+            CHECK(w.firePower() == 1 && w.oxygenIn == 0 && w.oxygenOut == 0);
+            CHECK(std::abs(w.room.oxygen() - (initial - 10 * World::fuelOxygenRate)) < 1e-10);
+        }
+    }
+    budget(half);
+    CHECK(std::abs(w.room.oxygen() - half.room.oxygen()) < .001);
+    CHECK(std::abs(w.firePower() - half.firePower()) < .001);
+    CHECK(w.firePower() < clear.firePower() && clear.firePower() < .6);
+    CHECK(player.oxygenStrain > .5 && player.pace() < 1);
+    CHECK(clear.oxygenAt({0, 1.5, -1}) == World::ambientOxygen);
+    CHECK(clear.oxygenAt(mouth) < Breathing::lowOxygen);
+    CHECK(clear.oxygenAt({0, 2.8, 2}) > clear.oxygenAt(mouth));
+    std::cout << "120 s blocked / clear flue power " << w.firePower() << " / " << clear.firePower()
+              << ", clear mouth O2 " << 100 * clear.oxygenAt(mouth) << "%";
+    clear.apply(Action::door);
+    clear.apply(Action::window);
+    auto both = build(style, clear).air;
+    for (int i = 0; i < 1500; i++) {
+        clear.tick(both);
+        budget(clear);
+        player.tick(clear.concentration(mouth), clear.oxygenAt(mouth), clear.step);
+    }
+    CHECK(clear.firePower() == 1 && clear.oxygenAt(mouth) > .19 && player.effort() == 0);
+    std::cout << ", after cross draft " << 100 * clear.oxygenAt(mouth) << "%\n";
+    clear.apply(Action::fire);
+    auto used = clear.oxygenUsed;
+    for (int i = 0; i < 120; i++)
+        clear.tick(both);
+    budget(clear);
+    CHECK(clear.firePower() == 0 && clear.oxygenUsed == used);
+    // No oxygen, no fire output. The sustained ignition source can resume
+    // only when the incoming air reaches the hearth.
+    World starved;
+    starved.room.low.oxygenFraction = starved.room.high.oxygenFraction = 0;
+    starved.apply(Action::fire);
+    starved.tick(shut);
+    CHECK(starved.oxygenUsed == 0 && starved.heated == 0 && starved.emitted == 0);
+    for (int i = 0; i < 3600; i++)
+        starved.tick(both);
+    CHECK(starved.oxygenUsed > 0 && starved.firePower() > .9);
+}
 void exposureAndExhaust(Style style) {
     World w;
     w.apply(Action::flue);
@@ -178,15 +247,15 @@ void exposureAndExhaust(Style style) {
     crouched.eye.y = .85;
     for (int i = 0; i < 360; ++i) {
         w.tick(sealed);
-        standing.tick(sample(player), w.step);
-        low.tick(sample(crouched), w.step);
+        standing.tick(sample(player), w.oxygenAt(player.breathPoint()), w.step);
+        low.tick(sample(crouched), w.oxygenAt(crouched.breathPoint()), w.step);
         coughed |= standing.cough > 0;
     }
     CHECK(coughed && standing.exposure > low.exposure && standing.strain > low.strain);
     CHECK(standing.pace() < low.pace());
     double dose = standing.exposure;
     for (int i = 0; i < 900; ++i)
-        standing.tick(sample(Walker{}), w.step);
+        standing.tick(sample(Walker{}), w.oxygenAt(Walker{}.breathPoint()), w.step);
     CHECK(standing.strain == 0 && standing.cough == 0 && standing.exposure == dose);
 
     // A single warm doorway can vent smoke even at zero net volume flow.
@@ -313,7 +382,7 @@ void neighbours(Style style) {
             tickShelters(sites);
             if (i == 60)
                 CHECK(receiver.room.smoke() == 0);
-            player.tick(receiver.concentration({0, 1.5, 2}), World::step);
+            player.tick(receiver.concentration({0, 1.5, 2}), receiver.oxygenAt({0, 1.5, 2}), World::step);
             double total = 0;
             for (auto &site : sites) {
                 auto &w = site.world;
@@ -337,6 +406,7 @@ int main() {
     for (int i = 0; i <= 4; ++i)
         CHECK(std::abs(grid[i] - mesh[i]) < .005);
     for (auto style : {Style::grid, Style::mesh}) {
+        oxygenAndFire(style);
         exposureAndExhaust(style);
         neighbours(style);
         layers(style);

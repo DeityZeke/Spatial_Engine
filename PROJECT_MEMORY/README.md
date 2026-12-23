@@ -1,5 +1,14 @@
 # Spatial Engine handoff
 
+## 2026-12-22 · Oxygen and combustion
+
+- [LayeredAir](../src/layers.hpp) transports oxygen at donor fractions with the same signed airflows and moving interface as heat and smoke. Track oxygen inventory as volume times fraction at fixed density. Check initial plus admitted against remaining plus exported plus consumed oxygen. Reaction products replace consumed gas volume. Exterior O2 stays at 20.9% even in returning smoke.
+- [Both games](../games/clearing/README.md#oxygen-and-fire) keep F as a sustained fuel and ignition toggle. Lower-layer O2 scales output between 14.5% and 18%. The full-power experiment uses 21 kW, 0.045 equivalent m³/s oxygen consumption, 0.065 tracer units/s and 0.24 m³/s required flue flow for direct capture. Output, heat, smoke, buoyancy, capture demand, lighting and flame size vary together. These accelerated settings are for gameplay. There is no finite log inventory or ignition history yet.
+- The right HUD reports mouth and layer O2, separate oxygen and smoke strain, and fire power. Smoke alone triggers coughing. Low O2 can impair movement and peripheral vision in visibly clear air. Player sampling leaves inventories unchanged.
+- [Tests and measurements](../tests/README.md#oxygen-and-combustion) cover a hand-calculated layer transfer, invalid inputs, a zero-O2 start, half timesteps, closed and ventilated burns and recovery. With flue open and door and window shut for 120 seconds both hosts had zero room smoke and about 52% fire power. O and V restored full intensity and movement within 25 seconds in default wind. Keep checking the blocked-flue, smoke re-entry and two-cabin cases when adjusting rates.
+- CPU-only and Vulkan CTest passed on Windows. Opened and played both launchers, including low oxygen with zero smoke, crouching while paused, recovery and fire shutdown. Moved the hearth prompt down to keep small flames visible. The scripted tours also compare the full, limited and restored flame from the same viewpoint.
+- Suggested next experiment is to steer outdoor smoke using measured obstacles. Change a roof overhang or add a canopy in both hosts and verify plume deflection, release around the edges, re-entry and conservation without authoring new motion rules for each shape. Keep the former eave approximation as a comparison.
+
 ## 2026-12-22 · Wind trails, discovered openings and smoke re-entry
 
 - Owner wants emergent outlets. Removing material or adding a window should change airflow through the resulting geometry. Keep manual controls and HUD labels separate from the solver. [Both games](../games/clearing/README.md#wind-trails-and-returning-smoke) scan four authored wall panels using `Scene::passages`. X removes/restores boards beside the door. Up to four extra clear rectangles get pressure bands, inflow sampling and exhaust without individual registrations. The flue channel, wall bounds, roof response and collision proxies are still authored.

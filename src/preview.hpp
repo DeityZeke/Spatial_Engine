@@ -23,6 +23,7 @@ struct Camera {
     float upperExtinction, boundary, blend, strain;
     float cough;
     unsigned trailCount{};
+    float oxygenStrain{};
 };
 class Vulkan {
     struct Device;

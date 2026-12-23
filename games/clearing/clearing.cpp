@@ -54,6 +54,17 @@ bool interior(Vec p) {
     return std::abs(p.x) < 2.83 && p.z > .17 && p.z < 4.83 && p.y > .075 && p.y < 4.14 - .5 * std::abs(p.x);
 }
 } // namespace
+double World::firePower() const {
+    // The fire draws from the base of the hearth, below the lowest interface.
+    // F supplies a standing ignition source. Air determines the intensity.
+    return burning ? std::clamp((room.low.oxygenFraction - .145) / .035, 0., 1.) : 0.;
+}
+double World::oxygenAt(Vec p) const {
+    if (!interior(p))
+        return ambientOxygen;
+    double fraction = std::clamp(.5 + (p.y - boundary()) / (2 * blend), 0., 1.);
+    return std::lerp(room.low.oxygenFraction, room.high.oxygenFraction, fraction);
+}
 double World::degreesAt(Vec eye) const {
     if (!interior(eye))
         return outside();
@@ -84,7 +95,7 @@ Draft World::draft(const Openings &air) const {
         return AirPort{opening.area, .5 * inward * std::abs(inward) - head(opening.centre.y)};
     };
     constexpr double throat = 1.3;
-    double stackHead = head(air.shaft.centre.y) + (burning ? 9.81 * (air.shaft.centre.y - throat) * .16 : 0);
+    double stackHead = head(air.shaft.centre.y) + firePower() * 9.81 * (air.shaft.centre.y - throat) * .16;
     std::array<AirPort, portCount> ports{wall(air.entrance.lower, speed),     wall(air.entrance.upper, speed),
                                          wall(air.side.lower, -speed),        wall(air.side.upper, -speed),
                                          AirPort{air.shaft.area, -stackHead}, wall(air.intake, speed)};
@@ -170,18 +181,19 @@ void World::tick(const Openings &air, double dt) {
     tickShelters(std::span(&cabin, 1), dt);
 }
 void World::advanceRoom(Draft &rates, double dt) {
-    constexpr double plumeFlow = .24;
-    const double capture = std::clamp(-rates.shaft / plumeFlow, 0., 1.);
-    const double source = burning ? .065 : 0;
+    const double intensity = firePower();
+    const double plumeFlow = .24 * intensity;
+    const double capture = plumeFlow > 0 ? std::clamp(-rates.shaft / plumeFlow, 0., 1.) : 0.;
+    const double source = .065 * intensity;
     // Accelerated clearing model. Heat drives circulation even when all of
     // the newly generated tracer leaves directly through the flue.
-    const double power = burning ? 21000 : 0;
-    const double rise = burning ? .32 + 1.30 * (1 - capture) : 0;
-    const double sink = (room.high.volume - minVolume) / (burning ? 85. : 30.);
+    const double power = fullWatts * intensity;
+    const double rise = intensity * (.32 + 1.30 * (1 - capture));
+    const double sink = (room.high.volume - minVolume) / std::lerp(30., 85., intensity);
     const double mixing =
         .045 + .16 * rates.exchange + .12 * std::sqrt(std::max(0., room.low.degrees - room.high.degrees));
     auto loss = room.advance({rates.low, rates.high, outside(), rise, sink, mixing, power * .30, power * .70,
-                              source * (1 - capture)},
+                              source * (1 - capture), ambientOxygen, fuelOxygenRate * intensity},
                              shell, minVolume, dt);
     seconds += dt;
     emitted += source * dt;
@@ -189,6 +201,9 @@ void World::advanceRoom(Draft &rates, double dt) {
     rates.release[static_cast<unsigned>(Outlet::chimney)].rate += source * capture;
     heated += power * dt;
     lost += loss.joules;
+    oxygenIn += loss.oxygenIn;
+    oxygenOut += loss.oxygenOut;
+    oxygenUsed += loss.oxygenUsed;
     auto result = rain(water, capacity, .125, raining ? .001 : 0, dt);
     water = result.stored;
     spilled += result.overflow;

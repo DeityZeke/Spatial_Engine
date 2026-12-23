@@ -33,6 +33,20 @@ The shortcuts work remotely for experiments. E works through the empty space of 
 
 The HUD shows sash travel and measured clear area. The frame and grid rounding affect the area. Each signed reading in m³/s is the net flow at that opening. Positive means air enters the cabin. Negative means air leaves. **Air** counts all incoming air, including simultaneous inflow below and outflow above in a single opening. **Smoke** is a relative amount in the whole room.
 
+## Oxygen and fire
+
+Try this from a fresh launch. Enter the cabin, close the door and leave the flue open. Press **F** and watch the top-right panel.
+
+1. The fire starts at 21 kW. Look at the height of the flames and the light on the floor. **Low** and **High** give the oxygen percentages in the two air layers. **Mouth O2** follows the player, including when crouching.
+2. Wait about a minute. The flue can carry the smoke out while the small intake supplies too little fresh air to sustain the fire at full power. The fire weakens and oxygen strain builds. The cabin can still show **Smoke 0.00**.
+3. Press **O** and **V** to open the door and window in the default wind. Watch the oxygen rise, the fire brighten and movement recover over the next 25 seconds. Press **F** again to turn the hearth off.
+
+| Limited fire after two minutes | Same fire after 25 seconds of cross ventilation |
+|---|---|
+| ![Dim fire and oxygen strain in clear air](rainy-hearth.png) | ![Fresh air restores flame height and movement](fresh-air.png) |
+
+The hearth draws oxygen from the lower layer. **F** provides sustained fuel and ignition. If oxygen runs out, the enabled hearth can resume as air returns. In this accelerated game model, power falls linearly from full at 18% oxygen to zero at 14.5%. Heat, light, chimney draft, smoke generation and oxygen demand respond to fire intensity. See the [oxygen comparisons](../../tests/README.md#oxygen-and-combustion) for measured results. These settings are fictional gameplay parameters.
+
 ## Smoke at eye height
 
 **Low** and **High** give temperatures in the two air layers. **Layer** gives the elevation of their boundary above ground. **Eye** reports the local temperature and light transmitted through one horizontal metre of air. Each layer has its own smoke concentration. The renderer integrates through both layers along the visible ray.
@@ -45,7 +59,7 @@ To compare window heights, start with a smoky cabin, turn off the fire, leave th
 
 ## Breathing and outdoor smoke
 
-1. From a fresh launch enter the cabin, close the door, block the flue with C and light the fire with F. Wait about 30 seconds. Watch **Breathing** at the top right and try Z as the smoke descends.
+1. From a fresh launch enter the cabin, close the door, block the flue with C and light the fire with F. Wait about 30 seconds. Watch **Strain** at the top right and try Z as the smoke descends.
 2. Press Home to return outdoors. Leave the flue blocked and fire burning. Press B to reverse the wind, then O and V to open the door and window. Look slightly up and watch the doorway for five seconds. H hides the overlay.
 3. Press B again. The window now exhausts smoke. Walk right along the near stream bank and turn toward the side wall. Close the window and watch the existing clouds drift away.
 
@@ -53,7 +67,7 @@ To compare window heights, start with a smoky cabin, turn off the fire, leave th
 |---|---|
 | ![Smoke rising past the gable](door-cloud.png) | ![Window smoke turning around the eave](window-cloud.png) |
 
-The player samples smoke 7 cm below eye height every simulation step. The game tracks accumulated exposure separately from **strain**, which rises in dense smoke and falls in cleaner air. Strain can slow walking by up to 32%. Coughs flash a warning and darken the edges of the view. Moving outside into a plume still counts as exposure. Home moves the player and preserves strain. P freezes exposure, recovery and smoke motion while allowing inspection.
+The player samples smoke and oxygen 7 cm below eye height every simulation step. Smoke exposure accumulates separately from two recoverable strain readings. Smoke can cause coughing and redden the edges of the view. Low oxygen darkens and desaturates the edges. The stronger strain controls movement, with up to 32% slowdown. Moving outside into a plume still counts as smoke exposure. Home moves the player and preserves both strains. P freezes the atmosphere and recovery while allowing inspection.
 
 Each opening band exports tracer according to outward airflow and the smoke concentration at that height. The chimney also receives smoke captured directly at the hearth. Clouds start within the opening, rise beneath the roof and turn around the edge. The [plume model](smoke.cpp) uses the clearing's known wall and roof dimensions. It tracks local clouds for up to seven seconds. Dispersed smoke remains in the accounting totals and no longer affects exposure.
 
@@ -76,7 +90,7 @@ The [scene](scene.cpp) scans four defined wall panels up to 2.4 m high through t
 
 The [clearing model](clearing.cpp) advances a 75 m³ room at 60 Hz with two internally mixed air layers. Wind pressure and buoyancy drive exchange through individual opening bands. The simulation uses an effective 24 m² floor area and a 6 m³ minimum per layer. The camera samples a 24 cm transition across the interface. A single wall temperature stores heat during the fire and releases it during cooldown.
 
-Balanced air volume can carry different amounts of smoke in and out. In this experiment, outward flue flow of at least 0.24 m³/s captures all new hearth smoke. Weaker draft lets the balance spill into the upper layer. Smoke already in the room still needs ventilation. The rates, fire power and optics are gameplay approximations. The playable scene has one cabin. A [headless comparison](../../tests/README.md#smoke-re-entry) connects two cabins outdoors. Oxygen consumption, local eddies, breathing injury, fire spread, tree shelter and downstream water flow remain open.
+Balanced air volume can carry different amounts of smoke and oxygen in and out. At full power, 0.24 m³/s outward flue flow captures all new hearth smoke. Required flow scales with power. Weaker draft lets the balance spill into the upper layer. Smoke already in the room still needs ventilation. The playable scene has one cabin. A [headless comparison](../../tests/README.md#smoke-re-entry) connects two cabins outdoors. Exterior oxygen stays at 20.9% even inside smoke parcels. Finite fuel, player oxygen consumption, local eddies, breathing injury, fire spread, tree shelter and downstream water flow remain open.
 
 Rain is a prescribed external supply at 1 mm/s for demonstration. A 0.125 m² collector receives 0.125 L/s and fills its 12 L capacity in 96 simulation seconds. Overflow accumulates separately. The water surface is a visual fill indicator. The demo has no persistence, multiplayer or editable terrain.
 

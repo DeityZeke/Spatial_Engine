@@ -42,7 +42,10 @@ struct Plumes {
 };
 struct Breathing {
     double exposure = 0, strain = 0, cough = 0, cooldown = 0;
-    void tick(double concentration, double dt);
-    double pace() const { return 1. - .32 * strain; }
+    double oxygenStrain = 0;
+    static constexpr double lowOxygen = .18;
+    void tick(double concentration, double oxygen, double dt);
+    double effort() const { return std::max(strain, oxygenStrain); }
+    double pace() const { return 1. - .32 * effort(); }
 };
 } // namespace clearing

@@ -19,7 +19,7 @@ layout(push_constant) uniform Params {
     vec3 lamp; float lit;
     vec3 fire; float burn;
     float upperExtinction, boundary, blend, strain;
-    float cough; uint trailCount;
+    float cough; uint trailCount; float oxygenStrain;
 };
 float hash(vec3 p){
     p=fract(p*.1031); p+=dot(p,p.zyx+31.32);
@@ -226,7 +226,7 @@ void main(){
         if(room(q))ambient*=.55;
         vec3 lighting=ambient+vec3(1.13,.94,.60)*direct*daylight*(1.-rain*.8);
         if(lit>.5)lighting+=vec3(1,.56,.22)*light(q,n,lamp)*1.12;
-        if(burn>.5)lighting+=vec3(1,.44,.14)*light(q,n,fire)*(4.+.43*sin(time*17.));
+        if(burn>0.)lighting+=vec3(1,.44,.14)*light(q,n,fire)*burn*(4.+.43*sin(time*17.));
         result=base*lighting;
         if(mat==5u){
             float ripple=sin(p.z*35.+time*4.+sin(p.x*15.+time))*sin(p.x*11.+p.z*18.+time);
@@ -242,14 +242,21 @@ void main(){
         float t=dot(d,v);
         if(t>0.&&t<h.t+.23)result+=vec3(.74,.39,.09)*exp(-length(v-t*d)*5.);
     }
-    if(burn>.5){
-        // Cross the plane of the hearth. Flames and the plume are presentation only.
+    if(burn>0.){
+        // The same heat fraction sets the flame envelope and hearth light.
         float t=(3.96-eye.z)/d.z;
         vec3 p=eye+t*d;
         if(t>0.&&t<h.t&&p.y>.33&&p.y<1.25&&abs(p.x)<.53){
-            float y=p.y-.33;
-            float edge=.6-.82*abs(p.x)+.13*sin(27.*p.x+time*8.)+.07*sin(49.*p.x-time*13.);
-            result=mix(result,vec3(1.5,1.15-y,.21-y*.2),1.-smoothstep(edge-.1,edge,y));
+            float y=(p.y-.33)/(.12+.88*burn);
+            float x=p.x/(.52+.48*burn);
+            float sway=.048*sin(10.*y-time*6.)+.024*sin(21.*y-time*9.+2.*x);
+            float shape=abs(x+sway*y);
+            float turbulence=cloudNoise(vec3(x*8.,y*4.-time*2.5,time*1.3));
+            float tongue=.13*sin(27.*x+time*6.+y*4.)+.08*sin(46.*x-time*7.-y*3.);
+            float heat=.54-.86*shape-y+tongue+.34*(turbulence-.5);
+            float alpha=smoothstep(-.09,.035,heat)*(1.-smoothstep(.44,.53,abs(x)));
+            vec3 flame=mix(vec3(1.,.20,.025),vec3(1.55,1.12,.24),smoothstep(.0,.35,heat));
+            result=mix(result,flame,(.45+.55*burn)*alpha);
         }
     }
     if(trailCount>0u)
@@ -273,5 +280,8 @@ void main(){
     result*=1.-.105*dot(uv,uv);
     result*=1.-edge*(.36*strain+.21*cough);
     result+=vec3(.21,.048,.015)*edge*(strain*strain+.38*cough);
+    float drain=oxygenStrain*edge;
+    result=mix(result,vec3(.60,.71,.84)*dot(result,vec3(.21,.72,.07)),drain);
+    result*=1.-.32*drain;
     pixels[xy.y*1024+xy.x]=packUnorm4x8(vec4(result.bgr,1));
 }

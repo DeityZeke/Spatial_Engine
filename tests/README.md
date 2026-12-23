@@ -29,9 +29,27 @@ At 0% the door and intake have equal external pressure in this fixture. The two-
 ## Layer checks
 
 - A stationary control, an insulated 5,000 J pulse, transfers at both volume limits and invalid steps exercise [layer transport](../src/layers.hpp). Check the combined energy of both air volumes and the lining. During gameplay, include fire input, net exterior heat loss, directly captured smoke and ventilated smoke.
-- Night, rain, wind and a fire with the door and window closed reproduced about 0.060 smoke after 120 seconds under the old 99% capture cap. With the flue open and the original intake clear, both hosts now have zero smoke indoors throughout that run. Reducing intake area to one quarter produces over four units of smoke. After shutdown, stored heat falls.
+- Night, rain, wind and a fire with the door and window closed reproduced about 0.060 smoke after 120 seconds under the old 99% capture cap. With the flue open and the original intake clear, both hosts now have zero smoke indoors throughout that run. Reducing intake area to one quarter produced over four units of smoke with fixed fire power. With oxygen coupling the same run produces about 2.41 units. After shutdown, stored heat falls.
 - Burn for 25 seconds with the door, window and damper shut. Compare eye height and transmission while paused. Extinguish the fire, keep the flue blocked, open the door and compare high and low windows from identical states. After 10 seconds the high opening left 1.141 units of smoke in both hosts. The low opening left 1.406 in the grid cabin and 1.404 in the triangle cabin. Clear areas match within each host.
 - Both window tours capture the rainy hearth, standing and crouched views, and both window positions. The rising and descending boundary and temperature probes are also checked headlessly.
+
+## Oxygen and combustion
+
+[Foundation controls](foundation.cpp) compare the layer update with a hand-calculated transfer. Starting with 2.0 and 0.5 equivalent m³ of oxygen, the fixture admits 0.5, exhausts 0.2, transfers 0.2 upward and consumes 0.15. Expect 2.2 below and 0.45 above. Check both volume limits and reject overdrafts and invalid exterior fractions without changing the room.
+
+[Clearing controls](clearing.cpp) start with 75 m³ of air at 20.9% oxygen. Each step checks that initial oxygen plus imported oxygen equals remaining, exported and consumed oxygen within 1e-9 equivalent m³. At full power the accelerated hearth consumes 0.045 equivalent m³/s and supplies 21 kW and 0.065 smoke units/s. Compare the first ten seconds against linear depletion. With the flue blocked, halving the timestep must change final inventory and normalized fire power by less than 0.001 each. Zero oxygen must suppress heat and smoke even with ignition enabled.
+
+Windows runs on 2026-12-22, daytime with default wind and the door and window closed for 120 seconds, followed by 25 seconds with both open in the clear-flue case.
+
+| Measurement | Grid | Triangle |
+|---|---:|---:|
+| Blocked flue, fire power at 120 s | 31.86% | 31.86% |
+| Clear flue, fire power at 120 s | 51.66% | 51.71% |
+| Clear flue, mouth oxygen at 120 s | 16.308% | 16.310% |
+| Mouth oxygen after cross ventilation | 19.416% | 19.410% |
+| Fire power after cross ventilation | 100% | 100% |
+
+In clear air, check that oxygen strain slows the player while smoke exposure, cough and smoke strain stay zero. Both [Vulkan tours](../games/clearing/windows.cpp) repeat the clear-flue comparison at night in rain, check pause and recovery, and capture `full-fire`, `rainy-hearth` and `fresh-air`.
 
 ## Breathing and plume checks
 
@@ -49,7 +67,7 @@ The Windows run on 2026-12-22 accumulated smoke with a blocked flue for 31 secon
 
 | Tracer returned after reversal | Grid | Triangle |
 |---|---:|---:|
-| Window becomes inlet | 0.08139 | 0.08121 |
-| Door becomes inlet | 0.04971 | 0.04956 |
+| Window becomes inlet | 0.08138 | 0.08118 |
+| Door becomes inlet | 0.04911 | 0.04896 |
 
 The separate two-cabin test places an unlit receiver uphill at offset (−4.8, 5.1, −5.4) m. After 30 seconds of buildup the burning cabin vents through the door in reversed wind. Both cabins solve pressure independently. After 12 seconds the receiving player's exposure was 0.00274 on grid and 0.00271 on triangles in game concentration × seconds. A closed receiving window or a cabin outside the plume gave zero. This tests translated, aligned rooms with outdoor tracer transfer. It excludes a shared obstacle field, exterior heat transport and rendering the second cabin.
