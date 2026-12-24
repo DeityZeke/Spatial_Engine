@@ -23,6 +23,8 @@ struct Profiler {
         size_t upload{}, placement{}, geometry{}, tracked{}, gpu{}, working{}, committed{}, links{};
         bool fixedCooling{};
         bool direct{};
+        bool secondary{};
+        double secondaryWatts{}, radiated{}, surfaceMs{};
         double absorbed[4]{};
         double exposure{}, plateToAir{}, plateFromStone{}, plateRate{};
         double conduction{}, fuel{}, burned{}, toAir{}, ventilation{};
@@ -104,7 +106,8 @@ struct Profiler {
                "inlet_samples,cloud_visits,placement_B,contact_links,conducted_J,"
                "loaded_fuel_J,burned_J,solids_to_air_J,ventilation_loss_J,"
                "fixed_cooling,copper_exposed_fraction,copper_to_air_W,stones_to_copper_W,copper_rate_C_s,"
-               "radiant_enabled,stone_a_rad_W,stone_b_rad_W,stone_c_rad_W,copper_rad_W\n";
+               "radiant_enabled,stone_a_rad_W,stone_b_rad_W,stone_c_rad_W,copper_rad_W,"
+               "secondary_enabled,net_secondary_to_copper_W,internal_radiation_J,surface_prep_ms\n";
         for (auto i = total - std::min(total, capacity); i < total; i++) {
             auto &s = history[i % capacity];
             out << i << ',' << s.mode << ',' << s.interval << ',' << s.steps << ',' << s.advances << ','
@@ -119,7 +122,8 @@ struct Profiler {
                 << s.direct;
             for (double power : s.absorbed)
                 out << ',' << power;
-            out << '\n';
+            out << ',' << s.secondary << ',' << s.secondaryWatts << ',' << s.radiated << ',' << s.surfaceMs
+                << '\n';
         }
         out.close();
         saved = bool(out);

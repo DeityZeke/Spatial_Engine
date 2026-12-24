@@ -1,5 +1,6 @@
 #include "hearth.hpp"
 #include <numbers>
+#include <chrono>
 namespace clearing {
 using namespace spatial;
 namespace {
@@ -68,46 +69,43 @@ int Hearth::receiver() const {
             return i;
     return -1;
 }
-void Hearth::move(int from, int to) {
+void Hearth::move(int from, int to, double *preparationMs) {
     int i = top(from);
     require(i >= 0 && from != to);
     auto moved = std::make_shared<MaterialAssembly>(*pieces[i]);
     moved->place(first + i, pose(to, height(to)));
     auto next = *this;
     next.pieces[i] = std::move(moved);
-    next.refreshSurfaces();
+    next.refreshSurfaces(preparationMs);
     *this = std::move(next);
 }
-void Hearth::refreshSurfaces() {
-    auto next = std::make_shared<Surfaces>();
-    // The ledge supports every stack. It screens the underside, with no
-    // separate masonry heat inventory. Pad power is a distinct source.
-    std::array<Box, 4> neighbours{};
-    neighbours[0] = {{-.9375, .07, 3.4375}, {.9375, base, 4.86}};
+void Hearth::refreshSurfaces(double *preparationMs) {
+    auto start = std::chrono::steady_clock::now();
+    constexpr std::array emissivity{.9, .9, .9, .65};
+    constexpr std::array masks{Box{{-.9375, .07, 3.4375}, {.9375, base, 4.86}}};
+    auto next = std::make_shared<Surfaces>(RadiantExchange(pieces, emissivity, masks));
     for (int i = 0; i < 4; i++) {
-        int n = 1;
-        for (int j = 0; j < 4; j++)
-            if (i != j)
-                neighbours[n++] = bounds(j);
-        auto &faces = next->faces[i];
-        faces = surfaceExposure(bounds(i), neighbours);
+        auto &faces = next->exchange.surface(i);
         // Compact flame at the mouth, uniform over the forward hemisphere.
         // All four supports are in front of it. Thin rack rails are ideal supports.
         constexpr Vec flame{0, .75, 3.96};
         Scene blockers;
-        for (unsigned j = 1; j < neighbours.size(); ++j)
-            blockers.items.push_back({j, neighbours[j], 0});
+        for (unsigned j = 0; j < pieces.size(); ++j)
+            if (j != unsigned(i))
+                blockers.items.push_back({j, bounds(j), 0});
         double angle = 0;
         for (auto &patch : faces.patches)
             angle += visibleSolidAngle(flame, patch, blockers, 8).value();
-        double absorption = i == plate ? .65 : .9;
-        next->absorbed[i] = radiantBudget * absorption * angle / (2 * std::numbers::pi);
+        next->absorbed[i] = radiantBudget * emissivity[i] * angle / (2 * std::numbers::pi);
     }
     double total = 0;
     for (double watts : next->absorbed)
         total += watts;
     require(total <= radiantBudget);
     skin = std::move(next);
+    if (preparationMs)
+        *preparationMs =
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
 }
 double Hearth::solidWatts() const {
     double total = receiver() >= 0 ? power : 0;
@@ -148,9 +146,20 @@ Hearth::Reading Hearth::copper(const LayeredAir &air, double boundary, bool fixe
         }
     }
     double pad = receiver() == plate ? intensity * power : 0;
+    if (secondary)
+        for (const auto &link : skin->exchange.links()) {
+            double a = temperature(int(link.a)), b = temperature(int(link.b));
+            double sent = link.conductance(a, b) * (a - b);
+            result.pairThroughput += std::abs(sent);
+            if (link.a == plate)
+                result.secondaryWatts -= sent;
+            if (link.b == plate)
+                result.secondaryWatts += sent;
+        }
     result.radiantWatts = radiantWatts(plate) * intensity;
-    result.rate = (pad + result.radiantWatts + result.contactWatts - result.airWatts) /
-                  piece(plate).inventory().capacity;
+    result.rate =
+        (pad + result.radiantWatts + result.secondaryWatts + result.contactWatts - result.airWatts) /
+        piece(plate).inventory().capacity;
     return result;
 }
 ContactStep Hearth::step(double intensity, double dt, const LayeredAir &air, double boundary, double &highJ,
@@ -169,7 +178,8 @@ ContactStep Hearth::step(double intensity, double dt, const LayeredAir &air, dou
     int i = receiver();
     if (i >= 0)
         watts[i] += power * intensity;
-    auto result = advanceContacts(pieces, watts, dt, 0, 0, ambient, coupling);
+    auto result =
+        advanceContacts(pieces, watts, dt, 0, 0, ambient, coupling, secondary ? &skin->exchange : nullptr);
     highJ = upper;
     return result;
 }

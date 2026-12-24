@@ -18,6 +18,36 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 
 Keep raw numerical conservation tests separate from reconciliation fault tests. There is no global ledger or automatic repair in these experiments.
 
+## Afterheat
+
+These controls exercise parts of F-01, F-02, F-06, F-09, F-11, F-17, F-25, S-19 and S-24. See the [playable trial](../games/clearing/README.md#afterheat) and the [exchange contract](../src/README.md#reciprocal-radiant-exchange).
+
+- [Foundation](foundation.cpp) checks reciprocity, facing, unavailable segments and invalid sampling. [Transfer](transfer.cpp) compares grid and mesh owners with no air exchange or conduction. At equal temperatures the transfer vanishes. Reversing 90 °C and 10 °C reverses it. Compare both energy changes with a separate fourth-power calculation. Test increased distance, zero emissivity, partial and full masks, a third body, a deliberately oversampled near-field contribution and rejection of stale geometry and unstable timesteps.
+- For two parallel 1 m squares separated by 1 m, multiply the analytical view factor by 0.90 × 0.65. The reference effective area is 0.116898 m². Four samples per axis per patch give 0.119159 m² (1.93% high), sixteen give 0.117035 m² (0.12% high). The hearth uses four. This comparison gives no general error bound for narrow gaps or thin screens.
+- [Clearing](clearing.cpp) heats Stone C on the pad for 110 s, extinguishes the fire and moves C to the rack. Clone the same state and disable secondary exchange in one copy. Direct heating and copper contact both vanish. The air removes the same initial power in each branch. Check the indicated rate against the first tick and compare ten seconds later.
+
+| Host | Initial secondary W | Initial copper °C/s on / off | Copper °C after 10 s on / off |
+|---|---:|---:|---:|
+| Grid | 10.9064 | +0.001948 / −0.000124 | 14.4433 / 14.4233 |
+| Mesh | 10.9065 | +0.001963 / −0.000109 | 14.4445 / 14.4245 |
+
+The enabled runs conserved solids, room and net exterior loss to within 1.1 × 10⁻⁸ J. Check the shared surface cache across ticks, then move the stone away and back. Interposing Stone B reduces the net radiant input to less than one tenth. Duplicate room owners reject a staged update. HOT6 restores both settings and repeats the next 600 ticks byte for byte. HOT2–5 migrations disable secondary transfer. The two-charge burnout test with both modes enabled reached about 99.58 °C on the stone and 33.28 °C on copper, with residuals below 1.2 × 10⁻⁸ J. The earlier [direct](#radiant-heating) and [sandwich](#two-sandwich-outcomes) controls retain their original modes.
+
+### Live afterheat measurements
+
+Windows x64 Release, 2026-12-23, RTX 4070 Ti SUPER at 1920 × 1080. Launch each Afterheat.cmd, disable secondary exchange with Y and save with F5. Restart, move the stone away and load with F9. The first 760 pixel rows matched each paused save. Turn on F3, resume, enable exchange, move 4 → 1, then 1 → 4 and export with F4. Means below group single-advance frames by final mode and contact count.
+
+| Host | State | Frames | Simulation ms | Draw and present ms |
+|---|---|---:|---:|---:|
+| [Grid](../benchmarks/results/2026-12-23-afterheat-grid.csv) | Disabled | 78 | 0.065 | 6.43 |
+| Grid | Rack | 142 | 0.050 | 6.70 |
+| Grid | Away | 76 | 0.053 | 6.88 |
+| [Mesh](../benchmarks/results/2026-12-23-afterheat-mesh.csv) | Disabled | 76 | 0.068 | 7.70 |
+| Mesh | Rack | 148 | 0.052 | 7.37 |
+| Mesh | Away | 79 | 0.052 | 7.39 |
+
+The grid and mesh traces contain 312 and 313 frames. Placement rebuilt exposed surfaces and both visibility caches in 0.217 / 0.510 ms on grid and 0.218 / 0.385 ms on mesh (away / back). The renderer received 16 B per move with no static upload. The short sequential samples include diagnostics and a changing atmosphere. They cannot establish a speed difference or predict costs at large populations.
+
 ## Radiant heating
 
 Run [foundation](foundation.cpp) without games, [clearing](clearing.cpp) for both geometry styles, then the two [Vulkan tours](../games/clearing/windows.cpp). These check parts of F-01, F-02, F-09, F-11, F-17, F-23, S-19 and S-24.
@@ -34,7 +64,7 @@ Run [foundation](foundation.cpp) without games, [clearing](clearing.cpp) for bot
 Stone C on the rack absorbed 374.938 W and reached 12.5454 °C. Air exchange explains the slight rise behind the shield. The [playable tour](../games/clearing/README.md#shield-the-copper) instead gives copper ten seconds in direct view before inserting the stone, so its screenshot shows a warmer plate.
 
 - Restore the shielded HOT5 state, verify the next step against uninterrupted play, preheat the shield on the pad, move it back without changing stored energy, exhaust the last quarter-step and check heat returned to air. Test copper on the rack and four pieces stacked there. HOT2–4 migrations disable direct radiation. The [sandwich controls](#two-sandwich-outcomes) retain their original inputs.
-- With the default radiant model, the two-charge cabin run tests a failed multi-owner update, oxygen limitation, restart and exhaustion. Grid and mesh reached 99.58 and 99.59 °C stone, 33.28 °C copper and about 614 W returned after burnout. Absolute ledger residuals were below 4 × 10⁻⁹ J. The contact and cut-wood baselines still isolate pad delivery.
+- With direct radiation only, the two-charge cabin run tested a failed multi-owner update, oxygen limitation, restart and exhaustion. Grid and mesh reached 99.58 and 99.59 °C stone, 33.28 °C copper and about 614 W returned after burnout. Absolute ledger residuals were below 4 × 10⁻⁹ J. The contact and cut-wood baselines still isolate pad delivery.
 
 ### Live radiant measurements
 

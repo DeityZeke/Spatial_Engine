@@ -1,5 +1,6 @@
 #pragma once
 #include "thermal.hpp"
+#include "surfaces.hpp"
 
 namespace spatial {
 
@@ -72,13 +73,42 @@ class MaterialAssembly {
     double compact(DomainId id, double tolerance = 0) { return select(id).compact(tolerance); }
 };
 using SolidOwner = std::shared_ptr<const MaterialAssembly>;
+// Immutable geometry and infrared response for a small group of uniform boxes.
+// Rebuild on placement, mask or emissivity change. Temperature is read at use.
+class RadiantExchange {
+    struct Participant {
+        DomainId id;
+        Box bounds;
+        BoxSurface skin;
+    };
+    std::vector<Participant> group;
+
+  public:
+    struct Link {
+        size_t a, b;
+        double area; // effective m², includes both emissivities
+        double conductance(double aC, double bC) const;
+    };
+
+  private:
+    std::vector<Link> paths;
+
+  public:
+    RadiantExchange(std::span<const SolidOwner>, std::span<const double> emissivity,
+                    std::span<const Box> masks = {}, unsigned samples = 4);
+    const BoxSurface &surface(size_t i) const { return group.at(i).skin; }
+    std::span<const Link> links() const { return paths; }
+    void validate(std::span<const SolidOwner>) const;
+};
 struct ContactStep {
     size_t links{};
     double conducted{}, supplied{}, exported{}; // J, absolute edge throughput and external totals
+    double radiated{};                          // absolute pair throughput in J, internal to the group
 };
 // One uniform translated box per owner. Reject invalid or unstable groups atomically.
 ContactStep advanceContacts(std::span<SolidOwner>, std::span<const double> watts, double seconds,
                             double bathWattsPerK = 0, double bathDegrees = 0,
                             std::span<const double> localDegrees = {},
-                            std::span<const double> localWattsPerK = {});
+                            std::span<const double> localWattsPerK = {},
+                            const RadiantExchange *radiation = nullptr);
 } // namespace spatial

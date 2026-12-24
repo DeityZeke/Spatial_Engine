@@ -8,6 +8,8 @@
 
 ## Build and play
 
+Launch [Microvoxel Afterheat.cmd](games/microvoxel/Afterheat.cmd) or [Traditional 3D Afterheat.cmd](games/traditional_3d/Afterheat.cmd). A hot stone sits above copper with the fire out. Press **Y** while paused to see [why the plate warms or cools](games/clearing/README.md#afterheat).
+
 Try [radiant shielding](games/clearing/README.md#shield-the-copper) in either clearing. Press **M**, light the fire with **F**, then move a stone **1 → 4**. Watch the stone intercept heat across a gap. Move it back with **4 → 1**.
 
 Try the [copper experiment](games/clearing/README.md#compare-copper-cooling) with [Microvoxel](games/microvoxel/Copper.cmd) or [Traditional 3D](games/traditional_3d/Copper.cmd). It starts paused. Press **1 → 2** to cover the plate with a slightly cooler stone. Watch the warming rate change. **Tab** switches between exposed-area cooling and the previous fixed coefficient.

@@ -182,6 +182,62 @@ void cycles(double side) {
     s.advance(1, {.05, 30000, corner, .25});
     CHECK(near(s.budget().supplied, 123000));
 }
+void radiation() {
+    auto cube = [](unsigned id, double x, double temp, double y = 0., double height = 1.) {
+        return std::make_shared<const MaterialAssembly>(
+            id == 1 ? SolidGeometry::grid : SolidGeometry::mesh, id, Rigid{{x, y, 0}},
+            std::vector<ThermalMaterial>{{{{}, {1, height, 1}}, 2, 50, 0, temp}}, 0);
+    };
+    std::array<SolidOwner, 2> owners{cube(1, 0, 90), cube(2, 2, 10)};
+    std::array<double, 2> noPower{}, eps{.9, .65};
+    RadiantExchange paths(owners, eps);
+    double k = paths.links().front().area;
+    double dense = RadiantExchange(owners, eps, {}, 16).links().front().area;
+    // Two equal parallel unit squares one side apart, analytical view factor.
+    double exact =
+        (2 / std::acos(-1.)) *
+        (std::log(2 / std::sqrt(3.)) + 2 * std::sqrt(2.) * std::atan(1 / std::sqrt(2.)) - 2 * std::atan(1.)) *
+        eps[0] * eps[1];
+    std::cout << "Effective area 4/16/exact " << k << " / " << dense << " / " << exact << "\n";
+    CHECK(paths.links().size() == 1 && std::abs(k / exact - 1) < .025 && std::abs(dense / exact - 1) < .002);
+    CHECK(RadiantExchange(owners, std::array{.9, 0.}).links().empty());
+    reject([&] { RadiantExchange invalid(owners, std::array{1.01, .7}); });
+    auto advance = [&](auto &pair, double dt) {
+        return advanceContacts(pair, noPower, dt, 0, 0, {}, {}, &paths);
+    };
+    for (auto [a, b] : {std::pair{90., 10.}, std::pair{10., 90.}, std::pair{30., 30.}}) {
+        std::array pair{cube(1, 0, a), cube(2, 2, b)};
+        double expected = .25 * k * 5.670374419e-8 * (std::pow(a + 273.15, 4) - std::pow(b + 273.15, 4));
+        auto r = advance(pair, .25);
+        CHECK(!r.links && !r.supplied && !r.exported && !r.conducted && near(r.radiated, std::abs(expected)));
+        CHECK(near(pair[0]->solid().inventory().energy, 100 * a - expected));
+        CHECK(near(pair[1]->solid().inventory().energy, 100 * b + expected));
+    }
+    auto initial = owners;
+    reject([&] { advance(owners, 1000); });
+    CHECK(owners == initial);
+    owners[1] = cube(2, 3, 10);
+    auto moved = owners;
+    reject([&] { advance(owners, .25); });
+    CHECK(owners == moved && RadiantExchange(owners, eps).links().front().area < k);
+    // A thin screen covers half of the mid-plane, then all of it.
+    std::array mask{Box{{1.5, 0, 0}, {1.5 + pitch, .5, 1}}};
+    double half = RadiantExchange(initial, eps, mask, 8).links().front().area;
+    CHECK(std::abs(half / dense - .5) < .06);
+    mask[0].hi.y = 1;
+    CHECK(RadiantExchange(initial, eps, mask).links().empty());
+    std::array three{initial[0], cube(2, 3, 10), cube(3, 1.5, 20)};
+    RadiantExchange blocked(three, std::array{.9, .65, .8});
+    CHECK(blocked.links().size() == 2);
+    for (auto &link : blocked.links())
+        CHECK(link.a == 2 || link.b == 2);
+    // One sample per face overestimates both close targets. Combined
+    // exchange cannot exceed the emitting face times emissivity.
+    three = {initial[0], cube(2, 1.25, 10, 0, .5), cube(3, 1.25, 10, .5, .5)};
+    RadiantExchange split(three, std::array{.8, 1., 1.}, {}, 1);
+    CHECK(split.links().size() == 2);
+    CHECK(near(split.links()[0].area, .4) && near(split.links()[1].area, .4));
+}
 void contacts() {
     auto body = [](unsigned id, Rigid pose, double temp, double k) {
         return std::make_shared<const MaterialAssembly>(
@@ -237,6 +293,7 @@ void contacts() {
 }
 } // namespace
 int main() {
+    radiation();
     contacts();
     for (auto g : {SolidGeometry::grid, SolidGeometry::mesh, SolidGeometry::boxes})
         dense(g);

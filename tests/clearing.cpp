@@ -900,6 +900,7 @@ void hearthTest(Style style) {
     World w;
     w.stove.emplace();
     auto &h = *w.stove;
+    h.secondary = false;
     h.radiant = false;
     w.burning = true;
     auto f = build(style, w);
@@ -958,6 +959,7 @@ void hearthTest(Style style) {
     CHECK(hot.top(1) == 3 && h.top(2) == 3 && h.piece(3).body.field().domain == Hearth::first + 3);
     auto saved = h.encode();
     auto restored = Hearth::decode(saved);
+    restored.secondary = false;
     restored.radiant = false;
     LayeredAir bath{{69, 12, 0}, {6, 12, 0}, 12};
     double highJ;
@@ -1108,6 +1110,7 @@ void cabinHeat(Style style) {
 }
 void sandwich() {
     Hearth bare;
+    bare.secondary = false;
     bare.radiant = false;
     bare.move(0, 1);
     LayeredAir bath{{69, 12, 0}, {6, 12, 0}, 12};
@@ -1146,8 +1149,8 @@ void timberTest(Style style) {
         pos += 4 + r.get();
     }
     pos += 12 * 4 + 8;
-    old[3] = 4;
-    old.erase(old.begin() + pos + 12, old.begin() + pos + 16);
+    old[3] = 5;
+    old.erase(old.begin() + pos + 16, old.begin() + pos + 28);
     auto seal = [](save::Bytes &b) {
         auto sum = records::checksum(records::View(b).subspan(8));
         for (int i = 0; i < 4; i++)
@@ -1155,11 +1158,17 @@ void timberTest(Style style) {
     };
     seal(old);
     auto legacy = w;
+    legacy.stove->secondary = false;
+    CHECK(World::loadCabin(old, eye, style).saveCabin() == legacy.saveCabin());
+    old[3] = 4;
+    old.erase(old.begin() + pos + 12, old.begin() + pos + 16);
+    seal(old);
     legacy.stove->radiant = false;
     CHECK(World::loadCabin(old, eye, style).saveCabin() == legacy.saveCabin());
     old[3] = 3;
     old.erase(old.begin() + pos + 8, old.begin() + pos + 12);
     seal(old);
+    w.stove->secondary = false;
     w.stove->radiant = false; // Retain the pad-only timber energy baseline.
     legacy.fixedCooling = true;
     CHECK(World::loadCabin(old, eye, style).saveCabin() == legacy.saveCabin());
@@ -1326,6 +1335,7 @@ void plateTrial(Style style) {
     // Nathan's initial sandwich in slot 3. Let the remaining stone reach 60 C.
     World original;
     original.stove.emplace();
+    original.stove->secondary = false;
     original.stove->radiant = false;
     original.refuel();
     auto &h = *original.stove;
@@ -1361,6 +1371,7 @@ void plateTrial(Style style) {
     // A cooler cap on warm copper can save more air loss than it draws.
     World w;
     w.stove.emplace();
+    w.stove->secondary = false;
     w.stove->radiant = false;
     w.refuel();
     w.apply(Action::window);
@@ -1409,6 +1420,7 @@ void plateTrial(Style style) {
 void radiantTrial(Style style) {
     World open;
     open.stove.emplace();
+    open.stove->secondary = false; // Direct-only baseline.
     open.apply(Action::fire);
     auto &plate = *open.stove;
     double full = plate.radiantWatts(3);
@@ -1470,7 +1482,83 @@ void radiantTrial(Style style) {
         h.move(0, 3);
     CHECK(Hearth::decode(h.encode()).encode() == h.encode());
 }
+void afterheat(Style style) {
+    World hot;
+    hot.stove.emplace();
+    hot.refuel();
+    hot.apply(Action::door);
+    hot.apply(Action::window);
+    auto &h = *hot.stove;
+    h.move(0, 1);
+    hot.apply(Action::fire);
+    auto f = build(style, hot);
+    for (int i = 0; i < 6600; ++i)
+        hot.tick(f.air);
+    CHECK(hot.burning && h.temperature(2) > 90);
+    hot.apply(Action::fire);
+    h.move(1, 3);
+    f = build(style, hot);
+    auto read = [](const World &w) {
+        return w.stove->copper(w.airState.room, w.boundary(), false, w.firePower());
+    };
+    auto warm = read(hot);
+    auto off = hot;
+    off.stove->secondary = false;
+    auto cool = read(off);
+    CHECK(!warm.contactWatts && !warm.radiantWatts && warm.secondaryWatts > 0);
+    CHECK(warm.airWatts == cool.airWatts && !cool.secondaryWatts && warm.rate > 0 && cool.rate < 0);
+    CHECK(std::abs((warm.rate - cool.rate) * h.piece(3).inventory().capacity - warm.secondaryWatts) < 1e-10);
+    // Contact with a second stone cuts off the direct path from the hot one.
+    World masked = hot;
+    masked.stove->move(3, 1);
+    masked.stove->move(0, 3);
+    masked.stove->move(1, 3);
+    CHECK(read(masked).secondaryWatts < warm.secondaryWatts * .1);
+    auto saved = hot.saveCabin();
+    std::array duplicate{Shelter{hot, f.air, {}}, Shelter{hot, f.air, {}}};
+    try {
+        tickShelters(duplicate);
+        CHECK(false);
+    } catch (const std::invalid_argument &) {
+    }
+    CHECK(hot.saveCabin() == saved);
+    auto restored = World::loadCabin(saved, {0, 1, -2}, style);
+    auto paused = World::loadCabin(off.saveCabin(), {0, 1, -2}, style);
+    CHECK(!paused.stove->secondary && restored.stove->secondary &&
+          read(restored).secondaryWatts == warm.secondaryWatts);
+    auto energy = [](const World &w) {
+        double joules = w.airState.room.energy(w.shell) + w.airState.lost;
+        for (int i = 0; i < 4; ++i)
+            joules += w.stove->piece(i).inventory().energy;
+        return joules;
+    };
+    double initial = energy(hot);
+    auto &cached = h.surface(3);
+    for (int i = 0; i < 600; ++i) {
+        hot.tick(f.air);
+        restored.tick(f.air);
+        off.tick(f.air);
+        if (!i) {
+            CHECK(std::abs(hot.copperRate - warm.rate) < 1e-10 &&
+                  std::abs(off.copperRate - cool.rate) < 1e-10);
+            CHECK(std::abs(hot.contact.radiated - hot.step * warm.pairThroughput) < 1e-10);
+        }
+        CHECK(!hot.contact.supplied && hot.contact.radiated > 0 && !off.contact.radiated);
+    }
+    CHECK(&cached == &h.surface(3) && h.temperature(3) > off.stove->temperature(3));
+    CHECK(hot.saveCabin() == restored.saveCabin() && std::abs(energy(hot) - initial) < 1e-5);
+    double old = read(hot).secondaryWatts;
+    std::cout << "Afterheat W " << warm.secondaryWatts << " rates " << warm.rate << " / " << cool.rate
+              << " 10 s C " << h.temperature(3) << " / " << off.stove->temperature(3) << " residual "
+              << energy(hot) - initial << " J\n";
+    h.move(3, 0);
+    CHECK(read(hot).secondaryWatts < old * .1);
+    h.move(0, 3);
+    CHECK(read(hot).secondaryWatts == old);
+}
 int main() {
+    for (auto style : {Style::grid, Style::mesh})
+        afterheat(style);
     for (auto style : {Style::grid, Style::mesh})
         radiantTrial(style);
     for (auto style : {Style::grid, Style::mesh})

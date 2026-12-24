@@ -76,6 +76,7 @@ struct Game {
     Walker closeup{{0, 1.02, 2.81}, 0, -.66};
     bool tending{};
     bool copperTrial{};
+    bool afterheatTrial{};
     int lifting = -1;
     void stack(int s) {
         until = 0;
@@ -91,7 +92,9 @@ struct Game {
         if (s != lifting) {
             auto start = Profiler::Clock::now();
             auto next = *world.stove;
-            next.move(lifting, s);
+            double preparationMs{};
+            next.move(lifting, s, &preparationMs);
+            profile.pending.surfaceMs += preparationMs;
             publish(world.workshop, std::move(next));
             profile.pending.edit += Profiler::elapsed(start);
         }
@@ -168,6 +171,8 @@ struct Game {
                                    : std::filesystem::path(local) / "SpatialEngine" / "Saves";
             if (copperTrial)
                 dir /= "CopperTrial";
+            if (afterheatTrial)
+                dir /= "AfterheatTrial";
             auto file = dir / (style == Style::grid ? "microvoxel.spmt" : "traditional_3d.spmt");
             if (tending) {
                 file = dir / (style == Style::grid ? "microvoxel.hearth" : "traditional_3d.hearth");
@@ -176,6 +181,7 @@ struct Game {
                     if (bytes.size() >= 4 && bytes[3] == 1) {
                         auto legacy = Hearth::decode(bytes);
                         legacy.radiant = world.stove->radiant;
+                        legacy.secondary = world.stove->secondary;
                         publish(world.workshop, std::move(legacy));
                         notice = "Legacy save   /   Pieces restored";
                     } else {
@@ -336,6 +342,10 @@ struct Game {
             if (tending) {
                 if (k == VK_TAB) {
                     world.fixedCooling = !world.fixedCooling;
+                    return;
+                }
+                if (k == 'Y') {
+                    world.stove->secondary = !world.stove->secondary;
                     return;
                 }
                 if (k == 'I') {
@@ -790,6 +800,7 @@ struct Game {
                 until = GetTickCount64() + 3500;
             }
             profile.pending.conduction += world.contact.conducted;
+            profile.pending.radiated += world.contact.radiated;
             auto mouth = player.breathPoint();
             breathing.tick(world.concentration(mouth), world.oxygenAt(mouth), World::step);
         }
@@ -1090,7 +1101,7 @@ struct Display {
                       g.world.damper ? "open" : "closed");
         caption(14, 14, line, gold);
         std::snprintf(line, sizeof(line),
-                      "Stone A %.2f C   B %.2f C   C %.2f C    |    Copper %.2f C   %+.3f C/s",
+                      "Stone A %.2f C   B %.2f C   C %.2f C    |    Copper %.2f C   %+.4f C/s",
                       stove.temperature(0), stove.temperature(1), stove.temperature(2), stove.temperature(3),
                       reading.rate);
         caption(14, 46, line, white);
@@ -1112,14 +1123,20 @@ struct Display {
         caption(14, 78, line, mint);
         auto &w = g.world;
         std::snprintf(line, sizeof(line),
-                      "Copper   %.1f%% exposed    |    From stones  %+.1f W    To air  %+.1f W",
+                      "Copper   %.1f%% exposed    |    Contact  %+.1f W    To air  %+.1f W",
                       100 * reading.fraction, reading.contactWatts, reading.airWatts);
         caption(14, 110, line, white);
         double fire = w.firePower();
-        std::snprintf(line, sizeof(line), "I   Radiant %s   |   A %.1f    B %.1f    C %.1f    Copper %.1f W",
+        std::snprintf(line, sizeof(line),
+                      "I   Fire rays %s   |   A %.1f    B %.1f    C %.1f    Copper %.1f W",
                       stove.radiant ? "on" : "off", fire * stove.radiantWatts(0),
                       fire * stove.radiantWatts(1), fire * stove.radiantWatts(2), reading.radiantWatts);
         caption(14, 142, line, gold);
+        double net = reading.secondaryWatts;
+        bool small = net != 0 && std::abs(net) < .1;
+        std::snprintf(line, sizeof(line), "Y   Radiant exchange %s    |    Net to copper  %+.2f %s",
+                      stove.secondary ? "on" : "off", small ? net * 1000 : net, small ? "mW" : "W");
+        caption(14, 174, line, mint);
         caption(688, 110,
                 w.fixedCooling ? "Tab   Cooling   /   Fixed 14 W/K" : "Tab   Cooling   /   Exposed area",
                 gold, 322);
@@ -1143,6 +1160,10 @@ struct Display {
         if (g.lifting >= 0)
             std::snprintf(line, sizeof(line), "%s selected    /    1 - 4   Place on stack      %d   Cancel",
                           names[stove.top(g.lifting)], g.lifting + 1);
+        else if (g.afterheatTrial && g.paused && !w.burning && shelf >= 0 && stove.top(2) == Hearth::plate)
+            std::snprintf(
+                line, sizeof(line),
+                "Afterheat   /   Y   Compare copper rate    4 then 1   Move top piece away    P   Resume");
         else if (g.copperTrial && g.paused)
             std::snprintf(line, sizeof(line), "Copper trial   /   %s    Tab   Compare cooling    P   Resume",
                           stove.top(1) == 1 && stove.column(3) == 1 &&
@@ -1701,6 +1722,7 @@ void benchmarkGrid(Game &g, Display &display, Vulkan &renderer) {
 template <class Input> void prepareCopper(Input key) {
     key('M');
     key('I'); // Preserve the contact and convection control.
+    key('Y');
     key('U');
     key('O');
     key('V');
@@ -1718,6 +1740,19 @@ template <class Input> void prepareCopper(Input key) {
     key('2');
     key('3');
     key('2', 2400);
+    key('P');
+}
+template <class Input> void prepareAfterheat(Input key) {
+    key('M');
+    key('U');
+    key('O');
+    key('V');
+    key('1');
+    key('2');
+    key('F', 6600);
+    key('F');
+    key('2');
+    key('4');
     key('P');
 }
 void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::path &root) {
@@ -1802,6 +1837,25 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     key('4');
     key('1');
     check(screenTrial.radiantWatts(3) > 0, "shield persisted");
+    key('M');
+    g.world = initial;
+    g.dirty = true;
+    prepareAfterheat(key);
+    auto read = [&] {
+        return g.world.stove->copper(g.world.airState.room, g.world.boundary(), false, g.world.firePower());
+    };
+    auto on = read();
+    check(g.paused && !g.world.burning && on.secondaryWatts > 0 && !on.contactWatts && !on.radiantWatts,
+          "afterheat gap");
+    view("afterheat-on");
+    key('Y');
+    check(!read().secondaryWatts && read().rate < on.rate, "secondary control");
+    view("afterheat-off");
+    key('Y');
+    key('4');
+    key('1');
+    check(read().secondaryWatts < on.secondaryWatts, "stale radiant cache");
+    key('P');
     key('M');
     g.world = initial;
     g.dirty = true;
@@ -2267,14 +2321,19 @@ int play(Style style, int argc, char **argv) {
             return 0;
         }
         Game g{style};
-        if (argc == 2 && std::string(argv[1]) == "--copper") {
-            g.copperTrial = true;
-            prepareCopper([&](int k, int steps = 0) {
+        g.copperTrial = argc == 2 && std::string(argv[1]) == "--copper";
+        g.afterheatTrial = argc == 2 && std::string(argv[1]) == "--afterheat";
+        if (g.copperTrial || g.afterheatTrial) {
+            auto key = [&](int k, int steps = 0) {
                 g.key(k);
                 g.update(renderer);
                 for (int i = 0; i < steps; i++)
                     g.tick();
-            });
+            };
+            if (g.copperTrial)
+                prepareCopper(key);
+            else
+                prepareAfterheat(key);
             g.until = 0;
         }
         bool benchmark = argc == 2 && std::string(argv[1]) == "--grid-bench";
@@ -2350,6 +2409,8 @@ int play(Style style, int argc, char **argv) {
                     sample.plateFromStone = q.contactWatts;
                     sample.plateRate = q.rate;
                     sample.direct = w.stove->radiant;
+                    sample.secondary = w.stove->secondary;
+                    sample.secondaryWatts = q.secondaryWatts;
                     for (int i = 0; i < 4; ++i)
                         sample.absorbed[i] = w.stove->radiantWatts(i) * w.firePower();
                 }

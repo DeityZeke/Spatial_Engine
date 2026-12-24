@@ -2,6 +2,13 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-23 · Secondary thermal radiation
+
+- [Afterheat.cmd in either game](../games/clearing/README.md#afterheat) uses ordinary controls and 6,600 ticks to preheat Stone C, extinguish the fire and put it above copper. The trial pauses. Toggle Y to reverse the initial copper rate. Try 4 → 1 to remove the hot stone or 4 → 3 for contact. I still controls direct flame radiation. Separate AfterheatTrial saves. New games enable both. HOT6 persists both settings and last internal radiant throughput. HOT2–5 disable secondary exchange. Copper.cmd disables both.
+- [Engine service](../src/README.md#reciprocal-radiant-exchange) caches reciprocal patch areas on placement and restore. Only four translated boxes participate here. Static ledge mask and ideal rack. Default 4 × 4 points per face, per-patch budgets, single-pass emissivity product. Kelvin fourth-power transfer enters both owners inside the contact transaction. No ambient radiative sink, reflections, visible emission or large-group acceleration.
+- [Results](../tests/README.md#afterheat) in both hosts show about 10.91 W into copper with zero direct input and zero copper contact. Copper loses heat to air yet warms. Turning off secondary exchange makes it cool. Live restarts, gap, contact, intervening stone and profiler captures checked. Standalone 9/9, CPU 10/10, Vulkan 10/10 and both tours passed. Master unchanged.
+- **Next candidate.** [Temperature-driven visible emission and a material change](../docs/research/README.md#future-playable-experiments). Use a small workpiece with adequate heat input and keep the 100 °C stone dark. Preserve mechanical and energy behaviour independently of rendering.
+
 ## 2026-12-23 · Direct radiant heating and shielding
 
 - **Play.** In either fresh clearing press M, F, P, 1 → 4, then P. Watch Stone C absorb 374.94 W at full fire. Copper stays on 3. Its direct input falls from 109.51 W to zero while air exposure stays 54.5%. Try 4 → 1, then 3 → 4 to warm copper on the raised rack. I toggles radiation, Tab switches cooling. [Guide and image](../games/clearing/README.md#shield-the-copper).

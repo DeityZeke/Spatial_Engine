@@ -20,6 +20,16 @@ template <class Error, class Fn> void rejects(Fn fn) {
     throw std::runtime_error("expected rejection");
 }
 void directionalExposure() {
+    SurfacePatch bottom{{{0, 0, 0}, {1, 0, 1}}, 1, true};
+    SurfacePatch top{{{0, 1, 0}, {1, 1, 1}}, 1, false};
+    Scene gap;
+    auto ab = exchangeArea(bottom, top, gap, 4).value();
+    CHECK(ab > 0 && std::abs(ab - exchangeArea(top, bottom, gap, 4).value()) < 1e-12);
+    gap.unavailable.push_back({{0, .2, 0}, {1, .3, 1}});
+    CHECK(!exchangeArea(bottom, top, gap, 4));
+    top.positive = true;
+    CHECK(exchangeArea(bottom, top, gap, 4) == 0);
+    rejects<std::invalid_argument>([&] { exchangeArea(top, bottom, gap, 0); });
     SurfacePatch square{{{-1, -1, 0}, {1, 1, 0}}, 2, true};
     Scene empty;
     auto view = [&](double distance, const Scene &objects, unsigned n = 32) {

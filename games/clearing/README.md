@@ -21,16 +21,29 @@ The log yields twelve splits. Each stays full size until consumed. The carried v
 
 To save while carrying, press **M** and **F5**. Use **M** and **F9** after a restart. The hand contents, bench, grate and partially burned pieces persist. Your walking position stays live. Cabin saves from before the timber milestone start with a fresh log. Saving upgrades the slot, which older builds cannot read. The walking view still saves boards only.
 
+## Afterheat
+
+Launch [Microvoxel Afterheat.cmd](../microvoxel/Afterheat.cmd) or [Traditional 3D Afterheat.cmd](../traditional_3d/Afterheat.cmd). The game pauses with Stone C hot, the fire out and a gap of about 17 cm between the stone and copper.
+
+![A hot stone warms copper after the fire goes out](afterheat.png)
+
+1. Check **Net to copper**. About 11 W crosses the gap while the plate loses a little heat to air. **Contact** and the direct fire readings for copper are zero. The contact count at the top includes the two stones on the left.
+2. Press **Y** to disable radiant exchange between solids. The copper rate changes sign. Press **Y** again to restore it. **I** controls direct radiation from the flame independently.
+3. Try **4 → 1** to move the hot stone away, then **1 → 4** to bring it back. Try **4 → 3** for direct contact. For a second shield, move C from 4 to 2, move B from 1 to 4, then move C from 2 to 4.
+4. **P** resumes time. The displayed rate is instantaneous. Air and stone temperatures continue changing. **F5** and **F9** use a separate `AfterheatTrial` save folder when launched this way.
+
+To reproduce the start from a fresh clearing, press **M**, add wood with **U**, open the door and window with **O** and **V**, then move C **1 → 2**. Light the fire for 110 seconds, extinguish it and move C **2 → 4**. The shortcut runs those inputs and 6,600 simulation steps. Both radiation settings default on in new clearings. HOT6 saves both. HOT2–5 resume with secondary exchange off.
+
 ## Shield the copper
 
 ![Stone C intercepts the fire above the plate in the grid cabin](radiant-shield.png)
 
-1. Launch either game with Play.cmd. Press **M** and light the fire with **F**. Leave the plate on **3** and the centre pad empty. At full power, the radiant row shows about 110 W reaching copper. Check that **From stones** reads zero.
+1. Launch either game with Play.cmd. Press **M** and light the fire with **F**. Leave the plate on **3** and the centre pad empty. At full power, the **Fire rays** row shows about 110 W reaching copper. Check that **Contact** reads zero.
 2. Press **P** to freeze temperatures, then **1 → 4** to place Stone C on the raised rack. Its underside is about 17 cm above the copper. The plate still has 54.5% exposure to air, but direct radiation drops to zero. Stone C absorbs about 375 W. The rack puts it closer to the fire and the stone absorbs a larger fraction of incident heat.
 3. Resume with **P**. Watch both temperatures. The plate can still warm slowly as the cabin air heats up. Try **4 → 1** to uncover it or **4 → 3** to put the hot stone directly on it. Try moving copper to the rack as well.
 4. **I** toggles direct radiation in this view. The cabin receives any unused power. **F5** saves the setting and placement. **F9** restores them. HOT2 through HOT4 cabins and the Copper.cmd trial start with radiation off for comparison.
 
-All four pieces can use the rack. The fire acts as one compact source. The thin supports are decorative, and hot stones currently release stored heat through air and contact. See [matched trials and limitations](../../tests/README.md#radiant-heating).
+All four pieces can use the rack. The fire acts as one compact source. The thin supports are decorative. With **Y** enabled, hot stones also exchange heat across gaps. See [matched trials and limitations](../../tests/README.md#radiant-heating).
 
 ## Stack the hearth
 
@@ -50,13 +63,13 @@ The [hearth](hearth.cpp) has three ledge locations and a raised rack. The piece 
 
 Launch [Microvoxel Copper.cmd](../microvoxel/Copper.cmd) or [Traditional 3D Copper.cmd](../traditional_3d/Copper.cmd). The game runs 108 seconds of simulation and pauses just before the final move. The trial uses its own `CopperTrial` save folder under the normal save root.
 
-1. Check **Copper** at the top left. Its signed °C/s reading shows how quickly it would change at the current temperatures, even while paused. **From stones** is net heat conducted into copper. **To air** is heat leaving copper for air. A negative reading means heat flows in the opposite direction. Direct pad heating is separate.
+1. Check **Copper** at the top left. Its signed °C/s reading shows how quickly it would change at the current temperatures, even while paused. **Contact** is net heat conducted into copper. **To air** is heat leaving copper for air. A negative reading means heat flows in the opposite direction. Direct pad heating is separate.
 2. Press **1 → 2**. The top stone is slightly cooler than the plate. It draws some heat, but covering the upper face saves even more heat. In this setup, copper warms faster.
 3. Press **Tab** to compare the original fixed 14 W/K per piece. Press **2 → 1** to uncover the plate and compare again. Tab works in any hearth view. **P** resumes time. **F5** and **F9** preserve the selected model along with the cabin. Older HOT2 and HOT3 saves resume in fixed mode. New games default to exposed area.
 
 ![The plate between two stones with its edges still exposed](copper-covered.png)
 
-To reproduce this setup from a fresh clearing, enter **M**, switch off radiation with **I**, add one portion with **U** and open the door and window with **O** and **V**. Move Stone C **1 → 2** and light the fire for 60 seconds. Move C onto the plate **2 → 3** and B onto the pad **1 → 2**. Heat for eight seconds. Extinguish the fire. Move B back **2 → 1**, then use **3 → 2** twice to put C on the pad and copper on C. Wait 40 seconds. Pause during moves to keep the timing close.
+To reproduce this setup from a fresh clearing, enter **M**, switch off both radiation paths with **I** and **Y**, add one portion with **U** and open the door and window with **O** and **V**. Move Stone C **1 → 2** and light the fire for 60 seconds. Move C onto the plate **2 → 3** and B onto the pad **1 → 2**. Heat for eight seconds. Extinguish the fire. Move B back **2 → 1**, then use **3 → 2** twice to put C on the pad and copper on C. Wait 40 seconds. Pause during moves to keep the timing close.
 
 An especially cold top stone can reverse the result. [The matched trials](../../tests/README.md#surface-exposure-and-copper) include both outcomes.
 

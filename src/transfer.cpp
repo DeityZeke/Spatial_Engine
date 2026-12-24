@@ -462,7 +462,9 @@ void MaterialAssembly::replace(DomainId id, Box cut, DomainId newId, bool joinin
 }
 ContactStep advanceContacts(std::span<SolidOwner> owners, std::span<const double> watts, double dt,
                             double bathK, double bath, std::span<const double> localDegrees,
-                            std::span<const double> localWattsPerK) {
+                            std::span<const double> localWattsPerK, const RadiantExchange *radiation) {
+    if (radiation)
+        radiation->validate(owners);
     require(localWattsPerK.empty() || localWattsPerK.size() == owners.size());
     require(localDegrees.empty() || localDegrees.size() == owners.size());
     require(owners.size() == watts.size() && dt > 0 && bathK >= 0 && bath >= -273.15 &&
@@ -510,6 +512,18 @@ ContactStep advanceContacts(std::span<SolidOwner> owners, std::span<const double
             result.conducted += dt * std::abs(q);
         }
         sites.push_back(a);
+    }
+    if (radiation) {
+        for (auto &link : radiation->links()) {
+            auto &a = sites[link.a], &b = sites[link.b];
+            double g = link.conductance(a.degrees, b.degrees);
+            double wattsAB = g * (a.degrees - b.degrees);
+            a.loss += wattsAB;
+            b.loss -= wattsAB;
+            a.coupling += g;
+            b.coupling += g;
+            result.radiated += dt * std::abs(wattsAB);
+        }
     }
     // The old neighbours act as one equivalent bath during this explicit step.
     // The ordinary solver checks stability and journals each changed owner.

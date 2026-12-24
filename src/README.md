@@ -82,6 +82,14 @@ For each unordered pair, intersect the two transverse axes at an exactly coincid
 
 Per-owner signed exports include exchange with neighbours. These cancel in the aggregate within rounding. The step reports external supply, signed bath export and absolute internal throughput separately. Only supply minus bath export changes total energy. The [mixed-provider oracle](../tests/transfer.cpp) and [playable checks](../tests/README.md#movable-hearth) cover partial area, separation, restart and movement. Discovery scans all pairs and stages changed assemblies. A larger population will need a measured alternative.
 
+### Reciprocal radiant exchange
+
+The optional [RadiantExchange](radiation.cpp) constructor takes an ordered group of solid owners, infrared emissivity per owner in [0, 1], optional fixed opaque box masks and a sample count per axis (default 4). It computes exposed patches and caches one effective area per interacting owner pair. Pass its address as the final argument of `advanceContacts`. The solver checks domain identity, ordering, support and pose against the current owners. Rebuild after changing any of these, the masks or the emissivities. Thermal changes alone reuse the cache. The four-piece hearth rebuilds its small group on each placement and restart.
+
+The independent [exchangeArea](surfaces.cpp) query integrates mutually facing rectangular patches. Exclude the two endpoint bodies from the scene. For each visible midpoint pair add `cos(a) cos(b) dA dB / (π r²)`. Use 1–32 samples per axis. The estimate costs up to N⁴ segment queries per patch pair. Incomplete ray evidence returns an empty optional. Coarse quadrature can miss small screens or exceed the emitting area for close patches. The material module sums estimates by patch, then applies the smaller of the two endpoint reductions to each pair before applying both emissivities. This bounds the sum at each patch and preserves reciprocity.
+
+The [shared step](transfer.cpp) adds the temperature-dependent coupling to both stability checks. Equal and opposite power enters the two owners. `ContactStep::radiated` sums absolute internal joules once per pair. It contributes neither external supply nor bath export. See the [controls and convergence comparison](../tests/README.md#afterheat). All pairs are considered on rebuild. Larger active groups need separate scaling measurements.
+
 ## Selective heat network
 
 [HeatNetwork](heat_network.hpp) is an optional environment service for fixed undirected contacts. Every store starts at the same fixed bath temperature, with zero excess joules. Supply a shared capacity C in J/K, a conductance G per contact and bath coupling B in W/K, and fixed seconds dt. Parallel contacts add. Reject invalid indices, self contacts and steps with dt × (degree × G + B) / C above one. Changing contacts or coefficients requires a new network. Adaptive [ThermalBody](thermal.hpp) remains the material solver.

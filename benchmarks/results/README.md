@@ -1,5 +1,7 @@
 # Experimental results
 
+The [grid](2026-12-23-afterheat-grid.csv) and [mesh](2026-12-23-afterheat-mesh.csv) traces cover [secondary radiation after extinguishing the fire](../../tests/README.md#live-afterheat-measurements). The four appended columns record the switch, signed instantaneous watts into copper, total joules exchanged internally by radiation during the frame and surface preparation time on placement. Preparation is part of edit time.
+
 The [grid](2026-12-23-radiant-grid.csv) and [mesh](2026-12-23-radiant-mesh.csv) sessions compare [direct, shielded and disabled radiation](../../tests/README.md#live-radiant-measurements). The final five fields give the toggle and instantaneous absorbed watts at each piece. They describe the state at sampling time. Do not add these powers to the existing energy totals.
 
 The [grid](2026-12-23-exposure-grid.csv) and [mesh](2026-12-23-exposure-mesh.csv) copper sessions cover [paused comparisons, placement changes and live advancement](../../tests/README.md#live-copper-measurements). The five new fields report the cooling mode, geometric fraction exposed, two signed powers and the instantaneous copper rate.

@@ -1,4 +1,5 @@
 #include "surfaces.hpp"
+#include <numbers>
 
 namespace spatial {
 namespace {
@@ -44,27 +45,74 @@ void subtract(SurfacePatch patch, Box cut, std::vector<SurfacePatch> &out) {
         }
     }
 }
-} // namespace
-std::optional<double> visibleSolidAngle(Vec source, const SurfacePatch &p, const Scene &blockers,
-                                        unsigned n) {
+void validatePatch(const SurfacePatch &p) {
     auto [lo, hi] = p.bounds;
     int a = p.axis;
     if (a < 0 || a > 2)
         throw std::invalid_argument("invalid patch axis");
     int u = (a + 1) % 3, v = (a + 2) % 3;
-    if (!n || n > 1024 || !std::isfinite(length(source)) || !std::isfinite(length(lo)) ||
-        !std::isfinite(length(hi)) || lo[a] != hi[a] || !(lo[u] < hi[u] && lo[v] < hi[v]) ||
-        !std::isfinite(p.area()) || p.area() <= 0)
+    if (!std::isfinite(length(lo)) || !std::isfinite(length(hi)) || lo[a] != hi[a] ||
+        !(lo[u] < hi[u] && lo[v] < hi[v]) || !std::isfinite(p.area()) || p.area() <= 0)
         throw std::invalid_argument("invalid projection");
+}
+Vec sample(const SurfacePatch &p, unsigned i, unsigned j, unsigned n) {
+    auto [lo, hi] = p.bounds;
+    int u = (p.axis + 1) % 3, v = (p.axis + 2) % 3;
+    Vec point = lo;
+    set(point, u, std::lerp(lo[u], hi[u], (i + .5) / n));
+    set(point, v, std::lerp(lo[v], hi[v], (j + .5) / n));
+    return point;
+}
+double facing(const SurfacePatch &p, Vec direction) {
+    return p.positive ? direction[p.axis] : -direction[p.axis];
+}
+} // namespace
+std::optional<double> exchangeArea(const SurfacePatch &a, const SurfacePatch &b, const Scene &blockers,
+                                   unsigned n) {
+    validatePatch(a);
+    validatePatch(b);
+    if (!n || n > 32)
+        throw std::invalid_argument("invalid area sample count");
+    auto faces = [](const SurfacePatch &p, const SurfacePatch &q) {
+        return facing(p, (p.positive ? q.bounds.hi : q.bounds.lo) - p.bounds.lo) > 0;
+    };
+    if (!faces(a, b) || !faces(b, a))
+        return 0;
+    double sum = 0;
+    for (unsigned i = 0; i < n * n; i++) {
+        Vec start = sample(a, i / n, i % n, n);
+        for (unsigned j = 0; j < n * n; j++) {
+            Vec ray = sample(b, j / n, j % n, n) - start;
+            double x = facing(a, ray), y = -facing(b, ray);
+            if (x <= 0 || y <= 0)
+                continue;
+            double r2 = dot(ray, ray);
+            auto hit = blockers.first(start, ray, std::sqrt(r2));
+            if (!hit.complete)
+                return {};
+            if (!hit.closestKnown)
+                sum += (x / r2) * (y / r2);
+        }
+    }
+    double area = sum * (a.area() / (n * n)) * (b.area() / (n * n)) / std::numbers::pi;
+    if (!std::isfinite(area))
+        throw std::invalid_argument("exchange area out of range");
+    return area;
+}
+std::optional<double> visibleSolidAngle(Vec source, const SurfacePatch &p, const Scene &blockers,
+                                        unsigned n) {
+    validatePatch(p);
+    if (!n || n > 1024 || !std::isfinite(length(source)))
+        throw std::invalid_argument("invalid projection");
+    auto lo = p.bounds.lo;
+    int a = p.axis;
     double height = (source[a] - lo[a]) * (p.positive ? 1 : -1);
     if (height <= 0)
         return 0;
     double sum = 0;
     for (unsigned i = 0; i < n; ++i)
         for (unsigned j = 0; j < n; ++j) {
-            Vec point = lo;
-            set(point, u, std::lerp(lo[u], hi[u], (i + .5) / n));
-            set(point, v, std::lerp(lo[v], hi[v], (j + .5) / n));
+            Vec point = sample(p, i, j, n);
             auto ray = point - source;
             double r = length(ray);
             auto hit = blockers.first(source, ray, r);

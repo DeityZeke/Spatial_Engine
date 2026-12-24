@@ -75,7 +75,9 @@ In **both woodland games**, start with a small editable bay by the hearth. Let t
 
 ### Future playable experiments
 
-**Can a hot shield warm a plate after the flame goes out?** Start from the [raised rack](../../games/clearing/README.md#shield-the-copper). The companion HeatRoom README explicitly omits radiation. The current local [direct model](../Environmental_and_Resource_Systems.md#direct-heating-across-a-gap) only distributes power from combustion. Try reciprocal thermal exchange between visible surfaces using absolute temperatures, material emissivity and a symmetric geometric coupling. Check zero net transfer at equal temperatures, reversal with temperatures exchanged, an intervening screen, stored energy after burnout and conservation with air and contact disabled. Compare the 8 × 8 projection with denser sampling across separation and grazing angles. Measure rebuild cost for many moving shields. Keep visible emission and infrared response separate.
+**Stored heat and visible materials.** The [afterheat trial](../../tests/README.md#afterheat) now demonstrates [reciprocal heat transfer](../Environmental_and_Resource_Systems.md#heat-from-stored-energy) after extinguishing the flame. The companion HeatRoom README omits radiation. Continue comparing near-contact and grazing views against denser references. Test many moving shields before choosing a larger cache or incremental invalidation scheme.
+
+For a follow-up, try a smaller workpiece heated enough to glow. Compare its appearance and illumination at the same temperature with combustion on and off. Let visible emission depend on the workpiece's temperature and material. Keep a stone near 100 °C visibly dark. If emitted energy heats neighbours, include it once in the thermal budget. Test a simple reversible material change such as melting and resolidifying wax with separate mass, latent heat and retained energy checks.
 
 Separately compare the present supported-stone calibration of about 95.57 W/(m²·K) against a coefficient that varies with airflow and face orientation. Repeat the [two copper controls](../../tests/README.md#two-sandwich-outcomes) before changing defaults.
 

@@ -25,4 +25,8 @@ BoxSurface surfaceExposure(Box target, std::span<const Box> neighbours);
 // exclude the receiver itself. Unknown paths make the result incomplete.
 std::optional<double> visibleSolidAngle(Vec source, const SurfacePatch &receiver, const Scene &blockers,
                                         unsigned samplesPerAxis);
+// Double midpoint estimate of the reciprocal diffuse exchange area (m²).
+// Both endpoint solids must be excluded from blockers. Budget across patches separately.
+std::optional<double> exchangeArea(const SurfacePatch &, const SurfacePatch &, const Scene &blockers,
+                                   unsigned samplesPerAxis);
 } // namespace spatial
