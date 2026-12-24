@@ -108,8 +108,7 @@ Environment World::settings(const Openings &air, double seconds, Burn *prepared)
         env.source.supply = burn.supply;
         if (prepared)
             *prepared = burn;
-        if (stove->receiver() >= 0)
-            env.source.model.watts -= Hearth::power;
+        env.source.model.watts -= stove->solidWatts();
     }
     auto shaft = air.shaft;
     shaft.bottom = .25;

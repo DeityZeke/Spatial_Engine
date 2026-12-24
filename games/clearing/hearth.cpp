@@ -1,4 +1,5 @@
 #include "hearth.hpp"
+#include <numbers>
 namespace clearing {
 using namespace spatial;
 namespace {
@@ -6,10 +7,12 @@ void require(bool valid) {
     if (!valid)
         throw std::invalid_argument("Invalid hearth stack");
 }
-constexpr double base = .25, half = .15625;
+constexpr double base = .25, half = .15625, rail = .4375;
 } // namespace
 Rigid Hearth::pose(int s, double y) {
-    require(s >= 0 && s < 3);
+    if (s == shelf)
+        return {{.1875, y, 3.59375}};
+    require(s >= 0 && s < shelf);
     return {{(s - 1) * .5 - half, y, 3.5}};
 }
 ThermalMaterial Hearth::recipe(int i) {
@@ -39,7 +42,7 @@ double Hearth::temperature(int i) const {
 }
 int Hearth::column(int i) const {
     auto &p = piece(i).body.pose();
-    for (int s = 0; s < 3; ++s) {
+    for (int s = 0; s <= shelf; ++s) {
         auto expected = pose(s, p.origin.y);
         if (p.origin == expected.origin && p.x == expected.x && p.y == expected.y && p.z == expected.z)
             return s;
@@ -47,7 +50,7 @@ int Hearth::column(int i) const {
     throw std::invalid_argument("Off hearth");
 }
 int Hearth::top(int s) const {
-    require(s >= 0 && s < 3);
+    require(s >= 0 && s <= shelf);
     int top = -1;
     for (int i = 0; i < 4; ++i)
         if (column(i) == s && (top < 0 || bounds(i).hi.y > bounds(top).hi.y))
@@ -56,7 +59,7 @@ int Hearth::top(int s) const {
 }
 double Hearth::height(int s) const {
     int i = top(s);
-    return i < 0 ? base : bounds(i).hi.y;
+    return i < 0 ? (s == shelf ? rail : base) : bounds(i).hi.y;
 }
 int Hearth::receiver() const {
     auto pad = pose(1, base).origin;
@@ -86,9 +89,31 @@ void Hearth::refreshSurfaces() {
         for (int j = 0; j < 4; j++)
             if (i != j)
                 neighbours[n++] = bounds(j);
-        (*next)[i] = surfaceExposure(bounds(i), neighbours);
+        auto &faces = next->faces[i];
+        faces = surfaceExposure(bounds(i), neighbours);
+        // Compact flame at the mouth, uniform over the forward hemisphere.
+        // All four supports are in front of it. Thin rack rails are ideal supports.
+        constexpr Vec flame{0, .75, 3.96};
+        Scene blockers;
+        for (unsigned j = 1; j < neighbours.size(); ++j)
+            blockers.items.push_back({j, neighbours[j], 0});
+        double angle = 0;
+        for (auto &patch : faces.patches)
+            angle += visibleSolidAngle(flame, patch, blockers, 8).value();
+        double absorption = i == plate ? .65 : .9;
+        next->absorbed[i] = radiantBudget * absorption * angle / (2 * std::numbers::pi);
     }
+    double total = 0;
+    for (double watts : next->absorbed)
+        total += watts;
+    require(total <= radiantBudget);
     skin = std::move(next);
+}
+double Hearth::solidWatts() const {
+    double total = receiver() >= 0 ? power : 0;
+    for (int i = 0; i < 4; ++i)
+        total += radiantWatts(i);
+    return total;
 }
 Hearth::Exchange Hearth::exchange(int i, const LayeredAir &air, double boundary, bool fixed) const {
     // Preserve the 14 W/K reference for a single stone resting on the ledge.
@@ -123,7 +148,9 @@ Hearth::Reading Hearth::copper(const LayeredAir &air, double boundary, bool fixe
         }
     }
     double pad = receiver() == plate ? intensity * power : 0;
-    result.rate = (pad + result.contactWatts - result.airWatts) / piece(plate).inventory().capacity;
+    result.radiantWatts = radiantWatts(plate) * intensity;
+    result.rate = (pad + result.radiantWatts + result.contactWatts - result.airWatts) /
+                  piece(plate).inventory().capacity;
     return result;
 }
 ContactStep Hearth::step(double intensity, double dt, const LayeredAir &air, double boundary, double &highJ,
@@ -137,9 +164,11 @@ ContactStep Hearth::step(double intensity, double dt, const LayeredAir &air, dou
         upper += q.upperWatts * dt;
     }
     std::array<double, 4> watts{};
+    for (int j = 0; j < 4; ++j)
+        watts[j] = radiantWatts(j) * intensity;
     int i = receiver();
     if (i >= 0)
-        watts[i] = power * intensity;
+        watts[i] += power * intensity;
     auto result = advanceContacts(pieces, watts, dt, 0, 0, ambient, coupling);
     highJ = upper;
     return result;
@@ -184,7 +213,7 @@ Hearth Hearth::decode(std::span<const std::uint8_t> data) {
     std::array<int, 4> order{0, 1, 2, 3};
     std::sort(order.begin(), order.end(),
               [&](int i, int j) { return next.bounds(i).lo.y < next.bounds(j).lo.y; });
-    std::array<double, 3> levels{base, base, base};
+    std::array<double, 4> levels{base, base, base, rail};
     for (int i : order) {
         auto &level = levels[next.column(i)];
         auto b = next.bounds(i);

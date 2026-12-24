@@ -77,13 +77,21 @@ Burn loaded quarters by ascending index, then starter wood. Apply the accepted e
 
 #### Hearth and room exchange
 
-In the playable clearing, one 75 g starter portion supplies 1.26 MJ of usable energy. Each tick starts with lower-layer oxygen and the remaining wood. Limit the reaction to the available energy, including a fractional last step. Use the same intensity for oxygen demand, smoke and heat. The centre piece can receive up to 6 kW of the 21 kW total. The room receives the balance. Moving wood from the rack to the fire preserves the total available energy.
+In the playable clearing, one 75 g starter portion supplies 1.26 MJ of usable energy. Each tick starts with lower-layer oxygen and the remaining wood. Limit the reaction to the available energy, including a fractional last step. Use the same intensity for oxygen demand, smoke and heat. The centre pad provides up to 6 kW of the 21 kW total. The movable pieces also absorb part of a 9 kW forward radiant share. The room receives the balance. Moving wood from the rack to the fire preserves the total available energy.
 
 The [surface query](../src/README.md#physical-surface-exposure) removes the supporting ledge and all neighbouring contact patches from the six faces of each stone and plate. The movable solids still conduct across shared faces. The ledge has no evolving thermal state. The pad supplies its own share of the fire. The game rebuilds exposed rectangles after placement and restore, then clips them against the current layer boundary each step.
 
 For each air layer, multiply exposed area there by a common coefficient and the difference between solid and air temperatures. The coefficient is 14 / 0.146484375 ≈ 95.57 W/(m² K), chosen to keep the earlier 14 W/K on one resting stone. It is a game calibration. A supported plate exposes 0.1171875 m² (11.2 W/K). Sandwiching it leaves 0.01953125 m² (about 1.87 W/K). The fixed comparison uses 14 W/K per piece and splits by occupied height, preserving the previous rule.
 
-Use starting temperatures on both sides. Debit each piece and credit the layers with the same signed joules. Stage fuel, solids and rain until the atmosphere succeeds. The [balance check](../tests/README.md#surface-exposure-and-copper) sums fuel, solids, air and wall energy and cumulative net exterior loss including ventilation. Air can warm cooler metal. Covering it then reduces this incoming heat as well as introducing another conductive path. The current open hearth assumes local air beside every uncovered face. Radiation, directional shielding, airflow-dependent coefficients and isolated air pockets require separate treatment.
+Use starting temperatures on both sides. Debit each piece and credit the layers with the same signed joules. Stage fuel, solids and rain until the atmosphere succeeds. The [balance check](../tests/README.md#surface-exposure-and-copper) sums fuel, solids, air and wall energy and cumulative net exterior loss including ventilation. Air can warm cooler metal. Covering it then reduces this incoming heat as well as introducing another conductive path. The current open hearth assumes local air beside every uncovered face. Airflow-dependent coefficients and isolated air pockets remain open.
+
+### Direct heating across a gap
+
+In the [hearth experiment](../games/clearing/README.md#shield-the-copper), the fire mouth represents a point radiating uniformly into the forward hemisphere. For each exposed patch, estimate the [visible solid angle](../src/README.md#physical-surface-exposure) using 8 × 8 samples and the other three physical boxes as opaque blockers. Cache this geometry on placement and restore. Thin rack arms have no thermal inventory, contact or occlusion. The ledge masks supported bottom faces. This local visibility model excludes timber, smoke and the wider room.
+
+At full intensity, a piece absorbs 9,000 W times its summed steradians divided by 2π times its assumed absorption (stone 0.90, copper 0.65). Reject placements exceeding the combined radiant budget. Unintercepted and unabsorbed power goes into the room. The atmospheric source gets 21,000 W minus pad delivery and total absorbed watts. Scale all by the same accepted burn intensity, including the final partial step. The [material transaction](../games/clearing/hearth.cpp) adds pad and radiation once alongside signed contact and air exchange.
+
+The shield can get hot, move and warm another piece through contact or air. Secondary radiation, multiple reflections and incandescence remain open. The visible fire has its own rendering model. The selected coefficients and source shape support a [controlled gameplay comparison](../tests/README.md#radiant-heating) and have no physical calibration.
 
 #### Moving material
 

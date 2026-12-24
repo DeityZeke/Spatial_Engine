@@ -22,6 +22,8 @@ struct Profiler {
         unsigned steps{}, advances{}, targetHz{}, queries{};
         size_t upload{}, placement{}, geometry{}, tracked{}, gpu{}, working{}, committed{}, links{};
         bool fixedCooling{};
+        bool direct{};
+        double absorbed[4]{};
         double exposure{}, plateToAir{}, plateFromStone{}, plateRate{};
         double conduction{}, fuel{}, burned{}, toAir{}, ventilation{};
     };
@@ -101,7 +103,8 @@ struct Profiler {
                "alloc_B,working_set_B,private_commit_B,air_setup_ms,flow_ms,rooms_ms,collect_ms,drift_ms,"
                "inlet_samples,cloud_visits,placement_B,contact_links,conducted_J,"
                "loaded_fuel_J,burned_J,solids_to_air_J,ventilation_loss_J,"
-               "fixed_cooling,copper_exposed_fraction,copper_to_air_W,stones_to_copper_W,copper_rate_C_s\n";
+               "fixed_cooling,copper_exposed_fraction,copper_to_air_W,stones_to_copper_W,copper_rate_C_s,"
+               "radiant_enabled,stone_a_rad_W,stone_b_rad_W,stone_c_rad_W,copper_rad_W\n";
         for (auto i = total - std::min(total, capacity); i < total; i++) {
             auto &s = history[i % capacity];
             out << i << ',' << s.mode << ',' << s.interval << ',' << s.steps << ',' << s.advances << ','
@@ -112,7 +115,11 @@ struct Profiler {
                 << s.air.collectMs << ',' << s.air.driftMs << ',' << s.air.samples << ',' << s.air.clouds
                 << ',' << s.placement << ',' << s.links << ',' << s.conduction << ',' << s.fuel << ','
                 << s.burned << ',' << s.toAir << ',' << s.ventilation << ',' << s.fixedCooling << ','
-                << s.exposure << ',' << s.plateToAir << ',' << s.plateFromStone << ',' << s.plateRate << '\n';
+                << s.exposure << ',' << s.plateToAir << ',' << s.plateFromStone << ',' << s.plateRate << ','
+                << s.direct;
+            for (double power : s.absorbed)
+                out << ',' << power;
+            out << '\n';
         }
         out.close();
         saved = bool(out);

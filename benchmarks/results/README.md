@@ -1,5 +1,7 @@
 # Experimental results
 
+The [grid](2026-12-23-radiant-grid.csv) and [mesh](2026-12-23-radiant-mesh.csv) sessions compare [direct, shielded and disabled radiation](../../tests/README.md#live-radiant-measurements). The final five fields give the toggle and instantaneous absorbed watts at each piece. They describe the state at sampling time. Do not add these powers to the existing energy totals.
+
 The [grid](2026-12-23-exposure-grid.csv) and [mesh](2026-12-23-exposure-mesh.csv) copper sessions cover [paused comparisons, placement changes and live advancement](../../tests/README.md#live-copper-measurements). The five new fields report the cooling mode, geometric fraction exposed, two signed powers and the instantaneous copper rate.
 
 The [timber comparison](../../tests/README.md#timber-publication-measurements) covers sawing through pickup in both Windows games. See grid [baseline](2026-12-23-wood-grid-before.csv) and [incremental](2026-12-23-wood-grid.csv), mesh [baseline](2026-12-23-wood-mesh-before.csv) and [incremental](2026-12-23-wood-mesh.csv). Both revisions were measured locally during the same milestone.

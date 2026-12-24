@@ -19,6 +19,35 @@ template <class Error, class Fn> void rejects(Fn fn) {
     }
     throw std::runtime_error("expected rejection");
 }
+void directionalExposure() {
+    SurfacePatch square{{{-1, -1, 0}, {1, 1, 0}}, 2, true};
+    Scene empty;
+    auto view = [&](double distance, const Scene &objects, unsigned n = 32) {
+        return visibleSolidAngle({0, 0, distance}, square, objects, n).value();
+    };
+    // Integral for a centred square of half-width one.
+    for (double z : {1., 2., 8.}) {
+        double exact = 4 * std::atan(1 / (z * std::sqrt(z * z + 2)));
+        CHECK(std::abs(view(z, empty, 64) / exact - 1) < .0001);
+    }
+    double full = view(2, empty);
+    CHECK(view(4, empty) < full && view(-2, empty) == 0);
+    square.positive = false;
+    CHECK(view(2, empty) == 0 && view(-2, empty) == full);
+    square.positive = true;
+    Scene masked;
+    Box half{{-1, -1, 1}, {0, 1, 1.25}};
+    masked.items.push_back({1, half, 0});
+    CHECK(std::abs(2 * view(2, masked) - full) < 1e-12);
+    masked.items.push_back({2, GridBox{{0, -1024, 1024}, {1024, 1024, 1280}}, 0});
+    CHECK(view(2, masked) == 0);
+    std::reverse(masked.items.begin(), masked.items.end());
+    CHECK(view(2, masked) == 0);
+    masked.items.clear();
+    masked.unavailable.push_back(half);
+    CHECK(!visibleSolidAngle({0, 0, 2}, square, masked, 8));
+    rejects<std::invalid_argument>([&] { view(2, empty, 0); });
+}
 void exposedFaces() {
     Box cube{{0, 0, 0}, {1, 1, 1}};
     auto bare = surfaceExposure(cube, {});
@@ -246,6 +275,7 @@ void parcelControls() {
     CHECK(cloud.amount == 1 && probes.back().received == 0);
 }
 int main() {
+    directionalExposure();
     exposedFaces();
     oxygenControls();
     parcelControls();

@@ -900,6 +900,7 @@ void hearthTest(Style style) {
     World w;
     w.stove.emplace();
     auto &h = *w.stove;
+    h.radiant = false;
     w.burning = true;
     auto f = build(style, w);
     CHECK(h.receiver() == -1 && w.draft(f.air).fire.watts == World::fullWatts);
@@ -957,6 +958,7 @@ void hearthTest(Style style) {
     CHECK(hot.top(1) == 3 && h.top(2) == 3 && h.piece(3).body.field().domain == Hearth::first + 3);
     auto saved = h.encode();
     auto restored = Hearth::decode(saved);
+    restored.radiant = false;
     LayeredAir bath{{69, 12, 0}, {6, 12, 0}, 12};
     double highJ;
     CHECK(restored.encode() == saved);
@@ -1106,6 +1108,7 @@ void cabinHeat(Style style) {
 }
 void sandwich() {
     Hearth bare;
+    bare.radiant = false;
     bare.move(0, 1);
     LayeredAir bath{{69, 12, 0}, {6, 12, 0}, 12};
     double high;
@@ -1143,8 +1146,8 @@ void timberTest(Style style) {
         pos += 4 + r.get();
     }
     pos += 12 * 4 + 8;
-    old[3] = 3;
-    old.erase(old.begin() + pos + 8, old.begin() + pos + 12);
+    old[3] = 4;
+    old.erase(old.begin() + pos + 12, old.begin() + pos + 16);
     auto seal = [](save::Bytes &b) {
         auto sum = records::checksum(records::View(b).subspan(8));
         for (int i = 0; i < 4; i++)
@@ -1152,6 +1155,12 @@ void timberTest(Style style) {
     };
     seal(old);
     auto legacy = w;
+    legacy.stove->radiant = false;
+    CHECK(World::loadCabin(old, eye, style).saveCabin() == legacy.saveCabin());
+    old[3] = 3;
+    old.erase(old.begin() + pos + 8, old.begin() + pos + 12);
+    seal(old);
+    w.stove->radiant = false; // Retain the pad-only timber energy baseline.
     legacy.fixedCooling = true;
     CHECK(World::loadCabin(old, eye, style).saveCabin() == legacy.saveCabin());
     old[3] = 2;
@@ -1317,6 +1326,7 @@ void plateTrial(Style style) {
     // Nathan's initial sandwich in slot 3. Let the remaining stone reach 60 C.
     World original;
     original.stove.emplace();
+    original.stove->radiant = false;
     original.refuel();
     auto &h = *original.stove;
     h.move(2, 1);
@@ -1351,6 +1361,7 @@ void plateTrial(Style style) {
     // A cooler cap on warm copper can save more air loss than it draws.
     World w;
     w.stove.emplace();
+    w.stove->radiant = false;
     w.refuel();
     w.apply(Action::window);
     w.apply(Action::door);
@@ -1395,7 +1406,73 @@ void plateTrial(Style style) {
     std::cout << "After 10 s bare " << bare.stove->temperature(3) << " C, covered " << plate.temperature(3)
               << " C\n";
 }
+void radiantTrial(Style style) {
+    World open;
+    open.stove.emplace();
+    open.apply(Action::fire);
+    auto &plate = *open.stove;
+    double full = plate.radiantWatts(3);
+    CHECK(full > 0 && plate.receiver() < 0);
+    World covered = open, control = open;
+    control.stove->radiant = false;
+    auto &h = *covered.stove;
+    h.move(0, 3);
+    CHECK(h.top(3) == 2 && h.bounds(2).lo.y > h.bounds(3).hi.y);
+    CHECK(h.surface(3).exposed == plate.surface(3).exposed && h.radiantWatts(3) == 0);
+    CHECK(h.radiantWatts(2) > full && plate.radiantWatts(3) == full);
+    // No contact on the receiver. Start all air and solids isothermal.
+    for (auto *w : {&open, &covered, &control}) {
+        auto &s = *w->stove;
+        auto q = s.copper(w->airState.room, w->boundary(), false, w->firePower());
+        CHECK(!q.contactWatts && !q.airWatts && q.radiantWatts == (w == &open ? full : 0));
+        auto f = build(style, *w);
+        w->tick(f.air);
+        CHECK(std::abs(w->copperRate - q.rate) < 1e-10);
+        CHECK(std::abs(w->contact.supplied - s.solidWatts() * w->step) < 1e-10);
+        CHECK(std::abs(w->airState.heated + w->contact.supplied - w->fullWatts * w->step) < 1e-10);
+        for (int i = 1; i < 600; ++i)
+            w->tick(f.air);
+    }
+    CHECK(plate.temperature(3) > h.temperature(3) && h.temperature(2) > h.temperature(3));
+    std::cout << "Radiant copper " << full << " W, shield " << h.radiantWatts(2) << " W, 10 s copper open "
+              << plate.temperature(3) << " C, shaded " << h.temperature(3) << " C, off "
+              << control.stove->temperature(3) << " C, shield " << h.temperature(2) << " C\n";
+    auto saved = covered.saveCabin();
+    auto copy = World::loadCabin(saved, {0, 1, -2}, style);
+    CHECK(copy.saveCabin() == saved && copy.stove->radiantWatts(3) == 0 && copy.stove->radiant);
+    auto f = build(style, covered);
+    copy.tick(f.air);
+    covered.tick(f.air);
+    CHECK(covered.saveCabin() == copy.saveCabin());
+    // Warm the same shield on the pad, then move it across the gap.
+    h.move(3, 1);
+    CHECK(h.radiantWatts(3) == full);
+    f = build(style, covered);
+    for (int i = 0; i < 1200; ++i)
+        covered.tick(f.air);
+    double energy = h.piece(2).inventory().energy;
+    h.move(1, 3);
+    CHECK(h.piece(2).inventory().energy == energy && !h.radiantWatts(3));
+    covered.starterJ = .25 * covered.step * covered.fullWatts;
+    f = build(style, covered);
+    covered.tick(f.air);
+    CHECK(!covered.burning &&
+          std::abs(covered.contact.supplied - h.solidWatts() * covered.step * .25) < 1e-8);
+    CHECK(h.exchange(2, covered.airState.room, covered.boundary(), false).airWatts > 0);
+    double warm = h.temperature(2);
+    covered.tick(f.air);
+    CHECK(!covered.contact.supplied && h.temperature(2) < warm && covered.contact.exported > 0);
+    // The same plate can be the shield. All stacks can use the raised support.
+    h.move(3, 0);
+    h.move(2, 3);
+    CHECK(h.radiantWatts(3) > full);
+    for (int i = 0; i < 3; ++i)
+        h.move(0, 3);
+    CHECK(Hearth::decode(h.encode()).encode() == h.encode());
+}
 int main() {
+    for (auto style : {Style::grid, Style::mesh})
+        radiantTrial(style);
     for (auto style : {Style::grid, Style::mesh})
         plateTrial(style);
     for (auto style : {Style::grid, Style::mesh})

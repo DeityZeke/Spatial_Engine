@@ -21,6 +21,17 @@ The log yields twelve splits. Each stays full size until consumed. The carried v
 
 To save while carrying, press **M** and **F5**. Use **M** and **F9** after a restart. The hand contents, bench, grate and partially burned pieces persist. Your walking position stays live. Cabin saves from before the timber milestone start with a fresh log. Saving upgrades the slot, which older builds cannot read. The walking view still saves boards only.
 
+## Shield the copper
+
+![Stone C intercepts the fire above the plate in the grid cabin](radiant-shield.png)
+
+1. Launch either game with Play.cmd. Press **M** and light the fire with **F**. Leave the plate on **3** and the centre pad empty. At full power, the radiant row shows about 110 W reaching copper. Check that **From stones** reads zero.
+2. Press **P** to freeze temperatures, then **1 → 4** to place Stone C on the raised rack. Its underside is about 17 cm above the copper. The plate still has 54.5% exposure to air, but direct radiation drops to zero. Stone C absorbs about 375 W. The rack puts it closer to the fire and the stone absorbs a larger fraction of incident heat.
+3. Resume with **P**. Watch both temperatures. The plate can still warm slowly as the cabin air heats up. Try **4 → 1** to uncover it or **4 → 3** to put the hot stone directly on it. Try moving copper to the rack as well.
+4. **I** toggles direct radiation in this view. The cabin receives any unused power. **F5** saves the setting and placement. **F9** restores them. HOT2 through HOT4 cabins and the Copper.cmd trial start with radiation off for comparison.
+
+All four pieces can use the rack. The fire acts as one compact source. The thin supports are decorative, and hot stones currently release stored heat through air and contact. See [matched trials and limitations](../../tests/README.md#radiant-heating).
+
 ## Stack the hearth
 
 ![A copper plate on Stone C above the centre heat pad](copper-open.png)
@@ -33,7 +44,7 @@ Press **M** in the clearing to look closely at the fireplace. This camera works 
 4. Watch the signed copper rate in °C/s. Put a cool stone on top of the plate with **1 → 2**. The temperature can still be climbing while the rate falls. **V** opens the window and **O** opens the door. Check how the draft changes oxygen, fuel use and air temperature.
 5. In **M**, **F5** saves the cabin and **F9** restores it. Each game uses its own `.hearth` file. The save includes fuel and ignition, solid state, boards, openings, room layers, wall temperature, smoke and pending emissions, weather switches and collected rain. The walking character, breathing and pause state stay live. Move clear of the saved construction before loading. Old piece-only saves still restore just the four solids.
 
-The [hearth](hearth.cpp) has three snap locations. Only a piece resting directly on the centre pad draws heat. It receives up to 6 kW of the 21 kW fire, scaled by the same oxygen response. The remaining power heats the cabin. The [contact solver](../../src/README.md#contact-between-material-owners) measures adjoining material faces each tick. The readout sums absolute power across those contacts. Two pieces can touch at equal temperatures and exchange zero watts.
+The [hearth](hearth.cpp) has three ledge locations and a raised rack. The piece resting directly on the centre pad draws up to 6 kW in addition to any radiation it absorbs. The room receives the remaining share of the 21 kW fire. Oxygen and fuel availability scale all three contributions together. The [contact solver](../../src/README.md#contact-between-material-owners) measures adjoining material faces each tick. The readout sums absolute power across those contacts. Two pieces can touch at equal temperatures and exchange zero watts.
 
 ### Compare copper cooling
 
@@ -45,7 +56,7 @@ Launch [Microvoxel Copper.cmd](../microvoxel/Copper.cmd) or [Traditional 3D Copp
 
 ![The plate between two stones with its edges still exposed](copper-covered.png)
 
-To reproduce this setup from a fresh clearing, enter **M**, add one portion with **U** and open the door and window with **O** and **V**. Move Stone C **1 → 2** and light the fire for 60 seconds. Move C onto the plate **2 → 3** and B onto the pad **1 → 2**. Heat for eight seconds. Extinguish the fire. Move B back **2 → 1**, then use **3 → 2** twice to put C on the pad and copper on C. Wait 40 seconds. Pause during moves to keep the timing close.
+To reproduce this setup from a fresh clearing, enter **M**, switch off radiation with **I**, add one portion with **U** and open the door and window with **O** and **V**. Move Stone C **1 → 2** and light the fire for 60 seconds. Move C onto the plate **2 → 3** and B onto the pad **1 → 2**. Heat for eight seconds. Extinguish the fire. Move B back **2 → 1**, then use **3 → 2** twice to put C on the pad and copper on C. Wait 40 seconds. Pause during moves to keep the timing close.
 
 An especially cold top stone can reverse the result. [The matched trials](../../tests/README.md#surface-exposure-and-copper) include both outcomes.
 
@@ -57,7 +68,7 @@ Each piece has a uniform temperature. Its uncovered faces exchange heat with the
 
 ![The stack returns stored heat after the last wood burns](after-fire.png)
 
-There is no artificial temperature cap or phase change. The centre pad, three stacks, constant heat transfer per exposed square metre and room boundaries are simplified. The supporting ledge covers the bottom of a stack. The hearth masonry has no separate thermal inventory. The image above shows the earlier fixed model. See [the measurements](../../tests/README.md#finite-fuel-and-cabin-heat).
+There is no artificial temperature cap or phase change. The centre pad, four stacks, constant heat transfer per exposed square metre and room boundaries are simplified. The supporting ledge covers the bottom of a stack. The hearth masonry has no separate thermal inventory. The image above shows the earlier fixed model. See [the measurements](../../tests/README.md#finite-fuel-and-cabin-heat).
 
 ## Build with the cabin boards
 

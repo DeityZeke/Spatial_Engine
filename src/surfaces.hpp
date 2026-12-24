@@ -21,4 +21,8 @@ struct BoxSurface {
 // Neighbour descriptions may overlap one another. Their union covers the
 // target once. Reject penetration into the target. No visibility or flow test.
 BoxSurface surfaceExposure(Box target, std::span<const Box> neighbours);
+// Midpoint estimate in steradians. Include intervening opaque geometry,
+// exclude the receiver itself. Unknown paths make the result incomplete.
+std::optional<double> visibleSolidAngle(Vec source, const SurfacePatch &receiver, const Scene &blockers,
+                                        unsigned samplesPerAxis);
 } // namespace spatial

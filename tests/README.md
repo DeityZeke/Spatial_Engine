@@ -18,6 +18,39 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 
 Keep raw numerical conservation tests separate from reconciliation fault tests. There is no global ledger or automatic repair in these experiments.
 
+## Radiant heating
+
+Run [foundation](foundation.cpp) without games, [clearing](clearing.cpp) for both geometry styles, then the two [Vulkan tours](../games/clearing/windows.cpp). These check parts of F-01, F-02, F-09, F-11, F-17, F-23, S-19 and S-24.
+
+- Compare a centred two-metre square at distances 1, 2 and 8 m to the analytical solid angle `4 atan(1 / (d sqrt(d² + 2)))`. At 64 × 64 samples, relative error stayed below 0.01% for those three cases. Reverse its normal. Cover half with a box and the rest with a grid box. Reverse blocker order and test missing evidence. This tolerance applies only to those unobstructed reference views.
+- Start three 12 °C cabins with an empty pad and identical fire. Keep copper alone on the right ledge. Give one cabin an empty rack, one Stone C on the rack from the start, and one an empty rack with direct radiation off. All start with zero conductive and convective copper power. Check the instantaneous rate against the next step and verify the combustion split. After 600 ticks at 60 Hz the following results matched in both games to the precision shown.
+
+| Case | Copper radiant W | Copper °C at 10 s |
+|---|---:|---:|
+| Direct | 109.509 | 12.2145 |
+| Shielded | 0 | 12.0086 |
+| Radiation disabled | 0 | 12.0088 |
+
+Stone C on the rack absorbed 374.938 W and reached 12.5454 °C. Air exchange explains the slight rise behind the shield. The [playable tour](../games/clearing/README.md#shield-the-copper) instead gives copper ten seconds in direct view before inserting the stone, so its screenshot shows a warmer plate.
+
+- Restore the shielded HOT5 state, verify the next step against uninterrupted play, preheat the shield on the pad, move it back without changing stored energy, exhaust the last quarter-step and check heat returned to air. Test copper on the rack and four pieces stacked there. HOT2–4 migrations disable direct radiation. The [sandwich controls](#two-sandwich-outcomes) retain their original inputs.
+- With the default radiant model, the two-charge cabin run tests a failed multi-owner update, oxygen limitation, restart and exhaustion. Grid and mesh reached 99.58 and 99.59 °C stone, 33.28 °C copper and about 614 W returned after burnout. Absolute ledger residuals were below 4 × 10⁻⁹ J. The contact and cut-wood baselines still isolate pad delivery.
+
+### Live radiant measurements
+
+Windows x64 Release, 2026-12-23, RTX 4070 Ti SUPER at 1920 × 1080. Launch Play.cmd, M, F, pause, 1 → 4 and F5. Restart, M, pause and F9. The first 760 pixel rows matched the saved view byte for byte in each host. Enable F3, resume, remove the shield, toggle I off and on, put the shield back and export with F4. Each trace has 306 frames. Means use only single-advance frames grouped by the final readings.
+
+| Host | State | Frames | Simulation ms | Draw and present ms |
+|---|---|---:|---:|---:|
+| [Grid](../benchmarks/results/2026-12-23-radiant-grid.csv) | Shield | 136 | 0.057 | 7.26 |
+| Grid | Direct | 80 | 0.055 | 7.29 |
+| Grid | Disabled | 77 | 0.063 | 7.48 |
+| [Mesh](../benchmarks/results/2026-12-23-radiant-mesh.csv) | Shield | 140 | 0.058 | 8.72 |
+| Mesh | Direct | 80 | 0.059 | 8.69 |
+| Mesh | Disabled | 77 | 0.066 | 8.70 |
+
+All four edits published 16 B each with zero static geometry uploads. Edit time including placement, visibility and scene refresh ranged from 0.066 to 0.111 ms. Disabling absorption retains the geometry cache. These short sequential runs include diagnostics and different room histories. They cannot isolate ray cost or establish performance at larger scales.
+
 ## Surface exposure and copper
 
 Run the standalone foundation and transfer tests, both clearing styles in `clearing_tests` and both [Vulkan tours](../games/clearing/windows.cpp). These cover subsets of F-01, F-03, F-09, F-11, S-19 and S-24.
@@ -25,7 +58,7 @@ Run the standalone foundation and transfer tests, both clearing styles in `clear
 - [Foundation](foundation.cpp) checks all six directions, a sealed cube, a one-pitch gap, edge and corner touches, partial coverage, duplicate and overlapping rectangles and invalid supports. Compare every cyclic ordering of the masks against an independent 8 × 8 face count. Clip at mid-height and sample exactly on horizontal boundaries.
 - [Transfer](transfer.cpp) checks unequal couplings including zero, heat entering a solid, identical inter-solid conductance and rejection of negative, unstable or incorrectly sized input without changing owners.
 - [Clearing](clearing.cpp) checks the 0.21484375 m² plate on a stone, covered and uncovered again. Compare the upper layer against the top plus half the edge area or just half the edges. Check held snapshots, readouts against the following tick, failed room advancement, continued runs and HOT2/3/4 recovery. Two stacked stones can still exchange heat after copper leaves. The separation check now isolates copper.
-- The previous two-charge burnout fixture now reaches about 98.62 °C stone and 28.91 °C copper in both games. Return after burnout is about 521 W. Both absolute energy residuals were below 2 × 10⁻⁸ J. The earlier [fixed measurements](#finite-fuel-and-cabin-heat) remain historical controls.
+- Before direct radiation the two-charge burnout fixture reached about 98.62 °C stone and 28.91 °C copper in both games. Return after burnout was about 521 W. Both absolute energy residuals were below 2 × 10⁻⁸ J. The earlier [fixed measurements](#finite-fuel-and-cabin-heat) remain historical controls.
 
 ### Two sandwich outcomes
 

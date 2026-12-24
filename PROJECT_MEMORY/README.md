@@ -2,6 +2,14 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-23 · Direct radiant heating and shielding
+
+- **Play.** In either fresh clearing press M, F, P, 1 → 4, then P. Watch Stone C absorb 374.94 W at full fire. Copper stays on 3. Its direct input falls from 109.51 W to zero while air exposure stays 54.5%. Try 4 → 1, then 3 → 4 to warm copper on the raised rack. I toggles radiation, Tab switches cooling. [Guide and image](../games/clearing/README.md#shield-the-copper).
+- **State.** [HOT5](../games/clearing/cabin_save.cpp) adds a radiation switch after the cooling mode. HOT2–4 load with radiation off. HOT1 still restores only solids. Copper.cmd switches radiation off to preserve the 108 s sandwich control. Legacy fuel and pad measurements predate the new default.
+- **Mechanism.** [Spatial query](../src/surfaces.hpp) estimates oriented solid angle against scene blockers. The [hearth](../games/clearing/hearth.cpp) caches 8 × 8 visibility per patch at placement or restore. Up to 9 kW forward and 6 kW pad come from one 21 kW budget. Room gets the remainder. Only the four pieces screen this point source. Thin rails are ideal supports. Absorptivity and air coefficients are game assumptions. No secondary radiation yet.
+- **Evidence.** [Matched trials, restart and profiles](../tests/README.md#radiant-heating) passed with both hosts. Two tours and live Play.cmd checks including F5, process restart, F9, stacked rack, copper on rack and extinguishing the fire. Standalone 9/9, CPU 10/10, Vulkan 10/10. Master v0.3 unchanged.
+- **Next candidate.** [Reciprocal radiation](../docs/research/README.md#future-playable-experiments) between hot surfaces after burnout. Isolate it from air warming with a matched control. Preserve the earlier source budget and cold-cap and warm-cap behaviours. General enclosures, timber construction and tree felling remain open.
+
 ## 2026-12-23 · Surface exposure and copper
 
 - **Play.** [Copper.cmd in either game](../games/clearing/README.md#compare-copper-cooling) runs ordinary controls through 108 simulated seconds, then pauses. Use 1 → 2, Tab, 2 → 1 and P. Separate CopperTrial save subfolder. In any M view Tab toggles the fixed comparison. HOT4 saves the mode. HOT2/3 resume in fixed mode. Old HOT1 still restores pieces only.

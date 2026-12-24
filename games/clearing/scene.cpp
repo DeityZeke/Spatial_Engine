@@ -377,6 +377,12 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
     solid({-.94, .07, 3.65}, {.94, .25, 4.86}, rock, hearth, true);
     if (w.stove) {
         solid({-.9375, .07, 3.4375}, {.9375, .25, 3.65}, 0x08575049, hearth, true);
+        // Two narrow iron arms leave a gap between shelf and lower stacks.
+        solid({.21875, .40625, 3.90625}, {.65625, .4375, 3.9375}, 0x493c36, hearth);
+        solid({.59375, .25, 3.90625}, {.65625, .40625, 3.9375}, 0x493c36, hearth);
+        for (double x : {.21875, .4375}) {
+            solid({x, .4140625, 3.59375}, {x + .03125, .4375, 3.90625}, 0x66534a, hearth);
+        }
     }
     // Recessed mortar keeps firelight from leaking through the courses.
     for (double x : {-.86, .56})

@@ -45,6 +45,39 @@ void subtract(SurfacePatch patch, Box cut, std::vector<SurfacePatch> &out) {
     }
 }
 } // namespace
+std::optional<double> visibleSolidAngle(Vec source, const SurfacePatch &p, const Scene &blockers,
+                                        unsigned n) {
+    auto [lo, hi] = p.bounds;
+    int a = p.axis;
+    if (a < 0 || a > 2)
+        throw std::invalid_argument("invalid patch axis");
+    int u = (a + 1) % 3, v = (a + 2) % 3;
+    if (!n || n > 1024 || !std::isfinite(length(source)) || !std::isfinite(length(lo)) ||
+        !std::isfinite(length(hi)) || lo[a] != hi[a] || !(lo[u] < hi[u] && lo[v] < hi[v]) ||
+        !std::isfinite(p.area()) || p.area() <= 0)
+        throw std::invalid_argument("invalid projection");
+    double height = (source[a] - lo[a]) * (p.positive ? 1 : -1);
+    if (height <= 0)
+        return 0;
+    double sum = 0;
+    for (unsigned i = 0; i < n; ++i)
+        for (unsigned j = 0; j < n; ++j) {
+            Vec point = lo;
+            set(point, u, std::lerp(lo[u], hi[u], (i + .5) / n));
+            set(point, v, std::lerp(lo[v], hi[v], (j + .5) / n));
+            auto ray = point - source;
+            double r = length(ray);
+            auto hit = blockers.first(source, ray, r);
+            if (!hit.complete)
+                return {};
+            if (!hit.closestKnown)
+                sum += (height / r) / r / r;
+        }
+    double angle = sum * (p.area() / (n * n));
+    if (!std::isfinite(angle))
+        throw std::invalid_argument("projection out of range");
+    return angle;
+}
 double SurfacePatch::area() const {
     Vec d = bounds.hi - bounds.lo;
     return d[(axis + 1) % 3] * d[(axis + 2) % 3];

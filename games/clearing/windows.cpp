@@ -31,7 +31,7 @@ struct Game {
         world.contact = {};
         world.copperRate = 0;
         world.contact.links = 4;
-        for (int s = 0; s < 3; ++s)
+        for (int s = 0; s <= Hearth::shelf; ++s)
             if (world.stove->top(s) >= 0)
                 --world.contact.links;
     }
@@ -174,7 +174,9 @@ struct Game {
                 if (load) {
                     auto bytes = save::read(file);
                     if (bytes.size() >= 4 && bytes[3] == 1) {
-                        publish(world.workshop, Hearth::decode(bytes));
+                        auto legacy = Hearth::decode(bytes);
+                        legacy.radiant = world.stove->radiant;
+                        publish(world.workshop, std::move(legacy));
                         notice = "Legacy save   /   Pieces restored";
                     } else {
                         auto next = World::loadCabin(bytes, player.eye, style);
@@ -336,7 +338,11 @@ struct Game {
                     world.fixedCooling = !world.fixedCooling;
                     return;
                 }
-                if (k >= '1' && k <= '3') {
+                if (k == 'I') {
+                    world.stove->radiant = !world.stove->radiant;
+                    return;
+                }
+                if (k >= '1' && k <= '4') {
                     stack(k - '1');
                     return;
                 }
@@ -1089,6 +1095,9 @@ struct Display {
                       reading.rate);
         caption(14, 46, line, white);
         const char *names[]{"Stone A", "Stone B", "Stone C", "Copper"};
+        int shelf = stove.top(Hearth::shelf);
+        std::snprintf(line, sizeof(line), "4   Rack   /   %s", shelf < 0 ? "Empty" : names[shelf]);
+        caption(806, 230, line, g.lifting == Hearth::shelf ? gold : mint);
         int contacts = int(g.world.contact.links);
         for (int s = 0; s < 3; ++s) {
             int i = stove.top(s);
@@ -1106,10 +1115,15 @@ struct Display {
                       "Copper   %.1f%% exposed    |    From stones  %+.1f W    To air  %+.1f W",
                       100 * reading.fraction, reading.contactWatts, reading.airWatts);
         caption(14, 110, line, white);
+        double fire = w.firePower();
+        std::snprintf(line, sizeof(line), "I   Radiant %s   |   A %.1f    B %.1f    C %.1f    Copper %.1f W",
+                      stove.radiant ? "on" : "off", fire * stove.radiantWatts(0),
+                      fire * stove.radiantWatts(1), fire * stove.radiantWatts(2), reading.radiantWatts);
+        caption(14, 142, line, gold);
         caption(688, 110,
                 w.fixedCooling ? "Tab   Cooling   /   Fixed 14 W/K" : "Tab   Cooling   /   Exposed area",
                 gold, 322);
-        std::snprintf(line, sizeof(line), "WOOD    %.1f g     |    Rack   %u x 75 g",
+        std::snprintf(line, sizeof(line), "WOOD    %.1f g     |    Spare   %u x 75 g",
                       w.fuelJ() * 1000 / World::yieldJPerKg, w.rack);
         caption(688, 14, line, gold, 322);
         std::snprintf(line, sizeof(line), "%.1f s at full power     U   Add wood",
@@ -1127,7 +1141,7 @@ struct Display {
                 caption(688, 174, "M   Walk to fireplace to load", white, 322);
         }
         if (g.lifting >= 0)
-            std::snprintf(line, sizeof(line), "%s selected    /    1 - 3   Place on stack      %d   Cancel",
+            std::snprintf(line, sizeof(line), "%s selected    /    1 - 4   Place on stack      %d   Cancel",
                           names[stove.top(g.lifting)], g.lifting + 1);
         else if (g.copperTrial && g.paused)
             std::snprintf(line, sizeof(line), "Copper trial   /   %s    Tab   Compare cooling    P   Resume",
@@ -1135,13 +1149,18 @@ struct Display {
                                   stove.bounds(3).hi.y == stove.bounds(1).lo.y
                               ? "2 then 1   Uncover copper"
                           : stove.top(1) == 3 && stove.top(0) == 1 ? "1 then 2   Cover copper"
-                                                                   : "1 - 3   Move pieces");
+                                                                   : "1 - 4   Move pieces");
         else
-            std::snprintf(line, sizeof(line), "1 - 3   Pick top piece    /    %s",
-                          !w.fuelJ()             ? (w.rack ? "U   Add wood, then F to relight"
-                                                           : "M   Get wood at the bench left of the path")
+            std::snprintf(line, sizeof(line), "1 - 4   Pick top piece    /    %s",
+                          !w.fuelJ()   ? (w.rack ? "U   Add wood, then F to relight"
+                                                 : "M   Get wood at the bench left of the path")
+                          : !w.burning ? "F   Light fire    /    2   Hot pad    4   Raised rack"
+                          : stove.radiant && stove.top(2) == Hearth::plate && shelf < 0 && stove.top(0) >= 0
+                              ? "1 then 4   Shield copper across the gap"
+                          : stove.radiant && shelf >= 0 && stove.top(2) == Hearth::plate &&
+                                  stove.bounds(shelf).lo.y == .4375
+                              ? "4 then 1   Clear the gap above copper"
                           : stove.receiver() < 0 ? "Place a piece on 2 to draw heat from the fire"
-                          : !g.world.burning     ? "F   Light the fire to heat the centre stack"
                           : stove.top(1) == stove.receiver()
                               ? "Stack another piece on 2 to conduct heat"
                               : "Move the top piece away and watch its temperature");
@@ -1681,6 +1700,7 @@ void benchmarkGrid(Game &g, Display &display, Vulkan &renderer) {
 // assigned by the trial. Leave the last placement for the player.
 template <class Input> void prepareCopper(Input key) {
     key('M');
+    key('I'); // Preserve the contact and convection control.
     key('U');
     key('O');
     key('V');
@@ -1767,6 +1787,23 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     g.world = initial;
     g.player = {};
     g.until = 0;
+    g.dirty = true;
+    key('M');
+    key('F', 600);
+    auto &screenTrial = *g.world.stove;
+    check(screenTrial.temperature(3) > 12 && screenTrial.radiantWatts(3) > 0, "no radiant heating");
+    view("radiant-open");
+    key('1');
+    key('4', 600);
+    view("radiant-shield");
+    std::cout << "radiant-plate " << screenTrial.radiantWatts(3) << " W, shield "
+              << screenTrial.temperature(2) << " C" << std::endl;
+    check(screenTrial.radiantWatts(3) == 0 && screenTrial.temperature(2) > 12, "rack failed to shield plate");
+    key('4');
+    key('1');
+    check(screenTrial.radiantWatts(3) > 0, "shield persisted");
+    key('M');
+    g.world = initial;
     g.dirty = true;
     prepareCopper(key);
     const auto &trial = *g.world.stove;
@@ -2312,6 +2349,9 @@ int play(Style style, int argc, char **argv) {
                     sample.plateToAir = q.airWatts;
                     sample.plateFromStone = q.contactWatts;
                     sample.plateRate = q.rate;
+                    sample.direct = w.stove->radiant;
+                    for (int i = 0; i < 4; ++i)
+                        sample.absorbed[i] = w.stove->radiantWatts(i) * w.firePower();
                 }
                 if (g.array) {
                     sample.tracked = g.array->samples.capacity() * sizeof(float);

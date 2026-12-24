@@ -91,7 +91,7 @@ Hit traceConstruction(vec3 o,vec3 d,Hit h,bool shadow){
             if(shadow)return h;
         }
     }
-    vec3 lo=(vec3(-.7,.24,-1.51)-o)*inv,hi=(vec3(4.5,2.2,3.82)-o)*inv;
+    vec3 lo=(vec3(-.7,.24,-1.51)-o)*inv,hi=(vec3(4.5,2.2,3.91)-o)*inv;
     if(bottom(max(lo,hi))<max(.0001,top(min(lo,hi)))||top(min(lo,hi))>=h.t)return h;
     for(int i=0;i<8;++i){
         vec4 p=placed[i];
@@ -542,7 +542,8 @@ void main(){
             }
         }
         if(mat==13u||mat==14u){
-            vec2 tile=abs(vec2(p.x-.5*round(p.x*2.),p.z-3.65625));
+            vec2 centre=p.y>.40625?vec2(.34375,3.75):vec2(.5*round(p.x*2.),3.65625);
+            vec2 tile=abs(p.xz-centre);
             float edge=max(tile.x,tile.y);
             float fleck=hash(floor(texel*128.));
             if(mat==13u)base*=.72+.26*grain+.22*fleck;
