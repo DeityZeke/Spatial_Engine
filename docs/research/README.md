@@ -4,7 +4,7 @@ These are unverified hypotheses. The [principles](../Foundational_Principles.md)
 
 ## Microvoxel Field Lab v0.13
 
-Nathan supplied [the standalone HTML prototype](Microvoxel_Field_Lab_v0.13.html) on 2026-12-23. The file on disk is v0.13, 53,065,151 bytes, SHA-256 `4E1AF552E1613B77938D219CAC52D009DE3765E9E6C27BFFA1737FF000614161`. Keep this research fixture independent of builds, games and saves. No JavaScript or asset was incorporated into the runtime. Check provenance and redistribution terms before republishing or adapting the file.
+Nathan supplied [the standalone HTML prototype](Microvoxel_Field_Lab_v0.13.html) on 2026-12-23. The file on disk is v0.13, 53,065,151 bytes, SHA-256 `4E1AF552E1613B77938D219CAC52D009DE3765E9E6C27BFFA1737FF000614161`. The optional [inspection scene](../../games/clearing/README.md#asset-inspection) reads the embedded MVX1 wall as data. No HTML script runs in either game. The optional [independent check](../../tests/README.md#independent-surface-check) runs the archived WebGL implementation separately. Keep ordinary play, builds and saves independent of the fixture. Check provenance and redistribution terms before republishing or adapting the file.
 
 ### Castle wall baseline
 

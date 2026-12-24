@@ -1,5 +1,41 @@
 # Acceptance tests
 
+## Native asset inspection
+
+Run `cmake --build build --target asset_check` in the configured Windows release tree. The [runner](../benchmarks/asset_check.cmake) opens both clients with `--asset-check`, forces direct presentation and compares eight lit captures and two diagnostic captures byte for byte. Both clients use the same [native tracer](../games/clearing/inspection.comp). This controls for integration differences. The independent geometric comparison follows below.
+
+The [reader](../games/clearing/inspection.cpp) accepts the pinned stove and archived wall export layouts. Validate pitch, shape library, orientation IDs, bounds, chunk keys, raw or run lengths, material references and counts before publishing. The optional scene alone reads both fixtures at launch. Keep the HTML archive and the stove in their original repository locations. Repeat the [CPU checks](#detailed-asset-checks) for layered and cache comparisons.
+
+### R2 measurements
+
+On the RTX 4070 Ti SUPER, Windows x64 release, 1920 × 1080, single sample, shadows enabled, the [grid](../benchmarks/results/2026-12-23-r2-grid.csv) and [mesh](../benchmarks/results/2026-12-23-r2-mesh.csv) clients matched on all ten images. Fixed cameras, no HUD, 10 warmups and 60 measured draws per view. Time placement publication once before warmup. Each measured draw includes the empty HUD scan and waits for its own submission. Captures are separate. The two clients prepared all models in 48.28 and 48.43 ms including file reads, decoding, synthetic generation and packing, excluding device creation and GPU upload.
+
+| View | Grid compute p50 / p95 ms | Mesh compute p50 / p95 ms | Placement bytes |
+|---|---:|---:|---:|
+| Stove | 0.53 / 0.53 | 0.53 / 0.53 | 32 |
+| Wall | 0.53 / 0.54 | 0.53 / 0.54 | 32 |
+| Sloped hood and trim | 1.88 / 1.90 | 1.66 / 1.90 | 32 |
+| Gallery | 0.30 / 0.41 | 0.40 / 0.43 | 16 |
+| Rounded samples | 0.55 / 0.59 | 0.58 / 0.60 | 16 |
+| One pair | 0.47 / 0.50 | 0.49 / 0.52 | 32 |
+| Four pairs | 1.05 / 1.13 | 1.06 / 1.15 | 128 |
+| Twelve pairs | 2.93 / 3.04 | 3.04 / 3.16 | 384 |
+
+The last three use one camera. Interactive **R** reframes each arrangement. Every case keeps all three volumes and the plane library in a shared 28,850,608 byte buffer, including when the gallery is hidden. Total explicit Vulkan allocations stay at 54,581,024 bytes including reserved placement storage. Placement traffic counts actual writes. No scene readback during timing. FIFO total p50 was 6.87–6.96 ms. Frame costs include a linear pass over placements per ray. These are static display tests with no concurrent physics or edits. No conclusion about full villages, actual residency or competing geometry methods follows.
+
+### Independent surface check
+
+The existing [renderer replay](#renderer-foundation) still matched all six image and village state pairs. Both ordinary tours passed. Repeated `village_bench 1000` and `village_bench 1000 vessels` matched the [R1 baseline](../benchmarks/results/README.md#renderer-foundation) on all 396 village rows and 48 vessel rows for populations, steps, search work and collection. Timing and process memory were excluded from equality checks.
+
+After `asset_check`, run `powershell.exe -NoProfile -File benchmarks/Compare-FieldLab.ps1` from the repository root. This optional Windows check requires Edge with WebGL. The [script](../benchmarks/Compare-FieldLab.ps1) checks the archive hash and opens temporary local copies in an isolated profile in the build directory. It supplies the original stove and an independently encoded 360-cell gallery to Field Lab's LOD 0 mesh builder. Compare normal colours over magenta clear at 58° vertical field of view with the ground removed, matching cameras, antialiasing off. The stove comparison accounts for the 5-cell difference between the native pivot and the surface viewer's auto-centred depth.
+
+| Object | Native pixels | Field Lab pixels | In both | Coverage differences | Differences beyond adjacent pixels | Normal differences on shared pixels |
+|---|---:|---:|---:|---:|---:|---:|
+| Stove | 184,911 | 184,915 | 184,911 | 4 | 0 | 46 |
+| Gallery | 241,813 | 241,827 | 241,759 | 122 | 0 | 55 |
+
+The check counts normal differences above one byte level on any channel. Its local regression thresholds require at least 100,000 common pixels, coverage differences at most 0.2% of overlap, none outside the immediate native edge neighbourhood, and normal differences at most 0.5% of overlap. Different rasterization and ray boundary conventions can change individual edge pixels. Two projections cannot verify every hidden interface or prove watertightness. Repeat with [live views](../games/clearing/README.md#asset-inspection), especially trim and chunk seams under moving light.
+
 ## Renderer foundation
 
 From the repository root with a configured release preview build, run `cmake --build build --target renderer_check` on a Windows desktop. It opens four windows in sequence. [The runner](../benchmarks/renderer_check.cmake) pairs the retained CPU bitmap and direct FIFO paths in both games, checks trace lengths, and compares PPM and VIL1 files byte for byte beside the executables. The [workload](../games/clearing/windows.cpp) advances one tick per draw with 20 resident houses, four initial fires, muted output, no live sleep and the HUD on. Sweep the street, enter the range, then open the tank over a vessel. Toggle the window or stream blocker at measured frames 40 and 80. Each view has 20 warmups, 120 timed frames and one separate HUD-free capture. Compare the composed scene before OS scaling, plus the saved state after the same inputs. This checks six endpoints, not every event, HUD pixel or display scanout.

@@ -8,6 +8,8 @@
 
 ## Build and play
 
+Inspect the [cast iron stove and castle wall](games/clearing/README.md#asset-inspection) in [Microvoxel](games/microvoxel/Assets.cmd) or [Traditional 3D](games/traditional_3d/Assets.cmd). Press **5** for the stove trim, **C** to reveal shaped cells, **3** for all 360 shape and rotation combinations, or **7** for rounded edges.
+
 Both games now try [direct Vulkan presentation](games/clearing/README.md#live-profiler) at 1920 × 1080. **F3** shows GPU and synchronization times, **F4** exports a trace and **F12** captures a frame. See [renderer checks](tests/README.md#renderer-foundation) for the comparison path and castle-wall benchmark.
 
 Walk through the [twenty-house village](games/clearing/README.md#walk-the-village) in [Microvoxel](games/microvoxel/Village.cmd) or [Traditional 3D](games/traditional_3d/Village.cmd). Start a second cooking experiment next door and check the first one when you return. Press **F3** for live profiling.

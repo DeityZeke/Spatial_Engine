@@ -1,0 +1,195 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "pixel.glsl"
+layout(local_size_x=8,local_size_y=8) in;
+layout(std430,binding=1) readonly buffer Volumes { uint data[]; };
+layout(std430,binding=3) readonly buffer Placements { vec4 poses[]; };
+layout(push_constant) uniform Camera {
+    vec3 eye; float angle;
+    vec3 forward; float mode;
+    float count, shadows;
+};
+
+float largest(vec3 a){return max(a.x,max(a.y,a.z));}
+float smallest(vec3 a){return min(a.x,min(a.y,a.z));}
+vec3 rgb(uint c){return vec3((c>>16)&255u,(c>>8)&255u,c&255u)/255.;}
+ivec3 triple(uint k){return ivec3(data[k],data[k+1],data[k+2]);}
+uint lookup(ivec3 i,ivec3 dims,uint palette){
+    ivec3 k=i>>4;
+    uint base=data[palette+256+uint(k.x+dims.x*(k.y+dims.y*k.z))];
+    ivec3 j=i&15;
+    return base==0 ? 0 : data[base+uint(j.x+16*j.y+256*j.z)];
+}
+// Clip the ray segment inside this cell against the template half spaces.
+// An occupied neighbour may leave any portion of a boundary exposed.
+bool clipCell(uint v,vec3 atEntry,vec3 d,inout float t,float end,inout vec3 n){
+    uint shape=(v>>12)&255u;
+    uint block=data[24+shape*24+(v>>20)];
+    uint planes=data[block++];
+    float entry=0., exitT=end-t;
+    for(uint j=0;j<planes;j++,block+=4){
+        vec3 axis=uintBitsToFloat(uvec3(data[block],data[block+1],data[block+2]));
+        float gap=uintBitsToFloat(data[block+3])-dot(axis,atEntry);
+        float rate=dot(axis,d);
+        if(abs(rate)<1e-7){
+            if(gap<0.)return false;
+        }else if(rate>0.)exitT=min(exitT,gap/rate);
+        else if(gap/rate>entry){entry=gap/rate;n=axis;}
+        if(exitT<=entry)return false;
+    }
+    t+=entry;
+    return true;
+}
+struct Hit {float t;vec3 normal;vec3 albedo;float ao;};
+vec3 face(vec3 times,float t){
+    return times.x==t?vec3(1,0,0):times.y==t?vec3(0,1,0):vec3(0,0,1);
+}
+float occlusion(ivec3 i,ivec3 dims,uint palette){
+    if(any(lessThan(i,ivec3(0)))||any(greaterThanEqual(i,dims*16)))return 0.;
+    uint v=lookup(i,dims,palette);
+    return v==0?0.:((v>>12)&255u)==0?1.:.5;
+}
+bool volume(vec3 origin,vec3 d,vec4 pose,bool shadow,inout Hit hit){
+    uint id=uint(pose.w)*8, palette=data[id+7];
+    ivec3 dims=triple(id+4);
+    float scale=float(data[id+3]);
+    vec3 o=(origin-pose.xyz)*scale-vec3(triple(id));
+    vec3 inv=1./d;
+    vec3 edge=vec3(dims*16);
+    vec3 a=-o*inv,b=(edge-o)*inv;
+    vec3 nearT=min(a,b);
+    float t=max(0.,largest(nearT)), limit=min(hit.t*scale,smallest(max(a,b)));
+    if(limit<=t)return false;
+    vec3 normal=-sign(d)*face(nearT,largest(nearT));
+    ivec3 cell=clamp(ivec3(floor(o+d*t)),ivec3(0),dims*16-1);
+    ivec3 stepDir=ivec3(sign(d)), positive=max(stepDir,ivec3(0));
+    // Each step advances at least one cell. Recompute from integer planes
+    // to avoid accumulated drift at coincident edges and chunk seams.
+    int budget=16*(dims.x+dims.y+dims.z)+3;
+    for(int iter=0;iter<budget && t<limit;iter++){
+        vec3 times=(vec3(cell+positive)-o)*inv;
+        float next=smallest(times);
+        uint value=lookup(cell,dims,palette);
+        if(value!=0 && next>t){
+            vec3 n=normal;
+            float entry=t;
+            bool shaped=((value>>12)&255u)!=0u;
+            if(!shaped||clipCell(value,o+t*d-vec3(cell)-.5,d,entry,min(next,limit),n)){
+                if(shadow)return true;
+                vec3 p=o+entry*d;
+                hit.t=entry/scale;
+                hit.normal=n;
+                hit.albedo=rgb(data[palette+(value&4095u)]);
+                hit.ao=1.;
+                vec3 local=p-vec3(cell);
+                if(!shaped){
+                    ivec3 adj=cell+ivec3(n);
+                    for(int i=0;i<3;i++){
+                        if(n[i]!=0.)continue;
+                        ivec3 axis=ivec3(0);
+                        axis[i]=local[i]<.5?-1:1;
+                        hit.ao-=.26*occlusion(adj+axis,dims,palette)*abs(2.*local[i]-1.);
+                    }
+                }
+                if(mode==1.){
+                    vec3 q=abs(fract(p/16.+.5)-.5)*16.;
+                    q+=step(vec3(.9999),abs(n))*16.;
+                    if(smallest(q)<.12)hit.albedo=vec3(.1,.95,.86);
+                    else if(shaped)hit.albedo=vec3(1.,.47,.12);
+                    else hit.albedo=mix(hit.albedo,vec3(.34),.48);
+                }
+                return true;
+            }
+        }
+        vec3 axis=face(times,next);
+        cell+=ivec3(axis)*stepDir;
+        if(any(lessThan(cell,ivec3(0)))||any(greaterThanEqual(cell,dims*16)))break;
+        normal=-axis*sign(d);
+        t=next;
+    }
+    return false;
+}
+vec3 safeDirection(vec3 d){
+    return mix(d,vec3(1e-7),lessThan(abs(d),vec3(1e-7)));
+}
+bool scene(vec3 p,vec3 d,bool shadow,inout Hit h){
+    bool found=false;
+    for(int i=0;i<int(count);i++){
+        if(volume(p,d,poses[i],shadow,h)){
+            if(shadow)return true;
+            found=true;
+        }
+    }
+    return found;
+}
+float hash(vec2 p){
+    vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
+    q+=dot(q,q.yzx+33.33);
+    return fract((q.x+q.y)*q.z);
+}
+vec3 sky(vec3 d,vec3 sun){
+    vec3 c=mix(vec3(.92,.87,.73),vec3(.20,.53,.78),smoothstep(-.12,.65,d.y));
+    float a=atan(d.z,d.x);
+    for(int i=0;i<3;i++){
+        float s=a*float(i+2)+float(i*31);
+        float horizon=.084-.039*i+.035*sin(3*s)+.022*cos(s*7)+.006*sin(33*s)+.002*sin(75*s);
+        if(i==2){
+            float tree=a*126.;
+            float height=.013+.028*hash(vec2(floor(tree),9));
+            horizon+=height*(1.-abs(fract(tree)-.5)*2.);
+        }
+        c=mix(c,vec3(.67,.74,.74)-float(i)*vec3(.16,.124,.151),
+              1.-smoothstep(horizon-.002,horizon+.002,d.y));
+    }
+    return c+vec3(1,.8,.52)*pow(max(dot(d,sun),0.),64.)*.48;
+}
+vec3 paving(vec2 p,float t){
+    vec2 grid=p*vec2(1.6,2.4);
+    grid.x+=.5*mod(floor(grid.y),2.);
+    vec2 q=abs(fract(grid)-.5);
+    float seam=smoothstep(.478,.496,max(q.x,q.y));
+    float v=.96+.1*hash(floor(grid))-.23*seam;
+    v=mix(v,1.,smoothstep(6.,15.,t));
+    v+=.04*(hash(floor(p*64.))-.5)*(1.-smoothstep(2.,6.,t));
+    vec3 grass=mix(vec3(.31,.445,.215),vec3(.58,.64,.33),
+                   .5+.15*sin(p.x*.72)+.18*sin(p.y*2.8+p.x*.44)+.08*sin(p.y*4.));
+    float lawn=smoothstep(12.,12.05,max(abs(p.x+2.5),abs(p.y+3.)));
+    return mix(vec3(.54,.515,.455)*v,grass,lawn);
+}
+void main(){
+    uvec2 xy=gl_GlobalInvocationID.xy;
+    vec2 uv=(vec2(xy)+.5-vec2(960,540))/974.1858; // vertical FOV 58 degrees
+    vec3 right=normalize(cross(forward,vec3(0,1,0)));
+    vec3 d=safeDirection(normalize(forward+right*uv.x-cross(right,forward)*uv.y));
+    vec3 sun=safeDirection(normalize(vec3(cos(angle),.88,sin(angle))));
+    Hit h=Hit(d.y<0.?-eye.y/d.y:10000.,vec3(0,1,0),vec3(0),1.);
+    bool object=scene(eye,d,false,h);
+    vec3 c;
+    if(mode==4.)c=object?h.normal*.5+.5:vec3(1.,0.,1.);
+    else if(!object && poses[0].w==2.)
+        c=mix(vec3(.048,.088,.105),vec3(.17,.24,.26),smoothstep(0.,.95,1.-length(uv)));
+    else if(!object && d.y>=0.) c=sky(d,sun);
+    else{
+        vec3 p=eye+h.t*d;
+        if(!object){
+            h.albedo=paving(p.xz,h.t);
+            for(int i=0;i<int(count);i++){
+                vec4 pose=poses[i];
+                vec2 halfSize=pose.w==0.?vec2(.8,.32):pose.w==1.?vec2(1.,.28):vec2(0);
+                if(pose.w<2.)h.ao*=.63+.37*smoothstep(0.,.32,length(max(abs(p.xz-pose.xz)-halfSize,0.)));
+            }
+        }
+        vec3 n=h.normal;
+        float diffuse=max(0.,dot(n,sun));
+        Hit blocker=Hit(50.,vec3(0),vec3(0),1.);
+        if(shadows>.5&&diffuse>0.&&scene(p+n*.000025,sun,true,blocker))diffuse=0.;
+        float spec=pow(max(dot(reflect(-sun,n),-d),0.),42.);
+        vec3 bounce=mix(vec3(.57,.50,.43),vec3(.83,.91,1.),n.y*.5+.5);
+        c=h.albedo*(bounce*.87*h.ao+vec3(.67,.58,.455)*diffuse);
+        c+=vec3(.13,.115,.09)*spec*diffuse;
+        if(object && mode==2.)c=n*.5+.5;
+        if(object && mode==3.)c=h.albedo;
+        c=mix(c,sky(d,sun),smoothstep(9.,46.,h.t));
+    }
+    outputPixel(xy.y*1920+xy.x,c);
+}

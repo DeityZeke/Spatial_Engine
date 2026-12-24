@@ -57,7 +57,9 @@ class Vulkan {
 
   public:
     static constexpr int width = 1920, height = 1080;
-    explicit Vulkan(const char *shader, void *window = nullptr);
+    // An optional immutable storage buffer replaces the writable scene hierarchy
+    // at binding 1 for a separate compute shader.
+    explicit Vulkan(const char *shader, void *window = nullptr, std::span<const uint32_t> storage = {});
     ~Vulkan();
     bool direct() const;
     // Retire the previous submission before modifying any shared input.

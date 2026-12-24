@@ -6,6 +6,30 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Asset inspection
+
+Launch [Microvoxel Assets.cmd](../microvoxel/Assets.cmd) or [Traditional 3D Assets.cmd](../traditional_3d/Assets.cmd). Both run the same Vulkan inspection scene. The [stove](../../examples/Cast_iron_stove.mvx) and [castle wall](../../docs/research/README.md#castle-wall-baseline) retain their 7.8125 mm pitch. The wall spans 2 m and the stove spans 1.6875 m. The camera can pass through the models. Use **Home** to reset.
+
+![Native stove and castle wall viewed from the courtyard](assets.png)
+
+| Keys | What to inspect |
+|---|---|
+| 1 / 2 / 4 | Stove, wall or both from above |
+| 5 / 6 | Brass trim and sloped hood, or the rear and flue |
+| 3 / 7 | Labelled shape gallery or enlarged view of rounded edges and corners |
+| WASD, Q / E, Shift | Walk, lower or raise the camera, hold Shift for fine movement |
+| Drag or arrow keys | Look around |
+| C | Cycle lighting, chunk borders with highlighted shapes, normals and palette |
+| J / K, L | Turn the sun, toggle directional shadows |
+| R | Cycle 4, 12 and 1 pair of shared models with an overview |
+| F3 / F4, H, F12, Esc | Toggle stats or export while open, hide controls, capture, exit |
+
+Try **5**, then **C**. Amber cells form the hood and door arch. Turquoise lines mark boundaries of 16-cell chunks. Move slowly across a line and check that the surface continues. Press **C** again and look for sharp changes in normal direction at the rim. **3** resets the gallery and its labels. The samples use 10 cm cells for visibility.
+
+![Fifteen rows of shapes with twenty-four orientations per row](shape-gallery.png)
+
+This experiment uses a static palette, including the colours under the grate. It has no combustion, thermal assignments, collision, damage or save state. The [working range](#cast-iron-range) remains a separate physical experiment. See [measurement scope](../../tests/README.md#native-asset-inspection).
+
 ## Walk the village
 
 ![House 03, neighbouring cabins and the village profiler](village.png)

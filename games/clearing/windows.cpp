@@ -5,6 +5,7 @@
 #include "clearing.hpp"
 #include "heat_lab.hpp"
 #include "heat_array.hpp"
+#include "inspection.hpp"
 #include "preview.hpp"
 #include "profiler.hpp"
 #include "village_view.hpp"
@@ -24,6 +25,48 @@ constexpr int width = Vulkan::width, height = Vulkan::height;
 constexpr int layoutWidth = 1024, layoutHeight = 576;
 static_assert(width * layoutHeight == height * layoutWidth && width % 8 == 0 && height % 8 == 0);
 namespace {
+struct Inspection {
+    int view=1, pairs=1, mode=0;
+    float sun=1.01f;
+    bool shadow=true, changed=true;
+    size_t bytes{};
+    std::vector<float> poses;
+    void focus(Walker &player, int preset) {
+        changed=true;
+        view=preset;
+        // The walker's positive Z faces into the screen. Asset Z faces out.
+        switch (view) {
+        case 1: player=Walker{{1.50,1.62,-2.55},-.58,-.28}; break;
+        case 2: player=Walker{{-3.80,1.58,-2.04},.52,-.235}; break;
+        case 3: player=Walker{{0,1.65,-4.04},0,0}; break;
+        case 4: player=Walker{{2.35,3.12,-4.55},-.56,-.38}; break;
+        case 5: player=Walker{{.89,1.28,-.87},-.60,-.44}; break;
+        case 6: player=Walker{{-1.30,1.55,2.64},2.68,-.25}; break;
+        case 7: player=Walker{{-2.52,2.35,-.54},.67,-.27}; break;
+        }
+    }
+    void repeat(Walker &player) {
+        pairs=pairs==1 ? 4 : pairs==4 ? 12 : 1;
+        focus(player,4);
+        if (pairs>1)
+            player=Walker{{pairs==4 ? 3.7 : 6.8,pairs==4 ? 4.8 : 7.5,pairs==4 ? -6.1 : -8.4},-.53,-.48};
+    }
+    void publish(Vulkan &renderer, Profiler &profile) {
+        if (!changed) return;
+        poses.clear();
+        if (view==3 || view==7)
+            poses={-2.35f,.2f,0,2};
+        else {
+            int columns=pairs==12 ? 4 : pairs==4 ? 2 : 1;
+            for (int i=0;i<pairs;++i) {
+                float x=float(i%columns-columns/2)*4.6f, z=float(i/columns)*-3.5f;
+                poses.insert(poses.end(),{x,0,z,0,x-2.25f,0,z-.65f,1});
+            }
+        }
+        profile.pending.placement+=renderer.uploadSamples(poses,{},true);
+        changed=false;
+    }
+};
 struct Game {
     explicit Game(Style provider) : style(provider) {
         world.stove.emplace();
@@ -39,6 +82,7 @@ struct Game {
     }
     Style style;
     Profiler profile;
+    std::optional<Inspection> inspection;
     bool building{}, stagedUpload{};
     int selected{}, destination{};
     void choose(int i) {
@@ -463,7 +507,7 @@ struct Game {
         until = GetTickCount64() + 1100;
     }
     void key(int k) {
-        if (!lab && !ridge && (k == VK_F7 || k == VK_F8)) {
+        if (!inspection && !lab && !ridge && (k == VK_F7 || k == VK_F8)) {
             if (k == VK_F7) {
                 muted = !muted;
                 notice = muted ? "Sound off" : windMuted ? "Sound on    /    Wind muted" : "Sound on";
@@ -484,6 +528,20 @@ struct Game {
         }
         if (k == VK_F4 && profile.active) {
             profile.request = true;
+            return;
+        }
+        if (inspection) {
+            auto &a=*inspection;
+            if (k>='1' && k<='7') a.focus(player,k-'0');
+            if (k==VK_HOME) {
+                a=Inspection{.bytes=a.bytes,.poses={}};
+                a.focus(player,1);
+            }
+            if (k=='R') a.repeat(player);
+            if (k=='C') a.mode=(a.mode+1)%4;
+            if (k=='L') a.shadow=!a.shadow;
+            if (k=='H') show=!show;
+            if (k==VK_F12) capture=true;
             return;
         }
         if (!lab && !ridge) {
@@ -926,6 +984,7 @@ struct Game {
         }
     }
     void update(Vulkan &renderer) {
+        if (inspection) return inspection->publish(renderer,profile);
         if (array)
             return;
         if (lab) {
@@ -1013,6 +1072,17 @@ struct Game {
         stagedUpload = false;
     }
     void tick() {
+        if (inspection) {
+            double speed=keys[VK_SHIFT] ? .28 : 1.8;
+            player.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*World::step*1.35;
+            player.pitch=std::clamp(player.pitch+(keys[VK_UP]-keys[VK_DOWN])*World::step,-1.48,1.48);
+            Vec f{std::sin(player.yaw),0,std::cos(player.yaw)}, right{f.z,0,-f.x};
+            auto move=f*(keys['W']-keys['S'])+right*(keys['D']-keys['A'])+Vec{0,double(keys['E']-keys['Q']),0};
+            auto p=player.eye+move*(speed*World::step);
+            player.eye={std::clamp(p.x,-20.,20.),std::clamp(p.y,.03,15.),std::clamp(p.z,-16.,18.)};
+            inspection->sun+=float((keys['K']-keys['J'])*World::step);
+            return;
+        }
         if (array) {
             array->tick();
             return;
@@ -1743,6 +1813,46 @@ struct Display {
                                           : "F2   Side       F3   Close       F4   CSV");
     }
     WindowsAudio audio;
+    void drawInspection(Game &g,Vulkan &renderer) {
+        auto &a=*g.inspection;
+        Vec eye=g.player.eye, f=g.player.forward();
+        preview::Camera camera{};
+        camera.eye[0]=float(eye.x); camera.eye[1]=float(eye.y); camera.eye[2]=-float(eye.z);
+        camera.forward[0]=float(f.x); camera.forward[1]=float(f.y); camera.forward[2]=-float(f.z);
+        camera.time=a.sun;
+        camera.daylight=float(a.mode);
+        camera.lowerExtinction=float(a.poses.size()/4);
+        camera.wind=float(a.shadow);
+        beginHud(renderer.draw(camera,{},{}));
+        if (!g.show) return;
+        constexpr auto ivory=RGB(250,246,224), mint=RGB(137,232,207), gold=RGB(255,204,121);
+        const char *modes[]={"Sunlight","Chunks + shapes","Normals","Palette"};
+        char text[150];
+        bool gallery=a.view==3 || a.view==7;
+        std::snprintf(text,sizeof(text),"ASSET STUDY    /    %s     /     %s",gallery ? "Shape gallery" :
+                      a.view==2 ? "Castle wall" : a.view==4 ? "Courtyard" : "Cast iron stove",modes[a.mode]);
+        caption(14,14,text,gold);
+        if (gallery)
+            caption(14,46,"15 shapes    /    24 rotations    /    10 cm samples",mint);
+        else {
+            std::snprintf(text,sizeof(text),"7.8125 mm    /    %d pair%s    /    %.2f MiB shared",a.pairs,
+                          a.pairs==1?"":"s",a.bytes/1048576.);
+            caption(14,46,text,mint);
+        }
+        if (a.mode==1) caption(14,78,"Turquoise   Chunk edges      Amber   Shaped cells",ivory);
+        if (!a.shadow && a.mode<2) caption(876,14,"Shadows off",gold);
+        if (a.view==3 && !g.profile.active && g.player.eye==Vec{0,1.65,-4.04} &&
+            g.player.yaw==0 && g.player.pitch==0) {
+            const char *rows[]={"Cube","Half","Wedge","Corner","Chamfer","Round edge","Round corner",
+                                "Low slope","Beveled corner","1/8 slab","2/8 slab","3/8 slab","5/8 slab",
+                                "6/8 slab","7/8 slab"};
+            SetTextColor(dc,ivory);
+            for (int i=0;i<15;++i)
+                TextOutA(dc,54,98+i*26,rows[i],int(std::strlen(rows[i])));
+        }
+        caption(14,502,"1  Stove    2  Wall    3  Shapes    4  Both    5  Detail    6  Rear    7  Curves    R  Copies    C  Display    J K  Sun    L  Shadows",ivory);
+        caption(14,534,"WASD  Move     Q E  Height     Shift  Slow     Drag / arrows  Look     Home  Reset     F3  Stats     H  Hide     Esc  Exit",mint);
+    }
     void draw(Game &g, Vulkan &renderer) {
         g.update(renderer);
         // Draw HUD primitives in logical coordinates. Restore device pixels
@@ -1752,12 +1862,14 @@ struct Display {
         SetWindowExtEx(dc, layoutWidth, layoutHeight, nullptr);
         SetViewportExtEx(dc, width, height, nullptr);
         SelectObject(dc, font);
-        if (g.lab) {
-            audio.play({});
-            if (g.array)
+        if (g.lab || g.inspection) {
+            if (g.inspection)
+                drawInspection(g,renderer);
+            else if (g.array)
                 drawArray(*g.array, renderer);
             else
                 drawHeat(g, renderer);
+            if (g.lab) audio.play({});
             diagnostics(g.profile);
             RestoreDC(dc, saved);
             finishFrame(g,renderer);
@@ -2115,6 +2227,66 @@ struct Display {
         }
     }
 };
+
+void benchmarkAssets(Game &g, Display &display, Vulkan &renderer, const std::filesystem::path &dir) {
+    std::string prefix=g.style==Style::grid ? "asset-grid-" : "asset-mesh-";
+    auto &a=*g.inspection;
+    g.show=false;
+    std::ofstream output(dir/(prefix+"timings.csv"));
+    output.exceptions(std::ios::failbit|std::ios::badbit);
+    output<<"view,instances,placement_B,shared_B,allocated_B,publication_ms,frames,compute_p50_ms,"
+             "compute_p95_ms,total_p50_ms,total_p95_ms,readback_B\n";
+    auto save=[&](std::string name){
+        g.capture=true;
+        display.draw(g,renderer);
+        display.save(dir/(prefix+name+".ppm"));
+        std::memset(display.data,0,width*height*4);
+        g.capture=false;
+    };
+    for (auto [key,name] : {std::pair{1,"stove"},{2,"wall"},{5,"detail"},{3,"gallery"},{7,"curves"},
+                            {4,"one"},{4,"four"},{4,"twelve"}}) {
+        a.mode=0;
+        if (key==4 && name!=std::string_view("one")) a.repeat(g.player);
+        a.focus(g.player,key);
+        if (key==4) g.player=Walker{{6.8,7.5,-8.4},-.53,-.48};
+        auto start=Profiler::Clock::now();
+        g.update(renderer);
+        double publish=Profiler::elapsed(start);
+        std::array<double,60> gpu{},total{};
+        preview::FrameStats stats;
+        for (int i=-10;i<60;++i) {
+            MSG msg;
+            while (PeekMessage(&msg,nullptr,0,0,PM_REMOVE)) {
+                if (msg.message==WM_QUIT) throw std::runtime_error("Inspection interrupted");
+                if (msg.message==WM_PAINT || msg.message==WM_SIZE) DispatchMessage(&msg);
+            }
+            start=Profiler::Clock::now();
+            display.draw(g,renderer);
+            stats=renderer.retire();
+            if (i>=0) {
+                total[i]=Profiler::elapsed(start);
+                gpu[i]=stats.computeMs;
+            }
+            if (stats.nodeBytes!=a.bytes || (renderer.direct() && stats.readbackBytes))
+                throw std::runtime_error("Unexpected asset transfer");
+        }
+        std::sort(gpu.begin(),gpu.end());
+        std::sort(total.begin(),total.end());
+        output<<name<<','<<a.poses.size()/4<<','<<a.poses.size()*4<<','<<a.bytes<<','
+              <<renderer.allocatedBytes()<<','<<publish<<",60,"<<gpu[29]<<','<<gpu[56]<<','
+              <<total[29]<<','<<total[56]<<','<<stats.readbackBytes<<'\n';
+        save(name);
+        if (key==1 || key==3) {
+            // Normal and coverage pass for the independent surface comparison.
+            if (key==1) {
+                a.poses.resize(4);
+                renderer.uploadSamples(a.poses,{},true);
+            }
+            a.mode=4;
+            save(std::string(name)+"-mask");
+        }
+    }
+}
 
 // Paired replay. Finish each frame for attribution, without the live pacing sleep.
 // Capture checks are separate from the measured population.
@@ -3096,13 +3268,27 @@ int play(Style style, int argc, char **argv) {
         SetProcessDPIAware();
         bool scripted = argc == 3 && std::string(argv[1]) == "--tour";
         auto dir = std::filesystem::absolute(argv[0]).parent_path();
-        auto shader = (dir / "woodland.spv").string();
+        bool assetCheck = argc == 2 && std::string_view(argv[1])=="--asset-check";
+        bool inspect = assetCheck || (argc == 2 && std::string_view(argv[1])=="--assets");
+        auto shader = (dir / (inspect ? "inspection.spv" : "woodland.spv")).string();
         if (argc == 2 && std::string(argv[1]) == "--array-bench") {
             Vulkan renderer(shader.c_str());
             benchmarkArray(renderer);
             return 0;
         }
         Game g{style};
+        inspection::Assets assets;
+        if (inspect) {
+            auto root=dir.parent_path();
+            if (!std::filesystem::exists(root/"examples/Cast_iron_stove.mvx"))
+                root=root.parent_path();
+            auto start=Profiler::Clock::now();
+            assets=inspection::load(root);
+            auto &a=g.inspection.emplace();
+            a.bytes=assets.words.size()*4;
+            a.focus(g.player,1);
+            std::cout<<"Inspection "<<a.bytes<<" bytes, prepare "<<Profiler::elapsed(start)<<" ms"<<std::endl;
+        }
         bool benchmark = argc == 2 && std::string(argv[1]) == "--grid-bench";
         bool renderBench = argc == 2 && std::string(argv[1]) == "--renderer-bench";
         Display display(g);
@@ -3111,19 +3297,24 @@ int play(Style style, int argc, char **argv) {
         std::unique_ptr<Vulkan> backend;
         if (!baseline) {
             try {
-                backend = std::make_unique<Vulkan>(shader.c_str(),display.win);
+                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words);
             } catch (const std::exception &e) {
-                if (renderBench || (requested && std::string_view(requested)=="gpu"))
+                if (renderBench || assetCheck || (requested && std::string_view(requested)=="gpu"))
                     throw;
                 std::cerr << "Vulkan presentation unavailable: " << e.what() << ". Using DIB." << std::endl;
             }
         }
         if (!backend)
-            backend = std::make_unique<Vulkan>(shader.c_str());
+            backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,assets.words);
+        assets={};
         auto &renderer = *backend;
         g.direct = renderer.direct();
         if (!scripted && !benchmark)
             ShowWindow(display.win, SW_SHOW);
+        if (assetCheck) {
+            benchmarkAssets(g,display,renderer,dir);
+            return 0;
+        }
         if (renderBench || (argc == 2 && std::string(argv[1]) == "--village")) {
             g.village = Village(style, Village::playable, Village::Start::mixed, 1, true);
             g.player = Walker{{-5.8, 1.57, -6.6}, 1.04, .025};
@@ -3204,7 +3395,8 @@ int play(Style style, int argc, char **argv) {
             auto now = Clock::now();
             credit += std::chrono::duration<double>(now - last).count();
             last = now;
-            sample.mode = g.array     ? "array"
+            sample.mode = g.inspection ? "inspection"
+                          : g.array     ? "array"
                           : g.lab     ? "lab"
                           : g.ridge   ? "ridge"
                           : g.village ? "village"
@@ -3237,7 +3429,7 @@ int play(Style style, int argc, char **argv) {
                 sample.draw = Profiler::elapsed(drawing);
                 sample.interval = std::chrono::duration<double, std::milli>(done - presented).count();
                 sample.gpu = renderer.allocatedBytes();
-                if (!g.lab && !g.ridge) {
+                if (!g.lab && !g.ridge && !g.inspection) {
                     sample.links = g.world.contact.links;
                     sample.fuel = g.world.fuelJ();
                     auto &w = g.world;
@@ -3308,7 +3500,10 @@ int play(Style style, int argc, char **argv) {
                                         (w.stove->receiver() == 3 ? Hearth::power * power : 0.);
                     }
                 }
-                if (g.array) {
+                if (g.inspection) {
+                    sample.tracked=g.inspection->poses.capacity()*sizeof(float);
+                    sample.geometry=g.inspection->poses.size()/4;
+                } else if (g.array) {
                     sample.tracked = g.array->samples.capacity() * sizeof(float);
                 } else if (g.lab) {
                     auto count = [&](const SolidPart &part) {

@@ -125,7 +125,9 @@ struct Vulkan::Device {
     } buffers[5];
     size_t allocated{}, localBytes{}, nodeBytes{}, reservedBytes{};
     #include "presentation.inl"
-    void init(const char *path, HWND window) {
+    bool immutable{};
+    void init(const char *path, HWND window, std::span<const uint32_t> storage) {
+        immutable = !storage.empty();
         VkInstanceCreateInfo instanceInfo{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
         const char *extensions[]{VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME};
         if (window) {
@@ -172,6 +174,8 @@ struct Vulkan::Device {
         VkPhysicalDeviceProperties props;
         vkGetPhysicalDeviceProperties(gpu, &props);
         period = props.limits.timestampPeriod;
+        if (storage.size_bytes() > props.limits.maxStorageBufferRange)
+            throw std::length_error("Preview storage exceeds device limit");
         std::cout << "Vulkan: " << props.deviceName << std::endl;
         float priority = 1;
         VkDeviceQueueCreateInfo q{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
@@ -199,7 +203,7 @@ struct Vulkan::Device {
             buffer.size = i == 4   ? (surface ? (pixelCount + hudHeader) * 4 : 4)
                           : i == 3 ? sizeof(FieldCell) * 4096 + 16
                           : i == 2 ? sizeof(Basis) + trailBytes + maxClouds * sizeof(Cloud)
-                          : i      ? maxNodes * sizeof(Node)
+                          : i      ? (immutable ? storage.size_bytes() : maxNodes * sizeof(Node))
                                    : width * height * 4;
             buffer.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
             if (surface && i == 0)
@@ -237,6 +241,10 @@ struct Vulkan::Device {
                 check(vkMapMemory(dev, b.memory, 0, req.size, 0, &b.data));
             if (i == 4)
                 std::memset(b.data,0,4);
+            if (i == 1 && immutable) {
+                nodeBytes = reservedBytes = storage.size_bytes();
+                std::memcpy(b.data,storage.data(),nodeBytes);
+            }
             bindings[i] = {i, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
             infos[i] = {b.handle, 0, buffer.size};
         }
@@ -324,8 +332,9 @@ struct Vulkan::Device {
             vkDestroyInstance(instance, nullptr);
     }
 };
-Vulkan::Vulkan(const char *path, void *window) : device(std::make_unique<Device>()) {
-    device->init(path, static_cast<HWND>(window));
+Vulkan::Vulkan(const char *path, void *window, std::span<const uint32_t> storage)
+    : device(std::make_unique<Device>()) {
+    device->init(path, static_cast<HWND>(window),storage);
 }
 bool Vulkan::direct() const { return device->surface != VK_NULL_HANDLE; }
 FrameStats Vulkan::retire() { return device->retire(); }
@@ -334,6 +343,7 @@ Vulkan::~Vulkan() = default;
 size_t Vulkan::allocatedBytes() const {return device->allocated;}
 size_t Vulkan::upload(const Scene &scene, const Scene *second, Packing packing,
                       std::span<const Scene *const> additional) {
+    if (device->immutable) throw std::logic_error("Immutable preview storage");
     device->retire();
     if (!additional.empty() && (!second || packing != Packing::standard))
         throw std::invalid_argument("extra placements require a standard hierarchy");
@@ -419,6 +429,7 @@ size_t Vulkan::upload(const Scene &scene, const Scene *second, Packing packing,
     return bytes;
 }
 size_t Vulkan::uploadPages(std::span<const ScenePage> pages) {
+    if (device->immutable) throw std::logic_error("Immutable preview storage");
     // Root directory followed by independent ranges of preorder nodes. A
     // translation only changes the directory.
     device->retire();

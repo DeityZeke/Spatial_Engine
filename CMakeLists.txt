@@ -16,7 +16,7 @@ target_link_libraries(spatial_environment PUBLIC spatial)
 option(SPATIAL_CLEARING "Build the woodland reference scenario" ON)
 if(SPATIAL_CLEARING)
     add_library(clearing games/clearing/clearing.cpp games/clearing/scene.cpp games/clearing/ridge.cpp games/clearing/heat_lab.cpp games/clearing/workshop.cpp games/clearing/hearth.cpp games/clearing/cabin_save.cpp games/clearing/timber.cpp games/clearing/village.cpp)
-    target_sources(clearing PRIVATE games/clearing/water_kit.cpp)
+    target_sources(clearing PRIVATE games/clearing/water_kit.cpp games/clearing/inspection.cpp)
     target_include_directories(clearing PUBLIC games/clearing)
     target_link_libraries(clearing PUBLIC spatial_environment)
     add_executable(village_bench benchmarks/village.cpp)
@@ -73,12 +73,16 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
     endif()
     find_program(GLSL_VALIDATOR NAMES glslang glslangValidator REQUIRED)
     set(shader "${CMAKE_CURRENT_BINARY_DIR}/woodland.spv")
+    set(inspection "${CMAKE_CURRENT_BINARY_DIR}/inspection.spv")
+    add_custom_command(OUTPUT "${inspection}"
+        COMMAND "${GLSL_VALIDATOR}" -V "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/inspection.comp" -o "${inspection}"
+        DEPENDS games/clearing/inspection.comp games/clearing/pixel.glsl VERBATIM)
     add_custom_command(OUTPUT "${shader}"
         COMMAND "${GLSL_VALIDATOR}" -V "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/woodland.comp" -o "${shader}"
-        DEPENDS games/clearing/woodland.comp VERBATIM)
+        DEPENDS games/clearing/woodland.comp games/clearing/pixel.glsl VERBATIM)
     add_library(preview src/preview.cpp)
     target_link_libraries(preview PUBLIC spatial)
-    add_library(clearing_host games/clearing/windows.cpp "${shader}")
+    add_library(clearing_host games/clearing/windows.cpp "${shader}" "${inspection}")
     target_link_libraries(clearing_host PRIVATE preview clearing gdi32 user32 psapi winmm)
     if(MINGW AND VK_INCLUDE)
         find_program(DLLTOOL NAMES llvm-dlltool REQUIRED)
@@ -102,6 +106,7 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
             add_custom_target(${game}_shader
                 COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>"
                 COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${shader}" "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/woodland.spv"
+                COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${inspection}" "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/inspection.spv"
                 DEPENDS clearing_host)
             add_dependencies(${game} ${game}_shader)
         endif()
@@ -109,5 +114,9 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
     add_custom_target(renderer_check
         COMMAND "${CMAKE_COMMAND}" "-Dbin=$<TARGET_FILE_DIR:microvoxel>"
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/renderer_check.cmake"
+        DEPENDS microvoxel traditional_3d USES_TERMINAL VERBATIM)
+    add_custom_target(asset_check
+        COMMAND "${CMAKE_COMMAND}" "-Dbin=$<TARGET_FILE_DIR:microvoxel>"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/asset_check.cmake"
         DEPENDS microvoxel traditional_3d USES_TERMINAL VERBATIM)
 endif()

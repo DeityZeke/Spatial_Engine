@@ -33,7 +33,11 @@ Review for [R1](../../tests/README.md#renderer-foundation), 2026-12-23. The foll
 
 ## Renderer sequence
 
-R1 establishes [direct presentation and timings](../../tests/README.md#renderer-foundation). R2 should display the [wall and stove](README.md#castle-wall-baseline) and check shaped boundaries against an independent reference. Preserve fine pixelation, organic contours and intentional creases. A smoother silhouette must leave collision, containment, edits and thermal state intact.
+R1 establishes [direct presentation and timings](../../tests/README.md#renderer-foundation). R2 displays the [wall and stove](README.md#castle-wall-baseline) and compares first-hit coverage and normals with [independently constructed surfaces](../../tests/README.md#independent-surface-check). Preserve fine pixelation, organic contours and intentional creases. A smoother silhouette must leave collision, containment, edits and thermal state intact.
+
+The [R2 tracer](../../games/clearing/inspection.comp) bounds each translation, walks cells in ray order and clips only the segment inside a non-cube against its extra planes. A miss continues into the next cell, including across a chunk border. An occupied cell alone cannot establish full face coverage. The [CPU preparation](../../games/clearing/inspection.cpp) turns centred plane normals through the 24 cube rotations. The round shapes retain the archive's faceted plane approximations. Lighting uses hard directional shadows and a local shading approximation for cube edges. Palette entries have no thermodynamic interpretation.
+
+Use R2 as the direct traversal control for R3. Compare merged cube faces, clipped partial faces and the archived surface cache with the same camera, first-hit coverage and normal checks. Measure conversion and upload costs alongside frame time. Include the shaped stove and conventional triangles before choosing a method. The control loads every represented block and uses one ray per pixel with linear placement search. Empty chunk skipping, streaming and edit invalidation remain open.
 
 Then compare traversal, binary meshing and cached surfaces (R3), sharing, packing, damage and streaming (R4), hierarchical visibility, LOD and GPU submission (R5), dynamic lighting and atmosphere (R6), and a detailed village with live systems (R7). Revisit the order as measurements warrant. Keep a conventional mesh control throughout.
 

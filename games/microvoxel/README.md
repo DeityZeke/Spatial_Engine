@@ -1,5 +1,7 @@
 # Microvoxel game
 
+[Open the asset study](Assets.cmd) · [Views and controls](../clearing/README.md#asset-inspection)
+
 [Play the grid clearing](Play.cmd) · [Controls and limits](../clearing/README.md)
 
 This consumer uses compact grid-aligned solids for the cabin and props with an experimental 7.8125 mm placement pitch. The long-term goal is a destructible sandbox with trillions of logically addressable cells at the [minimum grid scale](../../docs/Spatial_Addressing_and_Query_Contracts.md#2-aligned-grid-ownership). The playable scene has no destruction system yet.

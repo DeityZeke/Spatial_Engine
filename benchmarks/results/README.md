@@ -1,5 +1,9 @@
 # Experimental results
 
+## Native asset inspection
+
+2026-12-23 · [Grid](2026-12-23-r2-grid.csv) and [mesh](2026-12-23-r2-mesh.csv) use one shared voxel path. See [protocol, allocation scope and independent image checks](../../tests/README.md#native-asset-inspection). Each row summarizes 60 timed frames. Repeated pairs hold the camera fixed. The two client columns in the summary are repeat measurements, not a comparison between meshing and traversal.
+
 ## Renderer foundation
 
 2026-12-23 · [Protocol and timings](../../tests/README.md#renderer-foundation). Each trace contains three views of 120 measured frames apiece. Compare [grid bitmap](2026-12-23-r1-grid-cpu.csv), [grid direct](2026-12-23-r1-grid-gpu.csv), [mesh bitmap](2026-12-23-r1-mesh-cpu.csv) and [mesh direct](2026-12-23-r1-mesh-gpu.csv). The [village regression](2026-12-23-r1-village.csv) runs separately without display. [Castle wall](2026-12-23-wall.csv) and [cast iron stove](2026-12-23-stove.csv) are CPU fixture checks. Wall rows share one decode.

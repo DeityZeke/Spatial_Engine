@@ -1,5 +1,7 @@
 # Traditional 3D game
 
+[Open the asset study](Assets.cmd) · [Views and controls](../clearing/README.md#asset-inspection). This separate view uses the same native voxel tracer as Microvoxel. The ordinary triangle cabin remains available below.
+
 [Play the triangle clearing](Play.cmd) · [Controls and limits](../clearing/README.md)
 
 The current cabin uses procedurally constructed triangle surfaces with a planar roof. The goal is a construction and survival sandbox using standard 3D assets, material assignments, mesh instances, colliders and terrain. Asset import remains open.

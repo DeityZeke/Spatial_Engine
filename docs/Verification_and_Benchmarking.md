@@ -156,6 +156,8 @@ Proposed extension of F-03, F-08, F-15, F-16, F-25, F-34 and S-01 for the [two g
 
 ## 6. Benchmark workload design
 
+[Native asset inspection](../tests/README.md#native-asset-inspection) adds a display workload for F-09 and F-37. Hold camera and light fixed for repeated placement sweeps. Compare primary coverage and normals against independent surface construction, preserve authored pitch and shape orientation, and track private placement writes separately from shared and allocated bytes. Report identical consumer paths as replication. Check functional geometry, material and thermal equivalence separately before connecting an asset to gameplay.
+
 The [paired presentation replay](../tests/README.md#renderer-foundation) checks F-08 and F-09 on both games at equal logical ticks. Separate host preparation, GPU execution, synchronization, present call, explicit allocation and transferred bytes. Compare saved state and unscaled scene pixels. Keep scripted capture and paced live play distinct. Extend F-37 using the [detailed fixtures](../tests/README.md#detailed-asset-checks) with independent shared geometry and edited populations. Retain the headless village sweep as a separate control.
 
 Vary independent axes while holding other factors fixed as far as practical:
