@@ -6,6 +6,23 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Modular cabin and village
+
+![House 03 with an open sliding door and a row of modular timber cabins](modular-porch.png)
+
+| Scene | Microvoxel | Traditional 3D |
+| --- | --- | --- |
+| One cabin in the woodland clearing | [ModularCabin.cmd](../microvoxel/ModularCabin.cmd) | [ModularCabin.cmd](../traditional_3d/ModularCabin.cmd) |
+| Four streets with twenty working houses | [ModularVillage.cmd](../microvoxel/ModularVillage.cmd) | [ModularVillage.cmd](../traditional_3d/ModularVillage.cmd) |
+
+These variants share the regular scenarios' controls and **save slots** within each game. **F5 overwrites the corresponding regular save**. The original Play.cmd and Village.cmd still show the earlier buildings.
+
+- At the cabin, try **O** to slide the door, **V** for the window, **Y** for the rain canopy and **L** for the lantern. Press **N** for night. Inspect the brass pull, star inlay and beam joints up close. **Home** returns you to the approach.
+- In the [village](#walk-the-village), press **F1** while walking for an [overhead view](modular-overview.png). Use arrows or drag to look around. The player stays put and every house keeps running. **P** pauses time. Press **F1** again to return.
+- **F6** cycles Full, CPU frustum culling, GPU frustum culling and GPU + LOD. The last mode drops small details beyond 18 m. Devices without the required indirect draw features offer Full and CPU. The panel counts pieces in the view frustum, including those behind walls. **F3** opens diagnostics, **F4** exports frames and **H** hides the walking HUD.
+
+The [kit](carpentry.cpp) assembles each building from voxel parts at 128 cells per metre, including rotated roof sections. This is a visual experiment. Picking, airflow, collision and shadows still use the existing coarse shapes. The working glass, removable boards, stove, bench, collector and landscape retain their existing representations. You can move the original construction pieces. The new shell has a fixed plan and cannot yet be dismantled. See [R5 evidence](../../tests/README.md#modular-village).
+
 ## Stove yard
 
 Launch [Microvoxel Yard.cmd](../microvoxel/Yard.cmd) or [Traditional 3D Yard.cmd](../traditional_3d/Yard.cmd). The 100 stoves share the [cast iron model](../../examples/Cast_iron_stove.mvx). Cuts autosave separately for each game. **Z** restores the selected stove to its original condition and clears all of its cuts.

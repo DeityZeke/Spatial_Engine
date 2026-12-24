@@ -213,10 +213,12 @@ void uploadMesh(const Indexed &mesh) {
     geometrySize=bytes;
     indexOffset=offset;
     indexCount=mesh.indices.size();
+    previous.clear(); // A placement range belongs to a particular mesh.
 }
 bool imageReady{};
-void drawRaster(std::span<const IndexRange> draws) {
-    if(draws.empty()) {
+void drawRaster(std::span<const IndexRange> draws,const Camera &camera,bool modules) {
+    if(modules) selectModules();
+    if(draws.empty() && !modules) {
         // The statically referenced descriptor must have a valid layout
         // even on native frames that never sample visibility.
         if(pass && !imageReady) {
@@ -244,6 +246,7 @@ void drawRaster(std::span<const IndexRange> draws) {
         VkDeviceSize zero=0;
         if(!pull) vkCmdBindVertexBuffers(cmd,0,1,&geometry.handle,&zero);
         vkCmdBindIndexBuffer(cmd,pull ? buffers[1].handle : geometry.handle,indexOffset,VK_INDEX_TYPE_UINT32);
+        if(modules) drawModules(camera);
         for(unsigned i=0;i<draws.size();++i)
             vkCmdDrawIndexed(cmd,draws[i].count,1,draws[i].first,0,pull ? draws[i].placement : i);
         vkCmdEndRenderPass(cmd);

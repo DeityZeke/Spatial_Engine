@@ -4,6 +4,12 @@ The C++20 spatial target has no host, GPU or simulation dependency. [spatial.hpp
 
 The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies for retained scenes. Ray directions are normalized. A query can report a known hit beyond an unavailable box with incomplete nearest evidence. Inside starts return the outgoing surface, zero-distance crossings count and equal distances choose the lowest ID. Parallel box faces follow half-open ownership, isolated grazing contacts are excluded, and noncoplanar triangles include their edges. This is per-primitive surface traversal. It does not merge touching solids into one shell. Geometry inputs are expected to be finite and well formed.
 
+## Optional Vulkan instance drawing
+
+The [modular preview](visibility.inl) accepts one indexed library and up to 4,096 [instance records](visibility.hpp). Uploading a mesh invalidates its old placements. Publish a complete nonempty list with valid triangle ranges and conservative transformed bounds before drawing. The caller supplies orthonormal local axes and a normalized, nonvertical camera direction. Instances use 112 bytes each. The current host compares records in order and writes changed slots after retirement. The scratch allocation also holds a 32-byte header and one 20-byte indexed indirect command per slot.
+
+Full and CPU modes use direct indexed draws. With multi-draw indirect, indirect first instance and sufficient draw capacity, a [compute pass](../games/clearing/modules.cull.comp) fills commands in placement order. A rejected piece has zero indices. A barrier makes the commands available for drawing and the counters available for host reads after completion. No CPU visibility list is downloaded. The optional preview owns GPU resources. The [game](../games/clearing/carpentry.cpp) owns the building plan, materials, simplification and [comparison](../tests/README.md#modular-village). These interfaces have no role in simulation activation.
+
 ## Independent domains
 
 [Domains and Rigid](spatial.hpp) belong to the standalone spatial library. A domain record holds a caller-assigned 64-bit ID, parent ID, local transform and optional immutable obstacle index. Zero is the identity world. The application keeps IDs stable across moves and storage changes. It owns revision numbering, object lifetimes and material inventories. IDs are independent of the primitive labels returned inside a domain.

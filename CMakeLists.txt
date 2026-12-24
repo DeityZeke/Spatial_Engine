@@ -16,7 +16,7 @@ target_link_libraries(spatial_environment PUBLIC spatial)
 option(SPATIAL_CLEARING "Build the woodland reference scenario" ON)
 if(SPATIAL_CLEARING)
     add_library(clearing games/clearing/clearing.cpp games/clearing/scene.cpp games/clearing/ridge.cpp games/clearing/heat_lab.cpp games/clearing/workshop.cpp games/clearing/hearth.cpp games/clearing/cabin_save.cpp games/clearing/timber.cpp games/clearing/village.cpp)
-    target_sources(clearing PRIVATE games/clearing/water_kit.cpp games/clearing/inspection.cpp games/clearing/meshing.cpp games/clearing/yard.cpp)
+    target_sources(clearing PRIVATE games/clearing/water_kit.cpp games/clearing/inspection.cpp games/clearing/meshing.cpp games/clearing/yard.cpp games/clearing/carpentry.cpp)
     target_include_directories(clearing PUBLIC games/clearing)
     target_link_libraries(clearing PUBLIC spatial_environment)
     add_executable(village_bench benchmarks/village.cpp)
@@ -57,6 +57,9 @@ if(BUILD_TESTING)
     target_link_libraries(checkpoint_tests PRIVATE spatial_environment)
     add_test(NAME checkpoint COMMAND "${CMAKE_COMMAND}" "-DTEST=$<TARGET_FILE:checkpoint_tests>" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/checkpoint.cmake")
     if(SPATIAL_CLEARING)
+        add_executable(carpentry_tests tests/carpentry.cpp)
+        target_link_libraries(carpentry_tests PRIVATE clearing)
+        add_test(NAME carpentry COMMAND carpentry_tests)
         add_executable(yard_tests tests/yard.cpp)
         target_link_libraries(yard_tests PRIVATE clearing)
         add_test(NAME yard COMMAND yard_tests "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -95,6 +98,21 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
         add_custom_command(OUTPUT "${output}"
             COMMAND "${GLSL_VALIDATOR}" -V -DRASTER=1 -DYARD=1 "${CMAKE_CURRENT_SOURCE_DIR}/${input}" -o "${output}"
             DEPENDS "${input}" games/clearing/pixel.glsl VERBATIM)
+        list(APPEND raster "${output}")
+    endforeach()
+    foreach(stage vert frag cull comp)
+        set(input "games/clearing/modules.vert")
+        if(stage STREQUAL comp)
+            set(input games/clearing/woodland.comp)
+        elseif(stage STREQUAL cull)
+            set(input games/clearing/modules.cull.comp)
+        elseif(stage STREQUAL frag)
+            set(input games/clearing/surface.frag)
+        endif()
+        set(output "${CMAKE_CURRENT_BINARY_DIR}/modules.${stage}.spv")
+        add_custom_command(OUTPUT "${output}"
+            COMMAND "${GLSL_VALIDATOR}" -V -DMODULES=1 "${CMAKE_CURRENT_SOURCE_DIR}/${input}" -o "${output}"
+            DEPENDS "${input}" games/clearing/pixel.glsl games/clearing/modules.glsl VERBATIM)
         list(APPEND raster "${output}")
     endforeach()
     add_custom_command(OUTPUT "${inspection}"
@@ -142,6 +160,10 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
     add_custom_target(asset_check
         COMMAND "${CMAKE_COMMAND}" "-Dbin=$<TARGET_FILE_DIR:microvoxel>"
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/asset_check.cmake"
+        DEPENDS microvoxel traditional_3d USES_TERMINAL VERBATIM)
+    add_custom_target(module_check
+        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:microvoxel>" --module-check
+        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:traditional_3d>" --module-check
         DEPENDS microvoxel traditional_3d USES_TERMINAL VERBATIM)
     add_custom_target(yard_check
         COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:microvoxel>" --yard-check

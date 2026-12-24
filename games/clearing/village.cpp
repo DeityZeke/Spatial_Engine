@@ -24,6 +24,7 @@ Village::Village(Style style, unsigned count, Start start, double spacing, bool 
             w = house(*p);
             lots[i].air = lots[*p].air;
             lots[i].exterior = lots[*p].exterior;
+            lots[i].shell = lots[*p].shell;
             continue;
         }
         prototypes[active] = i;
@@ -47,6 +48,7 @@ void Village::rebuild(unsigned i, bool graphics) {
         // is never used for collision, atmospheric queries or picking.
         if (provider != Style::grid)
             view = build(Style::grid, house(i), Layout::village);
+        lot.shell=view.shell;
         lot.exterior = std::make_shared<Scene>(std::move(view.geometry));
     }
 }
@@ -134,9 +136,14 @@ bool Village::cross(Walker &walker, const Frame &departing) {
         // Only the distant visual needs a conversion in the mesh host.
         auto &old = lots[focus];
         old.air = departing.air;
-        old.exterior = provider == Style::grid
-                           ? std::make_shared<Scene>(departing.geometry)
-                           : std::make_shared<Scene>(build(Style::grid, current, Layout::village).geometry);
+        if(provider==Style::grid) {
+            old.shell=departing.shell;
+            old.exterior=std::make_shared<Scene>(departing.geometry);
+        } else {
+            auto view=build(Style::grid,current,Layout::village);
+            old.shell=view.shell;
+            old.exterior=std::make_shared<Scene>(std::move(view.geometry));
+        }
         std::swap(current, lots[focus].stored);
         p = p + (lots[focus].origin - lots[next].origin);
         focus = next;

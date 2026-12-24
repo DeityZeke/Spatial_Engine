@@ -43,7 +43,11 @@ Native stays the default in this study. At twelve pairs the extra tree improved 
 
 [R4](../../tests/README.md#stove-yard) exercises 100 independently editable copies of the same stove. [Native packing and surface pages](../../games/clearing/yard.cpp) are specific to that model. The renderer reads grid positions exactly at the authored binary pitch where possible and retains float geometry elsewhere. Mesh pages refer to shared indices between private replacements. The file-backed changes can leave memory independently of the immutable source. Full source paging, independently resident physical properties and asynchronous publication are open.
 
-Next compare hierarchical visibility, LOD and GPU submission (R5), dynamic lighting and atmosphere (R6), and a detailed village with live systems (R7). Revisit the order as measurements warrant. Keep a conventional mesh control throughout.
+[R5](../../tests/README.md#modular-village) puts the same original modular kit into both live villages. The read-only Windward example in SpatialLab (`games/Spatial.PlayableWorld/Kit.cs` and `Joinery.cs`) suggested repeating bays, distinct trim and moving leaves in local frames. No code, assets or dependencies were imported. The [local implementation](../../games/clearing/carpentry.cpp) uses ordered integer paint and clear operations at 1/128 m, with the occupied material chosen by the last covering operation. Compressed coordinate intervals let it extract exposed rectangles without expanding every cell. Placement transforms rotate whole parts. The pitch belongs to this kit and leaves game-wide resolution open.
+
+R5 tests one level of frustum culling. The camera sees the closest surface from the indexed kit or the existing world query. Coarse geometry still supplies secondary shadows and aerosol obstruction. Overlap, tiny gaps and visual proxies make a sum of occupied part counts unsuitable for material inventory. Future work should compare clustered selection and occlusion, abrupt versus stable detail transitions, many unique sources, independent cuts and explicit missing-detail behaviour. Keep the original scenes and the editable yard as controls.
+
+Next investigate dynamic lighting and atmosphere (R6). Start with many live lanterns and fires affecting nearby surfaces across plot boundaries, including sources outside the camera. Extend the detailed village (R7) toward editable construction and physical material ownership. Keep a conventional mesh control throughout.
 
 ## Exact local boundaries
 

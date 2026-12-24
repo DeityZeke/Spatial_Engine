@@ -1,5 +1,9 @@
 # Experimental results
 
+## Modular village
+
+2026-12-24 · [Grid](2026-12-24-r5-grid.csv) and [mesh](2026-12-24-r5-mesh.csv) compare four [R5 drawing modes](../../tests/README.md#modular-village) across seven poses. Each view publishes once. The placement bytes and publication time repeat across its four rows. Order starts at zero. Raster time is included in the GPU interval. Frame readback counts exclude the separate image comparison. The mapped selection counters still return to the host.
+
 ## Stove yard
 
 2026-12-24 · [Grid](2026-12-24-r4-grid.csv) and [mesh](2026-12-24-r4-mesh.csv) each ran the [same interactive edit sequence](../../tests/README.md#stove-yard) across 100 stove placements. Count file transfers separately from GPU page writes. Private bytes and mesh bytes overlap. Each row includes a single publication and a subsequent 20-frame timing sample.

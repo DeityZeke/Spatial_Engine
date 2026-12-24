@@ -1,5 +1,7 @@
 # Microvoxel game
 
+[Modular cabin](ModularCabin.cmd) · [Modular village](ModularVillage.cmd) · [Controls and rendering comparison](../clearing/README.md#modular-cabin-and-village)
+
 [Open the asset study](Assets.cmd) · [Views and controls](../clearing/README.md#asset-inspection)
 
 [Play the grid clearing](Play.cmd) · [Controls and limits](../clearing/README.md)

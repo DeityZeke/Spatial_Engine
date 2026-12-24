@@ -12,6 +12,7 @@ struct Village {
         Openings air;
         Vec origin;
         std::shared_ptr<const Scene> exterior;
+        Shell shell;
     };
     World current;
     std::vector<Lot> lots;

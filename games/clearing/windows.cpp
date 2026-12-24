@@ -11,6 +11,7 @@
 #include "preview.hpp"
 #include "profiler.hpp"
 #include "village_view.hpp"
+#include "carpentry.hpp"
 #include "windows_audio.hpp"
 #include <chrono>
 #include <bit>
@@ -467,6 +468,11 @@ struct Game {
     }
     Village village;
     VillageView villageView;
+    std::unique_ptr<Carpentry> kit;
+    preview::Visibility visibility=preview::Visibility::cpu;
+    bool indirect{}, overview{};
+    preview::FrameStats lastDraw;
+    size_t moduleWrites{};
     World &world = village.current;
     Layout layout() const { return village ? Layout::village : Layout::clearing; }
     double smoke(Vec p) const { return village ? village.smoke(p) : world.concentration(p); }
@@ -492,6 +498,7 @@ struct Game {
     double fixedMs{}, partMs{};
     void overlook() { observer = Walker{{7.4, 5.15, -8.25}, -1.045, -.075}; }
     Walker &camera() {
+        if(overview) return observer;
         if (!lab && !ridge && tending && world.range() && inspectingGlass)
             return inspectingTank ? tankView : atStand() ? yardView : glassView;
         return lab       ? lab->orbit
@@ -569,6 +576,17 @@ struct Game {
         until = GetTickCount64() + 1100;
     }
     void key(int k) {
+        if(kit && village && k==VK_F1 && !building && !tending) {
+            overview=!overview;
+            observer=Walker{Vec{28,37,-14}-village.lots[village.focus].origin,0,-.90};
+            return;
+        }
+        if(overview && k!=VK_F6 && k!=VK_F12 && k!=VK_F3 && k!=VK_F4 &&
+           k!=VK_F2 && k!='P' && k!='H' && k!='N' && k!='R') return;
+        if(kit && k==VK_F6) {
+            visibility=preview::Visibility((unsigned(visibility)+1)%(indirect?4:2));
+            return;
+        }
         if (!inspection && !lab && !ridge && (k == VK_F7 || k == VK_F8)) {
             if (k == VK_F7) {
                 muted = !muted;
@@ -1121,7 +1139,7 @@ struct Game {
             if (dirty || level != waterLevel)
                 frame = build(style, world, layout());
             if (village) {
-                auto pages = villageView.pages(village, frame);
+                auto pages = villageView.pages(village, frame,bool(kit));
                 profile.pending.upload += renderer.uploadPages(pages);
                 distantItems = 0;
                 for (size_t i = 0; i <= village.lots.size(); ++i)
@@ -1130,7 +1148,13 @@ struct Game {
             } else {
                 Scene fixed;
                 fixed.items.assign(frame.geometry.items.begin(), frame.geometry.items.begin() + frame.fixedItems);
+                if(kit) for(size_t i=0;i<fixed.items.size();++i)
+                    if(frame.shell.contains(i)) fixed.items[i].color|=0x40000000u;
                 profile.pending.upload += renderer.upload(fixed);
+            }
+            if(kit) {
+                moduleWrites=renderer.place(kit->place(world,village));
+                profile.pending.placement+=moduleWrites;
             }
             instances(renderer, true);
             dirty = false;
@@ -1174,7 +1198,10 @@ struct Game {
                 ridge->tick(profile.active ? &profile.pending.air : nullptr);
             return;
         }
-        if (!tending) {
+        if(overview) {
+            observer.yaw += (keys[VK_RIGHT] - keys[VK_LEFT]) * World::step * 1.6;
+            observer.pitch = std::clamp(observer.pitch + (keys[VK_UP] - keys[VK_DOWN]) * World::step * 1.2, -1.48, 1.48);
+        } else if (!tending) {
             player.yaw += (keys[VK_RIGHT] - keys[VK_LEFT]) * World::step * 1.6;
             player.pitch =
                 std::clamp(player.pitch + (keys[VK_UP] - keys[VK_DOWN]) * World::step * 1.2, -1.48, 1.48);
@@ -2130,9 +2157,13 @@ struct Display {
             g.optics(renderer, rates);
             camera.highlight = !g.tending && g.carrying() ? 7 : w.range() ? 8 : 6;
         }
+        if(g.kit) renderer.visibility(g.visibility);
         auto pixels = renderer.draw(camera, clouds, std::span(streams).first(streamCount), hill.x);
         beginHud(pixels);
-        if (g.show && g.ridge) {
+        if(g.show && g.overview) {
+            caption(g.profile.active && !g.profile.right?390:14,14,g.paused ? "Village paused    /    F1  Return     P  Resume" :
+                                    "Village live    /    F1  Return     P  Pause",RGB(153,234,203));
+        } else if (g.show && g.ridge) {
             auto &r = *g.ridge;
             constexpr auto bright = RGB(247, 245, 226), mint = RGB(153, 234, 203);
             char line[256];
@@ -2310,6 +2341,14 @@ struct Display {
             SetTextColor(dc, bright);
             TextOutA(dc, 506, 277, "+", 1);
         }
+        if (g.kit && g.show && !g.tending && !g.building && !g.ridge && !g.lab) {
+            char status[120];
+            auto &s=g.lastDraw;
+            std::snprintf(status,sizeof(status),"%sF6  %s    %u / %u parts    %u far    %u tris",
+                          g.village && !g.overview?"F1  Overview    ":"",
+                          preview::modes[unsigned(g.visibility)],s.visible,s.candidates,s.coarse,s.triangles);
+            caption(g.profile.active && !g.profile.right?390:14,395,status,RGB(255,216,145));
+        }
         if (g.show && w.legacyOxygen)
             caption(14, 395, "Regression   /   accelerated oxygen", RGB(255, 203, 118));
         if (!g.lab && !g.ridge && g.show && g.until > GetTickCount64())
@@ -2335,6 +2374,7 @@ struct Display {
 
 #include "surface_check.inl"
 #include "yard_check.inl"
+#include "module_check.inl"
 
 void benchmarkAssets(Game &g, Display &display, Vulkan &renderer, const std::filesystem::path &dir) {
     std::string prefix=g.style==Style::grid ? "asset-grid-" : "asset-mesh-";
@@ -3382,8 +3422,11 @@ int play(Style style, int argc, char **argv) {
         bool yard=yardCheck || (argc==2 && std::string_view(argv[1])=="--yard");
         bool surfaces = yard || compare || (argc==2 && std::string_view(argv[1])=="--assets");
         bool inspect = assetCheck || surfaces;
-        auto shader = (dir / (yard ? "yard.comp.spv" : surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
-        auto prefix=(dir/(yard?"yard":"surface")).string();
+        bool moduleCheck=argc==2 && std::string_view(argv[1])=="--module-check";
+        bool town=argc==2 && std::string_view(argv[1])=="--modular-village";
+        bool modular=moduleCheck || town || (argc==2 && std::string_view(argv[1])=="--modular-cabin");
+        auto shader = (dir / (modular ? "modules.comp.spv" : yard ? "yard.comp.spv" : surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
+        auto prefix=(dir/(modular?"modules":yard?"yard":"surface")).string();
         if (argc == 2 && std::string(argv[1]) == "--array-bench") {
             Vulkan renderer(shader.c_str());
             benchmarkArray(renderer);
@@ -3422,15 +3465,15 @@ int play(Style style, int argc, char **argv) {
         std::unique_ptr<Vulkan> backend;
         if (!baseline) {
             try {
-                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words,surfaces?prefix.c_str():nullptr,yard?Yard::tailWords:0);
+                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words,(modular||surfaces)?prefix.c_str():nullptr,yard?Yard::tailWords:0,modular);
             } catch (const std::exception &e) {
-                if (renderBench || assetCheck || compare || yardCheck || (requested && std::string_view(requested)=="gpu"))
+                if (moduleCheck || renderBench || assetCheck || compare || yardCheck || (requested && std::string_view(requested)=="gpu"))
                     throw;
                 std::cerr << "Vulkan presentation unavailable: " << e.what() << ". Using DIB." << std::endl;
             }
         }
         if (!backend)
-            backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,assets.words,surfaces?prefix.c_str():nullptr,yard?Yard::tailWords:0);
+            backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,assets.words,(modular||surfaces)?prefix.c_str():nullptr,yard?Yard::tailWords:0,modular);
         if(yard) {
             auto &lib=g.inspection->yard->lib;
             lib.packed.assign(assets.words.begin(),assets.words.begin()+lib.directory+lib.slots);
@@ -3439,6 +3482,16 @@ int play(Style style, int argc, char **argv) {
         assets={};
         auto &renderer = *backend;
         g.direct = renderer.direct();
+        if(modular) {
+            auto start=Profiler::Clock::now();
+            g.kit=std::make_unique<Carpentry>();
+            renderer.uploadMesh(g.kit->surfaces);
+            g.indirect=renderer.indirect();
+            if(g.indirect) g.visibility=preview::Visibility::detail;
+            std::cout<<"Modules "<<g.kit->library.size()<<" types, "<<g.kit->plan.size()<<" pieces, "
+                     <<g.kit->occupied<<" occupied, "<<g.kit->surfaces.bytes()<<" bytes, build and upload "
+                     <<Profiler::elapsed(start)<<" ms, indirect "<<g.indirect<<std::endl;
+        }
         if (!scripted && !benchmark)
             ShowWindow(display.win, SW_SHOW);
         if(yardCheck) {
@@ -3453,9 +3506,14 @@ int play(Style style, int argc, char **argv) {
             benchmarkAssets(g,display,renderer,dir);
             return 0;
         }
-        if (renderBench || (argc == 2 && std::string(argv[1]) == "--village")) {
+        if (town || moduleCheck || renderBench || (argc == 2 && std::string(argv[1]) == "--village")) {
             g.village = Village(style, Village::playable, Village::Start::mixed, 1, true);
             g.player = Walker{{-5.8, 1.57, -6.6}, 1.04, .025};
+        }
+        if(modular) g.player=Walker{{4.77,1.57,-7.33},-.51,.084};
+        if(moduleCheck) {
+            benchmarkModules(g,display,renderer,dir);
+            return 0;
         }
         if (argc >= 2 && std::string(argv[argc - 1]) == "--legacy-oxygen") {
             g.world.legacyOxygen = true;
@@ -3510,6 +3568,7 @@ int play(Style style, int argc, char **argv) {
         double credit = 0;
         while (true) {
             auto timing = renderer.retire();
+            g.lastDraw=timing;
             if (g.profile.active && g.profile.total)
                 g.profile.history[(g.profile.total-1)%Profiler::capacity].render = timing;
             MSG msg;
@@ -3637,6 +3696,10 @@ int play(Style style, int argc, char **argv) {
                         sample.waxNet = q.radiantWatts + q.secondaryWatts + q.contactWatts - q.airWatts +
                                         (w.stove->receiver() == 3 ? Hearth::power * power : 0.);
                     }
+                }
+                if(g.kit) {
+                    sample.surfacePath=preview::modes[unsigned(g.visibility)];
+                    sample.meshBytes=g.kit->surfaces.bytes();
                 }
                 if (g.inspection) {
                     sample.tracked=g.inspection->poses.capacity()*sizeof(float)+g.inspection->source.words.capacity()*4;

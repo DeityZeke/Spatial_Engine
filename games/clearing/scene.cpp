@@ -247,6 +247,7 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
         prop({8.65, -.65, -55}, {70, 0, 70}, 0x01698235);
         prop({5.45, -.42, -55}, {8.65, -.12, 70}, 0x0538818b);
     }
+    result.shell.floor=s.items.size();
     for (int i = 0; i < 19; i++) {
         double x = -3 + i * .316;
         solid({x, 0, 0}, {-3 + (i + 1) * .316, .075, 5}, i % 2 ? 0x0495653c : 0x04895a36);
@@ -321,6 +322,7 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
         solid({2.72, y, 1.46}, {3.12, y + .10, 3.44}, oak, window);
     for (double z : {1.49, 3.28})
         solid({2.76, .9, z}, {3.08, 2.2, z + .12}, timber, window);
+    result.shell.equipment=s.items.size();
     if (w.range()) {
         constexpr double y = WaterKit::shelf, t = 1. / 128;
         constexpr Color brass = 0x0be9ab55;
@@ -397,6 +399,7 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
         if (start + .82 < 3.31)
             solid({2.85, .9, start + .82}, {3, 2.2, std::min(3.31, start + .9)}, timber, window);
     }
+    result.shell.roof=s.items.size();
     if (w.canopy) {
         for (int i = 0; i < 9; i++)
             solid({3.08 + i * .18, 2.33, 1.04}, {3.08 + (i + 1) * .18, 2.40, 3.90}, i % 2 ? oak : 0x04a36237);
@@ -454,6 +457,7 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
     }
     solid({-.11, 4.28, -.68}, {.11, 4.43, 4.10}, timber);
     solid({-.11, 4.28, 4.71}, {.11, 4.43, 5.6}, timber);
+    result.shell.range=s.items.size();
     // Stove and flue. A decorative surround leaves the mouth open.
     solid({-.94, .07, 3.65}, {.94, .25, 4.86}, rock, hearth, true);
     if (w.range()) {
@@ -528,11 +532,13 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
     ring(.9, 1.30, 1.52, 3.9, 4.82, rock, hearth);
     ring(.96, 1.52, 1.66, 3.8, 4.83, oak, flue);
     solid({-.55, .25, 4.67}, {.55, 1.30, 4.8}, 0x26252a, hearth);
+    result.shell.stack=s.items.size();
     for (int i = 0; i < 19; i++) {
         double y = 1.66 + i * .29;
         ring(.42, y, y + .29, 4.02, 4.79, i % 2 ? rock : 0x08847b70, flue);
     }
     ring(.52, 7.14, 7.30, 3.93, 4.89, rock, flue);
+    result.shell.damper=s.items.size();
     if (!w.damper)
         solid({-.26, 1.79, 4.15}, {.26, 1.85, 4.66}, 0x26252a, flue);
     solid({-.22, 1.78, 3.93}, {.22, 1.89, 4.025}, w.damper ? 0x449b70 : 0xb94323, flue);
@@ -548,6 +554,7 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
                   timber, hearth);
     if (w.burning)
         prop({-.48, .35, 3.98}, {.48, 1.21, 4.51}, 0x06ff9728, hearth);
+    result.shell.lamp=s.items.size();
     // Hanging lantern, footpath and collector.
     solid({1.07, 1.99, -.53}, {1.14, 2.06, .08}, timber, lantern);
     solid({1.09, 1.78, -.51}, {1.12, 2.05, -.48}, 0x232827, lantern);
@@ -556,6 +563,7 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
     solid({.986, 1.46, -.60}, {1.214, 1.735, -.36}, w.lit ? 0x07ffe4a0 : 0x645538, lantern);
     for (double x : {.97, 1.20})
         solid({x, 1.44, -.62}, {x + .03, 1.74, -.59}, 0x0b302f2a, lantern);
+    result.shell.end=s.items.size();
     if (upper) {
         // Stone retaining wall and sill. The removable timber screen is
         // wholly outside the vent measurement channel.

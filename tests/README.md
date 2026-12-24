@@ -1,5 +1,29 @@
 # Acceptance tests
 
+## Modular village
+
+The [carpentry test](carpentry.cpp) runs without Vulkan. It checks retained stock against exposed quad centre samples, floor volume and inclusive edges, the vertical chimney passage, transformed bounds of both tiers, conservative edge contact, sliding door and lamp isolation, optional canopy placement, remote proxy tagging and the village record in both games.
+
+On a Windows Vulkan desktop run `cmake --build build --target module_check`. The [R5 runner](../games/clearing/module_check.inl) needs multi-draw indirect, first instance support, timestamps and direct presentation. Each client starts a fresh paused 20-house village. The seven views exercise the porch, closed door, inside with the door and window open, extended canopy, lane at night, overhead and facing away. Full issues one direct draw per part. CPU tests the transformed bounds and draws survivors directly. GPU emits one command per candidate in order with zero indices for rejected parts. GPU + LOD also chooses the simplified range if the nearest point on the bounding box exceeds 18 m.
+
+- Compare CPU and GPU selection counts and triangle counts. Compare **every pixel** with the complete full-detail image in each client. Check encoded village bytes before and after each mode. Reject invalid index counts before publication. Repeating the placement list must write zero records.
+- Log the separate LOD differences as changed pixels and as pixels with an RGB channel differing by more than four code values. The latter is a diagnostic. Turning culling on at equal detail has zero tolerance.
+- Rotate the starting path by view. Warm up five frames, then record 20 frames at 1920 × 1080 without HUD, stepping or image readback. The subsequent image capture is untimed. GPU timestamps include selection, raster and world shading. Total measures draw through retirement including FIFO pacing. Separate publication covers the scene update once per view.
+
+### R5 results
+
+2026-12-24 on RTX 4070 Ti SUPER, Windows, direct Vulkan FIFO, three images. See [grid](../benchmarks/results/2026-12-24-r5-grid.csv) and [mesh](../benchmarks/results/2026-12-24-r5-mesh.csv). Full-detail culling matched every image. Every path preserved the village bytes. The door change wrote one 112-byte part record. Other world geometry and construction updates have their own costs.
+
+| View | Accepted / supplied | Full triangles | Culled triangles | Culled with LOD | Grid raster ms, Full to LOD | Mesh raster ms, Full to LOD |
+| --- | --- | --- | --- | --- | --- | --- |
+| Porch | 1,649 / 2,300 | 1,337,120 | 959,188 | 412,252 | 0.178 to 0.122 | 0.169 to 0.123 |
+| Lane | 330 / 2,301 | 1,337,302 | 195,304 | 112,828 | 0.173 to 0.110 | 0.173 to 0.110 |
+| Overview | 2,301 / 2,301 | 1,337,302 | 1,337,302 | 497,302 | 0.160 to 0.114 | 0.162 to 0.115 |
+
+The library took 12.48 / 12.67 ms to build and upload once. Both levels together occupy 3,074,008 indexed bytes within 78,824,816 tracked Vulkan allocation bytes. The porch used 257,600 bytes of live instance records. Resident CPU recipes and driver overhead are outside those figures. The overview changed 229,847 pixels in each game with distant simplification. A near closed door filling the view hid all such differences. Facing away accepted zero pieces.
+
+Submission savings varied by view. Direct CPU selection beat indirect raster time in the lane. Full and GPU + LOD median porch GPU time was 3.53 and 2.96 ms for grid, 3.81 and 3.77 ms for mesh. Paced medians stayed near 6.95 ms. These short runs establish no consistent frame-rate gain. Frustum tests still submit hidden rooms. Abrupt LOD transitions, visibility of individually damaged parts, occlusion culling, physical shadow fidelity and larger unique asset sets need further checks.
+
 ## Stove yard
 
 Run `cmake --build build --target yard_check` on a Windows Vulkan desktop. The [runner](../games/clearing/yard_check.inl) uses a disposable save directory in the build tree for each client. The [grid](../benchmarks/results/2026-12-24-r4-grid.csv) and [mesh](../benchmarks/results/2026-12-24-r4-mesh.csv) results replicate one experiment on the RTX 4070 Ti SUPER. [Controls and save locations](../games/clearing/README.md#stove-yard) cover ordinary play.

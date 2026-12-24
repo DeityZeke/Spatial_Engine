@@ -1,5 +1,8 @@
 #version 450
 layout(local_size_x=8,local_size_y=8) in;
+#ifdef MODULES
+layout(binding=5,rgba32ui) readonly uniform uimage2D visibility;
+#endif
 struct Node {
     vec3 lo; uint end;
     vec3 hi; uint color;
@@ -69,6 +72,12 @@ Hit traceLocal(vec3 o,vec3 d,float farT,bool shadow,bool aerosol,uint root){
             continue;
         }
         uint c=nodes[idx].color,mat=c>>24;
+#ifdef MODULES
+        if((mat&64u)!=0u) {
+            if(!shadow && !aerosol) continue;
+            mat&=63u;
+        }
+#endif
         if(aerosol){
             if(mat==1u||mat==2u||mat==5u||mat==6u||mat==7u||mat==9u)continue;
         }else if(mat==6u||((mat==7u||mat==10u||mat==11u)&&shadow)) continue;
@@ -662,7 +671,27 @@ void main(){
     float facing=max(dot(sun,d),0.);
     sky+=vec3(1,.82,.51)*(pow(facing,48.)*.4+smoothstep(.998,.999,facing))*daylight;
     sky=mix(sky,vec3(.38,.48,.56),rain*.65);
-    Hit h=trace(eye,d,85.,false);
+    float horizon=85.;
+#ifdef MODULES
+    if(eye.y>10.)horizon=160.;
+#endif
+    Hit h=trace(eye,d,horizon,false);
+#ifdef MODULES
+    // Keep all physical proxies for shadow and aerosol rays, independently
+    // of camera frustum and detail selection in the primary pass.
+    bool moduleHit=false;
+    if(highlight>=6u){
+        uvec4 data=imageLoad(visibility,ivec2(xy));
+        if(data.w!=0u){
+            vec3 n=vec3(unpackSnorm2x16(data.x),uintBitsToFloat(data.y));
+            float t=uintBitsToFloat(data.w)/dot(n,d);
+            if(t>0. && t<h.t){
+                h=Hit(t,n,data.z,false);
+                moduleHit=true;
+            }
+        }
+    }
+#endif
     float glassT=paneDistance;
     vec3 result=sky;
     if(h.color!=0u){
@@ -701,6 +730,14 @@ void main(){
             base*=end>.5?.88+.11*ring+.14*grain:.78+.35*fibre+.08*grain;
         }
         if(mat==8u)base*=.86+.2*grain;
+#ifdef MODULES
+        if(moduleHit) {
+            if(mat==20u)base*=.87+.16*grain+.06*hash(floor(texel*64.));
+            if(mat==4u)base*=.93+.1*hash(floor(texel*vec3(3,92,92)));
+            // Clear the proxy envelope for inlaid planks and angled eaves.
+            q=p+n*(mat==20u?.052:.026);
+        }
+#endif
         if(highlight>=6u && mat==8u && n.y>.9 && abs(p.y-.25)<.001){
             vec2 slot=abs(vec2(p.x-.5*round(p.x*2.),p.z-3.65625));
             float edge=max(slot.x,slot.y);
@@ -811,7 +848,12 @@ void main(){
                 }
             }
         }
-        float fog=1.-exp(-max(0.,h.t-5.)*(.032+.028*rain));
+        float density=.032+.028*rain;
+#ifdef MODULES
+        // Keep ground mist near the meadow when looking down from above.
+        density*=mix(1.,.22,smoothstep(3.,18.,(eye.y+p.y)*.5)*(1.-smoothstep(74.,135.,h.t)));
+#endif
+        float fog=1.-exp(-max(0.,h.t-5.)*density);
         result=mix(result,haze,fog);
     }
     if(lit>.5){

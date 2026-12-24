@@ -69,7 +69,17 @@ struct WoodBox {
     unsigned color{}, id{};
 };
 std::array<WoodBox, Timber::count + 2> woodGeometry(const Timber &);
+// Index spans of structural proxies in a generated scene. Presentation
+// may replace primary visibility while keeping the full shadow geometry.
+struct Shell {
+    size_t floor{},equipment{},roof{},range{},stack{},damper{},lamp{},end{};
+    bool contains(size_t i) const {
+        return (floor<=i && i<equipment) || (roof<=i && i<range) ||
+               (stack<=i && i<damper) || (lamp<=i && i<end);
+    }
+};
 struct Frame {
+    Shell shell;
     Scene geometry;
     std::vector<Box> blockers;
     Openings air;

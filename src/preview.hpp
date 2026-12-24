@@ -1,6 +1,6 @@
 #pragma once
 #include "spatial.hpp"
-#include "indexed.hpp"
+#include "visibility.hpp"
 #include <span>
 #include <memory>
 
@@ -51,7 +51,7 @@ struct FrameStats {
     double rasterMs{};
     double computeMs{-1}, transferMs{-1}, waitMs{}, acquireMs{}, submitMs{}, presentMs{}, overlayMs{};
     size_t nodeBytes{}, reservedNodeBytes{}, overlayBytes{}, readbackBytes{}, localBytes{};
-    unsigned images{};
+    unsigned images{},candidates{},visible{},triangles{},coarse{};
 };
 class Vulkan {
     struct Device;
@@ -62,7 +62,10 @@ class Vulkan {
     // An optional immutable storage buffer replaces the writable scene hierarchy
     // at binding 1 for a separate compute shader.
     explicit Vulkan(const char *shader, void *window = nullptr, std::span<const uint32_t> storage = {},
-                    const char *rasterPrefix = nullptr,size_t pageWords = 0);
+                    const char *rasterPrefix = nullptr,size_t pageWords = 0,bool modular = false);
+    size_t place(std::span<const Instance>);
+    bool indirect() const;
+    void visibility(Visibility);
     // An optional writable tail after the immutable shader words. Offsets
     // are absolute in words. Retire and validate the entire batch first.
     struct Write { unsigned first; std::span<const uint32_t> words; };

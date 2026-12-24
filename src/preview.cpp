@@ -122,7 +122,8 @@ struct Vulkan::Device {
         VkBuffer handle{};
         VkDeviceMemory memory{};
         void *data{};
-    } buffers[5];
+    } buffers[6];
+    #include "visibility.inl"
     size_t allocated{}, localBytes{}, nodeBytes{}, reservedBytes{};
     #include "presentation.inl"
     #include "raster.inl"
@@ -190,6 +191,15 @@ struct Vulkan::Device {
         VkDeviceCreateInfo create{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
         create.queueCreateInfoCount = 1;
         create.pQueueCreateInfos = &q;
+        VkPhysicalDeviceFeatures features{};
+        if(modular) {
+            VkPhysicalDeviceFeatures support{};
+            vkGetPhysicalDeviceFeatures(gpu,&support);
+            indirect=support.multiDrawIndirect && support.drawIndirectFirstInstance &&
+                     props.limits.maxDrawIndirectCount>=instanceLimit;
+            features.multiDrawIndirect=features.drawIndirectFirstInstance=indirect;
+            create.pEnabledFeatures=&features;
+        }
         const char *swap = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
         if (surface) {
             create.enabledExtensionCount = 1;
@@ -200,17 +210,18 @@ struct Vulkan::Device {
         VkPhysicalDeviceMemoryProperties mem;
         vkGetPhysicalDeviceMemoryProperties(gpu, &mem);
         initPresentation(mem);
-        VkDescriptorSetLayoutBinding bindings[6]{};
-        VkDescriptorBufferInfo infos[5]{};
-        for (unsigned i = 0; i < 5; i++) {
+        VkDescriptorSetLayoutBinding bindings[7]{};
+        VkDescriptorBufferInfo infos[6]{};
+        for (unsigned i = 0; i < (modular?6u:5u); i++) {
             Storage &b = buffers[i];
             VkBufferCreateInfo buffer{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-            buffer.size = i == 4   ? (surface ? (pixelCount + hudHeader) * 4 : 4)
+            buffer.size = i == 5 ? visibilitySize : i == 4   ? (surface ? (pixelCount + hudHeader) * 4 : 4)
                           : i == 3 ? sizeof(FieldCell) * 4096 + 16
                           : i == 2 ? sizeof(Basis) + trailBytes + maxClouds * sizeof(Cloud)
                           : i      ? (immutable ? storage.size_bytes()+4*pageWords : maxNodes * sizeof(Node))
                                    : width * height * 4;
             buffer.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+            if(i==5) buffer.usage|=VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
             if (pull && i==1) buffer.usage|=VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
             if (surface && i == 0)
                 buffer.usage |= VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
@@ -226,7 +237,7 @@ struct Vulkan::Device {
             if (output)
                 flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
             unsigned preferred = i || output ? VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT : VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
-            if (prefix && i==4) preferred=VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
+            if ((prefix && i==4) || i==5) preferred=VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
             unsigned choice = mem.memoryTypeCount;
             for (unsigned j = 0; j < mem.memoryTypeCount; ++j) {
                 unsigned supported = mem.memoryTypes[j].propertyFlags;
@@ -265,10 +276,14 @@ struct Vulkan::Device {
             if(pull) bindings[1].stageFlags=stages;
             bindings[5]={5,VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,1,VK_SHADER_STAGE_COMPUTE_BIT,nullptr};
         }
-        info.bindingCount = prefix ? 6 : 5;
+        if(modular) {
+            bindings[6]={6,VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,1,stages,nullptr};
+            std::memset(header(),0,32);
+        }
+        info.bindingCount = modular?7:prefix ? 6 : 5;
         info.pBindings = bindings;
         check(vkCreateDescriptorSetLayout(dev, &info, nullptr, &layout));
-        VkDescriptorPoolSize size[]{{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,5},{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,1}};
+        VkDescriptorPoolSize size[]{{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,modular?6u:5u},{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,1}};
         VkDescriptorPoolCreateInfo dp{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
         dp.maxSets = 1;
         dp.poolSizeCount = prefix ? 2 : 1;
@@ -279,7 +294,7 @@ struct Vulkan::Device {
         ds.descriptorSetCount = 1;
         ds.pSetLayouts = &layout;
         check(vkAllocateDescriptorSets(dev, &ds, &set));
-        VkWriteDescriptorSet writes[6]{};
+        VkWriteDescriptorSet writes[7]{};
         for (unsigned i = 0; i < 5; i++) {
             writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
             writes[i].dstSet = set;
@@ -290,6 +305,8 @@ struct Vulkan::Device {
         }
         VkDescriptorImageInfo view{VK_NULL_HANDLE,visibility.view,VK_IMAGE_LAYOUT_GENERAL};
         writes[5]={VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,nullptr,set,5,0,1,VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,&view};
+        if(modular) writes[6]={VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,nullptr,set,6,0,1,
+                               VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,nullptr,&infos[5],nullptr};
         vkUpdateDescriptorSets(dev, info.bindingCount, writes, 0, nullptr);
         VkPushConstantRange range{stages, 0, sizeof(Camera)};
         VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
@@ -300,6 +317,7 @@ struct Vulkan::Device {
         check(vkCreatePipelineLayout(dev, &pl, nullptr, &pipelineLayout));
         shader=moduleFrom(path);
         if (prefix) makeRaster(prefix);
+        if (indirect) makeCull(prefix);
         VkComputePipelineCreateInfo cp{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
         cp.layout = pipelineLayout;
         cp.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
@@ -322,6 +340,8 @@ struct Vulkan::Device {
             vkDeviceWaitIdle(dev);
             destroyPresentation();
             destroyRaster();
+            vkDestroyPipeline(dev,cull,nullptr);
+            vkDestroyShaderModule(dev,cullShader,nullptr);
             vkDestroyCommandPool(dev, pool, nullptr);
             vkDestroyPipeline(dev, pipeline, nullptr);
             vkDestroyShaderModule(dev, shader, nullptr);
@@ -342,9 +362,17 @@ struct Vulkan::Device {
             vkDestroyInstance(instance, nullptr);
     }
 };
-Vulkan::Vulkan(const char *path, void *window, std::span<const uint32_t> storage,const char *prefix,size_t pageWords)
+Vulkan::Vulkan(const char *path, void *window, std::span<const uint32_t> storage,const char *prefix,size_t pageWords,bool modular)
     : device(std::make_unique<Device>()) {
+    if(modular && (!prefix || pageWords || !storage.empty())) throw std::invalid_argument("Invalid modular scene");
+    device->modular=modular;
     device->init(path, static_cast<HWND>(window),storage,prefix,pageWords);
+}
+size_t Vulkan::place(std::span<const Instance> instances) { return device->place(instances); }
+bool Vulkan::indirect() const { return device->indirect; }
+void Vulkan::visibility(Visibility v) {
+    if(!device->indirect && v>Visibility::cpu) throw std::logic_error("Indirect drawing unavailable");
+    device->mode=v;
 }
 void Vulkan::uploadWords(std::span<const Write> writes) {
     auto &d=*device;
@@ -603,6 +631,8 @@ std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> 
     if (clouds.size() > maxClouds)
         throw std::length_error("Too many preview clouds");
     view.cloudCount = static_cast<unsigned>(clouds.size());
+    if(d.modular && (!draws.empty() || (view.highlight>=6 && d.previous.empty())))
+        throw std::invalid_argument("Module scene requires its own placement list");
     if(!draws.empty() && (!d.pass || (!d.pull && draws.size()>d.sampleCount/4) ||
         std::any_of(draws.begin(),draws.end(),[&](IndexRange r){
             return !r.count || r.count%3 || size_t(r.first)+r.count>d.indexCount ||
@@ -641,8 +671,9 @@ std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> 
     check(vkBeginCommandBuffer(d.cmd, &begin));
     d.startTiming();
     vkCmdPushConstants(d.cmd,d.pipelineLayout,d.stages,0,sizeof(view),&view);
-    d.drawRaster(draws);
-    if (!draws.empty()) {
+    bool modules=d.modular && view.highlight>=6 && !d.previous.empty();
+    d.drawRaster(draws,view,modules);
+    if (!draws.empty() || modules) {
         d.timedRaster=true;
         d.stamp(3,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
     }

@@ -85,3 +85,5 @@ vkCmdEndRenderPass
 vkCmdBindVertexBuffers
 vkCmdBindIndexBuffer
 vkCmdDrawIndexed
+vkCmdDrawIndexedIndirect
+vkGetPhysicalDeviceFeatures

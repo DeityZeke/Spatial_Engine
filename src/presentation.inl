@@ -41,6 +41,7 @@ void startTiming() {
     }
 }
 void readTiming() {
+    if(modular && timedRaster) readSelection();
     if (!queries)
         return;
     uint64_t ticks[4]{};

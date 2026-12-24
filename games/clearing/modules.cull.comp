@@ -1,0 +1,28 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#define CULL
+#include "modules.glsl"
+layout(local_size_x=64) in;
+bool outside(vec3 p,vec3 e,vec3 n){
+    return dot(n,p)+dot(abs(n),e)<-.002;
+}
+void main(){
+    uint i=gl_GlobalInvocationID.x;
+    if(i>=total)return;
+    Instance m=parts[i];
+    vec3 p=m.centre.xyz-eye,e=m.extent.xyz;
+    vec3 right=normalize(cross(vec3(0,1,0),forward));
+    vec3 up=cross(forward,right);
+    vec3 h=forward*(512./475.),v=forward*(288./475.);
+    bool skip=outside(p,e,h+right)||outside(p,e,h-right)||outside(p,e,v+up)||outside(p,e,v-up);
+    // Closest possible distance. Keep near seams in the detailed tier.
+    vec3 gap=max(abs(p)-e,vec3(0));
+    bool low=mode==3 && dot(gap,gap)>18.*18.;
+    uvec2 r=low?m.ranges.zw:m.ranges.xy;
+    draws[i]=Draw(skip?0u:r.y,1u,r.x,0,i);
+    if(!skip){
+        atomicAdd(visible,1u);
+        atomicAdd(triangles,r.y/3u);
+        if(low)atomicAdd(coarse,1u);
+    }
+}
