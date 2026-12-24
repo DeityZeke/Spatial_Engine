@@ -1748,6 +1748,87 @@ void rangeTrial(Style style) {
     CHECK(std::abs(oxygen + a.oxygenIn - a.oxygenOut - a.oxygenUsed - a.room.oxygen()) < 1e-8);
     CHECK(std::abs(a.oxygenUsed * w.oxygenDensity * w.joulesPerKgO2 - (fuel - w.fuelJ())) < 1e-4);
 }
+void hydraulicTrial(Style style) {
+    World w;
+    w.stove.emplace(false, true);
+    auto &kit = w.vessels;
+    CHECK(kit.move(0, WaterKit::tap));
+    auto air = build(style,w).air;
+    w.tick(air);
+    CHECK(!kit.dischargeRate && !kit.cups[0].kg);
+    for (unsigned gate = 1; gate <= 4; ++gate) {
+        kit.valve = gate;
+        air = build(style,w).air;
+        CHECK(air.tap.area == gate / 65536. && air.streamStop < .64);
+    }
+    auto initial = w.moisture.vapourKg;
+    auto energy = [&] {
+        double total = w.airState.room.energy(w.shell) + w.airState.lost + moistureEnergy(w) + w.fuelJ();
+        for (int i=0; i<4; ++i)
+            total += w.stove->piece(i).inventory().energy;
+        return total;
+    };
+    double initialJ = energy();
+    auto check = [&] {
+        CHECK(std::abs(kit.accountedKg()+w.moisture.vapourKg+w.moisture.filmKg+
+                       w.moisture.netOutKg-initial) < 1e-9);
+        CHECK(std::abs(energy()-initialJ) < 1e-4);
+    };
+    auto interrupted = w;
+    auto invalid = air;
+    invalid.tap.area = -1;
+    auto before = interrupted.saveCabin();
+    bool rejected = false;
+    try {
+        interrupted.tick(invalid);
+    } catch (const std::invalid_argument &) { rejected = true; }
+    CHECK(rejected && interrupted.saveCabin() == before);
+    w.tick(air);
+    double rate = kit.dischargeRate;
+    CHECK(rate > .098 && rate < .100 && std::abs(kit.cups[0].degrees()-12) < 1e-10);
+    Walker ear{{5.35,1.32,2.19}, -1.08, -.18};
+    auto splash = listen(ear, {}, 0, nullptr, &kit, &air);
+    CHECK(splash.wetImpact && splash.stream > .9);
+    WoodlandSound mixer;
+    std::vector<StereoFrame> sound(WoodlandSound::sampleRate);
+    mixer.fill(sound,splash);
+    CHECK(std::any_of(sound.begin(),sound.end(),[](StereoFrame f){return f != StereoFrame{};}));
+    for (int i=0; i<720; ++i)
+        w.tick(air);
+    CHECK(kit.dischargeRate < rate && kit.overflow.kg > .1 && !kit.missed.kg);
+    check();
+    kit.board = true;
+    air = build(style,w).air;
+    CHECK(air.streamStop == .828125);
+    auto impact = listen(ear, {}, 0, nullptr, &kit, &air);
+    CHECK(!impact.wetImpact && impact.impactGain < splash.impactGain);
+    auto saved = w.saveCabin();
+    auto restored = World::loadCabin(saved,{0,1,-2},style);
+    auto other = build(style,restored).air;
+    for (int i=0; i<120; ++i) {
+        (void)kit.level();
+        w.tick(air);
+        restored.tick(other);
+    }
+    CHECK(kit.missed.kg > .1 && restored.saveCabin() == w.saveCabin());
+    check();
+    kit.board = false;
+    CHECK(kit.move(0,WaterKit::yard));
+    air = build(style,w).air;
+    auto missed = kit.missed.kg;
+    for (int i=0; i<4200; ++i)
+        w.tick(air);
+    CHECK(!kit.dischargeRate && kit.reservoir.kg == .6103515625 && kit.missed.kg > missed + 1);
+    CHECK(!listen(ear, {}, 0, nullptr, &kit, &air).stream);
+    check();
+    double received = kit.refill(0);
+    CHECK(received > .9 && !kit.cups[0].kg);
+    check();
+    w.tick(air);
+    CHECK(kit.dischargeRate > 0 && kit.dischargeRate < rate);
+    std::cout << "Initial tap g/s " << rate*1000 << " refill kg " << received
+              << " residual J " << energy()-initialJ << std::endl;
+}
 void boilingTrial(Style style) {
     World w;
     auto &h = w.stove.emplace(false, true);
@@ -1859,7 +1940,15 @@ void boilingTrial(Style style) {
     (void)Timber::read(cursor);
     cursor.take(3 * 4 + 8 + 2 * 4);
     auto startMoisture = historical.end() - cursor.rest.size();
-    historical.erase(startMoisture, startMoisture + 6 * 8 + 2 * 4 + 18 * 8);
+    auto prior = historical;
+    auto tankStart = prior.begin() + (startMoisture-historical.begin()) + 6*8 + 152;
+    prior.erase(tankStart, tankStart+32);
+    prior[3] = 9;
+    auto priorHash = records::checksum(records::View(prior).subspan(8));
+    for (int i=0; i<4; ++i)
+        prior[4+i] = std::uint8_t(priorHash >> (8*i));
+    CHECK(World::loadCabin(prior,{0,1,-2},style).saveCabin() == wet);
+    historical.erase(startMoisture, startMoisture + 6 * 8 + 2 * 4 + 18 * 8 + 32);
     historical[3] = 7;
     auto checksum = records::checksum(records::View(historical).subspan(8));
     for (int i = 0; i < 4; ++i)
@@ -2095,6 +2184,7 @@ int main() {
         calibratedFire(style);
         rangeTrial(style);
         boilingTrial(style);
+        hydraulicTrial(style);
     }
     for (auto style : {Style::grid, Style::mesh})
         forgeTrial(style);

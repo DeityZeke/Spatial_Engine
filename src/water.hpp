@@ -1,5 +1,6 @@
 #pragma once
 #include "spatial.hpp"
+#include <limits>
 
 namespace spatial {
 // A batch in transit or a cumulative receipt, referenced to liquid at 0 C.
@@ -40,7 +41,20 @@ struct Delivery {
     unsigned receiver{}; // zero means no intersected opening
     Liquid excess;
 };
-Delivery fall(Vec source, Liquid, std::span<const UprightVessel>);
+Delivery fall(Vec source, Liquid, std::span<const UprightVessel>,
+              double barrierY = -std::numeric_limits<double>::infinity());
+
+// Signed volume in m³ for a fixed aperture and linear change of head with
+// transferred volume. For two constant sections use 1/A + 1/B in m^-2.
+double hydraulicVolume(double head, double inverseStorage, double effectiveArea, double gravity, double dt);
+struct HydraulicOutlet {
+    double area, coefficient;
+    Liquid released{};
+};
+// Outlets share one discharge elevation in metres and atmospheric pressure.
+void discharge(UprightVessel donor, double elevation, std::span<HydraulicOutlet>, double gravity, double dt);
+// A controlled pour leaves rejected water in the source.
+double transferWater(WaterPool &source, WaterPool &target, double capacityKg);
 
 // Well-mixed vapour coupled to one thermally active surface and its wet film.
 // Mass in kg, energies in J. Net exterior transfers are positive outward.

@@ -67,9 +67,50 @@ double UprightVessel::level() const {
     checkWater(water.kg <= capacity());
     return inside.lo.y + water.kg / (1000 * area());
 }
-Delivery fall(Vec source, Liquid batch, std::span<const UprightVessel> vessels) {
+double hydraulicVolume(double head, double inverseStorage, double effectiveArea, double gravity, double dt) {
+    checkWater(std::isfinite(head) && inverseStorage >= 0 && effectiveArea >= 0 && gravity >= 0 &&
+               dt >= 0 && std::isfinite(inverseStorage + effectiveArea + gravity + dt));
+    if (!head || !effectiveArea || !gravity || !dt)
+        return 0;
+    // sqrt(abs(head)) falls linearly. Use the mean endpoint speed to avoid
+    // cancellation on short steps and stop at equilibrium on long steps.
+    double start = std::sqrt(std::abs(head));
+    double k = effectiveArea * std::sqrt(2 * gravity) * dt;
+    double end = start - .5 * inverseStorage * k;
+    double volume = end <= 0 ? std::abs(head) / inverseStorage : .5 * (start + end) * k;
+    checkWater(std::isfinite(volume));
+    return std::copysign(volume, head);
+}
+void discharge(UprightVessel donor, double elevation, std::span<HydraulicOutlet> ports,
+               double gravity, double dt) {
+    donor.level();
+    checkWater(elevation >= donor.inside.lo.y && elevation <= donor.inside.hi.y);
+    double area = donor.area(), total = 0;
+    for (auto &p : ports) {
+        checkWater(p.area >= 0 && p.coefficient >= 0 && p.coefficient <= 1);
+        total += p.area * p.coefficient;
+    }
+    double remaining = std::max(0., donor.water.kg - 1000 * area * (elevation - donor.inside.lo.y));
+    double head = remaining / (1000 * area);
+    double mass = std::min(remaining, 1000 * hydraulicVolume(head, 1 / area, total, gravity, dt));
+    Liquid flow = donor.water.withdraw(mass);
+    // Allocate from the same starting level, never draining in outlet order.
+    for (auto &p : ports) {
+        double share = total ? p.area * p.coefficient / total : 0;
+        p.released = {flow.kg * share, flow.joules * share};
+    }
+}
+double transferWater(WaterPool &source, WaterPool &target, double capacityKg) {
+    checkWater(&source != &target && std::isfinite(capacityKg) && target.kg <= capacityKg);
+    auto next = source;
+    auto batch = next.withdraw(std::min(source.kg, capacityKg - target.kg));
+    target.receive(batch, capacityKg);
+    source = next;
+    return batch.kg;
+}
+Delivery fall(Vec source, Liquid batch, std::span<const UprightVessel> vessels, double barrierY) {
     batch.validate();
-    checkWater(std::isfinite(length(source)));
+    checkWater(std::isfinite(length(source)) && !std::isnan(barrierY));
     const UprightVessel *hit = nullptr;
     for (size_t i = 0; i < vessels.size(); ++i) {
         auto &v = vessels[i];
@@ -77,7 +118,7 @@ Delivery fall(Vec source, Liquid batch, std::span<const UprightVessel> vessels) 
         for (auto &prior : vessels.first(i))
             checkWater(prior.id != v.id && &prior.water != &v.water);
         auto [lo, hi] = v.inside;
-        if (source.y < hi.y || source.x < lo.x || source.x >= hi.x ||
+        if (hi.y <= barrierY || source.y < hi.y || source.x < lo.x || source.x >= hi.x ||
             source.z < lo.z || source.z >= hi.z)
             continue;
         if (!hit || hi.y > hit->inside.hi.y || (hi.y == hit->inside.hi.y && v.id < hit->id))

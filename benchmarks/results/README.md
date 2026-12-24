@@ -1,5 +1,7 @@
 # Experimental results
 
+The gravity-fed tank milestone repeats the [full village matrix](2026-12-23-hydraulics-village.csv) and [vessel trials](2026-12-23-hydraulics.csv), including an open versus closed tap at every house. See [timings and limitations](../../tests/README.md#hydraulic-head). Live profile exports append `tank_kg,tap_kg_s,tap_m2` for the focused house.
+
 The containment milestone repeats the village sweep [before](2026-12-23-containment-before.csv) and [after](2026-12-23-containment-after.csv) runoff, then exercises [dry stands and active rain capture](2026-12-23-vessels.csv). See [vessel workloads](../../tests/README.md#liquid-containment) for commands, timings and memory scope. The benchmark keeps the same CSV columns. New live range profiles append current vessel masses, water in transit, misses, overflow, rain imports and transfers to the skillet in kg.
 
 The [shared inlet sweep](2026-12-23-inlets.csv) repeats the village workloads with three search paths and adds 20 established fires in both 20 and 1,000 houses. See [collection measurements](../../tests/README.md#shared-inlet-search). [Grid](2026-12-23-pages-grid.csv) and [mesh](2026-12-23-pages-mesh.csv) repeat the live street walk with [incremental geometry publication](../../tests/README.md#village-publication).

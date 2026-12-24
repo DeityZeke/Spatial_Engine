@@ -42,7 +42,8 @@ void seed(Village &v) {
 void run(Style style, unsigned count, std::string_view scenario) {
     unsigned steps = count <= 20 ? 60 : count <= 100 ? 24 : count <= 250 ? 10 : 3;
     bool fixed = scenario == "twenty";
-    bool vessels = scenario == "stands" || scenario == "rain";
+    bool tap = scenario == "tap" || scenario == "shut";
+    bool vessels = scenario == "stands" || scenario == "rain" || tap;
     if (vessels)
         steps = 30;
     if (fixed)
@@ -52,8 +53,11 @@ void run(Style style, unsigned count, std::string_view scenario) {
                 scenario == "mixed" ? Village::Start::mixed : Village::Start::cooking;
     Village initial(style, count, mode, scenario == "wide" ? 10 : 1);
     if (vessels) {
-        for (unsigned i = 0; i < count; ++i)
-            initial.house(i).vessels.move(0, WaterKit::yard);
+        for (unsigned i = 0; i < count; ++i) {
+            auto &kit = initial.house(i).vessels;
+            kit.move(0, tap ? WaterKit::tap : WaterKit::yard);
+            kit.valve = scenario == "tap" ? 4 : 0;
+        }
         initial.rebuild(0);
         for (unsigned i = 1; i < count; ++i)
             initial.lots[i].air = initial.lots[0].air;
@@ -95,8 +99,9 @@ void run(Style style, unsigned count, std::string_view scenario) {
             auto state = v.house(i).saveCabin(v.lots[i].origin);
             if (vessels) {
                 auto &kit = v.house(i).vessels;
-                if ((kit.cups[0].kg > 0) != (scenario == "rain") || kit.cups[1].kg)
-                    throw std::runtime_error("unexpected rain capture");
+                if ((kit.cups[0].kg > 0) != (scenario == "rain" || scenario == "tap") ||
+                    (kit.dischargeRate > 0) != (scenario == "tap") || kit.cups[1].kg)
+                    throw std::runtime_error("unexpected vessel transfer");
             }
             received += v.house(i).airState.collected;
             if (search == OutdoorSearch::exhaustive)
@@ -134,7 +139,7 @@ int main(int argc, char **argv) {
             if (n <= limit) {
                 if (argc > 2 && std::string_view(argv[2]) == "vessels") {
                     if (n == 20 || n == 1000)
-                        for (auto scene : {"stands", "rain"})
+                        for (auto scene : {"stands", "rain", "shut", "tap"})
                             run(style, n, scene);
                     continue;
                 }

@@ -43,6 +43,8 @@ void village(Style style) {
     CHECK(v.current.stove->water().kg == .25 && v.house(3).stove->water().kg == 0);
     v.apply(Action::rain);
     CHECK(v.house(0).vessels.move(0, WaterKit::yard));
+    CHECK(v.house(0).vessels.move(1, WaterKit::tap));
+    v.house(0).vessels.valve = 3;
     v.rebuild(0, true);
     auto updated = display.pages(v, view);
     CHECK(updated[0].scene != pages[0].scene && updated[1].scene == pages[1].scene);
@@ -69,6 +71,7 @@ void village(Style style) {
     CHECK(std::abs(smoke - generated) < 1e-9);
     CHECK(v.house(0).water > 0 && v.house(0).fuelJ() == World::chargeJ);
     CHECK(v.house(0).vessels.cups[0].kg > 0 && !v.current.vessels.rainIn.kg);
+    CHECK(v.house(0).vessels.cups[1].kg > .14 && !v.current.vessels.dischargeRate);
     CHECK(v.house(17).fuelJ() < World::charges * World::chargeJ);
     CHECK(v.house(17).airState.seconds == v.current.airState.seconds);
     player.eye = {7.02, 1.57, -6};

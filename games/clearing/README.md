@@ -89,7 +89,21 @@ Try this in either **Range.cmd** or at a village range with **M**. Press **Tab**
 
 **F5** and **F9** include positions, water, heat, runoff in transit, missed drops and overflow. **F3** then **F4** exports the focused cabin's inventories and cumulative transfers. Weather affects every village house. The vessels stay on their own plot.
 
-The [first containment trial](../../tests/README.md#liquid-containment) uses upright vessels and four fixed placements. Moving and pouring are immediate. Beads illustrate grouped flow. Missed water and spills retain mass and energy in separate totals. There are no floor puddles, tipping, freezing or transfers from the existing rain barrel yet.
+The [containment trial](../../tests/README.md#liquid-containment) uses upright vessels and five fixed placements, including the tap below. Moving and pouring are immediate. Beads illustrate grouped flow. Missed water and spills retain mass and energy in separate totals. There are no floor puddles, tipping, freezing or transfers from the existing rain barrel yet.
+
+### Gravity-fed tank
+
+![Water flowing into the smaller vessel while the other sits on the rain stand](header-tank.png)
+
+Open [Microvoxel Range](../microvoxel/Range.cmd) or [Traditional 3D Range](../traditional_3d/Range.cmd). In a village, first use **M** to work at the current range.
+
+1. Press **T** to inspect the outdoor tank and **5** to put the selected vessel below the tap. Press **]** once for a trickle and three more times for full flow. **[** closes one step. Watch the red handle and the level behind the graduations. Each mark is 6.25 cm.
+2. Press **B** to slide a board into the stream. The tank keeps draining and **Missed** rises. Remove the board and listen to the change as water hits the vessel. Once the vessel fills, extra water counts toward **Spill**. These totals include other missed drops and overflow in this house.
+3. Move the vessel to **4**, the adjacent rain stand. **Q** selects the other vessel. Move it to **5** while the first one collects rain with **R**. **Y** toggles cover. The tank itself has a lid.
+4. Hold **X** to speed up time. The tap slows as the level falls. At zero head about 610 mL remains below the outlet. Select a filled vessel and press **D**. Water above the outlet starts flowing again if the valve is still open. **E** pours into the skillet instead. Both transfers retain any excess in the vessel.
+5. **Tab** returns to the stove and **T** from the tank goes to the shelf. Brackets control the tap only in tank view. **F5** and **F9** save and restore the hydraulic state. You can leave the valve open and walk to another house.
+
+Each new tank starts with 4 L at 12 °C. Earlier range saves receive this starter inventory once on migration. **Head** is the height of water above the outlet. **Usable** is the volume that can leave through it. See the [model](../../docs/Environmental_and_Resource_Systems.md#gravity-fed-discharge) and [test results](../../tests/README.md#hydraulic-head).
 
 ## Forge
 

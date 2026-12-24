@@ -101,6 +101,7 @@ layout(std430,binding=3) readonly buffer Construction {
     vec4 drift; // horizontal air velocity, boiling and total vapour rates (g/s)
     vec4 pane;  // g/m², sash displacement, runoff g/s, range active
     vec4 cups[4]; // inside floor + liquid level, rim + mass for each vessel
+    vec4 tankLo, tankHi, jet; // cavity + level, rim + kg/s, outlet + impact height
 };
 bool crosses(vec3 o,vec3 inv,vec3 a,vec3 b,float limit){
     vec3 lo=(a-o)*inv,hi=(b-o)*inv;
@@ -566,6 +567,32 @@ vec3 runoffView(vec3 color,vec3 d,float limit){
         vec3 sky=mix(vec3(.22,.45,.55),vec3(.47,.81,.91),daylight);
         color=mix(color,sky,.72+wave)+rim*.17;
         limit=t;
+    }
+    // The gauge and jet are derived from the same inventories as the HUD.
+    vec3 t0=(tankLo.xyz-eye)/d, t1=(tankHi.xyz-eye)/d;
+    float tGlass=top(min(t0,t1));
+    if(tGlass>0.&&tGlass<limit&&bottom(max(t0,t1))>tGlass){
+        vec3 p=eye+d*tGlass;
+        float edge=min(p.z-tankLo.z,tankHi.z-p.z);
+        float shine=1.-smoothstep(.001,.007,abs(edge-.014));
+        vec3 tint=mix(vec3(.11,.40,.54),vec3(.21,.84,.92),
+                      smoothstep(tankLo.y,tankHi.y,p.y));
+        float wet=1.-smoothstep(-.002,.002,p.y-tankLo.w);
+        color=mix(color,mix(vec3(.59,.75,.78),tint,wet),.21+.68*wet);
+        color+=.15*shine+.29*(1.-smoothstep(.001,.006,abs(p.y-tankLo.w)));
+    }
+    if(tankHi.w>0.){
+        vec2 delta=jet.xz-eye.xz;
+        float s=dot(delta,d.xz)/max(.000001,dot(d.xz,d.xz));
+        vec3 p=eye+d*s;
+        float y=jet.y-p.y;
+        if(s>0.&&s<limit&&y>=0.&&p.y>jet.w){
+            float width=.0025+.005*sqrt(tankHi.w*10.);
+            float r=length(p.xz-jet.xz)*(1.+.8*y)/width;
+            float flash=sin(96.*y-time*19.)*.06;
+            color=mix(color,vec3(.45,.79,.92)+.25*(1.-r)+flash,
+                      .92*(1.-smoothstep(.6,1.,r)));
+        }
     }
     if(pane.z<.0001||abs(d.x)<.0001)return color;
     float t=(2.625-eye.x)/d.x;

@@ -253,7 +253,7 @@ void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *wor
                                             World::glassCapacity, World::glassArea, 1 - .25 * w.windowSteps};
                 double watts = next.moisture.advance(boundary, dt, after.exportedKg - before.exportedKg,
                                                       after.exportedJ - before.exportedJ) / dt;
-                watts += next.vessels.advance(next.moisture, boundary, air.obstacles.get(), w.raining, dt) / dt;
+                watts += next.vessels.advance(next.moisture, boundary, air, w.raining, dt) / dt;
                 env.lowExchangeWatts += watts * room.low.volume / room.volume();
                 env.highExchangeWatts += watts * room.high.volume / room.volume();
             }

@@ -46,6 +46,8 @@ struct Openings {
     WallOpening entrance, side;
     Aperture shaft, intake;
     double fireboxArea{};
+    Aperture tap{};
+    double streamStop{};
     struct Gap {
         WallOpening bands;
         Vec normal;
@@ -76,10 +78,20 @@ struct Frame {
 };
 struct Shelter;
 struct WaterKit {
-    static constexpr unsigned yard = 3;
+    static constexpr unsigned yard = 3, tap = 4;
     static constexpr double shelf = .625;
     static constexpr Box supports[]{{{2.46875, shelf-.0390625, 1.5}, {2.8125, shelf, 3.40625}},
-                                    {{3.875, shelf-.046875, 2.15625}, {4.375, shelf, 2.75}}};
+                                    {{3.6875, shelf-.046875, 2.15625}, {4.375, shelf, 3.25}}};
+    static constexpr Box tank{{3.796875, .9375, 2.890625}, {3.875, 1.5625, 3.015625}};
+    static constexpr Box throat{{4.12109375, 1, 2.94921875}, {4.12890625, 1.03125, 2.95703125}};
+    static constexpr double initialKg = 4, initialJ = initialKg * 12 * WaterPool::specificHeat;
+    WaterPool reservoir{initialKg, initialJ};
+    unsigned valve{};
+    bool board{};
+    double dischargeRate{};
+    double level() const;
+    double drainable() const;
+    double refill(unsigned i);
     static constexpr double outlets[]{2.9375, 1.96875};
     std::array<unsigned, 2> slots{0, 2};
     std::array<WaterPool, 2> cups{};
@@ -90,7 +102,7 @@ struct WaterKit {
     void validate() const;
     double accountedKg() const;
     double accountedJ() const;
-    double advance(Moisture &, const Moisture::Boundary &, const Obstacles *, bool rain, double dt);
+    double advance(Moisture &, const Moisture::Boundary &, const Openings &, bool rain, double dt);
 };
 struct World {
     bool opened = false, burning = false, lit = true, damper = true, raining = false, windy = true,

@@ -207,6 +207,19 @@ void refreshConstruction(Frame &frame, Style style, const World &w) {
         if (!port)
             throw std::runtime_error("incomplete firebox geometry");
         air.fireboxArea = port->area;
+        if (w.vessels.valve) {
+            auto aperture = frame.geometry.opening(WaterKit::throat, 1);
+            if (!aperture)
+                throw std::runtime_error("incomplete hydraulic outlet");
+            air.tap = *aperture;
+            auto &p = air.tap.centre;
+            p.y = WaterKit::throat.lo.y;
+            auto hit = air.obstacles->distance(p, {0,-1,0}, p.y - WaterKit::shelf);
+            air.streamStop = hit ? p.y - *hit : WaterKit::shelf;
+        } else {
+            air.tap = {};
+            air.streamStop = WaterKit::shelf;
+        }
     }
     frame.air = std::move(air);
     frame.blockers = std::move(blockers);
@@ -319,9 +332,37 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
             prop({2.6015625, .8125, z-.03125}, {2.75, .8515625, z+.03125}, brass);
             prop({2.609375, .796875, z-.015625}, {2.640625, .8125, z+.015625}, brass);
         }
-        for (double x : {3.90625, 4.28125})
-            for (double z : {2.1875, 2.65625})
+        for (double x : {3.71875, 4.28125})
+            for (double z : {2.1875, 3.15625})
                 prop({x, -.0625, z}, {x+.0625, y-.046875, z+.0625}, timber);
+        // Vented header with a sight glass, brass trim and a sliding gate.
+        auto [lo, hi] = WaterKit::tank;
+        constexpr Color patina = 0x0b24605c, copper = 0x0bb86b38;
+        prop({lo.x-4*t,y,lo.z-4*t}, {hi.x+4*t,lo.y-2*t,hi.z+4*t}, patina);
+        prop({lo.x-5*t,lo.y-2*t,lo.z-5*t}, {hi.x+5*t,lo.y,hi.z+5*t}, copper);
+        prop({lo.x-3*t,lo.y,lo.z}, {lo.x,hi.y,hi.z}, patina);
+        for (double z : {lo.z-2*t, hi.z})
+            prop({lo.x-3*t,lo.y,z}, {hi.x+2*t,hi.y,z+2*t}, copper);
+        prop({lo.x-4*t,hi.y,lo.z-4*t}, {hi.x+4*t,hi.y+3*t,hi.z+4*t}, patina);
+        prop({lo.x-2*t,hi.y+3*t,lo.z-2*t}, {hi.x+2*t,hi.y+4*t,hi.z+2*t}, brass);
+        for (int i = 1; i < 10; ++i) {
+            double mark = lo.y + i*.0625;
+            prop({hi.x,mark,lo.z-t}, {hi.x+2*t,mark+t,lo.z+(i%2 ? 2 : 4)*t}, brass);
+        }
+        auto [a,b] = WaterKit::throat;
+        prop({hi.x,1.03125,a.z-2*t}, {b.x+2*t,1.078125,b.z+2*t}, copper);
+        for (double x : {a.x-2*t,b.x})
+            prop({x,a.y,a.z-2*t}, {x+2*t,b.y,b.z+2*t}, brass);
+        for (double z : {a.z-2*t,b.z})
+            prop({a.x,a.y,z}, {b.x,b.y,z+2*t}, brass);
+        double opening = (b.z-a.z)*w.vessels.valve/4;
+        if (w.vessels.valve < 4)
+            prop({a.x,a.y,a.z+opening}, b, patina);
+        double handle = a.z + .035*w.vessels.valve;
+        prop({4.03,1.078125,a.z-t}, {4.06,1.109375,handle+2*t}, brass);
+        prop({4.01,1.109375,handle-3*t}, {4.08,1.140625,handle+3*t}, 0x0bc64025);
+        if (w.vessels.board)
+            prop({hi.x,.796875,2.84375}, {4.28125,.828125,3.0625}, oak);
         for (unsigned i = 0; i < 2; ++i) {
             auto [a, b] = w.vessels.cavity(i);
             Color enamel = i ? 0x0bd46732 : 0x0b249c98;

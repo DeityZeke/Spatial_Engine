@@ -75,6 +75,51 @@ void moistureExchange() {
     reject([&] { air.advance(b, 1, 1, 1); });
     CHECK(balance() == before);
 }
+void hydraulics() {
+    // Fixed head. 10 mm diameter opening under 0.8 m of water.
+    double area = .000025 * std::acos(-1.);
+    double q = hydraulicVolume(.8, 0, .62 * area, 9.81, 1);
+    CHECK(std::abs(q - .00019292) < 1e-7);
+    CHECK(hydraulicVolume(0, 1, area, 9.81, 10) == 0);
+    CHECK(hydraulicVolume(-.8, 0, .62 * area, 9.81, 1) == -q);
+    CHECK(hydraulicVolume(1, 1, area, 0, 1) == 0);
+    CHECK(hydraulicVolume(1, 1, 0, 9.81, 1) == 0);
+    // Ideal vented sections of 1 and 2 m². Start at 3 and 0 m.
+    double a = 3, b = 0, last = 3;
+    for (int i = 0; i < 100; ++i) {
+        double dv = hydraulicVolume(a-b, 1.5, .01, 9.81, 1);
+        CHECK(dv >= 0 && dv <= last);
+        a -= dv;
+        b += dv/2;
+        last = dv;
+        CHECK(a >= b && std::abs(a + 2*b - 3) < 1e-12);
+    }
+    CHECK(std::abs(a-1) < 1e-12 && a == b);
+    WaterPool pool;
+    UprightVessel donor{1, {{0,0,0},{1,2,1}}, pool};
+    std::array ports{HydraulicOutlet{.001,.5}, HydraulicOutlet{.002,.75}};
+    discharge(donor, .25, ports, 9.81, 1);
+    CHECK(!ports[0].released.kg);
+    pool.pour(1250, 35);
+    auto copy = pool;
+    discharge(donor, .25, ports, 2, 250);
+    // sqrt(h) = 1 - .002*t, giving 0.25 m of head after 250 seconds.
+    CHECK(pool.kg == 500 && ports[0].released.kg == 187.5 && ports[1].released.kg == 562.5);
+    CHECK(ports[0].released.joules + ports[1].released.joules + pool.joules == copy.joules);
+    std::array combined{HydraulicOutlet{.002,1}};
+    for (int i = 0; i < 250; ++i)
+        discharge({2,donor.inside,copy}, .25, combined, 2, 1);
+    CHECK(std::abs(copy.kg - pool.kg) < 1e-9);
+    ports[1].area = -1;
+    reject([&] { discharge(donor, .25, ports, 2, 1); });
+    CHECK(pool.kg == 500 && ports[0].released.kg == 187.5);
+    discharge(donor, .25, combined, 2, 1000);
+    CHECK(pool.kg == 250 && pool.degrees() == 35);
+    discharge(donor, .25, combined, 2, 1);
+    CHECK(!combined[0].released.kg);
+    reject([&] { transferWater(pool, pool, 500); });
+    CHECK(pool.kg == 250);
+}
 void containment() {
     WaterPool lower, upper;
     Box opening{{0, 0, 0}, {.125, .0625, .125}};
@@ -395,6 +440,7 @@ int main() {
     moistureExchange();
     waterAndResistance();
     containment();
+    hydraulics();
     phases();
     materials();
     recovery();

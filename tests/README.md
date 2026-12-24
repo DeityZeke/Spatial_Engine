@@ -64,6 +64,23 @@ Windows x64 Release, RTX 4070 Ti SUPER, 1920 × 1080. Load paused during residua
 
 Check rain separately with **R** while walking. Approach the open door, cross the threshold, turn back and inspect through both openings. Streaks should stay visible outdoors without drawing over indoor surfaces. The shader checks depth and approximates roof cover. This tests presentation only.
 
+### Hydraulic head
+
+See the [model](../docs/Environmental_and_Resource_Systems.md#gravity-fed-discharge) and [play guide](../games/clearing/README.md#gravity-fed-tank). These checks cover F-02 and portions of S-10, S-20 and S-24. A primed pipe with finite contents remains open.
+
+- [Standalone](thermal.cpp) checks 192.92 mL over one second at fixed 0.8 m head through a 10 mm circular opening with coefficient 0.62. Compare negative, equal, closed and zero-gravity cases. Two mathematical sections of 1 and 2 m² initially at 3 and 0 m settle monotonically at 1 m. Under 2 m/s² a 1 m² donor with 1 m of head and 0.002 m² combined effective area reaches 0.25 m of head in 250 s. The ports receive 187.5 and 562.5 kg. Compare 250 smaller steps and one long step. Invalid outlet input leaves the donor and previous releases intact.
+- [Both hosts](clearing.cpp) check all four nonzero clear areas, a shut tap, rejected negative area with byte-identical rollback, falling head, overflow, board interception, removal, refill and a blocked HOT10 restart. Starting from 4 L, the first 1/60 s averages 98.7406 mL/s and the tap stops at 610.3515625 mL. Check moisture mass within 10⁻⁹ kg and the coupled sensible and thermal balance within 0.0001 J. Extra level samples preserve replay. A synthesized HOT9 record migrates to the same initial tank. [Village tests](village.cpp) also exercise a remote house collecting rain and tap water concurrently.
+- Both Vulkan tours capture open, blocked and drained states. Live play at 1920 × 1080 in both clients checked partial opening, moving receivers, F5/F9 during flow, overflow, restarting by refilling, F4 and a pour to the pan. PCM checks exercise audible output, impact classification, attenuation and cutoff. Sound quality is subjective.
+
+Run `village_bench 1000` and `village_bench 1000 vessels`. [Full sweep](../benchmarks/results/2026-12-23-hydraulics-village.csv) and [vessel sweep](../benchmarks/results/2026-12-23-hydraulics.csv) completed 132 and 16 cases respectively, each with identical final cabin records across the three search methods. Windows x64 Release, shared search mean milliseconds per tick. The closed and running cases place A under each tap with no fire or rain, warm up one step and time 30 ticks. Rain instead places A on each open stand. Each benchmark checks collection at every site.
+
+| Houses | Grid shut | Grid running | Grid rain | Mesh shut | Mesh running | Mesh rain |
+|---:|---:|---:|---:|---:|---:|---:|
+| 20 | 0.146 | 0.149 | 0.155 | 0.128 | 0.134 | 0.157 |
+| 1,000 | 6.572 | 6.830 | 7.481 | 6.510 | 6.761 | 7.802 |
+
+The 1,000-tap difference includes receiving and evaporating water. It excludes geometry setup, rendering and audio. Twenty established fires across 1,000 houses measured 7.055 ms grid and 7.076 ms mesh over 120 ticks, previously [7.072 and 7.057](#village-cost-with-vessels). Synthetic front ticks still took 63.3 and 83.9 ms over only three steps. Rebuilding all 1,000 houses took 1.51 s and 9.47 s with 163 and 785 MiB process private at sampling. These single runs include allocator history. Each HOT10 range adds 32 checkpoint bytes and the focused GPU sample buffer grows by 48 bytes. Neighbour slots reserve 1,120 items each, up from 1,080.
+
 ### Liquid containment
 
 Run `thermal_tests`, `clearing_tests`, `village_tests` and both Vulkan tours. See [play instructions](../games/clearing/README.md#collect-and-reuse-water) and the [balance convention](../docs/Environmental_and_Resource_Systems.md#runoff-and-containment).

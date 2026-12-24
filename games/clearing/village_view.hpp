@@ -33,7 +33,7 @@ class VillageView {
                     scene->items.push_back({scenery, part.bounds(), paint(i, part.color)});
                 cached = {lot.exterior, std::move(scene)};
             }
-            result.push_back({i == v.focus ? nullptr : cached.boxes, lot.origin - base, 1080});
+            result.push_back({i == v.focus ? nullptr : cached.boxes, lot.origin - base, 1120});
         }
         if (!horizon)
             horizon = std::make_shared<Scene>(Village::backdrop());

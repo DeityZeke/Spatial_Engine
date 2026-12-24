@@ -2,6 +2,13 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-23 · Gravity-fed tank
+
+- Following 762fe2e, both [ranges](../games/clearing/README.md#gravity-fed-tank) and each village range have a covered 4 L starter tank. T from the range, 5 under tap, brackets throttle, B inserts a board. Q selects a vessel, 4 moves it to the rain stand, D pours back to tank, E pours to skillet. Try refilling with the valve still open after flow stops. Water below the outlet remains in the tank.
+- [Engine](../src/water.hpp) integrates signed head differences over elapsed time. Co-elevated outlets split one debit by effective area. [Scene publication](../games/clearing/scene.cpp) measures gate clearance and the first vertical obstruction. [WaterKit](../games/clearing/water_kit.cpp) stages transfers with the room and skillet, tracking mass and sensible heat relative to the initial 4 kg at 12 °C. HOT10 adds 32 bytes. Prior cabins acquire the new equipment on migration. Analogous openings are analytical boxes in both clients. Keep all plots advancing independently of the listener. Jet, gauge and impact sound are presentation.
+- [Evidence](../tests/README.md#hydraulic-head) includes 9 standalone, 11 CPU and 11 Vulkan-build tests, both Vulkan tours and 1080p live play. Initial flow 98.74 mL/s, cutoff 610.35 mL. All 132 village and 16 water cases matched across three smoke searches. At 1,000 houses shared search with running taps averaged 6.83 ms grid and 6.76 ms mesh, around 0.25 ms more than shut in this run. Preserve full and vessel comparisons, especially dense smoke, idle advancement, mesh rebuilds and variable process memory.
+- Suggested next milestone is two vented vessels with a finite, initially primed connecting pipe. Test unequal starting heads in either direction, a shut valve retaining the line inventory, heat carried by the actual line contents and recovery on disconnect. The present outlet assumes immediate free fall, no line storage or backpressure. The two-section numerical control alone does not finish S-10. Keep irregular cavities, tilt, flight time and floor runoff open.
+
 ## 2026-12-23 · Drips, rain and reusable water
 
 - Following 507a3f9, both [ranges](../games/clearing/README.md#collect-and-reuse-water) and village houses have two upright vessels. Tab from stove, Q selects, 1–3 shelf, 4 yard, R rain, Y canopy, E pour to skillet. Try a night boil with one 250 g dose and full fuel. The middle spot misses the two spouts. Switching views leaves all vessels active. Each house keeps its own pair.

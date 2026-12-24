@@ -80,6 +80,8 @@ struct Game {
     Walker rangeView{{0, .953125, 2.32}, 0, -.41};
     Walker glassView{{1.45, 1.31, 2.453125}, 1.57079632679, -.365};
     Walker yardView{{5.05, 1.16, 2.71}, -1.84, -.43};
+    Walker tankView{{5.35, 1.32, 2.19}, -1.08, -.18};
+    bool inspectingTank{};
     unsigned selectedCup{};
     bool atStand() const { return world.vessels.slots[selectedCup] == WaterKit::yard; }
     bool inspectingGlass{};
@@ -155,7 +157,7 @@ struct Game {
     // Four constant local extents and eight (origin, prototype + tint) records.
     // Additional pairs of vec4 store timber bounds and color. Zero clears a slot.
     static constexpr unsigned opticalOffset = 48 + 8 * (Timber::count + 2);
-    static_assert(opticalOffset + 44 == preview::constructionFloats);
+    static_assert(opticalOffset + 56 == preview::constructionFloats);
     std::array<float, preview::constructionFloats> placements{};
     void optics(Vulkan &renderer, const Draft &draft) {
         auto next = placements;
@@ -171,7 +173,7 @@ struct Game {
                     changed.push_back(j + k);
         }
         auto &stove = *world.stove;
-        std::array<float, 28> water{};
+        std::array<float, 40> water{};
         if (stove.range() && stove.water().kg > 0) {
             auto p = stove.waterSurface();
             auto velocity = world.windAt(p, draft, nullptr).velocity;
@@ -184,6 +186,13 @@ struct Game {
             water[9] = world.sash == Sash::sliding ? float(.43 * world.windowSteps) : 0.f;
             water[10] = float(world.vessels.dripRate * 1000);
             water[11] = world.canopy ? 2.f : 1.f;
+            const auto &air = frame.air;
+            auto [lo,hi] = WaterKit::tank;
+            const float reservoir[]{float(lo.x),float(lo.y),float(lo.z),float(world.vessels.level()),
+                                    float(hi.x),float(hi.y),float(hi.z),float(world.vessels.dischargeRate),
+                                    float(air.tap.centre.x),float(air.tap.centre.y),float(air.tap.centre.z),
+                                    float(air.streamStop)};
+            std::copy_n(reservoir, 12, water.begin()+28);
             for (unsigned i = 0; i < 2; ++i) {
                 UprightVessel v{i+1, world.vessels.cavity(i), world.vessels.cups[i]};
                 auto [a,b] = v.inside;
@@ -287,7 +296,7 @@ struct Game {
                 if (load) {
                     village = Village::decode(save::read(file), style, player);
                     lifting = -1;
-                    inspectingGlass = sliding = building = false;
+                    inspectingTank = inspectingGlass = sliding = building = false;
                     dirty = true;
                     notice = "Village restored";
                 } else {
@@ -378,7 +387,7 @@ struct Game {
     void overlook() { observer = Walker{{7.4, 5.15, -8.25}, -1.045, -.075}; }
     Walker &camera() {
         if (!lab && !ridge && tending && world.range() && inspectingGlass)
-            return atStand() ? yardView : glassView;
+            return inspectingTank ? tankView : atStand() ? yardView : glassView;
         return lab       ? lab->orbit
                : ridge   ? observer
                : tending ? (world.range() ? rangeView : world.stove->forge() ? forgeView : closeup)
@@ -489,7 +498,7 @@ struct Game {
             }
             if (k == 'M') {
                 tending = !tending;
-                inspectingGlass = false;
+                inspectingTank = inspectingGlass = false;
                 building = false;
                 lifting = -1;
                 show = true;
@@ -498,9 +507,22 @@ struct Game {
             }
             if (tending) {
                 if (world.range()) {
-                    if (k == VK_TAB) {
-                        inspectingGlass = !inspectingGlass;
+                    if (k == VK_TAB || k == 'T') {
+                        inspectingTank = k == 'T' && !inspectingTank;
+                        inspectingGlass = k == 'T' || !inspectingGlass;
                         sliding = false;
+                        until = 0;
+                        return;
+                    }
+                    if (inspectingTank && (k == VK_OEM_4 || k == VK_OEM_6 || k == 'B')) {
+                        auto &kit = world.vessels;
+                        if (k == 'B')
+                            kit.board = !kit.board;
+                        else {
+                            kit.valve = std::clamp(int(kit.valve) + (k == VK_OEM_4 ? -1 : 1), 0, 4);
+                            kit.dischargeRate = 0;
+                        }
+                        dirty = true;
                         return;
                     }
                     if (k == 'N') {
@@ -518,17 +540,18 @@ struct Game {
                         until = 0;
                         return;
                     }
-                    if (k == 'E') {
+                    if (k == 'E' || (inspectingTank && k == 'D')) {
                         auto &cup = world.vessels.cups[selectedCup];
-                        double kg = world.stove->pourFrom(cup);
-                        std::snprintf(transferMessage, sizeof(transferMessage), "To pan   %.3f g     Retained   %.3f g",
-                                      kg*1000, cup.kg*1000);
-                        notice = kg ? transferMessage : cup.kg ? "Pan full" : "Vessel empty";
+                        double kg = k == 'D' ? world.vessels.refill(selectedCup) : world.stove->pourFrom(cup);
+                        std::snprintf(transferMessage, sizeof(transferMessage), "To %s   %.3f g     Retained   %.3f g",
+                                      k == 'D' ? "tank" : "pan", kg*1000, cup.kg*1000);
+                        notice = kg ? transferMessage : cup.kg ? "Destination full" : "Vessel empty";
                         until = GetTickCount64() + 1900;
                         return;
                     }
-                    if (inspectingGlass && k >= '1' && k <= '4') {
+                    if (inspectingGlass && k >= '1' && k <= '5') {
                         if (world.vessels.move(selectedCup, k - '1')) {
+                            inspectingTank |= k == '5';
                             dirty = true;
                             until = 0;
                         } else {
@@ -1113,7 +1136,7 @@ LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
     case WM_LBUTTONDOWN:
         if (game->tending && game->world.range()) {
             if (game->inspectingGlass) {
-                if (!game->atStand())
+                if (!game->atStand() && !game->inspectingTank)
                     game->key('V');
             } else
                 game->rangePointer(win, l, true);
@@ -1369,6 +1392,39 @@ struct Display {
         char line[176];
         if (stove.range()) {
             auto &w = g.world;
+            if (g.inspectingTank) {
+                auto &kit = w.vessels;
+                auto &air = g.frame.air;
+                double head = std::max(0., kit.level()-WaterKit::throat.lo.y);
+                std::snprintf(line, sizeof(line), "HEADER TANK    /    %s    %.3f L    %.1f C",
+                              g.paused ? "Paused" : w.raining ? "Rain" : "Dry",
+                              kit.reservoir.kg, kit.reservoir.degrees());
+                caption(14, 14, line, gold);
+                std::snprintf(line, sizeof(line), "Head %.1f cm    %.2f kPa    Usable %.3f L",
+                              100*head, 9.81*head, kit.drainable());
+                caption(14, 46, line, mint);
+                std::snprintf(line, sizeof(line), "Valve %u%%    %.1f mm2    %.1f mL/s",
+                              25*kit.valve, 1e6*air.tap.area, kit.dischargeRate*1000);
+                caption(14, 78, line, white);
+                std::snprintf(line, sizeof(line), "%s    Missed %.1f g    Spill %.1f g",
+                              kit.board ? "Board in" : "Clear", 1000*kit.missed.kg, 1000*kit.overflow.kg);
+                caption(575, 14, line, white);
+                constexpr const char *spots[]{"Left","Middle","Right","Yard","Tap"};
+                for (unsigned i=0; i<2; ++i) {
+                    auto &cup = kit.cups[i];
+                    char temp[24] = "Empty";
+                    if (cup.kg)
+                        std::snprintf(temp, sizeof(temp), "%.1f C", cup.degrees());
+                    std::snprintf(line, sizeof(line), "%s%c   %s    %.3f / %.1f g    %s",
+                                  i == g.selectedCup ? "> " : "", 'A'+i, spots[kit.slots[i]], cup.kg*1000,
+                                  1000*UprightVessel{i+1,kit.cavity(i),cup}.capacity(),temp);
+                    caption(575, 46+32*i, line, i == g.selectedCup ? gold : mint);
+                }
+                caption(14, 474, "[ ] Valve    B Board    Q Vessel    1-3 Shelf    4 Rain stand    5 Under tap", mint);
+                caption(14, 506, "D Pour to tank    E Pour to pan    R Rain    Y Canopy    T Shelf    Tab Range    M Walk", gold);
+                caption(14, 537, "X 10x    P Pause    F5 Save    F9 Load    F3 Stats    H Hide", white);
+                return;
+            }
             auto draft = w.draft(g.frame.air);
             std::snprintf(line, sizeof(line), "RANGE    /    %s     Fire %.0f%%     Wood %.0f g     Flue %s",
                           g.paused ? "Paused" : !w.burning ? "Out" : draft.fire.intensity ? "Lit" : "Damped", 100 * draft.fire.intensity,
@@ -1406,7 +1462,7 @@ struct Display {
             }
             if (g.inspectingGlass) {
                 auto &kit = w.vessels;
-                constexpr const char *places[]{"1 Left", "2 Middle", "3 Right", "4 Yard"};
+                constexpr const char *places[]{"1 Left", "2 Middle", "3 Right", "4 Yard", "5 Tap"};
                 for (unsigned i = 0; i < 2; ++i) {
                     auto &cup = kit.cups[i];
                     double cap = UprightVessel{i+1, kit.cavity(i), cup}.capacity();
@@ -1423,9 +1479,9 @@ struct Display {
                 std::snprintf(line, sizeof(line), "%s    %s    Catch %.2f g/s", w.raining ? "Rain" : "Dry",
                               w.canopy ? "Covered" : "Uncovered", 1000*kit.rainRate);
                 caption(608, 142, line, white);
-                caption(14, 474, "Q Switch vessel    1 Left drip    2 Middle    3 Right drip    4 Yard    E Pour into pan", mint);
+                caption(14, 474, "Q Vessel    1 Left drip    2 Middle    3 Right drip    4 Yard    5 Tap    T Tank    E Pour to pan", mint);
             } else {
-                std::snprintf(line, sizeof(line), "Q Vessel %c    %.3f g    E Pour into pan",
+                std::snprintf(line, sizeof(line), "T Tank    Q %c    %.3f g    E Pour to pan",
                               'A'+g.selectedCup, 1000*w.vessels.cups[g.selectedCup].kg);
                 caption(608, 142, line, gold);
             }
@@ -1690,7 +1746,8 @@ struct Display {
         auto localWind = g.ridge ? WindSample{} : w.windAt(g.camera().eye, rates, g.frame.air.obstacles.get());
         SoundScene scene{};
         if (!g.ridge && !g.paused && !g.muted && GetForegroundWindow() == win) {
-            scene = listen(g.camera(), localWind, rates.fire.intensity, w.stove ? &*w.stove : nullptr);
+            scene = listen(g.camera(), localWind, rates.fire.intensity, w.stove ? &*w.stove : nullptr,
+                           &w.vessels, &g.frame.air);
             if (g.windMuted)
                 scene.windSpeed = 0;
         }
@@ -2396,6 +2453,27 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
         key('Q');
         key('E');
         check(g.world.stove->water().kg > .58, "pour rain");
+        key('Y');
+        key('R');
+        key('T');
+        key('5');
+        for (int i=0; i<4; ++i)
+            key(VK_OEM_6);
+        key('Q', 360);
+        check(kit.cups[0].kg > .5 && kit.dischargeRate > .08, "tap did not fill vessel");
+        view("tank-open");
+        double missed = kit.missed.kg;
+        key('B', 120);
+        check(kit.missed.kg > missed+.1, "board failed to intercept tap");
+        view("tank-blocked");
+        key('B');
+        key('Q');
+        key('D');
+        check(kit.reservoir.kg > 3.7 && !kit.cups[0].kg, "tank refill");
+        key('4', 4800);
+        check(!kit.dischargeRate && kit.reservoir.kg > .61, "outlet cutoff");
+        view("tank-low");
+        key('T');
         g.world = before;
         g.dirty = true;
         g.until = 0;
@@ -3085,6 +3163,9 @@ int play(Style style, int argc, char **argv) {
                         sample.overflow = kit.overflow.kg;
                         sample.rainIn = kit.rainIn.kg;
                         sample.poured = w.stove->fromVessels().kg;
+                        sample.tank = kit.reservoir.kg;
+                        sample.tapRate = kit.dischargeRate;
+                        sample.tapArea = g.frame.air.tap.area;
                         sample.moistureOut = w.moisture.netOutKg;
                         sample.moistureOutJ = w.moisture.netOutJ;
                         std::fill_n(sample.absorbed, 4, 0.);

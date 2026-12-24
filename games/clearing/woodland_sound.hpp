@@ -10,10 +10,13 @@ struct SoundScene {
     float windSpeed{}, windPan{};
     bool indoors{};
     float sizzle{}, bubbles{}, panGain{}, panDirection{};
+    float stream{}, impactGain{}, impactPan{};
+    bool wetImpact{};
 };
 
 // Position determines air speed. Listener orientation only affects the stereo image.
-inline SoundScene listen(const Walker &ear, WindSample air, double intensity, const Hearth *stove = nullptr) {
+inline SoundScene listen(const Walker &ear, WindSample air, double intensity, const Hearth *stove = nullptr,
+                         const WaterKit *kit = nullptr, const Openings *openings = nullptr) {
     SoundScene scene;
     Vec right{std::cos(ear.yaw), 0, -std::sin(ear.yaw)};
     Vec fire = Vec{0, .86, 3.79} - ear.eye;
@@ -40,6 +43,22 @@ inline SoundScene listen(const Walker &ear, WindSample air, double intensity, co
             scene.sizzle = float(std::clamp((iron - WaterPool::boilingC) / 25, 0., 1.) *
                                  std::clamp((gap - 45) / 75, 0., 1.));
         scene.bubbles = float(1 - std::exp(-1500 * stove->boilingRate()));
+    }
+    if (kit && openings && kit->dischargeRate > 0 && openings->tap.area > 0) {
+        Vec point = openings->tap.centre;
+        point.y = openings->streamStop;
+        for (unsigned i=0; i<kit->slots.size(); ++i)
+            if (kit->slots[i] == WaterKit::tap && kit->cups[i].kg && point.y < kit->cavity(i).hi.y) {
+                auto pool = kit->cups[i];
+                point.y = UprightVessel{i+1,kit->cavity(i),pool}.level();
+                scene.wetImpact = true;
+            }
+        Vec delta = point - ear.eye;
+        double range = std::max(1.,length(delta));
+        double drop = std::max(0.,openings->tap.centre.y-point.y);
+        scene.stream = float(std::sqrt(std::min(1.,kit->dischargeRate*10)));
+        scene.impactGain = float((air.indoors ? .18 : 1.65)*std::sqrt(drop/.375)/range);
+        scene.impactPan = float(.7*dot(right,delta)/range);
     }
     return scene;
 }
@@ -123,11 +142,44 @@ class WaterSound : public SoundSource {
     }
 };
 
+// Overlapping short resonances. Air entrained in a wet pool rings longer
+// than scattered impacts on the shelf or board.
+class StreamSound : public SoundSource {
+    struct Drop {
+        float amplitude{}, phase{}, pitch{}, damping{};
+    };
+    std::array<Drop, 12> drops{};
+    unsigned next{};
+    Noise events{843711};
+    Swell variation;
+  public:
+    float tick(float strength, bool wet) {
+        float rate = strength * (120 + 180 * variation.tick(events,4600));
+        if (events.next() * sampleRate < rate) {
+            float size = events.next();
+            float pitch = wet ? .15f+.58f*size*size : .4f+.7f*size;
+            drops[next] = {(.035f+.07f*events.next())*strength,0,pitch,wet ? .993f : .982f};
+            next = (next+1)%drops.size();
+        }
+        float sum = 0;
+        for (auto &d : drops)
+            if (d.amplitude) {
+                sum += d.amplitude*std::sin(d.phase);
+                d.phase += d.pitch;
+                d.pitch *= 1.00055f;
+                d.amplitude = decay(d.amplitude,d.damping);
+            }
+        return sum;
+    }
+};
+
 using StereoFrame = std::array<std::int16_t, 2>;
 class WoodlandSound {
     WindSound wind;
     FireSound fire;
     WaterSound water;
+    StreamSound jet;
+    float jetLeft{}, jetRight{};
     float left{}, right{}, pan{}, waterLeft{}, waterRight{};
 
   public:
@@ -145,8 +197,11 @@ class WoodlandSound {
             waterLeft = SoundSource::follow(waterLeft, scene.panGain * (1 - scene.panDirection), .002f);
             waterRight = SoundSource::follow(waterRight, scene.panGain * (1 + scene.panDirection), .002f);
             float liquid = water.tick(scene.sizzle, scene.bubbles);
-            frame = {pcm(left * f + (1 - pan) * w + waterLeft * liquid),
-                     pcm(right * f + (1 + pan) * w + waterRight * liquid)};
+            jetLeft = SoundSource::follow(jetLeft, scene.impactGain*(1-scene.impactPan), .002f);
+            jetRight = SoundSource::follow(jetRight, scene.impactGain*(1+scene.impactPan), .002f);
+            float splash = jetLeft || jetRight ? jet.tick(scene.stream, scene.wetImpact) : 0;
+            frame = {pcm(left * f + (1 - pan) * w + waterLeft * liquid + jetLeft*splash),
+                     pcm(right * f + (1 + pan) * w + waterRight * liquid + jetRight*splash)};
         }
     }
 };

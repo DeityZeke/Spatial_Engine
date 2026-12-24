@@ -32,6 +32,7 @@ struct Profiler {
         double liquidKg{}, waterC{}, vapourKg{}, vapourJ{}, boilRate{}, vapourRate{}, resistance{};
         double roomVapour{}, relativeHumidity{}, glassC{}, filmKg{}, moistureOut{}, moistureOutJ{};
         double cupA{}, cupB{}, running{}, missed{}, overflow{}, rainIn{}, poured{};
+        double tank{}, tapRate{}, tapArea{};
         double ironC{}, waxC{}, liquid{}, waxNet{}, waxContact{}, waxAir{}, waxFire{}, ironFire{},
             waxSecondary{};
         double absorbed[4]{};
@@ -123,7 +124,8 @@ struct Profiler {
                "water_kg,water_C,vapour_kg,vapour_J,boiling_kg_s,vapour_kg_s,resistance_m2K_W,"
                "room_vapour_kg,relative_humidity,glass_C,film_kg,moisture_net_out_kg,moisture_net_out_J,"
                "resident_houses,frustum_houses,fires,house,live_clouds,submitted_clouds,air_pairs,air_candidates,"
-               "cup_a_kg,cup_b_kg,runoff_kg,missed_kg,overflow_kg,rain_in_kg,to_pan_kg\n";
+               "cup_a_kg,cup_b_kg,runoff_kg,missed_kg,overflow_kg,rain_in_kg,to_pan_kg,"
+               "tank_kg,tap_kg_s,tap_m2\n";
         for (auto i = total - std::min(total, capacity); i < total; i++) {
             auto &s = history[i % capacity];
             out << i << ',' << s.mode << ',' << s.interval << ',' << s.steps << ',' << s.advances << ','
@@ -150,7 +152,8 @@ struct Profiler {
                 << ',' << s.fires << ',' << s.focus << ',' << s.puffs << ',' << s.drawnPuffs
                 << ',' << s.air.pairs << ',' << s.air.candidates
                 << ',' << s.cupA << ',' << s.cupB << ',' << s.running << ',' << s.missed
-                << ',' << s.overflow << ',' << s.rainIn << ',' << s.poured << '\n';
+                << ',' << s.overflow << ',' << s.rainIn << ',' << s.poured
+                << ',' << s.tank << ',' << s.tapRate << ',' << s.tapArea << '\n';
         }
         out.close();
         saved = bool(out);
