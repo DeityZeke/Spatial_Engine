@@ -23,6 +23,7 @@ unsigned timestampBits{};
 double period{};
 bool pending{}, outdated{};
 FrameStats stats;
+bool timedRaster{};
 
 void stamp(unsigned i, VkPipelineStageFlagBits stage) {
     if (queries)
@@ -30,21 +31,23 @@ void stamp(unsigned i, VkPipelineStageFlagBits stage) {
 }
 void startTiming() {
     stats = {};
+    timedRaster=false;
     stats.nodeBytes = nodeBytes;
     stats.reservedNodeBytes = reservedBytes;
     stats.localBytes = localBytes;
     if (queries) {
-        vkCmdResetQueryPool(cmd,queries,0,3);
+        vkCmdResetQueryPool(cmd,queries,0,4);
         stamp(0,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT);
     }
 }
 void readTiming() {
     if (!queries)
         return;
-    uint64_t ticks[3]{};
-    check(vkGetQueryPoolResults(dev,queries,0,3,sizeof(ticks),ticks,sizeof(uint64_t),VK_QUERY_RESULT_64_BIT));
+    uint64_t ticks[4]{};
+    check(vkGetQueryPoolResults(dev,queries,0,timedRaster?4:3,sizeof(ticks),ticks,sizeof(uint64_t),VK_QUERY_RESULT_64_BIT));
     uint64_t mask = UINT64_MAX >> (64-timestampBits);
     stats.computeMs = ((ticks[1]-ticks[0]) & mask)*period/1e6;
+    if(timedRaster) stats.rasterMs=((ticks[3]-ticks[0]) & mask)*period/1e6;
     stats.transferMs = ((ticks[2]-ticks[1]) & mask)*period/1e6;
 }
 FrameStats retire() {
@@ -118,7 +121,7 @@ void initPresentation(const VkPhysicalDeviceMemoryProperties &mem) {
     if (timestampBits) {
         VkQueryPoolCreateInfo q{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
         q.queryType = VK_QUERY_TYPE_TIMESTAMP;
-        q.queryCount = 3;
+        q.queryCount = 4;
         check(vkCreateQueryPool(dev,&q,nullptr,&queries));
     }
     if (!surface)

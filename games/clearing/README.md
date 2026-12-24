@@ -19,6 +19,7 @@ Launch [Microvoxel Assets.cmd](../microvoxel/Assets.cmd) or [Traditional 3D Asse
 | 3 / 7 | Labelled shape gallery or enlarged view of rounded edges and corners |
 | WASD, Q / E, Shift | Walk, lower or raise the camera, hold Shift for fine movement |
 | Drag or arrow keys | Look around |
+| B | Cycle Native → Skip empty → Faces → Greedy → Field Lab → Tree |
 | C | Cycle lighting, chunk borders with highlighted shapes, normals and palette |
 | J / K, L | Turn the sun, toggle directional shadows |
 | R | Cycle 4, 12 and 1 pair of shared models with an overview |
@@ -27,6 +28,10 @@ Launch [Microvoxel Assets.cmd](../microvoxel/Assets.cmd) or [Traditional 3D Asse
 Try **5**, then **C**. Amber cells form the hood and door arch. Turquoise lines mark boundaries of 16-cell chunks. Move slowly across a line and check that the surface continues. Press **C** again and look for sharp changes in normal direction at the rim. **3** resets the gallery and its labels. The samples use 10 cm cells for visibility.
 
 ![Fifteen rows of shapes with twenty-four orientations per row](shape-gallery.png)
+
+Press **R** twice to fill the courtyard, then **B** to switch methods without changing the camera. Native walks individual cells. Skip empty jumps past missing chunks. Tree adds bounds around groups of placements. Faces draws exposed triangles. Greedy merges compatible full faces while retaining slopes and clipped boundaries. Field Lab substitutes the archived wall mesh into the Greedy scene. Switching to a mesh builds and uploads it once, which can pause movement briefly. **Home** retains the selected method.
+
+The upper right shows the active path and the size of the whole surface library. **F3** and **F4** report GPU time including any raster pass. The CSV also separates raster time, submitted triangle count and surface bytes. See the [fixed-camera comparison](../../tests/README.md#surface-comparison).
 
 This experiment uses a static palette, including the colours under the grate. It has no combustion, thermal assignments, collision, damage or save state. The [working range](#cast-iron-range) remains a separate physical experiment. See [measurement scope](../../tests/README.md#native-asset-inspection).
 

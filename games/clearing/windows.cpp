@@ -6,6 +6,7 @@
 #include "heat_lab.hpp"
 #include "heat_array.hpp"
 #include "inspection.hpp"
+#include "meshing.hpp"
 #include "preview.hpp"
 #include "profiler.hpp"
 #include "village_view.hpp"
@@ -26,11 +27,43 @@ constexpr int layoutWidth = 1024, layoutHeight = 576;
 static_assert(width * layoutHeight == height * layoutWidth && width % 8 == 0 && height % 8 == 0);
 namespace {
 struct Inspection {
+    using Path=inspection::Path;
+    Path path=Path::native,requested=Path::native;
+    inspection::Assets source;
+    std::filesystem::path root;
+    std::array<preview::IndexRange,3> ranges{};
+    std::vector<preview::IndexRange> draws;
+    double loadMs{},buildMs{},uploadMs{};
+    size_t meshBytes{},triangles{};
     int view=1, pairs=1, mode=0;
     float sun=1.01f;
     bool shadow=true, changed=true;
     size_t bytes{};
     std::vector<float> poses;
+    size_t treeBytes{};
+    // Preorder bounds over contiguous groups of neighbouring placements.
+    // Preserve draw order for equal-depth hits. Negative first means branch.
+    void bounds(std::vector<float> &packed,size_t begin,size_t end) const {
+        auto node=packed.size();
+        packed.insert(packed.end(),{1e6f,1e6f,1e6f,-1,-1e6f,-1e6f,-1e6f,0});
+        for(size_t i=begin;i<end;++i) {
+            size_t id=size_t(poses[i*4+3])*8;
+            auto &w=source.words;
+            for(unsigned j=0;j<3;++j) {
+                float lo=poses[i*4+j]+float(int32_t(w[id+j]))/float(w[id+3]);
+                float hi=lo+float(w[id+4+j]*16)/float(w[id+3]);
+                packed[node+j]=std::min(packed[node+j],lo-.0001f);
+                packed[node+4+j]=std::max(packed[node+4+j],hi+.0001f);
+            }
+        }
+        if(end-begin<=2) packed[node+3]=float(begin);
+        else {
+            size_t mid=begin+2*((end-begin+1)/4);
+            bounds(packed,begin,mid);
+            bounds(packed,mid,end);
+        }
+        packed[node+7]=float(packed.size()/4);
+    }
     void focus(Walker &player, int preset) {
         changed=true;
         view=preset;
@@ -52,6 +85,22 @@ struct Inspection {
             player=Walker{{pairs==4 ? 3.7 : 6.8,pairs==4 ? 4.8 : 7.5,pairs==4 ? -6.1 : -8.4},-.53,-.48};
     }
     void publish(Vulkan &renderer, Profiler &profile) {
+        if (requested!=path) {
+            auto start=Profiler::Clock::now();
+            inspection::Surfaces s;
+            if (inspection::rasterized(requested))
+                s=inspection::buildSurfaces(source,requested,root);
+            buildMs=Profiler::elapsed(start);
+            start=Profiler::Clock::now();
+            renderer.uploadMesh(s.mesh);
+            uploadMs=Profiler::elapsed(start);
+            ranges=s.ranges;
+            meshBytes=s.mesh.bytes();
+            triangles=s.mesh.indices.size()/3;
+            profile.pending.upload+=meshBytes;
+            path=requested;
+            changed=true;
+        }
         if (!changed) return;
         poses.clear();
         if (view==3 || view==7)
@@ -63,7 +112,16 @@ struct Inspection {
                 poses.insert(poses.end(),{x,0,z,0,x-2.25f,0,z-.65f,1});
             }
         }
-        profile.pending.placement+=renderer.uploadSamples(poses,{},true);
+        treeBytes=0;
+        if(path==Path::tree) {
+            auto packed=poses;
+            bounds(packed,0,poses.size()/4);
+            treeBytes=(packed.size()-poses.size())*4;
+            profile.pending.placement+=renderer.uploadSamples(packed,{},true);
+        } else profile.pending.placement+=renderer.uploadSamples(poses,{},true);
+        draws.clear();
+        if(inspection::rasterized(path))
+            for(size_t i=3;i<poses.size();i+=4) draws.push_back(ranges.at(size_t(poses[i])));
         changed=false;
     }
 };
@@ -534,9 +592,13 @@ struct Game {
             auto &a=*inspection;
             if (k>='1' && k<='7') a.focus(player,k-'0');
             if (k==VK_HOME) {
-                a=Inspection{.bytes=a.bytes,.poses={}};
+                a.pairs=1;
+                a.mode=0;
+                a.sun=1.01f;
+                a.shadow=true;
                 a.focus(player,1);
             }
+            if (k=='B') a.requested=inspection::Path((int(a.requested)+1)%std::size(inspection::names));
             if (k=='R') a.repeat(player);
             if (k=='C') a.mode=(a.mode+1)%4;
             if (k=='L') a.shadow=!a.shadow;
@@ -1823,7 +1885,8 @@ struct Display {
         camera.daylight=float(a.mode);
         camera.lowerExtinction=float(a.poses.size()/4);
         camera.wind=float(a.shadow);
-        beginHud(renderer.draw(camera,{},{}));
+        camera.rain=float(a.path);
+        beginHud(renderer.draw(camera,{},{},{1,0,0},{},a.draws));
         if (!g.show) return;
         constexpr auto ivory=RGB(250,246,224), mint=RGB(137,232,207), gold=RGB(255,204,121);
         const char *modes[]={"Sunlight","Chunks + shapes","Normals","Palette"};
@@ -1840,7 +1903,18 @@ struct Display {
             caption(14,46,text,mint);
         }
         if (a.mode==1) caption(14,78,"Turquoise   Chunk edges      Amber   Shaped cells",ivory);
-        if (!a.shadow && a.mode<2) caption(876,14,"Shadows off",gold);
+        auto rightCaption=[&](int y,COLORREF color) {
+            SIZE size{};
+            GetTextExtentPoint32A(dc,text,int(std::strlen(text)),&size);
+            caption(layoutWidth-34-int(size.cx),y,text,color);
+        };
+        std::snprintf(text,sizeof(text),"B  Switch   /   %s%s",inspection::names[int(a.path)],
+                      a.shadow ? "" : "     Shadows off");
+        rightCaption(14,mint);
+        if(a.meshBytes) {
+            std::snprintf(text,sizeof(text),"Mesh   %.2f MiB    /    %zu tris",a.meshBytes/1048576.,a.triangles);
+            rightCaption(46,ivory);
+        }
         if (a.view==3 && !g.profile.active && g.player.eye==Vec{0,1.65,-4.04} &&
             g.player.yaw==0 && g.player.pitch==0) {
             const char *rows[]={"Cube","Half","Wedge","Corner","Chamfer","Round edge","Round corner",
@@ -2227,6 +2301,8 @@ struct Display {
         }
     }
 };
+
+#include "surface_check.inl"
 
 void benchmarkAssets(Game &g, Display &display, Vulkan &renderer, const std::filesystem::path &dir) {
     std::string prefix=g.style==Style::grid ? "asset-grid-" : "asset-mesh-";
@@ -3269,8 +3345,11 @@ int play(Style style, int argc, char **argv) {
         bool scripted = argc == 3 && std::string(argv[1]) == "--tour";
         auto dir = std::filesystem::absolute(argv[0]).parent_path();
         bool assetCheck = argc == 2 && std::string_view(argv[1])=="--asset-check";
-        bool inspect = assetCheck || (argc == 2 && std::string_view(argv[1])=="--assets");
-        auto shader = (dir / (inspect ? "inspection.spv" : "woodland.spv")).string();
+        bool compare = argc==2 && std::string_view(argv[1])=="--surface-check";
+        bool surfaces = compare || (argc==2 && std::string_view(argv[1])=="--assets");
+        bool inspect = assetCheck || surfaces;
+        auto shader = (dir / (surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
+        auto prefix=(dir/"surface").string();
         if (argc == 2 && std::string(argv[1]) == "--array-bench") {
             Vulkan renderer(shader.c_str());
             benchmarkArray(renderer);
@@ -3285,6 +3364,8 @@ int play(Style style, int argc, char **argv) {
             auto start=Profiler::Clock::now();
             assets=inspection::load(root);
             auto &a=g.inspection.emplace();
+            a.root=root;
+            a.loadMs=Profiler::elapsed(start);
             a.bytes=assets.words.size()*4;
             a.focus(g.player,1);
             std::cout<<"Inspection "<<a.bytes<<" bytes, prepare "<<Profiler::elapsed(start)<<" ms"<<std::endl;
@@ -3297,20 +3378,25 @@ int play(Style style, int argc, char **argv) {
         std::unique_ptr<Vulkan> backend;
         if (!baseline) {
             try {
-                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words);
+                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words,surfaces?prefix.c_str():nullptr);
             } catch (const std::exception &e) {
-                if (renderBench || assetCheck || (requested && std::string_view(requested)=="gpu"))
+                if (renderBench || assetCheck || compare || (requested && std::string_view(requested)=="gpu"))
                     throw;
                 std::cerr << "Vulkan presentation unavailable: " << e.what() << ". Using DIB." << std::endl;
             }
         }
         if (!backend)
-            backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,assets.words);
+            backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,assets.words,surfaces?prefix.c_str():nullptr);
+        if(surfaces) g.inspection->source=std::move(assets);
         assets={};
         auto &renderer = *backend;
         g.direct = renderer.direct();
         if (!scripted && !benchmark)
             ShowWindow(display.win, SW_SHOW);
+        if (compare) {
+            benchmarkSurfaces(g,display,renderer,dir);
+            return 0;
+        }
         if (assetCheck) {
             benchmarkAssets(g,display,renderer,dir);
             return 0;
@@ -3501,8 +3587,11 @@ int play(Style style, int argc, char **argv) {
                     }
                 }
                 if (g.inspection) {
-                    sample.tracked=g.inspection->poses.capacity()*sizeof(float);
+                    sample.tracked=g.inspection->poses.capacity()*sizeof(float)+g.inspection->source.words.capacity()*4;
                     sample.geometry=g.inspection->poses.size()/4;
+                    sample.surfacePath=inspection::names[int(g.inspection->path)];
+                    sample.meshBytes=g.inspection->meshBytes;
+                    for(auto range:g.inspection->draws) sample.triangles+=range.count/3;
                 } else if (g.array) {
                     sample.tracked = g.array->samples.capacity() * sizeof(float);
                 } else if (g.lab) {

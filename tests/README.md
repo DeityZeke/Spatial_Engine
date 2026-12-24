@@ -1,5 +1,48 @@
 # Acceptance tests
 
+## Surface comparison
+
+Run `cmake --build build --target surface_check` on the Windows desktop with Vulkan timestamps and direct presentation. The [runner](../games/clearing/surface_check.inl) opens both games. It writes `surface-grid.csv` and `surface-mesh.csv` beside the executables. See [viewer controls](../games/clearing/README.md#asset-inspection) and the [recorded runs](../benchmarks/results/README.md#surface-comparison).
+
+- Use the same 1920 × 1080 rays, light, sun shadows and poses within each view. The stove, trim, wall, rear, gallery and close curves use presets 1, 5, 2, 6, 3 and 7. The last three views keep the same high camera across one, four and twelve pairs. Interactive **R** reframes the overview.
+- Each view gets eight warmups and 40 timed draws with the HUD hidden. No scene readbacks during timing. GPU p50 includes rasterization and compute, with raster p50 reported separately. Total includes FIFO presentation and retirement. Timings exclude camera publication and the three extra diagnostic captures.
+- Use Native as the per-view reference, backed by the [independent check](#independent-surface-check). Compare object coverage, normals and ray distance on shared hits and lit colour over the entire frame. A miss has zero depth. These cameras fit in 24 bits at 10 µm per count. Count normal differences over one 8-bit level per channel, distance over 0.25 mm and colour over four levels in any channel. Fail above 0.2% coverage disagreement, 0.5% normal or depth disagreement, or 1% lighting disagreement, each relative to the reference hit count. Require at least 1,000 reference hits.
+- [CPU tests](meshing.cpp) check indices, non-degenerate triangles, alignment with face normals up to sign, and total area within 0.000001 m² per asset across Faces, Greedy and Field Lab. The two-sided pass accepts either winding. The [builder](../games/clearing/meshing.cpp) drops near-coincident template slivers below a squared cross-product magnitude of 10⁻¹² in cell units. These checks leave subpixel gaps and untested angles open.
+
+### R3 measurements
+
+Windows x64 release, RTX 4070 Ti SUPER, direct FIFO. Times in ms. Values separated by a slash give the two clients, grid then mesh. The scene and shader are shared.
+
+| Path | Build | Upload | Trim GPU p50 | 12 pairs GPU p50 | 12 pairs GPU p95 |
+|---|---:|---:|---:|---:|---:|
+| Native | — | — | 1.50 / 1.50 | 1.73 / 1.77 | 1.75 / 1.77 |
+| Skip empty | — | — | 1.25 / 1.25 | 3.20 / 3.12 | 3.20 / 3.13 |
+| Tree | — | — | 1.88 / 1.97 | 2.00 / 2.43 | 2.80 / 2.49 |
+| Faces | 65.73 / 67.41 | 15.34 / 14.88 | 0.68 / 0.68 | 3.55 / 3.68 | 4.02 / 3.91 |
+| Greedy | 41.76 / 42.08 | 9.14 / 8.06 | 0.76 / 0.85 | 2.55 / 2.71 | 2.55 / 2.71 |
+| Field Lab | 59.72 / 61.08 | 9.48 / 9.70 | 1.75 / 1.75 | 3.00 / 3.28 | 3.01 / 3.29 |
+
+Shared load and preparation took 51.68 / 48.87 ms once per client. Build includes archived data decoding where used. Upload covers validation, allocation, mapped copy and release of the previous mesh once per switch. Device creation and the initial volume upload are excluded. Fixed method order, short samples and uncontrolled clocks limit timing comparisons. Faces on the initial stove varied from 7.35 to 3.45 ms between clients. Twelve-pair total medians were all near 6.95 ms under FIFO pacing.
+
+| Path | Library triangles | Submitted for 12 pairs | Added mesh bytes | Steady Vulkan allocation bytes |
+|---|---:|---:|---:|---:|
+| Traversal methods | 0 | 0 | 0 | 98,817,824 |
+| Faces | 953,226 | 11,371,320 | 64,963,932 | 163,781,760 |
+| Greedy | 250,662 | 2,940,552 | 17,189,580 | 116,007,408 |
+| Field Lab | 250,992 | 2,944,512 | 16,523,220 | 115,341,056 |
+
+Greedy merges 463,774 complete cube faces into 112,492 rectangles. Both extractors also handle partial contacts and sloping faces. Field Lab uses the archived wall with Greedy stove and gallery. Library totals include the gallery even when only walls and stoves are drawn. Vertices use 28 bytes and indices four. Each copy adds 16 pose bytes. Tree uses another 736 bytes at 24 placements within the existing sample buffer.
+
+All paths keep 28,850,608 native bytes for volume queries including shadows, plus a host copy for construction. R3 reserves 44,236,800 additional bytes over the R2 control for visibility and depth even during native draws. Reported allocation excludes swapchain images, driver overhead, CPU scratch and transient overlap during replacement. No mesh-only memory claim.
+
+All 108 rows passed. Across the comparisons the largest counts were 122 coverage, 268 normal, 183 depth and 428 lit differences. The highest lighting disagreement was 0.203% rounded up. Skip empty and Tree each differed by at most one normal and one lit pixel with identical coverage and no depth failures. Reconstructing the surface point from the winning triangle's plane reduced shadow errors at grazing angles. Raster results remain approximate.
+
+### Local surface cuts
+
+CTest exercises the central cut. Run `build/meshing_tests.exe . build/edits.csv` from the root for the [12-position sweep](../benchmarks/results/2026-12-24-r3-edits.csv). Each trial starts from a fresh stove. Time an 8 × 8 × 30 cell removal, marking changed blocks and face neighbours and extracting only their surfaces. Outside the timer, compare the patch to full regeneration with index offsets reconciled, and check all untouched blocks against their originals.
+
+All cuts passed for both methods. They removed 256–1,440 occupied cells and rebuilt 4–12 blocks. At the central seam, 464 removals across eight affected blocks produced 320,032 bytes for Faces and 80,128 for Greedy. Single CPU observations ranged from 0.41–0.92 ms and 0.14–0.66 ms respectively. Copying the source, GPU publication, simultaneous private instances and interactive damage remain outside this measurement.
+
 ## Native asset inspection
 
 Run `cmake --build build --target asset_check` in the configured Windows release tree. The [runner](../benchmarks/asset_check.cmake) opens both clients with `--asset-check`, forces direct presentation and compares eight lit captures and two diagnostic captures byte for byte. Both clients use the same [native tracer](../games/clearing/inspection.comp). This controls for integration differences. The independent geometric comparison follows below.

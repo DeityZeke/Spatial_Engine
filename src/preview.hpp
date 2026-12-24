@@ -1,5 +1,6 @@
 #pragma once
 #include "spatial.hpp"
+#include "indexed.hpp"
 #include <span>
 #include <memory>
 
@@ -47,6 +48,7 @@ struct ScenePage {
     size_t capacity; // primitives
 };
 struct FrameStats {
+    double rasterMs{};
     double computeMs{-1}, transferMs{-1}, waitMs{}, acquireMs{}, submitMs{}, presentMs{}, overlayMs{};
     size_t nodeBytes{}, reservedNodeBytes{}, overlayBytes{}, readbackBytes{}, localBytes{};
     unsigned images{};
@@ -59,7 +61,9 @@ class Vulkan {
     static constexpr int width = 1920, height = 1080;
     // An optional immutable storage buffer replaces the writable scene hierarchy
     // at binding 1 for a separate compute shader.
-    explicit Vulkan(const char *shader, void *window = nullptr, std::span<const uint32_t> storage = {});
+    explicit Vulkan(const char *shader, void *window = nullptr, std::span<const uint32_t> storage = {},
+                    const char *rasterPrefix = nullptr);
+    void uploadMesh(const Indexed &);
     ~Vulkan();
     bool direct() const;
     // Retire the previous submission before modifying any shared input.
@@ -78,6 +82,7 @@ class Vulkan {
     size_t uploadPart(const spatial::Scene &);
     std::span<const std::uint32_t> draw(Camera, std::span<const Cloud>, std::span<const WindTrail>,
                                         spatial::Vec secondAxis = {1, 0, 0},
-                                        std::span<const FieldPlacement> pieces = {});
+                                        std::span<const FieldPlacement> pieces = {},
+                                        std::span<const IndexRange> draws = {});
 };
 } // namespace preview

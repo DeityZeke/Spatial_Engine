@@ -73,3 +73,15 @@ vkCmdCopyBuffer
 vkCmdBlitImage
 vkCmdClearColorImage
 vkGetPhysicalDeviceFormatProperties
+vkCreateRenderPass
+vkDestroyRenderPass
+vkCreateFramebuffer
+vkDestroyFramebuffer
+vkCreateGraphicsPipelines
+vkCreateImageView
+vkDestroyImageView
+vkCmdBeginRenderPass
+vkCmdEndRenderPass
+vkCmdBindVertexBuffers
+vkCmdBindIndexBuffer
+vkCmdDrawIndexed

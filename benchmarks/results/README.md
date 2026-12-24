@@ -1,5 +1,9 @@
 # Experimental results
 
+## Surface comparison
+
+2026-12-24 · [Grid](2026-12-24-r3-grid.csv) and [mesh](2026-12-24-r3-mesh.csv) each ran the same six paths in nine views. [CPU cuts](2026-12-24-r3-edits.csv) record 12 independent stove edits for each of two extraction methods. See [protocol, thresholds and limitations](../../tests/README.md#surface-comparison). Each path pays its preparation cost once across the views. GPU time includes the raster interval.
+
 ## Native asset inspection
 
 2026-12-23 · [Grid](2026-12-23-r2-grid.csv) and [mesh](2026-12-23-r2-mesh.csv) use one shared voxel path. See [protocol, allocation scope and independent image checks](../../tests/README.md#native-asset-inspection). Each row summarizes 60 timed frames. Repeated pairs hold the camera fixed. The two client columns in the summary are repeat measurements, not a comparison between meshing and traversal.

@@ -125,8 +125,9 @@ struct Vulkan::Device {
     } buffers[5];
     size_t allocated{}, localBytes{}, nodeBytes{}, reservedBytes{};
     #include "presentation.inl"
+    #include "raster.inl"
     bool immutable{};
-    void init(const char *path, HWND window, std::span<const uint32_t> storage) {
+    void init(const char *path, HWND window, std::span<const uint32_t> storage,const char *prefix) {
         immutable = !storage.empty();
         VkInstanceCreateInfo instanceInfo{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
         const char *extensions[]{VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME};
@@ -157,6 +158,7 @@ struct Vulkan::Device {
             vkGetPhysicalDeviceQueueFamilyProperties(candidate, &n, families.data());
             for (unsigned j = 0; j < n; j++)
                 if (families[j].queueFlags & VK_QUEUE_COMPUTE_BIT) {
+                    if(prefix && !(families[j].queueFlags&VK_QUEUE_GRAPHICS_BIT)) continue;
                     if (surface) {
                         VkBool32 supported{};
                         check(vkGetPhysicalDeviceSurfaceSupportKHR(candidate,j,surface,&supported));
@@ -195,7 +197,7 @@ struct Vulkan::Device {
         VkPhysicalDeviceMemoryProperties mem;
         vkGetPhysicalDeviceMemoryProperties(gpu, &mem);
         initPresentation(mem);
-        VkDescriptorSetLayoutBinding bindings[5]{};
+        VkDescriptorSetLayoutBinding bindings[6]{};
         VkDescriptorBufferInfo infos[5]{};
         for (unsigned i = 0; i < 5; i++) {
             Storage &b = buffers[i];
@@ -220,6 +222,7 @@ struct Vulkan::Device {
             if (output)
                 flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
             unsigned preferred = i || output ? VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT : VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
+            if (prefix && i==4) preferred=VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
             unsigned choice = mem.memoryTypeCount;
             for (unsigned j = 0; j < mem.memoryTypeCount; ++j) {
                 unsigned supported = mem.memoryTypes[j].propertyFlags;
@@ -249,21 +252,27 @@ struct Vulkan::Device {
             infos[i] = {b.handle, 0, buffer.size};
         }
         VkDescriptorSetLayoutCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
-        info.bindingCount = 5;
+        if (prefix) {
+            makePass();
+            stages|=VK_SHADER_STAGE_VERTEX_BIT;
+            bindings[3].stageFlags=stages;
+            bindings[5]={5,VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,1,VK_SHADER_STAGE_COMPUTE_BIT,nullptr};
+        }
+        info.bindingCount = prefix ? 6 : 5;
         info.pBindings = bindings;
         check(vkCreateDescriptorSetLayout(dev, &info, nullptr, &layout));
-        VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 5};
+        VkDescriptorPoolSize size[]{{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,5},{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,1}};
         VkDescriptorPoolCreateInfo dp{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
         dp.maxSets = 1;
-        dp.poolSizeCount = 1;
-        dp.pPoolSizes = &size;
+        dp.poolSizeCount = prefix ? 2 : 1;
+        dp.pPoolSizes = size;
         check(vkCreateDescriptorPool(dev, &dp, nullptr, &descriptors));
         VkDescriptorSetAllocateInfo ds{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
         ds.descriptorPool = descriptors;
         ds.descriptorSetCount = 1;
         ds.pSetLayouts = &layout;
         check(vkAllocateDescriptorSets(dev, &ds, &set));
-        VkWriteDescriptorSet writes[5]{};
+        VkWriteDescriptorSet writes[6]{};
         for (unsigned i = 0; i < 5; i++) {
             writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
             writes[i].dstSet = set;
@@ -272,25 +281,18 @@ struct Vulkan::Device {
             writes[i].descriptorCount = 1;
             writes[i].pBufferInfo = &infos[i];
         }
-        vkUpdateDescriptorSets(dev, 5, writes, 0, nullptr);
-        VkPushConstantRange range{VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(Camera)};
+        VkDescriptorImageInfo view{VK_NULL_HANDLE,visibility.view,VK_IMAGE_LAYOUT_GENERAL};
+        writes[5]={VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,nullptr,set,5,0,1,VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,&view};
+        vkUpdateDescriptorSets(dev, info.bindingCount, writes, 0, nullptr);
+        VkPushConstantRange range{stages, 0, sizeof(Camera)};
         VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
         pl.setLayoutCount = 1;
         pl.pSetLayouts = &layout;
         pl.pushConstantRangeCount = 1;
         pl.pPushConstantRanges = &range;
         check(vkCreatePipelineLayout(dev, &pl, nullptr, &pipelineLayout));
-        std::ifstream input(path, std::ios::binary | std::ios::ate);
-        auto bytes = input.tellg();
-        if (!input || bytes <= 0 || bytes % 4)
-            throw std::runtime_error("Missing or invalid preview shader");
-        std::vector<unsigned> code(size_t(bytes) / 4);
-        input.seekg(0);
-        input.read(reinterpret_cast<char *>(code.data()), bytes);
-        VkShaderModuleCreateInfo module{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
-        module.codeSize = code.size() * 4;
-        module.pCode = code.data();
-        check(vkCreateShaderModule(dev, &module, nullptr, &shader));
+        shader=moduleFrom(path);
+        if (prefix) makeRaster(prefix);
         VkComputePipelineCreateInfo cp{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
         cp.layout = pipelineLayout;
         cp.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
@@ -312,6 +314,7 @@ struct Vulkan::Device {
         if (dev) {
             vkDeviceWaitIdle(dev);
             destroyPresentation();
+            destroyRaster();
             vkDestroyCommandPool(dev, pool, nullptr);
             vkDestroyPipeline(dev, pipeline, nullptr);
             vkDestroyShaderModule(dev, shader, nullptr);
@@ -332,10 +335,11 @@ struct Vulkan::Device {
             vkDestroyInstance(instance, nullptr);
     }
 };
-Vulkan::Vulkan(const char *path, void *window, std::span<const uint32_t> storage)
+Vulkan::Vulkan(const char *path, void *window, std::span<const uint32_t> storage,const char *prefix)
     : device(std::make_unique<Device>()) {
-    device->init(path, static_cast<HWND>(window),storage);
+    device->init(path, static_cast<HWND>(window),storage,prefix);
 }
+void Vulkan::uploadMesh(const Indexed &m) { device->uploadMesh(m); }
 bool Vulkan::direct() const { return device->surface != VK_NULL_HANDLE; }
 FrameStats Vulkan::retire() { return device->retire(); }
 void Vulkan::present(std::span<std::uint32_t> overlay, bool capture) { device->present(overlay,capture); }
@@ -576,12 +580,17 @@ size_t Vulkan::uploadPart(const Scene &scene) {
 }
 std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> clouds,
                                             std::span<const WindTrail> trails, Vec secondAxis,
-                                            std::span<const FieldPlacement> pieces) {
+                                            std::span<const FieldPlacement> pieces,
+                                            std::span<const IndexRange> draws) {
     device->retire();
     auto &d = *device;
     if (clouds.size() > maxClouds)
         throw std::length_error("Too many preview clouds");
     view.cloudCount = static_cast<unsigned>(clouds.size());
+    if(!draws.empty() && (!d.pass || draws.size()>d.sampleCount/4 ||
+        std::any_of(draws.begin(),draws.end(),[&](IndexRange r){
+            return !r.count || r.count%3 || size_t(r.first)+r.count>d.indexCount;
+        }))) throw std::invalid_argument("Invalid indexed draw");
     if (view.highlight == 5 && (!(view.eye[0] == 64 || view.eye[0] == 128 || view.eye[0] == 256) ||
                                 view.eye[0] * view.eye[0] / 2 != d.sampleCount))
         throw std::invalid_argument("invalid heat array view");
@@ -614,10 +623,15 @@ std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> 
     VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     check(vkBeginCommandBuffer(d.cmd, &begin));
     d.startTiming();
+    vkCmdPushConstants(d.cmd,d.pipelineLayout,d.stages,0,sizeof(view),&view);
+    d.drawRaster(draws);
+    if (!draws.empty()) {
+        d.timedRaster=true;
+        d.stamp(3,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
+    }
     vkCmdBindPipeline(d.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, d.pipeline);
     vkCmdBindDescriptorSets(d.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, d.pipelineLayout, 0, 1, &d.set, 0,
                             nullptr);
-    vkCmdPushConstants(d.cmd, d.pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(view), &view);
     vkCmdDispatch(d.cmd, width / 8, height / 8, 1);
     d.stamp(1,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
     if (d.surface)

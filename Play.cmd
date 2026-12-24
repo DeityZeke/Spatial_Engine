@@ -5,6 +5,9 @@ set "game=microvoxel"
 if /I "%~1"=="traditional_3d" set "game=traditional_3d"
 if not exist "build\%game%.exe" goto build
 if /I "%~2"=="assets" if not exist "build\inspection.spv" goto build
+if /I "%~2"=="assets" if not exist "build\surface.comp.spv" goto build
+if /I "%~2"=="assets" if not exist "build\surface.vert.spv" goto build
+if /I "%~2"=="assets" if not exist "build\surface.frag.spv" goto build
 if exist "build\woodland.spv" goto play
 :build
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0Build.ps1"

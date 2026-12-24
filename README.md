@@ -8,7 +8,7 @@
 
 ## Build and play
 
-Inspect the [cast iron stove and castle wall](games/clearing/README.md#asset-inspection) in [Microvoxel](games/microvoxel/Assets.cmd) or [Traditional 3D](games/traditional_3d/Assets.cmd). Press **5** for the stove trim, **C** to reveal shaped cells, **3** for all 360 shape and rotation combinations, or **7** for rounded edges.
+Inspect the [cast iron stove and castle wall](games/clearing/README.md#asset-inspection) in [Microvoxel](games/microvoxel/Assets.cmd) or [Traditional 3D](games/traditional_3d/Assets.cmd). Press **5** for the stove trim, **C** to reveal shaped cells, **3** for all 360 shape and rotation combinations, or **7** for rounded edges. Press **B** to compare six rendering paths without moving the camera.
 
 Both games now try [direct Vulkan presentation](games/clearing/README.md#live-profiler) at 1920 × 1080. **F3** shows GPU and synchronization times, **F4** exports a trace and **F12** captures a frame. See [renderer checks](tests/README.md#renderer-foundation) for the comparison path and castle-wall benchmark.
 

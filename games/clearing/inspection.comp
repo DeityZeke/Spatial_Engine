@@ -7,8 +7,11 @@ layout(std430,binding=3) readonly buffer Placements { vec4 poses[]; };
 layout(push_constant) uniform Camera {
     vec3 eye; float angle;
     vec3 forward; float mode;
-    float count, shadows;
+    float count, shadows, method;
 };
+#ifdef RASTER
+layout(binding=5,rgba32ui) readonly uniform uimage2D visibility;
+#endif
 
 float largest(vec3 a){return max(a.x,max(a.y,a.z));}
 float smallest(vec3 a){return min(a.x,min(a.y,a.z));}
@@ -49,6 +52,28 @@ float occlusion(ivec3 i,ivec3 dims,uint palette){
     uint v=lookup(i,dims,palette);
     return v==0?0.:((v>>12)&255u)==0?1.:.5;
 }
+void surface(inout Hit hit,vec3 n,vec3 p,ivec3 cell,ivec3 dims,uint palette,uint color,bool shaped){
+    hit.normal=n;
+    hit.albedo=rgb(color);
+    hit.ao=1.;
+    vec3 local=p-vec3(cell);
+    if(!shaped){
+        ivec3 adj=cell+ivec3(n);
+        for(int i=0;i<3;i++){
+            if(n[i]!=0.)continue;
+            ivec3 axis=ivec3(0);
+            axis[i]=local[i]<.5?-1:1;
+            hit.ao-=.26*occlusion(adj+axis,dims,palette)*abs(2.*local[i]-1.);
+        }
+    }
+    if(mode==1.){
+        vec3 q=abs(fract(p/16.+.5)-.5)*16.;
+        q+=step(vec3(.9999),abs(n))*16.;
+        if(smallest(q)<.12)hit.albedo=vec3(.1,.95,.86);
+        else if(shaped)hit.albedo=vec3(1.,.47,.12);
+        else hit.albedo=mix(hit.albedo,vec3(.34),.48);
+    }
+}
 bool volume(vec3 origin,vec3 d,vec4 pose,bool shadow,inout Hit hit){
     uint id=uint(pose.w)*8, palette=data[id+7];
     ivec3 dims=triple(id+4);
@@ -67,6 +92,21 @@ bool volume(vec3 origin,vec3 d,vec4 pose,bool shadow,inout Hit hit){
     // to avoid accumulated drift at coincident edges and chunk seams.
     int budget=16*(dims.x+dims.y+dims.z)+3;
     for(int iter=0;iter<budget && t<limit;iter++){
+        if(method==1. || method==5.){
+            ivec3 k=cell>>4;
+            if(data[palette+256+uint(k.x+dims.x*(k.y+dims.y*k.z))]==0u){
+                vec3 times=(vec3((k+positive)*16)-o)*inv;
+                t=smallest(times);
+                vec3 axis=face(times,t);
+                normal=-axis*sign(d);
+                // Stay on the same side of tied planes as the cell walker.
+                ivec3 corner=(k+positive)*16;
+                ivec3 p=clamp(ivec3(floor(o+t*d)),k*16,k*16+15);
+                cell=mix(p,corner+positive-1,greaterThan(axis,vec3(.5)));
+                if(any(lessThan(cell,ivec3(0)))||any(greaterThanEqual(cell,dims*16)))break;
+                continue;
+            }
+        }
         vec3 times=(vec3(cell+positive)-o)*inv;
         float next=smallest(times);
         uint value=lookup(cell,dims,palette);
@@ -78,26 +118,7 @@ bool volume(vec3 origin,vec3 d,vec4 pose,bool shadow,inout Hit hit){
                 if(shadow)return true;
                 vec3 p=o+entry*d;
                 hit.t=entry/scale;
-                hit.normal=n;
-                hit.albedo=rgb(data[palette+(value&4095u)]);
-                hit.ao=1.;
-                vec3 local=p-vec3(cell);
-                if(!shaped){
-                    ivec3 adj=cell+ivec3(n);
-                    for(int i=0;i<3;i++){
-                        if(n[i]!=0.)continue;
-                        ivec3 axis=ivec3(0);
-                        axis[i]=local[i]<.5?-1:1;
-                        hit.ao-=.26*occlusion(adj+axis,dims,palette)*abs(2.*local[i]-1.);
-                    }
-                }
-                if(mode==1.){
-                    vec3 q=abs(fract(p/16.+.5)-.5)*16.;
-                    q+=step(vec3(.9999),abs(n))*16.;
-                    if(smallest(q)<.12)hit.albedo=vec3(.1,.95,.86);
-                    else if(shaped)hit.albedo=vec3(1.,.47,.12);
-                    else hit.albedo=mix(hit.albedo,vec3(.34),.48);
-                }
+                surface(hit,n,p,cell,dims,palette,data[palette+(value&4095u)],shaped);
                 return true;
             }
         }
@@ -114,6 +135,26 @@ vec3 safeDirection(vec3 d){
 }
 bool scene(vec3 p,vec3 d,bool shadow,inout Hit h){
     bool found=false;
+    if(method==5.){
+        int node=int(count), end=int(poses[node+1].w);
+        vec3 inv=1./d;
+        while(node<end){
+            vec4 lo=poses[node],hi=poses[node+1];
+            vec3 a=(lo.xyz-p)*inv,b=(hi.xyz-p)*inv;
+            if(max(0.,largest(min(a,b)))>min(h.t,smallest(max(a,b)))){
+                node=int(hi.w);
+                continue;
+            }
+            if(lo.w>=0.)for(int i=int(lo.w);i<min(int(count),int(lo.w)+2);i++){
+                if(volume(p,d,poses[i],shadow,h)){
+                    if(shadow)return true;
+                    found=true;
+                }
+            }
+            node+=2;
+        }
+        return found;
+    }
     for(int i=0;i<int(count);i++){
         if(volume(p,d,poses[i],shadow,h)){
             if(shadow)return true;
@@ -163,9 +204,34 @@ void main(){
     vec3 d=safeDirection(normalize(forward+right*uv.x-cross(right,forward)*uv.y));
     vec3 sun=safeDirection(normalize(vec3(cos(angle),.88,sin(angle))));
     Hit h=Hit(d.y<0.?-eye.y/d.y:10000.,vec3(0,1,0),vec3(0),1.);
-    bool object=scene(eye,d,false,h);
+    bool object=false;
+#ifdef RASTER
+    if(method>=2. && method<=4.){
+        uvec4 g=imageLoad(visibility,ivec2(xy));
+        if(g.w!=0u){
+            // Raster depth selects the triangle. Intersect its plane at the
+            // actual pixel centre to avoid shadow acne from depth gradients.
+            vec3 n=vec3(unpackSnorm2x16(g.x),uintBitsToFloat(g.y));
+            float t=uintBitsToFloat(g.w)/dot(d,n);
+            if(t>0. && t<=h.t){
+                object=true;
+                h.t=t;
+                vec4 pose=poses[g.z>>25];
+                uint id=uint(pose.w)*8;
+                vec3 p=(eye+t*d-pose.xyz)*float(data[id+3])-vec3(triple(id));
+                ivec3 cell=ivec3(floor(p-n*.001));
+                surface(h,n,p,cell,triple(id+4),data[id+7],g.z,(g.z&(1u<<24))!=0u);
+            }
+        }
+    }else
+#endif
+    object=scene(eye,d,false,h);
     vec3 c;
     if(mode==4.)c=object?h.normal*.5+.5:vec3(1.,0.,1.);
+    else if(mode==5.){
+        uint z=object?uint(round(h.t*100000.)):0u;
+        c=rgb(z);
+    }
     else if(!object && poses[0].w==2.)
         c=mix(vec3(.048,.088,.105),vec3(.17,.24,.26),smoothstep(0.,.95,1.-length(uv)));
     else if(!object && d.y>=0.) c=sky(d,sun);
