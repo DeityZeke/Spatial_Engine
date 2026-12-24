@@ -2,6 +2,8 @@
 #include "inspection.hpp"
 #include "indexed.hpp"
 #include <array>
+#include <map>
+#include <set>
 
 namespace clearing::inspection {
 enum class Path { native, skip, faces, greedy, archive, tree };
@@ -13,6 +15,10 @@ struct Surfaces {
     size_t rectangles{}, units{}, clipped{};
 };
 Surfaces buildSurfaces(const Assets &assets, Path path, const std::filesystem::path &root);
+// Scratch overrides by source block address, only during extraction.
+using Blocks=std::map<uint32_t,std::array<uint32_t,4096>>;
+using Ranges=std::map<unsigned,preview::IndexRange>;
+preview::Indexed stoveSurface(const Assets &,Path,const Blocks &,const std::set<unsigned> &,Ranges &);
 struct EditResult {
     unsigned blocks{}, removed{};
     size_t bytes{}, indices{};

@@ -41,7 +41,9 @@ The [R2 tracer](../../games/clearing/inspection.comp) bounds each translation, w
 
 Native stays the default in this study. At twelve pairs the extra tree improved on the skip path but direct traversal was faster in both clients. The greedy surface was faster than direct traversal for the close trim view. The size reduction from merging is more consistent than the frame timing difference. Revisit selection with randomized path order, more stable GPU clocks, sparse scenes, independent edits and actual streaming pressure.
 
-Next compare sharing, packing, damage and streaming (R4), hierarchical visibility, LOD and GPU submission (R5), dynamic lighting and atmosphere (R6), and a detailed village with live systems (R7). Revisit the order as measurements warrant. Keep a conventional mesh control throughout.
+[R4](../../tests/README.md#stove-yard) exercises 100 independently editable copies of the same stove. [Native packing and surface pages](../../games/clearing/yard.cpp) are specific to that model. The renderer reads grid positions exactly at the authored binary pitch where possible and retains float geometry elsewhere. Mesh pages refer to shared indices between private replacements. The file-backed changes can leave memory independently of the immutable source. Full source paging, independently resident physical properties and asynchronous publication are open.
+
+Next compare hierarchical visibility, LOD and GPU submission (R5), dynamic lighting and atmosphere (R6), and a detailed village with live systems (R7). Revisit the order as measurements warrant. Keep a conventional mesh control throughout.
 
 ## Exact local boundaries
 

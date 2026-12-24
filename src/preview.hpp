@@ -62,7 +62,11 @@ class Vulkan {
     // An optional immutable storage buffer replaces the writable scene hierarchy
     // at binding 1 for a separate compute shader.
     explicit Vulkan(const char *shader, void *window = nullptr, std::span<const uint32_t> storage = {},
-                    const char *rasterPrefix = nullptr);
+                    const char *rasterPrefix = nullptr,size_t pageWords = 0);
+    // An optional writable tail after the immutable shader words. Offsets
+    // are absolute in words. Retire and validate the entire batch first.
+    struct Write { unsigned first; std::span<const uint32_t> words; };
+    void uploadWords(std::span<const Write>);
     void uploadMesh(const Indexed &);
     ~Vulkan();
     bool direct() const;

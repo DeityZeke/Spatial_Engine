@@ -8,6 +8,8 @@
 
 ## Build and play
 
+Open the [100-stove yard](games/clearing/README.md#stove-yard) in [Microvoxel](games/microvoxel/Yard.cmd) or [Traditional 3D](games/traditional_3d/Yard.cmd). Press **X** to cut the stove in front of you, **9** to leave, **Home** to return and **B** to compare the damage across rendering paths. Each game remembers its edits.
+
 Inspect the [cast iron stove and castle wall](games/clearing/README.md#asset-inspection) in [Microvoxel](games/microvoxel/Assets.cmd) or [Traditional 3D](games/traditional_3d/Assets.cmd). Press **5** for the stove trim, **C** to reveal shaped cells, **3** for all 360 shape and rotation combinations, or **7** for rounded edges. Press **B** to compare six rendering paths without moving the camera.
 
 Both games now try [direct Vulkan presentation](games/clearing/README.md#live-profiler) at 1920 × 1080. **F3** shows GPU and synchronization times, **F4** exports a trace and **F12** captures a frame. See [renderer checks](tests/README.md#renderer-foundation) for the comparison path and castle-wall benchmark.

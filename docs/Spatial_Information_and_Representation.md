@@ -161,6 +161,8 @@ Track allocated versus useful records, exception density, tree depth, index over
 
 The [voxel asset study](research/Voxel_Assets_and_Damage.md#one-source-with-several-views) applies these lifecycle rules to optional face, shell and interior views of a destructible asset. The approach is specific to that workload. Other providers retain their own storage and editing strategies.
 
+The [stove yard](../tests/README.md#stove-yard) uses a stable placement ID and a fingerprint of one immutable source. Removal masks describe the private change. Native lookup, surface extraction, aim and shadow rays consume the same masks. The derived GPU directory and triangle ranges can be discarded and rebuilt. Crossing a display boundary leaves the saved record intact. This is a bounded display experiment. A gameplay cut would also need to coordinate material inventory, detached matter and physical fields under the applicable transaction contract.
+
 ## 8. Implementation candidates and minimum vertical slice
 
 Start with a small exact provider (uniform regions plus explicit or sparse exceptions), a credible dense/reference provider, independent channels and a conservative domain index. Add direct typed batch access when supported. Use the same query corpus and revision/ownership semantics for every candidate. Layered and path providers follow when their workloads justify them. Compare memory, edit/query throughput, maintenance, transition costs and accuracy; do not choose the backend in advance.

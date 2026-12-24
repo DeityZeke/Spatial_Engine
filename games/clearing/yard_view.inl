@@ -1,0 +1,195 @@
+// Host policy for the optional stove yard. Membership in the draw list
+// only controls residency. The edit files remain keyed by stable yard ID.
+struct Yard {
+    using Path=inspection::Path;
+    static constexpr unsigned tailWords=4*1024*1024;
+    inspection::Library lib;
+    inspection::Store store;
+    inspection::Pages pages;
+    std::vector<unsigned> resident;
+    unsigned selected=4;
+    int action{},radius=12;
+    size_t uploaded{},reloaded{},evictions{},privateBytes{};
+    unsigned rebuilt{};
+    std::string notice;
+    explicit Yard(const inspection::Assets &source,std::filesystem::path dir)
+        :lib(source),store{std::move(dir)} {
+        pages.start=unsigned(lib.packed.size());
+        pages.limit=pages.start+tailWords;
+    }
+    static Vec position(unsigned id) {
+        return {(int(id%10)-4)*2.5,0,-2.5*int(id/10)};
+    }
+    void visit(Walker &p) const {
+        auto v=position(selected);
+        p={{v.x+.34,1.11,-v.z-2.03},-.145,-.14};
+    }
+    void key(int k,Walker &p,Inspection &a) {
+        if(k=='X' || k=='Z') action=k;
+        if(k=='T') radius=radius==12?20:radius==20?5:12;
+        if(k==VK_OEM_4 || k==VK_OEM_6) {
+            selected=(selected+(k==VK_OEM_4?99:1))%100;
+            visit(p);
+        }
+        if(k==VK_HOME || k=='1') visit(p);
+        if(k=='8') p={{1.25,26,-4},0,-1.115};
+        if(k=='9') p={{1.25,8,37},3.14159265,-.39};
+        if(k=='B') {
+            switch(a.requested) {
+                case Path::native: a.requested=Path::greedy; break;
+                case Path::greedy: a.requested=Path::faces; break;
+                case Path::faces: a.requested=Path::skip; break;
+                case Path::skip: a.requested=Path::tree; break;
+                default: a.requested=Path::native; break;
+            }
+        }
+    }
+    static Vec world(Vec p) { return {p.x,p.y,-p.z}; }
+    void publish(Inspection &a,Walker &p,Vulkan &renderer,Profiler &profile) {
+        Vec eye=world(p.eye),dir=world(p.forward());
+        std::vector<unsigned> ids;
+        ids.reserve(100);
+        for(unsigned i=0;i<100;++i) {
+            auto v=position(i)-eye;
+            bool here=std::binary_search(resident.begin(),resident.end(),i);
+            if(v.x*v.x+v.z*v.z<(here?33*33:31*31)) ids.push_back(i);
+        }
+        if(!action && a.requested==a.path && ids==resident) return;
+        int op=std::exchange(action,0);
+        auto before=store.reads, written=store.writes;
+        bool publishing=false;
+        try {
+            // A camera jump during startup can skip some placements.
+            // Include their saved footprints in the Native restart budget.
+            if(resident.empty() && ids.size()<store.footprint.size())
+                for(unsigned i=0;i<store.footprint.size();++i)
+                    if(!std::binary_search(ids.begin(),ids.end(),i)) store.load(lib,i);
+            auto next=pages;
+            bool remesh=a.path!=a.requested;
+            if(remesh) {
+                next={};
+                next.start=pages.start;
+                next.limit=pages.limit;
+                next.mesh(lib,a.requested);
+            }
+            unsigned evicted=0;
+            for(unsigned id:resident) if(!std::binary_search(ids.begin(),ids.end(),id)) {
+                evicted+=pages.copies.contains(id);
+                next.evict(id);
+            }
+            for(unsigned id:ids) {
+                if(!std::binary_search(resident.begin(),resident.end(),id))
+                    next.update(lib,a.requested,id,store.load(lib,id));
+                else if(remesh && pages.copies.contains(id))
+                    next.update(lib,a.requested,id,pages.copies.at(id).damage);
+            }
+            std::optional<unsigned> edit;
+            inspection::Damage damage;
+            std::string message;
+            unsigned dirty=0;
+            if(op) {
+                unsigned target=selected;
+                if(op=='X') {
+                    double distance=4.;
+                    Vec point;
+                    const inspection::Damage empty;
+                    for(auto id:ids) {
+                        auto it=next.copies.find(id);
+                        auto hit=lib.pick(it==next.copies.end()?empty:it->second.damage,
+                                          eye-position(id),dir,distance);
+                        if(hit) { point=*hit; edit=id; }
+                    }
+                    if(edit) {
+                        target=*edit;
+                        auto it=next.copies.find(target);
+                        auto &old=it==next.copies.end()?empty:it->second.damage;
+                        damage=lib.cut(old,point,radius);
+                        inspection::Damage delta;
+                        size_t removed=0;
+                        for(auto &[slot,m]:damage) {
+                            auto diff=m;
+                            if(old.contains(slot))
+                                for(int j=0;j<128;++j) diff[j]^=old.at(slot)[j];
+                            if(diff!=inspection::Mask{}) delta[slot]=diff;
+                            for(auto n:diff) removed+=std::popcount(n);
+                        }
+                        dirty=unsigned(lib.affected(delta).size());
+                        message="Cut "+std::to_string(removed)+" cells";
+                    } else message="Aim at a stove within 4 m";
+                } else if(next.copies.contains(selected) && length(position(selected)-eye)<4.) {
+                    edit=selected;
+                    message="Restored from shared source";
+                } else message="Return to a cut stove to restore";
+                if(edit) next.update(lib,a.requested,target,damage);
+            } else if(evicted) message="Private detail evicted";
+            else if(store.reads>before) message="Restored from disk";
+            else if(remesh) message="Changed surface path";
+            std::vector<float> poses;
+            std::vector<preview::IndexRange> draws;
+            size_t triangles=0;
+            for(unsigned id:ids) {
+                auto v=position(id);
+                unsigned directory=next.copies.contains(id)?next.copies.at(id).volume.first:lib.directory;
+                next.draw(id,unsigned(poses.size()/4),draws);
+                poses.insert(poses.end(),{float(v.x),float(v.y),float(v.z),float(directory)});
+            }
+            for(auto r:draws) triangles+=r.count/3;
+            auto packed=poses;
+            if(a.requested==Path::tree) {
+                std::swap(a.poses,poses);
+                a.bounds(packed,0,a.poses.size()/4);
+                std::swap(a.poses,poses);
+            }
+            std::vector<Vulkan::Write> writes;
+            size_t bytes=0,volumes=0;
+            for(auto &[offset,w]:next.writes) {
+                writes.push_back({offset,w});
+                bytes+=w.size()*4;
+            }
+            for(auto &[_,c]:next.copies) volumes+=c.volume.count*4;
+            // No mapped writes or releases until staging and file replacement
+            // succeed. No submission until all page and pose writes complete.
+            renderer.retire();
+            if(edit) store.save(lib,*edit,damage,tailWords);
+            publishing=true;
+            renderer.uploadWords(writes);
+            if(!packed.empty()) {
+                if(ids==resident && !remesh && edit) {
+                    auto it=std::lower_bound(ids.begin(),ids.end(),*edit);
+                    unsigned word=unsigned(it-ids.begin())*4+3;
+                    if(poses[word]!=a.poses[word])
+                        profile.pending.placement+=renderer.uploadSamples(packed,{&word,1},false);
+                } else if(remesh || ids!=resident)
+                    profile.pending.placement+=renderer.uploadSamples(packed,{},true);
+            }
+            profile.pending.upload+=bytes;
+            next.writes.clear();
+            resident=std::move(ids);
+            pages=std::move(next);
+            a.treeBytes=(packed.size()-poses.size())*4;
+            a.poses=std::move(poses);
+            a.draws=std::move(draws);
+            a.meshBytes=pages.live()-volumes;
+            a.triangles=triangles;
+            a.path=a.requested;
+            if(edit) selected=*edit;
+            privateBytes=pages.live()-pages.common.count*4;
+            uploaded=bytes;
+            reloaded=store.reads-before;
+            evictions+=evicted;
+            rebuilt=inspection::rasterized(a.path)?dirty:0;
+            profile.pending.fileRead+=reloaded;
+            profile.pending.fileWrite+=store.writes-written;
+            profile.pending.patchBlocks+=rebuilt;
+            notice=std::move(message);
+        } catch(const std::runtime_error &e) {
+            if(resident.empty() || publishing) throw;
+            a.requested=a.path;
+            notice=e.what();
+        } catch(const std::length_error &e) {
+            if(resident.empty() || publishing) throw;
+            a.requested=a.path;
+            notice=e.what();
+        }
+    }
+};

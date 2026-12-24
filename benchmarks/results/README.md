@@ -1,5 +1,9 @@
 # Experimental results
 
+## Stove yard
+
+2026-12-24 · [Grid](2026-12-24-r4-grid.csv) and [mesh](2026-12-24-r4-mesh.csv) each ran the [same interactive edit sequence](../../tests/README.md#stove-yard) across 100 stove placements. Count file transfers separately from GPU page writes. Private bytes and mesh bytes overlap. Each row includes a single publication and a subsequent 20-frame timing sample.
+
 ## Surface comparison
 
 2026-12-24 · [Grid](2026-12-24-r3-grid.csv) and [mesh](2026-12-24-r3-mesh.csv) each ran the same six paths in nine views. [CPU cuts](2026-12-24-r3-edits.csv) record 12 independent stove edits for each of two extraction methods. See [protocol, thresholds and limitations](../../tests/README.md#surface-comparison). Each path pays its preparation cost once across the views. GPU time includes the raster interval.

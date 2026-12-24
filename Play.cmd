@@ -8,6 +8,7 @@ if /I "%~2"=="assets" if not exist "build\inspection.spv" goto build
 if /I "%~2"=="assets" if not exist "build\surface.comp.spv" goto build
 if /I "%~2"=="assets" if not exist "build\surface.vert.spv" goto build
 if /I "%~2"=="assets" if not exist "build\surface.frag.spv" goto build
+if /I "%~2"=="yard" for %%s in (comp vert frag) do if not exist "build\yard.%%s.spv" goto build
 if exist "build\woodland.spv" goto play
 :build
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0Build.ps1"
@@ -20,6 +21,7 @@ if /I "%~2"=="forge" set "scenario=--forge"
 if /I "%~2"=="range" set "scenario=--range"
 if /I "%~2"=="village" set "scenario=--village"
 if /I "%~2"=="assets" set "scenario=--assets"
+if /I "%~2"=="yard" set "scenario=--yard"
 "build\%game%.exe" %scenario%
 if not errorlevel 1 exit /b 0
 :failed

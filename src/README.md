@@ -275,4 +275,6 @@ The optional [indexed pass](raster.inl) requires graphics and compute on the sam
 
 In [surface comparisons](../tests/README.md#surface-comparison), the GPU interval reported by `computeMs` includes any preceding raster work. `rasterMs` is the measured subset. The normal woodland shader and the R2 control run without the new attachments.
 
+The [yard](../games/clearing/yard_view.inl) requests a bounded writable tail on binding 1. The prefix remains immutable. `uploadWords` retires the previous frame and validates every absolute range before copying into coherent storage. When the tail is enabled, the same buffer carries index lists whose values address variable-size vertex records read by [the vertex shader](../games/clearing/surface.vert). Each submitted range selects a placement explicitly, allowing multiple disjoint shared runs and private replacements for one instance. The application owns the allocator, index contents and packing schema. Use trusted host-generated pages. The ordinary fixed-stride API still applies when the tail is absent.
+
 See [tests](../tests/README.md) and [query contracts](../docs/Spatial_Addressing_and_Query_Contracts.md) for current coverage and longer-term obligations.

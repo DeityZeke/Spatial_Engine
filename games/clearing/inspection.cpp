@@ -156,11 +156,16 @@ void native(Assets &a, unsigned id, const Bytes &data) {
 }
 } // namespace
 
-Assets load(const std::filesystem::path &root) {
+Assets stove(const std::filesystem::path &root) {
     Assets a;
     templates(a.words);
-    a.words.reserve(7300000);
+    a.words.reserve(2060000);
     native(a,0,file(root/"examples/Cast_iron_stove.mvx",1079179));
+    return a;
+}
+Assets load(const std::filesystem::path &root) {
+    auto a=stove(root);
+    a.words.reserve(7300000);
     native(a,1,wall(root));
     Chunks samples;
     for (unsigned shape=0; shape<15; ++shape)

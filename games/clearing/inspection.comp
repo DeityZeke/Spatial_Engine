@@ -17,11 +17,37 @@ float largest(vec3 a){return max(a.x,max(a.y,a.z));}
 float smallest(vec3 a){return min(a.x,min(a.y,a.z));}
 vec3 rgb(uint c){return vec3((c>>16)&255u,(c>>8)&255u,c&255u)/255.;}
 ivec3 triple(uint k){return ivec3(data[k],data[k+1],data[k+2]);}
+uint descriptor(vec4 pose){
+#ifdef YARD
+    return 0u;
+#else
+    return uint(pose.w)*8;
+#endif
+}
+uint address(vec4 pose){
+#ifdef YARD
+    return uint(pose.w)-256u;
+#else
+    return data[descriptor(pose)+7];
+#endif
+}
 uint lookup(ivec3 i,ivec3 dims,uint palette){
     ivec3 k=i>>4;
     uint base=data[palette+256+uint(k.x+dims.x*(k.y+dims.y*k.z))];
     ivec3 j=i&15;
-    return base==0 ? 0 : data[base+uint(j.x+16*j.y+256*j.z)];
+    uint index=uint(j.x+16*j.y+256*j.z);
+#ifdef YARD
+    if(base==0u)return 0u;
+    if((base>>31)!=0u){
+        base&=0x7fffffffu;
+        if((data[base+1u+index/32u]&(1u<<(index%32u)))!=0u)return 0u;
+        base=data[base];
+    }
+    uint v=(data[base+index/2u]>>(16u*(index%2u)))&65535u;
+    return (v&31u)|(((v>>5u)&15u)<<12u)|((v>>9u)<<20u);
+#else
+    return base==0 ? 0 : data[base+index];
+#endif
 }
 // Clip the ray segment inside this cell against the template half spaces.
 // An occupied neighbour may leave any portion of a boundary exposed.
@@ -75,7 +101,7 @@ void surface(inout Hit hit,vec3 n,vec3 p,ivec3 cell,ivec3 dims,uint palette,uint
     }
 }
 bool volume(vec3 origin,vec3 d,vec4 pose,bool shadow,inout Hit hit){
-    uint id=uint(pose.w)*8, palette=data[id+7];
+    uint id=descriptor(pose), palette=address(pose);
     ivec3 dims=triple(id+4);
     float scale=float(data[id+3]);
     vec3 o=(origin-pose.xyz)*scale-vec3(triple(id));
@@ -118,7 +144,7 @@ bool volume(vec3 origin,vec3 d,vec4 pose,bool shadow,inout Hit hit){
                 if(shadow)return true;
                 vec3 p=o+entry*d;
                 hit.t=entry/scale;
-                surface(hit,n,p,cell,dims,palette,data[palette+(value&4095u)],shaped);
+                surface(hit,n,p,cell,dims,palette,data[data[id+7]+(value&4095u)],shaped);
                 return true;
             }
         }
@@ -194,7 +220,11 @@ vec3 paving(vec2 p,float t){
     v+=.04*(hash(floor(p*64.))-.5)*(1.-smoothstep(2.,6.,t));
     vec3 grass=mix(vec3(.31,.445,.215),vec3(.58,.64,.33),
                    .5+.15*sin(p.x*.72)+.18*sin(p.y*2.8+p.x*.44)+.08*sin(p.y*4.));
+#ifdef YARD
+    float lawn=smoothstep(13.,13.05,max(abs(p.x-1.25),abs(p.y+11.25)));
+#else
     float lawn=smoothstep(12.,12.05,max(abs(p.x+2.5),abs(p.y+3.)));
+#endif
     return mix(vec3(.54,.515,.455)*v,grass,lawn);
 }
 void main(){
@@ -217,10 +247,10 @@ void main(){
                 object=true;
                 h.t=t;
                 vec4 pose=poses[g.z>>25];
-                uint id=uint(pose.w)*8;
+                uint id=descriptor(pose);
                 vec3 p=(eye+t*d-pose.xyz)*float(data[id+3])-vec3(triple(id));
                 ivec3 cell=ivec3(floor(p-n*.001));
-                surface(h,n,p,cell,triple(id+4),data[id+7],g.z,(g.z&(1u<<24))!=0u);
+                surface(h,n,p,cell,triple(id+4),address(pose),g.z,(g.z&(1u<<24))!=0u);
             }
         }
     }else
@@ -241,8 +271,8 @@ void main(){
             h.albedo=paving(p.xz,h.t);
             for(int i=0;i<int(count);i++){
                 vec4 pose=poses[i];
-                vec2 halfSize=pose.w==0.?vec2(.8,.32):pose.w==1.?vec2(1.,.28):vec2(0);
-                if(pose.w<2.)h.ao*=.63+.37*smoothstep(0.,.32,length(max(abs(p.xz-pose.xz)-halfSize,0.)));
+                vec2 halfSize=descriptor(pose)==0u?vec2(.8,.32):pose.w==1.?vec2(1.,.28):vec2(0);
+                if(descriptor(pose)<16u)h.ao*=.63+.37*smoothstep(0.,.32,length(max(abs(p.xz-pose.xz)-halfSize,0.)));
             }
         }
         vec3 n=h.normal;
@@ -255,7 +285,11 @@ void main(){
         c+=vec3(.13,.115,.09)*spec*diffuse;
         if(object && mode==2.)c=n*.5+.5;
         if(object && mode==3.)c=h.albedo;
+#ifdef YARD
+        c=mix(c,sky(d,sun),smoothstep(20.,78.,h.t));
+#else
         c=mix(c,sky(d,sun),smoothstep(9.,46.,h.t));
+#endif
     }
     outputPixel(xy.y*1920+xy.x,c);
 }

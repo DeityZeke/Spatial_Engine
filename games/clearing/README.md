@@ -6,6 +6,29 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Stove yard
+
+Launch [Microvoxel Yard.cmd](../microvoxel/Yard.cmd) or [Traditional 3D Yard.cmd](../traditional_3d/Yard.cmd). The 100 stoves share the [cast iron model](../../examples/Cast_iron_stove.mvx). Cuts autosave separately for each game. **Z** restores the selected stove to its original condition and clears all of its cuts.
+
+1. Start on stove 05. Press **B** once for Greedy and **X** to cut at the crosshair. Press **T** to enlarge the tool and **X** again. Look through the hole and watch the shadows as you turn the sun with **J** or **K**.
+2. Press **]** to visit the next stove, then **[** to return. **8** shows the full yard. **9** moves to the far end, where the first row leaves the resident set. The private byte count drops when the damaged stove unloads.
+3. Press **Home** to visit the selected stove. The HUD reports bytes read from its file. Press **B** to cycle Native, Greedy, Faces, Skip empty and Tree. Close and reopen the game to check persistence. **Home** selects a camera position and preserves your cuts.
+
+| Keys | Action |
+|---|---|
+| WASD, Q / E, Shift | Walk, descend or ascend, hold for precision |
+| Drag or arrow keys | Aim at a surface within 4 m |
+| X / T | Remove cells around the first surface hit / cycle radius through 94, 156 and 39 mm |
+| [ / ] | Visit the previous or next stove. Cutting also selects the hit stove |
+| Z | Restore the selected stove within 4 m |
+| C / L | Cycle visual diagnostics / toggle shadows |
+| F3 / F4 / F12 | Show the profiler, export while open or capture |
+| H / Esc | Show or hide controls / exit |
+
+Saves live under `%LOCALAPPDATA%\SpatialEngine\Saves\GridYard` or `MeshYard`. `SPATIAL_SAVE_DIR` overrides the parent. Files use zero-based IDs, so stove 05 is `4.yard`. Run one writer per save directory. The HUD shows the latest page writes and file reads, current private bytes, blocks affected by the latest cut on a mesh path and cumulative evictions of edited stoves. F4 also separates placement writes. A switch to a mesh builds the shared surface and can briefly pause the viewer. If mesh space runs out, switch to Native.
+
+This is a [geometry and streaming experiment](../../tests/README.md#stove-yard). The tool removes whole occupied cells. The player can fly through surfaces. There is no material recovery, falling debris or thermal state here. The [working range](#cast-iron-range) remains separate.
+
 ## Asset inspection
 
 Launch [Microvoxel Assets.cmd](../microvoxel/Assets.cmd) or [Traditional 3D Assets.cmd](../traditional_3d/Assets.cmd). Both run the same Vulkan inspection scene. The [stove](../../examples/Cast_iron_stove.mvx) and [castle wall](../../docs/research/README.md#castle-wall-baseline) retain their 7.8125 mm pitch. The wall spans 2 m and the stove spans 1.6875 m. The camera can pass through the models. Use **Home** to reset.

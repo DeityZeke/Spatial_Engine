@@ -6,7 +6,8 @@
 #include "heat_lab.hpp"
 #include "heat_array.hpp"
 #include "inspection.hpp"
-#include "meshing.hpp"
+#include "yard.hpp"
+#include <utility>
 #include "preview.hpp"
 #include "profiler.hpp"
 #include "village_view.hpp"
@@ -26,7 +27,9 @@ constexpr int width = Vulkan::width, height = Vulkan::height;
 constexpr int layoutWidth = 1024, layoutHeight = 576;
 static_assert(width * layoutHeight == height * layoutWidth && width % 8 == 0 && height % 8 == 0);
 namespace {
+struct Yard;
 struct Inspection {
+    std::unique_ptr<Yard> yard;
     using Path=inspection::Path;
     Path path=Path::native,requested=Path::native;
     inspection::Assets source;
@@ -47,7 +50,7 @@ struct Inspection {
         auto node=packed.size();
         packed.insert(packed.end(),{1e6f,1e6f,1e6f,-1,-1e6f,-1e6f,-1e6f,0});
         for(size_t i=begin;i<end;++i) {
-            size_t id=size_t(poses[i*4+3])*8;
+            size_t id=yard ? 0 : size_t(poses[i*4+3])*8;
             auto &w=source.words;
             for(unsigned j=0;j<3;++j) {
                 float lo=poses[i*4+j]+float(int32_t(w[id+j]))/float(w[id+3]);
@@ -125,6 +128,7 @@ struct Inspection {
         changed=false;
     }
 };
+#include "yard_view.inl"
 struct Game {
     explicit Game(Style provider) : style(provider) {
         world.stove.emplace();
@@ -590,6 +594,8 @@ struct Game {
         }
         if (inspection) {
             auto &a=*inspection;
+            if(a.yard && k!='C' && k!='L' && k!='H' && k!=VK_F12)
+                return a.yard->key(k,player,a);
             if (k>='1' && k<='7') a.focus(player,k-'0');
             if (k==VK_HOME) {
                 a.pairs=1;
@@ -1046,6 +1052,7 @@ struct Game {
         }
     }
     void update(Vulkan &renderer) {
+        if (inspection && inspection->yard) return inspection->yard->publish(*inspection,player,renderer,profile);
         if (inspection) return inspection->publish(renderer,profile);
         if (array)
             return;
@@ -1141,7 +1148,9 @@ struct Game {
             Vec f{std::sin(player.yaw),0,std::cos(player.yaw)}, right{f.z,0,-f.x};
             auto move=f*(keys['W']-keys['S'])+right*(keys['D']-keys['A'])+Vec{0,double(keys['E']-keys['Q']),0};
             auto p=player.eye+move*(speed*World::step);
-            player.eye={std::clamp(p.x,-20.,20.),std::clamp(p.y,.03,15.),std::clamp(p.z,-16.,18.)};
+            if(inspection->yard)
+                player.eye={std::clamp(p.x,-17.,17.),std::clamp(p.y,.03,27.),std::clamp(p.z,-15.,39.)};
+            else player.eye={std::clamp(p.x,-20.,20.),std::clamp(p.y,.03,15.),std::clamp(p.z,-16.,18.)};
             inspection->sun+=float((keys['K']-keys['J'])*World::step);
             return;
         }
@@ -1891,6 +1900,28 @@ struct Display {
         constexpr auto ivory=RGB(250,246,224), mint=RGB(137,232,207), gold=RGB(255,204,121);
         const char *modes[]={"Sunlight","Chunks + shapes","Normals","Palette"};
         char text[150];
+        if(a.yard) {
+            auto &y=*a.yard;
+            std::snprintf(text,sizeof(text),"STOVE YARD    /    %zu of 100 resident    /    %zu cut here",y.resident.size(),y.pages.copies.size());
+            caption(14,14,text,gold);
+            std::snprintf(text,sizeof(text),"Selected   %02u    /    Cut radius   %.0f mm    /    %s",y.selected+1,y.radius*7.8125,modes[a.mode]);
+            caption(14,46,text,ivory);
+            std::snprintf(text,sizeof(text),"B   /   %s     %s",inspection::names[int(a.path)],a.shadow?"":"Sun off");
+            caption(752,14,text,mint);
+            std::snprintf(text,sizeof(text),"Private    %.1f KiB",y.privateBytes/1024.);
+            caption(752,46,text,ivory);
+            if(!g.profile.active && eye.y<15) {
+                std::snprintf(text,sizeof(text),"Last   /   GPU  %.1f KiB    File read  %.1f KiB    Cut blocks  %u    Evicted  %zu",
+                    y.uploaded/1024.,y.reloaded/1024.,y.rebuilt,y.evictions);
+                caption(14,78,text,mint);
+                if(!y.notice.empty()) caption(14,110,y.notice.c_str(),gold);
+            }
+            SetTextColor(dc,ivory);
+            TextOutA(dc,507,277,"+",1);
+            caption(14,502,"X   Cut at aim    T   Size    Z   Restore selected    [ ]   Visit    8   Overview    9   Far end    Home   Return",ivory);
+            caption(14,534,"WASD   Move    Q E   Height    Drag   Look    B   Path    C   Display    L   Shadows    F3   Stats    H   Hide    Esc   Exit",mint);
+            return;
+        }
         bool gallery=a.view==3 || a.view==7;
         std::snprintf(text,sizeof(text),"ASSET STUDY    /    %s     /     %s",gallery ? "Shape gallery" :
                       a.view==2 ? "Castle wall" : a.view==4 ? "Courtyard" : "Cast iron stove",modes[a.mode]);
@@ -2303,6 +2334,7 @@ struct Display {
 };
 
 #include "surface_check.inl"
+#include "yard_check.inl"
 
 void benchmarkAssets(Game &g, Display &display, Vulkan &renderer, const std::filesystem::path &dir) {
     std::string prefix=g.style==Style::grid ? "asset-grid-" : "asset-mesh-";
@@ -3346,10 +3378,12 @@ int play(Style style, int argc, char **argv) {
         auto dir = std::filesystem::absolute(argv[0]).parent_path();
         bool assetCheck = argc == 2 && std::string_view(argv[1])=="--asset-check";
         bool compare = argc==2 && std::string_view(argv[1])=="--surface-check";
-        bool surfaces = compare || (argc==2 && std::string_view(argv[1])=="--assets");
+        bool yardCheck=argc==2 && std::string_view(argv[1])=="--yard-check";
+        bool yard=yardCheck || (argc==2 && std::string_view(argv[1])=="--yard");
+        bool surfaces = yard || compare || (argc==2 && std::string_view(argv[1])=="--assets");
         bool inspect = assetCheck || surfaces;
-        auto shader = (dir / (surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
-        auto prefix=(dir/"surface").string();
+        auto shader = (dir / (yard ? "yard.comp.spv" : surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
+        auto prefix=(dir/(yard?"yard":"surface")).string();
         if (argc == 2 && std::string(argv[1]) == "--array-bench") {
             Vulkan renderer(shader.c_str());
             benchmarkArray(renderer);
@@ -3362,12 +3396,22 @@ int play(Style style, int argc, char **argv) {
             if (!std::filesystem::exists(root/"examples/Cast_iron_stove.mvx"))
                 root=root.parent_path();
             auto start=Profiler::Clock::now();
-            assets=inspection::load(root);
+            assets=yard ? inspection::stove(root) : inspection::load(root);
             auto &a=g.inspection.emplace();
             a.root=root;
+            if(yard) {
+                auto overrideDir=_wgetenv(L"SPATIAL_SAVE_DIR"), local=_wgetenv(L"LOCALAPPDATA");
+                if(!local && !overrideDir && !yardCheck) throw std::runtime_error("Missing yard save path");
+                auto save=yardCheck ? dir/("yard-test-"+std::to_string(Profiler::Clock::now().time_since_epoch().count())) :
+                        overrideDir ? std::filesystem::path(overrideDir) : std::filesystem::path(local)/"SpatialEngine"/"Saves";
+                a.source=std::move(assets);
+                a.yard=std::make_unique<Yard>(a.source,save/(style==Style::grid?"GridYard":"MeshYard"));
+                assets.words=std::move(a.yard->lib.packed);
+                a.yard->visit(g.player);
+            }
             a.loadMs=Profiler::elapsed(start);
             a.bytes=assets.words.size()*4;
-            a.focus(g.player,1);
+            if(!yard) a.focus(g.player,1);
             std::cout<<"Inspection "<<a.bytes<<" bytes, prepare "<<Profiler::elapsed(start)<<" ms"<<std::endl;
         }
         bool benchmark = argc == 2 && std::string(argv[1]) == "--grid-bench";
@@ -3378,21 +3422,29 @@ int play(Style style, int argc, char **argv) {
         std::unique_ptr<Vulkan> backend;
         if (!baseline) {
             try {
-                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words,surfaces?prefix.c_str():nullptr);
+                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words,surfaces?prefix.c_str():nullptr,yard?Yard::tailWords:0);
             } catch (const std::exception &e) {
-                if (renderBench || assetCheck || compare || (requested && std::string_view(requested)=="gpu"))
+                if (renderBench || assetCheck || compare || yardCheck || (requested && std::string_view(requested)=="gpu"))
                     throw;
                 std::cerr << "Vulkan presentation unavailable: " << e.what() << ". Using DIB." << std::endl;
             }
         }
         if (!backend)
-            backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,assets.words,surfaces?prefix.c_str():nullptr);
-        if(surfaces) g.inspection->source=std::move(assets);
+            backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,assets.words,surfaces?prefix.c_str():nullptr,yard?Yard::tailWords:0);
+        if(yard) {
+            auto &lib=g.inspection->yard->lib;
+            lib.packed.assign(assets.words.begin(),assets.words.begin()+lib.directory+lib.slots);
+        }
+        else if(surfaces) g.inspection->source=std::move(assets);
         assets={};
         auto &renderer = *backend;
         g.direct = renderer.direct();
         if (!scripted && !benchmark)
             ShowWindow(display.win, SW_SHOW);
+        if(yardCheck) {
+            benchmarkYard(g,display,renderer,dir);
+            return 0;
+        }
         if (compare) {
             benchmarkSurfaces(g,display,renderer,dir);
             return 0;
@@ -3481,7 +3533,7 @@ int play(Style style, int argc, char **argv) {
             auto now = Clock::now();
             credit += std::chrono::duration<double>(now - last).count();
             last = now;
-            sample.mode = g.inspection ? "inspection"
+            sample.mode = g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
                           : g.array     ? "array"
                           : g.lab     ? "lab"
                           : g.ridge   ? "ridge"
@@ -3588,6 +3640,10 @@ int play(Style style, int argc, char **argv) {
                 }
                 if (g.inspection) {
                     sample.tracked=g.inspection->poses.capacity()*sizeof(float)+g.inspection->source.words.capacity()*4;
+                    if(auto &yard=g.inspection->yard) {
+                        sample.tracked+=yard->lib.packed.size()*4;
+                        sample.pageBytes=yard->privateBytes;
+                    }
                     sample.geometry=g.inspection->poses.size()/4;
                     sample.surfacePath=inspection::names[int(g.inspection->path)];
                     sample.meshBytes=g.inspection->meshBytes;

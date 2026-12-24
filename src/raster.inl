@@ -122,9 +122,9 @@ void makeRaster(const std::string &prefix) {
         {1,0,VK_FORMAT_R32G32B32_SFLOAT,offsetof(Vertex,normal)},
         {2,0,VK_FORMAT_R32_UINT,offsetof(Vertex,color)}};
     VkPipelineVertexInputStateCreateInfo input{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
-    input.vertexBindingDescriptionCount=1;
+    input.vertexBindingDescriptionCount=pull ? 0 : 1;
     input.pVertexBindingDescriptions=&stream;
-    input.vertexAttributeDescriptionCount=3;
+    input.vertexAttributeDescriptionCount=pull ? 0 : 3;
     input.pVertexAttributeDescriptions=attrs;
     VkPipelineInputAssemblyStateCreateInfo assembly{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
     assembly.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
@@ -169,7 +169,7 @@ void release(Storage &b) {
 bool geometryLocal{};
 void uploadMesh(const Indexed &mesh) {
     retire();
-    if(!pass || mesh.bytes()>UINT32_MAX || mesh.indices.size()%3 ||
+    if(pull || !pass || mesh.bytes()>UINT32_MAX || mesh.indices.size()%3 ||
        std::any_of(mesh.indices.begin(),mesh.indices.end(),[&](auto i){return i>=mesh.vertices.size();}))
         throw std::invalid_argument("Invalid indexed surface");
     Storage next;
@@ -242,10 +242,10 @@ void drawRaster(std::span<const IndexRange> draws) {
         vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,raster);
         vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,pipelineLayout,0,1,&set,0,nullptr);
         VkDeviceSize zero=0;
-        vkCmdBindVertexBuffers(cmd,0,1,&geometry.handle,&zero);
-        vkCmdBindIndexBuffer(cmd,geometry.handle,indexOffset,VK_INDEX_TYPE_UINT32);
+        if(!pull) vkCmdBindVertexBuffers(cmd,0,1,&geometry.handle,&zero);
+        vkCmdBindIndexBuffer(cmd,pull ? buffers[1].handle : geometry.handle,indexOffset,VK_INDEX_TYPE_UINT32);
         for(unsigned i=0;i<draws.size();++i)
-            vkCmdDrawIndexed(cmd,draws[i].count,1,draws[i].first,0,i);
+            vkCmdDrawIndexed(cmd,draws[i].count,1,draws[i].first,0,pull ? draws[i].placement : i);
         vkCmdEndRenderPass(cmd);
     }
     imageReady=true;

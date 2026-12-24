@@ -126,8 +126,10 @@ struct Vulkan::Device {
     size_t allocated{}, localBytes{}, nodeBytes{}, reservedBytes{};
     #include "presentation.inl"
     #include "raster.inl"
-    bool immutable{};
-    void init(const char *path, HWND window, std::span<const uint32_t> storage,const char *prefix) {
+    bool immutable{},pull{};
+    void init(const char *path, HWND window, std::span<const uint32_t> storage,const char *prefix,size_t pageWords) {
+        pull=pageWords!=0;
+        if(pull && (!prefix || storage.empty())) throw std::invalid_argument("Missing page source");
         immutable = !storage.empty();
         VkInstanceCreateInfo instanceInfo{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
         const char *extensions[]{VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME};
@@ -176,7 +178,8 @@ struct Vulkan::Device {
         VkPhysicalDeviceProperties props;
         vkGetPhysicalDeviceProperties(gpu, &props);
         period = props.limits.timestampPeriod;
-        if (storage.size_bytes() > props.limits.maxStorageBufferRange)
+        if (storage.size_bytes() > props.limits.maxStorageBufferRange ||
+            pageWords>(props.limits.maxStorageBufferRange-storage.size_bytes())/4)
             throw std::length_error("Preview storage exceeds device limit");
         std::cout << "Vulkan: " << props.deviceName << std::endl;
         float priority = 1;
@@ -205,9 +208,10 @@ struct Vulkan::Device {
             buffer.size = i == 4   ? (surface ? (pixelCount + hudHeader) * 4 : 4)
                           : i == 3 ? sizeof(FieldCell) * 4096 + 16
                           : i == 2 ? sizeof(Basis) + trailBytes + maxClouds * sizeof(Cloud)
-                          : i      ? (immutable ? storage.size_bytes() : maxNodes * sizeof(Node))
+                          : i      ? (immutable ? storage.size_bytes()+4*pageWords : maxNodes * sizeof(Node))
                                    : width * height * 4;
             buffer.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+            if (pull && i==1) buffer.usage|=VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
             if (surface && i == 0)
                 buffer.usage |= VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
             if (surface && i == 4)
@@ -245,7 +249,9 @@ struct Vulkan::Device {
             if (i == 4)
                 std::memset(b.data,0,4);
             if (i == 1 && immutable) {
-                nodeBytes = reservedBytes = storage.size_bytes();
+                nodeBytes = storage.size_bytes();
+                reservedBytes = size_t(buffer.size);
+                if(pull) indexCount=reservedBytes/4;
                 std::memcpy(b.data,storage.data(),nodeBytes);
             }
             bindings[i] = {i, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
@@ -256,6 +262,7 @@ struct Vulkan::Device {
             makePass();
             stages|=VK_SHADER_STAGE_VERTEX_BIT;
             bindings[3].stageFlags=stages;
+            if(pull) bindings[1].stageFlags=stages;
             bindings[5]={5,VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,1,VK_SHADER_STAGE_COMPUTE_BIT,nullptr};
         }
         info.bindingCount = prefix ? 6 : 5;
@@ -335,9 +342,18 @@ struct Vulkan::Device {
             vkDestroyInstance(instance, nullptr);
     }
 };
-Vulkan::Vulkan(const char *path, void *window, std::span<const uint32_t> storage,const char *prefix)
+Vulkan::Vulkan(const char *path, void *window, std::span<const uint32_t> storage,const char *prefix,size_t pageWords)
     : device(std::make_unique<Device>()) {
-    device->init(path, static_cast<HWND>(window),storage,prefix);
+    device->init(path, static_cast<HWND>(window),storage,prefix,pageWords);
+}
+void Vulkan::uploadWords(std::span<const Write> writes) {
+    auto &d=*device;
+    d.retire();
+    for(auto &w:writes)
+        if(!d.pull || w.first<d.nodeBytes/4 || w.first>d.indexCount || w.words.size()>d.indexCount-w.first)
+            throw std::out_of_range("Invalid page write");
+    for(auto &w:writes) if(!w.words.empty())
+        std::memcpy(static_cast<uint32_t *>(d.buffers[1].data)+w.first,w.words.data(),w.words.size_bytes());
 }
 void Vulkan::uploadMesh(const Indexed &m) { device->uploadMesh(m); }
 bool Vulkan::direct() const { return device->surface != VK_NULL_HANDLE; }
@@ -587,9 +603,10 @@ std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> 
     if (clouds.size() > maxClouds)
         throw std::length_error("Too many preview clouds");
     view.cloudCount = static_cast<unsigned>(clouds.size());
-    if(!draws.empty() && (!d.pass || draws.size()>d.sampleCount/4 ||
+    if(!draws.empty() && (!d.pass || (!d.pull && draws.size()>d.sampleCount/4) ||
         std::any_of(draws.begin(),draws.end(),[&](IndexRange r){
-            return !r.count || r.count%3 || size_t(r.first)+r.count>d.indexCount;
+            return !r.count || r.count%3 || size_t(r.first)+r.count>d.indexCount ||
+                   (d.pull && (r.first<d.nodeBytes/4 || r.placement>=d.sampleCount/4));
         }))) throw std::invalid_argument("Invalid indexed draw");
     if (view.highlight == 5 && (!(view.eye[0] == 64 || view.eye[0] == 128 || view.eye[0] == 256) ||
                                 view.eye[0] * view.eye[0] / 2 != d.sampleCount))

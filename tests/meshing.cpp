@@ -27,7 +27,7 @@ int main(int argc,char **argv) {
             return spatial::Vec{p[0],p[1],p[2]};
         };
         for(int id=0;id<3;++id) {
-            auto [first,count]=b.ranges[id];
+            auto [first,count,placement]=b.ranges[id];
             if(!count || count%3) return 4;
             double area=0;
             for(size_t i=first;i<first+count;i+=3) {

@@ -59,6 +59,14 @@ struct Template {
 struct Builder {
     const Words &w;
     Surfaces &out;
+    const Blocks *overrides{};
+    const uint32_t *cells(unsigned address) const {
+        if(overrides) {
+            auto i=overrides->find(address);
+            if(i!=overrides->end()) return i->second.data();
+        }
+        return address ? w.data()+address : nullptr;
+    }
     bool merge;
     std::array<Template,360> shapes{};
     Vec origin;
@@ -121,27 +129,27 @@ struct Builder {
         ++out.clipped;
     }
     void chunk(Key key) {
-        auto base=block(key);
+        auto base=cells(block(key));
         if (!base) return;
         Vec start=origin+Vec{key[0]*16.,key[1]*16.,key[2]*16.};
-        unsigned side[6]{};
+        const uint32_t *side[6]{};
         for(int f=0;f<6;++f) {
             auto k=key;
             k[f/2]+=(f%2)*2-1;
-            side[f]=block(k);
+            side[f]=cells(block(k));
         }
         auto neighbour=[&](int i,int f){
             int step=stride[f/2], pos=(i/step)%16;
             int s=(f%2)*2-1;
-            if (pos!=(s>0 ? 15 : 0)) return w[base+i+step*s];
-            return side[f] ? w[side[f]+i-15*step*s] : 0u;
+            if (pos!=(s>0 ? 15 : 0)) return base[i+step*s];
+            return side[f] ? side[f][i-15*step*s] : 0u;
         };
         auto center=[&](int i){return start+Vec{(i%16)+.5,(i/16%16)+.5,(i/256)+.5};};
         // For each axis, 16 slices of 16 bit rows. Only complete cubes
         // can fully occlude a neighbour without a geometric test.
         uint16_t rows[3][16][16]{};
         for(int i=0;i<4096;++i) {
-            unsigned value=w[base+i];
+            unsigned value=base[i];
             if (!value) continue;
             if (!shape(value)) {
                 int x=i%16,y=i/16%16,z=i/256;
@@ -171,16 +179,16 @@ struct Builder {
                         int x=std::countr_zero(todo), i=index(layer,x,y);
                         auto other=neighbour(i,f);
                         if (!other) continue;
-                        if (shape(other)) partial(center(i),w[base+i],f,other);
+                        if (shape(other)) partial(center(i),base[i],f,other);
                         bits&=~(1u<<x);
                     }
                     exposed[y]=bits;
                 }
                 for(int y=0;y<16;++y) while(exposed[y]) {
                     int x=std::countr_zero(exposed[y]);
-                    unsigned value=w[base+index(layer,x,y)];
+                    unsigned value=base[index(layer,x,y)];
                     auto like=[&](int col,int row) {
-                        return (exposed[row]&(1u<<col)) && w[base+index(layer,col,row)]==value;
+                        return (exposed[row]&(1u<<col)) && base[index(layer,col,row)]==value;
                     };
                     int width=1,height=1;
                     if (merge) {
@@ -263,6 +271,20 @@ Surfaces buildSurfaces(const Assets &assets, Path path, const std::filesystem::p
         range.count=uint32_t(result.mesh.indices.size()-range.first);
     }
     return result;
+}
+preview::Indexed stoveSurface(const Assets &source,Path path,const Blocks &changes,
+                              const std::set<unsigned> &slots,Ranges &ranges) {
+    Surfaces result;
+    Builder b(source,result,path);
+    if(!changes.empty()) b.overrides=&changes;
+    b.select(0);
+    int x=b.dims[0], y=b.dims[1];
+    for(int i:slots) {
+        auto first=uint32_t(result.mesh.indices.size());
+        b.chunk({i%x,i/x%y,i/x/y});
+        ranges[i]={first,uint32_t(result.mesh.indices.size())-first};
+    }
+    return std::move(result.mesh);
 }
 EditResult cutTest(const Assets &source,Path path,int centre) {
     // Start from a private working image outside the timer. Cut through

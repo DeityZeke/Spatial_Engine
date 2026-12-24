@@ -1,5 +1,39 @@
 # Acceptance tests
 
+## Stove yard
+
+Run `cmake --build build --target yard_check` on a Windows Vulkan desktop. The [runner](../games/clearing/yard_check.inl) uses a disposable save directory in the build tree for each client. The [grid](../benchmarks/results/2026-12-24-r4-grid.csv) and [mesh](../benchmarks/results/2026-12-24-r4-mesh.csv) results replicate one experiment on the RTX 4070 Ti SUPER. [Controls and save locations](../games/clearing/README.md#stove-yard) cover ordinary play.
+
+### R4 correctness
+
+- [Headless coverage](yard.cpp) decodes every packed source cell, checks edited masks and compares both indexed patch streams with complete regeneration from edited source copies. It checks positions, normals and colours in index order, including float escapes. It also requests 1,000 unchanged draw descriptions, edits two placements independently, verifies a disjoint second cut preserves prior patch addresses, cycles eviction ten times, then restores shared storage. Reject the wrong ID, a truncated record, checksum damage and a constrained allocator.
+- The desktop test starts with 100 stoves. Reject a GPU write to the immutable prefix. Capture stove 05 and its neighbour. Switch to Greedy, cut at the reticle, enlarge the radius and cut again. Each cut must change over 500 pixels and publish less than half the current mesh size. Count a difference if any RGB channel differs by more than four levels.
+- Visit the overview and far end. The edited placement leaves the resident set. Require zero live private bytes and reject an over-budget save that would ignore the evicted record. Return and require a file read, identical masks and byte-identical Greedy pixels. Compare the edited image across the four other paths with fewer than 5,000 differing pixels per 1080p frame. Faces differed by 232 and the traversal methods by 315 each. Require the Native neighbour capture and the restored Native target to equal their initial images exactly.
+- Additional live checks in both games used private save roots, closed and relaunched each process, and matched the edited Native captures across restart. Greedy return captures matched across both games and both presentation paths. Exercise the profiler, movement, shape diagnostics, resize and maximize separately from timing.
+
+### R4 costs and limits
+
+The [stove loader](../games/clearing/inspection.cpp) reads one complete MVX and keeps its decoded CPU words. GPU cells use two 16-bit values per word, including palette, template and rotation. The immutable prefix occupies 4,094,360 bytes. A pose costs 16 bytes. Tree appends 3,168 bytes at 100 placements. [Surface packing](../games/clearing/yard.cpp) tests each local boundary for exact representation on the 1/128 m lattice within signed nine-bit coordinates. Axis normals fit a three-bit code. Colour and shape metadata occupy another word. The fallback retains all six floats and the colour after an escape word. Positions and normals remain independently selectable for other providers.
+
+| Stove library | Grid vertices | Float escapes | Original indexed bytes | Packed indexed bytes |
+|---|---:|---:|---:|---:|
+| Faces | 674,592 | 38,550 | 24,219,408 | 10,881,768 |
+| Greedy | 89,716 | 38,550 | 4,333,624 | 2,693,504 |
+
+The first fit allocator uses a 16 MiB mapped tail. Steady explicit Vulkan allocations totalled 90,838,800 bytes, including the reserved tail and the R3 visibility and depth targets. Excludes swapchain images, driver overhead and host memory. `private_B` includes edited volume directories, removal masks and private surface replacements. `mesh_B` includes shared and private surfaces, so these columns overlap. Eviction returns ranges for reuse inside the reservation. Shadow and occlusion queries retain the packed source across all methods.
+
+| Greedy operation | Removed cells in resident copies | Page writes B | Pose writes B | Edit file read / write B | Publication ms, grid / mesh |
+|---|---:|---:|---:|---:|---:|
+| Build | 0 | 2,693,504 | 1,600 | 0 / 0 | 25.54 / 24.28 |
+| First cut | 2,975 | 85,472 | 4 | 0 / 4,148 | 2.05 / 9.64 |
+| Deeper cut | 18,987 | 219,444 | 4 | 0 / 10,856 | 3.03 / 2.97 |
+| Far end | 0 | 0 | 1,216 | 0 / 0 | 0.07 / 0.06 |
+| Return | 18,987 | 219,444 | 1,600 | 10,856 / 0 | 2.77 / 2.73 |
+
+The cuts rebuilt eight and 21 blocks respectively, including necessary face neighbours. Each edit rewrites the edited stove's private directory and masks. Only affected surface ranges change. Switching methods rebuilds the selected representation. Publishing Faces after damage took 55.89 / 56.88 ms. Publication measures one synchronous update including any picking, file work, CPU rebuild, scheduling and mapped copies. Initial load includes decoding and packing once per game and excludes device creation. Each subsequent draw sample uses five warmups and 20 measured frames, FIFO with retirement, HUD hidden, shadows on and zero scene readback during timing. Captures are separate. These short ordered runs leave clock and filesystem cache effects uncontrolled.
+
+[Residency policy](../games/clearing/yard_view.inl) admits placements within 31 horizontal metres and retains them until 33 m. Each file contains a version, source fingerprint, placement ID, count, block indices, 512-byte masks and checksum. Restoring writes an empty 20-byte record. File columns measure actual file payload transferred through the OS. The cache can satisfy reads. There is no physical device traffic measurement. Only saved edits page in independently. Base geometry stays resident and private surfaces regenerate from the masks. The single-writer desktop experiment leaves independent property streaming, asynchronous IO, crash recovery guarantees, allocator compaction and material accounting open.
+
 ## Surface comparison
 
 Run `cmake --build build --target surface_check` on the Windows desktop with Vulkan timestamps and direct presentation. The [runner](../games/clearing/surface_check.inl) opens both games. It writes `surface-grid.csv` and `surface-mesh.csv` beside the executables. See [viewer controls](../games/clearing/README.md#asset-inspection) and the [recorded runs](../benchmarks/results/README.md#surface-comparison).
