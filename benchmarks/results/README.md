@@ -1,5 +1,7 @@
 # Experimental results
 
+The [shared inlet sweep](2026-12-23-inlets.csv) repeats the village workloads with three search paths and adds 20 established fires in both 20 and 1,000 houses. See [collection measurements](../../tests/README.md#shared-inlet-search). [Grid](2026-12-23-pages-grid.csv) and [mesh](2026-12-23-pages-mesh.csv) repeat the live street walk with [incremental geometry publication](../../tests/README.md#village-publication).
+
 The [headless village sweep](2026-12-23-village.csv) compares exhaustive and indexed smoke queries in 1–1,000 houses. [Grid](2026-12-23-village-grid.csv) and [mesh](2026-12-23-village-mesh.csv) capture a 20-house street walk at 1080p. See [workloads, counters and limitations](../../tests/README.md#village-scale) and the [benchmark source](../village.cpp). The final eight live columns describe resident and potentially visible houses, burning houses, focused house number, live and submitted puffs, possible and filtered inlet pairs.
 
 The [grid](2026-12-23-moisture-grid.csv) and [mesh](2026-12-23-moisture-mesh.csv) traces cover [ventilating a wet cabin](../../tests/README.md#window-condensation). The final six columns record current room vapour, fractional relative humidity, glass temperature, film mass and signed net external moisture mass and energy (positive outward). The older `vapour_kg` and `vapour_J` fields still count cumulative pan emissions. Only the new `room_vapour_kg` field is airborne inventory.

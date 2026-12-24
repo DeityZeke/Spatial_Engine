@@ -50,34 +50,17 @@ void Village::rebuild(unsigned i, bool graphics) {
         lot.exterior = std::make_shared<Scene>(std::move(view.geometry));
     }
 }
-void Village::appendNeighbours(Scene &scene) const {
-    Vec base = lots[focus].origin;
-    auto paint = [](unsigned i, unsigned color) {
-        constexpr unsigned roofs[]{0x048b3925, 0x04525454, 0x04834b2a, 0x043a6057, 0x0465352d};
-        return color == 0x048b3925 ? roofs[(i * 3 + i / columns) % 5] : color;
-    };
-    for (auto &part : scene.items)
-        part.color = paint(focus, part.color);
-    for (unsigned i = 0; i < lots.size(); ++i) {
-        if (i == focus)
-            continue;
-        if (!lots[i].exterior)
-            throw std::logic_error("village display requires exterior geometry");
-        auto delta = lots[i].origin - base;
-        for (auto &part : lots[i].exterior->items) {
-            auto b = part.bounds();
-            scene.items.push_back({scenery, Box{b.lo + delta, b.hi + delta}, paint(i, part.color)});
-        }
-    }
+Scene Village::backdrop() {
+    Scene scene;
     // Meadow beyond the last road, slightly below the detailed plots.
-    scene.items.push_back({scenery, Box{Vec{-120, -1, -120} - base, Vec{180, -.01, 180} - base}, 0x01698235});
+    scene.items.push_back({scenery, Box{Vec{-120, -1, -120}, Vec{180, -.01, 180}}, 0x01698235});
     // Distant tree line beyond the walkable boundary, for orientation.
     for (int i = 0; i < 168; ++i) {
         double angle = i * 2.4, radius = 52 + 12 * std::sin(i * 31.3);
         Vec tree{28 + radius * std::cos(angle), 0, 24 + radius * std::sin(angle)};
         if (tree.x > -10 && tree.x < 66 && tree.z > -12 && tree.z < 59)
             continue;
-        auto p = tree - base;
+        auto p = tree;
         double h = 8 + 4 * std::sin(i * 1.7);
         scene.items.push_back({scenery, Box{p - Vec{.18, .05, .18}, p + Vec{.18, h, .18}}, 0x03553520});
         for (int k = 0; k < 6; ++k) {
@@ -86,6 +69,7 @@ void Village::appendNeighbours(Scene &scene) const {
                                    i % 2 ? 0x022e6339u : 0x025d802cu});
         }
     }
+    return scene;
 }
 bool Village::tick(AtmosphereWork *work, OutdoorSearch search) {
     std::vector<Shelter> sites;

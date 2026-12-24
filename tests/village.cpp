@@ -1,4 +1,4 @@
-#include "village.hpp"
+#include "village_view.hpp"
 #include <iostream>
 
 using namespace clearing;
@@ -31,9 +31,15 @@ void village(Style style) {
     auto checkpoint = v.encode(player);
     CHECK(v.focus == 2 && v.fires() == 4);
     auto view = build(style, v.current, Layout::village);
-    Scene full = view.geometry;
-    v.appendNeighbours(full);
-    CHECK(full.items.size() < 32768);
+    VillageView display;
+    auto pages = display.pages(v, view);
+    CHECK(!pages[v.focus].scene && pages[0].scene);
+    size_t reserved = pages.size();
+    for (auto &page : pages) {
+        reserved += page.capacity;
+        CHECK(!page.scene || page.scene->items.size() <= page.capacity);
+    }
+    CHECK(reserved <= 32768);
     CHECK(v.current.stove->water().kg == .25 && v.house(3).stove->water().kg == 0);
     v.apply(Action::rain);
     auto reference = v;
@@ -63,6 +69,10 @@ void village(Style style) {
     player.eye = {7.02, 1.57, -6};
     auto global = player.eye + v.lots[2].origin;
     CHECK(v.cross(player, view) && v.focus == 3 && !v.current.burning);
+    auto moved = display.pages(v, build(style, v.current, Layout::village));
+    CHECK(moved[2].scene && !moved[3].scene);
+    CHECK(moved[0].scene == pages[0].scene);
+    CHECK(moved[0].translation + v.lots[3].origin == pages[0].translation + v.lots[2].origin);
     CHECK(length(player.eye + v.lots[3].origin - global) < 1e-12);
     v.apply(Action::window);
     v.rebuild(v.focus, true);

@@ -23,9 +23,9 @@ struct Village {
     Village() = default;
     Village(Style, unsigned count, Start, double spacing = 1, bool graphics = false);
     // True if consumed fuel changed the geometry of a lot.
-    bool tick(AtmosphereWork *work = nullptr, OutdoorSearch = OutdoorSearch::indexed);
+    bool tick(AtmosphereWork *work = nullptr, OutdoorSearch = OutdoorSearch::shared);
     void rebuild(unsigned i, bool graphics = false);
-    void appendNeighbours(Scene &) const;
+    static Scene backdrop();
     void apply(Action);
     unsigned fires() const;
     double smoke(Vec point) const;

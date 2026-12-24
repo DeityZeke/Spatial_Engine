@@ -19,6 +19,8 @@ Run [Microvoxel Village.cmd](../microvoxel/Village.cmd) or [Traditional 3D Villa
 
 The [benchmark](../../tests/README.md#village-scale) distinguishes indoor state, shared smoke and presentation. Each house uses the selected geometry provider for simulation. Neighbours use compact box surfaces for display. Detailed lighting, sound, wet glass, picking and the hot pan follow the current plot. Distant props can lag until re-entry. All rooms exchange air with the same prescribed outdoor conditions. Outdoor humidity and temperature transport between homes remain future work.
 
+The village uses a [shared inlet index](../../tests/README.md#shared-inlet-search) for smoke. Its [display pages](../../tests/README.md#village-publication) keep unchanged neighbours on the GPU. F4's geometry bytes count the written pages and their lookup tree. Local placement and optical writes are separate. Opening a window still prepares CPU geometry for the edited cabin.
+
 ## Local wind and sound
 
 The active camera is the listener. In either clearing, leave the fire off and open the door (**O**) and window (**V**). Walk across the draft between them, then into a corner. Watch **Local wind** in m/s and listen for the change. Turn around to swap the upwind side in stereo. **B** reverses the actual wind. **G** toggles prevailing wind. Heat can still move air when the weather is calm.

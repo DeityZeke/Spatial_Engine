@@ -7,7 +7,7 @@
 #include "heat_array.hpp"
 #include "preview.hpp"
 #include "profiler.hpp"
-#include "village.hpp"
+#include "village_view.hpp"
 #include "windows_audio.hpp"
 #include <chrono>
 #include <bit>
@@ -338,6 +338,7 @@ struct Game {
         until = GetTickCount64() + 3000;
     }
     Village village;
+    VillageView villageView;
     World &world = village.current;
     Layout layout() const { return village ? Layout::village : Layout::clearing; }
     double smoke(Vec p) const { return village ? village.smoke(p) : world.concentration(p); }
@@ -920,12 +921,18 @@ struct Game {
         if (dirty || level != waterLevel || changedPlot) {
             if (dirty || level != waterLevel)
                 frame = build(style, world, layout());
-            Scene fixed;
-            fixed.items.assign(frame.geometry.items.begin(), frame.geometry.items.begin() + frame.fixedItems);
-            if (village)
-                village.appendNeighbours(fixed);
-            distantItems = fixed.items.size() - frame.fixedItems;
-            profile.pending.upload += renderer.upload(fixed);
+            if (village) {
+                auto pages = villageView.pages(village, frame);
+                profile.pending.upload += renderer.uploadPages(pages);
+                distantItems = 0;
+                for (size_t i = 0; i <= village.lots.size(); ++i)
+                    if (pages[i].scene)
+                        distantItems += pages[i].scene->items.size();
+            } else {
+                Scene fixed;
+                fixed.items.assign(frame.geometry.items.begin(), frame.geometry.items.begin() + frame.fixedItems);
+                profile.pending.upload += renderer.upload(fixed);
+            }
             instances(renderer, true);
             dirty = false;
             changedPlot = false;
@@ -2759,6 +2766,62 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     view("array-return");
     check(g.lab->saveState() == heldLab, "array advanced lab");
     key('J');
+
+    // Compare incremental publication with rebuilding every page from the
+    // same paused state. Bypass text and cursor overlays for pixel comparisons.
+    g.village = Village(g.style, Village::playable, Village::Start::mixed, 1, true);
+    g.player = Walker{{-5.8, 1.57, -6.6}, 1.04, .025};
+    g.dirty = g.paused = true;
+    g.show = g.building = g.tending = g.profile.active = false;
+    auto prior = g.profile.pending.upload;
+    view("village");
+    auto full = g.profile.pending.upload - prior;
+    auto comparePages = [&] {
+        GdiFlush();
+        std::vector<unsigned char> pixels(width * height * 4);
+        std::memcpy(pixels.data(), display.data, pixels.size());
+        auto unchanged = [&] {
+            display.draw(g, renderer);
+            GdiFlush();
+            check(!std::memcmp(pixels.data(), display.data, pixels.size()), "village page pixels changed");
+        };
+        auto pages = g.villageView.pages(g.village, g.frame);
+        check(renderer.uploadPages(pages) == 0, "unchanged village republished");
+        // Stage a replacement, then fail a later slot. The old pixels and
+        // directory must both survive. No re-upload between rejection and draw.
+        auto broken = pages;
+        broken[0].scene = std::make_shared<Scene>(Scene{{{scenery, Box{{-100,-1,-100},{100,1,100}}, 1}}, {}});
+        broken.back().capacity = 1;
+        bool rejected = false;
+        try {
+            renderer.uploadPages(broken);
+        } catch (const std::length_error &) {
+            rejected = true;
+        }
+        check(rejected, "oversized village page accepted");
+        unchanged();
+        check(renderer.uploadPages(pages) == 0, "rejected publication changed page identities");
+        renderer.upload(*pages.front().scene); // discard the incremental cache
+        auto fresh = VillageView{}.pages(g.village, g.frame);
+        check(renderer.uploadPages(fresh) > full / 2, "expected complete village publication");
+        unchanged();
+    };
+    prior = g.profile.pending.upload;
+    key('V');
+    view("village-window");
+    auto edit = g.profile.pending.upload - prior;
+    check(edit && edit < full / 10, "window republished unrelated houses");
+    comparePages();
+    prior = g.profile.pending.upload;
+    g.player = Walker{{6.98, 1.57, -6}, 1.57, 0};
+    key('W', 2);
+    check(g.village.focus == 3, "village crossing");
+    g.player.yaw = -1.1;
+    view("village-crossing");
+    auto crossing = g.profile.pending.upload - prior;
+    check(crossing && crossing < full / 3, "crossing republished village");
+    comparePages();
+    std::cout << "Village bytes full " << full << " window " << edit << " crossing " << crossing << '\n';
 }
 } // namespace
 int play(Style style, int argc, char **argv) {

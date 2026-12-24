@@ -91,6 +91,12 @@ void bake(std::vector<Node> &out, std::span<Primitive> p) {
 }
 } // namespace
 struct Vulkan::Device {
+    struct Published {
+        ScenePage page;
+        unsigned root;
+        Box bounds;
+    };
+    std::vector<Published> pages;
     size_t sampleCount{};
     unsigned gridBits{};
     bool hasSecond = false;
@@ -355,9 +361,96 @@ size_t Vulkan::upload(const Scene &scene, const Scene *second, Packing packing,
     } else
         std::memcpy(device->buffers[1].data, nodes.data(), bytes);
     device->gridBits = gridBits;
+    device->pages.clear();
     device->hasSecond = second != nullptr;
     device->fixedNodes = nodes.size();
     device->hasPart = false;
+    return bytes;
+}
+size_t Vulkan::uploadPages(std::span<const ScenePage> pages) {
+    // Root directory followed by independent ranges of preorder nodes. A
+    // translation only changes the directory. The last draw has already fenced.
+    auto &d = *device;
+    if (pages.empty() || pages.size() > maxNodes / 2)
+        throw std::length_error("preview page count");
+    size_t offset = 2 * pages.size();
+    std::vector<Device::Published> next;
+    std::vector<Item> entries;
+    std::vector<std::pair<unsigned, std::vector<Node>>> updates;
+    bool changed = pages.size() != d.pages.size();
+    auto stage = [&](const std::vector<Item> &items, unsigned root) -> std::vector<Node> & {
+        std::vector<Primitive> primitives;
+        primitives.reserve(items.size());
+        for (auto &item : items)
+            primitives.push_back({std::visit([](auto &a) { return bounds(a); }, item.shape), &item});
+        auto &nodes = updates.emplace_back(root, std::vector<Node>{}).second;
+        nodes.reserve(2 * items.size() - 1);
+        bake(nodes, primitives);
+        for (auto &node : nodes)
+            node.end += root;
+        return nodes;
+    };
+    for (size_t i = 0; i < pages.size(); ++i) {
+        auto &page = pages[i];
+        if (!page.capacity || page.capacity > (maxNodes - offset) / 2)
+            throw std::length_error("preview page capacity");
+        if (!std::isfinite(length(page.translation)))
+            throw std::invalid_argument("invalid preview translation");
+        auto &slot = next.emplace_back(Device::Published{page, unsigned(offset), {}});
+        offset += page.capacity * 2;
+        auto old = i < d.pages.size() ? &d.pages[i] : nullptr;
+        if (!page.scene) {
+            changed |= old && bool(old->page.scene);
+            continue;
+        }
+        const auto &items = page.scene->items;
+        if (items.empty() || items.size() > page.capacity || !page.scene->unavailable.empty())
+            throw std::length_error("incomplete or oversized preview page");
+        if (old && old->root == slot.root && old->page.scene &&
+            (old->page.scene == page.scene || old->page.scene->items == items)) {
+            slot.bounds = old->bounds;
+            changed |= old->page.translation != page.translation;
+        } else {
+            const auto &root = stage(items, slot.root).front();
+            slot.bounds = {{root.low.x, root.low.y, root.low.z}, {root.high.x, root.high.y, root.high.z}};
+            changed = true;
+        }
+        // Round the enclosing float box outwards to avoid losing thin triangles.
+        auto translate = [&](Vec p, float sign) {
+            auto v = p + page.translation;
+            auto pad = [sign](double x) {
+                float rounded = float(x);
+                if (!std::isfinite(rounded))
+                    throw std::invalid_argument("page outside float range");
+                return std::nextafter(rounded, sign * std::numeric_limits<float>::infinity());
+            };
+            return Vec{pad(v.x), pad(v.y), pad(v.z)};
+        };
+        entries.push_back({0, Box{translate(slot.bounds.lo, -1), translate(slot.bounds.hi, 1)}, unsigned(i + 1)});
+    }
+    if (entries.empty())
+        throw std::invalid_argument("no visible preview pages");
+    if (!changed)
+        return 0;
+    auto &directory = stage(entries, 0);
+    for (auto &node : directory) {
+        if (!node.color)
+            continue;
+        auto &slot = next.at(node.color - 1);
+        node.a.set(slot.page.translation);
+        node.color = slot.root;
+    }
+    // No publication until every slot and directory entry has succeeded.
+    size_t bytes = 0;
+    for (auto &[root, nodes] : updates) {
+        auto size = nodes.size() * sizeof(Node);
+        std::memcpy(static_cast<char *>(d.buffers[1].data) + root * sizeof(Node), nodes.data(), size);
+        bytes += size;
+    }
+    d.pages.swap(next);
+    d.gridBits = 0;
+    d.hasSecond = d.hasPart = false;
+    d.fixedNodes = 0;
     return bytes;
 }
 size_t Vulkan::uploadSamples(std::span<const float> samples, std::span<const unsigned> changed, bool full) {
@@ -438,7 +531,7 @@ std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> 
         std::memcpy(air + sizeof(Basis), pieces.data(), pieces.size_bytes());
     }
     Basis basis{float(secondAxis.x), float(secondAxis.z), float(d.hasSecond),
-                d.hasPart ? float(d.fixedNodes) : 0.f};
+                !d.pages.empty() ? -1.f : d.hasPart ? float(d.fixedNodes) : 0.f};
     std::memcpy(air, basis.data(), sizeof(basis));
     if (!trails.empty())
         std::memcpy(air + sizeof(basis), trails.data(), trails.size_bytes());

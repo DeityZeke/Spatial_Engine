@@ -1,4 +1,5 @@
 #include "environment.hpp"
+#include "inlets.hpp"
 #include "exchange.hpp"
 #include "pressure.hpp"
 #include <chrono>
@@ -324,7 +325,7 @@ void advanceAtmospheres(std::span<const Region> sites, double dt, std::span<cons
     std::vector<Atmosphere> next;
     std::vector<Inlet> samples;
     auto obstacles = sharedField(sites);
-    bool indexed = search == OutdoorSearch::indexed;
+    bool indexed = search != OutdoorSearch::exhaustive;
     if (indexed)
         obstacles.indexPlacements();
     auto field = std::make_shared<const ObstacleField>(std::move(obstacles));
@@ -353,7 +354,11 @@ void advanceAtmospheres(std::span<const Region> sites, double dt, std::span<cons
     work.samples += samples.size();
     // Samples are shared by every pool. Preserve validation for an all-empty
     // step without rescanning the full inlet list for each idle emitter.
-    if (indexed)
+    std::optional<InletIndex> index;
+    if (search == OutdoorSearch::shared &&
+        std::any_of(next.begin(), next.end(), [](auto &a) { return !a.plumes.clouds.empty(); }))
+        index.emplace(samples, dt);
+    else if (indexed)
         validateCollection(std::span<Puff>{}, samples, dt, {});
     for (size_t i = 0; i < sites.size(); ++i) {
         auto &plumes = next[i].plumes;
@@ -363,7 +368,10 @@ void advanceAtmospheres(std::span<const Region> sites, double dt, std::span<cons
         auto origin = plumes.storageOrigin(sites[i].pose().origin);
         auto pairs = plumes.clouds.size() * samples.size();
         work.pairs += pairs;
-        if (indexed) {
+        if (index) {
+            auto counts = index->collect(std::span(plumes.clouds), origin, *field);
+            work.candidates += counts.candidates;
+        } else if (indexed) {
             auto counts = collectFiltered(std::span(plumes.clouds), samples, dt, origin, *field);
             work.candidates += counts.candidates;
         } else {

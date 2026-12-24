@@ -87,7 +87,48 @@ Live Windows x64 Release, RTX 4070 Ti SUPER, 1920 × 1080. Restart paused from a
 | [Grid](../benchmarks/results/2026-12-23-moisture-grid.csv) | 121 | 56 | 0.074 / 6.322 | 59 | 0.579 / 6.406 |
 | [Mesh](../benchmarks/results/2026-12-23-moisture-mesh.csv) | 118 | 52 | 0.077 / 8.228 | 58 | 0.648 / 7.886 |
 
+### Shared inlet search
+
+Run `build\village_bench.exe 1000` for the [three-way comparison](../benchmarks/results/2026-12-23-inlets.csv). The [original village protocol](#village-scale) defines the workloads and units. All 132 cases matched the exhaustive final cabin records in both alternatives. This includes pending emissions, cumulative receipts and the state of the other physical systems. The comparison starts from one common warmed state. It checks the timed interval.
+
+The new **twenty** case lights the same first 20 houses at the same positions. It adds 980 cold but fully simulated houses for the larger world. Both runs warm for 480 steps and measure another 120. Every house still advances at 60 Hz of simulation time. No camera, graphics or parallel scheduling is involved. The **front** case instead lights all houses and injects overlapping parcels. Its 1,000-house run measures only three steps.
+
+| Geometry and workload | Exhaustive ms/tick | Per-pool filter | Shared index | Shared collection alone |
+|---|---:|---:|---:|---:|
+| Grid, 20 fires in 20 houses | 1.73 | 0.84 | 0.71 | 0.026 |
+| Mesh, 20 fires in 20 houses | 1.76 | 0.86 | 0.67 | 0.025 |
+| Grid, 20 fires in 1,000 houses | 88.95 | 12.18 | 7.19 | 0.137 |
+| Mesh, 20 fires in 1,000 houses | 88.54 | 12.46 | 7.24 | 0.138 |
+| Grid, 1,000-house smoke front | 1,502.75 | 415.75 | 80.39 | 32.71 |
+| Mesh, 1,000-house smoke front | 1,508.27 | 406.24 | 79.35 | 32.20 |
+
+In the twenty-fire runs the rising plumes have no inlet candidates. These runs measure rejection cost and the cost of stepping all those rooms. At 1,000 houses host work averages about 4.4 ms and the network flow solve about 1.6 ms. During the front both filters retain 96,000 of 288 million possible pairs per step. The shared path spends about as much time moving the smoke as collecting it. Dense overlap still exceeds a 16.67 ms tick.
+
+[Engine checks](environment.cpp) compare individual parcel amounts and inlet receipts after several translated pools, with a barrier, scrambled sample order, inactive inlets, oversubscribed demand and a distant origin. [Village checks](village.cpp) retain a separate smoke balance and checkpoint continuation check.
+
+### Village publication
+
+The [Vulkan tour](../games/clearing/windows.cpp) in both games now visits the village after the clearing tests. Run each executable with `--tour` and an output directory. It opens the window, walks across a plot boundary and compares each incremental frame with a complete rebuild of the same pages. With overlays hidden and time paused, both comparisons matched every pixel. An unchanged publication returned zero bytes. A later page exceeding capacity after staging another replacement left both the pixels and the cached identities unchanged. The [headless test](village.cpp) checks placement, capacity and retained neighbour identity.
+
+| Scripted geometry bytes | Initial | Window | Cross to 04 |
+|---|---:|---:|---:|
+| Grid | 3,278,640 | 6,080 | 277,520 |
+| Mesh | 4,110,160 | 28,960 | 720,080 |
+
+For the live comparison, repeat the [original 1080p walk](#village-scale) on the same Ryzen 7 7800X3D and RTX 4070 Ti SUPER. Save before starting the profiler, leave 03 for 04, open the window, light the stove and export. All 20 lots advance with four then five fires. The initial publication falls outside the recorded walk.
+
+| Live trace | Frames | Mean fps / Hz | Frame p95 / p99 / max ms | Crossing bytes | Window bytes |
+|---|---:|---:|---:|---:|---:|
+| [Grid](../benchmarks/results/2026-12-23-pages-grid.csv) | 476 | 58.67 / 60.02 | 18.48 / 19.16 / 20.38 | 278,160 | 6,080 |
+| [Mesh](../benchmarks/results/2026-12-23-pages-mesh.csv) | 476 | 58.66 / 60.02 | 18.44 / 19.31 / 29.18 | 720,720 | 28,960 |
+
+The original street walk wrote up to 3.28 / 4.11 MB of geometry in one frame. The new crossing updates the previous house's display proxy, changed parts of the incoming house and the placement tree. Dynamic kit and optical writes are counted separately. The GPU hierarchy remains bounded by 65,536 nodes. Vulkan buffer allocations remained at 13,701,920 bytes. Mesh CPU preparation still took around 10 ms on edits. A short trace is insufficient to establish tail latency.
+
+Private process memory varied between runs. Peaks in the first two traces were 246 and 252 MiB, up from 128 and 130 MiB in the original captures. Repeating the same route gave peaks of 238 and 133 MiB in [grid](../benchmarks/results/2026-12-23-pages-repeat-grid.csv) and [mesh](../benchmarks/results/2026-12-23-pages-repeat-mesh.csv), with maximum frames of 21.29 and 28.81 ms. A separate 40-second stationary grid observation without profiling settled near 129 MiB. The cause of the higher peaks remains unresolved. The four mapped buffer sizes exclude driver and application allocations.
+
 ### Village scale
+
+The following measurements describe the original two-path baseline at `232ecb7`. See [shared inlet search](#shared-inlet-search) for the current comparison and [village publication](#village-publication) for updated rendering.
 
 Build `village_tests` and `village_bench` with SPATIAL_CLEARING on. Run `build\village_bench.exe 1000` for the full [paired sweep](../benchmarks/results/2026-12-23-village.csv), or omit the argument to stop at 250. Windows x64 Release, 2026-12-23. Each row counts fully represented, resident and advancing cabins. All tick at 1/60 s in stable site order even with no fire. Headless visibility is zero. Each cabin owns its evolving air, solids, fuel, water, moisture and outdoor parcels. Identical initial designs share immutable geometry.
 
@@ -117,7 +158,7 @@ At 20 houses the front leaves 40,080 of 7,387,200 candidate pairs. At 1,000 the 
 | [Grid](../benchmarks/results/2026-12-23-village-grid.csv) | 58.79 / 60.02 | 18.26 / 19.13 / 26.45 | 3,276,560 B | 128.4 MiB |
 | [Mesh](../benchmarks/results/2026-12-23-village-mesh.csv) | 59.03 / 60.02 | 18.45 / 19.58 / 35.07 | 4,108,080 B | 129.6 MiB |
 
-Both reported 13,701,920 B of Vulkan allocations and a maximum extra step of 16.67 ms. Plot changes still republish the complete fixed scene. A rebuild during walking is charged to simulation, and GPU staging during draw is charged to draw. `frustum_houses` counts bounding spheres touching the view before occlusion. Submitted clouds are frustum-filtered and limited to the nearest 1,024. Live clouds and collected smoke have no camera cutoff. The profiler's per-material columns and tracked CPU storage cover the focused house. Process private memory and simulation timings include the village. F5, edit another house, then F9 to check that the original house number, water and fire count return.
+Both reported 13,701,920 B of Vulkan allocations and a maximum extra step of 16.67 ms. That revision republished the complete fixed scene on a plot change. A rebuild during walking is charged to simulation, and GPU staging during draw is charged to draw. `frustum_houses` counts bounding spheres touching the view before occlusion. Submitted clouds are frustum-filtered and limited to the nearest 1,024. Live clouds and collected smoke have no camera cutoff. The profiler's per-material columns and tracked CPU storage cover the focused house. Process private memory and simulation timings include the village. F5, edit another house, then F9 to check that the original house number, water and fire count return.
 
 ### Range sound
 

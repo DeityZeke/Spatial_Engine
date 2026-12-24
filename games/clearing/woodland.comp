@@ -40,13 +40,33 @@ Hit traceLocal(vec3 o,vec3 d,float farT,bool shadow,bool aerosol,uint root){
     vec3 inv=1./mix(d,vec3(1e-8),lessThan(abs(d),vec3(1e-8)));
     Hit hit=Hit(farT,vec3(0),0u,false);
     uint count=nodes[root].end;
-    for(uint i=root;i<count;){
+    // Directory leaves point to a single level of translated subtrees.
+    // Reuse the same traversal and primitive code for both layouts.
+    uint directoryEnd=basis.w<0.?count:0u;
+    uint resume=0u,i=root;
+    vec3 base=o;
+    for(;;){
+        if(i>=count){
+            if(resume==0u)break;
+            i=resume;
+            resume=0u;
+            count=directoryEnd;
+            o=base;
+            continue;
+        }
         vec3 a=(nodes[i].lo-o)*inv,b=(nodes[i].hi-o)*inv;
         vec3 near=min(a,b);
         float low=top(near),high=bottom(max(a,b));
         if(high<max(low,.0001)||low>=hit.t){i=nodes[i].end;continue;}
         uint idx=i++;
         if(nodes[idx].end!=i)continue;
+        if(idx<directoryEnd){
+            resume=i;
+            i=nodes[idx].color;
+            count=nodes[i].end;
+            o=base-nodes[idx].a;
+            continue;
+        }
         uint c=nodes[idx].color,mat=c>>24;
         if(aerosol){
             if(mat==1u||mat==2u||mat==5u||mat==6u||mat==7u||mat==9u)continue;

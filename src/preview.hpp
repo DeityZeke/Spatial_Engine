@@ -40,6 +40,12 @@ struct FieldPlacement {
     float lo[3], axisZ;
     float hi[3], selected;
 };
+// Stable slots in a translated scene. A null scene reserves an inactive slot.
+struct ScenePage {
+    std::shared_ptr<const spatial::Scene> scene;
+    spatial::Vec translation;
+    size_t capacity; // primitives
+};
 class Vulkan {
     struct Device;
     std::unique_ptr<Device> device;
@@ -49,6 +55,7 @@ class Vulkan {
     explicit Vulkan(const char *shader);
     ~Vulkan();
     size_t allocatedBytes() const;
+    size_t uploadPages(std::span<const ScenePage>);
     size_t upload(const spatial::Scene &, const spatial::Scene *second = nullptr, Packing = Packing::standard,
                   std::span<const spatial::Scene *const> additional = {});
     void uploadField(std::span<const FieldCell>);

@@ -183,7 +183,9 @@ Each layer stores an oxygen volume fraction. Multiply it by current layer volume
 
 The optional `collectFiltered` experiment bounds groups of six adjacent samples in each source frame. Candidate parcels still use individual density and visibility tests and compete in the original order. The [comparison](../tests/README.md#parcel-filter-comparison) retains all-pairs `collect` as the runtime default.
 
-[Village](../games/clearing/village.cpp) opts into `OutdoorSearch::indexed`. This indexes the shared placement field, validates common inlets even when every pool is empty, skips empty sources and uses the six-sample filter. Both paths give every plume pool a shared immutable field for the completed step. `AtmosphereWork` reports possible pairs and pairs remaining after broad-phase rejection. Counts accumulate across steps. The [integrated benchmark](../tests/README.md#village-scale) compares encoded outcomes with exhaustive collection.
+`OutdoorSearch::indexed` indexes the placement field and filters groups of six samples separately for each nonempty pool. [Village](../games/clearing/village.cpp) now selects `OutdoorSearch::shared`. It also builds one [inlet hierarchy](inlets.hpp) for all previous-step parcels after the flow solve. An empty step still validates all samples. Each leaf bounds positive-flow points in one group. A query translates bounds into the parcel's frame and sorts matching groups by original inlet index before summing demand. Overlapping requests share the parcel proportionally in the same order as exhaustive collection. The index borrows the step's sample array. Only receipts may change during its lifetime.
+
+All three paths give every plume pool a shared immutable obstacle field for the completed step. `AtmosphereWork` reports possible pairs and pairs remaining after broad-phase rejection. Counts accumulate across steps. The [integrated benchmark](../tests/README.md#shared-inlet-search) compares serialized outcomes with exhaustive collection.
 
 Stationary plume records use local coordinates. The caller supplies the same fixed translation on write and read. The default remains zero. A village save derives the translation from the lot number and rebuilds a common field before exposing restored density queries. Moving emitters still require a different record.
 
@@ -242,6 +244,14 @@ Each outdoor pool fixes a world-aligned storage origin at its first step. Add `P
 `advanceAtmospheres` uses this same field for centre motion and intake samples. A parcel only contributes if the sample lies within its radius and the straight segment from its centre is unobstructed. Test visibility before summing competing demand. A blocked request cannot withdraw inventory. Occlusion masks the free-space density at a point without rescaling the rest of the kernel. The sum of parcel inventories remains authoritative. Integrating a clipped kernel over space can undercount it.
 
 Use `outdoorDensity(regions, point)` to query all submitted pools at a shared-space point against current geometry, even after a paused edit. `Plumes::density` samples one pool in stationary storage coordinates against the field retained from its last step. The single-argument `Parcel::density` is the free-space reference. Direct paths cannot model diffusion around corners. Clouds can still drift around edges before sampling. Edits enclosing existing centres have no general displacement solution yet.
+
+## Translated preview pages
+
+[Vulkan::uploadPages](preview.cpp) accepts ordered [scene slots](preview.hpp) with primitive capacity, translation and an immutable scene or an empty reservation. The current consumer is the [village view](../games/clearing/village_view.hpp). It gives every plot a slot, reserves one for the surrounding landscape and splits the focused house into six local groups. Its remote slot is inactive. This layout is a presentation choice. Physical obstacles, queries and plume ownership are independent.
+
+Each nonempty slot gets a local traversal tree. A small tree at the front stores translated bounds, offsets and subtree roots. Unchanged immutable scenes at stable offsets retain their nodes. Identical rebuilt items can also reuse them. Translations only affect the front tree. The [shader](../games/clearing/woodland.comp) resumes the front tree after a local traversal. Full, single-tree uploads invalidate the page cache.
+
+Build all replacement nodes and validate ranges before writing any bytes. Copy the changed subtrees before publishing the directory. The single-threaded host waits for the preceding draw, so the mapped pages have no concurrent readers. This scheme would need explicit retirement or versioned buffers with in-flight frames. [Tests and timings](../tests/README.md#village-publication) cover the village sizes, edits and failure path.
 
 ## Integration limits
 

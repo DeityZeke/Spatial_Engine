@@ -111,7 +111,7 @@ struct AtmosphereWork {
     double setupMs{}, airflowMs{}, roomsMs{}, collectMs{}, driftMs{};
     size_t samples{}, clouds{}, pairs{}, candidates{};
 };
-enum class OutdoorSearch { exhaustive, indexed };
+enum class OutdoorSearch { exhaustive, indexed, shared };
 void advanceAtmospheres(std::span<const Region>, double dt, std::span<const AirLink>,
                         AtmosphereWork *totals = nullptr, OutdoorSearch = OutdoorSearch::exhaustive);
 } // namespace spatial

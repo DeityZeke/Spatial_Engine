@@ -1,5 +1,6 @@
 #include "environment.hpp"
 #include "exposure.hpp"
+#include "inlets.hpp"
 #include "pressure.hpp"
 #include <iostream>
 using namespace spatial;
@@ -449,7 +450,54 @@ void movingEmitter() {
     rejects([&] { advanceAtmospheres(sites, step); });
     CHECK(a.seconds == before && b.seconds == before);
 }
+void sharedInlets() {
+    Scene wall;
+    gridBox(wall, {{-.0625, 0, -2}, {.0625, 2, 2}}, 1, 0);
+    ObstacleField field;
+    field.add(std::make_shared<Obstacles>(wall));
+    // Competition crosses group boundaries in deliberately non-spatial order.
+    // The first parcel is demand limited. The right side is behind a barrier.
+    std::vector<Inlet> expected;
+    for (unsigned i = 0; i < 113; ++i) {
+        double x = ((i * 47) % 113) * .02 - 1.;
+        expected.push_back({{x, 1, .01 * (i % 3)}, i % 7 ? 20. * (i + 1) : 0., i});
+    }
+    expected.push_back({{200, 2, 0}, 1, 113});
+    expected.push_back({{200.125, 2, 0}, 1, 114});
+    auto actual = expected;
+    InletIndex index(actual, step);
+    auto compare = [&](Vec offset, std::vector<Parcel> pool) {
+        auto control = pool;
+        collect(std::span(control), expected, step, offset, field);
+        auto counts = index.collect(std::span(pool), offset, field);
+        CHECK(counts.candidates <= counts.pairs);
+        for (size_t i = 0; i < pool.size(); ++i)
+            CHECK(control[i].amount == pool[i].amount);
+        for (size_t i = 0; i < expected.size(); ++i)
+            CHECK(actual[i].received == expected[i].received);
+    };
+    compare({}, {{{-.25, 1, 0}, 1, 1.5}});
+    double received = 0;
+    for (auto &s : actual) {
+        if (s.point.x > .1 || !s.flow)
+            CHECK(s.received == 0);
+        received += s.received;
+    }
+    CHECK(std::abs(received - 1) < 1e-12);
+    compare({200, 2, 0}, {{{}, .1, .125}, {{.25, 0, 0}, .3, .5}});
+    compare({-5, 1, 2}, {{{5, 0, -2}, 1, 3}, {{-9, 5, 7}, .5, .01}});
+    compare({1e16, 0, 0}, {{{-1e16, 1, 0}, .1, .75}});
+    std::vector<Parcel> empty;
+    InletIndex none({}, step);
+    CHECK(!none.collect(std::span(empty), {}, field).pairs);
+    rejects([&] { InletIndex invalid({}, 0); });
+    expected.back().flow = -1;
+    rejects([&] { InletIndex invalid(expected, step); });
+    std::vector<Parcel> invalid{{{}, 1, 0}};
+    rejects([&] { index.collect(std::span(invalid), {}, field); });
+}
 int main() {
+    sharedInlets();
     rotatedBarrier();
     movingEmitter();
     connected();
