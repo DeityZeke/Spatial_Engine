@@ -6,6 +6,18 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Night village
+
+![Firelight in the doorway and lanterns along the street](night-village.png)
+
+Open [Microvoxel NightVillage.cmd](../microvoxel/NightVillage.cmd) or [Traditional 3D NightVillage.cmd](../traditional_3d/NightVillage.cmd). These start the modular village at night with full detail and 8 m regional visibility. They share its **F5/F9 save slot**. The original Village.cmd remains the earlier lighting control.
+
+1. Press **Home** to face house 03. Switch its lamp off with **L**. Walk up to the door and turn around to look down at the path. **O** lets the firelight through or blocks it. **F** extinguishes the fire. Try it with the door behind you.
+2. Press **F1** for the whole street grid. **F11** cycles **Tiles**, **All** and **Sky**. Tiles selects nearby sources from the regional index. All checks every source. Sky removes local spill on surfaces and smoke. The flames and lantern glass remain visible. All modes leave the simulation running unless you press **P**.
+3. **F3** adds sampled surface counts for candidate tests, shadow rays and unblocked contributions. The sample takes one pixel per 16 × 16 block. A single pixel may receive several contributions. **F4** includes the counts, light uploads and region work in the CSV.
+
+All 20 porch lamps and 20 fireplaces have persistent plot-based identities. Four fires start lit. Direct light follows open doors, the changing burn rate and nearby obstructions. Outdoor smoke samples local light. The visual model uses finite 12 m sources and coarse shadow geometry. Reflections, indirect lighting, accurate atmospheric transmission and heat feedback from these visual lights remain open. The [headless torch field](../../tests/README.md#direct-lighting) is a separate workload.
+
 ## Modular cabin and village
 
 ![House 03 with an open sliding door and a row of modular timber cabins](modular-porch.png)
@@ -19,7 +31,7 @@ These variants share the regular scenarios' controls and **save slots** within e
 
 - At the cabin, try **O** to slide the door, **V** for the window, **Y** for the rain canopy and **L** for the lantern. Press **N** for night. Inspect the brass pull, star inlay and beam joints up close. **Home** returns you to the approach.
 - In the [village](#walk-the-village), press **F1** while walking for an [overhead view](modular-overview.png). Use arrows or drag to look around. The player stays put and every house keeps running. **P** pauses time. Press **F1** again to return.
-- **F6** cycles Full, CPU frustum culling, GPU frustum culling and GPU + LOD. The last mode drops small details beyond 18 m. Devices without the required indirect draw features offer Full and CPU. The panel counts pieces in the view frustum, including those behind walls. **F3** opens diagnostics, **F4** exports frames and **H** hides the walking HUD.
+- **F6** cycles Full, CPU, GPU, GPU + LOD and four CPU region sizes (8, 16, 32 and 64 m). The regional paths reject groups before checking individual parts. GPU + LOD drops small details beyond 18 m. In the F1 overview this changes the whole village at once when cycling modes. Use **P** and **F11** to compare lighting at fixed detail. Devices without the required indirect draw features skip the two GPU selection modes. The panel counts pieces in the view frustum, including those behind walls. **F3** opens diagnostics, **F4** exports frames and **H** hides the walking HUD.
 
 The [kit](carpentry.cpp) assembles each building from voxel parts at 128 cells per metre, including rotated roof sections. This is a visual experiment. Picking, airflow, collision and shadows still use the existing coarse shapes. The working glass, removable boards, stove, bench, collector and landscape retain their existing representations. You can move the original construction pieces. The new shell has a fixed plan and cannot yet be dismantled. See [R5 evidence](../../tests/README.md#modular-village).
 

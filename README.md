@@ -8,6 +8,8 @@
 
 ## Build and play
 
+Walk the [night village](games/clearing/README.md#night-village) in [Microvoxel](games/microvoxel/NightVillage.cmd) or [Traditional 3D](games/traditional_3d/NightVillage.cmd). **F6** compares regional visibility at four scales. **F11** compares lighting methods. The [regional field and light tests](tests/README.md#regional-fields-and-visibility) also run without a display.
+
 Explore the [modular village](games/clearing/README.md#modular-cabin-and-village) in [Microvoxel](games/microvoxel/ModularVillage.cmd) or [Traditional 3D](games/traditional_3d/ModularVillage.cmd). Press **F1** to see all twenty houses and **F6** to compare rendering paths. For a single cabin by the stream, launch [Microvoxel ModularCabin](games/microvoxel/ModularCabin.cmd) or [Traditional 3D ModularCabin](games/traditional_3d/ModularCabin.cmd).
 
 Open the [100-stove yard](games/clearing/README.md#stove-yard) in [Microvoxel](games/microvoxel/Yard.cmd) or [Traditional 3D](games/traditional_3d/Yard.cmd). Press **X** to cut the stove in front of you, **9** to leave, **Home** to return and **B** to compare the damage across rendering paths. Each game remembers its edits.

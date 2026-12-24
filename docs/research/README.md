@@ -93,7 +93,7 @@ Separately compare the present supported-stone calibration of about 95.57 W/(m²
 
 1. Compare stationary overlapping contributions with a small direct-light reference before display mapping. Check removing one source and opening or closing an occluder. Separate transmission, reflected light and colour bleeding. Bound aggregate error from many weak lights. Keep gameplay illumination independent of the view.
 2. Vary total population, local overlap and density, activity, visibility, residency and geometric detail independently. Compare expanding fields and clusters. Then add flicker, movement and mass edits. Measure fuel, heat and smoke individually before coupling them.
-3. Extend the [profiler](../../games/clearing/README.md#live-profiler) to measure candidate discovery, occlusion, propagation, uploads, GPU execution and synchronization. Record median, p95, p99, maximum, sustained and spike costs, update debt, RAM, allocator and resident VRAM budgets. Report headless, resident, rendered and playable limits separately. Current local lighting is a preview. No million-source capacity is established.
+3. Extend the [profiler](../../games/clearing/README.md#live-profiler) to measure candidate discovery, occlusion, propagation, uploads, GPU execution and synchronization. Record median, p95, p99, maximum, sustained and spike costs, update debt, RAM, allocator and resident VRAM budgets. Report headless, resident, rendered and playable limits separately. The [CPU probe workload](../../tests/README.md#direct-lighting) reaches one million source records. Rendered and simulated million-source capacity remains untested.
 
 ### Later experiments
 

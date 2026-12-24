@@ -13,8 +13,11 @@ struct Instance {
     bool operator==(const Instance &) const=default;
 };
 static_assert(sizeof(Instance)==112);
-enum class Visibility : unsigned { all, cpu, gpu, detail };
-inline constexpr const char *modes[]{"Full","CPU","GPU","GPU + LOD"};
+enum class Visibility : unsigned { all, cpu, gpu, detail, region8, region16, region32, region64 };
+inline constexpr const char *modes[]{"Full","CPU","GPU","GPU + LOD","Regions 8 m","Regions 16 m","Regions 32 m","Regions 64 m"};
+inline unsigned regionSize(Visibility v) {
+    return v<Visibility::region8?0:8u<<(unsigned(v)-unsigned(Visibility::region8));
+}
 inline bool inView(const Instance &m,const float *eye,const float *f) {
     float scale=1/std::sqrt(f[0]*f[0]+f[2]*f[2]);
     float right[]{f[2]*scale,0,-f[0]*scale};

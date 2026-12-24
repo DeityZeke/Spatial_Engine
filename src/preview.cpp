@@ -1,4 +1,6 @@
 #include "preview.hpp"
+#include "regions.hpp"
+#include <bit>
 #include "grid_encoding.hpp"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -217,7 +219,7 @@ struct Vulkan::Device {
             VkBufferCreateInfo buffer{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
             buffer.size = i == 5 ? visibilitySize : i == 4   ? (surface ? (pixelCount + hudHeader) * 4 : 4)
                           : i == 3 ? sizeof(FieldCell) * 4096 + 16
-                          : i == 2 ? sizeof(Basis) + trailBytes + maxClouds * sizeof(Cloud)
+                          : i == 2 ? sizeof(Basis) + trailBytes + maxClouds * sizeof(Cloud) + (modular ? sizeof(Camera) : 0)
                           : i      ? (immutable ? storage.size_bytes()+4*pageWords : maxNodes * sizeof(Node))
                                    : width * height * 4;
             buffer.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
@@ -371,7 +373,8 @@ Vulkan::Vulkan(const char *path, void *window, std::span<const uint32_t> storage
 size_t Vulkan::place(std::span<const Instance> instances) { return device->place(instances); }
 bool Vulkan::indirect() const { return device->indirect; }
 void Vulkan::visibility(Visibility v) {
-    if(!device->indirect && v>Visibility::cpu) throw std::logic_error("Indirect drawing unavailable");
+    if(v>Visibility::region64 || (!device->indirect && (v==Visibility::gpu || v==Visibility::detail)))
+        throw std::logic_error("Visibility method unavailable");
     device->mode=v;
 }
 void Vulkan::uploadWords(std::span<const Write> writes) {
@@ -569,6 +572,29 @@ size_t Vulkan::uploadPages(std::span<const ScenePage> pages) {
     d.fixedNodes = 0;
     return bytes;
 }
+size_t Vulkan::uploadLights(const spatial::LightField &field,unsigned method) {
+    static_assert(spatial::LightField::pitch==4);
+    constexpr size_t slots=40;
+    auto &d=*device;
+    auto lights=field.sources();
+    auto a=field.starts(),b=field.indices();
+    size_t bytes=32+slots*sizeof(spatial::PointLight)+a.size_bytes()+b.size_bytes();
+    if(!d.modular || d.sampleCount!=constructionFloats || method>2 || lights.size()>slots ||
+       constructionFloats*sizeof(float)+bytes>4096*sizeof(FieldCell))
+        throw std::length_error("Lighting buffer capacity or mode");
+    d.retire();
+    auto p=static_cast<char *>(d.buffers[3].data)+constructionFloats*sizeof(float);
+    auto layout=field.layout();
+    static_assert(sizeof(layout)==16);
+    uint32_t info[]{uint32_t(lights.size()),method,uint32_t(a.size()),0};
+    std::memcpy(p,&layout,16);
+    std::memcpy(p+16,info,16);
+    if(!lights.empty()) std::memcpy(p+32,lights.data(),lights.size_bytes());
+    p+=32+slots*sizeof(spatial::PointLight);
+    std::memcpy(p,a.data(),a.size_bytes());
+    if(!b.empty()) std::memcpy(p+a.size_bytes(),b.data(),b.size_bytes());
+    return 32+lights.size_bytes()+a.size_bytes()+b.size_bytes();
+}
 size_t Vulkan::uploadSamples(std::span<const float> samples, std::span<const unsigned> changed, bool full) {
     device->retire();
     if (samples.empty() || samples.size_bytes() > 4096 * sizeof(FieldCell))
@@ -666,6 +692,11 @@ std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> 
         std::memcpy(air + sizeof(basis), trails.data(), trails.size_bytes());
     if (!clouds.empty())
         std::memcpy(air + sizeof(basis) + trailBytes, clouds.data(), clouds.size_bytes());
+    // Keep the modular compute camera in the frame buffer. Reading it
+    // from push constants produced small pixel changes during warm-up.
+    static_assert(maxClouds==1024);
+    if(d.modular)
+        std::memcpy(air + sizeof(Basis) + trailBytes + maxClouds * sizeof(Cloud), &view, sizeof(view));
     check(vkResetCommandBuffer(d.cmd, 0));
     VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     check(vkBeginCommandBuffer(d.cmd, &begin));

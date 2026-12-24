@@ -1,6 +1,7 @@
 #pragma once
 #include "spatial.hpp"
 #include "visibility.hpp"
+#include "lighting.hpp"
 #include <span>
 #include <memory>
 
@@ -52,6 +53,10 @@ struct FrameStats {
     double computeMs{-1}, transferMs{-1}, waitMs{}, acquireMs{}, submitMs{}, presentMs{}, overlayMs{};
     size_t nodeBytes{}, reservedNodeBytes{}, overlayBytes{}, readbackBytes{}, localBytes{};
     unsigned images{},candidates{},visible{},triangles{},coarse{};
+    unsigned lightVisits{},shadowRays{},lightHits{};
+    unsigned groupTests{},partTests{};
+    size_t regionBytes{};
+    double regionBuildMs{},selectionMs{};
 };
 class Vulkan {
     struct Device;
@@ -66,6 +71,8 @@ class Vulkan {
     size_t place(std::span<const Instance>);
     bool indirect() const;
     void visibility(Visibility);
+    // The construction view reserves the field buffer tail for point lights.
+    size_t uploadLights(const spatial::LightField &,unsigned method);
     // An optional writable tail after the immutable shader words. Offsets
     // are absolute in words. Retire and validate the entire batch first.
     struct Write { unsigned first; std::span<const uint32_t> words; };

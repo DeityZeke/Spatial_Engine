@@ -1,5 +1,5 @@
 // One frame in flight. The same buffer supplies instances and receives
-// an indirect command per candidate. Only the four counters return to CPU.
+// an indirect command per candidate. Only summary counters return to the CPU.
 static constexpr unsigned instanceLimit=4096;
 static constexpr size_t commandBase=32+instanceLimit*sizeof(Instance);
 static constexpr size_t visibilitySize=commandBase+instanceLimit*sizeof(VkDrawIndexedIndirectCommand);
@@ -8,6 +8,21 @@ VkShaderModule cullShader{};
 VkPipeline cull{};
 std::vector<Instance> previous;
 Visibility mode{};
+unsigned regionPitch{};
+RegionIndex groups;
+void prepareGroups(unsigned side) {
+    auto start=std::chrono::steady_clock::now();
+    std::vector<RegionEntry> entries;
+    entries.reserve(previous.size());
+    for(unsigned i=0;i<previous.size();++i) {
+        auto &m=previous[i];
+        Vec p{m.centre[0],m.centre[1],m.centre[2]},e{m.extent[0],m.extent[1],m.extent[2]};
+        entries.push_back({{p-e,p+e},i});
+    }
+    groups=RegionIndex(entries,side);
+    regionPitch=side;
+    stats.regionBuildMs=ms(start);
+}
 uint32_t *header() { return static_cast<uint32_t *>(buffers[5].data); }
 void makeCull(const std::string &prefix) {
     cullShader=moduleFrom(prefix+".cull.spv");
@@ -40,6 +55,7 @@ size_t place(std::span<const Instance> instances) {
         std::memcpy(dst+i,&instances[i],sizeof(Instance));
         bytes+=sizeof(Instance);
     }
+    if(bytes || instances.size()!=previous.size()) regionPitch=0;
     previous.assign(instances.begin(),instances.end());
     return bytes;
 }
@@ -47,8 +63,11 @@ void selectModules() {
     auto h=header();
     h[0]=uint32_t(previous.size());
     h[1]=unsigned(mode);
-    h[2]=h[3]=h[4]=0;
-    if(!indirect || mode==Visibility::all || mode==Visibility::cpu) return;
+    std::fill(h+2,h+8,0u);
+    if(auto side=regionSize(mode);side && side!=regionPitch) prepareGroups(side);
+    stats.regionBytes=groups.bytes();
+    stats.partTests=mode==Visibility::all?0:uint32_t(previous.size());
+    if(!indirect || (mode!=Visibility::gpu && mode!=Visibility::detail)) return;
     vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,cull);
     vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pipelineLayout,0,1,&set,0,nullptr);
     vkCmdDispatch(cmd,(h[0]+63)/64,1,1);
@@ -65,13 +84,36 @@ void drawModules(const Camera &v) {
         return;
     }
     auto h=header();
-    for(unsigned i=0;i<previous.size();++i) {
+    auto drawPart=[&](unsigned i) {
         auto &m=previous[i];
-        if(mode!=Visibility::all && !inView(m,v.eye,v.forward)) continue;
         vkCmdDrawIndexed(cmd,m.count,1,m.first,0,i);
         ++h[2];
         h[3]+=m.count/3;
+    };
+    auto start=std::chrono::steady_clock::now();
+    if(regionSize(mode)) {
+        // Preserve draw order even for coplanar geometry. Iterate set bits
+        // in accepted leaves without revisiting every rejected instance.
+        std::array<uint64_t,instanceLimit/64> visible{};
+        auto work=groups.visit([&](Box b) {
+            Instance m{};
+            for(int k=0;k<3;++k) {
+                m.centre[k]=float((b.lo[k]+b.hi[k])*.5);
+                m.extent[k]=float((b.hi[k]-b.lo[k])*.5)+.001f;
+            }
+            return inView(m,v.eye,v.forward);
+        },[&](uint32_t i) {
+            if(inView(previous[i],v.eye,v.forward)) visible[i/64]|=uint64_t(1)<<(i%64);
+        });
+        stats.groupTests=unsigned(work.regions);
+        stats.partTests=unsigned(work.entries);
+        for(unsigned k=0;k<visible.size();++k)
+            for(auto mask=visible[k];mask;mask&=mask-1) drawPart(64*k+std::countr_zero(mask));
+    } else {
+        for(unsigned i=0;i<previous.size();++i)
+            if(mode==Visibility::all || inView(previous[i],v.eye,v.forward)) drawPart(i);
     }
+    stats.selectionMs=ms(start);
 }
 void readSelection() {
     auto h=header();
@@ -79,4 +121,7 @@ void readSelection() {
     stats.visible=h[2];
     stats.triangles=h[3];
     stats.coarse=h[4];
+    stats.lightVisits=h[5];
+    stats.shadowRays=h[6];
+    stats.lightHits=h[7];
 }

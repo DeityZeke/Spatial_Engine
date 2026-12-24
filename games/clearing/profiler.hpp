@@ -20,7 +20,10 @@ struct Profiler {
         preview::FrameStats render;
         double copyMs{}, paintMs{};
         std::string_view mode{};
-        std::string_view surfacePath{};
+        std::string_view surfacePath{},lightPath{};
+        unsigned sources{},activeLights{};
+        size_t lightBytes{};
+        double lightingMs{};
         size_t meshBytes{},triangles{},fileRead{},fileWrite{},pageBytes{},patchBlocks{};
         spatial::AtmosphereWork air;
         double interval{}, simulation{}, publish{}, draw{}, edit{}, backlog{}, remainder{};
@@ -132,7 +135,8 @@ struct Profiler {
                "cup_a_kg,cup_b_kg,runoff_kg,missed_kg,overflow_kg,rain_in_kg,to_pan_kg,"
                "tank_kg,tap_kg_s,tap_m2,gpu_compute_ms,gpu_tail_ms,wait_ms,acquire_ms,submit_ms,"
                "present_call_ms,hud_pack_ms,cpu_copy_ms,finish_frame_ms,nodes_B,node_span_B,hud_B,"
-               "readback_B,local_alloc_B,swap_images,raster_ms,surface_path,mesh_B,submitted_triangles,edit_read_B,edit_write_B,private_page_B,cut_blocks,candidates,visible,coarse\n";
+               "readback_B,local_alloc_B,swap_images,raster_ms,surface_path,mesh_B,submitted_triangles,edit_read_B,edit_write_B,private_page_B,cut_blocks,candidates,visible,coarse,"
+               "light_path,sources,lit,light_write_B,light_prepare_ms,sampled_candidates,sampled_shadows,sampled_contributions,group_tests,part_tests,region_B,region_build_ms,cpu_select_draw_ms\n";
         for (auto i = total - std::min(total, capacity); i < total; i++) {
             auto &s = history[i % capacity];
             out << i << ',' << s.mode << ',' << s.interval << ',' << s.steps << ',' << s.advances << ','
@@ -168,7 +172,12 @@ struct Profiler {
                 << ',' << s.render.readbackBytes << ',' << s.render.localBytes << ',' << s.render.images
                 << ',' << s.render.rasterMs << ',' << s.surfacePath << ',' << s.meshBytes << ',' << (s.render.candidates?s.render.triangles:s.triangles)
                 << ',' << s.fileRead << ',' << s.fileWrite << ',' << s.pageBytes << ',' << s.patchBlocks << ',' << s.render.candidates
-                << ',' << s.render.visible << ',' << s.render.coarse << '\n';
+                << ',' << s.render.visible << ',' << s.render.coarse
+                << ',' << s.lightPath << ',' << s.sources << ',' << s.activeLights << ',' << s.lightBytes
+                << ',' << s.lightingMs << ',' << s.render.lightVisits << ',' << s.render.shadowRays
+                << ',' << s.render.lightHits
+                << ',' << s.render.groupTests << ',' << s.render.partTests << ',' << s.render.regionBytes
+                << ',' << s.render.regionBuildMs << ',' << s.render.selectionMs << '\n';
         }
         out.close();
         saved = bool(out);

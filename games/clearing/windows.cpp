@@ -11,6 +11,7 @@
 #include "preview.hpp"
 #include "profiler.hpp"
 #include "village_view.hpp"
+#include "village_lights.hpp"
 #include "carpentry.hpp"
 #include "windows_audio.hpp"
 #include <chrono>
@@ -471,6 +472,7 @@ struct Game {
     std::unique_ptr<Carpentry> kit;
     preview::Visibility visibility=preview::Visibility::cpu;
     bool indirect{}, overview{};
+    VillageLights lights;
     preview::FrameStats lastDraw;
     size_t moduleWrites{};
     World &world = village.current;
@@ -576,6 +578,10 @@ struct Game {
         until = GetTickCount64() + 1100;
     }
     void key(int k) {
+        if(kit && k==VK_F11 && !lab && !ridge) {
+            lights.cycle();
+            return;
+        }
         if(kit && village && k==VK_F1 && !building && !tending) {
             overview=!overview;
             observer=Walker{Vec{28,37,-14}-village.lots[village.focus].origin,0,-.90};
@@ -584,7 +590,8 @@ struct Game {
         if(overview && k!=VK_F6 && k!=VK_F12 && k!=VK_F3 && k!=VK_F4 &&
            k!=VK_F2 && k!='P' && k!='H' && k!='N' && k!='R') return;
         if(kit && k==VK_F6) {
-            visibility=preview::Visibility((unsigned(visibility)+1)%(indirect?4:2));
+            visibility=preview::Visibility((unsigned(visibility)+1)%std::size(preview::modes));
+            if(!indirect && visibility==preview::Visibility::gpu) visibility=preview::Visibility::region8;
             return;
         }
         if (!inspection && !lab && !ridge && (k == VK_F7 || k == VK_F8)) {
@@ -823,6 +830,7 @@ struct Game {
         if (village && (k == 'J' || k == 'K'))
             return;
         if (k == 'J' && !ridge) {
+            lights.sent=3; // The lab reuses the field buffer.
             until = 0;
             if (lab) {
                 lab.reset();
@@ -2155,6 +2163,20 @@ struct Display {
         }
         if (!g.ridge) {
             g.optics(renderer, rates);
+            if(g.kit) {
+                auto start=Profiler::Clock::now();
+                auto &l=g.lights;
+                auto &s=g.profile.pending;
+                s.lightBytes=0;
+                if(l.refresh(w,g.village,rates.fire.intensity)) {
+                    s.lightBytes=renderer.uploadLights(l.field,l.method);
+                    l.sent=l.method;
+                }
+                s.lightingMs=Profiler::elapsed(start);
+                s.sources=unsigned(l.field.sources().size());
+                s.activeLights=l.field.active();
+                s.lightPath=VillageLights::names[l.method];
+            }
             camera.highlight = !g.tending && g.carrying() ? 7 : w.range() ? 8 : 6;
         }
         if(g.kit) renderer.visibility(g.visibility);
@@ -2347,7 +2369,18 @@ struct Display {
             std::snprintf(status,sizeof(status),"%sF6  %s    %u / %u parts    %u far    %u tris",
                           g.village && !g.overview?"F1  Overview    ":"",
                           preview::modes[unsigned(g.visibility)],s.visible,s.candidates,s.coarse,s.triangles);
-            caption(g.profile.active && !g.profile.right?390:14,395,status,RGB(255,216,145));
+            if(preview::regionSize(g.visibility))
+                std::snprintf(status,sizeof(status),"F6  %s    %u groups    %u / %u tested    %u drawn",
+                              preview::modes[unsigned(g.visibility)],s.groupTests,s.partTests,s.candidates,s.visible);
+            int x=g.profile.active && !g.profile.right?390:14;
+            caption(x,395,status,RGB(255,216,145));
+            auto &l=g.lights;
+            std::snprintf(status,sizeof(status),"F11  %s    %u / %zu lights on",
+                          VillageLights::names[l.method],l.field.active(),l.field.sources().size());
+            if(g.profile.active)
+                std::snprintf(status+std::strlen(status),sizeof(status)-std::strlen(status),
+                              "   Sample   %u tests   %u rays   %u lit",s.lightVisits,s.shadowRays,s.lightHits);
+            caption(x,367,status,RGB(255,216,145));
         }
         if (g.show && w.legacyOxygen)
             caption(14, 395, "Regression   /   accelerated oxygen", RGB(255, 203, 118));
@@ -2375,6 +2408,7 @@ struct Display {
 #include "surface_check.inl"
 #include "yard_check.inl"
 #include "module_check.inl"
+#include "light_check.inl"
 
 void benchmarkAssets(Game &g, Display &display, Vulkan &renderer, const std::filesystem::path &dir) {
     std::string prefix=g.style==Style::grid ? "asset-grid-" : "asset-mesh-";
@@ -3423,7 +3457,9 @@ int play(Style style, int argc, char **argv) {
         bool surfaces = yard || compare || (argc==2 && std::string_view(argv[1])=="--assets");
         bool inspect = assetCheck || surfaces;
         bool moduleCheck=argc==2 && std::string_view(argv[1])=="--module-check";
-        bool town=argc==2 && std::string_view(argv[1])=="--modular-village";
+        bool lightCheck=argc==2 && std::string_view(argv[1])=="--light-check";
+        bool night=lightCheck || (argc==2 && std::string_view(argv[1])=="--night-village");
+        bool town=night || (argc==2 && std::string_view(argv[1])=="--modular-village");
         bool modular=moduleCheck || town || (argc==2 && std::string_view(argv[1])=="--modular-cabin");
         auto shader = (dir / (modular ? "modules.comp.spv" : yard ? "yard.comp.spv" : surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
         auto prefix=(dir/(modular?"modules":yard?"yard":"surface")).string();
@@ -3467,7 +3503,7 @@ int play(Style style, int argc, char **argv) {
             try {
                 backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words,(modular||surfaces)?prefix.c_str():nullptr,yard?Yard::tailWords:0,modular);
             } catch (const std::exception &e) {
-                if (moduleCheck || renderBench || assetCheck || compare || yardCheck || (requested && std::string_view(requested)=="gpu"))
+                if (lightCheck || moduleCheck || renderBench || assetCheck || compare || yardCheck || (requested && std::string_view(requested)=="gpu"))
                     throw;
                 std::cerr << "Vulkan presentation unavailable: " << e.what() << ". Using DIB." << std::endl;
             }
@@ -3511,6 +3547,15 @@ int play(Style style, int argc, char **argv) {
             g.player = Walker{{-5.8, 1.57, -6.6}, 1.04, .025};
         }
         if(modular) g.player=Walker{{4.77,1.57,-7.33},-.51,.084};
+        if(night) {
+            g.visibility=preview::Visibility::region8;
+            g.weather(Action::daylight);
+            g.player={{-5.5,1.57,-6.2},.91,.058};
+        }
+        if(lightCheck) {
+            benchmarkLights(g,display,renderer,dir);
+            return 0;
+        }
         if(moduleCheck) {
             benchmarkModules(g,display,renderer,dir);
             return 0;

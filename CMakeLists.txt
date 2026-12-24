@@ -9,16 +9,20 @@ endif()
 if(NOT MSVC)
     add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
-add_library(spatial src/spatial.cpp src/surfaces.cpp src/partition.cpp src/domains.cpp src/changes.cpp src/save_file.cpp)
+add_library(spatial src/regions.cpp src/spatial.cpp src/surfaces.cpp src/partition.cpp src/domains.cpp src/changes.cpp src/save_file.cpp)
 target_include_directories(spatial PUBLIC src)
 add_library(spatial_environment src/environment.cpp src/aerosol.cpp src/pressure.cpp src/thermal.cpp src/water.cpp src/heat_network.cpp src/transfer.cpp src/radiation.cpp src/checkpoint.cpp)
 target_link_libraries(spatial_environment PUBLIC spatial)
+add_library(spatial_lighting src/lighting.cpp)
+target_link_libraries(spatial_lighting PUBLIC spatial)
+add_executable(torch_bench EXCLUDE_FROM_ALL benchmarks/torches.cpp)
+target_link_libraries(torch_bench PRIVATE spatial_lighting)
 option(SPATIAL_CLEARING "Build the woodland reference scenario" ON)
 if(SPATIAL_CLEARING)
     add_library(clearing games/clearing/clearing.cpp games/clearing/scene.cpp games/clearing/ridge.cpp games/clearing/heat_lab.cpp games/clearing/workshop.cpp games/clearing/hearth.cpp games/clearing/cabin_save.cpp games/clearing/timber.cpp games/clearing/village.cpp)
     target_sources(clearing PRIVATE games/clearing/water_kit.cpp games/clearing/inspection.cpp games/clearing/meshing.cpp games/clearing/yard.cpp games/clearing/carpentry.cpp)
     target_include_directories(clearing PUBLIC games/clearing)
-    target_link_libraries(clearing PUBLIC spatial_environment)
+    target_link_libraries(clearing PUBLIC spatial_environment spatial_lighting)
     add_executable(village_bench benchmarks/village.cpp)
     target_link_libraries(village_bench PRIVATE clearing)
     if(WIN32)
@@ -29,6 +33,12 @@ endif()
 include(CTest)
 add_executable(wall_bench EXCLUDE_FROM_ALL benchmarks/wall.cpp)
 if(BUILD_TESTING)
+    add_executable(region_tests tests/regions.cpp)
+    target_link_libraries(region_tests PRIVATE spatial_lighting)
+    add_test(NAME regions COMMAND region_tests)
+    add_executable(lighting_tests tests/lighting.cpp)
+    target_link_libraries(lighting_tests PRIVATE spatial_lighting)
+    add_test(NAME lighting COMMAND lighting_tests)
     add_executable(population_tests tests/population.cpp)
     target_link_libraries(population_tests PRIVATE spatial_environment)
     add_test(NAME population COMMAND population_tests)
@@ -112,7 +122,7 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
         set(output "${CMAKE_CURRENT_BINARY_DIR}/modules.${stage}.spv")
         add_custom_command(OUTPUT "${output}"
             COMMAND "${GLSL_VALIDATOR}" -V -DMODULES=1 "${CMAKE_CURRENT_SOURCE_DIR}/${input}" -o "${output}"
-            DEPENDS "${input}" games/clearing/pixel.glsl games/clearing/modules.glsl VERBATIM)
+            DEPENDS "${input}" games/clearing/pixel.glsl games/clearing/modules.glsl games/clearing/lights.glsl VERBATIM)
         list(APPEND raster "${output}")
     endforeach()
     add_custom_command(OUTPUT "${inspection}"
@@ -160,6 +170,10 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
     add_custom_target(asset_check
         COMMAND "${CMAKE_COMMAND}" "-Dbin=$<TARGET_FILE_DIR:microvoxel>"
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/asset_check.cmake"
+        DEPENDS microvoxel traditional_3d USES_TERMINAL VERBATIM)
+    add_custom_target(light_check
+        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:microvoxel>" --light-check
+        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:traditional_3d>" --light-check
         DEPENDS microvoxel traditional_3d USES_TERMINAL VERBATIM)
     add_custom_target(module_check
         COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:microvoxel>" --module-check

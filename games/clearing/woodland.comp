@@ -2,6 +2,7 @@
 layout(local_size_x=8,local_size_y=8) in;
 #ifdef MODULES
 layout(binding=5,rgba32ui) readonly uniform uimage2D visibility;
+struct PointLight { vec3 centre; float radius; vec3 rgb; uint id; };
 #endif
 struct Node {
     vec3 lo; uint end;
@@ -15,8 +16,12 @@ struct Node {
 layout(std430,binding=1) readonly buffer Index {Node nodes[];};
 struct Cloud {vec3 centre; float radius; float peak,phase,age,shade;};
 struct WindTrail {vec3 centre; float width; vec3 normal; float height; float speed,phase; vec2 pad;};
+#ifdef MODULES
+layout(std430,binding=2) readonly buffer AirData {vec4 basis; WindTrail streams[16]; Cloud clouds[1024];
+#else
 layout(std430,binding=2) readonly buffer AirData {vec4 basis; WindTrail streams[16]; Cloud clouds[];};
 layout(push_constant) uniform Params {
+#endif
     vec3 eye; float time;
     vec3 forward; float daylight;
     float lowerExtinction, wind, rain; uint cloudCount;
@@ -112,6 +117,12 @@ layout(std430,binding=3) readonly buffer Construction {
     vec4 pane;  // g/m², sash displacement, runoff g/s, range active
     vec4 cups[4]; // inside floor + liquid level, rim + mass for each vessel
     vec4 tankLo, tankHi, jet; // cavity + level, rim + kg/s, outlet + impact height
+#ifdef MODULES
+    ivec4 lightLayout;
+    uvec4 lightInfo;
+    PointLight sources[40];
+    uint listing[];
+#endif
 };
 bool crosses(vec3 o,vec3 inv,vec3 a,vec3 b,float limit){
     vec3 lo=(a-o)*inv,hi=(b-o)*inv;
@@ -163,6 +174,9 @@ Hit trace(vec3 o,vec3 d,float farT,bool shadow,bool aerosol){
     return u;
 }
 Hit trace(vec3 o,vec3 d,float farT,bool shadow){return trace(o,d,farT,shadow,false);}
+#ifdef MODULES
+#include "lights.glsl"
+#endif
 float light(vec3 p,vec3 normal,vec3 source){
     vec3 v=source-p;
     float dist=length(v);
@@ -239,6 +253,14 @@ vec3 outsideSmoke(vec3 colour,vec3 d,float nearT,float farT,vec3 sun){
         float light=clamp(.57+dot(v,sun)*.29+.52*(eddy-.5)-.19*puff.shade,0.,1.);
         vec3 ambient=mix(vec3(.12,.145,.19),vec3(.28,.285,.30),daylight);
         vec3 tint=ambient+light*mix(vec3(.13,.15,.17),vec3(.49,.49,.46),daylight);
+#ifdef MODULES
+        if(highlight>=6u){
+            vec4 unusedFire;
+            vec3 unusedGlow;
+            vec3 local=localLighting(samplePoint,vec3(0),true,false,unusedFire,unusedGlow);
+            tint+=.61*local/(1.+.45*local);
+        }else
+#endif
         if(lit>.5)tint+=vec3(.48,.21,.07)*exp(-1.9*length(samplePoint-lamp));
         scatter+=opacity*tint;
         depth+=opacity;
@@ -662,14 +684,41 @@ void main(){
         outputPixel(pixel,heatLab(px));
         return;
     }
+#ifdef MODULES
+    // Signed pixel-centre offsets are exact integers. Use one fixed scale
+    // for the native 1920 x 1080 target, avoiding viewport-dependent divides.
+    precise vec2 uv=vec2(ivec2(xy)*2+1-ivec2(viewport))*(288./(1080.*475.));
+    // Fix the order of the projection arithmetic, including dot products.
+    // A few ulps can change the grain at a discrete texture boundary.
+    vec3 right=normalize(cross(vec3(0,1,0),forward));
+    vec3 up=cross(forward,right);
+    precise vec3 ray=forward+right*uv.x-up*uv.y;
+    // The basis is orthonormal. The ray length is independent of the
+    // observer and remains identical when the basis is constant-folded.
+    precise vec3 d=ray*inversesqrt(1.+uv.x*uv.x+uv.y*uv.y);
+#else
     vec2 uv=(px-vec2(512,288))/475.;
     vec3 right=normalize(cross(vec3(0,1,0),forward));
     vec3 d=normalize(forward+right*uv.x-cross(forward,right)*uv.y);
+#endif
     vec3 sun=normalize(vec3(.72,.81,-.52));
     vec3 haze=mix(vec3(.115,.184,.30),vec3(.99,.852,.63),daylight);
     vec3 sky=mix(haze,mix(vec3(.023,.038,.10),vec3(.32,.64,.89),daylight),smoothstep(0.,.57,d.y));
     float facing=max(dot(sun,d),0.);
     sky+=vec3(1,.82,.51)*(pow(facing,48.)*.4+smoothstep(.998,.999,facing))*daylight;
+#ifdef MODULES
+    if(highlight>=6u && daylight<.5){
+        // Sky directions stay fixed as the observer turns or changes lots.
+        vec3 cell=d*182.;
+        vec3 star=floor(cell)+.5;
+        float magnitude=hash(star);
+        float sparkle=1.-smoothstep(.02,.29,length(cell-star));
+        sky+=vec3(.71,.83,1.)*sparkle*smoothstep(.94,1.,magnitude)*smoothstep(.08,.38,d.y);
+        vec3 moon=normalize(vec3(-.46,.44,.81));
+        float angle=length(d-moon);
+        sky+=vec3(.56,.70,.93)*(.21*exp(-8.*angle)+1.-smoothstep(.035,.038,angle));
+    }
+#endif
     sky=mix(sky,vec3(.38,.48,.56),rain*.65);
     float horizon=85.;
 #ifdef MODULES
@@ -692,6 +741,11 @@ void main(){
         }
     }
 #endif
+    vec4 nearbyFire=vec4(fire,burn);
+    vec3 glowHalo=vec3(0);
+#ifdef MODULES
+    if(highlight>=6u)nearbyFire.w=0.;
+#endif
     float glassT=paneDistance;
     vec3 result=sky;
     if(h.color!=0u){
@@ -701,6 +755,9 @@ void main(){
         vec3 base=rgb(h.color);
         vec3 surface=h.upper?localPoint(p):p;
         vec3 face=h.upper?localVector(n):n;
+#ifdef MODULES
+        precise
+#endif
         vec3 texel=surface-face*.00005;
         float grain=hash(floor(texel*23.));
         if(mat==18u || mat==19u){
@@ -804,9 +861,30 @@ void main(){
         if(direct>0.&&trace(q,sun,35.,true).color!=0u)direct=0.;
         vec3 ambient=mix(vec3(.22,.30,.46),vec3(.65,.75,.90),daylight)*(.73+n.y*.16);
         if(room(q)||(basis.z>0. && room(localPoint(q))))ambient*=.55;
+#ifdef MODULES
+        if(highlight>=6u && daylight<.5){
+            vec3 moon=normalize(vec3(-.46,.44,.81));
+            float scale=max(0.,dot(n,moon));
+            if(scale>0. && trace(q,moon,35.,true).color==0u)
+                ambient+=vec3(.081,.127,.24)*scale*(1.-.8*rain);
+        }
+#endif
         vec3 lighting=ambient+vec3(1.13,.94,.60)*direct*daylight*(1.-rain*.8);
-        if(lit>.5)lighting+=vec3(1,.56,.22)*light(q,n,lamp)*1.12;
-        if(burn>0.)lighting+=vec3(1,.44,.14)*light(q,n,fire)*burn*(4.+.43*sin(time*17.));
+#ifdef MODULES
+        if(highlight>=6u){
+            // Sparse diagnostics across the image, counting only surface work.
+            bool probe=all(equal(xy%16u,uvec2(8)));
+            vec3 directRGB=localLighting(q,n,false,probe,nearbyFire,glowHalo);
+            // Expose dim pools at night and roll off the brightest highlights.
+            float peak=top(directRGB);
+            float exposure=1.+3.8*(1.-daylight)/(1.+6.*peak);
+            lighting+=directRGB*exposure/(1.+.16*peak);
+        }else
+#endif
+        {
+            if(lit>.5)lighting+=vec3(1,.56,.22)*light(q,n,lamp)*1.12;
+            if(burn>0.)lighting+=vec3(1,.44,.14)*light(q,n,fire)*burn*(4.+.43*sin(time*17.));
+        }
         result=base*lighting;
         if(mat==18u || mat==19u){
             result+=base*(mat==19u?.37:.085);
@@ -856,15 +934,21 @@ void main(){
         float fog=1.-exp(-max(0.,h.t-5.)*density);
         result=mix(result,haze,fog);
     }
+#ifdef MODULES
+    if(highlight>=6u)result+=glowHalo;
+    else
+#endif
     if(lit>.5){
         vec3 v=lamp-eye;
         float t=dot(d,v);
         if(t>0.&&t<h.t+.23)result+=vec3(.74,.39,.09)*exp(-length(v-t*d)*5.);
     }
-    if(burn>0.){
+    if(nearbyFire.w>0.){
         // The same heat fraction sets the flame envelope and hearth light.
-        float t=(3.96-eye.z)/d.z;
-        vec3 p=eye+t*d;
+        float burn=nearbyFire.w;
+        vec3 shift=nearbyFire.xyz-vec3(0.,.86,3.79);
+        float t=(3.96+shift.z-eye.z)/d.z;
+        vec3 p=eye+t*d-shift;
         if(t>0.&&t<h.t&&p.y>.33&&p.y<1.25&&abs(p.x)<.53){
             float y=(p.y-.33)/((.12+.88*burn)*(highlight==8u?.73:1.));
             float x=p.x/(.52+.48*burn);

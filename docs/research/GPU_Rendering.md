@@ -47,7 +47,9 @@ Native stays the default in this study. At twelve pairs the extra tree improved 
 
 R5 tests one level of frustum culling. The camera sees the closest surface from the indexed kit or the existing world query. Coarse geometry still supplies secondary shadows and aerosol obstruction. Overlap, tiny gaps and visual proxies make a sum of occupied part counts unsuitable for material inventory. Future work should compare clustered selection and occlusion, abrupt versus stable detail transitions, many unique sources, independent cuts and explicit missing-detail behaviour. Keep the original scenes and the editable yard as controls.
 
-Next investigate dynamic lighting and atmosphere (R6). Start with many live lanterns and fires affecting nearby surfaces across plot boundaries, including sources outside the camera. Extend the detailed village (R7) toward editable construction and physical material ownership. Keep a conventional mesh control throughout.
+[R5b and R6](../../benchmarks/results/README.md#regional-visibility-and-lighting) separate exact field condensation, group rejection and local direct lighting. A region can retain all child detail while a camera skips it. A material channel can discard redundant children while a temperature channel retains its own partition. The rectangular field, render groups and projected light lists are independent experiments. No fixed subdivision scheme is required.
+
+The night scene demonstrates spill across plot boundaries with coarse opaque blockers. Compare partial shadow coverage, continuous transitions between detail levels, selective updates for moving sources and atmospheric transmission before extending these results. A useful R7 test would remove and replace one physical wall section, checking how material ownership, airflow, rain, shadows and the visible opening change together. Keep the conventional mesh control.
 
 ## Exact local boundaries
 

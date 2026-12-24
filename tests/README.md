@@ -1,5 +1,20 @@
 # Acceptance tests
 
+## Regional fields and visibility
+
+[Region tests](regions.cpp) cover two independent services.
+
+- Paint a single corner of a solid 16 m cube at 8/1024 m pitch. Demand exactly 8,589,934,592 occupied positions before the cut, one fewer after it and a return from four leaves to one after repair. An independent thermal slab at 1/1024 m pitch must leave the original material untouched. Check mixed solids, opaque rule and unavailable tokens, invalid edits, retained snapshots and 150 overlapping edits against a small dense array. [Carpentry](carpentry.cpp) compares a reconstructed flue course against its source cells.
+- Query groups with 8, 16, 32 and 64 m base sizes. Check an object spanning a boundary from outside its home bucket, whole-root rejection, duplicate IDs and exact candidate lists against direct light distribution.
+
+Run `cmake --build build --target module_check` on Windows for R5b. This extends the [original control](#modular-village) to eight paths. Sample a paused camera every 16 frames during 320 warm-up frames. For each pose, require the first path to repeat exactly after the others. Compare all four regional images and both flat cullers pixel for pixel to Full. Only GPU + LOD intentionally changes detail. The window title identifies each pass. Report group and part tests, retained index payload, first construction time and CPU selection plus draw recording separately. Compare the lane, whole village and rejected view before drawing conclusions about group size.
+
+## Direct lighting
+
+[Headless tests](lighting.cpp) exercise source ordering, attenuation, blocked paths, candidate selection and invalid inputs. Run `build\torch_bench.exe` for the [CPU stress test](../benchmarks/torches.cpp). Compare exact RGB, ray and contribution counts at 64 receivers across a wall with a doorway. Alternate the order of exhaustive and cached queries over five batches. Measure generation and index construction separately. Include 3 m spacing at full and tenth activity, then cluster weak sources together. The stress test distributes sources directly to tiles. Payload omits scratch storage, capacity overhead and allocator costs.
+
+Run `cmake --build build --target light_check` for R6. Both clients advance 180 ticks and pause. At fixed 16 m regional visibility, alternate Tiles and All across nine views, allowing five warm-up frames and timing 20 direct frames per method. Check the full capture outside timing, unchanged encoded state, zero repeated source writes and identical sampled shadow and contribution counts. Compare mean red code in the central 64 × 64 pixels with the door open, shut and fire out, then with a lamp behind the observer before and after crossing into the next plot. This tests relative spill and obstruction. The patch value is display-encoded and has no photometric calibration. See [measurements](../benchmarks/results/README.md#regional-visibility-and-lighting).
+
 ## Modular village
 
 The [carpentry test](carpentry.cpp) runs without Vulkan. It checks retained stock against exposed quad centre samples, floor volume and inclusive edges, the vertical chimney passage, transformed bounds of both tiers, conservative edge contact, sliding door and lamp isolation, optional canopy placement, remote proxy tagging and the village record in both games.

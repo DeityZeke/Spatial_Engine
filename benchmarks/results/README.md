@@ -1,5 +1,13 @@
 # Experimental results
 
+## Regional visibility and lighting
+
+2026-12-24 · Windows, RTX 4070 Ti SUPER, 1920 × 1080 FIFO. [Protocol](../../tests/README.md#regional-fields-and-visibility). These are short local runs with other desktop activity. Compare work counts first. GPU timestamps include raster work. Separate comparison captures are outside timed frames.
+
+- R5b [grid](2026-12-24-r5b-grid.csv) and [mesh](2026-12-24-r5b-mesh.csv) each have 56 rows. In the lane, 8/16/32/64 m groups tested 345/481/648/1,225 parts against 2,301 flat tests, drawing the same 330. Looking away rejected the root. The overview tested every part plus the groups. Region payload includes a retained index until replaced. Build time sums rebuilds over the pass. Publication metrics repeat for each pose. All full-detail paths matched exactly. GPU + LOD changed 229,926 overview pixels in each client.
+- R6 [grid](2026-12-24-r6-grid.csv) and [mesh](2026-12-24-r6-mesh.csv) each have 18 rows. Tiles reduced sampled overview visits from 321,600 to 19,072 with identical final pixels and shadow counts. Grid median GPU time fell from 7.58 to 7.22 ms there. The mesh street view ran slower with tiles. Sampled visits count surface list entries, including inactive entries in All. Each method forces one upload. First preparation may include a changed field. With the lamp off, opening the door raised mean path red from 30.12 to 47.71 in both games.
+- [Torch field](2026-12-24-r6-torches.csv) uses the headless CPU implementation. For one million active sources, generation took 7.16 ms and indexing 74.63 ms with 124,524,068 payload bytes. A cached 64-probe batch took 0.0121 ms median versus 87.37 ms exhaustive. Visits fell from 64 million to 2,704 with 1,024 shadow tests and 906 contributions. In the 50,000-source cluster both methods visited 3.2 million records and tiles were slower. All 19 cases had zero RGB error. This excludes simulation, graphics and incremental updates.
+
 ## Modular village
 
 2026-12-24 · [Grid](2026-12-24-r5-grid.csv) and [mesh](2026-12-24-r5-mesh.csv) compare four [R5 drawing modes](../../tests/README.md#modular-village) across seven poses. Each view publishes once. The placement bytes and publication time repeat across its four rows. Order starts at zero. Raster time is included in the GPU interval. Frame readback counts exclude the separate image comparison. The mapped selection counters still return to the host.

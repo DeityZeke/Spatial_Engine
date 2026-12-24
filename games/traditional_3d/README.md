@@ -1,6 +1,6 @@
 # Traditional 3D game
 
-[Modular cabin](ModularCabin.cmd) · [Modular village](ModularVillage.cmd) · [Controls and rendering comparison](../clearing/README.md#modular-cabin-and-village)
+[Night village](NightVillage.cmd) · [Modular cabin](ModularCabin.cmd) · [Modular village](ModularVillage.cmd) · [Controls and rendering comparison](../clearing/README.md#modular-cabin-and-village)
 
 [Open the asset study](Assets.cmd) · [Views and controls](../clearing/README.md#asset-inspection). This separate view uses the same native voxel tracer as Microvoxel. The ordinary triangle cabin remains available below.
 

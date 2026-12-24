@@ -1,4 +1,5 @@
 #include "carpentry.hpp"
+#include "condensed.hpp"
 #include "village_view.hpp"
 #include <stdexcept>
 
@@ -37,6 +38,18 @@ int main() {
     auto &flue=kit.library.at("flue-course");
     for(int y=0;y<74;++y)
         require(!flue.cell(54,y,48) && flue.cell(12,y,48),"Chimney must be open through every layer");
+    // Reconstruct an actual course at 8 minimum ticks per voxel, including
+    // its void and overlapping paint operations, via the independent field.
+    using Stock=spatial::Condensed<unsigned>;
+    Stock stock(spatial::alignedBox({flue.bounds.lo*(1./128),flue.bounds.hi*(1./128)}),8);
+    for(auto &stamp:flue.stock) {
+        spatial::GridBox b{};
+        for(int a=0;a<3;++a) { b.lo[a]=8*stamp.lo[a];b.hi[a]=8*stamp.hi[a]; }
+        stock=stock.painted(b,stamp.material?Stock::Value::solid(stamp.material):Stock::Value{});
+    }
+    require(stock.summary().occupied==flue.occupied,"Independent flue stock volume");
+    for(int y=0;y<74;++y) for(int z=-2;z<100;++z) for(int x=-1;x<109;++x)
+        require(stock.at({x*8,y*8,z*8}).payload.value_or(0)==flue.cell(x,y,z),"Flue cell mismatch");
     auto &deck=kit.library.at("deck");
     require(deck.occupied==128*128*9+4*31*128 && !deck.cell(128,0,0),"Floor stock mismatch");
 
