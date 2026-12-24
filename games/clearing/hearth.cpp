@@ -259,7 +259,7 @@ double Hearth::waterOffer(double dt) const {
     return conductance * dt * delta;
 }
 ContactStep Hearth::step(double intensity, double dt, const LayeredAir &air, double boundary, double &highJ,
-                         bool fixed, double airSpeed) {
+                         bool fixed, double airSpeed, double vapourDensity) {
     std::array<double, 4> ambient, coupling;
     double upper = 0;
     for (int j = 0; j < 4; j++) {
@@ -285,8 +285,10 @@ ContactStep Hearth::step(double intensity, double dt, const LayeredAir &air, dou
     if (pool.kg > 0) {
         require(airSpeed >= 0 && std::isfinite(airSpeed) && dt > 0);
         double t = pool.degrees(), delta = temperature(plate) - t;
-        // Dry-air experimental surface flux in kg/(m² s). No humidity feedback yet.
+        // Scale only sub-boiling evaporation by the local vapour deficit.
+        require(vapourDensity >= 0 && std::isfinite(vapourDensity));
         double flux = .00012 * std::exp(.045 * (t - 20)) * (1 + std::sqrt(airSpeed));
+        flux *= std::max(0., 1 - vapourDensity / Moisture::saturation(std::min(t, WaterPool::boilingC)));
         transfer = next.exchange(waterOffer(dt), flux * wetArea * dt);
         if (transfer.acceptedJ != 0) {
             double g = transfer.acceptedJ / (dt * delta);
@@ -297,7 +299,7 @@ ContactStep Hearth::step(double intensity, double dt, const LayeredAir &air, dou
     auto result = advanceContacts(pieces, watts, dt, 0, 0, ambient, coupling,
                                   secondary ? &skin->exchange : nullptr, resistance());
     // The water is internal to this assembly. Only the remaining bath exchange
-    // belongs to room air and walls. Vapour crosses the separate export boundary.
+    // belongs to room air and walls. The atmosphere receives the vapour separately.
     result.exported -= transfer.acceptedJ;
     pool = next;
     boiled = transfer.boiledKg / dt;

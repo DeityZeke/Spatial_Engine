@@ -8,7 +8,7 @@
 
 ## Build and play
 
-Open the [cast-iron range](games/clearing/README.md#cast-iron-range) in [Microvoxel](games/microvoxel/Range.cmd) or [Traditional 3D](games/traditional_3d/Range.cmd). Drag the brass slider to change the draft. Click a plate to move the skillet. Press **W** in the range view to [boil water](games/clearing/README.md#boil-water). Both games now use [calibrated oxygen consumption](tests/README.md#calibrated-combustion).
+Open the [cast-iron range](games/clearing/README.md#cast-iron-range) in [Microvoxel](games/microvoxel/Range.cmd) or [Traditional 3D](games/traditional_3d/Range.cmd). Drag the brass slider to change the draft. Click a plate to move the skillet. Press **W** in the range view to [boil water](games/clearing/README.md#boil-water). Press **Tab** to [watch condensation](games/clearing/README.md#fog-the-window). Both games now use [calibrated oxygen consumption](tests/README.md#calibrated-combustion).
 
 Try the [Forge](games/clearing/README.md#forge) in [Microvoxel](games/microvoxel/Forge.cmd) or [Traditional 3D](games/traditional_3d/Forge.cmd). The fire is out but the iron still glows. Press **3 → 2**, then **P**, to melt the wax using stored heat. Hold **X** to speed up time.
 

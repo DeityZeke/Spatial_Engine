@@ -2,6 +2,19 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-23 · Humidity, condensation and hot pours
+
+- [Try the wet pane](../games/clearing/README.md#fog-the-window) in either Range.cmd. Press 2, W once, U five times, N for night, Tab for glass. Hold X around 29 seconds, then press ] twice and O. Brackets operate the slider in range view and the sash in glass view. Film follows the actual pane. Hide readings with H. The [pan observation](Emergent_Play.md#watching-the-pan-heat) is separate from test evidence.
+- The range credits each new pan emission once to [Moisture](../src/water.hpp). No double-counting cumulative pan exports. One mixed mass and energy inventory uses measured ventilation. Saturation and the glass temperature control deposition and re-evaporation. The pane stores both dry and film heat. Net exterior mass and energy are signed. HOT8 persists these fields for the range alone. HOT7 migration leaves old emissions outside. Approximate coefficients, single pane, no runoff, freezing or resolved moisture transport.
+- [Tests, controls and timings](../tests/README.md#window-condensation). Drying the glass by ventilation can raise RH while airborne mass falls because the air cools. Standalone 9/9, CPU 10/10, Vulkan 10/10 and both tours passed. Played both Windows ranges, loaded wet saves, inspected condensation, half-open glass and clearing, and tried pouring after dry-out. Profile CSV columns distinguish pan emissions from current airborne water.
+- Nathan wanted less sharp frying and more “pshhh”. Rebalanced the hot-contact effect toward two softly varying bands, with quieter scattered impacts. Kept boiling events independent. Reviewed isolated generated PCM. Local build/water-sounds.wav has silent warm-up, bubbles at 3 s and a hot pour at 7 s. Physical speaker response remains unverified.
+- Possible next experiment is to let accumulated film run down the glass and collect in a movable container. Keep visual drops separate from the authoritative mass budget. Preserve the existing ideal-contact comparison and earlier dry baselines.
+
+## 2026-12-23 · Earlier water audio
+
+- Nathan liked the bubble sound in bac4cfe. Preserve its tone, timing and event generator. The steady noise above 60 °C sounded like static. Removed that layer. Gentle warming is quiet and bulk boiling retains bubbles.
+- [Water audio checks](../tests/README.md#range-sound) cover independent bubble timing and the transient sizzle of cold liquid meeting hot iron. Try W in the range after boiling dry. Short, irregular bursts taper with the iron–water temperature difference. The thresholds are for presentation only. Grease and exterior droplets remain unmodelled.
+
 ## 2026-12-23 · Open water on the range
 
 - In either [Range.cmd](../games/clearing/README.md#boil-water), press 2, W and U five times (only U repeats). Hold X for approximately 18 real seconds to boil, 32 total to dry. F extinguishes, I compares ideal and resistive contact. H hides the readings. W in this view pours one of four 250 g measures from a separate jug. The water moves with the skillet. F5/F9 preserve the jug, water, export totals and transfer rates in RNG2 inside HOT7. RNG1 resumes dry with ideal joints.

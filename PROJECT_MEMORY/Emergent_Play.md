@@ -2,6 +2,12 @@
 
 Keep observations from ordinary play here, separate from milestones and acceptance criteria. Record what the player tried, what surprised them and what would be interesting to try again. Leave room for the behaviour to change as the simulation improves.
 
+## Watching the pan heat
+
+**Relayed in Nathan's shared review of bac4cfe, 2026-12-23.** Nathan noticed the bottom of the skillet glowing while other parts stayed dark. The review recorded his reaction as “this game is awesome”. The pleasure came from experimenting with the range and noticing where the heat seemed to go.
+
+The base really does emit according to its temperature. The sides and grip were decorative and had no independent thermal state. That distinction matters when revisiting the observation. Try moving the pan between plates and adding cold water. Once the sides and handle have thermal owners, look for a delay as heat travels into them and compare which surfaces cool first.
+
 ## Copper between stones
 
 **Reported by Nathan, 2026-12-23, after 6792aca.** A heated stone brought the copper plate up to temperature. Sandwiching the plate between two cold stones kept it cool for a while. Adding a cool stone above copper already warming on a hot stone seemed to accelerate warming briefly, then slow it. A single stone on the centre pad passed 50 °C.

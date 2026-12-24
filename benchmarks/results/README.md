@@ -1,5 +1,7 @@
 # Experimental results
 
+The [grid](2026-12-23-moisture-grid.csv) and [mesh](2026-12-23-moisture-mesh.csv) traces cover [ventilating a wet cabin](../../tests/README.md#window-condensation). The final six columns record current room vapour, fractional relative humidity, glass temperature, film mass and signed net external moisture mass and energy (positive outward). The older `vapour_kg` and `vapour_J` fields still count cumulative pan emissions. Only the new `room_vapour_kg` field is airborne inventory.
+
 The [grid](2026-12-23-water-grid.csv) and [mesh](2026-12-23-water-mesh.csv) traces cover [residual boiling and a cold pour](../../tests/README.md#open-water). The last seven columns are liquid mass, liquid temperature (zero placeholder when empty), cumulative vapour mass and energy, last-step boiling and total vapour rates, and iron interface resistance. Boiling contributes to total vapour. Rates describe the most recent simulation step, including while paused.
 
 The [grid](2026-12-23-range-grid.csv) and [mesh](2026-12-23-range-mesh.csv) range traces cover [draft changes and pan movement](../../tests/README.md#live-range-measurements) after restart. The final eight columns give lower-layer oxygen fraction, equivalent oxygen consumption rate, fire fraction, outward flue flow, measured firebox area, pan temperature, net contact power into the pan and net radiation into the lining. Iron temperature here is the centre plate. Rates are instantaneous. Energy columns sum steps within the frame.

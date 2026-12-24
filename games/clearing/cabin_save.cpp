@@ -5,7 +5,7 @@ namespace clearing {
 namespace {
 using records::valid;
 constexpr unsigned legacy = 0x02544f48, timber = 0x03544f48, area = 0x04544f48, directOnly = 0x05544f48,
-                   mutual = 0x06544f48, magic = 0x07544f48; // HOT 2–7
+                   mutual = 0x06544f48, rangeVersion = 0x07544f48, wet = 0x08544f48;
 } // namespace
 save::Bytes World::saveCabin() const {
     valid(stove.has_value());
@@ -30,6 +30,12 @@ save::Bytes World::saveCabin() const {
     valid(shutter >= 0 && shutter <= 8);
     w.put(shutter);
     w.put(legacyOxygen);
+    if (range()) {
+        moisture.validate();
+        for (double value : {moisture.vapourKg, moisture.vapourJ, moisture.filmKg, moisture.surfaceJ,
+                             moisture.netOutKg, moisture.netOutJ})
+            w.real(value);
+    }
     w.real(water);
     w.real(spilled);
     w.put(unsigned(contact.links));
@@ -50,7 +56,7 @@ save::Bytes World::saveCabin() const {
     a.plumes.writeStationary(w);
     valid(w.data.size() <= save::maxBytes - 8);
     records::Writer file;
-    file.put(magic);
+    file.put(range() ? wet : rangeVersion);
     file.put(records::checksum(w.data));
     file.data.insert(file.data.end(), w.data.begin(), w.data.end());
     return std::move(file.data);
@@ -59,8 +65,9 @@ save::Bytes World::saveCabin() const {
 World World::loadCabin(records::View bytes, Vec eye, Style style) {
     records::Reader r{bytes};
     auto version = r.get();
-    valid(bytes.size() <= save::maxBytes && (version == magic || version == mutual || version == directOnly || version == area ||
-                                             version == timber || version == legacy));
+    valid(bytes.size() <= save::maxBytes &&
+          (version == wet || version == rangeVersion || version == mutual || version == directOnly ||
+           version == area || version == timber || version == legacy));
     auto hash = r.get();
     valid(hash == records::checksum(r.rest));
     World next;
@@ -90,11 +97,23 @@ World World::loadCabin(records::View bytes, Vec eye, Style style) {
     valid(secondary <= 1);
     next.stove->secondary = secondary != 0;
     double radiated = version >= mutual ? r.real() : 0;
-    if (version >= magic) {
+    if (version >= rangeVersion) {
         auto opening = r.get(), accelerated = r.get();
         valid(opening <= 8 && accelerated <= 1);
         next.shutter = int(opening);
         next.legacyOxygen = accelerated != 0;
+    }
+    auto &m = next.moisture;
+    if (version == wet) {
+        valid(next.range());
+        double expected = m.vapourKg + next.stove->water().exportedKg;
+        m = {r.real(), r.real(), r.real(), r.real(), r.real(), r.real()};
+        m.validate();
+        valid(next.glassC() <= 100 && std::abs(m.vapourKg + m.filmKg + m.netOutKg - expected) < 1e-8);
+    } else if (next.range()) {
+        // Historical pan emissions already left the simulation.
+        m.netOutKg = next.stove->water().exportedKg;
+        m.netOutJ = next.stove->water().exportedJ;
     }
     valid(radiated >= 0);
     next.water = r.real();

@@ -77,6 +77,8 @@ struct Game {
     Walker closeup{{0, 1.02, 2.81}, 0, -.66};
     Walker forgeView{{0, .90625, 2.98}, 0, -.68};
     Walker rangeView{{0, .953125, 2.32}, 0, -.41};
+    Walker glassView{{1.42, 1.53, 2.45}, 1.57079632679, 0};
+    bool inspectingGlass{};
     bool sliding{};
     bool muted{}, windMuted{};
     void shutter(int value) {
@@ -149,7 +151,7 @@ struct Game {
     // Four constant local extents and eight (origin, prototype + tint) records.
     // Additional pairs of vec4 store timber bounds and color. Zero clears a slot.
     static constexpr unsigned opticalOffset = 48 + 8 * (Timber::count + 2);
-    static_assert(opticalOffset + 24 == preview::constructionFloats);
+    static_assert(opticalOffset + 28 == preview::constructionFloats);
     std::array<float, preview::constructionFloats> placements{};
     void optics(Vulkan &renderer, const Draft &draft) {
         auto next = placements;
@@ -165,13 +167,17 @@ struct Game {
                     changed.push_back(j + k);
         }
         auto &stove = *world.stove;
-        std::array<float, 8> water{};
+        std::array<float, 12> water{};
         if (stove.range() && stove.water().kg > 0) {
             auto p = stove.waterSurface();
             auto velocity = world.windAt(p, draft, nullptr).velocity;
             water = {float(p.x), float(p.y), float(p.z), float(stove.water().degrees()),
                      float(velocity.x), float(velocity.z), float(stove.boilingRate() * 1000),
                      float(stove.vapourRate() * 1000)};
+        }
+        if (stove.range()) {
+            water[8] = float(1000 * world.moisture.filmKg / World::glassArea);
+            water[9] = world.sash == Sash::sliding ? float(.43 * world.windowSteps) : 0.f;
         }
         for (unsigned k = 0; k < water.size(); ++k) {
             unsigned j = opticalOffset + 16 + k;
@@ -334,6 +340,8 @@ struct Game {
     double fixedMs{}, partMs{};
     void overlook() { observer = Walker{{7.4, 5.15, -8.25}, -1.045, -.075}; }
     Walker &camera() {
+        if (!lab && !ridge && tending && world.range() && inspectingGlass)
+            return glassView;
         return lab       ? lab->orbit
                : ridge   ? observer
                : tending ? (world.range() ? rangeView : world.stove->forge() ? forgeView : closeup)
@@ -442,6 +450,7 @@ struct Game {
             }
             if (k == 'M') {
                 tending = !tending;
+                inspectingGlass = false;
                 building = false;
                 lifting = -1;
                 show = true;
@@ -450,6 +459,15 @@ struct Game {
             }
             if (tending) {
                 if (world.range()) {
+                    if (k == VK_TAB) {
+                        inspectingGlass = !inspectingGlass;
+                        sliding = false;
+                        return;
+                    }
+                    if (k == 'N') {
+                        world.apply(Action::daylight);
+                        return;
+                    }
                     if (k == 'W') {
                         notice = world.stove->pour() ? "Added 250 g of water" : "Jug empty";
                         until = GetTickCount64() + 1300;
@@ -459,11 +477,17 @@ struct Game {
                         world.stove->idealContact = !world.stove->idealContact;
                         return;
                     }
-                    if (k == VK_OEM_4 || k == VK_OEM_6)
-                        shutter(world.shutter + (k == VK_OEM_4 ? -1 : 1));
+                    if (k == VK_OEM_4 || k == VK_OEM_6) {
+                        if (inspectingGlass) {
+                            world.apply(k == VK_OEM_4 ? Action::narrower : Action::wider);
+                            dirty = true;
+                        } else
+                            shutter(world.shutter + (k == VK_OEM_4 ? -1 : 1));
+                        return;
+                    }
                     if (k >= '1' && k <= '3')
                         skillet(k - '1');
-                    if (k == VK_TAB || k == 'Y' || (k >= '1' && k <= '4'))
+                    if (k == 'Y' || (k >= '1' && k <= '4'))
                         return;
                 }
                 if (k == VK_TAB) {
@@ -980,7 +1004,10 @@ LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
         return 0;
     case WM_LBUTTONDOWN:
         if (game->tending && game->world.range()) {
-            game->rangePointer(win, l, true);
+            if (game->inspectingGlass)
+                game->key('V');
+            else
+                game->rangePointer(win, l, true);
             if (game->sliding)
                 SetCapture(win);
             return 0;
@@ -999,7 +1026,7 @@ LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
         SetCapture(win);
         return 0;
     case WM_MOUSEMOVE:
-        if (game->sliding && game->tending && game->world.range())
+        if (game->sliding && game->tending && game->world.range() && !game->inspectingGlass)
             game->rangePointer(win, l, false);
         if (game->dragging && !game->array && !game->tending) {
             POINT p{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
@@ -1252,11 +1279,20 @@ struct Display {
             else
                 std::snprintf(line, sizeof(line), "%s", pool.exportedKg ? "Pan dry" : "Pan empty");
             caption(608, 46, line, mint);
-            std::snprintf(line, sizeof(line), "Jug   %u x 250 g    Vapour out   %.1f g", stove.remaining(),
+            std::snprintf(line, sizeof(line), "Jug   %u x 250 g    From pan   %.1f g", stove.remaining(),
                           pool.exportedKg * 1000);
             caption(608, 78, line, white);
-            caption(14, 78, stove.idealContact ? "I   Contact   /   Ideal" : "I   Contact   /   Resistive", white);
-            caption(14, 506, "W Pour 250 g   Click plate or 1 2 3 Move pan   Drag slider or [ ]   F Fire   U Fuel   C Flue", gold);
+            std::snprintf(line, sizeof(line), "Room %.1f C    RH %.1f%%    Vapour %.1f g    %s",
+                          w.airState.room.mean(), 100*w.humidity(), 1000*w.moisture.vapourKg,
+                          w.day ? "Day" : "Night");
+            caption(14, 78, line, white);
+            std::snprintf(line, sizeof(line), "Glass %.1f C    Film %.2f g    Open %d%%", w.glassC(),
+                          1000*w.moisture.filmKg, 25*w.windowSteps);
+            caption(608, 110, line, mint);
+            caption(14, 110, stove.idealContact ? "I   Contact   /   Ideal" : "I   Contact   /   Resistive", white);
+            caption(14, 506, g.inspectingGlass
+                ? "Tab Range   Click to open or close   [ ] Slide window   N Day/night   W Pour 250 g   F Fire   U Fuel"
+                : "Tab Glass   W Pour 250 g   Click plate or 1 2 3   Drag slider or [ ]   N Day/night   F Fire   U Fuel   C Flue", gold);
             caption(14, 537, "X 10x   P Pause   V Window   O Door   G Wind   F5 Save   F9 Load   F7 Sound   F8 Wind audio   H Hide   M Walk", white);
             return;
         }
@@ -1730,6 +1766,10 @@ struct Display {
             std::snprintf(line, sizeof(line), "Local wind  ~%.2f m/s%s", length(localWind.velocity),
                           g.muted ? "    Muted" : g.windMuted ? "    Wind muted" : "");
             caption(706, 142, line, mint, 304);
+            if (w.range()) {
+                std::snprintf(line, sizeof(line), "Room RH %.1f%%   Film %.2f g", 100*w.humidity(), 1000*w.moisture.filmKg);
+                caption(706, 174, line, bright, 304);
+            }
             caption(766, 470, "F7  Sound    F8  Wind audio", mint, 244);
             caption(
                 14, 504,
@@ -2138,6 +2178,19 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     key('F', 10800);
     check(g.world.stove->water().kg == 0, "water did not evaporate");
     view("range-dry");
+    key(VK_TAB);
+    check(g.inspectingGlass && g.world.moisture.filmKg > 0, "cold pane did not collect water");
+    view("range-glass");
+    key(VK_OEM_6);
+    key(VK_OEM_6);
+    check(g.world.windowSteps == 2 && g.world.shutter == 8, "sash moved firebox shutter");
+    key('H');
+    view("range-half");
+    key('H');
+    double priorVapour = g.world.moisture.vapourKg;
+    key('O', 7200);
+    check(g.world.moisture.vapourKg < priorVapour && !g.world.moisture.filmKg, "pane failed to clear");
+    view("range-clear");
     key('M');
     g.world = initial;
     g.dirty = true;
@@ -2740,6 +2793,12 @@ int play(Style style, int argc, char **argv) {
                         sample.boilRate = w.stove->boilingRate();
                         sample.vapourRate = w.stove->vapourRate();
                         sample.resistance = w.stove->resistance();
+                        sample.roomVapour = w.moisture.vapourKg;
+                        sample.relativeHumidity = w.humidity();
+                        sample.glassC = w.glassC();
+                        sample.filmKg = w.moisture.filmKg;
+                        sample.moistureOut = w.moisture.netOutKg;
+                        sample.moistureOutJ = w.moisture.netOutJ;
                         std::fill_n(sample.absorbed, 4, 0.);
                         sample.exposure = sample.plateToAir = sample.plateFromStone = sample.plateRate =
                             sample.secondaryWatts = 0;

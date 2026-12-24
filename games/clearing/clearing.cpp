@@ -225,23 +225,38 @@ void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *wor
         Hearth stove;
         ContactStep contact;
         double fuelJ;
+        Moisture moisture;
     };
     std::vector<Prepared> pending;
     for (auto &[w, air, offset] : sites) {
         Burn burn{};
         auto env = w.settings(air, dt, &burn);
         if (w.stove) {
-            auto &next = pending.emplace_back(Prepared{*w.stove, {}, burn.remainingJ});
+            auto &next = pending.emplace_back(Prepared{*w.stove, {}, burn.remainingJ, w.moisture});
+            const auto &room = w.airState.room;
             double highJ;
-            double speed = 0;
-            if (w.stove->water().kg)
-                speed = length(indoorVelocity(w.stove->waterSurface(), airflow(w.airState.room, env).bands,
-                                              env.vents));
-            next.contact = next.stove.step(burn.rate.intensity, dt, w.airState.room, w.boundary(), highJ,
-                                           w.fixedCooling, speed);
+            double speed = 0, exchange = 0;
+            if (w.range()) {
+                auto flow = airflow(room, env);
+                exchange = flow.exchange;
+                if (w.stove->water().kg)
+                    speed = length(indoorVelocity(w.stove->waterSurface(), flow.bands, env.vents));
+            }
+            next.contact = next.stove.step(burn.rate.intensity, dt, room, w.boundary(), highJ,
+                                           w.fixedCooling, speed, w.moisture.vapourKg / room.volume());
             env.highExchangeWatts = highJ / dt;
             env.wallExchangeWatts = w.stove->wallWatts(w.airState.room.wall);
             env.lowExchangeWatts = (next.contact.exported - highJ) / dt - env.wallExchangeWatts;
+            if (w.range()) {
+                const auto &before = w.stove->water(), &after = next.stove.water();
+                Moisture::Boundary boundary{room.volume(), room.mean(), w.outside(),
+                                            w.raining ? .98 : World::dryWeatherRH, exchange,
+                                            World::glassCapacity, World::glassArea, 1 - .25 * w.windowSteps};
+                double watts = next.moisture.advance(boundary, dt, after.exportedKg - before.exportedKg,
+                                                      after.exportedJ - before.exportedJ) / dt;
+                env.lowExchangeWatts += watts * room.low.volume / room.volume();
+                env.highExchangeWatts += watts * room.high.volume / room.volume();
+            }
         }
         regions.push_back({w.airState, std::move(env), offset});
         buckets.push_back(rain(w.water, w.capacity, .125, w.raining ? .001 : 0, dt));
@@ -255,6 +270,7 @@ void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *wor
             world.plateRate =
                 (next.stove.temperature(Hearth::plate) - world.stove->temperature(Hearth::plate)) / dt;
             world.stove = std::move(next.stove);
+            world.moisture = next.moisture;
             world.contact = next.contact;
             if (next.fuelJ < world.fuelJ()) {
                 world.starterJ = std::min(world.starterJ, next.fuelJ);

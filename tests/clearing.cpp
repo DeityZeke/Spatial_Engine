@@ -1670,6 +1670,10 @@ void calibratedFire(Style style) {
         }
     }
 }
+double moistureEnergy(const World &w) {
+    auto &m = w.moisture;
+    return m.vapourJ + m.surfaceJ + m.netOutJ;
+}
 void rangeTrial(Style style) {
     World w;
     w.stove.emplace(false, true);
@@ -1677,7 +1681,7 @@ void rangeTrial(Style style) {
     CHECK(w.refuel() && w.refuel());
     auto &h = *w.stove;
     auto balance = [&] {
-        double total = w.airState.room.energy(w.shell) + w.airState.lost + w.fuelJ();
+        double total = w.airState.room.energy(w.shell) + w.airState.lost + w.fuelJ() + moistureEnergy(w);
         for (int i = 0; i < 4; ++i)
             total += h.piece(i).inventory().energy;
         return total;
@@ -1760,16 +1764,23 @@ void boilingTrial(Style style) {
         double sum = w.fuelJ() + w.airState.room.energy(w.shell) + w.airState.lost;
         for (int i = 0; i < 4; ++i)
             sum += h.piece(i).inventory().energy;
-        return sum + h.water().joules + h.water().exportedJ +
+        return sum + h.water().joules + moistureEnergy(w) +
                h.remaining() * Hearth::doseKg * WaterPool::specificHeat * Hearth::doseC;
     };
     double initial = total();
+    const double startingVapour = w.moisture.vapourKg;
+    auto saturated = w;
+    saturated.moisture = Moisture::initial(75, 20, 1, World::glassCapacity);
+    saturated.tick(air);
+    CHECK(!saturated.stove->water().exportedKg);
     auto windy = w;
     windy.apply(Action::door);
     windy.apply(Action::window);
     windy.tick(build(style, windy).air);
     w.tick(air);
     CHECK(windy.stove->water().exportedKg > h.water().exportedKg && h.water().exportedKg > 0);
+    auto panSound = [&] { return listen(Walker{}, {{}, true}, 0, &h); };
+    CHECK(!panSound().sizzle && !panSound().bubbles);
     w.apply(Action::fire);
     auto start = std::chrono::steady_clock::now();
     int boilStep = 0, dryStep = 0;
@@ -1777,10 +1788,14 @@ void boilingTrial(Style style) {
     for (int i = 1; i <= 60 * 370; ++i) {
         w.tick(air);
         CHECK(std::abs(h.water().kg + h.water().exportedKg - .25) < 1e-10);
+        CHECK(std::abs(w.moisture.vapourKg + w.moisture.netOutKg + w.moisture.filmKg + h.water().kg -
+                       startingVapour - .25) < 1e-9);
         if (!boilStep && h.boilingRate())
             boilStep = i;
+        CHECK(!panSound().sizzle); // slow warm-up, rolling boil, then dry iron
         if (i == 210 * 60) {
             CHECK(h.boilingRate() > 0 && std::abs(h.water().degrees() - 100) < 1e-8);
+            CHECK(panSound().bubbles > 0);
             auto bytes = w.saveCabin();
             auto resumed = World::loadCabin(bytes, {0, 1, -2}, style);
             CHECK(resumed.saveCabin() == bytes);
@@ -1818,14 +1833,79 @@ void boilingTrial(Style style) {
               << " J budget error " << total() - initial << " J trial " << elapsed << " s" << std::endl;
     CHECK(boilStep && dryStep > 300 * 60 && !h.vapourRate() && dryRate > wetRate * 3);
     CHECK(std::abs(total() - initial) < 1e-4);
+    CHECK(w.moisture.vapourKg > startingVapour && w.humidity() < World::dryWeatherRH);
+    CHECK(w.moisture.filmKg > .0001);
+    auto wet = w.saveCabin();
+    auto vented = World::loadCabin(wet, {0, 1, -2}, style);
+    CHECK(vented.saveCabin() == wet);
+    // HOT7 stored pan emissions but no room moisture. Older emissions stay outside.
+    auto historical = wet;
+    records::Reader cursor{records::View(historical).subspan(8)};
+    for (int block = 0; block < 2; ++block)
+        cursor.take(cursor.get());
+    cursor.take(12 * 4 + 8);
+    (void)Timber::read(cursor);
+    cursor.take(3 * 4 + 8 + 2 * 4);
+    auto startMoisture = historical.end() - cursor.rest.size();
+    historical.erase(startMoisture, startMoisture + 6 * 8);
+    historical[3] = 7;
+    auto checksum = records::checksum(records::View(historical).subspan(8));
+    for (int i = 0; i < 4; ++i)
+        historical[4 + i] = std::uint8_t(checksum >> (8 * i));
+    auto migrated = World::loadCabin(historical, {0, 1, -2}, style);
+    CHECK(migrated.moisture.vapourKg == startingVapour && !migrated.moisture.filmKg);
+    CHECK(migrated.moisture.netOutKg == h.water().exportedKg &&
+          migrated.moisture.netOutJ == h.water().exportedJ);
+    auto interrupted = w;
+    interrupted.moisture.filmKg = -1;
+    auto panBefore = interrupted.stove->encode();
+    bool rejected = false;
+    try {
+        interrupted.tick(air);
+    } catch (const std::invalid_argument &) {
+        rejected = true;
+    }
+    CHECK(rejected && interrupted.airState.seconds == w.airState.seconds &&
+          interrupted.fuelJ() == w.fuelJ() && interrupted.stove->encode() == panBefore);
+    auto shut = vented;
+    const auto &m = w.moisture;
+    CHECK(m.filmKg > 0 && m.vapourJ > 0);
+    vented.apply(Action::door);
+    vented.apply(Action::wider);
+    vented.apply(Action::wider);
+    auto openAir = build(style, vented).air;
+    for (int i = 0; i < 60 * 50; ++i) {
+        shut.tick(air);
+        vented.tick(openAir);
+    }
+    auto report = [](const World &room) {
+        std::cout << " vapour g " << 1000 * room.moisture.vapourKg << " RH " << room.humidity()
+                  << " glass " << room.glassC() << " film g " << 1000 * room.moisture.filmKg;
+    };
+    std::cout << "Wet start";
+    report(w);
+    std::cout << " shut";
+    report(shut);
+    std::cout << " vented";
+    report(vented);
+    std::cout << std::endl;
+    CHECK(shut.moisture.filmKg > w.moisture.filmKg && !vented.moisture.filmKg);
+    CHECK(vented.moisture.vapourKg < shut.moisture.vapourKg && vented.moisture.netOutKg > .1);
+    CHECK(std::abs(vented.moisture.vapourKg + vented.moisture.netOutKg - startingVapour - .25) < 1e-9);
     auto dry = w;
     double beforePour = h.temperature(3);
     CHECK(h.pour());
+    double sizzle = panSound().sizzle;
+    CHECK(sizzle > .9 && !panSound().bubbles);
     for (int i = 0; i < 60; ++i) {
         w.tick(air);
         dry.tick(air);
     }
     CHECK(h.temperature(3) < dry.stove->temperature(3) && h.temperature(3) < beforePour);
+    CHECK(panSound().sizzle < sizzle);
+    for (int i = 0; i < 600; ++i)
+        w.tick(air);
+    CHECK(!panSound().sizzle);
     CHECK(std::abs(total() - initial) < 1e-4);
 }
 void woodlandAudio(Style style) {
@@ -1909,8 +1989,17 @@ void soundMix() {
         return Levels{std::sqrt(total / (2 * pcm.size())), total ? difference / total : 0, peak};
     };
     CHECK(measure({}).rms == 0);
-    auto simmer = measure({.simmer = .6f, .panGain = 1});
-    CHECK(simmer.rms > 0 && measure({.simmer = 1, .bubbles = 1, .panGain = 1}).rms > simmer.rms);
+    CHECK(!measure({.panGain = 1}).rms);
+    auto splash = measure({.sizzle = 1, .panGain = 1});
+    CHECK(splash.rms > 0 && splash.peak < 6 * splash.rms && splash.peak > 2 * splash.rms);
+    CHECK(measure({.bubbles = 1, .panGain = 1}).rms > 0);
+    WaterSound plain, poured;
+    for (int i = 0; i < WoodlandSound::sampleRate; ++i) {
+        plain.tick(0, 0);
+        poured.tick(i < 12000 ? 1 : 0, 0);
+    }
+    for (int i = 0; i < WoodlandSound::sampleRate; ++i)
+        CHECK(plain.tick(0, .85f) == poured.tick(0, .85f));
     auto outside = measure({.windSpeed = 4});
     auto inside = measure({.windSpeed = 4, .indoors = true});
     CHECK(outside.rms > 2 * inside.rms && inside.rms > 0);

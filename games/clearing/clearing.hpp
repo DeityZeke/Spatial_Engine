@@ -88,6 +88,10 @@ struct World {
     static constexpr ThermalShell shell{180000, 250, 250};
     static constexpr double minVolume = 6;
     Atmosphere airState{.room = {{69, 12, 0}, {6, 12, 0}, 12}, .plumes = {}};
+    static constexpr double glassCapacity = 16000, glassArea = 2.13, dryWeatherRH = .83;
+    Moisture moisture = Moisture::initial(75, 12, dryWeatherRH, glassCapacity);
+    double humidity() const { return moisture.relative(airState.room.volume(), airState.room.mean()); }
+    double glassC() const { return moisture.surfaceC(glassCapacity); }
     double water = 0, spilled = 0;
     static constexpr double ambientOxygen = AirLayer::ambientOxygen;
     // Equivalent cubic metres at 25 C and 101325 Pa. NIST TN 2077, total heat release.

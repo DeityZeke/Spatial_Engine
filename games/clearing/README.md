@@ -49,9 +49,20 @@ The three iron plates touch along their sides. The skillet's base is its thermal
 1. Start either **Range.cmd**. **2** moves the skillet to the centre. **W** pours 250 g of water at 20 °C. The jug holds four measures. **W** still walks forward outside the close view.
 2. Press **U** five times to load the remaining wood. Leave the inlet open. Hold **X** for about 18 seconds of real time to reach boiling from cold. The water warms, loses some mass before boiling, then holds near 100 °C as it boils. Compare the pan temperature with the water temperature.
 3. At a steady boil, press **F** to extinguish the fire. Hide readings with **H**. Watch for bubbles and listen as the iron continues supplying heat. Move the skillet to a colder plate or add a second measure to quiet it.
-4. For dry-out, leave a single measure over the lit centre for about 32 seconds total at 10×. Watch the temperature climb faster after the water runs out. Pour again to cool the hot pan. **I** toggles ideal versus resistive contact at the iron joints. New ranges start resistive.
+4. For dry-out, leave a single measure over the lit centre for about 32 seconds total at 10×. Watch the temperature climb faster after the water runs out. Pour again to cool the hot pan. Listen for a brief sizzle as cold water meets the iron. Gentle warm-up is quiet and steady boiling produces bubbles. **I** toggles ideal versus resistive contact at the iron joints. New ranges start resistive.
 
-**F5** and **F9** include the jug, pan, accumulated vapour export and contact mode. The water travels with the pan. Its visible level follows its mass. Mist represents nearby droplets for visual feedback. Vapour leaves through an [accounted boundary](../../docs/Environmental_and_Resource_Systems.md#open-water-on-the-range). Room humidity, condensation, spills and refilling from the rain bucket remain future work.
+**F5** and **F9** include the jug, pan, contact mode, room moisture and glass. The water travels with the pan. Its visible level follows its mass. The rising mist is a local visual cue. The [room](../../docs/Environmental_and_Resource_Systems.md#humidity-and-cold-surfaces) receives the actual vapour and energy.
+
+### Fog the window
+
+![A half-open window. Condensation stays on the left pane.](range-glass.png)
+
+1. In a fresh range, press **2**, then **W** once. Add all five spare portions with **U**. Keep the door and window closed. Press **N** for a colder night.
+2. **Tab** switches between the range and window. Hold **X** for about 29 real seconds at 10×. Watch the film build up on the glass. **H** hides the readings. **P** pauses. Try **F5** to save the experiment.
+3. In the glass view press **]** twice to slide the sash halfway open, then **O** to open the door. Watch the wet half clear as you hold **X** for another 10–12 seconds. **[** closes one step. Click in this view or use **V** for a full toggle. Back at the range, brackets move the firebox slider.
+4. Try **F9** and leave the room closed instead. Compare **Vapour** (grams currently in the air), **RH** (relative humidity), **Film** (grams on the glass) and **From pan** (cumulative mass released). Warm air can gain water while its relative humidity falls. Cold glass can still fog.
+
+The current range has one mixed moisture inventory and one pane. Individual beads are visual details. Film runoff, spills, freezing and refilling from the rain bucket remain open.
 
 ## Forge
 

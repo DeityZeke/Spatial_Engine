@@ -41,6 +41,40 @@ void reject(auto run) {
     }
     throw std::runtime_error("expected rejection");
 }
+void moistureExchange() {
+    using M = Moisture;
+    CHECK(std::abs(M::saturation(20) - .01728) < .00005);
+    M::Boundary b{10, 20, 20, .5, 1, 10000, 1, 1};
+    auto air = M::initial(10, 20, .75, b.capacity);
+    CHECK(air.relative(10, 30) < air.relative(10, 20));
+    double initial = air.vapourKg, energy = air.vapourJ + air.surfaceJ;
+    auto balance = [&] { return air.vapourJ + air.surfaceJ + air.netOutJ; };
+    double returned = air.advance(b, 1, 0, 0);
+    CHECK(std::abs(air.relative(10, 20) - .725) < 1e-12);
+    CHECK(!air.filmKg && std::abs(air.vapourKg + air.netOutKg - initial) < 1e-12);
+    CHECK(std::abs(balance() + returned - energy) < 1e-8);
+    b.exchange = 0;
+    air.surfaceJ = b.capacity * 5;
+    energy = balance();
+    auto dry = air;
+    dry.vapourKg = dry.vapourJ = 0;
+    dry.advance(b, 1, 0, 0);
+    returned = air.advance(b, 1, 0, 0);
+    CHECK(air.filmKg > 0 && air.surfaceC(b.capacity) > dry.surfaceC(b.capacity));
+    CHECK(std::abs(air.vapourKg + air.filmKg + air.netOutKg - initial) < 1e-12);
+    CHECK(std::abs(balance() + returned - energy) < 1e-8);
+    CHECK(std::abs(air.surfaceJ - dry.surfaceJ -
+                   air.filmKg * (WaterPool::latent + 20 * WaterPool::specificHeat)) < 1e-8);
+    b.exchange = 10;
+    b.outsideRH = 0;
+    returned += air.advance(b, 1, 0, 0);
+    CHECK(!air.filmKg && air.vapourKg > 0);
+    CHECK(std::abs(balance() + returned - energy) < 1e-8);
+    double before = balance();
+    reject([&] { air.advance(b, 2, 0, 0); });
+    reject([&] { air.advance(b, 1, 1, 1); });
+    CHECK(balance() == before);
+}
 void waterAndResistance() {
     Box left{{0, 0, 0}, {1, 2, 1}}, right{{1, 0, 0}, {2, 2, 1}};
     CHECK(faceConductance(left, right, 2, 2) == 4);
@@ -326,6 +360,7 @@ void lifecycle(double side) {
 }
 } // namespace
 int main() {
+    moistureExchange();
     waterAndResistance();
     phases();
     materials();

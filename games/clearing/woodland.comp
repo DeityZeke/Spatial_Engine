@@ -35,6 +35,7 @@ vec3 localVector(vec3 v){
 }
 vec3 localPoint(vec3 p){return localVector(p-vec3(hillX,hillY,hillZ));}
 struct Hit {float t; vec3 n; uint color; bool upper;};
+float paneDistance=1e20;
 Hit traceLocal(vec3 o,vec3 d,float farT,bool shadow,bool aerosol,uint root){
     vec3 inv=1./mix(d,vec3(1e-8),lessThan(abs(d),vec3(1e-8)));
     Hit hit=Hit(farT,vec3(0),0u,false);
@@ -49,7 +50,7 @@ Hit traceLocal(vec3 o,vec3 d,float farT,bool shadow,bool aerosol,uint root){
         uint c=nodes[idx].color,mat=c>>24;
         if(aerosol){
             if(mat==1u||mat==2u||mat==5u||mat==6u||mat==7u||mat==9u)continue;
-        }else if(mat==10u||mat==6u||((mat==7u||mat==11u)&&shadow)) continue;
+        }else if(mat==6u||((mat==7u||mat==10u||mat==11u)&&shadow)) continue;
         vec3 n;
         if(nodes[idx].triangle!=0u){
             vec3 p=cross(d,nodes[idx].v),s=o-nodes[idx].a,q=cross(s,nodes[idx].u);
@@ -63,6 +64,10 @@ Hit traceLocal(vec3 o,vec3 d,float farT,bool shadow,bool aerosol,uint root){
             if(low<.0001)continue;
             n=-sign(d)*vec3(equal(near,vec3(low)));
         }
+        if(!aerosol&&mat==10u){
+            paneDistance=min(paneDistance,low);
+            continue;
+        }
         hit=Hit(low,n,c,root!=0u);
         if(shadow)break;
     }
@@ -74,6 +79,7 @@ layout(std430,binding=3) readonly buffer Construction {
     vec4 extents[4]; vec4 placed[8]; vec4 wood[28]; vec4 optical[4];
     vec4 pool;  // surface centre (m), degrees C
     vec4 drift; // horizontal air velocity, boiling and total vapour rates (g/s)
+    vec4 pane;  // g/m² and horizontal sash displacement
 };
 bool crosses(vec3 o,vec3 inv,vec3 a,vec3 b,float limit){
     vec3 lo=(a-o)*inv,hi=(b-o)*inv;
@@ -526,6 +532,31 @@ vec3 waterView(vec3 color,vec3 d,float depth){
     }
     return color;
 }
+vec3 wetGlass(vec3 color,vec3 p){
+    // Anchor beads to the moving glass. The film inventory controls both
+    // mist coverage and bead growth, without creating separate water owners.
+    vec2 uv=vec2(p.z-pane.y,p.y);
+    float cloud=cloudNoise(vec3(uv*6.,8.))*.65+cloudNoise(vec3(uv*22.,16.))*.35;
+    float wet=1.-exp(-pane.x*(.9+cloud));
+    float edge=smoothstep(.42,.83,abs(uv.x-2.45))+smoothstep(.3,.65,abs(uv.y-1.55));
+    float fog=clamp(wet*(.22+.46*cloud+.15*edge),0.,.85);
+    vec3 light=mix(vec3(.37,.47,.57),vec3(.78,.86,.90),daylight);
+    vec3 glass=mix(color,light,fog);
+    for(int i=0;i<2;i++){
+        vec2 q=uv*(i==0?vec2(29.,23.):vec2(73.,68.));
+        vec2 cell=floor(q);
+        float seed=hash(vec3(cell,float(i)));
+        vec2 centre=.23+.54*vec2(hash(vec3(cell,4.)),hash(vec3(cell,5.)));
+        vec2 offset=fract(q)-centre;
+        float size=(.035+.205*seed*seed)*sqrt(wet);
+        float r=length(offset);
+        float bead=(1.-smoothstep(size*.65,size+.032,r))*smoothstep(.15,.6,wet+seed*.3)*wet;
+        float gleam=1.-smoothstep(.0,size*.62+.016,length(offset-size*vec2(-.35,.4)));
+        float rim=smoothstep(.05,.8,-offset.y/max(.01,size));
+        glass=mix(glass,color*.56+light*(.21+gleam*1.35+rim*.65),bead);
+    }
+    return glass;
+}
 bool underRoof(vec3 p){
     return abs(p.x)<3.5 && p.z>-.57 && p.z<5.53 && p.y<4.45-.5*abs(p.x);
 }
@@ -553,6 +584,7 @@ void main(){
     sky+=vec3(1,.82,.51)*(pow(facing,48.)*.4+smoothstep(.998,.999,facing))*daylight;
     sky=mix(sky,vec3(.38,.48,.56),rain*.65);
     Hit h=trace(eye,d,85.,false);
+    float glassT=paneDistance;
     vec3 result=sky;
     if(h.color!=0u){
         vec3 p=eye+d*h.t,n=h.n,q=p+n*.0004;
@@ -753,6 +785,7 @@ void main(){
             if(distanceM<h.t&&!underRoof(p)&&(basis.z==0.||!underRoof(localPoint(p))))result+=.19;
         }
     }
+    if(highlight>=6u&&pane.x>0.&&glassT<h.t)result=wetGlass(result,eye+d*glassT);
     if(highlight==7u)result=carriedWood(result,uv);
     float edge=smoothstep(.07,1.22,dot(uv,uv));
     result*=1.-.105*dot(uv,uv);

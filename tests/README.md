@@ -45,7 +45,7 @@ In the original ideal-contact trial, after a 120 s burn, the centre reached 143.
 
 [clearing_tests](clearing.cpp) checks the [playable range](../games/clearing/README.md#boil-water) in both hosts. In the dry-pan comparison after 120 s preheat and extinction, the new resistive contacts raised the pan from 16.45 to 54.90 °C in ten seconds. Compare the 90.23 °C ideal result above. The contact coefficient is experimental.
 
-From a cold start use all eight portions of wood, one 250 g pour, full draft, centre plate, closed door and window. Compare a separate open-room evaporation step at the same initial temperature. Restart a copy at 210 s, switch off the fire and check continued boiling five simulated seconds later. Require identical save bytes with and without restart and listener queries. Move the pan, mix another pour and reject a fifth. On the uninterrupted path compare the pan's instantaneous slope at 300 s with the first ten seconds after dry-out. Pour again and compare against an empty control.
+For the historical dry-air baseline (bac4cfe), from a cold start use all eight portions of wood, one 250 g pour, full draft, centre plate, closed door and window. Compare a separate open-room evaporation step at the same initial temperature. Restart a copy at 210 s, switch off the fire and check continued boiling five simulated seconds later. Require identical save bytes with and without restart and listener queries. Move the pan, mix another pour and reject a fifth. On the uninterrupted path compare the pan's instantaneous slope at 300 s with the first ten seconds after dry-out. Pour again and compare against an empty control.
 
 | Host | Boiling (s) | Dry (s) | Wet → dry pan (°C/s) | Export (J) | Absolute energy residual (J) |
 |---|---:|---:|---:|---:|---:|
@@ -63,7 +63,32 @@ Windows x64 Release, RTX 4070 Ti SUPER, 1920 × 1080. Load paused during residua
 
 Check rain separately with **R** while walking. Approach the open door, cross the threshold, turn back and inspect through both openings. Streaks should stay visible outdoors without drawing over indoor surfaces. The shader checks depth and approximates roof cover. This tests presentation only.
 
+### Window condensation
+
+[thermal_tests](thermal.cpp) checks saturation near 20 °C, declining RH at fixed water mass under warming, a 10% air replacement (75% to 72.5% RH with 50% outdoors), deposition onto a 5 °C surface against a dry control, transferred latent and sensible heat, re-evaporation and failure without publication. [clearing_tests](clearing.cpp) compares pan evaporation in saturated and moving air. The [range](../games/clearing/README.md#fog-the-window) now credits each gram leaving the liquid to the room. Never sum the pan’s cumulative emission with current vapour inventory.
+
+Repeat the cold 250 g [open-water trial](#open-water) in daytime. Boiling began at 172.77 s (grid) and 172.75 s (mesh). Both pans dried at 317.35 s. Ten seconds later the absolute combined energy residual was below 0.0001 J and the moisture residual was below 10⁻⁹ kg. Include dry room and wall, ventilation losses, iron, fuel, jug, liquid, vapour, wet surface and signed net moisture-system boundary energy. Check the entire mass history, an invalid film rollback, HOT7 migration with earlier emissions assigned outside, HOT8 restart and byte-identical continued boiling after ignition is disabled with extra listener queries.
+
+Branch the same wet state for 50 s. Keep the door and window shut in one copy. In the other, open the door and slide the window halfway. Grid results below. Mesh ended with 704.1 g airborne and a clear pane in the ventilated copy.
+
+| Daytime state | Vapour (g) | RH | Glass (°C) | Film (g) |
+|---|---:|---:|---:|---:|
+| Before branching | 903.3 | 17.6% | 14.1 | 1.13 |
+| Shut | 896.7 | 15.1% | 14.6 | 2.31 |
+| Ventilated | 703.6 | 43.4% | 13.8 | 0 |
+
+The ventilated room is cooler, so RH rises even as water leaves. Film depends on saturation at the surface. The Vulkan tours check the wet pane, an unobscured half opening and subsequent clearing.
+
+Live Windows x64 Release, RTX 4070 Ti SUPER, 1920 × 1080. Restart paused from a closed night trial at 288 s with a 4.33 g film. Open Tab, enable F3, resume, open the sash twice with **]**, open the door, hold X briefly and export F4. The camera is looking at glass. Times are end-to-end frame components grouped by actual steps, without isolating the moisture solver.
+
+| Trace | Frames | Single advances | Mean sim / draw (ms) | Ten advances | Mean sim / draw (ms) |
+|---|---:|---:|---:|---:|---:|
+| [Grid](../benchmarks/results/2026-12-23-moisture-grid.csv) | 121 | 56 | 0.074 / 6.322 | 59 | 0.579 / 6.406 |
+| [Mesh](../benchmarks/results/2026-12-23-moisture-mesh.csv) | 118 | 52 | 0.077 / 8.228 | 58 | 0.648 / 7.886 |
+
 ### Range sound
+
+The [range](../games/clearing/README.md#boil-water) uses independent random sequences for bubbles and hot-water contact. The sizzle is an audio approximation of rapid heating. It needs liquid, iron above 100 °C, a temperature gap above 45 °C and no active bulk boiling. These tuning thresholds do not affect evaporation or energy flow. A normal cold start, a rolling boil and a hot empty pan produce no sizzle. After dry-out, add one measure. Check for an immediate response that falls after one second and vanishes within eleven seconds in this trial. Compare a second of bubbling sample for sample after a previous sizzle versus silence. The revised hot pour combines a soft rush with much quieter intermittent impacts. For the fixed full-sizzle seed, require a peak between two and six times RMS. No grease simulation is involved.
 
 The [mixer](../games/clearing/woodland_sound.hpp) renders stereo signed 16-bit PCM at 24 kHz for both clearings. The [Windows player](../games/clearing/windows_audio.hpp) queues four 600-frame buffers. [Fire](../games/clearing/fire_sound.hpp) follows burn intensity, range to the listener and direction. Independent wind synthesis follows estimated air velocity at the camera. Try the [listening comparison](../games/clearing/README.md#local-wind-and-sound).
 

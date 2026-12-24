@@ -9,7 +9,7 @@ struct SoundScene {
     float fire{}, fireGain{}, firePan{};
     float windSpeed{}, windPan{};
     bool indoors{};
-    float simmer{}, bubbles{}, panGain{}, panDirection{};
+    float sizzle{}, bubbles{}, panGain{}, panDirection{};
 };
 
 // Position determines air speed. Listener orientation only affects the stereo image.
@@ -32,8 +32,13 @@ inline SoundScene listen(const Walker &ear, WindSample air, double intensity, co
         double range = std::max(1., length(source));
         scene.panGain = float((air.indoors ? 1.5 : .12) / range);
         scene.panDirection = float(.65 * dot(right, source) / range);
-        scene.simmer = float(std::clamp((stove->water().degrees() - 60) / 40, 0., 1.) *
-                             std::min(1., 2200 * stove->vapourRate()));
+        // The wet film transfers heat in proportion to the temperature gap.
+        // Reserve the brief sizzle for cooler liquid contacting superheated iron.
+        double iron = stove->temperature(Hearth::plate);
+        double gap = iron - stove->water().degrees();
+        if (!stove->boilingRate())
+            scene.sizzle = float(std::clamp((iron - WaterPool::boilingC) / 25, 0., 1.) *
+                                 std::clamp((gap - 45) / 75, 0., 1.));
         scene.bubbles = float(1 - std::exp(-1500 * stove->boilingRate()));
     }
     return scene;
@@ -63,12 +68,41 @@ class WindSound : public SoundSource {
 };
 
 class WaterSound : public SoundSource {
-    Noise events{56378}, fizz{67432};
-    Band hiss;
+    Noise events{56378}, fizz{67432}, spray{88451};
+    Band rush, air;
+    Swell swirl, shimmer;
+    float envelope{};
     float phase{}, pitch{}, amplitude{};
+    float cluster{}, burst{}, fall{}, grain{}, previous{};
+
+    float droplets(float intensity) {
+        // Fast onset, softer release. Two independently moving bands of spray
+        // carry most of the sound. Keep occasional fine impacts underneath.
+        envelope = follow(envelope, intensity, intensity > envelope ? .0016f : .0014f);
+        if (!envelope && !burst)
+            return 0;
+        float soft = rush.filter(spray.bipolar(), .075f, .24f);
+        float bright = air.filter(spray.bipolar(), .23f, .5f);
+        float wash = envelope * (soft * (.16f + .18f * swirl.tick(spray, 5100)) +
+                                 bright * (.035f + .06f * shimmer.tick(spray, 1400)));
+        if (intensity > 0 && fizz.next() * sampleRate < 18 * intensity)
+            cluster = .5f + .5f * fizz.next();
+        cluster = decay(cluster, .9986f);
+        if (intensity > 0 && fizz.next() * sampleRate < intensity * (18 + 170 * cluster)) {
+            float size = fizz.next();
+            burst = (.022f + .09f * size * size) * intensity;
+            fall = .982f + .014f * fizz.next();
+        }
+        if (!burst)
+            return wash;
+        grain += .5f * (fizz.bipolar() - grain);
+        previous += .12f * (grain - previous);
+        burst = decay(burst, fall);
+        return wash + burst * (grain - previous);
+    }
 
   public:
-    float tick(float simmer, float bubbles) {
+    float tick(float sizzle, float bubbles) {
         if (events.next() * sampleRate < bubbles * 43) {
             pitch = .057f + .16f * events.next();
             amplitude = .06f + .12f * events.next();
@@ -81,7 +115,7 @@ class WaterSound : public SoundSource {
             amplitude = decay(amplitude, .988f);
             pop = amplitude * std::sin(phase);
         }
-        return pop + simmer * .22f * hiss.filter(fizz.bipolar(), .09f, .26f);
+        return pop + droplets(sizzle);
     }
 };
 
@@ -90,7 +124,7 @@ class WoodlandSound {
     WindSound wind;
     FireSound fire;
     WaterSound water;
-    float left{}, right{}, pan{}, waterLeft{}, waterRight{}, simmer{};
+    float left{}, right{}, pan{}, waterLeft{}, waterRight{};
 
   public:
     static constexpr int sampleRate = SoundSource::sampleRate;
@@ -106,8 +140,7 @@ class WoodlandSound {
             float w = wind.tick(scene.indoors ? 0 : level, scene.indoors ? level : 0);
             waterLeft = SoundSource::follow(waterLeft, scene.panGain * (1 - scene.panDirection), .002f);
             waterRight = SoundSource::follow(waterRight, scene.panGain * (1 + scene.panDirection), .002f);
-            simmer = SoundSource::follow(simmer, scene.simmer, .001f);
-            float liquid = water.tick(simmer, scene.bubbles);
+            float liquid = water.tick(scene.sizzle, scene.bubbles);
             frame = {pcm(left * f + (1 - pan) * w + waterLeft * liquid),
                      pcm(right * f + (1 + pan) * w + waterRight * liquid)};
         }

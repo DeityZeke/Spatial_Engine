@@ -71,7 +71,8 @@ class Hearth {
     };
     Reading plateReading(const spatial::LayeredAir &, double boundary, bool fixed, double intensity) const;
     spatial::ContactStep step(double intensity, double dt, const spatial::LayeredAir &, double boundary,
-                              double &highJ, bool fixed = false, double airSpeed = 0);
+                              double &highJ, bool fixed = false, double airSpeed = 0,
+                              double vapourDensity = 0);
     spatial::save::Bytes encode() const;
     static Hearth decode(std::span<const std::uint8_t>);
 };
