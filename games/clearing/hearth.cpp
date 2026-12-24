@@ -1,4 +1,5 @@
 #include "hearth.hpp"
+#include "records.hpp"
 #include <numbers>
 #include <chrono>
 namespace clearing {
@@ -197,7 +198,8 @@ Hearth::Reading Hearth::plateReading(const LayeredAir &air, double boundary, boo
         if (i == plate)
             result.airWatts = bath.airWatts;
         for (int j = 0; j < i; j++) {
-            auto g = faceConductance(bounds(i), bounds(j), recipe(i).conductivity, recipe(j).conductivity);
+            auto g = faceConductance(bounds(i), bounds(j), recipe(i).conductivity, recipe(j).conductivity,
+                                     resistance());
             double received = g * (temperature(j) - temperature(i));
             result.throughput += std::abs(received);
             if (i == plate)
@@ -221,6 +223,10 @@ Hearth::Reading Hearth::plateReading(const LayeredAir &air, double boundary, boo
     constexpr double dt = 1. / 60;
     double net = pad + result.radiantWatts + result.secondaryWatts + result.contactWatts - result.airWatts;
     net -= wallCoupling(plate, air.wall) * (temperature(plate) - air.wall);
+    if (pool.kg) {
+        auto preview = pool;
+        net -= preview.exchange(waterOffer(dt), 0).acceptedJ / dt;
+    }
     result.rate = net / forecast.capacity;
     if (recipe(plate).phase.latentJPerKg) {
         forecast.joules += dt * net;
@@ -228,8 +234,32 @@ Hearth::Reading Hearth::plateReading(const LayeredAir &air, double boundary, boo
     }
     return result;
 }
+bool Hearth::pour() {
+    if (!rangeKit || !remaining())
+        return false;
+    pool.pour(doseKg, doseC);
+    ++pours;
+    boiled = evaporated = 0;
+    return true;
+}
+Vec Hearth::waterSurface() const {
+    auto b = bounds(plate);
+    return {(b.lo.x + b.hi.x) / 2, b.hi.y + pool.kg / (1000 * wetArea), (b.lo.z + b.hi.z) / 2};
+}
+double Hearth::waterOffer(double dt) const {
+    // Limit sensible exchange to two-body equilibrium even for the last drops.
+    // Latent capacity can keep absorbing heat up to dry-out.
+    double t = pool.degrees(), delta = temperature(plate) - t;
+    double iron = piece(plate).body.field().regions.front().value.capacity;
+    double liquid = pool.kg * WaterPool::specificHeat;
+    double equilibrium = iron * liquid / (iron + liquid);
+    double conductance = wetArea * 1800;
+    if (t + iron / (iron + liquid) * delta < WaterPool::boilingC)
+        return std::min(conductance * dt, equilibrium) * delta;
+    return conductance * dt * delta;
+}
 ContactStep Hearth::step(double intensity, double dt, const LayeredAir &air, double boundary, double &highJ,
-                         bool fixed) {
+                         bool fixed, double airSpeed) {
     std::array<double, 4> ambient, coupling;
     double upper = 0;
     for (int j = 0; j < 4; j++) {
@@ -250,8 +280,28 @@ ContactStep Hearth::step(double intensity, double dt, const LayeredAir &air, dou
     int i = receiver();
     if (i >= 0)
         watts[i] += power * intensity;
-    auto result =
-        advanceContacts(pieces, watts, dt, 0, 0, ambient, coupling, secondary ? &skin->exchange : nullptr);
+    WaterPool next = pool;
+    WaterPool::Transfer transfer{};
+    if (pool.kg > 0) {
+        require(airSpeed >= 0 && std::isfinite(airSpeed) && dt > 0);
+        double t = pool.degrees(), delta = temperature(plate) - t;
+        // Dry-air experimental surface flux in kg/(m² s). No humidity feedback yet.
+        double flux = .00012 * std::exp(.045 * (t - 20)) * (1 + std::sqrt(airSpeed));
+        transfer = next.exchange(waterOffer(dt), flux * wetArea * dt);
+        if (transfer.acceptedJ != 0) {
+            double g = transfer.acceptedJ / (dt * delta);
+            ambient[plate] = (coupling[plate] * ambient[plate] + g * t) / (coupling[plate] + g);
+            coupling[plate] += g;
+        }
+    }
+    auto result = advanceContacts(pieces, watts, dt, 0, 0, ambient, coupling,
+                                  secondary ? &skin->exchange : nullptr, resistance());
+    // The water is internal to this assembly. Only the remaining bath exchange
+    // belongs to room air and walls. Vapour crosses the separate export boundary.
+    result.exported -= transfer.acceptedJ;
+    pool = next;
+    boiled = transfer.boiledKg / dt;
+    evaporated = transfer.evaporatedKg / dt;
     highJ = upper;
     return result;
 }
@@ -260,7 +310,7 @@ save::Bytes Hearth::encode() const {
     if (forgeKit)
         out = {'F', 'R', 'G', 1};
     if (rangeKit)
-        out = {'R', 'N', 'G', 1};
+        out = {'R', 'N', 'G', 2};
     for (auto &p : pieces) {
         auto data = MaterialCheckpoint{*p, 0, {}}.encode();
         require(data.size() <= 65535);
@@ -268,14 +318,24 @@ save::Bytes Hearth::encode() const {
         out.push_back(std::uint8_t(data.size() >> 8));
         out.insert(out.end(), data.begin(), data.end());
     }
+    if (rangeKit) {
+        records::Writer w;
+        w.put(idealContact);
+        w.put(pours);
+        for (double x : {pool.kg, pool.joules, pool.exportedKg, pool.exportedJ, boiled, evaporated})
+            w.real(x);
+        out.insert(out.end(), w.data.begin(), w.data.end());
+    }
     return out;
 }
 Hearth Hearth::decode(std::span<const std::uint8_t> data) {
-    require(data.size() >= 4 && data[3] == 1);
+    require(data.size() >= 4);
+    auto version = data[3];
     bool forge = data[0] == 'F' && data[1] == 'R' && data[2] == 'G';
     bool range = data[0] == 'R' && data[1] == 'N' && data[2] == 'G';
     require(range || forge || (data[0] == 'H' && data[1] == 'O' && data[2] == 'T'));
     Hearth next(forge, range);
+    require(version == 1 || (range && version == 2));
     data = data.subspan(4);
     for (int i = 0; i < 4; ++i) {
         require(data.size() >= 2);
@@ -298,6 +358,21 @@ Hearth Hearth::decode(std::span<const std::uint8_t> data) {
                 d.conductivity == expected.conductivity && d.phase == expected.phase);
         next.pieces[i] = std::make_shared<const MaterialAssembly>(std::move(m));
     }
+    if (range && version == 2) {
+        records::Reader r{data};
+        auto ideal = r.get();
+        next.pours = r.get();
+        require(ideal <= 1 && next.pours <= doses);
+        next.idealContact = ideal != 0;
+        next.pool = {r.real(), r.real(), r.real(), r.real()};
+        next.pool.validate();
+        next.boiled = r.real();
+        next.evaporated = r.real();
+        require(next.boiled >= 0 && next.evaporated >= 0 && std::isfinite(next.vapourRate()) &&
+                std::abs(next.pool.kg + next.pool.exportedKg - doseKg * next.pours) < 1e-10);
+        data = r.rest;
+    } else if (range)
+        next.idealContact = true;
     require(data.empty());
     std::array<int, 4> order{0, 1, 2, 3};
     std::sort(order.begin(), order.end(),

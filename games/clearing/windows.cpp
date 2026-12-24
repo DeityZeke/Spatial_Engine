@@ -149,8 +149,9 @@ struct Game {
     // Four constant local extents and eight (origin, prototype + tint) records.
     // Additional pairs of vec4 store timber bounds and color. Zero clears a slot.
     static constexpr unsigned opticalOffset = 48 + 8 * (Timber::count + 2);
-    std::array<float, opticalOffset + 16> placements{};
-    void optics(Vulkan &renderer) {
+    static_assert(opticalOffset + 24 == preview::constructionFloats);
+    std::array<float, preview::constructionFloats> placements{};
+    void optics(Vulkan &renderer, const Draft &draft) {
         auto next = placements;
         std::vector<unsigned> changed;
         for (int i = 0; i < 4; ++i) {
@@ -162,6 +163,22 @@ struct Game {
             if (std::memcmp(&next[j], &placements[j], 16))
                 for (unsigned k = 0; k < 4; ++k)
                     changed.push_back(j + k);
+        }
+        auto &stove = *world.stove;
+        std::array<float, 8> water{};
+        if (stove.range() && stove.water().kg > 0) {
+            auto p = stove.waterSurface();
+            auto velocity = world.windAt(p, draft, nullptr).velocity;
+            water = {float(p.x), float(p.y), float(p.z), float(stove.water().degrees()),
+                     float(velocity.x), float(velocity.z), float(stove.boilingRate() * 1000),
+                     float(stove.vapourRate() * 1000)};
+        }
+        for (unsigned k = 0; k < water.size(); ++k) {
+            unsigned j = opticalOffset + 16 + k;
+            if (next[j] != water[k]) {
+                next[j] = water[k];
+                changed.push_back(j);
+            }
         }
         if (!changed.empty()) {
             profile.pending.opticalBytes += renderer.uploadSamples(next, changed, false);
@@ -433,11 +450,20 @@ struct Game {
             }
             if (tending) {
                 if (world.range()) {
+                    if (k == 'W') {
+                        notice = world.stove->pour() ? "Added 250 g of water" : "Jug empty";
+                        until = GetTickCount64() + 1300;
+                        return;
+                    }
+                    if (k == 'I') {
+                        world.stove->idealContact = !world.stove->idealContact;
+                        return;
+                    }
                     if (k == VK_OEM_4 || k == VK_OEM_6)
                         shutter(world.shutter + (k == VK_OEM_4 ? -1 : 1));
                     if (k >= '1' && k <= '3')
                         skillet(k - '1');
-                    if (k == VK_TAB || k == 'Y' || k == 'I' || (k >= '1' && k <= '4'))
+                    if (k == VK_TAB || k == 'Y' || (k >= '1' && k <= '4'))
                         return;
                 }
                 if (k == VK_TAB) {
@@ -1217,8 +1243,20 @@ struct Display {
             caption(14, 46, line, mint);
             std::snprintf(line, sizeof(line), "Iron   %.0f   /   %.0f   /   %.0f C      Pan %.1f C",
                           stove.temperature(0), stove.temperature(1), stove.temperature(2), stove.temperature(3));
-            caption(638, 14, line, white);
-            caption(14, 506, "Click a plate to move the pan   1 2 3      Drag brass slider   [ ]      F Fire   U Fuel   C Flue", gold);
+            caption(608, 14, line, white);
+            const auto &pool = stove.water();
+            if (pool.kg)
+                std::snprintf(line, sizeof(line), "%s   %.1f g    %.1f C    %.3f g/s",
+                              stove.boilingRate() ? "Boiling" : "Water", pool.kg * 1000,
+                              pool.degrees(), stove.vapourRate() * 1000);
+            else
+                std::snprintf(line, sizeof(line), "%s", pool.exportedKg ? "Pan dry" : "Pan empty");
+            caption(608, 46, line, mint);
+            std::snprintf(line, sizeof(line), "Jug   %u x 250 g    Vapour out   %.1f g", stove.remaining(),
+                          pool.exportedKg * 1000);
+            caption(608, 78, line, white);
+            caption(14, 78, stove.idealContact ? "I   Contact   /   Ideal" : "I   Contact   /   Resistive", white);
+            caption(14, 506, "W Pour 250 g   Click plate or 1 2 3 Move pan   Drag slider or [ ]   F Fire   U Fuel   C Flue", gold);
             caption(14, 537, "X 10x   P Pause   V Window   O Door   G Wind   F5 Save   F9 Load   F7 Sound   F8 Wind audio   H Hide   M Walk", white);
             return;
         }
@@ -1465,7 +1503,7 @@ struct Display {
         auto localWind = g.ridge ? WindSample{} : w.windAt(g.camera().eye, rates, g.frame.air.obstacles.get());
         SoundScene scene{};
         if (!g.ridge && !g.paused && !g.muted && GetForegroundWindow() == win) {
-            scene = listen(g.camera(), localWind, rates.fire.intensity);
+            scene = listen(g.camera(), localWind, rates.fire.intensity, w.stove ? &*w.stove : nullptr);
             if (g.windMuted)
                 scene.windSpeed = 0;
         }
@@ -1568,7 +1606,7 @@ struct Display {
             }
         }
         if (!g.ridge) {
-            g.optics(renderer);
+            g.optics(renderer, rates);
             camera.highlight = !g.tending && g.carrying() ? 7 : w.range() ? 8 : 6;
         }
         auto pixels = renderer.draw(camera, clouds, std::span(streams).first(streamCount), hill.x);
@@ -2076,11 +2114,30 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     key(VK_OEM_4);
     check(g.world.firePower(g.frame.air) == 0, "closed inlet");
     key('F');
+    key('I'); // Compare against the original ideal-contact range.
     key('2', 600);
     check(g.world.stove->temperature(3) > 80, "retained plate heat");
     key('H');
     view("range-pan");
     key('H');
+    key('I');
+    for (int i = 0; i < 8; ++i)
+        key(VK_OEM_6);
+    for (int i = 0; i < 5; ++i)
+        key('U');
+    key('W');
+    key('F', 7200);
+    g.until = 0;
+    check(g.world.stove->boilingRate() > 0, "water did not boil");
+    view("range-boiling");
+    key('F', 300);
+    check(g.world.stove->boilingRate() > 0, "lost stored heat");
+    key('H');
+    view("range-mist");
+    key('H');
+    key('F', 10800);
+    check(g.world.stove->water().kg == 0, "water did not evaporate");
+    view("range-dry");
     key('M');
     g.world = initial;
     g.dirty = true;
@@ -2676,6 +2733,13 @@ int play(Style style, int argc, char **argv) {
                         sample.panC = w.stove->temperature(3);
                         sample.wallWatts = w.stove->wallWatts(w.airState.room.wall);
                         sample.panContact = q.contactWatts;
+                        sample.liquidKg = w.stove->water().kg;
+                        sample.waterC = w.stove->water().degrees();
+                        sample.vapourKg = w.stove->water().exportedKg;
+                        sample.vapourJ = w.stove->water().exportedJ;
+                        sample.boilRate = w.stove->boilingRate();
+                        sample.vapourRate = w.stove->vapourRate();
+                        sample.resistance = w.stove->resistance();
                         std::fill_n(sample.absorbed, 4, 0.);
                         sample.exposure = sample.plateToAir = sample.plateFromStone = sample.plateRate =
                             sample.secondaryWatts = 0;

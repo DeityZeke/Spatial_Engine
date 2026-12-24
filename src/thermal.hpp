@@ -3,7 +3,10 @@
 
 namespace spatial {
 // Exact coincident planes, positive area overlap. Inputs must be disjoint.
-double faceConductance(Box, Box, double conductivityA, double conductivityB);
+double faceConductance(Box, Box, double conductivityA, double conductivityB,
+                       double resistanceM2KPerW = 0);
+// Share the enthalpy interval calculation across solid/liquid and liquid/gas changes.
+double phaseFraction(double surplusJ, double latentJ);
 // The caller explicitly supplies filled, disjoint material boxes in metres.
 // Never infer a filled volume from an obstacle index or mesh bounds.
 struct PhaseChange {

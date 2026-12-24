@@ -9,10 +9,11 @@ struct SoundScene {
     float fire{}, fireGain{}, firePan{};
     float windSpeed{}, windPan{};
     bool indoors{};
+    float simmer{}, bubbles{}, panGain{}, panDirection{};
 };
 
 // Position determines air speed. Listener orientation only affects the stereo image.
-inline SoundScene listen(const Walker &ear, WindSample air, double intensity) {
+inline SoundScene listen(const Walker &ear, WindSample air, double intensity, const Hearth *stove = nullptr) {
     SoundScene scene;
     Vec right{std::cos(ear.yaw), 0, -std::sin(ear.yaw)};
     Vec fire = Vec{0, .86, 3.79} - ear.eye;
@@ -26,6 +27,15 @@ inline SoundScene listen(const Walker &ear, WindSample air, double intensity) {
     scene.windSpeed = float(length(air.velocity));
     if (scene.windSpeed > 0)
         scene.windPan = float(-(air.indoors ? .62 : .23) * dot(right, air.velocity) / scene.windSpeed);
+    if (stove && stove->water().kg) {
+        Vec source = stove->waterSurface() - ear.eye;
+        double range = std::max(1., length(source));
+        scene.panGain = float((air.indoors ? 1.5 : .12) / range);
+        scene.panDirection = float(.65 * dot(right, source) / range);
+        scene.simmer = float(std::clamp((stove->water().degrees() - 60) / 40, 0., 1.) *
+                             std::min(1., 2200 * stove->vapourRate()));
+        scene.bubbles = float(1 - std::exp(-1500 * stove->boilingRate()));
+    }
     return scene;
 }
 
@@ -52,11 +62,35 @@ class WindSound : public SoundSource {
     }
 };
 
+class WaterSound : public SoundSource {
+    Noise events{56378}, fizz{67432};
+    Band hiss;
+    float phase{}, pitch{}, amplitude{};
+
+  public:
+    float tick(float simmer, float bubbles) {
+        if (events.next() * sampleRate < bubbles * 43) {
+            pitch = .057f + .16f * events.next();
+            amplitude = .06f + .12f * events.next();
+            phase = 0;
+        }
+        float pop = 0;
+        if (amplitude) {
+            phase += pitch;
+            pitch *= 1.001f;
+            amplitude = decay(amplitude, .988f);
+            pop = amplitude * std::sin(phase);
+        }
+        return pop + simmer * .22f * hiss.filter(fizz.bipolar(), .09f, .26f);
+    }
+};
+
 using StereoFrame = std::array<std::int16_t, 2>;
 class WoodlandSound {
     WindSound wind;
     FireSound fire;
-    float left{}, right{}, pan{};
+    WaterSound water;
+    float left{}, right{}, pan{}, waterLeft{}, waterRight{}, simmer{};
 
   public:
     static constexpr int sampleRate = SoundSource::sampleRate;
@@ -70,7 +104,12 @@ class WoodlandSound {
             pan += .001f * (scene.windPan - pan);
             float f = fire.tick(scene.fire);
             float w = wind.tick(scene.indoors ? 0 : level, scene.indoors ? level : 0);
-            frame = {pcm(left * f + (1 - pan) * w), pcm(right * f + (1 + pan) * w)};
+            waterLeft = SoundSource::follow(waterLeft, scene.panGain * (1 - scene.panDirection), .002f);
+            waterRight = SoundSource::follow(waterRight, scene.panGain * (1 + scene.panDirection), .002f);
+            simmer = SoundSource::follow(simmer, scene.simmer, .001f);
+            float liquid = water.tick(simmer, scene.bubbles);
+            frame = {pcm(left * f + (1 - pan) * w + waterLeft * liquid),
+                     pcm(right * f + (1 + pan) * w + waterRight * liquid)};
         }
     }
 };

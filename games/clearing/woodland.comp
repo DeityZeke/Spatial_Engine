@@ -70,7 +70,11 @@ Hit traceLocal(vec3 o,vec3 d,float farT,bool shadow,bool aerosol,uint root){
 }
 // The lab buffer also serves the clearing. The timber suffix covers the
 // beam, one unsplit section and up to twelve separately owned quarters.
-layout(std430,binding=3) readonly buffer Construction {vec4 extents[4]; vec4 placed[8]; vec4 wood[28]; vec4 optical[4];};
+layout(std430,binding=3) readonly buffer Construction {
+    vec4 extents[4]; vec4 placed[8]; vec4 wood[28]; vec4 optical[4];
+    vec4 pool;  // surface centre (m), degrees C
+    vec4 drift; // horizontal air velocity, boiling and total vapour rates (g/s)
+};
 bool crosses(vec3 o,vec3 inv,vec3 a,vec3 b,float limit){
     vec3 lo=(a-o)*inv,hi=(b-o)*inv;
     float t=top(min(lo,hi));
@@ -476,6 +480,55 @@ vec3 carriedWood(vec3 scene,vec2 uv){
     return base*light*(mix(vec3(.32,.35,.53),vec3(1.),daylight)
         +vec3(.7,.22,.06)*burn*max(0.,1.-length(eye-fire)/3.));
 }
+vec3 waterView(vec3 color,vec3 d,float depth){
+    vec3 source=pool.xyz;
+    float centre=dot(source-eye,d);
+    if(centre<-.6||centre>depth+.65||length(eye+centre*d-source)>.65)return color;
+    float boiling=1.-exp(-1.6*drift.z);
+    float surface=(source.y-eye.y)/min(-1e-6,d.y);
+    if(d.y<0. && surface>0. && surface<depth){
+        vec2 uv=(eye+surface*d-source).xz;
+        if(max(abs(uv.x),abs(uv.y))<.140625){
+            float wave=cloudNoise(vec3(uv*26.,time*(.5+boiling*2.)));
+            vec2 q=uv*43.+.21*wave;
+            vec2 cell=floor(q);
+            float seed=hash(vec3(cell,3.));
+            float cycle=fract(time*(1.4+seed*2.)+seed*15.);
+            vec2 offset=vec2(seed,hash(vec3(cell,11.)))-.5;
+            vec2 delta=fract(q)-.5-offset*.38;
+            float radius=length(delta);
+            float ring=(1.-smoothstep(.018,.085,abs(radius-.32*sqrt(cycle))))*(1.-cycle);
+            float bubble=step(seed,boiling*.86)*ring;
+            float glint=pow(max(0.,1.-abs(uv.x+.038*sin(uv.y*29.+wave*4.)+.018)*7.),3.);
+            vec3 reflected=mix(vec3(.10,.27,.32),vec3(.44,.66,.72),wave);
+            reflected+=vec3(1.,.57,.20)*glint*burn*.93;
+            color=mix(color,reflected,.53)+vec3(.85,.94,1.)*bubble;
+        }
+    }
+    // Visible mist is a short-range droplet cue. The exported gas is invisible.
+    float mist=smoothstep(55.,94.,pool.w)*(1.-exp(-drift.w*1.7));
+    if(mist>.001){
+        vec2 lean=.56*drift.xy/(1.+length(drift.xy));
+        float density=0.;
+        for(int i=0;i<10;i++){
+            float t=centre-.45+.09*float(i);
+            if(t<0.||t>=depth)continue;
+            vec3 p=eye+d*t-source;
+            if(p.y<.015||p.y>.5)continue;
+            p.xz-=lean*p.y;
+            float radius=.131+.14*p.y;
+            float fade=1.-smoothstep(.04,radius,length(p.xz));
+            if(fade<=0.)continue;
+            float vap=cloudNoise(p*vec3(19.,10.,19.)-vec3(.4,2.6,.25)*time);
+            density+=fade*smoothstep(.1,.88,vap)*smoothstep(.015,.09,p.y)*(1.-smoothstep(.13,.5,p.y));
+        }
+        color=mix(color,vec3(.90,.93,.94),1.-exp(-.42*density*mist));
+    }
+    return color;
+}
+bool underRoof(vec3 p){
+    return abs(p.x)<3.5 && p.z>-.57 && p.z<5.53 && p.y<4.45-.5*abs(p.x);
+}
 void main(){
     uvec2 xy=gl_GlobalInvocationID.xy;
     uvec2 viewport=gl_NumWorkGroups.xy*gl_WorkGroupSize.xy;
@@ -672,6 +725,7 @@ void main(){
             result=mix(result,flame,(.45+.55*burn)*alpha);
         }
     }
+    if(highlight>=6u && pool.y>0.)result=waterView(result,d,h.t);
     if(trailCount>0u)
         result=mix(result,vec3(.78,.99,1.),windTrails(d,h.t));
     if(cloudCount>0u || max(hillSmoke,max(lowerExtinction,upperExtinction))>.00001){
@@ -690,9 +744,14 @@ void main(){
         }
         if(cloudCount>0u && farT>0.)result=outsideSmoke(result,d,0.,farT,sun);
     }
-    if(rain>.5&&!room(eye)){
+    if(rain>.5){
         vec2 coords=vec2(uv.x-.18*wind*uv.y,uv.y-time*2.3)*vec2(445,15);
-        if(hash(vec3(floor(coords),0))>.972&&fract(coords.x)<.5)result+=.19;
+        vec2 cell=floor(coords);
+        if(hash(vec3(cell,0))>.972&&fract(coords.x)<.5){
+            float distanceM=.35+10.*hash(vec3(cell,7.));
+            vec3 p=eye+d*distanceM;
+            if(distanceM<h.t&&!underRoof(p)&&(basis.z==0.||!underRoof(localPoint(p))))result+=.19;
+        }
     }
     if(highlight==7u)result=carriedWood(result,uv);
     float edge=smoothstep(.07,1.22,dot(uv,uv));

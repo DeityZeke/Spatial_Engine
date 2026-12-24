@@ -37,7 +37,31 @@ The [normal calibration](../docs/Environmental_and_Resource_Systems.md#combustio
 
 The [range](../games/clearing/README.md#cast-iron-range) uses the same two geometry providers. Check every detent against the rectangular opening area of n/1024 m². At cold ignition with wind, one notch gave 2.60 L/s through the firebox and 24.66% power. Two gave 5.21 L/s and 49.32%. Full opening gave 20.75 L/s and 100%. Flow increased after the fire reached its fuel limit. Removing wind changed flow at fixed opening. Blocking the room inlet or the chimney with the other room openings shut removed the draft. Closing the shutter prevented any fuel or oxygen debit.
 
-After a 120 s burn, the centre reached 143.77 °C and the pan on the right reached 16.01 °C. After extinction, ten seconds of contact raised the pan to 90.23 °C in both hosts. Moving it left preserved its temperature. Restore a partial shutter setting and repeat 600 steps to byte-identical saves. Require a residual below 0.0001 J across the loaded fuel, iron, air, wall and exported energy. Observed absolute residuals were 9.31 × 10⁻⁹ J (grid) and 1.21 × 10⁻⁸ J (mesh). Compare total consumed oxygen against the fuel debit even while the pad supplies the iron. Exercise HOT2 through HOT6 migration and HOT7 restart. Sound tests check silent, flow-only and two burning conditions with bounded PCM amplitude.
+In the original ideal-contact trial, after a 120 s burn, the centre reached 143.77 °C and the pan on the right reached 16.01 °C. After extinction, ten seconds of contact raised the pan to 90.23 °C in both hosts. Moving it left preserved its temperature. Restore a partial shutter setting and repeat 600 steps to byte-identical saves. Require a residual below 0.0001 J across the loaded fuel, iron, air, wall and exported energy. Observed absolute residuals were 9.31 × 10⁻⁹ J (grid) and 1.21 × 10⁻⁸ J (mesh). Compare total consumed oxygen against the fuel debit even while the pad supplies the iron. Exercise HOT2 through HOT6 migration and HOT7 restart. Sound tests check silent, flow-only and two burning conditions with bounded PCM amplitude.
+
+### Open water
+
+[thermal_tests](thermal.cpp) checks two half-body resistances in series with a contact interface. The 2 m² analytical pair conducts 4 W/K with perfect contact and 2 W/K with an extra 0.5 m² K/W. A 250 g charge at 20 °C takes 83,600 J to reach 100 °C and another 564,250 J to leave as vapour. Check half-boil, excess heat on the final transfer, cooling by surface evaporation without applied power, empty state and rejection of invalid inputs.
+
+[clearing_tests](clearing.cpp) checks the [playable range](../games/clearing/README.md#boil-water) in both hosts. In the dry-pan comparison after 120 s preheat and extinction, the new resistive contacts raised the pan from 16.45 to 54.90 °C in ten seconds. Compare the 90.23 °C ideal result above. The contact coefficient is experimental.
+
+From a cold start use all eight portions of wood, one 250 g pour, full draft, centre plate, closed door and window. Compare a separate open-room evaporation step at the same initial temperature. Restart a copy at 210 s, switch off the fire and check continued boiling five simulated seconds later. Require identical save bytes with and without restart and listener queries. Move the pan, mix another pour and reject a fifth. On the uninterrupted path compare the pan's instantaneous slope at 300 s with the first ten seconds after dry-out. Pour again and compare against an empty control.
+
+| Host | Boiling (s) | Dry (s) | Wet → dry pan (°C/s) | Export (J) | Absolute energy residual (J) |
+|---|---:|---:|---:|---:|---:|
+| Grid | 173.233 | 317.200 | 0.082 → 1.548 | 667,309 | 3.73 × 10⁻⁹ |
+| Mesh | 173.233 | 317.217 | 0.082 → 1.548 | 667,310 | 3.17 × 10⁻⁸ |
+
+The balance includes remaining fuel, air, wall, losses, iron, jug, liquid and vapour export. Require residual below 0.0001 J and check the liquid plus exported mass within 10⁻¹⁰ kg of the pour on each step. Export is slightly below the 668,750 J saturated benchmark because some mass leaves below 100 °C. The isolated water model has no incoming heat from humidity or condensation.
+
+Windows x64 Release, RTX 4070 Ti SUPER, 1920 × 1080. Load paused during residual boiling in a fresh process. Resume with the fire out, relight, hold X briefly, pour again, export with F4. These short F3 traces group frames by actual advances. They include drawing and presentation costs and cannot isolate the cost of water.
+
+| Trace | Frames | One advance, count | Mean simulation / draw (ms) | Ten advances, count | Mean simulation / draw (ms) |
+|---|---:|---:|---:|---:|---:|
+| [Grid](../benchmarks/results/2026-12-23-water-grid.csv) | 127 | 90 | 0.068 / 6.168 | 30 | 0.487 / 7.109 |
+| [Mesh](../benchmarks/results/2026-12-23-water-mesh.csv) | 128 | 92 | 0.067 / 8.993 | 31 | 0.548 / 9.494 |
+
+Check rain separately with **R** while walking. Approach the open door, cross the threshold, turn back and inspect through both openings. Streaks should stay visible outdoors without drawing over indoor surfaces. The shader checks depth and approximates roof cover. This tests presentation only.
 
 ### Range sound
 

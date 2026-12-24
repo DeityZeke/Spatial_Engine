@@ -53,14 +53,19 @@ void subdivide(Cells &cells, Box focus, double spacing, std::optional<Box> &chan
 } // namespace
 // Shared face area times reciprocal series resistance per unit area.
 // Every coarse/fine patch participates once, with opposite signs.
-double faceConductance(Box a, Box b, double k1, double k2) {
+double faceConductance(Box a, Box b, double k1, double k2, double resistance) {
+    require(std::isfinite(resistance) && resistance >= 0);
     if (k1 == 0 || k2 == 0)
         return 0;
     auto patch = faceContact(a, b);
     if (!patch)
         return 0;
     auto axis = patch->axis;
-    return patch->area() / (.5 * ((a.hi[axis] - a.lo[axis]) / k1 + (b.hi[axis] - b.lo[axis]) / k2));
+    return patch->area() / (resistance + .5 * ((a.hi[axis] - a.lo[axis]) / k1 + (b.hi[axis] - b.lo[axis]) / k2));
+}
+double phaseFraction(double surplusJ, double latentJ) {
+    require(latentJ > 0 && std::isfinite(latentJ) && std::isfinite(surplusJ));
+    return std::clamp(surplusJ / latentJ, 0., 1.);
 }
 ThermalState ThermalBody::state(const Heat &h) const {
     auto &m = materials->at(h.material);
@@ -76,7 +81,7 @@ ThermalState ThermalBody::state(const Heat &h) const {
         return {melt + progress / h.capacity, 0};
     if (progress > width)
         return {melt + (progress - width) / h.capacity, 1};
-    return {melt, progress / width};
+    return {melt, phaseFraction(progress, width)};
 }
 Heat ThermalBody::initialHeat(const ThermalMaterial &m, size_t i, double reference) {
     require(valid(m.support) && m.density > 0 && m.specificHeat > 0 && m.conductivity >= 0 &&

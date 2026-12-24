@@ -1744,6 +1744,90 @@ void rangeTrial(Style style) {
     CHECK(std::abs(oxygen + a.oxygenIn - a.oxygenOut - a.oxygenUsed - a.room.oxygen()) < 1e-8);
     CHECK(std::abs(a.oxygenUsed * w.oxygenDensity * w.joulesPerKgO2 - (fuel - w.fuelJ())) < 1e-4);
 }
+void boilingTrial(Style style) {
+    World w;
+    auto &h = w.stove.emplace(false, true);
+    auto old = h.encode();
+    old.resize(old.size() - 56);
+    old[3] = 1;
+    auto legacy = Hearth::decode(old);
+    CHECK(legacy.idealContact && !legacy.water().kg && !h.idealContact);
+    while (w.refuel()) {}
+    h.move(2, 1);
+    CHECK(h.pour());
+    auto air = build(style, w).air;
+    auto total = [&] {
+        double sum = w.fuelJ() + w.airState.room.energy(w.shell) + w.airState.lost;
+        for (int i = 0; i < 4; ++i)
+            sum += h.piece(i).inventory().energy;
+        return sum + h.water().joules + h.water().exportedJ +
+               h.remaining() * Hearth::doseKg * WaterPool::specificHeat * Hearth::doseC;
+    };
+    double initial = total();
+    auto windy = w;
+    windy.apply(Action::door);
+    windy.apply(Action::window);
+    windy.tick(build(style, windy).air);
+    w.tick(air);
+    CHECK(windy.stove->water().exportedKg > h.water().exportedKg && h.water().exportedKg > 0);
+    w.apply(Action::fire);
+    auto start = std::chrono::steady_clock::now();
+    int boilStep = 0, dryStep = 0;
+    double wetRate = 0, dryTemp = 0;
+    for (int i = 1; i <= 60 * 370; ++i) {
+        w.tick(air);
+        CHECK(std::abs(h.water().kg + h.water().exportedKg - .25) < 1e-10);
+        if (!boilStep && h.boilingRate())
+            boilStep = i;
+        if (i == 210 * 60) {
+            CHECK(h.boilingRate() > 0 && std::abs(h.water().degrees() - 100) < 1e-8);
+            auto bytes = w.saveCabin();
+            auto resumed = World::loadCabin(bytes, {0, 1, -2}, style);
+            CHECK(resumed.saveCabin() == bytes);
+            auto other = w;
+            auto resumedAir = build(style, resumed).air;
+            other.apply(Action::fire);
+            resumed.apply(Action::fire);
+            auto wet = h.water().kg;
+            for (int j = 0; j < 300; ++j) {
+                other.tick(air);
+                resumed.tick(resumedAir);
+                (void)listen(Walker{}, resumed.windAt({}, resumed.draft(resumedAir), nullptr), 0,
+                             &*resumed.stove);
+            }
+            CHECK(other.saveCabin() == resumed.saveCabin());
+            CHECK(other.stove->water().kg < wet && other.stove->boilingRate() > 0);
+            other.stove->move(1, 0);
+            CHECK(other.stove->water().kg == resumed.stove->water().kg);
+            CHECK(other.stove->pour() && other.stove->water().degrees() < 60);
+            CHECK(other.stove->pour() && other.stove->pour() && !other.stove->pour());
+        }
+        if (i == 300 * 60)
+            wetRate = w.plateRate;
+        if (!h.water().kg && !dryStep) {
+            dryStep = i;
+            dryTemp = h.temperature(3);
+        }
+        if (dryStep && i == dryStep + 600)
+            break;
+    }
+    double dryRate = (h.temperature(3) - dryTemp) / 10;
+    double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    std::cout << "Water boil " << boilStep / 60. << " s dry " << dryStep / 60. << " s rates "
+              << wetRate << " -> " << dryRate << " C/s export " << h.water().exportedJ
+              << " J budget error " << total() - initial << " J trial " << elapsed << " s" << std::endl;
+    CHECK(boilStep && dryStep > 300 * 60 && !h.vapourRate() && dryRate > wetRate * 3);
+    CHECK(std::abs(total() - initial) < 1e-4);
+    auto dry = w;
+    double beforePour = h.temperature(3);
+    CHECK(h.pour());
+    for (int i = 0; i < 60; ++i) {
+        w.tick(air);
+        dry.tick(air);
+    }
+    CHECK(h.temperature(3) < dry.stove->temperature(3) && h.temperature(3) < beforePour);
+    CHECK(std::abs(total() - initial) < 1e-4);
+}
 void woodlandAudio(Style style) {
     World w;
     w.stove.emplace(false, true);
@@ -1825,6 +1909,8 @@ void soundMix() {
         return Levels{std::sqrt(total / (2 * pcm.size())), total ? difference / total : 0, peak};
     };
     CHECK(measure({}).rms == 0);
+    auto simmer = measure({.simmer = .6f, .panGain = 1});
+    CHECK(simmer.rms > 0 && measure({.simmer = 1, .bubbles = 1, .panGain = 1}).rms > simmer.rms);
     auto outside = measure({.windSpeed = 4});
     auto inside = measure({.windSpeed = 4, .indoors = true});
     CHECK(outside.rms > 2 * inside.rms && inside.rms > 0);
@@ -1848,6 +1934,7 @@ int main() {
         woodlandAudio(style);
         calibratedFire(style);
         rangeTrial(style);
+        boilingTrial(style);
     }
     for (auto style : {Style::grid, Style::mesh})
         forgeTrial(style);

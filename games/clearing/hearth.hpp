@@ -2,6 +2,7 @@
 #include "checkpoint.hpp"
 #include "layers.hpp"
 #include "surfaces.hpp"
+#include "water.hpp"
 
 namespace clearing {
 class Hearth {
@@ -16,6 +17,10 @@ class Hearth {
     spatial::ThermalMaterial recipe(int i) const;
     bool forgeKit{};
     bool rangeKit{};
+    spatial::WaterPool pool;
+    unsigned pours{};
+    double boiled{}, evaporated{};
+    double waterOffer(double dt) const;
     double height(int column) const;
 
   public:
@@ -32,6 +37,16 @@ class Hearth {
     explicit Hearth(bool forge = false, bool range = false);
     bool forge() const { return forgeKit; }
     bool range() const { return rangeKit; }
+    static constexpr double doseKg = .25, doseC = 20, wetArea = .28125 * .28125;
+    static constexpr unsigned doses = 4;
+    bool idealContact{};
+    double resistance() const { return rangeKit && !idealContact ? .00062 : 0; }
+    const spatial::WaterPool &water() const { return pool; }
+    unsigned remaining() const { return doses - pours; }
+    double boilingRate() const { return boiled; } // kg/s in last step
+    double vapourRate() const { return boiled + evaporated; }
+    bool pour();
+    spatial::Vec waterSurface() const;
     double wallCoupling(int i, double wall) const;
     double wallWatts(double wall) const;
     unsigned color(int i) const;
@@ -56,7 +71,7 @@ class Hearth {
     };
     Reading plateReading(const spatial::LayeredAir &, double boundary, bool fixed, double intensity) const;
     spatial::ContactStep step(double intensity, double dt, const spatial::LayeredAir &, double boundary,
-                              double &highJ, bool fixed = false);
+                              double &highJ, bool fixed = false, double airSpeed = 0);
     spatial::save::Bytes encode() const;
     static Hearth decode(std::span<const std::uint8_t>);
 };

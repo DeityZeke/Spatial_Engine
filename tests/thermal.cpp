@@ -1,4 +1,5 @@
 #include "thermal.hpp"
+#include "water.hpp"
 #include <iostream>
 #include <chrono>
 
@@ -39,6 +40,35 @@ void reject(auto run) {
         return;
     }
     throw std::runtime_error("expected rejection");
+}
+void waterAndResistance() {
+    Box left{{0, 0, 0}, {1, 2, 1}}, right{{1, 0, 0}, {2, 2, 1}};
+    CHECK(faceConductance(left, right, 2, 2) == 4);
+    CHECK(faceConductance(left, right, 2, 2, .5) == 2);
+    CHECK(faceConductance(right, left, 2, 2, .5) == 2);
+    reject([&] { faceConductance(left, right, 2, 2, -.1); });
+    WaterPool pool;
+    CHECK(!pool.exchange(123, 1).acceptedJ);
+    pool.pour(.25, 20);
+    CHECK(pool.joules == 20900);
+    CHECK(pool.exchange(83600, 0).acceptedJ == 83600 && pool.degrees() == 100);
+    auto half = pool.exchange(282125, 0);
+    CHECK(half.boiledKg == .125 && pool.kg == .125 && pool.degrees() == 100);
+    CHECK(pool.exportedJ == 334375);
+    auto rest = pool.exchange(1e6, 0);
+    CHECK(rest.acceptedJ == 282125 && rest.boiledKg == .125);
+    CHECK(!pool.kg && !pool.joules && pool.exportedJ == 668750 && pool.exportedKg == .25);
+    pool.pour(.25, 20);
+    double start = pool.joules + pool.exportedJ;
+    auto cooling = pool.exchange(0, .001);
+    CHECK(cooling.evaporatedKg == .001 && !cooling.boiledKg && pool.degrees() < 20);
+    CHECK(std::abs(pool.joules + pool.exportedJ - start) < 1e-8);
+    double liquid = pool.kg;
+    reject([&] { pool.pour(.1, 101); });
+    reject([&] { pool.exchange(100, -.1); });
+    CHECK(pool.kg == liquid);
+    pool.exchange(-1e9, 1);
+    CHECK(!pool.joules && pool.kg == liquid);
 }
 void phases() {
     constexpr Box unit{{0, 0, 0}, {1, 1, 1}};
@@ -296,6 +326,7 @@ void lifecycle(double side) {
 }
 } // namespace
 int main() {
+    waterAndResistance();
     phases();
     materials();
     recovery();

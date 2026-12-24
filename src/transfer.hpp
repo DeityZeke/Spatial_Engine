@@ -110,5 +110,6 @@ ContactStep advanceContacts(std::span<SolidOwner>, std::span<const double> watts
                             double bathWattsPerK = 0, double bathDegrees = 0,
                             std::span<const double> localDegrees = {},
                             std::span<const double> localWattsPerK = {},
-                            const RadiantExchange *radiation = nullptr);
+                            const RadiantExchange *radiation = nullptr,
+                            double resistanceM2KPerW = 0);
 } // namespace spatial

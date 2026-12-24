@@ -1,5 +1,7 @@
 # Experimental results
 
+The [grid](2026-12-23-water-grid.csv) and [mesh](2026-12-23-water-mesh.csv) traces cover [residual boiling and a cold pour](../../tests/README.md#open-water). The last seven columns are liquid mass, liquid temperature (zero placeholder when empty), cumulative vapour mass and energy, last-step boiling and total vapour rates, and iron interface resistance. Boiling contributes to total vapour. Rates describe the most recent simulation step, including while paused.
+
 The [grid](2026-12-23-range-grid.csv) and [mesh](2026-12-23-range-mesh.csv) range traces cover [draft changes and pan movement](../../tests/README.md#live-range-measurements) after restart. The final eight columns give lower-layer oxygen fraction, equivalent oxygen consumption rate, fire fraction, outward flue flow, measured firebox area, pan temperature, net contact power into the pan and net radiation into the lining. Iron temperature here is the centre plate. Rates are instantaneous. Energy columns sum steps within the frame.
 
 The Forge [grid](2026-12-23-forge-grid.csv) and [mesh](2026-12-23-forge-mesh.csv) traces follow [melting and removal after restart](../../tests/README.md#live-forge-measurements). The final columns track optical upload bytes, temperatures, wax liquid fraction and instantaneous transfer rates. Wax heat to air is positive for loss. The copper readings are inactive in this kit.

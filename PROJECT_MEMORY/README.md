@@ -2,6 +2,14 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-23 · Open water on the range
+
+- In either [Range.cmd](../games/clearing/README.md#boil-water), press 2, W and U five times (only U repeats). Hold X for approximately 18 real seconds to boil, 32 total to dry. F extinguishes, I compares ideal and resistive contact. H hides the readings. W in this view pours one of four 250 g measures from a separate jug. The water moves with the skillet. F5/F9 preserve the jug, water, export totals and transfer rates in RNG2 inside HOT7. RNG1 resumes dry with ideal joints.
+- [WaterPool](../src/water.hpp) tracks mass and energy at fixed atmospheric pressure. Generic contact resistance defaults to zero outside the new range. The water film, contact resistance and dry-air evaporation law are experimental. The camera and pan sample the same approximate airflow at independent positions. Physical transfers run with the listener absent. Visible mist and sound follow state. Preserve the principle **Author the cold object. Simulate the heat. Derive the appearance.**
+- [Tests and traces](../tests/README.md#open-water) cover phase energy, partial boiling, afterheat, dry-out, cold pours, observational independence and restart. Standalone 9/9, CPU and Vulkan 10/10 each, both tours passed. Played both ranges at 1920 × 1080, inspected hidden and live views, loaded paused saves in fresh processes and sampled audio offline. Updated the shader buffer guard for all construction views. No physical speaker calibration.
+- Fixed Nathan's rain report in both games. Streaks now test a sampled depth against the first surface and approximate cabin roof cover, independent of camera location. Checked both directions through the door and looked out the window. No general roof interception or wind-blown rain transport yet.
+- Suggested next step is a finite humidity inventory with ventilation export, condensation on cold surfaces and evaporation feedback. The current vapour boundary exports sensible and latent energy once. Replace that destination without double-counting it or requiring the mist renderer. Keep the canonical master unchanged.
+
 ## 2026-12-23 · Wind at the listener
 
 - Nathan wants the player to sample local airflow. The older mix coupled a wind-like sound to the range. Both games now use the active camera, including the close views. Fire keeps the ember events with a quieter background. [Wind](../docs/Environmental_and_Resource_Systems.md#listener-wind-estimate) has its own noise, speed, direction and indoor filter. The estimate is read-only. Replace straight paths and outdoor shelter rays with resolved flow when available. Interior obstacles, eddies and canopy permeability remain open.

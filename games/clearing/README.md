@@ -42,6 +42,17 @@ Launch [Microvoxel Range.cmd](../microvoxel/Range.cmd) or [Traditional 3D Range.
 
 The three iron plates touch along their sides. The skillet's base is its thermal body. The rim, grip and casing are visual details. Heat transfer to the pan uses the same contact calculation as the [copper trial](#compare-copper-cooling). Review the [draft and heat assumptions](../../docs/Environmental_and_Resource_Systems.md#combustion-and-range-draft) and [measurements](../../tests/README.md#calibrated-combustion).
 
+### Boil water
+
+![Bubbles and mist over the pan after the flame goes out](range-mist.png)
+
+1. Start either **Range.cmd**. **2** moves the skillet to the centre. **W** pours 250 g of water at 20 °C. The jug holds four measures. **W** still walks forward outside the close view.
+2. Press **U** five times to load the remaining wood. Leave the inlet open. Hold **X** for about 18 seconds of real time to reach boiling from cold. The water warms, loses some mass before boiling, then holds near 100 °C as it boils. Compare the pan temperature with the water temperature.
+3. At a steady boil, press **F** to extinguish the fire. Hide readings with **H**. Watch for bubbles and listen as the iron continues supplying heat. Move the skillet to a colder plate or add a second measure to quiet it.
+4. For dry-out, leave a single measure over the lit centre for about 32 seconds total at 10×. Watch the temperature climb faster after the water runs out. Pour again to cool the hot pan. **I** toggles ideal versus resistive contact at the iron joints. New ranges start resistive.
+
+**F5** and **F9** include the jug, pan, accumulated vapour export and contact mode. The water travels with the pan. Its visible level follows its mass. Mist represents nearby droplets for visual feedback. Vapour leaves through an [accounted boundary](../../docs/Environmental_and_Resource_Systems.md#open-water-on-the-range). Room humidity, condensation, spills and refilling from the rain bucket remain future work.
+
 ## Forge
 
 Launch [Microvoxel Forge.cmd](../microvoxel/Forge.cmd) or [Traditional 3D Forge.cmd](../traditional_3d/Forge.cmd). Both start paused. Four portions of wood have heated the iron on the pad for 210 simulated seconds with the door and window open. The fire is now out. The iron is about 894 °C and the wax is solid.

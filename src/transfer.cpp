@@ -462,7 +462,9 @@ void MaterialAssembly::replace(DomainId id, Box cut, DomainId newId, bool joinin
 }
 ContactStep advanceContacts(std::span<SolidOwner> owners, std::span<const double> watts, double dt,
                             double bathK, double bath, std::span<const double> localDegrees,
-                            std::span<const double> localWattsPerK, const RadiantExchange *radiation) {
+                            std::span<const double> localWattsPerK, const RadiantExchange *radiation,
+                            double resistance) {
+    require(std::isfinite(resistance) && resistance >= 0);
     if (radiation)
         radiation->validate(owners);
     require(localWattsPerK.empty() || localWattsPerK.size() == owners.size());
@@ -500,7 +502,7 @@ ContactStep advanceContacts(std::span<SolidOwner> owners, std::span<const double
             auto &other = sites[j];
             require(owners[j]->solid().body.field().domain != b.field().domain &&
                     !volume(intersection(a.world, other.world)));
-            double g = faceConductance(a.world, other.world, a.k, other.k);
+            double g = faceConductance(a.world, other.world, a.k, other.k, resistance);
             if (!g)
                 continue;
             double q = g * (t - other.degrees);

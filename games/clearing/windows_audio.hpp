@@ -17,7 +17,7 @@ class WindowsAudio {
     WindowsAudio(const WindowsAudio &) = delete;
     WindowsAudio &operator=(const WindowsAudio &) = delete;
     void play(SoundScene scene) {
-        if (!attempted && (scene.fire || scene.windSpeed)) {
+        if (!attempted && (scene.fire || scene.windSpeed || scene.simmer || scene.bubbles)) {
             attempted = true;
             constexpr DWORD rate = WoodlandSound::sampleRate;
             static_assert(sizeof(StereoFrame) == 4);

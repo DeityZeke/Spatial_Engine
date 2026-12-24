@@ -156,6 +156,7 @@ Draft World::draft(const Openings &air) const {
     double door = q[0] + q[1], window = q[2] + q[3], shaft = q[4], intake = q[5];
     return {std::move(flow), door, window, shaft, intake, gaps, std::move(env.vents)};
 }
+static Vec indoorVelocity(Vec point, std::span<const double> bands, std::span<const Vent> vents);
 WindSample World::windAt(Vec point, const Draft &flow, const Obstacles *shelter) const {
     if (!interior(point)) {
         Vec wind = windVelocity();
@@ -172,28 +173,31 @@ WindSample World::windAt(Vec point, const Draft &flow, const Obstacles *shelter)
         }
         return {wind * (exposure / 5), false};
     }
+    return {indoorVelocity(point, flow.bands, flow.vents), true};
+}
+static Vec indoorVelocity(Vec point, std::span<const double> bands, std::span<const Vent> vents) {
     // Read-only approximation for the one-room preview. Distribute each inlet
     // among the outlets by their share of exhaust. Each path has a faster core
     // and a soft edge. Opposing contributions combine as vectors.
-    if (flow.vents.size() != flow.bands.size())
+    if (vents.size() != bands.size())
         throw std::invalid_argument("draft geometry mismatch");
     Vec velocity{};
     double exhaust = 0;
-    for (double q : flow.bands)
+    for (double q : bands)
         exhaust += std::max(0., -q);
     auto centre = [](const Aperture &a) {
         // The exterior chimney cap connects to the room at the hearth.
         return Vec{a.centre.x, .5 * (a.bottom + a.top), a.centre.z};
     };
-    for (size_t i = 0; i < flow.bands.size(); ++i) {
-        if (flow.bands[i] <= 0)
+    for (size_t i = 0; i < bands.size(); ++i) {
+        if (bands[i] <= 0)
             continue;
-        auto &a = flow.vents[i].opening;
+        auto &a = vents[i].opening;
         Vec start = centre(a);
-        for (size_t j = 0; j < flow.bands.size(); ++j) {
-            if (flow.bands[j] >= 0)
+        for (size_t j = 0; j < bands.size(); ++j) {
+            if (bands[j] >= 0)
                 continue;
-            auto &b = flow.vents[j].opening;
+            auto &b = vents[j].opening;
             Vec path = centre(b) - start;
             double span = length(path);
             if (span < 1e-6)
@@ -202,13 +206,13 @@ WindSample World::windAt(Vec point, const Draft &flow, const Obstacles *shelter)
             double t = std::clamp(dot(point - start, direction) / span, 0., 1.);
             Vec offset = point - (start + path * t);
             double area = std::lerp(a.area, b.area, t) + .15 * span * t * (1 - t);
-            double volumeRate = flow.bands[i] * (-flow.bands[j] / exhaust);
+            double volumeRate = bands[i] * (-bands[j] / exhaust);
             // Fall off gradually away from the core to represent entrained room air.
             double weight = 1. / (1. + dot(offset, offset) / (.04 + .28 * area));
             velocity = velocity + direction * (weight * volumeRate / area);
         }
     }
-    return {velocity, true};
+    return velocity;
 }
 void World::tick(const Openings &air, double dt, AtmosphereWork *work) {
     Shelter site{*this, air, {}};
@@ -229,8 +233,12 @@ void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *wor
         if (w.stove) {
             auto &next = pending.emplace_back(Prepared{*w.stove, {}, burn.remainingJ});
             double highJ;
+            double speed = 0;
+            if (w.stove->water().kg)
+                speed = length(indoorVelocity(w.stove->waterSurface(), airflow(w.airState.room, env).bands,
+                                              env.vents));
             next.contact = next.stove.step(burn.rate.intensity, dt, w.airState.room, w.boundary(), highJ,
-                                           w.fixedCooling);
+                                           w.fixedCooling, speed);
             env.highExchangeWatts = highJ / dt;
             env.wallExchangeWatts = w.stove->wallWatts(w.airState.room.wall);
             env.lowExchangeWatts = (next.contact.exported - highJ) / dt - env.wallExchangeWatts;

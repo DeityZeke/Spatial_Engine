@@ -422,7 +422,7 @@ std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> 
         throw std::invalid_argument("invalid heat array view");
     if (d.gridBits && view.highlight < 2)
         throw std::logic_error("packed preview is lab only");
-    if ((view.highlight == 6 || view.highlight == 7) && (d.hasSecond || d.gridBits || d.sampleCount != 176))
+    if (view.highlight >= 6 && (d.hasSecond || d.gridBits || d.sampleCount != constructionFloats))
         throw std::invalid_argument("invalid construction view");
     if (view.highlight >= 2 && view.highlight <= 5)
         view.time = float(d.gridBits);
