@@ -72,8 +72,26 @@ struct Frame {
     std::vector<Box> blockers;
     Openings air;
     size_t fixedItems{}, fixedBlockers{};
+    bool rangeFurniture{};
 };
 struct Shelter;
+struct WaterKit {
+    static constexpr unsigned yard = 3;
+    static constexpr double shelf = .625;
+    static constexpr Box supports[]{{{2.46875, shelf-.0390625, 1.5}, {2.8125, shelf, 3.40625}},
+                                    {{3.875, shelf-.046875, 2.15625}, {4.375, shelf, 2.75}}};
+    static constexpr double outlets[]{2.9375, 1.96875};
+    std::array<unsigned, 2> slots{0, 2};
+    std::array<WaterPool, 2> cups{};
+    Liquid travelling, missed, overflow, rainIn;
+    double dripRate{}, rainRate{};
+    Box cavity(unsigned i) const;
+    bool move(unsigned i, unsigned destination);
+    void validate() const;
+    double accountedKg() const;
+    double accountedJ() const;
+    double advance(Moisture &, const Moisture::Boundary &, const Obstacles *, bool rain, double dt);
+};
 struct World {
     bool opened = false, burning = false, lit = true, damper = true, raining = false, windy = true,
          reversed = false, day = true;
@@ -90,6 +108,7 @@ struct World {
     Atmosphere airState{.room = {{69, 12, 0}, {6, 12, 0}, 12}, .plumes = {}};
     static constexpr double glassCapacity = 16000, glassArea = 2.13, dryWeatherRH = .83;
     Moisture moisture = Moisture::initial(75, 12, dryWeatherRH, glassCapacity);
+    WaterKit vessels;
     double humidity() const { return moisture.relative(airState.room.volume(), airState.room.mean()); }
     double glassC() const { return moisture.surfaceC(glassCapacity); }
     double water = 0, spilled = 0;

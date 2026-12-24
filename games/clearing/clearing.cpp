@@ -224,13 +224,14 @@ void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *wor
         ContactStep contact;
         double fuelJ;
         Moisture moisture;
+        WaterKit vessels;
     };
     std::vector<Prepared> pending;
     for (auto &[w, air, offset] : sites) {
         Burn burn{};
         auto env = w.settings(air, dt, &burn);
         if (w.stove) {
-            auto &next = pending.emplace_back(Prepared{*w.stove, {}, burn.remainingJ, w.moisture});
+            auto &next = pending.emplace_back(Prepared{*w.stove, {}, burn.remainingJ, w.moisture, w.vessels});
             const auto &room = w.airState.room;
             double highJ;
             double speed = 0, exchange = 0;
@@ -252,6 +253,7 @@ void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *wor
                                             World::glassCapacity, World::glassArea, 1 - .25 * w.windowSteps};
                 double watts = next.moisture.advance(boundary, dt, after.exportedKg - before.exportedKg,
                                                       after.exportedJ - before.exportedJ) / dt;
+                watts += next.vessels.advance(next.moisture, boundary, air.obstacles.get(), w.raining, dt) / dt;
                 env.lowExchangeWatts += watts * room.low.volume / room.volume();
                 env.highExchangeWatts += watts * room.high.volume / room.volume();
             }
@@ -269,6 +271,7 @@ void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *wor
                 (next.stove.temperature(Hearth::plate) - world.stove->temperature(Hearth::plate)) / dt;
             world.stove = std::move(next.stove);
             world.moisture = next.moisture;
+            world.vessels = next.vessels;
             world.contact = next.contact;
             if (next.fuelJ < world.fuelJ()) {
                 world.starterJ = std::min(world.starterJ, next.fuelJ);
@@ -311,6 +314,16 @@ void Walker::walk(const Frame &f, double ahead, double strafe, double dt, bool v
         for (auto &b : f.blockers)
             if (x > b.lo.x - .22 && x < b.hi.x + .22 && z > b.lo.z - .22 && z < b.hi.z + .22)
                 return false;
+        // Old village saves may start inside the newly furnished footprint.
+        // Let the walker leave, then reject further entry.
+        if (f.rangeFurniture)
+            for (auto b : WaterKit::supports) {
+                auto inside = [&](double u, double v) {
+                    return u > b.lo.x - .22 && u < b.hi.x + .22 && v > b.lo.z - .22 && v < b.hi.z + .22;
+                };
+                if (inside(x, z) && !inside(eye.x, eye.z))
+                    return false;
+            }
         return true;
     };
     if (free(eye.x + dx, eye.z))

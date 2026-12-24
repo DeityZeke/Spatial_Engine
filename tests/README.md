@@ -64,23 +64,57 @@ Windows x64 Release, RTX 4070 Ti SUPER, 1920 × 1080. Load paused during residua
 
 Check rain separately with **R** while walking. Approach the open door, cross the threshold, turn back and inspect through both openings. Streaks should stay visible outdoors without drawing over indoor surfaces. The shader checks depth and approximates roof cover. This tests presentation only.
 
+### Liquid containment
+
+Run `thermal_tests`, `clearing_tests`, `village_tests` and both Vulkan tours. See [play instructions](../games/clearing/README.md#collect-and-reuse-water) and the [balance convention](../docs/Environmental_and_Resource_Systems.md#runoff-and-containment).
+
+- [Standalone](thermal.cpp) tests derive capacity and level from interior dimensions, route a falling batch to the highest eligible opening, break equal-height ties by stable ID and check rim boundaries. A full upper vessel intercepts the stream and returns excess. Invalid transfers and repeated identities leave inventories unchanged. Film drainage preserves temperature and accounts for the released heat.
+- [Both hosts](clearing.cpp) start with the 250 g daytime trial below. At dry-out plus ten seconds, each vessel held about 0.090 g. Move A aside for one second. It evaporates while B collects. Test rejection at an occupied spot, then move A to the yard. The canopy blocks rain. Fifty uncovered seconds at 1 mm/s deliver 976.56 g to a 915.53 g vessel. Overflow is about 61.13 g. Pour into the hot skillet and continue for two seconds with more rain. Combined residuals stay below 10⁻⁹ kg and 0.0001 J. A separate partially full pan test keeps rejected liquid and heat in the donor.
+- A HOT9 save carries both placements, liquid inventories and export counters, transit, rain, miss and spill totals and last rates. The skillet uses RNG3 after its first vessel transfer. Extra saves, level and humidity queries on one trajectory leave the continued bytes equal after restart. [Village tests](village.cpp) check a remote vessel during rain, exhaustive smoke agreement, page reuse and VIL1 restart. Both games also loaded previous HOT8 night saves during live play.
+- The Vulkan tours move a vessel away, collect rain, deploy the canopy and pour both condensate and rain. Live 1920 × 1080 play in both games exercised occupied positions, selection, reload, pan cooling and F4 export. The shader reads water levels and discharge. It cannot feed the solver.
+
+#### Village cost with vessels
+
+Run `village_bench 1000` for the unchanged [shared inlet sweep](#shared-inlet-search) and `village_bench 1000 vessels` for the added [stand comparison](../benchmarks/results/2026-12-23-vessels.csv). Both use the same exhaustive, indexed and shared search checks. Equality compares final serialized records across search modes within each run. Wet state and record formats intentionally differ across revisions.
+
+In the added trial every house has one yard vessel and one under the roof, with no fires. After one warm-up step, measure 30 ticks and require water only in the yard vessels during rain. Shared search mean ms per tick on this machine follows. The rain difference includes changed atmospheric conditions, visibility queries, rain and evaporation work. It does not isolate a single routine.
+
+| Houses | Grid dry | Grid rain | Mesh dry | Mesh rain |
+|---:|---:|---:|---:|---:|
+| 20 | 0.149 | 0.165 | 0.129 | 0.158 |
+| 1,000 | 7.250 | 7.482 | 6.910 | 8.179 |
+
+Each range checkpoint adds 152 bytes for the kit and another 16 after the first vessel pour. Each range scene adds 34 analytical boxes and the construction sample buffer grows by 64 bytes. The live F4 columns end in `cup_a_kg,cup_b_kg,runoff_kg,missed_kg,overflow_kg,rain_in_kg,to_pan_kg`. The final four are cumulative.
+
+Shared search mean milliseconds per tick from [before](../benchmarks/results/2026-12-23-containment-before.csv) and [after](../benchmarks/results/2026-12-23-containment-after.csv). Each run completed 132 three-way comparisons. The established fire cases measure 120 ticks after 480 warm-up ticks. The other 1,000-house cases measure only three ticks. Treat these single-run differences as observations, especially the synthetic front.
+
+| Workload | Grid before | Grid after | Mesh before | Mesh after |
+|---|---:|---:|---:|---:|
+| 20 houses, 20 established fires | 0.668 | 0.694 | 0.686 | 0.658 |
+| 1,000 houses, 20 established fires | 7.166 | 7.072 | 7.191 | 7.057 |
+| 1,000 idle | 6.568 | 6.453 | 6.542 | 6.488 |
+| 1,000 newly cooking | 11.760 | 11.843 | 11.692 | 11.389 |
+| 1,000 synthetic smoke front | 75.34 | 63.94 | 79.00 | 79.22 |
+
+With 20 established fires across 1,000 houses, private process memory changed from 23.30 to 23.98 MiB grid and 27.59 to 29.17 MiB mesh. Rebuilding all 1,000 cabins took 1.51 s grid and 9.72 s mesh after the change, with 150.6 and 780.8 MiB private respectively. These samples include allocator history and retained reference records. They cannot attribute memory differences to the vessels alone.
+
 ### Window condensation
 
 [thermal_tests](thermal.cpp) checks saturation near 20 °C, declining RH at fixed water mass under warming, a 10% air replacement (75% to 72.5% RH with 50% outdoors), deposition onto a 5 °C surface against a dry control, transferred latent and sensible heat, re-evaporation and failure without publication. [clearing_tests](clearing.cpp) compares pan evaporation in saturated and moving air. The [range](../games/clearing/README.md#fog-the-window) now credits each gram leaving the liquid to the room. Never sum the pan’s cumulative emission with current vapour inventory.
 
-Repeat the cold 250 g [open-water trial](#open-water) in daytime. Boiling began at 172.77 s (grid) and 172.75 s (mesh). Both pans dried at 317.35 s. Ten seconds later the absolute combined energy residual was below 0.0001 J and the moisture residual was below 10⁻⁹ kg. Include dry room and wall, ventilation losses, iron, fuel, jug, liquid, vapour, wet surface and signed net moisture-system boundary energy. Check the entire mass history, an invalid film rollback, HOT7 migration with earlier emissions assigned outside, HOT8 restart and byte-identical continued boiling after ignition is disabled with extra listener queries.
+Repeat the cold 250 g [open-water trial](#open-water) in daytime. Boiling began at 172.77 s (grid) and 172.75 s (mesh). Both pans dried at 317.35 s. Ten seconds later the absolute combined energy residual was below 0.0001 J and the moisture residual was below 10⁻⁹ kg. Include dry room and wall, ventilation losses, iron, fuel, jug, liquid, vapour, wet surface and signed net moisture-system boundary energy. Check the entire mass history, an invalid film rollback, HOT7 migration with earlier emissions assigned outside, HOT9 restart and byte-identical continued boiling after ignition is disabled with extra listener queries.
 
 Branch the same wet state for 50 s. Keep the door and window shut in one copy. In the other, open the door and slide the window halfway. Grid results below. Mesh ended with 704.1 g airborne and a clear pane in the ventilated copy.
 
 | Daytime state | Vapour (g) | RH | Glass (°C) | Film (g) |
 |---|---:|---:|---:|---:|
-| Before branching | 903.3 | 17.6% | 14.1 | 1.13 |
-| Shut | 896.7 | 15.1% | 14.6 | 2.31 |
+| Before branching | 903.3 | 17.6% | 14.1 | 0.90 |
+| Shut | 896.7 | 15.1% | 14.6 | 0.87 |
 | Ventilated | 703.6 | 43.4% | 13.8 | 0 |
 
-The ventilated room is cooler, so RH rises even as water leaves. Film depends on saturation at the surface. The Vulkan tours check the wet pane, an unobscured half opening and subsequent clearing.
+With runoff, film alone can decline while total collected water increases. The ventilated room is cooler, so RH rises even as water leaves. Film depends on saturation at the surface. The Vulkan tours check the wet pane, an unobscured half opening and subsequent clearing.
 
-Live Windows x64 Release, RTX 4070 Ti SUPER, 1920 × 1080. Restart paused from a closed night trial at 288 s with a 4.33 g film. Open Tab, enable F3, resume, open the sash twice with **]**, open the door, hold X briefly and export F4. The camera is looking at glass. Times are end-to-end frame components grouped by actual steps, without isolating the moisture solver.
+Historical profile before runoff, Windows x64 Release, RTX 4070 Ti SUPER, 1920 × 1080. Restart paused from a closed night trial at 288 s with a 4.33 g film. Open Tab, enable F3, resume, open the sash twice with **]**, open the door, hold X briefly and export F4. The camera is looking at glass. Times are end-to-end frame components grouped by actual steps, without isolating the moisture solver.
 
 | Trace | Frames | Single advances | Mean sim / draw (ms) | Ten advances | Mean sim / draw (ms) |
 |---|---:|---:|---:|---:|---:|

@@ -5,7 +5,7 @@ namespace clearing {
 namespace {
 using records::valid;
 constexpr unsigned legacy = 0x02544f48, timber = 0x03544f48, area = 0x04544f48, directOnly = 0x05544f48,
-                   mutual = 0x06544f48, rangeVersion = 0x07544f48, wet = 0x08544f48;
+                   mutual = 0x06544f48, rangeVersion = 0x07544f48, wet = 0x08544f48, runoff = 0x09544f48;
 } // namespace
 save::Bytes World::saveCabin(Vec origin) const {
     valid(stove.has_value());
@@ -35,6 +35,18 @@ save::Bytes World::saveCabin(Vec origin) const {
         for (double value : {moisture.vapourKg, moisture.vapourJ, moisture.filmKg, moisture.surfaceJ,
                              moisture.netOutKg, moisture.netOutJ})
             w.real(value);
+        vessels.validate();
+        for (auto slot : vessels.slots)
+            w.put(slot);
+        for (auto &cup : vessels.cups)
+            for (double value : {cup.kg, cup.joules, cup.exportedKg, cup.exportedJ})
+                w.real(value);
+        for (auto batch : {vessels.travelling, vessels.missed, vessels.overflow, vessels.rainIn}) {
+            w.real(batch.kg);
+            w.real(batch.joules);
+        }
+        w.real(vessels.dripRate);
+        w.real(vessels.rainRate);
     }
     w.real(water);
     w.real(spilled);
@@ -56,7 +68,7 @@ save::Bytes World::saveCabin(Vec origin) const {
     a.plumes.writeStationary(w, origin);
     valid(w.data.size() <= save::maxBytes - 8);
     records::Writer file;
-    file.put(range() ? wet : rangeVersion);
+    file.put(range() ? runoff : rangeVersion);
     file.put(records::checksum(w.data));
     file.data.insert(file.data.end(), w.data.begin(), w.data.end());
     return std::move(file.data);
@@ -66,7 +78,7 @@ World World::loadCabin(records::View bytes, Vec eye, Style style, std::optional<
     records::Reader r{bytes};
     auto version = r.get();
     valid(bytes.size() <= save::maxBytes &&
-          (version == wet || version == rangeVersion || version == mutual || version == directOnly ||
+          (version == runoff || version == wet || version == rangeVersion || version == mutual || version == directOnly ||
            version == area || version == timber || version == legacy));
     auto hash = r.get();
     valid(hash == records::checksum(r.rest));
@@ -104,12 +116,25 @@ World World::loadCabin(records::View bytes, Vec eye, Style style, std::optional<
         next.legacyOxygen = accelerated != 0;
     }
     auto &m = next.moisture;
-    if (version == wet) {
+    if (version >= wet) {
         valid(next.range());
         double expected = m.vapourKg + next.stove->water().exportedKg;
         m = {r.real(), r.real(), r.real(), r.real(), r.real(), r.real()};
         m.validate();
-        valid(next.glassC() <= 100 && std::abs(m.vapourKg + m.filmKg + m.netOutKg - expected) < 1e-8);
+        auto &v = next.vessels;
+        if (version == runoff) {
+            for (auto &slot : v.slots)
+                slot = r.get();
+            for (auto &cup : v.cups)
+                cup = {r.real(), r.real(), r.real(), r.real()};
+            for (auto batch : {&v.travelling, &v.missed, &v.overflow, &v.rainIn})
+                *batch = {r.real(), r.real()};
+            v.dripRate = r.real();
+            v.rainRate = r.real();
+            v.validate();
+        }
+        double actual = m.vapourKg + m.filmKg + m.netOutKg + v.accountedKg() + next.stove->fromVessels().kg;
+        valid(next.glassC() <= 100 && std::abs(actual - expected) < 1e-8);
     } else if (next.range()) {
         // Historical pan emissions already left the simulation.
         m.netOutKg = next.stove->water().exportedKg;

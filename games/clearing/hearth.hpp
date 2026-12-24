@@ -18,6 +18,7 @@ class Hearth {
     bool forgeKit{};
     bool rangeKit{};
     spatial::WaterPool pool;
+    spatial::Liquid decanted;
     unsigned pours{};
     double boiled{}, evaporated{};
     double waterOffer(double dt) const;
@@ -46,6 +47,9 @@ class Hearth {
     double boilingRate() const { return boiled; } // kg/s in last step
     double vapourRate() const { return boiled + evaporated; }
     bool pour();
+    static constexpr double panCapacity = wetArea * .015625 * 1000;
+    double pourFrom(spatial::WaterPool &);
+    spatial::Liquid fromVessels() const { return decanted; }
     spatial::Vec waterSurface() const;
     double wallCoupling(int i, double wall) const;
     double wallWatts(double wall) const;

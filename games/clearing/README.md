@@ -77,7 +77,19 @@ The three iron plates touch along their sides. The skillet's base is its thermal
 3. In the glass view press **]** twice to slide the sash halfway open, then **O** to open the door. Watch the wet half clear as you hold **X** for another 10–12 seconds. **[** closes one step. Click in this view or use **V** for a full toggle. Back at the range, brackets move the firebox slider.
 4. Try **F9** and leave the room closed instead. Compare **Vapour** (grams currently in the air), **RH** (relative humidity), **Film** (grams on the glass) and **From pan** (cumulative mass released). Warm air can gain water while its relative humidity falls. Cold glass can still fog.
 
-The current range has one mixed moisture inventory and one pane. Individual beads are visual details. Film runoff, spills, freezing and refilling from the rain bucket remain open.
+### Collect and reuse water
+
+![Condensate dripping into two vessels, including one returned from the yard](runoff.png)
+
+Try this in either **Range.cmd** or at a village range with **M**. Press **Tab** for the shelf. The teal vessel A starts under the left spout, the smaller copper-coloured B under the right. **Q** switches the selected vessel. The arrow marks it.
+
+1. Follow [Fog the window](#fog-the-window) through step 2. Leave the cabin closed. Once enough water collects on the pane, watch **Drips** and both vessel masses. Move A to **2** in the middle. The left stream now increases **Missed** while B continues collecting.
+2. Press **4** to move A to the yard stand. **R** toggles rain. **Y** adds or removes the canopy. Watch **Catch** fall to zero under cover. Hold **X** for about five seconds uncovered to fill A and see **Spill** increase. Switch to B with **Q** to check the shelf while A stays outdoors.
+3. Select A and press **1** to return it to the left spout. **3** is the right spout. Occupied positions reject moves. **E** pours into the skillet from either close view. Excess stays in the vessel. **Tab** returns to the stove. Heat the collected water and compare the pan temperature with a fresh jug dose.
+
+**F5** and **F9** include positions, water, heat, runoff in transit, missed drops and overflow. **F3** then **F4** exports the focused cabin's inventories and cumulative transfers. Weather affects every village house. The vessels stay on their own plot.
+
+The [first containment trial](../../tests/README.md#liquid-containment) uses upright vessels and four fixed placements. Moving and pouring are immediate. Beads illustrate grouped flow. Missed water and spills retain mass and energy in separate totals. There are no floor puddles, tipping, freezing or transfers from the existing rain barrel yet.
 
 ## Forge
 

@@ -131,7 +131,15 @@ The initial air is at 12 °C and 83% relative humidity. Exterior humidity is 83%
 
 The full pane has 2.13 m² of area and 16 kJ/K of dry heat capacity. It exchanges heat with room and outdoor air using experimental film coefficients of 4 and 35 W/(m² K). Compare room vapour pressure to the saturation pressure at the pane. The signed density difference times 0.012 m/s and exposed area determines the wetting or drying rate. Condensation transfers mass and energy to the pane, where the water contributes liquid heat capacity. This releases latent heat into the surface. Evaporation reverses the transfer and is limited by water and available energy. Retracted glass can dry to the exterior. Opening the sash never deletes stored moisture.
 
-Keep moisture accounting separate from the dry thermal ledger. The [comparison](../tests/README.md#window-condensation) tracks pan liquid, jug, room vapour, glass film and signed exterior transfer. The droplets on the moving pane sample its average wetness. No resolved droplet motion, local humidity gradients, condensation on other surfaces, runoff, freezing, combustion water or outdoor recycling yet.
+Keep moisture accounting separate from the dry thermal ledger. The [comparison](../tests/README.md#window-condensation) tracks pan liquid, jug, room vapour, glass film and signed exterior transfer. The droplets on the moving pane sample its average wetness. Local humidity gradients, freezing and combustion water remain open.
+
+#### Runoff and containment
+
+The [range experiment](../games/clearing/README.md#collect-and-reuse-water) retains 0.35 g/m² on the pane. Each step drains the excess toward the sill with a six-second exponential time constant. The previous travelling inventory releases water with a two-second time constant, divided evenly between two fixed outlets. The sill still serves the retracted pane. These are experimental timings and authored drainage paths. The shader samples discharge and liquid levels. Its individual drops have no mass of their own.
+
+The [liquid query](../src/water.hpp) chooses among upright openings by position and rim height. The [host](../games/clearing/water_kit.cpp) separately tests an upward ray from each opening centre against physical geometry. Unobstructed area receives rain at the outdoor temperature and 1 mm/s. Partial shade is unresolved. Each pool exchanges sensible heat with local air at 5 W/(m² K) and evaporates according to its vapour density deficit at 0.001 m/s. Wet area shrinks below 0.25 kg/m². Indoor evaporation credits room vapour and outdoor exchange enters the signed boundary totals.
+
+For the [coupled balance](../tests/README.md#liquid-containment), sum remaining jug, pan, air moisture, film, travelling liquid, both vessels, misses, spills and signed net exterior export. Subtract captured rain. Treat energy the same way, counting dry glass and wet film together, and include room, fuel, iron and thermal boundary losses. Pan emissions and pours are internal transfer histories. The yard stand imports from prescribed weather independently of the original rain bucket. Neither floor wetting nor a finite outdoor water cycle is modeled.
 
 #### Reversible melting and visible heat
 

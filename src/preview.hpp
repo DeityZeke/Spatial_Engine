@@ -5,7 +5,7 @@
 
 namespace preview {
 // Construction buffer in woodland.comp, in floats (including three water vec4s).
-inline constexpr unsigned constructionFloats = (4 + 8 + 28 + 4 + 3) * 4;
+inline constexpr unsigned constructionFloats = (4 + 8 + 28 + 4 + 3 + 4) * 4;
 enum class Packing { standard, minimumPitch, adaptive };
 struct WindTrail {
     float centre[3], width;

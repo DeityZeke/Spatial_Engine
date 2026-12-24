@@ -235,12 +235,25 @@ Hearth::Reading Hearth::plateReading(const LayeredAir &air, double boundary, boo
     return result;
 }
 bool Hearth::pour() {
-    if (!rangeKit || !remaining())
+    if (!rangeKit || !remaining() || pool.kg + doseKg > panCapacity)
         return false;
     pool.pour(doseKg, doseC);
     ++pours;
     boiled = evaporated = 0;
     return true;
+}
+double Hearth::pourFrom(WaterPool &source) {
+    require(rangeKit);
+    auto incoming = source, pan = pool;
+    auto batch = incoming.withdraw(std::min(source.kg, panCapacity - pool.kg));
+    if (!batch.kg)
+        return 0;
+    require(!pan.receive(batch, panCapacity).kg);
+    decanted.add(batch);
+    source = incoming;
+    pool = pan;
+    boiled = evaporated = 0;
+    return batch.kg;
 }
 Vec Hearth::waterSurface() const {
     auto b = bounds(plate);
@@ -312,7 +325,7 @@ save::Bytes Hearth::encode() const {
     if (forgeKit)
         out = {'F', 'R', 'G', 1};
     if (rangeKit)
-        out = {'R', 'N', 'G', 2};
+        out = {'R', 'N', 'G', std::uint8_t(decanted.kg ? 3 : 2)};
     for (auto &p : pieces) {
         auto data = MaterialCheckpoint{*p, 0, {}}.encode();
         require(data.size() <= 65535);
@@ -326,6 +339,10 @@ save::Bytes Hearth::encode() const {
         w.put(pours);
         for (double x : {pool.kg, pool.joules, pool.exportedKg, pool.exportedJ, boiled, evaporated})
             w.real(x);
+        if (decanted.kg) {
+            w.real(decanted.kg);
+            w.real(decanted.joules);
+        }
         out.insert(out.end(), w.data.begin(), w.data.end());
     }
     return out;
@@ -337,7 +354,7 @@ Hearth Hearth::decode(std::span<const std::uint8_t> data) {
     bool range = data[0] == 'R' && data[1] == 'N' && data[2] == 'G';
     require(range || forge || (data[0] == 'H' && data[1] == 'O' && data[2] == 'T'));
     Hearth next(forge, range);
-    require(version == 1 || (range && version == 2));
+    require(version == 1 || (range && (version == 2 || version == 3)));
     data = data.subspan(4);
     for (int i = 0; i < 4; ++i) {
         require(data.size() >= 2);
@@ -360,7 +377,7 @@ Hearth Hearth::decode(std::span<const std::uint8_t> data) {
                 d.conductivity == expected.conductivity && d.phase == expected.phase);
         next.pieces[i] = std::make_shared<const MaterialAssembly>(std::move(m));
     }
-    if (range && version == 2) {
+    if (range && version >= 2) {
         records::Reader r{data};
         auto ideal = r.get();
         next.pours = r.get();
@@ -370,8 +387,13 @@ Hearth Hearth::decode(std::span<const std::uint8_t> data) {
         next.pool.validate();
         next.boiled = r.real();
         next.evaporated = r.real();
+        if (version == 3) {
+            next.decanted = {r.real(), r.real()};
+            next.decanted.validate();
+        }
         require(next.boiled >= 0 && next.evaporated >= 0 && std::isfinite(next.vapourRate()) &&
-                std::abs(next.pool.kg + next.pool.exportedKg - doseKg * next.pours) < 1e-10);
+                next.pool.kg <= panCapacity &&
+                std::abs(next.pool.kg + next.pool.exportedKg - doseKg * next.pours - next.decanted.kg) < 1e-9);
         data = r.rest;
     } else if (range)
         next.idealContact = true;

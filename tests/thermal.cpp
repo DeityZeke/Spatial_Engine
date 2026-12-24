@@ -75,6 +75,38 @@ void moistureExchange() {
     reject([&] { air.advance(b, 1, 1, 1); });
     CHECK(balance() == before);
 }
+void containment() {
+    WaterPool lower, upper;
+    Box opening{{0, 0, 0}, {.125, .0625, .125}};
+    std::array vessels{UprightVessel{7, opening, lower}, UprightVessel{4, opening, upper}};
+    Vec source{0, .25, 0};
+    Liquid drop{.25, .25 * 40 * WaterPool::specificHeat};
+    CHECK(fall(source, drop, vessels).receiver == 4);
+    CHECK(!lower.kg && upper.kg == .25 && vessels[1].level() == .016);
+    vessels[0].inside.hi.y = .125;
+    CHECK(fall(source, drop, vessels).receiver == 7);
+    CHECK(fall({0, .1, 0}, drop, vessels).receiver == 4);
+    auto miss = fall({.125, .25, 0}, drop, vessels);
+    CHECK(!miss.receiver && miss.excess.joules == drop.joules);
+    auto spill = fall(source, {2, 0}, vessels);
+    CHECK(spill.receiver == 7 && lower.kg == vessels[0].capacity());
+    CHECK(spill.excess.kg == 2.25 - lower.kg && !spill.excess.joules && upper.kg == .5);
+    CHECK(fall(source, drop, vessels).excess.kg == .25 && upper.kg == .5);
+    auto portion = upper.withdraw(.125);
+    CHECK(portion.joules == drop.joules / 2 && upper.degrees() == 40);
+    vessels[1].id = 7;
+    reject([&] { fall(source, drop, vessels); });
+    reject([&] { upper.withdraw(.5); });
+    reject([&] { upper.receive({.1, -1}, .5); });
+    CHECK(upper.kg == .375);
+    auto film = Moisture::initial(10, 20, .5, 1000);
+    film.filmKg = .5;
+    film.surfaceJ += 20 * .5 * WaterPool::specificHeat;
+    auto initial = film.surfaceJ;
+    auto flow = film.drain(1000, .25, .5);
+    CHECK(flow.kg == .125 && film.filmKg == .375 && film.surfaceC(1000) == 20);
+    CHECK(film.surfaceJ + flow.joules == initial);
+}
 void waterAndResistance() {
     Box left{{0, 0, 0}, {1, 2, 1}}, right{{1, 0, 0}, {2, 2, 1}};
     CHECK(faceConductance(left, right, 2, 2) == 4);
@@ -362,6 +394,7 @@ void lifecycle(double side) {
 int main() {
     moistureExchange();
     waterAndResistance();
+    containment();
     phases();
     materials();
     recovery();

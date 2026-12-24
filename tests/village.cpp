@@ -42,6 +42,10 @@ void village(Style style) {
     CHECK(reserved <= 32768);
     CHECK(v.current.stove->water().kg == .25 && v.house(3).stove->water().kg == 0);
     v.apply(Action::rain);
+    CHECK(v.house(0).vessels.move(0, WaterKit::yard));
+    v.rebuild(0, true);
+    auto updated = display.pages(v, view);
+    CHECK(updated[0].scene != pages[0].scene && updated[1].scene == pages[1].scene);
     auto reference = v;
     // A parcel owned by another lot competes for the same set of air samples.
     auto port = v.current.draft(v.lots[2].air).incoming.at(0);
@@ -64,6 +68,7 @@ void village(Style style) {
     }
     CHECK(std::abs(smoke - generated) < 1e-9);
     CHECK(v.house(0).water > 0 && v.house(0).fuelJ() == World::chargeJ);
+    CHECK(v.house(0).vessels.cups[0].kg > 0 && !v.current.vessels.rainIn.kg);
     CHECK(v.house(17).fuelJ() < World::charges * World::chargeJ);
     CHECK(v.house(17).airState.seconds == v.current.airState.seconds);
     player.eye = {7.02, 1.57, -6};
@@ -71,7 +76,7 @@ void village(Style style) {
     CHECK(v.cross(player, view) && v.focus == 3 && !v.current.burning);
     auto moved = display.pages(v, build(style, v.current, Layout::village));
     CHECK(moved[2].scene && !moved[3].scene);
-    CHECK(moved[0].scene == pages[0].scene);
+    CHECK(moved[0].scene == updated[0].scene);
     CHECK(moved[0].translation + v.lots[3].origin == pages[0].translation + v.lots[2].origin);
     CHECK(length(player.eye + v.lots[3].origin - global) < 1e-12);
     v.apply(Action::window);

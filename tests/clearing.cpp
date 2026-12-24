@@ -1672,7 +1672,7 @@ void calibratedFire(Style style) {
 }
 double moistureEnergy(const World &w) {
     auto &m = w.moisture;
-    return m.vapourJ + m.surfaceJ + m.netOutJ;
+    return m.vapourJ + m.surfaceJ + m.netOutJ + w.vessels.accountedJ();
 }
 void rangeTrial(Style style) {
     World w;
@@ -1752,6 +1752,18 @@ void boilingTrial(Style style) {
     World w;
     auto &h = w.stove.emplace(false, true);
     auto old = h.encode();
+    {
+        auto pan = h;
+        for (unsigned i = 0; i < Hearth::doses; ++i)
+            CHECK(pan.pour());
+        WaterPool cold;
+        cold.pour(.5, 6);
+        auto before = cold.joules + pan.water().joules;
+        CHECK(pan.pourFrom(cold) == Hearth::panCapacity - 1.);
+        CHECK(cold.kg == 1.5 - Hearth::panCapacity && !pan.pourFrom(cold));
+        CHECK(std::abs(before - cold.joules - pan.water().joules) < 1e-8);
+        CHECK(Hearth::decode(pan.encode()).encode() == pan.encode());
+    }
     old.resize(old.size() - 56);
     old[3] = 1;
     auto legacy = Hearth::decode(old);
@@ -1789,7 +1801,7 @@ void boilingTrial(Style style) {
         w.tick(air);
         CHECK(std::abs(h.water().kg + h.water().exportedKg - .25) < 1e-10);
         CHECK(std::abs(w.moisture.vapourKg + w.moisture.netOutKg + w.moisture.filmKg + h.water().kg -
-                       startingVapour - .25) < 1e-9);
+                       startingVapour - .25 + w.vessels.accountedKg()) < 1e-9);
         if (!boilStep && h.boilingRate())
             boilStep = i;
         CHECK(!panSound().sizzle); // slow warm-up, rolling boil, then dry iron
@@ -1847,7 +1859,7 @@ void boilingTrial(Style style) {
     (void)Timber::read(cursor);
     cursor.take(3 * 4 + 8 + 2 * 4);
     auto startMoisture = historical.end() - cursor.rest.size();
-    historical.erase(startMoisture, startMoisture + 6 * 8);
+    historical.erase(startMoisture, startMoisture + 6 * 8 + 2 * 4 + 18 * 8);
     historical[3] = 7;
     auto checksum = records::checksum(records::View(historical).subspan(8));
     for (int i = 0; i < 4; ++i)
@@ -1889,9 +1901,68 @@ void boilingTrial(Style style) {
     std::cout << " vented";
     report(vented);
     std::cout << std::endl;
-    CHECK(shut.moisture.filmKg > w.moisture.filmKg && !vented.moisture.filmKg);
+    CHECK(shut.moisture.filmKg + shut.vessels.accountedKg() >
+          w.moisture.filmKg + w.vessels.accountedKg() && !vented.moisture.filmKg);
+    CHECK(w.vessels.cups[0].kg > 0 && w.vessels.cups[1].kg > 0 && w.vessels.travelling.kg > 0);
+    CHECK(!w.vessels.missed.kg && !w.vessels.overflow.kg);
+    {
+        auto trial = w;
+        auto &kit = trial.vessels;
+        auto &stove = *trial.stove;
+        auto budget = [&] {
+            double sum = trial.fuelJ() + trial.airState.room.energy(trial.shell) + trial.airState.lost;
+            for (int i = 0; i < 4; ++i)
+                sum += stove.piece(i).inventory().energy;
+            return sum + stove.water().joules + moistureEnergy(trial);
+        };
+        const double baseline = budget();
+        auto checkBudget = [&] {
+            CHECK(std::abs(budget() - baseline) < 1e-4);
+            CHECK(std::abs(trial.moisture.vapourKg + trial.moisture.netOutKg + trial.moisture.filmKg +
+                           kit.accountedKg() + stove.water().kg - startingVapour - .25) < 1e-9);
+        };
+        auto &a = kit.cups[0];
+        const double collected = a.kg;
+        CHECK(!kit.move(0, 2) && kit.move(0, 1) && a.kg == collected);
+        auto middle = build(style, trial).air;
+        for (int i = 0; i < 60; ++i)
+            trial.tick(middle);
+        CHECK(kit.missed.kg > 0 && a.exportedKg > 0 && a.kg < collected);
+        CHECK(kit.move(0, WaterKit::yard));
+        trial.apply(Action::rain);
+        trial.apply(Action::canopy);
+        trial.tick(build(style, trial).air);
+        CHECK(!kit.rainIn.kg);
+        trial.apply(Action::canopy);
+        auto outside = build(style, trial).air;
+        for (int i = 0; i < 60 * 50; ++i)
+            trial.tick(outside);
+        CHECK(kit.rainIn.kg > .97 && kit.overflow.kg > .05 && a.kg > .91);
+        checkBudget();
+        const auto fromCup = a;
+        CHECK(stove.pourFrom(a) == fromCup.kg && !a.kg && stove.water().joules == fromCup.joules);
+        CHECK(!stove.pourFrom(a));
+        checkBudget();
+        auto saved = trial.saveCabin();
+        auto resumed = World::loadCabin(saved, {0, 1, -2}, style);
+        CHECK(resumed.saveCabin() == saved);
+        for (int i = 0; i < 120; ++i) {
+            // Only the original is sampled. No observer participates in the restart.
+            auto snapshot = trial.saveCabin();
+            CHECK(!snapshot.empty());
+            (void)trial.humidity();
+            (void)UprightVessel{1, kit.cavity(0), a}.level();
+            trial.tick(outside);
+            resumed.tick(outside);
+        }
+        CHECK(trial.saveCabin() == resumed.saveCabin());
+        checkBudget();
+        std::cout << "Runoff g " << collected * 1000 << " rain " << kit.rainIn.kg * 1000
+                  << " excess " << kit.overflow.kg * 1000 << " error J " << budget()-baseline << std::endl;
+    }
     CHECK(vented.moisture.vapourKg < shut.moisture.vapourKg && vented.moisture.netOutKg > .1);
-    CHECK(std::abs(vented.moisture.vapourKg + vented.moisture.netOutKg - startingVapour - .25) < 1e-9);
+    CHECK(std::abs(vented.moisture.vapourKg + vented.moisture.netOutKg + vented.vessels.accountedKg() -
+                   startingVapour - .25) < 1e-9);
     auto dry = w;
     double beforePour = h.temperature(3);
     CHECK(h.pour());

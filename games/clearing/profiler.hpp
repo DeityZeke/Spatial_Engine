@@ -31,6 +31,7 @@ struct Profiler {
         double oxygen{}, oxygenUse{}, intensity{}, flue{}, inlet{}, panC{}, panContact{}, wallWatts{};
         double liquidKg{}, waterC{}, vapourKg{}, vapourJ{}, boilRate{}, vapourRate{}, resistance{};
         double roomVapour{}, relativeHumidity{}, glassC{}, filmKg{}, moistureOut{}, moistureOutJ{};
+        double cupA{}, cupB{}, running{}, missed{}, overflow{}, rainIn{}, poured{};
         double ironC{}, waxC{}, liquid{}, waxNet{}, waxContact{}, waxAir{}, waxFire{}, ironFire{},
             waxSecondary{};
         double absorbed[4]{};
@@ -121,7 +122,8 @@ struct Profiler {
                "flue_out_m3_s,firebox_m2,pan_C,pan_contact_W,solids_to_wall_W,"
                "water_kg,water_C,vapour_kg,vapour_J,boiling_kg_s,vapour_kg_s,resistance_m2K_W,"
                "room_vapour_kg,relative_humidity,glass_C,film_kg,moisture_net_out_kg,moisture_net_out_J,"
-               "resident_houses,frustum_houses,fires,house,live_clouds,submitted_clouds,air_pairs,air_candidates\n";
+               "resident_houses,frustum_houses,fires,house,live_clouds,submitted_clouds,air_pairs,air_candidates,"
+               "cup_a_kg,cup_b_kg,runoff_kg,missed_kg,overflow_kg,rain_in_kg,to_pan_kg\n";
         for (auto i = total - std::min(total, capacity); i < total; i++) {
             auto &s = history[i % capacity];
             out << i << ',' << s.mode << ',' << s.interval << ',' << s.steps << ',' << s.advances << ','
@@ -146,7 +148,9 @@ struct Profiler {
                 << s.roomVapour << ',' << s.relativeHumidity << ',' << s.glassC << ',' << s.filmKg
                 << ',' << s.moistureOut << ',' << s.moistureOutJ << ',' << s.resident << ',' << s.inView
                 << ',' << s.fires << ',' << s.focus << ',' << s.puffs << ',' << s.drawnPuffs
-                << ',' << s.air.pairs << ',' << s.air.candidates << '\n';
+                << ',' << s.air.pairs << ',' << s.air.candidates
+                << ',' << s.cupA << ',' << s.cupB << ',' << s.running << ',' << s.missed
+                << ',' << s.overflow << ',' << s.rainIn << ',' << s.poured << '\n';
         }
         out.close();
         saved = bool(out);

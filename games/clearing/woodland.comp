@@ -99,7 +99,8 @@ layout(std430,binding=3) readonly buffer Construction {
     vec4 extents[4]; vec4 placed[8]; vec4 wood[28]; vec4 optical[4];
     vec4 pool;  // surface centre (m), degrees C
     vec4 drift; // horizontal air velocity, boiling and total vapour rates (g/s)
-    vec4 pane;  // g/m² and horizontal sash displacement
+    vec4 pane;  // g/m², sash displacement, runoff g/s, range active
+    vec4 cups[4]; // inside floor + liquid level, rim + mass for each vessel
 };
 bool crosses(vec3 o,vec3 inv,vec3 a,vec3 b,float limit){
     vec3 lo=(a-o)*inv,hi=(b-o)*inv;
@@ -552,6 +553,30 @@ vec3 waterView(vec3 color,vec3 d,float depth){
     }
     return color;
 }
+vec3 runoffView(vec3 color,vec3 d,float limit){
+    if(d.y<-.0001)for(int i=0;i<4;i+=2){
+        vec4 a=cups[i], b=cups[i+1];
+        float t=(a.w-eye.y)/d.y;
+        if(b.w<=0.||t<=0.||t>=limit)continue;
+        vec2 p=eye.xz+t*d.xz;
+        vec2 edge=min(p-a.xz,b.xz-p);
+        if(min(edge.x,edge.y)<0.)continue;
+        float rim=1.-smoothstep(.0003,.002,min(edge.x,edge.y));
+        float wave=sin(p.x*120.+p.y*52.+time*2.)*.035;
+        vec3 sky=mix(vec3(.22,.45,.55),vec3(.47,.81,.91),daylight);
+        color=mix(color,sky,.72+wave)+rim*.17;
+        limit=t;
+    }
+    if(pane.z<.0001||abs(d.x)<.0001)return color;
+    float t=(2.625-eye.x)/d.x;
+    if(t<=0.||t>limit)return color;
+    vec3 p=eye+d*t;
+    if(p.y<.625||p.y>.80)return color;
+    float z=p.z>2.453125?2.9375:1.96875;
+    float phase=fract(time*clamp(pane.z*60.,.55,4.)+z);
+    float r=length(vec2((p.y-.790+.17*phase*phase)/(.007+.008*phase),(p.z-z)/.006));
+    return mix(color,vec3(.73,.91,1.),(1.-smoothstep(.62,1.,r))*.92);
+}
 vec3 wetGlass(vec3 color,vec3 p){
     // Anchor beads to the moving glass. The film inventory controls both
     // mist coverage and bead growth, without creating separate water owners.
@@ -562,6 +587,12 @@ vec3 wetGlass(vec3 color,vec3 p){
     float fog=clamp(wet*(.22+.46*cloud+.15*edge),0.,.85);
     vec3 light=mix(vec3(.37,.47,.57),vec3(.78,.86,.90),daylight);
     vec3 glass=mix(color,light,fog);
+    if(pane.z>0.){
+        float channel=uv.x*13.+.05*sin(21.*uv.y);
+        float trail=1.-smoothstep(.01,.065,abs(fract(channel)-.5));
+        float run=fract(.54*uv.y+.28*time+hash(vec3(floor(channel),1.,9.)));
+        glass=mix(glass,light,.5*trail*pow(1.-run,3.)*min(1.,pane.z*50.));
+    }
     for(int i=0;i<2;i++){
         vec2 q=uv*(i==0?vec2(29.,23.):vec2(73.,68.));
         vec2 cell=floor(q);
@@ -802,9 +833,11 @@ void main(){
         if(hash(vec3(cell,0))>.972&&fract(coords.x)<.5){
             float distanceM=.35+10.*hash(vec3(cell,7.));
             vec3 p=eye+d*distanceM;
-            if(distanceM<h.t&&!underRoof(p)&&(basis.z==0.||!underRoof(localPoint(p))))result+=.19;
+            bool awning=highlight>=6u&&pane.w>1.5&&p.y<2.4&&p.x>=3.08&&p.x<4.70&&p.z>=1.04&&p.z<3.90;
+            if(distanceM<h.t&&!awning&&!underRoof(p)&&(basis.z==0.||!underRoof(localPoint(p))))result+=.19;
         }
     }
+    if(highlight>=6u&&pane.w>0.)result=runoffView(result,d,h.t);
     if(highlight>=6u&&pane.x>0.&&glassT<h.t)result=wetGlass(result,eye+d*glassT);
     if(highlight==7u)result=carriedWood(result,uv);
     float edge=smoothstep(.07,1.22,dot(uv,uv));

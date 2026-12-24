@@ -8,6 +8,96 @@ void checkWater(bool ok) {
         throw std::invalid_argument("invalid open water inventory or transfer");
 }
 } // namespace
+void Liquid::validate() const {
+    checkWater(std::isfinite(kg + joules) && kg >= 0 && joules >= 0 &&
+               joules <= kg * WaterPool::specificHeat * WaterPool::boilingC * (1 + 1e-12));
+}
+void Liquid::add(Liquid other) {
+    validate();
+    other.validate();
+    Liquid next{kg + other.kg, joules + other.joules};
+    next.validate();
+    *this = next;
+}
+Liquid Liquid::take(double mass) {
+    validate();
+    checkWater(mass >= 0 && mass <= kg);
+    if (!mass)
+        return {};
+    // Compute the smaller share directly to avoid cancellation near empty.
+    double left = kg - mass;
+    double retained = left < mass ? joules * (left / kg) : joules - joules * (mass / kg);
+    Liquid out{mass, mass < left ? joules * (mass / kg) : joules - retained};
+    *this = {left, retained};
+    return out;
+}
+Liquid WaterPool::withdraw(double mass) {
+    validate();
+    Liquid stored{kg, joules};
+    auto batch = stored.take(mass);
+    kg = stored.kg;
+    joules = stored.joules;
+    return batch;
+}
+Liquid WaterPool::receive(Liquid incoming, double capacityKg) {
+    validate();
+    incoming.validate();
+    checkWater(std::isfinite(capacityKg) && kg <= capacityKg);
+    auto batch = incoming.take(std::min(incoming.kg, capacityKg - kg));
+    auto next = *this;
+    next.kg = std::min(capacityKg, kg + batch.kg);
+    next.joules += batch.joules;
+    next.validate();
+    *this = next;
+    return incoming;
+}
+double UprightVessel::area() const {
+    auto d = inside.hi - inside.lo;
+    checkWater(id && d.x > 0 && d.y > 0 && d.z > 0 &&
+               std::isfinite(length(inside.lo) + length(inside.hi)));
+    return d.x * d.z;
+}
+double UprightVessel::capacity() const {
+    double kg = 1000 * area() * (inside.hi.y - inside.lo.y);
+    checkWater(kg > 0 && std::isfinite(kg));
+    return kg;
+}
+double UprightVessel::level() const {
+    water.validate();
+    checkWater(water.kg <= capacity());
+    return inside.lo.y + water.kg / (1000 * area());
+}
+Delivery fall(Vec source, Liquid batch, std::span<const UprightVessel> vessels) {
+    batch.validate();
+    checkWater(std::isfinite(length(source)));
+    const UprightVessel *hit = nullptr;
+    for (size_t i = 0; i < vessels.size(); ++i) {
+        auto &v = vessels[i];
+        v.level();
+        for (auto &prior : vessels.first(i))
+            checkWater(prior.id != v.id && &prior.water != &v.water);
+        auto [lo, hi] = v.inside;
+        if (source.y < hi.y || source.x < lo.x || source.x >= hi.x ||
+            source.z < lo.z || source.z >= hi.z)
+            continue;
+        if (!hit || hi.y > hit->inside.hi.y || (hi.y == hit->inside.hi.y && v.id < hit->id))
+            hit = &v;
+    }
+    if (!hit)
+        return {0, batch};
+    return {hit->id, hit->water.receive(batch, hit->capacity())};
+}
+
+Liquid Moisture::drain(double capacity, double retainedKg, double fraction) {
+    validate();
+    checkWater(std::isfinite(retainedKg) && retainedKg >= 0 && fraction >= 0 && fraction <= 1);
+    double kg = std::max(0., filmKg - retainedKg) * fraction;
+    Liquid out{kg, kg * WaterPool::specificHeat * surfaceC(capacity)};
+    out.validate();
+    filmKg -= kg;
+    surfaceJ -= out.joules;
+    return out;
+}
 void WaterPool::validate() const {
     checkWater(std::isfinite(kg + joules + exportedKg + exportedJ) && kg >= 0 && joules >= 0 &&
                joules <= kg * specificHeat * boilingC * (1 + 1e-12) && exportedKg >= 0 &&

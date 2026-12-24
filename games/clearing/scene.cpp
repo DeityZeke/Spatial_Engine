@@ -308,6 +308,35 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
         solid({2.72, y, 1.46}, {3.12, y + .10, 3.44}, oak, window);
     for (double z : {1.49, 3.28})
         solid({2.76, .9, z}, {3.08, 2.2, z + .12}, timber, window);
+    if (w.range()) {
+        constexpr double y = WaterKit::shelf, t = 1. / 128;
+        constexpr Color brass = 0x0be9ab55;
+        result.rangeFurniture = true;
+        for (auto b : WaterKit::supports)
+            prop(b.lo, b.hi, oak);
+        for (double z : WaterKit::outlets) {
+            prop({2.5625, .375, z-.03125}, {2.8125, y-.0390625, z+.03125}, timber);
+            prop({2.6015625, .8125, z-.03125}, {2.75, .8515625, z+.03125}, brass);
+            prop({2.609375, .796875, z-.015625}, {2.640625, .8125, z+.015625}, brass);
+        }
+        for (double x : {3.90625, 4.28125})
+            for (double z : {2.1875, 2.65625})
+                prop({x, -.0625, z}, {x+.0625, y-.046875, z+.0625}, timber);
+        for (unsigned i = 0; i < 2; ++i) {
+            auto [a, b] = w.vessels.cavity(i);
+            Color enamel = i ? 0x0bd46732 : 0x0b249c98;
+            prop({a.x-t, y, a.z-t}, {b.x+t, a.y, b.z+t}, enamel);
+            for (double x : {a.x-t, b.x}) {
+                prop({x, a.y, a.z-t}, {x+t, b.y-t, b.z+t}, enamel);
+                prop({x, b.y-t, a.z-t}, {x+t, b.y, b.z+t}, brass);
+            }
+            for (double z : {a.z-t, b.z}) {
+                prop({a.x, a.y, z}, {b.x, b.y-t, z+t}, enamel);
+                prop({a.x, b.y-t, z}, {b.x, b.y, z+t}, brass);
+                prop({a.x+.03125, b.y-2*t, z-2*t}, {b.x-.03125, b.y-t, z+3*t}, brass);
+            }
+        }
+    }
     if (w.sash != Sash::sliding) {
         // Equal clear heights above and below the midpoint of the window reveal.
         bool top = w.sash == Sash::topOpen;

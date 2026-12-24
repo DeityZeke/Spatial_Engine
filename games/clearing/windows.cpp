@@ -78,7 +78,10 @@ struct Game {
     Walker closeup{{0, 1.02, 2.81}, 0, -.66};
     Walker forgeView{{0, .90625, 2.98}, 0, -.68};
     Walker rangeView{{0, .953125, 2.32}, 0, -.41};
-    Walker glassView{{1.42, 1.53, 2.45}, 1.57079632679, 0};
+    Walker glassView{{1.45, 1.31, 2.453125}, 1.57079632679, -.365};
+    Walker yardView{{5.05, 1.16, 2.71}, -1.84, -.43};
+    unsigned selectedCup{};
+    bool atStand() const { return world.vessels.slots[selectedCup] == WaterKit::yard; }
     bool inspectingGlass{};
     bool sliding{};
     bool muted{}, windMuted{};
@@ -152,7 +155,7 @@ struct Game {
     // Four constant local extents and eight (origin, prototype + tint) records.
     // Additional pairs of vec4 store timber bounds and color. Zero clears a slot.
     static constexpr unsigned opticalOffset = 48 + 8 * (Timber::count + 2);
-    static_assert(opticalOffset + 28 == preview::constructionFloats);
+    static_assert(opticalOffset + 44 == preview::constructionFloats);
     std::array<float, preview::constructionFloats> placements{};
     void optics(Vulkan &renderer, const Draft &draft) {
         auto next = placements;
@@ -168,7 +171,7 @@ struct Game {
                     changed.push_back(j + k);
         }
         auto &stove = *world.stove;
-        std::array<float, 12> water{};
+        std::array<float, 28> water{};
         if (stove.range() && stove.water().kg > 0) {
             auto p = stove.waterSurface();
             auto velocity = world.windAt(p, draft, nullptr).velocity;
@@ -179,6 +182,15 @@ struct Game {
         if (stove.range()) {
             water[8] = float(1000 * world.moisture.filmKg / World::glassArea);
             water[9] = world.sash == Sash::sliding ? float(.43 * world.windowSteps) : 0.f;
+            water[10] = float(world.vessels.dripRate * 1000);
+            water[11] = world.canopy ? 2.f : 1.f;
+            for (unsigned i = 0; i < 2; ++i) {
+                UprightVessel v{i+1, world.vessels.cavity(i), world.vessels.cups[i]};
+                auto [a,b] = v.inside;
+                const float data[]{float(a.x), float(a.y), float(a.z), float(v.level()),
+                                   float(b.x), float(b.y), float(b.z), float(v.water.kg)};
+                std::copy_n(data, 8, water.begin() + 12 + 8*i);
+            }
         }
         for (unsigned k = 0; k < water.size(); ++k) {
             unsigned j = opticalOffset + 16 + k;
@@ -249,6 +261,7 @@ struct Game {
         until = GetTickCount64() + 1500;
     }
     const char *notice = "";
+    char transferMessage[96]{};
     ULONGLONG until{};
     void checkpoint(bool load) {
         try {
@@ -365,7 +378,7 @@ struct Game {
     void overlook() { observer = Walker{{7.4, 5.15, -8.25}, -1.045, -.075}; }
     Walker &camera() {
         if (!lab && !ridge && tending && world.range() && inspectingGlass)
-            return glassView;
+            return atStand() ? yardView : glassView;
         return lab       ? lab->orbit
                : ridge   ? observer
                : tending ? (world.range() ? rangeView : world.stove->forge() ? forgeView : closeup)
@@ -495,8 +508,42 @@ struct Game {
                         return;
                     }
                     if (k == 'W') {
-                        notice = world.stove->pour() ? "Added 250 g of water" : "Jug empty";
+                        notice = world.stove->pour() ? "Added 250 g of water" :
+                                 world.stove->remaining() ? "No room for 250 g" : "Jug empty";
                         until = GetTickCount64() + 1300;
+                        return;
+                    }
+                    if (k == 'Q') {
+                        selectedCup ^= 1;
+                        until = 0;
+                        return;
+                    }
+                    if (k == 'E') {
+                        auto &cup = world.vessels.cups[selectedCup];
+                        double kg = world.stove->pourFrom(cup);
+                        std::snprintf(transferMessage, sizeof(transferMessage), "To pan   %.3f g     Retained   %.3f g",
+                                      kg*1000, cup.kg*1000);
+                        notice = kg ? transferMessage : cup.kg ? "Pan full" : "Vessel empty";
+                        until = GetTickCount64() + 1900;
+                        return;
+                    }
+                    if (inspectingGlass && k >= '1' && k <= '4') {
+                        if (world.vessels.move(selectedCup, k - '1')) {
+                            dirty = true;
+                            until = 0;
+                        } else {
+                            notice = "Occupied   /   Move the other vessel first";
+                            until = GetTickCount64() + 1300;
+                        }
+                        return;
+                    }
+                    if (inspectingGlass && k == 'R') {
+                        weather(Action::rain);
+                        return;
+                    }
+                    if (inspectingGlass && k == 'Y') {
+                        world.apply(Action::canopy);
+                        dirty = true;
                         return;
                     }
                     if (k == 'I') {
@@ -1065,9 +1112,10 @@ LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
         return 0;
     case WM_LBUTTONDOWN:
         if (game->tending && game->world.range()) {
-            if (game->inspectingGlass)
-                game->key('V');
-            else
+            if (game->inspectingGlass) {
+                if (!game->atStand())
+                    game->key('V');
+            } else
                 game->rangePointer(win, l, true);
             if (game->sliding)
                 SetCapture(win);
@@ -1356,8 +1404,33 @@ struct Display {
                               g.village.fires());
                 caption(14, 142, line, gold);
             }
+            if (g.inspectingGlass) {
+                auto &kit = w.vessels;
+                constexpr const char *places[]{"1 Left", "2 Middle", "3 Right", "4 Yard"};
+                for (unsigned i = 0; i < 2; ++i) {
+                    auto &cup = kit.cups[i];
+                    double cap = UprightVessel{i+1, kit.cavity(i), cup}.capacity();
+                    char temp[24] = "Empty";
+                    if (cup.kg)
+                        std::snprintf(temp, sizeof(temp), "%.1f C", cup.degrees());
+                    std::snprintf(line, sizeof(line), "%s%c   %s    %.3f / %.1f g    %s",
+                        i == g.selectedCup ? "> " : "", 'A'+i, places[kit.slots[i]], cup.kg*1000, cap*1000, temp);
+                    caption(i ? 535 : 14, 404, line, i == g.selectedCup ? gold : white);
+                }
+                std::snprintf(line, sizeof(line), "Drips %.3f g/s    Missed %.2f g    Spill %.2f g",
+                              1000*kit.dripRate, 1000*kit.missed.kg, 1000*kit.overflow.kg);
+                caption(14, g.village ? 174 : 142, line, mint);
+                std::snprintf(line, sizeof(line), "%s    %s    Catch %.2f g/s", w.raining ? "Rain" : "Dry",
+                              w.canopy ? "Covered" : "Uncovered", 1000*kit.rainRate);
+                caption(608, 142, line, white);
+                caption(14, 474, "Q Switch vessel    1 Left drip    2 Middle    3 Right drip    4 Yard    E Pour into pan", mint);
+            } else {
+                std::snprintf(line, sizeof(line), "Q Vessel %c    %.3f g    E Pour into pan",
+                              'A'+g.selectedCup, 1000*w.vessels.cups[g.selectedCup].kg);
+                caption(608, 142, line, gold);
+            }
             caption(14, 506, g.inspectingGlass
-                ? "Tab Range   Click to open or close   [ ] Slide window   N Day/night   W Pour 250 g   F Fire   U Fuel"
+                ? "Tab Range   R Rain   Y Canopy   [ ] Slide window   N Day/night   W Pour 250 g   F Fire   U Fuel"
                 : "Tab Glass   W Pour 250 g   Click plate or 1 2 3   Drag slider or [ ]   N Day/night   F Fire   U Fuel   C Flue", gold);
             caption(14, 537, "X 10x   P Pause   V Window   O Door   G Wind   F5 Save   F9 Load   F7 Sound   F8 Wind audio   H Hide   M Walk", white);
             return;
@@ -2304,6 +2377,29 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     key(VK_TAB);
     check(g.inspectingGlass && g.world.moisture.filmKg > 0, "cold pane did not collect water");
     view("range-glass");
+    {
+        auto before = g.world;
+        auto &kit = g.world.vessels;
+        key('2', 120);
+        check(kit.missed.kg > 0 && kit.cups[1].kg > 0, "missed drip");
+        key('4');
+        key('R', 1800);
+        check(kit.cups[0].kg > .58, "yard rain");
+        view("range-rain");
+        key('Y', 60);
+        check(!kit.rainRate, "canopy interception");
+        view("range-covered");
+        key('1');
+        key('Q');
+        key('E');
+        check(!kit.cups[1].kg && g.world.stove->water().kg > 0, "pour condensate");
+        key('Q');
+        key('E');
+        check(g.world.stove->water().kg > .58, "pour rain");
+        g.world = before;
+        g.dirty = true;
+        g.until = 0;
+    }
     key(VK_OEM_6);
     key(VK_OEM_6);
     check(g.world.windowSteps == 2 && g.world.shutter == 8, "sash moved firebox shutter");
@@ -2981,6 +3077,14 @@ int play(Style style, int argc, char **argv) {
                         sample.relativeHumidity = w.humidity();
                         sample.glassC = w.glassC();
                         sample.filmKg = w.moisture.filmKg;
+                        auto &kit = w.vessels;
+                        sample.cupA = kit.cups[0].kg;
+                        sample.cupB = kit.cups[1].kg;
+                        sample.running = kit.travelling.kg;
+                        sample.missed = kit.missed.kg;
+                        sample.overflow = kit.overflow.kg;
+                        sample.rainIn = kit.rainIn.kg;
+                        sample.poured = w.stove->fromVessels().kg;
                         sample.moistureOut = w.moisture.netOutKg;
                         sample.moistureOutJ = w.moisture.netOutJ;
                         std::fill_n(sample.absorbed, 4, 0.);
