@@ -967,12 +967,13 @@ void hearthTest(Style style) {
     for (int i = 0; i < 120; ++i) {
         // Stones A and B still touch and can be at different temperatures.
         CHECK(h.step(1, World::step, bath, 3, highJ).links == 1);
-        CHECK(h.copper(bath, 3, false, 1).contactWatts == 0);
+        CHECK(h.plateReading(bath, 3, false, 1).contactWatts == 0);
         restored.step(1, World::step, bath, 3, highJ);
     }
     CHECK(h.temperature(3) < hot.temperature(3) && h.encode() == restored.encode());
     h.move(2, 1);
-    CHECK(h.step(0, World::step, bath, 3, highJ).links == 2 && h.copper(bath, 3, false, 0).contactWatts > 0);
+    CHECK(h.step(0, World::step, bath, 3, highJ).links == 2 &&
+          h.plateReading(bath, 3, false, 0).contactWatts > 0);
     auto invalid = [](auto fn) {
         try {
             fn();
@@ -1074,7 +1075,7 @@ void cabinHeat(Style style) {
     CHECK(w.firePower() == 1 && !w.airState.plumes.clouds.empty());
     auto saved = w.saveCabin();
     auto resumed = World::loadCabin(saved, eye, style);
-    CHECK(w.copperRate > 0 && resumed.copperRate == w.copperRate &&
+    CHECK(w.plateRate > 0 && resumed.plateRate == w.plateRate &&
           resumed.contact.conducted == w.contact.conducted);
     CHECK(resumed.saveCabin() == saved);
     saved.back() ^= 1;
@@ -1323,12 +1324,12 @@ void plateTrial(Style style) {
             w.tick(f.air);
     };
     auto read = [](const World &w) {
-        return w.stove->copper(w.airState.room, w.boundary(), w.fixedCooling, w.firePower());
+        return w.stove->plateReading(w.airState.room, w.boundary(), w.fixedCooling, w.firePower());
     };
     auto checkRate = [&](World w) {
         auto before = read(w);
         tick(w, 1);
-        CHECK(std::abs(w.copperRate - before.rate) < 1e-10);
+        CHECK(std::abs(w.plateRate - before.rate) < 1e-10);
         CHECK(std::abs(w.contact.exported / World::step - before.allToAir) < 1e-9);
         CHECK(std::abs(w.contact.conducted / World::step - before.throughput) < 1e-9);
     };
@@ -1435,11 +1436,11 @@ void radiantTrial(Style style) {
     // No contact on the receiver. Start all air and solids isothermal.
     for (auto *w : {&open, &covered, &control}) {
         auto &s = *w->stove;
-        auto q = s.copper(w->airState.room, w->boundary(), false, w->firePower());
+        auto q = s.plateReading(w->airState.room, w->boundary(), false, w->firePower());
         CHECK(!q.contactWatts && !q.airWatts && q.radiantWatts == (w == &open ? full : 0));
         auto f = build(style, *w);
         w->tick(f.air);
-        CHECK(std::abs(w->copperRate - q.rate) < 1e-10);
+        CHECK(std::abs(w->plateRate - q.rate) < 1e-10);
         CHECK(std::abs(w->contact.supplied - s.solidWatts() * w->step) < 1e-10);
         CHECK(std::abs(w->airState.heated + w->contact.supplied - w->fullWatts * w->step) < 1e-10);
         for (int i = 1; i < 600; ++i)
@@ -1494,12 +1495,12 @@ void afterheat(Style style) {
     auto f = build(style, hot);
     for (int i = 0; i < 6600; ++i)
         hot.tick(f.air);
-    CHECK(hot.burning && h.temperature(2) > 90);
+    CHECK(hot.burning && h.temperature(2) > 90 && length(h.emission(2)) == 0);
     hot.apply(Action::fire);
     h.move(1, 3);
     f = build(style, hot);
     auto read = [](const World &w) {
-        return w.stove->copper(w.airState.room, w.boundary(), false, w.firePower());
+        return w.stove->plateReading(w.airState.room, w.boundary(), false, w.firePower());
     };
     auto warm = read(hot);
     auto off = hot;
@@ -1539,8 +1540,7 @@ void afterheat(Style style) {
         restored.tick(f.air);
         off.tick(f.air);
         if (!i) {
-            CHECK(std::abs(hot.copperRate - warm.rate) < 1e-10 &&
-                  std::abs(off.copperRate - cool.rate) < 1e-10);
+            CHECK(std::abs(hot.plateRate - warm.rate) < 1e-10 && std::abs(off.plateRate - cool.rate) < 1e-10);
             CHECK(std::abs(hot.contact.radiated - hot.step * warm.pairThroughput) < 1e-10);
         }
         CHECK(!hot.contact.supplied && hot.contact.radiated > 0 && !off.contact.radiated);
@@ -1556,7 +1556,86 @@ void afterheat(Style style) {
     h.move(0, 3);
     CHECK(read(hot).secondaryWatts == old);
 }
+void forgeTrial(Style style) {
+    World w;
+    w.stove.emplace(true);
+    auto &h = *w.stove;
+    auto total = [&] {
+        double joules = w.airState.room.energy(w.shell) + w.airState.lost + w.fuelJ() + w.rack * w.chargeJ;
+        for (int i = 0; i < 4; ++i)
+            joules += h.piece(i).inventory().energy;
+        return joules;
+    };
+    double initial = total(), mass = h.piece(3).inventory().mass;
+    CHECK(!h.state(3).liquid && length(h.emission(2)) == 0);
+    for (int i = 0; i < 3; ++i)
+        CHECK(w.refuel());
+    w.apply(Action::door);
+    w.apply(Action::window);
+    w.apply(Action::fire);
+    auto f = build(style, w);
+    for (int i = 0; i < 12600; ++i)
+        w.tick(f.air);
+    auto glow = h.emission(2);
+    CHECK(w.burning && glow.x > 1 && !h.state(3).liquid);
+    double hot = h.temperature(2);
+    auto inventory = h.piece(2).inventory();
+    w.apply(Action::fire);
+    h.move(1, 3);
+    CHECK(!w.burning && h.emission(2) == glow && h.piece(2).inventory().energy == inventory.energy);
+    h.move(3, 1);
+    h.move(2, 1);
+    f = build(style, w);
+    auto fuel = w.fuelJ();
+    for (int i = 0; i < 1200; ++i)
+        w.tick(f.air);
+    auto partial = h.state(3);
+    CHECK(partial.liquid > .2 && partial.liquid < .8 && partial.degrees == 56);
+    CHECK(h.temperature(2) < hot && !w.contact.supplied && w.fuelJ() == fuel);
+    auto saved = w.saveCabin();
+    std::array duplicate{Shelter{w, f.air, {}}, Shelter{w, f.air, {}}};
+    try {
+        tickShelters(duplicate);
+        CHECK(false);
+    } catch (const std::invalid_argument &) {
+    }
+    CHECK(w.saveCabin() == saved);
+    auto restored = World::loadCabin(saved, {0, 1, -2}, style);
+    CHECK(restored.stove->forge() && restored.stove->state(3).liquid == partial.liquid &&
+          restored.stove->emission(2) == h.emission(2) && restored.saveCabin() == saved);
+    double start = h.piece(3).inventory().energy;
+    w.tick(f.air);
+    restored.tick(f.air);
+    CHECK(h.temperature(3) == 56 && w.plateRate == 0 && h.state(3).liquid > partial.liquid);
+    CHECK(std::abs(h.piece(3).inventory().energy - start -
+                   mass * 180000 * (h.state(3).liquid - partial.liquid)) < 1e-8);
+    int ticks = 1201;
+    while (ticks < 3600 && h.state(3).liquid < 1) {
+        w.tick(f.air);
+        restored.tick(f.air);
+        ++ticks;
+    }
+    CHECK(h.state(3).liquid == 1 && w.saveCabin() == restored.saveCabin());
+    h.move(1, 2);
+    f = build(style, w);
+    int cooling = 0;
+    bool freezing = false;
+    for (; cooling < 36000 && h.state(3).liquid > 0; ++cooling) {
+        w.tick(f.air);
+        if (h.state(3).liquid > 0 && h.state(3).liquid < .5) {
+            CHECK(h.temperature(3) == 56);
+            freezing = true;
+        }
+    }
+    CHECK(freezing && h.state(3).liquid == 0 && h.piece(3).inventory().mass == mass);
+    CHECK(h.emission(2).x < glow.x && !w.burning && w.fuelJ() == fuel && std::abs(total() - initial) < 1e-4);
+    std::cout << "Forge iron " << hot << " C wax " << mass << " kg 20s " << partial.liquid << " melt "
+              << ticks * w.step << " s refreeze " << cooling * w.step << " s iron " << h.temperature(2)
+              << " C residual " << total() - initial << " J\n";
+}
 int main() {
+    for (auto style : {Style::grid, Style::mesh})
+        forgeTrial(style);
     for (auto style : {Style::grid, Style::mesh})
         afterheat(style);
     for (auto style : {Style::grid, Style::mesh})

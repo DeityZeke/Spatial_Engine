@@ -10,24 +10,39 @@ void require(bool valid) {
 }
 constexpr double base = .25, half = .15625, rail = .4375;
 } // namespace
-Rigid Hearth::pose(int s, double y) {
-    if (s == shelf)
-        return {{.1875, y, 3.59375}};
-    require(s >= 0 && s < shelf);
-    return {{(s - 1) * .5 - half, y, 3.5}};
+Rigid Hearth::pose(int s, double y) const {
+    require(s >= 0 && s <= shelf);
+    auto size = recipe(0).support.hi;
+    auto centre = s == shelf ? Vec{.34375, y, 3.75} : Vec{(s - 1) * .5, y, 3.65625};
+    return {{centre.x - size.x * .5, y, centre.z - size.z * .5}};
 }
-ThermalMaterial Hearth::recipe(int i) {
+ThermalMaterial Hearth::recipe(int i) const {
+    if (forgeKit) {
+        constexpr Box tile{{}, {.21875, .0078125, .15625}};
+        if (i == plate)
+            return {tile, 840, 2100, .25, 12, {56, 180000}};
+        if (i == 2)
+            return {tile, 7800, 480, 50, 12};
+        return {tile, 2300, 790, 4, 12};
+    }
     if (i == plate)
         return {{{}, {2 * half, .015625, 2 * half}}, 8960, 385, 390, 12};
     return {{{}, {2 * half, .0390625, 2 * half}}, 2300, 790, 4, 12};
 }
-Hearth::Hearth() {
+unsigned Hearth::color(int i) const {
+    if (forgeKit && i == 2)
+        return 0x0f484650;
+    if (forgeKit && i == plate)
+        return 0x0ce9cb7a;
+    return colors[i];
+}
+Hearth::Hearth(bool forge) : forgeKit(forge) {
     double y = base;
     for (int i = 0; i < 4; ++i) {
         auto d = recipe(i);
-        pieces[i] = std::make_shared<const MaterialAssembly>(SolidGeometry::boxes, first + i,
-                                                             i == plate ? pose(2, base) : pose(0, y),
-                                                             std::vector<ThermalMaterial>{d}, 0);
+        int slot = i == plate ? 2 : forgeKit && i == 2 ? 1 : 0;
+        pieces[i] = std::make_shared<const MaterialAssembly>(
+            SolidGeometry::boxes, first + i, pose(slot, slot ? base : y), std::vector<ThermalMaterial>{d}, 0);
         y += d.support.hi.y;
     }
     refreshSurfaces();
@@ -37,9 +52,22 @@ Box Hearth::bounds(int i) const {
     auto o = p.body.pose().origin;
     return {o, o + p.fragments.front().support.hi};
 }
-double Hearth::temperature(int i) const {
+ThermalState Hearth::state(int i) const {
     auto &b = piece(i).body;
-    return b.degrees(b.field().regions.front().value);
+    return b.state(b.field().regions.front().value);
+}
+double Hearth::temperature(int i) const {
+    return state(i).degrees;
+}
+Vec Hearth::emission(int i) const {
+    // Display response for the current exposure. No extra thermal source.
+    double response = forgeKit && i == plate ? 0 : i == plate ? .55 : forgeKit && i == 2 ? .85 : .7;
+    double t = temperature(i);
+    auto ramp = [t](double from, double to) {
+        double u = std::clamp((t - from) / (to - from), 0., 1.);
+        return u * u * (3 - 2 * u);
+    };
+    return Vec{1.6 * ramp(480, 895), .95 * ramp(620, 1120), .78 * ramp(800, 1420)} * response;
 }
 int Hearth::column(int i) const {
     auto &p = piece(i).body.pose();
@@ -81,7 +109,7 @@ void Hearth::move(int from, int to, double *preparationMs) {
 }
 void Hearth::refreshSurfaces(double *preparationMs) {
     auto start = std::chrono::steady_clock::now();
-    constexpr std::array emissivity{.9, .9, .9, .65};
+    const auto emissivity = forgeKit ? std::array{.9, .9, .82, .92} : std::array{.9, .9, .9, .65};
     constexpr std::array masks{Box{{-.9375, .07, 3.4375}, {.9375, base, 4.86}}};
     auto next = std::make_shared<Surfaces>(RadiantExchange(pieces, emissivity, masks));
     for (int i = 0; i < 4; i++) {
@@ -129,7 +157,8 @@ Hearth::Exchange Hearth::exchange(int i, const LayeredAir &air, double boundary,
     double t = temperature(i);
     return {coupling, ambient, coupling * fraction * (t - air.high.degrees), coupling * (t - ambient)};
 }
-Hearth::Reading Hearth::copper(const LayeredAir &air, double boundary, bool fixed, double intensity) const {
+Hearth::Reading Hearth::plateReading(const LayeredAir &air, double boundary, bool fixed,
+                                     double intensity) const {
     Reading result;
     result.fraction = surface(plate).exposed / surface(plate).total;
     for (int i = 0; i < 4; i++) {
@@ -157,9 +186,15 @@ Hearth::Reading Hearth::copper(const LayeredAir &air, double boundary, bool fixe
                 result.secondaryWatts += sent;
         }
     result.radiantWatts = radiantWatts(plate) * intensity;
-    result.rate =
-        (pad + result.radiantWatts + result.secondaryWatts + result.contactWatts - result.airWatts) /
-        piece(plate).inventory().capacity;
+    auto &body = piece(plate).body;
+    auto forecast = body.field().regions.front().value;
+    constexpr double dt = 1. / 60;
+    double net = pad + result.radiantWatts + result.secondaryWatts + result.contactWatts - result.airWatts;
+    result.rate = net / forecast.capacity;
+    if (recipe(plate).phase.latentJPerKg) {
+        forecast.joules += dt * net;
+        result.rate = (body.degrees(forecast) - temperature(plate)) / dt;
+    }
     return result;
 }
 ContactStep Hearth::step(double intensity, double dt, const LayeredAir &air, double boundary, double &highJ,
@@ -185,6 +220,8 @@ ContactStep Hearth::step(double intensity, double dt, const LayeredAir &air, dou
 }
 save::Bytes Hearth::encode() const {
     save::Bytes out{'H', 'O', 'T', 1};
+    if (forgeKit)
+        out = {'F', 'R', 'G', 1};
     for (auto &p : pieces) {
         auto data = MaterialCheckpoint{*p, 0, {}}.encode();
         require(data.size() <= 65535);
@@ -195,9 +232,11 @@ save::Bytes Hearth::encode() const {
     return out;
 }
 Hearth Hearth::decode(std::span<const std::uint8_t> data) {
-    require(data.size() >= 4 && data[0] == 'H' && data[1] == 'O' && data[2] == 'T' && data[3] == 1);
+    require(data.size() >= 4 && data[3] == 1);
+    bool forge = data[0] == 'F' && data[1] == 'R' && data[2] == 'G';
+    require(forge || (data[0] == 'H' && data[1] == 'O' && data[2] == 'T'));
+    Hearth next(forge);
     data = data.subspan(4);
-    Hearth next;
     for (int i = 0; i < 4; ++i) {
         require(data.size() >= 2);
         size_t n = data[0] + 256u * data[1];
@@ -207,7 +246,7 @@ Hearth Hearth::decode(std::span<const std::uint8_t> data) {
         data = data.subspan(n);
         auto &m = state.material;
         auto &p = m.solid();
-        auto expected = recipe(i);
+        auto expected = next.recipe(i);
         require(state.ticks == 0 && state.application.empty() && m.highWater() == first + i &&
                 p.body.field().domain == first + i && p.body.referenceC() == 0 &&
                 p.body.field().regions.size() == 1 && m.geometry() == SolidGeometry::boxes &&
@@ -216,7 +255,7 @@ Hearth Hearth::decode(std::span<const std::uint8_t> data) {
         auto d = m.definitions().front();
         require(d.support == expected.support && d.initial == expected.initial &&
                 d.density == expected.density && d.specificHeat == expected.specificHeat &&
-                d.conductivity == expected.conductivity);
+                d.conductivity == expected.conductivity && d.phase == expected.phase);
         next.pieces[i] = std::make_shared<const MaterialAssembly>(std::move(m));
     }
     require(data.empty());

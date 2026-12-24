@@ -29,7 +29,7 @@ struct Game {
     }
     void resetContacts() {
         world.contact = {};
-        world.copperRate = 0;
+        world.plateRate = 0;
         world.contact.links = 4;
         for (int s = 0; s <= Hearth::shelf; ++s)
             if (world.stove->top(s) >= 0)
@@ -74,6 +74,7 @@ struct Game {
         stagedUpload = true;
     }
     Walker closeup{{0, 1.02, 2.81}, 0, -.66};
+    Walker forgeView{{0, .90625, 2.98}, 0, -.68};
     bool tending{};
     bool copperTrial{};
     bool afterheatTrial{};
@@ -102,7 +103,26 @@ struct Game {
     }
     // Four constant local extents and eight (origin, prototype + tint) records.
     // Additional pairs of vec4 store timber bounds and color. Zero clears a slot.
-    std::array<float, 48 + 8 * (Timber::count + 2)> placements{};
+    static constexpr unsigned opticalOffset = 48 + 8 * (Timber::count + 2);
+    std::array<float, opticalOffset + 16> placements{};
+    void optics(Vulkan &renderer) {
+        auto next = placements;
+        std::vector<unsigned> changed;
+        for (int i = 0; i < 4; ++i) {
+            auto c = world.stove->emission(i);
+            auto j = opticalOffset + i * 4;
+            for (int k = 0; k < 3; ++k)
+                next[j + k] = float(c[k]);
+            next[j + 3] = float(world.stove->state(i).liquid);
+            if (std::memcmp(&next[j], &placements[j], 16))
+                for (unsigned k = 0; k < 4; ++k)
+                    changed.push_back(j + k);
+        }
+        if (!changed.empty()) {
+            profile.pending.opticalBytes += renderer.uploadSamples(next, changed, false);
+            placements = next;
+        }
+    }
     void instances(Vulkan &renderer, bool full) {
         auto next = placements;
         auto extent = [&](int kind, Box b) {
@@ -124,7 +144,7 @@ struct Game {
         for (int i = 0; i < 4; ++i) {
             int s = world.workshop.slot(i);
             put(i, Workshop::bounds(s).lo, s >= 8 ? 1 : 0, Workshop::wood[i]);
-            put(i + 4, world.stove->bounds(i).lo, i == Hearth::plate ? 3 : 2, Hearth::colors[i]);
+            put(i + 4, world.stove->bounds(i).lo, i == Hearth::plate ? 3 : 2, world.stove->color(i));
         }
         int offset = 48;
         for (auto &p : woodGeometry(world.wood)) {
@@ -173,6 +193,8 @@ struct Game {
                 dir /= "CopperTrial";
             if (afterheatTrial)
                 dir /= "AfterheatTrial";
+            if (world.stove->forge())
+                dir /= "ForgeTrial";
             auto file = dir / (style == Style::grid ? "microvoxel.spmt" : "traditional_3d.spmt");
             if (tending) {
                 file = dir / (style == Style::grid ? "microvoxel.hearth" : "traditional_3d.hearth");
@@ -180,12 +202,16 @@ struct Game {
                     auto bytes = save::read(file);
                     if (bytes.size() >= 4 && bytes[3] == 1) {
                         auto legacy = Hearth::decode(bytes);
+                        if (legacy.forge() != world.stove->forge())
+                            throw std::invalid_argument("wrong kit");
                         legacy.radiant = world.stove->radiant;
                         legacy.secondary = world.stove->secondary;
                         publish(world.workshop, std::move(legacy));
                         notice = "Legacy save   /   Pieces restored";
                     } else {
                         auto next = World::loadCabin(bytes, player.eye, style);
+                        if (next.stove->forge() != world.stove->forge())
+                            throw std::invalid_argument("wrong kit");
                         world = std::move(next);
                         dirty = true;
                         notice = "Cabin and fuel restored";
@@ -240,7 +266,12 @@ struct Game {
     size_t fixedBytes{}, partBytes{}, partUploads{};
     double fixedMs{}, partMs{};
     void overlook() { observer = Walker{{7.4, 5.15, -8.25}, -1.045, -.075}; }
-    Walker &camera() { return lab ? lab->orbit : ridge ? observer : tending ? closeup : player; }
+    Walker &camera() {
+        return lab       ? lab->orbit
+               : ridge   ? observer
+               : tending ? (world.stove->forge() ? forgeView : closeup)
+                         : player;
+    }
     HDC completedFrame{};
     bool dirty = true, show = true, dragging = false, paused = false, capture = false;
     bool keys[256]{};
@@ -1093,19 +1124,28 @@ struct Display {
         auto &stove = *g.world.stove;
         constexpr auto mint = RGB(116, 245, 203), gold = RGB(255, 203, 118), white = RGB(248, 244, 229);
         char line[176];
-        auto reading = stove.copper(g.world.airState.room, g.world.boundary(), g.world.fixedCooling,
-                                    g.world.firePower());
+        auto reading = stove.plateReading(g.world.airState.room, g.world.boundary(), g.world.fixedCooling,
+                                          g.world.firePower());
         double watts = stove.receiver() < 0 ? 0 : stove.power * g.world.firePower();
-        std::snprintf(line, sizeof(line), "HEARTH   /   %s    |    Fire  %.0f%%     Pad  %.0f W     Flue  %s",
-                      g.paused ? "Paused" : "Live", 100 * g.world.firePower(), watts,
-                      g.world.damper ? "open" : "closed");
+        bool forge = stove.forge();
+        std::snprintf(line, sizeof(line), "%s   /   %s    |    Fire  %.0f%%     Pad  %.0f W     Flue  %s",
+                      forge ? "FORGE" : "HEARTH", g.paused ? "Paused" : "Live", 100 * g.world.firePower(),
+                      watts, g.world.damper ? "open" : "closed");
         caption(14, 14, line, gold);
         std::snprintf(line, sizeof(line),
                       "Stone A %.2f C   B %.2f C   C %.2f C    |    Copper %.2f C   %+.4f C/s",
                       stove.temperature(0), stove.temperature(1), stove.temperature(2), stove.temperature(3),
                       reading.rate);
+        if (forge)
+            std::snprintf(line, sizeof(line),
+                          "Iron  %.1f C    |    Wax  %.1f C    %.1f%% liquid    |    X   Hold for 10x",
+                          stove.temperature(2), stove.temperature(3), 100 * stove.state(3).liquid);
         caption(14, 46, line, white);
         const char *names[]{"Stone A", "Stone B", "Stone C", "Copper"};
+        if (forge) {
+            names[2] = "Iron";
+            names[3] = "Wax";
+        }
         int shelf = stove.top(Hearth::shelf);
         std::snprintf(line, sizeof(line), "4   Rack   /   %s", shelf < 0 ? "Empty" : names[shelf]);
         caption(806, 230, line, g.lifting == Hearth::shelf ? gold : mint);
@@ -1116,26 +1156,27 @@ struct Display {
                           i >= 0   ? names[i]
                           : s == 1 ? "Heat pad"
                                    : "Rest");
-            caption(448 + (s - 1) * 216, 404, line, s == g.lifting ? gold : mint, 128);
+            caption(448 + (s - 1) * (forge ? 270 : 216), 404, line, s == g.lifting ? gold : mint, 128);
         }
         std::snprintf(line, sizeof(line), "%d contact%s    %.1f W    |    Pieces to air   %+.1f W", contacts,
                       contacts == 1 ? "" : "s", reading.throughput, reading.allToAir);
         caption(14, 78, line, mint);
         auto &w = g.world;
-        std::snprintf(line, sizeof(line),
-                      "Copper   %.1f%% exposed    |    Contact  %+.1f W    To air  %+.1f W",
-                      100 * reading.fraction, reading.contactWatts, reading.airWatts);
+        std::snprintf(line, sizeof(line), "%s   %.1f%% exposed    |    Contact  %+.1f W    To air  %+.1f W",
+                      names[3], 100 * reading.fraction, reading.contactWatts, reading.airWatts);
         caption(14, 110, line, white);
         double fire = w.firePower();
         std::snprintf(line, sizeof(line),
-                      "I   Fire rays %s   |   A %.1f    B %.1f    C %.1f    Copper %.1f W",
+                      forge ? "I   Fire rays %s   |   A %.1f    B %.1f    Iron %.1f    Wax %.1f W"
+                            : "I   Fire rays %s   |   A %.1f    B %.1f    C %.1f    Copper %.1f W",
                       stove.radiant ? "on" : "off", fire * stove.radiantWatts(0),
                       fire * stove.radiantWatts(1), fire * stove.radiantWatts(2), reading.radiantWatts);
         caption(14, 142, line, gold);
         double net = reading.secondaryWatts;
         bool small = net != 0 && std::abs(net) < .1;
-        std::snprintf(line, sizeof(line), "Y   Radiant exchange %s    |    Net to copper  %+.2f %s",
-                      stove.secondary ? "on" : "off", small ? net * 1000 : net, small ? "mW" : "W");
+        std::snprintf(line, sizeof(line), "Y   Radiant exchange %s    |    Net to %s  %+.2f %s",
+                      stove.secondary ? "on" : "off", forge ? "wax" : "copper", small ? net * 1000 : net,
+                      small ? "mW" : "W");
         caption(14, 174, line, mint);
         caption(688, 110,
                 w.fixedCooling ? "Tab   Cooling   /   Fixed 14 W/K" : "Tab   Cooling   /   Exposed area",
@@ -1160,6 +1201,12 @@ struct Display {
         if (g.lifting >= 0)
             std::snprintf(line, sizeof(line), "%s selected    /    1 - 4   Place on stack      %d   Cancel",
                           names[stove.top(g.lifting)], g.lifting + 1);
+        else if (forge)
+            std::snprintf(line, sizeof(line), "1 - 4   Move pieces    /    %s    /    P   %s",
+                          stove.top(1) == 2 && stove.top(2) == 3      ? "3 then 2   Set wax on hot iron"
+                          : stove.top(1) == 3 && stove.column(2) == 1 ? "2 then 3   Remove tray to cool"
+                                                                      : "2   Heat pad    4   Raised rack",
+                          g.paused ? "Resume" : "Pause");
         else if (g.afterheatTrial && g.paused && !w.burning && shelf >= 0 && stove.top(2) == Hearth::plate)
             std::snprintf(
                 line, sizeof(line),
@@ -1412,8 +1459,10 @@ struct Display {
                                           float(i) * .38197f};
             }
         }
-        if (!g.ridge)
+        if (!g.ridge) {
+            g.optics(renderer);
             camera.highlight = !g.tending && g.carrying() ? 7 : 6;
+        }
         auto pixels = renderer.draw(camera, clouds, std::span(streams).first(streamCount), hill.x);
         GdiFlush();
         std::memcpy(data, pixels.data(), pixels.size_bytes());
@@ -1742,6 +1791,17 @@ template <class Input> void prepareCopper(Input key) {
     key('2', 2400);
     key('P');
 }
+template <class Input> void prepareForge(Input key) {
+    key('M');
+    key('U');
+    key('U');
+    key('U');
+    key('O');
+    key('V');
+    key('F', 12600);
+    key('F');
+    key('P');
+}
 template <class Input> void prepareAfterheat(Input key) {
     key('M');
     key('U');
@@ -1842,7 +1902,8 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     g.dirty = true;
     prepareAfterheat(key);
     auto read = [&] {
-        return g.world.stove->copper(g.world.airState.room, g.world.boundary(), false, g.world.firePower());
+        return g.world.stove->plateReading(g.world.airState.room, g.world.boundary(), false,
+                                           g.world.firePower());
     };
     auto on = read();
     check(g.paused && !g.world.burning && on.secondaryWatts > 0 && !on.contactWatts && !on.radiantWatts,
@@ -1858,11 +1919,38 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     key('P');
     key('M');
     g.world = initial;
+    g.world.stove.emplace(true);
+    g.resetContacts();
+    g.dirty = true;
+    prepareForge(key);
+    auto &kit = *g.world.stove;
+    auto glow = kit.emission(2);
+    check(g.paused && !g.world.burning && glow.x > 1 && !kit.state(3).liquid, "forge start");
+    view("forge-start");
+    key('2');
+    key('4');
+    check(kit.emission(2) == glow, "motion changed emission");
+    view("forge-rack");
+    key('4');
+    key('2');
+    key('3');
+    key('2');
+    key('P', 1200);
+    check(kit.state(3).liquid > .2 && kit.state(3).liquid < .8 && kit.temperature(3) == 56, "melting");
+    view("forge-melt");
+    key('P');
+    key('2');
+    key('3');
+    key('P', 18000);
+    check(kit.state(3).liquid == 0 && kit.emission(2).x < glow.x, "refreeze");
+    view("forge-cool");
+    key('M');
+    g.world = initial;
     g.dirty = true;
     prepareCopper(key);
     const auto &trial = *g.world.stove;
     auto rate = [&] {
-        return trial.copper(g.world.airState.room, g.world.boundary(), g.world.fixedCooling, 0).rate;
+        return trial.plateReading(g.world.airState.room, g.world.boundary(), g.world.fixedCooling, 0).rate;
     };
     double bareRate = rate();
     view("area-open");
@@ -1900,12 +1988,12 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     key('2');
     key('3', 60);
     check(stove.temperature(3) > 12 &&
-              stove.copper(g.world.airState.room, g.world.boundary(), false, 1).contactWatts == 0,
+              stove.plateReading(g.world.airState.room, g.world.boundary(), false, 1).contactWatts == 0,
           "hot plate did not separate");
     view("hearth-rest");
     key('3');
     key('2', 60);
-    check(stove.copper(g.world.airState.room, g.world.boundary(), false, 1).contactWatts > 0,
+    check(stove.plateReading(g.world.airState.room, g.world.boundary(), false, 1).contactWatts > 0,
           "contact not restored");
     key('V', 1800);
     check(!g.world.burning && !g.world.fuelJ() && g.world.contact.exported > 0, "no post-fire heat");
@@ -2323,14 +2411,21 @@ int play(Style style, int argc, char **argv) {
         Game g{style};
         g.copperTrial = argc == 2 && std::string(argv[1]) == "--copper";
         g.afterheatTrial = argc == 2 && std::string(argv[1]) == "--afterheat";
-        if (g.copperTrial || g.afterheatTrial) {
+        bool forge = argc == 2 && std::string(argv[1]) == "--forge";
+        if (forge) {
+            g.world.stove.emplace(true);
+            g.resetContacts();
+        }
+        if (g.copperTrial || g.afterheatTrial || forge) {
             auto key = [&](int k, int steps = 0) {
                 g.key(k);
                 g.update(renderer);
                 for (int i = 0; i < steps; i++)
                     g.tick();
             };
-            if (g.copperTrial)
+            if (forge)
+                prepareForge(key);
+            else if (g.copperTrial)
                 prepareCopper(key);
             else
                 prepareAfterheat(key);
@@ -2375,7 +2470,7 @@ int play(Style style, int argc, char **argv) {
             sample.mode = g.array     ? "array"
                           : g.lab     ? "lab"
                           : g.ridge   ? "ridge"
-                          : g.tending ? "hearth"
+                          : g.tending ? (g.world.stove->forge() ? "forge" : "hearth")
                                       : "clearing";
             sample.targetHz = g.lab && !g.array ? 20 : 60;
             while (credit >= World::step) {
@@ -2386,6 +2481,12 @@ int play(Style style, int argc, char **argv) {
                               : !g.paused)
                     ++sample.advances;
                 g.tick();
+                if (g.tending && !g.paused && !g.lab && !g.ridge && g.world.stove->forge() && g.keys['X']) {
+                    for (int i = 1; i < 10; ++i)
+                        g.tick();
+                    sample.advances += 9;
+                    sample.targetHz = 600;
+                }
                 credit -= World::step;
             }
             sample.remainder = credit * 1000;
@@ -2402,7 +2503,8 @@ int play(Style style, int argc, char **argv) {
                     sample.links = g.world.contact.links;
                     sample.fuel = g.world.fuelJ();
                     auto &w = g.world;
-                    auto q = w.stove->copper(w.airState.room, w.boundary(), w.fixedCooling, w.firePower());
+                    auto q =
+                        w.stove->plateReading(w.airState.room, w.boundary(), w.fixedCooling, w.firePower());
                     sample.fixedCooling = w.fixedCooling;
                     sample.exposure = q.fraction;
                     sample.plateToAir = q.airWatts;
@@ -2413,6 +2515,21 @@ int play(Style style, int argc, char **argv) {
                     sample.secondaryWatts = q.secondaryWatts;
                     for (int i = 0; i < 4; ++i)
                         sample.absorbed[i] = w.stove->radiantWatts(i) * w.firePower();
+                    if (w.stove->forge()) {
+                        sample.ironC = w.stove->temperature(2);
+                        sample.waxC = w.stove->temperature(3);
+                        sample.liquid = w.stove->state(3).liquid;
+                        sample.waxContact = q.contactWatts;
+                        sample.waxAir = q.airWatts;
+                        sample.waxSecondary = q.secondaryWatts;
+                        sample.ironFire = sample.absorbed[2];
+                        sample.waxFire = sample.absorbed[3];
+                        sample.absorbed[2] = sample.absorbed[3] = 0;
+                        sample.exposure = sample.plateToAir = sample.plateFromStone = sample.plateRate =
+                            sample.secondaryWatts = 0;
+                        sample.waxNet = q.radiantWatts + q.secondaryWatts + q.contactWatts - q.airWatts +
+                                        (w.stove->receiver() == 3 ? Hearth::power * w.firePower() : 0.);
+                    }
                 }
                 if (g.array) {
                     sample.tracked = g.array->samples.capacity() * sizeof(float);

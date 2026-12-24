@@ -40,6 +40,51 @@ void reject(auto run) {
     }
     throw std::runtime_error("expected rejection");
 }
+void phases() {
+    constexpr Box unit{{0, 0, 0}, {1, 1, 1}};
+    ThermalMaterial m{unit, 2, 100, 0, 10, {50, 10000}};
+    auto make = [&](double reference = 0.) {
+        return ThermalBody(stone, place(1, {}, grid(unit)), {m}, reference);
+    };
+    for (double reference : {0., 50., 80.}) {
+        auto s = make(reference);
+        auto check = [&](double t, double liquid) {
+            auto state = s.state(s.field().regions.front().value);
+            CHECK(std::abs(state.degrees - t) < 1e-10 && std::abs(state.liquid - liquid) < 1e-10 &&
+                  s.budget().balanced());
+        };
+        check(10, 0);
+        s.advance({2, 4000, unit});
+        check(50, 0);
+        s.advance({1, 5000, unit});
+        check(50, .25);
+        s.advance({1, 15000, unit});
+        check(50, 1);
+        s.advance({1, 6000, unit});
+        check(80, 1);
+        s.advance({1, 0, {}, 0, 1, 0});
+        check(50, .5);
+        s.advance({1, 0, {}, 0, 1, 0});
+        check(50, 0);
+        s.advance({1, 0, {}, 0, 1, 10});
+        check(10, 0);
+        s.advance({1, 34000, unit});
+        check(80, 1);
+        auto before = s.budget().stored;
+        reject([&] { s.advance({2, 0, {}, 0, 1, 0}); });
+        CHECK(s.budget().stored == before);
+    }
+    // Equal temperature on a plateau does not imply equal phase fraction.
+    auto s = make();
+    s.advance({1, 8000, unit});
+    s.advance({1, 5000, {{0, 0, 0}, {.5, 1, 1}}, .5});
+    auto count = s.field().regions.size();
+    CHECK(count > 1);
+    s.compact();
+    CHECK(s.field().regions.size() == count && s.budget().balanced());
+    m.phase.latentJPerKg = -1;
+    reject([&] { make(); });
+}
 void materials() {
     constexpr Box a{{0, 0, 0}, {1, 1, 1}}, b{{1, 0, 0}, {1.5, 1, 1}};
     Scene scene;
@@ -251,6 +296,7 @@ void lifecycle(double side) {
 }
 } // namespace
 int main() {
+    phases();
     materials();
     recovery();
     comparison();

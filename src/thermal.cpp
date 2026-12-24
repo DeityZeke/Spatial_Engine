@@ -62,11 +62,34 @@ double faceConductance(Box a, Box b, double k1, double k2) {
     auto axis = patch->axis;
     return patch->area() / (.5 * ((a.hi[axis] - a.lo[axis]) / k1 + (b.hi[axis] - b.lo[axis]) / k2));
 }
+ThermalState ThermalBody::state(const Heat &h) const {
+    auto &m = materials->at(h.material);
+    auto [melt, latent] = m.phase;
+    if (!latent)
+        return {reference + h.joules / h.capacity, 0};
+    // Reference and initial temperatures exactly at the transition denote solid.
+    double width = h.capacity * (latent / m.specificHeat);
+    double start = h.capacity * (melt - reference) - (reference > melt ? width : 0.);
+    double progress = h.joules - start;
+    require(width > 0 && std::isfinite(width) && std::isfinite(progress));
+    if (progress < 0)
+        return {melt + progress / h.capacity, 0};
+    if (progress > width)
+        return {melt + (progress - width) / h.capacity, 1};
+    return {melt, progress / width};
+}
 Heat ThermalBody::initialHeat(const ThermalMaterial &m, size_t i, double reference) {
     require(valid(m.support) && m.density > 0 && m.specificHeat > 0 && m.conductivity >= 0 &&
             m.initial >= -273.15 && std::isfinite(m.conductivity + std::abs(m.initial)));
     double c = m.density * m.specificHeat * volume(m.support);
     double energy = c * (m.initial - reference);
+    auto [melt, latent] = m.phase;
+    require(latent >= 0 && std::isfinite(latent) && std::isfinite(melt) && melt >= -273.15);
+    if (latent) {
+        double width = c * (latent / m.specificHeat);
+        require(width > 0 && std::isfinite(width + std::abs(c * (melt - reference))));
+        energy += width * (int(m.initial > melt) - int(reference > melt));
+    }
     require(c > 0 && std::isfinite(c + std::abs(energy)));
     return {i, c, energy};
 }
@@ -215,13 +238,16 @@ double ThermalBody::compact(double tolerance, ThermalWork *work) {
     Timer timer(work);
     struct Group {
         size_t count{};
-        double low{}, high{}, capacity{}, energy{};
+        double low{}, high{}, capacity{}, energy{}, liquid{};
+        bool mixed{};
         bool active{};
     };
     std::vector<Group> groups(materials->size());
     for (auto &r : *cells) {
         auto &g = groups[r.value.material];
-        double t = degrees(r.value);
+        auto [t, liquid] = state(r.value);
+        g.mixed |= g.count && g.liquid != liquid;
+        g.liquid = liquid;
         g.low = g.count ? std::min(g.low, t) : t;
         g.high = g.count ? std::max(g.high, t) : t;
         g.count++;
@@ -235,7 +261,7 @@ double ThermalBody::compact(double tolerance, ThermalWork *work) {
     bool approximate = false;
     for (size_t i = 0; i < groups.size(); i++) {
         auto &g = groups[i];
-        if (g.count > 1 && g.high - g.low <= tolerance) {
+        if (g.count > 1 && !g.mixed && g.high - g.low <= tolerance) {
             spread = std::max(spread, g.high - g.low);
             approximate |= g.high != g.low;
             Box support = (*materials)[i].support;

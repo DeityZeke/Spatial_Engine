@@ -168,7 +168,7 @@ void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *wor
         auto &world = sites[i].world;
         if (world.stove) {
             auto &next = pending[index++];
-            world.copperRate =
+            world.plateRate =
                 (next.stove.temperature(Hearth::plate) - world.stove->temperature(Hearth::plate)) / dt;
             world.stove = std::move(next.stove);
             world.contact = next.contact;

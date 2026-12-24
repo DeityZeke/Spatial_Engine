@@ -159,7 +159,7 @@ void refreshConstruction(Frame &frame, Style style, const World &w) {
     if (w.stove)
         for (int i = 0; i < 4; ++i) {
             auto b = w.stove->bounds(i);
-            structure(parts, style, b.lo, b.hi, Hearth::colors[i], Hearth::first + i);
+            structure(parts, style, b.lo, b.hi, w.stove->color(i), Hearth::first + i);
         }
     auto &items = frame.geometry.items;
     size_t stride = style == Style::grid ? 1 : 12, count = w.stove ? 8 : 4;

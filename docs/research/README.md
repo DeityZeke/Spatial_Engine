@@ -77,7 +77,9 @@ In **both woodland games**, start with a small editable bay by the hearth. Let t
 
 **Stored heat and visible materials.** The [afterheat trial](../../tests/README.md#afterheat) now demonstrates [reciprocal heat transfer](../Environmental_and_Resource_Systems.md#heat-from-stored-energy) after extinguishing the flame. The companion HeatRoom README omits radiation. Continue comparing near-contact and grazing views against denser references. Test many moving shields before choosing a larger cache or incremental invalidation scheme.
 
-For a follow-up, try a smaller workpiece heated enough to glow. Compare its appearance and illumination at the same temperature with combustion on and off. Let visible emission depend on the workpiece's temperature and material. Keep a stone near 100 °C visibly dark. If emitted energy heats neighbours, include it once in the thermal budget. Test a simple reversible material change such as melting and resolidifying wax with separate mass, latent heat and retained energy checks.
+The [Forge](../../tests/README.md#forge) now demonstrates visible heat, retained energy and reversible melting in both games. Compare the single local light per piece against distributed surface lighting and measure occlusion cost as the number of hot bodies grows. Test radiative loss to the room before calibrating high temperatures.
+
+For [tactile discovery](../Reference_Game_Design.md#tactile-discovery), try a cast-iron range and a movable pan. Let a physical draft control change combustion and see whether players can judge retained heat from the world with diagnostics hidden. Cooking an egg needs a persistent reaction that depends on time and temperature. Cooling cannot undo it. For boiling and drying, track transported water mass and latent energy before adding visible steam.
 
 Separately compare the present supported-stone calibration of about 95.57 W/(m²·K) against a coefficient that varies with airflow and face orientation. Repeat the [two copper controls](../../tests/README.md#two-sandwich-outcomes) before changing defaults.
 

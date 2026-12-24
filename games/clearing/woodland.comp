@@ -70,7 +70,7 @@ Hit traceLocal(vec3 o,vec3 d,float farT,bool shadow,bool aerosol,uint root){
 }
 // The lab buffer also serves the clearing. The timber suffix covers the
 // beam, one unsplit section and up to twelve separately owned quarters.
-layout(std430,binding=3) readonly buffer Construction {vec4 extents[4]; vec4 placed[8]; vec4 wood[28];};
+layout(std430,binding=3) readonly buffer Construction {vec4 extents[4]; vec4 placed[8]; vec4 wood[28]; vec4 optical[4];};
 bool crosses(vec3 o,vec3 inv,vec3 a,vec3 b,float limit){
     vec3 lo=(a-o)*inv,hi=(b-o)*inv;
     float t=top(min(lo,hi));
@@ -100,7 +100,8 @@ Hit traceConstruction(vec3 o,vec3 d,Hit h,bool shadow){
         vec3 near=min(a,b);
         float t=top(near);
         if(t<.0001||t>=h.t||t>bottom(max(a,b)))continue;
-        h=Hit(t,-sign(d)*vec3(equal(near,vec3(t))),tag&0xfffffffu,false);
+        uint instance=i>=4 ? (uint(i+4)<<28) : 0u;
+        h=Hit(t,-sign(d)*vec3(equal(near,vec3(t))),(tag&0xfffffffu)|instance,false);
         if(shadow)break;
     }
     return h;
@@ -502,7 +503,8 @@ void main(){
     vec3 result=sky;
     if(h.color!=0u){
         vec3 p=eye+d*h.t,n=h.n,q=p+n*.0004;
-        uint mat=h.color>>24;
+        int piece=int(h.color>>28)-8;
+        uint mat=piece>=0 ? (h.color>>24)&15u : h.color>>24;
         vec3 base=rgb(h.color);
         vec3 surface=h.upper?localPoint(p):p;
         vec3 face=h.upper?localVector(n):n;
@@ -522,7 +524,7 @@ void main(){
             vec3 size=abs(face.x)>.5?vec3(26,28,2):vec3(2,26,24);
             base*=.85+.26*hash(floor(texel*size));
         }
-        if(mat>=15u && mat<=17u){
+        if(piece<0 && mat>=15u && mat<=17u){
             vec3 wood=mat==16u?texel.zyx:mat==17u?texel.xzy:texel;
             float end=mat==16u?abs(n.x):mat==17u?abs(n.y):abs(n.z);
             float fibre=hash(floor(wood*vec3(185,160,12)));
@@ -553,7 +555,38 @@ void main(){
             }
             if(n.y>.9 && edge>.151)base*=1.22;
         }
-        if(mat==12u){
+        if(piece>=0 && (mat==15u || mat==12u)){
+            vec4 placement=placed[piece+4];
+            vec3 size=extents[floatBitsToUint(placement.w)>>28].xyz;
+            vec2 local=(p.xz-placement.xz)/size.xz-.5;
+            vec2 rim=(.5-abs(local))*size.xz;
+            float edge=min(rim.x,rim.y);
+            float fleck=hash(floor(texel*275.));
+            if(mat==15u){
+                base*=.65+.5*fleck+.32*grain;
+                if(n.y>.9 && edge<.004)base*=1.7;
+            }else{
+                // A thin tray contains the sample. The visible pool expands
+                // from its centre as the uniform liquid fraction increases.
+                base=vec3(.39,.31,.22)*(.8+.3*fleck);
+                if(n.y>.9 && edge>.006){
+                    vec2 st=local*size.xz/(.5*size.xz-.006);
+                    float square=max(abs(st.x),abs(st.y));
+                    float f=optical[piece].w;
+                    float radius=mix(length(st)*.89,square,smoothstep(.35,.99,f));
+                    float front=radius*radius-f+.018*sin(11.*st.x+3.*st.y)+.016*(fleck-.5);
+                    float pool=f==0.?0.:f==1.?1.:1.-smoothstep(-.03,.03,front);
+                    float stripe=abs(st.y+.32*st.x+.23+.04*sin(6.*st.x));
+                    float shine=1.-smoothstep(.012,.068,stripe);
+                    float rim=1.-smoothstep(0.,.04,abs(front));
+                    vec3 solidWax=vec3(1.28,1.14,.79)*(.94+.1*fleck);
+                    vec3 liquidWax=vec3(1.26,.52,.07)+vec3(.85,.72,.5)*(shine+.42*rim);
+                    base=mix(solidWax,liquidWax,pool);
+                    if(square>.97)base*=.68;
+                }else if(n.y>.9 && edge<.002)base*=2.;
+            }
+        }
+        if(piece<0 && mat==12u){
             vec2 stone=vec2((abs(face.x)>.5?surface.z:surface.x)*1.22,surface.y*2.666667);
             stone.x+=.5*mod(floor(stone.y),2.);
             vec2 joint=abs(fract(stone)-.5);
@@ -581,6 +614,30 @@ void main(){
             if(p.y>0.)result=mix(result,vec3(.18,.66,.74),.38);
         }
         if(mat==7u)result=vec3(1.55,1.12,.54);
+        if(highlight>=6u && length(q-vec3(0.,.4,3.7))<1.8){
+            for(int i=0;i<4;i++){
+                vec3 glow=optical[i].rgb;
+                if(top(glow)<=0.)continue;
+                if(i==piece){
+                    result+=glow*(.89+.1*grain+.06*hash(floor(texel*170.)));
+                    continue;
+                }
+                vec4 pl=placed[i+4];
+                vec3 size=extents[floatBitsToUint(pl.w)>>28].xyz;
+                vec3 delta=pl.xyz+.5*size-q;
+                float r=length(delta);
+                if(r<.001||r>1.1)continue;
+                vec3 dir=delta/r;
+                float cosine=max(0.,dot(n,dir));
+                if(cosine>0.){
+                    Hit path=trace(q,dir,r,false);
+                    if(int(path.color>>28)==i+8){
+                        vec3 spill=glow*base*(cosine+.15)*.13/(.033+r*r);
+                        result+=spill/(1.+1.1*top(spill));
+                    }
+                }
+            }
+        }
         float fog=1.-exp(-max(0.,h.t-5.)*(.032+.028*rain));
         result=mix(result,haze,fog);
     }

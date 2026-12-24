@@ -2,6 +2,14 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-23 · Forge, incandescence and reversible wax
+
+- Launch [Forge.cmd in either game](../games/clearing/README.md#forge). Both use the normal fire and four portions of wood for 12,600 ticks, then extinguish and pause. Move the iron 2 → 4 and back to see the light follow it. Put wax on it with 3 → 2, resume with P and lift it away with 2 → 3. Hold X for ten fixed steps per normal step while running in Forge view. H hides diagnostics. F5/F9 use separate ForgeTrial saves.
+- [Thermal state](../src/README.md#reversible-phase-state) derives temperature and liquid fraction from joules. Separate phase fractions survive compaction. SPMT v3 carries material transition parameters. The constant-capacity path still writes v2. HOT6 accepts the FRG1 hearth recipe. The game supplies material optics and the shader consumes four dynamic records. Visible lighting never adds thermal power.
+- [Checks and captures](../tests/README.md#forge) show about 894 °C iron, 46% liquid at 20 s, full melt in 34.23 s and solid again about 243 s after immediate removal. Mass unchanged, absolute balance error below 2.5 × 10⁻⁸ J. Played and inspected both launchers including partial-melt restarts, cooling and CSV capture. Standalone 9/9, CPU 10/10, Vulkan 10/10 and both tours passed.
+- [Limits](../docs/Environmental_and_Resource_Systems.md#reversible-melting-and-visible-heat) include ideal containment, no flow, approximate illumination and missing ambient radiative losses. Temperatures are experimental. No high-temperature safety or realism claims.
+- **Next candidate.** Follow Nathan's [Myst-inspired tactile direction](../docs/Reference_Game_Design.md#tactile-discovery) with a cast-iron range, a movable pan and a draft control that affects combustion. Try judging heat with diagnostics hidden. Keep an egg's eventual irreversible cooking separate from wax's reversible transition.
+
 ## 2026-12-23 · Secondary thermal radiation
 
 - [Afterheat.cmd in either game](../games/clearing/README.md#afterheat) uses ordinary controls and 6,600 ticks to preheat Stone C, extinguish the fire and put it above copper. The trial pauses. Toggle Y to reverse the initial copper rate. Try 4 → 1 to remove the hot stone or 4 → 3 for contact. I still controls direct flame radiation. Separate AfterheatTrial saves. New games enable both. HOT6 persists both settings and last internal radiant throughput. HOT2–5 disable secondary exchange. Copper.cmd disables both.

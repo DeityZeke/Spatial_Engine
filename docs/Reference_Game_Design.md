@@ -23,6 +23,12 @@ The [voxel scale study](../examples/voxel_scale/README.md) compares the owner's 
 
 The experience should reward reasoning about connected systems rather than memorizing one-off interactions. A door affects air, heat, smoke, light and sound. A lake is a resource, not only an image. A player can change the environment with an irrigation network or a fictional spell, and those consequences persist. Believable effects and controllable difficulty take precedence over scientific exactness.
 
+### Tactile discovery
+
+The owner's Myst-inspired direction emphasizes physical controls, logical machinery and sensory feedback. Let a player form a hypothesis, manipulate a lever or damper, then see, hear or feel what changed. Control positions, stored heat and other physical consequences should persist. A player should be able to read the world with diagnostics hidden. Preserve opportunities for unintended uses such as [sending smoke signals](../PROJECT_MEMORY/Emergent_Play.md).
+
+A future demonstration is cooking an egg on a cast-iron range. Load fuel, adjust the draft, watch the fire and listen for the pan to sizzle. Move the pan to a cooler part of the range or stop feeding the fire and discover how long the iron stays hot. Let smoke, ventilation, fuel, thermal contact and cooking history determine the outcome. The egg's irreversible change needs its own model. The [Forge](../games/clearing/README.md#forge) demonstrates reversible melting and visible heat as first steps.
+
 ### Pixelated detail and natural silhouettes
 
 **“Pixelated, not blocky — a three-dimensional texture.”** The owner's 128 × 128 texture analogy describes the visual density of a surface. It leaves the voxel pitch and storage layout open. A voxel-authored house should read as a handcrafted building at walking distance. A rounded industrial furnace can have a curved body, hard door seams and fine pixel-scale wear. A cut should expose the material inside. Compare these alongside sloped terrain and repeated props with independent damage.

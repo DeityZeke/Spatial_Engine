@@ -11,7 +11,7 @@ using U32 = std::uint32_t;
 using U64 = std::uint64_t;
 using View = std::span<const std::uint8_t>;
 static_assert(sizeof(double) == 8 && std::numeric_limits<double>::is_iec559);
-constexpr U32 magic = 0x544d5053, version = 2, units = 0x000a4953; // SPMT, SI, grid exponent 10
+constexpr U32 magic = 0x544d5053, version = 3, units = 0x000a4953; // SPMT, SI, grid exponent 10
 constexpr size_t header = 24, materialBytes = 84, fixedOwner = 188, fragmentBytes = 52, regionBytes = 72;
 void valid(bool ok) {
     if (!ok)
@@ -44,12 +44,15 @@ save::Bytes MaterialCheckpoint::encode() const {
     auto ownerBytes = [](const SolidPart &p) {
         return fixedOwner + p.fragments.size() * fragmentBytes + p.body.field().regions.size() * regionBytes;
     };
-    size_t length = 72 + m.original.size() * materialBytes + ownerBytes(m.root) + 4 + application.size();
+    bool phases =
+        std::any_of(m.original.begin(), m.original.end(), [](auto &d) { return d.phase != PhaseChange{}; });
+    size_t length = 72 + m.original.size() * (materialBytes + (phases ? 16 : 0)) + ownerBytes(m.root) + 4 +
+                    application.size();
     for (auto &[id, p] : m.detached)
         length += ownerBytes(p);
     w.data.reserve(length);
     w.put(magic);
-    w.put(version);
+    w.put(phases ? version : 2u);
     w.put(units);
     w.put(0);
     w.put(0);
@@ -69,6 +72,10 @@ save::Bytes MaterialCheckpoint::encode() const {
         w.real(a.specificHeat);
         w.real(a.conductivity);
         w.real(a.initial);
+        if (phases) {
+            w.real(a.phase.meltC);
+            w.real(a.phase.latentJPerKg);
+        }
     }
     auto owner = [&](const SolidPart &part) {
         auto &b = part.body;
@@ -122,7 +129,7 @@ MaterialCheckpoint MaterialCheckpoint::decode(View bytes, RestoreWork *work) {
     Reader in{bytes};
     valid(in.get() == magic);
     auto v = in.get();
-    valid((v == 1 || v == version) && in.get() == units && in.get() == bytes.size());
+    valid(v >= 1 && v <= version && in.get() == units && in.get() == bytes.size());
     valid(in.get() == checksum(bytes.subspan(header - 4)));
     auto checked = std::chrono::steady_clock::now();
     auto tag = in.get();
@@ -135,7 +142,8 @@ MaterialCheckpoint MaterialCheckpoint::decode(View bytes, RestoreWork *work) {
     valid(rev && rev < max && id && last >= id && last < max &&
           (owners == 1 ||
            (owners >= 2 && owners <= (v == 1 ? 2 : EditBudget{}.domains) && last > id && rev >= owners)));
-    valid(materials && materials <= ThermalBody::limit && materials * materialBytes <= in.rest.size());
+    valid(materials && materials <= ThermalBody::limit &&
+          materials * (materialBytes + (v >= 3 ? 16 : 0)) <= in.rest.size());
     Box cut{};
     if (v == 1 && owners == 2)
         cut = in.box();
@@ -144,6 +152,8 @@ MaterialCheckpoint MaterialCheckpoint::decode(View bytes, RestoreWork *work) {
     for (U32 i = 0; i < materials; i++) {
         valid(in.get() == i);
         blocks.push_back({in.box(), in.real(), in.real(), in.real(), in.real()});
+        if (v >= 3)
+            blocks.back().phase = {in.real(), in.real()};
     }
     auto start = std::chrono::steady_clock::now();
     // Re-establish the original material ledger independently. Only current

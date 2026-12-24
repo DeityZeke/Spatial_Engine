@@ -21,6 +21,21 @@ The log yields twelve splits. Each stays full size until consumed. The carried v
 
 To save while carrying, press **M** and **F5**. Use **M** and **F9** after a restart. The hand contents, bench, grate and partially burned pieces persist. Your walking position stays live. Cabin saves from before the timber milestone start with a fresh log. Saving upgrades the slot, which older builds cannot read. The walking view still saves boards only.
 
+## Forge
+
+Launch [Microvoxel Forge.cmd](../microvoxel/Forge.cmd) or [Traditional 3D Forge.cmd](../traditional_3d/Forge.cmd). Both start paused. Four portions of wood have heated the iron on the pad for 210 simulated seconds with the door and window open. The fire is now out. The iron is about 894 °C and the wax is solid.
+
+![The hot iron illuminates the tray on the ledge](forge-rack.png)
+
+1. Try **2 → 4** to move the iron onto the rack. Watch where the light falls. **4 → 2** puts it back on the pad. Try **H** to see the materials without the readout.
+2. Use **3 → 2** to set the wax tray on the iron. **P** resumes the simulation. Watch the temperature rise to 56 °C and hold there as the amber pool grows. The iron cools while the wax melts.
+3. **2 → 3** lifts the tray off the iron. Try this partway through melting. Watch the pool shrink as the wax releases energy and turns solid. Hold **X** while running in the Forge view for ten fixed steps per normal step. Release it to slow down.
+4. Try **F5** during the transition. After restarting Forge, use **F9** to resume the saved material state. Each game has its own cabin file in the separate `ForgeTrial` folder. **M** returns to walking and the materials keep exchanging heat. **F** relights the fire while fuel remains.
+
+![Partly melted wax on the iron](forge-melt.png)
+
+The two stones start on 1, iron on 2 and the contained sample on 3. Each can move among the same four supports. The pool illustrates the liquid fraction of one uniform sample. Its shape, the tray rim and visible glow are presentation. There is no flowing liquid, tray heat capacity, wax ignition, vapour or change in the shape of the iron. See [measurements and controls](../../tests/README.md#forge).
+
 ## Afterheat
 
 Launch [Microvoxel Afterheat.cmd](../microvoxel/Afterheat.cmd) or [Traditional 3D Afterheat.cmd](../traditional_3d/Afterheat.cmd). The game pauses with Stone C hot, the fire out and a gap of about 17 cm between the stone and copper.
@@ -81,7 +96,7 @@ Each piece has a uniform temperature. Its uncovered faces exchange heat with the
 
 ![The stack returns stored heat after the last wood burns](after-fire.png)
 
-There is no artificial temperature cap or phase change. The centre pad, four stacks, constant heat transfer per exposed square metre and room boundaries are simplified. The supporting ledge covers the bottom of a stack. The hearth masonry has no separate thermal inventory. The image above shows the earlier fixed model. See [the measurements](../../tests/README.md#finite-fuel-and-cabin-heat).
+The original stones and copper use constant heat capacity with no temperature cap. The Forge adds reversible melting for its wax sample. The centre pad, four stacks, constant heat transfer per exposed square metre and room boundaries are simplified. The supporting ledge covers the bottom of a stack. The hearth masonry has no separate thermal inventory. The image above shows the earlier fixed model. See [the measurements](../../tests/README.md#finite-fuel-and-cabin-heat).
 
 ## Build with the cabin boards
 

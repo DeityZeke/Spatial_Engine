@@ -91,13 +91,21 @@ In the [hearth experiment](../games/clearing/README.md#shield-the-copper), the f
 
 At full intensity, a piece absorbs 9,000 W times its summed steradians divided by 2π times its assumed absorption (stone 0.90, copper 0.65). Reject placements exceeding the combined radiant budget. Unintercepted and unabsorbed power goes into the room. The atmospheric source gets 21,000 W minus pad delivery and total absorbed watts. Scale all by the same accepted burn intensity, including the final partial step. The [material transaction](../games/clearing/hearth.cpp) adds pad and radiation once alongside signed contact and air exchange.
 
-The shield can get hot, move and warm another piece through contact, air and secondary radiation. Multiple reflections and incandescence remain open. The visible fire has its own rendering model. The selected coefficients and source shape support a [controlled gameplay comparison](../tests/README.md#radiant-heating) and have no physical calibration.
+The shield can get hot, move and warm another piece through contact, air and secondary radiation. Multiple reflections remain open. The visible fire has its own rendering model. The selected coefficients and source shape support a [controlled gameplay comparison](../tests/README.md#radiant-heating) and have no physical calibration.
 
 ### Heat from stored energy
 
 The [afterheat trial](../games/clearing/README.md#afterheat) uses the optional [reciprocal exchange](../src/README.md#reciprocal-radiant-exchange) between the four movable solids. Each visible pair transfers net watts `σ K (Ta⁴ − Tb⁴)`, where temperatures are in kelvin, σ is 5.670374419 × 10⁻⁸ W/(m²·K⁴), and K is the bounded mutual area in m² multiplied by both assumed infrared emissivities (0.90 stone, 0.65 copper). This is a single-pass diffuse approximation. It uses the same starting temperatures as contact and air exchange.
 
 Only transfers between participating surfaces are modeled. Energy outside those paths stays with the emitting owner. There is no separate radiative sink for the surroundings. The ledge masks surfaces and the rack arms remain ideal supports. A shield can absorb power, retain it and later become a net source. Switching the flame off stops direct combustion heating while this process continues. Visible lighting stays independent.
+
+#### Reversible melting and visible heat
+
+The [Forge](../games/clearing/README.md#forge) uses the same finite fuel, air, pad and radiation paths with thin iron and a contained wax sample. Infrared emissivities are 0.82 and 0.92 respectively. The [thermal service](../src/README.md#reversible-phase-state) stores energy. At 56 °C each kilogram of wax absorbs 180 kJ to become fully liquid and gives it back on freezing. During the transition a zero temperature rate can coexist with substantial heat flow. Moving a piece preserves its energy, mass and phase state. The [cycle test](../tests/README.md#forge) measures both directions with the fire out.
+
+The game derives visible emission from material and temperature. Colour channels begin to rise at 480, 620 and 800 °C. A dark stone can still transfer heat. The renderer shades nearby surfaces from each glowing piece and shows liquid fraction as an amber pool. Neither effect adds a heat source or a second radiative loss. Occlusion for lighting is approximate. Hiding the view leaves heat exchange running.
+
+The coefficients are gameplay choices. The chamber lacks full radiative losses, so sustained heating can produce unrealistic temperatures. The wax occupies a fixed volume with an ideal container. Flow, vapour, ignition, tray heat capacity and iron phase changes remain open.
 
 #### Moving material
 

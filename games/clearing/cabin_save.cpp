@@ -33,7 +33,7 @@ save::Bytes World::saveCabin() const {
     w.real(contact.conducted);
     w.real(contact.supplied);
     w.real(contact.exported);
-    w.real(copperRate);
+    w.real(plateRate);
     auto &a = airState;
     for (auto &layer : {a.room.low, a.room.high}) {
         w.real(layer.volume);
@@ -91,7 +91,7 @@ World World::loadCabin(records::View bytes, Vec eye, Style style) {
     next.water = r.real();
     next.spilled = r.real();
     next.contact = {r.get(), r.real(), r.real(), r.real(), radiated};
-    next.copperRate = r.real();
+    next.plateRate = r.real();
     valid(next.contact.links <= 3 && next.contact.conducted >= 0 && next.contact.supplied >= 0);
     valid(next.rack < charges && next.starterJ >= 0 && next.starterJ <= (charges - next.rack) * chargeJ &&
           (!next.burning || next.fuelJ() > 0) && next.water >= 0 && next.water <= capacity &&

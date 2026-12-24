@@ -18,6 +18,32 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 
 Keep raw numerical conservation tests separate from reconciliation fault tests. There is no global ledger or automatic repair in these experiments.
 
+## Forge
+
+Run [thermal_tests](thermal.cpp) for the independent energy check, [clearing_tests](clearing.cpp) for both hosts and the [playable trial](../games/clearing/README.md#forge) for visual inspection. These cover parts of F-02, F-06, F-09, F-11, S-03, S-04, S-19, S-20 and S-24.
+
+For 2 kg at 100 J/(kg K), heating from 10 to 50 °C takes 8 kJ. A further 5 kJ melts one quarter at 10 kJ/kg latent heat. The next 15 kJ completes melting. Another 6 kJ reaches 80 °C. Check reversal through half liquid to the original state and a single 34 kJ step across both endpoints. Repeat with reference temperatures of 0, 50 and 80 °C. Reject negative latent heat and an unstable cooling step. Refined portions at the same temperature with different liquid fractions must survive compaction.
+
+In each clearing, run 12,600 steps with four fuel portions and both openings open. Extinguish the fire and move the iron to the rack and back. Its stored energy and emission must stay unchanged through those actions. Set the 0.224304 kg wax sample on the iron. At 20 seconds check a rejected duplicate shelter transaction, restart from the partial melt and check the next step against mass × 180,000 J/kg × change in liquid fraction. Temperature stays at 56 °C. Require byte-identical cabin saves through completion. Remove the tray as soon as melting finishes and time the return to solid.
+
+| Release, 2026-12-23 | Iron at extinction | Liquid at 20 s | Full melt from placement | Solid again from removal | Final iron | Energy residual |
+|---|---:|---:|---:|---:|---:|---:|
+| Microvoxel | 894.27 °C | 46.15% | 34.23 s | 242.78 s | 330.55 °C | −1.68 × 10⁻⁸ J |
+| Traditional 3D | 894.28 °C | 46.16% | 34.23 s | 242.83 s | 330.49 °C | −2.42 × 10⁻⁸ J |
+
+Times are simulated. The balance includes room, walls, exported heat, loaded and reserve fuel and all four pieces. Allow 0.0001 J residual and require unchanged wax mass and no further fuel use after extinction. The [Afterheat](#afterheat) stone near 100 °C stays dark. The regular copper trial still uses constant capacity.
+
+### Live forge measurements
+
+Windows x64 Release, RTX 4070 Ti SUPER, 1920 × 1080. In each game move the hot iron, melt part of the wax, save while paused, exit and load in a fresh process. The first 760 rows of the paused captures matched exactly across each restart. Record F3 through full melt, removal and early cooling, export with F4 and continue until solid. The Vulkan tours also exercise the rack and cooling sequence.
+
+| Trace | All frames | Frames with one step | Mean simulation / draw and present (ms) | Frames with ten steps | Mean simulation / draw and present (ms) |
+|---|---:|---:|---:|---:|---:|
+| [Microvoxel](../benchmarks/results/2026-12-23-forge-grid.csv) | 294 | 104 | 0.034 / 6.776 | 158 | 0.206 / 6.859 |
+| [Traditional 3D](../benchmarks/results/2026-12-23-forge-mesh.csv) | 296 | 101 | 0.032 / 8.621 | 155 | 0.199 / 8.662 |
+
+Means cover only the indicated step counts. The renderer uploaded 16 bytes per changed optical record, at most 32 bytes per frame here. Removing the tray required no static scene upload. Surface preparation took 0.287 ms and 0.188 ms respectively on that edit. These short live sessions include presentation and the overlay. They give no isolated shader cost or large-population estimate.
+
 ## Afterheat
 
 These controls exercise parts of F-01, F-02, F-06, F-09, F-11, F-17, F-25, S-19 and S-24. See the [playable trial](../games/clearing/README.md#afterheat) and the [exchange contract](../src/README.md#reciprocal-radiant-exchange).

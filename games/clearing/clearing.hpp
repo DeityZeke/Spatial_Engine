@@ -76,7 +76,7 @@ struct World {
     std::optional<Hearth> stove;
     ContactStep contact;
     bool fixedCooling{}; // comparison with the original 14 W/K per piece
-    double copperRate{}; // last completed step, degrees Celsius per second
+    double plateRate{};  // last completed step for plate or tray, degrees Celsius per second
     bool canopy = false;
     Sash sash = Sash::sliding;
     static constexpr ThermalShell shell{180000, 250, 250};

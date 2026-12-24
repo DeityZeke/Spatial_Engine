@@ -8,6 +8,8 @@
 
 ## Build and play
 
+Try the [Forge](games/clearing/README.md#forge) in [Microvoxel](games/microvoxel/Forge.cmd) or [Traditional 3D](games/traditional_3d/Forge.cmd). The fire is out but the iron still glows. Press **3 → 2**, then **P**, to melt the wax using stored heat. Hold **X** to speed up time.
+
 Launch [Microvoxel Afterheat.cmd](games/microvoxel/Afterheat.cmd) or [Traditional 3D Afterheat.cmd](games/traditional_3d/Afterheat.cmd). A hot stone sits above copper with the fire out. Press **Y** while paused to see [why the plate warms or cools](games/clearing/README.md#afterheat).
 
 Try [radiant shielding](games/clearing/README.md#shield-the-copper) in either clearing. Press **M**, light the fire with **F**, then move a stone **1 → 4**. Watch the stone intercept heat across a gap. Move it back with **4 → 1**.

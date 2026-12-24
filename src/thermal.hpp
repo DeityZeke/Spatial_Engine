@@ -6,10 +6,18 @@ namespace spatial {
 double faceConductance(Box, Box, double conductivityA, double conductivityB);
 // The caller explicitly supplies filled, disjoint material boxes in metres.
 // Never infer a filled volume from an obstacle index or mesh bounds.
+struct PhaseChange {
+    double meltC{}, latentJPerKg{}; // zero latent heat selects constant capacity
+    bool operator==(const PhaseChange &) const = default;
+};
+struct ThermalState {
+    double degrees{}, liquid{};
+};
 struct ThermalMaterial {
     Box support;
     double density, specificHeat, conductivity; // kg/m³, J/(kg K), W/(m K)
     double initial;                             // °C
+    PhaseChange phase{};
 };
 struct Heat {
     size_t material;
@@ -56,7 +64,8 @@ class ThermalBody {
     static constexpr size_t limit = 1024;
     ThermalBody(DomainId, std::shared_ptr<const Domains>, std::vector<ThermalMaterial>, double referenceC);
     PropertyView<Heat> field() const { return {id, fieldRevision, *cells}; }
-    double degrees(const Heat &heat) const { return reference + heat.joules / heat.capacity; }
+    ThermalState state(const Heat &) const;
+    double degrees(const Heat &heat) const { return state(heat).degrees; }
     const HeatRegion *worldSample(Vec world) const { return field().sample(pose().localPoint(world)); }
     const Rigid &pose() const { return frames->world(id); }
     const auto &snapshot() const { return frames; }

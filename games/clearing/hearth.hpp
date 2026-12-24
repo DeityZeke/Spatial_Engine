@@ -12,8 +12,9 @@ class Hearth {
     };
     std::shared_ptr<const Surfaces> skin;
     void refreshSurfaces(double *preparationMs = nullptr);
-    static spatial::Rigid pose(int column, double y);
-    static spatial::ThermalMaterial recipe(int i);
+    spatial::Rigid pose(int column, double y) const;
+    spatial::ThermalMaterial recipe(int i) const;
+    bool forgeKit{};
     double height(int column) const;
 
   public:
@@ -27,7 +28,11 @@ class Hearth {
     double radiantWatts(int i) const { return radiant ? skin->absorbed.at(i) : 0; }
     double solidWatts() const;
     static constexpr unsigned colors[]{0x0d988777, 0x0db7a693, 0x0d867567, 0x0efa822e};
-    Hearth();
+    explicit Hearth(bool forge = false);
+    bool forge() const { return forgeKit; }
+    unsigned color(int i) const;
+    spatial::ThermalState state(int i) const;
+    spatial::Vec emission(int i) const;
     const spatial::SolidPart &piece(int i) const { return pieces.at(i)->solid(); }
     spatial::Box bounds(int i) const;
     double temperature(int i) const;
@@ -45,7 +50,7 @@ class Hearth {
         double allToAir{}, throughput{};
         double secondaryWatts{}, pairThroughput{};
     };
-    Reading copper(const spatial::LayeredAir &, double boundary, bool fixed, double intensity) const;
+    Reading plateReading(const spatial::LayeredAir &, double boundary, bool fixed, double intensity) const;
     spatial::ContactStep step(double intensity, double dt, const spatial::LayeredAir &, double boundary,
                               double &highJ, bool fixed = false);
     spatial::save::Bytes encode() const;
