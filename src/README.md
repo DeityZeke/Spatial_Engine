@@ -187,12 +187,14 @@ cmake --build build-engine --config Release
 ctest --test-dir build-engine -C Release --output-on-failure
 ```
 
+An optional `Source::thermalLift` gives the density deficit at the exhaust from heat already present. It adds to the ignition-dependent stack term. When stackLift is zero, flow through a fixed set of exterior ports is independent of the planned burn. This permits the [range](../docs/Environmental_and_Resource_Systems.md#combustion-and-range-draft) to measure the incoming oxygen budget before debiting fuel. An independent signed `Environment::wallExchangeWatts` credits the lining in the same transaction as air exchange. Include that contribution once in the exported power of the supplying owner.
+
 The foundation already provided geometry, passage measurement, pressure balancing, layer transport, oxygen accounting and parcel collection. The following functions move the clearing's reusable mechanisms behind public interfaces.
 
 | Interface | Responsibility |
 |---|---|
 | [react](environment.hpp) | Given ignition, a normalized supply, an oxygen fraction and two thresholds, scale power in W, smoke units/s and oxygen use in equivalent m³/s together. No room or player required. |
-| [planBurn](environment.cpp) | Estimate demand in joules at the starting oxygen fraction. Limit it to available energy and return the remaining joules, effective reaction and supply fraction. Pass that fraction to the atmosphere source once. Commit the inventory only after successful advancement. |
+| [planBurn](environment.cpp) | Estimate demand in joules at the starting oxygen fraction. Cap demand by the optional maximum delivered oxygen rate in equivalent m³/s, then by remaining fuel energy. Return the remaining joules, effective reaction and supply fraction. Pass that fraction to the atmosphere source once. Commit the inventory only after successful advancement. |
 | [airflow](environment.cpp) | Derive wind pressure and integrated buoyancy per vent, solve signed rates, route each band across the layer interface and calculate capture, export and inlet samples. Each receiving layer uses three positions across and two heights. |
 | [Atmosphere and Region](environment.hpp) | Hold room, cloud and cumulative budgets per participant. Supply a profile, shell, circulation, exterior conditions, vents, optional exhaust index, source settings, dispersion and local obstacles. Bind a domain snapshot or use a translation for standalone fixtures. |
 | [Plumes](aerosol.hpp) | Batch emissions per band, move existing clouds, grow and disperse them, account for retired mass and query local concentration. Keep vent ordering stable across steps. |

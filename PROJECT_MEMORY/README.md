@@ -2,6 +2,15 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-23 · Oxygen calibration and working range
+
+- Nathan's accuracy question was about **whether the clear chimney and wall intake could sustain the fire** with door and window shut. Address physical plausibility separately from whether the current code produces the displayed values. The old oxygen debit was about 37 times too high. [Budget and assumptions](../docs/Environmental_and_Resource_Systems.md#combustion-and-range-draft) use 13.1 MJ/kg O₂ on total heat release. Use fixed-step time acceleration during play. Append `--legacy-oxygen` to an executable command only for historical comparisons.
+- [Closed-cabin replay](../tests/README.md#calibrated-combustion) uses a cold Forge, both stones on the right and the wax on the rack. At 240 s both games had about 20.66% lower oxygen and 100% power versus 15.8% and 37% accelerated. The wax still stayed below 56 °C. Earlier kits retain their experimental heat losses. These temperatures are uncalibrated.
+- Open [Range.cmd in either game](../games/clearing/README.md#cast-iron-range). The fire starts lit. Drag the brass slider or press [ and ]. Click a plate or use 1–3. F toggles ignition, C flue, X held runs ten fixed steps, H hides readings and F7 toggles fire and draft sound. HOT7 includes the oxygen mode and shutter. RangeTrial saves are isolated. HOT2–6 migrate to normal oxygen use for future steps.
+- The firebox inlet and shaft are measured in series. A temperature proxy supplies stack lift. Fresh air to the room has its own inlet. The range closes the remaining radiation budget against the lining. Ideal contact took the pan from 16 to 90 °C in ten simulated seconds after extinguishing the fire. Plate and pan geometry use ordinary thermal owners. Grip and rim have no separate thermal mass. Pan and shutter edits still republish static geometry. [Live measurements](../tests/README.md#live-range-measurements) include this cost.
+- Standalone 9/9, CPU 10/10, Vulkan 10/10 and both tours passed. Played both launchers with mouse and keys, saved, restarted and verified matching paused views. PCM tests cover silence and level response. Speaker output quality is unverified. Master unchanged.
+- **Next candidate.** Test finite pan contact resistance and a small measured charge of water, including evaporative cooling and moisture accounting. Use practical sensory cues with H hidden. Keep irreversible cooking separate from melting.
+
 ## 2026-12-23 · Forge, incandescence and reversible wax
 
 - Launch [Forge.cmd in either game](../games/clearing/README.md#forge). Both use the normal fire and four portions of wood for 12,600 ticks, then extinguish and pause. Move the iron 2 → 4 and back to see the light follow it. Put wax on it with 3 → 2, resume with P and lift it away with 2 → 3. Hold X for ten fixed steps per normal step while running in Forge view. H hides diagnostics. F5/F9 use separate ForgeTrial saves.

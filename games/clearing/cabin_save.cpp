@@ -5,7 +5,7 @@ namespace clearing {
 namespace {
 using records::valid;
 constexpr unsigned legacy = 0x02544f48, timber = 0x03544f48, area = 0x04544f48, directOnly = 0x05544f48,
-                   magic = 0x06544f48; // HOT 2–6
+                   mutual = 0x06544f48, magic = 0x07544f48; // HOT 2–7
 } // namespace
 save::Bytes World::saveCabin() const {
     valid(stove.has_value());
@@ -27,6 +27,9 @@ save::Bytes World::saveCabin() const {
     w.put(stove->radiant);
     w.put(stove->secondary);
     w.real(contact.radiated);
+    valid(shutter >= 0 && shutter <= 8);
+    w.put(shutter);
+    w.put(legacyOxygen);
     w.real(water);
     w.real(spilled);
     w.put(unsigned(contact.links));
@@ -56,7 +59,7 @@ save::Bytes World::saveCabin() const {
 World World::loadCabin(records::View bytes, Vec eye, Style style) {
     records::Reader r{bytes};
     auto version = r.get();
-    valid(bytes.size() <= save::maxBytes && (version == magic || version == directOnly || version == area ||
+    valid(bytes.size() <= save::maxBytes && (version == magic || version == mutual || version == directOnly || version == area ||
                                              version == timber || version == legacy));
     auto hash = r.get();
     valid(hash == records::checksum(r.rest));
@@ -83,10 +86,16 @@ World World::loadCabin(records::View bytes, Vec eye, Style style) {
     auto direct = version >= directOnly ? r.get() : 0u;
     valid(direct <= 1);
     next.stove->radiant = direct != 0;
-    auto secondary = version == magic ? r.get() : 0u;
+    auto secondary = version >= mutual ? r.get() : 0u;
     valid(secondary <= 1);
     next.stove->secondary = secondary != 0;
-    double radiated = version == magic ? r.real() : 0;
+    double radiated = version >= mutual ? r.real() : 0;
+    if (version >= magic) {
+        auto opening = r.get(), accelerated = r.get();
+        valid(opening <= 8 && accelerated <= 1);
+        next.shutter = int(opening);
+        next.legacyOxygen = accelerated != 0;
+    }
     valid(radiated >= 0);
     next.water = r.real();
     next.spilled = r.real();

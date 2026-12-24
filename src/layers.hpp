@@ -42,6 +42,7 @@ struct AirForcing {
     double outsideOxygen = AirLayer::ambientOxygen;
     double lowOxygenUse{}, highOxygenUse{}; // equivalent m³/s
     AirFeed lowFeed{}, highFeed{};
+    double wallWatts{};
 };
 struct ThermalShell {
     double capacity, film, exterior; // J/K, W/K, W/K
@@ -121,7 +122,9 @@ struct LayeredAir {
                             f.lowOxygenUse, f.lowFeed);
         auto upper = update(high, total - nextLow, f.high.in, low, up, toHigh + dt * f.highWatts,
                             tracer - highOut + dt * f.smokePerSecond, f.highOxygenUse, f.highFeed);
-        double lining = wall - (toLow + toHigh + exterior) / shell.capacity;
+        double lining = wall + (dt * f.wallWatts - toLow - toHigh - exterior) / shell.capacity;
+        if (lining < -273.15)
+            throw std::invalid_argument("invalid lining temperature");
         if (!std::isfinite(lower.degrees + upper.degrees + lining + lower.smoke + upper.smoke + ventilation))
             throw std::invalid_argument("nonfinite layer result");
         const double oxygenOut = dt * (f.low.out * low.oxygenFraction + f.high.out * high.oxygenFraction);

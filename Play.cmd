@@ -13,6 +13,7 @@ set "scenario="
 if /I "%~2"=="copper" set "scenario=--copper"
 if /I "%~2"=="afterheat" set "scenario=--afterheat"
 if /I "%~2"=="forge" set "scenario=--forge"
+if /I "%~2"=="range" set "scenario=--range"
 "build\%game%.exe" %scenario%
 if not errorlevel 1 exit /b 0
 :failed

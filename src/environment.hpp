@@ -1,6 +1,7 @@
 #pragma once
 #include "aerosol.hpp"
 #include "layers.hpp"
+#include <limits>
 #include <memory>
 
 namespace spatial {
@@ -18,7 +19,8 @@ struct Burn {
     double supply, remainingJ;
     Reaction rate;
 };
-Burn planBurn(const Combustion &, double oxygen, bool ignited, double availableJ, double seconds);
+Burn planBurn(const Combustion &, double oxygen, bool ignited, double availableJ, double seconds,
+              double maxOxygenRate = std::numeric_limits<double>::infinity());
 struct Profile {
     double base, area, blend;
     double boundary(const LayeredAir &) const;
@@ -42,6 +44,7 @@ struct Source {
     double lowHeatShare = .5;
     std::optional<size_t> exhaust;
     double captureFlow = 0, stackLift = 0;
+    double thermalLift = 0; // density deficit from retained heat, independent of burn rate
 };
 struct Circulation {
     double rise, spillRise, coolTime, hotTime, mixing, flowMix, thermalMix;
@@ -57,6 +60,7 @@ struct Environment {
     std::vector<Vent> vents;
     std::shared_ptr<const Obstacles> obstacles;
     double lowExchangeWatts{}, highExchangeWatts{}; // signed imports from other thermal owners
+    double wallExchangeWatts{};
 };
 struct Flow {
     std::vector<double> bands;

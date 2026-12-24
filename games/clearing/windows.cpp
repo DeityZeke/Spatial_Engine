@@ -7,6 +7,7 @@
 #include "heat_array.hpp"
 #include "preview.hpp"
 #include "profiler.hpp"
+#include "range_audio.hpp"
 #include <chrono>
 #include <bit>
 #include <filesystem>
@@ -30,7 +31,7 @@ struct Game {
     void resetContacts() {
         world.contact = {};
         world.plateRate = 0;
-        world.contact.links = 4;
+        world.contact.links = world.range() ? 6 : 4; // adjacent fixed plates share two side faces
         for (int s = 0; s <= Hearth::shelf; ++s)
             if (world.stove->top(s) >= 0)
                 --world.contact.links;
@@ -75,6 +76,50 @@ struct Game {
     }
     Walker closeup{{0, 1.02, 2.81}, 0, -.66};
     Walker forgeView{{0, .90625, 2.98}, 0, -.68};
+    Walker rangeView{{0, .953125, 2.32}, 0, -.41};
+    bool sliding{};
+    bool muted{};
+    void shutter(int value) {
+        value = std::clamp(value, 0, 8);
+        dirty |= value != world.shutter;
+        world.shutter = value;
+    }
+    void skillet(int to) {
+        auto &stove = *world.stove;
+        int from = stove.column(Hearth::plate);
+        if (to == from || to < 0 || to > 2)
+            return;
+        auto start = Profiler::Clock::now();
+        double preparation{};
+        stove.move(from, to, &preparation);
+        profile.pending.surfaceMs += preparation;
+        profile.pending.edit += Profiler::elapsed(start);
+        dirty = true; // the pan rim and grip are static trim in this first trial
+        resetContacts();
+    }
+    void rangePointer(HWND win, LPARAM l, bool down) {
+        RECT rect{};
+        GetClientRect(win, &rect);
+        int widthPx = std::min(rect.right, rect.bottom * 16 / 9), heightPx = widthPx * 9 / 16;
+        if (!heightPx)
+            return;
+        double u = (GET_X_LPARAM(l) - rect.right * .5) * layoutWidth / widthPx / 475.;
+        double v = (GET_Y_LPARAM(l) - rect.bottom * .5) * layoutHeight / heightPx / 475.;
+        auto f = rangeView.forward(), e = rangeView.eye;
+        Vec d{u, f.y - v * f.z, f.z + v * f.y};
+        auto p = e + d * ((3.32 - e.z) / d.z);
+        if (down)
+            sliding = std::abs(p.x) < .2 && p.y > .045 && p.y < .223;
+        if (sliding)
+            shutter(int(std::round(p.x * 32)) + 4);
+        else if (down && d.y < 0) {
+            auto top = e + d * ((.2734375 - e.y) / d.y);
+            if (top.z >= 3.47 && top.z < 3.86 && std::abs(top.x) < .46875)
+                skillet(int(std::round(top.x / .3125)) + 1);
+            else if (top.z >= 3.86 && std::abs(top.x) < .8)
+                key('F');
+        }
+    }
     bool tending{};
     bool copperTrial{};
     bool afterheatTrial{};
@@ -195,6 +240,10 @@ struct Game {
                 dir /= "AfterheatTrial";
             if (world.stove->forge())
                 dir /= "ForgeTrial";
+            if (world.range())
+                dir /= "RangeTrial";
+            if (world.legacyOxygen)
+                dir /= "LegacyOxygen";
             auto file = dir / (style == Style::grid ? "microvoxel.spmt" : "traditional_3d.spmt");
             if (tending) {
                 file = dir / (style == Style::grid ? "microvoxel.hearth" : "traditional_3d.hearth");
@@ -202,7 +251,7 @@ struct Game {
                     auto bytes = save::read(file);
                     if (bytes.size() >= 4 && bytes[3] == 1) {
                         auto legacy = Hearth::decode(bytes);
-                        if (legacy.forge() != world.stove->forge())
+                        if (legacy.forge() != world.stove->forge() || legacy.range() != world.range())
                             throw std::invalid_argument("wrong kit");
                         legacy.radiant = world.stove->radiant;
                         legacy.secondary = world.stove->secondary;
@@ -210,7 +259,8 @@ struct Game {
                         notice = "Legacy save   /   Pieces restored";
                     } else {
                         auto next = World::loadCabin(bytes, player.eye, style);
-                        if (next.stove->forge() != world.stove->forge())
+                        if (next.stove->forge() != world.stove->forge() || next.range() != world.range() ||
+                            next.legacyOxygen != world.legacyOxygen)
                             throw std::invalid_argument("wrong kit");
                         world = std::move(next);
                         dirty = true;
@@ -269,7 +319,7 @@ struct Game {
     Walker &camera() {
         return lab       ? lab->orbit
                : ridge   ? observer
-               : tending ? (world.stove->forge() ? forgeView : closeup)
+               : tending ? (world.range() ? rangeView : world.stove->forge() ? forgeView : closeup)
                          : player;
     }
     HDC completedFrame{};
@@ -339,6 +389,10 @@ struct Game {
         until = GetTickCount64() + 1100;
     }
     void key(int k) {
+        if (world.range() && k == VK_F7) {
+            muted = !muted;
+            return;
+        }
         if (k == VK_F2 && profile.active) {
             profile.right = !profile.right;
             return;
@@ -371,6 +425,14 @@ struct Game {
                 return;
             }
             if (tending) {
+                if (world.range()) {
+                    if (k == VK_OEM_4 || k == VK_OEM_6)
+                        shutter(world.shutter + (k == VK_OEM_4 ? -1 : 1));
+                    if (k >= '1' && k <= '3')
+                        skillet(k - '1');
+                    if (k == VK_TAB || k == 'Y' || k == 'I' || (k >= '1' && k <= '4'))
+                        return;
+                }
                 if (k == VK_TAB) {
                     world.fixedCooling = !world.fixedCooling;
                     return;
@@ -815,6 +877,7 @@ struct Game {
             bool starters = world.starterJ > 0;
             bool burning = world.burning;
             double beforeFuel = world.fuelJ(), beforeVent = world.airState.ventilated;
+            double wallJ = world.stove->wallWatts(world.airState.room.wall) * World::step;
             world.tick(frame.air, World::step, profile.active ? &profile.pending.air : nullptr);
             dirty |= starters != (world.starterJ > 0);
             if (!dirty && logs != world.wood.number(Place::fire)) {
@@ -822,7 +885,7 @@ struct Game {
                 stagedUpload = true;
             }
             profile.pending.burned += beforeFuel - world.fuelJ();
-            profile.pending.toAir += world.contact.exported;
+            profile.pending.toAir += world.contact.exported - wallJ;
             profile.pending.ventilation += world.airState.ventilated - beforeVent;
             if (burning && !world.burning) {
                 dirty = true;
@@ -878,10 +941,17 @@ LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
             game->keys[w] = false;
         return 0;
     case WM_KILLFOCUS:
+        game->sliding = false;
         std::fill_n(game->keys, 256, false);
         game->dragging = false;
         return 0;
     case WM_LBUTTONDOWN:
+        if (game->tending && game->world.range()) {
+            game->rangePointer(win, l, true);
+            if (game->sliding)
+                SetCapture(win);
+            return 0;
+        }
         if (game->array) {
             RECT r{};
             GetClientRect(win, &r);
@@ -896,6 +966,8 @@ LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
         SetCapture(win);
         return 0;
     case WM_MOUSEMOVE:
+        if (game->sliding && game->tending && game->world.range())
+            game->rangePointer(win, l, false);
         if (game->dragging && !game->array && !game->tending) {
             POINT p{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
             auto &camera = game->camera();
@@ -905,10 +977,12 @@ LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
         }
         return 0;
     case WM_LBUTTONUP:
+        game->sliding = false;
         game->dragging = false;
         ReleaseCapture();
         return 0;
     case WM_CAPTURECHANGED:
+        game->sliding = false;
         game->dragging = false;
         return 0;
     case WM_CLOSE:
@@ -1124,6 +1198,23 @@ struct Display {
         auto &stove = *g.world.stove;
         constexpr auto mint = RGB(116, 245, 203), gold = RGB(255, 203, 118), white = RGB(248, 244, 229);
         char line[176];
+        if (stove.range()) {
+            auto &w = g.world;
+            auto draft = w.draft(g.frame.air);
+            std::snprintf(line, sizeof(line), "RANGE    /    %s     Fire %.0f%%     Wood %.0f g     Flue %s",
+                          g.paused ? "Paused" : !w.burning ? "Out" : draft.fire.intensity ? "Lit" : "Damped", 100 * draft.fire.intensity,
+                          1000 * w.fuelJ() / w.yieldJPerKg, w.damper ? "open" : "closed");
+            caption(14, 14, line, gold);
+            std::snprintf(line, sizeof(line), "Inlet %.1f cm2     Draft %+.1f L/s     Room O2 %.2f%%",
+                          g.frame.air.fireboxArea * 1e4, -1000 * draft.shaft, w.airState.room.low.oxygenFraction * 100);
+            caption(14, 46, line, mint);
+            std::snprintf(line, sizeof(line), "Iron   %.0f   /   %.0f   /   %.0f C      Pan %.1f C",
+                          stove.temperature(0), stove.temperature(1), stove.temperature(2), stove.temperature(3));
+            caption(638, 14, line, white);
+            caption(14, 506, "Click a plate to move the pan   1 2 3      Drag brass slider   [ ]      F Fire   U Fuel   C Flue", gold);
+            caption(14, 537, "X Hold 10x   P Pause   V Window   O Door   F5 Save   F9 Load   F7 Sound   H Hide   M Walk", white);
+            return;
+        }
         auto reading = stove.plateReading(g.world.airState.room, g.world.boundary(), g.world.fixedCooling,
                                           g.world.firePower());
         double watts = stove.receiver() < 0 ? 0 : stove.power * g.world.firePower();
@@ -1340,6 +1431,7 @@ struct Display {
             GetTickCount64() < p.feedback ? (p.saved ? "CSV exported beside executable" : "CSV export failed")
                                           : "F2   Side       F3   Close       F4   CSV");
     }
+    RangeAudio audio;
     void draw(Game &g, Vulkan &renderer) {
         g.update(renderer);
         // Draw HUD primitives in logical coordinates. Restore device pixels
@@ -1362,6 +1454,10 @@ struct Display {
         }
         auto &w = g.ridge ? g.ridge->valley : g.world;
         auto rates = w.draft(g.ridge ? g.ridge->view.air : g.frame.air);
+        if (g.world.range()) {
+            bool audible = g.tending && !g.paused && !g.muted && GetForegroundWindow() == win;
+            audio.play(audible ? float(rates.fire.intensity) : 0, audible ? float(std::abs(rates.shaft) * 1000) : 0);
+        }
         Vec f = g.camera().forward(), e = g.camera().eye;
         preview::Camera camera{{float(e.x), float(e.y), float(e.z)},
                                float(w.airState.seconds),
@@ -1374,7 +1470,7 @@ struct Display {
                                {1.1f, 1.6f, -.5f},
                                float(w.lit),
                                {0, .86f, 3.79f},
-                               float(w.firePower()),
+                               float(rates.fire.intensity),
                                float(w.extinction * w.airState.room.high.density()),
                                float(w.boundary()),
                                float(w.blend),
@@ -1461,7 +1557,7 @@ struct Display {
         }
         if (!g.ridge) {
             g.optics(renderer);
-            camera.highlight = !g.tending && g.carrying() ? 7 : 6;
+            camera.highlight = !g.tending && g.carrying() ? 7 : w.range() ? 8 : 6;
         }
         auto pixels = renderer.draw(camera, clouds, std::span(streams).first(streamCount), hill.x);
         GdiFlush();
@@ -1577,7 +1673,7 @@ struct Display {
                           100 * w.airState.room.low.oxygenFraction,
                           100 * w.airState.room.high.oxygenFraction);
             caption(706, 78, line, mint, 304);
-            double fire = w.firePower();
+            double fire = rates.fire.intensity;
             std::snprintf(line, sizeof(line), "Fire %.0f%%  %.1f kW  |  %.0f g  U Wood", 100 * fire,
                           World::fullWatts * fire / 1000, w.fuelJ() * 1000 / World::yieldJPerKg);
             caption(706, 110, line, w.burning && fire < 1 ? warning : bright, 304);
@@ -1630,6 +1726,8 @@ struct Display {
             SetTextColor(dc, bright);
             TextOutA(dc, 506, 277, "+", 1);
         }
+        if (g.show && w.legacyOxygen)
+            caption(14, 395, "Regression   /   accelerated oxygen", RGB(255, 203, 118));
         if (!g.lab && !g.ridge && g.show && g.until > GetTickCount64())
             caption(14, 435, g.notice, RGB(255, 220, 164));
         diagnostics(g.profile);
@@ -1946,6 +2044,29 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     view("forge-cool");
     key('M');
     g.world = initial;
+    g.world.stove.emplace(false, true);
+    g.resetContacts();
+    g.dirty = true;
+    key('M');
+    key('U');
+    key('U');
+    key('F', 7200);
+    g.until = 0;
+    view("range-hot");
+    for (int i = 0; i < 7; ++i)
+        key(VK_OEM_4);
+    check(g.world.firePower(g.frame.air) < .6, "restricted inlet");
+    view("range-low");
+    key(VK_OEM_4);
+    check(g.world.firePower(g.frame.air) == 0, "closed inlet");
+    key('F');
+    key('2', 600);
+    check(g.world.stove->temperature(3) > 80, "retained plate heat");
+    key('H');
+    view("range-pan");
+    key('H');
+    key('M');
+    g.world = initial;
     g.dirty = true;
     prepareCopper(key);
     const auto &trial = *g.world.stove;
@@ -2058,8 +2179,8 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
     view("rainy-hearth");
     check(g.world.airState.room.smoke() == 0 && g.world.airState.exhausted > 0,
           "unexpected spillage with adequate draft");
-    check(g.world.firePower() < .7 && g.breathing.shortage.strain > .5 && g.breathing.smoke.strain == 0,
-          "oxygen shortage in clear air did not affect fire and player");
+    check(g.world.firePower() == 1 && g.breathing.shortage.strain == 0 && g.breathing.smoke.strain == 0,
+          "clear intake and flue failed to sustain the calibrated hearth");
     key('P');
     double saved = g.world.airState.room.oxygen();
     key('V', 60);
@@ -2409,9 +2530,22 @@ int play(Style style, int argc, char **argv) {
             return 0;
         }
         Game g{style};
+        if (argc >= 2 && std::string(argv[argc - 1]) == "--legacy-oxygen") {
+            g.world.legacyOxygen = true;
+            --argc;
+        }
         g.copperTrial = argc == 2 && std::string(argv[1]) == "--copper";
         g.afterheatTrial = argc == 2 && std::string(argv[1]) == "--afterheat";
         bool forge = argc == 2 && std::string(argv[1]) == "--forge";
+        if (argc == 2 && std::string(argv[1]) == "--range") {
+            g.world.stove.emplace(false, true);
+            g.resetContacts();
+            g.key('M');
+            g.key('U');
+            g.key('U');
+            g.key('F');
+            g.until = 0;
+        }
         if (forge) {
             g.world.stove.emplace(true);
             g.resetContacts();
@@ -2470,7 +2604,7 @@ int play(Style style, int argc, char **argv) {
             sample.mode = g.array     ? "array"
                           : g.lab     ? "lab"
                           : g.ridge   ? "ridge"
-                          : g.tending ? (g.world.stove->forge() ? "forge" : "hearth")
+                          : g.tending ? (g.world.range() ? "range" : g.world.stove->forge() ? "forge" : "hearth")
                                       : "clearing";
             sample.targetHz = g.lab && !g.array ? 20 : 60;
             while (credit >= World::step) {
@@ -2481,7 +2615,7 @@ int play(Style style, int argc, char **argv) {
                               : !g.paused)
                     ++sample.advances;
                 g.tick();
-                if (g.tending && !g.paused && !g.lab && !g.ridge && g.world.stove->forge() && g.keys['X']) {
+                if (g.tending && !g.paused && !g.lab && !g.ridge && (g.world.stove->forge() || g.world.range()) && g.keys['X']) {
                     for (int i = 1; i < 10; ++i)
                         g.tick();
                     sample.advances += 9;
@@ -2503,8 +2637,14 @@ int play(Style style, int argc, char **argv) {
                     sample.links = g.world.contact.links;
                     sample.fuel = g.world.fuelJ();
                     auto &w = g.world;
-                    auto q =
-                        w.stove->plateReading(w.airState.room, w.boundary(), w.fixedCooling, w.firePower());
+                    auto flow = w.draft(g.frame.air);
+                    double power = flow.fire.intensity;
+                    sample.oxygen = w.airState.room.low.oxygenFraction;
+                    sample.oxygenUse = flow.fire.oxygenRate;
+                    sample.flue = -flow.shaft;
+                    sample.inlet = g.frame.air.fireboxArea;
+                    sample.intensity = power;
+                    auto q = w.stove->plateReading(w.airState.room, w.boundary(), w.fixedCooling, power);
                     sample.fixedCooling = w.fixedCooling;
                     sample.exposure = q.fraction;
                     sample.plateToAir = q.airWatts;
@@ -2514,7 +2654,16 @@ int play(Style style, int argc, char **argv) {
                     sample.secondary = w.stove->secondary;
                     sample.secondaryWatts = q.secondaryWatts;
                     for (int i = 0; i < 4; ++i)
-                        sample.absorbed[i] = w.stove->radiantWatts(i) * w.firePower();
+                        sample.absorbed[i] = w.stove->radiantWatts(i) * power;
+                    if (w.range()) {
+                        sample.ironC = w.stove->temperature(1);
+                        sample.panC = w.stove->temperature(3);
+                        sample.wallWatts = w.stove->wallWatts(w.airState.room.wall);
+                        sample.panContact = q.contactWatts;
+                        std::fill_n(sample.absorbed, 4, 0.);
+                        sample.exposure = sample.plateToAir = sample.plateFromStone = sample.plateRate =
+                            sample.secondaryWatts = 0;
+                    }
                     if (w.stove->forge()) {
                         sample.ironC = w.stove->temperature(2);
                         sample.waxC = w.stove->temperature(3);
@@ -2528,7 +2677,7 @@ int play(Style style, int argc, char **argv) {
                         sample.exposure = sample.plateToAir = sample.plateFromStone = sample.plateRate =
                             sample.secondaryWatts = 0;
                         sample.waxNet = q.radiantWatts + q.secondaryWatts + q.contactWatts - q.airWatts +
-                                        (w.stove->receiver() == 3 ? Hearth::power * w.firePower() : 0.);
+                                        (w.stove->receiver() == 3 ? Hearth::power * power : 0.);
                     }
                 }
                 if (g.array) {

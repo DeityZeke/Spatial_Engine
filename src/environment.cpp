@@ -24,12 +24,14 @@ Reaction react(const Combustion &m, double oxygen, bool ignited, double supply) 
     double intensity = ignited ? supply * std::clamp((oxygen - m.cutoff) / (m.full - m.cutoff), 0., 1.) : 0.;
     return {intensity, intensity * m.watts, intensity * m.smokeRate, intensity * m.oxygenRate};
 }
-Burn planBurn(const Combustion &m, double oxygen, bool ignited, double available, double dt) {
-    require(positive(dt) && available >= 0 && std::isfinite(available) && m.watts > 0);
+Burn planBurn(const Combustion &m, double oxygen, bool ignited, double available, double dt,
+              double maxOxygenRate) {
+    require(positive(dt) && available >= 0 && std::isfinite(available) && m.watts > 0 && maxOxygenRate >= 0);
     auto full = react(m, oxygen, ignited, 1);
-    double demand = full.watts * dt;
+    double air = full.oxygenRate > maxOxygenRate ? maxOxygenRate / full.oxygenRate : 1.;
+    double demand = full.watts * air * dt;
     require(std::isfinite(demand));
-    double supply = available == 0 ? 0 : demand > available ? available / demand : 1;
+    double supply = available == 0 ? 0 : demand > available ? air * (available / demand) : air;
     return {supply, available - std::min(available, demand), react(m, oxygen, ignited, supply)};
 }
 double Profile::boundary(const LayeredAir &room) const {
@@ -58,7 +60,7 @@ std::vector<AirPort> pressures(const LayeredAir &room, const Environment &env, F
                                const Rigid &pose = {}) {
     const auto &source = env.source;
     require(!source.exhaust || *source.exhaust < env.vents.size());
-    require(fraction(source.lowHeatShare) && source.captureFlow >= 0 && source.stackLift >= 0 &&
+    require(fraction(source.lowHeatShare) && fraction(source.thermalLift) && source.captureFlow >= 0 && source.stackLift >= 0 &&
             std::isfinite(source.captureFlow + source.stackLift + length(env.wind)) &&
             env.outside > -273.15 && room.low.degrees > -273.15 && room.high.degrees > -273.15);
     d.fire = react(source.model, (source.upper ? room.high : room.low).oxygenFraction, source.ignited,
@@ -70,7 +72,8 @@ std::vector<AirPort> pressures(const LayeredAir &room, const Environment &env, F
                 std::isfinite(length(a.centre) + std::abs(a.bottom) + std::abs(a.top) + std::abs(offset)));
         double speed = -dot(n, pose.localDirection(env.wind));
         double stack =
-            source.exhaust == i ? d.fire.intensity * 9.81 * (a.centre.y - a.top) * source.stackLift : 0;
+            source.exhaust == i ? 9.81 * (a.centre.y - a.top) *
+                                     (d.fire.intensity * source.stackLift + source.thermalLift) : 0;
         ports.push_back({a.area, .5 * speed * std::abs(speed) - hydrostatic(room, env, a.centre.y) - stack});
     }
     d.bands.resize(ports.size());
@@ -260,7 +263,8 @@ void advanceRoom(Atmosphere &state, const Environment &env, const Flow &rates, d
     auto loss = room.advance(
         {rates.low, rates.high, env.outside, rise, sink, mixing, power * share + env.lowExchangeWatts,
          power * (1 - share) + env.highExchangeWatts, source * (1 - capture), env.oxygen,
-         env.source.upper ? 0. : oxygen, env.source.upper ? oxygen : 0., rates.lowFeed, rates.highFeed},
+         env.source.upper ? 0. : oxygen, env.source.upper ? oxygen : 0., rates.lowFeed, rates.highFeed,
+         env.wallExchangeWatts},
         env.shell, env.minVolume, dt);
     state.seconds += dt;
     state.emitted += source * dt;
@@ -268,7 +272,7 @@ void advanceRoom(Atmosphere &state, const Environment &env, const Flow &rates, d
     state.returned += dt * (rates.lowFeed.smoke + rates.highFeed.smoke);
 
     state.heated += power * dt;
-    state.exchanged += (env.lowExchangeWatts + env.highExchangeWatts) * dt;
+    state.exchanged += (env.lowExchangeWatts + env.highExchangeWatts + env.wallExchangeWatts) * dt;
     state.ventilated += loss.ventilation;
     state.lost += loss.joules;
     state.oxygenIn += loss.oxygenIn;

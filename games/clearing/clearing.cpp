@@ -65,9 +65,11 @@ bool World::refuel() {
     return true;
 }
 double World::firePower() const {
+    if (range())
+        throw std::logic_error("range needs current openings");
     if (stove)
-        return planBurn(hearthModel, airState.room.low.oxygenFraction, burning, fuelJ(), step).rate.intensity;
-    return react(hearthModel, airState.room.low.oxygenFraction, burning, 1.).intensity;
+        return planBurn(combustion(), airState.room.low.oxygenFraction, burning, fuelJ(), step).rate.intensity;
+    return react(combustion(), airState.room.low.oxygenFraction, burning, 1.).intensity;
 }
 AirSample World::sample(Vec p) const {
     if (interior(p))
@@ -100,16 +102,9 @@ Environment World::settings(const Openings &air, double seconds, Burn *prepared)
                     wind * .28,
                     {.32, 1.30, 30., 85., .045, .16, .12},
                     {.1, 7., .37, .23, .12, .07, 1.02},
-                    {hearthModel, burning, 1., false, .30, Outlet::chimney, .24, .16},
+                    {combustion(), burning, 1., false, .30, Outlet::chimney, .24, .16},
                     {},
                     air.obstacles};
-    if (stove) {
-        auto burn = planBurn(hearthModel, airState.room.low.oxygenFraction, burning, fuelJ(), seconds);
-        env.source.supply = burn.supply;
-        if (prepared)
-            *prepared = burn;
-        env.source.model.watts -= stove->solidWatts();
-    }
     auto shaft = air.shaft;
     shaft.bottom = .25;
     shaft.top = 1.3;
@@ -123,6 +118,32 @@ Environment World::settings(const Openings &air, double seconds, Burn *prepared)
         const auto &[gap, n] = air.gaps[i];
         env.vents.push_back({gap.lower, n, .09});
         env.vents.push_back({gap.upper, n, .09});
+    }
+    if (stove) {
+        double oxygenLimit = std::numeric_limits<double>::infinity();
+        if (range()) {
+            // Series losses at two orifices carrying the same air. The room's
+            // separate make-up inlet, wind and wall openings stay in the network.
+            auto &area = env.vents[Outlet::chimney].opening.area;
+            if (!(air.fireboxArea >= 0 && std::isfinite(air.fireboxArea)))
+                throw std::invalid_argument("invalid firebox inlet");
+            area = area && air.fireboxArea ? area * air.fireboxArea / std::hypot(area, air.fireboxArea) : 0;
+            // Proxy for flue temperature. A lit pilot starts the cold draft.
+            // It is fixed during this step so limiting the burn cannot change the flow we used.
+            double rise = std::max(burning ? 25. : 0., .45 * (stove->temperature(1) - outside()));
+            env.source.stackLift = 0;
+            env.source.thermalLift = rise / (273.15 + outside() + rise);
+            constexpr double excessAir = 1.8;
+            env.source.captureFlow = excessAir * env.source.model.oxygenRate / ambientOxygen;
+            double flow = -airflow(airState.room, env).bands[Outlet::chimney];
+            oxygenLimit = std::max(0., flow) * airState.room.low.oxygenFraction / excessAir;
+        }
+        auto burn = planBurn(env.source.model, airState.room.low.oxygenFraction, burning, fuelJ(),
+                             seconds, oxygenLimit);
+        env.source.supply = burn.supply;
+        if (prepared)
+            *prepared = burn;
+        env.source.model.watts -= stove->solidWatts();
     }
     return env;
 }
@@ -157,7 +178,8 @@ void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *wor
             next.contact = next.stove.step(burn.rate.intensity, dt, w.airState.room, w.boundary(), highJ,
                                            w.fixedCooling);
             env.highExchangeWatts = highJ / dt;
-            env.lowExchangeWatts = (next.contact.exported - highJ) / dt;
+            env.wallExchangeWatts = w.stove->wallWatts(w.airState.room.wall);
+            env.lowExchangeWatts = (next.contact.exported - highJ) / dt - env.wallExchangeWatts;
         }
         regions.push_back({w.airState, std::move(env), offset});
         buckets.push_back(rain(w.water, w.capacity, .125, w.raining ? .001 : 0, dt));

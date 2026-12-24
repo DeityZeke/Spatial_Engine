@@ -202,6 +202,12 @@ void refreshConstruction(Frame &frame, Style style, const World &w) {
             air = channels(frame.geometry);
     }
     air.obstacles = std::move(index);
+    if (w.range()) {
+        auto port = frame.geometry.opening({{-.125, .140625, 3.34375}, {.125, .171875, 3.4375}}, 2);
+        if (!port)
+            throw std::runtime_error("incomplete firebox geometry");
+        air.fireboxArea = port->area;
+    }
     frame.air = std::move(air);
     frame.blockers = std::move(blockers);
 }
@@ -375,7 +381,53 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
     solid({-.11, 4.28, 4.71}, {.11, 4.43, 5.6}, timber);
     // Stove and flue. A decorative surround leaves the mouth open.
     solid({-.94, .07, 3.65}, {.94, .25, 4.86}, rock, hearth, true);
-    if (w.stove) {
+    if (w.range()) {
+        constexpr unsigned iron = 0x1244474b, lip = 0x127e8382, brass = 0x13e69f42;
+        // Cast frame and latch around the viewing pane of the enclosed firebox.
+        solid({-.56, .25, 3.84375}, {.56, .34375, 3.9375}, iron, hearth);
+        solid({-.56, .9375, 3.84375}, {.56, 1.30, 3.9375}, iron, hearth);
+        for (double x : {-.56, .421875})
+            solid({x, .34375, 3.84375}, {x + .138125, .9375, 3.9375}, iron, hearth);
+        for (double x : {-.4375, .421875})
+            solid({x, .328125, 3.828125}, {x + .015625, .953125, 3.84375}, lip, hearth);
+        for (double y : {.328125, .9375})
+            solid({-.421875, y, 3.828125}, {.421875, y + .015625, 3.84375}, lip, hearth);
+        for (double y : {.421875, .8125})
+            solid({-.5390625, y, 3.8125}, {-.4765625, y + .0625, 3.84375}, lip, hearth);
+        solid({.46875, .578125, 3.78125}, {.515625, .671875, 3.84375}, brass, hearth);
+        solid({.4765625, .453125, 3.75}, {.5078125, .65625, 3.78125}, brass, hearth);
+        solid({-.55, .07, 3.4375}, {.55, .25, 3.65}, iron, hearth, true);
+        solid({-.55, .07, 3.375}, {.55, .140625, 3.4375}, iron, hearth);
+        solid({-.55, .171875, 3.375}, {.55, .25, 3.4375}, iron, hearth);
+        for (double sign : {-1., 1.}) {
+            double x = sign < 0 ? -.55 : .125;
+            solid({x, .140625, 3.375}, {x + .425, .171875, 3.4375}, iron, hearth);
+            x = sign < 0 ? -.55 : .46875;
+            solid({x, .25, 3.43}, {x + .08125, .28125, 3.94}, lip, hearth);
+            x = sign * .49;
+            solid({x - .016, .117, 3.35}, {x + .016, .149, 3.375}, brass, hearth);
+        }
+        // The sliding shutter moves across the metering slot. Measure its unobstructed part.
+        double edge = -.125 + w.shutter / 32.;
+        solid({edge, .125, 3.3515625}, {edge + .25, .1875, 3.375}, lip, hearth);
+        solid({edge - .0234375, .1171875, 3.296875}, {edge + .0234375, .1953125, 3.34375}, brass, hearth);
+        solid({edge, .14, 3.33}, {edge + .0234375, .17, 3.359375}, brass, hearth);
+        for (int i = 0; i <= 8; ++i) {
+            double x = -.125 + i / 32.;
+            solid({x, .0859375, 3.3671875}, {x + .0078125, i % 4 ? .1015625 : .1171875, 3.375}, brass, hearth);
+        }
+        // Skillet sides and handle are trim. Its thermal owner is the moving iron base.
+        auto b = w.stove->bounds(Hearth::plate);
+        auto x = b.lo.x, y = b.hi.y;
+        for (double dx : {0., .296875}) {
+            solid({x + dx, y, 3.5}, {x + dx + .015625, y + .0625, 3.8125}, iron, hearth);
+            solid({x + .015625, y, 3.5 + dx}, {x + .296875, y + .0625, 3.515625 + dx}, iron, hearth);
+        }
+        solid({x + .1328125, y + .03125, 3.4140625}, {x + .1796875, y + .0546875, 3.5}, lip, hearth);
+        solid({x + .125, y + .0234375, 3.21875}, {x + .1875, y + .0703125, 3.390625}, oak, hearth);
+        solid({x + .125, y + .0234375, 3.40625}, {x + .1875, y + .0703125, 3.4375}, oak, hearth);
+        solid({x + .125, y + .0234375, 3.390625}, {x + .1875, y + .0703125, 3.40625}, brass, hearth);
+    } else if (w.stove) {
         solid({-.9375, .07, 3.4375}, {.9375, .25, 3.65}, 0x08575049, hearth, true);
         // Two narrow iron arms leave a gap between shelf and lower stacks.
         solid({.21875, .40625, 3.90625}, {.65625, .4375, 3.9375}, 0x493c36, hearth);

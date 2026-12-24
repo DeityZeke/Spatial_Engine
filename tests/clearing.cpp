@@ -4,6 +4,7 @@
 #include <iostream>
 #include "heat_lab.hpp"
 #include "heat_array.hpp"
+#include "fire_sound.hpp"
 using namespace clearing;
 #define CHECK(expr)                                                                                          \
     do {                                                                                                     \
@@ -171,13 +172,14 @@ void layers(Style style) {
 }
 void oxygenAndFire(Style style) {
     World w;
+    w.legacyOxygen = true;
     const double initial = w.airState.room.oxygen();
     auto budget = [&](const World &v) {
         CHECK(std::abs(initial + v.airState.oxygenIn - v.airState.oxygenOut - v.airState.oxygenUsed -
                        v.airState.room.oxygen()) < 1e-9);
         CHECK(std::abs(v.airState.oxygenUsed -
-                       v.airState.heated * (World::fuelOxygenRate / World::fullWatts)) < 1e-9);
-        CHECK(std::abs(v.airState.oxygenUsed - v.airState.emitted * (World::fuelOxygenRate / .065)) < 1e-9);
+                       v.airState.heated * (World::acceleratedRate / World::fullWatts)) < 1e-9);
+        CHECK(std::abs(v.airState.oxygenUsed - v.airState.emitted * (World::acceleratedRate / .065)) < 1e-9);
         CHECK(v.airState.room.low.oxygenFraction >= 0 && v.airState.room.high.oxygenFraction >= 0);
     };
     auto mouth = Walker{{0, 1.57, 2}}.breathPoint();
@@ -200,7 +202,7 @@ void oxygenAndFire(Style style) {
         budget(clear);
         if (i == 599) {
             CHECK(w.firePower() == 1 && w.airState.oxygenIn == 0 && w.airState.oxygenOut == 0);
-            CHECK(std::abs(w.airState.room.oxygen() - (initial - 10 * World::fuelOxygenRate)) < 1e-10);
+            CHECK(std::abs(w.airState.room.oxygen() - (initial - 10 * World::acceleratedRate)) < 1e-10);
         }
     }
     budget(half);
@@ -1150,8 +1152,8 @@ void timberTest(Style style) {
         pos += 4 + r.get();
     }
     pos += 12 * 4 + 8;
-    old[3] = 5;
-    old.erase(old.begin() + pos + 16, old.begin() + pos + 28);
+    old[3] = 6;
+    old.erase(old.begin() + pos + 28, old.begin() + pos + 36);
     auto seal = [](save::Bytes &b) {
         auto sum = records::checksum(records::View(b).subspan(8));
         for (int i = 0; i < 4; i++)
@@ -1159,6 +1161,10 @@ void timberTest(Style style) {
     };
     seal(old);
     auto legacy = w;
+    CHECK(World::loadCabin(old, eye, style).saveCabin() == legacy.saveCabin());
+    old[3] = 5;
+    old.erase(old.begin() + pos + 16, old.begin() + pos + 28);
+    seal(old);
     legacy.stove->secondary = false;
     CHECK(World::loadCabin(old, eye, style).saveCabin() == legacy.saveCabin());
     old[3] = 4;
@@ -1633,7 +1639,132 @@ void forgeTrial(Style style) {
               << ticks * w.step << " s refreeze " << cooling * w.step << " s iron " << h.temperature(2)
               << " C residual " << total() - initial << " J\n";
 }
+void calibratedFire(Style style) {
+    // Replay the player's closed-cabin arrangement with the tray on the rack.
+    for (bool accelerated : {false, true}) {
+        World w;
+        w.stove.emplace(true);
+        w.legacyOxygen = accelerated;
+        w.stove->move(2, 3);
+        w.stove->move(0, 2);
+        w.stove->move(0, 2);
+        auto air = build(style, w).air;
+        for (int i = 0; i < 7; ++i)
+            CHECK(w.refuel());
+        w.apply(Action::fire);
+        double oxygen = w.airState.room.oxygen(), fuel = w.fuelJ();
+        for (int i = 0; i < 14400; ++i)
+            w.tick(air);
+        auto &a = w.airState;
+        std::cout << "Calibration accelerated " << accelerated << " after 240s: O2 "
+                  << a.room.low.oxygenFraction << " power " << w.firePower() << " draft "
+                  << w.draft(air).intake << " oxygen used " << a.oxygenUsed << " iron "
+                  << w.stove->temperature(2) << " wax " << w.stove->temperature(3) << std::endl;
+        CHECK(std::abs(oxygen + a.oxygenIn - a.oxygenOut - a.oxygenUsed - a.room.oxygen()) < 1e-8);
+        if (accelerated) {
+            CHECK(w.firePower() < .5);
+        } else {
+            CHECK(w.firePower() == 1 && w.draft(air).intake > 0 && w.draft(air).shaft < 0);
+            CHECK(std::abs(fuel - w.fuelJ() - 5040000) < 1e-5);
+            CHECK(std::abs(a.oxygenUsed / 4 - .07357) < .0001);
+        }
+    }
+}
+void rangeTrial(Style style) {
+    World w;
+    w.stove.emplace(false, true);
+    w.apply(Action::fire);
+    CHECK(w.refuel() && w.refuel());
+    auto &h = *w.stove;
+    auto balance = [&] {
+        double total = w.airState.room.energy(w.shell) + w.airState.lost + w.fuelJ();
+        for (int i = 0; i < 4; ++i)
+            total += h.piece(i).inventory().energy;
+        return total;
+    };
+    double initial = balance(), fuel = w.fuelJ(), oxygen = w.airState.room.oxygen();
+    Openings air;
+    double last = -1;
+    for (int step = 0; step <= 8; ++step) {
+        w.shutter = step;
+        air = build(style, w).air;
+        auto draft = w.draft(air);
+        std::cout << "Range " << step << " area " << air.fireboxArea << " flow " << -draft.shaft
+                  << " power " << draft.fire.intensity << std::endl;
+        CHECK(std::abs(air.fireboxArea - step / 1024.) < 1e-9);
+        CHECK(-draft.shaft > last);
+        last = -draft.shaft;
+        if (step == 0) {
+            w.tick(air);
+            CHECK(w.fuelJ() == fuel && !w.airState.oxygenUsed);
+        }
+        if (step == 2) {
+            CHECK(draft.fire.intensity > 0 && draft.fire.intensity < 1);
+            auto blocked = air;
+            blocked.intake.area = 0;
+            CHECK(w.firePower(blocked) < 1e-7);
+            blocked = air;
+            blocked.shaft.area = 0;
+            CHECK(w.firePower(blocked) == 0);
+        }
+    }
+    CHECK(w.firePower(air) == 1);
+    auto calm = w;
+    calm.windy = false;
+    CHECK(calm.draft(air).shaft > w.draft(air).shaft && calm.firePower(air) == 1);
+    for (int i = 0; i < 7200; ++i)
+        w.tick(air);
+    CHECK(h.temperature(1) > h.temperature(3) && h.wallWatts(w.airState.room.wall) > 0);
+    double hot = h.temperature(1), cold = h.temperature(3);
+    w.apply(Action::fire);
+    h.move(2, 1);
+    CHECK(h.temperature(3) == cold);
+    for (int i = 0; i < 600; ++i)
+        w.tick(air);
+    CHECK(h.temperature(3) > cold && h.temperature(1) < hot);
+    double pan = h.temperature(3);
+    h.move(1, 0);
+    CHECK(h.temperature(3) == pan);
+    w.shutter = 2;
+    w.apply(Action::fire);
+    air = build(style, w).air;
+    auto bytes = w.saveCabin();
+    auto restored = World::loadCabin(bytes, {0, 1.5, -2}, style);
+    CHECK(restored.saveCabin() == bytes && restored.range() && restored.shutter == 2);
+    auto other = build(style, restored).air;
+    for (int i = 0; i < 600; ++i) {
+        w.tick(air);
+        restored.tick(other);
+    }
+    CHECK(restored.saveCabin() == w.saveCabin());
+    auto &a = w.airState;
+    std::cout << "Range plate " << hot << " pan " << cold << " to " << pan
+              << " balance J " << balance() - initial << std::endl;
+    CHECK(std::abs(balance() - initial) < 1e-4);
+    CHECK(std::abs(oxygen + a.oxygenIn - a.oxygenOut - a.oxygenUsed - a.room.oxygen()) < 1e-8);
+    CHECK(std::abs(a.oxygenUsed * w.oxygenDensity * w.joulesPerKgO2 - (fuel - w.fuelJ())) < 1e-4);
+}
+void fireAudio() {
+    auto amplitude = [](float fire, float flow) {
+        FireSound sound;
+        std::array<std::int16_t, FireSound::sampleRate> pcm{};
+        sound.fill(pcm, fire, flow);
+        double total = 0;
+        for (int sample : pcm) {
+            CHECK(std::abs(sample) < 11000);
+            total += sample * sample;
+        }
+        return std::sqrt(total / pcm.size());
+    };
+    CHECK(!amplitude(0, 0) && amplitude(0, 15) > 0);
+    CHECK(amplitude(1, 25) > amplitude(.25, 5));
+}
 int main() {
+    fireAudio();
+    for (auto style : {Style::grid, Style::mesh}) {
+        calibratedFire(style);
+        rangeTrial(style);
+    }
     for (auto style : {Style::grid, Style::mesh})
         forgeTrial(style);
     for (auto style : {Style::grid, Style::mesh})

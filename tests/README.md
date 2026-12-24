@@ -18,6 +18,38 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 
 Keep raw numerical conservation tests separate from reconciliation fault tests. There is no global ledger or automatic repair in these experiments.
 
+## Calibrated combustion
+
+Run [environment_tests](environment.cpp) and [clearing_tests](clearing.cpp). The independent 900 W fixture caps oxygen at one quarter of nominal supply. Check the 225 J debit for one second, a 90 J final burn, zero flow and rejection of a negative limit. A 2 kW wall input raises an isolated 10 kJ/K lining by 0.2 K in one second. An invalid subsequent withdrawal must leave the room and counters unchanged.
+
+For Nathan's closed-cabin observation, start a **cold** Forge kit, move the tray to the rack, stack both stones on the right, load eight portions and light the fire for 240 simulated seconds. Use default wind, a clear wall intake and open flue with door and window shut. This controls the layout and duration independently of the player's earlier heating history.
+
+| Release, 2026-12-23 | Oxygen low | Fire | Intake m³/s | O₂ used m³ | Iron °C | Wax °C |
+|---|---:|---:|---:|---:|---:|---:|
+| Grid | 20.660% | 100% | 0.3664 | 0.2941 | 972.69 | 49.78 |
+| Mesh | 20.661% | 100% | 0.3673 | 0.2941 | 972.68 | 49.77 |
+| Grid accelerated | 15.799% | 37.12% | 0.2876 | 6.6291 | 550.83 | 31.46 |
+| Mesh accelerated | 15.802% | 37.19% | 0.2884 | 6.6337 | 551.29 | 31.47 |
+
+The [normal calibration](../docs/Environmental_and_Resource_Systems.md#combustion-and-range-draft) sustains combustion while the rack sample stays below 56 °C in this interval. Check the 5.04 MJ fuel debit and approximately 0.07354 m³ of oxygen per 75 g portion. In both modes require initial oxygen plus imports minus exports and use to match the remaining room inventory within 10⁻⁸ m³. Compare the historical [oxygen test](#oxygen-and-combustion) separately. The old throughput assumption explains the premature drop in power. These runs do not establish physical accuracy of the surface temperatures.
+
+### Cast-iron range
+
+The [range](../games/clearing/README.md#cast-iron-range) uses the same two geometry providers. Check every detent against the rectangular opening area of n/1024 m². At cold ignition with wind, one notch gave 2.60 L/s through the firebox and 24.66% power. Two gave 5.21 L/s and 49.32%. Full opening gave 20.75 L/s and 100%. Flow increased after the fire reached its fuel limit. Removing wind changed flow at fixed opening. Blocking the room inlet or the chimney with the other room openings shut removed the draft. Closing the shutter prevented any fuel or oxygen debit.
+
+After a 120 s burn, the centre reached 143.77 °C and the pan on the right reached 16.01 °C. After extinction, ten seconds of contact raised the pan to 90.23 °C in both hosts. Moving it left preserved its temperature. Restore a partial shutter setting and repeat 600 steps to byte-identical saves. Require a residual below 0.0001 J across the loaded fuel, iron, air, wall and exported energy. Observed absolute residuals were 9.31 × 10⁻⁹ J (grid) and 1.21 × 10⁻⁸ J (mesh). Compare total consumed oxygen against the fuel debit even while the pad supplies the iron. Exercise HOT2 through HOT6 migration and HOT7 restart. Sound tests check silent, flow-only and two burning conditions with bounded PCM amplitude.
+
+### Live range measurements
+
+Windows x64 Release, RTX 4070 Ti SUPER, 1920 × 1080. In each game drag from full draft to the first notch, click the centre plate, pause with the pan warming, save, exit and reload. The first 780 rows of the paused captures matched byte for byte in each game. Record the resumed session while shutting the inlet, opening it two notches, closing and reopening the flue, then moving the pan left. F4 exports the F3 history. Inspect the hidden view and extinguish the fire.
+
+| Trace | Frames | One step, count | Mean sim / draw and present (ms) | Ten steps, count | Mean sim / draw and present (ms) |
+|---|---:|---:|---:|---:|---:|
+| [Grid](../benchmarks/results/2026-12-23-range-grid.csv) | 197 | 49 | 0.059 / 6.548 | 141 | 0.360 / 6.785 |
+| [Mesh](../benchmarks/results/2026-12-23-range-mesh.csv) | 192 | 39 | 0.066 / 8.705 | 140 | 0.393 / 8.321 |
+
+Means use the indicated step counts only. The current host republishes the scene when moving the grip and rim or adjusting the shutter. Maximum geometry upload was 2,222,960 bytes on grid and 3,056,240 bytes on mesh. Maximum publication time was 6.78 and 16.78 ms respectively. The pressure estimate is repeated during simulation and display. These short traces include overheads and cannot establish scaling.
+
 ## Forge
 
 Run [thermal_tests](thermal.cpp) for the independent energy check, [clearing_tests](clearing.cpp) for both hosts and the [playable trial](../games/clearing/README.md#forge) for visual inspection. These cover parts of F-02, F-06, F-09, F-11, S-03, S-04, S-19, S-20 and S-24.
@@ -570,7 +602,7 @@ Windows runs on 2026-12-22, daytime with default wind and the door and window cl
 | Mouth oxygen after cross ventilation | 19.416% | 19.410% |
 | Fire power after cross ventilation | 100% | 100% |
 
-In clear air, check that oxygen strain slows the player while smoke exposure, cough and smoke strain stay zero. Both [Vulkan tours](../games/clearing/windows.cpp) repeat the clear-flue comparison at night in rain, check pause and recovery, and capture `full-fire`, `rainy-hearth` and `fresh-air`.
+In the accelerated fixture, check that oxygen strain slows the player while smoke exposure, cough and smoke strain stay zero. The [Vulkan tours](../games/clearing/windows.cpp) now check the calibrated open hearth at night in rain, including full fire, clear air, pause and cross ventilation.
 
 ## Breathing and plume checks
 

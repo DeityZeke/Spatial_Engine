@@ -510,6 +510,11 @@ void main(){
         vec3 face=h.upper?localVector(n):n;
         vec3 texel=surface-face*.00005;
         float grain=hash(floor(texel*23.));
+        if(mat==18u || mat==19u){
+            float fleck=hash(floor(texel*320.));
+            base*=.83+.23*fleck+.07*grain;
+            if(mat==19u)base*=1.55;
+        }
         if(mat==1u){
             // On horizontal ground the reconstructed height straddles zero by a few ulps.
             // Only sample the two ground coordinates and fade sub-pixel blades at grazing angles.
@@ -602,6 +607,10 @@ void main(){
         if(lit>.5)lighting+=vec3(1,.56,.22)*light(q,n,lamp)*1.12;
         if(burn>0.)lighting+=vec3(1,.44,.14)*light(q,n,fire)*burn*(4.+.43*sin(time*17.));
         result=base*lighting;
+        if(mat==18u || mat==19u){
+            result+=base*(mat==19u?.37:.085);
+            result+=vec3(.12,.10,.08)*pow(max(0.,dot(n,normalize(vec3(-.4,.55,-.5)-d))),18.);
+        }
         if(highlight>=6u && mat>=8u && mat!=9u && length(p-fire)<1.55){
             // A soft shoulder keeps the inlay and contrasting materials legible near the flame.
             vec3 exposed=base*(lighting+vec3(.19,.155,.13));
@@ -651,7 +660,7 @@ void main(){
         float t=(3.96-eye.z)/d.z;
         vec3 p=eye+t*d;
         if(t>0.&&t<h.t&&p.y>.33&&p.y<1.25&&abs(p.x)<.53){
-            float y=(p.y-.33)/(.12+.88*burn);
+            float y=(p.y-.33)/((.12+.88*burn)*(highlight==8u?.73:1.));
             float x=p.x/(.52+.48*burn);
             float sway=.048*sin(10.*y-time*6.)+.024*sin(21.*y-time*9.+2.*x);
             float shape=abs(x+sway*y);

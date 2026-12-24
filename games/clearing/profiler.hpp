@@ -26,6 +26,7 @@ struct Profiler {
         bool secondary{};
         double secondaryWatts{}, radiated{}, surfaceMs{};
         size_t opticalBytes{};
+        double oxygen{}, oxygenUse{}, intensity{}, flue{}, inlet{}, panC{}, panContact{}, wallWatts{};
         double ironC{}, waxC{}, liquid{}, waxNet{}, waxContact{}, waxAir{}, waxFire{}, ironFire{},
             waxSecondary{};
         double absorbed[4]{};
@@ -112,7 +113,8 @@ struct Profiler {
                "radiant_enabled,stone_a_rad_W,stone_b_rad_W,stone_c_rad_W,copper_rad_W,"
                "secondary_enabled,net_secondary_to_copper_W,internal_radiation_J,surface_prep_ms,"
                "optics_upload_B,iron_C,wax_C,wax_liquid_fraction,wax_net_W,wax_contact_W,wax_to_air_W,"
-               "wax_fire_rad_W,iron_fire_rad_W,wax_secondary_W\n";
+               "wax_fire_rad_W,iron_fire_rad_W,wax_secondary_W,oxygen_fraction,oxygen_m3_s,fire_fraction,"
+               "flue_out_m3_s,firebox_m2,pan_C,pan_contact_W,solids_to_wall_W\n";
         for (auto i = total - std::min(total, capacity); i < total; i++) {
             auto &s = history[i % capacity];
             out << i << ',' << s.mode << ',' << s.interval << ',' << s.steps << ',' << s.advances << ','
@@ -130,7 +132,9 @@ struct Profiler {
             out << ',' << s.secondary << ',' << s.secondaryWatts << ',' << s.radiated << ',' << s.surfaceMs
                 << ',' << s.opticalBytes << ',' << s.ironC << ',' << s.waxC << ',' << s.liquid << ','
                 << s.waxNet << ',' << s.waxContact << ',' << s.waxAir << ',' << s.waxFire << ',' << s.ironFire
-                << ',' << s.waxSecondary << '\n';
+                << ',' << s.waxSecondary << ',' << s.oxygen << ',' << s.oxygenUse << ',' << s.intensity
+                << ',' << s.flue << ',' << s.inlet << ',' << s.panC << ',' << s.panContact << ','
+                << s.wallWatts << '\n';
         }
         out.close();
         saved = bool(out);

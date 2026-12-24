@@ -21,6 +21,19 @@ The log yields twelve splits. Each stays full size until consumed. The carried v
 
 To save while carrying, press **M** and **F5**. Use **M** and **F9** after a restart. The hand contents, bench, grate and partially burned pieces persist. Your walking position stays live. Cabin saves from before the timber milestone start with a fresh log. Saving upgrades the slot, which older builds cannot read. The walking view still saves boards only.
 
+## Cast-iron range
+
+Launch [Microvoxel Range.cmd](../microvoxel/Range.cmd) or [Traditional 3D Range.cmd](../traditional_3d/Range.cmd). The fire starts lit with three 75 g portions, a cold skillet on the right and the door and window shut. The low wall intake and flue are open.
+
+![The iron range with the brass slider open](range.png)
+
+1. Drag the **brass slider** left until one mark remains open. Watch the flame shrink. Close it fully, then slide right to reopen. **[** and **]** move one notch. With ignition enabled, combustion resumes as draft returns. **C** closes or opens the flue.
+2. Return to full draft. Hold **X** for about 12 seconds to run two simulated minutes. Click the fire to extinguish it or press **F**. Click the middle plate or press **2**. The centre iron can still heat the pan. Click either side plate or press **1** or **3** to move it off the centre.
+3. Hide the readings with **H**. Listen for the fire and air drawn through the inlet. **F7** toggles sound during this session. Audio needs a Windows output device and an active range window. **P** pauses. **U** adds wood. **M** switches between the close view and walking.
+4. Press **F5** in the range view. In a fresh range launch, **F9** restores the cabin, slider, wood and thermal state from the game's separate `RangeTrial` save. **F3** opens the profiler and **F4** exports recent history.
+
+The three iron plates touch along their sides. The skillet's base is its thermal body. The rim, grip and casing are visual details. Heat transfer to the pan uses the same contact calculation as the [copper trial](#compare-copper-cooling). Review the [draft and heat assumptions](../../docs/Environmental_and_Resource_Systems.md#combustion-and-range-draft) and [measurements](../../tests/README.md#calibrated-combustion).
+
 ## Forge
 
 Launch [Microvoxel Forge.cmd](../microvoxel/Forge.cmd) or [Traditional 3D Forge.cmd](../traditional_3d/Forge.cmd). Both start paused. Four portions of wood have heated the iron on the pad for 210 simulated seconds with the door and window open. The fire is now out. The iron is about 894 °C and the wax is solid.
@@ -47,7 +60,7 @@ Launch [Microvoxel Afterheat.cmd](../microvoxel/Afterheat.cmd) or [Traditional 3
 3. Try **4 → 1** to move the hot stone away, then **1 → 4** to bring it back. Try **4 → 3** for direct contact. For a second shield, move C from 4 to 2, move B from 1 to 4, then move C from 2 to 4.
 4. **P** resumes time. The displayed rate is instantaneous. Air and stone temperatures continue changing. **F5** and **F9** use a separate `AfterheatTrial` save folder when launched this way.
 
-To reproduce the start from a fresh clearing, press **M**, add wood with **U**, open the door and window with **O** and **V**, then move C **1 → 2**. Light the fire for 110 seconds, extinguish it and move C **2 → 4**. The shortcut runs those inputs and 6,600 simulation steps. Both radiation settings default on in new clearings. HOT6 saves both. HOT2–5 resume with secondary exchange off.
+To reproduce the start from a fresh clearing, press **M**, add wood with **U**, open the door and window with **O** and **V**, then move C **1 → 2**. Light the fire for 110 seconds, extinguish it and move C **2 → 4**. The shortcut runs those inputs and 6,600 simulation steps. Both radiation settings default on in new clearings. HOT6 and HOT7 save both. HOT2–5 resume with secondary exchange off.
 
 ## Shield the copper
 
@@ -164,14 +177,16 @@ The HUD shows sash travel and measured clear area. The frame and grid rounding a
 Try this from a fresh launch. Enter the cabin, close the door and leave the flue open. Press **U** twice for the longer burn, then **F** and watch the top-right panel.
 
 1. The fire starts at 21 kW. Look at the height of the flames and the light on the floor. **Low** and **High** give the oxygen percentages in the two air layers. **Mouth O2** follows the player, including when crouching.
-2. Wait about a minute. The flue can carry the smoke out while the small intake supplies too little fresh air to sustain the fire at full power. The fire weakens and oxygen strain builds. The cabin can still show **Smoke 0.00**.
-3. Press **O** and **V** to open the door and window in the default wind. Watch the oxygen rise, the fire brighten and movement recover over the next 25 seconds. Press **F** again to turn the hearth off.
+2. Wait two simulated minutes. With a clear intake and flue the fire should still run at full power. Check the signed flue and intake flows and the oxygen reading.
+3. Press **O** and **V** to open the door and window in the default wind. Compare the cross draft and temperature. Press **F** to extinguish the fire. The following older images show the accelerated regression mode.
 
-| Limited fire after two minutes | Same fire after 25 seconds of cross ventilation |
+| Accelerated test after two minutes | Same test after 25 seconds of cross ventilation |
 |---|---|
 | ![Dim fire and oxygen strain in clear air](rainy-hearth.png) | ![Fresh air restores flame height and movement](fresh-air.png) |
 
-The hearth draws oxygen from the lower layer. An oxygen-starved fire can recover as fresh air arrives while fuel remains. In this accelerated game model, power falls linearly from full at 18% oxygen to zero at 14.5%. Heat, light, chimney draft, smoke generation and oxygen demand respond to fire intensity. See the [oxygen comparisons](../../tests/README.md#oxygen-and-combustion) for measured results. These settings are fictional gameplay parameters.
+The hearth draws oxygen from the lower layer. At full power a 21 kW fire consumes about 1.23 L/s of oxygen. In the [closed-cabin replay](../../tests/README.md#calibrated-combustion), the wall intake and open chimney sustained full power. The response still falls linearly from full at 18% to zero at 14.5% in the simulation. The range also limits combustion to the oxygen delivered through its firebox. The thresholds, smoke tracer and player response remain experimental.
+
+To repeat the [accelerated tests](../../tests/README.md#oxygen-and-combustion), append `--legacy-oxygen` to the executable command, for example `build\microvoxel.exe --forge --legacy-oxygen`. This restores the old 45 L/s assumption and uses a separate LegacyOxygen directory. Older cabin saves retain their stored history and resume with calibrated consumption.
 
 ## Smoke at eye height
 
@@ -341,7 +356,7 @@ The [scene](scene.cpp) scans four defined wall panels up to 2.4 m high through t
 
 The [clearing](clearing.cpp) configures the [environment module](../../src/README.md#environmental-module) to advance a 75 m³ room at 60 Hz with two internally mixed air layers. Wind pressure and buoyancy drive exchange through individual opening bands. The simulation uses an effective 24 m² floor area and a 6 m³ minimum per layer. The camera samples a 24 cm transition across the interface. A single wall temperature stores heat during the fire and releases it during cooldown.
 
-Balanced air volume can carry different amounts of smoke and oxygen in and out. At full power, 0.24 m³/s outward flue flow captures all new hearth smoke. Required flow scales with power. Weaker draft lets the balance spill into the upper layer. Smoke already in the room still needs ventilation. The walking scene has one cabin. The ridge trial and a separate [headless comparison](../../tests/README.md#smoke-re-entry) connect two cabins outdoors. Exterior oxygen stays at 20.9% even inside smoke parcels. Tree harvesting, player oxygen consumption, local eddies, breathing injury, fire spread, tree shelter and downstream water flow remain open.
+Balanced air volume can carry different amounts of smoke and oxygen in and out. At full power, 0.24 m³/s outward flue flow captures all new open-hearth smoke. The enclosed range has a separate capture threshold. Required flow scales with power. Weaker draft lets the balance spill into the upper layer. Smoke already in the room still needs ventilation. The walking scene has one cabin. The ridge trial and a separate [headless comparison](../../tests/README.md#smoke-re-entry) connect two cabins outdoors. Exterior oxygen stays at 20.9% even inside smoke parcels. Tree harvesting, player oxygen consumption, local eddies, breathing injury, fire spread, tree shelter and downstream water flow remain open.
 
 Rain is a prescribed external supply at 1 mm/s for demonstration. A 0.125 m² collector receives 0.125 L/s and fills its 12 L capacity in 96 simulation seconds. Overflow accumulates separately. The water surface is a visual fill indicator. The cabin checkpoint, board-only layout and thermal lab use separate slots. Multiplayer and editable terrain remain open.
 

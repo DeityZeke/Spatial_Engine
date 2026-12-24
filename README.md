@@ -8,6 +8,8 @@
 
 ## Build and play
 
+Open the [cast-iron range](games/clearing/README.md#cast-iron-range) in [Microvoxel](games/microvoxel/Range.cmd) or [Traditional 3D](games/traditional_3d/Range.cmd). Drag the brass slider to change the draft. Click a plate to move the skillet. Both games now use [calibrated oxygen consumption](tests/README.md#calibrated-combustion).
+
 Try the [Forge](games/clearing/README.md#forge) in [Microvoxel](games/microvoxel/Forge.cmd) or [Traditional 3D](games/traditional_3d/Forge.cmd). The fire is out but the iron still glows. Press **3 → 2**, then **P**, to melt the wax using stored heat. Hold **X** to speed up time.
 
 Launch [Microvoxel Afterheat.cmd](games/microvoxel/Afterheat.cmd) or [Traditional 3D Afterheat.cmd](games/traditional_3d/Afterheat.cmd). A hot stone sits above copper with the fire out. Press **Y** while paused to see [why the plate warms or cools](games/clearing/README.md#afterheat).

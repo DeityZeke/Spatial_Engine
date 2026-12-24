@@ -45,6 +45,7 @@ struct WallOpening {
 struct Openings {
     WallOpening entrance, side;
     Aperture shaft, intake;
+    double fireboxArea{};
     struct Gap {
         WallOpening bands;
         Vec normal;
@@ -84,7 +85,13 @@ struct World {
     Atmosphere airState{.room = {{69, 12, 0}, {6, 12, 0}, 12}, .plumes = {}};
     double water = 0, spilled = 0;
     static constexpr double ambientOxygen = AirLayer::ambientOxygen;
-    static constexpr double fuelOxygenRate = .045, fullWatts = 21000;
+    // Equivalent cubic metres at 25 C and 101325 Pa. NIST TN 2077, total heat release.
+    static constexpr double fullWatts = 21000, joulesPerKgO2 = 13.1e6;
+    static constexpr double oxygenDensity = 101325 * .032 / (8.314462618 * 298.15);
+    static constexpr double fuelOxygenRate = fullWatts / (joulesPerKgO2 * oxygenDensity);
+    static constexpr double acceleratedRate = .045;
+    bool legacyOxygen{}; // historical test runs only
+    int shutter = 8;
     // The playable stove starts with one charge and seven in the wood rack.
     // Standalone atmosphere fixtures without a stove use prescribed supply.
     static constexpr double yieldJPerKg = Timber::yield, chargeJ = yieldJPerKg * .075;
@@ -98,6 +105,13 @@ struct World {
     static World loadCabin(std::span<const std::uint8_t>, Vec eye, Style);
     static constexpr Profile profile{.075, 24., .12};
     static constexpr Combustion hearthModel{.145, .18, fullWatts, .065, fuelOxygenRate};
+    Combustion combustion() const {
+        auto model = hearthModel;
+        if (legacyOxygen)
+            model.oxygenRate = acceleratedRate;
+        return model;
+    }
+    bool range() const { return stove && stove->range(); }
     double boundary() const { return profile.boundary(airState.room); }
     double outside() const { return day ? 12 : 6; }
     Environment settings(const Openings &, double seconds = step, Burn *prepared = nullptr) const;
@@ -105,6 +119,7 @@ struct World {
     double degreesAt(Vec eye) const;
     double oxygenAt(Vec position) const;
     double firePower() const;
+    double firePower(const Openings &air) const { return range() ? draft(air).fire.intensity : firePower(); }
     double concentration(Vec position) const;
     double transmission(Vec eye) const;
     static constexpr double extinction = 31., blend = profile.blend;

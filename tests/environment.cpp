@@ -36,6 +36,16 @@ Environment laboratory() {
             {}};
 }
 void chemistry() {
+    {
+        auto room = chamber();
+        Region test{room, laboratory()};
+        test.inputs.wallExchangeWatts = 2000;
+        advanceAtmospheres(std::span(&test, 1), 1.);
+        CHECK(room.room.wall == 18.2 && room.exchanged == 2000);
+        test.inputs.wallExchangeWatts = -1e9;
+        rejects([&] { advanceAtmospheres(std::span(&test, 1), 1.); });
+        CHECK(room.room.wall == 18.2 && room.exchanged == 2000 && room.seconds == 1);
+    }
     Combustion source{.1, .2, 900, .01, .002};
     // Half oxygen response, but only 90 J left for a one-second step.
     auto final = planBurn(source, .15, true, 90, 1);
@@ -45,6 +55,11 @@ void chemistry() {
     CHECK(planBurn(source, .1, true, 90, 1).remainingJ == 90);
     CHECK(planBurn(source, .21, false, 90, 1).remainingJ == 90);
     CHECK(planBurn(source, .21, true, 0, 1).rate.intensity == 0);
+    auto limited = planBurn(source, .21, true, 900, 1, .0005);
+    CHECK(limited.rate.intensity == .25 && limited.remainingJ == 675);
+    CHECK(planBurn(source, .21, true, 90, 1, .0005).remainingJ == 0);
+    CHECK(planBurn(source, .21, true, 900, 1, 0).remainingJ == 900);
+    rejects([&] { planBurn(source, .21, true, 900, 1, -1); });
     rejects([&] { planBurn(source, .21, true, -1, 1); });
     rejects([&] { planBurn(source, .21, true, 10, 0); });
     CHECK(react(source, .21, true, 1).watts == 900);

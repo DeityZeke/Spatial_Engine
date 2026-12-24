@@ -15,6 +15,7 @@ class Hearth {
     spatial::Rigid pose(int column, double y) const;
     spatial::ThermalMaterial recipe(int i) const;
     bool forgeKit{};
+    bool rangeKit{};
     double height(int column) const;
 
   public:
@@ -28,8 +29,11 @@ class Hearth {
     double radiantWatts(int i) const { return radiant ? skin->absorbed.at(i) : 0; }
     double solidWatts() const;
     static constexpr unsigned colors[]{0x0d988777, 0x0db7a693, 0x0d867567, 0x0efa822e};
-    explicit Hearth(bool forge = false);
+    explicit Hearth(bool forge = false, bool range = false);
     bool forge() const { return forgeKit; }
+    bool range() const { return rangeKit; }
+    double wallCoupling(int i, double wall) const;
+    double wallWatts(double wall) const;
     unsigned color(int i) const;
     spatial::ThermalState state(int i) const;
     spatial::Vec emission(int i) const;
