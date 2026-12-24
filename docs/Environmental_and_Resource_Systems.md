@@ -182,6 +182,8 @@ Reserve redistribution restores global inventory, not the original distribution 
 
 ## 4. Climate, air, pressure and wind
 
+The [village trial](../tests/README.md#village-scale) advances independent two-layer rooms, surfaces, fuel, water and window film. Sites use fixed translations. Every inlet can receive outdoor smoke from any source. Previous-step parcels compete across all rooms before new exhaust enters the shared exterior. Placement and inlet filtering may reject impossible candidates, preserving transfer order and each parcel's available mass. Outdoor air temperature, humidity, oxygen and prevailing wind remain prescribed boundaries. Wind obstruction for listener and pan estimates currently samples the local plot.
+
 The cheapest baseline is procedural ambient temperature/humidity and prevailing wind based on location, season, day cycle, elevation and weather. Add locally resolved velocity and pressure differences when required. Relative buoyancy models hot, less-dense air rising and cooler, denser air descending; a room/portal network approximates exchange, and local fields resolve obstructed airflow where useful. No global compressible CFD solver is assumed.
 
 | Model tier (proposal) | Provides | Needs |

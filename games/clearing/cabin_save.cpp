@@ -7,7 +7,7 @@ using records::valid;
 constexpr unsigned legacy = 0x02544f48, timber = 0x03544f48, area = 0x04544f48, directOnly = 0x05544f48,
                    mutual = 0x06544f48, rangeVersion = 0x07544f48, wet = 0x08544f48;
 } // namespace
-save::Bytes World::saveCabin() const {
+save::Bytes World::saveCabin(Vec origin) const {
     valid(stove.has_value());
     records::Writer w;
     auto block = [&](const save::Bytes &part) {
@@ -53,7 +53,7 @@ save::Bytes World::saveCabin() const {
     for (double x : {a.room.wall, a.seconds, a.emitted, a.exhausted, a.returned, a.collected, a.heated,
                      a.lost, a.oxygenIn, a.oxygenOut, a.oxygenUsed, a.exchanged, a.ventilated})
         w.real(x);
-    a.plumes.writeStationary(w);
+    a.plumes.writeStationary(w, origin);
     valid(w.data.size() <= save::maxBytes - 8);
     records::Writer file;
     file.put(range() ? wet : rangeVersion);
@@ -62,7 +62,7 @@ save::Bytes World::saveCabin() const {
     return std::move(file.data);
 }
 
-World World::loadCabin(records::View bytes, Vec eye, Style style) {
+World World::loadCabin(records::View bytes, Vec eye, Style style, std::optional<Vec> lot) {
     records::Reader r{bytes};
     auto version = r.get();
     valid(bytes.size() <= save::maxBytes &&
@@ -137,13 +137,14 @@ World World::loadCabin(records::View bytes, Vec eye, Style style) {
     valid(std::abs(a.room.volume() - 75) < 1e-8 && a.room.wall >= -273.15 && a.seconds >= 0 &&
           a.emitted >= 0 && a.exhausted >= 0 && a.returned >= 0 && a.collected >= 0 && a.heated >= 0 &&
           a.oxygenIn >= 0 && a.oxygenOut >= 0 && a.oxygenUsed >= 0);
-    auto view = build(style, next);
+    auto view = build(style, next, lot ? Layout::village : Layout::clearing);
     for (auto &b : view.blockers)
         valid(
             !(eye.x > b.lo.x - .22 && eye.x < b.hi.x + .22 && eye.z > b.lo.z - .22 && eye.z < b.hi.z + .22));
     ObstacleField field;
-    field.add(view.air.obstacles);
-    a.plumes = Plumes::readStationary(r, portCount, next.settings(view.air).aerosol, std::move(field));
+    auto origin = lot.value_or(Vec{});
+    field.add(view.air.obstacles, origin);
+    a.plumes = Plumes::readStationary(r, portCount, next.settings(view.air).aerosol, std::move(field), origin);
     valid(r.rest.empty());
     return next;
 }

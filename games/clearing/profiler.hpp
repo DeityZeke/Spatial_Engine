@@ -20,6 +20,8 @@ struct Profiler {
         spatial::AtmosphereWork air;
         double interval{}, simulation{}, publish{}, draw{}, edit{}, backlog{}, remainder{};
         unsigned steps{}, advances{}, targetHz{}, queries{};
+        unsigned resident{}, inView{}, fires{}, focus{};
+        size_t puffs{}, drawnPuffs{};
         size_t upload{}, placement{}, geometry{}, tracked{}, gpu{}, working{}, committed{}, links{};
         bool fixedCooling{};
         bool direct{};
@@ -118,7 +120,8 @@ struct Profiler {
                "wax_fire_rad_W,iron_fire_rad_W,wax_secondary_W,oxygen_fraction,oxygen_m3_s,fire_fraction,"
                "flue_out_m3_s,firebox_m2,pan_C,pan_contact_W,solids_to_wall_W,"
                "water_kg,water_C,vapour_kg,vapour_J,boiling_kg_s,vapour_kg_s,resistance_m2K_W,"
-               "room_vapour_kg,relative_humidity,glass_C,film_kg,moisture_net_out_kg,moisture_net_out_J\n";
+               "room_vapour_kg,relative_humidity,glass_C,film_kg,moisture_net_out_kg,moisture_net_out_J,"
+               "resident_houses,frustum_houses,fires,house,live_clouds,submitted_clouds,air_pairs,air_candidates\n";
         for (auto i = total - std::min(total, capacity); i < total; i++) {
             auto &s = history[i % capacity];
             out << i << ',' << s.mode << ',' << s.interval << ',' << s.steps << ',' << s.advances << ','
@@ -141,7 +144,9 @@ struct Profiler {
                 << s.wallWatts << ',' << s.liquidKg << ',' << s.waterC << ',' << s.vapourKg << ','
                 << s.vapourJ << ',' << s.boilRate << ',' << s.vapourRate << ',' << s.resistance << ','
                 << s.roomVapour << ',' << s.relativeHumidity << ',' << s.glassC << ',' << s.filmKg
-                << ',' << s.moistureOut << ',' << s.moistureOutJ << '\n';
+                << ',' << s.moistureOut << ',' << s.moistureOutJ << ',' << s.resident << ',' << s.inView
+                << ',' << s.fires << ',' << s.focus << ',' << s.puffs << ',' << s.drawnPuffs
+                << ',' << s.air.pairs << ',' << s.air.candidates << '\n';
         }
         out.close();
         saved = bool(out);

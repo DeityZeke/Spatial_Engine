@@ -223,8 +223,13 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
     auto prop = [&](Vec a, Vec b, Color c, unsigned id = scenery) { s.items.push_back({id, Box{a, b}, c}); };
     // Both hosts share analytic scenery. Structural parts use the selected provider.
     constexpr Color timber = 0x04713c24, oak = 0x04bb7941, rock = 0x08767469;
-    bool upper = layout != Layout::clearing && layout != Layout::valley;
-    if (!upper) {
+    bool village = layout == Layout::village;
+    bool local = village || layout == Layout::clearing;
+    bool upper = !local && layout != Layout::valley;
+    if (village) {
+        prop({-7, -.65, -8.5}, {7, 0, 7.5}, 0x0174993d);
+        prop({-7, .001, -7.4}, {7, .013, -5.3}, 0x08938367);
+    } else if (!upper) {
         prop({-70, -.65, -55}, {5.45, 0, 70}, 0x0174993d);
         prop({8.65, -.65, -55}, {70, 0, 70}, 0x01698235);
         prop({5.45, -.42, -55}, {8.65, -.12, 70}, 0x0538818b);
@@ -272,7 +277,7 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
                        {{-3, 0, 4.83}, {3, 2.6, 5}}};
     for (double x : {-3., -.75, .59, 2.86})
         solid({x, 0, -.09}, {x + .16, 2.76, .23}, timber);
-    if (layout == Layout::clearing) {
+    if (local) {
         // Two fence spans share the corner post. Socket interiors stay walkable until filled.
         for (Vec p : {Vec{3., 0, -1.5}, Vec{4.28125, 0, -1.5}, Vec{4.28125, 0, -.171875}}) {
             solid(p, p + Vec{.125, 1.25, .171875}, timber, scenery, true);
@@ -283,7 +288,7 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
         for (double y : {Workshop::bottom - .09375, Workshop::top})
             solid({Workshop::left - .125, y, -.078125}, {Workshop::right + .125, y + .09375, 0}, oak);
     }
-    if (layout != Layout::clearing)
+    if (!local)
         for (int i = 0; i < Workshop::count; ++i) {
             auto slot = w.workshop.slot(i);
             auto b = Workshop::bounds(slot);
@@ -539,7 +544,7 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
         result.air = measure(s);
         return result;
     }
-    for (int i = 0; i < 10; i++)
+    for (int i = 0; i < (village ? 6 : 10); i++)
         prop({-.78, .001, -1 - i * 1.}, {.78, .015, -.014 - i * 1.}, 0x08a49577);
     for (int i = 0; i < 28; i++) {
         double a = i * 6.283185 / 28, x = 2.17 + .207 * std::cos(a), z = -1.48 + .207 * std::sin(a);
@@ -562,7 +567,7 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
         }
     }
 
-    if (layout == Layout::clearing && w.stove) {
+    if (local && w.stove) {
         // A small timber trestle west of the path. Reserve one collision footprint
         // while the individual boards, tools and loose pieces change.
         result.blockers.push_back({{-2.75, 0, -3.625}, {-1, .91, -2.875}});
@@ -623,6 +628,14 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
             }
         }
     };
+    if (village) {
+        tree(-5.1, 2.7, 8.5);
+        tree(4.8, 5.4, 6.);
+        result.fixedItems = s.items.size();
+        result.fixedBlockers = result.blockers.size();
+        refreshConstruction(result, style, w);
+        return result;
+    }
     for (int i = 0; i < 108; i++) {
         double a = i * 2.4, r = 12 + rand() * 21;
         tree(std::sin(a) * r, 2 + std::cos(a) * r, 5 + rand() * 10);

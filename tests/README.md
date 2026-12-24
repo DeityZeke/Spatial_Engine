@@ -4,6 +4,7 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 
 | Target | Scope and controls |
 |---|---|
+| [village_tests](village.cpp) | [Village scale](#village-scale). F-09, F-37, S-19 and S-24 subsets. Independent state, smoke conservation, indexed collection, checkpoint continuation and oxygen recovery. |
 | [population_tests](population.cpp) | F-12, F-25 and F-37 subsets. Check [localized transactions](#localized-material-transactions) and allocation failure recovery. Compare [indexed placements and selective heat](#represented-and-active-populations) with direct queries and independent numerical controls. |
 | [checkpoint_tests](checkpoint.cpp) | F-12 and F-25 subsets. Check [interrupted publication and restart](#checkpoint-recovery), invalid inputs, derived geometry and continued thermal evolution. |
 | [fragment_tests](fragments.cpp) | Parts of F-12, F-14, F-21 and F-25. Compare [fragmentation and recovery](#fragmentation-and-recovery) with a dense reference and measure varied cuts. |
@@ -86,7 +87,41 @@ Live Windows x64 Release, RTX 4070 Ti SUPER, 1920 × 1080. Restart paused from a
 | [Grid](../benchmarks/results/2026-12-23-moisture-grid.csv) | 121 | 56 | 0.074 / 6.322 | 59 | 0.579 / 6.406 |
 | [Mesh](../benchmarks/results/2026-12-23-moisture-mesh.csv) | 118 | 52 | 0.077 / 8.228 | 58 | 0.648 / 7.886 |
 
+### Village scale
+
+Build `village_tests` and `village_bench` with SPATIAL_CLEARING on. Run `build\village_bench.exe 1000` for the full [paired sweep](../benchmarks/results/2026-12-23-village.csv), or omit the argument to stop at 250. Windows x64 Release, 2026-12-23. Each row counts fully represented, resident and advancing cabins. All tick at 1/60 s in stable site order even with no fire. Headless visibility is zero. Each cabin owns its evolving air, solids, fuel, water, moisture and outdoor parcels. Identical initial designs share immutable geometry.
+
+The comparison holds thermal work and pressure solves fixed. Both paths share one immutable exterior field per step. Scan tests all inlet pairs and walks placements directly. Index builds a placement hierarchy, skips empty pools and rejects distant groups of six inlet points. The benchmark rejects any difference in final serialized cabin bytes, including pending smoke and emission timing. All 128 comparisons matched. Separate [tests](village.cpp) inject a parcel from one lot at another site's inlet and check positive receipt, total indoor plus retained plus dispersed smoke, independence, crossing, exact resumed bytes after 35 steps and rejection of damaged data.
+
+- Counts are 1, 5, 10, 15, 20, 50, 100, 250 and 1,000. Idle means cold ranges, mixed means every fifth house lit, cooking means all lit with water. Wide multiplies lot spacing by ten. Front injects 16 synthetic puffs per house at another lot's inlet samples after one step, wrapping around to the same lot for one house. This measures actual collection under forced overlap. It does not establish natural smoke arrival over a street.
+- One and all open one or all windows before timing the steps. Edit time includes preparing replacement CPU geometry. At 20 houses the indexed run took 1.46 / 27.12 ms for grid and 9.25 / 187.55 ms for mesh. These edits rebuild each affected cabin. Setup and edits exclude GPU uploads.
+- Most runs warm for one tick. Steady warms for 480 ticks with 20 fires, long enough for a seven-second outdoor cloud lifetime. Samples per row are 60 through 20 houses, 24 at 50–100, 10 at 250 and only 3 at 1,000. High-count rows are short stress probes. Use the steady trial to judge developed plumes. Times are milliseconds, with nearest-rank percentiles. Host time is the residual including heat, water, moisture, combustion preparation, repeated pressure solves and publication. Counts of clouds, samples, pairs and candidates are sums across steps. Private bytes describe the whole process including benchmark controls and allocator retention.
+
+| Workload | Grid scan / index mean ms | Mesh scan / index mean ms |
+|---|---:|---:|
+| 20 mixed | 0.211 / 0.190 | 0.223 / 0.194 |
+| 20 steady fires | 1.707 / 0.833 | 1.784 / 0.873 |
+| 20 smoke front | 1.787 / 1.497 | 2.346 / 2.063 |
+| 1,000 idle | 50.43 / 6.49 | 51.39 / 6.76 |
+| 1,000 cooking, before first plume | 145.63 / 12.38 | 149.23 / 12.04 |
+| 1,000 smoke front | 1507.42 / 399.12 | 1503.03 / 408.40 |
+
+At 20 houses the front leaves 40,080 of 7,387,200 candidate pairs. At 1,000 the indexed collector still spends 356–361 ms per tick on the front. Each nonempty pool still processes the entire inlet list. Duplicate atmosphere checks remain pairwise. Next compare shared spatial inlet discovery with this oracle, preserving request order and proportional sharing. There is no simulation sleeping, analytical catch-up or claim of sustained real-time execution at 1,000.
+
+**Oxygen check.** Each geometry provider runs a full fire with door, window and flue open for 120 seconds, then another 120 seconds unlit. The lower layer agrees with the outdoor fraction minus oxygen demand divided by air exchange within 0.00001 fraction. Grid and mesh respectively measured 20.87168% and 20.87157% while lit and 20.89993% after recovery. The outdoor reservoir is prescribed at 20.900%.
+
+**Live walk.** Windows x64 Release on Ryzen 7 7800X3D and RTX 4070 Ti SUPER, 1920 × 1080. Start [Village.cmd](../games/clearing/README.md#walk-the-village), press F3, turn toward the end of the street, walk from 03 to 04, open its window and light its fire, then F4. The two 477-frame traces include a plot change and edits. The display loop synchronizes presentation. This is a short interactive sample. No hard 60 fps guarantee.
+
+| Trace | Mean fps / simulation Hz | Frame p95 / p99 / max ms | Largest geometry upload | Peak private memory |
+|---|---:|---:|---:|---:|
+| [Grid](../benchmarks/results/2026-12-23-village-grid.csv) | 58.79 / 60.02 | 18.26 / 19.13 / 26.45 | 3,276,560 B | 128.4 MiB |
+| [Mesh](../benchmarks/results/2026-12-23-village-mesh.csv) | 59.03 / 60.02 | 18.45 / 19.58 / 35.07 | 4,108,080 B | 129.6 MiB |
+
+Both reported 13,701,920 B of Vulkan allocations and a maximum extra step of 16.67 ms. Plot changes still republish the complete fixed scene. A rebuild during walking is charged to simulation, and GPU staging during draw is charged to draw. `frustum_houses` counts bounding spheres touching the view before occlusion. Submitted clouds are frustum-filtered and limited to the nearest 1,024. Live clouds and collected smoke have no camera cutoff. The profiler's per-material columns and tracked CPU storage cover the focused house. Process private memory and simulation timings include the village. F5, edit another house, then F9 to check that the original house number, water and fire count return.
+
 ### Range sound
+
+The latest hot-pour accent follows the difference between a fast and slow envelope on the spray bands. In isolated 24 kHz stereo PCM, the first 350 ms after pouring onto 152 °C iron rose from 747 to 798 peak and 154 to 178 RMS in signed 16-bit units. The next 1.65 s measured 173 to 177 RMS. The rolling boil remained at 965 peak and 117 RMS. These are digital samples before physical playback.
 
 The [range](../games/clearing/README.md#boil-water) uses independent random sequences for bubbles and hot-water contact. The sizzle is an audio approximation of rapid heating. It needs liquid, iron above 100 °C, a temperature gap above 45 °C and no active bulk boiling. These tuning thresholds do not affect evaporation or energy flow. A normal cold start, a rolling boil and a hot empty pan produce no sizzle. After dry-out, add one measure. Check for an immediate response that falls after one second and vanishes within eleven seconds in this trial. Compare a second of bubbling sample for sample after a previous sizzle versus silence. The revised hot pour combines a soft rush with much quieter intermittent impacts. For the fixed full-sizzle seed, require a peak between two and six times RMS. No grease simulation is involved.
 

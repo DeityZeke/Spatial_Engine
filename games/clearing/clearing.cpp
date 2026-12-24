@@ -52,11 +52,9 @@ void World::apply(Action a) {
         break;
     }
 }
-namespace {
-bool interior(Vec p) {
+bool World::indoors(Vec p) {
     return std::abs(p.x) < 2.83 && p.z > .17 && p.z < 4.83 && p.y > .075 && p.y < 4.14 - .5 * std::abs(p.x);
 }
-} // namespace
 bool World::refuel() {
     if (!stove || !rack)
         return false;
@@ -72,7 +70,7 @@ double World::firePower() const {
     return react(combustion(), airState.room.low.oxygenFraction, burning, 1.).intensity;
 }
 AirSample World::sample(Vec p) const {
-    if (interior(p))
+    if (indoors(p))
         return sampleAir(airState.room, profile, p.y);
     return {outside(), ambientOxygen, airState.plumes.density(p)};
 }
@@ -158,7 +156,7 @@ Draft World::draft(const Openings &air) const {
 }
 static Vec indoorVelocity(Vec point, std::span<const double> bands, std::span<const Vent> vents);
 WindSample World::windAt(Vec point, const Draft &flow, const Obstacles *shelter) const {
-    if (!interior(point)) {
+    if (!indoors(point)) {
         Vec wind = windVelocity();
         double speed = length(wind);
         if (!speed || !shelter)
@@ -218,7 +216,7 @@ void World::tick(const Openings &air, double dt, AtmosphereWork *work) {
     Shelter site{*this, air, {}};
     tickShelters(std::span(&site, 1), dt, work);
 }
-void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *work) {
+void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *work, OutdoorSearch search) {
     std::vector<Region> regions;
     std::vector<Capture> buckets;
     struct Prepared {
@@ -261,7 +259,7 @@ void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *wor
         regions.push_back({w.airState, std::move(env), offset});
         buckets.push_back(rain(w.water, w.capacity, .125, w.raining ? .001 : 0, dt));
     }
-    advanceAtmospheres(regions, dt, {}, work);
+    advanceAtmospheres(regions, dt, {}, work, search);
     size_t index = 0;
     for (size_t i = 0; i < sites.size(); i++) {
         auto &world = sites[i].world;
@@ -303,12 +301,12 @@ unsigned Walker::target(const Frame &frame) const {
     auto id = hit.closestKnown ? hit.closestKnown->id : 0;
     return id >= Hearth::first && id < Hearth::first + 4 ? unsigned(hearth) : id;
 }
-void Walker::walk(const Frame &f, double ahead, double strafe, double dt) {
+void Walker::walk(const Frame &f, double ahead, double strafe, double dt, bool village) {
     double pace = dt * 3.2 / std::max(1., std::hypot(ahead, strafe));
     double dx = (ahead * std::sin(yaw) + strafe * std::cos(yaw)) * pace;
     double dz = (ahead * std::cos(yaw) - strafe * std::sin(yaw)) * pace;
     auto free = [&](double x, double z) {
-        if (x < -12 || x > 5.1 || z < -11 || z > 12)
+        if (!village && (x < -12 || x > 5.1 || z < -11 || z > 12))
             return false;
         for (auto &b : f.blockers)
             if (x > b.lo.x - .22 && x < b.hi.x + .22 && z > b.lo.z - .22 && z < b.hi.z + .22)

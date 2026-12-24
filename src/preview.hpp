@@ -12,6 +12,7 @@ struct WindTrail {
     float normal[3], height;
     float speed, phase, pad[2]{};
 };
+inline constexpr size_t maxClouds = 1024;
 struct Cloud {
     float centre[3], radius;
     float peak, phase, age, shade;

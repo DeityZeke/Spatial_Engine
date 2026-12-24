@@ -1,5 +1,7 @@
 # Reference games
 
+Both games offer the same [village experiment](clearing/README.md#walk-the-village) with twenty independent ranges and one shared outdoor smoke simulation.
+
 Both games consume one shared engine. They start with the [woodland clearing](clearing/README.md), a playable integration fixture with two geometry paths. Each game can grow independently. The games exercise the engine's public contracts and keep their own presentation and rules.
 
 | Consumer | Distinct question |

@@ -6,6 +6,19 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Walk the village
+
+![House 03, neighbouring cabins and the village profiler](village.png)
+
+Run [Microvoxel Village.cmd](../microvoxel/Village.cmd) or [Traditional 3D Village.cmd](../traditional_3d/Village.cmd). The four streets have five houses each. You start by **03**. Houses 03, 08, 13 and 18 have open doors, full fuel and 250 g of water heating on the middle plate. The other sixteen start cold. Every house advances while you walk.
+
+1. Press **M** to check house 03. **Tab** switches between the range and glass. Hold **X** in this view to advance the entire village at 10×. **M** returns to walking.
+2. Follow the street to the right until the house number changes to 04. Press **Home** to face this house from its approach. **O** opens its door. Enter with **W**. In **M**, use **2** to move the skillet to the hot plate, **W** to pour, **U** to load more fuel and **F** to light the fire.
+3. **V** opens the window. Try different draft settings in each house. The shortcuts operate the current plot. **E** needs a nearby target. **Q** opens construction. Use or return a carried log before leaving its plot. Weather and pause apply across the village.
+4. **F5** saves all twenty cabins and your position together. **F9** restores that village in either the walking or range view. Each game has its own slot alongside its separate range save. **F3** shows house, fire and cloud counts. **F4** exports recent frames with the profiler open. Open the regular clearing for the lab and ridge experiments.
+
+The [benchmark](../../tests/README.md#village-scale) distinguishes indoor state, shared smoke and presentation. Each house uses the selected geometry provider for simulation. Neighbours use compact box surfaces for display. Detailed lighting, sound, wet glass, picking and the hot pan follow the current plot. Distant props can lag until re-entry. All rooms exchange air with the same prescribed outdoor conditions. Outdoor humidity and temperature transport between homes remain future work.
+
 ## Local wind and sound
 
 The active camera is the listener. In either clearing, leave the fire off and open the door (**O**) and window (**V**). Walk across the draft between them, then into a corner. Watch **Local wind** in m/s and listen for the change. Turn around to swap the upwind side in stereo. **B** reverses the actual wind. **G** toggles prevailing wind. Heat can still move air when the weather is calm.
@@ -203,6 +216,8 @@ The shortcuts work remotely for experiments. E works through the empty space of 
 The HUD shows sash travel and measured clear area. The frame and grid rounding affect the area. Each signed reading in m³/s is the net flow at that opening. Positive means air enters the cabin. Negative means air leaves. **Air** counts all incoming air, including simultaneous inflow below and outflow above in a single opening. **Smoke** is a relative amount in the whole room.
 
 ## Oxygen and fire
+
+**Low O2** on the range reports the lower layer to three decimals. Fresh air is set to 20.900%. With both openings fully open and wind on, a full fire consumes about 0.001226 m³/s of equivalent oxygen. Dividing by about 4.34 m³/s of ventilation predicts a deficit of 0.028 percentage points. A steady reading near **20.872%** is expected. The two layers can differ slightly. See the [recovery check](../../tests/README.md#village-scale).
 
 Try this from a fresh launch. Enter the cabin, close the door and leave the flue open. Press **U** twice for the longer burn, then **F** and watch the top-right panel.
 

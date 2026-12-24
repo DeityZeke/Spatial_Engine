@@ -4,7 +4,7 @@ namespace spatial {
 double Plumes::density(Vec p) const {
     double value = 0;
     for (auto &cloud : clouds)
-        value += cloud.density(p, field, offset);
+        value += field ? cloud.density(p, *field, offset) : cloud.density(p);
     return value;
 }
 double Plumes::retained() const {
@@ -77,6 +77,10 @@ void Plumes::tick(std::span<const Emission> release, Vec wind, const Dispersion 
 }
 void Plumes::tickPlaced(std::span<const Emission> release, Vec wind, const Dispersion &model,
                         const ObstacleField &obstacles, double dt, const Rigid &emitter) {
+    tickShared(release, wind, model, std::make_shared<const ObstacleField>(obstacles), dt, emitter);
+}
+void Plumes::tickShared(std::span<const Emission> release, Vec wind, const Dispersion &model,
+                        std::shared_ptr<const ObstacleField> obstacles, double dt, const Rigid &emitter) {
     emitter.validate();
     if (length(emitter.y - Vec{0, 1, 0}) > 1e-12)
         throw std::invalid_argument("tilted plume source");
@@ -89,14 +93,14 @@ void Plumes::tickPlaced(std::span<const Emission> release, Vec wind, const Dispe
         if (!(e.rate >= 0 && e.width >= 0 && std::isfinite(e.rate + e.width + length(e.origin)) &&
               (e.rate == 0 || std::abs(length(e.normal) - 1) < 1e-9)))
             throw std::invalid_argument("invalid emission");
-    field = obstacles;
+    rebind(std::move(obstacles));
     offset = storageOrigin(emitter.origin);
     bool moved =
         previous && (length(emitter.origin - previous->origin) > 0 || length(emitter.x - previous->x) > 0);
     previous = emitter;
     for (auto &cloud : clouds) {
         cloud.age += dt;
-        drift(cloud, wind, dt, field, offset, model.lift);
+        drift(cloud, wind, dt, *field, offset, model.lift);
         cloud.radius = model.radius + model.growth * cloud.age;
         double amount = cloud.amount * std::exp(-dt * (model.decay + cloud.age * model.aging));
         dispersed += cloud.amount - amount;
@@ -142,10 +146,10 @@ void Plumes::tickPlaced(std::span<const Emission> release, Vec wind, const Dispe
         elapsed = std::fmod(std::max(0., elapsed - model.batch), model.batch);
 }
 
-void Plumes::writeStationary(records::Writer &w) const {
+void Plumes::writeStationary(records::Writer &w, Vec origin) const {
     records::valid(
-        offset == Vec{} &&
-        (!previous || (previous->origin == Vec{} && previous->x == Rigid{}.x && previous->y == Rigid{}.y)) &&
+        std::isfinite(length(origin)) && storageOrigin(origin) == origin &&
+        (!previous || (previous->origin == origin && previous->x == Rigid{}.x && previous->y == Rigid{}.y)) &&
         clouds.size() <= 8192 && pending.size() <= 8192);
     w.real(dispersed);
     w.real(elapsed);
@@ -170,11 +174,13 @@ void Plumes::writeStationary(records::Writer &w) const {
     }
 }
 Plumes Plumes::readStationary(records::Reader &r, unsigned ports, const Dispersion &model,
-                              ObstacleField obstacles) {
+                              ObstacleField obstacles, Vec origin) {
     using records::valid;
     Plumes result;
-    result.field = std::move(obstacles);
-    result.previous = Rigid{};
+    result.field = std::make_shared<const ObstacleField>(std::move(obstacles));
+    valid(std::isfinite(length(origin)));
+    result.previous = Rigid{origin};
+    result.offset = origin;
     result.dispersed = r.real();
     result.elapsed = r.real();
     result.sequence = r.get();

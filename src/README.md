@@ -183,6 +183,10 @@ Each layer stores an oxygen volume fraction. Multiply it by current layer volume
 
 The optional `collectFiltered` experiment bounds groups of six adjacent samples in each source frame. Candidate parcels still use individual density and visibility tests and compete in the original order. The [comparison](../tests/README.md#parcel-filter-comparison) retains all-pairs `collect` as the runtime default.
 
+[Village](../games/clearing/village.cpp) opts into `OutdoorSearch::indexed`. This indexes the shared placement field, validates common inlets even when every pool is empty, skips empty sources and uses the six-sample filter. Both paths give every plume pool a shared immutable field for the completed step. `AtmosphereWork` reports possible pairs and pairs remaining after broad-phase rejection. Counts accumulate across steps. The [integrated benchmark](../tests/README.md#village-scale) compares encoded outcomes with exhaustive collection.
+
+Stationary plume records use local coordinates. The caller supplies the same fixed translation on write and read. The default remains zero. A village save derives the translation from the lot number and rebuilds a common field before exposing restored density queries. Moving emitters still require a different record.
+
 ## Environmental module
 
 The [build](../CMakeLists.txt) exposes `spatial_environment`, an optional C++20 library linking only `spatial`. The [standalone chamber](../tests/environment.cpp) is a complete example. Build just the engine and its tests with a C++20 compiler and CMake.

@@ -1,5 +1,7 @@
 # Experimental results
 
+The [headless village sweep](2026-12-23-village.csv) compares exhaustive and indexed smoke queries in 1–1,000 houses. [Grid](2026-12-23-village-grid.csv) and [mesh](2026-12-23-village-mesh.csv) capture a 20-house street walk at 1080p. See [workloads, counters and limitations](../../tests/README.md#village-scale) and the [benchmark source](../village.cpp). The final eight live columns describe resident and potentially visible houses, burning houses, focused house number, live and submitted puffs, possible and filtered inlet pairs.
+
 The [grid](2026-12-23-moisture-grid.csv) and [mesh](2026-12-23-moisture-mesh.csv) traces cover [ventilating a wet cabin](../../tests/README.md#window-condensation). The final six columns record current room vapour, fractional relative humidity, glass temperature, film mass and signed net external moisture mass and energy (positive outward). The older `vapour_kg` and `vapour_J` fields still count cumulative pan emissions. Only the new `room_vapour_kg` field is airborne inventory.
 
 The [grid](2026-12-23-water-grid.csv) and [mesh](2026-12-23-water-mesh.csv) traces cover [residual boiling and a cold pour](../../tests/README.md#open-water). The last seven columns are liquid mass, liquid temperature (zero placeholder when empty), cumulative vapour mass and energy, last-step boiling and total vapour rates, and iron interface resistance. Boiling contributes to total vapour. Rates describe the most recent simulation step, including while paused.

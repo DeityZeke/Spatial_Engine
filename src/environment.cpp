@@ -309,7 +309,7 @@ void advanceAtmospheres(std::span<const Region> sites, double dt) {
     advanceAtmospheres(sites, dt, {});
 }
 void advanceAtmospheres(std::span<const Region> sites, double dt, std::span<const AirLink> links,
-                        AtmosphereWork *totals) {
+                        AtmosphereWork *totals, OutdoorSearch search) {
     require(positive(dt));
     using Clock = std::chrono::steady_clock;
     auto last = totals ? Clock::now() : Clock::time_point{};
@@ -323,7 +323,11 @@ void advanceAtmospheres(std::span<const Region> sites, double dt, std::span<cons
     auto work = totals ? *totals : AtmosphereWork{};
     std::vector<Atmosphere> next;
     std::vector<Inlet> samples;
-    auto field = sharedField(sites);
+    auto obstacles = sharedField(sites);
+    bool indexed = search == OutdoorSearch::indexed;
+    if (indexed)
+        obstacles.indexPlacements();
+    auto field = std::make_shared<const ObstacleField>(std::move(obstacles));
     next.reserve(sites.size());
     mark(work.setupMs);
     auto flows = networkAirflow(sites, links).rooms;
@@ -347,10 +351,25 @@ void advanceAtmospheres(std::span<const Region> sites, double dt, std::span<cons
     // emitted this step cannot be inhaled or re-exported in that same step.
     mark(work.roomsMs);
     work.samples += samples.size();
+    // Samples are shared by every pool. Preserve validation for an all-empty
+    // step without rescanning the full inlet list for each idle emitter.
+    if (indexed)
+        validateCollection(std::span<Puff>{}, samples, dt, {});
     for (size_t i = 0; i < sites.size(); ++i) {
         auto &plumes = next[i].plumes;
+        if (indexed && plumes.clouds.empty())
+            continue;
         work.clouds += plumes.clouds.size();
-        collect(std::span(plumes.clouds), samples, dt, plumes.storageOrigin(sites[i].pose().origin), field);
+        auto origin = plumes.storageOrigin(sites[i].pose().origin);
+        auto pairs = plumes.clouds.size() * samples.size();
+        work.pairs += pairs;
+        if (indexed) {
+            auto counts = collectFiltered(std::span(plumes.clouds), samples, dt, origin, *field);
+            work.candidates += counts.candidates;
+        } else {
+            collect(std::span(plumes.clouds), samples, dt, origin, *field);
+            work.candidates += pairs;
+        }
     }
     for (auto &s : samples) {
         auto &w = next.at(s.destination / 2);
@@ -362,7 +381,7 @@ void advanceAtmospheres(std::span<const Region> sites, double dt, std::span<cons
     mark(work.collectMs);
     for (size_t i = 0; i < sites.size(); i++) {
         auto &env = sites[i].inputs;
-        next[i].plumes.tickPlaced(flows[i].release, env.drift, env.aerosol, field, dt, sites[i].pose());
+        next[i].plumes.tickShared(flows[i].release, env.drift, env.aerosol, field, dt, sites[i].pose());
     }
     // Only no-throw moves after every required update has succeeded.
     static_assert(std::is_nothrow_move_assignable_v<Atmosphere>);

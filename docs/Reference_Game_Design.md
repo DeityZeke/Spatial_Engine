@@ -130,6 +130,8 @@ Established player modifications, unique items, stored resources, pending delive
 
 ## 8. Reference prototype milestones
 
+The [village](../games/clearing/README.md#walk-the-village) now exercises twenty cabins in both games. Leave a pan heating, alter ventilation in a second house and return to compare their histories. Plot selection provides local controls. All twenty advance in a shared step regardless of player position, with independent indoor inventories and shared outdoor smoke. This bounded trial precedes runoff into movable containers. It has no resident AI, economy or streaming.
+
 1. **Cabin test:** build/edit a room, toggle atmosphere/thermal/aerosol modules, open vents and compare observable effects.
 2. **Water test:** fill arbitrary reservoirs from rain, connect primed pipes, transfer and spill water; validate reserve policy.
 3. **Industry test:** automate basic production with buffers and power, then block output and verify persistence.

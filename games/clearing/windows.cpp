@@ -7,6 +7,7 @@
 #include "heat_array.hpp"
 #include "preview.hpp"
 #include "profiler.hpp"
+#include "village.hpp"
 #include "windows_audio.hpp"
 #include <chrono>
 #include <bit>
@@ -65,7 +66,7 @@ struct Game {
         if (stove)
             proposal.stove = std::move(stove);
         if (!frame.fixedItems || dirty)
-            frame = build(style, proposal);
+            frame = build(style, proposal, layout());
         else
             refreshConstruction(frame, style, proposal);
         world.workshop = std::move(proposal.workshop);
@@ -268,7 +269,20 @@ struct Game {
             if (world.legacyOxygen)
                 dir /= "LegacyOxygen";
             auto file = dir / (style == Style::grid ? "microvoxel.spmt" : "traditional_3d.spmt");
-            if (tending) {
+            if (village) {
+                file.replace_extension(".village");
+                if (load) {
+                    village = Village::decode(save::read(file), style, player);
+                    lifting = -1;
+                    inspectingGlass = sliding = building = false;
+                    dirty = true;
+                    notice = "Village restored";
+                } else {
+                    std::filesystem::create_directories(dir);
+                    save::publish(file, village.encode(player));
+                    notice = "Village saved";
+                }
+            } else if (tending) {
                 file = dir / (style == Style::grid ? "microvoxel.hearth" : "traditional_3d.hearth");
                 if (load) {
                     auto bytes = save::read(file);
@@ -323,7 +337,16 @@ struct Game {
         }
         until = GetTickCount64() + 3000;
     }
-    World world;
+    Village village;
+    World &world = village.current;
+    Layout layout() const { return village ? Layout::village : Layout::clearing; }
+    double smoke(Vec p) const { return village ? village.smoke(p) : world.concentration(p); }
+    void weather(Action action) {
+        if (village)
+            village.apply(action);
+        else
+            world.apply(action);
+    }
     Walker player;
     Breathing breathing;
     Frame frame;
@@ -354,6 +377,8 @@ struct Game {
     bool trails = true;
     POINT last{};
     int waterLevel = -1;
+    size_t distantItems{};
+    bool changedPlot{};
     using Place = Timber::Place;
     bool carrying() const { return world.wood.find(Place::hand) >= 0; }
     unsigned target() {
@@ -465,7 +490,7 @@ struct Game {
                         return;
                     }
                     if (k == 'N') {
-                        world.apply(Action::daylight);
+                        weather(Action::daylight);
                         return;
                     }
                     if (k == 'W') {
@@ -579,6 +604,8 @@ struct Game {
                 capture = true;
             return;
         }
+        if (village && (k == 'J' || k == 'K'))
+            return;
         if (k == 'J' && !ridge) {
             until = 0;
             if (lab) {
@@ -801,16 +828,16 @@ struct Game {
             dirty = true;
             break;
         case 'R':
-            world.apply(Action::rain);
+            weather(Action::rain);
             break;
         case 'G':
-            world.apply(Action::wind);
+            weather(Action::wind);
             break;
         case 'B':
-            world.apply(Action::reverse);
+            weather(Action::reverse);
             break;
         case 'N':
-            world.apply(Action::daylight);
+            weather(Action::daylight);
             break;
         case 'H':
             show = !show;
@@ -890,13 +917,18 @@ struct Game {
             return;
         }
         int level = int(world.water * 4000);
-        if (dirty || level != waterLevel) {
-            frame = build(style, world);
+        if (dirty || level != waterLevel || changedPlot) {
+            if (dirty || level != waterLevel)
+                frame = build(style, world, layout());
             Scene fixed;
             fixed.items.assign(frame.geometry.items.begin(), frame.geometry.items.begin() + frame.fixedItems);
+            if (village)
+                village.appendNeighbours(fixed);
+            distantItems = fixed.items.size() - frame.fixedItems;
             profile.pending.upload += renderer.upload(fixed);
             instances(renderer, true);
             dirty = false;
+            changedPlot = false;
             waterLevel = level;
         } else if (stagedUpload)
             instances(renderer, false);
@@ -927,7 +959,21 @@ struct Game {
             player.yaw += (keys[VK_RIGHT] - keys[VK_LEFT]) * World::step * 1.6;
             player.pitch =
                 std::clamp(player.pitch + (keys[VK_UP] - keys[VK_DOWN]) * World::step * 1.2, -1.48, 1.48);
-            player.walk(frame, keys['W'] - keys['S'], keys['D'] - keys['A'], World::step * breathing.pace());
+            player.walk(frame, keys['W'] - keys['S'], keys['D'] - keys['A'], World::step * breathing.pace(), bool(village));
+            if (village) {
+                if (carrying() && (std::abs(player.eye.x) >= 7 || player.eye.z < -8.5 || player.eye.z >= 7.5)) {
+                    notice = "Use or return the log before leaving this plot";
+                    until = GetTickCount64() + 1500;
+                }
+                if (village.cross(player, frame)) {
+                    frame = build(style, world, layout());
+                    changedPlot = true;
+                    dirty = false;
+                    waterLevel = int(world.water * 4000);
+                    building = false;
+                    until = 0;
+                }
+            }
         }
         if (!paused) {
             int logs = world.wood.number(Place::fire);
@@ -935,7 +981,15 @@ struct Game {
             bool burning = world.burning;
             double beforeFuel = world.fuelJ(), beforeVent = world.airState.ventilated;
             double wallJ = world.stove->wallWatts(world.airState.room.wall) * World::step;
-            world.tick(frame.air, World::step, profile.active ? &profile.pending.air : nullptr);
+            auto work = profile.active ? &profile.pending.air : nullptr;
+            if (village) {
+                village.lots[village.focus].air = frame.air;
+                if (village.tick(work)) {
+                    dirty = true;
+                    frame.air = village.lots[village.focus].air;
+                }
+            } else
+                world.tick(frame.air, World::step, work);
             dirty |= starters != (world.starterJ > 0);
             if (!dirty && logs != world.wood.number(Place::fire)) {
                 refreshConstruction(frame, style, world);
@@ -953,7 +1007,7 @@ struct Game {
             profile.pending.conduction += world.contact.conducted;
             profile.pending.radiated += world.contact.radiated;
             auto mouth = player.breathPoint();
-            breathing.tick(world.concentration(mouth), world.oxygenAt(mouth), World::step);
+            breathing.tick(smoke(mouth), world.oxygenAt(mouth), World::step);
         }
     }
 };
@@ -1265,7 +1319,7 @@ struct Display {
                           g.paused ? "Paused" : !w.burning ? "Out" : draft.fire.intensity ? "Lit" : "Damped", 100 * draft.fire.intensity,
                           1000 * w.fuelJ() / w.yieldJPerKg, w.damper ? "open" : "closed");
             caption(14, 14, line, gold);
-            std::snprintf(line, sizeof(line), "Inlet %.1f cm2     Draft %+.1f L/s     Room O2 %.2f%%",
+            std::snprintf(line, sizeof(line), "Inlet %.1f cm2     Draft %+.1f L/s     Low O2 %.3f%%",
                           g.frame.air.fireboxArea * 1e4, -1000 * draft.shaft, w.airState.room.low.oxygenFraction * 100);
             caption(14, 46, line, mint);
             std::snprintf(line, sizeof(line), "Iron   %.0f   /   %.0f   /   %.0f C      Pan %.1f C",
@@ -1290,6 +1344,11 @@ struct Display {
                           1000*w.moisture.filmKg, 25*w.windowSteps);
             caption(608, 110, line, mint);
             caption(14, 110, stove.idealContact ? "I   Contact   /   Ideal" : "I   Contact   /   Resistive", white);
+            if (g.village) {
+                std::snprintf(line, sizeof(line), "House %02u   /   %u village fires", g.village.focus + 1,
+                              g.village.fires());
+                caption(14, 142, line, gold);
+            }
             caption(14, 506, g.inspectingGlass
                 ? "Tab Range   Click to open or close   [ ] Slide window   N Day/night   W Pour 250 g   F Fire   U Fuel"
                 : "Tab Glass   W Pour 250 g   Click plate or 1 2 3   Drag slider or [ ]   N Day/night   F Fire   U Fuel   C Flue", gold);
@@ -1486,7 +1545,7 @@ struct Display {
         auto &s = p.last();
         constexpr auto cyan = RGB(115, 236, 211), white = RGB(240, 243, 239), grey = RGB(185, 209, 222);
         constexpr double mib = 1024 * 1024;
-        int y = s.mode == "hearth" ? 110 : 146;
+        int y = s.resident ? (p.right ? 206 : 174) : s.mode == "hearth" ? 110 : 146;
         auto row = [&](COLORREF color, const char *fmt, auto... args) {
             char line[136];
             std::snprintf(line, sizeof(line), fmt, args...);
@@ -1495,10 +1554,18 @@ struct Display {
         };
         row(cyan, "LIVE   /   %.1f fps       %.2f ms", p.fps, p.fps > 0 ? 1000 / p.fps : 0.);
         row(white, "Frame p95 / 99 / max    %.1f   %.1f   %.1f", p.p95, p.p99, p.worst);
-        row(white, "Updates   %.1f / %u Hz     Steps   %u", p.hz, s.targetHz, s.steps);
+        if (s.resident)
+            row(white, "Updates   %.1f / %u Hz    Debt %.1f ms", p.hz, s.targetHz, s.backlog);
+        else
+            row(white, "Updates   %.1f / %u Hz     Steps   %u", p.hz, s.targetHz, s.steps);
         row(grey, "Sim  %.2f ms     Draw + wait  %.2f ms", p.meanTick, p.meanDraw);
-        row(grey, "Debt  %.1f ms     Carry  %.1f ms", s.backlog, s.remainder);
-        if (s.mode == "clearing" || s.mode == "ridge")
+        if (!s.resident)
+            row(grey, "Debt  %.1f ms     Carry  %.1f ms", s.backlog, s.remainder);
+        if (s.resident) {
+            row(cyan, "Houses  %u   In view ~%u   Fires %u", s.resident, s.inView, s.fires);
+            row(grey, "Clouds   %zu drawn    %zu live", s.drawnPuffs, s.puffs);
+        }
+        if (s.mode == "clearing" || s.mode == "ridge" || s.resident)
             row(grey, "Flow  %.1f us    Smoke  %.1f us", s.air.airflowMs * 1000,
                 (s.air.collectMs + s.air.driftMs) * 1000);
         if (p.lastBytes < 1024)
@@ -1506,8 +1573,12 @@ struct Display {
         else
             row(white, "Last publish   %.2f ms    %.1f KiB", p.lastPublication, p.lastBytes / 1024.);
         row(grey, "Items   %zu     Pick queries   %u", s.geometry, s.queries);
-        row(white, "RAM   %.1f MiB     Private   %.1f MiB", s.working / mib, s.committed / mib);
-        row(white, "Tracked   %.2f MiB    Vulkan   %.1f MiB", s.tracked / mib, s.gpu / mib);
+        if (s.resident)
+            row(white, "Private   %.1f MiB    Vulkan   %.1f MiB", s.committed / mib, s.gpu / mib);
+        else {
+            row(white, "RAM   %.1f MiB     Private   %.1f MiB", s.working / mib, s.committed / mib);
+            row(white, "Tracked   %.2f MiB    Vulkan   %.1f MiB", s.tracked / mib, s.gpu / mib);
+        }
         row(cyan, "%s",
             GetTickCount64() < p.feedback ? (p.saved ? "CSV exported beside executable" : "CSV export failed")
                                           : "F2   Side       F3   Close       F4   CSV");
@@ -1566,11 +1637,23 @@ struct Display {
                                float(g.breathing.shortage.strain)};
         auto &clouds = g.clouds;
         clouds.clear();
+        // Same projection as woodland.comp. Keep spheres touching any edge.
+        Vec right{std::cos(g.camera().yaw), 0, -std::sin(g.camera().yaw)};
+        Vec up = cross(f, right);
+        auto visible = [&](Vec p, double radius) {
+            Vec q = p - e;
+            double depth = dot(q, f);
+            return depth >= -radius &&
+                   std::abs(dot(q, right)) <= depth * (512. / 475) + radius * 1.48 &&
+                   std::abs(dot(q, up)) <= depth * (288. / 475) + radius * 1.18;
+        };
         clouds.reserve(w.airState.plumes.clouds.size());
         auto addClouds = [&](const Plumes &pool) {
             for (const auto &p : pool.clouds) {
                 auto pos = p.centre + pool.storageOrigin();
-                if (dot(pos - e, f) < -p.radius)
+                if (g.village)
+                    pos = pos - g.village.lots[g.village.focus].origin;
+                if (g.village ? !visible(pos, p.radius) : dot(pos - e, f) < -p.radius)
                     continue;
                 clouds.push_back({{float(pos.x), float(pos.y), float(pos.z)},
                                   float(p.radius),
@@ -1581,6 +1664,32 @@ struct Display {
             }
         };
         addClouds(w.airState.plumes);
+        if (g.village) {
+            for (unsigned i = 0; i < g.village.lots.size(); ++i)
+                if (i != g.village.focus)
+                    addClouds(g.village.house(i).airState.plumes);
+            if (clouds.size() > preview::maxClouds) {
+                auto distance = [e](const preview::Cloud &c) {
+                    Vec d = Vec{c.centre[0], c.centre[1], c.centre[2]} - e;
+                    return dot(d, d);
+                };
+                std::nth_element(clouds.begin(), clouds.begin() + preview::maxClouds, clouds.end(),
+                                 [&](auto &a, auto &b) { return distance(a) < distance(b); });
+                clouds.resize(preview::maxClouds);
+            }
+            if (g.profile.active) {
+                auto &s = g.profile.pending;
+                s.resident = unsigned(g.village.lots.size());
+                s.focus = g.village.focus + 1;
+                s.fires = g.village.fires();
+                s.drawnPuffs = clouds.size();
+                for (unsigned i = 0; i < s.resident; ++i) {
+                    s.puffs += g.village.house(i).airState.plumes.clouds.size();
+                    auto p = g.village.lots[i].origin - g.village.lots[g.village.focus].origin;
+                    s.inView += visible(p + Vec{0, 3.6, 2.5}, 6.);
+                }
+            }
+        }
         Rigid hill{};
         if (g.ridge) {
             auto &up = g.ridge->uphill;
@@ -1732,9 +1841,13 @@ struct Display {
                           : w.sash == Sash::topOpen ? "high "
                                                     : "low ",
                           w.windowSteps * 25, g.frame.air.side.area(), rates.exchange, e.y, w.degreesAt(e),
-                          100 * w.transmission(e));
+                          100 * (g.village ? std::exp(-World::extinction * g.smoke(e)) : w.transmission(e)));
             caption(14, 110, line, bright);
-            if (w.airState.returned > 0) {
+            if (g.village) {
+                std::snprintf(line, sizeof(line), "Village   House %02u / 20    Fires %u    F5 Save all    F9 Load",
+                              g.village.focus + 1, g.village.fires());
+                caption(14, 142, line, RGB(255, 217, 136));
+            } else if (w.airState.returned > 0) {
                 std::snprintf(line, sizeof(line), "Smoke back in %.4f", w.airState.returned);
                 caption(14, 142, line, mint);
             }
@@ -1742,7 +1855,7 @@ struct Display {
             const Vec mouth = g.player.breathPoint();
             const double oxygen = w.oxygenAt(mouth);
             const bool low = oxygen < Breathing::lowOxygen;
-            const bool clean = w.concentration(mouth) < .011;
+            const bool clean = g.smoke(mouth) < .011;
             const char *state = breath.cough > 0                  ? "Coughing"
                                 : low                             ? "Low oxygen"
                                 : clean && breath.effort() > .005 ? "Recovering"
@@ -1770,13 +1883,15 @@ struct Display {
                 std::snprintf(line, sizeof(line), "Room RH %.1f%%   Film %.2f g", 100*w.humidity(), 1000*w.moisture.filmKg);
                 caption(706, 174, line, bright, 304);
             }
-            caption(766, 470, "F7  Sound    F8  Wind audio", mint, 244);
+            if (!g.village || !g.profile.active || !g.profile.right)
+                caption(766, 470, "F7  Sound    F8  Wind audio", mint, 244);
             caption(
                 14, 504,
                 "WASD Move  Drag/arrows Look  Z Crouch  O Door  V Window  T High/low  Y Canopy  "
                 "F Fire  C Flue  L Lantern  H Hide",
                 bright);
             caption(14, 536,
+                    g.village ? "[] Window  X Boards  R Rain  G Wind  B Reverse  I Trails  N Night  P Pause  Q Build  M Range  F3 Stats" :
                     "[] Window  X Boards  R Rain  G Wind  B Reverse  I Trails  N Night  P Pause  "
                     "Q Build  M Hearth  J Lab  K Ridge  F3 Stats",
                     mint);
@@ -1823,7 +1938,8 @@ struct Display {
         if (g.show && w.legacyOxygen)
             caption(14, 395, "Regression   /   accelerated oxygen", RGB(255, 203, 118));
         if (!g.lab && !g.ridge && g.show && g.until > GetTickCount64())
-            caption(14, 435, g.notice, RGB(255, 220, 164));
+            caption(g.village && g.profile.active && !g.profile.right ? 380 : 14, 435,
+                    g.notice, RGB(255, 220, 164));
         diagnostics(g.profile);
         RestoreDC(dc, saved);
         g.completedFrame = dc;
@@ -2656,6 +2772,10 @@ int play(Style style, int argc, char **argv) {
             return 0;
         }
         Game g{style};
+        if (argc == 2 && std::string(argv[1]) == "--village") {
+            g.village = Village(style, Village::playable, Village::Start::mixed, 1, true);
+            g.player = Walker{{-5.8, 1.57, -6.6}, 1.04, .025};
+        }
         if (argc >= 2 && std::string(argv[argc - 1]) == "--legacy-oxygen") {
             g.world.legacyOxygen = true;
             --argc;
@@ -2730,6 +2850,7 @@ int play(Style style, int argc, char **argv) {
             sample.mode = g.array     ? "array"
                           : g.lab     ? "lab"
                           : g.ridge   ? "ridge"
+                          : g.village ? "village"
                           : g.tending ? (g.world.range() ? "range" : g.world.stove->forge() ? "forge" : "hearth")
                                       : "clearing";
             sample.targetHz = g.lab && !g.array ? 20 : 60;
@@ -2837,6 +2958,8 @@ int play(Style style, int argc, char **argv) {
                         sample.tracked += s.items.capacity() * sizeof(Item);
                     };
                     scene(f.geometry);
+                    if (g.village)
+                        sample.geometry += g.distantItems;
                     if (g.ridge) {
                         scene(g.ridge->terrace);
                         scene(g.ridge->boards);

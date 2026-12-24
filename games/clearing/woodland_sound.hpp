@@ -71,7 +71,7 @@ class WaterSound : public SoundSource {
     Noise events{56378}, fizz{67432}, spray{88451};
     Band rush, air;
     Swell swirl, shimmer;
-    float envelope{};
+    float envelope{}, sustained{};
     float phase{}, pitch{}, amplitude{};
     float cluster{}, burst{}, fall{}, grain{}, previous{};
 
@@ -79,11 +79,15 @@ class WaterSound : public SoundSource {
         // Fast onset, softer release. Two independently moving bands of spray
         // carry most of the sound. Keep occasional fine impacts underneath.
         envelope = follow(envelope, intensity, intensity > envelope ? .0016f : .0014f);
+        // Emphasize the first rush of spray as water hits iron. Let sustained
+        // hiss and the individual impacts settle back to their usual levels.
+        sustained = follow(sustained, intensity, .00014f);
         if (!envelope && !burst)
             return 0;
         float soft = rush.filter(spray.bipolar(), .075f, .24f);
         float bright = air.filter(spray.bipolar(), .23f, .5f);
-        float wash = envelope * (soft * (.16f + .18f * swirl.tick(spray, 5100)) +
+        float accent = 1.f + .33f * std::max(0.f, envelope - sustained);
+        float wash = accent * envelope * (soft * (.16f + .18f * swirl.tick(spray, 5100)) +
                                  bright * (.035f + .06f * shimmer.tick(spray, 1400)));
         if (intensity > 0 && fizz.next() * sampleRate < 18 * intensity)
             cluster = .5f + .5f * fizz.next();

@@ -35,7 +35,6 @@ struct Node {
 static_assert(sizeof(Node) == 80 && sizeof(Camera) == 128 && sizeof(Cloud) == 32 && sizeof(WindTrail) == 48);
 constexpr size_t maxTrails = 16, trailBytes = maxTrails * sizeof(WindTrail);
 using Basis = std::array<float, 4>;
-constexpr size_t maxClouds = 1024;
 constexpr size_t maxNodes = 65536;
 struct Primitive {
     Box bounds;

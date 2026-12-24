@@ -110,8 +110,9 @@ struct World {
     double fuelJ() const { return starterJ + wood.loadedJ(); }
     unsigned rack = charges - 1;
     bool refuel();
-    save::Bytes saveCabin() const;
-    static World loadCabin(std::span<const std::uint8_t>, Vec eye, Style);
+    save::Bytes saveCabin(Vec origin = {}) const;
+    static World loadCabin(std::span<const std::uint8_t>, Vec eye, Style,
+                           std::optional<Vec> lot = {});
     static constexpr Profile profile{.075, 24., .12};
     static constexpr Combustion hearthModel{.145, .18, fullWatts, .065, fuelOxygenRate};
     Combustion combustion() const {
@@ -128,6 +129,7 @@ struct World {
         return {speed, 0, speed};
     }
     Environment settings(const Openings &, double seconds = step, Burn *prepared = nullptr) const;
+    static bool indoors(Vec);
     AirSample sample(Vec) const;
     double degreesAt(Vec eye) const;
     double oxygenAt(Vec position) const;
@@ -148,7 +150,8 @@ struct Shelter {
     const Openings &air;
     Vec translation;
 };
-void tickShelters(std::span<const Shelter>, double dt = World::step, AtmosphereWork *work = nullptr);
+void tickShelters(std::span<const Shelter>, double dt = World::step, AtmosphereWork *work = nullptr,
+                  OutdoorSearch = OutdoorSearch::exhaustive);
 struct Walker {
     Vec eye{2, 1.57, -7.4};
     double yaw = -.26, pitch = -.023;
@@ -156,10 +159,10 @@ struct Walker {
     Vec breathPoint() const { return eye - Vec{0, .07, 0}; }
     unsigned target(const Frame &) const;
     bool inDoorway() const { return std::abs(eye.z) < .45 && std::abs(eye.x) < 1; }
-    void walk(const Frame &, double ahead, double strafe, double dt);
+    void walk(const Frame &, double ahead, double strafe, double dt, bool village = false);
     bool inside() const { return eye.z > 0 && eye.z < 5 && std::abs(eye.x) < 3; }
 };
-enum class Layout { clearing, valley, screen, gap, bare };
+enum class Layout { clearing, valley, screen, gap, bare, village };
 Frame build(Style, const World &, Layout = Layout::clearing, const Scene *customScreen = nullptr);
 void refreshConstruction(Frame &, Style, const World &);
 Scene makeScreen(Style, int missing, bool painted);

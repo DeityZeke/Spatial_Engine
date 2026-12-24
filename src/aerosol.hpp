@@ -35,16 +35,24 @@ struct Plumes {
               Vec translation = {});
     void tickPlaced(std::span<const Emission>, Vec wind, const Dispersion &, const ObstacleField &, double dt,
                     const Rigid &emitter);
+    void tickShared(std::span<const Emission>, Vec wind, const Dispersion &,
+                    std::shared_ptr<const ObstacleField>, double dt, const Rigid &emitter);
     // Outdoor positions are relative to a stationary, world-aligned origin.
     Vec storageOrigin(Vec initial = {}) const { return previous ? offset : initial; }
     double density(spatial::Vec p) const;
     double retained() const;
-    // Stationary sources at the world origin. Rebind derived geometry on load.
-    void writeStationary(records::Writer &) const;
-    static Plumes readStationary(records::Reader &, unsigned ports, const Dispersion &, ObstacleField);
+    // Store local coordinates. The enclosing record owns the stationary pose.
+    void writeStationary(records::Writer &, Vec origin = {}) const;
+    static Plumes readStationary(records::Reader &, unsigned ports, const Dispersion &, ObstacleField,
+                                 Vec origin = {});
+    void rebind(std::shared_ptr<const ObstacleField> obstacles) {
+        if (!obstacles)
+            throw std::invalid_argument("missing plume obstacles");
+        field = std::move(obstacles);
+    }
 
   private:
-    ObstacleField field;
+    std::shared_ptr<const ObstacleField> field;
     Vec offset{};
     std::optional<Rigid> previous;
     struct Pending {
