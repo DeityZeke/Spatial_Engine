@@ -394,6 +394,7 @@ struct Game {
                          : player;
     }
     HDC completedFrame{};
+    bool direct{};
     bool dirty = true, show = true, dragging = false, paused = false, capture = false;
     bool keys[256]{};
     std::vector<preview::Cloud> clouds;
@@ -1099,6 +1100,10 @@ LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
         InvalidateRect(win, nullptr, FALSE);
         return 0;
     case WM_PAINT: {
+        if (game->direct) {
+            ValidateRect(win,nullptr);
+            return 0;
+        }
         PAINTSTRUCT paint{};
         auto screen = BeginPaint(win, &paint);
         RECT rect{};
@@ -1188,9 +1193,28 @@ struct Display {
     HDC dc = CreateCompatibleDC(nullptr);
     HBITMAP image{};
     void *data{};
+    double copyMs{}, paintMs{};
+    void beginHud(std::span<const uint32_t> pixels) {
+        auto start = Profiler::Clock::now();
+        GdiFlush();
+        if (!pixels.empty())
+            std::memcpy(data,pixels.data(),pixels.size_bytes());
+        copyMs = Profiler::elapsed(start);
+    }
+    void finishFrame(Game &g, Vulkan &renderer) {
+        auto start = Profiler::Clock::now();
+        if (renderer.direct()) {
+            GdiFlush();
+            renderer.present({static_cast<uint32_t *>(data),width*height},g.capture);
+        } else {
+            g.completedFrame = dc;
+            RedrawWindow(win, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
+        }
+        paintMs = Profiler::elapsed(start);
+    }
     HFONT font = CreateFontA(-16, 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY,
                              0, "Segoe UI");
-    Display(Game &g, bool hidden) {
+    Display(Game &g) {
         WNDCLASSA wc{};
         wc.lpfnWndProc = process;
         wc.lpszClassName = "SpatialClearing";
@@ -1220,8 +1244,7 @@ struct Display {
         SelectObject(dc, image);
         SelectObject(dc, font);
         SetBkMode(dc, TRANSPARENT);
-        if (!hidden)
-            ShowWindow(win, SW_SHOW);
+        std::memset(data,0,width*height*4);
     }
     ~Display() {
         DestroyWindow(win);
@@ -1267,7 +1290,7 @@ struct Display {
                                   float(id == l.selected)});
         }
         auto pixels = renderer.draw(camera, {}, {}, pose.x, placements);
-        std::memcpy(data, pixels.data(), pixels.size_bytes());
+        beginHud(pixels);
         if (!g.show)
             return;
         constexpr auto white = RGB(229, 243, 255), mint = RGB(107, 233, 213), grey = RGB(165, 190, 215),
@@ -1352,7 +1375,7 @@ struct Display {
         camera.highlight = 5;
         camera.eye[0] = float(a.width);
         auto pixels = renderer.draw(camera, {}, {});
-        std::memcpy(data, pixels.data(), pixels.size_bytes());
+        beginHud(pixels);
         constexpr auto white = RGB(229, 243, 255), mint = RGB(107, 233, 213), grey = RGB(165, 190, 215),
                        gold = RGB(255, 194, 110);
         auto label = [&](int x, int y, COLORREF color, const char *format, auto... args) {
@@ -1694,7 +1717,7 @@ struct Display {
             row(white, "Updates   %.1f / %u Hz    Debt %.1f ms", p.hz, s.targetHz, s.backlog);
         else
             row(white, "Updates   %.1f / %u Hz     Steps   %u", p.hz, s.targetHz, s.steps);
-        row(grey, "Sim  %.2f ms     Draw + wait  %.2f ms", p.meanTick, p.meanDraw);
+        row(grey, "Sim %.2f  GPU %.2f  Wait %.2f ms", p.meanTick, s.render.computeMs, s.render.waitMs);
         if (!s.resident)
             row(grey, "Debt  %.1f ms     Carry  %.1f ms", s.backlog, s.remainder);
         if (s.resident) {
@@ -1737,8 +1760,7 @@ struct Display {
                 drawHeat(g, renderer);
             diagnostics(g.profile);
             RestoreDC(dc, saved);
-            g.completedFrame = dc;
-            RedrawWindow(win, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
+            finishFrame(g,renderer);
             return;
         }
         auto &w = g.ridge ? g.ridge->valley : g.world;
@@ -1892,8 +1914,7 @@ struct Display {
             camera.highlight = !g.tending && g.carrying() ? 7 : w.range() ? 8 : 6;
         }
         auto pixels = renderer.draw(camera, clouds, std::span(streams).first(streamCount), hill.x);
-        GdiFlush();
-        std::memcpy(data, pixels.data(), pixels.size_bytes());
+        beginHud(pixels);
         if (g.show && g.ridge) {
             auto &r = *g.ridge;
             constexpr auto bright = RGB(247, 245, 226), mint = RGB(153, 234, 203);
@@ -2079,8 +2100,7 @@ struct Display {
                     g.notice, RGB(255, 220, 164));
         diagnostics(g.profile);
         RestoreDC(dc, saved);
-        g.completedFrame = dc;
-        RedrawWindow(win, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
+        finishFrame(g,renderer);
     }
     void save(const std::filesystem::path &name) {
         GdiFlush();
@@ -2095,6 +2115,79 @@ struct Display {
         }
     }
 };
+
+// Paired replay. Finish each frame for attribution, without the live pacing sleep.
+// Capture checks are separate from the measured population.
+void benchmarkRenderer(Game &g, Display &display, Vulkan &renderer, const std::filesystem::path &dir) {
+    auto id = std::string(g.style == Style::grid ? "grid-" : "mesh-") + (g.direct ? "gpu" : "cpu");
+    std::ofstream out(dir/("renderer-"+id+".csv"));
+    out.exceptions(std::ios::failbit|std::ios::badbit);
+    out << "scene,frame,total_ms,simulation_ms,publication_ms,draw_ms,gpu_compute_ms,gpu_tail_ms,"
+           "wait_ms,acquire_ms,submit_ms,present_ms,cpu_copy_ms,finish_ms,hud_pack_ms,geometry_upload_B,"
+           "optics_B,overlay_B,readback_B,nodes_B,node_span_B,allocation_B,device_local_B,images\n";
+    g.muted = true;
+    for (int phase=0; phase<3; ++phase) {
+        const char *name = phase == 0 ? "street" : phase == 1 ? "range" : "tank";
+        if (phase == 1)
+            g.key('M');
+        if (phase == 2) {
+            g.key('T');
+            g.key('5');
+            for (int i=0; i<4; ++i)
+                g.key(VK_OEM_6);
+        }
+        for (int i=-20; i<=120; ++i) {
+            MSG msg;
+            while (PeekMessage(&msg,nullptr,0,0,PM_REMOVE)) {
+                if (msg.message == WM_QUIT)
+                    throw std::runtime_error("Renderer benchmark interrupted");
+                if ((msg.message < WM_KEYFIRST || msg.message > WM_KEYLAST) &&
+                    (msg.message < WM_MOUSEFIRST || msg.message > WM_MOUSELAST))
+                    DispatchMessage(&msg);
+            }
+            if (phase == 0)
+                g.player.yaw = 1.04+.29*std::sin(.03*i);
+            if (i == 40 || i == 80)
+                g.key(phase == 2 ? 'B' : 'V');
+            g.capture = i == 120;
+            g.show = !g.capture;
+            g.until = 0;
+            auto &sample = g.profile.pending;
+            sample = {};
+            auto start = Profiler::Clock::now();
+            g.update(renderer);
+            double publish = Profiler::elapsed(start);
+            auto step = Profiler::Clock::now();
+            g.tick();
+            double simulation = Profiler::elapsed(step);
+            auto draw = Profiler::Clock::now();
+            display.draw(g,renderer);
+            double submission = Profiler::elapsed(draw);
+            auto s = renderer.retire();
+            double total = Profiler::elapsed(start);
+            if (g.capture) {
+                display.save(dir/("renderer-"+id+"-"+name+".ppm"));
+                std::memset(display.data,0,width*height*4);
+                auto state = g.village.encode(g.player);
+                std::ofstream f(dir/("renderer-"+id+"-"+name+".village"),std::ios::binary);
+                f.exceptions(std::ios::badbit | std::ios::failbit);
+                f.write(reinterpret_cast<const char *>(state.data()),std::streamsize(state.size()));
+                continue;
+            }
+            if (i < 0)
+                continue;
+            if (g.direct && (s.readbackBytes || !s.images))
+                throw std::runtime_error("Unexpected direct frame transfer");
+            out << name << ',' << i << ',' << total << ',' << simulation << ',' << publish << ','
+                << submission << ',' << s.computeMs << ',' << s.transferMs << ',' << s.waitMs << ','
+                << s.acquireMs << ',' << s.submitMs << ',' << s.presentMs << ',' << display.copyMs << ','
+                << display.paintMs << ',' << s.overlayMs << ',' << sample.upload << ',' << sample.opticalBytes
+                << ',' << s.overlayBytes << ',' << s.readbackBytes << ',' << s.nodeBytes << ','
+                << s.reservedNodeBytes << ',' << renderer.allocatedBytes() << ',' << s.localBytes
+                << ',' << s.images << '\n';
+        }
+    }
+}
 
 // Play the same inputs as the interactive host and capture the composed window surface.
 void benchmarkArray(Vulkan &renderer) {
@@ -3003,13 +3096,35 @@ int play(Style style, int argc, char **argv) {
         SetProcessDPIAware();
         bool scripted = argc == 3 && std::string(argv[1]) == "--tour";
         auto dir = std::filesystem::absolute(argv[0]).parent_path();
-        Vulkan renderer((dir / "woodland.spv").string().c_str());
+        auto shader = (dir / "woodland.spv").string();
         if (argc == 2 && std::string(argv[1]) == "--array-bench") {
+            Vulkan renderer(shader.c_str());
             benchmarkArray(renderer);
             return 0;
         }
         Game g{style};
-        if (argc == 2 && std::string(argv[1]) == "--village") {
+        bool benchmark = argc == 2 && std::string(argv[1]) == "--grid-bench";
+        bool renderBench = argc == 2 && std::string(argv[1]) == "--renderer-bench";
+        Display display(g);
+        auto requested = std::getenv("SPATIAL_PRESENT");
+        bool baseline = scripted || benchmark || (requested && std::string_view(requested)=="cpu");
+        std::unique_ptr<Vulkan> backend;
+        if (!baseline) {
+            try {
+                backend = std::make_unique<Vulkan>(shader.c_str(),display.win);
+            } catch (const std::exception &e) {
+                if (renderBench || (requested && std::string_view(requested)=="gpu"))
+                    throw;
+                std::cerr << "Vulkan presentation unavailable: " << e.what() << ". Using DIB." << std::endl;
+            }
+        }
+        if (!backend)
+            backend = std::make_unique<Vulkan>(shader.c_str());
+        auto &renderer = *backend;
+        g.direct = renderer.direct();
+        if (!scripted && !benchmark)
+            ShowWindow(display.win, SW_SHOW);
+        if (renderBench || (argc == 2 && std::string(argv[1]) == "--village")) {
             g.village = Village(style, Village::playable, Village::Start::mixed, 1, true);
             g.player = Walker{{-5.8, 1.57, -6.6}, 1.04, .025};
         }
@@ -3048,8 +3163,10 @@ int play(Style style, int argc, char **argv) {
                 prepareAfterheat(key);
             g.until = 0;
         }
-        bool benchmark = argc == 2 && std::string(argv[1]) == "--grid-bench";
-        Display display(g, scripted || benchmark);
+        if (renderBench) {
+            benchmarkRenderer(g,display,renderer,dir);
+            return 0;
+        }
         if (benchmark) {
             benchmarkGrid(g, display, renderer);
             return 0;
@@ -3063,6 +3180,9 @@ int play(Style style, int argc, char **argv) {
         auto presented = last;
         double credit = 0;
         while (true) {
+            auto timing = renderer.retire();
+            if (g.profile.active && g.profile.total)
+                g.profile.history[(g.profile.total-1)%Profiler::capacity].render = timing;
             MSG msg;
             while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
                 if (msg.message == WM_QUIT)
@@ -3215,6 +3335,10 @@ int play(Style style, int argc, char **argv) {
                     if (f.air.obstacles)
                         sample.tracked += f.air.obstacles->storageBytes();
                 }
+                sample.copyMs = display.copyMs;
+                sample.paintMs = display.paintMs;
+                if (profile.request)
+                    sample.render = renderer.retire();
                 profile.record();
                 if (profile.request) {
                     auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
@@ -3227,6 +3351,8 @@ int play(Style style, int argc, char **argv) {
             if (g.capture) {
                 auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
                 display.save(dir / ("capture-" + std::to_string(stamp) + ".ppm"));
+                if (g.direct)
+                    std::memset(display.data,0,width*height*4);
                 g.capture = false;
             }
             std::this_thread::sleep_until(now + std::chrono::milliseconds(16));

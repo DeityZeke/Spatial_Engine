@@ -1,5 +1,13 @@
 # Experimental results
 
+## Renderer foundation
+
+2026-12-23 · [Protocol and timings](../../tests/README.md#renderer-foundation). Each trace contains three views of 120 measured frames apiece. Compare [grid bitmap](2026-12-23-r1-grid-cpu.csv), [grid direct](2026-12-23-r1-grid-gpu.csv), [mesh bitmap](2026-12-23-r1-mesh-cpu.csv) and [mesh direct](2026-12-23-r1-mesh-gpu.csv). The [village regression](2026-12-23-r1-village.csv) runs separately without display. [Castle wall](2026-12-23-wall.csv) and [cast iron stove](2026-12-23-stove.csv) are CPU fixture checks. Wall rows share one decode.
+
+The [vessel regression](2026-12-23-r1-vessels.csv) repeats the hydraulic cases. All 132 village and 16 vessel workloads preserved cabin saves across three search methods. All 444 rows matched the earlier gravity-fed run on scenario, population, step count, smoke search counters and collection. At 1,000 houses, shared search took 7.02 ms grid and 7.04 ms mesh per tick with 20 established fires. Running 1,000 taps without fires took 6.98 and 6.74 ms respectively. These timings are headless samples on the development machine.
+
+## Earlier results
+
 The gravity-fed tank milestone repeats the [full village matrix](2026-12-23-hydraulics-village.csv) and [vessel trials](2026-12-23-hydraulics.csv), including an open versus closed tap at every house. See [timings and limitations](../../tests/README.md#hydraulic-head). Live profile exports append `tank_kg,tap_kg_s,tap_m2` for the focused house.
 
 The containment milestone repeats the village sweep [before](2026-12-23-containment-before.csv) and [after](2026-12-23-containment-after.csv) runoff, then exercises [dry stands and active rain capture](2026-12-23-vessels.csv). See [vessel workloads](../../tests/README.md#liquid-containment) for commands, timings and memory scope. The benchmark keeps the same CSV columns. New live range profiles append current vessel masses, water in transit, misses, overflow, rain imports and transfers to the skillet in kg.

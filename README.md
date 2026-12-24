@@ -8,6 +8,8 @@
 
 ## Build and play
 
+Both games now try [direct Vulkan presentation](games/clearing/README.md#live-profiler) at 1920 × 1080. **F3** shows GPU and synchronization times, **F4** exports a trace and **F12** captures a frame. See [renderer checks](tests/README.md#renderer-foundation) for the comparison path and castle-wall benchmark.
+
 Walk through the [twenty-house village](games/clearing/README.md#walk-the-village) in [Microvoxel](games/microvoxel/Village.cmd) or [Traditional 3D](games/traditional_3d/Village.cmd). Start a second cooking experiment next door and check the first one when you return. Press **F3** for live profiling.
 
 Open the [cast-iron range](games/clearing/README.md#cast-iron-range) in [Microvoxel](games/microvoxel/Range.cmd) or [Traditional 3D](games/traditional_3d/Range.cmd). Drag the brass slider to change the draft. Click a plate to move the skillet. Press **W** in the range view to [boil water](games/clearing/README.md#boil-water). Press **Tab** to [collect runoff or rain](games/clearing/README.md#collect-and-reuse-water), **Q** to switch vessels and **E** to pour into the skillet. Press **T** to [operate the gravity-fed tank](games/clearing/README.md#gravity-fed-tank), **5** to place a vessel and **]** to open the valve. Both games now use [calibrated oxygen consumption](tests/README.md#calibrated-combustion).

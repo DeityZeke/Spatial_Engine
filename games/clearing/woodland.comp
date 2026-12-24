@@ -8,6 +8,19 @@ struct Node {
     vec3 v; uint pad2;
 };
 layout(std430,binding=0) writeonly buffer Pixels {uint pixels[];};
+// Zero marks transparent HUD pixels. Only nonempty 64-pixel spans are published.
+layout(std430,binding=4) readonly buffer Hud {uint hud[];};
+void outputPixel(uint pixel,vec3 rgb){
+    uint value=packUnorm4x8(vec4(rgb.bgr,1));
+    if(hud[0]!=0u){
+        uint offset=hud[1u+(pixel>>6)];
+        if(offset!=0u){
+            uint ink=hud[offset+(pixel&63u)]&0xffffffu;
+            if(ink!=0u)value=ink|0xff000000u;
+        }
+    }
+    pixels[pixel]=value;
+}
 layout(std430,binding=1) readonly buffer Index {Node nodes[];};
 struct Cloud {vec3 centre; float radius; float peak,phase,age,shade;};
 struct WindTrail {vec3 centre; float width; vec3 normal; float height; float speed,phase; vec2 pad;};
@@ -645,11 +658,11 @@ void main(){
     // Preserve the logical HUD layout and field of view at native resolution.
     vec2 px=(vec2(xy)+.5)*vec2(1024,576)/vec2(viewport);
     if(highlight==5u){
-        pixels[pixel]=packUnorm4x8(vec4(heatArray(ivec2(px)).bgr,1));
+        outputPixel(pixel,heatArray(ivec2(px)));
         return;
     }
     if(highlight>=2u && highlight<=4u){
-        pixels[pixel]=packUnorm4x8(vec4(heatLab(px).bgr,1));
+        outputPixel(pixel,heatLab(px));
         return;
     }
     vec2 uv=(px-vec2(512,288))/475.;
@@ -874,5 +887,5 @@ void main(){
     float drain=oxygenStrain*edge;
     result=mix(result,vec3(.60,.71,.84)*dot(result,vec3(.21,.72,.07)),drain);
     result*=1.-.32*drain;
-    pixels[pixel]=packUnorm4x8(vec4(result.bgr,1));
+    outputPixel(pixel,result);
 }

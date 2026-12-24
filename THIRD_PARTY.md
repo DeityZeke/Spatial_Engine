@@ -2,6 +2,8 @@
 
 ## Research only
 
+The [renderer source review](docs/research/GPU_Rendering.md#renderer-source-review) records specific paths, revisions, terms and limitations for UltraSim, Vercidium, Finding Fortune, binary greedy meshing, Lithium, Niagara, meshoptimizer and Vulkan Memory Allocator. PlanetSmith remains a lead without a verified source release. R1 imports no code or dependency. The owner-supplied [Field Lab and stove](docs/research/README.md#castle-wall-baseline) are local benchmark inputs. Their redistribution rights are unverified.
+
 | Source | Provenance | Local use |
 |---|---|---|
 | [Lithium Voxel Engine](https://github.com/BerkZerker/Lithium-Voxel-Engine/tree/d7be93226c0ab41b2a8d9d14a1e7b06d7b3b1394) | Sam Berkebile, 2026. Revision `d7be93226c0ab41b2a8d9d14a1e7b06d7b3b1394`. [LICENSE](https://github.com/BerkZerker/Lithium-Voxel-Engine/blob/d7be93226c0ab41b2a8d9d14a1e7b06d7b3b1394/LICENSE) (Apache 2.0) and [NOTICE](https://github.com/BerkZerker/Lithium-Voxel-Engine/blob/d7be93226c0ab41b2a8d9d14a1e7b06d7b3b1394/NOTICE). | [Research notes and source paths](docs/research/Lithium.md). No source, shader, asset or package incorporated. The environmental module derives from Spatial Engine's own clearing and foundation code. |

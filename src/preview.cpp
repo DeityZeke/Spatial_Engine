@@ -1,6 +1,10 @@
 #include "preview.hpp"
 #include "grid_encoding.hpp"
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#define VK_USE_PLATFORM_WIN32_KHR
 #include <vulkan/vulkan.h>
+#include <chrono>
 #include <cstring>
 #include <fstream>
 #include <iostream>
@@ -118,11 +122,24 @@ struct Vulkan::Device {
         VkBuffer handle{};
         VkDeviceMemory memory{};
         void *data{};
-    } buffers[4];
-    size_t allocated{};
-    void init(const char *path) {
+    } buffers[5];
+    size_t allocated{}, localBytes{}, nodeBytes{}, reservedBytes{};
+    #include "presentation.inl"
+    void init(const char *path, HWND window) {
         VkInstanceCreateInfo instanceInfo{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
+        const char *extensions[]{VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME};
+        if (window) {
+            instanceInfo.enabledExtensionCount = 2;
+            instanceInfo.ppEnabledExtensionNames = extensions;
+        }
         check(vkCreateInstance(&instanceInfo, nullptr, &instance));
+        if (window) {
+            VkWin32SurfaceCreateInfoKHR info{VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR};
+            info.hinstance = GetModuleHandle(nullptr);
+            info.hwnd = window;
+            check(vkCreateWin32SurfaceKHR(instance, &info, nullptr, &surface));
+            hwnd = window;
+        }
         unsigned count = 0, family = 0;
         check(vkEnumeratePhysicalDevices(instance, &count, nullptr));
         std::vector<VkPhysicalDevice> devices(count);
@@ -138,6 +155,13 @@ struct Vulkan::Device {
             vkGetPhysicalDeviceQueueFamilyProperties(candidate, &n, families.data());
             for (unsigned j = 0; j < n; j++)
                 if (families[j].queueFlags & VK_QUEUE_COMPUTE_BIT) {
+                    if (surface) {
+                        VkBool32 supported{};
+                        check(vkGetPhysicalDeviceSurfaceSupportKHR(candidate,j,surface,&supported));
+                        if (!supported || !(families[j].queueFlags & VK_QUEUE_GRAPHICS_BIT))
+                            continue;
+                    }
+                    timestampBits = families[j].timestampValidBits;
                     gpu = candidate;
                     family = j;
                     break;
@@ -147,6 +171,7 @@ struct Vulkan::Device {
             throw std::runtime_error("A Vulkan compute queue is required");
         VkPhysicalDeviceProperties props;
         vkGetPhysicalDeviceProperties(gpu, &props);
+        period = props.limits.timestampPeriod;
         std::cout << "Vulkan: " << props.deviceName << std::endl;
         float priority = 1;
         VkDeviceQueueCreateInfo q{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
@@ -156,28 +181,41 @@ struct Vulkan::Device {
         VkDeviceCreateInfo create{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
         create.queueCreateInfoCount = 1;
         create.pQueueCreateInfos = &q;
+        const char *swap = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
+        if (surface) {
+            create.enabledExtensionCount = 1;
+            create.ppEnabledExtensionNames = &swap;
+        }
         check(vkCreateDevice(gpu, &create, nullptr, &dev));
         vkGetDeviceQueue(dev, family, 0, &queue);
         VkPhysicalDeviceMemoryProperties mem;
         vkGetPhysicalDeviceMemoryProperties(gpu, &mem);
-        VkDescriptorSetLayoutBinding bindings[4]{};
-        VkDescriptorBufferInfo infos[4]{};
-        for (unsigned i = 0; i < 4; i++) {
+        initPresentation(mem);
+        VkDescriptorSetLayoutBinding bindings[5]{};
+        VkDescriptorBufferInfo infos[5]{};
+        for (unsigned i = 0; i < 5; i++) {
             Storage &b = buffers[i];
             VkBufferCreateInfo buffer{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-            buffer.size = i == 3   ? sizeof(FieldCell) * 4096 + 16
+            buffer.size = i == 4   ? (surface ? (pixelCount + hudHeader) * 4 : 4)
+                          : i == 3 ? sizeof(FieldCell) * 4096 + 16
                           : i == 2 ? sizeof(Basis) + trailBytes + maxClouds * sizeof(Cloud)
                           : i      ? maxNodes * sizeof(Node)
                                    : width * height * 4;
             buffer.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+            if (surface && i == 0)
+                buffer.usage |= VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+            if (surface && i == 4)
+                buffer.usage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
             check(vkCreateBuffer(dev, &buffer, nullptr, &b.handle));
             VkMemoryRequirements req;
             vkGetBufferMemoryRequirements(dev, b.handle, &req);
             VkMemoryAllocateInfo alloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
             alloc.allocationSize = req.size;
             unsigned flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-            // The CPU reads the image and the GPU repeatedly reads the tree.
-            unsigned preferred = i ? VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT : VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
+            bool output = surface && !i;
+            if (output)
+                flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+            unsigned preferred = i || output ? VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT : VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
             unsigned choice = mem.memoryTypeCount;
             for (unsigned j = 0; j < mem.memoryTypeCount; ++j) {
                 unsigned supported = mem.memoryTypes[j].propertyFlags;
@@ -192,16 +230,21 @@ struct Vulkan::Device {
             alloc.memoryTypeIndex = choice;
             check(vkAllocateMemory(dev, &alloc, nullptr, &b.memory));
             allocated+=req.size;
+            if (mem.memoryTypes[choice].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)
+                localBytes += req.size;
             check(vkBindBufferMemory(dev, b.handle, b.memory, 0));
-            check(vkMapMemory(dev, b.memory, 0, req.size, 0, &b.data));
+            if (!output)
+                check(vkMapMemory(dev, b.memory, 0, req.size, 0, &b.data));
+            if (i == 4)
+                std::memset(b.data,0,4);
             bindings[i] = {i, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
             infos[i] = {b.handle, 0, buffer.size};
         }
         VkDescriptorSetLayoutCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
-        info.bindingCount = 4;
+        info.bindingCount = 5;
         info.pBindings = bindings;
         check(vkCreateDescriptorSetLayout(dev, &info, nullptr, &layout));
-        VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 4};
+        VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 5};
         VkDescriptorPoolCreateInfo dp{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
         dp.maxSets = 1;
         dp.poolSizeCount = 1;
@@ -212,8 +255,8 @@ struct Vulkan::Device {
         ds.descriptorSetCount = 1;
         ds.pSetLayouts = &layout;
         check(vkAllocateDescriptorSets(dev, &ds, &set));
-        VkWriteDescriptorSet writes[4]{};
-        for (unsigned i = 0; i < 4; i++) {
+        VkWriteDescriptorSet writes[5]{};
+        for (unsigned i = 0; i < 5; i++) {
             writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
             writes[i].dstSet = set;
             writes[i].dstBinding = i;
@@ -221,7 +264,7 @@ struct Vulkan::Device {
             writes[i].descriptorCount = 1;
             writes[i].pBufferInfo = &infos[i];
         }
-        vkUpdateDescriptorSets(dev, 4, writes, 0, nullptr);
+        vkUpdateDescriptorSets(dev, 5, writes, 0, nullptr);
         VkPushConstantRange range{VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(Camera)};
         VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
         pl.setLayoutCount = 1;
@@ -260,6 +303,7 @@ struct Vulkan::Device {
     ~Device() {
         if (dev) {
             vkDeviceWaitIdle(dev);
+            destroyPresentation();
             vkDestroyCommandPool(dev, pool, nullptr);
             vkDestroyPipeline(dev, pipeline, nullptr);
             vkDestroyShaderModule(dev, shader, nullptr);
@@ -274,17 +318,23 @@ struct Vulkan::Device {
             }
             vkDestroyDevice(dev, nullptr);
         }
+        if (surface)
+            vkDestroySurfaceKHR(instance, surface, nullptr);
         if (instance)
             vkDestroyInstance(instance, nullptr);
     }
 };
-Vulkan::Vulkan(const char *path) : device(std::make_unique<Device>()) {
-    device->init(path);
+Vulkan::Vulkan(const char *path, void *window) : device(std::make_unique<Device>()) {
+    device->init(path, static_cast<HWND>(window));
 }
+bool Vulkan::direct() const { return device->surface != VK_NULL_HANDLE; }
+FrameStats Vulkan::retire() { return device->retire(); }
+void Vulkan::present(std::span<std::uint32_t> overlay, bool capture) { device->present(overlay,capture); }
 Vulkan::~Vulkan() = default;
 size_t Vulkan::allocatedBytes() const {return device->allocated;}
 size_t Vulkan::upload(const Scene &scene, const Scene *second, Packing packing,
                       std::span<const Scene *const> additional) {
+    device->retire();
     if (!additional.empty() && (!second || packing != Packing::standard))
         throw std::invalid_argument("extra placements require a standard hierarchy");
     if (scene.items.empty() || scene.items.size() > maxNodes / 2 ||
@@ -364,12 +414,14 @@ size_t Vulkan::upload(const Scene &scene, const Scene *second, Packing packing,
     device->pages.clear();
     device->hasSecond = second != nullptr;
     device->fixedNodes = nodes.size();
+    device->reservedBytes = device->nodeBytes = bytes;
     device->hasPart = false;
     return bytes;
 }
 size_t Vulkan::uploadPages(std::span<const ScenePage> pages) {
     // Root directory followed by independent ranges of preorder nodes. A
-    // translation only changes the directory. The last draw has already fenced.
+    // translation only changes the directory.
+    device->retire();
     auto &d = *device;
     if (pages.empty() || pages.size() > maxNodes / 2)
         throw std::length_error("preview page count");
@@ -448,12 +500,18 @@ size_t Vulkan::uploadPages(std::span<const ScenePage> pages) {
         bytes += size;
     }
     d.pages.swap(next);
+    d.reservedBytes = offset*sizeof(Node);
+    d.nodeBytes = directory.size()*sizeof(Node);
+    for (auto &page : pages)
+        if (page.scene)
+            d.nodeBytes += (2*page.scene->items.size()-1)*sizeof(Node);
     d.gridBits = 0;
     d.hasSecond = d.hasPart = false;
     d.fixedNodes = 0;
     return bytes;
 }
 size_t Vulkan::uploadSamples(std::span<const float> samples, std::span<const unsigned> changed, bool full) {
+    device->retire();
     if (samples.empty() || samples.size_bytes() > 4096 * sizeof(FieldCell))
         throw std::length_error("sample buffer capacity");
     auto out = static_cast<char *>(device->buffers[3].data);
@@ -470,6 +528,7 @@ size_t Vulkan::uploadSamples(std::span<const float> samples, std::span<const uns
     return changed.size() * sizeof(float);
 }
 void Vulkan::uploadField(std::span<const FieldCell> cells) {
+    device->retire();
     static_assert(sizeof(FieldCell) == 32);
     if (cells.empty() || cells.size() > 4096)
         throw std::length_error("preview field size");
@@ -480,12 +539,14 @@ void Vulkan::uploadField(std::span<const FieldCell> cells) {
     std::memcpy(data + 16, cells.data(), cells.size_bytes());
 }
 size_t Vulkan::uploadPart(const Scene &scene) {
+    device->retire();
     if (device->gridBits)
         throw std::logic_error("packed grid requires whole allocation publication");
     auto &d = *device;
     if (!d.hasSecond || scene.items.size() > (maxNodes - d.fixedNodes + 1) / 2)
         throw std::length_error("preview part capacity");
     if (scene.items.empty()) {
+        d.nodeBytes = d.reservedBytes = d.fixedNodes * sizeof(Node);
         d.hasPart = false;
         return 0;
     }
@@ -496,7 +557,7 @@ size_t Vulkan::uploadPart(const Scene &scene) {
     bake(nodes, p);
     for (auto &node : nodes)
         node.end += static_cast<unsigned>(d.fixedNodes);
-    // draw() waits for the queue, so the preceding frame has finished reading this range.
+    d.nodeBytes = d.reservedBytes = (d.fixedNodes + nodes.size())*sizeof(Node);
     std::memcpy(static_cast<char *>(d.buffers[1].data) + d.fixedNodes * sizeof(Node), nodes.data(),
                 nodes.size() * sizeof(Node));
     d.hasPart = true;
@@ -505,6 +566,7 @@ size_t Vulkan::uploadPart(const Scene &scene) {
 std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> clouds,
                                             std::span<const WindTrail> trails, Vec secondAxis,
                                             std::span<const FieldPlacement> pieces) {
+    device->retire();
     auto &d = *device;
     if (clouds.size() > maxClouds)
         throw std::length_error("Too many preview clouds");
@@ -540,22 +602,33 @@ std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> 
     check(vkResetCommandBuffer(d.cmd, 0));
     VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     check(vkBeginCommandBuffer(d.cmd, &begin));
+    d.startTiming();
     vkCmdBindPipeline(d.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, d.pipeline);
     vkCmdBindDescriptorSets(d.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, d.pipelineLayout, 0, 1, &d.set, 0,
                             nullptr);
     vkCmdPushConstants(d.cmd, d.pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(view), &view);
     vkCmdDispatch(d.cmd, width / 8, height / 8, 1);
+    d.stamp(1,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
+    if (d.surface)
+        return {};
     VkMemoryBarrier barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
     barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
     barrier.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
     vkCmdPipelineBarrier(d.cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1,
                          &barrier, 0, nullptr, 0, nullptr);
+    d.stamp(2,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
     check(vkEndCommandBuffer(d.cmd));
     VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
     submit.commandBufferCount = 1;
     submit.pCommandBuffers = &d.cmd;
+    auto start = Device::Clock::now();
     check(vkQueueSubmit(d.queue, 1, &submit, VK_NULL_HANDLE));
+    d.stats.submitMs = Device::ms(start);
+    start = Device::Clock::now();
     check(vkQueueWaitIdle(d.queue));
+    d.stats.waitMs = Device::ms(start);
+    d.stats.readbackBytes = Device::pixelCount*4;
+    d.readTiming();
     return {static_cast<unsigned *>(d.buffers[0].data), width * height};
 }
 } // namespace preview

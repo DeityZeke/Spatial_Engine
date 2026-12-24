@@ -46,14 +46,24 @@ struct ScenePage {
     spatial::Vec translation;
     size_t capacity; // primitives
 };
+struct FrameStats {
+    double computeMs{-1}, transferMs{-1}, waitMs{}, acquireMs{}, submitMs{}, presentMs{}, overlayMs{};
+    size_t nodeBytes{}, reservedNodeBytes{}, overlayBytes{}, readbackBytes{}, localBytes{};
+    unsigned images{};
+};
 class Vulkan {
     struct Device;
     std::unique_ptr<Device> device;
 
   public:
     static constexpr int width = 1920, height = 1080;
-    explicit Vulkan(const char *shader);
+    explicit Vulkan(const char *shader, void *window = nullptr);
     ~Vulkan();
+    bool direct() const;
+    // Retire the previous submission before modifying any shared input.
+    FrameStats retire();
+    // In direct mode draw records work. Finish it with the CPU HUD only.
+    void present(std::span<std::uint32_t> overlay, bool capture);
     size_t allocatedBytes() const;
     size_t uploadPages(std::span<const ScenePage>);
     size_t upload(const spatial::Scene &, const spatial::Scene *second = nullptr, Packing = Packing::standard,

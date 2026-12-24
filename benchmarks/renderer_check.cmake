@@ -1,0 +1,27 @@
+# Opt-in desktop replay. Keep ordinary tests independent of display hardware.
+foreach(style grid mesh)
+    if(style STREQUAL "grid")
+        set(game microvoxel)
+    else()
+        set(game traditional_3d)
+    endif()
+    foreach(mode cpu gpu)
+        set(ENV{SPATIAL_PRESENT} "${mode}")
+        execute_process(COMMAND "${bin}/${game}.exe" --renderer-bench
+                        COMMAND_ERROR_IS_FATAL ANY)
+        file(STRINGS "${bin}/renderer-${style}-${mode}.csv" rows)
+        list(LENGTH rows count)
+        if(NOT count EQUAL 361)
+            message(FATAL_ERROR "Incomplete ${style} ${mode} trace")
+        endif()
+    endforeach()
+    foreach(scene street range tank)
+        foreach(ext ppm village)
+            set(path "${bin}/renderer-${style}")
+            execute_process(COMMAND "${CMAKE_COMMAND}" -E compare_files
+                            "${path}-cpu-${scene}.${ext}" "${path}-gpu-${scene}.${ext}"
+                            COMMAND_ERROR_IS_FATAL ANY)
+        endforeach()
+        message(STATUS "${style} ${scene} pixels and saved state match")
+    endforeach()
+endforeach()

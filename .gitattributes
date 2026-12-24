@@ -1,2 +1,3 @@
 # Preserve the pinned research fixture byte for byte, including embedded data.
 docs/research/Microvoxel_Field_Lab_v0.13.html -text -diff
+*.mvx -text -diff

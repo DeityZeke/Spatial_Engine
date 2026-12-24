@@ -27,6 +27,7 @@ if(SPATIAL_CLEARING)
 endif()
 
 include(CTest)
+add_executable(wall_bench EXCLUDE_FROM_ALL benchmarks/wall.cpp)
 if(BUILD_TESTING)
     add_executable(population_tests tests/population.cpp)
     target_link_libraries(population_tests PRIVATE spatial_environment)
@@ -105,4 +106,8 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
             add_dependencies(${game} ${game}_shader)
         endif()
     endforeach()
+    add_custom_target(renderer_check
+        COMMAND "${CMAKE_COMMAND}" "-Dbin=$<TARGET_FILE_DIR:microvoxel>"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/renderer_check.cmake"
+        DEPENDS microvoxel traditional_3d USES_TERMINAL VERBATIM)
 endif()

@@ -1,5 +1,36 @@
 # Acceptance tests
 
+## Renderer foundation
+
+From the repository root with a configured release preview build, run `cmake --build build --target renderer_check` on a Windows desktop. It opens four windows in sequence. [The runner](../benchmarks/renderer_check.cmake) pairs the retained CPU bitmap and direct FIFO paths in both games, checks trace lengths, and compares PPM and VIL1 files byte for byte beside the executables. The [workload](../games/clearing/windows.cpp) advances one tick per draw with 20 resident houses, four initial fires, muted output, no live sleep and the HUD on. Sweep the street, enter the range, then open the tank over a vessel. Toggle the window or stream blocker at measured frames 40 and 80. Each view has 20 warmups, 120 timed frames and one separate HUD-free capture. Compare the composed scene before OS scaling, plus the saved state after the same inputs. This checks six endpoints, not every event, HUD pixel or display scanout.
+
+On the RTX 4070 Ti SUPER, 1920 × 1080, 64 valid timestamp bits, all six pairs matched for both image and state. [Raw traces](../benchmarks/results/README.md#renderer-foundation) give the following nearest-rank times in ms. Both paths compute the scene on Vulkan. Direct additionally composites the HUD.
+
+| Game and view | Bitmap GPU compute p50 | Direct GPU compute p50 | Bitmap total p50 / p95 | Direct total p50 / p95 |
+|---|---:|---:|---:|---:|
+| Grid street | 2.00 | 1.95 | 4.04 / 4.81 | 6.93 / 7.08 |
+| Grid range | 3.70 | 3.51 | 5.64 / 6.44 | 6.94 / 7.16 |
+| Grid tank | 3.73 | 3.27 | 5.49 / 6.01 | 6.94 / 7.12 |
+| Mesh street | 2.56 | 2.45 | 4.53 / 5.53 | 6.92 / 13.93 |
+| Mesh range | 7.04 | 6.27 | 8.79 / 9.82 | 7.70 / 8.06 |
+| Mesh tank | 6.01 | 5.67 | 7.84 / 9.26 | 6.93 / 7.43 |
+
+- Total starts at scene update and ends after retiring the submission. It excludes trace I/O and message pumping. Direct waits immediately here for attribution. In play it retires after pacing. Fence or queue waits overlap GPU work. Three FIFO images bring display pacing into direct results. The bitmap paint call can finish ahead of display. Keep the mesh street tail visible and avoid inferring an FPS gain.
+- GPU queries bracket dispatch and the remainder of the command buffer. The tail includes transfer synchronization and image copy. Median direct tail was about 0.137 ms. Host acquisition, submission and present calls took about 0.003, 0.022 and 0.036–0.040 ms respectively. Present measures return from the API. These intervals cannot determine input-to-display latency. Draw nests CPU copy, HUD work and finish. Finish nests HUD packing and direct API calls or synchronous bitmap paint. Do not sum overlapping columns.
+- Every timed direct frame read back zero scene bytes. Bitmap frames read 8,294,400 bytes each. Direct HUD staging still wrote median 1.62–2.88 MB depending on view, including a span directory. Explicit allocations rose from 13,701,936 to 30,973,296 bytes including the resize image and HUD/capture storage. Device-local bytes overlap this count. Swapchain memory, allocator overhead, physical residency and bandwidth across the bus are outside these measurements.
+- Street scene nodes used 3,464,240 grid or 4,295,760 mesh bytes within a 4,957,920 byte page span. The two window edits during the measured street pass wrote 12,800 or 65,600 geometry bytes respectively. These are mapped writes, separate from optics, HUD, camera and effect inputs. Compare with the [headless village workloads](#village-scale).
+- Also run both existing `--tour` paths. In live windows use **T**, **5**, **]**, **B** at the range, maximize, stretch, minimize and restore, try **F3**, **F4**, **F12**, return to the stove and walk. Inspect both the actual window and capture. Tours keep the original bitmap path.
+
+### Detailed asset checks
+
+Run `cmake --build build --target wall_bench`, then `build\wall_bench.exe` and `build\wall_bench.exe --stove`. The [fixture reader](../benchmarks/wall.cpp) targets the two pinned files and rejects unexpected layouts. It runs outside the games. Times exclude file I/O. These are single CPU samples. Do not infer GPU or resident memory costs from them.
+
+The [wall](../docs/research/README.md#castle-wall-baseline) took 23.66 ms for base64 and native block expansion with counting, 21.80 ms to decode and compare disjoint shell and core against every cell, and 30.07 ms to decode and validate cache channels and indices. All 342,456 cached positions lie on the minimum grid. The 20,578,304 bytes of decoded block payload stay shared for 1, 4, 12, 100 and 1,000 placements with 48 bytes of pose each. Changing one cell in one private 16,384 byte block leaves the shared original intact. Counts exclude pointers, containers, transient data and cache copies. No instanced draws or damage remeshing yet.
+
+The [stove](../examples/Cast_iron_stove.mvx) expands to 8,142,848 bytes across 497 chunks. A separate run-length count agreed with the native reader on 833,909 cubes, 9,061 wedges, 237 corners and 34 beveled corners. Count each occupied pair along positive X, Y and Z once if either cell is shaped. Of 27,930 candidate interfaces, 1,867 cross chunk boundaries. These counts indicate where a cube-only occlusion rule needs review. They do not establish exposed area.
+
+## Test targets
+
 Run the [build and test commands](../README.md#build-and-play). The following are early checks against parts of the [catalog](../docs/Verification_and_Benchmarking.md). Passing them does not qualify an entire phase.
 
 | Target | Scope and controls |

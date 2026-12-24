@@ -1,5 +1,6 @@
 #pragma once
 #include "environment.hpp"
+#include "preview.hpp"
 #include <windows.h>
 #include <psapi.h>
 #include <chrono>
@@ -16,6 +17,8 @@ struct Profiler {
         return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
     }
     struct Sample {
+        preview::FrameStats render;
+        double copyMs{}, paintMs{};
         std::string_view mode{};
         spatial::AtmosphereWork air;
         double interval{}, simulation{}, publish{}, draw{}, edit{}, backlog{}, remainder{};
@@ -125,7 +128,9 @@ struct Profiler {
                "room_vapour_kg,relative_humidity,glass_C,film_kg,moisture_net_out_kg,moisture_net_out_J,"
                "resident_houses,frustum_houses,fires,house,live_clouds,submitted_clouds,air_pairs,air_candidates,"
                "cup_a_kg,cup_b_kg,runoff_kg,missed_kg,overflow_kg,rain_in_kg,to_pan_kg,"
-               "tank_kg,tap_kg_s,tap_m2\n";
+               "tank_kg,tap_kg_s,tap_m2,gpu_compute_ms,gpu_tail_ms,wait_ms,acquire_ms,submit_ms,"
+               "present_call_ms,hud_pack_ms,cpu_copy_ms,finish_frame_ms,nodes_B,node_span_B,hud_B,"
+               "readback_B,local_alloc_B,swap_images\n";
         for (auto i = total - std::min(total, capacity); i < total; i++) {
             auto &s = history[i % capacity];
             out << i << ',' << s.mode << ',' << s.interval << ',' << s.steps << ',' << s.advances << ','
@@ -153,7 +158,12 @@ struct Profiler {
                 << ',' << s.air.pairs << ',' << s.air.candidates
                 << ',' << s.cupA << ',' << s.cupB << ',' << s.running << ',' << s.missed
                 << ',' << s.overflow << ',' << s.rainIn << ',' << s.poured
-                << ',' << s.tank << ',' << s.tapRate << ',' << s.tapArea << '\n';
+                << ',' << s.tank << ',' << s.tapRate << ',' << s.tapArea
+                << ',' << s.render.computeMs << ',' << s.render.transferMs << ',' << s.render.waitMs
+                << ',' << s.render.acquireMs << ',' << s.render.submitMs << ',' << s.render.presentMs
+                << ',' << s.render.overlayMs << ',' << s.copyMs << ',' << s.paintMs
+                << ',' << s.render.nodeBytes << ',' << s.render.reservedNodeBytes << ',' << s.render.overlayBytes
+                << ',' << s.render.readbackBytes << ',' << s.render.localBytes << ',' << s.render.images << '\n';
         }
         out.close();
         saved = bool(out);

@@ -15,6 +15,28 @@ The renderer consumes published descriptions. Keep simulation support, ownership
 
 Use the [reuse and provenance rules](../../AGENTS.md#external-implementation-reuse) before adapting any code. A reference is not a dependency or a measured result.
 
+## Renderer source review
+
+Review for [R1](../../tests/README.md#renderer-foundation), 2026-12-23. The following are implementation leads. All R1 code was written locally. License labels apply to the reviewed sources. Recheck exact files, notices and dependencies before taking any code.
+
+| Source at reviewed revision | Observation and proposed use |
+|---|---|
+| [UltraSim renderer](https://github.com/DeityZeke/UltraSim/blob/1ec876c1235db53a66ea4e77fb2f2af146b2a9b3/Client/Godot/Adapter/GodotWorldRenderer.cs) and [sliding window](https://github.com/DeityZeke/UltraSim/blob/1ec876c1235db53a66ea4e77fb2f2af146b2a9b3/Client/Godot/Adapter/GodotSlidingRenderWindow.cs) · owner reference, no general reuse license verified | Public handles survive changes to private render slots. The adapter separates refresh from structural change and budgets builds and retirements. Preflight the destination before moving the presentation centre. Track live bytes, reserved span and publication traffic separately now. Later bound page admission and retirement by measured costs while simulation continues independently. |
+| [UltraSim vegetation stress](https://github.com/DeityZeke/UltraSim/blob/1ec876c1235db53a66ea4e77fb2f2af146b2a9b3/_Benchmarks/Baselines/client-f1.11-renderer-stress-vegetation-2026-09-25.md) and [earlier MultiMesh experiment](https://github.com/DeityZeke/UltraSim/blob/1ec876c1235db53a66ea4e77fb2f2af146b2a9b3/_Archive/_V1/Client/ECS/Systems/AdaptiveMultiMeshRenderSystem.cs) | Vary object population and viewing radius separately. Keep display budgets away from authoritative fidelity. Do not transfer Godot timings to Vulkan. |
+| [Niagara](https://github.com/zeux/niagara/blob/4a6e611ffe68ecdead6ca86b665dd9cf0093b472/src/niagara.cpp) and [VMA](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/blob/0f1a757da579831283413295cc7f3b47eb521c77/include/vk_mem_alloc.h) · MIT | Pass timestamps separate GPU execution from CPU submission. Compare allocator statistics and heap budget with explicit block sizes when introducing pools. R1 uses three timestamps and direct Vulkan allocation sizes. |
+| [Vercidium](https://github.com/vercidium-patreon/meshing/blob/2c26c1bb5afa3fcb24ec72cca3d6cdb806f192a9/ChunkMeshActual.cs) and [binary greedy meshing](https://github.com/cgerikj/binary-greedy-meshing/blob/af8c688ed3af63e98f9631c05774f30e1350a021/src/mesher.h) · MIT | Compare column bounds and run scratch storage with padded occupancy masks. Test partial faces, material edges and chunk borders separately before merging. |
+| [Finding Fortune](https://github.com/Finding-Fortune/Minecraft-OpenGL-Open-Fork/blob/788af66ee3d15384f772e5d8c04de1c8b4906756/Chunk.cpp) · MIT terms in [License](https://github.com/Finding-Fortune/Minecraft-OpenGL-Open-Fork/blob/788af66ee3d15384f772e5d8c04de1c8b4906756/License) | Separate first mesh upload from rebuild costs. This older OpenGL fork does not establish later procedural or cellular automaton techniques. |
+| [Lithium light cache](https://github.com/BerkZerker/Lithium-Voxel-Engine/blob/d7be93226c0ab41b2a8d9d14a1e7b06d7b3b1394/crates/lithium-render/shaders/cache.wgsl) · [Apache 2.0 and NOTICE](../../THIRD_PARTY.md) | Compare queued light-page updates with full invalidation on local edits. Measure delayed lighting and retired pages alongside actual drawing. |
+| [meshoptimizer](https://github.com/zeux/meshoptimizer/blob/67a14bf4845963b35b67f857234ab3baf62260d9/src/clusterizer.cpp) · MIT | Compare spatial and normal-cone clustering for conventional and derived triangle surfaces. Include boundaries that change after edits. |
+
+[PlanetSmith](https://www.planetsmith.world/devlog) remains a visual and design lead. No identifiable public renderer source and license could be verified for this pass. No external performance figures are used as local results.
+
+## Renderer sequence
+
+R1 establishes [direct presentation and timings](../../tests/README.md#renderer-foundation). R2 should display the [wall and stove](README.md#castle-wall-baseline) and check shaped boundaries against an independent reference. Preserve fine pixelation, organic contours and intentional creases. A smoother silhouette must leave collision, containment, edits and thermal state intact.
+
+Then compare traversal, binary meshing and cached surfaces (R3), sharing, packing, damage and streaming (R4), hierarchical visibility, LOD and GPU submission (R5), dynamic lighting and atmosphere (R6), and a detailed village with live systems (R7). Revisit the order as measurements warrant. Keep a conventional mesh control throughout.
+
 ## Exact local boundaries
 
 Regular grid allocations can use an integer origin in units of 2⁻¹⁰ m. For N cells an axis contains N+1 possible boundaries. Offset codes need enough range to include N. For power-of-two extents the extra far endpoint costs one more bit than a cell index.

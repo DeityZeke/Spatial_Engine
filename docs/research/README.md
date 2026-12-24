@@ -8,6 +8,10 @@ Nathan supplied [the standalone HTML prototype](Microvoxel_Field_Lab_v0.13.html)
 
 ### Castle wall baseline
 
+Use the [native fixture checks](../../tests/README.md#detailed-asset-checks) to repeat the wall reconstruction, inspect all four cached channels and compare shared versus private block payloads. The wall contains only shape ID 0.
+
+Pair it with Nathan's [cast iron stove](../../examples/Cast_iron_stove.mvx), MVX1 at the same 7.8125 mm pitch, SHA-256 `A09C12E4177672CECB8557879544827464319DCBA4A023742884558647E49101`. Its silhouette uses 9,332 wedges, corners and beveled corners across 18 orientations. No explicit round-edge or round-corner IDs occur. Inspect the rim, sloped details and hard edges at equal camera scales, including after a cut across two chunks. Add dedicated round primitives before claiming curved shape coverage. Palette colours alone cannot define the stove's physical materials.
+
 Local read-only inspection independently decoded the embedded `wallSource` and `layeredSource` payloads. For each signed chunk key, expand the raw or run-length values, including uniform MVX2 layers. Compare all 4,096 values in MVX1 with the disjoint union of the two layers. Reject missing, repeated or unmatched chunks. The two encodings agreed cell for cell.
 
 | Wall at 7.8125 mm pitch | Local result |
