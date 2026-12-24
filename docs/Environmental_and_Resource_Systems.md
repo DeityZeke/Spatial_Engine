@@ -173,6 +173,14 @@ The cheapest baseline is procedural ambient temperature/humidity and prevailing 
 
 Windbreaks reduce local wind through directional porous canopy resistance; cutting trees removes that resistance and shade, without guaranteeing all wind becomes stronger. Wind influences convection and evaporation; wind chill is primarily a heat-loss/exposure effect, not an arbitrary decrease of air temperature. Coarse wind must respect protected calm regions and thin barriers within its declared service guarantees.
 
+### Listener wind estimate
+
+The [clearing](../games/clearing/clearing.cpp) samples a velocity vector at the active camera for the HUD and [stereo mix](../games/clearing/woodland_sound.hpp). Outdoors, five rays in an upwind fan sample shelter over 8 m. A clear ray passes the prevailing velocity. A hit at distance d metres passes a fraction 0.2 + 0.8 d/8. Average the five fractions. This approximates shelter from solid obstacles and omits porous foliage.
+
+Inside the cabin, use the signed volume flows and aperture geometry from the same ventilation solve. Divide each inlet's flow among outlets in proportion to outgoing flow. Each pair contributes along the line between the two opening bands at their room heights. At the closest point on that segment, divide the assigned flow (m³/s) by the interpolated area plus a spreading allowance (m²). Reduce the contribution with squared distance from the path and sum the vectors. A single aligned 1 m² inlet carrying 2 m³/s gives 2 m/s at its centre. The [checks](../tests/README.md#range-sound) cover both cabin representations.
+
+This is a read-only estimate for one room. It misses interior obstructions and eddies. It makes no conservation guarantee for the reconstructed velocities. Listener motion, sound filters and muting cannot change the ventilation solve, oxygen, smoke transport or combustion. A future resolved velocity field could supply the same sample.
+
 ## 5. Thermal exchange and material state
 
 A thermal owner tracks energy and effective capacity where the selected model calls for conservation. For a simple fixed-phase lump with constant heat capacity `C`, a transferred energy `Q` changes temperature by `Q/C`. Candidate conduction model between two well-mixed bodies: `P = G*(T1-T2)`, where effective conductance `G` is in W/K; integrate over time and apply equal/opposite energy changes. Clamp or substep unstable explicit updates so passive exchange does not overshoot equilibrium. Material changes and phase transitions may alter capacity and require latent-energy handling in richer models.

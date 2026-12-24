@@ -56,6 +56,11 @@ struct Openings {
 };
 struct Draft : Flow {
     double entrance, side, shaft, intake, gapFlow;
+    std::vector<Vent> vents;
+};
+struct WindSample {
+    Vec velocity; // estimated m/s at the query, independent of the listener's facing
+    bool indoors;
 };
 struct WoodBox {
     Box bounds{};
@@ -114,6 +119,10 @@ struct World {
     bool range() const { return stove && stove->range(); }
     double boundary() const { return profile.boundary(airState.room); }
     double outside() const { return day ? 12 : 6; }
+    Vec windVelocity() const {
+        double speed = windy ? (reversed ? -3. : 3.) : 0.;
+        return {speed, 0, speed};
+    }
     Environment settings(const Openings &, double seconds = step, Burn *prepared = nullptr) const;
     AirSample sample(Vec) const;
     double degreesAt(Vec eye) const;
@@ -125,6 +134,7 @@ struct World {
     static constexpr double extinction = 31., blend = profile.blend;
     void apply(Action);
     Draft draft(const Openings &) const;
+    WindSample windAt(Vec point, const Draft &, const Obstacles *shelter) const;
     void tick(const Openings &, double dt = step, AtmosphereWork *work = nullptr);
     static constexpr double step = 1. / 60;
     static constexpr double capacity = .012;

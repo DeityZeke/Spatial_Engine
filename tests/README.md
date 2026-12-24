@@ -39,6 +39,16 @@ The [range](../games/clearing/README.md#cast-iron-range) uses the same two geome
 
 After a 120 s burn, the centre reached 143.77 °C and the pan on the right reached 16.01 °C. After extinction, ten seconds of contact raised the pan to 90.23 °C in both hosts. Moving it left preserved its temperature. Restore a partial shutter setting and repeat 600 steps to byte-identical saves. Require a residual below 0.0001 J across the loaded fuel, iron, air, wall and exported energy. Observed absolute residuals were 9.31 × 10⁻⁹ J (grid) and 1.21 × 10⁻⁸ J (mesh). Compare total consumed oxygen against the fuel debit even while the pad supplies the iron. Exercise HOT2 through HOT6 migration and HOT7 restart. Sound tests check silent, flow-only and two burning conditions with bounded PCM amplitude.
 
+### Range sound
+
+The [mixer](../games/clearing/woodland_sound.hpp) renders stereo signed 16-bit PCM at 24 kHz for both clearings. The [Windows player](../games/clearing/windows_audio.hpp) queues four 600-frame buffers. [Fire](../games/clearing/fire_sound.hpp) follows burn intensity, range to the listener and direction. Independent wind synthesis follows estimated air velocity at the camera. Try the [listening comparison](../games/clearing/README.md#local-wind-and-sound).
+
+Run [clearing_tests](clearing.cpp). With a cold, unlit range, measure at (1.4, 1.57, 1.25) m with door and window closed, then open both and compare with (−2, 1.57, 3.5) m. Grid and mesh both gave approximately 0.006 m/s closed, 2.48 m/s in the draft and 0.12 m/s in the corner. The shared outdoor test read 4.24 m/s in the clearing and 1.85 m/s behind an added upwind wall. Check the analytical single path, calm, wind reversal, listener rotation and unchanged saved state. These check the estimator's behaviour, without validating a physical velocity field.
+
+Compare one continuous second with forty 25 ms refills. Require identical PCM, bounded peaks, silence after fade, increased RMS from quarter to full fire and ember peaks over six times full-fire RMS. After the wind fades, combined sound must match the independently rendered fire bit for bit. At 4 m/s, outdoor wind must exceed twice the indoor RMS. As a brightness proxy, compare summed squared differences of successive samples with total squared amplitude. The outdoor ratio must exceed twice the indoor ratio and stay below 0.16.
+
+The local optimized Windows probe took about 19–20 µs per 25 ms stereo buffer for synthesis alone. A five-second waveOut check submitted 120,600 stereo frames with no failed writes or observed queue starvation. Signal checks cannot establish acoustic realism or speaker quality.
+
 ### Live range measurements
 
 Windows x64 Release, RTX 4070 Ti SUPER, 1920 × 1080. In each game drag from full draft to the first notch, click the centre plate, pause with the pan warming, save, exit and reload. The first 780 rows of the paused captures matched byte for byte in each game. Record the resumed session while shutting the inlet, opening it two notches, closing and reopening the flue, then moving the pan left. F4 exports the F3 history. Inspect the hidden view and extinguish the fire.

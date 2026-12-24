@@ -2,6 +2,19 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-23 · Wind at the listener
+
+- Nathan wants the player to sample local airflow. The older mix coupled a wind-like sound to the range. Both games now use the active camera, including the close views. Fire keeps the ember events with a quieter background. [Wind](../docs/Environmental_and_Resource_Systems.md#listener-wind-estimate) has its own noise, speed, direction and indoor filter. The estimate is read-only. Replace straight paths and outdoor shelter rays with resolved flow when available. Interior obstacles, eddies and canopy permeability remain open.
+- [Try the clearing](../games/clearing/README.md#local-wind-and-sound). M leaves the range. O and V open the door and window. Walk across the draft and watch Local wind. B reverses, G toggles prevailing wind, F7 toggles all sound and F8 toggles wind audio alone. Lab and ridge stay silent.
+- All 10 tests passed. [Signal and flow checks](../tests/README.md#range-sound) gave about 2.48 m/s in the draft versus 0.12 in the corner in both games. Played both Windows ranges and walked through both cabins, checked controls and fixed a clipped keyboard hint. The disposable local build/wind-and-fire.wav has three seconds each of outdoors, shut cabin, cross draft, corner, reversed draft, range and isolated fire. Physical speaker balance still needs listener feedback.
+
+## 2026-12-23 · Earlier range audio
+
+- Nathan liked the revised crackles but found the wind dominant. The continuous flame contributed most of that sound. Reduced its median level by about 7 dB and draft by about 10 dB, softened swells and kept the ember timing and gain unchanged. The local build/fire-balance.wav compares six seconds each of the two filtered mixes at equal output gain.
+
+- Nathan heard steady static and popcorn-like snaps. The hiss was present in offline PCM from bda129d. The shared [generator](../games/clearing/fire_sound.hpp) now separates the low flame, softer draft and short ember clusters. Fire intensity and measured flue flow still drive the sound. Keep tuning separate from the simulation.
+- [Listening and signal checks](../tests/README.md#range-sound) cover full and restricted burns. All 10 tests passed. Played both Windows ranges, checked slider, F7, pause, acceleration and extinction. A five-second waveOut probe queued 121,200 samples with no failed writes or observed starvation. Physical speaker response remains unverified. The local build/fire-comparison.wav contains six seconds each of old and revised full burn and is disposable.
+
 ## 2026-12-23 · Oxygen calibration and working range
 
 - Nathan's accuracy question was about **whether the clear chimney and wall intake could sustain the fire** with door and window shut. Address physical plausibility separately from whether the current code produces the displayed values. The old oxygen debit was about 37 times too high. [Budget and assumptions](../docs/Environmental_and_Resource_Systems.md#combustion-and-range-draft) use 13.1 MJ/kg O₂ on total heat release. Use fixed-step time acceleration during play. Append `--legacy-oxygen` to an executable command only for historical comparisons.

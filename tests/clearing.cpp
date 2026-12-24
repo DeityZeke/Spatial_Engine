@@ -4,7 +4,7 @@
 #include <iostream>
 #include "heat_lab.hpp"
 #include "heat_array.hpp"
-#include "fire_sound.hpp"
+#include "woodland_sound.hpp"
 using namespace clearing;
 #define CHECK(expr)                                                                                          \
     do {                                                                                                     \
@@ -1744,24 +1744,108 @@ void rangeTrial(Style style) {
     CHECK(std::abs(oxygen + a.oxygenIn - a.oxygenOut - a.oxygenUsed - a.room.oxygen()) < 1e-8);
     CHECK(std::abs(a.oxygenUsed * w.oxygenDensity * w.joulesPerKgO2 - (fuel - w.fuelJ())) < 1e-4);
 }
-void fireAudio() {
-    auto amplitude = [](float fire, float flow) {
-        FireSound sound;
-        std::array<std::int16_t, FireSound::sampleRate> pcm{};
-        sound.fill(pcm, fire, flow);
-        double total = 0;
-        for (int sample : pcm) {
-            CHECK(std::abs(sample) < 11000);
-            total += sample * sample;
-        }
-        return std::sqrt(total / pcm.size());
+void woodlandAudio(Style style) {
+    World w;
+    w.stove.emplace(false, true);
+    auto view = build(style, w);
+    auto flow = w.draft(view.air);
+    auto sample = [&](Vec point) { return w.windAt(point, flow, view.air.obstacles.get()); };
+    auto outside = sample({2, 1.57, -7.4});
+    CHECK(!outside.indoors && length(outside.velocity) > 3);
+    // An upwind wall shelters the same listener. Reversing wind puts the wall downwind.
+    Scene wall;
+    wall.items.push_back({1, Box{{-4, 0, -10}, {5, 4, -9}}, 0});
+    Obstacles shelter(wall);
+    auto sheltered = w.windAt({2, 1.57, -7.4}, flow, &shelter);
+    CHECK(length(sheltered.velocity) < .6 * length(outside.velocity));
+    w.reversed = true;
+    CHECK(w.windAt({2, 1.57, -7.4}, flow, &shelter).velocity == w.windVelocity());
+    w.reversed = false;
+    w.windy = false;
+    CHECK(sample({2, 1.57, -7.4}).velocity == Vec{});
+    w.windy = true;
+    Vec centre{1.4, 1.57, 1.25}, corner{-2, 1.57, 3.5};
+    auto closed = sample(centre);
+    w.apply(Action::door);
+    w.apply(Action::window);
+    view = build(style, w);
+    flow = w.draft(view.air);
+    auto before = w.saveCabin();
+    auto crossDraft = sample(centre);
+    auto away = sample(corner);
+    CHECK(crossDraft.indoors && away.indoors && crossDraft.velocity.x > 0);
+    CHECK(length(crossDraft.velocity) > 4 * length(away.velocity));
+    CHECK(length(crossDraft.velocity) > 4 * length(closed.velocity));
+    auto forward = listen(Walker{centre, 0}, crossDraft, 0);
+    auto back = listen(Walker{centre, 3.14159265}, crossDraft, 0);
+    CHECK(forward.windPan < 0 && back.windPan > 0 && forward.windSpeed == back.windSpeed);
+    CHECK(before == w.saveCabin());
+    std::cout << "Local wind m/s outside " << length(outside.velocity) << " lee "
+              << length(sheltered.velocity) << " shut " << length(closed.velocity) << " draft "
+              << length(crossDraft.velocity) << " corner " << length(away.velocity) << std::endl;
+    w.reversed = true;
+    flow = w.draft(view.air);
+    CHECK(sample(centre).velocity.x < 0);
+    // An inlet and outlet of 1 m² carrying 2 m³/s give 2 m/s at the inlet.
+    Draft pair{};
+    pair.bands = {2, -2};
+    pair.vents = {{{1, {-2, 1, 2}, .5, 1.5}, {-1, 0, 0}}, {{1, {2, 1, 2}, .5, 1.5}, {1, 0, 0}}};
+    CHECK(w.windAt({-2, 1, 2}, pair, nullptr).velocity == (Vec{2, 0, 0}));
+    pair.bands = {0, 0};
+    CHECK(w.windAt(centre, pair, nullptr).velocity == Vec{});
+}
+void soundMix() {
+    struct Levels {
+        double rms, brightness;
+        int peak;
     };
-    CHECK(!amplitude(0, 0) && amplitude(0, 15) > 0);
-    CHECK(amplitude(1, 25) > amplitude(.25, 5));
+    auto measure = [](SoundScene scene) {
+        WoodlandSound sound, streaming;
+        std::vector<StereoFrame> pcm(WoodlandSound::sampleRate), blocks(pcm.size());
+        sound.fill(pcm, scene);
+        for (size_t i = 0; i < blocks.size(); i += 600)
+            streaming.fill(std::span(blocks).subspan(i, 600), scene);
+        CHECK(blocks == pcm);
+        double total = 0, difference = 0;
+        int peak = 0;
+        StereoFrame previous{};
+        for (auto frame : pcm) {
+            for (int j : {0, 1}) {
+                int s = frame[j], d = s - previous[j];
+                total += s * s;
+                difference += d * d;
+                peak = std::max(peak, std::abs(s));
+            }
+            previous = frame;
+        }
+        CHECK(peak < 11000);
+        sound.fill(blocks, {});
+        CHECK(std::all_of(blocks.begin() + blocks.size() / 2, blocks.end(),
+                          [](StereoFrame s) { return s == StereoFrame{}; }));
+        return Levels{std::sqrt(total / (2 * pcm.size())), total ? difference / total : 0, peak};
+    };
+    CHECK(measure({}).rms == 0);
+    auto outside = measure({.windSpeed = 4});
+    auto inside = measure({.windSpeed = 4, .indoors = true});
+    CHECK(outside.rms > 2 * inside.rms && inside.rms > 0);
+    CHECK(outside.brightness > inside.brightness * 2 && outside.brightness < .16);
+    auto flame = measure({1, 1});
+    CHECK(flame.rms > measure({.25f, 1}).rms && flame.peak > 6 * flame.rms);
+    // Wind synthesis and movement never perturb the fire's random sequence.
+    WoodlandSound mixed, solo;
+    std::vector<StereoFrame> a(WoodlandSound::sampleRate), b(a.size());
+    mixed.fill(a, {1, 1, 0, 3, .5f});
+    solo.fill(b, {1, 1});
+    CHECK(a != b);
+    mixed.fill(a, {1, 1});
+    solo.fill(b, {1, 1});
+    // Allow the smoothing filter to drain fully before a bit-for-bit comparison.
+    CHECK(std::equal(a.begin() + 3 * a.size() / 4, a.end(), b.begin() + 3 * b.size() / 4));
 }
 int main() {
-    fireAudio();
+    soundMix();
     for (auto style : {Style::grid, Style::mesh}) {
+        woodlandAudio(style);
         calibratedFire(style);
         rangeTrial(style);
     }

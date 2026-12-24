@@ -7,7 +7,7 @@
 #include "heat_array.hpp"
 #include "preview.hpp"
 #include "profiler.hpp"
-#include "range_audio.hpp"
+#include "windows_audio.hpp"
 #include <chrono>
 #include <bit>
 #include <filesystem>
@@ -78,7 +78,7 @@ struct Game {
     Walker forgeView{{0, .90625, 2.98}, 0, -.68};
     Walker rangeView{{0, .953125, 2.32}, 0, -.41};
     bool sliding{};
-    bool muted{};
+    bool muted{}, windMuted{};
     void shutter(int value) {
         value = std::clamp(value, 0, 8);
         dirty |= value != world.shutter;
@@ -389,8 +389,15 @@ struct Game {
         until = GetTickCount64() + 1100;
     }
     void key(int k) {
-        if (world.range() && k == VK_F7) {
-            muted = !muted;
+        if (!lab && !ridge && (k == VK_F7 || k == VK_F8)) {
+            if (k == VK_F7) {
+                muted = !muted;
+                notice = muted ? "Sound off" : windMuted ? "Sound on    /    Wind muted" : "Sound on";
+            } else {
+                windMuted = !windMuted;
+                notice = windMuted ? "Wind sound off" : muted ? "Wind on    /    F7 to unmute" : "Wind sound on";
+            }
+            until = GetTickCount64() + 1200;
             return;
         }
         if (k == VK_F2 && profile.active) {
@@ -450,7 +457,7 @@ struct Game {
                     return;
                 }
                 if (k != VK_F5 && k != VK_F9 && k != VK_F12 && k != 'H' && k != 'P' && k != 'F' && k != 'C' &&
-                    k != 'V' && k != 'O')
+                    k != 'V' && k != 'O' && k != 'G' && k != 'B')
                     return;
             }
             if (k == 'Q') {
@@ -1212,7 +1219,7 @@ struct Display {
                           stove.temperature(0), stove.temperature(1), stove.temperature(2), stove.temperature(3));
             caption(638, 14, line, white);
             caption(14, 506, "Click a plate to move the pan   1 2 3      Drag brass slider   [ ]      F Fire   U Fuel   C Flue", gold);
-            caption(14, 537, "X Hold 10x   P Pause   V Window   O Door   F5 Save   F9 Load   F7 Sound   H Hide   M Walk", white);
+            caption(14, 537, "X 10x   P Pause   V Window   O Door   G Wind   F5 Save   F9 Load   F7 Sound   F8 Wind audio   H Hide   M Walk", white);
             return;
         }
         auto reading = stove.plateReading(g.world.airState.room, g.world.boundary(), g.world.fixedCooling,
@@ -1325,8 +1332,8 @@ struct Display {
                               : "Move the top piece away and watch its temperature");
         caption(14, 502, line, gold);
         caption(14, 536,
-                "M   Return    F   Fire    C   Flue    V   Window    O   Door    P   Pause    F5   Save "
-                "cabin    F9   Load    F3   Stats    H   Hide",
+                "M Return   F Fire   C Flue   V Window   O Door   G Wind   P Pause   F5 Save   F9 Load   "
+                "F7 Sound   F8 Wind audio   H Hide",
                 white);
     }
     void drawBuild(Game &g, const Draft &rates) {
@@ -1431,7 +1438,7 @@ struct Display {
             GetTickCount64() < p.feedback ? (p.saved ? "CSV exported beside executable" : "CSV export failed")
                                           : "F2   Side       F3   Close       F4   CSV");
     }
-    RangeAudio audio;
+    WindowsAudio audio;
     void draw(Game &g, Vulkan &renderer) {
         g.update(renderer);
         // Draw HUD primitives in logical coordinates. Restore device pixels
@@ -1442,6 +1449,7 @@ struct Display {
         SetViewportExtEx(dc, width, height, nullptr);
         SelectObject(dc, font);
         if (g.lab) {
+            audio.play({});
             if (g.array)
                 drawArray(*g.array, renderer);
             else
@@ -1454,10 +1462,14 @@ struct Display {
         }
         auto &w = g.ridge ? g.ridge->valley : g.world;
         auto rates = w.draft(g.ridge ? g.ridge->view.air : g.frame.air);
-        if (g.world.range()) {
-            bool audible = g.tending && !g.paused && !g.muted && GetForegroundWindow() == win;
-            audio.play(audible ? float(rates.fire.intensity) : 0, audible ? float(std::abs(rates.shaft) * 1000) : 0);
+        auto localWind = g.ridge ? WindSample{} : w.windAt(g.camera().eye, rates, g.frame.air.obstacles.get());
+        SoundScene scene{};
+        if (!g.ridge && !g.paused && !g.muted && GetForegroundWindow() == win) {
+            scene = listen(g.camera(), localWind, rates.fire.intensity);
+            if (g.windMuted)
+                scene.windSpeed = 0;
         }
+        audio.play(scene);
         Vec f = g.camera().forward(), e = g.camera().eye;
         preview::Camera camera{{float(e.x), float(e.y), float(e.z)},
                                float(w.airState.seconds),
@@ -1677,14 +1689,18 @@ struct Display {
             std::snprintf(line, sizeof(line), "Fire %.0f%%  %.1f kW  |  %.0f g  U Wood", 100 * fire,
                           World::fullWatts * fire / 1000, w.fuelJ() * 1000 / World::yieldJPerKg);
             caption(706, 110, line, w.burning && fire < 1 ? warning : bright, 304);
+            std::snprintf(line, sizeof(line), "Local wind  ~%.2f m/s%s", length(localWind.velocity),
+                          g.muted ? "    Muted" : g.windMuted ? "    Wind muted" : "");
+            caption(706, 142, line, mint, 304);
+            caption(766, 470, "F7  Sound    F8  Wind audio", mint, 244);
             caption(
                 14, 504,
-                "WASD Move   Drag / arrows Look   Z Crouch   O Door   V Window   T High / low   Y Canopy   "
-                "F Fire   C Flue   L Lantern",
+                "WASD Move  Drag/arrows Look  Z Crouch  O Door  V Window  T High/low  Y Canopy  "
+                "F Fire  C Flue  L Lantern  H Hide",
                 bright);
             caption(14, 536,
                     "[] Window  X Boards  R Rain  G Wind  B Reverse  I Trails  N Night  P Pause  "
-                    "Q Build  M Hearth  J Lab  K Ridge  F3 Stats  H Hide",
+                    "Q Build  M Hearth  J Lab  K Ridge  F3 Stats",
                     mint);
             const char *actions[] = {
                 "",

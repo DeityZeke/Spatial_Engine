@@ -91,8 +91,7 @@ double World::transmission(Vec p) const {
 Environment World::settings(const Openings &air, double seconds, Burn *prepared) const {
     if (air.count > maxGaps)
         throw std::invalid_argument("invalid gap count");
-    double speed = windy ? (reversed ? -3. : 3.) : 0.;
-    Vec wind{speed, 0, speed};
+    Vec wind = windVelocity();
     Environment env{profile,
                     shell,
                     minVolume,
@@ -148,13 +147,68 @@ Environment World::settings(const Openings &air, double seconds, Burn *prepared)
     return env;
 }
 Draft World::draft(const Openings &air) const {
-    auto flow = airflow(airState.room, settings(air));
+    auto env = settings(air);
+    auto flow = airflow(airState.room, env);
     auto &q = flow.bands;
     double gaps = 0;
     for (size_t i = firstExtra; i < q.size(); i++)
         gaps += q[i];
     double door = q[0] + q[1], window = q[2] + q[3], shaft = q[4], intake = q[5];
-    return {std::move(flow), door, window, shaft, intake, gaps};
+    return {std::move(flow), door, window, shaft, intake, gaps, std::move(env.vents)};
+}
+WindSample World::windAt(Vec point, const Draft &flow, const Obstacles *shelter) const {
+    if (!interior(point)) {
+        Vec wind = windVelocity();
+        double speed = length(wind);
+        if (!speed || !shelter)
+            return {wind, false};
+        // Sample a narrow fan upwind. An obstruction's lee fades with distance.
+        Vec upwind = wind * (-1 / speed), across = cross(upwind, {0, 1, 0});
+        double exposure = 0;
+        constexpr double reach = 8;
+        for (int i = -2; i <= 2; ++i) {
+            auto hit = shelter->distance(point, upwind + across * (.12 * i), reach);
+            exposure += hit ? .2 + .8 * *hit / reach : 1.;
+        }
+        return {wind * (exposure / 5), false};
+    }
+    // Read-only approximation for the one-room preview. Distribute each inlet
+    // among the outlets by their share of exhaust. Each path has a faster core
+    // and a soft edge. Opposing contributions combine as vectors.
+    if (flow.vents.size() != flow.bands.size())
+        throw std::invalid_argument("draft geometry mismatch");
+    Vec velocity{};
+    double exhaust = 0;
+    for (double q : flow.bands)
+        exhaust += std::max(0., -q);
+    auto centre = [](const Aperture &a) {
+        // The exterior chimney cap connects to the room at the hearth.
+        return Vec{a.centre.x, .5 * (a.bottom + a.top), a.centre.z};
+    };
+    for (size_t i = 0; i < flow.bands.size(); ++i) {
+        if (flow.bands[i] <= 0)
+            continue;
+        auto &a = flow.vents[i].opening;
+        Vec start = centre(a);
+        for (size_t j = 0; j < flow.bands.size(); ++j) {
+            if (flow.bands[j] >= 0)
+                continue;
+            auto &b = flow.vents[j].opening;
+            Vec path = centre(b) - start;
+            double span = length(path);
+            if (span < 1e-6)
+                continue;
+            Vec direction = path * (1 / span);
+            double t = std::clamp(dot(point - start, direction) / span, 0., 1.);
+            Vec offset = point - (start + path * t);
+            double area = std::lerp(a.area, b.area, t) + .15 * span * t * (1 - t);
+            double volumeRate = flow.bands[i] * (-flow.bands[j] / exhaust);
+            // Fall off gradually away from the core to represent entrained room air.
+            double weight = 1. / (1. + dot(offset, offset) / (.04 + .28 * area));
+            velocity = velocity + direction * (weight * volumeRate / area);
+        }
+    }
+    return {velocity, true};
 }
 void World::tick(const Openings &air, double dt, AtmosphereWork *work) {
     Shelter site{*this, air, {}};

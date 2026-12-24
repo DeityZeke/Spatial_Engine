@@ -1,27 +1,27 @@
 #pragma once
-#include "fire_sound.hpp"
-#include <array>
+#include "woodland_sound.hpp"
 #include <mmsystem.h>
 
 namespace clearing {
-// Four 25 ms buffers. Only the foreground Windows range preview requests a device.
-class RangeAudio {
+// Four 25 ms stereo buffers. Only an audible scene requests a device.
+class WindowsAudio {
     HWAVEOUT device{};
-    FireSound sound;
+    WoodlandSound sound;
     std::array<WAVEHDR, 4> buffers{};
-    std::array<std::array<std::int16_t, FireSound::sampleRate / 40>, 4> pcm{};
+    std::array<std::array<StereoFrame, WoodlandSound::sampleRate / 40>, 4> pcm{};
     size_t next{};
     bool attempted{};
 
   public:
-    RangeAudio() = default;
-    RangeAudio(const RangeAudio &) = delete;
-    RangeAudio &operator=(const RangeAudio &) = delete;
-    void play(float fire, float draft) {
-        if (!attempted && (fire || draft)) {
+    WindowsAudio() = default;
+    WindowsAudio(const WindowsAudio &) = delete;
+    WindowsAudio &operator=(const WindowsAudio &) = delete;
+    void play(SoundScene scene) {
+        if (!attempted && (scene.fire || scene.windSpeed)) {
             attempted = true;
-            constexpr DWORD rate = FireSound::sampleRate;
-            WAVEFORMATEX format{WAVE_FORMAT_PCM, 1, rate, rate * 2, 2, 16, 0};
+            constexpr DWORD rate = WoodlandSound::sampleRate;
+            static_assert(sizeof(StereoFrame) == 4);
+            WAVEFORMATEX format{WAVE_FORMAT_PCM, 2, rate, rate * 4, 4, 16, 0};
             HWAVEOUT output{};
             if (waveOutOpen(&output, WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR)
                 return;
@@ -35,17 +35,17 @@ class RangeAudio {
                 break;
             if (!(b.dwFlags & WHDR_PREPARED)) {
                 b.lpData = reinterpret_cast<char *>(pcm[next].data());
-                b.dwBufferLength = DWORD(pcm[next].size() * sizeof(std::int16_t));
+                b.dwBufferLength = DWORD(pcm[next].size() * sizeof(StereoFrame));
                 if (waveOutPrepareHeader(device, &b, sizeof b) != MMSYSERR_NOERROR)
                     return;
             }
-            sound.fill(pcm[next], fire, draft);
+            sound.fill(pcm[next], scene);
             if (waveOutWrite(device, &b, sizeof b) != MMSYSERR_NOERROR)
                 return;
             next = (next + 1) % buffers.size();
         }
     }
-    ~RangeAudio() {
+    ~WindowsAudio() {
         if (!device)
             return;
         waveOutReset(device);

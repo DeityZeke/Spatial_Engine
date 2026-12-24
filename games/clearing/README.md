@@ -6,6 +6,14 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Local wind and sound
+
+The active camera is the listener. In either clearing, leave the fire off and open the door (**O**) and window (**V**). Walk across the draft between them, then into a corner. Watch **Local wind** in m/s and listen for the change. Turn around to swap the upwind side in stereo. **B** reverses the actual wind. **G** toggles prevailing wind. Heat can still move air when the weather is calm.
+
+**F8** mutes just the wind. Try it beside a lit fire to isolate the crackles. **F7** mutes all sound. Both controls last for this session and leave the simulation running. **P** pauses. Sound needs an active Windows game window and an output device. The lab and ridge are silent.
+
+Outside, nearby upwind obstacles shelter you. Inside, the [local wind estimate](../../docs/Environmental_and_Resource_Systems.md#listener-wind-estimate) follows air moving between openings. The indoor mix also softens high frequencies. The hearth has its own sound that changes with burn intensity, distance and direction. In the close view the listener moves to the work surface with the camera.
+
 ## Cut and carry wood
 
 ![Four split pieces beside the shortened log](wood-split.png)
@@ -29,7 +37,7 @@ Launch [Microvoxel Range.cmd](../microvoxel/Range.cmd) or [Traditional 3D Range.
 
 1. Drag the **brass slider** left until one mark remains open. Watch the flame shrink. Close it fully, then slide right to reopen. **[** and **]** move one notch. With ignition enabled, combustion resumes as draft returns. **C** closes or opens the flue.
 2. Return to full draft. Hold **X** for about 12 seconds to run two simulated minutes. Click the fire to extinguish it or press **F**. Click the middle plate or press **2**. The centre iron can still heat the pan. Click either side plate or press **1** or **3** to move it off the centre.
-3. Hide the readings with **H**. Listen for the fire and air drawn through the inlet. **F7** toggles sound during this session. Audio needs a Windows output device and an active range window. **P** pauses. **U** adds wood. **M** switches between the close view and walking.
+3. Hide the readings with **H**. Press **F8** to isolate the fire while adjusting the slider. Press it again to hear the room draft. **U** adds wood. **M** switches between the close view and walking. Try the [wind comparison](#local-wind-and-sound).
 4. Press **F5** in the range view. In a fresh range launch, **F9** restores the cabin, slider, wood and thermal state from the game's separate `RangeTrial` save. **F3** opens the profiler and **F4** exports recent history.
 
 The three iron plates touch along their sides. The skillet's base is its thermal body. The rim, grip and casing are visual details. Heat transfer to the pan uses the same contact calculation as the [copper trial](#compare-copper-cooling). Review the [draft and heat assumptions](../../docs/Environmental_and_Resource_Systems.md#combustion-and-range-draft) and [measurements](../../tests/README.md#calibrated-combustion).
