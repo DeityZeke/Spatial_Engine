@@ -1,4 +1,5 @@
 #include "clearing.hpp"
+#include "condensed.hpp"
 #include <random>
 
 namespace clearing {
@@ -202,6 +203,8 @@ void refreshConstruction(Frame &frame, Style style, const World &w) {
             air = channels(frame.geometry);
     }
     air.obstacles = std::move(index);
+    // A vertical collection ray starts above the bucket handle.
+    air.bucketCovered=air.obstacles->distance({2.17,.68,-1.48},{0,1,0},10).has_value();
     if (w.range()) {
         auto port = frame.geometry.opening({{-.125, .140625, 3.34375}, {.125, .171875, 3.4375}}, 2);
         if (!port)
@@ -252,6 +255,7 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
         double x = -3 + i * .316;
         solid({x, 0, 0}, {-3 + (i + 1) * .316, .075, 5}, i % 2 ? 0x0495653c : 0x04895a36);
     }
+    double westStart=w.panel ? Panel::end/128. : .17;
     for (int i = 0; i < 12; i++) {
         double y = i * .22, h = (i + 1) * .22;
         Color c = i % 3 == 0 ? 0x04a15b31 : 0x0494522a;
@@ -271,11 +275,11 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
         solid({-3, y, 4.83}, {3, h, 5}, c);
         if (i == 1) {
             // Low makeup-air slot with a centre bar.
-            solid({-3, y, .17}, {-2.83, h, 3.6}, c);
+            solid({-3, y, westStart}, {-2.83, h, 3.6}, c);
             solid({-3, y, 3.83}, {-2.83, h, 3.87}, timber);
             solid({-3, y, 4.1}, {-2.83, h, 4.83}, c);
         } else
-            solid({-3, y, .17}, {-2.83, h, 4.83}, c);
+            solid({-3, y, westStart}, {-2.83, h, 4.83}, c);
         if (i < 4 || i >= 10)
             solid({2.83, y, .17}, {3, h, 4.83}, c);
         else {
@@ -289,6 +293,41 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
                        {{-3, 0, 0}, {-2.83, 2.6, 5}},
                        {{2.83, 0, 0}, {3, 2.6, 5}},
                        {{-3, 0, 4.83}, {3, 2.6, 5}}};
+    if(w.panel) {
+        auto &part=w.panel->solid();
+        auto &pose=part.body.pose();
+        // Project the walk barrier independently of the stock partition.
+        // The low intake at the back does not admit a standing player.
+        using Mask=Condensed<bool>;
+        auto wall=Mask::Value::solid(true);
+        GridBox footprint{{-3072,0,0},{-2896,2704,5120}};
+        Mask walk(footprint,8,wall);
+        auto opening=footprint;
+        opening.lo[2]=8*Panel::start;
+        opening.hi[2]=8*Panel::end;
+        walk=walk.painted(opening,{});
+        for(auto &f:part.fragments) {
+            // Axis permutations keep endpoints exact. Rigid::bounds
+            // deliberately widens broad-phase boxes around their edges.
+            auto a=pose.point(f.support.lo), d=pose.point(f.support.hi);
+            Box b{{std::min(a.x,d.x),std::min(a.y,d.y),std::min(a.z,d.z)},
+                  {std::max(a.x,d.x),std::max(a.y,d.y),std::max(a.z,d.z)}};
+            auto c=w.panel->definitions()[f.source].density==600 ? timber : rock;
+            solid(b.lo,b.hi,c,sidingPanel);
+            if(b.lo.x<footprint.bounds().hi.x && b.hi.x>footprint.bounds().lo.x) {
+                auto strip=opening;
+                strip.lo[2]=index(b.lo.z);
+                strip.hi[2]=index(b.hi.z);
+                walk=walk.painted(strip,wall);
+            }
+        }
+        result.blockers.erase(result.blockers.begin()+2);
+        walk.visit([&](GridBox b,auto,const Mask::Value *v) {
+            if(v && v->payload) result.blockers.push_back(b.bounds());
+            return true;
+        });
+        if(Panel::stored(part)) result.blockers.push_back(Panel::bounds(part));
+    }
     for (double x : {-3., -.75, .59, 2.86})
         solid({x, 0, -.09}, {x + .16, 2.76, .23}, timber);
     if (local) {
@@ -323,6 +362,15 @@ Frame build(Style style, const World &w, Layout layout, const Scene *customScree
     for (double z : {1.49, 3.28})
         solid({2.76, .9, z}, {3.08, 2.2, z + .12}, timber, window);
     result.shell.equipment=s.items.size();
+    if(w.panel) {
+        // Permanent cross rails touch the underside of the stock at its
+        // base beam and a raised board. Keep the bucket clear underneath.
+        for(int rail:{0,1}) {
+            double z=(rail?-393.:-125.)/128, h=(rail?107.:104.)/128;
+            solid({1.21,h-.10,z-.023},{2.87,h,z+.023},oak,scenery,true);
+            for(double x:{1.31,2.66}) solid({x,0,z-.075},{x+.12,h-.10,z+.075},timber);
+        }
+    }
     if (w.range()) {
         constexpr double y = WaterKit::shelf, t = 1. / 128;
         constexpr Color brass = 0x0be9ab55;

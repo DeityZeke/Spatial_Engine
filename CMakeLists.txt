@@ -67,6 +67,9 @@ if(BUILD_TESTING)
     target_link_libraries(checkpoint_tests PRIVATE spatial_environment)
     add_test(NAME checkpoint COMMAND "${CMAKE_COMMAND}" "-DTEST=$<TARGET_FILE:checkpoint_tests>" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/checkpoint.cmake")
     if(SPATIAL_CLEARING)
+        add_executable(wall_trial_tests tests/wall_trial.cpp)
+        target_link_libraries(wall_trial_tests PRIVATE clearing)
+        add_test(NAME wall_trial COMMAND wall_trial_tests)
         add_executable(carpentry_tests tests/carpentry.cpp)
         target_link_libraries(carpentry_tests PRIVATE clearing)
         add_test(NAME carpentry COMMAND carpentry_tests)
@@ -170,6 +173,10 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
     add_custom_target(asset_check
         COMMAND "${CMAKE_COMMAND}" "-Dbin=$<TARGET_FILE_DIR:microvoxel>"
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/asset_check.cmake"
+        DEPENDS microvoxel traditional_3d USES_TERMINAL VERBATIM)
+    add_custom_target(wall_check
+        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:microvoxel>" --wall-check
+        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:traditional_3d>" --wall-check
         DEPENDS microvoxel traditional_3d USES_TERMINAL VERBATIM)
     add_custom_target(light_check
         COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:microvoxel>" --light-check

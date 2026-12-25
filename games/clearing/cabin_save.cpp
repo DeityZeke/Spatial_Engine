@@ -6,7 +6,7 @@ namespace {
 using records::valid;
 constexpr unsigned legacy = 0x02544f48, timber = 0x03544f48, area = 0x04544f48, directOnly = 0x05544f48,
                    mutual = 0x06544f48, rangeVersion = 0x07544f48, wet = 0x08544f48, runoff = 0x09544f48,
-                   hydraulic = 0x0a544f48;
+                   hydraulic = 0x0a544f48, modularWall = 0x0b544f48;
 } // namespace
 save::Bytes World::saveCabin(Vec origin) const {
     valid(stove.has_value());
@@ -17,6 +17,10 @@ save::Bytes World::saveCabin(Vec origin) const {
     };
     block(stove->encode());
     block(workshop.encode());
+    if(panel) {
+        valid(range());
+        block(MaterialCheckpoint{*panel,0,{}}.encode());
+    }
     for (bool on : {opened, burning, lit, damper, raining, windy, reversed, day, canopy})
         w.put(on);
     w.put(unsigned(sash));
@@ -74,7 +78,7 @@ save::Bytes World::saveCabin(Vec origin) const {
     a.plumes.writeStationary(w, origin);
     valid(w.data.size() <= save::maxBytes - 8);
     records::Writer file;
-    file.put(range() ? hydraulic : rangeVersion);
+    file.put(panel ? modularWall : range() ? hydraulic : rangeVersion);
     file.put(records::checksum(w.data));
     file.data.insert(file.data.end(), w.data.begin(), w.data.end());
     return std::move(file.data);
@@ -84,13 +88,17 @@ World World::loadCabin(records::View bytes, Vec eye, Style style, std::optional<
     records::Reader r{bytes};
     auto version = r.get();
     valid(bytes.size() <= save::maxBytes &&
-          (version == hydraulic || version == runoff || version == wet || version == rangeVersion || version == mutual || version == directOnly ||
+          (version == modularWall || version == hydraulic || version == runoff || version == wet || version == rangeVersion || version == mutual || version == directOnly ||
            version == area || version == timber || version == legacy));
     auto hash = r.get();
     valid(hash == records::checksum(r.rest));
     World next;
     next.stove = Hearth::decode(r.take(r.get()));
     next.workshop = Workshop::decode(r.take(r.get()), eye);
+    if(version==modularWall) {
+        valid(lot.has_value());
+        next.panel=Panel::restore(r.take(r.get()));
+    }
     for (auto flag : {&next.opened, &next.burning, &next.lit, &next.damper, &next.raining, &next.windy,
                       &next.reversed, &next.day, &next.canopy}) {
         auto bit = r.get();

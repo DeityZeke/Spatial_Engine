@@ -9,7 +9,7 @@ Vec placement(unsigned i) {
 }
 constexpr unsigned version = 0x014c4956; // VIL1, fixed five by four layout
 }
-Village::Village(Style style, unsigned count, Start start, double spacing, bool graphics)
+Village::Village(Style style, unsigned count, Start start, double spacing, bool graphics, bool walls)
     : lots(count), provider(style) {
     if (!count || !std::isfinite(spacing) || spacing < 1)
         throw std::invalid_argument("invalid village layout");
@@ -22,12 +22,14 @@ Village::Village(Style style, unsigned count, Start start, double spacing, bool 
         auto &w = house(i);
         if (auto p = prototypes[active]) {
             w = house(*p);
+            if(walls) w.panel=Panel::make(i);
             lots[i].air = lots[*p].air;
             lots[i].exterior = lots[*p].exterior;
             lots[i].shell = lots[*p].shell;
             continue;
         }
         prototypes[active] = i;
+        if(walls) w.panel=Panel::make(i);
         w.stove.emplace(false, true);
         if (active) {
             w.stove->move(2, 1);
@@ -38,6 +40,50 @@ Village::Village(Style style, unsigned count, Start start, double spacing, bool 
         }
         rebuild(i, graphics);
     }
+}
+void Village::prepareWallTrial() {
+    if(!current.panel || !current.day || !current.opened || current.windowSteps)
+        throw std::logic_error("Expected a fresh wall trial");
+    apply(Action::daylight);
+    apply(Action::reverse);
+    current.apply(Action::window);
+    current.apply(Action::door);
+    // Prescribed initial reservoir. Only ordinary transport acts after launch.
+    auto &room=current.airState.room;
+    room.low={40,16,0};
+    room.high={35,36,1.6};
+    rebuild(focus,bool(lots[focus].exterior));
+}
+void Village::movePanel(unsigned plot,bool rack,const Walker &walker,Frame &active) {
+    auto &lot=lots.at(plot);
+    auto &w=house(plot);
+    if(!w.panel || w.panel->solid().body.field().domain!=Panel::first+plot ||
+       Panel::stored(w.panel->solid())==rack) throw std::invalid_argument("Invalid panel move");
+    auto next=std::make_shared<MaterialAssembly>(*w.panel);
+    next->place(Panel::first+plot,Panel::socket(rack));
+    auto eye=walker.eye+(lots.at(focus).origin-lot.origin);
+    auto b=Panel::bounds(next->solid());
+    if(eye.x>b.lo.x-.22 && eye.x<b.hi.x+.22 && eye.z>b.lo.z-.22 && eye.z<b.hi.z+.22)
+        throw std::invalid_argument("Panel destination occupied");
+    World proposal=w;
+    proposal.panel=next;
+    auto view=build(provider,proposal,Layout::village);
+    auto air=view.air;
+    std::shared_ptr<const Scene> exterior;
+    Shell shell{};
+    if(lot.exterior) {
+        auto grid=provider==Style::grid ? Frame{} : build(Style::grid,proposal,Layout::village);
+        auto &display=provider==Style::grid ? view : grid;
+        shell=display.shell;
+        exterior=std::make_shared<Scene>(display.geometry);
+    }
+    // No allocations after this point. The immutable old owner remains readable.
+    static_assert(std::is_nothrow_move_assignable_v<Frame>);
+    w.panel=std::move(next);
+    lot.air=std::move(air);
+    lot.exterior=std::move(exterior);
+    lot.shell=shell;
+    if(plot==focus) active=std::move(view);
 }
 void Village::rebuild(unsigned i, bool graphics) {
     auto &lot = lots.at(i);
@@ -174,7 +220,7 @@ save::Bytes Village::encode(const Walker &eye) const {
     file.data.insert(file.data.end(), body.data.begin(), body.data.end());
     return std::move(file.data);
 }
-Village Village::decode(records::View bytes, Style style, Walker &walker) {
+Village Village::decode(records::View bytes, Style style, Walker &walker,bool walls) {
     using records::valid;
     records::Reader r{bytes};
     valid(bytes.size() <= save::maxBytes && r.get() == version);
@@ -194,6 +240,7 @@ Village Village::decode(records::View bytes, Style style, Walker &walker) {
         lot.origin = placement(i);
         auto &w = next.house(i);
         w = World::loadCabin(r.take(r.get()), i == next.focus ? p : Walker{}.eye, style, lot.origin);
+        valid(bool(w.panel)==walls && (!walls || w.panel->solid().body.field().domain==Panel::first+i));
         valid(w.range() && !w.legacyOxygen && (i == next.focus || w.wood.find(Timber::Place::hand) < 0));
         auto &first = next.house(0);
         valid(w.raining == first.raining && w.day == first.day && w.windy == first.windy &&

@@ -19,7 +19,8 @@ enum Object : unsigned {
     lantern = 5,
     bucket = 6,
     flue = 7,
-    sawbench = 8
+    sawbench = 8,
+    sidingPanel = 9
 };
 enum class Action {
     door,
@@ -48,6 +49,7 @@ struct Openings {
     double fireboxArea{};
     Aperture tap{};
     double streamStop{};
+    bool bucketCovered{};
     struct Gap {
         WallOpening bands;
         Vec normal;
@@ -114,7 +116,18 @@ struct WaterKit {
     double accountedJ() const;
     double advance(Moisture &, const Moisture::Boundary &, const Openings &, bool rain, double dt);
 };
+// The placement belongs to the material owner. No separate installed flag.
+struct Panel {
+    static constexpr DomainId first=2000;
+    static constexpr int width=219,height=338,start=22,end=start+width;
+    static Rigid socket(bool rack);
+    static SolidOwner make(unsigned plot);
+    static SolidOwner restore(std::span<const uint8_t>);
+    static bool stored(const SolidPart &);
+    static Box bounds(const SolidPart &);
+};
 struct World {
+    SolidOwner panel;
     bool opened = false, burning = false, lit = true, damper = true, raining = false, windy = true,
          reversed = false, day = true;
     int windowSteps = 0;

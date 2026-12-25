@@ -99,6 +99,8 @@ A minimal game configuration can present ordinary campfires and pipes. Enabling 
 
 ## 5. Construction and industrial gameplay
 
+The [wall trial](../games/clearing/README.md#removable-wall) gives a single village component two uses. Reusing the west panel as a cover for the bucket leaves a walkable breach and exposes the cabin to crossflow. The same action can help one goal and hinder another. The trial uses fixed placements, explicit inspection viewpoints and an initially smoky room to make those tradeoffs easy to investigate.
+
 Player-built geometry defines capacity and boundaries. Custom reservoirs may hold configured fluids such as water, honey or lava; connectors, valves and pumps form networks. Ordinary pipes physically contain fluid, conveyors move discrete items with spacing, and configurable tubes can carry permitted items/fluids. Splitters, mergers, storage, consumers and manufacturers use common routing and transfer constraints. Engines, windmills, waterwheels, solar generation and batteries provide candidate energy systems. Bare and insulated wires obey the selected circuit and connection policy.
 
 Example: rainwater collected from a roof feeds a reservoir; wind power drives a pump to an elevated tank; a smeltery uses water and materials, warming the workshop; ventilation removes smoke. Loss of wind stops powered supply but does not delete water already in pipes. Freezing, fuel availability and output congestion are solvable problems rather than arbitrary scripted shutdowns.

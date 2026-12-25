@@ -388,6 +388,7 @@ struct Game {
                 throw std::runtime_error("no save directory");
             auto dir = overrideDir ? std::filesystem::path(overrideDir)
                                    : std::filesystem::path(local) / "SpatialEngine" / "Saves";
+            if(world.panel) dir /= "WallTrial";
             if (copperTrial)
                 dir /= "CopperTrial";
             if (afterheatTrial)
@@ -402,7 +403,7 @@ struct Game {
             if (village) {
                 file.replace_extension(".village");
                 if (load) {
-                    village = Village::decode(save::read(file), style, player);
+                    village = Village::decode(save::read(file), style, player, bool(world.panel));
                     lifting = -1;
                     inspectingTank = inspectingGlass = sliding = building = false;
                     dirty = true;
@@ -518,6 +519,29 @@ struct Game {
     int waterLevel = -1;
     size_t distantItems{};
     bool changedPlot{};
+    unsigned selectedLot{};
+    static Walker wallView() { return {{-5.6,1.57,-1.16},1.57-.71,-.104}; }
+    static Walker bucketView() { return {{4.08,.85,-3.36},-.79,-.18}; }
+    void panelAction() {
+        auto start=Profiler::Clock::now();
+        unsigned lot=overview ? selectedLot : village.focus;
+        bool store=!Panel::stored(village.house(lot).panel->solid());
+        try {
+            village.movePanel(lot,store,player,frame);
+            if(lot==village.focus) {
+                dirty=false;
+                waterLevel=int(world.water*4000);
+            }
+            changedPlot=true;
+            notice=store?"West wall moved onto trestles":"West wall reinstalled";
+        } catch(const std::invalid_argument &) {
+            notice="Move blocked   /   Step clear of the destination";
+        } catch(const std::exception &) {
+            notice="Panel move failed   /   No change";
+        }
+        until=GetTickCount64()+1400;
+        profile.pending.edit+=Profiler::elapsed(start);
+    }
     using Place = Timber::Place;
     bool carrying() const { return world.wood.find(Place::hand) >= 0; }
     unsigned target() {
@@ -584,8 +608,20 @@ struct Game {
         }
         if(kit && village && k==VK_F1 && !building && !tending) {
             overview=!overview;
+            selectedLot=village.focus;
             observer=Walker{Vec{28,37,-14}-village.lots[village.focus].origin,0,-.90};
             return;
+        }
+        if(world.panel && !building && !tending) {
+            if(k==VK_SPACE) return panelAction();
+            if(overview && (k==VK_OEM_4 || k==VK_OEM_6)) {
+                selectedLot=(selectedLot+(k==VK_OEM_4?Village::playable-1:1))%Village::playable;
+                return;
+            }
+            if(!overview && (k=='J' || k=='K')) {
+                player=k=='J'?wallView():bucketView();
+                return;
+            }
         }
         if(overview && k!=VK_F6 && k!=VK_F12 && k!=VK_F3 && k!=VK_F4 &&
            k!=VK_F2 && k!='P' && k!='H' && k!='N' && k!='R') return;
@@ -2381,6 +2417,22 @@ struct Display {
                 std::snprintf(status+std::strlen(status),sizeof(status)-std::strlen(status),
                               "   Sample   %u tests   %u rays   %u lit",s.lightVisits,s.shadowRays,s.lightHits);
             caption(x,367,status,RGB(255,216,145));
+            if(w.panel) {
+                auto i=g.overview ? g.selectedLot : g.village.focus;
+                auto &part=g.village.house(i).panel->solid();
+                auto inv=part.inventory();
+                bool stored=Panel::stored(part);
+                auto &air=i==g.village.focus ? g.frame.air : g.village.lots[i].air;
+                double opening=0;
+                for(unsigned j=0;j<air.count;++j)
+                    if(air.gaps[j].normal.x<0) opening+=air.gaps[j].bands.area();
+                std::snprintf(status,sizeof(status),"Panel %02u    %.1f kg    %.2f MJ    West %.2f m2    Bucket %s",
+                              i+1,inv.mass,inv.energy/1e6,opening,air.bucketCovered?"covered":"exposed");
+                caption(x,g.profile.active?311:174,status,RGB(153,234,203));
+                std::snprintf(status,sizeof(status),"Space  %s     %s",
+                              stored?"Reinstall panel":"Move to trestles",g.overview?"[ ]  Select house":"J  Wall     K  Bucket");
+                caption(x,g.profile.active?339:202,status,RGB(255,216,145));
+            }
         }
         if (g.show && w.legacyOxygen)
             caption(14, 395, "Regression   /   accelerated oxygen", RGB(255, 203, 118));
@@ -2409,6 +2461,7 @@ struct Display {
 #include "yard_check.inl"
 #include "module_check.inl"
 #include "light_check.inl"
+#include "wall_check.inl"
 
 void benchmarkAssets(Game &g, Display &display, Vulkan &renderer, const std::filesystem::path &dir) {
     std::string prefix=g.style==Style::grid ? "asset-grid-" : "asset-mesh-";
@@ -3458,7 +3511,9 @@ int play(Style style, int argc, char **argv) {
         bool inspect = assetCheck || surfaces;
         bool moduleCheck=argc==2 && std::string_view(argv[1])=="--module-check";
         bool lightCheck=argc==2 && std::string_view(argv[1])=="--light-check";
-        bool night=lightCheck || (argc==2 && std::string_view(argv[1])=="--night-village");
+        bool wallCheck=argc==2 && std::string_view(argv[1])=="--wall-check";
+        bool walls=wallCheck || (argc==2 && std::string_view(argv[1])=="--wall-trial");
+        bool night=walls || lightCheck || (argc==2 && std::string_view(argv[1])=="--night-village");
         bool town=night || (argc==2 && std::string_view(argv[1])=="--modular-village");
         bool modular=moduleCheck || town || (argc==2 && std::string_view(argv[1])=="--modular-cabin");
         auto shader = (dir / (modular ? "modules.comp.spv" : yard ? "yard.comp.spv" : surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
@@ -3503,7 +3558,7 @@ int play(Style style, int argc, char **argv) {
             try {
                 backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words,(modular||surfaces)?prefix.c_str():nullptr,yard?Yard::tailWords:0,modular);
             } catch (const std::exception &e) {
-                if (lightCheck || moduleCheck || renderBench || assetCheck || compare || yardCheck || (requested && std::string_view(requested)=="gpu"))
+                if (wallCheck || lightCheck || moduleCheck || renderBench || assetCheck || compare || yardCheck || (requested && std::string_view(requested)=="gpu"))
                     throw;
                 std::cerr << "Vulkan presentation unavailable: " << e.what() << ". Using DIB." << std::endl;
             }
@@ -3543,14 +3598,23 @@ int play(Style style, int argc, char **argv) {
             return 0;
         }
         if (town || moduleCheck || renderBench || (argc == 2 && std::string(argv[1]) == "--village")) {
-            g.village = Village(style, Village::playable, Village::Start::mixed, 1, true);
+            g.village = Village(style, Village::playable, Village::Start::mixed, 1, true,walls);
             g.player = Walker{{-5.8, 1.57, -6.6}, 1.04, .025};
         }
         if(modular) g.player=Walker{{4.77,1.57,-7.33},-.51,.084};
         if(night) {
             g.visibility=preview::Visibility::region8;
-            g.weather(Action::daylight);
+            if(!walls) g.weather(Action::daylight);
             g.player={{-5.5,1.57,-6.2},.91,.058};
+        }
+        if(walls) {
+            g.player=Game::wallView();
+            g.village.prepareWallTrial();
+            g.paused=true;
+        }
+        if(wallCheck) {
+            checkWall(g,display,renderer);
+            return 0;
         }
         if(lightCheck) {
             benchmarkLights(g,display,renderer,dir);

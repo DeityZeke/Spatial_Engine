@@ -37,13 +37,13 @@ class VillageView {
                 }
                 cached = {lot.exterior, std::move(scene),modular};
             }
-            result.push_back({i == v.focus ? nullptr : cached.boxes, lot.origin - base, 1120});
+            result.push_back({i == v.focus ? nullptr : cached.boxes, lot.origin - base, v.current.panel ? 1160u : 1120u});
         }
         if (!horizon)
             horizon = std::make_shared<Scene>(Village::backdrop());
         result.push_back({horizon, Vec{} - base, 1200});
 
-        constexpr size_t limits[]{3072, 320, 1024, 128, 1664, 1152};
+        constexpr size_t limits[]{3072, 320, 1024, 128, 1664, 1152, 720};
         std::array<Scene, std::size(limits)> parts;
         for (size_t i = 0; i < frame.fixedItems; ++i) {
             auto item = frame.geometry.items[i];
@@ -51,10 +51,10 @@ class VillageView {
             if(modular && frame.shell.contains(i)) item.color|=0x40000000u;
             size_t group = item.id == door || item.id == window ? 1
                          : item.id == hearth ? 2 : item.id == lantern ? 3
-                         : item.id == bucket ? 4 : item.id == flue ? 5 : 0;
+                         : item.id == bucket ? 4 : item.id == flue ? 5 : item.id == sidingPanel ? 6 : 0;
             parts[group].items.push_back(item);
         }
-        for (size_t i = 0; i < parts.size(); ++i)
+        for (size_t i = 0; i < parts.size() - (v.current.panel ? 0 : 1); ++i)
             result.push_back({parts[i].items.empty() ? nullptr : std::make_shared<Scene>(std::move(parts[i])),
                               {}, limits[i]});
         return result;

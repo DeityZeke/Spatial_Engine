@@ -24,7 +24,7 @@ struct Carpentry {
     struct Piece {
         std::string name;
         Vec at, x,y,z;
-        enum Motion { fixed, sliding, awning, glow, dark } motion;
+        enum Motion { fixed, sliding, awning, glow, dark, removable } motion;
     };
     std::map<std::string,Module> library;
     std::vector<Piece> plan;

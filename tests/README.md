@@ -1,5 +1,17 @@
 # Acceptance tests
 
+## Removable wall
+
+Run `ctest --test-dir build -R wall_trial --output-on-failure` and `cmake --build build --target wall_check`. [Play it](../games/clearing/README.md#removable-wall) in both clients.
+
+- [Headless trial](wall_trial.cpp) compares all 2,220,660 cells of the west panel's bounding box against the original stamp lookup. Material classification coalesces timber and masonry independently of colour detail. Inject 10 J locally, then compare identity, mass, volume and every heat region across placement, restoration and checkpoint reload. Reject repeated moves, an occupied destination, mismatched owner IDs on load and loading into the ordinary village. Confirm the old owner and unrelated plots remain readable.
+- Check a walk and a ray through the bay. The projected west collision barrier splits into two occupied spans and condenses to one after restoration. Check the aperture, signed flow, local and remote edits, rain obstruction, airborne smoke checkpoint and furnished scene capacities. Compare two copies over 90 steps at 60 Hz. Only one has the opening. Both start with 40 m³ at 16 °C below 35 m³ at 36 °C and 1.6 units of tracer in the upper layer.
+- [Vulkan check](../games/clearing/wall_check.inl) looks down at the grass with the fireplace and panel behind the camera. Measure mean red code in a central 64 × 64 patch. Check the open image against exhaustive lights and compare the entire reinstated image against the initial frame. Repeat an edit and restoration in the overview on a neighbouring plot. Require a single instance write for each edit.
+
+On the development desktop, grid and mesh measured 3.846 and 3.843 m² clear area in the existing 2.4 m wall scan. The small difference comes from surrounding snapped and continuous trim. Initial exhaust was 4.76 and 4.75 m³/s. Both produced westward smoke. Mean air temperature after 1.5 s was about 23.82 °C open versus 25.16 °C closed. The sheltered bucket gained no water. Reinstallation resumed capture.
+
+The grass patch rose from 23.43 to 38.38 in both games and returned to 23.43. Local scene uploads were 13,440 B grid and 115,520 B mesh, plus one 112 B instance. The remote edit uploaded 179,200 B of scene data in each client. These counts cover geometry publication in the paused check. The fixed plot is still rebuilt on CPU, regional selection rebuilds its index and the placement pass still visits all components. No sustained edit throughput claim follows.
+
 ## Regional fields and visibility
 
 [Region tests](regions.cpp) cover two independent services.

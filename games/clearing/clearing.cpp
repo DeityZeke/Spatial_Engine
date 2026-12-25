@@ -259,7 +259,7 @@ void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *wor
             }
         }
         regions.push_back({w.airState, std::move(env), offset});
-        buckets.push_back(rain(w.water, w.capacity, .125, w.raining ? .001 : 0, dt));
+        buckets.push_back(rain(w.water, w.capacity, .125, w.raining && !air.bucketCovered ? .001 : 0, dt));
     }
     advanceAtmospheres(regions, dt, {}, work, search);
     size_t index = 0;

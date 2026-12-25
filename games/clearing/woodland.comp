@@ -206,8 +206,8 @@ vec2 cabinInterval(vec3 origin,vec3 d,float farT){
     }
     return end>start?vec2(start,end):vec2(0.);
 }
-float smokePath(vec3 d,float start,float end){
-    float y0=eye.y+d.y*start,y1=eye.y+d.y*end;
+float smokePath(vec3 d,float start,float end,float offset){
+    float y0=eye.y+d.y*start+offset,y1=eye.y+d.y*end+offset;
     float fraction=abs(y1-y0)<.001 ? .5+(.5*(y1+y0)-boundary)/(2.*blend)
         : (upperIntegral(y1)-upperIntegral(y0))/(y1-y0);
     return (end-start)*mix(lowerExtinction,upperExtinction,clamp(fraction,0.,1.));
@@ -975,8 +975,29 @@ void main(){
             vec2 seg=second?uphill:interval;
             if(seg.y<=seg.x)continue;
             if(cloudCount>0u && seg.y<farT)result=outsideSmoke(result,d,seg.y,farT,sun);
-            float depth=second?(seg.y-seg.x)*hillSmoke:smokePath(d,seg.x,seg.y);
-            result=mix(result,vec3(.32,.33,.35),1.-exp(-depth));
+            vec3 tint=vec3(.32,.33,.35);
+            float offset=0., modulation=1.;
+#ifdef MODULES
+            // Break up the visible layer edge within the existing transition
+            // band. Use the first metre for scattering in thick ceiling smoke.
+            if(!second && highlight>=6u && max(lowerExtinction,upperExtinction)>.00001){
+                float t=seg.x+min(.5*(seg.y-seg.x),1.);
+                vec3 samplePoint=eye+t*d;
+                vec3 cell=samplePoint*vec3(1.35,2.,1.35)-time*vec3(.09*wind,.075,.09*wind);
+                float eddy=.65*cloudNoise(cell)+.35*cloudNoise(cell*3.2+time*.17);
+                offset=blend*(2.*eddy-1.);
+                modulation=.55+.9*eddy;
+                tint=mix(vec3(.09,.112,.15),vec3(.31,.325,.35),daylight)*(.64+.72*eddy);
+                if(max(eye.y+seg.x*d.y,eye.y+seg.y*d.y)>boundary-blend*2. || lowerExtinction>.00001){
+                    vec4 unusedFire;
+                    vec3 unusedGlow;
+                    vec3 local=localLighting(samplePoint,vec3(0),true,false,unusedFire,unusedGlow);
+                    tint+=.38*local/(1.+local);
+                }
+            }
+#endif
+            float depth=second?(seg.y-seg.x)*hillSmoke:smokePath(d,seg.x,seg.y,offset)*modulation;
+            result=mix(result,tint,1.-exp(-depth));
             farT=seg.x;
         }
         if(cloudCount>0u && farT>0.)result=outsideSmoke(result,d,0.,farT,sun);
@@ -988,7 +1009,12 @@ void main(){
             float distanceM=.35+10.*hash(vec3(cell,7.));
             vec3 p=eye+d*distanceM;
             bool awning=highlight>=6u&&pane.w>1.5&&p.y<2.4&&p.x>=3.08&&p.x<4.70&&p.z>=1.04&&p.z<3.90;
-            if(distanceM<h.t&&!awning&&!underRoof(p)&&(basis.z==0.||!underRoof(localPoint(p))))result+=.19;
+            if(distanceM<h.t&&!awning&&!underRoof(p)&&(basis.z==0.||!underRoof(localPoint(p)))) {
+#ifdef MODULES
+                if(trace(p,vec3(0,1,0),10.,false,true).color==0u)
+#endif
+                    result+=.19;
+            }
         }
     }
     if(highlight>=6u&&pane.w>0.)result=runoffView(result,d,h.t);

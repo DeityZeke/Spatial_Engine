@@ -8,6 +8,8 @@
 
 ## Build and play
 
+Try the [removable wall](games/clearing/README.md#removable-wall) in [Microvoxel](games/microvoxel/Wall.cmd) or [Traditional 3D](games/traditional_3d/Wall.cmd). Press **Space** to move the panel, then **P** to watch smoke escape. **K** shows where the same panel went.
+
 Walk the [night village](games/clearing/README.md#night-village) in [Microvoxel](games/microvoxel/NightVillage.cmd) or [Traditional 3D](games/traditional_3d/NightVillage.cmd). **F6** compares regional visibility at four scales. **F11** compares lighting methods. The [regional field and light tests](tests/README.md#regional-fields-and-visibility) also run without a display.
 
 Explore the [modular village](games/clearing/README.md#modular-cabin-and-village) in [Microvoxel](games/microvoxel/ModularVillage.cmd) or [Traditional 3D](games/traditional_3d/ModularVillage.cmd). Press **F1** to see all twenty houses and **F6** to compare rendering paths. For a single cabin by the stream, launch [Microvoxel ModularCabin](games/microvoxel/ModularCabin.cmd) or [Traditional 3D ModularCabin](games/traditional_3d/ModularCabin.cmd).

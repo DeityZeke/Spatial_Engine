@@ -49,7 +49,7 @@ R5 tests one level of frustum culling. The camera sees the closest surface from 
 
 [R5b and R6](../../benchmarks/results/README.md#regional-visibility-and-lighting) separate exact field condensation, group rejection and local direct lighting. A region can retain all child detail while a camera skips it. A material channel can discard redundant children while a temperature channel retains its own partition. The rectangular field, render groups and projected light lists are independent experiments. No fixed subdivision scheme is required.
 
-The night scene demonstrates spill across plot boundaries with coarse opaque blockers. Compare partial shadow coverage, continuous transitions between detail levels, selective updates for moving sources and atmospheric transmission before extending these results. A useful R7 test would remove and replace one physical wall section, checking how material ownership, airflow, rain, shadows and the visible opening change together. Keep the conventional mesh control.
+The night scene demonstrates spill across plot boundaries with coarse opaque blockers. Compare partial shadow coverage, continuous transitions between detail levels, selective updates for moving sources and atmospheric transmission before extending these results. [R7](../../tests/README.md#removable-wall) now moves one physical panel per plot and compares both geometry providers. One instance changes. The focused panel has its own shadow page while remote edits replace the affected plot page. Test finer page updates and incremental group refitting before scaling edit rates.
 
 ## Exact local boundaries
 

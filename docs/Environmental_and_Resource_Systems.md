@@ -296,6 +296,10 @@ Dry exposed fines can be lifted where wind forcing exceeds the material's resist
 
 ### Rain, catchments and recovery
 
+In the [wall trial](../games/clearing/README.md#removable-wall), the bucket checks a single vertical ray from just above its handle against the published obstacle geometry. An overhead obstruction stops new rain input while preserving stored water. Modular rain streaks also test overhead geometry. The bucket retains its prescribed effective catch area and rainfall rate. Partial coverage, wind-driven interception and runoff from the panel remain open.
+
+The same placement determines the west wall geometry scanned for openings. Room flow, thermal ventilation and smoke release use the existing pressure and two-layer model. Small variations at the visible smoke boundary and local light scattering are presentation effects. The panel's material checkpoint preserves its individual thermal regions. They remain insulated in this trial. The aggregate cabin shell still has fixed capacity and conductance.
+
 Route precipitation through intercepted canopy and roof water, exposed buckets, infiltration, surface runoff and connected underground openings. Cave flooding depends on inflow relative to drainage and storage, including gas displacement where enabled. A dam can store water, overtop or leak. A diversion reroutes it. Downstream soil can dry as supply falls below losses. Removing a blockage can produce a surge, recharge soil and gradually restore vegetation where drainage, seeds and growing conditions permit. Preserve upstream storage, flow delay and downstream consequences even with no nearby player.
 
 ### Weather from local to regional scales

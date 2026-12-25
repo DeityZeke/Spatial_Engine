@@ -6,6 +6,21 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Removable wall
+
+Open [Microvoxel Wall.cmd](../microvoxel/Wall.cmd) or [Traditional 3D Wall.cmd](../traditional_3d/Wall.cmd). You start **paused** beside the west wall of house 03. The upper air already contains warm smoke. The door is shut, the opposite window is open and wind is blowing toward the west wall. **F5/F9** save and load the entire village in a separate WallTrial slot. Save before starting to repeat the same experiment.
+
+1. Press **Space**. Look through the opening at the range, then at the pool of light on the grass. **P** starts time. Watch the upper smoke layer and the signed gap flow. **B** reverses the wind. An inlet can draw air in without emitting smoke. **H** hides the displays.
+2. Walk through the opening. Try reinstalling the panel with **Space** while standing in its way. Step clear to finish the move. **J** returns you to the west wall.
+3. Leave the panel out. **K** moves you beside the rain bucket. Switch on rain with **R** and let time run. The panel rests on the trestles above the bucket. Press **Space** to reinstall it and watch the rising water reading. Move it back to shelter the bucket again.
+4. **F1** opens the overview. Use **[ ]** to select another house and **Space** to move its panel. The selected house number appears beside the panel readings. **F1** returns to the player. **F3/F4** display and export performance measurements.
+
+![Smoke spilling through the west wall opening](wall-smoke.png)
+
+![The same wall panel sheltering the bucket on the front trestles](wall-shelter.png)
+
+This is a placement experiment. Each house has one movable panel with two supported positions. A move is instantaneous and checks destination clearance for the player. Its timber and masonry weigh about 664 kg. Carrying, lifting machinery, structural failure, swept collisions and arbitrary placement are future work. The panel retains stored energy. Room temperature responds to changing ventilation, while the existing shell model still handles wall heat exchange. See [verification](../../tests/README.md#removable-wall).
+
 ## Night village
 
 ![Firelight in the doorway and lanterns along the street](night-village.png)

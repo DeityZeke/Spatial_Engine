@@ -1,4 +1,5 @@
 #include "carpentry.hpp"
+#include "condensed.hpp"
 #include <array>
 #include <stdexcept>
 
@@ -182,6 +183,94 @@ void pitched(Module &m,int run,int span) {
     }
 }
 } // namespace
+namespace {
+// Resolve stamp precedence once. Colour variants of the same substance can
+// collapse for physics even though their visible surfaces remain distinct.
+const std::vector<ThermalMaterial> &stockMaterials() {
+    static const auto materials=[] {
+        Module m;
+        siding(m,Panel::width,Panel::height);
+        using Field=Condensed<unsigned>;
+        Field field({{0,0,-32},{8*Panel::width,8*Panel::height,208}},8);
+        for(auto &s:m.stock) {
+            GridBox b{};
+            for(int i=0;i<3;++i) { b.lo[i]=8*s.lo[i]; b.hi[i]=8*s.hi[i]; }
+            field=field.painted(b,Field::Value::solid(s.material>>24));
+        }
+        std::vector<std::pair<GridBox,unsigned>> runs;
+        field.visit([&](GridBox b,auto,const Field::Value *v) {
+            if(v && v->payload) runs.emplace_back(b,*v->payload);
+            return true;
+        });
+        // Adjacent strips may belong to different branches after painting.
+        // Join full matching faces before creating thermal and collision data.
+        size_t prior;
+        do {
+            prior=runs.size();
+            for(int a:{2,0,1}) for(size_t i=0;i<runs.size();++i) {
+                auto &[b,kind]=runs[i];
+                for(size_t j=i+1;j<runs.size();) {
+                    auto &[q,k]=runs[j];
+                    int u=(a+1)%3,v=(a+2)%3;
+                    if(k==kind && b.lo[u]==q.lo[u] && b.hi[u]==q.hi[u] &&
+                       b.lo[v]==q.lo[v] && b.hi[v]==q.hi[v] &&
+                       (q.lo[a]==b.hi[a] || b.lo[a]==q.hi[a])) {
+                        b.lo[a]=std::min(b.lo[a],q.lo[a]);
+                        b.hi[a]=std::max(b.hi[a],q.hi[a]);
+                        runs.erase(runs.begin()+j);
+                    } else ++j;
+                }
+            }
+        } while(runs.size()!=prior);
+        std::vector<ThermalMaterial> out;
+        for(auto &[b,kind]:runs) {
+            if(kind!=4 && kind!=8) throw std::logic_error("Unclassified panel material");
+            out.push_back(kind==4 ? ThermalMaterial{b.bounds(),600,1600,.15,12}
+                                  : ThermalMaterial{b.bounds(),2400,840,1.7,12});
+        }
+        return out;
+    }();
+    return materials;
+}
+}
+Rigid Panel::socket(bool rack) {
+    // Two right-handed local frames in metres, exact at the stock pitch.
+    if(rack) return {Vec{152,108,-93}*(1./128),X,Z*-1,Y};
+    return {Vec{-384,0,end}*(1./128),Z*-1,Y,X};
+}
+SolidOwner Panel::make(unsigned plot) {
+    return std::make_shared<const MaterialAssembly>(SolidGeometry::boxes,first+plot,socket(false),stockMaterials(),0);
+}
+bool Panel::stored(const SolidPart &p) {
+    auto &a=p.body.pose();
+    for(bool rack:{false,true}) {
+        auto b=socket(rack);
+        if(a.origin==b.origin && a.x==b.x && a.y==b.y && a.z==b.z) return rack;
+    }
+    throw std::invalid_argument("Unknown panel placement");
+}
+Box Panel::bounds(const SolidPart &p) {
+    return p.body.pose().bounds({Vec{0,0,-4}*(1./128),Vec{width,height,26}*(1./128)});
+}
+SolidOwner Panel::restore(std::span<const uint8_t> data) {
+    auto part=MaterialCheckpoint::decode(data);
+    auto &m=part.material;
+    auto &p=m.solid();
+    auto &spec=stockMaterials();
+    if(part.ticks || !part.application.empty() || !m.pieces().empty() || m.highWater()!=p.body.field().domain ||
+       p.body.referenceC()!=0 || m.geometry()!=SolidGeometry::boxes || m.definitions().size()!=spec.size() ||
+       p.fragments.size()!=spec.size()) throw std::invalid_argument("Invalid panel owner");
+    for(size_t i=0;i<spec.size();++i) {
+        auto &a=m.definitions()[i], &b=spec[i];
+        if(a.support!=b.support || a.density!=b.density || a.specificHeat!=b.specificHeat ||
+           a.conductivity!=b.conductivity || a.initial!=b.initial || a.phase!=b.phase ||
+           p.fragments[i].source!=i || p.fragments[i].support!=b.support)
+            throw std::invalid_argument("Invalid panel stock");
+    }
+    stored(p);
+    return std::make_shared<const MaterialAssembly>(std::move(m));
+}
+
 Carpentry::Carpentry() {
     auto add=[&](std::string name,Vec at,Vec x=X,Vec y=Y,Vec z=Z,Piece::Motion motion=Piece::fixed) {
         plan.push_back({std::move(name),at,x,y,z,motion});
@@ -215,7 +304,8 @@ Carpentry::Carpentry() {
     panel(196,338,{362,0,422},Z,X);
     panel(217,113,{362,0,205},Z,X);
     panel(217,56,{362,282,205},Z,X);
-    panel(219,338,{-384,0,22},Z,X);
+    panel(Panel::width,Panel::height,{-384,0,Panel::start},Z,X);
+    plan.back().motion=Piece::removable;
     panel(220,338,{-384,0,241},Z,X);
     panel(93,338,{-384,0,525},Z,X);
     panel(64,28,{-384,0,461},Z,X);
@@ -366,18 +456,20 @@ std::vector<preview::Instance> Carpentry::place(const World &world,const Village
             if((p.motion==Piece::awning && !state.canopy) || (p.motion==Piece::glow && !state.lit) ||
                (p.motion==Piece::dark && state.lit)) continue;
             auto &m=library.at(p.name);
-            Vec base=shift+p.at*(1./128);
+            Rigid frame{p.at*(1./128),p.x,p.y,p.z};
+            if(p.motion==Piece::removable && state.panel) frame=state.panel->solid().body.pose();
+            Vec base=shift+frame.origin;
             if(p.motion==Piece::sliding && state.opened) base.x-=169./128;
             Vec mid=(m.bounds.lo+m.bounds.hi)*(1./256), ext=(m.bounds.hi-m.bounds.lo)*(1./256);
-            Vec centre=base+p.x*mid.x+p.y*mid.y+p.z*mid.z;
+            Vec centre=base+frame.direction(mid);
             preview::Instance piece{};
             for(int a=0;a<3;++a) {
                 piece.origin[a]=float(base[a]);
-                piece.x[a]=float(p.x[a]);
-                piece.y[a]=float(p.y[a]);
-                piece.z[a]=float(p.z[a]);
+                piece.x[a]=float(frame.x[a]);
+                piece.y[a]=float(frame.y[a]);
+                piece.z[a]=float(frame.z[a]);
                 piece.centre[a]=float(centre[a]);
-                piece.extent[a]=float(std::abs(p.x[a])*ext.x+std::abs(p.y[a])*ext.y+std::abs(p.z[a])*ext.z);
+                piece.extent[a]=float(std::abs(frame.x[a])*ext.x+std::abs(frame.y[a])*ext.y+std::abs(frame.z[a])*ext.z);
             }
             piece.origin[3]=float((i*3+i/Village::columns)%5);
             piece.first=m.fine.first;
