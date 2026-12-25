@@ -1,9 +1,12 @@
 #include "air_field.hpp"
 #include <chrono>
 #include <iostream>
+#include <source_location>
 using namespace spatial;
 using Field=AirField;
-static void check(bool ok) {if(!ok) throw std::runtime_error("Air field invariant failed");}
+static void check(bool ok,std::source_location line=std::source_location::current()) {
+    if(!ok) throw std::runtime_error("Air field invariant failed at line "+std::to_string(line.line()));
+}
 static Box plate(int x,int y,int z,int d) {
     Vec p{double(x),double(y),double(z)},n{double(d==0),double(d==1),double(d==2)};
     return {p-n*(1./32),p+Vec{1,1,1}-n*(31./32)};
@@ -196,9 +199,153 @@ static void scheduler() {
     compare();
     check(!a.work.sleeping && !a.work.skippedFaces);
 }
+static void sparseCases() {
+    using R=Field::Resolution;
+    Field world(512,512,R::sparse);
+    world.wind=.5;
+    world.step();
+    check(world.blocks.empty() && world.cells.empty() && world.smoke.empty() && !world.heat.nodes());
+    check(world.inventory().air==512.*512*512 && world.at({511,511,511}).degrees==Field::ambient);
+    check(world.flow(0,{{5,1,1},{5.1,3,3}})==2 && world.pages.empty());
+    auto f=trial(0).fires.front();
+    f.on=false;
+    world.fires.push_back(f);
+    world.step();
+    check(!world.heat.nodes() && world.cells.empty());
+    world.fires.clear(); f.on=true;
+    f.position={20.25,.25,20.25};
+    world.fires.push_back(f);
+    world.step();
+    auto total=world.heat.all();
+    check(total.total==1050 && total.records==1 && total.covered==.125 && world.heat.nodes()==1);
+    auto corner=world.thermal({{20,0,20},{20.25,.5,20.5}});
+    check(corner.value.total==525 && corner.value.covered==.0625 && corner.clipped==1);
+    check(world.thermal({{0,0,0},{19,512,512}}).value.empty());
+    check(world.at({20.75,.25,20.25}).degrees==Field::ambient);
+    auto revision=world.heat.revision();
+    auto prior=world.bytes();
+    for(int i=0;i<64;++i) world.at({400,0,400});
+    check(world.bytes()==prior && world.heat.revision()==revision);
+    world.fires[0].position={488.25,.25,488.25};
+    world.step();
+    check(world.at(f.position).degrees>Field::ambient && world.at(world.fires[0].position).degrees>Field::ambient);
+    world.fires[0].on=false;
+    world.step();
+    check(world.generated.joules==2100 && world.heat.all().records>2);
+    world.fires[0].on=true;
+    world.wind=-.5;
+    world.step();
+    std::cout<<"Distant fires "<<world.generated.joules<<" J, "<<world.blocks.size()<<" blocks"<<std::endl;
+    check(world.generated.joules==3150 && world.blocks.size()<50000);
+    for(auto &cell:world.cells) check(cell.centre.x<100 || cell.centre.x>400);
+    balanced(world);
+    reject([&]{world.save();});
+    Field clear(512,6,R::sparse);
+    std::array<std::optional<Box>,1> panel{plate(200,0,240,0)};
+    clear.layout(panel);
+    clear.step();
+    check(!clear.cells.empty() && clear.heat.all().empty() && clear.smoke.empty());
+    panel[0].reset();
+    clear.layout(panel);
+    clear.step();
+    check(clear.cells.empty() && !clear.heat.nodes() && clear.links.empty());
+    // Exercise changing interfaces while part of the patch remains implicit.
+    Field growing(36,6,R::sparse), reference(36,6);
+    f.position={4.25,.25,4.25};
+    growing.fires.push_back(f); reference.fires.push_back(f);
+    for(int n=0;n<30;++n) {
+        if(n==1 || n==12 || n==20) {
+            panel[0]=n==1?std::optional<Box>(plate(5,0,4,0)):n==12?
+                std::optional<Box>(plate(4,1,4,1)):std::nullopt;
+            growing.layout(panel);
+            reference.layout(panel);
+        }
+        growing.wind=reference.wind=n<10?.6:n<20?-.5:0;
+        growing.step(); reference.step(true);
+        if(n==0) check(growing.blocks.size()<reference.blocks.size()/2);
+        for(auto &cell:reference.cells) {
+            auto a=reference.read(cell),b=growing.at(cell.centre);
+            check(std::abs(a.density-b.density)<1e-10 && std::abs(a.degrees-b.degrees)<1e-7 &&
+                  std::abs(a.smoke-b.smoke)<1e-9 && std::abs(a.oxygen-b.oxygen)<1e-10);
+        }
+        balanced(growing);
+    }
+    // Compare an evolving patch with the exhaustive dense reference. The
+    // sparse operator must not export across an artificial page boundary.
+    for(int stage:{0,1,2,3,4,5,6,7}) {
+        auto sparse=trial(stage,R::sparse);
+        auto dense=trial(stage);
+        for(int i=0;i<400;++i) {
+            if(stage==5) sparse.wind=dense.wind=i<200?.6:-.6;
+            sparse.step(); dense.step(true);
+            balanced(sparse);
+            check(std::abs(sparse.exported.smoke-dense.exported.smoke)<1e-9);
+        }
+        double worst=0;
+        for(auto &cell:dense.cells) {
+            auto p=dense.read(cell),q=sparse.at(cell.centre);
+            worst=std::max(worst,std::abs(p.degrees-q.degrees));
+            check(std::abs(p.smoke-q.smoke)<1e-8 && std::abs(p.oxygen-q.oxygen)<1e-9);
+        }
+        check(worst<1e-6 && std::abs(lift(dense)-lift(sparse))<1e-8);
+        auto q=sparse.thermal({{0,0,0},{6,6,6}});
+        double joules=0;
+        for(auto &c:sparse.cells) joules+=c.gas.joules;
+        check(std::abs(q.value.total-joules)<1e-6 && q.cached==1 && !q.clipped);
+    }
+}
+static void sparseBench() {
+    using R=Field::Resolution;
+    std::cout<<"width_m,height_m,fires,ticks,mean_ms,p50_ms,p95_ms,p99_ms,max_ms,over50,leaves,blocks,pages,heat_records,tracers,nodes,faces,skipped_faces,splits,merges,tracked_B,solver_scratch_B,stored_J,stored_smoke,exported_smoke,residual_J\n";
+    auto measure=[](Field &a,int n) {
+        std::vector<double> t;
+        int slow=0;
+        double sum=0;
+        for(int j=0;j<n;++j) {
+            auto start=Clock::now();
+            a.step();
+            double step=ms(start);
+            slow+=step>50; sum+=step; t.push_back(step);
+            balanced(a);
+        }
+        std::sort(t.begin(),t.end());
+        std::cout<<a.width<<','<<a.height<<','<<a.fires.size()<<','<<a.ticks<<','<<sum/n<<','
+            <<t[n/2-1]<<','<<t[int(std::ceil(.95*n))-1]<<','<<t[int(std::ceil(.99*n))-1]<<','<<t.back()<<','
+            <<slow<<','<<a.cells.size()<<','<<a.blocks.size()<<','<<a.pages.size()<<','<<a.heat.all().records<<','
+            <<a.smoke.size()<<','<<a.heat.nodes()<<','<<a.links.size()<<','<<a.work.skippedFaces<<','
+            <<a.refinements<<','<<a.merges<<','<<a.bytes()<<','<<a.peakScratch<<','<<a.inventory().joules<<','
+            <<a.inventory().smoke<<','<<a.exported.smoke<<','<<a.residual().joules<<std::endl;
+    };
+    for(int w:{72,128,256,512}) {
+        Field a(w,6,R::sparse);
+        auto f=trial(0).fires[0];
+        f.position={w*.5+.25,.25,w*.5+.25};
+        a.fires.push_back(f);
+        measure(a,20);
+    }
+    Field pair(512,6,R::sparse);
+    auto f=trial(0).fires[0];
+    for(int x:{64,448}) {
+        f.position={x+.25,.25,256.25};
+        pair.fires.push_back(f);
+    }
+    measure(pair,100);
+    for(auto &c:pair.cells) check(c.centre.x<200 || c.centre.x>312);
+    Field large(512,512,R::sparse);
+    measure(large,400);
+    large.fires.push_back(f);
+    measure(large,20);
+    auto active=trial(0,R::sparse);
+    measure(active,400);
+    measure(active,3200);
+    active.fires[0].on=false;
+    for(int i=0;i<6;++i) measure(active,1200);
+    check(active.merges && active.inventory().smoke>0);
+}
 int main(int argc,char**argv) {
     if(argc==2) {
-        if(std::string_view(argv[1])=="--front") front(true);
+        if(std::string_view(argv[1])=="--sparse") sparseBench();
+        else if(std::string_view(argv[1])=="--front") front(true);
         else bench();
         return 0;
     }
@@ -226,6 +373,7 @@ int main(int argc,char**argv) {
     reject([&]{many.save();});
     many.fires.pop_back();
     check(many.save()==state);
+    sparseCases();
     scheduler();
     front(false);
     double heat[8]{},tracer[8]{},up[8]{};

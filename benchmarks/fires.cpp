@@ -8,6 +8,7 @@ using namespace spatial;
 using Clock=std::chrono::steady_clock;
 namespace {
 constexpr int width=72, height=6, steps=400;
+bool sparse=false;
 constexpr double fuel=18e6;
 constexpr Combustion model{.145,.18,21000,.065,21000/(13.1e6*(101325*.032/(8.314462618*298.15)))};
 struct Grid {int cols,rows;};
@@ -20,7 +21,7 @@ double elapsed(Clock::time_point t) {
 }
 void run(Grid grid,int spacing,int repeat,std::ostream *maps) {
     auto start=Clock::now();
-    AirField a(width,height);
+    AirField a(width,height,sparse?AirField::Resolution::sparse:AirField::Resolution::adaptive);
     int count=grid.cols*grid.rows;
     // Use the same quarter-metre phase for every burner, centred within
     // half a fine cell. Only the distance between neighbouring fires varies.
@@ -100,7 +101,11 @@ void run(Grid grid,int spacing,int repeat,std::ostream *maps) {
         <<(count?source/count:0)<<','<<hottest<<','<<minO2*100<<','<<(count?smoke/count:0)<<','
         <<pairs<<','<<(pairs?floor/pairs:0)<<','<<(pairs?gap/pairs:0)<<','<<(pairs?high/pairs:0)<<','
         <<warm<<','<<a.inventory().smoke<<','<<a.exported.smoke<<','<<drift.air<<','<<drift.oxygen<<','
-        <<drift.smoke<<','<<drift.joules<<std::endl;
+        <<drift.smoke<<','<<drift.joules;
+    if(sparse) std::cout<<','<<a.pages.size()<<','<<a.blocks.size()<<','<<a.heat.all().records<<','
+        <<a.heat.nodes()<<','<<a.pageChanges<<','<<a.work.skippedFaces<<','<<a.peakScratch<<','
+        <<a.refinements<<','<<a.merges;
+    std::cout<<std::endl;
     if(maps && count>1 && repeat==1) {
         for(double y:{.25,1.25,3.25}) {
             *maps<<count<<' '<<spacing<<' '<<y;
@@ -113,7 +118,8 @@ void run(Grid grid,int spacing,int repeat,std::ostream *maps) {
 }
 }
 int main(int argc,char **argv) {
-    if(argc>2) {std::cerr<<"Usage: fire_bench [slice-output.txt | --spacing]\n";return 1;}
+    if(argc>1 && std::string_view(argv[1])=="--sparse") {sparse=true;--argc;++argv;}
+    if(argc>2) {std::cerr<<"Usage: fire_bench [--sparse] [slice-output.txt | --spacing]\n";return 1;}
     bool sweep=argc==2 && std::string_view(argv[1])=="--spacing";
     std::ofstream slices;
     if(argc==2 && !sweep) {slices.open(argv[1]);require(bool(slices));}
@@ -122,7 +128,9 @@ int main(int argc,char **argv) {
           "last_100_mean_ms,steps_over_50ms,regrids,regrid_mean_ms,leaves,peak_leaves,faces,tracers,"
           "sleeping,tracked_B,peak_tracked_B,final_kW,generated_J,source_mean_C,source_max_C,"
           "source_min_O2_pct,source_mean_smoke,pairs,gap_025_C,gap_125_C,gap_325_C,warm_gaps_125,"
-          "stored_smoke,exported_smoke,max_air_error,max_O2_error,max_smoke_error,max_J_error\n";
+          "stored_smoke,exported_smoke,max_air_error,max_O2_error,max_smoke_error,max_J_error";
+    if(sparse) std::cout<<",pages,blocks,heat_records,summary_nodes,page_edits,skipped_faces,peak_solver_scratch_B,splits,merges";
+    std::cout<<std::endl;
     run({1,1},6,0,nullptr);
     if(sweep) {
         for(int i=1;i<=3;++i) for(int d:{5,4,3,2}) run({10,10},d,i,nullptr);

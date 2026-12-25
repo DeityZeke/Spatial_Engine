@@ -1,5 +1,13 @@
 # Acceptance tests
 
+## Sparse atmosphere and summaries
+
+Run `ctest --test-dir build -R "summaries|air_field|draft_site" --output-on-failure`. See the [measurements](../benchmarks/results/README.md#sparse-atmosphere-and-summaries) for reproduction commands.
+
+- [Scalar and index checks](summaries.cpp) exercise a 2 × 2 floor with one corner present, snapshot retention, movement, a stored zero, missing detail, pruning, repeated split and merge, clipping across negative coordinates and extrema replacement. Compare arbitrary queries with exhaustive intersection for 1, 4, 8 and 16 m base pitches. Reject duplicate and overlapping edits before publication.
+- [Air checks](air_field.cpp) start in a 512 m cube with prescribed wind and no flow records. One step at 21 kW deposits exactly 1,050 J into 0.125 m³. A half-cell query accounts for 525 J. Move the fire, extinguish it and relight in reverse wind while the first disturbance continues. Place and remove a panel in equilibrium. Compare a growing 36 m patch against exhaustive transport through edits and reversal. The sparse checkpoint path must reject saves.
+- Compare 400 steps in all eight Draft layouts against the exhaustive adaptive control. Check net smoke export every step, then cell temperature, smoke, oxygen, lift and thermal totals. The original fine-grid arrival and export gates remain active on the adaptive reference. The large extent sweep changes horizontal extent only for its first four rows. It is a finite propagation experiment.
+
 ## Open fire scaling
 
 The [field test](air_field.cpp) checks the 72 × 72 × 6 m calm patch, clear record counts, extent and volume rejection, and full-power ignition at 144 distinct sites in a smaller checkpointable field. It compares the next step after restart with exhaustive transport. A 145th burner must fail both advancement and encoding without changing prior state. Run the [separate benchmark](../benchmarks/README.md#open-fire-scaling) to measure interaction between sources and the cost of different spacing.

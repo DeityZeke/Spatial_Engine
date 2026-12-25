@@ -2,6 +2,8 @@
 #include "environment.hpp"
 #include "records.hpp"
 #include "checkpoint.hpp"
+#include "summaries.hpp"
+#include <unordered_map>
 
 namespace spatial {
 // Finite-volume experiment. Quantities are extensive, including the oxygen
@@ -21,7 +23,7 @@ struct FieldReading {
     double degrees, oxygen, smoke, density;
 };
 struct AirField {
-    enum class Resolution { adaptive, fine, coarse, reactive };
+    enum class Resolution { adaptive, fine, coarse, reactive, sparse };
     static constexpr double dt=.05, ambient=12, capacity=1200, oxygen=AirLayer::ambientOxygen;
     // Keep the finite-volume trial bounded when spreading sources over a wide floor.
     static constexpr int maxWidth=72, maxHeight=24, maxBlocks=72*72*6;
@@ -49,6 +51,16 @@ struct AirField {
     struct Work {
         size_t prepared{}, sleeping{}, skippedFaces{}, idleSheets{}, largeTracers{};
     } work;
+    // Experimental implicit ambient provider. Only sparse mode publishes
+    // summaries. The dense modes remain controls for simulation and restart.
+    struct Page {
+        int key,first,count;
+        bool changed{},pressure{},heated{};
+    };
+    std::vector<Page> pages;
+    SparseSummaries heat;
+    SummaryResult thermal(Box) const;
+    size_t pageChanges{},peakScratch{};
     size_t editedFaces{},graphBuilds{}; // local face patches and complete topology builds
     // Smoke uses its own partition. It may remain homogeneous across
     // pressure cells. Leaf gas.smoke is scratch only.
@@ -70,9 +82,20 @@ struct AirField {
     static AirField load(records::View);
   private:
     int index(Vec) const;
-    int block(int x,int y,int z) const {return (y*width+z)*width+x;}
+    std::unordered_map<int,int> locations;
+    struct Neighbours { int positive[3]{},negative[3]{}; };
+    std::vector<Neighbours> adjacency;
+    bool sparse() const {return resolution==Resolution::sparse;}
+    int block(int x,int y,int z) const;
+    int pageKey(Vec) const;
+    Box support(int key) const;
+    std::vector<int> schedule(std::span<const std::optional<Box>> extra={}) const;
+    void activate(const std::vector<int> &keys);
+    void publishHeat(std::span<const Gas>);
+    void patch(std::span<const std::optional<Box>>);
+    void advance(bool exhaustive,bool staged);
     std::vector<unsigned char> plan(Work &) const;
-    void adapt(const std::vector<unsigned char> &);
+    void adapt(const std::vector<unsigned char> &,const AirField &);
     void condense();
     void rebuild();
     void emit(int i,int d,Sheet *wall,std::vector<Flux> &out) const;

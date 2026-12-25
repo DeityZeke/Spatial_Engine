@@ -2,6 +2,20 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Sparse atmosphere and summaries
+
+Run from a configured release build. [R8c results and scope](results/README.md#sparse-atmosphere-and-summaries) cover these commands.
+
+```powershell
+cmake --build build --target summary_tests air_field_tests fire_bench
+build/summary_tests.exe --bench
+build/air_field_tests.exe --sparse
+build/fire_bench.exe --sparse
+build/fire_bench.exe --sparse --spacing
+```
+
+The first command after building checks the summary index against full scans. The second measures short extent trials, disconnected sources, a 512 m cube and a sustained run with cooldown. The last two repeat the [open fire protocol](#open-fire-scaling) on the opt-in solver. To compare the resulting CSVs, retain a single header and join on repeat, fire count and spacing. Count implicit ambient inventory once. Exclude it from explicit flow leaf, page, tracer and thermal departure counts. Empty fields can have no records. Run without `--sparse` for the conventional packed field.
+
 ## Open fire scaling
 
 Build the optional [fire benchmark](fires.cpp) in a configured release build. It requires only `spatial_environment`. In PowerShell from the project root run

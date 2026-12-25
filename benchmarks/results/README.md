@@ -1,5 +1,49 @@
 # Experimental results
 
+## Sparse atmosphere and summaries
+
+2026-12-24 · R8c following eedc6be. Same Ryzen 7 7800X3D, Windows, LLVM MinGW release and headless workload as the [original fire arrays](#open-fire-scaling). [Reproduction](../README.md#sparse-atmosphere-and-summaries) and [invariants](../../tests/README.md#sparse-atmosphere-and-summaries). The new solver is opt-in.
+
+### Extent and duration
+
+In the [extent trials](2026-12-24-r8c-extent.csv), one centred fire in still air produced 21,000 J after 20 steps. Widening a 6 m high field from 128 to 256 to 512 m left exactly 610 pages, 29,568 resident metre blocks, 29,659 flow leaves and 3,195 nonzero heat records. Means were 4.75, 4.81 and 4.93 ms. At 72 m the nearer sides clipped some guard pages. This is a one-second comparison with a common ceiling. No claim of indefinite extent independence follows.
+
+An empty 512 m cube represented 134,217,728 m³ with no pages, leaves, summaries, tracers or faces. After one second of fire, 136,000 metre blocks supported 4,651 heat records, including substantial pressure workspace. Two fires 384 m apart in a 512 × 6 × 512 m field left the entire 112 m central strip unallocated through five seconds. Even so, 243,072 blocks were resident at that point and 11 of 100 steps took over 50 ms. The pressure guard and rapidly spreading weak signals are expensive.
+
+The 6 m open fixture ran for three simulated minutes, then six more with ignition off. Leaves grew from 1,476 at 20 s to 1,623 by shutdown. They returned to 216 during the fifth minute of cooling. After six minutes 24.45 J and 0.000922 tracer units remained. Residuals continued moving. The ticks column is cumulative and latency covers the interval since the previous sample on that fixture.
+
+### Summary costs
+
+[Summary measurements](2026-12-24-r8c-summaries.csv) cover 8,192 unit boxes and 512 repeated partially intersecting queries in one run. Each edit replaces the old minimum and creates a new maximum. Timings include constructing new immutable paths. The prior snapshot remains readable.
+
+| Base m | Nodes | Build µs | One edit µs | Mean query µs | Mean direct scan µs |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 8,329 | 4,141 | 5.2 | 20.89 | 30.29 |
+| 4 | 145 | 2,854 | 6.7 | 8.82 | 30.26 |
+| 8 | 49 | 3,868 | 40.6 | 11.22 | 30.31 |
+| 16 | 25 | 7,608 | 446.2 | 15.29 | 30.33 |
+
+At 4 m the build cost would take about 134 such queries to recover if the field did not change. Each edit rebuilt four nodes. The 16 m buckets had longer local record lists and expensive disjointness checks. This trial supports the 4 m starting pitch for this workload only.
+
+### Matched fire arrays
+
+[48 reruns](2026-12-24-r8c-fires.csv) matched the recorded source temperature, oxygen, local smoke, gap temperatures, generated energy, stored smoke and smoke export at the precision of the [baseline CSV](2026-12-24-fires.csv). The control and candidate share a numerical model. This comparison includes the new packed pressure kernel and staged regridding as well as sparse scheduling and summary maintenance. Timing differences cannot be attributed to any one change.
+
+| Fires | Spacing m | Earlier mean ms | Sparse mean ms | Earlier p99 ms | Sparse p99 ms |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | — | 0.61 | <0.001 | 0.99 | <0.001 |
+| 1 | — | 3.93 | 4.29 | 10.23 | 8.29 |
+| 10 | 6 | 4.70 | 5.16 | 11.65 | 8.55 |
+| 20 | 6 | 5.64 | 6.19 | 15.35 | 11.25 |
+| 50 | 6 | 8.55 | 8.99 | 25.31 | 17.04 |
+| 100 | 6 | 13.64 | 14.20 | 42.98 | 27.93 |
+| 144 | 6 | 18.02 | 18.88 | 57.12 | 38.05 |
+| 144 | 1 | 4.95 | 5.55 | 11.63 | 11.16 |
+
+Medians of three means and three within-run p99 values. At 144 spread fires, median regrid step cost fell from 39.18 to 25.20 ms. No step exceeded 50 ms in those three runs, down from 34. Final 100-step mean was 27.62 ms. Final tracked storage rose to 46,842,856 bytes with 39,497,432 additional bytes of peak tracked solver scratch. Scratch counts state, pressure, next inventory, rates, active indices, edges, donor sums and wake masks. Tracked memory excludes allocator metadata, some container nodes, temporary publication overlap and process or GPU resources. A separate Windows rerun of the entire extent and cooldown command sampled a process peak working set of 172,818,432 bytes via PeakWorkingSet64, including temporary allocations. That is a process measurement across multiple cases. No phase-specific peak attribution is available.
+
+**Limit.** Every lit 72 m run reached all 648 pages by 20 s and finished with zero sleeping cells. Mean cost increased for the sustained lit cases. Logical empty space can now be free of atmospheric records, but weak nonzero tails remain expensive. The next experiment should measure the cost and error of advancing those tails separately and reducing the remaining packed graph rebuilds before changing the cabin.
+
 ## Open fire scaling
 
 2026-12-24 · [Interactive slices](2026-12-24-fires.html) · [Raw measurements](2026-12-24-fires.csv) · [Run instructions](../README.md#open-fire-scaling) · [Source](../fires.cpp)
