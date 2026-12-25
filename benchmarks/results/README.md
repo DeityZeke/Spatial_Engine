@@ -1,5 +1,42 @@
 # Experimental results
 
+## Regional pressure invalidation
+
+2026-12-25 · R10b following 1e81fce. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10b-pressure.csv) · [Protocol](../README.md#regional-pressure-invalidation) · [Solver](../../src/README.md#regional-pressure-invalidation) · [Checks](../../tests/README.md#regional-pressure-invalidation). Timings below are medians of three run means except for one historical replay. All non-timing columns repeated at the recorded precision. Allocation tracking was active.
+
+**How much extra work did one disturbance create?** Raise one 0.01 kg/h source to 4.5 kg/h. Subtract an otherwise identical regional run where no source changed. Counts cover 40 ticks. The same patch can count on multiple ticks. Direct refresh includes changed inputs and rebuilt support. Additional neighbours wake only when an intermediate pressure changes across a conducting interface.
+
+| Sources | Extra direct refreshes | Extra wakeups | Extra pressure rows | Difference in mean tick ms | Regional total ms | Full total ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 119 | 749 | 87,536 | +0.042 | 0.202 | 0.180 |
+| 10 | 119 | 1,812 | 139,594 | +0.078 | 0.695 | 0.710 |
+| 50 | 119 | 2,085 | 195,335 | +0.186 | 3.080 | 3.287 |
+| 144 | 119 | 2,079 | 195,843 | +0.442 | 9.889 | 10.112 |
+
+The extra rows rose just 0.26% from 50 to 144. The elapsed increment more than doubled. Population-independent time remains unproven. At 384 m the temperature difference between the two regional branches was zero at the remote source in every separated test. Its trace was replaced on 20 of 40 weak ticks in **both** branches. In the ten-fire cluster stopping one source changed the last source probe by up to 0.0091 °C. The [isolation check](../../tests/regional_pressure.cpp) separately holds an actual far allocation across insertion and a panel edit.
+
+**Developing fires.** After five seconds at 4.5 kg/h, stop one source. Mean ms per step include actual transfers, tracer, cache validation, update and publication.
+
+| Sources | Full | R10a global | R10b regional | Regional with no intervention |
+| --- | ---: | ---: | ---: | ---: |
+| 2 | 0.290 | 0.301 | 0.329 | 0.337 |
+| 10 | 1.396 | 1.448 | 1.575 | 1.589 |
+| 50 | 7.907 | 8.301 | 8.878 | 8.893 |
+| 144 | 26.927 | 27.822 | 30.395 | 30.569 |
+| 10 clustered | 0.247 | 0.254 | 0.249 | 0.249 |
+
+At 144 the regional method refreshed 59,638 patches directly, woke 51,762 and retained none intact across a tick. It evaluated 46,195,476 of 46,226,376 pressure rows. End trace storage was 13.27 MB. Peak additional requested allocation rose from 62.26 to 75.57 MB. The p95 tick rose from 77.08 to 82.19 ms. Avoid enabling this policy generally.
+
+**Where the time went.** The 144-source full solver averaged 2.28 ms preparing numerical rows, 1.73 assembling forcing, 6.30 solving pressure, 3.32 transferring gas, 1.58 packing gas and 6.79 advancing and publishing the tracer. The remaining approximately 4.9 ms includes unpacking, adaptation and mesh work. Pressure sweeps accounted for about 23% of the tick. Even a free pressure solve leaves substantial work.
+
+**Buoyancy and coefficients.** In the separate two-fire kernel trial one fire goes out and the other keeps burning for 400 ticks. Relative to the original, skipping horizontal buoyancy arithmetic reduced forcing from 0.0324 to 0.0277 ms. Retaining diagonals and the vertical list reduced it to 0.0121 ms. Total means were 0.4715, 0.4631 and 0.4460 ms respectively. Prepared data cost 166,704 bytes at the endpoint. Both alternatives matched the original atmosphere checkpoints exactly across the tested endpoints, including the two shafts, edits and wind reversal.
+
+**Shorter solves.** One sweep failed a state validation on tick 51 of the kernel comparison and tick 18 of the paired shaft run. CSV timings on rejected rows cover successful prefixes only. Two sweeps cut draft from 0.388 to 0.120 m³/s in the first shaft. Four sweeps initially matched draft closely but reduced residual flow after shutdown from 0.105 to 0.060 m³/s and produced a peak 43.82 °C probe difference in the open-fire comparison. Keep eight. With regional reuse, capping just one shaft left +0.0093 m³/s through its internal probe and +0.3848 through the other. The probe measures air motion below the cap. The cap blocks outward transfer.
+
+**Historical shutdown.** One minute from the stationary R8n wood checkpoint at minute 60. Full, global, regional and prepared means were 1.650, 1.427, 1.880 and 1.603 ms. Full and prepared reproduced the archived minute 61 checkpoint. The earlier regional prototype allowed the same relative drift on every cell size. After shaft shutdown that produced 24,824 gas cells versus 5,324 in the reference. Bounding absolute input drift by a single finest cell's allowance reduced the final regional count to 5,326. The earlier count comes from a development run. The CSV records the corrected policy.
+
+**Decision.** Preserve the playable baseline. Retain exact precomputation for further trials. Before another pressure approximation, target the costs of preparing, transporting and republishing unchanged information across the field. Regional traces establish dependency isolation under controlled conditions. Their storage and frequent refreshes outweigh savings on active workloads.
+
 ## Atmospheric pressure reuse
 
 2026-12-25 · R10a following 9c6b1f8. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10a-pressure.csv) · [Protocol](../README.md#atmospheric-pressure-reuse) · [Checks](../../tests/README.md#atmospheric-pressure-reuse) · [Implementation](../../src/README.md#reusing-atmospheric-pressure).

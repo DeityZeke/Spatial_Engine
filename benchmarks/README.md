@@ -2,6 +2,26 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Regional pressure invalidation
+
+Build the optional [driver](regional_pressure.cpp) in Release. From the project root run
+
+```powershell
+cmake --build build --target regional_pressure_bench
+build/regional_pressure_bench.exe
+build/regional_pressure_bench.exe build/r8n
+```
+
+Repeat the first run three times. The optional final command requires the [R8n stationary wood checkpoints](#wood-fire-and-atmospheric-scale) at minutes 60 and 61. It replays the shutdown minute with full, R10a, regional and prepared forcing. Full and prepared must reproduce the archived endpoint. The [raw CSV](results/2026-12-25-r10b-pressure.csv) prefixes the driver output with a repetition number or history. See [measurements](results/README.md#regional-pressure-invalidation).
+
+**Interventions.** The separated trials use a 512 × 6 × 512 m field with 2, 10, 50 and 144 fires at 32 m spacing except for the last probe source placed 384 m from the first. The 5 × 2 cluster uses 1 m spacing in 16 × 6 × 16 m. Warm all fires for 100 ticks. Prime each branch once before measuring 40 ticks. In separated and cluster runs stop the first 4.5 kg/h source. In weak runs start all sources at 0.01 kg/h and raise just the first to 4.5 kg/h. The unchanged branch continues the original regional inputs. Subtract its work from the disturbed regional branch. Each other mode gets the same disturbance.
+
+**Forcing and solver comparisons.** The kernels run stops the first distant source directly after warmup and measures 400 steps. The paired shaft fixture starts from a separate 600-step burn with two identical timber structures 384 m apart. Measure 200 more steps of draft, cap only the first shaft for 100, reopen and apply −0.6 m/s X wind for 100, reverse for 100 and turn off wind and combustion for 600. Keep material owners across edits. Compare vertical-only forcing and prepared coefficients separately against full Series at each endpoint. Require byte-equal gas and soot checkpoints. Trial one, two and four full sweeps separately. An invalid reduced-sweep update retires that branch and marks its last successful prefix as rejected. The global and regional policies each use tolerance 0.0001. All other policies use the original eight sweeps unless testing a shorter solve.
+
+**Accounting.** Rotate timing order each step. Time IndependentAir with profile, flow capture and installed material exchange. Exclude intervention setup, queries and rendering. Phase means split numerical row preparation, forcing, pressure including validation, gas transport, receiver exchange, gas publication and tracer stages. The difference from the total includes unpack, adaptation, mesh changes, burner work and other overhead. The tracer total includes the final commit. Report sorted p95, ordinary C++ allocation calls and peak requested bytes above pre-step live storage using the [allocation meter](allocation_meter.hpp). Do not add peak and end storage.
+
+Work counts sum over completed ticks. Checked cells count input comparisons, distinct from every cell prepared. Faces count Jacobi range visits, including exterior ranges, with propagation checks separate. Regional counts partition into seeded, woken and retained patches. Relinked is a subset of seeded. The last source's pressure replacement count includes its own evolution. Only the disturbed regional population rows use remote_effect_C, the largest temperature difference there against the unchanged branch. Other errors compare source and 1.5 m higher samples at every burner against the disturbed full solve. In unchanged rows those errors include the intervention itself. Thermal residual includes gas, exports, timber and combustion. Shaft flows are upward at Y = 3 m.
+
 ## Atmospheric pressure reuse
 
 Build the optional [R10a driver](air_reuse.cpp) in Release with clearing enabled. Comparison uses Series for both runs. Only the trial enables [pressure reuse](../src/README.md#reusing-atmospheric-pressure). Neither run advances the separate AirField control. From the project root run

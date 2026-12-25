@@ -7,7 +7,9 @@ namespace spatial {
 // while authoritative records exist only for nonzero departures.
 struct TransferMesh;
 struct AirMotion;
-struct PressureSolution;
+struct AirPressureCache;
+struct RegionalPressure;
+struct AirCoefficients;
 struct AirPanels;
 template<class T> struct PatchValues;
 template<bool coupled> class AdaptiveTransport {
@@ -99,7 +101,9 @@ class IndependentAir {
     struct Tracer;
     CondensedAir gas;
     std::shared_ptr<const Tracer> tracer;
-    std::shared_ptr<const PressureSolution> solution;
+    std::shared_ptr<const AirPressureCache> solution;
+    std::shared_ptr<const RegionalPressure> regional;
+    std::shared_ptr<const AirCoefficients> coefficients;
     double released{},escaped{};
   public:
     IndependentAir(int width,int height,bool insulated=false):gas(width,height,insulated) {}
@@ -109,21 +113,24 @@ class IndependentAir {
     }
     std::vector<Burner> &burners() {return gas.fires;}
     const std::vector<Burner> &burners() const {return gas.fires;}
-    enum class PressureStep { off, cold, topology, forcing, expired, drift, reused };
+    enum class PressureStep { off, cold, topology, forcing, expired, drift, reused, regional };
     struct Profile {
         PressureStep pressureStep{};
         double air{},adapt{},mapping{},transfer{},publication{};
         size_t limited{},builtRanges{},reusedRanges{};
         size_t pressureRows{},pressureBudget{},pressureFaces{},faceBudget{},wakeups{};
+        size_t patches{},inspected{},seeded{},relinked{},propagationFaces{},retained{};
+        double prepareMs{},forcingMs{},pressureMs{},transportMs{},materialMs{},packMs{};
     };
     struct Stats {
         CondensedAir::Stats air,smoke;
         size_t mapBytes{},airFiner{},smokeFiner{},internal{},divided{};
-        size_t sharedPatches{},sharedBytes{},pressureBytes{};
+        size_t sharedPatches{},sharedBytes{},pressureBytes{},coefficientBytes{};
     };
     enum class Smoke { independent,aligned };
     enum class Mapping { cached,direct,local };
     enum class Mixing { original,boundary,series };
+    enum class Forcing { original,vertical,prepared };
     struct Policy {
         double oxygenGuard{}; // oxygen departure per volume, 0 disables
         Smoke smoke=Smoke::independent;
@@ -147,7 +154,11 @@ class IndependentAir {
         // Experimental. Maximum change in relative density and normalized
         // forcing since the solve. Zero disables cross-tick pressure reuse.
         double reusePressure{};
-        unsigned maxPressureAge=8; // subsequent 50 ms ticks
+        unsigned maxPressureAge=8; // subsequent 50 ms ticks for whole-field reuse
+        // Independent regional anchors. Engaged zero requires exact inputs.
+        std::optional<double> regionalPressure{};
+        Forcing forcing=Forcing::original;
+        unsigned sweeps=8; // shorter solves are separate numerical experiments
     };
     // Complete physical panel snapshot. Supports boxes, gridBox and meshBox
     // slabs 1/16 m thick centred on internal half-metre planes.
@@ -199,7 +210,9 @@ class IndependentAir {
               AirMaterials *materials=nullptr);
     // Cached numerical state is disposable. Restart and eviction force a
     // fresh solve and can change the approximate trajectory thereafter.
-    void discardPressure() {solution.reset();}
+    void discardPressure() {solution.reset();regional.reset();coefficients.reset();}
+    // Opaque identity for retained snapshots only. Null if no regional trace.
+    const void *pressureAt(Vec) const;
     double materialImport() const {return gas.materialJ;}
     FieldReading at(Vec) const;
     Gas inventory() const;

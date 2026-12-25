@@ -474,7 +474,9 @@ template<class T> struct PatchValues {
 };
 
 struct AirMaterials::Layout {
-    struct Link {Vec sample;size_t region;double conductance;};
+    struct Receiver {Vec sample;double conductance;};
+    std::vector<Receiver> receivers;
+    struct Link {size_t receiver,region;double conductance;};
     struct Body {
         size_t slot;
         ThermalStencil stencil;
@@ -489,6 +491,7 @@ AirMaterials::AirMaterials(std::shared_ptr<const AirPanels> panels,std::vector<S
     auto plan=std::make_shared<Layout>();
     std::unordered_set<DomainId> ids;
     std::vector<Box> occupied;
+    std::map<std::array<double,3>,size_t> index;
     size_t count=0;
     for(size_t i=0;i<stock.size();++i) {
         auto &slot=stock[i];
@@ -535,7 +538,11 @@ AirMaterials::AirMaterials(std::shared_ptr<const AirPanels> panels,std::vector<S
                     double area=length(u,j)*length(v,k);
                     require(area>0 && ++count<=maxCells*2);
                     Vec p=axes[d]*(plane+.25*sign)+axes[u]*(.5*j+.25)+axes[v]*(.5*k+.25);
-                    entry.links.push_back({p,face.region,area/resistance});
+                    auto [it,added]=index.emplace(std::array{p.x,p.y,p.z},plan->receivers.size());
+                    if(added) plan->receivers.push_back({p,0});
+                    double g=area/resistance;
+                    plan->receivers[it->second].conductance+=g;
+                    entry.links.push_back({it->second,face.region,g});
                 }
         }
     }
@@ -557,6 +564,7 @@ double AirMaterials::stored() const {
 size_t AirMaterials::bytes() const {
     size_t n=stock.capacity()*sizeof(Slot);
     for(auto &s:stock) n+=s.owner->solid().body.storageBytes();
+    if(layout) n+=layout->receivers.capacity()*sizeof(Layout::Receiver);
     if(layout) for(auto &b:layout->bodies) n+=sizeof(b)+b.links.capacity()*sizeof(Layout::Link);
     return n;
 }
@@ -564,44 +572,42 @@ void AirMaterials::exchange(const TransferMesh &m,std::span<Gas> gas) {
     if(!layout || layout->bodies.empty()) return;
     // All films see the same post-transport snapshot. Reuse each signed
     // solid receipt, including when several solids meet one gas cell.
-    struct Delta {double joules{},conductance{};};
-    std::vector<Delta> changes(m.cells.size());
+    struct Delta {int cell;double degrees,joules;};
+    std::vector<Delta> changes;
+    changes.reserve(layout->receivers.size());
+    for(auto &r:layout->receivers) {
+        int i=m.find(r.sample);
+        valid(m.cells[i].level==0 && dt*r.conductance<=cp*actual(m.cells[i].volume,gas[i].air));
+        changes.push_back({i,read(gas[i],m.cells[i].volume).degrees,0});
+    }
     std::vector<Film> films;
-    std::vector<int> cells;
     for(auto &entry:layout->bodies) {
         auto &owner=stock[entry.slot].owner;
         auto &body=owner->solid().body;
         bool quiet=true;
         for(auto &r:body.field().regions) quiet&=body.degrees(r.value)==A::ambient && !r.active;
-        films.clear();cells.clear();
+        films.clear();
         for(auto &link:entry.links) {
-            int i=m.find(link.sample);
-            valid(m.cells[i].level==0);
-            double t=read(gas[i],m.cells[i].volume).degrees;
+            double t=changes[link.receiver].degrees;
             quiet&=t==A::ambient;
             films.push_back({link.region,link.conductance,t});
-            cells.push_back(i);
-            changes[i].conductance+=link.conductance;
         }
         if(quiet) continue;
         auto next=std::make_shared<MaterialAssembly>(*owner);
         auto q=next->exchange(body.field().domain,entry.stencil,films,dt);
         for(size_t j=0;j<q.size();++j) {
-            changes[cells[j]].joules+=q[j];
+            changes[entry.links[j].receiver].joules+=q[j];
             if(q[j]>0) receipt.toAir+=q[j];
             else receipt.fromAir-=q[j];
         }
         owner=std::move(next);
     }
-    for(size_t i=0;i<changes.size();++i) if(changes[i].conductance) {
-        valid(dt*changes[i].conductance<=cp*actual(m.cells[i].volume,gas[i].air));
-        gas[i].joules+=changes[i].joules;
-    }
+    for(auto &change:changes) gas[change.cell].joules+=change.joules;
 }
 
 // The owning IndependentAir retains exactly one solution for its current
 // carrier mesh. No cached mass, smoke, heat or donor limits are applied.
-struct PressureSolution {
+struct AirPressureCache {
     struct Input {double air,rhs;};
     uint64_t tick;
     double wind;
@@ -625,13 +631,75 @@ struct PressureSolution {
     }
 };
 
+// Every trace is addressed through the corresponding immutable mesh patch.
+// Retain the right hand side and pressures p[0] ... p[8]. An interface
+// consumes the neighbour's value at the SAME sweep as the full solver.
+struct RegionalPressure {
+    struct Trace {
+        size_t n;
+        std::vector<double> values;
+        explicit Trace(size_t count):n(count),values(10*n) {}
+        double *at(int sweep) {return values.data()+n*sweep;}
+        const double *at(int sweep) const {return values.data()+n*sweep;}
+        const double *rhs() const {return at(9);}
+    };
+    struct Block {
+        std::shared_ptr<const Trace> trace;
+        bool inspect{},modified{};
+    };
+    double tolerance{},wind{};
+    std::vector<Block> blocks;
+    size_t bytes() const {
+        size_t sum=sizeof(*this)+blocks.capacity()*sizeof(Block);
+        for(auto &b:blocks) sum+=sizeof(Trace)+b.trace->values.capacity()*sizeof(double);
+        return sum;
+    }
+    // Publication already checks each page for exact equality. A changed
+    // page can affect its own rows and a vertical neighbour via buoyancy.
+    void changed(const TransferMesh &m,const PatchValues<Gas> *before,const PatchValues<Gas> &after) {
+        for(size_t j=0;j<blocks.size();++j) {
+            auto &r=m.regions[j];
+            auto old=!before?nullptr:before->shape.get()==&m?&r:before->shape->region(r.patch->path);
+            blocks[j].inspect=blocks[j].modified=!old || old->patch!=r.patch ||
+                before->pages[old-before->shape->regions.data()]!=after.pages[j];
+        }
+        for(auto &r:m.ranges) if(r.left!=r.right && r.faces.front().normal==2) {
+            auto &a=blocks[r.left],&b=blocks[r.right];
+            a.inspect|=b.modified;
+            b.inspect|=a.modified;
+        }
+    }
+};
+
+// Geometry-only data. Preserve the original accumulation order and
+// division so that these preparation experiments can replay exactly.
+struct AirCoefficients {
+    struct Driver {int left,right;size_t index;double area;};
+    std::vector<double> diagonal;
+    std::vector<Driver> vertical;
+    explicit AirCoefficients(const TransferMesh &m):diagonal(m.cells.size()+1) {
+        for(size_t i=0;i<m.cells.size();++i) diagonal[i]=m.cells[i].volume/dt;
+        vertical.reserve(m.faceCount/3);
+        m.visit([&](const TransferMesh::Face &e,int l,int r,size_t i) {
+            diagonal[l]+=e.k;diagonal[r]+=e.k;
+            if(e.normal==2) vertical.push_back({l,r,i,e.area()});
+        });
+    }
+    size_t bytes() const {
+        return sizeof(*this)+diagonal.capacity()*sizeof(double)+vertical.capacity()*sizeof(Driver);
+    }
+};
+
 // Delivered after donor limiting, in the same order as mesh visit().
 struct AirMotion {
     std::shared_ptr<const TransferMesh> layout;
     IndependentAir::Policy refinement;
     AirMaterials *materials{};
     const TransferMesh *previous{};
-    std::shared_ptr<const PressureSolution> solution;
+    std::shared_ptr<const AirPressureCache> solution;
+    const RegionalPressure *prior{};
+    std::shared_ptr<RegionalPressure> regional;
+    std::shared_ptr<const AirCoefficients> coefficients;
     std::span<const Burner> sources;
     uint64_t tick{};
     IndependentAir::Profile *work{};
@@ -850,8 +918,162 @@ void diffuse(const TransferMesh &m,std::vector<double> &energy,Meter &meter) {
         energy[right]+=q;
     });
 }
+// Rebinding is keyed by local support, never by prior array offsets.
+// A changed cross-patch link changes the equations at both endpoints.
+void markInterfaces(const TransferMesh &m,const TransferMesh &old,std::vector<uint8_t> &dirty) {
+    for(auto &r:m.ranges) if(r.left!=r.right) {
+        uint64_t key=uint64_t(m.regions[r.left].patch->path)<<32|m.regions[r.right].patch->path;
+        auto prev=old.links.find(key);
+        if(prev!=old.links.end() && prev->second==m.links.at(key)) continue;
+        // A neighbouring regrid behind a completely closed interface
+        // cannot change this patch's equations. Aperture edits follow below.
+        if(std::any_of(r.faces.begin(),r.faces.end(),[](auto &e){return e.k!=0;}))
+            dirty[r.left]=dirty[r.right]=1;
+    }
+    if(m.panels==old.panels) return;
+    // Only the tiles whose open area changed invalidate a pressure row.
+    std::map<std::array<int,4>,double> difference;
+    auto add=[&](const AirPanels *p,int sign) {
+        if(p) for(auto &t:p->tiles)
+            difference[{int(t.low.x*2),int(t.low.y*2),int(t.low.z*2),t.axis}]+=sign*(.25-t.open);
+    };
+    add(old.panels.get(),-1);
+    add(m.panels.get(),1);
+    for(auto &[k,delta]:difference) if(delta) {
+        Vec low{.5*k[0]+.25,.5*k[1]+.25,.5*k[2]+.25};
+        Vec axis{double(k[3]==0),double(k[3]==1),double(k[3]==2)};
+        dirty[m.locate(low)]=dirty[m.locate(low+axis*.5)]=1;
+    }
+}
+template<class Rows>
+void regionalSolve(const TransferMesh &m,AirMotion &motion,const Rows &rows,std::vector<double> &pressure) {
+    using Trace=RegionalPressure::Trace;
+    const size_t count=m.regions.size(),n=m.cells.size();
+    auto &out=*(motion.regional=std::make_shared<RegionalPressure>());
+    auto old=motion.prior;
+    auto previous=motion.previous;
+    auto stats=motion.work;
+    out.tolerance=*motion.refinement.regionalPressure;
+    out.wind=motion.refinement.wind;
+    out.blocks.resize(count);
+    bool same=previous==&m;
+    std::vector<uint8_t> dirty(count);
+    if(old && !same) markInterfaces(m,*previous,dirty);
+    struct Job {
+        const Trace *prior{};
+        Trace *write{};
+        int first=9;
+    };
+    std::vector<Job> jobs(count);
+    size_t active=0;
+    if(stats) stats->patches=count;
+    for(size_t j=0;j<count;++j) {
+        auto &r=m.regions[j];
+        size_t len=r.patch->cells.size();
+        auto prior=!old?nullptr:same?&r:previous->region(r.patch->path);
+        bool match=prior && prior->patch==r.patch;
+        auto block=match?&old->blocks[prior-previous->regions.data()]:nullptr;
+        auto trace=block?block->trace.get():nullptr;
+        jobs[j].prior=trace;
+        bool refresh=!match || dirty[j] || old->wind!=out.wind;
+        if(stats && (!match || dirty[j])) ++stats->relinked;
+        if(!refresh && (block->inspect || out.tolerance<old->tolerance)) {
+            for(size_t i=0;i<len;++i) {
+                if(stats) ++stats->inspected;
+                auto cell=r.base+i;
+                // Limit the absolute excess-air drift to one finest cell's
+                // budget too. Coarse cells otherwise accumulate enough
+                // artificial density variation to trigger extra refinement.
+                double volume=m.cells[cell].volume;
+                double budget=out.tolerance*std::min(volume,.125);
+                if(std::abs(pressure[cell]-trace->at(0)[i])*volume>budget ||
+                   std::abs(rows[cell].rhs-trace->rhs()[i])*dt>budget) {
+                    refresh=true;
+                    break;
+                }
+            }
+        }
+        if(!refresh) {
+            out.blocks[j].trace=block->trace;
+            continue;
+        }
+        auto fresh=std::make_shared<Trace>(len);
+        for(size_t i=0;i<len;++i) {
+            fresh->at(0)[i]=pressure[r.base+i];
+            fresh->at(9)[i]=rows[r.base+i].rhs;
+        }
+        jobs[j].first=0;
+        jobs[j].write=fresh.get();
+        out.blocks[j].trace=std::move(fresh);
+        ++active;
+    }
+    if(stats) stats->seeded=active;
+    std::vector<double> sums(active?n+1:0);
+    for(int sweep=0;active && sweep<8;++sweep) {
+        // A woken neighbour's input for this sweep is unchanged. It can
+        // wake another patch only on the following sweep.
+        if(active<count) for(auto &r:m.ranges) if(r.left!=r.right) {
+            bool left=jobs[r.left].first<=sweep;
+            if(left==(jobs[r.right].first<=sweep)) continue;
+            auto &source=jobs[left?r.left:r.right];
+            auto target=left?r.right:r.left;
+            if(source.first==sweep && sweep>0) continue;
+            auto before=source.prior?source.prior->at(sweep):nullptr;
+            auto now=source.write->at(sweep);
+            for(auto &e:r.faces) {
+                if(stats) ++stats->propagationFaces;
+                int i=left?e.a:e.b;
+                if(!e.k || (before && before[i]==now[i])) continue;
+                auto fresh=std::make_shared<Trace>(*jobs[target].prior);
+                jobs[target].first=sweep;
+                jobs[target].write=fresh.get();
+                out.blocks[target].trace=std::move(fresh);
+                ++active;
+                break;
+            }
+        }
+        for(auto &r:m.ranges) {
+            auto &a=jobs[r.left],&b=jobs[r.right];
+            if(!a.write && !b.write) continue;
+            if(stats) stats->pressureFaces+=r.faces.size();
+            if(size_t(r.b)==n) continue; // ambient pressure is zero
+            auto x=out.blocks[r.left].trace->at(sweep),y=out.blocks[r.right].trace->at(sweep);
+            for(auto &e:r.faces) {
+                if(a.write) sums[r.a+e.a]+=e.k*y[e.b];
+                if(b.write) sums[r.b+e.b]+=e.k*x[e.a];
+            }
+        }
+        for(size_t j=0;j<count;++j) if(auto w=jobs[j].write) {
+            auto x=w->at(sweep),y=w->at(sweep+1);
+            auto base=m.regions[j].base;
+            if(stats) stats->pressureRows+=w->n;
+            for(size_t i=0;i<w->n;++i) {
+                auto k=base+i;
+                y[i]=x[i]+.85*((w->rhs()[i]+sums[k])/rows[k].diagonal-x[i]);
+                sums[k]=0;
+            }
+        }
+    }
+    if(stats) {
+        stats->wakeups=active-stats->seeded;
+        stats->retained=count-active;
+    }
+    for(size_t j=0;j<count;++j) {
+        auto &t=*out.blocks[j].trace;
+        std::copy_n(t.at(8),t.n,pressure.data()+m.regions[j].base);
+    }
+}
 template<class Meter>
 void transport(const TransferMesh &m,std::vector<Gas> &state,Meter &meter,AirMotion *motion) {
+    using Clock=std::chrono::steady_clock;
+    auto *work=motion?motion->work:nullptr;
+    auto start=work?Clock::now():Clock::time_point{};
+    auto elapsed=[&] {
+        auto end=Clock::now();
+        double ms=std::chrono::duration<double,std::milli>(end-start).count();
+        start=end;
+        return ms;
+    };
     // State stores excess air, heat, oxygen above the ambient fraction
     // of actual air, and smoke. Avoid subtracting two large gas totals.
     struct Row {double rhs,diagonal,out,temp,mass;Gas specific;};
@@ -868,15 +1090,43 @@ void transport(const TransferMesh &m,std::vector<Gas> &state,Meter &meter,AirMot
         pressure[i]=g.air/volume;
         rows[i]={g.air/dt,volume/dt,0,g.joules/(cp*mass),mass,Gas{0,g.joules,g.oxygen,g.smoke}*(1/mass)};
     }
-    m.visit([&](const TransferMesh::Face &e,int left,int right,size_t i) {
-        auto &a=rows[left],&b=rows[right];
-        double t=.5*(a.temp+b.temp);
-        double q=1.6*t/(50+std::abs(t))*(e.normal==2?e.area():0);
-        if(motion && motion->refinement.wind && std::abs(e.normal)==1) q=motion->refinement.wind*e.normal*e.area();
+    if(work) work->prepareMs=elapsed();
+    using Forcing=IndependentAir::Forcing;
+    auto mode=motion?motion->refinement.forcing:Forcing::original;
+    double wind=motion?motion->refinement.wind:0;
+    auto drive=[&](int left,int right,size_t i,double q) {
         rate[i]=q;
-        a.rhs-=q;b.rhs+=q;
-        a.diagonal+=e.k;b.diagonal+=e.k;
+        rows[left].rhs-=q;
+        rows[right].rhs+=q;
+    };
+    auto buoyancy=[&](int left,int right,double area) {
+        double t=.5*(rows[left].temp+rows[right].temp);
+        return 1.6*t/(50+std::abs(t))*area;
+    };
+    if(mode==Forcing::prepared) {
+        if(!motion->coefficients || motion->previous!=&m)
+            motion->coefficients=std::make_shared<AirCoefficients>(m);
+        auto &plan=*motion->coefficients;
+        for(size_t i=0;i<n;++i) rows[i].diagonal=plan.diagonal[i];
+        if(!wind) {
+            for(auto &e:plan.vertical) drive(e.left,e.right,e.index,buoyancy(e.left,e.right,e.area));
+        } else m.visit([&](const TransferMesh::Face &e,int l,int r,size_t i) {
+            if(e.normal==2) drive(l,r,i,buoyancy(l,r,e.area()));
+            else if(std::abs(e.normal)==1) drive(l,r,i,wind*e.normal*e.area());
+        });
+    } else if(mode==Forcing::vertical) {
+        m.visit([&](const TransferMesh::Face &e,int l,int r,size_t i) {
+            if(e.normal==2) drive(l,r,i,buoyancy(l,r,e.area()));
+            else if(wind && std::abs(e.normal)==1) drive(l,r,i,wind*e.normal*e.area());
+            rows[l].diagonal+=e.k;rows[r].diagonal+=e.k;
+        });
+    } else m.visit([&](const TransferMesh::Face &e,int l,int r,size_t i) {
+        double q=buoyancy(l,r,e.normal==2?e.area():0);
+        if(wind && std::abs(e.normal)==1) q=wind*e.normal*e.area();
+        drive(l,r,i,q);
+        rows[l].diagonal+=e.k;rows[r].diagonal+=e.k;
     });
+    if(work) work->forcingMs=elapsed();
     // On identical support the weighted Jacobi update is a convex
     // combination of the previous iterate, neighbouring pressures and
     // rhs*dt/volume. Bounding both inputs against the original solve thus
@@ -900,14 +1150,17 @@ void transport(const TransferMesh &m,std::vector<Gas> &state,Meter &meter,AirMot
     // Only solve extra Jacobi iterations where the last correction merits
     // them. Every tick starts with a full sweep, even on an old cold patch.
     // Wake both endpoints of each disturbed interface on the next sweep.
-    auto *work=motion?motion->work:nullptr;
+    unsigned sweeps=motion?motion->refinement.sweeps:8;
     double tolerance=motion?motion->refinement.pressureTolerance:0;
     if(work) {
         work->pressureStep=decision;
-        work->pressureBudget=8*n;
-        work->faceBudget=8*m.faceCount;
+        work->pressureBudget=sweeps*n;
+        work->faceBudget=sweeps*m.faceCount;
     }
-    if(tolerance>0) {
+    if(motion && motion->refinement.regionalPressure) {
+        if(work) work->pressureStep=Decision::regional;
+        regionalSolve(m,*motion,rows,pressure);
+    } else if(tolerance>0) {
         std::vector<double> next(n+1);
         const size_t count=m.regions.size();
         std::vector<uint8_t> active(count,1),changed(count),required(count);
@@ -956,7 +1209,7 @@ void transport(const TransferMesh &m,std::vector<Gas> &state,Meter &meter,AirMot
             work->pressureRows=work->pressureBudget;
             work->pressureFaces=work->faceBudget;
         }
-        for(int sweep=0;sweep<8;++sweep) {
+        for(unsigned sweep=0;sweep<sweeps;++sweep) {
             std::fill(next.begin(),next.end(),0.);
             m.visit([&](const TransferMesh::Face &e,int left,int right,size_t) {
                 next[left]+=e.k*pressure[right];
@@ -969,7 +1222,7 @@ void transport(const TransferMesh &m,std::vector<Gas> &state,Meter &meter,AirMot
         }
     }
     if(decision!=Decision::off && decision!=Decision::reused) {
-        auto fresh=std::make_shared<PressureSolution>();
+        auto fresh=std::make_shared<AirPressureCache>();
         fresh->tick=motion->tick;
         fresh->wind=motion->refinement.wind;
         fresh->sources.assign(motion->sources.begin(),motion->sources.end());
@@ -978,6 +1231,7 @@ void transport(const TransferMesh &m,std::vector<Gas> &state,Meter &meter,AirMot
         for(size_t i=0;i<n;++i) fresh->inputs.push_back({state[i].air,rows[i].rhs});
         motion->solution=std::move(fresh);
     }
+    if(work) work->pressureMs=elapsed();
     // Rebuild face rates and donor limits even on a hit.
     const auto &solved=decision==Decision::off?pressure:motion->solution->pressure;
     m.visit([&](const TransferMesh::Face &e,int left,int right,size_t i) {
@@ -1009,6 +1263,7 @@ void transport(const TransferMesh &m,std::vector<Gas> &state,Meter &meter,AirMot
         state[right]=state[right]+transfer;
     });
     if(motion) motion->flux=std::move(rate);
+    if(work) work->transportMs=elapsed();
 }
 } // namespace
 
@@ -1145,7 +1400,10 @@ template<bool C> void AdaptiveTransport<C>::advance(bool reuse,Meter &meter,AirM
     if constexpr(C) {
         transport(*mesh,data,meter,motion);
         if(materials) {
+            auto start=motion->work?Meter::Clock::now():typename Meter::Clock::time_point{};
             materials->exchange(*mesh,data);
+            if(motion->work) motion->work->materialMs=std::chrono::duration<double,std::milli>(
+                Meter::Clock::now()-start).count();
             materialJ+=materials->last().net();
             valid(std::isfinite(materialJ));
         }
@@ -1172,7 +1430,10 @@ template<bool C> void AdaptiveTransport<C>::advance(bool reuse,Meter &meter,AirM
     exported=exported+amounts(data.back());
     data.pop_back();
     meter.mark(&Profile::solve);
+    auto start=motion && motion->work?Meter::Clock::now():typename Meter::Clock::time_point{};
     publish(data);
+    if(motion && motion->work) motion->work->packMs=std::chrono::duration<double,std::milli>(
+        Meter::Clock::now()-start).count();
     ++ticks;
 }
 template<bool C> void AdaptiveTransport<C>::step(bool reuse,Profile *profile,BoundaryHeat *heatOut) {
@@ -1607,6 +1868,20 @@ void IndependentAir::step(Policy policy,Profile *profile,Flow *sample,BoundaryHe
     valid(policy.mixing==Mixing::original || policy.mixing==Mixing::boundary || policy.mixing==Mixing::series);
     valid(std::isfinite(policy.pressureTolerance) && policy.pressureTolerance>=0);
     valid(std::isfinite(policy.reusePressure) && policy.reusePressure>=0);
+    valid(policy.forcing==Forcing::original || policy.forcing==Forcing::vertical || policy.forcing==Forcing::prepared);
+    if(policy.forcing==Forcing::prepared) {
+        motion.previous=gas.mesh.get();
+        motion.coefficients=coefficients;
+    }
+    if(policy.sweeps!=8)
+        valid((policy.sweeps==1 || policy.sweeps==2 || policy.sweeps==4) &&
+              !policy.regionalPressure && !policy.reusePressure && !policy.pressureTolerance);
+    if(auto regionalLimit=policy.regionalPressure) {
+        valid(*regionalLimit>=0 && *regionalLimit<=.001 && !policy.reusePressure &&
+              !policy.pressureTolerance && !policy.layout);
+        motion.previous=gas.mesh.get();
+        motion.prior=regional.get();
+    }
     if(policy.reusePressure) {
         valid(!policy.pressureTolerance && !policy.layout && policy.maxPressureAge>0 &&
               policy.maxPressureAge<=8 && policy.reusePressure<=.001);
@@ -1634,7 +1909,11 @@ void IndependentAir::step(Policy policy,Profile *profile,Flow *sample,BoundaryHe
     }
     carrier.advance(true,meter,&motion);
     auto commit=[&] {
+        if(carrier.mesh && motion.regional)
+            motion.regional->changed(*carrier.mesh,gas.values.get(),*carrier.values);
         gas=std::move(carrier);
+        regional=gas.mesh?std::move(motion.regional):nullptr;
+        coefficients=gas.mesh?std::move(motion.coefficients):nullptr;
         solution=gas.mesh?std::move(motion.solution):nullptr;
         if(materials) *materials=std::move(staged);
         if(heatOut) *heatOut=totals;
@@ -1728,10 +2007,16 @@ Gas IndependentAir::exports() const {
 Gas IndependentAir::production() const {
     auto g=gas.production();g.smoke=released;return g;
 }
+const void *IndependentAir::pressureAt(Vec p) const {
+    gas.validate(p);
+    return regional?regional->blocks[gas.mesh->locate(p)].trace.get():nullptr;
+}
 IndependentAir::Stats IndependentAir::stats() const {
     Stats s{};
     s.air=gas.stats();
     if(solution) s.pressureBytes=solution->bytes();
+    if(regional) s.pressureBytes=regional->bytes();
+    if(coefficients) s.coefficientBytes=coefficients->bytes();
     if(tracer) {
         auto &t=*tracer;
         s.smoke.cells=t.mesh->cells.size();

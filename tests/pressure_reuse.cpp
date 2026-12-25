@@ -103,11 +103,16 @@ void bound() {
     }
     check(hits>0 && changed && a.save()==observed.save());
 }
-void receivers() {
+void receivers(bool regional) {
     constexpr Box panel{{1,0,2-1./32},{2,1,2+1./32}};
     Scene s;
     gridBox(s,panel,1,0);
     auto p=policy();
+    if(regional) {
+        p.reusePressure=0;
+        p.regionalPressure=.001;
+        p.forcing=Air::Forcing::prepared;
+    }
     p.panels=Air::panels(4,4,s);
     auto owner=std::make_shared<MaterialAssembly>(SolidGeometry::boxes,1,Rigid{},
         std::vector<ThermalMaterial>{{panel,600,1600,.15,52}},12);
@@ -120,7 +125,7 @@ void receivers() {
         auto old=a.production();
         Air::Profile work;
         a.step(p,&work,nullptr,nullptr,&wood);
-        if(work.pressureStep==Step::reused) {
+        if(work.pressureStep==Step::reused || work.retained) {
             ++hits;
             check(a.production().smoke>old.smoke && a.production().oxygen<old.oxygen);
             check(fuel>a.burners().front().fuel && heat>wood.stored());
@@ -141,6 +146,7 @@ void receivers() {
     auto other=p;other.wind=.5;
     try {a.step(other,&out,nullptr,nullptr,&stiff);check(false);} catch(const std::invalid_argument &) {}
     check(out.pressureRows==42 && stiff.slots()[0].owner==copper && a.save()==saved);
+    if(regional) check(a.pressureAt(fire)==untouched.pressureAt(fire));
     auto same=wood;
     Air::Profile x,y;
     a.step(p,&x,nullptr,nullptr,&wood);
@@ -151,5 +157,6 @@ void receivers() {
 int main() {
     lifecycle();
     bound();
-    receivers();
+    receivers(false);
+    receivers(true);
 }

@@ -2,6 +2,14 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-25 · R10b regional pressure invalidation
+
+- Following 1e81fce. [Contract](../src/README.md#regional-pressure-invalidation). Headless, opt-in. Both clients retain the full eight-sweep baseline. No save format or master v0.3 changes. The global cache is now `AirPressureCache` to avoid a name collision with the older pressure network.
+- `IndependentAir::Policy::regionalPressure` defaults to disengaged. Zero checks exact reuse. A positive tolerance permits bounded input drift from each patch's last solve. Cache the eight intermediate results and re-evaluate downstream patches when a conducting neighbour changes at the corresponding sweep. Keep actual transport and contact live. Restart discards these traces and can change approximate trajectories. Preserve the absolute input limit on coarse cells. Without it the shutdown trial produced excess refinement.
+- [Measurements](../benchmarks/results/README.md#regional-pressure-invalidation) and [reproduction](../benchmarks/README.md#regional-pressure-invalidation). Raising one weak source added 119 direct refreshes over 40 ticks at 2, 10, 50 and 144 sources. Extra pressure rows were nearly flat from 50 to 144 while extra elapsed time more than doubled. At 144 developing fires the regional method retained no complete patch for a tick and took 30.395 ms versus 26.927 ms full. Keep this experimental. The 0.2 ms target remains open.
+- Exact prepared coefficients reduced the separate two-fire mean from 0.4715 to 0.4460 ms and reproduced the tested checkpoints. One sweep failed validation. Two and four distorted draft or recovery. [Tests](../tests/README.md#regional-pressure-invalidation) passed 27/27 Windows, 27/27 CPU-only and 20/20 engine-only. Played and visually inspected both 1920 × 1080 Vulkan Air Labs with save/load, lifted panel, opposing flows, shutdown, shaft, comparison and cap. Residual draft fell from +0.066 m³/s in Grid and +0.095 m³/s in Mesh to displayed zero after capping in separate runs.
+- **Next recommendation** is R10c. Measure reusable work buffers and selective preparation and publication of gas and tracer data against full Series. Start with exact output and end-to-end timings under the same disturbances. At 144 developing fires pressure sweeps took only 23% of the full step. Defer warm starts, coarse pressure, persistent flow and R9d radiation to separate experiments.
+
 ## 2026-12-25 · R10a atmospheric pressure reuse
 
 - Following 9c6b1f8. Deferred R9d radiation to evaluate execution against the coupled R9c workload. R10a is opt-in, headless and independent of presentation. Both playable clients still use full Series alongside AirField. No launcher, active solver setting or checkpoint format changed.

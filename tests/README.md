@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Regional pressure invalidation
+
+Run `ctest --test-dir build -R "regional_pressure|pressure_reuse|air_material" --output-on-failure`. [Regional tests](regional_pressure.cpp) compare all three forcing paths with the original full Series step across 180 ticks of boundary changes, wind, regrids, source motion, restart and eviction. Require equal face fluxes and inventories every tick and identical checkpoint bytes at intervals. Check pressure work saved and wake propagation. Retain the remote trace during a source insertion 384 m away, heating and panel insertion. Verify that a fully closed patch seam blocks wakeups even across a neighbouring regrid. Removing the wall reconnects both heat and pressure.
+
+Compare approximate regional steps against fresh solves from their own starting state. Tighten the tolerance during the sequence and check the [internal face bound](../src/README.md#reusing-atmospheric-pressure) on the gentle, uncapped transfers. Reject incompatible policies. [Receiver tests](pressure_reuse.cpp) force a late material failure after staged pressure work and require the earlier cache, gas, materials and diagnostic sample to survive. [Population and numerical experiments](../benchmarks/results/README.md#regional-pressure-invalidation) measure complete costs separately.
+
 ## Atmospheric pressure reuse
 
 Run `ctest --test-dir build -R "pressure_reuse|draft_site" --output-on-failure`. The [engine-only checks](pressure_reuse.cpp) cover implicit air, cold solves, expiry, drift, topology, weather, source changes, eviction, restart and incompatible policies. Compare every step with a full solve from the same state. Check the internal face error bound under gentle forcing, boundary heat, zero sweep counts on hits, unchanged default results on misses and independence from observations. Require continuing fuel, smoke, oxygen and solid transfer on hits. Reject an unstable film after preparing pressure without publishing the attempted change.
