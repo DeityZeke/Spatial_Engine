@@ -93,6 +93,10 @@ class RegionalAir {
     FieldReading at(Vec) const;
     SummaryResult thermal(Box) const;
     Aggregate thermal() const {return heat.all();}
+    struct Population {
+        size_t guard{},density{},heat{},oxygen{},smoke{},densityOnly{},pressureOnly{},below{},fine{},unit{},coarse{};
+    };
+    Population population() const;
     size_t pageCount() const {return pages.size();}
     size_t cellCount() const;
     size_t bytes() const;

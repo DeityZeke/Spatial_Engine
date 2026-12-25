@@ -655,6 +655,27 @@ void RegionalAir::step(Policy policy,Profile *profile) {
     next.advance(profile,policy==Policy::local && wind==0);
     *this=std::move(next);
 }
+RegionalAir::Population RegionalAir::population() const {
+    Population n;
+    pages.each([&](Key,const Page &p) {
+        bool density=false,energy=false,oxygen=false,smoke=false;
+        for(size_t i=0;i<p.gas->size();++i) {
+            auto &g=(*p.gas)[i];
+            double h=p.shape->cells[i].size;
+            n.fine+=h==.5;n.unit+=h==1;n.coarse+=h==2;
+            density|=g.air!=volume(h);
+            energy|=g.joules!=0;
+            oxygen|=g.oxygen!=A::oxygen*g.air;
+            smoke|=g.smoke!=0;
+        }
+        n.guard+=!p.flags.changed;
+        n.density+=density;n.heat+=energy;n.oxygen+=oxygen;n.smoke+=smoke;
+        n.densityOnly+=density && !energy && !oxygen && !smoke;
+        n.pressureOnly+=p.pressure && !p.transfer;
+        n.below+=p.flags.changed && !p.pressure && !p.transfer;
+    });
+    return n;
+}
 size_t RegionalAir::cellCount() const {
     size_t n=0;
     pages.each([&](Key,const Page &p){n+=p.gas->size();});

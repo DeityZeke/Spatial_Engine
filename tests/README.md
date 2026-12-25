@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Variation driven condensation
+
+Run `ctest --test-dir build -R condensed --output-on-failure`. The [R8h test](condensed.cpp) checks a 100 m insulated cube at 30 °C. Its 125,000 initial 2 m heat records merge into one with exactly 21.6 GJ above ambient. Inject heat locally and compare the far corner with a held snapshot. A separate uniform air cube condenses eight 32 m records into one. An empty field needs no mesh. A single heat pulse creates one record and then six. Check the five unobstructed faces against the analytical two-step result. Preserve a 10⁻²¹ J pulse through 80 steps, and exercise conservation and exact restart with unequal supports, clipped boundaries, opposite corners and source movement. Reject invalid positions, corrupt and incompatible checkpoints and over-budget construction.
+
+The [longer checks](../benchmarks/README.md#variation-driven-condensation) require air, oxygen departure and smoke residuals below 10⁻⁶, 10⁻⁶ and 10⁻⁷ respectively and heat residual below 10⁻⁴ J. The paired fixtures use the R8g experiment limits of 0.1 K, 10⁻⁵ oxygen fraction, 100 J heat export and 0.001 smoke export differences. Require the wide pair to cross 0.001 cumulative smoke export within one tick of the control. Checkpoints must reproduce every subsequent byte for eleven steps at each sampled restart. The tests cover bounded cases and a finite set of probes.
+
 ## Local pressure scheduling
 
 Run `ctest --test-dir build -R regional_air --output-on-failure`. [Scheduling checks](regional_air.cpp) cover zero work in empty air, a 10⁻⁸ W pulse that retains heat through quiet ticks and subdivision changes, scheduled wake on tick index 16, immediate relighting, observer-independent probes and full fallback under wind reversal. Compare a moved source, shutdown and relight across partial edge pages. Require exact restart under the same schedule and check pressure rows ≤ scratch rows ≤ resident rows.

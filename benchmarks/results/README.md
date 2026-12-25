@@ -1,5 +1,37 @@
 # Experimental results
 
+## Variation driven condensation
+
+2026-12-24 · R8h following 8d33879. Ryzen 7 7800X3D, Windows, LLVM MinGW release. [Commands](../README.md#variation-driven-condensation) · [Implementation](../../src/README.md#variation-driven-condensation) · [Checks](../../tests/README.md#variation-driven-condensation). These are independent headless experiments. The games and regional solvers retain their existing behaviour.
+
+### What kept the R8g field resident
+
+[Page census](2026-12-24-r8h-census.csv) of two 21 kW fires 384 m apart. Counts overlap. At 5 seconds, 1,319 pages included 206 unchanged guards, 877 pages with heat and 54 with density alone. At 60 seconds, all 9,175 changed pages held both heat and smoke. Of these, 5,507 also departed in density and 5,573 in oxygen fraction. There were 440 unchanged guards, zero density-only pages and 6,822 changed pages below both regular work thresholds. The last window averaged 20.26 ms with profiling, including 6.26 ms for pressure, 4.21 ms for publication and 3.23 ms for summaries. Reducing pressure work alone leaves the cost of representing and publishing diffuse traces.
+
+### Sustained two-fire comparison
+
+[Duration and level counts](2026-12-24-r8h-sustained.csv). Each time is the mean over the preceding 100 ticks (five seconds). Through 60 seconds report the median of three window means. Later readings are one extended run. The two modes own separate meshes. Heat-only omits pressure and mass transport and follows a different physical evolution.
+
+| End time | Condition | Coupled cells | Mean ms | Tracked MB | Heat cells | Heat mean ms |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 5 s | Burning | 2,480 | 0.154 | 0.76 | 764 | 0.017 |
+| 60 s | Burning | 14,240 | 1.228 | 4.28 | 5,508 | 0.158 |
+| 180 s | Burning | 16,692 | 1.473 | 4.98 | 12,778 | 0.363 |
+| 240 s | Off for 60 s | 16,790 | 1.399 | 5.01 | 15,148 | 0.320 |
+| 270 s | Moved and burning for 30 s | 24,472 | 2.514 | 7.22 | 17,998 | 0.581 |
+
+The earlier [R8g duration run](2026-12-24-r8g-reach.csv) ended its first minute at 244,248 cells, 55.96 tracked MB and 18.29 ms in that window. R8h used about 94% fewer cells and 92% less tracked storage. These are separate runs with different solvers. R8h advances every cell every tick, uses departure arithmetic, reconstructs a packed graph on repartition and does not maintain R8g's clipped summary index. Tracked MB exclude tentative state, scratch, old readers and allocator overhead.
+
+At 60 seconds the coupled field had 5,024 half-metre cells, 6,572 metre cells, 1,868 two-metre cells and 776 coarser cells spanning nominal edges 4–128 m, clipped vertically to the 6 m domain. Median p99 was 4.86 ms in the final window of that minute. First-minute mean across all three runs was 0.910 ms coupled and 0.103 ms heat-only. Largest step anywhere was 16.65 ms coupled and 5.09 ms heat-only. Peak energy residuals stayed below 1.3 × 10⁻⁷ J. The sustained coupled target near 0.2 ms remains open. Cooling did not quickly release supports. Movement added another area of high detail.
+
+### Accuracy and limits
+
+[Wide comparison](2026-12-24-r8h-compare.csv) compares every tick through 60 seconds against R8g local with identical source energy. Peak differences over eight probes were 0.00259 K, 1.82 × 10⁻⁷ oxygen fraction, 0.000477 relative density and 7.27 × 10⁻⁶ smoke concentration. Cumulative heat export differed by at most 70.85 J out of 2.52 MJ generated, and smoke export by 0.000117. Both passed 0.001 smoke export on tick 284 (14.2 s). This measures combined export at the exterior. It does not establish correct arrival at every location. The control is itself approximate and the original full solver could only advance 7.15 seconds.
+
+[Relocation comparison](2026-12-24-r8h-relocate.csv) uses partial edge cells and samples both the old and new source sites. Peak temperature and oxygen fraction differences were 0.0132 K and 1.05 × 10⁻⁶. Peak cumulative export differences stayed below 49 J and 0.000069 smoke. Both paired cases meet the stated fixture gates. The longer 270 s runs check balances and reproducible restart only.
+
+In the [uniform test](../../tests/condensed.cpp), 125,000 two-metre scalar records over one million cubic metres at 30 °C reduced to one record with 21.6 GJ above ambient. Reheating the corner changed its reading to 37 °C with the far corner still at 30 °C. The insulated gas case also merged eight warm regions to one. Future work should check more source layouts, arrival and far-field errors, recover local publication and test independent channel partitions before client integration.
+
 ## Local pressure scheduling
 
 2026-12-24 · R8g following 98e35e0. Windows, Ryzen 7 7800X3D, LLVM MinGW release. [Run protocol](../README.md#local-pressure-scheduling) · [Implementation](../../src/README.md#local-pressure-scheduling) · [Checks](../../tests/README.md#local-pressure-scheduling). Both policies run on the regional backend in this build. The default full control retains the previous pressure reach. Local scheduling is an approximate calm, open-air experiment.
