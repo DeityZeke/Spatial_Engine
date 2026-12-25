@@ -1,4 +1,5 @@
 #include "condensed_air.hpp"
+#include "fuel.hpp"
 #include <chrono>
 #include <fstream>
 #include <iomanip>
@@ -273,6 +274,132 @@ static void independent(const fs::path &dir,bool move) {
                  <<a.production().joules<<','<<a.production().smoke<<std::endl;
     }
 }
+// Start at ambient with one method throughout. Persist selected states
+// for isolated replays without disturbing the coupled reference data.
+static void seriesHistory(const fs::path &dir,bool move,bool wood) {
+    IndependentAir a(512,6);
+    auto fires=pairOfFires();
+    if(wood) for(auto &f:fires) f=FuelCharge{}.burner({},6,.00125);
+    a.burners()=fires;
+    auto policy=IndependentAir::series();
+    int last=move?63:60;
+    double charged=0;
+    fs::create_directories(dir);
+    std::cout<<"minute,site,air_cells,air_half,air_records,tracer_cells,tracer_half,tracer_records,map_bytes,total_bytes,mean_ms,p99_ms,max_ms,over50,generated_J,stored_J,export_J,oxygen_delta,stored_tracer,export_tracer,source_C,origin_C,origin_tracer,origin_air_edge,origin_tracer_edge,incoming_C,max_residual_J,max_residual_air,max_residual_oxygen,max_residual_tracer\n";
+    for(int minute=1;minute<=last+5;++minute) {
+        int period=move?(std::min(minute,last)-1)/3:-1;
+        if(minute>last) for(auto &f:a.burners()) f.on=false;
+        else if(minute%3==1) place(a.burners(),period);
+        auto incoming=a.at(a.burners()[0].position);
+        Gas worst{};
+        std::array<double,1200> times;
+        double total=0;
+        int slow=0;
+        for(int tick=1;tick<=1200;++tick) {
+            if(move && minute%3==0 && minute<last && tick==1200)
+                for(auto &f:a.burners()) f.on=false;
+            auto t=Clock::now();
+            a.step(policy);
+            double ms=std::chrono::duration<double,std::milli>(Clock::now()-t).count();
+            times[tick-1]=ms;total+=ms;slow+=ms>50;
+            checkLedgers(worst,a.residual());
+            if(a.burners()[0].on) charged+=2*fires[0].model.watts*AirField::dt;
+            require(std::abs(a.production().joules-charged)<.01);
+        }
+        double used=0;
+        for(auto &f:a.burners()) used+=fires[0].fuel-f.fuel;
+        require(std::abs(used-charged)<.01);
+        if(wood) {
+            auto u=FuelCharge{}.use(charged);
+            require(std::abs(u.sootKg*1000-a.production().smoke)<1e-6 &&
+                    std::abs(u.oxygenKg+FuelCharge::oxygenKgPerM3*a.production().oxygen)<1e-6);
+        }
+        if(minute==1 || minute==30 || minute>=60) {
+            auto data=a.save();
+            std::ofstream out(dir/(std::to_string(minute)+".ism"),std::ios::binary);
+            out.write(reinterpret_cast<const char*>(data.data()),data.size());
+            out.close();require(bool(out));
+        }
+        std::sort(times.begin(),times.end());
+        auto s=a.stats();auto g=a.inventory();
+        auto p=move?site(0):a.burners()[0].position;
+        auto support=a.support(p);
+        std::cout<<minute<<','<<period<<','<<s.air.cells<<','<<s.air.levels[0]<<','<<s.air.records<<','
+                 <<s.smoke.cells<<','<<s.smoke.levels[0]<<','<<s.smoke.records<<','<<s.mapBytes<<','
+                 <<s.air.bytes+s.smoke.bytes+s.mapBytes-s.sharedBytes<<','<<total/1200<<','<<times[1187]<<','
+                 <<times.back()<<','<<slow<<','<<charged<<','<<g.joules<<','<<a.exports().joules<<','
+                 <<g.oxygen<<','<<g.smoke<<','<<a.exports().smoke<<','<<a.at(a.burners()[0].position).degrees
+                 <<','<<a.at(p).degrees<<','<<a.at(p).smoke<<','<<support.air<<','<<support.smoke<<','
+                 <<incoming.degrees<<','<<worst.joules<<','<<worst.air<<','<<worst.oxygen<<','<<worst.smoke<<std::endl;
+    }
+}
+static save::Bytes seriesState(const fs::path &dir,int minute) {
+    return save::read(dir/(std::to_string(minute)+".ism"),save::Budget::largeField);
+}
+// Compare histories begun at ambient. Continue the existing coupled control
+// after its last saved minute using the same five-minute shutdown schedule.
+static void seriesReference(const fs::path &root,const fs::path &controls,bool move) {
+    int last=move?63:60;
+    auto dir=root/(move?"move-legacy":"still-legacy");
+    auto ref=CondensedAir::load(checkpoint(controls,move,1));
+    std::cout<<"schedule,minute,series_J,coupled_J,series_tracer,coupled_tracer,max_K,max_oxygen,max_density,max_tracer\n";
+    for(int minute=1;minute<=last+5;++minute) {
+        if(minute>1 && minute!=30 && minute<60) continue;
+        if(minute>last) {
+            for(auto &b:ref.fires) b.on=false;
+            Gas worst{};
+            for(int i=0;i<1200;++i) {
+                ref.step();checkLedgers(worst,ref.residual());
+            }
+        } else if(minute>1) ref=CondensedAir::load(checkpoint(controls,move,minute));
+        auto a=IndependentAir::load(seriesState(dir,minute));
+        require(a.production()==ref.production());
+        double temp=0,oxygen=0,density=0,tracer=0;
+        for(int k=0;k<20;++k) for(int side=0;side<2;++side)
+            for(auto d:{Vec{},Vec{0,3,0},Vec{0,5,0},Vec{2,0,0},Vec{4,0,0},Vec{8,0,0}}) {
+                auto p=site(k,side)+d;
+                auto u=a.at(p),v=ref.at(p);
+                temp=std::max(temp,std::abs(u.degrees-v.degrees));
+                oxygen=std::max(oxygen,std::abs(u.oxygen-v.oxygen));
+                density=std::max(density,std::abs(u.density-v.density));
+                tracer=std::max(tracer,std::abs(u.smoke-v.smoke));
+            }
+        std::cout<<(move?"move":"still")<<','<<minute<<','<<a.inventory().joules<<','<<ref.inventory().joules
+                 <<','<<a.inventory().smoke<<','<<ref.inventory().smoke<<','<<temp<<','<<oxygen
+                 <<','<<density<<','<<tracer<<std::endl;
+    }
+}
+// Run after other workloads. Include the cold first step, exclude load and
+// validation. Check minute 61 against the uninterrupted run byte for byte.
+static void seriesReplay(const fs::path &root) {
+    std::cout<<"schedule,source,after_minute,ticks,mean_ms,p99_ms,max_ms,over50,first_ms\n";
+    for(bool move:{false,true}) for(auto source:{"legacy","wood"}) {
+        std::string name=move?"move":"still";
+        auto dir=root/(name+"-"+source);
+        int last=move?63:60;
+        for(int minute:{1,30,60,last+5}) {
+            auto a=IndependentAir::load(seriesState(dir,minute));
+            if(minute>=last) for(auto &f:a.burners()) f.on=false;
+            else if(move && minute%3==0) place(a.burners(),minute/3);
+            std::vector<double> times(minute==60?1200:100);
+            double total=0;
+            int slow=0;
+            Gas worst{};
+            for(auto &ms:times) {
+                auto t=Clock::now();
+                a.step(IndependentAir::series());
+                ms=std::chrono::duration<double,std::milli>(Clock::now()-t).count();
+                total+=ms;slow+=ms>50;
+                checkLedgers(worst,a.residual());
+            }
+            if(minute==60) require(a.save()==seriesState(dir,61));
+            double cold=times.front();
+            std::sort(times.begin(),times.end());
+            std::cout<<name<<','<<source<<','<<minute<<','<<times.size()<<','<<total/times.size()
+                     <<','<<times[times.size()*99/100-1]<<','<<times.back()<<','<<slow<<','<<cold<<std::endl;
+        }
+    }
+}
 static void splitReplay(const fs::path &dir,IndependentAir::Policy policy) {
     // Both continuations inherit the exact same minute-60 history.
     auto ref=CondensedAir::load(checkpoint(dir,true,60));
@@ -419,7 +546,16 @@ int main(int argc,char **argv) {
     require(argc>=2);
     std::string_view mode=argv[1];
     std::cout<<std::setprecision(14);
-    if(mode=="mapping" && argc==3) mapping(argv[2]);
+    if(mode=="series-reference" && argc==5) {
+        std::string_view schedule=argv[4];
+        require(schedule=="move" || schedule=="still");
+        seriesReference(argv[2],argv[3],schedule=="move");
+    } else if(mode=="series-replay" && argc==3) seriesReplay(argv[2]);
+    else if(mode=="series" && argc==5) {
+        std::string_view schedule=argv[3],source=argv[4];
+        require((schedule=="move" || schedule=="still") && (source=="legacy" || source=="wood"));
+        seriesHistory(fs::path(argv[2])/(std::string(schedule)+"-"+std::string(source)),schedule=="move",source=="wood");
+    } else if(mode=="mapping" && argc==3) mapping(argv[2]);
     else if(mode=="smoke-return" && argc==3) splitReplay(argv[2],{});
     else if(mode=="plume-return" && argc==3) splitReplay(argv[2],IndependentAir::plume());
     else if(mode=="smoke-arrival" && argc==2) arrival();

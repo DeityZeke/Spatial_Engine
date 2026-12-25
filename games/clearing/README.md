@@ -6,6 +6,19 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Wood fire
+
+![Microvoxel fire seen through the inlet with heat, fuel and a section through the chimney](wood-fire.png)
+
+Start [Microvoxel WoodFire.cmd](../microvoxel/WoodFire.cmd) or [Traditional 3D WoodFire.cmd](../traditional_3d/WoodFire.cmd). Rebuild first if you have older binaries. You start facing the inlet under a working shaft. The [Draft controls](#draft) still work.
+
+1. Press **P** to pause. **M** moves between three 500 g bundles with 0%, 20% and 40% added water by total mass. At the same 4.5 kg/h feed limit and ample oxygen, compare the heat reaching the air. It falls from 12.60 to 9.69 to 6.78 kW as you swap. **R** cycles the feed limit through 1, 3 and 4.5 kg/h. Return to the first bundle and press **P** again.
+2. Press **3** to seal the fire and hold **Shift** for about 14 seconds. Watch oxygen and fire power fall. **Tab** steps through heat, soot and oxygen. The soot reading samples the column above the fire at 1.75 m and estimates light through one metre of that air. The chart stays at z = 3.25 m.
+3. Press **6** to open an inlet and shaft. Watch the flow arrows change direction and the smoke clear. **7** caps just the shaft. Compare a capped shaft with a completely sealed enclosure. Use **F** to extinguish or relight the fire.
+4. A fresh dry bundle lasts 400 simulated seconds at full feed. On depletion the logs disappear. Press **M** to select a remaining bundle and **F** to relight. Switching away from a burning bundle preserves the unburned mass. If the replacement has fuel the fire keeps burning. **F5** saves and **F9** restores all three stocks, the selected bundle, feed setting, panels and air in a per-game `WoodFire` slot separate from Draft.
+
+**Fire** shows gross release and **To air** shows the share entering the field. These rates use the current oxygen supply and remaining stock. The boundary readout measures the last completed step. Radiation, direct solid heating and drying are [accounted separately](../../docs/Environmental_and_Resource_Systems.md#emergent-world-scenarios). Only the air, oxygen and soot exchanges affect this experiment directly. Panels still exchange heat with air. The [large field benchmark](../../benchmarks/results/README.md#wood-fire-and-atmospheric-scale) tests a separate solver.
+
 ## Draft
 
 ![Air rising through a player-built shaft and a section through the air field](draft.png)

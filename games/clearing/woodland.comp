@@ -694,15 +694,17 @@ vec3 fieldMist(vec3 colour,vec3 d,float limit) {
         }
         smoke/=weight;
         smoke*=smoothstep(0.,.7,6.-p.y);
-        if(smoke<.0001)continue;
+        if(smoke<(hillSmoke<-1.5?1e-7:.0001))continue;
         vec3 q=p*3.-vec3(.21,.85,.1)*time;
         float textureWeight=.64*cloudNoise(q)+.36*cloudNoise(q*2.5);
-        float density=smoke*.092*max(.15,.4+1.6*textureWeight);
+        // Wood-fire fields store g/m³. Noise shades the scattered
+        // light without changing their optical path length.
+        float density=smoke*.092*(hillSmoke<-1.5?1.:max(.15,.4+1.6*textureWeight));
         depth+=density;
         litDepth+=density*(.4+.6*textureWeight);
     }
     vec3 scatter=vec3(.58,.62,.65)*litDepth/max(.00001,depth);
-    return mix(colour,scatter,1.-exp(-depth*9.));
+    return mix(colour,scatter,1.-exp(-depth*(hillSmoke<-1.5?-hillSmoke:9.)));
 }
 bool underRoof(vec3 p){
     return abs(p.x)<3.5 && p.z>-.57 && p.z<5.53 && p.y<4.45-.5*abs(p.x);

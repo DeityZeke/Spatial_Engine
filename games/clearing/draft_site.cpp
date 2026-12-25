@@ -1,12 +1,82 @@
 #include "draft_site.hpp"
 namespace clearing {
-DraftSite::DraftSite() {
-    air.fires.push_back({{3.25,.25,3.25},World::hearthModel,18e6,true});
-    arrange(0);
+namespace {
+constexpr unsigned draftMagic=0x01544644,woodMagic=0x01464457;
+bool sameModel(Combustion a,Combustion b) {
+    return a.cutoff==b.cutoff && a.full==b.full && a.watts==b.watts &&
+           a.smokeRate==b.smokeRate && a.oxygenRate==b.oxygenRate;
+}
+}
+const FuelCharge &WoodRack::charge(unsigned i) {
+    static const auto charges=[] {
+        std::array<FuelCharge,3> result;
+        for(unsigned j=0;j<result.size();++j)
+            result[j]=FuelCharge({.addedWaterKg=moisture[j]/(1-moisture[j])});
+        return result;
+    }();
+    return charges.at(i);
+}
+Burner WoodRack::full(unsigned i) const {
+    // Feed and initial stock both include the additional water.
+    double dry=1-moisture.at(i);
+    return charge(i).burner({},.5*dry,rates.at(feed)*dry/3600);
+}
+WoodRack::WoodRack() {
+    for(unsigned i=1;i<parked.size();++i) parked[i]=full(i).fuel;
+}
+FuelUse WoodRack::remaining(const Burner &fire,unsigned i) const {
+    return charge(i).use(selected==i?fire.fuel:parked.at(i));
+}
+FuelUse WoodRack::spent(const Burner &fire) const {
+    FuelUse total{};
+    for(unsigned i=0;i<parked.size();++i) {
+        auto u=charge(i).use(full(i).fuel-(i==selected?fire.fuel:parked[i]));
+        total.fuelKg+=u.fuelKg;total.waterKg+=u.waterKg;
+        total.oxygenKg+=u.oxygenKg;total.sootKg+=u.sootKg;
+        total.releasedJ+=u.releasedJ;total.dryingJ+=u.dryingJ;total.airJ+=u.airJ;
+        total.radiantJ+=u.radiantJ;total.materialJ+=u.materialJ;
+    }
+    return total;
+}
+void WoodRack::validate(const AirField &air) const {
+    using records::valid;
+    valid(selected<parked.size() && feed<rates.size() && air.fires.size()==1);
+    auto &f=air.fires.front();
+    valid(parked[selected]==0 && sameModel(f.model,full(selected).model));
+    valid(f.fuel>=0 && f.fuel<=full(selected).fuel);
+    for(unsigned i=0;i<parked.size();++i) valid(parked[i]>=0 && parked[i]<=full(i).fuel);
+    auto u=spent(f);
+    valid(std::abs(u.airJ-air.generated.joules)<.001 &&
+          std::abs(u.sootKg*1000-air.generated.smoke)<1e-7 &&
+          std::abs(u.oxygenKg+air.generated.oxygen*FuelCharge::oxygenKgPerM3)<1e-7);
+}
+DraftSite::DraftSite(bool useWood) {
+    if(useWood) wood.emplace();
+    Burner fire=wood?wood->full(0):Burner{{},World::hearthModel,18e6,true};
+    fire.position={3.25,.25,3.25};
+    air.fires.push_back(fire);
+    arrange(wood?6:0);
+}
+void DraftSite::swapBundle() {
+    if(!wood) return;
+    auto &w=*wood;
+    auto &fire=air.fires.front();
+    w.parked[w.selected]=fire.fuel;
+    w.selected=(w.selected+1)%w.parked.size();
+    fire.model=w.full(w.selected).model;
+    fire.fuel=w.parked[w.selected];
+    w.parked[w.selected]=0;
+    if(!fire.fuel) fire.on=false;
+}
+void DraftSite::cycleRate() {
+    if(!wood) return;
+    wood->feed=(wood->feed+1)%wood->rates.size();
+    air.fires.front().model=wood->full(wood->selected).model;
 }
 void DraftSite::step() {
     BoundaryHeat q;
     air.step(false,nullptr,&q);
+    if(wood && !air.fires.front().fuel) air.fires.front().on=false;
     lastHeat=q;
 }
 Box DraftSite::plane(int x,int y,int z,int d) {
@@ -14,7 +84,7 @@ Box DraftSite::plane(int x,int y,int z,int d) {
     return {p-n*(1./32),p+Vec{1,1,1}-n*(31./32)};
 }
 int DraftSite::occupant(Box b) const {
-    for(int i=0;i<stock;++i) if(air.sheets[i].shape==b) return i;
+    for(int i=0;i<int(air.sheets.size());++i) if(air.sheets[i].shape==b) return i;
     return -1;
 }
 // Construction shortcuts only. Match in-place owners before reusing stock.
@@ -73,17 +143,22 @@ save::Bytes DraftSite::checkpoint() const {
     payload.put(held+1);
     payload.put(axis);
     for(int i:cursor) payload.put(i);
+    if(wood) {
+        wood->validate(air);
+        payload.put(wood->selected);payload.put(wood->feed);
+        for(double stock:wood->parked) payload.real(stock);
+    }
     auto state=air.save();
     payload.data.insert(payload.data.end(),state.begin(),state.end());
     records::Writer file;
-    file.put(0x01544644);
+    file.put(wood?woodMagic:draftMagic);
     file.put(records::checksum(payload.data));
     file.data.insert(file.data.end(),payload.data.begin(),payload.data.end());
     return file.data;
 }
 void DraftSite::restore(records::View data) {
     records::Reader r{data};
-    records::valid(r.get()==0x01544644);
+    records::valid(r.get()==(wood?woodMagic:draftMagic));
     auto hash=r.get();
     records::valid(records::checksum(r.rest)==hash);
     auto piece=r.get(),normal=r.get();
@@ -93,16 +168,20 @@ void DraftSite::restore(records::View data) {
         pos[d]=int(r.get());
         records::valid(pos[d]>=int(normal==d) && pos[d]<6);
     }
+    auto rack=wood;
+    if(rack) {
+        rack->selected=r.get();rack->feed=r.get();
+        for(double &stock:rack->parked) stock=r.real();
+    }
     auto next=AirField::load(r.rest);
     records::valid(next.width==6 && next.height==6 && next.sheets.size()==stock && next.fires.size()==1);
-    auto m=next.fires[0].model;
-    auto h=World::hearthModel;
-    records::valid(m.cutoff==h.cutoff && m.full==h.full && m.watts==h.watts && m.smokeRate==h.smokeRate &&
-                   m.oxygenRate==h.oxygenRate);
+    if(rack) rack->validate(next);
+    else records::valid(sameModel(next.fires[0].model,World::hearthModel));
     auto p=next.fires[0].position;
     records::valid((!piece || !next.sheets[piece-1].shape) && p.y==.25 &&
                    p.x==int(p.x)+.25 && p.z==int(p.z)+.25);
     air=std::move(next);
+    wood=rack;
     lastHeat.reset();
     held=int(piece)-1;
     axis=int(normal);
@@ -162,7 +241,7 @@ Scene DraftSite::scene(Style style) const {
     }
     auto f=air.fires.front().position;
     box({f.x,.065,f.z},{.235,.065,.235},0x08292d31);
-    for(double k:{-.12,.12}) {
+    if(!wood || air.fires.front().fuel>0) for(double k:{-.12,.12}) {
         box({f.x+k,.16,f.z},{.058,.048,.19},0x03553521);
         box({f.x,.245,f.z+k},{.18,.045,.046},0x04321c16);
     }

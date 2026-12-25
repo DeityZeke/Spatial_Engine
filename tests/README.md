@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Wood fire and atmospheric scale
+
+- [Draft site tests](draft_site.cpp) start with the shaft already installed, debit all three bundles and verify added water, reference mass, gross heat, drying and heat destinations. Change feed, cycle partially used stock, load and continue byte identically. Reject saves from the wrong scenario in both directions and reject invalid selection, feed and stock with a recomputed checksum. Check that rejection leaves the live state intact.
+- Compare 360 seconds of sealed and vented burning, follow the open branch through depletion, revisit the spent bundle, then ventilate the sealed branch and check oxygen recovery. [Play both versions](../games/clearing/README.md#wood-fire) to check the flame, section, fuel indicators, panel editing and save feedback.
+- The longer [benchmark commands](../benchmarks/README.md#wood-fire-and-atmospheric-scale) check inventory residuals, production and cold restart under the series policy. [Measurements](../benchmarks/results/README.md#wood-fire-and-atmospheric-scale) separate overlap and cooling accuracy from the observed cost.
+
 ## Boundary heat and recovery
 
 - [Independent smoke](independent_smoke.cpp) solves the single-cell pressure recurrence analytically. Check roof drive, pressure, lateral transfer and mixing on hot and cold gas. Verify one-metre interior and exterior tracer transfers with no carrier disturbance. Check insulation, open-face refinement, empty fields, invalid policy rollback, diagnostics parity and restart through regridding.

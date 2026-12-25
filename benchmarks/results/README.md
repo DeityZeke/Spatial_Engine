@@ -1,5 +1,68 @@
 # Experimental results
 
+## Wood fire and atmospheric scale
+
+2026-12-25 · R8n following 16d1bd6. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Interactive report](2026-12-25-r8n.html) · [Reproduction](../README.md#wood-fire-and-atmospheric-scale) · [Checks](../../tests/README.md#wood-fire-and-atmospheric-scale) · [Play](../../games/clearing/README.md#wood-fire).
+
+**Decision.** Keep series mixing experimental. The short tests reproduce the difference between isolated plumes and a hot shared column. Spreading out the same sources can cost much more than clustering them. Long runs still show persistent diffuse heat and elevated cost. Wood Fire uses the panel-capable AirField. No solver here demonstrates these scales together with wind and walls.
+
+### Twenty seconds from ambient
+
+[Raw sweep](2026-12-25-r8n-population.csv) with 150 cases including controls. The first five time columns give the median of three mean step times in ms for series. Remaining columns describe **144 fires only**. Late is the final 100 ticks, p99 is the median of three full-run percentiles, misses count all ticks over 50 ms out of 1,200, and retained MB uses decimal units. Histories and development work ran on the same machine. Use timings as indicative. Physical results repeated identically across all three runs at CSV precision.
+
+| Fuel | Spacing | 10 | 20 | 50 | 100 | 144 | Late ms | p99 ms | Misses | MB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| small | 6 m | 0.63 | 1.06 | 2.53 | 5.05 | 6.81 | 7.96 | 20.38 | 0 | 36.09 |
+| small | 1 m | 0.25 | 0.34 | 0.59 | 0.90 | 1.17 | 1.56 | 4.87 | 0 | 7.37 |
+| wood | 6 m | 1.14 | 1.96 | 4.69 | 9.08 | 14.39 | 23.42 | 68.58 | 28 | 71.25 |
+| wood | 1 m | 0.79 | 0.98 | 1.57 | 2.31 | 2.84 | 4.21 | 12.04 | 0 | 11.91 |
+| legacy | 6 m | 1.77 | 3.25 | 8.48 | 17.04 | 21.95 | 29.58 | 121.40 | 96 | 131.91 |
+| legacy | 1 m | 0.74 | 0.88 | 1.39 | 2.03 | 2.55 | 3.63 | 10.30 | 0 | 15.05 |
+
+Small and wood burn up to 1 and 4.5 kg/h of reference fuel respectively. Legacy delivers up to 21 kW entirely to air. The fewest fires with an overrun were 50 legacy and 100 wood, both spread out. All 1 m series cases stayed within 50 ms. For 144 spread legacy sources the sampled peak reached 140.57 MB. Even the 4.5 kg/h spread case ended above the fixed grid's 53.96 MB. The split supports and their interface maps carry a cost.
+
+**Fixed half-metre controls at 144 fires.** The table shows mean midpoint temperature (series / fixed, °C), then series minus fixed for mean source temperature (K), minimum oxygen (percentage points) and relative differences in retained heat and tracer. Compare tracer only within the same source model.
+
+| Fuel | Spacing | Gap °C | Source K | O₂ pp | Heat | Tracer |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| legacy | 6 m | 12.27 / 12.24 | -0.082 | 0.0006 | -0.103% | 0.012% |
+| legacy | 1 m | 87.25 / 87.36 | -0.128 | 0.0024 | -0.054% | -0.051% |
+| wood | 6 m | 12.20 / 12.18 | -0.052 | 0.0006 | -0.090% | -0.069% |
+| wood | 1 m | 71.60 / 71.66 | -0.124 | -0.0003 | -0.026% | -0.034% |
+| small | 6 m | 12.06 / 12.05 | -0.016 | 0.0002 | -0.036% | -0.017% |
+| small | 1 m | 29.18 / 29.17 | 0.006 | -0.0003 | -0.005% | -0.002% |
+
+Both solvers put all 264 close midpoints above the +5 K threshold and all 264 spread midpoints below it at every strength. Oxygen throttling reduced clustered output for the two stronger sources. The largest difference in cumulative energy **produced** was below 0.002%. These are endpoint aggregates against a numerical reference. They do not bound the error at an individual location or time.
+
+The coupled runs cover all source counts. Their largest endpoint differences from series were 0.073 K in mean source temperature, 0.042 K in mean gap temperature and 0.344% in retained heat (rounded up). At 144 spread wood fires the coupled solver took 8.81 ms per tick and fixed took 32.87 ms, each in one run. Series took 14.39 ms. These comparisons do not establish a universal benefit from splitting the grids. The maximum absolute energy residual across the sweep was below 0.000013 J.
+
+**[Where the time goes](2026-12-25-r8n-cost.csv).** Separate single-process runs at 144 fires reproduced the same final heat and tracer at CSV precision. In the last 100 steps, the slowest ten contained all counted projection range rebuilds. With spread legacy sources these ten averaged 102.48 ms against 20.26 ms for the other 90. Smoke adaptation took 39.51 ms and mapping 24.74 ms of those 102.48 ms. For spread wood, the slow group averaged 37.43 ms against 13.24 ms, with 23.33 ms spent in air, 8.26 ms adapting smoke and 1.79 ms on mapping. Tracer transfer itself cost about 2.36 ms in either group. Focus on the changing supports as well as the recurring air solve. The instrumented wood run missed four deadlines out of 400. The same run with clustered wood missed none.
+
+### Two fires 384 m apart
+
+[Minute samples](2026-12-25-r8n-history.csv) from ambient through five minutes of cooling. Stationary runs end burning at minute 60. Moving runs return to the first site after minute 60, burn there for another three minutes, then cool. The first column of measurements gives retained MB at minutes 1, 30 and the end of burning. Peak is the largest minute sample. Paired heat and mean tick readings give the final burning minute and the last cooling minute. Misses count ticks above 50 ms across the entire history. These four runs started concurrently.
+
+| Schedule | Retained MB | Peak MB | Cooled MB | Heat kJ | Mean ms | Misses |
+| --- | --- | ---: | ---: | --- | --- | ---: |
+| still-legacy | 8.00 / 11.85 / 11.90 | 12.20 | 11.53 | 2219.1 / 555.7 | 2.12 / 1.95 | 0 |
+| still-wood | 5.39 / 7.77 / 7.82 | 7.83 | 7.01 | 2036.0 / 592.6 | 2.19 / 1.82 | 0 |
+| move-legacy | 7.94 / 55.69 / 73.01 | 79.71 | 63.92 | 3477.6 / 1229.7 | 17.42 / 11.95 | 93 |
+| move-wood | 5.32 / 30.91 / 36.65 | 39.02 | 29.78 | 3235.1 / 1243.3 | 11.49 / 9.54 | 0 |
+
+- Minute 60 found the old origin at 12.00009 °C after relocation in both variants. Air there condensed to 4 m and tracer to 2 m legacy or 4 m wood. On return, the same position heated again. After cooling, neither moving run retained any 0.5 m air cells. Legacy still needed 21,152 half-metre tracer cells under its current criterion. Wood had none. Tracer magnitudes and numerical refinement thresholds interact, so the timings reflect more than heat output alone.
+- Stationary retained size changed by less than 1% between minutes 30 and 60. Both moving runs grew across the route, then shrank during cooling. A single circuit cannot establish a steady upper bound. For wood, 29.78 MB and 1.24 MJ remained after cooling despite the disappearance of the finest support. Across 319,200 ticks the largest absolute energy residual was below 0.000002 J. Export and retained heat can differ appreciably between conservative solvers.
+
+**[Legacy controls from ambient](2026-12-25-r8n-reference.csv).** No mid-run method switch. Across the sampled minutes and 240 positions the maximum temperature difference was 0.170 K stationary and 0.079 K moving. The same source schedules delivered exactly equal energy, oxygen demand and tracer in each pair. The mismatch in retained heat was already present when the fires shut down.
+
+| Legacy schedule | Series / coupled at shutdown | Series / coupled after 5 min | Difference vs coupled remainder |
+| --- | ---: | ---: | ---: |
+| Stationary | 2,219 / 2,048 kJ | 556 / 356 kJ | +56.3% |
+| Moving | 3,478 / 2,725 kJ | 1,230 / 575 kJ | +113.8% |
+
+The moving runs retained 3.16 versus 1.71 legacy tracer units at the end. Conservation constrains the sum of stored and exported quantities. It does not determine how much leaves the field. The old and new solvers differ in partitioning and transport, so this comparison cannot isolate a single cause or establish physical accuracy. No corresponding hour-long wood control or wide fixed grid was run.
+
+[Restart timings](2026-12-25-r8n-replay.csv) were measured sequentially after the sweep and histories finished. The complete minute after the minute 60 snapshot matched the uninterrupted save byte for byte in each of the four runs. The stationary shutdown minute averaged 2.23 ms legacy and 1.62 ms wood. Relocation back to the origin averaged 14.36 ms legacy and 9.27 ms wood. One cold legacy tick took 50.53 ms. Even the 100 steps after the moving wood cooldown averaged 7.04 ms. The sustained 0.2 ms target remains open.
+
 ## Boundary heat and recovery
 
 2026-12-25 · R8m following 3c941d2. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Protocol](../README.md#boundary-heat-and-recovery) · [Implementation](../../src/README.md#boundary-heat-and-recovery) · [Checks](../../tests/README.md#boundary-heat-and-recovery). Each timing comes from a single run, with other development activity on the host. Use as an indication of cost.

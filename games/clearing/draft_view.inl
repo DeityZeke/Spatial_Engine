@@ -9,14 +9,15 @@
         preview::Camera camera{};
         camera.time=float(a.ticks*a.dt);
         camera.daylight=.72f;
-        camera.hillSmoke=-1;
+        // Negative selects field rendering. Wood carries the soot extinction coefficient.
+        camera.hillSmoke=site.wood?-float(FuelCharge::sootExtinction):-1.f;
         auto light=source.position+Vec{0,.61,0};
         for(int i=0;i<3;++i) {
             camera.eye[i]=float(eye[i]);
             camera.forward[i]=float(f[i]);
             camera.fire[i]=float(light[i]);
         }
-        camera.burn=float(burn.intensity);
+        camera.burn=float(site.wood?burn.watts/12600.:burn.intensity);
         std::array<float,3456> data{};
         // A six-bit mask per display cell forbids reconstruction across sheets.
         for(auto &sheet:a.sheets) if(sheet.shape) {
@@ -39,39 +40,84 @@
             std::snprintf(line,sizeof(line),fmt,args...);
             caption(x,y,line,color,size);
         };
-        label(16,16,342,mint,"DRAFT   /   %s     %s     %.1f s",g.style==Style::grid?"Grid":"Mesh",
-              g.paused?"Paused":g.keys[VK_SHIFT]?"16x":"Live",a.ticks*a.dt);
-        label(16,44,342,ivory,"Fire  %.1f kW      Fuel  %.2f MJ     %s",burn.watts*.001,source.fuel/1e6,
-              a.wind>0?"Wind  +X":a.wind<0?"Wind  -X":"Still air");
-        label(16,72,342,gold,"At fire   %.1f C      O2  %.2f%%",probe.degrees,probe.oxygen*100);
-        label(16,100,342,ivory,"O2   %.2f%% of outdoor level",probe.oxygen*100/a.oxygen);
-        if(g.channel==0 && !g.profile.active) {
-            label(16,142,342,mint,"FIELD HEAT    /    %.1f kJ stored",a.inventory().joules*.001);
-            if(site.lastHeat) {
-                auto &q=*site.lastHeat;
-                constexpr double kW=.001/AirField::dt;
-                label(16,170,342,gold,"Net out   %+.2f kW",q.total()*kW);
-                label(16,198,342,ivory,"Top  %+.2f      Sides  %+.2f kW",q.top.total()*kW,q.other.total()*kW);
-                label(16,226,342,ivory,"Flow  %+.2f      Mixing  %+.2f kW",
-                      (q.top.advected+q.other.advected)*kW,(q.top.mixed+q.other.mixed)*kW);
-            } else caption(16,170,"Awaiting first flow sample",ivory,342);
+        auto fill=[&](int x,int y,int w,int h,COLORREF col) {
+            RECT r{x,y,x+w,y+h};
+            auto brush=CreateSolidBrush(col);
+            FillRect(dc,&r,brush);
+            DeleteObject(brush);
+        };
+        auto wind=a.wind>0?"Wind  +X":a.wind<0?"Wind  -X":"Still air";
+        label(16,16,342,mint,"%s   /   %s     %s     %.1f s",site.wood?"WOOD FIRE":"DRAFT",
+              g.style==Style::grid?"Grid":"Mesh",g.paused?"Paused":g.keys[VK_SHIFT]?"16x":"Live",a.ticks*a.dt);
+        if(site.wood) {
+            auto &w=*site.wood;
+            auto rate=w.charge(w.selected).use(burn.watts);
+            label(16,44,342,ivory,"%s  %.2f kW     To air  %.2f kW",
+                  !source.fuel?"Spent":source.on?"Fire":"Off",rate.releasedJ*.001,rate.airJ*.001);
+            label(16,72,342,gold,"At fire   %.1f C      O2  %.2f%%",probe.degrees,probe.oxygen*100);
+            label(16,100,342,ivory,"R  Feed limit  %.1f kg/h       %s",w.rates[w.feed],wind);
+            if(!g.profile.active) {
+                caption(16,138,"M  Swap wood     /     Added water",mint,342);
+                for(unsigned i=0;i<w.parked.size();++i) {
+                    auto u=w.remaining(source,i);
+                    double grams=(u.fuelKg+u.waterKg)*1000;
+                    int y=166+28*i;
+                    auto color=i==w.selected?gold:ivory;
+                    label(16,y,342,color,"%s   %2.0f%%      %5.1f g",i==w.selected?">":" ",w.moisture[i]*100,grams);
+                    fill(214,y+11,126,6,RGB(61,79,77));
+                    fill(214,y+11,int(std::round(126*grams/500)),6,color);
+                }
+                auto used=w.spent(source);
+                if(g.channel==0) {
+                    label(16,262,342,mint,"FIELD HEAT    /    %.1f kJ stored",a.inventory().joules*.001);
+                    if(site.lastHeat) {
+                        auto &q=*site.lastHeat;
+                        constexpr double kW=.001/AirField::dt;
+                        label(16,290,342,ivory,"Out   Top  %+.2f     Sides  %+.2f kW",q.top.total()*kW,q.other.total()*kW);
+                    } else caption(16,290,"Awaiting first flow sample",ivory,342);
+                    label(16,318,342,gold,"Drying  %.2f kW",rate.dryingJ*.001);
+                    label(16,346,342,ivory,"Radiant %.2f     Solid %.2f kW",rate.radiantJ*.001,rate.materialJ*.001);
+                } else if(g.channel==1) {
+                    auto p=source.position;p.y=1.75;
+                    double soot=a.at(p).smoke;
+                    label(16,262,342,mint,"SOOT    /    %.2f mg/s",rate.sootKg*1e6);
+                    label(16,290,342,ivory,"Stored %.1f     Out %.1f mg",a.inventory().smoke*1000,a.exported.smoke*1000);
+                    label(16,318,342,gold,"Over fire at 1.75 m   %.2f mg/m3",soot*1000);
+                    label(16,346,342,ivory,"Light through 1 m   %.1f%%",100*FuelCharge::transmission(soot,1));
+                } else {
+                    label(16,262,342,mint,"O2   %.2f%% of outdoor level",probe.oxygen*100/a.oxygen);
+                    label(16,290,342,ivory,"O2 used  %.1f g     Now  %.2f g/s",used.oxygenKg*1000,rate.oxygenKg*1000);
+                    label(16,318,342,gold,"Wood burned  %.1f g",used.fuelKg*1000);
+                    label(16,346,342,ivory,"Water driven off  %.1f g",used.waterKg*1000);
+                }
+            }
+        } else {
+            label(16,44,342,ivory,"Fire  %.1f kW      Fuel  %.2f MJ     %s",burn.watts*.001,source.fuel/1e6,
+                  wind);
+            label(16,72,342,gold,"At fire   %.1f C      O2  %.2f%%",probe.degrees,probe.oxygen*100);
+            label(16,100,342,ivory,"O2   %.2f%% of outdoor level",probe.oxygen*100/a.oxygen);
+            if(g.channel==0 && !g.profile.active) {
+                label(16,142,342,mint,"FIELD HEAT    /    %.1f kJ stored",a.inventory().joules*.001);
+                if(site.lastHeat) {
+                    auto &q=*site.lastHeat;
+                    constexpr double kW=.001/AirField::dt;
+                    label(16,170,342,gold,"Net out   %+.2f kW",q.total()*kW);
+                    label(16,198,342,ivory,"Top  %+.2f      Sides  %+.2f kW",q.top.total()*kW,q.other.total()*kW);
+                    label(16,226,342,ivory,"Flow  %+.2f      Mixing  %+.2f kW",
+                          (q.top.advected+q.other.advected)*kW,(q.top.mixed+q.other.mixed)*kW);
+                } else caption(16,170,"Awaiting first flow sample",ivory,342);
+            }
         }
         if(!g.profile.active || !g.profile.right) {
             constexpr int x0=772,y0=52,side=19;
-            label(766,16,240,mint,"SECTION   /   %s   z = 3.25",g.channel==0?"Heat":g.channel==1?"Smoke":"O2");
-            auto fill=[&](int x,int y,int w,int h,COLORREF col) {
-                RECT r{x,y,x+w,y+h};
-                auto brush=CreateSolidBrush(col);
-                FillRect(dc,&r,brush);
-                DeleteObject(brush);
-            };
+            label(766,16,240,mint,"SECTION   /   %s   z = 3.25",g.channel==0?"Heat":g.channel==1?(site.wood?"Soot":"Smoke"):"O2");
             fill(766,44,240,242,RGB(18,31,32));
             auto lerp=[](int x,int y,double t){return int(x+(y-x)*t);};
             for(auto &c:a.cells) {
                 if(c.centre.z-c.size*.5>3.25 || c.centre.z+c.size*.5<=3.25) continue;
                 auto r=a.read(c);
                 double t=std::clamp(g.channel==0?std::sqrt(std::max(0.,r.degrees-12)/130):
-                          g.channel==1?std::sqrt(r.smoke*4): (a.oxygen-r.oxygen)/.05,0.,1.);
+                          g.channel==1?std::sqrt(r.smoke*(site.wood?10:4)): (a.oxygen-r.oxygen)/.05,0.,1.);
                 auto col=g.channel==1?RGB(lerp(26,232,t),lerp(57,238,t),lerp(74,228,t)):
                          RGB(lerp(30,255,std::min(1.,t*1.6)),lerp(78,177,t),lerp(105,57,t));
                 int n=int(side*2*c.size);
@@ -101,7 +147,7 @@
                 LineTo(dc,x+dy/2,y-dx/2);MoveToEx(dc,x+dx,y+dy,nullptr);LineTo(dc,x-dy/2,y+dx/2);
             }
             SelectObject(dc,old); DeleteObject(pen);
-            label(766,286,240,ivory,"Tab   %s",g.channel==0?"12 to 142 C":g.channel==1?"Smoke   0 to 0.25":"O2   20.9 to 15.9%");
+            label(766,286,240,ivory,"Tab   %s",g.channel==0?"12 to 142 C":g.channel==1?(site.wood?"Soot 0 to 100 mg/m3":"Smoke   0 to 0.25"):"O2   20.9 to 15.9%");
             double lift=std::round(site.lift()*1000)/1000;
             label(766,314,240,mint,"At 3 m   %.3f m3/s  %s",std::abs(lift),lift>0?"up":lift<0?"down":"");
             label(766,342,240,ivory,"%zu cells   %zu tracers",a.cells.size(),a.smoke.size());

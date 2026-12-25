@@ -157,12 +157,18 @@ struct Game {
         if(k>='0' && k<='7') {s.arrange(k-'0');dirty=true;}
         if(k=='P') paused=!paused;
         if(k=='H') show=!show;
-        if(k=='F') a.fires.front().on=!a.fires.front().on;
+        if(k=='F') {
+            auto &fire=a.fires.front();
+            if(s.wood && !fire.fuel) {notice="Bundle spent   /   M  Swap wood";until=GetTickCount64()+1800;}
+            else fire.on=!fire.on;
+        }
+        if(s.wood && k=='M') {s.swapBundle();dirty=true;}
+        if(s.wood && k=='R') s.cycleRate();
         if(k=='G') a.wind=a.wind?0:.6;
         if(k=='B') a.wind=a.wind?-a.wind:-.6;
         if(k==VK_TAB) channel=(channel+1)%3;
         if(k==VK_F12) capture=true;
-        if(k==VK_HOME) {player=Walker{{},.59,-.35};distance=6.6;}
+        if(k==VK_HOME) {player=s.wood?Walker{{},1.62,-.12}:Walker{{},.59,-.35};distance=6.6;}
         if(k=='C') {s.editing=!s.editing;dirty=true;}
         if(k==VK_SPACE) {
             if(!s.toggle()) {notice="All panels are in use";until=GetTickCount64()+1600;s.editing=false;}
@@ -185,16 +191,16 @@ struct Game {
                 if(!overrideDir && !local) throw std::runtime_error("no save directory");
                 auto path=overrideDir ? std::filesystem::path(overrideDir) :
                        std::filesystem::path(local)/"SpatialEngine"/"Saves";
-                path/="Draft";
+                path/=s.wood?"WoodFire":"Draft";
                 auto file=path/(style==Style::grid?"grid.air":"mesh.air");
                 if(k==VK_F5) {
                     std::filesystem::create_directories(path);
                     save::publish(file,s.checkpoint());
-                    notice="Atmosphere and panels saved";
+                    notice=s.wood?"Wood, atmosphere and panels saved":"Atmosphere and panels saved";
                 } else {
                     s.restore(save::read(file));
                     substep=0;dirty=true;
-                    notice="Atmosphere and panels restored";
+                    notice=s.wood?"Wood, atmosphere and panels restored":"Atmosphere and panels restored";
                 }
             } catch(const std::exception &) {notice=k==VK_F5?"Save failed":"No valid save";}
             s.editing=false;dirty=true;
@@ -1278,7 +1284,9 @@ struct Game {
             distance=std::clamp(distance+(keys['S']-keys['W'])*.065,3.5,12.);
             if(!paused) {
                 substep+=keys[VK_SHIFT]?16:1;
+                bool stocked=site->wood && site->air.fires.front().fuel>0;
                 while(substep>=3) {site->step(); substep-=3; ++profile.pending.advances;}
+                if(stocked && !site->air.fires.front().fuel) dirty=true;
             }
             return;
         }
@@ -3696,8 +3704,9 @@ int play(Style style, int argc, char **argv) {
             g.village.prepareWallTrial();
             g.paused=true;
         }
-        if(argc==2 && std::string_view(argv[1])=="--draft") {
-            g.site=std::make_unique<DraftSite>();
+        bool woodFire=argc==2 && std::string_view(argv[1])=="--wood-fire";
+        if(woodFire || (argc==2 && std::string_view(argv[1])=="--draft")) {
+            g.site=std::make_unique<DraftSite>(woodFire);
             g.siteKey(VK_HOME);
         }
         if(wallCheck) {
@@ -3789,7 +3798,7 @@ int play(Style style, int argc, char **argv) {
             auto now = Clock::now();
             credit += std::chrono::duration<double>(now - last).count();
             last = now;
-            sample.mode = g.site ? "draft" : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
+            sample.mode = g.site ? (g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
                           : g.array     ? "array"
                           : g.lab     ? "lab"
                           : g.ridge   ? "ridge"
@@ -3933,7 +3942,7 @@ int play(Style style, int argc, char **argv) {
                     sample.idleSheets=a.work.idleSheets;
                     sample.fieldMerges=a.merges;
                     sample.oxygen=probe.oxygen;
-                    sample.fuel=f.fuel;
+                    sample.fuel=g.site->wood?g.site->wood->remaining(f,g.site->wood->selected).releasedJ:f.fuel;
                     sample.intensity=planBurn(f.model,probe.oxygen,f.on,f.fuel,a.dt).rate.intensity;
                 } else if (g.inspection) {
                     sample.tracked=g.inspection->poses.capacity()*sizeof(float)+g.inspection->source.words.capacity()*4;

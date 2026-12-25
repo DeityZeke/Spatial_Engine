@@ -1,4 +1,5 @@
-#include "air_field.hpp"
+#include "condensed_air.hpp"
+#include "fuel.hpp"
 #include <chrono>
 #include <fstream>
 #include <iomanip>
@@ -54,6 +55,147 @@ void edit() {
             std::cout<<side<<','<<(a.incremental?"local":"packed")<<','<<repeat<<','<<a.pages.size()<<','
                 <<a.cells.size()<<','<<cost.refine<<','<<duration<<','<<m.faceMs<<','<<m.contributionMs<<','<<m.rebuiltPages<<','<<m.keptPages<<','
                 <<m.rebuiltFaces<<','<<m.keptFaces<<','<<m.builtRows<<','<<m.keptRows<<','<<a.bytes()<<std::endl;
+        }
+    }
+}
+// Directly matched inputs across a shared grid, two independent grids
+// and (at selected endpoints) a fixed half-metre grid.
+template<class Field>
+void population(Field &a,std::string_view method,std::string_view source,Grid grid,int spacing,int repeat,bool breakdown=false) {
+    constexpr bool split=std::is_same_v<Field,IndependentAir>;
+    constexpr bool fixed=std::is_same_v<Field,AirField>;
+    auto &burners=[&]() -> std::vector<Burner> & {
+        if constexpr(split) return a.burners();
+        else return a.fires;
+    }();
+    auto position=[&](int x,int z) {
+        return Vec{(width-(grid.cols-1)*spacing)/2+.25+x*spacing,.25,
+                   (width-(grid.rows-1)*spacing)/2+.25+z*spacing};
+    };
+    auto fire=source=="legacy"?Burner{{},model,fuel,true}:
+              FuelCharge{}.burner({},1,source=="wood"?.00125:1./3600);
+    int count=grid.cols*grid.rows;
+    for(int z=0;z<grid.rows;++z) for(int x=0;x<grid.cols;++x) {
+        fire.position=position(x,z);
+        burners.push_back(fire);
+    }
+    std::array<double,steps> times;
+    std::array<IndependentAir::Profile,100> lateCost{};
+    double total=0,late=0;
+    Gas worst{},out{},prod{};
+    size_t cells=0,tracers=0,bytes=0,peak=0,half=0;
+    int missed=0;
+    for(int i=0;i<steps;++i) {
+        auto t=Clock::now();
+        if constexpr(split) {
+            auto sample=breakdown && i>=steps-100?&lateCost[i-(steps-100)]:nullptr;
+            a.step(IndependentAir::series(),sample);
+        }
+        else if constexpr(fixed) a.step(true);
+        else a.step();
+        times[i]=elapsed(t);
+        total+=times[i];
+        if(i>=steps-100) late+=times[i];
+        missed+=times[i]>50;
+        if constexpr(fixed) {out=a.exported;prod=a.generated;}
+        else {out=a.exports();prod=a.production();}
+        auto r=a.residual();
+        worst.air=std::max(worst.air,std::abs(r.air));
+        worst.oxygen=std::max(worst.oxygen,std::abs(r.oxygen));
+        worst.smoke=std::max(worst.smoke,std::abs(r.smoke));
+        worst.joules=std::max(worst.joules,std::abs(r.joules));
+        double used=0;
+        for(auto &b:burners) used+=fire.fuel-b.fuel;
+        require(std::abs(used-prod.joules)<1e-4 && std::abs(r.joules)<1e-4 &&
+                std::abs(r.air)<1e-6 && std::abs(r.oxygen)<1e-6 && std::abs(r.smoke)<1e-7);
+        if(i%10 && i+1!=steps) continue;
+        if constexpr(split) {
+            auto s=a.stats();
+            cells=s.air.cells;half=s.air.levels[0];tracers=s.smoke.cells;
+            bytes=s.air.bytes+s.smoke.bytes+s.mapBytes-s.sharedBytes;
+        } else if constexpr(fixed) {
+            cells=half=a.cells.size();tracers=a.smoke.size();bytes=a.bytes();
+        } else {
+            auto s=a.stats();cells=tracers=s.cells;half=s.levels[0];bytes=s.bytes;
+        }
+        peak=std::max(peak,bytes);
+    }
+    if(source!="legacy") {
+        auto u=FuelCharge{}.use(prod.joules);
+        require(std::abs(u.sootKg*1000-prod.smoke)<1e-6 &&
+                std::abs(u.oxygenKg+FuelCharge::oxygenKgPerM3*prod.oxygen)<1e-6);
+    }
+    if(breakdown) {
+        // Rank complete steps before grouping. Report uninstrumented work
+        // such as object destruction separately from solver stages.
+        std::array<int,100> order;
+        for(int i=0;i<100;++i) order[i]=i;
+        auto ms=[&](int i){return times[steps-100+i];};
+        std::sort(order.begin(),order.end(),[&](int i,int j){return ms(i)<ms(j);});
+        for(int begin:{0,90}) {
+            auto n=begin?10:90;
+            IndependentAir::Profile sum{};
+            double totalMs=0;
+            for(int j=begin;j<begin+n;++j) {
+                auto p=lateCost[order[j]];
+                totalMs+=ms(order[j]);
+                sum.air+=p.air;sum.adapt+=p.adapt;sum.mapping+=p.mapping;
+                sum.transfer+=p.transfer;sum.publication+=p.publication;
+                sum.builtRanges+=p.builtRanges;sum.reusedRanges+=p.reusedRanges;
+            }
+            double other=totalMs-sum.air-sum.adapt-sum.mapping-sum.transfer-sum.publication;
+            std::cout<<source<<','<<count<<','<<spacing<<','<<n<<','<<totalMs/n<<','<<sum.air/n<<','
+                     <<sum.adapt/n<<','<<sum.mapping/n<<','<<sum.transfer/n<<','<<sum.publication/n
+                     <<','<<other/n<<','<<sum.builtRanges<<','<<sum.reusedRanges<<','<<missed<<','
+                     <<a.inventory().joules<<','<<a.inventory().smoke<<std::endl;
+        }
+        return;
+    }
+    std::sort(times.begin(),times.end());
+    double temp=0,tracer=0,oxygen=AirField::oxygen,gap=0;
+    int pairs=0,warm=0;
+    for(auto &b:burners) {
+        auto r=a.at(b.position);
+        temp+=r.degrees;tracer+=r.smoke;oxygen=std::min(oxygen,r.oxygen);
+    }
+    auto between=[&](Vec p) {
+        p.y=1.25;
+        auto x=a.at(p).degrees;
+        gap+=x;warm+=x>=AirField::ambient+5;++pairs;
+    };
+    for(int z=0;z<grid.rows;++z) for(int x=0;x<grid.cols;++x) {
+        auto p=position(x,z);
+        if(x+1<grid.cols) between(p+Vec{spacing*.5,0,0});
+        if(z+1<grid.rows) between(p+Vec{0,0,spacing*.5});
+    }
+    if(!repeat) return;
+    auto g=a.inventory();
+    std::cout<<method<<','<<source<<','<<repeat<<','<<count<<','<<spacing<<','<<total/steps<<','
+             <<late/100<<','<<times[395]<<','<<times.back()<<','<<missed<<','<<cells<<','<<half<<','
+             <<tracers<<','<<bytes<<','<<peak<<','<<prod.joules<<','<<g.joules<<','<<out.joules<<','
+             <<g.smoke<<','<<out.smoke<<','<<temp/std::max(1,count)<<','<<oxygen<<','
+             <<tracer/std::max(1,count)<<','<<gap/std::max(1,pairs)<<','<<warm<<','<<pairs<<','
+             <<worst.joules<<','<<worst.air<<','<<worst.oxygen<<','<<worst.smoke<<std::endl;
+}
+void compare(std::string_view method,std::string_view source) {
+    require(source=="legacy" || source=="wood" || source=="small");
+    require(method=="series" || method=="coupled" || method=="fine");
+    std::cout<<std::setprecision(13)
+        <<"method,source,repeat,fires,spacing_m,mean_ms,last_100_ms,p99_ms,max_ms,over50,air_cells,air_half,tracer_cells,bytes,peak_sampled_bytes,generated_J,stored_J,export_J,stored_tracer,export_tracer,mean_C,min_oxygen,mean_tracer,gap_C,warm,pairs,max_J_error,max_air_error,max_oxygen_error,max_tracer_error\n";
+    IndependentAir warm(width,height);
+    population(warm,"series",source,{1,1},6,0);
+    for(int i=1;i<=(method=="series"?3:1);++i) for(int d:{6,1}) for(auto grid:grids) {
+        if(d==1 && grid.cols<=1) continue;
+        if(method=="fine") {
+            if(grid.cols!=12) continue;
+            AirField a(width,height,AirField::Resolution::fine);
+            population(a,method,source,grid,d,i);
+        } else if(method=="coupled") {
+            CondensedAir a(width,height);
+            population(a,method,source,grid,d,i);
+        } else {
+            IndependentAir a(width,height);
+            population(a,method,source,grid,d,i);
         }
     }
 }
@@ -166,6 +308,16 @@ void run(Grid grid,int spacing,int repeat,std::ostream *maps) {
 }
 }
 int main(int argc,char **argv) {
+    if(argc==2 && std::string_view(argv[1])=="--series-cost") {
+        std::cout<<std::setprecision(13)
+            <<"source,fires,spacing_m,rank_group_size,mean_ms,air_ms,smoke_adapt_ms,map_ms,transfer_ms,publish_ms,other_ms,built_ranges,reused_ranges,run_over50,stored_J,stored_tracer\n";
+        for(auto source:{"legacy","wood","small"}) for(int d:{6,1}) {
+            IndependentAir a(width,height);
+            population(a,"series",source,{12,12},d,1,true);
+        }
+        return 0;
+    }
+    if(argc==4 && std::string_view(argv[1])=="--compare") {compare(argv[2],argv[3]);return 0;}
     if(argc==2 && std::string_view(argv[1])=="--edit") {edit();return 0;}
     if(argc>1 && std::string_view(argv[1])=="--packed") {packed=multi=sparse=true;--argc;++argv;}
     else if(argc>1 && std::string_view(argv[1])=="--multi") {multi=sparse=true;--argc;++argv;}

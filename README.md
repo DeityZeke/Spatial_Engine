@@ -8,6 +8,8 @@
 
 ## Build and play
 
+Try [Wood Fire](games/clearing/README.md#wood-fire) in [Microvoxel](games/microvoxel/WoodFire.cmd) or [Traditional 3D](games/traditional_3d/WoodFire.cmd). Press **M** to swap dry and damp wood, **R** to change the feed limit and **Tab** to inspect heat, soot and oxygen. Use the [interactive report](benchmarks/results/2026-12-25-r8n.html) to compare spacing and explore the [scale and cooldown results](benchmarks/results/README.md#wood-fire-and-atmospheric-scale).
+
 Explore the [open fire heat maps](benchmarks/results/2026-12-24-fires.html) and [scaling measurements](benchmarks/results/README.md#open-fire-scaling) for 10 to 144 fires on one field.
 
 Try the [adaptive atmosphere experiment](games/clearing/README.md#draft) in [Microvoxel](games/microvoxel/Draft.cmd) or [Traditional 3D](games/traditional_3d/Draft.cmd). Press **3** to enclose the fire, **6** to build a vented shaft and **7** to cap it. Use **Tab** to inspect heat, smoke and oxygen. Switch off the open fire with **F** and hold **Shift** to watch the [air field simplify during cooldown](benchmarks/results/README.md#atmospheric-propagation-and-cooldown).

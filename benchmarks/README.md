@@ -2,6 +2,32 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Wood fire and atmospheric scale
+
+Build `fire_bench` and `history_bench` in Release. The [results](results/README.md#wood-fire-and-atmospheric-scale) use the following PowerShell commands. Keep the [original coupled histories](#atmospheric-history-and-local-graphs) in `build/history` for the reference pass. The new commands write their own snapshots under `build/r8n`. Use a fresh directory when keeping multiple trials.
+
+```powershell
+foreach ($method in 'series','coupled','fine') {
+    foreach ($source in 'legacy','wood','small') {
+        build/fire_bench.exe --compare $method $source
+    }
+}
+foreach ($schedule in 'still','move') {
+    foreach ($source in 'legacy','wood') {
+        build/history_bench.exe series build/r8n $schedule $source
+    }
+    build/history_bench.exe series-reference build/r8n build/history $schedule
+}
+build/history_bench.exe series-replay build/r8n
+build/fire_bench.exe --series-cost
+```
+
+- **Population.** The [open fire](#open-fire-scaling) floor, source positions and 400 ticks are unchanged. Start each case from still ambient air without panels. Legacy has 18 MJ per source and up to 21 kW to air with the original tracer. Wood and small use 1 kg of reference fuel per source at 4.5 or 1 kg/h with no extra water. Their maxima are 12.6 and 2.8 kW to air. Oxygen can reduce output. Match sources across solvers. Warm up with one series fire. Run series three times, coupled once and the fixed 0.5 m AirField once at each 144-fire endpoint. Time each step, exclude diagnostics and setup, use nearest-rank p99. Check the original residual and fuel tolerances at each step and compare final wood soot and oxygen production with the fuel conversion.
+- **Readings.** Report final source mean temperature and concentration, minimum source oxygen fraction and the mean temperature of horizontal neighbour midpoints 1.25 m above ground. Count gaps at least 5 K above ambient. Tracer units are grams for wood and small, arbitrary units for legacy. Sample retained bytes after the first and every tenth subsequent tick and at the end. Series combines air and smoke plus projection maps, subtracting shared bytes once. Coupled uses the same support for both. Fixed reports its own cell and tracer counts. These estimates exclude temporary allocations and process overhead.
+- **Cost breakdown.** Repeat the six 144-fire series cases once with step instrumentation in seconds 15–20. Rank the last 100 complete ticks within each case. Average stage times separately across the fastest 90 and slowest ten. Built and reused range counts are totals per group. The overrun count is for the whole 400-step run and repeats in both rows.
+- **History.** Repeat the [384 m pair schedules](#atmospheric-history-and-local-graphs) with series active from the start. Use the original 90 MJ per legacy source or 6 kg per wood source at 4.5 kg/h. Continue for five minutes with both burners off. Check full scheduled delivery and the four field balances every tick and reconcile remaining fuel every minute. Record support edge lengths at the first location and retain snapshots after minutes 1, 30 and 60 onward.
+- **Comparison.** Compare the legacy runs with corresponding coupled snapshots through shutdown, continuing coupled from its final live state for the same cooldown. At each saved minute take maxima across 240 probes at the 20 pairs of stops including the stationary position, offset by 0, 3 or 5 m vertically or 2, 4 or 8 m along +X. Require equal production. The wood histories have no matching long reference. Replay 100 steps starting at each early and final snapshot and 1,200 starting at minute 60. Include the first cold step, exclude loading and verification, and require the minute 61 save to match byte for byte after the shutdown or return.
+
 ## Boundary heat and recovery
 
 Use Release. The history runs need the original [moving pair](#atmospheric-history-and-local-graphs) minute-60 checkpoint. Each invocation writes CSV with its own header. See [results](results/README.md#boundary-heat-and-recovery) and [workload](boundary.cpp).
