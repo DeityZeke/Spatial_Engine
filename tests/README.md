@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Persistent atmospheric addressing
+
+Run `ctest --test-dir build -R shared_air --output-on-failure`. The [suite](shared_air.cpp) runs the R10f adaptive checks with both policies. Verify no repeated summaries or layout rebuild on a stable idle step, one dirty parent after one edit, reuse across unrelated insertion, independent snapshot advancement and retirement through export. Reject persistent mode without adaptive addressing.
+
+Compare with full rebuilding after **every step** of two 220-step trajectories with and without limited reconstruction. Exercise a pinned region, separated signed sources, wind changes, geometry insertion and removal, delayed contraction and late invalid deposits. Require exact cell pitches and contents at every half-metre address in the 16 × 4 × 4 m domain. Compare transfer counts, exports, pitch crossings, region sizes, solves and builds. Inspect state immediately after rejection and continue both histories. See the separate [timing protocol](../benchmarks/README.md#persistent-atmospheric-addressing).
+
 ## Adaptive atmospheric inventory
 
 Run `ctest --test-dir build -R shared_air --output-on-failure`. The [same suite](shared_air.cpp) checks a weak 1 µg tracer under exact half-metre translation for 384 m and back without pinned boxes. Verify the centre, width, concentration, occupied records and absence of pressure work each step. Check 32 alternating injections and condensations, partial-volume queries, splitting ahead of movement, uniform warm interiors with active pressure and conservation of a trace below both detail floors. Advect ±0.1 J into different children of one parent. Require both signed subtotals to survive ten stationary steps.

@@ -2,10 +2,24 @@
 #include "air_field.hpp"
 #include "changes.hpp"
 #include "air_panels.hpp"
+#include <chrono>
+#include <unordered_map>
 
 namespace spatial {
 namespace {
 using Contents=SharedAir::Contents;
+struct Timer {
+    using Clock=std::chrono::steady_clock;
+    bool on;
+    Clock::time_point start;
+    explicit Timer(bool enabled):on(enabled),start(on?Clock::now():Clock::time_point{}) {}
+    void mark(SharedAir::Work &work,SharedAir::Work::Phase phase) {
+        if(!on) return;
+        auto end=Clock::now();
+        work.us[phase]+=std::chrono::duration<double,std::micro>(end-start).count();
+        start=end;
+    }
+};
 constexpr Vec axis[]={{1,0,0},{0,1,0},{0,0,1}};
 constexpr size_t budget=262144;
 void require(bool ok) {
@@ -31,6 +45,39 @@ void add(Contents &target,Contents a) {
     target.joules+=a.joules;
     require(std::isfinite(target.smoke) && std::isfinite(target.joules));
 }
+struct Summary {
+    Vec lo{};
+    Contents total{};
+    double minG{},maxG{},minK{},maxK{};
+    int count{};
+    bool fine{};
+    void include(Contents v) {
+        double g=v.smoke*(fine?8:1),k=v.joules*(fine?8:1)/AirField::capacity;
+        if(!count) {minG=maxG=g;minK=maxK=k;}
+        minG=std::min(minG,g);maxG=std::max(maxG,g);
+        minK=std::min(minK,k);maxK=std::max(maxK,k);
+        add(total,v);
+        ++count;
+    }
+    static bool sharp(double a,double b,double floor) {
+        return std::abs(a-b)>std::max(floor,.1*std::max(std::abs(a),std::abs(b)));
+    }
+    bool contrast(double threshold) const {
+        double g=minG,l=minK,h=maxK;
+        if(fine && count<8) {
+            g=0;
+            l=std::min(l,0.);h=std::max(h,0.);
+        }
+        // Preserve opposing signs and the last pressure-activating child.
+        double peak=std::max(std::abs(l),std::abs(h));
+        return sharp(g,maxG,1e-7) || sharp(l,h,.005) || (l<0 && h>0) ||
+               (peak>threshold && std::abs(total.joules)<=threshold*AirField::capacity);
+    }
+    bool edge(Contents v) const {
+        return total.joules*v.joules<0 || sharp(total.smoke,v.smoke,1e-7) ||
+               sharp(total.joules,v.joules,.005*AirField::capacity);
+    }
+};
 Vec minimum(Vec a,Vec b) {return {std::min(a.x,b.x),std::min(a.y,b.y),std::min(a.z,b.z)};}
 Vec maximum(Vec a,Vec b) {return {std::max(a.x,b.x),std::max(a.y,b.y),std::max(a.z,b.z)};}
 bool aligned(Box b,Box domain,double h) {
@@ -45,6 +92,7 @@ bool aligned(Box b,Box domain,double h) {
 SharedAir::SharedAir(int w,int h,Box b,std::vector<Box> fine,Policy p):
     width(w),height(h),world(b),detail(std::move(fine)),policy(p) {
     require(w>=2 && h>=2 && w<=512 && h<=512 && (p.pitch==.5 || p.pitch==1 || p.pitch==2));
+    require(!p.persistent || p.adaptive);
     require(!p.adaptive || p.pitch==1);
     require(p.halo>=p.pitch && p.halo<=8 && std::floor(p.halo/p.pitch)*p.pitch==p.halo);
     require(p.threshold>=0 && p.threshold<=1 && p.tolerance>=0 && p.tolerance<=.1);
@@ -103,46 +151,6 @@ double SharedAir::flux(Vec c,int d) const {
         if(r.box.contains(c-axis[d]*.25) || r.box.contains(c+axis[d]*.25))
             return r.flow.flux(c,d);
     return d==0?wind*.25:0;
-}
-
-std::vector<Box> SharedAir::supports(const AirPanels *panels) const {
-    std::vector<Box> boxes;
-    // Use common metre blocks across the 0.5 m and 1 m inventory
-    // experiments. Never split a coarse donor between two operators.
-    double h=std::max(1.,policy.pitch),pad=policy.halo;
-    auto include=[&](Vec p) {
-        if(policy.extended) return;
-        Vec l{std::floor(p.x/h)*h,std::floor(p.y/h)*h,std::floor(p.z/h)*h};
-        Vec m{pad,pad,pad};
-        Box b{maximum(world.lo,l-m),minimum(world.hi,l+m+Vec{h,h,h})};
-        // Join to closure before solving. No cut can divide a connected
-        // slab or let two pressure operators prescribe the same correction.
-        for(size_t j=0;j<boxes.size();) {
-            auto a=boxes[j];
-            if(!overlaps(a,b)) {++j;continue;}
-            b={minimum(a.lo,b.lo),maximum(a.hi,b.hi)};
-            if(a==b) return;
-            boxes.erase(boxes.begin()+j);
-            j=0;
-        }
-        if(boxes.size()>=512) throw std::length_error("Shared air region budget");
-        boxes.push_back(b);
-    };
-    if(panels) for(auto &t:panelTiles(*panels,{double(width),double(height),double(width)})) {
-        bool inside=world.contains(t.low);
-        require(inside==world.contains(t.high));
-        if(!inside) continue;
-        // A coarse mixed inventory spanning a slab would leak around it.
-        if(!policy.adaptive) require(pitch(t.low)==.5 && pitch(t.high)==.5);
-        include(t.low);
-        include(t.high);
-    }
-    if(policy.extended) return {world};
-    for(auto &[key,v]:values) if(v.joules!=0) {
-        Vec pos=low(key);
-        if(std::abs(v.joules)>policy.threshold*AirField::capacity*volume(pitch(pos))) include(pos);
-    }
-    return boxes;
 }
 
 // Flat scratch index. Keys are half-metre coordinates, independent of
@@ -210,17 +218,233 @@ SharedAir::Profile SharedAir::profile() const {
     return out;
 }
 
+void SharedAir::remap(std::vector<Entry> &out,Key k,Contents total,bool fine,Work &w) {
+    if(fine) {
+        ++w.splits;
+        Contents part{total.smoke/8,total.joules/8};
+        for(int i=0;i<8;++i)
+            out.emplace_back(Key{k[0]+(i&1),k[1]+((i>>1)&1),k[2]+(i>>2)},part);
+    } else {
+        ++w.merges;
+        if(total!=Contents{}) out.emplace_back(k,total);
+    }
+    if(out.size()>budget) throw std::length_error("Shared air refinement budget");
+}
+
+// Derived data for one writer. Metre keys and neighbour links survive packed
+// offset changes. Discard on failure or when advancing a shared snapshot.
+struct SharedAir::Maintenance {
+    Maintenance()=default;
+    Maintenance(const Maintenance &)=delete;
+    Maintenance &operator=(const Maintenance &)=delete;
+    struct Group {
+        Summary data;
+        std::array<Group*,6> adjacent{};
+        std::array<int,8> slot{};
+        unsigned mask{},previous{},requests{};
+        int axes=-1;
+        bool dirty=true,external=true,contrast=false,remap=false,hot=false;
+    };
+    struct Owner {Group *group;unsigned child;};
+    std::unordered_map<unsigned,Group> parents;
+    std::vector<Owner> owners;
+    std::vector<Contents> output;
+    std::vector<Vec> hot; // first pressure trigger per occupied parent in XYZ order
+    std::vector<Entry> replacement;
+    std::vector<unsigned> pins,nextPins;
+    ParentIndex next;
+    bool unbound=true,refresh=true;
+    static unsigned lane(Key k) {
+        return ((k[0]&1)<<2)|((k[1]&1)<<1)|(k[2]&1);
+    }
+    static Vec neighbour(Vec lo,int face) {
+        return lo+axis[face/2]*(face%2?1:-1);
+    }
+    // Only changes in the key sequence need fresh offsets. Rehashing the
+    // directory preserves node addresses. Unlink retiring nodes both ways.
+    void bind(const SharedAir &air,Work &w) {
+        ++w.rebinds;
+        owners.clear();
+        for(auto &[id,g]:parents) {g.previous=g.mask;g.mask=0;}
+        for(auto &[k,v]:air.values) {
+            auto pos=low(k);
+            auto [it,created]=parents.try_emplace(parent(pos));
+            auto &g=it->second;
+            if(created) {
+                ++w.created;
+                refresh=true;
+                g.data.lo={std::floor(pos.x),std::floor(pos.y),std::floor(pos.z)};
+                for(int f=0;f<6;++f) {
+                    Vec p=neighbour(g.data.lo,f);
+                    if(!air.world.contains(p)) continue;
+                    auto other=parents.find(parent(p));
+                    if(other==parents.end()) continue;
+                    g.adjacent[f]=&other->second;
+                    other->second.adjacent[f^1]=&g;
+                    other->second.external=true;
+                }
+            }
+            if(!g.mask) {
+                bool fine=air.pitch(pos)==.5;
+                g.dirty|=fine!=g.data.fine;
+                g.data.fine=fine;
+                g.slot.fill(-1);
+            }
+            unsigned child=lane(k);
+            g.mask|=1u<<child;
+            g.slot[child]=int(owners.size());
+            owners.push_back({&g,child});
+        }
+        for(auto it=parents.begin();it!=parents.end();) {
+            auto &g=it->second;
+            if(g.mask) {
+                g.dirty|=g.mask!=g.previous;
+                ++it;
+            } else {
+                for(int f=0;f<6;++f) if(auto other=g.adjacent[f]) {
+                    other->adjacent[f^1]=nullptr;
+                    other->external=true;
+                }
+                it=parents.erase(it);
+                ++w.retired;
+                refresh=true;
+            }
+        }
+        unbound=false;
+    }
+
+    // Recompute extrema in the same XYZ order as the reference. Only a
+    // changed total can invalidate a neighbour's face comparison.
+    void summarize(const SharedAir &air,Work &w) {
+        if(unbound) bind(air,w);
+        for(auto &[id,g]:parents) if(g.dirty) {
+            ++w.summaries;
+            Summary a;
+            a.lo=g.data.lo;
+            a.fine=g.data.fine;
+            for(int i:g.slot) if(i>=0) a.include(air.values[i].second);
+            if(a.total!=g.data.total) {
+                g.external=true;
+                for(auto other:g.adjacent) if(other) other->external=true;
+            }
+            g.data=a;
+        }
+    }
+
+    bool decide(const SharedAir &air,double speed,const AirPanels *panels,std::span<const Deposit> deposits,
+                const std::vector<Box> &boxes,Work &w) {
+        nextPins.clear();
+        for(auto &s:deposits) {
+            require(air.world.contains(s.point));
+            if(s.amount!=Contents{}) nextPins.push_back(parent(s.point));
+        }
+        refresh|=panels!=air.geometry.get() || pins!=nextPins;
+        pins.swap(nextPins);
+        for(auto &[id,g]:parents) {
+            auto &a=g.data;
+            bool projected=std::any_of(boxes.begin(),boxes.end(),[&](Box b){return b.contains(a.lo);});
+            int axes=projected?3:(speed!=0?1:0);
+            bool contrast=g.dirty?a.contrast(air.policy.threshold):g.contrast;
+            // An internal contrast already asks for all receiving faces.
+            // Variations outside the parent cannot change that request.
+            if(g.axes!=axes || contrast!=g.contrast || (!contrast && axes && g.external)) {
+                ++w.decisions;
+                unsigned requests=contrast?64:0;
+                for(int f=0;f<2*axes;++f) {
+                    auto other=g.adjacent[f];
+                    if((other || air.world.contains(neighbour(a.lo,f))) &&
+                       (contrast || a.edge(other?other->data.total:Contents{})))
+                        requests|=64|(1u<<f);
+                }
+                refresh|=g.requests!=requests;
+                g.requests=requests;
+                g.axes=axes;
+                g.contrast=contrast;
+            } else ++w.reused;
+            g.dirty=g.external=g.hot=false;
+        }
+        if(!refresh) return false;
+        ++w.layouts;
+        refresh=false;
+        next.count=0;
+        std::fill(next.slots.begin(),next.slots.end(),ParentIndex::Slot{});
+        for(auto id:pins) next.insert(id);
+        if(panels) for(auto &t:panelTiles(*panels,{double(air.width),double(air.height),double(air.width)})) {
+            if(air.world.contains(t.low)) next.insert(parent(t.low));
+            if(air.world.contains(t.high)) next.insert(parent(t.high));
+        }
+        for(auto &[id,g]:parents) if(g.requests) {
+            next.insert(id);
+            for(int f=0;f<6;++f) if(g.requests&(1u<<f)) next.insert(parent(neighbour(g.data.lo,f)));
+        }
+        return true;
+    }
+    bool repartition(const SharedAir &air,Work &w) {
+        replacement.clear();
+        for(auto &[id,g]:parents) {
+            auto &a=g.data;
+            g.remap=a.fine!=(air.pitch(a.lo)==.5);
+            if(!g.remap) continue;
+            SharedAir::remap(replacement,air.address(a.lo),a.total,!a.fine,w);
+        }
+        if(!w.splits && !w.merges) return false;
+        for(size_t i=0;i<owners.size();++i)
+            if(!owners[i].group->remap) replacement.push_back(air.values[i]);
+        if(replacement.size()>budget) throw std::length_error("Shared air refinement budget");
+        std::sort(replacement.begin(),replacement.end(),[](auto &a,auto &b){return a.first<b.first;});
+        return true;
+    }
+};
+
+std::vector<Box> SharedAir::supports(const AirPanels *panels) const {
+    std::vector<Box> boxes;
+    // Use common metre blocks across the 0.5 m and 1 m inventory
+    // experiments. Never split a coarse donor between two operators.
+    double h=std::max(1.,policy.pitch),pad=policy.halo;
+    auto include=[&](Vec p) {
+        if(policy.extended) return;
+        Vec l{std::floor(p.x/h)*h,std::floor(p.y/h)*h,std::floor(p.z/h)*h};
+        Vec m{pad,pad,pad};
+        Box b{maximum(world.lo,l-m),minimum(world.hi,l+m+Vec{h,h,h})};
+        // Join to closure before solving. No cut can divide a connected
+        // slab or let two pressure operators prescribe the same correction.
+        for(size_t j=0;j<boxes.size();) {
+            auto a=boxes[j];
+            if(!overlaps(a,b)) {++j;continue;}
+            b={minimum(a.lo,b.lo),maximum(a.hi,b.hi)};
+            if(a==b) return;
+            boxes.erase(boxes.begin()+j);
+            j=0;
+        }
+        if(boxes.size()>=512) throw std::length_error("Shared air region budget");
+        boxes.push_back(b);
+    };
+    if(panels) for(auto &t:panelTiles(*panels,{double(width),double(height),double(width)})) {
+        bool inside=world.contains(t.low);
+        require(inside==world.contains(t.high));
+        if(!inside) continue;
+        // A coarse mixed inventory spanning a slab would leak around it.
+        if(!policy.adaptive) require(pitch(t.low)==.5 && pitch(t.high)==.5);
+        include(t.low);
+        include(t.high);
+    }
+    if(policy.extended) return {world};
+    if(cache) {
+        for(auto p:cache->hot) include(p);
+        return boxes;
+    }
+    for(auto &[key,v]:values) if(v.joules!=0) {
+        Vec pos=low(key);
+        if(std::abs(v.joules)>policy.threshold*AirField::capacity*volume(pitch(pos))) include(pos);
+    }
+    return boxes;
+}
+
 // Repartition the beginning-of-step inventory. Absent children participate
 // in variation as zero excess, without materializing any ambient records.
 void SharedAir::adapt(const SharedAir &old,double speed,const AirPanels *panels,
                       std::span<const Deposit> deposits,const std::vector<Box> &boxes,Work &work) {
-    struct Summary {
-        Vec lo{};
-        Contents total{};
-        double minG{},maxG{},minK{},maxK{};
-        int count{};
-        bool fine{};
-    };
+    Timer timer(policy.timings);
     ParentIndex index;
     std::vector<Summary> groups;
     auto mark=[&](Vec p) {
@@ -243,30 +467,15 @@ void SharedAir::adapt(const SharedAir &old,double speed,const AirPanels *panels,
             a.lo={std::floor(pos.x),std::floor(pos.y),std::floor(pos.z)};
             a.fine=old.pitch(pos)==.5;
         }
-        double g=v.smoke*(a.fine?8:1),k=v.joules*(a.fine?8:1)/AirField::capacity;
-        if(!a.count) {a.minG=a.maxG=g;a.minK=a.maxK=k;}
-        a.minG=std::min(a.minG,g);a.maxG=std::max(a.maxG,g);
-        a.minK=std::min(a.minK,k);a.maxK=std::max(a.maxK,k);
-        add(a.total,v);
-        ++a.count;
+        a.include(v);
     }
-    auto sharp=[](double a,double b,double floor) {
-        return std::abs(a-b)>std::max(floor,.1*std::max(std::abs(a),std::abs(b)));
-    };
+    work.summaries=work.decisions=groups.size();
+    timer.mark(work,Work::summary);
     for(auto &a:groups) {
-        if(a.fine && a.count<8) {
-            a.minG=0;
-            a.minK=std::min(a.minK,0.);a.maxK=std::max(a.maxK,0.);
-        }
         unsigned id=parent(a.lo);
         bool projected=std::any_of(boxes.begin(),boxes.end(),[&](Box b){return b.contains(a.lo);});
         int axes=projected?3:(speed!=0?1:0);
-        bool contrast=sharp(a.minG,a.maxG,1e-7) || sharp(a.minK,a.maxK,.005) ||
-                      (a.minK<0 && a.maxK>0);
-        // Don't average the last active child below the pressure threshold.
-        double peak=std::max(std::abs(a.minK),std::abs(a.maxK));
-        if(peak>policy.threshold && std::abs(a.total.joules)<=policy.threshold*AirField::capacity)
-            contrast=true;
+        bool contrast=a.contrast(policy.threshold);
         if(contrast) refined.insert(id);
         for(int d=0;d<axes;++d) for(int sign:{-1,1}) {
             Vec p=a.lo+axis[d]*sign;
@@ -274,41 +483,33 @@ void SharedAir::adapt(const SharedAir &old,double speed,const AirPanels *panels,
             auto other=index.find(parent(p));
             Contents v=other==index.count?Contents{}:groups[other].total;
             // Include receivers and the implicit reconstruction stencil.
-            if(contrast || (a.total.joules*v.joules<0) || sharp(a.total.smoke,v.smoke,1e-7) ||
-               sharp(a.total.joules,v.joules,.005*AirField::capacity)) {
+            if(contrast || a.edge(v)) {
                 refined.insert(id);
                 mark(p);
             }
         }
     }
+    timer.mark(work,Work::decision);
     for(auto &a:groups) {
         bool fine=pitch(a.lo)==.5;
         if(a.fine==fine) continue;
-        auto k=address(a.lo);
-        if(!fine) {
-            ++work.merges;
-            if(a.total!=Contents{}) values.emplace_back(k,a.total);
-        } else {
-            ++work.splits;
-            Contents part{a.total.smoke/8,a.total.joules/8};
-            for(int i=0;i<8;++i)
-                values.emplace_back(Key{k[0]+(i&1),k[1]+((i>>1)&1),k[2]+(i>>2)},part);
-        }
-        if(values.size()>budget) throw std::length_error("Shared air refinement budget");
+        remap(values,address(a.lo),a.total,fine,work);
     }
-    if(!work.splits && !work.merges) {values=old.values;return;}
+    if(!work.splits && !work.merges) {values=old.values;timer.mark(work,Work::remap);return;}
     for(auto &entry:old.values) {
         auto p=low(entry.first);
         if(old.pitch(p)==pitch(p)) values.push_back(entry);
     }
     if(values.size()>budget) throw std::length_error("Shared air refinement budget");
     std::sort(values.begin(),values.end(),[](auto &a,auto &b){return a.first<b.first;});
+    timer.mark(work,Work::remap);
 }
 
 SharedAir::Work SharedAir::advance(double seconds,double speed,std::shared_ptr<const AirPanels> panels,
                                   std::span<const Deposit> deposits) {
     require(seconds>0 && std::isfinite(seconds) && std::abs(speed)<=1);
     Work work;
+    Timer timer(policy.timings);
     auto boxes=supports(panels.get());
     // Defer isolated shrinkage only. Resolve the actual movement support
     // before selecting the transport stencil. Never bridge a split.
@@ -329,8 +530,40 @@ SharedAir::Work SharedAir::advance(double seconds,double speed,std::shared_ptr<c
             }
         }
     }
+    timer.mark(work,Work::support);
     if(!policy.adaptive)
-        return transport(seconds,speed,std::move(panels),deposits,boxes,ages,work);
+        return transport<false>(seconds,speed,std::move(panels),deposits,boxes,ages,work);
+    if(policy.persistent) {
+        // A second writer starts cold. Do not mutate a reader's derived data.
+        if(!cache || cache.use_count()!=1) cache=std::make_shared<Maintenance>();
+        auto &c=*cache;
+        bool layout=false,remapped=false;
+        try {
+            c.summarize(*this,work);
+            timer.mark(work,Work::summary);
+            layout=c.decide(*this,speed,panels.get(),deposits,boxes,work);
+            timer.mark(work,Work::decision);
+            if(layout) {
+                std::swap(refined,c.next);
+                remapped=c.repartition(*this,work);
+                if(remapped) {
+                    values.swap(c.replacement);
+                    c.bind(*this,work);
+                }
+            }
+            timer.mark(work,Work::remap);
+            auto result=transport<true>(seconds,speed,std::move(panels),deposits,boxes,ages,work);
+            // Release high-water workspace after large retirements.
+            if(values.empty() || c.owners.capacity()>std::max<size_t>(32,4*values.size()))
+                cache.reset();
+            return result;
+        } catch(...) {
+            if(remapped) values.swap(c.replacement);
+            if(layout) std::swap(refined,c.next);
+            cache.reset();
+            throw;
+        }
+    }
     // Only lend unpublished scratch buffers to the proposal. The previous
     // inventory, pressure snapshots and addressing survive failed proposals.
     SharedAir proposal(width,height,world,detail,policy);
@@ -340,14 +573,17 @@ SharedAir::Work SharedAir::advance(double seconds,double speed,std::shared_ptr<c
     proposal.adapt(*this,speed,panels.get(),deposits,boxes,work);
     proposal.lookup.swap(lookup);
     proposal.scratch.swap(scratch);
-    work=proposal.transport(seconds,speed,std::move(panels),deposits,boxes,ages,work);
+    work=proposal.transport<false>(seconds,speed,std::move(panels),deposits,boxes,ages,work);
     *this=std::move(proposal);
     return work;
 }
 
+template<bool persistent>
 SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr<const AirPanels> panels,
                                     std::span<const Deposit> deposits,const std::vector<Box> &boxes,
                                     std::span<const unsigned> ages,Work work) {
+    Timer timer(policy.timings);
+    auto *c=persistent?cache.get():nullptr;
     std::vector<Region> staged;
     staged.reserve(boxes.size());
     for(auto b:boxes) {
@@ -363,10 +599,11 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         if(work.cells>budget) throw std::length_error("Shared air movement budget");
         bool thermal=false;
         std::vector<double> degrees(n+1);
-        for(auto &[key,v]:values) {
+        for(size_t i=0;i<values.size();++i) {
+            auto &[key,v]=values[i];
             Vec lo=low(key);
             if(!v.joules || !b.contains(lo)) continue;
-            double h=pitch(lo);
+            double h=c?(c->owners[i].group->data.fine?.5:1):pitch(lo);
             thermal=true;
             double t=v.joules/(AirField::capacity*volume(h));
             auto pos=(lo-b.lo)*2;
@@ -386,16 +623,40 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         staged.push_back({b,std::move(flow),thermal,age});
     }
     work.regions=staged.size();
+    timer.mark(work,Work::projection);
     scratch.clear();
     if(lookup.size()>std::max<size_t>(32,8*values.size())) std::vector<int>{}.swap(lookup);
     std::fill(lookup.begin(),lookup.end(),-1);
+    if(c) c->output.assign(values.size(),Contents{});
+    auto direct=[&](int slot,Contents v) {
+        if(slot<0) return false;
+        ++work.direct;
+        add(c->output[slot],v);
+        return true;
+    };
     auto put=[&](Key k,Contents v) {
         if(v==Contents{}) return;
+        if(c) {
+            auto it=c->parents.find(parent(low(k)));
+            if(it!=c->parents.end() && direct(it->second.slot[Maintenance::lane(k)],v)) return;
+        }
         add(receive(k),v);
     };
-    for(auto &[key,v]:values) {
+    for(size_t index=0;index<values.size();++index) {
+        auto &[key,v]=values[index];
         Vec lo=low(key);
-        double h=pitch(lo),spent=0;
+        auto owner=c?c->owners[index]:Maintenance::Owner{};
+        auto *group=owner.group;
+        double h=c?(group->data.fine?.5:1):pitch(lo),spent=0;
+        // Across a fine face the low bit on that axis toggles. A coarse
+        // receiver has only slot zero. Missing addresses use normal routing.
+        auto neighbour=[&](int face,unsigned &child) {
+            unsigned bit=4u>>(face/2);
+            bool cross=h==1 || bool(owner.child&bit)==bool(face%2);
+            auto next=cross?group->adjacent[face]:group;
+            child=h==1?0:owner.child^bit;
+            return next;
+        };
         auto send=[&](Vec dest,double fraction) {
             if(fraction<=0) return;
             spent+=fraction;
@@ -415,6 +676,25 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             Vec dest=lo+Vec{speed<0?-.25:h+.25,.25,.25};
             double share=std::abs(speed)*seconds/h;
             if(policy.limited && share>0 && share<1) {
+                if(c) {
+                    unsigned before,after;
+                    auto up=neighbour(speed>0?0:1,before);
+                    auto down=neighbour(speed>0?1:0,after);
+                    auto regularGroup=[&](auto g) {
+                        return g && g->axes!=3 && g->data.fine==group->data.fine;
+                    };
+                    if(regularGroup(up) && regularGroup(down) && down->slot[after]>=0) {
+                        int i=up->slot[before],j=down->slot[after];
+                        auto u=i<0?Contents{}:values[i].second;
+                        auto d=values[j].second;
+                        Contents moved{swept(u.smoke,v.smoke,d.smoke,share),
+                                       swept(u.joules,v.joules,d.joules,share)};
+                        direct(j,moved);
+                        direct(int(index),{v.smoke-moved.smoke,v.joules-moved.joules});
+                        ++work.transfers;
+                        continue;
+                    }
+                }
                 Vec centre=lo+Vec{.25,.25,.25};
                 Vec offset{speed>0?h:-h,0,0};
                 auto regular=[&](Vec p) {
@@ -444,6 +724,31 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             std::array<int,3> stride{1,nx,nx*int(span.y)};
             int first=int(pos.x)+stride[1]*int(pos.y)+stride[2]*int(pos.z);
             auto faces=active->flow.movement();
+            if(c && n==1) {
+                auto &tile=faces[first];
+                for(int f=0;f<6;++f) {
+                    int d=f/2;
+                    double rate=f%2?tile.high[d]:-tile.low[d];
+                    if(rate<=0) continue;
+                    double fraction=rate*.25*seconds/volume(h);
+                    if(fraction<=0) continue;
+                    unsigned child;
+                    auto other=neighbour(f,child);
+                    int slot=other?other->slot[other->data.fine?child:0]:-1;
+                    if(slot<0) {
+                        send(lo+Vec{.25,.25,.25}+axis[d]*(f%2?.5:-.5),fraction);
+                        continue;
+                    }
+                    spent+=fraction;
+                    require(spent<=1);
+                    Contents moved{fraction*v.smoke,fraction*v.joules};
+                    ++work.transfers;
+                    if(!other->data.fine) add(work.toCoarse,moved);
+                    direct(slot,moved);
+                }
+                direct(int(index),{(1-spent)*v.smoke,(1-spent)*v.joules});
+                continue;
+            }
             for(int d=0;d<3;++d) for(int sign:{-1,1}) {
                 int u=(d+1)%3,w=(d+2)%3;
                 int start=first+(sign>0?(n-1)*stride[d]:0);
@@ -456,24 +761,58 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
                 }
             }
         }
-        put(key,{(1-spent)*v.smoke,(1-spent)*v.joules});
+        Contents retained{(1-spent)*v.smoke,(1-spent)*v.joules};
+        if(c) direct(int(index),retained);
+        else put(key,retained);
     }
     for(auto &s:deposits) {
         require(s.amount.smoke>=0);
         put(address(s.point),s.amount);
     }
-    std::erase_if(scratch,[](auto &e){return e.second==Contents{};});
-    for(auto &[k,c]:scratch) if(c.joules) {
-        double t=c.joules/(AirField::capacity*volume(pitch(low(k))));
-        require(t>=-200 && t<=2000);
+    timer.mark(work,Work::transfer);
+    bool ordered=false;
+    if(c) {
+        // Unseen keys alone went through receive(). Existing slots are
+        // already in canonical order, including after partial retirement.
+        ordered=scratch.empty();
+        c->hot.clear();
+        c->unbound=!ordered;
+        for(size_t i=0;i<values.size();++i) {
+            auto v=c->output[i];
+            auto &g=*c->owners[i].group;
+            if(v!=values[i].second) g.dirty=true;
+            if(ordered && v.joules) {
+                double capacity=AirField::capacity*(g.data.fine?.125:1);
+                double t=v.joules/capacity;
+                require(t>=-200 && t<=2000);
+                if(!g.hot && std::abs(v.joules)>policy.threshold*capacity) {
+                    c->hot.push_back(g.data.lo);
+                    g.hot=true;
+                }
+            }
+            if(v==Contents{}) {c->unbound=true;continue;}
+            if(scratch.size()>=budget) throw std::length_error("Shared air inventory budget");
+            scratch.emplace_back(values[i].first,v);
+        }
     }
-    std::sort(scratch.begin(),scratch.end(),[](auto &a,auto &b){return a.first<b.first;});
+    if(ordered) ++work.ordered;
+    else {
+        std::erase_if(scratch,[](auto &e){return e.second==Contents{};});
+        std::sort(scratch.begin(),scratch.end(),[](auto &a,auto &b){return a.first<b.first;});
+        for(auto &[k,v]:scratch) if(v.joules) {
+            double capacity=AirField::capacity*volume(pitch(low(k)));
+            double t=v.joules/capacity;
+            require(t>=-200 && t<=2000);
+            if(c && std::abs(v.joules)>policy.threshold*capacity) c->hot.push_back(low(k));
+        }
+    }
     regions.swap(staged);
     values.swap(scratch);
     scratch.clear();
     if(scratch.capacity()>std::max<size_t>(32,4*values.size())) std::vector<Entry>{}.swap(scratch);
     geometry=std::move(panels);
     wind=speed;
+    timer.mark(work,Work::publication);
     return work;
 }
 } // namespace spatial

@@ -5,12 +5,13 @@
 #include <iomanip>
 #include <iostream>
 #include <numeric>
+#include <string_view>
 
 using namespace spatial;
 namespace {
 using Air=SharedAir;
 using Panels=std::shared_ptr<const AirPanels>;
-bool adaptiveRun=false;
+bool adaptiveRun=false,persistentRun=false;
 constexpr double dt=.05,thin=1./32;
 constexpr Box left{{3,0,1},{5,2.5,3}},right{{15,0,1},{17,2.5,3}};
 constexpr Box world{{0,0,0},{20,4,4}};
@@ -45,6 +46,7 @@ struct Phase {
     using Clock=std::chrono::steady_clock;
     std::vector<double> times;
     size_t peak{},calls{},cells{},regions{},records{},builds{},solves{},rows{},hits{},transfers{};
+    Air::Work phases;
     size_t splits{},merges{},held{};
     double errorJ{},errorG{},imbalance{},toFine{},toCoarse{},arrival{},peakG{},peakJ{};
     double maxUp{},endG{},endJ{};
@@ -63,6 +65,11 @@ struct Phase {
         check(errorJ<1e-6 && errorG<1e-10);
         maxUp=std::max(maxUp,air.flux({7.25,1,2.25},1));
         double elapsed=std::chrono::duration<double,std::micro>(Clock::now()-begin).count();
+        for(int i=0;i<Air::Work::phases;++i) phases.us[i]+=w.us[i];
+        phases.summaries+=w.summaries;phases.decisions+=w.decisions;phases.reused+=w.reused;
+        phases.direct+=w.direct;phases.ordered+=w.ordered;
+        phases.created+=w.created;phases.retired+=w.retired;
+        phases.rebinds+=w.rebinds;phases.layouts+=w.layouts;
         splits+=w.splits;merges+=w.merges;held+=w.held;
         peak=std::max(peak,allocation::peak-live);
         calls+=allocation::calls-before;
@@ -92,6 +99,12 @@ struct Phase {
             std::cout<<','<<splits<<','<<merges<<','<<held<<','<<p.fineRecords<<','<<p.peakSmoke
                 <<','<<p.centreX<<','<<p.sigmaX<<','<<p.positiveJ<<','<<p.negativeJ;
         }
+        if(persistentRun) {
+            std::cout<<','<<phases.summaries<<','<<phases.decisions<<','<<phases.reused
+                <<','<<phases.direct<<','<<phases.ordered
+                <<','<<phases.created<<','<<phases.retired<<','<<phases.rebinds<<','<<phases.layouts;
+            for(auto us:phases.us) std::cout<<','<<us/n;
+        }
         std::cout<<'\n';
     }
 };
@@ -100,12 +113,12 @@ void seed(Air &a,Ledger &ledger,Vec p,Air::Contents v) {
     a.advance(dt,0,{},s);
     ledger.deposit(v);
 }
-void journey(double pitch,const char *mode,bool limited=false,bool adaptive=false) {
+void journey(double pitch,const char *mode,bool limited=false,bool adaptive=false,bool persistent=false) {
     constexpr Box a{{62,0,0},{66,4,4}},b{{446,0,0},{450,4,4}};
     size_t base=allocation::live;
     Air f(512,4,{{0,0,0},{512,4,4}},
           adaptive?std::vector<Box>{}:std::vector<Box>{a,b},
-          {pitch,std::max(1.,pitch),.05,.005,false,false,limited,adaptive});
+          {pitch,std::max(1.,pitch),.05,.005,false,false,limited,adaptive,0,persistent,persistentRun});
     Ledger book;
     seed(f,book,{64.25,.75,2.25},{1,0});
     for(bool reverse:{false,true}) {
@@ -180,6 +193,38 @@ void pairRun(const char *mode,Air::Policy p) {
         m.report(f,book,"pair",cycle==2?"cool":cycle?"second":"first",mode,base);
     }
 }
+void localEdit(const char *mode,Air::Policy p) {
+    std::vector<Air::Deposit> sources;
+    for(int x=0;x<32;++x) for(int z=0;z<32;++z)
+        sources.push_back({{.25+16*x,.25,.25+16*z},{1e-4,0}});
+    size_t base=allocation::live;
+    Air f(512,4,{{0,0,0},{512,4,512}},{},p);
+    Ledger book;
+    f.advance(dt,0,{},sources);
+    for(auto &s:sources) book.deposit(s.amount);
+    auto one=std::span(sources).first(1);
+    f.advance(dt,0,{},one);
+    book.deposit(one[0].amount);
+    Phase m(600);
+    for(int i=0;i<600;++i) m.step(f,book,0,{},{{0,0,0},{1,1,1}},one);
+    check(!m.cells && f.records()==1024 && (!p.persistent || m.phases.summaries==600));
+    m.report(f,book,"isolated","edit",mode,base);
+}
+void maintenance() {
+    Air::Policy fine{.5,1},base;
+    base.adaptive=true;
+    fine.timings=base.timings=true;
+    for(auto name:{std::string_view("fine"),std::string_view("rebuild"),std::string_view("persistent")}) {
+        auto p=name=="fine"?fine:base;
+        p.persistent=name=="persistent";
+        localEdit(name.data(),p);
+        pairRun(name.data(),p);
+        heated(name.data(),p);
+        p.limited=true;
+        smoke(name.data(),p);
+        journey(p.pitch,name.data(),true,p.adaptive,p.persistent);
+    }
+}
 void compare() {
     Air::Policy fine{.5,1},coarse,adaptive;
     adaptive.adaptive=true;
@@ -203,14 +248,20 @@ void compare() {
 }
 int main(int argc,char **argv) try {
     adaptiveRun=argc==2 && std::string_view(argv[1])=="--adaptive";
+    persistentRun=argc==2 && std::string_view(argv[1])=="--persistent";
+    adaptiveRun|=persistentRun;
     check(argc==1 || adaptiveRun);
     std::cout<<std::setprecision(10)<<"case,phase,mode,ticks,mean_us,median_us,p95_us,p99_us,max_us,live_B,"
         "peak_extra_B,calls,max_cells,max_regions,max_records,end_records,builds,solves,rows,hits,transfers,"
         "imbalance_m3s,error_J,error_g,stored_J,export_J,stored_g,export_g,to_coarse_g,to_fine_g,"
         "peak_target_g,peak_s,peak_target_J,end_target_g,end_target_J,peak_exterior_up_m3s";
     if(adaptiveRun) {
-        std::cout<<",splits,merges,held,end_fine,peak_g_m3,centre_x_m,sigma_x_m,positive_J,negative_J\n";
-        compare();
+        std::cout<<",splits,merges,held,end_fine,peak_g_m3,centre_x_m,sigma_x_m,positive_J,negative_J";
+        if(persistentRun) std::cout<<",summaries,decisions,reused,direct,ordered,created,retired,rebinds,layouts,support_us,summary_us,"
+            "decision_us,remap_us,projection_us,transfer_us,publication_us";
+        std::cout<<'\n';
+        if(persistentRun) maintenance();
+        else compare();
         return 0;
     }
     std::cout<<'\n';

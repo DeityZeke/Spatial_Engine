@@ -19,8 +19,13 @@ class SharedAir {
         bool limited=false; // slope-limited reconstruction on uniform implicit runs
         bool adaptive=false; // refine metre parents before transport
         unsigned hold=0; // maximum consecutive steps deferring pressure contraction
+        bool persistent=false; // reuse compatible adaptive addressing
+        bool timings=false; // optional diagnostic clocks
     };
     struct Work {
+        enum Phase { support, summary, decision, remap, projection, transfer, publication, phases };
+        std::array<double,phases> us{};
+        size_t summaries{},decisions{},reused{},direct{},ordered{},created{},retired{},rebinds{},layouts{};
         size_t regions{},cells{},operators{},solves{},hits{},rows{},transfers{};
         size_t splits{},merges{},held{};
         double imbalance{};
@@ -65,9 +70,12 @@ class SharedAir {
         unsigned insert(unsigned key);
     };
     ParentIndex refined;
+    static void remap(std::vector<Entry> &,Key,Contents,bool,Work &);
+    struct Maintenance;
+    std::shared_ptr<Maintenance> cache; // private, disposable execution data
     void adapt(const SharedAir &,double,const AirPanels *,std::span<const Deposit>,
                const std::vector<Box> &,Work &);
-    Work transport(double,double,std::shared_ptr<const AirPanels>,std::span<const Deposit>,
+    template<bool persistent> Work transport(double,double,std::shared_ptr<const AirPanels>,std::span<const Deposit>,
                    const std::vector<Box> &,std::span<const unsigned>,Work);
     Contents &receive(Key);
     std::vector<Region> regions;

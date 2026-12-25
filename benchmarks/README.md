@@ -2,6 +2,16 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Persistent atmospheric addressing
+
+Build the Release [shared-air driver](shared_air.cpp) and run `build/shared_air_bench.exe --persistent` three times serially. Prepend a run number and keep all rows. [Results](results/README.md#persistent-atmospheric-addressing) compare local fine, R10f full adaptive rebuilding and R10g persistent adaptive maintenance with the same profiling clocks enabled. Use the [R10f conditions](#adaptive-atmospheric-inventory) for Pair, Plume, Rooms (open, tagged and return) and Journey. Disable pressure shrink delay throughout. Run the no-argument and `--adaptive` protocols separately for regression checks.
+
+**Isolated edits.** In a 512 × 4 × 512 m domain deposit 0.0001 g at each of 32 × 32 positions, 16 m apart, starting at (0.25, 0.25, 0.25) m. Use still air without heat or geometry. Prime one update at the first position, then repeat that deposit there for 600 timed ticks. Require 1,024 records, no movement cells and just 600 persistent summary recomputations. Include the full inventory and target queries as in other cases.
+
+**Accounting.** Report phase totals for parent summary recomputations, request evaluations and reuse, direct writes including retained shares, ordered publications that avoid sorting, parent creation and retirement, packed offset rebinds and combined layout evaluations. Creation and retirement count directory edits during binding. A discarded cache can disappear as a whole. These are work counters. Actual transfers, splits, merges, motion work, physical profiles, target inventories and ledgers should agree between both adaptive executions.
+
+Stage times are mean µs per step for pressure support selection, summary maintenance including initial binding, requests and combined flags, remapping including any resulting rebind, flow preparation and projection, transfer including scratch setup and deposits, then validation and publication. The complete tick includes probes, conservation checks, clocks and surrounding setup and cleanup, so stage means need not sum to its mean. Use the same-build rebuild control for timing comparisons. Measure retained bytes alongside allocation calls and temporary peak growth.
+
 ## Adaptive atmospheric inventory
 
 Build `shared_air_bench` in Release and run `build/shared_air_bench.exe --adaptive` three times serially. Keep the original no-argument protocol available. [Recorded results](results/README.md#adaptive-atmospheric-inventory) use the [R10e fixtures and timing boundaries](#shared-exterior-atmosphere) with these settings.

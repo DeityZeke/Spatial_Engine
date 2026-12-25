@@ -145,13 +145,14 @@ void connected() {
     check(w.regions==1 && w.operators==1);
     near(read(),0,1e-9);
 }
-Air::Policy adaptive() {
+Air::Policy adaptive(bool persistent) {
     Air::Policy p;
     p.adaptive=true;
+    p.persistent=persistent;
     return p;
 }
-void travellingDetail() {
-    auto p=adaptive();
+void travellingDetail(bool persistent) {
+    auto p=adaptive(persistent);
     p.limited=true;
     Air a(512,4,{{0,0,0},{512,4,4}},{},p);
     Vec pos{64.75,.25,1.25};
@@ -168,12 +169,12 @@ void travellingDetail() {
         near(m.centreX,pos.x);
     }
     check(a.pitch({300,0,1})==1);
-    auto bad=adaptive();
+    auto bad=adaptive(persistent);
     bad.pitch=2;
     reject([&]{Air invalid(16,4,hall,{},bad);});
 }
-void condensation() {
-    Air a(16,4,hall,{},adaptive());
+void condensation(bool persistent) {
+    Air a(16,4,hall,{},adaptive(persistent));
     std::vector<Air::Deposit> uniform;
     for(int i=0;i<8;++i)
         uniform.push_back({{3.25+.5*(i&1),.25+.5*((i>>1)&1),1.25+.5*(i>>2)},{.125,.125}});
@@ -196,7 +197,7 @@ void condensation() {
     near(a.inventory({{4,0,1},{5,1,2}}).smoke,16);
     near(a.inventory().smoke,32);
     // Strong, uniform interior data can condense while pressure stays active.
-    Air warm(16,4,hall,{},adaptive());
+    Air warm(16,4,hall,{},adaptive(persistent));
     uniform.clear();
     for(double x=2.25;x<5;x+=.5) for(double y=.25;y<3;y+=.5)
         for(double z=.25;z<3;z+=.5) uniform.push_back({{x,y,z},{0,150}});
@@ -205,8 +206,8 @@ void condensation() {
     check(w.regions==1 && w.merges && warm.pitch({3,1,1})==1);
     near(warm.inventory().joules+w.exported.joules,32400,1e-8);
 }
-void opposite() {
-    Air a(16,4,hall,{},adaptive());
+void opposite(bool persistent) {
+    Air a(16,4,hall,{},adaptive(persistent));
     Air::Deposit s[]={{start,{0,.1}},{{4.25,.25,1.25},{0,-.1}}};
     a.advance(dt,0,{},s);
     // Both signals are below the normal absolute detail floor. They
@@ -220,8 +221,8 @@ void opposite() {
     near(a.at({4.25,.25,1.25}).joules,.1);
     near(a.at({4.75,.25,1.25}).joules,-.1);
 }
-void automaticPanel() {
-    Air a(16,4,hall,{},adaptive());
+void automaticPanel(bool persistent) {
+    Air a(16,4,hall,{},adaptive(persistent));
     auto wall=panel(4);
     Air::Deposit s[]={{start,{1,0}}};
     a.advance(dt,.75,wall,s);
@@ -234,10 +235,10 @@ void automaticPanel() {
     a.advance(dt,.75);
     check(a.at({4.25,.25,1.25}).smoke>0);
 }
-void aperture() {
+void aperture(bool persistent) {
     // A barrier bisecting a metre parent. The only route through it is a
     // single half-metre tile. A coarse deposit would straddle the wall.
-    Air a(16,4,hall,{},adaptive());
+    Air a(16,4,hall,{},adaptive(persistent));
     Scene scene;
     auto slab=[&](double y,double top,double z,double end) {
         gridBox(scene,{{3.5-t,y,z},{3.5+t,top,end}},unsigned(scene.items.size()+1),0);
@@ -256,15 +257,15 @@ void aperture() {
     check(w.operators && a.flux({3.5,.25,1.25},0)>0 && a.at(start).smoke>0);
     near(a.inventory().smoke,1);
 }
-void weakTail() {
-    Air a(16,4,hall,{},adaptive());
+void weakTail(bool persistent) {
+    Air a(16,4,hall,{},adaptive(persistent));
     Air::Deposit s[]={{start,{1e-10,-.001}}};
     a.advance(dt,0,{},s);
     auto w=a.advance(dt,0);
     check(w.merges==1 && a.pitch(start)==1 && a.at(start)==s[0].amount);
 }
-void contraction() {
-    auto p=adaptive();
+void contraction(bool persistent) {
+    auto p=adaptive(persistent);
     p.hold=2;
     Air a(16,4,hall,{},p);
     Vec edge{5.25,.25,1.25};
@@ -280,6 +281,81 @@ void contraction() {
     }
     auto w=a.advance(step,0);
     check(!w.held && w.operators==1 && !a.operatorAt(edge));
+}
+void maintenance() {
+    auto p=adaptive(true);
+    Air a(16,4,hall,{},p);
+    Air::Deposit seed[]={{{1.25,.25,.25},{1,0}},{{14.25,.25,.25},{1,0}}};
+    a.advance(dt,0,{},seed);
+    auto bind=a.advance(dt,0);
+    check(bind.created==2 && bind.summaries==2);
+    auto idle=a.advance(dt,0);
+    check(!idle.summaries && !idle.decisions && idle.reused==2 && !idle.layouts && !idle.rebinds);
+    auto one=std::span(seed).first(1);
+    a.advance(dt,0,{},one);
+    auto edit=a.advance(dt,0,{},one);
+    check(edit.summaries==1 && !edit.rebinds && !edit.layouts && edit.ordered==1);
+    Air::Deposit extra[]={{{4.25,.25,.25},{1,0}}};
+    a.advance(dt,0,{},extra);
+    auto joined=a.advance(dt,0);
+    check(joined.created==1 && !joined.retired && joined.summaries==1 && joined.reused==2);
+    auto snapshot=a;
+    auto saved=snapshot.inventory();
+    a.advance(.5,1);
+    check(snapshot.inventory()==saved && snapshot.at(seed[1].point).smoke==1);
+    check(a.at(seed[1].point).smoke==0);
+    auto still=snapshot.advance(dt,0);
+    check(!still.summaries && !still.layouts && snapshot.inventory()==saved);
+    double out=0;
+    size_t retired=0;
+    for(int i=0;i<34;++i) {
+        auto w=a.advance(.5,1);
+        out+=w.exported.smoke;
+        retired+=w.retired;
+    }
+    check(a.records()==0 && out==saved.smoke && retired>=3);
+    p.adaptive=false;
+    reject([&]{Air invalid(16,4,hall,{},p);});
+}
+void equivalent(bool limited) {
+    auto p=adaptive(false);
+    p.limited=limited;
+    p.hold=5;
+    std::vector<Box> pinned={{{7,1,0},{8,3,2}}};
+    Air full(16,4,hall,pinned,p);
+    p.persistent=true;
+    Air cached(16,4,hall,pinned,p);
+    auto wall=panel(8.5);
+    auto compare=[&] {
+        check(cached.inventory()==full.inventory() && cached.records()==full.records());
+        for(double x=.25;x<16;x+=.5) for(double y=.25;y<4;y+=.5)
+            for(double z=.25;z<4;z+=.5) {
+                Vec pos{x,y,z};
+                check(cached.pitch(pos)==full.pitch(pos) && cached.at(pos)==full.at(pos));
+            }
+    };
+    for(int i=0;i<220;++i) {
+        double speed=i<20?0:i<95?.75:i<180?-.5:1;
+        auto panels=i>=46 && i<101?wall:nullptr;
+        Air::Deposit s[]={
+            {{2.25,.25,.75},{.00035,58}},
+            {{12.25,1.25,2.25},{0,-8}},
+            {{8.75,.25,.75},{1e-10,0}}
+        };
+        auto sources=std::span(s).first(i<12 || i==150?3:i%13==2?1:0);
+        if(i==83 || i==159) {
+            Air::Deposit bad[]={{{6.75,.25,.25},{1,1e9}}};
+            reject([&]{cached.advance(dt,-speed,panels?nullptr:wall,bad);});
+            compare();
+        }
+        auto a=full.advance(dt,speed,panels,sources);
+        auto b=cached.advance(dt,speed,panels,sources);
+        check(a.splits==b.splits && a.merges==b.merges && a.held==b.held);
+        check(a.cells==b.cells && a.solves==b.solves && a.operators==b.operators);
+        check(a.transfers==b.transfers && a.exported==b.exported &&
+              a.toFine==b.toFine && a.toCoarse==b.toCoarse);
+        compare();
+    }
 }
 void exterior() {
     Air a(16,4,hall,{{{2,0,0},{4,2,2}}},{});
@@ -299,5 +375,9 @@ void exterior() {
 }
 int main() try {
     interfaces();limited();partition();sealed();thermal();exterior();connected();
-    travellingDetail();condensation();opposite();automaticPanel();aperture();weakTail();contraction();
+    for(bool reuse:{false,true}) {
+        travellingDetail(reuse);condensation(reuse);opposite(reuse);automaticPanel(reuse);
+        aperture(reuse);weakTail(reuse);contraction(reuse);
+    }
+    maintenance();equivalent(false);equivalent(true);
 } catch(const std::exception &e) {std::cerr<<e.what()<<'\n';return 1;}

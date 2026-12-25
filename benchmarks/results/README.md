@@ -1,5 +1,39 @@
 # Experimental results
 
+## Persistent atmospheric addressing
+
+2026-12-25 · R10g following 8304f98. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10g-persistent.csv) · [Protocol](../README.md#persistent-atmospheric-addressing) · [Implementation](../../src/README.md#persistent-atmospheric-addressing) · [Tests](../../tests/README.md#persistent-atmospheric-addressing). Median of each statistic across three serial runs. The 33 rows repeated outside timing. All recorded physical and pressure results agreed between the two adaptive paths. The original R10e and R10f protocols separately reproduced their 33 and 36 rows outside timing.
+
+**Complete step cost in µs.** Compare the same profiled executable throughout. The fine control uses the earlier fixed execution path. The persistent candidate combines adaptive maintenance, direct addressing, cached activation and ordered publication. This comparison cannot attribute the gain to adaptivity alone.
+
+| Workload | Fine mean | Rebuild mean | Persistent mean | Persistent p99 |
+| --- | ---: | ---: | ---: | ---: |
+| One edit among 1,024 | 24.4 | 76.7 | 17.6 | 20.9 |
+| Pair cycle 1 | 238.5 | 270.4 | 107.2 | 515.1 |
+| Pair cycle 2 | 280.3 | 326.9 | 132.5 | 638.2 |
+| Pair cooldown | 230.8 | 285.9 | 99.7 | 112.1 |
+| Plume cycle 1 | 434.4 | 588.2 | 281.8 | 1,213.3 |
+| Plume cycle 2 | 526.0 | 718.1 | 342.1 | 1,266.4 |
+| Tagged room return | 125.3 | 147.9 | 58.5 | 83.0 |
+| Journey out | 52.0 | 76.0 | 14.1 | 40.2 |
+| Journey back | 90.3 | 106.9 | 19.4 | 47.3 |
+
+**What changed during 2,400 cooldown ticks.** Both adaptive modes executed 8,680,856 transfers, ten solves, zero operator builds and zero splits or merges. They ended at 5,038.709981 J in 1,228 records. All 192 parents changed every tick, so even the persistent path computed 460,800 summaries. It reused 206,400 requests, evaluated combined refinement flags three times, never rebound packed offsets and avoided sorting every publication. Allocation calls fell from 97,292 to 42,092. Tracked live memory rose from 514,224 B to 721,304 B. Peak extra allocation over a tick's starting footprint fell from 204,640 B to 160,832 B.
+
+| Cooldown stage (mean µs) | Rebuild | Persistent |
+| --- | ---: | ---: |
+| Pressure support selection | 16.71 | 0.83 |
+| Parent summaries | 11.95 | 2.24 |
+| Refinement requests | 8.24 | 1.76 |
+| Remapping | 2.94 | 0.03 |
+| Projection and preparation | 50.00 | 38.21 |
+| Transfer | 168.28 | 49.60 |
+| Publication | 24.80 | 4.41 |
+
+**Locality and memory.** Under repeated isolated edits, summary computations fell from 614,400 to 600 with zero measured persistent heap calls after setup. End live bytes increased from 98,304 to 369,372. The moving pulse still needed 1,200 packed rebinds outward and 800 back. Return live bytes were 240,108 versus 53,120 rebuilt. The persistent directory, links, offsets and extra buffers are expensive for sparsely occupied parents. The numerical pulse still widened to σ = 3.098 m, with 45.24% of its initial mass recovered in the target. Tagged return stayed at 141.7 mg after 18.9 s.
+
+**Decision.** Continue with persistent execution as an optional headless candidate. The separated pair met the 200 µs goal on phase means for prescribed heat and smoke. Heating p99 and the cooldown maximum (652.2 µs) exceeded it. The wind-driven plume remained above budget on average. Projection alone averaged 209.2 µs in its second cycle. Measure equivalent direct routing on fixed storage, compact parent metadata, and pressure spikes separately. Full combustion and material feedback remain unmeasured here.
+
 ## Adaptive atmospheric inventory
 
 2026-12-25 · R10f following 0f723c5. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Three raw runs](2026-12-25-r10f-inventory.csv) · [Protocol](../README.md#adaptive-atmospheric-inventory) · [Implementation](../../src/README.md#adaptive-atmospheric-inventory) · [Checks](../../tests/README.md#adaptive-atmospheric-inventory). Each statistic is the median over three serial runs. All 36 rows per run repeated at recorded precision outside timing. Largest ledger errors were below 7.3 × 10⁻¹⁰ J and 6.9 × 10⁻¹⁵ g.
