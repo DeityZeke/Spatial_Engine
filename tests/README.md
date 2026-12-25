@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Atmospheric history and local graphs
+
+The default [condensed tests](condensed.cpp) exercise both scalar and gas owners. A local addition precedes a distant source in traversal order. Hold the old snapshot and check actual patch and interface identity at the distant boundary. Check a different allocation at the addition, compare against fresh reconstruction across movement and shutdown, and verify the held bytes. Include clipped domains smaller than a patch.
+
+The diagnostic fixtures isolate temperature, oxygen and smoke and combine heat with smoke. With two independently sufficient channels neither should be necessary. A tiny positive burner power below the change in the ambient temperature reading permits tracer isolation. Check source priority, deeper sibling holds even at ambient, release hysteresis, empty fields and observation without mutation. The [long runs](../benchmarks/results/README.md#atmospheric-history-and-local-graphs) additionally check conservation every tick and compare minute checkpoints. Restart parity tests implementation consistency. They cannot establish long-term physical accuracy.
+
 ## Variation driven condensation
 
 Run `ctest --test-dir build -R condensed --output-on-failure`. The [R8h test](condensed.cpp) checks a 100 m insulated cube at 30 °C. Its 125,000 initial 2 m heat records merge into one with exactly 21.6 GJ above ambient. Inject heat locally and compare the far corner with a held snapshot. A separate uniform air cube condenses eight 32 m records into one. An empty field needs no mesh. A single heat pulse creates one record and then six. Check the five unobstructed faces against the analytical two-step result. Preserve a 10⁻²¹ J pulse through 80 steps, and exercise conservation and exact restart with unequal supports, clipped boundaries, opposite corners and source movement. Reject invalid positions, corrupt and incompatible checkpoints and over-budget construction.

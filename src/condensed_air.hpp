@@ -15,14 +15,33 @@ template<bool coupled> class AdaptiveTransport {
     bool sealed;
     uint64_t ticks{};
     Gas generated{},exported{},stored{};
-    void advance();
+    struct Meter;
+    void advance(bool reuse,Meter &);
     void publish(std::span<const Value>);
     void validate(Vec) const;
   public:
     explicit AdaptiveTransport(int width,int height,bool insulated=false);
     std::vector<Burner> fires;
     void fill(double degrees,int initialMetres);
-    void step();
+    // Disable reuse to reconstruct the graph on each partition change.
+    // Optional phase timings in milliseconds, excluded from snapshots.
+    struct Profile {double scratch{},adapt{},graph{},remap{},solve{},publish{};};
+    void step(bool reuse=true,Profile *profile=nullptr);
+    struct Build {size_t patches{},retained{},faces{},retainedFaces{};};
+    Build maintenance() const {return lastBuild;}
+    // Opaque allocation identities, comparable only while snapshots are held.
+    const void *topologyAt(Vec) const;
+    const void *interfaceBetween(Vec,Vec) const;
+    // Snapshot-only explanation of the next partition decision.
+    enum Channel:unsigned {temperature=1,oxygen=2,smoke=4,density=8};
+    struct Retention {
+        Vec lo,span;
+        unsigned path;
+        int level;
+        bool blocked,source,hysteresis,front,oneLevel,structural;
+        unsigned sufficient,necessary;
+    };
+    std::vector<Retention> retention() const;
     FieldReading at(Vec) const;
     Gas inventory() const {return stored;}
     Gas exports() const {return exported;}
@@ -35,6 +54,8 @@ template<bool coupled> class AdaptiveTransport {
     Stats stats() const;
     save::Bytes save() const;
     static AdaptiveTransport load(records::View);
+  private:
+    Build lastBuild{};
 };
 using CondensedAir=AdaptiveTransport<true>;
 using CondensedHeat=AdaptiveTransport<false>;

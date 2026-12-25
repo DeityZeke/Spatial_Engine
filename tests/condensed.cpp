@@ -164,7 +164,79 @@ template<class F> static void reject(F f) {
     try {f();} catch(const std::invalid_argument &) {return;}
     check(false);
 }
+static void explain() {
+    using Field=CondensedAir;
+    Field empty(4,3,true);
+    check(empty.retention().empty() && !empty.topologyAt({}));
+    for(unsigned channels:{1u,2u,4u,5u}) {
+        auto a=empty;
+        auto b=fire({.25,.25,.25});
+        if(!(channels&1)) b.model.watts=1e-20;
+        if(!(channels&2)) b.model.oxygenRate=0;
+        else b.model.oxygenRate=.01;
+        if(!(channels&4)) b.model.smokeRate=0;
+        a.fires={b};
+        a.step();
+        auto guarded=a.retention();
+        check(guarded.front().source && !guarded.front().necessary);
+        a.fires.clear();
+        auto original=a.save();
+        auto rows=a.retention();
+        check(rows.size()==a.stats().cells && original==a.save());
+        auto &r=rows.front();
+        check(!r.source && r.blocked && !r.level && r.sufficient==channels);
+        check(r.necessary==(channels==5?0:channels));
+        // A root smaller than an 8 m patch must also see split changes.
+        auto control=a;
+        for(int i=0;i<31;++i) {
+            a.step();control.step(false);
+            check(a.save()==control.save());
+        }
+    }
+    CondensedHeat weak(4,3,true);
+    auto b=fire({.25,.25,.25});
+    b.model.watts=1500;
+    weak.fires={b};weak.step();weak.fires.clear();
+    auto r=weak.retention().front();
+    check(r.blocked && r.hysteresis && r.necessary==1);
+}
+template<class Field> static void localGraph() {
+    Field a(96,6);
+    Vec far{80.25,.25,80.25},adjacent{79.75,.25,80.25},near{8.25,.25,8.25};
+    a.fires={fire(far)};
+    a.step();
+    auto snapshot=a;
+    auto held=a.save();
+    auto noSource=snapshot;
+    noSource.fires.clear();
+    auto census=noSource.retention();
+    check(std::any_of(census.begin(),census.end(),[](auto &r){return r.structural;}));
+    for(auto &r:census) if(r.structural) check(r.blocked && !r.sufficient && !r.necessary);
+    auto edge=a.interfaceBetween(far,adjacent);
+    check(edge && !a.interfaceBetween(far,near));
+    a.fires.push_back(fire(near));
+    auto fresh=a;
+    typename Field::Profile profile;
+    a.step(true,&profile);
+    fresh.step(false);
+    auto m=a.maintenance();
+    check(m.retained && m.retained<m.patches && m.retainedFaces && m.retainedFaces<m.faces);
+    check(!fresh.maintenance().retained && !fresh.maintenance().retainedFaces);
+    check(a.topologyAt(far)==snapshot.topologyAt(far) && a.interfaceBetween(far,adjacent)==edge);
+    check(a.topologyAt(near)!=snapshot.topologyAt(near) && fresh.topologyAt(far)!=a.topologyAt(far));
+    check(a.save()==fresh.save() && snapshot.save()==held);
+    for(int i=0;i<81;++i) {
+        if(i==24) a.fires.back().position=fresh.fires.back().position={94.75,5.75,2.25};
+        if(i==46) {a.fires.clear();fresh.fires.clear();}
+        a.step();fresh.step(false);balanced(a);
+        if(i%10==0) check(a.save()==fresh.save());
+    }
+    check(snapshot.save()==held);
+}
 static void checks() {
+    explain();
+    localGraph<CondensedHeat>();
+    localGraph<CondensedAir>();
     CondensedHeat warm(100,100,true);
     warm.fill(30,2);
     check(warm.stats().records==125000);

@@ -1,5 +1,46 @@
 # Experimental results
 
+## Atmospheric history and local graphs
+
+2026-12-24 · R8i following 0a9130d. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Protocol and commands](../README.md#atmospheric-history-and-local-graphs) · [Solver](../../src/README.md#atmospheric-history-and-local-graphs) · [Tests](../../tests/README.md#atmospheric-history-and-local-graphs). All results are headless and local.
+
+### How long does activity leave detail behind?
+
+The two long controls used [the new driver](../history.cpp) compiled against the unchanged 0a9130d solver before the graph work. [Stationary hour](2026-12-24-r8i-still.csv) and [20 moves](2026-12-24-r8i-move.csv) cover 72,000 and 75,600 steps respectively. Each row covers one minute. Moving site 20 is the return to site 0. The controls overlapped on the workstation, including some builds and verification. Times are indicative. Bytes describe tracked state for the original packed graph and exclude temporary work, held copies and allocator overhead. See the separate R8i measurements below.
+
+| Run and minute | Cells | 0.5 m | 1 m | Coarser | MB | Mean ms |
+|---|---:|---:|---:|---:|---:|---:|
+| Still 1 | 14,240 | 5,024 | 6,572 | 2,644 | 4.28 | 1.18 |
+| Still 60 | 18,266 | 6,096 | 8,998 | 3,172 | 5.44 | 2.18 |
+| Move 3 | 16,662 | 5,952 | 7,768 | 2,942 | 4.97 | 1.41 |
+| Move 18 | 63,684 | 21,760 | 35,680 | 6,244 | 18.56 | 8.33 |
+| Move 39 | 87,170 | 21,760 | 52,224 | 13,186 | 25.80 | 10.09 |
+| Move 60 | 89,664 | 21,760 | 52,224 | 15,680 | 26.72 | 10.67 |
+| Return 61 | 99,548 | 24,752 | 57,162 | 17,634 | 29.65 | 11.93 |
+| Return 63 | 94,432 | 21,728 | 55,156 | 17,548 | 28.19 | 10.81 |
+
+Stationary samples held at 18,266 from minute 26 onward. The moving field added 2,494 cells from minutes 39 to 60 at matched three-minute stops, all in coarser levels. Growth slowed. A long jump back to the start still raised the count as the last plume dispersed. The run gives no indefinite bound. Eight moving steps exceeded 50 ms, worst 59.53 ms. No stationary step exceeded 50 ms.
+
+The stationary pair produced 151.2 MJ, retained 2.048 MJ and exported 149.152 MJ. The moving pair produced 158.718 MJ, retained 2.725 MJ and exported 155.993 MJ. Peak absolute residuals across both controls were below 1.64 × 10⁻⁶ J, 1.94 × 10⁻¹² air, 1.52 × 10⁻¹¹ oxygen anomaly and 1.22 × 10⁻⁹ smoke in solver units.
+
+### Which properties held the old sites?
+
+[Merge census](2026-12-24-r8i-report.csv) counts **leaves**, grouped by prospective parent decision. Counts overlap. Source takes priority, then structural holds, then individual channels. Alone means sufficient in isolation. Needed means the parent can merge when that channel is omitted. Joint covers combinations with no single sufficient channel. Hysteresis, front and one-level count holds released by disabling just that rule. No sampled parent was freed by removing only the front guard or only the one-level cap. That does not rule out delays between samples or over multiple passes.
+
+- At minute 60, 89,648 of 89,664 leaves were held. The pair was off for a tick. 2,968 remained blocked even with all readings reset to ambient for the decision. Smoke alone sufficed for 83,488 and was necessary for 51,368. Density was necessary for 3,096. Temperature and oxygen were individually necessary for zero, although temperature alone sufficed for 30,760 and oxygen for 2,208. Removing release hysteresis freed 40,528. These counterfactuals leave the physical state untouched.
+- The first paired footprint held 8,280 cells at minute 3, briefly rose to 8,392 at minute 6, lost all half-metre cells by minute 18 and had just 384 coarser cells at minute 39. By minute 60, smoke held all 36 remaining cells. Hysteresis alone accounted for 32 of those holds. At minute 63 it had 8,280 again. Footprint counts use centres and do not measure exact clipped volume.
+- [Old, fresh and combined branches](2026-12-24-r8i-overlap.csv) compare the first 16 m shift and the return. After five seconds at the first new stop, the combined probe read 100.1541 °C against 100.1407 °C on fresh ambient. The return retained a much smaller temperature difference and measurable smoke. Each branch balanced. These differences include the effects of grid selection and transfer. They do not establish physical accuracy.
+
+### What did local graph maintenance save?
+
+[Local addition](2026-12-24-r8i-probe.csv) after minute 59 retained 1,357 of 1,375 patches and 286,336 of 289,780 faces. The median whole edit step over 11 pairs fell from 35.12 to 15.22 ms with identical end bytes. The held remote patch and the interface to its neighbour kept their actual allocations.
+
+[Minute replays](2026-12-24-r8i-replay.csv) from original CHA1 snapshots matched the next saved bytes in all seven sampled windows, including shutdown, relocation and return. During minute 59 the new solver retained 32,842,124 of 33,880,050 faces summed across 116 replacements. Current tracked storage at that checkpoint was 29.50 MB against 27.79 MB in the packed control. Indices, routing, cache capacity and patch overhead carry a space cost. Neither long control is a continuous timing of the new implementation.
+
+[Paired phase profiles](2026-12-24-r8i-profile.csv) run 100 ticks with full patch reconstruction on change, then the same 100 with reuse. All 25 pairs ended byte-identically. Over the first five seconds after each of the 20 moves the median reduction in mean step time was 16.2% (range 14.7–19.7%). These are single paired samples with fixed execution order. Both paths use the new graph layout.
+
+After minute 59 of movement, graph construction plus transfer to the replacement partition fell from 2.034 to 0.255 ms averaged over all 100 steps. Complete time fell from 11.46 to 9.71 ms, of which 6.50 ms went to the solve, 1.73 to scratch and staging, 0.94 to publication and 0.29 to adaptation. The stationary window after minute 59 had no graph changes and still averaged 2.06 ms with reuse. The 0.2 ms aspiration remains open. Test independent smoke support and reduce staging before assuming more graph work will close that gap.
+
 ## Variation driven condensation
 
 2026-12-24 · R8h following 8d33879. Ryzen 7 7800X3D, Windows, LLVM MinGW release. [Commands](../README.md#variation-driven-condensation) · [Implementation](../../src/README.md#variation-driven-condensation) · [Checks](../../tests/README.md#variation-driven-condensation). These are independent headless experiments. The games and regional solvers retain their existing behaviour.
