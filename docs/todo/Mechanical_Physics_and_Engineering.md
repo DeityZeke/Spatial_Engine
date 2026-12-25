@@ -1,0 +1,225 @@
+# Mechanical Physics and Engineering
+
+**Spatial Engine • Deferred design and experiment brief**  
+Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
+
+## 1. Purpose and scope
+
+Capture the mechanical engineering and physics ideas discussed in the project so they can be revisited without diverting the current work. R7 was in progress when this brief was requested. Mechanical physics is a future candidate, not the automatically assigned next milestone. Finish or strengthen the existing renderer, regional information and environmental foundations wherever their evidence is insufficient before deciding whether to begin this work.
+
+**Design intent:** Author the material. Shape the object. Apply the force. Derive the behaviour. Machinery should function because of the physical relationships between its components, not because a component has been labelled as a gear, pulley, spring, clock or other functional block.
+
+### Principles to preserve
+
+- Ordinary developer-built and player-built objects obey the same rules. Discovery and experimentation are more important than predefined crafting categories or advertised capabilities.
+- Use the existing spatial engine as a source of geometry and material evidence. Do not duplicate world authority inside a separate physics system. A specialized physics adapter may maintain derived acceleration data and solver state.
+- Physical dimensions and geometry determine actual behaviour; the size of a storage region, render LOD or voxel representation must not determine stiffness, mass or mechanical state.
+- Select the smallest sufficient amount of mechanical information. Condense equivalent state, refine where necessary and retain authoritative state through changes of representation.
+- Prefer ordinary physical contact and connections over semantic mechanisms. Recognized stable relationships may accelerate simulation but must remain physically interruptible.
+- Keep realistic consequences even when the cause is fantastical, such as magic gloves that increase a player's applied force.
+
+### Initial scope and non-goals
+
+The proposed lab begins with rigid motion, contact, constraints and mechanical power; then explores compliance, deformation, fracture and mechanically driven automation. It does not require electricity, logic wires, sorters, item transport or a gameplay inventory system. Material accounting remains necessary for fracture and ownership changes even before inventory gameplay exists.
+
+No commitment is made to an octree, a fixed world chunk size, one voxel pitch, a per-voxel solver, a particular numerical method or a third-party physics library. A custom cuboid-oriented physics engine is a hypothesis to evaluate, not a predetermined replacement for all existing physics technology.
+
+**Status:** Park this brief in research documentation. The experiments below are proposed acceptance evidence, not claims of implemented or verified functionality.
+
+## 2. Spatial contact and occupancy
+
+The inspiration is a short video showing bendable worms made from spheres linked like beads on a string. Gravity and a geometry collision-position mask made them drape; a small spatial grid limited overlapping particles and allowed them to pile rather than pass through each other. The exact video and algorithm have not been identified. Adapt the principle, not an assumed implementation: use volumes of material and their connections as the mechanically relevant units.
+
+### Candidate interaction pipeline
+
+1. Predict intended motion from forces, velocities, torques and constraints over a bounded step.
+2. Discover possible contacts from swept spatial support, starting with coarse enclosing regions and refining only overlapping candidates.
+3. Test occupancy, actual shaped geometry and contact boundaries. Determine which material/body owns each surface, contact normal, separation and contact location.
+4. Resolve compatible contact, mounting and connectivity constraints together. Apply equal-and-opposite impulses or forces, friction and reaction torques as appropriate.
+5. Advance motion, elastic state and any plastic or fracture state. Publish coherent geometry, pose and ownership changes to affected systems.
+6. Simplify or cache proven stable relationships where sufficient; invalidate them when contacts, forces, material, geometry, motion or availability change.
+
+### Cheap where possible, precise where necessary
+
+For aligned binary occupancy masks, a word-wise AND can reject overlap across many positions in one operation; a 64-bit word checks 64 aligned occupancy bits. Hierarchical empty space and uniform cuboid descriptions can avoid checking individual cells. A sparse local grid, region hierarchy or bounding-volume index may discover nearby candidates without an all-pairs search.
+
+A cell being occupied is not by itself proof of actual intersection between partial shapes. Objects in different cells may intersect across boundaries, and a destination-only test can miss a fast-moving or rotating object. Use compatible local frames, conservative swept bounds and appropriate continuous collision or substep checks. Test actual shaped surfaces when occupancy is insufficient. Treat unavailable information as unknown, not empty; resolve required detail before committing an interaction.
+
+### Keep the hierarchy flexible
+
+Volumes within volumes provide both information condensation and coarse-first discovery. They need not subdivide into eight equal cubes. A uniform block, a thin anisotropic sheet, a sparse group of disconnected bodies and an analytical shape may all have different underlying descriptions. The acceleration hierarchy may differ from the information hierarchy. Large objects that cross chunk boundaries retain one authoritative identity; regional references do not multiply mass or forces.
+
+## 3. Rigid bodies, forces and mechanical state
+
+A connected solid may be represented as one rigid body when the approximation is sufficient, even if it contains millions of microvoxels. Store or derive its mass, centre of mass and inertia tensor from geometry and material density. Integrate motion without repeatedly summing its whole volume. Recompute affected mass properties when material or geometry changes.
+
+| Mechanical state or evidence | Use |
+| --- | --- |
+| Local frame and pose | Position, orientation, nested movement and contact geometry |
+| Mass, centre of mass, inertia | Translational and rotational response |
+| Linear/angular velocity and phase | Momentum, RPM and tooth alignment |
+| Applied force and torque | Player input, gravity, drive and reaction loads |
+| Constraints and contacts | Supports, shafts, bearings, links, limits and obstruction |
+| Friction, drag and damping | Static/kinetic friction, slip and dissipative losses |
+| Stress, strain and stored energy | Compliance, permanent deformation and failure when needed |
+
+Mass determines acceleration under a net force; it is not a minimum force threshold for movement. Static friction, support constraints and other opposing loads determine whether an object remains at rest. Contact forces act through lever arms and may produce both linear and angular acceleration. A gear must be driven against the inertia, drag and reflected loads of connected parts, not merely against their individual mass.
+
+The solver must handle simultaneous contacts rather than granting a contested cell to whichever body is processed first. Test resting piles, stable stacks, joints, opposing forces, self-contact and cyclic assemblies. Use a shared contact manifold or other appropriate compact description; no need to make a constraint for every touching voxel if the result can be represented sufficiently by fewer contacts.
+
+### Candidate adaptive mechanical channel
+
+A rigid pose can cover an entire assembly; flexible regions can use rods, beams, shells or connected volumetric regions; highly stressed areas can receive finer mechanical detail. The choice should follow geometry, material laws, loading and an explicit error criterion, not a gameplay label. Preserve momentum, mass, angular state, elastic energy, plastic strain and fracture history as appropriate when transitioning. If a rigid approximation cannot bound a future failure or deformation, refine before that event is committed. A local contact may generate a stress response throughout connected material; do not assume every consequence stays local.
+
+Possible implementation approaches include contact impulse solvers, compliant position-based constraints (e.g. XPBD-style methods), beam/shell approximations and local stress models. Compare numerical stability, accuracy and cost. No particular solver has yet been selected.
+
+## 4. Material, geometry and deformation
+
+A material describes its potential to give, recover, yield or break. Geometry determines the actual mechanical stiffness and degrees of deformation under load. Do not author a universal `CanBend` switch or assume every thin object behaves like cloth.
+
+| Material property | Intended role |
+| --- | --- |
+| Density | Mass, inertia and gravity load |
+| Elastic and shear moduli | Resistance to elastic bending, stretching and twisting |
+| Yield and failure strengths | Onset of permanent deformation and loss of load-bearing capacity |
+| Toughness / fracture energy | Resistance to crack growth and separation |
+| Damping and friction | Dissipation, internal loss and contact resistance |
+| Directional and temperature-dependent laws | Fibre orientation, grain, woven response and material changes |
+
+A simple rectangular beam of fixed width and length has elastic bending stiffness E I, with I = b t³ / 12. Thus, for the same material and comparable conditions, a 16 mm section is 4,096 times as stiff in bending as a 1 mm section. This is a reference scaling law for small elastic deflections, not a universal rule for every shape or load. Self-weight, large deflection, buckling, anisotropy and boundary conditions also affect response.
+
+| Physical thickness | Relative bending stiffness (same material and width) |
+| --- | --- |
+| 1 mm | 1× |
+| 2 mm | 8× |
+| 4 mm | 64× |
+| 8 mm | 512× |
+| 16 mm | 4,096× |
+
+Thin sheet metal can bend elastically, take a permanent set or tear; a thick piece of the same metal may be effectively rigid under its own weight. Cloth is often stiff in tension yet flexible in bending. Its fibres/connections keep it together as it drapes; a pile of sand lacks those persistent tensile links. Paper may crease permanently, and a metal strip can become a leaf spring simply by altering its shape or thickness.
+
+### Connectivity and refinement
+
+Explicit bonded material connectivity is distinct from geometric touching. Chains may consist of rigid, separate interlocking links; ropes and cloth require suitable tensile, bending and possibly torsional relationships. Permit linked regions to move relative to an obstructed region within their physical constraints. Do not create or remove bonds merely because regions change storage level or touch. If stress exceeds the applicable failure criterion, separate the correct material, preserve its mass and account for released or dissipated energy. A fracture should change topology, not just appearance.
+
+Mechanical detail is independent of occupancy, thermal and render detail. Condensing an unchanged 16 mm physical sheet into a larger storage region must not make it stiffer. Conversely, actually thinning that sheet must change its response.
+
+## 5. Mechanical engineering and movable couplings
+
+### Shaft mounting and placement
+
+Represent a shaft as an ordinary physical object with a local axis and appropriate support geometry. A placement tool may snap a component along that axis in increments of the selected voxel pitch. At 7.8125 mm there are 128 intervals per metre; finer authoring may use the approximately 0.9765625 mm target grid. The shaft's finite length, hub dimensions and support clearances determine valid positions from end to end. The chosen pitch is an editor policy, not a universal restriction on movement.
+
+Runtime sliding should be continuous where the mounting permits it. Derive restrictions from compatible geometry and physical connections: a locked hub or key may prevent relative rotation; a sliding keyed or splined coupling may transmit torque while allowing axial travel; a bearing may permit free relative rotation; a stop, collar, clamp or clutch may constrain or release movement. These are possible arrangements, not required hardcoded item types. An actuator can raise, lower or slide a gear into engagement. Tooth phase, axial overlap, clearance, shaft spacing and motion must permit engagement; a clash can produce impact, stall or damage.
+
+### Transmission without a gear tag
+
+Two toothed objects with constrained rotational axes can transfer torque through their contacting surfaces. A rotating tooth pushes another body at an offset from its axis. The body rotates if its constraints and loads allow it. The same principles support rack-and-pinion motion, cams, friction wheels and levers. Once a valid relationship is established, a derived analytical constraint may replace repeated tooth contacts, provided invalidation, phase, slip and interference remain correct.
+
+| Mechanism | Behaviour to derive |
+| --- | --- |
+| Gears and shafts | Speed ratio, torque, phase, backlash, drag, back-driving |
+| Pulleys and ropes | Tension, travel, wrap contact and mechanical advantage |
+| Belts and friction wheels | Grip, relative speed, slip, load and loss |
+| Springs, weights and flywheels | Stored elastic, gravitational and rotational energy |
+| Cams, levers, latches and ratchets | Motion conversion, stops, one-way movement and state |
+| Sliding couplings and clutches | Engagement, disengagement and competing constraints |
+
+For an ideal external gear pair with 20 driving and 60 driven teeth, 120 RPM and 10 N·m input imply 40 RPM in the opposite direction and 30 N·m output under steady lossless transfer. Actual torque depends on load and acceleration; real losses reduce transferred power. Use such relations as validation controls, not predefined gear behaviour. Rotational power is torque times angular speed (P = τω).
+
+A later purely mechanical controller could use a float, lever, counterweight and sliding coupling to stop a pump as a reservoir fills and re-engage as it falls, if the contact geometry allows it. No electricity, sorters or scripted logic ports are needed. Water wheels and mechanically driven pumps are later bridges to the hydraulic experiments.
+
+## 6. Mechanical Physics Lab — fixture catalogue
+
+Build a small repeatable headless and playable sandbox before integrating elaborate machinery. Fixture names describe the tests; they must not become semantic prerequisites for the physics to work. Use ordinary material, geometry, mounting and forces wherever practical.
+
+| ID / fixture | Expected evidence |
+| --- | --- |
+| M01 · Solid cubes and blocks | Empty motion, push, stack, slide, opposing loads; stable resting contact and momentum transfer. |
+| M02 · Rods and beams | Leverage, bending, torsion, buckling, elastic recovery and fracture under increasing loads. |
+| M03 · Chains | Separate interlocking links; kinks contact neighbouring links, sway, rotate and bend without phasing; cut a link and separate naturally. |
+| M04 · String and rope | Slack and tension, drape, self-contact, wrap over obstacles, friction, stretch and load-bearing; later knots. |
+| M05 · Paper | Thin sheet folds, crumples, creases and tears; permanent crease versus elastic return. |
+| M06 · Cloth | Drape and pile over geometry and other cloth; self-contact, directional stretch, connected flow and tearing. |
+| M07 · Sheet / thick metal | Same material at 1, 2, 4, 8 and 16 mm nominal physical thickness; derive stiffness, yielding and failure from geometry and load. |
+| M08 · Springs and weights | Elastic storage, oscillation, damping, counterweight and energy return without spontaneous energy gain. |
+| M09 · Shafts and toothed bodies | Axis-constrained rotation, ordinary tooth contact, speed/torque ratio, phase, reverse drive, sliding gear and load response. |
+| M10 · Pulleys and belts | Tension, grip, slip, multiple pulleys, mechanical advantage and obstruction. |
+| M11 · Interruption and failure | Foreign rod jams a running train; load travels upstream; remove it and resume if undamaged and still powered. Overload causes plausible slip, bend or fracture. |
+| M12 · Granular material | Independent grains or sufficient aggregates settle, pile and flow without artificial permanent bonds. |
+
+### Combined challenges (after isolated controls)
+
+Drop many chains into a container (e.g. 1, 10, 100); drape cloth across moving geometry; pull a rope through several pulleys; suspend increasing weights from a metal sheet; crush a hollow object; tear cloth under tension; obstruct a transmission while driving another load. Test contact at mixed resolutions and boundaries, and verify that material and energy do not vanish during cutting, tearing or representation changes.
+
+## 7. Emergent play: the working clock tower
+
+The clock tower is a proposed in-world demonstration, not a special simulation system. Most players should simply encounter a believable clock, see the movement and hear its ticking, explore it and move on. Do not advertise its underlying functionality through a quest, tutorial or achievement. Let players discover it through ordinary interactions.
+
+### Build it from ordinary components
+
+A descending weight drives a winding drum and gear train. An escapement and pendulum regulate advancement. Shafts and bearings transmit movement to the hands and, eventually, a cam or lever drives a bell hammer. Parts should use the same physical representation and placement rules available to players. The clock's displayed time derives from the actual motion of the mechanism, not a direct read of world time. Winding restores gravitational potential energy; friction and impacts dissipate it. Avoid an inexhaustible hidden drive.
+
+### Interruption must be real
+
+A player pushes a foreign rod into the moving assembly. Contacts produce reaction forces and torque back through the connected train. A weak drive stalls, a friction coupling may slip, and a sufficiently strong drive may deform or break the rod or a tooth. No dedicated global `Jammed` switch should be the authoritative cause of the result. Cached transmission relationships must accept new constraints or be invalidated before they bypass the obstruction.
+
+Remove the rod. If the mechanism is undamaged, still has usable driving energy and its escapement can resume, the clock starts moving again. A clock stalled for ten minutes should subsequently be about ten minutes slow relative to a continuously running identical clock, absent correction or an additional restart delay. A damaged clock may require repair or re-winding instead.
+
+### Other discoveries
+
+- Stop the pendulum, remove a gear, alter a ratio, attach an extra shaft or apply an unexpected load. The mechanism responds to physical conditions rather than an enumerated interaction script.
+- Slide a coupling into or out of contact using a mechanically driven lever. No logical enable switch is necessary for the transfer to stop.
+- Increase the force a player can exert with magic gloves. The same heavy crate, spring or shaft that resisted a normal player may move, deform or break under the larger force. Do not restrict this to specially designated movable blocks.
+- Dismantle the clock and use its ordinary components in another assembly once construction and ownership systems support this. The clock is simply something the developers built first.
+
+Audio and animation should observe physical motion, contacts, vibration and relevant state rather than advancing the mechanism. Treat the tower as a later integration test: verify basic contact, constraints, material response and interruption in the lab first. Do not make a complex clock the initial solver benchmark.
+
+## 8. Scaling and comparative evidence
+
+The performance hypothesis is that mechanical work should primarily scale with actual contact complexity, connected active constraints and required deformation detail, rather than total occupied volume. A larger rigid body changes mass, inertia, lever arms and possibly contact geometry; it should not automatically become thousands of new bodies or a dense per-voxel simulation.
+
+### Independent benchmark axes
+
+| Axis | Proposed sweep / controls |
+| --- | --- |
+| Physical size | Geometrically similar gears or solids at 0.25, 1, 4 and 16 m; same authored pitch. Compare controlled contact patches separately from growing contact area. |
+| Geometric pitch | Same physical shape at 15.625, 7.8125, 3.90625 and 0.9765625 mm. Quantify approximation and keep mechanical representation fixed where sufficient. |
+| Mechanical detail | Fixed geometry, vary rigid/connected/refined state and constraint accuracy; report error and cost. |
+| Population | Fixed relevant interactions while increasing distant bodies; then increase local density, chain links, overlaps and active contacts. |
+| Motion | Rest, slow, high speed, impacts, sustained drive and obstruction; vary RPM and tip speed independently across sizes. |
+| Editing / representation | Cut, reconnect, refine, condense, move across regions, evict derived data and restore; compare uninterrupted histories. |
+
+Control physical conditions explicitly: same angular speed on a bigger gear implies higher tip speed; similar scaled bodies have different inertia; increased contact area or deformation modes may legitimately require more work. Do not interpret those costs as inherently a failure of scale independence. Compare fixed contact geometry and complexity as a separate test.
+
+### Compare methods fairly
+
+Use a simple exhaustive or dense small-scene oracle for correctness. Compare the proposed compact occupancy/contact approach, a locally refined mechanical solver and an established rigid-body library for equivalent rigid scenarios. Use an appropriate deformable reference for cloth or beam cases; a rigid-only library is not a valid reference for all deformation. Record the actual implementation, version, solver settings, geometry, accuracy, substeps, threads and hardware. Match results within declared tolerances before interpreting speed. Include conversion and synchronization costs if an external physics adapter duplicates geometry.
+
+Measure candidate discovery, contact tests/manifolds, active bodies and links, constraint iterations, refinement/rebuilds, step time median/p95/p99/max, memory, publication and save costs. Report occupied sites, represented regions, active mechanical regions, contacts and constraints separately. Check penetration, rest drift, phase and ratio error, momentum/energy residuals, mass conservation, replay and traversal-order sensitivity. Record frame costs separately from simulation. Include short isolated sweeps and sustained piles or running machinery. Do not infer a scalability win from a sparse case alone.
+
+## 9. Return criteria and proposed implementation order
+
+This brief intentionally does not supersede current milestones or the master design. Before picking up mechanics, review the current evidence in the repository and decide what is still insufficient. R7 completion, lighting, chunking and other foundations may justify further work first. Do not require perfection in every system before a bounded mechanical lab can be useful, but do not let novelty displace an unresolved foundational obligation.
+
+| Review area | Questions before reprioritizing |
+| --- | --- |
+| R7 physical construction | Do render geometry, collision, ownership, airflow, smoke, rain and lighting respond coherently to the same edits? Are boundaries, saved identities and restoration tested? |
+| Regional information | Are independent property condensation/refinement, cross-region identities, local updates and unavailable-detail semantics adequate for moving and editable objects? Standalone fields are not proof of integrated ownership. |
+| Renderer and lighting | Are actual asset streaming, detail transitions, frame tails, shadow agreement and selective updates sufficiently evidenced? Million-source CPU discovery is not proof of million-light GPU rendering. Dense overlaps and atmosphere remain distinct workloads. |
+| Environment and hydraulics | Are current finite-resource, thermal and transport obligations preserved? The previously deferred primed-pipe experiment remains a separate candidate. |
+| Foundation contracts | Do compatible snapshots, typed change publication, persistence and failure rollback support the intended lab without corrupting other systems? |
+
+### When selected, use bounded phases
+
+**A — Contact and rigid motion:** headless and playable M01/M02 controls, swept occupancy, contact constraints, gravity, friction, inertia and repeatable benchmarks. Compare against a conventional baseline.
+
+**B — Unlabelled mechanical transmission:** ordinary tooth geometry, constrained shafts, mounting, sliding and load; M09/M10/M11. Confirm stall, restart and interruption without special gear semantics.
+
+**C — Compliance and material failure:** M03–M08 and M12; independent mechanical refinement, geometry-derived stiffness, self-contact, connectivity and energy-aware deformation/fracture. Iterate based on measured correctness and cost rather than insisting on a single solver.
+
+**D — Integrated machinery:** mixed-scale trials, sustained benchmark, physical construction, hydraulic drives and the clock tower. Only then decide how much to integrate into the playable world.
+
+### Reference and handoff
+
+Suggested repository location: `docs/research/Mechanical_Physics_and_Engineering.md`. Cross-reference the master `docs/Spatial_Engine_Design_v0.3.md`, `docs/Spatial_Information_and_Representation.md`, `docs/Spatial_Addressing_and_Query_Contracts.md`, `docs/Interaction_and_Simulation_Contracts.md`, `docs/Verification_and_Benchmarking.md`, and `PROJECT_MEMORY/README.md` when revisiting. This brief records the conversation; it does not alter those documents, the current roadmap or any implementation status. The worm-video reference is unverified. Numerical methods, tolerances, performance targets and scheduling are proposed research decisions to validate when the milestone is authorized.
