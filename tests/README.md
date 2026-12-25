@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Atmospheric patch storage and activity
+
+[Independent smoke tests](independent_smoke.cpp) check empty support, sparse gas and soot, immutable dense heat pages, early pressure settlement and reactivation, new sources between adaptation passes, and current-tick boundary accounting. Compare local projection against direct traversal including two cold restarts, checking full motion samples and canonical bytes. Reject invalid tolerances before publication. Existing clipped domains, tracer-only transfers, checkpoint failures, inventory and mapping controls remain in place.
+
+[Longer experiments](../benchmarks/README.md#atmospheric-patch-storage-and-activity) check R8n restart bytes for the exact path and measure inventory and probe differences separately for the optional approximation. [Results](../benchmarks/results/README.md#atmospheric-patch-storage-and-activity).
+
 ## Wood fire and atmospheric scale
 
 - [Draft site tests](draft_site.cpp) start with the shaft already installed, debit all three bundles and verify added water, reference mass, gross heat, drying and heat destinations. Change feed, cycle partially used stock, load and continue byte identically. Reject saves from the wrong scenario in both directions and reject invalid selection, feed and stock with a recomputed checksum. Check that rejection leaves the live state intact.

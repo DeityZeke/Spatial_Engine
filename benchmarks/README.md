@@ -2,6 +2,29 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Atmospheric patch storage and activity
+
+Build the optional [activity benchmark](activity.cpp) in Release. Use the original [R8n snapshots](#wood-fire-and-atmospheric-scale) from both source types and both schedules. From the project root run
+
+```powershell
+cmake --build build --target activity_bench
+foreach ($mode in 'local','exact') {
+    build/activity_bench.exe $mode history build/r8n
+    build/activity_bench.exe $mode population
+    build/activity_bench.exe $mode isolated
+    build/activity_bench.exe $mode circuit
+}
+build/activity_bench.exe local cooling build/r8n
+```
+
+**Controls.** Exact runs the original series equations with new storage. Local selects [local pressure](../src/README.md#atmospheric-patch-storage-and-activity) and source-only refinement between scheduled passes. Keep the policy with the caller on restart. Run the earlier `history_bench series-replay` on each revision to compare uninstrumented step times. [Results](results/README.md#atmospheric-patch-storage-and-activity) include timings under different background loads.
+
+- **History** replays 100 steps starting after minutes 1, 30 and the final cooled state, and a full minute starting after minute 60. Stationary fires turn off at 60. Moving fires return to the origin. Include reconstruction on the first step. Require exact minute 61 saves to match R8n byte for byte. Compare both methods with the stored result at 240 fixed probes. **Cooling** loads the last burning minute (60 or 63), extinguishes both fires and advances 6,000 ticks without reloading. Compare with R8n every minute. Delta columns are candidate minus control for inventories and maximum absolute probe differences for intensive values. Blank means no paired sample.
+- **Population** repeats the 144 reference wood burners at 4.5 kg/h, 6 or 1 m apart, over the same 20 seconds as R8n. **Isolated** measures 1,200 empty steps, then the sixth tick in four separate 512 × 6 × 512 m fields. After five ticks with 1, 16, 64 or 128 fires, add one fire near x = 448 m while retaining the previous snapshot. Check old bytes and compare the complete result with direct projection. The index column gives the original count. Built and reused refer to projection ranges, not the complete overlay. Single tick timing is diagnostic only.
+- **Circuit** compares three passes over the same 20 pairs of sites with 60 distinct pairs. Both start at ambient with two 6 kg stocks and follow the same 16 m Z spacing and wrap. For the fresh route only, shift both tracks inward by 16 m each lap. Keep the same first lap. Relocate without an off tick every five seconds, then shut down after 300 seconds. Verify equal delivery at every stop. Rows 1–60 cover 100 ticks each. Rows 61–65 cover five 12-second cooling intervals. This abbreviated experiment complements R8n's three-minute stops.
+
+**Reading the CSV.** The published activity CSV prefixes each row with the experiment name. Time complete steps, excluding setup, checks and diagnostics after the step. Use nearest-rank p99. Rows and faces count pressure work across the window against eight sweeps on that method's partitions. Wakes count reactivations within a solve. Page counts and retained bytes describe the end of the window. Kept pages describe reuse on its last tick. Payload bytes include both page directories. The single-threaded benchmark measures the largest rise in live requested bytes above the start of any one tick through ordinary C++ allocation calls. That peak includes overlapping revisions, new retained data and scratch. It excludes allocator metadata, over-aligned or non-C++ allocations and process overhead. It cannot be added to the final retained figure to infer process peak.
+
 ## Wood fire and atmospheric scale
 
 Build `fire_bench` and `history_bench` in Release. The [results](results/README.md#wood-fire-and-atmospheric-scale) use the following PowerShell commands. Keep the [original coupled histories](#atmospheric-history-and-local-graphs) in `build/history` for the reference pass. The new commands write their own snapshots under `build/r8n`. Use a fresh directory when keeping multiple trials.

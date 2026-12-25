@@ -383,6 +383,68 @@ void charges() {
         check(a.save()==bytes);
     }
 }
+void patchActivity() {
+    using I=IndependentAir;
+    auto p=I::localPressure();
+    I idle(512,6);
+    I::Profile work;
+    idle.step(p,&work);
+    check(!work.pressureRows && !idle.stats().air.payloadBytes && !idle.stats().smoke.payloadBytes);
+
+    // An unchanged nonzero thermal snapshot can share all published pages
+    // even though the transport kernel runs and the clock advances.
+    CondensedHeat heat(32,6,true);
+    heat.fill(20,1);
+    heat.step();
+    auto held=heat;
+    auto bytes=held.save();
+    heat.step();
+    auto h=heat.stats();
+    check(h.dense>1 && h.retained==h.dense && h.sparse==0);
+    check(held.save()==bytes && heat.save()!=bytes && held.inventory()==heat.inventory());
+
+    I a(128,6);
+    a.burners().push_back(flame({96.25,.25,96.25}));
+    a.step(p,&work);
+    check(a.stats().air.sparse && a.stats().smoke.sparse);
+    auto old=a;
+    auto snapshot=old.save();
+    auto restart=I::load(snapshot);
+    bool skipped=false,woke=false,reused=false;
+    for(int i=1;i<=80;++i) {
+        if(i==4 || i==67) {
+            Vec pos=i==4?Vec{4.25,.25,4.25}:Vec{60.25,.25,72.25};
+            a.burners().push_back(flame(pos));
+            restart.burners()=a.burners();
+        }
+        if(i==20) {a.burners().clear();restart.burners().clear();}
+        auto before=a.exports().joules;
+        BoundaryHeat heatOut;
+        I::Flow x,y;
+        a.step(p,&work,&x,&heatOut);
+        auto direct=p;
+        direct.mapping=I::Mapping::direct;
+        restart.step(direct,nullptr,&y);
+        check(x==y && a.save()==restart.save());
+        check(std::abs(a.exports().joules-before-heatOut.total())<1e-6);
+        check(work.pressureRows>=a.stats().air.cells && work.pressureRows<=work.pressureBudget);
+        skipped|=work.pressureRows<work.pressureBudget && work.pressureFaces<work.faceBudget;
+        woke|=work.wakeups!=0;
+        reused|=work.builtRanges && work.reusedRanges;
+        if(i==4 || i==67) {
+            auto pos=a.burners().back().position;
+            check(a.at(pos).degrees>12 && a.at(pos).smoke>0 && a.support(pos).air==.5);
+        }
+        if(i==11 || i==66) restart=I::load(a.save());
+    }
+    check(skipped && woke && reused && old.save()==snapshot);
+    check(std::abs(a.residual().joules)<1e-6 && std::abs(a.residual().smoke)<1e-8);
+    for(double invalid:{-1.,std::numeric_limits<double>::quiet_NaN()}) {
+        p.pressureTolerance=invalid;
+        reject([&]{old.step(p);});
+        check(old.save()==snapshot);
+    }
+}
 void conversion() {
     CondensedAir original(17,5);
     original.fires={flame({4.25,.25,8.25})};
@@ -407,5 +469,5 @@ void conversion() {
 }
 }
 int main() {
-    boundaryHeat();charges();faces();lifecycle();coldSmoke();conversion();policies();replay();
+    patchActivity();boundaryHeat();charges();faces();lifecycle();coldSmoke();conversion();policies();replay();
 }

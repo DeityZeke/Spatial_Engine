@@ -7,12 +7,12 @@ namespace spatial {
 // while authoritative records exist only for nonzero departures.
 struct TransferMesh;
 struct AirMotion;
+template<class T> struct PatchValues;
 template<bool coupled> class AdaptiveTransport {
     friend class IndependentAir;
     using Value=std::conditional_t<coupled,Gas,double>;
-    struct Entry {unsigned cell; Value value;};
     std::shared_ptr<const TransferMesh> mesh;
-    std::vector<Entry> entries;
+    std::shared_ptr<const PatchValues<Value>> values;
     int width,height;
     bool sealed;
     uint64_t ticks{};
@@ -51,6 +51,7 @@ template<bool coupled> class AdaptiveTransport {
     Gas residual() const {return stored+exported+generated*(-1);}
     struct Stats {
         size_t records{},cells{},faces{},bytes{};
+        size_t dense{},sparse{},retained{},payloadBytes{};
         std::array<size_t,11> levels{}; // nominal 0.5, 1, 2, ... 512 m
     };
     Stats stats() const;
@@ -75,6 +76,7 @@ class IndependentAir {
     struct Profile {
         double air{},adapt{},mapping{},transfer{},publication{};
         size_t limited{},builtRanges{},reusedRanges{};
+        size_t pressureRows{},pressureBudget{},pressureFaces{},faceBudget{},wakeups{};
     };
     struct Stats {
         CondensedAir::Stats air,smoke;
@@ -96,6 +98,11 @@ class IndependentAir {
         double thermalGuard{}; // K equivalent above ambient at reference density
         double boundaryGuard{}; // same scale, only at open faces
         Mixing mixing=Mixing::original;
+        // Zero preserves all eight Jacobi sweeps. Otherwise a patch may
+        // settle within a step after small pressure changes (relative density).
+        double pressureTolerance{};
+        // Between scheduled adaptation passes, only add new source detail.
+        bool refineSourcesOnly{};
     };
     static Policy plume() {
         Policy p;
@@ -111,6 +118,12 @@ class IndependentAir {
         p.mapping=Mapping::local;
         p.shareTopology=true;
         p.mixing=Mixing::series;
+        return p;
+    }
+    static Policy localPressure() {
+        auto p=series();
+        p.pressureTolerance=1e-6;
+        p.refineSourcesOnly=true;
         return p;
     }
     static Policy thermal() {

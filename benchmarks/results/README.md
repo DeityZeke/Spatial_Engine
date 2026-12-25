@@ -1,5 +1,54 @@
 # Experimental results
 
+## Atmospheric patch storage and activity
+
+2026-12-25 · R8o following 82a67b3. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Protocol](../README.md#atmospheric-patch-storage-and-activity) · [Implementation](../../src/README.md#atmospheric-patch-storage-and-activity) · [Checks](../../tests/README.md#atmospheric-patch-storage-and-activity).
+
+**Decision.** Keep the lossless patch representation and smaller face records. Leave local pressure optional. Fewer pressure iterations help old, weak disturbances but do little in an intensely active array. The current work still scans the field for transport, prepares solver arrays, periodically adapts the whole partition and rebuilds overlay information on changes. The 0.2 ms sustained goal remains open. The playable clients continue to use the panel-capable solver.
+
+### Exact storage comparison
+
+[Uninstrumented replay](2026-12-25-r8o-replay.csv) and [144-fire stage timings](2026-12-25-r8o-cost.csv) pair the previous R8n executables with the rebuilt R8o versions on this workstation using full series sweeps throughout. Use the R8n benchmark commands on each revision. The CSV prefix identifies the executable version. One pass each, sequential. Timings vary with host activity.
+
+- On return to the origin the wood pair took 9.24 ms before and 8.39 ms after. After cooldown those figures were 6.97 and 6.53 ms. The historical pair took 14.15 and 13.01 ms on return.
+- All six 144-fire endpoints reproduced retained heat and tracer at CSV precision. For spread wood the fastest 90 of the last 100 ticks averaged 13.02 ms before and 11.22 ms after. The slowest ten went from 36.78 to 32.02 ms. Spread legacy still exceeded 50 ms on 31 of 400 ticks. The slowest ten spread small-fire ticks regressed from 13.88 to 14.50 ms. This comparison combines the storage and face layout changes.
+
+### Stored history and computation
+
+[Instrumented samples](2026-12-25-r8o-activity.csv) compare the same starting snapshots. Both columns use the new storage. Exact uses the full R8n series equations. Local uses a patch correction tolerance of 10⁻⁶ and limits early refinement to source requests. The minute is the **start** of the history replay. Minute 60 includes all 1,200 steps of shutdown or return to the origin. The other windows cover 100 steps each. Rows give local pressure work as a fraction of its own full budget. The last two columns give local retained MB at window end and the largest within-step rise in requested bytes in MB. Each window ran once with other development activity on the machine.
+
+| Schedule | Minute | Exact ms | Local ms | Rows | Retained MB | Extra MB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| still-legacy | 30 | 2.32 | 2.02 | 37.6% | 9.78 | 3.62 |
+| still-legacy | 60 | 2.02 | 1.80 | 61.1% | 9.95 | 4.47 |
+| still-legacy | 65 | 1.74 | 1.58 | 34.9% | 10.13 | 3.92 |
+| still-wood | 30 | 1.70 | 1.32 | 37.8% | 6.32 | 2.32 |
+| still-wood | 60 | 1.58 | 1.43 | 60.0% | 6.37 | 2.35 |
+| still-wood | 65 | 1.35 | 1.07 | 36.1% | 5.70 | 2.77 |
+| move-legacy | 30 | 9.81 | 8.55 | 35.5% | 46.70 | 24.22 |
+| move-legacy | 60 | 13.60 | 12.17 | 32.8% | 63.33 | 29.21 |
+| move-legacy | 68 | 11.15 | 9.17 | 13.0% | 52.53 | 25.86 |
+| move-wood | 30 | 7.03 | 5.91 | 35.3% | 25.42 | 12.64 |
+| move-wood | 60 | 8.88 | 7.40 | 32.2% | 31.89 | 14.65 |
+| move-wood | 68 | 6.74 | 5.21 | 13.1% | 24.49 | 11.36 |
+
+- **Continuation.** All four exact minute 61 saves matched the uninterrupted R8n bytes. After the same minute, local differed by less than 1 J stored and 0.000051 K at the 240 probe locations. These localized readings cannot certify the entire field.
+- **Cooling.** The last 20 rows of the CSV are separate continuous five-minute local cooldowns from the R8n shutdown snapshots. Here the minute is the **end** of the sample. At all minute boundaries the maximum absolute difference versus R8n series was 0.978 J or less in retained heat, 0.000014 K at probes and under 0.000001 in total retained tracer in the corresponding units. Absolute energy ledger residuals stayed below 0.000002 J. The pre-existing [coupled versus series discrepancy](#two-fires-384-m-apart) remains. This comparison tests changing pressure work from identical starting states.
+- **Publication.** The 512 m empty field performed zero pressure work, had no payloads and measured no additional ordinary allocation over 1,200 ticks. At minute 68 the moving wood replay used dense pages throughout. No unchanged value pages survived its last tick. Topology reuse and state reuse are distinct. The [uniform thermal test](../../tests/independent_smoke.cpp) demonstrates unchanged page retention.
+- **Source insertion.** With 1 / 16 / 64 / 128 other fires, local built 163 / 164 / 164 / 165 projection ranges while reusing 124 / 362 / 495 / 817. Both modes met the direct-projection oracle and had the same range counts here. Prior local mapping already provided this reuse. The complete local tick still rose from 0.41 to 11.35 ms. No claim of constant total edit cost.
+- **144 wood fires.** Spread took 10.40 ms exact and 10.60 ms local. Clustered took 1.82 and 1.86 ms respectively. Local evaluated 99.89% and 98.15% of possible pressure rows. The spread field ended at 55.56 MB compared with [R8n's 71.25 MB](#twenty-seconds-from-ambient) at the same exact endpoint. Its largest additional allocation was 52.81 MB. Clustered retained 9.37 MB with an additional peak of 8.54 MB. Peak allocation includes staging and replacement. Retained bytes alone understate the working set.
+
+### Three laps or fresh sites
+
+[Matched routes](2026-12-25-r8o-circuits.csv) use two wood fires for 60 stops of five seconds, with equal 7.56 MJ delivered per trial. The table gives retained MB under local pressure. Each run starts at ambient. Each fresh lap shifts the tracks inward. The first 20 stops have identical physical readings in both routes for the same policy.
+
+| Route | Stop 20 | Stop 40 | Stop 60 | After 60 s cooling | Final pressure rows |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Revisit | 26.85 | 37.58 | 45.20 | 44.13 | 40.0% |
+| Fresh | 26.85 | 52.61 | 77.57 | 79.64 | 19.9% |
+
+Revisits grew more slowly. Neither route proves a plateau. Even with no fires the spreading disturbance can require more support. In the fresh case the combined air and tracer count grew from 256,792 at shutdown to 265,552 one minute later. Heat fell from 5.88 to 5.17 MJ. Across both routes and all recorded endpoints the largest local versus exact heat difference was below 0.41 J. Additional comparison runs and regression tests shared the host during portions of the routes and cooldowns. Use work counts for those comparisons. These short dwell times do not reproduce three full hours of relocation.
+
 ## Wood fire and atmospheric scale
 
 2026-12-25 · R8n following 16d1bd6. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Interactive report](2026-12-25-r8n.html) · [Reproduction](../README.md#wood-fire-and-atmospheric-scale) · [Checks](../../tests/README.md#wood-fire-and-atmospheric-scale) · [Play](../../games/clearing/README.md#wood-fire).

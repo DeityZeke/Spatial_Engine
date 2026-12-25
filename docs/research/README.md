@@ -60,6 +60,12 @@ The project brief cites a [voxel-engine demonstration](https://www.youtube.com/w
 
 The optional [Spatial-Engine reference at 781dfc08](https://github.com/DeityZeke/Spatial-Engine/tree/781dfc08c578c3c2ff0fc5ab9178723bd967d332) matches the owner's read-only local checkout. Paths below are relative to that revision. The C# figures are historical results from its reports. We read selected reports and implementations locally. We did not rerun their benchmarks, import code or introduce a runtime, asset or build dependency. The [C++ measurements](../../tests/README.md#immutable-publication) cover separate implementations and workloads. Follow the [reuse rules](../../AGENTS.md#external-implementation-reuse) if later adapting source. For retired work start with `archive/README.md` and the Environmental, Environmental.3A and Foundation catalogues. Check the archive's own source revision before attributing a result.
 
+### Regional storage in Spatial.Core.Next
+
+For [R8o](../../src/README.md#atmospheric-patch-storage-and-activity) we inspected the local companion at the revision above, including `src/Spatial.Core.Next/README.md`, `Block.cs`, `OccupancyWorld.cs` and `docs/SPATIAL_FOUNDATION.md`. Next compares a compact list of occupied cells or holes with full occupancy masks and keeps an explicit distinction between missing and unavailable data. Its publication path checks for unchanged contents before replacing a region.
+
+The independently written C++ experiment compares the byte cost of values with and without local offsets for each adaptive patch. Equality and unchanged support permit reuse. An occupancy bit cannot preserve the magnitude of residual heat or soot. We kept the existing adaptive partitions, real-valued inventories and canonical checkpoint ordering. This was a read-only conceptual review. No source translation, dependency or benchmark import.
+
 ### Publication and observation
 
 | Companion reports and sources | Evidence to carry forward |

@@ -37,8 +37,13 @@ struct TransferMesh {
     struct Node {int child[8]{};};
     struct Cell {Vec lo,span;double volume;unsigned path;int level;};
     struct Face {
-        int a,b;
-        double k,mix,normal,area; // signed, one-based axis
+        // Patch-local endpoints (at most 16³ cells). Clipped faces
+        // still have an exact integer number of quarter-square metres.
+        double k,mix;
+        uint16_t a,b;
+        unsigned units:24;
+        signed normal:8; // signed, one-based axis
+        double area() const {return units*.25;}
     };
     using List=std::vector<Face>;
     struct Tree {
@@ -84,7 +89,7 @@ struct TransferMesh {
         std::vector<Cell> cells;
         List inside,exterior;
         static Face face(int a,int b,double area,double distance,int d) {
-            return {a,b,6*area/distance,.04*area*dt/distance,double(d+1),area};
+            return {6*area/distance,.04*area*dt/distance,uint16_t(a),uint16_t(b),unsigned(area*4),d+1};
         }
         Face shared(int a,int b,int d,const Patch &other) const {
             auto &u=cells[a],&v=other.cells[b];
@@ -124,7 +129,7 @@ struct TransferMesh {
         }
     };
     struct Region {std::shared_ptr<const Patch> patch; int base;};
-    struct Range {std::span<const Face> faces;int a,b;};
+    struct Range {std::span<const Face> faces;int a,b,left,right;};
     struct Directory {
         std::vector<const Cell*> index;
         size_t size() const {return index.size();}
@@ -144,9 +149,9 @@ struct TransferMesh {
         auto p=positions.find(key);
         return p==positions.end()?nullptr:&regions[p->second];
     }
-    void bind(const List &faces,int a,int b,bool keep) {
+    void bind(const List &faces,int a,int b,bool keep,int left,int right) {
         if(faces.empty()) return;
-        ranges.push_back({faces,a,b});
+        ranges.push_back({faces,a,b,left,right});
         faceCount+=faces.size();
         if(keep) keptFaces+=faces.size();
     }
@@ -169,7 +174,7 @@ struct TransferMesh {
             p.join(p.root,q.root,d,q,add);
             link=list;
         }
-        bind(*link,u.base,v.base,keep);
+        bind(*link,u.base,v.base,keep,a,b);
     }
     int build(Vec p,int l,unsigned key,bool sealed,const TransferMesh *old,const Splits &dirty,const TransferMesh *peer) {
         if(l>cut && splits.contains(key))
@@ -193,7 +198,7 @@ struct TransferMesh {
         if(previous) ++reused;
         for(auto &cell:patch->cells) cells.index.push_back(&cell);
         branchCount+=patch->nodes.size();
-        bind(patch->inside,base,base,previous!=nullptr);
+        bind(patch->inside,base,base,previous!=nullptr,id,id);
         return ~id;
     }
     TransferMesh(int w,int h,bool sealed,const Splits &split,const TransferMesh *old=nullptr,const TransferMesh *peer=nullptr)
@@ -212,7 +217,8 @@ struct TransferMesh {
         valid(branchCount+top.nodes.size()==split.size());
         for(auto &r:regions) {
             auto prior=old?old->region(r.patch->path):nullptr;
-            bind(r.patch->exterior,r.base,int(cells.size()),prior && prior->patch==r.patch);
+            int id=int(&r-regions.data());
+            bind(r.patch->exterior,r.base,int(cells.size()),prior && prior->patch==r.patch,id,id);
         }
     }
     TransferMesh(const TransferMesh &)=delete;
@@ -237,10 +243,100 @@ struct TransferMesh {
     }
 };
 
+// Solver offsets change on a regrid. Each immutable payload instead
+// follows its patch, with indices relative to that patch's leaf order.
+// No payload for ambient receivers. A full patch needs no address list.
+template<class T> struct PatchValues {
+    static_assert(3*TransferMesh::cut<=16);
+    struct Page {
+        std::vector<T> data;
+        std::vector<uint16_t> indices;
+        T get(unsigned offset) const {
+            if(indices.empty()) return data[offset];
+            auto i=std::lower_bound(indices.begin(),indices.end(),offset);
+            return i==indices.end() || *i!=offset?T{}:data[i-indices.begin()];
+        }
+        bool same(std::span<const T> part,size_t count) const {
+            if(indices.empty()) return std::equal(part.begin(),part.end(),data.begin());
+            if(count!=indices.size()) return false;
+            for(size_t i=0;i<count;++i) if(data[i]!=part[indices[i]]) return false;
+            return true;
+        }
+    };
+    std::shared_ptr<const TransferMesh> shape;
+    std::vector<std::shared_ptr<const Page>> pages;
+    size_t records{},kept{};
+    static std::shared_ptr<const PatchValues> pack(const std::shared_ptr<const TransferMesh> &mesh,
+                                                  std::span<const T> state,const PatchValues *old) {
+        auto out=std::make_shared<PatchValues>();
+        out->shape=mesh;
+        out->pages.resize(mesh->regions.size());
+        for(size_t j=0;j<mesh->regions.size();++j) {
+            auto &r=mesh->regions[j];
+            auto part=state.subspan(r.base,r.patch->cells.size());
+            size_t count=0;
+            for(auto &value:part) count+=value!=T{};
+            if(!count) continue;
+            out->records+=count;
+            if(old) {
+                auto prior=old->shape==mesh?&r:old->shape->region(r.patch->path);
+                if(prior && prior->patch==r.patch) {
+                    auto &page=old->pages[prior-old->shape->regions.data()];
+                    if(page && page->same(part,count)) {
+                        out->pages[j]=page;
+                        ++out->kept;
+                        continue;
+                    }
+                }
+            }
+            auto page=std::make_shared<Page>();
+            if(count*(sizeof(T)+sizeof(uint16_t))>=part.size()*sizeof(T))
+                page->data.assign(part.begin(),part.end());
+            else {
+                page->data.reserve(count);page->indices.reserve(count);
+                for(size_t i=0;i<part.size();++i) if(part[i]!=T{}) {
+                    page->indices.push_back(uint16_t(i));
+                    page->data.push_back(part[i]);
+                }
+            }
+            out->pages[j]=std::move(page);
+        }
+        return out->records?out:nullptr;
+    }
+    void unpack(std::span<T> zeroed) const {
+        for(size_t j=0;j<pages.size();++j) if(auto &p=pages[j]) {
+            auto dest=zeroed.begin()+shape->regions[j].base;
+            if(p->indices.empty()) std::copy(p->data.begin(),p->data.end(),dest);
+            else for(size_t i=0;i<p->indices.size();++i) dest[p->indices[i]]=p->data[i];
+        }
+    }
+    T get(int region,int cell) const {
+        auto &page=pages[region];
+        return page?page->get(cell-shape->regions[region].base):T{};
+    }
+    template<class F> void visit(F write) const {
+        for(size_t j=0;j<pages.size();++j) if(auto &p=pages[j]) {
+            for(unsigned i=0;i<p->data.size();++i) if(p->data[i]!=T{})
+                write(shape->regions[j].base+(p->indices.empty()?i:p->indices[i]),p->data[i]);
+        }
+    }
+    template<class Stats> void describe(Stats &s) const {
+        s.records=records;s.retained=kept;
+        s.payloadBytes=sizeof(*this)+pages.capacity()*sizeof(pages[0]);
+        for(auto &p:pages) if(p) {
+            if(p->indices.empty()) ++s.dense;
+            else ++s.sparse;
+            s.payloadBytes+=sizeof(Page)+p->data.capacity()*sizeof(T)+p->indices.capacity()*sizeof(uint16_t);
+        }
+        s.bytes+=s.payloadBytes;
+    }
+};
+
 // Delivered after donor limiting, in the same order as mesh visit().
 struct AirMotion {
     std::shared_ptr<const TransferMesh> layout;
     IndependentAir::Policy refinement;
+    IndependentAir::Profile *work{};
     std::shared_ptr<const TransferMesh> mesh;
     std::vector<double> mass,flux;
     std::vector<std::pair<Vec,double>> emissions;
@@ -420,15 +516,15 @@ Splits adaptation(const TransferMesh &m,std::span<const V> state,unsigned channe
 // A fine exterior face covers half a cell but has the same capped
 // transfer as a full interior step. Include that missing half step once.
 double mixing(const TransferMesh::Face &e,double mass,bool outside,IndependentAir::Mixing method) {
-    double q=std::min(e.mix,.018*e.area*mass);
+    double q=std::min(e.mix,.018*e.area()*mass);
     using Mode=IndependentAir::Mixing;
     if(method==Mode::original || (!outside && method==Mode::boundary)) return q;
     constexpr double edge=.5,volume=edge*edge*edge;
     constexpr double freeMix=.04*dt/edge;
-    double unit=freeMix*e.area;
+    double unit=freeMix*e.area();
     if(e.mix>=(outside?2:1)*unit) return q; // already fine
     double intervals=unit/e.mix+(outside?.5:0.);
-    return std::min(q,.018*volume*e.area/intervals);
+    return std::min(q,.018*volume*e.area()/intervals);
 }
 template<class Meter>
 void diffuse(const TransferMesh &m,std::vector<double> &energy,Meter &meter) {
@@ -437,7 +533,7 @@ void diffuse(const TransferMesh &m,std::vector<double> &energy,Meter &meter) {
     meter.scratch();
     for(size_t i=0;i<n;++i) specific[i]=energy[i]/m.cells[i].volume;
     m.visit([&](const TransferMesh::Face &e,int left,int right,size_t) {
-        double mix=std::min(e.mix,.018*e.area*std::min(m.cells[left].volume,size_t(right)==n?1.:m.cells[right].volume));
+        double mix=std::min(e.mix,.018*e.area()*std::min(m.cells[left].volume,size_t(right)==n?1.:m.cells[right].volume));
         double q=1.5*mix*(specific[left]-specific[right]);
         if(meter.heat && size_t(right)==n)
             (e.normal==2?meter.heat->top:meter.heat->other).add(0,0,q);
@@ -466,21 +562,78 @@ void transport(const TransferMesh &m,std::vector<Gas> &state,Meter &meter,AirMot
     m.visit([&](const TransferMesh::Face &e,int left,int right,size_t i) {
         auto &a=rows[left],&b=rows[right];
         double t=.5*(a.temp+b.temp);
-        double q=1.6*t/(50+std::abs(t))*(e.normal==2?e.area:0);
+        double q=1.6*t/(50+std::abs(t))*(e.normal==2?e.area():0);
         rate[i]=q;
         a.rhs-=q;b.rhs+=q;
         a.diagonal+=e.k;b.diagonal+=e.k;
     });
-    for(int sweep=0;sweep<8;++sweep) {
-        std::fill(next.begin(),next.end(),0.);
-        m.visit([&](const TransferMesh::Face &e,int left,int right,size_t) {
-            next[left]+=e.k*pressure[right];
-            next[right]+=e.k*pressure[left];
-        });
-        for(size_t i=0;i<n;++i)
-            next[i]=pressure[i]+.85*((rows[i].rhs+next[i])/rows[i].diagonal-pressure[i]);
-        next[n]=0;
-        pressure.swap(next);
+    // Only solve extra Jacobi iterations where the last correction merits
+    // them. Every tick starts with a full sweep, even on an old cold patch.
+    // Wake both endpoints of each disturbed interface on the next sweep.
+    auto *work=motion?motion->work:nullptr;
+    double tolerance=motion?motion->refinement.pressureTolerance:0;
+    if(work) {
+        work->pressureBudget=8*n;
+        work->faceBudget=8*m.faceCount;
+    }
+    if(tolerance>0) {
+        const size_t count=m.regions.size();
+        std::vector<uint8_t> active(count,1),changed(count),required(count);
+        for(int sweep=0;sweep<8;++sweep) {
+            size_t faces=0,updated=0;
+            for(auto &r:m.ranges) {
+                if(!active[r.left] && !active[r.right]) continue;
+                faces+=r.faces.size();
+                for(auto &e:r.faces) {
+                    int l=r.a+e.a,h=r.b+e.b;
+                    next[l]+=e.k*pressure[h];
+                    next[h]+=e.k*pressure[l];
+                }
+            }
+            bool unsettled=false;
+            for(size_t j=0;j<count;++j) {
+                changed[j]=0;
+                if(!active[j]) continue;
+                auto &region=m.regions[j];
+                auto length=region.patch->cells.size();
+                updated+=length;
+                double correction=0;
+                for(int i=region.base,end=i+int(length);i<end;++i) {
+                    double old=pressure[i];
+                    pressure[i]=old+.85*((rows[i].rhs+next[i])/rows[i].diagonal-old);
+                    correction=std::max(correction,std::abs(pressure[i]-old));
+                }
+                if(correction>tolerance) changed[j]=unsettled=true;
+            }
+            if(work) {
+                work->pressureRows+=updated;
+                work->pressureFaces+=faces;
+            }
+            if(!unsettled || sweep==7) break;
+            // One hop only. A wave can reactivate a previously quiet patch.
+            required=changed;
+            for(auto &r:m.ranges) if(r.left!=r.right && (changed[r.left] || changed[r.right]))
+                required[r.left]=required[r.right]=1;
+            if(work) for(size_t j=0;j<count;++j) work->wakeups+=required[j] && !active[j];
+            active.swap(required);
+            std::fill(next.begin(),next.end(),0.);
+        }
+    } else {
+        if(work) {
+            work->pressureRows=work->pressureBudget;
+            work->pressureFaces=work->faceBudget;
+        }
+        for(int sweep=0;sweep<8;++sweep) {
+            std::fill(next.begin(),next.end(),0.);
+            m.visit([&](const TransferMesh::Face &e,int left,int right,size_t) {
+                next[left]+=e.k*pressure[right];
+                next[right]+=e.k*pressure[left];
+            });
+            for(size_t i=0;i<n;++i)
+                next[i]=pressure[i]+.85*((rows[i].rhs+next[i])/rows[i].diagonal-pressure[i]);
+            next[n]=0;
+            pressure.swap(next);
+        }
     }
     m.visit([&](const TransferMesh::Face &e,int left,int right,size_t i) {
         double q=rate[i]+=e.k*(pressure[left]-pressure[right]);
@@ -521,21 +674,19 @@ template<bool C> void AdaptiveTransport<C>::validate(Vec p) const {
     valid(p.x>=0 && p.y>=0 && p.z>=0 && p.x<width && p.y<height && p.z<width);
 }
 template<bool C> void AdaptiveTransport<C>::publish(std::span<const Value> data) {
-    entries.clear();
     stored={};
     for(unsigned i=0;i<data.size();++i) if(data[i]!=Value{}) {
         auto g=amounts(data[i]);
         auto a=read(g,mesh->cells[i].volume);
         valid(std::isfinite(a.degrees+a.density+a.smoke) && a.degrees>=-273.15 &&
               a.oxygen>=0 && a.oxygen<=1 && g.smoke>=0);
-        entries.push_back({i,data[i]});
         stored=stored+g;
     }
-    if(entries.empty()) {mesh.reset();std::vector<Entry>{}.swap(entries);}
-    else if(entries.capacity()>2*entries.size()) entries.shrink_to_fit();
+    values=PatchValues<Value>::pack(mesh,data,values.get());
+    if(!values) mesh.reset();
 }
 template<bool C> void AdaptiveTransport<C>::fill(double degrees,int metres) {
-    valid(metres>0 && metres<=512 && std::has_single_bit(unsigned(metres)) && !ticks && entries.empty());
+    valid(metres>0 && metres<=512 && std::has_single_bit(unsigned(metres)) && !ticks && !values);
     int root=TransferMesh::depth(width,height);
     Splits split;
     int level=int(std::countr_zero(unsigned(metres)))+1;
@@ -560,8 +711,7 @@ template<bool C> FieldReading AdaptiveTransport<C>::at(Vec p) const {
     validate(p);
     if(!mesh) return read({},1);
     unsigned i=mesh->find(p);
-    auto it=std::lower_bound(entries.begin(),entries.end(),i,[](auto &e,unsigned k){return e.cell<k;});
-    return read(it!=entries.end() && it->cell==i?amounts(it->value):Gas{},mesh->cells[i].volume);
+    return read(amounts(values->get(mesh->locate(p),i)),mesh->cells[i].volume);
 }
 template<bool C> const void *AdaptiveTransport<C>::topologyAt(Vec p) const {
     validate(p);
@@ -610,7 +760,7 @@ template<bool C> void AdaptiveTransport<C>::advance(bool reuse,Meter &meter,AirM
     }
     if(!mesh && !lit) {++ticks;return;}
     std::vector<Value> data(mesh?mesh->cells.size()+1:0);
-    for(auto &e:entries) data[e.cell]=e.value;
+    if(values) values->unpack(data);
     meter.scratch();
     if(motion && motion->layout) {
         if(mesh!=motion->layout) {
@@ -620,7 +770,8 @@ template<bool C> void AdaptiveTransport<C>::advance(bool reuse,Meter &meter,AirM
         }
     } else if(regrid) {
         Splits split;
-        if(mesh) split=adaptation<Value>(*mesh,data,15,true,true,true,
+        if(mesh && ticks%10 && motion && motion->refinement.refineSourcesOnly) split=mesh->splits;
+        else if(mesh) split=adaptation<Value>(*mesh,data,15,true,true,true,
                                          motion?motion->refinement:IndependentAir::Policy{});
         requestSources<C>(split,width,height,fires);
         bool changed=!mesh || split!=mesh->splits;
@@ -682,7 +833,7 @@ template<bool C> auto AdaptiveTransport<C>::retention() const -> std::vector<Ret
     std::vector<Retention> result;
     if(!mesh) return result;
     std::vector<Value> data(mesh->cells.size());
-    for(auto &e:entries) data[e.cell]=e.value;
+    values->unpack(data);
     Splits sources;
     for(auto &f:fires) validate(f.position);
     requestSources<C>(sources,width,height,fires);
@@ -712,8 +863,8 @@ template<bool C> auto AdaptiveTransport<C>::retention() const -> std::vector<Ret
 }
 template<bool C> auto AdaptiveTransport<C>::stats() const -> Stats {
     Stats s;
-    s.records=entries.size();
-    s.bytes=sizeof(*this)+entries.capacity()*sizeof(Entry)+fires.capacity()*sizeof(Burner);
+    s.bytes=sizeof(*this)+fires.capacity()*sizeof(Burner);
+    if(values) values->describe(s);
     if(mesh) {
         s.bytes+=mesh->bytes();
         s.cells=mesh->cells.size();
@@ -744,12 +895,12 @@ template<bool C> save::Bytes AdaptiveTransport<C>::save() const {
     std::sort(paths.begin(),paths.end());
     w.put(unsigned(paths.size()));
     for(auto path:paths) w.put(path);
-    w.put(unsigned(entries.size()));
-    for(auto &e:entries) {
-        w.put(e.cell);
-        if constexpr(C) gas(e.value);
-        else w.real(e.value);
-    }
+    w.put(values?unsigned(values->records):0);
+    if(values) values->visit([&](unsigned cell,Value value) {
+        w.put(cell);
+        if constexpr(C) gas(value);
+        else w.real(value);
+    });
     valid(w.data.size()+8<=A::sparseLimit);
     records::Writer file;
     file.put(C?0x31414843:0x31544843);
@@ -897,7 +1048,7 @@ struct FaceProjection {
                 int d=int(e.normal)-1;
                 auto &a=air.cells[k];
                 double t=(smoke.cells[r].lo[d]-a.lo[d])/a.span[d];
-                double fraction=e.area*a.span[d]/a.volume;
+                double fraction=e.area()*a.span[d]/a.volume;
                 emit(Interpolation{base[k]+2*d,l,r,(1-t)*fraction,t*fraction});
             });
         }
@@ -946,10 +1097,10 @@ struct FaceProjection {
                     double edge=(1<<level)*.5;
                     double area=std::min(edge,smoke.extent[x]-p[x])*std::min(edge,smoke.extent[y]-p[y]);
                     covered+=area;
-                    if(left!=right) emit(f,left,right,area/e.area);
+                    if(left!=right) emit(f,left,right,area/e.area());
                 };
                 project(project,origin,tile.level);
-                valid(covered==e.area);
+                valid(covered==e.area());
             }
         }
     };
@@ -1067,8 +1218,7 @@ struct FaceProjection {
 };
 } // namespace
 struct IndependentAir::Tracer {
-    struct Entry {int cell;double amount;};
-    std::vector<Entry> entries;
+    std::shared_ptr<const PatchValues<double>> values;
     double total{};
     std::shared_ptr<const TransferMesh> mesh;
     std::shared_ptr<const FaceProjection> projection;
@@ -1095,6 +1245,8 @@ void IndependentAir::step(Policy policy,Profile *profile,Flow *sample,BoundaryHe
     valid(std::isfinite(policy.thermalGuard) && policy.thermalGuard>=0);
     valid(std::isfinite(policy.boundaryGuard) && policy.boundaryGuard>=0);
     valid(policy.mixing==Mixing::original || policy.mixing==Mixing::boundary || policy.mixing==Mixing::series);
+    valid(std::isfinite(policy.pressureTolerance) && policy.pressureTolerance>=0);
+    motion.work=profile?&timings:nullptr;
     motion.refinement=policy;
     if(auto layout=policy.layout) {
         valid(layout->ticks==gas.ticks+1 && layout->width==gas.width && layout->height==gas.height &&
@@ -1116,7 +1268,7 @@ void IndependentAir::step(Policy policy,Profile *profile,Flow *sample,BoundaryHe
     auto next=std::make_shared<Tracer>();
     auto mesh=tracer?tracer->mesh:nullptr;
     std::vector<double> amount(mesh?mesh->cells.size()+1:0);
-    if(tracer) for(auto &e:tracer->entries) amount[e.cell]=e.amount;
+    if(tracer) tracer->values->unpack(amount);
     bool regrid=!mesh || gas.ticks%10==0;
     if(!regrid) for(auto &[p,q]:motion.emissions)
         if(mesh->cells[mesh->find(p)].level>0) regrid=true;
@@ -1128,7 +1280,8 @@ void IndependentAir::step(Policy policy,Profile *profile,Flow *sample,BoundaryHe
         }
     } else if(regrid) {
         Splits split;
-        if(mesh) split=adaptation<double,true>(*mesh,amount);
+        if(mesh && gas.ticks%10 && policy.refineSourcesOnly) split=mesh->splits;
+        else if(mesh) split=adaptation<double,true>(*mesh,amount);
         for(auto &[p,q]:motion.emissions) requestSource<true>(split,gas.width,gas.height,p);
         if(!mesh || split!=mesh->splits) {
             std::shared_ptr<const TransferMesh> replacement;
@@ -1157,16 +1310,15 @@ void IndependentAir::step(Policy policy,Profile *profile,Flow *sample,BoundaryHe
     double generated=released;
     for(auto &[p,q]:motion.emissions) {amount[mesh->find(p)]+=q;generated+=q;}
     mark(timings.transfer);
-    next->entries.reserve(tracer?std::min(tracer->entries.size(),mesh->cells.size()):0);
     for(int i=0;i<int(mesh->cells.size());++i) if(amount[i]!=0) {
         valid(amount[i]>0);
-        next->entries.push_back({i,amount[i]});
         next->total+=amount[i];
     }
+    next->values=PatchValues<double>::pack(mesh,amount,tracer?tracer->values.get():nullptr);
     double out=escaped+amount.back();
     valid(amount.back()>=0 && std::abs(next->total+out-generated)<1e-6);
     commit();
-    tracer=next->entries.empty()?nullptr:std::move(next);
+    tracer=next->values?std::move(next):nullptr;
     released=generated;
     escaped=out;
     mark(timings.publication);
@@ -1176,9 +1328,7 @@ FieldReading IndependentAir::at(Vec p) const {
     auto result=gas.at(p);
     if(tracer) {
         int i=tracer->mesh->find(p);
-        auto &entries=tracer->entries;
-        auto it=std::lower_bound(entries.begin(),entries.end(),i,[](auto &e,int id){return e.cell<id;});
-        if(it!=entries.end() && it->cell==i) result.smoke=it->amount/tracer->mesh->cells[i].volume;
+        result.smoke=tracer->values->get(tracer->mesh->locate(p),i)/tracer->mesh->cells[i].volume;
     }
     return result;
 }
@@ -1201,10 +1351,10 @@ IndependentAir::Stats IndependentAir::stats() const {
     s.air=gas.stats();
     if(tracer) {
         auto &t=*tracer;
-        s.smoke.records=t.entries.size();
         s.smoke.cells=t.mesh->cells.size();
         s.smoke.faces=t.mesh->faceCount;
-        s.smoke.bytes=sizeof(t)+t.mesh->bytes()+t.entries.capacity()*sizeof(Tracer::Entry);
+        s.smoke.bytes=sizeof(t)+t.mesh->bytes();
+        t.values->describe(s.smoke);
         for(auto c:t.mesh->cells.index) ++s.smoke.levels[c->level];
         if(gas.mesh==t.mesh) {
             s.sharedPatches=t.mesh->regions.size();
@@ -1236,18 +1386,21 @@ IndependentAir IndependentAir::separate(const CondensedAir &coupled) {
     out.released=a.generated.smoke;
     out.escaped=a.exported.smoke;
     a.generated.smoke=a.exported.smoke=a.stored.smoke=0;
-    auto t=std::make_shared<Tracer>();
-    for(auto &e:a.entries) if(e.value.smoke!=0) {
-        t->entries.push_back({int(e.cell),e.value.smoke});
-        t->total+=e.value.smoke;
-        e.value.smoke=0;
-    }
-    if(!t->entries.empty()) {
+    if(a.mesh && coupled.stored.smoke>0) {
+        auto t=std::make_shared<Tracer>();
         t->mesh=a.mesh;
+        std::vector<Gas> carrier(a.mesh->cells.size());
+        a.values->unpack(carrier);
+        std::vector<double> soot(carrier.size());
+        for(size_t i=0;i<carrier.size();++i) {
+            soot[i]=carrier[i].smoke;
+            t->total+=soot[i];
+            carrier[i].smoke=0;
+        }
+        t->values=PatchValues<double>::pack(t->mesh,soot,nullptr);
         out.tracer=t;
+        a.publish(carrier);
     }
-    std::erase_if(a.entries,[](auto &e){return e.value==Gas{};});
-    if(a.entries.empty()) a.mesh.reset();
     return out;
 }
 save::Bytes IndependentAir::save() const {
@@ -1262,8 +1415,8 @@ save::Bytes IndependentAir::save() const {
         std::sort(paths.begin(),paths.end());
         w.put(unsigned(paths.size()));
         for(auto k:paths) w.put(k);
-        w.put(unsigned(tracer->entries.size()));
-        for(auto &e:tracer->entries) {w.put(e.cell);w.real(e.amount);}
+        w.put(unsigned(tracer->values->records));
+        tracer->values->visit([&](unsigned cell,double amount){w.put(cell);w.real(amount);});
     } else {w.put(0);w.put(0);}
     valid(w.data.size()+8<=A::sparseLimit);
     records::Writer file;
@@ -1298,15 +1451,16 @@ IndependentAir IndependentAir::load(records::View bytes) {
     if(count) {
         auto t=std::make_shared<Tracer>();
         t->mesh=std::make_shared<TransferMesh>(a.width,a.height,a.sealed,split);
-        t->entries.reserve(count);
+        std::vector<double> data(t->mesh->cells.size());
         for(unsigned i=0;i<count;++i) {
             auto index=r.get();
             double amount=r.real();
             valid(amount>0 && index<t->mesh->cells.size() && (!i || index>last));
-            t->entries.push_back({int(index),amount});
+            data[index]=amount;
             t->total+=amount;
             last=index;
         }
+        t->values=PatchValues<double>::pack(t->mesh,data,nullptr);
         out.tracer=t;
     }
     out.gas=std::move(a);
