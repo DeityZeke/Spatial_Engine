@@ -53,6 +53,7 @@ class SharedAir {
     // Last positive-axis movement through a half-metre tile, m³/s.
     double flux(Vec centre,int axis) const;
   private:
+    friend class DriftAir;
     // Only XYZ participates in comparisons. The tag belongs to the private
     // execution directory and is rebuilt when a snapshot starts a new branch.
     struct Key:std::array<int,3> {

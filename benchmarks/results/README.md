@@ -1,5 +1,25 @@
 # Experimental results
 
+## Analytical smoke transport
+
+2026-12-25 · R10i following c929b5d. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10i-drift.csv) · [Protocol](../README.md#analytical-smoke-transport) · [Implementation](../../src/README.md#analytical-smoke-transport) · [Checks](../../tests/README.md#analytical-smoke-transport). Medians over three serial runs. All 15 rows repeated outside timing. The R10h control separately reproduced 66 rows outside timing.
+
+**Uniform wind, 384 m each way.** At reversal and on return the analytical pulse occupied one moving box. No numerical inventory, pressure cells or transfers were needed. The maximum centre error over 20,480 ticks was below 5.7 × 10⁻¹⁴ m. Width error stayed below 8.3 × 10⁻¹⁵ m. Each target contained the full gram at leg end. The numerical controls also kept almost all mass within the world, but spread it outside the target.
+
+| Mode | Target at return | Return width σ (m) | Centre probe (g/m³) | End records | Out / back (µs per step) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fixed packed | 45.24% | 3.09776 | 0.4621 | 1,024 | 11.96 / 21.20 |
+| Adaptive compact | 45.24% | 3.09779 | 0.4621 | 694 | 15.37 / 23.58 |
+| Analytical | 100% | 0.14434 | 8.0000 | 1 | 0.0571 / 0.0572 |
+
+These times use a whole-leg replay. Timing individual analytical steps gave about 0.079 µs on average, close to clock granularity. Tracked live heap at return was 144 B for the analytical case including its staging buffer, 211,484 B fixed and 177,556 B adaptive. This measures one passive box with no physical diffusion, obstacles or source feedback.
+
+**Handoff.** For a 1 m long support the first 50 ms step converted 50 mg into four numerical contributions and kept 950 mg analytical. After ten steps half had crossed. At step twenty the last slice had entered. About 989 mg remained in the grid and 11 mg had already left the bounded world. No analytical remnant persisted. The first step including construction of the pressure operator took 163.7 µs. Subsequent phases averaged 16.2 and 17.4 µs per tick.
+
+**Wall and gap.** No smoke reached the far side of the solid wall. With the gap the hybrid path handed off 1 g over 14 slices. Downstream inventory first reached 10 mg at 2.80 s versus 2.15 s for both numerical controls. Peak inventory was 794.6 mg at 10.45 s versus 792.8 mg at 10.35 s. The analytical front carries no early numerical tail. These arrival differences have no independent real-world calibration. The gap averaged 12.34 µs per tick hybrid, 12.98 µs fixed and 18.97 µs adaptive. The largest smoke ledger error across all fixtures was below 3.2 × 10⁻¹⁵ g.
+
+**Decision.** Keep the analytical path optional for passive smoke under known uniform movement. Retain numerical execution for projected regions. The uniform single-pulse timing does not predict the cost of many fragments or sustained sources. Measure repeated releases, overlap, handoff bursts and the cost of retaining numerical tails before wider use. Keep motion resolution and oxygen-dependent combustion separate.
+
 ## Compact atmospheric storage
 
 2026-12-25 · R10h following e269a3e. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10h-storage.csv) · [Protocol](../README.md#compact-atmospheric-storage) · [Implementation](../../src/README.md#compact-atmospheric-storage) · [Tests](../../tests/README.md#compact-atmospheric-storage). Median of each statistic across three serial runs. All 66 rows repeated outside timing. For each resolution the packed and compact direct modes reproduced the reference physical results, transfers and pressure work at recorded precision. The three earlier protocols reproduced all 102 rows outside timing.

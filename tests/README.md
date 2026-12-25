@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Analytical smoke transport
+
+Run `ctest --test-dir build -R "drift_air|shared_air" --output-on-failure`. The [analytical suite](drift_air.cpp) checks all 20,480 translated positions against an independent rational displacement oracle. Verify X width, density, half-box mass, one moving support and zero numerical work. Exercise overlapping contributions, arbitrary fractional queries, different speeds, both export directions, reversal without recovering lost mass and invalid input.
+
+Check a 5% crossing into four receiver tiles in either direction. Repeat until the last of twenty equal slices enters, counting grid exports. Compare a suddenly covered pair of overlapping parcels and an existing donor against explicit numerical initialization at every half-metre address. Check rollback before and after movement, rejection of an oversized crossing and a thermal region taking 27 g from a 125 g box while leaving six moving pieces. Repeat with a solid wall and a 1 m² aperture. See [benchmark protocol](../benchmarks/README.md#analytical-smoke-transport).
+
 ## Compact atmospheric storage
 
 Run `ctest --test-dir build -R shared_air --output-on-failure`. The [shared-air suite](shared_air.cpp) compares packed and compact direct execution against their own reference on both fixed and adaptive grids. Repeat with first-order and limited transport. Across eight 220-step comparisons, require exact per-address pitch and contents, total inventory, exports, cross-resolution transfers and pressure work after wind changes, wall edits and rejected deposits. Compact runs must perform zero packed rebinds.

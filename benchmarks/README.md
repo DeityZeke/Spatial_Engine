@@ -2,6 +2,16 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Analytical smoke transport
+
+Build the Release target `drift_air_bench` and run `build/drift_air_bench.exe` three times serially. Prepend the run number. The [driver](drift_air.cpp) compares [R10h](#compact-atmospheric-storage) fixed packed and adaptive compact controls with analytical boxes and a fixed packed receiver. All numerical paths enable the limited implicit stencil. See [results](results/README.md#analytical-smoke-transport).
+
+- **Journey.** Release 1 g in a 0.5 m cube centred at (64.25, 0.75, 2.25) m in a 512 × 4 × 4 m strip. Advance 10,240 steps of 50 ms at +0.75 m/s, reverse and repeat. Compare every tick with 3/80 m displacement per step and σ = 0.5/√12 m. Observe the 4 m target cubes at x = 448 and 64 m. Sample density at the expected pulse centre at each leg end. Expect 8 g/m³ under pure translation.
+- **Wall.** Start the same cube at (4.25, 0.25, 1.25) m in a 16 × 4 × 4 m domain. Run 240 steps at +0.75 m/s. Compare a wall at x = 8 m with and without a 1 m² gap at floor level. Measure mass downstream inside the domain and sample (8.25, 0.25, 1.25) m. The sides and top allow exports.
+- **Partial.** At +1 m/s start a 1 g, 1 × 0.5 × 0.5 m box ending at the x = 6 m projection boundary of the closed wall. Record steps 1, 2–10 and 11–20 as separate phases. Expect 0.05 g entering four tiles per step. Probe (5.75, 0.5, 1.5) m.
+
+Time the step, inventory, target, flux probe and ledger check. Exclude seeding, panel compilation, statistics and additional moment checks. Journey also has an independent replay timed around each whole leg including queries and conservation checks. Use `batch_us` for this per-tick cost because individual analytical steps approach clock granularity. Zero indicates no batch replay. Report allocations as in R10h. `before_g` and `crossed_g` are phase sums of internal handoffs, `export_g` is cumulative world loss, and `first_10mg_s` measures time to at least 0.01 g inside the target since phase start. Zero peak or arrival time indicates no detection. Centre and width errors apply only to Journey.
+
 ## Compact atmospheric storage
 
 Run the Release [driver](shared_air.cpp) with `build/shared_air_bench.exe --storage` three times serially and prepend the run number. Keep the [R10g fixtures, stage timing and allocation accounting](#persistent-atmospheric-addressing). Compare all six modes in one build. [Measurements](results/README.md#compact-atmospheric-storage) include both direct layouts under both resolution policies.
