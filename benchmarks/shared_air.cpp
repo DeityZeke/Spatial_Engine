@@ -10,6 +10,7 @@ using namespace spatial;
 namespace {
 using Air=SharedAir;
 using Panels=std::shared_ptr<const AirPanels>;
+bool adaptiveRun=false;
 constexpr double dt=.05,thin=1./32;
 constexpr Box left{{3,0,1},{5,2.5,3}},right{{15,0,1},{17,2.5,3}};
 constexpr Box world{{0,0,0},{20,4,4}};
@@ -44,6 +45,7 @@ struct Phase {
     using Clock=std::chrono::steady_clock;
     std::vector<double> times;
     size_t peak{},calls{},cells{},regions{},records{},builds{},solves{},rows{},hits{},transfers{};
+    size_t splits{},merges{},held{};
     double errorJ{},errorG{},imbalance{},toFine{},toCoarse{},arrival{},peakG{},peakJ{};
     double maxUp{},endG{},endJ{};
     explicit Phase(int count) {times.reserve(count);}
@@ -61,6 +63,7 @@ struct Phase {
         check(errorJ<1e-6 && errorG<1e-10);
         maxUp=std::max(maxUp,air.flux({7.25,1,2.25},1));
         double elapsed=std::chrono::duration<double,std::micro>(Clock::now()-begin).count();
+        splits+=w.splits;merges+=w.merges;held+=w.held;
         peak=std::max(peak,allocation::peak-live);
         calls+=allocation::calls-before;
         cells=std::max(cells,w.cells);regions=std::max(regions,w.regions);
@@ -83,7 +86,13 @@ struct Phase {
             <<','<<bytes<<','<<peak<<','<<calls<<','<<cells<<','<<regions<<','<<records<<','<<a.records()
             <<','<<builds<<','<<solves<<','<<rows<<','<<hits<<','<<transfers<<','<<imbalance<<','<<errorJ<<','<<errorG
             <<','<<total.joules<<','<<book.lost.joules<<','<<total.smoke<<','<<book.lost.smoke<<','<<toCoarse
-            <<','<<toFine<<','<<peakG<<','<<arrival<<','<<peakJ<<','<<endG<<','<<endJ<<','<<maxUp<<'\n';
+            <<','<<toFine<<','<<peakG<<','<<arrival<<','<<peakJ<<','<<endG<<','<<endJ<<','<<maxUp;
+        if(adaptiveRun) {
+            auto p=a.profile();
+            std::cout<<','<<splits<<','<<merges<<','<<held<<','<<p.fineRecords<<','<<p.peakSmoke
+                <<','<<p.centreX<<','<<p.sigmaX<<','<<p.positiveJ<<','<<p.negativeJ;
+        }
+        std::cout<<'\n';
     }
 };
 void seed(Air &a,Ledger &ledger,Vec p,Air::Contents v) {
@@ -91,10 +100,12 @@ void seed(Air &a,Ledger &ledger,Vec p,Air::Contents v) {
     a.advance(dt,0,{},s);
     ledger.deposit(v);
 }
-void journey(double pitch,const char *mode,bool limited=false) {
+void journey(double pitch,const char *mode,bool limited=false,bool adaptive=false) {
     constexpr Box a{{62,0,0},{66,4,4}},b{{446,0,0},{450,4,4}};
     size_t base=allocation::live;
-    Air f(512,4,{{0,0,0},{512,4,4}},{a,b},{pitch,std::max(1.,pitch),.05,.005,false,false,limited});
+    Air f(512,4,{{0,0,0},{512,4,4}},
+          adaptive?std::vector<Box>{}:std::vector<Box>{a,b},
+          {pitch,std::max(1.,pitch),.05,.005,false,false,limited,adaptive});
     Ledger book;
     seed(f,book,{64.25,.75,2.25},{1,0});
     for(bool reverse:{false,true}) {
@@ -104,10 +115,14 @@ void journey(double pitch,const char *mode,bool limited=false) {
         m.report(f,book,"journey",reverse?"back":"out",mode,base);
     }
 }
+std::vector<Box> detail(Air::Policy p) {
+    if(p.adaptive) return {};
+    return {{{2,0,0},{6,4,4}},{{14,0,0},{18,4,4}}};
+}
 void smoke(const char *mode,Air::Policy p,bool sealed=false) {
     auto panels=chambers(sealed);
     auto base=allocation::live;
-    Air f(32,4,world,{{{2,0,0},{6,4,4}},{{14,0,0},{18,4,4}}},p);
+    Air f(32,4,world,detail(p),p);
     Ledger book;
     seed(f,book,start,{1,0});
     for(bool reverse:{false,true}) {
@@ -123,10 +138,12 @@ void smoke(const char *mode,Air::Policy p,bool sealed=false) {
         for(double x=15.25;x<17;x+=.5) for(double y=.25;y<2.5;y+=.5)
             for(double z=1.25;z<3;z+=.5) {
                 Vec pos{x,y,z};
-                selected.push_back({pos,f.at(pos)});
+                auto v=f.at(pos);
+                if(f.pitch(pos)==1) {v.smoke/=8;v.joules/=8;}
+                selected.push_back({pos,v});
             }
         auto branchBase=allocation::live;
-        Air tag(32,4,world,{{{2,0,0},{6,4,4}},{{14,0,0},{18,4,4}}},p);
+        Air tag(32,4,world,detail(p),p);
         Ledger tagged;
         for(auto &s:selected) tagged.deposit(s.amount);
         tag.advance(dt,0,{},selected);
@@ -138,7 +155,7 @@ void smoke(const char *mode,Air::Policy p,bool sealed=false) {
 }
 void heated(const char *mode,Air::Policy p) {
     size_t base=allocation::live;
-    Air f(32,4,world,{{{2,0,0},{6,4,4}},{{14,0,0},{18,4,4}}},p);
+    Air f(32,4,world,detail(p),p);
     Ledger book;
     Air::Deposit s[]={{start,{.00013125,630}}};
     for(int cycle=0;cycle<2;++cycle) {
@@ -148,12 +165,55 @@ void heated(const char *mode,Air::Policy p) {
         m.report(f,book,"plume",cycle?"second":"first",mode,base);
     }
 }
+void pairRun(const char *mode,Air::Policy p) {
+    size_t base=allocation::live;
+    Air f(512,4,{{0,0,0},{512,4,4}},{},p);
+    Ledger book;
+    Air::Deposit s[]={{{64.25,.75,2.25},{.00013125,630}},{{448.25,.75,2.25},{.00013125,630}}};
+    Box target{{446,0,0},{450,4,4}};
+    for(int cycle=0;cycle<3;++cycle) {
+        int steps=cycle==2?2400:600;
+        Phase m(steps);
+        for(int i=0;i<steps;++i)
+            m.step(f,book,0,{},target,std::span(s).first(cycle<2 && i<100?2:0));
+        check(m.regions==2 && !f.operatorAt({256,1,1}));
+        m.report(f,book,"pair",cycle==2?"cool":cycle?"second":"first",mode,base);
+    }
 }
-int main() try {
+void compare() {
+    Air::Policy fine{.5,1},coarse,adaptive;
+    adaptive.adaptive=true;
+    auto hold=adaptive;
+    hold.hold=20;
+    heated("fine",fine);
+    heated("mixed",coarse);
+    heated("adaptive",adaptive);
+    heated("hold",hold);
+    for(auto p:{fine,adaptive,hold}) pairRun(!p.adaptive?"fine":p.hold?"hold":"adaptive",p);
+    fine.limited=coarse.limited=adaptive.limited=true;
+    smoke("extended",{.5,1,.05,.005,true});
+    smoke("fine",fine);
+    smoke("mixed",coarse);
+    smoke("adaptive",adaptive);
+    smoke("sealed",adaptive,true);
+    journey(.5,"fine",true);
+    journey(1,"mixed",true);
+    journey(1,"adaptive",true,true);
+}
+}
+int main(int argc,char **argv) try {
+    adaptiveRun=argc==2 && std::string_view(argv[1])=="--adaptive";
+    check(argc==1 || adaptiveRun);
     std::cout<<std::setprecision(10)<<"case,phase,mode,ticks,mean_us,median_us,p95_us,p99_us,max_us,live_B,"
         "peak_extra_B,calls,max_cells,max_regions,max_records,end_records,builds,solves,rows,hits,transfers,"
         "imbalance_m3s,error_J,error_g,stored_J,export_J,stored_g,export_g,to_coarse_g,to_fine_g,"
-        "peak_target_g,peak_s,peak_target_J,end_target_g,end_target_J,peak_exterior_up_m3s\n";
+        "peak_target_g,peak_s,peak_target_J,end_target_g,end_target_J,peak_exterior_up_m3s";
+    if(adaptiveRun) {
+        std::cout<<",splits,merges,held,end_fine,peak_g_m3,centre_x_m,sigma_x_m,positive_J,negative_J\n";
+        compare();
+        return 0;
+    }
+    std::cout<<'\n';
     smoke("extended",{.5,1,.05,.005,true});
     smoke("local",{.5,1});
     smoke("mixed",{});

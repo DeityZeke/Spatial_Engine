@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Adaptive atmospheric inventory
+
+Run `ctest --test-dir build -R shared_air --output-on-failure`. The [same suite](shared_air.cpp) checks a weak 1 µg tracer under exact half-metre translation for 384 m and back without pinned boxes. Verify the centre, width, concentration, occupied records and absence of pressure work each step. Check 32 alternating injections and condensations, partial-volume queries, splitting ahead of movement, uniform warm interiors with active pressure and conservation of a trace below both detail floors. Advect ±0.1 J into different children of one parent. Require both signed subtotals to survive ten stationary steps.
+
+Exercise a wall bisecting a coarse parent, open one 0.25 m² tile and require positive through-flow and tracer delivery. Check wall removal, bounded operator retention on contraction, unsupported pitch and rollback of an excessive deposit after a proposed geometry and resolution change. The [fractional-step benchmark](../benchmarks/README.md#adaptive-atmospheric-inventory) measures dispersion separately.
+
 ## Shared exterior atmosphere
 
 Run `ctest --test-dir build -R "shared_air|thermal_flow|implicit_flow" --output-on-failure`. [Shared inventory tests](shared_air.cpp) check complete transfers into coarse cells followed by equal-area return to four or sixteen children, including signed heat. Advance a pulse exactly one half-metre cell per step over 384 m and back. Require one occupied cell, no pressure work and no exports. Check a linear slope against its integrated outgoing slice, then reverse repeatedly and independently close the budget without negative smoke.

@@ -1,5 +1,32 @@
 # Experimental results
 
+## Adaptive atmospheric inventory
+
+2026-12-25 · R10f following 0f723c5. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Three raw runs](2026-12-25-r10f-inventory.csv) · [Protocol](../README.md#adaptive-atmospheric-inventory) · [Implementation](../../src/README.md#adaptive-atmospheric-inventory) · [Checks](../../tests/README.md#adaptive-atmospheric-inventory). Each statistic is the median over three serial runs. All 36 rows per run repeated at recorded precision outside timing. Largest ledger errors were below 7.3 × 10⁻¹⁰ J and 6.9 × 10⁻¹⁵ g.
+
+**Transport over 384 m each way.** All numerical modes use the limited implicit stencil where available. Each phase ran for 512 s without pressure work. The table gives the spatial profile at the end of each leg. Target mass is the largest inventory observed inside the 4 m cube during that leg.
+
+| Mode / leg | Target peak (g) | Centre X (m) | Width σ (m) | Maximum (g/m³) | Records | Mean / p99 (µs) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact translation out | 1 | 448.25 | 0.144 | 8 | — | — |
+| Fine out | 0.5400 | 448.260 | 2.568 | 0.560 | 896 | 44.9 / 73.8 |
+| Mixed out | 0.3290 | 448.486 | 4.400 | 0.083 | 478 | 27.3 / 45.5 |
+| Adaptive out | 0.5400 | 448.260 | 2.568 | 0.560 | 609 | 72.1 / 138.5 |
+| Exact translation back | 1 | 64.25 | 0.144 | 8 | — | — |
+| Fine back | 0.4524 | 64.307 | 3.098 | 0.462 | 1,024 | 83.7 / 111.0 |
+| Mixed back | 0.2659 | 64.504 | 5.446 | 0.067 | 568 | 43.5 / 53.6 |
+| Adaptive back | 0.4524 | 64.307 | 3.098 | 0.462 | 694 | 107.7 / 167.2 |
+
+The outbound peak occurred at 511.35 s for all three candidates. The return peak was still at the end of the sample. Adaptive performed 768 occupied-parent splits and 746 merges. At return, 208 of 694 records were fine and tracked live allocations were 53,120 B against 73,824 B fine. Even the fine solution spread substantially. There is no explicit physical diffusion here. Reducing numerical spreading remains a separate transport problem.
+
+**Two buildings.** Under local pressure and limited exterior transport, the fine and adaptive runs each delivered 405.3 mg by reversal. Isolate that mass in the second room and reverse the wind. Both returned a peak 141.7 mg to the source room at 18.9 s. Mixed delivered 234.9 mg and returned 49.3 mg at 19.45 s. The sealed adaptive receiver took zero. The extended control delivered 330.4 mg and returned 103.9 mg. It also changes the transport stencil since its entire wind field is projected. The fine and adaptive comparison is the cleaner test of addressing. The adaptive tagged branch ended with 966 records against 1,232 fine and cost 129.0 against 104.9 µs per step.
+
+**Heating and reversal.** After two 30 s cycles the mixed run retained 74,872.39 J against 62,629.43 J fine. Adaptive retained 62,629.42 J. End records fell from 2,560 fine to 2,105 adaptive, while second-cycle mean tick time rose from 530 to 675 µs. The adaptive p99 was 1,683 µs. Delaying contraction by up to one second reduced builds from 55 to 49 and solves from 271 to 256 over both cycles. It retained 62,629.57 J, with a second-cycle mean of 668 µs and p99 of 1,695 µs. Keep the delay optional. Fewer builds gave little time back.
+
+**Distant pair.** Two prescribed 12.6 kW sources 384 m apart used two local regions, at most 1,536 motion cells and 12 builds over two cycles plus 120 s of cooling. There were no delayed contractions and no additional builds during cooldown. At the end fine retained 5,038.70986 J in 1,536 records and adaptive 5,038.70998 J in 1,228 records. Adaptive performed zero further merges during cooldown. Mean ticks for the first cycle, second cycle and cooldown were 245, 299 and 254 µs adaptive versus 193, 238 and 199 µs fine. The sustained 200 µs goal remains open.
+
+**Decision.** Keep adaptive addressing as a headless fidelity experiment. It recovers the fine local result in these fixtures with fewer stored records, but the full inventory scans, temporary index, repartition and transport together cost more. Measure their separate costs and try reusing local summaries and stable addressing before changing any client defaults. Retain the analytical translation and fine controls. No combustion or material feedback in these trials.
+
 ## Shared exterior atmosphere
 
 2026-12-25 · R10e following 462a12c. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Three raw runs](2026-12-25-r10e-shared-air.csv) · [Protocol](../README.md#shared-exterior-atmosphere) · [Implementation](../../src/README.md#shared-exterior-atmosphere) · [Checks](../../tests/README.md#shared-exterior-atmosphere). Each statistic is the median over three serial runs. All non-timing columns repeated at recorded precision. Measurements cover a headless experiment.

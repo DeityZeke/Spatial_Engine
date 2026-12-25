@@ -2,6 +2,15 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Adaptive atmospheric inventory
+
+Build `shared_air_bench` in Release and run `build/shared_air_bench.exe --adaptive` three times serially. Keep the original no-argument protocol available. [Recorded results](results/README.md#adaptive-atmospheric-inventory) use the [R10e fixtures and timing boundaries](#shared-exterior-atmosphere) with these settings.
+
+- Fine uses local projection and 0.5 m inventories. Mixed retains the 1 m exterior with the earlier fixed detail boxes. Adaptive starts with a 1 m exterior and **no pinned boxes**, even around openings and measurement sites. Hold adds up to 20 steps of delayed pressure contraction. All retain 0.05 K activation and 0.5% response tolerance.
+- Rooms and Journey use limited reconstruction wherever the equal-pitch implicit stencil permits. Extended projects the whole two-room domain and therefore uses first-order transport throughout. Seal the receiving room under adaptive selection. In the tagged branch copy only the fraction of each record inside the receiver. Use the exact translated 0.5 m cube as the Journey oracle. It holds 1 g at 8 g/m³ with X standard deviation 0.5/√12 m, centred at x = 448.25 m at reversal and 64.25 m on return.
+- Plume and Pair use first-order transport everywhere. Pair places two identical plume sources at (64.25, 0.75, 2.25) and (448.25, 0.75, 2.25) m in the Journey strip under still air. Run two 30 s cycles, each starting with 5 s of prescribed input per source, then cool for another 120 s. Sample the second 4 m cube as target. Check that the middle has no operator at phase end and at most two regions were active.
+- Count occupied parent splits and merges before transport, retained box steps and end-of-phase fine records. The untimed phase-end profile measures spatial maximum smoke concentration, smoke-weighted X centre and width (including uniform within-cell variance), and positive and negative energy separately. For Pair the width includes source separation. `peak_s` is time of the largest target mass within each phase, with zero for no arrival. A maximum at reversal or the end can be truncated. The step timer includes adaptive indexing, repartition and publication.
+
 ## Shared exterior atmosphere
 
 Run the optional Release [driver](shared_air.cpp) from the repository root.

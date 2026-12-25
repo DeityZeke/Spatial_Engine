@@ -17,9 +17,12 @@ class SharedAir {
         bool extended=false; // control with one projection over the entire world box
         bool fresh=false;
         bool limited=false; // slope-limited reconstruction on uniform implicit runs
+        bool adaptive=false; // refine metre parents before transport
+        unsigned hold=0; // maximum consecutive steps deferring pressure contraction
     };
     struct Work {
         size_t regions{},cells{},operators{},solves{},hits{},rows{},transfers{};
+        size_t splits{},merges{},held{};
         double imbalance{};
         Contents exported{},toFine{},toCoarse{};
     };
@@ -27,6 +30,11 @@ class SharedAir {
     // Deposits arrive after transport. Re-supply the complete panel snapshot.
     Work advance(double seconds,double wind,std::shared_ptr<const AirPanels> panels={},
                  std::span<const Deposit> deposits={});
+    struct Profile {
+        double peakSmoke{},centreX{},sigmaX{},positiveJ{},negativeJ{};
+        size_t fineRecords{};
+    };
+    Profile profile() const;
     Contents inventory() const;
     Contents inventory(Box aligned) const;
     Contents at(Vec point) const; // total in the containing inventory cell
@@ -37,7 +45,7 @@ class SharedAir {
     double flux(Vec centre,int axis) const;
   private:
     using Key=std::array<int,3>;
-    struct Region {Box box;ThermalFlow flow;bool thermal;};
+    struct Region {Box box;ThermalFlow flow;bool thermal;unsigned age;};
     std::shared_ptr<const AirPanels> geometry;
     int width,height;
     Box world;
@@ -47,6 +55,20 @@ class SharedAir {
     using Entry=std::pair<Key,Contents>;
     std::vector<Entry> values,scratch;
     std::vector<int> lookup; // temporary index into unpublished scratch
+    // Dense ordinals for occupied metre addresses. No per-parent allocation.
+    struct ParentIndex {
+        struct Slot {unsigned tag{},ordinal{};};
+        std::vector<Slot> slots;
+        unsigned count{};
+        size_t slot(unsigned tag) const;
+        unsigned find(unsigned key) const;
+        unsigned insert(unsigned key);
+    };
+    ParentIndex refined;
+    void adapt(const SharedAir &,double,const AirPanels *,std::span<const Deposit>,
+               const std::vector<Box> &,Work &);
+    Work transport(double,double,std::shared_ptr<const AirPanels>,std::span<const Deposit>,
+                   const std::vector<Box> &,std::span<const unsigned>,Work);
     Contents &receive(Key);
     std::vector<Region> regions;
     Key address(Vec point) const;
