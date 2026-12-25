@@ -2,6 +2,19 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Compact atmospheric storage
+
+Run the Release [driver](shared_air.cpp) with `build/shared_air_bench.exe --storage` three times serially and prepend the run number. Keep the [R10g fixtures, stage timing and allocation accounting](#persistent-atmospheric-addressing). Compare all six modes in one build. [Measurements](results/README.md#compact-atmospheric-storage) include both direct layouts under both resolution policies.
+
+| Inventory | Reference execution | Direct, packed offsets | Direct, local slots |
+| --- | --- | --- | --- |
+| Fixed 0.5 m | `fine` | `fine_direct` | `fine_compact` |
+| Adaptive 0.5 / 1 m | `rebuild` | `persistent` | `compact` |
+
+Within each row compare all physical outcomes, pitch changes and pressure work against its reference. Across rows, compare plume spread and heating independently from time and memory. Fixed fine uses sparse occupied records at one pitch. It does not allocate the entire domain. Keep limited reconstruction on Rooms and Journey, first-order transfers on Pair and Plume. Re-run the previous three protocols separately.
+
+`rebinds` counts complete packed offset rebuilds. `local_changes` counts individual parent run edits including creation, resizing, repartition and retirement. These operations have different costs. `end_single`, `end_partial` and `end_dense` count compact parents with one, two through seven, and eight occupied lanes. `slot_capacity` includes recycled and spare slots. All five additional columns are zero for noncompact modes. Compact initial attachment is charged to publication or cold setup. As with R10g, driver seeding and isolated priming happen before the timed phase.
+
 ## Persistent atmospheric addressing
 
 Build the Release [shared-air driver](shared_air.cpp) and run `build/shared_air_bench.exe --persistent` three times serially. Prepend a run number and keep all rows. [Results](results/README.md#persistent-atmospheric-addressing) compare local fine, R10f full adaptive rebuilding and R10g persistent adaptive maintenance with the same profiling clocks enabled. Use the [R10f conditions](#adaptive-atmospheric-inventory) for Pair, Plume, Rooms (open, tagged and return) and Journey. Disable pressure shrink delay throughout. Run the no-argument and `--adaptive` protocols separately for regression checks.

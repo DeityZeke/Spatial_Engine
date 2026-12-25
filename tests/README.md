@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Compact atmospheric storage
+
+Run `ctest --test-dir build -R shared_air --output-on-failure`. The [shared-air suite](shared_air.cpp) compares packed and compact direct execution against their own reference on both fixed and adaptive grids. Repeat with first-order and limited transport. Across eight 220-step comparisons, require exact per-address pitch and contents, total inventory, exports, cross-resolution transfers and pressure work after wind changes, wall edits and rejected deposits. Compact runs must perform zero packed rebinds.
+
+Insert and retire children out of lane order before a distant record in XYZ order, three times for each resolution policy. Check the distant slot number, the single/partial/full populations, one local change per step, contiguous occupied slots in lane order, signed heat, snapshot isolation and cold recovery after late rejection. Reject compact storage without direct routing. See [the six-way comparison](../benchmarks/README.md#compact-atmospheric-storage).
+
 ## Persistent atmospheric addressing
 
 Run `ctest --test-dir build -R shared_air --output-on-failure`. The [suite](shared_air.cpp) runs the R10f adaptive checks with both policies. Verify no repeated summaries or layout rebuild on a stable idle step, one dirty parent after one edit, reuse across unrelated insertion, independent snapshot advancement and retirement through export. Reject persistent mode without adaptive addressing.

@@ -1,5 +1,37 @@
 # Experimental results
 
+## Compact atmospheric storage
+
+2026-12-25 · R10h following e269a3e. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10h-storage.csv) · [Protocol](../README.md#compact-atmospheric-storage) · [Implementation](../../src/README.md#compact-atmospheric-storage) · [Tests](../../tests/README.md#compact-atmospheric-storage). Median of each statistic across three serial runs. All 66 rows repeated outside timing. For each resolution the packed and compact direct modes reproduced the reference physical results, transfers and pressure work at recorded precision. The three earlier protocols reproduced all 102 rows outside timing.
+
+**Mean complete tick in µs.** Fixed and adaptive now have equivalent direct execution choices. Compare across a row within each resolution to isolate routing and storage costs. The reference columns use the earlier fixed and rebuilding adaptive paths.
+
+| Workload | Fixed reference | Fixed packed | Fixed compact | Adaptive reference | Adaptive packed | Adaptive compact |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Isolated edit | 23.4 | 15.0 | 18.5 | 73.5 | 19.5 | 19.4 |
+| Pair cycle 1 | 238.8 | 101.4 | 99.1 | 268.9 | 111.3 | 107.2 |
+| Pair cycle 2 | 276.3 | 124.5 | 120.2 | 327.0 | 135.2 | 132.0 |
+| Pair cooldown | 228.8 | 91.2 | 85.2 | 287.4 | 101.8 | 98.0 |
+| Plume cycle 2 | 524.6 | 300.1 | 293.4 | 727.4 | 355.0 | 334.7 |
+| Tagged return | 125.1 | 46.6 | 45.2 | 146.8 | 60.3 | 58.1 |
+| Journey out | 47.6 | 11.3 | 13.9 | 73.4 | 15.3 | 15.8 |
+| Journey back | 89.5 | 20.3 | 26.1 | 107.9 | 20.8 | 21.8 |
+
+**Tracked live bytes at phase end.** Includes execution metadata, spare buffer capacity and pressure data. The compact directory helps most when single-lane parents dominate. The fixed reference used 81,920 B in isolated edits and 73,824 B on return, illustrating the remaining memory cost of either direct approach.
+
+| Workload | Fixed packed | Fixed compact | Adaptive packed | Adaptive compact |
+| --- | ---: | ---: | ---: | ---: |
+| Isolated edit | 336,604 | 200,544 | 369,372 | 249,712 |
+| Pair cooldown | 652,504 | 646,444 | 721,304 | 695,316 |
+| Plume cycle 2 | 1,009,856 | 965,716 | 1,156,144 | 1,119,080 |
+| Journey back | 211,580 | 144,072 | 240,108 | 177,556 |
+
+**Address stability.** The adaptive round trip changed from 1,200 and 800 packed rebinds to zero. The two legs performed 1,216 and 819 local run edits. At return 486 parents held one lane each and 26 held eight, for 694 records with capacity for 878 execution slots. The fixed compact run held 512 two-lane parents. The compact path still scans records when membership changes and can reorder published keys. Its adaptive return p99 decreased from 47.8 to 35.6 µs while the mean rose from 20.8 to 21.8 µs.
+
+**Decision.** Direct execution accounts for substantial savings even with fixed resolution. Fixed compact was fastest for the heated pair and plume. Fixed packed was fastest for uniform transport and isolated edits. Adaptive compact saved 32.4% of adaptive packed memory in isolated edits and 26.1% on return, but only 3.6% in cooldown. Retain these choices as experimental policies without automatic switching. The compact pair means met 200 µs for prescribed sources, while second-cycle p99 reached 630.1 µs fixed and 646.1 µs adaptive. Projection alone averaged 210.4 and 212.8 µs respectively in the second plume cycle.
+
+The numerical return fraction remains about 45.2% under both inventory policies. Investigate continuous translation under uniform motion separately. Preserve changing wind, obstruction, inventory and export checks at transitions to numerical transport. No live combustion or client adoption in this trial.
+
 ## Persistent atmospheric addressing
 
 2026-12-25 · R10g following 8304f98. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10g-persistent.csv) · [Protocol](../README.md#persistent-atmospheric-addressing) · [Implementation](../../src/README.md#persistent-atmospheric-addressing) · [Tests](../../tests/README.md#persistent-atmospheric-addressing). Median of each statistic across three serial runs. The 33 rows repeated outside timing. All recorded physical and pressure results agreed between the two adaptive paths. The original R10e and R10f protocols separately reproduced their 33 and 36 rows outside timing.

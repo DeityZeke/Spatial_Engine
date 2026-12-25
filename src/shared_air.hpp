@@ -19,13 +19,15 @@ class SharedAir {
         bool limited=false; // slope-limited reconstruction on uniform implicit runs
         bool adaptive=false; // refine metre parents before transport
         unsigned hold=0; // maximum consecutive steps deferring pressure contraction
-        bool persistent=false; // reuse compatible adaptive addressing
+        bool persistent=false; // direct addressing for adaptive or fixed half-metre inventory
         bool timings=false; // optional diagnostic clocks
+        bool compact=false; // persistent local slots instead of packed offsets
     };
     struct Work {
         enum Phase { support, summary, decision, remap, projection, transfer, publication, phases };
         std::array<double,phases> us{};
         size_t summaries{},decisions{},reused{},direct{},ordered{},created{},retired{},rebinds{},layouts{};
+        size_t localChanges{},single{},partial{},dense{},slotCapacity{};
         size_t regions{},cells{},operators{},solves{},hits{},rows{},transfers{};
         size_t splits{},merges{},held{};
         double imbalance{};
@@ -46,10 +48,17 @@ class SharedAir {
     double pitch(Vec point) const;
     size_t records() const {return values.size();}
     const void *operatorAt(Vec point) const;
+    // Diagnostic only. -1 if unbound. Never a durable spatial identity.
+    int localSlot(Vec point) const;
     // Last positive-axis movement through a half-metre tile, m³/s.
     double flux(Vec centre,int axis) const;
   private:
-    using Key=std::array<int,3>;
+    // Only XYZ participates in comparisons. The tag belongs to the private
+    // execution directory and is rebuilt when a snapshot starts a new branch.
+    struct Key:std::array<int,3> {
+        unsigned owner{};
+        Key(int x=0,int y=0,int z=0):array{x,y,z} {}
+    };
     struct Region {Box box;ThermalFlow flow;bool thermal;unsigned age;};
     std::shared_ptr<const AirPanels> geometry;
     int width,height;
@@ -72,11 +81,16 @@ class SharedAir {
     ParentIndex refined;
     static void remap(std::vector<Entry> &,Key,Contents,bool,Work &);
     struct Maintenance;
+    struct Compact;
+    std::shared_ptr<Compact> local;
     std::shared_ptr<Maintenance> cache; // private, disposable execution data
     void adapt(const SharedAir &,double,const AirPanels *,std::span<const Deposit>,
                const std::vector<Box> &,Work &);
-    template<bool persistent> Work transport(double,double,std::shared_ptr<const AirPanels>,std::span<const Deposit>,
-                   const std::vector<Box> &,std::span<const unsigned>,Work);
+    template<class Directory> bool decide(Directory &,double,const AirPanels *,
+                   std::span<const Deposit>,const std::vector<Box> &,Work &);
+    template<class Directory> bool repartition(Directory &,Work &);
+    template<bool persistent,class Directory=Maintenance> Work transport(double,double,std::shared_ptr<const AirPanels>,std::span<const Deposit>,
+                   const std::vector<Box> &,std::span<const unsigned>,Work,Directory *directory=nullptr);
     Contents &receive(Key);
     std::vector<Region> regions;
     Key address(Vec point) const;

@@ -317,13 +317,66 @@ void maintenance() {
     p.adaptive=false;
     reject([&]{Air invalid(16,4,hall,{},p);});
 }
-void equivalent(bool limited) {
+void localSlots(bool adaptiveMode) {
+    Air::Policy p;
+    p.pitch=adaptiveMode?1:.5;
+    p.adaptive=adaptiveMode;
+    p.compact=p.persistent=true;
+    Air a(16,4,hall,{},p);
+    Vec far{14.75,.25,1.75};
+    Air::Deposit first[]={{far,{1,0}}};
+    a.advance(dt,0,{},first);
+    int farSlot=a.localSlot(far);
+    check(farSlot>=0);
+    // Insert before the existing record in XYZ order. Vary the occupied
+    // mask in a non-monotone lane order, then retire every added child.
+    constexpr int order[]={5,0,3,1,7,2,6,4};
+    auto point=[](int lane) {
+        return Vec{2.25+.5*(lane>>2),.25+.5*((lane>>1)&1),1.25+.5*(lane&1)};
+    };
+    for(int repeat=0;repeat<3;++repeat) {
+        for(int sign:{1,-1}) for(int i=0;i<8;++i) {
+            auto pos=point(order[i]);
+            Air::Deposit s[]={{pos,{0,double(sign)}}};
+            auto w=a.advance(dt,0,{},s);
+            check(!w.rebinds && w.localChanges==1);
+            check(a.localSlot(far)==farSlot && a.at(far).smoke==1);
+            int n=sign>0?i+1:7-i;
+            check(w.single==size_t(1+(n==1)) && w.partial==size_t(n>1 && n<8) && w.dense==size_t(n==8));
+            near(a.inventory().joules,n);
+            int previous=-1;
+            for(int j=0;j<8;++j) {
+                int slot=a.localSlot(point(j));
+                if(!a.at(point(j)).joules) {check(slot==-1);continue;}
+                check(slot>=0 && slot!=farSlot && (previous<0 || slot==previous+1));
+                previous=slot;
+            }
+        }
+        check(a.records()==1);
+    }
+    auto snapshot=a;
+    Air::Deposit early[]={{{.25,.25,.25},{.1,0}}};
+    a.advance(dt,0,{},early);
+    check(snapshot.records()==1 && snapshot.localSlot(far)==farSlot);
+    check(a.records()==2 && a.at(far)==snapshot.at(far));
+    auto before=a.inventory();
+    Air::Deposit invalid[]={{{4.25,.25,1.25},{1,1e9}}};
+    reject([&]{a.advance(dt,1,{},invalid);});
+    check(a.inventory()==before && a.localSlot(far)<0);
+    a.advance(dt,0);
+    check(a.localSlot(far)>=0 && a.inventory()==before);
+    p.persistent=false;
+    reject([&]{Air invalidMode(16,4,hall,{},p);});
+}
+void equivalent(bool limited,bool fixed,bool compact) {
     auto p=adaptive(false);
     p.limited=limited;
+    if(fixed) {p.pitch=.5;p.adaptive=false;}
     p.hold=5;
     std::vector<Box> pinned={{{7,1,0},{8,3,2}}};
     Air full(16,4,hall,pinned,p);
     p.persistent=true;
+    p.compact=compact;
     Air cached(16,4,hall,pinned,p);
     auto wall=panel(8.5);
     auto compare=[&] {
@@ -350,6 +403,7 @@ void equivalent(bool limited) {
         }
         auto a=full.advance(dt,speed,panels,sources);
         auto b=cached.advance(dt,speed,panels,sources);
+        if(compact) check(!b.rebinds);
         check(a.splits==b.splits && a.merges==b.merges && a.held==b.held);
         check(a.cells==b.cells && a.solves==b.solves && a.operators==b.operators);
         check(a.transfers==b.transfers && a.exported==b.exported &&
@@ -379,5 +433,9 @@ int main() try {
         travellingDetail(reuse);condensation(reuse);opposite(reuse);automaticPanel(reuse);
         aperture(reuse);weakTail(reuse);contraction(reuse);
     }
-    maintenance();equivalent(false);equivalent(true);
+    maintenance();
+    for(bool fixed:{false,true}) {
+        localSlots(!fixed);
+        for(bool limited:{false,true}) for(bool compact:{false,true}) equivalent(limited,fixed,compact);
+    }
 } catch(const std::exception &e) {std::cerr<<e.what()<<'\n';return 1;}

@@ -3,6 +3,7 @@
 #include "changes.hpp"
 #include "air_panels.hpp"
 #include <chrono>
+#include <bit>
 #include <unordered_map>
 
 namespace spatial {
@@ -92,7 +93,9 @@ bool aligned(Box b,Box domain,double h) {
 SharedAir::SharedAir(int w,int h,Box b,std::vector<Box> fine,Policy p):
     width(w),height(h),world(b),detail(std::move(fine)),policy(p) {
     require(w>=2 && h>=2 && w<=512 && h<=512 && (p.pitch==.5 || p.pitch==1 || p.pitch==2));
-    require(!p.persistent || p.adaptive);
+    require(!p.compact || p.persistent);
+    if(p.persistent && !p.adaptive)
+        require(p.pitch==.5 && p.halo==std::floor(p.halo) && aligned(b,b,1));
     require(!p.adaptive || p.pitch==1);
     require(p.halo>=p.pitch && p.halo<=8 && std::floor(p.halo/p.pitch)*p.pitch==p.halo);
     require(p.threshold>=0 && p.threshold<=1 && p.tolerance>=0 && p.tolerance<=.1);
@@ -239,6 +242,10 @@ struct SharedAir::Maintenance {
     Maintenance &operator=(const Maintenance &)=delete;
     struct Group {
         Summary data;
+        Vec origin() const {return data.lo;}
+        bool detailed() const {return data.fine;}
+        bool varied(double threshold) const {return data.contrast(threshold);}
+        int index(unsigned child) const {return slot[child];}
         std::array<Group*,6> adjacent{};
         std::array<int,8> slot{};
         unsigned mask{},previous{},requests{};
@@ -317,6 +324,7 @@ struct SharedAir::Maintenance {
     // changed total can invalidate a neighbour's face comparison.
     void summarize(const SharedAir &air,Work &w) {
         if(unbound) bind(air,w);
+        if(!air.policy.adaptive) return;
         for(auto &[id,g]:parents) if(g.dirty) {
             ++w.summaries;
             Summary a;
@@ -331,70 +339,301 @@ struct SharedAir::Maintenance {
         }
     }
 
-    bool decide(const SharedAir &air,double speed,const AirPanels *panels,std::span<const Deposit> deposits,
-                const std::vector<Box> &boxes,Work &w) {
-        nextPins.clear();
-        for(auto &s:deposits) {
-            require(air.world.contains(s.point));
-            if(s.amount!=Contents{}) nextPins.push_back(parent(s.point));
-        }
-        refresh|=panels!=air.geometry.get() || pins!=nextPins;
-        pins.swap(nextPins);
-        for(auto &[id,g]:parents) {
-            auto &a=g.data;
-            bool projected=std::any_of(boxes.begin(),boxes.end(),[&](Box b){return b.contains(a.lo);});
-            int axes=projected?3:(speed!=0?1:0);
-            bool contrast=g.dirty?a.contrast(air.policy.threshold):g.contrast;
-            // An internal contrast already asks for all receiving faces.
-            // Variations outside the parent cannot change that request.
-            if(g.axes!=axes || contrast!=g.contrast || (!contrast && axes && g.external)) {
-                ++w.decisions;
-                unsigned requests=contrast?64:0;
-                for(int f=0;f<2*axes;++f) {
-                    auto other=g.adjacent[f];
-                    if((other || air.world.contains(neighbour(a.lo,f))) &&
-                       (contrast || a.edge(other?other->data.total:Contents{})))
-                        requests|=64|(1u<<f);
-                }
-                refresh|=g.requests!=requests;
-                g.requests=requests;
-                g.axes=axes;
-                g.contrast=contrast;
-            } else ++w.reused;
-            g.dirty=g.external=g.hot=false;
-        }
-        if(!refresh) return false;
-        ++w.layouts;
-        refresh=false;
-        next.count=0;
-        std::fill(next.slots.begin(),next.slots.end(),ParentIndex::Slot{});
-        for(auto id:pins) next.insert(id);
-        if(panels) for(auto &t:panelTiles(*panels,{double(air.width),double(air.height),double(air.width)})) {
-            if(air.world.contains(t.low)) next.insert(parent(t.low));
-            if(air.world.contains(t.high)) next.insert(parent(t.high));
-        }
-        for(auto &[id,g]:parents) if(g.requests) {
-            next.insert(id);
-            for(int f=0;f<6;++f) if(g.requests&(1u<<f)) next.insert(parent(neighbour(g.data.lo,f)));
-        }
-        return true;
+    // Packed offsets are fast when the inventory shape is stable.
+    struct Route {Group *group;unsigned child;int slot;};
+    Route route(Key,size_t i) {return {owners[i].group,owners[i].child,int(i)};}
+    Group *across(Group &g,int face) {return g.adjacent[face];}
+    int find(Key k) const {
+        auto it=parents.find(parent(low(k)));
+        return it==parents.end()?-1:it->second.slot[lane(k)];
     }
-    bool repartition(const SharedAir &air,Work &w) {
-        replacement.clear();
-        for(auto &[id,g]:parents) {
-            auto &a=g.data;
-            g.remap=a.fine!=(air.pitch(a.lo)==.5);
-            if(!g.remap) continue;
-            SharedAir::remap(replacement,air.address(a.lo),a.total,!a.fine,w);
+    static Contents total(Group &g) {return g.data.total;}
+    template<class F> void each(F visit) {
+        for(auto &[id,g]:parents) visit(id,g);
+    }
+    void begin(size_t n) {output.assign(n,Contents{});}
+    Contents &destination(int i) {return output[i];}
+    Contents prior(int i,const std::vector<Entry> &v) {return v[i].second;}
+    Contents take(Route r) {
+        auto v=output[r.slot];
+        if(v==Contents{}) unbound=true;
+        return v;
+    }
+    void finish(SharedAir &,bool,Work &) {}
+    bool oversized(size_t n) const {return owners.capacity()>std::max<size_t>(32,4*n);}
+};
+
+// Group numbers and occupied lane addresses are independent of publication
+// order. Only a changed mask needs a new run. Every existing key carries
+// its parent number through sorting, even when its packed position changes.
+struct SharedAir::Compact {
+    struct Cell {Contents input{},output{};};
+    struct Group {
+        unsigned key{},base{};
+        std::array<unsigned,6> adjacent{};
+        uint8_t mask{},pending{},requests{};
+        int8_t axes=-1;
+        bool fine=false,dirty=true,external=true,contrast=false,updated=false,remap=false,hot=false,editing=false;
+        Vec origin() const {return {double(key&511),double((key>>9)&511),double(key>>18)};}
+        int index(unsigned lane) const {
+            unsigned bit=1u<<lane;
+            if(!(mask&bit)) return -1;
+            return int(base+(mask==255?lane:std::popcount(mask&(bit-1))));
         }
-        if(!w.splits && !w.merges) return false;
-        for(size_t i=0;i<owners.size();++i)
-            if(!owners[i].group->remap) replacement.push_back(air.values[i]);
-        if(replacement.size()>budget) throw std::length_error("Shared air refinement budget");
-        std::sort(replacement.begin(),replacement.end(),[](auto &a,auto &b){return a.first<b.first;});
-        return true;
+        bool varied(double) const {return updated;}
+        bool detailed() const {return fine;}
+    };
+    struct Route {Group *group;unsigned child;int slot;};
+    std::unordered_map<unsigned,unsigned> parents;
+    std::vector<Group> groups{1}; // zero means no neighbour
+    std::vector<Contents> totals; // adaptive only
+    std::vector<Cell> cells;
+    std::array<std::vector<unsigned>,9> freeRuns;
+    std::vector<unsigned> freeGroups,edits,pins,nextPins;
+    std::vector<Entry> replacement;
+    std::vector<Vec> hot;
+    ParentIndex next;
+    bool refresh=true,unbound=true;
+    size_t single{},partial{},dense{};
+
+    Group *across(Group &g,int face) {
+        unsigned id=g.adjacent[face];
+        return id?&groups[id]:nullptr;
+    }
+    Route route(Key k,size_t) {
+        auto &g=groups[k.owner];
+        auto child=Maintenance::lane(k);
+        return {&g,child,g.index(child)};
+    }
+    int find(Key k) const {
+        auto it=parents.find(parent(low(k)));
+        return it==parents.end()?-1:groups[it->second].index(Maintenance::lane(k));
+    }
+    Contents total(Group &g) const {return totals[&g-groups.data()];}
+    template<class F> void each(F visit) {
+        for(auto &g:groups) if(g.mask) visit(g.key,g);
+    }
+    void begin(size_t) {}
+    Contents &destination(int i) {return cells[i].output;}
+    Contents prior(int i,const std::vector<Entry> &) {return cells[i].input;}
+    bool oversized(size_t n) const {return cells.size()>std::max<size_t>(64,6*n);}
+
+    void edit(unsigned id) {
+        auto &g=groups[id];
+        if(!g.editing) edits.push_back(id);
+        g.editing=true;
+    }
+    Contents take(Route r) {
+        auto &cell=cells[r.slot];
+        cell.input=cell.output;
+        cell.output={};
+        if(cell.input==Contents{}) {
+            edit(unsigned(r.group-groups.data()));
+            r.group->pending&=~(1u<<r.child);
+        }
+        return cell.input;
+    }
+    void attach(const SharedAir &air,Key &k,Work &w) {
+        Vec pos=low(k);
+        auto [it,created]=parents.try_emplace(parent(pos));
+        if(created) {
+            ++w.created;
+            refresh=true;
+            if(freeGroups.empty()) {
+                // Leave room for the null handle without doubling the
+                // arrays just to accommodate the last real parent.
+                if(groups.size()==groups.capacity()) {
+                    auto capacity=1+std::bit_ceil(groups.size());
+                    groups.reserve(capacity);
+                    if(air.policy.adaptive) totals.reserve(capacity);
+                }
+                it->second=unsigned(groups.size());
+                groups.emplace_back();
+                if(air.policy.adaptive) totals.resize(groups.size());
+            } else {
+                it->second=freeGroups.back();
+                freeGroups.pop_back();
+            }
+            auto &g=groups[it->second];
+            g.key=it->first;
+            for(int f=0;f<6;++f) {
+                auto p=Maintenance::neighbour(g.origin(),f);
+                if(!air.world.contains(p)) continue;
+                auto other=parents.find(parent(p));
+                if(other==parents.end()) continue;
+                g.adjacent[f]=other->second;
+                auto &back=groups[other->second];
+                back.adjacent[f^1]=it->second;
+                back.external=true;
+            }
+        }
+        k.owner=it->second;
+        auto &g=groups[k.owner];
+        g.fine=air.pitch(pos)==.5;
+        edit(k.owner);
+        g.pending|=1u<<Maintenance::lane(k);
+    }
+    size_t &population(int count) {
+        return count==1?single:count==8?dense:partial;
+    }
+    void resize(std::vector<Entry> &records,Work &w) {
+        for(auto id:edits) {
+            auto &g=groups[id];
+            ++w.localChanges;
+            int old=std::popcount(g.mask),n=std::popcount(g.pending);
+            if(old) {
+                --population(old);
+                freeRuns[old].push_back(g.base);
+            }
+            if(!n) {
+                for(int f=0;f<6;++f) if(auto other=across(g,f)) {
+                    other->adjacent[f^1]=0;
+                    other->external=true;
+                }
+                parents.erase(g.key);
+                g={};
+                freeGroups.push_back(id);
+                ++w.retired;
+                refresh=true;
+                continue;
+            }
+            ++population(n);
+            if(freeRuns[n].empty()) {
+                g.base=unsigned(cells.size());
+                if(cells.size()+n>cells.capacity())
+                    cells.reserve(std::max(cells.size()+n,cells.size()+cells.size()/4));
+                cells.resize(cells.size()+n);
+            } else {
+                g.base=freeRuns[n].back();
+                freeRuns[n].pop_back();
+            }
+            g.dirty=true;
+            g.mask=g.pending;
+        }
+        // The old run can be reused immediately. Restore only edited
+        // parents from the already validated, ordered inventory.
+        for(auto &[k,v]:records) {
+            auto &g=groups[k.owner];
+            if(g.editing) cells[g.index(Maintenance::lane(k))]={v,{}};
+        }
+        for(auto id:edits) groups[id].editing=false;
+        edits.clear();
+    }
+    void bind(SharedAir &air,Work &w) {
+        if(!unbound) {
+            for(unsigned i=1;i<groups.size();++i) if(groups[i].remap) {
+                edit(i);
+                groups[i].pending=0;
+            }
+        }
+        for(auto &[k,v]:air.values) if(unbound || !k.owner) attach(air,k,w);
+        resize(air.values,w);
+        unbound=false;
+    }
+    void finish(SharedAir &air,bool ordered,Work &w) {
+        if(!ordered) for(auto &[k,v]:air.scratch) if(!k.owner) attach(air,k,w);
+        if(!edits.empty()) resize(air.scratch,w);
+        w.single=single;w.partial=partial;w.dense=dense;
+        w.slotCapacity=cells.capacity();
+    }
+    void summarize(SharedAir &air,Work &w) {
+        if(unbound) bind(air,w);
+        if(!air.policy.adaptive) return;
+        for(unsigned i=1;i<groups.size();++i) {
+            auto &g=groups[i];
+            if(!g.mask || !g.dirty) continue;
+            ++w.summaries;
+            Summary a;
+            a.fine=g.fine;
+            int n=std::popcount(g.mask);
+            for(int j=0;j<n;++j) a.include(cells[g.base+j].input);
+            if(a.total!=totals[i]) {
+                g.external=true;
+                for(auto other:g.adjacent) if(other) groups[other].external=true;
+            }
+            totals[i]=a.total;
+            g.updated=a.contrast(air.policy.threshold);
+        }
     }
 };
+
+int SharedAir::localSlot(Vec point) const {
+    auto k=address(point);
+    return local?local->find(k):-1;
+}
+
+template<class Directory>
+bool SharedAir::decide(Directory &c,double speed,const AirPanels *panels,std::span<const Deposit> deposits,
+                       const std::vector<Box> &boxes,Work &w) {
+    c.nextPins.clear();
+    for(auto &s:deposits) {
+        require(world.contains(s.point));
+        if(s.amount!=Contents{}) c.nextPins.push_back(parent(s.point));
+    }
+    c.refresh|=panels!=geometry.get() || c.pins!=c.nextPins;
+    c.pins.swap(c.nextPins);
+    c.each([&](unsigned,auto &g) {
+        auto lo=g.origin();
+        bool projected=std::any_of(boxes.begin(),boxes.end(),[&](Box b){return b.contains(lo);});
+        int axes=projected?3:(speed!=0?1:0);
+        g.hot=false;
+        if(!policy.adaptive) {g.axes=axes;return;}
+        bool contrast=g.dirty?g.varied(policy.threshold):g.contrast;
+        // An internal contrast already asks for all receiving faces.
+        // Variations outside the parent cannot change that request.
+        if(g.axes!=axes || contrast!=g.contrast || (!contrast && axes && g.external)) {
+            ++w.decisions;
+            unsigned requests=contrast?64:0;
+            Summary a;
+            a.total=c.total(g);
+            for(int f=0;f<2*axes;++f) {
+                auto other=c.across(g,f);
+                if((other || world.contains(Maintenance::neighbour(lo,f))) &&
+                   (contrast || a.edge(other?c.total(*other):Contents{})))
+                    requests|=64|(1u<<f);
+            }
+            c.refresh|=g.requests!=requests;
+            g.requests=requests;
+            g.axes=axes;
+            g.contrast=contrast;
+        } else ++w.reused;
+        g.dirty=g.external=false;
+    });
+    if(!policy.adaptive || !c.refresh) return false;
+    ++w.layouts;
+    c.refresh=false;
+    auto &next=c.next;
+    next.count=0;
+    std::fill(next.slots.begin(),next.slots.end(),ParentIndex::Slot{});
+    for(auto id:c.pins) next.insert(id);
+    if(panels) for(auto &t:panelTiles(*panels,{double(width),double(height),double(width)})) {
+        if(world.contains(t.low)) next.insert(parent(t.low));
+        if(world.contains(t.high)) next.insert(parent(t.high));
+    }
+    c.each([&](unsigned id,auto &g) {
+        if(!g.requests) return;
+        next.insert(id);
+        for(int f=0;f<6;++f) if(g.requests&(1u<<f)) next.insert(parent(Maintenance::neighbour(g.origin(),f)));
+    });
+    return true;
+}
+
+template<class Directory>
+bool SharedAir::repartition(Directory &c,Work &w) {
+    auto &replacement=c.replacement;
+    replacement.clear();
+    c.each([&](unsigned,auto &g) {
+        auto lo=g.origin();
+        g.remap=g.detailed()!=(pitch(lo)==.5);
+        if(g.remap) remap(replacement,address(lo),c.total(g),!g.detailed(),w);
+    });
+    if(!w.splits && !w.merges) return false;
+    for(size_t i=0;i<values.size();++i)
+        if(!c.route(values[i].first,i).group->remap) replacement.push_back(values[i]);
+    if(replacement.size()>budget) throw std::length_error("Shared air refinement budget");
+    std::sort(replacement.begin(),replacement.end(),[](auto &a,auto &b){return a.first<b.first;});
+    return true;
+}
 
 std::vector<Box> SharedAir::supports(const AirPanels *panels) const {
     std::vector<Box> boxes;
@@ -429,8 +668,8 @@ std::vector<Box> SharedAir::supports(const AirPanels *panels) const {
         include(t.high);
     }
     if(policy.extended) return {world};
-    if(cache) {
-        for(auto p:cache->hot) include(p);
+    if(cache || local) {
+        for(auto p:(cache?cache->hot:local->hot)) include(p);
         return boxes;
     }
     for(auto &[key,v]:values) if(v.joules!=0) {
@@ -531,39 +770,41 @@ SharedAir::Work SharedAir::advance(double seconds,double speed,std::shared_ptr<c
         }
     }
     timer.mark(work,Work::support);
-    if(!policy.adaptive)
+    if(!policy.adaptive && !policy.persistent)
         return transport<false>(seconds,speed,std::move(panels),deposits,boxes,ages,work);
-    if(policy.persistent) {
+    auto advanceDirect=[&]<class Directory>(std::shared_ptr<Directory> &state) {
         // A second writer starts cold. Do not mutate a reader's derived data.
-        if(!cache || cache.use_count()!=1) cache=std::make_shared<Maintenance>();
-        auto &c=*cache;
+        if(!state || state.use_count()!=1) state=std::make_shared<Directory>();
+        auto &c=*state;
         bool layout=false,remapped=false;
         try {
             c.summarize(*this,work);
             timer.mark(work,Work::summary);
-            layout=c.decide(*this,speed,panels.get(),deposits,boxes,work);
+            layout=decide(c,speed,panels.get(),deposits,boxes,work);
             timer.mark(work,Work::decision);
             if(layout) {
                 std::swap(refined,c.next);
-                remapped=c.repartition(*this,work);
+                remapped=repartition(c,work);
                 if(remapped) {
                     values.swap(c.replacement);
                     c.bind(*this,work);
                 }
             }
             timer.mark(work,Work::remap);
-            auto result=transport<true>(seconds,speed,std::move(panels),deposits,boxes,ages,work);
+            auto result=transport<true>(seconds,speed,std::move(panels),deposits,boxes,ages,work,&c);
             // Release high-water workspace after large retirements.
-            if(values.empty() || c.owners.capacity()>std::max<size_t>(32,4*values.size()))
-                cache.reset();
+            if(values.empty() || c.oversized(values.size()))
+                state.reset();
             return result;
         } catch(...) {
             if(remapped) values.swap(c.replacement);
             if(layout) std::swap(refined,c.next);
-            cache.reset();
+            state.reset();
             throw;
         }
-    }
+    };
+    if(policy.compact) return advanceDirect(local);
+    if(policy.persistent) return advanceDirect(cache);
     // Only lend unpublished scratch buffers to the proposal. The previous
     // inventory, pressure snapshots and addressing survive failed proposals.
     SharedAir proposal(width,height,world,detail,policy);
@@ -578,12 +819,12 @@ SharedAir::Work SharedAir::advance(double seconds,double speed,std::shared_ptr<c
     return work;
 }
 
-template<bool persistent>
+template<bool persistent,class Directory>
 SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr<const AirPanels> panels,
                                     std::span<const Deposit> deposits,const std::vector<Box> &boxes,
-                                    std::span<const unsigned> ages,Work work) {
+                                    std::span<const unsigned> ages,Work work,Directory *directory) {
     Timer timer(policy.timings);
-    auto *c=persistent?cache.get():nullptr;
+    auto *c=persistent?directory:nullptr;
     std::vector<Region> staged;
     staged.reserve(boxes.size());
     for(auto b:boxes) {
@@ -603,7 +844,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             auto &[key,v]=values[i];
             Vec lo=low(key);
             if(!v.joules || !b.contains(lo)) continue;
-            double h=c?(c->owners[i].group->data.fine?.5:1):pitch(lo);
+            double h=c?(c->route(key,i).group->detailed()?.5:1):pitch(lo);
             thermal=true;
             double t=v.joules/(AirField::capacity*volume(h));
             auto pos=(lo-b.lo)*2;
@@ -627,33 +868,30 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
     scratch.clear();
     if(lookup.size()>std::max<size_t>(32,8*values.size())) std::vector<int>{}.swap(lookup);
     std::fill(lookup.begin(),lookup.end(),-1);
-    if(c) c->output.assign(values.size(),Contents{});
+    if(c) c->begin(values.size());
     auto direct=[&](int slot,Contents v) {
         if(slot<0) return false;
         ++work.direct;
-        add(c->output[slot],v);
+        add(c->destination(slot),v);
         return true;
     };
     auto put=[&](Key k,Contents v) {
         if(v==Contents{}) return;
-        if(c) {
-            auto it=c->parents.find(parent(low(k)));
-            if(it!=c->parents.end() && direct(it->second.slot[Maintenance::lane(k)],v)) return;
-        }
+        if(c && direct(c->find(k),v)) return;
         add(receive(k),v);
     };
     for(size_t index=0;index<values.size();++index) {
         auto &[key,v]=values[index];
         Vec lo=low(key);
-        auto owner=c?c->owners[index]:Maintenance::Owner{};
+        auto owner=c?c->route(key,index):typename Directory::Route{};
         auto *group=owner.group;
-        double h=c?(group->data.fine?.5:1):pitch(lo),spent=0;
+        double h=c?(group->detailed()?.5:1):pitch(lo),spent=0;
         // Across a fine face the low bit on that axis toggles. A coarse
         // receiver has only slot zero. Missing addresses use normal routing.
         auto neighbour=[&](int face,unsigned &child) {
             unsigned bit=4u>>(face/2);
             bool cross=h==1 || bool(owner.child&bit)==bool(face%2);
-            auto next=cross?group->adjacent[face]:group;
+            auto next=cross?c->across(*group,face):group;
             child=h==1?0:owner.child^bit;
             return next;
         };
@@ -681,16 +919,16 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
                     auto up=neighbour(speed>0?0:1,before);
                     auto down=neighbour(speed>0?1:0,after);
                     auto regularGroup=[&](auto g) {
-                        return g && g->axes!=3 && g->data.fine==group->data.fine;
+                        return g && g->axes!=3 && g->detailed()==group->detailed();
                     };
-                    if(regularGroup(up) && regularGroup(down) && down->slot[after]>=0) {
-                        int i=up->slot[before],j=down->slot[after];
-                        auto u=i<0?Contents{}:values[i].second;
-                        auto d=values[j].second;
+                    if(regularGroup(up) && regularGroup(down) && down->index(after)>=0) {
+                        int i=up->index(before),j=down->index(after);
+                        auto u=i<0?Contents{}:c->prior(i,values);
+                        auto d=c->prior(j,values);
                         Contents moved{swept(u.smoke,v.smoke,d.smoke,share),
                                        swept(u.joules,v.joules,d.joules,share)};
                         direct(j,moved);
-                        direct(int(index),{v.smoke-moved.smoke,v.joules-moved.joules});
+                        direct(owner.slot,{v.smoke-moved.smoke,v.joules-moved.joules});
                         ++work.transfers;
                         continue;
                     }
@@ -734,7 +972,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
                     if(fraction<=0) continue;
                     unsigned child;
                     auto other=neighbour(f,child);
-                    int slot=other?other->slot[other->data.fine?child:0]:-1;
+                    int slot=other?other->index(other->detailed()?child:0):-1;
                     if(slot<0) {
                         send(lo+Vec{.25,.25,.25}+axis[d]*(f%2?.5:-.5),fraction);
                         continue;
@@ -743,10 +981,10 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
                     require(spent<=1);
                     Contents moved{fraction*v.smoke,fraction*v.joules};
                     ++work.transfers;
-                    if(!other->data.fine) add(work.toCoarse,moved);
+                    if(!other->detailed()) add(work.toCoarse,moved);
                     direct(slot,moved);
                 }
-                direct(int(index),{(1-spent)*v.smoke,(1-spent)*v.joules});
+                direct(owner.slot,{(1-spent)*v.smoke,(1-spent)*v.joules});
                 continue;
             }
             for(int d=0;d<3;++d) for(int sign:{-1,1}) {
@@ -762,7 +1000,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             }
         }
         Contents retained{(1-spent)*v.smoke,(1-spent)*v.joules};
-        if(c) direct(int(index),retained);
+        if(c) direct(owner.slot,retained);
         else put(key,retained);
     }
     for(auto &s:deposits) {
@@ -776,21 +1014,22 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         // already in canonical order, including after partial retirement.
         ordered=scratch.empty();
         c->hot.clear();
-        c->unbound=!ordered;
+        if constexpr(std::is_same_v<Directory,Maintenance>) c->unbound=!ordered;
         for(size_t i=0;i<values.size();++i) {
-            auto v=c->output[i];
-            auto &g=*c->owners[i].group;
+            auto route=c->route(values[i].first,i);
+            auto v=c->take(route);
+            auto &g=*route.group;
             if(v!=values[i].second) g.dirty=true;
             if(ordered && v.joules) {
-                double capacity=AirField::capacity*(g.data.fine?.125:1);
+                double capacity=AirField::capacity*(g.detailed()?.125:1);
                 double t=v.joules/capacity;
                 require(t>=-200 && t<=2000);
                 if(!g.hot && std::abs(v.joules)>policy.threshold*capacity) {
-                    c->hot.push_back(g.data.lo);
+                    c->hot.push_back(g.origin());
                     g.hot=true;
                 }
             }
-            if(v==Contents{}) {c->unbound=true;continue;}
+            if(v==Contents{}) continue;
             if(scratch.size()>=budget) throw std::length_error("Shared air inventory budget");
             scratch.emplace_back(values[i].first,v);
         }
@@ -806,6 +1045,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             if(c && std::abs(v.joules)>policy.threshold*capacity) c->hot.push_back(low(k));
         }
     }
+    if(c) c->finish(*this,ordered,work);
     regions.swap(staged);
     values.swap(scratch);
     scratch.clear();

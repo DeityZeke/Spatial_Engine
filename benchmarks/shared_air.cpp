@@ -11,7 +11,7 @@ using namespace spatial;
 namespace {
 using Air=SharedAir;
 using Panels=std::shared_ptr<const AirPanels>;
-bool adaptiveRun=false,persistentRun=false;
+bool adaptiveRun=false,persistentRun=false,storageRun=false;
 constexpr double dt=.05,thin=1./32;
 constexpr Box left{{3,0,1},{5,2.5,3}},right{{15,0,1},{17,2.5,3}};
 constexpr Box world{{0,0,0},{20,4,4}};
@@ -70,6 +70,9 @@ struct Phase {
         phases.direct+=w.direct;phases.ordered+=w.ordered;
         phases.created+=w.created;phases.retired+=w.retired;
         phases.rebinds+=w.rebinds;phases.layouts+=w.layouts;
+        phases.localChanges+=w.localChanges;
+        phases.single=w.single;phases.partial=w.partial;phases.dense=w.dense;
+        phases.slotCapacity=w.slotCapacity;
         splits+=w.splits;merges+=w.merges;held+=w.held;
         peak=std::max(peak,allocation::peak-live);
         calls+=allocation::calls-before;
@@ -105,6 +108,8 @@ struct Phase {
                 <<','<<phases.created<<','<<phases.retired<<','<<phases.rebinds<<','<<phases.layouts;
             for(auto us:phases.us) std::cout<<','<<us/n;
         }
+        if(storageRun) std::cout<<','<<phases.localChanges<<','<<phases.single<<','<<phases.partial
+            <<','<<phases.dense<<','<<phases.slotCapacity;
         std::cout<<'\n';
     }
 };
@@ -113,12 +118,12 @@ void seed(Air &a,Ledger &ledger,Vec p,Air::Contents v) {
     a.advance(dt,0,{},s);
     ledger.deposit(v);
 }
-void journey(double pitch,const char *mode,bool limited=false,bool adaptive=false,bool persistent=false) {
+void journey(double pitch,const char *mode,bool limited=false,bool adaptive=false,bool persistent=false,bool compact=false) {
     constexpr Box a{{62,0,0},{66,4,4}},b{{446,0,0},{450,4,4}};
     size_t base=allocation::live;
     Air f(512,4,{{0,0,0},{512,4,4}},
           adaptive?std::vector<Box>{}:std::vector<Box>{a,b},
-          {pitch,std::max(1.,pitch),.05,.005,false,false,limited,adaptive,0,persistent,persistentRun});
+          {pitch,std::max(1.,pitch),.05,.005,false,false,limited,adaptive,0,persistent,persistentRun,compact});
     Ledger book;
     seed(f,book,{64.25,.75,2.25},{1,0});
     for(bool reverse:{false,true}) {
@@ -207,22 +212,24 @@ void localEdit(const char *mode,Air::Policy p) {
     book.deposit(one[0].amount);
     Phase m(600);
     for(int i=0;i<600;++i) m.step(f,book,0,{},{{0,0,0},{1,1,1}},one);
-    check(!m.cells && f.records()==1024 && (!p.persistent || m.phases.summaries==600));
+    check(!m.cells && f.records()==1024 && (!p.persistent || m.phases.summaries==(p.adaptive?600u:0u)));
     m.report(f,book,"isolated","edit",mode,base);
 }
 void maintenance() {
     Air::Policy fine{.5,1},base;
     base.adaptive=true;
     fine.timings=base.timings=true;
-    for(auto name:{std::string_view("fine"),std::string_view("rebuild"),std::string_view("persistent")}) {
-        auto p=name=="fine"?fine:base;
-        p.persistent=name=="persistent";
+    for(std::string_view name:{"fine","fine_direct","fine_compact","rebuild","persistent","compact"}) {
+        if(!storageRun && name!="fine" && name!="rebuild" && name!="persistent") continue;
+        auto p=name.starts_with("fine")?fine:base;
+        p.persistent=name!="fine" && name!="rebuild";
+        p.compact=name.ends_with("compact");
         localEdit(name.data(),p);
         pairRun(name.data(),p);
         heated(name.data(),p);
         p.limited=true;
         smoke(name.data(),p);
-        journey(p.pitch,name.data(),true,p.adaptive,p.persistent);
+        journey(p.pitch,name.data(),true,p.adaptive,p.persistent,p.compact);
     }
 }
 void compare() {
@@ -248,7 +255,8 @@ void compare() {
 }
 int main(int argc,char **argv) try {
     adaptiveRun=argc==2 && std::string_view(argv[1])=="--adaptive";
-    persistentRun=argc==2 && std::string_view(argv[1])=="--persistent";
+    storageRun=argc==2 && std::string_view(argv[1])=="--storage";
+    persistentRun=storageRun || (argc==2 && std::string_view(argv[1])=="--persistent");
     adaptiveRun|=persistentRun;
     check(argc==1 || adaptiveRun);
     std::cout<<std::setprecision(10)<<"case,phase,mode,ticks,mean_us,median_us,p95_us,p99_us,max_us,live_B,"
@@ -259,6 +267,7 @@ int main(int argc,char **argv) try {
         std::cout<<",splits,merges,held,end_fine,peak_g_m3,centre_x_m,sigma_x_m,positive_J,negative_J";
         if(persistentRun) std::cout<<",summaries,decisions,reused,direct,ordered,created,retired,rebinds,layouts,support_us,summary_us,"
             "decision_us,remap_us,projection_us,transfer_us,publication_us";
+        if(storageRun) std::cout<<",local_changes,end_single,end_partial,end_dense,slot_capacity";
         std::cout<<'\n';
         if(persistentRun) maintenance();
         else compare();
