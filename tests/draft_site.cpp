@@ -115,14 +115,15 @@ static void paired(Style style) {
     // sheet identities and parked stock before advancing the standalone run.
     control.air=lab.air;
     control.cursor[1]=1;
-    IndependentAir solo(6,6);
+    Comparison standalone(style);
+    auto &solo=standalone.field;
     solo.burners()=control.air.fires;
-    auto policy=IndependentAir::series();
+    auto &policy=standalone.policy;
     auto run=[&](int ticks) {
-        policy.panels=IndependentAir::panels(6,6,control.panelGeometry(style));
+        standalone.bind(control.air);
         policy.wind=control.air.wind;
         for(int i=0;i<ticks;++i) {
-            lab.step();control.step();solo.step(policy);
+            lab.step();control.step();solo.step(policy,nullptr,nullptr,nullptr,&standalone.solids);
             lab.series=!lab.series;
             auto f=lab.faces();
             auto probe=lab.selected(f);
@@ -135,9 +136,21 @@ static void paired(Style style) {
         }
         check(lab.air.save()==control.air.save());
         check(lab.trial->field.save()==solo.save());
+        check(lab.trial->solids.stored()==standalone.solids.stored());
+        lab.trial->audit();
     };
     run(1203);
     check(lab.trial->field.exports().smoke==0);
+    int slot=lab.occupant(lab.target());
+    check(slot>=0);
+    auto hot=lab.trial->solids.slots()[slot].owner;
+    auto temperatures=[](const MaterialAssembly &m) {
+        auto &b=m.solid().body;
+        auto t=[&](int i) {return b.degrees(b.field().regions[i].value);};
+        return std::array{t(0),t(1),t(2)};
+    };
+    auto before=temperatures(*hot);
+    check(before[2]>before[1] && before[1]>before[0]);
     check(lab.toggle() && control.toggle());
     check(!lab.trial->fresh && lab.faces().empty());
     run(400);
@@ -146,6 +159,7 @@ static void paired(Style style) {
         auto cut=lab.selected(lab.faces());
         check(cut.tiles.size()==4 && cut.high<0 && cut.low>0);
     }
+    check(lab.trial->solids.slots()[slot].owner==hot);
     auto snapshot=lab.checkpoint();
     DraftSite resumed(true,style==Style::grid?Style::mesh:Style::grid);
     resumed.restore(snapshot);
@@ -164,7 +178,11 @@ static void paired(Style style) {
     std::copy(hash.data.begin(),hash.data.end(),invalid.begin()+4);
     rejected(resumed,invalid);
     for(auto *s:{&resumed,&lab}) {
-        check(s->toggle());
+        --s->cursor[0];
+        check(s->toggle() && s->occupant(s->target())==slot);
+        auto &m=*s->trial->solids.slots()[slot].owner;
+        check(temperatures(m)==before && m.budget().stored==hot->budget().stored);
+        check(m.solid().body.pose().origin!=hot->solid().body.pose().origin);
         s->setWind(.6);
         s->cursor[2]=2;
         s->moveFire();
@@ -231,7 +249,90 @@ static void measure(Style style) {
     lab.setWind(-.6);
     run("reverse",400);
 }
+static void coupling(bool report) {
+    DraftSite lab(true,Style::grid);
+    auto &trial=*lab.trial;
+    auto &air=trial.field;
+    IndependentAir insulated(6,6);
+    insulated.burners()=air.burners();
+    auto record=[&](const char *phase,int steps,const IndependentAir &a,double initial,double stored,
+                    double watts,double lift) {
+        double residual=a.inventory().joules+a.exports().joules+stored-initial-a.production().joules;
+        check(std::abs(residual)<1e-5);
+        if(report) std::cout<<phase<<','<<steps*AirField::dt<<','<<a.at({3.25,.25,3.25}).degrees<<','
+            <<a.production().joules<<','<<a.inventory().joules<<','<<a.exports().joules<<','
+            <<initial<<','<<stored<<','<<watts<<','<<lift<<','<<residual<<'\n';
+    };
+    for(int i=0;i<4000;++i) {
+        lab.step();
+        insulated.step(trial.policy);
+    }
+    trial.audit();
+    record("insulated",4000,insulated,0,0,0,0);
+    record("timber",4000,air,0,trial.solids.stored(),trial.solids.last().net()/AirField::dt,0);
+    check(trial.solids.stored()>0 && air.inventory().joules<insulated.inventory().joules);
+    check(air.at(lab.fire().position).degrees<insulated.at(lab.fire().position).degrees);
+    // Assemble an R9b file from the common header, matched control and
+    // historical insulated run. Upgrading must never duplicate control heat.
+    auto snapshot=lab.checkpoint();
+    records::Reader reader{snapshot};
+    reader.take(9*4+2*lab.wood->parked.size()*8);
+    reader.take(reader.get());
+    save::Bytes legacy(snapshot.begin(),snapshot.end()-reader.rest.size());
+    legacy[3]=1;
+    auto oldAir=insulated.save();
+    legacy.insert(legacy.end(),oldAir.begin(),oldAir.end());
+    auto repair=[](save::Bytes &bytes) {
+        records::Writer hash;
+        hash.put(records::checksum(records::View(bytes).subspan(8)));
+        std::copy(hash.data.begin(),hash.data.end(),bytes.begin()+4);
+    };
+    repair(legacy);
+    DraftSite migrated(true,Style::grid);
+    migrated.restore(legacy);
+    check(migrated.trial->field.save()==oldAir && migrated.trial->solids.stored()==0);
+    migrated.step();
+    check(migrated.trial->solids.stored()>0);
+    // Valid nested material, wrong tick. Repair both checksums.
+    auto part=reader.take(reader.get());
+    auto wrong=MaterialCheckpoint::decode(part);
+    ++wrong.ticks;
+    auto changed=wrong.encode();
+    check(changed.size()==part.size());
+    std::copy(changed.begin(),changed.end(),snapshot.begin()+(part.data()-snapshot.data()));
+    repair(snapshot);
+    rejected(lab,snapshot);
+    check(lab.toggleFire() && !lab.fire().on);
+    lab.arrange(6);
+    // A diagnostic fork isolates the solid contribution from residual hot gas.
+    // Identical geometry with ambient timber provides the zero-flow control.
+    IndependentAir fresh(6,6),cold(6,6);
+    auto hot=trial.solids;
+    double initial=hot.stored();
+    Comparison control(Style::grid);
+    control.bind(lab.air);
+    IndependentAir::Flow flow,still;
+    Box shaft{{3,3,3},{4,3.01,4}};
+    for(int i=1;i<=1600;++i) {
+        lab.step();
+        fresh.step(trial.policy,nullptr,&flow,nullptr,&hot);
+        cold.step(control.policy,nullptr,&still,nullptr,&control.solids);
+        if(i!=20 && i!=200 && i!=1600) continue;
+        check(!cold.materialImport() && !still.through(1,shaft));
+        check(!fresh.production().joules && hot.stored()<initial && fresh.inventory().joules>0);
+        record("continuation",i,air,0,trial.solids.stored(),trial.solids.last().net()/AirField::dt,lab.lift());
+        record("fresh_air",i,fresh,initial,hot.stored(),hot.last().net()/AirField::dt,flow.through(1,shaft));
+    }
+    trial.audit();
+    check(trial.solids.last().net()>0 && flow.through(1,shaft)>0);
+}
 int main(int argc,char **argv) {
+    if(argc==2 && std::string_view(argv[1])=="--coupling") {
+        std::cout<<std::setprecision(12)
+            <<"phase,phase_s,probe_C,fire_J,gas_J,outside_J,initial_wood_J,wood_J,wood_to_air_W,shaft_m3_s,residual_J\n";
+        coupling(true);
+        return 0;
+    }
     if(argc==2 && std::string_view(argv[1])=="--lab") {
         std::cout<<std::setprecision(12)
             <<"style,phase,ticks,view,end_tick,source_C,source_oxygen,burned_kg,produced_soot_g,"
@@ -240,6 +341,7 @@ int main(int argc,char **argv) {
         measure(Style::mesh);
         return 0;
     }
+    coupling(false);
     paired(Style::grid);
     paired(Style::mesh);
     panelParity();

@@ -24,6 +24,10 @@ struct Comparison {
     IndependentAir field{6,6};
     IndependentAir::Policy policy=IndependentAir::series();
     IndependentAir::Flow flow;
+    AirMaterials solids;
+    double controlToAir{};
+    void bind(const AirField &,std::span<const SolidOwner> restored={});
+    void audit() const;
     WoodRack wood;
     bool fresh{};
     explicit Comparison(Style s):style(s) {}

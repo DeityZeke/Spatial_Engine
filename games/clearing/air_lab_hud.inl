@@ -2,12 +2,20 @@
             auto &field=pair.field;
             auto &rack=site.rack();
             constexpr auto pos=RGB(93,244,220),neg=RGB(255,173,82),soft=RGB(178,205,210);
-            bool occupied=site.occupant(selected)>=0;
+            auto panel=[&](int slot)->const MaterialAssembly & {
+                return site.series?*pair.solids.slots()[slot].owner:a.sheets[slot].owner;
+            };
+            int target=site.occupant(selected);
+            bool occupied=target>=0;
+            auto thermal=[](double degrees) {
+                double t=std::clamp((degrees-12)/65,0.,1.);
+                return RGB(81+174*std::min(1.,t*2),194-95*t,228-177*std::min(1.,t*2));
+            };
             char axis="XYZ"[site.axis];
             // Matched source readings. Each column uses its own fuel and oxygen.
             label(16,16,300,mint,"AIR LAB    /    %s    %s    %.1f s",g.style==Style::grid?"Grid":"Mesh",
                   g.paused?"Paused":g.keys[VK_SHIFT]?"16x":"Live",a.ticks*a.dt);
-            label(16,44,300,ivory,"Q   View    /    %s",site.series?"Series   (insulated)":"Control   (wall heat)");
+            label(16,44,300,ivory,"Q   View    /    %s",site.series?"Series   /   Coupled":"Control   /   Coupled");
             label(16,72,300,gold,"%s      %s     %.1f kg/h",wind,source.on?"Lit":"Off",rack.rates[rack.feed]);
             label(16,100,300,soft,"Bundle   %.0f%% water     %s",100*rack.moisture[rack.selected],
                   g.flowOverlay?"Arrows on":"Arrows off");
@@ -97,18 +105,40 @@
                 auto stats=field.stats();
                 label(764,342,244,soft,"%zu air     %zu soot cells",site.series?stats.air.cells:a.cells.size(),
                       site.series?stats.smoke.cells:a.smoke.size());
-                if(site.series) caption(764,370,"No heat stored in walls",gold,244);
-                else {
-                    double stored=0;
-                    for(auto &s:a.sheets) stored+=s.owner.budget().stored;
-                    label(764,370,244,gold,"Panel heat    %.1f kJ",stored*.001);
-                }
+                double stored=0;
+                for(size_t i=0;i<a.sheets.size();++i) stored+=panel(int(i)).budget().stored;
+                label(764,370,244,gold,"All timber     %.1f kJ",stored*.001);
                 if(!pair.fresh) caption(764,398,"Awaiting flow sample",soft,244);
-                else if(g.channel==1) caption(764,398,"Soot tint amplified",ivory,244);
+                else {
+                    double q=(site.series?pair.solids.last().net():pair.controlToAir)/a.dt;
+                    label(764,398,244,q>0?mint:ivory,"%s   %.1f W",q>0?"Wood to air":"Air to wood",std::abs(q));
+                }
             }
-            if(g.until>GetTickCount64()) caption(376,398,g.notice,mint);
+            int slot=occupied?target:site.held;
+            if(slot>=0) {
+                auto &m=panel(slot);
+                auto &body=m.solid().body;
+                auto regions=body.field().regions;
+                auto normal=body.pose().z;
+                char side=normal.x?'X':normal.y?'Y':'Z';
+                label(352,16,320,mint,"TIMBER  %02d    /    %s     %.2f kJ",slot+1,occupied?"Fitted":"Held",m.budget().stored*.001);
+                for(int i=0;i<3;++i) {
+                    int x=352+106*i;
+                    double t=body.degrees(regions[i].value);
+                    auto ink=thermal(t);
+                    char face[4]={i?'+':'-',side,0};
+                    label(x,43,i==2?108:106,ivory,"%s   %.1f C",i==1?"Core":face,t);
+                    fill(x,70,i==2?108:106,4,ink);
+                }
+            }
+            if(pair.fresh) {
+                double up=site.lift();
+                label(352,80,320,up>0?mint:up<0?gold:soft,"Shaft probe   /   Y 3 m    %+.3f m3/s",up);
+            }
+            if(g.until>GetTickCount64()) caption(368,398,g.notice,mint);
             else if(occupied && a.ticks<1200 && site.editing)
-                caption(351,16,"Hold Shift to heat, then Space to lift",ivory);
+                caption(351,398,"Hold Shift to heat, then Space to lift",ivory);
+            else if(g.channel==1) caption(422,398,"Soot tint amplified",ivory);
             if(site.editing) caption(16,436,"Space   Lift / fit      J/L   X      I/K   Y      U/O   Z      T   Rotate      V   Move fire      E   Focus face      Home   Overview",gold,992);
             else caption(16,436,"C   Show editor      Space   Lift / fit      E   Focus face      Home   Overview",gold,992);
             caption(16,466,"0   Clear      1   Wall      2   Courtyard      3   Seal      4   Gap      5   Crossflow      6   Shaft      7   Cap      C   Edit",ivory,992);

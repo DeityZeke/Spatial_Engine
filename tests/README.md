@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Atmospheric material exchange
+
+Run `ctest --test-dir build -R "air_material|draft_site" --output-on-failure`. The engine-only [contact tests](air_materials.cpp) compare a full face with a fractional tile and an analytic first-step energy. Check one, sixteen and one solid regions against the same gas spacing. Reverse a hot face, remove the constraint, check coarsening while the hot owner stays parked and reject duplicate identities, stale geometry and an unstable gas update. Five one-sided heating trials check energy over 1,200 ticks each.
+
+The [paired tests](draft_site.cpp) retain every layer through a lift, parked interval, cross-provider restart and translation. They check LAB1 migration, reject a valid material from the wrong tick under a repaired checksum and force a failed control step after staging the adaptive materials. Repeat a sealed burn with insulated panels. After shutdown compare a continuous run with fresh air heated only by the same solids and a cold control. See the [results](../benchmarks/results/README.md#atmospheric-material-exchange).
+
 ## Air Lab
 
 Run `ctest --test-dir build -R "draft_site|cabin_air|independent_smoke" --output-on-failure`. [Paired tests](draft_site.cpp) advance the same initial sheets and charges through separate standalone oracles. Switch the inspected history every tick, query the selected face and save repeatedly. Both air histories must match their standalone bytes after heating and breaching. Compare the sum of resolved transfers to each solver's own aperture query. Check opposing signs, reclosure, panel holding, relocation, feed changes, wind, rebuilding after cross-provider load and continued simulation. Reject a mismatched mode, corrupted bytes, a malformed second fuel account with repaired checksum and a control failure after the series step was staged.

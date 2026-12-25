@@ -29,12 +29,13 @@ FieldReading read(Gas g,double v) {
 }
 }
 
-// Geometry belongs to construction. Keep only the two incident sample points
-// and straight-through area of each affected half-metre tile.
+// Construction owns the physical slabs. Each affected half-metre tile
+// also records two adjacent sample points and the unobstructed area.
 struct AirPanels {
     struct Tile {Vec low,high;int axis;double open;};
     int width,height;
     std::vector<Tile> tiles;
+    std::vector<Box> slabs;
 };
 std::shared_ptr<const AirPanels> IndependentAir::panels(int w,int h,const Scene &scene) {
     auto require=[](bool ok) {if(!ok) throw std::invalid_argument("Unsupported air panel geometry");};
@@ -43,6 +44,7 @@ std::shared_ptr<const AirPanels> IndependentAir::panels(int w,int h,const Scene 
     // Only coplanar panels contribute. A perpendicular jamb must not
     // narrow the adjacent opening. Resolve overlaps within each tile once.
     std::map<std::array<int,4>,Scene> cuts;
+    std::vector<Box> slabs;
     size_t references=0;
     auto add=[&](Box b) {
         int d=-1;
@@ -52,6 +54,7 @@ std::shared_ptr<const AirPanels> IndependentAir::panels(int w,int h,const Scene 
             if(z-a==1./16 && a+z==std::floor(a+z)) {require(d<0);d=i;}
         }
         require(d>=0);
+        slabs.push_back(b);
         int u=(d+1)%3,v=(d+2)%3;
         for(int i=int(2*b.lo[u]);i<2*b.hi[u];++i) for(int j=int(2*b.lo[v]);j<2*b.hi[v];++j) {
             if(++references>maxCells) throw std::length_error("Air panel tile budget");
@@ -88,6 +91,7 @@ std::shared_ptr<const AirPanels> IndependentAir::panels(int w,int h,const Scene 
     if(cuts.empty()) return {};
     auto result=std::make_shared<AirPanels>();
     result->width=w;result->height=h;
+    result->slabs=std::move(slabs);
     result->tiles.reserve(cuts.size());
     for(auto &[key,local]:cuts) {
         auto [d,k,i,j]=key;
@@ -469,10 +473,137 @@ template<class T> struct PatchValues {
     }
 };
 
+struct AirMaterials::Layout {
+    struct Link {Vec sample;size_t region;double conductance;};
+    struct Body {
+        size_t slot;
+        ThermalStencil stencil;
+        std::vector<Link> links;
+    };
+    std::vector<Body> bodies;
+};
+AirMaterials::AirMaterials(std::shared_ptr<const AirPanels> panels,std::vector<Slot> owners,double coefficient)
+    :geometry(std::move(panels)),stock(std::move(owners)) {
+    auto require=[](bool ok) {if(!ok) throw std::invalid_argument("Invalid atmospheric material interface");};
+    require(coefficient>0 && std::isfinite(coefficient));
+    auto plan=std::make_shared<Layout>();
+    std::unordered_set<DomainId> ids;
+    std::vector<Box> occupied;
+    size_t count=0;
+    for(size_t i=0;i<stock.size();++i) {
+        auto &slot=stock[i];
+        require(slot.owner && slot.owner->pieces().empty() && slot.owner->definitions().size()==1);
+        auto &body=slot.owner->solid().body;
+        require(ids.insert(body.field().domain).second);
+        if(!slot.installed) continue;
+        auto &pose=body.pose();
+        // Only signed permutations have exact axis-aligned supports. Do
+        // not use conservative, padded acceleration bounds for contact.
+        for(Vec v:{pose.x,pose.y,pose.z}) require(std::abs(v.x)+std::abs(v.y)+std::abs(v.z)==1 &&
+                                                std::max({std::abs(v.x),std::abs(v.y),std::abs(v.z)})==1);
+        auto world=[&](Box local) {
+            Vec a=pose.point(local.lo),b=pose.point(local.hi);
+            return Box{{std::min(a.x,b.x),std::min(a.y,b.y),std::min(a.z,b.z)},
+                       {std::max(a.x,b.x),std::max(a.y,b.y),std::max(a.z,b.z)}};
+        };
+        auto &def=slot.owner->definitions().front();
+        auto slab=world(def.support);
+        require(geometry && std::find(geometry->slabs.begin(),geometry->slabs.end(),slab)!=geometry->slabs.end());
+        int d=0;
+        while(d<3 && (slab.hi[d]-slab.lo[d]!=1./16 || slab.lo[d]+slab.hi[d]!=std::floor(slab.lo[d]+slab.hi[d]))) ++d;
+        require(d<3);
+        int u=(d+1)%3,v=(d+2)%3;
+        for(auto &other:occupied) if(other.lo[d]==slab.lo[d] && other.hi[d]==slab.hi[d])
+            require(volume(intersection(slab,other))==0);
+        occupied.push_back(slab);
+        auto &entry=plan->bodies.emplace_back(i,ThermalStencil(body),std::vector<Layout::Link>{});
+        constexpr Vec axes[]={{1,0,0},{0,1,0},{0,0,1}};
+        double plane=.5*(slab.lo[d]+slab.hi[d]);
+        for(auto &face:entry.stencil.faces()) {
+            auto &patch=face.patch;
+            double sign=pose.direction(axes[patch.axis])[d]*(patch.positive?1:-1);
+            if(!sign || !def.conductivity) continue; // only conducting broad faces
+            auto bounds=world(patch.bounds);
+            auto box=body.field().regions[face.region].support;
+            double half=.5*(box.hi[patch.axis]-box.lo[patch.axis]);
+            double resistance=1/coefficient+half/def.conductivity;
+            for(int j=int(2*bounds.lo[u]);j<2*bounds.hi[u];++j)
+                for(int k=int(2*bounds.lo[v]);k<2*bounds.hi[v];++k) {
+                    auto length=[&](int a,int n) {
+                        return std::min(bounds.hi[a],.5*(n+1))-std::max(bounds.lo[a],.5*n);
+                    };
+                    double area=length(u,j)*length(v,k);
+                    require(area>0 && ++count<=maxCells*2);
+                    Vec p=axes[d]*(plane+.25*sign)+axes[u]*(.5*j+.25)+axes[v]*(.5*k+.25);
+                    entry.links.push_back({p,face.region,area/resistance});
+                }
+        }
+    }
+    require(occupied.size()==(geometry?geometry->slabs.size():0));
+    layout=std::move(plan);
+}
+bool AirMaterials::active() const {
+    for(auto &s:stock) if(s.installed) {
+        auto &b=s.owner->solid().body;
+        for(auto &r:b.field().regions) if(b.degrees(r.value)!=A::ambient) return true;
+    }
+    return false;
+}
+double AirMaterials::stored() const {
+    double energy=0;
+    for(auto &s:stock) energy+=s.owner->budget().stored;
+    return energy;
+}
+size_t AirMaterials::bytes() const {
+    size_t n=stock.capacity()*sizeof(Slot);
+    for(auto &s:stock) n+=s.owner->solid().body.storageBytes();
+    if(layout) for(auto &b:layout->bodies) n+=sizeof(b)+b.links.capacity()*sizeof(Layout::Link);
+    return n;
+}
+void AirMaterials::exchange(const TransferMesh &m,std::span<Gas> gas) {
+    if(!layout || layout->bodies.empty()) return;
+    // All films see the same post-transport snapshot. Reuse each signed
+    // solid receipt, including when several solids meet one gas cell.
+    struct Delta {double joules{},conductance{};};
+    std::vector<Delta> changes(m.cells.size());
+    std::vector<Film> films;
+    std::vector<int> cells;
+    for(auto &entry:layout->bodies) {
+        auto &owner=stock[entry.slot].owner;
+        auto &body=owner->solid().body;
+        bool quiet=true;
+        for(auto &r:body.field().regions) quiet&=body.degrees(r.value)==A::ambient && !r.active;
+        films.clear();cells.clear();
+        for(auto &link:entry.links) {
+            int i=m.find(link.sample);
+            valid(m.cells[i].level==0);
+            double t=read(gas[i],m.cells[i].volume).degrees;
+            quiet&=t==A::ambient;
+            films.push_back({link.region,link.conductance,t});
+            cells.push_back(i);
+            changes[i].conductance+=link.conductance;
+        }
+        if(quiet) continue;
+        auto next=std::make_shared<MaterialAssembly>(*owner);
+        auto q=next->exchange(body.field().domain,entry.stencil,films,dt);
+        for(size_t j=0;j<q.size();++j) {
+            changes[cells[j]].joules+=q[j];
+            if(q[j]>0) receipt.toAir+=q[j];
+            else receipt.fromAir-=q[j];
+        }
+        owner=std::move(next);
+    }
+    for(size_t i=0;i<changes.size();++i) if(changes[i].conductance) {
+        valid(dt*changes[i].conductance<=cp*actual(m.cells[i].volume,gas[i].air));
+        gas[i].joules+=changes[i].joules;
+    }
+}
+
 // Delivered after donor limiting, in the same order as mesh visit().
 struct AirMotion {
     std::shared_ptr<const TransferMesh> layout;
     IndependentAir::Policy refinement;
+    AirMaterials *materials{};
     IndependentAir::Profile *work{};
     std::shared_ptr<const TransferMesh> mesh;
     std::vector<double> mass,flux;
@@ -909,7 +1040,8 @@ template<bool C> void AdaptiveTransport<C>::advance(bool reuse,Meter &meter,AirM
     }
     auto panels=motion?motion->refinement.panels:nullptr;
     bool windy=motion && motion->refinement.wind!=0;
-    if(!mesh && !lit && !windy) {++ticks;return;}
+    auto materials=motion?motion->materials:nullptr;
+    if(!mesh && !lit && !windy && !(materials && materials->active())) {++ticks;return;}
     bool rebind=!mesh || mesh->panels!=panels;
     std::vector<Value> data(mesh?mesh->cells.size()+1:0);
     if(values) values->unpack(data);
@@ -945,8 +1077,14 @@ template<bool C> void AdaptiveTransport<C>::advance(bool reuse,Meter &meter,AirM
         sources.emplace_back(i,read(amounts(data[i]),mesh->cells[i].volume).oxygen);
     }
     if(motion) motion->mesh=mesh;
-    if constexpr(C) transport(*mesh,data,meter,motion);
-    else diffuse(*mesh,data,meter);
+    if constexpr(C) {
+        transport(*mesh,data,meter,motion);
+        if(materials) {
+            materials->exchange(*mesh,data);
+            materialJ+=materials->last().net();
+            valid(std::isfinite(materialJ));
+        }
+    } else diffuse(*mesh,data,meter);
     size_t j=0;
     for(auto &f:fires) if(f.on && f.fuel) {
         auto [i,oxygen]=sources[j++];
@@ -1033,6 +1171,7 @@ template<bool C> save::Bytes AdaptiveTransport<C>::save() const {
     auto gas=[&](Gas g){for(double v:{g.air,g.joules,g.oxygen,g.smoke}) w.real(v);};
     w.put(width);w.put(height);w.put(sealed);w.wide(ticks);
     gas(generated);gas(exported);
+    if(materialJ) w.real(materialJ);
     valid(fires.size()<=A::maxFires);
     w.put(unsigned(fires.size()));
     for(auto &f:fires) {
@@ -1056,14 +1195,16 @@ template<bool C> save::Bytes AdaptiveTransport<C>::save() const {
     });
     valid(w.data.size()+8<=A::sparseLimit);
     records::Writer file;
-    file.put(C?0x31414843:0x31544843);
+    file.put(materialJ?0x32414843:C?0x31414843:0x31544843);
     file.put(records::checksum(w.data));
     file.data.insert(file.data.end(),w.data.begin(),w.data.end());
     return file.data;
 }
 template<bool C> AdaptiveTransport<C> AdaptiveTransport<C>::load(records::View bytes) {
     records::Reader r{bytes};
-    valid(bytes.size()<=A::sparseLimit && r.get()==(C?0x31414843u:0x31544843u));
+    auto magic=r.get();
+    bool coupledHeat=C && magic==0x32414843u;
+    valid(bytes.size()<=A::sparseLimit && (coupledHeat || magic==(C?0x31414843u:0x31544843u)));
     unsigned hash=r.get();
     valid(hash==records::checksum(r.rest));
     auto flag=[&] {auto v=r.get();valid(v<=1);return bool(v);};
@@ -1072,6 +1213,7 @@ template<bool C> AdaptiveTransport<C> AdaptiveTransport<C>::load(records::View b
     AdaptiveTransport a(w,h,flag());
     a.ticks=r.wide();
     a.generated=gas();a.exported=gas();
+    if(coupledHeat) a.materialJ=r.real();
     unsigned count=r.get();
     valid(count<=A::maxFires);
     for(unsigned i=0;i<count;++i) {
@@ -1376,7 +1518,7 @@ struct IndependentAir::Tracer {
     std::shared_ptr<const TransferMesh> mesh;
     std::shared_ptr<const FaceProjection> projection;
 };
-void IndependentAir::step(Policy policy,Profile *profile,Flow *sample,BoundaryHeat *heatOut) {
+void IndependentAir::step(Policy policy,Profile *profile,Flow *sample,BoundaryHeat *heatOut,AirMaterials *materials) {
     using Clock=std::chrono::steady_clock;
     Profile timings;
     auto start=profile?Clock::now():Clock::time_point{};
@@ -1404,6 +1546,13 @@ void IndependentAir::step(Policy policy,Profile *profile,Flow *sample,BoundaryHe
         throw std::invalid_argument("Incompatible panel layout");
     motion.work=profile?&timings:nullptr;
     motion.refinement=policy;
+    AirMaterials staged;
+    if(materials) {
+        valid(materials->geometry==policy.panels);
+        staged=*materials;
+        staged.receipt={};
+        motion.materials=&staged;
+    }
     if(auto layout=policy.layout) {
         valid(layout->ticks==gas.ticks+1 && layout->width==gas.width && layout->height==gas.height &&
               layout->sealed==gas.sealed && layout->mesh);
@@ -1412,6 +1561,7 @@ void IndependentAir::step(Policy policy,Profile *profile,Flow *sample,BoundaryHe
     carrier.advance(true,meter,&motion);
     auto commit=[&] {
         gas=std::move(carrier);
+        if(materials) *materials=std::move(staged);
         if(heatOut) *heatOut=totals;
         if(sample) *sample={std::move(motion.mass),std::move(motion.flux),motion.mesh};
     };

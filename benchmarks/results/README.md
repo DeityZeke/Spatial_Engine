@@ -1,5 +1,44 @@
 # Experimental results
 
+## Atmospheric material exchange
+
+2026-12-25 · R9c following 01dabcf. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Protocol](../README.md#atmospheric-material-exchange) · [Checks](../../tests/README.md#atmospheric-material-exchange) · [Play](../../games/clearing/README.md#air-lab).
+
+**Can warm construction sustain a draft?** In the [cooling experiment](2026-12-25-r9c-cooling.csv), the sealed Series fire heated the air at its source to 192.76 °C in 200 s. Control reached 192.84 °C. With no material exchange Series reached 346.98 °C. The coupled Series run had received 2.274 MJ from combustion, storing 1.468 MJ in timber and 0.806 MJ in gas. Oxygen feedback changed the amount burned. The two Series runs received different totals.
+
+At shutdown we opened the shaft. A separate test placed the same warm stock and layout into 12 °C air without a burner or wind. Ambient stock in fresh air produced zero resolved lift. Positive watts below mean net heat returned by timber. The initial negative rates show hot gas continuing to heat timber even after extinguishing the fire.
+
+| Seconds since opening | Continuous W | Continuous lift m³/s | Fresh air W | Fresh air lift m³/s |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | −8,908 | 0.496 | 1,201 | 0.0012 |
+| 10 | −4,557 | 0.589 | 1,040 | 0.0135 |
+| 80 | 471 | 0.0958 | 450 | 0.0754 |
+
+At 80 s, fresh air held 54.02 kJ and 4.49 kJ had left the field. The largest absolute combined energy residual among recorded endpoints was below 0.000001 J. This demonstrates a draft from stored heat under the model's assumptions. No flow rate was assigned to the shaft.
+
+**Different materials.** In the [one-sided heating trial](2026-12-25-r9c-materials.csv), the opposite face, core and heated face started at 12, 12 and 92 °C. At 60 seconds the temperatures were as follows. These illustrative properties give different starting energies. Heat delivered to gas depends on capacity and evolving surface temperatures as well as conductivity.
+
+| Material | Opposite °C | Core °C | Heated °C | Air gain kJ |
+| --- | ---: | ---: | ---: | ---: |
+| Timber | 12.02 | 12.55 | 84.79 | 28.94 |
+| Stone | 12.58 | 15.58 | 68.10 | 30.24 |
+| Copper | 21.95 | 21.96 | 21.95 | 9.58 |
+| Iron | 21.87 | 21.95 | 22.00 | 12.10 |
+| Insulator | 12.15 | 13.54 | 54.47 | 15.39 |
+
+**Paired cost.** One [paired run per provider](2026-12-25-r9c-air-lab.csv), including both histories, staging and flow capture. Physical endpoint columns matched between providers at recorded precision. During the breach Series drew in 0.1274 m³/s below and exhausted 0.1252 above. Control measured 0.1275 and 0.1253. With fire still burning the shaft endpoint was 0.4154 versus 0.4156 m³/s.
+
+| Phase | Grid mean / p95 ms | Mesh mean / p95 ms |
+| --- | ---: | ---: |
+| Sealed | 0.284 / 0.354 | 0.267 / 0.307 |
+| Breach | 0.385 / 0.743 | 0.365 / 0.675 |
+| Replaced panel | 0.388 / 0.502 | 0.380 / 0.480 |
+| Shaft | 0.497 / 0.662 | 0.485 / 0.618 |
+| Crossflow | 0.397 / 0.911 | 0.398 / 0.866 |
+| Reversed | 0.319 / 0.409 | 0.321 / 0.412 |
+
+Compared with [R9b](#air-lab), mean paired cost rose in every phase. The separate face queries averaged 0.008–0.025 ms per phase. Saves ranged from 86,704 to 163,336 bytes. The comparison covers 6 m, fixed film coefficients and rectangular stock. It leaves the distant-fire target, broad geometry support, direct radiation and moisture unresolved.
+
 ## Air Lab
 
 2026-12-25 · R9b following 9f3bd8b. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Paired CSV](2026-12-25-r9b-air-lab.csv) · [Protocol](../README.md#air-lab) · [Checks](../../tests/README.md#air-lab) · [Play](../../games/clearing/README.md#air-lab).
@@ -15,7 +54,7 @@ One continuous comparison per provider. Physical endpoint columns agreed across 
 | Crossflow, low gap | +0.926 | +0.925 | 0.306 / 0.724 | 0.304 / 0.685 |
 | Reversed, low gap | −0.927 | −0.927 | 0.244 / 0.302 | 0.250 / 0.360 |
 
-Twenty seconds after lifting the upper panel, the Series net was just +0.0035 m³/s. The two bands resolved simultaneous exchange. The [screen capture](../../games/clearing/air-lab.png) is a separate interactive run. Both solvers advance on every tick regardless of which one the player watches. Timings include copying the control for paired publication. This small comparison cannot establish the sustained 0.2 ms distant-fire target.
+Twenty seconds after lifting the upper panel, the Series net was just +0.0035 m³/s. The two bands resolved simultaneous exchange. The [current screen capture](../../games/clearing/air-lab.png) shows a later R9c interactive run. Both solvers advance on every tick regardless of which one the player watches. Timings include copying the control for paired publication. This small comparison cannot establish the sustained 0.2 ms distant-fire target.
 
 ## Adaptive cabin boundaries
 

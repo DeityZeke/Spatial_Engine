@@ -3961,7 +3961,7 @@ int play(Style style, int argc, char **argv) {
                     sample.oxygen=probe.oxygen;
                     if(auto &pair=g.site->trial) {
                         auto stats=pair->field.stats();
-                        sample.tracked+=stats.air.bytes+stats.smoke.bytes+stats.mapBytes-stats.sharedBytes+
+                        sample.tracked+=pair->solids.bytes()+stats.air.bytes+stats.smoke.bytes+stats.mapBytes-stats.sharedBytes+
                                         (pair->flow.mass.capacity()+pair->flow.flux.capacity())*sizeof(double);
                         if(g.site->adaptive()) {
                             sample.links=stats.air.faces;

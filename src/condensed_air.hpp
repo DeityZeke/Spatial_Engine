@@ -18,6 +18,7 @@ template<bool coupled> class AdaptiveTransport {
     bool sealed;
     uint64_t ticks{};
     Gas generated{},exported{},stored{};
+    double materialJ{}; // cumulative net imported from material surfaces
     struct Meter;
     void advance(bool reuse,Meter &,AirMotion *motion=nullptr);
     void publish(std::span<const Value>);
@@ -49,7 +50,7 @@ template<bool coupled> class AdaptiveTransport {
     Gas inventory() const {return stored;}
     Gas exports() const {return exported;}
     Gas production() const {return generated;}
-    Gas residual() const {return stored+exported+generated*(-1);}
+    Gas residual() const {return stored+exported+generated*(-1)+Gas{0,-materialJ,0,0};}
     struct Stats {
         size_t records{},cells{},faces{},bytes{};
         size_t dense{},sparse{},retained{},payloadBytes{};
@@ -63,6 +64,34 @@ template<bool coupled> class AdaptiveTransport {
 };
 using CondensedAir=AdaptiveTransport<true>;
 using CondensedHeat=AdaptiveTransport<false>;
+
+// Snapshot of independent material owners and their air-facing thermal
+// interfaces. Rebind on placement, topology or solid partition changes.
+// Parked owners are isolated and keep their complete local heat fields.
+class AirMaterials {
+    friend class IndependentAir;
+    template<bool> friend class AdaptiveTransport;
+  public:
+    struct Slot {SolidOwner owner;bool installed;};
+    struct Receipt {
+        double toAir{},fromAir{}; // gross positive joules this step
+        double net() const {return toAir-fromAir;}
+    };
+    AirMaterials()=default;
+    AirMaterials(std::shared_ptr<const AirPanels>,std::vector<Slot>,double filmWPerM2K=8);
+    std::span<const Slot> slots() const {return stock;}
+    Receipt last() const {return receipt;}
+    double stored() const;
+    size_t bytes() const;
+  private:
+    struct Layout;
+    std::shared_ptr<const AirPanels> geometry;
+    std::shared_ptr<const Layout> layout;
+    std::vector<Slot> stock;
+    Receipt receipt{};
+    bool active() const;
+    void exchange(const TransferMesh &,std::span<Gas>);
+};
 
 // Optional passive tracer trial. The two owners publish one completed tick.
 class IndependentAir {
@@ -157,12 +186,15 @@ class IndependentAir {
         struct Face {Vec centre,span;int axis;double area,rate;};
         std::vector<Face> faces() const;
     };
-    void step(Policy,Profile *profile=nullptr,Flow *sample=nullptr,BoundaryHeat *heatOut=nullptr);
+    // Supply a matching contact snapshot to stage material and air together.
+    void step(Policy,Profile *profile=nullptr,Flow *sample=nullptr,BoundaryHeat *heatOut=nullptr,
+              AirMaterials *materials=nullptr);
+    double materialImport() const {return gas.materialJ;}
     FieldReading at(Vec) const;
     Gas inventory() const;
     Gas exports() const;
     Gas production() const;
-    Gas residual() const {return inventory()+exports()+production()*(-1);}
+    Gas residual() const {return inventory()+exports()+production()*(-1)+Gas{0,-materialImport(),0,0};}
     Stats stats() const;
     // Nominal cell edges in metres. Zero denotes the implicit background.
     struct Support {double air,smoke;};

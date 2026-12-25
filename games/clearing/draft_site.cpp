@@ -1,7 +1,7 @@
 #include "draft_site.hpp"
 namespace clearing {
 namespace {
-constexpr unsigned draftMagic=0x01544644,woodMagic=0x01464457,labMagic=0x0142414c;
+constexpr unsigned draftMagic=0x01544644,woodMagic=0x01464457,legacyLab=0x0142414c,labMagic=0x0242414c;
 Scene installed(const AirField &field,Style style) {
     Scene panels;
     unsigned slot=0;
@@ -63,6 +63,59 @@ void WoodRack::validate(const Burner &f,Gas produced) const {
           std::abs(u.sootKg*1000-produced.smoke)<1e-7 &&
           std::abs(u.oxygenKg+produced.oxygen*FuelCharge::oxygenKgPerM3)<1e-7);
 }
+void Comparison::audit() const {
+    // These particular owners start at ambient and receive only air heat.
+    records::valid(solids.slots().size()==DraftSite::stock);
+    double exported=0;
+    for(auto &s:solids.slots()) {
+        auto b=s.owner->budget();
+        records::valid(b.balanced() && !b.initial && !b.supplied && !b.transferred);
+        exported+=b.exported;
+    }
+    records::valid(std::abs(exported-field.materialImport())<.0001 &&
+                   std::abs(solids.stored()+field.materialImport())<.0001);
+}
+void Comparison::bind(const AirField &air,std::span<const SolidOwner> restored) {
+    auto snapshot=IndependentAir::panels(6,6,installed(air,style));
+    std::vector<AirMaterials::Slot> slots;
+    auto old=solids.slots();
+    records::valid(restored.empty() || restored.size()==air.sheets.size());
+    for(size_t i=0;i<air.sheets.size();++i) {
+        auto &sheet=air.sheets[i];
+        auto &reference=sheet.owner;
+        auto &pose=reference.solid().body.pose();
+        auto &spec=reference.definitions().front();
+        auto id=reference.highWater();
+        SolidOwner owner;
+        if(!restored.empty()) {
+            owner=restored[i];
+            auto defs=owner->definitions();
+            auto &body=owner->solid().body;
+            records::valid(owner->highWater()==id && body.field().domain==id && owner->pieces().empty() && defs.size()==1 &&
+                defs[0].support==spec.support && defs[0].density==spec.density &&
+                defs[0].specificHeat==spec.specificHeat && defs[0].conductivity==spec.conductivity &&
+                defs[0].initial==spec.initial && defs[0].phase==spec.phase && body.referenceC()==AirField::ambient &&
+                ThermalStencil(reference.solid().body).matches(body));
+        } else if(old.empty()) {
+            // Fresh laboratory or a LAB1 save with historically insulated series walls.
+            auto fresh=std::make_shared<MaterialAssembly>(SolidGeometry::boxes,id,pose,
+                                                         std::vector<ThermalMaterial>{spec},AirField::ambient);
+            fresh->layers(2,1./128);
+            owner=std::move(fresh);
+        } else owner=old[i].owner;
+        auto &p=owner->solid().body.pose();
+        if(p.origin!=pose.origin || p.x!=pose.x || p.y!=pose.y || p.z!=pose.z) {
+            records::valid(restored.empty());
+            auto moved=std::make_shared<MaterialAssembly>(*owner);
+            moved->place(id,pose);
+            owner=std::move(moved);
+        }
+        slots.push_back({std::move(owner),bool(sheet.shape)});
+    }
+    AirMaterials bound(snapshot,std::move(slots));
+    policy.panels=std::move(snapshot);
+    solids=std::move(bound);
+}
 DraftSite::DraftSite(bool useWood,std::optional<Style> compare) {
     if(compare) {
         trial.emplace(*compare);
@@ -122,8 +175,14 @@ void DraftSite::step() {
         auto policy=trial->policy;
         policy.wind=air.wind;
         IndependentAir::Flow flow;
-        next.step(policy,nullptr,&flow);
+        auto solids=trial->solids;
+        next.step(policy,nullptr,&flow,nullptr,&solids);
         control.step(false,nullptr,&q);
+        double change=0;
+        for(size_t i=0;i<air.sheets.size();++i)
+            change+=control.sheets[i].owner.budget().exported-air.sheets[i].owner.budget().exported;
+        trial->controlToAir=change;
+        trial->solids=std::move(solids);
         if(!next.burners().front().fuel) next.burners().front().on=false;
         air=std::move(control);
         trial->field=std::move(next);
@@ -145,9 +204,8 @@ void DraftSite::layout(const std::vector<std::optional<Box>> &next) {
     if(!trial) {air.layout(next);return;}
     auto staged=air;
     staged.layout(next);
-    auto snapshot=IndependentAir::panels(6,6,installed(staged,trial->style));
+    trial->bind(staged);
     air=std::move(staged);
-    trial->policy.panels=std::move(snapshot);
     invalidateFlow();
 }
 void DraftSite::setWind(double wind) {
@@ -232,6 +290,12 @@ save::Bytes DraftSite::checkpoint() const {
     }
     payload.data.insert(payload.data.end(),state.begin(),state.end());
     if(trial) {
+        trial->audit();
+        for(auto &s:trial->solids.slots()) {
+            auto bytes=MaterialCheckpoint{*s.owner,air.ticks,{}}.encode();
+            payload.put(unsigned(bytes.size()));
+            payload.data.insert(payload.data.end(),bytes.begin(),bytes.end());
+        }
         auto other=trial->field.save();
         payload.data.insert(payload.data.end(),other.begin(),other.end());
     }
@@ -243,7 +307,8 @@ save::Bytes DraftSite::checkpoint() const {
 }
 void DraftSite::restore(records::View data) {
     records::Reader r{data};
-    records::valid(r.get()==(trial?labMagic:wood?woodMagic:draftMagic));
+    auto version=r.get();
+    records::valid(version==(trial?labMagic:wood?woodMagic:draftMagic) || (trial && version==legacyLab));
     auto hash=r.get();
     records::valid(records::checksum(r.rest)==hash);
     auto piece=r.get(),normal=r.get();
@@ -272,13 +337,20 @@ void DraftSite::restore(records::View data) {
     records::valid((!piece || !next.sheets[piece-1].shape) && p.y==.25 &&
                    p.x==int(p.x)+.25 && p.z==int(p.z)+.25);
     if(paired) {
+        std::vector<SolidOwner> restored;
+        if(version==labMagic) for(int i=0;i<stock;++i) {
+            auto part=MaterialCheckpoint::decode(r.take(r.get()));
+            records::valid(part.ticks==next.ticks && part.application.empty());
+            restored.push_back(std::make_shared<MaterialAssembly>(std::move(part.material)));
+        }
         auto &b=paired->field;
         b=IndependentAir::load(r.rest);
         records::valid(b.matches(6,6,false) && b.ticks()==next.ticks && b.burners().size()==1);
         auto &f=b.burners().front();
         records::valid(f.position==p && (!f.on || f.fuel) && (!next.fires.front().on || next.fires.front().fuel));
         paired->wood.validate(f,b.production());
-        paired->policy.panels=IndependentAir::panels(6,6,installed(next,paired->style));
+        paired->bind(next,restored);
+        paired->audit();
     }
     trial=std::move(paired);
     air=std::move(next);

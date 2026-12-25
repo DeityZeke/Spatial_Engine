@@ -2,9 +2,18 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Atmospheric material exchange
+
+Run the [Air Lab protocol](#air-lab) in Release plus the following two drivers. Keep timing runs separate from other tests.
+
+- `build/air_material_tests.exe --report` outputs [material trajectories](results/2026-12-25-r9c-materials.csv). Start with still air in an insulated 4 m cube and a 1 × 1 × 1/16 m slab at 12 °C. Deposit enough joules to raise one 1/128 m skin to 92 °C. Vary density, specific heat and conductivity only. Record temperatures and energy after 1, 200 and 1,200 steps.
+- `build/draft_site_tests.exe --coupling` outputs [stored heat and shaft flow](results/2026-12-25-r9c-cooling.csv). Compare Series with and without solid exchange for 200 s sealed. Stop combustion in the coupled run and switch to preset 6. Follow the continuous history and branch the heated stock into a fresh ambient field without burners. Compare with identical unheated stock. Measure at 1, 10 and 80 s since opening. The probe stays at the original fire position. Fire joules count only the atmospheric share. Outside joules are cumulative net exports. Check gas plus timber plus outside against incoming fire energy plus initial stock heat.
+
+See [R9c results](results/README.md#atmospheric-material-exchange).
+
 ## Air Lab
 
-Build `draft_site_tests` with clearing enabled. Run `build/draft_site_tests.exe --lab` for the [CSV](results/2026-12-25-r9b-air-lab.csv). Run CTest separately for assertions against the standalone histories. The [driver](../tests/draft_site.cpp) uses the playable 500 g dry bundle, 4.5 kg/h maximum feed and 50 ms steps. Each geometry provider starts fresh, then advances one continuous pair for 200 s sealed, 20 s breached at X (2,1,3), 10 s resealed, 30 s vented shaft, 20 s crossflow with +0.6 m/s wind and 20 s reversed. Crossflow moves the meter down to X (2,0,3). The lift column always measures the same square at Y = 3 m, even without a shaft.
+Build `draft_site_tests` with clearing enabled. Run `build/draft_site_tests.exe --lab` for the [coupled CSV](results/2026-12-25-r9c-air-lab.csv). The [R9b CSV](results/2026-12-25-r9b-air-lab.csv) predates Series material transfer. Run CTest separately for assertions against the standalone histories. The [driver](../tests/draft_site.cpp) uses the playable 500 g dry bundle, 4.5 kg/h maximum feed and 50 ms steps. Each geometry provider starts fresh, then advances one continuous pair for 200 s sealed, 20 s breached at X (2,1,3), 10 s resealed, 30 s vented shaft, 20 s crossflow with +0.6 m/s wind and 20 s reversed. Crossflow moves the meter down to X (2,0,3). The lift column always measures the same square at Y = 3 m, even without a shaft.
 
 Record each phase's paired tick mean and sorted index floor(0.95 × ticks), including staging and flow capture. Time one alternating view's face list and selected cut separately. Timing excludes edits, saves, graphics, smoke uploads and HUD. Both endpoint rows report the same pair costs. Never add them. Temperatures and oxygen are local at the source. Burned mass and soot production accumulate from ignition. Checkpoint sizes include both runs. [Results](results/README.md#air-lab).
 
