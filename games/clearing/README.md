@@ -6,6 +6,20 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Air Lab
+
+Launch [Microvoxel AirLab.cmd](../microvoxel/AirLab.cmd) or [Traditional 3D AirLab.cmd](../traditional_3d/AirLab.cmd) after rebuilding. Each opens the same 6 m construction experiment with a lit fire and a sealed box. Both atmospheres advance together. **Q** selects the view, even while paused. Series uses independent smoke and insulating walls. Control stores heat in timber. Each run owns its own wood, oxygen, heat and soot. Changes in the amount burned are part of the comparison.
+
+![Two-way flow through an opening in the Microvoxel Air Lab](air-lab.png)
+
+1. Hold **Shift** for about 12 seconds of real time to build up heat and smoke. Release it and press **Space** to lift the highlighted upper panel. Press **E** to focus the camera. Wait for the initial rush to settle, or advance another second with **Shift**. Press **P** to freeze both histories.
+2. **Tab** cycles heat, soot, oxygen and airflow. In the soot view the world tint amplifies optical depth to make thin plumes visible. The chart uses the measured concentration. **A** toggles the selected face arrows and the overlay on the scalar charts. The airflow chart always shows available flow. Teal indicates positive-axis travel and amber negative-axis travel. For the starting wall, +X goes into the box. Other openings can face either way. Arrow length and thickness indicate relative speed. The signed meters report volumes per second, including the net across both bands. Roof probes split along Z.
+3. Compare with **Q**. The left table gives local gas temperature and oxygen at the source, gross fire power, current bundle mass and total soot still in the field. Panel heat on the control includes parked panels. **Space** closes the hole. A geometry edit or a wind change invalidates arrows until the next step. Resume with **P**.
+4. **Home** returns to the overview. Drag or use arrow keys to orbit, **W/S** to zoom. Use the [Draft editor](#draft) to build a different enclosure with up to 36 panels. **C** shows or hides the guide, **J/L**, **I/K** and **U/O** move it, **T** changes axis and **V** moves the fire on the floor. The cut follows the cursor and samples 0.25 m into the selected metre along Z or X. The gold marks locate the selected edge. A coarse face has only a whole-face reading. A missing interface has no resolved rate.
+5. Try **5** with wind **G**, reverse it with **B**, then build a shaft with **6** and cap it with **7**. The [wood controls](#wood-fire) **F**, **M** and **R** operate both histories. An empty stock cannot burn. **F5/F9** save and restore the pair together in the separate AirLab slot for that game. Camera, view choice, pause and diagnostic rates are outside the save. **F3** reports combined simulation time. **F4** exports the selected view's counters. **H** hides diagnostics and **Esc** exits.
+
+This is an orbit inspection tool for rectangular sheets, with no free walking or arbitrary mesh obstacles. [Paired measurements](../../benchmarks/results/README.md#air-lab) explain the thermal difference and the cost of running both.
+
 ## Wood fire
 
 ![Microvoxel fire seen through the inlet with heat, fuel and a section through the chimney](wood-fire.png)

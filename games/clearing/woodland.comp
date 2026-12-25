@@ -273,6 +273,44 @@ vec3 outsideSmoke(vec3 colour,vec3 d,float nearT,float farT,vec3 sun){
     }
     return mix(colour,scatter/max(depth,.00001),1.-exp(-depth));
 }
+// Air Lab. A signed, donor-limited normal speed per resolved internal face.
+// Draw a short shaft and two fins, depth tested against the scene. The pulse
+// follows simulation time, so a paused view retains a readable arrow.
+vec3 faceArrows(vec3 colour,vec3 d,float depth) {
+    for(uint i=0;i<trailCount;i++){
+        WindTrail s=streams[i];
+        vec3 c=s.centre-eye, n=s.normal*sign(s.speed);
+        if(length(c-d*clamp(dot(c,d),0.,depth))>.55)continue;
+        float strength=sqrt(clamp(abs(s.speed)/1.8,0.,1.));
+        float reach=.095+.17*strength;
+        vec3 side=cross(n,d);
+        float lateral=length(side);
+        if(lateral<.002)continue;
+        side/=lateral;
+        vec3 tail=c-n*reach, tip=c+n*reach;
+        float best=1e5;
+        float phase=0.;
+        for(int j=0;j<3;j++){
+            vec3 stem=j==0?tail:tip-.085*n+(j==1?.048:-.048)*side;
+            vec3 segment=tip-stem;
+            vec3 edge=segment-d*dot(d,segment);
+            float t=clamp(-dot(edge,stem)/max(dot(edge,edge),1e-9),0.,1.);
+            vec3 p=stem+t*segment;
+            float z=dot(p,d);
+            if(z<0. || z>=depth)continue;
+            float r=length(p-d*z);
+            if(r<best){best=r;phase=j==0?t:1.;}
+        }
+        float aa=max(.001,length(c)*.0012);
+        float width=.009+.009*strength;
+        vec3 ink=s.speed>0.?vec3(.12,1.,.88):vec3(1.,.55,.12);
+        float pulse=fract(phase-time*(.5+strength));
+        ink=mix(ink,vec3(1.),.68*smoothstep(.68,.98,pulse));
+        colour=mix(colour,vec3(.01,.04,.05),.82*(1.-smoothstep(width+.005,width+.005+aa,best)));
+        colour=mix(colour,ink,1.-smoothstep(width,width+aa,best));
+    }
+    return colour;
+}
 // Short tapered ribbons. Advect a bright tip toward the aperture along a
 // curved streamline. Test each segment against the first opaque surface.
 float windTrails(vec3 d,float depth){
@@ -703,6 +741,13 @@ vec3 fieldMist(vec3 colour,vec3 d,float limit) {
         depth+=density;
         litDepth+=density*(.4+.6*textureWeight);
     }
+    if(highlight==1u) {
+        // Soot inspection only. Amplify the measured optical depth, even
+        // outside the opening where concentrations are far below indoor levels.
+        float density=1.-exp(-8.*max(0.,-hillSmoke)*depth);
+        vec3 tint=mix(vec3(.72,.82,.94),vec3(.10,.13,.21),density);
+        return mix(colour,tint,.94*density);
+    }
     vec3 scatter=vec3(.58,.62,.65)*litDepth/max(.00001,depth);
     return mix(colour,scatter,1.-exp(-depth*(hillSmoke<-1.5?-hillSmoke:9.)));
 }
@@ -1013,9 +1058,11 @@ void main(){
         }
     }
     if(highlight>=6u && pool.y>0.)result=waterView(result,d,h.t);
-    if(trailCount>0u)
+    if(hillSmoke<0.) {
+        result=fieldMist(result,d,mistLimit);
+        if(trailCount>0u)result=faceArrows(result,d,h.t);
+    } else if(trailCount>0u)
         result=mix(result,vec3(.78,.99,1.),windTrails(d,h.t));
-    if(hillSmoke<0.)result=fieldMist(result,d,mistLimit);
     if(cloudCount>0u || max(hillSmoke,max(lowerExtinction,upperExtinction))>.00001){
         // Sort the two disjoint indoor segments and composite back to front.
         vec2 interval=cabinInterval(eye,d,h.t);

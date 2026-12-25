@@ -29,6 +29,7 @@ if /I "%~2"=="night-village" set "scenario=--night-village"
 if /I "%~2"=="wall-trial" set "scenario=--wall-trial"
 if /I "%~2"=="draft" set "scenario=--draft"
 if /I "%~2"=="wood-fire" set "scenario=--wood-fire"
+if /I "%~2"=="air-lab" set "scenario=--air-lab"
 "build\%game%.exe" %scenario%
 if not errorlevel 1 exit /b 0
 :failed

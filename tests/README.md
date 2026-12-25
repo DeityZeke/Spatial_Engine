@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Air Lab
+
+Run `ctest --test-dir build -R "draft_site|cabin_air|independent_smoke" --output-on-failure`. [Paired tests](draft_site.cpp) advance the same initial sheets and charges through separate standalone oracles. Switch the inspected history every tick, query the selected face and save repeatedly. Both air histories must match their standalone bytes after heating and breaching. Compare the sum of resolved transfers to each solver's own aperture query. Check opposing signs, reclosure, panel holding, relocation, feed changes, wind, rebuilding after cross-provider load and continued simulation. Reject a mismatched mode, corrupted bytes, a malformed second fuel account with repaired checksum and a control failure after the series step was staged.
+
+On Windows play [both clients](../games/clearing/README.md#air-lab). Focus the opening, compare views while paused, inspect heat, soot, oxygen and airflow, disable the arrows, save and restore, reverse wind and change arbitrary wall and roof panels. Pending data must never draw stale arrows. See [paired measurements](../benchmarks/results/README.md#air-lab).
+
 ## Adaptive cabin boundaries
 
 Run `ctest --test-dir build -R "cabin_air|independent_smoke|draft_site" --output-on-failure`. Engine-only builds omit the client check.

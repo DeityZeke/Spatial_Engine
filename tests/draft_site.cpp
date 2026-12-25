@@ -1,6 +1,8 @@
 #include "draft_site.hpp"
 #include "condensed_air.hpp"
 #include <iostream>
+#include <chrono>
+#include <iomanip>
 #include <source_location>
 using namespace clearing;
 static void check(bool ok,std::source_location here=std::source_location::current()) {
@@ -105,7 +107,141 @@ static void panelParity() {
         if(step==41) check(soot>0);
     }
 }
-int main() {
+// Exercise the player path with two independent headless oracles. The
+// observed branch alternates views, saves, and samples every tick.
+static void paired(Style style) {
+    DraftSite lab(true,style),control(true);
+    // Wood Fire normally starts with a shaft. Copy the identical initial
+    // sheet identities and parked stock before advancing the standalone run.
+    control.air=lab.air;
+    control.cursor[1]=1;
+    IndependentAir solo(6,6);
+    solo.burners()=control.air.fires;
+    auto policy=IndependentAir::series();
+    auto run=[&](int ticks) {
+        policy.panels=IndependentAir::panels(6,6,control.panelGeometry(style));
+        policy.wind=control.air.wind;
+        for(int i=0;i<ticks;++i) {
+            lab.step();control.step();solo.step(policy);
+            lab.series=!lab.series;
+            auto f=lab.faces();
+            auto probe=lab.selected(f);
+            double sum=probe.low+probe.high+probe.whole;
+            double expected=lab.series?lab.trial->flow.through(lab.axis,lab.target()):
+                                      control.air.flow(lab.axis,lab.target());
+            check(std::abs(sum-expected)<1e-10);
+            check(lab.at(lab.fire().position).degrees>12);
+            if(i%31==0) (void)lab.checkpoint();
+        }
+        check(lab.air.save()==control.air.save());
+        check(lab.trial->field.save()==solo.save());
+    };
+    run(1203);
+    check(lab.trial->field.exports().smoke==0);
+    check(lab.toggle() && control.toggle());
+    check(!lab.trial->fresh && lab.faces().empty());
+    run(400);
+    for(bool series:{false,true}) {
+        lab.series=series;
+        auto cut=lab.selected(lab.faces());
+        check(cut.tiles.size()==4 && cut.high<0 && cut.low>0);
+    }
+    auto snapshot=lab.checkpoint();
+    DraftSite resumed(true,style==Style::grid?Style::mesh:Style::grid);
+    resumed.restore(snapshot);
+    check(resumed.held==lab.held && !resumed.trial->fresh && resumed.faces().empty());
+    check(resumed.checkpoint()==snapshot);
+    rejected(resumed,control.checkpoint());
+    rejected(control,snapshot);
+    auto invalid=snapshot;
+    invalid.back()^=1;
+    rejected(resumed,invalid);
+    // Damage only the second fuel account, repair the file checksum.
+    invalid=snapshot;
+    invalid[60]^=128;
+    records::Writer hash;
+    hash.put(records::checksum(records::View(invalid).subspan(8)));
+    std::copy(hash.data.begin(),hash.data.end(),invalid.begin()+4);
+    rejected(resumed,invalid);
+    for(auto *s:{&resumed,&lab}) {
+        check(s->toggle());
+        s->setWind(.6);
+        s->cursor[2]=2;
+        s->moveFire();
+        s->swapBundle();
+        s->cycleRate();
+        check(s->toggleFire() && s->toggleFire());
+        for(int i=0;i<42;++i) s->step();
+        s->arrange(6);
+        for(int i=0;i<39;++i) s->step();
+        check(s->wood->selected==1 && s->trial->wood.selected==1);
+    }
+    check(resumed.checkpoint()==lab.checkpoint());
+    auto saved=lab.checkpoint();
+    // Force a failure after staging the trial. Neither branch may advance.
+    lab.air.fires.front().model.watts=-1;
+    try {lab.step();check(false);} catch(const std::invalid_argument &) {}
+    lab.air.fires.front().model.watts=resumed.air.fires.front().model.watts;
+    check(lab.checkpoint()==saved);
+}
+static void measure(Style style) {
+    using Clock=std::chrono::steady_clock;
+    DraftSite lab(true,style);
+    auto ms=[](auto start){return std::chrono::duration<double,std::milli>(Clock::now()-start).count();};
+    auto run=[&](const char *stage,int steps) {
+        std::vector<double> costs;
+        double total=0,queries=0;
+        for(int i=0;i<steps;++i) {
+            auto start=Clock::now();
+            lab.step();
+            double t=ms(start);
+            costs.push_back(t);total+=t;
+            start=Clock::now();
+            lab.series=i%2==0;
+            auto cut=lab.selected(lab.faces());
+            check(cut.tiles.size()<=4);
+            queries+=ms(start);
+        }
+        std::sort(costs.begin(),costs.end());
+        auto saved=lab.checkpoint();
+        for(bool series:{true,false}) {
+            lab.series=series;
+            auto f=lab.fire();
+            auto r=lab.at(f.position);
+            auto u=lab.rack().spent(f);
+            auto cut=lab.selected(lab.faces());
+            std::cout<<(style==Style::grid?"grid":"mesh")<<','<<stage<<','<<steps<<','
+                <<(series?"series":"control")<<','<<lab.air.ticks<<','<<r.degrees<<','<<r.oxygen<<','
+                <<u.fuelKg<<','<<u.sootKg*1000<<','<<cut.low<<','<<cut.high<<','<<cut.whole<<','
+                <<lab.lift()<<','<<total/steps<<','<<costs[steps*95/100]<<','<<queries/steps<<','
+                <<saved.size()<<'\n';
+        }
+        check(saved==lab.checkpoint());
+    };
+    run("sealed",4000);
+    check(lab.toggle());
+    run("breach",400);
+    check(lab.toggle());
+    run("reseal",200);
+    lab.arrange(6);
+    run("shaft",600);
+    lab.arrange(5);lab.cursor[1]=0;
+    lab.setWind(.6);
+    run("wind",400);
+    lab.setWind(-.6);
+    run("reverse",400);
+}
+int main(int argc,char **argv) {
+    if(argc==2 && std::string_view(argv[1])=="--lab") {
+        std::cout<<std::setprecision(12)
+            <<"style,phase,ticks,view,end_tick,source_C,source_oxygen,burned_kg,produced_soot_g,"
+              "lower_m3_s,upper_m3_s,whole_m3_s,lift_m3_s,pair_mean_ms,pair_p95_ms,face_query_ms,save_bytes\n";
+        measure(Style::grid);
+        measure(Style::mesh);
+        return 0;
+    }
+    paired(Style::grid);
+    paired(Style::mesh);
     panelParity();
     woodFire();
     DraftSite a,b;

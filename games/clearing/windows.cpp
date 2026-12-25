@@ -150,6 +150,14 @@ struct Game {
     std::optional<Inspection> inspection;
     std::unique_ptr<DraftSite> site;
     int channel{},substep{};
+    bool focusFace{},flowOverlay=true;
+    void focusPanel() {
+        auto &s=*site;
+        focusFace=true;
+        distance=2.15;
+        player.yaw=s.axis==0?(s.cursor[0]<=3?.94:-.94):s.axis==2?(s.cursor[2]<=3?.63:2.51):.68;
+        player.pitch=s.axis==1?-.76:-.27;
+    }
     double distance=6.6;
     void siteKey(int k) {
         auto &s=*site;
@@ -158,17 +166,22 @@ struct Game {
         if(k=='P') paused=!paused;
         if(k=='H') show=!show;
         if(k=='F') {
-            auto &fire=a.fires.front();
-            if(s.wood && !fire.fuel) {notice="Bundle spent   /   M  Swap wood";until=GetTickCount64()+1800;}
-            else fire.on=!fire.on;
+            if(!s.toggleFire()) {notice="Bundle spent   /   M  Swap wood";until=GetTickCount64()+1800;}
         }
         if(s.wood && k=='M') {s.swapBundle();dirty=true;}
         if(s.wood && k=='R') s.cycleRate();
-        if(k=='G') a.wind=a.wind?0:.6;
-        if(k=='B') a.wind=a.wind?-a.wind:-.6;
-        if(k==VK_TAB) channel=(channel+1)%3;
+        if(k=='G') s.setWind(a.wind?0:.6);
+        if(k=='B') s.setWind(a.wind?-a.wind:-.6);
+        if(k==VK_TAB) channel=(channel+1)%(s.trial?4:3);
+        if(s.trial) {
+            if(k=='Q') {s.series=!s.series;dirty=true;}
+            if(k=='A') flowOverlay=!flowOverlay;
+            if(k=='E') focusPanel();
+            if(k==VK_HOME) focusFace=false;
+        }
         if(k==VK_F12) capture=true;
-        if(k==VK_HOME) {player=s.wood?Walker{{},1.62,-.12}:Walker{{},.59,-.35};distance=6.6;}
+        if(k==VK_HOME && s.trial) {player={{},.96,-.23};distance=5.4;}
+        else if(k==VK_HOME) {player=s.wood?Walker{{},1.62,-.12}:Walker{{},.59,-.35};distance=6.6;}
         if(k=='C') {s.editing=!s.editing;dirty=true;}
         if(k==VK_SPACE) {
             if(!s.toggle()) {notice="All panels are in use";until=GetTickCount64()+1600;s.editing=false;}
@@ -176,7 +189,7 @@ struct Game {
         }
         if(s.editing) {
             if(k=='V') {
-                a.fires[0].position={s.cursor[0]+.25,.25,s.cursor[2]+.25};
+                s.moveFire();
                 dirty=true;
             }
             auto old=s.target();
@@ -184,6 +197,7 @@ struct Game {
             int delta[]{(k=='L')-(k=='J'),(k=='I')-(k=='K'),(k=='O')-(k=='U')};
             for(int d=0;d<3;++d) s.cursor[d]=std::clamp(s.cursor[d]+delta[d],int(s.axis==d),5);
             dirty|=old!=s.target();
+            if(focusFace && old!=s.target()) focusPanel();
         }
         if(k==VK_F5 || k==VK_F9) {
             try {
@@ -191,19 +205,21 @@ struct Game {
                 if(!overrideDir && !local) throw std::runtime_error("no save directory");
                 auto path=overrideDir ? std::filesystem::path(overrideDir) :
                        std::filesystem::path(local)/"SpatialEngine"/"Saves";
-                path/=s.wood?"WoodFire":"Draft";
+                path/=s.trial?"AirLab":s.wood?"WoodFire":"Draft";
                 auto file=path/(style==Style::grid?"grid.air":"mesh.air");
                 if(k==VK_F5) {
                     std::filesystem::create_directories(path);
                     save::publish(file,s.checkpoint());
-                    notice=s.wood?"Wood, atmosphere and panels saved":"Atmosphere and panels saved";
+                    notice=s.trial?"Both runs saved":s.wood?"Wood, atmosphere and panels saved":"Atmosphere and panels saved";
                 } else {
                     s.restore(save::read(file));
                     substep=0;dirty=true;
-                    notice=s.wood?"Wood, atmosphere and panels restored":"Atmosphere and panels restored";
+                    if(focusFace) focusPanel();
+                    notice=s.trial?"Both runs restored":s.wood?"Wood, atmosphere and panels restored":"Atmosphere and panels restored";
                 }
             } catch(const std::exception &) {notice=k==VK_F5?"Save failed":"No valid save";}
-            s.editing=false;dirty=true;
+            if(!s.trial) s.editing=false;
+            dirty=true;
             until=GetTickCount64()+1800;
         }
     }
@@ -1281,12 +1297,12 @@ struct Game {
         if(site) {
             player.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*.024;
             player.pitch=std::clamp(player.pitch+(keys[VK_UP]-keys[VK_DOWN])*.019,-1.47,.04);
-            distance=std::clamp(distance+(keys['S']-keys['W'])*.065,3.5,12.);
+            distance=std::clamp(distance+(keys['S']-keys['W'])*(focusFace?.028:.065),focusFace?.7:3.5,12.);
             if(!paused) {
                 substep+=keys[VK_SHIFT]?16:1;
-                bool stocked=site->wood && site->air.fires.front().fuel>0;
+                bool stocked=site->wood && site->fire().fuel>0;
                 while(substep>=3) {site->step(); substep-=3; ++profile.pending.advances;}
-                if(stocked && !site->air.fires.front().fuel) dirty=true;
+                if(stocked && !site->fire().fuel) dirty=true;
             }
             return;
         }
@@ -3705,8 +3721,9 @@ int play(Style style, int argc, char **argv) {
             g.paused=true;
         }
         bool woodFire=argc==2 && std::string_view(argv[1])=="--wood-fire";
-        if(woodFire || (argc==2 && std::string_view(argv[1])=="--draft")) {
-            g.site=std::make_unique<DraftSite>(woodFire);
+        bool airLab=argc==2 && std::string_view(argv[1])=="--air-lab";
+        if(airLab || woodFire || (argc==2 && std::string_view(argv[1])=="--draft")) {
+            g.site=airLab?std::make_unique<DraftSite>(true,g.style):std::make_unique<DraftSite>(woodFire);
             g.siteKey(VK_HOME);
         }
         if(wallCheck) {
@@ -3798,7 +3815,7 @@ int play(Style style, int argc, char **argv) {
             auto now = Clock::now();
             credit += std::chrono::duration<double>(now - last).count();
             last = now;
-            sample.mode = g.site ? (g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
+            sample.mode = g.site ? (g.site->trial?(g.site->adaptive()?"air-series":"air-control"):g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
                           : g.array     ? "array"
                           : g.lab     ? "lab"
                           : g.ridge   ? "ridge"
@@ -3925,8 +3942,8 @@ int play(Style style, int argc, char **argv) {
                 }
                 if(g.site) {
                     auto &a=g.site->air;
-                    auto &f=a.fires.front();
-                    auto probe=a.at(f.position);
+                    auto &f=g.site->fire();
+                    auto probe=g.site->at(f.position);
                     sample.tracked=a.bytes();
                     sample.geometry=g.frame.geometry.items.size();
                     sample.links=a.links.size();
@@ -3942,7 +3959,20 @@ int play(Style style, int argc, char **argv) {
                     sample.idleSheets=a.work.idleSheets;
                     sample.fieldMerges=a.merges;
                     sample.oxygen=probe.oxygen;
-                    sample.fuel=g.site->wood?g.site->wood->remaining(f,g.site->wood->selected).releasedJ:f.fuel;
+                    if(auto &pair=g.site->trial) {
+                        auto stats=pair->field.stats();
+                        sample.tracked+=stats.air.bytes+stats.smoke.bytes+stats.mapBytes-stats.sharedBytes+
+                                        (pair->flow.mass.capacity()+pair->flow.flux.capacity())*sizeof(double);
+                        if(g.site->adaptive()) {
+                            sample.links=stats.air.faces;
+                            sample.flowCells=stats.air.cells;
+                            sample.tracers=stats.smoke.cells;
+                            sample.heatError=pair->field.residual().joules;
+                            sample.prepared=sample.flowCells;
+                            sample.sleeping=sample.skippedFaces=sample.idleSheets=sample.fieldMerges=0;
+                        }
+                    }
+                    sample.fuel=g.site->wood?g.site->rack().remaining(f,g.site->rack().selected).releasedJ:f.fuel;
                     sample.intensity=planBurn(f.model,probe.oxygen,f.on,f.fuel,a.dt).rate.intensity;
                 } else if (g.inspection) {
                     sample.tracked=g.inspection->poses.capacity()*sizeof(float)+g.inspection->source.words.capacity()*4;

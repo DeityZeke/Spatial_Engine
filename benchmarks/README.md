@@ -2,6 +2,12 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Air Lab
+
+Build `draft_site_tests` with clearing enabled. Run `build/draft_site_tests.exe --lab` for the [CSV](results/2026-12-25-r9b-air-lab.csv). Run CTest separately for assertions against the standalone histories. The [driver](../tests/draft_site.cpp) uses the playable 500 g dry bundle, 4.5 kg/h maximum feed and 50 ms steps. Each geometry provider starts fresh, then advances one continuous pair for 200 s sealed, 20 s breached at X (2,1,3), 10 s resealed, 30 s vented shaft, 20 s crossflow with +0.6 m/s wind and 20 s reversed. Crossflow moves the meter down to X (2,0,3). The lift column always measures the same square at Y = 3 m, even without a shaft.
+
+Record each phase's paired tick mean and sorted index floor(0.95 × ticks), including staging and flow capture. Time one alternating view's face list and selected cut separately. Timing excludes edits, saves, graphics, smoke uploads and HUD. Both endpoint rows report the same pair costs. Never add them. Temperatures and oxygen are local at the source. Burned mass and soot production accumulate from ignition. Checkpoint sizes include both runs. [Results](results/README.md#air-lab).
+
 ## Adaptive cabin boundaries
 
 Build `cabin_air_tests` in Release. Run `build/cabin_air_tests.exe --report` for the [CSV](results/2026-12-25-r9a-cabin.csv). The executable runs its assertions during reporting. [Test source](../tests/cabin_air.cpp) and [results](results/README.md#adaptive-cabin-boundaries).

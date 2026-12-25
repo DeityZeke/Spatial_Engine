@@ -1,5 +1,22 @@
 # Experimental results
 
+## Air Lab
+
+2026-12-25 · R9b following 9f3bd8b. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Paired CSV](2026-12-25-r9b-air-lab.csv) · [Protocol](../README.md#air-lab) · [Checks](../../tests/README.md#air-lab) · [Play](../../games/clearing/README.md#air-lab).
+
+One continuous comparison per provider. Physical endpoint columns agreed across grid and mesh at the recorded precision. At 200 s sealed, Series had burned 210.7 g and reached 347.0 °C at the source. Control had burned 225.6 g and reached 192.8 °C. Series still excludes wall heat. This run uses a smaller stock, a different closed geometry and a shorter burn than R9a.
+
+| Endpoint | Series m³/s | Control m³/s | Grid pair mean / p95 ms | Mesh pair mean / p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Sealed | 0 | 0 | 0.216 / 0.314 | 0.191 / 0.227 |
+| Breach, low / high | +0.178 / −0.175 | +0.128 / −0.125 | 0.312 / 0.589 | 0.329 / 0.650 |
+| Replaced panel | 0 | 0 | 0.333 / 0.473 | 0.329 / 0.455 |
+| Shaft, upward | +0.437 | +0.416 | 0.401 / 0.650 | 0.400 / 0.684 |
+| Crossflow, low gap | +0.926 | +0.925 | 0.306 / 0.724 | 0.304 / 0.685 |
+| Reversed, low gap | −0.927 | −0.927 | 0.244 / 0.302 | 0.250 / 0.360 |
+
+Twenty seconds after lifting the upper panel, the Series net was just +0.0035 m³/s. The two bands resolved simultaneous exchange. The [screen capture](../../games/clearing/air-lab.png) is a separate interactive run. Both solvers advance on every tick regardless of which one the player watches. Timings include copying the control for paired publication. This small comparison cannot establish the sustained 0.2 ms distant-fire target.
+
 ## Adaptive cabin boundaries
 
 2026-12-25 · R9a following ff8eafd. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r9a-cabin.csv) · [Reproduction](../README.md#adaptive-cabin-boundaries) · [Tests](../../tests/README.md#adaptive-cabin-boundaries) · [Model](../../src/README.md#adaptive-cabin-boundaries).

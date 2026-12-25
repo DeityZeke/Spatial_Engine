@@ -8,6 +8,8 @@
 
 ## Build and play
 
+Open [Microvoxel Air Lab](games/microvoxel/AirLab.cmd) or [Traditional 3D Air Lab](games/traditional_3d/AirLab.cmd). Hold **Shift** for about 12 seconds, press **Space** to lift the highlighted panel, then **E** to look closely. **Q** switches between the [two simultaneous runs](games/clearing/README.md#air-lab). Watch the upper and lower arrows before reading the net flow.
+
 Try [Wood Fire](games/clearing/README.md#wood-fire) in [Microvoxel](games/microvoxel/WoodFire.cmd) or [Traditional 3D](games/traditional_3d/WoodFire.cmd). Press **M** to swap dry and damp wood, **R** to change the feed limit and **Tab** to inspect heat, soot and oxygen. Use the [interactive report](benchmarks/results/2026-12-25-r8n.html) to compare spacing and explore the [scale and cooldown results](benchmarks/results/README.md#wood-fire-and-atmospheric-scale). The [regional storage and activity experiments](benchmarks/results/README.md#atmospheric-patch-storage-and-activity) also compare repeated and fresh fire sites. The [headless cabin comparison](benchmarks/results/README.md#adaptive-cabin-boundaries) measures how one wall breach can admit fresh air below and exhaust smoke above.
 
 Explore the [open fire heat maps](benchmarks/results/2026-12-24-fires.html) and [scaling measurements](benchmarks/results/README.md#open-fire-scaling) for 10 to 144 fires on one field.

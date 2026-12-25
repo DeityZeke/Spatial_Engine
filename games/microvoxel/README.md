@@ -1,5 +1,7 @@
 # Microvoxel game
 
+[Air Lab](AirLab.cmd) · [Breach a sealed enclosure and compare two atmospheres](../clearing/README.md#air-lab)
+
 [Removable wall](Wall.cmd) · [Trial controls](../clearing/README.md#removable-wall)
 
 [Night village](NightVillage.cmd) · [Modular cabin](ModularCabin.cmd) · [Modular village](ModularVillage.cmd) · [Controls and rendering comparison](../clearing/README.md#modular-cabin-and-village)

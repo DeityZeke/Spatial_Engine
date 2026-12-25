@@ -348,19 +348,34 @@ struct TransferMesh {
     }
 };
 
-double IndependentAir::Flow::through(int axis,Box aperture) const {
-    valid(axis>=0 && axis<3);
-    if(!mesh) return 0;
-    valid(flux.size()==mesh->faceCount);
-    double result=0;
+namespace {
+template<class F> void observeFaces(const IndependentAir::Flow &flow,F report) {
+    auto &mesh=flow.mesh;
+    if(!mesh) return;
+    valid(flow.flux.size()==mesh->faceCount);
     mesh->visit([&](const TransferMesh::Face &e,int l,int r,size_t i) {
-        if(e.normal!=axis+1 || size_t(r)==mesh->cells.size()) return;
+        if(size_t(r)==mesh->cells.size()) return;
         auto &a=mesh->cells[l],&b=mesh->cells[r];
         bool left=a.level<=b.level;
         auto &tile=left?a:b;
+        int axis=e.normal-1;
         Vec n{double(axis==0),double(axis==1),double(axis==2)};
         Vec p=tile.lo+tile.span*.5+n*(tile.span[axis]*(left?.5:-.5));
-        if(aperture.contains(p)) result+=flux[i]/dt;
+        report(IndependentAir::Flow::Face{p,tile.span-n*tile.span[axis],axis,e.area(),flow.flux[i]/dt});
+    });
+}
+}
+std::vector<IndependentAir::Flow::Face> IndependentAir::Flow::faces() const {
+    std::vector<Face> out;
+    out.reserve(flux.size());
+    observeFaces(*this,[&](Face f){out.push_back(f);});
+    return out;
+}
+double IndependentAir::Flow::through(int axis,Box aperture) const {
+    valid(axis>=0 && axis<3);
+    double result=0;
+    observeFaces(*this,[&](Face f) {
+        if(f.axis==axis && aperture.contains(f.centre)) result+=f.rate;
     });
     return result;
 }

@@ -72,6 +72,10 @@ class IndependentAir {
     double released{},escaped{};
   public:
     IndependentAir(int width,int height,bool insulated=false):gas(width,height,insulated) {}
+    uint64_t ticks() const {return gas.ticks;}
+    bool matches(int w,int h,bool insulated) const {
+        return gas.width==w && gas.height==h && gas.sealed==insulated;
+    }
     std::vector<Burner> &burners() {return gas.fires;}
     const std::vector<Burner> &burners() const {return gas.fires;}
     struct Profile {
@@ -148,6 +152,10 @@ class IndependentAir {
         bool operator==(const Flow &b) const {return mass==b.mass && flux==b.flux;}
         // Signed m³/s. Sum resolved internal faces centred in the aperture.
         double through(int axis,Box aperture) const;
+        // Internal resolved interfaces. Span gives the tile footprint,
+        // area the open fraction in m², rate the signed transfer in m³/s.
+        struct Face {Vec centre,span;int axis;double area,rate;};
+        std::vector<Face> faces() const;
     };
     void step(Policy,Profile *profile=nullptr,Flow *sample=nullptr,BoundaryHeat *heatOut=nullptr);
     FieldReading at(Vec) const;

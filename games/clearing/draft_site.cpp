@@ -1,7 +1,16 @@
 #include "draft_site.hpp"
 namespace clearing {
 namespace {
-constexpr unsigned draftMagic=0x01544644,woodMagic=0x01464457;
+constexpr unsigned draftMagic=0x01544644,woodMagic=0x01464457,labMagic=0x0142414c;
+Scene installed(const AirField &field,Style style) {
+    Scene panels;
+    unsigned slot=0;
+    for(auto &sheet:field.sheets) {
+        ++slot;
+        if(sheet.shape) (style==Style::grid?gridBox:meshBox)(panels,*sheet.shape,slot,0);
+    }
+    return panels;
+}
 bool sameModel(Combustion a,Combustion b) {
     return a.cutoff==b.cutoff && a.full==b.full && a.watts==b.watts &&
            a.smokeRate==b.smokeRate && a.oxygenRate==b.oxygenRate;
@@ -40,42 +49,87 @@ FuelUse WoodRack::spent(const Burner &fire) const {
 }
 void WoodRack::validate(const AirField &air) const {
     using records::valid;
-    valid(selected<parked.size() && feed<rates.size() && air.fires.size()==1);
-    auto &f=air.fires.front();
+    valid(air.fires.size()==1);
+    validate(air.fires.front(),air.generated);
+}
+void WoodRack::validate(const Burner &f,Gas produced) const {
+    using records::valid;
+    valid(selected<parked.size() && feed<rates.size());
     valid(parked[selected]==0 && sameModel(f.model,full(selected).model));
     valid(f.fuel>=0 && f.fuel<=full(selected).fuel);
     for(unsigned i=0;i<parked.size();++i) valid(parked[i]>=0 && parked[i]<=full(i).fuel);
     auto u=spent(f);
-    valid(std::abs(u.airJ-air.generated.joules)<.001 &&
-          std::abs(u.sootKg*1000-air.generated.smoke)<1e-7 &&
-          std::abs(u.oxygenKg+air.generated.oxygen*FuelCharge::oxygenKgPerM3)<1e-7);
+    valid(std::abs(u.airJ-produced.joules)<.001 &&
+          std::abs(u.sootKg*1000-produced.smoke)<1e-7 &&
+          std::abs(u.oxygenKg+produced.oxygen*FuelCharge::oxygenKgPerM3)<1e-7);
 }
-DraftSite::DraftSite(bool useWood) {
+DraftSite::DraftSite(bool useWood,std::optional<Style> compare) {
+    if(compare) {
+        trial.emplace(*compare);
+        useWood=true;
+        cursor[1]=1;
+    }
     if(useWood) wood.emplace();
     Burner fire=wood?wood->full(0):Burner{{},World::hearthModel,18e6,true};
     fire.position={3.25,.25,3.25};
     air.fires.push_back(fire);
-    arrange(wood?6:0);
+    if(trial) trial->field.burners().push_back(fire);
+    arrange(trial?3:wood?6:0);
+    editing=bool(trial);
+}
+void WoodRack::swap(Burner &fire) {
+    parked[selected]=fire.fuel;
+    selected=(selected+1)%parked.size();
+    fire.model=full(selected).model;
+    fire.fuel=parked[selected];
+    parked[selected]=0;
+    if(!fire.fuel) fire.on=false;
 }
 void DraftSite::swapBundle() {
     if(!wood) return;
-    auto &w=*wood;
-    auto &fire=air.fires.front();
-    w.parked[w.selected]=fire.fuel;
-    w.selected=(w.selected+1)%w.parked.size();
-    fire.model=w.full(w.selected).model;
-    fire.fuel=w.parked[w.selected];
-    w.parked[w.selected]=0;
-    if(!fire.fuel) fire.on=false;
+    wood->swap(air.fires.front());
+    if(trial) trial->wood.swap(trial->field.burners().front());
 }
 void DraftSite::cycleRate() {
     if(!wood) return;
     wood->feed=(wood->feed+1)%wood->rates.size();
     air.fires.front().model=wood->full(wood->selected).model;
+    if(trial) {
+        trial->wood.feed=wood->feed;
+        trial->field.burners().front().model=air.fires.front().model;
+    }
+}
+bool DraftSite::toggleFire() {
+    auto &f=air.fires.front();
+    auto *other=trial?&trial->field.burners().front():nullptr;
+    if(wood && !f.fuel && (!other || !other->fuel)) return false;
+    bool on=!(f.on || (other && other->on));
+    f.on=on && f.fuel>0;
+    if(other) other->on=on && other->fuel>0;
+    return true;
+}
+void DraftSite::moveFire() {
+    Vec p{cursor[0]+.25,.25,cursor[2]+.25};
+    air.fires.front().position=p;
+    if(trial) trial->field.burners().front().position=p;
 }
 void DraftSite::step() {
     BoundaryHeat q;
-    air.step(false,nullptr,&q);
+    if(trial) {
+        // Stage both histories. The view selector never participates in a step.
+        auto control=air;
+        auto next=trial->field;
+        auto policy=trial->policy;
+        policy.wind=air.wind;
+        IndependentAir::Flow flow;
+        next.step(policy,nullptr,&flow);
+        control.step(false,nullptr,&q);
+        if(!next.burners().front().fuel) next.burners().front().on=false;
+        air=std::move(control);
+        trial->field=std::move(next);
+        trial->flow=std::move(flow);
+        trial->fresh=true;
+    } else air.step(false,nullptr,&q);
     if(wood && !air.fires.front().fuel) air.fires.front().on=false;
     lastHeat=q;
 }
@@ -86,6 +140,24 @@ Box DraftSite::plane(int x,int y,int z,int d) {
 int DraftSite::occupant(Box b) const {
     for(int i=0;i<int(air.sheets.size());++i) if(air.sheets[i].shape==b) return i;
     return -1;
+}
+void DraftSite::layout(const std::vector<std::optional<Box>> &next) {
+    if(!trial) {air.layout(next);return;}
+    auto staged=air;
+    staged.layout(next);
+    auto snapshot=IndependentAir::panels(6,6,installed(staged,trial->style));
+    air=std::move(staged);
+    trial->policy.panels=std::move(snapshot);
+    invalidateFlow();
+}
+void DraftSite::setWind(double wind) {
+    air.wind=wind;
+    if(trial) invalidateFlow();
+}
+void DraftSite::invalidateFlow() {
+    trial->fresh=false;
+    trial->flow={};
+    lastHeat.reset();
 }
 // Construction shortcuts only. Match in-place owners before reusing stock.
 void DraftSite::arrange(int stage) {
@@ -113,7 +185,7 @@ void DraftSite::arrange(int stage) {
         else add.push_back(b);
     }
     for(auto b:add) *std::find(next.begin(),next.end(),std::nullopt)=b;
-    air.layout(next);
+    layout(next);
     held=-1;
     editing=false;
 }
@@ -123,7 +195,7 @@ bool DraftSite::toggle() {
     int i=occupant(target());
     if(i!=-1) {
         next[i].reset();
-        air.layout(next);
+        layout(next);
         held=i;
     } else {
         if(held==-1) {
@@ -132,7 +204,7 @@ bool DraftSite::toggle() {
             i=int(it-next.begin());
         } else i=held;
         next[i]=target();
-        air.layout(next);
+        layout(next);
         held=-1;
     }
     editing=true;
@@ -149,16 +221,29 @@ save::Bytes DraftSite::checkpoint() const {
         for(double stock:wood->parked) payload.real(stock);
     }
     auto state=air.save();
+    if(trial) {
+        auto &b=trial->field;
+        records::valid(b.ticks()==air.ticks && b.burners().size()==1 && b.matches(6,6,false));
+        records::valid(trial->wood.selected==wood->selected && trial->wood.feed==wood->feed &&
+                       b.burners().front().position==air.fires.front().position);
+        trial->wood.validate(b.burners().front(),b.production());
+        for(double parked:trial->wood.parked) payload.real(parked);
+        payload.put(unsigned(state.size()));
+    }
     payload.data.insert(payload.data.end(),state.begin(),state.end());
+    if(trial) {
+        auto other=trial->field.save();
+        payload.data.insert(payload.data.end(),other.begin(),other.end());
+    }
     records::Writer file;
-    file.put(wood?woodMagic:draftMagic);
+    file.put(trial?labMagic:wood?woodMagic:draftMagic);
     file.put(records::checksum(payload.data));
     file.data.insert(file.data.end(),payload.data.begin(),payload.data.end());
     return file.data;
 }
 void DraftSite::restore(records::View data) {
     records::Reader r{data};
-    records::valid(r.get()==(wood?woodMagic:draftMagic));
+    records::valid(r.get()==(trial?labMagic:wood?woodMagic:draftMagic));
     auto hash=r.get();
     records::valid(records::checksum(r.rest)==hash);
     auto piece=r.get(),normal=r.get();
@@ -173,13 +258,29 @@ void DraftSite::restore(records::View data) {
         rack->selected=r.get();rack->feed=r.get();
         for(double &stock:rack->parked) stock=r.real();
     }
-    auto next=AirField::load(r.rest);
+    std::optional<Comparison> paired;
+    if(trial) {
+        paired.emplace(trial->style);
+        paired->wood=*rack;
+        for(double &parked:paired->wood.parked) parked=r.real();
+    }
+    auto next=AirField::load(trial?r.take(r.get()):r.rest);
     records::valid(next.width==6 && next.height==6 && next.sheets.size()==stock && next.fires.size()==1);
     if(rack) rack->validate(next);
     else records::valid(sameModel(next.fires[0].model,World::hearthModel));
     auto p=next.fires[0].position;
     records::valid((!piece || !next.sheets[piece-1].shape) && p.y==.25 &&
                    p.x==int(p.x)+.25 && p.z==int(p.z)+.25);
+    if(paired) {
+        auto &b=paired->field;
+        b=IndependentAir::load(r.rest);
+        records::valid(b.matches(6,6,false) && b.ticks()==next.ticks && b.burners().size()==1);
+        auto &f=b.burners().front();
+        records::valid(f.position==p && (!f.on || f.fuel) && (!next.fires.front().on || next.fires.front().fuel));
+        paired->wood.validate(f,b.production());
+        paired->policy.panels=IndependentAir::panels(6,6,installed(next,paired->style));
+    }
+    trial=std::move(paired);
     air=std::move(next);
     wood=rack;
     lastHeat.reset();
@@ -188,18 +289,42 @@ void DraftSite::restore(records::View data) {
     std::copy_n(pos,3,cursor);
 }
 double DraftSite::lift() const {
-    return air.flow(1,{{3,3,3},{4,3.01,4}});
+    Box cut{{3,3,3},{4,3.01,4}};
+    if(trial && !trial->fresh) return 0;
+    return adaptive()?trial->flow.through(1,cut):air.flow(1,cut);
+}
+std::vector<DraftSite::Face> DraftSite::faces() const {
+    if(trial && !trial->fresh) return {};
+    if(adaptive()) return trial->flow.faces();
+    std::vector<Face> result;
+    result.reserve(air.links.size());
+    for(auto &link:air.links) if(link.b>=0) {
+        auto &a=air.cells[link.a],&b=air.cells[link.b];
+        double size=std::min(a.size,b.size);
+        Vec n{double(link.axis==0),double(link.axis==1),double(link.axis==2)};
+        Vec p=a.size<=b.size?a.centre+n*(size*.5):b.centre-n*(size*.5);
+        result.push_back({p,(Vec{1,1,1}-n)*size,link.axis,link.area,link.rate});
+    }
+    return result;
+}
+DraftSite::ApertureFlow DraftSite::selected(std::span<const Face> faces) const {
+    ApertureFlow result;
+    Box cut=target();
+    int band=axis==1?2:1;
+    for(auto &f:faces) if(f.axis==axis && f.area>0 && cut.contains(f.centre)) {
+        if(f.span.x>1 || f.span.y>1 || f.span.z>1) continue;
+        result.tiles.push_back(f);
+        // A single coarse face carries no evidence for separate bands.
+        if(f.span[band]>.5) result.whole+=f.rate;
+        else if(f.centre[band]<cut.lo[band]+.5) result.low+=f.rate;
+        else result.high+=f.rate;
+    }
+    return result;
 }
 // Physical sheets only. Planks, trim, survey lines and the held panel
 // are presentation or inventory and cannot create atmospheric boundaries.
 Scene DraftSite::panelGeometry(Style style) const {
-    Scene panels;
-    unsigned slot=0;
-    for(auto &sheet:air.sheets) {
-        ++slot;
-        if(sheet.shape) (style==Style::grid?gridBox:meshBox)(panels,*sheet.shape,slot,0);
-    }
-    return panels;
+    return installed(air,style);
 }
 Scene DraftSite::scene(Style style) const {
     Scene s;
@@ -250,9 +375,9 @@ Scene DraftSite::scene(Style style) const {
             box(centre+c*sign,a*.51+d*.064+c*.011,0x07ffbb36);
         }
     }
-    auto f=air.fires.front().position;
+    auto f=fire().position;
     box({f.x,.065,f.z},{.235,.065,.235},0x08292d31);
-    if(!wood || air.fires.front().fuel>0) for(double k:{-.12,.12}) {
+    if(!wood || fire().fuel>0) for(double k:{-.12,.12}) {
         box({f.x+k,.16,f.z},{.058,.048,.19},0x03553521);
         box({f.x,.245,f.z+k},{.18,.045,.046},0x04321c16);
     }

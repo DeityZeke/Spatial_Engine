@@ -1,5 +1,7 @@
 # Reference games
 
+[Air Lab](clearing/README.md#air-lab) compares the series and panel solvers on the same construction edits in [Microvoxel](microvoxel/AirLab.cmd) and [Traditional 3D](traditional_3d/AirLab.cmd).
+
 Both games offer the same [village experiment](clearing/README.md#walk-the-village) with twenty independent ranges and one shared outdoor smoke simulation.
 
 Both games consume one shared engine. They start with the [woodland clearing](clearing/README.md), a playable integration fixture with two geometry paths. Each game can grow independently. The games exercise the engine's public contracts and keep their own presentation and rules.

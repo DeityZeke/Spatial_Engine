@@ -1,14 +1,17 @@
     void drawSite(Game &g,Vulkan &renderer) {
         auto &site=*g.site;
         auto &a=site.air;
-        auto &source=a.fires.front();
-        auto probe=a.at(source.position);
+        auto &source=site.fire();
+        auto probe=site.at(source.position);
         auto burn=planBurn(source.model,probe.oxygen,source.on,source.fuel,a.dt).rate;
         auto f=g.player.forward();
-        Vec eye=Vec{3,1.77,3}-f*g.distance;
+        auto selected=site.target();
+        auto centre=(selected.lo+selected.hi)*.5;
+        Vec eye=(g.focusFace?centre:Vec{3,site.trial?1.25:1.77,3})-f*g.distance;
         preview::Camera camera{};
         camera.time=float(a.ticks*a.dt);
         camera.daylight=.72f;
+        if(site.trial && g.channel==1 && g.show) camera.highlight=1;
         // Negative selects field rendering. Wood carries the soot extinction coefficient.
         camera.hillSmoke=site.wood?-float(FuelCharge::sootExtinction):-1.f;
         auto light=source.position+Vec{0,.61,0};
@@ -30,9 +33,25 @@
             }
         }
         for(int y=0;y<12;++y) for(int z=0;z<12;++z) for(int x=0;x<12;++x)
-            data[x+12*(z+12*y)]=float(a.at({.5*x+.25,.5*y+.25,.5*z+.25}).smoke);
+            data[x+12*(z+12*y)]=float(site.at({.5*x+.25,.5*y+.25,.5*z+.25}).smoke);
         g.profile.pending.upload+=renderer.uploadSamples(data,{},true);
-        beginHud(renderer.draw(camera,{},{}));
+        std::vector<DraftSite::Face> faces;
+        DraftSite::ApertureFlow cut;
+        std::vector<preview::WindTrail> arrows;
+        if(site.trial && g.show) {
+            faces=site.faces();
+            cut=site.selected(faces);
+            if(g.flowOverlay) for(auto &tile:cut.tiles) {
+                double speed=tile.rate/tile.area;
+                if(std::abs(speed)<.005) continue;
+                preview::WindTrail arrow{};
+                for(int d=0;d<3;++d) arrow.centre[d]=float(tile.centre[d]);
+                arrow.normal[tile.axis]=1;
+                arrow.speed=float(speed);
+                arrows.push_back(arrow);
+            }
+        }
+        beginHud(renderer.draw(camera,{},arrows));
         if(!g.show) return;
         constexpr auto mint=RGB(144,241,213), ivory=RGB(250,244,225), gold=RGB(255,197,111);
         auto label=[&](int x,int y,int size,COLORREF color,const char *fmt,auto...args) {
@@ -47,8 +66,12 @@
             DeleteObject(brush);
         };
         auto wind=a.wind>0?"Wind  +X":a.wind<0?"Wind  -X":"Still air";
-        label(16,16,342,mint,"%s   /   %s     %s     %.1f s",site.wood?"WOOD FIRE":"DRAFT",
+        if(!site.trial) label(16,16,342,mint,"%s   /   %s     %s     %.1f s",site.wood?"WOOD FIRE":"DRAFT",
               g.style==Style::grid?"Grid":"Mesh",g.paused?"Paused":g.keys[VK_SHIFT]?"16x":"Live",a.ticks*a.dt);
+        if(site.trial) {
+#include "air_lab_hud.inl"
+            return;
+        }
         if(site.wood) {
             auto &w=*site.wood;
             auto rate=w.charge(w.selected).use(burn.watts);

@@ -2,6 +2,10 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Reusing established chimney flow
+
+A candidate after material coupling is the [Air Lab](../../games/clearing/README.md#air-lab) shaft under steady feed. Compare cached transfer estimates with a fresh solve while advancing every gas and fuel inventory. Vary the cap, inlet, wind, wall temperatures and feed rate independently. Check invalidation latency and whether upper and lower flow signs survive even when the net is small. Include cache validation, refresh and memory costs. R9b reuses geometry and continues solving transport each step.
+
 ## Microvoxel Field Lab v0.13
 
 Nathan supplied [the standalone HTML prototype](Microvoxel_Field_Lab_v0.13.html) on 2026-12-23. The file on disk is v0.13, 53,065,151 bytes, SHA-256 `4E1AF552E1613B77938D219CAC52D009DE3765E9E6C27BFFA1737FF000614161`. The optional [inspection scene](../../games/clearing/README.md#asset-inspection) reads the embedded MVX1 wall as data. No HTML script runs in either game. The optional [independent check](../../tests/README.md#independent-surface-check) runs the archived WebGL implementation separately. Keep ordinary play, builds and saves independent of the fixture. Check provenance and redistribution terms before republishing or adapting the file.
