@@ -25,6 +25,7 @@ struct FieldReading {
     double degrees, oxygen, smoke, density;
 };
 struct AirField {
+    friend class RegionalAir;
     enum class Resolution { adaptive, fine, coarse, reactive, sparse, multiscale };
     static constexpr double dt=.05, ambient=12, capacity=1200, oxygen=AirLayer::ambientOxygen;
     // Keep the finite-volume trial bounded when spreading sources over a wide floor.
@@ -96,6 +97,8 @@ struct AirField {
     save::Bytes save() const;
     static AirField load(records::View);
   private:
+    void checkpointHeader(records::Writer &) const;
+    save::Bytes checkpointFile(const records::Writer &) const;
     int index(Vec) const;
     std::unordered_map<int,int> locations;
     struct Neighbours { int positive[3]{},negative[3]{}; };
@@ -125,6 +128,8 @@ struct AirField {
     void emitRange(int first,int end,std::span<const int> walls);
     void restoreSummaries(bool all=true);
     void publishHeat(std::span<const Gas>);
+    static void clipHeat(Aggregate &,Box,Vec,double,const Gas &);
+    static void observe(Page &,Aggregate &,Vec,double,Gas);
     void patch(std::span<const std::optional<Box>>);
     void advance(bool exhaustive,Timings *);
     std::vector<unsigned char> plan(Work &) const;

@@ -811,8 +811,7 @@ size_t AirField::bytes() const {
     for(auto &s:sheets) n+=s.contacts.capacity()*sizeof(Contact)+s.owner.solid().body.storageBytes();
     return n;
 }
-save::Bytes AirField::save() const {
-    records::Writer w;
+void AirField::checkpointHeader(records::Writer &w) const {
     auto gas=[&](Gas g){for(double v:{g.air,g.joules,g.oxygen,g.smoke}) w.real(v);};
     w.put(width);w.put(height);w.put(unsigned(resolution));w.wide(ticks);w.real(wind);
     gas(exported); gas(generated);
@@ -832,6 +831,10 @@ save::Bytes AirField::save() const {
         w.put(unsigned(data.size()));
         w.data.insert(w.data.end(),data.begin(),data.end());
     }
+}
+save::Bytes AirField::save() const {
+    records::Writer w;
+    checkpointHeader(w);
     if(sparse()) {
         w.put(unsigned(pages.size()));
         for(auto &p:pages) w.put(unsigned(p.key)*2+p.coarse);
@@ -841,10 +844,13 @@ save::Bytes AirField::save() const {
         for(int i=b.start;i<b.start+b.count;++i) {
             auto g=cells[i].gas;
             g.smoke=read(cells[i]).smoke*volume(cells[i].size);
-            gas(g);
+            for(double v:{g.air,g.joules,g.oxygen,g.smoke}) w.real(v);
         }
     }
     for(auto &e:links) w.real(e.rate);
+    return checkpointFile(w);
+}
+save::Bytes AirField::checkpointFile(const records::Writer &w) const {
     check(w.data.size()+8<=(sparse()?sparseLimit:save::maxBytes));
     records::Writer file;
     file.put(sparse()?0x02524941:0x01524941);

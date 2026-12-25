@@ -301,6 +301,21 @@ void AirField::restoreSummaries(bool all) {
     // Empty input requests a refresh from committed leaf and tracer data.
     publishHeat({});
 }
+void AirField::observe(Page &page,Aggregate &sums,Vec centre,double side,Gas g) {
+    double v=volumeOf(side);
+    page.pressure|=g.air!=v || ambient+g.joules/(capacity*g.air)!=ambient;
+    page.changed|=g.air!=v || g.joules!=0 || g.oxygen!=v*oxygen || g.smoke!=0;
+    // Admission limits with hysteresis for a previously merged volume.
+    const double tolerance=page.coarse?4.:1.;
+    if(page.weak && (side<1 || std::abs(g.air-v)>v*2e-5*tolerance ||
+        std::abs(g.joules)>capacity*g.air*.002*tolerance ||
+        std::abs(g.oxygen-oxygen*g.air)>g.air*1e-6*tolerance ||
+        g.smoke>v*1e-6*tolerance)) page.weak=false;
+    if(!g.joules) return;
+    double weight=capacity*g.air,t=g.joules/weight,r=side*.5;
+    Vec h{r,r,r};
+    sums.add({1,v,0,weight,g.joules,t,t,{centre-h,centre+h}});
+}
 void AirField::publishHeat(std::span<const Gas> state) {
     std::vector<SummaryChange> deltas;
     std::vector<Page> next=pages;
@@ -310,7 +325,6 @@ void AirField::publishHeat(std::span<const Gas> state) {
         page.regridded=false;
         page.changed=page.pressure=page.heated=false;
         page.weak=multiscale();
-        const double tolerance=page.coarse?4.:1.;
         Aggregate sums;
         auto end=blocks[page.first+page.count-1];
         for(int i=blocks[page.first].start;i<end.start+end.count;++i) {
@@ -318,25 +332,25 @@ void AirField::publishHeat(std::span<const Gas> state) {
             double v=volumeOf(c.size);
             auto g=state.empty()?c.gas:state[i];
             if(state.empty()) g.smoke=read(c).smoke*v;
-            page.pressure|=g.air!=v || ambient+g.joules/(capacity*g.air)!=ambient;
-            page.changed|=g.air!=v || g.joules!=0 || g.oxygen!=v*oxygen || g.smoke!=0;
-            // Bounds are local admission limits. Once merged, use hysteresis
-            // to avoid repeated transitions at a single threshold.
-            if(page.weak && (c.size<1 || std::abs(g.air-v)>v*2e-5*tolerance ||
-                std::abs(g.joules)>capacity*g.air*.002*tolerance ||
-                std::abs(g.oxygen-oxygen*g.air)>g.air*1e-6*tolerance ||
-                g.smoke>v*1e-6*tolerance)) page.weak=false;
             dirty|=g.joules!=c.gas.joules || (g.joules!=0 && g.air!=c.gas.air);
-            if(!g.joules) continue;
-            double weight=capacity*g.air,t=g.joules/weight,r=c.size*.5;
-            Vec h{r,r,r};
-            sums.add({1,v,0,weight,g.joules,t,t,{c.centre-h,c.centre+h}});
+            observe(page,sums,c.centre,c.size,g);
         }
         page.heated=sums.records!=0;
         if(dirty && (previous || page.heated)) deltas.push_back({support(page.key),sums,true});
     }
     heat.publish(deltas);
     pages.swap(next);
+}
+void AirField::clipHeat(Aggregate &result,Box part,Vec a,double side,const Gas &gas) {
+    if(!gas.joules) return;
+    double r=side*.5;
+    Box overlap{{std::max(part.lo.x,a.x-r),std::max(part.lo.y,a.y-r),std::max(part.lo.z,a.z-r)},
+                {std::min(part.hi.x,a.x+r),std::min(part.hi.y,a.y+r),std::min(part.hi.z,a.z+r)}};
+    auto size=overlap.hi-overlap.lo;
+    if(size.x>0 && size.y>0 && size.z>0) {
+        double weight=capacity*gas.air;
+        result.add(Aggregate::uniform(overlap,gas.joules/weight,weight/volumeOf(side)));
+    }
 }
 SummaryResult AirField::thermal(Box q) const {
     if(!sparse() || q.lo.x<0 || q.lo.y<0 || q.lo.z<0 || q.hi.x>width || q.hi.y>height || q.hi.z>width)
@@ -348,16 +362,7 @@ SummaryResult AirField::thermal(Box q) const {
             auto b=blocks[j];
             for(int i=b.start;i<b.start+b.count;++i) {
                 auto &c=cells[i];
-                if(c.gas.joules==0) continue;
-                auto a=c.centre;
-                double r=c.size*.5;
-                Box overlap{{std::max(part.lo.x,a.x-r),std::max(part.lo.y,a.y-r),std::max(part.lo.z,a.z-r)},
-                            {std::min(part.hi.x,a.x+r),std::min(part.hi.y,a.y+r),std::min(part.hi.z,a.z+r)}};
-                auto size=overlap.hi-overlap.lo;
-                if(size.x>0 && size.y>0 && size.z>0) {
-                    double weight=capacity*c.gas.air;
-                    result.add(Aggregate::uniform(overlap,c.gas.joules/weight,weight/volumeOf(c.size)));
-                }
+                clipHeat(result,part,c.centre,c.size,c.gas);
             }
         }
         return result;

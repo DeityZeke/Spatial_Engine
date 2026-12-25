@@ -1,5 +1,13 @@
 # Acceptance tests
 
+## Independent air pages
+
+Run `ctest --test-dir build -R regional_air --output-on-failure`. The [test](regional_air.cpp) checks sparse batch replacement and removal against an ordered map, including both extreme keys. Duplicate and descending keys must fail. Keep old readers through complete retirement and check final release with a weak pointer.
+
+Compare 270 steps against packed multiscale air, including partial edge pages, source changes, wind reversal from calm to negative flow and cold restart. Check AIR v2 bytes, full heat aggregates and clipped queries each step. Split a heated 2 m support, hold the previous reader, reload the edited field into the reference and compare eleven further steps. Verify the same-page logical address after earlier offsets shift, distant allocation identity, neighbour gas sharing and return to empty. Reject malformed data, other modes, parked sheet slots, invalid edits and an over-budget pressure expansion without partial publication.
+
+[Workload switches](../benchmarks/README.md#independent-air-pages) run longer paired cases separately. This checks equivalent discrete evolution on the covered inputs. Both paths share policy and source physics. Physical accuracy still depends on the [multiscale controls](#multiscale-air).
+
 ## Local air topology
 
 Run `ctest --test-dir build -R air_field --output-on-failure`. The [field test](air_field.cpp) compares local reconstruction with the full reference, including ordered face endpoints, axes, areas, distances, rates, thermal aggregates and serialized state. Exercise source movement, partial edge pages, wind, a cold restart and retirement of the last pages. Reject duplicate panel placement and compare the next step. With distant inhibited sources, splitting a single metre block must shift later offsets by seven while preserving the remote topology generation. A cold page with no heat must add no heat summary. Uniform gas must round-trip exactly through both sizes of merge. An isolated 10⁻²¹ J contribution must survive summation. After the last inhibited source is removed the field must return to zero pages, cells and faces.

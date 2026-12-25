@@ -2,6 +2,19 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Independent air pages
+
+Run the [regional test executable](../tests/regional_air.cpp) in release mode without concurrent benchmarks. Capture each CSV separately. [R8f results](results/README.md#independent-air-pages) include regressions.
+
+```powershell
+cmake --build build --target regional_air_tests
+build/regional_air_tests.exe --edit
+build/regional_air_tests.exe --fires
+```
+
+- `--edit` repeats the [local topology](#local-air-topology) inhibited-source split. Warm up once at each size, then alternate step order for 15 measured pairs. Time explicit preparation on a separate copy. Start both complete steps with unprepared fields. Compare both outputs and the prepared continuation with packed AIR v2. The packed refinement timer includes planning. Never subtract explicit preparation from a complete tick.
+- `--fires` runs three alternating pairs per layout starting empty. Use 21 kW sources, 0.05 s ticks and calm air. Time only the step. Audit air, oxygen, smoke and heat residuals every tick, then require identical final AIR v2 bytes and thermal aggregates. Record nearest-rank p99, maximum, count strictly over 50 ms and accumulated graph reconstructions. Final retained byte estimates omit scratch, allocator costs and concurrent readers.
+
 ## Local air topology
 
 From a release build, capture the following commands separately. [Results and limitations](results/README.md#local-air-topology) include the same R8d array and wide-field workloads.

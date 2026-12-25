@@ -1,5 +1,38 @@
 # Experimental results
 
+## Independent air pages
+
+2026-12-24 · R8f following 7295219. Windows, Ryzen 7 7800X3D, LLVM MinGW release. [Commands](../README.md#independent-air-pages) · [Implementation](../../src/README.md#independent-air-pages) · [Checks](../../tests/README.md#independent-air-pages). R8e is the current packed multiscale control with local topology maintenance. R8f stores independent regional arrays and solves every resident pressure row. Both use the same 50 ms simulation interval. Timings are wall clock on this host.
+
+### One local refinement
+
+[Edit CSV](2026-12-24-r8f-edit.csv). Medians of 15 pairs per size, one warmup excluded. Each split adds seven leaves. All 60 measured edits resize one page and rebuild five graphs containing 1,116 faces and 334 rows. A held reader retains its old arrays. The independent address and allocation checks are in the [test](../../tests/regional_air.cpp).
+
+| Pages | Final leaves | Explicit R8f preparation µs | R8e step ms | R8f step ms |
+| ---: | ---: | ---: | ---: | ---: |
+| 20 | 1,315 | 30.8 | 0.317 | 0.171 |
+| 80 | 5,239 | 34.2 | 1.198 | 0.692 |
+| 320 | 20,935 | 42.5 | 3.783 | 2.786 |
+| 605 | 39,574 | 46.6 | 7.035 | 5.311 |
+
+Explicit preparation includes the snapshot, local split, interface reconstruction and publication on a separate copy. The R8e refinement timer in the CSV also includes automatic selection. Compare complete steps for equivalent work. Both start unprepared. The prepared continuation and both automatic paths produced identical AIR v2 bytes. Only the explicit split avoids scanning the population. Full ticks retain population-dependent scheduling, scratch and solve costs.
+
+### Paired open fires
+
+[Fire CSV](2026-12-24-r8f-fires.csv). Each entry lists **R8e → R8f**. Take the medians of three means and three within-run p99 values. Sum misses across all three runs. The 72 × 6 × 72 m arrays ran 400 steps each and ended at 648 pages. The 512 × 6 × 512 m pair ran 100 steps each and ended at 6,705 pages. All 15 pairs passed per-step balance checks and matched final AIR v2 bytes and heat aggregates.
+
+| Fires and spacing | Final leaves | Mean ms | p99 ms | Steps over 50 ms | Retained MB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 9,208 | 1.19 → 1.66 | 3.63 → 2.85 | 0 → 0 | 3.18 → 2.36 |
+| 50 at 6 m | 90,401 | 7.94 → 7.06 | 18.29 → 16.06 | 0 → 0 | 27.12 → 17.87 |
+| 144 at 1 m | 34,940 | 3.41 → 3.52 | 7.96 → 5.91 | 0 → 0 | 10.41 → 7.32 |
+| 144 at 6 m | 212,047 | 16.16 → 15.49 | 39.27 → 38.32 | 2 → 1 | 64.51 → 40.91 |
+| 2 at 384 m | 230,800 | 21.64 → 16.93 | 54.62 → 44.18 | 8 → 1 | 71.78 → 50.82 |
+
+Tracked decimal MB include retained vector capacities and index estimates. They exclude transient solve buffers, staging, additional readers, shared pointer control blocks and allocator overhead. No peak RSS claim. Graph counts include intermediate reconstructions. The packed control can reuse separate tracer storage and skip quiet work. These measurements compare complete implementations and do not isolate the cost of one data structure.
+
+The wide pair kept the same physical population and improved its tail. The tight cluster and single source cost more on average. The largest regional step reached 60.13 ms with 144 spread fires. Keep both controls. Investigate quiet work, scratch reuse and the ten-block pressure guard separately before expanding reach or adopting the backend in a client.
+
 ## Local air topology
 
 2026-12-24 · R8e following d7a601a. Windows, Ryzen 7 7800X3D, LLVM MinGW release. [Run instructions](../README.md#local-air-topology) · [Implementation](../../src/README.md#local-air-topology) · [Checks](../../tests/README.md#local-air-topology). This experiment changes how the multiscale field maintains faces, pressure rows and summaries. It retains the eight pressure sweeps and physical reach. A separate numerical fix scales identical inventories by eight. Sequential addition had left a 2.78 × 10⁻¹⁷ oxygen departure after merging uniform air, enough to keep otherwise empty pages alive.
