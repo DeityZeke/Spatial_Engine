@@ -394,6 +394,94 @@ static void multiscaleCases() {
     check(a.expanded>before && a.at(p).degrees>Field::ambient+5);
     balanced(a);
 }
+static void localTopology() {
+    using R=Field::Resolution;
+    std::array<Gas,8> children;
+    Gas ambient{1,0,Field::oxygen,0};
+    children.fill(ambient*.125);
+    check(Gas::join(children)==ambient);
+    children.fill(ambient);
+    check(Gas::join(children)==ambient*8.);
+    children[3].joules=1e-21;
+    check(Gas::join(children).joules==1e-21);
+    auto compare=[](Field &local,Field &packed) {
+        local.step();
+        packed.step();
+        balanced(local);
+        check(local.save()==packed.save() && local.heat.all()==packed.heat.all());
+        check(local.links.size()==packed.links.size());
+        for(size_t j=0;j<local.links.size();++j) {
+            auto &a=local.links[j],&b=packed.links[j];
+            check(a.a==b.a && a.b==b.b && a.axis==b.axis && a.area==b.area &&
+                  a.distance==b.distance && a.rate==b.rate);
+        }
+    };
+    Field local(512,4,R::multiscale);
+    local.wind=.5;
+    auto inhibited=trial(0).fires.front();
+    inhibited.model.cutoff=.30;
+    inhibited.model.full=.40;
+    for(double x:{5.25,17.25,29.25,509.25}) {
+        inhibited.position={x,1.25,5.25};
+        local.fires.push_back(inhibited);
+    }
+    auto packed=local;
+    packed.incremental=false;
+    compare(local,packed);
+    auto revision=local.pages.back().topology;
+    auto first=local.pages.back().first;
+    auto oldStart=local.blocks[first].start;
+    auto before=local.maintenance;
+    inhibited.position={6.25,1.25,6.25};
+    local.fires.push_back(inhibited);packed.fires=local.fires;
+    compare(local,packed);
+    auto m=local.maintenance;
+    check(m.rebuiltPages-before.rebuiltPages==5 && m.keptPages-before.keptPages==local.pages.size()-5);
+    check(m.keptRows>before.keptRows && m.keptFaces>before.keptFaces);
+    check(local.pages.back().topology==revision && local.blocks[first].start==oldStart+7);
+    check(!local.heat.updated() && !local.heat.nodes());
+    // Retire and add pages on the low side, shifting every later offset.
+    local.fires.erase(local.fires.begin());
+    local.fires.pop_back();
+    packed.fires=local.fires;
+    compare(local,packed);
+    check(local.pages.back().topology==revision && local.pages.back().first<first);
+    local.fires[0].position={13.25,1.25,5.25};
+    packed.fires=local.fires;
+    compare(local,packed);
+    check(local.pages.back().topology==revision);
+    local.fires.clear();packed.fires.clear();
+    compare(local,packed);
+    // Exact ambient merges must not leave a numerical oxygen departure.
+    check(local.cells.empty() && local.links.empty() && local.pages.empty());
+
+    // Partial edge pages, mixed sizes, expansion, re-ignition, changing wind
+    // and a restart with no derived cache. Compare every ordered interface.
+    Field mixed(25,7,R::multiscale);
+    auto f=trial(0).fires.front();
+    f.position={1.25,.25,1.25};
+    mixed.fires.push_back(f);
+    auto full=mixed;full.incremental=false;
+    for(int n=0;n<86;++n) {
+        if(n==27) mixed.fires.front().position={22.25,.25,23.25};
+        if(n==44) mixed=Field::load(mixed.save());
+        if(n==52) mixed.fires.front().on=false;
+        if(n==59) mixed.fires.front().on=true;
+        mixed.wind=full.wind=n>=63 && n<72?-.4:0;
+        full.fires=mixed.fires;
+        compare(mixed,full);
+    }
+    check(full.coarsened && full.expanded && mixed.maintenance.keptRows);
+    // A bad proposal must leave the published topology and state intact.
+    auto state=mixed.save();
+    auto stats=mixed.maintenance;
+    auto previous=mixed.heat.revision();
+    std::array<std::optional<Box>,2> collision{plate(6,1,6,0),plate(6,1,6,0)};
+    reject([&]{mixed.layout(collision);});
+    check(mixed.save()==state && mixed.heat.revision()==previous &&
+          mixed.maintenance.rebuiltPages==stats.rebuiltPages && mixed.maintenance.builtRows==stats.builtRows);
+    compare(mixed,full);
+}
 static void tails(bool weak) {
     using R=Field::Resolution;
     std::cout<<std::setprecision(10)
@@ -468,11 +556,12 @@ static void tails(bool weak) {
         }
     }
 }
-static void sparseBench(bool multi=false) {
+static void sparseBench(bool multi=false,bool incremental=true) {
     using R=Field::Resolution;
     auto mode=multi?R::multiscale:R::sparse;
     std::cout<<"width_m,height_m,fires,ticks,mean_ms,p50_ms,p95_ms,p99_ms,max_ms,over50,leaves,blocks,pages,heat_records,tracers,nodes,faces,skipped_faces,splits,merges,tracked_B,solver_scratch_B,stored_J,stored_smoke,exported_smoke,residual_J\n";
-    auto measure=[](Field &a,int n) {
+    auto measure=[incremental](Field &a,int n) {
+        a.incremental=incremental;
         std::vector<double> t;
         int slow=0;
         double sum=0;
@@ -521,6 +610,7 @@ int main(int argc,char**argv) {
     if(argc==2) {
         if(std::string_view(argv[1])=="--sparse") sparseBench();
         else if(std::string_view(argv[1])=="--multi") sparseBench(true);
+        else if(std::string_view(argv[1])=="--packed") sparseBench(true,false);
         else if(std::string_view(argv[1])=="--tails") tails(false);
         else if(std::string_view(argv[1])=="--weak") tails(true);
         else if(std::string_view(argv[1])=="--front") front(true);
@@ -553,6 +643,7 @@ int main(int argc,char**argv) {
     check(many.save()==state);
     sparseCases();
     multiscaleCases();
+    localTopology();
     scheduler();
     front(false);
     double heat[8]{},tracer[8]{},up[8]{};

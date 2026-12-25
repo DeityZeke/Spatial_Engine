@@ -10,6 +10,8 @@ namespace spatial {
 // equivalent. Heat is relative to the prescribed ambient temperature.
 struct Gas {
     double air{}, joules{}, oxygen{}, smoke{};
+    bool operator==(const Gas &) const = default;
+    static Gas join(const std::array<Gas,8> &);
     Gas operator+(Gas b) const { return {air+b.air,joules+b.joules,oxygen+b.oxygen,smoke+b.smoke}; }
     Gas operator*(double f) const { return {air*f,joules*f,oxygen*f,smoke*f}; }
 };
@@ -56,6 +58,8 @@ struct AirField {
     struct Page {
         int key,first,count;
         bool changed{},pressure{},heated{},coarse{},weak{},regridded{};
+        int faceBegin{},faceEnd{};
+        size_t topology{}; // last reconstruction, relative to this field
     };
     std::vector<Page> pages;
     SparseSummaries heat;
@@ -63,7 +67,14 @@ struct AirField {
     size_t pageChanges{},peakScratch{},coarsened{},expanded{};
     size_t coarseCells() const;
     static constexpr size_t sparseLimit=save::limit(save::Budget::largeField);
-    size_t editedFaces{},graphBuilds{}; // local face patches and complete topology builds
+    size_t editedFaces{},graphBuilds{}; // panel patches and topology publications
+    // Derived work only. Switch off for the full reconstruction control.
+    bool incremental=true;
+    struct Maintenance {
+        size_t rebuiltPages{},keptPages{},rebuiltFaces{},keptFaces{},builtRows{},keptRows{};
+        bool profile{};
+        double faceMs{},contributionMs{};
+    } maintenance;
     // Smoke uses its own partition. It may remain homogeneous across
     // pressure cells. Leaf gas.smoke is scratch only.
     struct Tracer {double amount,volume;};
@@ -98,7 +109,8 @@ struct AirField {
     struct Term { int neighbour; double k; };
     std::vector<Row> rows;
     std::vector<Term> terms;
-    void buildRows();
+    void buildRows(const AirField *previous=nullptr,std::span<const int> remap={},
+                   std::span<const int> retained={},std::span<const int> owners={});
     bool multiscale() const {return resolution==Resolution::multiscale;}
     bool sparse() const {return resolution==Resolution::sparse || multiscale();}
     int block(int x,int y,int z) const;
@@ -106,11 +118,15 @@ struct AirField {
     Box support(int key) const;
     struct Request { int key; bool coarse; };
     std::vector<Request> schedule(std::span<const std::optional<Box>> extra={}) const;
-    void activate(const std::vector<Request> &keys);
-    void restoreSummaries();
+    AirField stage() const;
+    void activate(const std::vector<Request> &keys,const AirField &source,bool forLayout);
+    void reconnect(const AirField &source,bool keepRates);
+    Neighbours neighbours(int block) const;
+    void emitRange(int first,int end,std::span<const int> walls);
+    void restoreSummaries(bool all=true);
     void publishHeat(std::span<const Gas>);
     void patch(std::span<const std::optional<Box>>);
-    void advance(bool exhaustive,bool staged,Timings *);
+    void advance(bool exhaustive,Timings *);
     std::vector<unsigned char> plan(Work &) const;
     void adapt(const std::vector<unsigned char> &,const AirField &);
     void condense();

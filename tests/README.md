@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Local air topology
+
+Run `ctest --test-dir build -R air_field --output-on-failure`. The [field test](air_field.cpp) compares local reconstruction with the full reference, including ordered face endpoints, axes, areas, distances, rates, thermal aggregates and serialized state. Exercise source movement, partial edge pages, wind, a cold restart and retirement of the last pages. Reject duplicate panel placement and compare the next step. With distant inhibited sources, splitting a single metre block must shift later offsets by seven while preserving the remote topology generation. A cold page with no heat must add no heat summary. Uniform gas must round-trip exactly through both sizes of merge. An isolated 10⁻²¹ J contribution must survive summation. After the last inhibited source is removed the field must return to zero pages, cells and faces.
+
+The [fixed edit](../benchmarks/README.md#local-air-topology) checks that the same five pages rebuild as more unaffected pages are added. Count rebuilt and retained faces and rows together and compare with the published population. Report the complete step alongside local timings. Retain the [multiscale checks](#multiscale-air) for arrival, mixed interfaces and accumulated error.
+
 ## Multiscale air
 
 Run `ctest --test-dir build -R air_field --output-on-failure`. The [field tests](air_field.cpp) compare both sparse modes with exhaustive adaptive transport through all eight layouts. The R8c tolerances remain in force wherever 2 m cells are disabled. For the approximate open fixture, require cumulative smoke export within 0.001 at each tick. Final maximum temperature, tracer, oxygen fraction and lift differences must stay below 0.1 K, 0.0001, 0.00001 and 0.001 m³/s respectively. Against uniform 0.5 m cells, retain the R8b open gates for arrival (0.5 s), peak export difference (0.001) and final relative export error (3%).

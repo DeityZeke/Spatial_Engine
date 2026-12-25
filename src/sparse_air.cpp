@@ -90,99 +90,101 @@ std::vector<AirField::Request> AirField::schedule(std::span<const std::optional<
     }
     return result;
 }
-void AirField::activate(const std::vector<Request> &keys) {
-    std::vector<Page> next;
-    std::vector<Leaf> leaves;
-    std::vector<Block> ranges;
+void AirField::activate(const std::vector<Request> &keys,const AirField &source,bool forLayout) {
+    // Stage from immutable input. The old graph and pressure rows are
+    // available for rebasing until the complete step commits.
+    bool local=multiscale() && incremental && sheets.empty();
     std::vector<int> oldIndex;
-    bool remapped=false;
-    if(keys.front().key>=0) {
-        size_t count=0;
-        for(auto [key,coarse]:keys) {
-            auto b=support(key);
-            auto extent=b.hi-b.lo;
-            count+=size_t(extent.x*extent.y*extent.z);
+    size_t count=0,packed=0;
+    for(auto [key,coarse]:keys) if(key>=0) {
+        auto b=support(key);
+        auto extent=b.hi-b.lo;
+        size_t n=size_t(extent.x*extent.y*extent.z);
+        count+=n;
+        packed+=coarse?n/8:n;
+    }
+    if(count>524288) throw std::length_error("Sparse transport workspace exhausted");
+    blocks.reserve(packed);
+    cells.reserve(packed+source.cells.size()-source.blocks.size());
+    if(!local) oldIndex.reserve(cells.capacity());
+    pages.reserve(keys.size());
+    locations.reserve(keys.size());
+    size_t retained=0;
+    for(auto [key,coarse]:keys) if(key>=0) {
+        locations.emplace(key,int(pages.size()));
+        auto &p=pages.emplace_back(Page{key,int(blocks.size()),0});
+        p.coarse=coarse;
+        auto it=source.locations.find(key);
+        if(it!=source.locations.end()) {
+            ++retained;
+            auto &old=source.pages[it->second];
+            p.changed=old.changed;
+            p.pressure=old.pressure;
+            p.heated=old.heated;
+            p.weak=old.weak;
+            if(coarse==old.coarse) {
+                p.count=old.count;
+                int begin=source.blocks[old.first].start;
+                auto last=source.blocks[old.first+old.count-1];
+                int end=last.start+last.count;
+                int shift=int(cells.size())-begin;
+                cells.insert(cells.end(),source.cells.begin()+begin,source.cells.begin()+end);
+                for(int j=old.first;j<old.first+old.count;++j) {
+                    auto b=source.blocks[j];
+                    blocks.push_back({b.start+shift,b.count});
+                }
+                for(int i=begin;i<end;++i) {
+                    auto &c=cells[i+shift];
+                    if(c.tracer>=0) c.gas.smoke=source.read(c).smoke*volumeOf(c.size);
+                    if(!local) oldIndex.push_back(i);
+                }
+                continue;
+            }
+            if(coarse) coarsened+=old.count/8;
+            else expanded+=old.count;
         }
-        if(count>524288) throw std::length_error("Sparse transport workspace exhausted");
-        ranges.reserve(count);
-        leaves.reserve(count+cells.size()-blocks.size());
-        oldIndex.reserve(leaves.capacity());
-        next.reserve(keys.size());
-        for(auto [key,coarse]:keys) {
-            auto b=support(key);
-            Page p{key,int(ranges.size()),0};
-            p.coarse=coarse;
-            auto it=locations.find(key);
-            if(it!=locations.end()) {
-                auto &old=pages[it->second];
-                p.changed=old.changed;
-                p.pressure=old.pressure;
-                p.heated=old.heated;
-                p.weak=old.weak;
-                if(coarse!=old.coarse) {
-                    remapped=true;
-                    if(coarse) coarsened+=old.count/8;
-                    else expanded+=old.count;
+        p.regridded=true;
+        auto b=support(key);
+        int stride=coarse?2:1;
+        for(int y=int(b.lo.y);y<b.hi.y;y+=stride) for(int z=int(b.lo.z);z<b.hi.z;z+=stride)
+          for(int x=int(b.lo.x);x<b.hi.x;x+=stride) {
+            ++p.count;
+            blocks.push_back({int(cells.size()),1});
+            if(!local) oldIndex.push_back(-1);
+            if(it==source.locations.end()) {
+                cells.push_back({{x+.5,y+.5,z+.5},1,{1,0,oxygen,0},-1});
+            } else if(coarse) {
+                std::array<Gas,8> parts;
+                for(int j=0;j<8;++j) {
+                    auto part=source.blocks[source.block(x+(j&1),y+((j>>1)&1),z+(j>>2))];
+                    if(part.count!=1) throw std::logic_error("Strong region selected for condensation");
+                    auto &cell=source.cells[part.start];
+                    Gas g=cell.gas;
+                    g.smoke=source.read(cell).smoke;
+                    parts[j]=g;
                 }
+                cells.push_back({{x+1.,y+1.,z+1.},2,Gas::join(parts),-1});
+            } else {
+                auto &first=source.cells[source.blocks[source.block(x,y,z)].start];
+                Gas g=first.gas*.125;
+                g.smoke=source.read(first).smoke;
+                cells.push_back({{x+.5,y+.5,z+.5},1,g,-1});
             }
-            int stride=coarse?2:1;
-            for(int y=int(b.lo.y);y<b.hi.y;y+=stride) for(int z=int(b.lo.z);z<b.hi.z;z+=stride)
-              for(int x=int(b.lo.x);x<b.hi.x;x+=stride) {
-                int k=block(x,y,z);
-                ++p.count;
-                ranges.push_back({int(leaves.size()),1});
-                if(k<0) {
-                    leaves.push_back({{x+.5,y+.5,z+.5},1,{1,0,oxygen,0},-1});
-                    oldIndex.push_back(-1);
-                    continue;
-                }
-                auto r=blocks[k];
-                auto &first=cells[r.start];
-                if(coarse && first.size!=2) {
-                    Gas sum{};
-                    for(int j=0;j<8;++j) {
-                        auto part=blocks[block(x+(j&1),y+((j>>1)&1),z+(j>>2))];
-                        if(part.count!=1) throw std::logic_error("Strong region selected for condensation");
-                        auto &cell=cells[part.start];
-                        Gas g=cell.gas;
-                        g.smoke=read(cell).smoke;
-                        sum=sum+g;
-                    }
-                    leaves.push_back({{x+1.,y+1.,z+1.},2,sum,-1});
-                    oldIndex.push_back(-1);
-                } else if(!coarse && first.size==2) {
-                    Gas g=first.gas*.125;
-                    g.smoke=read(first).smoke;
-                    leaves.push_back({{x+.5,y+.5,z+.5},1,g,-1});
-                    oldIndex.push_back(-1);
-                } else {
-                    ranges.back().count=r.count;
-                    for(int j=0;j<r.count;++j) {
-                        leaves.push_back(cells[r.start+j]);
-                        oldIndex.push_back(r.start+j);
-                    }
-                }
-            }
-            next.push_back(p);
         }
     }
-    if(remapped) for(size_t i=0;i<oldIndex.size();++i)
-        if(oldIndex[i]>=0) leaves[i].gas.smoke=read(leaves[i]).smoke*volumeOf(leaves[i].size);
-    pageChanges+=pages.size()+next.size();
-    for(auto &p:next) if(locations.contains(p.key)) pageChanges-=2;
-    pages.swap(next);
-    cells.swap(leaves);
-    blocks.swap(ranges);
-    locations=decltype(locations){};
-    for(int i=0;i<int(pages.size());++i) locations.emplace(pages[i].key,i);
-    adjacency=decltype(adjacency){};
-    auto old=std::move(links);
-    if(remapped) {
-        condense();
-        restoreSummaries();
+    pageChanges+=pages.size()+source.pages.size()-2*retained;
+    condense();
+    // An ordinary step publishes the final summaries after transfer.
+    // Layout edits can commit without advancing time.
+    if(local) {
+        reconnect(source,true);
+        if(forLayout) restoreSummaries(false);
+        return;
     }
     rebuild();
-    // Retain previous normal speeds for the predictive refinement rule.
+    if(!source.rows.empty()) buildRows();
+    if(forLayout) restoreSummaries(false);
+    auto &old=source.links;
     size_t j=0;
     for(auto &e:links) {
         int a=oldIndex[e.a],b=e.b<0?-1:oldIndex[e.b];
@@ -192,20 +194,118 @@ void AirField::activate(const std::vector<Request> &keys) {
             e.rate=old[j++].rate;
     }
 }
-void AirField::restoreSummaries() {
-    std::vector<Gas> state;
-    state.reserve(cells.size());
-    for(auto &c:cells) {
-        state.push_back(c.gas);
-        state.back().smoke=read(c).smoke*volumeOf(c.size);
+void AirField::reconnect(const AirField &source,bool keepRates) {
+    // Page-local geometry depends on the page itself and the six pages
+    // sharing faces. A removed page invalidates its surviving neighbours too.
+    ++graphBuilds;
+    std::vector<unsigned char> dirty(pages.size()),scan(pages.size());
+    auto adjacent=[&](int key,bool negativeOnly,auto visit) {
+        for(int stride:{1,128,16384}) {
+            int coordinate=key/stride%128;
+            auto find=[&](int k) {
+                auto i=locations.find(k);
+                if(i!=locations.end()) visit(i->second);
+            };
+            if(coordinate>0) find(key-stride);
+            if(!negativeOnly && coordinate<127) find(key+stride);
+        }
+    };
+    auto mark=[&](int i){dirty[i]=1;};
+    for(int i=0;i<int(pages.size());++i) if(pages[i].regridded) {
+        mark(i);
+        adjacent(pages[i].key,false,mark);
     }
-    for(auto &p:pages) p.regridded=true;
-    publishHeat(state);
+    for(auto &old:source.pages)
+        if(!locations.contains(old.key)) adjacent(old.key,false,mark);
+
+    // Indices are temporary offsets. Map each unchanged page's contiguous
+    // leaf range once, including unchanged neighbours in the dirty ring.
+    std::vector<int> remap(source.cells.size()+1,-1),prior(pages.size(),-1);
+    remap.back()=int(cells.size()); // reservoir
+    bool cached=!source.rows.empty();
+    std::vector<int> retained;
+    if(cached) retained.assign(cells.size(),-1);
+    size_t reserve=0;
+    for(int i=0;i<int(pages.size());++i) {
+        auto &p=pages[i];
+        int first=blocks[p.first].start;
+        auto last=blocks[p.first+p.count-1];
+        int n=last.start+last.count-first;
+        if(!p.regridded) {
+            prior[i]=source.locations.at(p.key);
+            auto &old=source.pages[prior[i]];
+            int start=source.blocks[old.first].start;
+            for(int j=0;j<n;++j) remap[start+j]=first+j;
+            if(!dirty[i]) {
+                reserve+=old.faceEnd-old.faceBegin;
+                if(cached) for(int j=0;j<n;++j) retained[first+j]=start+j;
+                continue;
+            }
+        }
+        reserve+=4*n+16;
+        if(cached) {
+            // Incoming boundary faces are owned by lower-coordinate pages.
+            scan[i]=1;
+            adjacent(p.key,true,[&](int j){scan[j]=1;});
+        }
+    }
+    links.reserve(reserve);
+    std::vector<int> owners;
+    for(int i=0;i<int(pages.size());++i) {
+        auto &p=pages[i];
+        if(scan[i]) owners.push_back(i);
+        p.faceBegin=int(links.size());
+        if(!dirty[i]) {
+            auto &old=source.pages[prior[i]];
+            p.topology=old.topology;
+            for(int j=old.faceBegin;j<old.faceEnd;++j) {
+                auto e=source.links[j];
+                e.a=remap[e.a];
+                if(e.b>=0) e.b=remap[e.b];
+                if(!keepRates) e.rate=0;
+                links.push_back(e);
+            }
+            ++maintenance.keptPages;
+            maintenance.keptFaces+=old.faceEnd-old.faceBegin;
+        } else {
+            p.topology=graphBuilds;
+            emitRange(p.first,p.first+p.count,{});
+            ++maintenance.rebuiltPages;
+            maintenance.rebuiltFaces+=links.size()-p.faceBegin;
+            // Preserve predictive speeds only on surviving interfaces.
+            if(keepRates && prior[i]>=0) {
+                auto &old=source.pages[prior[i]];
+                int j=old.faceBegin;
+                for(int k=p.faceBegin;k<int(links.size());++k) {
+                    auto &e=links[k];
+                    while(j<old.faceEnd) {
+                        auto &f=source.links[j];
+                        int a=remap[f.a];
+                        if(a<e.a || (a==e.a && f.axis<e.axis)) {++j;continue;}
+                        if(a==e.a && f.axis==e.axis && f.area==e.area &&
+                           (f.b<0?e.b<0:e.b>=0 && remap[f.b]==e.b)) {
+                            e.rate=f.rate;
+                            ++j;
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        p.faceEnd=int(links.size());
+    }
+    if(cached) buildRows(&source,remap,retained,owners);
+}
+void AirField::restoreSummaries(bool all) {
+    if(all) for(auto &p:pages) p.regridded=true;
+    // Empty input requests a refresh from committed leaf and tracer data.
+    publishHeat({});
 }
 void AirField::publishHeat(std::span<const Gas> state) {
     std::vector<SummaryChange> deltas;
     std::vector<Page> next=pages;
     for(auto &page:next) {
+        if(state.empty() && !page.regridded) continue;
         bool previous=page.heated,dirty=page.regridded;
         page.regridded=false;
         page.changed=page.pressure=page.heated=false;
@@ -215,8 +315,9 @@ void AirField::publishHeat(std::span<const Gas> state) {
         auto end=blocks[page.first+page.count-1];
         for(int i=blocks[page.first].start;i<end.start+end.count;++i) {
             auto &c=cells[i];
-            auto g=state[i];
             double v=volumeOf(c.size);
+            auto g=state.empty()?c.gas:state[i];
+            if(state.empty()) g.smoke=read(c).smoke*v;
             page.pressure|=g.air!=v || ambient+g.joules/(capacity*g.air)!=ambient;
             page.changed|=g.air!=v || g.joules!=0 || g.oxygen!=v*oxygen || g.smoke!=0;
             // Bounds are local admission limits. Once merged, use hysteresis

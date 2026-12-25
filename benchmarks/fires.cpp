@@ -8,7 +8,7 @@ using namespace spatial;
 using Clock=std::chrono::steady_clock;
 namespace {
 constexpr int width=72, height=6, steps=400;
-bool sparse=false,profile=false,multi=false;
+bool sparse=false,profile=false,multi=false,packed=false;
 constexpr double fuel=18e6;
 constexpr Combustion model{.145,.18,21000,.065,21000/(13.1e6*(101325*.032/(8.314462618*298.15)))};
 struct Grid {int cols,rows;};
@@ -19,9 +19,48 @@ void require(bool ok) {
 double elapsed(Clock::time_point t) {
     return std::chrono::duration<double,std::milli>(Clock::now()-t).count();
 }
+void edit() {
+    std::cout<<"side,mode,repeat,pages,leaves,refine_ms,step_ms,emit_ms,contribution_ms,rebuilt_pages,kept_pages,rebuilt_faces,kept_faces,built_rows,kept_rows,tracked_B\n";
+    // Inhibited burners request source detail but cannot disturb uniform
+    // gas. Wind keeps pressure rows populated even for distant pages.
+    for(int side:{2,4,8,11}) {
+        AirField base(12*side,4,AirField::Resolution::multiscale);
+        base.wind=.5;
+        auto inhibited=model;
+        inhibited.cutoff=.3;inhibited.full=.4;
+        for(int z=0;z<side;++z) for(int x=0;x<side;++x)
+            base.fires.push_back({{5.25+12*x,1.25,5.25+12*z},inhibited,fuel,true});
+        base.step();
+        require(base.generated.joules==0 && base.maintenance.builtRows==base.cells.size());
+        base.fires.push_back({{6.25,1.25,6.25},inhibited,fuel,true});
+        save::Bytes reference;
+        for(int repeat=0;repeat<=15;++repeat) for(int j=0;j<2;++j) {
+            auto a=base;
+            a.incremental=bool(j^(repeat&1));
+            a.maintenance={};
+            a.maintenance.profile=true;
+            AirField::Timings cost;
+            auto start=Clock::now();
+            a.step(false,&cost);
+            double duration=elapsed(start);
+            auto m=a.maintenance;
+            require(!a.generated.joules && a.cells.size()==base.cells.size()+7 && !cost.residency);
+            require(m.builtRows+m.keptRows==a.cells.size() && m.rebuiltFaces+m.keptFaces==a.links.size());
+            if(a.incremental) require(m.rebuiltPages==5 && m.keptRows && m.keptFaces);
+            else require(!m.keptPages && !m.keptRows && !m.keptFaces);
+            if(reference.empty()) reference=a.save();
+            else require(reference==a.save());
+            if(!repeat) continue;
+            std::cout<<side<<','<<(a.incremental?"local":"packed")<<','<<repeat<<','<<a.pages.size()<<','
+                <<a.cells.size()<<','<<cost.refine<<','<<duration<<','<<m.faceMs<<','<<m.contributionMs<<','<<m.rebuiltPages<<','<<m.keptPages<<','
+                <<m.rebuiltFaces<<','<<m.keptFaces<<','<<m.builtRows<<','<<m.keptRows<<','<<a.bytes()<<std::endl;
+        }
+    }
+}
 void run(Grid grid,int spacing,int repeat,std::ostream *maps) {
     auto start=Clock::now();
     AirField a(width,height,multi?AirField::Resolution::multiscale:sparse?AirField::Resolution::sparse:AirField::Resolution::adaptive);
+    a.incremental=!packed;
     int count=grid.cols*grid.rows;
     // Use the same quarter-metre phase for every burner, centred within
     // half a fine cell. Only the distance between neighbouring fires varies.
@@ -106,7 +145,12 @@ void run(Grid grid,int spacing,int repeat,std::ostream *maps) {
     if(sparse) std::cout<<','<<a.pages.size()<<','<<a.blocks.size()<<','<<a.heat.all().records<<','
         <<a.heat.nodes()<<','<<a.pageChanges<<','<<a.work.skippedFaces<<','<<a.peakScratch<<','
         <<a.refinements<<','<<a.merges;
-    if(multi) std::cout<<','<<a.coarseCells()<<','<<a.coarsened<<','<<a.expanded;
+    if(multi) {
+        auto m=a.maintenance;
+        std::cout<<','<<a.coarseCells()<<','<<a.coarsened<<','<<a.expanded
+            <<','<<m.rebuiltPages<<','<<m.keptPages<<','<<m.rebuiltFaces<<','<<m.keptFaces
+            <<','<<m.builtRows<<','<<m.keptRows;
+    }
     if(profile) std::cout<<','<<cost.schedule/steps<<','<<cost.residency/steps<<','<<cost.refine/steps
         <<','<<cost.pressure/steps<<','<<cost.exchange/steps<<','<<cost.summary/steps;
     std::cout<<std::endl;
@@ -122,11 +166,13 @@ void run(Grid grid,int spacing,int repeat,std::ostream *maps) {
 }
 }
 int main(int argc,char **argv) {
-    if(argc>1 && std::string_view(argv[1])=="--multi") {multi=sparse=true;--argc;++argv;}
+    if(argc==2 && std::string_view(argv[1])=="--edit") {edit();return 0;}
+    if(argc>1 && std::string_view(argv[1])=="--packed") {packed=multi=sparse=true;--argc;++argv;}
+    else if(argc>1 && std::string_view(argv[1])=="--multi") {multi=sparse=true;--argc;++argv;}
     else if(argc>1 && std::string_view(argv[1])=="--sparse") {sparse=true;--argc;++argv;}
     profile=argc==2 && std::string_view(argv[1])=="--profile";
     if(profile) --argc;
-    if(argc>2) {std::cerr<<"Usage: fire_bench [--sparse | --multi] [slice-output.txt | --spacing | --profile]\n";return 1;}
+    if(argc>2) {std::cerr<<"Usage: fire_bench [--sparse | --multi | --packed | --edit] [slice-output.txt | --spacing | --profile]\n";return 1;}
     bool sweep=argc==2 && std::string_view(argv[1])=="--spacing";
     std::ofstream slices;
     if(argc==2 && !sweep) {slices.open(argv[1]);require(bool(slices));}
@@ -137,7 +183,7 @@ int main(int argc,char **argv) {
           "source_min_O2_pct,source_mean_smoke,pairs,gap_025_C,gap_125_C,gap_325_C,warm_gaps_125,"
           "stored_smoke,exported_smoke,max_air_error,max_O2_error,max_smoke_error,max_J_error";
     if(sparse) std::cout<<",pages,blocks,heat_records,summary_nodes,page_edits,skipped_faces,peak_solver_scratch_B,splits,merges";
-    if(multi) std::cout<<",cells_2m,merges_2m,splits_2m";
+    if(multi) std::cout<<",cells_2m,merges_2m,splits_2m,rebuilt_pages,kept_pages,rebuilt_faces,kept_faces,built_rows,kept_rows";
     if(profile) std::cout<<",schedule_ms,residency_ms,refine_ms,pressure_ms,exchange_ms,summary_ms";
     std::cout<<std::endl;
     run({1,1},6,0,nullptr);

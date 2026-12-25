@@ -46,6 +46,16 @@ bool physical(Gas g) {
            g.joules>=-285.15*AirField::capacity*g.air;
 }
 }
+Gas Gas::join(const std::array<Gas,8> &parts) {
+    // A uniform eight-way split must round-trip exactly. Sequentially
+    // adding eight identical oxygen amounts can create a spurious anomaly
+    // that prevents a formerly ambient page from retiring.
+    if(std::all_of(parts.begin()+1,parts.end(),[&](Gas g){return g==parts[0];}))
+        return parts[0]*8;
+    Gas sum{};
+    for(auto g:parts) sum=sum+g;
+    return sum;
+}
 AirField::AirField(int w,int h,Resolution mode):width(w),height(h),resolution(mode) {
     if(sparse()) {
         check(w>=2 && h>=2 && w<=512 && h<=512);
@@ -84,8 +94,8 @@ void AirField::layout(std::span<const std::optional<Box>> shapes) {
         for(auto &b:shapes) if(b) placement(*b,width,height);
         auto keys=schedule(shapes);
         if(!keys.empty()) {
-            auto staged=*this;
-            staged.activate(keys);
+            auto staged=stage();
+            staged.activate(keys,*this,true);
             staged.patch(shapes);
             *this=std::move(staged);
             return;
@@ -158,6 +168,17 @@ void AirField::emit(int i,int d,Sheet *wall,std::vector<Flux> &out) const {
     else for(double a:{-.25,.25}) for(double b:{-.25,.25})
         pair(index(plane+axes[(d+1)%3]*a+axes[(d+2)%3]*b),.25);
 }
+AirField::Neighbours AirField::neighbours(int k) const {
+    Neighbours result{};
+    auto &cell=cells[blocks[k].start];
+    for(int d=0;d<3;++d) for(int sign:{-1,1}) {
+        auto q=cell.centre+axes[d]*(sign*(cell.size==2?1.25:1.));
+        int n=q[d]<0 || q[d]>=(d==1?height:width)?-1:block(int(q.x),int(q.y),int(q.z));
+        if(sign>0) result.positive[d]=n;
+        else result.negative[d]=n;
+    }
+    return result;
+}
 void AirField::rebuild() {
     ++graphBuilds;
     rows.clear(); terms.clear();
@@ -178,15 +199,7 @@ void AirField::rebuild() {
     // neighbourhood survives splits and merges.
     if(adjacency.empty() && !blocks.empty()) {
         adjacency.resize(blocks.size());
-        for(size_t k=0;k<blocks.size();++k) {
-            auto p=cells[blocks[k].start].centre;
-            for(int d=0;d<3;++d) for(int sign:{-1,1}) {
-                auto q=p+axes[d]*(sign*(cells[blocks[k].start].size==2?1.25:1.));
-                int n=q[d]<0 || q[d]>=(d==1?height:width)?-1:block(int(q.x),int(q.y),int(q.z));
-                if(sign>0) adjacency[k].positive[d]=n;
-                else adjacency[k].negative[d]=n;
-            }
-        }
+        for(int k=0;k<int(blocks.size());++k) adjacency[k]=neighbours(k);
     }
     size_t faces=cells.size()*3;
     for(size_t k=0;k<blocks.size();++k) for(int d=0;d<3;++d) {
@@ -195,18 +208,31 @@ void AirField::rebuild() {
         if(adjacency[k].negative[d]<0) faces+=blocks[k].count==1?1:4;
     }
     links.reserve(faces);
-    for(size_t k=0;k<blocks.size();++k) {
+    if(sparse()) for(auto &p:pages) {
+        p.faceBegin=int(links.size());
+        emitRange(p.first,p.first+p.count,walls);
+        p.faceEnd=int(links.size());
+        p.topology=graphBuilds;
+    }
+    else emitRange(0,int(blocks.size()),walls);
+    maintenance.rebuiltPages+=pages.size();
+    maintenance.rebuiltFaces+=links.size();
+}
+void AirField::emitRange(int first,int end,std::span<const int> walls) {
+    auto start=maintenance.profile?Clock::now():Clock::time_point{};
+    for(int k=first;k<end;++k) {
+        auto around=adjacency.empty()?neighbours(k):adjacency[k];
         auto b=blocks[k];
         for(int j=0;j<b.count;++j) for(int d=0;d<3;++d) {
             int i=b.start+j,bit=1<<d;
             double side=cells[i].size;
-            if(!(j&bit) && adjacency[k].negative[d]<0 && (d!=1 || cells[i].centre.y>side*.5))
+            if(!(j&bit) && around.negative[d]<0 && (d!=1 || cells[i].centre.y>side*.5))
                 links.push_back({i,-1,d,-side*side,side*.5,0});
             if(b.count==8 && !(j&bit)) {
                 links.push_back({i,i+bit,d,.25,.5,0});
                 continue;
             }
-            int other=adjacency[k].positive[d],wall=walls[3*k+d];
+            int other=around.positive[d],wall=walls.empty()?-1:walls[3*k+d];
             if(other<0) {
                 links.push_back({i,-1,d,side*side,side*.5,0});
             } else if(wall>=0) {
@@ -235,6 +261,7 @@ void AirField::rebuild() {
             }
         }
     }
+    if(maintenance.profile) maintenance.faceMs+=elapsed(start);
 }
 void AirField::condense() {
     // Each block has one smoke record or one per flow leaf. Unequal
@@ -336,19 +363,21 @@ void AirField::adapt(const std::vector<unsigned char> &wanted,const AirField &so
         auto b=blocks[i];
         int n=wanted[i]?8:1;
         blocks[i]={int(next.size()),n};
-        Gas total{};
-        for(int j=b.start;j<b.start+b.count;++j) {
+        auto leaf=[&](int j) {
             auto c=source.cells[j];
             c.gas.smoke=source.read(c).smoke*volume(c.size);
-            if(b.count==n) next.push_back(c);
-            total=total+c.gas;
-        }
-        if(b.count==n) continue;
-        if(n==1) {
+            return c;
+        };
+        if(b.count==n) {
+            for(int j=b.start;j<b.start+b.count;++j) next.push_back(leaf(j));
+        } else if(n==1) {
             ++merges;
-            next.push_back({source.cells[b.start].centre+Vec{.25,.25,.25},1,total});
+            std::array<Gas,8> parts;
+            for(int j=0;j<8;++j) parts[j]=leaf(b.start+j).gas;
+            next.push_back({source.cells[b.start].centre+Vec{.25,.25,.25},1,Gas::join(parts)});
         } else {
             ++refinements;
+            Gas total=leaf(b.start).gas;
             for(int j=0;j<8;++j) {
                 Vec dp{j&1?.25:-.25,j&2?.25:-.25,j&4?.25:-.25};
                 next.push_back({source.cells[b.start].centre+dp,.5,total*.125});
@@ -358,7 +387,11 @@ void AirField::adapt(const std::vector<unsigned char> &wanted,const AirField &so
     cells=std::move(next);
     smoke.reserve(std::min(source.smoke.size(),cells.size()));
     condense();
-    rebuild();
+    if(multiscale() && incremental && sheets.empty()) reconnect(source,false);
+    else {
+        rebuild();
+        if(!source.rows.empty()) buildRows();
+    }
 }
 void AirField::step(bool exhaustive,Timings *cost) {
     auto timer=cost?Clock::now():Clock::time_point{};
@@ -371,17 +404,39 @@ void AirField::step(bool exhaustive,Timings *cost) {
         auto keys=schedule();
         if(cost) {cost->schedule+=elapsed(timer);timer=Clock::now();}
         if(!keys.empty()) {
-            auto trial=*this;
-            trial.activate(keys);
+            auto trial=stage();
+            trial.activate(keys,*this,false);
             if(cost) cost->residency+=elapsed(timer);
-            trial.advance(exhaustive,true,cost);
+            trial.advance(exhaustive,cost);
             *this=std::move(trial);
             return;
         }
     }
-    advance(exhaustive,false,cost);
+    advance(exhaustive,cost);
 }
-void AirField::advance(bool exhaustive,bool staged,Timings *cost) {
+AirField AirField::stage() const {
+    AirField trial(width,height,Resolution::sparse);
+    trial.resolution=resolution;
+    trial.sheets=sheets;
+    trial.fires=fires;
+    trial.heat=heat;
+    trial.wind=wind;
+    trial.ticks=ticks;
+    trial.generated=generated;
+    trial.exported=exported;
+    trial.pageChanges=pageChanges;
+    trial.coarsened=coarsened;
+    trial.expanded=expanded;
+    trial.graphBuilds=graphBuilds;
+    trial.editedFaces=editedFaces;
+    trial.peakScratch=peakScratch;
+    trial.refinements=refinements;
+    trial.merges=merges;
+    trial.incremental=incremental;
+    trial.maintenance=maintenance;
+    return trial;
+}
+void AirField::advance(bool exhaustive,Timings *cost) {
     auto timer=cost?Clock::now():Clock::time_point{};
     // A new or moved source can start between maintenance ticks.
     bool coldStart=(resolution==Resolution::adaptive || sparse()) && std::any_of(fires.begin(),fires.end(),[&](auto &f){
@@ -393,35 +448,11 @@ void AirField::advance(bool exhaustive,bool staged,Timings *cost) {
         stats.prepared=0;
         auto wanted=plan(stats);
         if(!wanted.empty()) {
-            if(staged) {
-                adapt(wanted,*this);
-                if(cost) cost->refine+=elapsed(timer);
-                transport(exhaustive,stats,cost);
-                return;
-            }
-            // Stage only the state that survives a regrid. Read old cells
-            // directly, keeping the published graph intact until success.
-            AirField trial(width,height,Resolution::sparse);
-            trial.resolution=resolution;
+            auto trial=stage();
             trial.blocks=blocks;
-            trial.adjacency=adjacency;
-            trial.sheets=sheets;
-            trial.fires=fires;
             trial.pages=pages;
             trial.locations=locations;
-            trial.heat=heat;
-            trial.wind=wind;
-            trial.ticks=ticks;
-            trial.generated=generated;
-            trial.exported=exported;
-            trial.pageChanges=pageChanges;
-            trial.coarsened=coarsened;
-            trial.expanded=expanded;
-            trial.graphBuilds=graphBuilds;
-            trial.editedFaces=editedFaces;
-            trial.peakScratch=peakScratch;
-            trial.refinements=refinements;
-            trial.merges=merges;
+            if(!multiscale() || !incremental || !sheets.empty()) trial.adjacency=adjacency;
             trial.adapt(wanted,*this);
             if(cost) cost->refine+=elapsed(timer);
             trial.transport(exhaustive,stats,cost);
@@ -437,15 +468,21 @@ void AirField::transport(bool exhaustive,Work stats,Timings *cost) {
     stats.largeTracers=std::count_if(smoke.begin(),smoke.end(),[](auto r){return r.volume>1;});
     work=stats;
 }
-void AirField::buildRows() {
+void AirField::buildRows(const AirField *previous,std::span<const int> remap,
+                         std::span<const int> retained,std::span<const int> owners) {
     std::vector<Row> next(cells.size());
     int sky=int(next.size());
     auto visit=[&](auto use) {
-        for(auto &e:links) {
+        auto start=maintenance.profile?Clock::now():Clock::time_point{};
+        auto apply=[&](const Flux &e) {
             double k=diffusivity*std::abs(e.area)/e.distance;
-            use(next[e.a],e.b<0?sky:e.b,k);
-            if(e.b>=0) use(next[e.b],e.a,k);
-        }
+            if(!previous || retained[e.a]<0) use(next[e.a],e.b<0?sky:e.b,k);
+            if(e.b>=0 && (!previous || retained[e.b]<0)) use(next[e.b],e.a,k);
+        };
+        if(!previous) for(auto &e:links) apply(e);
+        else for(int owner:owners)
+            for(int f=pages[owner].faceBegin;f<pages[owner].faceEnd;++f) apply(links[f]);
+        if(maintenance.profile) maintenance.contributionMs+=elapsed(start);
     };
     visit([](Row &r,int j,double k) {
         if(!r.count) r.k=k;
@@ -454,18 +491,39 @@ void AirField::buildRows() {
         ++r.count;
     });
     int n=0;
-    for(auto &r:next) if(!r.k || r.count!=6) {
-        r.k=0;
-        r.offset=n;
-        n+=r.count;
-        r.count=0;
+    size_t kept=0;
+    for(int i=0;i<sky;++i) {
+        auto &r=next[i];
+        if(previous && retained[i]>=0) {
+            ++kept;
+            r=previous->rows[retained[i]];
+            if(r.k) for(int &j:r.neighbours) j=remap[j];
+            else {
+                r.offset=n;
+                n+=r.count;
+            }
+        } else if(!r.k || r.count!=6) {
+            r.k=0;
+            r.offset=n;
+            n+=r.count;
+            r.count=0;
+        }
     }
     std::vector<Term> extra(n);
+    if(previous) for(int i=0;i<sky;++i) if(retained[i]>=0 && !next[i].k) {
+        auto &r=previous->rows[retained[i]];
+        for(int t=0;t<r.count;++t) {
+            auto term=previous->terms[r.offset+t];
+            extra[next[i].offset+t]={remap[term.neighbour],term.k};
+        }
+    }
     visit([&](Row &r,int j,double k) {
         if(!r.k) extra[r.offset+r.count++]={j,k};
     });
     rows.swap(next);
     terms.swap(extra);
+    maintenance.builtRows+=rows.size()-kept;
+    maintenance.keptRows+=kept;
 }
 void AirField::solve(bool exhaustive,Work &stats,Timings *cost) {
     auto timer=cost?Clock::now():Clock::time_point{};

@@ -1,5 +1,54 @@
 # Experimental results
 
+## Local air topology
+
+2026-12-24 · R8e following d7a601a. Windows, Ryzen 7 7800X3D, LLVM MinGW release. [Run instructions](../README.md#local-air-topology) · [Implementation](../../src/README.md#local-air-topology) · [Checks](../../tests/README.md#local-air-topology). This experiment changes how the multiscale field maintains faces, pressure rows and summaries. It retains the eight pressure sweeps and physical reach. A separate numerical fix scales identical inventories by eight. Sequential addition had left a 2.78 × 10⁻¹⁷ oxygen departure after merging uniform air, enough to keep otherwise empty pages alive.
+
+### One split with growing surroundings
+
+[Fixed edit CSV](2026-12-24-r8e-edit.csv). The input and resulting AIR records match across each pair. Adding one inhibited source splits one 1 m block into eight leaves. At each size the incremental path reconstructs five pages, 1,116 faces and 334 pressure rows. The largest fixture reuses 126,800 faces and 39,240 rows. Reuse still requires rebasing their packed indices.
+
+| Pages | Final leaves | Full loops µs | Local loops µs | Full refinement ms | Local refinement ms | Full step ms | Local step ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 20 | 1,315 | 61.9 | 31.4 | 0.206 | 0.151 | 0.371 | 0.316 |
+| 80 | 5,239 | 249.8 | 34.6 | 0.814 | 0.538 | 1.468 | 1.192 |
+| 320 | 20,935 | 662.7 | 36.7 | 2.604 | 1.418 | 5.010 | 3.856 |
+| 605 | 39,574 | 1,253.2 | 33.3 | 4.728 | 2.413 | 9.400 | 6.897 |
+
+Medians of 15 paired samples after warmup. The loop columns time face emission plus the two pressure contribution passes. The local path does neighbour lookups during emission. The full path prepares adjacency separately. Refinement includes both approaches' preparation, planning, allocation, copying and rebasing. It excludes transport. The local loops remained nearly flat. Complete refinement and step costs still grow with resident population.
+
+### Open fire arrays after localization
+
+[New measurements](2026-12-24-r8e-fires.csv) and [R8d measurements](2026-12-24-r8d-fires.csv) are separate runs. Values are medians of three 400-step means and three within-run p99 values. R8e also changed staging, uniform summation and summary publication. Whole-step differences include all of these changes.
+
+| Fires | Spacing m | R8d mean ms | R8e mean ms | R8d p99 ms | R8e p99 ms |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | — | 1.45 | 1.20 | 5.09 | 3.31 |
+| 10 | 6 | 3.82 | 2.79 | 9.14 | 6.09 |
+| 20 | 6 | 5.87 | 4.40 | 13.88 | 9.82 |
+| 50 | 6 | 9.98 | 8.08 | 24.52 | 18.66 |
+| 100 | 6 | 13.30 | 12.38 | 31.06 | 28.49 |
+| 144 | 6 | 16.21 | 15.80 | 39.93 | 37.07 |
+| 144 | 1 | 4.35 | 3.35 | 10.75 | 7.83 |
+
+All 19,200 array steps took under 50 ms. The maximum was 44.79 ms. All 48 rows match R8d at CSV precision for generated heat, source temperatures, oxygen, tracer, gap temperatures, stored and exported smoke and final cell counts. Some regrid counts and residuals differ after the uniform merge correction.
+
+The 50-fire spread trial still had 167 steps with topology changes. It retained 82% of faces and 82% of pressure rows across graph builds. Mean regrid step cost fell from 15.19 to 10.38 ms. At 144 spread fires, only 20% of faces survived reconstruction. The [profile](2026-12-24-r8e-profile.csv) shows 64.51 MB of final tracked storage and 29.00 MB of peak principal solver scratch there. The R8d final tracked value was 62.17 MB. Temporary copies, index maps, allocations and process overhead remain outside these figures. Cache refresh time now falls under the topology phase when the cache is warm.
+
+### Wide-field and restart checks
+
+[Incremental](2026-12-24-r8e-extent.csv) and [full reconstruction](2026-12-24-r8e-packed.csv) use the same staging and uniform merge rule. All 15 rows agree on recorded populations and physical quantities. Compare with the [earlier build](2026-12-24-r8d-multi.csv). The following timings cover one five-second run per build or mode with two fires 384 m apart in a 512 × 6 × 512 m field.
+
+| Mode | Final pages | Leaves | Mean ms | p99 ms | Maximum ms | Steps over 50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| R8d | 6,705 | 230,688 | 33.61 | 82.80 | 90.30 | 28 |
+| R8e full | 6,705 | 230,800 | 26.28 | 61.00 | 74.69 | 16 |
+| R8e local | 6,705 | 230,800 | 22.73 | 73.86 | 77.54 | 7 |
+
+The local run exceeded 50 ms less often. Its two slowest ticks were slower than the full control's. The earlier development run before the uniform merge fix had four misses, with 230,688 leaves. The corrected runs above are the comparison to use. Neither maintenance policy reduces the extra spatial reach that 2 m cells can introduce. The central gap stayed unallocated. A single burner in a 512 m cube reached 129,235 leaves after one second and an empty cube retained zero pages.
+
+[Full-rate](2026-12-24-r8e-tails.csv) and [weak-source](2026-12-24-r8e-weak.csv) repeats matched R8d for all recorded physical fields, populations and checkpoint sizes. All 108 minute-boundary checkpoints restored the next exhaustive step exactly. The [weak residual limitation](#error-and-duration) still applies. Before adopting the experimental path in the cabin, measure the cost of replacing whole-field index rebasing with stable, independently stored page ranges.
+
 ## Multiscale air
 
 2026-12-24 · R8d following bd9245a. Windows, Ryzen 7 7800X3D, LLVM MinGW release. [Commands](../README.md#multiscale-air) · [Conditions](../../src/README.md#multiscale-air-experiment) · [Checks](../../tests/README.md#multiscale-air). The 2 m control volumes and cached pressure rows are optional. The games retain dense adaptive air.

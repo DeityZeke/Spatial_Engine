@@ -2,6 +2,26 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Local air topology
+
+From a release build, capture the following commands separately. [Results and limitations](results/README.md#local-air-topology) include the same R8d array and wide-field workloads.
+
+```powershell
+cmake --build build --target air_field_tests fire_bench
+build/fire_bench.exe --edit
+build/air_field_tests.exe --multi
+build/air_field_tests.exe --packed
+build/fire_bench.exe --multi --profile
+build/fire_bench.exe --multi
+build/fire_bench.exe --multi --spacing
+build/air_field_tests.exe --tails
+build/air_field_tests.exe --weak
+```
+
+Both executables accept `--packed` in place of `--multi` to request full reconstruction under the current staging policy. In R8e, maintenance of an existing pressure cache is timed with residency or refinement. Only a cold build during the solve contributes to the pressure timer. Fire-array maintenance counters accumulate across the run, including intermediate graphs. A kept face or row can still require an index adjustment. Join the 36 array rows and 12 spacing rows as in [R8d](#multiscale-air).
+
+`--edit` compares both paths starting from the same populated field and warm pressure cache. Inhibited burners request detail without changing gas inventories. A uniform horizontal background at 0.5 m/s keeps the pressure solve awake. After the initial step, add one more inhibited burner inside an existing page. One metre block splits into eight leaves. Keep identical initial conditions for each measurement. Alternate execution order over 15 pairs after one warmup pair per size. Compare complete AIR snapshots outside the timer. The refinement timer includes planning, staging, topology, pressure cache preparation and packing. The two nested timers cover face emission and the two pressure contribution passes only. They exclude row storage assignment, rebasing and other preparation. The step timer includes the subsequent solve and publication.
+
 ## Multiscale air
 
 Use the same release build and [open fire protocol](#open-fire-scaling). Run the following individually and capture standard output as CSV. See [R8d measurements](results/README.md#multiscale-air).
