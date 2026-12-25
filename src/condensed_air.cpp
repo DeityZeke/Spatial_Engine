@@ -1,4 +1,5 @@
 #include "condensed_air.hpp"
+#include "air_panels.hpp"
 #include <chrono>
 #include <optional>
 #include <unordered_set>
@@ -32,11 +33,14 @@ FieldReading read(Gas g,double v) {
 // Construction owns the physical slabs. Each affected half-metre tile
 // also records two adjacent sample points and the unobstructed area.
 struct AirPanels {
-    struct Tile {Vec low,high;int axis;double open;};
     int width,height;
-    std::vector<Tile> tiles;
+    std::vector<AirTile> tiles;
     std::vector<Box> slabs;
 };
+std::span<const AirTile> panelTiles(const AirPanels &p,Vec dimensions) {
+    records::valid(dimensions==Vec{double(p.width),double(p.height),double(p.width)});
+    return p.tiles;
+}
 std::shared_ptr<const AirPanels> IndependentAir::panels(int w,int h,const Scene &scene) {
     auto require=[](bool ok) {if(!ok) throw std::invalid_argument("Unsupported air panel geometry");};
     require(w>=2 && h>=2 && w<=512 && h<=512 && scene.unavailable.empty());

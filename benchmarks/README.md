@@ -2,6 +2,22 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Independent atmospheric movement
+
+Build the optional [probe](implicit_flow.cpp) in Release. From the repository root run
+
+```powershell
+cmake --build build --target implicit_flow_bench
+build/implicit_flow_bench.exe
+```
+
+Repeat three times serially and prepend a run index to the emitted CSV. [Recorded runs](results/README.md#independent-atmospheric-movement) use single-threaded ordinary C++ allocation tracking. Times are microseconds per operation, with nearest-rank percentiles over batch means when batch > 1. Counts accumulate across all batches except cells (the represented count at the fixture's control state), peak and residual maxima. Retained bytes are additional live heap requests over the fixture start, excluding timing samples and inputs prepared before the fixture. Peak extra bytes measure the greatest increase over the beginning of any batch. Compiled panel inputs are measured separately. Zero fields for inapplicable counters convey no evidence for those capabilities.
+
+- Calm, uniform +0.75 m/s wind and alternating wind include an update and X velocity query. Reverse with walls probes the first wall. Compile a 4 × 3 × 0.0625 m slab or 96 grid boxes. Compare repeated fresh solves at different halo sizes with the same solid wall and a 1.25 m bottom opening. The wall probe is horizontal m/s 0.25 m behind the wall. Gap and edit probes sum m³/s over the bottom three half-metre rows, including the partial row. Hold the gap for repeated updates and queries. Alternate two precompiled snapshots that change just the first wall in a population spaced 32 m apart.
+- Pulse moves one unit of smoke and −100 J over 160 × 50 ms through a 4 × 3 × 4 m local grid. Time the update, transport, buffer swap and independent inventory/export audit. Probe reports mean m³ passed by occupied donors. Measure only after flow preparation. Compare each passive pitch with and without the gap wall.
+- Heat cases alternate one half-metre air cell between +30 and +60 °C among prescribed +60 °C cells. Measure complete forcing replacement and Y speed at the first centre. Two distant cells are 384 m apart. Larger separated groups use 32 m spacing. The cluster uses 1 m. No active burners, oxygen, gas expansion or heat feedback in these cases.
+- Series runs a 32 × 6 × 32 m domain with the same gap and wind, 100 warm ticks and 200 measured ticks. Include profiling and the integrated flow query for the original and prepared eight-sweep policies. Compare physical readings separately. The Series tick also evolves actual gas and cannot be timed as equivalent to a cached velocity query.
+
 ## Regional pressure invalidation
 
 Build the optional [driver](regional_pressure.cpp) in Release. From the project root run

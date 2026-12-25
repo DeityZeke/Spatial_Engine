@@ -1,5 +1,47 @@
 # Experimental results
 
+## Independent atmospheric movement
+
+2026-12-25 · R10c following 2faef10. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10c-flow.csv) · [Protocol](../README.md#independent-atmospheric-movement) · [Provider](../../src/README.md#independent-atmospheric-movement) · [Checks](../../tests/README.md#independent-atmospheric-movement). All 39 scenarios ran three times. Each reported statistic is the median of that statistic across runs. Non-timing columns agreed at output precision. All times below are in microseconds.
+
+**Background and stable motion.** At 512 m and 10 km, calm, steady and reversing wind each required zero allocated movement cells, zero heap calls and zero projection rows. Updating and sampling took 0.0176–0.0185 µs per operation in batches of 1,000. The large extent exercises the background provider only. With 144 installed walls, reversing wind and sampling the first wall took 0.023 µs per operation in batches of 500. Wind-only corrections scale by signed speed. Other query locations can cost more because region lookup is linear.
+
+**Spatial accuracy and rebuild cost.** At +0.75 m/s wind, a single 4 × 3 m wall diverted flow above and beside the obstruction. Sampling 0.25 m behind the wall showed shelter. Increasing the padding moved the artificial background boundary outward.
+
+| Padding | Solid wall cells | Solid rebuild mean µs | Sheltered X m/s | Gap rebuild mean µs | Gap m³/s |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 m | 576 | 157 | 0.1402 | 151 | 5.690 |
+| 2 m | 1,600 | 618 | 0.1102 | 591 | 5.499 |
+| 4 m | 5,184 | 2,711 | 0.1002 | 2,563 | 5.392 |
+| 6 m | 9,984 | 6,691 | 0.0987 | 6,590 | 5.369 |
+
+The 2 m default was 2.4% above the widest gap result. The sheltered speed differed by 0.0115 m/s. Wider support is an internal sensitivity check. Neither the wider patch nor Series establishes real-world accuracy. Full and prepared Series averaged 5.373 m³/s through the same gap and took 233 and 209 µs per evolving tick respectively. An established gap solution took 0.227 µs to validate and integrate over 24 samples. This omits gas evolution. The new solve can cost more than a complete Series step if refreshed frequently.
+
+The compact grid wall spans 805,306,368 minimum-pitch positions. Compiling it took 15.5 µs versus 27.3 for 96 grid slabs. Both produced the same 1,600 movement cells, 41,128 retained bytes beyond input panels, 123,200 projection rows per build and the same sampled velocity. A separate test retains the very same solution across replacement by eight conventional mesh panels.
+
+**Change one input.** Repeatedly open and close a 1.25 m gap in one wall or change one prescribed half-metre cell from +60 to +30 °C and back. These are separate workloads.
+
+| Population | Wall mean µs | Wall p95 µs | Temperature mean µs | Temperature p95 µs |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 wall or 2 warm cells | 570 | 652 | 106 | 114 |
+| 10 | 588 | 636 | 105 | 114 |
+| 50 | 622 | 697 | 109 | 118 |
+| 144 | 823 | 934 | 137 | 149 |
+
+Each separated edit rebuilt one region. The wall experiment evaluated 6,000,000 rows over 50 edits at every population, the temperature trial 907,200 over 40 edits. At 144 walls, 7,150 region solutions were reused over 50 edits. The provider retained 5,924,224 bytes and peak extra requests reached 649,368 bytes. Grouping, matching and allocating descriptors still scale with input population. Ten nearby warm cells instead merged into one 1,701-cell region and took 488 µs per change. The two distant cells are 384 m apart. **These are prescribed temperatures. The sustained two-fire 0.2 ms objective remains open.**
+
+**Passive transport.** Advect smoke and signed thermal inventory for eight simulated seconds. No update in the timed pulse runs allocated heap memory or evaluated a pressure row. All disturbed cases retained the same 1,600 movement cells. All uniform cases retained zero.
+
+| Passive pitch | Inventory cells | Uniform mean µs | Gap mean µs | Gap p95 µs |
+| ---: | ---: | ---: | ---: | ---: |
+| 0.5 m | 384 | 0.665 | 5.55 | 5.8 |
+| 0.25 m | 3,072 | 4.49 | 22.59 | 28.9 |
+| 0.125 m | 24,576 | 35.16 | 154.28 | 183.4 |
+
+Maximum absolute smoke discrepancy was below 9e−15 of a unit pulse. Signed energy discrepancy stayed below 1.2e−12 J. Across freshly projected cases the maximum cell imbalance was below 9e−13 m³/s. Finer transport still increases inventory work and memory. The smallest pitch with the gap retained 826,280 bytes including scratch and flow.
+
+**Decision.** Keep this bounded experiment available for further coupling tests. It establishes implicit background, conservative local advection and isolated rebuilds on these fixtures. It cannot yet establish acceptable cost under continuously changing buoyancy. Investigate that before adopting it for gameplay. The existing references and playable defaults remain unchanged.
+
 ## Regional pressure invalidation
 
 2026-12-25 · R10b following 1e81fce. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10b-pressure.csv) · [Protocol](../README.md#regional-pressure-invalidation) · [Solver](../../src/README.md#regional-pressure-invalidation) · [Checks](../../tests/README.md#regional-pressure-invalidation). Timings below are medians of three run means except for one historical replay. All non-timing columns repeated at the recorded precision. Allocation tracking was active.

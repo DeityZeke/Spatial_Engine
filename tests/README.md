@@ -1,5 +1,16 @@
 # Acceptance tests
 
+## Independent atmospheric movement
+
+Run `ctest --test-dir build -R implicit_flow --output-on-failure`. [Headless checks](implicit_flow.cpp) exercise the opt-in [provider and passive inventories](../src/README.md#independent-atmospheric-movement). The reference clients retain Series.
+
+- Check analytical calm, wind and reversal at 512 m and 10 km. Verify zero cells after queries. Compare a compact grid wall with eight conventional mesh panels and require shared solution identity. Check shelter, bypass, odd symmetry and wind rescaling. Insert a second wall 384 m away, warm only the first region and preserve the second allocation and velocity.
+- Integrate six sampled face velocities independently around each test cell, including the boundary back to background, at 0.5, 0.25 and 0.125 m. Require a signed speed sum below 1e−9 m/s. Compare through-flow along a 24 m duct with a closed end, a quarter-metre slit, both ends open and a downstream plug. Test a sealed compartment with smoke.
+- Check one-step upwind fractions analytically and independently sum exported and retained smoke and signed energy. Test a fully blocked tile with finer inventory, retirement with remaining tracer and failed overspending. Reject incompatible geometry, invalid temperature, insufficient horizontal margins and excess workspace with the old solution intact.
+- Compare equal warm and cold departures. Sample actual air heated by a 72 °C material with no combustion. Verify upward motion, repeated-input reuse and unchanged source checkpoint bytes. This is a one-way handoff.
+
+The [experiment](../benchmarks/results/README.md#independent-atmospheric-movement) treats finite padding and tile-averaged openings as approximations. It does not test long-term coupled fire behaviour.
+
 ## Regional pressure invalidation
 
 Run `ctest --test-dir build -R "regional_pressure|pressure_reuse|air_material" --output-on-failure`. [Regional tests](regional_pressure.cpp) compare all three forcing paths with the original full Series step across 180 ticks of boundary changes, wind, regrids, source motion, restart and eviction. Require equal face fluxes and inventories every tick and identical checkpoint bytes at intervals. Check pressure work saved and wake propagation. Retain the remote trace during a source insertion 384 m away, heating and panel insertion. Verify that a fully closed patch seam blocks wakeups even across a neighbouring regrid. Removing the wall reconnects both heat and pressure.
