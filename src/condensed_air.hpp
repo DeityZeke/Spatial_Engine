@@ -7,6 +7,7 @@ namespace spatial {
 // while authoritative records exist only for nonzero departures.
 struct TransferMesh;
 struct AirMotion;
+struct PressureSolution;
 struct AirPanels;
 template<class T> struct PatchValues;
 template<bool coupled> class AdaptiveTransport {
@@ -98,6 +99,7 @@ class IndependentAir {
     struct Tracer;
     CondensedAir gas;
     std::shared_ptr<const Tracer> tracer;
+    std::shared_ptr<const PressureSolution> solution;
     double released{},escaped{};
   public:
     IndependentAir(int width,int height,bool insulated=false):gas(width,height,insulated) {}
@@ -107,7 +109,9 @@ class IndependentAir {
     }
     std::vector<Burner> &burners() {return gas.fires;}
     const std::vector<Burner> &burners() const {return gas.fires;}
+    enum class PressureStep { off, cold, topology, forcing, expired, drift, reused };
     struct Profile {
+        PressureStep pressureStep{};
         double air{},adapt{},mapping{},transfer{},publication{};
         size_t limited{},builtRanges{},reusedRanges{};
         size_t pressureRows{},pressureBudget{},pressureFaces{},faceBudget{},wakeups{};
@@ -115,7 +119,7 @@ class IndependentAir {
     struct Stats {
         CondensedAir::Stats air,smoke;
         size_t mapBytes{},airFiner{},smokeFiner{},internal{},divided{};
-        size_t sharedPatches{},sharedBytes{};
+        size_t sharedPatches{},sharedBytes{},pressureBytes{};
     };
     enum class Smoke { independent,aligned };
     enum class Mapping { cached,direct,local };
@@ -140,6 +144,10 @@ class IndependentAir {
         // External construction and weather inputs. Resupply after loading.
         std::shared_ptr<const AirPanels> panels{};
         double wind{}; // m/s along +X, magnitude at most one
+        // Experimental. Maximum change in relative density and normalized
+        // forcing since the solve. Zero disables cross-tick pressure reuse.
+        double reusePressure{};
+        unsigned maxPressureAge=8; // subsequent 50 ms ticks
     };
     // Complete physical panel snapshot. Supports boxes, gridBox and meshBox
     // slabs 1/16 m thick centred on internal half-metre planes.
@@ -189,6 +197,9 @@ class IndependentAir {
     // Supply a matching contact snapshot to stage material and air together.
     void step(Policy,Profile *profile=nullptr,Flow *sample=nullptr,BoundaryHeat *heatOut=nullptr,
               AirMaterials *materials=nullptr);
+    // Cached numerical state is disposable. Restart and eviction force a
+    // fresh solve and can change the approximate trajectory thereafter.
+    void discardPressure() {solution.reset();}
     double materialImport() const {return gas.materialJ;}
     FieldReading at(Vec) const;
     Gas inventory() const;

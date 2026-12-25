@@ -1,5 +1,45 @@
 # Experimental results
 
+## Atmospheric pressure reuse
+
+2026-12-25 · R10a following 9c6b1f8. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10a-pressure.csv) · [Protocol](../README.md#atmospheric-pressure-reuse) · [Checks](../../tests/README.md#atmospheric-pressure-reuse) · [Implementation](../../src/README.md#reusing-atmospheric-pressure).
+
+**Keep the full solve as the default.** On established shaft flow the middle tolerance skipped 832 of 1,200 solves and saved 10.1% of the step. Across the continuous 9,800-tick construction sequence it skipped 3,973 and saved 4.4%. Every step in the cap, blocked inlet, reopening, feed and wind phases required a full solve. This policy still prepares every row and transfers across all faces.
+
+Times are medians of three phase means in ms per 50 ms simulated tick, one Series history at a time. The continuous figure weights each phase median by its tick count. Separate controls were timed alongside each tolerance. Both include smoke and flow observation preparation. The lab also includes material exchange. Physical columns and decision counts repeated exactly at recorded precision.
+
+| Phase at 0.0001 | Hits / steps | Full ms | Reuse ms | Sampled cache bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Sealed | 1,803 / 4,000 | 0.1145 | 0.1087 | 10,064 |
+| Breach | 37 / 400 | 0.1691 | 0.1689 | 19,976 |
+| Panel moved | 108 / 200 | 0.1836 | 0.1717 | 20,984 |
+| Shaft first minute | 452 / 1,200 | 0.2175 | 0.2085 | 25,520 |
+| Shaft second minute | 832 / 1,200 | 0.2156 | 0.1938 | 23,840 |
+| Capped | 0 / 200 | 0.2156 | 0.2191 | 23,504 |
+| Fire off, still air | 741 / 1,600 | 0.1502 | 0.1437 | 14,936 |
+| Warm stock only, separate fork | 893 / 1,600 | 0.1288 | 0.1221 | 10,992 |
+| Two fires 384 m apart | 504 / 1,200 | 0.9946 | 0.8597 | 385,048 |
+| Ten fires 1 m apart | 349 / 1,200 | 0.4562 | 0.4270 | 121,112 |
+
+Series still drew air through the lower breach (+0.12743 m³/s) and exhausted it above (−0.12521). Shaft flow was +0.40595 m³/s after two minutes and −0.22673 under reversed wind. Warm timber alone drove +0.07534 m³/s after 80 s versus +0.07536 for the full solve. The maximum combined heat balance drift across fresh phases stayed below 0.000001 J. Conservation does not guarantee identical temperatures or exports.
+
+| Tolerance | Distant full / trial ms | Cluster full / trial ms | Peak °C difference | Peak oxygen difference in percentage points | Peak soot difference mg/m³ | Peak aperture difference m³/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.00001 | 1.030 / 1.094 | 0.446 / 0.446 | 0.00064 | 0.0000092 | 0.00062 | 0.000016 |
+| 0.0001 | 0.995 / 0.860 | 0.456 / 0.427 | 0.00943 | 0.000136 | 0.00642 | 0.000317 |
+| 0.001 | 0.991 / 0.821 | 0.456 / 0.387 | 0.08331 | 0.001185 | 0.05920 | 0.002040 |
+
+Peaks compare the sampled locations across the fresh workloads. Aperture comparisons apply only to the lab. The strictest setting missed every distant tick and cost 6.2% more. At the loosest setting the largest endpoint gas energy difference was 37.1 J. None of these comparisons establishes a physical accuracy threshold or a bound over longer histories.
+
+**Historical replay.** One run per schedule starting cold from the R8n wood checkpoint at minute 60. Both full solves reproduced the earlier minute 61 files byte for byte. The trial used 0.0001.
+
+| Minute 61 | Hits / 1,200 | Full mean / p95 ms | Trial mean / p95 ms | Sampled cache bytes | Endpoint gas difference J |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Stationary fires extinguished | 573 | 1.662 / 2.262 | 1.463 / 2.157 | 354,448 | +3.87 |
+| Relocated fires return to origin | 535 | 8.753 / 17.080 | 7.894 / 17.415 | 1,640,464 | −7.20 |
+
+The return improved the mean while p95 increased slightly. Both histories still cost far more than 0.2 ms per tick. These are one-minute continuations. A full hour of approximate evolution, region-local validation and the effect of very weak flow reversals remain open.
+
 ## Atmospheric material exchange
 
 2026-12-25 · R9c following 01dabcf. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Protocol](../README.md#atmospheric-material-exchange) · [Checks](../../tests/README.md#atmospheric-material-exchange) · [Play](../../games/clearing/README.md#air-lab).

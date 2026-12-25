@@ -4,7 +4,7 @@ These are unverified hypotheses. The [principles](../Foundational_Principles.md)
 
 ## Reusing established chimney flow
 
-A candidate after material coupling is the [Air Lab](../../games/clearing/README.md#air-lab) shaft under steady feed. Compare cached transfer estimates with a fresh solve while advancing every gas and fuel inventory. Vary the cap, inlet, wind, wall temperatures and feed rate independently. Check invalidation latency and whether upper and lower flow signs survive even when the net is small. Include cache validation, refresh and memory costs. R9b reuses geometry and continues solving transport each step.
+A candidate after material coupling is the [Air Lab](../../games/clearing/README.md#air-lab) shaft under steady feed. Compare cached transfer estimates with a fresh solve while advancing every gas and fuel inventory. Vary the cap, inlet, wind, wall temperatures and feed rate independently. Check invalidation latency and whether upper and lower flow signs survive even when the net is small. Include cache validation, refresh and memory costs. R9b reuses geometry and continues solving transport each step. [R10a](../../benchmarks/results/README.md#atmospheric-pressure-reuse) tested pressure reuse across ticks while rebuilding current transfers. The next open question is whether a local change can refresh only the affected part of the solution without losing pressure dependencies across a boundary.
 
 ## Microvoxel Field Lab v0.13
 

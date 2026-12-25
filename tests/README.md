@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Atmospheric pressure reuse
+
+Run `ctest --test-dir build -R "pressure_reuse|draft_site" --output-on-failure`. The [engine-only checks](pressure_reuse.cpp) cover implicit air, cold solves, expiry, drift, topology, weather, source changes, eviction, restart and incompatible policies. Compare every step with a full solve from the same state. Check the internal face error bound under gentle forcing, boundary heat, zero sweep counts on hits, unchanged default results on misses and independence from observations. Require continuing fuel, smoke, oxygen and solid transfer on hits. Reject an unstable film after preparing pressure without publishing the attempted change.
+
+The [lab test](draft_site.cpp) forks the sealed R9c history. Check opposing flow at the breach, positive shaft flow, return of stored heat after shutdown, both timber accounts and nonzero cache use. Compare source temperatures within 0.05 °C and shaft rates within 0.002 m³/s over this sequence at tolerance 0.0001. [Separate measurements](../benchmarks/results/README.md#atmospheric-pressure-reuse) enable reuse from ignition.
+
 ## Atmospheric material exchange
 
 Run `ctest --test-dir build -R "air_material|draft_site" --output-on-failure`. The engine-only [contact tests](air_materials.cpp) compare a full face with a fractional tile and an analytic first-step energy. Check one, sixteen and one solid regions against the same gas spacing. Reverse a hot face, remove the constraint, check coarsening while the hot owner stays parked and reject duplicate identities, stale geometry and an unstable gas update. Five one-sided heating trials check energy over 1,200 ticks each.

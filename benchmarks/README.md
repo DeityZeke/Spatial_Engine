@@ -2,6 +2,23 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Atmospheric pressure reuse
+
+Build the optional [R10a driver](air_reuse.cpp) in Release with clearing enabled. Comparison uses Series for both runs. Only the trial enables [pressure reuse](../src/README.md#reusing-atmospheric-pressure). Neither run advances the separate AirField control. From the project root run
+
+```powershell
+cmake --build build --target air_reuse_bench
+build/air_reuse_bench.exe
+build/air_reuse_bench.exe --history build/r8n
+```
+
+Repeat the first measurement three times. The optional history command needs the [R8n](#wood-fire-and-atmospheric-scale) minute 60 and 61 wood checkpoints. The [CSV](results/2026-12-25-r10a-pressure.csv) prefixes each row with the repetition or `history`. See [results](results/README.md#atmospheric-pressure-reuse).
+
+- Each tolerance starts from ignition. Use R9c's 6 m sealed box and wood stock. At 200 s breach the upper panel for 20 s, refit it one metre outward for 10 s, then open the shaft for two consecutive minutes. Cap, block only the inlet, reopen, reduce feed to 1 kg/h, drive wind at +0.6 m/s and reverse, each for 10 s. Stop wind and combustion for 80 s. Separately fork identical warm materials from the full solve at 200 s into two still atmospheres without burners for 80 s.
+- In open air compare a pair 384 m apart in a 512 × 8 × 512 m domain with a 5 × 2 cluster at 1 m spacing in a 16 × 8 × 16 m domain, 60 s each. All start at 4.5 kg/h per source. These are fresh workloads. The two historical windows instead resume existing 6 m high fields with tolerance 0.0001 for one minute. Require the full solver to reproduce both original minute 61 files exactly.
+- Alternate timing order every step. Measure the complete IndependentAir step with profiling, contacts where installed, thermal publication, smoke and flow capture. Exclude fixture edits, queries, comparisons, startup, rendering and file I/O. Record means, sorted p95, pressure rows executed and available, decision counts and maximum retained solution bytes sampled every tenth step and at phase end. Byte counts omit allocation overhead and transient overlap.
+- Compare temperature, oxygen and soot every tick at first and last source positions, 1.5 m above them and above their midpoint in open air. In the lab add eye and shaft probes. Compare the Y = 3 m shaft and both halves of the original breach. Open-air rows have no flow probes. Record phase maximum absolute errors, combined heat balance drift, trial minus full endpoint inventories and signed rates. Empty source runs keep the original lab probe. Cumulative totals use each history's own charge and oxygen feedback.
+
 ## Atmospheric material exchange
 
 Run the [Air Lab protocol](#air-lab) in Release plus the following two drivers. Keep timing runs separate from other tests.

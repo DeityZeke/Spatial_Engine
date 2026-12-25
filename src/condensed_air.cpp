@@ -599,11 +599,41 @@ void AirMaterials::exchange(const TransferMesh &m,std::span<Gas> gas) {
     }
 }
 
+// The owning IndependentAir retains exactly one solution for its current
+// carrier mesh. No cached mass, smoke, heat or donor limits are applied.
+struct PressureSolution {
+    struct Input {double air,rhs;};
+    uint64_t tick;
+    double wind;
+    std::vector<Burner> sources;
+    std::vector<Input> inputs;
+    std::vector<double> pressure;
+    bool matches(double speed,std::span<const Burner> fires) const {
+        if(wind!=speed || sources.size()!=fires.size()) return false;
+        for(size_t i=0;i<fires.size();++i) {
+            auto &a=fires[i],&b=sources[i];
+            auto &x=a.model,&y=b.model;
+            if(a.position!=b.position || a.on!=b.on || (a.fuel>0)!=(b.fuel>0) ||
+               x.cutoff!=y.cutoff || x.full!=y.full || x.watts!=y.watts ||
+               x.oxygenRate!=y.oxygenRate || x.smokeRate!=y.smokeRate) return false;
+        }
+        return true;
+    }
+    size_t bytes() const {
+        return sizeof(*this)+sources.capacity()*sizeof(Burner)+inputs.capacity()*sizeof(Input)+
+               pressure.capacity()*sizeof(double);
+    }
+};
+
 // Delivered after donor limiting, in the same order as mesh visit().
 struct AirMotion {
     std::shared_ptr<const TransferMesh> layout;
     IndependentAir::Policy refinement;
     AirMaterials *materials{};
+    const TransferMesh *previous{};
+    std::shared_ptr<const PressureSolution> solution;
+    std::span<const Burner> sources;
+    uint64_t tick{};
     IndependentAir::Profile *work{};
     std::shared_ptr<const TransferMesh> mesh;
     std::vector<double> mass,flux;
@@ -828,7 +858,7 @@ void transport(const TransferMesh &m,std::vector<Gas> &state,Meter &meter,AirMot
     size_t n=m.cells.size();
     if(motion) motion->mass.resize(n);
     std::vector<Row> rows(n+1);
-    std::vector<double> pressure(n+1),next(n+1),rate(m.faceCount);
+    std::vector<double> pressure(n+1),rate(m.faceCount);
     meter.scratch();
     for(size_t i=0;i<=n;++i) {
         auto g=state[i];
@@ -847,16 +877,38 @@ void transport(const TransferMesh &m,std::vector<Gas> &state,Meter &meter,AirMot
         a.rhs-=q;b.rhs+=q;
         a.diagonal+=e.k;b.diagonal+=e.k;
     });
+    // On identical support the weighted Jacobi update is a convex
+    // combination of the previous iterate, neighbouring pressures and
+    // rhs*dt/volume. Bounding both inputs against the original solve thus
+    // bounds the pressure difference after all eight sweeps on this state.
+    using Decision=IndependentAir::PressureStep;
+    auto decision=[&] {
+        if(!motion || !motion->refinement.reusePressure) return Decision::off;
+        auto &p=motion->refinement;
+        auto &old=motion->solution;
+        if(!old) return Decision::cold;
+        if(motion->previous!=&m) return Decision::topology;
+        if(!old->matches(p.wind,motion->sources)) return Decision::forcing;
+        if(motion->tick-old->tick>p.maxPressureAge) return Decision::expired;
+        for(size_t i=0;i<n;++i) {
+            double budget=p.reusePressure*m.cells[i].volume;
+            if(std::abs(state[i].air-old->inputs[i].air)>budget ||
+               std::abs(rows[i].rhs-old->inputs[i].rhs)*dt>budget) return Decision::drift;
+        }
+        return Decision::reused;
+    }();
     // Only solve extra Jacobi iterations where the last correction merits
     // them. Every tick starts with a full sweep, even on an old cold patch.
     // Wake both endpoints of each disturbed interface on the next sweep.
     auto *work=motion?motion->work:nullptr;
     double tolerance=motion?motion->refinement.pressureTolerance:0;
     if(work) {
+        work->pressureStep=decision;
         work->pressureBudget=8*n;
         work->faceBudget=8*m.faceCount;
     }
     if(tolerance>0) {
+        std::vector<double> next(n+1);
         const size_t count=m.regions.size();
         std::vector<uint8_t> active(count,1),changed(count),required(count);
         for(int sweep=0;sweep<8;++sweep) {
@@ -898,7 +950,8 @@ void transport(const TransferMesh &m,std::vector<Gas> &state,Meter &meter,AirMot
             active.swap(required);
             std::fill(next.begin(),next.end(),0.);
         }
-    } else {
+    } else if(decision!=Decision::reused) {
+        std::vector<double> next(n+1);
         if(work) {
             work->pressureRows=work->pressureBudget;
             work->pressureFaces=work->faceBudget;
@@ -915,8 +968,20 @@ void transport(const TransferMesh &m,std::vector<Gas> &state,Meter &meter,AirMot
             pressure.swap(next);
         }
     }
+    if(decision!=Decision::off && decision!=Decision::reused) {
+        auto fresh=std::make_shared<PressureSolution>();
+        fresh->tick=motion->tick;
+        fresh->wind=motion->refinement.wind;
+        fresh->sources.assign(motion->sources.begin(),motion->sources.end());
+        fresh->pressure=std::move(pressure);
+        fresh->inputs.reserve(n);
+        for(size_t i=0;i<n;++i) fresh->inputs.push_back({state[i].air,rows[i].rhs});
+        motion->solution=std::move(fresh);
+    }
+    // Rebuild face rates and donor limits even on a hit.
+    const auto &solved=decision==Decision::off?pressure:motion->solution->pressure;
     m.visit([&](const TransferMesh::Face &e,int left,int right,size_t i) {
-        double q=rate[i]+=e.k*(pressure[left]-pressure[right]);
+        double q=rate[i]+=e.k*(solved[left]-solved[right]);
         rows[q>0?left:right].out+=std::abs(q);
     });
     m.visit([&](const TransferMesh::Face &e,int left,int right,size_t i) {
@@ -935,7 +1000,7 @@ void transport(const TransferMesh &m,std::vector<Gas> &state,Meter &meter,AirMot
                           motion?motion->refinement.mixing:IndependentAir::Mixing::original);
         if(meter.heat && size_t(right)==n) {
             auto &part=e.normal==2?meter.heat->top:meter.heat->other;
-            double correction=e.k*(pressure[left]-pressure[right])*dt*limit;
+            double correction=e.k*(solved[left]-solved[right])*dt*limit;
             part.add(r.specific.joules*q,r.specific.joules*correction,gradient.joules*mix);
         }
         auto transfer=r.specific*q+gradient*mix;
@@ -1541,6 +1606,15 @@ void IndependentAir::step(Policy policy,Profile *profile,Flow *sample,BoundaryHe
     valid(std::isfinite(policy.boundaryGuard) && policy.boundaryGuard>=0);
     valid(policy.mixing==Mixing::original || policy.mixing==Mixing::boundary || policy.mixing==Mixing::series);
     valid(std::isfinite(policy.pressureTolerance) && policy.pressureTolerance>=0);
+    valid(std::isfinite(policy.reusePressure) && policy.reusePressure>=0);
+    if(policy.reusePressure) {
+        valid(!policy.pressureTolerance && !policy.layout && policy.maxPressureAge>0 &&
+              policy.maxPressureAge<=8 && policy.reusePressure<=.001);
+        motion.solution=solution;
+        motion.previous=gas.mesh.get();
+        motion.sources=gas.fires;
+        motion.tick=gas.ticks;
+    }
     if(!(std::abs(policy.wind)<=1)) throw std::invalid_argument("Unsupported air speed");
     if(auto &p=policy.panels; p && (policy.layout || p->width!=gas.width || p->height!=gas.height))
         throw std::invalid_argument("Incompatible panel layout");
@@ -1561,6 +1635,7 @@ void IndependentAir::step(Policy policy,Profile *profile,Flow *sample,BoundaryHe
     carrier.advance(true,meter,&motion);
     auto commit=[&] {
         gas=std::move(carrier);
+        solution=gas.mesh?std::move(motion.solution):nullptr;
         if(materials) *materials=std::move(staged);
         if(heatOut) *heatOut=totals;
         if(sample) *sample={std::move(motion.mass),std::move(motion.flux),motion.mesh};
@@ -1656,6 +1731,7 @@ Gas IndependentAir::production() const {
 IndependentAir::Stats IndependentAir::stats() const {
     Stats s{};
     s.air=gas.stats();
+    if(solution) s.pressureBytes=solution->bytes();
     if(tracer) {
         auto &t=*tracer;
         s.smoke.cells=t.mesh->cells.size();

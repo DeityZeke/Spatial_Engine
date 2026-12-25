@@ -249,6 +249,38 @@ static void measure(Style style) {
     lab.setWind(-.6);
     run("reverse",400);
 }
+// Compare the opt-in execution policy against R9c without changing either
+// playable configuration. Both use the same interventions, never shared fuel.
+static void pressureReuse(DraftSite baseline) {
+    auto candidate=baseline;
+    auto &a=*baseline.trial,&b=*candidate.trial;
+    b.policy.reusePressure=.0001;
+    unsigned hits=0;
+    auto run=[&](int ticks) {
+        for(int i=0;i<ticks;++i) {
+            IndependentAir::Profile work;
+            a.field.step(a.policy,nullptr,&a.flow,nullptr,&a.solids);
+            b.field.step(b.policy,&work,&b.flow,nullptr,&b.solids);
+            hits+=work.pressureStep==IndependentAir::PressureStep::reused;
+            if(i==0) check(work.pressureStep!=IndependentAir::PressureStep::reused);
+            Vec p=baseline.fire().position;
+            check(std::abs(a.field.at(p).degrees-b.field.at(p).degrees)<.05);
+            check(std::abs(a.flow.through(1,{{3,3,3},{4,3.01,4}})-
+                           b.flow.through(1,{{3,3,3},{4,3.01,4}}))<.002);
+        }
+        a.audit();b.audit();
+    };
+    check(baseline.toggle() && candidate.toggle());
+    run(400);
+    auto cut=candidate.selected(b.flow.faces());
+    check(cut.low>.1 && cut.high<-.1);
+    baseline.arrange(6);candidate.arrange(6);
+    run(1800);
+    check(hits>0 && b.flow.through(1,{{3,3,3},{4,3.01,4}})>.3);
+    check(baseline.toggleFire() && candidate.toggleFire());
+    run(1600);
+    check(b.solids.last().net()>0 && b.flow.through(1,{{3,3,3},{4,3.01,4}})>0);
+}
 static void coupling(bool report) {
     DraftSite lab(true,Style::grid);
     auto &trial=*lab.trial;
@@ -268,6 +300,7 @@ static void coupling(bool report) {
         insulated.step(trial.policy);
     }
     trial.audit();
+    if(!report) pressureReuse(lab);
     record("insulated",4000,insulated,0,0,0,0);
     record("timber",4000,air,0,trial.solids.stored(),trial.solids.last().net()/AirField::dt,0);
     check(trial.solids.stored()>0 && air.inventory().joules<insulated.inventory().joules);
