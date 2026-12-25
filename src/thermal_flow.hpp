@@ -8,6 +8,7 @@ namespace spatial {
 class ThermalFlow {
   public:
     enum class Mode { fresh, retained, warm, split, basis };
+    enum class Resolution { fine, metre, twoMetres, mixed, core };
     enum class Boundary { fixed, open };
     struct Work {
         FlowParcelGrid::Receipt transport;
@@ -24,10 +25,13 @@ class ThermalFlow {
     const void *operatorId() const;
   private:
     friend class SharedAir;
+    struct Partition;
     struct Geometry;
+    Resolution resolution=Resolution::fine;
+    size_t unknowns() const;
     struct State;
     Vec extent;
-    std::shared_ptr<State> prepare(std::shared_ptr<const AirPanels>,Work &) const;
+    std::shared_ptr<State> prepare(std::shared_ptr<const AirPanels>,Work &,const std::vector<double> *degrees=nullptr) const;
     void project(const std::vector<double> &,double,std::shared_ptr<const AirPanels>,Work &);
     std::span<const FlowParcelGrid::Faces> movement() const;
     Box bounds,exterior;

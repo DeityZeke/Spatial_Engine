@@ -93,6 +93,9 @@ bool aligned(Box b,Box domain,double h) {
 SharedAir::SharedAir(int w,int h,Box b,std::vector<Box> fine,Policy p):
     width(w),height(h),world(b),detail(std::move(fine)),policy(p) {
     require(w>=2 && h>=2 && w<=512 && h<=512 && (p.pitch==.5 || p.pitch==1 || p.pitch==2));
+    require(p.movement==Resolution::fine || p.movement==Resolution::metre ||
+            p.movement==Resolution::twoMetres || p.movement==Resolution::mixed ||
+            p.movement==Resolution::core);
     require(!p.compact || p.persistent);
     if(p.persistent && !p.adaptive)
         require(p.pitch==.5 && p.halo==std::floor(p.halo) && aligned(b,b,1));
@@ -834,6 +837,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         ThermalFlow flow=previous!=regions.end()?previous->flow:
             ThermalFlow(width,height,b,mode,ThermalFlow::Boundary::open,policy.fresh?0:policy.tolerance);
         flow.exterior=world;
+        flow.resolution=policy.movement;
         auto span=(b.hi-b.lo)*2;
         int nx=int(span.x),ny=int(span.y),n=nx*ny*int(span.z);
         work.cells+=n;
@@ -856,6 +860,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         ThermalFlow::Work w;
         if(policy.fresh || previous==regions.end() || thermal || previous->thermal ||
            speed!=wind || panels!=geometry) flow.project(degrees,speed,panels,w);
+        work.unknowns+=flow.unknowns();
         work.operators+=w.builds;
         work.solves+=w.solves;
         work.hits+=w.reusedPattern;

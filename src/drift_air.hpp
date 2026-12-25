@@ -19,7 +19,8 @@ class DriftAir {
         }
     };
     struct Moments {double smoke{},centreX{},sigmaX{};};
-    DriftAir(int width,int height,Box world);
+    DriftAir(int width,int height,Box world,SharedAir::Resolution movement=SharedAir::Resolution::fine,
+             bool timings=false);
     void release(Box support,double grams); // present at the start of the next step
     // External grid deposits arrive after transport, as in SharedAir.
     Work advance(double seconds,double wind,std::shared_ptr<const AirPanels> panels={},

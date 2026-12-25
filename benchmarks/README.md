@@ -2,6 +2,23 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Independent movement resolution
+
+Build and run `movement_bench` in Release. [Source](movement.cpp) runs fine, nominal 1 m, nominal 2 m, mixed and core [pressure policies](../src/README.md#independent-movement-resolution) in that order. Use three separate serial invocations. Compare with the same-run 0.5 m response-fit solver. The packed direct 0.5 m inventory, 1 m halo, 0.05 K activity and 0.005 fit tolerance stay fixed. All panel-adjacent tiles remain fine. No fuel, oxygen, material exchange or physical diffusion.
+
+Each 30 s phase has 600 steps of 50 ms. Apply 630 J and 0.13125 mg after transport for the first 100 steps at (4.25, 0.75, 2.25) m unless stated. Retain state across two phases. World size is 20 × 4 × 4 m.
+
+| Case | Forcing and observation |
+| --- | --- |
+| plume | +0.75 m/s X for 16 s then reverse each phase. Track smoke at x ≥ 8 m. |
+| pair | Still air in 512 × 4 × 4 m. Two heaters at x = 64.25 and 448.25 m. Target [446,450) m. Append 120 s without input. |
+| apertures | +0.75 m/s, source x = 7.25 m. Walls at 8 and 11 m each leave 0.25 m² open at y = 0.5–1 and z = 2–2.5 m. Integrate signed flow across the first opening and track smoke beyond the second. |
+| pulses | +0.75 m/s, same heat but replace source smoke with one 10 mg analytical half-metre cube centred at (0.75, 0.75, 2.25) every 2 s. Use DriftAir with limited implicit transport. Track x ≥ 8 m, total handoff, simultaneous boxes and deposit slices. |
+
+Time release, advancement, ledger, target query, three temperature samples and source upflow. Report mean, nearest-rank p99 and maximum in µs. Projection includes numerical temperature assembly, operator work and face publication. The peak counts requested live heap bytes over the pre-construction baseline including staging, excluding the timing vector, control trace and prebuilt panels. No RSS or allocator overhead. Phase counts sum work, including multiple supports. `hits` counts reused thermal fits. `first_0p1mg_s` is phase-relative, zero if never reached. A preloaded target may qualify immediately.
+
+Compare each step with the fine trace outside timing. Record maximum absolute differences for the source, 1 m above and 1 m downstream on +X, upward flux through the source's top tile, total retained heat and target smoke. Require ledger errors below 10⁻⁶ J and 10⁻¹⁰ g, pressure imbalance below 10⁻⁹ m³/s. Treat lost lift as failure even with perfect ledgers. [Results](results/README.md#independent-movement-resolution) preserve adverse rows.
+
 ## Analytical smoke transport
 
 Build the Release target `drift_air_bench` and run `build/drift_air_bench.exe` three times serially. Prepend the run number. The [driver](drift_air.cpp) compares [R10h](#compact-atmospheric-storage) fixed packed and adaptive compact controls with analytical boxes and a fixed packed receiver. All numerical paths enable the limited implicit stencil. See [results](results/README.md#analytical-smoke-transport).

@@ -1,5 +1,29 @@
 # Experimental results
 
+## Independent movement resolution
+
+2026-12-25 · R10j following 94e04ea. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10j-movement.csv) · [Protocol](../README.md#independent-movement-resolution) · [Implementation](../../src/README.md#independent-movement-resolution) · [Tests](../../tests/README.md#independent-movement-resolution). Median of three serial runs per timing. All 45 rows repeated outside timing. The same-run fine solution is a numerical reference. Previous R10h and R10i protocols reproduced all physical and work counters across 66 and 15 rows respectively. Only timing and tracked bytes changed. The extra partition metadata added 176 live bytes in the single active projection control.
+
+**Wind-driven plume, second 30 s cycle.** Temperature differences are maximum absolute departures from three local probes over this cycle. Unknowns are time averages. Timing includes the queries in this protocol.
+
+| Pressure policy | Unknowns | Builds | Projection µs | Tick µs | p99 µs | Peak bytes | ΔK | End kJ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fine | 2,149 | 23 | 252.5 | 352.9 | 1,399 | 1,899,952 | 0 | 62.63 |
+| 1 m | 276 | 22 | 40.8 | 131.5 | 265 | 1,212,152 | 17.62 | 88.06 |
+| 2 m | 19 | 20 | 5.0 | 6.9 | 19 | 231,816 | 55.81 | 96.55 |
+| Mixed, 1 K | 1,234 | 64 | 223.7 | 315.5 | 958 | 1,893,032 | 0.17 | 63.05 |
+| Core, 4 K and fine vertical | 817 | 60 | 144.0 | 237.3 | 662 | 1,696,880 | 0.37 | 64.26 |
+
+Core saved 33% of full tick time and 43% of projection time. Both mixed policies rebuilt frequently as the plume crossed interval thresholds. Core reused 440 thermal fits versus 496 fine. The fine comparison under the original R10h query workload averaged 303.0 µs in a separate rerun. Avoid comparing milliseconds across protocols.
+
+**Still-air pair, 384 m separation.** After the second cycle fine retained 21.47 kJ, mixed 21.50 and core 22.22. After another 120 s the respective totals were 5.04, 5.90 and 6.50 kJ. This is a 17% and 29% excess over the remaining fine heat. Cooldown means were 92.5, 77.0 and 77.0 µs. The 2 m trial collapsed the initial shallow support to one vertical layer, with a closed floor and a prescribed top. No upward response developed. Both heaters retained all 252 kJ through cooldown and the source reached 840 K above ambient. The ledger still balanced.
+
+**Openings and repeated smoke.** Cycle two signed volume across the first opening was 20.24 m³ fine, 20.38 mixed and 20.39 core. Mixed cost 184.5 µs against 149.4 fine and 132.1 core. Independent closure tests passed zero tracer and heat. Across 30 analytical releases, fine, mixed and core each handed 0.21 g of 0.30 g to the grid in 228 deposit slices with at most four in a tick and nine simultaneous moving boxes. All three passed 0.1 mg downstream at 5.85 s. Their cycle two means were 203.8, 215.7 and 164.1 µs. These release intervals do not establish scalability under continuous emission.
+
+Maximum cumulative ledger discrepancy over all cases was below 5.5 × 10⁻⁹ J and 4.2 × 10⁻¹⁵ g. Maximum pressure imbalance was below 2.74 × 10⁻¹¹ m³/s. Differences in retained heat reflect different exports. The tests do not establish which trajectory best matches real heat loss.
+
+**Decision.** Keep fine by default. Preserve mixed and core for controlled comparisons. Reject uniform coarsening for isolated buoyant sources. Neither mixed candidate held the second wind cycle under 200 µs. The source set is prescribed and no playable solver changed.
+
 ## Analytical smoke transport
 
 2026-12-25 · R10i following c929b5d. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10i-drift.csv) · [Protocol](../README.md#analytical-smoke-transport) · [Implementation](../../src/README.md#analytical-smoke-transport) · [Checks](../../tests/README.md#analytical-smoke-transport). Medians over three serial runs. All 15 rows repeated outside timing. The R10h control separately reproduced 66 rows outside timing.

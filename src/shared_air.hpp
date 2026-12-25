@@ -9,6 +9,7 @@ class SharedAir {
   public:
     using Contents=FlowParcelGrid::Contents;
     using Deposit=FlowParcelGrid::Deposit;
+    using Resolution=ThermalFlow::Resolution;
     struct Policy {
         double pitch=1; // exterior inventory edge, 0.5, 1 or 2 m
         double halo=1;  // pressure padding in metres, aligned to pitch
@@ -22,13 +23,14 @@ class SharedAir {
         bool persistent=false; // direct addressing for adaptive or fixed half-metre inventory
         bool timings=false; // optional diagnostic clocks
         bool compact=false; // persistent local slots instead of packed offsets
+        Resolution movement=Resolution::fine; // pressure partition only
     };
     struct Work {
         enum Phase { support, summary, decision, remap, projection, transfer, publication, phases };
         std::array<double,phases> us{};
         size_t summaries{},decisions{},reused{},direct{},ordered{},created{},retired{},rebinds{},layouts{};
         size_t localChanges{},single{},partial{},dense{},slotCapacity{};
-        size_t regions{},cells{},operators{},solves{},hits{},rows{},transfers{};
+        size_t regions{},cells{},unknowns{},operators{},solves{},hits{},rows{},transfers{};
         size_t splits{},merges{},held{};
         double imbalance{};
         Contents exported{},toFine{},toCoarse{};

@@ -22,8 +22,10 @@ Box cell(const std::array<int,3> &k) {
     Vec lo{k[0]*.5,k[1]*.5,k[2]*.5};
     return {lo,lo+Vec{.5,.5,.5}};
 }
-SharedAir::Policy receiver() {
+SharedAir::Policy receiver(SharedAir::Resolution movement,bool timings) {
     SharedAir::Policy p;
+    p.movement=movement;
+    p.timings=timings;
     p.pitch=.5;
     p.persistent=true;
     p.limited=true;
@@ -49,7 +51,8 @@ void raster(Box b,double grams,std::vector<SharedAir::Deposit> &out) {
     require(out[largest].amount.smoke>=0);
 }
 }
-DriftAir::DriftAir(int width,int height,Box world):grid(width,height,world,{},receiver()) {}
+DriftAir::DriftAir(int width,int height,Box world,SharedAir::Resolution movement,bool timings):
+    grid(width,height,world,{},receiver(movement,timings)) {}
 
 Box DriftAir::Parcel::bounds() const {
     Vec shift{offset,0,0};

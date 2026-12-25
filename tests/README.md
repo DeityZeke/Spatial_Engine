@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Independent movement resolution
+
+Run `movement_tests` or CTest `movement`. [Source](movement.cpp) checks exact pressure counts in an 8 × 4 × 4 m support, the signed 16 m² through-flow integral under reversal, and divergence below 10⁻¹⁰ m³/s on every transfer tile, including clipped supports with negative heat. The pressure solver's residual alone cannot check this reconstruction.
+
+One half-metre hole must pass the inventory predicted by its measured volume rate. Replace it with a closed panel, check all tile rates, retain the previous observation and independently run a sealed tracer and heat control. A cap at x = 26 m must stop flow measured at x = 6 m in a connected duct. Hot repartition must reject an invalid deposit atomically, rebuild without stale responses, agree with fresh projection and later reuse fits. Repeated moving releases must close the world ledger. These are bounded [headless checks](../src/README.md#independent-movement-resolution). [Dynamic benchmarks](../benchmarks/README.md#independent-movement-resolution) measure the separate risk of physically poor answers despite exact balance.
+
 ## Analytical smoke transport
 
 Run `ctest --test-dir build -R "drift_air|shared_air" --output-on-failure`. The [analytical suite](drift_air.cpp) checks all 20,480 translated positions against an independent rational displacement oracle. Verify X width, density, half-box mass, one moving support and zero numerical work. Exercise overlapping contributions, arbitrary fractional queries, different speeds, both export directions, reversal without recovering lost mass and invalid input.

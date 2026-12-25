@@ -143,6 +143,7 @@ See [third-party attribution](THIRD_PARTY.md) for implementation provenance and 
 | [Verification and Benchmarking](docs/Verification_and_Benchmarking.md) | Acceptance catalog (64 scenarios), IDs, fixtures, benchmarks, evidence protocol and delivery gates | Before writing or evaluating code |
 | [Implementation status](docs/Implementation_Status.md) | Evidence, maturity and remaining work for all 64 scenarios | Update with implementation changes |
 | [Architecture Decisions](docs/Architecture_Decisions.md) | Agreed direction, open choices, risks, ADR lifecycle and record template | Selecting or revisiting an implementation mechanism |
+| [SpatialLab comparison guide](docs/research/SpatialLab.md) | Read-only companion experiments, evidence and source locations | Before designing a related comparison |
 | [Research questions](docs/research/README.md) | Candidate techniques, counterexamples and external inspiration | Designing a comparison |
 | [Project memory](PROJECT_MEMORY/README.md) | Current handoff and optional reference notes | Resuming work |
 
