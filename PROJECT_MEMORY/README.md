@@ -2,6 +2,13 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-24 · Open fire scaling
+
+- Following 0cf8b17, Nathan requested a clear field with spread sources followed by overlapping heat. [fire_bench](../benchmarks/README.md#open-fire-scaling) uses one shared 72 × 72 × 6 m field. Raised local bounds to 144 burners and 72 m width with a 31,104 block limit. The 1 MiB save cap remains. [Tests](../tests/README.md#open-fire-scaling) cover restart at 144 on a smaller patch and rejection at 145.
+- [48 measurements](../benchmarks/results/README.md#open-fire-scaling) include three repeats, a control without fire, one burner, 10/20/50/100/144 at 6 m then 1 m, plus 100 at intermediate spacing. After 20 s the 100-fire array's 1.25 m gap air rose from 12.24 °C at 6 m to 19.26 °C at 3 m and 71.57 °C at 1 m. Local oxygen limited some close sources. No calibrated real-world prediction. The [interactive map](../benchmarks/results/2026-12-24-fires.html) is an offline snapshot. Draft in both games still has one burner.
+- At 144, the spread field reached 212,047 leaves and 18.02 ms per step on average, versus 46,084 and 4.95 ms clustered. Wide p99 reached 57.12 ms on a 50 ms interval. Regrids and full scans matter. Every lit field had zero sleeping cells at the end. Before broader deployment, investigate limiting work on weak disturbances with explicit error and conservation budgets and reducing whole-patch regrid cost. Keep the adaptive cabin comparison on the roadmap.
+- Verified repeat agreement on all non-timing CSV columns. Inspected the heat maps and probe, switched heights, spacing views and counts, and played open ignition and cooldown in both Vulkan clients. Windows 19, CPU 19 and standalone 12 tests passed.
+
 ## 2026-12-24 · R8b atmospheric propagation and cooldown
 
 - Following a7e0cc6, [Draft.cmd in both games](../games/clearing/README.md#draft) uses the [predictive air field](../src/README.md#adaptive-air-field). Retain the old reactive rule as a benchmark control. One layer of reachable neighbours is prepared using prior face speeds and perturbation magnitude. Cold ignition on coarse support can force a check between maintenance ticks. Layout changes regenerate only old and new face keys but still stage the stock and copy the packed array. Flow support changes and loads rebuild adjacency.

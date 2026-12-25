@@ -11,7 +11,7 @@
 
 ## 1. Purpose and status
 
-This register distinguishes the design constraints already stated in master v0.3 from implementation choices that require evidence. No implementation-level architecture decision is marked accepted merely because a candidate appears in the master or a companion document. No benchmark has been run. The decision IDs and priority/order below are proposed organizational choices to help begin development, not finalized selections.
+This register distinguishes the design constraints already stated in master v0.3 from implementation choices that require evidence. No implementation-level architecture decision is marked accepted merely because a candidate appears in the master or a companion document. Recorded [workload results](../benchmarks/results/README.md) inform the open decisions. The decision IDs and priority/order below are proposed organizational choices to help begin development, not finalized selections.
 
 The master remains authoritative for intended guarantees. If a future decision conflicts with a master requirement, either reject it or explicitly revise the master and affected companions through a documented decision. Do not silently redefine a requirement in an ADR. Reference the [verification catalog](Verification_and_Benchmarking.md) for acceptance IDs; store experimental outputs separately under `benchmarks/results/`.
 
@@ -68,7 +68,7 @@ Each entry still has **open work**. ADR-001, ADR-026 and ADR-027 have agreed sco
 | ADR-023 | World/environment boundaries and ecology | Finite/open atmosphere/ocean, gravity/planet model, sunlight/radiation, groundwater, soil, nutrients, seeds and ecological timescale. | S-11, S-14–S-16, S-25 | 8 |
 | ADR-024 | Persistence and generation migration | Established/unresolved/disposable detail, schema versions, unloaded obligations, generator update constraints. | F-10, F-12, F-31, F-34, S-24 | 1–9 |
 | ADR-025 | Maintenance and workload economics | Fragmentation measures, local rebuild, hysteresis, retirement and amortized maintenance budget. | F-32, F-34–F-37 | 1–10 |
-| ADR-026 | Performance budgets and target hardware | [Current workstation first](decisions/Initial_Project_Direction.md). Define workload, latency, memory, failure policy and later low-end targets. | F-09, F-14, F-30, F-36, F-37 and benchmark baselines | 0 onward |
+| ADR-026 | Performance budgets and target hardware | [Current workstation first](decisions/Initial_Project_Direction.md). Define workload, latency, memory, failure policy and later low-end targets. [Open fire scaling](../benchmarks/results/README.md#open-fire-scaling) measures the effect of spacing and regrid spikes. | F-09, F-14, F-30, F-36, F-37 and benchmark baselines | 0 onward |
 | ADR-027 | Multiplayer and application integration | [Eventual server authority](decisions/Initial_Project_Direction.md). Decide replication, prediction, replay, rollback and network ownership details. | F-08, F-10–F-12, S-01, S-24 | before production integration |
 | ADR-028 | Game identity, progression and fictional mechanics | Title, setting, visual style, camera, difficulty, construction approach, magic costs/shrink technology and player agency. | Reference game scenarios; S-22, S-26 where selected | 9 |
 

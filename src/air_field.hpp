@@ -23,6 +23,9 @@ struct FieldReading {
 struct AirField {
     enum class Resolution { adaptive, fine, coarse, reactive };
     static constexpr double dt=.05, ambient=12, capacity=1200, oxygen=AirLayer::ambientOxygen;
+    // Keep the finite-volume trial bounded when spreading sources over a wide floor.
+    static constexpr int maxWidth=72, maxHeight=24, maxBlocks=72*72*6;
+    static constexpr size_t maxFires=144;
     struct Flux { int a,b,axis; double area,distance,rate; }; // b=-1 for reservoir, area signed there
     struct Contact { int cell; bool positive; double area; };
     struct Leaf { Vec centre; double size; Gas gas; int tracer{}; };

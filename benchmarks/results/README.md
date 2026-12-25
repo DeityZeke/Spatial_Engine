@@ -1,5 +1,30 @@
 # Experimental results
 
+## Open fire scaling
+
+2026-12-24 · [Interactive slices](2026-12-24-fires.html) · [Raw measurements](2026-12-24-fires.csv) · [Run instructions](../README.md#open-fire-scaling) · [Source](../fires.cpp)
+
+One shared 72 × 72 × 6 m patch, sealed floor, ambient supply at the top and sides, 12 °C and 20.90% oxygen. No walls, roofs, wind or other objects. Each burner starts with 18 MJ at 21 kW nominal, in its own fine cell 0.25 m above the floor. The same centred rectangular layouts use 6 m spacing first and 1 m spacing second. All temperatures are **simulated air at 20 s**. Each gap sample is halfway between adjacent sources on a row or column, at 1.25 m above the floor. The source maximum is the hottest burner cell at 0.25 m.
+
+| Fires | Spacing m | Mean gap °C | Max source °C | Min source O₂ % | Leaves | Tracked MiB | Mean ms | p99 ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | 6 | 12.24 | 102.57 | 20.23 | 44,117 | 9.09 | 4.70 | 11.65 |
+| 20 | 6 | 12.24 | 102.87 | 20.23 | 56,773 | 11.66 | 5.64 | 15.35 |
+| 50 | 6 | 12.24 | 102.91 | 20.23 | 94,769 | 19.36 | 8.55 | 25.31 |
+| 100 | 6 | 12.24 | 102.92 | 20.23 | 157,937 | 32.14 | 13.64 | 42.98 |
+| 144 | 6 | 12.24 | 102.92 | 20.23 | 212,047 | 43.08 | 18.02 | 57.12 |
+| 10 | 1 | 54.32 | 122.58 | 20.09 | 34,107 | 7.05 | 3.96 | 8.89 |
+| 20 | 1 | 55.96 | 198.77 | 19.53 | 34,933 | 7.22 | 4.11 | 10.38 |
+| 50 | 1 | 58.52 | 271.78 | 18.97 | 38,279 | 7.89 | 4.26 | 9.87 |
+| 100 | 1 | 71.57 | 426.65 | 17.86 | 42,598 | 8.75 | 4.63 | 11.05 |
+| 144 | 1 | 87.29 | 553.50 | 16.92 | 46,084 | 9.45 | 4.95 | 11.63 |
+
+**Overlap.** In a supplemental 10 × 10 array, 6, 5, 4, 3, 2 and 1 m spacings gave 12.24, 12.76, 14.31, 19.26, 38.92 and 71.57 °C mean gap air. At 4 m none of 180 gaps reached 5 K above ambient. At 3 m all 180 did. This diagnostic threshold is specific to this height, time and array. The single-source control reached 101.98 °C at the burner. Wide arrays stayed near this value. In the 144-fire cluster mean source air reached 189.94 °C with a much hotter centre. Oxygen throttling reduced final aggregate power from 3,024 to 2,991.9 kW. Net smoke export rose from 2.53 units spread out to 31.78 clustered. The outer reservoir distance changes with array footprint. The open top bounds plume travel. This is a coarse transport model with no radiation between fires or calibrated fire dynamics.
+
+**Cost.** Median of three run means and median of three within-run 99th percentiles, including ignition and refinement. The empty patch averaged 0.61 ms and one fire 3.93 ms. At 144 fires, the wide array ended with 4.6 times as many flow cells as the cluster. Wide runs averaged 17.93–18.07 ms across 400 steps, rising to 26.86 ms for the median final 100-step interval. Of 1,200 steps, 34 exceeded the 50 ms simulation interval, versus zero clustered. At 100 wide, four did. Regridding remains expensive. At 144 wide, steps with a rebuild averaged about 39 ms. The exact sleep rule left zero cells sleeping at the end of every lit run. Even small residuals and the pressure solve can keep a large patch awake.
+
+**Scope.** Ryzen 7 7800X3D, Windows 10.0.19045, LLVM MinGW release, single-threaded CPU simulation following 0cf8b17. A full fine lattice here would have 248,832 cells. The tracked storage column uses retained capacities at 20 s, excluding temporary work, allocator overhead and rendering. Max absolute residuals across all 48 runs were below 0.000003 J, 0.000000004 reference m³ each of air and oxygen, and 0.0000000001 tracer units. This checks accounting. No steady state, visual frame rate or real-world temperatures are inferred.
+
 ## Atmospheric propagation and cooldown
 
 2026-12-24 · R8b, Windows release, local desktop. [CSV](2026-12-24-r8b.csv) from [air_field_tests --front](../../tests/README.md#atmospheric-propagation-and-cooldown). Each row times full 50 ms simulation steps, excluding balance checks and output. One run per configuration. Compare 20 simulated seconds with identical inputs. Arrival is cumulative net export reaching 0.001 tracer units. A value of −1 means it never crossed. Peak error is the largest absolute difference in cumulative export from the matching fine run at any tick.

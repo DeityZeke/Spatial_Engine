@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## Open fire scaling
+
+The [field test](air_field.cpp) checks the 72 × 72 × 6 m calm patch, clear record counts, extent and volume rejection, and full-power ignition at 144 distinct sites in a smaller checkpointable field. It compares the next step after restart with exhaustive transport. A 145th burner must fail both advancement and encoding without changing prior state. Run the [separate benchmark](../benchmarks/README.md#open-fire-scaling) to measure interaction between sources and the cost of different spacing.
+
 ## Atmospheric propagation and cooldown
 
 Run the two [atmosphere tests](#adaptive-atmosphere) and `build/air_field_tests.exe --front` for the [R8b measurements](../benchmarks/results/README.md#atmospheric-propagation-and-cooldown). The fine run, old reactive policy and new adaptive policy use the same burner, transport and time step. Compare cumulative net export at every tick for 20 s. Arrival means the first 0.001 tracer units across the entire outer boundary. In calm open air require arrival within 0.5 s of fine, a peak absolute discrepancy below 0.001 units, final relative discrepancy below 3% and improvement over reactive on both timing and peak error. These are regression limits for this fixture.

@@ -42,7 +42,8 @@ bool physical(Gas g) {
 }
 }
 AirField::AirField(int w,int h,Resolution mode):width(w),height(h),resolution(mode) {
-    check(w>=2 && h>=2 && w<=24 && h<=24 && mode>=Resolution::adaptive && mode<=Resolution::reactive);
+    check(w>=2 && h>=2 && w<=maxWidth && h<=maxHeight && w*w*h<=maxBlocks &&
+          mode>=Resolution::adaptive && mode<=Resolution::reactive);
     for(int y=0;y<h;++y) for(int z=0;z<w;++z) for(int x=0;x<w;++x) {
         int i=int(cells.size());
         blocks.push_back({i,1});
@@ -166,8 +167,9 @@ void AirField::condense() {
     // Empty 1 m blocks share one exact tracer record in each 4 m tile.
     // This is an index into passive state, never a transport connection.
     int stride=(width+3)/4;
-    std::array<int,6*6*6> empty; // patch extent is bounded to 24 m
-    empty.fill(-1);
+    constexpr int maxStride=(maxWidth+3)/4;
+    std::array<int,maxStride*maxStride*((maxHeight+3)/4)> empty;
+    std::fill_n(empty.begin(),stride*stride*((height+3)/4),-1);
     for(auto b:blocks) {
         double sum=0,lo=1e100,hi=0;
         for(int i=b.start;i<b.start+b.count;++i) {
@@ -275,7 +277,7 @@ void AirField::adapt(const std::vector<unsigned char> &wanted) {
     links.shrink_to_fit();
 }
 void AirField::step(bool exhaustive) {
-    check(std::abs(wind)<=1 && fires.size()<=64);
+    check(std::abs(wind)<=1 && fires.size()<=maxFires);
     for(auto &f:fires) {
         index(f.position);
         planBurn(f.model,oxygen,f.on,f.fuel,dt);
@@ -523,6 +525,7 @@ save::Bytes AirField::save() const {
     auto gas=[&](Gas g){for(double v:{g.air,g.joules,g.oxygen,g.smoke}) w.real(v);};
     w.put(width);w.put(height);w.put(unsigned(resolution));w.wide(ticks);w.real(wind);
     gas(exported); gas(generated);
+    check(fires.size()<=maxFires);
     w.put(unsigned(fires.size()));
     for(auto &f:fires) {
         w.vec(f.position);
@@ -566,7 +569,7 @@ AirField AirField::load(records::View data) {
     a.ticks=r.wide();a.wind=r.real();check(std::abs(a.wind)<=1);
     a.exported=gas(); a.generated=gas();
     unsigned count=r.get();
-    check(count<=64);
+    check(count<=maxFires);
     for(unsigned i=0;i<count;++i) {
         Burner f{r.vec(),{r.real(),r.real(),r.real(),r.real(),r.real()},r.real(),bool(r.get())};
         a.index(f.position);

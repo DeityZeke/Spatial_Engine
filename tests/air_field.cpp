@@ -202,6 +202,30 @@ int main(int argc,char**argv) {
         else bench();
         return 0;
     }
+    // The wide fire trial expands horizontal extent within a fixed volume budget.
+    reject([]{Field tooWide(Field::maxWidth+1,2);});
+    reject([]{Field tooTall(2,Field::maxHeight+1);});
+    reject([]{Field tooLarge(Field::maxWidth,7);});
+    Field wide(Field::maxWidth,6);
+    wide.step();
+    check(wide.work.sleeping==Field::maxBlocks && wide.smoke.size()==18*18*2);
+    Field many(12,2);
+    auto source=trial(0).fires.front();
+    for(int z=0;z<12;++z) for(int x=0;x<12;++x) {
+        source.position={x+.25,.25,z+.25};
+        many.fires.push_back(source);
+    }
+    many.step();
+    check(many.generated.joules==144*21000*Field::dt);
+    auto resume=Field::load(many.save());
+    many.step(); resume.step(true);
+    check(many.save()==resume.save());
+    auto state=many.save();
+    many.fires.push_back(source);
+    reject([&]{many.step();});
+    reject([&]{many.save();});
+    many.fires.pop_back();
+    check(many.save()==state);
     scheduler();
     front(false);
     double heat[8]{},tracer[8]{},up[8]{};
