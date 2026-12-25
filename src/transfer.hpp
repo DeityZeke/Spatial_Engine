@@ -69,6 +69,13 @@ class MaterialAssembly {
     // With pieces present, the root stays fixed.
     void place(DomainId, Rigid);
     void advance(DomainId id, Heating h);
+    void layers(int axis, double depth) {
+        if(!detached.empty()) throw std::invalid_argument("Layering requires intact stock");
+        root.body.layers(axis,depth);
+    }
+    std::vector<double> exchange(DomainId id,const ThermalStencil &s,std::span<const Film> films,double seconds) {
+        return select(id).exchange(s,films,seconds);
+    }
     void refine(DomainId id, Box local, double spacing);
     double compact(DomainId id, double tolerance = 0) { return select(id).compact(tolerance); }
 };

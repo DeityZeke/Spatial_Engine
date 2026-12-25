@@ -6,7 +6,7 @@ namespace {
 using records::valid;
 constexpr unsigned legacy = 0x02544f48, timber = 0x03544f48, area = 0x04544f48, directOnly = 0x05544f48,
                    mutual = 0x06544f48, rangeVersion = 0x07544f48, wet = 0x08544f48, runoff = 0x09544f48,
-                   hydraulic = 0x0a544f48, modularWall = 0x0b544f48;
+                   hydraulic = 0x0a544f48, modularWall = 0x0b544f48, wallHeat = 0x0c544f48;
 } // namespace
 save::Bytes World::saveCabin(Vec origin) const {
     valid(stove.has_value());
@@ -20,6 +20,8 @@ save::Bytes World::saveCabin(Vec origin) const {
     if(panel) {
         valid(range());
         block(MaterialCheckpoint{*panel,0,{}}.encode());
+        w.real(panelToRoom);
+        w.real(panelToOutside);
     }
     for (bool on : {opened, burning, lit, damper, raining, windy, reversed, day, canopy})
         w.put(on);
@@ -78,7 +80,7 @@ save::Bytes World::saveCabin(Vec origin) const {
     a.plumes.writeStationary(w, origin);
     valid(w.data.size() <= save::maxBytes - 8);
     records::Writer file;
-    file.put(panel ? modularWall : range() ? hydraulic : rangeVersion);
+    file.put(panel ? wallHeat : range() ? hydraulic : rangeVersion);
     file.put(records::checksum(w.data));
     file.data.insert(file.data.end(), w.data.begin(), w.data.end());
     return std::move(file.data);
@@ -88,16 +90,23 @@ World World::loadCabin(records::View bytes, Vec eye, Style style, std::optional<
     records::Reader r{bytes};
     auto version = r.get();
     valid(bytes.size() <= save::maxBytes &&
-          (version == modularWall || version == hydraulic || version == runoff || version == wet || version == rangeVersion || version == mutual || version == directOnly ||
+          (version == wallHeat || version == modularWall || version == hydraulic || version == runoff || version == wet || version == rangeVersion || version == mutual || version == directOnly ||
            version == area || version == timber || version == legacy));
     auto hash = r.get();
     valid(hash == records::checksum(r.rest));
     World next;
     next.stove = Hearth::decode(r.take(r.get()));
     next.workshop = Workshop::decode(r.take(r.get()), eye);
-    if(version==modularWall) {
+    if(version>=modularWall) {
         valid(lot.has_value());
-        next.panel=Panel::restore(r.take(r.get()));
+        next.panel=Panel::restore(r.take(r.get()),version==modularWall);
+        if(version==wallHeat) {
+            next.panelToRoom=r.real();
+            next.panelToOutside=r.real();
+        }
+        double scale=1+std::abs(next.panelToRoom)+std::abs(next.panelToOutside);
+        valid(std::isfinite(scale) && std::abs(next.panel->budget().exported-next.panelToRoom-
+                                              next.panelToOutside)<1e-8*scale);
     }
     for (auto flag : {&next.opened, &next.burning, &next.lit, &next.damper, &next.raining, &next.windy,
                       &next.reversed, &next.day, &next.canopy}) {

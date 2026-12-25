@@ -122,12 +122,21 @@ struct Panel {
     static constexpr int width=219,height=338,start=22,end=start+width;
     static Rigid socket(bool rack);
     static SolidOwner make(unsigned plot);
-    static SolidOwner restore(std::span<const uint8_t>);
+    static SolidOwner restore(std::span<const uint8_t>,bool legacy);
+    static const ThermalStencil &skin();
     static bool stored(const SolidPart &);
     static Box bounds(const SolidPart &);
 };
+struct PanelReading {
+    // Near-surface material temperatures, by original inner/outer face.
+    double degrees[2]{}, area[2]{};
+    double low{}, high{}, outside{}; // watts from panel to each medium
+};
 struct World {
     SolidOwner panel;
+    double panelToRoom{},panelToOutside{}; // signed cumulative joules
+    PanelReading panelReading() const;
+    SolidOwner advancePanel(double dt,Environment &,double &roomJ,double &outsideJ) const;
     bool opened = false, burning = false, lit = true, damper = true, raining = false, windy = true,
          reversed = false, day = true;
     int windowSteps = 0;
@@ -139,6 +148,12 @@ struct World {
     bool canopy = false;
     Sash sash = Sash::sliding;
     static constexpr ThermalShell shell{180000, 250, 250};
+    ThermalShell residualShell() const {
+        // The original surrogate represents the four gross walls (6 m x 5 m
+        // plan, equal height). Its share stays retired even after removal.
+        double share=panel ? 1.-Panel::width/(128.*22.) : 1.;
+        return {shell.capacity*share,shell.film*share,shell.exterior*share};
+    }
     static constexpr double minVolume = 6;
     Atmosphere airState{.room = {{69, 12, 0}, {6, 12, 0}, 12}, .plumes = {}};
     static constexpr double glassCapacity = 16000, glassArea = 2.13, dryWeatherRH = .83;
@@ -183,6 +198,7 @@ struct World {
         return {speed, 0, speed};
     }
     Environment settings(const Openings &, double seconds = step, Burn *prepared = nullptr) const;
+    static constexpr double floorY=.075;
     static bool indoors(Vec);
     AirSample sample(Vec) const;
     double degreesAt(Vec eye) const;

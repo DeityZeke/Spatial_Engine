@@ -19,7 +19,16 @@ Open [Microvoxel Wall.cmd](../microvoxel/Wall.cmd) or [Traditional 3D Wall.cmd](
 
 ![The same wall panel sheltering the bucket on the front trestles](wall-shelter.png)
 
-This is a placement experiment. Each house has one movable panel with two supported positions. A move is instantaneous and checks destination clearance for the player. Its timber and masonry weigh about 664 kg. Carrying, lifting machinery, structural failure, swept collisions and arbitrary placement are future work. The panel retains stored energy. Room temperature responds to changing ventilation, while the existing shell model still handles wall heat exchange. See [verification](../../tests/README.md#removable-wall).
+This is a placement experiment. Each house has one movable panel with two supported positions. A move is instantaneous and checks destination clearance for the player. Its timber and masonry weigh about 664 kg. Carrying, lifting machinery, structural failure, swept collisions and arbitrary placement are future work. See [placement verification](../../tests/README.md#removable-wall).
+
+### Structural heat exchange
+
+1. Leave the panel in place and press **P** to start time. Hold **Shift** for 4× simulation speed while walking or in the overview. The clock advances in the same fixed steps. Walking speed stays the same.
+2. Watch **Inner** warm in the smoky room while **Outer** cools in the night air. The readings average the material closest to each broad face. **To panel** gives the current rate in watts. Positive means the indicated air is heating the panel. Negative means the panel is heating that air. A warming inner face can coincide with a net loss for the whole panel.
+3. Press **Space**, then **K**. Inner becomes **Top**, outer becomes **Under**. Room power drops to zero. Both sides now face the weather. Try **G** to calm the wind, then switch it back on. **N** changes the outdoor temperature between 6 and 12 °C.
+4. Press **Space** again and **J**. The panel returns at its actual temperatures. Observe how much power it draws from the room. Pause with **P** to compare placements at the same instant. The indicated watts are the rate if time were running.
+
+**F3** and **F4** record and export the selected house's panel temperatures, power, cumulative heat inputs and stored joules. The CSV keeps the original inner and outer face names in either pose. A panel house number of zero means no panel was sampled. [Test results](../../tests/README.md#structural-heat-exchange) include a controlled three-minute cycle.
 
 ## Night village
 

@@ -41,6 +41,38 @@ void reject(auto run) {
     }
     throw std::runtime_error("expected rejection");
 }
+void surfaceLayers() {
+    auto b=body({{0,0,0},{1,1,1}});
+    ThermalStencil unsplit(b);
+    reject([&]{b.layers(-1,.25);});
+    reject([&]{b.layers(1,0);});
+    b.layers(2,.25);
+    CHECK(!unsplit.matches(b) && !b.budget().stored && b.field().regions.size()==3);
+    reject([&]{b.exchange(unsplit,{},.1);});
+    ThermalStencil plan(b);
+    double area=0;
+    for(auto &face:plan.faces()) area+=face.patch.area();
+    CHECK(area==6);
+    auto snapshot=b.field();
+    // Three media including two touching the same layer. All read the same time level.
+    std::array films{Film{0,10,40},Film{0,5,0},Film{2,20,10}};
+    auto heat=b.exchange(plan,films,.25);
+    CHECK(heat==std::vector<double>({-50,25,50}) && b.budget().exported==25 &&
+          b.budget().stored==-25 && snapshot.regions[0].value.joules==0);
+    CHECK(sample(b,{.5,.5,.125})==20.1 && sample(b,{.5,.5,.875})==19.8);
+    auto reference=b;
+    // 30 W/mK * 1 m2 / 0.375 m between layer centres.
+    b.exchange(plan,{},.25);
+    CHECK(std::abs(b.field().regions[0].value.joules-23)<1e-10);
+    reference.advance({.25});
+    for(int i=0;i<3;++i)
+        CHECK(b.field().regions[i].value.joules==reference.field().regions[i].value.joules);
+    for(auto bad:{Film{3,1,0},Film{1,-1,10},Film{1,1,-300},Film{0,1e6,10}}) {
+        std::array invalid{films[0],bad};
+        reject([&]{b.exchange(plan,invalid,.25);});
+        CHECK(b.budget().exported==25 && b.field().regions[0].value.joules==reference.field().regions[0].value.joules);
+    }
+}
 void moistureExchange() {
     using M = Moisture;
     CHECK(std::abs(M::saturation(20) - .01728) < .00005);
@@ -437,6 +469,7 @@ void lifecycle(double side) {
 }
 } // namespace
 int main() {
+    surfaceLayers();
     moistureExchange();
     waterAndResistance();
     containment();

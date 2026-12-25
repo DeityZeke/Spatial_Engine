@@ -239,7 +239,9 @@ Rigid Panel::socket(bool rack) {
     return {Vec{-384,0,end}*(1./128),Z*-1,Y,X};
 }
 SolidOwner Panel::make(unsigned plot) {
-    return std::make_shared<const MaterialAssembly>(SolidGeometry::boxes,first+plot,socket(false),stockMaterials(),0);
+    auto owner=std::make_shared<MaterialAssembly>(SolidGeometry::boxes,first+plot,socket(false),stockMaterials(),0);
+    owner->layers(2,1./128);
+    return owner;
 }
 bool Panel::stored(const SolidPart &p) {
     auto &a=p.body.pose();
@@ -252,7 +254,11 @@ bool Panel::stored(const SolidPart &p) {
 Box Panel::bounds(const SolidPart &p) {
     return p.body.pose().bounds({Vec{0,0,-4}*(1./128),Vec{width,height,26}*(1./128)});
 }
-SolidOwner Panel::restore(std::span<const uint8_t> data) {
+const ThermalStencil &Panel::skin() {
+    static const ThermalStencil plan(make(0)->solid().body);
+    return plan;
+}
+SolidOwner Panel::restore(std::span<const uint8_t> data,bool legacy) {
     auto part=MaterialCheckpoint::decode(data);
     auto &m=part.material;
     auto &p=m.solid();
@@ -268,6 +274,8 @@ SolidOwner Panel::restore(std::span<const uint8_t> data) {
             throw std::invalid_argument("Invalid panel stock");
     }
     stored(p);
+    if(legacy) m.layers(2,1./128);
+    if(!skin().matches(p.body)) throw std::invalid_argument("Unexpected panel heat layout");
     return std::make_shared<const MaterialAssembly>(std::move(m));
 }
 

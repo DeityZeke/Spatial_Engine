@@ -11,10 +11,113 @@ template<class F> static void reject(F f) {
     try { f(); } catch(const std::invalid_argument &) { return; }
     throw std::runtime_error("Invalid edit accepted");
 }
+static double total(const World &w) {
+    auto &m=w.moisture;
+    double j=w.airState.room.energy(w.residualShell())+w.airState.lost+w.fuelJ()+w.stove->water().joules+
+        m.vapourJ+m.surfaceJ+m.netOutJ+w.vessels.accountedJ()+w.panel->solid().inventory().energy+w.panelToOutside;
+    for(int i=0;i<4;++i) j+=w.stove->piece(i).inventory().energy;
+    return j;
+}
+static void workload(Style style) {
+    // Identical starting weather, occupancy and fires. The ordinary village
+    // retains the legacy shell. Exclude scene construction and rendering.
+    for(bool walls:{false,true}) {
+        Village trial(style,20,Village::Start::mixed,1,false,walls);
+        for(int i=0;i<30;++i) trial.tick();
+        auto begin=std::chrono::steady_clock::now();
+        for(int i=0;i<600;++i) trial.tick();
+        double elapsed=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();
+        std::cout<<(walls?"20 panels ":"shell only ")<<elapsed/600<<" ms/tick"<<std::endl;
+    }
+}
+static void cycle(Style style) {
+    Village v(style,1,Village::Start::cooking,1,false,true);
+    auto &w=v.current;
+    w.apply(Action::door);
+    v.rebuild(0,false);
+    Walker eye{{-5.6,1.57,1},1.57079632679,0};
+    auto frame=build(style,w,Layout::village);
+    double initial=total(w);
+    auto cold=w.panelReading();
+    double area=219.*338/(128.*128);
+    check(cold.area[0]==area && cold.area[1]==area && cold.outside==0,"Exposed broad faces");
+    // Independent indoor area integral. Both layers at 13 C give the same
+    // 1 K difference, so the integrated conductance must equal watts in.
+    auto uniform=w;
+    uniform.airState.room.low.degrees=uniform.airState.room.high.degrees=13;
+    double expected=0;
+    auto &body=w.panel->solid().body;
+    for(auto &[i,f]:Panel::skin().faces()) {
+        if(f.axis!=2 || !f.positive) continue;
+        auto &r=body.field().regions[i];
+        double k=w.panel->definitions()[r.value.material].conductivity;
+        auto b=f.bounds;
+        double height=std::max(0.,b.hi.y-std::max(.075,b.lo.y));
+        expected+=height*(b.hi.x-b.lo.x)/(.2+(r.support.hi.z-r.support.lo.z)/(2*k));
+    }
+    check(uniform.panelReading().high==0,"Upper layer above panel");
+    uniform.airState.room.low.volume=40;
+    uniform.airState.room.high.volume=35;
+    auto films=uniform.panelReading();
+    check(films.low<0 && films.high<0 && std::abs(expected+films.low+films.high)<1e-10,
+          "Room-side floor clipping or layer split");
+    auto shell=w.residualShell();
+    auto mass=w.panel->solid().inventory().mass;
+    auto &a=w.airState;
+    auto start=a.room.mean();
+    auto advance=[&] {
+        for(int i=0;i<3600;++i) v.tick();
+        std::cout<<"  "<<a.room.mean()<<" room, "<<w.panelReading().degrees[0]<<" / "
+                 <<w.panelReading().degrees[1]<<" C, "<<w.panelToRoom<<" room J, "
+                 <<w.panelToOutside<<" outdoor J, "<<total(w)-initial<<" residual J"<<std::endl;
+        check(w.panel->solid().inventory().mass==mass && std::abs(total(w)-initial)<1e-4,"Coupled heat imbalance");
+    };
+    check(shell.capacity<w.shell.capacity && shell.exterior<w.shell.exterior && shell.film<w.shell.film,
+          "Missing shell deduction");
+    advance();
+    auto hot=w.panelReading();
+    check(a.room.mean()>start && hot.degrees[0]>cold.degrees[0] && hot.degrees[0]>hot.degrees[1]
+          && w.panelToRoom<0,"No cabin heating");
+    v.apply(Action::daylight);
+    double room=w.panelToRoom;
+    v.movePanel(0,true,eye,frame);
+    auto rack=w.panelReading();
+    check(rack.low==0 && rack.high==0 && rack.outside>0 && hot.degrees[0]==rack.degrees[0] &&
+          hot.degrees[1]==rack.degrees[1] && shell.capacity==w.residualShell().capacity,"Rack placement");
+    v.apply(Action::wind);
+    check(w.panelReading().outside<rack.outside,"Wind sensitivity");
+    v.apply(Action::wind);
+    advance();
+    auto cool=w.panelReading();
+    check(w.panelToRoom==room && cool.degrees[0]<hot.degrees[0] && cool.degrees[1]<hot.degrees[1],
+          "Detached surface cooling");
+    v.movePanel(0,false,eye,frame);
+    auto back=w.panelReading();
+    check(back.degrees[0]==cool.degrees[0] && back.degrees[1]==cool.degrees[1] &&
+          back.low<0 && back.high<0,"Cold panel should draw room heat");
+    // Identical reinstalled geometry. The second panel has extra stored
+    // heat and should transfer it back to the same initially cool room.
+    auto warm=v;
+    auto hotter=std::make_shared<MaterialAssembly>(*w.panel);
+    hotter->advance(Panel::first,{.01,2e9,{{0,0,-.1},{2,3,.3}}});
+    warm.current.panel=hotter;
+    auto reading=warm.current.panelReading();
+    check(reading.low+reading.high>0,"Expected reversed heat flow");
+    auto control=v;
+    control.tick();
+    warm.tick();
+    check(warm.current.airState.room.mean()>control.current.airState.room.mean() &&
+          std::abs(warm.current.panelToRoom-room-(reading.low+reading.high)*World::step)<1e-7,
+          "Missing heat return to air");
+    advance();
+    check(w.panelToRoom<room && w.panelReading().degrees[0]>cool.degrees[0],"Reinstalled heat exchange");
+}
 int main() {
     Carpentry kit;
     auto &module=kit.library.at("wall-219-338");
     for(auto style:{Style::grid,Style::mesh}) {
+        workload(style);
+        cycle(style);
         Village v(style,20,Village::Start::mixed,1,true,true);
         auto &w=v.current;
         Walker eye{{-5.6,1.57,1},1.57079632679,0};
@@ -128,11 +231,19 @@ int main() {
         auto shut=v;
         Frame reference=frame;
         shut.movePanel(shut.focus,false,eye,reference);
+        auto failed=v;
+        auto priorPanel=failed.current.panel;
+        failed.lots.back().air.count=999;
+        reject([&]{failed.tick();});
+        check(failed.current.panel==priorPanel && !failed.current.panelToOutside,"Rejected step leaked");
+        double initial=total(w);
         // Same smoke, fuel and weather, independent opening geometry.
         for(auto *a:{&v,&shut}) {
             check(a->current.airState.room.high.smoke==1.6,"Initial reservoir");
             for(int i=0;i<90;++i) a->tick();
         }
+        check(std::abs(total(w)-initial)<1e-4 && w.panelToOutside>0 && w.panelToRoom==0 &&
+              shut.current.panelToRoom<0,"Heat exchange or inventory balance");
         bool plume=false;
         for(auto &p:w.airState.plumes.clouds) plume|=p.source>=firstExtra && p.normal.x<0;
         std::cout<<(style==Style::grid?"grid":"mesh")<<"  "<<stock.mass<<" kg, "<<stock.energy<<" J, "
@@ -144,6 +255,19 @@ int main() {
         auto smokySave=v.encode(eye);
         auto smoky=Village::decode(smokySave,style,loaded,true);
         check(smoky.encode(loaded)==smokySave,"Plume save round trip");
+        check(w.panel->solid().inventory().energy<stock.energy && original->solid().inventory().energy==stock.energy,
+              "Panel cooling or snapshot isolation");
+        original=w.panel;
+        stock=original->solid().inventory();
+        verify(smoky.current,true);
+        auto resumed=v;
+        smoky.tick();
+        resumed.tick();
+        check(smoky.encode(loaded)==resumed.encode(eye),"Restart changed next step");
+        auto mismatch=v;
+        mismatch.current.panelToRoom+=5;
+        auto corrupted=mismatch.encode(eye);
+        reject([&]{Village::decode(corrupted,style,loaded,true);});
         v.movePanel(v.focus,false,eye,frame);
         verify(w,false);
         check(!path() && !light() && !frame.air.count && !frame.air.bucketCovered &&

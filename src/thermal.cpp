@@ -168,7 +168,65 @@ void ThermalBody::refine(Box focus, double spacing, ThermalWork *work) {
         publish(std::move(next), ledger, false, true, *changed);
     timer.mark(&ThermalWork::publishMs);
 }
+void ThermalBody::layers(int axis,double depth) {
+    require(axis>=0 && axis<3 && depth>0 && std::isfinite(depth));
+    Cells next;
+    auto set=[&](Vec &p,double x) { (axis==0?p.x:axis==1?p.y:p.z)=x; };
+    for(auto cell:*cells) {
+        auto &b=cell.support;
+        if(b.hi[axis]-b.lo[axis]>2*depth) {
+            for(double plane:{b.lo[axis]+depth,b.hi[axis]-depth}) {
+                require(plane>b.lo[axis] && plane<b.hi[axis]);
+                HeatRegion slice=cell;
+                set(slice.support.hi,plane);
+                double share=volume(slice.support)/volume(b);
+                slice.value.capacity*=share;
+                slice.value.joules*=share;
+                cell.value.capacity-=slice.value.capacity;
+                cell.value.joules-=slice.value.joules;
+                set(b.lo,plane);
+                next.push_back(slice);
+            }
+        }
+        next.push_back(cell);
+        require(next.size()<=limit);
+    }
+    if(next.size()!=cells->size()) publish(std::move(next),ledger,false,true,extent);
+}
+ThermalStencil::ThermalStencil(const ThermalBody &b) {
+    std::vector<Box> neighbours;
+    for(auto &r:*b.cells)
+        layout.push_back({r.support,b.materials->at(r.value.material).conductivity});
+    for(size_t i=0;i<layout.size();++i) {
+        auto &a=layout[i];
+        neighbours.clear();
+        for(size_t j=0;j<layout.size();++j) if(i!=j) {
+            auto &other=layout[j];
+            neighbours.push_back(other.box);
+            if(j<i) {
+                double g=faceConductance(a.box,other.box,a.conductivity,other.conductivity);
+                if(g>0) links.push_back({i,j,g});
+            }
+        }
+        auto skin=surfaceExposure(a.box,neighbours);
+        for(auto &p:skin.patches) exposed.push_back({i,p});
+    }
+}
+bool ThermalStencil::matches(const ThermalBody &b) const {
+    if(layout.size()!=b.cells->size()) return false;
+    for(size_t i=0;i<layout.size();++i) {
+        auto &r=(*b.cells)[i];
+        if(r.support!=layout[i].box || b.materials->at(r.value.material).conductivity!=layout[i].conductivity)
+            return false;
+    }
+    return true;
+}
 void ThermalBody::advance(Heating h, ThermalWork *work) {
+    step(h,work,nullptr,{});
+}
+std::vector<double> ThermalBody::step(Heating h,ThermalWork *work,const ThermalStencil *stencil,
+                                      std::span<const Film> films) {
+    require(!stencil || (stencil->matches(*this) && !h.spacing));
     require(h.seconds > 0 && h.watts >= 0 && h.exchange >= 0 && h.spacing >= 0 && h.bath >= -273.15 &&
             std::isfinite(h.seconds + h.watts + h.exchange + h.spacing + std::abs(h.bath)) &&
             (!h.watts || valid(h.source)));
@@ -199,7 +257,28 @@ void ThermalBody::advance(Heating h, ThermalWork *work) {
             flux[i].energy = input * (volume(intersection(next[i].support, h.source)) / occupied);
     }
     timer.mark(&ThermalWork::sourceMs);
-    for (size_t i = 0; i < next.size(); i++) {
+    std::vector<double> exported;
+    exported.reserve(films.size());
+    for(auto &f:films) {
+        require(f.region<next.size() && f.conductance>=0 && f.degrees>=-273.15 &&
+                std::isfinite(f.conductance+std::abs(f.degrees)));
+        double q=h.seconds*f.conductance*(degrees(next[f.region].value)-f.degrees);
+        require(std::isfinite(q));
+        exported.push_back(q);
+        flux[f.region].energy-=q;
+        flux[f.region].conductance+=f.conductance;
+        balance.exported+=q;
+    }
+    auto conduct=[&](size_t i,size_t j,double g) {
+        double q=h.seconds*g*(degrees(next[j].value)-degrees(next[i].value));
+        flux[i].energy+=q;
+        flux[j].energy-=q;
+        flux[i].conductance+=g;
+        flux[j].conductance+=g;
+    };
+    if(stencil) {
+        for(auto &link:stencil->links) conduct(link.i,link.j,link.conductance);
+    } else for (size_t i = 0; i < next.size(); i++) {
         auto &a = next[i];
         double t = degrees(a.value);
         double loss = h.seconds * h.exchange * a.value.capacity * (t - h.bath);
@@ -209,13 +288,7 @@ void ThermalBody::advance(Heating h, ThermalWork *work) {
             auto &b = next[j];
             double g = faceConductance(a.support, b.support, (*materials)[a.value.material].conductivity,
                                        (*materials)[b.value.material].conductivity);
-            if (g == 0)
-                continue;
-            double q = h.seconds * g * (degrees(b.value) - t);
-            flux[i].energy += q;
-            flux[j].energy -= q;
-            flux[i].conductance += g;
-            flux[j].conductance += g;
+            if (g != 0) conduct(i,j,g);
         }
     }
     bool physical = false;
@@ -237,6 +310,7 @@ void ThermalBody::advance(Heating h, ThermalWork *work) {
     else
         ledger = balance; // exact source/bath balance with a stationary field
     timer.mark(&ThermalWork::publishMs);
+    return exported;
 }
 double ThermalBody::compact(double tolerance, ThermalWork *work) {
     require(tolerance >= 0 && std::isfinite(tolerance));

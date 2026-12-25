@@ -53,7 +53,7 @@ void World::apply(Action a) {
     }
 }
 bool World::indoors(Vec p) {
-    return std::abs(p.x) < 2.83 && p.z > .17 && p.z < 4.83 && p.y > .075 && p.y < 4.14 - .5 * std::abs(p.x);
+    return std::abs(p.x) < 2.83 && p.z > .17 && p.z < 4.83 && p.y > floorY && p.y < 4.14 - .5 * std::abs(p.x);
 }
 bool World::refuel() {
     if (!stove || !rack)
@@ -91,7 +91,7 @@ Environment World::settings(const Openings &air, double seconds, Burn *prepared)
         throw std::invalid_argument("invalid gap count");
     Vec wind = windVelocity();
     Environment env{profile,
-                    shell,
+                    residualShell(),
                     minVolume,
                     outside(),
                     ambientOxygen,
@@ -225,6 +225,8 @@ void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *wor
         double fuelJ;
         Moisture moisture;
         WaterKit vessels;
+        SolidOwner panel{};
+        double roomJ{},outsideJ{};
     };
     std::vector<Prepared> pending;
     for (auto &[w, air, offset] : sites) {
@@ -257,7 +259,8 @@ void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *wor
                 env.lowExchangeWatts += watts * room.low.volume / room.volume();
                 env.highExchangeWatts += watts * room.high.volume / room.volume();
             }
-        }
+            if(w.panel) next.panel=w.advancePanel(dt,env,next.roomJ,next.outsideJ);
+        } else if(w.panel) throw std::logic_error("Panel needs a village shelter");
         regions.push_back({w.airState, std::move(env), offset});
         buckets.push_back(rain(w.water, w.capacity, .125, w.raining && !air.bucketCovered ? .001 : 0, dt));
     }
@@ -273,6 +276,11 @@ void tickShelters(std::span<const Shelter> sites, double dt, AtmosphereWork *wor
             world.moisture = next.moisture;
             world.vessels = next.vessels;
             world.contact = next.contact;
+            if(next.panel) {
+                world.panel=std::move(next.panel);
+                world.panelToRoom=next.roomJ;
+                world.panelToOutside=next.outsideJ;
+            }
             if (next.fuelJ < world.fuelJ()) {
                 world.starterJ = std::min(world.starterJ, next.fuelJ);
                 world.wood.burnTo(next.fuelJ - world.starterJ);

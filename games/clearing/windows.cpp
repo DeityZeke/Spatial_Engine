@@ -1208,7 +1208,7 @@ struct Game {
             instances(renderer, false);
         stagedUpload = false;
     }
-    void tick() {
+    void tick(bool physicsOnly=false) {
         if (inspection) {
             double speed=keys[VK_SHIFT] ? .28 : 1.8;
             player.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*World::step*1.35;
@@ -1242,10 +1242,10 @@ struct Game {
                 ridge->tick(profile.active ? &profile.pending.air : nullptr);
             return;
         }
-        if(overview) {
+        if(!physicsOnly && overview) {
             observer.yaw += (keys[VK_RIGHT] - keys[VK_LEFT]) * World::step * 1.6;
             observer.pitch = std::clamp(observer.pitch + (keys[VK_UP] - keys[VK_DOWN]) * World::step * 1.2, -1.48, 1.48);
-        } else if (!tending) {
+        } else if (!physicsOnly && !tending) {
             player.yaw += (keys[VK_RIGHT] - keys[VK_LEFT]) * World::step * 1.6;
             player.pitch =
                 std::clamp(player.pitch + (keys[VK_UP] - keys[VK_DOWN]) * World::step * 1.2, -1.48, 1.48);
@@ -2419,7 +2419,8 @@ struct Display {
             caption(x,367,status,RGB(255,216,145));
             if(w.panel) {
                 auto i=g.overview ? g.selectedLot : g.village.focus;
-                auto &part=g.village.house(i).panel->solid();
+                auto &house=g.village.house(i);
+                auto &part=house.panel->solid();
                 auto inv=part.inventory();
                 bool stored=Panel::stored(part);
                 auto &air=i==g.village.focus ? g.frame.air : g.village.lots[i].air;
@@ -2432,6 +2433,14 @@ struct Display {
                 std::snprintf(status,sizeof(status),"Space  %s     %s",
                               stored?"Reinstall panel":"Move to trestles",g.overview?"[ ]  Select house":"J  Wall     K  Bucket");
                 caption(x,g.profile.active?339:202,status,RGB(255,216,145));
+                auto heat=house.panelReading();
+                std::snprintf(status,sizeof(status),"%s %.3f C    %s %.3f C    %s",
+                              stored?"Top":"Inner",heat.degrees[0],stored?"Under":"Outer",heat.degrees[1],
+                              !g.paused && g.keys[VK_SHIFT]?"4x time":"Shift  4x time");
+                caption(x,g.profile.active?227:230,status,RGB(153,234,203));
+                std::snprintf(status,sizeof(status),"To panel    Room %+.1f W    Outside %+.1f W",
+                              0.-heat.low-heat.high,0.-heat.outside);
+                caption(x,g.profile.active?255:258,status,RGB(153,234,203));
             }
         }
         if (g.show && w.legacyOxygen)
@@ -3722,6 +3731,10 @@ int play(Style style, int argc, char **argv) {
                         g.tick();
                     sample.advances += 9;
                     sample.targetHz = 600;
+                } else if (g.world.panel && !g.tending && !g.paused && g.keys[VK_SHIFT]) {
+                    for(int i=1;i<4;++i) g.tick(true);
+                    sample.advances+=3;
+                    sample.targetHz=240;
                 }
                 credit -= World::step;
             }
@@ -3737,6 +3750,18 @@ int play(Style style, int argc, char **argv) {
                 sample.gpu = renderer.allocatedBytes();
                 if (!g.lab && !g.ridge && !g.inspection) {
                     sample.links = g.world.contact.links;
+                    if(g.world.panel) {
+                        sample.panelLot=(g.overview ? g.selectedLot : g.village.focus)+1;
+                        auto &house=g.village.house(sample.panelLot-1);
+                        auto heat=house.panelReading();
+                        sample.panelInner=heat.degrees[0];
+                        sample.panelOuter=heat.degrees[1];
+                        sample.panelRoomW=0.-heat.low-heat.high;
+                        sample.panelOutsideW=0.-heat.outside;
+                        sample.panelRoomJ=-house.panelToRoom;
+                        sample.panelOutsideJ=-house.panelToOutside;
+                        sample.panelEnergy=house.panel->solid().inventory().energy;
+                    }
                     sample.fuel = g.world.fuelJ();
                     auto &w = g.world;
                     auto flow = w.draft(g.frame.air);

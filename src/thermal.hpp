@@ -1,5 +1,6 @@
 #pragma once
 #include "property.hpp"
+#include "surfaces.hpp"
 
 namespace spatial {
 // Exact coincident planes, positive area overlap. Inputs must be disjoint.
@@ -47,7 +48,31 @@ struct HeatBudget {
         return std::isfinite(scale) && std::abs(residual()) <= 1e-9 * (1 + scale);
     }
 };
+class ThermalBody;
+// Contacts and exposed faces in material coordinates. Share only between
+// matching region layouts. Poses, temperatures and boundary media may change.
+class ThermalStencil {
+    friend class ThermalBody;
+    struct Cell { Box box; double conductivity; };
+    struct Link { size_t i,j; double conductance; };
+    std::vector<Cell> layout;
+    std::vector<Link> links;
+  public:
+    struct Face { size_t region; SurfacePatch patch; };
+  private:
+    std::vector<Face> exposed;
+  public:
+    explicit ThermalStencil(const ThermalBody &);
+    bool matches(const ThermalBody &) const;
+    std::span<const Face> faces() const { return exposed; }
+};
+struct Film {
+    size_t region;
+    double conductance, degrees; // W/K and receiving medium temperature
+};
 class ThermalBody {
+    friend class ThermalStencil;
+    std::vector<double> step(Heating, ThermalWork *, const ThermalStencil *, std::span<const Film>);
     friend struct MaterialCheckpoint;
     friend struct SolidPart;
     friend class MaterialAssembly;
@@ -79,6 +104,11 @@ class ThermalBody {
     void place(std::shared_ptr<const Domains>);
     void refine(Box local, double spacing, ThermalWork *work = nullptr);
     void advance(Heating, ThermalWork *work = nullptr);
+    void layers(int axis, double depth);
+    // Signed joules exported to each film, in input order.
+    std::vector<double> exchange(const ThermalStencil &s, std::span<const Film> films, double seconds) {
+        return step({seconds},nullptr,&s,films);
+    }
     // Recover one record per sufficiently uniform material. Return the
     // greatest original temperature spread discarded by this call.
     double compact(double maxSpread = 0, ThermalWork *work = nullptr);

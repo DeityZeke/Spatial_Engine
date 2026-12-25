@@ -1,5 +1,25 @@
 # Acceptance tests
 
+## Structural heat exchange
+
+Run `ctest --test-dir build -R "^(thermal|wall_trial)$" --output-on-failure`. Launch the [wall exercise](../games/clearing/README.md#structural-heat-exchange) to inspect the readings. [Boundary assumptions](../docs/Environmental_and_Resource_Systems.md#structural-heat-exchange) define the scope.
+
+- [Thermal test](thermal.cpp) splits a 1 m cube into 0.25, 0.50 and 0.25 m layers. Check 6 m² exposed, three signed film transfers of −50, +25 and +50 J and the subsequent conductive step against 80 W/K contacts and the original uncached solver. Reject stale support, invalid films and unstable steps without publishing.
+- [Village test](wall_trial.cpp) uses one closed cooking cabin in daylight, then switches to night at removal. Run each stage for 3,600 steps at 60 Hz. Check both broad areas against 219 × 338 cells at 1/128 m, mask the indoor floor strip, retire the shell share throughout, and compare both placements without advancing time. Check the wind response and zero room transfer on the trestles. An extra synthetic heat pulse in a copy reverses the flow on return. Compare room temperature with an otherwise identical unheated control.
+- With 20 lots, reject a late invalid opening count before the first panel changes. Verify the previous snapshot, signed totals, exact region state and byte-identical next step after a smoky save and reload. Reject a mismatched heat account even with valid file checksums. A fresh wall village checkpoint was 353,252 bytes. Both clients also loaded original HOT v11 saves during manual play.
+
+Both providers produced the following rounded readings on the development desktop. The original inner face points up on the trestles.
+
+| End of stage | Original inner °C | Original outer °C | Cumulative room to panel kJ | Cumulative panel to outside kJ |
+| --- | ---: | ---: | ---: | ---: |
+| 60 s installed by day | 12.064 | 12.000 | 2.90 | 0.00 |
+| 60 s outdoors at night | 11.626 | 11.584 | 2.90 | 41.05 |
+| 60 s reinstalled at night | 11.944 | 11.239 | 15.65 | 60.13 |
+
+Mass stayed at 664.07 kg. The combined energy residual at the three checkpoints was below 0.000001 J in both clients against a 0.0001 J tolerance. This checks accounting. The film coefficients and gradient approximation have no experimental calibration.
+
+A local headless timing with 20 mixed lots, 30 warmup ticks and 600 measured ticks took 0.229 ms/tick with the original shell and 0.345 ms/tick with panels on grid. Mesh took 0.226 and 0.354 ms/tick. These are single-run averages for simulation, excluding startup, edits and drawing. All panels still update every tick. The shared stencil avoids repeated contact discovery but each lot stages an owner and visits the exposed regions.
+
 ## Removable wall
 
 Run `ctest --test-dir build -R wall_trial --output-on-failure` and `cmake --build build --target wall_check`. [Play it](../games/clearing/README.md#removable-wall) in both clients.
