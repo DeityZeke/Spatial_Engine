@@ -1,5 +1,41 @@
 # Experimental results
 
+## Boundary heat and recovery
+
+2026-12-25 · R8m following 3c941d2. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Protocol](../README.md#boundary-heat-and-recovery) · [Implementation](../../src/README.md#boundary-heat-and-recovery) · [Checks](../../tests/README.md#boundary-heat-and-recovery). Each timing comes from a single run, with other development activity on the host. Use as an indication of cost.
+
+**[Stored-world replay](2026-12-25-r8m-history.csv).** The R8l discrepancy comes mainly from mixing across the top. Signed heat over five minutes after shutdown, in joules, from the same 2.730 MJ starting inventory.
+
+| Method | Top advection | Pressure part | Top mixing | Sides total | Heat remaining |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Coupled | 463,775 | 202,204 | 1,685,008 | 0.54 | 581,624 |
+| Plume | 463,778 | 202,199 | 1,684,104 | 0.59 | 582,525 |
+| Thermal | 467,985 | 204,910 | 1,647,484 | 0.54 | 614,939 |
+| Series | 472,905 | 203,937 | 1,389,853 | 0.33 | 867,650 |
+
+Thermal exported 37.52 kJ less by mixing at the top and 4.21 kJ more by advection there. Pressure accounts for 2.71 kJ of the latter. The energy balance residual stayed below 0.000003 J. Series retained an additional 286.0 kJ relative to coupled, 10.5% of the starting excess. This branch changes the mixing rule after the previous hour of activity. It cannot determine which trajectory better represents a broad cooling plume.
+
+**Repeated burning.** Mean cost in ms per step over all ten minutes. Peak differences from the fixed grid across all sampled times and points. Transmission refers to a uniform one-metre path. All rows use the same single fire within each case.
+
+| Case | Method | Mean ms | Peak K | Peak transmission difference, percentage points | Heat left after cycle 5, kJ | Soot left, mg |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| [Side](2026-12-25-r8m-side.csv) | Fixed | 0.281 | — | — | 103.1 | 31.51 |
+| Side | Plain | 0.056 | 0.533 | 0.204 | 41.6 | 16.21 |
+| Side | Plume | 0.191 | 0.029 | 0.197 | 95.1 | 13.75 |
+| Side | Series | 0.064 | 0.186 | 0.072 | 99.6 | 30.77 |
+| [Centre](2026-12-25-r8m-centre.csv) | Fixed | 0.618 | — | — | 306.2 | 52.18 |
+| Centre | Plain | 0.163 | 0.332 | 0.094 | 230.0 | 48.51 |
+| Centre | Plume | 0.347 | 0.136 | 0.074 | 264.0 | 42.73 |
+| Centre | Series | 0.177 | 0.264 | 0.074 | 308.2 | 54.48 |
+
+For the fifth central shutdown, half the heat left in 48.4 s with series versus 47.9 s fixed. Half the soot left in 40.95 s versus 39.05 s. Neither side case reached either half inventory in 60 s under series or fixed. Central series ended cycles 3–5 at 1,732 air and 1,494 tracer cells. The heat difference stayed around 2 kJ at those endpoints. Five cycles establish only a short horizon.
+
+Adding boundary refinement to plume cost 0.440 ms in the central case and left 42.03 mg soot. Using series with the extra plume guard reduced peak temperature difference to 0.021 K at 0.381 ms. Series alone came under 0.2 ms on average for these two cases. Its central per-minute p99 reached 0.500 ms. This is no guarantee for a whole world.
+
+**[Longer recovery](2026-12-25-r8m-recovery.csv).** Five minutes after one central burn, fixed retained 47.08 kJ and 11.82 mg. Series retained 46.68 kJ and 12.26 mg. Plain retained 10.58 kJ and 5.05 mg. Use series for further small-patch trials. Keep it opt-in given the larger replay difference.
+
+**[Geometry and combustion](2026-12-25-r8m-room.csv).** A different experiment uses the existing panel-capable solver and a mass-based burner. After six sealed minutes, fire power was 51.3%. Removing the low panel and shaft cap let oxygen recover and the fire reach full power by the next 30 s sample. At one minute the opened case had 0.415 m³/s upward shaft flow and 95.8% light transmission at the eye sample. The unchanged control fell to 45.2% power and 46.2% transmission with no soot export. The physical charge and series rule have not been combined with playable construction.
+
 ## Fuel mass and thermal refinement
 
 2026-12-25 · R8l following b90ca42. Ryzen 7 7800X3D, Windows Release, LLVM MinGW. [Protocol](../README.md#fuel-mass-and-thermal-refinement) · [Model](../../src/README.md#fuel-mass-and-thermal-refinement) · [Checks](../../tests/README.md#fuel-mass-and-thermal-refinement). These are local numerical comparisons. The [external measurements](../../docs/Environmental_and_Resource_Systems.md#adaptive-atmosphere) inform inputs only. Single runs overlapped other checks, so timings are indicative.

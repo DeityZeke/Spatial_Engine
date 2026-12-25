@@ -393,7 +393,7 @@ void AirField::adapt(const std::vector<unsigned char> &wanted,const AirField &so
         if(!source.rows.empty()) buildRows();
     }
 }
-void AirField::step(bool exhaustive,Timings *cost) {
+void AirField::step(bool exhaustive,Timings *cost,BoundaryHeat *heatOut) {
     auto timer=cost?Clock::now():Clock::time_point{};
     check(std::abs(wind)<=1 && fires.size()<=maxFires);
     for(auto &f:fires) {
@@ -407,12 +407,12 @@ void AirField::step(bool exhaustive,Timings *cost) {
             auto trial=stage();
             trial.activate(keys,*this,false);
             if(cost) cost->residency+=elapsed(timer);
-            trial.advance(exhaustive,cost);
+            trial.advance(exhaustive,cost,heatOut);
             *this=std::move(trial);
             return;
         }
     }
-    advance(exhaustive,cost);
+    advance(exhaustive,cost,heatOut);
 }
 AirField AirField::stage() const {
     AirField trial(width,height,Resolution::sparse);
@@ -436,7 +436,7 @@ AirField AirField::stage() const {
     trial.maintenance=maintenance;
     return trial;
 }
-void AirField::advance(bool exhaustive,Timings *cost) {
+void AirField::advance(bool exhaustive,Timings *cost,BoundaryHeat *heatOut) {
     auto timer=cost?Clock::now():Clock::time_point{};
     // A new or moved source can start between maintenance ticks.
     bool coldStart=(resolution==Resolution::adaptive || sparse()) && std::any_of(fires.begin(),fires.end(),[&](auto &f){
@@ -455,16 +455,18 @@ void AirField::advance(bool exhaustive,Timings *cost) {
             if(!multiscale() || !incremental || !sheets.empty()) trial.adjacency=adjacency;
             trial.adapt(wanted,*this);
             if(cost) cost->refine+=elapsed(timer);
-            trial.transport(exhaustive,stats,cost);
+            trial.transport(exhaustive,stats,cost,heatOut);
             *this=std::move(trial);
             return;
         }
     }
     if(cost) cost->refine+=elapsed(timer);
-    transport(exhaustive,stats,cost);
+    transport(exhaustive,stats,cost,heatOut);
 }
-void AirField::transport(bool exhaustive,Work stats,Timings *cost) {
-    solve(exhaustive,stats,cost);
+void AirField::transport(bool exhaustive,Work stats,Timings *cost,BoundaryHeat *heatOut) {
+    BoundaryHeat totals;
+    solve(exhaustive,stats,cost,heatOut?&totals:nullptr);
+    if(heatOut) *heatOut=totals;
     stats.largeTracers=std::count_if(smoke.begin(),smoke.end(),[](auto r){return r.volume>1;});
     work=stats;
 }
@@ -525,7 +527,7 @@ void AirField::buildRows(const AirField *previous,std::span<const int> remap,
     maintenance.builtRows+=rows.size()-kept;
     maintenance.keptRows+=kept;
 }
-void AirField::solve(bool exhaustive,Work &stats,Timings *cost) {
+void AirField::solve(bool exhaustive,Work &stats,Timings *cost,BoundaryHeat *heatOut) {
     auto timer=cost?Clock::now():Clock::time_point{};
     struct State {
         Gas old{};
@@ -674,8 +676,11 @@ void AirField::solve(bool exhaustive,Work &stats,Timings *cost) {
         int b=e.b<0?sky:e.b;
         int donor=rates[i]>0?e.a:b;
         auto gas=s[donor].old;
-        if(donor!=sky && outgoing[donor]*dt>.55*gas.air)
-            rates[i]*=.55*gas.air/(outgoing[donor]*dt);
+        double limit=1;
+        if(donor!=sky && outgoing[donor]*dt>.55*gas.air) {
+            limit=.55*gas.air/(outgoing[donor]*dt);
+            rates[i]*=limit;
+        }
         Gas exchange=gas*(rates[i]*dt/gas.air);
         if(sparse() && e.axis==0 && wind!=0)
             exchange=exchange+s[sky].old*(-wind*e.area*dt);
@@ -685,6 +690,11 @@ void AirField::solve(bool exhaustive,Work &stats,Timings *cost) {
         double mix=std::min(.04*std::abs(e.area)*dt/e.distance,
                             .018*std::min(aGas.air,bGas.air)*std::abs(e.area));
         auto gradient=aGas*(1/aGas.air)+bGas*(-1/bGas.air);
+        if(heatOut && b==sky) {
+            auto &faceHeat=e.axis==1 && e.area>0?heatOut->top:heatOut->other;
+            double pressure=diffusivity*std::abs(e.area)/e.distance*(density[e.a]-density[b]);
+            faceHeat.add(exchange.joules,gas.joules*(pressure*limit*dt/gas.air),gradient.joules*mix*1.5);
+        }
         exchange=exchange+gradient*mix;
         exchange.joules+=gradient.joules*mix*.5;
         next[e.a]=next[e.a]+exchange*(-1);

@@ -4,6 +4,8 @@
 namespace clearing {
 struct DraftSite {
     AirField air;
+    std::optional<BoundaryHeat> lastHeat;
+    void step();
     static constexpr int stock=36;
     int axis=0, cursor[3]{2,0,3}, held=-1;
     bool editing=false;

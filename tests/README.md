@@ -1,5 +1,12 @@
 # Acceptance tests
 
+## Boundary heat and recovery
+
+- [Independent smoke](independent_smoke.cpp) solves the single-cell pressure recurrence analytically. Check roof drive, pressure, lateral transfer and mixing on hot and cold gas. Verify one-metre interior and exterior tracer transfers with no carrier disturbance. Check insulation, open-face refinement, empty fields, invalid policy rollback, diagnostics parity and restart through regridding.
+- [Air field](air_field.cpp) seals a timber enclosure with a capped shaft and a low panel. Use a finite reference charge for six minutes. Remove both panels and continue for one minute against the unchanged branch from the same save. Check oxygen recovery, combustion, upward draft, smoke containment and clearance, per-step conservation and measured exports. Run `build/air_field_tests.exe --fuel-room` for [readings](../benchmarks/results/2026-12-25-r8m-room.csv).
+- [Draft](draft_site.cpp) compares observed steps against exhaustive unobserved solves. Verify export increments, identical state and a cleared reading on load. Played both [clients](../games/clearing/README.md#draft) through open, sealed, shaft, cap, paused load, cooldown, relighting, reversed crossflow, smoke display and fire relocation.
+- [Longer runs](../benchmarks/README.md#boundary-heat-and-recovery) enforce inventory checks independently of local temperature, optical and recovery measurements. The historical plume isolation and relocation checks retain the R8k limits.
+
 ## Fuel mass and thermal refinement
 
 [Independent smoke tests](independent_smoke.cpp) cover the 75 g reference charge, added water, reduced oxygen, oxygen supply limits, depletion partway through a tick and restart with the caller retaining the fuel conversion. Check separate receipts against analytical totals. Verify nonnegative inputs, valid shares, positive usable heat, optical path length and rejection of invalid refinement controls without publication. Compare carrier masses and every signed flux with and without soot. A clean source needs no smoke grid.

@@ -19,6 +19,10 @@ Run [Microvoxel Draft.cmd](../microvoxel/Draft.cmd) or [Traditional 3D Draft.cmd
 
 The section is a fixed vertical cut at z = 3.25 m. **Tab** cycles air temperature, smoke concentration in tracer units per m³ and oxygen depletion. The colour scales saturate at their displayed endpoints. An off-section fire may be invisible in the cut. **At fire** samples local air in the source cell. This is neither a flame temperature nor the average temperature of the enclosure.
 
+**Field heat** appears in the Heat view with profiling off. Stored kJ includes excess energy in air and panels, including removed panels. Net out measures the last completed step across the outer faces of the 6 m test field. Positive kW leaves the field. Top and Sides split that total by location. Flow and Mixing split the same total by mechanism. After loading, resume time for a fresh sample.
+
+Try **6** with still air and watch the heat leave through the top. Press **7** and give the old plume time to clear. Then use **5** and **G** for a crosswind and check how much heat now leaves through the sides. A sealed room can still lose heat through its walls and the air already outside it.
+
 The first O2 reading is the fraction of the air that is oxygen. The second divides that fraction by outdoor air's 20.90%. A reading of 20.87% means about 99.86% of the outdoor level. The cabin also uses 20.90% outdoors. It displays the first convention. Neither scene applies an altitude correction.
 
 Drag or use the arrow keys to orbit, **W/S** to zoom and **Home** to reset the camera. **F** toggles ignition, **P** pauses time, **H** hides the overlay and **F3/F4** display and export profiling. **F5/F9** save and load this experiment separately for each client. The editor can still change the layout while paused. Panel edits clear the flow on newly opened faces until the next solve. Unaffected arrows keep the last calculated rates.

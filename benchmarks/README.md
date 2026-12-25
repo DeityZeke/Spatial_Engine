@@ -2,6 +2,31 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Boundary heat and recovery
+
+Use Release. The history runs need the original [moving pair](#atmospheric-history-and-local-graphs) minute-60 checkpoint. Each invocation writes CSV with its own header. See [results](results/README.md#boundary-heat-and-recovery) and [workload](boundary.cpp).
+
+```powershell
+cmake --build build --target boundary_bench air_field_tests
+build/boundary_bench.exe side
+build/boundary_bench.exe centre
+build/boundary_bench.exe recovery
+foreach ($mode in 'coupled','plume','thermal','series') {
+    build/boundary_bench.exe history build/history/move60.cha $mode
+}
+build/air_field_tests.exe --fuel-room
+```
+
+**Cycles.** Run five repetitions of 60 s burning and 60 s cooling, 50 ms steps. Start with 1 kg of [reference fuel](../src/README.md#fuel-mass-and-thermal-refinement). Side places 1 kg/h at (2.25, 0.25, 4.25) in 8 × 6 × 8 m. Centre places 4.5 kg/h at (6.25, 0.25, 6.25) in 12 × 6 × 12 m. Recovery repeats the central setup with one burn and five minutes off. The air is initially still, with open sides, open top and sealed floor. Check fuel debits and full power when lit, and declining inventory and source temperature at the end of recovery relative to shutdown.
+
+Use exhaustive fixed 0.5 m AirField as the first run. Compare each independent variant at the source, 1 m across and 1.5 m up, and 5 m above the source. Record each minute's maximum absolute temperature, oxygen fraction and one-metre transmission differences and maximum whole-field energy and soot differences. Half ticks count steps from shutdown to first reaching half the shutdown inventory. Zero means burning or unreached. Times include full steps with boundary reporting and exclude probing and accounting. P99 is nearest rank within that minute. Report end-of-minute cells, smoke supports and tracked bytes counting common topology once.
+
+Plain uses local mapping with shared topology and ordinary front tests. Plume and thermal use R8k and R8l. Local and edge add the 0.025 K open-face guard to plain and plume respectively. Boundary and series apply the [mixing estimate](../src/README.md#boundary-heat-and-recovery) to external faces or all faces on plain. The plume-prefixed counterparts start from R8k. Recovery uses a subset.
+
+**History.** Turn both fires off in the same coupled state, separate when needed, run 6,000 ticks and report each minute. Preserve legacy tracer units. In all atmospheric runs, compare accumulated signed boundary heat to the change in exported heat every step, within 0.0001 J. Keep the R8l ledger tolerances. Pressure columns describe a signed part of the corresponding advection column. Maximum budget and boundary check errors accumulate from the start of each run.
+
+**Enclosure.** The [separate geometry test](../tests/README.md#boundary-heat-and-recovery) uses the existing adaptive AirField with timber. Report each 30 s, including fuel fraction at the final tick of that interval and transmission from a one-metre uniform sample. Balance maxima reset per branch.
+
 ## Fuel mass and thermal refinement
 
 Use Release. The last three [benchmark](combustion.cpp) runs require the original [coupled moving history](#atmospheric-history-and-local-graphs). Each command writes CSV to stdout. [Results](results/README.md#fuel-mass-and-thermal-refinement) retain all seven runs.

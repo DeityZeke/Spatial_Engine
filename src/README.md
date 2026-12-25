@@ -48,6 +48,21 @@ The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies f
 - Keep the regular pressure guard around coarse disturbances. Never merge a fresh ring of otherwise absent air. With 2 m cells present, advance every resident leaf. The one-metre sleeping distance no longer bounds physical reach. Heat, density and oxygen still advance together every 50 ms. Republish thermal pages only on a change to heat, its weight or representation. The solver still inspects resident state.
 - For a fully awake multiscale solve, cache ordered per-cell pressure contributions. Six equal coefficients use a fixed row. Other rows use an extra list. A panel edit invalidates the cache. Regridding may retain unaffected rows. Eight Jacobi sweeps alternate density buffers. `step(true)` retains the face loop as a control on the same discretization. The [measurements](../benchmarks/results/README.md#multiscale-air) include retained cache capacity. Peak scratch counts principal solve vectors, excluding temporary cache construction, topology staging and allocator overhead.
 
+### Boundary heat and recovery
+
+R8m adds an optional [BoundaryHeat](air_field.hpp) output to the step functions of AirField, CondensedAir, CondensedHeat and IndependentAir. On success it replaces the previous reading, including zero on an idle step. Checkpoints omit this observation. Divide by the tick duration for watts.
+
+```cpp
+spatial::BoundaryHeat q;
+air.step(spatial::IndependentAir::series(), nullptr, nullptr, &q);
+double watts = q.total() / spatial::AirField::dt;
+```
+
+- Top measures open positive Y faces. Other includes the remaining reservoir interfaces, including any implicit sparse frontier. Positive values export heat relative to ambient. Each total includes heat transported by the delivered airflow and heat exchanged by mixing, including extra conduction. Pressure is a **component** of advection. It uses the actual donor's specific heat content and the same limiting factor as the net transport. Subtract it to recover the drive contribution. Inflow from the prescribed ambient carries zero excess heat.
+- The [independent trial](condensed_air.cpp) can also request finer air cells at open faces with `boundaryGuard` in equivalent K, with the existing release hysteresis. It never allocates a shell around an empty field. Zero disables the option.
+- `IndependentAir::series()` uses local mapping, shared topology and ordinary front tests. Coarse mixing uses several half-metre transfers in series. In reference-density air the limiting volume per square metre per tick at 0.5 m is 0.018 × 0.5³ = 0.00225. Divide that by the number of half-metre steps between centres. At the reservoir add half a step because its half-distance fine transfer has the same cap as an interior step. Take the smaller of this estimate and the existing safe transfer. Leave fine faces unchanged. Apply the estimate to the gas and tracer on their respective meshes. `Mixing::boundary` applies it only at open faces.
+- These controls require the same external policy after reload. Original step defaults and formats are unchanged. [Tests](../tests/README.md#boundary-heat-and-recovery) and [measurements](../benchmarks/results/README.md#boundary-heat-and-recovery) cover repeated burns and policy sensitivity. Draft uses the diagnostics with its existing solver.
+
 ### Fuel mass and thermal refinement
 
 R8l adds [FuelCharge](fuel.hpp) to the optional environment library. The host chooses fuel properties and retains them across reload. A field using this adapter must use grams of soot for **all** smoke sources and initial conditions. The generic Burner and ISM1 data have no unit tag. Keep legacy fields separate.

@@ -45,6 +45,17 @@
               a.wind>0?"Wind  +X":a.wind<0?"Wind  -X":"Still air");
         label(16,72,342,gold,"At fire   %.1f C      O2  %.2f%%",probe.degrees,probe.oxygen*100);
         label(16,100,342,ivory,"O2   %.2f%% of outdoor level",probe.oxygen*100/a.oxygen);
+        if(g.channel==0 && !g.profile.active) {
+            label(16,142,342,mint,"FIELD HEAT    /    %.1f kJ stored",a.inventory().joules*.001);
+            if(site.lastHeat) {
+                auto &q=*site.lastHeat;
+                constexpr double kW=.001/AirField::dt;
+                label(16,170,342,gold,"Net out   %+.2f kW",q.total()*kW);
+                label(16,198,342,ivory,"Top  %+.2f      Sides  %+.2f kW",q.top.total()*kW,q.other.total()*kW);
+                label(16,226,342,ivory,"Flow  %+.2f      Mixing  %+.2f kW",
+                      (q.top.advected+q.other.advected)*kW,(q.top.mixed+q.other.mixed)*kW);
+            } else caption(16,170,"Awaiting first flow sample",ivory,342);
+        }
         if(!g.profile.active || !g.profile.right) {
             constexpr int x0=772,y0=52,side=19;
             label(766,16,240,mint,"SECTION   /   %s   z = 3.25",g.channel==0?"Heat":g.channel==1?"Smoke":"O2");

@@ -28,7 +28,7 @@ template<bool coupled> class AdaptiveTransport {
     // Disable reuse to reconstruct the graph on each partition change.
     // Optional phase timings in milliseconds, excluded from snapshots.
     struct Profile {double scratch{},adapt{},graph{},remap{},solve{},publish{};};
-    void step(bool reuse=true,Profile *profile=nullptr);
+    void step(bool reuse=true,Profile *profile=nullptr,BoundaryHeat *heatOut=nullptr);
     struct Build {size_t patches{},retained{},faces{},retainedFaces{};};
     Build maintenance() const {return lastBuild;}
     // Opaque allocation identities, comparable only while snapshots are held.
@@ -83,6 +83,7 @@ class IndependentAir {
     };
     enum class Smoke { independent,aligned };
     enum class Mapping { cached,direct,local };
+    enum class Mixing { original,boundary,series };
     struct Policy {
         double oxygenGuard{}; // oxygen departure per volume, 0 disables
         Smoke smoke=Smoke::independent;
@@ -93,12 +94,23 @@ class IndependentAir {
         // Additional jump weight on excess heat per ambient heat capacity.
         double energyWeight{};
         double thermalGuard{}; // K equivalent above ambient at reference density
+        double boundaryGuard{}; // same scale, only at open faces
+        Mixing mixing=Mixing::original;
     };
     static Policy plume() {
         Policy p;
         p.oxygenGuard=11.3e-6;
         p.mapping=Mapping::local;
         p.shareTopology=true;
+        return p;
+    }
+    // Low-cost trial. Coarse faces include the resistance of the
+    // intervening fine transfers, without an additional front guard.
+    static Policy series() {
+        Policy p;
+        p.mapping=Mapping::local;
+        p.shareTopology=true;
+        p.mixing=Mixing::series;
         return p;
     }
     static Policy thermal() {
@@ -114,7 +126,7 @@ class IndependentAir {
         std::vector<double> mass,flux;
         bool operator==(const Flow &) const = default;
     };
-    void step(Policy,Profile *profile=nullptr,Flow *sample=nullptr);
+    void step(Policy,Profile *profile=nullptr,Flow *sample=nullptr,BoundaryHeat *heatOut=nullptr);
     FieldReading at(Vec) const;
     Gas inventory() const;
     Gas exports() const;

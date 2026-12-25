@@ -4,6 +4,11 @@ DraftSite::DraftSite() {
     air.fires.push_back({{3.25,.25,3.25},World::hearthModel,18e6,true});
     arrange(0);
 }
+void DraftSite::step() {
+    BoundaryHeat q;
+    air.step(false,nullptr,&q);
+    lastHeat=q;
+}
 Box DraftSite::plane(int x,int y,int z,int d) {
     Vec p{double(x),double(y),double(z)},n{double(d==0),double(d==1),double(d==2)};
     return {p-n*(1./32),p+Vec{1,1,1}-n*(31./32)};
@@ -98,6 +103,7 @@ void DraftSite::restore(records::View data) {
     records::valid((!piece || !next.sheets[piece-1].shape) && p.y==.25 &&
                    p.x==int(p.x)+.25 && p.z==int(p.z)+.25);
     air=std::move(next);
+    lastHeat.reset();
     held=int(piece)-1;
     axis=int(normal);
     std::copy_n(pos,3,cursor);

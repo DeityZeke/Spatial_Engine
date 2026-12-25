@@ -385,7 +385,17 @@ Splits adaptation(const TransferMesh &m,std::span<const V> state,unsigned channe
             else jump[i]=std::min(jump[i],c.level?1.:.25);
         }
         if(frontGuard) m.visit([&](const TransferMesh::Face &,int left,int right,size_t) {
-            if(size_t(right)>=n || block[left]==block[right]) return;
+            if(size_t(right)==n) {
+                // Only refine actual reservoir interfaces. No boundary
+                // shell is allocated for empty space or insulated walls.
+                if(policy.boundaryGuard>0) {
+                    double threshold=policy.boundaryGuard*(m.cells[left].level || !hysteresis?1.:.18);
+                    if(std::abs(sample[left].degrees-A::ambient)*sample[left].density>threshold)
+                        jump[left]=2;
+                }
+                return;
+            }
+            if(block[left]==block[right]) return;
             if(front[block[left]]*.4>1) jump[right]=2;
             if(front[block[right]]*.4>1) jump[left]=2;
         });
@@ -406,6 +416,20 @@ Splits adaptation(const TransferMesh &m,std::span<const V> state,unsigned channe
     }
     return split;
 }
+// Coarse faces can represent several half-metre transfers in series.
+// A fine exterior face covers half a cell but has the same capped
+// transfer as a full interior step. Include that missing half step once.
+double mixing(const TransferMesh::Face &e,double mass,bool outside,IndependentAir::Mixing method) {
+    double q=std::min(e.mix,.018*e.area*mass);
+    using Mode=IndependentAir::Mixing;
+    if(method==Mode::original || (!outside && method==Mode::boundary)) return q;
+    constexpr double edge=.5,volume=edge*edge*edge;
+    constexpr double freeMix=.04*dt/edge;
+    double unit=freeMix*e.area;
+    if(e.mix>=(outside?2:1)*unit) return q; // already fine
+    double intervals=unit/e.mix+(outside?.5:0.);
+    return std::min(q,.018*volume*e.area/intervals);
+}
 template<class Meter>
 void diffuse(const TransferMesh &m,std::vector<double> &energy,Meter &meter) {
     size_t n=m.cells.size();
@@ -415,6 +439,8 @@ void diffuse(const TransferMesh &m,std::vector<double> &energy,Meter &meter) {
     m.visit([&](const TransferMesh::Face &e,int left,int right,size_t) {
         double mix=std::min(e.mix,.018*e.area*std::min(m.cells[left].volume,size_t(right)==n?1.:m.cells[right].volume));
         double q=1.5*mix*(specific[left]-specific[right]);
+        if(meter.heat && size_t(right)==n)
+            (e.normal==2?meter.heat->top:meter.heat->other).add(0,0,q);
         energy[left]-=q;
         energy[right]+=q;
     });
@@ -464,11 +490,21 @@ void transport(const TransferMesh &m,std::vector<Gas> &state,Meter &meter,AirMot
         double q=rate[i]*dt;
         int donor=q>0?left:right;
         auto &r=rows[donor];
-        if(size_t(donor)<n && r.out*dt>.55*r.mass) q*=.55*r.mass/(r.out*dt);
+        double limit=1;
+        if(size_t(donor)<n && r.out*dt>.55*r.mass) {
+            limit=.55*r.mass/(r.out*dt);
+            q*=limit;
+        }
         if(motion) rate[i]=q;
         auto gradient=rows[left].specific+rows[right].specific*(-1);
         gradient.joules*=1.5;
-        double mix=std::min(e.mix,.018*e.area*std::min(rows[left].mass,rows[right].mass));
+        double mix=mixing(e,std::min(rows[left].mass,rows[right].mass),size_t(right)==n,
+                          motion?motion->refinement.mixing:IndependentAir::Mixing::original);
+        if(meter.heat && size_t(right)==n) {
+            auto &part=e.normal==2?meter.heat->top:meter.heat->other;
+            double correction=e.k*(pressure[left]-pressure[right])*dt*limit;
+            part.add(r.specific.joules*q,r.specific.joules*correction,gradient.joules*mix);
+        }
         auto transfer=r.specific*q+gradient*mix;
         transfer.air=q;
         state[left]=state[left]+transfer*(-1);
@@ -545,6 +581,7 @@ template<bool C> const void *AdaptiveTransport<C>::interfaceBetween(Vec a,Vec b)
 template<bool C> struct AdaptiveTransport<C>::Meter {
     using Clock=std::chrono::steady_clock;
     Profile *out;
+    BoundaryHeat *heat{};
     Clock::time_point start;
     explicit Meter(Profile *p):out(p) {
         if(out) {*out={};start=Clock::now();}
@@ -631,11 +668,14 @@ template<bool C> void AdaptiveTransport<C>::advance(bool reuse,Meter &meter,AirM
     publish(data);
     ++ticks;
 }
-template<bool C> void AdaptiveTransport<C>::step(bool reuse,Profile *profile) {
+template<bool C> void AdaptiveTransport<C>::step(bool reuse,Profile *profile,BoundaryHeat *heatOut) {
     Meter meter(profile);
+    BoundaryHeat totals;
+    if(heatOut) meter.heat=&totals;
     auto next=*this;
     next.advance(reuse,meter);
     *this=std::move(next);
+    if(heatOut) *heatOut=totals;
     meter.mark(&Profile::publish);
 }
 template<bool C> auto AdaptiveTransport<C>::retention() const -> std::vector<Retention> {
@@ -1017,7 +1057,7 @@ struct FaceProjection {
             for(auto &p:inside) between(p);
         }
         smoke.visit([&](const Mesh::Face &e,int l,int r,size_t) {
-            double mix=std::min(e.mix,.018*e.area*std::min(rows[l].mass,rows[r].mass));
+            double mix=mixing(e,std::min(rows[l].mass,rows[r].mass),r==n,motion.refinement.mixing);
             double q=mix*(rows[l].specific-rows[r].specific);
             if(q>0) send(l,r,q);
             else send(r,l,-q);
@@ -1033,7 +1073,7 @@ struct IndependentAir::Tracer {
     std::shared_ptr<const TransferMesh> mesh;
     std::shared_ptr<const FaceProjection> projection;
 };
-void IndependentAir::step(Policy policy,Profile *profile,Flow *sample) {
+void IndependentAir::step(Policy policy,Profile *profile,Flow *sample,BoundaryHeat *heatOut) {
     using Clock=std::chrono::steady_clock;
     Profile timings;
     auto start=profile?Clock::now():Clock::time_point{};
@@ -1045,12 +1085,16 @@ void IndependentAir::step(Policy policy,Profile *profile,Flow *sample) {
     };
     auto carrier=gas;
     CondensedAir::Meter meter(nullptr);
+    BoundaryHeat totals;
+    if(heatOut) meter.heat=&totals;
     AirMotion motion;
     valid(policy.mapping==Mapping::cached || policy.mapping==Mapping::local || policy.mapping==Mapping::direct);
     valid(policy.smoke==Smoke::independent || policy.smoke==Smoke::aligned);
     valid(std::isfinite(policy.oxygenGuard) && policy.oxygenGuard>=0);
     valid(std::isfinite(policy.energyWeight) && policy.energyWeight>=0);
     valid(std::isfinite(policy.thermalGuard) && policy.thermalGuard>=0);
+    valid(std::isfinite(policy.boundaryGuard) && policy.boundaryGuard>=0);
+    valid(policy.mixing==Mixing::original || policy.mixing==Mixing::boundary || policy.mixing==Mixing::series);
     motion.refinement=policy;
     if(auto layout=policy.layout) {
         valid(layout->ticks==gas.ticks+1 && layout->width==gas.width && layout->height==gas.height &&
@@ -1060,6 +1104,7 @@ void IndependentAir::step(Policy policy,Profile *profile,Flow *sample) {
     carrier.advance(true,meter,&motion);
     auto commit=[&] {
         gas=std::move(carrier);
+        if(heatOut) *heatOut=totals;
         if(sample) *sample={std::move(motion.mass),std::move(motion.flux)};
     };
     mark(timings.air);

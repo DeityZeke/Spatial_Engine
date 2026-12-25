@@ -11,6 +11,7 @@ int main() {
         check(a.air.graphBuilds==builds);
         // Loading reconstructs every face from geometry in canonical order.
         b.restore(b.checkpoint());
+        check(!b.lastHeat);
         check(a.air.links.size()==b.air.links.size());
         for(size_t j=0;j<a.air.links.size();++j) {
             auto x=a.air.links[j],y=b.air.links[j];
@@ -20,7 +21,9 @@ int main() {
         check(a.air.inventory().joules==before.joules && a.air.inventory().smoke==before.smoke);
         check(!a.scene(Style::grid).items.empty() && !b.scene(Style::mesh).items.empty());
         for(int i=0;i<80;++i) {
-            a.air.step();
+            auto exported=a.air.exported.joules;
+            a.step();
+            check(a.lastHeat && std::abs(a.air.exported.joules-exported-a.lastHeat->total())<1e-8);
             b.air.at({.25,1.25,3.75});
             b.air.step(true);
         }
@@ -30,7 +33,9 @@ int main() {
     auto id=a.occupant(a.target());
     auto heat=a.air.sheets[id].owner.budget().stored;
     check(heat>0 && a.toggle() && a.air.editedFaces==4);
+    b.step();
     b.restore(a.checkpoint());
+    check(!b.lastHeat);
     check(b.held==id && b.target()==a.target());
     a.cursor[0]=1;
     check(a.toggle() && a.occupant(a.target())==id && a.air.sheets[id].owner.budget().stored==heat);

@@ -24,6 +24,21 @@ struct Burner {
 struct FieldReading {
     double degrees, oxygen, smoke, density;
 };
+// Optional per-step observation, in joules relative to ambient. Positive
+// means heat left the field. Pressure is a signed part of advection.
+struct BoundaryHeat {
+    struct FaceTotals {
+        double advected{},pressure{},mixed{};
+        double total() const {return advected+mixed;}
+        void add(double carried,double correction,double diffusion) {
+            advected+=carried;
+            pressure+=correction;
+            mixed+=diffusion;
+        }
+    };
+    FaceTotals top,other;
+    double total() const {return top.total()+other.total();}
+};
 struct AirField {
     friend class RegionalAir;
     enum class Resolution { adaptive, fine, coarse, reactive, sparse, multiscale };
@@ -87,7 +102,7 @@ struct AirField {
     // Exhaustive mode is a parity control for the quiet-region scheduler.
     // Optional cumulative wall-clock milliseconds. Excluded from checkpoints.
     struct Timings { double schedule{},residency{},refine{},pressure{},exchange{},summary{}; };
-    void step(bool exhaustive=false,Timings *timings=nullptr);
+    void step(bool exhaustive=false,Timings *timings=nullptr,BoundaryHeat *heatOut=nullptr);
     FieldReading at(Vec) const;
     FieldReading read(const Leaf &) const;
     Gas inventory() const;
@@ -131,13 +146,13 @@ struct AirField {
     static void clipHeat(Aggregate &,Box,Vec,double,const Gas &);
     static void observe(Page &,Aggregate &,Vec,double,Gas);
     void patch(std::span<const std::optional<Box>>);
-    void advance(bool exhaustive,Timings *);
+    void advance(bool exhaustive,Timings *,BoundaryHeat *);
     std::vector<unsigned char> plan(Work &) const;
     void adapt(const std::vector<unsigned char> &,const AirField &);
     void condense();
     void rebuild();
     void emit(int i,int d,Sheet *wall,std::vector<Flux> &out) const;
-    void transport(bool exhaustive,Work,Timings *);
-    void solve(bool exhaustive,Work &stats,Timings *);
+    void transport(bool exhaustive,Work,Timings *,BoundaryHeat *);
+    void solve(bool exhaustive,Work &stats,Timings *,BoundaryHeat *);
 };
 }

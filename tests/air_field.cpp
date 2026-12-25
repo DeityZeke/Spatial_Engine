@@ -1,4 +1,5 @@
 #include "air_field.hpp"
+#include "fuel.hpp"
 #include <chrono>
 #include <iostream>
 #include <iomanip>
@@ -606,6 +607,61 @@ static void sparseBench(bool multi=false,bool incremental=true) {
     for(int i=0;i<6;++i) measure(active,1200);
     check(active.merges && active.inventory().smoke>0);
 }
+// Replay the same oxygen-limited fire with and without removing two
+// panels. The charge and surrounding geometry otherwise stay identical.
+static void fuelRoom(bool reportCsv) {
+    FuelCharge wood;
+    auto a=trial(7);
+    auto origin=a.fires[0].position;
+    auto eye=Vec{2.75,1.75,3.25};
+    a.fires[0]=wood.burner(origin,1,.00125);
+    std::vector<std::optional<Box>> walls;
+    for(auto &s:a.sheets) walls.push_back(s.shape);
+    check(walls.back()==plate(3,4,3,1));
+    walls.push_back(plate(2,0,3,0));
+    a.layout(walls);
+    if(reportCsv) std::cout<<std::setprecision(12)
+        <<"case,seconds,source_C,source_oxygen,eye_transmission_1m,fire_fraction,shaft_m3_s,soot_stored_g,soot_out_g,fuel_used_kg,max_balance_J,max_export_check_J\n";
+    auto advance=[&](Field &field,const char *name,int until) {
+        double total=field.exported.joules,worst=0,error=0;
+        double power=0;
+        while(field.ticks<unsigned(until*20)) {
+            auto before=field.generated.joules;
+            BoundaryHeat q;
+            field.step(false,nullptr,&q);
+            total+=q.total();
+            power=(field.generated.joules-before)/(field.fires[0].model.watts*Field::dt);
+            auto residual=field.residual();
+            worst=std::max(worst,std::abs(residual.joules));
+            error=std::max(error,std::abs(total-field.exported.joules));
+            check(worst<1e-4 && error<1e-5 && std::abs(residual.air)<1e-7 &&
+                  std::abs(residual.smoke)<1e-7 && std::abs(residual.oxygen)<1e-7);
+            if(field.ticks%600) continue;
+            auto source=field.at(origin);
+            auto use=wood.use(field.generated.joules);
+            check(std::abs(use.sootKg*1000-field.generated.smoke)<1e-9 &&
+                  std::abs(use.oxygenKg+field.generated.oxygen*FuelCharge::oxygenKgPerM3)<1e-9 &&
+                  std::abs(wood.use(field.fires[0].fuel).fuelKg+use.fuelKg-1)<1e-9);
+            if(reportCsv) std::cout<<name<<','<<field.ticks/20<<','<<source.degrees<<','<<source.oxygen<<','
+                <<FuelCharge::transmission(field.at(eye).smoke,1)<<','<<power<<','<<lift(field)<<','
+                <<field.inventory().smoke<<','<<field.exported.smoke<<','<<use.fuelKg<<','<<worst<<','<<error<<'\n';
+        }
+        return power;
+    };
+    auto reduced=advance(a,"closed",360);
+    check(reduced<.9 && a.exported.smoke==0);
+    auto control=Field::load(a.save());
+    walls.back().reset();
+    walls[walls.size()-2].reset();
+    auto before=a.inventory();
+    a.layout(walls);
+    check(a.inventory()==before);
+    auto restored=advance(a,"opened",420);
+    auto limited=advance(control,"unchanged",420);
+    check(limited<reduced && restored>.99 && a.at(origin).oxygen>control.at(origin).oxygen &&
+          a.at(eye).smoke<control.at(eye).smoke && a.exported.smoke>0 &&
+          control.exported.smoke==0 && lift(a)>0);
+}
 int main(int argc,char**argv) {
     if(argc==2) {
         if(std::string_view(argv[1])=="--sparse") sparseBench();
@@ -614,6 +670,7 @@ int main(int argc,char**argv) {
         else if(std::string_view(argv[1])=="--tails") tails(false);
         else if(std::string_view(argv[1])=="--weak") tails(true);
         else if(std::string_view(argv[1])=="--front") front(true);
+        else if(std::string_view(argv[1])=="--fuel-room") fuelRoom(true);
         else bench();
         return 0;
     }
@@ -641,6 +698,7 @@ int main(int argc,char**argv) {
     reject([&]{many.save();});
     many.fires.pop_back();
     check(many.save()==state);
+    fuelRoom(false);
     sparseCases();
     multiscaleCases();
     localTopology();

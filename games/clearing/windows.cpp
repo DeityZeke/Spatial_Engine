@@ -1278,7 +1278,7 @@ struct Game {
             distance=std::clamp(distance+(keys['S']-keys['W'])*.065,3.5,12.);
             if(!paused) {
                 substep+=keys[VK_SHIFT]?16:1;
-                while(substep>=3) {site->air.step(); substep-=3; ++profile.pending.advances;}
+                while(substep>=3) {site->step(); substep-=3; ++profile.pending.advances;}
             }
             return;
         }

@@ -27,17 +27,18 @@ save::Bytes frame(unsigned magic,const records::Writer &w) {
 }
 // Independent fixtures for an open 2 m cube with a sealed floor. Tick 1
 // holds the supplied grids fixed during the next transfer.
-save::Bytes fixture(int gasCells,int smokeCells,unsigned index=0,unsigned width=2,double excess=.8) {
+save::Bytes fixture(int gasCells,int smokeCells,unsigned index=0,unsigned width=2,double excess=.8,double joules=0) {
     records::Writer air;
     air.put(width);air.put(width);air.put(0);air.wide(1);
     air.real(gasCells?excess:0);
-    for(int i=1;i<8;++i) air.real(0);
+    air.real(joules);
+    for(int i=2;i<8;++i) air.real(0);
     air.put(0);air.put(gasCells==8);
     if(gasCells==8) air.put(1);
     air.put(gasCells);
     for(int i=0;i<gasCells;++i) {
         air.put(i);air.real(excess/gasCells);
-        air.real(0);air.real(0);air.real(0);
+        air.real(joules/gasCells);air.real(0);air.real(0);
     }
     auto data=frame(0x31414843,air);
     records::Writer sm;
@@ -48,6 +49,82 @@ save::Bytes fixture(int gasCells,int smokeCells,unsigned index=0,unsigned width=
     if(smokeCells==8) sm.put(1);
     sm.put(1);sm.put(index);sm.real(1);
     return frame(0x314d5349,sm);
+}
+void boundaryHeat() {
+    using I=IndependentAir;
+    auto p=I::series();
+    // One 2 m cell, +10% air and +1 K. Eight under-relaxed sweeps
+    // towards a known scalar pressure with five open 4 m² faces.
+    auto a=I::load(fixture(1,1,0,2,.8,10560));
+    auto blind=a;
+    BoundaryHeat heat;
+    a.step(p,nullptr,nullptr,&heat);
+    blind.step(p);
+    check(blind.save()==a.save());
+    double drive=4*1.6*.5/50.5;
+    double target=(16-drive)/280;
+    double pressure=target+(.1-target)*std::pow(.15,8);
+    close(heat.top.pressure,1200*24*pressure*.05);
+    close(heat.top.advected,heat.top.pressure+1200*drive*.05);
+    close(heat.other.advected,4*heat.top.pressure);
+    close(heat.other.pressure,heat.other.advected);
+    // Two fine half-metre steps to the boundary plus half a step.
+    close(heat.top.mixed,1200*1.5*4*.00225/2.5);
+    close(heat.other.mixed,4*heat.top.mixed);
+    close(heat.total(),a.exports().joules);
+    close(a.exports().smoke,(a.exports().air+20*.00225/2.5)/8.8);
+
+    auto cold=I::load(fixture(1,1,0,2,.8,-10560));
+    cold.step(p,nullptr,nullptr,&heat);
+    check(heat.top.total()<0 && heat.other.total()<0);
+    close(heat.total(),cold.exports().joules);
+    auto held=heat.total();
+    auto before=cold.save();
+    auto bad=p;
+    bad.boundaryGuard=-1;
+    reject([&]{cold.step(bad,nullptr,nullptr,&heat);});
+    bad=p;
+    bad.mixing=static_cast<I::Mixing>(99);
+    reject([&]{cold.step(bad,nullptr,nullptr,&heat);});
+    check(heat.total()==held && before==cold.save());
+    I empty(512,6);
+    empty.step(p,nullptr,nullptr,&heat);
+    check(heat.total()==0 && !empty.stats().air.cells);
+
+    // Isolate mixing across an interior one-metre interface. Uniform
+    // air mass makes the advective flow exactly zero.
+    auto interior=I::load(fixture(0,8));
+    interior.step(p);
+    close(interior.at({1.25,.25,.25}).smoke,.00225/2);
+    close(interior.exports().smoke,2*.00225/1.5);
+    close(interior.residual().smoke,0);
+
+    // Insulation denies both exchange and requests for extra boundary detail.
+    CondensedAir box(4,4,true);
+    box.fill(12.1,2);
+    auto sealed=I::separate(box),other=sealed;
+    auto edge=p;
+    edge.boundaryGuard=.025;
+    sealed.step(edge,nullptr,nullptr,&heat);
+    other.step(p);
+    check(heat.total()==0 && sealed.save()==other.save());
+    CondensedAir open(4,4);
+    open.fill(12.1,1);
+    auto normal=I::separate(open),extra=normal;
+    normal.step(p);
+    extra.step(edge);
+    check(extra.stats().air.cells>normal.stats().air.cells);
+    I active(13,6);
+    active.burners()={flame({4.25,.25,6.25})};
+    auto repeat=active;
+    double exported=0;
+    for(int t=0;t<200;++t) {
+        if(t==93) repeat=I::load(repeat.save());
+        active.step(p,nullptr,nullptr,&heat);
+        repeat.step(p);
+        exported+=heat.total();
+    }
+    check(active.save()==repeat.save() && std::abs(exported-active.exports().joules)<1e-8);
 }
 void faces() {
     auto fine=IndependentAir::load(fixture(1,8));
@@ -330,5 +407,5 @@ void conversion() {
 }
 }
 int main() {
-    charges();faces();lifecycle();coldSmoke();conversion();policies();replay();
+    boundaryHeat();charges();faces();lifecycle();coldSmoke();conversion();policies();replay();
 }
