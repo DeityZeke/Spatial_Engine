@@ -312,19 +312,26 @@ static void checks() {
     try {huge.fill(30,1);check(false);} catch(const std::length_error &) {}
     check(!huge.stats().cells);
 }
-static void relocation() {
+template<class Field> static void relocation() {
     RegionalAir reference(37,7);
-    CondensedAir trial(37,7);
-    reference.fires=trial.fires={fire({7.75,.25,9.25})};
+    Field trial(37,7);
+    constexpr bool split=std::is_same_v<Field,IndependentAir>;
+    auto &burners=[&]() -> std::vector<Burner> & {
+        if constexpr(split) return trial.burners();
+        else return trial.fires;
+    }();
+    reference.fires=burners={fire({7.75,.25,9.25})};
     std::cout<<"tick,lit,ref_cells,trial_cells,ref_heat_J,trial_heat_J,max_K,max_oxygen,max_density,max_smoke,max_heat_export_J,max_smoke_export\n";
     double temperature=0,oxygen=0,density=0,smoke=0,energy=0,exhaust=0;
     for(int i=0;i<1200;++i) {
-        if(i==400) reference.fires[0].on=trial.fires[0].on=false;
+        if(i==400) reference.fires[0].on=burners[0].on=false;
         if(i==600) {
-            reference.fires[0].on=trial.fires[0].on=true;
-            reference.fires[0].position=trial.fires[0].position={31.25,.25,30.75};
+            reference.fires[0].on=burners[0].on=true;
+            reference.fires[0].position=burners[0].position={31.25,.25,30.75};
         }
-        reference.step(RegionalAir::Policy::local);trial.step();
+        reference.step(RegionalAir::Policy::local);
+        if constexpr(split) trial.step(IndependentAir::plume());
+        else trial.step();
         balanced(reference);balanced(trial);
         for(auto site:{Vec{7.75,.25,9.25},Vec{31.25,.25,30.75}}) for(auto d:{Vec{},Vec{0,3,0},Vec{0,6,0},Vec{3,0,0}}) {
             auto a=reference.at(site+d),b=trial.at(site+d);
@@ -336,17 +343,92 @@ static void relocation() {
         energy=std::max(energy,std::abs(reference.exports().joules-trial.exports().joules));
         exhaust=std::max(exhaust,std::abs(reference.exports().smoke-trial.exports().smoke));
         if((i+1)%100==0) {
-            std::cout<<i+1<<','<<trial.fires[0].on<<','<<reference.cellCount()<<','<<trial.stats().cells<<','
+            auto cells=[&] {
+                if constexpr(split) return trial.stats().air.cells;
+                else return trial.stats().cells;
+            }();
+            std::cout<<i+1<<','<<burners[0].on<<','<<reference.cellCount()<<','<<cells<<','
                      <<reference.thermal().total<<','<<trial.inventory().joules<<','<<temperature<<','<<oxygen
                      <<','<<density<<','<<smoke<<','<<energy<<','<<exhaust<<std::endl;
             check(temperature<.1 && oxygen<1e-5 && energy<100 && exhaust<.001);
-            restart(trial,11);
+            if constexpr(split) {
+                auto x=trial,y=Field::load(trial.save());
+                for(int j=0;j<11;++j) {
+                    x.step(IndependentAir::plume());y.step(IndependentAir::plume());
+                    check(x.save()==y.save());
+                }
+            } else restart(trial,11);
         }
+    }
+}
+static void isolate() {
+    using I=IndependentAir;
+    auto ref=loadReference();
+    std::cout<<std::setprecision(12)<<"carrier,smoke,air_cells,smoke_cells,max_K,max_oxygen,max_density,max_smoke,max_J,max_export_smoke,arrival,ref_arrival,coupled_K,coupled_oxygen,coupled_smoke,coupled_J,coupled_export_smoke\n";
+    for(std::string_view name:{"replay","original","oxygen"}) {
+        CondensedAir baseline(512,6);baseline.fires=wide();
+        I aligned(512,6);aligned.burners()=wide();
+        auto independent=aligned;
+        Errors errors[2],vsCoupled[2];
+        for(int tick=1;tick<=1200;++tick) {
+            baseline.step();
+            auto control=Observation::take(baseline);
+            I::Policy p;
+            if(name=="replay") p.layout=&baseline;
+            if(name=="oxygen") p=I::plume();
+            I::Flow flow[2];
+            for(int j=0;j<2;++j) {
+                auto &a=j?independent:aligned;
+                p.smoke=j?I::Smoke::independent:I::Smoke::aligned;
+                a.step(p,nullptr,&flow[j]);
+                balanced(a);
+                auto v=Observation::take(a);
+                check(v.joules==ref[tick-1].joules);
+                errors[j].add(v,ref[tick-1],tick);
+                vsCoupled[j].add(v,control,tick);
+            }
+            check(flow[0]==flow[1]);
+            check(aligned.inventory().joules==independent.inventory().joules &&
+                  aligned.inventory().oxygen==independent.inventory().oxygen &&
+                  aligned.exports().joules==independent.exports().joules);
+        }
+        for(int j=0;j<2;++j) {
+            auto &e=errors[j],&c=vsCoupled[j];
+            auto s=(j?independent:aligned).stats();
+            auto peak=[](const double (&v)[8]){return *std::max_element(v,v+8);};
+            if(name=="replay") {
+                check(peak(c.temp)==0 && c.oxygen==0 && c.heatExport==0);
+                if(!j) check(peak(c.smoke)<1e-12 && c.smokeExport<1e-12);
+            }
+            if(name=="oxygen" && j) check(peak(e.temp)<.1 && e.oxygen<1e-5 && e.heatExport<100 &&
+                e.smokeExport<.001 && e.arrival && std::abs(e.arrival-e.referenceArrival)<=1);
+            std::cout<<name<<','<<(j?"independent":"aligned")<<','<<s.air.cells<<','<<s.smoke.cells
+                     <<','<<peak(e.temp)<<','<<e.oxygen<<','<<e.density<<','<<peak(e.smoke)<<','<<e.heatExport
+                     <<','<<e.smokeExport<<','<<e.arrival<<','<<e.referenceArrival<<','<<peak(c.temp)
+                     <<','<<c.oxygen<<','<<peak(c.smoke)<<','<<c.heatExport<<','<<c.smokeExport<<std::endl;
+        }
+    }
+}
+static void sensitivity() {
+    auto ref=loadReference();
+    std::cout<<std::setprecision(12)<<"guard_ppm,air_cells,smoke_cells,max_K,max_oxygen,max_J,max_export_smoke,arrival\n";
+    for(double ppm:{10.,11.,11.25,11.3,11.4,11.5,12.}) {
+        IndependentAir a(512,6);a.burners()=wide();
+        Errors e;
+        for(int tick=1;tick<=1200;++tick) {
+            a.step(IndependentAir::Policy{ppm*1e-6});balanced(a);
+            e.add(Observation::take(a),ref[tick-1],tick);
+        }
+        auto s=a.stats();
+        std::cout<<ppm<<','<<s.air.cells<<','<<s.smoke.cells<<','<<*std::max_element(e.temp,e.temp+8)
+                 <<','<<e.oxygen<<','<<e.heatExport<<','<<e.smokeExport<<','<<e.arrival<<std::endl;
     }
 }
 int main(int argc,char **argv) {
     std::string_view option=argc==2?argv[1]:"";
-    if(option=="--census") census();
+    if(option=="--sensitivity") sensitivity();
+    else if(option=="--isolate") isolate();
+    else if(option=="--census") census();
     else if(option=="--reference") reference();
     else if(option=="--compare") compare();
     else if(option=="--smoke-errors") {
@@ -354,6 +436,7 @@ int main(int argc,char **argv) {
         measure(a);
     }
     else if(option=="--sustained") runs();
-    else if(option=="--relocate") relocation();
+    else if(option=="--relocate") relocation<CondensedAir>();
+    else if(option=="--plume-relocate") relocation<IndependentAir>();
     else {check(argc==1);checks();}
 }

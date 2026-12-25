@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Plume accuracy and transfer maps
+
+The default [independent smoke checks](independent_smoke.cpp) compare direct, cached and locally rebound transfers through clipped boundaries, near depletion, changing sources and cold reconstruction. Require identical checkpoint bytes across mapping methods, both reused and rebuilt ranges in a single change, and shared topology alongside different cell counts. Compare all carrier masses and face transfers with smoke enabled and disabled. Reject bad scales and stale replay input without changing the field.
+
+The longer [isolation and relocation checks](../benchmarks/README.md#plume-accuracy-and-transfer-maps) run separately. With a prescribed coupled layout check temperature, oxygen and heat export parity. With matching tracer cells also check smoke probes and export within 10⁻¹². Require exactly equal mass and flow vectors for each aligned and independent pair. Compare the calibrated independent variant against the five existing [R8h limits](#variation-driven-condensation). The separate clipped relocation checks four numerical limits and repeated eleven-step reloads. The minute-60 return uses a different reference and reports discrepancies independently.
+
 ## Independent smoke transport
 
 Run CTest `independent_smoke` or [independent_smoke_tests](independent_smoke.cpp). Hand-built ISM1 fixtures use a positive uniform air departure and a known unit of tracer. A sealed floor leaves five equal outward faces on a single carrier cell. Check the expected bottom, top, lateral and exported tracer amounts, including the halfway vertical interpolation. Clipping a nominal 4 m cube to 3 m gives area fractions 4/9, 2/9, 2/9 and 1/9. Reverse the grid mismatch to check cancellation inside one tracer support. Remove all carrier departures to isolate diffusion. In a nearly evacuated cube, check the reconstructed demand exceeds the upper donor inventory and only that inventory transfers.

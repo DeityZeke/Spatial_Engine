@@ -1,5 +1,44 @@
 # Experimental results
 
+## Plume accuracy and transfer maps
+
+2026-12-25 · R8k following e7934aa. Ryzen 7 7800X3D, Windows Release, LLVM MinGW. [Protocol](../README.md#plume-accuracy-and-transfer-maps) · [Implementation](../../src/README.md#plume-accuracy-and-transfer-maps) · [Checks](../../tests/README.md#plume-accuracy-and-transfer-maps). Headless, calm, open air. The existing coupled and R8j paths remain available.
+
+### Isolating the discrepancy
+
+[Six runs](2026-12-25-r8k-isolate.csv) paired aligned smoke and independent smoke on each of three air layouts. Every pair had identical initial masses and signed air transfers every tick. The table uses peak differences against the approximate R8g reference through one minute. The last column is the first tick reaching 0.001 cumulative smoke export. R8g crossed at tick 284.
+
+| Air layout | Smoke layout | K | Oxygen fraction | Heat export J | Smoke export | Arrival |
+|---|---|---:|---:|---:|---:|---:|
+| Coupled replay | Aligned | 0.00259 | 1.82 × 10⁻⁷ | 70.84 | 0.000116 | 284 |
+| Coupled replay | Independent | 0.00259 | 1.82 × 10⁻⁷ | 70.84 | 0.000125 | 284 |
+| R8j | Aligned | 0.14391 | 1.42 × 10⁻⁵ | 2,624.92 | 0.024907 | 264 |
+| R8j | Independent | 0.14391 | 1.42 × 10⁻⁵ | 2,624.92 | 0.046287 | 286 |
+| Oxygen guard | Aligned | 0.00452 | 3.48 × 10⁻⁷ | 62.94 | 0.000105 | 284 |
+| Oxygen guard | Independent | 0.00452 | 3.48 × 10⁻⁷ | 62.94 | 0.000123 | 284 |
+| Existing limits | | <0.1 | <10⁻⁵ | <100 | <0.001 | 283–285 |
+
+Replaying just the coupled topology reproduced coupled heat and oxygen at the probes and cumulative heat export exactly. With aligned supports, peak smoke export difference against coupled was 2.67 × 10⁻¹⁵ or less. With the **same flows** and independent tracer resolution it was 8.46 × 10⁻⁶ or less. Carrier resolution caused the thermal regression. Tracer resolution also mattered for arrival on the original R8j layout.
+
+The calibrated variant retained 14,240 carrier and 7,412 tracer cells at one minute. The [sweep](2026-12-25-r8k-sensitivity.csv) found passing scales at 11, 11.25, 11.3 and 11.4 parts per million in the normalized oxygen departure measure. At 10, 11.5 and 12 the heat export error exceeded 100 J. The chosen 11.3 scale derives from this burner model. This is a fixture calibration with limited evidence for other fuels or source powers.
+
+[Shutdown and relocation](2026-12-25-r8k-relocate.csv) also passed the four existing checks on the 37 m case. Peak differences reached 0.0132 K, 1.05 × 10⁻⁶ oxygen fraction, 48.28 J heat export and 0.0000823 smoke export. [Return to an old site](2026-12-25-r8k-return.csv) used R8i at minute 60 as the starting state. By minute 61 the trial reached 66,580 air and 90,154 smoke cells against 99,548 coupled. Site 3 still supported 16 m air and 4 m smoke. The signed heat export difference against coupled was −233.85 J, outside the earlier 100 J scale. This is a separate comparison against coupled, with a different history. Long-term agreement remains open.
+
+### Mapping cost
+
+[48 five-second windows](2026-12-25-r8k-map.csv). Median of four mean step times, including projection preparation. All storage methods produced identical end bytes at each start. Last two columns show final storage on the return, in decimal MB. Total excludes scratch, held snapshots and allocator overhead.
+
+| Method | Stationary at min 59 (ms) | Moving at min 59 (ms) | Return at min 60 (ms) | Map MB | Total MB |
+|---|---:|---:|---:|---:|---:|
+| Cached | 2.51 | 11.10 | 10.58 | 14.04 | 50.58 |
+| Cached with sharing | 2.51 | 10.95 | 10.68 | 14.04 | 48.41 |
+| Direct with sharing | 2.94 | 18.74 | 18.74 | 0 | 34.37 |
+| Local with sharing | 2.57 | 10.31 | 10.34 | 9.81 | 44.18 |
+
+On return the local variant reused 27,690 of 37,233 face ranges during map changes. Median map preparation fell from 1.202 to 0.449 ms per step and median whole-window p99 from 33.96 to 27.20 ms. Direct traversal moved work into transfer, which averaged about 11.14 ms by itself. The local variant shared 348 patches with 10.31 MB of common geometry including interfaces. Even the cached control retained 8.14 MB of common storage inherited from conversion.
+
+Local reuse helps the changing workload. Stationary time remains similar or slightly higher, and the complete costs still exceed the 0.2 ms aspiration. These windows do not repeat the two continuous R8j histories. Test more source strengths, old plumes and memory peaks before selecting a production policy.
+
 ## Independent smoke transport
 
 2026-12-24 · R8j following 037cdaf. Ryzen 7 7800X3D, Windows Release, LLVM MinGW. [Commands and columns](../README.md#independent-smoke-transport) · [Implementation](../../src/README.md#independent-smoke-transport) · [Tests](../../tests/README.md#independent-smoke-transport). This is a headless trial. Independent smoke let the air field coarsen while retaining and transporting a finer tracer. The extra storage and measured errors keep the coupled control relevant.

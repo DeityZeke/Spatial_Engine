@@ -171,6 +171,75 @@ void coldSmoke() {
     check(a.inventory().joules>0);
     reject([&]{a.support({-1,0,0});});
 }
+void policies() {
+    using I=IndependentAir;
+    auto plume=I::plume();
+    auto direct=plume;
+    direct.mapping=I::Mapping::direct;
+    auto cached=plume;
+    cached.mapping=I::Mapping::cached;cached.shareTopology=false;
+    for(auto input:{fixture(1,8),fixture(8,1),fixture(1,8,0,3),fixture(1,8,2,2,-7.99999)}) {
+        auto a=I::load(input),b=a,c=a;
+        a.step(plume);b.step(direct);c.step(cached);
+        check(a.save()==b.save() && b.save()==c.save() && !b.stats().mapBytes);
+    }
+
+    I a(53,7),b=a,c=a,clear=a;
+    bool shared=false,reused=false,different=false;
+    for(int tick=0;tick<185;++tick) {
+        if(tick==0 || tick==41 || tick==83 || tick==121) {
+            auto fires=std::vector<Burner>{flame({48.25,.25,48.25})};
+            if(tick==41) fires.push_back(flame({.25,.25,.25}));
+            if(tick==83) fires.push_back(flame({9.25,6.75,1.25}));
+            if(tick==121) fires.clear();
+            a.burners()=b.burners()=c.burners()=clear.burners()=fires;
+            for(auto &f:clear.burners()) f.model.smokeRate=0;
+        }
+        I::Profile phase;
+        I::Flow active,clean;
+        a.step(plume,&phase,&active);
+        clear.step(plume,nullptr,&clean);
+        b.step(direct);c.step(cached);
+        check(active==clean && !clear.stats().smoke.cells);
+        reused|=phase.reusedRanges>0 && phase.builtRanges>0;
+        if(tick%10==0 || tick==41 || tick==83 || tick==184) {
+            auto stats=a.stats();
+            shared|=stats.sharedPatches>0 && stats.sharedBytes>0;
+            different|=stats.air.cells!=stats.smoke.cells;
+            auto bytes=a.save();
+            check(bytes==b.save() && bytes==c.save());
+            if(tick==50) b=I::load(bytes);
+        }
+    }
+    check(shared && reused && different);
+    auto snapshot=a.save();
+    auto bad=plume;bad.oxygenGuard=-1;
+    reject([&]{a.step(bad);});
+    CondensedAir stale(53,7);
+    bad=plume;bad.layout=&stale;
+    reject([&]{a.step(bad);});
+    check(snapshot==a.save());
+}
+void replay() {
+    using I=IndependentAir;
+    CondensedAir coupled(21,5);
+    coupled.fires={flame({4.25,.25,3.25})};
+    I aligned(21,5);
+    aligned.burners()=coupled.fires;
+    auto free=aligned;
+    I::Policy p;
+    p.layout=&coupled;
+    for(int tick=0;tick<120;++tick) {
+        coupled.step();
+        I::Flow a,b;
+        p.smoke=I::Smoke::aligned;aligned.step(p,nullptr,&a);
+        p.smoke=I::Smoke::independent;free.step(p,nullptr,&b);
+        check(a==b && aligned.stats().air.cells==coupled.stats().cells);
+        close(coupled.inventory().smoke,aligned.inventory().smoke);
+        close(coupled.exports().smoke,aligned.exports().smoke);
+        check(coupled.inventory().joules==free.inventory().joules);
+    }
+}
 void conversion() {
     CondensedAir original(17,5);
     original.fires={flame({4.25,.25,8.25})};
@@ -195,5 +264,5 @@ void conversion() {
 }
 }
 int main() {
-    faces();lifecycle();coldSmoke();conversion();
+    faces();lifecycle();coldSmoke();conversion();policies();replay();
 }

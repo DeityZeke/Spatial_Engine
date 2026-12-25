@@ -74,13 +74,37 @@ class IndependentAir {
     const std::vector<Burner> &burners() const {return gas.fires;}
     struct Profile {
         double air{},adapt{},mapping{},transfer{},publication{};
-        size_t limited{};
+        size_t limited{},builtRanges{},reusedRanges{};
     };
     struct Stats {
         CondensedAir::Stats air,smoke;
         size_t mapBytes{},airFiner{},smokeFiner{},internal{},divided{};
+        size_t sharedPatches{},sharedBytes{};
     };
-    void step(Profile *profile=nullptr);
+    enum class Smoke { independent,aligned };
+    enum class Mapping { cached,direct,local };
+    struct Policy {
+        double oxygenGuard{}; // oxygen departure per volume, 0 disables
+        Smoke smoke=Smoke::independent;
+        // Diagnostic only. Use the next tick's coupled partition, never its values.
+        const CondensedAir *layout=nullptr;
+        Mapping mapping=Mapping::cached;
+        bool shareTopology=false;
+    };
+    static Policy plume() {
+        Policy p;
+        p.oxygenGuard=11.3e-6;
+        p.mapping=Mapping::local;
+        p.shareTopology=true;
+        return p;
+    }
+    void step(Profile *profile=nullptr) {step(Policy{},profile);}
+    // Optional diagnostic sample in canonical cell and face order.
+    struct Flow {
+        std::vector<double> mass,flux;
+        bool operator==(const Flow &) const = default;
+    };
+    void step(Policy,Profile *profile=nullptr,Flow *sample=nullptr);
     FieldReading at(Vec) const;
     Gas inventory() const;
     Gas exports() const;

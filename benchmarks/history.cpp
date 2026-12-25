@@ -273,7 +273,7 @@ static void independent(const fs::path &dir,bool move) {
                  <<a.production().joules<<','<<a.production().smoke<<std::endl;
     }
 }
-static void splitReplay(const fs::path &dir) {
+static void splitReplay(const fs::path &dir,IndependentAir::Policy policy) {
     // Both continuations inherit the exact same minute-60 history.
     auto ref=CondensedAir::load(checkpoint(dir,true,60));
     place(ref.fires,20);
@@ -297,11 +297,11 @@ static void splitReplay(const fs::path &dir) {
         }
         if(tick==1200) break;
         if(tick==23) restart=IndependentAir::load(a.save());
-        ref.step();a.step();
+        ref.step();a.step(policy);
         auto r=a.residual();
         require(std::abs(r.joules)<.01 && std::abs(r.smoke)<1e-6 &&
                 std::abs(r.air)<1e-6 && std::abs(r.oxygen)<1e-6 && a.production()==ref.production());
-        if(tick>=23 && tick<123) restart.step();
+        if(tick>=23 && tick<123) restart.step(policy);
         if(tick==122) require(restart.save()==a.save());
     }
     require(ref.save()==checkpoint(dir,true,61));
@@ -368,11 +368,60 @@ static void pairs(const fs::path &dir) {
         }
     }
 }
+// Same initial state and numerical policy. Only topology sharing and
+// projection storage vary. Alternate execution order between repeats.
+static void mapping(const fs::path &dir) {
+    using I=IndependentAir;
+    std::cout<<"run,minute,rep,mode,mean_ms,p99_ms,peak_ms,air_ms,adapt_ms,map_ms,transfer_ms,publish_ms,"
+             <<"air_cells,smoke_cells,shared_patches,shared_bytes,map_bytes,total_bytes,built_ranges,reused_ranges,limited\n";
+    for(int minute:{-59,59,60}) {
+        auto original=CondensedAir::load(checkpoint(dir,minute>0,std::abs(minute)));
+        if(minute==60) place(original.fires,20);
+        auto initial=I::separate(original);
+        save::Bytes expected;
+        for(int rep=0;rep<4;++rep) for(int i=0;i<4;++i) {
+            int mode=(i+rep)%4;
+            auto a=initial;
+            auto p=I::plume();
+            p.shareTopology=mode!=0;
+            p.mapping=mode==3?I::Mapping::local:mode==2?I::Mapping::direct:I::Mapping::cached;
+            std::array<double,100> times;
+            I::Profile sum;
+            Gas worst{};
+            double total=0;
+            for(auto &ms:times) {
+                I::Profile phase;
+                auto start=Clock::now();
+                a.step(p,&phase);
+                ms=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
+                total+=ms;
+                sum.air+=phase.air;sum.adapt+=phase.adapt;sum.mapping+=phase.mapping;
+                sum.transfer+=phase.transfer;sum.publication+=phase.publication;
+                sum.builtRanges+=phase.builtRanges;sum.reusedRanges+=phase.reusedRanges;
+                sum.limited+=phase.limited;
+                checkLedgers(worst,a.residual());
+            }
+            if(expected.empty()) expected=a.save();
+            else require(a.save()==expected);
+            auto s=a.stats();
+            std::sort(times.begin(),times.end());
+            const char *names[]={"cached","shared","direct","local"};
+            std::cout<<(minute<0?"still":"move")<<','<<std::abs(minute)<<','<<rep<<','<<names[mode]<<','
+                     <<total/100<<','<<times[98]<<','<<times[99]<<','<<sum.air/100<<','<<sum.adapt/100<<','
+                     <<sum.mapping/100<<','<<sum.transfer/100<<','<<sum.publication/100<<','<<s.air.cells
+                     <<','<<s.smoke.cells<<','<<s.sharedPatches<<','<<s.sharedBytes<<','<<s.mapBytes<<','
+                     <<s.air.bytes+s.smoke.bytes+s.mapBytes-s.sharedBytes<<','<<sum.builtRanges<<','
+                     <<sum.reusedRanges<<','<<sum.limited<<std::endl;
+        }
+    }
+}
 int main(int argc,char **argv) {
     require(argc>=2);
     std::string_view mode=argv[1];
     std::cout<<std::setprecision(14);
-    if(mode=="smoke-return" && argc==3) splitReplay(argv[2]);
+    if(mode=="mapping" && argc==3) mapping(argv[2]);
+    else if(mode=="smoke-return" && argc==3) splitReplay(argv[2],{});
+    else if(mode=="plume-return" && argc==3) splitReplay(argv[2],IndependentAir::plume());
     else if(mode=="smoke-arrival" && argc==2) arrival();
     else if(mode=="smoke-pairs" && argc==3) pairs(argv[2]);
     else if((mode=="smoke-move" || mode=="smoke-still") && argc==3) {

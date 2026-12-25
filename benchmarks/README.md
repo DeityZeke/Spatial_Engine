@@ -2,6 +2,25 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Plume accuracy and transfer maps
+
+Use Release. The final two commands require the [coupled history](#atmospheric-history-and-local-graphs) files under `build/history`. [Results](results/README.md#plume-accuracy-and-transfer-maps) identify the comparisons and limits.
+
+```powershell
+cmake --build build --target condensed_tests history_bench
+build/condensed_tests.exe --reference | Set-Content build/kref.txt -Encoding ascii
+Get-Content build/kref.txt | build/condensed_tests.exe --compare
+Get-Content build/kref.txt | build/condensed_tests.exe --isolate
+Get-Content build/kref.txt | build/condensed_tests.exe --sensitivity
+build/condensed_tests.exe --plume-relocate
+build/history_bench.exe plume-return build/history
+build/history_bench.exe mapping build/history
+```
+
+- [Isolation](../tests/condensed.cpp) crosses three air layouts with two tracer layouts for 1,200 ticks of the stationary wide pair. Report peak absolute errors against R8g at the eight R8h probes and first tick crossing 0.001 cumulative smoke export. Columns prefixed `coupled_` compare to R8i on the same tick. Counts are final. The sensitivity sweep varies the oxygen departure scale with independent tracer adaptation.
+- Relocation uses the separate 37 × 7 × 37 m R8h case. [Return](history.cpp) repeats the R8j minute-60 branch with the plume policy, sampling all 20 left-side positions and checking restart. The two per-owner byte totals there each include any shared geometry.
+- Mapping repeats three starting states with four rotated orders of four methods. Each starts from the same coupled checkpoint, then separates inventories. Exclude conversion and checkpoint I/O. Include initial projection and 100 complete profiled steps. Check balances and require identical final bytes across all methods and repeats per starting state. Report nearest-rank p99 and mean per window. Shared, direct and local enable patch sharing. Cached allows already shared geometry from conversion to survive. Total tracked bytes count common storage once. Built and reused ranges count work during projection changes, excluding ticks that reused the entire plan.
+
 ## Independent smoke transport
 
 Generate coupled CHA1 controls with the [history commands](#atmospheric-history-and-local-graphs) first. Run the [same driver](history.cpp) in Release. The new commands read those checkpoints without overwriting them. Each emits a CSV stream.
