@@ -6,6 +6,25 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Draft
+
+![Air rising through a player-built shaft and a section through the air field](draft.png)
+
+Run [Microvoxel Draft.cmd](../microvoxel/Draft.cmd) or [Traditional 3D Draft.cmd](../traditional_3d/Draft.cmd). Build the current previews first if you have older binaries. This separate 6 × 6 × 6 m experiment starts with a lit fire on the open foundation. Every configuration uses the same atmosphere, finite fuel and timber inventory. The [cabin](#removable-wall) remains available for comparison.
+
+1. Press **1** for a windbreak, then **2** for four walls. Compare the rising heat column with the open fire. **3** adds the roof. Hold **Shift** for about eight seconds to advance two simulated minutes. Watch the oxygen fall and the fire start losing power.
+2. **4** removes a low panel. **5** opens the opposite side. **G** switches wind on or off and **B** reverses it. The arrows on the section show signed face flow. Try changing the wind while watching the gaps.
+3. With wind off, press **6**. One inlet remains and panels now form a vertical passage above the fire. The 3 m meter measures upward flow through a fixed square at that height in every configuration. **7** caps the shaft. Press **6** to reopen it, then **0** to remove everything. Old smoke takes time to clear.
+4. Use **C** to edit individual faces. **J/L**, **I/K** and **U/O** adjust X, Y and Z on a metre grid. **T** cycles the normal axis. **Space** lifts the targeted panel or places one on an empty face. The last panel lifted goes back first, with its stored heat. **V** moves the fire to the floor in the cursor's X/Z column. The bright outline is an editing guide. The numbered shortcuts change geometry only.
+
+The section is a fixed vertical cut at z = 3.25 m. **Tab** cycles air temperature, smoke concentration in tracer units per m³ and oxygen depletion. The colour scales saturate at their displayed endpoints. An off-section fire may be invisible in the cut. **At fire** samples local air in the source cell. This is neither a flame temperature nor the average temperature of the enclosure.
+
+The first O2 reading is the fraction of the air that is oxygen. The second divides that fraction by outdoor air's 20.90%. A reading of 20.87% means about 99.86% of the outdoor level. The cabin also uses 20.90% outdoors. It displays the first convention. Neither scene applies an altitude correction.
+
+Drag or use the arrow keys to orbit, **W/S** to zoom and **Home** to reset the camera. **F** toggles ignition, **P** pauses time, **H** hides the overlay and **F3/F4** display and export profiling. **F5/F9** save and load this experiment separately for each client. The editor can still change the layout while paused. A topology change clears old flow arrows until the next solve.
+
+See [what the field simulates](../../docs/Environmental_and_Resource_Systems.md#adaptive-atmosphere) and [measured results](../../tests/README.md#adaptive-atmosphere).
+
 ## Removable wall
 
 Open [Microvoxel Wall.cmd](../microvoxel/Wall.cmd) or [Traditional 3D Wall.cmd](../traditional_3d/Wall.cmd). You start **paused** beside the west wall of house 03. The upper air already contains warm smoke. The door is shut, the opposite window is open and wind is blowing toward the west wall. **F5/F9** save and load the entire village in a separate WallTrial slot. Save before starting to repeat the same experiment.

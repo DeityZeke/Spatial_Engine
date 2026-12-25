@@ -1,5 +1,28 @@
 # Acceptance tests
 
+## Adaptive atmosphere
+
+Run `ctest --test-dir build -R "air_field|draft_site" --output-on-failure`. The [engine test](air_field.cpp) supplies boxes and a burner directly. The [client test](draft_site.cpp) builds through the two hosts' common [construction interface](../games/clearing/draft_site.cpp). [Play it](../games/clearing/README.md#draft) to inspect the maps and move the source.
+
+Start each separate 20 s test at 12 °C, 20.90% oxygen with 18 MJ available, a 21 kW nominal fire and zero imposed wind. The floor is sealed. Use the low west opening as makeup air for both shaft cases. All temperatures here are **source-cell air**. Real-world temperatures, ignition and exhaust rates are uncalibrated.
+
+| Geometry | Air °C | Oxygen % | Local smoke units/m³ | Signed upward flow at 3 m, m³/s |
+| --- | ---: | ---: | ---: | ---: |
+| Open | 101.45 | 20.24 | 0.334 | 0.348 |
+| One wall | 102.54 | 20.23 | 0.336 | 0.342 |
+| Four walls | 140.53 | 19.94 | 0.415 | 0.325 |
+| Roof fitted | 171.95 | 19.68 | 0.584 | 0.000 |
+| One gap | 161.08 | 19.76 | 0.571 | 0.001 |
+| Opposing gaps | 147.20 | 19.87 | 0.519 | 0.012 |
+| Open shaft | 110.48 | 20.17 | 0.330 | 0.483 |
+| Capped shaft | 155.19 | 19.81 | 0.546 | 0.006 |
+
+- In the two-gap case apply +0.6 then −0.6 m/s imposed drift for 10 s each. West opening flow changed from +0.900 to −0.938 m³/s on the X axis. The fixed 3 m probe integrates a 1 m² horizontal patch halfway up the shaft when present. A capped passage still permits redistribution.
+- Five sealed minutes reduced the source reading to 16.22% oxygen. Air just beyond the timber reached 12.0022 °C with zero tracer. Removing all panels left the inventories unchanged. After 50 s open with the fire still enabled the source read 20.23%. Check combined heat including timber, air quantity, oxygen consumption and tracer production against net exports with tolerances of 0.0001 J and 0.0000001 quantity units.
+- Match four 0.125 m³/s transfers against a uniform 0.5 m/s flow over a square metre split four ways. Check coarsening after removing barriers from an unperturbed field. Reject unsupported and duplicate sheets atomically. Compare saved bytes and the next step in all eight layouts.
+- Reconfigure one evolving field while another receives extra passive queries. Use grid and mesh presentation in the two runs. Check identical checkpoints, moving a heated panel, recovery with the panel held, corrupt input rejection and continuation. The cabin and R7b retain their previous controls.
+- Run `build/air_field_tests.exe --bench` for the [fixed and adaptive comparison](../benchmarks/results/README.md#adaptive-atmosphere). The independent reference here is a finer partition of the same numerical model. It tests discretization differences. The uniform-flow calculation and conservation checks supply separate analytical checks.
+
 ## Structural heat exchange
 
 Run `ctest --test-dir build -R "^(thermal|wall_trial)$" --output-on-failure`. Launch the [wall exercise](../games/clearing/README.md#structural-heat-exchange) to inspect the readings. [Boundary assumptions](../docs/Environmental_and_Resource_Systems.md#structural-heat-exchange) define the scope.

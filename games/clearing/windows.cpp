@@ -4,6 +4,7 @@
 #include <windowsx.h>
 #include "clearing.hpp"
 #include "heat_lab.hpp"
+#include "draft_site.hpp"
 #include "heat_array.hpp"
 #include "inspection.hpp"
 #include "yard.hpp"
@@ -147,6 +148,59 @@ struct Game {
     Style style;
     Profiler profile;
     std::optional<Inspection> inspection;
+    std::unique_ptr<DraftSite> site;
+    int channel{},substep{};
+    double distance=6.6;
+    void siteKey(int k) {
+        auto &s=*site;
+        auto &a=s.air;
+        if(k>='0' && k<='7') {s.arrange(k-'0');dirty=true;}
+        if(k=='P') paused=!paused;
+        if(k=='H') show=!show;
+        if(k=='F') a.fires.front().on=!a.fires.front().on;
+        if(k=='G') a.wind=a.wind?0:.6;
+        if(k=='B') a.wind=a.wind?-a.wind:-.6;
+        if(k==VK_TAB) channel=(channel+1)%3;
+        if(k==VK_F12) capture=true;
+        if(k==VK_HOME) {player=Walker{{},.59,-.35};distance=6.6;}
+        if(k=='C') {s.editing=!s.editing;dirty=true;}
+        if(k==VK_SPACE) {
+            if(!s.toggle()) {notice="All panels are in use";until=GetTickCount64()+1600;s.editing=false;}
+            dirty=true;
+        }
+        if(s.editing) {
+            if(k=='V') {
+                a.fires[0].position={s.cursor[0]+.25,.25,s.cursor[2]+.25};
+                dirty=true;
+            }
+            auto old=s.target();
+            if(k=='T') s.axis=(s.axis+1)%3;
+            int delta[]{(k=='L')-(k=='J'),(k=='I')-(k=='K'),(k=='O')-(k=='U')};
+            for(int d=0;d<3;++d) s.cursor[d]=std::clamp(s.cursor[d]+delta[d],int(s.axis==d),5);
+            dirty|=old!=s.target();
+        }
+        if(k==VK_F5 || k==VK_F9) {
+            try {
+                auto overrideDir=_wgetenv(L"SPATIAL_SAVE_DIR"),local=_wgetenv(L"LOCALAPPDATA");
+                if(!overrideDir && !local) throw std::runtime_error("no save directory");
+                auto path=overrideDir ? std::filesystem::path(overrideDir) :
+                       std::filesystem::path(local)/"SpatialEngine"/"Saves";
+                path/="Draft";
+                auto file=path/(style==Style::grid?"grid.air":"mesh.air");
+                if(k==VK_F5) {
+                    std::filesystem::create_directories(path);
+                    save::publish(file,s.checkpoint());
+                    notice="Atmosphere and panels saved";
+                } else {
+                    s.restore(save::read(file));
+                    substep=0;dirty=true;
+                    notice="Atmosphere and panels restored";
+                }
+            } catch(const std::exception &) {notice=k==VK_F5?"Save failed":"No valid save";}
+            s.editing=false;dirty=true;
+            until=GetTickCount64()+1800;
+        }
+    }
     bool building{}, stagedUpload{};
     int selected{}, destination{};
     void choose(int i) {
@@ -602,6 +656,7 @@ struct Game {
         until = GetTickCount64() + 1100;
     }
     void key(int k) {
+        if(site && k!=VK_F2 && k!=VK_F3 && k!=VK_F4) return siteKey(k);
         if(kit && k==VK_F11 && !lab && !ridge) {
             lights.cycle();
             return;
@@ -1114,6 +1169,14 @@ struct Game {
         }
     }
     void update(Vulkan &renderer) {
+        if(site) {
+            if(dirty) {
+                frame.geometry=site->scene(style);
+                profile.pending.upload+=renderer.upload(frame.geometry);
+                dirty=false;
+            }
+            return;
+        }
         if (inspection && inspection->yard) return inspection->yard->publish(*inspection,player,renderer,profile);
         if (inspection) return inspection->publish(renderer,profile);
         if (array)
@@ -1209,6 +1272,16 @@ struct Game {
         stagedUpload = false;
     }
     void tick(bool physicsOnly=false) {
+        if(site) {
+            player.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*.024;
+            player.pitch=std::clamp(player.pitch+(keys[VK_UP]-keys[VK_DOWN])*.019,-1.47,.04);
+            distance=std::clamp(distance+(keys['S']-keys['W'])*.065,3.5,12.);
+            if(!paused) {
+                substep+=keys[VK_SHIFT]?16:1;
+                while(substep>=3) {site->air.step(); substep-=3; ++profile.pending.advances;}
+            }
+            return;
+        }
         if (inspection) {
             double speed=keys[VK_SHIFT] ? .28 : 1.8;
             player.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*World::step*1.35;
@@ -2029,6 +2102,7 @@ struct Display {
         caption(14,502,"1  Stove    2  Wall    3  Shapes    4  Both    5  Detail    6  Rear    7  Curves    R  Copies    C  Display    J K  Sun    L  Shadows",ivory);
         caption(14,534,"WASD  Move     Q E  Height     Shift  Slow     Drag / arrows  Look     Home  Reset     F3  Stats     H  Hide     Esc  Exit",mint);
     }
+#include "draft_view.inl"
     void draw(Game &g, Vulkan &renderer) {
         g.update(renderer);
         // Draw HUD primitives in logical coordinates. Restore device pixels
@@ -2038,8 +2112,9 @@ struct Display {
         SetWindowExtEx(dc, layoutWidth, layoutHeight, nullptr);
         SetViewportExtEx(dc, width, height, nullptr);
         SelectObject(dc, font);
-        if (g.lab || g.inspection) {
-            if (g.inspection)
+        if (g.lab || g.inspection || g.site) {
+            if(g.site) drawSite(g,renderer);
+            else if (g.inspection)
                 drawInspection(g,renderer);
             else if (g.array)
                 drawArray(*g.array, renderer);
@@ -3621,6 +3696,10 @@ int play(Style style, int argc, char **argv) {
             g.village.prepareWallTrial();
             g.paused=true;
         }
+        if(argc==2 && std::string_view(argv[1])=="--draft") {
+            g.site=std::make_unique<DraftSite>();
+            g.siteKey(VK_HOME);
+        }
         if(wallCheck) {
             checkWall(g,display,renderer);
             return 0;
@@ -3710,17 +3789,17 @@ int play(Style style, int argc, char **argv) {
             auto now = Clock::now();
             credit += std::chrono::duration<double>(now - last).count();
             last = now;
-            sample.mode = g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
+            sample.mode = g.site ? "draft" : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
                           : g.array     ? "array"
                           : g.lab     ? "lab"
                           : g.ridge   ? "ridge"
                           : g.village ? "village"
                           : g.tending ? (g.world.range() ? "range" : g.world.stove->forge() ? "forge" : "hearth")
                                       : "clearing";
-            sample.targetHz = g.lab && !g.array ? 20 : 60;
+            sample.targetHz = g.site ? (g.keys[VK_SHIFT]?320:20) : g.lab && !g.array ? 20 : 60;
             while (credit >= World::step) {
                 ++sample.steps;
-                if (g.array   ? !g.array->paused
+                if (g.site ? false : g.array   ? !g.array->paused
                     : g.lab   ? (!g.lab->paused && (g.lab->ticks + 1) % 3 == 0)
                     : g.ridge ? !g.ridgePaused
                               : !g.paused)
@@ -3748,7 +3827,7 @@ int play(Style style, int argc, char **argv) {
                 sample.draw = Profiler::elapsed(drawing);
                 sample.interval = std::chrono::duration<double, std::milli>(done - presented).count();
                 sample.gpu = renderer.allocatedBytes();
-                if (!g.lab && !g.ridge && !g.inspection) {
+                if (!g.site && !g.lab && !g.ridge && !g.inspection) {
                     sample.links = g.world.contact.links;
                     if(g.world.panel) {
                         sample.panelLot=(g.overview ? g.selectedLot : g.village.focus)+1;
@@ -3835,7 +3914,23 @@ int play(Style style, int argc, char **argv) {
                     sample.surfacePath=preview::modes[unsigned(g.visibility)];
                     sample.meshBytes=g.kit->surfaces.bytes();
                 }
-                if (g.inspection) {
+                if(g.site) {
+                    auto &a=g.site->air;
+                    auto &f=a.fires.front();
+                    auto probe=a.at(f.position);
+                    sample.tracked=a.bytes();
+                    sample.geometry=g.frame.geometry.items.size();
+                    sample.links=a.links.size();
+                    sample.flowCells=a.cells.size();
+                    sample.tracers=a.smoke.size();
+                    sample.probeC=probe.degrees;
+                    sample.probeSmoke=probe.smoke;
+                    sample.upward=g.site->lift();
+                    sample.heatError=a.residual().joules;
+                    sample.oxygen=probe.oxygen;
+                    sample.fuel=f.fuel;
+                    sample.intensity=planBurn(f.model,probe.oxygen,f.on,f.fuel,a.dt).rate.intensity;
+                } else if (g.inspection) {
                     sample.tracked=g.inspection->poses.capacity()*sizeof(float)+g.inspection->source.words.capacity()*4;
                     if(auto &yard=g.inspection->yard) {
                         sample.tracked+=yard->lib.packed.size()*4;

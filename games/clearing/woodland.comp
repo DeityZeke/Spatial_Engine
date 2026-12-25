@@ -667,6 +667,43 @@ vec3 wetGlass(vec3 color,vec3 p){
     }
     return glass;
 }
+// The field trial uploads smoke density at 0.5 m spacing through Samples.
+// Clip to the first real surface. Never interpolate through a sheet.
+vec3 fieldMist(vec3 colour,vec3 d,float limit) {
+    vec3 inv=1./mix(d,vec3(1e-7),lessThan(abs(d),vec3(1e-7)));
+    vec3 a=-eye*inv,b=(vec3(6.)-eye)*inv;
+    float first=max(0.,top(min(a,b))),last=min(limit,bottom(max(a,b)));
+    if(last<=first)return colour;
+    float depth=0.,litDepth=0.;
+    for(float t=first+.046;t<last;t+=.092){
+        vec3 p=eye+t*d;
+        ivec3 ijk=clamp(ivec3(2.*p),ivec3(0),ivec3(11));
+        int i=ijk.x+12*(ijk.z+12*ijk.y);
+        int mask=int(excess[i+1728]);
+        vec3 r=2.*p-vec3(ijk)-.5;
+        const ivec3 stride=ivec3(1,144,12);
+        float smoke=excess[i],weight=1.;
+        // Axial reconstruction keeps every tap on this side of a barrier.
+        for(int j=0;j<3;++j){
+            int side=r[j]<0.?0:1;
+            int s=2*side-1;
+            if((mask&(1<<(2*j+side)))!=0 || ijk[j]+s<0 || ijk[j]+s>11)continue;
+            float w=smoothstep(.0,.5,abs(r[j]));
+            smoke+=w*excess[i+s*stride[j]];
+            weight+=w;
+        }
+        smoke/=weight;
+        smoke*=smoothstep(0.,.7,6.-p.y);
+        if(smoke<.0001)continue;
+        vec3 q=p*3.-vec3(.21,.85,.1)*time;
+        float textureWeight=.64*cloudNoise(q)+.36*cloudNoise(q*2.5);
+        float density=smoke*.092*max(.15,.4+1.6*textureWeight);
+        depth+=density;
+        litDepth+=density*(.4+.6*textureWeight);
+    }
+    vec3 scatter=vec3(.58,.62,.65)*litDepth/max(.00001,depth);
+    return mix(colour,scatter,1.-exp(-depth*9.));
+}
 bool underRoof(vec3 p){
     return abs(p.x)<3.5 && p.z>-.57 && p.z<5.53 && p.y<4.45-.5*abs(p.x);
 }
@@ -860,7 +897,7 @@ void main(){
         float direct=max(0.,dot(n,sun));
         if(direct>0.&&trace(q,sun,35.,true).color!=0u)direct=0.;
         vec3 ambient=mix(vec3(.22,.30,.46),vec3(.65,.75,.90),daylight)*(.73+n.y*.16);
-        if(room(q)||(basis.z>0. && room(localPoint(q))))ambient*=.55;
+        if(hillSmoke>=0. && (room(q)||(basis.z>0. && room(localPoint(q)))))ambient*=.55;
 #ifdef MODULES
         if(highlight>=6u && daylight<.5){
             vec3 moon=normalize(vec3(-.46,.44,.81));
@@ -943,12 +980,18 @@ void main(){
         float t=dot(d,v);
         if(t>0.&&t<h.t+.23)result+=vec3(.74,.39,.09)*exp(-length(v-t*d)*5.);
     }
+    float mistLimit=h.t;
     if(nearbyFire.w>0.){
         // The same heat fraction sets the flame envelope and hearth light.
         float burn=nearbyFire.w;
         vec3 shift=nearbyFire.xyz-vec3(0.,.86,3.79);
         float t=(3.96+shift.z-eye.z)/d.z;
         vec3 p=eye+t*d-shift;
+        if(hillSmoke<0.){
+            t=dot(nearbyFire.xyz-eye,forward)/dot(d,forward);
+            vec3 delta=eye+t*d-nearbyFire.xyz;
+            p=vec3(dot(delta,right)*1.32,delta.y*.83+.81,0.);
+        }
         if(t>0.&&t<h.t&&p.y>.33&&p.y<1.25&&abs(p.x)<.53){
             float y=(p.y-.33)/((.12+.88*burn)*(highlight==8u?.73:1.));
             float x=p.x/(.52+.48*burn);
@@ -959,12 +1002,18 @@ void main(){
             float heat=.54-.86*shape-y+tongue+.34*(turbulence-.5);
             float alpha=smoothstep(-.09,.035,heat)*(1.-smoothstep(.44,.53,abs(x)));
             vec3 flame=mix(vec3(1.,.20,.025),vec3(1.55,1.12,.24),smoothstep(.0,.35,heat));
+            if(hillSmoke<0.) {
+                // The emissive surface occludes the smoke behind it.
+                if(alpha>.01)mistLimit=t;
+                flame*=1.5;
+            }
             result=mix(result,flame,(.45+.55*burn)*alpha);
         }
     }
     if(highlight>=6u && pool.y>0.)result=waterView(result,d,h.t);
     if(trailCount>0u)
         result=mix(result,vec3(.78,.99,1.),windTrails(d,h.t));
+    if(hillSmoke<0.)result=fieldMist(result,d,mistLimit);
     if(cloudCount>0u || max(hillSmoke,max(lowerExtinction,upperExtinction))>.00001){
         // Sort the two disjoint indoor segments and composite back to front.
         vec2 interval=cabinInterval(eye,d,h.t);

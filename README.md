@@ -8,6 +8,8 @@
 
 ## Build and play
 
+Try the [adaptive atmosphere experiment](games/clearing/README.md#draft) in [Microvoxel](games/microvoxel/Draft.cmd) or [Traditional 3D](games/traditional_3d/Draft.cmd). Press **3** to enclose the fire, **6** to build a vented shaft and **7** to cap it. Use **Tab** to inspect heat, smoke and oxygen.
+
 Try the [removable wall](games/clearing/README.md#removable-wall) in [Microvoxel](games/microvoxel/Wall.cmd) or [Traditional 3D](games/traditional_3d/Wall.cmd). Press **Space** to move the panel, then **P** to watch smoke escape. **K** shows where the same panel went. To try [structural heat exchange](games/clearing/README.md#structural-heat-exchange), start time first and hold **Shift** to warm the inner face before moving it.
 
 Walk the [night village](games/clearing/README.md#night-village) in [Microvoxel](games/microvoxel/NightVillage.cmd) or [Traditional 3D](games/traditional_3d/NightVillage.cmd). **F6** compares regional visibility at four scales. **F11** compares lighting methods. The [regional field and light tests](tests/README.md#regional-fields-and-visibility) also run without a display.

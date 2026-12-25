@@ -1,0 +1,183 @@
+#include "air_field.hpp"
+#include <chrono>
+#include <iostream>
+using namespace spatial;
+using Field=AirField;
+static void check(bool ok) {if(!ok) throw std::runtime_error("Air field invariant failed");}
+static Box plate(int x,int y,int z,int d) {
+    Vec p{double(x),double(y),double(z)},n{double(d==0),double(d==1),double(d==2)};
+    return {p-n*(1./32),p+Vec{1,1,1}-n*(31./32)};
+}
+static Field trial(int stage,Field::Resolution mode=Field::Resolution::adaptive) {
+    Field a(6,6,mode);
+    a.fires.push_back({{3.25,.25,3.25},{.145,.18,21000,.065,21000/(13.1e6*(101325*.032/(8.314462618*298.15)))},18e6,true});
+    std::vector<std::optional<Box>> walls;
+    for(int i=2;i<4;++i) for(int y=0;y<2;++y) {
+        if(stage && !(stage>=4 && y==0 && i==3)) walls.push_back(plate(2,y,i,0));
+        if(stage>=2) {
+            if(!(stage==5 && y==0 && i==3)) walls.push_back(plate(4,y,i,0));
+            walls.push_back(plate(i,y,2,2));
+            walls.push_back(plate(i,y,4,2));
+        }
+        if(stage>=3 && !(stage>=6 && i==3 && y==1)) walls.push_back(plate(i,2,2+y,1));
+    }
+    if(stage>=6) for(int y=2;y<4;++y) for(int x:{3,4}) {
+        walls.push_back(plate(x,y,3,0));
+        walls.push_back(plate(3,y,x,2));
+    }
+    if(stage==7) walls.push_back(plate(3,4,3,1));
+    a.layout(walls);
+    return a;
+}
+static double lift(const Field &a) {return a.flow(1,{{3,3,3},{4,3.01,4}});}
+static void report(const Field &a) {
+    auto b=a.residual();
+    auto p=a.at(a.fires[0].position);
+    std::cout<<"  "<<a.cells.size()<<" cells "<<a.links.size()<<" faces "<<a.smoke.size()<<" tracer "
+        <<a.bytes()<<" B "<<p.degrees<<" C O2 "<<p.oxygen<<" smoke "<<p.smoke
+        <<" out "<<a.exported.smoke<<" lift "<<lift(a)<<" residual "<<b.air<<" "<<b.joules<<" "<<b.smoke<<std::endl;
+    check(std::abs(b.air)<1e-7 && std::abs(b.oxygen)<1e-7 && std::abs(b.smoke)<1e-7 && std::abs(b.joules)<1e-4);
+}
+using Clock=std::chrono::steady_clock;
+static double ms(Clock::time_point t) {return std::chrono::duration<double,std::milli>(Clock::now()-t).count();}
+static void run(Field &a,int steps) {for(int i=0;i<steps;++i) a.step();}
+static double crossflow(const Field &a) {return a.flow(0,{{2,0,3},{2.01,1,4}});}
+static void bench() {
+    std::cout<<"stage,width_m,sites,mode,ticks,mean_ms,p95_ms,p99_ms,adapt_tick_ms,leaves,tracers,faces,tracked_B,splits,merges,source_C,source_O2,local_C_rmse,local_smoke_rmse,up_m3s,smoke_out,residual_J,residual_air,residual_O2,residual_smoke\n";
+    for(int stage:{0,3,6}) for(int width:{6,12}) for(int sites:{1,4}) {
+        if((width==6 && sites!=1)||(width==12 && stage!=3)) continue;
+        std::vector<FieldReading> ref;
+        for(auto mode:{Field::Resolution::fine,Field::Resolution::adaptive,Field::Resolution::coarse}) {
+            Field a(width,6,mode);
+            auto sample=trial(stage);
+            std::vector<std::optional<Box>> layout;
+            for(int i=0;i<sites;++i) {
+                Vec offset{double(i%2*6),0,double(i/2*6)};
+                auto f=sample.fires[0];f.position=f.position+offset;a.fires.push_back(f);
+                for(auto &s:sample.sheets) layout.push_back(Box{s.shape->lo+offset,s.shape->hi+offset});
+            }
+            a.layout(layout);
+            std::vector<double> times;
+            double total=0,adapt=0;
+            for(int i=0;i<400;++i) {
+                auto start=Clock::now();
+                a.step();
+                double t=ms(start);
+                times.push_back(t);
+                if(i%10==0) adapt+=t;
+                total+=t;
+            }
+            std::sort(times.begin(),times.end());
+            double err=0,smoke=0;
+            int n=0;
+            for(int x=2;x<10;++x) for(int y=0;y<10;++y) for(int z=2;z<10;++z) {
+                auto p=a.at({.5*x+.25,.5*y+.25,.5*z+.25});
+                if(mode==Field::Resolution::fine) ref.push_back(p);
+                err+=std::pow(p.degrees-ref.at(n).degrees,2);
+                smoke+=std::pow(p.smoke-ref.at(n).smoke,2);
+                ++n;
+            }
+            auto p=a.at(a.fires[0].position);
+            auto b=a.residual();
+            std::cout<<stage<<','<<width<<','<<sites<<','<<(mode==Field::Resolution::fine?"fine":
+                mode==Field::Resolution::coarse?"coarse":"adaptive")<<",400,"<<total/400<<','<<times[379]<<','
+                <<times[395]<<','<<adapt/40<<','<<a.cells.size()<<','<<a.smoke.size()<<','<<a.links.size()<<','
+                <<a.bytes()<<','<<a.refinements<<','<<a.merges<<','<<p.degrees<<','<<p.oxygen<<','
+                <<std::sqrt(err/n)<<','<<std::sqrt(smoke/n)<<','<<lift(a)<<','<<a.exported.smoke<<','
+                <<b.joules<<','<<b.air<<','<<b.oxygen<<','<<b.smoke<<std::endl;
+        }
+    }
+}
+template<class F> void reject(F f) {
+    try {f();} catch(const std::invalid_argument &) {return;}
+    throw std::runtime_error("Invalid field accepted");
+}
+int main(int argc,char**) {
+    if(argc==2) {bench();return 0;}
+    double heat[8]{},tracer[8]{},up[8]{};
+    for(int i=0;i<=7;++i) {
+        auto a=trial(i);
+        run(a,400);
+        report(a);
+        auto bytes=a.save();
+        auto restored=Field::load(bytes);
+        check(restored.save()==bytes);
+        auto p=a.at(a.fires[0].position);
+        heat[i]=p.degrees; tracer[i]=p.smoke; up[i]=lift(a);
+        if(i==0) check(a.refinements && a.cells.size()<1728 && a.at({3.25,2.75,3.25}).degrees>20);
+        if(i==3) {
+            check(a.exported.smoke==0 && a.at({4.25,1.25,3.25}).smoke==0 && a.inventory().joules>0);
+            double walls=0;
+            for(auto &wall:a.sheets) walls+=wall.owner.budget().stored;
+            check(walls>100 && a.smoke.size()<a.cells.size());
+        }
+        restored.step();a.step();
+        check(a.save()==restored.save());
+    }
+    check(heat[3]>heat[2] && heat[2]>heat[0] && tracer[3]>tracer[0]);
+    check(up[6]>.2 && std::abs(up[7])<up[6]*.1);
+    auto a=trial(5);
+    a.wind=.6;
+    run(a,200);
+    std::cout<<"Wind "<<crossflow(a);
+    check(crossflow(a)>.15);
+    a.wind=-.6;
+    run(a,200);
+    std::cout<<" reverse "<<crossflow(a)<<std::endl;
+    check(crossflow(a)<-.15);
+    auto sealed=trial(3);
+    run(sealed,6000);
+    report(sealed);
+    auto p=sealed.fires.front().position;
+    check(sealed.at(p).oxygen<.18 && !sealed.exported.smoke);
+    // Heat can conduct all the way through a sealed timber sheet while
+    // tracer remains trapped. No direct exchange through the thin wall.
+    auto back=sealed.at({4.25,1.25,3.25});
+    std::cout<<"Cold side air "<<back.degrees<<std::endl;
+    check(back.degrees>Field::ambient && back.smoke==0);
+    auto before=sealed.inventory();
+    std::vector<std::optional<Box>> free(sealed.sheets.size());
+    sealed.layout(free);
+    check(sealed.inventory().joules==before.joules && sealed.inventory().oxygen==before.oxygen);
+    run(sealed,1000);
+    report(sealed);
+    check(sealed.at(p).oxygen>.19 && sealed.exported.smoke>0);
+    auto old=sealed.save();
+    free[0]=free[1]=plate(2,1,3,0);
+    reject([&]{sealed.layout(free);});
+    free[0]->lo.x+=.001;
+    reject([&]{sealed.layout(free);});
+    check(old==sealed.save());
+    auto quiet=trial(1);
+    quiet.fires.clear();
+    quiet.step();
+    check(quiet.cells.size()>216);
+    quiet.layout(std::vector<std::optional<Box>>(quiet.sheets.size()));
+    run(quiet,10);
+    check(quiet.merges && quiet.cells.size()==216 && !quiet.residual().joules);
+    // Uniform wind through one coarse/fine interface must split into
+    // four equal patches. Injecting a zero-power ignition requests detail
+    // without changing any inventory.
+    Field mixed;
+    mixed.fires.push_back({{3.25,1.25,3.25},{.145,.18,21000,.065,.0012},0,true});
+    mixed.fires[0].fuel=1;
+    mixed.fires[0].model.full=.4;
+    mixed.fires[0].model.cutoff=.3;
+    mixed.wind=.5;
+    mixed.step();
+    int pieces=0;
+    for(auto link:mixed.links) if(link.b>=0 && link.axis==0 &&
+        mixed.cells[link.a].size==1 && mixed.cells[link.b].size==.5) {
+        check(link.area==.25 && std::abs(link.rate-.125)<1e-10);
+        ++pieces;
+    }
+    check(pieces==4);
+    for(auto &cell:mixed.cells) {
+        auto r=mixed.read(cell);
+        check(std::abs(r.density-1)<1e-10 && std::abs(r.oxygen-Field::oxygen)<1e-10);
+    }
+    auto none=trial(0);
+    none.fires[0].position.x=-1;
+    reject([&]{none.step();});
+    check(none.ticks==0 && none.cells.size()==216);
+}

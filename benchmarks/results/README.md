@@ -1,5 +1,23 @@
 # Experimental results
 
+## Adaptive atmosphere
+
+2026-12-24 · Windows release build, local desktop. [Test protocol](../../tests/README.md#adaptive-atmosphere). Each [headless comparison](2026-12-24-r8.csv) covers 400 fixed steps of 50 ms. Stage 0 is open, 3 sealed and 6 a shaft with a low inlet. Width applies to both horizontal axes. Height is 6 m. The solver tracks one active patch. There are no dormant world extents in these measurements.
+
+| Workload | Adaptive leaves | Fine leaves | Mean adaptive ms | Mean fine ms | Adaptive p99 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Open, 6 m | 972 | 1,728 | 0.084 | 0.170 | 0.255 |
+| Sealed, 6 m | 412 | 1,728 | 0.120 | 0.266 | 0.249 |
+| Shaft, 6 m | 685 | 1,728 | 0.138 | 0.235 | 0.280 |
+| Sealed, 12 m | 1,060 | 6,912 | 0.180 | 0.709 | 0.350 |
+| Four sealed sites, 12 m | 1,648 | 6,912 | 0.457 | 0.893 | 0.901 |
+
+The CSV includes final interface and tracer counts, splits and merges, estimated storage and residuals. Tracked bytes include container capacities and thermal storage estimates. They omit scratch space, some shared geometry, driver allocations and allocator overhead. The mean over every tenth tick includes adaptation checks, staging and transport. In the open run those ticks averaged 0.178 ms. Its adaptive p99 exceeded the fixed fine p99 of 0.227 ms. Timings exclude initial construction, saving and drawing. The benchmark creates only the required owners. The interactive trial reserves 36.
+
+Compare 640 half-metre cell centres in a 4 × 5 × 4 m volume around the first site after 20 seconds. Relative to the uniform 0.5 m solution, adaptive temperature RMS differences were 0.086 K open and 0.068 K with a shaft. The 1 m control differed by 4.65 and 3.39 K. Local agreement does not guarantee matching travel times. The open adaptive patch had already exported 0.03939 tracer units versus 0.02827 fine, a difference of about 39%. With a shaft the corresponding values were 0.09190 and 0.09227. Compare plume arrival and export on larger domains before treating this as a general atmospheric model.
+
+The [grid](2026-12-24-r8-grid.csv) and [mesh](2026-12-24-r8-mesh.csv) traces contain selected F4 columns during a live open-shaft view after venting a smoky box. At 1920 × 1080 on the RTX 4070 Ti SUPER, 263 and 264 frames had median intervals of 17.07 and 17.01 ms, p95 of 17.44 and 17.37 ms and p99 of 17.69 and 17.73 ms. These short paced runs include presentation and the profiler. They exclude construction edits. They are not peak throughput estimates.
+
 ## Regional visibility and lighting
 
 2026-12-24 · Windows, RTX 4070 Ti SUPER, 1920 × 1080 FIFO. [Protocol](../../tests/README.md#regional-fields-and-visibility). These are short local runs with other desktop activity. Compare work counts first. GPU timestamps include raster work. Separate comparison captures are outside timed frames.

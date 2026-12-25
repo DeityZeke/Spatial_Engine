@@ -2,6 +2,13 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-24 · R8 adaptive atmospheric propagation
+
+- Following 550e248, launch either game's [Draft.cmd](../games/clearing/README.md#draft). The existing cabin and Wall.cmd remain unchanged controls. A separate [AirField](../src/air_field.hpp) takes geometry and burners. No interior tag, room registration, flue type or outlet list. Use 3 to seal, hold Shift for 16×, 6 to vent through a built stack, 7 to cap, 5 with G and B to test crosswind. Tab cycles the section. C edits one square at a time. Space moves the same timber stock. V moves the fire under the cursor. F5/F9 store the air and material state separately.
+- Nathan asked about 100% oxygen. The cabin displays volume fraction. The model sets outdoors to 20.90% with no altitude correction. Draft shows both conventions. Its probe is in the fire cell, so compare it carefully with the cabin's layer averages. [Model limits](../docs/Environmental_and_Resource_Systems.md#adaptive-atmosphere) include prescribed drag, no moisture, a sealed floor, aligned zero-displacement barriers and two levels of air resolution.
+- [Evidence](../tests/README.md#adaptive-atmosphere) includes a 300 s sealed case with no smoke penetration, hot removal, oxygen recovery, paired coarse/fine fluxes and checkpoint continuation. Played both Vulkan clients at 1920 × 1080, including editing, moving the source, F3/F4 export and save/restore. All 19 preview, 19 CPU and 12 standalone tests passed, plus wall_check, light_check, module_check and renderer_check.
+- [Scale results](../benchmarks/results/README.md#adaptive-atmosphere) show a lower mean cost yet earlier open-air smoke export than the fine run. Next, test refinement ahead of moving plumes against arrival time and export, then incremental face invalidation and sleeping quiet regions. Current edits rebuild the bounded graph and every tick visits all leaves. Thermal energy, pressure response and oxygen share supports. Only the smoke grouping can be independently coarser inside a fine block. Keep room aggregation optional.
+
 ## 2026-12-24 · Structural heat exchange R7b
 
 - Following 56449f0, use [Wall.cmd in either client](../games/clearing/README.md#structural-heat-exchange). Press P first, leave the panel installed, hold Shift for 4× time and watch the inside warm while the outside cools. Space moves it above the bucket, K looks underneath. Both faces now cool at night. Space and J return it and the view. F3/F4 sample the selected lot. HUD and CSV use positive **into** the panel. CSV face identity follows the original inner and outer sides through rotation.
