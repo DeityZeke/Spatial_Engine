@@ -21,7 +21,7 @@ struct FieldReading {
     double degrees, oxygen, smoke, density;
 };
 struct AirField {
-    enum class Resolution { adaptive, fine, coarse };
+    enum class Resolution { adaptive, fine, coarse, reactive };
     static constexpr double dt=.05, ambient=12, capacity=1200, oxygen=AirLayer::ambientOxygen;
     struct Flux { int a,b,axis; double area,distance,rate; }; // b=-1 for reservoir, area signed there
     struct Contact { int cell; bool positive; double area; };
@@ -43,6 +43,10 @@ struct AirField {
     double wind{};
     uint64_t ticks{};
     size_t refinements{},merges{};
+    struct Work {
+        size_t prepared{}, sleeping{}, skippedFaces{}, idleSheets{}, largeTracers{};
+    } work;
+    size_t editedFaces{},graphBuilds{}; // local face patches and complete topology builds
     // Smoke uses its own partition. It may remain homogeneous across
     // pressure cells. Leaf gas.smoke is scratch only.
     struct Tracer {double amount,volume;};
@@ -51,7 +55,8 @@ struct AirField {
     // One aligned square metre of impermeable material per slot. A missing
     // shape parks that owner insulated, keeping all its stored heat.
     void layout(std::span<const std::optional<Box>>);
-    void step();
+    // Exhaustive mode is a parity control for the quiet-region scheduler.
+    void step(bool exhaustive=false);
     FieldReading at(Vec) const;
     FieldReading read(const Leaf &) const;
     Gas inventory() const;
@@ -63,9 +68,12 @@ struct AirField {
   private:
     int index(Vec) const;
     int block(int x,int y,int z) const {return (y*width+z)*width+x;}
-    void adapt();
+    std::vector<unsigned char> plan(Work &) const;
+    void adapt(const std::vector<unsigned char> &);
     void condense();
     void rebuild();
-    void transport();
+    void emit(int i,int d,Sheet *wall,std::vector<Flux> &out) const;
+    void transport(bool exhaustive,Work);
+    void solve(bool exhaustive,Work &stats);
 };
 }

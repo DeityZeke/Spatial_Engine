@@ -92,8 +92,118 @@ template<class F> void reject(F f) {
     try {f();} catch(const std::invalid_argument &) {return;}
     throw std::runtime_error("Invalid field accepted");
 }
-int main(int argc,char**) {
-    if(argc==2) {bench();return 0;}
+static void balanced(const Field &a) {
+    auto b=a.residual();
+    check(std::abs(b.air)<1e-7 && std::abs(b.oxygen)<1e-7 &&
+          std::abs(b.smoke)<1e-7 && std::abs(b.joules)<1e-4);
+}
+static void front(bool csv) {
+    using R=Field::Resolution;
+    if(csv) std::cout<<"case,mode,ticks,mean_ms,p95_ms,p99_ms,leaves,tracers,tracked_B,merges,sleeping,skipped_faces,first_export_0.001_s,export,peak_export_error,stored_smoke,stored_heat_J,residual_J,residual_air,residual_O2,residual_smoke\n";
+    auto measure=[&](const char *name,const char *mode,Field &a,int ticks,bool exhaustive,
+                     double &arrival,double &error,std::vector<double> *curve) {
+        std::vector<double> times;
+        double total=0;
+        for(int i=0;i<ticks;++i) {
+            auto t=Clock::now();
+            a.step(exhaustive);
+            double elapsed=ms(t);
+            total+=elapsed;
+            times.push_back(elapsed);
+            balanced(a);
+            if(a.exported.smoke>=.001 && arrival<0) arrival=a.ticks*Field::dt;
+            if(curve) {
+                if(a.resolution==R::fine) curve->push_back(a.exported.smoke);
+                else error=std::max(error,std::abs(a.exported.smoke-curve->at(i)));
+            }
+        }
+        if(!csv) return;
+        auto b=a.residual(),v=a.inventory();
+        std::sort(times.begin(),times.end());
+        std::cout<<name<<','<<mode<<','<<a.ticks<<','<<total/ticks<<','<<times[95*ticks/100-1]<<','
+            <<times[99*ticks/100-1]<<','<<a.cells.size()<<','<<a.smoke.size()<<','<<a.bytes()<<','
+            <<a.merges<<','<<a.work.sleeping<<','<<a.work.skippedFaces<<','<<arrival<<','<<a.exported.smoke
+            <<','<<error<<','<<v.smoke<<','<<v.joules<<','<<b.joules<<','<<b.air<<','<<b.oxygen<<','<<b.smoke<<std::endl;
+    };
+    for(int k:{0,1,2,3}) {
+        if(!csv && k!=0) continue;
+        std::vector<double> curve;
+        double arrival[3]{-1,-1,-1},error[3]{};
+        int i=0;
+        for(auto mode:{R::fine,R::reactive,R::adaptive}) {
+            auto a=trial(k==1?6:k==3?3:0,mode);
+            if(k==2) a.wind=.6;
+            measure(k==0?"open":k==1?"shaft":k==2?"wind":"sealed",
+                i==0?"fine":i==1?"reactive":"adaptive",a,400,false,arrival[i],error[i],&curve);
+            if(!k && i==2) {
+                if(!csv) std::cout<<"Arrival "<<arrival[0]<<" "<<arrival[1]<<" "<<arrival[2]
+                    <<" peak errors "<<error[1]<<" "<<error[2]<<std::endl;
+                check(arrival[0]>0 && std::abs(arrival[2]-arrival[0])<.5 &&
+                      std::abs(arrival[1]-arrival[0])>std::abs(arrival[2]-arrival[0]));
+                check(error[2]<error[1] && error[2]<.001 &&
+                      std::abs(a.exported.smoke-curve.back())<.03*curve.back());
+                auto bytes=a.bytes();
+                a.fires[0].on=false;
+                for(int n:{200,1000,1200,1200,2400}) {
+                    double unused=0;
+                    measure("cool","adaptive",a,n,false,arrival[i],unused,nullptr);
+                    if(!csv && a.cells.size()==216) break;
+                }
+                check(a.merges && a.cells.size()==216 && a.bytes()<bytes && a.inventory().smoke>0);
+                auto b=Field::load(a.save());
+                a.fires[0].on=b.fires[0].on=true;
+                a.step(); b.step(true);
+                check(a.cells.size()>216 && a.save()==b.save());
+            }
+            if(k==3) check(!a.exported.smoke);
+            ++i;
+        }
+    }
+    if(csv) for(bool full:{true,false}) {
+        Field a(12,6);
+        double arrival=-1,error=0;
+        measure("quiet12",full?"exhaustive":"scheduled",a,400,full,arrival,error,nullptr);
+    }
+}
+static void scheduler() {
+    Field a(12,6);
+    check(a.smoke.size()==18);
+    std::vector<std::optional<Box>> walls{plate(9,1,8,2),plate(3,0,2,0)};
+    a.layout(walls);
+    auto b=a;
+    auto compare=[&] {
+        a.step();
+        b.step(true);
+        check(a.save()==b.save());
+    };
+    compare();
+    std::cout<<"Idle "<<a.work.sleeping<<" "<<a.work.idleSheets<<std::endl;
+    check(a.work.sleeping==a.cells.size() && a.work.idleSheets==2 && a.work.largeTracers==18);
+    auto f=trial(0).fires[0];
+    f.position={.25,.25,.25};
+    a.fires.push_back(f);
+    b.fires.push_back(f);
+    compare();
+    check(a.work.skippedFaces && a.work.prepared && a.at(f.position).degrees>Field::ambient);
+    for(int i=0;i<30;++i) compare();
+    std::swap(walls[0],walls[1]);
+    auto builds=a.graphBuilds;
+    a.layout(walls); b.layout(walls);
+    b=Field::load(b.save());
+    check(a.graphBuilds==builds && a.editedFaces==8);
+    compare();
+    a.wind=b.wind=.6;
+    compare();
+    check(!a.work.sleeping && !a.work.skippedFaces);
+}
+int main(int argc,char**argv) {
+    if(argc==2) {
+        if(std::string_view(argv[1])=="--front") front(true);
+        else bench();
+        return 0;
+    }
+    scheduler();
+    front(false);
     double heat[8]{},tracer[8]{},up[8]{};
     for(int i=0;i<=7;++i) {
         auto a=trial(i);

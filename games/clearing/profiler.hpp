@@ -22,7 +22,7 @@ struct Profiler {
         std::string_view mode{};
         std::string_view surfacePath{},lightPath{};
         unsigned sources{},activeLights{},panelLot{};
-        size_t flowCells{},tracers{};
+        size_t flowCells{},tracers{},prepared{},sleeping{},skippedFaces{},idleSheets{},fieldMerges{};
         double probeC{},probeSmoke{},upward{},heatError{};
         double panelInner{},panelOuter{},panelRoomW{},panelOutsideW{},panelRoomJ{},panelOutsideJ{},panelEnergy{};
         size_t lightBytes{};
@@ -141,7 +141,8 @@ struct Profiler {
                "readback_B,local_alloc_B,swap_images,raster_ms,surface_path,mesh_B,submitted_triangles,edit_read_B,edit_write_B,private_page_B,cut_blocks,candidates,visible,coarse,"
                "light_path,sources,lit,light_write_B,light_prepare_ms,sampled_candidates,sampled_shadows,sampled_contributions,group_tests,part_tests,region_B,region_build_ms,cpu_select_draw_ms,"
                "panel_house,panel_inner_C,panel_outer_C,room_to_panel_W,outside_to_panel_W,"
-               "room_to_panel_J,outside_to_panel_J,panel_stored_J,flow_cells,smoke_records,at_fire_C,at_fire_smoke,up_m3s,field_error_J\n";
+               "room_to_panel_J,outside_to_panel_J,panel_stored_J,flow_cells,smoke_records,at_fire_C,at_fire_smoke,up_m3s,field_error_J,"
+               "prepared_blocks,sleeping_cells,skipped_faces,idle_panels,field_merges\n";
         for (auto i = total - std::min(total, capacity); i < total; i++) {
             auto &s = history[i % capacity];
             out << i << ',' << s.mode << ',' << s.interval << ',' << s.steps << ',' << s.advances << ','
@@ -187,7 +188,9 @@ struct Profiler {
             out << ',' << s.panelLot << ',' << s.panelInner << ',' << s.panelOuter << ',' << s.panelRoomW
                 << ',' << s.panelOutsideW << ',' << s.panelRoomJ << ',' << s.panelOutsideJ
                 << ',' << s.panelEnergy << ',' << s.flowCells << ',' << s.tracers << ',' << s.probeC
-                << ',' << s.probeSmoke << ',' << s.upward << ',' << s.heatError << '\n';
+                << ',' << s.probeSmoke << ',' << s.upward << ',' << s.heatError
+                << ',' << s.prepared << ',' << s.sleeping << ',' << s.skippedFaces
+                << ',' << s.idleSheets << ',' << s.fieldMerges << '\n';
             out.precision(precision);
         }
         out.close();

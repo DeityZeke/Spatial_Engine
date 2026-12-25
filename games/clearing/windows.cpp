@@ -3927,6 +3927,11 @@ int play(Style style, int argc, char **argv) {
                     sample.probeSmoke=probe.smoke;
                     sample.upward=g.site->lift();
                     sample.heatError=a.residual().joules;
+                    sample.prepared=a.work.prepared;
+                    sample.sleeping=a.work.sleeping;
+                    sample.skippedFaces=a.work.skippedFaces;
+                    sample.idleSheets=a.work.idleSheets;
+                    sample.fieldMerges=a.merges;
                     sample.oxygen=probe.oxygen;
                     sample.fuel=f.fuel;
                     sample.intensity=planBurn(f.model,probe.oxygen,f.on,f.fuel,a.dt).rate.intensity;

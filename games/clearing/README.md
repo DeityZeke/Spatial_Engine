@@ -21,7 +21,11 @@ The section is a fixed vertical cut at z = 3.25 m. **Tab** cycles air temperatur
 
 The first O2 reading is the fraction of the air that is oxygen. The second divides that fraction by outdoor air's 20.90%. A reading of 20.87% means about 99.86% of the outdoor level. The cabin also uses 20.90% outdoors. It displays the first convention. Neither scene applies an altitude correction.
 
-Drag or use the arrow keys to orbit, **W/S** to zoom and **Home** to reset the camera. **F** toggles ignition, **P** pauses time, **H** hides the overlay and **F3/F4** display and export profiling. **F5/F9** save and load this experiment separately for each client. The editor can still change the layout while paused. A topology change clears old flow arrows until the next solve.
+Drag or use the arrow keys to orbit, **W/S** to zoom and **Home** to reset the camera. **F** toggles ignition, **P** pauses time, **H** hides the overlay and **F3/F4** display and export profiling. **F5/F9** save and load this experiment separately for each client. The editor can still change the layout while paused. Panel edits clear the flow on newly opened faces until the next solve. Unaffected arrows keep the last calculated rates.
+
+**Try a cooldown.** Start in the open with wind off. Press **Tab** to see smoke. After about 20 simulated seconds turn the fire off with **F**. Hold **Shift** for about 20 real seconds. You may see the cell count rise at first as the plume travels. As gradients fade it falls toward 216. Relight and watch the field refine again. **Tracers** counts stored smoke records. **Merges** counts groups of eight flow cells combined since startup or load. **Asleep** counts cells skipped in the last solve. It can stay at zero even after merging because tiny residuals still move.
+
+**F4** adds prepared blocks at the last refinement check, sleeping cells, skipped flow faces, idle installed panels and cumulative merges to the profile CSV. These counters are diagnostic and reset on load. See the [propagation comparison](../../benchmarks/results/README.md#atmospheric-propagation-and-cooldown).
 
 See [what the field simulates](../../docs/Environmental_and_Resource_Systems.md#adaptive-atmosphere) and [measured results](../../tests/README.md#adaptive-atmosphere).
 

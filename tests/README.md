@@ -1,8 +1,18 @@
 # Acceptance tests
 
+## Atmospheric propagation and cooldown
+
+Run the two [atmosphere tests](#adaptive-atmosphere) and `build/air_field_tests.exe --front` for the [R8b measurements](../benchmarks/results/README.md#atmospheric-propagation-and-cooldown). The fine run, old reactive policy and new adaptive policy use the same burner, transport and time step. Compare cumulative net export at every tick for 20 s. Arrival means the first 0.001 tracer units across the entire outer boundary. In calm open air require arrival within 0.5 s of fine, a peak absolute discrepancy below 0.001 units, final relative discrepancy below 3% and improvement over reactive on both timing and peak error. These are regression limits for this fixture.
+
+- Turn the open source off and continue for five minutes. Check all four balances every tick, recovery of all 216 coarse flow cells, lower retained bytes and residual smoke. Restart and relight. Compare with an exhaustive solve. The benchmark also repeats the three resolutions for the shaft, +0.6 m/s wind in the open and a sealed enclosure.
+- Start a calm 12 × 6 × 12 m patch with two panels and 18 clear tracer records. Compare saved bytes against exhaustive steps at rest, on ignition away from the maintenance cadence, through propagation from a corner, a panel swap and forced wind. Require actual face skipping and wake-up.
+- The [construction test](draft_site.cpp) compares layout edits with canonical adjacency reconstructed from a checkpoint and subsequent exhaustive evolution. Verify both face ordering and rates. A single lifted square on refined support touches four face keys. Regridding can still rebuild the graph.
+
 ## Adaptive atmosphere
 
 Run `ctest --test-dir build -R "air_field|draft_site" --output-on-failure`. The [engine test](air_field.cpp) supplies boxes and a burner directly. The [client test](draft_site.cpp) builds through the two hosts' common [construction interface](../games/clearing/draft_site.cpp). [Play it](../games/clearing/README.md#draft) to inspect the maps and move the source.
+
+The table and reversal figures below record the original R8 run. For R8b timing and smoke results see [propagation and cooldown](#atmospheric-propagation-and-cooldown).
 
 Start each separate 20 s test at 12 °C, 20.90% oxygen with 18 MJ available, a 21 kW nominal fire and zero imposed wind. The floor is sealed. Use the low west opening as makeup air for both shaft cases. All temperatures here are **source-cell air**. Real-world temperatures, ignition and exhaust rates are uncalibrated.
 

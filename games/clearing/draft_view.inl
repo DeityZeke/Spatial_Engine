@@ -92,7 +92,7 @@
             SelectObject(dc,old); DeleteObject(pen);
             label(766,286,240,ivory,"Tab   %s",g.channel==0?"12 to 142 C":g.channel==1?"Smoke   0 to 0.25":"O2   20.9 to 15.9%");
             label(766,314,240,mint,"At 3 m    %+.3f m3/s  up",site.lift());
-            label(766,342,240,ivory,"%zu cells     %zu smoke blocks",a.cells.size(),a.smoke.size());
+            label(766,342,240,ivory,"%zu cells   %zu tracers",a.cells.size(),a.smoke.size());
             int active=0;
             double peak=12;
             for(auto &s:a.sheets) if(s.shape) {
@@ -101,6 +101,7 @@
                 for(auto &r:body.field().regions) peak=std::max(peak,body.degrees(r.value));
             }
             label(766,370,240,gold,"%d panels     Peak %.2f C",active,peak);
+            label(766,398,240,mint,"%zu asleep     %zu merges",a.work.sleeping,a.merges);
         }
         if(site.editing) label(16,438,0,gold,"Face %c   (%d, %d, %d)    %s     J/L  X    I/K  Y    U/O  Z    T  Rotate    Space  Lift / fit    V  Fire here on floor",
             "XYZ"[site.axis],site.cursor[0],site.cursor[1],site.cursor[2],

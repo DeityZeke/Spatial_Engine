@@ -1,5 +1,21 @@
 # Experimental results
 
+## Atmospheric propagation and cooldown
+
+2026-12-24 · R8b, Windows release, local desktop. [CSV](2026-12-24-r8b.csv) from [air_field_tests --front](../../tests/README.md#atmospheric-propagation-and-cooldown). Each row times full 50 ms simulation steps, excluding balance checks and output. One run per configuration. Compare 20 simulated seconds with identical inputs. Arrival is cumulative net export reaching 0.001 tracer units. A value of −1 means it never crossed. Peak error is the largest absolute difference in cumulative export from the matching fine run at any tick.
+
+| Open fire | Arrival s | Export at 20 s | Peak error | Leaves | Tracked B | Mean ms | p99 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Uniform fine | 14.15 | 0.0282703 | 0 | 1,728 | 373,384 | 0.177 | 0.256 |
+| R8 reactive policy | 9.40 | 0.0393902 | 0.011120 | 972 | 214,976 | 0.082 | 0.305 |
+| R8b adaptive | 13.80 | 0.0289543 | 0.000684 | 1,476 | 321,488 | 0.117 | 0.440 |
+
+The new rule cuts the excess from 39.3% to 2.4%, at a higher mean cost than reactive and higher p99 than either control. The shaft and wind runs match fine arrival at 13.10 s and 2.15 s respectively. The shaft's peak error falls, though reactive ends slightly closer. All sealed runs export zero. Adaptive retains 72 smoke records there versus 272 reactive at the same 412 flow leaves. This measures agreement within a shared numerical model.
+
+**Cooldown.** The five cool rows continue the open adaptive run after shutdown. Times cover each additional interval. Ticks and arrival remain cumulative. No further comparison curve is computed for these rows or the quiet controls. After another 60 s the spreading plume occupies 1,602 leaves. At 300 s after shutdown, 198 merges have recovered 216 leaves and 49,928 tracked bytes. The remaining 0.004386 tracer units and 218 J keep the field awake. Storage counts retained vector capacities and tracked material storage. It excludes transient solver buffers, allocator overhead and rendering.
+
+**Quiet control.** A separate calm 12 × 6 × 12 m patch with no forcing has 18 zero records, 864 cells and 2,736 faces. Scanning for wake-up and skipping all transport averaged 0.0061 ms against 0.0776 ms exhaustive over 400 steps. Active plumes and nonzero wind can eliminate this saving. No world streaming or region residency claim follows from these finite trials.
+
 ## Adaptive atmosphere
 
 2026-12-24 · Windows release build, local desktop. [Test protocol](../../tests/README.md#adaptive-atmosphere). Each [headless comparison](2026-12-24-r8.csv) covers 400 fixed steps of 50 ms. Stage 0 is open, 3 sealed and 6 a shaft with a low inlet. Width applies to both horizontal axes. Height is 6 m. The solver tracks one active patch. There are no dormant world extents in these measurements.

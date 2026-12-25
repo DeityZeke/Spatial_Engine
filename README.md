@@ -8,7 +8,7 @@
 
 ## Build and play
 
-Try the [adaptive atmosphere experiment](games/clearing/README.md#draft) in [Microvoxel](games/microvoxel/Draft.cmd) or [Traditional 3D](games/traditional_3d/Draft.cmd). Press **3** to enclose the fire, **6** to build a vented shaft and **7** to cap it. Use **Tab** to inspect heat, smoke and oxygen.
+Try the [adaptive atmosphere experiment](games/clearing/README.md#draft) in [Microvoxel](games/microvoxel/Draft.cmd) or [Traditional 3D](games/traditional_3d/Draft.cmd). Press **3** to enclose the fire, **6** to build a vented shaft and **7** to cap it. Use **Tab** to inspect heat, smoke and oxygen. Switch off the open fire with **F** and hold **Shift** to watch the [air field simplify during cooldown](benchmarks/results/README.md#atmospheric-propagation-and-cooldown).
 
 Try the [removable wall](games/clearing/README.md#removable-wall) in [Microvoxel](games/microvoxel/Wall.cmd) or [Traditional 3D](games/traditional_3d/Wall.cmd). Press **Space** to move the panel, then **P** to watch smoke escape. **K** shows where the same panel went. To try [structural heat exchange](games/clearing/README.md#structural-heat-exchange), start time first and hold **Shift** to warm the inner face before moving it.
 
