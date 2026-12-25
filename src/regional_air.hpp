@@ -6,6 +6,15 @@ namespace spatial {
 // Experimental open-air backend. Copying the field shares all unchanged
 // regions. No references to packed solver indices survive publication.
 class RegionalAir {
+  public:
+    enum class Policy { full, local };
+    enum class Kernel { diffusion, prescribed, pressureHeat, coupled };
+    struct Profile {
+        double preparation{},pressure{},transfer{},publish{},summary{};
+    };
+    // One frozen-topology numerical replay. No source injection or commit.
+    double probe(Kernel) const;
+  private:
     using Key=std::uint32_t;
     using Mask=std::uint64_t;
     struct Cell {Vec centre;double size;int block;};
@@ -34,6 +43,7 @@ class RegionalAir {
     using Rates=std::vector<double>;
     struct Page {
         AirField::Page flags;
+        bool pressure{},transfer{},flow{};
         std::shared_ptr<const Shape> shape;
         std::shared_ptr<const Graph> graph;
         std::shared_ptr<const Contents> gas;
@@ -53,8 +63,9 @@ class RegionalAir {
     void remesh(std::span<const Change>);
     void connect(const std::vector<Key> &);
     void refineSources();
-    void solve();
-    void advance();
+    void pressure(std::vector<Frame> &,bool local);
+    template<Kernel K,bool commit=false> double solve(Profile *,bool local=false);
+    void advance(Profile *,bool local);
     void classify(Page &,std::vector<SummaryChange> &) const;
     std::vector<Frame> frames() const;
   public:
@@ -63,6 +74,7 @@ class RegionalAir {
     double wind{};
     struct Work {
         size_t resized{},retired{},interfaces{},faces{},rows{},gasWrites{},rateWrites{};
+        size_t residentRows{},pressureRows{},scratchRows{},residentFaces{},transfers{},revisited{};
     } work;
     // Logical support in this field. Offsets and edge are in half metres.
     // A held address identifies space, never a particular gas revision.
@@ -86,7 +98,9 @@ class RegionalAir {
     size_t bytes() const;
     Gas residual() const;
     bool refine(Vec); // exact preparation inside a resident page
-    void step();
+    void step(Policy policy=Policy::full,Profile *profile=nullptr);
+    Gas exports() const {return exported;}
+    Gas production() const {return generated;}
     save::Bytes save() const;
     static RegionalAir load(records::View);
 };

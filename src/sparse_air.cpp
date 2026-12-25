@@ -25,7 +25,7 @@ size_t AirField::coarseCells() const {
     for(auto &p:pages) if(p.coarse) n+=p.count;
     return n;
 }
-std::vector<AirField::Request> AirField::schedule(std::span<const std::optional<Box>> extra) const {
+std::vector<AirField::Request> AirField::schedule(std::span<const std::optional<Box>> extra,bool local) const {
     // Only represented pages and explicit events can request work. Absent
     // pages supply stationary ambient gas or uniform horizontal background.
     std::unordered_set<int> needed;
@@ -45,7 +45,7 @@ std::vector<AirField::Request> AirField::schedule(std::span<const std::optional<
             for(int i=std::max(0,x-radius);i<=std::min(w-1,x+radius);++i)
                 if(gap(i-x)+gap(j-y)+gap(l-z)<=(pressure?10:1)) needed.insert(code(i,j,l));
     };
-    for(auto &page:pages) if(page.changed) include(page.key,page.pressure || page.coarse);
+    for(auto &page:pages) if(page.changed) include(page.key,!local && (page.pressure || page.coarse));
     for(auto &fire:fires) if(fire.on && fire.fuel>0) include(pageKey(fire.position),false);
     auto panel=[&](Box b) {
         include(pageKey(b.lo),true);

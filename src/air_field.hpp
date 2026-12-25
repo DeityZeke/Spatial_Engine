@@ -120,7 +120,7 @@ struct AirField {
     int pageKey(Vec) const;
     Box support(int key) const;
     struct Request { int key; bool coarse; };
-    std::vector<Request> schedule(std::span<const std::optional<Box>> extra={}) const;
+    std::vector<Request> schedule(std::span<const std::optional<Box>> extra={},bool local=false) const;
     AirField stage() const;
     void activate(const std::vector<Request> &keys,const AirField &source,bool forLayout);
     void reconnect(const AirField &source,bool keepRates);

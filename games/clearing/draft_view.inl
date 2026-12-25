@@ -91,7 +91,8 @@
             }
             SelectObject(dc,old); DeleteObject(pen);
             label(766,286,240,ivory,"Tab   %s",g.channel==0?"12 to 142 C":g.channel==1?"Smoke   0 to 0.25":"O2   20.9 to 15.9%");
-            label(766,314,240,mint,"At 3 m    %+.3f m3/s  up",site.lift());
+            double lift=std::round(site.lift()*1000)/1000;
+            label(766,314,240,mint,"At 3 m   %.3f m3/s  %s",std::abs(lift),lift>0?"up":lift<0?"down":"");
             label(766,342,240,ivory,"%zu cells   %zu tracers",a.cells.size(),a.smoke.size());
             int active=0;
             double peak=12;

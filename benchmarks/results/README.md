@@ -1,5 +1,46 @@
 # Experimental results
 
+## Local pressure scheduling
+
+2026-12-24 · R8g following 98e35e0. Windows, Ryzen 7 7800X3D, LLVM MinGW release. [Run protocol](../README.md#local-pressure-scheduling) · [Implementation](../../src/README.md#local-pressure-scheduling) · [Checks](../../tests/README.md#local-pressure-scheduling). Both policies run on the regional backend in this build. The default full control retains the previous pressure reach. Local scheduling is an approximate calm, open-air experiment.
+
+### Propagation cost
+
+[Kernel and phase CSV](2026-12-24-r8g-probes.csv). Median of five frozen numerical replays in milliseconds, with identical final state and topology as input to all four kernels in each row. Ignition ends at tick 20, burn at 100 and cooldown at 120. The last column is a separate mean of actual full steps across the preceding phase.
+
+| Layout and phase | Cells at replay | Diffusion | Previous flow + heat | Resolved flow + heat | Coupled transport | Live step |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Distant pair, ignition | 49,982 | 0.82 | 0.89 | 4.96 | 5.34 | 5.45 |
+| Distant pair, burn | 230,800 | 4.79 | 5.19 | 28.22 | 29.74 | 23.46 |
+| Distant pair, cooldown | 309,860 | 7.36 | 8.01 | 40.75 | 43.73 | 58.08 |
+| 50 spread, ignition | 16,446 | 0.29 | 0.30 | 1.56 | 1.67 | 3.79 |
+| 50 spread, burn | 38,328 | 0.52 | 0.56 | 3.09 | 3.41 | 4.23 |
+| 50 spread, cooldown | 43,564 | 0.58 | 0.63 | 3.47 | 3.86 | 5.66 |
+
+Pressure setup and solution account for the largest measured phase in the wide burn. Over ticks 21–100, preparation averaged 2.56 ms, pressure and rate construction 10.40 ms, transfer and sources 2.74 ms, page publication 3.99 ms and final summary publication 2.14 ms. Timing excludes some teardown from individual stages. The frozen phase-end population is larger than earlier populations. Do not sum kernel times or treat differences as a separate pressure microbenchmark. The heat-only replays use the same spatial supports as the full solver.
+
+### Paired workloads
+
+[Pressure CSV](2026-12-24-r8g-pressure.csv). Each entry lists **full → local**. Medians of three means and three within-run p99 values. Misses are summed over all repeats. Pressure rows are cumulative before multiplying by eight sweeps, in millions per run. All ordinary arrays ran 400 steps, the distant pair 100.
+
+| Fires and spacing | Mean ms | p99 ms | Over 50 ms | Pressure rows M |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 1.68 → 1.39 | 2.80 → 2.27 | 0 → 0 | 3.116 → 2.190 |
+| 50 at 6 m | 7.29 → 7.23 | 16.61 → 17.06 | 0 → 0 | 23.852 → 23.658 |
+| 144 at 1 m | 3.61 → 3.44 | 6.13 → 6.15 | 0 → 0 | 9.739 → 9.221 |
+| 144 at 6 m | 16.30 → 16.10 | 40.11 → 39.55 | 0 → 0 | 55.716 → 55.669 |
+| 2 at 384 m | 19.19 → 1.65 | 49.02 → 4.31 | 6 → 0 | 9.491 → 0.343 |
+
+The distant pair finished with 6,705 → 1,319 pages, 230,800 → 23,092 leaves and 50.87 → 5.58 tracked MB. Across 100 ticks local scheduling visited 1,462,588 resident rows, allocated numerical scratch for 562,932 and solved 343,432. It transferred across 1,123,358 faces versus 28,991,720 in the control. Retained storage estimates exclude scratch, concurrent snapshots and allocator overhead. This workload remains about 7.3 times the suggested 0.227 ms per tick. Dense fields showed little benefit and two p99 measurements increased slightly. No claim of a reliable dense-field speedup.
+
+Across the 15 paired runs the largest sampled differences were 0.00259 K, 1.82 × 10⁻⁷ oxygen fraction, 0.000109 relative density and 5.03 × 10⁻⁶ smoke concentration. Stored heat and cumulative heat export differed by at most 0.027 J each, cumulative smoke export by 1.08 × 10⁻⁷. The largest energy balance residual was below 3.2 × 10⁻⁶ J. Samples cover the sources and two offsets per source. They do not bound errors elsewhere, especially arrival time in the far field.
+
+### Duration and restart
+
+[Cooldown CSV](2026-12-24-r8g-cooldown.csv). Four ordinary and four one-millionth power sources in separate 12 m patches ran for three minutes followed by six minutes off. The 18 minute-boundary restarts matched continuous local checkpoints for 17 more ticks each. Peak stored energy differences were below 4.3 × 10⁻⁷ J ordinary and 4.5 × 10⁻⁵ J weak. Peak cumulative smoke export differences were below 1.5 × 10⁻¹² and 5.2 × 10⁻¹¹ respectively. In the final weak minute pressure rows fell from 129,600 to 8,100. The ordinary case still solved all 3,376,830 rows that minute.
+
+[Wide duration CSV](2026-12-24-r8g-reach.csv). A separate single run extended the two fires 384 m apart. The full control completed 143 ticks (7.15 s) before the next request exceeded the 524,288 m³ workspace limit. The rejected state reloaded and retry also refused. Local completed 1,200 ticks (60 s) without exceeding 50 ms. Its five-second mean rose from 1.60 to 18.29 ms. It finished with 9,615 pages, 244,248 leaves and 55.96 tracked MB. No full comparison exists for the remainder. A minute of continued growth leaves long-term residency unresolved. Investigate conservative treatment of distant weak state and growth in metadata, scratch and publication before adopting this approximation.
+
 ## Independent air pages
 
 2026-12-24 · R8f following 7295219. Windows, Ryzen 7 7800X3D, LLVM MinGW release. [Commands](../README.md#independent-air-pages) · [Implementation](../../src/README.md#independent-air-pages) · [Checks](../../tests/README.md#independent-air-pages). R8e is the current packed multiscale control with local topology maintenance. R8f stores independent regional arrays and solves every resident pressure row. Both use the same 50 ms simulation interval. Timings are wall clock on this host.

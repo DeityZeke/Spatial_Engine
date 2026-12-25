@@ -2,6 +2,23 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Local pressure scheduling
+
+Build `regional_air_tests` in release mode. Capture each command separately on an otherwise idle test host. [R8g results](results/README.md#local-pressure-scheduling) use the [regional test](../tests/regional_air.cpp) and [paired error checks](../tests/README.md#local-pressure-scheduling).
+
+```powershell
+cmake --build build --target regional_air_tests
+build/regional_air_tests.exe --probes
+build/regional_air_tests.exe --pressure
+build/regional_air_tests.exe --cooldown
+build/regional_air_tests.exe --reach
+```
+
+- `--probes` profiles the full solver over ticks 1–20, 21–100 and 101–120. Switch the sources off after tick 100. Repeat four numerical kernels five times in rotating order on each phase's final snapshot. Diffusion uses thermal exchange alone. Prescribed flow adds advection with the last committed face rates. Pressure plus heat recomputes flow and applies the donor bound. Coupled transport carries all gas quantities. Each replay includes scratch and a heat-change norm, excluding source injection, remeshing and publication. Compare the two resolved norms to 10⁻⁷ J. The remaining timing columns repeat that phase's per-tick means for real complete steps. Pressure time includes frame binding, scratch, drive, sweeps and rate construction. Publication includes gas classification and the directory update. Summary time covers final heat index publication. Preparation includes earlier regrids and their summaries. Destruction and overhead contribute to the complete step.
+- `--pressure` runs three pairs per [R8f layout](#independent-air-pages), alternating order by repeat. Report elapsed step times outside the diagnostics, work summed over the run and final population and storage. The second row of each pair contains the peak absolute differences over all ticks. Sample at each source, 3 m above and 2 m along +X. Compare energy and smoke ledgers globally. The wide case runs 100 steps. Each other case runs 400.
+- `--cooldown` runs four fires in a 12 × 6 × 12 m field at ordinary and one-millionth power. Burn for 180 s and cool for 360 s. Each minute reports elapsed milliseconds and work for that window, cumulative peak differences and final quantities. At each boundary reload the local field and compare 17 more steps with uninterrupted local evolution on a copy.
+- `--reach` extends the wide pair to 1,200 ticks or the first workspace refusal, independently per policy. Report consecutive windows of up to 100 successful ticks and check balances after every step. Reload a refused field and check that retrying the step also refuses and preserves the checkpoint. This is a single duration and capacity trial.
+
 ## Independent air pages
 
 Run the [regional test executable](../tests/regional_air.cpp) in release mode without concurrent benchmarks. Capture each CSV separately. [R8f results](results/README.md#independent-air-pages) include regressions.

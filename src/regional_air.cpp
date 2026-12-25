@@ -1,4 +1,5 @@
 #include "regional_air.hpp"
+#include <chrono>
 
 namespace spatial {
 namespace {
@@ -91,10 +92,17 @@ void RegionalAir::classify(Page &p,std::vector<SummaryChange> &changes) const {
     bool previous=f.heated;
     f.changed=f.pressure=false;
     f.weak=true;
+    p.pressure=p.transfer=false;
     Aggregate sum;
     for(size_t i=0;i<p.gas->size();++i) {
         auto &c=p.shape->cells[i];
-        A::observe(f,sum,c.centre,c.size,(*p.gas)[i]);
+        auto &g=(*p.gas)[i];
+        A::observe(f,sum,c.centre,c.size,g);
+        // Scheduling thresholds only. Never discard the underlying inventory.
+        double v=volume(c.size);
+        p.pressure|=std::abs(g.air-v)>v*1e-8 || std::abs(g.joules)>A::capacity*g.air*1e-5;
+        p.transfer|=std::abs(g.joules)>A::capacity*g.air*1e-8 ||
+                    std::abs(g.oxygen-A::oxygen*g.air)>g.air*1e-11 || g.smoke>v*1e-11;
     }
     f.heated=sum.records!=0;
     if(previous || f.heated) changes.push_back({p.shape->bounds,sum,true});
@@ -236,6 +244,7 @@ void RegionalAir::connect(const std::vector<Key> &dirty) {
         work.rows+=s.cells.size();
         ++work.interfaces;
         p->graph=g;
+        p->flow=std::any_of(rates->begin(),rates->end(),[](double v){return v!=0;});
         p->rates=rates;
         edits.push_back({k,p});
         graphs.push_back(g);
@@ -270,6 +279,7 @@ void RegionalAir::connect(const std::vector<Key> &dirty) {
 struct RegionalAir::Frame {
     const Page *page{};
     int lane[8]{};
+    bool pressure{},moving{},touch{};
     std::vector<double> front;
     Mask fine{};
     struct State {
@@ -350,31 +360,57 @@ void RegionalAir::refineSources() {
     }
     remesh(edits);
 }
-void RegionalAir::solve() {
-    auto all=frames();
+void RegionalAir::pressure(std::vector<Frame> &all,bool local) {
     int sky=int(pages.size());
-    const Gas ambient{1,0,A::oxygen,0};
     auto &outside=all.back();
+    // Reconsider faint disturbances on a staggered 16-tick schedule.
+    // A source wakes its page immediately, even between refinement ticks.
+    for(int i=0;i<sky;++i) {
+        auto &r=all[i];
+        auto &p=*r.page;
+        unsigned phase=(unsigned(p.flags.key)*2654435761u)>>28;
+        bool due=local && p.flags.changed && (ticks&15)==phase;
+        if(due && !p.pressure) ++work.revisited;
+        r.pressure=!local || p.pressure || (due && p.flags.pressure);
+        r.moving=r.pressure || p.transfer || due;
+    }
+    if(local) for(auto &f:fires) if(f.on && f.fuel) {
+        int k=int(key(f.position));
+        auto &r=*std::lower_bound(all.begin(),all.begin()+sky,k,[](auto &r,int k){return r.page->flags.key<k;});
+        r.pressure=r.moving=true;
+    }
+    // One ring of real receivers. A fixed pressure boundary on a resident
+    // neighbour does not turn its gas into an infinite reservoir.
+    for(int i=0;i<sky;++i) if(all[i].moving)
+        for(int l=0;l<=6;++l) all[all[i].lane[l]].touch=true;
     outside.density={1};outside.acc={1};
     outside.state.push_back({{},A::ambient,0,0,0});
     for(int i=0;i<sky;++i) {
         auto &r=all[i];
         auto &p=*r.page;
+        work.residentRows+=p.gas->size();
+        work.residentFaces+=p.graph->faces.size();
+        if(!r.touch) continue;
+        work.scratchRows+=p.gas->size();
+        if(r.pressure) work.pressureRows+=p.gas->size();
         r.state.reserve(p.gas->size());
         r.density.reserve(p.gas->size());
-        r.acc.resize(p.gas->size());
+        if(r.pressure) r.acc.resize(p.gas->size());
         r.rates.reserve(p.graph->faces.size());
         for(size_t j=0;j<p.gas->size();++j) {
             auto g=(*p.gas)[j];
             double v=volume(p.shape->cells[j].size);
             r.state.push_back({g,A::ambient+g.joules/(A::capacity*g.air),g.air/A::dt,v/A::dt,0});
-            r.density.push_back(g.air/v);
+            r.density.push_back(r.pressure?g.air/v:1);
         }
     }
     for(int i=0;i<sky;++i) {
         auto &r=all[i];
+        if(!r.touch) continue;
         for(auto &e:r.page->graph->faces) {
-            auto &a=r.state[e.a],&b=all[r.lane[e.lane]].state[e.b];
+            auto &other=all[r.lane[e.lane]];
+            if(!r.pressure && !other.pressure) {r.rates.push_back(0);continue;}
+            auto &a=r.state[e.a],&b=other.state[e.b];
             double t=.5*(a.temperature+b.temperature)-A::ambient;
             double q=(e.axis==1?1.6*t/(50+std::abs(t)):e.axis==0?wind:0)*e.area;
             r.rates.push_back(q);
@@ -386,6 +422,7 @@ void RegionalAir::solve() {
     for(int sweep=0;sweep<8;++sweep) {
         for(int i=0;i<sky;++i) {
             auto &r=all[i];
+            if(!r.pressure) continue;
             auto &g=*r.page->graph;
             const double *density[8];
             for(int j=0;j<8;++j) density[j]=all[r.lane[j]].density.data();
@@ -401,17 +438,65 @@ void RegionalAir::solve() {
                 r.acc[j]=d+.85*((s.rhs+sum)/s.diagonal-d);
             }
         }
-        for(int i=0;i<sky;++i) all[i].density.swap(all[i].acc);
+        for(int i=0;i<sky;++i) if(all[i].pressure) all[i].density.swap(all[i].acc);
     }
     for(int i=0;i<sky;++i) {
         auto &r=all[i];
         for(size_t j=0;j<r.rates.size();++j) {
             auto &e=r.page->graph->faces[j];
             auto &b=all[r.lane[e.lane]];
+            if(!r.pressure && !b.pressure) continue;
             double &rate=r.rates[j];
             rate+=6.*std::abs(e.area)/e.distance*(r.density[e.a]-b.density[e.b]);
             (rate>0?r.state[e.a]:b.state[e.b]).outgoing+=std::abs(rate);
         }
+    }
+}
+template<RegionalAir::Kernel K,bool commit>
+double RegionalAir::solve(Profile *profile,bool local) {
+    using Clock=std::chrono::steady_clock;
+    auto timer=profile?Clock::now():Clock::time_point{};
+    auto mark=[&](double &ms) {
+        auto now=Clock::now();
+        ms=std::chrono::duration<double,std::milli>(now-timer).count();
+        timer=now;
+    };
+    constexpr bool resolve=K==Kernel::pressureHeat || K==Kernel::coupled;
+    auto all=frames();
+    int sky=int(pages.size());
+    const Gas ambient{1,0,A::oxygen,0};
+    auto &outside=all.back();
+    if constexpr(resolve) pressure(all,local);
+    if(profile) mark(profile->pressure);
+    if constexpr(K!=Kernel::coupled) {
+        // Reuse the same face geometry, thermal diffusion and donor rule.
+        // Scalar probes keep density fixed for this one transfer.
+        for(int i=0;i<sky;++i) all[i].front.resize(all[i].page->gas->size());
+        outside.front={0};
+        for(int i=0;i<sky;++i) {
+            auto &r=all[i];
+            for(size_t j=0;j<r.page->graph->faces.size();++j) {
+                auto &e=r.page->graph->faces[j];
+                auto &b=all[r.lane[e.lane]];
+                auto aGas=(*r.page->gas)[e.a],bGas=b.page?(*b.page->gas)[e.b]:ambient;
+                double q=0;
+                if constexpr(K==Kernel::pressureHeat) {
+                    q=r.rates[j];
+                    double out=(q>0?r.state[e.a]:b.state[e.b]).outgoing;
+                    double mass=q>0?aGas.air:bGas.air;
+                    if((q>0 || b.page) && out*A::dt>.55*mass) q*=.55*mass/(out*A::dt);
+                } else if constexpr(K==Kernel::prescribed) q=(*r.page->rates)[j];
+                double mix=std::min(.04*std::abs(e.area)*A::dt/e.distance,
+                                    .018*std::min(aGas.air,bGas.air)*std::abs(e.area));
+                double u=aGas.joules/aGas.air,v=bGas.joules/bGas.air;
+                double joules=(q>0?u:v)*q*A::dt+(u-v)*mix*1.5;
+                r.front[e.a]-=joules;
+                b.front[e.b]+=joules;
+            }
+        }
+        double norm=0;
+        for(auto &r:all) for(double v:r.front) norm+=std::abs(v);
+        return norm;
     }
     for(int i=0;i<sky;++i) {
         auto &r=all[i];
@@ -419,6 +504,8 @@ void RegionalAir::solve() {
             auto &e=r.page->graph->faces[j];
             auto &b=all[r.lane[e.lane]];
             auto aGas=(*r.page->gas)[e.a],bGas=b.page?(*b.page->gas)[e.b]:ambient;
+            if(!r.moving && !b.moving) continue;
+            ++work.transfers;
             auto &u=r.state[e.a],&v=b.state[e.b];
             double &rate=r.rates[j];
             auto gas=rate>0?aGas:bGas;
@@ -435,6 +522,12 @@ void RegionalAir::solve() {
             v.next=v.next+exchange;
         }
     }
+    if constexpr(!commit) {
+        double norm=std::abs(outside.state.front().next.joules);
+        for(int i=0;i<sky;++i) for(size_t j=0;j<all[i].state.size();++j)
+            norm+=std::abs(all[i].state[j].next.joules-(*all[i].page->gas)[j].joules);
+        return norm;
+    }
     for(auto &f:fires) if(f.on && f.fuel) {
         auto k=int(key(f.position));
         auto &r=*std::lower_bound(all.begin(),all.begin()+sky,k,[](auto &r,int k){return r.page->flags.key<k;});
@@ -447,11 +540,22 @@ void RegionalAir::solve() {
         generated=generated+products;
     }
     exported=exported+outside.state.front().next;
+    if(profile) mark(profile->transfer);
     std::vector<PageStore<Page>::Edit> edits;
     std::vector<SummaryChange> summaries;
     for(int i=0;i<sky;++i) {
         auto &r=all[i];
         auto &p=*r.page;
+        if(!r.touch) {
+            if(p.flow) {
+                auto next=std::make_shared<Page>(p);
+                next->flow=false;
+                next->rates=std::make_shared<const Rates>(p.rates->size());
+                edits.push_back({Key(p.flags.key),next});
+                ++work.rateWrites;
+            }
+            continue;
+        }
         // Preserve R8e's tracer equivalence within refined metre blocks.
         for(auto b:p.shape->blocks) if(b.count==8) {
             double sum=0,lo=1e100,hi=0;
@@ -483,16 +587,32 @@ void RegionalAir::solve() {
             ++work.gasWrites;
         }
         if(flow) {
+            next->flow=std::any_of(r.rates.begin(),r.rates.end(),[](double v){return v!=0;});
             next->rates=std::make_shared<const Rates>(std::move(r.rates));
             ++work.rateWrites;
         }
         edits.push_back({Key(p.flags.key),next});
     }
-    if(!summaries.empty()) heat.publish(summaries);
     pages.publish(edits);
+    if(profile) mark(profile->publish);
+    if(!summaries.empty()) heat.publish(summaries);
+    if(profile) mark(profile->summary);
     ++ticks;
+    return 0;
 }
-void RegionalAir::advance() {
+double RegionalAir::probe(Kernel k) const {
+    auto copy=*this;
+    switch(k) {
+        case Kernel::diffusion:return copy.solve<Kernel::diffusion>(nullptr);
+        case Kernel::prescribed:return copy.solve<Kernel::prescribed>(nullptr);
+        case Kernel::pressureHeat:return copy.solve<Kernel::pressureHeat>(nullptr);
+        case Kernel::coupled:return copy.solve<Kernel::coupled>(nullptr);
+    }
+    throw std::invalid_argument("Unknown air probe");
+}
+void RegionalAir::advance(Profile *profile,bool local) {
+    using Clock=std::chrono::steady_clock;
+    auto start=profile?Clock::now():Clock::time_point{};
     work={};
     A policy(width,height,A::Resolution::multiscale);
     policy.ticks=ticks;policy.fires=fires;policy.wind=wind;
@@ -501,7 +621,7 @@ void RegionalAir::advance() {
         policy.locations.emplace(int(k),int(policy.pages.size()));
         policy.pages.push_back(p.flags);
     });
-    auto requests=policy.schedule();
+    auto requests=policy.schedule({},local);
     if(!requests.empty()) {
         std::vector<Change> changes;
         auto cursor=policy.pages.begin();
@@ -522,16 +642,17 @@ void RegionalAir::advance() {
         prepare|=p->shape->cells[p->shape->index(f.position)].size==1;
     }
     if(prepare) refineSources();
-    solve();
+    if(profile) profile->preparation=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
+    solve<Kernel::coupled,true>(profile,local);
 }
-void RegionalAir::step() {
+void RegionalAir::step(Policy policy,Profile *profile) {
     check(fires.size()<=A::maxFires && std::abs(wind)<=1);
     for(auto &f:fires) {
         validate(f.position);
         planBurn(f.model,A::oxygen,f.on,f.fuel,A::dt);
     }
     RegionalAir next=*this;
-    next.advance();
+    next.advance(profile,policy==Policy::local && wind==0);
     *this=std::move(next);
 }
 size_t RegionalAir::cellCount() const {
@@ -613,11 +734,15 @@ RegionalAir RegionalAir::load(records::View data) {
     result.pages.publish(edits);
     result.connect(keys);
     edits.clear();
+    std::vector<SummaryChange> ignored;
     for(auto &src:a.pages) {
         auto p=std::make_shared<Page>(*result.pages.find(src.key));
+        ignored.clear();
+        result.classify(*p,ignored);
         check(int(p->graph->faces.size())==src.faceEnd-src.faceBegin);
         auto rates=std::make_shared<Rates>();
         for(int j=src.faceBegin;j<src.faceEnd;++j) rates->push_back(a.links[j].rate);
+        p->flow=std::any_of(rates->begin(),rates->end(),[](double v){return v!=0;});
         p->rates=rates;
         edits.push_back({Key(src.key),p});
     }

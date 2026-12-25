@@ -154,6 +154,8 @@ Prefer scoped invalidation where correct. Continuous interaction or uncertainty 
 
 ## 7. Selective advancement and budget hierarchy
 
+[Local pressure scheduling](../src/README.md#local-pressure-scheduling) separates a page's pressure work from transport and receipt of flux. An approximate 16-tick cadence for faint disturbances is a caller-selected experiment. Replaying requires the same policy per tick. The key and saved time recover each phase. Passive samples have no scheduling effect.
+
 The scheduler receives declared dependencies, due commitments, process activity and relevance hints. A distant dam supplying an occupied town remains relevant; nearby inert rock may sleep. Use explicit network/dependency relationships, direction, estimated time to impact, potential consequence and ownership. Avoid an unbounded global causality graph until measured benefits justify it.
 
 A phenomenon can have different physical, source, potential influence, actual affected, dependency, observation, active and persistence extents. A moving fire sword's source follows the player; heat, smoke and ignition already emitted remain where their owning processes place them. Invalidate affected support, not every domain touched by a large conservative bounding box unless necessary.

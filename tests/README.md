@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Local pressure scheduling
+
+Run `ctest --test-dir build -R regional_air --output-on-failure`. [Scheduling checks](regional_air.cpp) cover zero work in empty air, a 10⁻⁸ W pulse that retains heat through quiet ticks and subdivision changes, scheduled wake on tick index 16, immediate relighting, observer-independent probes and full fallback under wind reversal. Compare a moved source, shutdown and relight across partial edge pages. Require exact restart under the same schedule and check pressure rows ≤ scratch rows ≤ resident rows.
+
+For [longer paired runs](../benchmarks/README.md#local-pressure-scheduling), compare the local policy with the full regional control every tick. The local policy deliberately changes the pressure boundary and update cadence. Require absolute residuals below 10⁻⁶ for air and oxygen, 10⁻⁷ for smoke and 10⁻⁴ J for heat. Track peak differences in sampled temperature, oxygen, density and smoke, integrated smoke export, stored heat and energy export. The fixtures check temperature below 0.1 K difference, oxygen fraction below 10⁻⁵, stored heat below 100 J and exported smoke below 0.001 difference. At one-millionth power also require less than 0.002 K and 10⁻⁶ oxygen difference and less than 1% of cumulative production for differences in retained heat and exported smoke. These are experiment gates inherited from earlier tail comparisons. They establish no general pointwise error bound.
+
 ## Independent air pages
 
 Run `ctest --test-dir build -R regional_air --output-on-failure`. The [test](regional_air.cpp) checks sparse batch replacement and removal against an ordered map, including both extreme keys. Duplicate and descending keys must fail. Keep old readers through complete retirement and check final release with a weak pointer.
