@@ -8,7 +8,7 @@ A candidate after material coupling is the [Air Lab](../../games/clearing/README
 
 ## Independent wind and thermal feedback
 
-The owner's December 25 notes suggested representing atmospheric movement separately from the inventory it carries. [R10c](../../benchmarks/results/README.md#independent-atmospheric-movement) establishes a steady limited case. Next test a closed feedback loop with small conserved thermal anomalies. Compare fresh projection with reuse of the unchanged geometric operator, measure the lifetime of a usable solution, and distinguish time to change circulation from time to move smoke. Vary padding, partial apertures and connected passages. In particular, fixed outer flux can distort return paths. Test a larger shared exterior and compare against Series before relying on independent patches in open air.
+The owner's December 25 notes suggested representing atmospheric movement separately from the inventory it carries. [R10c](../../benchmarks/results/README.md#independent-atmospheric-movement) establishes a steady limited case. [R10d](../../benchmarks/results/README.md#continuous-thermal-feedback) tested retained geometry, warm starts, independent wind and a bounded thermal response basis. A small fit residual often permits reuse during heating and cooldown. The choice of exterior has a much larger effect on retained heat. Next compare a single extended support with local regions sharing coarser exterior air. Can effluent from one opening reach a second inlet after wind reversal? Account for exterior residence time, buoyant return paths, separation distance, panel edits and the cost of maintaining compatible interface fluxes. Test whether response history needs persistence for equivalent restart.
 
 ## Microvoxel Field Lab v0.13
 

@@ -1,0 +1,147 @@
+#include "thermal_flow.hpp"
+#include "condensed_air.hpp"
+#include <iostream>
+#include <source_location>
+
+using namespace spatial;
+namespace {
+using Mode=ThermalFlow::Mode;
+using Boundary=ThermalFlow::Boundary;
+using Grid=FlowParcelGrid;
+constexpr Box box{{6,0,6},{10,4,10}};
+constexpr Vec source{8.25,.25,8.25};
+constexpr double dt=.05;
+void check(bool ok,std::source_location here=std::source_location::current()) {
+    if(!ok) throw std::runtime_error("Thermal flow check at line "+std::to_string(here.line()));
+}
+template<class F> void rejects(F action) {
+    try {action();} catch(const std::invalid_argument &) {return;}
+    check(false);
+}
+auto wall(double x=8) {
+    Scene s;
+    gridBox(s,{{x-1./32,0,6},{x+1./32,4,10}},1,0);
+    return IndependentAir::panels(16,6,s);
+}
+void singleCell() {
+    // One heated cell on the floor. Four equal lateral returns and a
+    // vertical outlet share the same potential correction.
+    Box b{{8,0,8},{8.5,.5,8.5}};
+    Grid g(b,.5);
+    g.set(source,{1,7500});
+    ThermalFlow f(16,6,b,Mode::fresh,Boundary::open);
+    auto w=f.advance(g,dt,0);
+    double q=.25*(1.6*25/75)*4/5;
+    check(std::abs(f.flux({8.25,.5,8.25},1)-q)<1e-12);
+    check(std::abs(f.flux({8,.25,8.25},0)-q/4)<1e-12);
+    check(f.flux({8.25,0,8.25},1)==0);
+    check(std::abs(w.transport.exported.smoke-dt*q/.125)<1e-12);
+    check(std::abs(g.inventory().joules-7500*(1-dt*q/.125))<1e-10);
+    double before=q;
+    f.advance(g,dt,0);
+    check(f.flux({8.25,.5,8.25},1)<before);
+}
+void fixedControl() {
+    Grid g(box,.5);
+    g.set(source,{1,9000});
+    ThermalFlow f(16,6,box,Mode::fresh,Boundary::fixed);
+    // One prescribed centre and a symmetric support reproduce R10c.
+    Box same{{6,0,6},{10.5,2.5,10.5}};
+    Grid cells(same,.5);
+    cells.set(source,{1,9000});
+    ThermalFlow fixed(16,6,same,Mode::retained,Boundary::fixed);
+    fixed.advance(cells,dt,.5);
+    ImplicitFlow reference(16,6);
+    ImplicitFlow::Thermal forcing[]={{source,60}};
+    reference.update(.5,{},forcing);
+    for(double y=.5;y<2.5;y+=.5) for(double x=6.25;x<10.5;x+=.5) {
+        Vec p{x,y,8.25};
+        check(std::abs(fixed.flux(p,1)-.25*reference.velocity(p).y)<1e-10);
+    }
+    for(int i=0;i<120;++i) check(f.advance(g,dt,0).transport.exported==Grid::Contents{});
+    check(std::abs(g.inventory().smoke-1)<1e-12);
+}
+void compare(Mode mode,double tol) {
+    ThermalFlow f(16,6,box,mode,Boundary::open,tol);
+    Grid half(box,.5);
+    auto slab=wall();
+    double exported=0,in=0;
+    size_t hits=0;
+    for(int step=0;step<160;++step) {
+        auto panels=step<70?slab:nullptr;
+        double wind=step<40?0:step<65?.5:step<100?-.3:0;
+        auto control=half;
+        ThermalFlow fresh(16,6,box,Mode::fresh,Boundary::open);
+        Grid::Deposit s[]={{source,step<80?Grid::Contents{.001,630}:Grid::Contents{}}};
+        auto held=f;
+        auto work=f.advance(half,dt,wind,panels,s);
+        fresh.advance(control,dt,wind,panels,s);
+        check(work.maxImbalance<1e-9 && work.patterns<=4 && work.relativeResidual<=tol+1e-12);
+        if(step!=0 && step!=70) check(f.operatorId()==held.operatorId());
+        if(step==70) check(work.builds==1 && work.patterns<=1);
+        hits+=work.reusedPattern;
+        if(step<70) check(f.flux({8,.25,8.25},0)==0 && half.at({7.75,.25,8.25}).smoke==0);
+        double balance=0;
+        for(double x=6.25;x<10;x+=.5) for(double z=6.25;z<10;z+=.5) {
+            balance+=f.flux({x,4,z},1);
+            double y=x-6;
+            balance+=f.flux({10,y,z},0)-f.flux({6,y,z},0);
+            balance+=f.flux({z,y,10},2)-f.flux({z,y,6},2);
+        }
+        check(std::abs(balance)<1e-9);
+        for(double y=.5;y<=4;y+=.5) {
+            Vec p{8.25,y,8.25};
+            check(std::abs(f.flux(p,1)-fresh.flux(p,1))<(tol?.015:1e-9));
+        }
+        if(!tol) check(std::abs(half.inventory().joules-control.inventory().joules)<1e-6);
+        exported+=work.transport.exported.joules;
+        in+=s[0].amount.joules;
+        check(std::abs(in-exported-half.inventory().joules)<1e-7);
+    }
+    check(exported>0 && (!tol || hits));
+}
+void patterns() {
+    ThermalFlow f(16,6,box,Mode::basis,Boundary::open);
+    auto p=wall();
+    for(int i=0;i<3;++i) {
+        Grid g(box,.25);
+        g.set(source,{1,i==0?9000.:-4500.});
+        if(i==2) g.set({7.25,.25,7.25},{0,3000});
+        auto w=f.advance(g,dt,i?-.5:.5,p);
+        if(!i) check(w.windSolves==1 && w.patterns==1);
+        if(i==1) check(w.reusedPattern && !w.solves);
+        if(i==2) check(!w.windSolves && w.patterns==2);
+        // The same total energy at different inventory pitch drives the same flow.
+        Grid coarse(box,.5);
+        coarse.set(source,{1,i==0?9000.:-4500.});
+        if(i==2) coarse.set({7.25,.25,7.25},{0,3000});
+        ThermalFlow checkFlow(16,6,box,Mode::fresh,Boundary::open);
+        checkFlow.advance(coarse,dt,i?-.5:.5,p);
+        check(std::abs(f.flux({8.25,1,8.25},1)-checkFlow.flux({8.25,1,8.25},1))<1e-10);
+    }
+}
+void rollback() {
+    Grid g(box,.25);
+    ThermalFlow f(16,6,box,Mode::basis,Boundary::open);
+    rejects([&]{f.flux(source,0);});
+    g.set(source,{1,100});
+    auto p=wall();
+    f.advance(g,dt,.5,p);
+    auto old=f;
+    auto original=g;
+    auto inventory=g.inventory();
+    auto before=f.flux({8.25,1,8.25},1);
+    Grid::Deposit bad[]={{source,{1,20}},{source,{0,400000}}};
+    rejects([&]{f.advance(g,dt,-.5,nullptr,bad);});
+    rejects([&]{f.advance(g,dt,0,wall(6));});
+    rejects([&]{f.advance(g,10,1);});
+    check(f.operatorId()==old.operatorId() && f.flux({8.25,1,8.25},1)==before && g.inventory()==inventory);
+    auto a=f.advance(g,dt,.5,p),b=old.advance(original,dt,.5,p);
+    check(a.solves==b.solves && g.inventory()==original.inventory());
+}
+}
+int main() try {
+    singleCell();fixedControl();patterns();rollback();
+    for(auto m:{Mode::retained,Mode::warm,Mode::split,Mode::basis}) compare(m,0);
+    compare(Mode::basis,.02);
+} catch(const std::exception &e) {std::cerr<<e.what()<<'\n';return 1;}

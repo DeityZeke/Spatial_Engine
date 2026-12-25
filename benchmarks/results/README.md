@@ -1,5 +1,45 @@
 # Experimental results
 
+## Continuous thermal feedback
+
+2026-12-25 · R10d following 573c3cc. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Three raw runs](2026-12-25-r10d-feedback.csv) · [Protocol](../README.md#continuous-thermal-feedback) · [Implementation](../../src/README.md#continuous-thermal-feedback) · [Tests](../../tests/README.md#continuous-thermal-feedback). Medians of each statistic over three serial runs. All non-timing columns agreed at recorded precision. The experimental source supplied 12.6 kW to the air plus 0.002625 g/s soot for 30 s followed by 30 s of cooldown.
+
+**Can an evolving plume reuse airflow?** Exact pattern matching saved no nonzero solves in the open plume. Allowing a small relative residual in the area-weighted buoyancy input permitted extensive reuse. The table covers the first 600 ticks of the 4 m open plume, including the first geometry build, transport, diagnostics and audit. One cold tick had zero thermal drive.
+
+| Mode | Projection calls | Mean µs | p95 µs | p99 µs | Peak source Δ°C vs fresh |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fresh projection | 600 | 178.75 | 195.1 | 249.6 | 0 |
+| Retain geometry | 600 | 143.40 | 149.4 | 200.5 | <0.001 |
+| Warm potential | 600 | 114.71 | 126.5 | 129.9 | <0.001 |
+| Split wind and heat | 600 | 142.30 | 147.6 | 155.0 | <0.001 |
+| Four patterns, zero tolerance | 599 | 147.20 | 153.0 | 176.5 | <0.001 |
+| Fit 0.5% | 36 | 28.24 | 143.1 | 150.3 | 0.1855 |
+| Fit 2% | 23 | 24.97 | 24.4 | 150.8 | 0.6060 |
+| Fit 5% | 16 | 24.41 | 23.3 | 149.0 | 1.0023 |
+
+For the 0.5% fit, 563 heating and 581 cooling ticks accepted the existing response set. Mean cooling cost was 24.18 µs. At the heating endpoint this policy held 170,624 bytes versus 98,624 fresh. Both include inventory and scratch. There were 4,670 ordinary heap requests across the 600 heating ticks versus 13,800 fresh. Rebuilds still dominate slow ticks. In the reversing wind shaft the unit wind required just one solve across both phases. Splitting alone saved little time because the thermal driver kept changing.
+
+Across plume, shaft and wind, the largest absolute differences from each independently evolving fresh run with the 0.5% fit were 67.65 J, 0.0000141 g, 0.00116 m³/s and 0.186 °C or less. The 2% fit reached 472.5 J and 0.6061 °C. The 5% fit reached 1,299 J and 1.401 °C. Use 0.5% as the first candidate in further comparisons. No production setting changed.
+
+**Where does the plume go?** Fixed outer normal flow trapped all advected excess in still air. After 60 s the source cell had returned to 12.48 °C even though all 378 kJ and 78.75 mg remained in the box. The open reservoir permits outflow and compensating inflow. Its exports are booked and leave the simulated support permanently.
+
+| Model or fixture | Heat at 30 s, kJ | Heat at 60 s, kJ | Draft at 30 s, m³/s | Draft at 60 s, m³/s |
+| --- | ---: | ---: | ---: | ---: |
+| Fixed 4 m cube | 378.00 | 378.00 | 0.235 | 0.008 |
+| Open 4 m cube | 85.57 | 6.67 | 0.224 | 0.019 |
+| Open 6 × 4 × 6 m | 85.94 | 6.75 | 0.222 | 0.019 |
+| Open 4 × 6 × 4 m | 127.25 | 14.82 | 0.219 | 0.020 |
+| Open cube, 0.25 m inventory | 81.77 | 4.80 | 0.222 | 0.016 |
+| Series 4 m cube | 220.20 | 40.27 | 0.306 | 0.031 |
+| Open shaft | 92.40 | 7.13 | 0.307 | 0.034 |
+| Series shaft | 137.08 | 18.93 | 0.405 | 0.047 |
+
+Experimental rows use fresh projection. The larger domains include the extra space in their inventories. Raising the top allows more heat to stay in transit. Halving inventory pitch kept 512 movement cells while increasing inventory cells from 512 to 4,096. The 2% fit then took 164.22 µs per heating tick. The full Series plume took 43.12 µs per heating tick and included evolving gas, mixing, oxygen and fuel. The major discrepancy is between physical models. Reusing the projection accounts for a much smaller change. Neither model establishes real-world accuracy.
+
+**Staggered pair.** Two independent open cubes spaced 384 m apart ran 3,600 ticks across three cycles. Mean of the six equal phase means was 286.80 µs fresh, 53.13 µs at 0.5% and 47.65 µs at 2%. The 0.5% fit made 334 projections versus 7,200 fresh. Its largest phase p99 was 176.7 µs and the largest phase maximum was 302.9 µs. Peak total heat difference stayed below 89 J. The first source temperature difference stayed below 0.204 °C. These are prescribed inputs to isolated boxes. **The sustained 0.2 ms two-fire target remains open.** No shared exterior, gas transport between cubes, oxygen limitation, material contact or active fuel accounting is included in that pair.
+
+Across all scenarios the largest energy and smoke audit discrepancies were below 7e−9 J and 5e−14 g. The experimental flow imbalance stayed below 5e−11 m³/s. Conserving exported energy does not establish its correct destination. The next comparison should keep that energy in an explicit shared exterior and check return flow, smoke re-entry and support sensitivity.
+
 ## Independent atmospheric movement
 
 2026-12-25 · R10c following 2faef10. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10c-flow.csv) · [Protocol](../README.md#independent-atmospheric-movement) · [Provider](../../src/README.md#independent-atmospheric-movement) · [Checks](../../tests/README.md#independent-atmospheric-movement). All 39 scenarios ran three times. Each reported statistic is the median of that statistic across runs. Non-timing columns agreed at output precision. All times below are in microseconds.

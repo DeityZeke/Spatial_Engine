@@ -1,5 +1,13 @@
 # Acceptance tests
 
+## Continuous thermal feedback
+
+Run `ctest --test-dir build -R "thermal_flow|implicit_flow" --output-on-failure`. [Feedback checks](thermal_flow.cpp) use one heated cell on an impermeable floor as an independent oracle. With four lateral returns and a top outlet of equal area, four fifths of the unconstrained upward rate leaves through the top. Verify heat and tracer spend exactly the corresponding fraction. Check that cooling reduces the next outflow. Compare fixed outer flux with [R10c](implicit_flow.cpp) and require zero exported excess during the still-air control.
+
+Check signed wind, reversed heating, a second heat source, geometry replacement, equal driving energy at two inventory pitches and exact blockage across a complete slab. Over 160 steps compare retained, warm, split and fitted responses against fresh projections from the same starting inventory on each step. Sum exterior air flux independently and close the heat budget. Reject a late excessive deposit, a perimeter slab and an unstable donor spend. Compare retained operator identity, flux, inventory and subsequent advancement with an untouched copy.
+
+The [driver](../benchmarks/thermal_flow.cpp) also compares independently evolving histories. Each fit threshold is a relative forcing residual. Physical errors and resource discrepancies are measured separately.
+
 ## Independent atmospheric movement
 
 Run `ctest --test-dir build -R implicit_flow --output-on-failure`. [Headless checks](implicit_flow.cpp) exercise the opt-in [provider and passive inventories](../src/README.md#independent-atmospheric-movement). The reference clients retain Series.

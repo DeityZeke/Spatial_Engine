@@ -43,6 +43,7 @@ class FlowParcelGrid {
         double smoke{},joules{}; // nonnegative smoke mass, signed energy departure
         bool operator==(const Contents &) const = default;
     };
+    struct Deposit { Vec point; Contents amount; };
     struct Receipt {
         Contents exported;
         double moved{}; // gross m³ through active faces, including exits
@@ -54,6 +55,10 @@ class FlowParcelGrid {
     Contents inventory() const;
     Receipt advance(const ImplicitFlow &,double seconds);
   private:
+    friend class ThermalFlow;
+    // Whole-tile normal velocities on the low and high faces.
+    struct Faces {std::array<double,3> low{},high{};};
+    Receipt transport(const ImplicitFlow *,std::span<const Faces>,double,std::span<const Deposit>);
     Box bounds;
     double pitch;
     std::array<int,3> size,stride;

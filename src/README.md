@@ -48,6 +48,29 @@ The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies f
 - Keep the regular pressure guard around coarse disturbances. Never merge a fresh ring of otherwise absent air. With 2 m cells present, advance every resident leaf. The one-metre sleeping distance no longer bounds physical reach. Heat, density and oxygen still advance together every 50 ms. Republish thermal pages only on a change to heat, its weight or representation. The solver still inspects resident state.
 - For a fully awake multiscale solve, cache ordered per-cell pressure contributions. Six equal coefficients use a fixed row. Other rows use an extra list. A panel edit invalidates the cache. Regridding may retain unaffected rows. Eight Jacobi sweeps alternate density buffers. `step(true)` retains the face loop as a control on the same discretization. The [measurements](../benchmarks/results/README.md#multiscale-air) include retained cache capacity. Peak scratch counts principal solve vectors, excluding temporary cache construction, topology staging and allocator overhead.
 
+### Continuous thermal feedback
+
+[ThermalFlow](thermal_flow.hpp) is an opt-in local experiment layered on [FlowParcelGrid](implicit_flow.hpp). The caller owns smoke mass and signed excess joules. The solver owns a derived, immutable snapshot of the last movement and reusable numerical state. Use one fixed, half-metre aligned box of up to 8,192 movement cells within a 2–512 m square domain, height 2–512 m. The inventory grid must span that box at 0.5, 0.25 or 0.125 m pitch and fit its own cell budget. This is a bounded dense experiment. [ImplicitFlow](#independent-atmospheric-movement) remains the sparse background experiment. Both games retain Series.
+
+Call `advance` once per interval with signed X wind in [−1, 1] m/s, the complete panel snapshot and any deposits for this interval. A replacement panel pointer invalidates the graph and all responses. Panels entirely outside the support have no effect. Reject a slab straddling the outer face. Use internal slabs for physical closures. Open fractions are averaged over each half-metre tile.
+
+1. Aggregate beginning-of-step energy. Divide each sum by 0.125 m³ × 1,200 J/(m³ K) for temperature departure. Evaluate the [buoyancy law](#independent-atmospheric-movement) at the average temperature of each conducting vertical interface. No forcing comes from smoke.
+2. Project face rates using the [shared conjugate gradient routine](flow_projection.hpp). With `fixed`, exterior normal flow equals the uniform background. With `open`, a zero-potential reservoir permits incoming and outgoing corrections on all exposed sides. The y = 0 floor always blocks flow. Prescribed exterior potential is a boundary approximation. The reservoir never returns previously exported heat or smoke.
+3. Check absolute imbalance below 1e−9 m³/s at every cell and the reservoir. Use the same outgoing donor fractions for heat and smoke. Deposit each supplied amount once after advection, with effects on motion starting next step. The caller accounts for delivered quantities and consumes the returned export receipt. Supply integrated quantities in each deposit. Keep its source debit coordinated externally.
+4. Check finite inventories, donor limits and coarse departures from −200 to +2,000 °C. A rejected step leaves the previous inventory, motion and reusable state published. `flux` reads the signed m³/s used for that interval at an aligned half-metre face centre. Hold a copy of the solver when comparing operator identities.
+
+| Mode | Reused information |
+| --- | --- |
+| fresh | Rebuild connectivity and solve combined forcing from zero. |
+| retained | Keep the graph and aperture data. Solve combined forcing from zero. |
+| warm | Also seed potential from the last step and solve the remaining imbalance. |
+| split | Project a unit wind once when needed. Scale it independently and project current thermal forcing each step. |
+| basis | Keep split wind plus at most four orthonormal thermal forcing patterns and their projected fluxes. |
+
+The [response fit](thermal_flow.cpp) uses the nonlinear buoyancy speed multiplied by the square root of each face's open area. Two orthogonalization passes fit the current vector. Apply the coefficients to previously projected fields. Reuse if the remaining Euclidean norm divided by the original norm is at most the chosen tolerance (0–0.1, numerical floor 1e−12). Otherwise project the normalized residual and append it. A miss with four patterns restarts from the complete current driver. The tolerance bounds the omitted input component for this solve. It gives no bound on accumulated temperature, local draft or smoke error. A restart can change an approximate trajectory. No R10d checkpoint contract exists.
+
+[Measurements](../benchmarks/results/README.md#continuous-thermal-feedback) separate projection error from differences with Series. This model has no evolving gas density, oxygen feedback, diffusive mixing, material exchange or common exterior between boxes.
+
 ### Independent atmospheric movement
 
 [ImplicitFlow](implicit_flow.hpp) is an opt-in headless experiment in steady flow. It accepts the [same panel snapshots](condensed_air.hpp) as Series. Both playable clients still use the eight-sweep reference. Build an open domain 2–100,000 m square and 2–512 m high. Only the background provider was exercised at 10 km. Panel compilation retains its 512 m limit. Call `update` with the complete current panel snapshot, signed X wind up to 1 m/s and optional half-metre cell centre temperature departures in −200 to +2,000 °C. Omit zero departures. The caller owns physical temperatures. Reading velocity, counts or allocation identity is passive. Hold a copy to retain an old solution.

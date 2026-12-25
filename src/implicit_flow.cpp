@@ -1,6 +1,6 @@
 #include "implicit_flow.hpp"
 #include "air_panels.hpp"
-#include <numeric>
+#include "flow_projection.hpp"
 #include <tuple>
 
 namespace spatial {
@@ -80,49 +80,22 @@ std::vector<Input> partition(std::span<const AirTile> tiles,std::span<const Impl
     return parts;
 }
 using Triple=std::array<double,3>;
-struct Edge {int a,b,d;double area;};
+using projection::Edge;
 
 // Neumann projection. The exterior supplies the unmodified wind through
 // the box boundary. Only differences in potential matter. Each connected
 // component has zero net forcing, including sealed components.
 void project(std::span<const Edge> edges,std::vector<Triple> &delta,ImplicitFlow::Work &work) {
     size_t n=delta.size();
-    std::vector<double> potential(n),r(n),direction(n),product(n);
+    std::vector<double> potential(n),r(n);
     for(auto e:edges) {
         double q=delta[e.a][e.d];
         r[e.a]-=q;
         r[e.b]+=q;
     }
-    direction=r;
-    auto dotProduct=[](const auto &a,const auto &b) {
-        return std::inner_product(a.begin(),a.end(),b.begin(),0.);
-    };
-    double norm=dotProduct(r,r);
     work.unknowns+=n;
     work.interfaces+=edges.size();
-    // Use a strict residual so that a stationary, sealed tracer cannot
-    // acquire appreciable spurious transport from the projection.
-    for(int step=0;norm>1e-22;++step) {
-        if(step>=1024) throw std::runtime_error("Flow projection did not converge");
-        std::fill(product.begin(),product.end(),0.);
-        for(auto e:edges) {
-            double q=e.area*(direction[e.a]-direction[e.b]);
-            product[e.a]+=q;
-            product[e.b]-=q;
-        }
-        double denom=dotProduct(direction,product);
-        if(!(denom>0)) throw std::runtime_error("Invalid flow projection");
-        double scale=norm/denom;
-        for(size_t i=0;i<n;++i) {
-            potential[i]+=scale*direction[i];
-            r[i]-=scale*product[i];
-        }
-        double next=dotProduct(r,r);
-        for(size_t i=0;i<n;++i) direction[i]=r[i]+next/norm*direction[i];
-        norm=next;
-        work.rows+=n;
-        ++work.iterations;
-    }
+    projection::solve<false>(edges,potential,r,work);
     std::fill(r.begin(),r.end(),0.);
     for(auto e:edges) {
         double &q=delta[e.a][e.d];
@@ -295,6 +268,12 @@ FlowParcelGrid::Contents FlowParcelGrid::inventory() const {
 }
 FlowParcelGrid::Receipt FlowParcelGrid::advance(const ImplicitFlow &flow,double seconds) {
     for(int d=0;d<3;++d) require(bounds.hi[d]<=flow.extent()[d]);
+    auto receipt=transport(&flow,{},seconds,{});
+    data.swap(next);
+    return receipt;
+}
+FlowParcelGrid::Receipt FlowParcelGrid::transport(const ImplicitFlow *background,
+        std::span<const Faces> faces,double seconds,std::span<const Deposit> deposits) {
     require(seconds>0 && std::isfinite(seconds));
     Receipt receipt;
     std::fill(next.begin(),next.end(),Contents{});
@@ -323,17 +302,32 @@ FlowParcelGrid::Receipt FlowParcelGrid::advance(const ImplicitFlow &flow,double 
         };
         // Binary-aligned parcel faces stay inside the donor's parent or
         // coincide with its boundary. One lookup supplies all six traces.
-        if(auto region=flow.find(centre)) {
-            auto c=region->cell(centre);
-            double scale=region->input.heat.empty()?flow.wind:1.;
+        if(!background) {
+            Vec p=(centre-bounds.lo)*2;
+            auto size=(bounds.hi-bounds.lo)*2;
+            int parent=int(p.x)+int(size.x)*(int(p.y)+int(size.y)*int(p.z));
+            auto &v=faces[parent];
             for(int d=0;d<3;++d) for(int sign:{-1,1}) {
-                double u=(d==0?flow.wind:0)+scale*c.at(d,sign*pitch);
+                double t=p[d]-int(p[d])+sign*pitch;
+                transfer(d,sign,sign*((1-t)*v.low[d]+t*v.high[d]));
+            }
+        } else if(auto region=background->find(centre)) {
+            auto c=region->cell(centre);
+            double scale=region->input.heat.empty()?background->wind:1.;
+            for(int d=0;d<3;++d) for(int sign:{-1,1}) {
+                double u=(d==0?background->wind:0)+scale*c.at(d,sign*pitch);
                 transfer(d,sign,sign*u);
             }
-        } else transfer(0,flow.wind<0?-1:1,std::abs(flow.wind));
+        } else transfer(0,background->wind<0?-1:1,std::abs(background->wind));
         give(next[i],i,1-outgoing);
     }
-    data.swap(next);
+    for(auto &source:deposits) {
+        auto &to=next[index(source.point)];
+        require(source.amount.smoke>=0);
+        to.smoke+=source.amount.smoke;
+        to.joules+=source.amount.joules;
+        require(std::isfinite(to.smoke) && std::isfinite(to.joules));
+    }
     return receipt;
 }
 } // namespace spatial

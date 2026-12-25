@@ -2,6 +2,25 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Continuous thermal feedback
+
+Build the optional Release [driver](thermal_flow.cpp). From the project root run
+
+```powershell
+cmake --build build --target thermal_flow_bench
+build/thermal_flow_bench.exe
+```
+
+Run three times serially and prepend a run number to the CSV. [Recorded results](results/README.md#continuous-thermal-feedback) include all phases, with no discarded warm-up. Each row covers the previous 600 ticks of 50 ms. Feed the source for 30 s then cool for 30 s. The source is 0.25 m above the floor, offset +0.25 m in X and Z from the centre. Supply 630 J and 0.00013125 g of soot per lit step, equivalent to the atmospheric share of the default 4.5 kg/h wood burner at full output. Series advances its actual burner with oxygen feedback and audits against its own production.
+
+- Plume uses a 4 m cube. Shaft adds four 1 m wide walls from y = 0.5 to 3.5 m around the centre. Wind uses this shaft with +0.5, −0.5, 0 and +0.25 m/s X wind in successive 15 s periods. Compare [all modes](../src/README.md#continuous-thermal-feedback) including basis with zero tolerance and fits at 0.5%, 2% and 5%. Use Series as a separate behavioural reference.
+- Fixed prescribes zero exterior motion in still air. Wide expands the footprint to 6 × 6 m. Tall raises the top to 6 m. Fine halves inventory pitch to 0.25 m and divides each deposit equally among the eight children of the original source cell. Report the mean temperature in the same physical source volume. Each variant has a fresh solve control.
+- Pair runs three cycles on independent 4 m cubes centred 384 m apart in 512 m coordinates, with the second schedule delayed by 5 s. Sum heat, smoke and signed draft. Use the first source temperature. No common exterior, shared pressure or inter-box exchange is simulated.
+
+Times include movement preparation, transport, publication, inventory audit and probes. Read draft across the central square metre at y = 2 m for the movement just used. Read inventory and temperature after deposition. Each phase reports mean, median, p95, p99 and max wall time. Counts cover that phase, fit residuals and errors are maxima, physical inventory and cumulative exports are endpoints. Delta columns compare against the **independent fresh history** at matching ticks. Zero counters for unsupported diagnostics such as Series fit residual are inapplicable. Solves count projection calls, including zero-iteration projections. Hits count accepted nonzero thermal patterns. Cold zero forcing needs no basis solve.
+
+Ordinary heap requests use [allocation tracking](allocation_meter.hpp). Live bytes compare the phase endpoint with the pre-fixture allocator baseline, excluding precompiled geometry inputs and control histories. They include the Series probe snapshot at reporting time. Peak extra bytes measure the largest increase within a tick. Timing summaries exclude CSV formatting and sorting. The driver rejects budget discrepancies above 1e−5 J or 1e−9 g and checks tight trajectory agreement for the zero-tolerance variants.
+
 ## Independent atmospheric movement
 
 Build the optional [probe](implicit_flow.cpp) in Release. From the repository root run
