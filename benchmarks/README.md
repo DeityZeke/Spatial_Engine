@@ -2,6 +2,26 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Fuel mass and thermal refinement
+
+Use Release. The last three [benchmark](combustion.cpp) runs require the original [coupled moving history](#atmospheric-history-and-local-graphs). Each command writes CSV to stdout. [Results](results/README.md#fuel-mass-and-thermal-refinement) retain all seven runs.
+
+```powershell
+cmake --build build --target combustion_bench
+build/combustion_bench.exe profiles
+build/combustion_bench.exe unguarded
+build/combustion_bench.exe thermal
+build/combustion_bench.exe fine
+build/combustion_bench.exe cool build/history/move60.cha
+build/combustion_bench.exe weighted build/history/move60.cha
+build/combustion_bench.exe thermal-cool build/history/move60.cha
+```
+
+- **Source sweep.** Use a single 250 g charge at (16.25, 0.25, 24.25) in a 56 × 6 × 56 m open patch. Run 60 s lit, then 180 s off. Compare each tick with local R8g using identical production and the eight R8h offsets. Use R8k, then remove only its extra oxygen test, then try [thermal refinement](../src/README.md#fuel-mass-and-thermal-refinement). Change one input at a time from the 4.5 kg/h case. Test 1 and 3 kg/h, 0.25 kg extra water per kg, zero and fourfold soot, half and double oxygen demand. Arrival is the first tick reaching 1 mg of cumulative soot export, zero if unreached. Time the candidate step alone including maintenance. Report each minute's mean and end storage with shared topology counted once. Errors are running maxima.
+- **Fixed control.** Repeat the first minute for each base rate with a central fire in 12 × 6 × 12 m. Compare local R8g and four independent variants with an exhaustive 6,912-cell AirField at 0.5 m. Sample source, +3 and +5 m vertically, +2 and +4 m horizontally. Quarter uses a 0.025 K front scale with the same energy weight. Report final carrier cells and peak absolute errors including one-metre transmission.
+- **Cooldown.** Branch before separation from the same minute-60 checkpoint. Extinguish both legacy burners. Verify identical starting inventory and exports, unchanged production and per-step balances through five more minutes. Compare R8k, R8k with only the extra neighbour weight of eight, and the thermal policy against coupled R8i. Sample all 40 former fire positions at 0.25, 2.25 and 5.75 m each tick. Export differences are signed candidate minus coupled at report time. Tracer is in the old arbitrary units.
+- All runs use 50 ms ticks, calm air and no obstructions. Reject absolute ledger residuals ≥0.01 J or ≥10⁻⁶ in any other component's own units. The combined component residual is their largest numerical magnitude. Probe and flux comparisons are diagnostics.
+
 ## Plume accuracy and transfer maps
 
 Use Release. The final two commands require the [coupled history](#atmospheric-history-and-local-graphs) files under `build/history`. [Results](results/README.md#plume-accuracy-and-transfer-maps) identify the comparisons and limits.

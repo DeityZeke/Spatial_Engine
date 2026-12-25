@@ -75,11 +75,18 @@ Vec Hearth::emission(int i) const {
     // Display response for the current exposure. No extra thermal source.
     double response = rangeKit ? .85 : forgeKit && i == plate ? 0 : i == plate ? .55 : forgeKit && i == 2 ? .85 : .7;
     double t = temperature(i);
-    auto ramp = [t](double from, double to) {
-        double u = std::clamp((t - from) / (to - from), 0., 1.);
-        return u * u * (3 - 2 * u);
+    if (t <= 480 || !response)
+        return {};
+    // Sample Planck radiance at three wavelengths relative to 650 nm
+    // at 900 C. Compress the exposure separately from the band ratios.
+    auto band = [kelvin = t + 273.15](double nm) {
+        constexpr double c2 = 1.4388e7; // nm K
+        return std::pow(650 / nm, 5) * std::expm1(c2 / (650 * 1173.15)) / std::expm1(c2 / (nm * kelvin));
     };
-    return Vec{1.6 * ramp(480, 895), .95 * ramp(620, 1120), .78 * ramp(800, 1420)} * response;
+    double red = band(650);
+    double exposure = 2.1 * std::sqrt(red / (red + .7)) * std::min(1., (t - 480) / 60);
+    // This renderer adds display values directly, including nearby spill.
+    return Vec{1, std::sqrt(band(550) / red), std::sqrt(band(450) / red)} * (exposure * response);
 }
 int Hearth::column(int i) const {
     auto &p = piece(i).body.pose();

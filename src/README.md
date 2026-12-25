@@ -48,6 +48,23 @@ The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies f
 - Keep the regular pressure guard around coarse disturbances. Never merge a fresh ring of otherwise absent air. With 2 m cells present, advance every resident leaf. The one-metre sleeping distance no longer bounds physical reach. Heat, density and oxygen still advance together every 50 ms. Republish thermal pages only on a change to heat, its weight or representation. The solver still inspects resident state.
 - For a fully awake multiscale solve, cache ordered per-cell pressure contributions. Six equal coefficients use a fixed row. Other rows use an extra list. A panel edit invalidates the cache. Regridding may retain unaffected rows. Eight Jacobi sweeps alternate density buffers. `step(true)` retains the face loop as a control on the same discretization. The [measurements](../benchmarks/results/README.md#multiscale-air) include retained cache capacity. Peak scratch counts principal solve vectors, excluding temporary cache construction, topology staging and allocator overhead.
 
+### Fuel mass and thermal refinement
+
+R8l adds [FuelCharge](fuel.hpp) to the optional environment library. The host chooses fuel properties and retains them across reload. A field using this adapter must use grams of soot for **all** smoke sources and initial conditions. The generic Burner and ISM1 data have no unit tag. Keep legacy fields separate.
+
+```cpp
+spatial::FuelCharge wood({.addedWaterKg=.25});
+spatial::IndependentAir air(56,6);
+air.burners().push_back(wood.burner({16.25,.25,24.25},.25,3./3600));
+air.step(spatial::IndependentAir::thermal());
+auto receipt=wood.use(air.production().joules); // one fuel from an empty field
+auto light=wood.transmission(air.at({16.25,3.25,24.25}).smoke,1);
+```
+
+- Pass reference fuel kg and kg/s. The [adapter](fuel.cpp) subtracts evaporation costs and splits the remaining energy. The solver debits its **air share** in joules. Oxygen and soot use the same accepted fraction, including on a partial final tick. For different charges compute each receipt from that burner's decrease in stock over a successful tick, excluding refuels. A cumulative reading must never be applied twice. Drying, radiation and material shares are reported outputs awaiting receivers. See [units and assumptions](../docs/Environmental_and_Resource_Systems.md#adaptive-atmosphere).
+- The optional thermal policy uses excess heat divided by reference volumetric capacity, `(T − ambient) × relative density`. Its 0.1 K front scale corresponds to 120 J/m³. The additional neighbour jump uses eight times the difference of this quantity. Both are trial parameters. Original temperature, oxygen fraction and density rules still apply. This replaces only R8k's additional oxygen guard. The historical policies remain unchanged. Pass the selected policy again after restart.
+- [Tests](../tests/README.md#fuel-mass-and-thermal-refinement) and [measurements](../benchmarks/results/README.md#fuel-mass-and-thermal-refinement) cover partial charges, older disturbances, varying emissions and a fixed grid. Open boundaries remain a significant error source.
+
 ### Plume accuracy and transfer maps
 
 R8k extends the [independent smoke trial](#independent-smoke-transport). The original `step()` remains the R8j control. To exercise the calibrated variant, call `a.step(IndependentAir::plume())` each tick, including after ISM1 reload. Policies and maps are transient. The two channels still choose their partitions independently.

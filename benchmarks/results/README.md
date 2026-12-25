@@ -1,5 +1,37 @@
 # Experimental results
 
+## Fuel mass and thermal refinement
+
+2026-12-25 · R8l following b90ca42. Ryzen 7 7800X3D, Windows Release, LLVM MinGW. [Protocol](../README.md#fuel-mass-and-thermal-refinement) · [Model](../../src/README.md#fuel-mass-and-thermal-refinement) · [Checks](../../tests/README.md#fuel-mass-and-thermal-refinement). These are local numerical comparisons. The [external measurements](../../docs/Environmental_and_Resource_Systems.md#adaptive-atmosphere) inform inputs only. Single runs overlapped other checks, so timings are indicative.
+
+**One minute burning, three cooling.** Compare [R8k](2026-12-25-r8l-profiles.csv), [without its extra oxygen test](2026-12-25-r8l-unguarded.csv) and [thermal refinement](2026-12-25-r8l-thermal.csv) against local R8g. At 4.5 kg/h the first minute consumed 75 g of reference fuel and 93.3 g oxygen, producing 157.5 mg soot and releasing 1.26 MJ. The air received 756 kJ. Radiation and material receipts were 378 and 126 kJ. Adding 18.75 g water cost 48.589 kJ and reduced air delivery to 726.847 kJ. No additional evaporation source was injected into air.
+
+At 60 s with thermal refinement, changing soot yield from zero through nominal to fourfold changed tracer cells from 0 to 1,698 to 2,725. Carrier cells stayed at 7,071. One-metre transmission at source concentration changed from 100% through 87.15% to 57.69%. Halving and doubling oxygen demand left the same thermal cell count, while R8k varied from 6,126 to 7,169. These fires had sufficient oxygen. R8k and thermal mean step times for the nominal large fire were 0.46 and 0.71 ms over that minute. The 0.2 ms sustained target remains open.
+
+The new sources do **not** reproduce the original tight agreement with R8g. Even changing only soot can alter that control's air partition. For 1 kg/h R8k differed by 0.547 K and 2,728 J in the first minute. At 3 kg/h, 1 mg crossed the boundary at tick 668 versus 697. The old arbitrary tracer threshold cannot serve as a physical mass tolerance.
+
+**[Fixed 0.5 m control](2026-12-25-r8l-fine.csv).** Peak errors over the three rates in a separate 12 m patch. Each row compares to the same dense method. Maxima may occur at different rates.
+
+| Method | Temperature K | Oxygen fraction | Heat export J | 1 m transmission, percentage points | Air cells at 4.5 kg/h |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| R8g local | 0.553 | 8.57e-5 | 14,309 | 0.165 | 1,676 |
+| Independent without extra guard | 0.766 | 1.37e-4 | 16,613 | 0.368 | 1,662 |
+| R8k | 0.0352 | 2.96e-6 | 4,224 | 0.379 | 3,398 |
+| Thermal 0.1 K | 0.0242 | 1.72e-6 | 3,519 | 0.378 | 3,853 |
+| Thermal 0.025 K | 0.00399 | 3.80e-7 | 1,224 | 0.378 | 5,281 |
+
+Tighter thermal support improved peak temperature agreement overall. It did little for the largest optical discrepancy. Even the tightest run exceeded 100 J export difference. The dense solver is another discretization, with no experimental validation of these plumes.
+
+**Cooldown of the legacy moving pair.** Equal 2,730,408 J starting excess at minute 60. Both fires off for 6,000 ticks. At five minutes R8i retained 581,624 J with 70,928 cells. Positive inventory differences below mean less net heat left the field.
+
+| Candidate | Extra retained J at 60 s | Extra retained J at 300 s | Peak K across 120 probes | Final air cells |
+| --- | ---: | ---: | ---: | ---: |
+| [R8k](2026-12-25-r8l-cool.csv) | 226.8 | 901.1 | 0.00390 | 37,694 |
+| [R8k plus energy jump](2026-12-25-r8l-weighted.csv) | −31.9 | 365.0 | 0.00390 | 63,191 |
+| [Thermal](2026-12-25-r8l-thermal-cool.csv) | 12,244.6 | 33,314.3 | 0.05351 | 74,433 |
+
+Peak absolute heat balance residual stayed below 0.000003 J. Export discrepancies therefore concern where heat travels. More cells alone did not recover the coupled trajectory. Keep the new policies experimental and isolate boundary fluxes before choosing a default or repeating the full hour.
+
 ## Plume accuracy and transfer maps
 
 2026-12-25 · R8k following e7934aa. Ryzen 7 7800X3D, Windows Release, LLVM MinGW. [Protocol](../README.md#plume-accuracy-and-transfer-maps) · [Implementation](../../src/README.md#plume-accuracy-and-transfer-maps) · [Checks](../../tests/README.md#plume-accuracy-and-transfer-maps). Headless, calm, open air. The existing coupled and R8j paths remain available.

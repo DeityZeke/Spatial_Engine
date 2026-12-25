@@ -235,7 +235,7 @@ Each new tank starts with 4 L at 12 °C. Earlier range saves receive this starte
 
 ## Forge
 
-Launch [Microvoxel Forge.cmd](../microvoxel/Forge.cmd) or [Traditional 3D Forge.cmd](../traditional_3d/Forge.cmd). Both start paused. Four portions of wood have heated the iron on the pad for 210 simulated seconds with the door and window open. The fire is now out. The iron is about 894 °C and the wax is solid.
+Launch [Microvoxel Forge.cmd](../microvoxel/Forge.cmd) or [Traditional 3D Forge.cmd](../traditional_3d/Forge.cmd). Both start paused. Four portions of wood have heated the iron on the pad for 210 simulated seconds with the door and window open. The fire is now out. The iron is about 894 °C and the wax is solid. The glow now follows [three temperature-dependent spectral samples](../../docs/Environmental_and_Resource_Systems.md#reversible-melting-and-visible-heat) and fades towards red as the iron cools. The 6 kW pad still represents a prescribed transfer experiment.
 
 ![The hot iron illuminates the tray on the ledge](forge-rack.png)
 

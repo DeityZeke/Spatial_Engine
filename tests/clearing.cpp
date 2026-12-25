@@ -1584,6 +1584,7 @@ void forgeTrial(Style style) {
         w.tick(f.air);
     auto glow = h.emission(2);
     CHECK(w.burning && glow.x > 1 && !h.state(3).liquid);
+    CHECK(glow.y > .1 && glow.y < .3 * glow.x && glow.z < .15 * glow.y);
     double hot = h.temperature(2);
     auto inventory = h.piece(2).inventory();
     w.apply(Action::fire);

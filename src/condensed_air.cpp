@@ -240,7 +240,7 @@ struct TransferMesh {
 // Delivered after donor limiting, in the same order as mesh visit().
 struct AirMotion {
     std::shared_ptr<const TransferMesh> layout;
-    double oxygenGuard{};
+    IndependentAir::Policy refinement;
     std::shared_ptr<const TransferMesh> mesh;
     std::vector<double> mass,flux;
     std::vector<std::pair<Vec,double>> emissions;
@@ -324,7 +324,8 @@ int desired(double delta) {
 }
 template<class V,bool tracer=false>
 Splits adaptation(const TransferMesh &m,std::span<const V> state,unsigned channels=15,
-                  bool hysteresis=true,bool frontGuard=true,bool singleLevel=true,double oxygenGuard=0) {
+                  bool hysteresis=true,bool frontGuard=true,bool singleLevel=true,
+                  const IndependentAir::Policy &policy={}) {
     size_t n=m.cells.size();
     std::vector<FieldReading> sample(n+1);
     std::vector<double> jump(n+1);
@@ -347,6 +348,14 @@ Splits adaptation(const TransferMesh &m,std::span<const V> state,unsigned channe
         if constexpr(tracer || std::is_same_v<V,Gas>)
             d=std::max({d,1200*std::abs(a.oxygen-b.oxygen),2000*std::abs(a.smoke-b.smoke),
                         40*std::abs(a.density-b.density)});
+        // Resolve gradients of stored heat even in diffuse, older plumes.
+        // Use excess energy density, independent of soot and fuel chemistry.
+        if constexpr(std::is_same_v<V,Gas>) {
+            if(policy.energyWeight>0) {
+                double delta=(a.degrees-A::ambient)*a.density-(b.degrees-A::ambient)*b.density;
+                d=std::max(d,policy.energyWeight*std::abs(delta));
+            }
+        }
         jump[left]=std::max(jump[left],d);
         jump[right]=std::max(jump[right],d);
     });
@@ -363,10 +372,12 @@ Splits adaptation(const TransferMesh &m,std::span<const V> state,unsigned channe
             auto &a=sample[i];
             double strength=std::max({std::abs(a.degrees-A::ambient)/1.5,
                                       a.smoke/.0006,std::abs(a.oxygen-o2)/.001});
-            // Only the near-front test uses oxygen deficit per volume.
-            // Coarser jump thresholds and all tracer decisions stay independent.
-            if(oxygenGuard>0)
-                strength=std::max(strength,std::abs(a.oxygen-o2)*a.density/oxygenGuard);
+            // Optional front tests use departures per volume. The tracer
+            // never requests finer carrier support.
+            if(policy.thermalGuard>0)
+                strength=std::max(strength,std::abs(a.degrees-A::ambient)*a.density/policy.thermalGuard);
+            if(policy.oxygenGuard>0)
+                strength=std::max(strength,std::abs(a.oxygen-o2)*a.density/policy.oxygenGuard);
             auto &f=front[block[i]];
             if(jump[i]>1e-5) f=std::max(f,strength);
             bool fine=jump[i]>1e-5 && std::max(strength,std::abs(a.density-1)/.035)>(c.level || !hysteresis?1.:.18);
@@ -572,7 +583,8 @@ template<bool C> void AdaptiveTransport<C>::advance(bool reuse,Meter &meter,AirM
         }
     } else if(regrid) {
         Splits split;
-        if(mesh) split=adaptation<Value>(*mesh,data,15,true,true,true,motion?motion->oxygenGuard:0);
+        if(mesh) split=adaptation<Value>(*mesh,data,15,true,true,true,
+                                         motion?motion->refinement:IndependentAir::Policy{});
         requestSources<C>(split,width,height,fires);
         bool changed=!mesh || split!=mesh->splits;
         meter.mark(&Profile::adapt);
@@ -1037,7 +1049,9 @@ void IndependentAir::step(Policy policy,Profile *profile,Flow *sample) {
     valid(policy.mapping==Mapping::cached || policy.mapping==Mapping::local || policy.mapping==Mapping::direct);
     valid(policy.smoke==Smoke::independent || policy.smoke==Smoke::aligned);
     valid(std::isfinite(policy.oxygenGuard) && policy.oxygenGuard>=0);
-    motion.oxygenGuard=policy.oxygenGuard;
+    valid(std::isfinite(policy.energyWeight) && policy.energyWeight>=0);
+    valid(std::isfinite(policy.thermalGuard) && policy.thermalGuard>=0);
+    motion.refinement=policy;
     if(auto layout=policy.layout) {
         valid(layout->ticks==gas.ticks+1 && layout->width==gas.width && layout->height==gas.height &&
               layout->sealed==gas.sealed && layout->mesh);

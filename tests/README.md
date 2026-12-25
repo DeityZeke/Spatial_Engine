@@ -1,5 +1,13 @@
 # Acceptance tests
 
+## Fuel mass and thermal refinement
+
+[Independent smoke tests](independent_smoke.cpp) cover the 75 g reference charge, added water, reduced oxygen, oxygen supply limits, depletion partway through a tick and restart with the caller retaining the fuel conversion. Check separate receipts against analytical totals. Verify nonnegative inputs, valid shares, positive usable heat, optical path length and rejection of invalid refinement controls without publication. Compare carrier masses and every signed flux with and without soot. A clean source needs no smoke grid.
+
+[Forge checks](clearing.cpp) bound the red, green and blue response at the existing hot start and retain the energy, move, cooling, melting and save checks. Both clients were played through rack transfer, partial melt, cooling and reload. The [screenshots](../games/clearing/README.md#forge) show the new response. Draft still uses the earlier air implementation.
+
+Run the [longer comparisons](../benchmarks/README.md#fuel-mass-and-thermal-refinement) separately. The reference burner retains its original [limits](#variation-driven-condensation). Do not translate the old tracer limits to grams. The new studies report disagreements and conservation independently. They do not certify physical accuracy.
+
 ## Plume accuracy and transfer maps
 
 The default [independent smoke checks](independent_smoke.cpp) compare direct, cached and locally rebound transfers through clipped boundaries, near depletion, changing sources and cold reconstruction. Require identical checkpoint bytes across mapping methods, both reused and rebuilt ranges in a single change, and shared topology alongside different cell counts. Compare all carrier masses and face transfers with smoke enabled and disabled. Reject bad scales and stale replay input without changing the field.

@@ -1,4 +1,5 @@
 #include "condensed_air.hpp"
+#include "fuel.hpp"
 #include <cmath>
 #include <source_location>
 #include <stdexcept>
@@ -240,6 +241,71 @@ void replay() {
         check(coupled.inventory().joules==free.inventory().joules);
     }
 }
+void charges() {
+    FuelCharge wood;
+    auto fire=wood.burner({3.25,.25,4.25},.075,.00125);
+    close(fire.model.watts,12600);
+    close(fire.model.smokeRate,.002625);
+    close(fire.model.oxygenRate*FuelCharge::oxygenKgPerM3,.001555);
+    auto use=wood.use(fire.fuel);
+    check(std::abs(use.releasedJ-1260000)<1e-8 && std::abs(use.airJ-756000)<1e-8);
+    check(std::abs(use.radiantJ-378000)<1e-8 && std::abs(use.materialJ-126000)<1e-8);
+    close(use.fuelKg,.075);close(use.sootKg,.0001575);close(use.oxygenKg,.0933);
+    close(FuelCharge::transmission(.1,2),std::exp(-1.74));
+    close(FuelCharge::transmission(.1,0),1);
+
+    FuelCharge damp({.addedWaterKg=.25});
+    auto wet=damp.burner(fire.position,.075,.00125);
+    check(wet.model.watts<fire.model.watts && wet.model.smokeRate==fire.model.smokeRate);
+    auto u=damp.use(wet.fuel);
+    close(u.waterKg,.01875);
+    check(std::abs(u.dryingJ-48588.75)<1e-7);
+    check(std::abs(u.releasedJ-u.airJ-u.radiantJ-u.materialJ-u.dryingJ)<1e-7);
+    for(double oxygen:{.14,.1625,.21}) {
+        auto burn=planBurn(wet.model,oxygen,true,wet.fuel,1,.75*wet.model.oxygenRate);
+        auto used=damp.use(burn.rate.watts);
+        close(used.fuelKg,.00125*(oxygen==.14?0:oxygen==.1625?.5:.75));
+        close(used.sootKg*1000,burn.rate.smokeRate);
+        close(used.oxygenKg,burn.rate.oxygenRate*FuelCharge::oxygenKgPerM3);
+    }
+    reject([]{FuelCharge invalid({.addedWaterKg=8});});
+    reject([]{FuelCharge invalid({.materialShare=.8});});
+    reject([]{FuelCharge invalid({.oxygenKg=0});});
+    reject([]{FuelCharge invalid({.sootKg=-.1});});
+    reject([]{FuelCharge invalid({.waterC=NAN});});
+    reject([]{FuelCharge::transmission(-.1,2);});
+    reject([&]{wood.use(-1);});
+    reject([&]{wood.burner({},1,0);});
+    reject([&]{wood.burner({},-1,.1);});
+
+    // Burn through the end of a finite charge, including a fractional
+    // final tick. Verify the carrier sees identical flux without soot.
+    IndependentAir a(12,6),b=a;
+    a.burners()={wood.burner(fire.position,.001251,.00125)};
+    b.burners()={FuelCharge({.sootKg=0}).burner(fire.position,.001251,.00125)};
+    auto policy=IndependentAir::thermal();
+    for(int t=0;t<50;++t) {
+        IndependentAir::Flow x,y;
+        a.step(policy,nullptr,&x);b.step(policy,nullptr,&y);
+        check(x==y && !b.stats().smoke.cells);
+        if(t==18) a=IndependentAir::load(a.save());
+    }
+    check(a.burners()[0].fuel==0);
+    auto spent=wood.use(a.production().joules);
+    close(spent.fuelKg,.001251);
+    close(spent.sootKg*1000,a.inventory().smoke+a.exports().smoke);
+    close(spent.oxygenKg,-a.production().oxygen*FuelCharge::oxygenKgPerM3);
+    auto bytes=a.save();
+    for(double invalid:{-1.,std::numeric_limits<double>::infinity()}) {
+        policy=IndependentAir::thermal();
+        policy.energyWeight=invalid;
+        reject([&]{a.step(policy);});
+        policy=IndependentAir::thermal();
+        policy.thermalGuard=invalid;
+        reject([&]{a.step(policy);});
+        check(a.save()==bytes);
+    }
+}
 void conversion() {
     CondensedAir original(17,5);
     original.fires={flame({4.25,.25,8.25})};
@@ -264,5 +330,5 @@ void conversion() {
 }
 }
 int main() {
-    faces();lifecycle();coldSmoke();conversion();policies();replay();
+    charges();faces();lifecycle();coldSmoke();conversion();policies();replay();
 }

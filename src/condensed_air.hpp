@@ -90,12 +90,22 @@ class IndependentAir {
         const CondensedAir *layout=nullptr;
         Mapping mapping=Mapping::cached;
         bool shareTopology=false;
+        // Additional jump weight on excess heat per ambient heat capacity.
+        double energyWeight{};
+        double thermalGuard{}; // K equivalent above ambient at reference density
     };
     static Policy plume() {
         Policy p;
         p.oxygenGuard=11.3e-6;
         p.mapping=Mapping::local;
         p.shareTopology=true;
+        return p;
+    }
+    static Policy thermal() {
+        Policy p=plume();
+        p.oxygenGuard=0;
+        p.thermalGuard=.1;
+        p.energyWeight=8;
         return p;
     }
     void step(Profile *profile=nullptr) {step(Policy{},profile);}

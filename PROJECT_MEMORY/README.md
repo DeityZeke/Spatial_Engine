@@ -2,6 +2,13 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-25 · R8l fuel mass and thermal refinement
+
+- Following b90ca42, [FuelCharge](../src/README.md#fuel-mass-and-thermal-refinement) is opt-in, headless and based on reference mass loss. Extra liquid water consumes sensible and latent energy. Oxygen and soot follow actual fuel use. Only the air share enters the solver. Other heat and vapour receipts have no receivers yet. Keep grams of soot separate from arbitrary historical tracer and PM10. The caller must retain units, charge conversion and refinement policy on reload. No format or master change.
+- [Seven comparisons](../benchmarks/results/README.md#fuel-mass-and-thermal-refinement) include three rates, extra water, varied oxygen and soot, three-minute recovery, fixed-grid comparisons and a five-minute branch from move60.cha. Keep the original history files. The extra energy jump reduced five-minute heat export difference from 901 to 365 J at higher cost. Thermal refinement improved short fixed-grid temperature agreement overall but differed by 33.3 kJ from coupled during the older cooldown. R8g itself changes support with soot. No replacement policy selected. The original R8k isolation and relocation checks still pass.
+- [Forge](../games/clearing/README.md#forge) uses three spectral samples for visible incandescence. Played and inspected both 1080p Vulkan clients through rack placement, partial melting, cooling and reload, plus both Draft clients through enclosure, shaft, cap, restart, wind reversal and relocation. Existing 6 kW pad, cabin combustion, Draft air and smoke visuals remain experimental. Windows 23/23, CPU 23/23, engine-only 16/16. Renderer, wall, module and light checks passed.
+- **Next recommendation** is R8m. Compare signed top and lateral heat transfers against fixed support through shutdown. Separate pressure, mixing and advection errors and test local refinement near escaping plumes. Keep total energy and optical checks, the 0.2 ms goal and historical thresholds. Revisit full continuous histories after choosing a policy. Wind, barriers and coupling to actual material and water receivers remain open.
+
 ## 2026-12-25 · R8k plume accuracy and transfer maps
 
 - Following e7934aa, [IndependentAir::plume()](../src/README.md#plume-accuracy-and-transfer-maps) is an opt-in headless policy. Pass it to each step, including after ISM1 reload. Default step remains R8j. No master, format or client changes. The 11.3 × 10⁻⁶ oxygen departure scale comes from the reference burner ratio. Runtime refinement uses oxygen and density independently of tracer production.
