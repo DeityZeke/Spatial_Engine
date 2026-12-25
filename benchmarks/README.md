@@ -2,6 +2,28 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Independent smoke transport
+
+Generate coupled CHA1 controls with the [history commands](#atmospheric-history-and-local-graphs) first. Run the [same driver](history.cpp) in Release. The new commands read those checkpoints without overwriting them. Each emits a CSV stream.
+
+```powershell
+build/history_bench.exe smoke-still build/history
+build/history_bench.exe smoke-move build/history
+build/history_bench.exe smoke-arrival
+build/history_bench.exe smoke-return build/history
+build/history_bench.exe smoke-pairs build/history
+cmake --build build --target condensed_tests
+build/condensed_tests.exe --reference | Set-Content build/r8j-ref.txt -Encoding ascii
+Get-Content build/r8j-ref.txt | build/condensed_tests.exe --smoke-errors
+```
+
+- **Still and move** run independently from cold using the same pair of burners, schedule and ledger checks as the coupled controls. Every simulated minute verify equal cumulative production and compare at 240 points. Sample both sides at all 20 stops, at the source, 3 and 5 m above, and 2, 4 and 8 m along positive x. Report maximum absolute point differences and signed export differences (independent minus coupled). Track the left source and origin separately.
+- **Phase costs** average the preceding 1,200 ticks. Air includes carrier staging and production of the motion data. Smoke adaptation includes input staging, any new tracer graph and remapping. Map includes lookup or reconstruction. Transfer includes diffusion, advection and source deposits. Publication includes account checks and replacement. Complete step time also includes instrumentation and local destruction. Sampling, checkpoint reads and output are outside that timer. Finer counts are overlapping leaf pairs ordered by relative resolution. Internal counts interpolated faces. Divided counts subtiles smaller than their carrier face. Limited counts donor requests capped by available tracer.
+- **Arrival** compares the first 1,200 stationary ticks with coupled evolution. Probes 0–7 use the left source, offsets +3 and +5 m vertically, then +2, +4, +8, +16 and +32 m along x. Threshold is 10⁻⁶ smoke concentration. Probe 8 measures cumulative export crossing 0.001. Tick zero denotes no crossing.
+- **Smoke errors** compares 1,200 ticks against the earlier R8g local solver using the [R8h probe set](#variation-driven-condensation). It reports running peak errors, conservation and equal energy generation checks. Evaluate the reported differences against the existing R8h limits. This command measures a candidate and leaves the original `--compare` gate intact.
+- **Return** begins both owners at the coupled minute-60 move checkpoint. Relight at the origin. Record the left probe at every stop through minute 61. Verify coupled continuation and an independent restart at tick 23 followed by 100 more ticks.
+- **Pairs** compare four alternating 100-tick windows starting from the coupled stationary and moving minute 59 and the minute 60 return. Exclude conversion, include plan construction and require repeatable final bytes within each method. Coupled rows count the shared grid under air. Compare medians of window means. [Results](results/README.md#independent-smoke-transport) distinguish these from uninterrupted runs.
+
 ## Atmospheric history and local graphs
 
 Build the [headless driver](history.cpp) in Release. Use a fresh output directory for each solver revision. Each long run writes one CHA1 checkpoint per minute and emits CSV on standard output. Keep the binary files under the build tree. [Recorded evidence](results/README.md#atmospheric-history-and-local-graphs) identifies the solver used for each run.

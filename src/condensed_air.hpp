@@ -6,7 +6,9 @@ namespace spatial {
 // An empty field has no partition. Geometry includes numerical receivers,
 // while authoritative records exist only for nonzero departures.
 struct TransferMesh;
+struct AirMotion;
 template<bool coupled> class AdaptiveTransport {
+    friend class IndependentAir;
     using Value=std::conditional_t<coupled,Gas,double>;
     struct Entry {unsigned cell; Value value;};
     std::shared_ptr<const TransferMesh> mesh;
@@ -16,7 +18,7 @@ template<bool coupled> class AdaptiveTransport {
     uint64_t ticks{};
     Gas generated{},exported{},stored{};
     struct Meter;
-    void advance(bool reuse,Meter &);
+    void advance(bool reuse,Meter &,AirMotion *motion=nullptr);
     void publish(std::span<const Value>);
     void validate(Vec) const;
   public:
@@ -59,4 +61,38 @@ template<bool coupled> class AdaptiveTransport {
 };
 using CondensedAir=AdaptiveTransport<true>;
 using CondensedHeat=AdaptiveTransport<false>;
+
+// Optional passive tracer trial. The two owners publish one completed tick.
+class IndependentAir {
+    struct Tracer;
+    CondensedAir gas;
+    std::shared_ptr<const Tracer> tracer;
+    double released{},escaped{};
+  public:
+    IndependentAir(int width,int height,bool insulated=false):gas(width,height,insulated) {}
+    std::vector<Burner> &burners() {return gas.fires;}
+    const std::vector<Burner> &burners() const {return gas.fires;}
+    struct Profile {
+        double air{},adapt{},mapping{},transfer{},publication{};
+        size_t limited{};
+    };
+    struct Stats {
+        CondensedAir::Stats air,smoke;
+        size_t mapBytes{},airFiner{},smokeFiner{},internal{},divided{};
+    };
+    void step(Profile *profile=nullptr);
+    FieldReading at(Vec) const;
+    Gas inventory() const;
+    Gas exports() const;
+    Gas production() const;
+    Gas residual() const {return inventory()+exports()+production()*(-1);}
+    Stats stats() const;
+    // Nominal cell edges in metres. Zero denotes the implicit background.
+    struct Support {double air,smoke;};
+    Support support(Vec) const;
+    save::Bytes save() const;
+    static IndependentAir load(records::View);
+    // Start both owners at the same revision as an existing coupled control.
+    static IndependentAir separate(const CondensedAir &);
+};
 } // namespace spatial

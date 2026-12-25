@@ -47,7 +47,9 @@ struct Observation {
     FieldReading sample[8];
     template<class Field> static Observation take(const Field &a) {
         Observation result{};
-        auto p=a.fires.front().position;
+        Vec p;
+        if constexpr(std::is_same_v<Field,IndependentAir>) p=a.burners().front().position;
+        else p=a.fires.front().position;
         result.joules=a.production().joules;
         result.heatExport=a.exports().joules;
         result.smokeExport=a.exports().smoke;
@@ -140,9 +142,8 @@ static void runs() {
         sustained<CondensedAir>("air",r,n);
     }
 }
-static void compare() {
+template<class Field> static Errors measure(Field a) {
     auto ref=loadReference();
-    CondensedAir a(512,6);a.fires=wide();
     Errors e;
     std::cout<<"tick,source_K,above3_K,above5_K,x2_K,x4_K,x8_K,x16_K,x32_K,oxygen,density,smoke,heat_export_J,smoke_export,arrival_tick,r8g_arrival_tick\n";
     for(int tick=1;tick<=1200;++tick) {
@@ -157,6 +158,11 @@ static void compare() {
                      <<e.heatExport<<','<<e.smokeExport<<','<<e.arrival<<','<<e.referenceArrival<<std::endl;
         }
     }
+    return e;
+}
+static void compare() {
+    CondensedAir a(512,6);a.fires=wide();
+    auto e=measure(a);
     check(*std::max_element(e.temp,e.temp+8)<.1 && e.oxygen<1e-5 && e.heatExport<100 &&
           e.smokeExport<.001 && std::abs(e.arrival-e.referenceArrival)<=1);
 }
@@ -343,6 +349,10 @@ int main(int argc,char **argv) {
     if(option=="--census") census();
     else if(option=="--reference") reference();
     else if(option=="--compare") compare();
+    else if(option=="--smoke-errors") {
+        IndependentAir a(512,6);a.burners()=wide();
+        measure(a);
+    }
     else if(option=="--sustained") runs();
     else if(option=="--relocate") relocation();
     else {check(argc==1);checks();}

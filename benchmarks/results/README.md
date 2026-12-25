@@ -1,5 +1,62 @@
 # Experimental results
 
+## Independent smoke transport
+
+2026-12-24 · R8j following 037cdaf. Ryzen 7 7800X3D, Windows Release, LLVM MinGW. [Commands and columns](../README.md#independent-smoke-transport) · [Implementation](../../src/README.md#independent-smoke-transport) · [Tests](../../tests/README.md#independent-smoke-transport). This is a headless trial. Independent smoke let the air field coarsen while retaining and transporting a finer tracer. The extra storage and measured errors keep the coupled control relevant.
+
+### Continuous histories
+
+[Stationary hour](2026-12-24-r8j-still.csv) and [20 relocations](2026-12-24-r8j-move.csv) ran from cold with independent smoke for 72,000 and 75,600 steps. Compare minute samples with the [original coupled checkpoints](#atmospheric-history-and-local-graphs). Both runs overlapped on the workstation, including other builds and tests. Times include profiling. The long runs began during development, before adding checkpoint conversion and consolidating the implicit-air fallback. Both always had active air. Storage sums tracked carrier, tracer and map bytes, excluding scratch, old snapshots and allocator overhead. Air time includes producing flux data.
+
+| Run and minute | Coupled cells | Air cells | Smoke cells | Combined MB | Air ms | Whole ms | p99 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Still 1 | 14,240 | 11,734 | 7,496 | 7.96 | 0.86 | 1.16 | 4.27 |
+| Still 60 | 18,266 | 14,926 | 19,078 | 13.76 | 1.34 | 1.78 | 2.98 |
+| Move 3 | 16,662 | 13,428 | 11,624 | 9.76 | 1.07 | 1.44 | 4.26 |
+| Move 18 | 63,684 | 36,724 | 63,100 | 40.34 | 3.93 | 7.10 | 23.25 |
+| Move 39 | 87,170 | 39,370 | 88,776 | 52.32 | 4.26 | 9.08 | 34.04 |
+| Move 60 | 89,664 | 39,504 | 91,660 | 53.50 | 4.23 | 9.10 | 33.36 |
+| Return 61 | 99,548 | 48,302 | 96,006 | 59.26 | 4.97 | 10.11 | 36.44 |
+| Return 63 | 94,432 | 44,664 | 94,096 | 56.69 | 4.92 | 10.00 | 35.85 |
+
+The stationary air count held from minute 18 onward while smoke continued changing until minute 46. Relative to the coupled field, the stationary trial retained 0.265 extra smoke units and 135.13 kJ extra heat after one hour. The carrier and tracer do not inherit one another's partition. The carrier still advances its full represented population with a zero smoke slot in each gas record.
+
+At minute 60 of movement the carrier used 56% fewer cells. Its tracked size was 12.55 MB, plus 26.93 MB of smoke and 14.02 MB for the projection. Mapping averaged 1.70 ms per step and smoke transfer 1.86 ms. Fourteen moving steps exceeded 50 ms, worst 59.37 ms. No stationary step exceeded 50 ms. Neither history triggered the tracer donor cap.
+
+Production matched the coupled histories. During the moving run the largest minute-sampled temperature difference was 0.2032 K and smoke concentration differed by at most 0.000620 at the probes. At minute 63 the trial retained 7.364 smoke units and exported 483.906. Across both runs maximum absolute ledger residuals stayed below 1.97 × 10⁻⁶ J, 8.74 × 10⁻¹³ air, 1.53 × 10⁻¹¹ oxygen anomaly and 1.22 × 10⁻⁹ smoke in solver units.
+
+### What happens at an old site?
+
+[Minute 60 return](2026-12-24-r8j-return.csv) starts with both owners on the same 89,664 cells as the moving control. After one step they had 45,896 air and 87,778 smoke cells. After one minute they had 51,530 and 90,210 against 99,548 coupled. At site 3 the nominal carrier edge was 16 m and smoke edge 4 m. At site 1 air was finer at 2 m versus 4 m smoke. At the relit source both used 0.5 m. The new restart matched 100 subsequent ticks byte for byte. The coupled branch reproduced the original minute-61 checkpoint.
+
+### Complete cost from matched starting states
+
+[Four alternating pairs per case](2026-12-24-r8j-pairs.csv) give the median mean step cost for five seconds after separating the coupled state. These short runs include creation of the first transfer map. The controls use R8i graph reuse. Coupled and independent solutions can diverge after adaptation. Each method reproduced its own end bytes.
+
+| Start | Coupled ms | Independent ms | Coupled MB | Independent MB |
+|---|---:|---:|---:|---:|
+| Stationary 59 | 2.22 | 2.84 | 6.04 | 14.62 |
+| Moving 59 | 10.76 | 10.61 | 29.45 | 56.09 |
+| Return 60 | 10.52 | 10.08 | 28.97 | 54.93 |
+
+The small moving-time differences have overlapping samples. Stationary separation was slower. Both still exceed the suggested 0.2 ms. Rebuilding the whole mapping on a change and storing a second full topology warrant measurement against compact patch-local alternatives.
+
+### Accuracy limits
+
+[Arrival versus coupled](2026-12-24-r8j-arrival.csv) matched at the source, 3 and 5 m above and 2 m sideways. The 4 m lateral threshold crossed at tick 267 versus 261. Neither reached 10⁻⁶ at 8, 16 or 32 m in the first minute. At 8 m the independent peak was 3.35 × 10⁻⁷ against 7.07 × 10⁻⁷. Faint signals remain sensitive to the spatial approximation.
+
+[Direct R8g comparison](2026-12-24-r8j-errors.csv) over that first minute **missed all five earlier R8h limits**. These are differences against an approximate solver. The original coupled R8h check still passes. No thresholds were changed.
+
+| Peak absolute difference | R8j | Earlier limit |
+|---|---:|---:|
+| Temperature | 0.143909 K | 0.1 K |
+| Oxygen fraction | 1.41812 × 10⁻⁵ | 10⁻⁵ |
+| Heat export | 2,624.92 J | 100 J |
+| Smoke export | 0.0462872 | 0.001 |
+| First export crossing | 2 ticks late | 1 tick |
+
+Both the carrier partition and tracer transport change. Compare frozen carrier transfers and controlled carrier resolution separately before attributing the discrepancy to interpolation. The [analytical fixtures](../../tests/independent_smoke.cpp) check known face exchanges, including a deliberately depleted donor. Ledger closure alone cannot verify plume shape.
+
 ## Atmospheric history and local graphs
 
 2026-12-24 · R8i following 0a9130d. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Protocol and commands](../README.md#atmospheric-history-and-local-graphs) · [Solver](../../src/README.md#atmospheric-history-and-local-graphs) · [Tests](../../tests/README.md#atmospheric-history-and-local-graphs). All results are headless and local.

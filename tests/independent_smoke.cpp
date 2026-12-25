@@ -1,0 +1,199 @@
+#include "condensed_air.hpp"
+#include <cmath>
+#include <source_location>
+#include <stdexcept>
+using namespace spatial;
+
+namespace {
+void check(bool ok,std::source_location line=std::source_location::current()) {
+    if(!ok) throw std::runtime_error("Smoke check failed at "+std::to_string(line.line()));
+}
+void close(double a,double b,std::source_location line=std::source_location::current()) {
+    check(std::abs(a-b)<1e-12,line);
+}
+template<class F> void reject(F f) {
+    try {f();} catch(const std::invalid_argument &) {return;}
+    check(false);
+}
+Burner flame(Vec p) {
+    return {p,{.145,.18,21000,.065,.001},18e6,true};
+}
+save::Bytes frame(unsigned magic,const records::Writer &w) {
+    records::Writer file;
+    file.put(magic);file.put(records::checksum(w.data));
+    file.data.insert(file.data.end(),w.data.begin(),w.data.end());
+    return file.data;
+}
+// Independent fixtures for an open 2 m cube with a sealed floor. Tick 1
+// holds the supplied grids fixed during the next transfer.
+save::Bytes fixture(int gasCells,int smokeCells,unsigned index=0,unsigned width=2,double excess=.8) {
+    records::Writer air;
+    air.put(width);air.put(width);air.put(0);air.wide(1);
+    air.real(gasCells?excess:0);
+    for(int i=1;i<8;++i) air.real(0);
+    air.put(0);air.put(gasCells==8);
+    if(gasCells==8) air.put(1);
+    air.put(gasCells);
+    for(int i=0;i<gasCells;++i) {
+        air.put(i);air.real(excess/gasCells);
+        air.real(0);air.real(0);air.real(0);
+    }
+    auto data=frame(0x31414843,air);
+    records::Writer sm;
+    sm.put(unsigned(data.size()));
+    sm.data.insert(sm.data.end(),data.begin(),data.end());
+    sm.real(1);sm.real(0);
+    sm.put(smokeCells==8);
+    if(smokeCells==8) sm.put(1);
+    sm.put(1);sm.put(index);sm.real(1);
+    return frame(0x314d5349,sm);
+}
+void faces() {
+    auto fine=IndependentAir::load(fixture(1,8));
+    auto held=fine;
+    fine.step();
+    auto stats=fine.stats();
+    check(stats.smokeFiner==8 && stats.divided==20 && stats.internal==12);
+    // Five identical open sides, each four square metres. Interpolation
+    // gives zero horizontal flow at centre and half the roof flux upwards.
+    double q=fine.exports().air/20;
+    check(q>0);
+    close(fine.exports().smoke,(2*q+.008)/1.1);
+    close(fine.at({.5,.5,.5}).smoke,1-(2.5*q+.014)/1.1);
+    close(fine.at({.5,1.5,.5}).smoke,(.5*q+.002)/1.1);
+    close(fine.at({1.5,.5,.5}).smoke,.002/1.1);
+    close(fine.at({.5,.5,1.5}).smoke,.002/1.1);
+    close(fine.residual().smoke,0);
+    check(held.save()==fixture(1,8));
+
+    // Clipping a 4 m nominal cube at 3 m produces 4/9, 2/9, 2/9
+    // and 1/9 shares. Two thirds of the way across the gas cell,
+    // opposing horizontal flows interpolate to one third outward.
+    auto clipped=IndependentAir::load(fixture(1,8,0,3));
+    clipped.step();
+    double mass=8*(1+.8/27),flow=clipped.exports().air/45;
+    close(clipped.exports().smoke,(8*flow+.016)/mass);
+    close(clipped.at({.5,.5,.5}).smoke*8,1-(40*flow/3+.032)/mass);
+    close(clipped.at({2.5,.5,.5}).smoke*4,(4*flow/3+.008/1.5)/mass);
+    close(clipped.at({.5,2.5,.5}).smoke*4,(8*flow/3+.008/1.5)/mass);
+    close(clipped.residual().smoke,0);
+
+    auto coarse=IndependentAir::load(fixture(8,1));
+    coarse.step();
+    check(coarse.stats().airFiner==8 && !coarse.stats().internal);
+    // All carrier faces within the one tracer cell cancel. Its 2 m edge
+    // gives a 1 m boundary distance and 0.002 mixing per square metre.
+    close(coarse.exports().smoke,(coarse.exports().air+.04)/8.8);
+    close(coarse.residual().smoke,0);
+
+    // Almost evacuated carrier. Inflow through the roof makes the
+    // reconstructed downward transfer exceed the upper donor's inventory.
+    auto thin=IndependentAir::load(fixture(1,8,2,2,-7.99999));
+    IndependentAir::Profile profile;
+    thin.step(&profile);
+    check(profile.limited>0);
+    close(thin.at({.5,1.5,.5}).smoke,0);
+    close(thin.at({.5,.5,.5}).smoke,1);
+    close(thin.residual().smoke,0);
+
+    auto idle=IndependentAir::load(fixture(0,8));
+    idle.step();
+    check(!idle.stats().air.cells);
+    close(idle.exports().smoke,.008);
+    close(idle.at({.5,.5,.5}).smoke,.986);
+    close(idle.at({.5,1.5,.5}).smoke,.002);
+    close(idle.residual().smoke,0);
+}
+void lifecycle() {
+    IndependentAir a(29,7,true);
+    a.step();
+    check(!a.stats().air.cells && !a.stats().smoke.cells);
+    auto f=flame({.25,.25,.25});
+    f.model.smokeRate=0;
+    a.burners()={f};
+    a.step();
+    check(a.stats().air.cells && !a.stats().smoke.cells && !a.stats().mapBytes);
+    a.burners().push_back(flame({28.75,6.75,28.75}));
+    auto clean=a;
+    clean.burners().back().model.smokeRate=0;
+    bool mixed=false;
+    for(int i=0;i<260;++i) {
+        if(i==75) a.burners().back().position=clean.burners().back().position={14.75,2.25,13.75};
+        if(i==130) {a.burners().clear();clean.burners().clear();}
+        a.step();clean.step();
+        check(a.stats().air.levels==clean.stats().air.levels);
+        auto inventory=a.inventory();inventory.smoke=0;
+        check(inventory==clean.inventory() && a.exports()==Gas{} && !clean.stats().smoke.cells);
+        for(Vec p:{Vec{.25,.25,.25},Vec{28.75,6.75,28.75},Vec{14.75,2.25,13.75}}) {
+            auto x=a.at(p),y=clean.at(p);
+            check(x.degrees==y.degrees && x.oxygen==y.oxygen && x.density==y.density && x.smoke>=0);
+        }
+        close(a.residual().smoke,0);
+        mixed|=a.stats().airFiner && a.stats().smokeFiner;
+        if(i==19 || i==73 || i==160) {
+            auto checkpoint=a.save();
+            auto b=IndependentAir::load(checkpoint),c=a;
+            check(b.save()==checkpoint);
+            for(int j=0;j<15;++j) {
+                b.step();c.step();
+                check(b.save()==c.save());
+            }
+            check(a.save()==checkpoint);
+        }
+    }
+    check(mixed);
+    auto snapshot=a.save();
+    a.burners().push_back(flame({0,7,0}));
+    reject([&]{a.step();});
+    a.burners().clear();
+    check(a.save()==snapshot);
+    snapshot.back()^=1;
+    reject([&]{IndependentAir::load(snapshot);});
+    reject([&]{IndependentAir::load(fixture(1,8,8));});
+    reject([&]{IndependentAir::load(CondensedAir(2,2).save());});
+    reject([&]{CondensedAir::load(a.save());});
+}
+void coldSmoke() {
+    IndependentAir a(32,6,true);
+    auto f=flame({8.25,.25,8.25});
+    f.model.watts=1e-20;
+    f.model.oxygenRate=0;
+    a.burners()={f};
+    a.step();
+    a.burners().clear();
+    auto old=a;
+    for(int i=0;i<100;++i) a.step();
+    check(a.stats().air.cells==1 && a.stats().smoke.cells>1);
+    check(a.support(f.position).air==32 && a.support(f.position).smoke==.5);
+    check(a.at(f.position).smoke<old.at(f.position).smoke);
+    check(a.at({8.75,.25,8.25}).smoke>0 && old.at({8.75,.25,8.25}).smoke==0);
+    close(a.inventory().smoke,.065*.05);
+    check(a.inventory().joules>0);
+    reject([&]{a.support({-1,0,0});});
+}
+void conversion() {
+    CondensedAir original(17,5);
+    original.fires={flame({4.25,.25,8.25})};
+    for(int i=0;i<54;++i) original.step();
+    auto snapshot=original.save();
+    auto a=IndependentAir::separate(original);
+    check(a.production()==original.production() && a.inventory()==original.inventory() &&
+          a.exports()==original.exports());
+    for(int i=0;i<17;++i) for(int j=0;j<5;++j) {
+        Vec p{i+.25,j+.25,8.25};
+        close(a.at(p).smoke,original.at(p).smoke);
+    }
+    // Before the first regrid both meshes match the coupled reference.
+    auto ref=original;
+    for(int i=0;i<6;++i) {
+        a.step();ref.step();
+        close(a.inventory().smoke,ref.inventory().smoke);
+        close(a.exports().smoke,ref.exports().smoke);
+        close(a.at({4.25,.25,8.25}).smoke,ref.at({4.25,.25,8.25}).smoke);
+    }
+    check(original.save()==snapshot);
+}
+}
+int main() {
+    faces();lifecycle();coldSmoke();conversion();
+}

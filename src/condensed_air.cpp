@@ -35,7 +35,10 @@ struct TransferMesh {
     static constexpr int cut=4;
     struct Node {int child[8]{};};
     struct Cell {Vec lo,span;double volume;unsigned path;int level;};
-    struct Face {int a,b;double k,mix,vertical,area;};
+    struct Face {
+        int a,b;
+        double k,mix,normal,area; // signed, one-based axis
+    };
     using List=std::vector<Face>;
     struct Tree {
         std::vector<Node> nodes;
@@ -80,7 +83,7 @@ struct TransferMesh {
         std::vector<Cell> cells;
         List inside,exterior;
         static Face face(int a,int b,double area,double distance,int d) {
-            return {a,b,6*area/distance,.04*area*dt/distance,d==1?area:0,area};
+            return {a,b,6*area/distance,.04*area*dt/distance,double(d+1),area};
         }
         Face shared(int a,int b,int d,const Patch &other) const {
             auto &u=cells[a],&v=other.cells[b];
@@ -106,7 +109,10 @@ struct TransferMesh {
                 auto &c=cells[i];
                 for(int d=0;d<3;++d) {
                     double area=c.volume/c.span[d];
-                    if(c.lo[d]==0 && d!=1) exterior.push_back(face(i,0,area,c.span[d]*.5,d));
+                    if(c.lo[d]==0 && d!=1) {
+                        exterior.push_back(face(i,0,area,c.span[d]*.5,d));
+                        exterior.back().normal*=-1;
+                    }
                     if(c.lo[d]+c.span[d]==extent[d]) exterior.push_back(face(i,0,area,c.span[d]*.5,d));
                 }
             }
@@ -220,6 +226,13 @@ struct TransferMesh {
     }
 };
 
+// Delivered after donor limiting, in the same order as mesh visit().
+struct AirMotion {
+    std::shared_ptr<const TransferMesh> mesh;
+    std::vector<double> mass,flux;
+    std::vector<std::pair<Vec,double>> emissions;
+};
+
 namespace {
 void request(Splits &splits,Vec p,int root,int level) {
     Vec lo{};
@@ -233,22 +246,23 @@ void request(Splits &splits,Vec p,int root,int level) {
     }
 }
 template<bool C>
-void requestSources(Splits &split,int width,int height,std::span<const Burner> fires) {
+void requestSource(Splits &split,int width,int height,Vec p) {
     int root=TransferMesh::depth(width,height);
-    for(auto &f:fires) if(f.on && f.fuel) {
-        auto p=f.position;
-        request(split,p,root,0);
-        if constexpr(C) for(int x:{-4,-2,0,2}) for(int z:{-4,-2,0,2}) for(int y:{-4,-2,0,2,4}) {
-            Vec q=p+Vec{double(x),double(y),double(z)};
-            if(q.x>=0 && q.y>=0 && q.z>=0 && q.x<width && q.y<height && q.z<width)
-                request(split,q,root,1);
-        }
-        for(Vec d:{Vec{1,0,0},Vec{0,1,0},Vec{0,0,1}}) for(int sign:{-1,1}) {
-            auto q=p+d*sign;
-            if(q.x>=0 && q.y>=0 && q.z>=0 && q.x<width && q.y<height && q.z<width)
-                request(split,q,root,0);
-        }
+    request(split,p,root,0);
+    if constexpr(C) for(int x:{-4,-2,0,2}) for(int z:{-4,-2,0,2}) for(int y:{-4,-2,0,2,4}) {
+        Vec q=p+Vec{double(x),double(y),double(z)};
+        if(q.x>=0 && q.y>=0 && q.z>=0 && q.x<width && q.y<height && q.z<width)
+            request(split,q,root,1);
     }
+    for(Vec d:{Vec{1,0,0},Vec{0,1,0},Vec{0,0,1}}) for(int sign:{-1,1}) {
+        auto q=p+d*sign;
+        if(q.x>=0 && q.y>=0 && q.z>=0 && q.x<width && q.y<height && q.z<width)
+            request(split,q,root,0);
+    }
+}
+template<bool C>
+void requestSources(Splits &split,int width,int height,std::span<const Burner> fires) {
+    for(auto &f:fires) if(f.on && f.fuel) requestSource<C>(split,width,height,f.position);
 }
 template<class V>
 std::vector<V> remap(const TransferMesh &from,const TransferMesh &to,std::span<const V> input) {
@@ -295,13 +309,16 @@ int desired(double delta) {
     for(int i=0;i<7;++i) if(delta>limits[i]) return i;
     return 10;
 }
-template<class V>
+template<class V,bool tracer=false>
 Splits adaptation(const TransferMesh &m,std::span<const V> state,unsigned channels=15,
                   bool hysteresis=true,bool frontGuard=true,bool singleLevel=true) {
     size_t n=m.cells.size();
     std::vector<FieldReading> sample(n+1);
     std::vector<double> jump(n+1);
-    for(size_t i=0;i<n;++i) sample[i]=read(amounts(state[i]),m.cells[i].volume);
+    for(size_t i=0;i<n;++i) {
+        if constexpr(tracer) sample[i]={A::ambient,o2,state[i]/m.cells[i].volume,1};
+        else sample[i]=read(amounts(state[i]),m.cells[i].volume);
+    }
     sample[n]=read({},1);
     // Diagnostic ablations hold the partition and all other intensive
     // readings fixed. The live path always uses all channels.
@@ -314,13 +331,13 @@ Splits adaptation(const TransferMesh &m,std::span<const V> state,unsigned channe
     m.visit([&](const TransferMesh::Face &,int left,int right,size_t) {
         auto &a=sample[left],&b=sample[right];
         double d=std::abs(a.degrees-b.degrees);
-        if constexpr(std::is_same_v<V,Gas>)
+        if constexpr(tracer || std::is_same_v<V,Gas>)
             d=std::max({d,1200*std::abs(a.oxygen-b.oxygen),2000*std::abs(a.smoke-b.smoke),
                         40*std::abs(a.density-b.density)});
         jump[left]=std::max(jump[left],d);
         jump[right]=std::max(jump[right],d);
     });
-    if constexpr(std::is_same_v<V,Gas>) {
+    if constexpr(tracer || std::is_same_v<V,Gas>) {
         // Prepare the nearest metre blocks along a plume front. Uniform
         // regions can still merge even if the entire field is warm.
         std::vector<double> front(n);
@@ -375,11 +392,12 @@ void diffuse(const TransferMesh &m,std::vector<double> &energy,Meter &meter) {
     });
 }
 template<class Meter>
-void transport(const TransferMesh &m,std::vector<Gas> &state,Meter &meter) {
+void transport(const TransferMesh &m,std::vector<Gas> &state,Meter &meter,AirMotion *motion) {
     // State stores excess air, heat, oxygen above the ambient fraction
     // of actual air, and smoke. Avoid subtracting two large gas totals.
     struct Row {double rhs,diagonal,out,temp,mass;Gas specific;};
     size_t n=m.cells.size();
+    if(motion) motion->mass.resize(n);
     std::vector<Row> rows(n+1);
     std::vector<double> pressure(n+1),next(n+1),rate(m.faceCount);
     meter.scratch();
@@ -387,13 +405,14 @@ void transport(const TransferMesh &m,std::vector<Gas> &state,Meter &meter) {
         auto g=state[i];
         double volume=i<n?m.cells[i].volume:1.;
         double mass=actual(volume,g.air);
+        if(motion && i<n) motion->mass[i]=mass;
         pressure[i]=g.air/volume;
         rows[i]={g.air/dt,volume/dt,0,g.joules/(cp*mass),mass,Gas{0,g.joules,g.oxygen,g.smoke}*(1/mass)};
     }
     m.visit([&](const TransferMesh::Face &e,int left,int right,size_t i) {
         auto &a=rows[left],&b=rows[right];
         double t=.5*(a.temp+b.temp);
-        double q=1.6*t/(50+std::abs(t))*e.vertical;
+        double q=1.6*t/(50+std::abs(t))*(e.normal==2?e.area:0);
         rate[i]=q;
         a.rhs-=q;b.rhs+=q;
         a.diagonal+=e.k;b.diagonal+=e.k;
@@ -418,6 +437,7 @@ void transport(const TransferMesh &m,std::vector<Gas> &state,Meter &meter) {
         int donor=q>0?left:right;
         auto &r=rows[donor];
         if(size_t(donor)<n && r.out*dt>.55*r.mass) q*=.55*r.mass/(r.out*dt);
+        if(motion) rate[i]=q;
         auto gradient=rows[left].specific+rows[right].specific*(-1);
         gradient.joules*=1.5;
         double mix=std::min(e.mix,.018*e.area*std::min(rows[left].mass,rows[right].mass));
@@ -426,6 +446,7 @@ void transport(const TransferMesh &m,std::vector<Gas> &state,Meter &meter) {
         state[left]=state[left]+transfer*(-1);
         state[right]=state[right]+transfer;
     });
+    if(motion) motion->flux=std::move(rate);
 }
 } // namespace
 
@@ -509,7 +530,7 @@ template<bool C> struct AdaptiveTransport<C>::Meter {
     }
     void scratch() {mark(&Profile::scratch);}
 };
-template<bool C> void AdaptiveTransport<C>::advance(bool reuse,Meter &meter) {
+template<bool C> void AdaptiveTransport<C>::advance(bool reuse,Meter &meter,AirMotion *motion) {
     lastBuild={};
     valid(fires.size()<=A::maxFires);
     bool regrid=ticks%10==0;
@@ -547,7 +568,8 @@ template<bool C> void AdaptiveTransport<C>::advance(bool reuse,Meter &meter) {
         int i=mesh->find(f.position);
         sources.emplace_back(i,read(amounts(data[i]),mesh->cells[i].volume).oxygen);
     }
-    if constexpr(C) transport(*mesh,data,meter);
+    if(motion) motion->mesh=mesh;
+    if constexpr(C) transport(*mesh,data,meter,motion);
     else diffuse(*mesh,data,meter);
     size_t j=0;
     for(auto &f:fires) if(f.on && f.fuel) {
@@ -560,6 +582,10 @@ template<bool C> void AdaptiveTransport<C>::advance(bool reuse,Meter &meter) {
         double q=dt*burn.rate.watts;
         if constexpr(C) {
             Gas added{0,q,-dt*burn.rate.oxygenRate,dt*burn.rate.smokeRate};
+            if(motion && added.smoke>0) {
+                motion->emissions.emplace_back(f.position,added.smoke);
+                added.smoke=0;
+            }
             data[i]=data[i]+added;
             generated=generated+added;
         } else {data[i]+=q;generated.joules+=q;}
@@ -704,6 +730,350 @@ template<bool C> AdaptiveTransport<C> AdaptiveTransport<C>::load(records::View b
     valid(r.rest.empty() && std::abs(b.air)<1e-6 && std::abs(b.joules)<.01 &&
           std::abs(b.oxygen)<1e-6 && std::abs(b.smoke)<1e-6);
     return a;
+}
+namespace {
+// A dyadic overlay is a merge of two ordered lists of leaves. The smaller
+// leaf is the intersection, including at clipped outer boundaries.
+struct FaceProjection {
+    using Mesh=TransferMesh;
+    struct Piece {int air,smoke;double fraction;}; // fraction of air cell volume
+    struct Passage {int face,left,right;double fraction;};
+    struct Side {int face,slot;double sign;};
+    struct Interpolation {int low,left,right;double a,b;};
+    std::vector<Piece> pieces;
+    std::vector<Passage> passages;
+    std::vector<Side> sides;
+    std::vector<Interpolation> inside;
+    size_t airFiner{},smokeFiner{},divided{};
+    int slots{};
+    size_t bytes() const {
+        return sizeof(*this)+pieces.capacity()*sizeof(Piece)+passages.capacity()*sizeof(Passage)
+              +sides.capacity()*sizeof(Side)+inside.capacity()*sizeof(Interpolation);
+    }
+    static Vec axis(int d,double v) {
+        return {d==0?v:0,d==1?v:0,d==2?v:0};
+    }
+    FaceProjection()=default;
+    FaceProjection(const Mesh &air,const Mesh &smoke) {
+        int n=int(air.cells.size()),m=int(smoke.cells.size());
+        std::vector<int> target(n+1,-1),parent(m+1,-1),base(n+1,-1);
+        target[n]=m;
+        pieces.reserve(std::max(n,m));
+        int i=0,j=0;
+        // Clipped fields skip invalid children. Advance by the next
+        // occupied path in traversal order, including gaps in the cube.
+        auto next=[](const Mesh &mesh,int index) {
+            if(size_t(index+1)==mesh.cells.size()) return UINT64_MAX;
+            auto &c=mesh.cells[index+1];
+            return uint64_t(c.path)<<(3*c.level);
+        };
+        while(i<n && j<m) {
+            auto &a=air.cells[i],&s=smoke.cells[j];
+            if(a.level<=s.level) {
+                target[i]=j;
+                airFiner+=a.level<s.level;
+                pieces.push_back({i,j,1});
+            } else {
+                if(base[i]<0) {base[i]=slots;slots+=6;}
+                parent[j]=i;
+                ++smokeFiner;
+                pieces.push_back({i,j,s.volume/a.volume});
+            }
+            auto x=next(air,i),y=next(smoke,j);
+            i+=x<=y;j+=x>=y;
+        }
+        valid(i==n && j==m);
+        if(smokeFiner) smoke.visit([&](const Mesh::Face &e,int l,int r,size_t) {
+            int k=parent[l];
+            if(k<0 || k!=parent[r]) return;
+            // Linear reconstruction between area-averaged opposite sides.
+            // The floor side receives no flux. Only interior planes use it.
+            int d=int(e.normal)-1;
+            auto &a=air.cells[k];
+            double t=(smoke.cells[r].lo[d]-a.lo[d])/a.span[d];
+            double fraction=e.area*a.span[d]/a.volume;
+            inside.push_back({base[k]+2*d,l,r,(1-t)*fraction,t*fraction});
+        });
+        passages.reserve(air.faceCount);
+        air.visit([&](const Mesh::Face &e,int l,int r,size_t index) {
+            int f=int(index),u=target[l],v=target[r];
+            if(u>=0 && v>=0) {
+                if(u!=v) passages.push_back({f,u,v,1});
+                return;
+            }
+            int d=int(std::abs(e.normal))-1;
+            bool positive=e.normal>0;
+            if(base[l]>=0) sides.push_back({f,base[l]+2*d+positive,positive?1.:-1.});
+            if(base[r]>=0) sides.push_back({f,base[r]+2*d,1});
+            // Tile just the shared plane. The finer air leaf gives the
+            // footprint. Quarter-metre offsets select each adjacent leaf.
+            auto &a=air.cells[l];
+            auto &tile=r==n || a.level<=air.cells[r].level?a:air.cells[r];
+            int x=(d+1)%3,y=(d+2)%3;
+            Vec origin=tile.lo+axis(d,a.lo[d]+(positive?a.span[d]:0)-tile.lo[d]);
+            double covered=0;
+            auto project=[&](auto &&self,Vec p,int level)->void {
+                int left=u<0?smoke.find(p+axis(d,positive?-.25:.25)):u;
+                int right=v<0?smoke.find(p+axis(d,.25)):v;
+                if(smoke.cells[left].level<level || (right<m && smoke.cells[right].level<level)) {
+                    double h=(1<<level)*.25;
+                    for(int b=0;b<4;++b) {
+                        auto q=p+axis(x,(b&1)*h)+axis(y,(b>>1)*h);
+                        if(q[x]<smoke.extent[x] && q[y]<smoke.extent[y]) self(self,q,level-1);
+                    }
+                    return;
+                }
+                double edge=(1<<level)*.5;
+                double area=std::min(edge,smoke.extent[x]-p[x])*std::min(edge,smoke.extent[y]-p[y]);
+                covered+=area;
+                if(left!=right) passages.push_back({f,left,right,area/e.area});
+                divided+=area<e.area;
+            };
+            project(project,origin,tile.level);
+            valid(covered==e.area);
+        });
+    }
+    size_t apply(const AirMotion &motion,const Mesh &smoke,std::vector<double> &amount) const {
+        int n=int(smoke.cells.size());
+        struct Row {double mass,specific,remaining;};
+        std::vector<Row> rows(n+1);
+        if(!motion.mesh) {
+            for(int i=0;i<n;++i) rows[i].mass=smoke.cells[i].volume;
+        } else for(auto &p:pieces) rows[p.smoke].mass+=motion.mass[p.air]*p.fraction;
+        for(int i=0;i<n;++i) {
+            rows[i].specific=amount[i]/rows[i].mass;
+            rows[i].remaining=amount[i];
+        }
+        rows[n].mass=1;
+        size_t limited=0;
+        // A reconstructed velocity can drain a small subcell too quickly.
+        // Spend only its initial inventory. New arrivals wait one tick.
+        auto send=[&](int from,int to,double value) {
+            auto &remaining=rows[from].remaining;
+            if(value>remaining) {value=remaining;++limited;}
+            remaining-=value;
+            amount[from]-=value;
+            amount[to]+=value;
+        };
+        auto advect=[&](int l,int r,double q) {
+            if(q>0) send(l,r,q*rows[l].specific);
+            else send(r,l,-q*rows[r].specific);
+        };
+        for(auto &p:passages) advect(p.left,p.right,motion.flux[p.face]*p.fraction);
+        std::vector<double> side(slots);
+        for(auto &s:sides) side[s.slot]+=motion.flux[s.face]*s.sign;
+        for(auto &p:inside) advect(p.left,p.right,side[p.low]*p.a+side[p.low+1]*p.b);
+        smoke.visit([&](const Mesh::Face &e,int l,int r,size_t) {
+            double mix=std::min(e.mix,.018*e.area*std::min(rows[l].mass,rows[r].mass));
+            double q=mix*(rows[l].specific-rows[r].specific);
+            if(q>0) send(l,r,q);
+            else send(r,l,-q);
+        });
+        return limited;
+    }
+};
+} // namespace
+struct IndependentAir::Tracer {
+    struct Entry {int cell;double amount;};
+    std::vector<Entry> entries;
+    double total{};
+    std::shared_ptr<const TransferMesh> mesh;
+    std::shared_ptr<const FaceProjection> projection;
+};
+void IndependentAir::step(Profile *profile) {
+    using Clock=std::chrono::steady_clock;
+    Profile timings;
+    auto start=profile?Clock::now():Clock::time_point{};
+    auto mark=[&](double &ms) {
+        if(!profile) return;
+        auto now=Clock::now();
+        ms=std::chrono::duration<double,std::milli>(now-start).count();
+        start=now;
+    };
+    auto carrier=gas;
+    CondensedAir::Meter meter(nullptr);
+    AirMotion motion;
+    carrier.advance(true,meter,&motion);
+    mark(timings.air);
+    if(!tracer && motion.emissions.empty()) {
+        gas=std::move(carrier);
+        if(profile) *profile=timings;
+        return;
+    }
+    auto next=std::make_shared<Tracer>();
+    auto mesh=tracer?tracer->mesh:nullptr;
+    std::vector<double> amount(mesh?mesh->cells.size()+1:0);
+    if(tracer) for(auto &e:tracer->entries) amount[e.cell]=e.amount;
+    bool regrid=!mesh || gas.ticks%10==0;
+    if(!regrid) for(auto &[p,q]:motion.emissions)
+        if(mesh->cells[mesh->find(p)].level>0) regrid=true;
+    if(regrid) {
+        Splits split;
+        if(mesh) split=adaptation<double,true>(*mesh,amount);
+        for(auto &[p,q]:motion.emissions) requestSource<true>(split,gas.width,gas.height,p);
+        if(!mesh || split!=mesh->splits) {
+            auto replacement=std::make_shared<TransferMesh>(gas.width,gas.height,gas.sealed,split,mesh.get());
+            if(mesh) amount=remap<double>(*mesh,*replacement,amount);
+            else amount.resize(replacement->cells.size()+1);
+            mesh=replacement;
+        }
+    }
+    next->mesh=mesh;
+    mark(timings.adapt);
+    if(motion.mesh) {
+        if(tracer && tracer->mesh==mesh && motion.mesh==gas.mesh)
+            next->projection=tracer->projection;
+        if(!next->projection) next->projection=std::make_shared<FaceProjection>(*motion.mesh,*mesh);
+    }
+    mark(timings.mapping);
+    // The empty projection uses unit density, diffusion and zero flow.
+    const FaceProjection ambient;
+    auto &projection=next->projection?*next->projection:ambient;
+    timings.limited=projection.apply(motion,*mesh,amount);
+    double generated=released;
+    for(auto &[p,q]:motion.emissions) {amount[mesh->find(p)]+=q;generated+=q;}
+    mark(timings.transfer);
+    next->entries.reserve(tracer?std::min(tracer->entries.size(),mesh->cells.size()):0);
+    for(int i=0;i<int(mesh->cells.size());++i) if(amount[i]!=0) {
+        valid(amount[i]>0);
+        next->entries.push_back({i,amount[i]});
+        next->total+=amount[i];
+    }
+    double out=escaped+amount.back();
+    valid(amount.back()>=0 && std::abs(next->total+out-generated)<1e-6);
+    gas=std::move(carrier);
+    tracer=next->entries.empty()?nullptr:std::move(next);
+    released=generated;
+    escaped=out;
+    mark(timings.publication);
+    if(profile) *profile=timings;
+}
+FieldReading IndependentAir::at(Vec p) const {
+    auto result=gas.at(p);
+    if(tracer) {
+        int i=tracer->mesh->find(p);
+        auto &entries=tracer->entries;
+        auto it=std::lower_bound(entries.begin(),entries.end(),i,[](auto &e,int id){return e.cell<id;});
+        if(it!=entries.end() && it->cell==i) result.smoke=it->amount/tracer->mesh->cells[i].volume;
+    }
+    return result;
+}
+IndependentAir::Support IndependentAir::support(Vec p) const {
+    gas.validate(p);
+    auto edge=[&](const TransferMesh &m){return .5*(1<<m.cells[m.find(p)].level);};
+    return {gas.mesh?edge(*gas.mesh):0,tracer?edge(*tracer->mesh):0};
+}
+Gas IndependentAir::inventory() const {
+    auto g=gas.inventory();g.smoke=tracer?tracer->total:0;return g;
+}
+Gas IndependentAir::exports() const {
+    auto g=gas.exports();g.smoke=escaped;return g;
+}
+Gas IndependentAir::production() const {
+    auto g=gas.production();g.smoke=released;return g;
+}
+IndependentAir::Stats IndependentAir::stats() const {
+    Stats s{};
+    s.air=gas.stats();
+    if(tracer) {
+        auto &t=*tracer;
+        s.smoke.records=t.entries.size();
+        s.smoke.cells=t.mesh->cells.size();
+        s.smoke.faces=t.mesh->faceCount;
+        s.smoke.bytes=sizeof(t)+t.mesh->bytes()+t.entries.capacity()*sizeof(Tracer::Entry);
+        for(auto c:t.mesh->cells.index) ++s.smoke.levels[c->level];
+        if(t.projection) {
+            auto &p=*t.projection;
+            s.mapBytes=p.bytes();
+            s.airFiner=p.airFiner;s.smokeFiner=p.smokeFiner;
+            s.internal=p.inside.size();s.divided=p.divided;
+        }
+    }
+    return s;
+}
+IndependentAir IndependentAir::separate(const CondensedAir &coupled) {
+    IndependentAir out(coupled.width,coupled.height,coupled.sealed);
+    out.gas=coupled;
+    auto &a=out.gas;
+    out.released=a.generated.smoke;
+    out.escaped=a.exported.smoke;
+    a.generated.smoke=a.exported.smoke=a.stored.smoke=0;
+    auto t=std::make_shared<Tracer>();
+    for(auto &e:a.entries) if(e.value.smoke!=0) {
+        t->entries.push_back({int(e.cell),e.value.smoke});
+        t->total+=e.value.smoke;
+        e.value.smoke=0;
+    }
+    if(!t->entries.empty()) {
+        t->mesh=a.mesh;
+        out.tracer=t;
+    }
+    std::erase_if(a.entries,[](auto &e){return e.value==Gas{};});
+    if(a.entries.empty()) a.mesh.reset();
+    return out;
+}
+save::Bytes IndependentAir::save() const {
+    auto carrier=gas.save();
+    records::Writer w;
+    w.put(unsigned(carrier.size()));
+    w.data.insert(w.data.end(),carrier.begin(),carrier.end());
+    w.real(released);w.real(escaped);
+    if(tracer) {
+        auto &split=tracer->mesh->splits;
+        std::vector<unsigned> paths(split.begin(),split.end());
+        std::sort(paths.begin(),paths.end());
+        w.put(unsigned(paths.size()));
+        for(auto k:paths) w.put(k);
+        w.put(unsigned(tracer->entries.size()));
+        for(auto &e:tracer->entries) {w.put(e.cell);w.real(e.amount);}
+    } else {w.put(0);w.put(0);}
+    valid(w.data.size()+8<=A::sparseLimit);
+    records::Writer file;
+    file.put(0x314d5349); // ISM1
+    file.put(records::checksum(w.data));
+    file.data.insert(file.data.end(),w.data.begin(),w.data.end());
+    return file.data;
+}
+IndependentAir IndependentAir::load(records::View bytes) {
+    records::Reader r{bytes};
+    valid(bytes.size()<=A::sparseLimit && r.get()==0x314d5349);
+    auto hash=r.get();
+    valid(records::checksum(r.rest)==hash);
+    auto size=r.get();
+    auto a=CondensedAir::load(r.take(size));
+    valid(a.stored.smoke==0 && a.generated.smoke==0 && a.exported.smoke==0);
+    IndependentAir out(a.width,a.height,a.sealed);
+    out.released=r.real();out.escaped=r.real();
+    valid(out.released>=0 && out.escaped>=0);
+    auto count=r.get();
+    valid(count<=maxCells && count<=r.rest.size()/4);
+    Splits split;
+    unsigned last=0;
+    for(unsigned i=0;i<count;++i) {
+        auto key=r.get();
+        valid(key>last && (key==1 || split.contains(key/8)));
+        split.insert(key);
+        last=key;
+    }
+    count=r.get();
+    valid(count<=maxCells && (count || split.empty()) && count<=r.rest.size()/12);
+    if(count) {
+        auto t=std::make_shared<Tracer>();
+        t->mesh=std::make_shared<TransferMesh>(a.width,a.height,a.sealed,split);
+        t->entries.reserve(count);
+        for(unsigned i=0;i<count;++i) {
+            auto index=r.get();
+            double amount=r.real();
+            valid(amount>0 && index<t->mesh->cells.size() && (!i || index>last));
+            t->entries.push_back({int(index),amount});
+            t->total+=amount;
+            last=index;
+        }
+        out.tracer=t;
+    }
+    out.gas=std::move(a);
+    valid(r.rest.empty() && std::abs(out.residual().smoke)<1e-6);
+    return out;
 }
 template class AdaptiveTransport<true>;
 template class AdaptiveTransport<false>;

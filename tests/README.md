@@ -1,5 +1,13 @@
 # Acceptance tests
 
+## Independent smoke transport
+
+Run CTest `independent_smoke` or [independent_smoke_tests](independent_smoke.cpp). Hand-built ISM1 fixtures use a positive uniform air departure and a known unit of tracer. A sealed floor leaves five equal outward faces on a single carrier cell. Check the expected bottom, top, lateral and exported tracer amounts, including the halfway vertical interpolation. Clipping a nominal 4 m cube to 3 m gives area fractions 4/9, 2/9, 2/9 and 1/9. Reverse the grid mismatch to check cancellation inside one tracer support. Remove all carrier departures to isolate diffusion. In a nearly evacuated cube, check the reconstructed demand exceeds the upper donor inventory and only that inventory transfers.
+
+- A negligible heat pulse with smoke in a sealed domain leaves one air cell while smoke remains resolved and spreads. A clean source never allocates a tracer grid.
+- In a clipped 29 × 7 × 29 m domain, move and remove sources. Compare carrier levels, inventory and point readings exactly against otherwise identical fires with zero smoke production. Hold old snapshots and check byte continuation through regrids, invalid sources, corrupted records and a valid checksum with an invalid tracer index.
+- Split an existing coupled control, compare inventories and sample smoke before stepping, then compare transport while both partitions are still identical. Later changes in spatial approximation require [separate accuracy measurements](../benchmarks/results/README.md#independent-smoke-transport). These checks establish conservation and the specified interpolation on the fixtures. The separate [R8g diagnostic](../benchmarks/results/README.md#independent-smoke-transport) misses the existing R8h limits. They do not certify the physical velocity inside a coarse cell.
+
 ## Atmospheric history and local graphs
 
 The default [condensed tests](condensed.cpp) exercise both scalar and gas owners. A local addition precedes a distant source in traversal order. Hold the old snapshot and check actual patch and interface identity at the distant boundary. Check a different allocation at the addition, compare against fresh reconstruction across movement and shutdown, and verify the held bytes. Include clipped domains smaller than a patch.
