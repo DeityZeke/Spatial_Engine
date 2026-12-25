@@ -2,6 +2,25 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Shared exterior atmosphere
+
+Run the optional Release [driver](shared_air.cpp) from the repository root.
+
+```powershell
+cmake --build build --target shared_air_bench
+build/shared_air_bench.exe
+```
+
+Repeat serially three times and prepend a run number to the CSV. [Recorded results](results/README.md#shared-exterior-atmosphere) include a single extended projection, automatic local regions with the same 0.5 m inventories, and the same selection with coarser exterior inventory. Unless stated otherwise, use 50 ms steps, ±0.75 m/s X wind, 1 m halo, 0.05 K activation and the 0.5% thermal response fit.
+
+**Rooms.** In a 20 × 4 × 4 m domain use two 2 × 2.5 × 2 m rooms centred at x = 4 and 16 m with opposing 1 m² openings. The floor, roof and side walls are closed. Detail the 4 m cubes around both rooms. Deposit one gram at (4.25, 0.75, 2.25) m before timing. Advance 16 s toward the second room, reverse for 16 s, and separately reverse for 22 s with only the tracer present inside the receiving room at the turn. The tagged branch starts from an empty state, copies the selected mass and leaves the primary history intact. Passive tracer does not drive pressure. Compare with a sealed receiver. Results report instantaneous target inventory. A parcel can enter and leave more than once.
+
+**Plume.** Remove all walls, keep the same detail boxes and target volume. Twice run a 30 s cycle with 5 s of 12.6 kW and 0.002625 g/s prescribed soot at the same source, wind reversal at 16 s and no reset. Compare the 1 m mixed case with fresh projection on the same support policy. The upward probe is a half-metre tile at (7.25, 1, 2.25) m. Inventory/temperature feedback is active. There is no oxygen, fuel or material feedback.
+
+**Journey.** Use a 512 × 4 × 4 m atmospheric strip with 4 m detailed cubes centred at x = 64 and 448 m. Place one gram of passive tracer at (64.25, 0.75, 2.25) m. Fly 512 s in each direction, 10,240 steps per leg. Compare 0.5, 1 and 2 m exterior pitch. The limited variants use a monotonized central slope on equal-pitch implicit runs only. The 2 m pitch uses 2 m padding. No prescribed thermal input or geometry is present.
+
+Each timed step includes preparation, transfers, publication, target and total inventory, the exterior probe and conservation checks. Exclude initial deposits, panel compilation and branch preparation. Mean, median, p95, p99 and max are microseconds per step. Ordinary C++ heap requests count calls per phase, live bytes at its end relative to setup excluding timing samples, and peak extra bytes over each step's start. Cells, regions and records are maxima. Builds, projections, rows, accepted fits and transfers are phase totals. `to_coarse_g` and `to_fine_g` count gross internal mass. Exports accumulate within each independent history. Peak times are seconds since the start of the phase. Reject discrepancies above 1e−6 J or 1e−10 g.
+
 ## Continuous thermal feedback
 
 Build the optional Release [driver](thermal_flow.cpp). From the project root run

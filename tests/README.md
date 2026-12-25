@@ -1,5 +1,13 @@
 # Acceptance tests
 
+## Shared exterior atmosphere
+
+Run `ctest --test-dir build -R "shared_air|thermal_flow|implicit_flow" --output-on-failure`. [Shared inventory tests](shared_air.cpp) check complete transfers into coarse cells followed by equal-area return to four or sixteen children, including signed heat. Advance a pulse exactly one half-metre cell per step over 384 m and back. Require one occupied cell, no pressure work and no exports. Check a linear slope against its integrated outgoing slice, then reverse repeatedly and independently close the budget without negative smoke.
+
+Use actual slabs to test zero penetration, removal while retaining inventory, and the effect of a plug 20 m downstream in a continuous duct. Reject a donor overspend, a wall inside coarse storage and a late excessive deposit while preserving the last committed solution. Compare the extended half-metre grid with [R10d](thermal_flow.cpp) over 100 heating, cooling and reversing steps. Require energy and smoke balance, matching integrated flux and matching exports. Test heat entering coarse exterior air and inducing upward flow.
+
+The [longer driver](../benchmarks/shared_air.cpp) checks the same accounting on every tick, including a one-way tracer isolation experiment. It requires smoke to return from the receiving chamber and requires the sealed control to remain clear.
+
 ## Continuous thermal feedback
 
 Run `ctest --test-dir build -R "thermal_flow|implicit_flow" --output-on-failure`. [Feedback checks](thermal_flow.cpp) use one heated cell on an impermeable floor as an independent oracle. With four lateral returns and a top outlet of equal area, four fifths of the unconstrained upward rate leaves through the top. Verify heat and tracer spend exactly the corresponding fraction. Check that cooling reduces the next outflow. Compare fixed outer flux with [R10c](implicit_flow.cpp) and require zero exported excess during the still-air control.

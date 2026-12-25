@@ -1,5 +1,47 @@
 # Experimental results
 
+## Shared exterior atmosphere
+
+2026-12-25 · R10e following 462a12c. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Three raw runs](2026-12-25-r10e-shared-air.csv) · [Protocol](../README.md#shared-exterior-atmosphere) · [Implementation](../../src/README.md#shared-exterior-atmosphere) · [Checks](../../tests/README.md#shared-exterior-atmosphere). Each statistic is the median over three serial runs. All non-timing columns repeated at recorded precision. Measurements cover a headless experiment.
+
+**Can smoke return from another building?** Yes in these fixtures. A 1 g passive pulse left the first chamber and entered the second. After 16 s the tagged branch preserved only smoke actually in the second chamber. The table reports the peak of that branch inside the first chamber during 22 s of reversed wind. The full reversal column instead follows all original smoke for 16 s after reversal, including any that never reached the second chamber.
+
+| Configuration | Second room at turn, mg | Tagged peak back in first, mg | Full reversal endpoint in first, mg | Outward mean µs |
+| --- | ---: | ---: | ---: | ---: |
+| Extended 0.5 m | 330.40 | 103.94 | 224.2 | 123.40 |
+| Local 0.5 m | 358.19 | 113.95 | 221.5 | 86.91 |
+| Local 1 m exterior | 210.09 | 39.58 | 125.0 | 66.36 |
+| Local 1 m, limited | 234.90 | 49.31 | 141.1 | 64.24 |
+| Sealed receiver | 0 | — | — | 57.20 |
+
+The extended solve used 2,560 movement cells. Both local regions together used 1,536, even with fine smoke in between. Reversing the wind on the original history required zero new projections. Closing the receiver kept it clear. At equal inventory pitch, independent pressure margins changed the amount in the receiving chamber by 8.4%. Coarsening the inventory changed it much further. These differences matter for gameplay even with an accurate mass ledger.
+
+**384 m transfer through uniform wind.** At 0.75 m/s a parcel should move 384 m in 512 s. Wind reversed after exactly that interval. The target was the downstream 4 m cube on the first leg and the starting cube on the second. Percentages below are peak instantaneous shares of the 1 g pulse in those boxes. The journey allocated zero pressure cells, performed zero projection solves and ran all 20,480 steps per trial.
+
+| Exterior | Transport | Outward peak | Time to outward peak, s | Return peak | Mean µs out / back |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 0.5 m | Upwind | 11.93% | 511.65 | 8.45% | 26.54 / 34.30 |
+| 1 m | Upwind | 8.32% | 511.00 | 5.88% | 19.70 / 22.97 |
+| 2 m | Upwind | 5.84% | 509.65 | 4.12% | 14.42 / 19.90 |
+| 0.5 m | Limited slope | 54.00% | 511.35 | 45.24% | 47.97 / 82.64 |
+| 1 m | Limited slope | 32.90% | 511.35 | 26.59% | 27.73 / 42.29 |
+| 2 m | Limited slope | 19.92% | 511.35 | 16.00% | 22.54 / 37.38 |
+
+The reference physics here is uniform translation. A non-diffusing pulse would remain compact. The limited method reduces numerical spreading but still spreads appreciably. The 1 m upwind case needed 25 heap calls outbound and three returning. It ended with 568 records. Even very weak positive tails retain storage. In the 2 m upwind run 5.84% of the original smoke had crossed the actual world boundary by the end. Internal handoffs never count as exports.
+
+**Thermal feedback.** Two 30 s cycles each deposited 63 kJ over the first five seconds. Wind reversed after 16 s each time. No panels were present. The target volume matched the second room. In the mixed run, the exterior tile at x = 7.25 m developed upward movement of 0.0201 m³/s in the first cycle. The experiment used stored temperature to generate this motion.
+
+| Configuration | Second peak target heat, kJ | Total heat retained at 60 s, kJ | Mean µs first / second | Second p95 µs |
+| --- | ---: | ---: | ---: | ---: |
+| Extended 0.5 m | 9.890 | 62.626 | 477 / 482 | 1,485 |
+| Local 0.5 m | 9.891 | 62.629 | 399 / 485 | 1,362 |
+| Local 1 m exterior | 14.022 | 74.872 | 278 / 342 | 1,227 |
+| Local 1 m, fresh projection | 14.024 | 74.876 | 901 / 1,105 | 1,272 |
+
+For the same coarse exterior, fitting changed final retention by about 3.3 J. Switching from fine to coarse inventory changed it by more than 12 kJ. The mixed fit needed 136 and 110 projections and rebuilt 32 and 22 operators. The spreading hot region sometimes activated all 2,560 movement cells. The benefit of separate pressure regions is workload dependent. These costs exceed the 0.2 ms target even before full combustion and material feedback.
+
+**Accounting and decision.** Across these trials the absolute discrepancies were below 5e−10 J and 1.2e−12 g. The maximum projection imbalance was below 2.7e−11 m³/s. Keep the 0.5% response fit experimental. Prioritize preserving plume shape and heat across inventory transitions and reducing support rebuilds. This experiment has fixed inventory pitches, bounded pressure reach and no explicit physical mixing. Exports beyond the declared world cannot return.
+
 ## Continuous thermal feedback
 
 2026-12-25 · R10d following 573c3cc. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Three raw runs](2026-12-25-r10d-feedback.csv) · [Protocol](../README.md#continuous-thermal-feedback) · [Implementation](../../src/README.md#continuous-thermal-feedback) · [Tests](../../tests/README.md#continuous-thermal-feedback). Medians of each statistic over three serial runs. All non-timing columns agreed at recorded precision. The experimental source supplied 12.6 kW to the air plus 0.002625 g/s soot for 30 s followed by 30 s of cooldown.

@@ -50,12 +50,14 @@ struct ThermalFlow::Geometry {
         for(int i=0;i<n;++i) for(int d=0;d<3;++d) {
             int coordinate=i/stride[d]%size[d];
             if(!coordinate) {
-                bool floor=d==1 && box.lo.y==0;
+                // Internal workspace boundaries match the analytical wind.
+                // Only exposed world faces can exchange with the reservoir.
+                bool floor=(d==1 && box.lo.y==0) || box.lo[d]!=flow.exterior.lo[d];
                 if(d==1 && !floor && outer) vertical.push_back({edges.size(),std::sqrt(outer)});
                 edges.push_back({n,i,d,floor?0:outer});
             }
             bool end=coordinate==size[d]-1;
-            double a=end?outer:area[i][d];
+            double a=end?(box.hi[d]==flow.exterior.hi[d]?outer:0):area[i][d];
             if(d==1 && a>0) vertical.push_back({edges.size(),std::sqrt(a)});
             edges.push_back({i,end?n:i+stride[d],d,a});
         }
@@ -177,7 +179,7 @@ struct ThermalFlow::State {
 };
 
 ThermalFlow::ThermalFlow(int width,int height,Box support,Mode m,Boundary b,double tol):
-    extent{double(width),double(height),double(width)},bounds(support),mode(m),boundary(b),tolerance(tol) {
+    extent{double(width),double(height),double(width)},bounds(support),exterior(support),mode(m),boundary(b),tolerance(tol) {
     require(width>=2 && width<=512 && height>=2 && height<=512);
     require(m==Mode::fresh || m==Mode::retained || m==Mode::warm || m==Mode::split || m==Mode::basis);
     require(b==Boundary::fixed || b==Boundary::open);
@@ -191,10 +193,8 @@ ThermalFlow::ThermalFlow(int width,int height,Box support,Mode m,Boundary b,doub
     if(cells>8192) throw std::length_error("Thermal projection cell budget");
 }
 
-ThermalFlow::Work ThermalFlow::advance(FlowParcelGrid &grid,double seconds,double wind,
-        std::shared_ptr<const AirPanels> panels,std::span<const FlowParcelGrid::Deposit> sources) {
-    require(grid.bounds==bounds && std::abs(wind)<=1);
-    Work w;
+std::shared_ptr<ThermalFlow::State> ThermalFlow::prepare(
+        std::shared_ptr<const AirPanels> panels,Work &w) const {
     auto staged=std::make_shared<State>();
     if(mode!=Mode::fresh && current && current->graph->panels==panels) {
         staged->graph=current->graph;
@@ -205,6 +205,22 @@ ThermalFlow::Work ThermalFlow::advance(FlowParcelGrid &grid,double seconds,doubl
         staged->graph=std::make_shared<Geometry>(*this,std::move(panels));
         ++w.builds;
     }
+    return staged;
+}
+// Only called on the shared atmosphere's unpublished regional candidates.
+void ThermalFlow::project(const Values &degrees,double wind,
+                          std::shared_ptr<const AirPanels> panels,Work &w) {
+    auto staged=prepare(std::move(panels),w);
+    require(degrees.size()==size_t(staged->graph->n+1) && degrees.back()==0);
+    staged->solve(*this,wind,degrees,w);
+    current=std::move(staged);
+}
+
+ThermalFlow::Work ThermalFlow::advance(FlowParcelGrid &grid,double seconds,double wind,
+        std::shared_ptr<const AirPanels> panels,std::span<const FlowParcelGrid::Deposit> sources) {
+    require(grid.bounds==bounds && std::abs(wind)<=1);
+    Work w;
+    auto staged=prepare(std::move(panels),w);
     auto &g=*staged->graph;
     Values temperature(g.n+1);
     int ratio=int(.5/grid.pitch);
@@ -241,6 +257,9 @@ double ThermalFlow::flux(Vec centre,int axis) const {
     if(centre[axis]==bounds.lo[axis])
         return .25*current->faces[current->graph->index(centre+half)].low[axis];
     return .25*current->faces[current->graph->index(centre-half)].high[axis];
+}
+std::span<const FlowParcelGrid::Faces> ThermalFlow::movement() const {
+    return current->faces;
 }
 const void *ThermalFlow::operatorId() const {
     return current?current->graph.get():nullptr;

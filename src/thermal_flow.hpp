@@ -23,10 +23,14 @@ class ThermalFlow {
     double flux(Vec centre,int axis) const;
     const void *operatorId() const;
   private:
+    friend class SharedAir;
     struct Geometry;
     struct State;
     Vec extent;
-    Box bounds;
+    std::shared_ptr<State> prepare(std::shared_ptr<const AirPanels>,Work &) const;
+    void project(const std::vector<double> &,double,std::shared_ptr<const AirPanels>,Work &);
+    std::span<const FlowParcelGrid::Faces> movement() const;
+    Box bounds,exterior;
     Mode mode;
     Boundary boundary;
     double tolerance;

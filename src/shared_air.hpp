@@ -1,0 +1,55 @@
+#pragma once
+#include "thermal_flow.hpp"
+
+namespace spatial {
+// Sparse local excess inventories with independently activated movement.
+// Coordinates and support sizes are in metres. The solver owns the whole
+// interior ledger. Only outward world crossings are exports.
+class SharedAir {
+  public:
+    using Contents=FlowParcelGrid::Contents;
+    using Deposit=FlowParcelGrid::Deposit;
+    struct Policy {
+        double pitch=1; // exterior inventory edge, 0.5, 1 or 2 m
+        double halo=1;  // pressure padding in metres, aligned to pitch
+        double threshold=.05; // absolute K departure for activating a region
+        double tolerance=.005; // relative residual for R10d
+        bool extended=false; // control with one projection over the entire world box
+        bool fresh=false;
+        bool limited=false; // slope-limited reconstruction on uniform implicit runs
+    };
+    struct Work {
+        size_t regions{},cells{},operators{},solves{},hits{},rows{},transfers{};
+        double imbalance{};
+        Contents exported{},toFine{},toCoarse{};
+    };
+    SharedAir(int width,int height,Box world,std::vector<Box> detailed,Policy);
+    // Deposits arrive after transport. Re-supply the complete panel snapshot.
+    Work advance(double seconds,double wind,std::shared_ptr<const AirPanels> panels={},
+                 std::span<const Deposit> deposits={});
+    Contents inventory() const;
+    Contents inventory(Box aligned) const;
+    Contents at(Vec point) const; // total in the containing inventory cell
+    double pitch(Vec point) const;
+    size_t records() const {return values.size();}
+    const void *operatorAt(Vec point) const;
+    // Last positive-axis movement through a half-metre tile, m³/s.
+    double flux(Vec centre,int axis) const;
+  private:
+    using Key=std::array<int,3>;
+    struct Region {Box box;ThermalFlow flow;bool thermal;};
+    std::shared_ptr<const AirPanels> geometry;
+    int width,height;
+    Box world;
+    std::vector<Box> detail;
+    Policy policy;
+    double wind{};
+    using Entry=std::pair<Key,Contents>;
+    std::vector<Entry> values,scratch;
+    std::vector<int> lookup; // temporary index into unpublished scratch
+    Contents &receive(Key);
+    std::vector<Region> regions;
+    Key address(Vec point) const;
+    std::vector<Box> supports(const AirPanels *) const;
+};
+} // namespace spatial

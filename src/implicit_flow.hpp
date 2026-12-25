@@ -56,6 +56,7 @@ class FlowParcelGrid {
     Receipt advance(const ImplicitFlow &,double seconds);
   private:
     friend class ThermalFlow;
+    friend class SharedAir;
     // Whole-tile normal velocities on the low and high faces.
     struct Faces {std::array<double,3> low{},high{};};
     Receipt transport(const ImplicitFlow *,std::span<const Faces>,double,std::span<const Deposit>);
