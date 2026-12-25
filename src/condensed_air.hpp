@@ -7,6 +7,7 @@ namespace spatial {
 // while authoritative records exist only for nonzero departures.
 struct TransferMesh;
 struct AirMotion;
+struct AirPanels;
 template<class T> struct PatchValues;
 template<bool coupled> class AdaptiveTransport {
     friend class IndependentAir;
@@ -103,7 +104,13 @@ class IndependentAir {
         double pressureTolerance{};
         // Between scheduled adaptation passes, only add new source detail.
         bool refineSourcesOnly{};
+        // External construction and weather inputs. Resupply after loading.
+        std::shared_ptr<const AirPanels> panels{};
+        double wind{}; // m/s along +X, magnitude at most one
     };
+    // Complete physical panel snapshot. Supports boxes, gridBox and meshBox
+    // slabs 1/16 m thick centred on internal half-metre planes.
+    static std::shared_ptr<const AirPanels> panels(int width,int height,const Scene &);
     static Policy plume() {
         Policy p;
         p.oxygenGuard=11.3e-6;
@@ -137,7 +144,10 @@ class IndependentAir {
     // Optional diagnostic sample in canonical cell and face order.
     struct Flow {
         std::vector<double> mass,flux;
-        bool operator==(const Flow &) const = default;
+        std::shared_ptr<const TransferMesh> mesh;
+        bool operator==(const Flow &b) const {return mass==b.mass && flux==b.flux;}
+        // Signed m³/s. Sum resolved internal faces centred in the aperture.
+        double through(int axis,Box aperture) const;
     };
     void step(Policy,Profile *profile=nullptr,Flow *sample=nullptr,BoundaryHeat *heatOut=nullptr);
     FieldReading at(Vec) const;

@@ -1,5 +1,27 @@
 # Experimental results
 
+## Adaptive cabin boundaries
+
+2026-12-25 · R9a following ff8eafd. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r9a-cabin.csv) · [Reproduction](../README.md#adaptive-cabin-boundaries) · [Tests](../../tests/README.md#adaptive-cabin-boundaries) · [Model](../../src/README.md#adaptive-cabin-boundaries).
+
+Both solvers held all soot inside for six minutes. Opening the chimney alone gave a weak net updraft. Removing a low panel as well restored full combustion. Each branch below starts from its own solver's six-minute state unless indicated. Flow rates are endpoint samples in m³/s. Power is the fraction of full burn at the end of the interval.
+
+| Change | Duration | Series observation | AirField control | Series mean / p95 ms | Control mean / p95 ms |
+| --- | ---: | --- | --- | ---: | ---: |
+| Sealed from ignition | 360 s | 42.9% power | 51.3% power | 0.047 / 0.075 | 0.133 / 0.140 |
+| Still sealed | 60 s | 38.7% power | 45.2% power | 0.048 / 0.075 | 0.135 / 0.143 |
+| Remove cap | 60 s | 0.034 up, 43.9% | 0.030 up, 50.6% | 0.103 / 0.155 | 0.167 / 0.176 |
+| Remove cap and low panel | 60 s | 0.421 up, 100% | 0.415 up, 100% | 0.087 / 0.129 | 0.176 / 0.187 |
+| Remove one upper wall panel | 20 s | 0.185 in below, 0.180 out above | 0.111 in below, 0.110 out above | 0.117 / 0.400 | 0.166 / 0.238 |
+| Door and window, +0.75 m/s wind | 20 s | 1.565 out window | 1.547 out window | 0.106 / 0.401 | 0.151 / 0.219 |
+| Reverse preceding wind | 20 s | 1.469 in window | 1.470 in window | 0.088 / 0.233 | 0.156 / 0.167 |
+
+**The hole behaves as both inlet and exhaust.** Its net rate of +0.0049 m³/s hides two much larger opposing flows. The capped shaft stayed blocked. With the doorway open and positive wind, increasing window area from 0.125 to 0.5 to 1 m² gave 0.588, 1.187 and 1.565 m³/s outward in series. Eye-level soot fell to 0.01493, 0.00077 and 0.00018 g/m³ respectively. Only the trial supports fractional panels.
+
+**Sealed temperature remains a major difference.** Series stored all 3.156 MJ in gas and reached 391.1 °C at the source. AirField delivered 3.566 MJ, stored 2.882 MJ in the panels and reached 152.6 °C. These are local gas samples. The missing material exchange is a major model difference. Neither trial isolates all reasons for disagreement. After a wall breach, 0.0860 versus 0.0060 g of soot had crossed the *outer field* after 20 s. Do not interpret that as soot crossing the wall. With both shaft openings clear the source readings converged to 80.0 and 80.9 °C.
+
+Worst absolute heat residual was below 2.6 × 10⁻⁸ J. Summing outer heat fluxes agreed with recorded export within 7 × 10⁻¹⁰ J. The shaft phase used 7,986,640 pressure row evaluations and built 15 projection ranges in series. The 20 s breach alone built 57. Timings are a single instrumented run, with different physical work in each solver. Several p95 costs exceeded 0.2 ms even in this small fixture. Sustained large-field cost remains open.
+
 ## Atmospheric patch storage and activity
 
 2026-12-25 · R8o following 82a67b3. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Protocol](../README.md#atmospheric-patch-storage-and-activity) · [Implementation](../../src/README.md#atmospheric-patch-storage-and-activity) · [Checks](../../tests/README.md#atmospheric-patch-storage-and-activity).

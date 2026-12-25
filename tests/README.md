@@ -1,5 +1,16 @@
 # Acceptance tests
 
+## Adaptive cabin boundaries
+
+Run `ctest --test-dir build -R "cabin_air|independent_smoke|draft_site" --output-on-failure`. Engine-only builds omit the client check.
+
+- [Cabin](cabin_air.cpp) branches a sealed burn into continued closure, cap removal, cap plus inlet, a wall breach and a doorway with wind reversal. Require opposite signs across the two halves of a single hole and increasing flow through 1/8, 1/2 and full windows. Validate fuel, oxygen, soot, field energy, air and the independently accumulated outer heat flux. The existing AirField control owns solid heat and accepts whole panels.
+- Remove a roof panel between adaptation ticks, then replace it with smoke already outside. Integrate the trapped gas over the known fixture volume using half-metre samples after extinguishing. Require unchanged inventories during windy cooldown and exact ISM1 continuation with resupplied mesh geometry. Also test a divider on an 8 m patch seam, snapshots, invalid requests and an idle field.
+- [Tracer only](independent_smoke.cpp) starts with a 1 g/m³ concentration difference. Overlapping grid and mesh blockers leave a 0.5 × 0.125 m strip. Check the first receiver against the analytical mixing cap and require zero transfer behind the adjacent covered tile.
+- [Construction](draft_site.cpp) passes identical physical placements through both game providers, removes and restores an ordinary wall panel, then installs a shaft. Compare independent saves byte for byte and require an unchanged host checkpoint. This also guards against spending playable fuel during comparison.
+
+[Recorded measurements](../benchmarks/results/README.md#adaptive-cabin-boundaries) include the limits of the behavioural control.
+
 ## Atmospheric patch storage and activity
 
 [Independent smoke tests](independent_smoke.cpp) check empty support, sparse gas and soot, immutable dense heat pages, early pressure settlement and reactivation, new sources between adaptation passes, and current-tick boundary accounting. Compare local projection against direct traversal including two cold restarts, checking full motion samples and canonical bytes. Reject invalid tolerances before publication. Existing clipped domains, tracer-only transfers, checkpoint failures, inventory and mapping controls remain in place.

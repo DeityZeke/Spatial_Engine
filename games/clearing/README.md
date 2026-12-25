@@ -19,6 +19,8 @@ Start [Microvoxel WoodFire.cmd](../microvoxel/WoodFire.cmd) or [Traditional 3D W
 
 **Fire** shows gross release and **To air** shows the share entering the field. These rates use the current oxygen supply and remaining stock. The boundary readout measures the last completed step. Radiation, direct solid heating and drying are [accounted separately](../../docs/Environmental_and_Resource_Systems.md#emergent-world-scenarios). Only the air, oxygen and soot exchanges affect this experiment directly. Panels still exchange heat with air. The [large field benchmark](../../benchmarks/results/README.md#wood-fire-and-atmospheric-scale) tests a separate solver.
 
+The [R9a headless comparison](../../benchmarks/results/README.md#adaptive-cabin-boundaries) uses the same installed sheets through [DraftSite::panelGeometry](draft_site.cpp) in grid and mesh form. Its pressure, smoke and burner state stay separate. Wood Fire and Draft continue to use AirField with material heat storage.
+
 ## Draft
 
 ![Air rising through a player-built shaft and a section through the air field](draft.png)

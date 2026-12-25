@@ -50,6 +50,23 @@ save::Bytes fixture(int gasCells,int smokeCells,unsigned index=0,unsigned width=
     sm.put(1);sm.put(index);sm.real(1);
     return frame(0x314d5349,sm);
 }
+void panelDiffusion() {
+    // Left 1 m cube has 1 g/m³, right is clean. No carrier state.
+    // Cover 3/4 of the first 0.5 m tile and all of the next one.
+    // Overlapping grid and mesh panels must not reduce the opening twice.
+    Scene s;
+    Box b{{1-1./32,0,.125},{1+1./32,1,1}};
+    gridBox(s,b,1,0);
+    meshBox(s,b,2,0);
+    auto p=IndependentAir::series();
+    p.panels=IndependentAir::panels(2,2,s);
+    auto a=IndependentAir::load(fixture(0,8));
+    a.step(p);
+    close(a.at({1.25,.25,.25}).smoke,.018*.5*.125);
+    close(a.at({1.25,.25,.75}).smoke,0);
+    close(a.residual().smoke,0);
+    check(!a.stats().air.cells);
+}
 void boundaryHeat() {
     using I=IndependentAir;
     auto p=I::series();
@@ -469,5 +486,5 @@ void conversion() {
 }
 }
 int main() {
-    patchActivity();boundaryHeat();charges();faces();lifecycle();coldSmoke();conversion();policies();replay();
+    patchActivity();panelDiffusion();boundaryHeat();charges();faces();lifecycle();coldSmoke();conversion();policies();replay();
 }

@@ -34,6 +34,7 @@ struct DraftSite {
     save::Bytes checkpoint() const;
     void restore(records::View);
     double lift() const;
+    Scene panelGeometry(Style) const;
     Scene scene(Style) const;
 };
 }

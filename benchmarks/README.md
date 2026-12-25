@@ -2,6 +2,14 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Adaptive cabin boundaries
+
+Build `cabin_air_tests` in Release. Run `build/cabin_air_tests.exe --report` for the [CSV](results/2026-12-25-r9a-cabin.csv). The executable runs its assertions during reporting. [Test source](../tests/cabin_air.cpp) and [results](results/README.md#adaptive-cabin-boundaries).
+
+Use a 6 m cube with open sides and top, a closed floor, a 2 m cube enclosure and a 1 × 1 × 2 m capped shaft. Start each solver with a separate 1 kg charge of dry wood at up to 4.5 kg/h, 12.6 kW delivered to air. Burn for 7,200 steps of 50 ms. Fork that state for each change. Only reverse continues the previous doorway trial. AirField uses its default adaptive mode. IndependentAir uses series mixing, independent soot and eight pressure sweeps. Partial windows are only available in the latter.
+
+Rows give endpoint readings and cumulative fuel, energy and soot since ignition. Positive flow follows the positive coordinate axis. The inlet covers only the lower square when the full doorway is open. Escaped soot crosses the outer field boundary. Panel heat includes parked owners. Edit time includes scene compilation or control layout. The first step includes deferred binding. Mean and sorted index floor(0.95 × steps) include that step, subsequent adaptations, heat diagnostics and the final flow sample. Timers exclude checks and CSV output. Cell and face counts are endpoint populations, including covered faces in series. Pressure row and projection range counts sum over each branch. Mapping and transfer are mean milliseconds per step. The control lacks these counters and reports zeros there.
+
 ## Atmospheric patch storage and activity
 
 Build the optional [activity benchmark](activity.cpp) in Release. Use the original [R8n snapshots](#wood-fire-and-atmospheric-scale) from both source types and both schedules. From the project root run

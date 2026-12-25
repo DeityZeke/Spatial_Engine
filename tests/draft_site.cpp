@@ -1,4 +1,5 @@
 #include "draft_site.hpp"
+#include "condensed_air.hpp"
 #include <iostream>
 #include <source_location>
 using namespace clearing;
@@ -79,7 +80,33 @@ static void woodFire() {
     check(oxygen(sealed)>.18);
     sealed.wood->validate(sealed.air);
 }
+static void panelParity() {
+    DraftSite site(true);
+    IndependentAir grid(6,6),mesh(6,6);
+    grid.burners()=mesh.burners()=site.air.fires;
+    site.arrange(3);
+    site.axis=2;
+    site.cursor[1]=1;
+    site.cursor[2]=2;
+    auto gridPolicy=IndependentAir::series(),meshPolicy=gridPolicy;
+    for(int step:{203,41,32,28}) {
+        if(step==41 || step==32) check(site.toggle());
+        if(step==28) site.arrange(6);
+        auto before=site.checkpoint();
+        gridPolicy.panels=IndependentAir::panels(6,6,site.panelGeometry(Style::grid));
+        meshPolicy.panels=IndependentAir::panels(6,6,site.panelGeometry(Style::mesh));
+        gridPolicy.wind=meshPolicy.wind=.5;
+        for(int i=0;i<step;++i) {
+            grid.step(gridPolicy);mesh.step(meshPolicy);
+        }
+        check(grid.save()==mesh.save() && site.checkpoint()==before);
+        auto soot=grid.at({2.75,1.75,1.75}).smoke;
+        if(step==203) check(soot==0 && grid.exports().smoke==0);
+        if(step==41) check(soot>0);
+    }
+}
 int main() {
+    panelParity();
     woodFire();
     DraftSite a,b;
     for(int stage:{0,1,2,3,4,5,6,7,6,0}) {

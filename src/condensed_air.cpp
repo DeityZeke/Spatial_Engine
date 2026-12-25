@@ -29,6 +29,77 @@ FieldReading read(Gas g,double v) {
 }
 }
 
+// Geometry belongs to construction. Keep only the two incident sample points
+// and straight-through area of each affected half-metre tile.
+struct AirPanels {
+    struct Tile {Vec low,high;int axis;double open;};
+    int width,height;
+    std::vector<Tile> tiles;
+};
+std::shared_ptr<const AirPanels> IndependentAir::panels(int w,int h,const Scene &scene) {
+    auto require=[](bool ok) {if(!ok) throw std::invalid_argument("Unsupported air panel geometry");};
+    require(w>=2 && h>=2 && w<=512 && h<=512 && scene.unavailable.empty());
+    constexpr Vec axes[]={{1,0,0},{0,1,0},{0,0,1}};
+    // Only coplanar panels contribute. A perpendicular jamb must not
+    // narrow the adjacent opening. Resolve overlaps within each tile once.
+    std::map<std::array<int,4>,Scene> cuts;
+    size_t references=0;
+    auto add=[&](Box b) {
+        int d=-1;
+        for(int i=0;i<3;++i) {
+            double a=b.lo[i],z=b.hi[i];
+            require(a>=0 && a<z && z<=(i==1?h:w) && a==std::floor(a/pitch)*pitch && z==std::floor(z/pitch)*pitch);
+            if(z-a==1./16 && a+z==std::floor(a+z)) {require(d<0);d=i;}
+        }
+        require(d>=0);
+        int u=(d+1)%3,v=(d+2)%3;
+        for(int i=int(2*b.lo[u]);i<2*b.hi[u];++i) for(int j=int(2*b.lo[v]);j<2*b.hi[v];++j) {
+            if(++references>maxCells) throw std::length_error("Air panel tile budget");
+            auto &tile=cuts[{d,int(b.lo[d]+b.hi[d]),i,j}];
+            if(tile.items.size()>=32) throw std::length_error("Overlapping air panels");
+            tile.items.push_back({1,b,0});
+        }
+    };
+    // Conventional meshes must be complete meshBox sets, one id per slab.
+    // Never fill an arbitrary mesh's bounding box or treat a missing triangle as air.
+    std::map<uint32_t,Scene> sets;
+    for(auto &item:scene.items) {
+        if(std::holds_alternative<Triangle>(item.shape)) {
+            auto &set=sets[item.id];
+            require(set.items.size()<12);
+            set.items.push_back(item);
+        } else add(item.bounds());
+    }
+    for(auto &[id,set]:sets) {
+        require(set.items.size()==12);
+        auto bounds=set.items.front().bounds();
+        for(auto &item:set.items) {
+            auto [p,q]=item.bounds();
+            auto [a,b]=bounds;
+            bounds={{std::min(a.x,p.x),std::min(a.y,p.y),std::min(a.z,p.z)},
+                    {std::max(b.x,q.x),std::max(b.y,q.y),std::max(b.z,q.z)}};
+        }
+        Scene expected;
+        meshBox(expected,bounds,id,0);
+        require(std::is_permutation(set.items.begin(),set.items.end(),expected.items.begin(),
+                [](const Item &a,const Item &b){return a.shape==b.shape;}));
+        add(bounds);
+    }
+    if(cuts.empty()) return {};
+    auto result=std::make_shared<AirPanels>();
+    result->width=w;result->height=h;
+    result->tiles.reserve(cuts.size());
+    for(auto &[key,local]:cuts) {
+        auto [d,k,i,j]=key;
+        Vec n=axes[d],u=axes[(d+1)%3],v=axes[(d+2)%3];
+        Vec p=(n*k+u*i+v*j)*.5,centre=p+(u+v)*.25;
+        auto aperture=local.opening({p-n*.25,p+(u+v)*.5+n*.25},d);
+        require(aperture && aperture->area>=0 && aperture->area<.25);
+        result->tiles.push_back({centre-n*.25,centre+n*.25,d,aperture->area});
+    }
+    return result;
+}
+
 // The upper tree routes queries and orders the solve. Each 8 m subtree
 // (or larger unsplit cell) owns its own immutable local topology. Interface
 // indices are local to the two participants, never to the current field.
@@ -37,14 +108,15 @@ struct TransferMesh {
     struct Node {int child[8]{};};
     struct Cell {Vec lo,span;double volume;unsigned path;int level;};
     struct Face {
-        // Patch-local endpoints (at most 16³ cells). Clipped faces
-        // still have an exact integer number of quarter-square metres.
+        // 16³ patch endpoints. Float stores every quarter-m² face up
+        // to 512² m² and every partially open tile in exact pitch² units.
         double k,mix;
-        uint16_t a,b;
-        unsigned units:24;
-        signed normal:8; // signed, one-based axis
-        double area() const {return units*.25;}
+        unsigned a:12,b:12;
+        signed normal:8;
+        float open;
+        double area() const {return open;}
     };
+    static_assert(3*cut<=12);
     using List=std::vector<Face>;
     struct Tree {
         std::vector<Node> nodes;
@@ -89,7 +161,7 @@ struct TransferMesh {
         std::vector<Cell> cells;
         List inside,exterior;
         static Face face(int a,int b,double area,double distance,int d) {
-            return {6*area/distance,.04*area*dt/distance,uint16_t(a),uint16_t(b),unsigned(area*4),d+1};
+            return {6*area/distance,.04*area*dt/distance,unsigned(a),unsigned(b),d+1,float(area)};
         }
         Face shared(int a,int b,int d,const Patch &other) const {
             auto &u=cells[a],&v=other.cells[b];
@@ -143,6 +215,35 @@ struct TransferMesh {
     std::unordered_map<unsigned,int> positions;
     std::unordered_map<uint64_t,std::shared_ptr<const List>> links;
     std::vector<Range> ranges;
+    std::shared_ptr<const AirPanels> panels;
+    std::vector<List> adjusted;
+    // Leave shared patches and cross-patch links immutable. Keep face order
+    // (including closed faces) for projections, diagnostics and restart.
+    void restrictFaces() {
+        std::unordered_map<int,double> openings;
+        for(auto &t:panels->tiles) {
+            int l=find(t.low),r=find(t.high);
+            valid(!cells[l].level && !cells[r].level && l!=r);
+            openings.emplace(3*l+t.axis,t.open);
+        }
+        size_t matched=0;
+        for(auto &range:ranges) {
+            if(size_t(range.b)==cells.size()) continue;
+            List *copy=nullptr;
+            for(size_t i=0;i<range.faces.size();++i) {
+                auto &face=range.faces[i];
+                auto it=openings.find(3*(range.a+face.a)+face.normal-1);
+                if(it==openings.end()) continue;
+                if(!copy) copy=&adjusted.emplace_back(range.faces.begin(),range.faces.end());
+                auto &e=(*copy)[i];
+                valid(e.area()==.25);
+                e=Patch::face(e.a,e.b,it->second,.5,e.normal-1);
+                ++matched;
+            }
+            if(copy) range.faces=*copy;
+        }
+        valid(matched==panels->tiles.size());
+    }
     size_t faceCount{},branchCount{},reused{},keptFaces{};
     static int depth(int w,int h) {return int(std::bit_width(unsigned(2*std::max(w,h)-1)));}
     const Region *region(unsigned key) const {
@@ -201,8 +302,9 @@ struct TransferMesh {
         bind(patch->inside,base,base,previous!=nullptr,id,id);
         return ~id;
     }
-    TransferMesh(int w,int h,bool sealed,const Splits &split,const TransferMesh *old=nullptr,const TransferMesh *peer=nullptr)
-        :extent{double(w),double(h),double(w)},level(depth(w,h)),splits(split) {
+    TransferMesh(int w,int h,bool sealed,const Splits &split,const TransferMesh *old=nullptr,const TransferMesh *peer=nullptr,
+                 std::shared_ptr<const AirPanels> walls={})
+        :extent{double(w),double(h),double(w)},level(depth(w,h)),splits(split),panels(std::move(walls)) {
         if(split.size()>maxCells) throw std::length_error("AdaptiveTransport branch budget");
         Splits dirty;
         if(old) {
@@ -220,6 +322,7 @@ struct TransferMesh {
             int id=int(&r-regions.data());
             bind(r.patch->exterior,r.base,int(cells.size()),prior && prior->patch==r.patch,id,id);
         }
+        if(panels) restrictFaces();
     }
     TransferMesh(const TransferMesh &)=delete;
     int locate(Vec p) const {return top.find(root,level,{},p);}
@@ -237,11 +340,30 @@ struct TransferMesh {
             regions.capacity()*sizeof(Region)+ranges.capacity()*sizeof(Range)+splits.size()*sizeof(unsigned)+
             positions.size()*sizeof(decltype(positions)::value_type)+links.size()*sizeof(decltype(links)::value_type)+
             (positions.bucket_count()+links.bucket_count()+splits.bucket_count())*sizeof(void*);
+        n+=adjusted.capacity()*sizeof(List);
+        for(auto &list:adjusted) n+=list.capacity()*sizeof(Face);
         for(auto &r:regions) n+=r.patch->bytes();
         for(auto &[k,v]:links) n+=sizeof(List)+v->capacity()*sizeof(Face);
         return n;
     }
 };
+
+double IndependentAir::Flow::through(int axis,Box aperture) const {
+    valid(axis>=0 && axis<3);
+    if(!mesh) return 0;
+    valid(flux.size()==mesh->faceCount);
+    double result=0;
+    mesh->visit([&](const TransferMesh::Face &e,int l,int r,size_t i) {
+        if(e.normal!=axis+1 || size_t(r)==mesh->cells.size()) return;
+        auto &a=mesh->cells[l],&b=mesh->cells[r];
+        bool left=a.level<=b.level;
+        auto &tile=left?a:b;
+        Vec n{double(axis==0),double(axis==1),double(axis==2)};
+        Vec p=tile.lo+tile.span*.5+n*(tile.span[axis]*(left?.5:-.5));
+        if(aperture.contains(p)) result+=flux[i]/dt;
+    });
+    return result;
+}
 
 // Solver offsets change on a regrid. Each immutable payload instead
 // follows its patch, with indices relative to that patch's leaf order.
@@ -352,6 +474,17 @@ void request(Splits &splits,Vec p,int root,int level) {
         int oct=octant(p,lo+Vec{h,h,h});
         lo=lo+offset(oct,h);
         path=path*8+oct;
+    }
+}
+// Neither partition may span an impermeable interface. Pin just the
+// incident cells. Removed plates lose this guard on the next adaptation.
+void requestPanels(Splits &split,const AirPanels *panels) {
+    if(!panels) return;
+    int root=TransferMesh::depth(panels->width,panels->height);
+    for(auto &t:panels->tiles) {
+        request(split,t.low,root,0);
+        request(split,t.high,root,0);
+        if(split.size()>maxCells) throw std::length_error("Air panel branch budget");
     }
 }
 template<bool C>
@@ -563,6 +696,7 @@ void transport(const TransferMesh &m,std::vector<Gas> &state,Meter &meter,AirMot
         auto &a=rows[left],&b=rows[right];
         double t=.5*(a.temp+b.temp);
         double q=1.6*t/(50+std::abs(t))*(e.normal==2?e.area():0);
+        if(motion && motion->refinement.wind && std::abs(e.normal)==1) q=motion->refinement.wind*e.normal*e.area();
         rate[i]=q;
         a.rhs-=q;b.rhs+=q;
         a.diagonal+=e.k;b.diagonal+=e.k;
@@ -758,7 +892,10 @@ template<bool C> void AdaptiveTransport<C>::advance(bool reuse,Meter &meter,AirM
             regrid|=!mesh || mesh->cells[mesh->find(f.position)].level>0;
         }
     }
-    if(!mesh && !lit) {++ticks;return;}
+    auto panels=motion?motion->refinement.panels:nullptr;
+    bool windy=motion && motion->refinement.wind!=0;
+    if(!mesh && !lit && !windy) {++ticks;return;}
+    bool rebind=!mesh || mesh->panels!=panels;
     std::vector<Value> data(mesh?mesh->cells.size()+1:0);
     if(values) values->unpack(data);
     meter.scratch();
@@ -768,16 +905,17 @@ template<bool C> void AdaptiveTransport<C>::advance(bool reuse,Meter &meter,AirM
             else data.resize(motion->layout->cells.size()+1);
             mesh=motion->layout;
         }
-    } else if(regrid) {
+    } else if(regrid || rebind) {
         Splits split;
-        if(mesh && ticks%10 && motion && motion->refinement.refineSourcesOnly) split=mesh->splits;
+        if(mesh && (!regrid || (ticks%10 && motion && motion->refinement.refineSourcesOnly))) split=mesh->splits;
         else if(mesh) split=adaptation<Value>(*mesh,data,15,true,true,true,
                                          motion?motion->refinement:IndependentAir::Policy{});
-        requestSources<C>(split,width,height,fires);
-        bool changed=!mesh || split!=mesh->splits;
+        if(regrid) requestSources<C>(split,width,height,fires);
+        requestPanels(split,panels.get());
+        bool changed=rebind || split!=mesh->splits;
         meter.mark(&Profile::adapt);
         if(changed) {
-            auto replacement=std::make_shared<TransferMesh>(width,height,sealed,split,reuse?mesh.get():nullptr);
+            auto replacement=std::make_shared<TransferMesh>(width,height,sealed,split,reuse?mesh.get():nullptr,nullptr,panels);
             lastBuild={replacement->regions.size(),replacement->reused,replacement->faceCount,replacement->keptFaces};
             meter.mark(&Profile::graph);
             if(mesh) data=remap<Value>(*mesh,*replacement,data);
@@ -1246,6 +1384,9 @@ void IndependentAir::step(Policy policy,Profile *profile,Flow *sample,BoundaryHe
     valid(std::isfinite(policy.boundaryGuard) && policy.boundaryGuard>=0);
     valid(policy.mixing==Mixing::original || policy.mixing==Mixing::boundary || policy.mixing==Mixing::series);
     valid(std::isfinite(policy.pressureTolerance) && policy.pressureTolerance>=0);
+    if(!(std::abs(policy.wind)<=1)) throw std::invalid_argument("Unsupported air speed");
+    if(auto &p=policy.panels; p && (policy.layout || p->width!=gas.width || p->height!=gas.height))
+        throw std::invalid_argument("Incompatible panel layout");
     motion.work=profile?&timings:nullptr;
     motion.refinement=policy;
     if(auto layout=policy.layout) {
@@ -1257,7 +1398,7 @@ void IndependentAir::step(Policy policy,Profile *profile,Flow *sample,BoundaryHe
     auto commit=[&] {
         gas=std::move(carrier);
         if(heatOut) *heatOut=totals;
-        if(sample) *sample={std::move(motion.mass),std::move(motion.flux)};
+        if(sample) *sample={std::move(motion.mass),std::move(motion.flux),motion.mesh};
     };
     mark(timings.air);
     if(!tracer && motion.emissions.empty()) {
@@ -1278,16 +1419,17 @@ void IndependentAir::step(Policy policy,Profile *profile,Flow *sample,BoundaryHe
             else amount.resize(motion.mesh->cells.size()+1);
             mesh=motion.mesh;
         }
-    } else if(regrid) {
+    } else if(regrid || mesh->panels!=policy.panels) {
         Splits split;
-        if(mesh && gas.ticks%10 && policy.refineSourcesOnly) split=mesh->splits;
+        if(mesh && (!regrid || (gas.ticks%10 && policy.refineSourcesOnly))) split=mesh->splits;
         else if(mesh) split=adaptation<double,true>(*mesh,amount);
-        for(auto &[p,q]:motion.emissions) requestSource<true>(split,gas.width,gas.height,p);
-        if(!mesh || split!=mesh->splits) {
+        if(regrid) for(auto &[p,q]:motion.emissions) requestSource<true>(split,gas.width,gas.height,p);
+        requestPanels(split,policy.panels.get());
+        if(!mesh || split!=mesh->splits || mesh->panels!=policy.panels) {
             std::shared_ptr<const TransferMesh> replacement;
             if(policy.shareTopology && motion.mesh && motion.mesh->splits==split) replacement=motion.mesh;
             else replacement=std::make_shared<TransferMesh>(gas.width,gas.height,gas.sealed,split,mesh.get(),
-                                                           policy.shareTopology?motion.mesh.get():nullptr);
+                                                           policy.shareTopology?motion.mesh.get():nullptr,policy.panels);
             if(mesh) amount=remap<double>(*mesh,*replacement,amount);
             else amount.resize(replacement->cells.size()+1);
             mesh=replacement;

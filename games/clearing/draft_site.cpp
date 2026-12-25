@@ -190,6 +190,17 @@ void DraftSite::restore(records::View data) {
 double DraftSite::lift() const {
     return air.flow(1,{{3,3,3},{4,3.01,4}});
 }
+// Physical sheets only. Planks, trim, survey lines and the held panel
+// are presentation or inventory and cannot create atmospheric boundaries.
+Scene DraftSite::panelGeometry(Style style) const {
+    Scene panels;
+    unsigned slot=0;
+    for(auto &sheet:air.sheets) {
+        ++slot;
+        if(sheet.shape) (style==Style::grid?gridBox:meshBox)(panels,*sheet.shape,slot,0);
+    }
+    return panels;
+}
 Scene DraftSite::scene(Style style) const {
     Scene s;
     unsigned id=1;
