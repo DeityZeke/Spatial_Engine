@@ -1,6 +1,7 @@
 #include "air_field.hpp"
 #include <chrono>
 #include <iostream>
+#include <iomanip>
 #include <source_location>
 using namespace spatial;
 using Field=AirField;
@@ -131,13 +132,17 @@ static void front(bool csv) {
     for(int k:{0,1,2,3}) {
         if(!csv && k!=0) continue;
         std::vector<double> curve;
-        double arrival[3]{-1,-1,-1},error[3]{};
+        double arrival[4]{-1,-1,-1,-1},error[4]{};
         int i=0;
-        for(auto mode:{R::fine,R::reactive,R::adaptive}) {
+        for(auto mode:{R::fine,R::reactive,R::adaptive,R::multiscale}) {
             auto a=trial(k==1?6:k==3?3:0,mode);
             if(k==2) a.wind=.6;
             measure(k==0?"open":k==1?"shaft":k==2?"wind":"sealed",
-                i==0?"fine":i==1?"reactive":"adaptive",a,400,false,arrival[i],error[i],&curve);
+                i==0?"fine":i==1?"reactive":i==2?"adaptive":"multiscale",a,400,false,arrival[i],error[i],&curve);
+            if(!k && i==3) {
+                check(std::abs(arrival[i]-arrival[0])<.5 && error[i]<.001 &&
+                      std::abs(a.exported.smoke-curve.back())<.03*curve.back());
+            }
             if(!k && i==2) {
                 if(!csv) std::cout<<"Arrival "<<arrival[0]<<" "<<arrival[1]<<" "<<arrival[2]
                     <<" peak errors "<<error[1]<<" "<<error[2]<<std::endl;
@@ -239,7 +244,15 @@ static void sparseCases() {
     check(world.generated.joules==3150 && world.blocks.size()<50000);
     for(auto &cell:world.cells) check(cell.centre.x<100 || cell.centre.x>400);
     balanced(world);
-    reject([&]{world.save();});
+    auto data=world.save();
+    check(data.size()>save::maxBytes);
+    auto name=std::filesystem::temp_directory_path()/("air-"+std::to_string(Clock::now().time_since_epoch().count())+".bin");
+    save::publish(name,data,nullptr,save::Budget::largeField);
+    auto restored=Field::load(save::read(name,save::Budget::largeField));
+    std::filesystem::remove(name);
+    check(restored.save()==data && restored.heat.all()==world.heat.all());
+    world.step();restored.step();
+    check(restored.save()==world.save());
     Field clear(512,6,R::sparse);
     std::array<std::optional<Box>,1> panel{plate(200,0,240,0)};
     clear.layout(panel);
@@ -272,30 +285,192 @@ static void sparseCases() {
     }
     // Compare an evolving patch with the exhaustive dense reference. The
     // sparse operator must not export across an artificial page boundary.
-    for(int stage:{0,1,2,3,4,5,6,7}) {
-        auto sparse=trial(stage,R::sparse);
+    for(int stage:{0,1,2,3,4,5,6,7}) for(auto resolution:{R::sparse,R::multiscale}) {
+        auto sparse=trial(stage,resolution);
+        bool approximate=resolution==R::multiscale && !stage;
         auto dense=trial(stage);
         for(int i=0;i<400;++i) {
             if(stage==5) sparse.wind=dense.wind=i<200?.6:-.6;
             sparse.step(); dense.step(true);
             balanced(sparse);
-            check(std::abs(sparse.exported.smoke-dense.exported.smoke)<1e-9);
+            check(std::abs(sparse.exported.smoke-dense.exported.smoke)<(approximate?.001:1e-9));
         }
         double worst=0;
         for(auto &cell:dense.cells) {
             auto p=dense.read(cell),q=sparse.at(cell.centre);
             worst=std::max(worst,std::abs(p.degrees-q.degrees));
-            check(std::abs(p.smoke-q.smoke)<1e-8 && std::abs(p.oxygen-q.oxygen)<1e-9);
+            check(std::abs(p.smoke-q.smoke)<(approximate?.0001:1e-8) && std::abs(p.oxygen-q.oxygen)<(approximate?.00001:1e-9));
         }
-        check(worst<1e-6 && std::abs(lift(dense)-lift(sparse))<1e-8);
+        check(worst<(approximate?.1:1e-6) && std::abs(lift(dense)-lift(sparse))<(approximate?.001:1e-8));
         auto q=sparse.thermal({{0,0,0},{6,6,6}});
         double joules=0;
         for(auto &c:sparse.cells) joules+=c.gas.joules;
         check(std::abs(q.value.total-joules)<1e-6 && q.cached==1 && !q.clipped);
+        auto copy=Field::load(sparse.save());
+        copy.step(true);sparse.step();
+        check(sparse.save()==copy.save());
     }
 }
-static void sparseBench() {
+static void multiscaleCases() {
     using R=Field::Resolution;
+    Field a(36,6,R::multiscale),control(36,6,R::sparse);
+    auto f=trial(0).fires.front();
+    f.position={18.25,.25,18.25};
+    a.fires.push_back(f);
+    control.fires.push_back(f);
+    check(Field::load(a.save()).cells.empty());
+    for(int tick=0;tick<90;++tick) {
+        a.step();control.step();
+        balanced(a);
+        check(std::abs(a.inventory().joules-a.heat.all().total)<1e-6);
+        auto p=a.at(f.position),q=control.at(f.position);
+        check(std::abs(p.degrees-q.degrees)<.1 && std::abs(p.oxygen-q.oxygen)<1e-5 &&
+              std::abs(a.exported.smoke-control.exported.smoke)<.001);
+    }
+    check(a.coarseCells() && a.cells.size()<control.cells.size());
+    // Sum actual face areas on both sides of every cell. The floor is
+    // impermeable and deliberately has no reservoir face.
+    std::vector<std::array<double,6>> area(a.cells.size());
+    bool mixed=false;
+    for(auto &e:a.links) {
+        area[e.a][2*e.axis+(e.area>0)]+=std::abs(e.area);
+        if(e.b>=0) {
+            area[e.b][2*e.axis]+=e.area;
+            double l=a.cells[e.a].size,r=a.cells[e.b].size;
+            mixed|=std::max(l,r)==2 && l!=r;
+            check(e.distance==(l+r)*.5);
+        }
+    }
+    check(mixed);
+    for(size_t i=0;i<a.cells.size();++i) for(int d=0;d<6;++d) {
+        double h=a.cells[i].size;
+        check(area[i][d]==(d==2 && a.cells[i].centre.y==h*.5?0:h*h));
+    }
+    auto data=a.save();
+    auto copy=Field::load(data);
+    check(copy.save()==data && copy.heat.all()==a.heat.all());
+    data.pop_back();
+    reject([&]{Field::load(data);});
+    auto corrupt=[&](int index,unsigned value) {
+        auto invalid=a.save();
+        auto write=[&](int at,unsigned v) {
+            for(int i=0;i<4;i++) invalid[at+i]=uint8_t(v>>(8*i));
+        };
+        write(index,value);
+        write(4,records::checksum(records::View(invalid).subspan(8)));
+        reject([&]{Field::load(invalid);});
+    };
+    // Header, dimensions, tick, wind, budgets, one burner, no sheets, page count.
+    constexpr int page=8+12+16+64+4+76+4+4;
+    corrupt(page,0xffffffffu);
+    corrupt(page+4,0); // duplicate or out of order
+    corrupt(16,unsigned(R::adaptive));
+    for(int i=0;i<3;++i) {
+        a.step(); copy.step(true);
+        check(a.save()==copy.save());
+    }
+    auto c=std::find_if(a.cells.begin(),a.cells.end(),[](auto &c){return c.size==2;});
+    check(c!=a.cells.end());
+    auto p=c->centre-Vec{.75,.75,.75};
+    auto wind=a;
+    wind.wind=.6;
+    wind.step();
+    check(!wind.coarseCells());balanced(wind);
+    auto panel=a;
+    std::array<std::optional<Box>,1> walls{plate(int(p.x)+1,int(p.y),int(p.z),0)};
+    auto prior=panel.save();
+    std::array<std::optional<Box>,2> duplicate{walls[0],walls[0]};
+    reject([&]{panel.layout(duplicate);});
+    check(prior==panel.save());
+    panel.layout(walls);
+    check(!panel.coarseCells() && !panel.sheets.front().contacts.empty());
+    balanced(panel);
+    auto restart=Field::load(panel.save());
+    panel.step();restart.step(true);
+    check(panel.save()==restart.save());
+    auto before=a.expanded;
+    a.fires[0].position=p;
+    a.step();
+    check(a.expanded>before && a.at(p).degrees>Field::ambient+5);
+    balanced(a);
+}
+static void tails(bool weak) {
+    using R=Field::Resolution;
+    std::cout<<std::setprecision(10)
+        <<"repeat,mode,ticks,mean_ms,p99_ms,max_ms,leaves,cells_2m,merges_2m,splits_2m,tracked_B,"
+          "checkpoint_B,stored_J,stored_smoke,exported_smoke,max_export_difference,max_stored_J_difference,"
+          "max_source_K_difference,max_source_O2_difference,max_residual_J\n";
+    struct Sample {double exported,energy; FieldReading source[4];};
+    for(int repeat=1;repeat<=3;++repeat) {
+        std::vector<Sample> reference;
+        for(auto mode:{R::sparse,R::multiscale}) {
+            Field a(12,6,mode);
+            auto f=trial(0).fires[0];
+            // A numerical perturbation with the same heat/tracer/oxygen
+            // ratios. Keep weak regions present for the full duration.
+            if(weak) {
+                f.model.watts*=1e-6;
+                f.model.smokeRate*=1e-6;
+                f.model.oxygenRate*=1e-6;
+            }
+            for(int x:{2,4}) for(int z:{2,4}) {
+                f.position={x+.25,.25,z+.25};
+                a.fires.push_back(f);
+            }
+            double smoke=0,energy=0,temp=0,oxygen=0,residual=0;
+            for(int window=1;window<=9;++window) {
+                if(window==4) for(auto &fire:a.fires) fire.on=false;
+                std::vector<double> times;
+                double total=0;
+                for(int i=0;i<1200;++i) {
+                    auto start=Clock::now();
+                    a.step();
+                    times.push_back(ms(start));
+                    total+=times.back();
+                    balanced(a);
+                    residual=std::max(residual,std::abs(a.residual().joules));
+                    Sample sample{a.exported.smoke,a.inventory().joules,{}};
+                    for(int j=0;j<4;++j) sample.source[j]=a.at(a.fires[j].position);
+                    if(mode==R::sparse) reference.push_back(sample);
+                    else {
+                        auto &base=reference.at(a.ticks-1);
+                        smoke=std::max(smoke,std::abs(base.exported-sample.exported));
+                        energy=std::max(energy,std::abs(base.energy-sample.energy));
+                        for(int j=0;j<4;++j) {
+                            temp=std::max(temp,std::abs(base.source[j].degrees-sample.source[j].degrees));
+                            oxygen=std::max(oxygen,std::abs(base.source[j].oxygen-sample.source[j].oxygen));
+                        }
+                    }
+                }
+                if(weak && mode==R::multiscale) check(a.coarseCells()>0);
+                auto data=a.save();
+                auto copy=Field::load(data);
+                check(copy.save()==data);
+                auto oracle=a;
+                oracle.step(true); copy.step();
+                check(oracle.save()==copy.save());
+                std::sort(times.begin(),times.end());
+                auto inventory=a.inventory();
+                std::cout<<repeat<<','<<(mode==R::sparse?"sparse":"multiscale")<<','<<a.ticks<<','
+                    <<total/1200<<','<<times[1187]<<','<<times.back()<<','<<a.cells.size()<<','
+                    <<a.coarseCells()<<','<<a.coarsened<<','<<a.expanded<<','<<a.bytes()<<','<<data.size()<<','
+                    <<inventory.joules<<','<<inventory.smoke<<','<<a.exported.smoke<<','<<smoke<<','
+                    <<energy<<','<<temp<<','<<oxygen<<','<<residual<<std::endl;
+            }
+            check(a.inventory().smoke>0 && smoke<.001 && energy<100 && temp<.1 && oxygen<1e-5);
+            if(weak) {
+                // Normalize by total production over the burn. Remaining
+                // tracer and heat can approach zero during cooldown.
+                check(smoke<.01*a.generated.smoke && energy<.01*a.generated.joules);
+                check(temp<.002 && oxygen<1e-6);
+            }
+            if(mode==R::multiscale) check(a.coarsened && (weak || a.expanded));
+        }
+    }
+}
+static void sparseBench(bool multi=false) {
+    using R=Field::Resolution;
+    auto mode=multi?R::multiscale:R::sparse;
     std::cout<<"width_m,height_m,fires,ticks,mean_ms,p50_ms,p95_ms,p99_ms,max_ms,over50,leaves,blocks,pages,heat_records,tracers,nodes,faces,skipped_faces,splits,merges,tracked_B,solver_scratch_B,stored_J,stored_smoke,exported_smoke,residual_J\n";
     auto measure=[](Field &a,int n) {
         std::vector<double> t;
@@ -317,13 +492,13 @@ static void sparseBench() {
             <<a.inventory().smoke<<','<<a.exported.smoke<<','<<a.residual().joules<<std::endl;
     };
     for(int w:{72,128,256,512}) {
-        Field a(w,6,R::sparse);
+        Field a(w,6,mode);
         auto f=trial(0).fires[0];
         f.position={w*.5+.25,.25,w*.5+.25};
         a.fires.push_back(f);
         measure(a,20);
     }
-    Field pair(512,6,R::sparse);
+    Field pair(512,6,mode);
     auto f=trial(0).fires[0];
     for(int x:{64,448}) {
         f.position={x+.25,.25,256.25};
@@ -331,11 +506,11 @@ static void sparseBench() {
     }
     measure(pair,100);
     for(auto &c:pair.cells) check(c.centre.x<200 || c.centre.x>312);
-    Field large(512,512,R::sparse);
+    Field large(512,512,mode);
     measure(large,400);
     large.fires.push_back(f);
     measure(large,20);
-    auto active=trial(0,R::sparse);
+    auto active=trial(0,mode);
     measure(active,400);
     measure(active,3200);
     active.fires[0].on=false;
@@ -345,6 +520,9 @@ static void sparseBench() {
 int main(int argc,char**argv) {
     if(argc==2) {
         if(std::string_view(argv[1])=="--sparse") sparseBench();
+        else if(std::string_view(argv[1])=="--multi") sparseBench(true);
+        else if(std::string_view(argv[1])=="--tails") tails(false);
+        else if(std::string_view(argv[1])=="--weak") tails(true);
         else if(std::string_view(argv[1])=="--front") front(true);
         else bench();
         return 0;
@@ -374,6 +552,7 @@ int main(int argc,char**argv) {
     many.fires.pop_back();
     check(many.save()==state);
     sparseCases();
+    multiscaleCases();
     scheduler();
     front(false);
     double heat[8]{},tracer[8]{},up[8]{};

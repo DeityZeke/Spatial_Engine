@@ -1,5 +1,39 @@
 # Experimental results
 
+## Multiscale air
+
+2026-12-24 · R8d following bd9245a. Windows, Ryzen 7 7800X3D, LLVM MinGW release. [Commands](../README.md#multiscale-air) · [Conditions](../../src/README.md#multiscale-air-experiment) · [Checks](../../tests/README.md#multiscale-air). The 2 m control volumes and cached pressure rows are optional. The games retain dense adaptive air.
+
+### Matched costs
+
+[48 trials](2026-12-24-r8d-fires.csv) repeat the [R8c arrays](2026-12-24-r8c-fires.csv) in a 72 × 6 × 72 m patch. Entries are medians of three 400-step means and three within-run p99 values. Cell counts are final flow leaves. The two builds were timed separately.
+
+| Fires | Spacing m | R8c mean ms | R8d mean ms | R8c p99 ms | R8d p99 ms | R8c cells | R8d cells |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | — | 4.29 | 1.45 | 8.29 | 5.09 | 32,504 | 9,208 |
+| 10 | 6 | 5.16 | 3.82 | 8.55 | 9.14 | 44,117 | 28,969 |
+| 20 | 6 | 6.19 | 5.87 | 11.25 | 13.88 | 56,773 | 44,957 |
+| 50 | 6 | 8.99 | 9.98 | 17.04 | 24.52 | 94,769 | 90,401 |
+| 100 | 6 | 14.20 | 13.30 | 27.93 | 31.06 | 157,937 | 157,937 |
+| 144 | 6 | 18.88 | 16.21 | 38.05 | 39.93 | 212,047 | 212,047 |
+| 144 | 1 | 5.55 | 4.35 | 11.16 | 10.75 | 46,084 | 34,940 |
+
+All 19,200 steps in this sweep finished within 50 ms. Maximum was 49.39 ms. All lit runs still reached all 648 pages. At 144 spread fires, all 1,296 merges into 2 m cells reversed before the end. At 50 spread fires the number of steps rebuilding topology rose from 42 to 167. Mean cost also rose with 100 fires at 3, 4 and 5 m spacing. Whole-field graph replacement is still expensive.
+
+The [control profile](2026-12-24-r8d-control.csv) and [experimental profile](2026-12-24-r8d-profile.csv) use the same executable. At 144 spread fires the pressure phase fell from 10.63 to 7.84 ms per step. Summary work was 1.69 ms in both. Final tracked storage grew from 46.85 to 62.17 MB, with principal peak solver scratch falling from 39.50 to 29.00 MB. These are separate figures. They omit allocator costs, temporary topology copies and cache construction. At 144 clustered fires pressure fell from 2.71 to 1.36 ms but residency work rose from 0.20 to 1.15 ms. These timings include both changes in numerical support and changes in the pressure loop.
+
+### Error and duration
+
+Across matching fire rows the largest differences in recorded final values were 0.000145 K or less for hottest source, 0.0000011 percentage points for minimum source oxygen, 0.000054 tracer units for cumulative smoke export and 0.52 J for generated heat. Counts of warm gaps agreed. The largest energy ledger residual was 0.0000032 J or less. Conservation and spatial accuracy are separate checks. In the [open front](2026-12-24-r8d-front.csv), smoke crossed 0.001 exported units at 13.8 s versus 14.15 s at uniform 0.5 m. Peak cumulative export difference was 0.000684.
+
+[Three matched pairs](2026-12-24-r8d-tails.csv) ran four nearby burners on a 12 × 6 × 12 m patch for 180 s followed by 360 s of cooling. Each pair compared all 10,800 steps. Peak departures from R8c were 1.622 J of stored heat, 0.000378 K at a source, 0.000000025 in oxygen fraction and 0.0000061 exported tracer units or less. Each run retained 0.07514 tracer units at the end. All 54 minute-boundary restores reproduced the next exhaustive step byte for byte. The 60 early merges had all reversed within a minute, so the duration test mostly exercises fine transport and pressure caching. This gives no long-term guarantee for persistent coarse regions or a sustained 144-fire field.
+
+[Three more pairs](2026-12-24-r8d-weak.csv) used numerical sources scaled to one millionth of the heat, oxygen and tracer rates. All nine minute samples had coarse cells, with 76 during heating and 108 during cooling. R8c ended with 864 leaves and R8d with 108. The peak stored-energy difference was 0.0655 J out of 15.12 J supplied. Peak export difference was 0.65% of tracer generated. Both stayed within the 1% fixture budget. Late relative differences were larger. At nine minutes 0.0902 J remained versus 0.0829 J in the control, about 9% more. All 54 additional restart checks passed. This is a weak perturbation test with prescribed source ratios, without validation as real combustion.
+
+### Wide fields
+
+[Extent runs](2026-12-24-r8d-multi.csv) retained zero air records in an empty 512 m cube. At one second with one fire, the cube needed 129,235 leaves versus 136,091 in [R8c](2026-12-24-r8c-extent.csv), yet mean time rose from 19.27 to 20.93 ms. On a 6 m high patch, widths of 128, 256 and 512 m each used 24,991 leaves. Two burners 384 m apart still left the central strip unallocated after five seconds. The active page count increased from 5,008 to 6,705 and 28 of 100 steps exceeded 50 ms, up from 11. Larger transport cells can extend the physical reach of a weak signal. Next compare incremental interface updates and sustained weak-region error before changing the cabin.
+
 ## Sparse atmosphere and summaries
 
 2026-12-24 · R8c following eedc6be. Same Ryzen 7 7800X3D, Windows, LLVM MinGW release and headless workload as the [original fire arrays](#open-fire-scaling). [Reproduction](../README.md#sparse-atmosphere-and-summaries) and [invariants](../../tests/README.md#sparse-atmosphere-and-summaries). The new solver is opt-in.

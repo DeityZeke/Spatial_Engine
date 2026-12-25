@@ -8,7 +8,7 @@ using namespace spatial;
 using Clock=std::chrono::steady_clock;
 namespace {
 constexpr int width=72, height=6, steps=400;
-bool sparse=false;
+bool sparse=false,profile=false,multi=false;
 constexpr double fuel=18e6;
 constexpr Combustion model{.145,.18,21000,.065,21000/(13.1e6*(101325*.032/(8.314462618*298.15)))};
 struct Grid {int cols,rows;};
@@ -21,7 +21,7 @@ double elapsed(Clock::time_point t) {
 }
 void run(Grid grid,int spacing,int repeat,std::ostream *maps) {
     auto start=Clock::now();
-    AirField a(width,height,sparse?AirField::Resolution::sparse:AirField::Resolution::adaptive);
+    AirField a(width,height,multi?AirField::Resolution::multiscale:sparse?AirField::Resolution::sparse:AirField::Resolution::adaptive);
     int count=grid.cols*grid.rows;
     // Use the same quarter-metre phase for every burner, centred within
     // half a fine cell. Only the distance between neighbouring fires varies.
@@ -33,6 +33,7 @@ void run(Grid grid,int spacing,int repeat,std::ostream *maps) {
     for(int z=0;z<grid.rows;++z) for(int x=0;x<grid.cols;++x)
         a.fires.push_back({position(x,z),model,fuel,true});
     double setup=elapsed(start);
+    AirField::Timings cost;
     Gas drift{};
     std::vector<double> times;
     double total=0,late=0,power=0,regrid=0;
@@ -42,7 +43,7 @@ void run(Grid grid,int spacing,int repeat,std::ostream *maps) {
         auto before=a.generated.joules;
         auto builds=a.graphBuilds;
         auto t=Clock::now();
-        a.step();
+        a.step(false,profile?&cost:nullptr);
         double ms=elapsed(t);
         times.push_back(ms);
         total+=ms;
@@ -105,6 +106,9 @@ void run(Grid grid,int spacing,int repeat,std::ostream *maps) {
     if(sparse) std::cout<<','<<a.pages.size()<<','<<a.blocks.size()<<','<<a.heat.all().records<<','
         <<a.heat.nodes()<<','<<a.pageChanges<<','<<a.work.skippedFaces<<','<<a.peakScratch<<','
         <<a.refinements<<','<<a.merges;
+    if(multi) std::cout<<','<<a.coarseCells()<<','<<a.coarsened<<','<<a.expanded;
+    if(profile) std::cout<<','<<cost.schedule/steps<<','<<cost.residency/steps<<','<<cost.refine/steps
+        <<','<<cost.pressure/steps<<','<<cost.exchange/steps<<','<<cost.summary/steps;
     std::cout<<std::endl;
     if(maps && count>1 && repeat==1) {
         for(double y:{.25,1.25,3.25}) {
@@ -118,8 +122,11 @@ void run(Grid grid,int spacing,int repeat,std::ostream *maps) {
 }
 }
 int main(int argc,char **argv) {
-    if(argc>1 && std::string_view(argv[1])=="--sparse") {sparse=true;--argc;++argv;}
-    if(argc>2) {std::cerr<<"Usage: fire_bench [--sparse] [slice-output.txt | --spacing]\n";return 1;}
+    if(argc>1 && std::string_view(argv[1])=="--multi") {multi=sparse=true;--argc;++argv;}
+    else if(argc>1 && std::string_view(argv[1])=="--sparse") {sparse=true;--argc;++argv;}
+    profile=argc==2 && std::string_view(argv[1])=="--profile";
+    if(profile) --argc;
+    if(argc>2) {std::cerr<<"Usage: fire_bench [--sparse | --multi] [slice-output.txt | --spacing | --profile]\n";return 1;}
     bool sweep=argc==2 && std::string_view(argv[1])=="--spacing";
     std::ofstream slices;
     if(argc==2 && !sweep) {slices.open(argv[1]);require(bool(slices));}
@@ -130,8 +137,16 @@ int main(int argc,char **argv) {
           "source_min_O2_pct,source_mean_smoke,pairs,gap_025_C,gap_125_C,gap_325_C,warm_gaps_125,"
           "stored_smoke,exported_smoke,max_air_error,max_O2_error,max_smoke_error,max_J_error";
     if(sparse) std::cout<<",pages,blocks,heat_records,summary_nodes,page_edits,skipped_faces,peak_solver_scratch_B,splits,merges";
+    if(multi) std::cout<<",cells_2m,merges_2m,splits_2m";
+    if(profile) std::cout<<",schedule_ms,residency_ms,refine_ms,pressure_ms,exchange_ms,summary_ms";
     std::cout<<std::endl;
     run({1,1},6,0,nullptr);
+    if(profile) {
+        run({1,1},6,1,nullptr);
+        run({12,12},1,1,nullptr);
+        run({12,12},6,1,nullptr);
+        return 0;
+    }
     if(sweep) {
         for(int i=1;i<=3;++i) for(int d:{5,4,3,2}) run({10,10},d,i,nullptr);
         return 0;

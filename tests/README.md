@@ -1,11 +1,19 @@
 # Acceptance tests
 
+## Multiscale air
+
+Run `ctest --test-dir build -R air_field --output-on-failure`. The [field tests](air_field.cpp) compare both sparse modes with exhaustive adaptive transport through all eight layouts. The R8c tolerances remain in force wherever 2 m cells are disabled. For the approximate open fixture, require cumulative smoke export within 0.001 at each tick. Final maximum temperature, tracer, oxygen fraction and lift differences must stay below 0.1 K, 0.0001, 0.00001 and 0.001 m³/s respectively. Against uniform 0.5 m cells, retain the R8b open gates for arrival (0.5 s), peak export difference (0.001) and final relative export error (3%).
+
+- In a 36 m field check fewer flow cells, pressure face distances, complete face area on each side, thermal totals, departure bounds at the burner and ledger closure. Move the burner onto an aggregate between maintenance ticks. Try wind, a rejected duplicate panel and a valid panel independently.
+- Compare checkpoint bytes after reload and a subsequent step with cached gather and exhaustive face loops. Exercise an empty field, two distant fires on disk, mixed sizes and panel contacts. Reject truncated data, invalid keys, duplicate keys and incompatible format tags. Recompute checksums when testing structural errors.
+- The separate [duration trial](../benchmarks/README.md#multiscale-air) checks conservation every tick, compares the next step after restart every simulated minute and tracks peak differences against R8c. The four-fire limits are 0.001 cumulative smoke export, 100 J stored heat, 0.1 K source temperature and 0.00001 source oxygen fraction. The weak perturbation variant additionally requires 2 m cells at each minute, temperature and oxygen differences below 0.002 K and 0.000001, and peak energy and smoke discrepancies below 1% of the respective full-burn production. These are fixture-specific comparisons.
+
 ## Sparse atmosphere and summaries
 
 Run `ctest --test-dir build -R "summaries|air_field|draft_site" --output-on-failure`. See the [measurements](../benchmarks/results/README.md#sparse-atmosphere-and-summaries) for reproduction commands.
 
 - [Scalar and index checks](summaries.cpp) exercise a 2 × 2 floor with one corner present, snapshot retention, movement, a stored zero, missing detail, pruning, repeated split and merge, clipping across negative coordinates and extrema replacement. Compare arbitrary queries with exhaustive intersection for 1, 4, 8 and 16 m base pitches. Reject duplicate and overlapping edits before publication.
-- [Air checks](air_field.cpp) start in a 512 m cube with prescribed wind and no flow records. One step at 21 kW deposits exactly 1,050 J into 0.125 m³. A half-cell query accounts for 525 J. Move the fire, extinguish it and relight in reverse wind while the first disturbance continues. Place and remove a panel in equilibrium. Compare a growing 36 m patch against exhaustive transport through edits and reversal. The sparse checkpoint path must reject saves.
+- [Air checks](air_field.cpp) start in a 512 m cube with prescribed wind and no flow records. One step at 21 kW deposits exactly 1,050 J into 0.125 m³. A half-cell query accounts for 525 J. Move the fire, extinguish it and relight in reverse wind while the first disturbance continues. Place and remove a panel in equilibrium. Compare a growing 36 m patch against exhaustive transport through edits and reversal. Check the sparse restart with an explicit large file budget.
 - Compare 400 steps in all eight Draft layouts against the exhaustive adaptive control. Check net smoke export every step, then cell temperature, smoke, oxygen, lift and thermal totals. The original fine-grid arrival and export gates remain active on the adaptive reference. The large extent sweep changes horizontal extent only for its first four rows. It is a finite propagation experiment.
 
 ## Open fire scaling

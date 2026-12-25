@@ -13,10 +13,10 @@
 #endif
 
 namespace spatial::save {
-Bytes read(const std::filesystem::path &path) {
+Bytes read(const std::filesystem::path &path, Budget budget) {
     std::ifstream file(path, std::ios::binary | std::ios::ate);
     auto size = file.tellg();
-    if (size <= 0 || size > std::streamoff(maxBytes))
+    if (size <= 0 || size > std::streamoff(limit(budget)))
         throw std::runtime_error("missing or invalid save");
     Bytes data(static_cast<size_t>(size));
     file.seekg(0);
@@ -25,8 +25,8 @@ Bytes read(const std::filesystem::path &path) {
     return data;
 }
 void publish(const std::filesystem::path &path, std::span<const std::uint8_t> bytes,
-             void (*probe)(Boundary)) {
-    if (bytes.empty() || bytes.size() > maxBytes)
+             void (*probe)(Boundary), Budget budget) {
+    if (bytes.empty() || bytes.size() > limit(budget))
         throw std::length_error("save size");
     auto temp = path;
     temp += ".pending";

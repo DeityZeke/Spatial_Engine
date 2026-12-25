@@ -2,6 +2,26 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Multiscale air
+
+Use the same release build and [open fire protocol](#open-fire-scaling). Run the following individually and capture standard output as CSV. See [R8d measurements](results/README.md#multiscale-air).
+
+```powershell
+cmake --build build --target air_field_tests fire_bench
+build/fire_bench.exe --sparse --profile
+build/fire_bench.exe --multi --profile
+build/fire_bench.exe --multi
+build/fire_bench.exe --multi --spacing
+build/air_field_tests.exe --front
+build/air_field_tests.exe --multi
+build/air_field_tests.exe --tails
+build/air_field_tests.exe --weak
+```
+
+Each profile reports one 400-step run per case after warmup. Pressure includes input preparation, wake checks, row construction when necessary and eight sweeps. Exchange includes rate limiting, transfers, solid contact, burning and validation. Summary timing covers page classification and index publication. The timers exclude parts of setup and final publication, so their sum can fall short of total step time. Combine the two unprofiled fire files with a single header. The extra columns count current 2 m cells and cumulative 2 m merges and expansions. Compare on repeat, source count and spacing.
+
+`--front` adds the experimental mode to the fine-grid controls. The air test's `--multi` repeats the R8c extent experiment. `--tails` runs three matched nine-minute pairs with four burners. Each row times one simulated minute. Checkpoints, comparison against per-tick reference samples and inventory audits are outside the step timer. Maximum differences accumulate from ignition. `--weak` repeats the same experiment at one millionth of the burner rates to exercise persistent weak disturbances.
+
 ## Sparse atmosphere and summaries
 
 Run from a configured release build. [R8c results and scope](results/README.md#sparse-atmosphere-and-summaries) cover these commands.

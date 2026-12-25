@@ -1,8 +1,13 @@
 #include "air_field.hpp"
-
+#include <chrono>
 
 namespace spatial {
 namespace {
+using Clock=std::chrono::steady_clock;
+constexpr double diffusivity=6;
+double elapsed(Clock::time_point start) {
+    return std::chrono::duration<double,std::milli>(Clock::now()-start).count();
+}
 void check(bool ok) { if(!ok) throw std::invalid_argument("Invalid air field"); }
 constexpr Vec axes[]={{1,0,0},{0,1,0},{0,0,1}};
 constexpr Box slab{{0,0,-1./32},{1,1,1./32}};
@@ -133,6 +138,7 @@ void AirField::patch(std::span<const std::optional<Box>> shapes) {
         }
         patched.insert(patched.end(),cursor,links.end());
         links.swap(patched);
+        rows.clear(); terms.clear();
     }
     sheets.swap(next);
     editedFaces=dirty.size();
@@ -154,6 +160,7 @@ void AirField::emit(int i,int d,Sheet *wall,std::vector<Flux> &out) const {
 }
 void AirField::rebuild() {
     ++graphBuilds;
+    rows.clear(); terms.clear();
     links.clear();
     std::vector<int> walls(3*blocks.size(),-1);
     for(size_t i=0;i<sheets.size();++i) {
@@ -174,7 +181,7 @@ void AirField::rebuild() {
         for(size_t k=0;k<blocks.size();++k) {
             auto p=cells[blocks[k].start].centre;
             for(int d=0;d<3;++d) for(int sign:{-1,1}) {
-                auto q=p+axes[d]*sign;
+                auto q=p+axes[d]*(sign*(cells[blocks[k].start].size==2?1.25:1.));
                 int n=q[d]<0 || q[d]>=(d==1?height:width)?-1:block(int(q.x),int(q.y),int(q.z));
                 if(sign>0) adjacency[k].positive[d]=n;
                 else adjacency[k].negative[d]=n;
@@ -206,7 +213,22 @@ void AirField::rebuild() {
                 emit(i,d,&sheets[wall],links);
             } else {
                 auto n=blocks[other];
-                if(n.count==1) links.push_back({i,n.start,d,side*side,.5*(side+1),0});
+                double target=cells[n.start].size;
+                if(side==2 && target!=2) {
+                    // A two-metre face can see four independently refined
+                    // metre blocks. Resolve each quadrant before transfer.
+                    auto plane=cells[i].centre+axes[d];
+                    Vec u=axes[(d+1)%3],v=axes[(d+2)%3];
+                    for(double a:{-.5,.5}) for(double b:{-.5,.5}) {
+                        auto q=plane+u*a+v*b;
+                        int j=index(q);
+                        check(j>=0);
+                        if(cells[j].size==1) links.push_back({i,j,d,1,1.5,0});
+                        else for(double m:{-.25,.25}) for(double l:{-.25,.25})
+                            links.push_back({i,index(q+u*m+v*l),d,.25,1.25,0});
+                    }
+                }
+                else if(n.count==1) links.push_back({i,n.start,d,side*side,.5*(side+target),0});
                 else if(b.count==8) links.push_back({i,n.start+(j^bit),d,.25,.5,0});
                 else for(int u:{0,1}) for(int v:{0,1})
                     links.push_back({i,n.start+(u<<((d+1)%3))+(v<<((d+2)%3)),d,.25,.75,0});
@@ -243,7 +265,7 @@ void AirField::condense() {
             }
             first=slot;
             smoke[slot].volume+=1;
-        } else if(merge) smoke.push_back({lo==hi?lo*b.count:sum,1});
+        } else if(merge) smoke.push_back({lo==hi?lo*b.count:sum,b.count==1?volume(cells[b.start].size):1});
         for(int i=b.start;i<b.start+b.count;++i) {
             auto &c=cells[i];
             c.tracer=merge?first:int(smoke.size());
@@ -298,6 +320,8 @@ std::vector<unsigned char> AirField::plan(Work &stats) const {
             prepare(j,i,-speed);
         }
     }
+    if(multiscale()) for(auto &p:pages) if(p.coarse)
+        std::fill_n(wanted.begin()+p.first,p.count,0);
     bool changed=false;
     for(size_t i=0;i<blocks.size();++i) changed|=(blocks[i].count==8)!=bool(wanted[i]);
     if(!changed) return {};
@@ -305,6 +329,8 @@ std::vector<unsigned char> AirField::plan(Work &stats) const {
 }
 void AirField::adapt(const std::vector<unsigned char> &wanted,const AirField &source) {
     std::vector<Leaf> next;
+    for(auto &page:pages) for(int i=page.first;i<page.first+page.count;++i)
+        page.regridded|=bool(wanted[i])!=(blocks[i].count==8);
     next.reserve(blocks.size()+7*std::count(wanted.begin(),wanted.end(),1));
     for(size_t i=0;i<blocks.size();++i) {
         auto b=blocks[i];
@@ -334,7 +360,8 @@ void AirField::adapt(const std::vector<unsigned char> &wanted,const AirField &so
     condense();
     rebuild();
 }
-void AirField::step(bool exhaustive) {
+void AirField::step(bool exhaustive,Timings *cost) {
+    auto timer=cost?Clock::now():Clock::time_point{};
     check(std::abs(wind)<=1 && fires.size()<=maxFires);
     for(auto &f:fires) {
         index(f.position);
@@ -342,17 +369,20 @@ void AirField::step(bool exhaustive) {
     }
     if(sparse()) {
         auto keys=schedule();
+        if(cost) {cost->schedule+=elapsed(timer);timer=Clock::now();}
         if(!keys.empty()) {
             auto trial=*this;
             trial.activate(keys);
-            trial.advance(exhaustive,true);
+            if(cost) cost->residency+=elapsed(timer);
+            trial.advance(exhaustive,true,cost);
             *this=std::move(trial);
             return;
         }
     }
-    advance(exhaustive,false);
+    advance(exhaustive,false,cost);
 }
-void AirField::advance(bool exhaustive,bool staged) {
+void AirField::advance(bool exhaustive,bool staged,Timings *cost) {
+    auto timer=cost?Clock::now():Clock::time_point{};
     // A new or moved source can start between maintenance ticks.
     bool coldStart=(resolution==Resolution::adaptive || sparse()) && std::any_of(fires.begin(),fires.end(),[&](auto &f){
         return f.on && f.fuel>0 && cells[index(f.position)].size==1;
@@ -365,7 +395,8 @@ void AirField::advance(bool exhaustive,bool staged) {
         if(!wanted.empty()) {
             if(staged) {
                 adapt(wanted,*this);
-                transport(exhaustive,stats);
+                if(cost) cost->refine+=elapsed(timer);
+                transport(exhaustive,stats,cost);
                 return;
             }
             // Stage only the state that survives a regrid. Read old cells
@@ -384,35 +415,69 @@ void AirField::advance(bool exhaustive,bool staged) {
             trial.generated=generated;
             trial.exported=exported;
             trial.pageChanges=pageChanges;
+            trial.coarsened=coarsened;
+            trial.expanded=expanded;
             trial.graphBuilds=graphBuilds;
             trial.editedFaces=editedFaces;
             trial.peakScratch=peakScratch;
             trial.refinements=refinements;
             trial.merges=merges;
             trial.adapt(wanted,*this);
-            trial.transport(exhaustive,stats);
+            if(cost) cost->refine+=elapsed(timer);
+            trial.transport(exhaustive,stats,cost);
             *this=std::move(trial);
             return;
         }
     }
-    transport(exhaustive,stats);
+    if(cost) cost->refine+=elapsed(timer);
+    transport(exhaustive,stats,cost);
 }
-void AirField::transport(bool exhaustive,Work stats) {
-    solve(exhaustive,stats);
+void AirField::transport(bool exhaustive,Work stats,Timings *cost) {
+    solve(exhaustive,stats,cost);
     stats.largeTracers=std::count_if(smoke.begin(),smoke.end(),[](auto r){return r.volume>1;});
     work=stats;
 }
-void AirField::solve(bool exhaustive,Work &stats) {
+void AirField::buildRows() {
+    std::vector<Row> next(cells.size());
+    int sky=int(next.size());
+    auto visit=[&](auto use) {
+        for(auto &e:links) {
+            double k=diffusivity*std::abs(e.area)/e.distance;
+            use(next[e.a],e.b<0?sky:e.b,k);
+            if(e.b>=0) use(next[e.b],e.a,k);
+        }
+    };
+    visit([](Row &r,int j,double k) {
+        if(!r.count) r.k=k;
+        if(r.count<6) r.neighbours[r.count]=j;
+        if(r.k!=k) r.k=0;
+        ++r.count;
+    });
+    int n=0;
+    for(auto &r:next) if(!r.k || r.count!=6) {
+        r.k=0;
+        r.offset=n;
+        n+=r.count;
+        r.count=0;
+    }
+    std::vector<Term> extra(n);
+    visit([&](Row &r,int j,double k) {
+        if(!r.k) extra[r.offset+r.count++]={j,k};
+    });
+    rows.swap(next);
+    terms.swap(extra);
+}
+void AirField::solve(bool exhaustive,Work &stats,Timings *cost) {
+    auto timer=cost?Clock::now():Clock::time_point{};
     struct State {
         Gas old{};
         double temp{},diagonal{},rhs{};
     };
     std::vector<State> s(cells.size()+1);
     int sky=int(cells.size());
-    struct Pressure {double density{},acc{};};
-    std::vector<Pressure> pressure(s.size());
+    std::vector<double> density(s.size()),acc(s.size());
     std::vector<Gas> next(s.size());
-    pressure[sky].density=1;
+    density[sky]=1;
     s[sky].temp=ambient;
     s[sky].old={1,0,oxygen,0};
     // A calm stationary cell can change only through contact, the source,
@@ -425,7 +490,7 @@ void AirField::solve(bool exhaustive,Work &stats) {
             hi[d]=std::max(hi[d],int(p[d]));
         }
     };
-    bool all=exhaustive || wind!=0;
+    bool all=exhaustive || wind!=0 || (multiscale() && coarseCells());
     for(auto &f:fires) if(f.on && f.fuel>0) wake(f.position);
     for(auto &sheet:sheets) if(sheet.shape && !cold(sheet))
         for(auto patch:sheet.contacts) wake(cells[patch.cell].centre);
@@ -436,7 +501,7 @@ void AirField::solve(bool exhaustive,Work &stats) {
         u.old=next[i]=c.gas;
         u.old.smoke=next[i].smoke=a.smoke*volume(c.size);
         u.temp=a.degrees;
-        pressure[i].density=a.density;
+        density[i]=a.density;
         u.diagonal=volume(c.size)/dt;
         u.rhs=u.old.air/dt;
         if(!all && (a.density!=1 || u.old.joules || a.oxygen!=oxygen || a.smoke))
@@ -474,12 +539,13 @@ void AirField::solve(bool exhaustive,Work &stats) {
     }
     // Linear drag and a soft pressure law. Predict end density with
     // damped Jacobi sweeps, then move actual inventory once per face.
-    constexpr double diffusivity=6;
     std::vector<double> rates;
     rates.reserve(links.size());
     struct Edge {int a,b;double k;};
     std::vector<Edge> edges;
-    edges.reserve(links.size());
+    bool gather=multiscale() && !stats.sleeping && !exhaustive;
+    if(!gather) edges.reserve(links.size());
+    else if(rows.empty()) buildRows();
     std::vector<int> active;
     if(stats.sleeping) active.reserve(links.size());
     for(size_t i=0;i<links.size();++i) {
@@ -494,7 +560,7 @@ void AirField::solve(bool exhaustive,Work &stats) {
         double q=drive*e.area;
         rates.push_back(q);
         double k=diffusivity*std::abs(e.area)/e.distance;
-        edges.push_back({e.a,b,k});
+        if(!gather) edges.push_back({e.a,b,k});
         s[e.a].diagonal+=k; s[b].diagonal+=k;
         if(!sparse() || e.axis!=0) {s[e.a].rhs-=q; s[b].rhs+=q;}
     }
@@ -511,25 +577,38 @@ void AirField::solve(bool exhaustive,Work &stats) {
             }
     stats.skippedFaces=links.size()-rates.size();
     auto face=[&](size_t i)->Flux & {return links[stats.sleeping?active[i]:i];};
-    for(int it=0;it<sweeps;++it) {
+    if(gather) {
+        // Double buffering keeps all reads at the previous Jacobi iterate.
+        acc[sky]=1;
+        for(int it=0;it<sweeps;++it) {
+            for(int i=0;i<sky;++i) {
+                auto &r=rows[i];
+                double sum=0;
+                if(r.k) for(int j:r.neighbours) sum+=r.k*density[j];
+                else for(int j=r.offset;j<r.offset+r.count;++j) sum+=terms[j].k*density[terms[j].neighbour];
+                acc[i]=density[i]+.85*((s[i].rhs+sum)/s[i].diagonal-density[i]);
+            }
+            density.swap(acc);
+        }
+    } else for(int it=0;it<sweeps;++it) {
         for(auto [a,b,k]:edges) {
-            pressure[a].acc+=k*pressure[b].density;
-            pressure[b].acc+=k*pressure[a].density;
+            acc[a]+=k*density[b];
+            acc[b]+=k*density[a];
         }
         for(int i=0;i<sky;++i) {
             auto &u=s[i];
             if(stats.sleeping && !awake[i]) continue;
-            auto &p=pressure[i];
-            p.density+=.85*((u.rhs+p.acc)/u.diagonal-p.density);
-            p.acc=0;
+            density[i]+=.85*((u.rhs+acc[i])/u.diagonal-density[i]);
+            acc[i]=0;
         }
     }
+    if(cost) {cost->pressure+=elapsed(timer);timer=Clock::now();}
     std::vector<double> outgoing(s.size());
     for(size_t i=0;i<rates.size();++i) {
         auto &e=face(i);
         int b=e.b<0?sky:e.b;
         double k=diffusivity*std::abs(e.area)/e.distance;
-        rates[i]+=k*(pressure[e.a].density-pressure[b].density);
+        rates[i]+=k*(density[e.a]-density[b]);
         outgoing[rates[i]>0?e.a:b]+=std::abs(rates[i]);
     }
     for(size_t i=0;i<rates.size();++i) {
@@ -603,9 +682,11 @@ void AirField::solve(bool exhaustive,Work &stats) {
         }
         smoke.reserve(std::min(bound,cells.size()));
     }
-    peakScratch=std::max(peakScratch,s.size()*(sizeof(State)+sizeof(Gas)+sizeof(Pressure)+sizeof(double))+
+    peakScratch=std::max(peakScratch,s.size()*(sizeof(State)+sizeof(Gas)+3*sizeof(double))+
         rates.capacity()*sizeof(double)+active.capacity()*sizeof(int)+edges.capacity()*sizeof(Edge)+awake.capacity());
+    if(cost) {cost->exchange+=elapsed(timer);timer=Clock::now();}
     if(sparse()) publishHeat(next);
+    if(cost) cost->summary+=elapsed(timer);
     for(auto &[sheet,owner]:staged) sheet->owner=std::move(owner);
     for(int i=0;i<sky;++i) cells[i].gas=next[i];
     if(stats.sleeping) for(auto &e:links) e.rate=0;
@@ -666,13 +747,13 @@ size_t AirField::bytes() const {
     size_t n=sizeof(*this)+cells.capacity()*sizeof(Leaf)+blocks.capacity()*sizeof(Block)+
         links.capacity()*sizeof(Flux)+smoke.capacity()*sizeof(Tracer)+sheets.capacity()*sizeof(Sheet)
         +fires.capacity()*sizeof(Burner);
+    n+=rows.capacity()*sizeof(Row)+terms.capacity()*sizeof(Term);
     n+=pages.capacity()*sizeof(Page)+adjacency.capacity()*sizeof(Neighbours)+heat.bytes()+
        locations.size()*sizeof(std::pair<int,int>)+locations.bucket_count()*sizeof(void*);
     for(auto &s:sheets) n+=s.contacts.capacity()*sizeof(Contact)+s.owner.solid().body.storageBytes();
     return n;
 }
 save::Bytes AirField::save() const {
-    check(!sparse());
     records::Writer w;
     auto gas=[&](Gas g){for(double v:{g.air,g.joules,g.oxygen,g.smoke}) w.real(v);};
     w.put(width);w.put(height);w.put(unsigned(resolution));w.wide(ticks);w.real(wind);
@@ -693,6 +774,10 @@ save::Bytes AirField::save() const {
         w.put(unsigned(data.size()));
         w.data.insert(w.data.end(),data.begin(),data.end());
     }
+    if(sparse()) {
+        w.put(unsigned(pages.size()));
+        for(auto &p:pages) w.put(unsigned(p.key)*2+p.coarse);
+    }
     for(auto b:blocks) {
         w.put(b.count);
         for(int i=b.start;i<b.start+b.count;++i) {
@@ -702,22 +787,24 @@ save::Bytes AirField::save() const {
         }
     }
     for(auto &e:links) w.real(e.rate);
-    check(w.data.size()+8<=save::maxBytes);
+    check(w.data.size()+8<=(sparse()?sparseLimit:save::maxBytes));
     records::Writer file;
-    file.put(0x01524941);
+    file.put(sparse()?0x02524941:0x01524941);
     file.put(records::checksum(w.data));
     file.data.insert(file.data.end(),w.data.begin(),w.data.end());
     return file.data;
 }
 AirField AirField::load(records::View data) {
     records::Reader r{data};
-    check(data.size()<=save::maxBytes && r.get()==0x01524941);
+    auto tag=r.get();
+    bool paged=tag==0x02524941;
+    check(paged?data.size()<=sparseLimit:tag==0x01524941 && data.size()<=save::maxBytes);
     auto hash=r.get();
     check(hash==records::checksum(r.rest));
     auto gas=[&] {return Gas{r.real(),r.real(),r.real(),r.real()};};
     int w=int(r.get()),h=int(r.get());
     auto mode=Resolution(r.get());
-    check(mode!=Resolution::sparse);
+    check(paged==(mode==Resolution::sparse || mode==Resolution::multiscale));
     AirField a(w,h,mode);
     a.ticks=r.wide();a.wind=r.real();check(std::abs(a.wind)<=1);
     a.exported=gas(); a.generated=gas();
@@ -748,20 +835,53 @@ AirField AirField::load(records::View data) {
         a.sheets.push_back({std::move(m),box,{}});
     }
     a.cells.clear();
-    int i=0;
-    for(int y=0;y<h;++y) for(int z=0;z<w;++z) for(int x=0;x<w;++x) {
+    a.blocks.clear();
+    auto readBlock=[&](int x,int y,int z,int side) {
         int n=int(r.get());
-        check((n==1 && mode!=Resolution::fine)||(n==8 && mode!=Resolution::coarse));
-        a.blocks[i++]={int(a.cells.size()),n};
+        check((n==1 && mode!=Resolution::fine)||(n==8 && mode!=Resolution::coarse && side==1));
+        a.blocks.push_back({int(a.cells.size()),n});
         for(int j=0;j<n;++j) {
-            Vec p{x+.5,y+.5,z+.5};
+            Vec p{x+.5*side,y+.5*side,z+.5*side};
             if(n==8) p=p+Vec{j&1?.25:-.25,j&2?.25:-.25,j&4?.25:-.25};
             auto g=gas();check(physical(g));
-            a.cells.push_back({p,n==8?.5:1.,g});
+            a.cells.push_back({p,n==8?.5:double(side),g});
         }
-    }
+    };
+    if(paged) {
+        unsigned size=r.get();
+        check(size<=unsigned(((w+3)/4)*((w+3)/4)*((h+3)/4)) && size<=r.rest.size()/4);
+        bool solid=std::any_of(a.sheets.begin(),a.sheets.end(),[](auto &s){return bool(s.shape);});
+        int volume=0;
+        for(unsigned j=0;j<size;++j) {
+            auto packed=r.get();
+            int key=int(packed/2);
+            bool coarse=packed&1;
+            check(key<128*128*128 && (!j || key>a.pages.back().key));
+            check(!coarse || (a.multiscale() && !solid));
+            auto b=a.support(key);
+            int side=coarse?2:1;
+            auto d=b.hi-b.lo;
+            for(int k=0;k<3;++k) check(d[k]>0 && int(d[k])%side==0);
+            volume+=int(d.x*d.y*d.z);
+            check(volume<=524288);
+            a.locations.emplace(key,j);
+            auto &p=a.pages.emplace_back(Page{key,0,0});
+            p.coarse=coarse;
+        }
+        for(auto &p:a.pages) {
+            auto b=a.support(p.key);
+            p.first=int(a.blocks.size());
+            int s=p.coarse?2:1;
+            for(int y=int(b.lo.y);y<b.hi.y;y+=s) for(int z=int(b.lo.z);z<b.hi.z;z+=s)
+                for(int x=int(b.lo.x);x<b.hi.x;x+=s) readBlock(x,y,z,s);
+            p.count=int(a.blocks.size())-p.first;
+        }
+        for(auto &sheet:a.sheets) if(sheet.shape)
+            for(double z:{-.25,.25}) check(a.index(sheet.owner.solid().body.pose().point({.25,.25,z}))>=0);
+    } else for(int y=0;y<h;++y) for(int z=0;z<w;++z) for(int x=0;x<w;++x) readBlock(x,y,z,1);
     a.condense();
     a.rebuild();
+    if(paged) a.restoreSummaries();
     for(auto &e:a.links) e.rate=r.real();
     auto b=a.residual();
     check(r.rest.empty() && std::abs(b.air)<1e-6 && std::abs(b.oxygen)<1e-6 &&

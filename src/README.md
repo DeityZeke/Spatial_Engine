@@ -26,12 +26,31 @@ The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies f
 
 ### Sparse air experiment
 
-[Resolution::sparse](sparse_air.cpp) opts into an analytical exterior on a patch up to 512 m on each axis, with a square floor. The maximum is 524,288 resident one-metre blocks, plus refined children. Capacity failure aborts preparation. This mode is headless and rejects checkpoints. The games retain the original dense adaptive mode and save contract above.
+[Resolution::sparse](sparse_air.cpp) opts into an analytical exterior on a patch up to 512 m on each axis, with a square floor. The maximum is 524,288 resident one-metre blocks, plus refined children. Capacity failure aborts preparation. The sparse modes are headless experiments. The games retain the original dense adaptive mode and save contract above.
 
 - An empty domain can advance without any cells, faces, tracer records or summary nodes. A 4 m page is a scheduling and transport allocation. Only sources, geometry and prior deviations and their dependency neighbourhoods request pages. Absence here has an explicit provider rule of ambient air with prescribed wind. Include the background once in inventory. Compute wind transport relative to uniform background and restore blocked-face contributions at panels.
 - Prepare source detail before injection. A source alone needs local support and neighbouring faces. Changed pressure or buoyancy and panels require a conservative ten-block reach for eight sweeps, transfer and incident faces. Take the union of demands. Do not bridge separate requests with one world-sized allocation. Passive reads never request pages.
 - Inside admitted pages the existing solver still needs compatible 1 m and 0.5 m cells. It scans those cells, including guard cells, and keeps shared gas state there. It can omit all clear smoke records. Only cells with nonzero relative energy contribute to thermal summaries. The total is signed joules, the mean is excess temperature weighted by air heat capacity, and coverage is the volume of contributing cells only. To sample absolute temperature including the implicit background use `at`.
 - The address of a block survives repacking. The integer neighbour table survives resolution changes while resident pages stay fixed. Changes of residency still stage the resident field and rebuild its graph. Resolution changes regenerate packed subfaces. [Evidence and limits](../benchmarks/results/README.md#sparse-atmosphere-and-summaries) include the costs of weak dependency tails.
+
+### Multiscale air experiment
+
+`Resolution::multiscale` uses the same implicit exterior. In calm air without installed panels, a 4 m scheduling page may contain 2 m finite volumes. A clipped page must have even metre extents. Check admission every ten ticks on changed pages with pressure activity or a fully disturbed patch. Keep at least a metre of clearance from fueled sources. Require every leaf to be at least 1 m across and within all four experimental limits from ambient.
+
+| Quantity | Maximum departure for merging |
+| --- | ---: |
+| Relative density | 0.00002 |
+| Temperature | 0.002 K |
+| Oxygen fraction | 0.000001 |
+| Smoke per m³ | 0.000001 |
+
+- Each merge sums eight gas inventories. Each expansion distributes the inventory equally by volume. This preserves totals and loses subcell gradients. The eligibility limits are local. They provide no general bound on accumulated error. Recheck before every step with four times the admission limits for an already coarse page. Expand near an arriving source before injection. Wind or an installed panel disables all 2 m cells in the patch. A 2 m face can meet four independent 1 m blocks, each of which may present four 0.5 m faces. Flow queries still select face centres and do not reconstruct an interior plane through a coarse cell.
+- Keep the regular pressure guard around coarse disturbances. Never merge a fresh ring of otherwise absent air. With 2 m cells present, advance every resident leaf. The one-metre sleeping distance no longer bounds physical reach. Heat, density and oxygen still advance together every 50 ms. Republish thermal pages only on a change to heat, its weight or representation. The solver still inspects resident state.
+- For a fully awake multiscale solve, cache ordered per-cell pressure contributions. Six equal coefficients use a fixed row. Other rows use an extra list. Geometry edits and regrids invalidate the cache. Eight Jacobi sweeps alternate density buffers. `step(true)` retains the face loop as a control on the same discretization. The [measurements](../benchmarks/results/README.md#multiscale-air) include retained cache capacity. Peak scratch counts principal solve vectors, excluding temporary cache construction, topology staging and allocator overhead.
+
+### Sparse air restart
+
+Both sparse modes use AIR version 2. Store sorted page keys with a 2 m flag, block subdivision, leaf inventories, ordered face rates and the same burner, panel, tick and budget state as AIR version 1. Reconstruct summaries, contacts, scheduling flags and lookup tables from those records. Timings and diagnostic counts are transient. Use `save::publish(path, bytes, nullptr, save::Budget::largeField)` and `save::read(path, save::Budget::largeField)` for these snapshots. They have a separate 64 MiB cap. The ordinary file budget and dense AIR version 1 remain at 1 MiB. Advancing a patch does not guarantee it fits a snapshot.
 
 ## Regional information and discovery
 

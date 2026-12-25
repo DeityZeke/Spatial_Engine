@@ -23,7 +23,7 @@ struct FieldReading {
     double degrees, oxygen, smoke, density;
 };
 struct AirField {
-    enum class Resolution { adaptive, fine, coarse, reactive, sparse };
+    enum class Resolution { adaptive, fine, coarse, reactive, sparse, multiscale };
     static constexpr double dt=.05, ambient=12, capacity=1200, oxygen=AirLayer::ambientOxygen;
     // Keep the finite-volume trial bounded when spreading sources over a wide floor.
     static constexpr int maxWidth=72, maxHeight=24, maxBlocks=72*72*6;
@@ -55,12 +55,14 @@ struct AirField {
     // summaries. The dense modes remain controls for simulation and restart.
     struct Page {
         int key,first,count;
-        bool changed{},pressure{},heated{};
+        bool changed{},pressure{},heated{},coarse{},weak{},regridded{};
     };
     std::vector<Page> pages;
     SparseSummaries heat;
     SummaryResult thermal(Box) const;
-    size_t pageChanges{},peakScratch{};
+    size_t pageChanges{},peakScratch{},coarsened{},expanded{};
+    size_t coarseCells() const;
+    static constexpr size_t sparseLimit=save::limit(save::Budget::largeField);
     size_t editedFaces{},graphBuilds{}; // local face patches and complete topology builds
     // Smoke uses its own partition. It may remain homogeneous across
     // pressure cells. Leaf gas.smoke is scratch only.
@@ -71,7 +73,9 @@ struct AirField {
     // shape parks that owner insulated, keeping all its stored heat.
     void layout(std::span<const std::optional<Box>>);
     // Exhaustive mode is a parity control for the quiet-region scheduler.
-    void step(bool exhaustive=false);
+    // Optional cumulative wall-clock milliseconds. Excluded from checkpoints.
+    struct Timings { double schedule{},residency{},refine{},pressure{},exchange{},summary{}; };
+    void step(bool exhaustive=false,Timings *timings=nullptr);
     FieldReading at(Vec) const;
     FieldReading read(const Leaf &) const;
     Gas inventory() const;
@@ -85,21 +89,34 @@ struct AirField {
     std::unordered_map<int,int> locations;
     struct Neighbours { int positive[3]{},negative[3]{}; };
     std::vector<Neighbours> adjacency;
-    bool sparse() const {return resolution==Resolution::sparse;}
+    // Gather pressure contributions in the same order as the face loop.
+    struct Row {
+        int neighbours[6];
+        int count,offset;
+        double k; // zero selects the variable-weight list
+    };
+    struct Term { int neighbour; double k; };
+    std::vector<Row> rows;
+    std::vector<Term> terms;
+    void buildRows();
+    bool multiscale() const {return resolution==Resolution::multiscale;}
+    bool sparse() const {return resolution==Resolution::sparse || multiscale();}
     int block(int x,int y,int z) const;
     int pageKey(Vec) const;
     Box support(int key) const;
-    std::vector<int> schedule(std::span<const std::optional<Box>> extra={}) const;
-    void activate(const std::vector<int> &keys);
+    struct Request { int key; bool coarse; };
+    std::vector<Request> schedule(std::span<const std::optional<Box>> extra={}) const;
+    void activate(const std::vector<Request> &keys);
+    void restoreSummaries();
     void publishHeat(std::span<const Gas>);
     void patch(std::span<const std::optional<Box>>);
-    void advance(bool exhaustive,bool staged);
+    void advance(bool exhaustive,bool staged,Timings *);
     std::vector<unsigned char> plan(Work &) const;
     void adapt(const std::vector<unsigned char> &,const AirField &);
     void condense();
     void rebuild();
     void emit(int i,int d,Sheet *wall,std::vector<Flux> &out) const;
-    void transport(bool exhaustive,Work);
-    void solve(bool exhaustive,Work &stats);
+    void transport(bool exhaustive,Work,Timings *);
+    void solve(bool exhaustive,Work &stats,Timings *);
 };
 }
