@@ -14,7 +14,7 @@ class CombustionAir {
     // their starting transport rates. The period includes the refresh.
     enum class Execution { scan, local, selective, soa, indexed, shared, movement, interval,
                            distributedMovement, distributedInterval, incremental, distributedIncremental,
-                           deferred, predicted };
+                           deferred, predicted, equivalent };
     struct Fire {
         FuelCharge charge;
         Burner burner;

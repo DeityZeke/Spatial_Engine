@@ -142,7 +142,8 @@ struct CombustionAir::Step final: SharedAir::Exchange {
     Step(CombustionAir &a,double speed):owner(a),wind(speed) {
         localized=a.execution!=Execution::scan;
         share=a.execution==Execution::shared;
-        predict=a.execution==Execution::predicted;
+        equivalent=a.execution==Execution::equivalent;
+        predict=equivalent || a.execution==Execution::predicted;
         defer=predict || a.execution==Execution::deferred;
         bool scheduled=defer || a.execution==Execution::distributedIncremental;
         incremental=scheduled || a.execution==Execution::incremental;

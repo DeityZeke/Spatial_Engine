@@ -2,6 +2,12 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Pressure across connected regions
+
+[R10u](../../benchmarks/results/README.md#equivalent-pressure-regions) reuses equal local calculations. Once the 6 m array joins, one large pressure calculation dominates individual spikes. For R10v, isolate the merge and subsequent fresh solves. Compare the existing fine solution with an accelerated solve on the same connected operator. Try a preconditioner or coarse correction before introducing artificial interior boundaries. Preserve exterior balance, opposing face fluxes, pressure communication through calm gaps, plume behaviour and prompt response to obstructions. Include setup, residual checks, memory and worst ticks. Compare unequal forcing as well as identical sources.
+
+Track sparse interval planning separately. For calm regions with partial coverage, investigate representing only donors and reachable receivers with independent gas and oxygen activity. Keep absent information implicit elsewhere. The cost of validating a plan, settling it on interruption and preparing fresh receivers belongs in that comparison.
+
 ## Separating pressure and renewal work
 
 [R10t](../../benchmarks/results/README.md#deferred-atmospheric-evolution) shifted the largest measured cost to the projection phase. Its timer also includes settlement, plan construction, pressure input gathering and preparation of active receiver lists. For R10u, first separate those costs from actual pressure solving. Measure elapsed time and work per region and distinguish the two active fires from renewing residuals. Check sustained and worst ticks against eager and predicted controls with the same eight-tick cadence.

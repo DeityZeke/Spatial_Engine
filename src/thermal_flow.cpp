@@ -3,10 +3,24 @@
 #include "air_panels.hpp"
 #include "flow_projection.hpp"
 #include <string>
+#include <chrono>
+#include <cstring>
 
 namespace spatial {
 namespace {
 using Values=std::vector<double>;
+struct Measure {
+    using Clock=std::chrono::steady_clock;
+    ThermalFlow::Profile *profile;
+    Clock::time_point start;
+    explicit Measure(ThermalFlow::Profile *p):profile(p),start(p?Clock::now():Clock::time_point{}) {}
+    void mark(double ThermalFlow::Profile::*field) {
+        if(!profile) return;
+        auto end=Clock::now();
+        profile->*field+=std::chrono::duration<double,std::micro>(end-start).count();
+        start=end;
+    }
+};
 void require(bool ok) {
     if(!ok) throw std::invalid_argument("Invalid thermal flow input");
 }
@@ -76,10 +90,15 @@ struct ThermalFlow::Partition {
     }
 };
 
+bool ThermalFlow::open(int d,bool high) const {
+    if(boundary!=Boundary::open) return false;
+    if(high) return bounds.hi[d]==exterior.hi[d];
+    return bounds.lo[d]==exterior.lo[d] && !(d==1 && bounds.lo.y==0);
+}
+
 // Faces point in the positive axis direction. Node n stands for the
 // environment. It supplies prescribed normal flow or zero potential.
 struct ThermalFlow::Geometry {
-    Box box;
     std::shared_ptr<const AirPanels> panels;
     std::array<int,3> size,stride;
     int n;
@@ -92,7 +111,7 @@ struct ThermalFlow::Geometry {
     struct Tile {int parent;std::array<double,3> low,high;};
     std::vector<Tile> tiles;
     Values volumes,faceAreas,inverseAreas;
-    int index(Vec point) const {
+    static int index(Vec point,Box box) {
         Vec p=(point-box.lo)*2,span=(box.hi-box.lo)*2;
         return int(p.x)+int(span.x)*(int(p.y)+int(span.y)*int(p.z));
     }
@@ -102,7 +121,7 @@ struct ThermalFlow::Geometry {
         auto &a=partition.cuts[d];
         return a[j+1]-a[j];
     }
-    void mapTiles() {
+    void mapTiles(Box box) {
         auto span=(box.hi-box.lo)*2;
         tiles.resize(int(span.x*span.y*span.z));
         volumes.resize(n);
@@ -127,22 +146,23 @@ struct ThermalFlow::Geometry {
         }
     }
     Geometry(const ThermalFlow &flow,std::shared_ptr<const AirPanels> p,Partition layout):
-        box(flow.bounds),panels(std::move(p)),n(1),partition(std::move(layout)) {
+        panels(std::move(p)),n(1),partition(std::move(layout)) {
+        auto box=flow.bounds;
         for(int d=0;d<3;++d) {
             stride[d]=n;
             size[d]=partition.coarse()?int(partition.cuts[d].size())-1:int((box.hi[d]-box.lo[d])*2);
             n*=size[d];
         }
-        if(partition.coarse()) mapTiles();
+        if(partition.coarse()) mapTiles(box);
         std::vector<std::array<double,3>> area(n,{.25,.25,.25});
         if(panels) for(auto &t:panelTiles(*panels,flow.extent)) {
             bool low=box.contains(t.low);
             require(low==box.contains(t.high));
             if(low) {
-                int i=index(t.low);
+                int i=index(t.low,box);
                 if(partition.coarse()) {
                     i=tiles[i].parent;
-                    require(volumes[i]==1 && volumes[tiles[index(t.high)].parent]==1);
+                    require(volumes[i]==1 && volumes[tiles[index(t.high,box)].parent]==1);
                 }
                 area[i][t.axis]=t.open;
             }
@@ -167,12 +187,8 @@ struct ThermalFlow::Geometry {
                     inverseAreas.push_back(1/full);
                 }
             };
-            bool outer=flow.boundary==Boundary::open;
-            if(!coordinate) {
-                bool floor=d==1 && box.lo.y==0;
-                face(n,i,outer && !floor && box.lo[d]==flow.exterior.lo[d],full);
-            }
-            if(coordinate==size[d]-1) face(i,n,outer && box.hi[d]==flow.exterior.hi[d],full);
+            if(!coordinate) face(n,i,flow.open(d,false),full);
+            if(coordinate==size[d]-1) face(i,n,flow.open(d,true),full);
             else face(i,i+stride[d],true,area[i][d]*4*full);
         }
     }
@@ -190,6 +206,7 @@ struct ThermalFlow::Geometry {
         return v;
     }
     Values project(double wind,const Values &driver,Work &w,Values &potential) const {
+        Measure timer(w.profile);
         ++w.solves;
         Values q(edges.size()),r(n+1);
         if(!driver.empty()) for(size_t i=0;i<vertical.size();++i)
@@ -208,6 +225,7 @@ struct ThermalFlow::Geometry {
             auto e=edges[i];
             q[i]+=e.area*(potential[e.a]-potential[e.b]);
         }
+        timer.mark(&Profile::solveUs);
         return q;
     }
 };
@@ -258,6 +276,8 @@ struct ThermalFlow::State {
     }
 
     void solve(const ThermalFlow &flow,double wind,const Values &temperature,Work &w) {
+        Measure timer(w.profile);
+        double before=w.profile?w.profile->solveUs:0;
         auto &g=*graph;
         Values averaged;
         if(g.partition.coarse()) {
@@ -284,6 +304,8 @@ struct ThermalFlow::State {
             if(flow.mode!=Mode::warm) Values{}.swap(potential);
         }
         w.patterns=patterns.size();
+        timer.mark(&Profile::fitUs);
+        if(w.profile) w.profile->fitUs-=w.profile->solveUs-before;
         faces.resize(g.n);
         Values balance(g.n+1);
         for(size_t k=0;k<q.size();++k) {
@@ -319,6 +341,7 @@ struct ThermalFlow::State {
                 std::to_string(g.n)+" cells, residual x 1e9 = "+std::to_string(b*1e9));
             w.maxImbalance=std::max(w.maxImbalance,std::abs(b));
         }
+        timer.mark(&Profile::facesUs);
     }
 };
 
@@ -339,7 +362,8 @@ ThermalFlow::ThermalFlow(int width,int height,Box support,Mode m,Boundary b,doub
 }
 
 std::shared_ptr<ThermalFlow::State> ThermalFlow::prepare(
-        std::shared_ptr<const AirPanels> panels,Work &w,const Values *degrees) const {
+        std::shared_ptr<const AirPanels> panels,Work &w,const Values *degrees,
+        std::shared_ptr<const Geometry> equivalent) const {
     Partition layout(*this,panels.get(),degrees);
     auto staged=std::make_shared<State>();
     if(mode!=Mode::fresh && current && current->graph->panels==panels &&
@@ -348,6 +372,9 @@ std::shared_ptr<ThermalFlow::State> ThermalFlow::prepare(
         staged->unitWind=current->unitWind;
         staged->patterns=current->patterns;
         staged->potential=current->potential;
+    } else if(equivalent) {
+        staged->graph=std::move(equivalent);
+        w.sharedBuild=true;
     } else {
         staged->graph=std::make_shared<Geometry>(*this,std::move(panels),std::move(layout));
         ++w.builds;
@@ -355,12 +382,49 @@ std::shared_ptr<ThermalFlow::State> ThermalFlow::prepare(
     return staged;
 }
 // Only called on the shared atmosphere's unpublished regional candidates.
-void ThermalFlow::project(const Values &degrees,double wind,
-                          std::shared_ptr<const AirPanels> panels,Work &w) {
-    auto staged=prepare(std::move(panels),w,&degrees);
+void ThermalFlow::project(Values &degrees,double wind,std::shared_ptr<const AirPanels> panels,
+                          Work &w,Batch *batch,bool retain) {
+    Measure timer(w.profile);
+    auto span=bounds.hi-bounds.lo;
+    unsigned mask=0;
+    std::shared_ptr<const Geometry> graph;
+    if(batch) {
+        require(!panels && resolution==Resolution::fine && mode==Mode::basis);
+        for(int d=0;d<3;++d) {
+            if(open(d,false)) mask|=1u<<(2*d);
+            if(open(d,true)) mask|=2u<<(2*d);
+        }
+        for(auto &e:batch->entries) {
+            if(e.boundaries!=mask || e.span!=span) continue;
+            // A different history permits sharing the graph alone. Never
+            // borrow another basis simply because its forcing now agrees.
+            if(e.previous==current.get() && e.degrees.size()==degrees.size() &&
+               !std::memcmp(e.degrees.data(),degrees.data(),degrees.size()*sizeof(double))) {
+                w.shared=true;
+                w.sharedBuild=!current || bool(current->graph->panels);
+                w.skippedSolves=e.solves;
+                w.skippedRows=e.rows;
+                current=e.result;
+                timer.mark(&Profile::lookupUs);
+                return;
+            }
+            if(!graph) graph=e.result->graph;
+        }
+        timer.mark(&Profile::lookupUs);
+    }
+    auto staged=prepare(std::move(panels),w,&degrees,std::move(graph));
+    timer.mark(&Profile::prepareUs);
     auto &g=*staged->graph;
     require(degrees.size()==(g.tiles.empty()?size_t(g.n):g.tiles.size())+1 && degrees.back()==0);
     staged->solve(*this,wind,degrees,w);
+    if(batch) {
+        // Bounded linear search, with a normal local solve on overflow.
+        Measure save(w.profile);
+        if(batch->entries.size()<32)
+            batch->entries.push_back({span,mask,current.get(),retain?degrees:std::move(degrees),staged,w.solves,w.rows});
+        else w.uncached=true;
+        save.mark(&Profile::lookupUs);
+    }
     current=std::move(staged);
 }
 
@@ -403,8 +467,8 @@ double ThermalFlow::flux(Vec centre,int axis) const {
     }
     Vec half{axis==0?.25:0,axis==1?.25:0,axis==2?.25:0};
     if(centre[axis]==bounds.lo[axis])
-        return .25*current->faces[current->graph->index(centre+half)].low[axis];
-    return .25*current->faces[current->graph->index(centre-half)].high[axis];
+        return .25*current->faces[Geometry::index(centre+half,bounds)].low[axis];
+    return .25*current->faces[Geometry::index(centre-half,bounds)].high[axis];
 }
 std::span<const FlowParcelGrid::Faces> ThermalFlow::movement() const {
     return current->faces;

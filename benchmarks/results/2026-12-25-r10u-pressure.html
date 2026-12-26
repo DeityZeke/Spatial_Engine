@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pressure sharing · 144 fires</title>
+<style>
+*{box-sizing:border-box}body{margin:3.5vh auto;padding:0 24px;max-width:1040px;background:#0a171c;color:#f6f5eb;font:16px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,.line,nav{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:10px}
+header{font:600 13px monospace;letter-spacing:.09em;color:#91dac4}
+h1{font-size:clamp(30px,4vw,44px);letter-spacing:-.045em;margin:.36em 0 .05em}
+p,footer{color:#b5c7cb;margin:0 0 18px}nav{justify-content:flex-start;gap:6px}
+button{background:#19303a;color:inherit;border:1px solid #355362;border-radius:6px;padding:8px 14px;font:600 14px system-ui;cursor:pointer}
+button:hover{border-color:#89bcba}button[aria-pressed=true]{background:#8ce3c7;border-color:#8ce3c7;color:#0b1b1e}
+section{background:#10262e;border-radius:12px;padding:16px 20px;margin:16px 0}
+.line{margin:0 0 14px}.line span{font-size:14px;color:#c1cdd0}
+.row{display:grid;grid-template-columns:195px 1fr 100px 90px;gap:12px;align-items:center;padding:11px 0;border-top:1px solid #244049}
+h2{margin:0;font-size:19px}small{display:block;color:#aec0c5;font-size:13px}b{text-align:right}
+.bar{height:11px;margin:5px 0;background:#203c45;border-radius:2px;overflow:hidden}
+i{display:block;height:100%;min-width:2px;background:#e5b578}.mint i{background:#81dec4}
+b em{display:block;font-style:normal;color:#e5b578}b em+em{color:#81dec4}.change{font:600 15px monospace;text-align:right}
+#key{font-size:14px;color:#e5b578}#key strong{color:#81dec4}
+aside{line-height:1.55;font-size:16px;margin:0 0 12px;color:#e5ebed}
+footer{font-size:14px}a{color:#8cd5ca}
+@media(max-width:650px){body{padding:0 12px}section{padding:12px}.row{grid-template-columns:1fr 85px 64px;gap:6px}.row>div:first-child{grid-column:1/-1}small{display:inline;margin-left:6px}}
+</style>
+<header>SPATIAL ENGINE &nbsp; / &nbsp; R10u <span>20 HZ &nbsp; · &nbsp; 25 DEC 2026</span></header>
+<h1>When can 144 fires share pressure?</h1>
+<p>Same burner energy across six layouts. Compare independent calculations with exact reuse within each tick.</p>
+<nav aria-label="Measure"></nav>
+<section aria-live="polite"><div class="line"><h2></h2><div id="key">● Predicted &nbsp; <strong>● With sharing</strong></div></div>
+<div id="rows"></div></section><aside></aside>
+<footer>Windows Release · Ryzen 7 7800X3D · Headless · No wind or walls. Simultaneous equal-strength rows show medians of three runs, except worst tick and peak memory (maximum). Other rows are single runs. Each row uses its own scale. Negative percentages mean lower cost.
+<a href="2026-12-25-r10u-pressure.csv">Runs</a> · <a href="2026-12-25-r10u-variety.csv">Varied fires</a></footer>
+<script>
+const records=[[{"mean_ms":26.76709375,"p99_ms":124.9312,"max_ms":183.3546,"solves":7488,"peak_bytes":160450096},{"mean_ms":9.97170475,"p99_ms":25.5951,"max_ms":28.7718,"solves":52,"peak_bytes":65648352}],[{"mean_ms":29.0927435643564,"p99_ms":65.8395,"max_ms":74.0816,"solves":7488,"peak_bytes":159895584},{"mean_ms":11.8020938118812,"p99_ms":28.827,"max_ms":30.8695,"solves":468,"peak_bytes":80559520}],[{"mean_ms":30.2411165,"p99_ms":61.6675,"max_ms":66.1353,"solves":7614,"peak_bytes":148518528},{"mean_ms":13.15283575,"p99_ms":23.3564,"max_ms":24.4291,"solves":423,"peak_bytes":68628992}],[{"mean_ms":29.9093385,"p99_ms":46.2998,"max_ms":59.8301,"solves":7637,"peak_bytes":148348240},{"mean_ms":28.77435025,"p99_ms":46.9923,"max_ms":50.2706,"solves":7637,"peak_bytes":124324808}],[{"mean_ms":32.08293175,"p99_ms":124.4416,"max_ms":622.1707,"solves":6914,"peak_bytes":166575632},{"mean_ms":19.48570275,"p99_ms":44.8526,"max_ms":439.176,"solves":157,"peak_bytes":160034728}],[{"mean_ms":2.51786975,"p99_ms":16.7354,"max_ms":20.0645,"solves":54,"peak_bytes":11128282},{"mean_ms":2.42168175,"p99_ms":15.2687,"max_ms":16.7047,"solves":54,"peak_bytes":11128282}]];
+const metrics=[
+ ['Mean','mean_ms','Mean tick time · ms','Separated fires benefit most when local temperatures and solver histories match. Giving every fire a different strength leaves no complete results to reuse.'],
+ ['99th percentile','p99_ms','99th percentile · ms','At 20 Hz the entire simulation has 50 ms per tick. Check the worst tick too. A few severe stalls can fall outside the 99th percentile.'],
+ ['Worst tick','max_ms','Worst tick · ms','At 6 m, the pressure regions eventually join. The engine then solves one large connected volume even where the gaps between fires are cool.'],
+ ['Fresh solves','solves','Fresh pressure solves','One matching group at 32 m can use a single calculation for each fresh solve. Nine different ignition times split the work into nine groups.'],
+ ['Peak memory','peak_bytes','Peak allocated memory · MB','An immutable graph can still be shared when temperatures differ. Gas, smoke, oxygen and fuel remain independently owned.']
+];
+const labels=[['Identical','32 m spacing'],['Staggered','32 m · nine start times'],['Eight strengths','32 m · 18 fires per group'],['Unique strengths','32 m · 144 different rates'],['Joined','6 m spacing'],['Clustered','1 m spacing']];
+const nav=document.querySelector('nav');
+for(const [index,[title]] of metrics.entries()){
+ const b=document.createElement('button');b.textContent=title;b.onclick=()=>draw(index);nav.append(b);
+}
+function draw(index){
+ const [,key,title,caption]=metrics[index];
+ Array.from(nav.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(index===i)));
+ document.querySelector('h2').textContent=title;
+ document.querySelector('aside').textContent=caption;
+ const f=x=>key==='solves'?x.toLocaleString('en-US'):(key==='peak_bytes'?x/1e6:x).toFixed(2);
+ document.querySelector('#rows').innerHTML=records.map(([a,b],i)=>{
+  const p=a[key],s=b[key],m=Math.max(p,s);
+  const bar=(x,cls)=>'<div class="bar '+cls+'"><i style="width:'+100*x/m+'%"></i></div>';
+  return '<div class="row"><div>'+labels[i][0]+'<small>'+labels[i][1]+'</small></div><div>'+bar(p,'')+bar(s,'mint')+'</div><b><em>'+f(p)+'</em><em>'+f(s)+'</em></b><div class="change">'+(s>p?'+':'')+((s/p-1)*100).toFixed(1)+'%</div></div>';
+ }).join('');
+}
+draw(0);
+</script></html>

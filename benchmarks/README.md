@@ -2,6 +2,23 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Equivalent pressure regions
+
+R10u uses the [fire scale protocol](#fire-scale-and-distribution), [source](fire_scale.cpp) and [mixed history](coupled_history.cpp). [Results](results/README.md#equivalent-pressure-regions). Run serially in Release. Replace `equivalent` with `predicted` for the control and use repeat numbers 1–3 for pressure.
+
+```powershell
+cmake --build build --target fire_scale_bench coupled_history_bench
+build/fire_scale_bench.exe pressure equivalent expanded 1
+build/fire_scale_bench.exe variety equivalent expanded
+build/fire_scale_bench.exe profile equivalent expanded
+build/coupled_history_bench.exe evolution 20 equivalent
+```
+
+- **Pressure** measures 400 ticks per simultaneous start for one source, the distant pair and trio, five 32 m arrays and the largest 6 m and 1 m arrays. Expanded region size is opt-in for both modes.
+- **Variety** uses 144 sources at 32 m. Repeat the nine offset groups, then vary the individual fuel rate from 75% to 125% in eight equal-sized groups or 144 distinct levels. Assign levels by row-major index modulo level count. Hold aggregate requested burner time and fuel consumption constant.
+- **Profile** enables internal clocks. Run 20 separated fires through the longer burn, cooling, residual and restart phases and measure 144 simultaneous starts at 32 and 6 m separately. The appended microsecond fields are means per complete advance, zero with timers disabled. Component costs sit inside projection. Count projections, matches, builds and solves across each phase. Uncached counts unmatched requests beyond 32 retained examples. Skipped pressure rows come from the representative's actual solve.
+- **Evolution** uses the existing R10t 20-site protocol with two fires still lit. Compare all reported ledger and probe values each measured tick. Full audits and probes are outside advance time.
+
 ## Fire scale and distribution
 
 [Source](fire_scale.cpp) · [Results and limits](results/README.md#fire-scale-and-distribution). This headless follow-up to R10t uses the [original layouts](#open-fire-scaling) and R8n reference wood. Build Release and run each command separately. A fourth argument labels a repeat from 1 through 3. An optional final path writes a per-tick trace, overwriting that file.

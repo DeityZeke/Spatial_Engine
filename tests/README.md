@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## Equivalent pressure regions
+
+[Combustion air](combustion_air.cpp) compares R10u with independent predicted projections. Check all three face axes in translated neighbourhoods, temperatures, soot, oxygen, exports, fuel and true region membership. The fixture includes unequal fuel stocks, equal local forcing with an open exterior face, wind, a temporary slab, extinction and relight. Check actual plus skipped builds, solves and rows against the control. Compare 36 unique strengths with a 32-entry batch and verify the coarse fallback. Force a rejected deposit after projection, retry, and inspect a retained reader. Run distributed renewal and a deferred join with the new policy. See [scale and profile evidence](../benchmarks/results/README.md#equivalent-pressure-regions).
+
 ## Fire scale and distribution
 
 [Combustion air](combustion_air.cpp) rejects zero and oversized budgets. A 10 × 10 array at 3 m spacing activates one region of 14,400 tiles. Verify the default rejection preserves gas, oxygen and fuel. Compare a cap of exactly 14,400 with an expanded predicted run for equal inventories. The [full workload](../benchmarks/README.md#fire-scale-and-distribution) covers successful and rejected populations, local and world limits, gap and burner probes, cooling, relighting and per-step conservation. Check the 144-fire, 6 m merge especially. Its exterior balance failed the original convergence setting when first allowed to grow above the default cap.

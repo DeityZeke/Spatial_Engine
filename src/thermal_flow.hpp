@@ -11,7 +11,13 @@ class ThermalFlow {
     enum class Mode { fresh, retained, warm, split, basis };
     enum class Resolution { fine, metre, twoMetres, mixed, core };
     enum class Boundary { fixed, open };
+    struct Profile {
+        double lookupUs{},prepareUs{},fitUs{},solveUs{},facesUs{};
+    };
     struct Work {
+        Profile *profile{};
+        size_t skippedSolves{},skippedRows{};
+        bool shared{},sharedBuild{},uncached{};
         FlowParcelGrid::Receipt transport;
         size_t builds{},solves{},iterations{},rows{},patterns{},windSolves{};
         double maxImbalance{},relativeResidual{};
@@ -32,9 +38,24 @@ class ThermalFlow {
     Resolution resolution=Resolution::fine;
     size_t unknowns() const;
     struct State;
+    // One proposal only. All participants use the same wind, basis policy,
+    // tolerance and fine resolution. Previous states live in the committed field.
+    struct Batch {
+        struct Entry {
+            Vec span;
+            unsigned boundaries;
+            const State *previous;
+            std::vector<double> degrees;
+            std::shared_ptr<const State> result;
+            size_t solves,rows;
+        };
+        std::vector<Entry> entries;
+    };
+    bool open(int axis,bool high) const;
     Vec extent;
-    std::shared_ptr<State> prepare(std::shared_ptr<const AirPanels>,Work &,const std::vector<double> *degrees=nullptr) const;
-    void project(const std::vector<double> &,double,std::shared_ptr<const AirPanels>,Work &);
+    std::shared_ptr<State> prepare(std::shared_ptr<const AirPanels>,Work &,const std::vector<double> *degrees=nullptr,
+                                   std::shared_ptr<const Geometry> equivalent={}) const;
+    void project(std::vector<double> &,double,std::shared_ptr<const AirPanels>,Work &,Batch *,bool retain);
     std::span<const FlowParcelGrid::Faces> movement() const;
     Box bounds,exterior;
     Mode mode;

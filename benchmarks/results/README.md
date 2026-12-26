@@ -1,5 +1,63 @@
 # Experimental results
 
+## Equivalent pressure regions
+
+2026-12-25 · R10u following e1e5a62. [Interactive comparison](2026-12-25-r10u-pressure.html) · [Pressure](2026-12-25-r10u-pressure.csv) · [Variety](2026-12-25-r10u-variety.csv) · [Profile](2026-12-25-r10u-profile.csv) · [Mixed](2026-12-25-r10u-mixed.csv) · [Protocol](../README.md#equivalent-pressure-regions) · [Implementation](../../src/README.md#equivalent-pressure-regions) · [Tests](../../tests/README.md#equivalent-pressure-regions).
+
+**Decision.** Use equivalent pressure regions as an opt-in candidate for repeated open-air workloads. Continue measuring against predicted. Indexed stays the default. The benefit depends on repeated inputs. There is no reliable 20 Hz guarantee for arbitrary distributions.
+
+### Simultaneous fires
+
+Windows Release, LLVM MinGW, Ryzen 7 7800X3D. Still air, open world, no obstacles. The expanded per-region ceiling is enabled on both paths. Predicted → equivalent. Three serial repeats per method of 400 ticks each. Median mean and p99 in ms, maximum tick and peak allocated MB over all repeats, misses out of 1,200, solves per repeat. Timing excludes audits. Microsecond instrumentation is off.
+
+| Fires | Spacing m | Mean | p99 | Worst | >50 ms | Fresh solves | Peak MB |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | — | 0.170 → 0.169 | 0.87 → 0.84 | 1.25 → 1.26 | 0 → 0 | 52 → 52 | 1.21 → 1.21 |
+| 2 | 384 | 0.302 → 0.213 | 1.70 → 1.00 | 2.35 → 1.41 | 0 → 0 | 104 → 52 | 2.34 → 1.67 |
+| 3 | 384 | 0.438 → 0.269 | 2.38 → 1.04 | 3.55 → 2.13 | 0 → 0 | 156 → 52 | 3.26 → 1.92 |
+| 10 | 32 | 1.460 → 0.692 | 7.99 → 1.75 | 11.90 → 2.51 | 0 → 0 | 520 → 52 | 10.95 → 4.95 |
+| 20 | 32 | 2.955 → 1.337 | 15.93 → 3.03 | 23.85 → 4.11 | 0 → 0 | 1040 → 52 | 21.86 → 9.23 |
+| 50 | 32 | 7.516 → 3.325 | 40.39 → 8.00 | 60.98 → 9.69 | 10 → 0 | 2600 → 52 | 53.26 → 20.61 |
+| 100 | 32 | 16.678 → 6.909 | 86.72 → 19.41 | 123.94 → 32.73 | 88 → 0 | 5200 → 52 | 106.52 → 40.72 |
+| 144 | 32 | 26.767 → 9.972 | 124.93 → 25.60 | 183.35 → 28.77 | 115 → 0 | 7488 → 52 | 160.45 → 65.65 |
+| 144 | 6 | 32.083 → 19.486 | 124.44 → 44.85 | 622.17 → 439.18 | 122 → 14 | 6914 → 157 | 166.58 → 160.03 |
+| 144 | 1 | 2.518 → 2.422 | 16.74 → 15.27 | 20.06 → 16.70 | 0 → 0 | 54 → 54 | 11.13 → 11.13 |
+
+At 32 m the 144 fires still own 144 regions and use 248,832 movement tiles. Of 57,456 projection requests, 57,057 reused a complete result. This avoided 1,001 builds and 622,381,760 pressure row iterations. No active tile deferred. The improvement came from sharing immutable local pressure work, with independent fuel, gas, oxygen and transport. At 6 m, most requests matched until the join. The worst candidate tick was the join (289) in two runs and tick 377 in the third. At 1 m the cluster had one region and no matches. Treat small timing differences there as noise.
+
+### How much repetition is necessary?
+
+One paired 144-fire run at 32 m per variant. The offset case staggers physical starts. Both rate variants burn the same aggregate fuel with different thermal histories. A short test build and test execution overlapped parts of the variety sweep. Use solve counts as the stronger evidence.
+
+| Case | Mean ms | p99 ms | Misses | Fresh solves | Peak MB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Nine start times | 29.09 → 11.80 | 65.84 → 28.83 | 26 → 0 | 7488 → 468 | 159.90 → 80.56 |
+| Eight strengths | 30.24 → 13.15 | 61.67 → 23.36 | 24 → 0 | 7614 → 423 | 148.52 → 68.63 |
+| 144 unique strengths | 29.91 → 28.77 | 46.30 → 46.99 | 2 → 1 | 7637 → 7637 | 148.35 → 124.32 |
+
+With unique strengths no complete result matched. Geometry reuse still cut builds from 1,100 to 94. The 32-entry cap left 44,688 unmatched requests uncached. Every one solved normally. The small mean change and slightly higher p99 give little evidence of a time benefit for unique inputs.
+
+### Where time goes
+
+Single instrumented pairs. Mean µs per complete advance. The last three columns are components of projection. The profile CSV further splits gathering, exact matching, preparation, fitting, face reconstruction and gas receiver work.
+
+| Phase | Advance | Projection | Fresh solve | Settle | Plan |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 20 burning | 2509.9 → 1372.5 | 1188.1 → 128.8 | 480.9 → 23.7 | 0.0 → 0.0 | 0.0 → 0.0 |
+| 20 cooling | 1710.2 → 1167.3 | 601.6 → 109.3 | 93.8 → 5.8 | 7.6 → 7.4 | 32.2 → 30.9 |
+| 20 residual | 361.1 → 302.4 | 329.1 → 272.3 | 0.0 → 0.0 | 47.5 → 46.0 | 198.3 → 187.6 |
+| 20 relit | 4830.9 → 2679.7 | 3306.1 → 1285.3 | 2689.4 → 1023.9 | 4.5 → 3.4 | 0.0 → 0.0 |
+| 144 separated | 27270.6 → 10377.1 | 13731.4 → 1075.5 | 7986.2 → 54.4 | 0.0 → 0.0 | 0.0 → 0.0 |
+| 144 at 6 m | 31604.1 → 20089.5 | 17153.9 → 7944.5 | 10531.4 → 4109.6 | 0.0 → 0.0 | 0.0 → 0.0 |
+
+For 144 separated fires, lookup and retention averaged 44 µs, fitting fell from 2,819 to 17 µs and face reconstruction from 1,646 to 11 µs. About 9.30 ms of the candidate advance was outside projection. Late in cooling, 20 residuals required no fresh solve. Planning and settling consumed 234 µs together. Relight immediately resumed pressure work.
+
+### Two burning and 18 cooling
+
+In the separate R10t evolution fixture, two runs in opposite order averaged 614 → 462 and 546 → 462 µs per advance. The first control overlapped chart inspection. In the reverse-order pair, including a full audit every tick gave 688 → 603 µs. Average live memory fell from 16.14 to 10.63 MB. Both methods deferred 21,600 tiles per tick on average. Ledger and point samples, reported error maxima and work populations matched at printed precision on all 1,200 measured ticks of each pair. The sustained 200 µs target remains open.
+
+**Checks.** Across 38,608 completed steps, every paired phase matched at printed precision on all recorded physical endpoints, exports, ledger errors, record counts, deferred work and channel writes. Actual plus skipped builds and solves matched the controls. Largest heat discrepancy was below 5.5 × 10⁻⁶ J. These checks compare two implementations of the same approximation. They do not validate absolute physics or fix the [earlier cadence error](#regional-atmospheric-cadence).
+
 ## Fire scale and distribution
 
 2026-12-25 · R10t follow-up to 15f7b1c. [Interactive tick explorer](2026-12-25-fire-scale-timing.html) · [Protocol](../README.md#fire-scale-and-distribution) · [Tests](../../tests/README.md#fire-scale-and-distribution) · [Active](2026-12-25-fire-scale-active.csv) · [Limits](2026-12-25-fire-scale-limits.csv) · [Spacing](2026-12-25-fire-scale-spacing.csv) · [Trace](2026-12-25-fire-scale-trace.csv) · [Ignition](2026-12-25-fire-scale-ignition.csv) · [Short burn and recovery](2026-12-25-fire-scale-recovery.csv) · [Longer burn and recovery](2026-12-25-fire-scale-mature.csv).

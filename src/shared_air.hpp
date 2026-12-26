@@ -41,7 +41,9 @@ class SharedAir {
         size_t renewals{},holds{},planned{},planTiles{},planBytes{},refusals{},oldest{};
         size_t expired{},invalidated{},renewTiles{},largestRenewal{},basisAdds{},basisResets{};
         size_t deferredTiles{},settledTiles{},guardSkips{},triggerVisits{};
-        double planUs{},settleUs{};
+        size_t projections{},sharedProjections{},sharedBuilds{},skippedSolves{},skippedRows{},uncached{};
+        ThermalFlow::Profile pressure;
+        double planUs{},settleUs{},gatherUs{},receiverUs{};
         double bindingUs{},gasUs{};
         double imbalance{};
         Contents exported{},toFine{},toCoarse{};
@@ -60,7 +62,9 @@ class SharedAir {
     Contents at(Vec point) const; // total in the containing inventory cell
     double pitch(Vec point) const;
     size_t records() const {return columns?columns->keys.size():values.size();}
+    // Independent regions may share the same numerical operator.
     const void *operatorAt(Vec point) const;
+    bool sameRegion(Vec a,Vec b) const;
     // Diagnostic only. -1 if unbound. Never a durable spatial identity.
     int localSlot(Vec point) const;
     // Last positive-axis movement through a half-metre tile, m³/s.
@@ -150,7 +154,7 @@ class SharedAir {
     struct Exchange {
         bool localized{},selective{},indexed{},share{};
         unsigned period=1;
-        bool integrated{},distributed{},incremental{},defer{},predict{};
+        bool integrated{},distributed{},incremental{},defer{},predict{},equivalent{};
         virtual void settleOxygen(Vec,double,unsigned)=0;
         virtual bool driven(Box) const=0;
         virtual double deficitAt(Vec) const=0;

@@ -199,6 +199,11 @@ const void *SharedAir::operatorAt(Vec point) const {
     for(auto &r:regions) if(r.box.contains(point)) return r.flow.operatorId();
     return nullptr;
 }
+bool SharedAir::sameRegion(Vec a,Vec b) const {
+    require(world.contains(a) && world.contains(b));
+    for(auto &r:regions) if(r.box.contains(a)) return r.box.contains(b);
+    return false;
+}
 double SharedAir::flux(Vec c,int d) const {
     require(d>=0 && d<3);
     for(int k=0;k<3;++k) require(c[k]>=world.lo[k] && c[k]<=world.hi[k] &&
@@ -1233,6 +1238,9 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
     }
     std::vector<Region> staged;
     staged.reserve(boxes.size());
+    ThermalFlow::Batch batch;
+    bool compare=exchange && exchange->equivalent && boxes.size()>1 && !panels &&
+                 !policy.fresh && policy.movement==Resolution::fine;
     for(auto b:boxes) {
         unsigned age=ages.empty()?0:ages[staged.size()];
         auto previous=std::find_if(regions.begin(),regions.end(),[&](auto &r){return r.box==b;});
@@ -1246,6 +1254,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         work.cells+=n;
         if(work.cells>budget) throw std::length_error("Shared air movement budget");
         bool carry=previous!=regions.end() && previous->pending;
+        Timer gather(policy.timings);
         bool certified=carry && exchange->predict;
         bool thermal=certified;
         std::vector<double> degrees;
@@ -1287,9 +1296,20 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         bool hold=valid && previous->elapsed<previous->duration;
         require(!carry || hold);
         if(valid && !hold) ++work.expired;
+        if(gather.on) work.gatherUs+=std::chrono::duration<double,std::micro>(
+            Timer::Clock::now()-gather.start).count();
         ThermalFlow::Work w;
         if(!hold && (policy.fresh || previous==regions.end() || thermal || previous->thermal ||
-           speed!=wind || panels!=geometry)) flow.project(degrees,speed,panels,w);
+           speed!=wind || panels!=geometry)) {
+            if(policy.timings) w.profile=&work.pressure;
+            flow.project(degrees,speed,panels,w,compare?&batch:nullptr,eligible);
+            ++work.projections;
+            work.sharedProjections+=w.shared;
+            work.sharedBuilds+=w.sharedBuild;
+            work.skippedSolves+=w.skippedSolves;
+            work.skippedRows+=w.skippedRows;
+            work.uncached+=w.uncached;
+        }
         work.unknowns+=flow.unknowns();
         work.operators+=w.builds;
         work.solves+=w.solves;
@@ -1349,6 +1369,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
     }
     if constexpr(persistent && std::is_same_v<Directory,Maintenance>) {
         if(routes) {
+            Timer receiver(policy.timings);
             bool changed=exchange->defer && routes->filter(staged);
             if((work.routeBuilds || changed) && exchange->selective) {
                 routes->active.clear();
@@ -1363,6 +1384,8 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
                 work.preparedDonors=c->receivers.size();
                 if(exchange->share) stream=&c->stream;
             }
+            if(receiver.on) work.receiverUs+=std::chrono::duration<double,std::micro>(
+                Timer::Clock::now()-receiver.start).count();
         }
     }
     work.regions=staged.size();

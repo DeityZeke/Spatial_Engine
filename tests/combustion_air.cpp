@@ -44,6 +44,90 @@ void regionBudget() {
     check(expanded.air().inventory()==control.air().inventory() && expanded.deficit()==control.deficit());
 }
 
+// Translation must preserve local face indexing without turning a shared
+// numerical snapshot into a shared volume, source, or transaction.
+void equivalentPressure() {
+    using E=CombustionAir::Execution;
+    constexpr Box domain{{},{24,4,24}};
+    constexpr Vec a{4.25,.25,4.25},b{16.25,.25,16.25},edge{1.25,.25,16.25};
+    auto make=[&](E mode,R res=R::fine) {
+        return CombustionAir(24,4,domain,res,false,mode);
+    };
+    auto candidate=make(E::equivalent),control=make(E::predicted);
+    for(auto *p:{&candidate,&control}) {
+        p->light(a,.5,rate);
+        p->light(b,1,rate);
+        // Same tile dimensions and thermal forcing, but an open -X face.
+        p->light(edge,1,rate);
+    }
+    Scene barrier;
+    gridBox(barrier,{{4.46875,0,4},{4.53125,1,5}},1,0);
+    auto panel=IndependentAir::panels(24,4,barrier);
+    for(int i=0;i<100;++i) {
+        if(i==34) for(auto *p:{&candidate,&control}) p->enable(1,false);
+        if(i==38) for(auto *p:{&candidate,&control}) p->enable(1,true);
+        double speed=i>=20 && i<24?.2:0;
+        auto walls=i>=55 && i<62?panel:nullptr;
+        auto x=candidate.advance(speed,walls),y=control.advance(speed,walls);
+        auto &w=x.air;
+        check(w.regions==y.air.regions && w.cells==y.air.cells);
+        check(w.solves+w.skippedSolves==y.air.solves && w.rows+w.skippedRows==y.air.rows);
+        check(w.operators+w.sharedBuilds==y.air.operators);
+        check(w.exported==y.air.exported && x.exportedDeficit==y.exportedDeficit);
+        auto &f=candidate.air();
+        check(f.inventory()==control.air().inventory() && candidate.deficit()==control.deficit());
+        if(i==1) {
+            check(w.regions==3 && w.sharedProjections==1 && w.sharedBuilds==1 && w.skippedSolves);
+            check(f.operatorAt(a)==f.operatorAt(b) && f.operatorAt(a)!=f.operatorAt(edge));
+            check(!f.sameRegion(a,b) && f.sameRegion(b,b+Vec{0,.5,0}));
+        }
+        if(walls || i==35) check(!w.sharedProjections);
+        for(auto p:{a,b,edge}) {
+            for(int z=-2;z<=2;++z) for(int j=0;j<4;++j) for(int k=-2;k<=2;++k) {
+                Vec q=p+Vec{.5*k,.5*j,.5*z};
+                check(f.at(q)==control.air().at(q) && candidate.oxygen(q)==control.oxygen(q));
+                for(int d=0;d<3;++d) for(double shift:{-.25,.25}) {
+                    Vec c=q+Vec{d==0?shift:0,d==1?shift:0,d==2?shift:0};
+                    check(f.flux(c,d)==control.air().flux(c,d));
+                }
+            }
+        }
+        for(int k=0;k<3;++k)
+            check(candidate.sources()[k].burner.fuel==control.sources()[k].burner.fuel);
+    }
+
+    for(auto resolution:{R::fine,R::core}) {
+        // Leave at least one metre beyond every halo, including the last row.
+        CombustionAir many(26,4,{{},{26,4,26}},resolution,false,E::equivalent);
+        for(int i=0;i<36;++i)
+            many.light({2.25+4*(i%6),.25,2.25+4*(i/6)},1,rate*(.5+i*.01));
+        many.advance(0);
+        auto w=many.advance(0).air;
+        check(!w.sharedProjections && w.solves==36);
+        if(resolution==R::fine) check(w.uncached==4 && w.operators==1 && w.sharedBuilds==35);
+        else check(!w.uncached && w.operators==36);
+    }
+
+    auto pair=make(E::equivalent);
+    for(auto p:{a,b}) pair.light(p,1,rate);
+    pair.advance(0);
+    pair.advance(0);
+    auto held=pair;
+    auto snapshot=pair.air().inventory();
+    auto flow=pair.air().flux(b+Vec{0,.25,0},1);
+    FuelProperties hot;
+    hot.joules=1e10;
+    auto id=pair.light(a,1,.1,FuelCharge(hot));
+    reject([&]{pair.advance(0);});
+    check(pair.air().inventory()==snapshot && pair.deficit()==held.deficit());
+    check(pair.air().flux(b+Vec{0,.25,0},1)==flow);
+    pair.enable(id,false);
+    check(pair.advance(0).air.sharedProjections==1);
+    check(held.air().inventory()==snapshot && held.air().flux(b+Vec{0,.25,0},1)==flow);
+    held.advance(0);
+    check(held.air().inventory()==pair.air().inventory() && held.deficit()==pair.deficit());
+}
+
 void background() {
     CombustionAir a(512,4,{{0,0,0},{512,4,512}});
     Vec end{511.75,3.75,511.75};
@@ -366,7 +450,7 @@ void distribution() {
     using E=CombustionAir::Execution;
     constexpr Box extent{{},{64,4,8}};
     auto site=[](int i){return Vec{3.25+8*i,.25,3.25};};
-    for(auto mode:{E::distributedMovement,E::distributedInterval}) {
+    for(auto mode:{E::distributedMovement,E::distributedInterval,E::equivalent}) {
         CombustionAir a(64,4,extent,R::fine,false,mode),reverse(64,4,extent,R::fine,true,mode);
         for(int i=0;i<8;++i) {
             a.light(site(i),5e-6,rate);
@@ -507,10 +591,10 @@ void evolution(unsigned period) {
     compare(watched,ref);
 }
 
-void deferredJoin() {
+void deferredJoin(CombustionAir::Execution method) {
     using E=CombustionAir::Execution;
     constexpr Box domain{{},{20,4,8}};
-    CombustionAir a(20,4,domain,R::fine,false,E::predicted),b(20,4,domain,R::fine,false,E::distributedIncremental);
+    CombustionAir a(20,4,domain,R::fine,false,method),b(20,4,domain,R::fine,false,E::distributedIncremental);
     for(auto *p:{&a,&b}) for(double x:{3.25,15.25}) p->light({x,.25,3.25},.5,rate);
     auto step=[&] {
         auto w=a.advance(0),other=b.advance(0);
@@ -687,6 +771,7 @@ void feedback(R mode) {
 }
 int main() {
     regionBudget();
+    equivalentPressure();
     background();
     independent();
     relocation();
@@ -701,7 +786,8 @@ int main() {
     distribution();
     evolution(8);
     evolution(32);
-    deferredJoin();
+    deferredJoin(E::predicted);
+    deferredJoin(E::equivalent);
     incrementalRouting();
     competition();
     rollback();

@@ -29,6 +29,7 @@ constexpr std::string_view label(E e) {
         case E::distributedIncremental:return "spread-incremental";
         case E::deferred:return "deferred";
         case E::predicted:return "predicted";
+        case E::equivalent:return "equivalent";
     }
     throw std::invalid_argument("Unknown execution");
 }
@@ -716,7 +717,7 @@ void trial(std::string_view schedule,std::string_view walls,R mode,int height,E 
             auto sample=location(k)+Vec{384.*side,0,0};
             auto id=field.operatorAt(sample);
             oldActive+=id && sample.z!=p.z;
-            joined+=id && k>0 && id==field.operatorAt(sample-Vec{0,0,16});
+            joined+=id && k>0 && field.sameRegion(sample,sample-Vec{0,0,16});
         }
         std::sort(times.begin(),times.end());
         auto mean=std::accumulate(times.begin(),times.end(),0.)/ticks;
@@ -773,7 +774,7 @@ int main(int argc,char **argv) try {
     if(argc==4 && std::string_view(argv[1])=="evolution") {
         std::string_view count=argv[2];
         if(count!="1" && count!="20") return 2;
-        for(auto e:{E::indexed,E::distributedInterval,E::distributedIncremental,E::deferred,E::predicted})
+        for(auto e:{E::indexed,E::distributedInterval,E::distributedIncremental,E::deferred,E::predicted,E::equivalent})
             if(label(e)==argv[3]) {
                 std::cout<<std::setprecision(17);
                 evolutionTrial(e,count=="1"?1:20);
@@ -784,7 +785,7 @@ int main(int argc,char **argv) try {
     if(argc==5 && std::string_view(argv[1])=="renew") {
         std::string_view history=argv[2],count=argv[3];
         if((history!="together" && history!="offset") || (count!="2" && count!="20")) return 2;
-        for(auto e:{E::indexed,E::movement,E::interval,E::distributedMovement,E::distributedInterval,E::incremental,E::distributedIncremental,E::deferred,E::predicted}) if(label(e)==argv[4]) {
+        for(auto e:{E::indexed,E::movement,E::interval,E::distributedMovement,E::distributedInterval,E::incremental,E::distributedIncremental,E::deferred,E::predicted,E::equivalent}) if(label(e)==argv[4]) {
             renewalTrial(e,count=="2"?2:20,history=="offset");
             return 0;
         }
@@ -793,7 +794,7 @@ int main(int argc,char **argv) try {
     if(argc<5 || argc>7) return 2;
     E execution=E::indexed;
     if(argc>=6) {
-        for(auto e:{E::scan,E::local,E::selective,E::soa,E::indexed,E::shared,E::movement,E::interval,E::distributedMovement,E::distributedInterval,E::incremental,E::distributedIncremental,E::deferred,E::predicted}) if(label(e)==argv[5]) execution=e;
+        for(auto e:{E::scan,E::local,E::selective,E::soa,E::indexed,E::shared,E::movement,E::interval,E::distributedMovement,E::distributedInterval,E::incremental,E::distributedIncremental,E::deferred,E::predicted,E::equivalent}) if(label(e)==argv[5]) execution=e;
         if(label(execution)!=argv[5]) return 2;
     }
     std::string_view schedule=argv[1],walls=argv[2],mode=argv[3],height=argv[4];
