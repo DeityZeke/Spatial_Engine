@@ -43,6 +43,10 @@ This is a map by experiment family. For individual runs and negative results use
 - Sandbox.6D and `examples/Spatial.Fire.Sample/Program.cs` separate power and smoke emission. The public-client trial reported 3,998 smoke records and 71 heat records with independent 40 kJ and 3 U inputs. Inspect `examples/Spatial.Draft.Sample/RiseProbe.cs` for the diagnostic. Its smoke units and source rules do not establish a fuel or oxygen calibration for our engine.
 - ED.1B.3C.1–2 and `experiments/Environmental.Dynamics/Inventory.cs` cover inventory depletion, restored state and interval consistency. When consumption approaches the available quantity, compare one complete interval, smaller steps and restart. Check that fuel, oxygen, heat and emitted mass all use the same accepted burn amount.
 
+## Inventory accounting for R11g
+
+Revisited the read-only sibling's `experiments/Environmental.Dynamics/Inventory.cs`, particularly `Advance`. Its trial inventory, timed event demand and separate additions, removals and outflow motivate checking a complete balance across each intervention. [Grouped oxygen](../../src/README.md#independent-oxygen-storage) uses the existing local combustion order, including finite post-transport supply. It compares each accepted fuel receipt with retained and exported deficit and tests rejected proposals. No sibling implementation or timing was imported.
+
 ## Stable links for R11f
 
 The read-only sibling's `docs/EF.3C.md` separates preparing reusable spatial links from reading changing values. [R11f](../../src/README.md#sparse-atmospheric-transport) uses Spatial Engine's existing gas directory and prepared receivers, reads the post-advection amounts each step and handles fresh arrivals separately. [Local measurements](../../benchmarks/results/README.md#sparse-atmospheric-transport) cover the full coupled step. No sibling code or measurements were imported.

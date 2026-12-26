@@ -43,6 +43,8 @@ class CombustionAir {
         size_t oxygenBindings{},oxygenDonors{},oxygenLayouts{},oxygenStaged{},oxygenPublished{},oxygenRetries{};
         size_t sharedDonors{},sharedFaces{};
         bool idle{};
+        size_t oxygenSplits{},oxygenMerges{},oxygenCreated{},oxygenRetired{},oxygenSkipped{};
+        double oxygenShift{},oxygenWorstPpm{},oxygenPackUs{},oxygenPublishUs{},oxygenBurnUs{};
         double oxygenUs{},bindingUs{},adjacentUs{},runsUs{},discardUs{},layoutUs{};
         size_t routeTiles{},retainedBoxes{},adjacentRows{},discarded{},appended{},orderCopies{},layoutCopies{};
         AirMaterials::FilmWork films{};
@@ -71,7 +73,7 @@ class CombustionAir {
     // energy equivalent when changing feed or exchanging charges.
     void setCharge(size_t index,FuelCharge,double remainingAirJ,double kgPerSecond);
     bool matches(int width,int height,Box bounds,Profile profile) const {
-        return field.width==width && field.height==height && field.world==bounds && preset==profile &&
+        return field.width==width && field.height==height && field.world==bounds && preset==profile && !grid &&
                field.policy.regionTiles==ThermalFlow::defaultRegionTiles;
     }
     struct Census {
@@ -89,7 +91,16 @@ class CombustionAir {
     const SharedAir &air() const {return field;}
     double oxygen(Vec) const; // volume fraction
     double deficit() const; // equivalent m³
-    size_t oxygenRecords() const {return current.cells.size();}
+    // Opt in before advancing the named experimental profile. Zero ppm
+    // requires identical children. Reconstruction tolerance is per merge.
+    enum class Grouping { nearAmbient, gradient };
+    void groupOxygen(double ppm,Grouping=Grouping::nearAmbient);
+    struct OxygenStorage {
+        size_t fine{},coarse{},valuesBytes{},directoryBytes{},workspaceBytes{};
+        size_t bytes() const {return valuesBytes+directoryBytes+workspaceBytes;}
+    };
+    OxygenStorage oxygenStorage() const;
+    size_t oxygenRecords() const {return grid?grid->values.size():current.cells.size();}
     // Optional contact snapshot must match panels. Publish its heat and
     // receipt together with the air and fuel after one AirField::dt.
     Work advance(double wind,std::shared_ptr<const AirPanels> panels={},AirMaterials *materials=nullptr,AirMixing mixing={});
@@ -102,6 +113,38 @@ class CombustionAir {
         double get(unsigned) const;
         void add(unsigned,double);
     };
+    struct OxygenGrid {
+        // Keys use the fixed half-metre address of a parent's low child.
+        // A zero mask means one extensive total. Other masks index packed
+        // child amounts in X-fast order. Absent children have ambient air.
+        struct Block {unsigned key,offset,mask;};
+        struct Link {int region,tile;std::array<int,6> neighbour;};
+        using Lanes=std::array<double,8>;
+        double ppm{};
+        Grouping grouping{};
+        std::vector<Block> blocks,proposal;
+        std::vector<double> values,packed;
+        SharedAir::ParentIndex index,arrivals,pins,replacement;
+        std::vector<Link> links;
+        std::vector<Box> bounds;
+        std::vector<Lanes> sums;
+        std::vector<unsigned> fresh;
+        std::shared_ptr<const AirPanels> geometry;
+        bool changed{};
+        static unsigned parent(unsigned);
+        static unsigned child(unsigned,unsigned);
+        static unsigned lane(unsigned);
+        static unsigned rank(Block,unsigned);
+        double get(unsigned) const;
+        double staged(unsigned) const;
+        void settle(unsigned,double,unsigned);
+        unsigned receiver(unsigned);
+        void transport(std::span<const SharedAir::Region>,Box,double,Work &);
+        void prepare(std::span<const Fire>,std::span<const SharedAir::Region>,
+                     std::shared_ptr<const AirPanels>,Vec,Work &);
+        void publish() noexcept;
+    };
+    std::optional<OxygenGrid> grid;
     double observed(Deficits::Cell) const;
     struct Step;
     SharedAir field;

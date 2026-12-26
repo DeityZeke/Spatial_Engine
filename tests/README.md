@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Independent oxygen storage
+
+R11g [combustion tests](combustion_air.cpp) create eight known deficits with exhausted charges. Check the exact parent amount and half-open sampling, a split under a relocated burner, an incomplete front, a distant ignition and a sub-4 KiB oxygen buffer footprint for two isolated addresses in a 512 m cube. Contrast two known 0.4 ppm gradients with different absolute deficits. Verify the expected 0.2 ppm reconstruction error and 0.1 mL redistribution when accepted.
+
+Compare exact grouping with fixed transport through cooling, deferred increments, pressure restart, opening changes and wind reversal. Check retained copies, non-mutating census, a rejected overheat and retry. [Longer workloads](../benchmarks/README.md#independent-oxygen-storage) measure accumulated differences independently of ledger closure.
+
 ## Sparse atmospheric transport
 
 R11f [combustion tests](combustion_air.cpp) compare indexed mixing and the R11e lookup for 240 steps with soot-only, combined and heat-only intervals, shutter edits, negative wind, extinguishing, a one-sided checkpoint restart and relocated fire. Check identical transfers, exports, new keys and sampled checkpoints. Verify census totals without mutation. A weak fixed point skips staging and later advances, then wakes when the deadbands shrink.

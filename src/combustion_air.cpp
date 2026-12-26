@@ -117,13 +117,19 @@ CombustionAir::Census CombustionAir::census(Box focus,const Observer &observe) c
         if(!focus.contains(p)) {++c.outsideGas;c.outsideJ+=v.joules;c.outsideG+=v.smoke;}
         if(!field.operatorAt(p)) {++c.unprojectedGas;c.unprojectedJ+=v.joules;}
     }
-    for(size_t i=0;i<current.cells.size();++i) {
-        auto cell=current.cells[order.empty()?i:order[i]];
+    auto inspect=[&](Deficits::Cell cell) {
         Vec p=centre(cell.key);
         if(observe) observe(p,Channel::oxygenDeficit,observed(cell));
         if(!focus.contains(p)) {++c.outsideOxygen;c.outsideDeficit+=observed(cell);}
         if(!field.operatorAt(p)) ++c.unprojectedOxygen;
-    }
+    };
+    if(grid) {
+        c.recordBytes+=grid->blocks.size()*sizeof(OxygenGrid::Block)+grid->values.size()*sizeof(double);
+        for(auto b:grid->blocks) for(unsigned i=0;i<8;++i) if(!b.mask || (b.mask&(1u<<i))) {
+            auto k=OxygenGrid::child(b.key,i);
+            inspect({k,grid->get(k)});
+        }
+    } else for(size_t i=0;i<current.cells.size();++i) inspect(current.cells[order.empty()?i:order[i]]);
     return c;
 }
 double CombustionAir::observed(Deficits::Cell cell) const {
@@ -135,10 +141,19 @@ double CombustionAir::observed(Deficits::Cell cell) const {
 }
 double CombustionAir::oxygen(Vec p) const {
     require(field.world.contains(p));
-    return (ambient-observed({key(p),current.get(key(p))}))/cellVolume;
+    return (ambient-observed({key(p),grid?grid->get(key(p)):current.get(key(p))}))/cellVolume;
 }
 double CombustionAir::deficit() const {
     double sum=0;
+    if(grid) {
+        if(!field.deferred) for(double v:grid->values) sum+=v;
+        else for(auto b:grid->blocks) {
+            if(!b.mask) sum+=grid->values[b.offset];
+            else for(unsigned i=0;i<8;++i) if(b.mask&(1u<<i))
+                sum+=observed({OxygenGrid::child(b.key,i),grid->values[OxygenGrid::rank(b,i)]});
+        }
+        return sum;
+    }
     if(!field.deferred) {
         if(order.empty()) for(auto c:current.cells) sum+=c.missing;
         else for(unsigned i:order) sum+=current.cells[i].missing;
@@ -163,6 +178,7 @@ struct CombustionAir::Step final: SharedAir::Exchange {
     double wind;
     Work work;
     AirMaterials walls;
+    std::shared_ptr<const AirPanels> boundaries;
     bool fixed{},partial{},retry{},spliced{};
     size_t additions{};
     using Clock=std::chrono::steady_clock;
@@ -197,9 +213,10 @@ struct CombustionAir::Step final: SharedAir::Exchange {
             return f.burner.on && f.burner.fuel>0 && box.contains(f.burner.position);
         });
     }
-    double deficitAt(Vec p) const override {return owner.current.get(key(p));}
+    double deficitAt(Vec p) const override {return owner.grid?owner.grid->get(key(p)):owner.current.get(key(p));}
 
     void settleOxygen(Vec p,double increment,unsigned age) override {
+        if(owner.grid) return owner.grid->settle(key(p),increment,age);
         auto &c=owner.current;
         auto slot=c.index.find(key(p));
         require(slot<c.cells.size());
@@ -268,6 +285,12 @@ struct CombustionAir::Step final: SharedAir::Exchange {
     }
     void add(unsigned k,double amount) {
         if(!amount) return;
+        if(owner.grid) {
+            auto &g=*owner.grid;
+            unsigned j=g.receiver(k);
+            g.sums[j][OxygenGrid::lane(k)]+=amount;
+            return;
+        }
         if(fixed) {
             auto slot=owner.current.index.find(k);
             if(slot<owner.current.cells.size()) return receive(slot,amount);
@@ -289,6 +312,7 @@ struct CombustionAir::Step final: SharedAir::Exchange {
         owner.next.add(k,amount);
     }
     double missing(unsigned k) const {
+        if(owner.grid) return owner.grid->staged(k);
         if(!fixed) return owner.next.get(k);
         auto slot=owner.current.index.find(k);
         if(slot==owner.current.cells.size()) return additions?owner.next.get(k):0;
@@ -500,7 +524,8 @@ struct CombustionAir::Step final: SharedAir::Exchange {
         using Clock=std::chrono::steady_clock;
         bool profile=owner.field.policy.timings;
         auto start=profile?Clock::now():Clock::time_point{};
-        if(localized) route(regions,boxes);
+        if(owner.grid) owner.grid->transport(regions,owner.field.world,wind,work);
+        else if(localized) route(regions,boxes);
         else scan(regions);
         // Charge each crossing once even when route retried a sparse write.
         if(integrated) for(auto &r:regions) if(r.planned()) {
@@ -517,6 +542,7 @@ struct CombustionAir::Step final: SharedAir::Exchange {
         filmDeposits=owner.deposits.size();
         // Plan from starting concentrations and finite stocks. Allocate the
         // post-transport oxygen once per cell, proportionally to actual demand.
+        auto combustion=now();
         auto &groups=owner.groups;
         groups.reset();
         owner.requests.clear();
@@ -555,7 +581,13 @@ struct CombustionAir::Step final: SharedAir::Exchange {
             add(k,f.last.oxygenKg/FuelCharge::oxygenKgPerM3);
             if(f.last.airJ) owner.deposits.push_back({b.position,{1000*f.last.sootKg,f.last.airJ}});
         }
-        if(incremental) {
+        work.oxygenBurnUs=us(combustion);
+        if(owner.grid) {
+            auto pack=now();
+            double w=owner.field.width;
+            owner.grid->prepare(owner.pending,regions,boundaries,{w,double(owner.field.height),w},work);
+            work.oxygenPackUs=us(pack);
+        } else if(incremental) {
             auto layout=now();
             prepareOrder();
             work.layoutUs+=us(layout);
@@ -590,6 +622,7 @@ CombustionAir::Work CombustionAir::advance(double wind,std::shared_ptr<const Air
         step.walls=*materials;
         step.walls.receipt={};
     }
+    if(grid) step.boundaries=panels;
     step.work.air=field.advanceWith(dt,wind,std::move(panels),{},&step,mixing);
     // All fallible work precedes publication of the coupled result.
     static_assert(std::is_nothrow_move_assignable_v<AirMaterials>);
@@ -599,13 +632,20 @@ CombustionAir::Work CombustionAir::advance(double wind,std::shared_ptr<const Air
     // transfer is a fixed point for this exact law, including its bands.
     quiet=still && !step.work.air.regions && !step.work.air.mixTiles;
     quietLaw=mixing;
+    auto publish=step.now();
     auto oldSize=current.cells.size();
-    if(step.work.appended) {
+    if(grid) grid->publish();
+    else if(step.work.appended) {
         for(auto cell:next.cells) {
             current.index.appendReserved(cell.key);
             current.cells.push_back(cell);
         }
         routes.runsValid=false;
+    }
+    if(grid) {
+        step.work.oxygenPublishUs=step.us(publish);
+        ++elapsed;
+        return step.work;
     }
     if(step.partial && step.spliced) {
         for(unsigned i:routes.arrivals) if(i<oldSize) current.cells[i].missing=routes.amounts[i];
@@ -639,6 +679,7 @@ CombustionAir::Work CombustionAir::advance(double wind,std::shared_ptr<const Air
         }
     }
     if(next.cells.capacity()>std::max<size_t>(32,4*current.cells.size())) next={};
+    step.work.oxygenPublishUs=step.us(publish);
     ++elapsed;
     return step.work;
 }

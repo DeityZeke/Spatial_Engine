@@ -215,6 +215,134 @@ void relocation() {
     a.relocate(i,source);
     check(a.sources()[i].burner.fuel<stock && a.air().at(dest).joules>0);
 }
+void groupedOxygen() {
+    using Gas=CombustionAir;
+    Gas empty(6,4,world);
+    reject([&]{empty.groupOxygen(-1);});
+    reject([&]{empty.groupOxygen(NAN);});
+    reject([&]{Gas(6,4,world,Gas::Profile::reference).groupOxygen(1);});
+    for(double band:{0.,1.}) {
+        Gas a(6,4,world);
+        a.groupOxygen(band);
+        // Eight equal exhausted charges give an analytically uniform parent.
+        // Move the burners away before allowing a merge.
+        for(double x:{1.25,1.75}) for(double y:{1.25,1.75}) for(double z:{1.25,1.75})
+            a.light({x,y,z},1e-8,rate);
+        a.advance(0);
+        auto total=a.deficit();
+        check(a.oxygenRecords()==8 && total>0);
+        for(unsigned i=0;i<8;++i) a.relocate(i,source);
+        auto w=a.advance(0);
+        check(w.oxygenMerges==1 && !w.oxygenShift && a.oxygenStorage().coarse==1);
+        near(a.deficit(),total);
+        near(a.oxygen({1.75,1.25,1.75}),.209-total);
+        near(a.oxygen({2,.25,1.75}),.209);
+        check(a.advance(0).idle);
+        auto saved=a.checkpoint();
+        auto reader=a;
+        auto b=Gas::restore(saved);
+        check(b.checkpoint()==saved);
+        reject([&]{b.groupOxygen(1);});
+        double sum=0;
+        b.census(world,[&](Vec,Gas::Channel ch,double v){if(ch==Gas::Channel::oxygenDeficit) sum+=v;});
+        near(sum,total);
+        for(auto *g:{&a,&b}) {
+            g->relocate(0,{1.75,1.25,1.25});
+            g->setCharge(0,FuelCharge{},1,rate);
+            g->enable(0,true);
+            auto step=g->advance(0);
+            check(step.oxygenSplits==1 && g->oxygenRecords()==8);
+            near(g->deficit(),total+step.used.oxygenKg/density);
+            near(g->oxygen({1.25,1.25,1.25}),.209-total);
+        }
+        check(a.checkpoint()==b.checkpoint() && reader.checkpoint()==saved);
+        // A partially covered parent cannot seed its implicit children.
+        auto c=Gas::restore(saved);
+        c.advance(.25);
+        near(c.oxygen({2.75,1.25,1.25}),.209);
+        near(c.deficit(),total);
+    }
+    // Prescribe a small contrast with a controllable absolute deficit.
+    // Low heating keeps the observation independent of pressure.
+    for(auto mode:{Gas::Grouping::gradient,Gas::Grouping::nearAmbient})
+        for(double base:{.2,4.}) {
+            Gas trial(6,4,world);
+            trial.groupOxygen(1,mode);
+            FuelCharge fuel(FuelProperties{.joules=1000});
+            for(double x:{1.25,1.75}) for(double y:{1.25,1.75}) for(double z:{1.25,1.75}) {
+                double ppm=base+(x>1.5?.4:0.);
+                trial.light({x,y,z},ppm*1e-6*.125*density/1.244,rate,fuel);
+            }
+            trial.advance(0);
+            for(unsigned i=0;i<8;++i) trial.relocate(i,source);
+            auto w=trial.advance(0);
+            bool merged=base<1 || mode==Gas::Grouping::gradient;
+            check(w.oxygenMerges==size_t(merged));
+            near(w.oxygenWorstPpm,merged?.2:0);
+            near(w.oxygenShift,merged?1e-7:0);
+            near(trial.deficit(),(base+.2)*1e-6);
+            near(trial.oxygen({1.25,1.25,1.25}),.209-(base+(merged?.2:0))*1e-6);
+            auto bytes=trial.checkpoint();
+            check(Gas::restore(bytes).checkpoint()==bytes);
+        }
+
+    // Hold a far, motionless history without allocating the intervening
+    // air. Ignite a different position and account for both inventories.
+    Gas far(512,512,{{},{512,512,512}});
+    far.groupOxygen(1);
+    far.light(source,1e-9,rate);
+    far.advance(0);
+    double prior=far.deficit();
+    far.advance(0);
+    check(far.advance(0).idle);
+    far.light({450.25,.25,450.25},.5,rate);
+    auto event=far.advance(0);
+    near(far.deficit(),prior+event.used.oxygenKg/density);
+    check(far.oxygenRecords()==2 && far.oxygenStorage().bytes()<4096);
+    near(far.oxygen({220.25,.25,220.25}),.209);
+
+    // Check local oxygen throughout movement, a changed opening and a
+    // deferred pressure interval. Exact grouping changes reduction order.
+    Gas a(6,4,world),b(6,4,world);
+    a.groupOxygen(0);
+    for(auto *g:{&a,&b}) g->light(source,.5,rate);
+    bool deferred=false;
+    double spent=0,out=0;
+    for(int t=0;t<6000;++t) {
+        if(t==400) for(auto *g:{&a,&b}) g->enable(0,false);
+        auto w=a.advance(0);
+        b.advance(0);
+        spent+=w.used.oxygenKg/density;
+        out+=w.exportedDeficit;
+        near(spent,a.deficit()+out);
+        near(a.deficit(),b.deficit());
+        near(a.oxygen(source),b.oxygen(source));
+        if(!w.air.deferredTiles || w.air.oldest<2) continue;
+        deferred=true;
+        auto bytes=a.checkpoint(Gas::History::pressure);
+        auto reader=a;
+        auto copy=Gas::restore(bytes);
+        near(copy.deficit(),a.deficit());
+        check(copy.checkpoint(Gas::History::pressure)==bytes);
+        auto panels=room(.125,false);
+        for(int j=0;j<30;++j) {
+            double wind=j<15?.25:-.25;
+            for(auto *g:{&a,&b,&copy}) g->advance(wind,panels);
+            near(a.deficit(),b.deficit());
+            near(a.deficit(),copy.deficit());
+        }
+        check(reader.checkpoint(Gas::History::pressure)==bytes);
+        break;
+    }
+    check(deferred);
+    auto id=a.light(source,1,.1,FuelCharge(FuelProperties{.joules=1e10}));
+    auto before=a.checkpoint();
+    reject([&]{a.advance(.5);});
+    check(a.checkpoint()==before);
+    a.enable(id,false);
+    a.advance(.5);
+}
+
 void indexedMixing() {
     // The reference rebuilds the hash and stages the entire field. Mix
     // across a changed panel set and through both arrival and expiry.
@@ -809,16 +937,23 @@ void evolution(unsigned period) {
     compare(watched,ref);
 }
 
-void deferredJoin(CombustionAir::Execution method) {
+void deferredJoin(CombustionAir::Execution method,bool grouped=false) {
     using E=CombustionAir::Execution;
     constexpr Box domain{{},{20,4,8}};
-    CombustionAir a(20,4,domain,R::fine,false,method),b(20,4,domain,R::fine,false,E::distributedIncremental);
+    auto a=grouped?CombustionAir(20,4,domain):CombustionAir(20,4,domain,R::fine,false,method);
+    auto b=grouped?a:CombustionAir(20,4,domain,R::fine,false,E::distributedIncremental);
+    if(grouped) a.groupOxygen(0);
     for(auto *p:{&a,&b}) for(double x:{3.25,15.25}) p->light({x,.25,3.25},.5,rate);
     auto step=[&] {
         auto w=a.advance(0),other=b.advance(0);
-        check(a.air().inventory()==b.air().inventory() && a.deficit()==b.deficit());
+        check(a.air().inventory()==b.air().inventory());
         check(w.air.regions==other.air.regions && w.air.exported==other.air.exported);
-        check(w.exportedDeficit==other.exportedDeficit);
+        if(grouped) {
+            near(a.deficit(),b.deficit());
+            near(w.exportedDeficit,other.exportedDeficit);
+        } else {
+            check(a.deficit()==b.deficit() && w.exportedDeficit==other.exportedDeficit);
+        }
         return w.air;
     };
     for(int t=0;t<10000;++t) {
@@ -1052,7 +1187,7 @@ int main() {
     background();
     independent();
     relocation();
-    indexedMixing();mixingRestart();quietHistory();
+    groupedOxygen();indexedMixing();mixingRestart();quietHistory();
     using E=CombustionAir::Execution;
     for(auto e:{E::local,E::selective,E::soa,E::indexed,E::shared,E::incremental}) {
         routes(R::fine,e);
@@ -1066,6 +1201,7 @@ int main() {
     evolution(32);
     deferredJoin(E::predicted);
     deferredJoin(E::equivalent);
+    deferredJoin(E::equivalent,true);
     incrementalRouting();
     competition();
     rollback();

@@ -2,6 +2,14 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-26 · R11g independent oxygen storage
+
+- Following 39d299a. [Results and CSVs](../benchmarks/results/README.md#independent-oxygen-storage) · [Protocol](../benchmarks/README.md#independent-oxygen-storage) · [Implementation](../src/README.md#independent-oxygen-storage) · [Sibling review](../docs/research/SpatialLab.md#inventory-accounting-for-r11g).
+- Use `gas.groupOxygen(0)` before advancing a named Experimental atmosphere to test exact grouping. Keep fixed as the reference and current default. The optional parent directory packs only represented deficits and reuses six neighbour links. Movement and source supply still operate at 0.5 m. Grouped saves use a separate tag. Deferred plans retain fine bases. Grouped proposals currently repack all occupied parents and can rebind them all on membership changes. Test long-lived sparse histories before promotion.
+- At 200 s in the 12 m mixed chamber, fixed → exact reduced retained oxygen vector capacities 1,654,345 → 566,832 bytes with all 13,824 scalars present. Median of three late means 1.653 → 1.467 ms. The absolute 1 ppm guard left 4,241 scalar values and 435,760 bytes but took 1.483 ms. A contrast-only 1 ppm merge allowed nearly 492 ppm accumulated local difference. The guarded version reached 5.56 ppm across fixtures. All six policies reached full intensity 19.15 s after reopening. The sealed fire never fully extinguished.
+- Release CTest passed 37 Vulkan, 37 CPU and 29 engine-only. Opened and inspected both Vulkan Air Labs at 1920×1080 with isolated saves, Experimental shutter 8, 0.125 m² low intake, 16× advance, save/load and flip high. These remain fixed oxygen checks.
+- [Next R11h](../docs/research/README.md#r11h-configurable-atmospheric-advancement) compares 20, 12 and 10 Hz on identical elapsed time and interventions. Audit all elapsed-time factors and stability, include substeps and measure CPU per simulated second and response latency. [R11i](../docs/research/README.md#r11i-independent-channel-scheduling) investigates deterministic regional appointments per channel, dependency freshness, immediate wake events, conservative receipts across unequal times, propagation after receipt, debt, restart and retained readers. No rate or scheduler change yet. Hexadecimal addressing remains deferred.
+
 ## 2026-12-26 · R11f sparse atmospheric transport
 
 - Following a47953c. [Evidence](../benchmarks/results/README.md#sparse-atmospheric-transport) · [Run protocol](../benchmarks/README.md#sparse-atmospheric-transport) · [Interfaces](../src/README.md#sparse-atmospheric-transport) · [Sibling comparison](../docs/research/SpatialLab.md#stable-links-for-r11f).

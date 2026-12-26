@@ -1,5 +1,54 @@
 # Experimental results
 
+## Independent oxygen storage
+
+2026-12-26 · R11g following 39d299a. Windows Release, LLVM MinGW. [Physical comparisons and profiling](2026-12-26-r11g-profile.csv) · [Serial repeats](2026-12-26-r11g-repeat.csv) · [Protocol and columns](../README.md#independent-oxygen-storage) · [Tests](../../tests/README.md#independent-oxygen-storage).
+
+**The biggest win came from grouping the index and packing amounts, even with no approximate merges.** Use exact grouping for the next headless comparison. The fixed layout remains available as the default. The near-ambient guard substantially reduced accumulated error compared with a gradient alone. It bought extra memory savings with no consistent step-time advantage over exact grouping.
+
+### Complete step cost
+
+Final 400 steps of each 200 s burn. Three serial repetitions per case with stage timers off. Each cell shows the median of the three interval means in µs. All 360 repeated samples matched the profiled runs on recorded source oxygen, intensity, fuel, gas and solid energy, airborne soot, oxygen deficit and export, support counts and retained buffer bytes.
+
+| Edge | Mixing | Fixed | Exact | Tail 1 ppm |
+| --- | --- | ---: | ---: | ---: |
+| 6 m | Off | 230.8 | 208.3 | 212.2 |
+| 6 m | Heat and soot | 280.5 | 257.0 | 255.3 |
+| 12 m | Off | 385.0 | 338.5 | 344.9 |
+| 12 m | Heat and soot | 1,652.9 | 1,466.7 | 1,483.4 |
+
+In the 12 m mixed burn exact grouping reduced the median late mean by 11.3%. Median late p95 / p99 were 1,855 / 1,992 µs fixed, 1,689 / 1,814 exact and 1,690 / 1,852 tail. Worst late ticks across the three runs were 14.32, 14.38 and 14.19 ms respectively. No configuration reached the sustained 200 µs objective in these windows. Three passes on one machine establish a local comparison and leave the spikes unexplained.
+
+### Oxygen buffers at 200 s, 12 m with mixing
+
+Retained capacities in bytes, including unused capacity. Fixed keys and padding are in the first column. Scratch includes temporary half-metre amounts held for reuse. This is oxygen-specific storage. Whole-process memory, call-local temporaries, shared pressure and gas buffers are outside the count.
+
+| Rule | Values | Index and bindings | Scratch | Total | Fine + coarse amounts |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fixed | 262,144 | 1,180,745 | 211,456 | 1,654,345 | 13,824 + 0 |
+| Exact | 131,072 | 113,712 | 322,048 | 566,832 | 13,824 + 0 |
+| Tail 1 ppm | 65,536 | 113,712 | 256,512 | 435,760 | 2,872 + 1,369 |
+| Gradient 1 ppm | 32,768 | 113,712 | 223,744 | 370,224 | 1,264 + 1,570 |
+
+Exact reduced retained oxygen buffers by 65.7% with all original scalar positions still present. Tail reduced them by 73.7% and the scalar count by 69.3%. Its 4,241 values are close to the [R11f snapshot estimate](#what-created-the-records) of 4,276. The histories and eligibility rules differ. All variants still had 13,824 gas records. Profiling this window gave approximately 316 µs for fixed oxygen transport, 133 + 21 µs for exact transport and packing, and 137 + 28 µs for tail. These diagnostic timings include instrumentation and are separate from the serial timing comparison.
+
+### A local merge bound does not bound a history
+
+Maximum sampled half-metre oxygen difference from fixed, in ppm. Each sample compares the entire domain. The open field uses a relocated second burner and reversing wind. The two pressure regions remained separate at sample times. The dedicated test forces a join under pending windows.
+
+| Workload | Exact | Gradient 0.1 | Gradient 1 | Gradient 10 | Tail 1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Four chamber cases | <0.000001 | 82.76 | 491.7 | 1,236 | 5.36 |
+| Sealed, slit, reopen | <0.000001 | 23.18 | 288.3 | 2,097 | 5.56 |
+| Five heating and cooling cycles | <0.000001 | 8.34 | 103.6 | 881.1 | 4.71 |
+| Open field | <0.000001 | 27.55 | 179.3 | 538.2 | 4.57 |
+
+In the mixed 12 m burn, gradient 1 repeatedly redistributed 15.58 L equivalent in aggregate. Tail 1 redistributed 0.275 L. These totals count repeated movements. At 200 s their integrated absolute discrepancies were 3.57 L and 0.098 L. The tail rule kept the largest sampled source-zero difference across all fixtures to 0.121 ppm. Exact grouping preserves identical children, with small numerical differences from summation order.
+
+The fixed capped fire declined to 59.7% intensity after 240 s sealed and 55.8% after 60 s through the slit. All six configurations recovered to at least 99.9% after 19.15 s of reopening. All consumed approximately 361 g in this sequence. The shutter produced oxygen limitation without complete extinction. The cycling fixture deliberately switches the fire off. Neither establishes a natural extinction threshold.
+
+Across 684 profiled samples, maximum ledger residuals were below 1.3 × 10⁻⁸ J heat, 1.2 × 10⁻¹³ g soot and 4.3 × 10⁻¹⁴ m³ oxygen equivalent. Conservation coexists with spatial error. The fixed solver is a numerical comparator. These experiments supply no physical calibration or long-duration guarantee. The grouped backend still repacks the full represented oxygen inventory and rebuilds links after parent membership changes. Check sparse long-lived worlds before considering a change to defaults.
+
 ## Sparse atmospheric transport
 
 2026-12-26 · R11f following a47953c. Windows Release, LLVM MinGW. [Chamber and survey CSV](2026-12-26-r11f-storage.csv) · [Moving pulse CSV](2026-12-26-r11f-tails.csv) · [Protocol and columns](../README.md#sparse-atmospheric-transport) · [Tests](../../tests/README.md#sparse-atmospheric-transport).

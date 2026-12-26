@@ -2,6 +2,25 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Atmospheric cadence and appointments
+
+### R11h configurable atmospheric advancement
+
+Compare 20 Hz (50 ms), 12 Hz (83⅓ ms) and 10 Hz (100 ms) as candidates. The question is how long the atmosphere can advance between evaluations while preserving the interactions that matter. Keep world time, host updates and rendering independent. Use explicit elapsed time and deterministic deadlines that also work for rates that do not divide 20 Hz. Replay identical physical durations with the same timed ignitions, openings, high winds, cooling and relighting.
+
+Audit fuel and oxygen limits, advection fractions, diffusion weights, pressure response, material exchange, deferred increments, age and wake rules. Recompute coefficients for each elapsed interval. Merely dropping alternating steps would slow the world. Substep where stability, positivity or an intervening event requires it. Report CPU time per simulated second including substeps, per-advance distributions, conservation, local discrepancies, response latency and recovery. Keep the R11g fixed and grouped comparisons on the same physical timeline. No rate has been adopted.
+
+### R11i independent channel scheduling
+
+Investigate deterministic regional appointments for movement and pressure, heat, smoke, oxygen, material exchange and future channels. Each channel can choose the longest sufficient interval based on activity, gradients, stability, responsiveness and error. Build on distributed renewal, deferred evolution and retained snapshots. Avoid assigning every fine cell a permanent scheduler entry.
+
+1. Physical changes invalidate relationships and schedule affected groups. Combustion, wind and geometry can require immediate wake-up.
+2. At an appointment, sample committed dependencies at explicit valid times. Bound staleness and split intervals when changed inputs would invalidate a transfer.
+3. Debit and credit each transfer together, including transfers between neighbours at unequal advancement times. A committed receipt can make an arrival visible before the receiving solver propagates it. Track ownership and prevent duplicate spending.
+4. Schedule subsequent propagation only where needed. Return to inactivity after verifying that no work remains. Detect missed transfers, duplicate application and growing time debt.
+
+Compare uninterrupted and restored histories, including outstanding receipts, appointments, elapsed intervals and retained readers. Observer activity, frame rate and measured CPU cost must never determine the physical order. These proposals change no scheduler or save format today.
+
 ## Independent oxygen storage after R11f
 
 The [R11f survey](../../benchmarks/results/README.md#sparse-atmospheric-transport) suggests more opportunity in near-ambient oxygen deficits than in heat. For R11g, test independent conservative deficit storage against the fixed coupled path. Start with one-metre groups, account for implicit ambient children and include the cost of indices, refinement and transfers. Protect gradients near sources and openings. Recheck oxygen available at the burner, extinction, reopening, relight, wind, distant fires and restart. Track accumulated local error and work as a plume repeatedly crosses supports. A single snapshot cannot establish a safe live tolerance.

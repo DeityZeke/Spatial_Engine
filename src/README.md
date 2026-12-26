@@ -48,6 +48,22 @@ The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies f
 - Keep the regular pressure guard around coarse disturbances. Never merge a fresh ring of otherwise absent air. With 2 m cells present, advance every resident leaf. The one-metre sleeping distance no longer bounds physical reach. Heat, density and oxygen still advance together every 50 ms. Republish thermal pages only on a change to heat, its weight or representation. The solver still inspects resident state.
 - For a fully awake multiscale solve, cache ordered per-cell pressure contributions. Six equal coefficients use a fixed row. Other rows use an extra list. A panel edit invalidates the cache. Regridding may retain unaffected rows. Eight Jacobi sweeps alternate density buffers. `step(true)` retains the face loop as a control on the same discretization. The [measurements](../benchmarks/results/README.md#multiscale-air) include retained cache capacity. Peak scratch counts principal solve vectors, excluding temporary cache construction, topology staging and allocator overhead.
 
+### Independent oxygen storage
+
+R11g [implementation](oxygen_grid.cpp) · [benchmark](../benchmarks/README.md#independent-oxygen-storage) · [tests](../tests/README.md#independent-oxygen-storage). Use the named Experimental profile and opt in once before the first step. Existing callers keep the fixed deficit layout.
+
+```cpp
+CombustionAir gas(12, 12, {{}, {12, 12, 12}});
+gas.groupOxygen(0);  // exact grouping
+```
+
+- `groupOxygen(1)` permits approximation for deficits up to 1 ppm. `groupOxygen(1, CombustionAir::Grouping::gradient)` removes the absolute guard for comparison. Tolerance applies at reconstruction. It cannot bound future differences. Passing zero allows identical values only. Group traversal changes floating-point summation order.
+- An occupied metre parent owns one extensive missing-oxygen equivalent in m³ or a mask and packed nonzero half-metre amounts in X-fast order. An unset child within the available domain samples ambient. Queries outside it fail. A coarse sample uses one eighth of the total. The solver still uses half-metre face velocities. A separate directory binds all six neighbouring parents and the base movement tile. Child mask changes reuse links. Parent membership changes or changed movement boxes require rebinding.
+- A transaction stages eight temporary receiver amounts per occupied or incoming parent, including contributions from neighbours. Quiet or deferred parents skip donor transport and retain their base. Planned supports stay fine so pending increments can settle at their original addresses. Sources share the existing post-movement supply limit. The accepted debits join the proposal before publication with gas, materials and fuel.
+- Keep source and panel parents fine. Only full parents can merge. This prevents reconstruction from seeding implicit children. Compare each child with the eight-way mean, requiring at most 75% of tolerance to enter and 100% to remain coarse. Keep the original child value when all are identical. Store eight times the mean. The shift counter measures half the absolute changes summed over children.
+- `oxygenRecords()` counts stored scalar amounts. `census` still reports the corresponding half-metre view. `oxygenStorage()` separates retained vector capacities for values, directories and scratch. All parents currently pass through packing, even when only one changes. Whole-field idle certification still applies. Sparse-window experiment overloads and the old oxygen run-splicing path use the fixed backend.
+- The grouped checkpoint tag `0x02414353` adds the tolerance, grouping mode, ordered parent keys, masks and committed amounts. Restore validates unique aligned parents, bounds, occupancy and concentration. Pending slices are materialized as in the fixed format. Checkpointing omits routing and scratch. Fixed saves keep their original tag. Playable profile matching excludes grouped saves.
+
 ### Sparse atmospheric transport
 
 R11f selects `AirMixing::indexed` by default for enabled mixing on the persistent fixed 0.5 m maintenance directory. Set it to false to compare the R11e lookup. Other layouts use the general pass. Mixing itself still defaults off.

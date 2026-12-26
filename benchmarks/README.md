@@ -2,6 +2,24 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Independent oxygen storage
+
+R11g [driver](air_lab_oxygen.cpp) · [layout](../src/README.md#independent-oxygen-storage) · [results](results/README.md#independent-oxygen-storage). Windows Release with `SPATIAL_CLEARING=ON`. Keep the two runs serial.
+
+```powershell
+cmake --build build --target air_lab_oxygen
+build/air_lab_oxygen.exe --profile | Set-Content -Encoding ascii build/r11g-profile.csv
+build/air_lab_oxygen.exe --repeat | Set-Content -Encoding ascii build/r11g-repeat.csv
+```
+
+Both use the named Experimental pressure and gas configuration with the extended per-region tile budget and one step per 50 ms. Run the [open timber chamber](#sparse-atmospheric-transport) for 200 s in 6 m and 12 m cubes with mixing off and with indexed heat and soot mixing. Start with 1 kg dry stock at 4.5 kg/h. Fixed uses the prior oxygen layout. Exact groups only identical child amounts. Gradient compares children with the mean alone. Tail adds a ceiling on absolute deficit. Negative ppm identifies fixed.
+
+- `--profile` runs fixed, exact, gradient at 0.1, 1 and 10 ppm and tail at 1 ppm. Add the capped 6 m shutter (sealed 240 s, 1/64 opening 60 s, fully open 60 s) and five 60 s on / 60 s off cycles in 6 m, both with mixing. In an open 16 m cube without mixing, burn at 1 and 4.5 kg/h at separate positions for 40 s, relocate the stronger fire next to the other and apply +0.25 then −0.25 m/s wind for 20 s each. Cool for 40 s and relight the stronger fire at its starting point for 20 s.
+- `--repeat` runs three serial passes of each chamber combination, rotating fixed, exact and tail order. No stage timers or whole-domain reference comparisons. Time complete advances only. Windows are 20 s except for one-second samples early in shutter recovery. Report mean, nearest-rank p95 and p99 and maximum in µs. The sample, CSV and geometry setup are outside the clock.
+- At every sample check cumulative heat including panel storage and export, soot including export and missing oxygen including export against fuel receipts. `full_s` is the first step reaching 99.9% intensity within the phase or −1. Source concentration and intensity refer to burner zero. Fuel includes all fires.
+- In profiling only, compare every half-metre centre against the fixed run at the same tick. Record maximum absolute ppm, volume-weighted absolute difference in mL equivalent and signed source, intensity and cumulative fuel differences. These comparison columns and stage timers are unused zeros in repeats. `worst_merge_ppm` is local to the interval and `shift_m3` accumulates half the absolute extensive redistribution since startup. Repeated movements can count the same inventory.
+- Report retained vector capacity in bytes including unused capacity. Fixed records include their key and padding. Directory includes ordering, neighbour and movement bindings. Scratch includes staging and spare buffers. Exclude inline object size, allocator bookkeeping, temporary function-local allocations, shared pressure fields, gas, geometry and fuel. These numbers describe the oxygen subsystem at each sample. Created and retired count parent addresses, merges and splits count representation transitions, skipped counts grouped parents bypassing donor work, and deferred tiles sum across ticks. Profile timers separate transport, packing, combustion including sampling, and publication. The fixed backend's order preparation and other common work remain in the complete step.
+
 ## Sparse atmospheric transport
 
 R11f [driver](air_lab_mixing.cpp) · [survey](air_lab_storage.hpp) · [results](results/README.md#sparse-atmospheric-transport). Windows Release with `SPATIAL_CLEARING=ON`.

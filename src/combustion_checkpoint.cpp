@@ -12,7 +12,7 @@ using records::valid;
 save::Bytes CombustionAir::checkpoint(History history) const {
     valid(preset.has_value() && fires.size()<=maxRecords && field.records()<=maxRecords && current.cells.size()<=maxRecords);
     records::Writer w;
-    w.put(magic);
+    w.put(grid?0x02414353:magic);
     w.put(*preset==Profile::experimental);
     w.put(field.width);
     w.put(field.height);
@@ -38,7 +38,18 @@ save::Bytes CombustionAir::checkpoint(History history) const {
         w.real(v.smoke);
         w.real(v.joules);
     }
-    w.put(unsigned(current.cells.size()));
+    if(grid) {
+        w.real(grid->ppm);
+        w.put(grid->grouping==Grouping::gradient);
+        w.put(unsigned(grid->blocks.size()));
+        for(auto b:grid->blocks) {
+            w.put(b.key);
+            w.put(b.mask);
+            if(!b.mask) w.real(grid->values[b.offset]);
+            else for(unsigned i=0;i<8;++i) if(b.mask&(1u<<i))
+                w.real(observed({OxygenGrid::child(b.key,i),grid->values[OxygenGrid::rank(b,i)]}));
+        }
+    } else w.put(unsigned(current.cells.size()));
     for(size_t i=0;i<current.cells.size();++i) {
         auto cell=current.cells[order.empty()?i:order[i]];
         w.put(cell.key);
@@ -72,11 +83,14 @@ save::Bytes CombustionAir::checkpoint(History history) const {
 CombustionAir CombustionAir::restore(records::View bytes,std::shared_ptr<const AirPanels> panels) {
     valid(bytes.size()>=4 && bytes.size()<=96*1024*1024);
     records::Reader r{bytes.first(bytes.size()-4)},tail{bytes.last(4)};
-    valid(tail.get()==records::checksum(r.rest) && r.get()==magic);
+    valid(tail.get()==records::checksum(r.rest));
+    unsigned version=r.get();
+    valid(version==magic || version==0x02414353);
     auto profile=r.get(),w=r.get(),h=r.get();
     valid(profile<2 && w<=512 && h<=512);
     auto bounds=r.box();
     CombustionAir result(w,h,bounds,profile?Profile::experimental:Profile::reference,false,r.get());
+    if(version!=magic) result.groupOxygen(0);
     result.elapsed=r.wide();
     auto count=r.get();
     valid(count<=maxRecords);
@@ -110,7 +124,31 @@ CombustionAir CombustionAir::restore(records::View bytes,std::shared_ptr<const A
         valid(delta>=-200 && delta<=2000);
         gas.emplace_back(k,v);
     }
-    count=r.get();
+    if(result.grid) {
+        auto &g=*result.grid;
+        g.ppm=r.real();
+        valid(g.ppm>=0 && g.ppm<=1e6);
+        auto mode=r.get();
+        valid(mode<=1);
+        g.grouping=mode?Grouping::gradient:Grouping::nearAmbient;
+        count=r.get();
+        valid(count<=maxRecords && count*16<=r.rest.size());
+        for(unsigned i=0;i<count;++i) {
+            unsigned k=r.get(),mask=r.get();
+            valid(k==OxygenGrid::parent(k) && mask<=255 && g.index.insert(k)==i);
+            address(k);
+            address(OxygenGrid::child(k,7));
+            g.blocks.push_back({k,unsigned(g.values.size()),mask});
+            int n=mask?std::popcount(mask):1;
+            valid(g.values.size()+n<=maxRecords);
+            for(int j=0;j<n;++j) {
+                double v=r.real();
+                valid(v>0 && v<=AirField::oxygen*(mask?.125:1.) && (mask || v*.125>0));
+                g.values.push_back(v);
+            }
+        }
+        count=0;
+    } else count=r.get();
     valid(count<=maxRecords && count*12<=r.rest.size());
     for(unsigned i=0;i<count;++i) {
         auto k=r.get();
