@@ -66,8 +66,96 @@ void replay(Mode mode) {
     corrupt.put(records::checksum(data));
     reject([&]{CombustionAir::restore(corrupt.data);});
 }
-void pending() {
+void timed(int hz) {
+    using Gas=CombustionAir;
+    constexpr auto second=Gas::unitsPerSecond;
+    const auto period=second/hz;
+    for(bool exact:{false,true}) {
+        Gas a(6,4,world);
+        reject([&]{a.configureRate(11);});
+        a.configureRate(hz);
+        if(exact) a.groupOxygen(0);
+        a.light(source,.1,rate);
+        a.enable(0,false);
+        reject([&]{a.advanceTo(period+1,0);});
+        check(!a.ticks());
+        a.advanceTo(2220,0); // ignite at 37 ms, between appointments
+        check(a.timeUnits()==2220 && a.nextAppointment()==period);
+        reject([&]{a.configureRate(20);});
+        reject([&]{a.advanceTo(2220,0);});
+        auto reader=a;
+        a.enable(0,true);
+        auto b=Gas::restore(a.checkpoint());
+        check(b.nextAppointment()==period && b.rateHz()==unsigned(hz));
+        auto panels=room(1,false);
+        double fuel=0;
+        for(int i=1;i<=hz;++i) {
+            auto end=i*period;
+            auto w=a.advanceTo(end,0,panels);
+            fuel+=w.first.used.fuelKg;
+            check(!w.second && a.timeUnits()==end);
+            b.advanceTo(end,0,panels);
+        }
+        check(std::abs(fuel-.963*rate)<1e-12);
+        check(reader.timeUnits()==2220 && !reader.sources().front().burner.on);
+        verify(a,b);
+        auto saved=a.checkpoint(Gas::History::pressure);
+        b=Gas::restore(saved,panels);
+        reject([&]{a.advanceTo(second+period,2,panels);});
+        check(a.checkpoint(Gas::History::pressure)==saved);
+        for(int i=0;i<10;++i) {
+            for(auto *g:{&a,&b}) g->advanceTo(g->nextAppointment(),-.25,panels);
+            verify(a,b);
+        }
+        Gas idle(6,4,world);
+        idle.configureRate(hz);
+        for(int i=0;i<100*hz;++i) idle.advanceTo(idle.nextAppointment(),0);
+        check(idle.timeUnits()==100*second);
+    }
+    if(hz==20) {
+        Gas old(6,4,world),current=old;
+        for(auto *g:{&old,&current}) g->light(source,.1,rate);
+        for(int i=0;i<60;++i) {
+            old.advance(0);
+            current.advanceTo(current.nextAppointment(),0);
+        }
+        verify(old,current);
+        check(Gas::restore(old.checkpoint()).timeUnits()==180000);
+        return;
+    }
+    // The large diffusion coefficient requires two transactions on a
+    // branch. The resulting receipts must cover the entire interval.
+    Gas a(6,4,world);
+    a.configureRate(hz);
+    a.groupOxygen(0);
+    a.light(source,1,rate);
+    auto trial=a;
+    auto w=a.advanceTo(period,0,{},nullptr,{0,.6});
+    check(w.cause==Gas::Split::diffusion && w.second && a.ticks()==2);
+    check(std::abs(w.first.used.fuelKg+w.second->used.fuelKg-rate/hz)<1e-12);
+    for(auto end:{period/2,period}) trial.advanceTo(end,0,{},nullptr,{0,.6});
+    verify(a,trial);
+    auto saved=a.checkpoint();
+    reject([&]{a.advanceTo(2*period,0,{},nullptr,{0,2});});
+    check(a.checkpoint()==saved);
+    Gas hot(6,4,world);
+    hot.configureRate(hz);
+    hot.light(source,1,.01,FuelCharge({.joules=1900*150*2*hz/.006}));
+    auto one=hot;
+    one.advanceTo(period/2,0,{},nullptr,{0,.6});
+    auto cold=hot.checkpoint();
+    reject([&]{hot.advanceTo(period,0,{},nullptr,{0,.6});});
+    check(hot.checkpoint()==cold && !hot.timeUnits());
+}
+
+void pending(int hz) {
     CombustionAir a(6,4,world);
+    a.configureRate(hz);
+    auto tick=[&](CombustionAir &gas,double speed) {
+        auto w=gas.advanceTo(gas.nextAppointment(),speed);
+        check(!w.second && w.first.air.oldest*5<=unsigned(2*hz));
+        return w.first;
+    };
     a.light(source,5e-6,rate);
     double heat=0,soot=0,missing=0;
     auto add=[&](const CombustionAir::Work &w) {
@@ -76,7 +164,7 @@ void pending() {
         missing+=w.used.oxygenKg/FuelCharge::oxygenKgPerM3-w.exportedDeficit;
     };
     for(int i=0;i<100;++i) {
-        auto w=a.advance(0);
+        auto w=tick(a,0);
         add(w);
         if(!w.air.guardSkips || w.air.oldest<3) continue;
         auto saved=a.checkpoint();
@@ -87,15 +175,15 @@ void pending() {
         verify(a,withBasis);
         check(withBasis.checkpoint(CombustionAir::History::pressure)==full);
         auto t=b.ticks();
-        reject([&]{b.advance(2);});
+        reject([&]{tick(b,2);});
         check(saved==b.checkpoint());
         double maxC=0,maxJ=0,maxSmoke=0,maxO=0;
         for(int j=0;j<120;++j) {
             double speed=j<40?0:.5;
             if(j==80) for(auto *p:{&a,&b,&withBasis}) p->light(source,.01,rate);
-            add(b.advance(speed));
-            withBasis.advance(speed);
-            a.advance(speed);
+            add(tick(b,speed));
+            tick(withBasis,speed);
+            tick(a,speed);
             for(auto *branch:{&b,&withBasis}) {
                 auto inv=branch->air().inventory(),base=a.air().inventory();
                 maxJ=std::max(maxJ,std::abs(inv.joules-base.joules));
@@ -108,7 +196,7 @@ void pending() {
                   std::abs(missing-b.deficit())<1e-14 && b.ticks()==++t);
         }
         check(withBasis.ticks()==b.ticks());
-        std::cout<<"Deferred restart tick "<<a.ticks()-120<<", age "<<w.air.oldest<<", bytes "<<saved.size()
+        std::cout<<hz<<" Hz deferred restart tick "<<a.ticks()-120<<", age "<<w.air.oldest<<", bytes "<<saved.size()
                  <<"/"<<full.size()<<", peak differences "<<maxC<<" C, "<<maxJ<<" J, "<<maxSmoke<<" g, "<<maxO<<" O2\n";
         check(maxC<.01 && maxJ<1 && maxSmoke<1e-6 && maxO<.0001);
         return;
@@ -119,7 +207,7 @@ void pending() {
 int main() {
     try {
         for(auto mode:{Mode::reference,Mode::experimental}) replay(mode);
-        pending();
+        for(int hz:{20,12,10}) {pending(hz);timed(hz);}
         CombustionAir idle(6,4,world);
         idle.advance(0);
         check(idle.advance(0).idle && idle.ticks()==2);

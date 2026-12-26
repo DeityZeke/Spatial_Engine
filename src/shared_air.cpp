@@ -1894,7 +1894,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         auto send=[&](Vec dest,double fraction) {
             if(fraction<=0) return;
             spent+=fraction;
-            require(spent<=1);
+            if(!(spent<=1)) throw AdvectionLimit{};
             Contents moved{fraction*v.smoke,fraction*v.joules};
             ++work.transfers;
             if(!world.contains(dest)) {
@@ -2016,7 +2016,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
                             continue;
                         }
                         spent+=fraction;
-                        require(spent<=1);
+                        if(!(spent<=1)) throw AdvectionLimit{};
                         Contents moved{fraction*v.smoke,fraction*v.joules};
                         ++work.transfers;
                         if(coarse) add(work.toCoarse,moved);
@@ -2036,7 +2036,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
                             return;
                         }
                         spent+=fraction;
-                        require(spent<=1);
+                        if(!(spent<=1)) throw AdvectionLimit{};
                         ++work.transfers;
                         direct(slot,{fraction*v.smoke,fraction*v.joules});
                     };

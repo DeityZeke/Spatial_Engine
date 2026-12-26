@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Configurable atmospheric advancement
+
+R11h [checkpoint tests](combustion_checkpoint.cpp) exercise the 20, 12 and 10 Hz schedules. Ignite at 37 ms and check 0.963 s of fuel use by one second for fixed and grouped oxygen. Check a retained pre-ignition reader, mid-interval restore, pressure restart, strong wind rejection and retry, invalid rate and deadline rejection, a 100 s quiet clock and legacy 20 Hz equivalence. Compare deferred cooling restart with and without pressure bases, then apply wind and relight.
+
+At both slower rates, high diffusivity forces two steps. Compare the complete transaction with separate half intervals and force overheating on the second half to check atomic rollback. [Matched benchmark histories](../benchmarks/README.md#configurable-atmospheric-advancement) include panel heat, partial openings, ignition timing, reversing wind and an isolated pulse.
+
 ## Independent oxygen storage
 
 R11g [combustion tests](combustion_air.cpp) create eight known deficits with exhausted charges. Check the exact parent amount and half-open sampling, a split under a relocated burner, an incomplete front, a distant ignition and a sub-4 KiB oxygen buffer footprint for two isolated addresses in a 512 m cube. Contrast two known 0.4 ppm gradients with different absolute deficits. Verify the expected 0.2 ppm reconstruction error and 0.1 mL redistribution when accepted.

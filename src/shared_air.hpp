@@ -5,6 +5,9 @@
 #include <optional>
 
 namespace spatial {
+struct AdvectionLimit : std::invalid_argument {
+    AdvectionLimit():std::invalid_argument("Outgoing atmospheric fraction exceeds one") {}
+};
 // Per-step interior diffusion. Diffusivities in m²/s, gradient deadbands
 // in K and g/m³. Values within the deadband stay with their owners.
 struct AirMixing {

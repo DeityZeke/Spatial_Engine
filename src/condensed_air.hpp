@@ -104,9 +104,9 @@ class AirMaterials {
     std::vector<Slot> stock;
     Receipt receipt{};
     bool active() const;
-    template<class Sample,class Apply> void exchangeFilms(Sample,Apply,FilmWork * = nullptr);
+    template<class Sample,class Apply> void exchangeFilms(Sample,Apply,double seconds,FilmWork * = nullptr);
     void exchangeFixed(const std::function<double(Vec)> &readJ,
-                       const std::function<void(Vec,double)> &addJ,FilmWork *);
+                       const std::function<void(Vec,double)> &addJ,double seconds,FilmWork *);
     void exchange(const TransferMesh &,std::span<Gas>);
 };
 

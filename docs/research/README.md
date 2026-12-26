@@ -4,6 +4,10 @@ These are unverified hypotheses. The [principles](../Foundational_Principles.md)
 
 ## Atmospheric cadence and appointments
 
+### Evidence for R11i
+
+[R11h results](../../benchmarks/results/README.md#configurable-atmospheric-advancement) support trying 10 Hz for quiet transport while retaining faster checks for geometry edits, fresh ignition, oxygen limitation and thresholds. A pressure solve can still dominate an individual call. Separate validity of a pressure basis from elapsed transfer time. Begin with a paired 20 Hz reference and replay the off-grid ignition and reversal, then the shutter. Test stale inputs, conservation across unequal deadlines, retained readers and restart before widening the trial. Scheduled fluid propagation is inspiration for wake-up ordering only. Every transferred amount must remain accounted for.
+
 ### R11h configurable atmospheric advancement
 
 Compare 20 Hz (50 ms), 12 Hz (83⅓ ms) and 10 Hz (100 ms) as candidates. The question is how long the atmosphere can advance between evaluations while preserving the interactions that matter. Keep world time, host updates and rendering independent. Use explicit elapsed time and deterministic deadlines that also work for rates that do not divide 20 Hz. Replay identical physical durations with the same timed ignitions, openings, high winds, cooling and relighting.

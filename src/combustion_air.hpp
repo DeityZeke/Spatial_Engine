@@ -62,6 +62,21 @@ class CombustionAir {
     // Named profiles only. Materialize through the committed tick.
     // Resupply matching geometry, material owners and wind on the next step.
     uint64_t ticks() const {return elapsed;}
+    // Local scheduling units. Submit the earlier of the next appointment
+    // and a physical event, with the inputs valid BEFORE the event.
+    static constexpr uint64_t unitsPerSecond=60000;
+    void configureRate(unsigned hz);
+    unsigned rateHz() const {return frequency;}
+    uint64_t timeUnits() const {return accepted;}
+    uint64_t nextAppointment() const;
+    enum class Split { none, diffusion, advection, conduction };
+    struct Interval {
+        Work first;
+        std::unique_ptr<Work> second;
+        Split cause=Split::none;
+    };
+    Interval advanceTo(uint64_t end,double wind,std::shared_ptr<const AirPanels> panels={},
+                       AirMaterials *materials=nullptr,AirMixing mixing={});
     enum class History { physical, pressure };
     save::Bytes checkpoint(History=History::physical) const;
     static CombustionAir restore(records::View,std::shared_ptr<const AirPanels> panels={});
@@ -73,7 +88,7 @@ class CombustionAir {
     // energy equivalent when changing feed or exchanging charges.
     void setCharge(size_t index,FuelCharge,double remainingAirJ,double kgPerSecond);
     bool matches(int width,int height,Box bounds,Profile profile) const {
-        return field.width==width && field.height==height && field.world==bounds && preset==profile && !grid &&
+        return field.width==width && field.height==height && field.world==bounds && preset==profile && !grid && frequency==20 && accepted==elapsed*3000 &&
                field.policy.regionTiles==ThermalFlow::defaultRegionTiles;
     }
     struct Census {
@@ -139,7 +154,7 @@ class CombustionAir {
         double staged(unsigned) const;
         void settle(unsigned,double,unsigned);
         unsigned receiver(unsigned);
-        void transport(std::span<const SharedAir::Region>,Box,double,Work &);
+        void transport(std::span<const SharedAir::Region>,Box,double,double,Work &);
         void prepare(std::span<const Fire>,std::span<const SharedAir::Region>,
                      std::shared_ptr<const AirPanels>,Vec,Work &);
         void publish() noexcept;
@@ -155,7 +170,9 @@ class CombustionAir {
     bool quiet{};
     AirMixing quietLaw{};
     std::optional<Profile> preset;
-    uint64_t elapsed{};
+    uint64_t elapsed{},accepted{};
+    unsigned frequency=20;
+    Work evolve(uint64_t,double,std::shared_ptr<const AirPanels>,AirMaterials *,AirMixing);
     Deficits current,next;
     // Stable deficit slots and the order in which receivers first got
     // a contribution are independent. Empty order means insertion order.

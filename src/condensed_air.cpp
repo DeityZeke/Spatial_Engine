@@ -603,20 +603,20 @@ void AirMaterials::exchange(const TransferMesh &m,std::span<Gas> gas) {
         int i=m.find(p);
         valid(m.cells[i].level==0 && dt*g<=cp*actual(m.cells[i].volume,gas[i].air));
         return std::pair{i,read(gas[i],m.cells[i].volume).degrees};
-    },[&](Vec,int i,double q){gas[i].joules+=q;});
+    },[&](Vec,int i,double q){gas[i].joules+=q;},dt);
 }
 
 void AirMaterials::exchangeFixed(const std::function<double(Vec)> &readJ,
-                                 const std::function<void(Vec,double)> &addJ,FilmWork *work) {
+                                 const std::function<void(Vec,double)> &addJ,double seconds,FilmWork *work) {
     exchangeFilms([&](Vec p,double g) {
         constexpr double capacity=.125*cp;
-        valid(dt*g<=capacity);
+        if(!(seconds*g<=capacity)) throw ConductionLimit{};
         return std::pair{0,A::ambient+readJ(p)/capacity};
-    },[&](Vec p,int,double q){if(q) addJ(p,q);},work);
+    },[&](Vec p,int,double q){if(q) addJ(p,q);},seconds,work);
 }
 
 template<class Sample,class Apply>
-void AirMaterials::exchangeFilms(Sample sample,Apply apply,FilmWork *work) {
+void AirMaterials::exchangeFilms(Sample sample,Apply apply,double seconds,FilmWork *work) {
     if(!layout || layout->bodies.empty()) return;
     using Clock=std::chrono::steady_clock;
     auto start=work?Clock::now():Clock::time_point{};
@@ -650,7 +650,7 @@ void AirMaterials::exchangeFilms(Sample sample,Apply apply,FilmWork *work) {
         if(work) mark(work->prepareUs);
         auto next=std::make_shared<MaterialAssembly>(*owner);
         if(work) {mark(work->copyUs);++work->copies;}
-        auto q=next->exchange(body.field().domain,entry.stencil,films,dt);
+        auto q=next->exchange(body.field().domain,entry.stencil,films,seconds);
         for(size_t j=0;j<q.size();++j) {
             changes[entry.links[j].receiver].joules+=q[j];
             if(q[j]>0) receipt.toAir+=q[j];

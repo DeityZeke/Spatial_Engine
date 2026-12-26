@@ -1,5 +1,50 @@
 # Experimental results
 
+## Configurable atmospheric advancement
+
+2026-12-26 · R11h following 508c712. Windows Release, LLVM MinGW. [Serial repeats](2026-12-26-r11h-repeat.csv) · [Profile and fixed oxygen controls](2026-12-26-r11h-profile.csv) · [Pulse](2026-12-26-r11h-pulse.csv) · [Spike trace](2026-12-26-r11h-spikes.csv) · [Protocol](../README.md#configurable-atmospheric-advancement) · [Checks](../../tests/README.md#configurable-atmospheric-advancement).
+
+**10 Hz reduced the work per simulated second by 42–49% in the full burn comparisons.** Individual calls stayed about as expensive. The slower rates delayed some observations and changed oxygen-limited combustion. Keep 20 Hz as the interactive reference and 10 Hz as a candidate for less time-sensitive activity. No client defaults changed.
+
+### Cost per simulated second
+
+Each entry gives thread CPU / summed serial elapsed milliseconds per simulated second of burning. Pool all three rotated passes, including startup, over 60 s per pair trial and 200 s per chamber trial. Windows thread time is quantized, particularly for the pair. Use the serial elapsed measure for finer comparisons.
+
+| Exact grouped oxygen | 20 Hz | 12 Hz | 10 Hz |
+| --- | ---: | ---: | ---: |
+| Sustained pair, 384 m apart | 1.39 / 1.46 | 0.95 / 0.91 | 0.69 / 0.76 |
+| 6 m, mixing off | 4.43 / 4.46 | 2.73 / 2.72 | 2.29 / 2.29 |
+| 6 m, heat and soot | 5.37 / 5.37 | 3.39 / 3.37 | 2.84 / 2.81 |
+| 12 m, mixing off | 7.68 / 7.68 | 5.10 / 5.10 | 4.48 / 4.49 |
+| 12 m, heat and soot | 27.24 / 27.23 | 17.53 / 17.56 | 14.97 / 14.99 |
+
+The historical strip pair was within 4 ms/s at every rate. Its final 30 s median mean cost per advance was 62.3, 63.9 and 64.1 µs respectively. It retained just 1,280 gas records. Both 12 m chamber histories exceeded 4 ms/s even at 10 Hz. These are headless fixture results on one machine. No broad-world performance guarantee follows.
+
+In the final 20 s of the mixed 12 m chamber the median per-pass mean / p95 / p99 in µs were 1,438 / 1,560 / 1,764 at 20 Hz, 1,458 / 1,573 / 1,758 at 12 Hz and 1,470 / 1,561 / 1,771 at 10 Hz. Worst late calls across repeats remained 14.41, 14.22 and 14.20 ms. All three rates retained 13,824 gas addresses and about 7.37 MB of live requested memory with an 8.60 MB phase peak. The [20 Hz trace](2026-12-26-r11h-spikes.csv) isolated one late spike at 182.90 s. Of 13.98 ms, 12.44 ms went into a fresh pressure solve with 185 iterations and one new basis vector. It was the only solve in the final 400 steps. No new gas address appeared in that call. The cause of every earlier spike remains unverified.
+
+### Physical and timing consequences
+
+| Sample | 20 Hz | 12 Hz | 10 Hz |
+| --- | ---: | ---: | ---: |
+| 12 m mixed source after 200 s, °C | 80.67 | 81.29 | 81.62 |
+| Above shaft, °C | 29.68 | 29.64 | 29.63 |
+| Shaft flow, m³/s | 0.39428 | 0.39431 | 0.39432 |
+| Timber inventory, kJ | 498.46 | 498.70 | 498.82 |
+| Airborne soot, g | 0.34991 | 0.35023 | 0.35039 |
+| Capped fire after 240 s sealed, % | 59.67 | 61.30 | 62.01 |
+| After another 60 s through slit, % | 55.80 | 55.31 | 55.48 |
+| Reopen to ≥99.9% intensity, s | 19.15 | 19.083 | 19.00 |
+| Opposing intake and exhaust after reopening, m³/s each | 0.09514 | 0.09468 | 0.09479 |
+| Residual draft after five burn/cool cycles, m³/s | 0.07480 | 0.07477 | 0.07475 |
+
+All mixed open chamber runs consumed 250 g. The sealed/slit/reopen history consumed 360.97, 361.98 and 362.04 g. The sealed fire remained lit. The recovery crossing is observed once per advance and is sensitive to sampling as well as the evolved state. The second outdoor ignition at 10.037 s had a first updated publication after 13, 46⅓ and 63 ms. For the wind reversal at 35.021 s the delays were 29, 62⅓ and 79 ms. Each rate used four clipped intervals, with the old forcing through the event and the new forcing afterwards.
+
+The isolated mixed pulse travelled out and back to within 0.001 m of its original smoke centre. After 60 s, X spread was 2.294, 2.275 and 2.266 m. The same 6 J and 25 µg occupied 21,799, 19,379 and 16,529 addresses. The four-fire field had 9,504, 9,503 and 9,492 gas addresses at reversal and 10,152 at every rate after cooling. Larger intervals can change numerical spreading. They did not reduce final occupancy in either chamber.
+
+### Limits and cross-checks
+
+No stability split or isolated service overrun occurred in the ordinary histories, including 123,480 timed calls. A separate test forces diffusion splitting and second-half rollback. Advection and conduction retry costs remain unmeasured. The 99 timing rows matched their diagnostic counterparts at CSV precision for recorded source temperature, fuel, oxygen, gas and panel heat, airborne soot, gas count and draft. Fixed oxygen controls agreed at each matching rate on recorded source temperature, oxygen and fuel. Maximum absolute cumulative residuals stayed below 1.3 × 10⁻⁸ J, 1.2 × 10⁻¹³ g soot and 4.2 × 10⁻¹⁴ m³ deficit. These checks compare numerical histories and accounting. No rate is physically calibrated. Larger arrays, approximate oxygen policies and independent channel clocks remain open.
+
 ## Independent oxygen storage
 
 2026-12-26 · R11g following 39d299a. Windows Release, LLVM MinGW. [Physical comparisons and profiling](2026-12-26-r11g-profile.csv) · [Serial repeats](2026-12-26-r11g-repeat.csv) · [Protocol and columns](../README.md#independent-oxygen-storage) · [Tests](../../tests/README.md#independent-oxygen-storage).

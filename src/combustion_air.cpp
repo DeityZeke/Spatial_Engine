@@ -4,7 +4,7 @@
 
 namespace spatial {
 namespace {
-constexpr double dt=AirField::dt,cellVolume=.125,ambient=AirField::oxygen*cellVolume;
+constexpr double cellVolume=.125,ambient=AirField::oxygen*cellVolume;
 constexpr Vec axis[]={{.5,0,0},{0,.5,0},{0,0,.5}};
 void require(bool ok) {
     if(!ok) throw std::invalid_argument("Invalid combustion air step");
@@ -175,7 +175,7 @@ double CombustionAir::deficit() const {
 
 struct CombustionAir::Step final: SharedAir::Exchange {
     CombustionAir &owner;
-    double wind;
+    double wind,dt;
     Work work;
     AirMaterials walls;
     std::shared_ptr<const AirPanels> boundaries;
@@ -186,7 +186,7 @@ struct CombustionAir::Step final: SharedAir::Exchange {
     double us(Clock::time_point t) const {
         return owner.field.policy.timings?std::chrono::duration<double,std::micro>(Clock::now()-t).count():0;
     }
-    Step(CombustionAir &a,double speed):owner(a),wind(speed) {
+    Step(CombustionAir &a,double speed,double seconds):owner(a),wind(speed),dt(seconds) {
         sparsePlans=a.coverage!=Coverage::dense;
         sparseEager=a.coverage==Coverage::sparseEager;
         localized=a.execution!=Execution::scan;
@@ -235,7 +235,7 @@ struct CombustionAir::Step final: SharedAir::Exchange {
                 if(!velocity) return;
                 double fraction=std::abs(velocity)*dt/.5;
                 spent+=fraction;
-                require(spent<=1);
+                if(!(spent<=1)) throw AdvectionLimit{};
                 Vec dest=point+axis[d]*(velocity>0?1:-1);
                 double amount=cell.missing*fraction;
                 if(owner.field.world.contains(dest)) out.add(key(dest),amount);
@@ -412,7 +412,7 @@ struct CombustionAir::Step final: SharedAir::Exchange {
             double spent=0;
             auto apply=[&](int f,double fraction) {
                 spent+=fraction;
-                require(spent<=1);
+                if(!(spent<=1)) throw AdvectionLimit{};
                 double amount=cell.missing*fraction;
                 int slot=r.adjacent[i][f];
                 if(slot>=0) receive(unsigned(slot),amount);
@@ -524,7 +524,7 @@ struct CombustionAir::Step final: SharedAir::Exchange {
         using Clock=std::chrono::steady_clock;
         bool profile=owner.field.policy.timings;
         auto start=profile?Clock::now():Clock::time_point{};
-        if(owner.grid) owner.grid->transport(regions,owner.field.world,wind,work);
+        if(owner.grid) owner.grid->transport(regions,owner.field.world,wind,dt,work);
         else if(localized) route(regions,boxes);
         else scan(regions);
         // Charge each crossing once even when route retried a sparse write.
@@ -538,7 +538,7 @@ struct CombustionAir::Step final: SharedAir::Exchange {
         owner.deposits.clear();
         if(walls.layout) walls.exchangeFixed(readJ,[&](Vec p,double joules) {
             owner.deposits.push_back({p,{0,joules}});
-        },profile?&work.films:nullptr);
+        },dt,profile?&work.films:nullptr);
         filmDeposits=owner.deposits.size();
         // Plan from starting concentrations and finite stocks. Allocate the
         // post-transport oxygen once per cell, proportionally to actual demand.
@@ -598,6 +598,62 @@ struct CombustionAir::Step final: SharedAir::Exchange {
 
 CombustionAir::Work CombustionAir::advance(double wind,std::shared_ptr<const AirPanels> panels,
                                            AirMaterials *materials,AirMixing mixing) {
+    require(frequency==20 && accepted%3000==0);
+    return evolve(3000,wind,std::move(panels),materials,mixing);
+}
+
+void CombustionAir::configureRate(unsigned hz) {
+    require(!elapsed && preset==Profile::experimental && (hz==10 || hz==12 || hz==20));
+    frequency=hz;
+}
+uint64_t CombustionAir::nextAppointment() const {
+    auto interval=unitsPerSecond/frequency;
+    auto remaining=interval-accepted%interval;
+    require(remaining<=std::numeric_limits<uint64_t>::max()-accepted);
+    return accepted+remaining;
+}
+
+CombustionAir::Interval CombustionAir::advanceTo(uint64_t end,double wind,std::shared_ptr<const AirPanels> panels,
+                                                AirMaterials *materials,AirMixing mixing) {
+    require(preset==Profile::experimental && end>accepted && end<=nextAppointment());
+    uint64_t length=end-accepted;
+    Interval result;
+    if(!mixing.valid(double(length)/unitsPerSecond)) {
+        require(length>3000 && mixing.valid(double((length+1)/2)/unitsPerSecond));
+        result.cause=Split::diffusion;
+    } else try {
+        result.first=evolve(length,wind,panels,materials,mixing);
+        return result;
+    } catch(const AdvectionLimit &) {
+        if(length<=3000) throw;
+        result.cause=Split::advection;
+    } catch(const ConductionLimit &) {
+        if(length<=3000) throw;
+        result.cause=Split::conduction;
+    }
+    // Only split proposals need a branch. Publish neither half if the
+    // second one fails. Keep both receipts for full interval accounting.
+    auto branch=*this;
+    AirMaterials walls;
+    if(materials) walls=*materials;
+    auto half=[&](uint64_t n) {return branch.evolve(n,wind,panels,materials?&walls:nullptr,mixing);};
+    result.first=half(length/2);
+    auto receipt=walls.last();
+    result.second=std::make_unique<Work>(half(length-length/2));
+    static_assert(std::is_nothrow_move_assignable_v<CombustionAir>);
+    *this=std::move(branch);
+    if(materials) {
+        walls.receipt.toAir+=receipt.toAir;
+        walls.receipt.fromAir+=receipt.fromAir;
+        *materials=std::move(walls);
+    }
+    return result;
+}
+
+CombustionAir::Work CombustionAir::evolve(uint64_t length,double wind,std::shared_ptr<const AirPanels> panels,
+                                          AirMaterials *materials,AirMixing mixing) {
+    require(length>0 && length<=std::numeric_limits<uint64_t>::max()-accepted);
+    double dt=double(length)/unitsPerSecond;
     // A completed quiescent step certifies the last receipts, geometry,
     // movement and retained state. All external wake inputs are checked.
     require(elapsed<std::numeric_limits<uint64_t>::max());
@@ -608,9 +664,14 @@ CombustionAir::Work CombustionAir::advance(double wind,std::shared_ptr<const Air
         Work w;
         w.idle=true;
         ++elapsed;
+        accepted+=length;
         return w;
     }
-    Step step(*this,wind);
+    Step step(*this,wind,dt);
+    // A clipped interval cannot reuse or start a uniform-duration plan.
+    // The named profile keeps at most 400 ms of certified increments.
+    if(length!=unitsPerSecond/frequency) step.period=1;
+    else if(frequency!=20) step.period=std::min(step.period,unsigned(24000/length));
     // Transport windows predict advection alone. Settle pending slices
     // before a mixing step and allow plans again when mixing is disabled.
     if(mixing.enabled()) step.period=1;
@@ -628,6 +689,7 @@ CombustionAir::Work CombustionAir::advance(double wind,std::shared_ptr<const Air
     static_assert(std::is_nothrow_move_assignable_v<AirMaterials>);
     if(materials) *materials=std::move(step.walls);
     fires.swap(pending);
+    accepted+=length;
     // A still field with no pressure support and no actual mixing
     // transfer is a fixed point for this exact law, including its bands.
     quiet=still && !step.work.air.regions && !step.work.air.mixTiles;

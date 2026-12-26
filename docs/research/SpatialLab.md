@@ -43,6 +43,10 @@ This is a map by experiment family. For individual runs and negative results use
 - Sandbox.6D and `examples/Spatial.Fire.Sample/Program.cs` separate power and smoke emission. The public-client trial reported 3,998 smoke records and 71 heat records with independent 40 kJ and 3 U inputs. Inspect `examples/Spatial.Draft.Sample/RiseProbe.cs` for the diagnostic. Its smoke units and source rules do not establish a fuel or oxygen calibration for our engine.
 - ED.1B.3C.1–2 and `experiments/Environmental.Dynamics/Inventory.cs` cover inventory depletion, restored state and interval consistency. When consumption approaches the available quantity, compare one complete interval, smaller steps and restart. Check that fuel, oxygen, heat and emitted mass all use the same accepted burn amount.
 
+## Interval boundaries for R11h
+
+The sibling's read-only `docs/ED.1B.3C.2.md` records wrong-duration rejections, retained inventories and restored branches. Its `experiments/Environmental.Dynamics/Inventory.cs` intersects each source schedule with the requested time span. [R11h](../../src/README.md#configurable-atmospheric-advancement) instead ends the coupled interval at the actual intervention, so pressure, geometry and combustion all see the correct inputs. The [local tests](../../tests/README.md#configurable-atmospheric-advancement) cover rejection and retry including a failed second half. No code or timing is imported.
+
 ## Inventory accounting for R11g
 
 Revisited the read-only sibling's `experiments/Environmental.Dynamics/Inventory.cs`, particularly `Advance`. Its trial inventory, timed event demand and separate additions, removals and outflow motivate checking a complete balance across each intervention. [Grouped oxygen](../../src/README.md#independent-oxygen-storage) uses the existing local combustion order, including finite post-transport supply. It compares each accepted fuel receipt with retained and exported deficit and tests rejected proposals. No sibling implementation or timing was imported.

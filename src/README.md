@@ -48,6 +48,27 @@ The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies f
 - Keep the regular pressure guard around coarse disturbances. Never merge a fresh ring of otherwise absent air. With 2 m cells present, advance every resident leaf. The one-metre sleeping distance no longer bounds physical reach. Heat, density and oxygen still advance together every 50 ms. Republish thermal pages only on a change to heat, its weight or representation. The solver still inspects resident state.
 - For a fully awake multiscale solve, cache ordered per-cell pressure contributions. Six equal coefficients use a fixed row. Other rows use an extra list. A panel edit invalidates the cache. Regridding may retain unaffected rows. Eight Jacobi sweeps alternate density buffers. `step(true)` retains the face loop as a control on the same discretization. The [measurements](../benchmarks/results/README.md#multiscale-air) include retained cache capacity. Peak scratch counts principal solve vectors, excluding temporary cache construction, topology staging and allocator overhead.
 
+### Configurable atmospheric advancement
+
+[CombustionAir](combustion_air.hpp) accepts a local schedule on the named Experimental profile before its first step. Configure 20 (default), 12 or 10 Hz. For example, to ignite a burner after 37 ms at 12 Hz, start with an empty atmosphere.
+
+```cpp
+CombustionAir gas(6, 4, {{}, {6, 4, 6}});
+gas.groupOxygen(0);
+gas.configureRate(12);
+gas.advanceTo(2220, 0);
+gas.light({3.25, .25, 3.25}, .5, 4.5 / 3600);
+auto result = gas.advanceTo(gas.nextAppointment(), 0);
+```
+
+The local clock uses 60,000 integer units per second. Regular endpoints are multiples of 3,000, 5,000 or 6,000. `timeUnits()` returns published physical time. `ticks()` counts accepted solver steps including clipped steps and both halves of a split. The host owns its world clock and ordered interventions. Advance to each due appointment or earlier physical change with the inputs in force during that interval. Then apply the change. A host frame can contain zero or several calls. Avoid clipping for passive reads, rendering or host updates. A clipped interval leaves the next absolute appointment in place. Reject non-forward endpoints and requests spanning an appointment. Legacy `advance` still runs one aligned 50 ms step.
+
+The [implementation](combustion_air.cpp) converts the accepted interval to seconds once. Fuel use, the post-transport 95% oxygen availability limit, fixed and grouped advection, exports, diffusion, film heat and internal conduction all use it. Pressure gives velocities from current forcing. The transport step integrates those velocities. The pressure validity horizon is at most 400 ms, rounded down to 8, 4 and 4 steps respectively. At 12 Hz that is 333⅓ ms. Clipped steps and indexed mixing settle pending history and run eagerly. Equivalent projection, direct solver with fallback, retained bindings, local shelter, quiet certification and eligible deferred steps remain in the named profile. Grouped oxygen keeps its [existing restrictions](#independent-oxygen-storage).
+
+An interval longer than 50 ms can split once for diffusion (`D × dt > 0.04 m²`), outgoing fractions above one or excessive conduction weights. The two near-equal integer durations run on a private branch. Failure of either rejects the interval. For a split, account for both `result.first` and `*result.second` including exports, fuel and generated heat. The material receipt spans the interval. Burner last values describe the final step. The caller must supply a shorter interval after a remaining stability rejection.
+
+Timed saves use tag `0x03414353` for changed rates or elapsed time differing from 50 ms per accepted step. Persist the rate, accepted clock, solver count and oxygen layout. Derive the next appointment from time. Older tags imply 20 Hz. As before, materialize pending quantities through publication, optionally retain pressure bases and rebuild future windows after restore. Reapply matching geometry, material owners and external inputs. Resuming can differ slightly from uninterrupted deferred renewal. [Checks](../tests/README.md#configurable-atmospheric-advancement) · [Measurements](../benchmarks/results/README.md#configurable-atmospheric-advancement).
+
 ### Independent oxygen storage
 
 R11g [implementation](oxygen_grid.cpp) · [benchmark](../benchmarks/README.md#independent-oxygen-storage) · [tests](../tests/README.md#independent-oxygen-storage). Use the named Experimental profile and opt in once before the first step. Existing callers keep the fixed deficit layout.

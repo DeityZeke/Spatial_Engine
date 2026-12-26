@@ -12,13 +12,19 @@ using records::valid;
 save::Bytes CombustionAir::checkpoint(History history) const {
     valid(preset.has_value() && fires.size()<=maxRecords && field.records()<=maxRecords && current.cells.size()<=maxRecords);
     records::Writer w;
-    w.put(grid?0x02414353:magic);
+    bool timed=frequency!=20 || accepted!=elapsed*3000;
+    w.put(timed?0x03414353:grid?0x02414353:magic);
     w.put(*preset==Profile::experimental);
     w.put(field.width);
     w.put(field.height);
     w.box(field.world);
     w.put(unsigned(field.policy.regionTiles));
     w.wide(elapsed);
+    if(timed) {
+        w.put(frequency);
+        w.wide(accepted);
+        w.put(bool(grid));
+    }
     w.put(unsigned(fires.size()));
     for(auto &f:fires) {
         auto &p=f.charge.properties();
@@ -85,13 +91,26 @@ CombustionAir CombustionAir::restore(records::View bytes,std::shared_ptr<const A
     records::Reader r{bytes.first(bytes.size()-4)},tail{bytes.last(4)};
     valid(tail.get()==records::checksum(r.rest));
     unsigned version=r.get();
-    valid(version==magic || version==0x02414353);
+    bool timed=version==0x03414353;
+    valid(version==magic || version==0x02414353 || timed);
     auto profile=r.get(),w=r.get(),h=r.get();
     valid(profile<2 && w<=512 && h<=512);
     auto bounds=r.box();
     CombustionAir result(w,h,bounds,profile?Profile::experimental:Profile::reference,false,r.get());
-    if(version!=magic) result.groupOxygen(0);
-    result.elapsed=r.wide();
+    auto ticks=r.wide();
+    if(timed) {
+        result.configureRate(r.get());
+        result.accepted=r.wide();
+        auto grouped=r.get();
+        valid(grouped<=1 && ticks<=result.accepted &&
+              ticks>=result.accepted/(unitsPerSecond/result.frequency)+(result.accepted%(unitsPerSecond/result.frequency)!=0));
+        if(grouped) result.groupOxygen(0);
+    } else {
+        valid(ticks<=UINT64_MAX/3000);
+        result.accepted=ticks*3000;
+        if(version!=magic) result.groupOxygen(0);
+    }
+    result.elapsed=ticks;
     auto count=r.get();
     valid(count<=maxRecords);
     for(unsigned i=0;i<count;++i) {

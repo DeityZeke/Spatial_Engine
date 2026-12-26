@@ -294,7 +294,7 @@ std::vector<double> ThermalBody::step(Heating h,ThermalWork *work,const ThermalS
     bool physical = false;
     for (size_t i = 0; i < next.size(); i++) {
         auto &r = next[i];
-        require(h.seconds * (h.exchange + flux[i].conductance / r.value.capacity) <= 1);
+        if(!(h.seconds * (h.exchange + flux[i].conductance / r.value.capacity) <= 1)) throw ConductionLimit{};
         bool active = std::abs(flux[i].energy) > r.value.capacity * 1e-7;
         if (flux[i].energy != 0 || active != r.active)
             include(changed, r.support);

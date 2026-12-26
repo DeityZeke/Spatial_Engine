@@ -3,6 +3,9 @@
 #include "surfaces.hpp"
 
 namespace spatial {
+struct ConductionLimit : std::invalid_argument {
+    ConductionLimit():std::invalid_argument("Thermal transfer exceeds available capacity") {}
+};
 // Exact coincident planes, positive area overlap. Inputs must be disjoint.
 double faceConductance(Box, Box, double conductivityA, double conductivityB,
                        double resistanceM2KPerW = 0);

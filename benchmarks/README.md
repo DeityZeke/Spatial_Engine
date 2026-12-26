@@ -2,6 +2,30 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Configurable atmospheric advancement
+
+R11h [driver](air_lab_cadence.cpp) · [results](results/README.md#configurable-atmospheric-advancement) · [clock contract](../src/README.md#configurable-atmospheric-advancement). Windows Release with `SPATIAL_CLEARING=ON`. Run serially.
+
+```powershell
+cmake --build build --target air_lab_cadence_profile air_lab_cadence
+build/air_lab_cadence_profile.exe | Set-Content -Encoding ascii build/r11h-profile.csv
+build/air_lab_cadence.exe | Set-Content -Encoding ascii build/r11h-repeat.csv
+build/air_lab_cadence_profile.exe --spikes | Set-Content -Encoding ascii build/r11h-spikes.csv
+build/air_lab_cadence.exe --pulse | Set-Content -Encoding ascii build/r11h-pulse.csv
+```
+
+At each of 20, 12 and 10 Hz run the named Experimental configuration with exact grouped oxygen and the extended movement budget. Match by fixture, size, mixing and physical end time. The profiling binary adds fixed oxygen controls at each rate, stage timers and an ordinary C++ allocation meter. The timing binary runs three passes with rotated frequency order and no internal timers or allocation meter.
+
+- Sustained pair. Use the historical 512 × 4 × 4 m strip with 0.6 kg charges at (64.25, 0.75, 2.25) and (448.25, 0.75, 2.25) m. Burn both at 4.5 kg/h for two 30 s windows, then cool for 120 s. No panels or explicit mixing.
+- Open timber chambers. Run [R11g](#independent-oxygen-storage) at 6 and 12 m with mixing off and with indexed heat and soot. Split the 200 s burn at 180 s. Profiling also repeats the mixed 6 m shutter and five heating and cooling cycles.
+- Open field, profiling only. Light 1 kg/h at 0 s and 4.5 kg/h at 10.037 s, then two 2.5 kg/h fires at 20 s. Apply +0.75 m/s from 20 s. Move the stronger fire and reverse wind at 35.021 s. Turn off all fires and wind at 50 s. Finish at 80 s. No clipping for display or sampling.
+- Pulse. Seed 6 J and 25 µg soot in one half-metre cell at (256.25, 256.25, 256.25) m in a 512 m cube. Hold still, apply 0.25 m/s then reverse, 20 s each. Vary explicit heat and soot mixing independently. Sample every 10 s and verify closure without pressure activation.
+- Spikes. Repeat the 12 m mixed case at 20 Hz. Keep advances taking at least 8 ms during warm-up and every advance in the final 20 s. Compare solves, iterations, basis changes, support size and new gas keys.
+
+`cpu_ms_s` uses phase thread time on Windows, including loop bookkeeping. Its resolution is coarse for short phases. `wall_ms_s` sums complete serial advance calls including appointment selection, retries and publication, excluding observations, file output and setup. Report nearest-rank median, p95 and p99, maximum and its physical endpoint. An overrun exceeds the represented duration of the call. This is an isolated service budget check. The benchmark has no renderer deadline. Clipped calls end or begin off-grid. Split time includes retry overhead. First and full times are phase-relative first publication and first burner-zero intensity ≥99.9%, with −1 if absent.
+
+Counts of new keys, solves, held windows, deferred tiles and split causes cover the interval. Populations, temperatures, plume moments, inventories, cumulative receipts and ledger residuals are sampled at phase end. Probe 0.25 m above the shaft or 2 m above burner zero outdoors. Sum the lower opening's two directions separately. Internal timers are mean µs per call. Transfer includes mixing, oxygen and films. Live and peak requested bytes include the fixture and staged work above the pre-fixture baseline, excluding the timing vector. The ordinary timing build leaves allocation meter and internal timing columns zero. Oxygen capacities remain available in both builds.
+
 ## Independent oxygen storage
 
 R11g [driver](air_lab_oxygen.cpp) · [layout](../src/README.md#independent-oxygen-storage) · [results](results/README.md#independent-oxygen-storage). Windows Release with `SPATIAL_CLEARING=ON`. Keep the two runs serial.

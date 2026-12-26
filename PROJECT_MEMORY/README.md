@@ -2,6 +2,14 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-26 · R11h configurable atmospheric advancement
+
+- Following 508c712. [Results and raw data](../benchmarks/results/README.md#configurable-atmospheric-advancement) · [Reproduction](../benchmarks/README.md#configurable-atmospheric-advancement) · [API](../src/README.md#configurable-atmospheric-advancement) · [Tests](../tests/README.md#configurable-atmospheric-advancement).
+- Opt in on the named Experimental atmosphere before advancing. Use `groupOxygen(0)`, `configureRate(12)` or 10, and `advanceTo` through the earlier of the next appointment and a physical intervention. Local units are 1/60,000 s. Set new inputs after the old interval. Account for both receipts on stability splits. Preserve 20 Hz and fixed oxygen in both clients. Timed checkpoints carry accepted time, rate and grouping, materialize pending amounts and rebuild future windows. The 400 ms cap allows 8, 4 and 4 steps at 20, 12 and 10 Hz.
+- Three serial repeats. Summed advance time per simulated second over the full burn at 20 / 12 / 10 Hz was 1.46 / 0.91 / 0.76 ms for the historical strip pair, 27.23 / 17.56 / 14.99 ms in the mixed 12 m chamber. One 13.98 ms late spike at 182.9 s included a 12.44 ms fresh pressure solve. No ordinary case split. Tests forced diffusion subdivision and failed second-half rollback. The sealed fire rose from 59.7% at 20 Hz to 62.0% at 10 Hz. Keep the interactive reference unchanged.
+- All 37 Vulkan, 37 CPU and 29 engine-only tests passed. Opened and inspected both Vulkan Air Labs at 1920×1080, Experimental preset 8, 0.125 m² shutter low, accelerated burn, isolated F5/F9 and flip high. Airflow moved between the expected openings. No UI or Series/Control cadence changes.
+- [R11i direction](../docs/research/README.md#evidence-for-r11i) explores deterministic, separate pressure and transport appointments, wake events and committed receipts. Check unequal deadlines and response latency with off-grid events before adding more channels. [Deferred addressing](../docs/research/Hexadecimal_Spatial_Addressing.md#direction-and-inherited-prefixes) now includes octant flags, origin cell ownership and inherited address widths. No coordinate migration.
+
 ## 2026-12-26 · R11g independent oxygen storage
 
 - Following 39d299a. [Results and CSVs](../benchmarks/results/README.md#independent-oxygen-storage) · [Protocol](../benchmarks/README.md#independent-oxygen-storage) · [Implementation](../src/README.md#independent-oxygen-storage) · [Sibling review](../docs/research/SpatialLab.md#inventory-accounting-for-r11g).

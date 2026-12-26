@@ -91,7 +91,7 @@ unsigned CombustionAir::OxygenGrid::receiver(unsigned k) {
 }
 
 void CombustionAir::OxygenGrid::transport(std::span<const SharedAir::Region> regions,Box world,
-                                         double wind,Work &work) {
+                                         double wind,double seconds,Work &work) {
     // A movement box consists of whole metre parents. Reuse all six
     // neighbour ordinals across changes to the child mask or resolution.
     if(!std::equal(bounds.begin(),bounds.end(),regions.begin(),regions.end(),
@@ -159,7 +159,7 @@ void CombustionAir::OxygenGrid::transport(std::span<const SharedAir::Region> reg
             double spent=0;
             auto send=[&](unsigned f,double speed) {
                 if(speed<=0) return;
-                double fraction=speed*AirField::dt/.5;
+                double fraction=speed*seconds/.5;
                 spent+=fraction;
                 double q=v*fraction;
                 if(!q) return;
@@ -180,7 +180,7 @@ void CombustionAir::OxygenGrid::transport(std::span<const SharedAir::Region> reg
                     send(2*d+1,face.high[d]);
                 }
             }
-            check(spent<=1);
+            if(!(spent<=1)) throw AdvectionLimit{};
             sums[j][i]+=v*(1-spent);
         }
     }
