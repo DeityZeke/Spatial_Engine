@@ -241,6 +241,7 @@ struct ThermalFlow::State {
         // Dropping just the oldest vector leaves newer residuals
         // without the main direction they were fitted against.
         if(!restart.empty()) {
+            w.resetBasis=true;
             patterns.clear();
             v.swap(restart);
             std::fill(combined.begin(),combined.end(),0.);
@@ -250,6 +251,7 @@ struct ThermalFlow::State {
         Values scratch;
         auto response=graph->project(0,v,w,scratch);
         add(combined,remainder,response);
+        w.addedPattern=true;
         patterns.push_back(std::make_shared<Pattern>(Pattern{std::move(v),std::move(response)}));
         return combined;
     }

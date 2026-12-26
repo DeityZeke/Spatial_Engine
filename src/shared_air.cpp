@@ -930,6 +930,30 @@ namespace {
 constexpr double maxDriftK=.01;
 }
 
+// Reserve retained phases in relative time. Index zero means the very
+// next tick. Assign largest new supports first, with spatial tie breaks.
+// Disjoint boxes have distinct lower corners. No timing or reader input.
+void SharedAir::distribute(std::span<Region> staged,unsigned period) {
+    std::array<size_t,32> load{};
+    std::vector<Region*> pending;
+    for(auto &r:staged) if(r.window) {
+        if(r.duration) load[r.duration-r.elapsed]+=r.faces().size();
+        else pending.push_back(&r);
+    }
+    std::sort(pending.begin(),pending.end(),[](auto a,auto b){
+        auto x=a->faces().size(),y=b->faces().size();
+        if(x!=y) return x>y;
+        for(int d=0;d<3;++d) if(a->box.lo[d]!=b->box.lo[d]) return a->box.lo[d]<b->box.lo[d];
+        return false;
+    });
+    for(auto r:pending) {
+        unsigned best=0;
+        for(unsigned i=1;i<period;++i) if(load[i]<=load[best]) best=i;
+        r->duration=best+1;
+        load[best]+=r->faces().size();
+    }
+}
+
 // First-order transport over a bounded interval. Evaluate all faces at
 // the starting state and publish equal slices. Require a dense, isolated
 // support so no address or outside dependency is deferred by this plan.
@@ -1050,10 +1074,11 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         bool eligible=routes && exchange->period>1 && thermal && !speed && !wind &&
             !panels && !geometry && !exchange->driven(b) &&
             std::all_of(degrees.begin(),degrees.end(),[](double t){return std::abs(t)<=1;});
-        bool hold=eligible && previous!=regions.end() && previous->window &&
-            previous->elapsed<exchange->period &&
+        bool valid=eligible && previous!=regions.end() && previous->window &&
             std::equal(degrees.begin(),degrees.end(),previous->window->degrees.begin(),
                        [](double a,double b){return std::abs(a-b)<=maxDriftK;});
+        bool hold=valid && previous->elapsed<previous->duration;
+        if(valid && !hold) ++work.expired;
         ThermalFlow::Work w;
         if(!hold && (policy.fresh || previous==regions.end() || thermal || previous->thermal ||
            speed!=wind || panels!=geometry)) flow.project(degrees,speed,panels,w);
@@ -1061,6 +1086,8 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         work.operators+=w.builds;
         work.solves+=w.solves;
         work.hits+=w.reusedPattern;
+        work.basisAdds+=w.addedPattern;
+        work.basisResets+=w.resetBasis;
         work.rows+=w.rows;
         work.imbalance=std::max(work.imbalance,w.maxImbalance);
         staged.push_back({b,std::move(flow),thermal,age});
@@ -1069,14 +1096,24 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             if(hold) {
                 r.window=previous->window;
                 r.elapsed=previous->elapsed+1;
+                r.duration=previous->duration;
                 ++work.holds;
             } else {
                 auto window=std::make_shared<Window>();
                 window->degrees=std::move(degrees);
-                if(exchange->integrated && !plan(*window,r,routes->inputs[staged.size()-1],*exchange,seconds))
-                    ++work.refusals;
+                if(exchange->integrated) {
+                    Timer prepare(policy.timings);
+                    if(!plan(*window,r,routes->inputs[staged.size()-1],*exchange,seconds)) ++work.refusals;
+                    if(prepare.on) work.planUs+=std::chrono::duration<double,std::micro>(
+                        Timer::Clock::now()-prepare.start).count();
+                }
+                work.renewTiles+=n;
+                work.largestRenewal=std::max(work.largestRenewal,size_t(n));
                 r.window=std::move(window);
                 r.elapsed=1;
+                // An ordinary expiry retains its phase. Only a new
+                // appointment can receive a shorter first duration.
+                if(valid || !exchange->distributed) r.duration=exchange->period;
                 ++work.renewals;
             }
             work.oldest=std::max<size_t>(work.oldest,r.elapsed);
@@ -1088,6 +1125,14 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
                 add(work.exported,r.window->exported.gas);
             }
         }
+    }
+    // Every old window either survived on the same support, expired
+    // normally, or lost validity (including a retired/split support).
+    if(exchange) {
+        for(auto &r:regions) work.invalidated+=bool(r.window);
+        work.invalidated-=work.holds+work.expired;
+        if(exchange->distributed && work.renewals>work.expired)
+            distribute(staged,exchange->period);
     }
     work.regions=staged.size();
     timer.mark(work,Work::projection);

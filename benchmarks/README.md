@@ -2,6 +2,21 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Distributed regional renewal
+
+[Source](coupled_history.cpp) · [R10r measurements](results/README.md#distributed-regional-renewal). Build Release `coupled_history_bench`. Use method names `indexed`, `movement`, `interval`, `spread-movement`, `spread-interval`. The last two change the first eligible duration with deterministic tile weighting. Use eight ticks except in the paired disturbance sweep.
+
+- First profile `renew together 20 interval` before changing the scheduler. Then repeat `renew together 2 METHOD`, `renew together 20 METHOD` and `renew offset 20 METHOD` in separate serial processes. Each starts 2 or 20 fires for a minute. Keep the first two lit. Extinguish the others together or successively one tick apart. After three minutes from the first shutdown measure 1,200 advances. The offset case changes emitted quantities and has its own indexed comparison. Audit per step throughout. Rows are buffered outside timing and allocation totals.
+- Repeat [move and fade](#regional-atmospheric-cadence) for each method. Append a new output path for per-tick CSV, e.g. `move open fine 6 spread-interval build/trip.csv`. Standard output retains the minute measurements. The trace file is overwritten. Time advancement separately from probes, ledger checks and writing. In the trace, sites denotes the 20 route stops or two stationary burners. The movement trial has two fires per stop.
+- Run `pair` for the [cadence protocol](#regional-atmospheric-cadence) with both burners active, 384 m apart in a 512 × 4 × 512 m world. Use matching timber chambers during the sealed, vented and final residual phases. Scan the two translated 6 × 4 × 6 m probe boxes. Peak errors cover both. Event times track the second chamber. Each of four candidates uses periods 2, 8, 32 against one indexed world. Keep the original single-chamber `cadence` for its different boundaries.
+
+### Renewal trace fields
+
+`us` covers the call. `projection_us` includes eligibility checks, route preparation, pressure work and `plan_us` for attempted transport plan construction. `gas_us` and `oxygen_us` include normal transport and application of prepared increments. Use `plans` and `plan_tiles` for application counts. Per-donor clocks would perturb the loops. `publish_us` measures the gas publication phase and `support_us` the support selection phase. `allocations` counts ordinary C++ allocations during the call. `live_bytes` is the current allocation delta from the benchmark base.
+
+- `expired` counts normal scheduled renewals. `new_windows` includes first entry and fresh calculation after failed validity. `invalidated` counts old windows lost to a changed support or failed guard. It can coincide with a new window. Optional maintenance is absent. `holds` counts reused projections. `age` includes the starting tick.
+- `renew_tiles` and `largest` measure total and largest movement support renewed this step. `refusals` counts transport fallbacks. `basis_adds` and `basis_resets` count new thermal responses and restarts of a full basis. `solves` counts numerical pressure solves, `operators` new operators, `bindings` gas plus oxygen routing builds and `retries` oxygen restaging.
+
 ## Regional atmospheric cadence
 
 Build Release [coupled_history_bench](coupled_history.cpp). [R10q measurements](results/README.md#regional-atmospheric-cadence) compare indexed execution with `movement` and `interval` under [these guards](../src/README.md#regional-atmospheric-cadence). All advance at 20 Hz.

@@ -38,6 +38,8 @@ class SharedAir {
         size_t splits{},merges{},held{};
         size_t preparedDonors{},preparedBytes{},weights{};
         size_t renewals{},holds{},planned{},planTiles{},planBytes{},refusals{},oldest{};
+        size_t expired{},invalidated{},renewTiles{},largestRenewal{},basisAdds{},basisResets{};
+        double planUs{};
         double bindingUs{},gasUs{};
         double imbalance{};
         Contents exported{},toFine{},toCoarse{};
@@ -81,7 +83,7 @@ class SharedAir {
     struct Region {
         Box box;ThermalFlow flow;bool thermal;unsigned age;
         std::shared_ptr<const Window> window{};
-        unsigned elapsed{};
+        unsigned elapsed{},duration{};
         bool planned() const {return window && !window->increments.empty();}
         auto faces() const {return flow.movement();}
     };
@@ -119,7 +121,7 @@ class SharedAir {
     struct Exchange {
         bool localized{},selective{},indexed{},share{};
         unsigned period=1;
-        bool integrated{};
+        bool integrated{},distributed{};
         virtual bool driven(Box) const=0;
         virtual double deficitAt(Vec) const=0;
         const Transfers *stream{}; // borrowed through stage() only
@@ -127,6 +129,7 @@ class SharedAir {
         virtual std::span<const Deposit> stage(std::span<const Region>,std::span<const Box>,
                                                const std::function<double(Vec)> &readJ)=0;
     };
+    static void distribute(std::span<Region>,unsigned);
     bool plan(Window &,const Region &,std::span<const Routing::Input>,const Exchange &,double) const;
     static const FlowParcelGrid::Faces &tile(const Region &,Vec);
     Work advanceWith(double,double,std::shared_ptr<const AirPanels>,std::span<const Deposit>,Exchange *);

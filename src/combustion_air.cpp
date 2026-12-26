@@ -113,8 +113,9 @@ struct CombustionAir::Step final: SharedAir::Exchange {
     Step(CombustionAir &a,double speed):owner(a),wind(speed) {
         localized=a.execution!=Execution::scan;
         share=a.execution==Execution::shared;
-        integrated=a.execution==Execution::interval;
-        bool timed=integrated || a.execution==Execution::movement;
+        distributed=a.execution==Execution::distributedMovement || a.execution==Execution::distributedInterval;
+        integrated=a.execution==Execution::interval || a.execution==Execution::distributedInterval;
+        bool timed=integrated || distributed || a.execution==Execution::movement;
         if(timed && a.field.policy.movement==SharedAir::Resolution::fine) period=a.cadence;
         indexed=timed || share || a.execution==Execution::indexed;
         selective=indexed || a.execution==Execution::selective || a.execution==Execution::soa;

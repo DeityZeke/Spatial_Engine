@@ -162,6 +162,12 @@ A phenomenon can have different physical, source, potential influence, actual af
 
 Required preparation preserves incoming information before commit. Predictive preparation is optional, cancellable and budgeted. If memory is exhausted, preserve accounted pending state or defer/reject according to the applicable contract. Follow master §22.4: immediate integrity and hard invariants precede authorized quality targets, performance and optional work. Optional diagnostic costs must not silently alter authoritative advancement.
 
+### Regional appointments and publication experiments
+
+[R10r](../src/README.md#distributed-regional-renewal) explores eligible refresh times within an atmospheric calculation. Existing per-step guards and coordinated publication still apply. An early refresh can change a numerical trajectory, so the policy belongs to reproducible advancement state. Required work on loss of validity always takes precedence. Optional preparation must not alter the committed physical result.
+
+The [scheduling research plan](research/README.md#scheduling-and-publication-research) records separate clocks, estimated-cost batches on one thread, dependency-safe worker preparation, versioned reader and writer buffers, independently timed channels and analytical advancement. Any future appointment must identify the owner, support, dependency revisions, legal time window and write set. Distinguish a permitted change in physical cadence from preparation that still publishes together. Define the exact time and inputs for settling a partially advanced interval. Keep retained revisions alive through publication, reuse and rollback. These experiments introduce no universal tick, ring size or threading requirement.
+
 ## 8. Reproducibility and random streams
 
 | Guarantee | Meaning |

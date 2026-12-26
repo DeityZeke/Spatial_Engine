@@ -1,5 +1,50 @@
 # Experimental results
 
+## Distributed regional renewal
+
+2026-12-25 · R10r following ce06ffb. [Interactive tick comparison](2026-12-25-r10r-renewal.html) · [Serial tick records](2026-12-25-r10r-renewals.csv) · [Timing summary](2026-12-25-r10r-summary.csv) · [Minute histories](2026-12-25-r10r-history.csv) · [Slowest history ticks](2026-12-25-r10r-tails.csv) · [Paired disturbances](2026-12-25-r10r-pair.csv) · [Protocol](../README.md#distributed-regional-renewal) · [Implementation](../../src/README.md#distributed-regional-renewal) · [Tests](../../tests/README.md#distributed-regional-renewal).
+
+**Decision.** Keep indexed as the headless default. Distributing eight-tick interval renewals mitigates spikes after simultaneous shutdowns. It costs a little average time in this trial, offers little on naturally spread shutdowns and leaves intermittent routing costs. The schedules remain experimental. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. One run per configuration. Timings are single-thread elapsed time subject to host interruptions.
+
+### Diagnosis before the scheduling change
+
+In the pilot, all twelve slowest ticks renewed all 18 residuals (21,600 movement tiles). No operator builds, routing builds or oxygen retries occurred in that minute. To isolate normal expiry, also exclude ticks with new pressure solves, basis changes, invalidations or new windows. The remaining 147 renewal ticks averaged **2.543 ms** against **0.779 ms** on 1,042 held ticks. Projection including preparation took 1.834 versus 0.104 ms. Preparing transport increments alone took 1.183 ms on renewals. Gas, oxygen, support and publication costs changed little. Allocations also clustered on renewals. This establishes a recurring cost even when pressure responses remain reusable. The most expensive individual renewals also needed fresh pressure work.
+
+### Serial residual trials
+
+Two burners remain lit. Eighteen others extinguish together or one tick apart. Each row covers 1,200 timed ticks after the cooling lead-in. Times in ms. The last column is the peak scheduled expiry count. All reuse modes averaged 2.25 expiries per tick.
+
+| Shutdown | Execution | Mean | Median | p95 | p99 | Maximum | Peak |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Together | Indexed | 2.068 | 2.050 | 2.239 | 3.056 | 12.602 | 0 |
+| Together | Movement | 1.662 | 1.563 | 2.097 | 2.418 | 12.798 | 18 |
+| Together | Distributed movement | 1.646 | 1.600 | 1.783 | 2.753 | 3.608 | 3 |
+| Together | Interval | 1.018 | 0.768 | 2.486 | 2.744 | 13.982 | 18 |
+| Together | Distributed interval | 1.044 | 0.974 | 1.303 | 2.137 | 2.922 | 3 |
+| Offset | Indexed | 2.043 | 2.018 | 2.262 | 3.040 | 3.454 | 0 |
+| Offset | Movement | 1.647 | 1.605 | 1.831 | 2.313 | 2.851 | 3 |
+| Offset | Distributed movement | 1.663 | 1.604 | 2.150 | 2.686 | 3.217 | 3 |
+| Offset | Interval | 1.013 | 0.962 | 1.219 | 1.683 | 2.369 | 3 |
+| Offset | Distributed interval | 1.023 | 0.966 | 1.505 | 1.726 | 2.184 | 3 |
+
+For simultaneous shutdowns, distributing interval renewal reduced p95 by 47.6%, p99 by 22.1% and the maximum by 79.1%. The extra work on formerly quiet ticks increased the median. Cost per simulated second rose from 20.37 to 20.88 ms. Both averaged 59.445 allocations per tick and peaked at 17.15 MB of live allocations sampled after calls. The slowest twelve distributed ticks all added pressure responses. Movement alone had worse p99 with distribution in both histories. With just two lit burners and no cooling sites, means ranged from 187 to 191 µs. This does not establish sustained 0.2 ms operation.
+
+### Travelling histories and cooldown
+
+Each method ran the trip followed by the prolonged cooldown in its own process, sharing the workstation with other runs. Compare within this campaign. At minute 60, interval distribution reduced peak renewal work from 12,000 to 4,928 tiles, mean time from 1.531 to 1.487 ms and p99 from 3.479 to 2.504 ms. Both used 24.97 MB live. Indexed averaged 2.425 ms at 24.20 MB.
+
+Across the full 68-minute trip the interval p99 changed only from 5.127 to 5.063 ms. Of the slowest 816 distributed interval ticks, **796 rebuilt both routing tables, 740 retried oxygen staging and 739 did both**. Oxygen averaged 4.00 ms on these ticks against 0.313 ms across the trip. Gas publication averaged 1.19 versus 0.077 ms. These events overlap. The trace associates them with support changes but does not isolate the cost of each fallback.
+
+All 786,000 history advances met 50 ms, worst 27.823 ms. Absolute ledger errors stayed below 0.000123 J, 1.56 × 10⁻¹¹ g soot, 7 × 10⁻¹² m³ oxygen equivalent and 7.31 × 10⁻¹² kg fuel. Compared with indexed, distributed interval retained at most 9.96 J different heat at trip minute boundaries. Source and origin differences were below 0.000042 K. All reached inactivity in cooldown minute 59. Distributed interval reached it 0.9 s before indexed and retained 851.672 versus 851.591 J.
+
+### Disturbances and measurement scope
+
+The paired experiment compared two fires 384 m apart. All 13 configurations measured zero shaft flow while sealed. The second fire fell below half intensity on tick 1,684 and both shafts drafted on the first vented tick. At period eight, distributed interval differed from indexed by at most 0.000652 K during cooling and 0.0243 K during venting at sampled centres. The latter phase reached 0.00117 percentage points oxygen difference and 0.0000257 g/m³ soot difference. Venting reached 0.0915 K difference at period 32. The wider domain has different boundaries from [R10q](#regional-atmospheric-cadence). Its small errors do not supersede the 0.845 K single-chamber restart result. The first paired setup left the chambers open. The recorded rerun explicitly seals them and asserts the shaft and fire responses.
+
+Replayed the original R10q `cadence` and `residual` controls after the change. All 37 non-timing fields in 49 cadence rows and 32 non-timing fields in 42 residual rows matched their archived records.
+
+The summary uses nearest-rank percentiles, with timings in µs except `ms_per_sim_s` (mean advance time × 20 in ms). The `total` and `tail` groups report means over all ticks and the slowest 1% of the indicated sample. The `steady` groups exclude pressure additions, solves, operator or route builds, retries, invalidations and new windows, then separate scheduled expiry. Treat zero-count groups as empty. The raw trip and cooldown extracts retain each run's slowest 1%. Use the protocol's optional trace path to regenerate all rows.
+
 ## Regional atmospheric cadence
 
 2026-12-25 · R10q following 84fb9d2. [Interactive comparison](2026-12-25-r10q-history.html) · [Minute records](2026-12-25-r10q-history.csv) · [Serial blocks](2026-12-25-r10q-residual.csv) · [Disturbances](2026-12-25-r10q-cadence.csv) · [Protocol](../README.md#regional-atmospheric-cadence) · [Implementation](../../src/README.md#regional-atmospheric-cadence) · [Tests](../../tests/README.md#regional-atmospheric-cadence).

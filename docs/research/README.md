@@ -2,6 +2,47 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Local routing under changing support
+
+[R10r](../../benchmarks/results/README.md#distributed-regional-renewal) found oxygen retries and route rebuilds together on 739 of the slowest 816 travelling ticks for distributed interval. Investigate R10s with the same inputs and policies. First partition oxygen time into binding, adjacency discovery, first-arrival order construction, discarded partial work and final transport. Record affected slots, bytes touched and coupled publication. Compare changes in just support membership against creation and retirement of physical records. Vary unrelated retained history independently.
+
+Test whether early detection of an unsafe partial write or localized routing updates reduce the cost. Keep rebuilding as a control. Preserve address validity, donor order, equal debits and credits, full fallback for unforeseen arrivals, immediate cross-boundary exchange and rollback. Measure steady and worst-case costs before selecting a path. Do not change the cadence or pressure model in this comparison.
+
+## Scheduling and publication research
+
+These are deferred investigations from Nathan's R10r discussion. [Interaction contracts](../Interaction_and_Simulation_Contracts.md#7-selective-advancement-and-budget-hierarchy) and [master §12](../Spatial_Engine_Design_v0.3.md#12-time-publication-and-inter-module-interaction) define what must survive them. The regional experiment changes eligibility for repeated calculations within one fixed step convention. It leaves the engine scheduler, threads and publication storage open.
+
+### Clocks and configurable advancement
+
+Separate logical world time, host cadence, system and regional advancement, scheduled events, publication, passive observation and presentation. Compare 50 ms (20 Hz), 1/30 s, 30 ms and 20 ms atmospheric steps on identical physical timelines. Include internal substeps if required for stability. The existing playable lab's 60 Hz host and one advance per three host ticks are a fixture. Preserve event times between ticks, audit per-step constants, transport limits, refinement and expiry periods, heat exchange, coupling and source debits. Measure complete processing per simulated second, responsiveness, stability, conservation, numerical spreading and physical consequences. Avoid selecting a universal frequency from a single workload.
+
+### Work appointments and single-thread distribution
+
+Test whether owners can declare upcoming work by stable identity, spatial support, logical interval, next due time, maximum permissible age, input versions and dependencies, estimated cost, wake conditions, intended writes and publication requirements. The physical owner specifies when data remains valid. A dispatcher chooses among allowed times and execution strategies.
+
+Nathan's example distributes 10,000 independent calculations due once per second across five batches 0.2 s apart. Compare balancing by item count with balancing by estimated cost. Measure both spikes and complete work. Separate four cases.
+
+1. Independent calculations whose physical intervals can be staggered.
+2. Independent preparation with a common publication boundary.
+3. Coupled advancement that must stay synchronized.
+4. Immediate invalidation that takes priority over planned batches.
+
+Compare one-thread dispatch with future worker execution over the same prepared views. Workers could read immutable revisions and stage contributions for their owners. Test explicit read and write dependencies, deterministic reductions where required, coordinated publication, cancellation and rollback before considering fine-grained locking. Timings may guide preparation and dispatch within the validity contract. They must never silently change physical chronology or fidelity.
+
+### Publication buffers and independent timestamps
+
+Benchmark Nathan's proposed read-only front state and separately prepared writable state on the development workstation. Compare preallocated bulk copies, double buffers with atomic index or reference publication, triple and larger versioned rings, regional or property rings, rings of references to independently versioned storage, shared unchanged allocations, copy-on-write and selective change replay. Include cache-resident and larger working sets, sparse and dense writes, synchronization, allocation peaks, long-held readers, writer stalls and reclamation. Compare full completion costs with selective atmospheric publication before assuming a copy loses or requiring world duplication.
+
+Bulk copying is not atomic. Publish a completed coherent revision with reader synchronization and lifetime protection. Never recycle a retained version. When reusing an older writable buffer, account for all intervening revisions, including removals. Test readers spanning several rotations and failure before commit.
+
+Publishing one revision need not advance every property. Carry advancement timestamps, validity intervals and dependency versions per support where required. Accumulate and integrate heat and resource contributions between cadences. Settle invalidated intervals against their original inputs before applying a new interaction. Couple strongly dependent changes in one transaction. Test passive interpolation and analytical reads independently of advancement. Do not model time spent waiting for publication as a physical transport delay.
+
+### Planned evolution and reversible transitions
+
+Explore representing an isolated support by its initial quantities, start time, evolution law, dependencies and validity end. A qualified read could evaluate `initial + integrated change(t)` without writing every tile or triggering advancement. At renewal, join or interruption, materialize at the correct logical time and reconcile integrated exports and contributions exactly once. Test positivity, bounded error, interrupted and failed transactions, retained observations, read-order independence and repeated conversion. No outstanding physical debt may disappear.
+
+Compare reuse of transport operators over several intervals, analytical solutions under stable forcing and compact descriptions of slowly evolving disturbances. Test returning numerical smoke to a moving analytical description and back conservatively, with independent time resolution for movement, heat, smoke, oxygen and materials. A scaled single-step flux generally fails to reproduce repeated mixing or redistribution of arrivals. Document valid conditions for changes of movement and connected interfaces. Keep cooling and open-boundary accuracy separate. Never discard or export persistent inventory to meet a time target.
+
 ## Cost of synchronized renewal
 
 [R10q](../../benchmarks/results/README.md#regional-atmospheric-cadence) nearly halved median step cost with 18 residuals, yet block p99 stayed close to indexed. For R10r, first correlate slow ticks with projection renewals, pressure basis changes, route rebuilds and allocation peaks. Compare synchronized and naturally staggered shutdowns. If renewals dominate, test distributing refreshes by shortening the first interval deterministically. Keep the maximum age unchanged and honor external disturbances immediately.

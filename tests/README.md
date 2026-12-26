@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Distributed regional renewal
+
+[Combustion air](combustion_air.cpp) exercises both distributed modes with eight equal pulses. After the first simultaneous evaluation one expires each tick. Reverse source insertion, enable diagnostic clocks in one world and query retained state. Compare physical probes and expiry counts. Reject a remote deposit and retry from the same phase. Require simultaneous invalidation in a gust and independent response to a local ignition. A bridge deposit joins two scheduled supports. Both old appointments must disappear and the merged region must handle repeated heating and cooling. Reuse the [single-window checks](#regional-atmospheric-cadence) and [lining](lining.cpp) wake and reversal tests.
+
+The [benchmark](../benchmarks/README.md#distributed-regional-renewal) separately measures per-tick distributions, pressure work, long histories and a paired relight. Every tested sealed shaft must have zero flow, and opening must restore positive flow on the first tick.
+
 ## Regional atmospheric cadence
 
 [Combustion air](combustion_air.cpp) checks invalid periods, a soot-free pulse that cannot use planned transport, exact single-tick execution against indexed, retained quantities plus crossings, changing local heat on a held step, equal increments in the interval experiment and expiry. A copied mid-window state sees relight, wind and new panels on the next tick. Reject a high-energy deposit, retry and compare age and inventories to an untouched branch. Compare a further 600 cooling ticks with indexed at the source and across the box. [Lining](lining.cpp) includes both experiments in warm-wall wake and changing-boundary comparisons against scan.

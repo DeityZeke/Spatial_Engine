@@ -14,7 +14,7 @@ class ThermalFlow {
         FlowParcelGrid::Receipt transport;
         size_t builds{},solves{},iterations{},rows{},patterns{},windSolves{};
         double maxImbalance{},relativeResidual{};
-        bool reusedPattern{};
+        bool reusedPattern{},addedPattern{},resetBasis{};
     };
     ThermalFlow(int width,int height,Box support,Mode,Boundary,double tolerance=0);
     Work advance(FlowParcelGrid &,double seconds,double wind,

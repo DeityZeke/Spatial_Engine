@@ -2,6 +2,7 @@
 #include "../tests/lining_fixture.hpp"
 #include <chrono>
 #include <iomanip>
+#include <fstream>
 #include <iostream>
 #include <numeric>
 #include <optional>
@@ -22,6 +23,8 @@ constexpr std::string_view label(E e) {
         case E::shared:return "shared";
         case E::movement:return "movement";
         case E::interval:return "interval";
+        case E::distributedMovement:return "spread-movement";
+        case E::distributedInterval:return "spread-interval";
     }
     throw std::invalid_argument("Unknown execution");
 }
@@ -67,7 +70,7 @@ struct Ledger {
 };
 struct Errors {
     double energy{},wall{},soot{},oxygen{},fuel{};
-    void audit(const CombustionAir &a,const Ledger &l,double stored) {
+    void audit(const CombustionAir &a,const Ledger &l,double stored,int burners=2) {
         auto gas=a.air().inventory();
         double left=0;
         for(auto &f:a.sources()) left+=f.charge.use(f.burner.fuel).fuelKg;
@@ -75,7 +78,7 @@ struct Errors {
             check(std::abs(e)<limit);
             x=std::max(x,std::abs(e));
         };
-        update(fuel,left+l.kg-2*stock,1e-8);
+        update(fuel,left+l.kg-burners*stock,1e-8);
         update(energy,l.kg*16.8e6-l.released,.01);
         update(energy,l.released-l.other-gas.joules-l.exportJ-stored,.01);
         update(wall,l.net+stored,.01);
@@ -83,6 +86,55 @@ struct Errors {
         update(oxygen,l.kg*1.244/FuelCharge::oxygenKgPerM3-a.deficit()-l.exportO,1e-7);
     }
 };
+
+// Buffer diagnostics outside the timed call. Trace rows never participate
+// in decisions, and the allocation meter excludes this fixed storage.
+struct Tick {
+    double us,project,prepare,gas,oxygen,publish,support;
+    size_t allocations,live,regions,tiles,expired,newWindows,invalidated,holds,renewTiles,largest,
+        plans,planTiles,refusals,age,adds,resets,solves,operators,bindings,retries;
+    static constexpr auto header="history,sites,method,tick,us,projection_us,plan_us,gas_us,oxygen_us,"
+        "publish_us,support_us,allocations,live_bytes,regions,tiles,expired,new_windows,invalidated,"
+        "holds,renew_tiles,largest,plans,plan_tiles,refusals,age,basis_adds,basis_resets,solves,"
+        "operators,bindings,retries";
+    void capture(const CombustionAir::Work &w,double elapsed,size_t calls,size_t base) {
+        using W=SharedAir::Work;
+        auto &a=w.air;
+        *this={elapsed,a.us[W::projection],a.planUs,a.gasUs,w.oxygenUs,a.us[W::publication],a.us[W::support],
+            allocation::calls-calls,allocation::live-base,a.regions,a.cells,a.expired,a.renewals-a.expired,
+            a.invalidated,a.holds,a.renewTiles,a.largestRenewal,a.planned,a.planTiles,a.refusals,a.oldest,
+            a.basisAdds,a.basisResets,a.solves,a.operators,a.routeBuilds+w.oxygenBindings,w.oxygenRetries};
+    }
+    void print(std::ostream &out,std::string_view name,int count,E method,int tick) const {
+        out<<name<<','<<count<<','<<label(method)<<','<<tick<<','<<us<<','<<project<<','<<prepare
+           <<','<<gas<<','<<oxygen<<','<<publish<<','<<support<<','<<allocations<<','<<live<<','<<regions
+           <<','<<tiles<<','<<expired<<','<<newWindows<<','<<invalidated<<','<<holds<<','<<renewTiles
+           <<','<<largest<<','<<plans<<','<<planTiles<<','<<refusals<<','<<age<<','<<adds<<','<<resets
+           <<','<<solves<<','<<operators<<','<<bindings<<','<<retries<<'\n';
+    }
+};
+
+void renewalTrial(E method,int count,bool offset) {
+    std::vector<Tick> trace(ticks);
+    auto base=allocation::live;
+    CombustionAir a(512,6,{{},{512,6,512}},R::fine,true,method);
+    for(int j=0;j<count;++j) a.light(location(j/2)+Vec{384.*(j%2),0,0},stock,rate);
+    Ledger ledger;
+    Errors errors;
+    for(int t=-4*ticks;t<ticks;++t) {
+        if(t>=-3*ticks && t<-3*ticks+count) for(int j=2;j<count;++j)
+            if(t+3*ticks==(offset?j-2:0)) a.enable(j,false);
+        auto calls=allocation::calls;
+        auto start=Clock::now();
+        auto w=a.advance(0);
+        double us=elapsed(start);
+        if(t>=0) trace[t].capture(w,us,calls,base);
+        ledger.add(w,{});
+        errors.audit(a,ledger,0,count);
+    }
+    std::cout<<Tick::header<<'\n';
+    for(int t=0;t<ticks;++t) trace[t].print(std::cout,offset?"offset":"together",count,method,t+1);
+}
 
 struct Traffic {
     double gas{},binding{},donors{},faces{},weights{},replayed{},reads{},retries{};
@@ -341,17 +393,17 @@ void chamberTrial() {
 
 // Compare the same weak history at several clocks. Sample every centre
 // independently of the solver's allocated support, including ambient air.
-void cadenceTrial() {
+void cadenceTrial(bool pair) {
     struct Variant {
         E mode;
         unsigned period;
         CombustionAir air;
         Chamber box{timber};
         Ledger ledger;
-        Variant(E e,unsigned n):mode(e),period(n),air(6,4,world,R::fine,true,e,n) {
-            air.light(source,stock,rate);
-            air.light(source,stock,rate);
-            air.enable(1,false);
+        Variant(E e,unsigned n,bool pair):mode(e),period(n),
+            air(pair?512:6,4,pair?Box{{},{512,4,512}}:world,R::fine,true,e,n),box(timber,pair) {
+            for(int i:{0,1}) air.light(source+Vec{pair?61.+384*i:0,0,0},stock,rate);
+            air.enable(1,pair);
         }
     };
     struct Sample {
@@ -362,8 +414,11 @@ void cadenceTrial() {
         int firstDraft=-1,firstHalf=-1;
     };
     std::vector<Variant> cases;
-    cases.emplace_back(E::indexed,1);
-    for(unsigned n:{2,8,32}) for(auto e:{E::movement,E::interval}) cases.emplace_back(e,n);
+    cases.emplace_back(E::indexed,1,pair);
+    for(unsigned n:{2,8,32}) {
+        for(auto e:{E::movement,E::interval}) cases.emplace_back(e,n,pair);
+        if(pair) for(auto e:{E::distributedMovement,E::distributedInterval}) cases.emplace_back(e,n,pair);
+    }
     std::cout<<"phase,execution,period,ticks,mean_us,p99_us,projection_us,oxygen_us,peak_delta_K,"
                "peak_delta_g_m3,peak_delta_O2,peak_delta_flue_m3s,peak_delta_J,peak_delta_wall_J,"
                "peak_delta_intensity,first_draft_tick,first_below_half_tick,air_J,wall_J,soot_g,"
@@ -372,6 +427,8 @@ void cadenceTrial() {
         std::vector<Sample> results(cases.size());
         for(auto &v:cases) {
             v.air.enable(0,lit);
+            if(pair) v.air.enable(1,lit);
+            if(name=="seal" && pair) v.box.bind(true);
             if(name=="vent") v.box.bind(false);
         }
         auto &ref=cases.front();
@@ -390,18 +447,28 @@ void cadenceTrial() {
                 v.ledger.add(w,walls?v.box.lining.last():AirMaterials::Receipt{});
                 r.errors.audit(a,v.ledger,v.box.lining.stored());
                 if(lit || speed || walls) check(!w.air.holds && !w.air.renewals);
-                auto q=a.air().flux(flue,1);
-                auto intensity=a.sources()[0].intensity;
-                if(q>.001 && r.firstDraft<0) r.firstDraft=t;
-                if(lit && intensity<.5 && r.firstHalf<0) r.firstHalf=t;
+                // Probe both chambers. The event times track the second
+                // chamber, which receives a shortened first window.
+                for(int side=0;side<(pair?2:1);++side) {
+                    Vec shaft=flue+Vec{pair?61.+384*side:0,0,0};
+                    auto q=a.air().flux(shaft,1);
+                    if(name=="seal") check(q==0);
+                    if(name=="vent" && t==1) check(q>.001);
+                    auto intensity=a.sources()[side].intensity;
+                    if(side==int(pair)) {
+                        if(q>.001 && r.firstDraft<0) r.firstDraft=t;
+                        if(lit && intensity<.5 && r.firstHalf<0) r.firstHalf=t;
+                    }
+                    diff(r.flow,q-ref.air.air().flux(shaft,1));
+                    diff(r.intensity,intensity-ref.air.sources()[side].intensity);
+                }
                 if(!j) continue;
-                diff(r.flow,q-ref.air.air().flux(flue,1));
-                diff(r.intensity,intensity-ref.air.sources()[0].intensity);
                 diff(r.wall,v.box.lining.stored()-ref.box.lining.stored());
                 diff(r.heat,a.air().inventory().joules-ref.air.air().inventory().joules);
                 if(t!=1 && t%20 && t!=steps) continue;
+                for(int side=0;side<(pair?2:1);++side)
                 for(double x=.25;x<6;x+=.5) for(double y=.25;y<4;y+=.5) for(double z=.25;z<6;z+=.5) {
-                    Vec p{x,y,z};
+                    Vec p{x+(pair?61.+384*side:0),y,z};
                     auto u=a.air().at(p),b=ref.air.air().at(p);
                     diff(r.temp,(u.joules-b.joules)/150);
                     diff(r.soot,(u.smoke-b.smoke)/.125);
@@ -412,6 +479,7 @@ void cadenceTrial() {
         for(size_t j=0;j<cases.size();++j) {
             auto &v=cases[j];
             auto &r=results[j];
+            if(name=="seal") check(r.firstHalf>0);
             auto &l=v.ledger;
             auto gas=v.air.air().inventory();
             auto &times=r.times;
@@ -436,7 +504,15 @@ void cadenceTrial() {
     phase("residual",ticks,false,true,0);
 }
 
-void trial(std::string_view schedule,std::string_view walls,R mode,int height,E execution) {
+void trial(std::string_view schedule,std::string_view walls,R mode,int height,E execution,const char *traceFile) {
+    std::ofstream out;
+    std::vector<Tick> trace;
+    if(traceFile) {
+        out.exceptions(std::ios::badbit|std::ios::failbit);
+        out.open(traceFile);
+        out<<Tick::header<<'\n';
+        trace.resize(ticks);
+    }
     bool shuttle=schedule=="shuttle",leave=schedule=="leave",fade=schedule=="fade";
     bool move=schedule=="move" || shuttle || leave;
     bool films=walls=="timber";
@@ -481,9 +557,11 @@ void trial(std::string_view schedule,std::string_view walls,R mode,int height,E 
             bool pause=move && minute%3==0 && minute<last && i==ticks-1;
             if(pause) for(int j:{0,1}) air.enable(j,false);
             if(minute<=last && !pause) ++commanded;
+            auto prior=allocation::calls;
             auto t=Clock::now();
             auto w=air.advance(0,box?box->panels:nullptr,films?&box->lining:nullptr);
             times[i]=elapsed(t);
+            if(traceFile) trace[i].capture(w,times[i],prior,base);
             traffic.add(w);
             over+=times[i]>50000;
             auto &a=w.air;
@@ -541,6 +619,8 @@ void trial(std::string_view schedule,std::string_view walls,R mode,int height,E 
           <<','<<gs/ticks<<','<<os/ticks<<','<<gp/ticks<<','<<op/ticks<<','<<retries;
         traffic.print(ticks);
         std::cout<<std::endl;
+        if(traceFile) for(int i=0;i<ticks;++i)
+            trace[i].print(out,schedule,move?20:2,execution,(minute-1)*ticks+i+1);
     }
 }
 }
@@ -551,9 +631,9 @@ int main(int argc,char **argv) try {
         layoutTrial(argv[1]);
         return 0;
     }
-    if(argc==2 && std::string_view(argv[1])=="cadence") {
+    if(argc==2 && (std::string_view(argv[1])=="cadence" || std::string_view(argv[1])=="pair")) {
         std::cout<<std::setprecision(12);
-        cadenceTrial();
+        cadenceTrial(std::string_view(argv[1])=="pair");
         return 0;
     }
     if(argc==2 && std::string_view(argv[1])=="chamber") {
@@ -566,10 +646,19 @@ int main(int argc,char **argv) try {
         quietSweep();
         return 0;
     }
-    if(argc!=5 && argc!=6) return 2;
+    if(argc==5 && std::string_view(argv[1])=="renew") {
+        std::string_view history=argv[2],count=argv[3];
+        if((history!="together" && history!="offset") || (count!="2" && count!="20")) return 2;
+        for(auto e:{E::indexed,E::movement,E::interval,E::distributedMovement,E::distributedInterval}) if(label(e)==argv[4]) {
+            renewalTrial(e,count=="2"?2:20,history=="offset");
+            return 0;
+        }
+        return 2;
+    }
+    if(argc<5 || argc>7) return 2;
     E execution=E::indexed;
-    if(argc==6) {
-        for(auto e:{E::scan,E::local,E::selective,E::soa,E::indexed,E::shared,E::movement,E::interval}) if(label(e)==argv[5]) execution=e;
+    if(argc>=6) {
+        for(auto e:{E::scan,E::local,E::selective,E::soa,E::indexed,E::shared,E::movement,E::interval,E::distributedMovement,E::distributedInterval}) if(label(e)==argv[5]) execution=e;
         if(label(execution)!=argv[5]) return 2;
     }
     std::string_view schedule=argv[1],walls=argv[2],mode=argv[3],height=argv[4];
@@ -586,7 +675,7 @@ int main(int argc,char **argv) try {
         "export_m3,left_kg,released_J,other_J,error_J,wall_error_J,soot_error_g,O2_error_m3,fuel_error_kg,"
         "execution,idle_ticks,gas_bindings,oxygen_bindings,oxygen_layouts,gathered,gas_donors,oxygen_donors,"
         "gas_staged,oxygen_staged,gas_published,oxygen_published,retries"<<Traffic::header<<"\n";
-    trial(schedule,walls,mode=="fine"?R::fine:R::mixed,height=="6"?6:8,execution);
+    trial(schedule,walls,mode=="fine"?R::fine:R::mixed,height=="6"?6:8,execution,argc==7?argv[6]:nullptr);
 } catch(const std::exception &e) {
     std::cerr<<e.what()<<'\n';
     return 1;

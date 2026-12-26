@@ -253,7 +253,8 @@ void cadence() {
     auto firstPulse=sparse.advance(0);
     check(firstPulse.air.refusals==1 && !firstPulse.air.planned);
     check(sparse.advance(0).air.holds==1 && !sparse.air().inventory().smoke);
-    for(auto method:{E::movement,E::interval}) {
+    for(auto method:{E::movement,E::interval,E::distributedMovement,E::distributedInterval}) {
+        bool interval=method==E::interval || method==E::distributedInterval;
         CombustionAir a(6,4,world,R::fine,false,method),control(6,4,world),
                       single(6,4,world,R::fine,false,method,1);
         for(auto *p:{&a,&control,&single}) p->light(source,.5,rate);
@@ -274,9 +275,9 @@ void cadence() {
             near(gas.smoke,soot);
             near(a.deficit(),deficit);
             if(i<400) check(!w.air.holds && !w.air.renewals);
-            if(w.air.oldest==2 && (method==E::movement || w.air.planned)) {
+            if(w.air.oldest==2 && (!interval || w.air.planned)) {
                 check(w.air.holds==1 && !w.air.solves && w.air.planBytes);
-                check((w.air.planTiles==w.air.cells)==(method==E::interval));
+                check((w.air.planTiles==w.air.cells)==interval);
                 ready=true;
                 break;
             }
@@ -291,7 +292,7 @@ void cadence() {
             auto before=a.air().at(source);
             auto w=a.advance(0);
             check(w.air.oldest==i && w.air.holds==1);
-            if(method==E::interval) {
+            if(interval) {
                 near(a.air().at(source).joules-before.joules,gain);
                 check(w.air.exported==second.air.exported && w.exportedDeficit==second.exportedDeficit);
             }
@@ -325,6 +326,78 @@ void cadence() {
             check(p->advance(0).air.oldest==3);
         }
         check(held.air().inventory()==copy.air().inventory() && held.deficit()==copy.deficit());
+    }
+}
+
+// Eight equal residuals. Relocating the same sources in reverse order
+// changes insertion and donor order without changing spatial identity.
+void distribution() {
+    using E=CombustionAir::Execution;
+    constexpr Box extent{{},{64,4,8}};
+    auto site=[](int i){return Vec{3.25+8*i,.25,3.25};};
+    for(auto mode:{E::distributedMovement,E::distributedInterval}) {
+        CombustionAir a(64,4,extent,R::fine,false,mode),reverse(64,4,extent,R::fine,true,mode);
+        for(int i=0;i<8;++i) {
+            a.light(site(i),5e-6,rate);
+            reverse.light(site(7-i),5e-6,rate);
+        }
+        for(auto *p:{&a,&reverse}) {
+            p->advance(0);
+            auto first=p->advance(0);
+            check(first.air.renewals==8 && first.air.expired==0 && !first.air.invalidated);
+        }
+        auto reader=a;
+        auto snapshot=reader.air().inventory();
+        for(int t=0;t<24;++t) {
+            auto w=a.advance(0).air;
+            auto other=reverse.advance(0).air;
+            check(w.renewals==1 && w.expired==1 && w.holds==7 && !w.invalidated);
+            check(w.renewTiles==w.largestRenewal && w.oldest<=8 && w.expired==other.expired);
+            for(int i=0;i<8;++i) {
+                Vec p=site(i);
+                check(a.air().at(p)==reverse.air().at(p) && a.oxygen(p)==reverse.oxygen(p));
+                check(reader.air().at(p).joules>0);
+            }
+        }
+        check(reader.air().inventory()==snapshot);
+        auto due=reader;
+        FuelProperties bad;
+        bad.joules=1e10;
+        auto id=due.light({.25,3.75,.25},1,.1,FuelCharge(bad));
+        reject([&]{due.advance(0);});
+        due.enable(id,false);
+        auto ref=reader.advance(0);
+        auto retried=due.advance(0);
+        check(ref.air.expired==1 && retried.air.expired==1);
+        check(reader.air().inventory()==due.air().inventory() && reader.deficit()==due.deficit());
+
+        auto gust=a;
+        auto w=gust.advance(.5).air;
+        check(w.invalidated==8 && !w.holds && !w.renewals && !w.planned);
+        // Light one site. The other seven remain independently scheduled.
+        auto fire=a.light(site(0),1,rate);
+        auto restart=a.advance(0);
+        check(restart.used.airJ>0 && restart.air.invalidated==1);
+        check(restart.air.holds+restart.air.expired==7 && restart.air.oldest<=8);
+        a.enable(fire,false);
+        for(int t=0;t<20;++t) check(a.advance(0).air.oldest<=8);
+
+        // Two independent supports become one after a bridge deposit.
+        CombustionAir joined(16,4,{{},{16,4,8}},R::fine,false,mode);
+        for(double x:{3.25,7.25}) joined.light({x,.25,3.25},5e-6,rate);
+        joined.advance(0);
+        check(joined.advance(0).air.renewals==2);
+        joined.light({5.25,.25,3.25},5e-6,rate);
+        check(joined.advance(0).air.holds==2);
+        auto merged=joined.advance(0).air;
+        check(merged.regions==1 && merged.invalidated==2 && !merged.holds && merged.oldest==1);
+        for(int cycle=0;cycle<3;++cycle) {
+            joined.light({5.25,.25,3.25},1e-6,rate);
+            auto burn=joined.advance(0);
+            check(burn.used.airJ>0 && burn.air.invalidated==1 && !burn.air.holds);
+            check(joined.advance(0).air.renewals==1);
+            check(joined.advance(0).air.holds==1);
+        }
     }
 }
 
@@ -430,6 +503,7 @@ int main() {
         if(e!=E::local) selective(e);
     }
     cadence();
+    distribution();
     competition();
     rollback();
     for(auto r:{R::fine,R::mixed,R::core}) feedback(r);
