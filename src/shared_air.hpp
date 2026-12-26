@@ -38,6 +38,7 @@ class SharedAir {
         size_t regions{},cells{},unknowns{},operators{},solves{},hits{},rows{},transfers{};
         size_t gathered{},routeBuilds{},gasDonors{},gasStaged{},gasPublished{};
         size_t splits{},merges{},held{};
+        size_t panelRegions{},panelChanges{};
         size_t insertedInputs{},retainedInputs{},fractionRows{},fractionReplays{};
         size_t preparedDonors{},preparedBytes{},weights{},routeTiles{},retainedBoxes{},mergedGas{};
         size_t renewals{},holds{},planned{},planTiles{},planBytes{},refusals{},oldest{};
@@ -110,6 +111,7 @@ class SharedAir {
         Box box;ThermalFlow flow;bool thermal;unsigned age;
         std::shared_ptr<const Window> window{};
         unsigned elapsed{},duration{},pending{};
+        std::shared_ptr<const AirPanels> panels{};
         bool planned() const {return window && window->size();}
         Vec centre(int tile) const {
             auto extent=(box.hi-box.lo)*2;
@@ -179,7 +181,7 @@ class SharedAir {
         bool localized{},selective{},indexed{},share{};
         unsigned period=1;
         bool integrated{},distributed{},incremental{},defer{},predict{},equivalent{};
-        bool sparsePlans{},sparseEager{},retainInputs{},commonFractions{};
+        bool sparsePlans{},sparseEager{},retainInputs{},commonFractions{},localShelter{};
         virtual std::span<const Routing::Input> oxygenInputs(std::span<const Box>,size_t)=0;
         virtual void settleOxygen(Vec,double,unsigned)=0;
         virtual bool driven(Box) const=0;

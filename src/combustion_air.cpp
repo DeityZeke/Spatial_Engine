@@ -58,10 +58,18 @@ void CombustionAir::Deficits::add(unsigned k,double v) {
     cells[i].missing+=v;
     require(v>0 && cells[i].missing<=ambient);
 }
+CombustionAir::CombustionAir(int width,int height,Box world,Profile profile,bool timings,size_t regionTiles):
+    CombustionAir(width,height,world,SharedAir::Resolution::fine,timings,
+                  profile==Profile::experimental?Execution::equivalent:Execution::indexed,8,regionTiles,
+                  profile==Profile::experimental?ThermalFlow::Solver::separable:ThermalFlow::Solver::conjugate,
+                  Coverage::dense,profile==Profile::experimental?
+                      TransportOptions{.retainInputs=true,.localShelter=true}:TransportOptions{}) {
+    require(profile==Profile::reference || profile==Profile::experimental);
+}
 CombustionAir::CombustionAir(int width,int height,Box world,SharedAir::Resolution movement,bool timings,
                              Execution mode,unsigned period,size_t regionTiles,ThermalFlow::Solver solver,Coverage plans,TransportOptions tuning):
     field(width,height,world,{},policy(movement,timings,regionTiles,solver)),execution(mode),coverage(plans),options(tuning),cadence(period) {
-    if(tuning.retainInputs || tuning.commonFractions || tuning.synchronousRenewal)
+    if(tuning.retainInputs || tuning.commonFractions || tuning.synchronousRenewal || tuning.localShelter)
         require((mode==Execution::predicted || mode==Execution::equivalent) && movement==SharedAir::Resolution::fine);
     require(plans==Coverage::dense || ((plans==Coverage::sparse || plans==Coverage::sparseEager) &&
             (mode==Execution::equivalent || mode==Execution::predicted) &&
@@ -149,6 +157,7 @@ struct CombustionAir::Step final: SharedAir::Exchange {
         sparsePlans=a.coverage!=Coverage::dense;
         sparseEager=a.coverage==Coverage::sparseEager;
         localized=a.execution!=Execution::scan;
+        localShelter=a.options.localShelter;
         retainInputs=a.options.retainInputs;
         commonFractions=a.options.commonFractions;
         share=commonFractions || a.execution==Execution::shared;
@@ -551,7 +560,9 @@ CombustionAir::Work CombustionAir::advance(double wind,std::shared_ptr<const Air
     Step step(*this,wind);
     if(materials) {
         require(materials->geometry==panels);
-        step.period=1;
+        // Each installed film receiver is one of the two adjacent
+        // samples of a panel tile. Its entire pressure support stays eager.
+        if(!step.localShelter) step.period=1;
         step.walls=*materials;
         step.walls.receipt={};
     }

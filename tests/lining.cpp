@@ -167,7 +167,7 @@ void rollback() {
 void observation() {
     // The read-only census and phase clocks cannot drive the simulation.
     Chamber a(timber),b=a;
-    CombustionAir plain(6,4,world),measured(6,4,world,R::fine,true);
+    CombustionAir plain(6,4,world),measured(6,4,world,CombustionAir::Profile::experimental,true);
     for(auto *sim:{&plain,&measured}) sim->light(source,.1,rate);
     size_t copies=0;
     for(int tick=0;tick<120;++tick) {

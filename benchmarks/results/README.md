@@ -1,5 +1,23 @@
 # Experimental results
 
+## Local shelter and remote activity
+
+2026-12-25 · R10y following 3d4a5b9. [Raw runs](2026-12-25-r10y-shelter.csv) · [Protocol](../README.md#local-shelter-and-remote-activity) · [Implementation](../../src/README.md#local-shelter-and-remote-activity) · [Tests](../../tests/README.md#local-shelter-and-remote-activity). Windows Release, LLVM MinGW, Ryzen 7 7800X3D. Median of three mixed means, ms per 50 ms simulation tick. Worst is the slowest individual tick across all passes.
+
+| Headless profile | All 640 | Structure installed, 544 | Installed, calm, 496 | Wind, 48 | Worst | Operator builds, all | Solves, all |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Indexed reference | 0.736 | 0.749 | 0.563 | 2.658 | 5.129 | 92 | 431 |
+| R10x with global invalidation | 0.590 | 0.618 | 0.512 | 1.681 | 3.964 | 82 | 420 |
+| Experimental with local checks | 0.460 | 0.477 | 0.381 | 1.470 | 3.432 | 26 | 292 |
+
+**What changed.** While the chamber was installed, the global policy shared zero projections and deferred zero tile-steps. Local checks shared 531 projections and deferred 315,648 tile-steps across 1,730 holds. All four cooling windows invalidated on wind onset. Across the whole run both optimized profiles retained 497,455 gas memberships. The stock cap kept every solve on CG. The 22% reduction from R10x over the full run reflects narrower invalidation and the work that becomes eligible as a result. Wind and the 0.2 ms objective remain open.
+
+**Physical response.** The sealed shaft had zero flow and uncapping alone gave negligible net throughflow. Opening the low inlet gave +0.157 m³/s, then +0.161 m³/s with the fire off. Capping returned flow to zero. Upper soot fell from 0.0193 to 0.0103 g/m³ during the open extinguished phase. Parked timber retained 39.23 kJ at teardown. The one-face shaft cannot resolve simultaneous opposing streams.
+
+**Checks.** Mixed pressure builds equaled the sum of isolated builds every tick. The isolated experimental controls matched the mixed probes, fuel, wall heat and remote reuse counts exactly. Against indexed, recorded phase endpoints agreed at printed precision for hearth temperature, oxygen, upper soot and wall heat, as did phase mean shaft flux. Maximum remote endpoint differences at the first burner were 0.0252 °C or less and below 0.000285 oxygen percentage points. Net retained energy differed by up to 14.74 J. Across all trials maximum ledger errors stayed below 5.5e−9 J, 1.7e−15 g soot, 5.4e−16 m³ oxygen and 1.4e−15 kg fuel. These are internal consistency checks for a 32 s fixture. Longer histories, larger supports, moving geometry and playable equivalence remain unverified.
+
+**Decision.** Use the experimental profile for new headless work and keep the indexed reference, explicit experiment settings and playable Series and Control paths available. Both Vulkan Air Labs were exercised separately at 1920 × 1080. After extinguishing and venting, the Series shaft probe showed +0.118 m³/s on grid and +0.117 m³/s on mesh. Both showed zero when capped in Control. The playable fixture has different dimensions, timing and probe height.
+
 ## Atmospheric optimization consolidation
 
 2026-12-25 · R10x following 7a55c3d. [Protocol](../README.md#atmospheric-optimization-consolidation) · [Implementation](../../src/README.md#atmospheric-optimization-consolidation) · [Tests](../../tests/README.md#atmospheric-optimization-consolidation). Windows Release, LLVM MinGW, Ryzen 7 7800X3D. Headless still air, open terrain. All active comparisons used the expanded pressure budget. No game default changes.

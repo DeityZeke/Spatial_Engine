@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Local shelter and remote activity
+
+R10y [shelter tests](shelter.cpp) use the [benchmark sequence](shelter_fixture.hpp). For 640 ticks compare a grid shelter plus six remote sources against an isolated triangle shelter and a separate remote field. Check exact heat, tracer, oxygen and positive-face flows at six shaft-column and eighteen remote samples each tick, inlet flux, wall heat, fuel, separate supports and counts of builds, shared projections, holds and deferred and settled tiles. Verify closed and open shaft response, remote reuse in calm conditions and wakeup under wind. Audit inventories on all three runs.
+
+A second fixture recompiles identical geometry, then changes the open fraction of one of two screens. Only the changed operator should rebuild. Put a film on a pending support, reject excess heat, retry and compare to a clean publication while a second support keeps its interval. [Combustion tests](combustion_air.cpp) exercise the stock budget through the default constructor. Run `ctest --test-dir build -R "shelter|lining|combustion_air" --output-on-failure`.
+
 ## Atmospheric optimization consolidation
 
 R10x [combustion tests](combustion_air.cpp) run equivalent pressure with both retention and shared fractions. Compare translated faces, quantities and fuel with predicted, including changes in forcing, wind, panel insertion, snapshot and rejection. Check actual replay on shared results and absence of replay for divergent movement. Compare retained and rediscovered inputs through insertion, joining supports, interrupted periods, relight, wind and failure, for dense and sparse coverage. Verify synchronous renewal timing separately.

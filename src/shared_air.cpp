@@ -1342,6 +1342,29 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
                                     std::span<const unsigned> ages,Work work,Directory *directory,Exchange *exchange) {
     Timer timer(policy.timings);
     auto *c=persistent?directory:nullptr;
+    // Resolve affected supports before settling any pending inventory.
+    // Reuse exact local geometry even when another part of the scene changed.
+    const bool local=exchange && exchange->localShelter;
+    auto priorRegion=[&](Box box) {
+        return std::find_if(regions.begin(),regions.end(),[&](auto &r){return r.box==box;});
+    };
+    struct Match {
+        decltype(regions.begin()) prior;
+        std::shared_ptr<const AirPanels> walls;
+    };
+    std::vector<Match> byRegion;
+    if(local && panels) {
+        byRegion.reserve(boxes.size());
+        for(auto box:boxes) {
+            auto prior=priorRegion(box);
+            auto old=prior==regions.end()?nullptr:prior->panels;
+            auto walls=prior!=regions.end() && panels==geometry?old:pressurePanels(*panels,box,old);
+            byRegion.push_back({prior,std::move(walls)});
+        }
+    }
+    auto panelAt=[&](size_t i)->const std::shared_ptr<const AirPanels> & {
+        return byRegion.empty()?panels:byRegion[i].walls;
+    };
     Routing *routes=nullptr;
     const Maintenance::Receivers *receivers=nullptr;
     Transfers *stream=nullptr;
@@ -1364,7 +1387,8 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             for(auto &r:regions) if(r.pending) {
                 auto match=std::find(boxes.begin(),boxes.end(),r.box);
                 if(match!=boxes.end() && exchange && exchange->defer && exchange->period>1 &&
-                   r.elapsed<r.duration && !speed && !panels && !exchange->driven(r.box)) continue;
+                   r.elapsed<r.duration && !speed && !panelAt(match-boxes.begin()) &&
+                   !exchange->driven(r.box)) continue;
                 auto apply=[&](unsigned slot,int tile) {
                     auto &[key,v]=values[slot];
                     auto &delta=r.window->increments[tile];
@@ -1403,11 +1427,16 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
     std::vector<Region> staged;
     staged.reserve(boxes.size());
     ThermalFlow::Batch batch;
-    bool compare=exchange && exchange->equivalent && boxes.size()>1 && !panels &&
+    bool compare=exchange && exchange->equivalent && boxes.size()>1 && (local || !panels) &&
                  !policy.fresh && policy.movement==Resolution::fine;
     for(auto b:boxes) {
         unsigned age=ages.empty()?0:ages[staged.size()];
-        auto previous=std::find_if(regions.begin(),regions.end(),[&](auto &r){return r.box==b;});
+        auto previous=byRegion.empty()?priorRegion(b):byRegion[staged.size()].prior;
+        auto &walls=panelAt(staged.size());
+        const auto *priorWalls=local?(previous==regions.end()?nullptr:previous->panels.get()):geometry.get();
+        bool changed=walls.get()!=priorWalls;
+        work.panelRegions+=bool(walls);
+        work.panelChanges+=changed;
         auto mode=policy.fresh?ThermalFlow::Mode::fresh:ThermalFlow::Mode::basis;
         ThermalFlow flow=previous!=regions.end()?previous->flow:
             ThermalFlow(width,height,b,mode,ThermalFlow::Boundary::open,policy.fresh?0:policy.tolerance,policy.regionTiles,policy.solver);
@@ -1452,7 +1481,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         // apply only to an uninterrupted interval.
         // Only a matching support can inherit an accepted pressure window.
         bool eligible=routes && exchange->period>1 && thermal && !speed && !wind &&
-            !panels && !geometry && !exchange->driven(b) &&
+            !walls && !priorWalls && !exchange->driven(b) &&
             (certified || std::all_of(degrees.begin(),degrees.end(),[](double t){return std::abs(t)<=1;}));
         bool valid=eligible && previous!=regions.end() && previous->window &&
             (certified || previous->window->matches(degrees));
@@ -1463,9 +1492,9 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             Timer::Clock::now()-gather.start).count();
         ThermalFlow::Work w;
         if(!hold && (policy.fresh || previous==regions.end() || thermal || previous->thermal ||
-           speed!=wind || panels!=geometry)) {
+           speed!=wind || changed)) {
             if(policy.timings) w.profile=&work.pressure;
-            flow.project(degrees,speed,panels,w,compare?&batch:nullptr,eligible);
+            flow.project(degrees,speed,walls,w,compare && !walls?&batch:nullptr,eligible);
             ++work.projections;
             work.sharedProjections+=w.shared;
             work.sharedBuilds+=w.sharedBuild;
@@ -1486,6 +1515,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         work.maxResidual=std::max(work.maxResidual,w.maxResidual);
         work.imbalance=std::max(work.imbalance,w.maxImbalance);
         staged.push_back({b,std::move(flow),thermal,age});
+        if(local) staged.back().panels=walls;
         if(eligible) {
             auto &r=staged.back();
             if(hold) {
@@ -1836,6 +1866,11 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             auto k=address(p);
             int slot=c->find(k);
             if(slot>=0) {
+                if(local) {
+                    // Film receivers must belong to an eager panel support.
+                    int region=routes->donors[slot].region;
+                    require(region>=0 && staged[region].panels && !staged[region].window);
+                }
                 if(sparse && routes->donors[slot].region<0) return entry(slot).second.joules;
                 return c->destination(slot).joules;
             }

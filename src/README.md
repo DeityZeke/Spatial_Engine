@@ -48,9 +48,25 @@ The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies f
 - Keep the regular pressure guard around coarse disturbances. Never merge a fresh ring of otherwise absent air. With 2 m cells present, advance every resident leaf. The one-metre sleeping distance no longer bounds physical reach. Heat, density and oxygen still advance together every 50 ms. Republish thermal pages only on a change to heat, its weight or representation. The solver still inspects resident state.
 - For a fully awake multiscale solve, cache ordered per-cell pressure contributions. Six equal coefficients use a fixed row. Other rows use an extra list. A panel edit invalidates the cache. Regridding may retain unaffected rows. Eight Jacobi sweeps alternate density buffers. `step(true)` retains the face loop as a control on the same discretization. The [measurements](../benchmarks/results/README.md#multiscale-air) include retained cache capacity. Peak scratch counts principal solve vectors, excluding temporary cache construction, topology staging and allocator overhead.
 
+### Local shelter and remote activity
+
+R10y sets the default for new headless [CombustionAir](combustion_air.hpp) runs. [Evidence](../benchmarks/results/README.md#local-shelter-and-remote-activity) · [Checks](../tests/README.md#local-shelter-and-remote-activity).
+
+```cpp
+CombustionAir trial(width,height,world); // Profile::experimental
+CombustionAir control(width,height,world,CombustionAir::Profile::reference);
+CombustionAir large(width,height,world,CombustionAir::Profile::experimental,false,262144);
+```
+
+Both profiles use 0.5 m movement and inventory, 50 ms ticks and a stock maximum of 8,192 pressure tiles per connected region. Reference uses indexed execution and CG. Experimental uses equivalent pressure, retained input membership, predictive deferred evolution on eligible dense residuals, distributed renewal up to eight ticks and local shelter. Common fractions and sparse evolution stay off. Separable correction needs a larger explicit budget **and** an eligible unobstructed support above 8,192 tiles. Otherwise the solver uses CG. The overload taking an explicit resolution retains the historical defaults for reproducible experiments. The games still select their own Series and Control models.
+
+**Geometry scope.** With `TransportOptions::localShelter`, [SharedAir](shared_air.cpp) resolves pressure tiles for each connected box before settlement. A surviving box reuses its pressure view when the global snapshot survives or when its ordered low and high samples, axes and open fractions compare equal. Both sides must belong together. Changed supports are rebound. A panel-free box may share a projection under the existing [history and forcing checks](#equivalent-pressure-regions). A new obstruction interrupts pending evolution before contact. Current or preceding local obstruction prevents an interval. Global wind still wakes every pending region.
+
+**Ownership.** Only the pressure view is filtered. Installed films read the eager receivers adjacent to the full panel snapshot. Air, deficit, fuel and material heat publish together. An edited material can have different stored heat with the same aperture. Never reuse a film receipt based on pressure equality. `panelRegions` counts supports with a panel view and `panelChanges` counts incoming supports with a new or replaced view, including a cleared view on a surviving support. An edited snapshot still requires checking membership across boxes and tiles.
+
 ### Atmospheric optimization consolidation
 
-R10x adds [TransportOptions](combustion_air.hpp) as the final optional CombustionAir parameter. Non-default options require fine predicted or equivalent execution. Clients and defaults are unchanged. [Protocol](../benchmarks/README.md#atmospheric-optimization-consolidation) · [Tests](../tests/README.md#atmospheric-optimization-consolidation).
+R10x adds [TransportOptions](combustion_air.hpp) as the final optional CombustionAir parameter. Non-default options require fine predicted or equivalent execution. These options still default to off in the explicit-resolution overload. [Protocol](../benchmarks/README.md#atmospheric-optimization-consolidation) · [Tests](../tests/README.md#atmospheric-optimization-consolidation).
 
 | Option | Operation and lifetime |
 | --- | --- |
@@ -66,7 +82,7 @@ R10x adds [TransportOptions](combustion_air.hpp) as the final optional Combustio
 
 ### Sparse atmospheric evolution
 
-R10w makes interval coverage a separate [CombustionAir](combustion_air.hpp) constructor argument. `Coverage::dense` preserves the earlier policy. `sparseEager` and `sparse` require fine movement with predicted or equivalent execution. Pressure solver selection is independent. Indexed remains the default. [Tests](../tests/README.md#sparse-atmospheric-evolution) · [Results](../benchmarks/results/README.md#sparse-atmospheric-evolution).
+R10w makes interval coverage a separate [CombustionAir](combustion_air.hpp) constructor argument. `Coverage::dense` preserves the earlier policy. `sparseEager` and `sparse` require fine movement with predicted or equivalent execution. Pressure solver selection is independent. Indexed remains the explicit-resolution default. [Tests](../tests/README.md#sparse-atmospheric-evolution) · [Results](../benchmarks/results/README.md#sparse-atmospheric-evolution).
 
 For an eligible calm, undriven support with gas in at most a quarter of its pressure tiles, [SharedAir](shared_air.cpp) binds gas and oxygen independently. The temporary index assigns packed ordinals to the union of starting donors and their outgoing destinations. Store a sorted row per participating tile, including its initial temperature and increments. Drop the dense temperature snapshot on acceptance. Absent locations have zero excess. The pressure graph, projection inputs and initial routing still cover the full connected support. Above the experimental 25% cutoff use the existing dense policy, including its refusals.
 
@@ -76,7 +92,7 @@ Both modes publish age one in the normal transaction, including new gas and oxyg
 
 ### Connected pressure solves
 
-R10v adds an optional fine-grid solver to [ThermalFlow](thermal_flow.cpp). Select `ThermalFlow::Solver::separable` through the trailing constructor argument of ThermalFlow or CombustionAir, or through `SharedAir::Policy::solver`. Conjugate gradient (CG) stays the default. For SharedAir raise the regional budget above 8,192 explicitly to exercise this path. It applies only to larger fine rectangular supports without a panel snapshot. Smaller, partitioned and obstructed problems continue through CG. This choice is independent of deferred transport and [pressure sharing](#equivalent-pressure-regions).
+R10v adds an optional fine-grid solver to [ThermalFlow](thermal_flow.cpp). Select `ThermalFlow::Solver::separable` through the trailing constructor argument of ThermalFlow or CombustionAir, or through `SharedAir::Policy::solver`. Conjugate gradient (CG) remains the lower-level default. For SharedAir raise the regional budget above 8,192 explicitly to exercise this path. It applies only to larger fine rectangular supports without a panel snapshot. Smaller, partitioned and obstructed problems continue through CG. This choice is independent of deferred transport and [pressure sharing](#equivalent-pressure-regions).
 
 [BoxProjection](box_projection.hpp) factors the existing quarter-square-metre face operator. A closed end omits a neighbour and an open end connects to the zero exterior potential. The two shorter axes use all discrete cosine or sine modes with the appropriate endpoint conditions. Each mode pair leaves a tridiagonal line along the longest axis. In a sealed box the constant mode has an arbitrary potential offset, fixed at the last sample. An immutable graph owns the transforms and reciprocal pivots. Each solve uses two temporary arrays. With N cells and transverse lengths b and c the dense transforms cost O(N(b+c)), with O(N+b²+c²) stored coefficients. No internal boundaries or coarse transport cells are introduced.
 
@@ -84,7 +100,7 @@ Reapply the original edges to the trial correction and check the interior residu
 
 ### Equivalent pressure regions
 
-[Results](../benchmarks/results/README.md#equivalent-pressure-regions) · [Tests](../tests/README.md#equivalent-pressure-regions). R10u adds opt-in `CombustionAir::Execution::equivalent` to the R10t predicted path. The owner still gathers current heat, schedules each interval and publishes each region's gas, oxygen and source transactions independently. Indexed remains the default.
+[Results](../benchmarks/results/README.md#equivalent-pressure-regions) · [Tests](../tests/README.md#equivalent-pressure-regions). R10u adds opt-in `CombustionAir::Execution::equivalent` to the R10t predicted path. The owner still gathers current heat, schedules each interval and publishes each region's gas, oxygen and source transactions independently. Indexed remains the explicit-resolution default.
 
 One transport proposal owns one temporary [pressure batch](thermal_flow.cpp). Only panel-free, half-metre, basis-mode projections in that proposal participate. Wind and tolerance are uniform over this batch. The local dimensions and six open-face flags, including floor closure, determine the pressure graph. The graph contains local indices. Each query uses the recipient's own box. Different regions can now report the same `operatorAt` pointer. Use `sameRegion` for spatial membership.
 
@@ -95,7 +111,7 @@ One transport proposal owns one temporary [pressure batch](thermal_flow.cpp). On
 
 ### Deferred atmospheric evolution
 
-[Results](../benchmarks/results/README.md#deferred-atmospheric-evolution) · [Tests](../tests/README.md#deferred-atmospheric-evolution). R10t adds two headless [CombustionAir](combustion_air.hpp) options on top of distributed incremental execution. `deferred` evaluates the usual temperature guards each tick. `predicted` also skips pressure input gathering on certified holds. Indexed remains the default.
+[Results](../benchmarks/results/README.md#deferred-atmospheric-evolution) · [Tests](../tests/README.md#deferred-atmospheric-evolution). R10t adds two headless [CombustionAir](combustion_air.hpp) options on top of distributed incremental execution. `deferred` evaluates the usual temperature guards each tick. `predicted` also skips pressure input gathering on certified holds. Indexed remains the explicit-resolution default.
 
 **Ownership and time.** A dense isolated half-metre region in calm air can retain the published gas and oxygen bases in their own storage. An immutable [window](shared_air.hpp) holds the per-tile increments, starting temperatures, per-tick exports and activation masks. The region owns elapsed age, duration and the count of unapplied steps. Plan age starts at one on the first advance. Each step books its exports once, even when a passive reader never visits. Ordinary transport and its ordered oxygen reductions exclude these regions. Structural edits can still copy unchanged bases.
 
@@ -105,7 +121,7 @@ One transport proposal owns one temporary [pressure batch](thermal_flow.cpp). On
 
 ### Incremental atmospheric routing
 
-[R10s results](../benchmarks/results/README.md#incremental-atmospheric-routing) · [Tests](../tests/README.md#incremental-atmospheric-routing). Two opt-in [CombustionAir](combustion_air.hpp) executions change how fixed-volume inventories handle growth. `incremental` uses indexed physics and `distributedIncremental` uses the distributed interval policy. Indexed remains the default. Both keep the same support selection, 50 ms step, physical order, fluxes, cadence guards and publication boundaries as their respective controls.
+[R10s results](../benchmarks/results/README.md#incremental-atmospheric-routing) · [Tests](../tests/README.md#incremental-atmospheric-routing). Two opt-in [CombustionAir](combustion_air.hpp) executions change how fixed-volume inventories handle growth. `incremental` uses indexed physics and `distributedIncremental` uses the distributed interval policy. Indexed remains the explicit-resolution default. Both keep the same support selection, 50 ms step, physical order, fluxes, cadence guards and publication boundaries as their respective controls.
 
 **Membership.** [SharedAir](shared_air.cpp) matches disjoint movement boxes by exact bounds on a routing change. Retained membership follows the new region ordinal. Unlink retired membership before discovering new or resized boxes. For oxygen, attach appended centres to matching retained boxes directly. For gas, preserve the X-fast gather list on unchanged boxes and rediscover boxes that gained a key. A support match never authorizes reuse of a velocity. A split or join changes bounds.
 
@@ -119,7 +135,7 @@ In calm air unprojected donors retain themselves. Projected runs record their ou
 
 ### Distributed regional renewal
 
-[R10r results](../benchmarks/results/README.md#distributed-regional-renewal) · [Verification](../tests/README.md#distributed-regional-renewal). The optional [CombustionAir](combustion_air.hpp) modes `distributedMovement` and `distributedInterval` apply the [R10q](#regional-atmospheric-cadence) guards and physics. Indexed remains the default. The distributed modes choose when the next eligible calculation occurs, single-threaded, in the staged [SharedAir](shared_air.cpp) proposal.
+[R10r results](../benchmarks/results/README.md#distributed-regional-renewal) · [Verification](../tests/README.md#distributed-regional-renewal). The optional [CombustionAir](combustion_air.hpp) modes `distributedMovement` and `distributedInterval` apply the [R10q](#regional-atmospheric-cadence) guards and physics. Indexed remains the explicit-resolution default. The distributed modes choose when the next eligible calculation occurs, single-threaded, in the staged [SharedAir](shared_air.cpp) proposal.
 
 1. Match the previous box exactly and check all physical inputs first. Refresh immediately on lost validity. A split, join or disappearance retires old windows. A valid window whose age reached its duration is an ordinary scheduled expiry. Projection, plan preparation on applicable modes and all publications still run immediately when required.
 2. After computing the step, retain the remaining times of surviving windows. Give each ordinary renewal a full period, preserving its relative phase. If any new windows were created, reserve these existing appointments in an array of up to 32 future ticks. Offset zero denotes the next tick. A window of duration D with A steps published reserves offset D − A.
@@ -130,7 +146,7 @@ This experiment only spreads eligible work. Simultaneous invalidations still exe
 
 ### Regional atmospheric cadence
 
-[R10q results](../benchmarks/results/README.md#regional-atmospheric-cadence) · [Protocol](../benchmarks/README.md#regional-atmospheric-cadence). [CombustionAir](combustion_air.hpp) still defaults to indexed execution. Both opt-in experiments use its independent gas and oxygen inventories and publish every 50 ms. They apply only to fine pressure over fixed half-metre inventory. The constructor period is 1–32 ticks, including the projection tick. One disables reuse. The experimental default is eight.
+[R10q results](../benchmarks/results/README.md#regional-atmospheric-cadence) · [Protocol](../benchmarks/README.md#regional-atmospheric-cadence). [CombustionAir](combustion_air.hpp) used indexed execution by default in R10q. Both opt-in experiments use its independent gas and oxygen inventories and publish every 50 ms. They apply only to fine pressure over fixed half-metre inventory. The constructor period is 1–32 ticks, including the projection tick. One disables reuse. The experimental default is eight.
 
 - **Movement.** Each isolated calm pressure region can retain a projection and the temperature departures used to calculate it. Require no panels or wind now or on the preceding tick, no contact participant, no enabled nonempty burner in that box and peak absolute departure at most 1 K. At every tick rebuild the support selection and read the actual heat. Only the same bounds with every tile within 0.01 K of the initial driver can reuse the projection. Expiry, split, join or a failed guard forces normal evaluation. Calm artificial boundaries have zero normal velocity. The external world can still receive exports. Transport uses current donor quantities.
 - **Interval.** On refresh, [SharedAir](shared_air.cpp) can additionally calculate one signed net change per movement tile and one world export for each transported quantity. It evaluates outward rates at the start of the interval. Each outgoing face debits and credits the same quantity. Apply one equal slice of this first-order estimate each tick. For a face speed u, the slice moves fraction |u| × 0.05 / 0.5 of the starting donor. The sum of outgoing fractions times the period must be at most 0.25 per donor. Refuse plans crossing into another interior support, missing a tile or lacking positive heat, soot or oxygen deficit anywhere. Require the predicted endpoint deficit strictly between zero and ambient inventory and temperature change at most 0.01 K throughout. A refusal falls back to movement alone. This approximation omits redistribution of arrivals within the interval.

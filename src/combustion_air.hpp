@@ -9,6 +9,7 @@ struct TransportOptions {
     bool retainInputs=false;
     bool commonFractions=false;
     bool synchronousRenewal=false;
+    bool localShelter=false;
 };
 
 // A fixed-volume atmosphere. Ambient oxygen is implicit. Only the missing
@@ -43,7 +44,12 @@ class CombustionAir {
         size_t routeTiles{},retainedBoxes{},adjacentRows{},discarded{},appended{},orderCopies{},layoutCopies{};
         AirMaterials::FilmWork films{};
     };
-    CombustionAir(int width,int height,Box world,SharedAir::Resolution=SharedAir::Resolution::fine,
+    // New headless callers get the cumulative profile. An explicit
+    // resolution selects the historical per-experiment overload below.
+    enum class Profile { reference, experimental };
+    CombustionAir(int width,int height,Box world,Profile=Profile::experimental,
+                  bool timings=false,size_t regionTiles=ThermalFlow::defaultRegionTiles);
+    CombustionAir(int width,int height,Box world,SharedAir::Resolution,
                   bool timings=false,Execution=Execution::indexed,unsigned period=8,
                   size_t regionTiles=ThermalFlow::defaultRegionTiles,
                   ThermalFlow::Solver=ThermalFlow::Solver::conjugate,Coverage=Coverage::dense,

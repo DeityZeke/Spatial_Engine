@@ -2,6 +2,12 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Matching Air Lab histories
+
+After [R10y](../../benchmarks/results/README.md#local-shelter-and-remote-activity), replay the actual Air Lab panel sequence, stocks, probe positions and clock headlessly against the experimental and indexed profiles alongside Series and Control. Compare the consequences of sealing, venting after extinguishing, capping, reversing wind, relighting and editing during recovery. Measure removal of existing soot separately from capture of newly produced soot. Check inventory and response before and after a restart, including thermal layers, deferred time and lost pressure history. Separate numerical disagreement from model differences before exposing an optional third view in either game.
+
+The short mixed run showed isolated reuse with a single small structure. Also try joining two formerly independent supports, moving a hot panel between them, and editing one building in a large static village. Count tile membership inspections, material recompilation, global publication and edit latency. Test whether a spatial change index pays for itself.
+
 ## Atmospheric integration under changing shelter
 
 After [R10x](../../benchmarks/results/README.md#atmospheric-optimization-consolidation), test the candidate against the playable Air Lab histories. Start with a small cabin and a remote second fire. Seal, extinguish, vent through a shaft, cap, reverse wind, move a wall and relight. Compare retained membership with ordinary equivalent execution and indexed controls, with the same geometry and material transactions. Check local oxygen, heat, smoke, shaft flux, exterior balance, pressure work, late tick costs and recovery. Separate field differences from the existing playable Series and Control models. Measure whether an unrelated panel edit disables reuse throughout the world. Determine which invalidations must cross the gap before attempting a local policy.

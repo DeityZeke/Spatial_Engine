@@ -24,7 +24,7 @@ void regionBudget() {
     constexpr Box domain{{},{36,6,36}};
     reject([&]{CombustionAir bad(36,6,domain,R::fine,false,E::predicted,8,0);});
     reject([&]{CombustionAir bad(36,6,domain,R::fine,false,E::predicted,8,262145);});
-    CombustionAir stock(36,6,domain,R::fine,false,E::predicted);
+    CombustionAir stock(36,6,domain);
     CombustionAir expanded(36,6,domain,R::fine,false,E::predicted,8,262144);
     CombustionAir control(36,6,domain,R::fine,false,E::indexed,8,14400);
     for(auto *a:{&stock,&expanded,&control}) {
@@ -375,7 +375,7 @@ void cadence() {
     check(sparse.advance(0).air.holds==1 && !sparse.air().inventory().smoke);
     for(auto method:{E::movement,E::interval,E::distributedMovement,E::distributedInterval,E::deferred,E::predicted}) {
         bool interval=method==E::interval || method==E::distributedInterval || method==E::deferred || method==E::predicted;
-        CombustionAir a(6,4,world,R::fine,false,method),control(6,4,world),
+        CombustionAir a(6,4,world,R::fine,false,method),control(6,4,world,CombustionAir::Profile::reference),
                       single(6,4,world,R::fine,false,method,1);
         for(auto *p:{&a,&control,&single}) p->light(source,.5,rate);
         double heat=0,soot=0,deficit=0;

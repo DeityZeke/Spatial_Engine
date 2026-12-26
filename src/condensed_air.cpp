@@ -41,6 +41,18 @@ std::span<const AirTile> panelTiles(const AirPanels &p,Vec dimensions) {
     records::valid(dimensions==Vec{double(p.width),double(p.height),double(p.width)});
     return p.tiles;
 }
+std::shared_ptr<const AirPanels> pressurePanels(const AirPanels &snapshot,Box box,
+                                               const std::shared_ptr<const AirPanels> &previous) {
+    std::vector<AirTile> local;
+    for(auto &tile:snapshot.tiles) {
+        bool inside=box.contains(tile.low);
+        records::valid(inside==box.contains(tile.high));
+        if(inside) local.push_back(tile);
+    }
+    if(local.empty()) return {};
+    if(previous && previous->tiles==local) return previous;
+    return std::make_shared<AirPanels>(snapshot.width,snapshot.height,std::move(local),std::vector<Box>{});
+}
 std::shared_ptr<const AirPanels> IndependentAir::panels(int w,int h,const Scene &scene) {
     auto require=[](bool ok) {if(!ok) throw std::invalid_argument("Unsupported air panel geometry");};
     require(w>=2 && h>=2 && w<=512 && h<=512 && scene.unavailable.empty());

@@ -2,6 +2,14 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-25 · R10y local shelter and remote activity
+
+- Following 3d4a5b9. [Implementation](../src/README.md#local-shelter-and-remote-activity) · [Tests](../tests/README.md#local-shelter-and-remote-activity) · [Protocol](../benchmarks/README.md#local-shelter-and-remote-activity) · [Results](../benchmarks/results/README.md#local-shelter-and-remote-activity) · [Read-only comparison](../docs/research/SpatialLab.md#shelter-and-remote-activity-for-r10y).
+- `CombustionAir(width,height,world)` now selects `Profile::experimental`. Fine equivalent, separable where eligible, retained membership, distributed predictive dense intervals up to eight ticks, local shelter. Stock 8,192 tiles means CG in this run. Larger budgets remain explicit. `Profile::reference` selects indexed. Explicit-resolution benchmarks retain earlier defaults.
+- Pressure geometry reuse follows local tile equality. Films still use full current owners. In the 640-tick chamber, two fires and four cooling sites replay, mixed observations matched isolated controls every tick. Median mean 0.736 ms indexed, 0.590 ms global, 0.460 ms experimental. While installed, 531 projections shared and 315,648 tile-steps deferred. Wind woke all four intervals. Edited snapshots still scan tiles per box. The global inventory merge, restart accuracy, long histories, 144-fire join and 0.2 ms target remain open.
+- Vulkan 35/35, CPU-only 35/35 and engine-only 28/28 passed. Played and inspected both Vulkan Air Labs at 1920 × 1080. After extinguishing, Series showed +0.118 grid and +0.117 mesh m³/s through the shaft. Capping showed zero in Control. Both clients remain unchanged.
+- **Next recommendation** is [matched Air Lab replay](../docs/research/README.md#matching-air-lab-histories) before adding an optional playable comparison. Measure smoke clearance, relight and restart under the actual game geometry and timing.
+
 ## 2026-12-25 · R10x atmospheric optimization consolidation
 
 - Following 7a55c3d. [Implementation](../src/README.md#atmospheric-optimization-consolidation) · [Tests](../tests/README.md#atmospheric-optimization-consolidation) · [Protocol](../benchmarks/README.md#atmospheric-optimization-consolidation) · [Results](../benchmarks/results/README.md#atmospheric-optimization-consolidation). Rechecked [SpatialLab inventory](../docs/research/SpatialLab.md#optimization-consolidation-for-r10x) read-only. Independent C++.

@@ -2,6 +2,14 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Local shelter and remote activity
+
+R10y [shelter_bench](shelter.cpp) · [shared fixture](../tests/shelter_fixture.hpp) · [results](results/README.md#local-shelter-and-remote-activity). Build `cmake --build build --target shelter_bench` in Release and run `build\shelter_bench.exe` serially. The executable emits CSV. Three passes rotate the mixed run order across indexed reference, R10x equivalent with retained input membership and global invalidation, and the new experimental default. One isolated run each with only the structure or only remote activity supplies controls. All use the stock regional budget.
+
+**Sequence.** A 128 × 4 × 32 m field contains two ongoing fires 16 m apart and four 5 mg pulses at the same spacing. They start before assembly of the 13-piece timber test chamber. Each sustained burner has 1 kg and requests 4.5 kg/h. At 50 ms per tick, run 32 warmup, 80 sealed burning, 80 shaft only, 96 inlet plus shaft, 56 extinguished, 24 capped, 24 with +0.5 m/s wind, 24 reversed, 48 calm with cap and one wall removed, 48 repaired with shaft open, 64 relit and 64 extinguished with all pieces parked. Retain each panel's heat through removal and installation.
+
+**Accounting.** Time each tick including scene edits, panel and film compilation where changed, advance and publication. Exclude initialization, audits, probe reads and output. First, mean, nearest-rank p95 and maximum are per phase in µs. Aggregate by weighting means by ticks within each pass then take the median. Work counts are phase totals except peak tiles. Deferred tiles count tile-steps. Shaft flow is the mean signed flux across the 2.5 m outlet plane, including after removal. Other physical readings are phase endpoints. Net joules include gas and all timber after exports, with fuel channels outside this subsystem excluded. Audit heat, film receipts, soot, missing oxygen volume and fuel every tick. Errors are running maximum absolute discrepancies. [Tests](../tests/README.md#local-shelter-and-remote-activity) compare isolated histories each tick.
+
 ## Atmospheric optimization consolidation
 
 R10x [active trials](fire_scale.cpp) · [renewal trials](sparse_evolution.cpp) · [results](results/README.md#atmospheric-optimization-consolidation). Build in Release. Run serially and capture each summary from standard output. Use separate trace paths. Examples follow.
