@@ -40,9 +40,9 @@ void run(Style style,History history) {
             trial+=std::chrono::duration<double,std::micro>(c-b).count();
             lab.audit();
             if(resumed) {resumed->step();resumed->audit();}
-            lab.lab.series=true;
+            lab.lab.view=AirView::series;
             shaft[0]+=lab.lab.lift();
-            lab.lab.series=false;
+            lab.lab.view=AirView::control;
             shaft[1]+=lab.lab.lift();
             shaft[2]+=Branch::lift(lab.indexed.gas);
             shaft[3]+=Branch::lift(lab.experimental.gas);

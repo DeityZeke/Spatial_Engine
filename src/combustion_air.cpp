@@ -83,6 +83,15 @@ size_t CombustionAir::light(Vec pos,double kg,double rate,FuelCharge charge) {
     fires.push_back({charge,charge.burner(pos,kg,rate),{},0,rate});
     return fires.size()-1;
 }
+void CombustionAir::setCharge(size_t index,FuelCharge charge,double remainingAirJ,double rate) {
+    auto &f=fires.at(index);
+    auto burner=charge.burner(f.burner.position,0,rate);
+    charge.use(remainingAirJ);
+    burner.fuel=remainingAirJ;
+    burner.on=f.burner.on && remainingAirJ>0;
+    f={charge,burner,{},0,rate};
+    quiet=false;
+}
 void CombustionAir::relocate(size_t index,Vec position) {
     require(field.world.contains(position));
     fires.at(index).burner.position=position;

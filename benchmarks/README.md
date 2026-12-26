@@ -2,6 +2,19 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Three playable atmospheres
+
+R11a [driver](air_lab_play.cpp) · [results](results/README.md#three-playable-atmospheres). Build Release with `SPATIAL_CLEARING=ON`.
+
+```powershell
+cmake --build build --target air_lab_play
+build/air_lab_play.exe | Set-Content -Encoding ascii build/scale-play.csv
+```
+
+Advance the grid client without rendering at 50 ms per tick. Burn 500 g dry stock at a requested 4.5 kg/h for 200 s sealed in still air. Restore that LAB3 save separately for each shaft height. Use preset 6, then remove or add a ring of four panels for the 1 or 3 m variants. Burn for 30 s, extinguish for 60 s, cap for 10 s, uncap and relight for 20 s. Sample the same square metre at Y = 3 m throughout. That plane is the outlet of the short shaft and inside the other two.
+
+Report endpoint signed upward flow, source temperature and oxygen fraction, total airborne soot, remaining active fuel and save size. Average elapsed microseconds per tick for each staged model and for the whole step including publication. `all_us` and `lab_bytes` repeat across the three rows of a phase. Exclude manual edits, restore, checkpoint encoding, endpoint queries and rendering from timing. Check clock alignment and the save size limit.
+
 ## Matched Air Lab replay
 
 R10z [driver](air_lab_replay.cpp) · [fixture](../tests/air_lab_fixture.hpp) · [results](results/README.md#matched-air-lab-replay). Requires `SPATIAL_CLEARING=ON`. Run in Release. Each invocation emits CSV.

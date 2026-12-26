@@ -1,5 +1,5 @@
 #pragma once
-#include "fuel.hpp"
+#include "combustion_air.hpp"
 #include "condensed_air.hpp"
 #include "clearing.hpp"
 namespace clearing {
@@ -26,19 +26,45 @@ struct Comparison {
     IndependentAir::Flow flow;
     AirMaterials solids;
     double controlToAir{};
-    void bind(const AirField &,std::span<const SolidOwner> restored={});
+    void bind(const AirField &,std::span<const SolidOwner> restored={},AirMaterials *other=nullptr);
     void audit() const;
     WoodRack wood;
     bool fresh{};
     explicit Comparison(Style s):style(s) {}
 };
+AirMaterials bindTimber(const AirField &,const AirMaterials &,std::shared_ptr<const AirPanels>,
+                        std::span<const SolidOwner> restored={});
+struct LabAir {
+    static constexpr Box bounds{{},{6,6,6}};
+    CombustionAir gas{6,6,bounds};
+    AirMaterials solids;
+    WoodRack wood;
+    Gas exports{};
+    std::vector<Box> previous; // last solved layout can differ from a paused edit
+    size_t prepared{},links{};
+    LabAir();
+    const Burner &fire() const {return gas.sources().front().burner;}
+    FieldReading at(Vec) const;
+    double lift() const;
+    void changeWood(bool swap);
+    void advance(const AirField &,const Comparison &);
+    Gas residual() const;
+    void audit(const AirField &,const WoodRack &) const;
+    void write(records::Writer &) const;
+    void load(records::Reader &,const AirField &,const Comparison &);
+};
+enum class AirView { series, control, experimental };
+enum class LabModels { pair, all };
 struct DraftSite {
     std::optional<Comparison> trial;
-    bool series=true;
-    bool adaptive() const {return trial && series;}
-    const Burner &fire() const {return adaptive()?trial->field.burners().front():air.fires.front();}
-    const WoodRack &rack() const {return adaptive()?trial->wood:*wood;}
-    FieldReading at(Vec p) const {return adaptive()?trial->field.at(p):air.at(p);}
+    std::optional<LabAir> extra;
+    AirView view=AirView::series;
+    void cycleView();
+    bool adaptive() const {return trial && view==AirView::series;}
+    bool experimental() const {return extra && view==AirView::experimental;}
+    const Burner &fire() const {return experimental()?extra->fire():adaptive()?trial->field.burners().front():air.fires.front();}
+    const WoodRack &rack() const {return experimental()?extra->wood:adaptive()?trial->wood:*wood;}
+    FieldReading at(Vec p) const {return experimental()?extra->at(p):adaptive()?trial->field.at(p):air.at(p);}
     using Face=IndependentAir::Flow::Face;
     std::vector<Face> faces() const;
     struct ApertureFlow {
@@ -51,12 +77,12 @@ struct DraftSite {
     void setWind(double);
     AirField air;
     std::optional<BoundaryHeat> lastHeat;
-    void step();
+    void step(std::array<double,3> *modelMs=nullptr);
     static constexpr int stock=36;
     int axis=0, cursor[3]{2,0,3}, held=-1;
     bool editing=false;
     std::optional<WoodRack> wood;
-    explicit DraftSite(bool useWood=false,std::optional<Style> compare={});
+    explicit DraftSite(bool useWood=false,std::optional<Style> compare={},LabModels=LabModels::pair);
     void swapBundle();
     void cycleRate();
     static Box plane(int,int,int,int);

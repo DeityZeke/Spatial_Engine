@@ -174,7 +174,7 @@ struct Game {
         if(k=='B') s.setWind(a.wind?-a.wind:-.6);
         if(k==VK_TAB) channel=(channel+1)%(s.trial?4:3);
         if(s.trial) {
-            if(k=='Q') {s.series=!s.series;dirty=true;}
+            if(k=='Q') {s.cycleView();dirty=true;}
             if(k=='A') flowOverlay=!flowOverlay;
             if(k=='E') focusPanel();
             if(k==VK_HOME) focusFace=false;
@@ -210,12 +210,12 @@ struct Game {
                 if(k==VK_F5) {
                     std::filesystem::create_directories(path);
                     save::publish(file,s.checkpoint());
-                    notice=s.trial?"Both runs saved":s.wood?"Wood, atmosphere and panels saved":"Atmosphere and panels saved";
+                    notice=s.extra?"Three histories saved":s.trial?"Both runs saved":s.wood?"Wood, atmosphere and panels saved":"Atmosphere and panels saved";
                 } else {
                     s.restore(save::read(file));
                     substep=0;dirty=true;
                     if(focusFace) focusPanel();
-                    notice=s.trial?"Both runs restored":s.wood?"Wood, atmosphere and panels restored":"Atmosphere and panels restored";
+                    notice=s.extra?"Three histories restored":s.trial?"Legacy pair restored":s.wood?"Wood, atmosphere and panels restored":"Atmosphere and panels restored";
                 }
             } catch(const std::exception &) {notice=k==VK_F5?"Save failed":"No valid save";}
             if(!s.trial) s.editing=false;
@@ -1301,7 +1301,11 @@ struct Game {
             if(!paused) {
                 substep+=keys[VK_SHIFT]?16:1;
                 bool stocked=site->wood && site->fire().fuel>0;
-                while(substep>=3) {site->step(); substep-=3; ++profile.pending.advances;}
+                while(substep>=3) {
+                    site->step(profile.active?&profile.pending.labMs:nullptr);
+                    substep-=3;
+                    ++profile.pending.advances;
+                }
                 if(stocked && !site->fire().fuel) dirty=true;
             }
             return;
@@ -2040,7 +2044,11 @@ struct Display {
             row(white, "Last publish   %.2f ms    %zu B", p.lastPublication, p.lastBytes);
         else
             row(white, "Last publish   %.2f ms    %.1f KiB", p.lastPublication, p.lastBytes / 1024.);
-        row(grey, "Items   %zu     Pick queries   %u", s.geometry, s.queries);
+        if(s.mode=="air-series" || s.mode=="air-control" || s.mode=="air-experimental") {
+            if(p.hz==0) row(cyan,"%s","Model costs   /   resume to measure");
+            else if(s.threeModels) row(cyan,"us/tick   Series %.0f   Ctrl %.0f   Exp %.0f",p.labUs[0],p.labUs[1],p.labUs[2]);
+            else row(cyan,"us/tick   Series %.0f   Control %.0f",p.labUs[0],p.labUs[1]);
+        } else row(grey, "Items   %zu     Pick queries   %u", s.geometry, s.queries);
         if (s.resident)
             row(white, "Private   %.1f MiB    Vulkan   %.1f MiB", s.committed / mib, s.gpu / mib);
         else {
@@ -3723,7 +3731,7 @@ int play(Style style, int argc, char **argv) {
         bool woodFire=argc==2 && std::string_view(argv[1])=="--wood-fire";
         bool airLab=argc==2 && std::string_view(argv[1])=="--air-lab";
         if(airLab || woodFire || (argc==2 && std::string_view(argv[1])=="--draft")) {
-            g.site=airLab?std::make_unique<DraftSite>(true,g.style):std::make_unique<DraftSite>(woodFire);
+            g.site=airLab?std::make_unique<DraftSite>(true,g.style,LabModels::all):std::make_unique<DraftSite>(woodFire);
             g.siteKey(VK_HOME);
         }
         if(wallCheck) {
@@ -3815,7 +3823,7 @@ int play(Style style, int argc, char **argv) {
             auto now = Clock::now();
             credit += std::chrono::duration<double>(now - last).count();
             last = now;
-            sample.mode = g.site ? (g.site->trial?(g.site->adaptive()?"air-series":"air-control"):g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
+            sample.mode = g.site ? (g.site->trial?(g.site->experimental()?"air-experimental":g.site->adaptive()?"air-series":"air-control"):g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
                           : g.array     ? "array"
                           : g.lab     ? "lab"
                           : g.ridge   ? "ridge"
@@ -3963,6 +3971,19 @@ int play(Style style, int argc, char **argv) {
                         auto stats=pair->field.stats();
                         sample.tracked+=pair->solids.bytes()+stats.air.bytes+stats.smoke.bytes+stats.mapBytes-stats.sharedBytes+
                                         (pair->flow.mass.capacity()+pair->flow.flux.capacity())*sizeof(double);
+                        if(auto &extra=g.site->extra) {
+                            sample.threeModels=true;
+                            auto census=extra->gas.census(LabAir::bounds);
+                            sample.tracked+=extra->solids.bytes()+census.recordBytes;
+                            if(g.site->experimental()) {
+                                sample.links=extra->links;
+                                sample.flowCells=extra->gas.air().records();
+                                sample.tracers=census.soot;
+                                sample.heatError=extra->residual().joules;
+                                sample.prepared=extra->prepared;
+                                sample.sleeping=sample.skippedFaces=sample.idleSheets=sample.fieldMerges=0;
+                            }
+                        }
                         if(g.site->adaptive()) {
                             sample.links=stats.air.faces;
                             sample.flowCells=stats.air.cells;

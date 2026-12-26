@@ -2,6 +2,14 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-26 · R11a three playable atmospheres
+
+- Following d859ada. [Play guide](../games/clearing/README.md#air-lab) · [Implementation](../src/README.md#three-playable-atmospheres) · [Tests](../tests/README.md#three-playable-atmospheres) · [Chimneys](../benchmarks/results/README.md#three-playable-atmospheres) · [Sibling comparison](../docs/research/SpatialLab.md#playable-comparison-for-r11a). Demonstrated in both Vulkan Air Labs. Ordinary cabin, Draft and Wood Fire remain separate.
+- New Air Labs use `LabModels::all`. Q cycles Series → Control → Experimental. All advance on the same 50 ms clock with independent air, fuel and 36 timber owners. F3 averages µs per advanced tick over up to 120 frames of the same view. F4 adds `lab_series_ms`, `lab_control_ms`, `lab_experimental_ms` per frame. Sum and divide by steps for ms per tick. Experimental links count open interior display faces. Tracked bytes cover selected allocations only.
+- LAB3 keeps the pair plus experimental pressure history and prior solved sheets. A paused edit can change current geometry before pressure catches up. Rebind current materials and refresh flow on next advance. LAB1/2 continue as pairs, relaunch for a fresh three-way run. Long deferred restarts remain unproven.
+- Played both at 1920 × 1080, including accelerated burn, breach, paused save, heated panel, shaft, cap, load, relight, wind reversal, feed and wet wood. Both showed opposing ~0.154 m³/s flows on a lifted sheet. Vulkan 37/37, CPU-only 37/37, engine-only 29/29. The grid shaft sweep measured 0.667–0.755 ms total step means. Experimental alone took 0.251–0.346 ms in these phases. Still above the sustained target.
+- **Next recommendation** is a [thermal mass construction trial](../docs/research/README.md#air-lab-construction-experiments). Check the weaker relight and lower soot retention with controlled initial fuel and timber energy before attributing either to transport. Keep wind cost, boundary accuracy and deferred continuation open.
+
 ## 2026-12-26 · R10z matched Air Lab replay
 
 - Following 786636e. [Implementation](../src/README.md#matched-air-lab-replay) · [Tests](../tests/README.md#matched-air-lab-replay) · [Protocol](../benchmarks/README.md#matched-air-lab-replay) · [Raw evidence and results](../benchmarks/results/README.md#matched-air-lab-replay) · [Sibling reference](../docs/research/SpatialLab.md#matched-air-lab-replay-for-r10z). Headless only. The playable pair and LAB2 format are unchanged.

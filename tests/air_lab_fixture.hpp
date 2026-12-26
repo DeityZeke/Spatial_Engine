@@ -120,7 +120,7 @@ struct Replay {
             check(std::abs(r.joules)<.001 && std::abs(r.smoke)<1e-8 && std::abs(r.oxygen)<1e-8);
     }
     Reading sample(int mode) {
-        lab.series=mode==0;
+        lab.view=mode==0?AirView::series:AirView::control;
         Branch *b=mode<2?nullptr:mode==2?&indexed:&experimental;
         auto read=[&](Vec p){return b?b->at(p):lab.at(p);};
         auto r=read(hearth);

@@ -1,5 +1,21 @@
 # Experimental results
 
+## Three playable atmospheres
+
+2026-12-26 · R11a following d859ada. Windows Release, LLVM MinGW. [Grid CSV](2026-12-26-r11a-chimneys.csv) · [Protocol](../README.md#three-playable-atmospheres) · [Tests](../../tests/README.md#three-playable-atmospheres) · [Play guide](../../games/clearing/README.md#air-lab). All shaft branches start from one 200 s sealed save. Each cell lists **Series / Control / Experimental** in m³/s across the same horizontal probe.
+
+| Shaft above roof | Fire on after 30 s | Fire off after 60 s | Capped after 10 s | Reopened and relit after 20 s |
+| --- | --- | --- | --- | --- |
+| 1 m | .402 / .402 / .372 | .099 / .099 / .100 | 0 / 0 / 0 | .380 / .380 / .291 |
+| 2 m | .414 / .414 / .399 | .100 / .100 / .102 | .0002 / .0002 / ~0 | .403 / .403 / .318 |
+| 3 m | .418 / .417 / .415 | .100 / .100 / .100 | .0007 / .0007 / ~0 | .412 / .412 / .327 |
+
+Taller shafts drew more air while lit. All retained a draft a minute after extinction. A cap reduced flow to under 0.001 m³/s. At 2 m Experimental retained 0.018 g airborne soot after cooling versus 0.031 / 0.028 g. It also had cooler air at the source (12.1 versus 15.3 °C) and a weaker draft after relight. The models already differed in remaining fuel and soot at the branch point. The observations combine combustion, transport and stored heat. They do not isolate a mixing error or establish physical accuracy.
+
+One headless run averaged 0.443 ms per complete sealed tick and 0.667–0.755 ms across shaft phases. Experimental took 0.251–0.346 ms per shaft tick versus 0.170–0.178 for Series and 0.197–0.220 for Control. The largest save was 267,360 bytes. These are phase means for one small enclosure. The sustained 0.2 ms target remains open.
+
+Played both Vulkan clients at 1920 × 1080. With Experimental selected, lifting the starting panel after a long sealed burn showed roughly 0.154 m³/s each way with near-zero net. Checked a paused edit across F5/F9, blocked inlet, cap, relight, crosswind, wet fuel, F3 and F4. Wall flow resolves opposing contributions on separate tiles. The result does not establish counterflow within one tile.
+
 ## Matched Air Lab replay
 
 2026-12-26 · R10z following 786636e. Windows Release, LLVM MinGW. [Protocol](../README.md#matched-air-lab-replay) · [Implementation](../../src/README.md#matched-air-lab-replay) · [Tests](../../tests/README.md#matched-air-lab-replay). Raw [grid with pressure history](2026-12-26-r10z-grid-pressure.csv), [mesh with pressure history](2026-12-26-r10z-mesh-pressure.csv) and [grid with physical quantities only](2026-12-26-r10z-grid-physical.csv). Each run covers 12,400 ticks. Grid and mesh agreed at all recorded physical samples. Indexed and experimental agreed throughout the sampled history. The installed structure keeps the pressure solve eager. This workload does not exercise the open-air scaling advantages.

@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Three playable atmospheres
+
+R11a [Air Lab tests](air_lab.cpp) run grid and mesh through the [playable adapter](../src/README.md#three-playable-atmospheres). Compare the original pair and standalone R10z branch for 280 ticks through a breach while cycling views. Check matching clocks, observed versus unobserved saves, face coverage, pressure probe, oxygen deficit, gas and timber budgets, and separate timing counters.
+
+Move a warm panel, change wind, fire position, bundle and feed while paused. Load across geometry providers, require stale arrows to disappear, then compare after wet combustion, shaft, extinction, relight and wind reversal. Reject corruption and an older third history with a valid checksum. Force the last solver to fail and compare the pre-step save after restoring its missing material bindings. Loading a legacy pair still gives two views. The [shaft sweep](../benchmarks/README.md#three-playable-atmospheres) is a separate measurement.
+
 ## Matched Air Lab replay
 
 R10z [checkpoint tests](combustion_checkpoint.cpp) cover named profiles, charge and feed continuity, empty and rejected steps, truncation, corruption, an invalid profile with repaired checksum, mismatched apertures, equivalent mesh rebinding and 100 steps after pressure reconstruction. A separate 5 mg pulse checkpoints during a deferred hold. Compare every half-metre quantity at load, then measure differences through calm, wind and reignition. The physical inventory audit detects replayed increments or exports.

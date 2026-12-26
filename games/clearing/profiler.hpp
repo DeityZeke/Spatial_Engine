@@ -31,6 +31,8 @@ struct Profiler {
         spatial::AtmosphereWork air;
         double interval{}, simulation{}, publish{}, draw{}, edit{}, backlog{}, remainder{};
         unsigned steps{}, advances{}, targetHz{}, queries{};
+        std::array<double,3> labMs{};
+        bool threeModels{};
         unsigned resident{}, inView{}, fires{}, focus{};
         size_t puffs{}, drawnPuffs{};
         size_t upload{}, placement{}, geometry{}, tracked{}, gpu{}, working{}, committed{}, links{};
@@ -58,6 +60,7 @@ struct Profiler {
     ULONGLONG feedback{};
     bool saved{};
     double fps{}, hz{}, p95{}, p99{}, worst{}, meanTick{}, meanDraw{}, lastPublication{};
+    std::array<double,3> labUs{};
     size_t lastBytes{};
     const Sample &last() const { return history[(total + capacity - 1) % capacity]; }
     void toggle() {
@@ -96,20 +99,23 @@ struct Profiler {
             return;
         std::array<double, 120> times{};
         double wall = 0, sim = 0, draw = 0, advances = 0;
+        labUs={};
         size_t n = 0;
         while (n < std::min(total, times.size())) {
             auto &s = history[(total - n - 1) % capacity];
-            if (s.mode != last().mode)
+            if (s.mode != last().mode || s.threeModels!=last().threeModels)
                 break;
             times[n++] = s.interval;
             wall += s.interval;
             sim += s.simulation;
             advances += s.advances;
+            for(size_t i=0;i<3;++i) labUs[i]+=s.labMs[i];
             draw += s.draw;
         }
         std::sort(times.begin(), times.begin() + n);
         fps = wall > 0 ? n * 1000. / wall : 0;
         hz = wall > 0 ? advances * 1000. / wall : 0;
+        if(advances) for(auto &v:labUs) v*=1000/advances;
         meanTick = sim / n;
         meanDraw = draw / n;
         p95 = times[(95 * n - 1) / 100];
@@ -142,7 +148,7 @@ struct Profiler {
                "light_path,sources,lit,light_write_B,light_prepare_ms,sampled_candidates,sampled_shadows,sampled_contributions,group_tests,part_tests,region_B,region_build_ms,cpu_select_draw_ms,"
                "panel_house,panel_inner_C,panel_outer_C,room_to_panel_W,outside_to_panel_W,"
                "room_to_panel_J,outside_to_panel_J,panel_stored_J,flow_cells,smoke_records,at_fire_C,at_fire_smoke,up_m3s,field_error_J,"
-               "prepared_blocks,sleeping_cells,skipped_faces,idle_panels,field_merges\n";
+               "prepared_blocks,sleeping_cells,skipped_faces,idle_panels,field_merges,lab_series_ms,lab_control_ms,lab_experimental_ms\n";
         for (auto i = total - std::min(total, capacity); i < total; i++) {
             auto &s = history[i % capacity];
             out << i << ',' << s.mode << ',' << s.interval << ',' << s.steps << ',' << s.advances << ','
@@ -190,7 +196,8 @@ struct Profiler {
                 << ',' << s.panelEnergy << ',' << s.flowCells << ',' << s.tracers << ',' << s.probeC
                 << ',' << s.probeSmoke << ',' << s.upward << ',' << s.heatError
                 << ',' << s.prepared << ',' << s.sleeping << ',' << s.skippedFaces
-                << ',' << s.idleSheets << ',' << s.fieldMerges << '\n';
+                << ',' << s.idleSheets << ',' << s.fieldMerges
+                << ',' << s.labMs[0] << ',' << s.labMs[1] << ',' << s.labMs[2] << '\n';
             out.precision(precision);
         }
         out.close();

@@ -48,6 +48,12 @@ The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies f
 - Keep the regular pressure guard around coarse disturbances. Never merge a fresh ring of otherwise absent air. With 2 m cells present, advance every resident leaf. The one-metre sleeping distance no longer bounds physical reach. Heat, density and oxygen still advance together every 50 ms. Republish thermal pages only on a change to heat, its weight or representation. The solver still inspects resident state.
 - For a fully awake multiscale solve, cache ordered per-cell pressure contributions. Six equal coefficients use a fixed row. Other rows use an extra list. A panel edit invalidates the cache. Regridding may retain unaffected rows. Eight Jacobi sweeps alternate density buffers. `step(true)` retains the face loop as a control on the same discretization. The [measurements](../benchmarks/results/README.md#multiscale-air) include retained cache capacity. Peak scratch counts principal solve vectors, excluding temporary cache construction, topology staging and allocator overhead.
 
+### Three playable atmospheres
+
+R11a exposes the existing experimental [CombustionAir](combustion_air.hpp) profile to [both Air Labs](../games/clearing/README.md#air-lab). `setCharge` changes the selected charge, available mass and dry feed without rebuilding the atmosphere. The [game adapter](../games/clearing/experimental_air.cpp) owns parked bundles, export accounting, timber and the last committed layout. [DraftSite](../games/clearing/draft_site.cpp) projects one set of panels into three independent histories. It stages the original pair before advancing the transactional third model, then publishes with nonthrowing moves. A view switch changes only the reader.
+
+LAB3 wraps the existing LAB2 pair plus Experimental. Restore the pressure checkpoint using the sheets from the last solved tick. Rebind the 36 thermal owners to the current construction, which may include a paused edit. Check the clock, source, charge, feed and budgets before replacing live state. Flow diagnostics wait for the next step. LAB1 and LAB2 retain pair semantics. The [restart limits](#matched-air-lab-replay) still apply.
+
 ### Matched Air Lab replay
 
 R10z adds [binary checkpoints](combustion_checkpoint.cpp) to the two named [CombustionAir](combustion_air.hpp) profiles. [Protocol](../benchmarks/README.md#matched-air-lab-replay) · [Results](../benchmarks/results/README.md#matched-air-lab-replay) · [Tests](../tests/README.md#matched-air-lab-replay).

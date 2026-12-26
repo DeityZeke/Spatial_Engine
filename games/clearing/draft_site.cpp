@@ -1,7 +1,9 @@
 #include "draft_site.hpp"
+#include "air_panels.hpp"
+#include <chrono>
 namespace clearing {
 namespace {
-constexpr unsigned draftMagic=0x01544644,woodMagic=0x01464457,legacyLab=0x0142414c,labMagic=0x0242414c;
+constexpr unsigned draftMagic=0x01544644,woodMagic=0x01464457,legacyLab=0x0142414c,labMagic=0x0242414c,threeMagic=0x0342414c;
 Scene installed(const AirField &field,Style style) {
     Scene panels;
     unsigned slot=0;
@@ -75,8 +77,8 @@ void Comparison::audit() const {
     records::valid(std::abs(exported-field.materialImport())<.0001 &&
                    std::abs(solids.stored()+field.materialImport())<.0001);
 }
-void Comparison::bind(const AirField &air,std::span<const SolidOwner> restored) {
-    auto snapshot=IndependentAir::panels(6,6,installed(air,style));
+AirMaterials bindTimber(const AirField &air,const AirMaterials &solids,std::shared_ptr<const AirPanels> snapshot,
+                        std::span<const SolidOwner> restored) {
     std::vector<AirMaterials::Slot> slots;
     auto old=solids.slots();
     records::valid(restored.empty() || restored.size()==air.sheets.size());
@@ -112,13 +114,25 @@ void Comparison::bind(const AirField &air,std::span<const SolidOwner> restored) 
         }
         slots.push_back({std::move(owner),bool(sheet.shape)});
     }
-    AirMaterials bound(snapshot,std::move(slots));
+    return AirMaterials(snapshot,std::move(slots));
+}
+void Comparison::bind(const AirField &air,std::span<const SolidOwner> restored,AirMaterials *other) {
+    auto snapshot=IndependentAir::panels(6,6,installed(air,style));
+    auto bound=bindTimber(air,solids,snapshot,restored);
+    if(other) *other=bindTimber(air,*other,snapshot);
     policy.panels=std::move(snapshot);
     solids=std::move(bound);
 }
-DraftSite::DraftSite(bool useWood,std::optional<Style> compare) {
+void DraftSite::cycleView() {
+    if(!trial) return;
+    if(view==AirView::series) view=AirView::control;
+    else if(view==AirView::control && extra) view=AirView::experimental;
+    else view=AirView::series;
+}
+DraftSite::DraftSite(bool useWood,std::optional<Style> compare,LabModels models) {
     if(compare) {
         trial.emplace(*compare);
+        if(models==LabModels::all) extra.emplace();
         useWood=true;
         cursor[1]=1;
     }
@@ -140,11 +154,13 @@ void WoodRack::swap(Burner &fire) {
 }
 void DraftSite::swapBundle() {
     if(!wood) return;
+    if(extra) extra->changeWood(true);
     wood->swap(air.fires.front());
     if(trial) trial->wood.swap(trial->field.burners().front());
 }
 void DraftSite::cycleRate() {
     if(!wood) return;
+    if(extra) extra->changeWood(false);
     wood->feed=(wood->feed+1)%wood->rates.size();
     air.fires.front().model=wood->full(wood->selected).model;
     if(trial) {
@@ -155,32 +171,53 @@ void DraftSite::cycleRate() {
 bool DraftSite::toggleFire() {
     auto &f=air.fires.front();
     auto *other=trial?&trial->field.burners().front():nullptr;
-    if(wood && !f.fuel && (!other || !other->fuel)) return false;
-    bool on=!(f.on || (other && other->on));
+    if(wood && !f.fuel && (!other || !other->fuel) && (!extra || !extra->fire().fuel)) return false;
+    bool on=!(f.on || (other && other->on) || (extra && extra->fire().on));
+    if(extra) extra->gas.enable(0,on && extra->fire().fuel>0);
     f.on=on && f.fuel>0;
     if(other) other->on=on && other->fuel>0;
     return true;
 }
 void DraftSite::moveFire() {
     Vec p{cursor[0]+.25,.25,cursor[2]+.25};
+    if(extra) extra->gas.relocate(0,p);
     air.fires.front().position=p;
     if(trial) trial->field.burners().front().position=p;
 }
-void DraftSite::step() {
+void DraftSite::step(std::array<double,3> *modelMs) {
     BoundaryHeat q;
     if(trial) {
-        // Stage both histories. The view selector never participates in a step.
-        auto control=air;
+        // Stage the playable pair before the final transactional solver.
+        // Publication after its advance must not allocate or throw.
+        static_assert(std::is_nothrow_move_assignable_v<IndependentAir::Flow> &&
+                      std::is_nothrow_move_assignable_v<AirField> &&
+                      std::is_nothrow_move_assignable_v<IndependentAir> &&
+                      std::is_nothrow_move_assignable_v<AirMaterials>);
+        using Clock=std::chrono::steady_clock;
+        auto start=modelMs?Clock::now():Clock::time_point{};
+        auto mark=[&](size_t i) {
+            if(!modelMs) return;
+            auto end=Clock::now();
+            (*modelMs)[i]+=std::chrono::duration<double,std::milli>(end-start).count();
+            start=end;
+        };
         auto next=trial->field;
         auto policy=trial->policy;
         policy.wind=air.wind;
         IndependentAir::Flow flow;
         auto solids=trial->solids;
         next.step(policy,nullptr,&flow,nullptr,&solids);
+        mark(0);
+        auto control=air;
         control.step(false,nullptr,&q);
         double change=0;
         for(size_t i=0;i<air.sheets.size();++i)
             change+=control.sheets[i].owner.budget().exported-air.sheets[i].owner.budget().exported;
+        mark(1);
+        if(extra) {
+            extra->advance(air,*trial);
+            mark(2);
+        }
         trial->controlToAir=change;
         trial->solids=std::move(solids);
         if(!next.burners().front().fuel) next.burners().front().on=false;
@@ -204,7 +241,7 @@ void DraftSite::layout(const std::vector<std::optional<Box>> &next) {
     if(!trial) {air.layout(next);return;}
     auto staged=air;
     staged.layout(next);
-    trial->bind(staged);
+    trial->bind(staged,{},extra?&extra->solids:nullptr);
     air=std::move(staged);
     invalidateFlow();
 }
@@ -303,11 +340,36 @@ save::Bytes DraftSite::checkpoint() const {
     file.put(trial?labMagic:wood?woodMagic:draftMagic);
     file.put(records::checksum(payload.data));
     file.data.insert(file.data.end(),payload.data.begin(),payload.data.end());
-    return file.data;
+    if(!extra) return file.data;
+    extra->audit(air,*wood);
+    records::Writer all,envelope;
+    all.put(unsigned(file.data.size()));
+    all.data.insert(all.data.end(),file.data.begin(),file.data.end());
+    extra->write(all);
+    envelope.put(threeMagic);
+    envelope.put(records::checksum(all.data));
+    envelope.data.insert(envelope.data.end(),all.data.begin(),all.data.end());
+    return std::move(envelope.data);
 }
 void DraftSite::restore(records::View data) {
     records::Reader r{data};
     auto version=r.get();
+    if(version==threeMagic) {
+        records::valid(trial.has_value());
+        auto sum=r.get();
+        records::valid(records::checksum(r.rest)==sum);
+        auto pair=r.take(r.get());
+        records::valid(records::Reader{pair}.get()==labMagic);
+        DraftSite next(true,trial->style);
+        next.restore(pair);
+        next.extra.emplace();
+        next.extra->load(r,next.air,*next.trial);
+        records::valid(r.rest.empty());
+        next.view=view;
+        next.editing=editing;
+        *this=std::move(next);
+        return;
+    }
     records::valid(version==(trial?labMagic:wood?woodMagic:draftMagic) || (trial && version==legacyLab));
     auto hash=r.get();
     records::valid(records::checksum(r.rest)==hash);
@@ -352,6 +414,8 @@ void DraftSite::restore(records::View data) {
         paired->bind(next,restored);
         paired->audit();
     }
+    extra.reset();
+    if(view==AirView::experimental) view=AirView::series;
     trial=std::move(paired);
     air=std::move(next);
     wood=rack;
@@ -363,12 +427,31 @@ void DraftSite::restore(records::View data) {
 double DraftSite::lift() const {
     Box cut{{3,3,3},{4,3.01,4}};
     if(trial && !trial->fresh) return 0;
+    if(experimental()) return extra->lift();
     return adaptive()?trial->flow.through(1,cut):air.flow(1,cut);
 }
 std::vector<DraftSite::Face> DraftSite::faces() const {
     if(trial && !trial->fresh) return {};
     if(adaptive()) return trial->flow.faces();
     std::vector<Face> result;
+    if(experimental()) {
+        // Internal fine faces on the same 12^3 lattice as the display.
+        // Sheets are whole, axis-aligned square metres in this lab.
+        std::array<bool,3*1728> blocked{};
+        auto index=[](Vec p,int axis){return axis*1728+int(2*p.x)+12*(int(2*p.y)+12*int(2*p.z));};
+        for(auto &t:panelTiles(*trial->policy.panels,{6,6,6})) blocked[index(t.low,t.axis)]=!t.open;
+        result.reserve(3*11*144);
+        for(int d=0;d<3;++d) {
+            Vec n{double(d==0),double(d==1),double(d==2)};
+            for(double z=.25;z<6;z+=.5) for(double y=.25;y<6;y+=.5) for(double x=.25;x<6;x+=.5) {
+                Vec low{x,y,z};
+                if(low[d]>=5.5 || blocked[index(low,d)]) continue;
+                Vec centre=low+n*.25;
+                result.push_back({centre,(Vec{1,1,1}-n)*.5,d,.25,extra->gas.air().flux(centre,d)});
+            }
+        }
+        return result;
+    }
     result.reserve(air.links.size());
     for(auto &link:air.links) if(link.b>=0) {
         auto &a=air.cells[link.a],&b=air.cells[link.b];

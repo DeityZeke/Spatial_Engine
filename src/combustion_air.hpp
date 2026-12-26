@@ -64,6 +64,13 @@ class CombustionAir {
     // Place the existing burner between ticks. The last receipt still
     // describes its previous burn. Gas histories stay in world coordinates.
     void relocate(size_t index,Vec position);
+    // The caller owns the displaced stock. Keep the exact remaining air
+    // energy equivalent when changing feed or exchanging charges.
+    void setCharge(size_t index,FuelCharge,double remainingAirJ,double kgPerSecond);
+    bool matches(int width,int height,Box bounds,Profile profile) const {
+        return field.width==width && field.height==height && field.world==bounds && preset==profile &&
+               field.policy.regionTiles==ThermalFlow::defaultRegionTiles;
+    }
     struct Census {
         size_t heat{},soot{},hot{},outsideGas{},outsideOxygen{},outsideRegions{};
         size_t unprojectedGas{},unprojectedOxygen{},recordBytes{};

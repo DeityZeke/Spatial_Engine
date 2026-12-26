@@ -3,7 +3,8 @@
             auto &rack=site.rack();
             constexpr auto pos=RGB(93,244,220),neg=RGB(255,173,82),soft=RGB(178,205,210);
             auto panel=[&](int slot)->const MaterialAssembly & {
-                return site.series?*pair.solids.slots()[slot].owner:a.sheets[slot].owner;
+                return site.experimental()?*site.extra->solids.slots()[slot].owner:
+                       site.adaptive()?*pair.solids.slots()[slot].owner:a.sheets[slot].owner;
             };
             int target=site.occupant(selected);
             bool occupied=target>=0;
@@ -15,29 +16,32 @@
             // Matched source readings. Each column uses its own fuel and oxygen.
             label(16,16,300,mint,"AIR LAB    /    %s    %s    %.1f s",g.style==Style::grid?"Grid":"Mesh",
                   g.paused?"Paused":g.keys[VK_SHIFT]?"16x":"Live",a.ticks*a.dt);
-            label(16,44,300,ivory,"Q   View    /    %s",site.series?"Series   /   Coupled":"Control   /   Coupled");
+            label(16,44,300,ivory,"Q   View    /    %s    %s",site.experimental()?"Experimental":site.adaptive()?"Series":"Control",site.extra?"":"(pair)");
             label(16,72,300,gold,"%s      %s     %.1f kg/h",wind,source.on?"Lit":"Off",rack.rates[rack.feed]);
             label(16,100,300,soft,"Bundle   %.0f%% water     %s",100*rack.moisture[rack.selected],
                   g.flowOverlay?"Arrows on":"Arrows off");
             if(!g.profile.active || g.profile.right) {
-                const char *rows[]={"Matched","Air C","O2 %","Fire kW","Wood g","Soot mg"};
-                for(int i=0;i<6;++i) label(16,140+26*i,300,i?soft:ivory,"%s",rows[i]);
-                for(int i=0;i<2;++i) {
-                    auto &fire=i?a.fires.front():field.burners().front();
-                    auto &stock=i?*site.wood:pair.wood;
-                    auto r=i?a.at(fire.position):field.at(fire.position);
+                const char *rows[]={"Model","Air C","O2 %","Fire kW","Wood g","Soot mg"};
+                const char *names[]={"Series","Control","Exp."};
+                for(int i=0;i<6;++i) label(16,140+26*i,82,i?soft:ivory,"%s",rows[i]);
+                for(int i=0;i<(site.extra?3:2);++i) {
+                    auto &fire=i==2?site.extra->fire():i?a.fires.front():field.burners().front();
+                    auto &stock=i==2?site.extra->wood:i?*site.wood:pair.wood;
+                    auto r=i==2?site.extra->at(fire.position):i?a.at(fire.position):field.at(fire.position);
                     auto reaction=planBurn(fire.model,r.oxygen,fire.on,fire.fuel,a.dt).rate;
                     auto fuel=stock.remaining(fire,stock.selected);
-                    int x=126+94*i;
-                    auto ink=site.series==!i?mint:ivory;
-                    label(x,140,92,ink,"%s",i?"Control":"Series");
-                    label(x,166,92,ink,"%.1f",r.degrees);
-                    label(x,192,92,ink,"%.2f",100*r.oxygen);
-                    label(x,218,92,ink,"%.2f",stock.charge(stock.selected).use(reaction.watts).releasedJ*.001);
-                    label(x,244,92,ink,"%.1f",(fuel.fuelKg+fuel.waterKg)*1000);
-                    label(x,270,92,ink,"%.1f",1000*(i?a.inventory():field.inventory()).smoke);
+                    double soot=i==2?site.extra->gas.air().inventory().smoke:(i?a.inventory():field.inventory()).smoke;
+                    int x=98+82*i;
+                    bool active=int(site.view)==i;
+                    auto ink=active?mint:ivory;
+                    label(x,140,82,ink,"%s",names[i]);
+                    label(x,166,82,ink,"%.1f",r.degrees);
+                    label(x,192,82,ink,"%.2f",100*r.oxygen);
+                    label(x,218,82,ink,"%.2f",stock.charge(stock.selected).use(reaction.watts).releasedJ*.001);
+                    label(x,244,82,ink,"%.1f",(fuel.fuelKg+fuel.waterKg)*1000);
+                    label(x,270,82,ink,"%.1f",1000*soot);
+                    if(active) fill(x+8,140,58,2,mint);
                 }
-                fill(site.series?136:230,140,62,2,mint);
                 label(16,310,300,ivory,"FACE  %c   (%d, %d, %d)     %s",axis,site.cursor[0],site.cursor[1],site.cursor[2],
                       occupied?"Panel":site.held<0?"Open":"Lifted");
                 if(occupied) caption(16,338,"Panel blocks airflow",gold,300);
@@ -102,15 +106,20 @@
                 label(764,286,244,ivory,"%c / Y      %s","XYZ"[u],scales[g.channel]);
                 caption(764,314,"+ axis",pos,120);
                 caption(884,314,"- axis",neg,124);
-                auto stats=field.stats();
-                label(764,342,244,soft,"%zu air     %zu soot cells",site.series?stats.air.cells:a.cells.size(),
-                      site.series?stats.smoke.cells:a.smoke.size());
+                if(site.experimental()) {
+                    auto &gas=site.extra->gas;
+                    label(764,342,244,soft,"%zu gas   %zu O2 records",gas.air().records(),gas.oxygenRecords());
+                } else {
+                    auto stats=field.stats();
+                    label(764,342,244,soft,"%zu air     %zu soot cells",site.adaptive()?stats.air.cells:a.cells.size(),
+                          site.adaptive()?stats.smoke.cells:a.smoke.size());
+                }
                 double stored=0;
                 for(size_t i=0;i<a.sheets.size();++i) stored+=panel(int(i)).budget().stored;
                 label(764,370,244,gold,"All timber     %.1f kJ",stored*.001);
                 if(!pair.fresh) caption(764,398,"Awaiting flow sample",soft,244);
                 else {
-                    double q=(site.series?pair.solids.last().net():pair.controlToAir)/a.dt;
+                    double q=(site.experimental()?site.extra->solids.last().net():site.adaptive()?pair.solids.last().net():pair.controlToAir)/a.dt;
                     label(764,398,244,q>0?mint:ivory,"%s   %.1f W",q>0?"Wood to air":"Air to wood",std::abs(q));
                 }
             }
@@ -133,6 +142,7 @@
             }
             if(pair.fresh) {
                 double up=site.lift();
+                if(std::abs(up)<.0005) up=0;
                 label(352,80,320,up>0?mint:up<0?gold:soft,"Shaft probe   /   Y 3 m    %+.3f m3/s",up);
             }
             if(g.until>GetTickCount64()) caption(368,398,g.notice,mint);
@@ -143,4 +153,4 @@
             else caption(16,436,"C   Show editor      Space   Lift / fit      E   Focus face      Home   Overview",gold,992);
             caption(16,466,"0   Clear      1   Wall      2   Courtyard      3   Seal      4   Gap      5   Crossflow      6   Shaft      7   Cap      C   Edit",ivory,992);
             caption(16,496,"Q  Compare    A  Arrows    Tab  Section    F  Fire    M  Wood    R  Feed    G  Wind    B  Reverse    P  Pause    Shift  16x",mint,992);
-            caption(16,526,"Drag / arrows   Orbit      W/S   Zoom      F5   Save pair      F9   Load pair      F3   Profile      H   Hide      Esc   Exit",ivory,992);
+            caption(16,526,"Drag / arrows   Orbit      W/S   Zoom      F5   Save lab      F9   Load lab      F3   Profile      H   Hide      Esc   Exit",ivory,992);

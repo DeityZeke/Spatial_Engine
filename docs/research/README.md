@@ -2,6 +2,10 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Air Lab construction experiments
+
+[R11a](../../benchmarks/results/README.md#three-playable-atmospheres) gives players three simultaneous histories. For R11b, let players vary the thermal mass of individual panels, then compare structures with the same apertures and different amounts of stored heat. Start with a cold branch for each build. Extinguish, cap, reopen, reverse the wind and relight. Measure wood energy returned, oxygen recovery and soot remaining alongside shaft flow. Check whether the weaker experimental relight persists with matched initial stocks. Keep material identity through moves and saves. Leave the wider cabin integration decision open.
+
 ## Optional third Air Lab view
 
 [R10z](../../benchmarks/results/README.md#matched-air-lab-replay) supports trying the experimental model alongside Series and Control in both clients. Start with independent histories under identical inputs. Keep the view selector passive. Cover panel placement, moving the source, switching wood bundles and feed rates, wind, exhaustion, saving and reopening. Preserve the playable pair for old saves that lack a third history. Compare startup and per-frame costs at 16× time, controller feedback, soot visibility and the early response to a wall breach, cap and relight. Make any difference between the models visible without implying which one is correct.

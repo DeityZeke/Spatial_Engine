@@ -124,11 +124,11 @@ static void paired(Style style) {
         policy.wind=control.air.wind;
         for(int i=0;i<ticks;++i) {
             lab.step();control.step();solo.step(policy,nullptr,nullptr,nullptr,&standalone.solids);
-            lab.series=!lab.series;
+            lab.cycleView();
             auto f=lab.faces();
             auto probe=lab.selected(f);
             double sum=probe.low+probe.high+probe.whole;
-            double expected=lab.series?lab.trial->flow.through(lab.axis,lab.target()):
+            double expected=lab.adaptive()?lab.trial->flow.through(lab.axis,lab.target()):
                                       control.air.flow(lab.axis,lab.target());
             check(std::abs(sum-expected)<1e-10);
             check(lab.at(lab.fire().position).degrees>12);
@@ -155,7 +155,7 @@ static void paired(Style style) {
     check(!lab.trial->fresh && lab.faces().empty());
     run(400);
     for(bool series:{false,true}) {
-        lab.series=series;
+        lab.view=series?AirView::series:AirView::control;
         auto cut=lab.selected(lab.faces());
         check(cut.tiles.size()==4 && cut.high<0 && cut.low>0);
     }
@@ -215,7 +215,7 @@ static void measure(Style style) {
             double t=ms(start);
             costs.push_back(t);total+=t;
             start=Clock::now();
-            lab.series=i%2==0;
+            lab.view=i%2==0?AirView::series:AirView::control;
             auto cut=lab.selected(lab.faces());
             check(cut.tiles.size()<=4);
             queries+=ms(start);
@@ -223,7 +223,7 @@ static void measure(Style style) {
         std::sort(costs.begin(),costs.end());
         auto saved=lab.checkpoint();
         for(bool series:{true,false}) {
-            lab.series=series;
+            lab.view=series?AirView::series:AirView::control;
             auto f=lab.fire();
             auto r=lab.at(f.position);
             auto u=lab.rack().spent(f);
