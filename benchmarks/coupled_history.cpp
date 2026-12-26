@@ -11,6 +11,16 @@ using namespace hearth_fixture;
 namespace {
 using Clock=std::chrono::steady_clock;
 using R=SharedAir::Resolution;
+using E=CombustionAir::Execution;
+constexpr std::string_view label(E e) {
+    switch(e) {
+        case E::scan:return "scan";
+        case E::local:return "local";
+        case E::selective:return "selective";
+        case E::soa:return "soa";
+    }
+    throw std::invalid_argument("Unknown execution");
+}
 constexpr int ticks=1200;
 constexpr double stock=6;
 double elapsed(Clock::time_point start) {
@@ -73,10 +83,10 @@ struct Errors {
 // Keep both burner slots and the same world while varying only the retained
 // population. No special initialization access to either channel.
 void quietSweep() {
-    using E=CombustionAir::Execution;
     std::cout<<"execution,background,phase,mean_us,p99_us,allocations,idle_ticks,gas,oxygen,"
-               "gas_donors,oxygen_donors,air_J,soot_g,deficit_m3\n";
-    for(int count:{0,64,512,2048,4096}) for(auto mode:{E::scan,E::local}) {
+               "gas_donors,oxygen_donors,air_J,soot_g,deficit_m3,gas_staged,oxygen_staged,gas_published,oxygen_published,retries,live_bytes\n";
+    for(int count:{0,64,512,2048,4096}) for(auto mode:{E::scan,E::local,E::selective,E::soa}) {
+        auto base=allocation::live;
         CombustionAir a(128,6,{{},{128,6,128}},R::fine,false,mode);
         constexpr Vec fire{8.25,.25,8.25};
         auto id=a.light(fire,1,rate);
@@ -100,7 +110,7 @@ void quietSweep() {
             if(lit) for(int i=0;i<ticks;++i) a.advance(0);
             auto calls=allocation::calls;
             size_t idle=0;
-            double gas=0,oxygen=0;
+            double gas=0,oxygen=0,gs=0,os=0,gp=0,op=0,retries=0;
             std::array<double,ticks> times;
             for(auto &us:times) {
                 auto start=Clock::now();
@@ -109,32 +119,100 @@ void quietSweep() {
                 idle+=w.idle;
                 gas+=w.air.gasDonors;
                 oxygen+=w.oxygenDonors;
+                gs+=w.air.gasStaged;os+=w.oxygenStaged;
+                gp+=w.air.gasPublished;op+=w.oxygenPublished;retries+=w.oxygenRetries;
             }
             auto allocations=allocation::calls-calls;
             auto total=a.air().inventory();
             if(!lit) {
                 check(total==prior && a.deficit()==deficit);
-                if(mode==E::local) check(idle==ticks && !allocations && !gas && !oxygen);
+                if(mode!=E::scan) check(idle==ticks && !allocations && !gas && !oxygen);
             }
+            if(mode==E::selective || mode==E::soa)
+                check(gs==gas && os==oxygen && gp==gas && op==oxygen && !retries);
             check(a.air().inventory({{32,0,32},{96,1,96}})==prior);
             std::sort(times.begin(),times.end());
-            std::cout<<(mode==E::scan?"scan":"local")<<','<<count<<','<<(lit?"nearby":"idle")
+            std::cout<<label(mode)<<','<<count<<','<<(lit?"nearby":"idle")
               <<','<<std::accumulate(times.begin(),times.end(),0.)/ticks<<','<<times[1187]
               <<','<<allocations<<','<<idle<<','<<a.air().records()<<','<<a.oxygenRecords()
-              <<','<<gas/ticks<<','<<oxygen/ticks<<','<<total.joules<<','<<total.smoke<<','<<a.deficit()<<std::endl;
+              <<','<<gas/ticks<<','<<oxygen/ticks<<','<<total.joules<<','<<total.smoke<<','<<a.deficit()
+              <<','<<gs/ticks<<','<<os/ticks<<','<<gp/ticks<<','<<op/ticks<<','<<retries
+              <<','<<allocation::live-base<<std::endl;
         }
     }
 }
 
-void trial(std::string_view schedule,std::string_view walls,R mode,int height,bool scan) {
+// Isolate the layout comparison inside a single process. Each candidate
+// advances its own world. Rotate all six orders over the steady minute.
+void layoutTrial() {
+    constexpr std::array methods{E::local,E::selective,E::soa};
+    std::cout<<"fires,phase,block,position,execution,ticks,mean_us,p99_us,projection_us,transfer_us,"
+               "oxygen_us,publication_us,allocs,gas,gas_staged,gas_published,gas_bindings,solves,"
+               "air_J,soot_g,deficit_m3,export_J,export_g,export_m3\n";
+    for(int count:{2,20}) {
+        std::array<std::optional<CombustionAir>,3> worlds;
+        std::array<Ledger,3> ledgers{};
+        for(size_t i=0;i<methods.size();++i) {
+            auto &a=worlds[i].emplace(512,6,Box{{},{512,6,512}},R::fine,true,methods[i]);
+            for(int j=0;j<count;++j) a.light(location(j/2)+Vec{384.*(j%2),0,0},stock,rate);
+        }
+        std::array order{0,1,2};
+        for(int block=0;block<=6;++block) {
+            int steps=block?ticks/6:ticks;
+            int position=0;
+            for(int i:order) {
+                auto &a=*worlds[i];
+                auto &l=ledgers[i];
+                double project=0,transfer=0,oxygen=0,publish=0,staged=0,writes=0;
+                size_t bindings=0,solves=0;
+                std::array<double,ticks> times;
+                auto calls=allocation::calls;
+                for(int j=0;j<steps;++j) {
+                    auto t=Clock::now();
+                    auto w=a.advance(0);
+                    times[j]=elapsed(t);
+                    project+=w.air.us[SharedAir::Work::projection];
+                    transfer+=w.air.us[SharedAir::Work::transfer];
+                    publish+=w.air.us[SharedAir::Work::publication];
+                    oxygen+=w.oxygenUs;
+                    staged+=w.air.gasStaged;
+                    writes+=w.air.gasPublished;
+                    bindings+=w.air.routeBuilds;
+                    solves+=w.air.solves;
+                    l.add(w,{});
+                }
+                auto allocs=allocation::calls-calls;
+                auto gas=a.air().inventory();
+                check(std::abs(l.kg*16.8e6-l.other-gas.joules-l.exportJ)<.01);
+                check(std::abs(l.kg*2.1-gas.smoke-l.exportG)<1e-7);
+                check(std::abs(l.kg*1.244/FuelCharge::oxygenKgPerM3-a.deficit()-l.exportO)<1e-7);
+                std::sort(times.begin(),times.begin()+steps);
+                std::cout<<count<<','<<(block?"steady":"growth")<<','<<block<<','<<++position
+                  <<','<<label(methods[i])<<','<<steps<<','<<std::accumulate(times.begin(),times.begin()+steps,0.)/steps
+                  <<','<<times[steps*99/100-1]<<','<<project/steps<<','<<transfer/steps<<','<<oxygen/steps
+                  <<','<<publish/steps<<','<<allocs<<','<<a.air().records()<<','<<staged/steps<<','<<writes/steps
+                  <<','<<bindings<<','<<solves<<','<<gas.joules<<','<<gas.smoke<<','<<a.deficit()
+                  <<','<<l.exportJ<<','<<l.exportG<<','<<l.exportO<<std::endl;
+            }
+            for(int i:{1,2}) {
+                check(worlds[i]->air().inventory()==worlds[0]->air().inventory());
+                check(worlds[i]->deficit()==worlds[0]->deficit());
+                check(ledgers[i].exportJ==ledgers[0].exportJ && ledgers[i].exportG==ledgers[0].exportG &&
+                      ledgers[i].exportO==ledgers[0].exportO);
+            }
+            if(block) std::next_permutation(order.begin(),order.end());
+        }
+    }
+}
+
+void trial(std::string_view schedule,std::string_view walls,R mode,int height,E execution) {
     bool shuttle=schedule=="shuttle",leave=schedule=="leave",fade=schedule=="fade";
     bool move=schedule=="move" || shuttle || leave;
     bool films=walls=="timber";
     auto base=allocation::live;
     std::optional<Chamber> box;
     if(walls!="open") box.emplace(timber,true);
-    using Execution=CombustionAir::Execution;
-    CombustionAir air(512,height,{{},{512,double(height),512}},mode,true,scan?Execution::scan:Execution::local);
+    CombustionAir air(512,height,{{},{512,double(height),512}},mode,true,execution);
     Vec origin=location(move?0:-1);
     for(int i:{0,1}) air.light(origin+Vec{384.*i,0,0},stock,rate);
     Ledger l;
@@ -166,7 +244,7 @@ void trial(std::string_view schedule,std::string_view walls,R mode,int height,bo
         double oxygen=0,prep=0,copy=0,exchange=0,deposit=0;
         size_t builds=0,solves=0,hits=0,copies=0,over=0;
         size_t idle=0,gasBindings=0,oxygenBindings=0,layouts=0;
-        double gathered=0,donors=0,oxygenDonors=0;
+        double gathered=0,donors=0,oxygenDonors=0,gs=0,os=0,gp=0,op=0,retries=0;
         for(int i=0;i<ticks;++i) {
             bool pause=move && minute%3==0 && minute<last && i==ticks-1;
             if(pause) for(int j:{0,1}) air.enable(j,false);
@@ -179,6 +257,8 @@ void trial(std::string_view schedule,std::string_view walls,R mode,int height,bo
             auto &f=w.films;
             idle+=w.idle;
             gasBindings+=a.routeBuilds;oxygenBindings+=w.oxygenBindings;layouts+=w.oxygenLayouts;
+            gs+=a.gasStaged;os+=w.oxygenStaged;gp+=a.gasPublished;op+=w.oxygenPublished;
+            retries+=w.oxygenRetries;
             gathered+=a.gathered;donors+=a.gasDonors;oxygenDonors+=w.oxygenDonors;
             regions+=a.regions;tiles+=a.cells;unknowns+=a.unknowns;
             builds+=a.operators;solves+=a.solves;hits+=a.hits;
@@ -223,18 +303,29 @@ void trial(std::string_view schedule,std::string_view walls,R mode,int height,bo
           <<','<<flow/ticks<<','<<from<<','<<to<<','<<(box?box->lining.stored():0)<<','<<gas.joules<<','<<l.exportJ
           <<','<<gas.smoke<<','<<l.exportG<<','<<air.deficit()<<','<<l.exportO<<','<<2*stock-l.kg<<','<<l.released
           <<','<<l.other<<','<<worst.energy<<','<<worst.wall<<','<<worst.soot<<','<<worst.oxygen<<','<<worst.fuel
-          <<','<<(scan?"scan":"local")<<','<<idle<<','<<gasBindings<<','<<oxygenBindings<<','<<layouts
-          <<','<<gathered/ticks<<','<<donors/ticks<<','<<oxygenDonors/ticks<<std::endl;
+          <<','<<label(execution)<<','<<idle<<','<<gasBindings<<','<<oxygenBindings<<','<<layouts
+          <<','<<gathered/ticks<<','<<donors/ticks<<','<<oxygenDonors/ticks
+          <<','<<gs/ticks<<','<<os/ticks<<','<<gp/ticks<<','<<op/ticks<<','<<retries<<std::endl;
     }
 }
 }
 int main(int argc,char **argv) try {
+    if(argc==2 && std::string_view(argv[1])=="layout") {
+        std::cout<<std::setprecision(12);
+        layoutTrial();
+        return 0;
+    }
     if(argc==2 && std::string_view(argv[1])=="quiet") {
         std::cout<<std::setprecision(12);
         quietSweep();
         return 0;
     }
-    if(argc!=5 && (argc!=6 || std::string_view(argv[5])!="scan")) return 2;
+    if(argc!=5 && argc!=6) return 2;
+    E execution=E::selective;
+    if(argc==6) {
+        for(auto e:{E::scan,E::local,E::selective,E::soa}) if(label(e)==argv[5]) execution=e;
+        if(label(execution)!=argv[5]) return 2;
+    }
     std::string_view schedule=argv[1],walls=argv[2],mode=argv[3],height=argv[4];
     if((schedule!="move" && schedule!="still" && schedule!="shuttle" && schedule!="leave" && schedule!="fade") ||
        (walls!="open" && walls!="timber" && walls!="isolated") ||
@@ -247,8 +338,9 @@ int main(int argc,char **argv) try {
         "remote_deficit_m3,unprojected_gas,unprojected_oxygen,unprojected_J,peak_K,incoming_C,incoming_g,"
         "source_C,origin_C,O2,flow_m3s,to_wall_J,to_air_J,wall_J,air_J,export_J,soot_g,export_g,deficit_m3,"
         "export_m3,left_kg,released_J,other_J,error_J,wall_error_J,soot_error_g,O2_error_m3,fuel_error_kg,"
-        "execution,idle_ticks,gas_bindings,oxygen_bindings,oxygen_layouts,gathered,gas_donors,oxygen_donors\n";
-    trial(schedule,walls,mode=="fine"?R::fine:R::mixed,height=="6"?6:8,argc==6);
+        "execution,idle_ticks,gas_bindings,oxygen_bindings,oxygen_layouts,gathered,gas_donors,oxygen_donors,"
+        "gas_staged,oxygen_staged,gas_published,oxygen_published,retries\n";
+    trial(schedule,walls,mode=="fine"?R::fine:R::mixed,height=="6"?6:8,execution);
 } catch(const std::exception &e) {
     std::cerr<<e.what()<<'\n';
     return 1;

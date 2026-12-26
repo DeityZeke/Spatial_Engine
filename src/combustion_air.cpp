@@ -57,7 +57,9 @@ void CombustionAir::Deficits::add(unsigned k,double v) {
     require(v>0 && cells[i].missing<=ambient);
 }
 CombustionAir::CombustionAir(int width,int height,Box world,SharedAir::Resolution movement,bool timings,Execution mode):
-    field(width,height,world,{},policy(movement,timings)),execution(mode) {}
+    field(width,height,world,{},policy(movement,timings)),execution(mode) {
+    if(mode==Execution::soa) field.columns.emplace();
+}
 size_t CombustionAir::light(Vec pos,double kg,double rate,FuelCharge charge) {
     require(field.world.contains(pos));
     fires.push_back({charge,charge.burner(pos,kg,rate)});
@@ -69,9 +71,10 @@ void CombustionAir::relocate(size_t index,Vec position) {
 }
 CombustionAir::Census CombustionAir::census(Box focus) const {
     Census c;
-    c.recordBytes=field.values.size()*sizeof(SharedAir::Entry)+current.cells.size()*sizeof(Deficits::Cell);
+    c.recordBytes=field.records()*sizeof(SharedAir::Entry)+current.cells.size()*sizeof(Deficits::Cell);
     for(auto &r:field.regions) c.outsideRegions+=!overlaps(r.box,focus);
-    for(auto &[k,v]:field.values) {
+    for(size_t i=0;i<field.records();++i) {
+        auto [k,v]=field.entry(i);
         Vec p{.5*k[0]+.25,.5*k[1]+.25,.5*k[2]+.25};
         double delta=std::abs(v.joules)/(AirField::capacity*cellVolume);
         c.heat+=v.joules!=0;
@@ -105,15 +108,16 @@ struct CombustionAir::Step final: SharedAir::Exchange {
     double wind;
     Work work;
     AirMaterials walls;
-    bool fixed{};
+    bool fixed{},partial{},retry{};
     Step(CombustionAir &a,double speed):owner(a),wind(speed) {
-        localized=a.execution==Execution::local;
+        localized=a.execution!=Execution::scan;
+        selective=a.execution==Execution::selective || a.execution==Execution::soa;
     }
 
     void scan(std::span<const SharedAir::Region> regions) {
         auto &out=owner.next;
         out.reset();
-        work.oxygenDonors=owner.current.cells.size();
+        work.oxygenStaged=work.oxygenDonors=owner.current.cells.size();
         for(auto cell:owner.current.cells) {
             Vec point=centre(cell.key);
             double spent=0;
@@ -156,6 +160,10 @@ struct CombustionAir::Step final: SharedAir::Exchange {
             owner.next.add(owner.current.cells[slot].key,amount);
             return;
         }
+        if(partial && r.movement.donors[slot].region<0) {
+            retry=true;
+            return;
+        }
         double &total=r.amounts[slot];
         if(!total) r.arrivals.push_back(slot);
         total+=amount;
@@ -166,6 +174,7 @@ struct CombustionAir::Step final: SharedAir::Exchange {
         if(fixed) {
             auto slot=owner.current.index.find(k);
             if(slot<owner.current.cells.size()) return receive(slot,amount);
+            if(partial) {retry=true;return;}
             rebuild();
         }
         owner.next.add(k,amount);
@@ -173,7 +182,10 @@ struct CombustionAir::Step final: SharedAir::Exchange {
     double missing(unsigned k) const {
         if(!fixed) return owner.next.get(k);
         auto slot=owner.current.index.find(k);
-        return slot==owner.current.cells.size()?0:owner.routes.amounts[slot];
+        if(slot==owner.current.cells.size()) return 0;
+        if(partial && owner.routes.movement.donors[slot].region<0)
+            return owner.current.cells[slot].missing;
+        return owner.routes.amounts[slot];
     }
     void route(std::span<const SharedAir::Region> regions,std::span<const Box> boxes) {
         auto &r=owner.routes;
@@ -185,6 +197,7 @@ struct CombustionAir::Step final: SharedAir::Exchange {
         work.oxygenBindings=r.movement.bind(boxes,cells.size(),false,[&](SharedAir::Key k) {
             return find(unsigned(k[0])|(unsigned(k[1])<<10)|(unsigned(k[2])<<20));
         });
+        if(work.oxygenBindings) r.runsValid=false;
         if(r.adjacent.size()!=cells.size()) {
             r.adjacent.resize(cells.size());
             for(size_t i=0;i<cells.size();++i) {
@@ -195,16 +208,36 @@ struct CombustionAir::Step final: SharedAir::Exchange {
                 }
             }
         }
+        // First-arrival order can interleave active and quiet receivers.
+        // A run can replace itself only if its end rank is unchanged.
+        if(selective && !wind && !r.runsValid) {
+            if(owner.order.empty()) {
+                owner.order.resize(cells.size());
+                for(unsigned j=0;j<cells.size();++j) owner.order[j]=j;
+            }
+            r.runs.clear();
+            for(unsigned j=0;j<cells.size();++j) {
+                if(r.movement.donors[owner.order[j]].region<0) continue;
+                if(r.runs.empty() || r.runs.back().end!=j) r.runs.push_back({j,j});
+                ++r.runs.back().end;
+            }
+            r.runsValid=true;
+        }
+        partial=selective && !wind && !cells.empty() && !r.complete(cells.size());
+        // A source in an unbound slot can create a new receiver after
+        // transport. Use the complete candidate from the start in this case.
+        if(partial) for(auto &f:owner.fires) if(f.burner.on && f.burner.fuel>0) {
+            int i=find(key(f.burner.position));
+            if(i<0 || r.movement.donors[i].region<0) {partial=false;break;}
+        }
         fixed=true;
-        r.amounts.assign(cells.size(),0);
         r.arrivals.clear();
-        for(unsigned j=0;j<cells.size();++j) {
-            unsigned i=owner.order.empty()?j:owner.order[j];
+        auto donor=[&](unsigned i) {
             auto [region,tile]=r.movement.donors[i];
             auto cell=cells[i];
             if(region<0 && !wind) {
                 receive(i,cell.missing);
-                continue;
+                return;
             }
             ++work.oxygenDonors;
             double spent=0;
@@ -228,7 +261,31 @@ struct CombustionAir::Step final: SharedAir::Exchange {
                 }
             }
             receive(i,cell.missing*(1-spent));
+        };
+        if(partial) {
+            r.amounts.resize(cells.size());
+            for(auto run:r.runs) {
+                work.oxygenStaged+=run.end-run.first;
+                for(unsigned j=run.first;j<run.end;++j) r.amounts[owner.order[j]]=0;
+            }
+            size_t expected=0;
+            for(auto run:r.runs) {
+                expected+=run.end-run.first;
+                for(unsigned j=run.first;j<run.end;++j) donor(owner.order[j]);
+                if(retry || r.arrivals.size()!=expected) {retry=true;break;}
+            }
+            if(!retry) return;
+            // Replay from committed quantities, including the exact placement
+            // of quiet arrivals between runs. No fuel or film work yet.
+            ++work.oxygenRetries;
+            partial=false;
+            work.exportedDeficit=0;
+            work.oxygenDonors=0;
+            r.arrivals.clear();
         }
+        work.oxygenStaged+=cells.size();
+        r.amounts.assign(cells.size(),0);
+        for(unsigned j=0;j<cells.size();++j) donor(owner.order.empty()?j:owner.order[j]);
     }
     std::span<const SharedAir::Deposit> stage(std::span<const SharedAir::Region> regions,std::span<const Box> boxes,
                                               const std::function<double(Vec)> &readJ) override {
@@ -283,7 +340,7 @@ struct CombustionAir::Step final: SharedAir::Exchange {
             add(k,f.last.oxygenKg/FuelCharge::oxygenKgPerM3);
             if(f.last.airJ) owner.deposits.push_back({b.position,{1000*f.last.sootKg,f.last.airJ}});
         }
-        if(fixed && owner.routes.arrivals.size()!=owner.current.cells.size()) rebuild();
+        if(fixed && !partial && owner.routes.arrivals.size()!=owner.current.cells.size()) rebuild();
         return owner.deposits;
     }
 };
@@ -292,7 +349,7 @@ CombustionAir::Work CombustionAir::advance(double wind,std::shared_ptr<const Air
                                            AirMaterials *materials) {
     // A completed quiescent step certifies the last receipts, geometry,
     // movement and retained state. All external wake inputs are checked.
-    bool still=execution==Execution::local && wind==0 && !panels && !materials &&
+    bool still=execution!=Execution::scan && wind==0 && !panels && !materials &&
         std::none_of(fires.begin(),fires.end(),[](auto &f){return f.burner.on && f.burner.fuel>0;});
     if(still && quiet) {
         Work w;
@@ -311,11 +368,24 @@ CombustionAir::Work CombustionAir::advance(double wind,std::shared_ptr<const Air
     if(materials) *materials=std::move(step.walls);
     fires.swap(pending);
     quiet=still && !step.work.air.regions;
-    if(step.fixed) {
+    if(step.partial) {
+        size_t pos=0;
+        for(auto run:routes.runs) for(unsigned j=run.first;j<run.end;++j) {
+            auto i=routes.arrivals[pos++];
+            current.cells[i].missing=routes.amounts[i];
+            order[j]=i;
+        }
+        step.work.oxygenPublished=pos;
+    } else if(step.fixed) {
+        // A complete run survives any permutation of the same addresses.
+        if(wind || !routes.complete(current.cells.size())) routes.runsValid=false;
+        step.work.oxygenPublished=current.cells.size();
         order.swap(routes.arrivals);
         for(size_t i=0;i<current.cells.size();++i) current.cells[i].missing=routes.amounts[i];
     } else {
         std::swap(current,next);
+        step.work.oxygenPublished=current.cells.size();
+        routes.runsValid=false;
         order.clear();
         routes.movement.valid=false;
         routes.adjacent.clear();

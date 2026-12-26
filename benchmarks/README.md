@@ -2,6 +2,16 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Selective atmospheric publication
+
+Build Release `coupled_history_bench`. The last optional argument of each history is now `scan`, `local`, `selective` (default) or `soa`. Use `local` to reproduce R10n. [Source](coupled_history.cpp) · [Results](results/README.md#selective-atmospheric-publication).
+
+1. Repeat the 13 [R10m histories](#coupled-atmospheric-histories) with selective traversal. Also run `move open fine 6 local`, `move open fine 6 soa` and `still open fine 6 soa`. Compare the R10n minute fields excluding clocks, deadline counts, allocations and the execution label. Keep pressure, exports, errors, source probes, bindings and accepted donors in the comparison.
+2. Run `quiet` three times serially using the [same pilot](#localized-atmospheric-execution). Check all four paths. On both selective variants require counts of staged and published records to match moving donors, with zero retries in the measured windows.
+3. Run `layout` three times serially. Two or twenty simultaneous open fires burn in a 512 × 6 × 512 m domain, with pairs 384 m apart and 16 m between rows. Three separate worlds run cached full traversal, selective traversal and selective gas columns. Report the initial 1,200 ticks separately. Compare the next six 200-tick blocks using each of the six execution orders once. Check the ledgers and exact agreement of inventory and exports at block ends. Timings cover complete advances, including address maintenance and publication. Compare the two selective variants to isolate the gas layout.
+
+History and quiet CSV fields `gas_staged` and `oxygen_staged` count existing slots prepared per tick, including cleared slots on discarded oxygen attempts. `gas_published` and `oxygen_published` count quantity slots written on commit, including unchanged quantities if copied. `retries` counts oxygen replays per window. Donors refer to the accepted pass. A staged slot need not change physically. Allocations measure ordinary C++ allocation requests. Diagnostics and inventory audits outside advance are excluded from tick timing.
+
 ## Localized atmospheric execution
 
 Build `coupled_history_bench` and repeat all 13 [R10m commands](#coupled-atmospheric-histories). Append `scan` to any history command to select the original global loops. In particular run `coupled_history_bench fade open fine 6 scan` for a live cooldown control. Compare all earlier CSV columns except clocks, deadline misses and allocations against the [archived minutes](results/2026-12-25-r10m-history.csv). Keep the 512 m square, the exact source schedule, full ledger audits, both pressure modes and all boundary conditions.

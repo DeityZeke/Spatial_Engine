@@ -2,6 +2,13 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Cost of active atmospheric transport
+
+[R10o](../../benchmarks/results/README.md#selective-atmospheric-publication) distinguishes quiet records left in place from weak regions that still move. Compare direct fixed-pitch receiver indices and a compact per-region face stream with the current gas neighbour walk. Count actual nonzero faces, distinct receivers, ordered oxygen retries and the cost of invalidating the stream after support or geometry changes. Keep the existing active physics and conservation checks for this comparison. Consider shared pages for held readers separately if snapshot or high-water capacity dominates. The [SpatialLab guide](SpatialLab.md) points to activity masks, writer populations and retained observations in the companion experiments.
+
+- Does a calm region spend more time visiting faces, addressing targets or reducing amounts? Test stationary, moving and wind-driven cases. Recheck the quiet sweep and reported retained bytes before accepting additional index storage.
+- Evaluate lower cadence for slowly changing residuals only as a separate approximation, with explicit wake and error budgets. Mixing and open-boundary recovery still need independent checks before moving the fixed-volume trial to the clients.
+
 ## Selective atmospheric publication
 
 The owner's ECS analogy suggested maintaining packed references to relevant physical records. [R10n](../../benchmarks/results/README.md#localized-atmospheric-execution) uses integer slot pairs for temperature gathering and stable receiver slots for oxygen. When one fire remains active the same 1,200 moving donors still cost more alongside thousands of quiet addresses. Compare small lists of changed slots, contiguous runs and unchanged regional pages. Measure the cost of maintaining those lists, reader retention and rollback alongside the gains in staging and publication. The [SpatialLab comparison guide](SpatialLab.md) points to Spatial.Activity and the distinction between stored and active information.

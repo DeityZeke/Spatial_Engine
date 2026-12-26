@@ -1,5 +1,13 @@
 # Acceptance tests
 
+## Selective atmospheric publication
+
+Run CTest `combustion_air` and `lining`. [Differential checks](combustion_air.cpp) · [Contact](lining.cpp) · [Workloads](../benchmarks/README.md#selective-atmospheric-publication).
+
+- Compare cached full traversal, selective traversal and the gas column layout to scan. Change support, relocate, join, reverse wind and return to calm. Compare totals and exports each tick and periodically check every address in fine and mixed pressure modes.
+- Place weak deposits before and after a strong fire in arrival order. Exercise both a skipped population and oxygen replay. Require staged and published counts to equal moving donors on stable partial steps. Compare point, profile and bounded inventory reads across layouts.
+- Hold a reader and force a final temperature rejection. Retry successfully against scan, then relocate to a quiet address and require retained heat plus the deposit. Check pressure activation on the next tick and subsequent wind changes. Reuse material rollback and wake tests. Long history, allocation and timing checks remain separate.
+
 ## Localized atmospheric execution
 
 Run CTest `combustion_air` and `lining`. [Source routing](combustion_air.cpp) · [Material wake](lining.cpp) · [Protocol](../benchmarks/README.md#localized-atmospheric-execution).

@@ -115,14 +115,34 @@ SharedAir::Key SharedAir::address(Vec point) const {
     double h=pitch(point);
     return {int(point.x/h)*int(h*2),int(point.y/h)*int(h*2),int(point.z/h)*int(h*2)};
 }
+void SharedAir::Columns::replace(std::span<const Entry> entries) {
+    // Finish all potentially failing allocations before changing sizes.
+    auto n=entries.size();
+    keys.reserve(n);
+    smoke.reserve(n);
+    joules.reserve(n);
+    keys.resize(n);
+    smoke.resize(n);
+    joules.resize(n);
+    for(size_t i=0;i<n;++i) {
+        keys[i]=entries[i].first;
+        smoke[i]=entries[i].second.smoke;
+        joules[i]=entries[i].second.joules;
+    }
+}
 SharedAir::Contents SharedAir::at(Vec point) const {
     auto key=address(point);
+    if(columns) {
+        auto &keys=columns->keys;
+        auto it=std::lower_bound(keys.begin(),keys.end(),key);
+        return it==keys.end() || *it!=key?Contents{}:entry(it-keys.begin()).second;
+    }
     auto it=std::lower_bound(values.begin(),values.end(),key,[](auto &e,Key k){return e.first<k;});
     return it==values.end() || it->first!=key?Contents{}:it->second;
 }
 SharedAir::Contents SharedAir::inventory() const {
     Contents total;
-    for(auto &[key,v]:values) add(total,v);
+    for(size_t i=0;i<records();++i) add(total,entry(i).second);
     return total;
 }
 SharedAir::Contents SharedAir::inventory(Box b) const {
@@ -130,7 +150,8 @@ SharedAir::Contents SharedAir::inventory(Box b) const {
     for(auto fine:detail) if(aligned(b,fine,.5)) covered=true;
     require(covered || (policy.adaptive && aligned(b,world,.5)));
     Contents total;
-    for(auto &[key,v]:values) {
+    for(size_t i=0;i<records();++i) {
+        auto [key,v]=entry(i);
         Vec lo=low(key);
         if(covered) {
             if(b.contains(lo)) add(total,v);
@@ -207,7 +228,8 @@ unsigned SharedAir::ParentIndex::insert(unsigned key) {
 SharedAir::Profile SharedAir::profile() const {
     Profile out;
     double grams=0,variance=0;
-    for(auto &[k,v]:values) {
+    for(size_t i=0;i<records();++i) {
+        auto [k,v]=entry(i);
         double h=pitch(low(k));
         out.fineRecords+=h==.5;
         out.peakSmoke=std::max(out.peakSmoke,v.smoke/volume(h));
@@ -308,7 +330,8 @@ struct SharedAir::Maintenance {
         routes.valid=false;
         owners.clear();
         for(auto &[id,g]:parents) {g.previous=g.mask;g.mask=0;}
-        for(auto &[k,v]:air.values) {
+        for(size_t i=0;i<air.records();++i) {
+            auto k=air.entry(i).first;
             auto pos=low(k);
             auto [it,created]=parents.try_emplace(parent(pos));
             auto &g=it->second;
@@ -706,7 +729,9 @@ std::vector<Box> SharedAir::supports(const AirPanels *panels) const {
         for(auto p:(cache?cache->hot:local->hot)) include(p);
         return boxes;
     }
-    for(auto &[key,v]:values) if(v.joules!=0) {
+    for(size_t i=0;i<records();++i) {
+        auto [key,v]=entry(i);
+        if(!v.joules) continue;
         Vec pos=low(key);
         if(std::abs(v.joules)>policy.threshold*AirField::capacity*volume(pitch(pos))) include(pos);
     }
@@ -828,7 +853,7 @@ SharedAir::Work SharedAir::advanceWith(double seconds,double speed,std::shared_p
             timer.mark(work,Work::summary);
             if(exchange && exchange->localized) {
                 // Fixed, unlimited transport needs no adaptive neighbour votes.
-                c.each([](unsigned,auto &g){g.hot=false;});
+                if(!exchange->selective) c.each([](unsigned,auto &g){g.hot=false;});
             } else layout=decide(c,speed,panels.get(),deposits,boxes,work);
             timer.mark(work,Work::decision);
             if(layout) {
@@ -842,7 +867,7 @@ SharedAir::Work SharedAir::advanceWith(double seconds,double speed,std::shared_p
             timer.mark(work,Work::remap);
             auto result=transport<true>(seconds,speed,std::move(panels),deposits,boxes,ages,work,&c,exchange);
             // Release high-water workspace after large retirements.
-            if(values.empty() || c.oversized(values.size()))
+            if(!records() || c.oversized(records()))
                 state.reset();
             return result;
         } catch(...) {
@@ -878,7 +903,12 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
     if constexpr(persistent && std::is_same_v<Directory,Maintenance>) {
         if(exchange && exchange->localized) {
             routes=&c->routes;
-            work.routeBuilds=routes->bind(boxes,values.size(),true,[&](Key k){return c->find(k);});
+            work.routeBuilds=routes->bind(boxes,records(),true,[&](Key k){return c->find(k);});
+            if(work.routeBuilds && exchange->selective) {
+                routes->active.clear();
+                for(unsigned i=0;i<records();++i)
+                    if(routes->donors[i].region>=0) routes->active.push_back(i);
+            }
         }
     }
     std::vector<Region> staged;
@@ -901,13 +931,13 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             auto &inputs=routes->inputs[staged.size()];
             work.gathered+=inputs.size();
             for(auto [slot,tile]:inputs) {
-                double joules=values[slot].second.joules;
+                double joules=columns?columns->joules[slot]:values[slot].second.joules;
                 thermal|=joules!=0;
                 degrees[tile]=joules/(AirField::capacity*.125);
             }
-        } else for(size_t i=0;i<values.size();++i) {
+        } else for(size_t i=0;i<records();++i) {
             ++work.gathered;
-            auto &[key,v]=values[i];
+            auto [key,v]=entry(i);
             Vec lo=low(key);
             if(!v.joules || !b.contains(lo)) continue;
             double h=c?(c->route(key,i).group->detailed()?.5:1):pitch(lo);
@@ -933,12 +963,34 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
     work.regions=staged.size();
     timer.mark(work,Work::projection);
     scratch.clear();
-    if(lookup.size()>std::max<size_t>(32,8*values.size())) std::vector<int>{}.swap(lookup);
+    if(lookup.size()>std::max<size_t>(32,8*records())) std::vector<int>{}.swap(lookup);
     std::fill(lookup.begin(),lookup.end(),-1);
-    if(c) c->begin(values.size());
+    // In calm air artificial projection boundaries have zero normal
+    // velocity. Every previous pressure trigger is in the selected set.
+    bool selective=routes && exchange->selective;
+    bool sparse=selective && !speed && routes->active.size()<records();
+    size_t count=sparse?routes->active.size():records();
+    auto indexAt=[&](size_t j)->size_t {return sparse?routes->active[j]:j;};
+    if constexpr(std::is_same_v<Directory,Maintenance>) {
+        if(sparse) {
+            c->output.resize(records());
+            for(unsigned i:routes->active) c->output[i]={};
+        } else if(c) c->begin(records());
+    } else c->begin(records());
+    work.gasStaged=count;
+    // A new key, retirement or an external write to an unprojected
+    // receiver needs a complete ordered candidate. Preserve old tails.
+    auto expand=[&] {
+        if(!sparse) return;
+        for(size_t i=0;i<records();++i) if(routes->donors[i].region<0)
+            c->destination(int(i))=entry(i).second;
+        sparse=false;
+        work.gasStaged=records();
+    };
     auto direct=[&](int slot,Contents v) {
         if(slot<0) return false;
         ++work.direct;
+        if(sparse && routes->donors[slot].region<0) expand();
         add(c->destination(slot),v);
         return true;
     };
@@ -947,11 +999,15 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         if(c && direct(c->find(k),v)) return;
         add(receive(k),v);
     };
-    for(size_t index=0;index<values.size();++index) {
-        auto &[key,v]=values[index];
+    // Keep donor selection fixed even if an incoming transfer expands staging.
+    const bool indexed=sparse;
+    for(size_t j=0;j<count;++j) {
+        size_t index=indexed?routes->active[j]:j;
+        auto [key,v]=entry(index);
         Vec lo=low(key);
         auto owner=c?c->route(key,index):typename Directory::Route{};
         auto *group=owner.group;
+        if(selective) group->hot=false;
         double h=c?(group->detailed()?.5:1):pitch(lo),spent=0;
         // Across a fine face the low bit on that axis toggles. A coarse
         // receiver has only slot zero. Missing addresses use normal routing.
@@ -1082,31 +1138,71 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
     if(exchange) {
         // Old addresses have direct slots. New arrivals are still staged
         // in scratch. A missing tile is ambient and stays unallocated.
-        deposits=exchange->stage(staged,boxes,[this,c](Vec p) {
+        auto readJ=[&](Vec p) {
             auto k=address(p);
             int slot=c->find(k);
-            if(slot>=0) return c->destination(slot).joules;
+            if(slot>=0) {
+                if(sparse && routes->donors[slot].region<0) return entry(slot).second.joules;
+                return c->destination(slot).joules;
+            }
             int i=scratch.empty()?-1:lookup[scratchSlot(k)];
             return i<0?0.:scratch[i].second.joules;
-        });
+        };
+        // The synchronous stage borrows the reader. Keep the capture off the heap.
+        deposits=exchange->stage(staged,boxes,std::cref(readJ));
     }
     for(auto &s:deposits) {
         require(s.amount.smoke>=0);
         put(address(s.point),s.amount);
     }
     timer.mark(work,Work::transfer);
-    bool ordered=false;
-    if(c) {
+    // Validate every affected slot before writing any committed quantity.
+    // On stable layouts neither the ordered key vector nor quiet values move.
+    bool patch=selective && scratch.empty();
+    count=sparse?routes->active.size():records();
+    if(patch) {
+        c->hot.clear();
+        constexpr double capacity=AirField::capacity*.125;
+        for(size_t j=0;j<count;++j) {
+            auto i=indexAt(j);
+            auto v=c->destination(int(i));
+            if(v==Contents{}) {patch=false;break;}
+            double t=v.joules/capacity;
+            require(t>=-200 && t<=2000);
+            if(std::abs(v.joules)>policy.threshold*capacity) {
+                auto &g=*c->route(entry(i).first,i).group;
+                if(!g.hot) {
+                    c->hot.push_back(g.origin());
+                    g.hot=true;
+                }
+            }
+        }
+    }
+    bool ordered=patch;
+    if(patch) {
+        work.gasPublished=count;
+        for(size_t j=0;j<count;++j) {
+            auto i=indexAt(j);
+            auto v=c->destination(int(i));
+            if(columns) {
+                columns->joules[i]=v.joules;
+                columns->smoke[i]=v.smoke;
+            } else values[i].second=v;
+        }
+    } else if(c) {
+        expand();
+        if(selective) c->each([](unsigned,auto &g){g.hot=false;});
         // Unseen keys alone went through receive(). Existing slots are
         // already in canonical order, including after partial retirement.
         ordered=scratch.empty();
         c->hot.clear();
         if constexpr(std::is_same_v<Directory,Maintenance>) c->unbound=!ordered;
-        for(size_t i=0;i<values.size();++i) {
-            auto route=c->route(values[i].first,i);
+        for(size_t i=0;i<records();++i) {
+            auto [k,old]=entry(i);
+            auto route=c->route(k,i);
             auto v=c->take(route);
             auto &g=*route.group;
-            if(v!=values[i].second) g.dirty=true;
+            if(v!=old) g.dirty=true;
             if(ordered && v.joules) {
                 double capacity=AirField::capacity*(g.detailed()?.125:1);
                 double t=v.joules/capacity;
@@ -1118,7 +1214,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             }
             if(v==Contents{}) continue;
             if(scratch.size()>=budget) throw std::length_error("Shared air inventory budget");
-            scratch.emplace_back(values[i].first,v);
+            scratch.emplace_back(k,v);
         }
     }
     if(ordered) ++work.ordered;
@@ -1133,10 +1229,14 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         }
     }
     if(c) c->finish(*this,ordered,work);
+    if(!patch) {
+        work.gasPublished=scratch.size();
+        if(columns) columns->replace(scratch);
+        else values.swap(scratch);
+    }
     regions.swap(staged);
-    values.swap(scratch);
     scratch.clear();
-    if(scratch.capacity()>std::max<size_t>(32,4*values.size())) std::vector<Entry>{}.swap(scratch);
+    if(scratch.capacity()>std::max<size_t>(32,4*records())) std::vector<Entry>{}.swap(scratch);
     geometry=std::move(panels);
     wind=speed;
     timer.mark(work,Work::publication);

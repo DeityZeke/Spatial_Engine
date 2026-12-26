@@ -1,6 +1,7 @@
 #pragma once
 #include "thermal_flow.hpp"
 #include <functional>
+#include <optional>
 
 namespace spatial {
 // Sparse local excess inventories with independently activated movement.
@@ -32,7 +33,7 @@ class SharedAir {
         size_t summaries{},decisions{},reused{},direct{},ordered{},created{},retired{},rebinds{},layouts{};
         size_t localChanges{},single{},partial{},dense{},slotCapacity{};
         size_t regions{},cells{},unknowns{},operators{},solves{},hits{},rows{},transfers{};
-        size_t gathered{},routeBuilds{},gasDonors{};
+        size_t gathered{},routeBuilds{},gasDonors{},gasStaged{},gasPublished{};
         size_t splits{},merges{},held{};
         double imbalance{};
         Contents exported{},toFine{},toCoarse{};
@@ -50,7 +51,7 @@ class SharedAir {
     Contents inventory(Box aligned) const;
     Contents at(Vec point) const; // total in the containing inventory cell
     double pitch(Vec point) const;
-    size_t records() const {return values.size();}
+    size_t records() const {return columns?columns->keys.size():values.size();}
     const void *operatorAt(Vec point) const;
     // Diagnostic only. -1 if unbound. Never a durable spatial identity.
     int localSlot(Vec point) const;
@@ -76,6 +77,7 @@ class SharedAir {
         struct Input {unsigned slot;int tile;};
         std::vector<Box> supports;
         std::vector<Location> donors;
+        std::vector<unsigned> active; // XYZ order for fixed inventory
         std::vector<std::vector<Input>> inputs;
         bool valid{};
         bool bind(std::span<const Box>,size_t,bool gather,const std::function<int(Key)> &find);
@@ -83,7 +85,7 @@ class SharedAir {
     // Internal fixed-pitch sources may read this step's unpublished
     // movement and stage deposits. Publication remains with the owner.
     struct Exchange {
-        bool localized{};
+        bool localized{},selective{};
         // All readers share the same post-advection, pre-source inventory.
         virtual std::span<const Deposit> stage(std::span<const Region>,std::span<const Box>,
                                                const std::function<double(Vec)> &readJ)=0;
@@ -97,6 +99,18 @@ class SharedAir {
     Policy policy;
     double wind{};
     using Entry=std::pair<Key,Contents>;
+    // Dedicated layout trial for fixed inventory. Only one representation
+    // owns committed quantities. Staging and receiver arithmetic stay identical.
+    struct Columns {
+        std::vector<Key> keys;
+        std::vector<double> smoke,joules;
+        void replace(std::span<const Entry>);
+    };
+    std::optional<Columns> columns;
+    Entry entry(size_t i) const {
+        if(columns) return {columns->keys[i],{columns->smoke[i],columns->joules[i]}};
+        return values[i];
+    }
     std::vector<Entry> values,scratch;
     std::vector<int> lookup; // temporary index into unpublished scratch
     // Dense ordinals for packed spatial keys. No per-parent allocation.

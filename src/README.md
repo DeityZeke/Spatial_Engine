@@ -48,9 +48,20 @@ The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies f
 - Keep the regular pressure guard around coarse disturbances. Never merge a fresh ring of otherwise absent air. With 2 m cells present, advance every resident leaf. The one-metre sleeping distance no longer bounds physical reach. Heat, density and oxygen still advance together every 50 ms. Republish thermal pages only on a change to heat, its weight or representation. The solver still inspects resident state.
 - For a fully awake multiscale solve, cache ordered per-cell pressure contributions. Six equal coefficients use a fixed row. Other rows use an extra list. A panel edit invalidates the cache. Regridding may retain unaffected rows. Eight Jacobi sweeps alternate density buffers. `step(true)` retains the face loop as a control on the same discretization. The [measurements](../benchmarks/results/README.md#multiscale-air) include retained cache capacity. Peak scratch counts principal solve vectors, excluding temporary cache construction, topology staging and allocator overhead.
 
+### Selective atmospheric publication
+
+[CombustionAir](combustion_air.hpp) defaults to `Execution::selective` for the headless fixed-volume experiment. Select `local` to keep R10n's full traversal with cached routing or `scan` for the original search. All use the same pressure, fuel and material rules. The underlying [SharedAir](shared_air.cpp) adaptive and compact paths keep their existing publication rules.
+
+- **Gas.** With zero wind, artificial pressure boundaries have zero normal velocity. All previous temperature triggers lie inside the current supports. Bind an ascending list of covered gas slots with the gathering map. Clear and advance only these slots, retaining the committed quantities until validation. Read untouched values directly for contact. Expand the candidate for a write outside the list, a new address or an exact retirement. Rebuild the hot-parent list in key order. On a stable layout, validate all affected temperatures before overwriting any committed quantity.
+- **Oxygen.** Cache contiguous runs of active ranks in the previous first-arrival permutation. Clear their receiver slots and replay the runs in order. If positive arrivals change the count at a gap, a new destination appears or a quiet slot would receive flow, abandon that attempt and replay the full traversal from committed inputs before contact or combustion. Reset the export receipt on replay. An enabled, stocked burner outside the bound population selects full staging up front. When ranks fit, patch only the affected amounts and permutation entries after gas validation.
+- **Wake and memory.** Nonzero wind traverses both populations. Geometry changes feed the projection as usual. Rebind on changed spatial supports or slot assignments. A held copy retains its values. Gas execution caches detach on write. Ordered scratch, route tables and slot-indexed accumulator capacity can still scale with stored population. Selectivity saves recurring memory traffic on stable steps. Layout growth, full fallback, explicit inventories, snapshot copying and cold binding can still visit every record.
+- **Separate layout experiment.** `Execution::soa` keeps the selective algorithm and stores authoritative gas keys, soot and joules in three vectors. Gathering reads only joules. New layouts split ordered candidate pairs into columns after reserving capacity. Existing oxygen storage, paired output accumulators and pressure arrays stay the same. Only one gas layout owns the physical inventory. This tests a specific layout choice for a specific workload.
+
+[Tests](../tests/README.md#selective-atmospheric-publication) · [Measurements](../benchmarks/results/README.md#selective-atmospheric-publication)
+
 ### Localized atmospheric execution
 
-[CombustionAir](combustion_air.hpp) defaults to `Execution::local`. For the R10m control pass `Execution::scan` after the timing flag. The fixed half-metre solver has three kinds of information.
+R10n used `Execution::local` in [CombustionAir](combustion_air.hpp). For the R10m control pass `Execution::scan` after the timing flag. The fixed half-metre solver has three kinds of information.
 
 | Owner | Contents | Lifetime |
 | --- | --- | --- |

@@ -8,7 +8,7 @@ namespace spatial {
 // oxygen equivalent travels with the independently projected movement.
 class CombustionAir {
   public:
-    enum class Execution { scan, local };
+    enum class Execution { scan, local, selective, soa };
     struct Fire {
         FuelCharge charge;
         Burner burner;
@@ -20,13 +20,13 @@ class CombustionAir {
         FuelUse used{};
         double exportedDeficit{}; // equivalent m³
         size_t sharedLimits{};
-        size_t oxygenBindings{},oxygenDonors{},oxygenLayouts{};
+        size_t oxygenBindings{},oxygenDonors{},oxygenLayouts{},oxygenStaged{},oxygenPublished{},oxygenRetries{};
         bool idle{};
         double oxygenUs{};
         AirMaterials::FilmWork films{};
     };
     CombustionAir(int width,int height,Box world,SharedAir::Resolution=SharedAir::Resolution::fine,
-                  bool timings=false,Execution=Execution::local);
+                  bool timings=false,Execution=Execution::selective);
     size_t light(Vec position,double fuelKg,double kgPerSecond,FuelCharge charge=FuelCharge{});
     // Place the existing burner between ticks. The last receipt still
     // describes its previous burn. Gas histories stay in world coordinates.
@@ -68,6 +68,12 @@ class CombustionAir {
         std::vector<std::array<int,6>> adjacent;
         std::vector<double> amounts;
         std::vector<unsigned> arrivals;
+        struct Run {unsigned first,end;};
+        std::vector<Run> runs; // positions in first-arrival order
+        bool runsValid{};
+        bool complete(size_t n) const {
+            return runsValid && runs.size()==1 && runs.front().end-runs.front().first==n;
+        }
     } routes;
     std::vector<Fire> fires,pending;
     std::vector<SharedAir::Deposit> deposits;

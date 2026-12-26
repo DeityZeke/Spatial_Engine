@@ -1,5 +1,52 @@
 # Experimental results
 
+## Selective atmospheric publication
+
+2026-12-25 · R10o following ba3ec4d. [Explore the twenty-stop routes](2026-12-25-r10o-history.html) · [Minute records](2026-12-25-r10o-history.csv) · [Quiet sweep](2026-12-25-r10o-quiet.csv) · [Layout experiment](2026-12-25-r10o-layout.csv) · [Protocol](../README.md#selective-atmospheric-publication) · [Code](../../src/README.md#selective-atmospheric-publication) · [Tests](../../tests/README.md#selective-atmospheric-publication).
+
+**One live fire beside quiet history.** The new path prepared and published exactly 1,200 slots per channel every measured tick, with zero replays. Full traversal with cached addresses wrote 1,272 to 5,368 slots per channel as remote deposits accumulated. Median of three serial means, µs per tick. With both burners disabled, every cached path bypassed all 1,200 ticks without an allocation at every population.
+
+| Retained remote addresses | Scan | Cached full | Selective | Selective SoA |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 126.5 | 100.4 | 97.8 | 98.6 |
+| 64 | 126.6 | 101.6 | 98.0 | 98.0 |
+| 512 | 141.4 | 112.1 | 98.2 | 97.9 |
+| 2,048 | 203.2 | 154.0 | 98.0 | 101.7 |
+| 4,096 | 293.0 | 224.1 | 100.4 | 102.2 |
+
+**Separate layout experiment.** Only the authoritative gas layout changes between the last two columns. Each world has two or twenty simultaneous fires. Growth is the median of three first-minute means in fixed order. Steady is the median of eighteen 200-tick block means, balancing all six orders in each run. Values in µs per tick. These runs and the quiet sweeps ran serially after the longer histories.
+
+| Fires | Phase | Cached full | Selective | Selective SoA |
+| ---: | --- | ---: | ---: | ---: |
+| 2 | Growth | 299.1 | 265.8 | 265.7 |
+| 2 | Steady | 206.5 | 200.4 | 200.7 |
+| 20 | Growth | 2818.5 | 2730.0 | 2797.9 |
+| 20 | Steady | 2262.5 | 2187.3 | 2186.0 |
+
+At steady load the two selective variants differed by less than 0.2% for both fire counts. For twenty fires, splitting the columns reduced the median projection phase from 632 to 617 µs, while transfer rose from 1,441 to 1,446 µs. Phase medians need not add up to the median tick. SoA required 170 additional ordinary allocations during twenty-fire growth. There is no consistent full-step advantage here. This comparison leaves the oxygen and receiver layouts unchanged.
+
+**Long histories at minute 60.** Write counts are means per step. Stored counts are end-of-minute gas entries. The fine open trip includes three runs of this milestone's binary. The other rows use selective traversal. Live memory in decimal MB includes execution metadata. The last column counts oxygen replays over 1,200 steps.
+
+| Route | Mean ms | p99 ms | Live MB | Stored | Gas writes | O₂ writes | Replays |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stationary open | 0.276 | 1.357 | 1.61 | 2,544 | 2,400 | 2,400 | 0 |
+| Stationary timber | 0.419 | 0.594 | 2.02 | 2,880 | 2,880 | 2,880 | 0 |
+| Two stops open | 0.578 | 1.547 | 3.22 | 6,528 | 4,800 | 4,800 | 0 |
+| Twenty open · cached full | 3.630 | 5.168 | 22.05 | 50,880 | 50,880 | 50,880 | 0 |
+| Twenty open · selective | 3.595 | 5.016 | 22.88 | 50,880 | 26,170 | 26,337 | 8 |
+| Twenty open · SoA | 3.703 | 6.490 | 22.41 | 50,880 | 26,170 | 26,337 | 8 |
+| Twenty timber | 4.926 | 7.983 | 28.37 | 57,870 | 35,877 | 36,647 | 42 |
+| Twenty open · mixed | 5.344 | 8.514 | 23.50 | 51,840 | 46,547 | 46,642 | 21 |
+| Twenty timber · mixed | 7.130 | 19.603 | 38.95 | 68,544 | 65,520 | 65,544 | 52 |
+
+The fine open trip cut gas publication from 343 to 106 µs per step. Across minutes 55–60, full and selective traversal averaged 4.068 and 4.065 ms per step respectively. The total saving is too small to distinguish from timing variation. At minute 60, 36 remote pressure regions still participated alongside the current two. Movement and preparation dominate. The fine selective run used 0.83 MB more live memory than full traversal. SoA had slightly different vector capacities. The logical payload per record stayed the same.
+
+**Checks and scope.** Windows Release, LLVM MinGW, Ryzen 7 7800X3D. Across 804 selective minutes, all 61 comparable [R10n](#localized-atmospheric-execution) columns matched at CSV precision. This excludes clocks, deadline misses, allocations and the execution label. The 266 additional control, layout and confirmation rows matched their corresponding R10n histories too. Across 964,800 primary steps, maximum ledger errors stayed below 0.000123 J, 1.6 × 10⁻¹¹ g soot and 7.0 × 10⁻¹² m³ oxygen equivalent. The slowest step took 43.272 ms. Long runs shared the host with other work. Timing differences there are indicative.
+
+The archive labels the initial callback as `reader=original`. After the histories, borrowing the synchronous reader removed one ordinary allocation per tick. A repeat of `still open fine 6` in the CPU build (`reader=borrowed`) reduced minute 60 allocations from 23,684 to 22,484. Quiet and layout sweeps use this final version. The earlier [cooldown discrepancy](#coupled-atmospheric-histories) persists. These headless results leave the playable clients on Series and Control.
+
+**Decision.** Use selective traversal with paired gas records for the fixed-volume trial. Keep SoA available for measurement. Next isolate [active transport costs](../../docs/research/README.md#cost-of-active-atmospheric-transport) before changing the physics or update frequency.
+
 ## Localized atmospheric execution
 
 2026-12-25 · R10n following b223720. [Interactive comparison](2026-12-25-r10n-history.html) · [Minute records](2026-12-25-r10n-history.csv) · [Quiet population sweep](2026-12-25-r10n-quiet.csv) · [Protocol](../README.md#localized-atmospheric-execution) · [Implementation](../../src/README.md#localized-atmospheric-execution) · [Tests](../../tests/README.md#localized-atmospheric-execution).

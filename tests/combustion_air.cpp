@@ -140,10 +140,10 @@ void quietHistory() {
 
 // Use the original scan as an exact differential oracle, including the
 // order of floating point additions when multiple donors share a target.
-void routes(R mode) {
+void routes(R mode,CombustionAir::Execution execution) {
     using E=CombustionAir::Execution;
     Box extent{{},{16,4,8}};
-    CombustionAir local(16,4,extent,mode),scan(16,4,extent,mode,false,E::scan);
+    CombustionAir local(16,4,extent,mode,false,execution),scan(16,4,extent,mode,false,E::scan);
     Vec far{12.25,.25,3.25};
     for(auto *a:{&local,&scan}) {
         a->light(source,1,rate);
@@ -154,7 +154,7 @@ void routes(R mode) {
     for(int t=0;t<260;++t) {
         if(t==115) for(auto *a:{&local,&scan}) a->relocate(1,{6.25,.25,3.25});
         if(t==175) for(auto *a:{&local,&scan}) a->relocate(0,far);
-        double wind=t<90?0:t<155?.5:-.75;
+        double wind=t<90 || t>=220?0:t<155?.5:-.75;
         auto before=local.air().records();
         auto x=local.advance(wind),y=scan.advance(wind);
         check(x.air.gathered<=before && y.air.gathered==before*y.air.regions);
@@ -176,6 +176,61 @@ void routes(R mode) {
     check(reused);
     check(reduced && background);
     check(joined);
+}
+// Grow around a live source with weak deposits on either side of it
+// in key and arrival order. Recover the original order across wind changes.
+void selective(CombustionAir::Execution mode) {
+    using E=CombustionAir::Execution;
+    Box box{{},{32,4,32}};
+    CombustionAir a(32,4,box,R::fine,false,mode),scan(32,4,box,R::fine,false,E::scan);
+    Vec left{.25,.25,.25},fire{16.25,.25,16.25},right{30.25,.25,30.25};
+    for(auto *s:{&a,&scan}) {
+        s->light(left,1e-7,rate);
+        s->light(fire,1,rate);
+        s->light(right,1e-7,rate);
+    }
+    auto step=[&](double wind) {
+        auto x=a.advance(wind),y=scan.advance(wind);
+        check(a.air().inventory()==scan.air().inventory() && a.deficit()==scan.deficit());
+        check(a.air().records()==scan.air().records() && a.oxygenRecords()==scan.oxygenRecords());
+        check(x.exportedDeficit==y.exportedDeficit && x.air.exported==y.air.exported);
+        for(Vec p:{left,fire,right}) check(a.air().at(p)==scan.air().at(p) && a.oxygen(p)==scan.oxygen(p));
+        return x;
+    };
+    step(0);
+    auto frozen=a.air().at(right);
+    size_t skipped=0,retries=0;
+    for(int i=0;i<360;++i) {
+        auto w=step(0);
+        retries+=w.oxygenRetries;
+        if(w.air.gasPublished<a.air().records() && w.oxygenPublished<a.oxygenRecords()) {
+            ++skipped;
+            check(w.air.gasPublished==w.air.gasStaged && w.air.gasStaged==w.air.gasDonors);
+            check(w.oxygenPublished==w.oxygenStaged && w.oxygenStaged==w.oxygenDonors);
+        }
+    }
+    check(skipped && retries && a.air().at(right)==frozen);
+    check(a.air().profile().peakSmoke==scan.air().profile().peakSmoke);
+    check(a.air().inventory({{30,0,30},{31,1,31}})==frozen);
+    // Fail after staging selected donors. A copied reader and the next
+    // successful step must see the original committed values and order.
+    FuelProperties hot;
+    hot.joules=1e10;
+    auto id=a.light(fire,1,.1,FuelCharge(hot));
+    auto held=a;
+    reject([&]{a.advance(0);});
+    check(a.air().inventory()==held.air().inventory() && a.deficit()==held.deficit());
+    check(a.sources()[id].burner.fuel==held.sources()[id].burner.fuel);
+    a.enable(id,false);
+    step(0);
+    // Relighting on an existing quiet address must add to its old value.
+    for(auto *s:{&a,&scan}) s->relocate(1,right);
+    auto w=step(0);
+    check(a.air().at(right).joules==frozen.joules+w.used.airJ);
+    check(w.air.gasPublished==a.air().records() && w.oxygenPublished==a.oxygenRecords());
+    check(step(0).air.regions==2);
+    for(double wind:{.75,0.,-.5,0.}) for(int i=0;i<8;++i) step(wind);
+    check(held.air().at(right)==frozen);
 }
 void competition() {
     for(bool reverse:{false,true}) {
@@ -272,8 +327,12 @@ int main() {
     independent();
     relocation();
     quietHistory();
-    routes(R::fine);
-    routes(R::mixed);
+    using E=CombustionAir::Execution;
+    for(auto e:{E::local,E::selective,E::soa}) {
+        routes(R::fine,e);
+        routes(R::mixed,e);
+        if(e!=E::local) selective(e);
+    }
     competition();
     rollback();
     for(auto r:{R::fine,R::mixed,R::core}) feedback(r);
