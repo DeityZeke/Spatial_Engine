@@ -8,13 +8,13 @@ The default render target and screenshots are **1920 × 1080**. The starting win
 
 ## Air Lab
 
-Launch [Microvoxel AirLab.cmd](../microvoxel/AirLab.cmd) or [Traditional 3D AirLab.cmd](../traditional_3d/AirLab.cmd) after rebuilding. Each opens the same 6 m construction experiment with a lit fire and a sealed box. Three atmospheres advance together. **Q** cycles Series, Control and Experimental, even while paused. Press it twice from the starting view to see Experimental. Series tracks smoke on an independent grid. Control uses the original field. Experimental uses the newer [combustion solver](../../src/README.md#three-playable-atmospheres). Each owns its fuel, oxygen, soot and timber heat. Changes in the amount burned are part of the comparison.
+Launch [Microvoxel AirLab.cmd](../microvoxel/AirLab.cmd) or [Traditional 3D AirLab.cmd](../traditional_3d/AirLab.cmd) after rebuilding. Each opens the same 6 m construction experiment with a lit fire and a sealed box. Three atmospheres advance together. **Q** cycles Series, Control and Experimental, even while paused. Press it twice from the starting view to see Experimental. Series tracks smoke on an independent grid. Control uses the original field. Experimental uses the newer [combustion solver](../../src/README.md#three-playable-atmospheres). Each owns its fuel, oxygen, soot and panel heat. Changes in the amount burned are part of the comparison.
 
 ![Two-way flow through an opening in the Microvoxel Air Lab](air-lab.png)
 
 1. Hold **Shift** for about 12 seconds of real time to build up heat and smoke. Release it and press **Space** to lift the highlighted upper panel. Press **E** to focus the camera. Wait for the initial rush to settle, or advance another second with **Shift**. Press **P** to freeze all histories.
 2. **Tab** cycles heat, soot, oxygen and airflow. In the soot view the world tint amplifies optical depth to make thin plumes visible. The chart uses the measured concentration. **A** toggles the selected face arrows and the overlay on the scalar charts. The airflow chart always shows available flow. Teal indicates positive-axis travel and amber negative-axis travel. For the starting wall, +X goes into the box. Other openings can face either way. Arrow length and thickness indicate relative speed. The signed meters report volumes per second, including the net across both bands. Roof probes split along Z.
-3. Compare with **Q**. The left table gives local gas temperature and oxygen at the source, gross fire power, current bundle mass and total soot still in the field. **All timber** includes parked panels in the selected history. The watts below it show net transfer over the last step. **Space** closes the hole. A geometry edit or a wind change invalidates arrows until the next step. Resume with **P**.
+3. Compare with **Q**. The left table gives local gas temperature and oxygen at the source, gross fire power, current bundle mass and total soot still in the field. **All panels** includes parked panels in the selected history. The watts below it show net transfer over the last step. **Space** closes the hole. A geometry edit or a wind change invalidates arrows until the next step. Resume with **P**.
 4. **Home** returns to the overview. Drag or use arrow keys to orbit, **W/S** to zoom. Use the [Draft editor](#draft) to build a different enclosure with up to 36 panels. **C** shows or hides the guide, **J/L**, **I/K** and **U/O** move it, **T** changes axis and **V** moves the fire on the floor. The cut follows the cursor and samples 0.25 m into the selected metre along Z or X. The gold marks locate the selected edge. A coarse face has only a whole-face reading. A missing interface has no resolved rate.
 5. Try **5** with wind **G**, reverse it with **B**, then build a shaft with **6** and cap it with **7**. The [wood controls](#wood-fire) **F**, **M** and **R** apply to all histories. An empty stock cannot burn. **H** hides diagnostics and **Esc** exits.
 
@@ -22,13 +22,24 @@ Launch [Microvoxel AirLab.cmd](../microvoxel/AirLab.cmd) or [Traditional 3D AirL
 
 **Measure the cost.** Press **F3** and let time run. Compare microseconds per tick for each model with the total simulation time per frame. **F4** exports the selected view's counters and each model's elapsed milliseconds per frame. See the [chimney comparison](../../benchmarks/results/README.md#three-playable-atmospheres) for a repeatable experiment.
 
-**Move a thermal gradient.** After heating, pause and note the timber number, stored energy, two faces and core. The starting +X face is inside. Lift with **Space**, press **J** once and **Space** again to move that panel one metre out. The number and temperatures follow it. Held and spare panels keep their temperatures fixed. Resume to exchange heat with the new surroundings.
+### Construction materials
 
-**Watch the draft persist.** In a fresh sealed run, hold **Shift** until about 200 simulated seconds. Press **F** to extinguish the fire and **6** to fit a shaft. Return to the overview with **Home**. Advance about five more real seconds with **Shift**. Look for **Wood to air** and positive flow with zero fire power. Cap it with **7**. The shaft probe always measures resolved upward flow over X and Z from 3 to 4 m at Y = 3 m, even if the shaft is absent. Small rates can round to zero.
+![A copper panel above the inlet of a stone enclosure in Microvoxel Air Lab](air-materials.png)
+
+1. Press **P** to pause. **F5** saves your current experiment if you want to come back to it. **F6** while paused starts a **new cold trial**. It clears the previous heat, smoke and elapsed time, restores fresh air and refills the bundles. It keeps the layout, materials, held panel, source location, wind, bundle choice, feed and ignition setting. It leaves the disk save alone.
+2. Before the first tick, **Y** cycles all 36 panels through timber, stone, copper, iron and insulation. **N** cycles just the panel under the guide, or the held panel over an empty spot. From a fresh launch try **Y**, then **N** for one copper panel in a stone enclosure. **6** adds the shaft using available stock. **P** runs the trial.
+3. Compare the selected panel's mass, heat capacity in kJ/K, stored heat, face temperatures and core. The extra decimal places reveal small simulated changes in metal. **Space** moves real panels during play. Each keeps its material and heat history. Changing the material itself requires cold setup.
+4. For a [matched test](../../benchmarks/results/README.md#air-lab-materials), use the open shaft, dry wood, still air and the 4.5 kg/h feed. Burn for 200 simulated seconds. Turn off the fire with **F** and watch how long the updraft lasts. Check whether the walls keep absorbing heat. Relight after 300 s. Pause and use **F6** then **Y** to try the next material.
+
+### Panel experiments
+
+**Move a thermal gradient.** After heating, pause and note the panel number, stored energy, two faces and core. The starting +X face is inside. Lift with **Space**, press **J** once and **Space** again to move that panel one metre out. The number and temperatures follow it. Held and spare panels keep their temperatures fixed. Resume to exchange heat with the new surroundings.
+
+**Watch the draft persist.** In a fresh sealed run, hold **Shift** until about 200 simulated seconds. Press **F** to extinguish the fire and **6** to fit a shaft. Return to the overview with **Home**. Advance about five more real seconds with **Shift**. Look for **Panels to air** and positive flow with zero fire power. Cap it with **7**. The shaft probe always measures resolved upward flow over X and Z from 3 to 4 m at Y = 3 m, even if the shaft is absent. Small rates can round to zero.
 
 ![Warm timber returning heat to the air through an open shaft in Traditional 3D](air-heat.png)
 
-This is an orbit inspection tool for rectangular sheets, with no free walking or arbitrary mesh obstacles. The editor changes axes. Face reversal and other materials are [headless experiments](../../benchmarks/results/README.md#atmospheric-material-exchange).
+This is an orbit inspection tool for rectangular sheets, with no free walking or arbitrary mesh obstacles. The editor changes axes. Face reversal remains a [headless experiment](../../benchmarks/results/README.md#atmospheric-material-exchange).
 
 ## Wood fire
 

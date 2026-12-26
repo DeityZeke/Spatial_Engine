@@ -50,10 +50,20 @@ struct AirField {
     struct Contact { int cell; bool positive; double area; };
     struct Leaf { Vec centre; double size; Gas gas; int tracer{}; };
     struct Block { int start,count; };
+    struct SheetMaterial {
+        double density,specificHeat,conductivity;
+        bool operator==(const SheetMaterial &) const = default;
+    };
+    static constexpr SheetMaterial timber{600,1600,.15};
     struct Sheet {
         MaterialAssembly owner;
         std::optional<Box> shape;
         std::vector<Contact> contacts;
+        std::shared_ptr<const ThermalStencil> stencil;
+        SheetMaterial material() const {
+            auto &m=owner.definitions().front();
+            return {m.density,m.specificHeat,m.conductivity};
+        }
     };
     int width, height;
     Resolution resolution;
@@ -98,6 +108,8 @@ struct AirField {
     explicit AirField(int width=6,int height=6,Resolution=Resolution::adaptive);
     // One aligned square metre of impermeable material per slot. A missing
     // shape parks that owner insulated, keeping all its stored heat.
+    // Issue parked stock once, before stepping. Layout alone still adds timber.
+    void issueSheets(std::span<const SheetMaterial>);
     void layout(std::span<const std::optional<Box>>);
     // Exhaustive mode is a parity control for the quiet-region scheduler.
     // Optional cumulative wall-clock milliseconds. Excluded from checkpoints.
@@ -110,7 +122,7 @@ struct AirField {
     double flow(int axis, Box aperture) const;
     size_t bytes() const;
     save::Bytes save() const;
-    static AirField load(records::View);
+    static AirField load(records::View,std::span<const SheetMaterial> allowed={});
   private:
     void checkpointHeader(records::Writer &) const;
     save::Bytes checkpointFile(const records::Writer &) const;

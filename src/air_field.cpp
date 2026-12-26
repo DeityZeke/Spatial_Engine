@@ -11,15 +11,16 @@ double elapsed(Clock::time_point start) {
 void check(bool ok) { if(!ok) throw std::invalid_argument("Invalid air field"); }
 constexpr Vec axes[]={{1,0,0},{0,1,0},{0,0,1}};
 constexpr Box slab{{0,0,-1./32},{1,1,1./32}};
-constexpr ThermalMaterial timber{slab,600,1600,.15,AirField::ambient};
-MaterialAssembly make(size_t i) {
-    MaterialAssembly m(SolidGeometry::boxes,100+i,{}, {timber},AirField::ambient);
+AirField::Sheet makeSheet(std::span<const AirField::Sheet> stock,AirField::SheetMaterial material) {
+    auto [density,cp,k]=material;
+    check(density>0 && cp>0 && k>0 && std::isfinite(density*cp+k));
+    MaterialAssembly m(SolidGeometry::boxes,100+stock.size(),{}, {{slab,density,cp,k,AirField::ambient}},AirField::ambient);
     m.layers(2,1./128);
-    return m;
-}
-const ThermalStencil &stencil() {
-    static const ThermalStencil s(make(0).solid().body);
-    return s;
+    // Only the layer geometry and conductivity enter this immutable stencil.
+    std::shared_ptr<const ThermalStencil> stencil;
+    for(auto &s:stock) if(s.material().conductivity==k) {stencil=s.stencil;break;}
+    if(!stencil) stencil=std::make_shared<ThermalStencil>(m.solid().body);
+    return {std::move(m),{},{},std::move(stencil)};
 }
 // Geometry support is deliberately narrow. Reject partial faces rather
 // than classifying them by a point sample and allowing a leak.
@@ -88,6 +89,13 @@ FieldReading AirField::at(Vec p) const {
     int i=index(p);
     return i<0?FieldReading{ambient,oxygen,0,1}:read(cells[i]);
 }
+void AirField::issueSheets(std::span<const SheetMaterial> materials) {
+    check(!ticks && sheets.empty() && materials.size()<=96);
+    std::vector<Sheet> next;
+    next.reserve(materials.size());
+    for(auto m:materials) next.push_back(makeSheet(next,m));
+    sheets.swap(next);
+}
 void AirField::layout(std::span<const std::optional<Box>> shapes) {
     check(shapes.size()<=96 && shapes.size()>=sheets.size());
     if(sparse()) {
@@ -119,7 +127,7 @@ void AirField::patch(std::span<const std::optional<Box>> shapes) {
         if(sheets[i].shape && shapes[i]!=sheets[i].shape)
             cover(sheets[i].owner.solid().body.pose(),-1);
     for(size_t i=0;i<shapes.size();++i) {
-        if(i>=next.size()) next.push_back({make(i),{},{}});
+        if(i>=next.size()) next.push_back(makeSheet(next,timber));
         auto &sheet=next[i];
         if(shapes[i]==sheet.shape) continue;
         sheet.contacts.clear();
@@ -712,9 +720,10 @@ void AirField::solve(bool exhaustive,Work &stats,Timings *cost,BoundaryHeat *hea
         }
         auto &m=staged.emplace_back(&sheet,sheet.owner).second;
         std::vector<Film> films;
+        double resistance=1./8+1./(256*sheet.material().conductivity);
         for(auto face:sheet.contacts)
-            films.push_back({face.positive?2u:0u,face.area/(1./8+1./(256*timber.conductivity)),s[face.cell].temp});
-        auto q=m.exchange(m.highWater(),stencil(),films,dt);
+            films.push_back({face.positive?2u:0u,face.area/resistance,s[face.cell].temp});
+        auto q=m.exchange(m.highWater(),*sheet.stencil,films,dt);
         for(size_t i=0;i<q.size();++i) next[sheet.contacts[i].cell].joules+=q[i];
     }
     Gas supplied=generated;
@@ -868,7 +877,7 @@ save::Bytes AirField::checkpointFile(const records::Writer &w) const {
     file.data.insert(file.data.end(),w.data.begin(),w.data.end());
     return file.data;
 }
-AirField AirField::load(records::View data) {
+AirField AirField::load(records::View data,std::span<const SheetMaterial> allowed) {
     records::Reader r{data};
     auto tag=r.get();
     bool paged=tag==0x02524941;
@@ -897,16 +906,20 @@ AirField AirField::load(records::View data) {
         if(r.get()) box=r.box();
         auto m=MaterialCheckpoint::decode(r.take(r.get())).material;
         auto defs=m.definitions();
-        check(m.highWater()==100+i && m.pieces().empty() && defs.size()==1 &&
-            defs[0].support==slab && defs[0].conductivity==timber.conductivity &&
-            defs[0].initial==ambient && defs[0].density==timber.density &&
-            defs[0].specificHeat==timber.specificHeat && defs[0].phase==timber.phase &&
-            m.solid().body.referenceC()==ambient && stencil().matches(m.solid().body));
+        check(m.highWater()==100+i && m.solid().body.field().domain==100+i && m.pieces().empty() && defs.size()==1 &&
+            defs[0].support==slab && defs[0].initial==ambient && defs[0].phase==PhaseChange{} &&
+            m.solid().body.referenceC()==ambient);
+        SheetMaterial spec{defs[0].density,defs[0].specificHeat,defs[0].conductivity};
+        check(allowed.empty()?spec==timber:std::find(allowed.begin(),allowed.end(),spec)!=allowed.end());
+        auto sheet=makeSheet(a.sheets,spec);
+        check(sheet.stencil->matches(m.solid().body));
         if(box) {
             auto p=placement(*box,w,h),q=m.solid().body.pose();
             check(p.origin==q.origin && p.x==q.x && p.y==q.y && p.z==q.z);
         }
-        a.sheets.push_back({std::move(m),box,{}});
+        sheet.owner=std::move(m);
+        sheet.shape=box;
+        a.sheets.push_back(std::move(sheet));
     }
     a.cells.clear();
     a.blocks.clear();

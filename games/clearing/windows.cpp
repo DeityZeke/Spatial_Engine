@@ -174,6 +174,27 @@ struct Game {
         if(k=='B') s.setWind(a.wind?-a.wind:-.6);
         if(k==VK_TAB) channel=(channel+1)%(s.trial?4:3);
         if(s.trial) {
+            if(k==VK_F6 || k=='N' || k=='Y') {
+                int slot=s.occupant(s.target());
+                if(slot<0) slot=s.held;
+                if(!paused) notice="P  Pause before cold setup";
+                else if(k==VK_F6) {
+                    s.restart();
+                    substep=0;
+                    dirty=true;
+                    notice="Cold start   /   P  Run";
+                } else if(a.ticks) notice="F6  Restart cold to change stock";
+                else if(k=='N' && slot<0) notice="Select or lift a panel first";
+                else {
+                    int which=k=='Y'?-1:slot;
+                    auto type=(s.material(which<0?0:which)+1)%s.materials.size();
+                    if(s.setMaterial(which,type)) {
+                        dirty=true;
+                        notice=which<0?"Full stock changed":"Selected panel changed";
+                    }
+                }
+                until=GetTickCount64()+1800;
+            }
             if(k=='Q') {s.cycleView();dirty=true;}
             if(k=='A') flowOverlay=!flowOverlay;
             if(k=='E') focusPanel();

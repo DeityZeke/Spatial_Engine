@@ -48,6 +48,14 @@ The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies f
 - Keep the regular pressure guard around coarse disturbances. Never merge a fresh ring of otherwise absent air. With 2 m cells present, advance every resident leaf. The one-metre sleeping distance no longer bounds physical reach. Heat, density and oxygen still advance together every 50 ms. Republish thermal pages only on a change to heat, its weight or representation. The solver still inspects resident state.
 - For a fully awake multiscale solve, cache ordered per-cell pressure contributions. Six equal coefficients use a fixed row. Other rows use an extra list. A panel edit invalidates the cache. Regridding may retain unaffected rows. Eight Jacobi sweeps alternate density buffers. `step(true)` retains the face loop as a control on the same discretization. The [measurements](../benchmarks/results/README.md#multiscale-air) include retained cache capacity. Peak scratch counts principal solve vectors, excluding temporary cache construction, topology staging and allocator overhead.
 
+### Air Lab materials
+
+[AirField](air_field.hpp) accepts parked `SheetMaterial` stock before the first layout or step. Each sheet carries a material assembly. Its immutable stencil may be shared with other sheets of the same conductivity and layered geometry. Control computes broad-face conductance from the material's own half-skin resistance plus the air film. [Series and Experimental](condensed_air.hpp) already sample those properties. Ordinary layout growth still creates timber.
+
+[DraftSite](../games/clearing/draft_site.cpp) supplies the five allowed property triples, one per chosen panel. A cold trial stages new gas, charges and material owners under the same arrangement. The three runs retain independent heat. A live edit only places or parks an existing owner. LAB2 and LAB3 already store material definitions. Load validates Control against the supplied catalog, rebuilds the stencil and checks the other owners against the corresponding Control definitions, layers and poses. Default callers and LAB1 still require timber. Older binaries may reject non-timber saves.
+
+[Tests](../tests/README.md#air-lab-materials) · [Measurements](../benchmarks/results/README.md#air-lab-materials)
+
 ### Three playable atmospheres
 
 R11a exposes the existing experimental [CombustionAir](combustion_air.hpp) profile to [both Air Labs](../games/clearing/README.md#air-lab). `setCharge` changes the selected charge, available mass and dry feed without rebuilding the atmosphere. The [game adapter](../games/clearing/experimental_air.cpp) owns parked bundles, export accounting, timber and the last committed layout. [DraftSite](../games/clearing/draft_site.cpp) projects one set of panels into three independent histories. It stages the original pair before advancing the transactional third model, then publishes with nonthrowing moves. A view switch changes only the reader.

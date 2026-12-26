@@ -32,7 +32,7 @@ struct Comparison {
     bool fresh{};
     explicit Comparison(Style s):style(s) {}
 };
-AirMaterials bindTimber(const AirField &,const AirMaterials &,std::shared_ptr<const AirPanels>,
+AirMaterials bindPanels(const AirField &,const AirMaterials &,std::shared_ptr<const AirPanels>,
                         std::span<const SolidOwner> restored={});
 struct LabAir {
     static constexpr Box bounds{{},{6,6,6}};
@@ -83,6 +83,16 @@ struct DraftSite {
     bool editing=false;
     std::optional<WoodRack> wood;
     explicit DraftSite(bool useWood=false,std::optional<Style> compare={},LabModels=LabModels::pair);
+    // Cold trials share the design, never a live material or fuel account.
+    static constexpr std::array<AirField::SheetMaterial,5> materials{{
+        AirField::timber,{2600,800,2.5},{8960,385,400},{7870,449,80},{50,1400,.04}
+    }};
+    static constexpr std::array<const char *,5> names{"Timber","Stone","Copper","Iron","Insulation"};
+    size_t material(int slot) const;
+    const MaterialAssembly &panel(int slot) const;
+    double panelEnergy() const;
+    void restart();
+    bool setMaterial(int slot,size_t type); // -1 selects the full stock before tick one
     void swapBundle();
     void cycleRate();
     static Box plane(int,int,int,int);
@@ -96,6 +106,7 @@ struct DraftSite {
     Scene panelGeometry(Style) const;
     Scene scene(Style) const;
   private:
+    DraftSite(bool,std::optional<Style>,LabModels,const DraftSite *design,int slot,size_t type);
     void layout(const std::vector<std::optional<Box>> &);
     void invalidateFlow();
 };

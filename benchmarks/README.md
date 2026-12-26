@@ -2,6 +2,21 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Air Lab materials
+
+R11b [driver](air_lab_materials.cpp) · [results](results/README.md#air-lab-materials). Use a Release build with `SPATIAL_CLEARING=ON`.
+
+```powershell
+cmake --build build --target air_lab_materials
+build/air_lab_materials.exe | Set-Content -Encoding ascii build/thermal-check.csv
+```
+
+Run the grid client's three histories headlessly for each uniform stock. Start in still air at 12 °C with the open 2 m shaft and low intake (preset 6), 26 installed panels, 500 g dry wood and 4.5 kg/h feed. Burn for 200 s, cool for 300 s, then relight for 20 s. The three runs have separate gas, solid and combustion accounts. At each sample check energy residual under 0.001 J, soot and oxygen residuals under 1e−8 in solver units. Check save size and budgets at each phase boundary.
+
+Separately restart cold and seed the Experimental walls with 1 MJ distributed uniformly over installed volume. Set initial temperature rise to energy divided by installed heat capacity. Parked panels and gas start at ambient. Advance Experimental alone without burning for 300 s. Check gas, walls and exports against the prescribed energy every step. This isolates stored heat from prior gas and combustion history. Both conductivity and heat capacity still vary.
+
+Sample at 50 ms and every whole second per phase, plus the initial state for equal energy. `burned_g` is cumulative. `net_return_J` is initial minus current panel energy during cooling or equal-energy discharge, zero by convention during firing. Temperatures sample the starting upper wall above the intake, inside (+X), core and outside (−X). `up_m3_s` sums signed flow on the square metre at Y = 3 m. Soot covers the full field. Local gas readings are at the source, oxygen is a fraction, and `air_W` is predicted heating at that sample. To compare persistence use the first cooling sample below 0.05 m³/s. This reporting threshold never enters the simulation.
+
 ## Three playable atmospheres
 
 R11a [driver](air_lab_play.cpp) · [results](results/README.md#three-playable-atmospheres). Build Release with `SPATIAL_CLEARING=ON`.

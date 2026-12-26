@@ -104,6 +104,65 @@ void playable(Style style) {
     lab.cycleView();
     check(lab.adaptive());
 }
+void construction(Style style) {
+    DraftSite site(true,style,LabModels::all);
+    auto id=site.occupant(site.target());
+    check(id>=0 && !site.setMaterial(site.stock,1) && !site.setMaterial(id,site.materials.size()));
+    check(site.setMaterial(-1,1) && site.setMaterial(id,2));
+    for(int i=0;i<site.stock;++i) check(site.material(i)==(i==id?2u:1u));
+    check(site.setMaterial(0,3) && site.setMaterial(1,4));
+    auto cold=site.checkpoint();
+    for(int i=0;i<160;++i) site.step();
+    auto hot=site.checkpoint();
+    check(!site.setMaterial(-1,0) && !site.setMaterial(id,0) && site.checkpoint()==hot);
+    std::array<double,3> heat;
+    for(int i=0;i<3;++i) {
+        site.view=AirView(i);
+        auto &m=site.panel(id);
+        check(m.definitions()[0].conductivity==400 && m.budget().balanced());
+        heat[i]=m.budget().stored;
+        check(heat[i]>0);
+    }
+    check(site.toggle() && site.held==id);
+    auto held=site.checkpoint();
+    DraftSite copy(true,style==Style::grid?Style::mesh:Style::grid,LabModels::all);
+    copy.restore(held);
+    check(copy.checkpoint()==held && copy.material(id)==2);
+    for(int i=0;i<20;++i) copy.step();
+    --copy.cursor[0];
+    check(copy.toggle() && copy.occupant(copy.target())==id);
+    for(int i=0;i<3;++i) {
+        copy.view=AirView(i);
+        check(copy.panel(id).budget().stored==heat[i]);
+    }
+    copy.setWind(-.6);
+    copy.moveFire();
+    copy.swapBundle();
+    copy.cycleRate();
+    check(copy.toggleFire());
+    copy.restart();
+    check(copy.occupant(copy.target())==id && copy.material(id)==2 && copy.air.wind==-.6);
+    for(int i=0;i<3;++i) {
+        copy.view=AirView(i);
+        check(!copy.fire().on && copy.fire().position.x==1.25 && copy.rack().selected==1 &&
+              copy.rack().feed==0 && !copy.panelEnergy() && !copy.rack().spent(copy.fire()).fuelKg);
+    }
+    check(copy.toggleFire());
+    copy.step();
+    copy.restore(hot);
+    copy.restart();
+    check(copy.checkpoint()==cold);
+    // A different material with a valid owner id and matching geometry must
+    // still fail the shared construction contract on load.
+    DraftSite other(true,style,LabModels::all);
+    auto mismatch=other.extra->solids.slots();
+    std::vector<AirMaterials::Slot> stock(mismatch.begin(),mismatch.end());
+    stock[id]=copy.extra->solids.slots()[id];
+    other.extra->solids=AirMaterials(other.trial->policy.panels,std::move(stock));
+    auto wrong=other.checkpoint();
+    try {copy.restore(wrong);check(false);} catch(const std::invalid_argument &) {}
+    check(copy.checkpoint()==cold);
+}
 void sequence() {
     Replay grid(Style::grid),mesh(Style::mesh);
     for(auto phase:script) {
@@ -146,6 +205,9 @@ void sequence() {
 }
 }
 int main() {
-    try {sequence();playable(Style::grid);playable(Style::mesh);}
+    try {
+        sequence();
+        for(auto style:{Style::grid,Style::mesh}) {playable(style);construction(style);}
+    }
     catch(const std::exception &e) {std::cerr<<e.what()<<'\n';return 1;}
 }

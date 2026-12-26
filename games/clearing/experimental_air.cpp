@@ -100,7 +100,7 @@ void LabAir::load(records::Reader &r,const AirField &layout,const Comparison &pa
         valid(part.ticks==layout.ticks && part.application.empty());
         stock.push_back(std::make_shared<MaterialAssembly>(std::move(part.material)));
     }
-    solids=bindTimber(layout,{},pair.policy.panels,stock);
+    solids=bindPanels(layout,{},pair.policy.panels,stock);
     audit(layout,pair.wood);
 }
 } // namespace clearing

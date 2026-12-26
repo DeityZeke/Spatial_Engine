@@ -43,6 +43,10 @@ This is a map by experiment family. For individual runs and negative results use
 - Sandbox.6D and `examples/Spatial.Fire.Sample/Program.cs` separate power and smoke emission. The public-client trial reported 3,998 smoke records and 71 heat records with independent 40 kJ and 3 U inputs. Inspect `examples/Spatial.Draft.Sample/RiseProbe.cs` for the diagnostic. Its smoke units and source rules do not establish a fuel or oxygen calibration for our engine.
 - ED.1B.3C.1–2 and `experiments/Environmental.Dynamics/Inventory.cs` cover inventory depletion, restored state and interval consistency. When consumption approaches the available quantity, compare one complete interval, smaller steps and restart. Check that fuel, oxygen, heat and emitted mass all use the same accepted burn amount.
 
+## Thermal mass for R11b
+
+Rechecked the sibling's `experiments/HeatRoom/Results/Report.md`. Its separate lining and long cooldown illustrate why an air temperature threshold alone cannot establish solid equilibrium. In our [open shaft comparison](../../benchmarks/results/README.md#air-lab-materials), track energy in the walls, both face temperatures, core and flow past shutdown. The sibling used a closed room with a regulated convector. Its cooling time does not predict the result here.
+
 ## Playable comparison for R11a
 
 Checked the sibling's `examples/Spatial.Draft.Sample/RiseProbe.cs`, `docs/Sandbox.6D-correction.md` and `docs/Sandbox.6D-diagnostic.md` for how to interpret rise and flow diagnostics. For the [shaft sweep](../../benchmarks/results/README.md#three-playable-atmospheres), measure signed crossings on a fixed plane. Pair them with a cap intervention and separate upper and lower directions at the breach. Visible rise alone cannot quantify vent throughput. Independent C++ implementation and local results.

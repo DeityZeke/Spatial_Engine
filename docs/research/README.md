@@ -2,6 +2,10 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Draft through restricted openings
+
+[R11b](../../benchmarks/results/README.md#air-lab-materials) found similar material ordering but large differences in draft duration. For R11c try a player-adjustable inlet with physically blocked portions and a fixed shaft. Compare a half opening near the floor with the same area higher up. Start with matching gas and wall heat across all three solvers. Measure inlet and outlet flow, local oxygen, heat to panels, soot clearance and time to recover power after relighting. Include a fully closed control. The open shaft already supplied full power at the first relight sample for every tested stock. Separate pressure and mixing differences from the consequences of different starting energy before tuning.
+
 ## Air Lab construction experiments
 
 [R11a](../../benchmarks/results/README.md#three-playable-atmospheres) gives players three simultaneous histories. For R11b, let players vary the thermal mass of individual panels, then compare structures with the same apertures and different amounts of stored heat. Start with a cold branch for each build. Extinguish, cap, reopen, reverse the wind and relight. Measure wood energy returned, oxygen recovery and soot remaining alongside shaft flow. Check whether the weaker experimental relight persists with matched initial stocks. Keep material identity through moves and saves. Leave the wider cabin integration decision open.

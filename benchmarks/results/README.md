@@ -1,5 +1,33 @@
 # Experimental results
 
+## Air Lab materials
+
+2026-12-26 · R11b following 832433b. Windows Release, LLVM MinGW. [Raw CSV](2026-12-26-r11b-materials.csv) · [Protocol](../README.md#air-lab-materials) · [Tests](../../tests/README.md#air-lab-materials) · [Play guide](../../games/clearing/README.md#construction-materials). Two runs produced byte-identical physical samples. The second checked the sampled ledgers for all three models. Both Vulkan clients also exercised mixed panels, held saves, reload and cold restart at 1920 × 1080.
+
+**Matched fire.** The same 26-panel structure stayed open at the inlet and shaft throughout. All 15 runs consumed 250 g in 200 s and another 25 g in 20 s after relighting. Each had full heating available by the first relight sample. This fixture offers little information on oxygen-limited recovery.
+
+| Material | First cooling sample below 0.05 m³/s, Series / Control / Experimental (s) | Experimental at shutdown (kJ stored) | Net panel heat to air over 300 s (kJ) | Field soot after 300 s (mg) | Flow 20 s after relight (m³/s) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Timber | 81 / 80 / 29 | 224.3 | +6.9 | 1.59 | 0.264 |
+| Stone | 52 / 52 / 24 | 274.3 | −15.1 | 3.70 | 0.252 |
+| Copper | 46 / 46 / 23 | 284.2 | −19.8 | 4.81 | 0.251 |
+| Iron | 46 / 46 / 23 | 283.8 | −19.8 | 4.81 | 0.251 |
+| Insulation | 220 / 215 / 101 | 99.8 | +41.5 | 0.46 | 0.275 |
+
+The last four columns use Experimental. Negative net release means the walls gained energy from the remaining hot air. Copper reached a sampled peak of 304.1 kJ **212 s after shutdown** and returned about 80 J from there to the end of cooling. Its wall above the intake had only a 0.00019 °C face difference at shutdown, compared with 0.345 °C for insulation. In this fixture, more stored energy did not predict longer draft. Experimental fell below the reporting threshold much sooner than Series and Control. For timber, it also stored only 224 kJ versus 490 and 488 kJ. Treat the absolute durations as model-dependent.
+
+**Equal energy.** Fresh air, no fire, 1 MJ initially in the installed panels. Experimental only.
+
+| Material | Initial panel °C | Net return after 300 s (kJ) | Upflow after 300 s (m³/s) |
+| --- | ---: | ---: | ---: |
+| Timber | 12.641 | 20.82 | 0.0142 |
+| Stone | 12.296 | 9.06 | 0.0067 |
+| Copper | 12.178 | 5.12 | 0.0039 |
+| Iron | 12.174 | 4.98 | 0.0038 |
+| Insulation | 20.791 | 224.77 | 0.0627 |
+
+The low-capacity insulation starts much warmer for the same energy. Its exposed faces can release heat directly to air even when conduction through the core is slow. This comparison neither isolates conductivity nor establishes real building performance. The next useful comparison is the same stored energy and gas state across all solvers with the inlet partly blocked.
+
 ## Three playable atmospheres
 
 2026-12-26 · R11a following d859ada. Windows Release, LLVM MinGW. [Grid CSV](2026-12-26-r11a-chimneys.csv) · [Protocol](../README.md#three-playable-atmospheres) · [Tests](../../tests/README.md#three-playable-atmospheres) · [Play guide](../../games/clearing/README.md#air-lab). All shaft branches start from one 200 s sealed save. Each cell lists **Series / Control / Experimental** in m³/s across the same horizontal probe.

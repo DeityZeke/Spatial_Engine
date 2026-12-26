@@ -2,6 +2,15 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-26 · R11b Air Lab materials
+
+- Following 832433b. [Play](../games/clearing/README.md#construction-materials) · [Engine and game split](../src/README.md#air-lab-materials) · [Tests](../tests/README.md#air-lab-materials) · [Matched and equal-energy evidence](../benchmarks/results/README.md#air-lab-materials) · [Read-only comparison](../docs/research/SpatialLab.md#thermal-mass-for-r11b).
+- Both clients demonstrate timber, stone, copper, iron and insulation in any combination. P then F6 starts a fresh paused comparison on the same layout. Y cycles all 36, N changes the focused or held panel before the first tick. Live placement preserves material and heat. F5 before F6 retains a return point. LAB2/3 already carry the properties. Older binaries may reject new materials. Draft, Wood Fire and cabin are unchanged.
+- AirField now accepts parked stock with individual density, heat capacity and conductivity, sharing compatible immutable stencils. Load with the permitted material catalog. Control had used a timber constant for both stencil and air film. Series and Experimental already used actual definitions. The selected panel reports kg, kJ/K and temperatures to three decimals near ambient because copper can store measurable energy with barely visible temperature change.
+- Vulkan 37/37, CPU-only 37/37, engine-only 29/29. Played both Vulkan clients at 1920 × 1080. Inspected all stock types, mixed shaft, heat, lift, save, restart, reload, hot edit rejection and cooling. Fixed vertical stone courses and temperature rounding, repeated both clients.
+- Repeated grid CSV matched byte for byte. Experimental draft fell below 0.05 m³/s at 23 s copper and 101 s insulation versus Series 46 and 220 s. The copper walls absorbed heat until about 212 s after extinction. Only Experimental was seeded with equal initial energy. The open intake gave all fifteen runs full power on relight.
+- **Next recommendation** is [R11c restricted openings](../docs/research/README.md#draft-through-restricted-openings). Control starting gas and wall energy across histories to explain the large timing difference. Keep changes driven by geometry. No direct heat exchange between adjacent panels, structural loads, radiation or burning construction stock yet.
+
 ## 2026-12-26 · R11a three playable atmospheres
 
 - Following d859ada. [Play guide](../games/clearing/README.md#air-lab) · [Implementation](../src/README.md#three-playable-atmospheres) · [Tests](../tests/README.md#three-playable-atmospheres) · [Chimneys](../benchmarks/results/README.md#three-playable-atmospheres) · [Sibling comparison](../docs/research/SpatialLab.md#playable-comparison-for-r11a). Demonstrated in both Vulkan Air Labs. Ordinary cabin, Draft and Wood Fire remain separate.

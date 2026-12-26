@@ -1,6 +1,6 @@
 # Microvoxel game
 
-[Air Lab](AirLab.cmd) · [Breach a sealed enclosure and compare three atmospheres](../clearing/README.md#air-lab)
+[Air Lab](AirLab.cmd) · [Breach a sealed enclosure and compare three atmospheres](../clearing/README.md#air-lab) · [Build with five materials](../clearing/README.md#construction-materials)
 
 [Removable wall](Wall.cmd) · [Trial controls](../clearing/README.md#removable-wall)
 

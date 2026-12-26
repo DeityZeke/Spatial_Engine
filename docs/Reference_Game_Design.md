@@ -19,6 +19,8 @@ Start with a windswept cabin beside a stream. A player walks from exposed ground
 
 [Air Lab](../games/clearing/README.md#air-lab) lets a player try the same intervention in three simultaneous histories. The player may lift an ordinary panel, examine individual inward and outward transfers, and replace it. Use an opening's local directions for visualization. Net exchange alone hides counterflow. Switching views leaves each history intact. Older saves continue with their original pair.
 
+[Cold setup](../games/clearing/README.md#construction-materials) lets players repeat a design with different materials. They can compare a stone enclosure and a metal-lined shaft or single out one panel over the intake. Preserve panel identity through live changes. Keep the bulk material properties separate from visual finish and from the resulting draft.
+
 Extend the same place outdoors. Leave a bucket in the rain, fell trees and feel the wind change, sail through the lee of the forest and out into a gust. Follow a swollen stream into a flooded cave. Divert the river, revisit drying fields, then restore the flow and watch recovery. Build up to dust storms, wildfires, firestorms, severe thunderstorms, tornadoes and hurricanes through [environmental interactions](Environmental_and_Resource_Systems.md#emergent-world-scenarios). The player should be able to discover these effects through construction, weather and resource changes that the designer never scripted as a sequence.
 
 The [voxel scale study](../examples/voxel_scale/README.md) compares the owner's four candidates for everyday objects. The game resolution remains undecided. The engine's minimum supported scale and each simulation's spatial and temporal resolution remain independent.

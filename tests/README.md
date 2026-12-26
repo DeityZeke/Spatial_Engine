@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Air Lab materials
+
+R11b [field test](air_field.cpp) introduces three conductivities side by side. Compare the second tick's stored heat against a single 0.25 m² hot tile and the analytical series resistance of air film and half a skin. Check the outer layer's heat capacity from volume, density and specific heat. Reject invalid and repeated stock issuance and unrecognized material profiles. Compare continuation after loading, including energy and gas budgets.
+
+[Client tests](air_lab.cpp) mix stone, copper, iron and insulation in both geometry providers. Cover hot edit rejection, lift, save, cross-provider recovery, parking and movement across all histories. Compare a cold restart to the original checkpoint and exercise retained fire settings, wind and cursor. Reject mismatched material definitions across histories with a valid file checksum. See the [longer comparisons](../benchmarks/README.md#air-lab-materials).
+
 ## Three playable atmospheres
 
 R11a [Air Lab tests](air_lab.cpp) run grid and mesh through the [playable adapter](../src/README.md#three-playable-atmospheres). Compare the original pair and standalone R10z branch for 280 ticks through a breach while cycling views. Check matching clocks, observed versus unobserved saves, face coverage, pressure probe, oxygen deficit, gas and timber budgets, and separate timing counters.

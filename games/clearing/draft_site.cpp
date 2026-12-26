@@ -77,7 +77,7 @@ void Comparison::audit() const {
     records::valid(std::abs(exported-field.materialImport())<.0001 &&
                    std::abs(solids.stored()+field.materialImport())<.0001);
 }
-AirMaterials bindTimber(const AirField &air,const AirMaterials &solids,std::shared_ptr<const AirPanels> snapshot,
+AirMaterials bindPanels(const AirField &air,const AirMaterials &solids,std::shared_ptr<const AirPanels> snapshot,
                         std::span<const SolidOwner> restored) {
     std::vector<AirMaterials::Slot> slots;
     auto old=solids.slots();
@@ -118,8 +118,8 @@ AirMaterials bindTimber(const AirField &air,const AirMaterials &solids,std::shar
 }
 void Comparison::bind(const AirField &air,std::span<const SolidOwner> restored,AirMaterials *other) {
     auto snapshot=IndependentAir::panels(6,6,installed(air,style));
-    auto bound=bindTimber(air,solids,snapshot,restored);
-    if(other) *other=bindTimber(air,*other,snapshot);
+    auto bound=bindPanels(air,solids,snapshot,restored);
+    if(other) *other=bindPanels(air,*other,snapshot);
     policy.panels=std::move(snapshot);
     solids=std::move(bound);
 }
@@ -129,7 +129,34 @@ void DraftSite::cycleView() {
     else if(view==AirView::control && extra) view=AirView::experimental;
     else view=AirView::series;
 }
-DraftSite::DraftSite(bool useWood,std::optional<Style> compare,LabModels models) {
+size_t DraftSite::material(int slot) const {
+    auto spec=air.sheets.at(slot).material();
+    auto it=std::find(materials.begin(),materials.end(),spec);
+    records::valid(it!=materials.end());
+    return size_t(it-materials.begin());
+}
+const MaterialAssembly &DraftSite::panel(int slot) const {
+    return experimental()?*extra->solids.slots()[slot].owner:
+           adaptive()?*trial->solids.slots()[slot].owner:air.sheets.at(slot).owner;
+}
+double DraftSite::panelEnergy() const {
+    double sum=0;
+    for(int i=0;i<int(air.sheets.size());++i) sum+=panel(i).budget().stored;
+    return sum;
+}
+void DraftSite::restart() {
+    records::valid(trial.has_value());
+    *this=DraftSite(true,trial->style,extra?LabModels::all:LabModels::pair,this,stock,0);
+}
+bool DraftSite::setMaterial(int slot,size_t type) {
+    if(!trial || air.ticks || slot< -1 || slot>=stock || type>=materials.size()) return false;
+    *this=DraftSite(true,trial->style,extra?LabModels::all:LabModels::pair,this,slot,type);
+    return true;
+}
+DraftSite::DraftSite(bool useWood,std::optional<Style> compare,LabModels models)
+    :DraftSite(useWood,compare,models,nullptr,stock,0) {}
+DraftSite::DraftSite(bool useWood,std::optional<Style> compare,LabModels models,
+                     const DraftSite *design,int slot,size_t type) {
     if(compare) {
         trial.emplace(*compare);
         if(models==LabModels::all) extra.emplace();
@@ -141,6 +168,35 @@ DraftSite::DraftSite(bool useWood,std::optional<Style> compare,LabModels models)
     fire.position={3.25,.25,3.25};
     air.fires.push_back(fire);
     if(trial) trial->field.burners().push_back(fire);
+    if(design) {
+        std::array<AirField::SheetMaterial,stock> specs;
+        std::vector<std::optional<Box>> shapes;
+        for(int i=0;i<stock;++i) {
+            auto &s=design->air.sheets.at(i);
+            specs[i]=(slot==-1 || slot==i)?materials.at(type):s.material();
+            shapes.push_back(s.shape);
+        }
+        air.issueSheets(specs);
+        for(int i=0;i<stock;++i) if(!shapes[i]) {
+            auto &m=air.sheets[i].owner;
+            m.place(m.highWater(),design->air.sheets[i].owner.solid().body.pose());
+        }
+        layout(shapes);
+        view=design->view;
+        held=design->held;
+        editing=design->editing;
+        axis=design->axis;
+        std::copy_n(design->cursor,3,cursor);
+        auto &f=design->air.fires.front();
+        air.fires.front().position=trial->field.burners().front().position=f.position;
+        if(extra) extra->gas.relocate(0,f.position);
+        setWind(design->air.wind);
+        while(wood->selected!=design->wood->selected) swapBundle();
+        while(wood->feed!=design->wood->feed) cycleRate();
+        if(!f.on && !design->trial->field.burners().front().on &&
+           (!design->extra || !design->extra->fire().on)) toggleFire();
+        return;
+    }
     arrange(trial?3:wood?6:0);
     editing=bool(trial);
 }
@@ -391,7 +447,8 @@ void DraftSite::restore(records::View data) {
         paired->wood=*rack;
         for(double &parked:paired->wood.parked) parked=r.real();
     }
-    auto next=AirField::load(trial?r.take(r.get()):r.rest);
+    auto next=trial && version==labMagic?AirField::load(r.take(r.get()),materials):
+              AirField::load(trial?r.take(r.get()):r.rest);
     records::valid(next.width==6 && next.height==6 && next.sheets.size()==stock && next.fires.size()==1);
     if(rack) rack->validate(next);
     else records::valid(sameModel(next.fires[0].model,World::hearthModel));
@@ -507,11 +564,48 @@ Scene DraftSite::scene(Style style) const {
             box({x,h*(.34+.12*j),z},{l,h*.095,l},j%2?0x02214e46:0x02275b48);
         }
     }
-    for(auto &sheet:air.sheets) if(sheet.shape) {
+    for(int slot=0;slot<int(air.sheets.size());++slot) {
+        auto &sheet=air.sheets[slot];
+        if(!sheet.shape) continue;
         auto &p=sheet.owner.solid().body.pose();
+        auto kind=material(slot);
         auto local=[&](double u,double v,double w,double h,double thick,unsigned col) {
+            // Keep courses horizontal on both wall orientations.
+            if(kind && p.x.y) {
+                std::swap(u,v);
+                std::swap(w,h);
+            }
             add({p.point({u,v,-thick}),p.point({u+w,v+h,thick})},col);
         };
+        if(kind==1) {
+            // Staggered ashlar over recessed mortar.
+            add(*sheet.shape,0x083e4447);
+            for(int row=0;row<4;++row) for(int col=-int(row%2);col<2;++col) {
+                double left=.5*col+.25*(row%2);
+                double start=std::max(0.,left),end=std::min(1.,left+.5);
+                constexpr unsigned stone[]{0x08878c89,0x089b9c94,0x08778083,0x08a9a598};
+                local(start+.008,.25*row+.009,end-start-.016,.232,.04,stone[(row*3+col+1)%4]);
+            }
+            continue;
+        }
+        if(kind==2 || kind==3) {
+            bool copper=kind==2;
+            add(*sheet.shape,copper?0x13713c29:0x083a424c);
+            for(int j=0;j<3;++j) {
+                double x=j/3.;
+                local(x+.014,.014,.305,.972,.037,copper?0x13db7946:0x08778696);
+                local(x+.003,.005,.018,.99,.048,copper?0x13934923:0x0846535d);
+                for(double y:{.055,.91})
+                    local(x+.15,y,.029,.029,.045,copper?0x13ffbc77:0x08c8d4d6);
+            }
+            continue;
+        }
+        if(kind==4) {
+            add(*sheet.shape,0x08927b48);
+            for(int i=0;i<3;++i) for(int j=0;j<3;++j)
+                local(i/3.+.013,j/3.+.013,.307,.307,.048,(i+j)%2?0x08ebc468:0x08f1cf87);
+            continue;
+        }
         add(*sheet.shape,0x044a291b);
         for(int j=0;j<6;++j) local(.01,j/6.+.006,.98,.154,.038,j%2?0x04ad653b:0x04bf7848);
         for(double v:{.05,.89}) {

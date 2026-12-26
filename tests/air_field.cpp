@@ -102,6 +102,43 @@ static void balanced(const Field &a) {
     check(std::abs(b.air)<1e-7 && std::abs(b.oxygen)<1e-7 &&
           std::abs(b.smoke)<1e-7 && std::abs(b.joules)<1e-4);
 }
+static void sheetMaterials() {
+    using Spec=Field::SheetMaterial;
+    constexpr std::array stock{Spec{2600,800,2.5},Spec{8960,385,400},Spec{50,1400,.04}};
+    Field a;
+    auto before=a.save();
+    reject([&]{a.issueSheets(std::array{stock[0],Spec{600,1400,0}});});
+    check(a.save()==before);
+    a.issueSheets(stock);
+    reject([&]{a.issueSheets(stock);});
+    std::array<std::optional<Box>,3> layout;
+    for(int i=0;i<3;++i) {
+        layout[i]=plate(3,0,i+1,0);
+        auto f=trial(0).fires.front();
+        f.position.z=i+1.25;
+        a.fires.push_back(f);
+    }
+    a.layout(layout);
+    a.step(); // One source next to each + face. All panels are still cold.
+    a.step();
+    for(int i=0;i<3;++i) {
+        // One incident 0.25 m² tile, with a half-skin and film in series.
+        double rise=21000*Field::dt/(.125*Field::capacity);
+        double q=rise*.25*Field::dt/(1./8+1./(256*stock[i].conductivity));
+        auto &m=a.sheets[i].owner;
+        check(std::abs(m.budget().stored-q)<1e-9);
+        check(std::abs(m.solid().body.field().regions[2].value.capacity-
+                       stock[i].density*stock[i].specificHeat/128)<1e-9);
+    }
+    auto saved=a.save();
+    reject([&]{Field::load(saved);});
+    reject([&]{Field::load(saved,std::span(stock).first(2));});
+    auto resumed=Field::load(saved,stock);
+    run(a,100);
+    run(resumed,100);
+    check(a.save()==resumed.save());
+    balanced(a);
+}
 static void front(bool csv) {
     using R=Field::Resolution;
     if(csv) std::cout<<"case,mode,ticks,mean_ms,p95_ms,p99_ms,leaves,tracers,tracked_B,merges,sleeping,skipped_faces,first_export_0.001_s,export,peak_export_error,stored_smoke,stored_heat_J,residual_J,residual_air,residual_O2,residual_smoke\n";
@@ -674,6 +711,7 @@ int main(int argc,char**argv) {
         else bench();
         return 0;
     }
+    sheetMaterials();
     // The wide fire trial expands horizontal extent within a fixed volume budget.
     reject([]{Field tooWide(Field::maxWidth+1,2);});
     reject([]{Field tooTall(2,Field::maxHeight+1);});
