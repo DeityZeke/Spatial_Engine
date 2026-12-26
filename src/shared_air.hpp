@@ -56,6 +56,7 @@ class SharedAir {
     double flux(Vec centre,int axis) const;
   private:
     friend class DriftAir;
+    friend class CombustionAir;
     // Only XYZ participates in comparisons. The tag belongs to the private
     // execution directory and is rebuilt when a snapshot starts a new branch.
     struct Key:std::array<int,3> {
@@ -63,6 +64,13 @@ class SharedAir {
         Key(int x=0,int y=0,int z=0):array{x,y,z} {}
     };
     struct Region {Box box;ThermalFlow flow;bool thermal;unsigned age;};
+    // Internal fixed-pitch sources may read this step's unpublished
+    // movement and stage deposits. Publication remains with the owner.
+    struct Exchange {
+        virtual std::span<const Deposit> stage(std::span<const Region>)=0;
+    };
+    static const FlowParcelGrid::Faces &tile(const Region &,Vec);
+    Work advanceWith(double,double,std::shared_ptr<const AirPanels>,std::span<const Deposit>,Exchange *);
     std::shared_ptr<const AirPanels> geometry;
     int width,height;
     Box world;
@@ -72,11 +80,15 @@ class SharedAir {
     using Entry=std::pair<Key,Contents>;
     std::vector<Entry> values,scratch;
     std::vector<int> lookup; // temporary index into unpublished scratch
-    // Dense ordinals for occupied metre addresses. No per-parent allocation.
+    // Dense ordinals for packed spatial keys. No per-parent allocation.
     struct ParentIndex {
         struct Slot {unsigned tag{},ordinal{};};
         std::vector<Slot> slots;
         unsigned count{};
+        void reset() {
+            count=0;
+            std::fill(slots.begin(),slots.end(),Slot{});
+        }
         size_t slot(unsigned tag) const;
         unsigned find(unsigned key) const;
         unsigned insert(unsigned key);
@@ -93,7 +105,7 @@ class SharedAir {
                    std::span<const Deposit>,const std::vector<Box> &,Work &);
     template<class Directory> bool repartition(Directory &,Work &);
     template<bool persistent,class Directory=Maintenance> Work transport(double,double,std::shared_ptr<const AirPanels>,std::span<const Deposit>,
-                   const std::vector<Box> &,std::span<const unsigned>,Work,Directory *directory=nullptr);
+                   const std::vector<Box> &,std::span<const unsigned>,Work,Directory *directory=nullptr,Exchange *exchange=nullptr);
     Contents &receive(Key);
     std::vector<Region> regions;
     Key address(Vec point) const;

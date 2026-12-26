@@ -1,5 +1,15 @@
 # Acceptance tests
 
+## Combustion feedback in shared air
+
+Build `combustion_air_tests` or use CTest `combustion_air`. [Tests](combustion_air.cpp) and [fixture](combustion_fixture.hpp) check the following contracts.
+
+- An ambient 512 × 4 × 512 m domain has no oxygen records. A half-step stock at its far corner releases 315 J to air. Exhaustion stops all three sources. A soot-free, low-air-heat charge retains its oxygen deficit after pressure retirement. The first 0.75 m/s sweep carries exactly 7.5% into the next cell, then reversal and export close the ledger.
+- Stock-limited demands of 10 and 30 g in the same tile share the oxygen cap 1:3 in either insertion order. After that draw the next reaction sees oxygen below cutoff. Extra water consumes the declared drying energy. An oversized thermal input fails after staging the new airflow, oxygen and burns. Compare the retry against a retained branch. Reject a fuel stock whose debit rounds away.
+- For fine, mixed and core pressure, burn 90 s behind sealed geometry. Check zero exports, independent oxygen and energy totals and undisturbed exterior air. Branch from identical state into half and full inlets with zero wind. Require stronger upward flow through the full opening, equal inlet and flue rates, and agreement with conventional mesh panels. Compare local oxygen deficit with co-transported soot through ventilation, then cap the flue.
+
+The [longer replay](../benchmarks/README.md#combustion-feedback-in-shared-air) compares recovery, competition and the separate Series model. No acceptance maturity change.
+
 ## Independent movement resolution
 
 Run `movement_tests` or CTest `movement`. [Source](movement.cpp) checks exact pressure counts in an 8 × 4 × 4 m support, the signed 16 m² through-flow integral under reversal, and divergence below 10⁻¹⁰ m³/s on every transfer tile, including clipped supports with negative heat. The pressure solver's residual alone cannot check this reconstruction.

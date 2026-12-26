@@ -1,5 +1,39 @@
 # Experimental results
 
+## Combustion feedback in shared air
+
+2026-12-25 · R10k following 70c68dd. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10k-combustion.csv) · [Protocol](../README.md#combustion-feedback-in-shared-air) · [Implementation](../../src/README.md#combustion-feedback-in-shared-air) · [Checks](../../tests/README.md#combustion-feedback-in-shared-air). Median timing over three serial runs. All 79 rows repeated outside timing. All 45 R10j control rows also reproduced outside timing.
+
+**Opening the chimney alone.** In the fine enclosure, unblocking the shaft with the inlet closed left the source at 19% power. A single open face cannot carry simultaneous opposing streams in this fixed-volume model. The ten-second mean signed shaft rate was below 2 × 10⁻¹³ m³/s in magnitude. With even a partial inlet, the same shaft established upward flow and the fire recovered. The older Series control can change air density and averaged +0.1165 m³/s during the shaft-only phase. Neither is a calibrated chimney prediction.
+
+| One fire, fine pressure | Source O₂ at end | Power at end | Mean flue m³/s | Soot retained in world (mg) |
+| --- | ---: | ---: | ---: | ---: |
+| Sealed 150 s | 15.18% | 19.6% | 0 | 208.5 |
+| Shaft only 10 s | 15.16% | 19.0% | ≈0 | 213.5 |
+| 12.5% inlet 20 s | 19.58% | 100% | 0.162 | 64.4 |
+| Full inlet 30 s | 20.12% | 100% | 0.239 | 21.9 |
+| Capped 120 s | 15.39% | 25.3% | 0 | 196.0 |
+| Reopened 30 s | 20.11% | 100% | 0.272 | 23.0 |
+| Disabled 120 s | 20.90% | 0% | 0.093 | <0.001 |
+
+Wind remained on throughout. The inlet comparisons above have different thermal histories. The separate same-state, still-air test also measured stronger lift with the larger opening. The hot sealed source reached about 517 °C after 150 s in this small insulated fixture. Walls absorb no heat in this experiment.
+
+**Source response.** One sealed fire dropped below half power after 64.50 s. With two burners in the same box, the first crossed that threshold at 31.65 s. All three new policies recovered full power with the partial inlet in 6.10 s in the single-fire test. After capping, the time below half was 62.20 s fine, 63.20 s mixed, 62.15 s core and 114.90 s Series. Reopening restored full power in 2.25 s for the three shared-air policies and 3.00 s for Series. Total wood use was 286.44, 287.03, 286.50 and 312.67 g respectively. In open wind the 43.75 g charge ran out at 35 s and stopped producing heat, soot and deficit.
+
+**Two fires 384 m apart.** Each mode burned all 150 g requested in one uninterrupted simulated minute. The last column is the remaining heat after another 120 s of cooling. Relight comes from the separate interrupted pair.
+
+| Pressure | First 30 s µs/tick | Last 30 s µs/tick | Late p99 µs | Late builds / solves | Relight µs/tick | End kJ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fine | 154.2 | 118.7 | 148.8 | 0 / 8 | 282.0 | 2.89 |
+| Mixed | 139.2 | 120.5 | 148.1 | 0 / 4 | 236.6 | 3.54 |
+| Core | 134.3 | 289.8 | 531.7 | 610 / 610 | 208.9 | 4.48 |
+
+Fine and mixed cleared the 200 µs mean screen during both sustained windows. Their first-window p99 values reached 642 and 439 µs. No policy met the relight mean screen. The core trial rebuilt on 610 of 1,200 possible regional updates late in the run. Fine held 1,280 deficit records at peak during that window, with 886,024 tracked peak bytes across the workload. All three rated the first source at full power and about 20.27% oxygen at 60 s. Inspect the different cooldowns before inferring equivalent material heating.
+
+Across all replays the largest cumulative closure errors were below 2.24 × 10⁻⁸ J, 5.07 × 10⁻¹⁴ g soot and 1.30 × 10⁻¹⁴ m³ oxygen equivalent. These budgets cover the gas receipts and outward transfers. Radiation, material energy and drying have separate receipts.
+
+**Decision.** Retain fine as default for material coupling. Keep mixed as the challenger. Investigate core partition changes before relying on it for steady heat. The 200 µs result covers these two headless sources with no material exchange, rendering or saves.
+
 ## Independent movement resolution
 
 2026-12-25 · R10j following 94e04ea. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10j-movement.csv) · [Protocol](../README.md#independent-movement-resolution) · [Implementation](../../src/README.md#independent-movement-resolution) · [Tests](../../tests/README.md#independent-movement-resolution). Median of three serial runs per timing. All 45 rows repeated outside timing. The same-run fine solution is a numerical reference. Previous R10h and R10i protocols reproduced all physical and work counters across 66 and 15 rows respectively. Only timing and tracked bytes changed. The extra partition metadata added 176 live bytes in the single active projection control.

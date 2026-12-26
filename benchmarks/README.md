@@ -2,6 +2,23 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Combustion feedback in shared air
+
+Build and run `combustion_air_bench` in Release. [Source](combustion_air.cpp) · [Geometry](../tests/combustion_fixture.hpp) · [Results](results/README.md#combustion-feedback-in-shared-air). Execute three serial processes. Use fine, mixed and core pressure with identical fuel, panels and wind. Include a one-fire Series replay as a behavioural comparison with its own density and mixing. Each row continues the previous phase within the same fixture and mode.
+
+Use 50 ms steps. Each enabled burner requests 4.5 kg/h using the default charge, up to 21 kW total and 12.6 kW to air. Give each 600 g unless specified. The chamber tests use a 6 × 4 × 6 m world. Panels form a 2.25 m³ box with a 0.25 m² vertical shaft one metre tall. A low inlet spans up to 0.25 m². Both openings cover one fine face apiece. The first fire is at (3.25, 0.25, 3.25) m.
+
+| Case | History in simulated seconds |
+| --- | --- |
+| open | No panels, 0.75 m/s X wind, 43.75 g initial stock. Burn 30 s, watch exhaustion during 15 s, cool for 120 s. |
+| room / two | 0.5 m/s X wind. Seal 150 s, uncap only 10 s, open 12.5% of inlet for 20 s then fully for 30 s. Cap 120 s with inlet open, reopen 30 s, disable fires for 120 s. Two adds a source at (2.75, 0.25, 2.75) m. |
+| pair | Still air, 512 × 4 × 4 m, fires at x = 64.25 and 448.25 m, y = 0.75, z = 2.25 m. Burn 5 s, disable 25 s, relight 5 s, disable 145 s. |
+| sustained | Same distant pair. Burn continuously for two consecutive 30 s windows then disable for 120 s. |
+
+Measure complete advancement, remaining stock, inventory queries, point probes, flow readings and cumulative ledger checks. Exclude fixture construction, sorting and CSV output. Times are mean, nearest-rank p99 and worst tick in µs. Peak bytes count ordinary live C++ heap requests above the pre-solver baseline, including overlapping staging and excluding precompiled panels and the timing vector. Series uses a diagnostic face snapshot each step. Its zero shared-operator counters and projection subclock mean unavailable. Avoid comparing solver speed across these instruments.
+
+Oxygen is a fraction. Local readings and intensity are for the first source, inventories and consumption include all sources. `below_half_s`, `full_s` and `empty_s` are first qualifying phase-relative times, −1 if absent. Half power requires an enabled nonempty charge, full means at least 99.999%, zero exhaustion time means already empty. Flow columns average signed rates at inlet, flue and the tile immediately above the source. Record cumulative production, phase consumption and retained inventories. Maximum cumulative closure errors must stay below 10⁻⁵ J, 10⁻¹⁰ g soot, 10⁻¹⁰ m³ oxygen equivalent and 10⁻¹⁰ kg fuel. Compare cooldown separately from burn cost and inspect rebuilding even at steady feed.
+
 ## Independent movement resolution
 
 Build and run `movement_bench` in Release. [Source](movement.cpp) runs fine, nominal 1 m, nominal 2 m, mixed and core [pressure policies](../src/README.md#independent-movement-resolution) in that order. Use three separate serial invocations. Compare with the same-run 0.5 m response-fit solver. The packed direct 0.5 m inventory, 1 m halo, 0.05 K activity and 0.005 fit tolerance stay fixed. All panel-adjacent tiles remain fine. No fuel, oxygen, material exchange or physical diffusion.

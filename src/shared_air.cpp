@@ -606,8 +606,7 @@ bool SharedAir::decide(Directory &c,double speed,const AirPanels *panels,std::sp
     ++w.layouts;
     c.refresh=false;
     auto &next=c.next;
-    next.count=0;
-    std::fill(next.slots.begin(),next.slots.end(),ParentIndex::Slot{});
+    next.reset();
     for(auto id:c.pins) next.insert(id);
     if(panels) for(auto &t:panelTiles(*panels,{double(width),double(height),double(width)})) {
         if(world.contains(t.low)) next.insert(parent(t.low));
@@ -749,7 +748,19 @@ void SharedAir::adapt(const SharedAir &old,double speed,const AirPanels *panels,
 
 SharedAir::Work SharedAir::advance(double seconds,double speed,std::shared_ptr<const AirPanels> panels,
                                   std::span<const Deposit> deposits) {
+    return advanceWith(seconds,speed,std::move(panels),deposits,nullptr);
+}
+
+const FlowParcelGrid::Faces &SharedAir::tile(const Region &r,Vec point) {
+    auto offset=(point-r.box.lo)*2,span=(r.box.hi-r.box.lo)*2;
+    int index=int(offset.x)+int(span.x)*(int(offset.y)+int(span.y)*int(offset.z));
+    return r.flow.movement()[index];
+}
+
+SharedAir::Work SharedAir::advanceWith(double seconds,double speed,std::shared_ptr<const AirPanels> panels,
+                                     std::span<const Deposit> deposits,Exchange *exchange) {
     require(seconds>0 && std::isfinite(seconds) && std::abs(speed)<=1);
+    require(!exchange || (deposits.empty() && policy.persistent && policy.pitch==.5 && !policy.adaptive));
     Work work;
     Timer timer(policy.timings);
     auto boxes=supports(panels.get());
@@ -794,7 +805,7 @@ SharedAir::Work SharedAir::advance(double seconds,double speed,std::shared_ptr<c
                 }
             }
             timer.mark(work,Work::remap);
-            auto result=transport<true>(seconds,speed,std::move(panels),deposits,boxes,ages,work,&c);
+            auto result=transport<true>(seconds,speed,std::move(panels),deposits,boxes,ages,work,&c,exchange);
             // Release high-water workspace after large retirements.
             if(values.empty() || c.oversized(values.size()))
                 state.reset();
@@ -825,7 +836,7 @@ SharedAir::Work SharedAir::advance(double seconds,double speed,std::shared_ptr<c
 template<bool persistent,class Directory>
 SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr<const AirPanels> panels,
                                     std::span<const Deposit> deposits,const std::vector<Box> &boxes,
-                                    std::span<const unsigned> ages,Work work,Directory *directory) {
+                                    std::span<const unsigned> ages,Work work,Directory *directory,Exchange *exchange) {
     Timer timer(policy.timings);
     auto *c=persistent?directory:nullptr;
     std::vector<Region> staged;
@@ -870,6 +881,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
     }
     work.regions=staged.size();
     timer.mark(work,Work::projection);
+    if(exchange) deposits=exchange->stage(staged);
     scratch.clear();
     if(lookup.size()>std::max<size_t>(32,8*values.size())) std::vector<int>{}.swap(lookup);
     std::fill(lookup.begin(),lookup.end(),-1);
