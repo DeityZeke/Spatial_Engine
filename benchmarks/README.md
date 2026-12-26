@@ -2,6 +2,21 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Two-way wall heat in shared air
+
+Run `lining_bench` three times in separate serial Release processes. [Source](lining.cpp) · [Chamber fixture](../tests/lining_fixture.hpp) · [Results](results/README.md#two-way-wall-heat-in-shared-air). Use the same 50 ms steps, default [fuel charge](../src/fuel.hpp), 600 g per source at 4.5 kg/h, zero wind and 12 °C ambient throughout. Each fixture starts fresh. Preserve state between its phases. Compare fine and mixed pressure. The standard coefficient is 8 W/(m² K). Each 62.5 mm panel has two 7.8125 mm skins and a 46.875 mm core. The 13 owners include removable inlet and flue covers.
+
+| Fixture | Procedure |
+| --- | --- |
+| room | Use the R10k 6 × 4 × 6 m world and 2.5 m³ enclosure including the shaft. Heat sealed for 150 s. Remove both covers, heat 30 s, disable 120 s, relight 30 s, disable 120 s. Run timber, stone and copper separately with identical dimensions. |
+| isolated | Repeat timber. Stop wall exchange only at the first shutdown, retaining wall inventories and all barriers. Compare draft with the same gas and heat history up to shutdown. |
+| pair | Two timber chambers in a 512 × 4 × 6 m world with open inlet and flue. Burn at (64.25, 0.25, 3.25) and (448.25, 0.25, 3.25) m for two consecutive 30 s windows. Disable both for another 120 s. |
+| bare_pair | Same two chambers, stocks, panels and probes. Keep wall exchange disabled throughout. |
+
+Time advancement, source, shaft and wall probes, and cumulative ledger checks. Exclude fixture construction, panel rebinding, ignition commands and reporting. The mean, nearest-rank p99, maximum, projection and transfer are in µs per step. Transfer includes oxygen transport, film exchange and fuel reactions as well as ordinary transport. Peak requested live heap tracks inventory, owners, panels, staging and scratch over the pre-fixture baseline excluding timing samples. It excludes allocator overhead and untimed construction peaks.
+
+Temperatures in °C are local source readings and the hottest installed skin and core, which can belong to different panels. Local oxygen fraction, intensity and flue rate refer to the first chamber. Masses, integrated energy, exported heat and stored solid energy cover the whole world, including parked owners. Columns for transfers to air and walls give gross phase joules. Production and export columns accumulate from startup. The checks require total and independent wall errors below 10⁻⁵ J, fuel below 10⁻¹⁰ kg, soot below 10⁻¹⁰ g and oxygen-equivalent error below 10⁻¹⁰ m³. The isolated fixture freezes wall evolution, so each detached phase counts zero transfer.
+
 ## Combustion feedback in shared air
 
 Build and run `combustion_air_bench` in Release. [Source](combustion_air.cpp) · [Geometry](../tests/combustion_fixture.hpp) · [Results](results/README.md#combustion-feedback-in-shared-air). Execute three serial processes. Use fine, mixed and core pressure with identical fuel, panels and wind. Include a one-fire Series replay as a behavioural comparison with its own density and mixing. Each row continues the previous phase within the same fixture and mode.

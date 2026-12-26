@@ -162,18 +162,18 @@ double SharedAir::flux(Vec c,int d) const {
 // Flat scratch index. Keys are half-metre coordinates, independent of
 // offsets and allocation lifetimes. Sort once before publication to keep
 // accumulation order identical across rehashes, snapshots and restarts.
+size_t SharedAir::scratchSlot(Key k) const {
+    size_t i=(unsigned(k[0])*73856093u ^ unsigned(k[1])*19349663u ^
+              unsigned(k[2])*83492791u) & (lookup.size()-1);
+    while(lookup[i]>=0 && scratch[lookup[i]].first!=k) i=(i+1)&(lookup.size()-1);
+    return i;
+}
 SharedAir::Contents &SharedAir::receive(Key key) {
-    auto slot=[&](Key k) {
-        size_t i=(unsigned(k[0])*73856093u ^ unsigned(k[1])*19349663u ^
-                  unsigned(k[2])*83492791u) & (lookup.size()-1);
-        while(lookup[i]>=0 && scratch[lookup[i]].first!=k) i=(i+1)&(lookup.size()-1);
-        return i;
-    };
     if(2*scratch.size()>=lookup.size()) {
         lookup.assign(std::max<size_t>(16,lookup.size()*2),-1);
-        for(size_t i=0;i<scratch.size();++i) lookup[slot(scratch[i].first)]=int(i);
+        for(size_t i=0;i<scratch.size();++i) lookup[scratchSlot(scratch[i].first)]=int(i);
     }
-    int &i=lookup[slot(key)];
+    int &i=lookup[scratchSlot(key)];
     if(i<0) {
         if(scratch.size()>=budget) throw std::length_error("Shared air inventory budget");
         i=int(scratch.size());
@@ -881,7 +881,6 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
     }
     work.regions=staged.size();
     timer.mark(work,Work::projection);
-    if(exchange) deposits=exchange->stage(staged);
     scratch.clear();
     if(lookup.size()>std::max<size_t>(32,8*values.size())) std::vector<int>{}.swap(lookup);
     std::fill(lookup.begin(),lookup.end(),-1);
@@ -1019,6 +1018,17 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         Contents retained{(1-spent)*v.smoke,(1-spent)*v.joules};
         if(c) direct(owner.slot,retained);
         else put(key,retained);
+    }
+    if(exchange) {
+        // Old addresses have direct slots. New arrivals are still staged
+        // in scratch. A missing tile is ambient and stays unallocated.
+        deposits=exchange->stage(staged,[this,c](Vec p) {
+            auto k=address(p);
+            int slot=c->find(k);
+            if(slot>=0) return c->destination(slot).joules;
+            int i=scratch.empty()?-1:lookup[scratchSlot(k)];
+            return i<0?0.:scratch[i].second.joules;
+        });
     }
     for(auto &s:deposits) {
         require(s.amount.smoke>=0);

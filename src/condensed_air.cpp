@@ -573,6 +573,24 @@ size_t AirMaterials::bytes() const {
     return n;
 }
 void AirMaterials::exchange(const TransferMesh &m,std::span<Gas> gas) {
+    exchangeFilms([&](Vec p,double g) {
+        int i=m.find(p);
+        valid(m.cells[i].level==0 && dt*g<=cp*actual(m.cells[i].volume,gas[i].air));
+        return std::pair{i,read(gas[i],m.cells[i].volume).degrees};
+    },[&](Vec,int i,double q){gas[i].joules+=q;});
+}
+
+void AirMaterials::exchangeFixed(const std::function<double(Vec)> &readJ,
+                                 const std::function<void(Vec,double)> &addJ) {
+    exchangeFilms([&](Vec p,double g) {
+        constexpr double capacity=.125*cp;
+        valid(dt*g<=capacity);
+        return std::pair{0,A::ambient+readJ(p)/capacity};
+    },[&](Vec p,int,double q){if(q) addJ(p,q);});
+}
+
+template<class Sample,class Apply>
+void AirMaterials::exchangeFilms(Sample sample,Apply apply) {
     if(!layout || layout->bodies.empty()) return;
     // All films see the same post-transport snapshot. Reuse each signed
     // solid receipt, including when several solids meet one gas cell.
@@ -580,9 +598,8 @@ void AirMaterials::exchange(const TransferMesh &m,std::span<Gas> gas) {
     std::vector<Delta> changes;
     changes.reserve(layout->receivers.size());
     for(auto &r:layout->receivers) {
-        int i=m.find(r.sample);
-        valid(m.cells[i].level==0 && dt*r.conductance<=cp*actual(m.cells[i].volume,gas[i].air));
-        changes.push_back({i,read(gas[i],m.cells[i].volume).degrees,0});
+        auto [cell,degrees]=sample(r.sample,r.conductance);
+        changes.push_back({cell,degrees,0});
     }
     std::vector<Film> films;
     for(auto &entry:layout->bodies) {
@@ -606,7 +623,8 @@ void AirMaterials::exchange(const TransferMesh &m,std::span<Gas> gas) {
         }
         owner=std::move(next);
     }
-    for(auto &change:changes) gas[change.cell].joules+=change.joules;
+    for(size_t i=0;i<changes.size();++i)
+        apply(layout->receivers[i].sample,changes[i].cell,changes[i].joules);
 }
 
 // The owning IndependentAir retains exactly one solution for its current

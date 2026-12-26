@@ -1,5 +1,6 @@
 #pragma once
 #include "thermal_flow.hpp"
+#include <functional>
 
 namespace spatial {
 // Sparse local excess inventories with independently activated movement.
@@ -67,7 +68,9 @@ class SharedAir {
     // Internal fixed-pitch sources may read this step's unpublished
     // movement and stage deposits. Publication remains with the owner.
     struct Exchange {
-        virtual std::span<const Deposit> stage(std::span<const Region>)=0;
+        // All readers share the same post-advection, pre-source inventory.
+        virtual std::span<const Deposit> stage(std::span<const Region>,
+                                               const std::function<double(Vec)> &readJ)=0;
     };
     static const FlowParcelGrid::Faces &tile(const Region &,Vec);
     Work advanceWith(double,double,std::shared_ptr<const AirPanels>,std::span<const Deposit>,Exchange *);
@@ -106,6 +109,7 @@ class SharedAir {
     template<class Directory> bool repartition(Directory &,Work &);
     template<bool persistent,class Directory=Maintenance> Work transport(double,double,std::shared_ptr<const AirPanels>,std::span<const Deposit>,
                    const std::vector<Box> &,std::span<const unsigned>,Work,Directory *directory=nullptr,Exchange *exchange=nullptr);
+    size_t scratchSlot(Key) const;
     Contents &receive(Key);
     std::vector<Region> regions;
     Key address(Vec point) const;

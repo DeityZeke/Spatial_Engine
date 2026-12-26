@@ -1,5 +1,36 @@
 # Experimental results
 
+## Two-way wall heat in shared air
+
+2026-12-25 · R10l following 806fdf7. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10l-lining.csv) · [Protocol](../README.md#two-way-wall-heat-in-shared-air) · [Implementation](../../src/README.md#two-way-wall-heat-in-shared-air) · [Checks](../../tests/README.md#two-way-wall-heat-in-shared-air). Median of three serial runs per timing. All 52 rows repeated outside timing. All 79 R10k rows also reproduced outside timing.
+
+**Stored heat sustained a draft.** Fine timber and its isolated control ended the open burn with the same 968.41 kJ in the solids and 109.61 kJ in the air. During the next 120 s without fire or wind, the coupled solids returned 44.85 kJ and absorbed 12.66 kJ, a net 32.19 kJ back to air. At 120 s the shaft carried 0.03940 m³/s upward with exchange versus 0.00866 with exchange disabled. Residual gas heat alone still produced a draft. The source tile read 15.97 versus 12.06 °C. Both recovered to about 20.9% oxygen. After relighting and another 120 s shutdown, the corresponding flows were 0.0367 and 0.0075 m³/s.
+
+**Material comparison, fine pressure.** Skin and core are the hottest installed regions at 150 s sealed. The last three columns are after another 30 s with both openings, then 120 s without flame.
+
+| Material | Skin °C | Core °C | Air at source °C after shutdown | Solid energy kJ | Flue m³/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Timber | 29.37 | 12.16 | 15.97 | 936.22 | 0.03940 |
+| Stone | 18.36 | 12.47 | 13.94 | 1,062.22 | 0.01413 |
+| Copper | 12.75 | 12.71 | 12.62 | 1,088.64 | 0.00268 |
+
+Copper held the most total energy at this point while its surfaces stayed much cooler than timber. The area and thickness match across trials. Heat capacity, conductivity, resulting gas conditions and accepted fuel can all differ. These are model responses. No additional fire energy was applied to the panels directly.
+
+Across the five phase endpoints for each of these three linings, fine versus mixed differed by at most 211 J of stored wall energy, 0.0017 °C in hottest skin, 0.105 °C at the source and 0.0056 g of cumulative fuel. These comparisons sample endpoints only. Panel geometry forces fine movement detail near walls, so this does not establish agreement in open air.
+
+**Two fires 384 m apart in vented chambers.** Both policies sustained full power. Values below are µs per complete tick except the last column.
+
+| Pressure and contact | First 30 s mean | Late 30 s mean | Late p99 | Cooldown mean | Late peak bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fine with exchange | 315.2 | 270.0 | 309.0 | 275.5 | 1,648,960 |
+| Fine isolated | 229.7 | 187.3 | 273.1 | 191.4 | 1,277,232 |
+| Mixed with exchange | 323.4 | 298.9 | 549.6 | 294.8 | 1,679,424 |
+| Mixed isolated | 224.2 | 200.0 | 374.6 | 197.8 | 1,332,728 |
+
+Late fine projection averaged 54.1 µs with exchange and 57.2 without. The transfer phase rose from 113.6 to 187.9 µs. The total 82.6 µs increase includes changed physical histories and staging. It cannot all be attributed to the contact calculation. Neither coupled run met the 200 µs screen. R10k's distant pair had no enclosure and used a smaller cross section.
+
+**Accounting and decision.** Maximum absolute cumulative errors across all rows were below 1.26 × 10⁻⁸ J combined, 9.55 × 10⁻⁹ J for wall transfers alone, 1.09 × 10⁻¹⁵ g soot and 7.92 × 10⁻¹⁶ m³ oxygen equivalent. Keep fine as control and retain mixed for comparison. Test sustained and relocating workloads over longer histories before promoting this headless path. Measure owner copying, film preparation, gas routing and publication independently before choosing an optimization.
+
 ## Combustion feedback in shared air
 
 2026-12-25 · R10k following 70c68dd. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10k-combustion.csv) · [Protocol](../README.md#combustion-feedback-in-shared-air) · [Implementation](../../src/README.md#combustion-feedback-in-shared-air) · [Checks](../../tests/README.md#combustion-feedback-in-shared-air). Median timing over three serial runs. All 79 rows repeated outside timing. All 45 R10j control rows also reproduced outside timing.

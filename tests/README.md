@@ -1,5 +1,14 @@
 # Acceptance tests
 
+## Two-way wall heat in shared air
+
+Run CTest `lining` or build `lining_tests`. [Source](lining.cpp) · [Chamber](lining_fixture.hpp) · [Protocol](../benchmarks/README.md#two-way-wall-heat-in-shared-air).
+
+- Compare hot and cold slab exchange with the analytic area and resistance calculation on complete and half-covered tiles, for both grid and conventional mesh panels. Cross-check the first stationary step with Series. Two opposing surfaces sharing an air tile must cancel there while keeping both gross receipts.
+- Follow a one-joule pulse into a newly reached tile. Use measured projected face flow to predict the incoming energy and compute the film debit independently. Test that combustion deposits are delayed relative to sampling and that direct material and radiant shares remain separate.
+- Heat one face, retain a read snapshot, park the assembly, translate it three metres and reinstall it. Check every local layer, total energy and the side emitting heat. Reject a mismatched panel snapshot, excessive conductance and an over-temperature candidate after staging wall exchange. Retry from the retained branch.
+- For fine and mixed pressure, branch from the same heated gas and walls at shutdown. Verify the world energy ledger at each coupled step and require at least 0.01 m³/s additional upward flow at 120 s compared with isolated walls in this still-air fixture.
+
 ## Combustion feedback in shared air
 
 Build `combustion_air_tests` or use CTest `combustion_air`. [Tests](combustion_air.cpp) and [fixture](combustion_fixture.hpp) check the following contracts.

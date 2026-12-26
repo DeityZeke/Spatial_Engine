@@ -1,4 +1,5 @@
 #include "combustion_air.hpp"
+#include "condensed_air.hpp"
 
 namespace spatial {
 namespace {
@@ -75,6 +76,7 @@ struct CombustionAir::Step final: SharedAir::Exchange {
     CombustionAir &owner;
     double wind;
     Work work;
+    AirMaterials walls;
     Step(CombustionAir &a,double speed):owner(a),wind(speed) {}
 
     void transport(std::span<const SharedAir::Region> regions) {
@@ -106,10 +108,14 @@ struct CombustionAir::Step final: SharedAir::Exchange {
             out.add(cell.key,cell.missing*(1-spent));
         }
     }
-    std::span<const SharedAir::Deposit> stage(std::span<const SharedAir::Region> regions) override {
+    std::span<const SharedAir::Deposit> stage(std::span<const SharedAir::Region> regions,
+                                              const std::function<double(Vec)> &readJ) override {
         transport(regions);
         owner.pending=owner.fires;
         owner.deposits.clear();
+        if(walls.layout) walls.exchangeFixed(readJ,[&](Vec p,double joules) {
+            owner.deposits.push_back({p,{0,joules}});
+        });
         // Plan from starting concentrations and finite stocks. Allocate the
         // post-transport oxygen once per cell, proportionally to actual demand.
         auto &groups=owner.groups;
@@ -154,10 +160,18 @@ struct CombustionAir::Step final: SharedAir::Exchange {
     }
 };
 
-CombustionAir::Work CombustionAir::advance(double wind,std::shared_ptr<const AirPanels> panels) {
+CombustionAir::Work CombustionAir::advance(double wind,std::shared_ptr<const AirPanels> panels,
+                                           AirMaterials *materials) {
     Step step(*this,wind);
+    if(materials) {
+        require(materials->geometry==panels);
+        step.walls=*materials;
+        step.walls.receipt={};
+    }
     step.work.air=field.advanceWith(dt,wind,std::move(panels),{},&step);
     // All fallible work precedes publication of the coupled result.
+    static_assert(std::is_nothrow_move_assignable_v<AirMaterials>);
+    if(materials) *materials=std::move(step.walls);
     fires.swap(pending);
     std::swap(current,next);
     if(next.cells.capacity()>std::max<size_t>(32,4*current.cells.size())) next={};

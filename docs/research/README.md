@@ -2,9 +2,13 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Long-duration coupled histories
+
+[R10l](../../benchmarks/results/README.md#two-way-wall-heat-in-shared-air) measured persistent draft from stored heat and a higher transfer cost in the paired chambers. Revisit the hour-long stationary and twenty-relocation schedules. Separate open-air, insulated enclosure and thermally coupled costs. Compare pressure rebuilds, retained and active inventory, operator lifetime, per-step allocations and time spent staging materials. Keep a stationary hot enclosure when a source moves so that legitimate stored heat remains observable. Check the recovery of previously disturbed regions against controls with the same physical inventory. See the [HeatRoom comparison](SpatialLab.md#follow-up-leads-for-coupling) for the distinction between air and lining recovery.
+
 ## Oxygen feedback and material coupling
 
-[R10k](../../benchmarks/results/README.md#combustion-feedback-in-shared-air) found similar combustion timing across pressure policies in a small enclosure, alongside different cooldowns and substantial late rebuilding in the core trial. Compare the temperature and energy history of real heat receivers at identical planned feed. Track recovery after shutdown, reheating from hot surfaces and oxygen-dependent changes in fuel use. Keep air, direct material and radiation receipts distinct. Test a single large opening with spatially separated return paths before accepting single-tile ventilation as representative. See the [companion leads](SpatialLab.md#follow-up-leads-for-coupling) on depletion and lining heat.
+[R10k](../../benchmarks/results/README.md#combustion-feedback-in-shared-air) found similar combustion timing across pressure policies in a small enclosure, alongside different cooldowns and substantial late rebuilding in the core trial. [R10l](../../benchmarks/results/README.md#two-way-wall-heat-in-shared-air) compared the temperature and energy history of layered receivers at identical planned feed. Track recovery after shutdown, reheating from hot surfaces and oxygen-dependent changes in fuel use. Keep air, direct material and radiation receipts distinct. Test a single large opening with spatially separated return paths before accepting single-tile ventilation as representative. See the [companion leads](SpatialLab.md#follow-up-leads-for-coupling) on depletion and lining heat.
 
 ## Reusing established chimney flow
 

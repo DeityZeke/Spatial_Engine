@@ -3,6 +3,7 @@
 #include "fuel.hpp"
 
 namespace spatial {
+class AirMaterials;
 // A fixed-volume atmosphere. Ambient oxygen is implicit. Only the missing
 // oxygen equivalent travels with the independently projected movement.
 class CombustionAir {
@@ -28,7 +29,9 @@ class CombustionAir {
     double oxygen(Vec) const; // volume fraction
     double deficit() const; // equivalent m³
     size_t oxygenRecords() const {return current.cells.size();}
-    Work advance(double wind,std::shared_ptr<const AirPanels> panels={}); // one AirField::dt
+    // Optional contact snapshot must match panels. Publish its heat and
+    // receipt together with the air and fuel after one AirField::dt.
+    Work advance(double wind,std::shared_ptr<const AirPanels> panels={},AirMaterials *materials=nullptr);
   private:
     struct Deficits {
         struct Cell {unsigned key;double missing;};
