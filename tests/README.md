@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Atmospheric boundaries
+
+R11d [Air Lab](air_lab.cpp) compares a single face's signed carried and mixed energy with the independent inventory gained in the initially cold cell above a source. Check step reset, flow against the published faces and identical saves with and without observation. Exercise Control, Series, heat mixing suppressed internally and all explicit mixing disabled. [SharedAir](shared_air.cpp) checks localized and whole-world support, invalid queries and a single hot donor at the ceiling against its volume flux and remaining energy. [CombustionAir](combustion_air.cpp) follows a ceiling pulse through immediate transport and repeated sparse plan use.
+
+The [suite](../benchmarks/README.md#atmospheric-boundaries) rejects sampled energy errors of 0.001 J or more, soot errors of 1e−8 g or more and inconsistent export partitions. It rejects planned transfers in the panel fixture because reconstructing cut heat from the previous donor requires eager transport. [Evidence](../benchmarks/results/README.md#atmospheric-boundaries).
+
 ## Adjustable openings
 
 R11c [field checks](air_field.cpp) sum open area and each side's contact area independently on fine and adaptive grids before and after stepping. The first heated tile under a 1/8 m gap has exactly 0.1875 m² of contact. Check the analytical film transfer, retention at full retraction, save/load and rejection of invalid offsets without mutation.

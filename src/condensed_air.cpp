@@ -369,6 +369,13 @@ struct TransferMesh {
 };
 
 namespace {
+Vec faceCentre(const TransferMesh &mesh,int l,int r,int axis) {
+    auto &a=mesh.cells[l],&b=mesh.cells[r];
+    bool left=a.level<=b.level;
+    auto &tile=left?a:b;
+    Vec n{double(axis==0),double(axis==1),double(axis==2)};
+    return tile.lo+tile.span*.5+n*(tile.span[axis]*(left?.5:-.5));
+}
 template<class F> void observeFaces(const IndependentAir::Flow &flow,F report) {
     auto &mesh=flow.mesh;
     if(!mesh) return;
@@ -380,7 +387,7 @@ template<class F> void observeFaces(const IndependentAir::Flow &flow,F report) {
         auto &tile=left?a:b;
         int axis=e.normal-1;
         Vec n{double(axis==0),double(axis==1),double(axis==2)};
-        Vec p=tile.lo+tile.span*.5+n*(tile.span[axis]*(left?.5:-.5));
+        Vec p=faceCentre(*mesh,l,r,axis);
         report(IndependentAir::Flow::Face{p,tile.span-n*tile.span[axis],axis,e.area(),flow.flux[i]/dt});
     });
 }
@@ -948,6 +955,7 @@ Splits adaptation(const TransferMesh &m,std::span<const V> state,unsigned channe
 double mixing(const TransferMesh::Face &e,double mass,bool outside,IndependentAir::Mixing method) {
     double q=std::min(e.mix,.018*e.area()*mass);
     using Mode=IndependentAir::Mixing;
+    if(method==Mode::advectionOnly) return 0;
     if(method==Mode::original || (!outside && method==Mode::boundary)) return q;
     constexpr double edge=.5,volume=edge*edge*edge;
     constexpr double freeMix=.04*dt/edge;
@@ -967,6 +975,8 @@ void diffuse(const TransferMesh &m,std::vector<double> &energy,Meter &meter) {
         double q=1.5*mix*(specific[left]-specific[right]);
         if(meter.heat && size_t(right)==n)
             (e.normal==2?meter.heat->top:meter.heat->other).add(0,0,q);
+        else if(meter.heat && meter.heat->watching())
+            meter.heat->observe(e.normal-1,faceCentre(m,left,right,e.normal-1),0,0,q);
         energy[left]-=q;
         energy[right]+=q;
     });
@@ -1302,13 +1312,17 @@ void transport(const TransferMesh &m,std::vector<Gas> &state,Meter &meter,AirMot
         }
         if(motion) rate[i]=q;
         auto gradient=rows[left].specific+rows[right].specific*(-1);
-        gradient.joules*=1.5;
+        bool thermal=!motion || (size_t(right)==n?motion->refinement.mixExteriorHeat:motion->refinement.mixInteriorHeat);
+        gradient.joules*=thermal?1.5:0.;
         double mix=mixing(e,std::min(rows[left].mass,rows[right].mass),size_t(right)==n,
                           motion?motion->refinement.mixing:IndependentAir::Mixing::original);
         if(meter.heat && size_t(right)==n) {
             auto &part=e.normal==2?meter.heat->top:meter.heat->other;
             double correction=e.k*(solved[left]-solved[right])*dt*limit;
             part.add(r.specific.joules*q,r.specific.joules*correction,gradient.joules*mix);
+        } else if(meter.heat && meter.heat->watching()) {
+            int d=e.normal-1;
+            meter.heat->observe(d,faceCentre(m,left,right,d),q,r.specific.joules*q,gradient.joules*mix);
         }
         auto transfer=r.specific*q+gradient*mix;
         transfer.air=q;
@@ -1491,7 +1505,7 @@ template<bool C> void AdaptiveTransport<C>::advance(bool reuse,Meter &meter,AirM
 }
 template<bool C> void AdaptiveTransport<C>::step(bool reuse,Profile *profile,BoundaryHeat *heatOut) {
     Meter meter(profile);
-    BoundaryHeat totals;
+    BoundaryHeat totals=heatOut?heatOut->fresh():BoundaryHeat{};
     if(heatOut) meter.heat=&totals;
     auto next=*this;
     next.advance(reuse,meter);
@@ -1909,7 +1923,7 @@ void IndependentAir::step(Policy policy,Profile *profile,Flow *sample,BoundaryHe
     };
     auto carrier=gas;
     CondensedAir::Meter meter(nullptr);
-    BoundaryHeat totals;
+    BoundaryHeat totals=heatOut?heatOut->fresh():BoundaryHeat{};
     if(heatOut) meter.heat=&totals;
     AirMotion motion;
     valid(policy.mapping==Mapping::cached || policy.mapping==Mapping::local || policy.mapping==Mapping::direct);
@@ -1918,7 +1932,8 @@ void IndependentAir::step(Policy policy,Profile *profile,Flow *sample,BoundaryHe
     valid(std::isfinite(policy.energyWeight) && policy.energyWeight>=0);
     valid(std::isfinite(policy.thermalGuard) && policy.thermalGuard>=0);
     valid(std::isfinite(policy.boundaryGuard) && policy.boundaryGuard>=0);
-    valid(policy.mixing==Mixing::original || policy.mixing==Mixing::boundary || policy.mixing==Mixing::series);
+    valid(policy.mixing==Mixing::original || policy.mixing==Mixing::boundary || policy.mixing==Mixing::series ||
+          policy.mixing==Mixing::advectionOnly);
     valid(std::isfinite(policy.pressureTolerance) && policy.pressureTolerance>=0);
     valid(std::isfinite(policy.reusePressure) && policy.reusePressure>=0);
     valid(policy.forcing==Forcing::original || policy.forcing==Forcing::vertical || policy.forcing==Forcing::prepared);

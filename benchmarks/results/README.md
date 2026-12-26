@@ -1,5 +1,63 @@
 # Experimental results
 
+## Atmospheric boundaries
+
+2026-12-26 · R11d following 26ee5ea. Windows Release, LLVM MinGW. [Raw CSV](2026-12-26-r11d-boundaries.csv) · [Protocol and column definitions](../README.md#atmospheric-boundaries) · [Tests](../../tests/README.md#atmospheric-boundaries).
+
+**Interior heat mixing explains most of the local difference in this fixture.** Suppressing just that term in Series moved timber uptake from 490 to 231 kJ in the 6 m lab, close to Experimental's 224 kJ. At 12 m it moved the mouth probe from 30 to 58 °C. The choice of world size strongly affects how much heat reaches the exterior reservoir by 200 s. Pressure support matters more for weak residual draft than for the burning plume in this comparison.
+
+### Where the energy went
+
+All burning cases used 250 g of dry wood and delivered 2,520 kJ to the air in 200 s. Energies in kJ. The first four energy columns sum to that input within rounding. Mouth heat is the cumulative net upward crossing at y = 4 m. It is already somewhere in that budget. Draft is the last net flow through y = 3 m.
+
+| Model | Cube edge (m) | Panels | Gas in original cube | Gas beyond | Export | Mouth heat | Draft (m³/s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 6 | 488.2 | 324.3 | 0 | 1,707.4 | 1,855.0 | 0.391 |
+| Series | 6 | 490.1 | 341.2 | 0 | 1,688.7 | 1,855.4 | 0.391 |
+| Experimental | 6 | 224.3 | 154.0 | 0 | 2,141.7 | 2,198.4 | 0.264 |
+| Control | 12 | 491.9 | 395.2 | 731.7 | 901.2 | 1,860.6 | 0.391 |
+| Series | 12 | 491.3 | 394.9 | 865.1 | 768.7 | 1,860.1 | 0.392 |
+| Experimental | 12 | 230.2 | 143.0 | 156.5 | 1,990.4 | 2,190.1 | 0.258 |
+| Control | 24 | 493.5 | 412.4 | 1,598.0 | 16.0 | 1,861.2 | 0.390 |
+| Series | 24 | 492.6 | 405.3 | 1,620.8 | 1.3 | 1,860.6 | 0.391 |
+| Experimental | 24 | 230.1 | 142.9 | 486.9 | 1,660.1 | 2,190.3 | 0.258 |
+| Series | 48 | 492.8 | 406.4 | 1,620.9 | <0.01 | 1,860.8 | 0.391 |
+| Experimental | 48 | 229.9 | 142.9 | 1,170.8 | 976.4 | 2,190.5 | 0.258 |
+
+**Change one dimension.** Widening the 6 m high world to 48 m left Experimental export at 2,132.5 kJ versus 2,141.7 originally. Raising only the ceiling to 48 m reduced it to 1,009.6 kJ, all through the top. Series exported 1,578.8 and 1,147.4 kJ respectively. In the tall narrow world almost all Series export crossed the sides. Its gas 1.75 m above the shaft was 22.8 °C versus Experimental's 56.0 °C. Width and height affect these plumes differently.
+
+### Pressure support
+
+Keep the world at 12 × 12 × 12 m. Experimental's projection follows active cells and geometry. At artificial edges the prescribed background wind is zero. Actual open boundaries exchange with the reservoir. Ceiling contact is the percentage of burning steps when the source projection reached the top.
+
+| Padding (m) | Ceiling contact | Export (kJ) | Draft (m³/s) |
+| --- | ---: | ---: | ---: |
+| 1 | 91.2% | 1,990.4 | 0.2581 |
+| 2 | 92.3% | 1,995.8 | 0.2599 |
+| 3 | 93.3% | 1,998.5 | 0.2604 |
+| 4 | 94.4% | 2,004.5 | 0.2615 |
+| Whole world | 100% | 2,004.5 | 0.2615 |
+
+With **1 MJ initially in timber and no fire**, the 12 m world produced 0.01283 m³/s at 300 s with 1 m padding versus 0.01378 with full projection. The local projection finished at y = 8 m and never touched the ceiling. Both exported less than 0.001 J. The full projection increased weak draft by 7.4% even though burning draft rose only 1.3%. In the 6 m seeded comparison Series gave 0.00976 m³/s, Series without explicit mixing 0.0137 and Experimental 0.01422.
+
+### Which transfer matters
+
+Change only the stated Series settings in the 12 m cube. Interior means **all cell-to-cell interfaces**, including outside the structure. Exterior means the open world boundary. Temperatures sample 0.25 m above the outlet.
+
+| Treatment | Panels (kJ) | Mouth (°C) | Export (kJ) | Airborne soot (g) |
+| --- | ---: | ---: | ---: | ---: |
+| Series | 491.3 | 30.1 | 768.7 | 0.320 |
+| Original mixing law | 492.5 | 30.1 | 905.0 | 0.311 |
+| Disable exterior heat mixing | 491.3 | 30.1 | 560.9 | 0.306 |
+| Disable interior heat mixing | 232.6 | 57.6 | 2,007.2 | 0.369 |
+| Disable both heat terms | 232.6 | 57.6 | 2,002.8 | 0.366 |
+| Disable all explicit mixing | 232.6 | 57.6 | 2,002.8 | 0.069 |
+| Experimental comparison | 230.2 | 57.7 | 1,990.4 | 0.072 |
+
+Series carried 1,802.6 kJ across the mouth and mixed another 57.5 kJ through it. At the intake it carried 22.4 kJ inward while mixing 18.2 kJ outward. Explicit mixing also changes the temperature distribution feeding the draft, panel exchange and later transport. Disabling the heat terms alone and disabling all mixing gave exports within 8 J of each other but a fivefold difference in remaining soot. Check each channel independently.
+
+**Scope.** 68 fresh histories, 906 samples. Running the full suite reproduced every row from individual invocations at the recorded precision. Peak internal energy residual 2.43 × 10⁻⁸ J or less. Recombining rounded CSV inventories closed to 0.00001 J and 1e−12 g. Panel heat, export, soot and net shaft flow matched all 87 overlapping R11c samples for these timber controls. No changes to playable defaults. The variants retain numerical spreading from advection and representation changes. This still-air, open-shaft experiment establishes sensitivity. It leaves physical calibration, mixed winds, partly open valves and transfer into an unbounded atmosphere unresolved.
+
 ## Adjustable openings
 
 2026-12-26 · R11c following 9db7baa. Windows Release, LLVM MinGW. [Raw CSV](2026-12-26-r11c-vents.csv) · [Protocol](../README.md#adjustable-openings) · [Tests](../../tests/README.md#adjustable-openings) · [Play guide](../../games/clearing/README.md#adjustable-openings). Each cell with three readings lists **Series / Control / Experimental**.

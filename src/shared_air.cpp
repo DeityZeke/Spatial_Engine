@@ -200,6 +200,11 @@ const void *SharedAir::operatorAt(Vec point) const {
     for(auto &r:regions) if(r.box.contains(point)) return r.flow.operatorId();
     return nullptr;
 }
+std::optional<Box> SharedAir::pressureSupport(Vec point) const {
+    require(world.contains(point));
+    for(auto &r:regions) if(r.box.contains(point)) return r.box;
+    return {};
+}
 bool SharedAir::sameRegion(Vec a,Vec b) const {
     require(world.contains(a) && world.contains(b));
     for(auto &r:regions) if(r.box.contains(a)) return r.box.contains(b);
@@ -1182,6 +1187,7 @@ bool SharedAir::sparsePlan(Window &window,const Region &region,std::span<const R
     auto span=(region.box.hi-region.box.lo)*2;
     int stride[]={1,int(span.x),int(span.x)*int(span.y)};
     Window::Delta out{};
+    double topJ=0;
     size_t donors=nodes.size();
     // Gas donors precede any oxygen-only donors. Receivers cannot relay.
     for(size_t i=0;i<donors;++i) {
@@ -1206,6 +1212,7 @@ bool SharedAir::sparsePlan(Window &window,const Region &region,std::span<const R
             Contents moved{v.smoke*share,v.joules*share};
             add(node.change.gas,{-moved.smoke,-moved.joules});
             add(to.gas,moved);
+            if(!inside && dest.y>=world.hi.y) topJ+=moved.joules;
             node.change.oxygen-=missing*share;
             to.oxygen+=missing*share;
         }
@@ -1241,6 +1248,7 @@ bool SharedAir::sparsePlan(Window &window,const Region &region,std::span<const R
     window.rows=std::move(rows);
     window.triggers=std::move(triggers);
     window.exported=out;
+    window.topJ=topJ;
     window.certified=true;
     std::vector<double>{}.swap(window.degrees);
     return true;
@@ -1257,6 +1265,7 @@ bool SharedAir::plan(Window &window,const Region &region,std::span<const Routing
     int stride[]={1,int(span.x),int(span.x)*int(span.y)};
     std::vector<Window::Delta> change(inputs.size());
     Window::Delta out{};
+    double topJ=0;
     for(auto [slot,tile]:inputs) {
         auto [k,v]=entry(slot);
         Vec p=low(k)+Vec{.25,.25,.25};
@@ -1279,6 +1288,7 @@ bool SharedAir::plan(Window &window,const Region &region,std::span<const Routing
             Contents moved{v.smoke*share,v.joules*share};
             add(source.gas,{-moved.smoke,-moved.joules});
             add(target.gas,moved);
+            if(!inside && dest.y>=world.hi.y) topJ+=moved.joules;
             source.oxygen-=deficit*share;
             target.oxygen+=deficit*share;
         }
@@ -1333,6 +1343,7 @@ bool SharedAir::plan(Window &window,const Region &region,std::span<const Routing
     }
     window.increments=std::move(change);
     window.exported=out;
+    window.topJ=topJ;
     return true;
 }
 
@@ -1576,6 +1587,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
                 ++work.planned;
                 work.planTiles+=r.window->size();
                 add(work.exported,r.window->exported.gas);
+                work.topJ+=r.window->topJ;
             }
         }
     }
@@ -1680,7 +1692,11 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             require(spent<=1);
             Contents moved{fraction*v.smoke,fraction*v.joules};
             ++work.transfers;
-            if(!world.contains(dest)) {add(work.exported,moved);return;}
+            if(!world.contains(dest)) {
+                add(work.exported,moved);
+                if(dest.y>=world.hi.y) work.topJ+=moved.joules;
+                return;
+            }
             double receiver=pitch(dest);
             if(receiver<h) add(work.toFine,moved);
             if(receiver>h) add(work.toCoarse,moved);

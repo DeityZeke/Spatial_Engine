@@ -36,7 +36,32 @@ struct BoundaryHeat {
             mixed+=diffusion;
         }
     };
+    // Optional interior cuts. Select complete faces by centre, positive
+    // along the specified axis. These exchanges never count as exports.
+    struct Cut {
+        int axis=-1;
+        Box bounds{};
+        double forward{},backward{},carried{},mixed{}; // m3, m3, signed J, signed J
+        void add(double volume,double advected,double diffusion) {
+            if(volume>0) forward+=volume;
+            else backward-=volume;
+            carried+=advected;
+            mixed+=diffusion;
+        }
+    };
     FaceTotals top,other;
+    std::array<Cut,3> cuts{};
+    bool watching() const {
+        return cuts[0].axis>=0 || cuts[1].axis>=0 || cuts[2].axis>=0;
+    }
+    BoundaryHeat fresh() const {
+        BoundaryHeat next;
+        for(size_t i=0;i<cuts.size();++i) next.cuts[i]={cuts[i].axis,cuts[i].bounds};
+        return next;
+    }
+    void observe(int axis,Vec centre,double volume,double advected,double diffusion) {
+        for(auto &c:cuts) if(c.axis==axis && c.bounds.contains(centre)) c.add(volume,advected,diffusion);
+    }
     double total() const {return top.total()+other.total();}
 };
 struct AirField {

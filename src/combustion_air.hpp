@@ -10,6 +10,9 @@ struct TransportOptions {
     bool commonFractions=false;
     bool synchronousRenewal=false;
     bool localShelter=false;
+    // Diagnostic projection domain for the explicit experiment overload.
+    double halo=1;
+    bool extended=false;
 };
 
 // A fixed-volume atmosphere. Ambient oxygen is implicit. Only the missing

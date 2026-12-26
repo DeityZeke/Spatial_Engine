@@ -53,6 +53,7 @@ class SharedAir {
         double bindingUs{},gasUs{};
         double imbalance{};
         Contents exported{},toFine{},toCoarse{};
+        double topJ{}; // subset of exported.joules crossing the world ceiling
     };
     SharedAir(int width,int height,Box world,std::vector<Box> detailed,Policy);
     // Deposits arrive after transport. Re-supply the complete panel snapshot.
@@ -70,6 +71,7 @@ class SharedAir {
     size_t records() const {return columns?columns->keys.size():values.size();}
     // Independent regions may share the same numerical operator.
     const void *operatorAt(Vec point) const;
+    std::optional<Box> pressureSupport(Vec point) const; // last published projection
     bool sameRegion(Vec a,Vec b) const;
     // Diagnostic only. -1 if unbound. Never a durable spatial identity.
     int localSlot(Vec point) const;
@@ -102,6 +104,7 @@ class SharedAir {
         bool matches(std::span<const double>) const;
         size_t size() const {return increments.size()+rows.size();}
         Delta exported{};
+        double topJ{};
         // Set bits identify the committed ages when a tile activates its parent.
         struct Trigger {Vec point;unsigned ages;};
         std::vector<Trigger> triggers;

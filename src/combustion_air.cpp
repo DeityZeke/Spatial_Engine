@@ -16,9 +16,11 @@ unsigned key(Vec p) {
 Vec centre(unsigned k) {
     return {.25+.5*(k&1023),.25+.5*((k>>10)&1023),.25+.5*(k>>20)};
 }
-SharedAir::Policy policy(SharedAir::Resolution movement,bool timings,size_t regionTiles,ThermalFlow::Solver solver) {
+SharedAir::Policy policy(SharedAir::Resolution movement,bool timings,size_t regionTiles,ThermalFlow::Solver solver,const TransportOptions &options) {
     SharedAir::Policy p;
     p.pitch=.5;
+    p.halo=options.halo;
+    p.extended=options.extended;
     p.regionTiles=regionTiles;
     p.solver=solver;
     p.persistent=true;
@@ -69,7 +71,7 @@ CombustionAir::CombustionAir(int width,int height,Box world,Profile profile,bool
 }
 CombustionAir::CombustionAir(int width,int height,Box world,SharedAir::Resolution movement,bool timings,
                              Execution mode,unsigned period,size_t regionTiles,ThermalFlow::Solver solver,Coverage plans,TransportOptions tuning):
-    field(width,height,world,{},policy(movement,timings,regionTiles,solver)),execution(mode),coverage(plans),options(tuning),cadence(period) {
+    field(width,height,world,{},policy(movement,timings,regionTiles,solver,tuning)),execution(mode),coverage(plans),options(tuning),cadence(period) {
     if(tuning.retainInputs || tuning.commonFractions || tuning.synchronousRenewal || tuning.localShelter)
         require((mode==Execution::predicted || mode==Execution::equivalent) && movement==SharedAir::Resolution::fine);
     require(plans==Coverage::dense || ((plans==Coverage::sparse || plans==Coverage::sparseEager) &&

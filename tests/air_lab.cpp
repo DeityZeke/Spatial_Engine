@@ -3,6 +3,46 @@
 
 using namespace lab_replay;
 namespace {
+void cutMeters() {
+    // A single pulse. On the second step the only way heat can reach the
+    // cell above the fire is through its bottom face. Measure independently.
+    for(int mode=0;mode<4;++mode) {
+        DraftSite site(true,Style::grid);
+        auto &a=site.air;
+        auto &b=site.trial->field;
+        auto policy=IndependentAir::series();
+        if(mode==2) policy.mixInteriorHeat=false;
+        if(mode==3) policy.mixing=IndependentAir::Mixing::advectionOnly;
+        BoundaryHeat meter;
+        Box aperture{{3,.5,3},{3.5,.51,3.5}};
+        meter.cuts[1]={1,aperture};
+        meter.cuts[1].forward=999;
+        auto control=a;
+        auto series=b;
+        for(int i=0;i<20;++i) {
+            double q;
+            if(mode==0) {
+                a.step(false,nullptr,&meter);
+                control.step();
+                q=a.flow(1,aperture);
+            } else {
+                IndependentAir::Flow flow;
+                b.step(policy,nullptr,&flow,&meter);
+                series.step(policy);
+                q=flow.through(1,aperture);
+            }
+            auto &cut=meter.cuts[1];
+            check(std::abs(cut.forward-cut.backward-q*dt)<1e-12);
+            if(i==1) {
+                auto v=mode==0?a.at({3.25,.75,3.25}):b.at({3.25,.75,3.25});
+                double gained=(v.degrees-AirField::ambient)*150*v.density;
+                check(cut.carried>0 && (mode>=2?cut.mixed==0:cut.mixed>0));
+                check(std::abs(gained-cut.carried-cut.mixed)<1e-9 && meter.total()==0);
+            }
+        }
+        check(mode==0?a.save()==control.save():b.save()==series.save());
+    }
+}
 void compare(Replay &a,Replay &b) {
     for(int i=0;i<4;++i) {
         auto x=a.sample(i),y=b.sample(i);
@@ -262,6 +302,7 @@ void sequence() {
 }
 int main() {
     try {
+        cutMeters();
         sequence();
         for(auto style:{Style::grid,Style::mesh}) {playable(style);construction(style);shutters(style);}
     }

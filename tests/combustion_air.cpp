@@ -528,6 +528,21 @@ void partialCoverage() {
         return CombustionAir(6,4,world,R::fine,false,mode,period,8192,ThermalFlow::Solver::separable,c);
     };
     reject([&]{make(C::sparse,8,E::indexed);});
+    // A single donor cannot fill the dense plan. Exercise both its eager
+    // fallback and the sparse plan, including held ceiling exports.
+    for(auto coverage:{C::dense,C::sparse}) {
+        auto air=make(coverage,8);
+        air.light({3.25,3.75,3.25},5e-6,rate);
+        auto pulse=air.advance(0);
+        double released=0;
+        for(int i=0;i<4;++i) {
+            auto w=air.advance(0).air;
+            check(bool(w.planned)==(coverage==C::sparse) && w.topJ>0 && (!i || w.holds));
+            near(w.topJ,w.exported.joules);
+            released+=w.topJ;
+            near(air.air().inventory().joules+released,pulse.used.airJ,1e-8);
+        }
+    }
     auto compare=[](const CombustionAir &a,const CombustionAir &b) {
         check(a.air().inventory()==b.air().inventory() && a.deficit()==b.deficit());
         check(a.air().records()==b.air().records() && a.oxygenRecords()==b.oxygenRecords());

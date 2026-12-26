@@ -43,6 +43,10 @@ This is a map by experiment family. For individual runs and negative results use
 - Sandbox.6D and `examples/Spatial.Fire.Sample/Program.cs` separate power and smoke emission. The public-client trial reported 3,998 smoke records and 71 heat records with independent 40 kJ and 3 U inputs. Inspect `examples/Spatial.Draft.Sample/RiseProbe.cs` for the diagnostic. Its smoke units and source rules do not establish a fuel or oxygen calibration for our engine.
 - ED.1B.3C.1–2 and `experiments/Environmental.Dynamics/Inventory.cs` cover inventory depletion, restored state and interval consistency. When consumption approaches the available quantity, compare one complete interval, smaller steps and restart. Check that fuel, oxygen, heat and emitted mass all use the same accepted burn amount.
 
+## Pressure coverage for R11d
+
+Revisited the sibling's `docs/EF.2D.md` convergence report. Its comparison of pressure solution methods motivated a control that keeps the projection method fixed and changes only its spatial extent. [R11d](../../benchmarks/results/README.md#atmospheric-boundaries) tests this independently of world dimensions and explicit mixing. The sibling's iteration results cannot establish the needed halo or plume dispersion here. Read-only reference, no source reused.
+
 ## Shutter transfers for R11c
 
 Read the sibling's `src/Spatial.Thermal/PortPatch.cs` for its signed donor transfers and occupancy checks. For [R11c](../../benchmarks/results/README.md#adjustable-openings) keep gross crossing in each direction alongside net flow. Derive aperture and thermal contact from the same clipped geometry. The sibling's controlled transfer step has different assumptions. Independent implementation and results.

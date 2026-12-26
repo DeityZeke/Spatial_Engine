@@ -503,7 +503,7 @@ void AirField::advance(bool exhaustive,Timings *cost,BoundaryHeat *heatOut) {
     transport(exhaustive,stats,cost,heatOut);
 }
 void AirField::transport(bool exhaustive,Work stats,Timings *cost,BoundaryHeat *heatOut) {
-    BoundaryHeat totals;
+    BoundaryHeat totals=heatOut?heatOut->fresh():BoundaryHeat{};
     solve(exhaustive,stats,cost,heatOut?&totals:nullptr);
     if(heatOut) *heatOut=totals;
     stats.largeTracers=std::count_if(smoke.begin(),smoke.end(),[](auto r){return r.volume>1;});
@@ -733,6 +733,11 @@ void AirField::solve(bool exhaustive,Work &stats,Timings *cost,BoundaryHeat *hea
             auto &faceHeat=e.axis==1 && e.area>0?heatOut->top:heatOut->other;
             double pressure=diffusivity*std::abs(e.area)/e.distance*(density[e.a]-density[b]);
             faceHeat.add(exchange.joules,gas.joules*(pressure*limit*dt/gas.air),gradient.joules*mix*1.5);
+        } else if(heatOut && heatOut->watching()) {
+            auto &left=cells[e.a],&right=cells[b];
+            Vec n{double(e.axis==0),double(e.axis==1),double(e.axis==2)};
+            Vec p=left.size<=right.size?left.centre+n*(left.size*.5):right.centre-n*(right.size*.5);
+            heatOut->observe(e.axis,p,rates[i]*dt,exchange.joules,gradient.joules*mix*1.5);
         }
         exchange=exchange+gradient*mix;
         exchange.joules+=gradient.joules*mix*.5;

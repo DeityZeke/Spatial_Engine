@@ -2,6 +2,12 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Local mixing in the shared atmosphere
+
+[R11d](../../benchmarks/results/README.md#atmospheric-boundaries) isolated a large response to interior heat mixing. For R11e, try an opt-in conservative exchange on active Experimental interfaces. Compare against unchanged advection and the Series controls. Keep heat and tracer choices independent. Limit donor losses, clip by open area, wake affected neighbours and keep empty regions implicit. Account for planned transfers and avoid touching the entire pressure box just to mix a sparse plume.
+
+Repeat the open shaft and seeded discharge at 6 and 12 m, then the capped and narrow shutter cases. Measure fixed-distance temperature and soot, opposing flows, burn recovery, panels, active support and total step cost. Require conservation, restart and wall isolation before considering a default change. Solver agreement alone cannot select a physically plausible amount of mixing.
+
 ## Where heat leaves the field
 
 [R11c](../../benchmarks/results/README.md#adjustable-openings) found 453 kJ more external heat export in Experimental than Series after a 200 s burn. The difference in draft changes sign for equally preheated timber in fresh air. For R11d, keep the same enclosure and intervention while varying exterior padding. Record advection and mixing at the inlet, shaft and each exterior boundary, including opposing contributions on distinct tiles. Compare burning, fire-off discharge and recovery from matched gas and panel states. Investigate sensitivity to the nearby model boundary before changing buoyancy or combustion coefficients.

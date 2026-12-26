@@ -20,6 +20,25 @@ template<class F> void reject(F f) {
     try {f();} catch(const std::invalid_argument &) {return;}
     check(false);
 }
+void supportEdges() {
+    Box world{{},{8,8,8}};
+    Vec p{4.25,7.75,4.25};
+    Air::Deposit source[]={{p,{.01,600}}};
+    for(bool extended:{false,true}) {
+        Air a(8,8,world,{},{.5,1,0,0,extended});
+        check(!a.pressureSupport(p));
+        reject([&]{a.pressureSupport(world.hi);});
+        a.advance(dt,0,{},source);
+        auto work=a.advance(dt,0);
+        auto support=a.pressureSupport(p);
+        check(support && support->hi.y==8 && (*support==world)==extended);
+        check(bool(a.pressureSupport({.25,.25,.25}))==extended);
+        check(work.topJ>0);
+        near(work.topJ,work.exported.joules);
+        near(work.topJ,a.flux({4.25,8,4.25},1)*dt*600/.125);
+        near(a.inventory().joules+work.topJ,600);
+    }
+}
 void interfaces() {
     for(double pitch:{1.,2.}) {
         Air a(16,4,hall,{{{0,0,0},{4,4,4}},{{6,0,0},{8,4,4}}},{pitch,pitch});
@@ -428,7 +447,7 @@ void exterior() {
 }
 }
 int main() try {
-    interfaces();limited();partition();sealed();thermal();exterior();connected();
+    supportEdges();interfaces();limited();partition();sealed();thermal();exterior();connected();
     for(bool reuse:{false,true}) {
         travellingDetail(reuse);condensation(reuse);opposite(reuse);automaticPanel(reuse);
         aperture(reuse);weakTail(reuse);contraction(reuse);

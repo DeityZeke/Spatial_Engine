@@ -2,6 +2,22 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Atmospheric boundaries
+
+R11d [driver](air_lab_boundaries.cpp) · [results](results/README.md#atmospheric-boundaries). Release with `SPATIAL_CLEARING=ON`. The suite writes physical observations only. For one case supply model, width, height, pressure padding and seed flag.
+
+```powershell
+cmake --build build --target air_lab_boundaries
+build/air_lab_boundaries.exe --suite | Set-Content -Encoding ascii build/boundaries.csv
+build/air_lab_boundaries.exe experimental 12 12 0 1
+```
+
+- Translate preset 6 horizontally to the centre of a W × H × W m world. Keep the floor, 26 timber sheets, 1 m² low intake, 2 m open shaft, still air and source unchanged. Seed 0 burns dry wood at 4.5 kg/h from 500 g for 200 s. Seed 1 distributes 1 MJ equally among installed sheets in fresh 12 °C air and stays unlit for 300 s. Log at 1 s, 5 s and every 20 s. Each run starts fresh.
+- Compare `control`, `series` and `experimental`. Use 1 for padding except on Experimental, where 1–8 select metres and 0 projects the whole world. Experimental uses the equivalent execution profile with an explicit 262,144-tile ceiling. The playable limit remains 8,192 per region. Control stops at 24 m height and 31,104 cubic metres. The suite skips its two unsupported 48 m tall cases.
+- Series variants change one policy at a time. `original` uses the original mixing law. `noInterior`, `noExterior` and `noHeatMix` suppress the heat gradient term between cells, at the world boundary or both, respectively. Oxygen and smoke retain explicit mixing in these three. `advect` drops all explicit gas and soot mixing. Advection, pressure, adaptive updates and panel films remain active.
+- The three cuts use the original lab coordinates before translation. Positive is +X into the intake at x = 2 and +Y through the shaft at y = 3 and its mouth at y = 4. Each cut covers 1 m². Rates report both directional magnitudes on the sampled step. Carried and mixed joules are signed cumulative net transfers. Add them for each cut separately. These are internal crossings and may count the same energy at successive heights.
+- Temperature probes sample the source, (3.25, 4.25, 3.25), (3.25, 5.75, 3.25) and (1.25, 4.25, 3.25) m. Near gas covers the original 6 m cube. Integrate density and excess temperature over half-metre tiles or use the Experimental inventory query. Far gas is the balance. Roundoff can produce tiny negative differences. Top and sides partition world export. External mixing is included in that export. Support bounds and ceiling / mean side contact fractions describe the Experimental projection containing the fire position. Blank cells are inapplicable.
+
 ## Adjustable openings
 
 R11c [driver](air_lab_vents.cpp) · [results](results/README.md#adjustable-openings). Release with `SPATIAL_CLEARING=ON`.

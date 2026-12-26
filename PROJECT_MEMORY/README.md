@@ -2,6 +2,14 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-26 · R11d atmospheric boundaries
+
+- Following 26ee5ea. [Results and raw CSV](../benchmarks/results/README.md#atmospheric-boundaries) · [Run protocol](../benchmarks/README.md#atmospheric-boundaries) · [Interfaces](../src/README.md#atmospheric-boundaries) · [Tests](../tests/README.md#atmospheric-boundaries) · [Reference](../docs/research/SpatialLab.md#pressure-coverage-for-r11d).
+- Headless diagnostics only. Named profiles, saves, combustion, buoyancy and playable defaults unchanged. Compare world size, local pressure padding and explicit mixing independently. Internal cut totals never add to export. Measure fixed near gas separately from far gas. Control's height limit is 24 m. Experimental diagnostics use up to 262,144 tiles per region, with eager transport required in this panel fixture.
+- 68 histories, 906 rows reproduced by the full suite. In the 12 m cube, full pressure coverage added 14.1 kJ of burning export over the 1 m halo. Removing only Series interior heat mixing added 1,238.5 kJ, moved wall heat from 491 to 233 kJ and raised the plume probe from 30 to 58 °C. Matching heat export can still hide a fivefold difference in airborne soot. Full projection also increased the weak unlit draft by 7.4%. No physical ground truth claimed.
+- Vulkan 37/37, CPU-only 37/37, engine-only 29/29. Played and inspected both Vulkan clients at 1920 × 1080 with low and high intake, Experimental and Series views. No visible regression observed.
+- **Next recommendation** is [R11e optional local mixing](../docs/research/README.md#local-mixing-in-the-shared-atmosphere). Start with conservative transfers at active interfaces. Measure support growth and cost alongside heating, soot, weak draft and narrow shutter recovery before selecting defaults. Preserve implicit empty space. Single-tile counterflow and transfer beyond a bounded world remain open.
+
 ## 2026-12-26 · R11c adjustable openings
 
 - Following 9db7baa. [Play guide](../games/clearing/README.md#adjustable-openings) · [Implementation](../src/README.md#adjustable-openings) · [Tests](../tests/README.md#adjustable-openings) · [CSV and results](../benchmarks/results/README.md#adjustable-openings) · [Read-only reference](../docs/research/SpatialLab.md#shutter-transfers-for-r11c).

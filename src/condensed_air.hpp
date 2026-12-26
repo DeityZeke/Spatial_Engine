@@ -143,7 +143,7 @@ class IndependentAir {
     };
     enum class Smoke { independent,aligned };
     enum class Mapping { cached,direct,local };
-    enum class Mixing { original,boundary,series };
+    enum class Mixing { original,boundary,series,advectionOnly };
     enum class Forcing { original,vertical,prepared };
     struct Policy {
         double oxygenGuard{}; // oxygen departure per volume, 0 disables
@@ -173,6 +173,8 @@ class IndependentAir {
         std::optional<double> regionalPressure{};
         Forcing forcing=Forcing::original;
         unsigned sweeps=8; // shorter solves are separate numerical experiments
+        // Disable only the energy gradient term, keeping tracer and oxygen mixing.
+        bool mixInteriorHeat=true,mixExteriorHeat=true;
     };
     // Complete physical panel snapshot. Supports boxes, gridBox and meshBox
     // slabs 1/16 m thick centred on internal half-metre planes.
