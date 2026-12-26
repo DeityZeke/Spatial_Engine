@@ -22,7 +22,11 @@ void solve(std::span<const Edge> edges,std::vector<double> &potential,
     double norm=dotProduct(r,r);
     // Use a strict residual so that a stationary, sealed tracer cannot
     // acquire appreciable spurious transport from the projection.
-    for(int step=0;norm>1e-22;++step) {
+    // The exterior node is excluded from the solve. In large connected
+    // volumes its balance accumulates errors from many cells, which the
+    // thermal basis can amplify when scaling a unit response back up.
+    const double toleranceSquared=exterior && n>8192?1e-26:1e-22;
+    for(int step=0;norm>toleranceSquared;++step) {
         if(step>=1024) throw std::runtime_error("Flow projection did not converge");
         std::fill(product.begin(),product.end(),0.);
         for(auto e:edges) {

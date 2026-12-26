@@ -17,6 +17,33 @@ template<class F> void reject(F f) {
     try {f();} catch(const std::invalid_argument &) {return;}
     check(false);
 }
+// A joined pressure box may exceed the default per-region bound while
+// still fitting the world. A rejected proposal must preserve the burn.
+void regionBudget() {
+    using E=CombustionAir::Execution;
+    constexpr Box domain{{},{36,6,36}};
+    reject([&]{CombustionAir bad(36,6,domain,R::fine,false,E::predicted,8,0);});
+    reject([&]{CombustionAir bad(36,6,domain,R::fine,false,E::predicted,8,262145);});
+    CombustionAir stock(36,6,domain,R::fine,false,E::predicted);
+    CombustionAir expanded(36,6,domain,R::fine,false,E::predicted,8,262144);
+    CombustionAir control(36,6,domain,R::fine,false,E::indexed,8,14400);
+    for(auto *a:{&stock,&expanded,&control}) {
+        for(int z=4;z<=31;z+=3) for(int x=4;x<=31;x+=3)
+            a->light({x+.25,.25,z+.25},1,rate);
+        a->advance(0);
+    }
+    auto before=stock.air().inventory();
+    auto deficit=stock.deficit(),left=stock.sources().front().burner.fuel;
+    bool refused=false;
+    try {stock.advance(0);} catch(const std::length_error &) {refused=true;}
+    check(refused && stock.air().inventory()==before && stock.deficit()==deficit);
+    for(auto &s:stock.sources()) check(s.burner.fuel==left);
+    auto w=expanded.advance(0);
+    control.advance(0);
+    check(w.air.regions==1 && w.air.cells==14400 && w.air.gasDonors==100);
+    check(expanded.air().inventory()==control.air().inventory() && expanded.deficit()==control.deficit());
+}
+
 void background() {
     CombustionAir a(512,4,{{0,0,0},{512,4,512}});
     Vec end{511.75,3.75,511.75};
@@ -659,6 +686,7 @@ void feedback(R mode) {
 }
 }
 int main() {
+    regionBudget();
     background();
     independent();
     relocation();

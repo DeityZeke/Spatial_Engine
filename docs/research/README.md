@@ -6,6 +6,8 @@ These are unverified hypotheses. The [principles](../Foundational_Principles.md)
 
 [R10t](../../benchmarks/results/README.md#deferred-atmospheric-evolution) shifted the largest measured cost to the projection phase. Its timer also includes settlement, plan construction, pressure input gathering and preparation of active receiver lists. For R10u, first separate those costs from actual pressure solving. Measure elapsed time and work per region and distinguish the two active fires from renewing residuals. Check sustained and worst ticks against eager and predicted controls with the same eight-tick cadence.
 
+[Fire scale](../../benchmarks/results/README.md#fire-scale-and-distribution) adds two distinct cases. At 32 m, 144 independent regions solve together. Test exact reuse within a tick when translation leaves the operator, boundary conditions, normalized forcing and solver inputs identical. Compare with staggered ignition and differing fuels to expose the cost when reuse fails. At 6 m, measure the join and subsequent solves on one large domain, including regions with near-ambient gap temperatures. Keep active forcing current in both cases.
+
 Try reusing a stable pressure operator or a previously valid solve only where measured costs justify it and a bounded residual check supports it. Keep endpoint checks, immediate wake, local restart, draft and sealed-chamber tests. Benchmark interruptions as well as ordinary cooling. Include full audits and sparse reads separately. The earlier post-restart error against indexed remains relevant before any gameplay promotion.
 
 ## Evaluating planned evolution on demand

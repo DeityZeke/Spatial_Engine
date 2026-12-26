@@ -2,6 +2,7 @@
 #include "air_field.hpp"
 #include "air_panels.hpp"
 #include "flow_projection.hpp"
+#include <string>
 
 namespace spatial {
 namespace {
@@ -311,14 +312,17 @@ struct ThermalFlow::State {
                 }
             }
         }
-        for(double b:balance) {
-            if(!(std::abs(b)<1e-9)) throw std::runtime_error("Unbalanced thermal response");
+        for(size_t i=0;i<balance.size();++i) {
+            double b=balance[i];
+            if(!(std::abs(b)<1e-9)) throw std::runtime_error(
+                std::string(i==size_t(g.n)?"Exterior":"Cell")+" thermal flow imbalance at "+
+                std::to_string(g.n)+" cells, residual x 1e9 = "+std::to_string(b*1e9));
             w.maxImbalance=std::max(w.maxImbalance,std::abs(b));
         }
     }
 };
 
-ThermalFlow::ThermalFlow(int width,int height,Box support,Mode m,Boundary b,double tol):
+ThermalFlow::ThermalFlow(int width,int height,Box support,Mode m,Boundary b,double tol,size_t regionTiles):
     extent{double(width),double(height),double(width)},bounds(support),exterior(support),mode(m),boundary(b),tolerance(tol) {
     require(width>=2 && width<=512 && height>=2 && height<=512);
     require(m==Mode::fresh || m==Mode::retained || m==Mode::warm || m==Mode::split || m==Mode::basis);
@@ -330,7 +334,8 @@ ThermalFlow::ThermalFlow(int width,int height,Box support,Mode m,Boundary b,doub
         require(lo>=0 && hi>lo && hi<=extent[d] && int(2*lo)==2*lo && int(2*hi)==2*hi);
         cells*=2*(hi-lo);
     }
-    if(cells>8192) throw std::length_error("Thermal projection cell budget");
+    require(regionTiles>0 && regionTiles<=maxRegionTiles);
+    if(cells>regionTiles) throw std::length_error("Thermal projection cell budget");
 }
 
 std::shared_ptr<ThermalFlow::State> ThermalFlow::prepare(

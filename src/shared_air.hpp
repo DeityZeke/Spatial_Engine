@@ -27,6 +27,7 @@ class SharedAir {
         bool timings=false; // optional diagnostic clocks
         bool compact=false; // persistent local slots instead of packed offsets
         Resolution movement=Resolution::fine; // pressure partition only
+        size_t regionTiles=ThermalFlow::defaultRegionTiles; // maximum fine movement tiles per connected solve
     };
     struct Work {
         enum Phase { support, summary, decision, remap, projection, transfer, publication, phases };

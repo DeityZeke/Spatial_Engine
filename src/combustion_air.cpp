@@ -16,9 +16,10 @@ unsigned key(Vec p) {
 Vec centre(unsigned k) {
     return {.25+.5*(k&1023),.25+.5*((k>>10)&1023),.25+.5*(k>>20)};
 }
-SharedAir::Policy policy(SharedAir::Resolution movement,bool timings) {
+SharedAir::Policy policy(SharedAir::Resolution movement,bool timings,size_t regionTiles) {
     SharedAir::Policy p;
     p.pitch=.5;
+    p.regionTiles=regionTiles;
     p.persistent=true;
     p.movement=movement;
     p.timings=timings;
@@ -56,8 +57,9 @@ void CombustionAir::Deficits::add(unsigned k,double v) {
     cells[i].missing+=v;
     require(v>0 && cells[i].missing<=ambient);
 }
-CombustionAir::CombustionAir(int width,int height,Box world,SharedAir::Resolution movement,bool timings,Execution mode,unsigned period):
-    field(width,height,world,{},policy(movement,timings)),execution(mode),cadence(period) {
+CombustionAir::CombustionAir(int width,int height,Box world,SharedAir::Resolution movement,bool timings,
+                             Execution mode,unsigned period,size_t regionTiles):
+    field(width,height,world,{},policy(movement,timings,regionTiles)),execution(mode),cadence(period) {
     require(period>=1 && period<=32);
     if(mode==Execution::soa) field.columns.emplace();
 }

@@ -7,6 +7,7 @@ namespace spatial {
 // describe the movement actually used, before the new deposits arrived.
 class ThermalFlow {
   public:
+    static constexpr size_t defaultRegionTiles=8192,maxRegionTiles=262144;
     enum class Mode { fresh, retained, warm, split, basis };
     enum class Resolution { fine, metre, twoMetres, mixed, core };
     enum class Boundary { fixed, open };
@@ -16,7 +17,8 @@ class ThermalFlow {
         double maxImbalance{},relativeResidual{};
         bool reusedPattern{},addedPattern{},resetBasis{};
     };
-    ThermalFlow(int width,int height,Box support,Mode,Boundary,double tolerance=0);
+    ThermalFlow(int width,int height,Box support,Mode,Boundary,double tolerance=0,
+                size_t regionTiles=defaultRegionTiles);
     Work advance(FlowParcelGrid &,double seconds,double wind,
                  std::shared_ptr<const AirPanels> panels={},
                  std::span<const FlowParcelGrid::Deposit> sources={});

@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## Fire scale and distribution
+
+[Combustion air](combustion_air.cpp) rejects zero and oversized budgets. A 10 × 10 array at 3 m spacing activates one region of 14,400 tiles. Verify the default rejection preserves gas, oxygen and fuel. Compare a cap of exactly 14,400 with an expanded predicted run for equal inventories. The [full workload](../benchmarks/README.md#fire-scale-and-distribution) covers successful and rejected populations, local and world limits, gap and burner probes, cooling, relighting and per-step conservation. Check the 144-fire, 6 m merge especially. Its exterior balance failed the original convergence setting when first allowed to grow above the default cap.
+
 ## Deferred atmospheric evolution
 
 [R10t implementation](../src/README.md#deferred-atmospheric-evolution) · [Measurements](../benchmarks/results/README.md#deferred-atmospheric-evolution). In [combustion_air](combustion_air.cpp), compare predicted windows at periods 8 and 32 with eager distributed incremental evolution and an unobserved twin. Check a changing hot count during a held interval with zero temperature gathers, gas or oxygen donors, publication writes and settlements. Compare exports, appointments, totals, full-domain queries, profiles, cell-centre observations and a retained age-three reader. Reject a hot source after settling, then retry through renewal. Exercise wind, sealed geometry, relight and a bridge insertion that shifts packed addresses before joining two deferred supports. Cadence tests also run the variant with recurring guard reads.

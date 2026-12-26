@@ -34,7 +34,8 @@ class CombustionAir {
         AirMaterials::FilmWork films{};
     };
     CombustionAir(int width,int height,Box world,SharedAir::Resolution=SharedAir::Resolution::fine,
-                  bool timings=false,Execution=Execution::indexed,unsigned period=8);
+                  bool timings=false,Execution=Execution::indexed,unsigned period=8,
+                  size_t regionTiles=ThermalFlow::defaultRegionTiles);
     size_t light(Vec position,double fuelKg,double kgPerSecond,FuelCharge charge=FuelCharge{});
     // Place the existing burner between ticks. The last receipt still
     // describes its previous burn. Gas histories stay in world coordinates.

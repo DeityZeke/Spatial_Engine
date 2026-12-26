@@ -2,6 +2,13 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-25 · Fire scale and distribution
+
+- R10t follow-up to 15f7b1c. [Results](../benchmarks/results/README.md#fire-scale-and-distribution) · [Tick explorer](../benchmarks/results/2026-12-25-fire-scale-timing.html) · [Protocol](../benchmarks/README.md#fire-scale-and-distribution) · [Tests](../tests/README.md#fire-scale-and-distribution). Headless Release. Keep both the default-limit rejections and the larger runs. No change to the default indexed path or default 8,192-tile region cap. Larger regions opt in up to the existing 262,144 world allowance. Large open pressure solves require tighter convergence to preserve the exterior balance test.
+- Use predicted as the fine candidate. Endpoint measurements matched indexed during active burns and distributed incremental through shutdown and restart. At 384 m, two and three fires averaged 0.300 and 0.436 ms. At 144 fires, 32 / 6 / 1 m gave 27.26 / 31.71 / 2.46 ms, worst 183 / 635 / 18 ms. Misses begin at 50 for the wider arrays. At 6 m the pressure regions joined even with cold gap probes. At 32 m all 144 separate regions solved in sync. Spreading ignition over 0.4 s halved p99 with the same pressure row count. Core was faster with different physics.
+- Deferral was inactive during combustion. At 144 × 32 m after a 20 s burn, sparse coverage blocked dense plans. After a 60 s burn all 172,800 movement tiles eventually deferred and writes fell eightfold. Supplemental cooldown timings experienced contention. Track audits and restart spikes. R10u should separate synchronized pressure solves from large joined solves, test exact reuse where inputs agree and investigate partial coverage without filling empty space.
+- Played and inspected both Vulkan Air Labs at 1920 × 1080. Sealed, vented and capped. Draft fell from +0.092 to +0.001 m³/s or less. Clients still use Series and Control. Inspected the interactive chart in Edge. Vulkan 34/34, CPU-only 34/34 and engine-only 27/27 passed.
+
 ## 2026-12-25 · R10t deferred atmospheric evolution
 
 - Following 6c8606b. [Implementation](../src/README.md#deferred-atmospheric-evolution) · [Tests](../tests/README.md#deferred-atmospheric-evolution) · [Protocol](../benchmarks/README.md#deferred-atmospheric-evolution) · [Results](../benchmarks/results/README.md#deferred-atmospheric-evolution) · [Interactive comparison](../benchmarks/results/2026-12-25-r10t-evolution.html). Checked [SpatialLab EF.3C](../docs/research/SpatialLab.md#deferred-evolution-for-r10t) read-only. Independent C++.

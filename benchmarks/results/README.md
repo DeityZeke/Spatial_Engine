@@ -1,5 +1,69 @@
 # Experimental results
 
+## Fire scale and distribution
+
+2026-12-25 · R10t follow-up to 15f7b1c. [Interactive tick explorer](2026-12-25-fire-scale-timing.html) · [Protocol](../README.md#fire-scale-and-distribution) · [Tests](../../tests/README.md#fire-scale-and-distribution) · [Active](2026-12-25-fire-scale-active.csv) · [Limits](2026-12-25-fire-scale-limits.csv) · [Spacing](2026-12-25-fire-scale-spacing.csv) · [Trace](2026-12-25-fire-scale-trace.csv) · [Ignition](2026-12-25-fire-scale-ignition.csv) · [Short burn and recovery](2026-12-25-fire-scale-recovery.csv) · [Longer burn and recovery](2026-12-25-fire-scale-mature.csv).
+
+**Finding.** Pressure work determines whether large arrays keep up with 20 Hz. Even completely separate fires can trigger expensive solves on the same tick. A tightly packed cluster shares much of the work. Deferral helps some cooling regions. No active tiles qualified for deferral throughout the simultaneous burns.
+
+### Active fires
+
+Headless Windows Release, LLVM MinGW, Ryzen 7 7800X3D. Still air, open boundaries, no obstacles, all sources start together. Each burns 4.5 kg/h of reference wood and delivers 12.6 kW to air at full output. Advance time in ms, excluding audit. Predicted uses the fine R10t path with incremental routing, distributed eight-tick renewal, deferred evolution and guard skips enabled. For 400 steps per run, take the median of three runs for each of mean, last 100 and p99. Show the worst tick and peak allocated MB across all three and total misses out of 1,200. Regions are final. Indexed mean is one full-cadence run. Empty averaged below 0.1 µs.
+
+| Fires | Spacing m | Mean | Last 100 | p99 | Worst | >50 ms | Regions | Peak MB | Indexed |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | — | 0.175 | 0.148 | 0.869 | 1.383 | 0 | 1 | 1.21 | 0.187 |
+| 2 | 384 | 0.300 | 0.254 | 1.691 | 2.442 | 0 | 2 | 2.34 | 0.327 |
+| 3 | 384 | 0.436 | 0.373 | 2.373 | 3.691 | 0 | 3 | 3.26 | 0.476 |
+| 10 | 32 | 1.448 | 1.254 | 7.903 | 11.984 | 0 | 10 | 10.95 | 1.573 |
+| 10 | 6 | 1.593 | 1.581 | 7.954 | 22.725 | 0 | 1 | 11.73 | 1.737 |
+| 10 | 1 | 0.469 | 0.371 | 2.713 | 3.002 | 0 | 1 | 2.81 | 0.500 |
+| 20 | 32 | 2.942 | 2.543 | 15.952 | 23.706 | 0 | 20 | 21.86 | 3.165 |
+| 20 | 6 | 3.318 | 3.360 | 16.024 | 49.499 | 0 | 1 | 23.45 | 3.541 |
+| 20 | 1 | 0.638 | 0.504 | 3.724 | 5.175 | 0 | 1 | 3.51 | 0.677 |
+| 50 | 32 | 7.438 | 6.433 | 39.209 | 59.676 | 9 | 50 | 53.27 | 8.240 |
+| 50 | 6 | 8.376 | 8.559 | 40.604 | 139.628 | 12 | 1 | 56.31 | 9.248 |
+| 50 | 1 | 1.390 | 1.879 | 8.165 | 8.437 | 0 | 1 | 6.12 | 1.476 |
+| 100 | 32 | 16.810 | 16.134 | 83.416 | 125.132 | 86 | 100 | 106.53 | 18.072 |
+| 100 | 6 | 18.979 | 20.708 | 81.317 | 311.920 | 86 | 1 | 112.59 | 20.555 |
+| 100 | 1 | 1.817 | 1.538 | 11.094 | 13.907 | 0 | 1 | 8.93 | 1.917 |
+| 144 | 32 | 27.261 | 26.780 | 125.588 | 183.225 | 116 | 144 | 160.46 | 29.454 |
+| 144 | 6 | 31.712 | 38.705 | 125.485 | 634.987 | 119 | 1 | 166.58 | 35.337 |
+| 144 | 1 | 2.456 | 2.013 | 15.430 | 18.113 | 0 | 1 | 11.13 | 2.609 |
+
+Use grid repeats 1–3 for one, pair, trio and arrays spaced at 1 m or 6 m. At 32 m use far repeats 1–2 plus the recovery burn (repeat 3 in that separate workload). The recovery cap is larger but each separate region uses at most 1,728 tiles. Active measurements were serial. The trace uses repeat 2, retaining one copy of the common controls. The explorer plots the five array sizes from that trace. Fuel, heat, soot, oxygen, export, error and temperature columns matched indexed at printed precision for every table run. These are endpoint and ledger comparisons, with no guarantee of pointwise equality throughout the field.
+
+**Capacity.** At the default 8,192 tiles per region the 6 m arrays completed only 290 ticks (288 for 144 fires). The 1 m arrays of 100 and 144 stopped after 111 and 72 ticks. All six 100-fire spacing trials stopped early. The limits file preserves completed steps and their state. The table uses an opt-in ceiling of 262,144 per connected region for grid runs, retaining the same world budget. The first expanded 144 × 6 m attempt failed at tick 289 with exterior flow residual −1.465 × 10⁻⁹. Large open solves now stop at squared residual 10⁻²⁶ instead of 10⁻²², preserving the downstream 10⁻⁹ balance check. Default region size stays unchanged.
+
+**Pressure and heat.** At 144 × 6 m the trace joins into 248,832 tiles on tick 289 (421 ms). Tick 317 takes 635 ms with no operator build and 80.1 million pressure row iterations. All 39 misses include a solve, only five include builds. At 32 m the same final tile count stays split. All 144 regions solve together on 52 ticks averaging 76.1 ms, versus 17.0 ms on the other 348. All 38 misses include these solves. At 1 m only 13,872 tiles remain. Mean source air is 112.63 °C and all 264 sampled gaps warm at least 5 °C above ambient, versus 74.19 °C and zero warm gaps at 6 m.
+
+In the single 100-fire sweep, 5 m gave the highest mean (25.42 ms) and p99 (181.30 ms). At 6, 5, 4 and 3 m no sampled gap reached 17 °C. At 2 m, 10/180 did, rising to 180/180 at 1 m. Every array ended as a single pressure region. Sampling at one height after 20 seconds cannot rule out interaction elsewhere.
+
+**Alternative.** One core run with coarser horizontal pressure and incremental routing gave 144-fire means of 21.17, 23.72 and 2.33 ms at 32, 6 and 1 m, missing 28, 24 and 0 deadlines out of 400. Across the arrays, endpoint mean source temperature differed from fine by up to 0.166 °C and hottest source by 0.346 °C. Core changes pressure resolution and cannot currently combine with deferred intervals. The older [R8n Series](2026-12-25-r8n-population.csv) wood medians were 14.39 and 2.84 ms at 6 and 1 m with different physics, including a 144.26 °C cluster source mean. Keep these as context only.
+
+### Does starting together matter?
+
+In a [paired trace](2026-12-25-fire-scale-ignition-ticks.csv) of 144 separated fires, lighting 16 per tick over 0.4 seconds reduced peak simultaneous solves from 144 to 80. The same 7,488 solves and 626,734,080 pressure row iterations landed on 276 ticks instead of 52. Each schedule used 3.6 kg of fuel. Individual fire ages differ by up to four ticks relative to the simultaneous run.
+
+| Ignition | Mean ms | p99 ms | Worst ms | >50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Together | 27.69 | 129.93 | 182.87 | 40/400 |
+| Nine groups | 27.70 | 64.03 | 69.70 | 22/404 |
+
+Spreading actual ignitions halved p99 in this pair while leaving mean cost almost unchanged. The engine must still handle genuinely simultaneous events.
+
+**Conservation.** Across 172,308 completed steps in the six summary CSVs, including prefixes of rejected runs, maximum absolute discrepancies stayed below 8.2 × 10⁻⁶ J of air heat, 1.8 × 10⁻¹² g soot, 8 × 10⁻¹³ m³ oxygen deficit and 8 × 10⁻¹³ kg fuel. These checks include cumulative exports. They measure accounting consistency, leaving physical accuracy and playability as separate questions.
+
+### Cooling and restarting
+
+Extinguish after 20 or 60 seconds, cool for 180 seconds, measure a further 20 seconds of residual cooling and relight for five seconds. Each control retained its own history. The recorded physical columns match eager distributed stepping at printed precision for all 52 phase comparisons. This comparison isolates deferred publication and predicted checks. It does not resolve the [earlier restart differences against indexed](#regional-atmospheric-cadence).
+
+- **20 s burn, 144 × 32 m.** No tiles deferred during cooling. The plan requires a dense set of inputs. There were 183,168 gas records for 248,832 movement tiles despite final source air of 12.074 °C. Residual advances averaged 13.67 ms with zero solves. Restart averaged 69.33 ms with 30/100 misses. The 1 m cluster also deferred zero tiles. A low average temperature alone cannot certify an interval.
+- **60 s burn, 144 × 32 m.** The movement footprint shrank to 172,800 tiles. In the residual phase all qualified. Mean writes per channel fell from 172,800 to 21,600 including settlement. Predicted and eager advances averaged 3.88 and 11.76 ms. With a full audit each tick these become 5.11 and 12.15 ms. Predicted relight settled outstanding work, averaged 40.45 ms and missed 23/100 deadlines. The distant pair, trio and 20-fire case also deferred all residual movement tiles.
+- **Timing caveat.** The supplementary cooldown runs are single samples. Eager short recovery and the two longer runs overlapped each other in part, with occasional build or client activity. Compare work counts and ledger matches first. For example, the 60 s predicted burn averaged 36.32 ms versus 27.89 ms eager with the same writes and no deferrals. These timings cannot establish an isolated speedup.
+
+**Next experiment.** [Separate pressure and renewal work](../../docs/research/README.md#separating-pressure-and-renewal-work). Measure repeated pressure inputs across isolated regions and the cost of solving a large joined volume separately. Also investigate calm regions with partial coverage. Preserve sparse storage, immediate response to ignition and independent fuel, gas and oxygen histories.
+
 ## Deferred atmospheric evolution
 
 2026-12-25 · R10t following 6c8606b. [Interactive comparison](2026-12-25-r10t-evolution.html) · [Summary](2026-12-25-r10t-summary.csv) · [Selected ticks](2026-12-25-r10t-ticks.csv) · [Travel histories](2026-12-25-r10t-travel.csv) · [Protocol](../README.md#deferred-atmospheric-evolution) · [Implementation](../../src/README.md#deferred-atmospheric-evolution) · [Tests](../../tests/README.md#deferred-atmospheric-evolution).

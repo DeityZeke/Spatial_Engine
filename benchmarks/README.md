@@ -2,6 +2,34 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Fire scale and distribution
+
+[Source](fire_scale.cpp) · [Results and limits](results/README.md#fire-scale-and-distribution). This headless follow-up to R10t uses the [original layouts](#open-fire-scaling) and R8n reference wood. Build Release and run each command separately. A fourth argument labels a repeat from 1 through 3. An optional final path writes a per-tick trace, overwriting that file.
+
+```powershell
+cmake --build build --target fire_scale_bench
+build/fire_scale_bench.exe grid predicted stock
+build/fire_scale_bench.exe grid predicted expanded 2 build/grid-ticks.csv
+build/fire_scale_bench.exe far predicted stock 2 build/far-ticks.csv
+build/fire_scale_bench.exe spacing predicted expanded
+build/fire_scale_bench.exe recovery predicted expanded
+build/fire_scale_bench.exe mature predicted stock
+build/fire_scale_bench.exe ignition predicted stock 1 build/ignition-ticks.csv
+```
+
+**Controls.** Use `predicted` for fine half-metre movement with incremental routing, distributed eight-tick plans, deferred values and certified guard skips. Use `eager` for the same policy with explicit publication and temperature scans. `indexed` is the full-cadence fine control. `core` uses incremental routing, fine vertical and the 4 K horizontal refinement policy. Its coarser pressure partition changes the numerical model and disables interval reuse. `stock` caps any connected solve at 8,192 tiles. `expanded` lets one region use up to the existing world cap of 262,144. Never combine incomplete rows with complete timings. A budget refusal reports completed ticks and the last committed state. Numerical and ledger failures stop the process.
+
+**Layouts.** Start still at 12 °C in a 6 m high, open, panel-free world. Each burner receives 1 kg reference wood at 4.5 kg/h, up to 12.6 kW to air. Start all simultaneously except in the offset control. Warm each invocation with a separate single burner. Measure 400 advances of 50 ms from ignition.
+
+- `grid` includes empty, one, distant pair and trio, then 5 × 2, 5 × 4, 10 × 5, 10 × 10 and 12 × 12 grids at 6 and 1 m in a 72 m square. `largest` isolates the 12 × 12 case at 6 m. `spacing` sweeps the 10 × 10 grid from 6 down to 1 m in metre steps.
+- `far` includes a single control (72 m), the same pair and trio, and all five arrays at 32 m in a 512 m square. The distant fixtures start at (64.25, 0.25, 64.25) m with the others offset +384 m along X and Z respectively. The third side is about 543 m. Compare the two equal legs for gap probes.
+- `ignition` compares two separate 144-fire arrays at 32 m. First start all simultaneously for 400 ticks. Then light one of nine equal groups per tick starting on tick 1 and run through tick 404. Group is the row-major index modulo nine. Both schedules give 57,600 burner-ticks. Include ramp-up. Per-source ages and elapsed times differ.
+- `cycle` extends nonempty grid runs through shutdown. `recovery` does this for the far set plus the 144-fire 1 m cluster. `mature` instead burns for 1,200 ticks with the distant pair, trio and the 20- and 144-fire 32 m cases. In each extended run, extinguish all for 3,600 ticks, record another 400 cooling ticks separately and relight for 100 ticks. Retain all state.
+
+**Measurements.** Time the full advance, including selection, pressure, transport, combustion and publication. Internal diagnostic clocks are off. Exclude setup, diagnostics, audits and output. Report nearest-rank percentiles, mean over the final 100 completed ticks, one-based worst tick and ticks over 50 ms per phase. Allocation accounting covers ordinary C++ allocations, excluding the reserved sample arrays. Live bytes are sampled at phase end. Peak bytes include scratch. Writes include settlement. Trace rows count new pressure iterations weighted by unknowns in `rows`. A solve can reuse an existing operator.
+
+Audit fuel debit, heat, soot and missing oxygen against independent wood conversion factors and cumulative world exports every committed step. Error maxima accumulate through each run. At phase end sample burner cell air temperatures and lowest oxygen fraction. Sample neighbouring horizontal midpoints at 1.25 m height. Count gaps reaching 17 °C. Ignore gap measurements with zero pairs and burner probes with no sources. Report total current air heating power in kW. Treat joined pressure bounds and warm gaps as separate observations.
+
 ## Deferred atmospheric evolution
 
 [Source](coupled_history.cpp) · [R10t results](results/README.md#deferred-atmospheric-evolution). Build Release `coupled_history_bench`. Run `evolution N METHOD` for N = 1 and 20, one process at a time. Use `indexed`, `spread-interval`, `spread-incremental`, `deferred` and `predicted`. Indexed recalculates movement. The remaining four use distributed eight-tick windows. The final three share incremental routing. Deferred retains temperature scans. Predicted checks interval endpoints and schedules pressure triggers.
