@@ -396,6 +396,29 @@ void SharedAir::Transfers::reset(std::span<const Region> regions,size_t tiles) {
         offset+=unsigned(r.faces().size());
     }
 }
+// Only identical, live movement snapshots may alias a row. A common
+// pressure graph alone does not imply equal flows. No addresses survive
+// the step and no table is allocated for unique solutions.
+bool SharedAir::Transfers::common(std::span<const Region> regions) {
+    base.assign(regions.size(),unused);
+    size_t count=0;
+    for(size_t i=0;i<regions.size();++i) {
+        if(regions[i].planned()) continue;
+        auto faces=regions[i].faces();
+        for(size_t j=0;j<i;++j) {
+            if(regions[j].planned() || regions[j].faces().data()!=faces.data()) continue;
+            if(base[j]==unused) {
+                base[j]=unsigned(count);
+                count+=faces.size();
+            }
+            base[i]=base[j];
+            break;
+        }
+    }
+    rows.assign(count,Row{});
+    fractions.clear();
+    return count!=0;
+}
 size_t SharedAir::Transfers::bytes() const {
     return base.capacity()*sizeof(unsigned)+rows.capacity()*sizeof(Row)+fractions.capacity()*sizeof(double);
 }
@@ -479,13 +502,19 @@ struct SharedAir::Maintenance {
     }
     // Pure insertion preserves the relative order of every old gas key.
     // Move ordinal references backwards in place, retaining parent links.
-    // Only supports gaining a new tile need their input lists rediscovered.
-    void extend(const SharedAir &air,Work &w) {
+    // With retained membership, a new key changes only its own binding.
+    // All execution offsets still follow the ordered publication.
+    void extend(const SharedAir &air,Work &w,bool retain) {
         auto &merged=air.scratch;
         size_t old=air.records();
         owners.resize(merged.size());
         routes.donors.resize(merged.size());
         std::vector<unsigned> moved(old);
+        std::vector<size_t> prior;
+        if(retain) {
+            prior.reserve(routes.inputs.size());
+            for(auto &list:routes.inputs) prior.push_back(list.size());
+        }
         for(size_t i=merged.size();i-->0;) {
             auto k=merged[i].first;
             if(old && air.values[old-1].first==k) {
@@ -500,8 +529,17 @@ struct SharedAir::Maintenance {
                 g.mask|=1u<<child;
                 owners[i]={&g,child};
                 routes.donors[i]={};
-                for(auto &b:routes.supports) if(b.contains(pos)) {
-                    b={}; // cannot match a real box on the next bind
+                for(size_t r=0;r<routes.supports.size();++r) {
+                    auto &b=routes.supports[r];
+                    if(!b.contains(pos)) continue;
+                    if(retain) {
+                        auto span=(b.hi-b.lo)*2;
+                        auto p=(pos-b.lo)*2;
+                        int tile=int(p.x)+int(span.x)*(int(p.y)+int(span.y)*int(p.z));
+                        routes.donors[i]={int(r),tile};
+                        routes.inputs[r].push_back({unsigned(i),tile});
+                        ++w.insertedInputs;
+                    } else b={}; // rediscover the support on the next bind
                     break;
                 }
             }
@@ -509,7 +547,12 @@ struct SharedAir::Maintenance {
             g->slot[child]=int(i);
         }
         require(!old);
-        for(auto &list:routes.inputs) for(auto &input:list) input.slot=moved[input.slot];
+        for(size_t r=0;r<routes.inputs.size();++r) {
+            auto &list=routes.inputs[r];
+            size_t n=retain?prior[r]:list.size();
+            for(size_t j=0;j<n;++j) list[j].slot=moved[list[j].slot];
+            if(retain) w.retainedInputs+=n;
+        }
         routes.remapped=true;
         unbound=false;
     }
@@ -1457,6 +1500,13 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
                     Timer prepare(policy.timings);
                     size_t i=staged.size()-1;
                     auto &inputs=routes->inputs[i];
+                    // Gathers assign independent tiles. Interval reductions
+                    // must recover the original X-fast addition order.
+                    if(exchange->retainInputs) {
+                        auto order=[](auto a,auto b){return a.tile<b.tile;};
+                        if(!std::is_sorted(inputs.begin(),inputs.end(),order))
+                            std::sort(inputs.begin(),inputs.end(),order);
+                    }
                     // A sparse row has extra address and guard metadata.
                     // Keep the existing dense path at high coverage.
                     bool packed=exchange->sparsePlans && inputs.size()*4<=size_t(n);
@@ -1531,7 +1581,9 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
     work.regions=staged.size();
     timer.mark(work,Work::projection);
     if(stream) {
-        stream->reset(staged,work.cells);
+        if(exchange->commonFractions) {
+            if(!stream->common(staged)) stream=nullptr;
+        } else stream->reset(staged,work.cells);
         exchange->stream=stream;
     }
     scratch.clear();
@@ -1719,11 +1771,29 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
                         if(coarse) add(work.toCoarse,moved);
                         direct(slot,moved);
                     }
-                    if constexpr(share)
+                    if constexpr(share) {
                         stream->rows[stream->base[routes->donors[index].region]+tileIndex]=outgoing;
+                        ++work.fractionRows;
+                    }
                     if constexpr(prepared) ++row;
                 };
-                if(stream) sweep.template operator()<true,true>();
+                if(stream && stream->base[routes->donors[index].region]!=Transfers::unused) {
+                    auto replay=[&](int f,double fraction) {
+                        int slot=receivers[row][f];
+                        if(slot<0) {
+                            send(lo+Vec{.25,.25,.25}+axis[f/2]*(f%2?.5:-.5),fraction);
+                            return;
+                        }
+                        spent+=fraction;
+                        require(spent<=1);
+                        ++work.transfers;
+                        direct(slot,{fraction*v.smoke,fraction*v.joules});
+                    };
+                    if(exchange->commonFractions && stream->replay(routes->donors[index].region,tileIndex,replay)) {
+                        ++work.fractionReplays;
+                        ++row;
+                    } else sweep.template operator()<true,true>();
+                }
                 else if(receivers) sweep.template operator()<true,false>();
                 else sweep.template operator()<false,false>();
                 direct(owner.slot,{(1-spent)*v.smoke,(1-spent)*v.joules});
@@ -1858,7 +1928,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             std::inplace_merge(scratch.begin(),scratch.begin()+inserted,scratch.end(),xyz);
             work.mergedGas=scratch.size();
             if constexpr(std::is_same_v<Directory,Maintenance>) {
-                if(inserted && scratch.size()==records()+inserted) c->extend(*this,work);
+                if(inserted && scratch.size()==records()+inserted) c->extend(*this,work,exchange->retainInputs);
             }
         } else std::sort(scratch.begin(),scratch.end(),xyz);
         for(auto &[k,v]:scratch) if(v.joules) {

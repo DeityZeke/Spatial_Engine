@@ -2,6 +2,12 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Atmospheric integration under changing shelter
+
+After [R10x](../../benchmarks/results/README.md#atmospheric-optimization-consolidation), test the candidate against the playable Air Lab histories. Start with a small cabin and a remote second fire. Seal, extinguish, vent through a shaft, cap, reverse wind, move a wall and relight. Compare retained membership with ordinary equivalent execution and indexed controls, with the same geometry and material transactions. Check local oxygen, heat, smoke, shaft flux, exterior balance, pressure work, late tick costs and recovery. Separate field differences from the existing playable Series and Control models. Measure whether an unrelated panel edit disables reuse throughout the world. Determine which invalidations must cross the gap before attempting a local policy.
+
+Keep the R10v 144-fire join, long staggered renewals, R10q restart error and the 0.2 ms target open. R10x preserved stable memberships inside the current packed publication. It did not port the full compact backend. A later storage comparison could localize receiver updates and remove whole-inventory translation. Coarse pressure with sharing, split gas columns, analytical smoke and cross-region interval sharing still need independent comparisons.
+
 ## Atmospheric optimization consolidation
 
 R10x proposal following [R10w](../../benchmarks/results/README.md#sparse-atmospheric-evolution). Record independent policy choices and actual eligibility before timing. Include per-tick indexed as a stable numerical comparison, R10v equivalent plus separable with dense interval eligibility as the current combined candidate, and isolated variants. Playable defaults remain separate. No assumption that speedups add.

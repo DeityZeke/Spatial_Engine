@@ -38,6 +38,7 @@ class SharedAir {
         size_t regions{},cells{},unknowns{},operators{},solves{},hits{},rows{},transfers{};
         size_t gathered{},routeBuilds{},gasDonors{},gasStaged{},gasPublished{};
         size_t splits{},merges{},held{};
+        size_t insertedInputs{},retainedInputs{},fractionRows{},fractionReplays{};
         size_t preparedDonors{},preparedBytes{},weights{},routeTiles{},retainedBoxes{},mergedGas{};
         size_t renewals{},holds{},planned{},planTiles{},planBytes{},refusals{},oldest{};
         size_t expired{},invalidated{},renewTiles{},largestRenewal{},basisAdds{},basisResets{};
@@ -160,9 +161,12 @@ class SharedAir {
         std::vector<unsigned> base;
         std::vector<Row> rows;
         std::vector<double> fractions;
+        static constexpr unsigned unused=~0u;
         void reset(std::span<const Region>,size_t);
+        bool common(std::span<const Region>);
         size_t bytes() const;
         template<class F> bool replay(int region,int tile,F send) const {
+            if(base[region]==unused) return false;
             auto [start,mask]=rows[base[region]+tile];
             if(mask==absent) return false;
             for(;mask;mask&=mask-1) send(std::countr_zero(mask),fractions[start++]);
@@ -175,7 +179,7 @@ class SharedAir {
         bool localized{},selective{},indexed{},share{};
         unsigned period=1;
         bool integrated{},distributed{},incremental{},defer{},predict{},equivalent{};
-        bool sparsePlans{},sparseEager{};
+        bool sparsePlans{},sparseEager{},retainInputs{},commonFractions{};
         virtual std::span<const Routing::Input> oxygenInputs(std::span<const Box>,size_t)=0;
         virtual void settleOxygen(Vec,double,unsigned)=0;
         virtual bool driven(Box) const=0;

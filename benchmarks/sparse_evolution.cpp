@@ -24,9 +24,15 @@ struct Case {
 };
 constexpr Case cases[]={{"clean",1,0,true},{"spread",20,8},{"joined",20,2},
                          {"restart",20,8,false,true},{"dense",1,0,false,false,true}};
-struct Method {const char *name; E mode; C coverage;};
+struct Method {const char *name; E mode; C coverage; TransportOptions options{};};
 constexpr Method methods[]={{"indexed",E::indexed,C::dense},{"combined",E::equivalent,C::dense},
                             {"packed-eager",E::equivalent,C::sparseEager},{"packed",E::equivalent,C::sparse}};
+
+// Compare scheduling separately. Shifting renewal changes the sampled
+// forcing, so the synchronous run needs local error measurements too.
+constexpr Method scheduling[]={{"reference",E::indexed,C::dense},{"combined",E::equivalent,C::dense},
+    {"distributed",E::equivalent,C::dense,{true,true,false}},
+    {"synchronous",E::equivalent,C::dense,{true,true,true}}};
 
 struct Trial {
     Case c;
@@ -34,7 +40,7 @@ struct Trial {
     double heat{},soot{},missing{},errJ{},errG{},errO{};
     Trial(Case config,Method m,bool profile):c(config),
         a(c.dense?6:48,4,{{},c.dense?Vec{6,4,6}:Vec{48,4,48}},SharedAir::Resolution::fine,
-          profile,m.mode,8,262144,ThermalFlow::Solver::separable,m.coverage) {
+          profile,m.mode,8,262144,ThermalFlow::Solver::separable,m.coverage,m.options) {
         for(int i=0;i<c.count;++i) {
             FuelProperties fuel;
             if(c.clean) fuel.sootKg=0;
@@ -110,15 +116,17 @@ void measure(Case c,Method m,int repeat,bool profile) {
 
 // Untimed local comparisons. Check all projected and retained cells in
 // the bounding box around the array, including the gaps between sources.
-void verify(Case c) {
-    Trial ref(c,methods[0],false),old(c,methods[1],false),eager(c,methods[2],false),test(c,methods[3],false);
+void verify(Case c,bool schedule) {
+    auto modes=schedule?scheduling:methods;
+    Trial ref(c,modes[0],false),old(c,modes[1],false),eager(c,modes[2],false),test(c,modes[3],false);
+    auto &exact=schedule?old.a:test.a;
     for(int i=0;i<steps;++i) {
         for(auto t:{&ref,&old,&eager,&test}) {
             t->interrupt(i);
             t->audit(t->a.advance(0));
         }
-        if(test.a.air().inventory()!=eager.a.air().inventory() || test.a.deficit()!=eager.a.deficit() ||
-           test.a.air().records()!=eager.a.air().records() || test.a.oxygenRecords()!=eager.a.oxygenRecords())
+        if(exact.air().inventory()!=eager.a.air().inventory() || exact.deficit()!=eager.a.deficit() ||
+           exact.air().records()!=eager.a.air().records() || exact.oxygenRecords()!=eager.a.oxygenRecords())
             throw std::runtime_error("Publication mismatch");
         if((i+1)%8 && i!=0 && i!=12) continue;
         auto high=c.pos(c.count-1)+Vec{3.,0,3.};
@@ -127,7 +135,7 @@ void verify(Case c) {
             Vec p{x,y,z};
             auto g=test.a.air().at(p);
             double o=test.a.oxygen(p);
-            if(g!=eager.a.air().at(p) || o!=eager.a.oxygen(p)) throw std::runtime_error("Local mismatch");
+            if(exact.air().at(p)!=eager.a.air().at(p) || exact.oxygen(p)!=eager.a.oxygen(p)) throw std::runtime_error("Local mismatch");
             for(int j=0;j<2;++j) {
                 auto &a=j?old.a:ref.a;
                 auto h=a.air().at(p);
@@ -139,7 +147,7 @@ void verify(Case c) {
             }
         }
         for(int j=0;j<2;++j)
-            std::cout<<c.name<<','<<i+1<<','<<methods[j].name<<','<<temp[j]<<','<<soot[j]<<','<<oxygen[j]
+            std::cout<<c.name<<','<<i+1<<','<<modes[j].name<<','<<temp[j]<<','<<soot[j]<<','<<oxygen[j]
                      <<','<<flux[j]<<','<<test.a.air().records()<<','<<old.a.air().records()<<'\n';
     }
 }
@@ -147,15 +155,19 @@ void verify(Case c) {
 
 int main(int argc,char **argv) try {
     std::cout<<std::setprecision(12);
-    if(argc==2 && std::string_view(argv[1])=="verify") {
-        std::cout<<"case,tick,control,max_K,max_g_m3,max_O2,max_up_m3s,packed_records,combined_records\n";
-        for(auto c:cases) verify(c);
-    } else if(argc==1) {
+    std::string_view arg=argc==2?argv[1]:"";
+    bool schedule=arg=="schedule" || arg=="verify-schedule";
+    if(arg=="verify" || arg=="verify-schedule") {
+        std::cout<<"case,tick,control,max_K,max_g_m3,max_O2,max_up_m3s,"
+                 <<(schedule?"sync_records":"packed_records")<<",combined_records\n";
+        for(auto c:cases) if(!schedule || c.count>1) verify(c,schedule);
+    } else if(argc==1 || arg=="schedule") {
         std::cout<<"case,method,repeat,profile,mean_us,p50_us,p95_us,max_us,peak_bytes,allocations,pressure_tiles,"
                    "plans,packed_rows,packed_tiles,deferred,settled,gas_writes,O2_writes,gas_seeds,max_plan_bytes,"
                    "plan_us,settle_us,gas_records,O2_records,heat_J,soot_g,missing_m3,error_J,error_g,error_m3,early_us,gas_at_8,plan_bytes_at_8\n";
-        for(int r=1;r<=4;++r) for(auto c:cases)
-            for(int j=0;j<4;++j) measure(c,methods[(j+r-1)%4],r,r==4);
+        auto modes=schedule?scheduling:methods;
+        for(int r=1;r<=4;++r) for(auto c:cases) if(!schedule || c.count>1)
+            for(int j=0;j<4;++j) measure(c,modes[(j+r-1)%4],r,r==4);
     } else return 2;
 } catch(const std::exception &e) {
     std::cerr<<e.what()<<'\n';

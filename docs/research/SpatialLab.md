@@ -43,6 +43,10 @@ This is a map by experiment family. For individual runs and negative results use
 - Sandbox.6D and `examples/Spatial.Fire.Sample/Program.cs` separate power and smoke emission. The public-client trial reported 3,998 smoke records and 71 heat records with independent 40 kJ and 3 U inputs. Inspect `examples/Spatial.Draft.Sample/RiseProbe.cs` for the diagnostic. Its smoke units and source rules do not establish a fuel or oxygen calibration for our engine.
 - ED.1B.3C.1–2 and `experiments/Environmental.Dynamics/Inventory.cs` cover inventory depletion, restored state and interval consistency. When consumption approaches the available quantity, compare one complete interval, smaller steps and restart. Check that fuel, oxygen, heat and emitted mass all use the same accepted burn amount.
 
+## Optimization consolidation for R10x
+
+Rechecked the sibling's `experiments/Spatial.Activity/Inventory.cs` read-only for local offsets and changed versus occupied data. Revisited [movement reuse](#prepared-transfers-for-r10p) and the local [R10h storage](../../src/README.md#compact-atmospheric-storage) comparison. R10x retains membership through a change of packed offsets and independently tests reusing same-step movement fractions. No sibling code or dependencies imported.
+
 ## Sparse intervals for R10w
 
 Revisited `experiments/Spatial.Activity/Inventory.cs` read-only. Its occupied and changed masks suggest separating the arrival of a new address from a value update. [R10w](../../src/README.md#sparse-atmospheric-evolution) uses the local C++ packed ordinal index while building intervals, admits receivers through the existing transaction and retains sorted changes. No sibling code, storage format or dependency imported.

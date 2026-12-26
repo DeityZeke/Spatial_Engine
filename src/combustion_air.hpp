@@ -4,6 +4,13 @@
 #include "condensed_air.hpp"
 
 namespace spatial {
+// Orthogonal experiments on the fine predicted / equivalent profiles.
+struct TransportOptions {
+    bool retainInputs=false;
+    bool commonFractions=false;
+    bool synchronousRenewal=false;
+};
+
 // A fixed-volume atmosphere. Ambient oxygen is implicit. Only the missing
 // oxygen equivalent travels with the independently projected movement.
 class CombustionAir {
@@ -39,7 +46,8 @@ class CombustionAir {
     CombustionAir(int width,int height,Box world,SharedAir::Resolution=SharedAir::Resolution::fine,
                   bool timings=false,Execution=Execution::indexed,unsigned period=8,
                   size_t regionTiles=ThermalFlow::defaultRegionTiles,
-                  ThermalFlow::Solver=ThermalFlow::Solver::conjugate,Coverage=Coverage::dense);
+                  ThermalFlow::Solver=ThermalFlow::Solver::conjugate,Coverage=Coverage::dense,
+                  TransportOptions={});
     size_t light(Vec position,double fuelKg,double kgPerSecond,FuelCharge charge=FuelCharge{});
     // Place the existing burner between ticks. The last receipt still
     // describes its previous burn. Gas histories stay in world coordinates.
@@ -73,6 +81,7 @@ class CombustionAir {
     SharedAir field;
     Execution execution;
     Coverage coverage;
+    TransportOptions options;
     unsigned cadence;
     bool quiet{};
     Deficits current,next;

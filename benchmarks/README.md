@@ -2,6 +2,36 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Atmospheric optimization consolidation
+
+R10x [active trials](fire_scale.cpp) · [renewal trials](sparse_evolution.cpp) · [results](results/README.md#atmospheric-optimization-consolidation). Build in Release. Run serially and capture each summary from standard output. Use separate trace paths. Examples follow.
+
+```powershell
+cmake --build build --target fire_scale_bench sparse_evolution_bench
+build/fire_scale_bench.exe matrix retain expanded 1 build/retain1.csv
+build/fire_scale_bench.exe matrix-profile both expanded 1 build/both-profile.csv
+build/fire_scale_bench.exe controls solo expanded 1 build/solo1.csv
+build/fire_scale_bench.exe verify-matrix
+build/sparse_evolution_bench.exe schedule
+build/sparse_evolution_bench.exe verify-schedule
+```
+
+**Active experiments.** [Connected protocol](#connected-pressure-solves), 400 steps of 20 Hz combustion per layout after the single-source warm-up. Use the expanded region limit in every comparison. Advance timing excludes the inventory audit. Compare 144 at 6 m and 32 m. Run three times with clocks off and one diagnostic run with clocks on. Ordinary run order was base, retain, fractions, both, then reverse, then fractions, base, both, retain. Save the summary and a trace around the join. Projection includes binding and receiver preparation. Gas time includes coefficient setup. Keep ordered publication and allocation peaks in scope.
+
+| Method | Change |
+| --- | --- |
+| base | R10v equivalent, separable solver enabled, ordinary dense interval eligibility |
+| retain | Base with updated gas membership on insertion |
+| fractions | Base with shared outgoing rates for repeated movement |
+| both | Both changes |
+| solo | Predicted with separable enabled, disabling equivalent pressure sharing |
+| indexed | Per-tick indexed numerical control with separable enabled |
+| core | R10j coarser pressure trial with incremental routing. Its partition prevents interval and equivalent sharing and direct correction |
+
+**Controls.** Repeat all seven methods three times on 20 fires at 32 m with one, eight and twenty strengths, then 20 at 2 m with one strength. Use the same source rate scaling and clocks off. Compare core separately for numerical differences. The exact replay compares base with both at 144 fires and 6 m. Check every inventory, export, record count and individual fuel each step. Compare the whole 72 × 6 × 72 m domain, including both incident faces per axis, at ticks 2 and 200, joining, later direct solves and connected hundredth ticks.
+
+**Scheduling.** Reuse the [R10w pulse fixtures](#sparse-atmospheric-evolution) with 20 sources. Compare indexed, base, both and both with synchronous appointments. All use dense interval eligibility. The first three runs rotate order, with clocks enabled only for a separate fourth. Replay requires exact inventory and sampled local agreement between base and both. Record synchronous differences relative to indexed and base. Synchronization can change sampled forcing, so it is a separate numerical comparison.
+
 ## Sparse atmospheric evolution
 
 R10w [source](sparse_evolution.cpp) · [Results](results/README.md#sparse-atmospheric-evolution). Use a Release build and run serially. Capture standard output separately.

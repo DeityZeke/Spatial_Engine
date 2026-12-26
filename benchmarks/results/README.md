@@ -1,5 +1,49 @@
 # Experimental results
 
+## Atmospheric optimization consolidation
+
+2026-12-25 · R10x following 7a55c3d. [Protocol](../README.md#atmospheric-optimization-consolidation) · [Implementation](../../src/README.md#atmospheric-optimization-consolidation) · [Tests](../../tests/README.md#atmospheric-optimization-consolidation). Windows Release, LLVM MinGW, Ryzen 7 7800X3D. Headless still air, open terrain. All active comparisons used the expanded pressure budget. No game default changes.
+
+**Decision.** Prefer equivalent pressure sharing, separable correction where eligible and retained gas membership for further fine active-fire tests. Retain distributed renewal as the control for cooling. Sharing transfer fractions is optional. It saves calculations but adding it to retention gave no consistent further improvement. Keep changes in pressure resolution and renewal phase separate from equivalent computation.
+
+### Active arrays
+
+[Matrix](2026-12-25-r10x-matrix.csv) · [Diagnostic runs](2026-12-25-r10x-profile.csv) · [Join detail](2026-12-25-r10x-join.csv) · [Field replay](2026-12-25-r10x-replay.csv). Each row covers three serial 400-step burns with internal clocks off. Times in ms per step, medians of run means, final 100 means and p99s. Worst and peak allocated MB are maxima. Misses are summed over 1,200 steps. The clocks-on runs diagnose individual costs.
+
+| 144 fires | Policy | Mean | Late | p99 | Worst | >50 ms | Peak MB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 6 m | Base | 16.28 | 30.97 | 43.55 | 69.45 | 13 | 162.36 |
+| 6 m | Retain | **15.14** | 29.56 | 37.51 | 69.48 | 4 | 162.36 |
+| 6 m | Fractions | 16.05 | 30.72 | 44.00 | 79.93 | 7 | 162.68 |
+| 6 m | Both | 15.25 | 29.85 | 38.84 | 70.33 | 4 | 162.68 |
+| 32 m | Base | 10.45 | 11.56 | 26.80 | 33.57 | 0 | 65.65 |
+| 32 m | Retain | **9.66** | 10.87 | 19.67 | 28.06 | 0 | 65.65 |
+| 32 m | Fractions | 10.21 | 11.35 | 26.27 | 27.77 | 0 | 65.70 |
+| 32 m | Both | 9.78 | 11.00 | 20.46 | 30.83 | 0 | 65.70 |
+
+**Membership.** Gas tile probes per 6 m run fell from 11,219,376 to 889,200. At 32 m they fell from 8,744,832 to 830,592. On diagnostic tick 300 at 6 m, binding fell from 8,066.1 to 0.7 µs and total time from 42.24 to 33.32 ms. Publication translated 207,314 previous gas memberships and appended 2,022. The actual join on tick 289 still required probing all 248,832 tiles. Retention took 67.28 ms that tick, including 6.81 ms binding. The 20 Hz deadline remains open.
+
+**Transfer reuse.** At 32 m, both prepared 427,968 rows per run, with 61,199,424 gas replays and 61,627,392 oxygen replays. In the instrumented pair, gas time including preparation fell from 3.84 to 3.70 ms compared with retention alone, while oxygen time rose from 3.27 to 3.81 ms. Reuse counts alone do not establish a net gain. Three repetitions cannot resolve small timing differences reliably.
+
+**Correctness.** In the 6 m replay, base and both agreed exactly on inventories, record counts, exports and individual remaining fuel every tick. All cell and six incident face comparisons returned zero difference on ticks 2, 200, 289, 293, 300, 317, 377 and 400. Across active runs including controls, maximum ledger errors were below 5.47e−6 J, 1.29e−12 g soot, 6.56e−13 m³ oxygen equivalent and 5.97e−13 kg fuel.
+
+### Strength and resolution controls
+
+[20-fire runs](2026-12-25-r10x-controls.csv). Median mean ms over three runs. Solo removes pressure sharing from base. Core changes the pressure partition and has different eligibility. Distinct strengths cycle through the specified rates. Indexed is the per-step reference.
+
+| Spacing / strengths | Indexed | Solo | Base | Retain | Fractions | Both | Core |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 32 m / 1 | 3.235 | 2.977 | 1.315 | 1.240 | 1.325 | 1.260 | 2.263 |
+| 32 m / 8 | 4.323 | 3.120 | 2.213 | 2.106 | 2.202 | 2.153 | 2.419 |
+| 32 m / 20 | 4.283 | 3.161 | 3.210 | 3.134 | 3.207 | 3.177 | 2.447 |
+| 2 m / 1 | 1.304 | 1.227 | 1.227 | 1.216 | 1.222 | 1.208 | 1.147 |
+
+At 20 distinct rates, both performed zero transfer replays. Core was faster there but changed retained heat by −397 J relative to base. At 2 m the difference was −4.09 kJ and the hottest source was 0.094 K cooler. These are endpoint checks only. Coarse pressure with fine interval or equivalent sharing remains untested.
+
+### Renewal timing
+
+[Pulse runs](2026-12-25-r10x-renewal.csv) · [Sampled deviations](2026-12-25-r10x-renewal-replay.csv). Median mean µs over three 96-step repeats. With both options, distributed → synchronous was 59.97 → 54.31 for 20 separated pulses, 197.90 → 147.67 with five relit and 47.25 → 47.46 for the joined pulses. Distributed matched base exactly on the checked quantities. Changing the schedule changed local temperature by up to 1.17e−6 K and upward flow by up to 4.52e−6 m³/s versus base. These short, initially synchronized histories favour aligned work. Repeat longer and staggered histories before changing the scheduler or claiming sustained 0.2 ms.
+
 ## Sparse atmospheric evolution
 
 2026-12-25 · R10w following e3a839a. [Trials](2026-12-25-r10w-coverage.csv) · [Replay](2026-12-25-r10w-replay.csv) · [144-fire phase trace](2026-12-25-r10w-burn.csv) · [Protocol](../README.md#sparse-atmospheric-evolution) · [Implementation](../../src/README.md#sparse-atmospheric-evolution) · [Tests](../../tests/README.md#sparse-atmospheric-evolution).

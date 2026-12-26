@@ -46,12 +46,13 @@ void regionBudget() {
 
 // Translation must preserve local face indexing without turning a shared
 // numerical snapshot into a shared volume, source, or transaction.
-void equivalentPressure() {
+void equivalentPressure(TransportOptions options={}) {
     using E=CombustionAir::Execution;
     constexpr Box domain{{},{24,4,24}};
     constexpr Vec a{4.25,.25,4.25},b{16.25,.25,16.25},edge{1.25,.25,16.25};
     auto make=[&](E mode,R res=R::fine) {
-        return CombustionAir(24,4,domain,res,false,mode);
+        return CombustionAir(24,4,domain,res,false,mode,8,8192,ThermalFlow::Solver::separable,
+                             CombustionAir::Coverage::dense,mode==E::equivalent?options:TransportOptions{});
     };
     auto candidate=make(E::equivalent),control=make(E::predicted);
     for(auto *p:{&candidate,&control}) {
@@ -78,10 +79,14 @@ void equivalentPressure() {
         check(f.inventory()==control.air().inventory() && candidate.deficit()==control.deficit());
         if(i==1) {
             check(w.regions==3 && w.sharedProjections==1 && w.sharedBuilds==1 && w.skippedSolves);
+            if(options.commonFractions) {
+                check(w.fractionRows==1 && w.fractionReplays==1);
+                check(x.sharedDonors==2);
+            }
             check(f.operatorAt(a)==f.operatorAt(b) && f.operatorAt(a)!=f.operatorAt(edge));
             check(!f.sameRegion(a,b) && f.sameRegion(b,b+Vec{0,.5,0}));
         }
-        if(walls || i==35) check(!w.sharedProjections);
+        if(walls || i==35) check(!w.sharedProjections && !w.fractionReplays);
         for(auto p:{a,b,edge}) {
             for(int z=-2;z<=2;++z) for(int j=0;j<4;++j) for(int k=-2;k<=2;++k) {
                 Vec q=p+Vec{.5*k,.5*j,.5*z};
@@ -723,6 +728,63 @@ void deferredJoin(CombustionAir::Execution method) {
     check(false);
 }
 
+// Exercise both the full-coverage and sparse plan reductions after
+// insertion, a support join, branch invalidation and an aborted proposal.
+void retainedMembership() {
+    using E=CombustionAir::Execution;
+    using C=CombustionAir::Coverage;
+    constexpr Box bounds{{},{24,4,24}};
+    auto make=[](TransportOptions options,C coverage,E mode=E::equivalent) {
+        return CombustionAir(24,4,{{},{24,4,24}},R::fine,false,mode,8,8192,
+                             ThermalFlow::Solver::separable,coverage,options);
+    };
+    reject([&]{make({true},C::dense,E::indexed);});
+    for(auto coverage:{C::dense,C::sparse}) {
+        auto a=make({true,true},coverage),b=make({},coverage);
+        for(auto *p:{&a,&b}) for(double x:{3.25,7.25,17.25}) p->light({x,.25,3.25},5e-6,rate);
+        size_t inserts=0,retained=0,replay=0,saved=0,plans=0;
+        for(int i=0;i<110;++i) {
+            if(i==27) for(auto *p:{&a,&b}) p->light({5.25,.25,3.25},5e-6,rate);
+            if(i==38) {
+                auto held=a;
+                FuelProperties bad;
+                bad.joules=1e10;
+                auto id=a.light({3.25,.25,3.25},1,.1,FuelCharge(bad));
+                reject([&]{a.advance(0);});
+                a.enable(id,false);
+                check(a.air().inventory()==held.air().inventory() && a.deficit()==held.deficit());
+            }
+            if(i==63) for(auto *p:{&a,&b}) p->light({7.25,.25,3.25},1,rate);
+            double wind=i>=75 && i<85?-.5:0;
+            auto u=a.advance(wind),v=b.advance(wind);
+            auto &s=u.air;
+            inserts+=s.insertedInputs;
+            retained+=s.retainedInputs;
+            replay+=s.fractionReplays;
+            plans+=s.planned;
+            if(!s.routeTiles) saved+=v.air.routeTiles;
+            check(s.exported==v.air.exported && s.holds==v.air.holds && s.regions==v.air.regions);
+            check(u.exportedDeficit==v.exportedDeficit && u.used.fuelKg==v.used.fuelKg);
+            check(a.air().inventory()==b.air().inventory() && a.deficit()==b.deficit());
+            check(a.air().records()==b.air().records() && a.oxygenRecords()==b.oxygenRecords());
+            for(double x=.25;x<bounds.hi.x;x+=.5) for(double y=.25;y<4;y+=.5)
+                for(double z=1.25;z<6;z+=.5) {
+                    Vec p{x,y,z};
+                    check(a.air().at(p)==b.air().at(p) && a.oxygen(p)==b.oxygen(p));
+                }
+        }
+        check(inserts && retained && saved && plans);
+        if(coverage==C::dense) check(replay>0);
+    }
+    auto sync=make({true,true,true},C::dense);
+    for(double x:{3.25,12.25}) sync.light({x,.25,3.25},5e-6,rate);
+    sync.advance(0);
+    for(int i=0;i<17;++i) {
+        auto w=sync.advance(0);
+        check(w.air.renewals==(i%8?0u:2u));
+    }
+}
+
 void incrementalRouting() {
     using E=CombustionAir::Execution;
     // A new receiver in the middle of an ordered population must not
@@ -872,6 +934,8 @@ void feedback(R mode) {
 int main() {
     regionBudget();
     equivalentPressure();
+    equivalentPressure({true,true});
+    retainedMembership();
     background();
     independent();
     relocation();

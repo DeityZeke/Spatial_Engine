@@ -17,7 +17,24 @@ constexpr int height=6;
 size_t regionTiles=ThermalFlow::defaultRegionTiles;
 std::ofstream trace;
 bool profile=false,compare=false,connected=false,separable=false;
+TransportOptions options;
+const char *variant=nullptr;
 struct Pressure {
+    size_t probes{},appended{},retained{},prepared{},replayed{},oxygen{};
+    double binding{},gas{},oxygenTime{},publication{};
+    void routing(const CombustionAir::Work &w) {
+        auto &s=w.air;
+        probes+=s.routeTiles;
+        appended+=s.insertedInputs;
+        retained+=s.retainedInputs;
+        prepared+=s.fractionRows;
+        replayed+=s.fractionReplays;
+        oxygen+=w.sharedDonors;
+        binding+=s.bindingUs;
+        gas+=s.gasUs;
+        oxygenTime+=w.oxygenUs;
+        publication+=s.us[SharedAir::Work::publication];
+    }
     size_t projections{},shared{},builds{},solves{},rows{},skipped{};
     size_t iterations{},rowsCG{},direct{},fallbacks{};
     double residual{},balance{};
@@ -52,6 +69,8 @@ struct Pressure {
             std::cout<<','<<t/n;
         if(connected) std::cout<<','<<iterations<<','<<rowsCG<<','<<direct<<','<<fallbacks
                               <<','<<residual<<','<<balance;
+        if(variant) std::cout<<','<<probes<<','<<appended<<','<<retained<<','<<prepared<<','<<replayed<<','<<oxygen
+                            <<','<<binding/n<<','<<gas/n<<','<<oxygenTime/n<<','<<publication/n;
     }
 };
 struct Tick {
@@ -60,7 +79,7 @@ struct Tick {
     size_t iterations,direct,fallbacks;
     double residual,prepare,solve;
     double projection,gas,oxygen,publication,bind,gather,receiver,fit,plan;
-    size_t gasRows,oxygenRows,merged;
+    size_t gasRows,oxygenRows,merged,probes,appended,retained,prepared,replayed,oxygenReplayed;
 };
 struct Layout {
     int cols,rows,spacing;
@@ -105,15 +124,16 @@ void populate(CombustionAir &air,Layout layout,int strengths) {
 
 // Untimed replay. Inspect all half-metre cells and both traces of each
 // incident face after joining, including cold gaps between the sources.
-void verify(Layout layout,int strengths) {
+void verify(Layout layout,int strengths,bool exact=false) {
     constexpr Box domain{{},{72,6,72}};
-    auto make=[&](ThermalFlow::Solver solver) {
+    auto make=[&](ThermalFlow::Solver solver,TransportOptions tuning={}) {
         CombustionAir a(72,6,domain,SharedAir::Resolution::fine,false,E::equivalent,8,
-                        ThermalFlow::maxRegionTiles,solver);
+                        ThermalFlow::maxRegionTiles,solver,CombustionAir::Coverage::dense,tuning);
         populate(a,layout,strengths);
         return a;
     };
-    auto a=make(ThermalFlow::Solver::conjugate),b=make(ThermalFlow::Solver::separable);
+    auto a=make(exact?ThermalFlow::Solver::separable:ThermalFlow::Solver::conjugate);
+    auto b=make(ThermalFlow::Solver::separable,{exact,exact});
     Ledger first,second;
     bool joined=false;
     for(int step=1;step<=400;++step) {
@@ -122,8 +142,18 @@ void verify(Layout layout,int strengths) {
         second.audit(b,y);
         if(x.air.regions!=y.air.regions || x.air.cells!=y.air.cells)
             throw std::runtime_error("Pressure support mismatch");
-        if(y.air.regions!=1 || (joined && step%100 && !y.air.directSolves)) continue;
-        joined=true;
+        if(exact) {
+            if(a.air().inventory()!=b.air().inventory() || a.deficit()!=b.deficit() ||
+               a.air().records()!=b.air().records() || a.oxygenRecords()!=b.oxygenRecords() ||
+               x.air.exported!=y.air.exported || x.exportedDeficit!=y.exportedDeficit)
+                throw std::runtime_error("Routing inventory mismatch");
+            for(size_t i=0;i<a.sources().size();++i)
+                if(a.sources()[i].burner.fuel!=b.sources()[i].burner.fuel)
+                    throw std::runtime_error("Routing fuel mismatch");
+        }
+        bool sample=exact && (step==2 || step==200);
+        if(!sample && (y.air.regions!=1 || (joined && step%100 && !y.air.directSolves))) continue;
+        joined|=y.air.regions==1;
         double flow=0,heat=0,smoke=0,oxygen=0;
         auto compare=[](double &worst,double diff) {
             if(!std::isfinite(diff)) throw std::runtime_error("Nonfinite sample");
@@ -142,6 +172,7 @@ void verify(Layout layout,int strengths) {
         }
         std::cout<<layout.count()<<','<<layout.spacing<<','<<step<<','<<y.air.cells<<','<<y.air.directSolves
                  <<','<<flow<<','<<heat<<','<<smoke<<','<<oxygen<<','<<x.air.imbalance<<','<<y.air.imbalance<<std::endl;
+        if(exact && (flow || heat || smoke || oxygen)) throw std::runtime_error("Routing field mismatch");
         if(flow>1e-9 || heat>1e-7 || smoke>1e-9 || oxygen>1e-10)
             throw std::runtime_error("Connected pressure comparison failed");
     }
@@ -152,6 +183,7 @@ constexpr auto header="method,repeat,region_limit,count,spacing_m,width_m,phase,
     "gas_records,O2_records,live_bytes,peak_bytes,source_C,hottest_C,min_O2,pairs,gap_C,warm,air_kW,fuel_kg,heat_J,soot_g,missing_m3,out_J,out_g,out_m3,"
     "error_J,error_g,error_m3,error_kg";
 const char *name(E mode) {
+    if(variant) return variant;
     if(mode==E::equivalent) return separable?"separable":"equivalent";
     if(mode==E::incremental) return "core";
     return mode==E::predicted?"predicted":mode==E::distributedIncremental?"eager":"indexed";
@@ -162,7 +194,8 @@ bool trial(Layout layout,E mode,int repeat,bool cool,int burnTicks=400,bool stag
     // Core is a separate resolution experiment. Interval reuse requires fine movement.
     auto resolution=mode==E::incremental?SharedAir::Resolution::core:SharedAir::Resolution::fine;
     CombustionAir air(width,height,{{},{double(width),height,double(width)}},resolution,profile,mode,8,regionTiles,
-                      separable?ThermalFlow::Solver::separable:ThermalFlow::Solver::conjugate);
+                      separable?ThermalFlow::Solver::separable:ThermalFlow::Solver::conjugate,
+                      CombustionAir::Coverage::dense,options);
     populate(air,layout,strengths);
     Ledger ledger;
     auto phase=[&](const char *label,int steps,bool on) {
@@ -208,7 +241,9 @@ bool trial(Layout layout,E mode,int repeat,bool cool,int burnTicks=400,bool stag
                                                        s.us[SharedAir::Work::projection],s.gasUs,last.oxygenUs,
                                                        s.us[SharedAir::Work::publication],s.bindingUs,s.gatherUs,
                                                        s.receiverUs,s.pressure.fitUs,s.planUs,
-                                                       s.gasDonors,last.oxygenDonors,s.mergedGas});
+                                                       s.gasDonors,last.oxygenDonors,s.mergedGas,s.routeTiles,s.insertedInputs,
+                                                       s.retainedInputs,s.fractionRows,s.fractionReplays,last.sharedDonors});
+            if(variant) pressure.routing(last);
             if(compare) pressure.add(s);
             maximum=std::max(maximum,s.cells);
             tiles+=s.cells;
@@ -239,6 +274,7 @@ bool trial(Layout layout,E mode,int repeat,bool cool,int burnTicks=400,bool stag
                                <<','<<r.prepare<<','<<r.solve<<','<<r.projection<<','<<r.gas<<','<<r.oxygen<<','<<r.publication
                                <<','<<r.bind<<','<<r.gather<<','<<r.receiver<<','<<r.fit<<','<<r.plan
                                <<','<<r.gasRows<<','<<r.oxygenRows<<','<<r.merged;
+            if(variant) trace<<','<<r.probes<<','<<r.appended<<','<<r.retained<<','<<r.prepared<<','<<r.replayed<<','<<r.oxygenReplayed;
             trace<<'\n';
         }
         std::sort(times.begin(),times.end());
@@ -286,6 +322,11 @@ bool trial(Layout layout,E mode,int repeat,bool cool,int burnTicks=400,bool stag
 }
 }
 int main(int argc,char **argv) try {
+    if(argc==2 && std::string_view(argv[1])=="verify-matrix") {
+        std::cout<<std::setprecision(15)<<"count,spacing_m,tick,tiles,direct,max_flow_m3s,max_K,max_g_m3,max_O2,base_imbalance,both_imbalance\n";
+        verify({12,12,6},1,true);
+        return 0;
+    }
     if(argc==2 && std::string_view(argv[1])=="verify") {
         std::cout<<std::setprecision(15)<<"count,spacing_m,tick,tiles,direct,max_flow_m3s,max_K,max_g_m3,max_O2,cg_imbalance,box_imbalance\n";
         verify({12,12,6},1);
@@ -293,7 +334,8 @@ int main(int argc,char **argv) try {
         return 0;
     }
     if(argc<4 || argc>6) {
-        std::cerr<<"fire_scale_bench verify\nfire_scale_bench grid|far|spacing|recovery|mature|cycle|largest|ignition|pressure|variety|profile|connected|connected-profile equivalent|separable|predicted|indexed|eager|core stock|expanded [1|2|3 [trace.csv]]\n";
+        std::cerr<<"fire_scale_bench matrix|matrix-profile|controls base|retain|fractions|both|solo|indexed|core stock|expanded [1|2|3 [trace.csv]]\n"
+                 <<"fire_scale_bench verify|verify-matrix\nfire_scale_bench grid|far|spacing|recovery|mature|cycle|largest|ignition|pressure|variety|profile|connected|connected-profile equivalent|separable|predicted|indexed|eager|core stock|expanded [1|2|3 [trace.csv]]\n";
         return 2;
     }
     int repeat=1;
@@ -310,21 +352,43 @@ int main(int argc,char **argv) try {
     compare=connected || separable || profile || which=="pressure" || which=="variety" || method=="equivalent";
     E mode=(separable || method=="equivalent")?E::equivalent:method=="indexed"?E::indexed:method=="eager"?E::distributedIncremental:
            method=="core"?E::incremental:E::predicted;
+    bool matrix=which=="matrix" || which=="matrix-profile";
+    bool controls=which=="controls";
+    if(matrix || controls) {
+        if(method!="base" && method!="retain" && method!="fractions" && method!="both" &&
+           method!="solo" && method!="indexed" && method!="core") return 2;
+        variant=argv[2];
+        profile=which=="matrix-profile";
+        connected=compare=separable=true;
+        mode=method=="solo"?E::predicted:method=="indexed"?E::indexed:method=="core"?E::incremental:E::equivalent;
+        options.retainInputs=method=="retain" || method=="both";
+        options.commonFractions=method=="fractions" || method=="both";
+    }
     if(name(mode)!=method) return 2;
     if(argc==6) {
         trace.exceptions(std::ios::failbit|std::ios::badbit);
         trace.open(argv[5]);
         trace<<"method,repeat,count,spacing_m,phase,tick,ms,regions,tiles,builds,solves,rows,deferred,settled,imbalance";
         if(connected) trace<<",iterations,direct,fallbacks,max_residual,prepare_us,solve_us,projection_us,gas_us,oxygen_us,publication_us,binding_us,gather_us,receiver_us,fit_us,plan_us,gas_donors,O2_donors,merged_gas";
+        if(variant) trace<<",probes,inserted,retained,prepared,gas_replays,oxygen_replays";
         trace<<'\n';
     }
     std::cout<<std::setprecision(15)<<header;
     if(compare) std::cout<<",projections,shared,avoided_builds,avoided_solves,avoided_rows,uncached,"
         "projection_us,settle_us,gather_us,lookup_us,prepare_us,fit_us,solve_us,faces_us,plan_us,receiver_us";
     if(connected) std::cout<<",iterations,cg_rows,direct,fallbacks,max_residual,max_imbalance";
+    if(variant) std::cout<<",probes,inserted,retained,prepared,gas_replays,oxygen_replays,binding_us,gas_us,oxygen_us,publication_us";
     std::cout<<std::endl;
     trial(layouts[1],mode,0,false);
-    if(connected) {
+    if(matrix) {
+        trial({12,12,6},mode,repeat,false);
+        trial({12,12,32},mode,repeat,false);
+    } else if(controls) {
+        trial({5,4,32},mode,repeat,false);
+        trial({5,4,32},mode,repeat,false,400,false,8);
+        trial({5,4,32},mode,repeat,false,400,false,20);
+        trial({5,4,2},mode,repeat,false);
+    } else if(connected) {
         trial({12,12,6},mode,repeat,false);
         trial({10,10,5},mode,repeat,false);
         trial({10,10,3},mode,repeat,false,400,false,8);

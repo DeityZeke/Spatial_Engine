@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Atmospheric optimization consolidation
+
+R10x [combustion tests](combustion_air.cpp) run equivalent pressure with both retention and shared fractions. Compare translated faces, quantities and fuel with predicted, including changes in forcing, wind, panel insertion, snapshot and rejection. Check actual replay on shared results and absence of replay for divergent movement. Compare retained and rediscovered inputs through insertion, joining supports, interrupted periods, relight, wind and failure, for dense and sparse coverage. Verify synchronous renewal timing separately.
+
+The [matrix replay](../benchmarks/README.md#atmospheric-optimization-consolidation) compares the combined options with the R10v candidate. Require exact local quantities and incident flows before and after joining. Keep movement-resolution and cadence comparisons separate because they change numerical inputs.
+
 ## Sparse atmospheric evolution
 
 R10w [partialCoverage](combustion_air.cpp) compares immediate and deferred application of identical sparse plans. Cover 8 and 32 steps, clean and smoky pulses, new receivers, ordered point and inventory reads, expiry, stored copies and interruption by another fire, wind, panels and a rejected burn followed by retry. A heated plate leaves gas without oxygen demand. A nearby burn tests unequal channel membership. Require exact publication agreement and independently audit fuel-derived quantities.

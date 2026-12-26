@@ -59,8 +59,10 @@ void CombustionAir::Deficits::add(unsigned k,double v) {
     require(v>0 && cells[i].missing<=ambient);
 }
 CombustionAir::CombustionAir(int width,int height,Box world,SharedAir::Resolution movement,bool timings,
-                             Execution mode,unsigned period,size_t regionTiles,ThermalFlow::Solver solver,Coverage plans):
-    field(width,height,world,{},policy(movement,timings,regionTiles,solver)),execution(mode),coverage(plans),cadence(period) {
+                             Execution mode,unsigned period,size_t regionTiles,ThermalFlow::Solver solver,Coverage plans,TransportOptions tuning):
+    field(width,height,world,{},policy(movement,timings,regionTiles,solver)),execution(mode),coverage(plans),options(tuning),cadence(period) {
+    if(tuning.retainInputs || tuning.commonFractions || tuning.synchronousRenewal)
+        require((mode==Execution::predicted || mode==Execution::equivalent) && movement==SharedAir::Resolution::fine);
     require(plans==Coverage::dense || ((plans==Coverage::sparse || plans==Coverage::sparseEager) &&
             (mode==Execution::equivalent || mode==Execution::predicted) &&
             movement==SharedAir::Resolution::fine));
@@ -147,13 +149,16 @@ struct CombustionAir::Step final: SharedAir::Exchange {
         sparsePlans=a.coverage!=Coverage::dense;
         sparseEager=a.coverage==Coverage::sparseEager;
         localized=a.execution!=Execution::scan;
-        share=a.execution==Execution::shared;
+        retainInputs=a.options.retainInputs;
+        commonFractions=a.options.commonFractions;
+        share=commonFractions || a.execution==Execution::shared;
         equivalent=a.execution==Execution::equivalent;
         predict=equivalent || a.execution==Execution::predicted;
         defer=predict || a.execution==Execution::deferred;
         bool scheduled=defer || a.execution==Execution::distributedIncremental;
         incremental=scheduled || a.execution==Execution::incremental;
         distributed=scheduled || a.execution==Execution::distributedMovement || a.execution==Execution::distributedInterval;
+        if(a.options.synchronousRenewal) distributed=false;
         integrated=scheduled || a.execution==Execution::interval || a.execution==Execution::distributedInterval;
         bool timed=integrated || distributed || a.execution==Execution::movement;
         if(timed && a.field.policy.movement==SharedAir::Resolution::fine) period=a.cadence;

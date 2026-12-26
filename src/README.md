@@ -48,6 +48,22 @@ The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies f
 - Keep the regular pressure guard around coarse disturbances. Never merge a fresh ring of otherwise absent air. With 2 m cells present, advance every resident leaf. The one-metre sleeping distance no longer bounds physical reach. Heat, density and oxygen still advance together every 50 ms. Republish thermal pages only on a change to heat, its weight or representation. The solver still inspects resident state.
 - For a fully awake multiscale solve, cache ordered per-cell pressure contributions. Six equal coefficients use a fixed row. Other rows use an extra list. A panel edit invalidates the cache. Regridding may retain unaffected rows. Eight Jacobi sweeps alternate density buffers. `step(true)` retains the face loop as a control on the same discretization. The [measurements](../benchmarks/results/README.md#multiscale-air) include retained cache capacity. Peak scratch counts principal solve vectors, excluding temporary cache construction, topology staging and allocator overhead.
 
+### Atmospheric optimization consolidation
+
+R10x adds [TransportOptions](combustion_air.hpp) as the final optional CombustionAir parameter. Non-default options require fine predicted or equivalent execution. Clients and defaults are unchanged. [Protocol](../benchmarks/README.md#atmospheric-optimization-consolidation) · [Tests](../tests/README.md#atmospheric-optimization-consolidation).
+
+| Option | Operation and lifetime |
+| --- | --- |
+| `retainInputs` | Preserve gas donor membership across a pure insertion. Parent and lane identify the location, the current slot follows sorted publication, and a local tile identifies the pressure sample. |
+| `commonFractions` | Share a step's outgoing fractions only across regions borrowing the same immutable movement result. Oxygen can replay them in its own order. |
+| `synchronousRenewal` | Disable distributed appointments. Each new eligible window gets the full period. This can change when temperature and movement are sampled. |
+
+**Gas insertion.** [SharedAir](shared_air.cpp) still merges old and added keys in XYZ order. It translates old slot references, appends the new memberships in their current supports, and reuses them on the next bind wherever the box survives. Gathers are independent assignments. Restore X-fast order before interval reductions. Recompute membership after support replacement, retirement or cache loss. The ordered merge, slot translation and receiver rebuild still cost work proportional to population. This uses the existing stable parent and lane addressing. The R10h compact backend remains separate.
+
+**Transfer replay.** Compare live face storage identity inside the current proposal. A common graph or matching dimensions alone cannot qualify. Only repeated solutions receive space for rows. The first gas donor at each local tile prepares an ordered direction mask and fractions. Later donors use their own quantities, receiver slots and exterior checks. Tiny fractions keep the independent arithmetic path. Planned regions, unique solutions and oxygen without a matching gas row use their existing paths. Clear row validity at the next step. Each region owns its inventory, schedule and exports.
+
+**Counters.** Route probes count movement tiles visited while discovering membership. Retained inputs and inserted inputs count gas rows translated and added during publication. Prepared rows include first attempts. Gas replays and oxygen shared donors count successful row reads, including zero-outflow rows. Capacity may remain allocated across steps.
+
 ### Sparse atmospheric evolution
 
 R10w makes interval coverage a separate [CombustionAir](combustion_air.hpp) constructor argument. `Coverage::dense` preserves the earlier policy. `sparseEager` and `sparse` require fine movement with predicted or equivalent execution. Pressure solver selection is independent. Indexed remains the default. [Tests](../tests/README.md#sparse-atmospheric-evolution) · [Results](../benchmarks/results/README.md#sparse-atmospheric-evolution).

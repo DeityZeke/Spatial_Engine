@@ -2,6 +2,14 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-25 · R10x atmospheric optimization consolidation
+
+- Following 7a55c3d. [Implementation](../src/README.md#atmospheric-optimization-consolidation) · [Tests](../tests/README.md#atmospheric-optimization-consolidation) · [Protocol](../benchmarks/README.md#atmospheric-optimization-consolidation) · [Results](../benchmarks/results/README.md#atmospheric-optimization-consolidation). Rechecked [SpatialLab inventory](../docs/research/SpatialLab.md#optimization-consolidation-for-r10x) read-only. Independent C++.
+- Prefer R10v equivalent, separable where eligible, ordinary dense interval eligibility and `TransportOptions{.retainInputs=true}` for further large fine-array experiments. Insertion appends new gas memberships and translates old slots. The global merge and receiver rebuild remain. No full R10h backend change. Same-step fractions across identical live movement and synchronous renewal are independent experiments. Keep indexed and the unchanged playable clients as controls.
+- Median of three means at 144 fires, 6 m, 16.28 → 15.14 ms. Misses 13 → 4 of 1,200. Binding on tick 300 fell 8,066.1 → 0.7 µs but a new region on tick 289 still required a full scan. At 32 m mean 10.45 → 9.66 ms. Common rates did not consistently improve retention. Exact inventories and fuel over 400 steps and all cell and face samples across eight snapshots matched with both options. Synchronized pulses were promising, with small numerical differences. Retest long staggered histories before adopting.
+- **Next recommendation** is [changing shelter and remote activity](../docs/research/README.md#atmospheric-integration-under-changing-shelter). Replay the playable cabin operations with nearby and distant sources. Test how much unrelated work panels disable. Keep the join stall, global publication cost and R10q restart open.
+- Vulkan 34/34, CPU-only 34/34, engine-only 27/27 passed. Played and inspected both Vulkan Air Labs at 1920 × 1080. With the fire out, open shaft flow was +0.116 to +0.117 m³/s, settling to zero after capping. These games still run Series and Control. R10x is headless.
+
 ## 2026-12-25 · R10w sparse atmospheric evolution
 
 - Following e3a839a. [Implementation](../src/README.md#sparse-atmospheric-evolution) · [Tests](../tests/README.md#sparse-atmospheric-evolution) · [Protocol](../benchmarks/README.md#sparse-atmospheric-evolution) · [Results](../benchmarks/results/README.md#sparse-atmospheric-evolution). Revisited [SpatialLab inventory](../docs/research/SpatialLab.md#sparse-intervals-for-r10w) read-only. Independent C++.
