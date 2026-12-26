@@ -516,6 +516,106 @@ void distribution() {
     }
 }
 
+void partialCoverage() {
+    using C=CombustionAir::Coverage;
+    using E=CombustionAir::Execution;
+    auto make=[](C c,unsigned period,E mode=E::equivalent) {
+        return CombustionAir(6,4,world,R::fine,false,mode,period,8192,ThermalFlow::Solver::separable,c);
+    };
+    reject([&]{make(C::sparse,8,E::indexed);});
+    auto compare=[](const CombustionAir &a,const CombustionAir &b) {
+        check(a.air().inventory()==b.air().inventory() && a.deficit()==b.deficit());
+        check(a.air().records()==b.air().records() && a.oxygenRecords()==b.oxygenRecords());
+        check(a.air().inventory()==a.air().inventory(world));
+        for(double z=.25;z<6;z+=.5) for(double y=.25;y<4;y+=.5) for(double x=.25;x<6;x+=.5) {
+            Vec p{x,y,z};
+            check(a.air().at(p)==b.air().at(p) && a.oxygen(p)==b.oxygen(p));
+        }
+    };
+    // A removed hot plate leaves a thermal patch with no oxygen debit.
+    // Mix in one real burn to exercise different receiver sets as well.
+    for(bool mix:{false,true}) {
+        Box plate{{2,0,2-1./32},{2.5,.5,2+1./32}};
+        Scene scene;
+        gridBox(scene,plate,1,0);
+        auto panels=IndependentAir::panels(6,4,scene);
+        auto solid=std::make_shared<MaterialAssembly>(SolidGeometry::boxes,1,Rigid{},
+            std::vector<ThermalMaterial>{{plate,600,1600,.15,252}},12);
+        auto a=make(C::sparse,8),b=make(C::sparseEager,8);
+        for(auto *p:{&a,&b}) {
+            AirMaterials material(panels,{{solid,true}});
+            if(mix) p->light(source,5e-6,rate);
+            p->advance(0,panels,&material);
+        }
+        auto start=a.air().inventory();
+        bool held=false;
+        for(int i=0;i<14;++i) {
+            auto w=a.advance(0);
+            b.advance(0);
+            held|=w.air.deferredTiles && w.air.sparseRows;
+            if(!mix) check(!a.oxygenRecords() && !a.deficit() && !w.air.newOxygen);
+            if(!i) check(a.air().records()>a.oxygenRecords());
+            compare(a,b);
+            near(a.air().inventory().joules,start.joules);
+        }
+        check(held);
+    }
+    for(unsigned period:{8u,32u}) for(bool clean:{false,true}) {
+        auto a=make(C::sparse,period),b=make(C::sparseEager,period);
+        FuelProperties fuel;
+        if(clean) fuel.sootKg=0;
+        for(auto *p:{&a,&b}) p->light(source,5e-6,rate,FuelCharge(fuel));
+        double out=0,soot=0,oxygen=0;
+        for(unsigned tick=0;tick<=period+2;++tick) {
+            auto w=a.advance(0),u=b.advance(0);
+            auto &s=w.air;
+            check(s.exported==u.air.exported && w.exportedDeficit==u.exportedDeficit);
+            out+=s.exported.joules;
+            soot+=s.exported.smoke;
+            oxygen+=w.exportedDeficit;
+            auto v=a.air().inventory();
+            near(v.joules+out,5e-6*16.8e6*.6);
+            near(v.smoke+soot,clean?0:5e-6*2.1);
+            near(a.deficit()+oxygen,5e-6*1.244/density);
+            if(clean) check(v.smoke==0);
+            if(tick==1) {
+                check(s.sparseWindows==1 && s.sparseRows<s.cells && s.newGas && s.newOxygen);
+                check(a.air().records()==1+s.newGas && a.oxygenRecords()==1+s.newOxygen);
+            }
+            if(tick>=2 && tick<=period) {
+                check(s.guardSkips==s.cells || tick==2);
+                check(s.deferredTiles==s.sparseRows && s.deferredTiles && !u.air.deferredTiles);
+                check(!w.oxygenPublished && !s.gasPublished);
+            }
+            if(tick==period+1) check(s.settledTiles && s.renewals);
+            compare(a,b);
+            if(tick!=4) continue;
+            auto frozen=a;
+            for(int event=0;event<4;++event) {
+                auto x=a,y=b;
+                if(!event) for(auto *p:{&x,&y}) p->light({4.25,.25,3.25},.1,rate);
+                if(event==3) {
+                    FuelProperties bad;
+                    bad.joules=1e10;
+                    auto id=x.light(source,1,.1,FuelCharge(bad));
+                    reject([&]{x.advance(0);});
+                    x.enable(id,false);
+                    compare(x,frozen);
+                }
+                auto scene=event==2?room(0,true):nullptr;
+                double wind=event==1?-.75:0;
+                for(int j=0;j<5;++j) {
+                    auto l=x.advance(wind,scene),r=y.advance(wind,scene);
+                    if(!j && event<3) check(l.air.settledTiles && !l.air.holds);
+                    check(l.air.exported==r.air.exported && l.exportedDeficit==r.exportedDeficit);
+                    compare(x,y);
+                }
+                compare(frozen,b);
+            }
+        }
+    }
+}
+
 // Cross the hot-parent threshold while cooling. Only one candidate has
 // passive readers. A copy retained at age three must keep that logical time.
 void evolution(unsigned period) {
@@ -784,6 +884,7 @@ int main() {
     }
     cadence();
     distribution();
+    partialCoverage();
     evolution(8);
     evolution(32);
     deferredJoin(E::predicted);

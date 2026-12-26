@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Sparse atmospheric evolution
+
+R10w [partialCoverage](combustion_air.cpp) compares immediate and deferred application of identical sparse plans. Cover 8 and 32 steps, clean and smoky pulses, new receivers, ordered point and inventory reads, expiry, stored copies and interruption by another fire, wind, panels and a rejected burn followed by retry. A heated plate leaves gas without oxygen demand. A nearby burn tests unequal channel membership. Require exact publication agreement and independently audit fuel-derived quantities.
+
+[Replay](../benchmarks/README.md#sparse-atmospheric-evolution) also measures local differences from R10v and indexed movement. These two controls can transport newly received quantities sooner. Keep this approximation separate from tests for deferral or conservation errors.
+
 ## Connected pressure solves
 
 R10v [thermal flow tests](thermal_flow.cpp) construct known fine solutions for four box shapes and all 64 combinations of open and sealed sides. Compare differences across edges so the arbitrary constant in sealed boxes cancels. Include singleton dimensions, permutations, odd lengths and vector tails. Changing the operator after setup must reject the correction without changing the starting potential. Exercise wind reversal, panel insertion and removal, comparison with CG and rollback after failed deposition on a 12,288-cell support.

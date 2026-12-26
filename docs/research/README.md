@@ -2,6 +2,21 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Atmospheric optimization consolidation
+
+R10x proposal following [R10w](../../benchmarks/results/README.md#sparse-atmospheric-evolution). Record independent policy choices and actual eligibility before timing. Include per-tick indexed as a stable numerical comparison, R10v equivalent plus separable with dense interval eligibility as the current combined candidate, and isolated variants. Playable defaults remain separate. No assumption that speedups add.
+
+| Comparison | Why repeat it | Compatibility or evidence needed |
+| --- | --- | --- |
+| R10h compact slots and R10s rebinding | Joining and subsequent insertions still cost milliseconds without solving | Retain stable addresses through gas merges. Count changed destinations, invalidation and publication work |
+| R10p fractions with R10u repeated movement | Multiple translated boxes may share an immutable transfer description | Match movement, pitch, duration, receiver mapping and boundary semantics. Keep inventories, oxygen reduction order and fallback independent |
+| R10j independent movement resolution | Reduce pressure work on large supports | Current interval and sharing paths require fine movement. Check face flows and restart error before combining |
+| R10o split gas layout and R10r renewal schedule | Memory access and synchronized costs have changed | Toggle independently where possible. Compare staggered and synchronized restarts |
+| R10i analytical smoke | May reduce retained numerical populations | Separate numerical model. Compare visibility, mass, obstacle changes and return to coupled simulation |
+| R10w sparse coverage and shared evolution plans | Early gains can reverse as supports fill | Compare partial and dense workloads, independent base values, ages and invalidations |
+
+Start with one change at a time from the combined profile, removing sharing, acceleration or interval choices where compatible. Then measure targeted pairs, beginning with local addressing after insertion and equivalent movement transfers. Record unsupported combinations explicitly. Include complete tick time, tails, memory, work avoided, cold setup, late recovery and error against the same reference. Keep the 0.2 ms goal, R10q long-history restart accuracy and the 144-fire join visible.
+
 ## Sparse atmospheric evolution
 
 [R10v](../../benchmarks/results/README.md#connected-pressure-solves) leaves slow ticks even without fresh pressure solves. For R10w first attribute those ticks to plan creation, settlement, receiver setup, transport, publication or other work. Measure how much of each pressure box actually participates. Compare sparse deferred planning against predicted intervals on the same connected, separated, partially occupied and interrupted histories. Include every donor and reachable receiver over the interval. Keep absent state implicit and let oxygen and gas coverage differ. Preserve pressure paths through cold air. Check error on restart, conservation, retained memory, spikes and progress toward the 0.2 ms target. Include a dense control where sparse bookkeeping may lose.

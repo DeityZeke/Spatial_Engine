@@ -41,6 +41,7 @@ class SharedAir {
         size_t preparedDonors{},preparedBytes{},weights{},routeTiles{},retainedBoxes{},mergedGas{};
         size_t renewals{},holds{},planned{},planTiles{},planBytes{},refusals{},oldest{};
         size_t expired{},invalidated{},renewTiles{},largestRenewal{},basisAdds{},basisResets{};
+        size_t sparseWindows{},sparseRows{},sparseTiles{},newGas{},newOxygen{};
         size_t deferredTiles{},settledTiles{},guardSkips{},triggerVisits{};
         size_t projections{},sharedProjections{},sharedBuilds{},skippedSolves{},skippedRows{},uncached{};
         size_t directSolves{},fallbacks{},iterations{};
@@ -87,6 +88,17 @@ class SharedAir {
         struct Delta {Contents gas{};double oxygen{};};
         std::vector<double> degrees;
         std::vector<Delta> increments;
+        // Tile IDs survive slot changes and sort in movement order.
+        struct Row {
+            int tile;
+            bool seedGas,seedOxygen;
+            double degrees;
+            Delta change;
+        };
+        std::vector<Row> rows;
+        const Delta *find(int tile) const;
+        bool matches(std::span<const double>) const;
+        size_t size() const {return increments.size()+rows.size();}
         Delta exported{};
         // Set bits identify the committed ages when a tile activates its parent.
         struct Trigger {Vec point;unsigned ages;};
@@ -97,7 +109,12 @@ class SharedAir {
         Box box;ThermalFlow flow;bool thermal;unsigned age;
         std::shared_ptr<const Window> window{};
         unsigned elapsed{},duration{},pending{};
-        bool planned() const {return window && !window->increments.empty();}
+        bool planned() const {return window && window->size();}
+        Vec centre(int tile) const {
+            auto extent=(box.hi-box.lo)*2;
+            int nx=int(extent.x),ny=int(extent.y);
+            return box.lo+Vec{.25+.5*(tile%nx),.25+.5*(tile/nx%ny),.25+.5*(tile/nx/ny)};
+        }
         auto faces() const {return flow.movement();}
     };
     // Replay at most 32 additions in the same order as eager publication.
@@ -158,6 +175,8 @@ class SharedAir {
         bool localized{},selective{},indexed{},share{};
         unsigned period=1;
         bool integrated{},distributed{},incremental{},defer{},predict{},equivalent{};
+        bool sparsePlans{},sparseEager{};
+        virtual std::span<const Routing::Input> oxygenInputs(std::span<const Box>,size_t)=0;
         virtual void settleOxygen(Vec,double,unsigned)=0;
         virtual bool driven(Box) const=0;
         virtual double deficitAt(Vec) const=0;
@@ -167,6 +186,8 @@ class SharedAir {
                                                const std::function<double(Vec)> &readJ)=0;
     };
     static void distribute(std::span<Region>,unsigned);
+    bool sparsePlan(Window &,const Region &,std::span<const Routing::Input>,
+                    std::span<const Routing::Input>,const Exchange &,double) const;
     bool plan(Window &,const Region &,std::span<const Routing::Input>,const Exchange &,double) const;
     static const FlowParcelGrid::Faces &tile(const Region &,Vec);
     Work advanceWith(double,double,std::shared_ptr<const AirPanels>,std::span<const Deposit>,Exchange *);

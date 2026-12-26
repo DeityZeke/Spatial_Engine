@@ -1,5 +1,31 @@
 # Experimental results
 
+## Sparse atmospheric evolution
+
+2026-12-25 · R10w following e3a839a. [Trials](2026-12-25-r10w-coverage.csv) · [Replay](2026-12-25-r10w-replay.csv) · [144-fire phase trace](2026-12-25-r10w-burn.csv) · [Protocol](../README.md#sparse-atmospheric-evolution) · [Implementation](../../src/README.md#sparse-atmospheric-evolution) · [Tests](../../tests/README.md#sparse-atmospheric-evolution).
+
+**Decision.** Retain sparse coverage as an opt-in experiment. It helps short, localized disturbances. As receivers fill in, the work can catch up and the combined R10v path can win. No change to clients or defaults.
+
+### Cooling and restart
+
+Windows Release, LLVM MinGW, Ryzen 7 7800X3D. Three runs per method, 96 measured steps per run. Median of means in µs per step. Early covers the first 24 steps. Arrows compare R10v combined → packed deferred. Packed eager uses the same transfer approximation with immediate writes. Indexed recomputes movement on the original cadence. Diagnostic fourth runs excluded.
+
+| Fixture | Indexed | Combined | Packed eager | Packed deferred | Early | p95 | Gas records at tick 8 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| One clean pulse | 11.74 | 9.62 | 8.17 | 7.45 | 15.61 → 4.58 | 24.2 → 19.9 | 141 → 2 |
+| 20 at 8 m | 234.54 | 66.81 | 72.03 | 69.98 | 180.08 → 67.76 | 308 → 284.2 | 2,820 → 125 |
+| 20 at 2 m | 136.25 | 50.39 | 45.03 | 43.60 | 140.50 → 64.96 | 215.6 → 213.8 | 1,581 → 40 |
+| 20 at 8 m, five relit | 401.90 | 207.94 | 203.66 | 204.92 | 211.95 → 116.74 | 460.1 → 551.6 | 2,820 → 125 |
+| Dense cooldown | 54.19 | 8.16 | 8.09 | 8.21 | 8.08 → 8.20 | 59.2 → 60.1 | 800 → 800 |
+
+**Why early results differ.** A packed interval only sends from the starting donors. Ordinary advection can relay a tiny arrival on the following tick. This changes the spread of the weakest tails. At tick 8 the spread case retained 8,200 versus 25,760 bytes of window data. Both methods reached 2,880 gas records by tick 96 and peak requested bytes were similar (1.38 vs 1.40 MB). The joined case also reached the same 1,584 records. Dense used no sparse rows. The restart mean still exceeded 0.2 ms and p95 regressed. These are small pulses and a short restart trial. Sustained burning and long R10q restart accuracy remain separate questions.
+
+**Checks.** Immediate and deferred sparse publication agreed exactly on whole inventories and record counts each step and on sampled cell gas and oxygen. Against combined, peak sampled differences were below 8.70e−6 K, 1.10e−9 g/m³ soot, 9.85e−10 oxygen fraction and 2.39e−8 m³/s upward flow. Against indexed the largest temperature difference was 0.000595 K in the dense history where both R10v and R10w used identical dense plans. Maximum ledger errors across the measured histories were below 3.64e−10 J, 6.60e−17 g soot and 4.86e−17 m³ oxygen. This checks short histories against numerical controls.
+
+### Why the burning array still stalls
+
+Instrumented R10v combined at 144 fires, 6 m apart, 400 ticks. Every region containing a burning source remained ineligible for intervals. Zero planning time. On joining at tick 289 there were 178,284 gas donors and as many oxygen donors for 248,832 movement tiles. The 68.12 ms tick included 38.75 ms projection (6.99 binding, 10.33 preparation, 13.51 solve), 7.27 gas transport, 13.37 oxygen routing and transport and 4.85 publication. At tick 300 with no fresh solve, binding alone cost 7.98 ms, gas 8.22, oxygen 9.90 and publication 4.65 of 42.02 ms. Gas insertion involved merging 209,336 records. Times are single diagnostic observations with nested clocks. The next comparison should include rebinding after insertions and transfer reuse, with receiver ordering and full tick cost measured.
+
 ## Connected pressure solves
 
 2026-12-25 · R10v following 1c49f5e. [Interactive comparison](2026-12-25-r10v-connected.html) · [Summaries](2026-12-25-r10v-connected.csv) · [6 m joins and misses](2026-12-25-r10v-joins.csv) · [Instrumented ticks](2026-12-25-r10v-ticks.csv) · [Verification](2026-12-25-r10v-verification.csv) · [Protocol](../README.md#connected-pressure-solves) · [Implementation](../../src/README.md#connected-pressure-solves) · [Tests](../../tests/README.md#connected-pressure-solves).

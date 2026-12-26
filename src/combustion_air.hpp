@@ -15,6 +15,9 @@ class CombustionAir {
     enum class Execution { scan, local, selective, soa, indexed, shared, movement, interval,
                            distributedMovement, distributedInterval, incremental, distributedIncremental,
                            deferred, predicted, equivalent };
+    // Independent of pressure sharing. sparseEager applies the same
+    // partial interval increments every tick for comparison.
+    enum class Coverage { dense, sparseEager, sparse };
     struct Fire {
         FuelCharge charge;
         Burner burner;
@@ -36,7 +39,7 @@ class CombustionAir {
     CombustionAir(int width,int height,Box world,SharedAir::Resolution=SharedAir::Resolution::fine,
                   bool timings=false,Execution=Execution::indexed,unsigned period=8,
                   size_t regionTiles=ThermalFlow::defaultRegionTiles,
-                  ThermalFlow::Solver=ThermalFlow::Solver::conjugate);
+                  ThermalFlow::Solver=ThermalFlow::Solver::conjugate,Coverage=Coverage::dense);
     size_t light(Vec position,double fuelKg,double kgPerSecond,FuelCharge charge=FuelCharge{});
     // Place the existing burner between ticks. The last receipt still
     // describes its previous burn. Gas histories stay in world coordinates.
@@ -69,6 +72,7 @@ class CombustionAir {
     struct Step;
     SharedAir field;
     Execution execution;
+    Coverage coverage;
     unsigned cadence;
     bool quiet{};
     Deficits current,next;

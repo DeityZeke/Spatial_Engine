@@ -137,7 +137,7 @@ SharedAir::Pending SharedAir::pendingAt(Vec point) const {
     for(auto &r:regions) if(r.pending && r.box.contains(point)) {
         auto pos=(point-r.box.lo)*2,span=(r.box.hi-r.box.lo)*2;
         int tile=int(pos.x)+int(span.x)*(int(pos.y)+int(span.y)*int(pos.z));
-        return {&r.window->increments[tile],r.pending};
+        return {r.window->find(tile),r.pending};
     }
     return {};
 }
@@ -168,7 +168,7 @@ SharedAir::Contents SharedAir::inventory() const {
             auto [group,tile]=routes->donors[i];
             if(group>=0 && regions[group].pending) {
                 auto &r=regions[group];
-                v=evaluate(v,r.window->increments[tile].gas,r.pending);
+                v=evaluate(v,r.window->find(tile)->gas,r.pending);
             }
             add(total,v);
         }
@@ -1094,6 +1094,115 @@ void SharedAir::distribute(std::span<Region> staged,unsigned period) {
     }
 }
 
+const SharedAir::Window::Delta *SharedAir::Window::find(int tile) const {
+    if(rows.empty()) return &increments[tile];
+    auto i=std::lower_bound(rows.begin(),rows.end(),tile,[](auto &r,int k){return r.tile<k;});
+    return i!=rows.end() && i->tile==tile?&i->change:nullptr;
+}
+
+bool SharedAir::Window::matches(std::span<const double> next) const {
+    auto close=[](double a,double b){return std::abs(a-b)<=maxDriftK;};
+    if(rows.empty()) return std::equal(next.begin(),next.end(),degrees.begin(),close);
+    size_t i=0;
+    for(auto &r:rows) {
+        while(i<size_t(r.tile)) if(!close(next[i++],0)) return false;
+        if(!close(next[i++],r.degrees)) return false;
+    }
+    while(i<next.size()) if(!close(next[i++],0)) return false;
+    return true;
+}
+
+// A first-order interval only moves the starting donors. Receivers
+// become donors at renewal. Discover each channel independently.
+bool SharedAir::sparsePlan(Window &window,const Region &region,std::span<const Routing::Input> gas,
+                           std::span<const Routing::Input> oxygen,const Exchange &exchange,double seconds) const {
+    struct Node {int tile; Window::Delta base{},change{};};
+    ParentIndex positions;
+    std::vector<Node> nodes;
+    nodes.reserve(gas.size()+oxygen.size());
+    positions.reserve(nodes.capacity());
+    auto ensure=[&](int tile) {
+        auto i=positions.insert(unsigned(tile));
+        if(i==nodes.size()) nodes.push_back({tile});
+        return i;
+    };
+    // Bind before indexing. Appending a receiver can relocate the vector.
+    for(auto [slot,tile]:gas) {
+        auto i=ensure(tile);
+        nodes[i].base.gas=entry(slot).second;
+    }
+    for(auto input:oxygen) {
+        auto i=ensure(input.tile);
+        nodes[i].base.oxygen=exchange.deficitAt(region.centre(input.tile));
+    }
+    auto faces=region.faces();
+    auto span=(region.box.hi-region.box.lo)*2;
+    int stride[]={1,int(span.x),int(span.x)*int(span.y)};
+    Window::Delta out{};
+    size_t donors=nodes.size();
+    // Gas donors precede any oxygen-only donors. Receivers cannot relay.
+    for(size_t i=0;i<donors;++i) {
+        auto tile=nodes[i].tile;
+        auto [v,missing]=nodes[i].base;
+        if(v.joules<0 || v.smoke<0) return false;
+        auto &face=faces[tile];
+        double spent=0;
+        for(int f=0;f<6;++f) {
+            int d=f/2,sign=f%2?1:-1;
+            double speed=f%2?face.high[d]:-face.low[d];
+            if(speed<=0) continue;
+            double share=speed*seconds/.5;
+            spent+=share;
+            if(spent*exchange.period>.25) return false;
+            auto dest=region.centre(tile)+axis[d]*(sign*.5);
+            bool inside=region.box.contains(dest);
+            if(!inside && world.contains(dest)) return false;
+            auto destIndex=inside?ensure(tile+sign*stride[d]):0;
+            auto &to=inside?nodes[destIndex].change:out;
+            auto &node=nodes[i];
+            Contents moved{v.smoke*share,v.joules*share};
+            add(node.change.gas,{-moved.smoke,-moved.joules});
+            add(to.gas,moved);
+            node.change.oxygen-=missing*share;
+            to.oxygen+=missing*share;
+        }
+    }
+    constexpr double capacity=.125*AirField::capacity;
+    std::vector<Window::Row> rows;
+    std::vector<Window::Trigger> triggers;
+    rows.reserve(nodes.size());
+    std::sort(nodes.begin(),nodes.end(),[](auto &a,auto &b){return a.tile<b.tile;});
+    for(auto &node:nodes) {
+        int tile=node.tile;
+        auto [v,missing]=node.base;
+        auto delta=node.change;
+        auto last=evaluate(v,delta.gas,exchange.period);
+        double deficit=evaluate(missing,delta.oxygen,exchange.period);
+        double start=window.degrees[tile],end=last.joules/capacity;
+        if(!(last.smoke>=0 && end>=0 && end<=1 && std::abs(end-start)<=maxDriftK &&
+             deficit>=0 && deficit<AirField::oxygen*.125)) return false;
+        if((v!=Contents{} && last==Contents{}) || (missing && !deficit)) return false;
+        if(last==Contents{} && !deficit) continue;
+        rows.push_back({tile,v==Contents{} && last!=Contents{},!missing && deficit>0,start,delta});
+        double threshold=policy.threshold*capacity;
+        if(std::max(v.joules,last.joules)<=threshold) continue;
+        unsigned ages=0;
+        for(unsigned j=0;j<exchange.period;++j) {
+            v.joules+=delta.gas.joules;
+            if(v.joules>threshold) ages|=1u<<j;
+        }
+        auto p=region.centre(tile);
+        if(ages) triggers.push_back({{std::floor(p.x),std::floor(p.y),std::floor(p.z)},ages});
+    }
+    if(rows.empty()) return false;
+    window.rows=std::move(rows);
+    window.triggers=std::move(triggers);
+    window.exported=out;
+    window.certified=true;
+    std::vector<double>{}.swap(window.degrees);
+    return true;
+}
+
 // First-order transport over a bounded interval. Evaluate all faces at
 // the starting state and publish equal slices. Require a dense, isolated
 // support so no address or outside dependency is deferred by this plan.
@@ -1219,7 +1328,18 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
                     v=evaluate(v,delta.gas,r.pending);
                     if(exchange) exchange->settleOxygen(low(key),delta.oxygen,r.pending);
                 };
-                if(match!=boxes.end() && routes) {
+                if(!r.window->rows.empty()) {
+                    for(auto &row:r.window->rows) {
+                        Vec p=r.centre(row.tile);
+                        if(row.change.gas!=Contents{}) {
+                            int slot=c->find(address(p));
+                            require(slot>=0);
+                            auto &v=values[slot].second;
+                            v=evaluate(v,row.change.gas,r.pending);
+                        }
+                        if(row.change.oxygen) exchange->settleOxygen(p,row.change.oxygen,r.pending);
+                    }
+                } else if(match!=boxes.end() && routes) {
                     for(auto [slot,tile]:routes->inputs[match-boxes.begin()]) apply(slot,tile);
                 } else {
                     // The old support may have joined, split or disappeared.
@@ -1231,7 +1351,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
                                 apply(c->find({x,y,z}),tile++);
                 }
                 r.pending=0;
-                work.settledTiles+=r.window->increments.size();
+                work.settledTiles+=r.window->size();
             }
             if(settle.on) work.settleUs=std::chrono::duration<double,std::micro>(
                 Timer::Clock::now()-settle.start).count();
@@ -1267,7 +1387,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             work.gathered+=inputs.size();
             for(auto [slot,tile]:inputs) {
                 double joules=columns?columns->joules[slot]:values[slot].second.joules;
-                if(carry) joules=evaluate(joules,previous->window->increments[tile].gas.joules,previous->pending);
+                if(carry) joules=evaluate(joules,previous->window->find(tile)->gas.joules,previous->pending);
                 thermal|=joules!=0;
                 degrees[tile]=joules/(AirField::capacity*.125);
             }
@@ -1292,8 +1412,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             !panels && !geometry && !exchange->driven(b) &&
             (certified || std::all_of(degrees.begin(),degrees.end(),[](double t){return std::abs(t)<=1;}));
         bool valid=eligible && previous!=regions.end() && previous->window &&
-            (certified || std::equal(degrees.begin(),degrees.end(),previous->window->degrees.begin(),
-                       [](double a,double b){return std::abs(a-b)<=maxDriftK;}));
+            (certified || previous->window->matches(degrees));
         bool hold=valid && previous->elapsed<previous->duration;
         require(!carry || hold);
         if(valid && !hold) ++work.expired;
@@ -1336,7 +1455,14 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
                 window->degrees=std::move(degrees);
                 if(exchange->integrated) {
                     Timer prepare(policy.timings);
-                    if(!plan(*window,r,routes->inputs[staged.size()-1],*exchange,seconds)) ++work.refusals;
+                    size_t i=staged.size()-1;
+                    auto &inputs=routes->inputs[i];
+                    // A sparse row has extra address and guard metadata.
+                    // Keep the existing dense path at high coverage.
+                    bool packed=exchange->sparsePlans && inputs.size()*4<=size_t(n);
+                    bool ok=packed?sparsePlan(*window,r,inputs,exchange->oxygenInputs(boxes,i),*exchange,seconds)
+                                  :plan(*window,r,inputs,*exchange,seconds);
+                    if(!ok) ++work.refusals;
                     if(prepare.on) work.planUs+=std::chrono::duration<double,std::micro>(
                         Timer::Clock::now()-prepare.start).count();
                 }
@@ -1352,14 +1478,23 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             work.oldest=std::max<size_t>(work.oldest,r.elapsed);
             work.planBytes+=sizeof(Window)+r.window->degrees.capacity()*sizeof(double)
                             +r.window->increments.capacity()*sizeof(Window::Delta)
+                            +r.window->rows.capacity()*sizeof(Window::Row)
                             +r.window->triggers.capacity()*sizeof(Window::Trigger);
-            if(exchange->defer && r.window->certified) {
+            bool packed=!r.window->rows.empty();
+            if(packed) {
+                ++work.sparseWindows;
+                work.sparseRows+=r.window->size();
+                work.sparseTiles+=n;
+            }
+            // Publish first arrivals through the normal transaction before
+            // suspending either channel. Age one is already in those bases.
+            if(exchange->defer && r.window->certified && (!packed || (hold && !exchange->sparseEager))) {
                 r.pending=carry?previous->pending+1:1;
-                work.deferredTiles+=n;
+                work.deferredTiles+=r.window->size();
             }
             if(r.planned()) {
                 ++work.planned;
-                work.planTiles+=n;
+                work.planTiles+=r.window->size();
                 add(work.exported,r.window->exported.gas);
             }
         }
@@ -1480,8 +1615,8 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         } else active=std::find_if(staged.begin(),staged.end(),[&](auto &r){return r.box.contains(lo);});
         ++work.gasDonors;
         if(exchange && exchange->integrated && active!=staged.end() && active->planned()) {
-            add(v,active->window->increments[routes->donors[index].tile].gas);
-            require(v.joules>0 && v.smoke>0);
+            add(v,active->window->find(routes->donors[index].tile)->gas);
+            require(v.joules>=0 && v.smoke>=0 && v!=Contents{});
             direct(owner.slot,v);
             ++row;
             continue;
@@ -1611,6 +1746,13 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         else put(key,retained);
     }
     require(row==work.preparedDonors);
+    if(exchange && exchange->sparsePlans) for(auto &r:staged) if(r.elapsed==1 && r.window) {
+        for(auto &seed:r.window->rows) {
+            if(seed.seedGas) put(address(r.centre(seed.tile)),seed.change.gas);
+            work.newGas+=seed.seedGas;
+            work.newOxygen+=seed.seedOxygen;
+        }
+    }
     if(stream) {
         work.weights=stream->fractions.size();
         work.preparedBytes+=stream->bytes();

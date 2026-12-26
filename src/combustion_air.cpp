@@ -59,8 +59,11 @@ void CombustionAir::Deficits::add(unsigned k,double v) {
     require(v>0 && cells[i].missing<=ambient);
 }
 CombustionAir::CombustionAir(int width,int height,Box world,SharedAir::Resolution movement,bool timings,
-                             Execution mode,unsigned period,size_t regionTiles,ThermalFlow::Solver solver):
-    field(width,height,world,{},policy(movement,timings,regionTiles,solver)),execution(mode),cadence(period) {
+                             Execution mode,unsigned period,size_t regionTiles,ThermalFlow::Solver solver,Coverage plans):
+    field(width,height,world,{},policy(movement,timings,regionTiles,solver)),execution(mode),coverage(plans),cadence(period) {
+    require(plans==Coverage::dense || ((plans==Coverage::sparse || plans==Coverage::sparseEager) &&
+            (mode==Execution::equivalent || mode==Execution::predicted) &&
+            movement==SharedAir::Resolution::fine));
     require(period>=1 && period<=32);
     if(mode==Execution::soa) field.columns.emplace();
 }
@@ -119,7 +122,7 @@ double CombustionAir::deficit() const {
             double v=current.cells[i].missing;
             if(region>=0 && field.regions[region].pending) {
                 auto &r=field.regions[region];
-                v=SharedAir::evaluate(v,r.window->increments[tile].oxygen,r.pending);
+                v=SharedAir::evaluate(v,r.window->find(tile)->oxygen,r.pending);
             }
             sum+=v;
         }
@@ -141,6 +144,8 @@ struct CombustionAir::Step final: SharedAir::Exchange {
         return owner.field.policy.timings?std::chrono::duration<double,std::micro>(Clock::now()-t).count():0;
     }
     Step(CombustionAir &a,double speed):owner(a),wind(speed) {
+        sparsePlans=a.coverage!=Coverage::dense;
+        sparseEager=a.coverage==Coverage::sparseEager;
         localized=a.execution!=Execution::scan;
         share=a.execution==Execution::shared;
         equivalent=a.execution==Execution::equivalent;
@@ -165,7 +170,9 @@ struct CombustionAir::Step final: SharedAir::Exchange {
 
     void settleOxygen(Vec p,double increment,unsigned age) override {
         auto &c=owner.current;
-        auto &value=c.cells[c.index.find(key(p))].missing;
+        auto slot=c.index.find(key(p));
+        require(slot<c.cells.size());
+        auto &value=c.cells[slot].missing;
         value=SharedAir::evaluate(value,increment,age);
     }
 
@@ -259,7 +266,10 @@ struct CombustionAir::Step final: SharedAir::Exchange {
             return owner.current.cells[slot].missing;
         return owner.routes.amounts[slot];
     }
-    void route(std::span<const SharedAir::Region> regions,std::span<const Box> boxes) {
+    bool bound{};
+    void bind(std::span<const Box> boxes) {
+        if(bound) return;
+        bound=true;
         auto &r=owner.routes;
         auto &cells=owner.current.cells;
         auto find=[&](unsigned k) {
@@ -273,9 +283,22 @@ struct CombustionAir::Step final: SharedAir::Exchange {
         work.routeTiles=r.movement.probes;
         work.retainedBoxes=r.movement.retained;
         if(work.oxygenBindings) r.runsValid=false;
-        if(defer && r.movement.filter(regions)) r.runsValid=false;
         work.bindingUs=us(start);
-        start=now();
+    }
+    std::span<const SharedAir::Routing::Input> oxygenInputs(std::span<const Box> boxes,size_t i) override {
+        bind(boxes);
+        return owner.routes.movement.inputs[i];
+    }
+    void route(std::span<const SharedAir::Region> regions,std::span<const Box> boxes) {
+        bind(boxes);
+        auto &r=owner.routes;
+        auto &cells=owner.current.cells;
+        auto find=[&](unsigned k) {
+            auto i=owner.current.index.find(k);
+            return i==cells.size()?-1:int(i);
+        };
+        if(defer && r.movement.filter(regions)) r.runsValid=false;
+        auto start=now();
         if(r.adjacent.size()!=cells.size()) {
             auto first=incremental?r.adjacent.size():0;
             work.adjacentRows=cells.size()-first;
@@ -328,7 +351,7 @@ struct CombustionAir::Step final: SharedAir::Exchange {
             }
             ++work.oxygenDonors;
             if(integrated && region>=0 && regions[region].planned()) {
-                receive(i,cell.missing+regions[region].window->increments[tile].oxygen);
+                receive(i,cell.missing+regions[region].window->find(tile)->oxygen);
                 return;
             }
             double spent=0;
@@ -449,8 +472,11 @@ struct CombustionAir::Step final: SharedAir::Exchange {
         if(localized) route(regions,boxes);
         else scan(regions);
         // Charge each crossing once even when route retried a sparse write.
-        if(integrated) for(auto &r:regions) if(r.planned())
+        if(integrated) for(auto &r:regions) if(r.planned()) {
             work.exportedDeficit+=r.window->exported.oxygen;
+            if(r.elapsed==1) for(auto &row:r.window->rows) if(row.seedOxygen)
+                add(key(r.centre(row.tile)),row.change.oxygen);
+        }
         if(profile) work.oxygenUs=std::chrono::duration<double,std::micro>(Clock::now()-start).count();
         owner.pending=owner.fires;
         owner.deposits.clear();

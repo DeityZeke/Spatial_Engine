@@ -59,6 +59,8 @@ struct Tick {
     double imbalance;
     size_t iterations,direct,fallbacks;
     double residual,prepare,solve;
+    double projection,gas,oxygen,publication,bind,gather,receiver,fit,plan;
+    size_t gasRows,oxygenRows,merged;
 };
 struct Layout {
     int cols,rows,spacing;
@@ -202,7 +204,11 @@ bool trial(Layout layout,E mode,int repeat,bool cool,int burnTicks=400,bool stag
             auto &s=last.air;
             if(records.capacity()) records.push_back({s.regions,s.cells,s.operators,s.solves,s.rows,
                                                        s.deferredTiles,s.settledTiles,s.imbalance,s.iterations,s.directSolves,
-                                                       s.fallbacks,s.maxResidual,s.pressure.prepareUs,s.pressure.solveUs});
+                                                       s.fallbacks,s.maxResidual,s.pressure.prepareUs,s.pressure.solveUs,
+                                                       s.us[SharedAir::Work::projection],s.gasUs,last.oxygenUs,
+                                                       s.us[SharedAir::Work::publication],s.bindingUs,s.gatherUs,
+                                                       s.receiverUs,s.pressure.fitUs,s.planUs,
+                                                       s.gasDonors,last.oxygenDonors,s.mergedGas});
             if(compare) pressure.add(s);
             maximum=std::max(maximum,s.cells);
             tiles+=s.cells;
@@ -230,7 +236,9 @@ bool trial(Layout layout,E mode,int repeat,bool cool,int burnTicks=400,bool stag
                  <<times[i]<<','<<r.regions<<','<<r.tiles<<','<<r.builds<<','<<r.solves<<','<<r.rows
                  <<','<<r.deferred<<','<<r.settled<<','<<r.imbalance;
             if(connected) trace<<','<<r.iterations<<','<<r.direct<<','<<r.fallbacks<<','<<r.residual
-                               <<','<<r.prepare<<','<<r.solve;
+                               <<','<<r.prepare<<','<<r.solve<<','<<r.projection<<','<<r.gas<<','<<r.oxygen<<','<<r.publication
+                               <<','<<r.bind<<','<<r.gather<<','<<r.receiver<<','<<r.fit<<','<<r.plan
+                               <<','<<r.gasRows<<','<<r.oxygenRows<<','<<r.merged;
             trace<<'\n';
         }
         std::sort(times.begin(),times.end());
@@ -307,7 +315,7 @@ int main(int argc,char **argv) try {
         trace.exceptions(std::ios::failbit|std::ios::badbit);
         trace.open(argv[5]);
         trace<<"method,repeat,count,spacing_m,phase,tick,ms,regions,tiles,builds,solves,rows,deferred,settled,imbalance";
-        if(connected) trace<<",iterations,direct,fallbacks,max_residual,prepare_us,solve_us";
+        if(connected) trace<<",iterations,direct,fallbacks,max_residual,prepare_us,solve_us,projection_us,gas_us,oxygen_us,publication_us,binding_us,gather_us,receiver_us,fit_us,plan_us,gas_donors,O2_donors,merged_gas";
         trace<<'\n';
     }
     std::cout<<std::setprecision(15)<<header;

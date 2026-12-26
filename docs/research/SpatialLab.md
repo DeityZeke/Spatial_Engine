@@ -43,6 +43,10 @@ This is a map by experiment family. For individual runs and negative results use
 - Sandbox.6D and `examples/Spatial.Fire.Sample/Program.cs` separate power and smoke emission. The public-client trial reported 3,998 smoke records and 71 heat records with independent 40 kJ and 3 U inputs. Inspect `examples/Spatial.Draft.Sample/RiseProbe.cs` for the diagnostic. Its smoke units and source rules do not establish a fuel or oxygen calibration for our engine.
 - ED.1B.3C.1–2 and `experiments/Environmental.Dynamics/Inventory.cs` cover inventory depletion, restored state and interval consistency. When consumption approaches the available quantity, compare one complete interval, smaller steps and restart. Check that fuel, oxygen, heat and emitted mass all use the same accepted burn amount.
 
+## Sparse intervals for R10w
+
+Revisited `experiments/Spatial.Activity/Inventory.cs` read-only. Its occupied and changed masks suggest separating the arrival of a new address from a value update. [R10w](../../src/README.md#sparse-atmospheric-evolution) uses the local C++ packed ordinal index while building intervals, admits receivers through the existing transaction and retains sorted changes. No sibling code, storage format or dependency imported.
+
 ## Connected pressure for R10v
 
 The sibling's `docs/EF.2D.md` reports that hierarchical correction helped at 0.125 m while successive over-relaxation remained competitive or faster on coarser grids. That motivated separating operator setup from repeated solves and including a small-region control. [R10v](../../benchmarks/results/README.md#connected-pressure-solves) independently exploits separability of uniform rectangular grids and keeps all fine modes. Read-only comparison. No code, dependencies or performance figures imported.

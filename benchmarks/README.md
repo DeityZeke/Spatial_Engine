@@ -2,6 +2,22 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Sparse atmospheric evolution
+
+R10w [source](sparse_evolution.cpp) · [Results](results/README.md#sparse-atmospheric-evolution). Use a Release build and run serially. Capture standard output separately.
+
+```powershell
+cmake --build build --target sparse_evolution_bench fire_scale_bench
+build/sparse_evolution_bench.exe
+build/sparse_evolution_bench.exe verify
+build/fire_scale_bench.exe connected-profile separable expanded 1 build/burn.csv
+```
+
+- Measure 96 steps at 20 Hz after one 5 mg fuel pulse per site. Clean has one soot-free source. Spread and joined use 5 × 4 arrays at 8 and 2 m spacing. Restart adds 200 mg at every fourth spread site before measured tick 13. Dense uses one source in 6 × 4 × 6 m, 400 burning and 3,600 cooling steps before sampling. Nominal burn rate is 4.5 kg/h. No wind or barriers.
+- Rotate four methods over three serial runs and a fourth with diagnostic clocks. Indexed is the per-tick reference. Combined is R10v equivalent with separable enabled. Packed-eager and packed add immediate or deferred sparse plans to combined. All have the expanded ceiling, no fixture here is large enough to require the direct solve. Interval limit is eight steps.
+- Time advance alone, with early mean over ticks 1–24. Peak requested allocation includes retained state and scratch during sampling. Plan bytes estimate retained windows. Counts sum across ticks unless marked as snapshots or maxima. Gas and oxygen writes exclude settlement. Settlement counts rows, including any with only one participating channel. Plan and settlement clocks are totals in µs. Audit gas and oxygen against burn receipts and exports outside timing.
+- Replay checks exact packed versus packed-eager inventories and record counts every step. Compare local gas, oxygen and upward face flow against indexed and combined on ticks 1, 13 and multiples of eight across the array and gaps. The separate [connected profile](#connected-pressure-solves) adds phase and donor counts to the full 144-fire burn trace. Binding, gathering, pressure work, receiver preparation and planning are inside projection.
+
 ## Connected pressure solves
 
 R10v [fire scale](fire_scale.cpp) holds R10u equivalent sharing, predicted evolution, fine pressure and the expanded 262,144-tile budget fixed. Only the solver changes. Run in Release, serially. Repeat the first pair for 2 and 3 with fresh trace paths. Standard output contains summaries or verification samples. The optional final path receives per-tick traces. Run the instrumented pair separately.
