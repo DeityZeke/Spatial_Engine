@@ -1,5 +1,68 @@
 # Experimental results
 
+## Prepared atmospheric transfers
+
+2026-12-25 · R10p following fea883f. [Interactive comparison](2026-12-25-r10p-history.html) · [Minute records](2026-12-25-r10p-history.csv) · [Simultaneous fires](2026-12-25-r10p-transport.csv) · [Chamber](2026-12-25-r10p-chamber.csv) · [Quiet histories](2026-12-25-r10p-quiet.csv) · [Protocol](../README.md#prepared-atmospheric-transfers) · [Implementation](../../src/README.md#prepared-atmospheric-transfers) · [Tests](../../tests/README.md#prepared-atmospheric-transfers).
+
+**Decision.** Use direct receiver indices for the headless fixed-volume solver. Keep R10o's selective traversal as the comparison. A second candidate records outgoing gas fractions and replays them in oxygen's own order. Its extra writes and reads offset the saved calculations. Nothing about the velocity, quantity or donor order is frozen between ticks.
+
+### Simultaneous fires
+
+Complete tick times in µs, Windows Release, LLVM MinGW, Ryzen 7 7800X3D. The three worlds advance serially on the same host. Growth is the median of three first-minute means in fixed order. Steady is the median of eighteen 200-tick block means with all six orders balanced. Each column includes its own preparation and publication.
+
+| Fires | Phase | Lookup | Direct indices | Indices + fractions |
+| ---: | --- | ---: | ---: | ---: |
+| 2 | Growth | 311.3 | 256.0 | 275.7 |
+| 2 | Steady | 220.6 | 196.0 | 220.5 |
+| 20 | Growth | 3059.9 | 2753.5 | 2954.6 |
+| 20 | Steady | 2436.3 | 2132.0 | 2382.9 |
+
+Indexed execution reduced steady block medians by 11.1% with two fires and 12.5% with twenty versus lookup in the same build. With twenty fires the median gas phase went from 1,133 to 849 µs. The indexed buffer peaked at 0.83 MB compared with 2.15 MB for the shared candidate. Both used the same 65,460 outgoing gas faces per steady step.
+
+The three two-fire indexed run means were 206.7, 192.8 and 194.8 µs. The 196.0 µs block median clears 200 µs, but sustained performance is still unproven. R10o's archived steady lookup medians were 200.4 and 2,187.3 µs, faster than lookup in this campaign. The measured advantage between builds is smaller than the advantage between paths inside this build.
+
+### Moving fires
+
+Two fires 384 m apart, twenty locations, open air and fine pressure. All three methods ran in the same campaign with other processes sharing the workstation. These long-run timings are indicative. The comparison uses the R10o algorithm in the current build. The [earlier archive](#selective-atmospheric-publication) was timed separately.
+
+| Minute 60 | Mean ms | p99 ms | Gas ms | Oxygen ms | Projection ms | Live MB | Prepared MB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Lookup | 3.818 | 6.074 | 1.832 | 0.915 | 0.872 | 22.88 | 0 |
+| Direct indices | 3.547 | 5.356 | 1.555 | 0.929 | 0.861 | 24.20 | 1.33 |
+| Indices + fractions | 3.804 | 5.679 | 1.869 | 0.876 | 0.858 | 25.49 | 2.61 |
+
+- Each step averaged 26,170 projected gas donors out of 50,880 records, with 70,718 outgoing faces. The shared candidate replayed all of those fractions on average. Saving 53 µs in oxygen compared with direct indices cost 314 µs more on the gas side.
+- The direct table retained capacity for 55,296 rows at 24 bytes each. Four gas binds over 1,200 ticks cost 3.9 µs per tick amortized, included in projection. In minutes 55–60 the mean binding cost rose to 25.9 µs per step including relocations. Total step means across those six minutes were 4.261 ms for lookup, 4.016 ms indexed and 4.397 ms with sharing.
+- Pressure saw 45,562 hits and 38 solves in minute 60. Projection and preparation still accounted for 24% of time on the indexed path. Subtracting that entire phase would leave about 2.69 ms per step at unchanged costs elsewhere. Gas and oxygen transport alone took 70%. This limits what reducing pressure refresh alone could achieve.
+
+### Changes to airflow and occupancy
+
+The timber fixture compares scan, lookup, direct indices and shared fractions. Counts below are independent end-of-phase probes. Positive outgoing faces include exits. Targets are distinct in-world receiving addresses. The simulation covers the air on both sides of the walls, so exterior movement can continue while the shaft is closed.
+
+| Phase | Gas entries | Oxygen entries | Outgoing faces | Targets | Exits | Shaft m³/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| sealed | 640 | 20 | 1,766 | 640 | 114 | 0.0000 |
+| vent | 944 | 944 | 2,509 | 938 | 13 | 0.1635 |
+| wind | 960 | 960 | 2,746 | 959 | 204 | 0.2450 |
+| reverse | 960 | 960 | 2,099 | 880 | 141 | 0.0660 |
+| close | 960 | 960 | 2,087 | 879 | 131 | 0.0000 |
+| off | 960 | 960 | 1,739 | 639 | 88 | 0.0000 |
+| release | 960 | 960 | 2,555 | 955 | 13 | 0.0888 |
+
+Closing the shaft in reversed wind required one pressure operator build and zero gas route binds in the indexed run. A valid receiver address gives no permission to move through a closed panel. The sensor reported zero flow immediately. Reopening after shutdown restored upward flow with no burning.
+
+**Quiet history.** One fire surrounded by increasing remote inventory. Median of three 1,200-tick means, µs. All three paths staged and published 1,200 gas and 1,200 oxygen slots per active tick. The idle phase bypassed all 1,200 advances in every cached path.
+
+| Remote deposits | Lookup | Direct indices | Indices + fractions |
+| ---: | ---: | ---: | ---: |
+| 0 | 107.9 | 93.0 | 105.1 |
+| 64 | 108.5 | 94.8 | 104.8 |
+| 512 | 107.2 | 94.9 | 104.8 |
+| 2,048 | 107.7 | 101.6 | 107.1 |
+| 4,096 | 112.0 | 96.8 | 108.6 |
+
+**Verification and limits.** All 804 indexed minute records across the 13 histories and both additional 68-minute comparisons matched R10o in all 66 comparable fields at printed precision. The comparison excludes clocks, allocations, deadline misses and experiment labels. All 964,800 indexed advances finished within the 50 ms interval, with just 0.44 ms to spare at the worst step. The largest indexed energy discrepancy was below 0.000123 J. At minute 60 the indexed mixed open route evaluated 127,266 outgoing transfers per step, versus 70,718 with fine pressure. The pressure partition can change how much transport remains active. The chamber and simultaneous-fire measurements include ledger checks. Pressure resolution, cooling and missing mixing retain the [prior limitations](#coupled-atmospheric-histories). The sustainable 0.2 ms goal remains open. The [next experiment](../../docs/research/README.md#independent-cadence-for-residual-movement) should first measure how often residual movement could be reused safely and how much transport cost would remain. No cadence changes in this run.
+
 ## Selective atmospheric publication
 
 2026-12-25 · R10o following ba3ec4d. [Explore the twenty-stop routes](2026-12-25-r10o-history.html) · [Minute records](2026-12-25-r10o-history.csv) · [Quiet sweep](2026-12-25-r10o-quiet.csv) · [Layout experiment](2026-12-25-r10o-layout.csv) · [Protocol](../README.md#selective-atmospheric-publication) · [Code](../../src/README.md#selective-atmospheric-publication) · [Tests](../../tests/README.md#selective-atmospheric-publication).

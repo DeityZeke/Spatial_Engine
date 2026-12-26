@@ -1,5 +1,14 @@
 # Acceptance tests
 
+## Prepared atmospheric transfers
+
+Run CTest `combustion_air` and `lining`. Compare direct receiver rows and optional fraction replay to scan. See [transport](combustion_air.cpp), [coupled walls](lining.cpp) and the [benchmark protocol](../benchmarks/README.md#prepared-atmospheric-transfers).
+
+- Require exact exports, totals and transfer counts every tick and periodic equality of all point readings. Cover fine and mixed pressure, growing and joining supports, wind, reversal and calm. Check prepared donor counts against covered gas slots and fraction reuse against accepted oxygen donors and prepared weights.
+- Apply the existing interleaved quiet-address, late failure, copied-reader and retry test to both candidates. Verify that reactivation adds to the old deposit. Exercise warm lining beside a quiet gas history with distinct gas and oxygen support.
+- While burning, open a capped chamber, apply wind, reverse and reseal. Shut down and reopen. Compare shaft flux, wall energy and transfer receipts against scan each tick. Require no flow at a closed shaft. Verify that a live address cache and shared replay were exercised.
+- Independently count positive outgoing faces for the last step of each benchmark chamber phase. Include world exports and check against solver transfers. Report distinct interior receiving addresses separately.
+
 ## Selective atmospheric publication
 
 Run CTest `combustion_air` and `lining`. [Differential checks](combustion_air.cpp) · [Contact](lining.cpp) · [Workloads](../benchmarks/README.md#selective-atmospheric-publication).

@@ -184,12 +184,12 @@ void observation() {
     }
     check(copies>0);
 }
-void wake() {
+void wake(CombustionAir::Execution method) {
     auto p=geometry(panel);
     auto hot=std::make_shared<MaterialAssembly>(SolidGeometry::boxes,1,Rigid{},
         std::vector<ThermalMaterial>{{panel,600,1600,.15,72}},12);
     AirMaterials contact(p,{{hot,true}}),reference=contact;
-    CombustionAir local(6,4,world),scan(6,4,world,R::fine,false,CombustionAir::Execution::scan);
+    CombustionAir local(6,4,world,R::fine,false,method),scan(6,4,world,R::fine,false,CombustionAir::Execution::scan);
     Vec pos{1.25,.25,2.25};
     for(auto *a:{&local,&scan}) {
         a->light(pos,1e-7,rate);
@@ -214,6 +214,34 @@ void wake() {
     check(local.oxygenRecords()>1);
     check(held.advance(0).idle && held.air().at(pos).joules<local.air().at(pos).joules);
     check(!held.advance(0,p).idle && held.air().operatorAt(pos));
+}
+// Keep the region populated while the aperture, flow direction and
+// material binding change. A valid address never implies a valid rate.
+void boundaries(CombustionAir::Execution method) {
+    using E=CombustionAir::Execution;
+    Chamber box(timber),reference=box;
+    CombustionAir a(6,4,world,R::fine,false,method),scan(6,4,world,R::fine,false,E::scan);
+    for(auto *s:{&a,&scan}) s->light(source,1,rate);
+    bool cached=false,shared=false;
+    for(int i=0;i<480;++i) {
+        if(i==80 || i==320 || i==400) {
+            box.bind(i==320);
+            reference.bind(i==320);
+        }
+        if(i==360) for(auto *s:{&a,&scan}) s->enable(0,false);
+        double wind=i<160?0:i<240?.75:i<380?-.75:0;
+        auto x=a.advance(wind,box.panels,&box.lining);
+        auto y=scan.advance(wind,reference.panels,&reference.lining);
+        check(x.air.transfers==y.air.transfers && x.air.exported==y.air.exported);
+        check(x.exportedDeficit==y.exportedDeficit && a.deficit()==scan.deficit());
+        check(a.air().inventory()==scan.air().inventory() && box.lining.stored()==reference.lining.stored());
+        check(box.lining.last().net()==reference.lining.last().net());
+        check(a.air().flux(flue,1)==scan.air().flux(flue,1));
+        if(i<80 || (i>=320 && i<400)) check(a.air().flux(flue,1)==0);
+        cached|=i>=160 && x.air.preparedDonors && !x.air.routeBuilds;
+        shared|=x.sharedFaces>0;
+    }
+    check(cached && shared==(method==E::shared));
 }
 void residual(R mode) {
     Chamber box(timber);
@@ -252,6 +280,8 @@ int main() {
     relocation();
     rollback();
     observation();
-    wake();
+    using E=CombustionAir::Execution;
+    for(auto method:{E::selective,E::indexed,E::shared}) wake(method);
+    for(auto method:{E::indexed,E::shared}) boundaries(method);
     for(auto r:{R::fine,R::mixed}) residual(r);
 }

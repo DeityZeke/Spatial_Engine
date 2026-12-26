@@ -2,6 +2,14 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Independent cadence for residual movement
+
+[R10p](../../benchmarks/results/README.md#prepared-atmospheric-transfers) measures work inside active supports. A distant region with an old disturbance can still exchange material and energy. Investigate whether a region with weak, slowly changing forcing can reuse its last **movement** for a bounded interval while still transporting current inventories each tick. Keep the present every-tick computation as control. The [companion heated-flow counterexample](SpatialLab.md#prepared-transfers-for-r10p) is a reason to measure local error as well as conservation.
+
+- Start in calm isolated supports after source removal. Establish how frequently the error bound could permit reuse before changing the solver. Count the cost of eligibility checks, renewals, maximum age and active face traffic. Estimate the ceiling on complete-step savings from the measured projection fraction.
+- Wake on re-ignition, new inputs, contact or geometry change, incoming transport, wind, support splits or joins, and accumulated forcing changes. Compare the local worst cell, shaft direction, integrated exports, arrival and clearance times, ignition response and the return to an old site. Keep near-threshold fire and oxygen decisions explicit.
+- Skipping transport as well would need synchronization at connected interfaces and a different error contract. Treat it separately. Camera distance is never an activity criterion.
+
 ## Cost of active atmospheric transport
 
 [R10o](../../benchmarks/results/README.md#selective-atmospheric-publication) distinguishes quiet records left in place from weak regions that still move. Compare direct fixed-pitch receiver indices and a compact per-region face stream with the current gas neighbour walk. Count actual nonzero faces, distinct receivers, ordered oxygen retries and the cost of invalidating the stream after support or geometry changes. Keep the existing active physics and conservation checks for this comparison. Consider shared pages for held readers separately if snapshot or high-water capacity dominates. The [SpatialLab guide](SpatialLab.md) points to activity masks, writer populations and retained observations in the companion experiments.

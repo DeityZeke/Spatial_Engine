@@ -1,5 +1,6 @@
 #pragma once
 #include "thermal_flow.hpp"
+#include <bit>
 #include <functional>
 #include <optional>
 
@@ -35,6 +36,8 @@ class SharedAir {
         size_t regions{},cells{},unknowns{},operators{},solves{},hits{},rows{},transfers{};
         size_t gathered{},routeBuilds{},gasDonors{},gasStaged{},gasPublished{};
         size_t splits{},merges{},held{};
+        size_t preparedDonors{},preparedBytes{},weights{};
+        double bindingUs{},gasUs{};
         double imbalance{};
         Contents exported{},toFine{},toCoarse{};
     };
@@ -82,10 +85,28 @@ class SharedAir {
         bool valid{};
         bool bind(std::span<const Box>,size_t,bool gather,const std::function<int(Key)> &find);
     };
+    // Indexed by movement tile, never by the other channel's storage order.
+    // Only this step's outgoing gas fractions may be replayed by oxygen.
+    struct Transfers {
+        static constexpr unsigned absent=64;
+        struct Row {unsigned start{},mask=absent;};
+        std::vector<unsigned> base;
+        std::vector<Row> rows;
+        std::vector<double> fractions;
+        void reset(std::span<const Region>,size_t);
+        size_t bytes() const;
+        template<class F> bool replay(int region,int tile,F send) const {
+            auto [start,mask]=rows[base[region]+tile];
+            if(mask==absent) return false;
+            for(;mask;mask&=mask-1) send(std::countr_zero(mask),fractions[start++]);
+            return true;
+        }
+    };
     // Internal fixed-pitch sources may read this step's unpublished
     // movement and stage deposits. Publication remains with the owner.
     struct Exchange {
-        bool localized{},selective{};
+        bool localized{},selective{},indexed{},share{};
+        const Transfers *stream{}; // borrowed through stage() only
         // All readers share the same post-advection, pre-source inventory.
         virtual std::span<const Deposit> stage(std::span<const Region>,std::span<const Box>,
                                                const std::function<double(Vec)> &readJ)=0;

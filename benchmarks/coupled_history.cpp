@@ -18,6 +18,8 @@ constexpr std::string_view label(E e) {
         case E::local:return "local";
         case E::selective:return "selective";
         case E::soa:return "soa";
+        case E::indexed:return "indexed";
+        case E::shared:return "shared";
     }
     throw std::invalid_argument("Unknown execution");
 }
@@ -80,12 +82,34 @@ struct Errors {
     }
 };
 
+struct Traffic {
+    double gas{},binding{},donors{},faces{},weights{},replayed{},reads{},retries{};
+    size_t bytes{};
+    void add(const CombustionAir::Work &w) {
+        gas+=w.air.gasUs;
+        binding+=w.air.bindingUs;
+        donors+=w.air.preparedDonors;
+        faces+=w.air.transfers;
+        weights+=w.air.weights;
+        replayed+=w.sharedFaces;
+        reads+=w.sharedDonors;
+        bytes=std::max(bytes,w.air.preparedBytes);
+        retries+=w.oxygenRetries;
+    }
+    static constexpr auto header=",gas_us,binding_us,prepared_donors,gas_faces,weights,replayed_faces,"
+                                 "replayed_donors,prepared_bytes,oxygen_retries";
+    void print(int n) const {
+        std::cout<<','<<gas/n<<','<<binding/n<<','<<donors/n<<','<<faces/n<<','<<weights/n
+                 <<','<<replayed/n<<','<<reads/n<<','<<bytes<<','<<retries;
+    }
+};
+
 // Keep both burner slots and the same world while varying only the retained
 // population. No special initialization access to either channel.
 void quietSweep() {
     std::cout<<"execution,background,phase,mean_us,p99_us,allocations,idle_ticks,gas,oxygen,"
                "gas_donors,oxygen_donors,air_J,soot_g,deficit_m3,gas_staged,oxygen_staged,gas_published,oxygen_published,retries,live_bytes\n";
-    for(int count:{0,64,512,2048,4096}) for(auto mode:{E::scan,E::local,E::selective,E::soa}) {
+    for(int count:{0,64,512,2048,4096}) for(auto mode:{E::scan,E::local,E::selective,E::soa,E::indexed,E::shared}) {
         auto base=allocation::live;
         CombustionAir a(128,6,{{},{128,6,128}},R::fine,false,mode);
         constexpr Vec fire{8.25,.25,8.25};
@@ -128,7 +152,7 @@ void quietSweep() {
                 check(total==prior && a.deficit()==deficit);
                 if(mode!=E::scan) check(idle==ticks && !allocations && !gas && !oxygen);
             }
-            if(mode==E::selective || mode==E::soa)
+            if(mode!=E::scan && mode!=E::local)
                 check(gs==gas && os==oxygen && gp==gas && op==oxygen && !retries);
             check(a.air().inventory({{32,0,32},{96,1,96}})==prior);
             std::sort(times.begin(),times.end());
@@ -144,11 +168,11 @@ void quietSweep() {
 
 // Isolate the layout comparison inside a single process. Each candidate
 // advances its own world. Rotate all six orders over the steady minute.
-void layoutTrial() {
-    constexpr std::array methods{E::local,E::selective,E::soa};
+void layoutTrial(bool transport) {
+    const auto methods=transport?std::array{E::selective,E::indexed,E::shared}:std::array{E::local,E::selective,E::soa};
     std::cout<<"fires,phase,block,position,execution,ticks,mean_us,p99_us,projection_us,transfer_us,"
                "oxygen_us,publication_us,allocs,gas,gas_staged,gas_published,gas_bindings,solves,"
-               "air_J,soot_g,deficit_m3,export_J,export_g,export_m3\n";
+               "air_J,soot_g,deficit_m3,export_J,export_g,export_m3"<<Traffic::header<<"\n";
     for(int count:{2,20}) {
         std::array<std::optional<CombustionAir>,3> worlds;
         std::array<Ledger,3> ledgers{};
@@ -164,6 +188,7 @@ void layoutTrial() {
                 auto &a=*worlds[i];
                 auto &l=ledgers[i];
                 double project=0,transfer=0,oxygen=0,publish=0,staged=0,writes=0;
+                Traffic traffic;
                 size_t bindings=0,solves=0;
                 std::array<double,ticks> times;
                 auto calls=allocation::calls;
@@ -171,6 +196,7 @@ void layoutTrial() {
                     auto t=Clock::now();
                     auto w=a.advance(0);
                     times[j]=elapsed(t);
+                    traffic.add(w);
                     project+=w.air.us[SharedAir::Work::projection];
                     transfer+=w.air.us[SharedAir::Work::transfer];
                     publish+=w.air.us[SharedAir::Work::publication];
@@ -192,7 +218,9 @@ void layoutTrial() {
                   <<','<<times[steps*99/100-1]<<','<<project/steps<<','<<transfer/steps<<','<<oxygen/steps
                   <<','<<publish/steps<<','<<allocs<<','<<a.air().records()<<','<<staged/steps<<','<<writes/steps
                   <<','<<bindings<<','<<solves<<','<<gas.joules<<','<<gas.smoke<<','<<a.deficit()
-                  <<','<<l.exportJ<<','<<l.exportG<<','<<l.exportO<<std::endl;
+                  <<','<<l.exportJ<<','<<l.exportG<<','<<l.exportO;
+                traffic.print(steps);
+                std::cout<<std::endl;
             }
             for(int i:{1,2}) {
                 check(worlds[i]->air().inventory()==worlds[0]->air().inventory());
@@ -201,6 +229,92 @@ void layoutTrial() {
                       ledgers[i].exportO==ledgers[0].exportO);
             }
             if(block) std::next_permutation(order.begin(),order.end());
+        }
+    }
+}
+
+// Independent end-of-phase census. Save the occupied centres immediately
+// before the final step and query its published normal fluxes afterwards.
+struct FaceProbe {
+    std::array<Vec,12*8*12> donors;
+    size_t count{},faces{},exits{},targets{};
+    void before(const SharedAir &a) {
+        for(double x=.25;x<6;x+=.5) for(double y=.25;y<4;y+=.5) for(double z=.25;z<6;z+=.5) {
+            Vec p{x,y,z};
+            if(a.at(p)!=SharedAir::Contents{}) donors[count++]=p;
+        }
+        check(count==a.records());
+    }
+    void after(const SharedAir &a) {
+        std::array<bool,12*8*12> received{};
+        for(size_t i=0;i<count;++i) for(int d=0;d<3;++d) for(int sign:{-1,1}) {
+            constexpr Vec half[]={{.25,0,0},{0,.25,0},{0,0,.25}};
+            Vec p=donors[i]+half[d]*sign;
+            if(a.flux(p,d)*sign<=0) continue;
+            ++faces;
+            p=p+half[d]*sign;
+            if(!world.contains(p)) {++exits;continue;}
+            auto &seen=received[int(2*p.x)+12*(int(2*p.y)+8*int(2*p.z))];
+            if(!seen) {++targets;seen=true;}
+        }
+    }
+};
+
+void chamberTrial() {
+    std::cout<<"execution,phase,wind,mean_us,p99_us,projection_us,transfer_us,oxygen_us,publication_us,"
+               "bindings,operators,gas,oxygen,last_faces,last_targets,last_exits,shaft_m3s,air_J,wall_J,"
+               "soot_g,deficit_m3,export_J,export_g,export_m3"<<Traffic::header<<"\n";
+    struct Phase {const char *name;bool sealed;double wind;bool lit;};
+    constexpr Phase phases[]={{"sealed",true,0,true},{"vent",false,0,true},{"wind",false,.75,true},
+        {"reverse",false,-.75,true},{"close",true,-.75,true},{"off",true,0,false},{"release",false,0,false}};
+    for(auto method:{E::scan,E::selective,E::indexed,E::shared}) {
+        Chamber box(timber);
+        CombustionAir a(6,4,world,R::fine,true,method);
+        a.light(source,stock,rate);
+        Ledger ledger;
+        bool closed=true;
+        for(auto [name,sealed,wind,lit]:phases) {
+            if(closed!=sealed) box.bind(sealed);
+            closed=sealed;
+            a.enable(0,lit);
+            FaceProbe probe;
+            Traffic traffic;
+            constexpr int steps=300;
+            std::array<double,steps> times;
+            double project=0,transfer=0,oxygen=0,publish=0;
+            size_t bindings=0,operators=0;
+            for(int j=0;j<steps;++j) {
+                if(j==steps-1) probe.before(a.air());
+                auto start=Clock::now();
+                auto w=a.advance(wind,box.panels,&box.lining);
+                times[j]=elapsed(start);
+                if(j==steps-1) {
+                    probe.after(a.air());
+                    check(probe.faces==w.air.transfers);
+                }
+                traffic.add(w);
+                ledger.add(w,box.lining.last());
+                project+=w.air.us[SharedAir::Work::projection];
+                transfer+=w.air.us[SharedAir::Work::transfer];
+                publish+=w.air.us[SharedAir::Work::publication];
+                oxygen+=w.oxygenUs;
+                bindings+=w.air.routeBuilds;
+                operators+=w.air.operators;
+            }
+            auto gas=a.air().inventory();
+            auto &l=ledger;
+            check(std::abs(l.released-l.other-gas.joules-l.exportJ-box.lining.stored())<.01);
+            check(std::abs(l.kg*2.1-gas.smoke-l.exportG)<1e-7);
+            check(std::abs(l.kg*1.244/FuelCharge::oxygenKgPerM3-a.deficit()-l.exportO)<1e-7);
+            std::sort(times.begin(),times.end());
+            std::cout<<label(method)<<','<<name<<','<<wind<<','<<std::accumulate(times.begin(),times.end(),0.)/steps
+              <<','<<times[296]<<','<<project/steps<<','<<transfer/steps<<','<<oxygen/steps<<','<<publish/steps
+              <<','<<bindings<<','<<operators<<','<<a.air().records()<<','<<a.oxygenRecords()
+              <<','<<probe.faces<<','<<probe.targets<<','<<probe.exits<<','<<a.air().flux(flue,1)
+              <<','<<gas.joules<<','<<box.lining.stored()<<','<<gas.smoke<<','<<a.deficit()
+              <<','<<l.exportJ<<','<<l.exportG<<','<<l.exportO;
+            traffic.print(steps);
+            std::cout<<std::endl;
         }
     }
 }
@@ -238,6 +352,7 @@ void trial(std::string_view schedule,std::string_view walls,R mode,int height,E 
         if(minute==last+1) for(int i:{0,1}) air.enable(i,false);
         auto incoming=air.air().at(p);
         auto calls=allocation::calls;
+        Traffic traffic;
         Errors worst;
         std::array<double,ticks> times;
         double from=0,to=0,flow=0,regions=0,unknowns=0,tiles=0,project=0,transfer=0,publish=0;
@@ -252,6 +367,7 @@ void trial(std::string_view schedule,std::string_view walls,R mode,int height,E 
             auto t=Clock::now();
             auto w=air.advance(0,box?box->panels:nullptr,films?&box->lining:nullptr);
             times[i]=elapsed(t);
+            traffic.add(w);
             over+=times[i]>50000;
             auto &a=w.air;
             auto &f=w.films;
@@ -305,14 +421,21 @@ void trial(std::string_view schedule,std::string_view walls,R mode,int height,E 
           <<','<<l.other<<','<<worst.energy<<','<<worst.wall<<','<<worst.soot<<','<<worst.oxygen<<','<<worst.fuel
           <<','<<label(execution)<<','<<idle<<','<<gasBindings<<','<<oxygenBindings<<','<<layouts
           <<','<<gathered/ticks<<','<<donors/ticks<<','<<oxygenDonors/ticks
-          <<','<<gs/ticks<<','<<os/ticks<<','<<gp/ticks<<','<<op/ticks<<','<<retries<<std::endl;
+          <<','<<gs/ticks<<','<<os/ticks<<','<<gp/ticks<<','<<op/ticks<<','<<retries;
+        traffic.print(ticks);
+        std::cout<<std::endl;
     }
 }
 }
 int main(int argc,char **argv) try {
-    if(argc==2 && std::string_view(argv[1])=="layout") {
+    if(argc==2 && (std::string_view(argv[1])=="layout" || std::string_view(argv[1])=="transport")) {
         std::cout<<std::setprecision(12);
-        layoutTrial();
+        layoutTrial(std::string_view(argv[1])=="transport");
+        return 0;
+    }
+    if(argc==2 && std::string_view(argv[1])=="chamber") {
+        std::cout<<std::setprecision(12);
+        chamberTrial();
         return 0;
     }
     if(argc==2 && std::string_view(argv[1])=="quiet") {
@@ -321,9 +444,9 @@ int main(int argc,char **argv) try {
         return 0;
     }
     if(argc!=5 && argc!=6) return 2;
-    E execution=E::selective;
+    E execution=E::indexed;
     if(argc==6) {
-        for(auto e:{E::scan,E::local,E::selective,E::soa}) if(label(e)==argv[5]) execution=e;
+        for(auto e:{E::scan,E::local,E::selective,E::soa,E::indexed,E::shared}) if(label(e)==argv[5]) execution=e;
         if(label(execution)!=argv[5]) return 2;
     }
     std::string_view schedule=argv[1],walls=argv[2],mode=argv[3],height=argv[4];
@@ -339,7 +462,7 @@ int main(int argc,char **argv) try {
         "source_C,origin_C,O2,flow_m3s,to_wall_J,to_air_J,wall_J,air_J,export_J,soot_g,export_g,deficit_m3,"
         "export_m3,left_kg,released_J,other_J,error_J,wall_error_J,soot_error_g,O2_error_m3,fuel_error_kg,"
         "execution,idle_ticks,gas_bindings,oxygen_bindings,oxygen_layouts,gathered,gas_donors,oxygen_donors,"
-        "gas_staged,oxygen_staged,gas_published,oxygen_published,retries\n";
+        "gas_staged,oxygen_staged,gas_published,oxygen_published,retries"<<Traffic::header<<"\n";
     trial(schedule,walls,mode=="fine"?R::fine:R::mixed,height=="6"?6:8,execution);
 } catch(const std::exception &e) {
     std::cerr<<e.what()<<'\n';

@@ -8,7 +8,9 @@ namespace spatial {
 // oxygen equivalent travels with the independently projected movement.
 class CombustionAir {
   public:
-    enum class Execution { scan, local, selective, soa };
+    // indexed caches projected gas destinations. shared additionally
+    // replays this tick's outgoing fractions in oxygen's own order.
+    enum class Execution { scan, local, selective, soa, indexed, shared };
     struct Fire {
         FuelCharge charge;
         Burner burner;
@@ -21,12 +23,13 @@ class CombustionAir {
         double exportedDeficit{}; // equivalent m³
         size_t sharedLimits{};
         size_t oxygenBindings{},oxygenDonors{},oxygenLayouts{},oxygenStaged{},oxygenPublished{},oxygenRetries{};
+        size_t sharedDonors{},sharedFaces{};
         bool idle{};
         double oxygenUs{};
         AirMaterials::FilmWork films{};
     };
     CombustionAir(int width,int height,Box world,SharedAir::Resolution=SharedAir::Resolution::fine,
-                  bool timings=false,Execution=Execution::selective);
+                  bool timings=false,Execution=Execution::indexed);
     size_t light(Vec position,double fuelKg,double kgPerSecond,FuelCharge charge=FuelCharge{});
     // Place the existing burner between ticks. The last receipt still
     // describes its previous burn. Gas histories stay in world coordinates.

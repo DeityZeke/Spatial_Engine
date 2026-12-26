@@ -151,12 +151,18 @@ void routes(R mode,CombustionAir::Execution execution) {
         a->light({8.25,.25,3.25},1e-7,rate);
     }
     bool reused=false,joined=false,reduced=false,background=false;
+    size_t replayed=0;
     for(int t=0;t<260;++t) {
         if(t==115) for(auto *a:{&local,&scan}) a->relocate(1,{6.25,.25,3.25});
         if(t==175) for(auto *a:{&local,&scan}) a->relocate(0,far);
         double wind=t<90 || t>=220?0:t<155?.5:-.75;
         auto before=local.air().records();
         auto x=local.advance(wind),y=scan.advance(wind);
+        check(x.air.transfers==y.air.transfers);
+        check(x.sharedDonors<=x.oxygenDonors && x.sharedFaces<=x.air.weights);
+        if(execution==E::shared || execution==E::indexed) check(x.air.preparedDonors==x.air.gathered);
+        else check(!x.air.preparedBytes);
+        replayed+=x.sharedFaces;
         check(x.air.gathered<=before && y.air.gathered==before*y.air.regions);
         check(x.air.regions==y.air.regions && x.air.exported==y.air.exported);
         check(x.used.fuelKg==y.used.fuelKg && x.exportedDeficit==y.exportedDeficit);
@@ -176,6 +182,7 @@ void routes(R mode,CombustionAir::Execution execution) {
     check(reused);
     check(reduced && background);
     check(joined);
+    check((replayed>0)==(execution==E::shared));
 }
 // Grow around a live source with weak deposits on either side of it
 // in key and arrival order. Recover the original order across wind changes.
@@ -328,7 +335,7 @@ int main() {
     relocation();
     quietHistory();
     using E=CombustionAir::Execution;
-    for(auto e:{E::local,E::selective,E::soa}) {
+    for(auto e:{E::local,E::selective,E::soa,E::indexed,E::shared}) {
         routes(R::fine,e);
         routes(R::mixed,e);
         if(e!=E::local) selective(e);

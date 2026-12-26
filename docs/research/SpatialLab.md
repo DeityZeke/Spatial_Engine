@@ -43,6 +43,12 @@ This is a map by experiment family. For individual runs and negative results use
 - Sandbox.6D and `examples/Spatial.Fire.Sample/Program.cs` separate power and smoke emission. The public-client trial reported 3,998 smoke records and 71 heat records with independent 40 kJ and 3 U inputs. Inspect `examples/Spatial.Draft.Sample/RiseProbe.cs` for the diagnostic. Its smoke units and source rules do not establish a fuel or oxygen calibration for our engine.
 - ED.1B.3C.1–2 and `experiments/Environmental.Dynamics/Inventory.cs` cover inventory depletion, restored state and interval consistency. When consumption approaches the available quantity, compare one complete interval, smaller steps and restart. Check that fuel, oxygen, heat and emitted mass all use the same accepted burn amount.
 
+## Prepared transfers for R10p
+
+At the same sibling revision, rechecked `docs/EF.3C.md`, `docs/evidence/ef.3c/summary.csv` and the frozen `experiments/Environmental.MovementReuse/Transport.cs` inside `archive/Foundation/sources.zip`. The passive trial compared signed face fluxes and prepared donor/receiver weights while keeping independent tracer accounts. The heated counterexample in the report missed local temperature by 10.05 K with unguarded motion reuse. These are external results.
+
+For [our headless comparison](../../benchmarks/results/README.md#prepared-atmospheric-transfers), separate the lifetime of a neighbour address from the lifetime of a transfer amount. Resolve possible destinations on layout changes, refresh rates from the current projection and check per-channel order. Our oxygen stores have different support and receiver order from the gas inventory. The archive was read in place for concepts only.
+
 ## Movement comparison for R10j
 
 - Reviewed Sandbox.5B and `fixtures/Scaling/PortProjection.cs`. A fixed-rate channel used 536 movement volumes over 2,048 heat cells. Reported maximum near-opening difference was 0.02667 K and downstream heat differed by 0.165% at worst for significant values. A reclosed door passed no advective heat. Sampling missed finer arrival timing, worst-call cost rose and empty extent remained expensive.

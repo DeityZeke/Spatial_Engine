@@ -111,7 +111,9 @@ struct CombustionAir::Step final: SharedAir::Exchange {
     bool fixed{},partial{},retry{};
     Step(CombustionAir &a,double speed):owner(a),wind(speed) {
         localized=a.execution!=Execution::scan;
-        selective=a.execution==Execution::selective || a.execution==Execution::soa;
+        share=a.execution==Execution::shared;
+        indexed=share || a.execution==Execution::indexed;
+        selective=indexed || a.execution==Execution::selective || a.execution==Execution::soa;
     }
 
     void scan(std::span<const SharedAir::Region> regions) {
@@ -241,9 +243,7 @@ struct CombustionAir::Step final: SharedAir::Exchange {
             }
             ++work.oxygenDonors;
             double spent=0;
-            auto send=[&](int f,double speed) {
-                if(speed<=0) return;
-                double fraction=speed*dt/.5;
+            auto apply=[&](int f,double fraction) {
                 spent+=fraction;
                 require(spent<=1);
                 double amount=cell.missing*fraction;
@@ -252,7 +252,14 @@ struct CombustionAir::Step final: SharedAir::Exchange {
                 else if(slot==-2) work.exportedDeficit+=amount;
                 else add(key(centre(cell.key)+axis[f/2]*(f%2?1:-1)),amount);
             };
+            auto send=[&](int f,double speed) {
+                if(speed>0) apply(f,speed*dt/.5);
+            };
             if(region<0) send(wind>0,std::abs(wind));
+            else if(stream && stream->replay(region,tile,[&](int f,double fraction) {
+                ++work.sharedFaces;
+                apply(f,fraction);
+            })) ++work.sharedDonors;
             else {
                 auto &face=regions[region].faces()[tile];
                 for(int d=0;d<3;++d) {
@@ -280,7 +287,7 @@ struct CombustionAir::Step final: SharedAir::Exchange {
             ++work.oxygenRetries;
             partial=false;
             work.exportedDeficit=0;
-            work.oxygenDonors=0;
+            work.oxygenDonors=work.sharedDonors=work.sharedFaces=0;
             r.arrivals.clear();
         }
         work.oxygenStaged+=cells.size();

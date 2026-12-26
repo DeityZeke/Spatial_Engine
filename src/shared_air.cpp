@@ -4,6 +4,7 @@
 #include "air_panels.hpp"
 #include <chrono>
 #include <bit>
+#include <limits>
 #include <unordered_map>
 
 namespace spatial {
@@ -289,6 +290,20 @@ bool SharedAir::Routing::bind(std::span<const Box> boxes,size_t count,bool gathe
     return true;
 }
 
+void SharedAir::Transfers::reset(std::span<const Region> regions,size_t tiles) {
+    rows.assign(tiles,Row{});
+    fractions.clear();
+    base.clear();
+    unsigned offset=0;
+    for(auto &r:regions) {
+        base.push_back(offset);
+        offset+=unsigned(r.faces().size());
+    }
+}
+size_t SharedAir::Transfers::bytes() const {
+    return base.capacity()*sizeof(unsigned)+rows.capacity()*sizeof(Row)+fractions.capacity()*sizeof(double);
+}
+
 // Derived data for one writer. Metre keys and neighbour links survive packed
 // offset changes. Discard on failure or when advancing a shared snapshot.
 struct SharedAir::Maintenance {
@@ -311,6 +326,24 @@ struct SharedAir::Maintenance {
     std::unordered_map<unsigned,Group> parents;
     std::vector<Owner> owners;
     Routing routes;
+    // One row per projected gas donor in ascending slot order. The same
+    // order is encountered when a wind sweep also visits implicit donors.
+    using Receivers=std::array<int,6>;
+    std::vector<Receivers> receivers;
+    Transfers stream;
+    void prepareReceivers() {
+        receivers.resize(routes.active.size());
+        size_t row=0;
+        for(unsigned i:routes.active) {
+            auto [g,child]=owners[i];
+            for(unsigned f=0;f<6;++f) {
+                unsigned bit=4u>>(f/2);
+                auto dest=bool(child&bit)==bool(f%2)?g->adjacent[f]:g;
+                receivers[row][f]=dest?dest->slot[child^bit]:-1;
+            }
+            ++row;
+        }
+    }
     std::vector<Contents> output;
     std::vector<Vec> hot; // first pressure trigger per occupied parent in XYZ order
     std::vector<Entry> replacement;
@@ -900,6 +933,8 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
     Timer timer(policy.timings);
     auto *c=persistent?directory:nullptr;
     Routing *routes=nullptr;
+    const Maintenance::Receivers *receivers=nullptr;
+    Transfers *stream=nullptr;
     if constexpr(persistent && std::is_same_v<Directory,Maintenance>) {
         if(exchange && exchange->localized) {
             routes=&c->routes;
@@ -908,7 +943,16 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
                 routes->active.clear();
                 for(unsigned i=0;i<records();++i)
                     if(routes->donors[i].region>=0) routes->active.push_back(i);
+                if(exchange->indexed) c->prepareReceivers();
             }
+            if(exchange->indexed) {
+                receivers=c->receivers.data();
+                work.preparedBytes=c->receivers.capacity()*sizeof(Maintenance::Receivers);
+                work.preparedDonors=c->receivers.size();
+                if(exchange->share) stream=&c->stream;
+            }
+            if(policy.timings && work.routeBuilds)
+                work.bindingUs=std::chrono::duration<double,std::micro>(Timer::Clock::now()-timer.start).count();
         }
     }
     std::vector<Region> staged;
@@ -962,6 +1006,10 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
     }
     work.regions=staged.size();
     timer.mark(work,Work::projection);
+    if(stream) {
+        stream->reset(staged,work.cells);
+        exchange->stream=stream;
+    }
     scratch.clear();
     if(lookup.size()>std::max<size_t>(32,8*records())) std::vector<int>{}.swap(lookup);
     std::fill(lookup.begin(),lookup.end(),-1);
@@ -1001,6 +1049,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
     };
     // Keep donor selection fixed even if an incoming transfer expands staging.
     const bool indexed=sparse;
+    size_t row=0;
     for(size_t j=0;j<count;++j) {
         size_t index=indexed?routes->active[j]:j;
         auto [key,v]=entry(index);
@@ -1095,27 +1144,56 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             int first=int(pos.x)+stride[1]*int(pos.y)+stride[2]*int(pos.z);
             auto faces=active->flow.movement();
             if(c && n==1) {
-                auto &tile=faces[routes?routes->donors[index].tile:first];
-                for(int f=0;f<6;++f) {
-                    int d=f/2;
-                    double rate=f%2?tile.high[d]:-tile.low[d];
-                    if(rate<=0) continue;
-                    double fraction=rate*.25*seconds/volume(h);
-                    if(fraction<=0) continue;
-                    unsigned child;
-                    auto other=neighbour(f,child);
-                    int slot=other?other->index(other->detailed()?child:0):-1;
-                    if(slot<0) {
-                        send(lo+Vec{.25,.25,.25}+axis[d]*(f%2?.5:-.5),fraction);
-                        continue;
+                int tileIndex=routes?routes->donors[index].tile:first;
+                auto &tile=faces[tileIndex];
+                // Keep the six faces in the original order for every path.
+                auto sweep=[&]<bool prepared,bool share>() {
+                    Transfers::Row outgoing;
+                    if constexpr(share) outgoing={unsigned(stream->fractions.size()),0};
+                    for(int f=0;f<6;++f) {
+                        int d=f/2;
+                        double rate=f%2?tile.high[d]:-tile.low[d];
+                        if(rate<=0) continue;
+                        double fraction=rate*.25*seconds/(prepared?.125:volume(h));
+                        if constexpr(share) {
+                            // The two powers-of-two scalings commute for
+                            // normal products. Oxygen handles tiny ones
+                            // independently to preserve subnormal rounding.
+                            if(fraction<std::numeric_limits<double>::min()*8)
+                                outgoing.mask=Transfers::absent;
+                            if(outgoing.mask!=Transfers::absent) {
+                                outgoing.mask|=1u<<f;
+                                stream->fractions.push_back(fraction);
+                            }
+                        }
+                        if(fraction<=0) continue;
+                        int slot;
+                        bool coarse=false;
+                        if constexpr(prepared) slot=receivers[row][f];
+                        else {
+                            unsigned child;
+                            auto other=neighbour(f,child);
+                            coarse=other && !other->detailed();
+                            slot=other?other->index(coarse?0:child):-1;
+                        }
+                        if(slot<0) {
+                            send(lo+Vec{.25,.25,.25}+axis[d]*(f%2?.5:-.5),fraction);
+                            continue;
+                        }
+                        spent+=fraction;
+                        require(spent<=1);
+                        Contents moved{fraction*v.smoke,fraction*v.joules};
+                        ++work.transfers;
+                        if(coarse) add(work.toCoarse,moved);
+                        direct(slot,moved);
                     }
-                    spent+=fraction;
-                    require(spent<=1);
-                    Contents moved{fraction*v.smoke,fraction*v.joules};
-                    ++work.transfers;
-                    if(!other->detailed()) add(work.toCoarse,moved);
-                    direct(slot,moved);
-                }
+                    if constexpr(share)
+                        stream->rows[stream->base[routes->donors[index].region]+tileIndex]=outgoing;
+                    if constexpr(prepared) ++row;
+                };
+                if(stream) sweep.template operator()<true,true>();
+                else if(receivers) sweep.template operator()<true,false>();
+                else sweep.template operator()<false,false>();
                 direct(owner.slot,{(1-spent)*v.smoke,(1-spent)*v.joules});
                 continue;
             }
@@ -1135,7 +1213,14 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         if(c) direct(owner.slot,retained);
         else put(key,retained);
     }
+    require(row==work.preparedDonors);
+    if(stream) {
+        work.weights=stream->fractions.size();
+        work.preparedBytes+=stream->bytes();
+    }
     if(exchange) {
+        if(policy.timings)
+            work.gasUs=std::chrono::duration<double,std::micro>(Timer::Clock::now()-timer.start).count();
         // Old addresses have direct slots. New arrivals are still staged
         // in scratch. A missing tile is ambient and stays unallocated.
         auto readJ=[&](Vec p) {

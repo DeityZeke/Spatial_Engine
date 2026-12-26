@@ -2,9 +2,28 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Prepared atmospheric transfers
+
+Build Release `coupled_history_bench`. [Source](coupled_history.cpp) · [Results](results/README.md#prepared-atmospheric-transfers). The optional final history argument selects `indexed` (default), `shared`, `selective`, `soa`, `local` or `scan`.
+
+1. Run the 13 [R10m histories](#coupled-atmospheric-histories) with `indexed`. Repeat `move open fine 6` with `selective` and `shared`. Compare all 66 R10o columns outside clocks, allocations, deadline misses and experiment labels against the corresponding selective histories. Include gas and oxygen staging, writes and retries.
+2. Run `transport` three times serially. Use the [R10o layout protocol](#selective-atmospheric-publication) with selective, indexed and shared execution in separate worlds. Preserve the original `layout` command for the gas column experiment. Repeat `quiet` with all six modes and check terminal inventories.
+3. Run `chamber` three times. One timber chamber in a 6 × 4 × 6 m world goes through seven 300-tick phases. Heat sealed, open, apply +0.75 m/s wind, reverse, close, extinguish in calm air and release. Compare scan and all three transport choices. Rebuild panels between phases as needed. Time advances including pressure invalidation. Outside timing, enumerate every occupied gas centre before the last step and sample its six published normal fluxes afterwards. Count positive outgoing faces, distinct interior targets and exterior crossings. Check the first count against the transfer ledger. The chamber includes exterior air.
+
+| Field | Scope |
+| --- | --- |
+| `binding_us` | Gas route rebind time averaged over all steps, included in projection. Includes destination preparation on indexed and shared paths. |
+| `gas_us` | Gas staging and transport through the start of coupled exchange, including optional fraction production. This and oxygen time are parts of transfer. |
+| `prepared_donors`, `gas_faces` | Mean projected donors with destination rows and all outgoing gas transfers per step. Unprojected wind can also move gas. |
+| `weights`, `replayed_faces`, `replayed_donors` | Mean emitted fractions and accepted oxygen replay counts per step. Gas-only rows can go unread. |
+| `prepared_bytes` | Maximum allocated vector capacity for receiver rows and optional stream in that window. Included in whole-history live and peak accounting at the corresponding observation times. |
+| `oxygen_retries` | Total oxygen replays from committed inputs. Same quantity as the earlier history field `retries`. |
+
+The [R10o commands](#selective-atmospheric-publication) remain available with an explicit `selective` argument.
+
 ## Selective atmospheric publication
 
-Build Release `coupled_history_bench`. The last optional argument of each history is now `scan`, `local`, `selective` (default) or `soa`. Use `local` to reproduce R10n. [Source](coupled_history.cpp) · [Results](results/README.md#selective-atmospheric-publication).
+Build Release `coupled_history_bench`. R10o compared `scan`, `local`, `selective` and `soa`. Use `local` to reproduce R10n. [Source](coupled_history.cpp) · [Results](results/README.md#selective-atmospheric-publication).
 
 1. Repeat the 13 [R10m histories](#coupled-atmospheric-histories) with selective traversal. Also run `move open fine 6 local`, `move open fine 6 soa` and `still open fine 6 soa`. Compare the R10n minute fields excluding clocks, deadline counts, allocations and the execution label. Keep pressure, exports, errors, source probes, bindings and accepted donors in the comparison.
 2. Run `quiet` three times serially using the [same pilot](#localized-atmospheric-execution). Check all four paths. On both selective variants require counts of staged and published records to match moving donors, with zero retries in the measured windows.
