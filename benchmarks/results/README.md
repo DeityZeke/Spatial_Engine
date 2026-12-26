@@ -1,5 +1,46 @@
 # Experimental results
 
+## Adjustable openings
+
+2026-12-26 · R11c following 9db7baa. Windows Release, LLVM MinGW. [Raw CSV](2026-12-26-r11c-vents.csv) · [Protocol](../README.md#adjustable-openings) · [Tests](../../tests/README.md#adjustable-openings) · [Play guide](../../games/clearing/README.md#adjustable-openings). Each cell with three readings lists **Series / Control / Experimental**.
+
+**Capped shaft.** After 240 s sealed, branch from the same save for each opening. Continue firing for 60 s at that setting, then retract fully and measure recovery. Power is the percentage of the 12.6 kW dry air heating budget available at the sample. Recovery is the first sample back at full power after retraction.
+
+| Gap in lower wall | Power after 60 s (%) | Recovery (s) |
+| --- | --- | --- |
+| Closed | 58.4 / 58.4 / 67.8 | 60 / 60 / 18 |
+| 0.015625 m² low | 69.5 / 69.5 / 67.8 | 53 / 53 / 18 |
+| 0.015625 m² high | 64.2 / 64.3 / 67.8 | 57 / 56 / 18 |
+| 0.125 m² low | 70.3 / 70.4 / 68.2 | 47 / 47 / 18 |
+| 0.125 m² high | 66.3 / 66.3 / 68.0 | 52 / 51 / 18 |
+| 0.5 m² low | 73.8 / 73.8 / 69.6 | 43 / 42 / 18 |
+| 0.5 m² high | 71.0 / 71.0 / 68.7 | 44 / 44 / 18 |
+| 1 m² | 100 / 100 / 100 | Already full |
+
+Fully open, Experimental showed approximately +0.082 m³/s low and −0.082 m³/s high, even with the shaft capped. For the closed branch, after the additional minute open with the fire on and another minute purging with it off, 0.561 / 0.550 / 0.529 g of soot remained in the field. The models had different oxygen, gas heat and fuel histories before branching. Recovery times do not isolate a pressure algorithm.
+
+**Open shaft.** Independent cold starts, identical 250 g consumed in 200 s. With a 0.125 m² gap, low and high positions gave 0.263 / 0.263 / 0.144 and 0.259 / 0.259 / 0.143 m³/s of updraft respectively. At 0.5 m², Experimental drew 0.221 low and 0.239 high. The ranking changes with aperture. Full retraction reproduced the [R11b](#air-lab-materials) timber values. The heat budget below tracks the 2,520 kJ delivered to the atmosphere.
+
+| Model | Stored in panels (kJ) | Remaining in gas (kJ) | Exported past outer boundary (kJ) |
+| --- | ---: | ---: | ---: |
+| Series | 490.1 | 341.2 | 1688.7 |
+| Control | 488.2 | 324.3 | 1707.4 |
+| Experimental | 224.3 | 154.0 | 2141.7 |
+
+Experimental exported 453 kJ more than Series. That accounts for the lower combined panel and gas inventory. The ledger alone cannot tell us which model best represents outdoor mixing.
+
+**Matched initial state.** Start with 1 MJ in the installed stock, ambient air and no combustion in all three models. After 300 s the direction of the timber draft difference reverses compared with the R11b burn and cooldown. Experimental has more heat left in the gas (19.89 kJ versus 11.64 / 8.29 kJ) despite receiving less from the panels.
+
+| Stock | Net panel heat returned (kJ) | Shaft flow (m³/s) |
+| --- | --- | --- |
+| Timber | 37.38 / 39.56 / 20.82 | .0098 / .0088 / .0142 |
+| Stone | 20.63 / 22.04 / 9.06 | .0050 / .0045 / .0067 |
+| Copper | 12.87 / 13.77 / 5.12 | .0030 / .0028 / .0039 |
+| Iron | 12.55 / 13.43 / 4.98 | .0030 / .0027 / .0038 |
+| Insulation | 238.09 / 242.00 / 224.77 | .0541 / .0499 / .0627 |
+
+These results use a bounded 6 m field. Changing a gap below the half-metre tile scale changes open area but cannot resolve two directions inside a single tile. Both Vulkan clients were played at 1920 × 1080.
+
 ## Air Lab materials
 
 2026-12-26 · R11b following 832433b. Windows Release, LLVM MinGW. [Raw CSV](2026-12-26-r11b-materials.csv) · [Protocol](../README.md#air-lab-materials) · [Tests](../../tests/README.md#air-lab-materials) · [Play guide](../../games/clearing/README.md#construction-materials). Two runs produced byte-identical physical samples. The second checked the sampled ledgers for all three models. Both Vulkan clients also exercised mixed panels, held saves, reload and cold restart at 1920 × 1080.

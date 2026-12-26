@@ -77,7 +77,12 @@ class AirMaterials {
     friend class IndependentAir;
     template<bool> friend class AdaptiveTransport;
   public:
-    struct Slot {SolidOwner owner;bool installed;};
+    struct Slot {
+        SolidOwner owner;
+        bool installed;
+        // Optional exposed rectangle for a slab sliding into an insulated pocket.
+        std::optional<Box> exposed{};
+    };
     struct FilmWork {
         double prepareUs{},copyUs{},exchangeUs{},depositUs{};
         size_t copies{};

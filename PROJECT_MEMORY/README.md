@@ -2,6 +2,14 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-26 · R11c adjustable openings
+
+- Following 9db7baa. [Play guide](../games/clearing/README.md#adjustable-openings) · [Implementation](../src/README.md#adjustable-openings) · [Tests](../tests/README.md#adjustable-openings) · [CSV and results](../benchmarks/results/README.md#adjustable-openings) · [Read-only reference](../docs/research/SpatialLab.md#shutter-transfers-for-r11c).
+- Both Air Labs demonstrate adjustable panels. 8 selects the closed low intake with an open shaft, 9 also caps the shaft. Brackets slide, X flips the opening, E focuses. Presets close shutters. F6 retains settings through a cold restart. A fully retracted owner remains in its frame. The pocket is ideal and insulated. All three models clip physical contact area, with full slab mass and heat. Dense field checkpoints use AIR3 only when displaced. Sparse Control still uses whole panels.
+- Played both Vulkan clients at 1920 × 1080, including long sealed burns, low and high gaps, mixed stock, F5/F9 across a paused change, full retraction and reopening. Observed simultaneous opposite arrows within one band despite zero net. Updated the HUD and CSV to show those directions and rechecked both. Vulkan 37/37, CPU-only 37/37, engine-only 29/29. Repeated the targeted suites and checked all 6,480 physical samples after adding directional columns.
+- Fresh air and 1 MJ in the installed stock now compared across all models. Experimental retains more timber-driven draft in this control but exports 453 kJ more heat than Series in the 200 s full-open burning case. After 300 s sealed, power recovered by the 18 s sample in Experimental versus 60 s in Series and Control. Different oxygen, fuel and heat histories limit causal attribution. No pressure or burn tuning.
+- **Next recommendation** is [R11d boundary and transport measurements](../docs/research/README.md#where-heat-leaves-the-field) before choosing a model for the ordinary cabin. Keep real flow consequences and separate crossing directions visible. Opposing flows within a single half-metre tile, actual pocket geometry and swept displacement remain unresolved.
+
 ## 2026-12-26 · R11b Air Lab materials
 
 - Following 832433b. [Play](../games/clearing/README.md#construction-materials) · [Engine and game split](../src/README.md#air-lab-materials) · [Tests](../tests/README.md#air-lab-materials) · [Matched and equal-energy evidence](../benchmarks/results/README.md#air-lab-materials) · [Read-only comparison](../docs/research/SpatialLab.md#thermal-mass-for-r11b).

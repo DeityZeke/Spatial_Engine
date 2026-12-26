@@ -4,6 +4,7 @@
             constexpr auto pos=RGB(93,244,220),neg=RGB(255,173,82),soft=RGB(178,205,210);
             int target=site.occupant(selected);
             bool occupied=target>=0;
+            bool sealed=occupied && !site.travel();
             auto thermal=[](double degrees) {
                 double t=std::clamp((degrees-12)/65,0.,1.);
                 return RGB(81+174*std::min(1.,t*2),194-95*t,228-177*std::min(1.,t*2));
@@ -39,21 +40,31 @@
                     if(active) fill(x+8,140,58,2,mint);
                 }
                 label(16,310,300,ivory,"FACE  %c   (%d, %d, %d)     %s",axis,site.cursor[0],site.cursor[1],site.cursor[2],
-                      occupied?"Panel":site.held<0?"Open":"Lifted");
-                if(occupied) caption(16,338,"Panel blocks airflow",gold,300);
+                      sealed?"Panel":occupied?"Shutter":site.held<0?"Open":"Lifted");
+                if(sealed) caption(16,338,"Panel blocks airflow",gold,300);
                 else if(!pair.fresh) caption(16,338,"Resume to sample flow",gold,300);
                 else if(cut.tiles.empty()) caption(16,338,"No resolved face at this cut",soft,300);
                 else {
-                    auto band=[&](int y,const char *name,double v) {
+                    auto band=[&](int y,const char *name,double v,int half=-1) {
+                        if(half>=0) {
+                            double plus=0,minus=0;
+                            int d=site.axis==1?2:1;
+                            for(auto &t:cut.tiles) if(int(t.centre[d]>=centre[d])==half)
+                                (t.rate>0?plus:minus)+=t.rate;
+                            if(plus>=.0005 && minus<=-.0005) {
+                                label(16,y,300,ivory,"%s   +%.3f / %.3f m3/s",name,plus,minus);
+                                return;
+                            }
+                        }
                         if(std::abs(v)<.0005) v=0;
                         label(16,y,300,v>0?pos:v<0?neg:soft,"%s      %.3f m3/s     %s%c",name,std::abs(v),
                               v>0?"+":v<0?"-":" ",v?axis:' ');
                     };
-                    if(cut.tiles.size()==1 && cut.tiles[0].span[site.axis==1?2:1]>.5)
+                    if(cut.tiles.size()==1 && std::max({cut.tiles[0].span.x,cut.tiles[0].span.y,cut.tiles[0].span.z})>.5)
                         band(338,"Whole face",cut.whole);
                     else {
-                        band(338,site.axis==1?"High Z":"Upper",cut.high);
-                        band(364,site.axis==1?"Low Z":"Lower",cut.low);
+                        band(338,site.axis==1?"High Z":"Upper",cut.high,1);
+                        band(364,site.axis==1?"Low Z":"Lower",cut.low,0);
                         band(390,"Net",cut.high+cut.low);
                     }
                 }
@@ -77,8 +88,8 @@
                                          RGB(25+230*std::min(1.,t*1.7),65+111*t,86-29*t);
                     fill(x0+i*19,base-(j+1)*19,18,18,col);
                 }
-                for(auto &sheet:a.sheets) if(sheet.shape) {
-                    auto b=*sheet.shape;
+                for(auto &sheet:a.sheets) if(auto exposed=sheet.exposed()) {
+                    auto b=*exposed;
                     if(slice<b.lo[d] || slice>=b.hi[d]) continue;
                     fill(x0+int(b.lo[u]*scale),base-int(b.hi.y*scale),std::max(3,int((b.hi[u]-b.lo[u])*scale)),
                          std::max(3,int((b.hi.y-b.lo.y)*scale)),ivory);
@@ -126,7 +137,7 @@
                 char side=normal.x?'X':normal.y?'Y':'Z';
                 label(324,16,372,mint,"%s %02d   /   %s   %.2f kJ",site.names[site.material(slot)],slot+1,occupied?"Fitted":"Held",m.budget().stored*.001);
                 auto spec=a.sheets[slot].material();
-                if(occupied && (!g.profile.active || g.profile.right)) label(16,366,300,soft,"%g kg   /   %.2f kJ/K",spec.density/16,spec.density*spec.specificHeat/16000);
+                if(sealed && (!g.profile.active || g.profile.right)) label(16,366,300,soft,"%g kg   /   %.2f kJ/K",spec.density/16,spec.density*spec.specificHeat/16000);
                 for(int i=0;i<3;++i) {
                     int x=324+124*i;
                     double t=body.degrees(regions[i].value);
@@ -147,13 +158,18 @@
                 if(std::abs(up)<.0005) up=0;
                 label(324,80,372,up>0?mint:up<0?gold:soft,"Shaft probe   /   Y 3 m    %+.3f m3/s",up);
             }
+            if(occupied) {
+                int travel=site.travel();
+                auto edge=!travel?"Closed":std::abs(travel)==64?"Full":site.axis==1?(travel>0?"-Z":"+Z"):(travel>0?"Low":"High");
+                label(324,110,372,gold,"Gap  %.4f m2   %s    [ ] Slide   X Flip",site.opening(),edge);
+            }
             if(g.until>GetTickCount64()) caption(368,398,g.notice,mint);
-            else if(occupied && a.ticks<1200 && site.editing)
+            else if(sealed && a.ticks<1200 && site.editing)
                 caption(351,398,"Hold Shift to heat, then Space to lift",ivory);
             else if(g.channel==1) caption(422,398,"Soot tint amplified",ivory);
             if(site.editing) caption(16,436,"Space  Lift / fit    J/L  X    I/K  Y    U/O  Z    T  Rotate    V  Move fire    E  Focus    Home  Overview",gold,992);
             else caption(16,436,"C   Show editor      Space   Lift / fit      E   Focus face      Home   Overview",gold,992);
             if(g.paused && !a.ticks) caption(16,466,"COLD SETUP     Y  Cycle all panels     N  Cycle selected panel     C  Edit     P  Start",mint,992);
-            else caption(16,466,"0 Clear   1 Wall   2 Yard   3 Seal   4 Gap   5 Crossflow   6 Shaft   7 Cap   C Edit   |   P then F6  Cold setup",ivory,992);
+            else caption(16,466,"0 Clear  1 Wall  2 Yard  3 Seal  4 Gap  5 Crossflow  6 Shaft  7 Cap  8 Shutter  9 Capped  C Edit  P + F6 Cold setup",ivory,992);
             caption(16,496,"Q  Compare    A  Arrows    Tab  Section    F  Fire    M  Wood    R  Feed    G  Wind    B  Reverse    P  Pause    Shift  16x",mint,992);
             caption(16,526,"Drag / arrows   Orbit      W/S   Zoom      F5   Save lab      F9   Load lab      F3   Profile      H   Hide      Esc   Exit",ivory,992);

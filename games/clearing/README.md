@@ -22,6 +22,19 @@ Launch [Microvoxel AirLab.cmd](../microvoxel/AirLab.cmd) or [Traditional 3D AirL
 
 **Measure the cost.** Press **F3** and let time run. Compare microseconds per tick for each model with the total simulation time per frame. **F4** exports the selected view's counters and each model's elapsed milliseconds per frame. See the [chimney comparison](../../benchmarks/results/README.md#three-playable-atmospheres) for a repeatable experiment.
 
+### Adjustable openings
+
+Press **8** for an open shaft or **9** for a capped shaft. Both select a closed shutter at the bottom of the west wall. Presets rearrange the existing stock and close shutters without resetting the air or fire. For a fresh comparison pause with **P**, press **F6**, then resume.
+
+- **]** opens the selected panel and **[** closes it. From closed, four opening presses give 0.125 m². **X** moves the gap to the opposite edge at the same area. On a roof it switches between the −Z and +Z edges.
+- **E** focuses the opening. Teal arrows indicate positive-axis flow, amber negative. On this wall +X goes inside. Opposing streams can cancel in the net. When they occur within one band the readout shows both signs. **Q** changes the observed model.
+- Try **9** with the fire lit for 300 simulated seconds. Hold **Shift** for about 19 real seconds. Open the shutter fully and watch oxygen and power recover. Compare with **8**. The open shaft can exchange air even with the shutter closed.
+- Any fitted panel can slide. A retracted panel stays assigned to its frame. **Space** removes it, and fitting it again closes it. **F5/F9** preserves travel and panel heat. **F6** preserves travel but starts new thermal histories.
+
+![A low opening admitting air through the sliding timber shutter](air-shutter.png)
+
+The pocket hides the retracted part and insulates it from air. The whole panel still shares a three-layer thermal profile. See the [ventilation measurements](../../benchmarks/results/README.md#adjustable-openings).
+
 ### Construction materials
 
 ![A copper panel above the inlet of a stone enclosure in Microvoxel Air Lab](air-materials.png)

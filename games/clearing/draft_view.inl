@@ -23,11 +23,18 @@
         camera.burn=float(site.wood?burn.watts/12600.:burn.intensity);
         std::array<float,3456> data{};
         // A six-bit mask per display cell forbids reconstruction across sheets.
-        for(auto &sheet:a.sheets) if(sheet.shape) {
+        for(auto &sheet:a.sheets) if(auto b=sheet.exposed()) {
             auto &pose=sheet.owner.solid().body.pose();
             int axis=pose.z.x?0:pose.z.y?1:2;
-            for(double x:{.25,.75}) for(double y:{.25,.75}) for(int side:{0,1}) {
-                auto p=pose.point({x,y,side?-.25:.25});
+            auto frame=(sheet.shape->lo+sheet.shape->hi)*.5;
+            for(double x:{-.25,.25}) for(double y:{-.25,.25}) for(int side:{0,1}) {
+                auto centre=frame+pose.x*x+pose.y*y;
+                // A partial tile may carry smoke. Only fully covered tiles
+                // suppress interpolation through the whole display face.
+                Vec half=(pose.x+pose.y)*.25;
+                Box face{centre-half,centre+half};
+                if(intersection(face,*b)!=face) continue;
+                auto p=centre+pose.z*(side?-.25:.25);
                 auto &value=data[1728+int(2*p.x)+12*(int(2*p.z)+12*int(2*p.y))];
                 value=float(int(value)|(1<<(2*axis+side)));
             }

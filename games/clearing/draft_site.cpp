@@ -9,7 +9,7 @@ Scene installed(const AirField &field,Style style) {
     unsigned slot=0;
     for(auto &sheet:field.sheets) {
         ++slot;
-        if(sheet.shape) (style==Style::grid?gridBox:meshBox)(panels,*sheet.shape,slot,0);
+        if(auto b=sheet.exposed()) (style==Style::grid?gridBox:meshBox)(panels,*b,slot,0);
     }
     return panels;
 }
@@ -112,7 +112,8 @@ AirMaterials bindPanels(const AirField &air,const AirMaterials &solids,std::shar
             moved->place(id,pose);
             owner=std::move(moved);
         }
-        slots.push_back({std::move(owner),bool(sheet.shape)});
+        auto b=sheet.exposed();
+        slots.push_back({std::move(owner),bool(b),sheet.travel?b:std::nullopt});
     }
     return AirMaterials(snapshot,std::move(slots));
 }
@@ -170,18 +171,20 @@ DraftSite::DraftSite(bool useWood,std::optional<Style> compare,LabModels models,
     if(trial) trial->field.burners().push_back(fire);
     if(design) {
         std::array<AirField::SheetMaterial,stock> specs;
+        std::array<int,stock> offsets;
         std::vector<std::optional<Box>> shapes;
         for(int i=0;i<stock;++i) {
             auto &s=design->air.sheets.at(i);
             specs[i]=(slot==-1 || slot==i)?materials.at(type):s.material();
             shapes.push_back(s.shape);
+            offsets[i]=s.travel;
         }
         air.issueSheets(specs);
         for(int i=0;i<stock;++i) if(!shapes[i]) {
             auto &m=air.sheets[i].owner;
             m.place(m.highWater(),design->air.sheets[i].owner.solid().body.pose());
         }
-        layout(shapes);
+        layout(shapes,offsets);
         view=design->view;
         held=design->held;
         editing=design->editing;
@@ -293,10 +296,31 @@ int DraftSite::occupant(Box b) const {
     for(int i=0;i<int(air.sheets.size());++i) if(air.sheets[i].shape==b) return i;
     return -1;
 }
-void DraftSite::layout(const std::vector<std::optional<Box>> &next) {
+int DraftSite::travel() const {
+    int i=occupant(target());
+    return i<0?0:air.sheets[i].travel;
+}
+double DraftSite::opening() const {
+    int i=occupant(target());
+    return i<0?1:air.sheets[i].opening();
+}
+bool DraftSite::slide(int travel) {
+    int id=occupant(target());
+    if(!trial || id<0 || travel< -AirField::Sheet::steps || travel>AirField::Sheet::steps) return false;
+    if(air.sheets[id].travel==travel) return true;
+    std::array<int,stock> offsets;
+    std::vector<std::optional<Box>> next;
+    for(int i=0;i<stock;++i) {
+        offsets[i]=i==id?travel:air.sheets[i].travel;
+        next.push_back(air.sheets[i].shape);
+    }
+    layout(next,offsets);
+    return true;
+}
+void DraftSite::layout(const std::vector<std::optional<Box>> &next,std::span<const int> travel) {
     if(!trial) {air.layout(next);return;}
     auto staged=air;
-    staged.layout(next);
+    staged.layout(next,travel);
     trial->bind(staged,{},extra?&extra->solids:nullptr);
     air=std::move(staged);
     invalidateFlow();
@@ -312,10 +336,12 @@ void DraftSite::invalidateFlow() {
 }
 // Construction shortcuts only. Match in-place owners before reusing stock.
 void DraftSite::arrange(int stage) {
+    bool shutter=trial && (stage==8 || stage==9);
+    if(shutter) stage-=2;
     std::vector<Box> plan;
     for(int i=2;i<4;++i) for(int j=0;j<2;++j) {
         bool gap=i==3 && j==0;
-        if(stage && !(gap && stage>=4)) plan.push_back(plane(2,j,i,0));
+        if(stage && (shutter || !(gap && stage>=4))) plan.push_back(plane(2,j,i,0));
         if(stage>=2) {
             if(!(gap && stage==5)) plan.push_back(plane(4,j,i,0));
             plan.push_back(plane(i,j,2,2));
@@ -336,9 +362,13 @@ void DraftSite::arrange(int stage) {
         else add.push_back(b);
     }
     for(auto b:add) *std::find(next.begin(),next.end(),std::nullopt)=b;
-    layout(next);
+    layout(next,std::array<int,stock>{});
     held=-1;
-    editing=false;
+    editing=shutter;
+    if(shutter) {
+        axis=0;
+        cursor[0]=2;cursor[1]=0;cursor[2]=3;
+    }
 }
 bool DraftSite::toggle() {
     std::vector<std::optional<Box>> next;
@@ -489,33 +519,48 @@ double DraftSite::lift() const {
 }
 std::vector<DraftSite::Face> DraftSite::faces() const {
     if(trial && !trial->fresh) return {};
-    if(adaptive()) return trial->flow.faces();
     std::vector<Face> result;
-    if(experimental()) {
-        // Internal fine faces on the same 12^3 lattice as the display.
-        // Sheets are whole, axis-aligned square metres in this lab.
-        std::array<bool,3*1728> blocked{};
+    if(adaptive()) result=trial->flow.faces();
+    else if(experimental()) {
+        // Open area per half-metre interface, including partial tiles.
+        std::array<double,3*1728> area;
+        area.fill(.25);
         auto index=[](Vec p,int axis){return axis*1728+int(2*p.x)+12*(int(2*p.y)+12*int(2*p.z));};
-        for(auto &t:panelTiles(*trial->policy.panels,{6,6,6})) blocked[index(t.low,t.axis)]=!t.open;
+        if(auto &panels=trial->policy.panels)
+            for(auto &t:panelTiles(*panels,{6,6,6})) area[index(t.low,t.axis)]=t.open;
         result.reserve(3*11*144);
         for(int d=0;d<3;++d) {
             Vec n{double(d==0),double(d==1),double(d==2)};
             for(double z=.25;z<6;z+=.5) for(double y=.25;y<6;y+=.5) for(double x=.25;x<6;x+=.5) {
                 Vec low{x,y,z};
-                if(low[d]>=5.5 || blocked[index(low,d)]) continue;
+                double open=area[index(low,d)];
+                if(low[d]>=5.5 || !open) continue;
                 Vec centre=low+n*.25;
-                result.push_back({centre,(Vec{1,1,1}-n)*.5,d,.25,extra->gas.air().flux(centre,d)});
+                result.push_back({centre,(Vec{1,1,1}-n)*.5,d,open,extra->gas.air().flux(centre,d)});
             }
         }
-        return result;
+    } else {
+        result.reserve(air.links.size());
+        for(auto &link:air.links) if(link.b>=0) {
+            auto &a=air.cells[link.a],&b=air.cells[link.b];
+            double size=std::min(a.size,b.size);
+            Vec n{double(link.axis==0),double(link.axis==1),double(link.axis==2)};
+            Vec p=a.size<=b.size?a.centre+n*(size*.5):b.centre-n*(size*.5);
+            result.push_back({p,(Vec{1,1,1}-n)*size,link.axis,link.area,link.rate});
+        }
     }
-    result.reserve(air.links.size());
-    for(auto &link:air.links) if(link.b>=0) {
-        auto &a=air.cells[link.a],&b=air.cells[link.b];
-        double size=std::min(a.size,b.size);
-        Vec n{double(link.axis==0),double(link.axis==1),double(link.axis==2)};
-        Vec p=a.size<=b.size?a.centre+n*(size*.5):b.centre-n*(size*.5);
-        result.push_back({p,(Vec{1,1,1}-n)*size,link.axis,link.area,link.rate});
+    // Both the chart and 3D arrows should lie within the open strip.
+    for(auto &f:result) {
+        int band=f.axis==1?2:1;
+        double width=f.span[band];
+        if(!f.area || f.area>=width*width) continue;
+        for(auto &s:air.sheets) if(s.travel && s.owner.solid().body.pose().z[f.axis] && s.shape->contains(f.centre)) {
+            auto unit=band==1?Vec{0,1,0}:Vec{0,0,1};
+            double inset=(width-f.area/width)*.5;
+            f.centre=f.centre+unit*(s.travel<0?inset:-inset);
+            f.span=f.span-unit*(2*inset);
+            break;
+        }
     }
     return result;
 }
@@ -527,7 +572,7 @@ DraftSite::ApertureFlow DraftSite::selected(std::span<const Face> faces) const {
         if(f.span.x>1 || f.span.y>1 || f.span.z>1) continue;
         result.tiles.push_back(f);
         // A single coarse face carries no evidence for separate bands.
-        if(f.span[band]>.5) result.whole+=f.rate;
+        if(std::max({f.span.x,f.span.y,f.span.z})>.5) result.whole+=f.rate;
         else if(f.centre[band]<cut.lo[band]+.5) result.low+=f.rate;
         else result.high+=f.rate;
     }
@@ -544,7 +589,8 @@ Scene DraftSite::scene(Style style) const {
     auto add=[&](Box b,unsigned colour) {
         if(style==Style::grid) {
             auto snap=[](Vec v) {return Vec{std::round(v.x*128),std::round(v.y*128),std::round(v.z*128)}*(1./128);};
-            gridBox(s,{snap(b.lo),snap(b.hi)},id++,colour);
+            Box snapped{snap(b.lo),snap(b.hi)};
+            if(volume(snapped)>0) gridBox(s,snapped,id++,colour);
         }
         else meshBox(s,b,id++,colour);
     };
@@ -566,7 +612,8 @@ Scene DraftSite::scene(Style style) const {
     }
     for(int slot=0;slot<int(air.sheets.size());++slot) {
         auto &sheet=air.sheets[slot];
-        if(!sheet.shape) continue;
+        auto slab=sheet.exposed();
+        if(!slab) continue;
         auto &p=sheet.owner.solid().body.pose();
         auto kind=material(slot);
         auto local=[&](double u,double v,double w,double h,double thick,unsigned col) {
@@ -575,11 +622,13 @@ Scene DraftSite::scene(Style style) const {
                 std::swap(u,v);
                 std::swap(w,h);
             }
-            add({p.point({u,v,-thick}),p.point({u+w,v+h,thick})},col);
+            Box visible=intersection({p.point({u,v,-thick}),p.point({u+w,v+h,thick})},
+                                     {slab->lo-p.z*.1,slab->hi+p.z*.1});
+            if(volume(visible)>0) add(visible,col);
         };
         if(kind==1) {
             // Staggered ashlar over recessed mortar.
-            add(*sheet.shape,0x083e4447);
+            add(*slab,0x083e4447);
             for(int row=0;row<4;++row) for(int col=-int(row%2);col<2;++col) {
                 double left=.5*col+.25*(row%2);
                 double start=std::max(0.,left),end=std::min(1.,left+.5);
@@ -590,7 +639,7 @@ Scene DraftSite::scene(Style style) const {
         }
         if(kind==2 || kind==3) {
             bool copper=kind==2;
-            add(*sheet.shape,copper?0x13713c29:0x083a424c);
+            add(*slab,copper?0x13713c29:0x083a424c);
             for(int j=0;j<3;++j) {
                 double x=j/3.;
                 local(x+.014,.014,.305,.972,.037,copper?0x13db7946:0x08778696);
@@ -601,12 +650,12 @@ Scene DraftSite::scene(Style style) const {
             continue;
         }
         if(kind==4) {
-            add(*sheet.shape,0x08927b48);
+            add(*slab,0x08927b48);
             for(int i=0;i<3;++i) for(int j=0;j<3;++j)
                 local(i/3.+.013,j/3.+.013,.307,.307,.048,(i+j)%2?0x08ebc468:0x08f1cf87);
             continue;
         }
-        add(*sheet.shape,0x044a291b);
+        add(*slab,0x044a291b);
         for(int j=0;j<6;++j) local(.01,j/6.+.006,.98,.154,.038,j%2?0x04ad653b:0x04bf7848);
         for(double v:{.05,.89}) {
             local(.01,v,.98,.06,.054,0x0839464c);

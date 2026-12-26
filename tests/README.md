@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Adjustable openings
+
+R11c [field checks](air_field.cpp) sum open area and each side's contact area independently on fine and adaptive grids before and after stepping. The first heated tile under a 1/8 m gap has exactly 0.1875 m² of contact. Check the analytical film transfer, retention at full retraction, save/load and rejection of invalid offsets without mutation.
+
+[Air Lab tests](air_lab.cpp) compare all three histories against the geometric opening for both wall travel directions, including 1/64 m, 63/64 m, full travel and closure. Check arrow positions, unchanged stored heat at movement, parked heat, a roof opening under wind, a cleared scene, cold restart and a paused edit resumed across providers. [Longer experiment](../benchmarks/README.md#adjustable-openings).
+
 ## Air Lab materials
 
 R11b [field test](air_field.cpp) introduces three conductivities side by side. Compare the second tick's stored heat against a single 0.25 m² hot tile and the analytical series resistance of air film and half a skin. Check the outer layer's heat capacity from volume, density and specific heat. Reject invalid and repeated stock issuance and unrecognized material profiles. Compare continuation after loading, including energy and gas budgets.

@@ -527,10 +527,16 @@ AirMaterials::AirMaterials(std::shared_ptr<const AirPanels> panels,std::vector<S
         };
         auto &def=slot.owner->definitions().front();
         auto slab=world(def.support);
-        require(geometry && std::find(geometry->slabs.begin(),geometry->slabs.end(),slab)!=geometry->slabs.end());
+
         int d=0;
         while(d<3 && (slab.hi[d]-slab.lo[d]!=1./16 || slab.lo[d]+slab.hi[d]!=std::floor(slab.lo[d]+slab.hi[d]))) ++d;
         require(d<3);
+        if(slot.exposed) {
+            auto b=*slot.exposed;
+            require(intersection(slab,b)==b && volume(b)>0 && b.lo[d]==slab.lo[d] && b.hi[d]==slab.hi[d]);
+            slab=b;
+        }
+        require(geometry && std::find(geometry->slabs.begin(),geometry->slabs.end(),slab)!=geometry->slabs.end());
         int u=(d+1)%3,v=(d+2)%3;
         for(auto &other:occupied) if(other.lo[d]==slab.lo[d] && other.hi[d]==slab.hi[d])
             require(volume(intersection(slab,other))==0);
@@ -542,7 +548,8 @@ AirMaterials::AirMaterials(std::shared_ptr<const AirPanels> panels,std::vector<S
             auto &patch=face.patch;
             double sign=pose.direction(axes[patch.axis])[d]*(patch.positive?1:-1);
             if(!sign || !def.conductivity) continue; // only conducting broad faces
-            auto bounds=world(patch.bounds);
+            auto bounds=intersection(slab,world(patch.bounds));
+            if(bounds.lo[u]>=bounds.hi[u] || bounds.lo[v]>=bounds.hi[v]) continue;
             auto box=body.field().regions[face.region].support;
             double half=.5*(box.hi[patch.axis]-box.lo[patch.axis]);
             double resistance=1/coefficient+half/def.conductivity;

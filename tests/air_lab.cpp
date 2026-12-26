@@ -163,6 +163,62 @@ void construction(Style style) {
     try {copy.restore(wrong);check(false);} catch(const std::invalid_argument &) {}
     check(copy.checkpoint()==cold);
 }
+void shutters(Style style) {
+    DraftSite lab(true,style,LabModels::all);
+    lab.arrange(8);
+    auto id=lab.occupant(lab.target());
+    check(id>=0 && lab.setMaterial(id,2));
+    for(int i=0;i<80;++i) lab.step();
+    auto before=lab.checkpoint();
+    check(!lab.slide(65) && !lab.slide(-65) && lab.checkpoint()==before);
+    for(int off:{1,-1,8,-8,32,-32,41,-55,63,64,-64,0}) {
+        double stored[3];
+        for(int j=0;j<3;++j) {
+            lab.view=AirView(j);
+            stored[j]=lab.panel(id).budget().stored;
+        }
+        check(lab.slide(off) && lab.faces().empty() && lab.material(id)==2);
+        auto file=lab.checkpoint();
+        DraftSite resumed(true,style==Style::grid?Style::mesh:Style::grid);
+        resumed.restore(file);
+        check(resumed.checkpoint()==file && resumed.travel()==off);
+        check(lab.opening()==std::abs(off)/64.);
+        for(int j=0;j<3;++j) {
+            resumed.view=AirView(j);
+            check(resumed.panel(id).budget().stored==stored[j]);
+        }
+        for(int i=0;i<3;++i) {lab.step();resumed.step();}
+        check(lab.checkpoint()==resumed.checkpoint());
+        for(int j=0;j<3;++j) {
+            lab.view=AirView(j);
+            auto cut=lab.selected(lab.faces());
+            double open=0;
+            for(auto f:cut.tiles) {
+                open+=f.area;
+                check(!lab.air.sheets[id].exposed() || !lab.air.sheets[id].exposed()->contains(f.centre));
+            }
+            check(open==lab.opening());
+            if(std::abs(off)==64) check(lab.panel(id).budget().stored==stored[j]);
+        }
+    }
+    check(lab.slide(-8));
+    lab.restart();
+    check(lab.travel()==-8 && lab.material(id)==2 && lab.panelEnergy()==0);
+    check(lab.toggle() && !lab.slide(1) && lab.opening()==1);
+    check(lab.toggle() && lab.travel()==0);
+    lab.arrange(9);
+    lab.axis=1;
+    lab.cursor[0]=3;
+    lab.cursor[1]=4;
+    check(lab.slide(16));
+    lab.setWind(.6);
+    lab.step();
+    check(lab.opening()==.25 && lab.selected(lab.faces()).tiles.size()==2);
+    lab.arrange(0);
+    lab.step();
+    lab.view=AirView::experimental;
+    check(!lab.faces().empty());
+}
 void sequence() {
     Replay grid(Style::grid),mesh(Style::mesh);
     for(auto phase:script) {
@@ -207,7 +263,7 @@ void sequence() {
 int main() {
     try {
         sequence();
-        for(auto style:{Style::grid,Style::mesh}) {playable(style);construction(style);}
+        for(auto style:{Style::grid,Style::mesh}) {playable(style);construction(style);shutters(style);}
     }
     catch(const std::exception &e) {std::cerr<<e.what()<<'\n';return 1;}
 }

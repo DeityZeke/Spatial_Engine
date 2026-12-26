@@ -2,6 +2,23 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Adjustable openings
+
+R11c [driver](air_lab_vents.cpp) · [results](results/README.md#adjustable-openings). Release with `SPATIAL_CLEARING=ON`.
+
+```powershell
+cmake --build build --target air_lab_vents
+build/air_lab_vents.exe | Set-Content -Encoding ascii build/vents-final.csv
+```
+
+Use the grid client headlessly, still air, 50 ms steps, 500 g dry fuel and 4.5 kg/h. Each model owns its own gas, panels and fuel.
+
+- **Capped.** Seal preset 9 for 240 s. Fork one coordinated save at eight positions. Hold for 60 s, fully open the shutter for 60 s with the fire still enabled, then extinguish and purge for 60 s. Check the first sample with full predicted air heating (12,600 W). Histories within a model start each branch identically. Different models already have different gas and fuel when the save is made.
+- **Open shaft.** Start preset 8 cold in each position and run for 200 s. Compare full retraction with the [R11b](#air-lab-materials) permanently open intake.
+- **Equal energy.** Use the R11b preset 6 geometry and all five stocks. Seed each of the three histories with 1 MJ evenly divided among 26 installed panels. Run 300 s from 12 °C air without ignition. This is a benchmark initial condition outside normal save semantics.
+
+CSV times restart at each phase. Sample the first tick, 1 s, then every second for short phases and every 5 s otherwise. Branch identifies original travel in 1/64 m units. Travel gives the current setting. Positive opens low, negative high. Preset 6 has no shutter, so its zero travel and 1 m² opening are consistent. Inlet flows are positive into the chamber. Whole-face readings lack band resolution. Separate positive and negative totals preserve simultaneous opposing streams even within one band. The shaft probe is at Y = 3 m. O₂ is a fraction, soot is field-wide, fuel use and external heat export are cumulative. At every sample sum measured aperture areas against the shutter geometry, reconcile heat including exterior export to 0.001 J and soot to 1e−8 g.
+
 ## Air Lab materials
 
 R11b [driver](air_lab_materials.cpp) · [results](results/README.md#air-lab-materials). Use a Release build with `SPATIAL_CLEARING=ON`.

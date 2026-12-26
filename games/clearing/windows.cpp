@@ -162,7 +162,24 @@ struct Game {
     void siteKey(int k) {
         auto &s=*site;
         auto &a=s.air;
-        if(k>='0' && k<='7') {s.arrange(k-'0');dirty=true;}
+        if(k>='0' && k<=(s.trial?'9':'7')) {
+            s.arrange(k-'0');
+            if(s.trial && focusFace) focusPanel();
+            dirty=true;
+        }
+        if(s.trial && (k==VK_OEM_4 || k==VK_OEM_6 || k=='X')) {
+            int prior=s.travel(),n=std::abs(prior);
+            // Fine steps near closure, then eighths of a metre.
+            if(k==VK_OEM_6) n=n<8?std::max(1,n*2):std::min(64,n+8);
+            if(k==VK_OEM_4) n=n<=8?n/2:n-8;
+            if(s.slide(k=='X'?-prior:prior<0?-n:n)) {
+                s.editing=true;
+                dirty=true;
+            } else {
+                notice="Fit a panel with Space first";
+                until=GetTickCount64()+1800;
+            }
+        }
         if(k=='P') paused=!paused;
         if(k=='H') show=!show;
         if(k=='F') {

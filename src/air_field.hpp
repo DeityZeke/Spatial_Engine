@@ -60,6 +60,12 @@ struct AirField {
         std::optional<Box> shape;
         std::vector<Contact> contacts;
         std::shared_ptr<const ThermalStencil> stencil;
+        // Shape is the fixed frame. Signed travel moves a full slab into
+        // an insulated pocket, exposing the low (+) or high (-) edge.
+        int travel{};
+        static constexpr int steps=64;
+        std::optional<Box> exposed() const;
+        double opening() const;
         SheetMaterial material() const {
             auto &m=owner.definitions().front();
             return {m.density,m.specificHeat,m.conductivity};
@@ -110,7 +116,7 @@ struct AirField {
     // shape parks that owner insulated, keeping all its stored heat.
     // Issue parked stock once, before stepping. Layout alone still adds timber.
     void issueSheets(std::span<const SheetMaterial>);
-    void layout(std::span<const std::optional<Box>>);
+    void layout(std::span<const std::optional<Box>>,std::span<const int> travel={});
     // Exhaustive mode is a parity control for the quiet-region scheduler.
     // Optional cumulative wall-clock milliseconds. Excluded from checkpoints.
     struct Timings { double schedule{},residency{},refine{},pressure{},exchange{},summary{}; };
@@ -157,7 +163,7 @@ struct AirField {
     void publishHeat(std::span<const Gas>);
     static void clipHeat(Aggregate &,Box,Vec,double,const Gas &);
     static void observe(Page &,Aggregate &,Vec,double,Gas);
-    void patch(std::span<const std::optional<Box>>);
+    void patch(std::span<const std::optional<Box>>,std::span<const int> travel={});
     void advance(bool exhaustive,Timings *,BoundaryHeat *);
     std::vector<unsigned char> plan(Work &) const;
     void adapt(const std::vector<unsigned char> &,const AirField &);

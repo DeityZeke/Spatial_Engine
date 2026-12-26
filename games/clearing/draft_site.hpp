@@ -100,6 +100,9 @@ struct DraftSite {
     int occupant(Box) const;
     void arrange(int);
     bool toggle();
+    bool slide(int travel);
+    int travel() const;
+    double opening() const;
     save::Bytes checkpoint() const;
     void restore(records::View);
     double lift() const;
@@ -107,7 +110,7 @@ struct DraftSite {
     Scene scene(Style) const;
   private:
     DraftSite(bool,std::optional<Style>,LabModels,const DraftSite *design,int slot,size_t type);
-    void layout(const std::vector<std::optional<Box>> &);
+    void layout(const std::vector<std::optional<Box>> &,std::span<const int> travel={});
     void invalidateFlow();
 };
 }

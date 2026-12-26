@@ -139,6 +139,54 @@ static void sheetMaterials() {
     check(a.save()==resumed.save());
     balanced(a);
 }
+static void shutters() {
+    for(auto mode:{Field::Resolution::adaptive,Field::Resolution::fine}) {
+        Field f(6,6,mode);
+        std::array<std::optional<Box>,1> layout{plate(3,0,3,0)};
+        auto flame=trial(0).fires.front();
+        f.fires.push_back(flame);
+        for(int offset:{8,-8,17,-48,63,64,0}) {
+            f.layout(layout,std::array{offset});
+            auto checkArea=[&](const Field &field) {
+                auto &s=field.sheets.front();
+                double open=std::abs(offset)/64.;
+                check(s.opening()==open && s.travel==offset);
+                double skin[2]{},through=0;
+                for(auto patch:s.contacts) skin[patch.positive]+=patch.area;
+                for(auto &l:field.links) if(l.b>=0 && !l.axis) {
+                    auto &a=field.cells[l.a],&b=field.cells[l.b];
+                    auto p=(a.size<=b.size?a:b).centre;
+                    if(a.centre.x<3 && b.centre.x>3 && p.y<1 && p.z>=3 && p.z<4)
+                        through+=l.area;
+                }
+                check(through==open && skin[0]==1-open && skin[1]==1-open);
+            };
+            checkArea(f);
+            auto stored=f.sheets[0].owner.budget().stored;
+            f.step();
+            checkArea(f);
+            if(offset==8) {
+                f.step();
+                // 1/8 m shutter travel uncovers a quarter of the hot tile.
+                double rise=21000*Field::dt/(.125*Field::capacity);
+                auto q=rise*.1875*Field::dt/(1./8+1./(256*Field::timber.conductivity));
+                check(std::abs(f.sheets[0].owner.budget().stored-q)<1e-9);
+            }
+            if(offset==64) check(f.sheets[0].owner.budget().stored==stored);
+            balanced(f);
+            auto back=Field::load(f.save());
+            checkArea(back);
+            check(back.save()==f.save());
+        }
+        auto old=f.save();
+        reject([&]{f.layout(layout,std::array{65});});
+        reject([&]{f.layout(layout,std::array{-65});});
+        reject([&]{f.layout(layout,std::array{1,2});});
+        layout[0].reset();
+        reject([&]{f.layout(layout,std::array{8});});
+        check(f.save()==old);
+    }
+}
 static void front(bool csv) {
     using R=Field::Resolution;
     if(csv) std::cout<<"case,mode,ticks,mean_ms,p95_ms,p99_ms,leaves,tracers,tracked_B,merges,sleeping,skipped_faces,first_export_0.001_s,export,peak_export_error,stored_smoke,stored_heat_J,residual_J,residual_air,residual_O2,residual_smoke\n";
@@ -712,6 +760,7 @@ int main(int argc,char**argv) {
         return 0;
     }
     sheetMaterials();
+    shutters();
     // The wide fire trial expands horizontal extent within a fixed volume budget.
     reject([]{Field tooWide(Field::maxWidth+1,2);});
     reject([]{Field tooTall(2,Field::maxHeight+1);});

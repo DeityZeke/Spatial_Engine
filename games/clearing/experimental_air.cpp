@@ -1,4 +1,5 @@
 #include "draft_site.hpp"
+#include "air_panels.hpp"
 
 namespace clearing {
 namespace {
@@ -29,12 +30,15 @@ void LabAir::changeWood(bool swap) {
 }
 void LabAir::advance(const AirField &layout,const Comparison &pair) {
     std::vector<Box> staged;
-    if(!pair.fresh) for(auto &sheet:layout.sheets) if(sheet.shape) staged.push_back(*sheet.shape);
+    if(!pair.fresh) for(auto &sheet:layout.sheets) if(auto b=sheet.exposed()) staged.push_back(*b);
+    size_t open=3*11*12*12;
+    if(!pair.fresh && pair.policy.panels)
+        for(auto &t:panelTiles(*pair.policy.panels,{6,6,6})) open-=t.open==0;
     auto w=gas.advance(layout.wind,pair.policy.panels,&solids);
     if(!pair.fresh) previous.swap(staged);
     exports=exports+Gas{0,w.air.exported.joules,-w.exportedDeficit,w.air.exported.smoke};
     prepared=w.air.cells;
-    links=3*11*12*12-4*previous.size(); // open internal display faces
+    if(!pair.fresh) links=open;
     if(!fire().fuel) gas.enable(0,false);
 }
 Gas LabAir::residual() const {

@@ -34,6 +34,9 @@ Rigid placement(Box b,int w,int h) {
     }
     throw std::invalid_argument("Unsupported barrier");
 }
+Vec shift(Vec normal,int travel) {
+    return axes[normal.y?2:1]*(double(travel)/AirField::Sheet::steps);
+}
 bool cold(const AirField::Sheet &sheet) {
     auto field=sheet.owner.solid().body.field();
     return std::all_of(field.regions.begin(),field.regions.end(),[](auto &r){
@@ -96,8 +99,22 @@ void AirField::issueSheets(std::span<const SheetMaterial> materials) {
     for(auto m:materials) next.push_back(makeSheet(next,m));
     sheets.swap(next);
 }
-void AirField::layout(std::span<const std::optional<Box>> shapes) {
+std::optional<Box> AirField::Sheet::exposed() const {
+    if(!shape || !travel) return shape;
+    auto delta=shift(owner.solid().body.pose().z,travel);
+    Box b=intersection(*shape,{shape->lo+delta,shape->hi+delta});
+    if(!volume(b)) return {};
+    return b;
+}
+double AirField::Sheet::opening() const {
+    auto b=exposed();
+    return b?1-16*volume(*b):1;
+}
+void AirField::layout(std::span<const std::optional<Box>> shapes,std::span<const int> travel) {
     check(shapes.size()<=96 && shapes.size()>=sheets.size());
+    check(travel.empty() || (!sparse() && travel.size()==shapes.size()));
+    for(size_t i=0;i<travel.size();++i)
+        check(travel[i]>=-Sheet::steps && travel[i]<=Sheet::steps && (shapes[i] || !travel[i]));
     if(sparse()) {
         for(auto &b:shapes) if(b) placement(*b,width,height);
         auto keys=schedule(shapes);
@@ -109,9 +126,9 @@ void AirField::layout(std::span<const std::optional<Box>> shapes) {
             return;
         }
     }
-    patch(shapes);
+    patch(shapes,travel);
 }
-void AirField::patch(std::span<const std::optional<Box>> shapes) {
+void AirField::patch(std::span<const std::optional<Box>> shapes,std::span<const int> travel) {
     auto next=sheets;
     using Key=std::pair<int,int>; // negative-side leaf and normal axis
     std::map<Key,int> dirty;
@@ -125,17 +142,20 @@ void AirField::patch(std::span<const std::optional<Box>> shapes) {
     // Remove all old faces before adding replacements so swaps are legal.
     for(size_t i=0;i<sheets.size();++i)
         if(sheets[i].shape && shapes[i]!=sheets[i].shape)
-            cover(sheets[i].owner.solid().body.pose(),-1);
+            cover(placement(*sheets[i].shape,width,height),-1);
     for(size_t i=0;i<shapes.size();++i) {
         if(i>=next.size()) next.push_back(makeSheet(next,timber));
         auto &sheet=next[i];
-        if(shapes[i]==sheet.shape) continue;
+        int offset=travel.empty()?(shapes[i]==sheet.shape?sheet.travel:0):travel[i];
+        if(shapes[i]==sheet.shape && offset==sheet.travel) continue;
+        sheet.travel=offset;
         sheet.contacts.clear();
         if(shapes[i]) {
             for(size_t j=0;j<shapes.size();++j) if(i!=j) check(shapes[i]!=shapes[j]);
             auto pose=placement(*shapes[i],width,height);
-            sheet.owner.place(100+i,pose);
             cover(pose,int(i));
+            pose.origin=pose.origin+shift(pose.z,offset);
+            sheet.owner.place(100+i,pose);
         }
         sheet.shape=shapes[i];
     }
@@ -165,11 +185,22 @@ void AirField::emit(int i,int d,Sheet *wall,std::vector<Flux> &out) const {
     auto &c=cells[i];
     Vec plane=c.centre+axes[d]*(c.size*.5);
     auto pair=[&](int j,double area) {
-        if(!wall) out.push_back({i,j,d,area,.5*(c.size+cells[j].size),0});
-        else {
-            wall->contacts.push_back({i,false,area});
-            wall->contacts.push_back({j,true,area});
+        if(wall) {
+            double covered=area;
+            if(wall->travel) {
+                auto b=wall->exposed();
+                int u=d==1?2:1;
+                auto &tile=c.size<=cells[j].size?c:cells[j];
+                double centre=tile.centre[u],half=tile.size*.5;
+                covered=b?tile.size*std::max(0.,std::min(centre+half,b->hi[u])-std::max(centre-half,b->lo[u])):0;
+            }
+            if(covered>0) {
+                wall->contacts.push_back({i,false,covered});
+                wall->contacts.push_back({j,true,covered});
+                area-=covered;
+            }
         }
+        if(area>0) out.push_back({i,j,d,area,.5*(c.size+cells[j].size),0});
     };
     int j=index(plane);
     if(c.size<=cells[j].size) pair(j,c.size*c.size);
@@ -196,7 +227,7 @@ void AirField::rebuild() {
         auto &s=sheets[i];
         s.contacts.clear();
         if(!s.shape) continue;
-        auto pose=s.owner.solid().body.pose();
+        auto pose=placement(*s.shape,width,height);
         int axis=pose.z.x?0:pose.z.y?1:2;
         auto p=pose.origin-axes[axis];
         int id=block(int(p.x),int(p.y),int(p.z));
@@ -710,7 +741,7 @@ void AirField::solve(bool exhaustive,Work &stats,Timings *cost,BoundaryHeat *hea
     }
     std::vector<std::pair<Sheet *,MaterialAssembly>> staged;
     staged.reserve(sheets.size());
-    for(auto &sheet:sheets) if(sheet.shape) {
+    for(auto &sheet:sheets) if(!sheet.contacts.empty()) {
         if(!exhaustive && cold(sheet) &&
            std::all_of(sheet.contacts.begin(),sheet.contacts.end(),[&](auto patch){
                return s[patch.cell].temp==ambient;
@@ -844,7 +875,7 @@ void AirField::checkpointHeader(records::Writer &w) const {
     }
     w.put(unsigned(sheets.size()));
     for(auto &s:sheets) {
-        w.put(bool(s.shape));
+        w.put(!s.shape?0u:!s.travel?1u:unsigned(2+Sheet::steps+s.travel));
         if(s.shape) w.box(*s.shape);
         auto data=MaterialCheckpoint{s.owner,0,{}}.encode();
         w.put(unsigned(data.size()));
@@ -872,7 +903,8 @@ save::Bytes AirField::save() const {
 save::Bytes AirField::checkpointFile(const records::Writer &w) const {
     check(w.data.size()+8<=(sparse()?sparseLimit:save::maxBytes));
     records::Writer file;
-    file.put(sparse()?0x02524941:0x01524941);
+    bool moving=std::any_of(sheets.begin(),sheets.end(),[](auto &s){return s.travel!=0;});
+    file.put(sparse()?0x02524941:moving?0x03524941:0x01524941);
     file.put(records::checksum(w.data));
     file.data.insert(file.data.end(),w.data.begin(),w.data.end());
     return file.data;
@@ -881,7 +913,7 @@ AirField AirField::load(records::View data,std::span<const SheetMaterial> allowe
     records::Reader r{data};
     auto tag=r.get();
     bool paged=tag==0x02524941;
-    check(paged?data.size()<=sparseLimit:tag==0x01524941 && data.size()<=save::maxBytes);
+    check(paged?data.size()<=sparseLimit:(tag==0x01524941 || tag==0x03524941) && data.size()<=save::maxBytes);
     auto hash=r.get();
     check(hash==records::checksum(r.rest));
     auto gas=[&] {return Gas{r.real(),r.real(),r.real(),r.real()};};
@@ -903,7 +935,9 @@ AirField AirField::load(records::View data,std::span<const SheetMaterial> allowe
     check(count<=96);
     for(unsigned i=0;i<count;++i) {
         std::optional<Box> box;
-        if(r.get()) box=r.box();
+        unsigned code=r.get();
+        check(code<=1 || (tag==0x03524941 && code<=2+2*Sheet::steps && code!=2+Sheet::steps));
+        if(code) box=r.box();
         auto m=MaterialCheckpoint::decode(r.take(r.get())).material;
         auto defs=m.definitions();
         check(m.highWater()==100+i && m.solid().body.field().domain==100+i && m.pieces().empty() && defs.size()==1 &&
@@ -915,6 +949,8 @@ AirField AirField::load(records::View data,std::span<const SheetMaterial> allowe
         check(sheet.stencil->matches(m.solid().body));
         if(box) {
             auto p=placement(*box,w,h),q=m.solid().body.pose();
+            if(code>1) sheet.travel=int(code)-2-Sheet::steps;
+            p.origin=p.origin+shift(p.z,sheet.travel);
             check(p.origin==q.origin && p.x==q.x && p.y==q.y && p.z==q.z);
         }
         sheet.owner=std::move(m);
