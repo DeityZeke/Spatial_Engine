@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Deferred atmospheric evolution
+
+[R10t implementation](../src/README.md#deferred-atmospheric-evolution) · [Measurements](../benchmarks/results/README.md#deferred-atmospheric-evolution). In [combustion_air](combustion_air.cpp), compare predicted windows at periods 8 and 32 with eager distributed incremental evolution and an unobserved twin. Check a changing hot count during a held interval with zero temperature gathers, gas or oxygen donors, publication writes and settlements. Compare exports, appointments, totals, full-domain queries, profiles, cell-centre observations and a retained age-three reader. Reject a hot source after settling, then retry through renewal. Exercise wind, sealed geometry, relight and a bridge insertion that shifts packed addresses before joining two deferred supports. Cadence tests also run the variant with recurring guard reads.
+
+[lining](lining.cpp) introduces timber contacts at age four and then vents the chamber. Compare the first interruption and later receipts, stored heat, gas, oxygen and exports exactly against eager stepping. Existing heat-only wake and changing-boundary tests exercise both variants. These tests establish local equivalence to the existing interval model on these inputs. The original full-cadence approximation gap remains open.
+
 ## Incremental atmospheric routing
 
 [Combustion air](combustion_air.cpp) compares incremental transport against full scan through expansion, relocation, joins, wind changes, interleaved quiet addresses, and exact first-arrival reductions. Growth must exercise ordered insertion without redoing transport. In a second fixture a bridge joins two supports beside a populated distant region. Check retained membership, new oxygen rows and unchanged physical probes against both indexed and distributed interval controls. Reject a new high-energy deposit after staging, check the retained reader and retry. [Lining](lining.cpp) includes both new paths in hot-wall wake, closure and reversal.

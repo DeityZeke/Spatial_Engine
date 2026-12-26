@@ -13,7 +13,8 @@ class CombustionAir {
     // movement holds weak pressure snapshots. interval can also hold
     // their starting transport rates. The period includes the refresh.
     enum class Execution { scan, local, selective, soa, indexed, shared, movement, interval,
-                           distributedMovement, distributedInterval, incremental, distributedIncremental };
+                           distributedMovement, distributedInterval, incremental, distributedIncremental,
+                           deferred, predicted };
     struct Fire {
         FuelCharge charge;
         Burner burner;
@@ -62,6 +63,7 @@ class CombustionAir {
         double get(unsigned) const;
         void add(unsigned,double);
     };
+    double observed(Deficits::Cell) const;
     struct Step;
     SharedAir field;
     Execution execution;

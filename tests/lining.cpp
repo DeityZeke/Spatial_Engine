@@ -243,6 +243,30 @@ void boundaries(CombustionAir::Execution method) {
     }
     check(cached && shared==(method==E::shared));
 }
+void interruptPlan() {
+    using E=CombustionAir::Execution;
+    CombustionAir a(6,4,world,R::fine,false,E::predicted),b(6,4,world,R::fine,false,E::distributedIncremental);
+    for(auto *p:{&a,&b}) p->light(source,.5,rate);
+    for(int i=0;i<10000;++i) {
+        if(i==400) for(auto *p:{&a,&b}) p->enable(0,false);
+        auto w=a.advance(0);
+        b.advance(0);
+        if(!w.air.guardSkips || w.air.oldest!=4) continue;
+        Chamber box(timber),ref(timber);
+        for(int j=0;j<40;++j) {
+            if(j==20) {box.bind(false);ref.bind(false);}
+            auto x=a.advance(0,box.panels,&box.lining);
+            auto y=b.advance(0,ref.panels,&ref.lining);
+            if(!j) check(x.air.settledTiles==w.air.deferredTiles && x.air.invalidated==1);
+            check(x.air.exported==y.air.exported && x.exportedDeficit==y.exportedDeficit);
+            check(a.air().inventory()==b.air().inventory() && a.deficit()==b.deficit());
+            check(box.lining.stored()==ref.lining.stored());
+            check(box.lining.last().net()==ref.lining.last().net());
+        }
+        return;
+    }
+    check(false);
+}
 void residual(R mode) {
     Chamber box(timber);
     CombustionAir air(6,4,world,mode);
@@ -280,8 +304,9 @@ int main() {
     relocation();
     rollback();
     observation();
+    interruptPlan();
     using E=CombustionAir::Execution;
-    for(auto method:{E::selective,E::indexed,E::shared,E::movement,E::interval,E::distributedMovement,E::distributedInterval,E::incremental,E::distributedIncremental}) wake(method);
-    for(auto method:{E::indexed,E::shared,E::movement,E::interval,E::distributedMovement,E::distributedInterval,E::incremental,E::distributedIncremental}) boundaries(method);
+    for(auto method:{E::selective,E::indexed,E::shared,E::movement,E::interval,E::distributedMovement,E::distributedInterval,E::incremental,E::distributedIncremental,E::deferred,E::predicted}) wake(method);
+    for(auto method:{E::indexed,E::shared,E::movement,E::interval,E::distributedMovement,E::distributedInterval,E::incremental,E::distributedIncremental,E::deferred,E::predicted}) boundaries(method);
     for(auto r:{R::fine,R::mixed}) residual(r);
 }

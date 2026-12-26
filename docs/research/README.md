@@ -2,6 +2,12 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Separating pressure and renewal work
+
+[R10t](../../benchmarks/results/README.md#deferred-atmospheric-evolution) shifted the largest measured cost to the projection phase. Its timer also includes settlement, plan construction, pressure input gathering and preparation of active receiver lists. For R10u, first separate those costs from actual pressure solving. Measure elapsed time and work per region and distinguish the two active fires from renewing residuals. Check sustained and worst ticks against eager and predicted controls with the same eight-tick cadence.
+
+Try reusing a stable pressure operator or a previously valid solve only where measured costs justify it and a bounded residual check supports it. Keep endpoint checks, immediate wake, local restart, draft and sealed-chamber tests. Benchmark interruptions as well as ordinary cooling. Include full audits and sparse reads separately. The earlier post-restart error against indexed remains relevant before any gameplay promotion.
+
 ## Evaluating planned evolution on demand
 
 [R10s](../../benchmarks/results/README.md#incremental-atmospheric-routing) reduced the cost of inserting new receivers. Ordinary active ticks still averaged over 1 ms on the distributed trip. For R10t, measure how much time goes into applying an already accepted plan, including publication and inspection. Start with one isolated calm residual and compare [planned evolution](#planned-evolution-and-reversible-transitions) against eager distributed interval and its incremental routing variant. Try retaining the starting values, net changes and validity interval. Derive a current value from the committed tick without visiting every tile on every advance.

@@ -2,6 +2,14 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Deferred atmospheric evolution
+
+[Source](coupled_history.cpp) · [R10t results](results/README.md#deferred-atmospheric-evolution). Build Release `coupled_history_bench`. Run `evolution N METHOD` for N = 1 and 20, one process at a time. Use `indexed`, `spread-interval`, `spread-incremental`, `deferred` and `predicted`. Indexed recalculates movement. The remaining four use distributed eight-tick windows. The final three share incremental routing. Deferred retains temperature scans. Predicted checks interval endpoints and schedules pressure triggers.
+
+- Use the same 512 × 6 × 512 m open world, 4.5 kg/h sources and 20 Hz as the renewal trial. Burn for one minute. Extinguish the only fire or the last 18 of 20. After three more minutes, record 1,200 complete advances. Audit fuel, heat, soot and oxygen after every advance, including warm-up. Time the audit separately. Time one heat and oxygen probe at the last cooling site after each measured audit. Short probes approach clock resolution. Compare exports via the source-minus-export ledgers, sampled values, renewal counts and maximum errors across runs.
+- Timing columns use µs. Settlement is inside advancement. Count gas and oxygen publication rows separately from settled tiles, each of which writes one gas and one oxygen record. Pressure gathers exclude skipped guards. Trigger visits count candidate metre parents. The trace's error columns repeat run-wide absolute maxima. The summary uses arithmetic means and nearest-rank percentiles. Held and renewal means select ticks with any hold or renewal, respectively. Zero indicates an absent class. With 20 sources these groups overlap. Peak live bytes use the maximum post-advance sample, excluding the preallocated trace.
+- Repeat `move open fine 6 METHOD` for incremental eager and predicted execution. Compare all 68 minute records including the return and cooldown. In this revision `binding_us` covers gas route binding. Active selection and receiver preparation now occur after regional eligibility and count toward projection. Gas and oxygen publication columns exclude settlement. Use whole-step timings across revisions.
+
 ## Incremental atmospheric routing
 
 [Source](coupled_history.cpp) · [Results](results/README.md#incremental-atmospheric-routing). Build Release `coupled_history_bench`. Keep the physics fixed within each comparison. Pair `indexed` with `incremental` at full cadence and `spread-interval` with `spread-incremental` at the [distributed eight-tick cadence](#distributed-regional-renewal).

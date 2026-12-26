@@ -27,6 +27,8 @@ constexpr std::string_view label(E e) {
         case E::distributedInterval:return "spread-interval";
         case E::incremental:return "incremental";
         case E::distributedIncremental:return "spread-incremental";
+        case E::deferred:return "deferred";
+        case E::predicted:return "predicted";
     }
     throw std::invalid_argument("Unknown execution");
 }
@@ -186,6 +188,50 @@ void routingTrial() {
             check(control.oxygenRecords()==candidate.oxygenRecords());
         }
     }
+}
+
+// The isolated fixture has one cooling source. With 20 sources the first
+// two stay lit throughout the measured minute. All audits are outside advance.
+void evolutionTrial(E method,int count) {
+    struct Row {
+        double us,audit,probe,settle,heat,soot,missing,pointJ,pointO;
+        size_t bytes,gather,gas,oxygen,plans,defer,skips,settled,triggers,renew,held;
+    };
+    std::vector<Row> rows(ticks);
+    auto base=allocation::live;
+    CombustionAir a(512,6,{{},{512,6,512}},R::fine,true,method);
+    for(int j=0;j<count;++j) a.light(location(j/2)+Vec{384.*(j%2),0,0},stock,rate);
+    Ledger ledger;
+    Errors errors;
+    Vec p=location((count-1)/2);
+    for(int t=-4*ticks;t<ticks;++t) {
+        if(t==-3*ticks) for(int j=count==1?0:2;j<count;++j) a.enable(j,false);
+        auto start=Clock::now();
+        auto w=a.advance(0);
+        double us=elapsed(start);
+        ledger.add(w,{});
+        start=Clock::now();
+        errors.audit(a,ledger,0,count);
+        double audit=elapsed(start);
+        if(t<0) continue;
+        auto &s=w.air;
+        start=Clock::now();
+        auto v=a.air().at(p);
+        auto o=a.oxygen(p);
+        double probe=elapsed(start);
+        rows[t]={us,audit,probe,s.settleUs,ledger.released-ledger.other-ledger.exportJ,
+            ledger.kg*2.1-ledger.exportG,ledger.kg*1.244/FuelCharge::oxygenKgPerM3-ledger.exportO,
+            v.joules,o,allocation::live-base,s.gathered,s.gasPublished,w.oxygenPublished,s.planTiles,
+            s.deferredTiles,s.guardSkips,s.settledTiles,s.triggerVisits,s.renewals,s.holds};
+    }
+    std::cout<<"sources,method,tick,advance_us,audit_us,probe_us,settle_us,live_bytes,gathered,gas_writes,oxygen_writes,"
+               "plan_tiles,deferred_tiles,guard_skips,settled_tiles,trigger_visits,renewals,holds,ledger_J,ledger_g,"
+               "ledger_m3,probe_J,probe_O2,error_J,error_g,error_m3\n";
+    int i=0;
+    for(auto &v:rows) std::cout<<count<<','<<label(method)<<','<<++i<<','<<v.us<<','<<v.audit<<','<<v.probe
+        <<','<<v.settle<<','<<v.bytes<<','<<v.gather<<','<<v.gas<<','<<v.oxygen<<','<<v.plans<<','<<v.defer
+        <<','<<v.skips<<','<<v.settled<<','<<v.triggers<<','<<v.renew<<','<<v.held<<','<<v.heat<<','<<v.soot
+        <<','<<v.missing<<','<<v.pointJ<<','<<v.pointO<<','<<errors.energy<<','<<errors.soot<<','<<errors.oxygen<<'\n';
 }
 
 void renewalTrial(E method,int count,bool offset) {
@@ -724,10 +770,21 @@ int main(int argc,char **argv) try {
         quietSweep();
         return 0;
     }
+    if(argc==4 && std::string_view(argv[1])=="evolution") {
+        std::string_view count=argv[2];
+        if(count!="1" && count!="20") return 2;
+        for(auto e:{E::indexed,E::distributedInterval,E::distributedIncremental,E::deferred,E::predicted})
+            if(label(e)==argv[3]) {
+                std::cout<<std::setprecision(17);
+                evolutionTrial(e,count=="1"?1:20);
+                return 0;
+            }
+        return 2;
+    }
     if(argc==5 && std::string_view(argv[1])=="renew") {
         std::string_view history=argv[2],count=argv[3];
         if((history!="together" && history!="offset") || (count!="2" && count!="20")) return 2;
-        for(auto e:{E::indexed,E::movement,E::interval,E::distributedMovement,E::distributedInterval,E::incremental,E::distributedIncremental}) if(label(e)==argv[4]) {
+        for(auto e:{E::indexed,E::movement,E::interval,E::distributedMovement,E::distributedInterval,E::incremental,E::distributedIncremental,E::deferred,E::predicted}) if(label(e)==argv[4]) {
             renewalTrial(e,count=="2"?2:20,history=="offset");
             return 0;
         }
@@ -736,7 +793,7 @@ int main(int argc,char **argv) try {
     if(argc<5 || argc>7) return 2;
     E execution=E::indexed;
     if(argc>=6) {
-        for(auto e:{E::scan,E::local,E::selective,E::soa,E::indexed,E::shared,E::movement,E::interval,E::distributedMovement,E::distributedInterval,E::incremental,E::distributedIncremental}) if(label(e)==argv[5]) execution=e;
+        for(auto e:{E::scan,E::local,E::selective,E::soa,E::indexed,E::shared,E::movement,E::interval,E::distributedMovement,E::distributedInterval,E::incremental,E::distributedIncremental,E::deferred,E::predicted}) if(label(e)==argv[5]) execution=e;
         if(label(execution)!=argv[5]) return 2;
     }
     std::string_view schedule=argv[1],walls=argv[2],mode=argv[3],height=argv[4];

@@ -131,6 +131,18 @@ void SharedAir::Columns::replace(std::span<const Entry> entries) {
         joules[i]=entries[i].second.joules;
     }
 }
+SharedAir::Pending SharedAir::pendingAt(Vec point) const {
+    for(auto &r:regions) if(r.pending && r.box.contains(point)) {
+        auto pos=(point-r.box.lo)*2,span=(r.box.hi-r.box.lo)*2;
+        int tile=int(pos.x)+int(span.x)*(int(pos.y)+int(span.y)*int(pos.z));
+        return {&r.window->increments[tile],r.pending};
+    }
+    return {};
+}
+SharedAir::Contents SharedAir::observed(const Key &k,Contents base) const {
+    auto [delta,n]=pendingAt(low(k));
+    return delta?evaluate(base,delta->gas,n):base;
+}
 SharedAir::Contents SharedAir::at(Vec point) const {
     auto key=address(point);
     if(columns) {
@@ -139,11 +151,26 @@ SharedAir::Contents SharedAir::at(Vec point) const {
         return it==keys.end() || *it!=key?Contents{}:entry(it-keys.begin()).second;
     }
     auto it=std::lower_bound(values.begin(),values.end(),key,[](auto &e,Key k){return e.first<k;});
-    return it==values.end() || it->first!=key?Contents{}:it->second;
+    if(it==values.end() || it->first!=key) return {};
+    return deferred?observed(key,it->second):it->second;
 }
 SharedAir::Contents SharedAir::inventory() const {
     Contents total;
-    for(size_t i=0;i<records();++i) add(total,entry(i).second);
+    // A matching directory avoids a spatial search per record in a full
+    // audit. Always reduce in the original packed order, including fallback.
+    if(!deferred) {
+        for(size_t i=0;i<records();++i) add(total,entry(i).second);
+    } else if(auto routes=publishedRoutes()) {
+        for(size_t i=0;i<records();++i) {
+            auto v=values[i].second;
+            auto [group,tile]=routes->donors[i];
+            if(group>=0 && regions[group].pending) {
+                auto &r=regions[group];
+                v=evaluate(v,r.window->increments[tile].gas,r.pending);
+            }
+            add(total,v);
+        }
+    } else for(size_t i=0;i<records();++i) add(total,observedEntry(i).second);
     return total;
 }
 SharedAir::Contents SharedAir::inventory(Box b) const {
@@ -152,7 +179,7 @@ SharedAir::Contents SharedAir::inventory(Box b) const {
     require(covered || (policy.adaptive && aligned(b,world,.5)));
     Contents total;
     for(size_t i=0;i<records();++i) {
-        auto [key,v]=entry(i);
+        auto [key,v]=observedEntry(i);
         Vec lo=low(key);
         if(covered) {
             if(b.contains(lo)) add(total,v);
@@ -237,7 +264,7 @@ SharedAir::Profile SharedAir::profile() const {
     Profile out;
     double grams=0,variance=0;
     for(size_t i=0;i<records();++i) {
-        auto [k,v]=entry(i);
+        auto [k,v]=observedEntry(i);
         double h=pitch(low(k));
         out.fineRecords+=h==.5;
         out.peakSmoke=std::max(out.peakSmoke,v.smoke/volume(h));
@@ -265,6 +292,19 @@ void SharedAir::remap(std::vector<Entry> &out,Key k,Contents total,bool fine,Wor
         if(total!=Contents{}) out.emplace_back(k,total);
     }
     if(out.size()>budget) throw std::length_error("Shared air refinement budget");
+}
+
+// In calm air a deferred region retains its exact receiver order and
+// cannot send to another region. Exclude it from both channel traversals.
+bool SharedAir::Routing::filter(std::span<const Region> regions) {
+    bool changed=skipped.size()!=regions.size();
+    skipped.resize(regions.size());
+    for(size_t i=0;i<regions.size();++i) {
+        bool skip=regions[i].pending!=0;
+        changed|=skipped[i]!=skip;
+        skipped[i]=skip;
+    }
+    return changed;
 }
 
 bool SharedAir::Routing::bind(std::span<const Box> boxes,size_t count,bool gather,
@@ -542,6 +582,10 @@ struct SharedAir::Maintenance {
     void finish(SharedAir &,bool,Work &) {}
     bool oversized(size_t n) const {return owners.capacity()>std::max<size_t>(32,4*n);}
 };
+
+const SharedAir::Routing *SharedAir::publishedRoutes() const {
+    return cache && !cache->unbound && cache->routes.matches(regions,records())?&cache->routes:nullptr;
+}
 
 // Group numbers and occupied lane addresses are independent of publication
 // order. Only a changed mask needs a new run. Every existing key carries
@@ -852,7 +896,7 @@ std::vector<Box> SharedAir::supports(const AirPanels *panels) const {
         return boxes;
     }
     for(size_t i=0;i<records();++i) {
-        auto [key,v]=entry(i);
+        auto [key,v]=observedEntry(i);
         if(!v.joules) continue;
         Vec pos=low(key);
         if(std::abs(v.joules)>policy.threshold*AirField::capacity*volume(pitch(pos))) include(pos);
@@ -1086,6 +1130,48 @@ bool SharedAir::plan(Window &window,const Region &region,std::span<const Routing
         double end=exchange.deficitAt(low(entry(slot).first))+delta.oxygen*exchange.period;
         if(!(end>0 && end<AirField::oxygen*.125)) return false;
     }
+    if(exchange.defer) {
+        // A fixed increment is monotone even with rounded additions. Check
+        // both endpoints before deferring. A near-limit plan can stay eager.
+        window.certified=true;
+        auto extent=region.box.hi-region.box.lo;
+        int nx=int(extent.x),ny=int(extent.y);
+        std::vector<unsigned> masks(inputs.size()/8);
+        double capacity=.125*AirField::capacity;
+        for(auto [slot,tile]:inputs) {
+            auto [k,v]=entry(slot);
+            auto &delta=change[tile];
+            auto last=evaluate(v,delta.gas,exchange.period);
+            double end=last.joules/capacity;
+            double missing=evaluate(exchange.deficitAt(low(k)),delta.oxygen,exchange.period);
+            if(!(last.smoke>0 && last.joules>0 && end<=1 &&
+                 std::abs(end-window.degrees[tile])<=maxDriftK &&
+                 missing>0 && missing<AirField::oxygen*.125)) {
+                window.certified=false;
+                window.triggers.clear();
+                break;
+            }
+            // Only a tile straddling the pressure threshold needs its
+            // intermediate ages checked. Preserve strict > on the exact tick.
+            double threshold=policy.threshold*capacity;
+            bool firstHot=v.joules>threshold,lastHot=last.joules>threshold;
+            if(!firstHot && !lastHot) continue;
+            unsigned ages=~0u;
+            if(firstHot!=lastHot) {
+                ages=0;
+                for(unsigned j=0;j<exchange.period;++j) {
+                    v.joules+=delta.gas.joules;
+                    if(v.joules>threshold) ages|=1u<<j;
+                }
+            }
+            auto pos=low(k)-region.box.lo;
+            masks[int(pos.x)+nx*(int(pos.y)+ny*int(pos.z))]|=ages;
+        }
+        if(window.certified) for(int i=0;i<int(masks.size());++i) if(masks[i]) {
+            Vec pos{double(i%nx),double(i/nx%ny),double(i/nx/ny)};
+            window.triggers.push_back({region.box.lo+pos,masks[i]});
+        }
+    }
     window.increments=std::move(change);
     window.exported=out;
     return true;
@@ -1106,20 +1192,42 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             work.routeBuilds=routes->bind(boxes,records(),true,[&](Key k){return c->find(k);},exchange->incremental);
             work.routeTiles=routes->probes;
             work.retainedBoxes=routes->retained;
-            if(work.routeBuilds && exchange->selective) {
-                routes->active.clear();
-                for(unsigned i=0;i<records();++i)
-                    if(routes->donors[i].region>=0) routes->active.push_back(i);
-                if(exchange->indexed) c->prepareReceivers();
-            }
-            if(exchange->indexed) {
-                receivers=c->receivers.data();
-                work.preparedBytes=c->receivers.capacity()*sizeof(Maintenance::Receivers);
-                work.preparedDonors=c->receivers.size();
-                if(exchange->share) stream=&c->stream;
-            }
             if(policy.timings && work.routeBuilds)
                 work.bindingUs=std::chrono::duration<double,std::micro>(Timer::Clock::now()-timer.start).count();
+        }
+    }
+    // Settle only the last committed age, before the new pressure solve,
+    // sources or contact reads. This is an exact representation change.
+    // A failed proposal can retry with pending=0 and the same window age.
+    if constexpr(persistent && std::is_same_v<Directory,Maintenance>) {
+        if(deferred) {
+            Timer settle(policy.timings);
+            for(auto &r:regions) if(r.pending) {
+                auto match=std::find(boxes.begin(),boxes.end(),r.box);
+                if(match!=boxes.end() && exchange && exchange->defer && exchange->period>1 &&
+                   r.elapsed<r.duration && !speed && !panels && !exchange->driven(r.box)) continue;
+                auto apply=[&](unsigned slot,int tile) {
+                    auto &[key,v]=values[slot];
+                    auto &delta=r.window->increments[tile];
+                    v=evaluate(v,delta.gas,r.pending);
+                    if(exchange) exchange->settleOxygen(low(key),delta.oxygen,r.pending);
+                };
+                if(match!=boxes.end() && routes) {
+                    for(auto [slot,tile]:routes->inputs[match-boxes.begin()]) apply(slot,tile);
+                } else {
+                    // The old support may have joined, split or disappeared.
+                    auto lo=r.box.lo*2,hi=r.box.hi*2;
+                    int tile=0;
+                    for(int z=int(lo.z);z<int(hi.z);++z)
+                        for(int y=int(lo.y);y<int(hi.y);++y)
+                            for(int x=int(lo.x);x<int(hi.x);++x)
+                                apply(c->find({x,y,z}),tile++);
+                }
+                r.pending=0;
+                work.settledTiles+=r.window->increments.size();
+            }
+            if(settle.on) work.settleUs=std::chrono::duration<double,std::micro>(
+                Timer::Clock::now()-settle.start).count();
         }
     }
     std::vector<Region> staged;
@@ -1136,13 +1244,19 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         int nx=int(span.x),ny=int(span.y),n=nx*ny*int(span.z);
         work.cells+=n;
         if(work.cells>budget) throw std::length_error("Shared air movement budget");
-        bool thermal=false;
-        std::vector<double> degrees(n+1);
-        if(routes) {
+        bool carry=previous!=regions.end() && previous->pending;
+        bool certified=carry && exchange->predict;
+        bool thermal=certified;
+        std::vector<double> degrees;
+        if(!certified) degrees.resize(n+1);
+        if(certified) {
+            work.guardSkips+=n;
+        } else if(routes) {
             auto &inputs=routes->inputs[staged.size()];
             work.gathered+=inputs.size();
             for(auto [slot,tile]:inputs) {
                 double joules=columns?columns->joules[slot]:values[slot].second.joules;
+                if(carry) joules=evaluate(joules,previous->window->increments[tile].gas.joules,previous->pending);
                 thermal|=joules!=0;
                 degrees[tile]=joules/(AirField::capacity*.125);
             }
@@ -1160,15 +1274,17 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             for(int z=0;z<count;++z) for(int y=0;y<count;++y) for(int x=0;x<count;++x)
                 degrees[first+x+nx*(y+ny*z)]=t;
         }
-        // Re-evaluate selection, external drivers and temperature each tick.
+        // External inputs always participate. Certified temperature bounds
+        // apply only to an uninterrupted interval.
         // Only a matching support can inherit an accepted pressure window.
         bool eligible=routes && exchange->period>1 && thermal && !speed && !wind &&
             !panels && !geometry && !exchange->driven(b) &&
-            std::all_of(degrees.begin(),degrees.end(),[](double t){return std::abs(t)<=1;});
+            (certified || std::all_of(degrees.begin(),degrees.end(),[](double t){return std::abs(t)<=1;}));
         bool valid=eligible && previous!=regions.end() && previous->window &&
-            std::equal(degrees.begin(),degrees.end(),previous->window->degrees.begin(),
-                       [](double a,double b){return std::abs(a-b)<=maxDriftK;});
+            (certified || std::equal(degrees.begin(),degrees.end(),previous->window->degrees.begin(),
+                       [](double a,double b){return std::abs(a-b)<=maxDriftK;}));
         bool hold=valid && previous->elapsed<previous->duration;
+        require(!carry || hold);
         if(valid && !hold) ++work.expired;
         ThermalFlow::Work w;
         if(!hold && (policy.fresh || previous==regions.end() || thermal || previous->thermal ||
@@ -1209,7 +1325,12 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             }
             work.oldest=std::max<size_t>(work.oldest,r.elapsed);
             work.planBytes+=sizeof(Window)+r.window->degrees.capacity()*sizeof(double)
-                            +r.window->increments.capacity()*sizeof(Window::Delta);
+                            +r.window->increments.capacity()*sizeof(Window::Delta)
+                            +r.window->triggers.capacity()*sizeof(Window::Trigger);
+            if(exchange->defer && r.window->certified) {
+                r.pending=carry?previous->pending+1:1;
+                work.deferredTiles+=n;
+            }
             if(r.planned()) {
                 ++work.planned;
                 work.planTiles+=n;
@@ -1224,6 +1345,24 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         work.invalidated-=work.holds+work.expired;
         if(exchange->distributed && work.renewals>work.expired)
             distribute(staged,exchange->period);
+    }
+    if constexpr(persistent && std::is_same_v<Directory,Maintenance>) {
+        if(routes) {
+            bool changed=exchange->defer && routes->filter(staged);
+            if((work.routeBuilds || changed) && exchange->selective) {
+                routes->active.clear();
+                for(unsigned i=0;i<records();++i)
+                    if(routes->donors[i].region>=0 && !routes->suspended(routes->donors[i].region))
+                        routes->active.push_back(i);
+                if(exchange->indexed) c->prepareReceivers();
+            }
+            if(exchange->indexed) {
+                receivers=c->receivers.data();
+                work.preparedBytes=c->receivers.capacity()*sizeof(Maintenance::Receivers);
+                work.preparedDonors=c->receivers.size();
+                if(exchange->share) stream=&c->stream;
+            }
+        }
     }
     work.regions=staged.size();
     timer.mark(work,Work::projection);
@@ -1251,7 +1390,8 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
     // receiver needs a complete ordered candidate. Preserve old tails.
     auto expand=[&] {
         if(!sparse) return;
-        for(size_t i=0;i<records();++i) if(routes->donors[i].region<0)
+        for(size_t i=0;i<records();++i) if(routes->donors[i].region<0 ||
+            routes->suspended(routes->donors[i].region))
             c->destination(int(i))=entry(i).second;
         sparse=false;
         work.gasStaged=records();
@@ -1495,6 +1635,11 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
     // suffix is already in canonical XYZ order, even on retirement.
     const size_t inserted=scratch.size();
     bool ordered=patch;
+    if(patch && work.deferredTiles) {
+        size_t extra=0;
+        for(auto &r:staged) if(r.pending) extra+=r.window->triggers.size();
+        c->hot.reserve(c->hot.size()+extra);
+    }
     if(patch) {
         work.gasPublished=count;
         for(size_t j=0;j<count;++j) {
@@ -1552,12 +1697,24 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             if(c && std::abs(v.joules)>policy.threshold*capacity) c->hot.push_back(low(k));
         }
     }
+    if(work.deferredTiles) {
+        // In a structural fallback the full candidate contains the unchanged
+        // bases. Replace their pressure triggers with the scheduled ones.
+        if(!patch) std::erase_if(c->hot,[&](Vec p) {
+            return std::any_of(staged.begin(),staged.end(),[&](auto &r){return r.pending && r.box.contains(p);});
+        });
+        for(auto &r:staged) if(r.pending) {
+            work.triggerVisits+=r.window->triggers.size();
+            for(auto &t:r.window->triggers) if(t.ages&(1u<<(r.elapsed-1))) c->hot.push_back(t.point);
+        }
+    }
     if(c) c->finish(*this,ordered,work);
     if(!patch) {
         work.gasPublished=scratch.size();
         if(columns) columns->replace(scratch);
         else values.swap(scratch);
     }
+    deferred=work.deferredTiles!=0;
     regions.swap(staged);
     scratch.clear();
     if(scratch.capacity()>std::max<size_t>(32,4*records())) std::vector<Entry>{}.swap(scratch);

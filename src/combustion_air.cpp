@@ -75,7 +75,7 @@ CombustionAir::Census CombustionAir::census(Box focus) const {
     c.recordBytes=field.records()*sizeof(SharedAir::Entry)+current.cells.size()*sizeof(Deficits::Cell);
     for(auto &r:field.regions) c.outsideRegions+=!overlaps(r.box,focus);
     for(size_t i=0;i<field.records();++i) {
-        auto [k,v]=field.entry(i);
+        auto [k,v]=field.observedEntry(i);
         Vec p{.5*k[0]+.25,.5*k[1]+.25,.5*k[2]+.25};
         double delta=std::abs(v.joules)/(AirField::capacity*cellVolume);
         c.heat+=v.joules!=0;
@@ -88,19 +88,40 @@ CombustionAir::Census CombustionAir::census(Box focus) const {
     for(size_t i=0;i<current.cells.size();++i) {
         auto cell=current.cells[order.empty()?i:order[i]];
         Vec p=centre(cell.key);
-        if(!focus.contains(p)) {++c.outsideOxygen;c.outsideDeficit+=cell.missing;}
+        if(!focus.contains(p)) {++c.outsideOxygen;c.outsideDeficit+=observed(cell);}
         if(!field.operatorAt(p)) ++c.unprojectedOxygen;
     }
     return c;
 }
+double CombustionAir::observed(Deficits::Cell cell) const {
+    if(field.deferred) {
+        auto [delta,n]=field.pendingAt(centre(cell.key));
+        if(delta) return SharedAir::evaluate(cell.missing,delta->oxygen,n);
+    }
+    return cell.missing;
+}
 double CombustionAir::oxygen(Vec p) const {
     require(field.world.contains(p));
-    return (ambient-current.get(key(p)))/cellVolume;
+    return (ambient-observed({key(p),current.get(key(p))}))/cellVolume;
 }
 double CombustionAir::deficit() const {
     double sum=0;
-    if(order.empty()) for(auto c:current.cells) sum+=c.missing;
-    else for(unsigned i:order) sum+=current.cells[i].missing;
+    if(!field.deferred) {
+        if(order.empty()) for(auto c:current.cells) sum+=c.missing;
+        else for(unsigned i:order) sum+=current.cells[i].missing;
+    } else if(routes.movement.matches(field.regions,current.cells.size())) {
+        for(unsigned j=0;j<current.cells.size();++j) {
+            unsigned i=order.empty()?j:order[j];
+            auto [region,tile]=routes.movement.donors[i];
+            double v=current.cells[i].missing;
+            if(region>=0 && field.regions[region].pending) {
+                auto &r=field.regions[region];
+                v=SharedAir::evaluate(v,r.window->increments[tile].oxygen,r.pending);
+            }
+            sum+=v;
+        }
+    } else if(order.empty()) for(auto c:current.cells) sum+=observed(c);
+    else for(unsigned i:order) sum+=observed(current.cells[i]);
     return sum;
 }
 
@@ -119,7 +140,9 @@ struct CombustionAir::Step final: SharedAir::Exchange {
     Step(CombustionAir &a,double speed):owner(a),wind(speed) {
         localized=a.execution!=Execution::scan;
         share=a.execution==Execution::shared;
-        bool scheduled=a.execution==Execution::distributedIncremental;
+        predict=a.execution==Execution::predicted;
+        defer=predict || a.execution==Execution::deferred;
+        bool scheduled=defer || a.execution==Execution::distributedIncremental;
         incremental=scheduled || a.execution==Execution::incremental;
         distributed=scheduled || a.execution==Execution::distributedMovement || a.execution==Execution::distributedInterval;
         integrated=scheduled || a.execution==Execution::interval || a.execution==Execution::distributedInterval;
@@ -135,6 +158,12 @@ struct CombustionAir::Step final: SharedAir::Exchange {
         });
     }
     double deficitAt(Vec p) const override {return owner.current.get(key(p));}
+
+    void settleOxygen(Vec p,double increment,unsigned age) override {
+        auto &c=owner.current;
+        auto &value=c.cells[c.index.find(key(p))].missing;
+        value=SharedAir::evaluate(value,increment,age);
+    }
 
     void scan(std::span<const SharedAir::Region> regions) {
         auto &out=owner.next;
@@ -185,7 +214,8 @@ struct CombustionAir::Step final: SharedAir::Exchange {
             owner.next.add(owner.current.cells[slot].key,amount);
             return;
         }
-        if(partial && r.movement.donors[slot].region<0) {
+        if(partial && (r.movement.donors[slot].region<0 ||
+                       r.movement.suspended(r.movement.donors[slot].region))) {
             retry=true;
             return;
         }
@@ -220,7 +250,8 @@ struct CombustionAir::Step final: SharedAir::Exchange {
         if(!fixed) return owner.next.get(k);
         auto slot=owner.current.index.find(k);
         if(slot==owner.current.cells.size()) return additions?owner.next.get(k):0;
-        if(partial && owner.routes.movement.donors[slot].region<0)
+        int region=owner.routes.movement.donors[slot].region;
+        if(partial && (region<0 || owner.routes.movement.suspended(region)))
             return owner.current.cells[slot].missing;
         return owner.routes.amounts[slot];
     }
@@ -238,6 +269,7 @@ struct CombustionAir::Step final: SharedAir::Exchange {
         work.routeTiles=r.movement.probes;
         work.retainedBoxes=r.movement.retained;
         if(work.oxygenBindings) r.runsValid=false;
+        if(defer && r.movement.filter(regions)) r.runsValid=false;
         work.bindingUs=us(start);
         start=now();
         if(r.adjacent.size()!=cells.size()) {
@@ -265,7 +297,8 @@ struct CombustionAir::Step final: SharedAir::Exchange {
             }
             r.runs.clear();
             for(unsigned j=0;j<cells.size();++j) {
-                if(r.movement.donors[owner.order[j]].region<0) continue;
+                int region=r.movement.donors[owner.order[j]].region;
+                if(region<0 || r.movement.suspended(region)) continue;
                 if(r.runs.empty() || r.runs.back().end!=j) r.runs.push_back({j,j});
                 ++r.runs.back().end;
             }
@@ -285,7 +318,7 @@ struct CombustionAir::Step final: SharedAir::Exchange {
         auto donor=[&](unsigned i) {
             auto [region,tile]=r.movement.donors[i];
             auto cell=cells[i];
-            if(region<0 && !wind) {
+            if((region<0 && !wind) || r.movement.suspended(region)) {
                 receive(i,cell.missing);
                 return;
             }
@@ -388,7 +421,8 @@ struct CombustionAir::Step final: SharedAir::Exchange {
                     replacement.add(v.key,v.missing);
                 } else {
                     auto v=old.cells[i];
-                    bool quiet=partial && r.movement.donors[i].region<0;
+                    int region=r.movement.donors[i].region;
+                    bool quiet=partial && (region<0 || r.movement.suspended(region));
                     replacement.add(v.key,quiet?v.missing:r.amounts[i]);
                 }
             }

@@ -257,8 +257,8 @@ void cadence() {
     auto firstPulse=sparse.advance(0);
     check(firstPulse.air.refusals==1 && !firstPulse.air.planned);
     check(sparse.advance(0).air.holds==1 && !sparse.air().inventory().smoke);
-    for(auto method:{E::movement,E::interval,E::distributedMovement,E::distributedInterval}) {
-        bool interval=method==E::interval || method==E::distributedInterval;
+    for(auto method:{E::movement,E::interval,E::distributedMovement,E::distributedInterval,E::deferred,E::predicted}) {
+        bool interval=method==E::interval || method==E::distributedInterval || method==E::deferred || method==E::predicted;
         CombustionAir a(6,4,world,R::fine,false,method),control(6,4,world),
                       single(6,4,world,R::fine,false,method,1);
         for(auto *p:{&a,&control,&single}) p->light(source,.5,rate);
@@ -403,6 +403,113 @@ void distribution() {
             check(joined.advance(0).air.holds==1);
         }
     }
+}
+
+// Cross the hot-parent threshold while cooling. Only one candidate has
+// passive readers. A copy retained at age three must keep that logical time.
+void evolution(unsigned period) {
+    using E=CombustionAir::Execution;
+    CombustionAir ref(6,4,world,R::fine,false,E::distributedIncremental,period);
+    CombustionAir watched(6,4,world,R::fine,false,E::predicted,period),unread=watched;
+    for(auto *p:{&ref,&watched,&unread}) p->light(source,.5,rate);
+    auto compare=[](const CombustionAir &a,const CombustionAir &b) {
+        check(a.air().inventory()==b.air().inventory() && a.deficit()==b.deficit());
+        check(a.air().inventory(world)==b.air().inventory());
+        check(a.air().profile().positiveJ==b.air().profile().positiveJ);
+        check(a.census(world).hot==b.census(world).hot);
+        check(a.oxygenRecords()==b.oxygenRecords() && a.air().records()==b.air().records());
+        check(a.sources()[0].burner.fuel==b.sources()[0].burner.fuel);
+        for(double x=.25;x<6;x+=.5) for(double y=.25;y<4;y+=.5) for(double z=.25;z<6;z+=.5) {
+            Vec p{x,y,z};
+            check(a.air().at(p)==b.air().at(p) && a.oxygen(p)==b.oxygen(p));
+        }
+    };
+    bool tested=false,threshold=false;
+    size_t lastHot=0;
+    for(int tick=0;tick<10000;++tick) {
+        if(tick==400) for(auto *p:{&ref,&watched,&unread}) p->enable(0,false);
+        auto w=watched.advance(0),u=unread.advance(0),r=ref.advance(0);
+        for(auto *s:{&w,&u}) {
+            check(s->air.exported==r.air.exported && s->exportedDeficit==r.exportedDeficit);
+            check(s->air.regions==r.air.regions && s->air.renewals==r.air.renewals);
+            check(s->air.holds==r.air.holds && s->air.oldest==r.air.oldest);
+        }
+        check(w.air.guardSkips==u.air.guardSkips && w.air.settledTiles==u.air.settledTiles);
+        auto hot=watched.census(world).hot;
+        if(w.air.guardSkips) {
+            check(!w.air.gathered && !w.air.gasPublished && !w.oxygenPublished);
+            check(!w.air.gasDonors && !w.oxygenDonors && !w.air.settledTiles);
+            threshold|=hot!=lastHot;
+        }
+        lastHot=hot;
+        check(watched.air().inventory()==ref.air().inventory() && watched.deficit()==ref.deficit());
+        check(watched.air().at(source)==ref.air().at(source) && watched.oxygen(source)==ref.oxygen(source));
+        if(!tested && w.air.guardSkips && w.air.oldest==3) {
+            auto reader=watched;
+            compare(reader,ref);
+            for(int event=0;event<4;++event) {
+                auto a=reader,b=ref;
+                if(event==0) for(auto *p:{&a,&b}) p->enable(0,true);
+                double speed=event==1?.75:0;
+                auto panels=event==2?room(0,true):nullptr;
+                if(event==3) {
+                    // Reject after settling through age three. Retry the
+                    // original interval with no extra debit or skipped age.
+                    FuelProperties bad;
+                    bad.joules=1e10;
+                    auto id=a.light(source,1,.1,FuelCharge(bad));
+                    reject([&]{a.advance(0);});
+                    compare(a,reader);
+                    a.enable(id,false);
+                }
+                for(unsigned j=0;j<=period;++j) {
+                    auto x=a.advance(speed,panels),y=b.advance(speed,panels);
+                    if(!j && event<3) check(x.air.settledTiles && !x.air.holds);
+                    check(x.air.exported==y.air.exported && x.exportedDeficit==y.exportedDeficit);
+                    check(x.air.oldest==y.air.oldest && x.used.fuelKg==y.used.fuelKg);
+                    compare(a,b);
+                }
+                compare(reader,ref);
+            }
+            tested=true;
+        }
+        if(tested && threshold && w.air.settledTiles) break;
+    }
+    check(tested && threshold);
+    compare(unread,ref);
+    compare(watched,ref);
+}
+
+void deferredJoin() {
+    using E=CombustionAir::Execution;
+    constexpr Box domain{{},{20,4,8}};
+    CombustionAir a(20,4,domain,R::fine,false,E::predicted),b(20,4,domain,R::fine,false,E::distributedIncremental);
+    for(auto *p:{&a,&b}) for(double x:{3.25,15.25}) p->light({x,.25,3.25},.5,rate);
+    auto step=[&] {
+        auto w=a.advance(0),other=b.advance(0);
+        check(a.air().inventory()==b.air().inventory() && a.deficit()==b.deficit());
+        check(w.air.regions==other.air.regions && w.air.exported==other.air.exported);
+        check(w.exportedDeficit==other.exportedDeficit);
+        return w.air;
+    };
+    for(int t=0;t<10000;++t) {
+        if(t==400) for(auto *p:{&a,&b}) for(int j:{0,1}) p->enable(j,false);
+        auto w=step();
+        if(w.regions!=2 || !w.guardSkips || w.guardSkips!=w.cells) continue;
+        // Create new keys outside both pending regions, then join the
+        // supports. Their old slot numbers may have changed by the join.
+        for(double x=3.25;x<=15.25;x+=1) {
+            Vec point{x,.25,3.25};
+            if(!a.air().operatorAt(point)) for(auto *p:{&a,&b}) p->light(point,5e-6,rate);
+        }
+        auto bridge=step();
+        check(bridge.deferredTiles && bridge.mergedGas);
+        auto joined=step();
+        check(joined.regions==1 && joined.settledTiles==bridge.deferredTiles);
+        for(int i=0;i<30;++i) step();
+        return;
+    }
+    check(false);
 }
 
 void incrementalRouting() {
@@ -564,6 +671,9 @@ int main() {
     }
     cadence();
     distribution();
+    evolution(8);
+    evolution(32);
+    deferredJoin();
     incrementalRouting();
     competition();
     rollback();

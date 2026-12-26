@@ -39,7 +39,8 @@ class SharedAir {
         size_t preparedDonors{},preparedBytes{},weights{},routeTiles{},retainedBoxes{},mergedGas{};
         size_t renewals{},holds{},planned{},planTiles{},planBytes{},refusals{},oldest{};
         size_t expired{},invalidated{},renewTiles{},largestRenewal{},basisAdds{},basisResets{};
-        double planUs{};
+        size_t deferredTiles{},settledTiles{},guardSkips{},triggerVisits{};
+        double planUs{},settleUs{};
         double bindingUs{},gasUs{};
         double imbalance{};
         Contents exported{},toFine{},toCoarse{};
@@ -79,14 +80,31 @@ class SharedAir {
         std::vector<double> degrees;
         std::vector<Delta> increments;
         Delta exported{};
+        // Set bits identify the committed ages when a tile activates its parent.
+        struct Trigger {Vec point;unsigned ages;};
+        std::vector<Trigger> triggers;
+        bool certified{};
     };
     struct Region {
         Box box;ThermalFlow flow;bool thermal;unsigned age;
         std::shared_ptr<const Window> window{};
-        unsigned elapsed{},duration{};
+        unsigned elapsed{},duration{},pending{};
         bool planned() const {return window && !window->increments.empty();}
         auto faces() const {return flow.movement();}
     };
+    // Replay at most 32 additions in the same order as eager publication.
+    // The arithmetic costs nothing on an unobserved held tick.
+    static double evaluate(double base,double delta,unsigned steps) {
+        while(steps--) base+=delta;
+        return base;
+    }
+    static Contents evaluate(Contents base,Contents delta,unsigned steps) {
+        return {evaluate(base.smoke,delta.smoke,steps),evaluate(base.joules,delta.joules,steps)};
+    }
+    bool deferred{};
+    struct Pending {const Window::Delta *delta;unsigned steps;};
+    Pending pendingAt(Vec point) const;
+    Contents observed(const Key &,Contents) const;
     // Fixed half-metre channels bind independently. Only ordinals survive
     // between steps. Face values always come from the staged projection.
     struct Routing {
@@ -98,6 +116,14 @@ class SharedAir {
         std::vector<std::vector<Input>> inputs;
         size_t probes{},retained{};
         bool valid{},remapped{};
+        std::vector<unsigned char> skipped;
+        bool filter(std::span<const Region>);
+        bool matches(std::span<const Region> regions,size_t count) const {
+            return valid && !remapped && donors.size()==count &&
+                std::equal(supports.begin(),supports.end(),regions.begin(),regions.end(),
+                           [](Box b,const Region &r){return b==r.box;});
+        }
+        bool suspended(int region) const {return region>=0 && !skipped.empty() && skipped[region];}
         bool bind(std::span<const Box>,size_t,bool gather,const std::function<int(Key)> &find,
                   bool incremental=false,const std::function<Vec(unsigned)> &added={});
     };
@@ -123,7 +149,8 @@ class SharedAir {
     struct Exchange {
         bool localized{},selective{},indexed{},share{};
         unsigned period=1;
-        bool integrated{},distributed{},incremental{};
+        bool integrated{},distributed{},incremental{},defer{},predict{};
+        virtual void settleOxygen(Vec,double,unsigned)=0;
         virtual bool driven(Box) const=0;
         virtual double deficitAt(Vec) const=0;
         const Transfers *stream{}; // borrowed through stage() only
@@ -154,6 +181,10 @@ class SharedAir {
         if(columns) return {columns->keys[i],{columns->smoke[i],columns->joules[i]}};
         return values[i];
     }
+    Entry observedEntry(size_t i) const {
+        auto [k,v]=entry(i);
+        return {k,deferred?observed(k,v):v};
+    }
     std::vector<Entry> values,scratch;
     std::vector<int> lookup; // temporary index into unpublished scratch
     // Dense ordinals for packed spatial keys. No per-parent allocation.
@@ -173,6 +204,7 @@ class SharedAir {
     };
     ParentIndex refined;
     static void remap(std::vector<Entry> &,Key,Contents,bool,Work &);
+    const Routing *publishedRoutes() const;
     struct Maintenance;
     struct Compact;
     std::shared_ptr<Compact> local;

@@ -1,5 +1,53 @@
 # Experimental results
 
+## Deferred atmospheric evolution
+
+2026-12-25 · R10t following 6c8606b. [Interactive comparison](2026-12-25-r10t-evolution.html) · [Summary](2026-12-25-r10t-summary.csv) · [Selected ticks](2026-12-25-r10t-ticks.csv) · [Travel histories](2026-12-25-r10t-travel.csv) · [Protocol](../README.md#deferred-atmospheric-evolution) · [Implementation](../../src/README.md#deferred-atmospheric-evolution) · [Tests](../../tests/README.md#deferred-atmospheric-evolution).
+
+**Decision.** Use predicted checks for the next headless comparison. Keep indexed as default and eager distributed incremental as the control for representation changes. The 0.2 ms sustained target and [restart accuracy issue](#regional-atmospheric-cadence) remain open. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. One serial run per short fixture. Each measured minute follows four minutes of warm-up. Timers include instrumentation.
+
+### One cooling region
+
+| Execution | Mean µs | Held µs | Renewal µs | p99 µs | Full audit µs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Indexed | 85.30 | — | — | 98.5 | 2.07 |
+| Distributed interval | 32.72 | 23.71 | 95.85 | 93.2 | 2.06 |
+| Distributed incremental | 33.42 | 24.30 | 97.29 | 95.0 | 2.05 |
+| Deferred | 17.00 | 5.04 | 100.76 | 100.8 | 6.10 |
+| Predicted | 13.71 | 1.44 | 99.57 | 96.5 | 6.09 |
+
+During seven held ticks the predicted path visited 30 trigger parents per tick and skipped all 1,200 temperature gathers and both channels' tile writes. The first two recorded heat probes declined from 11.884202 to 11.881040 J. Every eighth tick settled 1,200 tiles. The renewal itself became slightly more expensive. A full audit costs more than an ordinary predicted hold.
+
+### Two fires burning and 18 cooling
+
+| Execution | Mean µs | p99 µs | Full audit µs | Gathers/tick | Writes/channel/tick including settlement | Peak sampled MB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Indexed | 2,201.83 | 3,453.6 | 43.97 | 24,000 | 24,000 | 16.46 |
+| Distributed interval | 953.35 | 2,047.7 | 41.31 | 24,000 | 24,000 | 17.15 |
+| Distributed incremental | 954.14 | 2,084.3 | 41.25 | 24,000 | 24,000 | 16.77 |
+| Deferred | 629.40 | 1,736.4 | 144.86 | 24,000 | 5,100 | 16.79 |
+| Predicted | 557.92 | 1,651.1 | 144.62 | 5,100 | 5,100 | 16.79 |
+
+Predicted cut mean advancement by 41.5% against eager incremental. Adding one full audit to each tick reduced the saving to 29.4%. One paired point probe averaged 0.23 versus 0.16 µs. Each tick averaged 2,400 active writes per channel plus 2,700 settlements, 540 trigger visits and 2.25 renewals. Settlement averaged 44.8 µs. Peak sampled live allocation rose by 18,472 bytes.
+
+The two deferred variants matched eager incremental on all 1,200 samples per fixture for both point values, the three expected inventories, renewals, holds, plan tiles and maximum errors. All ten runs passed their per-tick ledger audits. The tick extract retains the first and last 16 ticks and all ticks at or above each run's p99. Exact local comparisons are in the tests.
+
+### Travelling fires
+
+Two processes shared the workstation. Each advanced 81,600 ticks across 20 stops, return and cooldown. All met 50 ms. The 68 paired minute records matched in 73 of 100 columns at recorded precision, including physical inventories, probes, exports, source receipts, cadence and conservation errors. Differences were timing, work, memory, execution label and allocation counts. The new trigger order also changed the number of routing binds from 1,516 to 1,481 per channel.
+
+| Metric | Distributed incremental | Predicted |
+| --- | ---: | ---: |
+| Whole trip mean ms | 0.949 | 0.627 |
+| Minute 60 mean ms | 1.125 | 0.680 |
+| Minute 60 p99 ms | 1.966 | 1.646 |
+| Slowest single tick ms | 5.283 | 6.005 |
+| Mean projection phase ms | 0.325 | 0.354 |
+| Mean transfer phase ms | 0.522 | 0.228 |
+| Peak tracked MB | 25.31 | 24.05 |
+
+Mean time fell 33.9%. Projection now accounts for about 56% of advance time, including plan preparation, settlement and receiver preparation. The slowest tick rose in this run. Per-step audit discrepancies stayed below 0.000123 J, 1.55 × 10⁻¹¹ g soot and 6.94 × 10⁻¹² m³ oxygen equivalent. The equality comparison is against the eager interval approximation. Indexed and the playable clients use different models.
+
 ## Incremental atmospheric routing
 
 2026-12-25 · R10s following 2a8b38d. [Interactive insertion comparison](2026-12-25-r10s-routing.html) · [Serial records](2026-12-25-r10s-routing.csv) · [History records](2026-12-25-r10s-history.csv) · [Timing and work summary](2026-12-25-r10s-summary.csv) · [Paired slow ticks](2026-12-25-r10s-tails.csv) · [Protocol](../README.md#incremental-atmospheric-routing) · [Implementation](../../src/README.md#incremental-atmospheric-routing) · [Tests](../../tests/README.md#incremental-atmospheric-routing).

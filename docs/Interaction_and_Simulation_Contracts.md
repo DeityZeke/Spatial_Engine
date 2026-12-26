@@ -152,6 +152,8 @@ Consider a falling fragment with a predicted landing. A new platform can interse
 
 Prefer scoped invalidation where correct. Continuous interaction or uncertainty may make direct stepping cheaper or necessary. Compare both under changing conditions before adopting global dependency tracking or per-frame validation.
 
+The [deferred air experiment](../src/README.md#deferred-atmospheric-evolution) publishes a regional age and immutable change description. A reader can reconstruct the committed value without requesting another tick. Settlement may rewrite the stored base at that same age even if a subsequent proposal fails. Only the accepted proposal can change physical time or issue export receipts. This experiment covers a single writer and retained copies.
+
 ## 7. Selective advancement and budget hierarchy
 
 [Local pressure scheduling](../src/README.md#local-pressure-scheduling) separates a page's pressure work from transport and receipt of flux. An approximate 16-tick cadence for faint disturbances is a caller-selected experiment. Replaying requires the same policy per tick. The key and saved time recover each phase. Passive samples have no scheduling effect.
