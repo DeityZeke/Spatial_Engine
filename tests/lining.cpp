@@ -281,7 +281,7 @@ int main() {
     rollback();
     observation();
     using E=CombustionAir::Execution;
-    for(auto method:{E::selective,E::indexed,E::shared}) wake(method);
-    for(auto method:{E::indexed,E::shared}) boundaries(method);
+    for(auto method:{E::selective,E::indexed,E::shared,E::movement,E::interval}) wake(method);
+    for(auto method:{E::indexed,E::shared,E::movement,E::interval}) boundaries(method);
     for(auto r:{R::fine,R::mixed}) residual(r);
 }

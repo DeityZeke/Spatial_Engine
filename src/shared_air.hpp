@@ -37,6 +37,7 @@ class SharedAir {
         size_t gathered{},routeBuilds{},gasDonors{},gasStaged{},gasPublished{};
         size_t splits{},merges{},held{};
         size_t preparedDonors{},preparedBytes{},weights{};
+        size_t renewals{},holds{},planned{},planTiles{},planBytes{},refusals{},oldest{};
         double bindingUs{},gasUs{};
         double imbalance{};
         Contents exported{},toFine{},toCoarse{};
@@ -69,8 +70,19 @@ class SharedAir {
         unsigned owner{};
         Key(int x=0,int y=0,int z=0):array{x,y,z} {}
     };
+    // Published with movement. A held step still publishes physical
+    // quantities and world crossings for this tick alone.
+    struct Window {
+        struct Delta {Contents gas{};double oxygen{};};
+        std::vector<double> degrees;
+        std::vector<Delta> increments;
+        Delta exported{};
+    };
     struct Region {
         Box box;ThermalFlow flow;bool thermal;unsigned age;
+        std::shared_ptr<const Window> window{};
+        unsigned elapsed{};
+        bool planned() const {return window && !window->increments.empty();}
         auto faces() const {return flow.movement();}
     };
     // Fixed half-metre channels bind independently. Only ordinals survive
@@ -106,11 +118,16 @@ class SharedAir {
     // movement and stage deposits. Publication remains with the owner.
     struct Exchange {
         bool localized{},selective{},indexed{},share{};
+        unsigned period=1;
+        bool integrated{};
+        virtual bool driven(Box) const=0;
+        virtual double deficitAt(Vec) const=0;
         const Transfers *stream{}; // borrowed through stage() only
         // All readers share the same post-advection, pre-source inventory.
         virtual std::span<const Deposit> stage(std::span<const Region>,std::span<const Box>,
                                                const std::function<double(Vec)> &readJ)=0;
     };
+    bool plan(Window &,const Region &,std::span<const Routing::Input>,const Exchange &,double) const;
     static const FlowParcelGrid::Faces &tile(const Region &,Vec);
     Work advanceWith(double,double,std::shared_ptr<const AirPanels>,std::span<const Deposit>,Exchange *);
     std::shared_ptr<const AirPanels> geometry;

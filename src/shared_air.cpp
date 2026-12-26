@@ -926,6 +926,58 @@ SharedAir::Work SharedAir::advanceWith(double seconds,double speed,std::shared_p
     return work;
 }
 
+namespace {
+constexpr double maxDriftK=.01;
+}
+
+// First-order transport over a bounded interval. Evaluate all faces at
+// the starting state and publish equal slices. Require a dense, isolated
+// support so no address or outside dependency is deferred by this plan.
+bool SharedAir::plan(Window &window,const Region &region,std::span<const Routing::Input> inputs,
+                     const Exchange &exchange,double seconds) const {
+    auto faces=region.faces();
+    if(inputs.size()!=faces.size()) return false;
+    auto span=(region.box.hi-region.box.lo)*2;
+    int stride[]={1,int(span.x),int(span.x)*int(span.y)};
+    std::vector<Window::Delta> change(inputs.size());
+    Window::Delta out{};
+    for(auto [slot,tile]:inputs) {
+        auto [k,v]=entry(slot);
+        Vec p=low(k)+Vec{.25,.25,.25};
+        double deficit=exchange.deficitAt(p);
+        if(!(v.joules>0 && v.smoke>0 && deficit>0)) return false;
+        auto &face=faces[tile];
+        double spent=0;
+        for(int f=0;f<6;++f) {
+            int d=f/2,sign=f%2?1:-1;
+            double speed=f%2?face.high[d]:-face.low[d];
+            if(speed<=0) continue;
+            double share=speed*seconds/.5;
+            spent+=share;
+            if(spent*exchange.period>.25) return false;
+            Vec dest=p+axis[d]*(sign*.5);
+            bool inside=region.box.contains(dest);
+            if(!inside && world.contains(dest)) return false;
+            auto &target=inside?change[tile+sign*stride[d]]:out;
+            auto &source=change[tile];
+            Contents moved{v.smoke*share,v.joules*share};
+            add(source.gas,{-moved.smoke,-moved.joules});
+            add(target.gas,moved);
+            source.oxygen-=deficit*share;
+            target.oxygen+=deficit*share;
+        }
+    }
+    for(auto [slot,tile]:inputs) {
+        auto &delta=change[tile];
+        if(std::abs(delta.gas.joules)*exchange.period>maxDriftK*.125*AirField::capacity) return false;
+        double end=exchange.deficitAt(low(entry(slot).first))+delta.oxygen*exchange.period;
+        if(!(end>0 && end<AirField::oxygen*.125)) return false;
+    }
+    window.increments=std::move(change);
+    window.exported=out;
+    return true;
+}
+
 template<bool persistent,class Directory>
 SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr<const AirPanels> panels,
                                     std::span<const Deposit> deposits,const std::vector<Box> &boxes,
@@ -993,9 +1045,18 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             for(int z=0;z<count;++z) for(int y=0;y<count;++y) for(int x=0;x<count;++x)
                 degrees[first+x+nx*(y+ny*z)]=t;
         }
+        // Re-evaluate selection, external drivers and temperature each tick.
+        // Only a matching support can inherit an accepted pressure window.
+        bool eligible=routes && exchange->period>1 && thermal && !speed && !wind &&
+            !panels && !geometry && !exchange->driven(b) &&
+            std::all_of(degrees.begin(),degrees.end(),[](double t){return std::abs(t)<=1;});
+        bool hold=eligible && previous!=regions.end() && previous->window &&
+            previous->elapsed<exchange->period &&
+            std::equal(degrees.begin(),degrees.end(),previous->window->degrees.begin(),
+                       [](double a,double b){return std::abs(a-b)<=maxDriftK;});
         ThermalFlow::Work w;
-        if(policy.fresh || previous==regions.end() || thermal || previous->thermal ||
-           speed!=wind || panels!=geometry) flow.project(degrees,speed,panels,w);
+        if(!hold && (policy.fresh || previous==regions.end() || thermal || previous->thermal ||
+           speed!=wind || panels!=geometry)) flow.project(degrees,speed,panels,w);
         work.unknowns+=flow.unknowns();
         work.operators+=w.builds;
         work.solves+=w.solves;
@@ -1003,6 +1064,30 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         work.rows+=w.rows;
         work.imbalance=std::max(work.imbalance,w.maxImbalance);
         staged.push_back({b,std::move(flow),thermal,age});
+        if(eligible) {
+            auto &r=staged.back();
+            if(hold) {
+                r.window=previous->window;
+                r.elapsed=previous->elapsed+1;
+                ++work.holds;
+            } else {
+                auto window=std::make_shared<Window>();
+                window->degrees=std::move(degrees);
+                if(exchange->integrated && !plan(*window,r,routes->inputs[staged.size()-1],*exchange,seconds))
+                    ++work.refusals;
+                r.window=std::move(window);
+                r.elapsed=1;
+                ++work.renewals;
+            }
+            work.oldest=std::max<size_t>(work.oldest,r.elapsed);
+            work.planBytes+=sizeof(Window)+r.window->degrees.capacity()*sizeof(double)
+                            +r.window->increments.capacity()*sizeof(Window::Delta);
+            if(r.planned()) {
+                ++work.planned;
+                work.planTiles+=n;
+                add(work.exported,r.window->exported.gas);
+            }
+        }
     }
     work.regions=staged.size();
     timer.mark(work,Work::projection);
@@ -1089,6 +1174,13 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             }
         } else active=std::find_if(staged.begin(),staged.end(),[&](auto &r){return r.box.contains(lo);});
         ++work.gasDonors;
+        if(exchange && exchange->integrated && active!=staged.end() && active->planned()) {
+            add(v,active->window->increments[routes->donors[index].tile].gas);
+            require(v.joules>0 && v.smoke>0);
+            direct(owner.slot,v);
+            ++row;
+            continue;
+        }
         if(active==staged.end()) {
             // Analytical X wind through the whole face. Only split a
             // coarse donor when its downstream neighbour is detailed.

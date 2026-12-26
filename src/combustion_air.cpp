@@ -56,8 +56,9 @@ void CombustionAir::Deficits::add(unsigned k,double v) {
     cells[i].missing+=v;
     require(v>0 && cells[i].missing<=ambient);
 }
-CombustionAir::CombustionAir(int width,int height,Box world,SharedAir::Resolution movement,bool timings,Execution mode):
-    field(width,height,world,{},policy(movement,timings)),execution(mode) {
+CombustionAir::CombustionAir(int width,int height,Box world,SharedAir::Resolution movement,bool timings,Execution mode,unsigned period):
+    field(width,height,world,{},policy(movement,timings)),execution(mode),cadence(period) {
+    require(period>=1 && period<=32);
     if(mode==Execution::soa) field.columns.emplace();
 }
 size_t CombustionAir::light(Vec pos,double kg,double rate,FuelCharge charge) {
@@ -112,9 +113,19 @@ struct CombustionAir::Step final: SharedAir::Exchange {
     Step(CombustionAir &a,double speed):owner(a),wind(speed) {
         localized=a.execution!=Execution::scan;
         share=a.execution==Execution::shared;
-        indexed=share || a.execution==Execution::indexed;
+        integrated=a.execution==Execution::interval;
+        bool timed=integrated || a.execution==Execution::movement;
+        if(timed && a.field.policy.movement==SharedAir::Resolution::fine) period=a.cadence;
+        indexed=timed || share || a.execution==Execution::indexed;
         selective=indexed || a.execution==Execution::selective || a.execution==Execution::soa;
     }
+
+    bool driven(Box box) const override {
+        return std::any_of(owner.fires.begin(),owner.fires.end(),[&](auto &f) {
+            return f.burner.on && f.burner.fuel>0 && box.contains(f.burner.position);
+        });
+    }
+    double deficitAt(Vec p) const override {return owner.current.get(key(p));}
 
     void scan(std::span<const SharedAir::Region> regions) {
         auto &out=owner.next;
@@ -242,6 +253,10 @@ struct CombustionAir::Step final: SharedAir::Exchange {
                 return;
             }
             ++work.oxygenDonors;
+            if(integrated && region>=0 && regions[region].planned()) {
+                receive(i,cell.missing+regions[region].window->increments[tile].oxygen);
+                return;
+            }
             double spent=0;
             auto apply=[&](int f,double fraction) {
                 spent+=fraction;
@@ -301,6 +316,9 @@ struct CombustionAir::Step final: SharedAir::Exchange {
         auto start=profile?Clock::now():Clock::time_point{};
         if(localized) route(regions,boxes);
         else scan(regions);
+        // Charge each crossing once even when route retried a sparse write.
+        if(integrated) for(auto &r:regions) if(r.planned())
+            work.exportedDeficit+=r.window->exported.oxygen;
         if(profile) work.oxygenUs=std::chrono::duration<double,std::micro>(Clock::now()-start).count();
         owner.pending=owner.fires;
         owner.deposits.clear();
@@ -366,6 +384,7 @@ CombustionAir::Work CombustionAir::advance(double wind,std::shared_ptr<const Air
     Step step(*this,wind);
     if(materials) {
         require(materials->geometry==panels);
+        step.period=1;
         step.walls=*materials;
         step.walls.receipt={};
     }

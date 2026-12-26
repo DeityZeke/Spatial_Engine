@@ -239,6 +239,95 @@ void selective(CombustionAir::Execution mode) {
     for(double wind:{.75,0.,-.5,0.}) for(int i=0;i<8;++i) step(wind);
     check(held.air().at(right)==frozen);
 }
+void cadence() {
+    using E=CombustionAir::Execution;
+    reject([]{CombustionAir a(6,4,world,R::fine,false,E::movement,0);});
+    reject([]{CombustionAir a(6,4,world,R::fine,false,E::interval,33);});
+    // A weak pulse with no soot has no three-channel plan. It can
+    // still reuse movement without materializing the missing property.
+    CombustionAir sparse(6,4,world,R::fine,false,E::interval);
+    FuelProperties clean;
+    clean.sootKg=0;
+    sparse.light(source,5e-6,rate,FuelCharge(clean));
+    sparse.advance(0);
+    auto firstPulse=sparse.advance(0);
+    check(firstPulse.air.refusals==1 && !firstPulse.air.planned);
+    check(sparse.advance(0).air.holds==1 && !sparse.air().inventory().smoke);
+    for(auto method:{E::movement,E::interval}) {
+        CombustionAir a(6,4,world,R::fine,false,method),control(6,4,world),
+                      single(6,4,world,R::fine,false,method,1);
+        for(auto *p:{&a,&control,&single}) p->light(source,.5,rate);
+        double heat=0,soot=0,deficit=0;
+        bool ready=false;
+        for(int i=0;i<10000;++i) {
+            if(i==400) for(auto *p:{&a,&control,&single}) p->enable(0,false);
+            auto w=a.advance(0);
+            control.advance(0);
+            auto base=single.advance(0);
+            check(!base.air.holds && !base.air.planned);
+            check(single.air().inventory()==control.air().inventory() && single.deficit()==control.deficit());
+            heat+=w.used.airJ-w.air.exported.joules;
+            soot+=1000*w.used.sootKg-w.air.exported.smoke;
+            deficit+=w.used.oxygenKg/density-w.exportedDeficit;
+            auto gas=a.air().inventory();
+            near(gas.joules,heat,1e-6);
+            near(gas.smoke,soot);
+            near(a.deficit(),deficit);
+            if(i<400) check(!w.air.holds && !w.air.renewals);
+            if(w.air.oldest==2 && (method==E::movement || w.air.planned)) {
+                check(w.air.holds==1 && !w.air.solves && w.air.planBytes);
+                check((w.air.planTiles==w.air.cells)==(method==E::interval));
+                ready=true;
+                break;
+            }
+        }
+        check(ready);
+        auto held=a;
+        auto first=a.air().at(source);
+        auto second=a.advance(0);
+        auto gain=a.air().at(source).joules-first.joules;
+        check(second.air.oldest==3 && gain!=0);
+        for(size_t i=4;i<=8;++i) {
+            auto before=a.air().at(source);
+            auto w=a.advance(0);
+            check(w.air.oldest==i && w.air.holds==1);
+            if(method==E::interval) {
+                near(a.air().at(source).joules-before.joules,gain);
+                check(w.air.exported==second.air.exported && w.exportedDeficit==second.exportedDeficit);
+            }
+        }
+        check(a.advance(0).air.renewals==1);
+        // Continue cooling from the same initial state as the control.
+        // Compare a fixed probe and physical ledgers across many renewals.
+        for(int i=0;i<7;++i) control.advance(0);
+        for(int i=0;i<600;++i) {
+            a.advance(0);
+            control.advance(0);
+            near(a.air().at(source).joules,control.air().at(source).joules,.01*150);
+            near(a.oxygen(source),control.oxygen(source),1e-5);
+            near(a.air().inventory().joules,control.air().inventory().joules,10);
+        }
+        for(int trigger=0;trigger<3;++trigger) {
+            auto branch=held;
+            if(trigger==0) branch.enable(0,true);
+            auto w=branch.advance(trigger==1?.75:0,trigger==2?room(0,true):nullptr);
+            check(!w.air.holds && !w.air.renewals && !w.air.planned && (w.air.solves || w.air.hits));
+            check((w.used.airJ>0)==(trigger==0));
+        }
+        // Reject a new remote deposit after the scheduled region was staged.
+        FuelProperties hot;
+        hot.joules=1e10;
+        auto id=held.light({.25,3.75,.25},1,.1,FuelCharge(hot));
+        auto copy=held;
+        reject([&]{held.advance(0);});
+        for(auto *p:{&copy,&held}) {
+            p->enable(id,false);
+            check(p->advance(0).air.oldest==3);
+        }
+        check(held.air().inventory()==copy.air().inventory() && held.deficit()==copy.deficit());
+    }
+}
+
 void competition() {
     for(bool reverse:{false,true}) {
         CombustionAir a(6,4,world);
@@ -340,6 +429,7 @@ int main() {
         routes(R::mixed,e);
         if(e!=E::local) selective(e);
     }
+    cadence();
     competition();
     rollback();
     for(auto r:{R::fine,R::mixed,R::core}) feedback(r);

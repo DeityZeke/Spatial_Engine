@@ -43,6 +43,10 @@ This is a map by experiment family. For individual runs and negative results use
 - Sandbox.6D and `examples/Spatial.Fire.Sample/Program.cs` separate power and smoke emission. The public-client trial reported 3,998 smoke records and 71 heat records with independent 40 kJ and 3 U inputs. Inspect `examples/Spatial.Draft.Sample/RiseProbe.cs` for the diagnostic. Its smoke units and source rules do not establish a fuel or oxygen calibration for our engine.
 - ED.1B.3C.1–2 and `experiments/Environmental.Dynamics/Inventory.cs` cover inventory depletion, restored state and interval consistency. When consumption approaches the available quantity, compare one complete interval, smaller steps and restart. Check that fuel, oxygen, heat and emitted mass all use the same accepted burn amount.
 
+## Residual cadence for R10q
+
+Revisited `experiments/Environmental.MovementReuse/Feedback.cs` in the read-only `archive/Foundation/sources.zip`. The EF.3C heated comparison tests the danger of stale movement when the transported quantities also drive movement. That motivated comparing local probes after re-ignition and checking thresholds alongside whole-world ledgers. [R10q](../../benchmarks/results/README.md#regional-atmospheric-cadence) uses independent C++ regional windows and a separate constant-rate trial. No code or dependency was imported.
+
 ## Prepared transfers for R10p
 
 At the same sibling revision, rechecked `docs/EF.3C.md`, `docs/evidence/ef.3c/summary.csv` and the frozen `experiments/Environmental.MovementReuse/Transport.cs` inside `archive/Foundation/sources.zip`. The passive trial compared signed face fluxes and prepared donor/receiver weights while keeping independent tracer accounts. The heated counterexample in the report missed local temperature by 10.05 K with unguarded motion reuse. These are external results.

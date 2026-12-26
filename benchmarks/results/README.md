@@ -1,5 +1,49 @@
 # Experimental results
 
+## Regional atmospheric cadence
+
+2026-12-25 · R10q following 84fb9d2. [Interactive comparison](2026-12-25-r10q-history.html) · [Minute records](2026-12-25-r10q-history.csv) · [Serial blocks](2026-12-25-r10q-residual.csv) · [Disturbances](2026-12-25-r10q-cadence.csv) · [Protocol](../README.md#regional-atmospheric-cadence) · [Implementation](../../src/README.md#regional-atmospheric-cadence) · [Tests](../../tests/README.md#regional-atmospheric-cadence).
+
+**Decision.** Keep indexed as the headless control and default. For calm, weak residuals, reusing the starting transfer rates as well as airflow saved the most work. Every tick still publishes current quantities. Both experiments change numerical trajectories. The relight test exposes consequences that a conservation audit alone misses. These trials use fine pressure, Windows Release, LLVM MinGW, Ryzen 7 7800X3D.
+
+### Serial performance
+
+Median of six 200-tick block means for the complete step, in µs. Each method ran once in each of the six possible block orders. All sites initially burned for one minute. Two remained lit and any others cooled for three minutes before measurement. Each p99 column gives the median of six block percentiles.
+
+| Method | Two lit | Two lit + 18 cooling | p99 with cooling | Projection + preparation | Gas | Oxygen |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Indexed | 197.6 | 2,104.8 | 2,689.2 | 634.9 | 836.1 | 521.6 |
+| Movement, 8 ticks | 197.4 | 1,656.7 | 2,557.6 | 184.1 | 842.7 | 523.7 |
+| Interval, 8 ticks | 198.1 | 1,033.1 | 2,651.2 | 330.9 | 366.3 | 217.6 |
+
+Phases are independently summarized for the 20-site case. Movement alone reduced the median by 21.3%. Interval saved 50.9% despite additional preparation. An average 15.75 projections were held each tick and 21,600 tiles applied planned increments. The 18 cooling regions started together. Their synchronized refresh is a candidate explanation for the limited p99 gain. No sustained 0.2 ms claim, even in the two-site trial. Its indexed block means ranged from 187.0 to 208.4 µs.
+
+### Local differences after restart
+
+Peak absolute sampled differences from the indexed trajectory. The world cooled for just over five minutes, then experienced a gust and calm recovery before the fire restarted inside new walls. Periods are ceilings, subject to earlier refresh and transport fallback. Neither experiment reused pressure during the sealed or vented phases.
+
+| Period in ticks | Cooling K, movement | Cooling K, interval | Sealed K, movement | Sealed K, interval |
+| ---: | ---: | ---: | ---: | ---: |
+| 2 | 0.000047 | 0.000094 | 0.056 | 0.163 |
+| 8 | 0.000333 | 0.000660 | 0.488 | 0.845 |
+| 32 | 0.00134 | 0.00213 | 1.808 | 2.868 |
+
+At eight ticks the interval candidate reached a 0.00971 percentage point oxygen difference and a 0.327 percentage point intensity difference in the sealed phase. All seven runs first dropped below half intensity at tick 1,684 (84.2 s) and showed upward shaft flow above 0.001 m³/s on the first vented tick. Agreement on these thresholds does not guarantee equal outcomes for a marginal ignition. Longer periods worsened the restart differences. The 0.01 K guard limits variation within one window only.
+
+### Moving and cooling histories
+
+Six runs shared the workstation, with different finishing times and contention. Each moved two fires 384 m apart through twenty sites and back or burned for three minutes then cooled for an hour. Minute 60 of the moving route averaged 38 regions and 26,170 movement tiles for indexed. Times include all preparation and publication.
+
+| Method | Mean ms | p99 ms | Live MB | Remote heat J | Return temperature °C before relight at minute 61 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Indexed | 2.942 | 4.048 | 24.20 | 32,104.9 | 12.0173748 |
+| Movement | 2.501 | 3.813 | 24.40 | 32,099.7 | 12.0173748 |
+| Interval | 1.678 | 3.246 | 24.97 | 32,095.8 | 12.0173746 |
+
+The interval trial applied planned transport on 22,742 tiles per tick that minute. Across the trip its largest minute-end total heat difference was 9.98 J. The two measured temperature probes differed by at most 0.000042 K. These probes cannot bound every cell. In the separate cooldown, all three reached inactivity during minute 59. Movement reached it 0.5 s earlier and interval 0.9 s earlier than indexed. Final retained heat was 851.591, 851.619 and 851.673 J respectively. The residual remains in inventory.
+
+All 471,600 history ticks met the 50 ms deadline, worst 22.091 ms. Maximum ledger discrepancies were under 0.000123 J, 1.56 × 10⁻¹¹ g soot, 7 × 10⁻¹² m³ oxygen equivalent and 7.31 × 10⁻¹² kg fuel. No wind or panel acceleration, physical calibration, correction of the existing open-boundary discrepancy or change to either game solver is implied.
+
 ## Prepared atmospheric transfers
 
 2026-12-25 · R10p following fea883f. [Interactive comparison](2026-12-25-r10p-history.html) · [Minute records](2026-12-25-r10p-history.csv) · [Simultaneous fires](2026-12-25-r10p-transport.csv) · [Chamber](2026-12-25-r10p-chamber.csv) · [Quiet histories](2026-12-25-r10p-quiet.csv) · [Protocol](../README.md#prepared-atmospheric-transfers) · [Implementation](../../src/README.md#prepared-atmospheric-transfers) · [Tests](../../tests/README.md#prepared-atmospheric-transfers).

@@ -10,7 +10,9 @@ class CombustionAir {
   public:
     // indexed caches projected gas destinations. shared additionally
     // replays this tick's outgoing fractions in oxygen's own order.
-    enum class Execution { scan, local, selective, soa, indexed, shared };
+    // movement holds weak pressure snapshots. interval can also hold
+    // their starting transport rates. The period includes the refresh.
+    enum class Execution { scan, local, selective, soa, indexed, shared, movement, interval };
     struct Fire {
         FuelCharge charge;
         Burner burner;
@@ -29,7 +31,7 @@ class CombustionAir {
         AirMaterials::FilmWork films{};
     };
     CombustionAir(int width,int height,Box world,SharedAir::Resolution=SharedAir::Resolution::fine,
-                  bool timings=false,Execution=Execution::indexed);
+                  bool timings=false,Execution=Execution::indexed,unsigned period=8);
     size_t light(Vec position,double fuelKg,double kgPerSecond,FuelCharge charge=FuelCharge{});
     // Place the existing burner between ticks. The last receipt still
     // describes its previous burn. Gas histories stay in world coordinates.
@@ -61,6 +63,7 @@ class CombustionAir {
     struct Step;
     SharedAir field;
     Execution execution;
+    unsigned cadence;
     bool quiet{};
     Deficits current,next;
     // Stable deficit slots and the order in which receivers first got

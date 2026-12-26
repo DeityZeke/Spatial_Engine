@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Regional atmospheric cadence
+
+[Combustion air](combustion_air.cpp) checks invalid periods, a soot-free pulse that cannot use planned transport, exact single-tick execution against indexed, retained quantities plus crossings, changing local heat on a held step, equal increments in the interval experiment and expiry. A copied mid-window state sees relight, wind and new panels on the next tick. Reject a high-energy deposit, retry and compare age and inventories to an untouched branch. Compare a further 600 cooling ticks with indexed at the source and across the box. [Lining](lining.cpp) includes both experiments in warm-wall wake and changing-boundary comparisons against scan.
+
+The [R10q cadence replay](../benchmarks/README.md#regional-atmospheric-cadence) separately measures local differences and threshold timing after disturbances. Its observed restart differences are experimental results, outside the exact single-tick contract.
+
 ## Prepared atmospheric transfers
 
 Run CTest `combustion_air` and `lining`. Compare direct receiver rows and optional fraction replay to scan. See [transport](combustion_air.cpp), [coupled walls](lining.cpp) and the [benchmark protocol](../benchmarks/README.md#prepared-atmospheric-transfers).

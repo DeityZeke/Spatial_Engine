@@ -2,6 +2,13 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Cost of synchronized renewal
+
+[R10q](../../benchmarks/results/README.md#regional-atmospheric-cadence) nearly halved median step cost with 18 residuals, yet block p99 stayed close to indexed. For R10r, first correlate slow ticks with projection renewals, pressure basis changes, route rebuilds and allocation peaks. Compare synchronized and naturally staggered shutdowns. If renewals dominate, test distributing refreshes by shortening the first interval deterministically. Keep the maximum age unchanged and honor external disturbances immediately.
+
+- Match useful work, memory and error against indexed and the eight-tick interval experiment. Include a branch copied during a window, independent readers, a marginal relight, and a return after many relocations. Verify elapsed time never depends on observer count, wall-clock cost or slot assignment.
+- Compare the remaining cost of gathering temperatures, checking drift and publishing each tile with the cost of reconstructing an isolated support from its accepted state at a known tick. Establish how external crossings, restart and joining neighbours would settle before deferring any physical publication. Preserve separate clocks where properties have different activity.
+
 ## Independent cadence for residual movement
 
 [R10p](../../benchmarks/results/README.md#prepared-atmospheric-transfers) measures work inside active supports. A distant region with an old disturbance can still exchange material and energy. Investigate whether a region with weak, slowly changing forcing can reuse its last **movement** for a bounded interval while still transporting current inventories each tick. Keep the present every-tick computation as control. The [companion heated-flow counterexample](SpatialLab.md#prepared-transfers-for-r10p) is a reason to measure local error as well as conservation.

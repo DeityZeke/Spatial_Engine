@@ -2,6 +2,16 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Regional atmospheric cadence
+
+Build Release [coupled_history_bench](coupled_history.cpp). [R10q measurements](results/README.md#regional-atmospheric-cadence) compare indexed execution with `movement` and `interval` under [these guards](../src/README.md#regional-atmospheric-cadence). All advance at 20 Hz.
+
+1. Run `residual` serially. Use the [layout trial](#selective-atmospheric-publication) with 2 or 20 separated fires for 60 s. Keep two burning, advance another 180 s outside timing and measure six 200-tick blocks in all six execution orders. The two-site case controls for overhead. Check each world's energy, soot and deficit against its own consumption and exports. Require exact agreement during initial growth and throughout the two-site case.
+2. Run `cadence`. One 6 × 4 × 6 m world per candidate, one active burner plus a disabled stock, with periods 2, 8 and 32 against indexed. Burn 60 s, cool 6,003 ticks, blow +0.75 m/s for 31, settle for 407, relight inside a newly sealed timber chamber for 120 s, vent 60 s, then extinguish for 60 s. Scan all 1,152 centres at the first and last ticks of each phase and every 20th tick. Compare heat and soot concentrations and oxygen fraction to indexed. Compare total heat, wall heat, flue flow, intensity and all ledger balances every tick. Record the first phase-local tick with upward flow above 0.001 m³/s and the first lit tick below half intensity. A missing crossing is −1. Fixed comparison order. Queries and audits are outside advance timing.
+3. Run `move open fine 6` and `fade open fine 6` with each execution argument appended. Follow the [history protocol](#coupled-atmospheric-histories), including per-step conservation and minute-end probes. Period eight. Compare the return, departures, retained histories and retirement. Separate shared-host timings from serial comparisons.
+
+The [R10p fields](#prepared-atmospheric-transfers) still apply. Projection includes eligibility, planning and initial temperature capture. Gas and oxygen include applying the increments. `gas_faces` counts ordinary directed transfers, excluding planned changes. `renewals`, `holds`, `plans`, `plan_tiles` and `refusals` are mean new windows, reused projections, regions and tiles applying increments, and declined transport plans per step. `window_bytes` is peak simultaneous window objects and vector capacity in the candidate, excluding control blocks and old readers. `max_age` includes refresh. Use live and peak allocation counters for total history cost.
+
 ## Prepared atmospheric transfers
 
 Build Release `coupled_history_bench`. [Source](coupled_history.cpp) · [Results](results/README.md#prepared-atmospheric-transfers). The optional final history argument selects `indexed` (default), `shared`, `selective`, `soa`, `local` or `scan`.
