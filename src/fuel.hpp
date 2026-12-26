@@ -28,6 +28,7 @@ class FuelCharge {
     // Only use in a field dedicated to grams of soot, never legacy tracer.
     Burner burner(Vec position,double fuelKg,double kgPerSecond) const;
     FuelUse use(double deliveredAirJ) const;
+    const FuelProperties &properties() const {return fuel;}
     static constexpr double sootExtinction=8.7;
     static double transmission(double gramsPerM3,double metres,double m2PerGram=sootExtinction);
 };

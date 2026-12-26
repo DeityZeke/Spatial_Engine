@@ -1,5 +1,6 @@
 #pragma once
 #include "implicit_flow.hpp"
+#include "records.hpp"
 
 namespace spatial {
 // One bounded experimental feedback volume. The caller owns its inventory.
@@ -36,6 +37,9 @@ class ThermalFlow {
     const void *operatorId() const;
   private:
     friend class SharedAir;
+    friend class CombustionAir;
+    void writeBasis(records::Writer &) const;
+    void rebuildBasis(records::Reader &,std::shared_ptr<const AirPanels>);
     struct Partition;
     struct Geometry;
     Resolution resolution=Resolution::fine;

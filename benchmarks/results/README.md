@@ -1,5 +1,33 @@
 # Experimental results
 
+## Matched Air Lab replay
+
+2026-12-26 · R10z following 786636e. Windows Release, LLVM MinGW. [Protocol](../README.md#matched-air-lab-replay) · [Implementation](../../src/README.md#matched-air-lab-replay) · [Tests](../../tests/README.md#matched-air-lab-replay). Raw [grid with pressure history](2026-12-26-r10z-grid-pressure.csv), [mesh with pressure history](2026-12-26-r10z-mesh-pressure.csv) and [grid with physical quantities only](2026-12-26-r10z-grid-physical.csv). Each run covers 12,400 ticks. Grid and mesh agreed at all recorded physical samples. Indexed and experimental agreed throughout the sampled history. The installed structure keeps the pressure solve eager. This workload does not exercise the open-air scaling advantages.
+
+| Observation | Series | Control | Experimental |
+| --- | ---: | ---: | ---: |
+| Hearth oxygen after 200 s sealed | 16.89% | 16.89% | 17.12% |
+| Power at that point, kW | 14.33 | 14.33 | 15.70 |
+| Power after 20 s breach, kW | 19.54 | 19.54 | 21.00 |
+| Updraft after 30 s vented and lit, m³/s | 0.415 | 0.416 | 0.396 |
+| First samples with 50% / 90% of existing room soot cleared | 7 / 24 s | 7 / 24 s | 6 / 22 s |
+| Room soot cleared after 60 s | 96.38% | 96.43% | 97.97% |
+| Updraft after 60 s purge, m³/s | 0.118 | 0.117 | 0.121 |
+| Updraft after 30 s relit, m³/s | 0.406 | 0.406 | 0.341 |
+| Remaining wood, g | 31.82 | 31.83 | 15.62 |
+| Remaining gas heat after final cooldown, kJ | 82.5 | 69.1 | 65.0 |
+| Remaining timber heat, MJ | 2.108 | 2.103 | 2.106 |
+
+**Where the models differ.** At breach end the experimental hearth read 18.91% oxygen and 144.1 °C versus Series at 17.76% and 175.2 °C. Full power returned by the 11 s sample in the experimental run. Both playable models reached full power with the shaft open. In crossflow the experimental room retained 33.0 mg versus Series at 18.0 mg after 20 s. With the cap added, fixed-volume flow at the internal probe fell to effectively zero on the first tick. Series and Control initially measured about 0.100 m³/s there and decayed below 0.0001 by 20 s. The probe is below the cap. Internal movement does not establish leakage. The projected incompressible model and the evolving-density models differ in pressure, mixing and heat export. Indexed agreement localizes these differences to the model comparison. It does not establish which is physically correct.
+
+**Stored heat and draft.** After 60 s, the experimental open-shaft forks measured 0.113 m³/s with initially ambient air and hot timber, and 0.078 m³/s with initially hot air and insulated walls. After 250 s those readings were 0.102 and 0.015 m³/s. Heat from timber alone drove sustained flow. The duration until draft ends remains unmeasured. An initial longer reseal consumed the full charge before relighting. The final protocol reserves fuel by limiting that phase to 70 s.
+
+**Restarts.** With physical quantities alone the four checkpoint round trips were exact, but later experimental samples differed by up to 2.0233 °C, 0.02144 oxygen percentage points, 0.671 mg room soot, 0.320 g wood and 1.34 kJ timber. Retaining the pressure drivers and recomputing their responses removed all recorded restart differences in both geometry runs. The combined four-history checkpoint grew from 179,480–271,136 to 248,904–334,536 bytes, adding 62,560–69,424 bytes per checkpoint. The playable file remains unchanged.
+
+**Deferred case.** A separate engine test saved a 5 mg pulse at tick 20, window age three. Both modes preserved every committed sample exactly. During 120 further steps through calm, wind and a new fire, peak deviations across the two restarts stayed below 9.18e−7 °C at the source, 3.70e−7 J and 7.70e−14 g for field inventories and 1.04e−10 in local oxygen fraction. Future appointments are rebuilt. These results do not guarantee exact continuation for active deferred windows or long unattended worlds.
+
+**Decision.** Proceed to an optional third Air Lab view with separate stock, material history and pressure-aware saves. Keep both existing models available. Prioritize inspecting the wall breach, capping response, wind and relight. Both existing Vulkan clients were also played at 1920 × 1080 through vent, save, cap, restore and relight.
+
 ## Local shelter and remote activity
 
 2026-12-25 · R10y following 3d4a5b9. [Raw runs](2026-12-25-r10y-shelter.csv) · [Protocol](../README.md#local-shelter-and-remote-activity) · [Implementation](../../src/README.md#local-shelter-and-remote-activity) · [Tests](../../tests/README.md#local-shelter-and-remote-activity). Windows Release, LLVM MinGW, Ryzen 7 7800X3D. Median of three mixed means, ms per 50 ms simulation tick. Worst is the slowest individual tick across all passes.

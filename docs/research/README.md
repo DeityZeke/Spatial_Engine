@@ -2,6 +2,12 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Optional third Air Lab view
+
+[R10z](../../benchmarks/results/README.md#matched-air-lab-replay) supports trying the experimental model alongside Series and Control in both clients. Start with independent histories under identical inputs. Keep the view selector passive. Cover panel placement, moving the source, switching wood bundles and feed rates, wind, exhaustion, saving and reopening. Preserve the playable pair for old saves that lack a third history. Compare startup and per-frame costs at 16× time, controller feedback, soot visibility and the early response to a wall breach, cap and relight. Make any difference between the models visible without implying which one is correct.
+
+Separately check long staggered restarts during deferred evolution. Measure whether carrying renewal age and pending decisions is justified after preserving pressure inputs. Compare the storage and load cost of the forcing vectors with the error from rebuilding cold. Check repeated changes of geometry on the load boundary.
+
 ## Matching Air Lab histories
 
 After [R10y](../../benchmarks/results/README.md#local-shelter-and-remote-activity), replay the actual Air Lab panel sequence, stocks, probe positions and clock headlessly against the experimental and indexed profiles alongside Series and Control. Compare the consequences of sealing, venting after extinguishing, capping, reversing wind, relighting and editing during recovery. Measure removal of existing soot separately from capture of newly produced soot. Check inventory and response before and after a restart, including thermal layers, deferred time and lost pressure history. Separate numerical disagreement from model differences before exposing an optional third view in either game.

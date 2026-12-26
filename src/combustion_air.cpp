@@ -65,6 +65,7 @@ CombustionAir::CombustionAir(int width,int height,Box world,Profile profile,bool
                   Coverage::dense,profile==Profile::experimental?
                       TransportOptions{.retainInputs=true,.localShelter=true}:TransportOptions{}) {
     require(profile==Profile::reference || profile==Profile::experimental);
+    preset=profile;
 }
 CombustionAir::CombustionAir(int width,int height,Box world,SharedAir::Resolution movement,bool timings,
                              Execution mode,unsigned period,size_t regionTiles,ThermalFlow::Solver solver,Coverage plans,TransportOptions tuning):
@@ -79,7 +80,7 @@ CombustionAir::CombustionAir(int width,int height,Box world,SharedAir::Resolutio
 }
 size_t CombustionAir::light(Vec pos,double kg,double rate,FuelCharge charge) {
     require(field.world.contains(pos));
-    fires.push_back({charge,charge.burner(pos,kg,rate)});
+    fires.push_back({charge,charge.burner(pos,kg,rate),{},0,rate});
     return fires.size()-1;
 }
 void CombustionAir::relocate(size_t index,Vec position) {
@@ -550,11 +551,13 @@ CombustionAir::Work CombustionAir::advance(double wind,std::shared_ptr<const Air
                                            AirMaterials *materials) {
     // A completed quiescent step certifies the last receipts, geometry,
     // movement and retained state. All external wake inputs are checked.
+    require(elapsed<std::numeric_limits<uint64_t>::max());
     bool still=execution!=Execution::scan && wind==0 && !panels && !materials &&
         std::none_of(fires.begin(),fires.end(),[](auto &f){return f.burner.on && f.burner.fuel>0;});
     if(still && quiet) {
         Work w;
         w.idle=true;
+        ++elapsed;
         return w;
     }
     Step step(*this,wind);
@@ -612,6 +615,7 @@ CombustionAir::Work CombustionAir::advance(double wind,std::shared_ptr<const Air
         }
     }
     if(next.cells.capacity()>std::max<size_t>(32,4*current.cells.size())) next={};
+    ++elapsed;
     return step.work;
 }
 } // namespace spatial

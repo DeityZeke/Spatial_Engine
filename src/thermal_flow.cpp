@@ -362,6 +362,37 @@ struct ThermalFlow::State {
     }
 };
 
+// Save only normalized forcing vectors. Reproject them on load rather
+// than trusting serialized velocities, edge numbering or matrix caches.
+void ThermalFlow::writeBasis(records::Writer &w) const {
+    require(current && mode==Mode::basis && resolution==Resolution::fine);
+    w.put(unsigned(current->patterns.size()));
+    for(auto &p:current->patterns) {
+        w.put(unsigned(p->driver.size()));
+        for(double v:p->driver) w.real(v);
+    }
+}
+void ThermalFlow::rebuildBasis(records::Reader &r,std::shared_ptr<const AirPanels> panels) {
+    Work work;
+    auto state=prepare(std::move(panels),work);
+    auto &g=*state->graph;
+    auto count=r.get();
+    require(count<=4);
+    for(unsigned i=0;i<count;++i) {
+        auto n=r.get();
+        require(n==g.vertical.size() && n<=r.rest.size()/8);
+        Values v(n),scratch;
+        for(auto &x:v) x=r.real();
+        require(std::abs(inner(v,v)-1)<1e-8);
+        for(auto &p:state->patterns) require(std::abs(inner(v,p->driver))<1e-8);
+        auto q=g.project(0,v,work,scratch);
+        state->patterns.push_back(std::make_shared<Pattern>(Pattern{std::move(v),std::move(q)}));
+    }
+    // As in Air Lab, the last face observations expire on reload.
+    state->faces.resize(g.n);
+    current=std::move(state);
+}
+
 ThermalFlow::ThermalFlow(int width,int height,Box support,Mode m,Boundary b,double tol,size_t regionTiles,Solver method):
     extent{double(width),double(height),double(width)},bounds(support),exterior(support),mode(m),solver(method),boundary(b),tolerance(tol) {
     require(method==Solver::conjugate || method==Solver::separable);

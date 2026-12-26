@@ -30,7 +30,7 @@ class CombustionAir {
         FuelCharge charge;
         Burner burner;
         FuelUse last{};
-        double intensity{};
+        double intensity{},kgPerSecond{};
     };
     struct Work {
         SharedAir::Work air;
@@ -54,6 +54,12 @@ class CombustionAir {
                   size_t regionTiles=ThermalFlow::defaultRegionTiles,
                   ThermalFlow::Solver=ThermalFlow::Solver::conjugate,Coverage=Coverage::dense,
                   TransportOptions={});
+    // Named profiles only. Materialize through the committed tick.
+    // Resupply matching geometry, material owners and wind on the next step.
+    uint64_t ticks() const {return elapsed;}
+    enum class History { physical, pressure };
+    save::Bytes checkpoint(History=History::physical) const;
+    static CombustionAir restore(records::View,std::shared_ptr<const AirPanels> panels={});
     size_t light(Vec position,double fuelKg,double kgPerSecond,FuelCharge charge=FuelCharge{});
     // Place the existing burner between ticks. The last receipt still
     // describes its previous burn. Gas histories stay in world coordinates.
@@ -90,6 +96,8 @@ class CombustionAir {
     TransportOptions options;
     unsigned cadence;
     bool quiet{};
+    std::optional<Profile> preset;
+    uint64_t elapsed{};
     Deficits current,next;
     // Stable deficit slots and the order in which receivers first got
     // a contribution are independent. Empty order means insertion order.

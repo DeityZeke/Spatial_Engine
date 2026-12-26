@@ -48,6 +48,22 @@ The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies f
 - Keep the regular pressure guard around coarse disturbances. Never merge a fresh ring of otherwise absent air. With 2 m cells present, advance every resident leaf. The one-metre sleeping distance no longer bounds physical reach. Heat, density and oxygen still advance together every 50 ms. Republish thermal pages only on a change to heat, its weight or representation. The solver still inspects resident state.
 - For a fully awake multiscale solve, cache ordered per-cell pressure contributions. Six equal coefficients use a fixed row. Other rows use an extra list. A panel edit invalidates the cache. Regridding may retain unaffected rows. Eight Jacobi sweeps alternate density buffers. `step(true)` retains the face loop as a control on the same discretization. The [measurements](../benchmarks/results/README.md#multiscale-air) include retained cache capacity. Peak scratch counts principal solve vectors, excluding temporary cache construction, topology staging and allocator overhead.
 
+### Matched Air Lab replay
+
+R10z adds [binary checkpoints](combustion_checkpoint.cpp) to the two named [CombustionAir](combustion_air.hpp) profiles. [Protocol](../benchmarks/README.md#matched-air-lab-replay) · [Results](../benchmarks/results/README.md#matched-air-lab-replay) · [Tests](../tests/README.md#matched-air-lab-replay).
+
+```cpp
+auto bytes = atmosphere.checkpoint(CombustionAir::History::pressure);
+auto resumed = CombustionAir::restore(bytes, matchingPanels);
+auto work = resumed.advance(wind, matchingPanels, &restoredMaterials);
+```
+
+**Committed state.** Both modes store dimensions, world, regional capacity, profile, accepted tick, burners with charge parameters, feed, remaining stock, previous burn and intensity, ordered gas and missing oxygen. The writer samples pending quantities at the committed age without modifying the running field. Future increments and renewal appointments expire. The first advance rediscovers supports and recomputes eligibility. Successful idle ticks count too. Rejected steps leave the clock unchanged. This experimental format excludes historical custom policies.
+
+**History choices.** The default `History::physical` starts pressure cold. For continuity on active panels, request `History::pressure`. This adds the previous wind, aperture layout, pressure boxes and up to four normalized thermal forcing vectors per box. Restore requires the same compiled apertures, including the presence or absence of a snapshot. It validates support bounds, disjointness, vector sizes and orthonormality. [ThermalFlow](thermal_flow.cpp) reconstructs the geometry and projects each vector again. It refits against current heat on the next advance. Movement observations expire on load. Read face probes after stepping. Upcoming changes can use a new panel and material pair on that step.
+
+**Application responsibilities.** Save material owners, parked stocks, cumulative external receipts, geometry and next inputs at the same commit boundary. Bind restored materials to the supplied panel snapshot. Validate all participants before replacing live state. The [replay fixture](../tests/air_lab_fixture.hpp) demonstrates coordinated loading in memory. The reader checks a version tag, payload checksum, record limits and physical bounds. This is a local experiment with a 96 MiB read ceiling. Disk publication, compatibility across future versions and exact renewal timing remain outside the contract.
+
 ### Local shelter and remote activity
 
 R10y sets the default for new headless [CombustionAir](combustion_air.hpp) runs. [Evidence](../benchmarks/results/README.md#local-shelter-and-remote-activity) · [Checks](../tests/README.md#local-shelter-and-remote-activity).

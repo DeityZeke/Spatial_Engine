@@ -2,6 +2,14 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-26 · R10z matched Air Lab replay
+
+- Following 786636e. [Implementation](../src/README.md#matched-air-lab-replay) · [Tests](../tests/README.md#matched-air-lab-replay) · [Protocol](../benchmarks/README.md#matched-air-lab-replay) · [Raw evidence and results](../benchmarks/results/README.md#matched-air-lab-replay) · [Sibling reference](../docs/research/SpatialLab.md#matched-air-lab-replay-for-r10z). Headless only. The playable pair and LAB2 format are unchanged.
+- Replayed 12,400 ticks with DraftSite Series and Control plus independent indexed and experimental branches. Same 36 panel stock, placement, 500 g dry bundle, wind and shaft probe. The first longer reseal exhausted all four bundles. Use 70 s to allow a genuine relight. All recorded physical samples matched across grid and mesh. Experimental reached full power earlier after breach, retained more room soot in crossflow, cleared 90% of existing room soot by 22 s versus 24 s playable and used about 16 g more wood. With no fire, hot walls in fresh air still drove +0.102 m³/s after 250 s.
+- For active shelters explicitly use `checkpoint(CombustionAir::History::pressure)` and restore with matching compiled panels. Rebind current material owners to that same snapshot. The default physical-only checkpoint had exact inventory but later drift up to 2.02 °C. Reprojecting up to four forcing vectors removed all sampled drift across four restarts in this fixture. Deferred windows materialize through the accepted age and start new appointments. No general exact-continuation claim.
+- Vulkan 37/37, CPU-only 37/37, engine-only 29/29. Played both Vulkan Air Labs at 1920 × 1080 with isolated save directories. Verified seal, extinguish and vent, F5, cap, F9 and relight. After load the shaft waited for a fresh step and returned to +0.363 grid and +0.358 mesh m³/s with both fires at 21 kW.
+- **Next recommendation** is an [optional third Air Lab view](../docs/research/README.md#optional-third-air-lab-view). Preserve Series and Control and old saves. Cover all player edits, fuel changes, aligned clocks, save failure and 16× play. Keep wind costs, long deferred restarts and the large join open.
+
 ## 2026-12-25 · R10y local shelter and remote activity
 
 - Following 3d4a5b9. [Implementation](../src/README.md#local-shelter-and-remote-activity) · [Tests](../tests/README.md#local-shelter-and-remote-activity) · [Protocol](../benchmarks/README.md#local-shelter-and-remote-activity) · [Results](../benchmarks/results/README.md#local-shelter-and-remote-activity) · [Read-only comparison](../docs/research/SpatialLab.md#shelter-and-remote-activity-for-r10y).

@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Matched Air Lab replay
+
+R10z [checkpoint tests](combustion_checkpoint.cpp) cover named profiles, charge and feed continuity, empty and rejected steps, truncation, corruption, an invalid profile with repaired checksum, mismatched apertures, equivalent mesh rebinding and 100 steps after pressure reconstruction. A separate 5 mg pulse checkpoints during a deferred hold. Compare every half-metre quantity at load, then measure differences through calm, wind and reignition. The physical inventory audit detects replayed increments or exports.
+
+[Air Lab tests](air_lab.cpp) exercise a shortened [four-model script](air_lab_fixture.hpp) in grid and mesh form, with exact cross-style observations and restart forks during a breach, wind and purge. The [full replay](../benchmarks/README.md#matched-air-lab-replay) checks the uninterrupted and repeatedly restored branches over 620 s. Run `ctest --test-dir build -R "combustion_checkpoint|air_lab|draft_site" --output-on-failure`. The checkpoint test is engine-only compatible. The matched tests require the clearing library.
+
 ## Local shelter and remote activity
 
 R10y [shelter tests](shelter.cpp) use the [benchmark sequence](shelter_fixture.hpp). For 640 ticks compare a grid shelter plus six remote sources against an isolated triangle shelter and a separate remote field. Check exact heat, tracer, oxygen and positive-face flows at six shaft-column and eighteen remote samples each tick, inlet flux, wall heat, fuel, separate supports and counts of builds, shared projections, holds and deferred and settled tiles. Verify closed and open shaft response, remote reuse in calm conditions and wakeup under wind. Audit inventories on all three runs.

@@ -2,6 +2,33 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Matched Air Lab replay
+
+R10z [driver](air_lab_replay.cpp) · [fixture](../tests/air_lab_fixture.hpp) · [results](results/README.md#matched-air-lab-replay). Requires `SPATIAL_CLEARING=ON`. Run in Release. Each invocation emits CSV.
+
+```powershell
+cmake --build build --target air_lab_replay
+build\air_lab_replay.exe grid pressure
+build\air_lab_replay.exe mesh pressure
+build\air_lab_replay.exe grid physical
+```
+
+**Inputs.** Use the playable DraftSite pair, grid or triangle placement, same 36 timber owners per history, 6 m cube, initial 500 g dry bundle at 4.5 kg/h, same source and 50 ms clock. Bind two separate sets of material owners using the existing Series geometry compiler for indexed and experimental CombustionAir. Every history consumes its own fuel. The initial seal, selected panel lift, replacement, shaft, crossflow and reversal follow the existing Draft Site trial. Keep a total of 620 s.
+
+| Phase | Time in phase | Intervention |
+| --- | ---: | --- |
+| seal, breach, repair | 200, 20, 10 s | Layout 3, lift the upper X panel at (2,1,3), replace it |
+| vent, wind, reverse | 30, 20, 20 s | Layout 6, layout 5 with +0.6 m/s, then −0.6 m/s |
+| reseal, purge | 70, 60 s | Still air, layout 3, then extinguish and switch to layout 6 |
+| cap, uncap | 20, 20 s | Layout 7, then 6, fire stays off |
+| relight, cool | 30, 120 s | Resume the same bundle, then switch off again |
+
+**Probes.** Record first tick and each simulated second, plus restart samples. Report hearth gas temperature and oxygen fraction, local soot at (3.25,1.75,3.25), integrated soot in the 2 × 2 × 2 m enclosure from 64 half-metre centres, whole-field soot, gas energy above ambient, cumulative exterior heat, total timber energy including parked panels and hottest core. Power follows the Air Lab HUD's next burn estimate. Shaft flux sums the 1 m² cut at Y=3 m, including when the shaft is absent. Only interpret it as chimney flow when present. Means accumulate within each phase. Time the uninterrupted paired game step once for both Series and Control rows and each standalone fixed-volume step separately. Exclude edits, audits, observations, auxiliary runs and serialization. Use these single-pass clocks as diagnostics only.
+
+**Restart.** Fork on tick 2,500 and reload that branch again after ticks 5,700, 7,437 and 9,500. Record combined bytes on those rows. Deltas compare to uninterrupted history immediately before any reload on that row. Require byte-identical round trips. Pressure runs compare fixed-volume gas totals, deficit, timber, fuel and shaft flow every subsequent tick. All runs audit energy, tracer and oxygen closure each step. The physical control discards pressure inputs on each reload.
+
+**Attribution.** At purge, fork the experimental case twice. Give the same hot timber to fresh ambient air without a source. Separately retain the existing hot gas and disable wall exchange. Both keep the open shaft throughout the remaining 250 s with the fire off. Report these extra columns only on experimental rows after the fork. The two nonlinear responses cannot be added.
+
 ## Local shelter and remote activity
 
 R10y [shelter_bench](shelter.cpp) · [shared fixture](../tests/shelter_fixture.hpp) · [results](results/README.md#local-shelter-and-remote-activity). Build `cmake --build build --target shelter_bench` in Release and run `build\shelter_bench.exe` serially. The executable emits CSV. Three passes rotate the mixed run order across indexed reference, R10x equivalent with retained input membership and global invalidation, and the new experimental default. One isolated run each with only the structure or only remote activity supplies controls. All use the stock regional budget.

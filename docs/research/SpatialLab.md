@@ -43,6 +43,10 @@ This is a map by experiment family. For individual runs and negative results use
 - Sandbox.6D and `examples/Spatial.Fire.Sample/Program.cs` separate power and smoke emission. The public-client trial reported 3,998 smoke records and 71 heat records with independent 40 kJ and 3 U inputs. Inspect `examples/Spatial.Draft.Sample/RiseProbe.cs` for the diagnostic. Its smoke units and source rules do not establish a fuel or oxygen calibration for our engine.
 - ED.1B.3C.1–2 and `experiments/Environmental.Dynamics/Inventory.cs` cover inventory depletion, restored state and interval consistency. When consumption approaches the available quantity, compare one complete interval, smaller steps and restart. Check that fuel, oxygen, heat and emitted mass all use the same accepted burn amount.
 
+## Matched Air Lab replay for R10z
+
+Read the sibling's `docs/ED.1B.3C.2.md` for its distinction between committed mass, restart and fresh reporting. For [R10z](../../benchmarks/results/README.md#matched-air-lab-replay), compare exact committed values before any further activity, then track discrepancies after successive reloads. Repeat the ventilation test with previously accumulated smoke and the source off. Independent implementation and measurements throughout.
+
 ## Shelter and remote activity for R10y
 
 Revisited the sibling's `docs/Sandbox.6D.md` read-only. Capturing fresh smoke and clearing a layer already in the enclosure are distinct questions. [R10y](../../benchmarks/results/README.md#local-shelter-and-remote-activity) measures shaft flow and upper tracer after extinguishing as well as during burning. The sibling supplied a comparison idea only. This fixture uses our own pressure, material and combustion implementations.
