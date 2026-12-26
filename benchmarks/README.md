@@ -2,6 +2,23 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Local atmospheric mixing
+
+R11e [driver](air_lab_mixing.cpp) · [results](results/README.md#local-atmospheric-mixing). Windows Release with `SPATIAL_CLEARING=ON`.
+
+```powershell
+cmake --build build --target air_lab_mixing
+build/air_lab_mixing.exe | Set-Content -Encoding ascii build/r11e.csv
+build/air_lab_mixing.exe --pulse | Set-Content -Encoding ascii build/r11e-pulse.csv
+build/air_lab_mixing.exe both shutter
+```
+
+- The [R11d fixture](air_lab_enclosure.hpp) supplies a 200 s dry burn or an unlit 300 s discharge from 1 MJ in timber. Use Experimental with the enlarged 262,144 tile limit. The 6 m capped test runs sealed for 240 s, opens a 1/64 m low gap for 60 s and then fully opens for 60 s. Keep the same gas, owners, fire and stock across edits. Phase time resets and the inventories, gross exchanges and peaks continue.
+- Single cases take a policy and scenario. Policies are `off`, `heat`, `soot`, `both`, `half`, `zeroBand` and `wideBand`. Scenarios are `burn6`, `burn12`, `seed`, `seed12` and `shutter`. The full suite runs both burns for every policy and the remaining scenarios for off, both and half. At 50 ms on a uniform 0.5 m grid, the nominal coefficients reproduce the weight of the bounded Series mixing term at ambient density. The order of operations, pressure, gas storage and boundary conditions still differ.
+- Report mean and p95 wall time per complete `advance` over the preceding sample interval, including material coupling. Exclude setup, edits, census and CSV. The first 20 s of reopening sample every second, otherwise every 20 s. Intake directions and shaft flow are instantaneous. Gross absolute mixed quantities can cross repeatedly. Exclude them from the balance. Check sampled heat error below 0.001 J, soot below 1e−8 g and oxygen deficit below 1e−8 m³ equivalent.
+- Record bytes cover logical packed gas and oxygen entries. Peak mixing bytes count reserved temporary cells, lookup and panel area exceptions. Neither measures process memory. Mixing counters describe the current step before publication. Arrival tiles count transfers into implicit state for enabled channels, which can share a destination.
+- The isolated pulse deposits 6 J and 0.000025 g at the centre of a 512 m cube. Still air stays below pressure activation. Stop unrestricted mixing at 40 steps and continue the other cases to 1,200 steps. Check both inventories and absence of pressure work.
+
 ## Atmospheric boundaries
 
 R11d [driver](air_lab_boundaries.cpp) · [results](results/README.md#atmospheric-boundaries). Release with `SPATIAL_CLEARING=ON`. The suite writes physical observations only. For one case supply model, width, height, pressure padding and seed flag.

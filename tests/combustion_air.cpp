@@ -215,6 +215,31 @@ void relocation() {
     a.relocate(i,source);
     check(a.sources()[i].burner.fuel<stock && a.air().at(dest).joules>0);
 }
+void mixingRestart() {
+    constexpr AirMixing law{.02,.01,.001,1e-6};
+    CombustionAir a(6,4,world);
+    a.light(source,1e-7,rate);
+    auto w=a.advance(0);
+    a.advance(0);
+    check(a.advance(0).idle);
+    double deficit=a.deficit();
+    auto first=a.advance(0,{},nullptr,law);
+    check(!first.idle && !first.air.regions && first.air.mixTiles && a.air().records()>1);
+    near(a.air().inventory().joules,w.used.airJ);
+    near(a.deficit(),deficit);
+    a.light(source,.5,rate);
+    for(int i=0;i<25;++i) a.advance(0,{},nullptr,law);
+    auto saved=a.checkpoint(CombustionAir::History::pressure);
+    auto b=CombustionAir::restore(saved);
+    reject([&]{a.advance(0,{},nullptr,{.9,0});});
+    check(a.checkpoint(CombustionAir::History::pressure)==saved);
+    for(int i=0;i<32;++i) {
+        auto x=a.advance(.25,{},nullptr,law),y=b.advance(.25,{},nullptr,law);
+        check(x.air.mixed==y.air.mixed && x.air.exported==y.air.exported);
+    }
+    check(a.checkpoint()==b.checkpoint());
+}
+
 // Weak departures survive many quiet publications, then move on the
 // first windy tick. The activation threshold is not a disposal budget.
 void quietHistory() {
@@ -542,6 +567,21 @@ void partialCoverage() {
             released+=w.topJ;
             near(air.air().inventory().joules+released,pulse.used.airJ,1e-8);
         }
+    }
+    // Wake an already deferred sparse window. Previous slices must be
+    // settled before the first exchange and the combined ledger preserved.
+    {
+        auto a=make(C::sparse,8),b=make(C::sparseEager,8);
+        for(auto *p:{&a,&b}) {
+            p->light(source,5e-6,rate);
+            for(int i=0;i<4;++i) p->advance(0);
+        }
+        for(auto *p:{&a,&b}) {
+            auto w=p->advance(0,{},nullptr,{.02,.01});
+            check(!w.air.planned && w.air.mixTiles && bool(w.air.settledTiles)==(p==&a));
+            near(p->air().inventory().joules,5e-6*16.8e6*.6,1e-8);
+        }
+        check(a.air().inventory()==b.air().inventory() && a.deficit()==b.deficit());
     }
     auto compare=[](const CombustionAir &a,const CombustionAir &b) {
         check(a.air().inventory()==b.air().inventory() && a.deficit()==b.deficit());
@@ -954,7 +994,7 @@ int main() {
     background();
     independent();
     relocation();
-    quietHistory();
+    mixingRestart();quietHistory();
     using E=CombustionAir::Execution;
     for(auto e:{E::local,E::selective,E::soa,E::indexed,E::shared,E::incremental}) {
         routes(R::fine,e);

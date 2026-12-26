@@ -48,6 +48,24 @@ The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies f
 - Keep the regular pressure guard around coarse disturbances. Never merge a fresh ring of otherwise absent air. With 2 m cells present, advance every resident leaf. The one-metre sleeping distance no longer bounds physical reach. Heat, density and oxygen still advance together every 50 ms. Republish thermal pages only on a change to heat, its weight or representation. The solver still inspects resident state.
 - For a fully awake multiscale solve, cache ordered per-cell pressure contributions. Six equal coefficients use a fixed row. Other rows use an extra list. A panel edit invalidates the cache. Regridding may retain unaffected rows. Eight Jacobi sweeps alternate density buffers. `step(true)` retains the face loop as a control on the same discretization. The [measurements](../benchmarks/results/README.md#multiscale-air) include retained cache capacity. Peak scratch counts principal solve vectors, excluding temporary cache construction, topology staging and allocator overhead.
 
+### Local atmospheric mixing
+
+R11e adds an optional last argument to `SharedAir::advance` and `CombustionAir::advance`. For example, `gas.advance(0, panels, &walls, AirMixing{.03375, .0225, .001, 1e-6})` runs the [comparison case](../benchmarks/README.md#local-atmospheric-mixing). These four inputs are heat and soot diffusivity in m²/s, temperature deadband in K and soot concentration deadband in g/m³. Zero diffusivity disables that channel. Supply the same policy again after a restart. Defaults, file formats, oxygen transport and playable inputs are unchanged.
+
+The optional pass samples staged gas after advection and before films, combustion and external deposits. For each interior half-metre face tile, exchange
+
+```text
+difference = densityA − densityB
+effective = sign(difference) × max(0, abs(difference) − band)
+transfer = diffusivity × dt × openArea × effective / ((edgeA + edgeB) / 2)
+```
+
+Heat density is signed excess J/m³. Convert the K band with 1,200 J/(m³ K). Soot uses g/m³. Subtract the same transfer from A that B receives. The slab compiler supplies open areas beside fine cells. Coarse faces sum their fine tiles, using normal centre spacing. No explicit mixing through world boundaries. Validate nonnegative finite inputs and require each diffusivity × dt ≤ 0.04 m². The worst outgoing weight at 0.5 m is 6 × 0.04 / 0.5² = 0.96. Clipping or a larger cell reduces it.
+
+A temporary lookup freezes participating densities. Endpoints below half the heat band and at or below the soot band can skip initiating exchanges, since soot is nonnegative. A passive neighbour still supplies its actual density. Two active endpoints visit their common tile from the lower coordinate. A lone active endpoint handles either direction. A new arrival becomes eligible on the next step. Deadbands leave weak inventories with their owners.
+
+Mixing wakes quiet fields and settles deferred gas and oxygen. The current advection plans cannot predict a cross-boundary mixing flux, so a mixed step uses immediate transport across the field. Disabled steps can plan again. Mixing currently stages all represented gas, including weak tails outside pressure support. The temporary lookup and packed deltas scale with retained records. See [measurements and limits](../benchmarks/results/README.md#local-atmospheric-mixing).
+
 ### Atmospheric boundaries
 
 R11d adds optional interior observations to `BoundaryHeat`. Configure up to three cuts by axis and half-open centre bounds. Per successful step the meter retains the selectors and replaces totals. Only complete represented interior faces are selected. Choose cuts aligned with the face tiling. Forward and backward are positive volume magnitudes in m³. Carried and mixed heat are signed joules toward the positive axis. External totals exclude all interior crossings.

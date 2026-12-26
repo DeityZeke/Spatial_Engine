@@ -43,6 +43,10 @@ This is a map by experiment family. For individual runs and negative results use
 - Sandbox.6D and `examples/Spatial.Fire.Sample/Program.cs` separate power and smoke emission. The public-client trial reported 3,998 smoke records and 71 heat records with independent 40 kJ and 3 U inputs. Inspect `examples/Spatial.Draft.Sample/RiseProbe.cs` for the diagnostic. Its smoke units and source rules do not establish a fuel or oxygen calibration for our engine.
 - ED.1B.3C.1–2 and `experiments/Environmental.Dynamics/Inventory.cs` cover inventory depletion, restored state and interval consistency. When consumption approaches the available quantity, compare one complete interval, smaller steps and restart. Check that fuel, oxygen, heat and emitted mass all use the same accepted burn amount.
 
+## Mixing controls for R11e
+
+Checked the read-only sibling's `docs/ED.1B.3A.md`. Its controls separate explicit thermal mixing from numerical spreading and momentum exchange. Its thermal anomaly ledger above a selected height also illustrates the importance of measuring a spatial subset separately from total loss. [R11e](../../benchmarks/results/README.md#local-atmospheric-mixing) independently varies heat and soot in a still-air enclosure and isolates a pressure-free pulse. The sibling's coastal coefficients, reference atmosphere and performance figures do not transfer to this fixture. No source reused.
+
 ## Pressure coverage for R11d
 
 Revisited the sibling's `docs/EF.2D.md` convergence report. Its comparison of pressure solution methods motivated a control that keeps the projection method fixed and changes only its spatial extent. [R11d](../../benchmarks/results/README.md#atmospheric-boundaries) tests this independently of world dimensions and explicit mixing. The sibling's iteration results cannot establish the needed halo or plume dispersion here. Read-only reference, no source reused.

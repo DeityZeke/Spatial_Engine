@@ -559,11 +559,12 @@ struct CombustionAir::Step final: SharedAir::Exchange {
 };
 
 CombustionAir::Work CombustionAir::advance(double wind,std::shared_ptr<const AirPanels> panels,
-                                           AirMaterials *materials) {
+                                           AirMaterials *materials,AirMixing mixing) {
     // A completed quiescent step certifies the last receipts, geometry,
     // movement and retained state. All external wake inputs are checked.
     require(elapsed<std::numeric_limits<uint64_t>::max());
-    bool still=execution!=Execution::scan && wind==0 && !panels && !materials &&
+    require(mixing.valid(dt));
+    bool still=!mixing.enabled() && execution!=Execution::scan && wind==0 && !panels && !materials &&
         std::none_of(fires.begin(),fires.end(),[](auto &f){return f.burner.on && f.burner.fuel>0;});
     if(still && quiet) {
         Work w;
@@ -572,6 +573,9 @@ CombustionAir::Work CombustionAir::advance(double wind,std::shared_ptr<const Air
         return w;
     }
     Step step(*this,wind);
+    // Transport windows predict advection alone. Settle pending slices
+    // before a mixing step and allow plans again when mixing is disabled.
+    if(mixing.enabled()) step.period=1;
     if(materials) {
         require(materials->geometry==panels);
         // Each installed film receiver is one of the two adjacent
@@ -580,7 +584,7 @@ CombustionAir::Work CombustionAir::advance(double wind,std::shared_ptr<const Air
         step.walls=*materials;
         step.walls.receipt={};
     }
-    step.work.air=field.advanceWith(dt,wind,std::move(panels),{},&step);
+    step.work.air=field.advanceWith(dt,wind,std::move(panels),{},&step,mixing);
     // All fallible work precedes publication of the coupled result.
     static_assert(std::is_nothrow_move_assignable_v<AirMaterials>);
     if(materials) *materials=std::move(step.walls);

@@ -2,6 +2,15 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-26 · R11e local atmospheric mixing
+
+- Following 88bbc21. [Measurements and CSVs](../benchmarks/results/README.md#local-atmospheric-mixing) · [Run protocol](../benchmarks/README.md#local-atmospheric-mixing) · [Interfaces](../src/README.md#local-atmospheric-mixing) · [Tests](../tests/README.md#local-atmospheric-mixing) · [Sibling reference](../docs/research/SpatialLab.md#mixing-controls-for-r11e).
+- Optional headless `AirMixing` supplied to each SharedAir / CombustionAir advance, including after restore. Signed heat and soot use independent diffusivities and deadbands, with simultaneous face transfers and clipped areas. Oxygen still advects. Mixing settles deferred windows and runs eagerly. No changes to playable defaults or checkpoint formats.
+- In 12 m, mixing both brought mouth temperature to 29.7 °C and timber uptake to 498.5 kJ. Exterior export still differs from Series. All 13,824 gas records populated and late steps averaged 3.195 ms versus 0.371 ms off. Keep disabled by default. On the isolated 512 m pulse, the trial bands retained all contents in 63 records after 2 s versus 88,641 with unrestricted mixing. The profiles differ.
+- Vulkan 37/37, CPU-only 37/37, engine-only 29/29. Retested SharedAir on all three after adding post-transfer rejection and retry. Played and visually inspected both Vulkan clients at 1920 × 1080 with low and high shutters and F5/F9.
+- Nathan's [hexadecimal addressing idea](../docs/research/Hexadecimal_Spatial_Addressing.md) is deferred research for storage or consolidation. Keep binary levels, frame, extent and identity separate. No coordinate migration.
+- **Next recommendation** is [R11f sparse transport after mixing](../docs/research/README.md#sparse-transport-after-mixing). Identify how each channel becomes resident and how much useful inventory it carries before changing storage or thresholds. Preserve weak contents and implicit empty space.
+
 ## 2026-12-26 · R11d atmospheric boundaries
 
 - Following 26ee5ea. [Results and raw CSV](../benchmarks/results/README.md#atmospheric-boundaries) · [Run protocol](../benchmarks/README.md#atmospheric-boundaries) · [Interfaces](../src/README.md#atmospheric-boundaries) · [Tests](../tests/README.md#atmospheric-boundaries) · [Reference](../docs/research/SpatialLab.md#pressure-coverage-for-r11d).

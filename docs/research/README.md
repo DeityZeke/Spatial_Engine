@@ -2,6 +2,16 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Sparse transport after mixing
+
+[R11e](../../benchmarks/results/README.md#local-atmospheric-mixing) limited the spread of an isolated weak pulse but filled a 12 m atmosphere during a sustained burn. For R11f, distinguish cells first written by advection, explicit mixing, films and sources. Count weak heat, soot and oxygen tails separately. Measure how much energy and mass live in those cells, and how much work is spent gathering, looking up neighbours, moving, mixing and publishing. Compare a localized active set and conservative aggregation of quiet tails with the current implementation. Reawaken on gradients, pressure changes and edits. Preserve weak contents and avoid per-world allocations.
+
+Test renewed heating, cooling, isolated distant fires and a moving plume as well as the chamber. Recheck the shutter and pulse, including saved histories, before allowing deferred evolution across mixed interfaces. Keep physical sensitivity separate from cost.
+
+## Hexadecimal spatial addressing
+
+[Deferred storage proposal](Hexadecimal_Spatial_Addressing.md). Evaluate readable four-bit groupings and aligned local offsets during storage research. Preserve all dyadic levels and independent provider precision. No coordinate migration is planned.
+
 ## Local mixing in the shared atmosphere
 
 [R11d](../../benchmarks/results/README.md#atmospheric-boundaries) isolated a large response to interior heat mixing. For R11e, try an opt-in conservative exchange on active Experimental interfaces. Compare against unchanged advection and the Series controls. Keep heat and tracer choices independent. Limit donor losses, clip by open area, wake affected neighbours and keep empty regions implicit. Account for planned transfers and avoid touching the entire pressure box just to mix a sparse plume.

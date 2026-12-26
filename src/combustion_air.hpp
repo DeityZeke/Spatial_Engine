@@ -88,7 +88,7 @@ class CombustionAir {
     size_t oxygenRecords() const {return current.cells.size();}
     // Optional contact snapshot must match panels. Publish its heat and
     // receipt together with the air and fuel after one AirField::dt.
-    Work advance(double wind,std::shared_ptr<const AirPanels> panels={},AirMaterials *materials=nullptr);
+    Work advance(double wind,std::shared_ptr<const AirPanels> panels={},AirMaterials *materials=nullptr,AirMixing mixing={});
   private:
     struct Deficits {
         struct Cell {unsigned key;double missing;};

@@ -52,6 +52,8 @@ Dyadic levels use `s[a]=2^level[a]` metres in the baseline metric frame. The min
 
 Use mathematical floor, not truncation toward zero. For example, the level-0 parent of a level--1 cell with index -1 is index -1, not 0. Use checked arithmetic for indices, products, child operations, extent endpoints and intermediate representations; reject overflow and nonfinite values. Integer bit shifts alone do not constitute a portable signed-floor contract. Exact, rounded and conservative conversions must be distinguished.
 
+The [hexadecimal spatial addressing note](research/Hexadecimal_Spatial_Addressing.md) records a deferred encoding experiment for aligned supports. The ownership rules above apply independently of any future storage choice.
+
 ## 3. Reference frames and conversion
 
 The [placement index](../src/README.md#independent-domains) can accelerate world rays across many shared local shapes. The independently movable query field accepts already resolved world poses. The caller must update affected descendants and coordinate publication with authoritative state. A bounds refit changes query acceleration only. A closed point or regional candidate count includes touching enclosures and reports unavailable coverage explicitly.

@@ -20,6 +20,125 @@ template<class F> void reject(F f) {
     try {f();} catch(const std::invalid_argument &) {return;}
     check(false);
 }
+std::shared_ptr<const AirPanels> panel(double x);
+void localMixing() {
+    constexpr Vec p{3.75,1.25,1.25},east{4.25,1.25,1.25};
+    constexpr AirMixing both{.02,.04};
+    for(bool persistent:{false,true}) {
+        Air::Policy policy{.pitch=.5,.threshold=1,.persistent=persistent};
+        Air a(16,4,hall,{},policy);
+        Air::Deposit source[]={{p,{1,-60}}};
+        // Only one non-ambient support, no pressure region or world scan.
+        a.advance(dt,0,{},source,both);
+        check(a.records()==1);
+        auto held=a;
+        auto w=a.advance(dt,0,{}, {},both);
+        check(!w.cells && w.mixCells==1 && w.mixTiles==6 && w.mixArrivals==6 && a.records()==7);
+        near(a.at(east).joules,-.24);
+        near(a.at(east).smoke,.008);
+        near(a.at(p).joules,-60+6*.24);
+        near(a.at(p).smoke,1-6*.008);
+        near(w.mixed.joules,6*.24);
+        near(w.mixed.smoke,6*.008);
+        near(a.inventory().joules,-60);
+        near(a.inventory().smoke,1);
+        check(held.records()==1 && held.at(p)==source[0].amount);
+        // Fail after the mixing pass has already staged six new keys.
+        Air::Deposit bad[]={{p,{0,1e8}}};
+        reject([&]{held.advance(dt,0,{},bad,both);});
+        check(held.records()==1 && held.at(p)==source[0].amount);
+        auto retry=held;
+        retry.advance(dt,0,{}, {},both);
+        check(retry.inventory()==a.inventory() && retry.at(p)==a.at(p));
+        reject([&]{held.advance(dt,0,{}, {},{1,0});});
+        reject([&]{held.advance(dt,0,{}, {},{0,-.1});});
+        reject([&]{held.advance(dt,0,{}, {},{.01,0,-1});});
+        check(held.records()==1 && held.at(p)==source[0].amount);
+        held.advance(dt,0,{}, {},{.02,.04,.5,9});
+        check(held.records()==1 && held.at(p)==source[0].amount);
+        auto soot=held;
+        soot.advance(dt,0,{}, {},{0,.04});
+        check(soot.at(east).joules==0 && soot.at(p).joules==-60);
+        near(soot.at(east).smoke,.008);
+        held.advance(dt,0,{}, {},{.02,0});
+        check(held.at(east).smoke==0 && held.at(p).smoke==1);
+        near(held.at(east).joules,-.24);
+
+        // Both cells populated with opposite gradients. Count the common
+        // tile once. All exterior faces of this tiny pair are also open.
+        Air pair(16,4,hall,{},policy);
+        Air::Deposit two[]={{p,{1,0}},{east,{0,60}}};
+        pair.advance(dt,0,{},two);
+        auto step=pair.advance(dt,0,{}, {},both);
+        check(step.mixTiles==11);
+        near(pair.at(p).joules,.24);
+        near(pair.at(east).smoke,.008);
+        near(pair.inventory().joules,60);
+        near(pair.inventory().smoke,1);
+
+        // The higher-coordinate cell is active, the other is below
+        // the band. The difference must use the passive cell's value.
+        Air band(16,4,hall,{},policy);
+        Air::Deposit unequal[]={{p,{.125,0}},{east,{.5,0}}};
+        band.advance(dt,0,{},unequal);
+        auto diff=band.advance(dt,0,{}, {},{0,.04,0,2});
+        check(diff.mixActive==1 && diff.mixCells==2);
+        near(band.at(p).smoke,.125+.001);
+        near(band.inventory().smoke,.625);
+
+        // Soot alone has no buoyancy. A 1/64 m slit across .5 m gives
+        // 1/32 of the flux. The closed version allows no transfer.
+        for(bool slit:{false,true}) for(bool reverse:{false,true}) {
+            Scene scene;
+            gridBox(scene,{{4-t,slit?1./64:0.,0},{4+t,4,4}},1,0);
+            auto wall=IndependentAir::panels(16,4,scene);
+            Air b(16,4,hall,{},policy);
+            Vec l{3.75,.25,1.25},r{4.25,.25,1.25};
+            if(reverse) std::swap(l,r);
+            Air::Deposit smoke[]={{l,{1,0}}};
+            b.advance(dt,0,wall,smoke);
+            b.advance(dt,0,wall,{},both);
+            near(b.at(r).smoke,slit?.008/32:0);
+            for(int i=0;i<30;++i) b.advance(dt,0,wall,{},both);
+            if(!slit) check(b.inventory(reverse?Box{{},{4,4,4}}:Box{{4,0,0},{16,4,4}}).smoke==0);
+            near(b.inventory().smoke,1);
+        }
+    }
+    // Compare compact slots, packed offsets and the rebuilding adaptive
+    // field as weak soot moves across the fine patch at a panel.
+    for(bool persistent:{false,true}) for(bool compact:{false,true}) {
+        if(compact && !persistent) continue;
+        Air::Policy policy{.adaptive=true,.persistent=persistent,.compact=compact};
+        Air a(16,4,hall,{},policy);
+        auto wall=panel(4);
+        Air::Deposit smoke[]={{p,{1,0}}};
+        a.advance(dt,0,wall,smoke);
+        for(int i=0;i<15;++i) {
+            a.advance(dt,0,wall,{},both);
+            near(a.inventory().smoke,1);
+            check(a.inventory({{4,0,0},{16,4,4}}).smoke==0);
+        }
+        a.advance(dt,0,{}, {},both);
+        check(a.at(east).smoke>0);
+        near(a.inventory().smoke,1);
+    }
+    // A coarse face has four or sixteen separate fine neighbours. Use
+    // actual centre spacing and compare against an integrated 1 m² flux.
+    for(double h:{1.,2.}) for(bool reverse:{false,true}) {
+        Air a(16,4,hall,{{{0,0,0},{4,4,4}}},{h,h,1});
+        std::vector<Air::Deposit> source;
+        if(reverse) source.push_back({east,{h*h*h,0}});
+        else for(double y=.25;y<1;y+=.5) for(double z=.25;z<1;z+=.5)
+            source.push_back({{3.75,y,z},{.125,0}});
+        a.advance(dt,0,{},source);
+        a.advance(dt,0,{}, {},both);
+        double q=dt*both.soot*2/(h+.5);
+        if(reverse) near(a.inventory({{0,0,0},{4,4,4}}).smoke,q*h*h);
+        else near(a.inventory({{4,0,0},{16,4,4}}).smoke,q);
+        near(a.inventory().smoke,reverse?h*h*h:.5);
+    }
+}
+
 void supportEdges() {
     Box world{{},{8,8,8}};
     Vec p{4.25,7.75,4.25};
@@ -96,7 +215,7 @@ void partition() {
         check(p.x==(sign==1?448.25:64.25));
     }
 }
-auto panel(double x) {
+std::shared_ptr<const AirPanels> panel(double x) {
     Scene s;
     gridBox(s,{{x-t,0,0},{x+t,4,4}},1,0);
     return IndependentAir::panels(16,4,s);
@@ -447,7 +566,7 @@ void exterior() {
 }
 }
 int main() try {
-    supportEdges();interfaces();limited();partition();sealed();thermal();exterior();connected();
+    localMixing();supportEdges();interfaces();limited();partition();sealed();thermal();exterior();connected();
     for(bool reuse:{false,true}) {
         travellingDetail(reuse);condensation(reuse);opposite(reuse);automaticPanel(reuse);
         aperture(reuse);weakTail(reuse);contraction(reuse);

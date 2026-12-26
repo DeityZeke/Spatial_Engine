@@ -5,6 +5,14 @@
 #include <optional>
 
 namespace spatial {
+// Per-step interior diffusion. Diffusivities in m²/s, gradient deadbands
+// in K and g/m³. Values within the deadband stay with their owners.
+struct AirMixing {
+    double heat{},soot{},minK{},minGramsPerM3{};
+    bool enabled() const {return heat!=0 || soot!=0;}
+    bool valid(double dt) const;
+};
+
 // Sparse local excess inventories with independently activated movement.
 // Coordinates and support sizes are in metres. The solver owns the whole
 // interior ledger. Only outward world crossings are exports.
@@ -53,12 +61,14 @@ class SharedAir {
         double bindingUs{},gasUs{};
         double imbalance{};
         Contents exported{},toFine{},toCoarse{};
+        size_t mixCells{},mixActive{},mixTiles{},mixArrivals{},mixBytes{}; // arrivals count tiles into implicit state
+        Contents mixed{}; // gross absolute internal transfers, each subface once
         double topJ{}; // subset of exported.joules crossing the world ceiling
     };
     SharedAir(int width,int height,Box world,std::vector<Box> detailed,Policy);
     // Deposits arrive after transport. Re-supply the complete panel snapshot.
     Work advance(double seconds,double wind,std::shared_ptr<const AirPanels> panels={},
-                 std::span<const Deposit> deposits={});
+                 std::span<const Deposit> deposits={},AirMixing mixing={});
     struct Profile {
         double peakSmoke{},centreX{},sigmaX{},positiveJ{},negativeJ{};
         size_t fineRecords{};
@@ -199,7 +209,7 @@ class SharedAir {
                     std::span<const Routing::Input>,const Exchange &,double) const;
     bool plan(Window &,const Region &,std::span<const Routing::Input>,const Exchange &,double) const;
     static const FlowParcelGrid::Faces &tile(const Region &,Vec);
-    Work advanceWith(double,double,std::shared_ptr<const AirPanels>,std::span<const Deposit>,Exchange *);
+    Work advanceWith(double,double,std::shared_ptr<const AirPanels>,std::span<const Deposit>,Exchange *,AirMixing);
     std::shared_ptr<const AirPanels> geometry;
     int width,height;
     Box world;
@@ -253,7 +263,8 @@ class SharedAir {
                    std::span<const Deposit>,const std::vector<Box> &,Work &);
     template<class Directory> bool repartition(Directory &,Work &);
     template<bool persistent,class Directory=Maintenance> Work transport(double,double,std::shared_ptr<const AirPanels>,std::span<const Deposit>,
-                   const std::vector<Box> &,std::span<const unsigned>,Work,Directory *directory=nullptr,Exchange *exchange=nullptr);
+                   const std::vector<Box> &,std::span<const unsigned>,Work,AirMixing,Directory *directory=nullptr,Exchange *exchange=nullptr);
+    template<class Directory,class Put> void mix(double,AirMixing,const AirPanels *,Directory *,Put,Work &);
     size_t scratchSlot(Key) const;
     Contents &receive(Key);
     std::vector<Region> regions;

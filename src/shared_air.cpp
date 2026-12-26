@@ -1025,8 +1025,8 @@ void SharedAir::adapt(const SharedAir &old,double speed,const AirPanels *panels,
 }
 
 SharedAir::Work SharedAir::advance(double seconds,double speed,std::shared_ptr<const AirPanels> panels,
-                                  std::span<const Deposit> deposits) {
-    return advanceWith(seconds,speed,std::move(panels),deposits,nullptr);
+                                  std::span<const Deposit> deposits,AirMixing mixing) {
+    return advanceWith(seconds,speed,std::move(panels),deposits,nullptr,mixing);
 }
 
 const FlowParcelGrid::Faces &SharedAir::tile(const Region &r,Vec point) {
@@ -1036,7 +1036,8 @@ const FlowParcelGrid::Faces &SharedAir::tile(const Region &r,Vec point) {
 }
 
 SharedAir::Work SharedAir::advanceWith(double seconds,double speed,std::shared_ptr<const AirPanels> panels,
-                                     std::span<const Deposit> deposits,Exchange *exchange) {
+                                     std::span<const Deposit> deposits,Exchange *exchange,AirMixing mixing) {
+    require(mixing.valid(seconds));
     require(seconds>0 && std::isfinite(seconds) && std::abs(speed)<=1);
     require(!exchange || (deposits.empty() && policy.persistent && policy.pitch==.5 && !policy.adaptive));
     Work work;
@@ -1063,7 +1064,7 @@ SharedAir::Work SharedAir::advanceWith(double seconds,double speed,std::shared_p
     }
     timer.mark(work,Work::support);
     if(!policy.adaptive && !policy.persistent)
-        return transport<false>(seconds,speed,std::move(panels),deposits,boxes,ages,work);
+        return transport<false>(seconds,speed,std::move(panels),deposits,boxes,ages,work,mixing);
     auto advanceDirect=[&]<class Directory>(std::shared_ptr<Directory> &state) {
         // A second writer starts cold. Do not mutate a reader's derived data.
         if(!state || state.use_count()!=1) state=std::make_shared<Directory>();
@@ -1086,7 +1087,7 @@ SharedAir::Work SharedAir::advanceWith(double seconds,double speed,std::shared_p
                 }
             }
             timer.mark(work,Work::remap);
-            auto result=transport<true>(seconds,speed,std::move(panels),deposits,boxes,ages,work,&c,exchange);
+            auto result=transport<true>(seconds,speed,std::move(panels),deposits,boxes,ages,work,mixing,&c,exchange);
             // Release high-water workspace after large retirements.
             if(!records() || c.oversized(records()))
                 state.reset();
@@ -1109,7 +1110,7 @@ SharedAir::Work SharedAir::advanceWith(double seconds,double speed,std::shared_p
     proposal.adapt(*this,speed,panels.get(),deposits,boxes,work);
     proposal.lookup.swap(lookup);
     proposal.scratch.swap(scratch);
-    work=proposal.transport<false>(seconds,speed,std::move(panels),deposits,boxes,ages,work);
+    work=proposal.transport<false>(seconds,speed,std::move(panels),deposits,boxes,ages,work,mixing);
     *this=std::move(proposal);
     return work;
 }
@@ -1347,10 +1348,116 @@ bool SharedAir::plan(Window &window,const Region &region,std::span<const Routing
     return true;
 }
 
+bool AirMixing::valid(double dt) const {
+    // Finest edge = .5 m. Six fully open neighbours lose at most
+    // 6 D dt / .5² of one cell. Leave margin for rounding.
+    return heat>=0 && soot>=0 && std::max(heat,soot)*dt<=.04 &&
+        std::isfinite(minK) && minK>=0 && std::isfinite(minGramsPerM3) && minGramsPerM3>=0;
+}
+
+// Explicit finite-volume exchange after advection, before films and sources.
+// Freeze only the participating inventories. New arrivals are written to the
+// transaction but cannot propagate a second time during this sweep.
+template<class Directory,class Put>
+void SharedAir::mix(double dt,AirMixing law,const AirPanels *panels,Directory *c,Put put,Work &work) {
+    struct Cell {
+        Key key;
+        double h;
+        Contents density,delta{};
+        int cut=-1;
+        bool active=false;
+    };
+    std::vector<Cell> cells;
+    double heatBand=law.minK*AirField::capacity;
+    auto include=[&](Key k,Contents v) {
+        if(!(law.heat && v.joules) && !(law.soot && v.smoke)) return;
+        double h=pitch(low(k)),inv=1/volume(h);
+        if(cells.empty()) cells.reserve((c?records():0)+scratch.size());
+        Contents density{v.smoke*inv,v.joules*inv};
+        // Two passive endpoints cannot exceed either deadband, even
+        // for opposite signed temperatures. Keep both readable as peers.
+        bool active=(law.heat && std::abs(density.joules)>heatBand*.5) ||
+                    (law.soot && density.smoke>law.minGramsPerM3);
+        work.mixActive+=active;
+        cells.push_back({k,h,density,{},-1,active});
+    };
+    if(c) for(size_t i=0;i<records();++i) {
+        auto k=entry(i).first;
+        include(k,c->destination(c->route(k,i).slot));
+    }
+    for(auto &[k,v]:scratch) include(k,v);
+    work.mixCells=cells.size();
+    work.mixBytes=cells.capacity()*sizeof(Cell);
+    if(!work.mixActive) return;
+    // Sparse lookup independent of world extent and pressure coverage.
+    std::vector<int> table(std::bit_ceil(2*cells.size()),-1);
+    auto slot=[&](Key k)->int & {
+        unsigned hash=unsigned(k[0])*73856093u ^ unsigned(k[1])*19349663u ^ unsigned(k[2])*83492791u;
+        size_t j=hash&(table.size()-1);
+        while(table[j]>=0 && cells[table[j]].key!=k) j=(j+1)&(table.size()-1);
+        return table[j];
+    };
+    for(size_t i=0;i<cells.size();++i) slot(cells[i].key)=int(i);
+
+    // Panel-adjacent cells are always fine. Store exceptions on both sides
+    // so a lone active donor sees the same physical aperture either way.
+    std::vector<std::array<double,6>> cuts;
+    if(panels) for(auto &t:panelTiles(*panels,{double(width),double(height),double(width)})) {
+        if(!world.contains(t.low)) continue;
+        for(int s:{0,1}) {
+            int index=slot(address(s?t.low:t.high));
+            if(index<0) continue;
+            auto &a=cells[index];
+            require(a.h==.5);
+            if(a.cut<0) {
+                a.cut=int(cuts.size());
+                cuts.emplace_back().fill(.25);
+            }
+            cuts[a.cut][2*t.axis+s]=t.open;
+        }
+    }
+    work.mixBytes=cells.capacity()*sizeof(Cell)+table.capacity()*sizeof(int)+cuts.capacity()*sizeof(cuts[0]);
+    auto gradient=[](double x,double band) {
+        return std::copysign(std::max(0.,std::abs(x)-band),x);
+    };
+    for(auto &a:cells) {
+        if(!a.active) continue;
+        Vec lo=low(a.key);
+        for(int face=0;face<6;++face) {
+            double area=a.cut<0?.25:cuts[a.cut][face];
+            if(!area) continue;
+            int d=face/2;
+            Vec origin=lo+axis[d]*((face&1)?a.h+.25:-.25);
+            for(double i=.25;i<a.h;i+=.5) for(double j=.25;j<a.h;j+=.5) {
+                Vec p=origin+axis[(d+1)%3]*i+axis[(d+2)%3]*j;
+                if(!world.contains(p)) continue;
+                auto k=address(p);
+                int peer=slot(k);
+                if(peer>=0 && !(face&1) && cells[peer].active) continue;
+                Contents b=peer<0?Contents{}:cells[peer].density;
+                double h=peer<0?pitch(p):cells[peer].h;
+                double scale=dt*area*2/(a.h+h);
+                Contents q{scale*law.soot*gradient(a.density.smoke-b.smoke,law.minGramsPerM3),
+                           scale*law.heat*gradient(a.density.joules-b.joules,heatBand)};
+                if(q==Contents{}) continue;
+                ++work.mixTiles;
+                add(work.mixed,{std::abs(q.smoke),std::abs(q.joules)});
+                add(a.delta,{-q.smoke,-q.joules});
+                if(peer>=0) add(cells[peer].delta,q);
+                else {
+                    ++work.mixArrivals;
+                    put(k,q);
+                }
+            }
+        }
+    }
+    for(auto &a:cells) if(a.delta!=Contents{}) put(a.key,a.delta);
+}
+
 template<bool persistent,class Directory>
 SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr<const AirPanels> panels,
                                     std::span<const Deposit> deposits,const std::vector<Box> &boxes,
-                                    std::span<const unsigned> ages,Work work,Directory *directory,Exchange *exchange) {
+                                    std::span<const unsigned> ages,Work work,AirMixing mixing,Directory *directory,Exchange *exchange) {
     Timer timer(policy.timings);
     auto *c=persistent?directory:nullptr;
     // Resolve affected supports before settling any pending inventory.
@@ -1868,6 +1975,11 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             work.newGas+=seed.seedGas;
             work.newOxygen+=seed.seedOxygen;
         }
+    }
+    if(mixing.enabled()) {
+        // Weak inventories can exchange beyond a pressure support.
+        expand();
+        mix(seconds,mixing,panels.get(),c,put,work);
     }
     if(stream) {
         work.weights=stream->fractions.size();

@@ -1,5 +1,48 @@
 # Experimental results
 
+## Local atmospheric mixing
+
+2026-12-26 · R11e following 88bbc21. Windows Release, LLVM MinGW. [Chamber CSV](2026-12-26-r11e-mixing.csv) · [Pulse CSV](2026-12-26-r11e-pulse.csv) · [Run protocol](../README.md#local-atmospheric-mixing) · [Tests](../../tests/README.md#local-atmospheric-mixing).
+
+**Heat mixing changes the plume and wall heating. Soot mixing changes where the smoke remains.** Enabling both brings Experimental closer to Series at the chimney and panels, with a large increase in work. Keep the change opt-in. The runs test sensitivity and conservation. They do not provide physical calibration.
+
+### Fixed chamber, 12 m cube
+
+Same 26 timber panels, open 2 m shaft and 1 m² intake as [R11d](#atmospheric-boundaries), 2,520 kJ delivered over 200 s. Sample 0.25 m above the outlet. The trial uses heat and soot diffusivities of 0.03375 and 0.0225 m²/s with deadbands of 0.001 K and 0.000001 g/m³. Half scales both diffusivities. Wide multiplies both bands by ten. Oxygen has no new mixing term.
+
+| Policy | Mouth °C | Draft m³/s | Timber kJ | Export kJ | Soot in air g | Gas records | Mean / p95 µs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Off | 57.7 | 0.258 | 230.2 | 1,990.4 | 0.072 | 3,456 | 371 / 425 |
+| Heat only | 29.7 | 0.394 | 498.5 | 532.7 | 0.202 | 13,824 | 3,190 / 3,549 |
+| Soot only | 57.7 | 0.258 | 230.2 | 1,990.4 | 0.409 | 13,707 | 2,400 / 2,609 |
+| Both | 29.7 | 0.394 | 498.5 | 532.7 | 0.350 | 13,824 | 3,195 / 3,255 |
+| Half | 35.0 | 0.389 | 415.9 | 1,055.1 | 0.221 | 13,646 | 3,253 / 3,493 |
+| Both, zero bands | 29.7 | 0.394 | 498.5 | 530.5 | 0.351 | 13,824 | 3,128 / 3,230 |
+| Both, wide bands | 29.7 | 0.394 | 498.3 | 549.5 | 0.342 | 13,824 | 3,344 / 3,565 |
+
+Series previously measured 30.1 °C, 491.3 kJ in the timber and 768.7 kJ exported. The remaining export difference is substantial. Experimental mixes only at interior interfaces. Series also exchanges with the exterior and uses different pressure, storage and integration rules.
+
+Times cover the final 400 whole coupled steps of each run. Single development-machine pass, with other local work possible. The 6 m burn already had all 1,728 gas records with mixing off. Its late mean rose from 217 to 403 µs with both channels. In 12 m the combined logical gas and oxygen payload rose from 165,888 to 663,552 bytes and the mixing workspace peaked at 1,028,096 bytes. These figures exclude other solver allocations. The changes in timing include the consequences of a broader pressure and transport footprint.
+
+### Isolated pulse and storage growth
+
+A weak pulse in a 512 m cube with 1,073,741,824 possible half-metre cells required no pressure solve. At 2 s the unrestricted case held 88,641 records. This equals the entire lattice within 40 face steps of the source. We ended this branch there to stay within the inventory budget.
+
+| Deadbands | Records at 2 s | Centre J at 2 s | Records at 60 s | Centre J at 60 s |
+| --- | ---: | ---: | ---: | ---: |
+| Mixing off | 1 | 6.000 | 1 | 6.000 |
+| Zero | 88,641 | 1.438 | — | — |
+| Trial | 63 | 1.606 | 129 | 0.462 |
+| Wide | 25 | 2.699 | 25 | 2.143 |
+
+All branches retained 6 J and 0.000025 g. The bands suppress part of the gradient and change the resulting profile. They leave weak values in place. They cannot guarantee sparse storage during sustained advection and heating.
+
+### Weak draft and shutter recovery
+
+- From 1 MJ in timber and ambient gas, the 300 s draft fell from 0.0142 to 0.0100 m³/s with both channels in the 6 m world, and from 0.0128 to 0.0090 in 12 m. The 6 m mixed case exported 1.3 kJ versus Series' earlier 25.7 kJ.
+- With the shaft capped, burn sealed for 240 s, open a 1/64 m bottom slit for 60 s and then retract fully. At the end of the slit phase, fire power was 67.8% off, 55.8% with both and 61.6% at half strength. Full power returned at the 18, 20 and 15 s samples after opening, respectively. These histories had already diverged while sealed. The narrow aperture still has very weak counterflow. No individual face resolves both directions.
+- The 23 histories produced 341 samples plus 34 pulse samples. Maximum internal chamber energy residual was below 2 × 10⁻⁸ J. Recombining rounded chamber CSV columns closed to 0.000011 J and 2 × 10⁻¹² g. All 50 overlapping disabled burn and seeded samples matched R11d for panel heat, export, soot and shaft flow. The [next investigation](../../docs/research/README.md#sparse-transport-after-mixing) should track which process first populates each weak tail.
+
 ## Atmospheric boundaries
 
 2026-12-26 · R11d following 26ee5ea. Windows Release, LLVM MinGW. [Raw CSV](2026-12-26-r11d-boundaries.csv) · [Protocol and column definitions](../README.md#atmospheric-boundaries) · [Tests](../../tests/README.md#atmospheric-boundaries).

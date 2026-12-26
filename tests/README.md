@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Local atmospheric mixing
+
+R11e [SharedAir tests](shared_air.cpp) cover a signed cold anomaly, unequal independent gradients, passive neighbours, a single simultaneous step into ambient, a 1/64 m slit from either side, a sealed barrier and opening it after adaptive updates. Compare one and two metre faces with the integrated transfer to adjacent half-metre cells. Exercise rebuilding, packed and compact storage. Reject unsafe coefficients without changing inventories.
+
+[Combustion tests](combustion_air.cpp) check waking a quiet subthreshold source, unchanged oxygen in still unprojected air, resuming with supplied coefficients and pressure history, invalid input rollback and settlement of a deferred sparse window against the immediate equivalent. [Measurements](../benchmarks/results/README.md#local-atmospheric-mixing) include conservation checks for heat, soot and oxygen deficit.
+
 ## Atmospheric boundaries
 
 R11d [Air Lab](air_lab.cpp) compares a single face's signed carried and mixed energy with the independent inventory gained in the initially cold cell above a source. Check step reset, flow against the published faces and identical saves with and without observation. Exercise Control, Series, heat mixing suppressed internally and all explicit mixing disabled. [SharedAir](shared_air.cpp) checks localized and whole-world support, invalid queries and a single hot donor at the ceiling against its volume flux and remaining energy. [CombustionAir](combustion_air.cpp) follows a ceiling pulse through immediate transport and repeated sparse plan use.
