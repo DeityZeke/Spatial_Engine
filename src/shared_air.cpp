@@ -215,12 +215,19 @@ unsigned SharedAir::ParentIndex::find(unsigned key) const {
     auto &s=slots[slot(key+1)];
     return s.tag?s.ordinal:count;
 }
+// Allow an append-only oxygen step to finish all allocation before
+// publication. Existing addresses and ordinals survive a failed step.
+void SharedAir::ParentIndex::reserve(size_t capacity) {
+    if(2*capacity<=slots.size()) return;
+    std::vector<Slot> old(std::max<size_t>(16,std::bit_ceil(2*capacity)));
+    old.swap(slots);
+    for(auto s:old) if(s.tag) slots[slot(s.tag)]=s;
+}
+void SharedAir::ParentIndex::appendReserved(unsigned key) noexcept {
+    slots[slot(key+1)]={key+1,count++};
+}
 unsigned SharedAir::ParentIndex::insert(unsigned key) {
-    if(2*count>=slots.size()) {
-        std::vector<Slot> old(std::max<size_t>(16,slots.size()*2));
-        old.swap(slots);
-        for(auto s:old) if(s.tag) slots[slot(s.tag)]=s;
-    }
+    if(2*count>=slots.size()) reserve(count+1);
     auto &s=slots[slot(key+1)];
     if(!s.tag) s={key+1,count++};
     return s.ordinal;
@@ -261,17 +268,58 @@ void SharedAir::remap(std::vector<Entry> &out,Key k,Contents total,bool fine,Wor
 }
 
 bool SharedAir::Routing::bind(std::span<const Box> boxes,size_t count,bool gather,
-                              const std::function<int(Key)> &find) {
-    if(valid && donors.size()==count && std::equal(boxes.begin(),boxes.end(),supports.begin(),supports.end()))
+                              const std::function<int(Key)> &find,bool incremental,
+                              const std::function<Vec(unsigned)> &added) {
+    probes=retained=0;
+    if(valid && !remapped && donors.size()==count && std::equal(boxes.begin(),boxes.end(),supports.begin(),supports.end()))
         return false;
+    remapped=false;
+    bool patch=incremental && valid && (count==donors.size() || (added && count>donors.size()));
     valid=false;
+    std::vector<bool> keep;
+    if(patch) {
+        // Stable box identity survives changes of region ordinal. Unlink
+        // vanished boxes before assigning the new or reshaped supports.
+        keep.resize(boxes.size());
+        std::vector<std::vector<Input>> next(boxes.size());
+        for(size_t old=0;old<supports.size();++old) {
+            auto match=std::find(boxes.begin(),boxes.end(),supports[old]);
+            if(match==boxes.end()) {
+                for(auto input:inputs[old]) donors[input.slot]={};
+                continue;
+            }
+            size_t i=match-boxes.begin();
+            keep[i]=true;
+            ++retained;
+            next[i]=std::move(inputs[old]);
+            if(i!=old) for(auto input:next[i]) donors[input.slot].region=int(i);
+        }
+        inputs.swap(next);
+        // Only oxygen appends. Its inputs are membership lists, never
+        // pressure gathers. A new box will discover these slots below.
+        unsigned first=unsigned(donors.size());
+        donors.resize(count);
+        for(unsigned slot=first;slot<count;++slot) {
+            Vec p=added(slot);
+            for(size_t i=0;i<boxes.size();++i) if(keep[i] && boxes[i].contains(p)) {
+                auto span=(boxes[i].hi-boxes[i].lo)*2;
+                auto pos=(p-boxes[i].lo)*2;
+                int tile=int(pos.x)+int(span.x)*(int(pos.y)+int(span.y)*int(pos.z));
+                donors[slot]={int(i),tile};
+                inputs[i].push_back({slot,tile});
+                break;
+            }
+        }
+    } else {
+        donors.assign(count,Location{});
+        if(gather) inputs.resize(boxes.size());
+    }
     supports.assign(boxes.begin(),boxes.end());
-    donors.assign(count,Location{});
-    if(gather) inputs.resize(boxes.size());
     // Walk only covered tiles, in the movement operator's X-fast order.
     // The supports are disjoint. Absent cells get no binding.
     size_t tiles=0;
     for(size_t i=0;i<boxes.size();++i) {
+        if(patch && keep[i]) continue;
         if(gather) inputs[i].clear();
         Vec lo=boxes[i].lo*2,hi=boxes[i].hi*2;
         int tile=0;
@@ -280,6 +328,7 @@ bool SharedAir::Routing::bind(std::span<const Box> boxes,size_t count,bool gathe
             for(int y=int(lo.y);y<int(hi.y);++y)
                 for(int x=int(lo.x);x<int(hi.x);++x,++tile) {
                     if(++tiles>budget) throw std::length_error("Shared air movement budget");
+                    ++probes;
                     int slot=find({x,y,z});
                     if(slot<0) continue;
                     donors[slot]={int(i),tile};
@@ -356,6 +405,67 @@ struct SharedAir::Maintenance {
     static Vec neighbour(Vec lo,int face) {
         return lo+axis[face/2]*(face%2?1:-1);
     }
+    Group &ensure(const SharedAir &air,Vec pos,Work &w) {
+        auto [it,created]=parents.try_emplace(parent(pos));
+        auto &g=it->second;
+        if(created) {
+            ++w.created;
+            refresh=true;
+            g.data.lo={std::floor(pos.x),std::floor(pos.y),std::floor(pos.z)};
+            for(int f=0;f<6;++f) {
+                Vec p=neighbour(g.data.lo,f);
+                if(!air.world.contains(p)) continue;
+                auto other=parents.find(parent(p));
+                if(other==parents.end()) continue;
+                g.adjacent[f]=&other->second;
+                other->second.adjacent[f^1]=&g;
+                other->second.external=true;
+            }
+        }
+        if(!g.mask) {
+            bool fine=air.pitch(pos)==.5;
+            g.dirty|=fine!=g.data.fine;
+            g.data.fine=fine;
+            g.slot.fill(-1);
+        }
+        return g;
+    }
+    // Pure insertion preserves the relative order of every old gas key.
+    // Move ordinal references backwards in place, retaining parent links.
+    // Only supports gaining a new tile need their input lists rediscovered.
+    void extend(const SharedAir &air,Work &w) {
+        auto &merged=air.scratch;
+        size_t old=air.records();
+        owners.resize(merged.size());
+        routes.donors.resize(merged.size());
+        std::vector<unsigned> moved(old);
+        for(size_t i=merged.size();i-->0;) {
+            auto k=merged[i].first;
+            if(old && air.values[old-1].first==k) {
+                --old;
+                moved[old]=unsigned(i);
+                routes.donors[i]=routes.donors[old];
+                owners[i]=owners[old];
+            } else {
+                auto pos=low(k);
+                auto &g=ensure(air,pos,w);
+                unsigned child=lane(k);
+                g.mask|=1u<<child;
+                owners[i]={&g,child};
+                routes.donors[i]={};
+                for(auto &b:routes.supports) if(b.contains(pos)) {
+                    b={}; // cannot match a real box on the next bind
+                    break;
+                }
+            }
+            auto [g,child]=owners[i];
+            g->slot[child]=int(i);
+        }
+        require(!old);
+        for(auto &list:routes.inputs) for(auto &input:list) input.slot=moved[input.slot];
+        routes.remapped=true;
+        unbound=false;
+    }
     // Only changes in the key sequence need fresh offsets. Rehashing the
     // directory preserves node addresses. Unlink retiring nodes both ways.
     void bind(const SharedAir &air,Work &w) {
@@ -366,28 +476,7 @@ struct SharedAir::Maintenance {
         for(size_t i=0;i<air.records();++i) {
             auto k=air.entry(i).first;
             auto pos=low(k);
-            auto [it,created]=parents.try_emplace(parent(pos));
-            auto &g=it->second;
-            if(created) {
-                ++w.created;
-                refresh=true;
-                g.data.lo={std::floor(pos.x),std::floor(pos.y),std::floor(pos.z)};
-                for(int f=0;f<6;++f) {
-                    Vec p=neighbour(g.data.lo,f);
-                    if(!air.world.contains(p)) continue;
-                    auto other=parents.find(parent(p));
-                    if(other==parents.end()) continue;
-                    g.adjacent[f]=&other->second;
-                    other->second.adjacent[f^1]=&g;
-                    other->second.external=true;
-                }
-            }
-            if(!g.mask) {
-                bool fine=air.pitch(pos)==.5;
-                g.dirty|=fine!=g.data.fine;
-                g.data.fine=fine;
-                g.slot.fill(-1);
-            }
+            auto &g=ensure(air,pos,w);
             unsigned child=lane(k);
             g.mask|=1u<<child;
             g.slot[child]=int(owners.size());
@@ -1014,7 +1103,9 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
     if constexpr(persistent && std::is_same_v<Directory,Maintenance>) {
         if(exchange && exchange->localized) {
             routes=&c->routes;
-            work.routeBuilds=routes->bind(boxes,records(),true,[&](Key k){return c->find(k);});
+            work.routeBuilds=routes->bind(boxes,records(),true,[&](Key k){return c->find(k);},exchange->incremental);
+            work.routeTiles=routes->probes;
+            work.retainedBoxes=routes->retained;
             if(work.routeBuilds && exchange->selective) {
                 routes->active.clear();
                 for(unsigned i=0;i<records();++i)
@@ -1400,6 +1491,9 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             }
         }
     }
+    // The scratch prefix contains only new keys. The old surviving
+    // suffix is already in canonical XYZ order, even on retirement.
+    const size_t inserted=scratch.size();
     bool ordered=patch;
     if(patch) {
         work.gasPublished=count;
@@ -1442,7 +1536,15 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
     if(ordered) ++work.ordered;
     else {
         std::erase_if(scratch,[](auto &e){return e.second==Contents{};});
-        std::sort(scratch.begin(),scratch.end(),[](auto &a,auto &b){return a.first<b.first;});
+        auto xyz=[](auto &a,auto &b){return a.first<b.first;};
+        if(exchange && exchange->incremental && inserted<=scratch.size()) {
+            std::sort(scratch.begin(),scratch.begin()+inserted,xyz);
+            std::inplace_merge(scratch.begin(),scratch.begin()+inserted,scratch.end(),xyz);
+            work.mergedGas=scratch.size();
+            if constexpr(std::is_same_v<Directory,Maintenance>) {
+                if(inserted && scratch.size()==records()+inserted) c->extend(*this,work);
+            }
+        } else std::sort(scratch.begin(),scratch.end(),xyz);
         for(auto &[k,v]:scratch) if(v.joules) {
             double capacity=AirField::capacity*volume(pitch(low(k)));
             double t=v.joules/capacity;

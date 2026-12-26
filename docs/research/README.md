@@ -2,6 +2,12 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Evaluating planned evolution on demand
+
+[R10s](../../benchmarks/results/README.md#incremental-atmospheric-routing) reduced the cost of inserting new receivers. Ordinary active ticks still averaged over 1 ms on the distributed trip. For R10t, measure how much time goes into applying an already accepted plan, including publication and inspection. Start with one isolated calm residual and compare [planned evolution](#planned-evolution-and-reversible-transitions) against eager distributed interval and its incremental routing variant. Try retaining the starting values, net changes and validity interval. Derive a current value from the committed tick without visiting every tile on every advance.
+
+Account for world exports exactly once per tick. Materialize affected records through the last accepted tick at renewal and before changing contacts, wind, relight, joining, sealing or splitting. Test held readers, failed publication, repeated queries and runs without readers. Compare guard decisions near thresholds where multiplication and repeated additions round differently. Measure complete ticks, tile visits, query cost, retained bytes and interruption spikes. Keep the common clock and compare physical inventories throughout. Defer general scheduling and parallel execution.
+
 ## Local routing under changing support
 
 [R10r](../../benchmarks/results/README.md#distributed-regional-renewal) found oxygen retries and route rebuilds together on 739 of the slowest 816 travelling ticks for distributed interval. Investigate R10s with the same inputs and policies. First partition oxygen time into binding, adjacency discovery, first-arrival order construction, discarded partial work and final transport. Record affected slots, bytes touched and coupled publication. Compare changes in just support membership against creation and retirement of physical records. Vary unrelated retained history independently.

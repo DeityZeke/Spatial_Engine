@@ -1,5 +1,45 @@
 # Experimental results
 
+## Incremental atmospheric routing
+
+2026-12-25 · R10s following 2a8b38d. [Interactive insertion comparison](2026-12-25-r10s-routing.html) · [Serial records](2026-12-25-r10s-routing.csv) · [History records](2026-12-25-r10s-history.csv) · [Timing and work summary](2026-12-25-r10s-summary.csv) · [Paired slow ticks](2026-12-25-r10s-tails.csv) · [Protocol](../README.md#incremental-atmospheric-routing) · [Implementation](../../src/README.md#incremental-atmospheric-routing) · [Tests](../../tests/README.md#incremental-atmospheric-routing).
+
+**Decision.** Retain the incremental path as an option. It reduces the cost of changes and preserves measured physical histories. The stable tick cost remains significant. Indexed stays the default. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. Consulted [SpatialLab](../../docs/research/SpatialLab.md#routing-changes-for-r10s) and revisited [R10h](#compact-atmospheric-storage). No new dependency or physical approximation.
+
+### One address among unrelated records
+
+Two warmed fires and one weak source. Median of three serial run means, µs per complete advance. Insertion and revisit show 64 ticks each. The combined column averages the 128 ticks within each run before taking the median. Both phases matter because the next call binds the new addresses. Relocation is a separate 272-tick phase.
+
+| Background | Method | Insert | Revisit | Combined | Relocation |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 0 | Indexed | 195.8 | 307.5 | 251.6 | 388.3 |
+| 0 | Incremental | 170.9 | 160.0 | 165.4 | 335.7 |
+| 512 | Indexed | 210.0 | 335.4 | 272.7 | 401.1 |
+| 512 | Incremental | 184.3 | 158.1 | 172.5 | 337.5 |
+| 4,096 | Indexed | 354.6 | 763.4 | 559.0 | 512.8 |
+| 4,096 | Incremental | 295.8 | 197.5 | 246.0 | 352.5 |
+
+At 4,096 background records, the following bind averaged 5,728.5 oxygen adjacency rows in indexed and exactly one in incremental, plus reciprocal slot patches. Both unchanged movement boxes were retained and each channel skipped 1,600 tile lookups. Inserting avoided replaying 5,727.5 existing deficit entries on average (91,640 logical bytes). The candidate still merged 5,728.5 gas entries (183,312 logical bytes) and published full populations in this unbound source fixture. The three combined incremental means ranged from 246 to 307 µs.
+
+### Matched travelling histories
+
+Each method ran one 68-minute trip followed by a separate 63-minute cooldown. The four processes shared the workstation. Timings in ms include the instrumentation. The two pairs have different physics policies. Each candidate is compared to its own control.
+
+| Execution | Mean | Median | p95 | p99 | Max | Retried passes | Peak sampled live MB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Indexed | 2.046 | 2.086 | 3.673 | 6.204 | 15.726 | 2,431 | 25.71 |
+| Incremental | 2.023 | 2.120 | 3.691 | 4.072 | 7.716 | 0 | 23.79 |
+| Distributed interval | 1.233 | 1.120 | 2.202 | 5.072 | 14.195 | 1,261 | 26.46 |
+| Distributed incremental | 1.221 | 1.166 | 2.210 | 2.925 | 6.716 | 0 | 24.54 |
+
+**What changed on the same ticks.** On the distributed control's 816 slowest tick numbers, mean advance fell from 7.705 to 2.690 ms. Oxygen fell from 3.592 to 0.380 ms. Neighbour construction alone fell from 2.107 to 0.006 ms, with 32,798 versus 37.9 rows rebuilt on average. Discarded transport accounted for another 0.289 ms and 21,776 projected donors per selected control tick. Gas binding fell from 0.787 to 0.199 ms and gas publication from 1.053 to 0.642 ms. Times overlap their enclosing phases. Mapping repair still scans packed storage. The candidate copied 32,609 arrival ranks per selected tick on average, about 130 kB, while eliminating the control's layout replay of about 492 kB.
+
+**Limits.** Distributed steady ticks averaged 1.152 versus 1.203 ms. At minute 60 the mean moved from 1.526 to 1.564 ms and p99 from 2.546 to 2.681 ms. No claim of uniform or sustained improvement. In the candidate's own slowest 1%, projection including preparation averaged 2.024 ms. Independent timings vary under contention. Full gas merges, receiver preparation, oxygen order construction, retirements, and publication of planned increments still have global or per-record costs.
+
+**Correctness.** All 71 compared history fields matched within each policy pair across 262 paired minute observations. Excluded timings, bytes, allocation and deadline counters, execution label and oxygen staging, replay and layout counts. Physical inventories, source and origin probes, fuel, flow, exports and renewal counts matched at recorded precision. All 628,800 history ticks met the 50 ms deadline and passed per-step audits. Maximum discrepancies stayed below 0.000123 J, 1.56 × 10⁻¹¹ g soot, 6.94 × 10⁻¹² m³ oxygen equivalent and 7.31 × 10⁻¹² kg fuel. These comparisons inherit the controls' physical limitations.
+
+**Reading the records.** Summary percentiles use nearest rank. Other numeric measurements after peak live bytes are per-tick means. Samples follow control tick numbers for binding, retry, after retry, active steady without either event, and the control's slowest 1%. The own-tail sample selects each method independently. The paired slow-tick extract includes both rows for the union of both travelling tails. The [protocol](../README.md#incremental-atmospheric-routing) describes how to regenerate complete per-tick traces.
+
 ## Distributed regional renewal
 
 2026-12-25 · R10r following ce06ffb. [Interactive tick comparison](2026-12-25-r10r-renewal.html) · [Serial tick records](2026-12-25-r10r-renewals.csv) · [Timing summary](2026-12-25-r10r-summary.csv) · [Minute histories](2026-12-25-r10r-history.csv) · [Slowest history ticks](2026-12-25-r10r-tails.csv) · [Paired disturbances](2026-12-25-r10r-pair.csv) · [Protocol](../README.md#distributed-regional-renewal) · [Implementation](../../src/README.md#distributed-regional-renewal) · [Tests](../../tests/README.md#distributed-regional-renewal).

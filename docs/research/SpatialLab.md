@@ -43,6 +43,10 @@ This is a map by experiment family. For individual runs and negative results use
 - Sandbox.6D and `examples/Spatial.Fire.Sample/Program.cs` separate power and smoke emission. The public-client trial reported 3,998 smoke records and 71 heat records with independent 40 kJ and 3 U inputs. Inspect `examples/Spatial.Draft.Sample/RiseProbe.cs` for the diagnostic. Its smoke units and source rules do not establish a fuel or oxygen calibration for our engine.
 - ED.1B.3C.1–2 and `experiments/Environmental.Dynamics/Inventory.cs` cover inventory depletion, restored state and interval consistency. When consumption approaches the available quantity, compare one complete interval, smaller steps and restart. Check that fuel, oxygen, heat and emitted mass all use the same accepted burn amount.
 
+## Routing changes for R10s
+
+Revisited `experiments/Spatial.Activity/Inventory.cs` read-only. The distinction between an occupancy change and a write to an already occupied address informs the insertion and revisit comparison. Also checked the engine's own [R10h compact storage](../../src/README.md#compact-atmospheric-storage) for parent handles independent of sorted traversal. [R10s](../../src/README.md#incremental-atmospheric-routing) keeps separate gas and oxygen storage. No sibling source or dependency was imported.
+
 ## Regional renewal for R10r
 
 Rechecked `docs/EF.3C.md` and `docs/AHFF.3A-E.md` in the read-only project. EF.3C motivates a check on reactivation and heat after reuse. AHFF separates owner grouping, maintenance and retained-reader costs. Its spatial lookup buckets do not measure temporal staggering. [R10r](../../benchmarks/results/README.md#distributed-regional-renewal) measures those timing effects locally. Concepts only.

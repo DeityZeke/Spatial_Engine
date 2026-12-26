@@ -2,6 +2,19 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Incremental atmospheric routing
+
+[Source](coupled_history.cpp) · [Results](results/README.md#incremental-atmospheric-routing). Build Release `coupled_history_bench`. Keep the physics fixed within each comparison. Pair `indexed` with `incremental` at full cadence and `spread-interval` with `spread-incremental` at the [distributed eight-tick cadence](#distributed-regional-renewal).
+
+1. Run `routing` three times serially. Use 0, 512 or 4,096 unrelated weak deposits in a 128 × 4 × 128 m world. Warm two 4.5 kg/h fires for 600 ticks. For 64 pairs of ticks place a weak source at a fresh location and revisit it once. The insertion can change the next tick's bindings. Compare both steps together. Then extinguish all three and relight one 4 m from its previous location for 272 ticks. Alternate which method runs first by pair. Time advance only. Check exact totals and populations after every measured pair of worlds. The trace's sites column here counts background records. Live bytes track allocation deltas for each world.
+2. For each method run `move open fine 6 METHOD build/trip-METHOD.csv` followed by `fade open fine 6 METHOD build/cool-METHOD.csv`. Record standard output separately. The final path is optional and overwritten. Use the [history timing protocol](#distributed-regional-renewal). Compare all physical columns, cadence and fuel outside the timers. Audit per step and additionally compare recorded probes, exports and retained amounts by minute.
+3. Separate the control's slowest 1%, its retry ticks, the ticks immediately following retries and its steady ticks from each method's own slowest 1%. Use the same tick numbers for paired comparisons, including the time of the previous insertion. A binding update does not imply every support was rebuilt.
+
+**Trace additions.** All timing columns are µs. Gas binding includes selection and destination preparation. Oxygen binding, adjacency, rank runs and discarded speculative pass times are nested within oxygen. Layout timing covers the control's reconstruction of arrivals to date inside transport or the candidate's end-of-stage order preparation. Avoid summing overlapping timers. Gas publication includes the candidate's ordinal repairs. The neighbours of one oxygen row are six integer slots.
+
+- `gas_probes` and `oxygen_probes` count tile lookups during movement binding, excluding direct attachment of new oxygen slots. `gas_kept` and `oxygen_kept` count reused boxes during changed bindings. Stable no-op binds report zero. `adjacent_rows` counts oxygen rows resolved, excluding reciprocal link patches.
+- `discarded` counts projected oxygen donors visited in an abandoned pass. `appended` counts newly committed oxygen slots. `order_copies` counts 4-byte ranks written when interleaving changed runs. `layout_copies` counts existing 16-byte deficit entries replayed into a replacement. `gas_merge` counts the resulting 32-byte packed entries on the candidate's merge path. These are logical payload measures on this build. They exclude rehashing, vector relocation, sorting scratch, repeated accesses and cache traffic.
+
 ## Distributed regional renewal
 
 [Source](coupled_history.cpp) · [R10r measurements](results/README.md#distributed-regional-renewal). Build Release `coupled_history_bench`. Use method names `indexed`, `movement`, `interval`, `spread-movement`, `spread-interval`. The last two change the first eligible duration with deterministic tile weighting. Use eight ticks except in the paired disturbance sweep.

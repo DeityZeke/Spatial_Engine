@@ -160,7 +160,7 @@ void routes(R mode,CombustionAir::Execution execution) {
         auto x=local.advance(wind),y=scan.advance(wind);
         check(x.air.transfers==y.air.transfers);
         check(x.sharedDonors<=x.oxygenDonors && x.sharedFaces<=x.air.weights);
-        if(execution==E::shared || execution==E::indexed) check(x.air.preparedDonors==x.air.gathered);
+        if(execution==E::shared || execution==E::indexed || execution==E::incremental) check(x.air.preparedDonors==x.air.gathered);
         else check(!x.air.preparedBytes);
         replayed+=x.sharedFaces;
         check(x.air.gathered<=before && y.air.gathered==before*y.air.regions);
@@ -206,17 +206,21 @@ void selective(CombustionAir::Execution mode) {
     };
     step(0);
     auto frozen=a.air().at(right);
-    size_t skipped=0,retries=0;
+    size_t skipped=0,retries=0,appended=0,splices=0;
     for(int i=0;i<360;++i) {
         auto w=step(0);
         retries+=w.oxygenRetries;
+        appended+=w.appended;
+        splices+=w.orderCopies;
         if(w.air.gasPublished<a.air().records() && w.oxygenPublished<a.oxygenRecords()) {
             ++skipped;
             check(w.air.gasPublished==w.air.gasStaged && w.air.gasStaged==w.air.gasDonors);
             check(w.oxygenPublished==w.oxygenStaged && w.oxygenStaged==w.oxygenDonors);
         }
     }
-    check(skipped && retries && a.air().at(right)==frozen);
+    check(skipped && a.air().at(right)==frozen);
+    if(mode==E::incremental) check(!retries && appended && splices);
+    else check(retries>0);
     check(a.air().profile().peakSmoke==scan.air().profile().peakSmoke);
     check(a.air().inventory({{30,0,30},{31,1,31}})==frozen);
     // Fail after staging selected donors. A copied reader and the next
@@ -401,6 +405,62 @@ void distribution() {
     }
 }
 
+void incrementalRouting() {
+    using E=CombustionAir::Execution;
+    // A new receiver in the middle of an ordered population must not
+    // invalidate distant adjacency, even with a failed deposit and retry.
+    Box bounds{{},{32,4,32}};
+    for(bool timed:{false,true}) {
+        CombustionAir a(32,4,bounds,R::fine,false,timed?E::distributedIncremental:E::incremental);
+        CombustionAir b(32,4,bounds,R::fine,false,timed?E::distributedInterval:E::indexed);
+        Vec far{25.25,.25,25.25},other{7.25,.25,3.25},bridge{5.25,.25,3.25};
+        auto same=[&] {
+            check(a.air().inventory()==b.air().inventory() && a.deficit()==b.deficit());
+            check(a.air().records()==b.air().records() && a.oxygenRecords()==b.oxygenRecords());
+            for(Vec p:{source,far,other,bridge}) {
+                check(a.oxygen(p)==b.oxygen(p) && a.air().at(p)==b.air().at(p));
+            }
+        };
+        auto step=[&](double wind=0) {
+            auto x=a.advance(wind),y=b.advance(wind);
+            check(x.air.exported==y.air.exported && x.exportedDeficit==y.exportedDeficit);
+            check(x.used.fuelKg==y.used.fuelKg && x.air.holds==y.air.holds);
+            check(x.air.expired==y.air.expired && x.air.regions==y.air.regions);
+            same();
+            return x;
+        };
+        for(auto *p:{&a,&b}) {
+            p->light(far,5e-6,rate);
+            p->light(source,5e-6,rate);
+            p->light(other,5e-6,rate);
+        }
+        // Fill the far support first. A support still gaining new gas
+        // tiles must be rediscovered even when its bounds stay fixed.
+        for(int t=0;t<24;++t) step();
+        for(auto *p:{&a,&b}) p->light(bridge,5e-6,rate);
+        auto before=a.oxygenRecords();
+        auto x=step();
+        check(x.appended==a.oxygenRecords()-before && x.appended>0);
+        auto y=step();
+        check(y.air.regions==2 && y.retainedBoxes==1 && y.adjacentRows==x.appended);
+        check(y.routeTiles<y.air.cells && y.air.retainedBoxes==1 && !y.oxygenRetries);
+        for(int t=0;t<16;++t) step();
+        auto copy=a;
+        FuelProperties hot;
+        hot.joules=1e10;
+        auto bad=a.light({12.25,.25,12.25},1,.1,FuelCharge(hot));
+        reject([&]{a.advance(0);});
+        same();
+        a.enable(bad,false);
+        auto retry=step();
+        check(copy.advance(0).air.exported==retry.air.exported);
+        check(copy.deficit()==a.deficit() && copy.air().inventory()==a.air().inventory());
+        for(auto *p:{&a,&b}) p->light(other,.1,rate);
+        for(int t=0;t<48;++t) step();
+        for(double wind:{.75,-.5,0.}) for(int t=0;t<12;++t) step(wind);
+    }
+}
+
 void competition() {
     for(bool reverse:{false,true}) {
         CombustionAir a(6,4,world);
@@ -497,13 +557,14 @@ int main() {
     relocation();
     quietHistory();
     using E=CombustionAir::Execution;
-    for(auto e:{E::local,E::selective,E::soa,E::indexed,E::shared}) {
+    for(auto e:{E::local,E::selective,E::soa,E::indexed,E::shared,E::incremental}) {
         routes(R::fine,e);
         routes(R::mixed,e);
         if(e!=E::local) selective(e);
     }
     cadence();
     distribution();
+    incrementalRouting();
     competition();
     rollback();
     for(auto r:{R::fine,R::mixed,R::core}) feedback(r);

@@ -13,7 +13,7 @@ class CombustionAir {
     // movement holds weak pressure snapshots. interval can also hold
     // their starting transport rates. The period includes the refresh.
     enum class Execution { scan, local, selective, soa, indexed, shared, movement, interval,
-                           distributedMovement, distributedInterval };
+                           distributedMovement, distributedInterval, incremental, distributedIncremental };
     struct Fire {
         FuelCharge charge;
         Burner burner;
@@ -28,7 +28,8 @@ class CombustionAir {
         size_t oxygenBindings{},oxygenDonors{},oxygenLayouts{},oxygenStaged{},oxygenPublished{},oxygenRetries{};
         size_t sharedDonors{},sharedFaces{};
         bool idle{};
-        double oxygenUs{};
+        double oxygenUs{},bindingUs{},adjacentUs{},runsUs{},discardUs{},layoutUs{};
+        size_t routeTiles{},retainedBoxes{},adjacentRows{},discarded{},appended{},orderCopies{},layoutCopies{};
         AirMaterials::FilmWork films{};
     };
     CombustionAir(int width,int height,Box world,SharedAir::Resolution=SharedAir::Resolution::fine,
@@ -75,6 +76,7 @@ class CombustionAir {
         std::vector<std::array<int,6>> adjacent;
         std::vector<double> amounts;
         std::vector<unsigned> arrivals;
+        std::vector<unsigned> merged,cuts; // merge changed runs with untouched quiet ranks
         struct Run {unsigned first,end;};
         std::vector<Run> runs; // positions in first-arrival order
         bool runsValid{};

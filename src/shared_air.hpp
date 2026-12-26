@@ -36,7 +36,7 @@ class SharedAir {
         size_t regions{},cells{},unknowns{},operators{},solves{},hits{},rows{},transfers{};
         size_t gathered{},routeBuilds{},gasDonors{},gasStaged{},gasPublished{};
         size_t splits{},merges{},held{};
-        size_t preparedDonors{},preparedBytes{},weights{};
+        size_t preparedDonors{},preparedBytes{},weights{},routeTiles{},retainedBoxes{},mergedGas{};
         size_t renewals{},holds{},planned{},planTiles{},planBytes{},refusals{},oldest{};
         size_t expired{},invalidated{},renewTiles{},largestRenewal{},basisAdds{},basisResets{};
         double planUs{};
@@ -96,8 +96,10 @@ class SharedAir {
         std::vector<Location> donors;
         std::vector<unsigned> active; // XYZ order for fixed inventory
         std::vector<std::vector<Input>> inputs;
-        bool valid{};
-        bool bind(std::span<const Box>,size_t,bool gather,const std::function<int(Key)> &find);
+        size_t probes{},retained{};
+        bool valid{},remapped{};
+        bool bind(std::span<const Box>,size_t,bool gather,const std::function<int(Key)> &find,
+                  bool incremental=false,const std::function<Vec(unsigned)> &added={});
     };
     // Indexed by movement tile, never by the other channel's storage order.
     // Only this step's outgoing gas fractions may be replayed by oxygen.
@@ -121,7 +123,7 @@ class SharedAir {
     struct Exchange {
         bool localized{},selective{},indexed{},share{};
         unsigned period=1;
-        bool integrated{},distributed{};
+        bool integrated{},distributed{},incremental{};
         virtual bool driven(Box) const=0;
         virtual double deficitAt(Vec) const=0;
         const Transfers *stream{}; // borrowed through stage() only
@@ -166,6 +168,8 @@ class SharedAir {
         size_t slot(unsigned tag) const;
         unsigned find(unsigned key) const;
         unsigned insert(unsigned key);
+        void reserve(size_t capacity);
+        void appendReserved(unsigned key) noexcept;
     };
     ParentIndex refined;
     static void remap(std::vector<Entry> &,Key,Contents,bool,Work &);

@@ -25,6 +25,8 @@ constexpr std::string_view label(E e) {
         case E::interval:return "interval";
         case E::distributedMovement:return "spread-movement";
         case E::distributedInterval:return "spread-interval";
+        case E::incremental:return "incremental";
+        case E::distributedIncremental:return "spread-incremental";
     }
     throw std::invalid_argument("Unknown execution");
 }
@@ -93,26 +95,98 @@ struct Tick {
     double us,project,prepare,gas,oxygen,publish,support;
     size_t allocations,live,regions,tiles,expired,newWindows,invalidated,holds,renewTiles,largest,
         plans,planTiles,refusals,age,adds,resets,solves,operators,bindings,retries;
+    double gasBind,oxygenBind,adjacent,runs,discard,layout;
+    size_t gasTiles,oxygenTiles,gasKept,oxygenKept,edges,dropped,appended,copied,layouts,gasMerge;
     static constexpr auto header="history,sites,method,tick,us,projection_us,plan_us,gas_us,oxygen_us,"
         "publish_us,support_us,allocations,live_bytes,regions,tiles,expired,new_windows,invalidated,"
         "holds,renew_tiles,largest,plans,plan_tiles,refusals,age,basis_adds,basis_resets,solves,"
-        "operators,bindings,retries";
+        "operators,bindings,retries,gas_bind_us,oxygen_bind_us,adjacent_us,runs_us,discard_us,layout_us,"
+        "gas_probes,oxygen_probes,gas_kept,oxygen_kept,adjacent_rows,discarded,appended,order_copies,layout_copies,gas_merge";
     void capture(const CombustionAir::Work &w,double elapsed,size_t calls,size_t base) {
         using W=SharedAir::Work;
         auto &a=w.air;
         *this={elapsed,a.us[W::projection],a.planUs,a.gasUs,w.oxygenUs,a.us[W::publication],a.us[W::support],
             allocation::calls-calls,allocation::live-base,a.regions,a.cells,a.expired,a.renewals-a.expired,
             a.invalidated,a.holds,a.renewTiles,a.largestRenewal,a.planned,a.planTiles,a.refusals,a.oldest,
-            a.basisAdds,a.basisResets,a.solves,a.operators,a.routeBuilds+w.oxygenBindings,w.oxygenRetries};
+            a.basisAdds,a.basisResets,a.solves,a.operators,a.routeBuilds+w.oxygenBindings,w.oxygenRetries,
+            a.bindingUs,w.bindingUs,w.adjacentUs,w.runsUs,w.discardUs,w.layoutUs,
+            a.routeTiles,w.routeTiles,a.retainedBoxes,w.retainedBoxes,w.adjacentRows,w.discarded,
+            w.appended,w.orderCopies,w.layoutCopies,a.mergedGas};
     }
-    void print(std::ostream &out,std::string_view name,int count,E method,int tick) const {
+    void print(std::ostream &out,std::string_view name,int count,E method,int tick,bool newline=true) const {
         out<<name<<','<<count<<','<<label(method)<<','<<tick<<','<<us<<','<<project<<','<<prepare
            <<','<<gas<<','<<oxygen<<','<<publish<<','<<support<<','<<allocations<<','<<live<<','<<regions
            <<','<<tiles<<','<<expired<<','<<newWindows<<','<<invalidated<<','<<holds<<','<<renewTiles
            <<','<<largest<<','<<plans<<','<<planTiles<<','<<refusals<<','<<age<<','<<adds<<','<<resets
-           <<','<<solves<<','<<operators<<','<<bindings<<','<<retries<<'\n';
+           <<','<<solves<<','<<operators<<','<<bindings<<','<<retries
+           <<','<<gasBind<<','<<oxygenBind<<','<<adjacent<<','<<runs<<','<<discard<<','<<layout
+           <<','<<gasTiles<<','<<oxygenTiles<<','<<gasKept<<','<<oxygenKept<<','<<edges<<','<<dropped
+           <<','<<appended<<','<<copied<<','<<layouts<<','<<gasMerge;
+        if(newline) out<<'\n';
     }
 };
+
+// Hold unrelated history constant within each comparison. An isolated
+// weak deposit alternates between creating a key and touching it again.
+// Stop both steady burners after the insert series and relocate one.
+void routingTrial() {
+    std::cout<<Tick::header<<",gas,oxygen,gas_published,oxygen_published,air_J,soot_g,deficit_m3,export_J,export_g,export_m3\n";
+    std::cout<<std::setprecision(12);
+    for(int background:{0,512,4096}) {
+        constexpr Box extent{{},{128,4,128}};
+        constexpr std::array methods{E::indexed,E::incremental};
+        auto world=[&](E e) {
+            CombustionAir a(128,4,extent,R::fine,true,e);
+            FuelProperties weak;
+            weak.radiantShare=.999999;
+            weak.materialShare=0;
+            auto pilot=a.light(source,stock,rate,FuelCharge(weak));
+            for(int i=0;i<background;++i) {
+                a.relocate(pilot,{32.25+i%64,.25,32.25+i/64});
+                check(!a.advance(0).air.regions);
+            }
+            a.enable(pilot,false);
+            for(double x:{8.25,112.25}) a.light({x,.25,8.25},stock,rate);
+            for(int t=0;t<600;++t) a.advance(0);
+            a.enable(pilot,true);
+            return a;
+        };
+        auto base=allocation::live;
+        auto control=world(methods[0]);
+        auto controlBytes=allocation::live-base;
+        auto candidate=world(methods[1]);
+        auto candidateBytes=allocation::live-base-controlBytes;
+        for(int t=0;t<400;++t) {
+            for(int position:{0,1}) {
+                int i=position^((t/2)%2);
+                auto &a=i?candidate:control;
+                if(t<128) a.relocate(0,{24.25,.25,32.25+t/2});
+                if(t==128) {
+                    for(int j=0;j<3;++j) a.enable(j,false);
+                    a.relocate(1,{12.25,.25,8.25});
+                    a.enable(1,true);
+                }
+                auto calls=allocation::calls,live=allocation::live;
+                auto start=Clock::now();
+                auto w=a.advance(0);
+                double us=elapsed(start);
+                Tick row;
+                auto &bytes=i?candidateBytes:controlBytes;
+                row.capture(w,us,calls,live-bytes);
+                bytes=row.live;
+                auto gas=a.air().inventory();
+                row.print(std::cout,t>=128?"relocate":t%2?"revisit":"insert",background,methods[i],t+1,false);
+                std::cout<<','<<a.air().records()<<','<<a.oxygenRecords()<<','<<w.air.gasPublished
+                         <<','<<w.oxygenPublished<<','<<gas.joules<<','<<gas.smoke<<','<<a.deficit()
+                         <<','<<w.air.exported.joules<<','<<w.air.exported.smoke<<','<<w.exportedDeficit<<'\n';
+            }
+            check(control.air().inventory()==candidate.air().inventory());
+            check(control.deficit()==candidate.deficit());
+            check(control.air().records()==candidate.air().records());
+            check(control.oxygenRecords()==candidate.oxygenRecords());
+        }
+    }
+}
 
 void renewalTrial(E method,int count,bool offset) {
     std::vector<Tick> trace(ticks);
@@ -641,6 +715,10 @@ int main(int argc,char **argv) try {
         chamberTrial();
         return 0;
     }
+    if(argc==2 && std::string_view(argv[1])=="routing") {
+        routingTrial();
+        return 0;
+    }
     if(argc==2 && std::string_view(argv[1])=="quiet") {
         std::cout<<std::setprecision(12);
         quietSweep();
@@ -649,7 +727,7 @@ int main(int argc,char **argv) try {
     if(argc==5 && std::string_view(argv[1])=="renew") {
         std::string_view history=argv[2],count=argv[3];
         if((history!="together" && history!="offset") || (count!="2" && count!="20")) return 2;
-        for(auto e:{E::indexed,E::movement,E::interval,E::distributedMovement,E::distributedInterval}) if(label(e)==argv[4]) {
+        for(auto e:{E::indexed,E::movement,E::interval,E::distributedMovement,E::distributedInterval,E::incremental,E::distributedIncremental}) if(label(e)==argv[4]) {
             renewalTrial(e,count=="2"?2:20,history=="offset");
             return 0;
         }
@@ -658,7 +736,7 @@ int main(int argc,char **argv) try {
     if(argc<5 || argc>7) return 2;
     E execution=E::indexed;
     if(argc>=6) {
-        for(auto e:{E::scan,E::local,E::selective,E::soa,E::indexed,E::shared,E::movement,E::interval,E::distributedMovement,E::distributedInterval}) if(label(e)==argv[5]) execution=e;
+        for(auto e:{E::scan,E::local,E::selective,E::soa,E::indexed,E::shared,E::movement,E::interval,E::distributedMovement,E::distributedInterval,E::incremental,E::distributedIncremental}) if(label(e)==argv[5]) execution=e;
         if(label(execution)!=argv[5]) return 2;
     }
     std::string_view schedule=argv[1],walls=argv[2],mode=argv[3],height=argv[4];

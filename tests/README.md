@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Incremental atmospheric routing
+
+[Combustion air](combustion_air.cpp) compares incremental transport against full scan through expansion, relocation, joins, wind changes, interleaved quiet addresses, and exact first-arrival reductions. Growth must exercise ordered insertion without redoing transport. In a second fixture a bridge joins two supports beside a populated distant region. Check retained membership, new oxygen rows and unchanged physical probes against both indexed and distributed interval controls. Reject a new high-energy deposit after staging, check the retained reader and retry. [Lining](lining.cpp) includes both new paths in hot-wall wake, closure and reversal.
+
+The [R10s benchmark](../benchmarks/README.md#incremental-atmospheric-routing) additionally varies unrelated history. Compare identical physical inputs and expiry policies. Count retries, occupancy lookups and adjacency work separately from times. Existing selective retry tests continue to require the fallback on their original controls.
+
 ## Distributed regional renewal
 
 [Combustion air](combustion_air.cpp) exercises both distributed modes with eight equal pulses. After the first simultaneous evaluation one expires each tick. Reverse source insertion, enable diagnostic clocks in one world and query retained state. Compare physical probes and expiry counts. Reject a remote deposit and retry from the same phase. Require simultaneous invalidation in a gust and independent response to a local ignition. A bridge deposit joins two scheduled supports. Both old appointments must disappear and the merged region must handle repeated heating and cooling. Reuse the [single-window checks](#regional-atmospheric-cadence) and [lining](lining.cpp) wake and reversal tests.
