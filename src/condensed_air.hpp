@@ -78,6 +78,10 @@ class AirMaterials {
     template<bool> friend class AdaptiveTransport;
   public:
     struct Slot {SolidOwner owner;bool installed;};
+    struct FilmWork {
+        double prepareUs{},copyUs{},exchangeUs{},depositUs{};
+        size_t copies{};
+    };
     struct Receipt {
         double toAir{},fromAir{}; // gross positive joules this step
         double net() const {return toAir-fromAir;}
@@ -95,9 +99,9 @@ class AirMaterials {
     std::vector<Slot> stock;
     Receipt receipt{};
     bool active() const;
-    template<class Sample,class Apply> void exchangeFilms(Sample,Apply);
+    template<class Sample,class Apply> void exchangeFilms(Sample,Apply,FilmWork * = nullptr);
     void exchangeFixed(const std::function<double(Vec)> &readJ,
-                       const std::function<void(Vec,double)> &addJ);
+                       const std::function<void(Vec,double)> &addJ,FilmWork *);
     void exchange(const TransferMesh &,std::span<Gas>);
 };
 

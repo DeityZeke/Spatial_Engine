@@ -1,5 +1,6 @@
 #include "combustion_air.hpp"
-#include "condensed_air.hpp"
+#include "changes.hpp"
+#include <chrono>
 
 namespace spatial {
 namespace {
@@ -62,6 +63,31 @@ size_t CombustionAir::light(Vec pos,double kg,double rate,FuelCharge charge) {
     fires.push_back({charge,charge.burner(pos,kg,rate)});
     return fires.size()-1;
 }
+void CombustionAir::relocate(size_t index,Vec position) {
+    require(field.world.contains(position));
+    fires.at(index).burner.position=position;
+}
+CombustionAir::Census CombustionAir::census(Box focus) const {
+    Census c;
+    c.recordBytes=field.values.size()*sizeof(SharedAir::Entry)+current.cells.size()*sizeof(Deficits::Cell);
+    for(auto &r:field.regions) c.outsideRegions+=!overlaps(r.box,focus);
+    for(auto &[k,v]:field.values) {
+        Vec p{.5*k[0]+.25,.5*k[1]+.25,.5*k[2]+.25};
+        double delta=std::abs(v.joules)/(AirField::capacity*cellVolume);
+        c.heat+=v.joules!=0;
+        c.soot+=v.smoke!=0;
+        c.hot+=delta>field.policy.threshold;
+        c.peakK=std::max(c.peakK,delta);
+        if(!focus.contains(p)) {++c.outsideGas;c.outsideJ+=v.joules;c.outsideG+=v.smoke;}
+        if(!field.operatorAt(p)) {++c.unprojectedGas;c.unprojectedJ+=v.joules;}
+    }
+    for(auto cell:current.cells) {
+        Vec p=centre(cell.key);
+        if(!focus.contains(p)) {++c.outsideOxygen;c.outsideDeficit+=cell.missing;}
+        if(!field.operatorAt(p)) ++c.unprojectedOxygen;
+    }
+    return c;
+}
 double CombustionAir::oxygen(Vec p) const {
     require(field.world.contains(p));
     return (ambient-current.get(key(p)))/cellVolume;
@@ -110,12 +136,16 @@ struct CombustionAir::Step final: SharedAir::Exchange {
     }
     std::span<const SharedAir::Deposit> stage(std::span<const SharedAir::Region> regions,
                                               const std::function<double(Vec)> &readJ) override {
+        using Clock=std::chrono::steady_clock;
+        bool profile=owner.field.policy.timings;
+        auto start=profile?Clock::now():Clock::time_point{};
         transport(regions);
+        if(profile) work.oxygenUs=std::chrono::duration<double,std::micro>(Clock::now()-start).count();
         owner.pending=owner.fires;
         owner.deposits.clear();
         if(walls.layout) walls.exchangeFixed(readJ,[&](Vec p,double joules) {
             owner.deposits.push_back({p,{0,joules}});
-        });
+        },profile?&work.films:nullptr);
         // Plan from starting concentrations and finite stocks. Allocate the
         // post-transport oxygen once per cell, proportionally to actual demand.
         auto &groups=owner.groups;

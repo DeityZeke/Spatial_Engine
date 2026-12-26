@@ -1,0 +1,185 @@
+#include "allocation_meter.hpp"
+#include "../tests/lining_fixture.hpp"
+#include <chrono>
+#include <iomanip>
+#include <iostream>
+#include <numeric>
+#include <optional>
+#include <string_view>
+
+using namespace hearth_fixture;
+namespace {
+using Clock=std::chrono::steady_clock;
+using R=SharedAir::Resolution;
+constexpr int ticks=1200;
+constexpr double stock=6;
+double elapsed(Clock::time_point start) {
+    return std::chrono::duration<double,std::micro>(Clock::now()-start).count();
+}
+void check(bool ok) {if(!ok) throw std::runtime_error("Coupled history invariant");}
+Vec location(int site) {return {64.25,.25,site<0?256.25:96.25+16*(site%20)};}
+
+// Translate the same local geometry and layered state at every stop.
+// Rebuild both contact and pressure geometry from the new absolute placement.
+void place(Chamber &box,double z,int height) {
+    double before=box.lining.stored();
+    Vec delta{0,0,z-source.z};
+    Scene scene;
+    std::vector<AirMaterials::Slot> slots;
+    for(auto &s:box.lining.slots()) {
+        auto owner=std::make_shared<MaterialAssembly>(*s.owner);
+        unsigned id=unsigned(slots.size()+1);
+        owner->place(id,{delta});
+        auto b=owner->definitions().front().support;
+        if(s.installed) gridBox(scene,{b.lo+delta,b.hi+delta},id,0);
+        slots.push_back({owner,s.installed});
+    }
+    box.panels=IndependentAir::panels(512,height,scene);
+    box.lining=AirMaterials(box.panels,std::move(slots));
+    check(box.lining.stored()==before);
+}
+
+struct Ledger {
+    double kg{},released{},other{},exportJ{},exportG{},exportO{},net{};
+    void add(const CombustionAir::Work &w,AirMaterials::Receipt q) {
+        kg+=w.used.fuelKg;
+        released+=w.used.releasedJ;
+        other+=w.used.radiantJ+w.used.materialJ+w.used.dryingJ;
+        exportJ+=w.air.exported.joules;
+        exportG+=w.air.exported.smoke;
+        exportO+=w.exportedDeficit;
+        net+=q.net();
+    }
+};
+struct Errors {
+    double energy{},wall{},soot{},oxygen{},fuel{};
+    void audit(const CombustionAir &a,const Ledger &l,double stored) {
+        auto gas=a.air().inventory();
+        double left=0;
+        for(auto &f:a.sources()) left+=f.charge.use(f.burner.fuel).fuelKg;
+        auto update=[](double &x,double e,double limit){
+            check(std::abs(e)<limit);
+            x=std::max(x,std::abs(e));
+        };
+        update(fuel,left+l.kg-2*stock,1e-8);
+        update(energy,l.kg*16.8e6-l.released,.01);
+        update(energy,l.released-l.other-gas.joules-l.exportJ-stored,.01);
+        update(wall,l.net+stored,.01);
+        update(soot,l.kg*2.1-gas.smoke-l.exportG,1e-7);
+        update(oxygen,l.kg*1.244/FuelCharge::oxygenKgPerM3-a.deficit()-l.exportO,1e-7);
+    }
+};
+
+void trial(std::string_view schedule,std::string_view walls,R mode,int height) {
+    bool shuttle=schedule=="shuttle",leave=schedule=="leave",fade=schedule=="fade";
+    bool move=schedule=="move" || shuttle || leave;
+    bool films=walls=="timber";
+    auto base=allocation::live;
+    std::optional<Chamber> box;
+    if(walls!="open") box.emplace(timber,true);
+    CombustionAir air(512,height,{{},{512,double(height),512}},mode,true);
+    Vec origin=location(move?0:-1);
+    for(int i:{0,1}) air.light(origin+Vec{384.*i,0,0},stock,rate);
+    Ledger l;
+    // These vented and open fixtures have enough oxygen for full feed.
+    // Predict the cumulative debit from the schedule, independent of receipts.
+    int commanded=0;
+    int last=fade?3:leave?6:move?63:60;
+    for(int minute=1;minute<=last+(fade?60:5);++minute) {
+        int site=move?(std::min(minute,last)-1)/3:-1;
+        if(shuttle) site%=2;
+        Vec p=location(site);
+        double setup=0;
+        allocation::peak=allocation::live;
+        if(minute==1 || (move && minute<=last && minute%3==1)) {
+            auto t=Clock::now();
+            if(box && (!leave || minute==1)) place(*box,p.z,height);
+            for(int i:{0,1}) {
+                air.relocate(i,p+Vec{384.*i,0,0});
+                air.enable(i,true);
+            }
+            setup=elapsed(t);
+        }
+        if(minute==last+1) for(int i:{0,1}) air.enable(i,false);
+        auto incoming=air.air().at(p);
+        auto calls=allocation::calls;
+        Errors worst;
+        std::array<double,ticks> times;
+        double from=0,to=0,flow=0,regions=0,unknowns=0,tiles=0,project=0,transfer=0,publish=0;
+        double oxygen=0,prep=0,copy=0,exchange=0,deposit=0;
+        size_t builds=0,solves=0,hits=0,copies=0,over=0;
+        for(int i=0;i<ticks;++i) {
+            bool pause=move && minute%3==0 && minute<last && i==ticks-1;
+            if(pause) for(int j:{0,1}) air.enable(j,false);
+            if(minute<=last && !pause) ++commanded;
+            auto t=Clock::now();
+            auto w=air.advance(0,box?box->panels:nullptr,films?&box->lining:nullptr);
+            times[i]=elapsed(t);
+            over+=times[i]>50000;
+            auto &a=w.air;
+            auto &f=w.films;
+            regions+=a.regions;tiles+=a.cells;unknowns+=a.unknowns;
+            builds+=a.operators;solves+=a.solves;hits+=a.hits;
+            project+=a.us[SharedAir::Work::projection];
+            transfer+=a.us[SharedAir::Work::transfer];
+            publish+=a.us[SharedAir::Work::publication];
+            oxygen+=w.oxygenUs;prep+=f.prepareUs;copy+=f.copyUs;exchange+=f.exchangeUs;
+            deposit+=f.depositUs;copies+=f.copies;
+            auto q=films?box->lining.last():AirMaterials::Receipt{};
+            from+=q.fromAir;to+=q.toAir;
+            l.add(w,q);
+            check(std::abs(l.kg-2*rate*dt*commanded)<1e-8);
+            flow+=air.air().flux({p.x,2.5,p.z},1);
+            worst.audit(air,l,box?box->lining.stored():0);
+        }
+        auto retained=allocation::live-base,peak=allocation::peak-base,allocs=allocation::calls-calls;
+        auto &field=air.air();
+        auto gas=field.inventory();
+        double z=std::floor(p.z);
+        auto c=air.census({{0,0,z-8},{512,double(height),z+8}});
+        size_t oldActive=0,joined=0;
+        int visited=shuttle && minute>3?2:std::min(20,site);
+        for(int k=0;k<visited;++k) for(int side:{0,1}) {
+            auto sample=location(k)+Vec{384.*side,0,0};
+            auto id=field.operatorAt(sample);
+            oldActive+=id && sample.z!=p.z;
+            joined+=id && k>0 && id==field.operatorAt(sample-Vec{0,0,16});
+        }
+        std::sort(times.begin(),times.end());
+        auto mean=std::accumulate(times.begin(),times.end(),0.)/ticks;
+        auto temp=[&](Vec v){return 12+field.at(v).joules/150;};
+        std::cout<<schedule<<','<<walls<<','<<(mode==R::fine?"fine":"mixed")
+          <<','<<height<<','<<minute<<','<<site<<','<<setup<<','<<mean<<','<<times[1139]<<','<<times[1187]
+          <<','<<times.back()<<','<<over<<','<<project/ticks<<','<<transfer/ticks<<','<<publish/ticks
+          <<','<<oxygen/ticks<<','<<prep/ticks<<','<<copy/ticks<<','<<exchange/ticks<<','<<deposit/ticks
+          <<','<<copies<<','<<regions/ticks<<','<<tiles/ticks<<','<<unknowns/ticks<<','<<builds<<','<<solves
+          <<','<<hits<<','<<allocs<<','<<retained<<','<<peak<<','<<c.recordBytes<<','<<field.records()
+          <<','<<c.heat<<','<<c.soot<<','<<air.oxygenRecords()<<','<<c.hot<<','<<c.outsideGas<<','<<c.outsideOxygen
+          <<','<<c.outsideRegions<<','<<oldActive<<','<<joined<<','<<c.outsideJ<<','<<c.outsideG<<','<<c.outsideDeficit
+          <<','<<c.unprojectedGas<<','<<c.unprojectedOxygen<<','<<c.unprojectedJ<<','<<c.peakK
+          <<','<<12+incoming.joules/150<<','<<incoming.smoke<<','<<temp(p)<<','<<temp(origin)<<','<<air.oxygen(p)
+          <<','<<flow/ticks<<','<<from<<','<<to<<','<<(box?box->lining.stored():0)<<','<<gas.joules<<','<<l.exportJ
+          <<','<<gas.smoke<<','<<l.exportG<<','<<air.deficit()<<','<<l.exportO<<','<<2*stock-l.kg<<','<<l.released
+          <<','<<l.other<<','<<worst.energy<<','<<worst.wall<<','<<worst.soot<<','<<worst.oxygen<<','<<worst.fuel<<std::endl;
+    }
+}
+}
+int main(int argc,char **argv) try {
+    if(argc!=5) return 2;
+    std::string_view schedule=argv[1],walls=argv[2],mode=argv[3],height=argv[4];
+    if((schedule!="move" && schedule!="still" && schedule!="shuttle" && schedule!="leave" && schedule!="fade") ||
+       (walls!="open" && walls!="timber" && walls!="isolated") ||
+       (mode!="fine" && mode!="mixed") || (height!="6" && height!="8")) return 2;
+    std::cout<<std::setprecision(12)
+      <<"schedule,walls,mode,height_m,minute,site,placement_us,mean_us,p95_us,p99_us,max_us,over50ms,"
+        "projection_us,transfer_us,publication_us,oxygen_us,prepare_us,copy_us,exchange_us,deposit_us,"
+        "copies,regions,tiles,unknowns,builds,solves,hits,allocs,live_bytes,peak_bytes,record_bytes,gas,"
+        "heat,soot,oxygen,hot,remote_gas,remote_oxygen,remote_regions,old_active,joined,remote_J,remote_g,"
+        "remote_deficit_m3,unprojected_gas,unprojected_oxygen,unprojected_J,peak_K,incoming_C,incoming_g,"
+        "source_C,origin_C,O2,flow_m3s,to_wall_J,to_air_J,wall_J,air_J,export_J,soot_g,export_g,deficit_m3,"
+        "export_m3,left_kg,released_J,other_J,error_J,wall_error_J,soot_error_g,O2_error_m3,fuel_error_kg\n";
+    trial(schedule,walls,mode=="fine"?R::fine:R::mixed,height=="6"?6:8);
+} catch(const std::exception &e) {
+    std::cerr<<e.what()<<'\n';
+    return 1;
+}

@@ -61,6 +61,69 @@ void independent() {
     near(exported,initial);
     near(a.deficit(),0);
 }
+void relocation() {
+    Box band{{0,0,16},{32,4,32}};
+    Vec dest{3.25,.25,24.25};
+    CombustionAir a(32,4,{{},{32,4,32}});
+    size_t i=a.light(source,.1,rate);
+    auto first=a.advance(0);
+    auto gas=a.air().inventory();
+    auto missing=a.deficit();
+    double stock=a.sources()[i].burner.fuel;
+    reject([&]{a.relocate(i,{32,0,0});});
+    bool badIndex=false;
+    try {a.relocate(1,dest);} catch(const std::out_of_range &) {badIndex=true;}
+    check(badIndex && a.sources()[i].burner.position==source);
+    a.enable(i,false);
+    a.relocate(i,dest);
+    check(a.sources()[i].burner.fuel==stock && !a.sources()[i].burner.on);
+    check(a.sources()[i].last.airJ==first.used.airJ);
+    check(a.air().at(source)==gas && a.air().at(dest)==SharedAir::Contents{});
+    near(a.oxygen(dest),.209);
+    auto c=a.census(band);
+    check(c.heat==1 && c.soot==1 && c.hot==1 && c.outsideGas==1 && c.outsideOxygen==1);
+    check(c.unprojectedGas==1 && c.unprojectedOxygen==1 && !c.outsideRegions);
+    near(c.peakK,gas.joules/150);
+    near(c.outsideJ,gas.joules);
+    near(c.outsideG,gas.smoke);
+    near(c.outsideDeficit,missing);
+    check(!a.advance(0).used.fuelKg);
+    c=a.census(band);
+    check(c.outsideRegions==1 && !c.unprojectedGas && !c.unprojectedOxygen);
+    a.enable(i,true);
+    auto next=a.advance(0);
+    near(a.air().at(dest).joules,next.used.airJ);
+    near(a.deficit(),missing*2);
+    near(a.census(band).outsideJ,gas.joules);
+    check(a.advance(0).air.regions==2);
+    a.relocate(i,source);
+    check(a.sources()[i].burner.fuel<stock && a.air().at(dest).joules>0);
+}
+// Weak departures survive many quiet publications, then move on the
+// first windy tick. The activation threshold is not a disposal budget.
+void quietHistory() {
+    CombustionAir a(6,4,world);
+    a.light(source,1e-7,rate);
+    auto first=a.advance(0);
+    auto gas=a.air().at(source);
+    auto deficit=a.deficit();
+    check(gas.joules==first.used.airJ && gas.smoke>0 && deficit>0 && !a.census(world).hot);
+    for(int i=0;i<1200;++i) {
+        auto w=a.advance(0);
+        check(!w.air.regions && !w.used.fuelKg && a.deficit()==deficit && a.air().at(source)==gas);
+    }
+    auto c=a.census(world);
+    check(c.unprojectedOxygen==1 && c.unprojectedGas==1 && c.unprojectedJ==gas.joules);
+    auto held=a;
+    auto w=a.advance(1);
+    check(!w.air.regions);
+    Vec east=source+Vec{.5,0,0};
+    near(a.air().at(east).joules,.1*gas.joules);
+    near(a.air().at(east).smoke,.1*gas.smoke);
+    near(a.oxygen(east),.209-.1*deficit/.125);
+    check(held.air().at(source)==gas && held.air().at(east)==SharedAir::Contents{});
+    near(held.oxygen(east),.209);
+}
 void competition() {
     for(bool reverse:{false,true}) {
         CombustionAir a(6,4,world);
@@ -154,6 +217,8 @@ void feedback(R mode) {
 int main() {
     background();
     independent();
+    relocation();
+    quietHistory();
     competition();
     rollback();
     for(auto r:{R::fine,R::mixed,R::core}) feedback(r);

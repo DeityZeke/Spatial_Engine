@@ -2,6 +2,35 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Coupled atmospheric histories
+
+Build `coupled_history_bench` in Release. [Source](coupled_history.cpp) · [Checks](../tests/README.md#coupled-atmospheric-histories) · [Results](results/README.md#coupled-atmospheric-histories). Each command writes one CSV with its own header. Use a fresh process for each run.
+
+```powershell
+foreach ($schedule in 'still','move') {
+    foreach ($walls in 'open','timber') {
+        foreach ($mode in 'fine','mixed') {
+            & build/coupled_history_bench.exe $schedule $walls $mode 6
+        }
+    }
+}
+& build/coupled_history_bench.exe still open fine 8
+& build/coupled_history_bench.exe still isolated fine 6
+& build/coupled_history_bench.exe leave timber fine 6
+& build/coupled_history_bench.exe shuttle open fine 6
+& build/coupled_history_bench.exe fade open fine 6
+```
+
+Use the [R8n wood schedule](history.cpp) in a 512 × 6 × 512 m world with a closed floor, open sides and top, no wind, 12 °C ambient, two separate 6 kg stocks and a maximum feed of 4.5 kg/h each. Start from ambient at 20 Hz. Half-metre gas cells and the 0.05 K movement activation threshold are fixed. Only pressure resolution varies. This fixed-volume experiment lacks the older solver's density and mixing model.
+
+- **Still** runs 60 minutes at X = 64.25 and 448.25, Y = 0.25, Z = 256.25 m. Repeat open air with the upper boundary at 8 m and timber at 6 m with exchange disabled (isolated).
+- **Move** uses Z = 96.25 + 16 × site for 20 three-minute stops. Disable both sources on the final tick of each stop. Return to site zero for three minutes. **Shuttle** follows the same timings alternating only sites zero and one. **Leave** moves fires once after three minutes, leaving the hot structures in place and burning outside for another three minutes. **Fade** heats for three minutes at the stationary coordinates and cools for an hour. All other runs cool for five minutes.
+- **Timber** uses the [R10l fixture](../tests/lining_fixture.hpp). Move all 26 owners including parked closures, with their layer inventories, except in the leave control. Rebind the 22 installed panels at each placement. Check total material heat before and after each move. Gas stays at its world addresses.
+- At each tick audit finite fuel, air plus wall energy, wall receipts, oxygen deficit and soot including world exports. Compare to fuel mass with independent default yields. In these open or vented fixtures the scheduled on-ticks also predict full fuel use. Fail at 0.01 J, 10⁻⁷ g soot, 10⁻⁷ m³ deficit or 10⁻⁸ kg fuel. Error columns give minute maxima. Export, release and other shares are cumulative. Wall transfers are minute sums. `other_J` includes direct material, radiation and drying allocations. Only convection changes the solids here.
+- Time each complete advance including staging and publication. External commands, audit scans, probes, sorting, placement and I/O are outside. Report placement separately, including rebind. Each row summarizes 1,200 ticks. Use nearest-rank percentiles. Projection includes gathering temperatures. Transfer includes gas, oxygen, films, stock and deposits. Oxygen and the four film clocks are **subsets** of transfer. Film preparation includes receiver sampling and quiet checks. Copy measures new owner construction. Exchange includes conduction and reduction of receipts. Deposit covers staging signed changes. Profiling incurs overhead.
+- Regions, tiles, pressure unknowns and vertical flow at Y = 2.5 m above the first burner are means. Builds, solves, response hits, copies and ordinary allocation calls are counts. Other populations and physical readings are end samples except incoming readings taken before the minute. Tile support is 0.125 m³. `gas` counts joint heat/soot records once. `hot` counts absolute departures above threshold. `remote` excludes the current 16 m Z band centred at floor(source Z). `old_active` counts previous burner centres outside the current pair covered by a pressure operator. `joined` checks adjacent previously visited sites sharing an operator. These probes can miss off-centre mergers. `unprojected` counts inventory outside the last movement solve, including newly reached cells.
+- `record_bytes` counts occupied gas and deficit entries with addresses and padding. The [allocation meter](allocation_meter.hpp) gives retained live bytes above the pre-fixture baseline and within-minute peak including placement and temporary storage. The difference from record bytes also includes owners, spare capacity, scratch, indices and operators. It cannot isolate metadata or process RSS. No per-address allocation for absent gas.
+
 ## Two-way wall heat in shared air
 
 Run `lining_bench` three times in separate serial Release processes. [Source](lining.cpp) · [Chamber fixture](../tests/lining_fixture.hpp) · [Results](results/README.md#two-way-wall-heat-in-shared-air). Use the same 50 ms steps, default [fuel charge](../src/fuel.hpp), 600 g per source at 4.5 kg/h, zero wind and 12 °C ambient throughout. Each fixture starts fresh. Preserve state between its phases. Compare fine and mixed pressure. The standard coefficient is 8 W/(m² K). Each 62.5 mm panel has two 7.8125 mm skins and a 46.875 mm core. The 13 owners include removable inlet and flue covers.

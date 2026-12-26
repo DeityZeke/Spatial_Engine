@@ -1,9 +1,9 @@
 #pragma once
 #include "shared_air.hpp"
 #include "fuel.hpp"
+#include "condensed_air.hpp"
 
 namespace spatial {
-class AirMaterials;
 // A fixed-volume atmosphere. Ambient oxygen is implicit. Only the missing
 // oxygen equivalent travels with the independently projected movement.
 class CombustionAir {
@@ -19,10 +19,21 @@ class CombustionAir {
         FuelUse used{};
         double exportedDeficit{}; // equivalent m³
         size_t sharedLimits{};
+        double oxygenUs{};
+        AirMaterials::FilmWork films{};
     };
     CombustionAir(int width,int height,Box world,SharedAir::Resolution=SharedAir::Resolution::fine,
                   bool timings=false);
     size_t light(Vec position,double fuelKg,double kgPerSecond,FuelCharge charge=FuelCharge{});
+    // Place the existing burner between ticks. The last receipt still
+    // describes its previous burn. Gas histories stay in world coordinates.
+    void relocate(size_t index,Vec position);
+    struct Census {
+        size_t heat{},soot{},hot{},outsideGas{},outsideOxygen{},outsideRegions{};
+        size_t unprojectedGas{},unprojectedOxygen{},recordBytes{};
+        double outsideJ{},outsideG{},outsideDeficit{},peakK{},unprojectedJ{};
+    };
+    Census census(Box focus) const; // half-metre centres, last published movement
     void enable(size_t index,bool on) {fires.at(index).burner.on=on;}
     std::span<const Fire> sources() const {return fires;}
     const SharedAir &air() const {return field;}

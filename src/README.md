@@ -48,6 +48,12 @@ The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies f
 - Keep the regular pressure guard around coarse disturbances. Never merge a fresh ring of otherwise absent air. With 2 m cells present, advance every resident leaf. The one-metre sleeping distance no longer bounds physical reach. Heat, density and oxygen still advance together every 50 ms. Republish thermal pages only on a change to heat, its weight or representation. The solver still inspects resident state.
 - For a fully awake multiscale solve, cache ordered per-cell pressure contributions. Six equal coefficients use a fixed row. Other rows use an extra list. A panel edit invalidates the cache. Regridding may retain unaffected rows. Eight Jacobi sweeps alternate density buffers. `step(true)` retains the face loop as a control on the same discretization. The [measurements](../benchmarks/results/README.md#multiscale-air) include retained cache capacity. Peak scratch counts principal solve vectors, excluding temporary cache construction, topology staging and allocator overhead.
 
+### Coupled atmospheric histories
+
+[CombustionAir](combustion_air.hpp) supports `relocate(index, position)` between steps. An index identifies an existing burner through placement and enable changes. Relocation changes its position alone. The last receipt belongs to the preceding step. The caller places solids and rebinds contacts separately. This experiment models instantaneous placement without swept displacement.
+
+Use `census(focus)` for occasional read-only scans. It counts represented half-metre centres, above-threshold departures and inventory outside the last published movement support. Outside-region counts exclude boxes touching the focus. New deposits can exist before their first pressure projection. The optional timing flag measures oxygen transport and [film stages](condensed_air.cpp) within transfer. See [protocol and units](../benchmarks/README.md#coupled-atmospheric-histories).
+
 ### Two-way wall heat in shared air
 
 [CombustionAir](combustion_air.hpp) accepts an optional `AirMaterials *` in `advance(wind, panels, materials)`. Pass a single-writer snapshot bound to the exact panel object. Rebind with the current owners when geometry, poses or thermal partitions change. Dropping the pointer insulates the walls and leaves the external object untouched, including its previous receipt. A caller using this control must count zero transfer for that step. Parked owners retain their stored heat and local layers.

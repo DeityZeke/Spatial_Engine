@@ -1,5 +1,48 @@
 # Experimental results
 
+## Coupled atmospheric histories
+
+2026-12-25 · R10m following dba30ee. [Interactive minute plots](2026-12-25-r10m-history.html) · [All samples](2026-12-25-r10m-history.csv) · [Protocol and columns](../README.md#coupled-atmospheric-histories) · [Tests](../../tests/README.md#coupled-atmospheric-histories) · [Source](../coupled_history.cpp).
+
+**Where the fires have been still matters.** In the same 512 × 6 × 512 m world with identical ignition times and fuel use, alternating between two stops reached 6,528 gas records at minute 16 and stayed there. Visiting twenty stops reached 50,880 at minute 60. With fine pressure the full advance averaged 0.91 versus 12.63 ms in that minute. The fresh route left 32.1 kJ outside the current band, 36 remote movement regions and 25,040 gas records outside the last projection. Only eight old burner centres were still covered. Probing only the original source locations misses displaced activity. No sampled adjacent previous burner centres shared an operator.
+
+**Cost by route.** Each minute contains 1,200 advances. Times are ms per tick, gas counts joint heat and soot entries, hot counts entries above 0.05 K absolute departure. Memory is ordinary requested MB. The last column is minute 65 stationary or 68 travelling. Return to origin starts at minute 61. At minute 60 each travelling pair has completed its twentieth scheduled one-tick shutdown.
+
+| Route | Pressure | Mean at 3 / 30 / 60 | p99 at 60 | Gas at 60 | Hot at 60 | Live / peak MB at 60 | Last mean |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Still open | fine | 0.25 / 0.28 / 0.27 | 1.35 | 2,544 | 122 | 1.38 / 1.71 | 0.24 |
+| Still timber | fine | 0.41 / 0.52 / 0.43 | 0.69 | 2,880 | 244 | 1.80 / 2.36 | 0.52 |
+| Two stops open | fine | 0.30 / 0.94 / 0.91 | 1.82 | 6,528 | 352 | 2.65 / 3.27 | 0.92 |
+| Twenty stops open | fine | 0.24 / 5.46 / 12.63 | 16.91 | 50,880 | 1,106 | 18.35 / 20.38 | 11.23 |
+| Twenty stops timber | fine | 0.41 / 6.46 / 15.18 | 19.73 | 57,870 | 2,524 | 22.25 / 24.83 | 10.76 |
+| Still open | mixed | 0.27 / 0.31 / 0.36 | 0.94 | 2,592 | 126 | 1.47 / 1.72 | 0.37 |
+| Still timber | mixed | 0.46 / 0.47 / 0.63 | 0.75 | 2,880 | 246 | 1.95 / 2.38 | 0.56 |
+| Twenty stops open | mixed | 0.25 / 5.03 / 15.58 | 18.64 | 51,840 | 1,810 | 18.78 / 21.34 | 15.39 |
+| Twenty stops timber | mixed | 0.39 / 6.91 / 19.69 | 28.25 | 68,544 | 3,506 | 31.85 / 35.86 | 13.76 |
+
+**What is still running?** The open fine pair at minute 60 used 4.41 ms projecting movement, 7.38 ms transferring inventories including 4.47 ms for oxygen, and 0.37 ms publishing. There were 45,562 response hits, 38 solves and two operator builds across those 1,200 ticks. The projection phase still gathers temperatures across all represented inventory for each support and reconstructs movement. Both gas and oxygen search regions for donors. The packed records themselves occupied 2.44 MB of 18.35 MB retained. The difference includes indexing, working capacity and movement state.
+
+The moving fine timber pair spent 5.28 ms in projection and 5.45 ms transporting oxygen. Receiver and film preparation, owner construction, solid exchange and deposit staging averaged 11.0, 58.2, 76.2 and 1.0 µs respectively. That is about 1% of the 15.18 ms advance, even with 22 owner copies per tick. A stationary timber pair spent 81.6 µs on the same four stages in a 431 µs advance. The share depends on workload. Mixed open movement reduced mean pressure unknowns from 26,170 to 7,145 at minute 60 while increasing covered transport tiles from 26,170 to 46,547. It did not rescue the travelling workload.
+
+**Return and cooldown.** The first probe is just before relighting at the original location. Air values are at return burn end and after five minutes off. Wall heat includes parked owners. The final three columns give joint gas entries, entries outside pressure support and mean pressure regions during the final minute.
+
+| Carried fixture | Pressure | Incoming °C | Air kJ at 63 / 68 | Wall kJ at 68 | Gas | Outside | Regions |
+| --- | --- | ---: | --- | ---: | ---: | ---: | ---: |
+| open | fine | 12.0174 | 276.9 / 29.1 | 0.0 | 50,928 | 29,488 | 35.33 |
+| open | mixed | 12.0299 | 293.7 / 45.3 | 0.0 | 52,608 | 6,608 | 40.00 |
+| timber | fine | 12.0188 | 349.4 / 120.8 | 6,359.4 | 57,992 | 26,492 | 37.06 |
+| timber | mixed | 12.0388 | 370.7 / 141.3 | 6,363.3 | 69,120 | 4,608 | 40.00 |
+
+- In an independent three-minute open burn followed by an hour off, both pressure regions retired during minute 59. At minutes 60–63, 851.59 J and all 2,544 joint records plus 2,544 deficit records remained without pressure work. The peak departure held at 0.0499994 K. Ticks still took 73–91 µs. The current model has no diffusion or movement in this state. Retaining that information is consistent with the equations. Reprocessing it is a separate decision.
+- After a stationary hour and five minutes off, timber retained 6.254 MJ and the final minute averaged 0.04088 m³/s upward at the first shaft. With exchange disabled throughout, the same geometry gave 0.00360 m³/s. In a separate run moving just the fires after three minutes, the old chamber still read 13.27 °C at minute 11, with 521 kJ in both sets of walls. Leaving a structure and carrying it produce different histories.
+- The fine stationary pair released 151.2 MJ in an hour and supplied 90.72 MJ to air. With the top at 6 m, open air retained 242.24 kJ at shutdown and 2.98 kJ five minutes later. Raising the top to 8 m increased those readings to 321.66 and 6.32 kJ. Source temperature at shutdown changed by only 0.15 °C. Global retention is strongly boundary-sensitive.
+
+**Historical comparison.** The [archived R8n wood runs](#two-fires-384-m-apart) retained 2,036 and 593 kJ stationary at the same two endpoints. Moving, they retained 3,235 and 1,243 kJ against 277 and 29 kJ here. R8n took 11.49 and 9.54 ms in those moving minutes versus 11.77 and 11.23 ms for fine. The new fixed-volume solver exports much more of the supplied heat. Different density, mixing, movement and storage models, timing populations and machine load preclude an equivalent-accuracy speed claim. The 8 m test changes one boundary only.
+
+**Reproduction and limits.** Windows Release LLVM MinGW, Ryzen 7 7800X3D. One continuous process per case, overlapping runs, builds, tests and client checks. Use trends and work counts. The recorded runs preceded a redundant per-tick scheduled-feed assertion. A separate CSV audit checked scheduled fuel, yields and all ledgers at every minute. Rebuilding with the assertion reproduced all 65 stationary fine open and 11 leave-behind samples outside timing. Across the 804 recorded minutes (964,800 advances), one exceeded 50 ms. The fine timber relocation run reached 51.50 ms during minute 61, the return to origin. Maximum absolute errors were 0.000123 J for energy, 9.13e-8 J for wall exchange, 1.55e-11 g for soot, 7.00e-12 m³ for oxygen deficit and 7.31e-12 kg for fuel. No repair or deletion of weak records. This is a still-air, bounded, headless comparison. One route cannot establish indefinite stability.
+
+**Decision.** Keep fine as control. The sustained 0.2 ms target remains open. Prioritize local donor routing, temperature gathering and reuse of unchanged records with explicit wake tests. Preserve residual inventories and measure the open-boundary discrepancy independently of runtime gains. See [next experiments](../../docs/research/README.md#cost-of-atmospheric-history).
+
 ## Two-way wall heat in shared air
 
 2026-12-25 · R10l following 806fdf7. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10l-lining.csv) · [Protocol](../README.md#two-way-wall-heat-in-shared-air) · [Implementation](../../src/README.md#two-way-wall-heat-in-shared-air) · [Checks](../../tests/README.md#two-way-wall-heat-in-shared-air). Median of three serial runs per timing. All 52 rows repeated outside timing. All 79 R10k rows also reproduced outside timing.

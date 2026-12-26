@@ -164,6 +164,26 @@ void rollback() {
     air.advance(.5,p,&m);
     check(m.stored()==saved.stored() && air.air().inventory()==old.air().inventory());
 }
+void observation() {
+    // The read-only census and phase clocks cannot drive the simulation.
+    Chamber a(timber),b=a;
+    CombustionAir plain(6,4,world),measured(6,4,world,R::fine,true);
+    for(auto *sim:{&plain,&measured}) sim->light(source,.1,rate);
+    size_t copies=0;
+    for(int tick=0;tick<120;++tick) {
+        auto left=plain.advance(0,a.panels,&a.lining);
+        auto right=measured.advance(0,b.panels,&b.lining);
+        auto c=measured.census(world);
+        check(!left.oxygenUs && !left.films.copies);
+        copies+=right.films.copies;
+        check(!c.outsideGas && !c.outsideOxygen && !c.outsideRegions);
+        check(c.heat<=plain.air().records() && c.soot<=plain.air().records());
+        check(plain.air().inventory()==measured.air().inventory() && a.lining.stored()==b.lining.stored());
+        check(plain.deficit()==measured.deficit() && plain.sources()[0].burner.fuel==measured.sources()[0].burner.fuel);
+        check(plain.air().flux(flue,1)==measured.air().flux(flue,1));
+    }
+    check(copies>0);
+}
 void residual(R mode) {
     Chamber box(timber);
     CombustionAir air(6,4,world,mode);
@@ -200,5 +220,6 @@ int main() {
     timing();
     relocation();
     rollback();
+    observation();
     for(auto r:{R::fine,R::mixed}) residual(r);
 }

@@ -581,17 +581,24 @@ void AirMaterials::exchange(const TransferMesh &m,std::span<Gas> gas) {
 }
 
 void AirMaterials::exchangeFixed(const std::function<double(Vec)> &readJ,
-                                 const std::function<void(Vec,double)> &addJ) {
+                                 const std::function<void(Vec,double)> &addJ,FilmWork *work) {
     exchangeFilms([&](Vec p,double g) {
         constexpr double capacity=.125*cp;
         valid(dt*g<=capacity);
         return std::pair{0,A::ambient+readJ(p)/capacity};
-    },[&](Vec p,int,double q){if(q) addJ(p,q);});
+    },[&](Vec p,int,double q){if(q) addJ(p,q);},work);
 }
 
 template<class Sample,class Apply>
-void AirMaterials::exchangeFilms(Sample sample,Apply apply) {
+void AirMaterials::exchangeFilms(Sample sample,Apply apply,FilmWork *work) {
     if(!layout || layout->bodies.empty()) return;
+    using Clock=std::chrono::steady_clock;
+    auto start=work?Clock::now():Clock::time_point{};
+    auto mark=[&](double &us) {
+        auto end=Clock::now();
+        us+=std::chrono::duration<double,std::micro>(end-start).count();
+        start=end;
+    };
     // All films see the same post-transport snapshot. Reuse each signed
     // solid receipt, including when several solids meet one gas cell.
     struct Delta {int cell;double degrees,joules;};
@@ -614,7 +621,9 @@ void AirMaterials::exchangeFilms(Sample sample,Apply apply) {
             films.push_back({link.region,link.conductance,t});
         }
         if(quiet) continue;
+        if(work) mark(work->prepareUs);
         auto next=std::make_shared<MaterialAssembly>(*owner);
+        if(work) {mark(work->copyUs);++work->copies;}
         auto q=next->exchange(body.field().domain,entry.stencil,films,dt);
         for(size_t j=0;j<q.size();++j) {
             changes[entry.links[j].receiver].joules+=q[j];
@@ -622,9 +631,12 @@ void AirMaterials::exchangeFilms(Sample sample,Apply apply) {
             else receipt.fromAir-=q[j];
         }
         owner=std::move(next);
+        if(work) mark(work->exchangeUs);
     }
+    if(work) mark(work->prepareUs);
     for(size_t i=0;i<changes.size();++i)
         apply(layout->receivers[i].sample,changes[i].cell,changes[i].joules);
+    if(work) mark(work->depositUs);
 }
 
 // The owning IndependentAir retains exactly one solution for its current

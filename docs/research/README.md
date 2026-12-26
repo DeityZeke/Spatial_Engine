@@ -2,6 +2,12 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Cost of atmospheric history
+
+[R10m](../../benchmarks/results/README.md#coupled-atmospheric-histories) exposed two separate costs. The two-stop control revisits records. Fresh stops keep creating regions with small buoyant departures. After the final projection expires in the long cooldown, oxygen transport and gas publication continue in still air. Inspect the scans of all records per pressure region, region searches per donor and deficit index rebuilds in [SharedAir](../../src/shared_air.cpp) and [CombustionAir](../../src/combustion_air.cpp).
+
+Test spatially grouped work lists against the current packed control. First hold all physics constant. Time the unchanged and actively moving cases separately. Check exact zero-movement reuse against fresh execution after wind starts, an arriving neighbour, combustion, a moving heated panel and a reader retaining an old publication. Measure planning and invalidation as part of the advance. Bound overhead for a single fresh site. Retain weak inventories even when their process sleeps. After isolating transport costs, compare longer-term recovery with mixing and larger exterior domains.
+
 ## Long-duration coupled histories
 
 [R10l](../../benchmarks/results/README.md#two-way-wall-heat-in-shared-air) measured persistent draft from stored heat and a higher transfer cost in the paired chambers. Revisit the hour-long stationary and twenty-relocation schedules. Separate open-air, insulated enclosure and thermally coupled costs. Compare pressure rebuilds, retained and active inventory, operator lifetime, per-step allocations and time spent staging materials. Keep a stationary hot enclosure when a source moves so that legitimate stored heat remains observable. Check the recovery of previously disturbed regions against controls with the same physical inventory. See the [HeatRoom comparison](SpatialLab.md#follow-up-leads-for-coupling) for the distinction between air and lining recovery.

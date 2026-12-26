@@ -1,5 +1,14 @@
 # Acceptance tests
 
+## Coupled atmospheric histories
+
+Run CTest `combustion_air` and `lining`. [Burners](combustion_air.cpp) · [Observation](lining.cpp) · [Long runs](../benchmarks/README.md#coupled-atmospheric-histories).
+
+- Reject invalid source indices and out-of-world placement. Move a disabled source, check unchanged stock and prior receipt, sample both addresses and relight. Confirm that the old gas and oxygen deficit remain, the new site gains the next burn and both supports become active. Distinguish a new deposit from the previous pressure solve.
+- Retain a subthreshold burn through 1,200 calm ticks. A 1 m/s wind must advect a tenth of each inventory to the next tile in one tick while a held snapshot stays unchanged.
+- Advance matched timber enclosures with and without phase timing and census reads. Compare gas inventories, deficit, fuel, solid heat and draft through 120 ticks. Verify measured copies and a silent untimed path.
+- Run long histories separately. Fail on ledger violations and check changes in thermal support, pressure and retained records independently. A speed improvement with greater boundary export requires physical comparison.
+
 ## Two-way wall heat in shared air
 
 Run CTest `lining` or build `lining_tests`. [Source](lining.cpp) · [Chamber](lining_fixture.hpp) · [Protocol](../benchmarks/README.md#two-way-wall-heat-in-shared-air).
