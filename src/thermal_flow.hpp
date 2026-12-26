@@ -10,12 +10,15 @@ class ThermalFlow {
     static constexpr size_t defaultRegionTiles=8192,maxRegionTiles=262144;
     enum class Mode { fresh, retained, warm, split, basis };
     enum class Resolution { fine, metre, twoMetres, mixed, core };
+    enum class Solver { conjugate, separable };
     enum class Boundary { fixed, open };
     struct Profile {
         double lookupUs{},prepareUs{},fitUs{},solveUs{},facesUs{};
     };
     struct Work {
         Profile *profile{};
+        size_t direct{},fallbacks{};
+        double maxResidual{};
         size_t skippedSolves{},skippedRows{};
         bool shared{},sharedBuild{},uncached{};
         FlowParcelGrid::Receipt transport;
@@ -24,7 +27,7 @@ class ThermalFlow {
         bool reusedPattern{},addedPattern{},resetBasis{};
     };
     ThermalFlow(int width,int height,Box support,Mode,Boundary,double tolerance=0,
-                size_t regionTiles=defaultRegionTiles);
+                size_t regionTiles=defaultRegionTiles,Solver=Solver::conjugate);
     Work advance(FlowParcelGrid &,double seconds,double wind,
                  std::shared_ptr<const AirPanels> panels={},
                  std::span<const FlowParcelGrid::Deposit> sources={});
@@ -59,6 +62,7 @@ class ThermalFlow {
     std::span<const FlowParcelGrid::Faces> movement() const;
     Box bounds,exterior;
     Mode mode;
+    Solver solver;
     Boundary boundary;
     double tolerance;
     std::shared_ptr<const State> current;

@@ -1,5 +1,27 @@
 # Experimental results
 
+## Connected pressure solves
+
+2026-12-25 · R10v following 1c49f5e. [Interactive comparison](2026-12-25-r10v-connected.html) · [Summaries](2026-12-25-r10v-connected.csv) · [6 m joins and misses](2026-12-25-r10v-joins.csv) · [Instrumented ticks](2026-12-25-r10v-ticks.csv) · [Verification](2026-12-25-r10v-verification.csv) · [Protocol](../README.md#connected-pressure-solves) · [Implementation](../../src/README.md#connected-pressure-solves) · [Tests](../../tests/README.md#connected-pressure-solves).
+
+**Decision.** Keep the separable solver available for large, fine, panel-free rectangular regions. It removes most of the cost of fresh solves on the joined array. The approach relies on uniform face conductance. Keep conjugate gradient (CG) as default and fallback. No client or stock budget change.
+
+Windows Release, LLVM MinGW, Ryzen 7 7800X3D. R10u equivalent CG → separable with the same sharing, deferred evolution and expanded budget. Three serial repeats of 400 ticks per method, internal clocks disabled and audit outside the timed step. Times in ms. Median of run means and of run p99s, maximum tick and peak tracked MB across runs, total misses out of 1,200. Direct column gives accepted direct solves out of all fresh solves per candidate run.
+
+| Fires | Spacing m | Mean | p99 | Worst | >50 ms | Direct | Peak MB |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 144 | 6 | 20.13 → 16.01 | 43.84 → 44.50 | 457.67 → 74.75 | 14 → 7 | 4/157 | 160.03 → 162.36 |
+| 100 | 5 | 24.85 → 12.25 | 190.05 → 26.06 | 213.83 → 45.08 | 117 → 0 | 39/52 | 97.69 → 99.98 |
+| 100 | 3, eight rates | 12.47 → 5.55 | 87.28 → 11.05 | 91.45 → 14.40 | 96 → 0 | 57/57 | 44.67 → 45.61 |
+| 144 | 1 | 2.50 → 1.43 | 15.70 → 5.01 | 18.13 → 6.14 | 0 → 0 | 36/54 | 11.13 → 11.26 |
+| 20 | 32 | 1.37 → 1.35 | 3.02 → 3.01 | 4.14 → 4.11 | 0 → 0 | 0/52 | 9.23 → 9.23 |
+
+**Why the 6 m p99 changes little.** Only four ticks out of 400 used a direct solve. CG row iterations fell from 327,465,360 to 14,434,704. That metric omits direct work, which is included in elapsed times. In all three runs the candidate still missed at the join on tick 289 and on tick 293. Tick 294 in run 2 took 59.19 ms without a fresh solve. The remaining work needs profiling even with fast projection. At 32 m all regions stayed small and both methods executed the same CG work.
+
+**Separate instrumented pair.** On tick 289 the 6 m array joined into a single 248,832-cell region. Preparation took 9.35 → 10.53 ms, solve time 369.40 → 13.95 ms and the full tick 423.98 → 71.28 ms. One correction replaced 304 CG iterations. With the operator retained, solves at ticks 293, 317 and 377 took 369.04 → 13.73, 412.93 → 14.72 and 526.38 → 15.37 ms. These clocks diagnose work and are excluded from the table. In ordinary traces the disabled clock columns are zero.
+
+**Numerical checks.** No direct attempt fell back in the measured arrays. Across all rows maximum imbalance including exterior was below 1.81e−11 m³/s. Maximum absolute ledger errors were below 4.30e−6 J, 1.27e−12 g soot, 4.64e−13 m³ oxygen and 5.97e−13 kg fuel. The residual column reports the interior norm, recursive for CG and explicitly recomputed for direct corrections. Smaller CG problems use a different tolerance. In a separate 67-snapshot replay of the 6 m and mixed-strength 3 m arrays, peak differences over the entire domain were 2.92e−13 m³/s face flow, 6.35e−11 K, 1.59e−14 g/m³ soot and 7.19e−15 oxygen fraction (rounded). This checks numerical agreement with the control over 20 seconds. Long histories, large obstructed solves, arbitrary geometries and a sustained 20 Hz guarantee remain open.
+
 ## Equivalent pressure regions
 
 2026-12-25 · R10u following e1e5a62. [Interactive comparison](2026-12-25-r10u-pressure.html) · [Pressure](2026-12-25-r10u-pressure.csv) · [Variety](2026-12-25-r10u-variety.csv) · [Profile](2026-12-25-r10u-profile.csv) · [Mixed](2026-12-25-r10u-mixed.csv) · [Protocol](../README.md#equivalent-pressure-regions) · [Implementation](../../src/README.md#equivalent-pressure-regions) · [Tests](../../tests/README.md#equivalent-pressure-regions).

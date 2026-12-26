@@ -97,6 +97,7 @@ SharedAir::SharedAir(int w,int h,Box b,std::vector<Box> fine,Policy p):
     require(p.movement==Resolution::fine || p.movement==Resolution::metre ||
             p.movement==Resolution::twoMetres || p.movement==Resolution::mixed ||
             p.movement==Resolution::core);
+    require(p.solver==ThermalFlow::Solver::conjugate || p.solver==ThermalFlow::Solver::separable);
     require(p.regionTiles>0 && p.regionTiles<=budget);
     require(!p.compact || p.persistent);
     if(p.persistent && !p.adaptive)
@@ -1246,7 +1247,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         auto previous=std::find_if(regions.begin(),regions.end(),[&](auto &r){return r.box==b;});
         auto mode=policy.fresh?ThermalFlow::Mode::fresh:ThermalFlow::Mode::basis;
         ThermalFlow flow=previous!=regions.end()?previous->flow:
-            ThermalFlow(width,height,b,mode,ThermalFlow::Boundary::open,policy.fresh?0:policy.tolerance,policy.regionTiles);
+            ThermalFlow(width,height,b,mode,ThermalFlow::Boundary::open,policy.fresh?0:policy.tolerance,policy.regionTiles,policy.solver);
         flow.exterior=world;
         flow.resolution=policy.movement;
         auto span=(b.hi-b.lo)*2;
@@ -1317,6 +1318,10 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         work.basisAdds+=w.addedPattern;
         work.basisResets+=w.resetBasis;
         work.rows+=w.rows;
+        work.directSolves+=w.direct;
+        work.fallbacks+=w.fallbacks;
+        work.iterations+=w.iterations;
+        work.maxResidual=std::max(work.maxResidual,w.maxResidual);
         work.imbalance=std::max(work.imbalance,w.maxImbalance);
         staged.push_back({b,std::move(flow),thermal,age});
         if(eligible) {

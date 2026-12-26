@@ -8,6 +8,8 @@
 namespace spatial::projection {
 struct Edge {int a,b,d;double area;};
 
+inline double residualLimitSquared(size_t n) {return n>8192?1e-26:1e-22;}
+
 // Solve the correction from the supplied residual. For a prescribed
 // exterior potential, the last entry is the reservoir and stays at zero.
 template<bool exterior,class Work>
@@ -25,7 +27,7 @@ void solve(std::span<const Edge> edges,std::vector<double> &potential,
     // The exterior node is excluded from the solve. In large connected
     // volumes its balance accumulates errors from many cells, which the
     // thermal basis can amplify when scaling a unit response back up.
-    const double toleranceSquared=exterior && n>8192?1e-26:1e-22;
+    const double toleranceSquared=exterior?residualLimitSquared(n):1e-22;
     for(int step=0;norm>toleranceSquared;++step) {
         if(step>=1024) throw std::runtime_error("Flow projection did not converge");
         std::fill(product.begin(),product.end(),0.);

@@ -2,6 +2,23 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Connected pressure solves
+
+R10v [fire scale](fire_scale.cpp) holds R10u equivalent sharing, predicted evolution, fine pressure and the expanded 262,144-tile budget fixed. Only the solver changes. Run in Release, serially. Repeat the first pair for 2 and 3 with fresh trace paths. Standard output contains summaries or verification samples. The optional final path receives per-tick traces. Run the instrumented pair separately.
+
+```powershell
+cmake --build build --target fire_scale_bench
+build/fire_scale_bench.exe connected equivalent expanded 1 build/cg1.csv
+build/fire_scale_bench.exe connected separable expanded 1 build/box1.csv
+build/fire_scale_bench.exe connected-profile equivalent expanded 1 build/cg-profile.csv
+build/fire_scale_bench.exe connected-profile separable expanded 1 build/box-profile.csv
+build/fire_scale_bench.exe verify
+```
+
+After warm-up each method burns five simultaneous arrays for 400 ticks each at 20 Hz, in still air without panels. In a 72 × 6 × 72 m domain use 144 fires at 6 m, 100 at 5 m, 100 at 3 m and 144 at 1 m. Finish with 20 at 32 m in 512 × 6 × 512 m. Nominal fuel rate is 4.5 kg/h with 12.6 kW atmospheric input per fire. The 3 m case cycles through eight rates from 75% to 125% in placement order. Keep audit time separate from the full step. Compare the joining tick, later solves and ticks without fresh pressure work.
+
+In the untimed replay, run both methods for the 6 m and 3 m arrays. Audit ledgers and compare support counts every step. On first connection, fresh direct solves and every hundredth tick while connected, visit every 0.5 m cell and its six faces, including cold gaps. Fail on nonfinite differences or absolute differences above 1e−9 m³/s flux, 1e−7 K, 1e−9 g/m³ soot or 1e−10 oxygen fraction. [Results](results/README.md#connected-pressure-solves).
+
 ## Equivalent pressure regions
 
 R10u uses the [fire scale protocol](#fire-scale-and-distribution), [source](fire_scale.cpp) and [mixed history](coupled_history.cpp). [Results](results/README.md#equivalent-pressure-regions). Run serially in Release. Replace `equivalent` with `predicted` for the control and use repeat numbers 1–3 for pressure.

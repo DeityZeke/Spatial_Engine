@@ -1,7 +1,7 @@
 #include "thermal_flow.hpp"
 #include "air_field.hpp"
 #include "air_panels.hpp"
-#include "flow_projection.hpp"
+#include "box_projection.hpp"
 #include <string>
 #include <chrono>
 #include <cstring>
@@ -106,6 +106,7 @@ struct ThermalFlow::Geometry {
     struct Vertical {size_t edge;double rootArea;};
     std::vector<Vertical> vertical;
     Partition partition;
+    std::optional<projection::BoxProjection> direct;
     // The transfer view always uses half-metre tiles. Mixed operators
     // separately store face area in m² and pressure conductance.
     struct Tile {int parent;std::array<double,3> low,high;};
@@ -152,6 +153,14 @@ struct ThermalFlow::Geometry {
             stride[d]=n;
             size[d]=partition.coarse()?int(partition.cuts[d].size())-1:int((box.hi[d]-box.lo[d])*2);
             n*=size[d];
+        }
+        if(flow.solver==Solver::separable && n>8192 && !panels && flow.resolution==Resolution::fine) {
+            std::array<bool,3> low{},high{};
+            for(int d=0;d<3;++d) {
+                low[d]=flow.open(d,false);
+                high[d]=flow.open(d,true);
+            }
+            direct.emplace(size,low,high);
         }
         if(partition.coarse()) mapTiles(box);
         std::vector<std::array<double,3>> area(n,{.25,.25,.25});
@@ -220,7 +229,15 @@ struct ThermalFlow::Geometry {
             r[e.a]-=rate;
             r[e.b]+=rate;
         }
-        projection::solve<true>(edges,potential,r,w);
+        double residual=0;
+        if(direct && direct->correct(edges,r,potential,residual)) {
+            ++w.direct;
+            w.maxResidual=std::max(w.maxResidual,residual);
+        } else {
+            w.fallbacks+=direct.has_value();
+            projection::solve<true>(edges,potential,r,w);
+            w.maxResidual=std::max(w.maxResidual,std::sqrt(inner(r,r)));
+        }
         for(size_t i=0;i<edges.size();++i) {
             auto e=edges[i];
             q[i]+=e.area*(potential[e.a]-potential[e.b]);
@@ -345,8 +362,9 @@ struct ThermalFlow::State {
     }
 };
 
-ThermalFlow::ThermalFlow(int width,int height,Box support,Mode m,Boundary b,double tol,size_t regionTiles):
-    extent{double(width),double(height),double(width)},bounds(support),exterior(support),mode(m),boundary(b),tolerance(tol) {
+ThermalFlow::ThermalFlow(int width,int height,Box support,Mode m,Boundary b,double tol,size_t regionTiles,Solver method):
+    extent{double(width),double(height),double(width)},bounds(support),exterior(support),mode(m),solver(method),boundary(b),tolerance(tol) {
+    require(method==Solver::conjugate || method==Solver::separable);
     require(width>=2 && width<=512 && height>=2 && height<=512);
     require(m==Mode::fresh || m==Mode::retained || m==Mode::warm || m==Mode::split || m==Mode::basis);
     require(b==Boundary::fixed || b==Boundary::open);

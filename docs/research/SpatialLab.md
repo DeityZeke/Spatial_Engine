@@ -43,6 +43,10 @@ This is a map by experiment family. For individual runs and negative results use
 - Sandbox.6D and `examples/Spatial.Fire.Sample/Program.cs` separate power and smoke emission. The public-client trial reported 3,998 smoke records and 71 heat records with independent 40 kJ and 3 U inputs. Inspect `examples/Spatial.Draft.Sample/RiseProbe.cs` for the diagnostic. Its smoke units and source rules do not establish a fuel or oxygen calibration for our engine.
 - ED.1B.3C.1–2 and `experiments/Environmental.Dynamics/Inventory.cs` cover inventory depletion, restored state and interval consistency. When consumption approaches the available quantity, compare one complete interval, smaller steps and restart. Check that fuel, oxygen, heat and emitted mass all use the same accepted burn amount.
 
+## Connected pressure for R10v
+
+The sibling's `docs/EF.2D.md` reports that hierarchical correction helped at 0.125 m while successive over-relaxation remained competitive or faster on coarser grids. That motivated separating operator setup from repeated solves and including a small-region control. [R10v](../../benchmarks/results/README.md#connected-pressure-solves) independently exploits separability of uniform rectangular grids and keeps all fine modes. Read-only comparison. No code, dependencies or performance figures imported.
+
 ## Pressure sharing for R10u
 
 Rechecked the sibling's `docs/EF.3C.md` read-only. Its heated error under frozen movement reinforces checking current local forcing, including after interruption. [R10u](../../src/README.md#equivalent-pressure-regions) instead compares separate spatial regions on the same step. No sibling code, numerical tolerances or timings were imported.

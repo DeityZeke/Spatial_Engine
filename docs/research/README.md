@@ -2,6 +2,12 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Sparse atmospheric evolution
+
+[R10v](../../benchmarks/results/README.md#connected-pressure-solves) leaves slow ticks even without fresh pressure solves. For R10w first attribute those ticks to plan creation, settlement, receiver setup, transport, publication or other work. Measure how much of each pressure box actually participates. Compare sparse deferred planning against predicted intervals on the same connected, separated, partially occupied and interrupted histories. Include every donor and reachable receiver over the interval. Keep absent state implicit and let oxygen and gas coverage differ. Preserve pressure paths through cold air. Check error on restart, conservation, retained memory, spikes and progress toward the 0.2 ms target. Include a dense control where sparse bookkeeping may lose.
+
+Two later comparisons can isolate reuse. Try sharing prepared transfer relationships for identical local movement and destination mappings. Separately try sharing immutable evolution plans with identical coefficients, support and ordering. Keep starting quantities, owner addresses, interval ages, validation and interruption local. Charge matching, invalidation and fallback. For large obstructed pressure problems compare preconditioning with ordinary CG including setup and final residual checks.
+
 ## Pressure across connected regions
 
 [R10u](../../benchmarks/results/README.md#equivalent-pressure-regions) reuses equal local calculations. Once the 6 m array joins, one large pressure calculation dominates individual spikes. For R10v, isolate the merge and subsequent fresh solves. Compare the existing fine solution with an accelerated solve on the same connected operator. Try a preconditioner or coarse correction before introducing artificial interior boundaries. Preserve exterior balance, opposing face fluxes, pressure communication through calm gaps, plume behaviour and prompt response to obstructions. Include setup, residual checks, memory and worst ticks. Compare unequal forcing as well as identical sources.

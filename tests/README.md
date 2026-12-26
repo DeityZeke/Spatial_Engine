@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Connected pressure solves
+
+R10v [thermal flow tests](thermal_flow.cpp) construct known fine solutions for four box shapes and all 64 combinations of open and sealed sides. Compare differences across edges so the arbitrary constant in sealed boxes cancels. Include singleton dimensions, permutations, odd lengths and vector tails. Changing the operator after setup must reject the correction without changing the starting potential. Exercise wind reversal, panel insertion and removal, comparison with CG and rollback after failed deposition on a 12,288-cell support.
+
+The separate [connected replay](../benchmarks/README.md#connected-pressure-solves) compares the full field through joining and continued combustion. See [measurements](../benchmarks/results/README.md#connected-pressure-solves) for limits. The playable Air Labs remain regression checks for Series and Control.
+
 ## Equivalent pressure regions
 
 [Combustion air](combustion_air.cpp) compares R10u with independent predicted projections. Check all three face axes in translated neighbourhoods, temperatures, soot, oxygen, exports, fuel and true region membership. The fixture includes unequal fuel stocks, equal local forcing with an open exterior face, wind, a temporary slab, extinction and relight. Check actual plus skipped builds, solves and rows against the control. Compare 36 unique strengths with a 32-entry batch and verify the coarse fallback. Force a rejected deposit after projection, retry, and inspect a retained reader. Run distributed renewal and a deferred join with the new policy. See [scale and profile evidence](../benchmarks/results/README.md#equivalent-pressure-regions).

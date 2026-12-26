@@ -2,6 +2,14 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-25 · R10v connected pressure solves
+
+- Following 1c49f5e. [Implementation](../src/README.md#connected-pressure-solves) · [Tests](../tests/README.md#connected-pressure-solves) · [Protocol](../benchmarks/README.md#connected-pressure-solves) · [Results](../benchmarks/results/README.md#connected-pressure-solves) · [Interactive comparison](../benchmarks/results/2026-12-25-r10v-connected.html). Consulted [SpatialLab EF.2D](../docs/research/SpatialLab.md#connected-pressure-for-r10v) read-only. Independent C++.
+- Opt-in separable correction for fine rectangular pressure supports above 8,192 tiles without panels. Requires expanded capacity. Retains all fine modes and exterior conditions. Check against original graph before applying, retry with CG from untouched inputs on failure. CG remains default. The benchmark pairs R10u sharing and R10t predicted evolution with either solver. No game policy changes.
+- Three 400-tick runs per method. For 144 fires at 6 m, median mean 20.13 → 16.01 ms, p99 43.84 → 44.50 ms, worst 457.67 → 74.75 ms, misses 14 → 7 of 1,200. Peak 160.03 → 162.36 MB. Four direct solves each run. All three joins and the next solve missed 50 ms. One additional miss had no fresh solve. For 100 fires at 5 m misses fell 117 → 0, at 3 m with eight rates 96 → 0. Separate replay checked 67 snapshots, peak flux difference 2.92e−13 m³/s. No general deadline guarantee.
+- **Next recommendation** is R10w [sparse atmospheric evolution](../docs/research/README.md#sparse-atmospheric-evolution). Attribute residual stalls and measure real coverage first. Keep sparse gas and oxygen, equivalent transfer and plan sharing, R10q restart error, the 0.2 ms target, large obstructions and client integration on the list.
+- Passed Vulkan 34/34, CPU-only 34/34, engine-only 27/27. Played and inspected both Vulkan Air Labs at 1920 × 1080 using the existing Series and Control paths. After extinguishing and venting, shaft flow read +0.092 m³/s and returned to +0.000 when capped in both. Checked the interactive benchmark views and worst-tick navigation in Edge.
+
 ## 2026-12-25 · R10u equivalent pressure regions
 
 - Following e1e5a62. [Implementation](../src/README.md#equivalent-pressure-regions) · [Tests](../tests/README.md#equivalent-pressure-regions) · [Protocol](../benchmarks/README.md#equivalent-pressure-regions) · [Results](../benchmarks/results/README.md#equivalent-pressure-regions) · [Interactive comparison](../benchmarks/results/2026-12-25-r10u-pressure.html). Consulted [SpatialLab EF.3C](../docs/research/SpatialLab.md#pressure-sharing-for-r10u) read-only. Independent C++.

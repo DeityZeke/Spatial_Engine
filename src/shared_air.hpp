@@ -27,6 +27,7 @@ class SharedAir {
         bool timings=false; // optional diagnostic clocks
         bool compact=false; // persistent local slots instead of packed offsets
         Resolution movement=Resolution::fine; // pressure partition only
+        ThermalFlow::Solver solver=ThermalFlow::Solver::conjugate;
         size_t regionTiles=ThermalFlow::defaultRegionTiles; // maximum fine movement tiles per connected solve
     };
     struct Work {
@@ -42,6 +43,8 @@ class SharedAir {
         size_t expired{},invalidated{},renewTiles{},largestRenewal{},basisAdds{},basisResets{};
         size_t deferredTiles{},settledTiles{},guardSkips{},triggerVisits{};
         size_t projections{},sharedProjections{},sharedBuilds{},skippedSolves{},skippedRows{},uncached{};
+        size_t directSolves{},fallbacks{},iterations{};
+        double maxResidual{};
         ThermalFlow::Profile pressure;
         double planUs{},settleUs{},gatherUs{},receiverUs{};
         double bindingUs{},gasUs{};

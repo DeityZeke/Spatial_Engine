@@ -16,11 +16,19 @@ constexpr double rate=4.5/3600,stock=1;
 constexpr int height=6;
 size_t regionTiles=ThermalFlow::defaultRegionTiles;
 std::ofstream trace;
-bool profile=false,compare=false;
+bool profile=false,compare=false,connected=false,separable=false;
 struct Pressure {
     size_t projections{},shared{},builds{},solves{},rows{},skipped{};
+    size_t iterations{},rowsCG{},direct{},fallbacks{};
+    double residual{},balance{};
     double projection{},settle{},gather{},lookup{},prepare{},fit{},solve{},faces{},plan{},receivers{};
     void add(const SharedAir::Work &w) {
+        iterations+=w.iterations;
+        rowsCG+=w.rows;
+        direct+=w.directSolves;
+        fallbacks+=w.fallbacks;
+        residual=std::max(residual,w.maxResidual);
+        balance=std::max(balance,w.imbalance);
         projections+=w.projections;
         shared+=w.sharedProjections;
         builds+=w.sharedBuilds;
@@ -42,11 +50,15 @@ struct Pressure {
         std::cout<<','<<projections<<','<<shared<<','<<builds<<','<<solves<<','<<rows<<','<<skipped;
         for(double t:{projection,settle,gather,lookup,prepare,fit,solve,faces,plan,receivers})
             std::cout<<','<<t/n;
+        if(connected) std::cout<<','<<iterations<<','<<rowsCG<<','<<direct<<','<<fallbacks
+                              <<','<<residual<<','<<balance;
     }
 };
 struct Tick {
     size_t regions,tiles,builds,solves,rows,deferred,settled;
     double imbalance;
+    size_t iterations,direct,fallbacks;
+    double residual,prepare,solve;
 };
 struct Layout {
     int cols,rows,spacing;
@@ -82,12 +94,63 @@ struct Ledger {
         check(errO,kg*1.244/FuelCharge::oxygenKgPerM3-a.deficit()-outO,1e-7);
     }
 };
+void populate(CombustionAir &air,Layout layout,int strengths) {
+    for(int i=0;i<layout.count();++i) {
+        double scale=strengths==1?1:.75+.5*(i%strengths)/(strengths-1);
+        air.light(layout.source(i),stock,rate*scale);
+    }
+}
+
+// Untimed replay. Inspect all half-metre cells and both traces of each
+// incident face after joining, including cold gaps between the sources.
+void verify(Layout layout,int strengths) {
+    constexpr Box domain{{},{72,6,72}};
+    auto make=[&](ThermalFlow::Solver solver) {
+        CombustionAir a(72,6,domain,SharedAir::Resolution::fine,false,E::equivalent,8,
+                        ThermalFlow::maxRegionTiles,solver);
+        populate(a,layout,strengths);
+        return a;
+    };
+    auto a=make(ThermalFlow::Solver::conjugate),b=make(ThermalFlow::Solver::separable);
+    Ledger first,second;
+    bool joined=false;
+    for(int step=1;step<=400;++step) {
+        auto x=a.advance(0),y=b.advance(0);
+        first.audit(a,x);
+        second.audit(b,y);
+        if(x.air.regions!=y.air.regions || x.air.cells!=y.air.cells)
+            throw std::runtime_error("Pressure support mismatch");
+        if(y.air.regions!=1 || (joined && step%100 && !y.air.directSolves)) continue;
+        joined=true;
+        double flow=0,heat=0,smoke=0,oxygen=0;
+        auto compare=[](double &worst,double diff) {
+            if(!std::isfinite(diff)) throw std::runtime_error("Nonfinite sample");
+            worst=std::max(worst,std::abs(diff));
+        };
+        for(double z=.25;z<72;z+=.5) for(double h=.25;h<6;h+=.5) for(double l=.25;l<72;l+=.5) {
+            Vec p{l,h,z};
+            auto u=a.air().at(p),v=b.air().at(p);
+            compare(heat,(u.joules-v.joules)/(AirField::capacity*.125));
+            compare(smoke,(u.smoke-v.smoke)/.125);
+            compare(oxygen,a.oxygen(p)-b.oxygen(p));
+            for(int d=0;d<3;++d) for(double sign:{-.25,.25}) {
+                Vec q=p+Vec{d==0?sign:0,d==1?sign:0,d==2?sign:0};
+                compare(flow,a.air().flux(q,d)-b.air().flux(q,d));
+            }
+        }
+        std::cout<<layout.count()<<','<<layout.spacing<<','<<step<<','<<y.air.cells<<','<<y.air.directSolves
+                 <<','<<flow<<','<<heat<<','<<smoke<<','<<oxygen<<','<<x.air.imbalance<<','<<y.air.imbalance<<std::endl;
+        if(flow>1e-9 || heat>1e-7 || smoke>1e-9 || oxygen>1e-10)
+            throw std::runtime_error("Connected pressure comparison failed");
+    }
+    if(!joined) throw std::runtime_error("Expected connected pressure support");
+}
 constexpr auto header="method,repeat,region_limit,count,spacing_m,width_m,phase,ticks,status,mean_ms,late_ms,p50_ms,p95_ms,p99_ms,max_ms,worst_tick,over50,audit_ms,"
     "end_regions,end_tiles,max_tiles,mean_tiles,mean_gathers,mean_deferred,mean_settled,mean_skips,mean_gas_writes,mean_O2_writes,solves,builds,retries,"
     "gas_records,O2_records,live_bytes,peak_bytes,source_C,hottest_C,min_O2,pairs,gap_C,warm,air_kW,fuel_kg,heat_J,soot_g,missing_m3,out_J,out_g,out_m3,"
     "error_J,error_g,error_m3,error_kg";
 const char *name(E mode) {
-    if(mode==E::equivalent) return "equivalent";
+    if(mode==E::equivalent) return separable?"separable":"equivalent";
     if(mode==E::incremental) return "core";
     return mode==E::predicted?"predicted":mode==E::distributedIncremental?"eager":"indexed";
 }
@@ -96,11 +159,9 @@ bool trial(Layout layout,E mode,int repeat,bool cool,int burnTicks=400,bool stag
     int width=layout.width(),count=layout.count();
     // Core is a separate resolution experiment. Interval reuse requires fine movement.
     auto resolution=mode==E::incremental?SharedAir::Resolution::core:SharedAir::Resolution::fine;
-    CombustionAir air(width,height,{{},{double(width),height,double(width)}},resolution,profile,mode,8,regionTiles);
-    for(int i=0;i<count;++i) {
-        double scale=strengths==1?1:.75+.5*(i%strengths)/(strengths-1);
-        air.light(layout.source(i),stock,rate*scale);
-    }
+    CombustionAir air(width,height,{{},{double(width),height,double(width)}},resolution,profile,mode,8,regionTiles,
+                      separable?ThermalFlow::Solver::separable:ThermalFlow::Solver::conjugate);
+    populate(air,layout,strengths);
     Ledger ledger;
     auto phase=[&](const char *label,int steps,bool on) {
         for(int i=0;i<count;++i) air.enable(i,on && !stagger);
@@ -140,7 +201,8 @@ bool trial(Layout layout,E mode,int repeat,bool cool,int burnTicks=400,bool stag
             audit+=ms(start);
             auto &s=last.air;
             if(records.capacity()) records.push_back({s.regions,s.cells,s.operators,s.solves,s.rows,
-                                                       s.deferredTiles,s.settledTiles,s.imbalance});
+                                                       s.deferredTiles,s.settledTiles,s.imbalance,s.iterations,s.directSolves,
+                                                       s.fallbacks,s.maxResidual,s.pressure.prepareUs,s.pressure.solveUs});
             if(compare) pressure.add(s);
             maximum=std::max(maximum,s.cells);
             tiles+=s.cells;
@@ -166,7 +228,10 @@ bool trial(Layout layout,E mode,int repeat,bool cool,int burnTicks=400,bool stag
             auto &r=records[i];
             trace<<name(mode)<<','<<repeat<<','<<count<<','<<layout.spacing<<','<<label<<','<<i+1<<','
                  <<times[i]<<','<<r.regions<<','<<r.tiles<<','<<r.builds<<','<<r.solves<<','<<r.rows
-                 <<','<<r.deferred<<','<<r.settled<<','<<r.imbalance<<'\n';
+                 <<','<<r.deferred<<','<<r.settled<<','<<r.imbalance;
+            if(connected) trace<<','<<r.iterations<<','<<r.direct<<','<<r.fallbacks<<','<<r.residual
+                               <<','<<r.prepare<<','<<r.solve;
+            trace<<'\n';
         }
         std::sort(times.begin(),times.end());
         auto rank=[&](int p){return times[(times.size()*p+99)/100-1];};
@@ -213,8 +278,14 @@ bool trial(Layout layout,E mode,int repeat,bool cool,int burnTicks=400,bool stag
 }
 }
 int main(int argc,char **argv) try {
+    if(argc==2 && std::string_view(argv[1])=="verify") {
+        std::cout<<std::setprecision(15)<<"count,spacing_m,tick,tiles,direct,max_flow_m3s,max_K,max_g_m3,max_O2,cg_imbalance,box_imbalance\n";
+        verify({12,12,6},1);
+        verify({10,10,3},8);
+        return 0;
+    }
     if(argc<4 || argc>6) {
-        std::cerr<<"fire_scale_bench grid|far|spacing|recovery|mature|cycle|largest|ignition|pressure|variety|profile equivalent|predicted|indexed|eager|core stock|expanded [1|2|3 [trace.csv]]\n";
+        std::cerr<<"fire_scale_bench verify\nfire_scale_bench grid|far|spacing|recovery|mature|cycle|largest|ignition|pressure|variety|profile|connected|connected-profile equivalent|separable|predicted|indexed|eager|core stock|expanded [1|2|3 [trace.csv]]\n";
         return 2;
     }
     int repeat=1;
@@ -225,22 +296,33 @@ int main(int argc,char **argv) try {
     if(std::string_view(argv[3])=="expanded") regionTiles=ThermalFlow::maxRegionTiles;
     else if(std::string_view(argv[3])!="stock") return 2;
     std::string_view which=argv[1],method=argv[2];
-    profile=which=="profile";
-    compare=profile || which=="pressure" || which=="variety" || method=="equivalent";
-    E mode=method=="equivalent"?E::equivalent:method=="indexed"?E::indexed:method=="eager"?E::distributedIncremental:
+    connected=which=="connected" || which=="connected-profile";
+    separable=method=="separable";
+    profile=which=="profile" || which=="connected-profile";
+    compare=connected || separable || profile || which=="pressure" || which=="variety" || method=="equivalent";
+    E mode=(separable || method=="equivalent")?E::equivalent:method=="indexed"?E::indexed:method=="eager"?E::distributedIncremental:
            method=="core"?E::incremental:E::predicted;
     if(name(mode)!=method) return 2;
     if(argc==6) {
         trace.exceptions(std::ios::failbit|std::ios::badbit);
         trace.open(argv[5]);
-        trace<<"method,repeat,count,spacing_m,phase,tick,ms,regions,tiles,builds,solves,rows,deferred,settled,imbalance\n";
+        trace<<"method,repeat,count,spacing_m,phase,tick,ms,regions,tiles,builds,solves,rows,deferred,settled,imbalance";
+        if(connected) trace<<",iterations,direct,fallbacks,max_residual,prepare_us,solve_us";
+        trace<<'\n';
     }
     std::cout<<std::setprecision(15)<<header;
     if(compare) std::cout<<",projections,shared,avoided_builds,avoided_solves,avoided_rows,uncached,"
         "projection_us,settle_us,gather_us,lookup_us,prepare_us,fit_us,solve_us,faces_us,plan_us,receiver_us";
+    if(connected) std::cout<<",iterations,cg_rows,direct,fallbacks,max_residual,max_imbalance";
     std::cout<<std::endl;
     trial(layouts[1],mode,0,false);
-    if(which=="pressure") {
+    if(connected) {
+        trial({12,12,6},mode,repeat,false);
+        trial({10,10,5},mode,repeat,false);
+        trial({10,10,3},mode,repeat,false,400,false,8);
+        trial({12,12,1},mode,repeat,false);
+        trial({5,4,32},mode,repeat,false);
+    } else if(which=="pressure") {
         for(auto layout:{Layout{1,1,0},Layout{2,1,384},Layout{3,1,384},Layout{5,2,32},Layout{5,4,32},
                          Layout{10,5,32},Layout{10,10,32},Layout{12,12,32},Layout{12,12,6},Layout{12,12,1}})
             trial(layout,mode,repeat,false);

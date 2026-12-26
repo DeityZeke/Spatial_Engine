@@ -1,4 +1,5 @@
 #include "thermal_flow.hpp"
+#include "box_projection.hpp"
 #include "condensed_air.hpp"
 #include <iostream>
 #include <source_location>
@@ -120,6 +121,93 @@ void patterns() {
         check(std::abs(f.flux({8.25,1,8.25},1)-checkFlow.flux({8.25,1,8.25},1))<1e-10);
     }
 }
+// Manufacture a known discrete solution independently of the thermal
+// driver. The all-closed case determines differences up to one constant.
+void boxCorrection() {
+    for(auto dims:{std::array{1,1,1},std::array{5,3,19},std::array{4,21,7},std::array{32,4,1}}) {
+        int n=dims[0]*dims[1]*dims[2];
+        for(unsigned mask=0;mask<64;++mask) {
+            std::array<bool,3> lo{},hi{};
+            std::vector<projection::Edge> edges;
+            int step=1;
+            for(int d=0;d<3;++d) {
+                lo[d]=mask&(1u<<d);
+                hi[d]=mask&(8u<<d);
+                for(int i=0;i<n;++i) {
+                    int x=i/step%dims[d];
+                    if(!x && lo[d]) edges.push_back({n,i,d,.25});
+                    if(x+1<dims[d]) edges.push_back({i,i+step,d,.25});
+                    else if(hi[d]) edges.push_back({i,n,d,.25});
+                }
+                step*=dims[d];
+            }
+            std::vector<double> exact(n+1),rhs(n+1),solution(n+1);
+            for(int i=0;i<n;++i) exact[i]=((i*117+33)%127-63)/256.;
+            for(auto e:edges) {
+                double flow=(exact[e.a]-exact[e.b])*.25;
+                rhs[e.a]+=flow;
+                rhs[e.b]-=flow;
+            }
+            projection::BoxProjection plan(dims,lo,hi);
+            double norm=0;
+            check(plan.correct(edges,rhs,solution,norm) && norm<1e-12);
+            for(auto e:edges)
+                check(std::abs((solution[e.a]-solution[e.b])-(exact[e.a]-exact[e.b]))<1e-12);
+            if(!edges.empty()) {
+                // Stale coefficients must not modify the supplied potential.
+                auto saved=solution;
+                edges.front().area=0;
+                check(!plan.correct(edges,rhs,solution,norm) && solution==saved);
+            }
+        }
+    }
+}
+
+void connectedPressure() {
+    using Solver=ThermalFlow::Solver;
+    constexpr Box support{{0,0,0},{16,6,16}};
+    ThermalFlow a(16,6,support,Mode::basis,Boundary::open,0,12288,Solver::separable);
+    ThermalFlow b(16,6,support,Mode::basis,Boundary::open,0,12288);
+    Grid x(support,.5);
+    x.set({2.25,.25,3.25},{.1,9200});
+    x.set({12.25,2.25,11.25},{.2,4300});
+    auto y=x;
+    auto slab=wall();
+    auto held=a;
+    double prior=0;
+    for(int i=0;i<7;++i) {
+        auto panels=i==3 || i==4?slab:nullptr;
+        double wind=i<2?0:i<4?.25:-.25;
+        auto u=a.advance(x,dt,wind,panels),v=b.advance(y,dt,wind,panels);
+        check(!u.fallbacks && u.solves && u.maxImbalance<1e-9 && v.maxImbalance<1e-9);
+        check(panels?u.direct==0:u.direct==u.solves);
+        check(u.builds==size_t(i==0 || i==3 || i==5));
+        if(i==0) {
+            held=a;
+            prior=a.flux({8,.25,8.25},0);
+            check(std::abs(prior)>1e-10);
+        }
+        if(panels) check(a.flux({8,.25,8.25},0)==0);
+        for(int k=0;k<32;++k) for(int j=0;j<12;++j) for(int h=0;h<32;++h) {
+            Vec p{.25+h*.5,.25+j*.5,.25+k*.5};
+            check(std::abs(x.at(p).joules-y.at(p).joules)<1e-7);
+            check(std::abs(x.at(p).smoke-y.at(p).smoke)<1e-11);
+            for(Vec delta:{Vec{.25,0,0},Vec{0,.25,0},Vec{0,0,.25}}) {
+                int d=delta.x?0:delta.y?1:2;
+                for(auto q:{p+delta,p-delta})
+                    check(std::abs(a.flux(q,d)-b.flux(q,d))<1e-10);
+            }
+        }
+        check(held.flux({8,.25,8.25},0)==prior);
+    }
+    auto snapshot=a;
+    auto inventory=x.inventory();
+    Grid::Deposit bad[]={{source,{1,400000}}};
+    rejects([&]{a.advance(x,dt,0,nullptr,bad);});
+    check(a.operatorId()==snapshot.operatorId() && x.inventory()==inventory);
+    check(a.flux(source-Vec{.25,0,0},0)==snapshot.flux(source-Vec{.25,0,0},0));
+}
+
 void rollback() {
     Grid g(box,.25);
     ThermalFlow f(16,6,box,Mode::basis,Boundary::open);
@@ -142,6 +230,7 @@ void rollback() {
 }
 int main() try {
     singleCell();fixedControl();patterns();rollback();
+    boxCorrection();connectedPressure();
     for(auto m:{Mode::retained,Mode::warm,Mode::split,Mode::basis}) compare(m,0);
     compare(Mode::basis,.02);
 } catch(const std::exception &e) {std::cerr<<e.what()<<'\n';return 1;}
