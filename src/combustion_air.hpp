@@ -8,6 +8,7 @@ namespace spatial {
 // oxygen equivalent travels with the independently projected movement.
 class CombustionAir {
   public:
+    enum class Execution { scan, local };
     struct Fire {
         FuelCharge charge;
         Burner burner;
@@ -19,11 +20,13 @@ class CombustionAir {
         FuelUse used{};
         double exportedDeficit{}; // equivalent m³
         size_t sharedLimits{};
+        size_t oxygenBindings{},oxygenDonors{},oxygenLayouts{};
+        bool idle{};
         double oxygenUs{};
         AirMaterials::FilmWork films{};
     };
     CombustionAir(int width,int height,Box world,SharedAir::Resolution=SharedAir::Resolution::fine,
-                  bool timings=false);
+                  bool timings=false,Execution=Execution::local);
     size_t light(Vec position,double fuelKg,double kgPerSecond,FuelCharge charge=FuelCharge{});
     // Place the existing burner between ticks. The last receipt still
     // describes its previous burn. Gas histories stay in world coordinates.
@@ -54,7 +57,18 @@ class CombustionAir {
     };
     struct Step;
     SharedAir field;
+    Execution execution;
+    bool quiet{};
     Deficits current,next;
+    // Stable deficit slots and the order in which receivers first got
+    // a contribution are independent. Empty order means insertion order.
+    std::vector<unsigned> order;
+    struct Routes {
+        SharedAir::Routing movement;
+        std::vector<std::array<int,6>> adjacent;
+        std::vector<double> amounts;
+        std::vector<unsigned> arrivals;
+    } routes;
     std::vector<Fire> fires,pending;
     std::vector<SharedAir::Deposit> deposits;
     struct Request {Burn burn;unsigned group;};

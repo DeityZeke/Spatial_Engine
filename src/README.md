@@ -48,6 +48,22 @@ The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies f
 - Keep the regular pressure guard around coarse disturbances. Never merge a fresh ring of otherwise absent air. With 2 m cells present, advance every resident leaf. The one-metre sleeping distance no longer bounds physical reach. Heat, density and oxygen still advance together every 50 ms. Republish thermal pages only on a change to heat, its weight or representation. The solver still inspects resident state.
 - For a fully awake multiscale solve, cache ordered per-cell pressure contributions. Six equal coefficients use a fixed row. Other rows use an extra list. A panel edit invalidates the cache. Regridding may retain unaffected rows. Eight Jacobi sweeps alternate density buffers. `step(true)` retains the face loop as a control on the same discretization. The [measurements](../benchmarks/results/README.md#multiscale-air) include retained cache capacity. Peak scratch counts principal solve vectors, excluding temporary cache construction, topology staging and allocator overhead.
 
+### Localized atmospheric execution
+
+[CombustionAir](combustion_air.hpp) defaults to `Execution::local`. For the R10m control pass `Execution::scan` after the timing flag. The fixed half-metre solver has three kinds of information.
+
+| Owner | Contents | Lifetime |
+| --- | --- | --- |
+| Physical inventories | Packed keys with heat and soot together, independent keys with oxygen deficit, remaining stock and optional external thermal owners | Committed state |
+| Addressing | Gas parent directory with child offsets and neighbour links, oxygen index with six destination slots per donor | Valid for the corresponding key layout |
+| Work lists | Per-region pairs of gas slot and movement tile for temperature gathering, per-channel donor coordinates in the staged movement | Valid for the ordered support boxes and that channel's slot assignment |
+
+These lists hold integer indices. A region reads current joules by slot, converts to degrees and writes its workspace directly. New face velocities use the current pressure result even if the addresses did not change. Rebuild on new supports or a channel rebind by walking only the covered tiles. Gas bindings belong to the existing single-writer maintenance cache. Oxygen bindings travel with a copied solver by value. Panel replacement still invalidates the affected pressure solution. This does not require an ECS or changing the physical arrays to structure-of-arrays layout.
+
+For deficit transport, existing recipients accumulate into unpublished amounts by slot. First positive arrival sets the next donor order so floating-point sums retain the scan order. On a new address or exact retirement, rebuild the candidate dictionary in arrival order. A failed step leaves the old quantities and donor order available. No velocities or previous transfer amounts are cached as a substitute for current flow.
+
+In still air, donors outside pressure boxes retain their contents without face transport. They still participate in packed staging during a partially active step. A completed step with no regions, wind, panels, materials or enabled fuel establishes whole-field inactivity. Subsequent eligible calls check the inputs and burner flags and return zero work without republishing. A newly enabled charge, wind, panels or contact forces a full step. This rule relies on the absence of background mixing. A future time-dependent process must participate in wake decisions. [Tests](../tests/README.md#localized-atmospheric-execution) · [Measurements](../benchmarks/results/README.md#localized-atmospheric-execution).
+
 ### Coupled atmospheric histories
 
 [CombustionAir](combustion_air.hpp) supports `relocate(index, position)` between steps. An index identifies an existing burner through placement and enable changes. Relocation changes its position alone. The last receipt belongs to the preceding step. The caller places solids and rebinds contacts separately. This experiment models instantaneous placement without swept displacement.

@@ -1,5 +1,13 @@
 # Acceptance tests
 
+## Localized atmospheric execution
+
+Run CTest `combustion_air` and `lining`. [Source routing](combustion_air.cpp) · [Material wake](lining.cpp) · [Protocol](../benchmarks/README.md#localized-atmospheric-execution).
+
+- Compare the local path with the original scan in fine and mixed modes. Include separated fires, a weak deposit outside movement support, relocation, joining supports, wind and reversal. Require identical totals, exports, source use and oxygen deficit each tick. Periodically compare every half-metre address exactly. Check that repeated bindings are reused and gathering visits at most the represented population.
+- After a weak pulse, require one ordinary quiet tick and 1,199 idle returns. Wake with wind, ignition, geometry and a hot contact. Force invalid wind and mismatched material geometry while idle. Preserve held branches. Check newly occupied heat-only addresses before transport can carry oxygen into them.
+- Keep the previous post-staging failure and retry checks. Run the long benchmark separately to test exact minute observations and pressure decisions over historical workloads.
+
 ## Coupled atmospheric histories
 
 Run CTest `combustion_air` and `lining`. [Burners](combustion_air.cpp) · [Observation](lining.cpp) · [Long runs](../benchmarks/README.md#coupled-atmospheric-histories).

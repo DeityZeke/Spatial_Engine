@@ -1,5 +1,43 @@
 # Experimental results
 
+## Localized atmospheric execution
+
+2026-12-25 · R10n following b223720. [Interactive comparison](2026-12-25-r10n-history.html) · [Minute records](2026-12-25-r10n-history.csv) · [Quiet population sweep](2026-12-25-r10n-quiet.csv) · [Protocol](../README.md#localized-atmospheric-execution) · [Implementation](../../src/README.md#localized-atmospheric-execution) · [Tests](../../tests/README.md#localized-atmospheric-execution).
+
+**Caching addresses removed most of the repeated searches.** At minute 60 of the fine twenty-stop open run, 38 regions and 50,880 gas entries implied 1,933,440 inspections per step in the old gather. The new lists averaged 26,170 direct temperature reads. Both gas and oxygen rebound four times in 1,200 ticks. The oxygen recipient dictionary needed zero rebuilds. Projection including gathering went from 4.41 to 0.84 ms and oxygen transport from 4.47 to 0.81 ms. The same 45,562 response hits and 38 solves occurred. The complete step averaged 3.46 ms, still 17 times the 0.2 ms goal.
+
+**At minute 60.** Old means and live memory come from the [R10m archive](#coupled-atmospheric-histories). New times include route preparation, transport, combustion, optional wall exchange and publication. Lower times come with extra index and staging memory. Live and peak are ordinary allocation requests in decimal MB.
+
+| Route | Pressure | Old mean ms | New mean ms | New p99 ms | Old / new live MB | New peak MB |
+| --- | --- | ---: | ---: | ---: | --- | ---: |
+| Stationary open | fine | 0.270 | 0.185 | 1.270 | 1.38 / 1.59 | 1.92 |
+| Stationary timber | fine | 0.431 | 0.346 | 0.530 | 1.80 / 2.01 | 2.57 |
+| Two stops open | fine | 0.911 | 0.515 | 1.647 | 2.65 / 3.11 | 3.72 |
+| Twenty stops open | fine | 12.626 | 3.461 | 5.246 | 18.35 / 22.05 | 24.08 |
+| Twenty stops timber | fine | 15.184 | 4.907 | 7.454 | 22.25 / 27.15 | 29.76 |
+| Stationary open | mixed | 0.360 | 0.208 | 0.861 | 1.47 / 1.68 | 1.93 |
+| Stationary timber | mixed | 0.633 | 0.376 | 0.570 | 1.95 / 2.15 | 2.58 |
+| Twenty stops open | mixed | 15.582 | 4.659 | 7.127 | 18.78 / 22.53 | 25.10 |
+| Twenty stops timber | mixed | 19.689 | 5.307 | 14.758 | 31.85 / 37.56 | 41.56 |
+
+**Exact inactivity.** In the three-minute burn with an hour of cooldown, the last pressure regions retired during minute 59. At minute 63 all 1,200 local ticks bypassed advancement with zero ordinary allocations. Mean time was 0.031 µs versus 81.55 µs for the live scan control. Both retained 851.59 J, 2,544 gas entries and 2,544 deficit entries. At this duration the timer itself is significant. The stronger evidence is the lack of inventory visits, allocation and publication.
+
+**How much does a quiet history cost beside a live fire?** Median of three serial run means, µs per tick. Each remote address carries both gas and oxygen. The pilot is off throughout measurement. For the active phase the separate fire has already burned one minute. All final inventory readings repeated between methods and across runs at CSV precision.
+
+| Remote addresses | Idle scan | Idle local | Active scan | Active local |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 0.294 | 0.028 | 117.6 | 83.5 |
+| 64 | 1.902 | 0.027 | 115.8 | 84.8 |
+| 512 | 13.643 | 0.027 | 131.0 | 93.3 |
+| 2,048 | 56.506 | 0.027 | 183.4 | 127.6 |
+| 4,096 | 129.910 | 0.028 | 259.3 | 181.9 |
+
+The local active phase processed 1,200 movement donors per channel at every population. Yet the 4,096 remote entries added about 98 µs. When any region is active the implementation still walks packed arrays, forwards quiet contents, maintains arrival order and republishes them. On an address change it may also rebuild an entire channel's bindings. This limits scaling even with a fixed active population. The whole-field bypass checks burner flags and remains restricted to windless, panel-free, contact-free inactivity.
+
+**Evidence and limits.** Windows Release, LLVM MinGW, Ryzen 7 7800X3D. All 54 original columns outside clocks, deadline misses and allocations matched the archive exactly as printed for all 804 local minute samples. The final 63 rows repeat the cooldown with scan. Regression tests additionally check full-grid readings in smaller worlds. None of the 964,800 local history advances exceeded 50 ms. Worst was 43.841 ms. Long runs overlapped other benchmarks, builds, tests and client checks. Timings describe these campaigns, with no guarantee of isolated speedups. The quiet sweep ran separately. This change leaves the [cooling discrepancy](#coupled-atmospheric-histories) intact.
+
+**Decision.** Keep local execution with fine movement as the headless default and scan as the comparison. Next test [selective publication](../../docs/research/README.md#selective-atmospheric-publication) while keeping the same equations and donor order. Changing the physical layout to separate arrays remains an independent experiment.
+
 ## Coupled atmospheric histories
 
 2026-12-25 · R10m following dba30ee. [Interactive minute plots](2026-12-25-r10m-history.html) · [All samples](2026-12-25-r10m-history.csv) · [Protocol and columns](../README.md#coupled-atmospheric-histories) · [Tests](../../tests/README.md#coupled-atmospheric-histories) · [Source](../coupled_history.cpp).

@@ -237,6 +237,36 @@ void SharedAir::remap(std::vector<Entry> &out,Key k,Contents total,bool fine,Wor
     if(out.size()>budget) throw std::length_error("Shared air refinement budget");
 }
 
+bool SharedAir::Routing::bind(std::span<const Box> boxes,size_t count,bool gather,
+                              const std::function<int(Key)> &find) {
+    if(valid && donors.size()==count && std::equal(boxes.begin(),boxes.end(),supports.begin(),supports.end()))
+        return false;
+    valid=false;
+    supports.assign(boxes.begin(),boxes.end());
+    donors.assign(count,Location{});
+    if(gather) inputs.resize(boxes.size());
+    // Walk only covered tiles, in the movement operator's X-fast order.
+    // The supports are disjoint. Absent cells get no binding.
+    size_t tiles=0;
+    for(size_t i=0;i<boxes.size();++i) {
+        if(gather) inputs[i].clear();
+        Vec lo=boxes[i].lo*2,hi=boxes[i].hi*2;
+        int tile=0;
+        if(!count) continue;
+        for(int z=int(lo.z);z<int(hi.z);++z)
+            for(int y=int(lo.y);y<int(hi.y);++y)
+                for(int x=int(lo.x);x<int(hi.x);++x,++tile) {
+                    if(++tiles>budget) throw std::length_error("Shared air movement budget");
+                    int slot=find({x,y,z});
+                    if(slot<0) continue;
+                    donors[slot]={int(i),tile};
+                    if(gather) inputs[i].push_back({unsigned(slot),tile});
+                }
+    }
+    valid=true;
+    return true;
+}
+
 // Derived data for one writer. Metre keys and neighbour links survive packed
 // offset changes. Discard on failure or when advancing a shared snapshot.
 struct SharedAir::Maintenance {
@@ -258,6 +288,7 @@ struct SharedAir::Maintenance {
     struct Owner {Group *group;unsigned child;};
     std::unordered_map<unsigned,Group> parents;
     std::vector<Owner> owners;
+    Routing routes;
     std::vector<Contents> output;
     std::vector<Vec> hot; // first pressure trigger per occupied parent in XYZ order
     std::vector<Entry> replacement;
@@ -274,6 +305,7 @@ struct SharedAir::Maintenance {
     // directory preserves node addresses. Unlink retiring nodes both ways.
     void bind(const SharedAir &air,Work &w) {
         ++w.rebinds;
+        routes.valid=false;
         owners.clear();
         for(auto &[id,g]:parents) {g.previous=g.mask;g.mask=0;}
         for(auto &[k,v]:air.values) {
@@ -794,7 +826,10 @@ SharedAir::Work SharedAir::advanceWith(double seconds,double speed,std::shared_p
         try {
             c.summarize(*this,work);
             timer.mark(work,Work::summary);
-            layout=decide(c,speed,panels.get(),deposits,boxes,work);
+            if(exchange && exchange->localized) {
+                // Fixed, unlimited transport needs no adaptive neighbour votes.
+                c.each([](unsigned,auto &g){g.hot=false;});
+            } else layout=decide(c,speed,panels.get(),deposits,boxes,work);
             timer.mark(work,Work::decision);
             if(layout) {
                 std::swap(refined,c.next);
@@ -839,6 +874,13 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
                                     std::span<const unsigned> ages,Work work,Directory *directory,Exchange *exchange) {
     Timer timer(policy.timings);
     auto *c=persistent?directory:nullptr;
+    Routing *routes=nullptr;
+    if constexpr(persistent && std::is_same_v<Directory,Maintenance>) {
+        if(exchange && exchange->localized) {
+            routes=&c->routes;
+            work.routeBuilds=routes->bind(boxes,values.size(),true,[&](Key k){return c->find(k);});
+        }
+    }
     std::vector<Region> staged;
     staged.reserve(boxes.size());
     for(auto b:boxes) {
@@ -855,7 +897,16 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         if(work.cells>budget) throw std::length_error("Shared air movement budget");
         bool thermal=false;
         std::vector<double> degrees(n+1);
-        for(size_t i=0;i<values.size();++i) {
+        if(routes) {
+            auto &inputs=routes->inputs[staged.size()];
+            work.gathered+=inputs.size();
+            for(auto [slot,tile]:inputs) {
+                double joules=values[slot].second.joules;
+                thermal|=joules!=0;
+                degrees[tile]=joules/(AirField::capacity*.125);
+            }
+        } else for(size_t i=0;i<values.size();++i) {
+            ++work.gathered;
             auto &[key,v]=values[i];
             Vec lo=low(key);
             if(!v.joules || !b.contains(lo)) continue;
@@ -923,7 +974,16 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             if(receiver>h) add(work.toCoarse,moved);
             put(address(dest),moved);
         };
-        auto active=std::find_if(staged.begin(),staged.end(),[&](auto &r){return r.box.contains(lo);});
+        auto active=staged.end();
+        if(routes) {
+            int region=routes->donors[index].region;
+            if(region>=0) active=staged.begin()+region;
+            else if(!speed) {
+                direct(owner.slot,v);
+                continue;
+            }
+        } else active=std::find_if(staged.begin(),staged.end(),[&](auto &r){return r.box.contains(lo);});
+        ++work.gasDonors;
         if(active==staged.end()) {
             // Analytical X wind through the whole face. Only split a
             // coarse donor when its downstream neighbour is detailed.
@@ -979,7 +1039,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             int first=int(pos.x)+stride[1]*int(pos.y)+stride[2]*int(pos.z);
             auto faces=active->flow.movement();
             if(c && n==1) {
-                auto &tile=faces[first];
+                auto &tile=faces[routes?routes->donors[index].tile:first];
                 for(int f=0;f<6;++f) {
                     int d=f/2;
                     double rate=f%2?tile.high[d]:-tile.low[d];
@@ -1022,7 +1082,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
     if(exchange) {
         // Old addresses have direct slots. New arrivals are still staged
         // in scratch. A missing tile is ambient and stays unallocated.
-        deposits=exchange->stage(staged,[this,c](Vec p) {
+        deposits=exchange->stage(staged,boxes,[this,c](Vec p) {
             auto k=address(p);
             int slot=c->find(k);
             if(slot>=0) return c->destination(slot).joules;

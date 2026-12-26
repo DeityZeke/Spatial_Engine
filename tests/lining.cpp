@@ -184,6 +184,37 @@ void observation() {
     }
     check(copies>0);
 }
+void wake() {
+    auto p=geometry(panel);
+    auto hot=std::make_shared<MaterialAssembly>(SolidGeometry::boxes,1,Rigid{},
+        std::vector<ThermalMaterial>{{panel,600,1600,.15,72}},12);
+    AirMaterials contact(p,{{hot,true}}),reference=contact;
+    CombustionAir local(6,4,world),scan(6,4,world,R::fine,false,CombustionAir::Execution::scan);
+    Vec pos{1.25,.25,2.25};
+    for(auto *a:{&local,&scan}) {
+        a->light(pos,1e-7,rate);
+        for(int i=0;i<3;++i) a->advance(0);
+    }
+    check(local.advance(0).idle);
+    scan.advance(0);
+    auto held=local;
+    reject([&]{local.advance(0,{},&contact);});
+    check(local.advance(0).idle && contact.slots()[0].owner==hot);
+    for(int i=0;i<60;++i) {
+        auto w=local.advance(0,p,&contact);
+        scan.advance(0,p,&reference);
+        check(!w.idle && w.air.regions==1);
+        // The wall immediately adds heat-only addresses. Later flow may
+        // carry oxygen deficits into all of those same cells.
+        if(!i) check(local.air().records()>local.oxygenRecords());
+        check(local.air().inventory()==scan.air().inventory() && local.deficit()==scan.deficit());
+        check(local.air().at(pos)==scan.air().at(pos) && local.oxygen(pos)==scan.oxygen(pos));
+        check(contact.stored()==reference.stored() && contact.last().net()==reference.last().net());
+    }
+    check(local.oxygenRecords()>1);
+    check(held.advance(0).idle && held.air().at(pos).joules<local.air().at(pos).joules);
+    check(!held.advance(0,p).idle && held.air().operatorAt(pos));
+}
 void residual(R mode) {
     Chamber box(timber);
     CombustionAir air(6,4,world,mode);
@@ -221,5 +252,6 @@ int main() {
     relocation();
     rollback();
     observation();
+    wake();
     for(auto r:{R::fine,R::mixed}) residual(r);
 }

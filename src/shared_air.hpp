@@ -32,6 +32,7 @@ class SharedAir {
         size_t summaries{},decisions{},reused{},direct{},ordered{},created{},retired{},rebinds{},layouts{};
         size_t localChanges{},single{},partial{},dense{},slotCapacity{};
         size_t regions{},cells{},unknowns{},operators{},solves{},hits{},rows{},transfers{};
+        size_t gathered{},routeBuilds{},gasDonors{};
         size_t splits{},merges{},held{};
         double imbalance{};
         Contents exported{},toFine{},toCoarse{};
@@ -64,12 +65,27 @@ class SharedAir {
         unsigned owner{};
         Key(int x=0,int y=0,int z=0):array{x,y,z} {}
     };
-    struct Region {Box box;ThermalFlow flow;bool thermal;unsigned age;};
+    struct Region {
+        Box box;ThermalFlow flow;bool thermal;unsigned age;
+        auto faces() const {return flow.movement();}
+    };
+    // Fixed half-metre channels bind independently. Only ordinals survive
+    // between steps. Face values always come from the staged projection.
+    struct Routing {
+        struct Location {int region=-1,tile{};};
+        struct Input {unsigned slot;int tile;};
+        std::vector<Box> supports;
+        std::vector<Location> donors;
+        std::vector<std::vector<Input>> inputs;
+        bool valid{};
+        bool bind(std::span<const Box>,size_t,bool gather,const std::function<int(Key)> &find);
+    };
     // Internal fixed-pitch sources may read this step's unpublished
     // movement and stage deposits. Publication remains with the owner.
     struct Exchange {
+        bool localized{};
         // All readers share the same post-advection, pre-source inventory.
-        virtual std::span<const Deposit> stage(std::span<const Region>,
+        virtual std::span<const Deposit> stage(std::span<const Region>,std::span<const Box>,
                                                const std::function<double(Vec)> &readJ)=0;
     };
     static const FlowParcelGrid::Faces &tile(const Region &,Vec);

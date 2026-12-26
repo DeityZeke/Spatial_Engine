@@ -2,6 +2,14 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Selective atmospheric publication
+
+The owner's ECS analogy suggested maintaining packed references to relevant physical records. [R10n](../../benchmarks/results/README.md#localized-atmospheric-execution) uses integer slot pairs for temperature gathering and stable receiver slots for oxygen. When one fire remains active the same 1,200 moving donors still cost more alongside thousands of quiet addresses. Compare small lists of changed slots, contiguous runs and unchanged regional pages. Measure the cost of maintaining those lists, reader retention and rollback alongside the gains in staging and publication. The [SpatialLab comparison guide](SpatialLab.md) points to Spatial.Activity and the distinction between stored and active information.
+
+- Compare indexed iteration over current key/value records with a structure of arrays for a single operation such as temperature gathering. Measure transfer and publication as well. Keep independent membership for channels that differ in support. Shared face references are candidates only where supports coincide.
+- Avoid stale offsets after replacement, retirement or address reuse. Require wind, incoming flux, local contact, geometry and source wake tests, including equal-size address changes and held snapshots. Preserve first-arrival reduction order and test failed publication.
+- Keep scan, the R10n quiet sweep and the twenty-stop route as controls. Characterize still-active remote disturbances separately. Slower updates and coarser residual transport would change the numerical contract. Continue to track boundary sensitivity and the missing mixing process.
+
 ## Cost of atmospheric history
 
 [R10m](../../benchmarks/results/README.md#coupled-atmospheric-histories) exposed two separate costs. The two-stop control revisits records. Fresh stops keep creating regions with small buoyant departures. After the final projection expires in the long cooldown, oxygen transport and gas publication continue in still air. Inspect the scans of all records per pressure region, region searches per donor and deficit index rebuilds in [SharedAir](../../src/shared_air.cpp) and [CombustionAir](../../src/combustion_air.cpp).

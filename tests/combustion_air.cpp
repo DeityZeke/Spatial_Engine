@@ -111,18 +111,71 @@ void quietHistory() {
     for(int i=0;i<1200;++i) {
         auto w=a.advance(0);
         check(!w.air.regions && !w.used.fuelKg && a.deficit()==deficit && a.air().at(source)==gas);
+        check(w.idle==(i>0));
+        check(!a.sources()[0].last.fuelKg && !a.sources()[0].intensity);
+        if(i) check(!w.air.direct && !w.air.gathered && !w.air.ordered && !w.oxygenBindings);
     }
     auto c=a.census(world);
     check(c.unprojectedOxygen==1 && c.unprojectedGas==1 && c.unprojectedJ==gas.joules);
     auto held=a;
+    reject([&]{a.advance(2);});
+    check(a.advance(0).idle);
     auto w=a.advance(1);
-    check(!w.air.regions);
+    check(!w.idle && !w.air.regions && w.air.gasDonors==1 && w.oxygenDonors==1);
     Vec east=source+Vec{.5,0,0};
     near(a.air().at(east).joules,.1*gas.joules);
     near(a.air().at(east).smoke,.1*gas.smoke);
     near(a.oxygen(east),.209-.1*deficit/.125);
     check(held.air().at(source)==gas && held.air().at(east)==SharedAir::Contents{});
     near(held.oxygen(east),.209);
+    auto fresh=held;
+    auto id=fresh.light(east,.1,rate);
+    fresh.enable(id,false);
+    check(fresh.advance(0).idle);
+    fresh.enable(id,true);
+    check(fresh.advance(0).used.airJ>0);
+    check(fresh.advance(0).air.regions==1);
+    check(held.advance(0).idle);
+}
+
+// Use the original scan as an exact differential oracle, including the
+// order of floating point additions when multiple donors share a target.
+void routes(R mode) {
+    using E=CombustionAir::Execution;
+    Box extent{{},{16,4,8}};
+    CombustionAir local(16,4,extent,mode),scan(16,4,extent,mode,false,E::scan);
+    Vec far{12.25,.25,3.25};
+    for(auto *a:{&local,&scan}) {
+        a->light(source,1,rate);
+        a->light(far,1,rate);
+        a->light({8.25,.25,3.25},1e-7,rate);
+    }
+    bool reused=false,joined=false,reduced=false,background=false;
+    for(int t=0;t<260;++t) {
+        if(t==115) for(auto *a:{&local,&scan}) a->relocate(1,{6.25,.25,3.25});
+        if(t==175) for(auto *a:{&local,&scan}) a->relocate(0,far);
+        double wind=t<90?0:t<155?.5:-.75;
+        auto before=local.air().records();
+        auto x=local.advance(wind),y=scan.advance(wind);
+        check(x.air.gathered<=before && y.air.gathered==before*y.air.regions);
+        check(x.air.regions==y.air.regions && x.air.exported==y.air.exported);
+        check(x.used.fuelKg==y.used.fuelKg && x.exportedDeficit==y.exportedDeficit);
+        check(local.air().inventory()==scan.air().inventory() && local.deficit()==scan.deficit());
+        check(local.oxygenRecords()==scan.oxygenRecords() && local.air().records()==scan.air().records());
+        reused|=t>1 && !x.air.routeBuilds && !x.oxygenBindings && !x.oxygenLayouts;
+        reduced|=x.air.regions>=2 && x.air.gathered<y.air.gathered;
+        joined|=t>115 && x.air.regions==1;
+        background|=!wind && x.air.gasDonors<before && x.oxygenDonors<before;
+        if(t%31==0 || t==259) {
+            for(double u=.25;u<16;u+=.5) for(double v=.25;v<4;v+=.5) for(double z=.25;z<8;z+=.5) {
+                Vec p{u,v,z};
+                check(local.air().at(p)==scan.air().at(p) && local.oxygen(p)==scan.oxygen(p));
+            }
+        }
+    }
+    check(reused);
+    check(reduced && background);
+    check(joined);
 }
 void competition() {
     for(bool reverse:{false,true}) {
@@ -219,6 +272,8 @@ int main() {
     independent();
     relocation();
     quietHistory();
+    routes(R::fine);
+    routes(R::mixed);
     competition();
     rollback();
     for(auto r:{R::fine,R::mixed,R::core}) feedback(r);

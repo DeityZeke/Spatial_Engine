@@ -2,6 +2,14 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Localized atmospheric execution
+
+Build `coupled_history_bench` and repeat all 13 [R10m commands](#coupled-atmospheric-histories). Append `scan` to any history command to select the original global loops. In particular run `coupled_history_bench fade open fine 6 scan` for a live cooldown control. Compare all earlier CSV columns except clocks, deadline misses and allocations against the [archived minutes](results/2026-12-25-r10m-history.csv). Keep the 512 m square, the exact source schedule, full ledger audits, both pressure modes and all boundary conditions.
+
+- `idle_ticks` counts whole-field bypasses. `gas_bindings` and `oxygen_bindings` count movement-address rebuilds. `oxygen_layouts` counts local fallbacks to building a changed recipient dictionary. Counts are per minute.
+- `gathered` is the mean number of gas records examined to populate projected temperatures per tick. `gas_donors` and `oxygen_donors` are mean records entering the movement path. A still, uncovered record skips that path but can still incur staging and publication. Rebinding and validation contribute to the timings.
+- Run `coupled_history_bench quiet` three times serially. Seed 0, 64, 512, 2,048 and 4,096 remote addresses in a 128 × 6 × 128 m world using consecutive one-tick burns on a 1 m grid. A deliberately high radiant share leaves each deposit below the movement threshold. Disable the pilot and take one ordinary step. Time 1,200 ticks disabled, then enable a separate fire at (8.25, 0.25, 8.25) m for 1,200 warm-up and 1,200 measured ticks. Both slots exist throughout. Check unchanged remote heat and soot, zero local idle allocations, and matching final inventories against scan. Clocks within the solver are off here. [Recorded results](results/README.md#localized-atmospheric-execution).
+
 ## Coupled atmospheric histories
 
 Build `coupled_history_bench` in Release. [Source](coupled_history.cpp) · [Checks](../tests/README.md#coupled-atmospheric-histories) · [Results](results/README.md#coupled-atmospheric-histories). Each command writes one CSV with its own header. Use a fresh process for each run.
