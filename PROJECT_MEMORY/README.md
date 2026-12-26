@@ -2,6 +2,15 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-26 · R11f sparse atmospheric transport
+
+- Following a47953c. [Evidence](../benchmarks/results/README.md#sparse-atmospheric-transport) · [Run protocol](../benchmarks/README.md#sparse-atmospheric-transport) · [Interfaces](../src/README.md#sparse-atmospheric-transport) · [Sibling comparison](../docs/research/SpatialLab.md#stable-links-for-r11f).
+- Mixing remains opt-in. Persistent fixed half-metre gas reuses existing neighbour slots and counts first writes. Set `AirMixing::indexed=false` for the R11e reference. Quiet stationary fields can skip identical advances. Mixed steps still settle deferred history. No gameplay or save changes.
+- All 92 paired chamber samples matched at CSV precision. Combined mixing in the 12 m burn went from 3.33 to 1.63 ms per late tick and peak temporary mixing buffers from 1,028,096 to 344,064 bytes. The gas and deficit inventories still fill all 13,824 addresses. Advection first wrote 12,082 of these gas keys. Soot alone spread much further than heat.
+- On a weak pulse, ordinary adaptive storage moved the smoke centre by 0.128 m in calm air. Optional six-face refinement corrected this case. It retained 4,566 versus 11,015 fixed records after wind and reheating but cost more per late tick. Keep it experimental.
+- Release CTest passed 37 Vulkan, 37 CPU and 29 engine-only. Opened and inspected both 1920×1080 Vulkan Air Labs using isolated saves, Experimental, preset 8, 0.125 m² low gap, accelerated burn, save/load, high gap. Flow indicators moved with the opening. These exercise the existing playable defaults.
+- Suggested [R11g](../docs/research/README.md#independent-oxygen-storage-after-r11f) compares live independent oxygen-deficit storage with fixed transport. At 200 s, a read-only conservative reconstruction within 1 ppm suggested 9,548 fewer scalar values. No exact savings there. Recheck cumulative errors, relight and complete costs before adopting.
+
 ## 2026-12-26 · R11e local atmospheric mixing
 
 - Following 88bbc21. [Measurements and CSVs](../benchmarks/results/README.md#local-atmospheric-mixing) · [Run protocol](../benchmarks/README.md#local-atmospheric-mixing) · [Interfaces](../src/README.md#local-atmospheric-mixing) · [Tests](../tests/README.md#local-atmospheric-mixing) · [Sibling reference](../docs/research/SpatialLab.md#mixing-controls-for-r11e).

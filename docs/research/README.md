@@ -2,6 +2,12 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Independent oxygen storage after R11f
+
+The [R11f survey](../../benchmarks/results/README.md#sparse-atmospheric-transport) suggests more opportunity in near-ambient oxygen deficits than in heat. For R11g, test independent conservative deficit storage against the fixed coupled path. Start with one-metre groups, account for implicit ambient children and include the cost of indices, refinement and transfers. Protect gradients near sources and openings. Recheck oxygen available at the burner, extinction, reopening, relight, wind, distant fires and restart. Track accumulated local error and work as a plume repeatedly crosses supports. A single snapshot cannot establish a safe live tolerance.
+
+Keep mixed deferred evolution separate until transport across a quiet boundary can wake both sides correctly.
+
 ## Sparse transport after mixing
 
 [R11e](../../benchmarks/results/README.md#local-atmospheric-mixing) limited the spread of an isolated weak pulse but filled a 12 m atmosphere during a sustained burn. For R11f, distinguish cells first written by advection, explicit mixing, films and sources. Count weak heat, soot and oxygen tails separately. Measure how much energy and mass live in those cells, and how much work is spent gathering, looking up neighbours, moving, mixing and publishing. Compare a localized active set and conservative aggregation of quiet tails with the current implementation. Reawaken on gradients, pressure changes and edits. Preserve weak contents and avoid per-world allocations.

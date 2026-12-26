@@ -139,6 +139,33 @@ void localMixing() {
     }
 }
 
+void passiveNeighbours() {
+    // The calm pulse sits against three coarse/fine interfaces. Refining
+    // sharp neighbours in all axes should preserve the symmetric centre.
+    Box world{{},{128,128,128}};
+    Vec p{64.25,64.25,64.25};
+    Air::Deposit pulse[]={{p,{.000025,6}}};
+    AirMixing law{.03375,.0225,.001,1e-6};
+    Air a(128,128,world,{},{.pitch=.5,.persistent=true});
+    Air b(128,128,world,{},{.adaptive=true,.refineNeighbours=true});
+    Air c(128,128,world,{},{.adaptive=true,.persistent=true,.refineNeighbours=true});
+    for(int i=0;i<120;++i) {
+        double wind=i<60?0:.25;
+        for(auto *air:{&a,&b,&c}) {
+            auto w=air->advance(dt,wind,{},std::span(pulse).first(i==0),law);
+            check(!w.regions);
+            near(air->inventory().joules,6,1e-9);
+            near(air->inventory().smoke,.000025);
+        }
+        check(b.at(p)==c.at(p) && b.profile().sigmaX==c.profile().sigmaX);
+        if(i<60) {
+            near(c.profile().centreX,p.x);
+            near(c.profile().sigmaX,a.profile().sigmaX);
+            near(c.at(p).joules,a.at(p).joules);
+        }
+    }
+}
+
 void supportEdges() {
     Box world{{},{8,8,8}};
     Vec p{4.25,7.75,4.25};
@@ -566,7 +593,7 @@ void exterior() {
 }
 }
 int main() try {
-    localMixing();supportEdges();interfaces();limited();partition();sealed();thermal();exterior();connected();
+    localMixing();passiveNeighbours();supportEdges();interfaces();limited();partition();sealed();thermal();exterior();connected();
     for(bool reuse:{false,true}) {
         travellingDetail(reuse);condensation(reuse);opposite(reuse);automaticPanel(reuse);
         aperture(reuse);weakTail(reuse);contraction(reuse);

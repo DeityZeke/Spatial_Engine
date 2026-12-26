@@ -854,7 +854,7 @@ bool SharedAir::decide(Directory &c,double speed,const AirPanels *panels,std::sp
     c.each([&](unsigned,auto &g) {
         auto lo=g.origin();
         bool projected=std::any_of(boxes.begin(),boxes.end(),[&](Box b){return b.contains(lo);});
-        int axes=projected?3:(speed!=0?1:0);
+        int axes=(projected || (policy.adaptive && policy.refineNeighbours))?3:(speed!=0?1:0);
         g.hot=false;
         if(!policy.adaptive) {g.axes=axes;return;}
         bool contrast=g.dirty?g.varied(policy.threshold):g.contrast;
@@ -993,7 +993,7 @@ void SharedAir::adapt(const SharedAir &old,double speed,const AirPanels *panels,
     for(auto &a:groups) {
         unsigned id=parent(a.lo);
         bool projected=std::any_of(boxes.begin(),boxes.end(),[&](Box b){return b.contains(a.lo);});
-        int axes=projected?3:(speed!=0?1:0);
+        int axes=(projected || (policy.adaptive && policy.refineNeighbours))?3:(speed!=0?1:0);
         bool contrast=a.contrast(policy.threshold);
         if(contrast) refined.insert(id);
         for(int d=0;d<axes;++d) for(int sign:{-1,1}) {
@@ -1355,6 +1355,107 @@ bool AirMixing::valid(double dt) const {
         std::isfinite(minK) && minK>=0 && std::isfinite(minGramsPerM3) && minGramsPerM3>=0;
 }
 
+static double mixGradient(double x,double band) {
+    return std::copysign(std::max(0.,std::abs(x)-band),x);
+}
+
+// A fixed half-metre layout already has a spatial directory. Its staged
+// output is the snapshot, except for quiet records outside a sparse sweep.
+// Keep the reference's slot and face order, including implicit arrivals.
+template<class Put,class Direct>
+void SharedAir::mixIndexed(double dt,AirMixing law,const AirPanels *panels,Maintenance &c,
+                           const Routing *partial,Put put,Direct direct,Work &work) {
+    work.indexedMix=true;
+    struct Row {
+        Contents delta{};
+        int cut=-1;
+        bool present{},active{};
+    };
+    // Advection arrivals follow packed records. Freeze their count, since
+    // the first write to an implicit neighbour can also append to scratch.
+    const size_t old=records(),arrived=scratch.size();
+    auto read=[&](size_t i) {
+        if(i>=old) return scratch[i-old].second;
+        return partial && partial->donors[i].region<0?entry(i).second:c.output[i];
+    };
+    auto locate=[&](Key k) {
+        int slot=c.find(k);
+        if(slot>=0 || !arrived) return slot;
+        int j=lookup[scratchSlot(k)];
+        return j>=0 && size_t(j)<arrived?int(old)+j:-1;
+    };
+    double heatBand=law.minK*AirField::capacity;
+    std::vector<Row> rows(old+arrived);
+    work.mixBytes=rows.capacity()*sizeof(Row);
+    for(size_t i=0;i<rows.size();++i) {
+        auto v=read(i);
+        if(!(law.heat && v.joules) && !(law.soot && v.smoke)) continue;
+        rows[i].present=true;
+        rows[i].active=(law.heat && std::abs(v.joules*8)>heatBand*.5) ||
+                       (law.soot && v.smoke*8>law.minGramsPerM3);
+        ++work.mixCells;
+        work.mixActive+=rows[i].active;
+    }
+    if(!work.mixActive) return;
+    std::vector<std::array<double,6>> cuts;
+    if(panels) for(auto &t:panelTiles(*panels,{double(width),double(height),double(width)})) {
+        if(!world.contains(t.low)) continue;
+        for(int s:{0,1}) {
+            int index=locate(address(s?t.low:t.high));
+            if(index<0 || !rows[index].active) continue;
+            int &cut=rows[index].cut;
+            if(cut<0) {
+                cut=int(cuts.size());
+                cuts.emplace_back().fill(.25);
+            }
+            cuts[cut][2*t.axis+s]=t.open;
+        }
+    }
+    work.mixBytes+=cuts.capacity()*sizeof(cuts[0]);
+    bool prepared=work.preparedDonors==old;
+    for(size_t i=0;i<rows.size();++i) {
+        auto &a=rows[i];
+        if(!a.active) continue;
+        auto v=read(i);
+        auto [group,child]=i<old?c.owners[i]:Maintenance::Owner{};
+        for(int f=0;f<6;++f) {
+            double area=a.cut<0?.25:cuts[a.cut][f];
+            if(!area) continue;
+            int peer;
+            if(i>=old) peer=-1;
+            else if(prepared) peer=c.receivers[i][f];
+            else {
+                unsigned bit=4u>>(f/2);
+                auto dest=bool(child&bit)==bool(f%2)?group->adjacent[f]:group;
+                peer=dest?dest->slot[child^bit]:-1;
+            }
+            Key k;
+            if(peer<0) {
+                k=i<old?entry(i).first:scratch[i-old].first;
+                k[f/2]+=(f&1)?1:-1;
+                if(!world.contains(low(k))) continue;
+                if(arrived) peer=locate(k);
+            }
+            if(peer>=0 && !(f&1) && rows[peer].active) continue;
+            bool present=peer>=0 && rows[peer].present;
+            auto b=present?read(peer):Contents{};
+            double scale=dt*area*2;
+            Contents q{scale*law.soot*mixGradient(v.smoke*8-b.smoke*8,law.minGramsPerM3),
+                       scale*law.heat*mixGradient(v.joules*8-b.joules*8,heatBand)};
+            if(q==Contents{}) continue;
+            if(peer<0) put(k,q);
+            else add(rows[peer].delta,q);
+            ++work.mixTiles;
+            work.mixArrivals+=!present;
+            add(work.mixed,{std::abs(q.smoke),std::abs(q.joules)});
+            add(a.delta,{-q.smoke,-q.joules});
+        }
+    }
+    for(size_t i=0;i<old;++i)
+        if(rows[i].delta!=Contents{}) direct(int(i),rows[i].delta);
+    for(size_t j=0;j<arrived;++j) add(scratch[j].second,rows[old+j].delta);
+}
+
 // Explicit finite-volume exchange after advection, before films and sources.
 // Freeze only the participating inventories. New arrivals are written to the
 // transaction but cannot propagate a second time during this sweep.
@@ -1417,9 +1518,6 @@ void SharedAir::mix(double dt,AirMixing law,const AirPanels *panels,Directory *c
         }
     }
     work.mixBytes=cells.capacity()*sizeof(Cell)+table.capacity()*sizeof(int)+cuts.capacity()*sizeof(cuts[0]);
-    auto gradient=[](double x,double band) {
-        return std::copysign(std::max(0.,std::abs(x)-band),x);
-    };
     for(auto &a:cells) {
         if(!a.active) continue;
         Vec lo=low(a.key);
@@ -1437,8 +1535,8 @@ void SharedAir::mix(double dt,AirMixing law,const AirPanels *panels,Directory *c
                 Contents b=peer<0?Contents{}:cells[peer].density;
                 double h=peer<0?pitch(p):cells[peer].h;
                 double scale=dt*area*2/(a.h+h);
-                Contents q{scale*law.soot*gradient(a.density.smoke-b.smoke,law.minGramsPerM3),
-                           scale*law.heat*gradient(a.density.joules-b.joules,heatBand)};
+                Contents q{scale*law.soot*mixGradient(a.density.smoke-b.smoke,law.minGramsPerM3),
+                           scale*law.heat*mixGradient(a.density.joules-b.joules,heatBand)};
                 if(q==Contents{}) continue;
                 ++work.mixTiles;
                 add(work.mixed,{std::abs(q.smoke),std::abs(q.joules)});
@@ -1976,10 +2074,19 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
             work.newOxygen+=seed.seedOxygen;
         }
     }
+    if(c) work.advectedKeys=scratch.size();
     if(mixing.enabled()) {
-        // Weak inventories can exchange beyond a pressure support.
-        expand();
-        mix(seconds,mixing,panels.get(),c,put,work);
+        Timer mixingTimer(policy.timings);
+        if constexpr(persistent && std::is_same_v<Directory,Maintenance>) {
+            if(mixing.indexed && !policy.adaptive)
+                mixIndexed(seconds,mixing,panels.get(),*c,sparse?routes:nullptr,put,direct,work);
+        }
+        if(!work.indexedMix) {
+            expand();
+            mix(seconds,mixing,panels.get(),c,put,work);
+        }
+        if(c) work.mixedKeys=scratch.size()-work.advectedKeys;
+        if(mixingTimer.on) work.mixUs=std::chrono::duration<double,std::micro>(Timer::Clock::now()-mixingTimer.start).count();
     }
     if(stream) {
         work.weights=stream->fractions.size();
@@ -2008,9 +2115,13 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         // The synchronous stage borrows the reader. Keep the capture off the heap.
         deposits=exchange->stage(staged,boxes,std::cref(readJ));
     }
+    size_t film=exchange?exchange->filmDeposits:0;
     for(auto &s:deposits) {
         require(s.amount.smoke>=0);
+        size_t before=scratch.size();
         put(address(s.point),s.amount);
+        if(c) (film?work.filmKeys:work.sourceKeys)+=scratch.size()-before;
+        if(film) --film;
     }
     timer.mark(work,Work::transfer);
     // Validate every affected slot before writing any committed quantity.

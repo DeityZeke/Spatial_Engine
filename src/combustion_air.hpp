@@ -79,7 +79,11 @@ class CombustionAir {
         size_t unprojectedGas{},unprojectedOxygen{},recordBytes{};
         double outsideJ{},outsideG{},outsideDeficit{},peakK{},unprojectedJ{};
     };
-    Census census(Box focus) const; // half-metre centres, last published movement
+    // Optional observation of represented half-metre cells. A gas and
+    // deficit record at the same position are reported independently.
+    enum class Channel { heat,soot,oxygenDeficit };
+    using Observer=std::function<void(Vec,Channel,double)>;
+    Census census(Box focus,const Observer &observe={}) const;
     void enable(size_t index,bool on) {fires.at(index).burner.on=on;}
     std::span<const Fire> sources() const {return fires;}
     const SharedAir &air() const {return field;}
@@ -106,6 +110,7 @@ class CombustionAir {
     TransportOptions options;
     unsigned cadence;
     bool quiet{};
+    AirMixing quietLaw{};
     std::optional<Profile> preset;
     uint64_t elapsed{};
     Deficits current,next;

@@ -1,5 +1,59 @@
 # Experimental results
 
+## Sparse atmospheric transport
+
+2026-12-26 · R11f following a47953c. Windows Release, LLVM MinGW. [Chamber and survey CSV](2026-12-26-r11f-storage.csv) · [Moving pulse CSV](2026-12-26-r11f-tails.csv) · [Protocol and columns](../README.md#sparse-atmospheric-transport) · [Tests](../../tests/README.md#sparse-atmospheric-transport).
+
+**Reusing the gas directory roughly halved the late step cost in the 12 m chamber. The burn still reached every gas address.** All 92 paired samples matched at CSV precision for inventories, flows, probes, mixing, address counts and the independent channel survey. The 92 samples overlapping the archived [R11e](#local-atmospheric-mixing) runs also matched on shared physical measurements. These comparisons exercise burning, unlit cooling, a sealed enclosure, a slit, reopening, wind and relighting.
+
+### Cost of the final 20 seconds of a 200 second burn
+
+Each row covers 400 coupled advances. Peak temporary mixing bytes cover the whole run. Profiling enabled, single pass per configuration. The reference uses the R11e lookup in the current build.
+
+| Chamber and mixing | Lookup | Mean / p95 µs | Mixing µs | Peak mixing bytes | Gas records |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 12 m off | — | 371 / 403 | 0 | 0 | 3,456 |
+| 12 m soot | reference | 2,408 / 2,543 | 1,927 | 1,020,608 | 13,707 |
+| 12 m soot | indexed | 913 / 1,034 | 438 | 341,256 | 13,707 |
+| 12 m both | reference | 3,328 / 3,642 | 2,049 | 1,028,096 | 13,824 |
+| 12 m both | indexed | 1,632 / 1,825 | 364 | 344,064 | 13,824 |
+| 6 m both | reference | 430 / 493 | 199 | 139,264 | 1,728 |
+| 6 m both | indexed | 274 / 320 | 47 | 53,760 | 1,728 |
+
+Both 12 m combined runs delivered 2,520 kJ to the atmosphere. Timber held 498.46 kJ, the mouth reached 29.68 °C, shaft flow was 0.39428 m³/s and airborne soot was 0.34991 g at 200 s. The indexed run still spent 348 µs on projection and 339 µs on oxygen per late tick. Both paths retained 663,552 bytes of gas and deficit records, excluding directories and workspaces.
+
+### What created the records
+
+First writes to new gas addresses summed over each 12 m burn follow. These are stage counts. Mixing changes temperatures and subsequent transport, so the first writer alone cannot explain why a plume spread.
+
+| Mixing | Advection | Mixing pass | Panel films | Fire |
+| --- | ---: | ---: | ---: | ---: |
+| Off | 3,443 | 0 | 12 | 1 |
+| Soot | 3,432 | 10,266 | 8 | 1 |
+| Both | 12,082 | 1,719 | 22 | 1 |
+
+Soot alone left 3,456 heat and 3,456 deficit records among 13,707 gas addresses. With both channels enabled, all three quantities occupied 13,824 positions. A read-only 1 m reconstruction at 200 s gave the following opportunities after protecting panel and fire neighbours.
+
+| Channel | Near ambient | Absolute amount there | Potential scalar entries saved | Amount redistributed |
+| --- | ---: | ---: | ---: | ---: |
+| Heat, 0.001 K | 1 | 0.0954 J | 0 | 0 J |
+| Soot, 1 µg/m³ | 1,387 | 19.82 µg | 847 | 2.41 µg |
+| Oxygen deficit, 1 ppm | 11,614 | 32.42 mL | 9,548 | 6.73 mL |
+
+No eligible group gave exact savings here. The oxygen estimate would remove 69% of scalar entries at this instant. It says nothing yet about live transport error, extra metadata or total memory saved. The solver retained every amount. Near-ambient counts include pinned parents. Reconstruction compares each child with its parent mean, so these are different criteria.
+
+### Drift in a weak plume
+
+All six layouts conserved heat and soot at each sample. The ordinary adaptive variants agreed with one another. They allowed a steep front to cross into a larger cell in still air and shifted the smoke centre by 0.128 m. Checking all six neighbours during refinement kept the centre at the release point. The table compares packed storage with and without that guard against fixed half-metre indexed storage.
+
+| Layout | Smoke centre X at 60 s, m | Source J at 60 s | Smoke centre X at 80 s, m | Downwind J at 80 s | Records at 100 s | Source J at 100 s | Final interval µs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fixed | 256.250 | 0.46165 | 261.250 | 0.16943 | 11,015 | 0.46606 | 218 |
+| Packed | 256.378 | 0.29526 | 261.402 | 0.10124 | 3,583 | 0.30082 | 213 |
+| Packed, guarded | 256.250 | 0.46165 | 261.254 | 0.16943 | 4,566 | 0.46606 | 278 |
+
+The guarded case kept 59% fewer records after the second pulse but took longer to advance in the final still interval. Heat and soot share this adaptive partition. This trial has no pressure activation, construction or combustion. Keep the guard experimental. The coupled solver retains fixed gas resolution and opt-in mixing.
+
 ## Local atmospheric mixing
 
 2026-12-26 · R11e following 88bbc21. Windows Release, LLVM MinGW. [Chamber CSV](2026-12-26-r11e-mixing.csv) · [Pulse CSV](2026-12-26-r11e-pulse.csv) · [Run protocol](../README.md#local-atmospheric-mixing) · [Tests](../../tests/README.md#local-atmospheric-mixing).

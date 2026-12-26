@@ -98,7 +98,7 @@ void CombustionAir::relocate(size_t index,Vec position) {
     require(field.world.contains(position));
     fires.at(index).burner.position=position;
 }
-CombustionAir::Census CombustionAir::census(Box focus) const {
+CombustionAir::Census CombustionAir::census(Box focus,const Observer &observe) const {
     Census c;
     c.recordBytes=field.records()*sizeof(SharedAir::Entry)+current.cells.size()*sizeof(Deficits::Cell);
     for(auto &r:field.regions) c.outsideRegions+=!overlaps(r.box,focus);
@@ -106,6 +106,10 @@ CombustionAir::Census CombustionAir::census(Box focus) const {
         auto [k,v]=field.observedEntry(i);
         Vec p{.5*k[0]+.25,.5*k[1]+.25,.5*k[2]+.25};
         double delta=std::abs(v.joules)/(AirField::capacity*cellVolume);
+        if(observe) {
+            if(v.joules) observe(p,Channel::heat,v.joules);
+            if(v.smoke) observe(p,Channel::soot,v.smoke);
+        }
         c.heat+=v.joules!=0;
         c.soot+=v.smoke!=0;
         c.hot+=delta>field.policy.threshold;
@@ -116,6 +120,7 @@ CombustionAir::Census CombustionAir::census(Box focus) const {
     for(size_t i=0;i<current.cells.size();++i) {
         auto cell=current.cells[order.empty()?i:order[i]];
         Vec p=centre(cell.key);
+        if(observe) observe(p,Channel::oxygenDeficit,observed(cell));
         if(!focus.contains(p)) {++c.outsideOxygen;c.outsideDeficit+=observed(cell);}
         if(!field.operatorAt(p)) ++c.unprojectedOxygen;
     }
@@ -509,6 +514,7 @@ struct CombustionAir::Step final: SharedAir::Exchange {
         if(walls.layout) walls.exchangeFixed(readJ,[&](Vec p,double joules) {
             owner.deposits.push_back({p,{0,joules}});
         },profile?&work.films:nullptr);
+        filmDeposits=owner.deposits.size();
         // Plan from starting concentrations and finite stocks. Allocate the
         // post-transport oxygen once per cell, proportionally to actual demand.
         auto &groups=owner.groups;
@@ -564,9 +570,9 @@ CombustionAir::Work CombustionAir::advance(double wind,std::shared_ptr<const Air
     // movement and retained state. All external wake inputs are checked.
     require(elapsed<std::numeric_limits<uint64_t>::max());
     require(mixing.valid(dt));
-    bool still=!mixing.enabled() && execution!=Execution::scan && wind==0 && !panels && !materials &&
+    bool still=execution!=Execution::scan && wind==0 && !panels && !materials &&
         std::none_of(fires.begin(),fires.end(),[](auto &f){return f.burner.on && f.burner.fuel>0;});
-    if(still && quiet) {
+    if(still && quiet && quietLaw==mixing) {
         Work w;
         w.idle=true;
         ++elapsed;
@@ -589,7 +595,10 @@ CombustionAir::Work CombustionAir::advance(double wind,std::shared_ptr<const Air
     static_assert(std::is_nothrow_move_assignable_v<AirMaterials>);
     if(materials) *materials=std::move(step.walls);
     fires.swap(pending);
-    quiet=still && !step.work.air.regions;
+    // A still field with no pressure support and no actual mixing
+    // transfer is a fixed point for this exact law, including its bands.
+    quiet=still && !step.work.air.regions && !step.work.air.mixTiles;
+    quietLaw=mixing;
     auto oldSize=current.cells.size();
     if(step.work.appended) {
         for(auto cell:next.cells) {

@@ -2,6 +2,24 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Sparse atmospheric transport
+
+R11f [driver](air_lab_mixing.cpp) · [survey](air_lab_storage.hpp) · [results](results/README.md#sparse-atmospheric-transport). Windows Release with `SPATIAL_CLEARING=ON`.
+
+```powershell
+cmake --build build --target air_lab_mixing
+build/air_lab_mixing.exe --storage | Set-Content -Encoding ascii build/r11f.csv
+build/air_lab_mixing.exe --tails | Set-Content -Encoding ascii build/r11f-tails.csv
+```
+
+`--storage` compares the R11e lookup with fixed-layout indexed mixing in the same build. Match by case, edge, phase and seconds. Run the 12 m burn with mixing disabled once as a cost control. Compare soot alone and both channels at 200 s, then both channels in 6 m, the 12 m unlit 1 MJ fixture, the 6 m sealed / slit / open shutter and a 12 m cycle of 60 s burning, 60 s cooling, 20 s unlit with 0.25 m/s wind and 60 s relit in still air. Use [R11e inputs and accounting](#local-atmospheric-mixing).
+
+- Times cover each coupled advance with profiling enabled. Sampling, the aggregation survey and CSV output occur afterwards. Report interval means and nearest-rank p95. Mixing and oxygen are inside transfer. Indexed and idle count ticks, staged and published count gas records on the last tick. Peak scratch tracks the reported mixing buffers over the history, excluding pre-existing routing, other solver workspaces and allocator overhead.
+- The four key columns count first insertions to the persistent gas transaction over each interval. A key can return after retirement. An advection arrival can subsequently receive mixing, film and source transfers. These counts describe who first wrote the address.
+- Independently reconstruct each 1 m parent from eight half-metre amounts including implicit zeros. Pin parents touching panel tiles or containing a source. For two or more represented children, test replacing their values by the mean over all eight. Accept only if every reconstructed child stays within 0.001 K, 0.000001 g/m³ soot or one ppm oxygen fraction of its original value, per channel. Record scalar entries saved including the exact subset, half the sum of absolute changes in J, g or m³ and worst accepted intensive error. Weak counts and absolute amounts cover all nonzero values within those bands of ambient, including pinned regions. Verify totals against the live inventories. Never feed reconstructions back to the solver.
+
+`--tails` releases 6 J and 25 µg of soot at (256.25, 256.25, 256.25) m in a 512 m cube. After 60 s apply +X wind at 0.25 m/s for 20 s, then release a second identical pulse at the original position on the first still step. Stop at 100 s. Measure fixed-volume half-metre probes at the source and 5 m downwind, centre, spread, peak soot, inventories, split and merge counts and mean advance time since the preceding sample. Compare both fixed paths, rebuilding adaptive, packed, compact and packed with all six neighbour checks. This isolates transport below pressure activation.
+
 ## Local atmospheric mixing
 
 R11e [driver](air_lab_mixing.cpp) · [results](results/README.md#local-atmospheric-mixing). Windows Release with `SPATIAL_CLEARING=ON`.

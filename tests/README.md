@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Sparse atmospheric transport
+
+R11f [combustion tests](combustion_air.cpp) compare indexed mixing and the R11e lookup for 240 steps with soot-only, combined and heat-only intervals, shutter edits, negative wind, extinguishing, a one-sided checkpoint restart and relocated fire. Check identical transfers, exports, new keys and sampled checkpoints. Verify census totals without mutation. A weak fixed point skips staging and later advances, then wakes when the deadbands shrink.
+
+[SharedAir tests](shared_air.cpp) keep the open boundary distant, compare rebuilding and packed adaptive neighbour checks through still air and wind, verify heat and soot totals and compare calm smoke centre, spread and source heat against fixed storage. See [longer experiments](../benchmarks/results/README.md#sparse-atmospheric-transport) for plume drift, timing and approximation limits.
+
 ## Local atmospheric mixing
 
 R11e [SharedAir tests](shared_air.cpp) cover a signed cold anomaly, unequal independent gradients, passive neighbours, a single simultaneous step into ambient, a 1/64 m slit from either side, a sealed barrier and opening it after adaptive updates. Compare one and two metre faces with the integrated transfer to adjacent half-metre cells. Exercise rebuilding, packed and compact storage. Reject unsafe coefficients without changing inventories.

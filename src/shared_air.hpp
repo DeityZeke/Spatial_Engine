@@ -9,6 +9,8 @@ namespace spatial {
 // in K and g/m³. Values within the deadband stay with their owners.
 struct AirMixing {
     double heat{},soot{},minK{},minGramsPerM3{};
+    bool indexed=true; // reuse fixed half-metre inventory links
+    bool operator==(const AirMixing &) const=default;
     bool enabled() const {return heat!=0 || soot!=0;}
     bool valid(double dt) const;
 };
@@ -37,6 +39,7 @@ class SharedAir {
         Resolution movement=Resolution::fine; // pressure partition only
         ThermalFlow::Solver solver=ThermalFlow::Solver::conjugate;
         size_t regionTiles=ThermalFlow::defaultRegionTiles; // maximum fine movement tiles per connected solve
+        bool refineNeighbours=false; // adaptive trial, check all six faces even without movement
     };
     struct Work {
         enum Phase { support, summary, decision, remap, projection, transfer, publication, phases };
@@ -58,7 +61,11 @@ class SharedAir {
         double maxResidual{};
         ThermalFlow::Profile pressure;
         double planUs{},settleUs{},gatherUs{},receiverUs{};
-        double bindingUs{},gasUs{};
+        double bindingUs{},gasUs{},mixUs{};
+        // Newly staged, distinct gas keys grouped by their first writer.
+        // Available for persistent storage. A retired key may recur later.
+        size_t advectedKeys{},mixedKeys{},filmKeys{},sourceKeys{};
+        bool indexedMix{};
         double imbalance{};
         Contents exported{},toFine{},toCoarse{};
         size_t mixCells{},mixActive{},mixTiles{},mixArrivals{},mixBytes{}; // arrivals count tiles into implicit state
@@ -192,6 +199,7 @@ class SharedAir {
     // movement and stage deposits. Publication remains with the owner.
     struct Exchange {
         bool localized{},selective{},indexed{},share{};
+        size_t filmDeposits{};
         unsigned period=1;
         bool integrated{},distributed{},incremental{},defer{},predict{},equivalent{};
         bool sparsePlans{},sparseEager{},retainInputs{},commonFractions{},localShelter{};
@@ -265,6 +273,8 @@ class SharedAir {
     template<bool persistent,class Directory=Maintenance> Work transport(double,double,std::shared_ptr<const AirPanels>,std::span<const Deposit>,
                    const std::vector<Box> &,std::span<const unsigned>,Work,AirMixing,Directory *directory=nullptr,Exchange *exchange=nullptr);
     template<class Directory,class Put> void mix(double,AirMixing,const AirPanels *,Directory *,Put,Work &);
+    template<class Put,class Direct> void mixIndexed(double,AirMixing,const AirPanels *,Maintenance &,
+        const Routing *,Put,Direct,Work &);
     size_t scratchSlot(Key) const;
     Contents &receive(Key);
     std::vector<Region> regions;

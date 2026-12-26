@@ -215,6 +215,64 @@ void relocation() {
     a.relocate(i,source);
     check(a.sources()[i].burner.fuel<stock && a.air().at(dest).joules>0);
 }
+void indexedMixing() {
+    // The reference rebuilds the hash and stages the entire field. Mix
+    // across a changed panel set and through both arrival and expiry.
+    CombustionAir a(6,4,world),b(6,4,world);
+    for(auto *gas:{&a,&b}) gas->light(source,.5,rate);
+    auto walls=room(0,true);
+    bool inserted=false,mixed=false;
+    for(int i=0;i<240;++i) {
+        if(i==65) walls=room(.125,false,true);
+        if(i==105) walls.reset();
+        if(i==135) {
+            for(auto *gas:{&a,&b}) gas->enable(0,false);
+            a=CombustionAir::restore(a.checkpoint(CombustionAir::History::pressure));
+        }
+        if(i==190) for(auto *gas:{&a,&b}) {
+            gas->relocate(0,{1.25,.25,2.25});
+            gas->enable(0,true);
+        }
+        AirMixing law{i<25?0.:.03375,i>=155 && i<185?0.:.0225,.001,1e-6};
+        double wind=i>=100 && i<180?-.25:0;
+        auto before=a.air().records();
+        auto x=a.advance(wind,walls,nullptr,law).air;
+        law.indexed=false;
+        auto y=b.advance(wind,walls,nullptr,law).air;
+        check(x.indexedMix && !y.indexedMix);
+        check(x.mixed==y.mixed && x.exported==y.exported && x.mixTiles==y.mixTiles &&
+              x.mixArrivals==y.mixArrivals && x.mixActive==y.mixActive);
+        check(x.advectedKeys==y.advectedKeys && x.mixedKeys==y.mixedKeys && x.sourceKeys==y.sourceKeys);
+        check(a.air().records()<=before+x.advectedKeys+x.mixedKeys+x.sourceKeys);
+        inserted|=x.advectedKeys>0;
+        mixed|=x.mixedKeys>0;
+        if(i%20==0 || i==239) check(a.checkpoint()==b.checkpoint());
+    }
+    check(inserted && mixed);
+    auto saved=a.checkpoint();
+    double sums[3]{};
+    a.census(world,[&](Vec p,CombustionAir::Channel c,double v){
+        check(world.contains(p));
+        sums[int(c)]+=v;
+    });
+    check(a.checkpoint()==saved);
+    near(sums[0],a.air().inventory().joules,1e-8);
+    near(sums[1],a.air().inventory().smoke);
+    near(sums[2],a.deficit());
+
+    // Quiet outside pressure coverage. An unchanged law skips the fixed
+    // point, a smaller band wakes the old values on the very next step.
+    CombustionAir tail(6,4,world);
+    tail.light(source,1e-7,rate);
+    AirMixing wide{.02,.01,1,1};
+    tail.advance(0,{},nullptr,wide);
+    auto quiet=tail.advance(0,{},nullptr,wide);
+    check(!quiet.idle && !quiet.air.gasStaged && !quiet.air.gasPublished);
+    check(tail.advance(0,{},nullptr,wide).idle);
+    auto wake=tail.advance(0,{},nullptr,{.02,.01});
+    check(!wake.idle && wake.air.mixedKeys && wake.air.mixed.joules>0);
+}
+
 void mixingRestart() {
     constexpr AirMixing law{.02,.01,.001,1e-6};
     CombustionAir a(6,4,world);
@@ -994,7 +1052,7 @@ int main() {
     background();
     independent();
     relocation();
-    mixingRestart();quietHistory();
+    indexedMixing();mixingRestart();quietHistory();
     using E=CombustionAir::Execution;
     for(auto e:{E::local,E::selective,E::soa,E::indexed,E::shared,E::incremental}) {
         routes(R::fine,e);
