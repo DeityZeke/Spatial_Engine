@@ -2,7 +2,7 @@
 
 **W0 research · 27 December 2026.** Start with a finite amount of liquid and ask which connected space it can occupy. A quiet lake needs a level and a capacity model. A river can have a steady level while continually delivering material downstream. These cases need different work even if their surfaces look identical.
 
-[Master §§15.3 and 16](../Spatial_Engine_Design_v0.3.md#153-water-cycle-moisture-and-weather) and [environmental contracts](../Environmental_and_Resource_Systems.md#8-fluids-irregular-reservoirs-and-occupied-pathways) govern this investigation. The only new implementation described here is the bounded W1 control. The remaining designs are candidates.
+[Master §§15.3 and 16](../Spatial_Engine_Design_v0.3.md#153-water-cycle-moisture-and-weather) and [environmental contracts](../Environmental_and_Resource_Systems.md#8-fluids-irregular-reservoirs-and-occupied-pathways) govern this investigation. W1 and W2 are separate bounded implementations. W3 through W5 are candidates.
 
 ## What we already have
 
@@ -37,6 +37,14 @@ For each floor band, retain its starting elevation, volume already below it and 
 - Raising a floor displaces excess into a caller-owned batch. Excavation changes level at fixed retained mass. In the two-column test a full 3 m³ terrace loses 0.5 m³ of capacity and spills 500 kg. Lowering the raised floor to the other column's height spreads the remaining 2,500 kg over 2 m² at 1.25 m depth. Validate both inventories before publication. A rejected edit leaves the previous geometry and amounts intact. This control accounts for mass and sensible heat. It omits work done by moving the terrain.
 - With C columns and B distinct floors, storage scales with C + B and the level lookup uses binary search over B. Membership scans columns. Connectivity validation compares pairs and a floor edit rebuilds that basin. The [scale experiment](../../benchmarks/basin.cpp) separates depth, shape complexity, queries and edits. Millions of shoreline elements in one owner would require a different update strategy.
 
+## W2 finite release and re-settlement
+
+In [Spill Lab](../../games/clearing/README.md#spill-lab), release 48 L from a vented tank. A dry landing 0.56 m below the outlet receives the first packet at tick 21. Raise that bed by 90 mm before arrival to intercept the first packet at tick 19. The landing and two lower pools share a stepped bed. Simultaneous transfers use the previous levels. Only the jet has ballistic flight time. Read the [algorithm and limits](../../src/README.md#finite-spill).
+
+With both gates open, each depression receives 24 L. Close one gate before release and about 0.465 L remains in the low pocket behind it. A later gate edit wakes the neighbourhood. With both gates shut the 96 L trial retains 65.10 L uphill and collects 30.90 L as overflow. These are consequences of the chosen heights, outlet, local redistribution rate and capacity rule. Vertical jet speed at release is zero by convention. There is no separate horizontal momentum state.
+
+The [ridge test](../../tests/spill.cpp) isolates a 100 mm crest between two 1 m² pools at 100 and 25 mm elevation. Only adding another 20 kg causes spill. The two levels settle within 0.1 mm of 100 and 45 mm. [Timing and restart evidence](../../benchmarks/results/Finite_Spill.md) separates the cost of checking active tiles from the storage cost of the full field. Test how to hand stock between an active front and a compact settled owner before extending this approach across large connected bodies.
+
 ## Proposed contracts across fluids
 
 Keep the [preservation guarantees](../Spatial_Information_and_Representation.md#5-preservation-contracts-and-transition-procedure) and [time rules](../Interaction_and_Simulation_Contracts.md#2-time-and-observation). Test the [independent fidelity proposal](Simulation_Fidelity.md) on real interfaces before extracting reusable code.
@@ -59,9 +67,9 @@ Test a 100 ms interval with 16, 20, 30 and 50 ms host updates. All should delive
 
 The renderer may sample wind, depth, fetch and current to animate waves, ripples, foam and spray. The physical surface and payload mass stay invariant when effects are disabled. A boat requiring wave forces needs a separately specified physical input.
 
-## Next bounded comparisons
+## Comparison sequence
 
-1. **W2 · Spill and rest.** Feed two offset trays from a finite batch. Give the upper lip a measured drop to the lower tray. For zero initial vertical speed and uniform gravity, check first arrival against `sqrt(2 × drop / g)`. Count source, both trays, transit and explicit overflow at every step. Change the landing surface mid-flight. Preserve already released stock through redirection. Then compare an active spreading frontier to a fixed-step sweep over supported terrain, including reactivation and a final quiet interval.
+1. **W2 · Spill and rest, bounded control above.** Feed two offset trays from a finite batch. Give the upper lip a measured drop to the lower tray. For zero initial vertical speed and uniform gravity, check first arrival against `sqrt(2 × drop / g)`. Count source, both trays, transit and explicit overflow at every step. Change the landing surface mid-flight. Preserve already released stock through redirection. Then compare an active spreading frontier to a fixed-step sweep over supported terrain, including reactivation and a final quiet interval.
 2. **W3 · Through-flow.** Compare a retained head law with smaller steps. Split at floor bands, exposed ports, submergence and reversal. Test a finite river supply, a pulse through an isolated full pipe, backpressure and a break while the valve is closed. Pressure propagation and parcel arrival can differ. Measure equilibrium, gross flow and local arrival separately (S-09, S-10).
 3. **W4 · Environmental exchange.** Collect 20 L at 10 mm/h on 1 m² for two hours at full efficiency. Cover the receiver, reroute runoff and account for the rain source (S-11). Return evaporated mass and enthalpy to air. Give absorbed water to the material and update wet mass. Check film drainage, phase transfers and limited receiving capacity.
 4. **W5 · Hydraulic mechanics.** Reuse the [mechanical work boundary](../Industrial_Transport_and_Networks.md#mechanical-output). Compare a guided gate with integrated pressure on each side, a floating body with displaced weight, and a filling counterweight with its changing centre of mass. Test tilted and leaking supports (S-12, S-23) and a trapped air pocket with controlled venting (S-13). Avoid counting hydrostatic surface forces twice through a second buoyancy term.

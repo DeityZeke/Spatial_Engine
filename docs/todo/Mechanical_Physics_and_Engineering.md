@@ -3,13 +3,19 @@
 **Spatial Engine • Deferred design and experiment brief**  
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
+### M2b progress · 27 December 2026
+
+[Traction Lab](../../games/clearing/README.md#traction-lab) tests a disc against a floor and end planes. Surface grip and applied loads determine whether the contact rolls or slides. With sufficient grip, [measured phase and work](../../benchmarks/results/Disc_Traction.md) agree with the ideal M1k relation over equivalent travel. The straight track omits curved tread scrub. Keep the mill unchanged as a regression fixture.
+
+**Next candidates.** M2c can test guides, hinges, limited travel and counterweights. M2d can test attachment changes and separation. [W2](../../benchmarks/results/Finite_Spill.md) now supports a finite spill. Establish through-flow and a work boundary before coupling a wheel to a water supply. Production stays deferred.
+
 ### M1s and M2a progress · 27 December 2026
 
 Retain [Mill Lab](../../games/clearing/README.md#mill-lab) as the M1 regression fixture. [M1s](../../benchmarks/results/Mechanical_Scale.md) shows acceleration cost at scale and synchronized invalidation spikes. Investigate retained unlabelled peg relationships later. These are independent populations with up to three shaft coordinates each.
 
 [Block Lab](../../games/clearing/README.md#block-lab) opens M01 with uniform boxes translating in the XY plane. Compare gravity, pinning, momentum transfer, stack reactions, pressure and grip. [Resting stacks](../../benchmarks/results/README.md#block-motion-and-rest) retain loads until a change invalidates their own group. Fixed orientation precludes tipping. Fixture refits are external experiments. No material is processed.
 
-**Next candidates.** M2b can isolate planar angular contact with a free disc and a floor. Compare static rolling to slip under torque, then the [M1k](../../benchmarks/results/README.md#rolling-grindstone) constraint and differential tread travel. M2c can test linear guides, stops, hinges and counterweights. M2d can test attachments and splitting. Keep the broader catalogue below. [Water research](../research/Water_and_Fluids.md) proposes W2 finite spill alongside these mechanics, then flow, exchange and eventual hydraulic coupling.
+The [water research sequence](../research/Water_and_Fluids.md) tracks flow, environmental exchange and hydraulic coupling.
 
 ### M1k progress · 27 December 2026
 

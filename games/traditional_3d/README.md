@@ -1,5 +1,9 @@
 # Traditional 3D game
 
+[Spill Lab](SpillLab.cmd) · [Catch a tankful and redirect it with gates](../clearing/README.md#spill-lab)
+
+[Traction Lab](TractionLab.cmd) · [Compare grip, spin and sliding on two tracks](../clearing/README.md#traction-lab)
+
 [Block Lab](BlockLab.cmd) · [Drop, push, pin and compare materials](../clearing/README.md#block-lab)
 
 [Mill Lab](MillLab.cmd) · [Roll an upright grindstone around a basin](../clearing/README.md#mill-lab)

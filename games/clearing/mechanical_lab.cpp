@@ -5,6 +5,8 @@
 #include "yaw_lab.hpp"
 #include "mill_lab.hpp"
 #include "block_lab.hpp"
+#include "traction_lab.hpp"
+#include "spill_lab.hpp"
 #include "meshing.hpp"
 #include <numbers>
 
@@ -477,6 +479,20 @@ struct Bench {
             box({side*2.56,2.88,0},{.08,1.10,5},0x304654);
         box({0,2.88,1.86},{6,1.06,.10},0x293f4b);
     }
+    void wideRoom() {
+        // Leave room to orbit the full rig and to follow a moving body at
+        // either end of a track. Stretch only the workshop backdrop.
+        auto first=out.items.size();
+        enclosedRoom();
+        for(auto i=first;i<out.items.size();++i) {
+            auto &panel=std::get<Box>(out.items[i].shape);
+            for(auto p:{&panel.lo,&panel.hi}) {
+                p->x*=2.4;
+                p->z*=2.55;
+                if(p->y>0) p->y*=1.5;
+            }
+        }
+    }
     void place(size_t start,Rigid frame) {
         for(size_t i=start;i<out.items.size();++i) {
             auto &p=std::get<Triangle>(out.items[i].shape);
@@ -744,6 +760,9 @@ Scene YawLab::scene(Style style,bool overlay) const {
     if(overlay) b.flow(air().velocity,rig.frame().z,s.time);
     return std::move(b.out);
 }
+
+#include "traction_scene.inl"
+#include "spill_scene.inl"
 
 Scene BlockLab::scene(Style style,bool overlay) const {
     Bench b{{},style==Style::grid};

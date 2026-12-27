@@ -1,5 +1,9 @@
 # Reference games
 
+[Spill Lab](clearing/README.md#spill-lab) · [Microvoxel](microvoxel/SpillLab.cmd) and [Traditional 3D](traditional_3d/SpillLab.cmd) · Direct a finite stream, capture it, then reconnect the pools.
+
+[Traction Lab](clearing/README.md#traction-lab) · [Microvoxel](microvoxel/TractionLab.cmd) and [Traditional 3D](traditional_3d/TractionLab.cmd) · Compare rolling, sliding and rest on two tracks.
+
 [Block Lab](clearing/README.md#block-lab) runs nine contact and wind experiments in [Microvoxel](microvoxel/BlockLab.cmd) and [Traditional 3D](traditional_3d/BlockLab.cmd).
 
 [Mill Lab](clearing/README.md#mill-lab) connects the turning head, rotor, right-angle peg transmission and upright rolling grindstone in [Microvoxel](microvoxel/MillLab.cmd) and [Traditional 3D](traditional_3d/MillLab.cmd).

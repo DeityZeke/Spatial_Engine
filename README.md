@@ -8,6 +8,10 @@
 
 ## Build and play
 
+Try [Spill Lab](games/clearing/README.md#spill-lab) in [Microvoxel](games/microvoxel/SpillLab.cmd) or [Traditional 3D](games/traditional_3d/SpillLab.cmd). Press **4**, **P** to catch 48 L behind two gates. Wait for **Settled**, open the left gate with **A**, then lower the divider with **B**. Watch the two pools share the original water.
+
+Open [Traction Lab](games/clearing/README.md#traction-lab) in [Microvoxel](games/microvoxel/TractionLab.cmd) or [Traditional 3D](games/traditional_3d/TractionLab.cmd). Press **3**, **P** for backspin. Both stones start moving right. One reverses while the other is still sliding right.
+
 Try [Block Lab](games/clearing/README.md#block-lab) in [Microvoxel](games/microvoxel/BlockLab.cmd) or [Traditional 3D](games/traditional_3d/BlockLab.cmd). Press **5**, **P**, then **G** to drop the loaded shelf's contents. Try **6**, **P** for wind and momentum transfer.
 
 New headless results cover [mechanical populations](benchmarks/results/Mechanical_Scale.md), [resting stacks](benchmarks/results/README.md#block-motion-and-rest) and [irregular water basins](benchmarks/results/Settled_Basin.md).

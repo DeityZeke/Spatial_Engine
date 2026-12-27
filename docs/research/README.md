@@ -4,7 +4,7 @@ These are unverified hypotheses. The [principles](../Foundational_Principles.md)
 
 ## Water and machinery
 
-[Water and shared fluids](Water_and_Fluids.md) records W0 source inspection, negative controls and proposals through hydraulic engineering. [W1 evidence](../../benchmarks/results/Settled_Basin.md) covers settled containment only. [Mechanical work](../todo/Mechanical_Physics_and_Engineering.md) now includes [machine populations](../../benchmarks/results/Mechanical_Scale.md) and [block motion](../../benchmarks/results/README.md#block-motion-and-rest).
+[Water and shared fluids](Water_and_Fluids.md) records W0 source inspection, negative controls and proposals through hydraulic engineering. [W1 evidence](../../benchmarks/results/Settled_Basin.md) covers settled containment. [W2](../../benchmarks/results/Finite_Spill.md) tests finite release, flight, local spreading and reactivation. [Mechanical work](../todo/Mechanical_Physics_and_Engineering.md) now includes [machine populations](../../benchmarks/results/Mechanical_Scale.md), [block motion](../../benchmarks/results/README.md#block-motion-and-rest) and [traction](../../benchmarks/results/Disc_Traction.md).
 
 ## Atmospheric consolidation and next experiments
 

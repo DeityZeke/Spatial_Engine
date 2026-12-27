@@ -4,6 +4,20 @@ The C++20 spatial target has no host, GPU or simulation dependency. [spatial.hpp
 
 The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies for retained scenes. Ray directions are normalized. A query can report a known hit beyond an unavailable box with incomplete nearest evidence. Inside starts return the outgoing surface, zero-distance crossings count and equal distances choose the lowest ID. Parallel box faces follow half-open ownership, isolated grazing contacts are excluded, and noncoplanar triangles include their edges. This is per-primitive surface traversal. It does not merge touching solids into one shell. Geometry inputs are expected to be finite and well formed.
 
+## Finite spill
+
+[SpillField](spill.hpp) in `spatial_environment` owns a vented tank, vertical packets, upright equal-area tiles and a separate overflow inventory. [Advance](spill.cpp) runs at 60 Hz. Mass in kilograms and sensible heat in joules follow each liquid transfer. The tank releases under falling head. A packet retains its target through redirection and falls from rest to the surface sampled at the beginning of the arrival tick. A raised bed cannot intersect a packet. A changed liquid level can intercept it on the next tick.
+
+- Ground water flows down free-surface differences exceeding 0.1 mm across each unblocked X or Z face. The request is 20% of the head difference times area and density. Cap the sum at donor mass, split proportionally and stage all requests before publishing. A receipt can travel again next tick. Excess above the common rim goes to the collector. A direct pour leaves excess with its caller.
+- A changed tile wakes itself and adjacent candidates. Walls, floors and direct pours invalidate locally. With no active source, flight or pending edge checks, advancing changes the clock only. `advance(true)` supplies the full sweep comparison. SPL1 saves physical state and resumes by checking wet tiles. Tile arrays and the scratch index remain dense.
+- [Evidence](../benchmarks/results/Finite_Spill.md) covers a bounded column model. There is no ground momentum, pressure feedback to the tank or conversion of gravitational work into heat. [Spill Lab](../games/clearing/README.md#spill-lab) owns the 19 × 11 layout, controls and WSL1 wrapper. W1 remains a separate settled owner.
+
+## Disc traction
+
+[DiscRig](traction.hpp) in `spatial_mechanics` advances a uniform disc in XY under gravity, horizontal axle force and a couple around +Z. On a level stationary floor the slip speed is `vx + radius × omega`. [Integration](traction.cpp) tests the static reaction needed for zero slip. Sliding friction opposes actual or incipient slip. Split at landing, slip cancellation and smooth end stops. Reconcile applied work, gravitational and kinetic energy, perfectly inelastic impacts, sliding loss and signed numerical residual separately.
+
+Exact supported rest requires balanced loads and zero translation and spin. `restUntil` can advance its clock before changing the drive. Configuration changes invalidate that qualification. DSC1 validates retained rest on restore. [Traction Lab](../games/clearing/README.md#traction-lab) wraps two independent tracks in TRL1. [Benchmarks](../benchmarks/results/Disc_Traction.md) compare with ideal rolling. Body pairs, rolling resistance, tread scrub, fracture and material heating remain open.
+
 ## Translating blocks
 
 [BlockRig](block_motion.hpp) holds one independent group of 1–8 uniform boxes. Centres are centres of mass. Full XYZ dimensions determine mass, principal moments and contact eligibility. Positions and velocities advance in local X and Y with gravity toward −Y. Orientation and Z are constrained. Fixed bodies provide support. Forces act at centres. A supplied horizontal air speed and density enable [surfaceLoad](surface_force.hpp) on one two-sided YZ face per box. The coefficient is 1.2. There is no shielding or air feedback.

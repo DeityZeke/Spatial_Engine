@@ -6,6 +6,36 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Spill Lab
+
+Open [Microvoxel](../microvoxel/SpillLab.cmd) or [Traditional 3D](../traditional_3d/SpillLab.cmd). Press **P** to release the water. Watch the tank level fall, the stream cross the gap and the two pools fill. The displayed litres include water in flight and in the overflow collector. The latter is off the table.
+
+![A partly emptied tank feeds the divided tray and two pools](spill.png)
+
+- **1** splits 48 L. **2** and **3** start with only the left or right path open. **5** tries a 9 L batch. **6** pours 96 L behind closed gates and catches the excess.
+- Try **4**, then **P**. Wait for **Settled**. Open **A** for the left gate. A shallow pocket remains uphill on the right. Open **D** to drain it. Press **B** to lower the copper section in the divider and watch water work its way into the other pool. Press it again to separate them.
+- **Space** toggles the valve. Close it during a run and follow the last drops. **F** moves the landing stone. Raising it through water already falling there is refused. Shut the valve and let those drops land first.
+- The tank empties under gravity. The wet ground uses a local approximation on a stepped height field. **Settled** means no more transfers are pending under its local tolerance. A low link can take tens of seconds to finish exchanging water.
+
+**Controls shared with Traction Lab.** Each trial starts paused. **P** runs or pauses, **.** steps once while paused and **T** toggles one-tenth speed. **V** cycles five views. Drag or use arrows to orbit, **W / S** to zoom and **H** to hide the instruments. **Home** resets to trial 1. **F5 / F9** save and restore per lab and client. Restore pauses. **Esc** exits.
+
+## Traction Lab
+
+Open [Microvoxel](../microvoxel/TractionLab.cmd) or [Traditional 3D](../traditional_3d/TractionLab.cmd). Use the [shared controls](#spill-lab). Lane A is gold and B is teal. The face marks show rotation. The red arrow shows which way the bottom of the stone slips along the rail. The two grip numbers are the static and sliding coefficients.
+
+![Backspin reverses the upper stone while the lower one still slides to the right](traction.png)
+
+| Trial | What to watch |
+|---|---|
+| 1 Launch, 2 Spin | An unspun launch gains spin on a rough track. Starting with spin alone can propel the centre. |
+| 3 Backspin | Press **P**. Both stones launch to the right. Greater grip reverses A first. |
+| 4 Drop | Follow contact frame by frame with **.**. Landing can change rotation and translation together. |
+| 5 Wide, 6 Drive | Compare the same pull on stones of different mass, then the same torque on different rails. |
+| 7 Limit | A rolls under 70 N. B skids under 80 N. Both rails have the same finish. |
+| 8 Balance, 9 Rest | Try a force opposed by a couple, then start from rest and build your own comparison. |
+
+**Tab** switches the selected lane. **A / D** change axle force by 10 N, **Q / E** change the applied couple by 1.7 N·m, **F** cycles grip and **X** clears both drives. Motion continues under inertia and contact. The last two views follow the selected stone. Both tracks are independent. [Mill Lab](#mill-lab) keeps its ideal rolling constraint.
+
 ## Block Lab
 
 Launch [Microvoxel](../microvoxel/BlockLab.cmd) or [Traditional 3D](../traditional_3d/BlockLab.cmd). **P** runs the selected trial. Use **T** for one-tenth speed or **.** to advance one tick while paused. A small triangle on the front marks the selected sample. **Tab** switches samples.

@@ -12,6 +12,8 @@
 #include "yaw_lab.hpp"
 #include "mill_lab.hpp"
 #include "block_lab.hpp"
+#include "spill_lab.hpp"
+#include "traction_lab.hpp"
 #include <numbers>
 #include "heat_array.hpp"
 #include "inspection.hpp"
@@ -163,15 +165,35 @@ struct Game {
     std::optional<YawLab> yawLab;
     std::optional<MillLab> mill;
     std::optional<BlockLab> blocks;
+    std::optional<SpillLab> spill;
+    std::optional<TractionLab> traction;
     std::optional<TrainLab> train;
-    bool pairedLab() const {return blocks || mill || yawLab || peg || train || gearLab;}
+    bool pairedLab() const {return spill || traction || blocks || mill || yawLab || peg || train || gearLab;}
+    // Called only for pairedLab(). Keep controls and save selection in sync.
+    auto withPair(auto visit) {
+        if(spill) return visit(*spill,"SpillLab");
+        if(traction) return visit(*traction,"TractionLab");
+        if(blocks) return visit(*blocks,"BlockLab");
+        if(mill) return visit(*mill,"MillLabRolling");
+        if(yawLab) return visit(*yawLab,"YawLab");
+        if(peg) return visit(*peg,peg->field()?"SailLab":peg->perpendicular()?"CrossLab":"PegLab");
+        if(train) return visit(*train,"TrainLab");
+        return visit(*gearLab,gearLab->solver()?"ContactLab":"GearLab");
+    }
+    bool canStep() const {return pairedLab() && (!gearLab || gearLab->solver());}
     Vec trainAngles{};
     unsigned trainMarks{};
     bool contactSlow{},lastContact{};
     unsigned slowTick{};
     void gearTick() {
         try {
-            if(blocks) {
+            if(spill) {
+                if(!spill->resting()) dirty=true;
+                spill->advance();
+            } else if(traction) {
+                if(!traction->resting()) dirty=true;
+                traction->advance();
+            } else if(blocks) {
                 if(!blocks->body().resting()) dirty=true;
                 blocks->advance();
             } else if(mill) {mill->advance();dirty=true;}
@@ -194,7 +216,14 @@ struct Game {
         player.yaw=v[0];
         player.pitch=v[1];
         distance=v[2];
-        if(blocks) {
+        if(spill || traction) {
+            constexpr double trays[][3]={{-.18,-.52,2.86},{0,-1.39,2.8},{.71,-.60,3.18},
+                                         {-.73,-.27,1.32},{0,-.78,1.58}};
+            constexpr double lanes[][3]={{-.11,-.13,2.74},{0,0,2.74},{-.55,-.22,3.18},
+                                         {-.23,-.17,.895},{.66,-.32,1.06}};
+            auto &pose=spill?trays[gearView]:lanes[gearView];
+            player.yaw=pose[0];player.pitch=pose[1];distance=pose[2];
+        } else if(blocks) {
             constexpr double presets[][3]={{-.16,-.19,2.38},{0,0,2.30},{-.68,-.29,2.4},
                                           {0,-1.32,2.54},{.68,-.26,2.40}};
             auto &pose=presets[gearView];
@@ -241,7 +270,9 @@ struct Game {
     void machineKey(int k) {
         if(k==VK_HOME) {
             if(pairedLab()) {
-                if(blocks) blocks.emplace();
+                if(spill) spill.emplace();
+                else if(traction) traction.emplace();
+                else if(blocks) blocks.emplace();
                 else if(mill) mill.emplace();
                 else if(yawLab) yawLab.emplace();
                 else if(peg) peg.emplace(2,peg->perpendicular(),bool(peg->field()));
@@ -265,14 +296,22 @@ struct Game {
                 auto dir=_wgetenv(L"SPATIAL_SAVE_DIR"),local=_wgetenv(L"LOCALAPPDATA");
                 if(!dir && !local) throw std::runtime_error("no save directory");
                 auto path=dir?std::filesystem::path(dir):std::filesystem::path(local)/"SpatialEngine"/"Saves";
-                path/=blocks?"BlockLab":mill?"MillLabRolling":yawLab?"YawLab":peg?(peg->field()?"SailLab":peg->perpendicular()?"CrossLab":"PegLab"):train?"TrainLab":gearLab?(gearLab->solver()?"ContactLab":"GearLab"):"MechanicalLab";
+                path/=pairedLab()?withPair([](auto &,const char *name){return name;}):"MechanicalLab";
                 auto file=path/(style==Style::grid?"grid.rot":"mesh.rot");
                 if(k==VK_F5) {
                     std::filesystem::create_directories(path);
-                    save::publish(file,blocks?blocks->checkpoint():mill?mill->checkpoint():yawLab?yawLab->checkpoint():peg?peg->checkpoint():train?train->checkpoint():gearLab?gearLab->checkpoint():machine->checkpoint());
-                    notice="Assembly saved";
+                    save::publish(file,pairedLab()?withPair([](auto &lab,const char *) {
+                        return lab.checkpoint();
+                    }):machine->checkpoint());
+                    notice=spill?"Spill saved":"Assembly saved";
                 } else {
-                    if(blocks) {
+                    if(spill) {
+                        spill=SpillLab::restore(save::read(file));
+                        slowTick=0;
+                    } else if(traction) {
+                        traction=TractionLab::restore(save::read(file));
+                        slowTick=0;
+                    } else if(blocks) {
                         blocks=BlockLab::restore(save::read(file));
                         slowTick=0;
                     } else if(mill) {
@@ -313,12 +352,12 @@ struct Game {
             if(k=='V') {
                 gearView=(gearView+1)%5;
                 viewPair();
-            } else if((blocks || mill || yawLab || peg || train || gearLab->solver()) && k=='T') {
+            } else if(canStep() && k=='T') {
                 contactSlow=!contactSlow;
                 slowTick=0;
-            } else if((blocks || mill || yawLab || peg || train || gearLab->solver()) && k==VK_OEM_PERIOD && paused) gearTick();
-            else if(auto message=blocks?blocks->key(k):mill?mill->key(k):yawLab?yawLab->key(k):peg?peg->key(k):train?train->key(k):gearLab->key(k)) {
-                if((blocks || mill || yawLab) ? k>='1' && k<='9' : peg ? k>='1' && k<=(peg->perpendicular()?'9':'7') :
+            } else if(canStep() && k==VK_OEM_PERIOD && paused) gearTick();
+            else if(auto message=withPair([k](auto &lab,const char *){return lab.key(k);})) {
+                if((spill || traction || blocks || mill || yawLab) ? k>='1' && k<='9' : peg ? k>='1' && k<=(peg->perpendicular()?'9':'7') :
                    ((k>='1' && k<='3') || k=='M' || k=='C') && (train?train->body().accepted().time:gearLab->time())==0) {
                     paused=true;
                     slowTick=0;
@@ -1530,8 +1569,8 @@ struct Game {
     void tick(bool physicsOnly=false) {
         if(machine || pairedLab()) {
             player.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*.024;
-            player.pitch=std::clamp(player.pitch+(keys[VK_UP]-keys[VK_DOWN])*.019,-1.42,.28);
-            distance=std::clamp(distance+(keys['S']-keys['W'])*.012,.60,(yawLab && gearView==1) || mill || blocks?3.8:2.2);
+            player.pitch=std::clamp(player.pitch+(keys[VK_UP]-keys[VK_DOWN])*.019,-1.42,(spill || traction)?.04:.28);
+            distance=std::clamp(distance+(keys['S']-keys['W'])*.012,.60,(yawLab && gearView==1) || mill || blocks || spill || traction?3.8:2.2);
             if(!paused) {
                 if(pairedLab()) {
                     if(!contactSlow || ++slowTick==10) {slowTick=0;gearTick();}
@@ -2391,6 +2430,8 @@ struct Display {
     }
 #include "draft_view.inl"
 #include "mechanical_view.inl"
+#include "traction_view.inl"
+#include "spill_view.inl"
     void draw(Game &g, Vulkan &renderer) {
         g.update(renderer);
         // Draw HUD primitives in logical coordinates. Restore device pixels
@@ -2401,7 +2442,9 @@ struct Display {
         SetViewportExtEx(dc, width, height, nullptr);
         SelectObject(dc, font);
         if (g.lab || g.inspection || g.site || g.machine || g.pairedLab()) {
-            if(g.blocks) drawBlocks(g,renderer);
+            if(g.spill) drawSpill(g,renderer);
+            else if(g.traction) drawTraction(g,renderer);
+            else if(g.blocks) drawBlocks(g,renderer);
             else if(g.mill) drawMill(g,renderer);
             else if(g.yawLab) drawYaw(g,renderer);
             else if(g.peg) drawPegs(g,renderer);
@@ -3996,6 +4039,14 @@ int play(Style style, int argc, char **argv) {
         bool woodFire=argc==2 && std::string_view(argv[1])=="--wood-fire";
         bool crossed=argc==2 && std::string_view(argv[1])=="--cross-lab";
         bool windDriven=argc==2 && std::string_view(argv[1])=="--sail-lab";
+        if(argc==2 && std::string_view(argv[1])=="--spill-lab") {
+            g.spill.emplace();
+            g.machineKey(VK_HOME);
+        }
+        if(argc==2 && std::string_view(argv[1])=="--traction-lab") {
+            g.traction.emplace();
+            g.machineKey(VK_HOME);
+        }
         if(argc==2 && std::string_view(argv[1])=="--block-lab") {
             g.blocks.emplace();
             g.machineKey(VK_HOME);
@@ -4115,7 +4166,8 @@ int play(Style style, int argc, char **argv) {
             auto now = Clock::now();
             credit += std::chrono::duration<double>(now - last).count();
             last = now;
-            sample.mode = g.blocks ? "blocks" : g.mill ? "mill" : g.yawLab ? "yaw" : g.peg ? (g.peg->field()?"sails":g.peg->perpendicular()?"cross":"pegs") : g.train ? "train" : g.gearLab ? (g.gearLab->solver()?"contact":"gears") : g.machine ? "mechanical" : g.site ? (g.site->trial?(g.site->experimental()?"air-experimental":g.site->adaptive()?"air-series":"air-control"):g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
+            sample.mode = g.spill ? "spill" : g.traction ? "traction"
+                          : g.blocks ? "blocks" : g.mill ? "mill" : g.yawLab ? "yaw" : g.peg ? (g.peg->field()?"sails":g.peg->perpendicular()?"cross":"pegs") : g.train ? "train" : g.gearLab ? (g.gearLab->solver()?"contact":"gears") : g.machine ? "mechanical" : g.site ? (g.site->trial?(g.site->experimental()?"air-experimental":g.site->adaptive()?"air-series":"air-control"):g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
                           : g.array     ? "array"
                           : g.lab     ? "lab"
                           : g.ridge   ? "ridge"

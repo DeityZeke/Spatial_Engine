@@ -1,5 +1,12 @@
 # Experimental results
 
+## Finite spill and disc traction
+
+27 December 2026 · following 5ec0669 · single-threaded Release runs
+
+- [W2 finite spill](Finite_Spill.md) follows 16 kg through flight, a shelf, a gate and a final rest. At 256², localized work averaged 1.22 µs/tick versus 211.52 for a full sweep on the small tray. Dense storage and restart costs remain.
+- [M2b disc traction](Disc_Traction.md) measures rolling, backspin reversal, static limits, slip losses and known edits across 10,000 owners. The known-edit trial assumes the affected owner is supplied.
+
 ## Block motion and rest
 
 2026-12-27 · following b8c7d46 · Windows x64 Release, LLVM MinGW, Ryzen 7 7800X3D · [Population records](2026-12-27-m2a-block.csv) · [Trial records](2026-12-27-m2a-trials.csv) · [Protocol](../README.md#mechanical-populations-blocks-and-water) · [Block Lab](../../games/clearing/README.md#block-lab)

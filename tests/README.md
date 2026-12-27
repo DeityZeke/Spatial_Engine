@@ -1,5 +1,15 @@
 # Acceptance tests
 
+## Finite spill
+
+- [spill](spill.cpp) checks falling head through exact exhaustion, ballistic flight, altered bed and wet landing, valve and target changes, simultaneous transfers, two pools below and above a crest, barriers, wake, failed edits, mass and sensible energy. Compare every tick to a full sweep with four restarts. [Results](../benchmarks/results/Finite_Spill.md)
+- [spill_lab](spill_lab.cpp) checks six playable layouts, both render styles, restart during flight, blocked and opened routes, a lowered divider, overflow, an interrupted stream and final rest. A further 24 seeded runs mix valve, gate, link and stone changes with restart.
+
+## Disc traction
+
+- [traction](traction.cpp) checks impulses, spin, energy, static balance, contact events, rejection and retained rest. Compare 1,000 seeded intervals with smaller steps and match ideal mill phase on the common rolling case. [Results](../benchmarks/results/Disc_Traction.md)
+- [traction_lab](traction_lab.cpp) exercises nine pairs, both scene styles, lane selection, individual wake, drive removal, deterministic restart and rejection of damaged saves.
+
 ## Block motion
 
 - [block_motion](block_motion.cpp) checks volume, inertia, free fall, support removal, stack loads, friction, sliding distance, momentum transfer, initial and swept impacts, wind, slow motion under 10⁻⁹ N, wake, restart and rejection without partial advancement. For the frictionless 4 kg to 16 kg collision at 20 m/s the oracle is 4 m/s and 640 J lost. With 10 m/s² gravity and 0.5/0.25 friction, a 4 kg block holds 19 N and accelerates at 3 m/s² under 22 N.
