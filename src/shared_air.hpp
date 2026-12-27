@@ -69,6 +69,10 @@ class SharedAir {
         double maxResidual{};
         ThermalFlow::Profile pressure;
         double planUs{},settleUs{},gatherUs{},receiverUs{};
+        // Independent velocity reuse, separate from certified inventory plans.
+        size_t movementHolds{},movementRefreshes{},movementExpired{},movementTopology{};
+        size_t movementWind{},movementSources{},movementDrift{},movementChecks{},movementOldestMs{};
+        double validityUs{},movementMaxK{};
         double bindingUs{},gasUs{},mixUs{};
         // Newly staged, distinct gas keys grouped by their first writer.
         // Available for persistent storage. A retired key may recur later.
@@ -138,11 +142,19 @@ class SharedAir {
         std::vector<Trigger> triggers;
         bool certified{};
     };
+    struct Movement {
+        struct Source {Vec point;double watts,intensity;};
+        uint64_t start{};
+        std::vector<Source> sources;
+        std::vector<double> degrees;
+        size_t nonzero{};
+    };
     struct Region {
         Box box;ThermalFlow flow;bool thermal;unsigned age;
         std::shared_ptr<const Window> window{};
         unsigned elapsed{},duration{},pending{};
         std::shared_ptr<const AirPanels> panels{};
+        std::shared_ptr<const Movement> movement{};
         bool planned() const {return window && window->size();}
         Vec centre(int tile) const {
             auto extent=(box.hi-box.lo)*2;
@@ -212,6 +224,9 @@ class SharedAir {
         bool localized{},selective{},indexed{},share{};
         size_t filmDeposits{};
         unsigned period=1;
+        uint64_t start{},end{},maxAge{}; // 60,000 units per second
+        double driftK{};
+        std::vector<Movement::Source> sources;
         bool integrated{},distributed{},incremental{},defer{},predict{},equivalent{};
         bool sparsePlans{},sparseEager{},retainInputs{},commonFractions{},localShelter{};
         virtual std::span<const Routing::Input> oxygenInputs(std::span<const Box>,size_t)=0;
@@ -223,6 +238,7 @@ class SharedAir {
         virtual std::span<const Deposit> stage(std::span<const Region>,std::span<const Box>,
                                                const std::function<double(Vec)> &readJ)=0;
     };
+    bool holdMovement(const Region &,const Exchange &,std::span<const Routing::Input>,Work &) const;
     static void distribute(std::span<Region>,unsigned);
     bool sparsePlan(Window &,const Region &,std::span<const Routing::Input>,
                     std::span<const Routing::Input>,const Exchange &,double) const;

@@ -48,6 +48,27 @@ The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies f
 - Keep the regular pressure guard around coarse disturbances. Never merge a fresh ring of otherwise absent air. With 2 m cells present, advance every resident leaf. The one-metre sleeping distance no longer bounds physical reach. Heat, density and oxygen still advance together every 50 ms. Republish thermal pages only on a change to heat, its weight or representation. The solver still inspects resident state.
 - For a fully awake multiscale solve, cache ordered per-cell pressure contributions. Six equal coefficients use a fixed row. Other rows use an extra list. A panel edit invalidates the cache. Regridding may retain unaffected rows. Eight Jacobi sweeps alternate density buffers. `step(true)` retains the face loop as a control on the same discretization. The [measurements](../benchmarks/results/README.md#multiscale-air) include retained cache capacity. Peak scratch counts principal solve vectors, excluding temporary cache construction, topology staging and allocator overhead.
 
+### Independent movement scheduling
+
+[R11j measurements and handoff](../benchmarks/results/README.md#independent-movement-scheduling) · [API](combustion_air.hpp) · [Guard](shared_air.cpp) · [Tests](../tests/README.md#independent-movement-scheduling).
+
+```cpp
+CombustionAir gas(6,6,{{},{6,6,6}},CombustionAir::Profile::experimental);
+gas.groupOxygen(0);
+gas.configureMovement(400,1);
+gas.light({3.25,.25,3.25},.5,4.5/3600);
+AirMixing mix{.03375,.0225,.001,1e-6};
+auto receipt=gas.advanceTo(gas.nextAppointment(),0,{},nullptr,mix);
+```
+
+Call `configureMovement(maxMs, toleranceK)` on a named Experimental field before advancement. Zero milliseconds preserves the existing schedule. With a 100–500 ms ceiling, zero K selects a fixed lifetime, positive K adds a cumulative temperature guard. The lifetime starts at the **beginning** of the interval whose pre-transport temperatures generated the velocity. A proposed interval must fit completely. A 12 Hz field can use four regular advances within 400 ms. Clip transport at physical interventions as in [R11h](#configurable-atmospheric-advancement).
+
+**Regional decision.** Resolve actual support and local geometry first. A new box, join, split, changed local panels, wind change, change in active source positions or rated heat, or a change greater than 0.025 in last accepted source intensity requires a refresh. A new source or material deposit affects buoyancy on the following advance. Guarded runs compare current represented gas inputs against the projection's immutable temperature departures, including new tiles. Retirement of a nonzero reference sample conservatively triggers refresh. Unrepresented space needs no scan. Dense cases can still visit every represented input. Source matching scans the active list per region.
+
+A held region shares its immutable projected faces and skips fitting, solving and face construction. Heat, soot, oxygen, boundary contributions, films and combustion still use current amounts and actual time. The earlier predictive transport windows take priority on qualifying weak regions. Their own guards and expiry are independent of this movement limit. Mixing still settles and excludes predictive transport as in R11h. No new movement schedule is available for custom coarse pressure or adaptive gas layouts.
+
+**Restart.** Unscheduled checkpoints retain their existing encodings. Scheduled version 4 records the policy and elapsed time. Physical-only saves restart cold. Pressure history additionally records projection start, active source references and temperature input. For a tracked projection save the basis just before its last addition, then reconstruct the faces by replaying that projection on matching geometry. This avoids accepting arbitrary velocities from a file. Future predictive plans are still rebuilt after settling their current amounts. Do not assume identical future arithmetic across a deferred-plan restart.
+
 ### Block-owned atmospheric scheduling
 
 R11i is a [headless experiment](../benchmarks/results/README.md#block-owned-atmospheric-scheduling) in [SharedAir](shared_air.cpp). Set `AirMixing::schedule` with mixing enabled, indexed links and persistent fixed 0.5 m gas in packed order. The default remains `Schedule::indexed`. For example, pass `AirMixing{.03375,.0225,.001,1e-6,true,AirMixing::Schedule::events,2}` through the ordinary experimental combustion advance. The final 2 groups work into 2 m cubes. Gas, oxygen, material and pressure storage keep their existing resolutions.

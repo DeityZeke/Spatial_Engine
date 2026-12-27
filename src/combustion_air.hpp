@@ -66,6 +66,11 @@ class CombustionAir {
     // and a physical event, with the inputs valid BEFORE the event.
     static constexpr uint64_t unitsPerSecond=60000;
     void configureRate(unsigned hz);
+    // Named experimental profile, before the first interval. Zero keeps
+    // the original policy. A positive kelvin guard can shorten each hold.
+    void configureMovement(unsigned maxMs,double toleranceK=0);
+    unsigned movementMs() const {return refreshMs;}
+    double movementTolerance() const {return driftK;}
     unsigned rateHz() const {return frequency;}
     uint64_t timeUnits() const {return accepted;}
     uint64_t nextAppointment() const;
@@ -87,8 +92,10 @@ class CombustionAir {
     // The caller owns the displaced stock. Keep the exact remaining air
     // energy equivalent when changing feed or exchanging charges.
     void setCharge(size_t index,FuelCharge,double remainingAirJ,double kgPerSecond);
-    bool matches(int width,int height,Box bounds,Profile profile) const {
-        return field.width==width && field.height==height && field.world==bounds && preset==profile && !grid && frequency==20 && accepted==elapsed*3000 &&
+    bool matches(int width,int height,Box bounds,Profile profile,bool exact=false,unsigned maxMs=0,double guardK=0) const {
+        return field.width==width && field.height==height && field.world==bounds && preset==profile &&
+               (exact?(grid && !grid->ppm && grid->grouping==Grouping::nearAmbient):!grid) &&
+               refreshMs==maxMs && driftK==guardK && frequency==20 && accepted==elapsed*3000 &&
                field.policy.regionTiles==ThermalFlow::defaultRegionTiles;
     }
     struct Census {
@@ -171,7 +178,8 @@ class CombustionAir {
     AirMixing quietLaw{};
     std::optional<Profile> preset;
     uint64_t elapsed{},accepted{};
-    unsigned frequency=20;
+    unsigned frequency=20,refreshMs{};
+    double driftK{};
     Work evolve(uint64_t,double,std::shared_ptr<const AirPanels>,AirMaterials *,AirMixing);
     Deficits current,next;
     // Stable deficit slots and the order in which receivers first got

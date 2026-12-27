@@ -191,6 +191,17 @@ struct Game {
         if(k=='B') s.setWind(a.wind?-a.wind:-.6);
         if(k==VK_TAB) channel=(channel+1)%(s.trial?4:3);
         if(s.trial) {
+            if(k==VK_F7 && s.extra) {
+                if(!paused) notice="P  Pause before cold setup";
+                else if(!s.cycleSetup()) notice="F6  Restart cold to change airflow";
+                else {
+                    s.view=AirView::experimental;
+                    dirty=true;
+                    notice=s.extra->setup==LabAir::Setup::guarded?"Mixed   /   400 ms or 1 K":
+                           s.extra->setup==LabAir::Setup::mixed?"Mixed   /   Refresh each tick":"Original Experimental";
+                }
+                until=GetTickCount64()+1800;
+            }
             if(k==VK_F6 || k=='N' || k=='Y') {
                 int slot=s.occupant(s.target());
                 if(slot<0) slot=s.held;

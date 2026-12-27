@@ -602,6 +602,13 @@ CombustionAir::Work CombustionAir::advance(double wind,std::shared_ptr<const Air
     return evolve(3000,wind,std::move(panels),materials,mixing);
 }
 
+void CombustionAir::configureMovement(unsigned maxMs,double toleranceK) {
+    require(!elapsed && preset==Profile::experimental && (!maxMs || (maxMs>=100 && maxMs<=500)));
+    require(std::isfinite(toleranceK) && toleranceK>=0 && (maxMs || !toleranceK));
+    refreshMs=maxMs;
+    driftK=toleranceK;
+}
+
 void CombustionAir::configureRate(unsigned hz) {
     require(!elapsed && preset==Profile::experimental && (hz==10 || hz==12 || hz==20));
     frequency=hz;
@@ -668,6 +675,14 @@ CombustionAir::Work CombustionAir::evolve(uint64_t length,double wind,std::share
         return w;
     }
     Step step(*this,wind,dt);
+    if(refreshMs) {
+        step.start=accepted;
+        step.end=accepted+length;
+        step.maxAge=refreshMs*(unitsPerSecond/1000);
+        step.driftK=driftK;
+        for(auto &f:fires) if(f.burner.on && f.burner.fuel>0)
+            step.sources.push_back({f.burner.position,f.burner.model.watts,f.intensity});
+    }
     // A clipped interval cannot reuse or start a uniform-duration plan.
     // The named profile keeps at most 400 ms of certified increments.
     if(length!=unitsPerSecond/frequency) step.period=1;

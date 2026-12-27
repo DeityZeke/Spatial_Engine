@@ -259,6 +259,43 @@ void shutters(Style style) {
     lab.view=AirView::experimental;
     check(!lab.faces().empty());
 }
+void movementSetup(Style style) {
+    DraftSite lab(true,style,LabModels::all);
+    using Setup=LabAir::Setup;
+    check(lab.extra->setup==Setup::original);
+    lab.arrange(8);
+    check(lab.slide(8) && lab.cycleSetup() && lab.extra->setup==Setup::mixed);
+    auto other=style==Style::grid?Style::mesh:Style::grid;
+    for(auto setup:{Setup::mixed,Setup::guarded}) {
+        check(lab.extra->setup==setup && lab.setMaterial(-1,1));
+        check(lab.extra->setup==setup && lab.travel()==8);
+        lab.view=AirView::experimental;
+        bool held=false;
+        for(int i=0;i<120;++i) {
+            lab.step();
+            held|=lab.extra->holds!=0;
+        }
+        check(held==(setup==Setup::guarded) && !lab.cycleSetup());
+        // A paused edit changes the current panels while the held
+        // velocities in the checkpoint belong to the previous layout.
+        check(lab.slide(-8));
+        auto save=lab.checkpoint();
+        DraftSite loaded(true,other,LabModels::all);
+        loaded.restore(save);
+        check(loaded.extra->setup==setup && loaded.checkpoint()==save);
+        for(int i=0;i<20;++i) {
+            for(auto *s:{&lab,&loaded}) {
+                if(i==5 || i==14) check(s->toggleFire());
+                s->step();
+            }
+            check(loaded.extra->gas.checkpoint()==lab.extra->gas.checkpoint());
+        }
+        check(lab.lift()>0);
+        lab.restart();
+        check(lab.extra->setup==setup && lab.slide(8) && lab.cycleSetup());
+    }
+    check(lab.extra->setup==Setup::original);
+}
 void sequence() {
     Replay grid(Style::grid),mesh(Style::mesh);
     for(auto phase:script) {
@@ -304,7 +341,7 @@ int main() {
     try {
         cutMeters();
         sequence();
-        for(auto style:{Style::grid,Style::mesh}) {playable(style);construction(style);shutters(style);}
+        for(auto style:{Style::grid,Style::mesh}) {playable(style);construction(style);shutters(style);movementSetup(style);}
     }
     catch(const std::exception &e) {std::cerr<<e.what()<<'\n';return 1;}
 }

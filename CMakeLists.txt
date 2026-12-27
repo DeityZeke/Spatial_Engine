@@ -51,6 +51,9 @@ add_executable(sparse_evolution_bench EXCLUDE_FROM_ALL benchmarks/sparse_evoluti
 target_link_libraries(sparse_evolution_bench PRIVATE spatial_environment)
 add_executable(fire_bench EXCLUDE_FROM_ALL benchmarks/fires.cpp)
 target_link_libraries(fire_bench PRIVATE spatial_environment)
+# Standalone packed-address experiment. No engine or game dependencies.
+add_executable(spatial_prefix EXCLUDE_FROM_ALL benchmarks/spatial_prefix.cpp)
+
 option(SPATIAL_CLEARING "Build the woodland reference scenario" ON)
 if(SPATIAL_CLEARING)
     add_library(clearing games/clearing/clearing.cpp games/clearing/scene.cpp games/clearing/ridge.cpp games/clearing/heat_lab.cpp games/clearing/workshop.cpp games/clearing/hearth.cpp games/clearing/cabin_save.cpp games/clearing/timber.cpp games/clearing/village.cpp)

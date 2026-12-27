@@ -22,6 +22,18 @@ Launch [Microvoxel AirLab.cmd](../microvoxel/AirLab.cmd) or [Traditional 3D AirL
 
 **Measure the cost.** Press **F3** and let time run. Compare microseconds per tick for each model with the total simulation time per frame. **F4** exports the selected view's counters and each model's elapsed milliseconds per frame. See the [chimney comparison](../../benchmarks/results/README.md#three-playable-atmospheres) for a repeatable experiment.
 
+### Compare airflow schedules
+
+Pause with **P**, press **F6** for a cold start, then press **F7** to cycle the Experimental run. F7 selects its view. The other two runs and the 20 Hz clock stay unchanged.
+
+| F7 selection | Experimental behaviour |
+|---|---|
+| Original (launch default) | Fixed oxygen records and the existing transport path without extra interior mixing. |
+| Mixed | Exact grouped oxygen and indexed heat and soot mixing. Recalculate thermal airflow every tick. |
+| Guarded | Same as Mixed with up to 400 ms of regional movement reuse. A change above 1 K in a represented sample since projection, a changed opening or a change in wind can force an earlier refresh. |
+
+Try **8** and press **]** four times for a 0.125 m² low opening. Start with **P**, hold **Shift** to accelerate and use **X** to flip the opening. In Guarded, the flow readout counts held and newly tracked regions for the last tick and shows the oldest held interval in milliseconds. Open the wall with **Space**, extinguish with **F**, let the panels cool, then refit and relight. For a matched comparison start cold again with the same opening and change only the F7 selection. Cold restarts and material changes keep the selected mode. F5/F9 preserve it in the three-run save. See [measured limits](../../benchmarks/results/README.md#independent-movement-scheduling).
+
 ### Adjustable openings
 
 Press **8** for an open shaft or **9** for a capped shaft. Both select a closed shutter at the bottom of the west wall. Presets rearrange the existing stock and close shutters without resetting the air or fire. For a fresh comparison pause with **P**, press **F6**, then resume.

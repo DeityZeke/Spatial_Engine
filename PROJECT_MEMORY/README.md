@@ -2,6 +2,15 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-26 · R11j independent movement and atmospheric handoff
+
+- Following 0f18593. [Atmospheric measurements and profiles](../benchmarks/results/README.md#independent-movement-scheduling) · [Reproduction](../benchmarks/README.md#independent-movement-scheduling) · [API and continuation](../src/README.md#independent-movement-scheduling) · [Tests](../tests/README.md#independent-movement-scheduling).
+- **Close the planned atmospheric optimization phase.** Keep Original launch settings. In [Air Lab](../games/clearing/README.md#compare-airflow-schedules), P, F6, then F7 cycles Original → Mixed → Guarded. Mixed uses exact grouped oxygen, indexed mixing and fresh thermal evaluation at 20 Hz. Guarded adds `configureMovement(400,1)` to reuse connected velocity fields between transport appointments. Keep 10 Hz guarded for less time-sensitive headless trials. Pressure history version 4 replays the forcing on load. Old transport plans retain their own validity rules.
+- Median elapsed ms per simulated second, baseline → guarded at 20 Hz. Heated 12 m chamber 8.20 → 7.13. Mixed 384 m pair, second half of burn 5.71 → 5.11. Guarded 10 Hz pair 2.88 burning and 4.02 cooling. Expensive pressure spikes remain. The guard is relative to the last local fit. Peak sealed-room source difference against baseline was 4.15 K. Both recovered to full output in 19.179 s after reopening.
+- All 37 Vulkan, 37 CPU and 29 engine-only tests passed. Both Vulkan clients opened at 1920×1080. Inspected cold mode selection, low/high shutter, isolated F5/F9 restore, lift and refit, cooling, relight and wind. See [future simulation architecture](../docs/research/Simulation_Fidelity.md) for simplified atmosphere, persistent ownership, varying fidelity and weather.
+- **Addressing addendum.** [Independent C++20 experiment](../benchmarks/results/README.md#spatial-prefix-experiment), 262,144 cells, three passes, five key widths, three branching choices. Dense 8-bit offsets used 3.50 MiB against 14 MiB flat. Scattered used 28.64 MiB. Test sufficient local population before choosing packing. No coordinate migration.
+- **Next recommendation.** [Mechanical Lab](../docs/research/Simulation_Fidelity.md#mechanical-lab-first-experiment) with a driven flywheel on a supported shaft, braking, exact stop and energy accounting. Then consider a geared second shaft. No mechanics implemented here.
+
 ## 2026-12-26 · R11i block-owned atmospheric scheduling
 
 - Following cb80fa5. [Results and CSV](../benchmarks/results/README.md#block-owned-atmospheric-scheduling) · [Protocol](../benchmarks/README.md#block-owned-atmospheric-scheduling) · [API](../src/README.md#block-owned-atmospheric-scheduling) · [Checks](../tests/README.md#block-owned-atmospheric-scheduling).

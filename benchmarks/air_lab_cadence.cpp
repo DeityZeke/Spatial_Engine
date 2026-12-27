@@ -6,9 +6,11 @@ constexpr bool profile=false;
 namespace allocation {constexpr unsigned live=0;}
 #endif
 #include "air_lab_enclosure.hpp"
+#include <array>
 #include <chrono>
 #include <ctime>
 #include <iomanip>
+#include <initializer_list>
 #include <iostream>
 #include <numeric>
 #include <string_view>
@@ -23,7 +25,7 @@ using Clock=std::chrono::steady_clock;
 using Name=std::string_view;
 using Gas=CombustionAir;
 using Schedule=AirMixing::Schedule;
-bool owners=false;
+bool owners=false,movement=false;
 constexpr Name modes[]={"indexed","sweep","events","subcycle","hybrid"};
 constexpr auto units=Gas::unitsPerSecond;
 double cpuMs() {
@@ -36,6 +38,62 @@ double cpuMs() {
     return 1000.*std::clock()/CLOCKS_PER_SEC;
 #endif
 }
+// Sample only at common physical instants. The fixed diagnostic buffer
+// lives outside the per-trial allocation meter and the timed advances.
+struct Observation {
+    uint64_t time{};
+    double source{},plume{},soot{},oxygen{},fire{},flow{};
+};
+struct History {
+    std::array<Observation,640> samples{};
+    size_t count{};
+};
+struct MovementStats {
+    size_t projections{},operatorsBuilt{},iterations{},peakIterations{},shared{},direct{},fallbacks{};
+    size_t holds{},refreshes{},expired{},topology{},wind{},sources{},drift{},checks{},oldest{};
+    size_t peakRegions{},observations{};
+    double maxK{},validityUs{},lookupUs{},prepareUs{},fitUs{},solveUs{},facesUs{},maxSolveUs{},imbalance{};
+    double debtUs{},peakDebtUs{};
+    Observation error{};
+    void add(const SharedAir::Work &a) {
+        projections+=a.projections;
+        operatorsBuilt+=a.operators;
+        iterations+=a.iterations;
+        peakIterations=std::max(peakIterations,a.iterations);
+        shared+=a.sharedProjections;
+        direct+=a.directSolves;
+        fallbacks+=a.fallbacks;
+        holds+=a.movementHolds;
+        refreshes+=a.movementRefreshes;
+        expired+=a.movementExpired;
+        topology+=a.movementTopology;
+        wind+=a.movementWind;
+        sources+=a.movementSources;
+        drift+=a.movementDrift;
+        checks+=a.movementChecks;
+        oldest=std::max(oldest,size_t(a.movementOldestMs));
+        peakRegions=std::max(peakRegions,a.regions);
+        maxK=std::max(maxK,a.movementMaxK);
+        validityUs+=a.validityUs;
+        lookupUs+=a.pressure.lookupUs;
+        prepareUs+=a.pressure.prepareUs;
+        fitUs+=a.pressure.fitUs;
+        solveUs+=a.pressure.solveUs;
+        facesUs+=a.pressure.facesUs;
+        maxSolveUs=std::max(maxSolveUs,a.pressure.solveUs);
+        imbalance=std::max(imbalance,a.imbalance);
+    }
+    void compare(Observation v,const Observation &base) {
+        valid(v.time==base.time);
+        ++observations;
+        error.source=std::max(error.source,std::abs(v.source-base.source));
+        error.plume=std::max(error.plume,std::abs(v.plume-base.plume));
+        error.soot=std::max(error.soot,std::abs(v.soot-base.soot));
+        error.oxygen=std::max(error.oxygen,std::abs(v.oxygen-base.oxygen));
+        error.fire=std::max(error.fire,std::abs(v.fire-base.fire));
+        error.flow=std::max(error.flow,std::abs(v.flow-base.flow));
+    }
+};
 struct Stats {
     size_t solves{},holds{},deferred{},fresh{},retired{},peakTiles{},merges{},splits{},idle{};
     double pressure{},transfer{},mix{},oxygen{},films{},publish{},maintenance{};
@@ -85,6 +143,11 @@ struct Run {
     double input{},produced{},consumed{},exportJ{},exportG{},exportO{},fuel{};
     Schedule schedule=Schedule::indexed;
     unsigned metres=1;
+    unsigned maxMs{};
+    double guardK{};
+    History *trace{};
+    size_t cursor{};
+    bool reference{};
     Run(Name name,int size,int rate,bool exact,bool enabled,int repeat):
         test(name),edge(size),hz(rate),pass(repeat),grouped(exact),mix(enabled),baseline(allocation::live),
         shift{size*.5-3,0,size*.5-3},
@@ -92,7 +155,9 @@ struct Run {
             Gas::Profile::experimental,profile,ThermalFlow::maxRegionTiles) {
         gas.configureRate(hz);
         if(grouped) gas.groupOxygen(0);
-        if(test=="tails") {
+        if(test=="extent") {
+            gas.light({8.25,.25,8.25},1,4.5/3600);
+        } else if(test=="tails") {
             gas.light({16.25,.25,2.25},1,1./3600);
         } else if(test=="pair") {
             for(double x:{64.25,448.25}) gas.light({x,.75,2.25},.6,4.5/3600);
@@ -106,6 +171,19 @@ struct Run {
             walls=bindPanels(setup.stock,{},panels);
             gas.light(setup.fire.position,1,WoodRack::rates[2]/3600,WoodRack::charge(0));
         }
+    }
+    Observation observe() const {
+        auto &source=gas.sources().front();
+        auto p=source.burner.position;
+        auto &air=gas.air();
+        auto above=air.at(p+Vec{0,2,0});
+        double flow=0;
+        if(panels) {
+            for(double x:{3.25,3.75}) for(double z:{3.25,3.75})
+                flow+=air.flux(shift+Vec{x,3,z},1);
+        } else flow=air.flux({p.x,1,p.z},1);
+        return {gas.timeUnits(),air.at(p).joules/150,above.joules/150,above.smoke*8,
+                gas.oxygen(p),source.intensity,flow};
     }
     void charge(Vec p,double joules) {
         gas.relocate(0,p);
@@ -133,6 +211,7 @@ struct Run {
         law.ownerMetres=metres;
         if(schedule==Schedule::subcycle) law.fastEndX=edge/2;
         Stats stats;
+        MovementStats moves;
         std::vector<double> times;
         times.reserve(size_t(duration*hz)+2);
         double full=-1,minFire=1,subUs=0,first=0;
@@ -155,7 +234,19 @@ struct Run {
             if(!first) first=double(next-start)/units;
             events+=next-start!=units/hz;
             deadlines+=us>1e6*(next-start)/units;
+            if(movement) {
+                moves.debtUs=std::max(0.,moves.debtUs+us-1e6*(next-start)/units);
+                moves.peakDebtUs=std::max(moves.peakDebtUs,moves.debtUs);
+                if(trace && (next%units==0 || next==end)) {
+                    auto now=observe();
+                    valid(cursor<trace->samples.size());
+                    if(reference) trace->samples[trace->count++]=now;
+                    valid(cursor<trace->count);
+                    moves.compare(now,trace->samples[cursor++]);
+                }
+            }
             for(auto w:{&result.first,result.second.get()}) if(w) {
+                if(movement) moves.add(w->air);
                 stats.add(*w);
                 input+=w->used.airJ;
                 produced+=1000*w->used.sootKg;
@@ -219,6 +310,16 @@ struct Run {
             <<','<<stats.ownerSignals/n<<','<<stats.ownerChecks/n<<','<<stats.heatChecks/n<<','<<stats.sootChecks/n
             <<','<<stats.ownerCrossings/n<<','<<stats.secondChecks/n<<','<<stats.mixCells/n<<','<<stats.mixTiles/n
             <<','<<stats.scheduleUs/n;
+        if(movement) std::cout<<','<<modes[int(schedule)]<<','<<maxMs<<','<<guardK
+            <<','<<moves.projections<<','<<moves.operatorsBuilt<<','<<moves.iterations<<','<<moves.peakIterations
+            <<','<<moves.shared<<','<<moves.direct<<','<<moves.fallbacks<<','<<moves.peakRegions
+            <<','<<moves.holds<<','<<moves.refreshes<<','<<moves.expired<<','<<moves.topology
+            <<','<<moves.wind<<','<<moves.sources<<','<<moves.drift<<','<<moves.checks<<','<<moves.oldest
+            <<','<<moves.maxK<<','<<moves.validityUs/n<<','<<moves.lookupUs/n<<','<<moves.prepareUs/n
+            <<','<<moves.fitUs/n<<','<<moves.solveUs/n<<','<<moves.facesUs/n<<','<<moves.maxSolveUs
+            <<','<<moves.imbalance<<','<<moves.peakDebtUs<<','<<stats.scheduleUs/n<<','<<stats.mixOwners/n
+            <<','<<moves.observations<<','<<moves.error.source<<','<<moves.error.plume<<','<<moves.error.soot
+            <<','<<moves.error.oxygen<<','<<moves.error.fire<<','<<moves.error.flow;
         std::cout<<std::endl;
     }
     void spikes() {
@@ -248,9 +349,18 @@ struct Run {
             phase("cool",20);
         } else if(test=="array") {
             phase("spread",5);
-            for(int i=0;i<20;++i) gas.relocate(i,{20.25+i,.25,2.25});
+            if(movement) {
+                for(int i=1;i<19;++i) gas.enable(i,false);
+                phase("two_lit",10);
+            }
+            for(int i=0;i<20;++i) {
+                gas.relocate(i,{20.25+i,.25,2.25});
+                if(movement) gas.enable(i,true);
+            }
             phase("cluster",5);
-        } else if(owners && test=="chamber") {
+        } else if(test=="extent") {
+            phase("single",5);
+        } else if((owners || movement) && test=="chamber") {
             phase("warm",20);
             gas.enable(0,false);
             phase("cool",10);
@@ -265,7 +375,8 @@ struct Run {
                 valid(site.slide(gap));
                 panels=site.trial->policy.panels;
                 walls=bindPanels(site.air,gap?walls:AirMaterials{},panels);
-                phase(gap==0?"sealed":gap==1?"slit":"reopen",gap?60:240);
+                double seconds=movement?(gap==0?240.037:gap==1?59.984:59.979):(gap?60:240);
+                phase(gap==0?"sealed":gap==1?"slit":"reopen",seconds);
             }
         } else if(test=="cycle") {
             for(int i=0;i<5;++i) {
@@ -288,6 +399,58 @@ struct Run {
         }
     }
 };
+
+// The first diagnostic option in each fixture supplies the 20 Hz history.
+// Non-instrumented repeats rotate order and exclude all intermediate reads.
+struct Option {
+    unsigned maxMs{};
+    double guardK{};
+    int hz=20;
+    bool exact=true,hybrid=false;
+};
+void compareMovement(Name test,int edge,bool mixing,std::initializer_list<Option> options) {
+    History history;
+    for(int pass=0;pass<(profile?1:3);++pass) for(size_t i=0;i<options.size();++i) {
+        auto option=options.begin()[(i+pass)%options.size()];
+        Run r(test,edge,option.hz,option.exact,mixing,pass+1);
+        r.maxMs=option.maxMs;
+        r.guardK=option.guardK;
+        if(option.maxMs) r.gas.configureMovement(option.maxMs,option.guardK);
+        if(option.hybrid) {
+            r.schedule=Schedule::hybrid;
+            r.metres=2;
+        }
+        if(profile) {
+            r.trace=&history;
+            r.reference=i==0;
+        }
+        r.run();
+        if(profile) valid(r.cursor==history.count);
+    }
+}
+void movementMatrix() {
+    constexpr Option baseline{},fixed{200},guarded{400,1},relaxed{400,5};
+    constexpr Option hybrid{400,1,20,true,true},fixedOxygen{400,1,20,false};
+    constexpr Option base12{0,0,12},base10{0,0,10},guard12{400,1,12},guard10{400,1,10};
+    if(profile) {
+        for(int w:{6,12}) {
+            compareMovement("chamber",w,true,{baseline,{100},fixed,{400},{500},guarded,relaxed,
+                                               hybrid,fixedOxygen,base12,guard12,base10,guard10});
+            compareMovement("chamber",w,false,{baseline,fixed,guarded});
+        }
+        compareMovement("pair",512,false,{baseline,fixed,guarded,guard10});
+        compareMovement("pair",512,true,{baseline,fixed,guarded,relaxed,hybrid,base12,guard12,base10,guard10});
+        for(int w:{16,64,256}) compareMovement("extent",w,true,{baseline,guarded});
+        compareMovement("array",512,true,{baseline,fixed,guarded});
+        compareMovement("field",12,true,{baseline,fixed,guarded,relaxed});
+        compareMovement("shutter",6,true,{baseline,fixed,guarded,relaxed,guard10});
+        compareMovement("cycle",6,true,{baseline,guarded});
+        compareMovement("sustained",12,true,{baseline,guarded});
+    } else {
+        for(int w:{6,12}) compareMovement("chamber",w,true,{baseline,fixed,guarded,relaxed,guard10,base10});
+        compareMovement("pair",512,true,{baseline,fixed,guarded,guard10,base10});
+    }
+}
 }
 // Isolated weak pulse below pressure activation, centred far from boundaries.
 void pulse() {
@@ -316,7 +479,8 @@ int main(int argc,char **argv) try {
     if(argc==2 && Name(argv[1])=="--pulse") {pulse();return 0;}
     if(argc==2 && profile && Name(argv[1])=="--spikes") {Run("chamber",12,20,true,true,1).spikes();return 0;}
     owners=argc==2 && Name(argv[1])=="--owners";
-    if(!owners && argc!=1) return 2;
+    movement=argc==2 && Name(argv[1])=="--movement";
+    if(!owners && !movement && argc!=1) return 2;
     std::cout<<"test,edge,mix,exact,hz,pass,phase,time_s,duration_s,advances,clipped,diffusion,advection,conduction,split_us,overruns,"
         "cpu_ms_s,wall_ms_s,mean_us,median_us,p95_us,p99_us,max_us,worst_s,solves,holds,deferred_tiles,idle,peak_tiles,"
         "new_gas,retired,merges,splits,pressure_us,transfer_us,mix_us,oxygen_us,walls_us,publish_us,maintenance_us,"
@@ -324,7 +488,12 @@ int main(int argc,char **argv) try {
         "source_C,probe_C,probe_g_m3,solid_C,draft_m3_s,in_m3_s,out_m3_s,first_s,full_s,fire,min_fire,o2,fuel_kg,gas_J,solid_J,"
         "export_J,gas_g,export_g,deficit_m3,export_m3,error_J,error_g,error_m3";
     if(owners) std::cout<<",schedule,metres,mixOwners,heatOwners,sootOwners,nextOwners,ownerSignals,ownerChecks,heatChecks,sootChecks,ownerCrossings,secondChecks,mixCells,mixTiles,scheduleUs";
+    if(movement) std::cout<<",schedule,max_ms,guard_K,projections,operators,iterations,peak_iterations,shared,direct,fallbacks,peak_regions,"
+        "movement_holds,refreshes,expired,topology,wind,sources,drift,checks,oldest_ms,max_K,validity_us,lookup_us,prepare_us,"
+        "fit_us,solve_us,faces_us,max_solve_us,imbalance,peak_debt_us,schedule_us,mix_owners,samples,"
+        "delta_source_K,delta_plume_K,delta_soot_g_m3,delta_o2,delta_fire,delta_flow_m3_s";
     std::cout<<'\n';
+    if(movement) {movementMatrix();return 0;}
     if(owners) {
         Run seed("tails",512,20,true,true,0);
         seed.seed();

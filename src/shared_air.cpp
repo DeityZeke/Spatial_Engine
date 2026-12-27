@@ -1159,6 +1159,50 @@ namespace {
 constexpr double maxDriftK=.01;
 }
 
+// Same support, local panels and wind have already been established.
+// Check the last accepted forcing, never a succession of small changes.
+bool SharedAir::holdMovement(const Region &prior,const Exchange &step,
+                             std::span<const Routing::Input> inputs,Work &w) const {
+    auto &m=*prior.movement;
+    auto unchanged=[&] {
+        size_t index=0;
+        for(auto &s:step.sources) if(prior.box.contains(s.point)) {
+            if(index==m.sources.size()) return false;
+            auto &a=m.sources[index++];
+            if(a.point!=s.point || a.watts!=s.watts || std::abs(a.intensity-s.intensity)>.025) return false;
+        }
+        return index==m.sources.size();
+    };
+    if(!unchanged()) {
+        ++w.movementSources;
+        return false;
+    }
+    // Refresh early if the next transport interval would straddle expiry.
+    if(step.end-m.start>step.maxAge) {
+        ++w.movementExpired;
+        return false;
+    }
+    if(step.driftK) {
+        size_t present=0;
+        double peak=0;
+        // These are the represented gas inputs only. A missing reference
+        // sample triggers a conservative refresh, including retirement.
+        for(auto [slot,tile]:inputs) {
+            auto before=m.degrees[tile];
+            present+=before!=0;
+            auto now=values[slot].second.joules/(AirField::capacity*.125);
+            peak=std::max(peak,std::abs(now-before));
+        }
+        w.movementChecks+=inputs.size();
+        w.movementMaxK=std::max(w.movementMaxK,peak);
+        if(peak>step.driftK || present!=m.nonzero) {
+            ++w.movementDrift;
+            return false;
+        }
+    }
+    return true;
+}
+
 // Reserve retained phases in relative time. Index zero means the very
 // next tick. Assign largest new supports first, with spatial tie breaks.
 // Disjoint boxes have distinct lower corners. No timing or reader input.
@@ -1885,12 +1929,29 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         work.cells+=n;
         if(work.cells>budget) throw std::length_error("Shared air movement budget");
         bool carry=previous!=regions.end() && previous->pending;
+        bool independent=exchange && exchange->maxAge && routes;
+        bool reuse=false;
+        if(independent && !carry) {
+            Timer check(policy.timings);
+            if(previous==regions.end() || changed) ++work.movementTopology;
+            else if(speed!=wind) ++work.movementWind;
+            else if(previous->movement)
+                reuse=holdMovement(*previous,*exchange,routes->inputs[staged.size()],work);
+            if(check.on) work.validityUs+=std::chrono::duration<double,std::micro>(
+                Timer::Clock::now()-check.start).count();
+        }
+        // Keep the existing weak-region planner first in line. Only
+        // bypass its input gather when the region cannot be enrolled.
+        bool candidate=routes && exchange->period>1 && !speed && !wind &&
+            !walls && !priorWalls && !exchange->driven(b);
+        bool skipGather=reuse && !candidate;
         Timer gather(policy.timings);
         bool certified=carry && exchange->predict;
         bool thermal=certified;
         std::vector<double> degrees;
-        if(!certified) degrees.resize(n+1);
-        if(certified) {
+        if(!certified && !skipGather) degrees.resize(n+1);
+        if(skipGather) thermal=previous->thermal;
+        else if(certified) {
             work.guardSkips+=n;
         } else if(routes) {
             auto &inputs=routes->inputs[staged.size()];
@@ -1918,8 +1979,7 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         // External inputs always participate. Certified temperature bounds
         // apply only to an uninterrupted interval.
         // Only a matching support can inherit an accepted pressure window.
-        bool eligible=routes && exchange->period>1 && thermal && !speed && !wind &&
-            !walls && !priorWalls && !exchange->driven(b) &&
+        bool eligible=candidate && thermal &&
             (certified || std::all_of(degrees.begin(),degrees.end(),[](double t){return std::abs(t)<=1;}));
         bool valid=eligible && previous!=regions.end() && previous->window &&
             (certified || previous->window->matches(degrees));
@@ -1929,10 +1989,12 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         if(gather.on) work.gatherUs+=std::chrono::duration<double,std::micro>(
             Timer::Clock::now()-gather.start).count();
         ThermalFlow::Work w;
-        if(!hold && (policy.fresh || previous==regions.end() || thermal || previous->thermal ||
+        reuse=reuse && !eligible;
+        bool track=independent && !eligible && thermal;
+        if(!hold && !reuse && (policy.fresh || previous==regions.end() || thermal || previous->thermal ||
            speed!=wind || changed)) {
             if(policy.timings) w.profile=&work.pressure;
-            flow.project(degrees,speed,walls,w,compare && !walls?&batch:nullptr,eligible);
+            flow.project(degrees,speed,walls,w,compare && !walls?&batch:nullptr,eligible || track);
             ++work.projections;
             work.sharedProjections+=w.shared;
             work.sharedBuilds+=w.sharedBuild;
@@ -1954,6 +2016,21 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         work.imbalance=std::max(work.imbalance,w.maxImbalance);
         staged.push_back({b,std::move(flow),thermal,age});
         if(local) staged.back().panels=walls;
+        if(reuse) {
+            auto &m=staged.back().movement;
+            m=previous->movement;
+            ++work.movementHolds;
+            work.movementOldestMs=std::max(work.movementOldestMs,size_t((exchange->end-m->start)/60));
+        } else if(track) {
+            auto m=std::make_shared<Movement>();
+            m->start=exchange->start;
+            for(auto &s:exchange->sources) if(b.contains(s.point)) m->sources.push_back(s);
+            m->degrees=std::move(degrees);
+            if(exchange->driftK) m->nonzero=std::count_if(m->degrees.begin(),m->degrees.end(),
+                                                         [](double t){return t!=0;});
+            staged.back().movement=std::move(m);
+            ++work.movementRefreshes;
+        }
         if(eligible) {
             auto &r=staged.back();
             if(hold) {

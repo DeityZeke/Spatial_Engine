@@ -1,6 +1,6 @@
 # Hexadecimal spatial addressing
 
-**Deferred research candidate · 2026-12-26.** Revisit during spatial storage research or engine consolidation. No coordinate format, implementation or migration is selected. See [aligned grid ownership](../Spatial_Addressing_and_Query_Contracts.md#2-aligned-grid-ownership) and [reference frames](../Spatial_Addressing_and_Query_Contracts.md#3-reference-frames-and-conversion).
+**Explored in isolation · 2026-12-26.** [Standalone benchmark](../../benchmarks/spatial_prefix.cpp) · [Protocol](../../benchmarks/README.md#spatial-prefix-experiment) · [Results](../../benchmarks/results/README.md#spatial-prefix-experiment). Engine integration and format selection remain deferred. See [aligned grid ownership](../Spatial_Addressing_and_Query_Contracts.md#2-aligned-grid-ownership) and [reference frames](../Spatial_Addressing_and_Query_Contracts.md#3-reference-frames-and-conversion).
 
 ## A readable binary address
 
@@ -30,6 +30,12 @@ Deferred extensions, 2026-12-26. Compare three independent directional flags, on
 Investigate 64-bit world, 48-bit domain, 32-bit regional and 16-bit local coordinates per axis, plus smaller sufficient offsets. A parent could supply common upper bits for aligned descendants at the existing 1/1,024 m increment. Compare sparse compressed radix paths, skipped levels and occupancy masks. Preserve arbitrary branching and sparse absence. Independently moving or rotated frames still require explicit transforms.
 
 [R11g oxygen storage](../../benchmarks/results/README.md#independent-oxygen-storage) motivates testing shared addressing overhead. Its measurements establish no coordinate format. R11h changes no spatial addresses.
+
+## Scope of the first experiment
+
+Signed world indices provide the control. Each aligned parent supplies the upper bits of each axis. The leaf stores only 48, 32, 16 or 8 low bits. Masking operates on binary indices. Negative cells use mathematical floor, so the neighbours across zero are −1 and 0. The packed index tests all five widths and the independent static count test uses compressed paths with one, two or four bits per axis per branch. Hexadecimal display imposes no tree shape.
+
+The measurements support investigating per-allocation selection. Directory and slack costs dominated widely separated points. Consider retaining a direct record until shared prefixes pay for their metadata. Keep separate octant flags, intermediate inherited widths inside a dynamic multilevel index, production geometry, [simulation authority](Simulation_Fidelity.md#when-a-summary-can-advance-the-world), procedural generation and changes of frame for future comparisons.
 
 ## Candidates and checks
 

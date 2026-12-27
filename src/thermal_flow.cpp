@@ -251,6 +251,7 @@ struct ThermalFlow::State {
     std::shared_ptr<const Geometry> graph;
     std::shared_ptr<const Values> unitWind;
     std::vector<std::shared_ptr<const Pattern>> patterns;
+    bool addedLast{};
     Values potential;
     std::vector<FlowParcelGrid::Faces> faces;
 
@@ -364,10 +365,14 @@ struct ThermalFlow::State {
 
 // Save only normalized forcing vectors. Reproject them on load rather
 // than trusting serialized velocities, edge numbering or matrix caches.
-void ThermalFlow::writeBasis(records::Writer &w) const {
+void ThermalFlow::writeBasis(records::Writer &w,bool beforeProjection) const {
     require(current && mode==Mode::basis && resolution==Resolution::fine);
-    w.put(unsigned(current->patterns.size()));
-    for(auto &p:current->patterns) {
+    // To reproduce the held velocities bit for bit, replay the last
+    // projection from its forcing. A reset restarted from an empty basis.
+    auto count=unsigned(current->patterns.size())-unsigned(beforeProjection && current->addedLast);
+    w.put(count);
+    for(unsigned i=0;i<count;++i) {
+        auto &p=current->patterns[i];
         w.put(unsigned(p->driver.size()));
         for(double v:p->driver) w.real(v);
     }
@@ -466,6 +471,7 @@ void ThermalFlow::project(Values &degrees,double wind,std::shared_ptr<const AirP
     auto &g=*staged->graph;
     require(degrees.size()==(g.tiles.empty()?size_t(g.n):g.tiles.size())+1 && degrees.back()==0);
     staged->solve(*this,wind,degrees,w);
+    staged->addedLast=w.addedPattern;
     if(batch) {
         // Bounded linear search, with a normal local solve on overflow.
         Measure save(w.profile);

@@ -42,7 +42,13 @@ struct LabAir {
     Gas exports{};
     std::vector<Box> previous; // last solved layout can differ from a paused edit
     size_t prepared{},links{};
-    LabAir();
+    enum class Setup { original, mixed, guarded };
+    Setup setup=Setup::original;
+    size_t holds{},refreshes{},oldestMs{};
+    explicit LabAir(Setup=Setup::original);
+    const char *name() const {
+        return setup==Setup::guarded?"Guarded":setup==Setup::mixed?"Mixed":"Original";
+    }
     const Burner &fire() const {return gas.sources().front().burner;}
     FieldReading at(Vec) const;
     double lift() const;
@@ -92,6 +98,7 @@ struct DraftSite {
     const MaterialAssembly &panel(int slot) const;
     double panelEnergy() const;
     void restart();
+    bool cycleSetup();
     bool setMaterial(int slot,size_t type); // -1 selects the full stock before tick one
     void swapBundle();
     void cycleRate();
@@ -109,7 +116,8 @@ struct DraftSite {
     Scene panelGeometry(Style) const;
     Scene scene(Style) const;
   private:
-    DraftSite(bool,std::optional<Style>,LabModels,const DraftSite *design,int slot,size_t type);
+    DraftSite(bool,std::optional<Style>,LabModels,const DraftSite *design,int slot,size_t type,
+              std::optional<LabAir::Setup> setup={});
     void layout(const std::vector<std::optional<Box>> &,std::span<const int> travel={});
     void invalidateFlow();
 };

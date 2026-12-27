@@ -43,6 +43,10 @@ This is a map by experiment family. For individual runs and negative results use
 - Sandbox.6D and `examples/Spatial.Fire.Sample/Program.cs` separate power and smoke emission. The public-client trial reported 3,998 smoke records and 71 heat records with independent 40 kJ and 3 U inputs. Inspect `examples/Spatial.Draft.Sample/RiseProbe.cs` for the diagnostic. Its smoke units and source rules do not establish a fuel or oxygen calibration for our engine.
 - ED.1B.3C.1–2 and `experiments/Environmental.Dynamics/Inventory.cs` cover inventory depletion, restored state and interval consistency. When consumption approaches the available quantity, compare one complete interval, smaller steps and restart. Check that fuel, oxygen, heat and emitted mass all use the same accepted burn amount.
 
+## Movement reuse for R11j
+
+Rechecked the read-only sibling's `docs/EF.3C.md`. It reports reusable prepared transfers in passive rooms and a 10.05 K local error when movement was frozen during heated circulation. This informed the local probe and cumulative drift checks in [R11j](../../benchmarks/results/README.md#independent-movement-scheduling). Our solver reuses projected velocities separately from its older certified transfer plans. No sibling implementation or test data was imported.
+
 ## Activity dependencies for R11i
 
 The sibling's read-only `experiments/Spatial.Activity/Inventory.cs` separates frozen and changing information and uses masks and aligned spatial keys. The useful comparison is whether unchanged local inventory proves inactivity. A linear temperature gradient can have zero net change while each interior face carries energy. [R11i](../../tests/README.md#block-owned-atmospheric-scheduling) preserves those appointments and tests the column against the expected number of conducting faces. Independent C++ implementation. No imported source, timings or dependency.

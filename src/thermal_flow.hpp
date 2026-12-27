@@ -38,7 +38,7 @@ class ThermalFlow {
   private:
     friend class SharedAir;
     friend class CombustionAir;
-    void writeBasis(records::Writer &) const;
+    void writeBasis(records::Writer &,bool beforeProjection=false) const;
     void rebuildBasis(records::Reader &,std::shared_ptr<const AirPanels>);
     struct Partition;
     struct Geometry;

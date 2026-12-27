@@ -610,6 +610,162 @@ void selective(CombustionAir::Execution mode) {
     for(double wind:{.75,0.,-.5,0.}) for(int i=0;i<8;++i) step(wind);
     check(held.air().at(right)==frozen);
 }
+void movementDeadlines() {
+    using Gas=CombustionAir;
+    Gas reference(6,4,world,Gas::Profile::reference);
+    reject([&]{reference.configureMovement(200);});
+    // The clipped support occupies the whole domain once the source is hot.
+    // Wind reversal establishes an unambiguous new 200 ms validity interval.
+    constexpr Vec p{.75,.75,.75};
+    Gas a(2,2,{{},{2,2,2}});
+    reject([&]{a.configureMovement(501);});
+    reject([&]{a.configureMovement(200,-1);});
+    a.configureMovement(200);
+    a.groupOxygen(0);
+    a.light(p,1,rate);
+    for(int i=0;i<4;++i) a.advance(-.5);
+    reject([&]{a.configureMovement(400);});
+    auto start=a.timeUnits();
+    auto refresh=a.advanceTo(start+27*60,.5).first.air;
+    check(refresh.movementWind==1 && refresh.projections==1);
+    auto retained=a;
+    auto saved=retained.checkpoint(Gas::History::pressure);
+    auto unread=a;
+    // Reconstruct the donor balance independently at the probe for each
+    // held step. Wind is fixed, but donors and elapsed time change.
+    constexpr Vec axes[]={{1,0,0},{0,1,0},{0,0,1}};
+    auto missing=[&](Vec q) {return (AirField::oxygen-a.oxygen(q))*.125;};
+    for(int ms:{50,100,150,200}) {
+        uint64_t end=start+ms*60;
+        double seconds=double(end-a.timeUnits())/Gas::unitsPerSecond;
+        auto gas=a.air().at(p);
+        double oxygen=missing(p);
+        for(int d=0;d<3;++d) for(double side:{-1.,1.}) {
+            Vec face=p+axes[d]*(side*.25);
+            double outward=side*retained.air().flux(face,d);
+            Vec donor=outward>0?p:p+axes[d]*(side*.5);
+            double fraction=outward*seconds/.125;
+            gas.joules-=fraction*a.air().at(donor).joules;
+            gas.smoke-=fraction*a.air().at(donor).smoke;
+            oxygen-=fraction*missing(donor);
+        }
+        auto w=a.advanceTo(end,.5).first;
+        unread.advanceTo(end,.5);
+        check(w.air.movementHolds==1 && !w.air.projections && !w.air.planned);
+        near(a.air().at(p).joules,gas.joules+w.used.airJ,1e-8);
+        near(a.air().at(p).smoke,gas.smoke+1000*w.used.sootKg);
+        near(missing(p),oxygen+w.used.oxygenKg/density);
+    }
+    check(a.checkpoint(Gas::History::pressure)==unread.checkpoint(Gas::History::pressure));
+    check(retained.checkpoint(Gas::History::pressure)==saved);
+    auto due=a.advance(.5).air;
+    check(due.movementExpired==1 && due.projections==1 && !due.movementHolds);
+    for(bool on:{false,true}) {
+        a.enable(0,on);
+        auto change=a.advance(.5);
+        check(change.air.movementSources==1 && !change.air.movementHolds);
+        check((change.used.airJ>0)==on);
+    }
+}
+
+void movementGeometry() {
+    using Gas=CombustionAir;
+    constexpr AirMixing law{.03375,.0225,.001,1e-6,true,AirMixing::Schedule::hybrid,2};
+    Gas a(6,4,world);
+    a.configureMovement(400);
+    a.groupOxygen(0);
+    auto vent=room(1,false),capped=room(1,true);
+    a.light(source,1,rate);
+    for(int i=0;i<60;++i) {
+        auto w=a.advance(0,vent,nullptr,law);
+        if(w.air.movementHolds && a.air().flux(flue,1)>0) break;
+        check(i!=59);
+    }
+    // Cap the chimney between nominal transport appointments. No flow
+    // from a previous publication can pass through the new barrier.
+    auto end=a.nextAppointment();
+    a.advanceTo(end-17*60,0,vent,nullptr,law);
+    check(a.air().flux(flue,1)>0);
+    auto sealed=a.advanceTo(end,0,capped,nullptr,law).first.air;
+    check(sealed.movementTopology && !sealed.movementHolds);
+    near(a.air().flux(flue,1),0);
+    auto open=a.advance(0,vent,nullptr,law).air;
+    check(open.movementTopology && a.air().flux(flue,1)>0);
+    // Fail after staging a different wind. A retry must retain the last
+    // committed clock, source budgets, movement and gas inventories.
+    FuelProperties hot;
+    hot.joules=1e10;
+    auto id=a.light(source,1,.1,FuelCharge(hot));
+    auto control=a;
+    auto before=a.checkpoint(Gas::History::pressure);
+    reject([&]{a.advance(-.5,vent,nullptr,law);});
+    check(a.checkpoint(Gas::History::pressure)==before);
+    for(auto *g:{&a,&control}) {
+        g->enable(id,false);
+        g->advance(0,vent,nullptr,law);
+    }
+    check(a.checkpoint(Gas::History::pressure)==control.checkpoint(Gas::History::pressure));
+}
+
+void movementRegions() {
+    // Changes to the west slab leave the east pressure support intact.
+    // Bridging the supports and removing the bridge changes both.
+    constexpr Vec west{3.75,.25,2.25},east{15.75,.25,2.25};
+    auto walls=[](bool edit,bool bridge) {
+        Scene scene;
+        auto slab=[&](double x,double height) {
+            gridBox(scene,{{x-1./32,0,2},{x+1./32,height,3}},unsigned(scene.items.size()+1),0);
+        };
+        slab(4,edit?.5:1.);
+        slab(16,1);
+        if(bridge) for(int x=6;x<16;x+=2) slab(x,1);
+        return IndependentAir::panels(20,4,scene);
+    };
+    CombustionAir a(20,4,{{},{20,4,6}});
+    a.configureMovement(500);
+    for(auto p:{west,east}) a.light(p,1,rate);
+    auto split=walls(false,false),edit=walls(true,false),join=walls(true,true);
+    double heat=0,soot=0,oxygen=0;
+    auto step=[&](auto panels) {
+        auto w=a.advance(0,panels);
+        heat+=w.used.airJ-w.air.exported.joules;
+        soot+=1000*w.used.sootKg-w.air.exported.smoke;
+        oxygen+=w.used.oxygenKg/density-w.exportedDeficit;
+        near(a.air().inventory().joules,heat,1e-7);
+        near(a.air().inventory().smoke,soot);
+        near(a.deficit(),oxygen);
+        return w.air;
+    };
+    for(int i=0;i<4;++i) step(split);
+    auto local=step(edit);
+    check(local.regions==2 && local.movementTopology==1 && local.movementHolds==1);
+    auto together=step(join);
+    check(together.regions==1 && !together.movementHolds && a.air().sameRegion(west,east));
+    auto apart=step(edit);
+    check(apart.regions==2 && !apart.movementHolds && !a.air().sameRegion(west,east));
+}
+
+void movementAndPlans() {
+    // A dense, weak residual qualifies for certified deferred transport.
+    // Its own bounded appointment takes precedence until a wind change.
+    CombustionAir a(2,2,{{},{2,2,2}}),baseline=a;
+    a.configureMovement(400,1);
+    for(auto *g:{&a,&baseline}) {
+        g->groupOxygen(0);
+        for(double x=.25;x<2;x+=.5) for(double y=.25;y<2;y+=.5) for(double z=.25;z<2;z+=.5)
+            g->light({x,y,z},1e-6,rate);
+        g->advance(0);
+    }
+    for(double wind:{0.,0.,.5}) {
+        auto w=a.advance(wind).air;
+        baseline.advance(wind);
+        check(!w.movementHolds);
+        if(wind) check(w.settledTiles==64 && w.movementRefreshes==1);
+        else check(w.deferredTiles==64 && !w.movementRefreshes);
+        check(a.air().inventory()==baseline.air().inventory() && a.deficit()==baseline.deficit());
+    }
+}
+
 void cadence() {
     using E=CombustionAir::Execution;
     reject([]{CombustionAir a(6,4,world,R::fine,false,E::movement,0);});
@@ -1234,6 +1390,10 @@ int main() {
         routes(R::mixed,e);
         if(e!=E::local) selective(e);
     }
+    movementDeadlines();
+    movementGeometry();
+    movementRegions();
+    movementAndPlans();
     cadence();
     distribution();
     partialCoverage();

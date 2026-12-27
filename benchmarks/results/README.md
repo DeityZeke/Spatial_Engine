@@ -1,5 +1,89 @@
 # Experimental results
 
+## Independent movement scheduling
+
+2026-12-26 · R11j after 0f18593 · Windows Release, LLVM MinGW. [Three serial repeats](2026-12-26-r11j-repeat.csv) · [Diagnostic comparisons](2026-12-26-r11j-profile.csv) · [Protocol](../README.md#independent-movement-scheduling) · [Checks](../../tests/README.md#independent-movement-scheduling) · [Play both labs](../../games/clearing/README.md#compare-airflow-schedules).
+
+**Holding a regional velocity field saved work even while transporting current inventories every step.** Savings came mainly from fewer pressure fits and face rebuilds. A single difficult solve can still dominate a frame. Changes to combustion and local heat were measurable even with conservation checks passing.
+
+### Complete cost
+
+Median of three per-phase elapsed means in ms of serial work per simulated second. Exact grouped oxygen, indexed mixing. Guarded means up to 400 ms with a 1 K cumulative temperature guard. Each unscheduled column retains the established baseline at that transport rate.
+
+| Phase | 20 Hz baseline | 20 Hz fixed 200 ms | 20 Hz guarded | 10 Hz baseline | 10 Hz guarded |
+|---|---:|---:|---:|---:|---:|
+| 6 m heat | 6.45 | 5.08 | 4.88 | 3.29 | 3.11 |
+| 6 m cool | 6.02 | 5.55 | 5.59 | 3.56 | 3.35 |
+| 12 m heat | 8.20 | 7.28 | 7.13 | 5.31 | 4.82 |
+| 12 m cool | 19.48 | 17.72 | 16.63 | 13.57 | 13.03 |
+| 384 m pair, second 30 s | 5.71 | 5.10 | 5.11 | 3.07 | 2.88 |
+| Pair cooling, 120 s | 8.05 | 7.11 | 7.11 | 4.29 | 4.02 |
+
+The 6 m heating baseline ranged from 5.45 to 7.07 ms/s. Guarded ranged from 4.87 to 5.24. In 12 m, heating fell about 13%. There the median p95 was 1.16 versus 1.14 ms **per advance**. For the late pair, 20 Hz baseline and guarded thread CPU medians were 5.73 and 5.21 ms/s. At 10 Hz guarded the pair took 3.13 ms/s burning and 4.04 cooling. The sustained 4 ms CPU objective remains workload dependent. Lower transport frequency accounts for most of the 10 Hz saving.
+
+### Physical tradeoffs
+
+The diagnostic run sampled once per simulated second and at phase boundaries. It compared numerical histories with the matched 20 Hz indexed case. These are sampled differences, without external calibration.
+
+| 6 m, first 20 s | Projections | Fresh solves | Peak source difference (K) | Peak draft difference (m³/s) |
+|---|---:|---:|---:|---:|
+| 20 Hz baseline | 400 | 28 | 0 | 0 |
+| 100 ms | 201 | 28 | 0.250 | 0.00144 |
+| 200 ms | 102 | 27 | 0.822 | 0.00265 |
+| 400 ms | 51 | 23 | 2.127 | 0.00919 |
+| 500 ms | 42 | 23 | 3.304 | 0.01023 |
+| 400 ms, 1 K | 91 | 27 | 0.315 | 0.00743 |
+| 400 ms, 5 K | 57 | 25 | 0.605 | 0.01027 |
+| 12 Hz, 400 ms, 1 K | 84 | 27 | 0.903 | 0.00668 |
+| 10 Hz, 400 ms, 1 K | 75 | 27 | 1.263 | 0.01040 |
+
+In the 20 Hz guarded chamber the drift check forced 55 early refreshes and validity checks averaged 1.58 µs per advance. The guard limits divergence from each region's **own last projection input**. Differences from another simulation can grow larger. In the sealed shutter trial, the largest source discrepancy was 4.15 K and fire intensity differed by up to 2.47 percentage points. At 240.037 s baseline and guarded intensities were 59.67% and 60.60%. Both recovered to full output 19.179 s after reopening. Total fuel burned by 360 s was 360.96 versus 358.14 g. After five heat/cool cycles the baseline retained 165.22 kJ in gas and 832.20 kJ in walls versus 164.89 and 832.12 kJ guarded.
+
+Across 294 rows the largest absolute residuals were below 1.40 × 10⁻⁸ J, 1.13 × 10⁻¹³ g soot and 4.27 × 10⁻¹⁴ m³ oxygen deficit. Peak measured projection imbalance was below 7.75 × 10⁻¹¹ m³/s. No measured call required a stability split or exceeded its physical interval. The [tests](../../tests/README.md#independent-movement-scheduling) also check off-grid events and rejection. Small residuals alone cannot certify accurate movement.
+
+### Scaling limits
+
+Single diagnostic runs with timing and allocation instrumentation. Use these to identify costs and compare populations.
+
+- Increasing a cube from 16 to 64 to 256 m around one five-second burn left 1,454 gas records and 1,440 peak movement tiles throughout. Guarded live allocations were about 808 kB with 1.08 MB peak in all three. Elapsed cost ranged from 2.44 to 2.47 ms/s. No broad dependence on empty extent appeared in this fixture.
+- For the late 384 m pair, guarded elapsed cost was 1.02 ms/s without mixing and 5.16 with it. The no-mixing cooldown still logged 1,245 earlier weak-window holds. The mixed pair kept 3,884 gas records and 1.38 MB live, 1.81 MB peak. Guard checks averaged 2.80 µs. At 12 Hz with mixing and guarding the late pair needed 3.61 ms/s.
+- Twenty separated burners cost 19.62 ms/s guarded. Two remaining lit among 18 cooling disturbances cost 36.97. Relocating and relighting all 20 into a cluster cost 63.84 with 24,663 gas records and 11.12 MB peak. The baseline costs were 21.44, 41.88 and 69.73. Earlier disturbances persist across these phases. This sequence cannot isolate spacing alone. The four-source field also had regressions, including 14.51 versus 13.27 ms/s during its two-source phase.
+- In the final 20 s of the sustained 12 m chamber, guarded pressure work fell from 339 to 81 µs per advance, including 13.6 µs of guard checks. Projections fell from 400 to 50. Both still hit a 185-iteration solve taking about 12.5 ms. The complete guarded phase cost 23.06 ms/s against 28.99 baseline. All 13,824 gas tiles were represented. Connected pressure solves, movement checks in dense regions, gas layout changes and oxygen repacking can still touch large populations.
+- In the 12 m heating profile, exact oxygen grouping reduced guarded live allocation from 2.55 to 2.28 MB. Hybrid selected the dense mixing path in the chamber. Keep the [sparse-tail evidence](#block-owned-atmospheric-scheduling) separate.
+
+### Atmospheric handoff
+
+Keep the named Experimental backend with equivalent projection, separable solving and fallback, local panels, incremental routing, selective publication, distributed renewal and eligible deferred plans. Preserve the original launch settings and reference solvers.
+
+| Use | Selection |
+|---|---|
+| General experiment | **Guarded** at 20 Hz, exact grouped oxygen, indexed mixing, 400 ms ceiling and 1 K guard. |
+| Responsive comparisons | **Mixed** at 20 Hz with the same channels and pressure evaluation each active thermal step. Prefer this for sensitive combustion comparisons. |
+| Economical headless run | Guarded at 10 Hz where coarser response is acceptable. It still runs detailed physics. |
+| Further research | Hybrid for predominantly quiet populations. Keep unconditional long holds, 5 K guards, owner subcycling and approximate oxygen grouping out of the main comparison. |
+
+Stop this optimization phase here. Retain [profile and hierarchy research](../../docs/research/Simulation_Fidelity.md) for consolidation, including simplified atmosphere, multiscale authority and weather exchange. The [Mechanical Lab proposal](../../docs/research/Simulation_Fidelity.md#mechanical-lab-first-experiment) starts with a driven shaft and brake.
+
+## Spatial prefix experiment
+
+2026-12-26 · Windows Release, LLVM MinGW. [Point index](2026-12-26-r11j-keys.csv) · [Static hierarchy](2026-12-26-r11j-hierarchy.csv) · [Protocol](../README.md#spatial-prefix-experiment) · [Research](../../docs/research/Hexadecimal_Spatial_Addressing.md).
+
+**Sharing a prefix helps when many records share a parent.** The same representation can cost more memory and time for isolated records. Each run used 262,144 positions. Figures are median live container allocation in MiB and median random lookup ns over three passes. Include the four-byte ID, allocation slack and parent directory. Exclude allocator internals, the separate index object and the fixture.
+
+| Axis bits | Packed XYZ bytes | Dense MiB | Clusters MiB | Scattered MiB | Dense ns | Scattered ns |
+|---|---:|---:|---:|---:|---:|---:|
+| 64 flat | 24 | 14.00 | 14.00 | 14.00 | 18.6 | 18.9 |
+| 48 | 18 | 11.00 | 11.05 | 36.14 | 30.7 | 49.3 |
+| 32 | 12 | 8.00 | 8.05 | 33.14 | 26.8 | 36.8 |
+| 16 | 6 | 5.00 | 5.05 | 30.14 | 26.1 | 43.8 |
+| 8 | 3 | 3.50 | 3.52 | 28.64 | 26.1 | 34.5 |
+
+The 8-bit hash directory needed eight parents in the dense case, 553 for clusters and 262,144 for scattered cells. Dense neighbour lookup improved from 21.3 to 17.0 ns while random lookup slowed. After moves and removals the 229,376 survivors serialized to 1.61 MB dense or 7.34 MB scattered against 6.42 MB flat. The ordered 16-bit directory sped up some ordered workloads but scattered random lookup took 172 ns.
+
+The separate static count test allowed 8, 64 or 4,096 possible children per branch while allocating only occupied paths. Median counts took 32.8, 30.3 and 32.5 ns on dense points and 110.2, 97.5 and 94.5 ns on scattered points. All used 16 MiB live because vector capacities rounded to the same allocation despite distinct node counts. The best measured branching depended on distribution. These are read-only aggregate counts with full coordinates. They do not establish edit costs for a compressed hierarchy.
+
+Retain signed coordinates as the control. Evaluate packing per sufficiently populated allocation with a flat fallback for isolated records during storage consolidation. No engine coordinate or save format was changed by this experiment.
+
 ## Block-owned atmospheric scheduling
 
 2026-12-26 · R11i following cb80fa5. Windows Release, LLVM MinGW. [Four serial passes](2026-12-26-r11i-repeat.csv) · [Diagnostic run](2026-12-26-r11i-profile.csv) · [Protocol](../README.md#block-owned-atmospheric-scheduling) · [Tests](../../tests/README.md#block-owned-atmospheric-scheduling).

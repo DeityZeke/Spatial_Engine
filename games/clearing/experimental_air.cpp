@@ -8,7 +8,9 @@ double feed(const WoodRack &rack) {
     return rack.rates.at(rack.feed)*(1-rack.moisture.at(rack.selected))/3600;
 }
 }
-LabAir::LabAir() {
+LabAir::LabAir(Setup choice):setup(choice) {
+    if(setup!=Setup::original) gas.groupOxygen(0);
+    if(setup==Setup::guarded) gas.configureMovement(400,1);
     gas.light({3.25,.25,3.25},.5,feed(wood),wood.charge(0));
 }
 FieldReading LabAir::at(Vec p) const {
@@ -34,7 +36,11 @@ void LabAir::advance(const AirField &layout,const Comparison &pair) {
     size_t open=3*11*12*12;
     if(!pair.fresh && pair.policy.panels)
         for(auto &t:panelTiles(*pair.policy.panels,{6,6,6})) open-=t.open==0;
-    auto w=gas.advance(layout.wind,pair.policy.panels,&solids);
+    AirMixing law=setup==Setup::original?AirMixing{}:AirMixing{.03375,.0225,.001,1e-6};
+    auto w=gas.advance(layout.wind,pair.policy.panels,&solids,law);
+    holds=w.air.movementHolds;
+    refreshes=w.air.movementRefreshes;
+    oldestMs=w.air.movementOldestMs;
     if(!pair.fresh) previous.swap(staged);
     exports=exports+Gas{0,w.air.exported.joules,-w.exportedDeficit,w.air.exported.smoke};
     prepared=w.air.cells;
@@ -48,7 +54,9 @@ Gas LabAir::residual() const {
                v.smoke-1000*u.sootKg}+exports;
 }
 void LabAir::audit(const AirField &layout,const WoodRack &rack) const {
-    valid(gas.matches(6,6,bounds,CombustionAir::Profile::experimental) && gas.ticks()==layout.ticks &&
+    bool guarded=setup==Setup::guarded;
+    valid(gas.matches(6,6,bounds,CombustionAir::Profile::experimental,setup!=Setup::original,
+                      guarded?400:0,guarded?1:0) && gas.ticks()==layout.ticks &&
           gas.sources().size()==1 && fire().position==layout.fires.front().position &&
           (!fire().on || fire().fuel) && wood.feed==rack.feed && wood.selected==rack.selected);
     auto &source=gas.sources().front();

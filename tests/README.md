@@ -1,5 +1,15 @@
 # Acceptance tests
 
+## Independent movement scheduling
+
+- [Combustion tests](combustion_air.cpp) reconstruct six donor faces by hand through a 27 ms refresh, 23 ms hold and subsequent regular advances. Check heat, smoke, oxygen, expiry, wind reversal, reader isolation, source changes, chimney cap between deadlines, reopening, rejected fuel injection and retry. Editing a local slab preserves the distant hold. Joining and separating supports rebuilds the affected movement. A weak 64-record fixture checks deferred-plan precedence and settlement.
+- [Restart tests](combustion_checkpoint.cpp) accumulate several individually sub-threshold changes. Verify a refresh against the original forcing. Save a held projection at 20, 12 and 10 Hz, compare the regenerated faces and pressure history bytes, cap the shaft and reload again. Check cold physical-only restoration separately.
+- [Air Lab](air_lab.cpp) cycles cold settings, changes material, runs the shutter and resumes a paused edit in the opposite geometry style. Verify the guarded run actually holds movement, the mixed control does not and the selected profile survives restart. Both Vulkan clients were also exercised with F7, preset 8, a low and high shutter, F5/F9, removing and fitting a panel, cooling, relighting and wind. See [results](../benchmarks/results/README.md#independent-movement-scheduling).
+
+## Spatial prefix checks
+
+The [standalone benchmark](../benchmarks/spatial_prefix.cpp) checks signed masking against floor division including the two extreme signed values and cells on either side of zero. It checks overflow rejection, shuffled probes, six neighbours, lower-corner probes, ID preservation on moves, removed keys and reconstruction after serialization. The separate sparse hierarchy compares each count with a floor-indexed map for the tested levels. These are checked inside the [benchmark runs](../benchmarks/results/README.md#spatial-prefix-experiment), outside CTest.
+
 ## Block-owned atmospheric scheduling
 
 [Shared air](shared_air.cpp) exercises an empty queue, signed heat and opposite soot transfers, both owner widths, frozen arrivals, wind reversal, reader isolation, a dormant face woken from its neighbour, a linear column carrying heat with zero interior change, and changes of owner width. Independent two-half-step calculations check both directions across a fast/slow interface, including counterflow, one-step soot and conserved inventories.

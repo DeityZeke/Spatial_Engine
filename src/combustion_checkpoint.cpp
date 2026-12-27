@@ -12,8 +12,8 @@ using records::valid;
 save::Bytes CombustionAir::checkpoint(History history) const {
     valid(preset.has_value() && fires.size()<=maxRecords && field.records()<=maxRecords && current.cells.size()<=maxRecords);
     records::Writer w;
-    bool timed=frequency!=20 || accepted!=elapsed*3000;
-    w.put(timed?0x03414353:grid?0x02414353:magic);
+    bool timed=refreshMs || frequency!=20 || accepted!=elapsed*3000;
+    w.put(refreshMs?0x04414353:timed?0x03414353:grid?0x02414353:magic);
     w.put(*preset==Profile::experimental);
     w.put(field.width);
     w.put(field.height);
@@ -24,6 +24,10 @@ save::Bytes CombustionAir::checkpoint(History history) const {
         w.put(frequency);
         w.wide(accepted);
         w.put(bool(grid));
+        if(refreshMs) {
+            w.put(refreshMs);
+            w.real(driftK);
+        }
     }
     w.put(unsigned(fires.size()));
     for(auto &f:fires) {
@@ -79,7 +83,19 @@ save::Bytes CombustionAir::checkpoint(History history) const {
         w.put(unsigned(field.regions.size()));
         for(auto &region:field.regions) {
             w.box(region.box);
-            region.flow.writeBasis(w);
+            auto &m=region.movement;
+            region.flow.writeBasis(w,bool(m));
+            if(refreshMs) w.put(bool(m));
+            if(m) {
+                w.wide(m->start);
+                w.put(unsigned(m->sources.size()));
+                for(auto &s:m->sources) {
+                    w.vec(s.point);
+                    w.real(s.watts);
+                    w.real(s.intensity);
+                }
+                for(double t:m->degrees) w.real(t);
+            }
         }
     }
     w.put(records::checksum(w.data));
@@ -91,7 +107,8 @@ CombustionAir CombustionAir::restore(records::View bytes,std::shared_ptr<const A
     records::Reader r{bytes.first(bytes.size()-4)},tail{bytes.last(4)};
     valid(tail.get()==records::checksum(r.rest));
     unsigned version=r.get();
-    bool timed=version==0x03414353;
+    bool scheduled=version==0x04414353;
+    bool timed=scheduled || version==0x03414353;
     valid(version==magic || version==0x02414353 || timed);
     auto profile=r.get(),w=r.get(),h=r.get();
     valid(profile<2 && w<=512 && h<=512);
@@ -105,6 +122,11 @@ CombustionAir CombustionAir::restore(records::View bytes,std::shared_ptr<const A
         valid(grouped<=1 && ticks<=result.accepted &&
               ticks>=result.accepted/(unitsPerSecond/result.frequency)+(result.accepted%(unitsPerSecond/result.frequency)!=0));
         if(grouped) result.groupOxygen(0);
+        if(scheduled) {
+            auto ms=r.get();
+            valid(ms!=0);
+            result.configureMovement(ms,r.real());
+        }
     } else {
         valid(ticks<=UINT64_MAX/3000);
         result.accepted=ticks*3000;
@@ -205,10 +227,36 @@ CombustionAir CombustionAir::restore(records::View bytes,std::shared_ptr<const A
             flow.exterior=bounds;
             auto local=panels && result.options.localShelter?pressurePanels(*panels,box,nullptr):nullptr;
             flow.rebuildBasis(r,result.options.localShelter?local:panels);
-            // Force a fresh fit even on the first quiet step. No future
-            // increments or pressure hold are authorized by the file.
+            // Only scheduled, non-window histories can reconstruct an
+            // unexpired projection. Never trust serialized face velocities.
+            auto held=scheduled?r.get():0;
+            valid(held<=1);
+            std::shared_ptr<SharedAir::Movement> m;
+            if(held) {
+                m=std::make_shared<SharedAir::Movement>();
+                m->start=r.wide();
+                valid(m->start<result.accepted && result.accepted-m->start<=result.refreshMs*60);
+                auto sources=r.get();
+                valid(sources<=result.fires.size() && sources<=r.rest.size()/40);
+                for(unsigned j=0;j<sources;++j) {
+                    auto point=r.vec();
+                    double watts=r.real(),intensity=r.real();
+                    valid(box.contains(point) && watts>=0 && intensity>=0 && intensity<=1);
+                    m->sources.push_back({point,watts,intensity});
+                }
+                m->degrees.resize(size_t(span.x*span.y*span.z)+1);
+                for(auto &v:m->degrees) {
+                    v=r.real();
+                    valid(v>=-200 && v<=2000);
+                    m->nonzero+=v!=0;
+                }
+                valid(m->degrees.back()==0 && m->nonzero);
+                ThermalFlow::Work work;
+                flow.project(m->degrees,field.wind,local,work,nullptr,true);
+            }
             field.regions.push_back({box,std::move(flow),true,0});
             field.regions.back().panels=std::move(local);
+            field.regions.back().movement=std::move(m);
         }
     }
     valid(r.rest.empty());

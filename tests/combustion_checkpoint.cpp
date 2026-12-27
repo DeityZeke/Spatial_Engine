@@ -66,6 +66,67 @@ void replay(Mode mode) {
     corrupt.put(records::checksum(data));
     reject([&]{CombustionAir::restore(corrupt.data);});
 }
+void scheduledPressure() {
+    using Gas=CombustionAir;
+    constexpr auto pressure=Gas::History::pressure;
+    constexpr AirMixing law{.03375,.0225,.001,1e-6};
+    auto panels=room(1,false);
+    // About 0.15 K of thermal input per step. The cumulative forcing
+    // exceeds 0.35 K even though every individual change is smaller.
+    Gas slow(6,4,world);
+    slow.configureMovement(500,.35);
+    slow.light(source,1,22.5/(.05*16.8e6*.6));
+    int held=0;
+    bool crossed=false;
+    for(int i=0;i<30;++i) {
+        double before=slow.air().at(source).joules;
+        auto w=slow.advance(0,panels,nullptr,law).air;
+        check(std::abs(slow.air().at(source).joules-before)<.35*150);
+        if(w.movementDrift) {
+            check(held>=2 && w.movementMaxK>.35 && w.movementRefreshes && !w.movementExpired);
+            crossed=true;
+            break;
+        }
+        held=w.movementHolds?held+1:0;
+    }
+    check(crossed);
+
+    for(unsigned hz:{10,12,20}) for(double guard:{0.,1.}) {
+        Gas a(6,4,world);
+        a.configureMovement(400,guard);
+        a.configureRate(hz);
+        a.groupOxygen(0);
+        a.light(source,1,rate);
+        bool resumed=false;
+        for(int i=0;i<150;++i) {
+            auto w=a.advanceTo(a.nextAppointment(),.25,panels,nullptr,law);
+            if(!w.first.air.movementHolds || w.first.air.movementOldestMs>=300) continue;
+            auto cold=Gas::restore(a.checkpoint());
+            check(cold.movementMs()==400 && cold.movementTolerance()==guard && !cold.air().operatorAt(source));
+            verify(a,cold);
+            auto saved=a.checkpoint(pressure);
+            auto b=Gas::restore(saved,panels);
+            check(b.checkpoint(pressure)==saved && a.air().flux(flue,1)==b.air().flux(flue,1));
+            auto cap=room(1,true);
+            for(int j=0;j<20;++j) {
+                if(j==12) for(auto *g:{&a,&b}) g->enable(0,false);
+                auto walls=j<6?panels:cap;
+                double wind=j<9?.25:-.25;
+                auto x=a.advanceTo(a.nextAppointment(),wind,walls,nullptr,law);
+                auto y=b.advanceTo(b.nextAppointment(),wind,walls,nullptr,law);
+                check(x.first.air.movementHolds==y.first.air.movementHolds);
+                check(a.air().flux(flue,1)==b.air().flux(flue,1));
+                if(j==6) b=Gas::restore(b.checkpoint(pressure),walls);
+                check(a.checkpoint(pressure)==b.checkpoint(pressure));
+            }
+            verify(a,b);
+            resumed=true;
+            break;
+        }
+        check(resumed);
+    }
+}
+
 void timed(int hz) {
     using Gas=CombustionAir;
     constexpr auto second=Gas::unitsPerSecond;
@@ -206,6 +267,7 @@ void pending(int hz) {
 }
 int main() {
     try {
+        scheduledPressure();
         for(auto mode:{Mode::reference,Mode::experimental}) replay(mode);
         for(int hz:{20,12,10}) {pending(hz);timed(hz);}
         CombustionAir idle(6,4,world);

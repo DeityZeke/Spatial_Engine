@@ -13,13 +13,14 @@
             // Matched source readings. Each column uses its own fuel and oxygen.
             label(16,16,300,mint,"AIR LAB    /    %s    %s    %.1f s",g.style==Style::grid?"Grid":"Mesh",
                   g.paused?"Paused":g.keys[VK_SHIFT]?"16x":"Live",a.ticks*a.dt);
-            label(16,44,300,ivory,"Q   View    /    %s    %s",site.experimental()?"Experimental":site.adaptive()?"Series":"Control",site.extra?"":"(pair)");
+            label(16,44,300,ivory,"Q   View    /    %s    %s",site.experimental()?"Exp.":site.adaptive()?"Series":"Control",
+                  site.experimental()?site.extra->name():site.extra?"":"(pair)");
             label(16,72,300,gold,"%s      %s     %.1f kg/h",wind,source.on?"Lit":"Off",rack.rates[rack.feed]);
             label(16,100,300,soft,"Bundle   %.0f%% water     %s",100*rack.moisture[rack.selected],
                   g.flowOverlay?"Arrows on":"Arrows off");
             if(!g.profile.active || g.profile.right) {
                 const char *rows[]={"Model","Air C","O2 %","Fire kW","Wood g","Soot mg"};
-                const char *names[]={"Series","Control","Exp."};
+                const char *names[]={"Series","Control",site.extra && site.extra->setup!=LabAir::Setup::original?site.extra->name():"Exp."};
                 for(int i=0;i<6;++i) label(16,140+26*i,82,i?soft:ivory,"%s",rows[i]);
                 for(int i=0;i<(site.extra?3:2);++i) {
                     auto &fire=i==2?site.extra->fire():i?a.fires.front():field.burners().front();
@@ -167,9 +168,14 @@
             else if(sealed && a.ticks<1200 && site.editing)
                 caption(351,398,"Hold Shift to heat, then Space to lift",ivory);
             else if(g.channel==1) caption(422,398,"Soot tint amplified",ivory);
+            else if(site.experimental() && pair.fresh && site.extra->setup==LabAir::Setup::guarded)
+                label(324,398,372,mint,"Flow   %zu held    %zu new    %zu ms",
+                      site.extra->holds,site.extra->refreshes,site.extra->oldestMs);
             if(site.editing) caption(16,436,"Space  Lift / fit    J/L  X    I/K  Y    U/O  Z    T  Rotate    V  Move fire    E  Focus    Home  Overview",gold,992);
             else caption(16,436,"C   Show editor      Space   Lift / fit      E   Focus face      Home   Overview",gold,992);
-            if(g.paused && !a.ticks) caption(16,466,"COLD SETUP     Y  Cycle all panels     N  Cycle selected panel     C  Edit     P  Start",mint,992);
+            if(g.paused && !a.ticks) caption(16,466,site.extra?
+                "COLD SETUP    F7  Airflow mode    Y  All panels    N  Selected panel    C  Edit    P  Start":
+                "COLD SETUP     Y  Cycle all panels     N  Cycle selected panel     C  Edit     P  Start",mint,992);
             else caption(16,466,"0 Clear  1 Wall  2 Yard  3 Seal  4 Gap  5 Crossflow  6 Shaft  7 Cap  8 Shutter  9 Capped  C Edit  P + F6 Cold setup",ivory,992);
             caption(16,496,"Q  Compare    A  Arrows    Tab  Section    F  Fire    M  Wood    R  Feed    G  Wind    B  Reverse    P  Pause    Shift  16x",mint,992);
             caption(16,526,"Drag / arrows   Orbit      W/S   Zoom      F5   Save lab      F9   Load lab      F3   Profile      H   Hide      Esc   Exit",ivory,992);

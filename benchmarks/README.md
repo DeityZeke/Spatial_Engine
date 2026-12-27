@@ -2,6 +2,40 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Independent movement scheduling
+
+R11j · [Cadence driver](air_lab_cadence.cpp) · [Results](results/README.md#independent-movement-scheduling) · [API](../src/README.md#independent-movement-scheduling). Windows Release, clearing enabled. Run these separately with the machine otherwise idle.
+
+```powershell
+cmake --build build --target air_lab_cadence_profile air_lab_cadence
+build/air_lab_cadence_profile.exe --movement | Set-Content -Encoding ascii build/r11j-profile.csv
+build/air_lab_cadence.exe --movement | Set-Content -Encoding ascii build/r11j-repeat.csv
+```
+
+Use the Experimental profile. Unless marked otherwise, use exact grouped oxygen and indexed mixing (0.03375 and 0.0225 m²/s, 0.001 K and 10⁻⁶ g/m³ deadbands). Compare the existing schedule (`max_ms=0`) with fixed 100, 200, 400 and 500 ms ceilings and 400 ms guarded at 1 or 5 K. The 6 and 12 m chambers heat for 20 s and coast for 10 s. Include fixed oxygen, hybrid 2 m mixing, no mixing and 12/10 Hz controls in the diagnostic matrix. The ordinary executable rotates three passes through subsets on mixed chambers and the mixed 384 m pair. Use medians of per-phase means. Repeat timing excludes intermediate observation. CPU is sampled over the phase loop, including statistics and any diagnostics. Short phases can span very few Windows accounting quanta.
+
+Reuse the [R11i pair and field](#block-owned-atmospheric-scheduling) with the same elapsed intervals. Also compare a single fire at (8.25, 0.25, 8.25) m over 5 s in 16, 64 and 256 m cubes. For the array, run 20 spread fires for 5 s, keep two burning for 10 s, then relight and relocate all 20 at 1 m spacing for 5 s. Earlier disturbances remain. The sealed chamber opens to a slit at 240.037 s and reopens at 300.021 s. Stop at 360 s. Include five one-minute burn and one-minute cooldown cycles and the sustained 12 m chamber through 200 s.
+
+- The profile compares against the first 20 Hz indexed case per fixture and mixing setting at each integer second and phase end. `delta_*` are maximum absolute differences over those samples. Measure at the first burner, 2 m above it and through the shaft at y = 3 m or a single upward tile at y = 1 m for unenclosed cases. Oxygen and fire deltas are fractions. A row with zero samples has no comparison.
+- `projections` includes basis fits and equivalent responses. `solves` measures fresh solves. `holds` concerns existing weak windows. `movement_holds` counts independent regional reuses. `refreshes` counts newly tracked thermal fields. Invalidation counters include new topology and checks that can precede window selection. `checks` counts temperature comparisons. `max_K` is the largest checked departure, including rejected holds. `oldest_ms` is the oldest held age through an accepted endpoint, truncated to milliseconds.
+- `validity_us` times the regional guard. Preparation of the source list, retention and publication are included in complete advances. Stage costs are means per outer advance except maxima and summed split time. `peak_iterations` and `max_solve_us` are maxima of substep totals across regions. `peak_debt_us` carries excess elapsed cost forward within each phase and allows spare time to repay it. Inherit the [cadence accounting](#configurable-atmospheric-advancement).
+
+## Spatial prefix experiment
+
+[Standalone C++20 driver](spatial_prefix.cpp) · [Results](results/README.md#spatial-prefix-experiment) · [Addressing research](../docs/research/Hexadecimal_Spatial_Addressing.md). No engine or game link. Use a little-endian Release build.
+
+```powershell
+cmake --build build --target spatial_prefix
+build/spatial_prefix.exe 262144 3 | Set-Content -Encoding ascii build/r11j-keys.csv
+build/spatial_prefix.exe --hierarchy 262144 3 | Set-Content -Encoding ascii build/r11j-hierarchy.csv
+```
+
+Each case starts with one signed XYZ cell index per record at 1/1024 m pitch. Use a 64³ cube around zero, 512 clusters of 8³ cells or individual points distributed across a 61-bit range per axis. Use seed 721 and rotate trials over three passes. The 64-bit flat control and 48/32/16/8-bit packed offsets share open-addressed leaves with 32-bit IDs. Parent lookup uses a hash table or, for the extra 16-bit comparison, an ordered tree. Directory keys retain full origins in memory.
+
+Record requested allocator bytes including directory, slack and reallocation peaks. Object bytes are separate. Exclude process overhead, fixture, oracle and wire buffers. Times are ns per operation. Query ordered and shuffled keys, six axial neighbours and masked lower corners at levels 1, 3, 8, 13, 16, 32 and 48. Move every eighth entry by +65,537 units in X and erase the next eighth. Serialize live entries and rebuild. The wire header uses 5 bytes. Each block writes three shared high parts and a 4-byte count, then occupied low parts and IDs.
+
+The separate static hierarchy stores full points and compressed paths with 1, 2 or 4 bits per axis per level. Time construction including sorting per input and count queries per probe. Only occupied children are stored. Query half-open cubes at levels 0, 4, 8, 12, 16, 32 and 48 in shuffled order with every other X reflected across the origin. Compare every count against independent floor-based maps. This measures aggregate lookup separately from key packing.
+
 ## Block-owned atmospheric scheduling
 
 R11i reuses the [cadence driver](air_lab_cadence.cpp), [clock and diagnostics](#configurable-atmospheric-advancement). Windows Release with `SPATIAL_CLEARING=ON`. Run serially. Omitting the option retains the R11h workloads and schema.

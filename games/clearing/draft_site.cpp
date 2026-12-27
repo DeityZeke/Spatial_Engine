@@ -4,6 +4,7 @@
 namespace clearing {
 namespace {
 constexpr unsigned draftMagic=0x01544644,woodMagic=0x01464457,legacyLab=0x0142414c,labMagic=0x0242414c,threeMagic=0x0342414c;
+constexpr unsigned scheduledMagic=0x0442414c;
 Scene installed(const AirField &field,Style style) {
     Scene panels;
     unsigned slot=0;
@@ -149,6 +150,12 @@ void DraftSite::restart() {
     records::valid(trial.has_value());
     *this=DraftSite(true,trial->style,extra?LabModels::all:LabModels::pair,this,stock,0);
 }
+bool DraftSite::cycleSetup() {
+    if(!extra || air.ticks) return false;
+    auto setup=LabAir::Setup((unsigned(extra->setup)+1)%3);
+    *this=DraftSite(true,trial->style,LabModels::all,this,stock,0,setup);
+    return true;
+}
 bool DraftSite::setMaterial(int slot,size_t type) {
     if(!trial || air.ticks || slot< -1 || slot>=stock || type>=materials.size()) return false;
     *this=DraftSite(true,trial->style,extra?LabModels::all:LabModels::pair,this,slot,type);
@@ -157,10 +164,11 @@ bool DraftSite::setMaterial(int slot,size_t type) {
 DraftSite::DraftSite(bool useWood,std::optional<Style> compare,LabModels models)
     :DraftSite(useWood,compare,models,nullptr,stock,0) {}
 DraftSite::DraftSite(bool useWood,std::optional<Style> compare,LabModels models,
-                     const DraftSite *design,int slot,size_t type) {
+                     const DraftSite *design,int slot,size_t type,std::optional<LabAir::Setup> setup) {
     if(compare) {
         trial.emplace(*compare);
-        if(models==LabModels::all) extra.emplace();
+        if(models==LabModels::all)
+            extra.emplace(setup.value_or(design && design->extra?design->extra->setup:LabAir::Setup::original));
         useWood=true;
         cursor[1]=1;
     }
@@ -431,8 +439,10 @@ save::Bytes DraftSite::checkpoint() const {
     records::Writer all,envelope;
     all.put(unsigned(file.data.size()));
     all.data.insert(all.data.end(),file.data.begin(),file.data.end());
+    bool configured=extra->setup!=LabAir::Setup::original;
+    if(configured) all.put(unsigned(extra->setup));
     extra->write(all);
-    envelope.put(threeMagic);
+    envelope.put(configured?scheduledMagic:threeMagic);
     envelope.put(records::checksum(all.data));
     envelope.data.insert(envelope.data.end(),all.data.begin(),all.data.end());
     return std::move(envelope.data);
@@ -440,7 +450,7 @@ save::Bytes DraftSite::checkpoint() const {
 void DraftSite::restore(records::View data) {
     records::Reader r{data};
     auto version=r.get();
-    if(version==threeMagic) {
+    if(version==threeMagic || version==scheduledMagic) {
         records::valid(trial.has_value());
         auto sum=r.get();
         records::valid(records::checksum(r.rest)==sum);
@@ -448,7 +458,9 @@ void DraftSite::restore(records::View data) {
         records::valid(records::Reader{pair}.get()==labMagic);
         DraftSite next(true,trial->style);
         next.restore(pair);
-        next.extra.emplace();
+        auto setup=version==scheduledMagic?r.get():0;
+        records::valid(version==threeMagic || setup==1 || setup==2);
+        next.extra.emplace(LabAir::Setup(setup));
         next.extra->load(r,next.air,*next.trial);
         records::valid(r.rest.empty());
         next.view=view;

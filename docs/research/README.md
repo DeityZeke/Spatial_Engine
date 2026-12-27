@@ -2,6 +2,12 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Atmospheric consolidation and next experiments
+
+[R11j](../../benchmarks/results/README.md#independent-movement-scheduling) closes this atmospheric optimization phase. Use [Simulation fidelity and spatial ownership](Simulation_Fidelity.md) for the proposed world settings, local and regional physics, background activity, summaries with transferred authority, conservative mixed-resolution interfaces, lighting and weather. Start [Mechanical Lab](Simulation_Fidelity.md#mechanical-lab-first-experiment) with one shaft, a flywheel and a brake. Separate the analytical energy checks from later gearing, construction and graphical work.
+
+[Spatial prefix measurements](../../benchmarks/results/README.md#spatial-prefix-experiment) compare five coordinate widths and three sparse branching factors. Keep the [addressing proposal](Hexadecimal_Spatial_Addressing.md) open. Fine addressability, storage and physical resolution remain independent.
+
 ## Spatial owner appointments and receipts
 
 [R11i results](../../benchmarks/results/README.md#block-owned-atmospheric-scheduling) · [Activity comparison](SpatialLab.md#activity-dependencies-for-r11i) · [Earlier plan](#evidence-for-r11i).
