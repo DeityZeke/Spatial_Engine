@@ -327,6 +327,8 @@ These proposed variants supplement the catalog. The listed IDs identify related 
 
 | Experiment | Controlled comparison and adverse case | Checks and measurements |
 |---|---|---|
+| [Phase-dependent crossing](../benchmarks/results/Mill_Phase.md) (F-08, F-27, F-37, S-24) | Loaded windmill across speeds, reversals and support edits | Separate rim treatment from interval choice. Compare unwrapped shaft travel, pitch error, work and individual reconnection outcomes against two detailed bounds. Include setup and fallback costs. |
+| [Pressure-loaded sluice](../benchmarks/results/Sluice.md) (F-02, F-37, S-10, S-24) | Two finite columns with a guided blade and opposed weight | Check analytical breakaway and discharge, reverse flow, pin obstruction, dry motion, losses, restore and one wake among 1,000 gates. |
 | [Retained crossing](../benchmarks/results/Mill_Retention.md) (F-08, F-27, F-37, S-24) | Loaded mill, intact and edited rings | Compare first impact with the measured rim section, require identical checkpoints at matched steps, track cost, drift and losses separately when interval policy changes. |
 | [Mechanical populations](../benchmarks/results/Mechanical_Scale.md) (F-08, F-09, F-37) | Independent machines, healthy and disturbed relationships | Compare isolated checkpoints, activation bursts, resident and active counts, acceleration and later running cost. |
 | [Settling and wake](../benchmarks/results/Basin_Spill.md) (F-11, F-37, S-04, S-08, S-24) | Two finite feeds, bed edits, idle and restore | Check projected depth, exact detail, rejection and conservation against W2. Record both retained storage and transition costs. |

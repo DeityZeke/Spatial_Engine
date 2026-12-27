@@ -12,6 +12,12 @@ See the [results index](results/README.md) for recorded measurements. Choose a [
 
 Build `spill_bench` and `traction_bench` with or without the games. [Spill protocol](results/Finite_Spill.md) compares local work with a full sweep, a fixed wet footprint inside growing terrain and a widely active bed. Count flight and collected water. [Traction protocol](results/Disc_Traction.md) compares 60 and 240 Hz trajectories. Run again with `--population` for 64 Hz rolling, polling and known edits among balanced discs. Include final time catch-up.
 
+## Windmill phase and sluice
+
+[Windmill comparison](results/Mill_Phase.md) · [mill_phase_bench](mill_phase.cpp) times 100 mills. Use `--history` to compare cumulative drift and `--edits` for independent sleeve insertions. The half-arc control runs outside the timings.
+
+[Pressure-loaded gate](results/Sluice.md) · [sluice_bench](sluice.cpp) measures nine hydraulic histories at three rates. Use `--population` to compare resting gates with one or all counterweights changing. Both targets are explicit Release builds and write CSV to stdout.
+
 ## Retained windmill transmission
 
 [M1t protocol and results](results/Mill_Retention.md) · [population benchmark](mechanical_scale.cpp) · [motion comparison](mill_retention.cpp). Compare the paired `--retained` run before changing step policy with `--coarse` or `--local`. The original M1s commands remain available.

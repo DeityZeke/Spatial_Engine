@@ -9,6 +9,7 @@
 #include "spill_lab.hpp"
 #include "pipe_lab.hpp"
 #include "lever_lab.hpp"
+#include "sluice_lab.hpp"
 #include "meshing.hpp"
 #include <numbers>
 
@@ -767,6 +768,7 @@ Scene YawLab::scene(Style style,bool overlay) const {
 #include "spill_scene.inl"
 #include "pipe_scene.inl"
 #include "lever_scene.inl"
+#include "sluice_scene.inl"
 
 Scene BlockLab::scene(Style style,bool overlay) const {
     Bench b{{},style==Style::grid};

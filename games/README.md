@@ -1,5 +1,7 @@
 # Reference games
 
+[Sluice Lab](clearing/README.md#sluice-lab) · [Microvoxel](microvoxel/SluiceLab.cmd) and [Traditional 3D](traditional_3d/SluiceLab.cmd) · Lift a pressure-loaded gate and compare a tight seal, an initial gap and a jam.
+
 [Lever Lab](clearing/README.md#lever-lab) · [Microvoxel](microvoxel/LeverLab.cmd) and [Traditional 3D](traditional_3d/LeverLab.cmd) · Try a slotted beam with guided counterweights, then connect two moving vessels.
 
 [Pipe Lab](clearing/README.md#pipe-lab) · [Microvoxel](microvoxel/PipeLab.cmd) and [Traditional 3D](traditional_3d/PipeLab.cmd) · Follow a warm pulse through the line, reverse it or isolate and break the pipe.

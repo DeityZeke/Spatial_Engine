@@ -6,6 +6,29 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Sluice Lab
+
+Open [Microvoxel](../microvoxel/SluiceLab.cmd) or [Traditional 3D](../traditional_3d/SluiceLab.cmd). Each number key starts a paused trial. The name at the top identifies the starting setup. Read the line below it for the blade's current motion.
+
+![A raised gate transferring water between two columns](sluice.png)
+
+- **2**, then **P**. A 27 kg weight pulls up against a 20 kg blade. Water pushes sideways on the blade, so friction at the guides can hold it shut. Press **D** once to add a kilogram and lift it.
+- **3**, then **P**. Same weight as trial 2, this time with a 2 cm opening. Watch the water levels and static grip. After about 0.8 s, the lift force wins without any change in the weight.
+- **4**, then **P**. A pin catches the falling blade at 10 cm. Water keeps flowing. Press **B** to remove the pin and watch the gate seal.
+- **1** starts the ordinary lift. **5** reverses the high and low sides. **6** runs dry. Compare the water arrows, direction of the side load and time to reach the stop.
+
+| Keys | Action |
+|---|---|
+| A / D, Space | Remove or add 1 kg, or switch between 10 and 28 kg |
+| Q / E, X | Change sustained hand force by −20 or +20 N, or release it |
+| B, R | Toggle the 10 cm stop pin when clear, or exchange the two water inventories |
+| G | Toggle work, stored energy, losses and balance error |
+| P, period, T | Pause or run, advance one tick while paused, toggle slow motion |
+| V, drag, W / S | Cycle views, orbit, zoom |
+| F5 / F9, Home, H, Esc | Save or restore paused, reset to trial 1, hide controls, exit |
+
+The cutaway shows two finite water columns, a blade and a counterweight linked 1:1. The wheels and belt illustrate that constraint. The coloured bands and arrows show the measured levels and direction of transfer. Only the water above the blade edge loads the guides. [Measurements, model and limits](../../benchmarks/results/Sluice.md).
+
 ## Lever Lab
 
 Open [Microvoxel](../microvoxel/LeverLab.cmd) or [Traditional 3D](../traditional_3d/LeverLab.cmd). Press **0** for the water counterweight, then **P**. Each side carries 2 L of water on a 4 kg carriage. The beam starts slightly tilted and holds there. Press **Space** to connect the vessels. The higher surface sends water to the lower one. That side gets heavier and drops, increasing the difference in height.

@@ -9,6 +9,12 @@ Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
 Next integration candidate is a mechanically operated sluice. Let a guided edge control a measured opening between finite inventories. Project fluid reactions onto the moving part, test reversal, and compare with a gate driven through the same motion externally. Check a blocked gate under load, dry supply, reclosure and restart between contacts. Keep line inventory separate from delivered material. Establish the available work before using flow to drive a wheel or transmission.
 
+### M1u transmission and W5a hydraulic gate
+
+**Experiments completed 27 December 2026.** [Windmill](../../benchmarks/results/Mill_Phase.md) isolates rim distance at the usual step policy and tests a periodic clearance derived from the crossed pegs. Advancing by phase under compression and across backlash gaps reduced sustained cost. An arm can finish near the expected position after drifting by over a turn along the way. Keep both candidates experimental. Next separate local event error from long-run drift by replaying matching pre-impact and pre-edit states at several angular bounds.
+
+[Sluice Lab](../../games/clearing/README.md#sluice-lab) demonstrates a vertical gate, guide friction under hydrostatic load, a 1:1 counterweight and a removable stop. Opening changes the head and the head changes the sticking threshold. The [measured loss account](../../benchmarks/results/Sluice.md) separates guide, impact and discharge losses. A future effort port could connect a lever, winch or shaft while debiting equal work at both ends. The current apparatus prescribes the linkage and has no usable jet power.
+
 ### M1t retained geometric transmission
 
 **Experiment completed for regular crossed peg rings, 27 December 2026.** [Results and limits](../../benchmarks/results/Mill_Retention.md) · [Engine contract](../../src/README.md#retained-peg-crossing). Press **F** in Mill Lab for the exact comparison. The retained crossing selects potential contacts from shaft phase. Motion, reaction and end contacts still require integration. The headless local interval method advances farther with measurable phase error. Automatic damage, compliance and arbitrary transmissions remain open.

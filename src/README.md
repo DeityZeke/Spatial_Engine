@@ -52,6 +52,22 @@ A fully stationary group with unchanged positions and zero velocities throughout
 
 [SettledBasin](basin.hpp) owns a single finite [Liquid](water.hpp) and a derived capacity curve. [Construction](basin.cpp) checks positive-edge access uphill from one minimum through disjoint open columns with a common rim. Provide separate owners for disconnected pools. Input order gives stable floor indices. Level inverts volume in logarithmic time. A point query scans columns and returns depth and gauge pressure, zero for dry interior and no sample outside. Explicit batch references retain excess, receive withdrawals and accept overflow after validated floor edits. A rejected edit leaves both participants intact. [W0 and W1 boundaries](../docs/research/Water_and_Fluids.md) · [Checks and costs](../benchmarks/results/Settled_Basin.md)
 
+## Phase-dependent transmission
+
+[M1u measurements](../benchmarks/results/Mill_Phase.md) · [Profile and stepping](peg_phase.cpp) · [Rig](cylinder_contact.hpp)
+
+After `setRetained(true)`, the optional `Transmission::rim` uses the analytical distance to a qualifying finite rim at the usual global step bound. Other features still use the existing contact tests. `Transmission::phase` requests a second, narrower qualification for equal, symmetric, regularly spaced rings. Call `preparePhase()` explicitly to move the setup cost out of the first advance. Either trial excludes the M1t local step option.
+
+For a peg at angle a with centre radius R, peg radius r and clearance c to the end of the opposite cylinder, the common axial interval has centre R sin(a) and half-width √(r² − max(0, c − R cos(a))²) while the section exists. Solve for the nearest opposite angle that separates the intervals. Take the largest required offset among the reachable neighbours. The reflected function supplies the opposite flank. For pitch p, input angle a and relative travel d measured modulo p, allowed motion satisfies E(a) ≤ d ≤ p − E(−a). The output angle includes head rotation.
+
+The immutable profile has 96 linear segments per pitch. Bound interpolation with a tangent to the concave half-width and a curvature allowance on sine. Subdivide uncertain intervals during preparation and refuse a profile if the clearance test fails even with 80 µrad of added margin. During free travel check crossed segments for first contact. Under compression constrain relative velocity by the active slope and advance at most to the next knot. Release when a push is unnecessary. Recompute velocity after shortening a step. Ambiguous cases, incompatible poses or unsupported geometry take ordinary steps. Validate endpoint geometry and work before publication.
+
+Copies can share the profile. Successful support edits and disabling retention discard it. Existing saves contain the physical state only. Reapply the experiment after restore. A balanced ledger and small final work difference can coexist with significant accumulated arm drift. Use detailed contact for authoritative comparisons.
+
+## Pressure-loaded gate
+
+[Sluice](sluice.hpp) in spatial_environment owns two equal-section vented stores, a guided blade and an ideal opposed counterweight. Integrate the pressure difference over the wet face above the opening. Its magnitude scales static and sliding guide friction. Transfer water through the moving gap, preserving mass and sensible heat. Only skip motion and transfer together when both are at rest. `configure` exchanges moving mass at its current velocity. `swap` exchanges whole stores externally. A step stages mechanism, inventories, clock and loss accounts before committing. SLC1 saves these independently of the SGL1 [game fixture](../games/clearing/sluice_lab.cpp). [Bounds and tests](../benchmarks/results/Sluice.md).
+
 ## Retained peg crossing
 
 [M1t](../benchmarks/results/Mill_Retention.md) adds an optional geometric shortcut to [CylinderRig](cylinder_contact.hpp). Call `setRetained(true)` to qualify the present geometry. The return value and `retained()` indicate eligibility. A failed qualification leaves detailed contact active. `requestedRetention()` remembers the caller's preference across successful support edits. Immutable parts and fixed orientations bind the evidence to this rig. A rejected pose retains the prior evidence. CLY and WML2 contain only the original authoritative data. A fresh restore starts detailed. Reapply the caller's choice to rebuild the crossing.

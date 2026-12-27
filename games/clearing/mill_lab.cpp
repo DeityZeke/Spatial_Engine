@@ -50,11 +50,11 @@ BearingLoads MillLab::loads() const {
     return bearingLoads(frame(),s.speed.y,s.angle.x,s.speed.x,rig.support()->panels,
                         rig.geometry().front().panels,[v=air()](Vec){return Air{v,1.225};});
 }
-void MillLab::advance(double arc,double seconds,bool localArc) {
+void MillLab::advance(double arc,double seconds,bool localArc,Transmission mode) {
     auto u=controls;
     auto q=loads();
     u.torque={q.spin,q.carrier+q.childOnCarrier,0};
-    rig.advance(u,seconds,arc,localArc);
+    rig.advance(u,seconds,arc,localArc,mode);
 }
 const char *MillLab::key(int k) {
     if(k>='1' && k<='9') {

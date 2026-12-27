@@ -49,6 +49,7 @@ struct RotaryState {
 struct OutputDelivery {
     double positiveRadians{},negativeRadians{},work{},brakeHeat{};
 };
+enum class Transmission { standard, rim, phase };
 struct Encounter {
     OutputDelivery output{};
     Vec driveWork{},contactWork{};
@@ -57,6 +58,7 @@ struct Encounter {
     uint64_t candidates{}; // pairs visited, including endpoint validation
     unsigned reused{},entries{},exits{},flanks{}; // qualified steps, transitions, side rows
     unsigned rims{},retries{};
+    unsigned flights{},boundSteps{},boundaries{},fallbacks{};
     double depth{},peakImpulse{};
     std::array<size_t,2> owners{},parts{}; // indices of the strongest witness
 };
@@ -75,9 +77,13 @@ class CylinderRig {
         double slotsPerRadian{},inputZero{},outputZero{},reach{};
         int count{};
     } crossing;
+    struct PhaseProfile;
+    std::shared_ptr<const PhaseProfile> profile;
+    bool phaseStep(RotaryState &,Encounter &,double &remaining,RotaryDrive) const;
     bool requested{},usingCrossing{};
     Crossing qualify() const;
-    void discover(RotaryState &,Encounter &,double h,RotaryDrive,double trialArc=0) const;
+    void discover(RotaryState &,Encounter &,double h,RotaryDrive,double trialArc=0,bool rim=false) const;
+    void integrate(RotaryState &,Encounter &,double h,RotaryDrive,Vec velocity) const;
 public:
     explicit CylinderRig(std::vector<Spindle>,std::optional<Carrier> = {});
     const auto &support() const {return carrier;}
@@ -88,9 +94,13 @@ public:
     bool setRetained(bool enable);
     bool retained() const {return crossing.count!=0;}
     bool requestedRetention() const {return requested;}
+    bool preparePhase();
+    bool phaseReady() const {return bool(profile);}
+    size_t phaseBytes() const;
     // Local arc trials change the numerical path. The default always uses
     // the original energy bound, even when the crossing is retained.
-    void advance(RotaryDrive,double seconds,double maxTurn=.003,bool localArc=false);
+    void advance(RotaryDrive,double seconds,double maxTurn=.003,bool localArc=false,
+                 Transmission=Transmission::standard);
     // Instantaneous fixture edit at fixed angles. Test the entire translation.
     bool reposition(std::span<const Vec> origins);
     void stop();

@@ -166,6 +166,8 @@ Required preparation preserves incoming information before commit. Predictive pr
 
 ### Retaining a supported group
 
+[W5a sluice](../benchmarks/results/Sluice.md) accepts blade movement, counterweight movement, guide and stop reactions and both water stores together. An edit to the moving mass supplies or removes energy at the current speed and height. Reject a pin inside the blade's occupied travel. A resting gate with continuing transfer remains active because decreasing pressure can release it.
+
 [M2c and W3](../benchmarks/results/Water_Line.md#moving-ends) share an accepted interval in Lever Lab. Freeze the port elevations for one displacement, apply the resulting masses at the current pose, advance the hinge, then update elevations. Publish both or neither. A motionless beam against a stop can still have changing inventory. Skip the joint solve only after checking both owners. A pressure change can reverse the exit face immediately while the water retains its physical order.
 
 [M2b](../src/README.md#disc-traction) can retain balanced support with a nonzero axle force and applied couple. Check both translation and spin. Catch up at the instant of a drive or surface change. [W2](../src/README.md#finite-spill) can skip ground transfer only when the relevant edges are quiet. A closed valve still leaves released water in transit. Reopen the work list on arrivals and terrain changes. Restore rechecks wet tiles without applying any transfer at read time.

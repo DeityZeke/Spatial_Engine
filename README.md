@@ -20,6 +20,10 @@ Try [Block Lab](games/clearing/README.md#block-lab) in [Microvoxel](games/microv
 
 New headless results cover [mechanical populations](benchmarks/results/Mechanical_Scale.md), [resting stacks](benchmarks/results/README.md#block-motion-and-rest) and [irregular water basins](benchmarks/results/Settled_Basin.md).
 
+Open [Sluice Lab](games/clearing/README.md#sluice-lab) in [Microvoxel](games/microvoxel/SluiceLab.cmd) or [Traditional 3D](games/traditional_3d/SluiceLab.cmd). Compare **2, P** with **3, P**. A small gap changes the pressure on the gate guides and eventually lets the same weight raise the blade. [Water and work measurements](benchmarks/results/Sluice.md).
+
+[Windmill transmission experiment](benchmarks/results/Mill_Phase.md) compares a faster rim calculation and motion between peg contacts over three minutes. The new policies are headless trials. The playable mill keeps its existing controls.
+
 Open [Mill Lab](games/clearing/README.md#mill-lab) in [Microvoxel](games/microvoxel/MillLab.cmd) or [Traditional 3D](games/traditional_3d/MillLab.cmd). **P** starts the mill. **F** compares [retained peg geometry](benchmarks/results/Mill_Retention.md) with detailed contact. Press **V** once for the right-angle peg drive and again for the upright stone rolling around the basin. Try **3**, then **P** to send work through the steering motion alone.
 
 Open [Yaw Lab](games/clearing/README.md#yaw-lab) in [Microvoxel](games/microvoxel/YawLab.cmd) or [Traditional 3D](games/traditional_3d/YawLab.cmd). Press **P** to watch a tail vane steer a spinning rotor. Try **5**, then **P** to see what the rotor does on its own.

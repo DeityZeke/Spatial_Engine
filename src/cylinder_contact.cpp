@@ -174,6 +174,7 @@ CylinderRig::Crossing CylinderRig::qualify() const {
             (pi*.5-std::atan2(r.centre.y,r.centre.x))/pitch,reach,count};
 }
 bool CylinderRig::setRetained(bool enable) {
+    if(!enable) profile.reset();
     requested=enable;
     crossing=enable?qualify():Crossing{};
     return retained();
@@ -181,7 +182,7 @@ bool CylinderRig::setRetained(bool enable) {
 
 // A passive contact cannot increase kinetic energy. Bound each centre's
 // travel from the externally driven energy, then test every reachable pair.
-void CylinderRig::discover(RotaryState &s,Encounter &q,double h,RotaryDrive u,double trialArc) const {
+void CylinderRig::discover(RotaryState &s,Encounter &q,double h,RotaryDrive u,double trialArc,bool rim) const {
     Vec mass=inertia;
     if(!mass.y) mass.y=1;
     Vec momentum=product(s.speed,mass)+u.torque*h;
@@ -263,7 +264,7 @@ void CylinderRig::discover(RotaryState &s,Encounter &q,double h,RotaryDrive u,do
                 Vec n{d.x<0?-1.:1.,0,0};
                 constrain(0,1,k,l,x,y,n,x+Vec{0,0,d.z}+n*p.radius,false,false,
                           std::abs(d.x)-p.radius-r.radius);
-            } else if(trialArc && std::abs(d.z)<=p.length*.5 && std::abs(d.x)>r.radius) {
+            } else if((rim || trialArc) && std::abs(d.z)<=p.length*.5 && std::abs(d.x)>r.radius) {
                 // The nearest output rim point lies inside the input's
                 // axial span. Its XY section gives the exact support plane.
                 ++q.rims;
@@ -272,7 +273,7 @@ void CylinderRig::discover(RotaryState &s,Encounter &q,double h,RotaryDrive u,do
                 if(distance>p.radius+reach) continue;
                 Vec n=edge*(1/distance);
                 constrain(0,1,k,l,x,y,n,x+Vec{0,0,d.z}+n*p.radius,true,false,distance-p.radius);
-            } else if(trialArc && std::abs(d.y)<=r.length*.5 && std::abs(d.x)>p.radius) {
+            } else if((rim || trialArc) && std::abs(d.y)<=r.length*.5 && std::abs(d.x)>p.radius) {
                 ++q.rims;
                 Vec edge{d.x-std::copysign(p.radius,d.x),0,d.z-std::copysign(.5*p.length,d.z)};
                 double distance=std::sqrt(dot(edge,edge));
@@ -391,6 +392,9 @@ void CylinderRig::discover(RotaryState &s,Encounter &q,double h,RotaryDrive u,do
             q.peakImpulse=impulse;
         }
     }
+    integrate(s,q,h,u,v);
+}
+void CylinderRig::integrate(RotaryState &s,Encounter &q,double h,RotaryDrive u,Vec v) const {
     for(int i=0;i<3;++i) {
         double work=h*u.torque[i]*v[i];
         s.supplied+=std::max(0.,work);
@@ -402,12 +406,12 @@ void CylinderRig::discover(RotaryState &s,Encounter &q,double h,RotaryDrive u,do
     q.output.work+=h*u.load*std::abs(v.z);
     q.output.brakeHeat+=h*u.brake*std::abs(v.z);
     s.useful+=h*u.load*std::abs(v.z);
-    s.heat+=h*u.brake*std::abs(v.z)+drag*dot(v,v)+h*u.carrierDrag*v.y*v.y;
-    s.stepLoss+=energy(v-s.speed,mass);
+    s.heat+=h*u.brake*std::abs(v.z)+h*u.drag*dot(v,v)+h*u.carrierDrag*v.y*v.y;
+    s.stepLoss+=energy(v-s.speed,inertia);
     s.angle=s.angle+v*h;
     s.speed=v;
 }
-void CylinderRig::advance(RotaryDrive u,double seconds,double maxTurn,bool localArc) {
+void CylinderRig::advance(RotaryDrive u,double seconds,double maxTurn,bool localArc,Transmission mode) {
     require(seconds>0 && seconds<=.1 && maxTurn>0 && maxTurn<=.01 &&
             length(u.torque)<1e6 && (inertia.y || !u.torque.y) &&
             u.drag>=0 && u.load>=0 && u.brake>=0 && u.drag+u.load+u.brake<1e6);
@@ -416,6 +420,8 @@ void CylinderRig::advance(RotaryDrive u,double seconds,double maxTurn,bool local
     RotaryState s=state;
     if(u.lockInput) {require(!s.speed.x);u.torque.x=0;}
     if(u.lockCarrier) {require(!s.speed.y);u.torque.y=0;}
+    require(mode==Transmission::standard || (!localArc && (mode==Transmission::rim || mode==Transmission::phase)));
+    bool phase=mode==Transmission::phase && preparePhase();
     Encounter q{};
     double minimum=std::min(inertia.x,inertia.z);
     if(inertia.y) minimum=std::min(minimum,inertia.y);
@@ -429,6 +435,12 @@ void CylinderRig::advance(RotaryDrive u,double seconds,double maxTurn,bool local
         require(++q.steps<=4096);
         auto prior=q.reused;
         double h=0;
+        if(phase && phaseStep(s,q,left,u)) {
+            q.entries+=!usingNow;
+            usingNow=true;
+            continue;
+        }
+        if(mode==Transmission::phase) ++q.fallbacks;
         if(localArc && retained() && std::abs(s.angle.x)<1e6 && std::abs(relativeOutput(s.angle))<1e6) {
             // Predict a longer interval from the two actual phase rates.
             // Only accept after checking both solved displacements, including
@@ -456,7 +468,7 @@ void CylinderRig::advance(RotaryDrive u,double seconds,double maxTurn,bool local
         if(!h) {
             double speed=std::sqrt(2*energy(s.speed,inertia)/minimum)+left*length(u.torque)/minimum;
             h=std::min(left,arc/std::max(1e-10,speed));
-            discover(s,q,h,u);
+            discover(s,q,h,u,0,mode==Transmission::rim);
         }
         bool qualified=q.reused!=prior;
         q.entries+=qualified && !usingNow;
@@ -465,7 +477,7 @@ void CylinderRig::advance(RotaryDrive u,double seconds,double maxTurn,bool local
         left-=h;
     }
     s.time+=seconds;
-    discover(s,q,0,{}); // validate final geometry before publishing
+    discover(s,q,0,{},0,mode==Transmission::rim); // validate final geometry before publishing
     require(std::abs(s.residual(inertia))<1e-8*(1+s.supplied));
     usingCrossing=usingNow;
     state=s;
@@ -513,6 +525,7 @@ bool CylinderRig::reposition(std::span<const Vec> origins) {
         }
     }
     mounts=std::move(next);
+    profile.reset();
     if(requested) crossing=qualify();
     stats={};
     return true;

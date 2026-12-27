@@ -27,6 +27,11 @@
 
 [settled_basin](basin.cpp) compares levels and pressure to independent lattice counts, checks separate owners on opposite sides of a crest and rejects unsupported geometry. Fill, drain, displacement and repeated edit controls reconcile liquid kg and sensible joules. [Evidence](../benchmarks/results/Settled_Basin.md)
 
+## Windmill phase and gate pressure
+
+- [mill_phase](mill_phase.cpp) checks the two directions of first rim contact against an independent section, then changes wind, brakes, loads and locks. Restore through ordinary cylinder validation every 13 ticks. Check deterministic replay, invalid policy combinations, cache lifetime on support edits and detailed fallback for a missing peg. [Long-run comparison](../benchmarks/results/Mill_Phase.md) measures differences without asserting identical trajectories.
+- [sluice](sluice.cpp) checks static breakaway, a prescribed accelerating aperture, finite transfer, stop and pressure reactions, recovery, rejected changes and seeded replay. [sluice_lab](sluice_lab.cpp) checks all six playable fixtures, both scene styles, persistence, pin edits, tank swaps and 3,000 further randomized steps. [Gate results](../benchmarks/results/Sluice.md).
+
 ## Retained peg crossing
 
 [Mechanical retention tests](mill_retention.cpp) check the first input angle against a circle and rim calculation in both directions. The neighbouring peg reaches the output rim before the bottom peg reaches the side. Compare forces via impulses, strongest witnesses, spin, yaw, output, contact work, losses and checkpoints on the nine [Mill Lab](../games/clearing/README.md#mill-lab) kits. Test an interrupted ring, oversized peg and offset peg away from startup contact. Include accepted and rejected separation edits, rejected steps and repeated restoration. Local intervals use separate work, conservation, retry and detailed pose checks. [Measurements](../benchmarks/results/Mill_Retention.md)

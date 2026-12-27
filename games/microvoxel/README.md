@@ -1,5 +1,7 @@
 # Microvoxel game
 
+[Sluice Lab](SluiceLab.cmd) · [Test the pressure and counterweight needed to raise a gate](../clearing/README.md#sluice-lab)
+
 [Lever Lab](LeverLab.cmd) · [Test guided loads and a water counterweight](../clearing/README.md#lever-lab)
 
 [Pipe Lab](PipeLab.cmd) · [Follow water through a reversible pipe](../clearing/README.md#pipe-lab)
