@@ -1,6 +1,7 @@
 #include "mechanical_lab.hpp"
 #include "gear_lab.hpp"
 #include "train_lab.hpp"
+#include "peg_lab.hpp"
 #include "meshing.hpp"
 #include <numbers>
 
@@ -415,6 +416,83 @@ Scene GearLab::scene(Style style,const PairState &p,bool overlay) const {
             b.disk(pos-Vec{0,0,.003},.006,.003,ink,16);
             b.disk(pos-Vec{0,0,.005},.004,.002,cream,16);
         }
+    }
+    return std::move(b.out);
+}
+
+Scene PegLab::scene(Style style,bool overlay) const {
+    Bench b{{},style==Style::grid};
+    b.room();
+    b.box({0,3.05,1.86},{6,1.3,.10},0x293f4b);
+    b.box({0,2.37,1.69},{6,.094,.116},ink);
+    b.foundation(.60,.47);
+    auto state=rig.accepted();
+    for(int i=0;i<2;++i) {
+        auto &m=rig.geometry()[i];
+        auto &board=m.parts.front();
+        auto c=m.origin+board.centre;
+        double t=std::remainder(state.angle[i*2],tau);
+        auto turn=[&](Vec p){return m.origin+Vec{p.x*std::cos(t)-p.y*std::sin(t),
+                                               p.x*std::sin(t)+p.y*std::cos(t),p.z};};
+        Mount mount{unsigned(i+1),{m.origin},1,3,.84,.035,7870,{{{2,-.0625,.08},{3,.2265625,.08}}}};
+        b.axle(mount,t);
+        b.housing({m.origin.x,.42,.345},i?(controls.brake?red:steel):(controls.torque.x?brass:steel));
+        double r=board.radius,h=board.length*.5;
+        unsigned rim=i?0xb56834:0x8c492b, stain=i?0xd59252:0xb26c3e, trim=i?brass:teal;
+        b.band(c,0,h,r-.005,h,stain,72,t);
+        b.band(c,r-.005,h,r,h-.005,rim,72,t);
+        b.band(c,r,h-.005,r,-h+.005,rim,72,t);
+        b.band(c,r,-h+.005,r-.005,-h,stain,72,t);
+        // Grain runs along the boards. Trim each strip at the turned edge.
+        auto plank=[&](double y,double z) {
+            double x=std::sqrt((r-.005)*(r-.005)-y*y);
+            return std::pair{c+polar(t,-x,z)+polar(t+tau*.25,y),
+                             c+polar(t,x,z)+polar(t+tau*.25,y)};
+        };
+        for(int j=-48;j<48;++j) {
+            double half=(r-.005)/48;
+            auto [a,d]=plank(j*half,-h);
+            auto [u,v]=plank((j+1)*half,-h);
+            unsigned shade=unsigned((j+48)*37%9+(j+48)/12%2*7);
+            b.quad(a,d,v,u,stain+shade*0x010101);
+            if(j%12==0 && j>-48) {
+                auto [l,r0]=plank(j*half,-h-.0005);
+                auto [l1,r1]=plank(j*half+.0015,-h-.0005);
+                b.quad(l,r0,r1,l1,rim);
+            }
+        }
+        b.band(c,.152,-h-.001,.155,-h-.001,rim,64,t);
+        b.band(c,.155,-h-.001,.158,-h-.001,trim,64,t);
+        b.disk(c-Vec{0,0,h},.084,.014,ink,48,t);
+        b.disk(c-Vec{0,0,h+.007},.076,.012,trim,48,t);
+        b.disk(c-Vec{0,0,h+.014},.048,.009,steel,32,t);
+        for(int j=0;j<6;++j) {
+            Vec p=c+polar(t+tau*j/6,.062,-h-.016);
+            b.disk(p,.0075,.009,silver,6,t);
+        }
+        Vec face=c-Vec{0,0,h+.002};
+        b.mark(face,t,.084,.14,.009,cream);
+        b.triangle(face+polar(t,.152),face+polar(t-.12,.131),face+polar(t+.12,.131),cream);
+        for(size_t j=3;j<m.parts.size();++j) {
+            auto &p=m.parts[j];
+            auto o=turn(p.centre);
+            double a=p.radius,z=p.length*.5;
+            int n=b.grid?16:24;
+            b.band(o,0,z,a,z,rim,n,t);
+            b.band(o,a,z,a,-z+.003,stain,n,t);
+            b.band(o,a,-z+.003,a-.003,-z,0xffca80,n,t);
+            b.band(o,a-.003,-z,a*.61,-z,0xe9aa63,n,t);
+            b.band(o,a*.61,-z,a*.51,-z,stain,n,t);
+            b.band(o,a*.51,-z,0,-z,0xffce84,n,t);
+            b.mark(o-Vec{0,0,z+.0005},t+j,-a*.44,a*.44,.002,rim);
+        }
+    }
+    auto q=rig.last();
+    if(overlay && q.pushes) {
+        Vec p{q.point.x,q.point.y,-.412};
+        b.mark(p,std::atan2(q.normal.y,q.normal.x),-.026,.026,.002,red);
+        b.disk(p-Vec{0,0,.002},.007,.003,ink,16);
+        b.disk(p-Vec{0,0,.005},.004,.002,cream,16);
     }
     return std::move(b.out);
 }

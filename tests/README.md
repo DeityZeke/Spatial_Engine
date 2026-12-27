@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Cylinder contact
+
+Run CTest `cylinder_contact` and, with clearing enabled, `mechanical_lab`. The [headless control](cylinders.cpp) uses two one-kilogram eccentric cylinders. Equal arms split a closing impulse equally. Reversing the drive from rest separates them. Test axial separation, a static brake, an unrelated intervening owner, invalid assemblies, checkpoint binding, a blocked sweep with a clear endpoint and atomic failure after exhausting the substep budget.
+
+[Lab tests](mechanical_lab.cpp) exercise all seven [fixtures](../games/clearing/README.md#peg-lab) and both presentation styles. Compare accumulated turns against equal and 3/4 magnitudes, tangent and separated controls, a missing pair and reversible interference. Check energy, depth, replay, corruption, clamp, sliding while moving, blocked insertion and subsequent engagement. [Step sensitivity](../benchmarks/results/README.md#peg-wheels) is measured separately.
+
 ## Rotor trains
 
 Run CTest `gear_train` and, with clearing enabled, `mechanical_lab`. [Engine tests](train.cpp) use independently specified normals and momenta, including unequal arms, static hold, a separating contact, a gap and invalid inputs. Check each supported train against the reflected inertia control. Reverse the order of A–B and B–C constraints every tick in a second run and require identical serialized state. Check unwrapped angle relations, middle angular momentum, energy, braking, reverse, separation, stop, restoration and rejected operations.

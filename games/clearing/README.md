@@ -6,6 +6,32 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Peg Lab
+
+Launch [Microvoxel](../microvoxel/PegLab.cmd) or [Traditional 3D](../traditional_3d/PegLab.cmd). Press **P** to run. Watch the cream arrows on the wooden faces and the accumulated turns under each RPM reading. Both shafts start at rest. The input has 5 N·m of drive and the output has 2 N·m of resistance.
+
+![Wooden peg wheels transmitting rotation in the Microvoxel client](pegs.png)
+
+**Try 7, then P.** The 12 pegs on the input push 16 on the larger board. After several turns, the output has travelled about three quarters as far in the opposite direction. The instantaneous speeds fluctuate as the leverage changes and pegs pass each other. The contact solver only sees attached cylinders, supports and forces.
+
+| Fresh paused trial | What to look for |
+|---|---|
+| 1 Smooth | The tangent rims touch. Without surface friction there is no driving torque. |
+| 2 Regular | Equal boards with twelve dowels each. Compare the turn totals with 7. |
+| 3 Uneven | Slight shifts around the output rim change the timing of each push. |
+| 4 Missing | Two adjacent dowels are gone. With the starting load the output stops in the gap. |
+| 5 Oversize | One thick dowel jams the assembly. Watch the reactions while both shafts are still. Press **R** to back out. |
+| 6 Wide | Same parts as 2, with the supports 90 mm further apart. |
+| 7 Larger | A larger output with four additional dowels changes both inertia and leverage. |
+
+**G** moves the supports apart or together at the current angles. Try it while running. If the return path is blocked, pause, step with **.** and retry **G** until there is clearance. The fixture moves instantly and preserves angular momentum. The red indicator marks the strongest push of the last tick, projected onto the front of the pegs. Contact torques are tick averages. A touching rim alone can show **Touch only** between pushes.
+
+- **P** pauses or resumes, **T** selects slow motion, **.** advances one paused tick. **Space** toggles drive, **A D** adjust torque and **R** reverses it. **X** stops both shafts and disconnects drive.
+- **L** cycles output resistance, **B** toggles the brake. **V** cycles views. Drag or use arrows to orbit, **W S** to zoom. **H** hides the HUD and contact marker.
+- **F5 / F9** save and restore the current trial in its own per-client slot. Restore pauses and clears the last tick's indicators. **Home** resets the lab. **Esc** exits.
+
+[Contact model](../../src/README.md#cylinder-contact) · [Measured trials](../../benchmarks/results/README.md#peg-wheels)
+
 ## Train Lab
 
 Open [Microvoxel](../microvoxel/TrainLab.cmd) or [Traditional 3D](../traditional_3d/TrainLab.cmd). Start paused with 18 teeth on the input A, 27 on the middle shaft B and 18 on output C. A has a 6 N·m drive and C has a 2 N·m load. Both contacts act on the same middle rotor. A and C normally turn the same way.

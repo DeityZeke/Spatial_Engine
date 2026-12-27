@@ -1,5 +1,7 @@
 # Traditional 3D game
 
+[Peg Lab](PegLab.cmd) · [Try wooden transmissions with no assigned ratio](../clearing/README.md#peg-lab)
+
 [Train Lab](TrainLab.cmd) · [Investigate three coupled shafts and a reversible jam](../clearing/README.md#train-lab)
 
 [Contact Lab](ContactLab.cmd) · [Test a missing tooth, a stall and reversal](../clearing/README.md#contact-lab)

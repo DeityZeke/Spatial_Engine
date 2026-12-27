@@ -8,6 +8,7 @@
 #include "mechanical_lab.hpp"
 #include "gear_lab.hpp"
 #include "train_lab.hpp"
+#include "peg_lab.hpp"
 #include <numbers>
 #include "heat_array.hpp"
 #include "inspection.hpp"
@@ -155,13 +156,14 @@ struct Game {
     std::unique_ptr<DraftSite> site;
     std::optional<MechanicalLab> machine;
     std::optional<GearLab> gearLab;
+    std::optional<PegLab> peg;
     std::optional<TrainLab> train;
     Vec trainAngles{};
     unsigned trainMarks{};
     bool contactSlow{},lastContact{};
     unsigned slowTick{};
     void gearTick() {
-        try {if(train) train->advance();else gearLab->advance();}
+        try {if(peg) peg->advance();else if(train) train->advance();else gearLab->advance();}
         catch(const std::invalid_argument &) {
             paused=true;
             notice="Solver limit   /   Home to restart";
@@ -176,6 +178,11 @@ struct Game {
         player.yaw=v[0];
         player.pitch=v[1];
         distance=v[2];
+        if(peg) {
+            constexpr double ranges[]={1.06,.97,1.45,1.48,.86};
+            distance=ranges[gearView];
+            if(!gearView) {player.yaw=-.23;player.pitch=-.16;}
+        }
         if(train && gearView<4) {
             distance=gearView<2?1.76:2.12;
             if(!gearView) player.pitch=-.15;
@@ -192,8 +199,9 @@ struct Game {
     }
     void machineKey(int k) {
         if(k==VK_HOME) {
-            if(train || gearLab) {
-                if(train) train.emplace();
+            if(peg || train || gearLab) {
+                if(peg) peg.emplace();
+                else if(train) train.emplace();
                 else gearLab.emplace(1,gearLab->solver()!=nullptr);
                 contactSlow=false;
                 slowTick=0;
@@ -213,14 +221,17 @@ struct Game {
                 auto dir=_wgetenv(L"SPATIAL_SAVE_DIR"),local=_wgetenv(L"LOCALAPPDATA");
                 if(!dir && !local) throw std::runtime_error("no save directory");
                 auto path=dir?std::filesystem::path(dir):std::filesystem::path(local)/"SpatialEngine"/"Saves";
-                path/=train?"TrainLab":gearLab?(gearLab->solver()?"ContactLab":"GearLab"):"MechanicalLab";
+                path/=peg?"PegLab":train?"TrainLab":gearLab?(gearLab->solver()?"ContactLab":"GearLab"):"MechanicalLab";
                 auto file=path/(style==Style::grid?"grid.rot":"mesh.rot");
                 if(k==VK_F5) {
                     std::filesystem::create_directories(path);
-                    save::publish(file,train?train->checkpoint():gearLab?gearLab->checkpoint():machine->checkpoint());
+                    save::publish(file,peg?peg->checkpoint():train?train->checkpoint():gearLab?gearLab->checkpoint():machine->checkpoint());
                     notice="Assembly saved";
                 } else {
-                    if(train) {
+                    if(peg) {
+                        peg=PegLab::restore(save::read(file));
+                        slowTick=0;
+                    } else if(train) {
                         train=TrainLab::restore(save::read(file));
                         slowTick=0;
                     } else if(gearLab) {
@@ -243,16 +254,17 @@ struct Game {
             until=0;
         } else if(k=='H') show=!show;
         else if(k==VK_F12) capture=true;
-        else if(train || gearLab) {
+        else if(peg || train || gearLab) {
             if(k=='V') {
                 gearView=(gearView+1)%5;
                 viewPair();
-            } else if((train || gearLab->solver()) && k=='T') {
+            } else if((peg || train || gearLab->solver()) && k=='T') {
                 contactSlow=!contactSlow;
                 slowTick=0;
-            } else if((train || gearLab->solver()) && k==VK_OEM_PERIOD && paused) gearTick();
-            else if(auto message=train?train->key(k):gearLab->key(k)) {
-                if(((k>='1' && k<='3') || k=='M' || k=='C') && (train?train->body().accepted().time:gearLab->time())==0) {
+            } else if((peg || train || gearLab->solver()) && k==VK_OEM_PERIOD && paused) gearTick();
+            else if(auto message=peg?peg->key(k):train?train->key(k):gearLab->key(k)) {
+                if(peg ? k>='1' && k<='7' :
+                   ((k>='1' && k<='3') || k=='M' || k=='C') && (train?train->body().accepted().time:gearLab->time())==0) {
                     paused=true;
                     slowTick=0;
                 }
@@ -843,7 +855,7 @@ struct Game {
         until = GetTickCount64() + 1100;
     }
     void key(int k) {
-        if((machine || train || gearLab) && k!=VK_F2 && k!=VK_F3 && k!=VK_F4) return machineKey(k);
+        if((machine || peg || train || gearLab) && k!=VK_F2 && k!=VK_F3 && k!=VK_F4) return machineKey(k);
         if(site && k!=VK_F2 && k!=VK_F3 && k!=VK_F4) return siteKey(k);
         if(kit && k==VK_F11 && !lab && !ridge) {
             lights.cycle();
@@ -1357,7 +1369,7 @@ struct Game {
         }
     }
     void update(Vulkan &renderer) {
-        if(machine || train || gearLab) return; // upload the pose after logical ticks, alongside its HUD sample
+        if(machine || peg || train || gearLab) return; // upload the pose after logical ticks, alongside its HUD sample
         if(site) {
             if(dirty) {
                 frame.geometry=site->scene(style);
@@ -1461,12 +1473,12 @@ struct Game {
         stagedUpload = false;
     }
     void tick(bool physicsOnly=false) {
-        if(machine || train || gearLab) {
+        if(machine || peg || train || gearLab) {
             player.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*.024;
             player.pitch=std::clamp(player.pitch+(keys[VK_UP]-keys[VK_DOWN])*.019,-1.42,.28);
             distance=std::clamp(distance+(keys['S']-keys['W'])*.012,.60,2.2);
             if(!paused) {
-                if(train || gearLab) {
+                if(peg || train || gearLab) {
                     if(!contactSlow || ++slowTick==10) {slowTick=0;gearTick();}
                     return;
                 }
@@ -2333,8 +2345,9 @@ struct Display {
         SetWindowExtEx(dc, layoutWidth, layoutHeight, nullptr);
         SetViewportExtEx(dc, width, height, nullptr);
         SelectObject(dc, font);
-        if (g.lab || g.inspection || g.site || g.machine || g.train || g.gearLab) {
-            if(g.train) drawTrain(g,renderer);
+        if (g.lab || g.inspection || g.site || g.machine || g.peg || g.train || g.gearLab) {
+            if(g.peg) drawPegs(g,renderer);
+            else if(g.train) drawTrain(g,renderer);
             else if(g.gearLab) drawGears(g,renderer);
             else if(g.machine) drawMachine(g,renderer);
             else if(g.site) drawSite(g,renderer);
@@ -3923,6 +3936,10 @@ int play(Style style, int argc, char **argv) {
             g.paused=true;
         }
         bool woodFire=argc==2 && std::string_view(argv[1])=="--wood-fire";
+        if(argc==2 && std::string_view(argv[1])=="--peg-lab") {
+            g.peg.emplace();
+            g.machineKey(VK_HOME);
+        }
         if(trainMode) {
             g.train.emplace();
             g.machineKey(VK_HOME);
@@ -4026,7 +4043,7 @@ int play(Style style, int argc, char **argv) {
             auto now = Clock::now();
             credit += std::chrono::duration<double>(now - last).count();
             last = now;
-            sample.mode = g.train ? "train" : g.gearLab ? (g.gearLab->solver()?"contact":"gears") : g.machine ? "mechanical" : g.site ? (g.site->trial?(g.site->experimental()?"air-experimental":g.site->adaptive()?"air-series":"air-control"):g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
+            sample.mode = g.peg ? "pegs" : g.train ? "train" : g.gearLab ? (g.gearLab->solver()?"contact":"gears") : g.machine ? "mechanical" : g.site ? (g.site->trial?(g.site->experimental()?"air-experimental":g.site->adaptive()?"air-series":"air-control"):g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
                           : g.array     ? "array"
                           : g.lab     ? "lab"
                           : g.ridge   ? "ridge"
@@ -4064,7 +4081,7 @@ int play(Style style, int argc, char **argv) {
                 sample.draw = Profiler::elapsed(drawing);
                 sample.interval = std::chrono::duration<double, std::milli>(done - presented).count();
                 sample.gpu = renderer.allocatedBytes();
-                if (!g.train && !g.gearLab && !g.machine && !g.site && !g.lab && !g.ridge && !g.inspection) {
+                if (!g.peg && !g.train && !g.gearLab && !g.machine && !g.site && !g.lab && !g.ridge && !g.inspection) {
                     sample.links = g.world.contact.links;
                     if(g.world.panel) {
                         sample.panelLot=(g.overview ? g.selectedLot : g.village.focus)+1;

@@ -8,6 +8,8 @@
 
 ## Build and play
 
+Open [Peg Lab](games/clearing/README.md#peg-lab) in [Microvoxel](games/microvoxel/PegLab.cmd) or [Traditional 3D](games/traditional_3d/PegLab.cmd). Test seven wooden wheel layouts. The shapes determine whether the shafts drive, miss or jam.
+
 Open [Train Lab](games/clearing/README.md#train-lab) in [Microvoxel](games/microvoxel/TrainLab.cmd) or [Traditional 3D](games/traditional_3d/TrainLab.cmd). Load the output, change the middle wheel, or jam the train with two missing teeth.
 
 Open [Contact Lab](games/clearing/README.md#contact-lab) in [Microvoxel](games/microvoxel/ContactLab.cmd) or [Traditional 3D](games/traditional_3d/ContactLab.cmd). Cut teeth, change shaft spacing and watch a loaded pair coast, catch or jam. Press **I** to compare [adaptive contact](benchmarks/results/README.md#adaptive-gear-contact) with the default geometric solve.

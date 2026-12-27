@@ -1,6 +1,7 @@
 #include "mechanical_lab.hpp"
 #include "gear_lab.hpp"
 #include "train_lab.hpp"
+#include "peg_lab.hpp"
 #include <iostream>
 using namespace clearing;
 
@@ -10,6 +11,64 @@ void check(bool ok) {
 }
 }
 int main() {
+    for(unsigned k=1;k<=7;++k) {
+        PegLab lab(k);
+        for(auto style:{Style::grid,Style::mesh})
+            check(lab.scene(style,true).items.size()<32768);
+        int active=0;
+        for(int i=0;i<360;++i) {
+            lab.advance();
+            auto q=lab.body().last();
+            active+=q.pushes!=0;
+            check(q.depth<1e-7);
+        }
+        auto s=lab.body().accepted();
+        check(std::abs(s.residual(lab.body().inertias()))<1e-8);
+        if(k==1 || k==6) {
+            check(!active && s.angle.z==0 && s.useful==0);
+            check(bool(lab.body().last().touches)==(k==1));
+        } else if(k==4) {
+            check(active>0 && active<60 && s.angle.z<0 && s.speed.z==0 && s.speed.x>10);
+        } else if(k==5) {
+            check(s.angle.x>.8 && length(s.speed)<1e-8 && lab.body().last().pushes);
+        } else {
+            check(s.useful>35 && s.angle.x>18 && s.angle.z<0);
+            double ratio=k==7?.75:1;
+            check(std::abs(s.angle.z/s.angle.x+ratio)<.01);
+        }
+        auto bytes=lab.checkpoint();
+        auto other=PegLab::restore(bytes);
+        lab.key('R');
+        other.key('R');
+        for(int i=0;i<60;++i) {lab.advance();other.advance();}
+        check(other.checkpoint()==lab.checkpoint());
+        if(k==5) check(lab.body().accepted().speed.z>1);
+        bytes.back()^=1;
+        try {PegLab::restore(bytes);check(false);}
+        catch(const std::invalid_argument &) {}
+        lab.key('X');
+        check(lab.body().accepted().speed==Vec{});
+    }
+    {
+        PegLab lab;
+        for(int i=0;i<80;++i) lab.advance();
+        auto s=lab.body().accepted();
+        lab.key('G');
+        check(lab.apart() && lab.body().accepted().speed==s.speed);
+        lab=PegLab::restore(lab.checkpoint());
+        for(int i=0;i<100;++i) lab.advance();
+        check(lab.body().accepted().speed.z==0);
+        bool blocked=false;
+        for(int i=0;i<100;++i) {
+            auto before=lab.checkpoint();
+            lab.key('G');
+            if(lab.apart()) {check(before==lab.checkpoint());blocked=true;}
+            else if(blocked) break;
+            else lab.key('G');
+            lab.advance();
+        }
+        check(blocked && !lab.apart());
+    }
     for(unsigned kit:{1,2,3}) {
         TrainLab lab(kit);
         lab.key('I');

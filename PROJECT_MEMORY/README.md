@@ -2,6 +2,13 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-26 · M1f unlabelled mechanical contact
+
+- Following a5232fe. [Peg Lab](../games/clearing/README.md#peg-lab) in both clients. Try 7 then P to compare 12 dowels with 16. Press G while moving to separate and try to reinsert. Blocked paths need clearance. Pause, step with period and retry. 5 then P jams on one oversized peg. R reverses free. Both clients played and inspected at 1920×1080, including save/restore and the revised views.
+- [CylinderRig](../src/README.md#cylinder-contact) takes two or three parallel supported rotors with attached solid cylinders. Mass, arm and normal come from geometry and density. No pair list, ratio, tooth count or adaptive retention in discovery. Analytical cylinders drive the derived wooden surfaces. Supports reuse sculpted cells and wedges. Instantaneous support edits check the frozen-angle sweep. CLY1 checks the geometry recipe and PLB1 restores controls. No surface friction, compliance, stress, fracture or thermal feedback.
+- [Tests](../tests/README.md#cylinder-contact) passed 43/43 Vulkan, 43/43 CPU clearing and 34/34 engine-only. [14 runs](../benchmarks/results/README.md#peg-wheels) gave −0.749 turns per input turn on the larger wheel. Regular took 18.69 µs/tick, wide took 46.79 as the input ran faster. Halving the travel cap changed output by less than 0.001 turn, but the jam loss split moved substantially. Do not infer fracture forces.
+- [M1g candidate](../docs/todo/Mechanical_Physics_and_Engineering.md#m1f-progress--26-december-2026) extends contact to perpendicular shafts. Start with an isolated 3D encounter and preserve the unlabelled approach toward the wooden windmill.
+
 ## 2026-12-26 · M1e connected rotor train
 
 - Following c632023. [Train Lab](../games/clearing/README.md#train-lab) starts paused in both clients. M then P cuts two teeth on the 27-tooth middle wheel and drives into a jam. Check opposing reactions on B, then R to reverse free. Home, C, I, P cuts the output instead and allows A–B to retain while B–C stays geometric. Played and inspected both at 1920×1080 including separation, stepping and save/restore.

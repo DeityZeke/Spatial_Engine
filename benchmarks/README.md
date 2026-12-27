@@ -2,6 +2,10 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Peg wheels
+
+Build `peg_bench` with clearing enabled and redirect its standard output to CSV. [Workload](peg.cpp) uses the seven [game layouts](../games/clearing/README.md#peg-lab) with the same 5 N·m drive, 2 N·m load and 0.28 N·m·s/rad drag on each shaft. Time 360 ticks at 60 Hz from rest including discovery, response, diagnostics and ledger checks. Repeat with angular travel capped at 0.0015 rad instead of 0.003 rad. Reverse for one additional untimed second. Exclude setup, rendering, saves and CSV output. RPM and work columns sample six seconds, except reverse_rpm which reports the output at seven. A push tick contains at least one compressive impulse. Count the longest run without one, including startup and coast. [Results](results/README.md#peg-wheels).
+
 ## Rotor trains
 
 Build `train_bench` in Release with clearing enabled and run it without arguments. [Source](train.cpp) · [Results](results/README.md#rotor-trains). Advance 360 ticks at 60 Hz from rest with a 6 N·m drive and a 2 N·m useful output load. Use 18 teeth at both ends, with 18, 22 or 27 teeth in the middle. Run the intact train, two adjacent cuts on B, two on C, 20 N·m extra C brake, and a C slide out after two seconds. Repeat with adaptive rows enabled. Time activation including the 128-sample qualification scan, control changes, both searches, simultaneous solves, advancement and diagnostic reads. Exclude rig construction, graphics, saves and CSV output.

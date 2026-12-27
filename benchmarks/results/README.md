@@ -1,5 +1,23 @@
 # Experimental results
 
+## Peg wheels
+
+2026-12-26 · M1f following a5232fe · Windows Release, LLVM MinGW · [14 runs](2026-12-26-m1f-peg.csv) · [Protocol](../README.md#peg-wheels) · [Play](../../games/clearing/README.md#peg-lab). One local timing sample per configuration. Single assembly, six simulated seconds, no rendering.
+
+| Fixture | Input turns | Output turns | Push ticks / 360 | Useful J | µs/tick | Half step cap µs/tick |
+|---|---:|---:|---:|---:|---:|---:|
+| Smooth | 15.515 | 0 | 0 | 0 | 20.18 | 39.62 |
+| Regular | 3.494 | −3.488 | 312 | 43.83 | 18.69 | 35.67 |
+| Uneven | 3.292 | −3.291 | 263 | 41.36 | 17.45 | 33.27 |
+| Missing | 13.720 | −0.222 | 35 | 2.80 | 42.88 | 84.91 |
+| Oversize | 0.153 | −0.147 | 357 | 1.84 | 2.66 | 4.26 |
+| Wide | 14.885 | 0 | 0 | 0 | 46.79 | 92.81 |
+| Larger | 5.210 | −3.903 | 129 | 49.04 | 33.42 | 64.88 |
+
+- Twelve dowels driving sixteen yielded −0.749 output turns per input turn. The instantaneous ratio varied. Peg counts belong to the fixture. No ratio enters the solver.
+- Removing two adjacent pegs left 322 consecutive ticks without a push. One oversized peg instead stopped both axes. Reversing for one second brought the output to +32.91 RPM. The free input in the wide control demanded more substeps than the stalled pair.
+- Halving the travel cap changed output travel by less than 0.001 turn in all seven runs. Maximum energy residual was below 9 × 10⁻¹² J. Sampled depth rounded to zero at the CSV precision. The jam's normal and integration losses changed from 0.93 and 0.98 J to 0.22 and 1.68 J. Treat this partition as step dependent. These trials cannot establish peak impact loads, damage thresholds, or performance for general machinery.
+
 ## Rotor trains
 
 2026-12-26 · M1e following c632023 · Windows Release, LLVM MinGW. [30 runs](2026-12-26-m1e-train.csv) · [Protocol](../README.md#rotor-trains) · [Play](../../games/clearing/README.md#train-lab). Each row measures one connected three-shaft assembly for six simulated seconds. One local timing sample per configuration, excluding rendering.

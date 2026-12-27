@@ -3,6 +3,12 @@
 **Spatial Engine • Deferred design and experiment brief**  
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
+### M1f progress · 26 December 2026
+
+[Peg Lab](../../games/clearing/README.md#peg-lab) exercises the first parallel-axis subset. Ordinary cylinders with offset centres carry mass and transmit load through normal contact. The [engine](../../src/README.md#cylinder-contact) receives no pitch, tooth counts, pair list or ratio. [Tests](../../tests/README.md#cylinder-contact) and [seven comparisons](../../benchmarks/results/README.md#peg-wheels) cover unequal wheels, interruptions, reversal and interference. No learned or retained relationships yet.
+
+**M1g candidate.** Try perpendicular shafts for the [wooden mill](#wooden-windmill-acceptance-scenario). Start with a single off-axis encounter and a separating control. Compute the three-dimensional closest points, including ends, and project the common normal onto both axes. Check supported torque, work and reversal before a full peg circuit. Try a shifted or missing dowel and a brake without adding any wheel identity. Keep wind and grinding separate until this contact path works.
+
 ### M1e progress · 26 December 2026
 
 [Train Lab](../../games/clearing/README.md#train-lab) now puts two contacts on one shared middle shaft. [The response kernel](../../src/README.md#rotor-trains) accepts arbitrary signed moment arms. The current geometry adapter still supplies aligned spur profiles and pitch ratios. [Tests](../../tests/README.md#rotor-trains) · [Measurements](../../benchmarks/results/README.md#rotor-trains).
