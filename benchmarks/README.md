@@ -2,6 +2,12 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Rotor trains
+
+Build `train_bench` in Release with clearing enabled and run it without arguments. [Source](train.cpp) · [Results](results/README.md#rotor-trains). Advance 360 ticks at 60 Hz from rest with a 6 N·m drive and a 2 N·m useful output load. Use 18 teeth at both ends, with 18, 22 or 27 teeth in the middle. Run the intact train, two adjacent cuts on B, two on C, 20 N·m extra C brake, and a C slide out after two seconds. Repeat with adaptive rows enabled. Time activation including the 128-sample qualification scan, control changes, both searches, simultaneous solves, advancement and diagnostic reads. Exclude rig construction, graphics, saves and CSV output.
+
+For intact runs the ideal angular acceleration is 4 divided by Iₐ + (18 / teeth B)² Iᵦ + I꜀. Ideal RPM is zero-filled elsewhere. Only cut-B trials also record C RPM after one extra second of −6 N·m drive outside the timer. Report maximum tick-boundary residuals, the largest absolute unwrapped deviation from either ideal angle relation, substeps with both contacts active, per-interface retained substeps, advancing polygon tests and sampled geometric penetration. Free shafts can accumulate arbitrary phase. Geometric counters exclude the startup scan and retained rows.
+
 ## Adaptive gear contact
 
 Build `retention_bench` in Release with clearing enabled. Run once without arguments and again with `--batch`. [Source](retention.cpp) · [Results](results/README.md#adaptive-gear-contact). Both paths use the same masks, mounts, initial alignment and receipts. Time the entire advance loop including discovery, transitions and diagnostics. Exclude construction, graphics and file output.

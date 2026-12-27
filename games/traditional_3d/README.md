@@ -1,5 +1,7 @@
 # Traditional 3D game
 
+[Train Lab](TrainLab.cmd) · [Investigate three coupled shafts and a reversible jam](../clearing/README.md#train-lab)
+
 [Contact Lab](ContactLab.cmd) · [Test a missing tooth, a stall and reversal](../clearing/README.md#contact-lab)
 
 [Gear Lab](GearLab.cmd) · [Compare reduction, equal gearing and overdrive](../clearing/README.md#gear-lab)

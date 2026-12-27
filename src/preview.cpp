@@ -103,6 +103,7 @@ struct Vulkan::Device {
         Box bounds;
     };
     std::vector<Published> pages;
+    size_t nodeCapacity=maxNodes;
     size_t sampleCount{};
     unsigned gridBits{};
     bool hasSecond = false;
@@ -220,7 +221,7 @@ struct Vulkan::Device {
             buffer.size = i == 5 ? visibilitySize : i == 4   ? (surface ? (pixelCount + hudHeader) * 4 : 4)
                           : i == 3 ? sizeof(FieldCell) * 4096 + 16
                           : i == 2 ? sizeof(Basis) + trailBytes + maxClouds * sizeof(Cloud) + (modular ? sizeof(Camera) : 0)
-                          : i      ? (immutable ? storage.size_bytes()+4*pageWords : maxNodes * sizeof(Node))
+                          : i      ? (immutable ? storage.size_bytes()+4*pageWords : nodeCapacity * sizeof(Node))
                                    : width * height * 4;
             buffer.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
             if(i==5) buffer.usage|=VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
@@ -364,9 +365,11 @@ struct Vulkan::Device {
             vkDestroyInstance(instance, nullptr);
     }
 };
-Vulkan::Vulkan(const char *path, void *window, std::span<const uint32_t> storage,const char *prefix,size_t pageWords,bool modular)
+Vulkan::Vulkan(const char *path, void *window, std::span<const uint32_t> storage,const char *prefix,size_t pageWords,bool modular,size_t primitiveCapacity)
     : device(std::make_unique<Device>()) {
     if(modular && (!prefix || pageWords || !storage.empty())) throw std::invalid_argument("Invalid modular scene");
+    if(primitiveCapacity<maxNodes/2 || primitiveCapacity>65536) throw std::invalid_argument("Invalid preview capacity");
+    device->nodeCapacity=primitiveCapacity*2;
     device->modular=modular;
     device->init(path, static_cast<HWND>(window),storage,prefix,pageWords);
 }
@@ -398,8 +401,9 @@ size_t Vulkan::upload(const Scene &scene, const Scene *second, Packing packing,
     device->retire();
     if (!additional.empty() && (!second || packing != Packing::standard))
         throw std::invalid_argument("extra placements require a standard hierarchy");
-    if (scene.items.empty() || scene.items.size() > maxNodes / 2 ||
-        (second && (second->items.empty() || second->items.size() > maxNodes / 2 - scene.items.size())))
+    const size_t limit=device->nodeCapacity;
+    if (scene.items.empty() || scene.items.size() > limit / 2 ||
+        (second && (second->items.empty() || second->items.size() > limit / 2 - scene.items.size())))
         throw std::length_error("preview primitive limit");
     std::vector<Primitive> p;
     for (auto &item : scene.items)
@@ -413,7 +417,7 @@ size_t Vulkan::upload(const Scene &scene, const Scene *second, Packing packing,
         bake(nodes, p);
     }
     for (auto extra : additional) {
-        if (!extra || extra->items.empty() || extra->items.size() > (maxNodes - nodes.size()) / 2)
+        if (!extra || extra->items.empty() || extra->items.size() > (limit - nodes.size()) / 2)
             throw std::length_error("extra preview hierarchy");
         p.clear();
         for (auto &item : extra->items)
@@ -628,7 +632,7 @@ size_t Vulkan::uploadPart(const Scene &scene) {
     if (device->gridBits)
         throw std::logic_error("packed grid requires whole allocation publication");
     auto &d = *device;
-    if (!d.hasSecond || scene.items.size() > (maxNodes - d.fixedNodes + 1) / 2)
+    if (!d.hasSecond || scene.items.size() > (d.nodeCapacity - d.fixedNodes + 1) / 2)
         throw std::length_error("preview part capacity");
     if (scene.items.empty()) {
         d.nodeBytes = d.reservedBytes = d.fixedNodes * sizeof(Node);

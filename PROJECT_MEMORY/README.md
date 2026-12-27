@@ -2,6 +2,13 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-26 · M1e connected rotor train
+
+- Following c632023. [Train Lab](../games/clearing/README.md#train-lab) starts paused in both clients. M then P cuts two teeth on the 27-tooth middle wheel and drives into a jam. Check opposing reactions on B, then R to reverse free. Home, C, I, P cuts the output instead and allows A–B to retain while B–C stays geometric. Played and inspected both at 1920×1080 including separation, stepping and save/restore.
+- [Engine](../src/README.md#rotor-trains) solves signed normal arms and output resistance simultaneously on three axes. Keep one B state. Retention is per intact interface and retries from the opening state on lost support or large corrections. TRN1 stores both qualifications, TLB1 wraps lab controls. Geometry still supplies known spur pairs. No material heat transfer or fracture from solver losses.
+- [Tests](../tests/README.md#rotor-trains) passed 42/42 Vulkan, 42/42 CPU clearing and 33/33 engine-only. [Measurements](../benchmarks/results/README.md#rotor-trains) for a single intact train averaged 344–401 µs/tick geometric and 21–27 µs adaptive over six seconds. Output speed changed by up to 3.2%. Keep adaptive opt-in. The middle cut stopped the 27-tooth train while 18 and 22 continued.
+- M1f candidate for the [wooden windmill scenario](../docs/todo/Mechanical_Physics_and_Engineering.md#wooden-windmill-acceptance-scenario) is a pair of unlabelled parallel peg wheels. Derive arms from ordinary shape contact and try irregular spacing as a control before perpendicular shafts, wind, yaw and grinding.
+
 ## 2026-12-26 · M1d adaptive gear contact
 
 - Following 54b54c6. [Contact Lab](../games/clearing/README.md#contact-lab) in both games. Press I, L twice, P. Watch Retained and zero tooth tests. Reverse or change the load to return to geometric contact. Home restores the full-contact default. I also works with the M1c jam sequence. Both clients played and inspected at 1920×1080 with cuts, reversal, save/restore, separation and single stepping.

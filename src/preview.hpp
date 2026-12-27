@@ -67,7 +67,8 @@ class Vulkan {
     // An optional immutable storage buffer replaces the writable scene hierarchy
     // at binding 1 for a separate compute shader.
     explicit Vulkan(const char *shader, void *window = nullptr, std::span<const uint32_t> storage = {},
-                    const char *rasterPrefix = nullptr,size_t pageWords = 0,bool modular = false);
+                    const char *rasterPrefix = nullptr,size_t pageWords = 0,bool modular = false,
+                    size_t primitiveCapacity = 32768);
     size_t place(std::span<const Instance>);
     bool indirect() const;
     void visibility(Visibility);

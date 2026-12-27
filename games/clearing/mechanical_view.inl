@@ -1,3 +1,63 @@
+    void drawTrain(Game &g,Vulkan &renderer) {
+        auto &lab=*g.train;
+        auto &body=lab.body();
+        auto s=body.accepted();
+        auto q=body.last();
+        unsigned marks=(q.mesh[0].impulses?1:0)+(q.mesh[1].impulses?2:0);
+        if(g.dirty || g.trainAngles!=s.angle || g.trainMarks!=marks) {
+            g.frame.geometry=lab.scene(g.style,g.show);
+            g.profile.pending.upload+=renderer.upload(g.frame.geometry);
+            g.trainAngles=s.angle;
+            g.trainMarks=marks;
+            g.dirty=false;
+        }
+        auto f=g.player.forward();
+        auto focus=g.gearView==4?Vec{body.recipe().gears[1].pitchRadius(),.42,-.32}:Vec{0,.36,-.26};
+        auto eye=focus-f*g.distance;
+        preview::Camera camera{};
+        camera.daylight=.94f;
+        for(int i=0;i<3;++i) {
+            camera.forward[i]=float(f[i]);
+            camera.eye[i]=float(eye[i]);
+        }
+        beginHud(renderer.draw(camera,{},{}));
+        if(!g.show) return;
+        constexpr auto mint=RGB(144,241,213),ivory=RGB(250,244,225),gold=RGB(255,197,111);
+        auto line=[&](int x,int y,COLORREF color,const char *fmt,auto...args) {
+            char text[144];
+            std::snprintf(text,sizeof(text),fmt,args...);
+            caption(x,y,text,color,285);
+        };
+        auto u=lab.settings();
+        auto &r=body.recipe();
+        auto inertia=body.inertias();
+        for(int i=0;i<3;++i) {
+            int x=14+i*355;
+            line(x,14,i==1?gold:mint,"%c   /   %u teeth      %+.2f RPM",'A'+i,
+                 r.gears[i].teeth-std::popcount(r.cut[i]),s.speed[i]*30/std::numbers::pi);
+            line(x,44,ivory,"%.3f kg m2     %.2f J",inertia[i],.5*inertia[i]*s.speed[i]*s.speed[i]);
+        }
+        line(14,74,mint,"Drive   %s    %+d Nm",u.drive?"ON":"OFF",lab.driveSetting());
+        line(369,74,gold,"A %+.2f    C %+.2f Nm",q.middleA*60,q.middleC*60);
+        line(724,74,mint,"Load %.0f    Brake %.0f Nm",u.load,u.brake);
+        if(GetTickCount64()<g.until) caption(349,106,g.notice,gold);
+        for(int i=0;i<2;++i) {
+            auto &m=q.mesh[i];
+            auto mode=i && !s.seated?"Apart":!q.steps?"Ready":q.held[i]==q.steps?"Retained":
+                      q.held[i]?"Mixed":!m.impulses?"Free":!s.speed[i]?"Holding":"Pushing";
+            line(i?724:14,376,mint,"%s   %s    %+.1f W",i?"B-C":"A-B",mode,m.workB*60);
+        }
+        line(369,376,gold,"%s   %.2f s    %s",g.paused?"Paused":g.contactSlow?"Slow":"Live",
+                s.time,body.adaptiveEnabled()?"Adaptive":"Geometry");
+        line(14,406,ivory,"In %.2f   Return %.2f J",s.supplied,s.returned);
+        line(369,406,ivory,"Out %.2f   Brake %.2f J",s.useful,s.brakeHeat);
+        line(724,406,ivory,"Loss %.2f   Err %.1g J",s.normalLoss+s.stepLoss,s.residual(inertia));
+        caption(14,441,"Fresh train at rest     1 2 3  Middle size     M  Cut B     C  Cut output     I  Adaptive     G  Slide output",mint);
+        caption(14,472,"P  Pause     .  Step     T  Slow     Space  Drive     A D  Torque     R  Reverse     X  Stop all",gold);
+        caption(14,503,"L  Load     B  Brake     J K  Brake strength     V  View     Drag  Orbit     W S  Zoom",ivory);
+        caption(14,534,"Home  Reset     F5  Save     F9  Load     H  Hide     Esc  Exit",mint);
+    }
+
     void drawGears(Game &g,Vulkan &renderer) {
         auto &lab=*g.gearLab;
         auto &pair=lab.body();

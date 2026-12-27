@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Rotor trains
+
+Run CTest `gear_train` and, with clearing enabled, `mechanical_lab`. [Engine tests](train.cpp) use independently specified normals and momenta, including unequal arms, static hold, a separating contact, a gap and invalid inputs. Check each supported train against the reflected inertia control. Reverse the order of A–B and B–C constraints every tick in a second run and require identical serialized state. Check unwrapped angle relations, middle angular momentum, energy, braking, reverse, separation, stop, restoration and rejected operations.
+
+[Client tests](mechanical_lab.cpp) check both scene styles within their allocation, rejected moving refits, restored input and topology changes, retained A–B alongside geometric B–C on a cut output, and equal opposing reactions on the jammed middle shaft. Reverse must restart all three in the expected directions in both modes. [Benchmark](../benchmarks/results/README.md#rotor-trains).
+
 ## Adaptive gear contact
 
 The [engine tests](tooth_contact.cpp) require two distinct pushing teeth before retention and independently check projected momentum, acceleration, signed B work and impulse, projection loss, unwrapped phase, shrunken-outline clearance and energy balance. Exercise reverse, load, brake, disconnect, offsets, switches, checkpoint replay, discarded queries, STC1 import and inconsistent readiness. A cut reduction pair must enter and exit retained operation repeatedly. A one-second proposed arc exceeding a full revolution must fall back even with clear endpoints.

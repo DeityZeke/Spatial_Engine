@@ -1,5 +1,6 @@
 #include "mechanical_lab.hpp"
 #include "gear_lab.hpp"
+#include "train_lab.hpp"
 #include <iostream>
 using namespace clearing;
 
@@ -9,6 +10,55 @@ void check(bool ok) {
 }
 }
 int main() {
+    for(unsigned kit:{1,2,3}) {
+        TrainLab lab(kit);
+        lab.key('I');
+        for(int i=0;i<150;++i) lab.advance();
+        auto stats=lab.body().last();
+        check(stats.held[0] && stats.held[1]);
+        for(auto style:{Style::grid,Style::mesh}) {
+            auto scene=lab.scene(style,true);
+            check(scene.items.size()<49152);
+        }
+        auto saved=lab.checkpoint();
+        lab.key('M');
+        check(saved==lab.checkpoint());
+        auto replay=TrainLab::restore(saved);
+        for(int i=0;i<60;++i) {
+            if(i==15) {lab.key('L');replay.key('L');}
+            if(i==30) {lab.key('G');replay.key('G');}
+            lab.advance();
+            replay.advance();
+            check(lab.checkpoint()==replay.checkpoint());
+        }
+        check(!lab.body().accepted().seated && !lab.body().last().mesh[1].tested);
+        lab.key('X');
+        lab.key('C');
+        bool mixed=false;
+        for(int i=0;i<360;++i) {
+            lab.advance();
+            auto q=lab.body().last();
+            check(!q.held[1]);
+            mixed|=q.held[0] && q.mesh[1].tested && q.mesh[1].impulses;
+        }
+        check(mixed);
+        saved[16]^=1;
+        try {TrainLab::restore(saved);check(false);}
+        catch(const std::invalid_argument &) {}
+    }
+    for(bool adaptive:{false,true}) {
+        TrainLab jam;
+        if(adaptive) jam.key('I');
+        jam.key('M');
+        for(int i=0;i<180;++i) jam.advance();
+        auto q=jam.body().last();
+        check(jam.body().accepted().speed==Vec{} && q.coupled && !q.held[0] && !q.held[1]);
+        check(q.middleA<0 && std::abs(q.middleA+q.middleC)<1e-9);
+        jam.key('R');
+        for(int i=0;i<60;++i) jam.advance();
+        auto v=jam.body().accepted().speed;
+        check(v.x<0 && v.y>0 && v.z<0);
+    }
     for (int i=1;i<=3;++i) {
         GearLab g(i);
         for(auto style:{Style::grid,Style::mesh}) {

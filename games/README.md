@@ -1,5 +1,7 @@
 # Reference games
 
+[Train Lab](clearing/README.md#train-lab) connects three supported shafts in [Microvoxel](microvoxel/TrainLab.cmd) and [Traditional 3D](traditional_3d/TrainLab.cmd).
+
 [Contact Lab](clearing/README.md#contact-lab) uses the actual tooth profiles to transfer torque in [Microvoxel](microvoxel/ContactLab.cmd) and [Traditional 3D](traditional_3d/ContactLab.cmd).
 
 [Gear Lab](clearing/README.md#gear-lab) pairs two supported shafts in [Microvoxel](microvoxel/GearLab.cmd) and [Traditional 3D](traditional_3d/GearLab.cmd).

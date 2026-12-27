@@ -3,6 +3,23 @@
 **Spatial Engine • Deferred design and experiment brief**  
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
+### M1e progress · 26 December 2026
+
+[Train Lab](../../games/clearing/README.md#train-lab) now puts two contacts on one shared middle shaft. [The response kernel](../../src/README.md#rotor-trains) accepts arbitrary signed moment arms. The current geometry adapter still supplies aligned spur profiles and pitch ratios. [Tests](../../tests/README.md#rotor-trains) · [Measurements](../../benchmarks/results/README.md#rotor-trains).
+
+**M1f candidate.** Start the unlabelled transmission experiment below. Use ordinary shaped pegs on parallel supported axes and an irregular control. Derive each signed arm by projecting the cross product of the contact offset and world normal onto its axis. Check variable leverage, missed contacts, slip, stall, reversal and energy transfer against the M1e response kernel. Withhold pitch radii, tooth counts and missing-slot masks from contact discovery. Keep retention off until a relationship can be justified from observed geometry and bounded angular support.
+
+### Wooden windmill acceptance scenario
+
+This is a proposed integration test for the unlabelled machinery direction. Build the mill from ordinary material, supports and shaped surfaces. The simulation receives geometry, physical properties and constraints. The scenario supplies no windmill identity, gear ratios, scripted yaw or rotation speed.
+
+1. Drive a horizontal shaft through wooden pegs engaging a perpendicular shaft. Measure signed impulse and work on both sides. Remove a peg or move a support. The next encounter must follow the altered geometry.
+2. Sample the shared airflow across ordinary sails and a tail vane. Apply forces from relative wind at the surfaces. Release the head around its yaw axis. Turn the wind and measure the head's response, then repeat with the vane removed or obstructed.
+3. Attach grinding stones. Compare startup, coasting and stall with different inertia, wind and load. Hold the output, observe upstream reactions, then release it. Repeat while unobserved and across a save.
+4. Later replace the controlled load with actual grain. Trace compression, abrasion, fragmentation, retained material, products and dissipated energy. This requires additional material work.
+
+Record which relationships were discovered, where each ceased to hold, and which quantities remain approximations. A plausible animation alone cannot establish mechanical transmission.
+
 ### M1d progress · 26 December 2026
 
 Press **I** in [Contact Lab](../../games/clearing/README.md#contact-lab) to try retaining a ratio after observed rigid contact. The [solver](../../src/README.md#adaptive-gear-contact) uses independent angular states until qualifying teeth push. The retained interval ends before a missing slot could enter the contact strip. [Measurements](../../benchmarks/results/README.md#adaptive-gear-contact) show a large gain with stable independent pairs. The damaged overdrive still jams and backs out across all nine sensitivity controls. Impact energy partition and the arrival speed of damaged pairs remain sensitive to representation.

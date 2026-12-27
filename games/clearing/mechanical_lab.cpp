@@ -1,5 +1,6 @@
 #include "mechanical_lab.hpp"
 #include "gear_lab.hpp"
+#include "train_lab.hpp"
 #include "meshing.hpp"
 #include <numbers>
 
@@ -408,6 +409,38 @@ Scene GearLab::scene(Style style,const PairState &p,bool overlay) const {
         for(unsigned i=0;i<a.teeth;++i) if(contact->config().missingA&(1u<<i))
             b.mark(origin,x+tau*i/a.teeth,a.root()*.84,a.root()*.99,.006,red);
         auto q=contact->last();
+        if(q.impulses) {
+            auto pos=origin+q.point;
+            b.mark(pos,std::atan2(q.normal.y,q.normal.x),-.018,.032,.0016,red);
+            b.disk(pos-Vec{0,0,.003},.006,.003,ink,16);
+            b.disk(pos-Vec{0,0,.005},.004,.002,cream,16);
+        }
+    }
+    return std::move(b.out);
+}
+
+Scene TrainLab::scene(Style style,bool overlay) const {
+    Bench b{{},style==Style::grid};
+    b.room();
+    b.box({0,3.05,1.86},{6,1.3,.10},0x293f4b);
+    b.box({0,2.37,1.69},{6,.094,.116},ink);
+    b.foundation(.865,.47);
+    auto &rig=train.recipe();
+    auto p=train.accepted();
+    for(int i=0;i<3;++i) {
+        auto &g=rig.gears[i];
+        double angle=std::remainder(p.angle[i],tau);
+        double slide=i==2 && !p.seated?rig.stroke:0;
+        b.axle(g.mount,angle);
+        if(i!=1) b.housing({g.mount.frame.origin.x,.42,.345},
+            i==0?(controls.drive?brass:steel):(controls.brake?red:steel));
+        b.gear(g,train.profile(i),angle,slide,i==1);
+        if(!overlay) continue;
+        auto origin=g.mount.frame.origin+Vec{0,0,g.centre+slide-g.width*.5-.014};
+        for(unsigned j=0;j<g.teeth;++j) if(rig.cut[i]&(1u<<j))
+            b.mark(origin,angle+tau*j/g.teeth,g.root()*.84,g.root()*.99,.006,red);
+        if(i==2) continue;
+        auto q=train.last().mesh[i];
         if(q.impulses) {
             auto pos=origin+q.point;
             b.mark(pos,std::atan2(q.normal.y,q.normal.x),-.018,.032,.0016,red);

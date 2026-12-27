@@ -1,5 +1,22 @@
 # Experimental results
 
+## Rotor trains
+
+2026-12-26 · M1e following c632023 · Windows Release, LLVM MinGW. [30 runs](2026-12-26-m1e-train.csv) · [Protocol](../README.md#rotor-trains) · [Play](../../games/clearing/README.md#train-lab). Each row measures one connected three-shaft assembly for six simulated seconds. One local timing sample per configuration, excluding rendering.
+
+| Intact middle | Ideal output RPM | Full RPM | Adaptive RPM | Full μs/tick | Adaptive μs/tick |
+|---|---:|---:|---:|---:|---:|
+| 18 teeth | 79.42 | 77.35 | 79.80 | 401.24 | 27.47 |
+| 22 teeth | 69.08 | 67.55 | 69.44 | 375.65 | 23.44 |
+| 27 teeth | 57.59 | 56.33 | 57.93 | 343.51 | 21.39 |
+
+Both end wheels have 18 teeth. The ideal end-to-end ratio stays +1 as B changes. The larger middle rotor increases reflected inertia and slows acceleration. Adaptive operation skipped enough geometric work for a 14.6–16.1× speedup on intact trains. Output speeds differed by up to 3.2% from the full solver. The earlier fixed phase window excluded the smaller profiles. The train now samples each intact profile's extra flank clearance when enabling retention. Full contact stays the default.
+
+- **Cut B.** The 18 and 22 tooth middle wheels kept turning. With the 27 tooth blank, two missing teeth stopped all three shafts in both modes. After a second of reverse drive C reached −11.61 RPM. Only about 0.023 J of the initial 0.995 J supplied went to useful output. Combined normal and numerical losses accounted for the rest.
+- **Cut C.** With 27 teeth on B, A–B retained a ratio for 9,086 of 14,781 substeps. B–C stayed geometric throughout. Cost fell from 204.59 to 143.36 μs/tick and C changed from 41.02 to 41.38 RPM. Disturbances therefore still affect cost and motion upstream.
+- **Brake and release.** Braking C from startup stopped the whole train for every size. Sliding C out at two seconds let A and B accelerate while the remaining load stopped C.
+- Maximum tick-boundary balance error across the 30 runs was 2.63 × 10⁻⁹ J or less. Maximum mismatch between the two signed impulses on B and its momentum change was below 3.9 × 10⁻¹⁰ N·m·s. Maximum sampled geometric depth was 10.47 μm. Retained rows have no measured penetration or physical force. The checks cover short, supported parallel trains. They do not establish fracture forces, arbitrary-object discovery or factory-scale performance.
+
 ## Adaptive gear contact
 
 2026-12-26 · M1d following 54b54c6 · Windows Release, LLVM MinGW. [Protocol](../README.md#adaptive-gear-contact) · [Pair and jam CSV](2026-12-26-m1d-retention.csv) · [Batch CSV](2026-12-26-m1d-batch.csv) · [Play it](../../games/clearing/README.md#contact-lab). One local run per row. Comparisons cover matched simulated time including qualification, fallback and solver diagnostics. No drawing or moving mesh construction.

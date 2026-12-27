@@ -1,7 +1,9 @@
-#include "tooth_contact.hpp"
+#include "tooth_geometry.hpp"
 #include <numbers>
 
 namespace spatial::mechanics {
+using teeth::Contact;
+using teeth::Contacts;
 namespace {
 constexpr double pi=std::numbers::pi;
 void require(bool ok) {
@@ -51,11 +53,6 @@ template<int N> Rack<N> strip(const Gear &g,const GearShape &shape,double angle,
     }
     return out;
 }
-struct Contact {
-    double gap=-1e9,ja{},jb{};
-    Vec point{},normal{};
-    unsigned a{},b{};
-};
 // Directed face axes of both convex polygons. The maximum separating
 // distance selects the face and opposing support vertex.
 template<int N> bool axes(const Tooth<N> &a,const Tooth<N> &b,double reach,bool flip,Contact &hit) {
@@ -79,18 +76,14 @@ template<int N> bool axes(const Tooth<N> &a,const Tooth<N> &b,double reach,bool 
     }
     return true;
 }
-struct Contacts {
-    std::array<Contact,16> near;
-    unsigned count{};
-};
 
 template<int N> Contacts search(const Gear &a,const Gear &b,const GearShape &left,const GearShape &right,
-                      const PairState &p,double spacing,uint32_t missing,
+                      double angleA,double angleB,double spacing,uint32_t missing,uint32_t missingB,
                       double reach,bool masks,ContactStats &stats) {
     Contacts hits;
-    if(!p.engaged || (masks && spacing>a.tip()+b.tip()+reach)) return hits;
-    auto l=strip<N>(a,left,p.a.radians,0,spacing-b.tip(),reach,masks,missing);
-    auto r=strip<N>(b,right,p.angleB,spacing,a.tip(),reach,masks);
+    if(masks && spacing>a.tip()+b.tip()+reach) return hits;
+    auto l=strip<N>(a,left,angleA,0,spacing-b.tip(),reach,masks,missing);
+    auto r=strip<N>(b,right,angleB,spacing,a.tip(),reach,masks,missingB);
     for(unsigned i=0;i<l.size;++i) for(unsigned j=0;j<r.size;++j) {
         auto &x=l.list[i],&y=r.list[j];
         ++stats.candidates;
@@ -112,14 +105,27 @@ template<int N> Contacts search(const Gear &a,const Gear &b,const GearShape &lef
 Contacts findContacts(const Gear &a,const Gear &b,const GearShape &left,const GearShape &right,
                       const PairState &p,double spacing,uint32_t missing,
                       double reach,bool masks,ContactStats &stats) {
-    auto run=[&]<int N>() {return search<N>(a,b,left,right,p,spacing,missing,reach,masks,stats);};
-    switch(left.outline.size()/a.teeth) {
+    if(!p.engaged) return {};
+    return teeth::query(a,b,left,right,p.a.radians,p.angleB,spacing,missing,0,reach,masks,stats);
+}
+}
+
+teeth::Contacts teeth::query(const Gear &a,const Gear &b,const GearShape &left,const GearShape &right,
+                             double angleA,double angleB,double spacing,uint32_t missing,uint32_t missingB,
+                             double reach,bool masks,ContactStats &stats) {
+    require(a.teeth>=18 && a.teeth<=32 && b.teeth>=18 && b.teeth<=32);
+    size_t stride=left.outline.size()/a.teeth;
+    require((stride==16 || stride==28 || stride==52) &&
+            left.outline.size()==stride*a.teeth && right.outline.size()==stride*b.teeth);
+    auto run=[&]<int N>() {return search<N>(a,b,left,right,angleA,angleB,spacing,missing,missingB,reach,masks,stats);};
+    switch(stride) {
     case 16:return run.operator()<16>();
     case 28:return run.operator()<28>();
     default:return run.operator()<52>();
     }
 }
 
+namespace {
 struct Axis {
     double momentum,mass,hold;
     Axis(double inertia,double speed,Inputs u,double dt)

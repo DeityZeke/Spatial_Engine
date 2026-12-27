@@ -8,6 +8,8 @@
 
 ## Build and play
 
+Open [Train Lab](games/clearing/README.md#train-lab) in [Microvoxel](games/microvoxel/TrainLab.cmd) or [Traditional 3D](games/traditional_3d/TrainLab.cmd). Load the output, change the middle wheel, or jam the train with two missing teeth.
+
 Open [Contact Lab](games/clearing/README.md#contact-lab) in [Microvoxel](games/microvoxel/ContactLab.cmd) or [Traditional 3D](games/traditional_3d/ContactLab.cmd). Cut teeth, change shaft spacing and watch a loaded pair coast, catch or jam. Press **I** to compare [adaptive contact](benchmarks/results/README.md#adaptive-gear-contact) with the default geometric solve.
 
 Open [Gear Lab](games/clearing/README.md#gear-lab) in [Microvoxel](games/microvoxel/GearLab.cmd) or [Traditional 3D](games/traditional_3d/GearLab.cmd). Press **P** to start. **G** slides the brass wheel off the mesh. **L** adds load to its shaft. Press **V** to see the separation from the side. See the [art guide](examples/VOXEL_ART_DIRECTION.md) for the shape and palette reference.

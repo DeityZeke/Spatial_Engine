@@ -6,6 +6,31 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Train Lab
+
+Open [Microvoxel](../microvoxel/TrainLab.cmd) or [Traditional 3D](../traditional_3d/TrainLab.cmd). Start paused with 18 teeth on the input A, 27 on the middle shaft B and 18 on output C. A has a 6 N·m drive and C has a 2 N·m load. Both contacts act on the same middle rotor. A and C normally turn the same way.
+
+![Train Lab with two teeth cut on C, A-B retaining its ratio and B-C pushing through the remaining teeth](train.png)
+
+**Make a jam.** Press **M** then **P**. Two teeth are missing from the middle wheel. Watch the signed torque contributions from A and C under B. When they balance at rest, the drive still pushes and no work crosses the teeth. Press **V** four times to inspect the contact on C. Press **R** to back out. Try **Home**, **1**, **M**, **P** to see how the smaller middle wheel behaves.
+
+**Compare the two contacts.** Press **Home**, **C**, **I**, **P**. Only C has a gap. A–B can show **Retained** while B–C still tests the teeth. Press **G** to slide the output away. Its load slows C while the input and middle wheels speed up. Use **X**, **G**, **Space** to stop, reinstall and drive if reinsertion while moving is blocked.
+
+| Keys | Action |
+|---|---|
+| **P**, **T**, **.** | Pause/resume, toggle 1/10 speed, advance one paused 60 Hz tick |
+| **1 / 2 / 3** | At rest install an intact 18, 22 or 27 tooth middle wheel |
+| **M**, **C** | At rest cut two adjacent teeth on B or C. Repeat that key to restore the wheel. Each change starts a fresh paused trial with default torque and load. |
+| **Space**, **A D**, **R** | Toggle drive, change magnitude, reverse |
+| **L**, **B**, **J K** | Cycle C load from 0 to 12 N·m, toggle full output brake, decrease/increase brake |
+| **X**, **G** | Emergency stop all three and disconnect drive, slide C out or try to reinsert it |
+| **I** | Toggle independent retention on intact interfaces. Full geometry is the default. |
+| **V**, **Drag** or **arrows**, **W S** | Cycle five views, orbit, zoom |
+| **F5**, **F9**, **Home** | Save or restore in a separate Train Lab slot per client, reset |
+| **H**, **F3**, **F12**, **Esc** | Toggle HUD and contact marks, profiler, capture, exit |
+
+The top row shows actual remaining teeth, signed RPM, inertia and kinetic energy. Each lower contact readout gives tick-mean power delivered to its right-hand rotor. **Mixed** means a single interface used both methods during the tick. Dots mark the strongest measured geometric impulses. No force marker is inferred from a retained ratio. Loss combines normal and numerical losses. Err is the energy balance residual. [Results and limitations](../../benchmarks/results/README.md#rotor-trains).
+
 ## Contact Lab
 
 Open [Microvoxel](../microvoxel/ContactLab.cmd) or [Traditional 3D](../traditional_3d/ContactLab.cmd). Both start paused. The same iron and brass-coloured wheels as [Gear Lab](#gear-lab) can now turn independently. Only a push between their actual tooth profiles transmits torque. Compare the ideal pair below.
