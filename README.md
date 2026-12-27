@@ -8,6 +8,8 @@
 
 ## Build and play
 
+Open [Mill Lab](games/clearing/README.md#mill-lab) in [Microvoxel](games/microvoxel/MillLab.cmd) or [Traditional 3D](games/traditional_3d/MillLab.cmd). **P** starts a wind-driven machine from sails to stone. Try **3**, then **P** to send work through the steering motion alone.
+
 Open [Yaw Lab](games/clearing/README.md#yaw-lab) in [Microvoxel](games/microvoxel/YawLab.cmd) or [Traditional 3D](games/traditional_3d/YawLab.cmd). Press **P** to watch a tail vane steer a spinning rotor. Try **5**, then **P** to see what the rotor does on its own.
 
 Open [Sail Lab](games/clearing/README.md#sail-lab) in [Microvoxel](games/microvoxel/SailLab.cmd) or [Traditional 3D](games/traditional_3d/SailLab.cmd). Press **P** to drive a stone wheel with wind, then **F** twice to shelter the sails and **R** to put the screen downwind.

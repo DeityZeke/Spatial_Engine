@@ -3,6 +3,14 @@
 **Spatial Engine • Deferred design and experiment brief**  
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
+### M1j progress · 27 December 2026
+
+[Mill Lab](../../games/clearing/README.md#mill-lab) demonstrates the mechanical path from moving sails through a steering head, wooden pegs and a separately supported vertical shaft to a stone under resistance. [40 trials](../../benchmarks/results/README.md#moving-head-transmission) include useful work from steering alone. The trial uses a preassembled machine with explicit bearings, discrete cylinder contacts and prescribed air. Arbitrary construction, structural failure and material processing remain outside this demonstration.
+
+**Scope clarified by Nathan.** The target here ends at mechanical delivery to the load. Keep production optional. [Mechanical output](../Industrial_Transport_and_Networks.md#mechanical-output) defines how a future consumer can request resistance and account for work.
+
+**M2a candidate.** Start ordinary rigid-body motion under gravity with a freely moving block, a floor and a second block. Verify free fall, rest, sliding friction, pushing and load transfer before more complex assemblies. Then try applying the existing surface pressure to supported and unsupported objects.
+
 ### M1i progress · 27 December 2026
 
 [Yaw Lab](../../games/clearing/README.md#yaw-lab) demonstrates a freely turning head, spinning child and a tail of ordinary boards. [22 trials](../../benchmarks/results/README.md#free-yaw) include isolated vanes, steering lock, a change of wind, inertia and drag. The rotor alone can turn downwind. Initial alignment and eventual steering error are distinct. The [engine model](../../src/README.md#nested-bearings) requires intersecting axes and compatible child inertia. All mounts are explicit and the air is prescribed.
@@ -40,7 +48,7 @@ This is a proposed integration test for the unlabelled machinery direction. Buil
 1. Drive a horizontal shaft through wooden pegs engaging a perpendicular shaft. Measure signed impulse and work on both sides. Remove a peg or move a support. The next encounter must follow the altered geometry.
 2. Sample the shared airflow across ordinary sails and a tail vane. Apply forces from relative wind at the surfaces. Release the head around its yaw axis. Turn the wind and measure the head's response, then repeat with the vane removed or obstructed.
 3. Attach grinding stones. Compare startup, coasting and stall with different inertia, wind and load. Hold the output, observe upstream reactions, then release it. Repeat while unobserved and across a save.
-4. Later replace the controlled load with actual grain. Trace compression, abrasion, fragmentation, retained material, products and dissipated energy. This requires additional material work.
+4. Verify mechanical output under load, including braking, steering-only travel, disengagement and reversal. Any future production experiment must account for its own materials and accepted work separately.
 
 Record which relationships were discovered, where each ceased to hold, and which quantities remain approximations. A plausible animation alone cannot establish mechanical transmission.
 

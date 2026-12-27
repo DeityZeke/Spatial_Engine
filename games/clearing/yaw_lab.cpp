@@ -14,11 +14,7 @@ mechanics::BearingGeometry assembly(unsigned kit) {
     if((kit>=2 && kit<=6) || kit==9) g.child=WindTrial::boards(2,.36);
     if(kit!=5) {
         double arm=kit==1?0:kit==3?-1.08:kit==8?.74:-.74;
-        constexpr double widths[]={.32,.43,.49,.50,.50,.49,.43,.32};
-        for(int j=0;j<8;++j) {
-            double width=widths[j]*(kit==4?1.4:1);
-            g.carrier.push_back({{0,.30+(j-3.5)*.05,arm},{0,.049,0},{0,0,width},.008,450,1.25});
-        }
+        g.carrier=WindTrial::vane(arm,kit==4?1.4:1.);
     }
     return g;
 }

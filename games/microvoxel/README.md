@@ -1,5 +1,7 @@
 # Microvoxel game
 
+[Mill Lab](MillLab.cmd) · [Drive the stone through a turning head](../clearing/README.md#mill-lab)
+
 [Yaw Lab](YawLab.cmd) · [Try a free head and a tail vane](../clearing/README.md#yaw-lab)
 
 [Sail Lab](SailLab.cmd) · [Try wind, shelter and a stone wheel](../clearing/README.md#sail-lab)

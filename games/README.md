@@ -1,5 +1,7 @@
 # Reference games
 
+[Mill Lab](clearing/README.md#mill-lab) connects the turning head, rotor, peg transmission and stone in [Microvoxel](microvoxel/MillLab.cmd) and [Traditional 3D](traditional_3d/MillLab.cmd).
+
 [Yaw Lab](clearing/README.md#yaw-lab) explores wind steering and nested rotation in [Microvoxel](microvoxel/YawLab.cmd) and [Traditional 3D](traditional_3d/YawLab.cmd).
 
 [Sail Lab](clearing/README.md#sail-lab) uses wind on pitched planks to turn a stone wheel in [Microvoxel](microvoxel/SailLab.cmd) and [Traditional 3D](traditional_3d/SailLab.cmd).

@@ -3,8 +3,7 @@
 
 namespace clearing {
 using namespace mechanics;
-namespace {
-std::vector<Spindle> build(unsigned kit,bool wide,bool crossed,bool wind) {
+std::vector<Spindle> pegAssembly(unsigned kit,bool wide,bool crossed,bool wind) {
     unsigned layout=wind && kit<7?2:kit;
     records::valid(kit>=1 && kit<=(crossed?9u:7u));
     std::vector<Spindle> result;
@@ -42,9 +41,8 @@ std::vector<Spindle> build(unsigned kit,bool wide,bool crossed,bool wind) {
     if(wind) WindTrial::fit(result,kit);
     return result;
 }
-}
 PegLab::PegLab(unsigned k,bool cross,bool driven):kit(k),wide(!driven && k==6),crossed(cross||driven),
-    rig(build(k,wide,crossed,driven)) {
+    rig(pegAssembly(k,wide,crossed,driven)) {
     if(driven) {
         wind.emplace();
         controls={{},.075,2,0};
@@ -79,7 +77,7 @@ const char *PegLab::key(int k) {
     }
     switch(k) {
     case 'G': {
-        auto layout=build(kit,!wide,crossed,bool(wind));
+        auto layout=pegAssembly(kit,!wide,crossed,bool(wind));
         std::array<Vec,2> seats{layout[0].origin,layout[1].origin};
         if(!rig.reposition(seats)) return "Blocked   /   Step and retry";
         wide=!wide;
@@ -129,7 +127,7 @@ PegLab PegLab::restore(records::View bytes) {
         records::valid(!on);
         lab.wind=WindTrial::read(r);
     }
-    lab.rig=CylinderRig::restore(build(lab.kit,lab.wide,lab.crossed,driven),r.rest);
+    lab.rig=CylinderRig::restore(pegAssembly(lab.kit,lab.wide,lab.crossed,driven),r.rest);
     return lab;
 }
 } // namespace clearing

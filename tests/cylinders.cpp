@@ -14,6 +14,49 @@ void reject(auto f) {
 }
 int main() {
     {
+        // One crossing in the initial pose. The other three input dowels
+        // balance the tensor. A 2 um clearance matches the solver skin.
+        Spindle input{},output{};
+        for(Vec p:{Vec{0,.1,.1},{.1,0,.1},{0,-.1,.1},{-.1,0,.1}})
+            input.parts.push_back({p,.02,.06,680});
+        output.origin={0,.1,0};
+        output.orientation={{},{1,0,0},{0,0,1},{0,-1,0}};
+        output.parts.push_back({{.040002,.1,0},.02,.06,680});
+        Carrier head{.01,{}};
+        CylinderRig rig({input,output},head);
+        // At contact the signed row is (.1,-.1,-.1). The impulse
+        // cancels relative approach with the three inverse inertias.
+        auto I=rig.inertias();
+        double dt=1e-5;
+        double transfer=dt/I.x/(1/I.x+1/I.y+1/I.z);
+        rig.advance({{-1,0,0}},dt);
+        auto q=rig.last();
+        auto s=rig.accepted();
+        check(q.pushes==1);
+        check(std::abs(q.reaction.x-transfer)<1e-9);
+        near(q.reaction.y,q.reaction.z);
+        near(I.y*s.speed.y,I.z*s.speed.z);
+        near(s.residual(I),0);
+        check(q.contactWork.x<0 && q.contactWork.y>0 && q.contactWork.z>0);
+        auto data=rig.checkpoint();
+        reject([&]{CylinderRig::restore({input,output},data,Carrier{1,{}});});
+        reject([&]{rig.advance({{1,0,0},0,0,0,0,true},dt);});
+        reject([&]{rig.advance({{1,0,0}},.02,1e-10);});
+        check(data==rig.checkpoint());
+        auto bad=input;
+        bad.parts.pop_back();
+        reject([&]{CylinderRig unsupported({bad,output},head);});
+        rig.stopBearings(true,true);
+        check(rig.accepted().speed.z==s.speed.z);
+        near(rig.accepted().residual(I),0);
+        CylinderRig steering({input,output},head);
+        steering.advance({{0,1,0},0,0,0,0,true},dt);
+        auto v=steering.accepted().speed;
+        check(v.x==0 && v.y>0 && v.z<0);
+        near(I.y*v.y-I.z*v.z,dt);
+        near(steering.last().contactWork.x,0);
+    }
+    {
         // One square metre normal to a 4 m/s stream, 2 m off centre.
         Panel sheet{{2,0,0},{1,0,0},{0,1,0},.02,500,1};
         auto face=std::span(&sheet,1);

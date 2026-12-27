@@ -6,6 +6,30 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Mill Lab
+
+Launch [Microvoxel](../microvoxel/MillLab.cmd) or [Traditional 3D](../traditional_3d/MillLab.cmd). Press **P**. The sails turn a horizontal peg wheel. Its support can turn with the wind while the upright shaft spins in a bearing fixed to the table. The stone resists acceleration and the output load resists motion in either direction.
+
+![Wind-driven machine with a tail, turning head, peg wheels, upright shaft and stone](mill.png)
+
+**Try steering with the rotor locked.** Press **3**, then **P**. The blades stay at zero RPM while the head swings and turns the stone. Wait for the stone to stop, then tap **Q** six times. Watch the direction of the stone and the cumulative joules as the head swings back. In **2** try disconnecting with **G** at speed. The stone can still deliver some work as it coasts.
+
+| Keys | Experiment |
+|---|---|
+| **1**, **2**, **3** | Start aligned with the head locked, start free at 45°, or hold the rotor at 45° wind. Each number starts a fresh paused trial. |
+| **4**, **5**, **6** | Start with brake on, transmission apart, or a larger and heavier stone. |
+| **7**, **8**, **9** | Remove the tail, lengthen its arm or remove the useful load. |
+| **J**, **K**, **B** | Lock or release the head, lock or release the rotor, toggle the 40 N·m output brake. |
+| **L**, **G** | Cycle useful resistance through 0–12 N·m. Lower or raise the output 65 mm. If the pegs obstruct insertion, step and retry. |
+| **Q / E**, **R**, **A / D**, **Space** | Turn the wind by 15°, reverse, adjust 1–24 m/s, toggle calm. |
+| **P**, **.**, **T**, **X**, **Home** | Run or pause, step while paused, toggle slow motion, stop all axes and wind, reset. |
+| **V**, drag or arrows, **W / S**, **H** | Cycle overview, gear view following the head, stone, overhead and front. Orbit, zoom, toggle diagnostics. |
+| **F5**, **F9**, **Esc** | Save, restore paused, exit. Each client has its own Mill Lab slot. |
+
+“Gear on head” is the average contact torque on steering over the last tick. Red pegs mark the strongest push. Gaps between pushes are normal. “Out” shows accumulated work and last-tick average power against the useful load. Brake heat is separate. A pause holds the last reading. A restore retains cumulative work and clears the last tick's diagnostics.
+
+The wind is prescribed. The bearings are explicit. This experiment ends at mechanical delivery to a load. Future production can use [the output measurements](../../docs/Industrial_Transport_and_Networks.md#mechanical-output). [Measured comparisons](../../benchmarks/results/README.md#moving-head-transmission)
+
 ## Yaw Lab
 
 Launch [Microvoxel](../microvoxel/YawLab.cmd) or [Traditional 3D](../traditional_3d/YawLab.cmd). **P** runs a head that can turn on its post while the sails spin on a horizontal axle. Press **V** for an overhead view. The gold pointer marks the front of the head. The mint pointer marks where the wind comes from. The arrows travel with the air.

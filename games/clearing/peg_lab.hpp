@@ -3,6 +3,7 @@
 #include "wind_trial.hpp"
 
 namespace clearing {
+std::vector<mechanics::Spindle> pegAssembly(unsigned kit,bool wide,bool crossed,bool wind);
 class PegLab {
     unsigned kit;
     bool wide,crossed;

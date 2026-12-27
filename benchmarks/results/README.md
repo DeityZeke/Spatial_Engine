@@ -1,5 +1,27 @@
 # Experimental results
 
+## Moving head transmission
+
+2026-12-27 · M1j following fed067b · Windows Release, LLVM MinGW · [40 runs](2026-12-27-m1j-mill.csv) · [Protocol](../README.md#moving-head-transmission) · [Play](../../games/clearing/README.md#mill-lab). One 16 s run per configuration. The table uses the 0.003 rad travel cap. Steady wind comes from +45°. In the last column it changes to −45° at 8 s.
+
+| Setup | Final head angle, steady | Stone turns, steady | Useful J, steady | Useful J, wind turn |
+|---|---:|---:|---:|---:|
+| Standard, head free | 24.33° | −12.695 | 159.52 | 146.22 |
+| Same, head locked | 0° | −4.521 | 56.82 | 56.82 |
+| Rotor locked | 53.28° | −0.139 | 1.74 | 9.00 |
+| Brake on | 19.10° | −0.00014 | 0.002 | 0.003 |
+| Output lowered | 49.79° | 0 | 0 | 0 |
+| Larger stone | 23.08° | −7.700 | 96.77 | 90.13 |
+| No tail | −92.63° | +3.120 | 39.77 | 51.44 |
+| Longer tail arm | 27.28° | −13.481 | 169.41 | 154.42 |
+| No useful resistance | 31.23° | −26.214 | 0 | 0 |
+
+The separate aligned, locked control delivered 197.45 J under steady wind from 0°. Releasing the head improved delivery at a 45° offset. The loaded head still faced about 21° away from that wind after 16 s. Disconnecting the output changed the heading by about 25°. The load affects steering through the peg reactions. Headings here are snapshots.
+
+With the rotor locked and the wind changing, the head received 18.25 J from air. The stone travelled 0.404 turns forward and 0.312 backward. Multiplying the total 0.716 turns by 2π and the 2 N·m resistance gives 9.00 J. Using only the net 0.092 turns would miss most of that work. Brake and numerical losses are separate from useful output.
+
+Halving the travel cap changed standard steady delivery from 159.52 to 160.07 J. The largest absolute change across paired trials was 0.91 J on the long arm under turning wind. All measured energy residuals stayed below 3.2 × 10⁻¹¹ J. No overlap was recorded at the sampled states. This discrete check does not prove continuous clearance or validate peak forces. Standard steady cost averaged 123.68 µs per tick on this machine. The 40 [Sail Lab](#wind-driven-rotation) and 22 [Yaw Lab](#free-yaw) runs retained their recorded non-timing results.
+
 ## Free yaw
 
 2026-12-27 · M1i following 4826c29 · Windows Release, LLVM MinGW · [22 runs](2026-12-27-m1i-yaw.csv) · [Protocol](../README.md#free-yaw) · [Play](../../games/clearing/README.md#yaw-lab). Each 60 Hz trial starts 45° off the wind. At 8 s the wind turns 90°. Entry measures first passage within 5°. A brief crossing can precede a substantial overshoot.

@@ -8,6 +8,7 @@ struct WindTrial {
     unsigned screen=0;
     bool enabled=true;
     static std::vector<mechanics::Panel> boards(unsigned kit,double z);
+    static std::vector<mechanics::Panel> vane(double arm,double scale);
     static void fit(std::vector<mechanics::Spindle> &,unsigned kit);
     Vec ambient() const;
     Box barrier() const;

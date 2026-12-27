@@ -24,6 +24,17 @@ struct BearingState {
 struct BearingLoads {
     double carrier{},childOnCarrier{},spin{}; // external moments, N m
 };
+// Both moments are about the shared pivot. Also usable with angles
+// and speeds owned by a contact solver.
+template<class Provider>
+BearingLoads bearingLoads(const Rigid &parent,double yawRate,double spinAngle,double spinRate,
+                          std::span<const Panel> fixed,std::span<const Panel> rotating,Provider &&sample) {
+    auto child=parent.compose(Rigid::rotation({0,0,1},spinAngle));
+    Vec omega=parent.y*yawRate;
+    auto a=surfaceLoad(fixed,parent,{},omega,sample);
+    auto b=surfaceLoad(rotating,child,{},omega+child.z*spinRate,sample);
+    return {dot(a.moment,parent.y),dot(b.moment,parent.y),dot(b.moment,child.z)};
+}
 class BearingPair {
     BearingGeometry shape;
     double transverse{},axial{};
@@ -39,12 +50,8 @@ public:
         return shape.base.compose(Rigid::rotation({0,1,0},state.carrier.radians));
     }
     template<class Provider> BearingLoads loads(Provider &&sample) const {
-        auto parent=frame();
-        auto child=parent.compose(Rigid::rotation({0,0,1},state.child.radians));
-        Vec omega=parent.y*state.carrier.speed;
-        auto a=surfaceLoad(shape.carrier,parent,{},omega,sample);
-        auto b=surfaceLoad(shape.child,child,{},omega+child.z*state.child.speed,sample);
-        return {dot(a.moment,parent.y),dot(b.moment,parent.y),dot(b.moment,child.z)};
+        return bearingLoads(frame(),state.carrier.speed,state.child.radians,state.child.speed,
+                            shape.carrier,shape.child,sample);
     }
     template<class Provider>
     void advance(Provider &&sample,double seconds,double carrierDrag,double childDrag,bool locked=false) {

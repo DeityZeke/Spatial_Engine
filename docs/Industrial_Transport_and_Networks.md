@@ -121,6 +121,17 @@ The [trial](../benchmarks/results/README.md#wind-driven-rotation) treats wind as
 
 [Yaw Lab](../games/clearing/README.md#yaw-lab) uses this model for a steering head and a spinning rotor. A lock removes the head's kinetic energy to heat and leaves the child free. The output is disconnected. A transmission crossing this boundary must use actual relative velocity at the contact, including carrier motion, and apply the resulting reaction to all affected coordinates.
 
+### Mechanical output
+
+[M1j](../src/README.md#moving-head-transmission) completes the controlled mechanical path from wind through moving peg contacts to a resisted shaft carrying a stone. The scope ends at mechanical work. The stone contributes inertia. The controlled load supplies resistance. Neither owns a production recipe.
+
+1. A future consumer can request nonnegative resisting torque for the next interval, limited by its capacity to accept work. The solver resolves the attached machine and load together. A blocked output can sustain torque while delivering zero work.
+2. After successful advancement, read the output's forward and reverse travel magnitudes, delivered joules and brake heat for that interval. A directional consumer will need direction-aware resistance and may need shorter intervals. Net angle alone can miss work during reversal. Coasting can deliver stored energy after disconnection.
+3. Book only accepted load work once. Internal gear impulses, brake heat, numerical losses and energy still in the shafts are unavailable to production. Average mechanical power is accepted work divided by elapsed simulation time. Rendering, pausing and re-reading the same interval grant no additional work.
+4. The current [lab](../games/clearing/README.md#mill-lab) has a cumulative mechanical ledger and transient last-step diagnostics. A production integration still needs coordinated reservations, commit or rollback, and restart-safe consumption with its own material balances. Do not infer quantities produced from turns or speed.
+
+[Benchmark evidence](../benchmarks/results/README.md#moving-head-transmission) includes steering as the sole source of work with rotor spin held.
+
 ## 8. Manufacturing and transformation
 
 A recipe/process specifies typed inputs and quantities, outputs and by-products, duration, environmental conditions, energy/mana requirements, intermediate progress and cancellation/failure behaviour. Reserve inputs before consuming them; avoid promising unavailable output space. Decide whether a machine starts only with output capacity reserved or may accumulate intermediate/finished goods in an accounted buffer.

@@ -19,6 +19,15 @@ std::vector<mechanics::Panel> WindTrial::boards(unsigned kit,double z) {
     }
     return result;
 }
+std::vector<mechanics::Panel> WindTrial::vane(double arm,double scale) {
+    std::vector<mechanics::Panel> result;
+    constexpr double widths[]={.32,.43,.49,.50,.50,.49,.43,.32};
+    for(int j=0;j<8;++j) {
+        double width=widths[j]*scale;
+        result.push_back({{0,.30+(j-3.5)*.05,arm},{0,.049,0},{0,0,width},.008,450,1.25});
+    }
+    return result;
+}
 void WindTrial::fit(std::vector<mechanics::Spindle> &mounts,unsigned kit) {
     auto &input=mounts.front(),&output=mounts.back();
     // The shaft ends at the outside of the hub. Leave clearance to the

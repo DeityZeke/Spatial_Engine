@@ -2,6 +2,14 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-27 · M1j moving head transmission
+
+- Following fed067b. Nathan clarified the goal is end-to-end mechanical functionality through the stone. Production is a future expansion. Keep [load delivery](../docs/Industrial_Transport_and_Networks.md#mechanical-output) independent of material, recipe and inventory logic.
+- [Mill Lab](../games/clearing/README.md#mill-lab) in both clients. P to run, V for the head-relative crossing, G slide 65 mm, J/K lock yaw/spin, B brake, L load. Try 3 then P, let steering stop, tap Q six times. Played and inspected both clients at 1920×1080, including restored separation, changing wind, output inertia, locks and braking. Revised slide clearance, camera and sleeve. Derived triangle surfaces from analytical boards and turned parts, with decorative housings and explicit bearings.
+- [CylinderRig](../src/README.md#moving-head-transmission) with Carrier uses relative phase Z + Y at contact because output and yaw axes oppose. X, Y and Z are input spin, head yaw and absolute output. Keep physical reactions on locked axes. Read transient OutputDelivery once per accepted step. CLY4 binds the carrier and WML1 the mill controls. Balanced input inertia, supplied bare carrier inertia, prescribed air, no blade collision or structural discovery. Sibling research index and filenames offered no matching geared carrier. No reference imports.
+- [Tests](../tests/README.md#moving-head-transmission) passed 44/44 Vulkan, 44/44 CPU clearing and 35/35 engine-only. [40 runs](../benchmarks/results/README.md#moving-head-transmission) include matched 45° wind, 159.52 J free versus 56.82 J steering locked. Steering alone delivered 9.00 J across a wind turn with zero rotor spin. All 62 Sail and Yaw non-timing rows matched. Discrete step losses and impact limits still apply.
+- [M2a candidate](../docs/todo/Mechanical_Physics_and_Engineering.md#m1j-progress--27-december-2026) is gravity, resting support, friction and pushing for ordinary free bodies, starting with the M01 block controls.
+
 ## 2026-12-27 · M1i free yaw and nested rotation
 
 - Following 4826c29. [Yaw Lab](../games/clearing/README.md#yaw-lab) in both clients. P to run, V overhead, Q/E turn wind, B lock/release steering, L vary drag. Compare 2 with 5 (remove vane) and 7 (vane alone). Played and visually inspected both clients at 1920×1080. Checked revised room and views, wind changes, lock, coast, ballast and F5/F9. YWL1 binds the nine fixed trials by version and kit. Bump the version if their geometry or constants change.

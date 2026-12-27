@@ -1,5 +1,10 @@
 # Acceptance tests
 
+## Moving head transmission
+
+- [cylinder_contact](cylinders.cpp) isolates one crossing with signed arms (0.1, −0.1, −0.1) m and the existing 2 µm clearance. Compare the first impulse with the inverse-inertia projection. Hold the rotor and check opposing yaw and output motion plus vertical angular momentum. Check energy after stopping, incompatible mass, rejected locking, work-limit rollback and carrier mismatch on restore.
+- [mechanical_lab](mechanical_lab.cpp) rebases the fixed Sail Lab onto the pivot and compares 240 ticks with steering held to within 10⁻⁷ rad of accumulated angle. All nine [Mill Lab](../games/clearing/README.md#mill-lab) fixtures run across a wind turn. Reconcile per-axis work, output travel, useful work and contact losses at each tick. Exercise braking, two-way travel with spin locked, free output, blocked re-engagement, both scene budgets, restart and corrupt data. [Sensitivity runs](../benchmarks/results/README.md#moving-head-transmission) halve the angular cap.
+
 ## Nested bearings
 
 - [bearing_pair](bearing_pair.cpp) runs without either client. A unit sheet 2 m behind a pivot gives 16 N·m in a 4 m/s crosswind. Check its inertia, initial speed and angular travel. Then turn four tangential sheets in still air at simultaneous yaw and spin rates of 2 and 3 rad/s. Normal speed magnitudes 3, 3, 1 and 5 m/s imply −24 N·m on the carrier and −44 N·m on the child, drawing 180 W together. Repeat in a moved and rotated frame. Check locking, rejection of asymmetric inertia, failed sampling and failed second-axis advancement without partial publication.

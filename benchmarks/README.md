@@ -2,6 +2,14 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Moving head transmission
+
+Build `mill_bench` with clearing enabled. [Source](mill.cpp) runs the nine [Mill Lab](../games/clearing/README.md#mill-lab) kits plus kit 2 with the head locked. Each starts from rest and runs 960 ticks at 60 Hz with 14 m/s wind. Kit 1 starts aligned, all others at 45°. Repeat with a −90° wind change at 8 s and repeat both sets with the contact travel cap reduced from 0.003 to 0.0015 rad. Use kit 2 with and without the lock for the same starting wind.
+
+Use 12 pegs on each wheel, 55 mm protrusion, 0.075 N·m·s/rad bearing drag and 1.375 additional steering drag. The standard output has a 225 mm radius stone, 60 mm thick at 2600 kg/m³. The heavy stone has 325 mm radius. Default resistance is 2 N·m. The brake adds 40 N·m. The load-free case sets useful resistance to zero. The vane sits 0.88 m aft or 1.12 m for the long arm. The input, shaft and stone dimensions differ from Sail Lab. [Matched rig test](../tests/README.md#moving-head-transmission).
+
+CSV inertias are kg·m². Headings and wind are degrees. Spin is relative to the head, output relative to its fixed support. Signed air and contact work are per coordinate, positive into that motion. Positive and negative output revolutions are magnitudes. Load work counts both directions. Brake heat is already included in heat. Max residual and sampled depth are over the entire run. The elapsed cost includes wind sampling, contacts, integration and diagnostics. Setup, drawing, saves and CSV writing are excluded. [Results](results/README.md#moving-head-transmission)
+
 ## Free yaw
 
 Build `yaw_bench` with clearing enabled. [Source](yaw.cpp) writes one CSV row for each [Yaw Lab](../games/clearing/README.md#yaw-lab) trial at 60 and 120 Hz. Start at rest, heading zero, with uniform 14 m/s air from +45°. At 8 s switch to −45° and continue to 16 s. Two additional standard trials vary viscous head drag. Common spin drag is 0.16 N·m·s/rad.

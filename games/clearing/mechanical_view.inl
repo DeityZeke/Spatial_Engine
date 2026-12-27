@@ -1,3 +1,55 @@
+    void drawMill(Game &g,Vulkan &renderer) {
+        auto &lab=*g.mill;
+        auto &body=lab.body();
+        auto s=body.accepted();
+        if(g.dirty) {
+            g.frame.geometry=lab.scene(g.style,g.show);
+            g.profile.pending.upload+=renderer.upload(g.frame.geometry);
+            g.dirty=false;
+        }
+        auto f=g.player.forward();
+        Vec focus{0,.865,0};
+        if(g.gearView==1) {
+            focus=lab.frame().point({0,-.19,.205});
+            f=lab.frame().direction(f);
+        }
+        if(g.gearView==2) focus={0,.33,0};
+        auto eye=focus-f*g.distance;
+        preview::Camera camera{};
+        camera.daylight=.94f;
+        camera.lit=g.gearView!=3;
+        camera.lamp[0]=1.28f;camera.lamp[1]=2.15f;camera.lamp[2]=.40f;
+        for(int i=0;i<3;++i) {
+            camera.forward[i]=float(f[i]);
+            camera.eye[i]=float(eye[i]);
+        }
+        beginHud(renderer.draw(camera,{},{}));
+        if(!g.show) return;
+        constexpr auto mint=RGB(144,241,213),ivory=RGB(250,244,225),gold=RGB(255,197,111);
+        auto line=[&](int x,int y,COLORREF color,const char *fmt,auto...args) {
+            char text[144];
+            std::snprintf(text,sizeof(text),fmt,args...);
+            caption(x,y,text,color,285);
+        };
+        constexpr double deg=180/std::numbers::pi;
+        auto &u=lab.settings();
+        auto q=body.last();
+        line(14,14,mint,"Wind from  %d deg   %d m/s",lab.heading(),lab.speed());
+        line(14,44,ivory,"Head  %+.1f deg   %s",std::remainder(s.angle.y*deg,360.),u.lockCarrier?"Locked":"Free");
+        line(14,74,mint,"Rotor   %+.1f RPM   %s",s.speed.x*deg/6,u.lockInput?"Locked":"");
+        line(369,14,ivory,"MILL LAB    /    %s",lab.name());
+        line(369,44,gold,"%s   %.2f s    %s",g.paused?"Paused":g.contactSlow?"Slow":"Live",s.time,
+            lab.apart()?"Apart":!q.steps?"Ready":q.pushes?"Pushing":"Gap");
+        line(369,74,mint,"Gear on head  %+.2f Nm",q.reaction.y*60);
+        line(724,14,gold,"Stone   %+.1f RPM",s.speed.z*deg/6);
+        line(724,44,ivory,"Load %.0f Nm    Brake %s",u.load,u.brake?"On":"Off");
+        line(724,74,mint,"Out  %.2f J    %.2f W",s.useful,q.output.work*60);
+        if(GetTickCount64()<g.until) caption(369,106,g.notice,gold);
+        caption(14,441,"1 Fixed   2 Free   3 Hold rotor   4 Brake   5 Apart   6 Heavy   7 No tail   8 Long arm   9 No load",mint);
+        caption(14,472,"J Lock head    K Lock rotor    B Brake    L Load    G Slide output    X Stop    P Run/pause    . Step    T Slow",gold);
+        caption(14,503,"Q E Turn wind    R Reverse    A D Speed    Space Wind    V View    Drag Orbit    W S Zoom",ivory);
+        caption(14,534,"Home Reset    F5 Save    F9 Load    H Hide    Esc Exit",mint);
+    }
     void drawYaw(Game &g,Vulkan &renderer) {
         auto &lab=*g.yawLab;
         auto &body=lab.body();

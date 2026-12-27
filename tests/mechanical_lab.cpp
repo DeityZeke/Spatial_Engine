@@ -3,6 +3,7 @@
 #include "train_lab.hpp"
 #include "peg_lab.hpp"
 #include "yaw_lab.hpp"
+#include "mill_lab.hpp"
 #include <iostream>
 using namespace clearing;
 
@@ -12,6 +13,92 @@ void check(bool ok) {
 }
 }
 int main() {
+    {
+        // Fixed-head baseline. Rebase Sail Lab onto the crossing without
+        // moving any parts relative to one another. The new carrier is held.
+        PegLab fixed(2,true,true);
+        auto parts=fixed.body().geometry();
+        auto &input=parts.front();
+        input.origin.z=-.559;
+        for(auto &p:input.parts) p.centre.z+=.559;
+        for(auto &p:input.panels) p.centre.z+=.559;
+        mechanics::CylinderRig held(parts,mechanics::Carrier{.32,{}});
+        for(int i=0;i<240;++i) {
+            auto u=fixed.settings();
+            u.lockCarrier=true;
+            u.torque.x=fixed.field()->sample(fixed.body()).moment.z;
+            held.advance(u,1./60);
+            fixed.advance();
+            check(held.accepted().angle.y==0 && held.last().contactWork.y==0);
+            check(length(held.accepted().angle-fixed.body().accepted().angle)<1e-7);
+        }
+    }
+    {
+        MillLab standard,heavy(6);
+        check(standard.body().inertias().z<heavy.body().inertias().z);
+        for(unsigned k=1;k<=9;++k) {
+            MillLab mill(k);
+            auto &body=mill.body();
+            for(auto style:{Style::grid,Style::mesh})
+                check(mill.scene(style,true).items.size()<32768);
+            double pos=0,neg=0,work=0,brake=0;
+            Vec contact{},drive{};
+            for(int i=0;i<360;++i) {
+                if(i==180) for(int n=0;n<6;++n) mill.key('Q');
+                auto before=body.accepted();
+                mill.advance();
+                auto q=body.last();
+                auto a=body.accepted();
+                pos+=q.output.positiveRadians;
+                neg+=q.output.negativeRadians;
+                work+=q.output.work;
+                brake+=q.output.brakeHeat;
+                drive=drive+q.driveWork;
+                contact=contact+q.contactWork;
+                check(q.depth<1e-7 && std::abs(a.residual(body.inertias()))<1e-8);
+                check(std::abs(pos-neg-a.angle.z)<1e-8);
+                check(std::abs(work-a.useful)<1e-8);
+                check(std::abs((pos+neg)*mill.settings().load-work)<1e-8);
+                check(std::abs(contact.x+contact.y+contact.z+a.contactLoss)<1e-8);
+                check(std::abs(drive.x+drive.y-(a.supplied-a.returned))<1e-8);
+                check(std::abs(q.reaction.y-q.reaction.z)<1e-10);
+                check(std::abs(q.output.work-(a.useful-before.useful))<1e-9);
+            }
+            auto s=body.accepted();
+            if(k==1) check(s.angle.y==0 && work>10);
+            if(k==2) check(work>5 && s.angle.y<0);
+            if(k==3) check(s.angle.x==0 && drive.x==0 && pos>0 && neg>0 && work>1);
+            if(k==4) check(brake>work && s.speed.z==0);
+            if(k==5) check(contact==Vec{} && work==0 && s.angle.z==0);
+            if(k==9) check(work==0 && length(s.speed)>0);
+            mill.key('K');mill.key('J');mill.key('L');
+            auto bytes=mill.checkpoint();
+            auto replay=MillLab::restore(bytes);
+            for(int i=0;i<60;++i){mill.advance();replay.advance();}
+            check(mill.checkpoint()==replay.checkpoint());
+            bytes.back()^=1;
+            try {MillLab::restore(bytes);check(false);}
+            catch(const std::invalid_argument &) {}
+        }
+        standard.key('G');
+        check(standard.apart());
+        standard.key('G');
+        check(!standard.apart());
+        standard.key('G');
+        bool blocked=false;
+        for(int i=0;i<60;++i) {
+            standard.advance();
+            auto before=standard.checkpoint();
+            standard.key('G');
+            if(standard.apart()) {
+                check(before==standard.checkpoint());
+                blocked=true;
+                break;
+            }
+            standard.key('G');
+        }
+        check(blocked);
+    }
     {
         YawLab normal,extended(3),wide(4),heavy(6),vane(7),forward(8);
         check(normal.loads().carrier>0 && normal.loads().childOnCarrier<0);
