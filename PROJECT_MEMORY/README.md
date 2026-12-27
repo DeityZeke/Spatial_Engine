@@ -2,6 +2,13 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-26 · M1a supported rotation
+
+- Following 4e2232f. Nathan authorized starting mechanics with the shaft experiment. Preserve R11j atmospheric profiles and Air Labs. [Controls and screenshot](../games/clearing/README.md#mechanical-lab) · [module](../src/README.md#supported-shaft) · [tests](../tests/README.md#supported-shaft) · [timings](../benchmarks/results/README.md#supported-shaft). The SpatialLab guide had no directly comparable shaft control. Independent C++20 implementation.
+- Both MechanicalLab.cmd launchers start paused. P runs, R reverses the external drive, Space coasts under remaining losses, X disconnects and applies full braking. Wait for zero speed, fit 1–4, then X releases and Space drives. A D select magnitude, J K brake, L load, B bearings. F5/F9 save separately. The engine retains the last intervention, the game retains its logical tick. The 10 s trace and pose sample are readers only.
+- Verified the 36 J drive/brake reference, rejection, restarts, independent sampling and visual marker rays. Release CTest passed 39/39 Vulkan, 39/39 CPU clearing, 30/30 engine-only. Played, captured and inspected both clients at 1920 × 1080 including refit refusal, brake release, reversal, coast/load controls, trace and restore. Changing wheel pose rebuilds the small display scene. Fast rotation can alias. The population benchmark excludes graphics. At 10,000 mixed rotors, 1 Hz reads cost 0.583 ms/s retained vs 3.277 fixed. At 10 Hz the order flipped, 4.024 vs 3.591. Avoid a universal scheduling decision.
+- [Owner's contact model and next experiment](../docs/todo/Mechanical_Physics_and_Engineering.md). Candidate M1b adds two coupled shafts and gear ratio, reflected inertia, phase, work, load and disconnection controls. Keep eventual geometric compatibility, push, cloth cohesion and brittle failure in view. M1a's 64 axial bins only filter mounting conflicts. No general collision, gearing, bending, breakage, heat receiver or motor supply yet. M1a exercises part of M09. M01 and M02 remain open.
+
 ## 2026-12-26 · R11j independent movement and atmospheric handoff
 
 - Following 0f18593. [Atmospheric measurements and profiles](../benchmarks/results/README.md#independent-movement-scheduling) · [Reproduction](../benchmarks/README.md#independent-movement-scheduling) · [API and continuation](../src/README.md#independent-movement-scheduling) · [Tests](../tests/README.md#independent-movement-scheduling).

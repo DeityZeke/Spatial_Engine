@@ -4,7 +4,7 @@ These are unverified hypotheses. The [principles](../Foundational_Principles.md)
 
 ## Atmospheric consolidation and next experiments
 
-[R11j](../../benchmarks/results/README.md#independent-movement-scheduling) closes this atmospheric optimization phase. Use [Simulation fidelity and spatial ownership](Simulation_Fidelity.md) for the proposed world settings, local and regional physics, background activity, summaries with transferred authority, conservative mixed-resolution interfaces, lighting and weather. Start [Mechanical Lab](Simulation_Fidelity.md#mechanical-lab-first-experiment) with one shaft, a flywheel and a brake. Separate the analytical energy checks from later gearing, construction and graphical work.
+[R11j](../../benchmarks/results/README.md#independent-movement-scheduling) closes this atmospheric optimization phase. Use [Simulation fidelity and spatial ownership](Simulation_Fidelity.md) for the proposed world settings, local and regional physics, background activity, summaries with transferred authority, conservative mixed-resolution interfaces, lighting and weather. [Mechanical Lab](Simulation_Fidelity.md#mechanical-lab-first-experiment) now has a [playable single shaft](../../games/clearing/README.md#mechanical-lab). Separate the analytical energy checks from later gearing, construction and graphical work.
 
 [Spatial prefix measurements](../../benchmarks/results/README.md#spatial-prefix-experiment) compare five coordinate widths and three sparse branching factors. Keep the [addressing proposal](Hexadecimal_Spatial_Addressing.md) open. Fine addressability, storage and physical resolution remain independent.
 

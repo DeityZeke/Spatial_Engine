@@ -3,6 +3,16 @@
 **Spatial Engine • Deferred design and experiment brief**  
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
+### M1a progress · 26 December 2026
+
+The owner selected a narrow part of M09 first. [Mechanical Lab](../../games/clearing/README.md#mechanical-lab) demonstrates supported rotation, material-derived inertia, braking and energy transfer. [Checks](../../tests/README.md#supported-shaft) · [Measured scaling](../../benchmarks/results/README.md#supported-shaft). The rest of this brief records the original research direction.
+
+The owner's gear-tooth example separates **finding a possible obstruction** from **deciding what gives way**. Here a temporary occupancy mask covers intervals on a mounting axis. Exact supports decide fit. A future moving tooth or pushed block needs a swept test, contact position, normal and reaction. Mass and inertia govern acceleration. Friction, constraints and load determine whether motion is resisted. A bit alone cannot tell us the reaction torque, whether the assembly stalls or whether a tooth breaks.
+
+Keep rigid motion cheap while parts remain locked. For compliant bodies, resolve deformation where local contact and cohesion require it. Bound stretch and bending through material response. Compare a draped sheet with a rigid beam, then a brittle stone tooth driving a heavily loaded metal train. Density alone cannot stand in for stiffness, yield or fracture strength. For arbitrary geometry investigate incremental mass, centre of mass and inertia tensor updates after damage.
+
+**M1b candidate.** Start with two supported shafts and a compatible external gear pair. Use ω₂ = −ω₁N₁/N₂ and reflected inertia I₂(N₁/N₂)² as independent controls. Check phase, output load, reverse driving, disconnection and engagement losses before comparing tooth contact. The other M01–M09 controls remain open.
+
 ## 1. Purpose and scope
 
 Capture the mechanical engineering and physics ideas discussed in the project so they can be revisited without diverting the current work. R7 was in progress when this brief was requested. Mechanical physics is a future candidate, not the automatically assigned next milestone. Finish or strengthen the existing renderer, regional information and environmental foundations wherever their evidence is insufficient before deciding whether to begin this work.

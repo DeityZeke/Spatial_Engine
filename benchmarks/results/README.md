@@ -1,5 +1,24 @@
 # Experimental results
 
+## Supported shaft
+
+2026-12-26 · M1a following 4e2232f · Windows Release, LLVM MinGW. [120 rows](2026-12-26-m1a-rotors.csv) · [Protocol](../README.md#supported-shaft) · [Controls](../../tests/README.md#supported-shaft) · [Mechanical Lab](../../games/clearing/README.md#mechanical-lab).
+
+**Observation frequency changed the winner.** For 10,000 mixed rotors, retained motion required 48,000 interventions across 12 seconds. Fixed advancement visited 14.4 million records. At ten reads per second, the retained kernel also evaluated 1.2 million complete analytical states. Publication alone took 3.77 ms per simulated second, exceeding the entire fixed workload.
+
+| 10,000 rotors | Retained, 1 Hz | Fixed, 1 Hz | Retained, 10 Hz | Fixed, 10 Hz |
+|---|---:|---:|---:|---:|
+| Rest | 0.258 | 1.853 | 2.565 | 2.088 |
+| Coasting | 0.395 | 3.681 | 3.868 | 4.044 |
+| Drive | 0.403 | 3.767 | 4.032 | 4.089 |
+| Brake | 0.426 | 3.042 | 4.212 | 3.310 |
+| Switching | 1.349 | 3.999 | 5.204 | 4.317 |
+| Mixed | 0.583 | 3.277 | 4.024 | 3.591 |
+
+Times are ms per simulated second. In the 1 Hz mixed case the p99 batch still took 414 µs retained versus 385 µs fixed. At 10 Hz those figures were 501 and 392 µs. Mixed used 1,048,192 bytes of state and indices plus 240,000 bytes of publication capacity on either path. Maximum observed energy residual across the sweep was 6.83e−13 J or less. All paired aggregate checks matched within tolerance.
+
+One serial sweep, with timer noise especially at small counts. The simple baseline knows its dry torque cases. The analytical path validates its inputs and evaluates complete receipts on every query. Neither models shaft contacts or geometry uploads. Keep both comparison paths. Before generalizing the crossover, measure a workload with actual couplings and separate cheap pose reads from full accounting.
+
 ## Independent movement scheduling
 
 2026-12-26 · R11j after 0f18593 · Windows Release, LLVM MinGW. [Three serial repeats](2026-12-26-r11j-repeat.csv) · [Diagnostic comparisons](2026-12-26-r11j-profile.csv) · [Protocol](../README.md#independent-movement-scheduling) · [Checks](../../tests/README.md#independent-movement-scheduling) · [Play both labs](../../games/clearing/README.md#compare-airflow-schedules).

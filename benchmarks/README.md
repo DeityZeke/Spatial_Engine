@@ -2,6 +2,17 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Supported shaft
+
+Build `cmake --build build --target mechanics_bench` in Release. Run `build\mechanics_bench.exe` for the [CSV](results/README.md#supported-shaft). [Source](mechanics.cpp) · [independent controls](../tests/README.md#supported-shaft).
+
+Compare 1, 10, 100, 1,000 and 10,000 independent 2 kg·m² rotors over 12 simulated seconds. Start at rest, coast from 6 rad/s, accelerate from rest at 4 N·m, brake from 6 rad/s at 2 N·m, or switch between (+4 drive, 1 load) and (−3 drive, 0.5 load) each second. Reapply switch settings every half second. Mixed assigns successive rotors to these five cases cyclically. Small mixed populations need not contain all cases.
+
+- Fixed120 visits every rotor at 120 Hz with an independent constant-acceleration trapezoid and stop split. Retained evaluates the analytical kernel only on edits and reads. Settings apply at the start of a batch and publication at the end. No viscous cases in this timing comparison.
+- Publish every speed, angle and kinetic energy at 1 or 10 Hz. Compare aggregate checksums with relative allowance 1e−9 plus 1e−9 absolute, and bound each observed absolute ledger residual by 1e−7 J. The controls separately check individual trajectories.
+- Report elapsed CPU-side wall time in microseconds per simulated second including dispatch, publication, balance and checksum, plus mean and nearest-rank p99 of 120 individual 100 ms batches. Event and publication timers include clock overhead. Publication includes evaluation and ledger checks, excludes checksum. Commits count physical state updates, reads count published records. No worker pool, renderer or operating system memory measurement.
+- Retained bytes include motion, inputs and the changing index vector capacities. Published bytes cover the reusable sample vector. The timing array is a further 960 bytes. No per-step heap scratch. Initialization, part descriptions, geometry, persistence and vector allocator overhead are outside these figures. Repeat before treating any difference as a budget.
+
 ## Independent movement scheduling
 
 R11j · [Cadence driver](air_lab_cadence.cpp) · [Results](results/README.md#independent-movement-scheduling) · [API](../src/README.md#independent-movement-scheduling). Windows Release, clearing enabled. Run these separately with the machine otherwise idle.

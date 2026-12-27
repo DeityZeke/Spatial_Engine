@@ -1,5 +1,16 @@
 # Acceptance tests
 
+## Supported shaft
+
+Run `ctest --test-dir build -R mechan --output-on-failure`. [Mechanics](mechanics.cpp) is engine-only. [Mechanical Lab](mechanical_lab.cpp) also uses the shared game scenario. [Population results](../benchmarks/results/README.md#supported-shaft) · [controls and capture](../games/clearing/README.md#mechanical-lab).
+
+- Permanent reference from rest, I = 2 kg·m². Apply ±4 N·m for 3 seconds and check ±6 rad/s, ±9 rad and 36 J. Disconnect and brake at 2 N·m. Check rest at 9 seconds, ±27 rad total, 36 J brake heat and no subsequent reversal. Repeat with steps from 1 ms to 20 s clipped at the drive change. Confirm static holding and breakaway, equal and unequal loads, free coasting, reverse work, dry friction and the exponential viscous solution including a finite stop.
+- Derive shaft and annulus inertia independently. Exercise thin disjoint parts sharing a bit, overlap, bearing intrusion, duplicate identities, refits at speed, corrupt records, backwards time and nonfinite settings. Check that rejected changes preserve the checkpoint. Compare retained copies and resumed interventions through acceleration, coast, braking, near stop, rest and reversal.
+- Exercise all four kits. Cast through the predicted cream index location on both presentations. Compare a restored history with an extensively sampled history including future reads and a subsequent refit. Require identical state and receipts.
+- Interactive checks on both 1920 × 1080 Vulkan clients included spin-up, refusal to refit while moving, braking, swapping wheels, reverse drive through zero, dry and viscous resistance, load, pause, orbit, hide, capture and F5/F9. The trace restarted on restore and physical readings survived. Both clients coasted at 28.80 RPM with 11.06 J through two observations about 1.4 s apart. After connecting a 1 N·m load, separate pause times gave 7.61 J stored plus 3.45 J exported in Microvoxel and 7.65 J plus 3.41 J in Traditional 3D. The manual pause times differed by 0.05 s.
+
+This extends F-02 and F-08 and supplies related evidence for F-27 and S-24. Belt blockage and transport-network restart remain separate tests.
+
 ## Independent movement scheduling
 
 - [Combustion tests](combustion_air.cpp) reconstruct six donor faces by hand through a 27 ms refresh, 23 ms hold and subsequent regular advances. Check heat, smoke, oxygen, expiry, wind reversal, reader isolation, source changes, chimney cap between deadlines, reopening, rejected fuel injection and retry. Editing a local slab preserves the distant hold. Joining and separating supports rebuilds the affected movement. A weak 64-record fixture checks deferred-plan precedence and settlement.

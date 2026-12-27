@@ -1,6 +1,6 @@
 # Simulation fidelity and spatial ownership
 
-**R11j research proposals · 2026-12-26.** These are candidates for future consolidation. The [master fidelity contract](../Spatial_Engine_Design_v0.3.md#133-fidelity-controls) governs changes to physical detail. [R11i](../../benchmarks/results/README.md#block-owned-atmospheric-scheduling) scheduled selected heat and soot work within one shared publication interval. Independent owners, the world settings below and Mechanical Lab remain proposals.
+**R11j research proposals · 2026-12-26.** These are candidates for future consolidation. The [master fidelity contract](../Spatial_Engine_Design_v0.3.md#133-fidelity-controls) governs changes to physical detail. [R11i](../../benchmarks/results/README.md#block-owned-atmospheric-scheduling) scheduled selected heat and soot work within one shared publication interval. Independent owners and the world settings below remain proposals. [Mechanical Lab](../../games/clearing/README.md#mechanical-lab) now demonstrates the first single-shaft experiment.
 
 ## Atmospheric physics as a world setting
 
@@ -43,6 +43,8 @@ Distinguish [physical activity from observation](../Interaction_and_Simulation_C
 Test similar scheduling for water, conduction, geology, machinery and resource networks. For lighting, invalidate affected caches when sources, obstructions or materials change. Compare direct visibility queries with localized updates for indirect light and scattering. Light needs its own response time.
 
 ## Mechanical Lab first experiment
+
+[M1a results](../../benchmarks/results/README.md#supported-shaft) · [Analytical checks](../../tests/README.md#supported-shaft) · [Broader contact research](../todo/Mechanical_Physics_and_Engineering.md). The original experiment follows.
 
 Start with a supported shaft, a flywheel and an adjustable brake. Let the assembly own angular position, signed angular velocity, inertia and accepted time. A drive supplies torque. A load takes work. Bearings dissipate energy. Keep the [energy accounts](../Industrial_Transport_and_Networks.md#7-electrical-and-mechanical-power) explicit even without a heat receiver.
 

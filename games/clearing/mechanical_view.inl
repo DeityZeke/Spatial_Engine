@@ -1,0 +1,84 @@
+    void drawMachine(Game &g,Vulkan &renderer) {
+        auto &lab=*g.machine;
+        auto &shaft=lab.body();
+        auto start=Profiler::Clock::now();
+        auto m=lab.read();
+        double us=Profiler::elapsed(start)*1000;
+        g.queryUs+=.08*(us-g.queryUs);
+        if (g.dirty || g.lastAngle!=m.radians) {
+            g.frame.geometry=lab.scene(g.style,m.radians);
+            g.profile.pending.upload+=renderer.upload(g.frame.geometry);
+            g.lastAngle=m.radians;
+            g.dirty=false;
+        }
+        auto f=g.player.forward(),eye=shaft.mount().frame.origin-Vec{0,.045,0}-f*g.distance;
+        preview::Camera camera{};
+        camera.daylight=.94f;
+        for (int i=0;i<3;++i) {
+            camera.forward[i]=float(f[i]);
+            camera.eye[i]=float(eye[i]);
+        }
+        beginHud(renderer.draw(camera,{},{}));
+        if (!g.show) return;
+        constexpr auto mint=RGB(144,241,213), ivory=RGB(250,244,225), gold=RGB(255,197,111);
+        auto label=[&](int x,int y,int size,COLORREF color,const char *fmt,auto...args) {
+            char line[144];
+            std::snprintf(line,sizeof(line),fmt,args...);
+            caption(x,y,line,color,size);
+        };
+        auto p=shaft.properties();
+        auto u=shaft.settings();
+        auto t=mechanics::torques(u,m.omega);
+        double rev=m.radians/(2*std::numbers::pi);
+        label(14,14,258,gold,"FLYWHEEL   /   %s   %.2f s",g.paused?"Paused":"Live",m.time);
+        label(14,44,258,ivory,"%s   /   %.0f mm diameter",lab.wheel(),shaft.parts()[0].radius*2000);
+        label(14,74,258,ivory,"%.2f kg     I   %.4f kg m2",p.kg,p.inertia);
+        label(14,108,258,mint,"%+.2f RPM     %+.3f rad/s",m.omega*30/std::numbers::pi,m.omega);
+        label(14,138,258,mint,"%+.3f rad/s2     %+.2f rev",t.net/p.inertia,rev);
+        label(14,172,258,gold,"Drive  %s   %+d Nm    %+.1f W",u.drive?"ON":"OFF",lab.driveSetting(),u.drive*m.omega);
+        label(14,202,258,ivory,"%s bearings    %+.2f Nm",lab.support(),t.bearing+0.);
+        label(14,232,258,ivory,"Brake  %.0f Nm      Load  %.0f Nm",u.brake,u.load);
+        label(14,262,258,mint,"Net torque     %+.2f Nm",t.net);
+        label(766,14,244,gold,"ENERGY    /    %.2f J stored",m.energy(p.inertia));
+        label(766,44,244,ivory,"Drive supplied    %.2f J",m.supplied);
+        label(766,74,244,ivory,"Drive absorbed   %.2f J",m.returned);
+        label(766,104,244,mint,"Output  %.2f J    %.1f W",m.useful,std::abs(t.load*m.omega));
+        label(766,134,244,ivory,"Brake heat       %.2f J",m.brakeHeat);
+        label(766,164,244,ivory,"Bearing heat    %.2f J",m.bearingHeat);
+        label(766,194,244,mint,"Residual    %+.2g J",m.residual(p.inertia));
+        label(766,228,244,ivory,"Motion query    %.2f us",g.queryUs);
+        double range=60;
+        for(unsigned i=0;i<g.traceCount;++i)
+            range=std::max(range,60*std::ceil(std::abs(g.rpmTrace[i])/60));
+        label(766,270,244,mint,"RPM     +/- %.0f       10 s",range);
+        RECT panel{766,298,1010,388};
+        auto background=CreateSolidBrush(RGB(18,31,32));
+        FillRect(dc,&panel,background);
+        DeleteObject(background);
+        auto oldPen=SelectObject(dc,GetStockObject(DC_PEN));
+        SetDCPenColor(dc,RGB(59,86,87));
+        for(int x=778;x<=998;x+=44) {
+            MoveToEx(dc,x,303,nullptr);
+            LineTo(dc,x,384);
+        }
+        SetDCPenColor(dc,RGB(115,131,125));
+        MoveToEx(dc,778,343,nullptr);
+        LineTo(dc,998,343);
+        SetDCPenColor(dc,mint);
+        for(unsigned i=0;i<g.traceCount;++i) {
+            int x=998-int((g.traceCount-1-i)*2.2+.5);
+            int y=343-int(std::round(40*g.rpmTrace[i]/range));
+            if(!i) MoveToEx(dc,x,y,nullptr);
+            else LineTo(dc,x,y);
+            if(i+1==g.traceCount) {
+                RECT tip{x-2,y-2,x+3,y+3};
+                FillRect(dc,&tip,static_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
+            }
+        }
+        SelectObject(dc,oldPen);
+        if (GetTickCount64()<g.until) caption(340,14,g.notice,gold);
+        else if (std::abs(m.omega)>65) caption(340,14,"High RPM   /   Motion may alias",gold);
+        caption(14,472,"Space  Drive     A D  Torque     R  Reverse     J K  Brake     X  Stop / release     B  Bearings     L  Load",gold);
+        caption(14,503,"At rest     1  Stone     2  Iron     3  Wide iron     4  Twin iron        P  Pause     Home  Reset     F5  Save     F9  Load",ivory);
+        caption(14,534,"Arrows or drag  Orbit     W S  Zoom     Rail marks  2 cm     F3  Stats     H  Hide     Esc  Exit",mint);
+    }

@@ -6,6 +6,29 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Mechanical Lab
+
+Open [Microvoxel](../microvoxel/MechanicalLab.cmd) or [Traditional 3D](../traditional_3d/MechanicalLab.cmd). Rebuild once with `Build.ps1` if an older executable is installed. The shaft starts paused with the drive engaged at +4 N·m. The gold housing is the drive, the front housing turns red under braking, and the two green supports hold the bearings. The rail ticks are 2 cm apart.
+
+![The signed RPM trace crosses zero after reversing the drive](flywheel.png)
+
+| Keys | Action |
+|---|---|
+| **P** / **Home** | Pause or resume / reset everything to the paused iron setup |
+| **Space**, **A D**, **R** | Connect or disconnect the drive, decrease or increase its setting (1–12 N·m), reverse its direction |
+| **J K**, **X** | Decrease or increase the brake (0–20 N·m). X disconnects the drive and sets full braking. Press X again to release, then Space to drive. Time must run to slow down. |
+| **B**, **L** | Cycle ideal, dry and viscous bearings. Cycle useful load from 0 through 6 N·m. |
+| **1–4** | At rest fit stone, iron, larger diameter iron or two iron wheels. Pausing a moving shaft leaves it moving at that instant. |
+| **F5**, **F9** | Save or restore this client's assembly. Loading pauses and starts a fresh trace. |
+| **Drag** or **arrows**, **W S** | Orbit, zoom in or out |
+| **H**, **F3**, **F12**, **Esc** | Hide controls, profiler, capture, exit |
+
+**Try equal torque.** Reset, choose a wheel, run for a few seconds and disconnect the drive. With ideal bearings it coasts. Add the useful load or a brake and compare the destinations of the lost rotational energy. Repeat from reset for equal run times. At 4 N·m the single 500 mm iron wheel accelerates at about 1.65 rad/s². The 640 mm wheel manages only about 0.62 rad/s². Both are 50 mm thick. Mass includes the shaft.
+
+The cream index starts along local +X. Positive RPM turns toward local +Y. Viewing from the other end reverses the apparent sense. The graph samples signed speed at 10 Hz, with zero in the middle. At high speeds the painted index can look stationary or reversed between frames. Trust the signed reading. Revolutions show net displacement. Drive shows the selected torque even when disconnected. Brake and load show maximum resistance, while net torque includes actual static reactions. Motion query reports smoothed CPU evaluation time excluding geometry and drawing.
+
+Both presentations use [the same analytical assembly](../../src/README.md#supported-shaft). These are selectable machined shapes with an illustrative finish. The stepped outline, bolts and trim have no independent mass. The brake and bearing heat counters record energy awaiting any future thermal receiver.
+
 ## Air Lab
 
 Launch [Microvoxel AirLab.cmd](../microvoxel/AirLab.cmd) or [Traditional 3D AirLab.cmd](../traditional_3d/AirLab.cmd) after rebuilding. Each opens the same 6 m construction experiment with a lit fire and a sealed box. Three atmospheres advance together. **Q** cycles Series, Control and Experimental, even while paused. Press it twice from the starting view to see Experimental. Series tracks smoke on an independent grid. Control uses the original field. Experimental uses the newer [combustion solver](../../src/README.md#three-playable-atmospheres). Each owns its fuel, oxygen, soot and panel heat. Changes in the amount burned are part of the comparison.

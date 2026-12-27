@@ -95,6 +95,12 @@ Windmills sample available wind, waterwheels sample flow, engines convert config
 
 A battery has energy capacity (e.g. joules), charge/discharge power limits (watts), efficiency and state; a full battery rejects extra charge or routes it through a declared loss/export. A pump applies a head/pressure contribution based on selected power and hydraulic model; loss of power changes driving state without deleting liquid in the pipe. Wires, generators and engines may produce waste heat or sound if modules are enabled.
 
+### Constrained rotational power
+
+[M1a](../src/README.md#supported-shaft) gives one supported assembly a shared angle and signed velocity. Its rotating mass comes from the shaft and attached annuli. Rigid bearings constrain the other degrees of freedom. The external drive supplies or absorbs work. A useful load exports work. The brake and bearings receive separate dissipation receipts. For an interval, opening kinetic energy plus supplied work equals closing kinetic energy plus returned work, useful output and both heat receipts. Torque can hold a body still at zero power. When motion changes direction, account for each direction separately.
+
+A future thermal owner must claim a receipt once before crediting its heat. A future coupling must settle the same transmitted work on both sides and account for engagement loss. The drive in [Mechanical Lab](../games/clearing/README.md#mechanical-lab) is an external source. No electrical, fluid or thermal inventory funds it. The fixed supports and external torque exchange angular momentum with the surroundings.
+
 ## 8. Manufacturing and transformation
 
 A recipe/process specifies typed inputs and quantities, outputs and by-products, duration, environmental conditions, energy/mana requirements, intermediate progress and cancellation/failure behaviour. Reserve inputs before consuming them; avoid promising unavailable output space. Decide whether a machine starts only with output capacity reserved or may accumulate intermediate/finished goods in an accounted buffer.
