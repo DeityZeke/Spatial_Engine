@@ -43,6 +43,10 @@ This is a map by experiment family. For individual runs and negative results use
 - Sandbox.6D and `examples/Spatial.Fire.Sample/Program.cs` separate power and smoke emission. The public-client trial reported 3,998 smoke records and 71 heat records with independent 40 kJ and 3 U inputs. Inspect `examples/Spatial.Draft.Sample/RiseProbe.cs` for the diagnostic. Its smoke units and source rules do not establish a fuel or oxygen calibration for our engine.
 - ED.1B.3C.1–2 and `experiments/Environmental.Dynamics/Inventory.cs` cover inventory depletion, restored state and interval consistency. When consumption approaches the available quantity, compare one complete interval, smaller steps and restart. Check that fuel, oxygen, heat and emitted mass all use the same accepted burn amount.
 
+## Activity dependencies for R11i
+
+The sibling's read-only `experiments/Spatial.Activity/Inventory.cs` separates frozen and changing information and uses masks and aligned spatial keys. The useful comparison is whether unchanged local inventory proves inactivity. A linear temperature gradient can have zero net change while each interior face carries energy. [R11i](../../tests/README.md#block-owned-atmospheric-scheduling) preserves those appointments and tests the column against the expected number of conducting faces. Independent C++ implementation. No imported source, timings or dependency.
+
 ## Interval boundaries for R11h
 
 The sibling's read-only `docs/ED.1B.3C.2.md` records wrong-duration rejections, retained inventories and restored branches. Its `experiments/Environmental.Dynamics/Inventory.cs` intersects each source schedule with the requested time span. [R11h](../../src/README.md#configurable-atmospheric-advancement) instead ends the coupled interval at the actual intervention, so pressure, geometry and combustion all see the correct inputs. The [local tests](../../tests/README.md#configurable-atmospheric-advancement) cover rejection and retry including a failed second half. No code or timing is imported.

@@ -2,6 +2,14 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-26 · R11i block-owned atmospheric scheduling
+
+- Following cb80fa5. [Results and CSV](../benchmarks/results/README.md#block-owned-atmospheric-scheduling) · [Protocol](../benchmarks/README.md#block-owned-atmospheric-scheduling) · [API](../src/README.md#block-owned-atmospheric-scheduling) · [Checks](../tests/README.md#block-owned-atmospheric-scheduling).
+- Headless only. Use Experimental, exact grouped oxygen and `AirMixing::Schedule` with fixed persistent packed gas. Separate channel masks schedule 1 or 2 m groups for heat and soot mixing. Keep active transfers scheduled even at zero net change. Reconstruct appointments from physical state after a fork, failure or restore. Pressure, films, oxygen and combustion still share the main interval. Private heat half steps are a limited experiment. No checkpoint change.
+- Four rotated repeats. A 2 m hybrid saved about 24% beside 1,600 weak records (20.16 to 15.39 µs), with extra storage. In the heated 6 m chamber events alone cost 343.56 µs against 266.17 indexed. Hybrid fell back to indexed at 267.21 µs. Same-rate physical phase columns agreed at recorded precision. The wider workload remains expensive, including 5.73 ms thread CPU per simulated second for the late distant pair with mixing in the profile. Preserve existing defaults.
+- Passed 37 Vulkan, 37 CPU and 29 engine-only tests. Played and inspected both Vulkan clients at 1920×1080, Air Lab Experimental preset 8, low 0.125 m² opening, accelerated time, isolated save/load and high flip. Flow moved from lower to upper readout. Clients still exercise their established simulation.
+- [R11j candidate](../docs/research/README.md#candidate-for-r11j) tests bounded movement reuse, wake events and response latency against the indexed control. The general incoming/outgoing proposal and limits are [recorded separately](../docs/research/README.md#spatial-owner-appointments-and-receipts). Keep the sibling read-only and the addressing proposal deferred.
+
 ## 2026-12-26 · R11h configurable atmospheric advancement
 
 - Following 508c712. [Results and raw data](../benchmarks/results/README.md#configurable-atmospheric-advancement) · [Reproduction](../benchmarks/README.md#configurable-atmospheric-advancement) · [API](../src/README.md#configurable-atmospheric-advancement) · [Tests](../tests/README.md#configurable-atmospheric-advancement).

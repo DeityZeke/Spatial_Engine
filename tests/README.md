@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Block-owned atmospheric scheduling
+
+[Shared air](shared_air.cpp) exercises an empty queue, signed heat and opposite soot transfers, both owner widths, frozen arrivals, wind reversal, reader isolation, a dormant face woken from its neighbour, a linear column carrying heat with zero interior change, and changes of owner width. Independent two-half-step calculations check both directions across a fast/slow interface, including counterflow, one-step soot and conserved inventories.
+
+[Coupled combustion](combustion_air.cpp) runs events and hybrid against indexed mixing on Experimental with exact grouped oxygen. Compare gross transfers and exports each advance and physical checkpoint bytes periodically across a weak pulse, enclosure changes, wind, restoration with pressure history, relocation, failed hot injection and retry. Check that the hybrid exercised both routes. These are bounded numerical checks. [Longer benchmark comparisons](../benchmarks/results/README.md#block-owned-atmospheric-scheduling) sample phase endpoints. Independent public deadlines and in-flight checkpoint receipts remain open.
+
 ## Configurable atmospheric advancement
 
 R11h [checkpoint tests](combustion_checkpoint.cpp) exercise the 20, 12 and 10 Hz schedules. Ignite at 37 ms and check 0.963 s of fuel use by one second for fixed and grouped oxygen. Check a retained pre-ignition reader, mid-interval restore, pressure restart, strong wind rejection and retry, invalid rate and deadline rejection, a 100 s quiet clock and legacy 20 Hz equivalence. Compare deferred cooling restart with and without pressure bases, then apply wind and relight.

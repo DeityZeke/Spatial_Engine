@@ -139,6 +139,107 @@ void localMixing() {
     }
 }
 
+void appointments() {
+    using S=AirMixing::Schedule;
+    AirMixing law{.02,.02,.001,1e-6,true,S::events};
+    constexpr Box bounds{{},{16,16,16}};
+    auto make=[&] {return Air(16,16,bounds,{},{.pitch=.5,.threshold=1,.persistent=true});};
+    auto quiet=make();
+    check(!quiet.advance(dt,0,{}, {},law).mixOwners);
+    // Active heat in the east, active soot in the west. A simultaneous
+    // sweep can exchange both without spending a new receipt twice.
+    Vec a{7.75,8.25,8.25},b{8.25,8.25,8.25};
+    Air::Deposit seed[]={{a,{1e-4,0}},{b,{0,-6}}};
+    auto inserted=quiet.advance(dt,0,{},seed,law);
+    check(inserted.nextOwners && !inserted.mixTiles);
+    auto reader=quiet;
+    auto w=quiet.advance(dt,0,{}, {},law);
+    check(w.ownerCrossings && w.heatChecks && w.sootChecks);
+    near(quiet.inventory().joules,-6);
+    near(quiet.inventory().smoke,1e-4);
+    check(quiet.at(b).smoke>0 && quiet.at(a).joules<0);
+    check(!quiet.at({8.75,8.25,8.25}).smoke && !reader.at(b).smoke);
+    for(unsigned edge:{1,2}) for(auto mode:{S::sweep,S::events}) {
+        auto scheduled=make(),baseline=make();
+        auto ref=law;
+        ref.schedule=S::indexed;
+        law.schedule=mode;
+        law.ownerMetres=edge;
+        for(int i=0;i<90;++i) {
+            double wind=i<35?0:i<55?.25:i<65?-.25:0;
+            auto source=std::span(seed).first(i==0 || i==18?2:0);
+            auto x=scheduled.advance(dt,wind,{},source,law);
+            auto y=baseline.advance(dt,wind,{},source,ref);
+            check(x.mixed==y.mixed && x.mixTiles==y.mixTiles);
+            check(scheduled.inventory()==baseline.inventory() && scheduled.at(a)==baseline.at(a));
+            check(scheduled.profile().centreX==baseline.profile().centreX);
+        }
+    }
+    // The passive endpoint is below the heat band by itself. A change
+    // on the opposite side of the parent boundary must wake it.
+    auto asleep=make();
+    law.ownerMetres=1;
+    Air::Deposit small[]={{a,{0,.06}}},cool[]={{b,{0,-.12}}};
+    asleep.advance(dt,0,{},small,law);
+    asleep.advance(dt,0,{}, {},law);
+    check(!asleep.advance(dt,0,{}, {},law).ownerChecks);
+    asleep.advance(dt,0,{},cool,law);
+    auto wake=asleep.advance(dt,0,{}, {},law);
+    check(wake.ownerCrossings==1 && !wake.sootChecks);
+    near(asleep.at(a).joules,.06-.004*.03);
+    near(asleep.inventory().joules,-.06);
+    // A linear column has equal debits and credits in its interior.
+    // Every face still carries heat on the next interval.
+    Air column(16,2,{{},{16,1,1}},{},{.pitch=.5,.threshold=1,.persistent=true});
+    std::vector<Air::Deposit> ramp;
+    for(int x=0;x<32;++x) for(double y:{.25,.75}) for(double z:{.25,.75})
+        ramp.push_back({{x*.5+.25,y,z},{0,double(x+1)}});
+    column.advance(dt,0,{},ramp,law);
+    for(int i=0;i<4;++i) {
+        auto flow=column.advance(dt,0,{}, {},law);
+        check(flow.mixTiles==31*4 && flow.ownerCrossings==15*4);
+        near(column.at({8.25,.25,.25}).joules,17);
+    }
+    // Two heat half-steps on the left versus one full step on the
+    // right. Smoke stays at the outer cadence throughout.
+    law={.02,.02,0,0,true,S::subcycle,1,8};
+    auto local=make();
+    Air::Deposit hot[]={{a,{1,1}}};
+    local.advance(.1,0,{},hot,law);
+    auto first=local.advance(.1,0,{}, {},law);
+    check(first.secondChecks && first.ownerCrossings);
+    near(local.at(b).joules,.004+.004*(1-6*.004));
+    near(local.at(b).smoke,.008);
+    check(local.at({6.75,8.25,8.25}).joules>0 && !local.at({6.75,8.25,8.25}).smoke);
+    check(!local.at({8.75,8.25,8.25}).joules);
+    near(local.inventory().joules,1);
+    near(local.inventory().smoke,1);
+    // Reverse heat across the same cut, with a counterflow of soot.
+    // The slow donor's five other faces spend one outer interval.
+    auto back=make();
+    Air::Deposit counter[]={{a,{1,0}},{b,{0,1}}};
+    back.advance(.1,0,{},counter,law);
+    back.advance(.1,0,{}, {},law);
+    near(back.at(b).joules,1-5*.008-.004-.004*(1-.004));
+    near(back.at(b).smoke,.008);
+    near(back.at(a).joules,.004+.004*(1-6*.004));
+    near(back.inventory().joules,1);
+    near(back.inventory().smoke,1);
+    // Changing the ownership partition invalidates pending slot work.
+    auto ref=back;
+    auto indexed=law;
+    indexed.schedule=S::indexed;
+    law.schedule=S::events;
+    for(unsigned width:{1,2,1}) {
+        law.ownerMetres=width;
+        auto x=back.advance(dt,0,{}, {},law),y=ref.advance(dt,0,{}, {},indexed);
+        check(x.mixed==y.mixed && back.at(a)==ref.at(a) && back.at(b)==ref.at(b));
+    }
+    law.ownerMetres=3;
+    reject([&]{local.advance(.1,0,{}, {},law);});
+    near(local.inventory().joules,1);
+}
+
 void passiveNeighbours() {
     // The calm pulse sits against three coarse/fine interfaces. Refining
     // sharp neighbours in all axes should preserve the symmetric centre.
@@ -593,7 +694,7 @@ void exterior() {
 }
 }
 int main() try {
-    localMixing();passiveNeighbours();supportEdges();interfaces();limited();partition();sealed();thermal();exterior();connected();
+    localMixing();appointments();passiveNeighbours();supportEdges();interfaces();limited();partition();sealed();thermal();exterior();connected();
     for(bool reuse:{false,true}) {
         travellingDetail(reuse);condensation(reuse);opposite(reuse);automaticPanel(reuse);
         aperture(reuse);weakTail(reuse);contraction(reuse);

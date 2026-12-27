@@ -473,6 +473,44 @@ struct SharedAir::Maintenance {
     std::vector<Entry> replacement;
     std::vector<unsigned> pins,nextPins;
     ParentIndex next;
+    struct Appointments {
+        // Masks encode heat and soot work, never physical amounts. Keys
+        // remain valid when ordered publication moves the packed offsets.
+        using Queue=std::unordered_map<unsigned,unsigned>;
+        Queue due;
+        AirMixing law{};
+        bool valid{};
+        static unsigned channels(Contents v) {return bool(v.joules)+2*bool(v.smoke);}
+        unsigned owner(Key k) const {
+            unsigned mask=law.ownerMetres-1;
+            return parent(low(k))&~(mask|(mask<<9)|(mask<<18));
+        }
+        void signal(Key k,unsigned mask,Box world,Work &work) {
+            if(!mask) return;
+            auto id=owner(k);
+            due[id]|=mask;
+            ++work.ownerSignals;
+            // A changed edge can affect the other endpoint even when
+            // this child cannot initiate an exchange on its own.
+            int extent=2*int(law.ownerMetres);
+            for(int d=0;d<3;++d) {
+                int offset=k[d]%extent;
+                if(offset && offset!=extent-1) continue;
+                Key q=k;
+                q[d]+=offset?1:-1;
+                if(world.contains(low(q))) due[owner(q)]|=mask;
+            }
+        }
+        struct Row {
+            Contents delta{},middle{};
+            unsigned mask{},live{};
+            int cut=-1;
+            bool active{},present{};
+        };
+        std::vector<Row> rows;
+        std::vector<unsigned> slots;
+    };
+    std::unique_ptr<Appointments> appointments;
     bool unbound=true,refresh=true;
     static unsigned lane(Key k) {
         return ((k[0]&1)<<2)|((k[1]&1)<<1)|(k[2]&1);
@@ -1038,6 +1076,8 @@ const FlowParcelGrid::Faces &SharedAir::tile(const Region &r,Vec point) {
 SharedAir::Work SharedAir::advanceWith(double seconds,double speed,std::shared_ptr<const AirPanels> panels,
                                      std::span<const Deposit> deposits,Exchange *exchange,AirMixing mixing) {
     require(mixing.valid(seconds));
+    if(mixing.schedule!=AirMixing::Schedule::indexed)
+        require(mixing.indexed && policy.persistent && !policy.adaptive && !policy.compact);
     require(seconds>0 && std::isfinite(seconds) && std::abs(speed)<=1);
     require(!exchange || (deposits.empty() && policy.persistent && policy.pitch==.5 && !policy.adaptive));
     Work work;
@@ -1351,6 +1391,9 @@ bool SharedAir::plan(Window &window,const Region &region,std::span<const Routing
 bool AirMixing::valid(double dt) const {
     // Finest edge = .5 m. Six fully open neighbours lose at most
     // 6 D dt / .5² of one cell. Leave margin for rounding.
+    using S=AirMixing::Schedule;
+    if(schedule!=S::indexed && schedule!=S::sweep && schedule!=S::events && schedule!=S::subcycle && schedule!=S::hybrid) return false;
+    if((ownerMetres!=1 && ownerMetres!=2) || fastEndX>512 || fastEndX%ownerMetres) return false;
     return heat>=0 && soot>=0 && std::max(heat,soot)*dt<=.04 &&
         std::isfinite(minK) && minK>=0 && std::isfinite(minGramsPerM3) && minGramsPerM3>=0;
 }
@@ -1454,6 +1497,185 @@ void SharedAir::mixIndexed(double dt,AirMixing law,const AirPanels *panels,Maint
     for(size_t i=0;i<old;++i)
         if(rows[i].delta!=Contents{}) direct(int(i),rows[i].delta);
     for(size_t j=0;j<arrived;++j) add(scratch[j].second,rows[old+j].delta);
+}
+
+// Mix on the same staged gas and shared pressure field as mixIndexed.
+// The queue is a disposable proof of which owner/channel pairs might
+// change. Rebuild from committed values after a fork, restart or failure.
+template<class Direct>
+void SharedAir::mixOwned(double dt,AirMixing law,const AirPanels *panels,Maintenance &c,
+                         const Routing *partial,Direct direct,Work &work) {
+    using Book=Maintenance::Appointments;
+    using S=AirMixing::Schedule;
+    work.indexedMix=true;
+    Timer schedule(policy.timings);
+    if(!c.appointments) c.appointments=std::make_unique<Book>();
+    auto &book=*c.appointments;
+    auto &rows=book.rows;
+    auto &slots=book.slots;
+    auto &due=book.due;
+    bool split=law.schedule==S::subcycle;
+    bool events=law.schedule==S::events || law.schedule==S::hybrid;
+    unsigned enabled=bool(law.heat)+2*bool(law.soot);
+    const size_t old=records(),initial=old+scratch.size();
+    auto keyAt=[&](size_t i) {return i<old?entry(i).first:scratch[i-old].first;};
+    auto read=[&](size_t i) {
+        if(i>=old) return scratch[i-old].second;
+        return partial && partial->donors[i].region<0?entry(i).second:c.output[i];
+    };
+    auto locate=[&](Key k) {
+        int slot=c.find(k);
+        if(slot>=0 || scratch.empty()) return slot;
+        int j=lookup[scratchSlot(k)];
+        return j<0?-1:int(old)+j;
+    };
+    // Structural insertions can reorder every packed slot. Reacquire
+    // current ordinals from stable metre links, never from an old row.
+    for(unsigned i:slots) rows[i]={};
+    slots.clear();
+    rows.resize(initial);
+    bool cold=!book.valid || book.law!=law || panels!=geometry.get();
+    book.law=law;
+    book.valid=true;
+    if(cold || !events) {
+        due.clear();
+        for(auto &[id,g]:c.parents) due[book.owner(address(g.origin()))]=enabled;
+    } else {
+        auto changed=[&](unsigned i) {
+            auto a=entry(i).second,b=c.output[i];
+            unsigned mask=(a.joules!=b.joules)+2*(a.smoke!=b.smoke);
+            if(mask) book.signal(keyAt(i),mask,world,work);
+        };
+        if(partial) for(auto i:partial->active) changed(i);
+        else for(unsigned i=0;i<old;++i) changed(i);
+    }
+    for(size_t i=old;i<initial;++i) book.signal(keyAt(i),Book::channels(read(i)),world,work);
+    for(auto [id,bits]:due) {
+        unsigned mask=bits&enabled;
+        if(!mask) continue;
+        ++work.mixOwners;
+        work.heatOwners+=mask&1;
+        work.sootOwners+=bool(mask&2);
+        for(unsigned x=0;x<law.ownerMetres;++x)
+            for(unsigned y=0;y<law.ownerMetres;++y)
+                for(unsigned z=0;z<law.ownerMetres;++z) {
+                    auto it=c.parents.find(id+x+(y<<9)+(z<<18));
+                    if(it==c.parents.end()) continue;
+                    for(int slot:it->second.slot) if(slot>=0) {
+                        rows[slot].mask=mask;
+                        slots.push_back(unsigned(slot));
+                    }
+                }
+    }
+    // Hash order never chooses a floating-point reduction order.
+    std::sort(slots.begin(),slots.end());
+    for(unsigned i=unsigned(old);i<initial;++i) {
+        rows[i].mask=enabled;
+        slots.push_back(i);
+    }
+    due.clear();
+    if(schedule.on) work.scheduleUs=std::chrono::duration<double,std::micro>(
+        Timer::Clock::now()-schedule.start).count();
+
+    double heatBand=law.minK*AirField::capacity;
+    std::vector<std::array<double,6>> cuts;
+    auto fast=[&](Key k) {return split && k[0]<int(2*law.fastEndX);};
+    for(int pass=0;pass<1+int(split);++pass) {
+        const auto count=slots.size();
+        // All slow values remain at the common starting time. The second
+        // half sees only fast heat receipts from the first. Slow interfaces
+        // accrue both halves before a single coordinated publication.
+        for(unsigned i:slots) {
+            auto v=read(i);
+            auto &r=rows[i];
+            if(pass && fast(keyAt(i))) add(v,r.delta);
+            r.middle=v;
+            r.present=(law.heat && v.joules) || (law.soot && v.smoke);
+            r.active=(law.heat && std::abs(v.joules*8)>heatBand*.5) ||
+                     (!pass && law.soot && v.smoke*8>law.minGramsPerM3);
+            ++work.ownerChecks;
+            work.secondChecks+=pass;
+            work.mixCells+=r.present;
+            work.mixActive+=r.active;
+        }
+        if(panels) for(auto &t:panelTiles(*panels,{double(width),double(height),double(width)})) {
+            if(!world.contains(t.low)) continue;
+            for(int side:{0,1}) {
+                int i=locate(address(side?t.low:t.high));
+                if(i<0 || !rows[i].active) continue;
+                auto &cut=rows[i].cut;
+                if(cut<0) {
+                    cut=int(cuts.size());
+                    cuts.emplace_back().fill(.25);
+                }
+                cuts[cut][2*t.axis+side]=t.open;
+            }
+        }
+        // Rows and scratch can grow while visiting implicit destinations.
+        // Never keep references across insertion or rehashing.
+        for(size_t j=0;j<count;++j) {
+            unsigned i=slots[j];
+            if(!rows[i].active) continue;
+            auto k=keyAt(i);
+            auto a=rows[i].middle;
+            for(int f=0;f<6;++f) {
+                double area=rows[i].cut<0?.25:cuts[rows[i].cut][f];
+                if(!area) continue;
+                auto target=k;
+                target[f/2]+=f%2?1:-1;
+                if(!world.contains(low(target))) continue;
+                bool half=fast(k) || fast(target);
+                if(pass && !half) continue;
+                int peer=-1;
+                if(i<old) {
+                    auto [group,child]=c.owners[i];
+                    unsigned bit=4u>>(f/2);
+                    auto dest=bool(child&bit)==bool(f%2)?group->adjacent[f]:group;
+                    if(dest) peer=dest->slot[child^bit];
+                }
+                if(i>=old || (peer<0 && !scratch.empty())) peer=locate(target);
+                // A sleeping endpoint sharing a changed face would have
+                // been notified along with the writer. Skip other faces.
+                if(peer>=0 && (!rows[peer].mask || (!(f&1) && rows[peer].active))) continue;
+                auto b=peer<0?Contents{}:rows[peer].middle;
+                unsigned mask=rows[i].mask;
+                double scale=dt*area*2;
+                Contents q{};
+                if(mask&1) {
+                    ++work.heatChecks;
+                    q.joules=scale*(half?.5:1.)*law.heat*mixGradient(a.joules*8-b.joules*8,heatBand);
+                }
+                if(!pass && (mask&2)) {
+                    ++work.sootChecks;
+                    q.smoke=scale*law.soot*mixGradient(a.smoke*8-b.smoke*8,law.minGramsPerM3);
+                }
+                if(q==Contents{}) continue;
+                if(peer<0) {
+                    receive(target);
+                    peer=int(rows.size());
+                    rows.emplace_back().mask=enabled;
+                    slots.push_back(unsigned(peer));
+                }
+                // Balanced through-flow still has a live dependency.
+                rows[i].live|=Book::channels(q);
+                rows[peer].live|=Book::channels(q);
+                ++work.mixTiles;
+                work.mixArrivals+=!rows[peer].present;
+                work.ownerCrossings+=book.owner(k)!=book.owner(target);
+                add(work.mixed,{std::abs(q.smoke),std::abs(q.joules)});
+                add(rows[i].delta,{-q.smoke,-q.joules});
+                add(rows[peer].delta,q);
+            }
+        }
+    }
+    for(unsigned i:slots) {
+        auto q=rows[i].delta;
+        if(events) book.signal(keyAt(i),rows[i].live,world,work);
+        if(q==Contents{}) continue;
+        if(i<old) direct(int(i),q);
+        else add(scratch[i-old].second,q);
+    }
+    work.mixBytes=rows.capacity()*sizeof(rows[0])+slots.capacity()*sizeof(unsigned)+cuts.capacity()*sizeof(cuts[0]);
 }
 
 // Explicit finite-volume exchange after advection, before films and sources.
@@ -2075,10 +2297,20 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         }
     }
     if(c) work.advectedKeys=scratch.size();
+    Maintenance::Appointments *appointments=nullptr;
+    if constexpr(persistent && std::is_same_v<Directory,Maintenance>)
+        if(!mixing.enabled() || mixing.schedule==AirMixing::Schedule::indexed) c->appointments.reset();
     if(mixing.enabled()) {
         Timer mixingTimer(policy.timings);
         if constexpr(persistent && std::is_same_v<Directory,Maintenance>) {
-            if(mixing.indexed && !policy.adaptive)
+            // Cheap, already available movement coverage estimate. A
+            // dense interval drops the cache. Re-entry starts cold.
+            bool dense=mixing.schedule==AirMixing::Schedule::hybrid && (!sparse || count>records()/8);
+            if(dense) c->appointments.reset();
+            if(mixing.schedule!=AirMixing::Schedule::indexed && !dense) {
+                mixOwned(seconds,mixing,panels.get(),*c,sparse?routes:nullptr,direct,work);
+                appointments=c->appointments.get();
+            } else if(mixing.indexed && !policy.adaptive)
                 mixIndexed(seconds,mixing,panels.get(),*c,sparse?routes:nullptr,put,direct,work);
         }
         if(!work.indexedMix) {
@@ -2120,9 +2352,12 @@ SharedAir::Work SharedAir::transport(double seconds,double speed,std::shared_ptr
         require(s.amount.smoke>=0);
         size_t before=scratch.size();
         put(address(s.point),s.amount);
+        if(appointments) appointments->signal(address(s.point),
+            Maintenance::Appointments::channels(s.amount),world,work);
         if(c) (film?work.filmKeys:work.sourceKeys)+=scratch.size()-before;
         if(film) --film;
     }
+    if(appointments) work.nextOwners=appointments->due.size();
     timer.mark(work,Work::transfer);
     // Validate every affected slot before writing any committed quantity.
     // On stable layouts neither the ordered key vector nor quiet values move.

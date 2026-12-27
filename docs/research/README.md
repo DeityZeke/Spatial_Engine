@@ -2,6 +2,22 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Spatial owner appointments and receipts
+
+[R11i results](../../benchmarks/results/README.md#block-owned-atmospheric-scheduling) · [Activity comparison](SpatialLab.md#activity-dependencies-for-r11i) · [Earlier plan](#evidence-for-r11i).
+
+**Candidate for general simulation scheduling.** Let each spatial owner expose incoming and outgoing physical exchanges separately from dependency notifications. A physical transfer needs a stable interface, interval, channel, amount, donor budget and exactly one debit and credit in a coordinated commit. A change signal can be merged, replaced or rebuilt if the same dependencies are covered. A notification cannot supply fuel, move heat or destroy a pending credit. A useful distinction for future asynchronous work is that a committed receipt belongs to the recipient immediately, even if its next internal propagation is due later. Protect outstanding amounts through refinement, failure, retries and checkpointing before allowing that gap.
+
+Allow the owner to use its own representation for each property. An owner can contain active interfaces, cooling material and condensed information simultaneously. A quiet channel can sleep while still represented. A neighbour can wake it through either side of a face. Absent detail needs no placeholder. A zero net derivative alone cannot certify dormancy. Keep coupled pressure dependencies together until a conservative alternative is demonstrated.
+
+- **A and B, bounded.** Fixed spatial keys organize mixing at the shared deadline. Cold sweeps and coalesced channel notifications give the same tested results as indexed mixing. Activity selection does not repartition physical storage. A staged movement comparison still finds changes and a panel edit invalidates all mixing appointments.
+- **C, partial.** Private 2:1 heat integration exercises both directions across a held slow boundary. Soot remains on the outer step. It costs more in the chambers and cannot be saved mid-interval. No independent owner clocks, asynchronous interpolation or pressure deadlines.
+- **D, open.** The serial prototype sorts before arithmetic, uses one frozen read per pass and commits paired deltas. It still shares scratch and mutable staging. Future workers would need disjoint proposal buffers, ordered receipt reduction, conflict and cancellation tests, and comparisons under perturbed completion order. No distributed or parallel claim.
+
+### Candidate for R11j
+
+Test whether movement work can be reused safely across several transport advances in a connected chamber. Start with measured pressure, film, oxygen and mixing costs, then compare a bounded hold of face velocities with the same 20 Hz indexed reference. End a hold on edits, wind changes, source changes or a measured forcing error. Test quiet tails beside a busy pressure region and the shutter reversal at off-grid times. Report response latency, local extrema, inventory residuals and full elapsed and CPU cost. A whole-field fallback can miss sparse opportunities inside a busy scene. Keep the hybrid and the R11h rate controls for comparison. Delay general message infrastructure pending evidence.
+
 ## Atmospheric cadence and appointments
 
 ### Evidence for R11i

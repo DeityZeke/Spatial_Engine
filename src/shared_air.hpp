@@ -13,6 +13,11 @@ struct AdvectionLimit : std::invalid_argument {
 struct AirMixing {
     double heat{},soot{},minK{},minGramsPerM3{};
     bool indexed=true; // reuse fixed half-metre inventory links
+    // Research modes for fixed, persistent half-metre gas. In subcycle
+    // mode heat below fastEndX (metres) uses two local half intervals.
+    enum class Schedule { indexed, sweep, events, subcycle, hybrid };
+    Schedule schedule=Schedule::indexed;
+    unsigned ownerMetres=1,fastEndX=0;
     bool operator==(const AirMixing &) const=default;
     bool enabled() const {return heat!=0 || soot!=0;}
     bool valid(double dt) const;
@@ -69,6 +74,9 @@ class SharedAir {
         // Available for persistent storage. A retired key may recur later.
         size_t advectedKeys{},mixedKeys{},filmKeys{},sourceKeys{};
         bool indexedMix{};
+        size_t mixOwners{},heatOwners{},sootOwners{},nextOwners{},ownerSignals{};
+        size_t ownerChecks{},heatChecks{},sootChecks{},ownerCrossings{},secondChecks{};
+        double scheduleUs{};
         double imbalance{};
         Contents exported{},toFine{},toCoarse{};
         size_t mixCells{},mixActive{},mixTiles{},mixArrivals{},mixBytes{}; // arrivals count tiles into implicit state
@@ -278,6 +286,8 @@ class SharedAir {
     template<class Directory,class Put> void mix(double,AirMixing,const AirPanels *,Directory *,Put,Work &);
     template<class Put,class Direct> void mixIndexed(double,AirMixing,const AirPanels *,Maintenance &,
         const Routing *,Put,Direct,Work &);
+    template<class Direct>
+    void mixOwned(double,AirMixing,const AirPanels *,Maintenance &,const Routing *,Direct,Work &);
     size_t scratchSlot(Key) const;
     Contents &receive(Key);
     std::vector<Region> regions;

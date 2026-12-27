@@ -1,5 +1,37 @@
 # Experimental results
 
+## Block-owned atmospheric scheduling
+
+2026-12-26 · R11i following cb80fa5. Windows Release, LLVM MinGW. [Four serial passes](2026-12-26-r11i-repeat.csv) · [Diagnostic run](2026-12-26-r11i-profile.csv) · [Protocol](../README.md#block-owned-atmospheric-scheduling) · [Tests](../../tests/README.md#block-owned-atmospheric-scheduling).
+
+**Scheduling helped when a small disturbance shared the field with many quiet records.** With broad movement the existing indexed sweep was faster. The 2 m hybrid retained the sparse benefit and stayed close to indexed in the busy cases. Keep indexed as the default. The hybrid cutoff is exploratory.
+
+### Complete advances at 20 Hz
+
+Median of four per-pass mean elapsed times in µs, including publication. Multiply by 0.02 for ms per simulated second. Timings exclude setup and endpoint diagnostics.
+
+| Fixture | Indexed | Events 1 m | Events 2 m | Hybrid 2 m |
+|---|---:|---:|---:|---:|
+| Pulse beside 1,600 weak records | 20.16 | 16.30 | 15.40 | 15.39 |
+| Relax | 18.61 | 14.75 | 13.70 | 13.76 |
+| Pulse among the records | 20.19 | 18.44 | 16.68 | 16.76 |
+| Sustained burn in the same strip | 97.71 | 138.26 | 124.85 | 98.40 |
+| Strip cooling | 139.56 | 224.18 | 204.27 | 139.86 |
+| 6 m chamber heating | 266.17 | 371.27 | 343.56 | 267.21 |
+| 6 m chamber cooling | 288.71 | 442.54 | 410.05 | 289.84 |
+
+The pulse saved about 24% overall. In the profile the hybrid examined 44.1 participating samples per advance against 1,636.1 indexed, with 6.02 due keys and 12.63 transferring cross-owner faces on average. Total mixing fell from 8.77 to 3.73 µs including 0.76 µs preparation. Retained trial allocations rose from 522 to 687 kB. Forcing a 1 m owner sweep spent 31.83 µs on preparation alone. In the reopened shutter case even 2 m events dispatched all 27 owners and still examined 1,728 samples. Mixing cost 154.5 µs against 39.4 µs indexed. Grouping, key lookup, sorting and signalling are real costs.
+
+### Broader checks and limits
+
+Single diagnostic runs, elapsed ms per simulated second. The late 384 m pair with mixing enabled took 5.59 indexed, 10.73 with 2 m events and 5.60 hybrid. Indexed thread CPU was 5.73 ms/s, above the 4 ms/s goal. The [earlier pair](#configurable-atmospheric-advancement) disabled mixing. Twenty relocated burners with overlapping disturbances took 45.94, 72.32 and 45.81 elapsed ms/s respectively. No measured advance exceeded its physical interval. That leaves the sustained processing budget unresolved.
+
+Across 159 same-rate comparisons all reported physical endpoint columns matched indexed at CSV precision, including wind reversal and panel changes. Shutter fire intensity ended at 59.7% sealed, 55.8% with the slit and 100% reopened. Across all 217 rows including subcycling the largest absolute balance errors were below 1.54 × 10⁻⁸ J, 1.93 × 10⁻¹⁴ g soot and 1.79 × 10⁻¹⁴ m³ oxygen deficit. These are ledger and reference checks. They establish no external physical calibration.
+
+With a 10 Hz outer interval, subcycling heat in the left half of the 6 m chamber gave 83.277 °C at the source after 20 s versus 83.295 °C indexed at 10 Hz and 82.377 °C at 20 Hz. Draft was 0.35356, 0.35357 and 0.35361 m³/s respectively. Subcycling raised 10 Hz elapsed cost from 3.24 to 4.00 ms/s heating and 3.48 to 4.90 cooling. The second pass still visits slow records. No demonstrated benefit over a uniform 10 Hz advance here.
+
+The driver exercises local scheduling of heat and soot mixing only. It does not measure distributed execution, independently published owner clocks, unequal spatial stencils, long-run queue churn or saving between half steps. The ordinary runs retain CPU samples, which are too coarse to rank short pulse phases reliably. Diagnostics include stage clocks and allocation tracking. Individual notifications and queue bytes are not separately timed or attributed.
+
 ## Configurable atmospheric advancement
 
 2026-12-26 · R11h following 508c712. Windows Release, LLVM MinGW. [Serial repeats](2026-12-26-r11h-repeat.csv) · [Profile and fixed oxygen controls](2026-12-26-r11h-profile.csv) · [Pulse](2026-12-26-r11h-pulse.csv) · [Spike trace](2026-12-26-r11h-spikes.csv) · [Protocol](../README.md#configurable-atmospheric-advancement) · [Checks](../../tests/README.md#configurable-atmospheric-advancement).

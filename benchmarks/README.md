@@ -2,6 +2,24 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Block-owned atmospheric scheduling
+
+R11i reuses the [cadence driver](air_lab_cadence.cpp), [clock and diagnostics](#configurable-atmospheric-advancement). Windows Release with `SPATIAL_CLEARING=ON`. Run serially. Omitting the option retains the R11h workloads and schema.
+
+```powershell
+cmake --build build --target air_lab_cadence_profile air_lab_cadence
+build/air_lab_cadence_profile.exe --owners | Set-Content -Encoding ascii build/r11i-profile.csv
+build/air_lab_cadence.exe --owners | Set-Content -Encoding ascii build/r11i-repeat.csv
+```
+
+Use Experimental with exact oxygen grouping and both mixing coefficients enabled. Compare 20 Hz indexed, 1 and 2 m events and 2 m hybrid. The ordinary executable rotates their order over four passes. The diagnostic executable runs once with stage clocks and allocation tracking. It adds 1 m sweep on tails and chambers, 10 Hz indexed and 10 Hz outer with subcycled heat below the chamber midpoint. See [policy definitions](../src/README.md#block-owned-atmospheric-scheduling) and [measurements](results/README.md#block-owned-atmospheric-scheduling).
+
+- **Tails.** Seed a 512 × 4 × 4 m strip with 1,600 separate 0.04 J atmospheric inputs from combustion over 80 s before measurement. Copy the same initial state for each policy. Include the initial fuel and inventory in balances. Apply 6 J at x = 16.25 m, relax, repeat at x = 64.25 m among the tails, then give the original location 28 kJ of atmospheric fuel at 1 kg/h. Each phase lasts 10 s followed by 20 s cooling. Time starts at the beginning of seeding.
+- **Chambers.** Heat 20 s and coast 10 s in 6 and 12 m domains (only 6 m repeated). The profile also runs the sealed, slit and reopened shutter, the clipped four-source field with wind reversal, the 384 m pair over 60 s plus 120 s cooling, and an array of 20 burners at 1–4 kg/h each. The array starts 24 m apart for 5 s, then relocates to 1 m spacing for 5 s with earlier disturbances retained.
+- Compare phase rows by test, edge, pass, rate and phase. Check columns `gas` through `error_m3` against indexed for equal-rate policies. Compare subcycle against both rates separately. No intermediate physical observations. For timing, take the median of per-pass means and retain the distributions. Windows thread CPU accounting is coarse on the short phases. Prefer elapsed advancement time there.
+
+Additional fields after `metres` are per advance. `mixOwners` counts dispatched keys including empty edge probes. Heat and soot masks can overlap. `ownerSignals` counts calls with a live mask before fan-out and coalescing, `nextOwners` distinct queued keys. `ownerChecks` includes repeat visits, `secondChecks` the second pass subset. Heat and soot checks count eligible face calculations. `ownerCrossings` counts transferring faces across owner boundaries and `mixTiles` all transferring faces, including half steps. `mixCells` counts represented participating samples examined. Indexed work has zero owner counters. `scheduleUs` covers preparation through ordered gathering, within `mix_us`. Later notifications are charged to mixing or deposit work within transfer. End-to-end elapsed and CPU include publication. Live and peak allocation totals cover each trial excluding the retained seed and timing samples.
+
 ## Configurable atmospheric advancement
 
 R11h [driver](air_lab_cadence.cpp) · [results](results/README.md#configurable-atmospheric-advancement) · [clock contract](../src/README.md#configurable-atmospheric-advancement). Windows Release with `SPATIAL_CLEARING=ON`. Run serially.

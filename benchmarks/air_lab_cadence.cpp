@@ -22,6 +22,9 @@ namespace {
 using Clock=std::chrono::steady_clock;
 using Name=std::string_view;
 using Gas=CombustionAir;
+using Schedule=AirMixing::Schedule;
+bool owners=false;
+constexpr Name modes[]={"indexed","sweep","events","subcycle","hybrid"};
 constexpr auto units=Gas::unitsPerSecond;
 double cpuMs() {
 #ifdef _WIN32
@@ -36,8 +39,22 @@ double cpuMs() {
 struct Stats {
     size_t solves{},holds{},deferred{},fresh{},retired{},peakTiles{},merges{},splits{},idle{};
     double pressure{},transfer{},mix{},oxygen{},films{},publish{},maintenance{};
+    double mixOwners{},heatOwners{},sootOwners{},nextOwners{},ownerSignals{},ownerChecks{},heatChecks{},sootChecks{},ownerCrossings{},secondChecks{},mixCells{},mixTiles{},scheduleUs{};
     void add(const Gas::Work &w) {
         auto &a=w.air;
+        mixOwners+=a.mixOwners;
+        heatOwners+=a.heatOwners;
+        sootOwners+=a.sootOwners;
+        nextOwners+=a.nextOwners;
+        ownerSignals+=a.ownerSignals;
+        ownerChecks+=a.ownerChecks;
+        heatChecks+=a.heatChecks;
+        sootChecks+=a.sootChecks;
+        ownerCrossings+=a.ownerCrossings;
+        secondChecks+=a.secondChecks;
+        mixCells+=a.mixCells;
+        mixTiles+=a.mixTiles;
+        scheduleUs+=a.scheduleUs;
         solves+=a.solves;
         holds+=a.holds;
         deferred+=a.deferredTiles;
@@ -66,6 +83,8 @@ struct Run {
     std::shared_ptr<const AirPanels> panels;
     AirMaterials walls;
     double input{},produced{},consumed{},exportJ{},exportG{},exportO{},fuel{};
+    Schedule schedule=Schedule::indexed;
+    unsigned metres=1;
     Run(Name name,int size,int rate,bool exact,bool enabled,int repeat):
         test(name),edge(size),hz(rate),pass(repeat),grouped(exact),mix(enabled),baseline(allocation::live),
         shift{size*.5-3,0,size*.5-3},
@@ -73,8 +92,12 @@ struct Run {
             Gas::Profile::experimental,profile,ThermalFlow::maxRegionTiles) {
         gas.configureRate(hz);
         if(grouped) gas.groupOxygen(0);
-        if(test=="pair") {
+        if(test=="tails") {
+            gas.light({16.25,.25,2.25},1,1./3600);
+        } else if(test=="pair") {
             for(double x:{64.25,448.25}) gas.light({x,.75,2.25},.6,4.5/3600);
+        } else if(test=="array") {
+            for(int i=0;i<20;++i) gas.light({8.25+i*24,.25,2.25},.5,(1.+i%4)/3600);
         } else if(test=="field") {
             gas.light({2.25,.25,3.25},1,1./3600);
         } else {
@@ -84,9 +107,31 @@ struct Run {
             gas.light(setup.fire.position,1,WoodRack::rates[2]/3600,WoodRack::charge(0));
         }
     }
+    void charge(Vec p,double joules) {
+        gas.relocate(0,p);
+        gas.setCharge(0,FuelCharge{},joules,1./3600);
+        gas.enable(0,true);
+    }
+    // Real, sub-deadband deposits. Reuse this cold initial state across policies.
+    void seed() {
+        for(int i=0;i<1600;++i) {
+            charge({64.25+(i%800)*.5,.25+(i/800)*.5,1.25},.04);
+            auto w=gas.advanceTo(gas.nextAppointment(),0);
+            auto &use=w.first.used;
+            input+=use.airJ;
+            produced+=1000*use.sootKg;
+            consumed+=use.oxygenKg/FuelCharge::oxygenKgPerM3;
+            fuel+=use.fuelKg;
+        }
+        valid(gas.air().records()==1600);
+        charge({16.25,.25,2.25},6);
+    }
     void phase(Name label,double duration,double wind=0) {
         uint64_t begin=gas.timeUnits(),end=begin+std::llround(duration*units);
         AirMixing law=mix?AirMixing{.03375,.0225,.001,1e-6}:AirMixing{};
+        law.schedule=schedule;
+        law.ownerMetres=metres;
+        if(schedule==Schedule::subcycle) law.fastEndX=edge/2;
         Stats stats;
         std::vector<double> times;
         times.reserve(size_t(duration*hz)+2);
@@ -168,7 +213,13 @@ struct Run {
             <<shape.centreX<<','<<shape.sigmaX<<','<<shape.peakSmoke<<','<<AirField::ambient+air.at(src).joules/150<<','
             <<AirField::ambient+air.at(probe).joules/150<<','<<air.at(probe).smoke*8<<','<<hot<<','<<draft<<','<<in<<','<<out<<','
             <<first<<','<<full<<','<<f.intensity<<','<<minFire<<','<<gas.oxygen(src)<<','<<fuel<<','<<v.joules<<','<<solid<<','
-            <<exportJ<<','<<v.smoke<<','<<exportG<<','<<gas.deficit()<<','<<exportO<<','<<ej<<','<<eg<<','<<eo<<std::endl;
+            <<exportJ<<','<<v.smoke<<','<<exportG<<','<<gas.deficit()<<','<<exportO<<','<<ej<<','<<eg<<','<<eo;
+        if(owners) std::cout<<','<<modes[int(schedule)]<<','<<metres
+            <<','<<stats.mixOwners/n<<','<<stats.heatOwners/n<<','<<stats.sootOwners/n<<','<<stats.nextOwners/n
+            <<','<<stats.ownerSignals/n<<','<<stats.ownerChecks/n<<','<<stats.heatChecks/n<<','<<stats.sootChecks/n
+            <<','<<stats.ownerCrossings/n<<','<<stats.secondChecks/n<<','<<stats.mixCells/n<<','<<stats.mixTiles/n
+            <<','<<stats.scheduleUs/n;
+        std::cout<<std::endl;
     }
     void spikes() {
         std::cout<<"hz,tick,seconds,us,cells,projections,solves,iterations,basis_add,basis_reset,projection_us,"
@@ -187,7 +238,23 @@ struct Run {
         }
     }
     void run() {
-        if(test=="pair") {
+        if(test=="tails") {
+            phase("pulse",10);
+            phase("relax",10);
+            charge({64.25,.25,1.25},6);
+            phase("wake",10);
+            charge({16.25,.25,2.25},28000);
+            phase("burn",10);
+            phase("cool",20);
+        } else if(test=="array") {
+            phase("spread",5);
+            for(int i=0;i<20;++i) gas.relocate(i,{20.25+i,.25,2.25});
+            phase("cluster",5);
+        } else if(owners && test=="chamber") {
+            phase("warm",20);
+            gas.enable(0,false);
+            phase("cool",10);
+        } else if(test=="pair") {
             phase("first",30);phase("late",30);
             gas.enable(0,false);gas.enable(1,false);
             phase("cool",120);
@@ -248,13 +315,45 @@ int main(int argc,char **argv) try {
     std::cout<<std::setprecision(12);
     if(argc==2 && Name(argv[1])=="--pulse") {pulse();return 0;}
     if(argc==2 && profile && Name(argv[1])=="--spikes") {Run("chamber",12,20,true,true,1).spikes();return 0;}
-    if(argc!=1) return 2;
+    owners=argc==2 && Name(argv[1])=="--owners";
+    if(!owners && argc!=1) return 2;
     std::cout<<"test,edge,mix,exact,hz,pass,phase,time_s,duration_s,advances,clipped,diffusion,advection,conduction,split_us,overruns,"
         "cpu_ms_s,wall_ms_s,mean_us,median_us,p95_us,p99_us,max_us,worst_s,solves,holds,deferred_tiles,idle,peak_tiles,"
         "new_gas,retired,merges,splits,pressure_us,transfer_us,mix_us,oxygen_us,walls_us,publish_us,maintenance_us,"
         "live_bytes,peak_bytes,oxygen_bytes,gas,heat,soot,hot,oxygen_fine,oxygen_coarse,centre_m,sigma_m,peak_g_m3,"
         "source_C,probe_C,probe_g_m3,solid_C,draft_m3_s,in_m3_s,out_m3_s,first_s,full_s,fire,min_fire,o2,fuel_kg,gas_J,solid_J,"
-        "export_J,gas_g,export_g,deficit_m3,export_m3,error_J,error_g,error_m3\n"<<std::setprecision(12);
+        "export_J,gas_g,export_g,deficit_m3,export_m3,error_J,error_g,error_m3";
+    if(owners) std::cout<<",schedule,metres,mixOwners,heatOwners,sootOwners,nextOwners,ownerSignals,ownerChecks,heatChecks,sootChecks,ownerCrossings,secondChecks,mixCells,mixTiles,scheduleUs";
+    std::cout<<'\n';
+    if(owners) {
+        Run seed("tails",512,20,true,true,0);
+        seed.seed();
+        struct Option {Schedule mode;unsigned metres;int hz;};
+        constexpr Option options[]={{Schedule::indexed,1,20},{Schedule::events,1,20},{Schedule::events,2,20},{Schedule::hybrid,2,20},
+            {Schedule::sweep,1,20},{Schedule::indexed,1,10},{Schedule::subcycle,1,10}};
+        auto compareOwners=[&](Name test,int edge,int count) {
+            for(int pass=0;pass<(profile?1:4);++pass) for(int i=0;i<count;++i) {
+                auto [mode,width,rate]=options[(pass+i)%count];
+                auto base=allocation::live;
+                Run r=test=="tails"?seed:Run(test,edge,rate,true,true,pass+1);
+                r.baseline=base;
+                r.pass=pass+1;
+                r.schedule=mode;
+                r.metres=width;
+                r.run();
+            }
+        };
+        compareOwners("tails",512,profile?5:4);
+        compareOwners("chamber",6,profile?7:4);
+        if(profile) {
+            compareOwners("chamber",12,7);
+            compareOwners("shutter",6,4);
+            compareOwners("field",12,4);
+            compareOwners("pair",512,4);
+            compareOwners("array",512,4);
+        }
+        return 0;
+    }
     auto compare=[](Name name,int size,bool mix) {
         constexpr int rates[]={20,12,10};
         for(int pass=0;pass<(profile?1:3);++pass)

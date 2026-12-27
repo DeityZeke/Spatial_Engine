@@ -401,6 +401,46 @@ void indexedMixing() {
     check(!wake.idle && wake.air.mixedKeys && wake.air.mixed.joules>0);
 }
 
+void scheduledMixing() {
+    using Gas=CombustionAir;
+    using S=AirMixing::Schedule;
+    for(auto mode:{S::events,S::hybrid}) for(unsigned width:{1,2}) {
+        Gas a(6,4,world,Gas::Profile::experimental),b=a;
+        for(auto *g:{&a,&b}) {
+            g->groupOxygen(0);
+            g->light(source,1e-7,rate);
+        }
+        std::shared_ptr<const AirPanels> walls;
+        bool owned=false,dense=false;
+        for(int i=0;i<150;++i) {
+            if(i==15) walls=room(0,true);
+            if(i==55) walls=room(.125,false,true);
+            if(i==85) walls.reset();
+            if(i==20) for(auto *g:{&a,&b}) g->light(source,.5,rate);
+            if(i==100) a=Gas::restore(a.checkpoint(Gas::History::pressure));
+            if(i==115) for(auto *g:{&a,&b}) g->relocate(1,{1.25,.25,2.25});
+            AirMixing law{.03375,.0225,.001,1e-6,true,mode,width};
+            double wind=i>=80 && i<105?-.25:0;
+            if(i==120) {
+                FuelProperties hot;
+                hot.joules=1e10;
+                for(auto *g:{&a,&b}) g->light(source,1,.1,FuelCharge(hot));
+                auto before=a.checkpoint(Gas::History::pressure);
+                reject([&]{a.advance(wind,walls,nullptr,law);});
+                check(a.checkpoint(Gas::History::pressure)==before);
+                for(auto *g:{&a,&b}) g->enable(2,false);
+            }
+            auto x=a.advance(wind,walls,nullptr,law).air;
+            law.schedule=S::indexed;
+            auto y=b.advance(wind,walls,nullptr,law).air;
+            owned|=x.ownerChecks!=0;
+            dense|=x.mixTiles && !x.ownerChecks;
+            check(x.mixed==y.mixed && x.exported==y.exported && x.mixTiles==y.mixTiles);
+            if(i%15==0 || i==149) check(a.checkpoint()==b.checkpoint());
+        }
+        check(owned && dense==(mode==S::hybrid));
+    }
+}
 void mixingRestart() {
     constexpr AirMixing law{.02,.01,.001,1e-6};
     CombustionAir a(6,4,world);
@@ -1187,7 +1227,7 @@ int main() {
     background();
     independent();
     relocation();
-    groupedOxygen();indexedMixing();mixingRestart();quietHistory();
+    groupedOxygen();indexedMixing();scheduledMixing();mixingRestart();quietHistory();
     using E=CombustionAir::Execution;
     for(auto e:{E::local,E::selective,E::soa,E::indexed,E::shared,E::incremental}) {
         routes(R::fine,e);
