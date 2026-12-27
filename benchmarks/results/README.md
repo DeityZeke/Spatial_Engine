@@ -1,5 +1,31 @@
 # Experimental results
 
+## Adaptive gear contact
+
+2026-12-26 · M1d following 54b54c6 · Windows Release, LLVM MinGW. [Protocol](../README.md#adaptive-gear-contact) · [Pair and jam CSV](2026-12-26-m1d-retention.csv) · [Batch CSV](2026-12-26-m1d-batch.csv) · [Play it](../../games/clearing/README.md#contact-lab). One local run per row. Comparisons cover matched simulated time including qualification, fallback and solver diagnostics. No drawing or moving mesh construction.
+
+| Six seconds from rest | Retained ticks / 360 | Full → adaptive μs/tick | Final B RPM, full → adaptive |
+|---|---:|---:|---:|
+| Intact 18→27 | 336 | 174.09 → 3.31 | −58.78 → −59.18 |
+| Intact 22→22 | 221 | 123.78 → 26.28 | −54.51 → −55.10 |
+| Intact 27→18 | 337 | 82.40 → 3.16 | −37.24 → −38.34 |
+| Two cuts 18→27 | 119 | 120.66 → 71.22 | −39.99 → −42.40 |
+| Two cuts 22→22 | 40 | 86.01 → 67.85 | −42.84 → −42.76 |
+| Two cuts 27→18 | 0 | 28.58 → 28.66 | 0 → 0 |
+
+The reduction pair with two missing teeth entered and left analytical operation three times. Its final speed magnitude differed by **6.0%** and its largest measured tick-mean reaction changed from 1,292 to 1,695 N. Even when the cut itself is resolved geometrically, arrival conditions matter. The equal pair with input changes never qualified. All 42 rows balanced to within 2.3 × 10⁻¹² J after booking projection, step and normal losses. Energy accounting alone cannot guarantee matching trajectories.
+
+| 96 independent pairs, ms per tick | Mean | p95 | Maximum | Final second mean | Useful work (J) |
+|---|---:|---:|---:|---:|---:|
+| Intact, full | 12.165 | 21.506 | 26.772 | 20.836 | 3,052.52 |
+| Intact, adaptive | 0.999 | 4.476 | 5.101 | 0.011 | 3,080.96 |
+| Mixed, full | 8.697 | 12.821 | 14.138 | 8.719 | 2,652.11 |
+| Mixed, adaptive | 4.682 | 8.719 | 9.051 | 7.631 | 2,671.14 |
+
+The intact batch retained 28,608 of 34,560 pair ticks, the mixed batch 13,201. Mean gains were about 12.2× and 1.86×. Requalification and disruptive inputs cost real time. These independent pairs provide no evidence for scaling a connected gear train.
+
+**Jam sensitivity.** The loaded overdrive with two cuts stopped in all nine combinations of time/travel and profile refinement. Neither mode retained a ratio before the stop. One second of reverse drive yielded +8.75 to +8.85 RPM on B. Peak tick-mean reaction ranged from 822.5 to 823.7 N. Combined normal and step losses varied from 1.297 to 1.306 J, but step loss alone varied from 0.650 to 1.226 J. None of these jam rows exercised competing normals. Keep the jam as a qualitative regression. Do not infer a fracture threshold or deposit either loss as material heat.
+
 ## Tooth contact
 
 2026-12-26 · M1c following b484342 · Windows Release, LLVM MinGW. [Raw CSV](2026-12-26-m1c-contact.csv) · [Protocol](../README.md#tooth-contact) · [Tests](../../tests/README.md#tooth-contact). One run per row. Times include contact search, substeps, work and diagnostics for one pair. Moving mesh rebuilds and graphics are separate.

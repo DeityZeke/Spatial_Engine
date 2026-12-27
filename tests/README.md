@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Adaptive gear contact
+
+The [engine tests](tooth_contact.cpp) require two distinct pushing teeth before retention and independently check projected momentum, acceleration, signed B work and impulse, projection loss, unwrapped phase, shrunken-outline clearance and energy balance. Exercise reverse, load, brake, disconnect, offsets, switches, checkpoint replay, discarded queries, STC1 import and inconsistent readiness. A cut reduction pair must enter and exit retained operation repeatedly. A one-second proposed arc exceeding a full revolution must fall back even with clear endpoints.
+
+The [client tests](mechanical_lab.cpp) continue a retained save across reversal, compare control modes and check interrupted drive. The nine combinations of time/travel refinement and profile detail must jam the damaged overdrive pair, avoid analytical takeover and release under reverse drive. [Recorded comparison](../benchmarks/results/README.md#adaptive-gear-contact).
+
 ## Tooth contact
 
 [Engine control](tooth_contact.cpp) · [Game control](mechanical_lab.cpp) · [Protocol](../benchmarks/README.md#tooth-contact). Run CTest `tooth_contact`, `gears`, `mechanics` and, with clients enabled, `mechanical_lab`.

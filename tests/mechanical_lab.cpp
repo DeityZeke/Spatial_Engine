@@ -67,20 +67,61 @@ int main() {
         try {g=GearLab::restore(saved);check(false);}
         catch(const std::invalid_argument &) {}
     }
+    {
+        GearLab g(1,true);
+        check(!g.solver()->adaptiveEnabled());
+        g.key('I');
+        g.key('L');
+        g.key('L');
+        for(int i=0;i<120;++i) g.advance();
+        check(g.solver()->last().retained);
+        auto twin=GearLab::restore(g.checkpoint());
+        check(twin.solver()->adaptiveEnabled());
+        for(int i=0;i<60;++i) {
+            if(i==20) {g.key('R');twin.key('R');}
+            g.advance();
+            twin.advance();
+            check(g.checkpoint()==twin.checkpoint());
+            if(i==0) check(twin.solver()->last().retained);
+            if(i==20) check(!twin.solver()->last().retained && !twin.solver()->last().impulses);
+        }
+        auto prev=g.read();
+        g.key('I');
+        check(!g.solver()->adaptiveEnabled() && g.read()==prev);
+    }
+    // Check the jam under independent changes to the travel/time cap
+    // and the number of segments sampling each flank.
+    for(unsigned step:{1,2,4}) for(unsigned detail:{1,2,4}) {
+        auto pair=GearLab(3).body();
+        mechanics::ToothContact trial(pair,{0,3u<<25,step,detail});
+        trial.setAdaptive(true);
+        for(int i=0;i<180;++i) {
+            trial.advance({{6},{0,0,2}},1./60);
+            check(!trial.last().retained);
+        }
+        auto jam=trial.accepted().motion;
+        check(!jam.a.omega && !jam.speedB && trial.last().impulses);
+        auto replay=mechanics::ToothContact::restore(pair,trial.checkpoint());
+        check(replay.checkpoint()==trial.checkpoint());
+        for(int i=0;i<60;++i) replay.advance({{-6},{0,0,2}},1./60);
+        check(replay.accepted().motion.speedB>0 && replay.accepted().motion.a.omega<0);
+    }
     // The same gap can be bridged, interrupt drive or leave the next
     // tooth pushing close to radially against B. Exercise the actual presets.
     for(int kit:{1,3}) {
         GearLab g(kit,true);
+        g.key('I');
         g.key('M');
         g.key('M');
         g.key('L');
         g.key('L');
+        check(g.solver()->adaptiveEnabled());
         int gap=0,longest=0;
         bool started=false,recovered=false;
         for(int i=0;i<180;++i) {
             g.advance();
             auto q=g.solver()->last();
-            if(q.impulses) {started=true;recovered|=gap>=5;gap=0;}
+            if(q.impulses || q.retained) {started=true;recovered|=gap>=5;gap=0;}
             else if(started) longest=std::max(longest,++gap);
         }
         std::cout<<"kit "<<kit<<" longest "<<longest<<" B "<<g.read().speedB<<" J "<<g.solver()->last().impulses

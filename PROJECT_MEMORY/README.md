@@ -2,6 +2,13 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-26 · M1d adaptive gear contact
+
+- Following 54b54c6. [Contact Lab](../games/clearing/README.md#contact-lab) in both games. Press I, L twice, P. Watch Retained and zero tooth tests. Reverse or change the load to return to geometric contact. Home restores the full-contact default. I also works with the M1c jam sequence. Both clients played and inspected at 1920×1080 with cuts, reversal, save/restore, separation and single stepping.
+- [Engine](../src/README.md#adaptive-gear-contact) keeps independent angles. Require actual pushing witnesses from distinct A teeth, nominal spacing, compatible controls, speed and flank phase. Reject the entire proposed arc if a cut could approach the mesh. Projection loss is separate. STC2 includes qualification state and reads STC1. HUD impact markers only apply to geometric ticks. No new assets or external dependencies.
+- [Tests](../tests/README.md#adaptive-gear-contact) passed 41/41 Vulkan, 41/41 CPU clearing and 32/32 engine-only. [Measurements](../benchmarks/results/README.md#adaptive-gear-contact) for 96 independent pairs averaged 12.17 → 1.00 ms/tick intact, 8.70 → 4.68 mixed. No connected trains tested. All nine profile and substep combinations preserved the overdrive jam and reversal. Numerical loss partition varied. Two-cut reduction ended 6% faster in adaptive mode with a larger peak reaction. Keep opt-in, no material heat or fracture from these diagnostics.
+- [M1e candidate](../docs/todo/Mechanical_Physics_and_Engineering.md) adds a shared middle shaft. Check coupled impulse order, energy and jam propagation before extending retention across multiple contacts.
+
 ## 2026-12-26 · M1c rigid tooth contact
 
 - Following b484342. Both games have [ContactLab.cmd](../games/clearing/README.md#contact-lab). Keep M1a and the M1b ideal pair as separate controls. **3, M twice, L twice, V four times, P** produces a two-tooth gap and reversible jam. R frees it. Home resets. In reduction the same cut and load let B coast for six ticks and recover. T slows playback 10× and period steps one paused tick. Separate GLB2 saves wrap the rig and STC1 continuation.

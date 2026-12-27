@@ -2,6 +2,15 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Adaptive gear contact
+
+Build `retention_bench` in Release with clearing enabled. Run once without arguments and again with `--batch`. [Source](retention.cpp) · [Results](results/README.md#adaptive-gear-contact). Both paths use the same masks, mounts, initial alignment and receipts. Time the entire advance loop including discovery, transitions and diagnostics. Exclude construction, graphics and file output.
+
+- Compare full contact and adaptive operation at 60 Hz for six seconds, starting at rest with +6 N·m and a 2 N·m B load. Run each kit intact, with one and two cut teeth and with input changes. In the changes trial raise B load to 3 at 2 s, reverse drive to −10 at 3 s and disconnect at 5.5 s.
+- For the two-tooth overdrive jam, run three seconds at each combination of substep and profile factor 1, 2 and 4. Each step factor divides both detailed time and rim travel limits. Each profile factor multiplies flank segments and recomputes inertia. Reverse to −6 N·m for one extra second outside the timer. Only these rows use the reverse RPM column.
+- First retained tick is one-based, −1 for none. Entries and exits count transitions. Sampled depth, peak tick-mean normal force, competing substeps and polygon tests cover geometric ticks only. Phase uses actual driver travel as in [M1c](#tooth-contact).
+- Batch mode advances 96 independent pairs on one thread for 360 ticks, alternating the three kits. In the intact run all inputs stay constant. In the mixed run each successive four pairs have zero, zero, one and two cuts. For zero-based pair i raise load to 3 before tick 120+i and reverse to −10 before tick 228+i (zero-based). Record mean, nearest-rank p95, maximum and final 60-tick mean wall time. Sum useful work and report the largest absolute final balance error per pair.
+
 ## Tooth contact
 
 Build `contact_bench` in Release with clearing enabled and run it without arguments. [Source](tooth_contact.cpp) · [Results](results/README.md#tooth-contact). Time an entire sequence of 60 Hz advances and diagnostic reads on one supported pair. Setup, ideal sampling, CSV writing, graphics and saves are outside the timer.

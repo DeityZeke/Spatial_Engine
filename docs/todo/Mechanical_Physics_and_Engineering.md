@@ -3,6 +3,12 @@
 **Spatial Engine • Deferred design and experiment brief**  
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
+### M1d progress · 26 December 2026
+
+Press **I** in [Contact Lab](../../games/clearing/README.md#contact-lab) to try retaining a ratio after observed rigid contact. The [solver](../../src/README.md#adaptive-gear-contact) uses independent angular states until qualifying teeth push. The retained interval ends before a missing slot could enter the contact strip. [Measurements](../../benchmarks/results/README.md#adaptive-gear-contact) show a large gain with stable independent pairs. The damaged overdrive still jams and backs out across all nine sensitivity controls. Impact energy partition and the arrival speed of damaged pairs remain sensitive to representation.
+
+**M1e candidate.** Try three supported shafts with an interchangeable middle gear and a brake on the output. Start with the ideal inertia/work control. Give the middle rotor one owner and resolve both contacts against its same momentum. Compare both sides under reversal, load changes, a cut tooth and a jam before testing retained sections. Check order dependence and competing reactions. Avoid assigning stress or breaking teeth from M1d peak forces.
+
 ### M1c progress · 26 December 2026
 
 [Contact Lab](../../games/clearing/README.md#contact-lab) exercises a second part of M09. Two supported rotors now push through the actual remaining teeth. [Tests](../../tests/README.md#tooth-contact) compare the candidate masks with a complete search, momentum changes with contact arms and phase with ideal transmission. [Measurements](../../benchmarks/results/README.md#tooth-contact) include a reversible tip jam. Limit this conclusion to the tested rigid profiles and loads.

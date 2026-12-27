@@ -7,36 +7,36 @@ constexpr double pi=std::numbers::pi;
 void require(bool ok) {
     if(!ok) throw std::invalid_argument("unsupported tooth contact state");
 }
-struct Tooth {
-    Vec p[16];
+template<int N> struct Tooth {
+    Vec p[N];
     unsigned id;
     uint64_t rows;
 };
-struct Rack {
+template<int N> struct Rack {
     // Only teeth in the swept interaction strip are materialized.
-    std::array<Tooth,32> list{};
+    std::array<Tooth<N>,32> list{};
     unsigned size{};
 };
-Rack strip(const Gear &g,const GearShape &shape,double angle,double centre,double limit,
+template<int N> Rack<N> strip(const Gear &g,const GearShape &shape,double angle,double centre,double limit,
            double travel,bool masks,uint32_t missing=0) {
-    Rack out;
+    Rack<N> out;
     double c=std::cos(angle),s=std::sin(angle);
     // Each bit covers a common Y interval one quarter module high. Clamp
     // outside rows to the end bits so distant teeth can only add candidates.
     auto bin=[&](double y){return std::clamp(int(std::floor(y*4/g.module))+32,0,63);};
     for(unsigned i=0;i<g.teeth;++i) {
         if(missing&(1u<<i)) continue;
-        auto v=&shape.outline[16*i];
+        auto v=&shape.outline[N*i];
         // Bound the complete tooth using the arc from its tip corner to
         // either flank. The tighter per-vertex bounds below also cover root.
-        double corner=c*v[7].x-s*v[7].y;
+        double corner=c*v[N/2-1].x-s*v[N/2-1].y;
         if(masks) {
             double extent=3*g.module+travel;
             if(centre ? centre+corner-extent>limit : corner+extent<limit) continue;
         }
-        Tooth &t=out.list[out.size];
+        auto &t=out.list[out.size];
         double lo=1e9,hi=-1e9,front=centre?1e9:-1e9;
-        for(int j=0;j<16;++j) {
+        for(int j=0;j<N;++j) {
             auto q=v[j];
             Vec p{centre+c*q.x-s*q.y,c*q.y+s*q.x,0};
             t.p[j]=p;
@@ -58,14 +58,14 @@ struct Contact {
 };
 // Directed face axes of both convex polygons. The maximum separating
 // distance selects the face and opposing support vertex.
-bool axes(const Tooth &a,const Tooth &b,double reach,bool flip,Contact &hit) {
-    for(int i=0;i<16;++i) {
-        Vec x=a.p[i],e=a.p[(i+1)%16]-x;
+template<int N> bool axes(const Tooth<N> &a,const Tooth<N> &b,double reach,bool flip,Contact &hit) {
+    for(int i=0;i<N;++i) {
+        Vec x=a.p[i],e=a.p[(i+1)%N]-x;
         Vec n{e.y,-e.x,0};
         n=n*(1/std::sqrt(dot(n,n)));
         Vec witness=b.p[0];
         double low=dot(n,witness);
-        for(int j=1;j<16;++j) {
+        for(int j=1;j<N;++j) {
             double v=dot(n,b.p[j]);
             if(v<low) {low=v;witness=b.p[j];}
         }
@@ -84,13 +84,13 @@ struct Contacts {
     unsigned count{};
 };
 
-Contacts findContacts(const Gear &a,const Gear &b,const GearShape &left,const GearShape &right,
+template<int N> Contacts search(const Gear &a,const Gear &b,const GearShape &left,const GearShape &right,
                       const PairState &p,double spacing,uint32_t missing,
                       double reach,bool masks,ContactStats &stats) {
     Contacts hits;
     if(!p.engaged || (masks && spacing>a.tip()+b.tip()+reach)) return hits;
-    auto l=strip(a,left,p.a.radians,0,spacing-b.tip(),reach,masks,missing);
-    auto r=strip(b,right,p.angleB,spacing,a.tip(),reach,masks);
+    auto l=strip<N>(a,left,p.a.radians,0,spacing-b.tip(),reach,masks,missing);
+    auto r=strip<N>(b,right,p.angleB,spacing,a.tip(),reach,masks);
     for(unsigned i=0;i<l.size;++i) for(unsigned j=0;j<r.size;++j) {
         auto &x=l.list[i],&y=r.list[j];
         ++stats.candidates;
@@ -107,6 +107,17 @@ Contacts findContacts(const Gear &a,const Gear &b,const GearShape &left,const Ge
         hits.near[hits.count++]=hit;
     }
     return hits;
+}
+
+Contacts findContacts(const Gear &a,const Gear &b,const GearShape &left,const GearShape &right,
+                      const PairState &p,double spacing,uint32_t missing,
+                      double reach,bool masks,ContactStats &stats) {
+    auto run=[&]<int N>() {return search<N>(a,b,left,right,p,spacing,missing,reach,masks,stats);};
+    switch(left.outline.size()/a.teeth) {
+    case 16:return run.operator()<16>();
+    case 28:return run.operator()<28>();
+    default:return run.operator()<52>();
+    }
 }
 
 struct Axis {
@@ -181,12 +192,14 @@ void receipts(Motion &m,Inputs u,double velocity,double h) {
 }
 
 ToothContact::ToothContact(const GearPair &reference,ContactSetup cfg)
-    :a(reference.driver()),b(reference.driven()),left(gearProfile(a,0,cfg.missingA)),
-     right(reference.shapeB()),spacing(a.pitchRadius()+b.pitchRadius()+cfg.clearance),
+    :a(reference.driver()),b(reference.driven()),left(gearProfile(a,0,cfg.missingA,cfg.detail)),
+     right(gearProfile(b,reference.stroke(),0,cfg.detail)),spacing(a.pitchRadius()+b.pitchRadius()+cfg.clearance),
      stroke(reference.stroke()),setup(cfg) {
     // For these counts the base circle lies outside the root. Each
-    // tooth from gearProfile has two root points and fourteen flank points.
-    require(left.outline.size()==16*a.teeth && right.outline.size()==16*b.teeth);
+    // tooth has two roots and two flanks including their endpoints.
+    unsigned stride=4+12*cfg.detail;
+    require(left.outline.size()==stride*a.teeth && right.outline.size()==stride*b.teeth);
+    require(cfg.substeps==1 || cfg.substeps==2 || cfg.substeps==4);
     require(a.teeth<=32 && b.teeth<=32 && cfg.clearance>=0 && cfg.clearance<=3*a.module &&
             a.module>=.001 && a.module<=.1);
     b.mount.frame.origin=b.mount.frame.origin+a.mount.frame.x*cfg.clearance;
@@ -215,9 +228,72 @@ bool ToothContact::insert(bool seated) {
         if(!found) return false;
     }
     state.motion=p;
+    evidence={};
     stats={};
     return true;
 }
+void ToothContact::setAdaptive(bool enabled) {
+    if(enabled==adaptive) return;
+    adaptive=enabled;
+    evidence={};
+    stats={};
+}
+
+// A missing slot can matter only when some point within half a pitch
+// reaches the opposing tip strip. Test the entire monotone, unwrapped arc.
+bool ToothContact::safeArc(double from,double to) const {
+    if(!setup.missingA) return true;
+    if(setup.clearance) return false;
+    double guard=std::acos((spacing-b.tip())/a.tip())+pi/a.teeth;
+    double half=std::abs(to-from)*.5;
+    for(auto bits=setup.missingA;bits;bits&=bits-1) {
+        double centre=(from+to)*.5+2*pi*std::countr_zero(bits)/a.teeth;
+        if(std::abs(std::remainder(centre,2*pi))<=guard+half) return false;
+    }
+    return true;
+}
+
+bool ToothContact::eligible(PairInputs u,const PairState &p) const {
+    if(!p.engaged || setup.clearance || u.a.viscous || u.b.viscous ||
+       u.a.drive*p.a.omega<=0 || u.a.drive*p.speedB>=0) return false;
+    double k=double(a.teeth)/b.teeth;
+    auto v=reflectedInputs(u,k);
+    if(std::abs(v.drive)<v.dry+v.brake+v.load) return false;
+    double slip=p.speedB+k*p.a.omega;
+    if(std::abs(slip)>.1*k*std::abs(p.a.omega)) return false;
+    double phase=std::remainder(p.angleB+k*p.a.radians-(pi-pi/b.teeth),2*pi/b.teeth);
+    double flank=std::copysign(1.,u.a.drive)*phase*b.teeth*.5;
+    // Pitch thickness is 0.49 pi modules on each gear. Keep the observed
+    // angles, including slack. Allow a small polygonal flank tolerance.
+    return flank>=.01*pi-.003 && flank<=.01*pi+.001;
+}
+
+bool ToothContact::retain(PairInputs u,double dt,ContactState &next,ContactStats &report) const {
+    auto &p=next.motion;
+    if(!evidence.ready || evidence.inputs!=u || !eligible(u,p)) return false;
+    double k=double(a.teeth)/b.teeth;
+    double ia=left.rotor.inertia,ib=right.rotor.inertia,total=ia+k*k*ib;
+    double slip=p.speedB+k*p.a.omega;
+    // Closing only. An opening flank cannot pull the other rotor back.
+    if(slip*u.a.drive<0 || std::abs(slip)>.03*k*std::abs(p.a.omega)) return false;
+    auto m=p.a;
+    m.omega-=k*ib*slip/total;
+    m=evolve(m,total,reflectedInputs(u,k),m.time+dt);
+    if(!safeArc(p.a.radians,m.radians)) return false;
+    double angle=-k*(m.radians-p.a.radians),speed=-k*m.omega;
+    double resistance=u.b.brake+u.b.load+u.b.dry;
+    double impulse=ib*(speed-p.speedB)+std::copysign(resistance*dt,speed);
+    if(impulse*speed<=0) return false;
+    report.impulseB=impulse;
+    report.workB=.5*ib*(speed-p.speedB)*(speed+p.speedB)+resistance*std::abs(angle);
+    report.retained=true;
+    next.projectionLoss+=.5*(ia/total)*ib*slip*slip;
+    p.a=m;
+    p.angleB+=angle;
+    p.speedB=speed;
+    return true;
+}
+
 void ToothContact::advance(PairInputs u,double dt,bool masks) {
     require(dt>1e-14 && dt<=1 && u.b.drive==0);
     for(auto input:{u.a,u.b}) {
@@ -230,15 +306,23 @@ void ToothContact::advance(PairInputs u,double dt,bool masks) {
     double ia=left.rotor.inertia,ib=right.rotor.inertia;
     const double end=p.a.time+dt;
     require(end>p.a.time);
+    if(adaptive && retain(u,dt,next,report)) {
+        require(std::abs(next.residual(ia,ib))<1e-8*(1+p.a.supplied));
+        if(!eligible(u,p)) evidence={};
+        state=next;
+        stats=report;
+        return;
+    }
+    const double cap=1./(960*setup.substeps);
     double largest=0;
     while(dt>1e-14) {
         require(++report.steps<=20000);
         // Bound summed rim travel even if all kinetic energy moves
         // between shafts. Passive reactions cannot increase the norm.
         double norm=std::sqrt(ia*p.a.omega*p.a.omega+ib*p.speedB*p.speedB);
-        double rate=(norm+std::abs(u.a.drive)/std::sqrt(ia)/960)*
+        double rate=(norm+std::abs(u.a.drive)/std::sqrt(ia)*cap)*
                     std::sqrt(a.tip()*a.tip()/ia+b.tip()*b.tip()/ib);
-        double h=std::min({dt,1./960,a.module*.025/std::max(1e-9,rate)});
+        double h=std::min({dt,cap,a.module*.025/setup.substeps/std::max(1e-9,rate)});
         auto contacts=findContacts(a,b,left,right,p,spacing,setup.missingA,rate*h+1e-10,masks,report);
         Axis x(ia,p.a.omega,u.a,h),y(ib,p.speedB,u.b,h);
         auto v=resolve(x,y,contacts,h,report);
@@ -271,13 +355,40 @@ void ToothContact::advance(PairInputs u,double dt,bool masks) {
     }
     p.a.time=end;
     require(std::abs(next.residual(ia,ib))<1e-8*(1+p.a.supplied));
+    // Collect real, compressive witnesses on distinct A teeth. Never
+    // infer eligibility solely from the nominal pitch or a gear label.
+    if(adaptive) {
+        if(evidence.inputs!=u || !p.engaged || setup.clearance || !safeArc(state.motion.a.radians,p.a.radians) ||
+           p.a.omega*u.a.drive<=0 || p.speedB*u.a.drive>=0) evidence={};
+        else {
+            // Don't combine isolated hits separated by a long free arc.
+            if(std::abs(p.a.radians-evidence.lastAngle)>4*pi/a.teeth) evidence.teeth=0;
+            evidence.ready=false;
+            if(eligible(u,p) && report.impulses && report.armB*u.a.drive<0 &&
+               report.armA*u.a.drive<0 && report.workB>0) {
+                evidence.lastAngle=p.a.radians;
+                evidence.teeth|=1u<<report.toothA;
+                evidence.ready=std::popcount(evidence.teeth)>=2;
+            }
+        }
+        evidence.inputs=u;
+    }
     state=next;
     stats=report;
 }
 
 save::Bytes ToothContact::checkpoint() const {
     records::Writer w;
-    w.put(0x31435453); // STC1, embedded in a known rig
+    w.put(0x32435453); // STC2 retains evidence required for exact continuation
+    w.put(setup.substeps);
+    w.put(setup.detail);
+    w.put(adaptive);
+    w.put(evidence.teeth);
+    w.real(evidence.lastAngle);
+    w.put(evidence.ready);
+    for(auto u:{evidence.inputs.a,evidence.inputs.b})
+        for(double x:{u.drive,u.brake,u.load,u.dry,u.viscous}) w.real(x);
+    w.real(state.projectionLoss);
     w.put(a.teeth);
     w.put(b.teeth);
     for(double x:{a.module,a.width,b.width,left.rotor.inertia,right.rotor.inertia,stroke,setup.clearance}) w.real(x);
@@ -293,14 +404,41 @@ save::Bytes ToothContact::checkpoint() const {
 ToothContact ToothContact::restore(const GearPair &base,records::View data) {
     require(data.size()>4);
     records::Reader r{data.first(data.size()-4)};
-    require(records::Reader{data.last(4)}.get()==records::checksum(r.rest) && r.get()==0x31435453);
+    require(records::Reader{data.last(4)}.get()==records::checksum(r.rest));
+    auto tag=r.get();
+    require(tag==0x31435453 || tag==0x32435453);
+    ContactSetup config;
+    Evidence history;
+    unsigned enabled=0;
+    double loss=0;
+    if(tag==0x32435453) {
+        config.substeps=r.get();
+        config.detail=r.get();
+        enabled=r.get();
+        history.teeth=r.get();
+        history.lastAngle=r.real();
+        auto ready=r.get();
+        require(enabled<=1 && ready<=1 && (!history.teeth || enabled) &&
+                (!ready || std::popcount(history.teeth)>=2));
+        history.ready=ready;
+        for(auto u:{&history.inputs.a,&history.inputs.b}) {
+            *u={r.real(),r.real(),r.real(),r.real(),r.real()};
+            (void)torques(*u,0);
+        }
+        loss=r.real();
+        require(loss>=0 && history.inputs.b.drive==0);
+    }
     require(r.get()==base.driver().teeth && r.get()==base.driven().teeth);
     require(r.real()==base.driver().module && r.real()==base.driver().width && r.real()==base.driven().width);
     double ia=r.real(),ib=r.real();
     require(r.real()==base.stroke());
-    ContactSetup config{r.real(),{}};
+    config.clearance=r.real();
     config.missingA=r.get();
     ToothContact result(base,config);
+    result.state.projectionLoss=loss;
+    result.evidence=history;
+    result.adaptive=enabled;
+    require(!(history.teeth&config.missingA) && (result.a.teeth==32 || !(history.teeth>>result.a.teeth)));
     require(ia==result.left.rotor.inertia && ib==result.right.rotor.inertia);
     auto &p=result.state.motion;
     auto seated=r.get();
@@ -312,6 +450,8 @@ ToothContact ToothContact::restore(const GearPair &base,records::View data) {
     p.engagementHeat=r.real();
     result.state.stepLoss=r.real();
     (void)evolve(p.a,ia,{},p.a.time);
+    require(!history.ready || (result.eligible(history.inputs,p) &&
+            result.safeArc(p.a.radians,p.a.radians)));
     require(r.rest.empty() && p.engagementHeat>=0 && result.state.stepLoss>=0 &&
             std::abs(result.state.residual(ia,ib))<1e-8*(1+p.a.supplied));
     return result;

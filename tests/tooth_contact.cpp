@@ -104,14 +104,144 @@ void run(unsigned a,unsigned b) {
     check(stalled.last().normalImpulse>0 && !stalled.accepted().motion.speedB);
     near(stalled.accepted().motion.a.omega,0);
 }
+
+void retention(unsigned a,unsigned b) {
+    auto pair=fixture(a,b);
+    ToothContact sim(pair);
+    sim.setAdaptive(true);
+    unsigned witnessed=0,held=0;
+    double ia=sim.shapeA().rotor.inertia,ib=sim.shapeB().rotor.inertia;
+    double k=double(a)/b,total=ia+k*k*ib;
+    for(int i=0;i<480;++i) {
+        auto before=sim.accepted();
+        auto p=before.motion;
+        sim.advance(load,tick);
+        auto after=sim.accepted();
+        auto m=after.motion;
+        auto q=sim.last();
+        near(after.residual(ia,ib),0);
+        near(m.angleB-(pi-pi/b),-k*m.a.radians,.009);
+        if(i%4==0) separated(sim);
+        if(!q.retained) {
+            if(q.impulses) witnessed|=1u<<q.toothA;
+            check(!held);
+            continue;
+        }
+        check(std::popcount(witnessed)>=2 && !q.steps && !q.tested && !q.impulses && q.toothA==-1);
+        ++held;
+        // Independent inertia-weighted velocity and constant acceleration.
+        double w=(ia*p.a.omega-k*ib*p.speedB)/total;
+        double acc=(6-2*k)/total;
+        double da=w*tick+.5*acc*tick*tick;
+        near(m.a.radians,p.a.radians+da);
+        near(m.angleB,p.angleB-k*da);
+        near(m.a.omega,w+tick*acc);
+        near(m.speedB,-k*m.a.omega);
+        near(q.impulseB,ib*(m.speedB-p.speedB)-2*tick);
+        near(q.workB,.5*ib*(m.speedB*m.speedB-p.speedB*p.speedB)+2*k*da);
+        near(after.projectionLoss-before.projectionLoss,
+             .5*(ia*p.a.omega*p.a.omega+ib*p.speedB*p.speedB-total*w*w));
+    }
+    check(held>30);
+    auto saved=sim.checkpoint();
+    // A rechecksummed record cannot claim readiness with no contact evidence.
+    spatial::records::Writer invalid;
+    invalid.data.assign(saved.begin(),saved.end()-4);
+    std::fill_n(invalid.data.begin()+16,4,0);
+    invalid.put(spatial::records::checksum(invalid.data));
+    rejects([&]{ToothContact::restore(pair,invalid.data);});
+    rejects([&]{sim.advance({{6},{-1}},tick);});
+    check(sim.checkpoint()==saved);
+    auto replay=ToothContact::restore(pair,saved);
+    for(int i=0;i<40;++i) {
+        (void)sim.last();
+        (void)sim.accepted();
+        sim.advance(load,tick);
+        replay.advance(load,tick);
+        check(sim.last().retained && sim.checkpoint()==replay.checkpoint());
+    }
+    for(auto changed:{PairInputs{{-6},{0,0,2}},PairInputs{{6},{0,0,3}},
+                      PairInputs{{6},{0,8}},PairInputs{{6,.5},{0,0,2}},PairInputs{}}) {
+        auto branched=sim,full=sim;
+        full.setAdaptive(false);
+        branched.advance(changed,tick);
+        full.advance(changed,tick);
+        check(!branched.last().retained && branched.accepted().motion==full.accepted().motion);
+    }
+    auto p=sim.accepted().motion;
+    check(sim.insert(false));
+    sim.advance({},tick);
+    check(!sim.last().retained && !sim.last().impulses && sim.accepted().motion.speedB==p.speedB);
+    sim.setAdaptive(false);
+    check(!sim.adaptiveEnabled());
+}
+
+void interrupted() {
+    auto pair=fixture();
+    for(auto setup:{ContactSetup{.003},ContactSetup{.05,3u<<16}}) {
+        ToothContact t(pair,setup);
+        t.setAdaptive(true);
+        for(int i=0;i<150;++i) {
+            t.advance(load,tick);
+            check(!t.last().retained);
+        }
+    }
+    ToothContact t(pair,{0,3u<<16});
+    t.setAdaptive(true);
+    int entries=0,exits=0;
+    bool held=false;
+    for(int i=0;i<720;++i) {
+        auto old=t.accepted().motion;
+        t.advance(load,tick);
+        auto q=t.last();
+        auto m=t.accepted().motion;
+        if(q.retained) {
+            if(!held) ++entries;
+            // No cut tooth may enter the opposing tip strip anywhere on a held arc.
+            for(int tooth:{16,17}) for(int j=0;j<=16;++j) {
+                double theta=std::lerp(old.a.radians,m.a.radians,j/16.)+tooth*pi/9;
+                check(pair.driver().tip()*std::cos(theta)<t.driven().mount.frame.origin.x-t.driven().tip());
+            }
+
+        } else if(held) ++exits;
+        held=q.retained;
+    }
+    check(entries>=2 && exits>=1);
+
+    // Force a proposed one-second arc spanning at least one whole revolution.
+    ToothContact sweep(pair,{0,1u<<17});
+    sweep.setAdaptive(true);
+    for(int i=0;i<900;++i) {
+        sweep.advance(load,tick);
+        if(sweep.last().retained && sweep.accepted().motion.a.omega>2*pi) {
+            sweep.advance(load,1.);
+            check(!sweep.last().retained);
+            return;
+        }
+    }
+    check(false);
+}
 }
 
 int main() {
+    retention(18,27);
+    retention(22,22);
+    retention(27,18);
+    interrupted();
     run(18,27);
     run(22,22);
     run(27,18);
     auto pair=fixture();
     ToothContact t(pair);
+    rejects([&]{ToothContact bad(pair,{0,0,0,1});});
+    rejects([&]{ToothContact bad(pair,{0,0,1,3});});
+    // STC1 contained the same rig and receipt payload without adaptive metadata.
+    auto fresh=t.checkpoint();
+    spatial::records::Writer legacy;
+    legacy.put(0x31435453);
+    legacy.data.insert(legacy.data.end(),fresh.begin()+120,fresh.end()-4);
+    legacy.put(spatial::records::checksum(legacy.data));
+    check(ToothContact::restore(pair,legacy.data).checkpoint()==fresh);
     double ia=t.shapeA().rotor.inertia,ib=t.shapeB().rotor.inertia;
     bool touched=false;
     for(int i=0;i<100 && !touched;++i) {

@@ -37,6 +37,11 @@ void GearLab::advance() {
 
 const char *GearLab::key(int k) {
     auto u=gears.settings();
+    bool adaptive=contact && contact->adaptiveEnabled();
+    if(contact && k=='I') {
+        contact->setAdaptive(!adaptive);
+        return adaptive?"Full tooth contact":"Adaptive   /   Acquiring contact";
+    }
     if(contact && (k=='M' || k=='C')) {
         if(auto p=read();p.a.omega || p.speedB) return "X  Stop both before a new trial";
         auto cfg=contact->config();
@@ -44,12 +49,14 @@ const char *GearLab::key(int k) {
         if(k=='M') cfg.missingA=!cfg.missingA?bit:cfg.missingA==bit?bit|(bit>>1):0;
         else cfg.clearance=cfg.clearance==0?.003:cfg.clearance==.003?.05:0;
         contact.emplace(gears,cfg);
+        contact->setAdaptive(adaptive);
         ticks=0;
         return "New geometry   /   P  Run";
     }
     if(k>='1' && k<='3') {
         if(auto p=read();p.a.omega || p.speedB) return "Stop both shafts before a new trial";
         *this=GearLab(k-'0',contact.has_value());
+        if(contact) contact->setAdaptive(adaptive);
         return "Fresh trial   /   P  Run";
     }
     switch(k) {
@@ -129,7 +136,7 @@ GearLab GearLab::restore(records::View data) {
         result.contact=ToothContact::restore(result.gears,r.rest);
         auto cfg=result.contact->config();
         unsigned bit=1u<<(n-1);
-        records::valid((!cfg.missingA || cfg.missingA==bit || cfg.missingA==(bit|(bit>>1))) &&
+        records::valid(cfg.detail==1 && cfg.substeps==1 && (!cfg.missingA || cfg.missingA==bit || cfg.missingA==(bit|(bit>>1))) &&
                        (cfg.clearance==0 || cfg.clearance==.003 || cfg.clearance==.05) &&
                        result.gears.accepted().a.time==0 &&
                        std::abs(result.read().a.time-result.time())<1e-8*(1+result.time()));

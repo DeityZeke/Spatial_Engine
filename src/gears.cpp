@@ -9,7 +9,9 @@ void require(bool ok) {
 }
 }
 
-GearShape gearProfile(const Gear &g,double stroke,uint32_t missing) {
+GearShape gearProfile(const Gear &g,double stroke,uint32_t missing,unsigned detail) {
+    require(detail==1 || detail==2 || detail==4);
+    const int segments=6*int(detail);
     require(g.teeth>=32 || (missing>>g.teeth)==0);
     auto &s=g.mount;
     require(g.teeth>=18 && g.teeth<=160 && g.module>0 && std::isfinite(g.module));
@@ -41,15 +43,15 @@ GearShape gearProfile(const Gear &g,double stroke,uint32_t missing) {
                 // Replace the absent tooth with an arc of the root blank.
                 // Preserve the same vertex count and angular order for meshing.
                 if(i<32 && (missing&(1u<<i))) {
-                    const int count=start>g.root()?16:14;
+                    const int count=2*segments+(start>g.root()?4:2);
                     angle=t+half*(2.*(p.outline.size()%count)/(count-1)-1.);
                     radius=g.root();
                 }
                 p.outline.push_back({radius*std::cos(angle),radius*std::sin(angle),0});
             };
             if(side<0 && start>g.root()) point(g.root(),half);
-            for(int j=0;j<=6;++j) {
-                double r=std::lerp(start,g.tip(),(side<0?j:6-j)/6.);
+            for(int j=0;j<=segments;++j) {
+                double r=std::lerp(start,g.tip(),double(side<0?j:segments-j)/segments);
                 point(r,half-involute(std::acos(base/r)));
             }
             if(side>0 && start>g.root()) point(g.root(),half);
@@ -139,9 +141,9 @@ GearPair::GearPair(Gear a,Gear b,double stroke)
 double GearPair::phaseError(const PairState &p) const {
     return std::remainder(p.angleB-ratio*p.a.radians-(pi-pi/second.teeth),2*pi/second.teeth);
 }
-Inputs GearPair::reflected() const {
+Inputs GearPair::reflected() const {return reflectedInputs(inputs,-ratio);}
+Inputs reflectedInputs(PairInputs inputs,double k) {
     auto a=inputs.a,b=inputs.b;
-    double k=-ratio;
     return {a.drive,a.brake+k*b.brake,a.load+k*b.load,a.dry+k*b.dry,a.viscous+k*k*b.viscous};
 }
 PairState GearPair::sample(double t) const {

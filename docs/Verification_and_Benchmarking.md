@@ -327,6 +327,7 @@ These proposed variants supplement the catalog. The listed IDs identify related 
 
 | Experiment | Controlled comparison and adverse case | Checks and measurements |
 |---|---|---|
+| [Adaptive gear contact](../tests/README.md#adaptive-gear-contact) (F-02, F-08, F-27, S-24) | Loaded, cut, interrupted and reversing spur pairs plus independent batches | Check witness requirements, full swept arc, projected work, lost energy, returned authority, precision sensitivity and restored decisions. |
 | [Tooth contact](../tests/README.md#tooth-contact) (F-02, F-08, F-27, S-24) | Masked versus exhaustive profile pairs, ideal baseline, missing teeth, separation and reversal | Check unwrapped phase, unilateral impulse, moment arms, passive reads, step losses, recovery from a jam and restored trajectories. |
 | [External gears](../tests/README.md#external-gears) (F-02, F-08, F-27, S-24) | Equal, reducing and increasing ratios under balanced load, stall, separation and recapture | Check phase and tooth clearance, reflected resistance, per-shaft kinetic energy, work cancellation, capture heat and restored readers. |
 | [Supported shaft](../tests/README.md#supported-shaft) (F-02, F-08, F-27, S-24) | Fixed and analytical rotation with signed drive, passive stop, reversal, between-step edits, variable observation and restart | Check closed-form angle, speed, input and returned work, exported load work, heat, held readers and rejected refits. Time intervention and publication separately. |

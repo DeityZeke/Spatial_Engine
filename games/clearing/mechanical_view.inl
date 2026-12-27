@@ -56,12 +56,16 @@
             line(792,234,ivory,"Contact loss   %.3f J",p.engagementHeat);
             line(792,264,ivory,"Step loss    %.3f J",s.stepLoss);
             line(792,294,gold,"Balance    %+.2g J",s.residual(ia,ib));
-            line(14,304,ivory,"Tick mean    %.1f N",q.normalImpulse*60);
+            if(q.retained) line(14,304,mint,"%s","Analytical mesh");
+            else line(14,304,ivory,"Tick mean    %.1f N",q.normalImpulse*60);
+            line(14,364,ivory,"Tooth tests    %u",q.tested);
+            line(792,324,ivory,"Projection   %.3g J",s.projectionLoss);
             if(q.impulses) line(14,334,mint,"Peak   A %d    /    B %d",q.toothA,q.toothB);
             line(292,14,mint,"CONTACT   /   %s    %.3f s    %s",g.paused?"Paused":g.contactSlow?"Slow":"Live",
-                m.time,!p.engaged?"Apart":!q.steps?"Ready":q.impulses?(!m.omega && !p.speedB?"Holding":"Pushing"):"Free");
+                m.time,!p.engaged?"Apart":q.retained?"Retained":!q.steps?"Ready":q.impulses?(!m.omega && !p.speedB?"Holding":"Pushing"):"Free");
             if(GetTickCount64()<g.until) caption(310,45,g.notice,gold);
-            caption(14,441,"At rest     M  Cut teeth     C  Spacing     1  Reduction     2  Equal     3  Overdrive",mint);
+            else if(sim->adaptiveEnabled()) caption(350,45,q.retained?"Adaptive   /   Ratio held":"Adaptive   /   Geometry",q.retained?mint:ivory);
+            caption(14,441,"I  Adaptive on / off     At rest     M  Cut teeth     C  Spacing     1  Reduction     2  Equal     3  Overdrive",mint);
             caption(14,472,"P  Pause     .  Step     T  Slow     Space  Drive     A D  Torque     R  Reverse     G  Slide B     X  Stop / release",gold);
             caption(14,503,"U  Load A     L  Load B     J K  Brake B     B  Bearings     V  View     Drag  Orbit     W S  Zoom",ivory);
             caption(14,534,"Home  Reset     F5  Save     F9  Load     H  Hide     Esc  Exit",mint);

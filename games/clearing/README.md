@@ -10,6 +10,14 @@ The default render target and screenshots are **1920 × 1080**. The starting win
 
 Open [Microvoxel](../microvoxel/ContactLab.cmd) or [Traditional 3D](../traditional_3d/ContactLab.cmd). Both start paused. The same iron and brass-coloured wheels as [Gear Lab](#gear-lab) can now turn independently. Only a push between their actual tooth profiles transmits torque. Compare the ideal pair below.
 
+**Try adaptive contact.** Press **I**, **L** twice and **P**. The solver starts with the tooth profiles. Watch for **Retained** and **Tooth tests 0** as the mechanism settles. The transmission still reports torque and power. Press **R** to reverse and watch geometric contact take over. **I** toggles the experiment without restarting. Home restores the full-contact default.
+
+Try **Home**, **I**, **M** twice, **L** twice and **P**. After about two seconds the pair can hold its ratio along the intact part of the wheel. Use **T** to slow down as the red marks approach. Even a momentary release or a jam must be handled by actual tooth contact near the cuts.
+
+![Contact Lab carrying a load on an intact arc of a gear with two missing teeth](retained-mesh.png)
+
+**Adaptive / Geometry** uses the full solver. **Adaptive / Ratio held** advances both wheels analytically. The line and tooth IDs disappear on retained ticks because there was no individual impact measurement. Projection is the cumulative energy lost matching the two velocities. F5/F9 preserves the selected mode and contact evidence. Use full contact as the reference for impacts. [Comparison and limits](../../benchmarks/results/README.md#adaptive-gear-contact).
+
 **Try to jam the gears.** Press **3**, **M** twice and **L** twice. This gives the large driver two adjacent missing teeth and puts a 2 N·m load on the smaller wheel. Press **V** four times for the close view, then **P**. Watch the next tooth push almost straight toward B's centre. Both wheels stop despite the 6 N·m drive. Press **R** to back out. Now try **Home**, **M** twice, **L** twice and **P**. The reduction pair coasts through the gap and resumes pushing.
 
 ![Two missing teeth on the large driver leave the next tooth pushing nearly radially against the small gear](tooth-contact.png)
@@ -18,6 +26,7 @@ Open [Microvoxel](../microvoxel/ContactLab.cmd) or [Traditional 3D](../tradition
 |---|---|
 | **P**, **T**, **.** | Pause or resume, toggle one-tenth speed, step one 1/60 s tick while paused |
 | **1 / 2 / 3** | At rest start fresh reduction, equal or overdrive trials |
+| **I** | Enable or disable adaptive gear contact. The choice survives kit and cut changes. |
 | **M**, **C** | At rest cycle 0/1/2 cut teeth on A or 0/3/50 mm extra centre spacing. Each starts a new paused trial with current controls. |
 | **G** | Slide B out or try to reinsert it. Overlap blocks insertion while moving. At rest B can be indexed by hand. |
 | **Space**, **A D**, **R** | Toggle drive, change torque magnitude, reverse |
