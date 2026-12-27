@@ -1,5 +1,21 @@
 # Experimental results
 
+## Rolling grindstone
+
+2026-12-27 · M1k following 4c65c00 · Windows Release, LLVM MinGW · [40 runs](2026-12-27-m1k-mill.csv) · [Protocol](../README.md#moving-head-transmission) · [Play](../../games/clearing/README.md#mill-lab). One 16 s run per configuration. Below, 14 m/s steady wind at 45° and 0.003 rad contact cap. Laps and rolls are signed. Travel counts both directions.
+
+| Setup | Arm laps | Stone rolls | Travel m | Load J |
+|---|---:|---:|---:|---:|
+| Standard | −6.789 | −12.780 | 13.650 | 85.31 |
+| Wider stone | −5.056 | −9.518 | 10.166 | 63.54 |
+| Head locked | −2.389 | −4.497 | 4.803 | 30.02 |
+| Gear lowered from rest | 0 | 0 | 0 | 0 |
+| No useful load | −14.034 | −26.418 | 28.218 | 0 |
+
+Increasing stone width from 90 to 144 mm raised effective output inertia from 3.606 to 5.701 kg·m². With rotor held and wind turned at 8 s, steering alone drove 1.606 m of travel and 10.04 J despite only 0.080 net laps. The [coasting test](../../tests/README.md#moving-head-transmission) disconnects after spin-up.
+
+Halving the cap changed final delivery by at most 0.198 J. Across all runs the largest absolute ledger residual was below 4.3 × 10⁻¹¹ J including numerical step losses of up to 15.58 J. Sampled peg penetration was zero. This checks the ideal rolling model. It gives no bound on physical skid or real grinding efficiency. The previous horizontal-stone experiment follows.
+
 ## Moving head transmission
 
 2026-12-27 · M1j following fed067b · Windows Release, LLVM MinGW · [40 runs](2026-12-27-m1j-mill.csv) · [Protocol](../README.md#moving-head-transmission) · [Play](../../games/clearing/README.md#mill-lab). One 16 s run per configuration. The table uses the 0.003 rad travel cap. Steady wind comes from +45°. In the last column it changes to −45° at 8 s.

@@ -125,6 +125,8 @@ The [trial](../benchmarks/results/README.md#wind-driven-rotation) treats wind as
 
 [M1j](../src/README.md#moving-head-transmission) completes the controlled mechanical path from wind through moving peg contacts to a resisted shaft carrying a stone. The scope ends at mechanical work. The stone contributes inertia. The controlled load supplies resistance. Neither owns a production recipe.
 
+[M1k](../benchmarks/results/README.md#rolling-grindstone) puts a rolling stone on a radial axle. Account for work once at the upright shaft. An equivalent tangential force at the tread centre is shaft resistance divided by orbit radius. Multiply by total path length to recover the same joules. The ideal rolling constraint itself consumes no energy. Any later friction or processing model must distinguish dissipation from useful delivery.
+
 1. A future consumer can request nonnegative resisting torque for the next interval, limited by its capacity to accept work. The solver resolves the attached machine and load together. A blocked output can sustain torque while delivering zero work.
 2. After successful advancement, read the output's forward and reverse travel magnitudes, delivered joules and brake heat for that interval. A directional consumer will need direction-aware resistance and may need shorter intervals. Net angle alone can miss work during reversal. Coasting can deliver stored energy after disconnection.
 3. Book only accepted load work once. Internal gear impulses, brake heat, numerical losses and energy still in the shafts are unavailable to production. Average mechanical power is accepted work divided by elapsed simulation time. Rendering, pausing and re-reading the same interval grant no additional work.

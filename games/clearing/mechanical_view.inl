@@ -8,12 +8,12 @@
             g.dirty=false;
         }
         auto f=g.player.forward();
-        Vec focus{0,.865,0};
+        Vec focus{0,.81,0};
         if(g.gearView==1) {
             focus=lab.frame().point({0,-.19,.205});
             f=lab.frame().direction(f);
         }
-        if(g.gearView==2) focus={0,.33,0};
+        if(g.gearView==2) focus={0,.255,0};
         auto eye=focus-f*g.distance;
         preview::Camera camera{};
         camera.daylight=.94f;
@@ -41,14 +41,14 @@
         line(369,44,gold,"%s   %.2f s    %s",g.paused?"Paused":g.contactSlow?"Slow":"Live",s.time,
             lab.apart()?"Apart":!q.steps?"Ready":q.pushes?"Pushing":"Gap");
         line(369,74,mint,"Gear on head  %+.2f Nm",q.reaction.y*60);
-        line(724,14,gold,"Stone   %+.1f RPM",s.speed.z*deg/6);
+        line(724,14,gold,"Arm %+.1f   Roll %+.1f RPM",s.speed.z*deg/6,
+             body.geometry().back().wheel->roll(s.speed.z)*deg/6);
         line(724,44,ivory,"Load %.0f Nm    Brake %s",u.load,u.brake?"On":"Off");
         line(724,74,mint,"Out  %.2f J    %.2f W",s.useful,q.output.work*60);
         if(GetTickCount64()<g.until) caption(369,106,g.notice,gold);
-        caption(14,441,"1 Fixed   2 Free   3 Hold rotor   4 Brake   5 Apart   6 Heavy   7 No tail   8 Long arm   9 No load",mint);
-        caption(14,472,"J Lock head    K Lock rotor    B Brake    L Load    G Slide output    X Stop    P Run/pause    . Step    T Slow",gold);
-        caption(14,503,"Q E Turn wind    R Reverse    A D Speed    Space Wind    V View    Drag Orbit    W S Zoom",ivory);
-        caption(14,534,"Home Reset    F5 Save    F9 Load    H Hide    Esc Exit",mint);
+        caption(14,472,"1 Fixed   2 Free   3 Hold rotor   4 Brake   5 Apart   6 Heavy   7 No tail   8 Long arm   9 No load     Home Reset",mint);
+        caption(14,503,"J Lock head   K Lock rotor   B Brake   L Load   G Slide gear   X Stop   P Run/pause   . Step   T Slow   F5 Save   F9 Load",gold);
+        caption(14,534,"Q E Turn wind    R Reverse    A D Speed    Space Wind    V View    Drag Orbit    W S Zoom    H Hide    Esc Exit",ivory);
     }
     void drawYaw(Game &g,Vulkan &renderer) {
         auto &lab=*g.yawLab;

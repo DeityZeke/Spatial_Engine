@@ -3,6 +3,10 @@
 **Spatial Engine • Deferred design and experiment brief**  
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
+### M1k progress · 27 December 2026
+
+[Mill Lab](../../games/clearing/README.md#mill-lab) now uses the perpendicular peg transmission to carry an upright stone around a stationary basin. The centre of its tread rolls without slip by constraint. Its inertia changes delivery in [matched tests](../../benchmarks/results/README.md#rolling-grindstone). A future friction experiment could compare this control against skid and scrub across the tread width.
+
 ### M1j progress · 27 December 2026
 
 [Mill Lab](../../games/clearing/README.md#mill-lab) demonstrates the mechanical path from moving sails through a steering head, wooden pegs and a separately supported vertical shaft to a stone under resistance. [40 trials](../../benchmarks/results/README.md#moving-head-transmission) include useful work from steering alone. The trial uses a preassembled machine with explicit bearings, discrete cylinder contacts and prescribed air. Arbitrary construction, structural failure and material processing remain outside this demonstration.

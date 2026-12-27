@@ -10,11 +10,21 @@ struct Cylinder {
     Vec centre;
     double radius, length, density;
 };
+// A radial wheel carried by the last bearing. The stationary track is
+// toward local +Z. Ideal rolling at the tread centre removes one DOF.
+struct OrbitWheel {
+    double orbit,radius,width,density;
+    double reflectedInertia() const;
+    double roll(double sweep) const {return sweep*orbit/radius;}
+    // Relative to the shaft at axle height, wheel Z points radially outward.
+    Rigid pose(double sweep) const;
+};
 struct Spindle {
     Vec origin{};
     std::vector<Cylinder> parts;
     Rigid orientation{}; // rotation only, local +Z is the bearing axis
     std::vector<Panel> panels{}; // mass and pressure, excluded from cylinder contacts
+    std::optional<OrbitWheel> wheel{}; // constrained external load, outside contact search
     Vec at(Vec local) const {return origin+orientation.direction(local);}
 };
 // The input spins about carrier Z. The output has a fixed bearing on

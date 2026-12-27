@@ -18,7 +18,8 @@ std::vector<Spindle> assembly(unsigned kit,bool apart) {
     input.parts[2]={{0,0,.4795},.035,.341,7870};
     output.origin=seat(apart);
     output.parts[2]={{0,0,0},.035,.50,7870};
-    output.parts.back()={{0,0,.28},kit==6?.325:.225,.060,2600};
+    output.parts.pop_back(); // replace the Sail Lab's coaxial stone
+    output.wheel=OrbitWheel{.32,.17,kit==6?.144:.090,2600};
     return parts;
 }
 Carrier support(unsigned kit) {
@@ -74,7 +75,7 @@ const char *MillLab::key(int k) {
         std::array origins{rig.geometry().front().origin,seat(!separated)};
         if(!rig.reposition(origins)) return "Blocked   /   Step and retry";
         separated=!separated;
-        return separated?"Output lowered":"Output raised";
+        return separated?"Gear lowered":"Gear raised";
     }
     case 'A': case 'D': wind=std::clamp(wind+(k=='A'?-1:1),1,24);break;
     case 'Q': case 'E': case 'R':
@@ -86,7 +87,7 @@ const char *MillLab::key(int k) {
 }
 save::Bytes MillLab::checkpoint() const {
     records::Writer w;
-    w.put(0x314c4d57); // WML1
+    w.put(0x324c4d57); // WML2
     w.put(kit);w.put(direction+12);w.put(wind);w.put(blowing);w.put(separated);
     w.put(controls.lockCarrier);w.put(controls.lockInput);w.put(controls.brake!=0);w.put(unsigned(controls.load));
     auto data=rig.checkpoint();
@@ -97,7 +98,7 @@ save::Bytes MillLab::checkpoint() const {
 MillLab MillLab::restore(records::View bytes) {
     records::valid(bytes.size()>=4 && records::Reader{bytes.last(4)}.get()==records::checksum(bytes.first(bytes.size()-4)));
     records::Reader r{bytes.first(bytes.size()-4)};
-    records::valid(r.get()==0x314c4d57);
+    records::valid(r.get()==0x324c4d57);
     auto kit=r.get(),d=r.get(),wind=r.get(),on=r.get(),gap=r.get();
     auto head=r.get(),input=r.get(),brake=r.get(),load=r.get();
     records::valid(d<24 && wind>=1 && wind<=24 && on<=1 && gap<=1 &&

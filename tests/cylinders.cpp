@@ -14,6 +14,44 @@ void reject(auto f) {
 }
 int main() {
     {
+        Spindle input{},out{};
+        input.parts.push_back({{},.02,.1,7800});
+        out=input;
+        out.origin={2,0,0};
+        auto base=CylinderRig({input,out}).inertias();
+        OrbitWheel wheel{.32,.17,.09,2600};
+        out.wheel=wheel;
+        CylinderRig rig({input,out});
+        double mass=std::numbers::pi*.17*.17*.09*2600;
+        for(double rate:{-3.,2.}) {
+            double roll=rate*.32/.17;
+            double kinetic=.5*mass*(std::pow(rate*.32,2)+
+                rate*rate*(3*.17*.17+.09*.09)/12+.5*.17*.17*roll*roll);
+            near(.5*(rig.inertias().z-base.z)*rate*rate,kinetic);
+            // Follow one material point at the bottom through a small
+            // step in either direction. Its instantaneous velocity is zero.
+            for(double a:{-.7,0.,2.6}) {
+                auto pose=wheel.pose(a);
+                near(length(pose.origin),.32);
+                near(pose.origin.z,0);
+                near(dot(pose.z,pose.origin),.32);
+                auto tread=pose.localDirection({0,0,.17});
+                double h=1e-5;
+                Vec delta=wheel.pose(a+h*rate).point(tread)-wheel.pose(a-h*rate).point(tread);
+                check(length(delta)/(2*h)<1e-8);
+            }
+        }
+        auto bytes=rig.checkpoint();
+        out.wheel->width+=.01;
+        reject([&]{CylinderRig::restore({input,out},bytes);});
+        reject([&]{CylinderRig({out,input});});
+        out.wheel->radius=0;
+        reject([&]{CylinderRig({input,out});});
+        out.wheel=wheel;
+        out.wheel->orbit=.01;
+        reject([&]{CylinderRig({input,out});});
+    }
+    {
         // One crossing in the initial pose. The other three input dowels
         // balance the tensor. A 2 um clearance matches the solver skin.
         Spindle input{},output{};

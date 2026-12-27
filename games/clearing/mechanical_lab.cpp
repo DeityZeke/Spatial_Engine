@@ -529,20 +529,70 @@ struct Bench {
             pointer(d*(-.61)+Vec{0,.064,0},d,.047,0x8bfde2);
         }
     }
-    void stoneDisc(Vec foot,const Cylinder &wheel,double t) {
+    void stoneDisc(Vec foot,const Cylinder &wheel,double t,unsigned outer=0x656368) {
         auto centre=foot+wheel.centre;
         double r=wheel.radius,h=wheel.length*.5;
         band(centre,0,-h,r-.006,-h,0xb2a499,64,t);
         band(centre,r-.006,-h,r,-h+.006,0x978d88,64,t);
         band(centre,r,-h+.006,r,h-.006,0x807975,64,t);
         band(centre,r,h-.006,r-.006,h,0x59565a,64,t);
-        band(centre,r-.006,h,0,h,0x656368,64,t);
+        band(centre,r-.006,h,0,h,outer,64,t);
         for(int j=0;j<32;++j) {
             auto at=t+j*tau/32;
             auto p=centre+polar(at,r+.0006),z=Vec{0,0,.021};
             auto edge=polar(at+tau*.25,j%8?.002:.006);
             quad(p-edge-z,p+edge-z,p+edge+z,p-edge+z,j%8?0x615950:cream);
         }
+    }
+    void basin(double bed,const OrbitWheel &wheel) {
+        // Turned bowl, with a worn ring at the tread and a raised stone lip.
+        band({},.485,.056,.515,.077,ink,80);
+        band({},.515,.077,.515,bed+.048,enamel,80);
+        band({},.5155,.092,.5155,.102,brass,80);
+        band({},.515,bed+.048,.505,bed+.061,0x918273,80);
+        band({},.505,bed+.061,.464,bed+.061,0xb7a78c,80);
+        band({},.464,bed+.061,.454,bed+.050,0x8e826f,80);
+        band({},.454,bed+.050,.446,bed+.008,0x6a5d51,80);
+        band({},.446,bed+.008,.432,bed,0x998876,80);
+        for(int i=0;i<16;++i) mark({0,0,bed+.0615},tau*i/16,.465,.504,.002,0x6b6057);
+        double lo=wheel.orbit-wheel.width/2,hi=wheel.orbit+wheel.width/2;
+        band({},.432,bed,hi,bed,0x978878,80);
+        band({},hi,bed,lo,bed,0xc6b79c,80);
+        band({},lo,bed,.092,bed,0xa19580,80);
+        for(double r:{lo,hi})
+            band({},r-.002,bed+.0004,r+.002,bed+.0004,0x76685a,80);
+        disk({0,0,bed},.098,.021,ink,48);
+        band({},.088,bed+.011,.061,bed+.045,teal,48);
+        disk({0,0,bed+.045},.065,.018,brass,48);
+        disk({0,0,bed+.10},.045,.12,steel);
+    }
+    void runner(Vec centre,const OrbitWheel &wheel,double sweep) {
+        auto first=out.items.size();
+        double r=wheel.radius,h=wheel.width/2;
+        // The positive face looks away from the post. A single light
+        // furrow and the offset brass pin make individual rolls visible.
+        stoneDisc({},{{},r,wheel.width,wheel.density},0,0xb4aa99);
+        for(int side:{-1,1}) {
+            Vec face{0,0,side*(h+.0007)};
+            for(int j=0;j<16;++j) {
+                auto a=tau*j/16;
+                auto at=[&](double d,double offset){return face+polar(a,d)+polar(a+tau/4,offset);};
+                quad(at(.056,-.003),at(r-.016,.018),at(r-.016,j?.024:.036),at(.056,j?.003:.009),
+                     j?0x464449:cream);
+            }
+            disk(face,.061,.011,ink,40);
+            disk(face+Vec{0,0,side*.008},.052,.012,teal,40);
+            for(int j=0;j<6;++j)
+                disk(face+polar(tau*j/6,.040,side*.016),.006,.008,j?silver:brass,6);
+            disk(face+Vec{0,0,side*.019},.029,.014,brass,24);
+        }
+        disk({0,0,h+.031},.022,.019,steel,6);
+        // Radial axle from the central collar to the inboard bearing.
+        disk({0,0,-(wheel.orbit+h)*.5},.022,wheel.orbit-h,silver);
+        disk({0,0,.074-wheel.orbit},.034,.042,brass);
+        auto pose=wheel.pose(sweep);
+        pose.origin=pose.origin+centre;
+        place(first,pose);
     }
     void pegDisc(const Spindle &m,double t,int i,bool crossed,bool stone,bool overlay,const Encounter &q) {
         auto &board=m.parts.front();
@@ -709,30 +759,22 @@ Scene MillLab::scene(Style style,bool overlay) const {
     b.band({},.53,.057,.54,.057,brass,64);
     for(int i=0;i<72;++i)
         b.mark({0,0,.057},tau*i/72,.55,i%3?.585:.635,i%3?.004:.009,i%3?steel:cream);
-    b.band({},.40,.056,.36,.087,enamel,48);
-    b.disk({0,0,.091},.36,.012,ink,48);
-    b.disk({0,0,.101},.178,.018,brass,48);
-    b.disk({0,0,.11},.111,.02,steel);
-    double lift=output.origin.y-.326;
-    b.band({},.09,.11,.058,lift,enamel);
-    b.disk({0,0,lift},.067,.025,brass);
-    for(int i=0;i<12;++i) b.disk(polar(i*tau/12,.345,.098),.01,.01,silver,6);
+    constexpr double bed=.132;
+    auto &wheel=*output.wheel;
+    b.basin(bed,wheel);
     b.place(base,Rigid::rotation({1,0,0},-tau/4));
 
     auto vertical=b.out.items.size();
     auto p=output.origin;
+    // Sliding gear sleeve. The lower axle stays seated on the track.
+    auto hub=p+Vec{0,0,p.y-bed-wheel.radius};
     b.disk(p-Vec{0,0,.085},.035,.67,silver);
-    b.stoneDisc(p,output.parts.back(),s.angle.z);
-    b.disk(p+Vec{0,0,.235},.076,.03,steel);
-    b.disk(p+Vec{0,0,.21},.065,.025,brass);
-    b.disk(p+Vec{0,0,.154},.050,.088,controls.brake?red:enamel);
-    for(int j=0;j<6;++j) {
-        b.disk(p+polar(s.angle.z+j*tau/6,.057,.218),.0075,.01,cream,6);
-        b.mark(p+Vec{0,0,.249},s.angle.z+j*tau/6,.085,output.parts.back().radius-.022,.003,ink);
-    }
-    for(int j=0;j<4;++j)
-        b.mark(p+Vec{0,0,-.421},s.angle.z+j*tau/4,0,.031,.004,ink);
-    b.pegDisc(output,s.angle.z,1,true,true,overlay,q);
+    b.disk(hub-Vec{0,0,.048},.044,.18,enamel);
+    b.disk(hub-Vec{0,0,.127},.052,.024,controls.brake?red:brass);
+    b.disk(hub,.063,.097,teal);
+    for(int side:{-1,1}) b.disk(hub+Vec{0,0,side*.05},.068,.018,brass);
+    b.runner(hub,wheel,s.angle.z);
+    b.pegDisc(output,s.angle.z,1,true,false,overlay,q);
     b.place(vertical,{p-output.orientation.direction(p),output.orientation.x,
                       output.orientation.y,output.orientation.z});
 

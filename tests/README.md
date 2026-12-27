@@ -2,8 +2,10 @@
 
 ## Moving head transmission
 
+- [Rolling grindstone](cylinders.cpp) compares reflected kinetic energy with translation and two perpendicular rotations. Follow a material point through bottom contact by central differences at three angles in both directions. Reject invalid dimensions, a wheel on the input and a changed load on restore. [Mill Lab](mechanical_lab.cpp) disconnects a running machine, checks continued work without peg impulses and compares uninterrupted coasting to restart.
+
 - [cylinder_contact](cylinders.cpp) isolates one crossing with signed arms (0.1, −0.1, −0.1) m and the existing 2 µm clearance. Compare the first impulse with the inverse-inertia projection. Hold the rotor and check opposing yaw and output motion plus vertical angular momentum. Check energy after stopping, incompatible mass, rejected locking, work-limit rollback and carrier mismatch on restore.
-- [mechanical_lab](mechanical_lab.cpp) rebases the fixed Sail Lab onto the pivot and compares 240 ticks with steering held to within 10⁻⁷ rad of accumulated angle. All nine [Mill Lab](../games/clearing/README.md#mill-lab) fixtures run across a wind turn. Reconcile per-axis work, output travel, useful work and contact losses at each tick. Exercise braking, two-way travel with spin locked, free output, blocked re-engagement, both scene budgets, restart and corrupt data. [Sensitivity runs](../benchmarks/results/README.md#moving-head-transmission) halve the angular cap.
+- [mechanical_lab](mechanical_lab.cpp) rebases the fixed Sail Lab onto the pivot and compares 240 ticks with steering held to within 10⁻⁷ rad of accumulated angle. All nine [Mill Lab](../games/clearing/README.md#mill-lab) fixtures run across a wind turn. Reconcile per-axis work, output travel, useful work and contact losses at each tick. Exercise braking, two-way travel with spin locked, free output, blocked re-engagement, both scene budgets, restart and corrupt data. [Sensitivity runs](../benchmarks/results/README.md#rolling-grindstone) halve the angular cap.
 
 ## Nested bearings
 

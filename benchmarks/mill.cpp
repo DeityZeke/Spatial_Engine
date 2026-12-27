@@ -5,7 +5,7 @@
 using namespace clearing;
 
 int main() {
-    std::puts("kit,locked,wind_from,turn_wind,arc,head_I,stone_axis_I,heading_8_deg,output_8_J,heading_16_deg,spin_rev,output_rev,spin_rpm,output_rpm,spin_air_J,yaw_air_J,spin_contact_J,yaw_contact_J,output_contact_J,positive_rev,negative_rev,load_J,brake_J,heat_J,contact_loss_J,step_loss_J,max_depth_m,max_residual_J,us_per_tick");
+    std::puts("kit,locked,wind_from,turn_wind,arc,head_I,output_axis_I,heading_8_deg,output_8_J,heading_16_deg,spin_rev,output_rev,spin_rpm,output_rpm,spin_air_J,yaw_air_J,spin_contact_J,yaw_contact_J,output_contact_J,positive_rev,negative_rev,load_J,brake_J,heat_J,contact_loss_J,step_loss_J,max_depth_m,max_residual_J,track_travel_m,roll_rev,roll_rpm,us_per_tick");
     constexpr double tau=2*std::numbers::pi;
     for(double arc:{.003,.0015}) for(int turn:{0,1}) for(int trial=1;trial<=10;++trial) {
         int kit=trial==10?2:trial;
@@ -34,10 +34,12 @@ int main() {
         }
         auto us=std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-start).count();
         auto s=rig.accepted();
+        auto &wheel=*rig.geometry().back().wheel;
         std::printf("%d,%d,%d,%d,%.4f",kit,int(lab.settings().lockCarrier),from,turn,arc);
         for(double n:{rig.inertias().y,rig.inertias().z,yaw,work,s.angle.y*360/tau,s.angle.x/tau,s.angle.z/tau,
                       s.speed.x*60/tau,s.speed.z*60/tau,driven.x,driven.y,contact.x,contact.y,contact.z,
-                      positive/tau,negative/tau,s.useful,brake,s.heat,s.contactLoss,s.stepLoss,depth,error,us/960})
+                      positive/tau,negative/tau,s.useful,brake,s.heat,s.contactLoss,s.stepLoss,depth,error,
+                      (positive+negative)*wheel.orbit,wheel.roll(s.angle.z)/tau,wheel.roll(s.speed.z)*60/tau,us/960})
             std::printf(",%.9g",n);
         std::puts("");
         std::fflush(stdout);

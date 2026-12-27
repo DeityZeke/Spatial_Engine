@@ -1,6 +1,6 @@
 # Microvoxel game
 
-[Mill Lab](MillLab.cmd) · [Drive the stone through a turning head](../clearing/README.md#mill-lab)
+[Mill Lab](MillLab.cmd) · [Roll an upright grindstone around a basin](../clearing/README.md#mill-lab)
 
 [Yaw Lab](YawLab.cmd) · [Try a free head and a tail vane](../clearing/README.md#yaw-lab)
 

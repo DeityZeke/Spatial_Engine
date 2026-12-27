@@ -190,8 +190,8 @@ struct Game {
         player.pitch=v[1];
         distance=v[2];
         if(mill) {
-            constexpr double presets[][3]={{-.79,-.24,2.2},{-1.14,-.23,.81},{-1.12,-.31,1.04},
-                                          {0,-1.41,3.4},{-1.94,-.22,2.16}};
+            constexpr double presets[][3]={{-.79,-.24,2.55},{-1.14,-.23,.81},{-1.12,-.42,1.40},
+                                          {0,-1.41,3.4},{-1.94,-.22,2.51}};
             auto &pose=presets[gearView];
             player.yaw=pose[0];player.pitch=pose[1];distance=pose[2];
         } else if(yawLab) {
@@ -254,7 +254,7 @@ struct Game {
                 auto dir=_wgetenv(L"SPATIAL_SAVE_DIR"),local=_wgetenv(L"LOCALAPPDATA");
                 if(!dir && !local) throw std::runtime_error("no save directory");
                 auto path=dir?std::filesystem::path(dir):std::filesystem::path(local)/"SpatialEngine"/"Saves";
-                path/=mill?"MillLab":yawLab?"YawLab":peg?(peg->field()?"SailLab":peg->perpendicular()?"CrossLab":"PegLab"):train?"TrainLab":gearLab?(gearLab->solver()?"ContactLab":"GearLab"):"MechanicalLab";
+                path/=mill?"MillLabRolling":yawLab?"YawLab":peg?(peg->field()?"SailLab":peg->perpendicular()?"CrossLab":"PegLab"):train?"TrainLab":gearLab?(gearLab->solver()?"ContactLab":"GearLab"):"MechanicalLab";
                 auto file=path/(style==Style::grid?"grid.rot":"mesh.rot");
                 if(k==VK_F5) {
                     std::filesystem::create_directories(path);
@@ -1517,7 +1517,7 @@ struct Game {
         if(machine || pairedLab()) {
             player.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*.024;
             player.pitch=std::clamp(player.pitch+(keys[VK_UP]-keys[VK_DOWN])*.019,-1.42,.28);
-            distance=std::clamp(distance+(keys['S']-keys['W'])*.012,.60,(yawLab && gearView==1) || (mill && gearView==3)?3.8:2.2);
+            distance=std::clamp(distance+(keys['S']-keys['W'])*.012,.60,(yawLab && gearView==1) || mill?3.8:2.2);
             if(!paused) {
                 if(pairedLab()) {
                     if(!contactSlow || ++slowTick==10) {slowTick=0;gearTick();}

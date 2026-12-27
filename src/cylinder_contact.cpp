@@ -15,6 +15,20 @@ size_t slot(size_t i,size_t count) {return i+1==count?2:i;} // resistance on Z
 constexpr double tolerance=.00005;
 constexpr double skin=2e-6;
 }
+double OrbitWheel::reflectedInertia() const {
+    require(width>0 && orbit>width*.5 && orbit<100 && radius>0 && radius<100 &&
+            density>0 && density<1e6);
+    double mass=std::numbers::pi*radius*radius*width*density;
+    double transverse=mass*(radius*radius*.25+width*width/12);
+    // Centre translation plus steering of the disc plus axial spin.
+    // .5 m r² (R/r)² = .5 m R² for a solid disc.
+    return 1.5*mass*orbit*orbit+transverse;
+}
+Rigid OrbitWheel::pose(double sweep) const {
+    Vec radial{std::cos(sweep),std::sin(sweep),0},down{0,0,1};
+    Rigid arm{radial*orbit,cross(down,radial),down,radial};
+    return arm.compose(Rigid::rotation({0,0,1},roll(sweep)));
+}
 double Panel::axialInertia() const {
     auto radius2=[](Vec v){return v.x*v.x+v.y*v.y;};
     double area=length(cross(span,chord));
@@ -77,6 +91,10 @@ CylinderRig::CylinderRig(std::vector<Spindle> s,std::optional<Carrier> moving)
                 require(std::abs(v.z)+1e-12>=(p.length+other.length)*.5 ||
                         std::hypot(v.x,v.y)+1e-12>=p.radius+other.radius);
             }
+        }
+        if(m.wheel) {
+            require(i+1==mounts.size());
+            sum+=m.wheel->reflectedInertia();
         }
         require(m.panels.size()<=4096);
         panelled|=!m.panels.empty();
@@ -338,7 +356,12 @@ void CylinderRig::stop() {
 
 save::Bytes CylinderRig::checkpoint() const {
     records::Writer w;
-    w.put(carrier?0x34594c43:panelled?0x33594c43:oriented?0x32594c43:0x31594c43); // CLY3, CLY2 or original CLY1
+    auto &wheel=mounts.back().wheel;
+    if(wheel) {
+        w.put(0x35594c43); // CLY5 wraps the original assembly recipe
+        w.real(wheel->orbit);w.real(wheel->radius);w.real(wheel->width);w.real(wheel->density);
+    }
+    w.put(carrier?0x34594c43:panelled?0x33594c43:oriented?0x32594c43:0x31594c43);
     w.put(unsigned(mounts.size()));
     if(carrier) {
         w.real(carrier->fixtureInertia);

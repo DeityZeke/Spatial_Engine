@@ -2,6 +2,12 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-27 · M1k upright rolling grindstone
+
+- Following 4c65c00. Nathan wants a vertical stone rolling around a basin, driven by the rotor through perpendicular peg gears. Keep production separate. [Mill Lab](../games/clearing/README.md#mill-lab) retains the moving M1j crossing. The upright output carries a radial axle. G slides the upper gear while the runner stays seated. Sail Lab keeps the older fixed-head control.
+- [OrbitWheel](../src/README.md#moving-head-transmission) uses absolute output angle, never carrier-relative gear phase. Spin = sweep × 320/170, including reversal. The load includes translation, transverse inertia and spin. Ideal no-slip at tread centre, no width scrub, gravity, abrasive wear or collision discovery for the wheel. The radial axle, trim and bowl are visual. Both clients use turned triangle surfaces from analytical dimensions. CLY5 binds wheel parameters. WML2 saves in MillLabRolling to preserve incompatible WML1 files.
+- Played both Vulkan clients at 1920×1080. Press P and V twice. Compare 6 for the wider stone, 5 for disconnected startup and G at speed for coasting. Inspected gear contact, rolling markers, brake and save/restore after adjusting camera and HUD clearance. [40 trials](../benchmarks/results/README.md#rolling-grindstone) measured 13.65 m standard and 10.17 m heavy in 16 s of steady wind. [Tests](../tests/README.md#moving-head-transmission) include tread-point velocity, energy, mismatch rejection and coast replay. Passed 44/44 Vulkan, 44/44 CPU clearing and 35/35 engine-only. Sail and Yaw non-timing results matched their previous records. M2a gravity and sliding friction remains a candidate.
+
 ## 2026-12-27 · M1j moving head transmission
 
 - Following fed067b. Nathan clarified the goal is end-to-end mechanical functionality through the stone. Production is a future expansion. Keep [load delivery](../docs/Industrial_Transport_and_Networks.md#mechanical-output) independent of material, recipe and inventory logic.

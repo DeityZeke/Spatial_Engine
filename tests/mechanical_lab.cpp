@@ -34,6 +34,24 @@ int main() {
         }
     }
     {
+        MillLab coasting;
+        for(int i=0;i<150;++i) coasting.advance();
+        auto &drive=coasting.body();
+        auto previous=drive.accepted();
+        coasting.key('G');
+        check(coasting.apart() && drive.accepted().angle==previous.angle &&
+              drive.accepted().speed==previous.speed);
+        auto resumed=MillLab::restore(coasting.checkpoint());
+        for(int i=0;i<30;++i) {
+            coasting.advance();
+            resumed.advance();
+            check(!drive.last().pushes);
+        }
+        auto after=drive.accepted();
+        check(coasting.checkpoint()==resumed.checkpoint());
+        check(std::abs(after.speed.z)<std::abs(previous.speed.z) && after.useful>previous.useful);
+        check(after.angle.z!=previous.angle.z);
+
         MillLab standard,heavy(6);
         check(standard.body().inertias().z<heavy.body().inertias().z);
         for(unsigned k=1;k<=9;++k) {
