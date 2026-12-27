@@ -425,8 +425,27 @@ Scene PegLab::scene(Style style,bool overlay) const {
     b.room();
     b.box({0,3.05,1.86},{6,1.3,.10},0x293f4b);
     b.box({0,2.37,1.69},{6,.094,.116},ink);
-    b.foundation(.60,.47);
+    if(crossed) {
+        b.foundation(.415,1.02);
+        // Continue the workshop around the end of the bench in profile.
+        b.box({-2.56,1.1,-3.75},{.08,2.5,2.5},0x304654);
+        for(int j=6;j<=11;++j)
+            b.box({-2.50,1.1,-j*.44},{.05,2.5,.038},ink);
+        for(double y:{.08,1.0,1.83}) {
+            b.box({-2.46,y,-3.75},{.095,.094,2.5},0x1d303c);
+            b.box({-2.41,y+.039,-3.75},{.012,.009,2.5},brass);
+        }
+        b.box({0,-.053,-3.75},{10,.076,2.5},0x714833);
+        b.plate(0,.048,.135,.263,.019,.326,.035,ink);
+        b.plate(0,.13,.135,.238,.063,.302,.040,enamel);
+        b.plate(0,.202,.135,.255,.009,.32,.026,steel);
+        for(int side:{-1,1}) {
+            for(double z:{-.135,.11,.39}) b.plate(side*.232,.13,z,.012,.068,.024,.006,teal);
+            b.box({side*.09,.036,-.614},{.026,.012,.411},steel);
+        }
+    } else b.foundation(.60,.47);
     auto state=rig.accepted();
+    auto q=rig.last();
     for(int i=0;i<2;++i) {
         auto &m=rig.geometry()[i];
         auto &board=m.parts.front();
@@ -435,8 +454,28 @@ Scene PegLab::scene(Style style,bool overlay) const {
         auto turn=[&](Vec p){return m.origin+Vec{p.x*std::cos(t)-p.y*std::sin(t),
                                                p.x*std::sin(t)+p.y*std::cos(t),p.z};};
         Mount mount{unsigned(i+1),{m.origin},1,3,.84,.035,7870,{{{2,-.0625,.08},{3,.2265625,.08}}}};
-        b.axle(mount,t);
-        b.housing({m.origin.x,.42,.345},i?(controls.brake?red:steel):(controls.torque.x?brass:steel));
+        auto first=b.out.items.size();
+        if(crossed && i) {
+            // Build the upright output in the same local frame as its board.
+            Vec foot=m.origin;
+            b.disk(foot-Vec{0,0,.191},.035,.458,silver,32,t);
+            b.mark(foot-Vec{0,0,.421},t,0,.031,.006,ink);
+            b.disk(foot-Vec{0,0,.015},.155,.026,ink,48);
+            b.band(foot,.142,-.028,.110,-.052,enamel,48);
+            b.band(foot,.110,-.052,.076,-.108,teal,48);
+            b.disk(foot-Vec{0,0,.115},.094,.034,controls.brake?red:ink,48);
+            b.disk(foot-Vec{0,0,.144},.074,.03,brass,48);
+            b.disk(foot-Vec{0,0,.173},.059,.03,steel,48);
+            for(int j=0;j<8;++j) b.disk(foot+polar(tau*j/8,.139,-.032),.009,.012,silver,6);
+        } else {
+            b.axle(mount,t);
+            auto housing=b.out.items.size();
+            b.housing({m.origin.x,.42,.345},i?(controls.brake?red:steel):(controls.torque.x?brass:steel));
+            if(crossed) for(size_t j=housing;j<b.out.items.size();++j) {
+                auto &tri=std::get<Triangle>(b.out.items[j].shape);
+                tri.a.y+=.18;tri.b.y+=.18;tri.c.y+=.18;
+            }
+        }
         double r=board.radius,h=board.length*.5;
         unsigned rim=i?0xb56834:0x8c492b, stain=i?0xd59252:0xb26c3e, trim=i?brass:teal;
         b.band(c,0,h,r-.005,h,stain,72,t);
@@ -479,16 +518,21 @@ Scene PegLab::scene(Style style,bool overlay) const {
             double a=p.radius,z=p.length*.5;
             int n=b.grid?16:24;
             b.band(o,0,z,a,z,rim,n,t);
-            b.band(o,a,z,a,-z+.003,stain,n,t);
-            b.band(o,a,-z+.003,a-.003,-z,0xffca80,n,t);
-            b.band(o,a-.003,-z,a*.61,-z,0xe9aa63,n,t);
+            bool highlight=crossed && overlay && q.pushes && q.parts[i]==j;
+            b.band(o,a,z,a,-z+.003,highlight?red:stain,n,t);
+            double lip=crossed?a:a-.003;
+            b.band(o,a,-z+.003,lip,-z,highlight?cream:0xffca80,n,t);
+            b.band(o,lip,-z,a*.61,-z,highlight?red:0xe9aa63,n,t);
             b.band(o,a*.61,-z,a*.51,-z,stain,n,t);
             b.band(o,a*.51,-z,0,-z,0xffce84,n,t);
             b.mark(o-Vec{0,0,z+.0005},t+j,-a*.44,a*.44,.002,rim);
         }
+        if(crossed && i) for(size_t j=first;j<b.out.items.size();++j) {
+            auto &tri=std::get<Triangle>(b.out.items[j].shape);
+            for(Vec *p:{&tri.a,&tri.b,&tri.c}) *p=m.at(*p-m.origin);
+        }
     }
-    auto q=rig.last();
-    if(overlay && q.pushes) {
+    if(!crossed && overlay && q.pushes) {
         Vec p{q.point.x,q.point.y,-.412};
         b.mark(p,std::atan2(q.normal.y,q.normal.x),-.026,.026,.002,red);
         b.disk(p-Vec{0,0,.002},.007,.003,ink,16);

@@ -4,6 +4,18 @@ The C++20 spatial target has no host, GPU or simulation dependency. [spatial.hpp
 
 The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies for retained scenes. Ray directions are normalized. A query can report a known hit beyond an unavailable box with incomplete nearest evidence. Inside starts return the outgoing surface, zero-distance crossings count and equal distances choose the lowest ID. Parallel box faces follow half-open ownership, isolated grazing contacts are excluded, and noncoplanar triangles include their edges. This is per-primitive surface traversal. It does not merge touching solids into one shell. Geometry inputs are expected to be finite and well formed.
 
+## Oriented cylinders
+
+M1g extends [CylinderRig](cylinder_contact.hpp) to independently oriented supported axes. Each spindle has a validated right-handed rotation and a separate origin. Local +Z is its axis. Each flat-ended cylinder on that spindle stays parallel to that local axis. Its eccentric centre follows the shaft. [Cross Lab](../games/clearing/README.md#cross-lab) supplies the two orientations and explicit attachments. No mesh graph, transmission ratio or special 90-degree response is supplied.
+
+- [Discovery](cylinder_contact.cpp) retains the parallel test for parallel or opposite axes. For other angles, reject unreachable bounding spheres and projected intervals. The common perpendicular gives a side witness only if both closest line points fall within the finite spans.
+- [Finite contact](cylinder_distance.hpp) checks a cap against an extreme point and uses a Gilbert–Johnson–Keerthi distance search for remaining candidates. Barycentric weights locate a witness on the first body. A support plane bounds clearance from below. The search allows 64 iterations and can return a conservative separating plane at that limit. Unresolved overlap rejects the step. A 2 µm allowance keeps a separation normal available near sharp edges on nonparallel pairs. This remains discrete, with the [existing step and work limits](#cylinder-contact).
+- Each contact contributes the signed projection of offset cross normal on its owner's axis. For an axisymmetric cylinder, the radial and axial offsets from the cylinder centre to the support point contribute zero additional axial torque. The chord correction rotates each offset around its own axis. Both reactions enter the existing simultaneous response and energy ledger.
+- For support edits at frozen angles, test the entire relative translation with the support function of the swept solid. Validate the reference pose for reconstructibility. A failed move preserves both owners. This is an instantaneous fixture edit without sliding dynamics or work.
+- CLY2 checks the ordered frames and geometry on restore. Original identity frames keep CLY1. Cross Lab uses XLB1 and its own save directory. Its view places the derived turned surfaces in the simulation frames. The input reuses sculpted bearing supports. The output pedestal and decorative components are presentation geometry. Physical parts are analytical cylinders with rigid attachments. Surface friction, attachment discovery, free bodies, deformation and fracture remain open.
+
+[Checks](../tests/README.md#oriented-cylinders) · [Measurements](../benchmarks/results/README.md#perpendicular-shafts)
+
 ## Cylinder contact
 
 [Spindles and state](cylinder_contact.hpp) · [Geometry and advancement](cylinder_contact.cpp) · [Controls](../tests/README.md#cylinder-contact) · [Measurements](../benchmarks/results/README.md#peg-wheels)

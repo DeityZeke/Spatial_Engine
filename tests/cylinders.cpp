@@ -1,4 +1,5 @@
 #include "cylinder_contact.hpp"
+#include "cylinder_distance.hpp"
 #include <numbers>
 using namespace spatial;
 using namespace spatial::mechanics;
@@ -60,6 +61,50 @@ int main() {
     rig.stop();
     near(rig.accepted().residual(rig.inertias()),0);
     reject([&]{CylinderRig overlap({a,a});});
+    // Rotate both the experiment and the second bearing. At the crossing
+    // both moment arms are still 0.1 m, independently of the angle.
+    for(double angle:{.49,std::numbers::pi/2,2.35}) {
+        auto world=Rigid::rotation({0,1,0},.74);
+        auto x=a,y=b;
+        x.orientation=world;
+        y.orientation=world.compose(Rigid::rotation({1,0,0},angle));
+        y.origin=x.at(x.parts[0].centre)+world.x*(2*r)-y.orientation.direction(y.parts[0].centre);
+        CylinderRig skew({x,y});
+        skew.advance(drive,h);
+        near(skew.accepted().speed.x,s.speed.x);
+        near(skew.accepted().speed.z,s.speed.z);
+        near(length(skew.last().normal-world.x),0);
+        near(length(skew.last().point-(x.at(x.parts[0].centre)+world.x*r)),0);
+        check(skew.last().pushes && !skew.last().endPushes);
+        CylinderRig opening({x,y});
+        opening.advance({{1,0,0}},h);
+        check(!opening.last().pushes);
+        auto copy=CylinderRig::restore({x,y},skew.checkpoint());
+        near(copy.accepted().angle.z,skew.accepted().angle.z);
+        y.orientation=world;
+        reject([&]{CylinderRig::restore({x,y},skew.checkpoint());});
+    }
+    // End face against a side. The first cylinder's cap touches, but
+    // moving the second axis out by 1 mm leaves no reachable contact.
+    detail::Solid left{{},{0,0,1},r,.05},right{{0,0,.075},{0,-1,0},r,.05};
+    auto cap=detail::approach(left,right,.0001);
+    check(cap && cap->end);
+    near(cap->gap,0);
+    near(cap->point.z,.05);
+    near(cap->normal.z,1);
+    right.c.z+=.001;
+    check(!detail::approach(left,right,.0001));
+    // Two rims. Each 25 mm circle has 20 mm remaining half-width at
+    // a 15 mm offset. Move away 10 micrometres along the common normal.
+    Vec n=Vec{1,.75,.75}*(1/std::sqrt(2.125));
+    right.c=Vec{.04,.065,.065}+n*.00001;
+    auto rim=detail::approach(left,right,.001);
+    check(rim && rim->end && length(rim->normal-n)<.001);
+    check(std::abs(rim->gap-.00001)<1e-9);
+    check(length(rim->point-Vec{.02,.015,.05})<.000003);
+    auto bad=b;
+    bad.orientation.z={0,1,0};
+    reject([&]{CylinderRig invalid({a,bad});});
     a.parts.push_back(a.parts[0]);
     reject([&]{CylinderRig duplicate({a,b});});
 }

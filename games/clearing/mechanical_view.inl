@@ -3,16 +3,19 @@
         auto &rig=lab.body();
         auto s=rig.accepted();
         auto q=rig.last();
-        if(g.dirty || g.trainAngles!=s.angle || g.trainMarks!=q.pushes) {
+        bool cross=lab.perpendicular();
+        unsigned mark=q.pushes?1u+unsigned(q.parts[0]*64+q.parts[1]):0u;
+        if(g.dirty || g.trainAngles!=s.angle || g.trainMarks!=mark) {
             g.frame.geometry=lab.scene(g.style,g.show);
             g.profile.pending.upload+=renderer.upload(g.frame.geometry);
             g.trainAngles=s.angle;
-            g.trainMarks=q.pushes;
+            g.trainMarks=mark;
             g.dirty=false;
         }
         auto f=g.player.forward();
         double extra=rig.geometry()[1].parts.front().radius>.25?.15:0;
-        auto eye=Vec{0,g.gearView==3?.42:.35,-.32}-f*(g.distance+extra);
+        auto focus=cross?Vec{0,g.gearView==4?.39:.35,g.gearView==3?-.54:-.37}:Vec{0,g.gearView==3?.42:.35,-.32};
+        auto eye=focus-f*(g.distance+extra);
         preview::Camera camera{};
         camera.daylight=.94f;
         for(int i=0;i<3;++i) {
@@ -31,18 +34,19 @@
         constexpr double tau=2*std::numbers::pi;
         auto rpm=[&](double w){return std::abs(w)<.0005?0.:w*60/tau;};
         line(14,14,mint,"Input   %zu pegs   %+.2f RPM",rig.geometry()[0].parts.size()-3,rpm(s.speed.x));
-        line(369,14,ivory,"PEG LAB   /   %s%s",lab.name(),lab.apart()?" apart":"");
+        line(369,14,ivory,"%s   /   %s%s",cross?"CROSS":"PEG LAB",lab.name(),lab.apart()?" apart":"");
         line(724,14,gold,"Output   %zu pegs   %+.2f RPM",rig.geometry()[1].parts.size()-3,rpm(s.speed.z));
         line(14,44,ivory,"Drive %+.0f Nm    %+.2f rev",u.torque.x,s.angle.x/tau);
         line(369,44,mint,"%s    %.2f s    %s",g.paused?"Paused":g.contactSlow?"Slow":"Live",
-            s.time,!q.steps?"Ready":q.pushes?(length(s.speed)<1e-6?"Holding":"Pushing"):
+            s.time,!q.steps?"Ready":q.pushes?(length(s.speed)<1e-6?"Holding":q.endPushes?"End push":"Pushing"):
             q.touches?"Touch only":"Clear");
         line(724,44,ivory,"Load %.0f Nm   %+.2f rev",u.load,s.angle.z/tau);
         if(GetTickCount64()<g.until) caption(369,78,g.notice,gold);
         line(14,397,mint,"In %.2f J    Return %.2f J",s.supplied,s.returned);
         line(369,397,ivory,"Contact    %+.2f   %+.2f Nm",q.reaction.x*60,q.reaction.z*60);
         line(724,397,gold,"Out %.2f J    Brake %.0f Nm",s.useful,u.brake);
-        caption(14,441,"New trial     1  Smooth     2  Regular     3  Uneven     4  Missing     5  Oversize     6  Wide     7  Larger",mint);
+        caption(14,441,cross?"1  Smooth    2  Regular    3  Uneven    4  Missing    5  Oversize    6  Wide    7  Larger    8  Short    9  Tips":
+                       "New trial     1  Smooth     2  Regular     3  Uneven     4  Missing     5  Oversize     6  Wide     7  Larger",mint);
         caption(14,472,"P  Pause     .  Step     T  Slow     Space  Drive     A D  Torque     R  Reverse     X  Stop",gold);
         caption(14,503,"L  Load     B  Brake     G  Slide supports     V  View     Drag  Orbit     W S  Zoom     Home  Reset",ivory);
         caption(14,534,"F5  Save     F9  Load     H  Hide     Esc  Exit",mint);

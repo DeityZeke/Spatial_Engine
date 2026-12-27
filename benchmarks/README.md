@@ -2,6 +2,10 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Perpendicular shafts
+
+Run `peg_bench --cross` to time the nine [Cross Lab trials](../games/clearing/README.md#cross-lab) with the [Peg Lab protocol](#peg-wheels). Both kits use the same rig implementation. The contact geometry, inertias, supports and travel differ. The added CSV column `end_pushes` counts positive impulse rows from finite end or rim searches across all substeps. Several can occur in a single tick. The default command still runs the parallel set. [Results](results/README.md#perpendicular-shafts).
+
 ## Peg wheels
 
 Build `peg_bench` with clearing enabled and redirect its standard output to CSV. [Workload](peg.cpp) uses the seven [game layouts](../games/clearing/README.md#peg-lab) with the same 5 N·m drive, 2 N·m load and 0.28 N·m·s/rad drag on each shaft. Time 360 ticks at 60 Hz from rest including discovery, response, diagnostics and ledger checks. Repeat with angular travel capped at 0.0015 rad instead of 0.003 rad. Reverse for one additional untimed second. Exclude setup, rendering, saves and CSV output. RPM and work columns sample six seconds, except reverse_rpm which reports the output at seven. A push tick contains at least one compressive impulse. Count the longest run without one, including startup and coast. [Results](results/README.md#peg-wheels).

@@ -3,6 +3,12 @@
 **Spatial Engine • Deferred design and experiment brief**  
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
+### M1g progress · 26 December 2026
+
+[Cross Lab](../../games/clearing/README.md#cross-lab) demonstrates perpendicular transmission, finite end contact, interference and shifting the output support. [Tests](../../tests/README.md#oriented-cylinders) also check isolated contacts on oblique axes. [Nine layouts](../../benchmarks/results/README.md#perpendicular-shafts) share one response solver. Attachments and supports remain explicit. A later construction trial should test which fitted pegs stay in their holes under load.
+
+**M1h candidate.** Drive a supported shaft from ordinary pitched surfaces in a sampled wind. Evaluate air velocity relative to the moving surface at each force sample. Integrate signed torque and work, including opposing drag. Start with a controlled uniform field, then vary direction, sail pitch, shielding and output resistance. Compare against symmetric cancellation, still air and a stopped shaft. Keep the head fixed initially. Try the existing perpendicular transmission under a load before introducing a free yaw bearing and vane. Continue to defer automatic retention until measured contact evidence justifies it.
+
 ### M1f progress · 26 December 2026
 
 [Peg Lab](../../games/clearing/README.md#peg-lab) exercises the first parallel-axis subset. Ordinary cylinders with offset centres carry mass and transmit load through normal contact. The [engine](../../src/README.md#cylinder-contact) receives no pitch, tooth counts, pair list or ratio. [Tests](../../tests/README.md#cylinder-contact) and [seven comparisons](../../benchmarks/results/README.md#peg-wheels) cover unequal wheels, interruptions, reversal and interference. No learned or retained relationships yet.

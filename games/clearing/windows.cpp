@@ -178,7 +178,12 @@ struct Game {
         player.yaw=v[0];
         player.pitch=v[1];
         distance=v[2];
-        if(peg) {
+        if(peg && peg->perpendicular()) {
+            constexpr double presets[][3]={{-.87,-.42,1.28},{-.21,-.32,1.32},
+                                            {-1.48,-.14,1.24},{-.36,-1.22,1.36},{-1.16,-.23,.66}};
+            auto &pose=presets[gearView];
+            player.yaw=pose[0];player.pitch=pose[1];distance=pose[2];
+        } else if(peg) {
             constexpr double ranges[]={1.06,.97,1.45,1.48,.86};
             distance=ranges[gearView];
             if(!gearView) {player.yaw=-.23;player.pitch=-.16;}
@@ -200,7 +205,7 @@ struct Game {
     void machineKey(int k) {
         if(k==VK_HOME) {
             if(peg || train || gearLab) {
-                if(peg) peg.emplace();
+                if(peg) peg.emplace(2,peg->perpendicular());
                 else if(train) train.emplace();
                 else gearLab.emplace(1,gearLab->solver()!=nullptr);
                 contactSlow=false;
@@ -221,7 +226,7 @@ struct Game {
                 auto dir=_wgetenv(L"SPATIAL_SAVE_DIR"),local=_wgetenv(L"LOCALAPPDATA");
                 if(!dir && !local) throw std::runtime_error("no save directory");
                 auto path=dir?std::filesystem::path(dir):std::filesystem::path(local)/"SpatialEngine"/"Saves";
-                path/=peg?"PegLab":train?"TrainLab":gearLab?(gearLab->solver()?"ContactLab":"GearLab"):"MechanicalLab";
+                path/=peg?(peg->perpendicular()?"CrossLab":"PegLab"):train?"TrainLab":gearLab?(gearLab->solver()?"ContactLab":"GearLab"):"MechanicalLab";
                 auto file=path/(style==Style::grid?"grid.rot":"mesh.rot");
                 if(k==VK_F5) {
                     std::filesystem::create_directories(path);
@@ -229,7 +234,9 @@ struct Game {
                     notice="Assembly saved";
                 } else {
                     if(peg) {
-                        peg=PegLab::restore(save::read(file));
+                        auto fresh=PegLab::restore(save::read(file));
+                        records::valid(peg->perpendicular()==fresh.perpendicular());
+                        peg=std::move(fresh);
                         slowTick=0;
                     } else if(train) {
                         train=TrainLab::restore(save::read(file));
@@ -263,7 +270,7 @@ struct Game {
                 slowTick=0;
             } else if((peg || train || gearLab->solver()) && k==VK_OEM_PERIOD && paused) gearTick();
             else if(auto message=peg?peg->key(k):train?train->key(k):gearLab->key(k)) {
-                if(peg ? k>='1' && k<='7' :
+                if(peg ? k>='1' && k<=(peg->perpendicular()?'9':'7') :
                    ((k>='1' && k<='3') || k=='M' || k=='C') && (train?train->body().accepted().time:gearLab->time())==0) {
                     paused=true;
                     slowTick=0;
@@ -3936,8 +3943,9 @@ int play(Style style, int argc, char **argv) {
             g.paused=true;
         }
         bool woodFire=argc==2 && std::string_view(argv[1])=="--wood-fire";
-        if(argc==2 && std::string_view(argv[1])=="--peg-lab") {
-            g.peg.emplace();
+        bool crossed=argc==2 && std::string_view(argv[1])=="--cross-lab";
+        if(crossed || (argc==2 && std::string_view(argv[1])=="--peg-lab")) {
+            g.peg.emplace(2,crossed);
             g.machineKey(VK_HOME);
         }
         if(trainMode) {
@@ -4043,7 +4051,7 @@ int play(Style style, int argc, char **argv) {
             auto now = Clock::now();
             credit += std::chrono::duration<double>(now - last).count();
             last = now;
-            sample.mode = g.peg ? "pegs" : g.train ? "train" : g.gearLab ? (g.gearLab->solver()?"contact":"gears") : g.machine ? "mechanical" : g.site ? (g.site->trial?(g.site->experimental()?"air-experimental":g.site->adaptive()?"air-series":"air-control"):g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
+            sample.mode = g.peg ? (g.peg->perpendicular()?"cross":"pegs") : g.train ? "train" : g.gearLab ? (g.gearLab->solver()?"contact":"gears") : g.machine ? "mechanical" : g.site ? (g.site->trial?(g.site->experimental()?"air-experimental":g.site->adaptive()?"air-series":"air-control"):g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
                           : g.array     ? "array"
                           : g.lab     ? "lab"
                           : g.ridge   ? "ridge"

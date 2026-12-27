@@ -1,5 +1,7 @@
 # Microvoxel game
 
+[Cross Lab](CrossLab.cmd) · [Try perpendicular shafts and end contact](../clearing/README.md#cross-lab)
+
 [Peg Lab](PegLab.cmd) · [Try wooden transmissions with no assigned ratio](../clearing/README.md#peg-lab)
 
 [Train Lab](TrainLab.cmd) · [Investigate three coupled shafts and a reversible jam](../clearing/README.md#train-lab)

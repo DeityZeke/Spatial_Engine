@@ -109,6 +109,8 @@ A future thermal owner must claim a receipt once before crediting its heat. A fu
 
 [M1f](../src/README.md#cylinder-contact) takes supported axes and attached cylinders with dimensions and density. Compute normal leverage from the instantaneous geometry. Discover contacts between all distinct owners. An ordinary tangent rim can exert zero torque, a gap can interrupt delivery and several pushes can hold the assembly at rest. Keep accumulated turns distinct from instantaneous speed. A [measured transmission ratio](../benchmarks/results/README.md#peg-wheels) is an observation and confers no future coupling. A support edit must clear the swept path without changing either phase or angular momentum.
 
+[M1g](../src/README.md#oriented-cylinders) allows each shaft its own bearing orientation. At a contact, project each body's moment onto its own axis. Do not equate torque magnitudes across different arms. The common normal and compressive impulse provide both signed contributions. Finite ends may drive the output even if the closest points on the infinite lines fall outside the parts. [Cross Lab](../games/clearing/README.md#cross-lab) separates end engagement from clearance, intermittent delivery and blocked rotation.
+
 ## 8. Manufacturing and transformation
 
 A recipe/process specifies typed inputs and quantities, outputs and by-products, duration, environmental conditions, energy/mana requirements, intermediate progress and cancellation/failure behaviour. Reserve inputs before consuming them; avoid promising unavailable output space. Decide whether a machine starts only with output capacity reserved or may accumulate intermediate/finished goods in an accounted buffer.

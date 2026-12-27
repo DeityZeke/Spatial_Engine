@@ -1,5 +1,7 @@
 # Reference games
 
+[Cross Lab](clearing/README.md#cross-lab) turns a load through 90 degrees in [Microvoxel](microvoxel/CrossLab.cmd) and [Traditional 3D](traditional_3d/CrossLab.cmd).
+
 [Peg Lab](clearing/README.md#peg-lab) tests contact between ordinary cylinders in [Microvoxel](microvoxel/PegLab.cmd) and [Traditional 3D](traditional_3d/PegLab.cmd).
 
 [Train Lab](clearing/README.md#train-lab) connects three supported shafts in [Microvoxel](microvoxel/TrainLab.cmd) and [Traditional 3D](traditional_3d/TrainLab.cmd).

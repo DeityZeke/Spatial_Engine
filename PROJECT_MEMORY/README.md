@@ -2,6 +2,13 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-26 · M1g perpendicular shafts
+
+- Following 6db0a60. [Cross Lab](../games/clearing/README.md#cross-lab) in both clients. P drives the horizontal input. Compare 8 then P (12 mm misses), 9 then P (36 mm tips), 2 then P (55 mm regular). Try 5 then P, reverse with R. G slides the output. Red dowels indicate the strongest push. Played and inspected both clients at 1920×1080 including braking, reversal, stepping, separation, save/restore and the revised side and overhead views.
+- [CylinderRig](../src/README.md#oriented-cylinders) now discovers finite cylinder contacts on separate axes. Reuse M1e response. Collinear local cylinder directions per owner, explicit rigid attachments, analytical geometry and derived turned surfaces with sculpted supports. Keep the nonparallel 2 µm allowance across side-to-rim transitions. The solver is discrete. No material stress or surface friction. CLY2 and XLB1 bind orientation and controls. An original PLB1/CLY1 save generated with the committed 6db0a60 writer resumed in the new client. A pre-commit test artifact lacking the support flag remains unsupported.
+- [Checks](../tests/README.md#oriented-cylinders) passed 43/43 Vulkan, 43/43 CPU clearing, 34/34 engine-only. [18 runs](../benchmarks/results/README.md#perpendicular-shafts) gave −0.750 accumulated turns per input turn for 12 driving 16. Regular averaged 106 µs/tick. Halving the travel cap changed output by at most 0.014 turn. All 14 parallel runs preserved turns, step counts and useful work at recorded precision.
+- [M1h candidate](../docs/todo/Mechanical_Physics_and_Engineering.md#m1g-progress--26-december-2026) is a wind-driven rotor on fixed bearings, deriving torque from relative airflow at pitched surfaces. Keep automatic yaw, mounting discovery and grinding separate.
+
 ## 2026-12-26 · M1f unlabelled mechanical contact
 
 - Following a5232fe. [Peg Lab](../games/clearing/README.md#peg-lab) in both clients. Try 7 then P to compare 12 dowels with 16. Press G while moving to separate and try to reinsert. Blocked paths need clearance. Pause, step with period and retry. 5 then P jams on one oversized peg. R reverses free. Both clients played and inspected at 1920×1080, including save/restore and the revised views.

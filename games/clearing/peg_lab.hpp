@@ -5,12 +5,13 @@
 namespace clearing {
 class PegLab {
     unsigned kit;
-    bool wide;
+    bool wide,crossed;
     int torque=5;
     mechanics::RotaryDrive controls{{5,0,0},.28,2,0};
     mechanics::CylinderRig rig;
 public:
-    explicit PegLab(unsigned kit=2);
+    explicit PegLab(unsigned kit=2,bool crossed=false);
+    bool perpendicular() const {return crossed;}
     const mechanics::CylinderRig &body() const {return rig;}
     mechanics::RotaryDrive settings() const {return controls;}
     bool apart() const {return wide;}

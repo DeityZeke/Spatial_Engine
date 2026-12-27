@@ -69,6 +69,75 @@ int main() {
         }
         check(blocked && !lab.apart());
     }
+    for(unsigned k=1;k<=9;++k) {
+        PegLab lab(k,true);
+        int touched=0,ends=0;
+        for(int i=0;i<360;++i) {
+            lab.advance();
+            auto q=lab.body().last();
+            touched+=q.pushes!=0;
+            ends+=q.endPushes;
+            check(q.depth<1e-7);
+        }
+        auto s=lab.body().accepted();
+        check(std::abs(s.residual(lab.body().inertias()))<1e-8);
+        if(k==1 || k==6 || k==8) check(!touched && s.angle.z==0);
+        else if(k==4) check(touched && touched<60 && s.angle.z<0 && s.speed.z==0);
+        else if(k==5) check(length(s.speed)<1e-7 && s.angle.x>.5 && lab.body().last().pushes);
+        else {
+            check(s.useful>35 && s.angle.x>18);
+            check(std::abs(s.angle.z/s.angle.x+(k==7?.75:1))<.01);
+            if(k==9) check(ends>100);
+        }
+        for(auto style:{Style::mesh,Style::grid})
+            check(lab.scene(style,true).items.size()<32768);
+        auto replay=PegLab::restore(lab.checkpoint());
+        check(replay.perpendicular());
+        for(auto *p:{&lab,&replay}) {
+            p->key('R');
+            for(int i=0;i<60;++i) p->advance();
+        }
+        check(replay.checkpoint()==lab.checkpoint());
+        if(k==5) check(lab.body().accepted().speed.z>1);
+        // High drive, zero load, then catch the output under braking.
+        lab=PegLab(k,true);
+        for(int i=0;i<7;++i) lab.key('D');
+        for(int i=0;i<11;++i) lab.key('L');
+        for(int i=0;i<200;++i) {
+            if(i==120) lab.key('B');
+            if(i==160) lab.key('R');
+            lab.advance();
+            check(lab.body().last().depth<1e-7);
+        }
+    }
+    {
+        PegLab lab(2,true);
+        lab.key('B');
+        for(int i=0;i<120;++i) lab.advance();
+        check(length(lab.body().accepted().speed)<1e-7);
+        lab.key('B');
+        for(int i=0;i<90;++i) lab.advance();
+        auto initial=lab.body().accepted();
+        check(initial.speed.z<-1);
+        lab.key('G');
+        check(lab.apart() && lab.body().accepted().speed==initial.speed);
+        lab=PegLab::restore(lab.checkpoint());
+        check(lab.apart() && lab.perpendicular());
+        for(int i=0;i<60;++i) lab.advance();
+        check(lab.body().accepted().speed.z==0);
+        bool blocked=false;
+        for(int i=0;i<150;++i) {
+            auto data=lab.checkpoint();
+            lab.key('G');
+            if(lab.apart()) {check(data==lab.checkpoint());blocked=true;}
+            else if(blocked) break;
+            else lab.key('G');
+            lab.advance();
+        }
+        check(blocked && !lab.apart());
+        for(int i=0;i<60;++i) lab.advance();
+        check(lab.body().accepted().speed.z<-1);
+    }
     for(unsigned kit:{1,2,3}) {
         TrainLab lab(kit);
         lab.key('I');

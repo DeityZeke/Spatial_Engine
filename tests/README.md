@@ -1,5 +1,11 @@
 # Acceptance tests
 
+## Oriented cylinders
+
+Run CTest `cylinder_contact` and `mechanical_lab`. The [engine controls](cylinders.cpp) rotate the entire fixture and vary the angle between bearings through 0.49, π/2 and 2.35 radians. Check the point, normal and equal-arm impulse against the analytical two-mass control, including separation. Check a flat end touching a side and a rim pair with known 10 µm clearance. Reject an invalid frame and a mismatched checkpoint.
+
+[Lab checks](mechanical_lab.cpp) advance the nine [Cross Lab](../games/clearing/README.md#cross-lab) fixtures from rest for 360 ticks, reverse across restore, check both render styles and repeat with increased torque, zero useful load and braking. Check that a brake arrests the input, removing resistance releases it, separation preserves angular speed, and blocked reinsertion leaves the saved assembly unchanged. [Travel cap comparison](../benchmarks/results/README.md#perpendicular-shafts).
+
 ## Cylinder contact
 
 Run CTest `cylinder_contact` and, with clearing enabled, `mechanical_lab`. The [headless control](cylinders.cpp) uses two one-kilogram eccentric cylinders. Equal arms split a closing impulse equally. Reversing the drive from rest separates them. Test axial separation, a static brake, an unrelated intervening owner, invalid assemblies, checkpoint binding, a blocked sweep with a clear endpoint and atomic failure after exhausting the substep budget.

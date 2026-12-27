@@ -1,5 +1,27 @@
 # Experimental results
 
+## Perpendicular shafts
+
+2026-12-26 · M1g following 6db0a60 · Windows Release, LLVM MinGW · [18 runs](2026-12-26-m1g-cross.csv) · [Workload](../README.md#perpendicular-shafts) · [Play](../../games/clearing/README.md#cross-lab). Each row below uses one 6 s trial at 60 Hz and the default 0.003 rad maximum travel. Timings include the full mechanical step on one local machine, excluding graphics. Each configuration was timed once.
+
+| Layout | Input turns | Output turns | Useful J | End or rim impulses | µs/tick |
+|---|---:|---:|---:|---:|---:|
+| Smooth | 15.515 | 0 | 0 | 0 | 27.05 |
+| Regular | 4.522 | −4.514 | 56.73 | 925 | 106.14 |
+| Uneven | 3.739 | −3.730 | 46.87 | 885 | 63.71 |
+| Missing | 14.099 | −0.252 | 3.17 | 299 | 77.73 |
+| Oversize | 0.136 | −0.127 | 1.59 | 892 | 14.11 |
+| Wide | 15.244 | 0 | 0 | 0 | 81.12 |
+| Larger | 5.804 | −4.352 | 54.69 | 305 | 100.03 |
+| Short | 15.456 | 0 | 0 | 0 | 84.61 |
+| Tips | 3.337 | −3.325 | 41.79 | 7,709 | 138.06 |
+
+The output of the 12-to-16 layout turned −0.750 times per input turn. Only the fixture knows the counts. Shortening the standard 55 mm dowels to 36 mm moved contact onto their ends. At 12 mm the parts stayed clear. The missing pair left 323 consecutive ticks without a push. Enlarging one peg stopped both shafts. One additional second of reverse drive released the obstruction and brought output to +40.66 RPM.
+
+Halving the travel cap preserved those outcomes. The largest change in output travel was 0.01374 turn on the larger wheel. Its useful output changed from 54.69 to 54.86 J. The peak absolute ledger residual was below 5 × 10⁻¹² J. The loss split remains step dependent. Sampled overlap rounded to zero with the clearance allowance. These short runs do not establish exact impact times, safe fracture loads, convergence for arbitrary frames, or network-scale cost.
+
+A separate rerun of the [14 parallel controls](2026-12-26-m1f-peg.csv) matched recorded turns, substep counts and useful work at CSV precision.
+
 ## Peg wheels
 
 2026-12-26 · M1f following a5232fe · Windows Release, LLVM MinGW · [14 runs](2026-12-26-m1f-peg.csv) · [Protocol](../README.md#peg-wheels) · [Play](../../games/clearing/README.md#peg-lab). One local timing sample per configuration. Single assembly, six simulated seconds, no rendering.

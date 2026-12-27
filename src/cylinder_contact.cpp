@@ -1,4 +1,5 @@
 #include "cylinder_contact.hpp"
+#include "cylinder_distance.hpp"
 #include <numbers>
 
 namespace spatial::mechanics {
@@ -11,6 +12,7 @@ Vec basis(size_t i) {return {double(i==0),double(i==1),double(i==2)};}
 double energy(Vec velocity,Vec inertia) {return dot(velocity,product(velocity,inertia))*.5;}
 size_t slot(size_t i,size_t count) {return i+1==count?2:i;} // resistance on Z
 constexpr double tolerance=.00005;
+constexpr double skin=2e-6;
 }
 double RotaryState::residual(Vec inertia) const {
     return supplied-returned-useful-heat-contactLoss-stepLoss-energy(speed,inertia);
@@ -20,6 +22,9 @@ CylinderRig::CylinderRig(std::vector<Spindle> s):mounts(std::move(s)),radius(1) 
     require(mounts.size()==2 || mounts.size()==3);
     for(size_t i=0;i<mounts.size();++i) {
         auto &m=mounts[i];
+        m.orientation.validate();
+        require(m.orientation.origin==Vec{});
+        oriented|=m.orientation.x!=Vec{1,0,0} || m.orientation.y!=Vec{0,1,0} || m.orientation.z!=Vec{0,0,1};
         require(length(m.origin)<1e4 && !m.parts.empty() && m.parts.size()<=64);
         double sum=0;
         for(auto &p:m.parts) {
@@ -55,17 +60,19 @@ void CylinderRig::discover(RotaryState &s,Encounter &q,double h,RotaryDrive u) c
                  momentum.z*momentum.z/mass.z;
     double travel=h*offset*std::sqrt(twice/std::min({mass.x,mass.y,mass.z}));
     Vec centres[3][64];
+    double bounds[3][64];
     for(size_t i=0;i<mounts.size();++i) {
         double angle=s.angle[slot(i,mounts.size())],cs=std::cos(angle),sn=std::sin(angle);
         size_t j=0;
         for(auto &p:mounts[i].parts) {
             auto c=p.centre;
-            centres[i][j++]=mounts[i].origin+Vec{cs*c.x-sn*c.y,sn*c.x+cs*c.y,c.z};
+            if(oriented) bounds[i][j]=p.radius+p.length*.5;
+            centres[i][j++]=mounts[i].at({cs*c.x-sn*c.y,sn*c.x+cs*c.y,c.z});
         }
     }
     RotorLimit limits[32];
     Vec points[32],normals[32];
-    struct Pair { Vec a,b; size_t i,j; };
+    struct Pair { Vec a,b,axisA,axisB; size_t i,j,k,l; bool end; };
     Pair pairs[32];
     unsigned count=0;
     for(size_t i=0;i<mounts.size();++i) for(size_t j=i+1;j<mounts.size();++j) {
@@ -73,26 +80,53 @@ void CylinderRig::discover(RotaryState &s,Encounter &q,double h,RotaryDrive u) c
         for(size_t k=0;k<a.parts.size();++k) for(size_t l=0;l<b.parts.size();++l) {
             auto &p=a.parts[k],&r=b.parts[l];
             Vec x=centres[i][k],y=centres[j][l];
-            if(std::abs(y.z-x.z)+1e-12>=(p.length+r.length)*.5) continue;
-            ++q.tests;
-            Vec d{y.x-x.x,y.y-x.y,0};
-            double reach=p.radius+r.radius+2*travel+1e-12;
-            if(dot(d,d)>reach*reach) continue;
-            double distance=std::sqrt(dot(d,d)),gap=distance-(p.radius+r.radius);
-            require(gap>=-tolerance && distance>0);
+            Vec u=a.orientation.z,v=b.orientation.z;
+            Vec n,point;
+            bool end=false;
+            double gap;
+            bool parallel=u==v || u==v*(-1);
+            if(parallel) {
+                Vec d=y-x;
+                double axial=dot(d,u);
+                if(std::abs(axial)+1e-12>=(p.length+r.length)*.5) continue;
+                ++q.tests;
+                d=d-u*axial;
+                double reach=p.radius+r.radius+2*travel+1e-12;
+                if(dot(d,d)>reach*reach) continue;
+                double distance=std::sqrt(dot(d,d));
+                require(distance>0);
+                gap=distance-(p.radius+r.radius);
+                n=d*(1/distance);
+                point=x+n*p.radius+u*(.5*(std::max(-p.length*.5,axial-r.length*.5)+
+                                            std::min(p.length*.5,axial+r.length*.5)));
+            } else {
+                double bound=bounds[i][k]+bounds[j][l]+2*travel+skin;
+                if(dot(y-x,y-x)>bound*bound) continue;
+                ++q.tests;
+                // Keep a two-micrometre clearance around nonsmooth features
+                // so that a rim normal remains defined at the next sample.
+                auto plane=detail::approach({x,u,p.radius,p.length*.5},{y,v,r.radius,r.length*.5},
+                                            2*travel+skin);
+                if(!plane) continue;
+                n=plane->normal;
+                point=plane->point;
+                end=plane->end;
+                gap=plane->gap;
+            }
+            require(gap>=-tolerance);
             q.depth=std::max(q.depth,-gap);
             if(gap<=1e-10) ++q.touches;
             if(!h) continue;
-            Vec n=d*(1/distance);
-            Vec arms=basis(slot(j,mounts.size()))*cross(y-b.origin,n).z-
-                     basis(slot(i,mounts.size()))*cross(x-a.origin,n).z;
+            // For a surface of revolution the contact's radial offset
+            // contributes zero torque about the cylinder's own axis.
+            Vec arms=basis(slot(j,mounts.size()))*dot(v,cross(y-b.origin,n))-
+                     basis(slot(i,mounts.size()))*dot(u,cross(x-a.origin,n));
             if(dot(arms,arms)<1e-24) continue; // concentric on bearings, no leverage
             require(count<32);
-            points[count]=x+n*p.radius;
-            points[count].z=.5*(std::max(x.z-p.length*.5,y.z-r.length*.5)+
-                                  std::min(x.z+p.length*.5,y.z+r.length*.5));
+            points[count]=point;
             normals[count]=n;
-            pairs[count]={x-a.origin,y-b.origin,slot(i,mounts.size()),slot(j,mounts.size())};
+            pairs[count]={x-a.origin,y-b.origin,u,v,slot(i,mounts.size()),slot(j,mounts.size()),k,l,end};
+            if(!parallel) gap-=skin;
             limits[count++]={arms,-std::max(0.,gap)/h};
         }
     }
@@ -110,13 +144,13 @@ void CylinderRig::discover(RotaryState &s,Encounter &q,double h,RotaryDrive u) c
         bool resolved=true;
         for(unsigned i=0;i<count;++i) {
             auto p=pairs[i];
-            auto arm=[&](Vec r,size_t j) {
+            auto arm=[&](Vec r,Vec axis,size_t j) {
                 double a=v[j]*h*.5;
                 double c=std::cos(a),sine=std::sin(a);
-                Vec mid{r.x*c-r.y*sine,r.y*c+r.x*sine,0};
-                return basis(j)*(cross(mid,normals[i]).z*(a?sine/a:1.));
+                Vec mid=r*c+cross(axis,r)*sine;
+                return basis(j)*(dot(axis,cross(mid,normals[i]))*(a?sine/a:1.));
             };
-            auto corrected=arm(p.b,p.j)-arm(p.a,p.i);
+            auto corrected=arm(p.b,p.axisB,p.j)-arm(p.a,p.axisA,p.i);
             if(dot(corrected,v)<limits[i].minimumSpeed-1e-9 && dot(corrected,corrected)>1e-24) {
                 if(pass<5) limits[i].arms=corrected;
                 resolved=false;
@@ -128,9 +162,13 @@ void CylinderRig::discover(RotaryState &s,Encounter &q,double h,RotaryDrive u) c
         double impulse=solution.impulse[i];
         if(!impulse) continue;
         ++q.pushes;
+        q.endPushes+=pairs[i].end;
         q.reaction=q.reaction+limits[i].arms*impulse;
         s.contactLoss+=std::max(0.,-dot(limits[i].arms,v)*impulse);
         if(impulse>q.peakImpulse) {
+            auto pair=pairs[i];
+            q.owners={pair.i,pair.j==2?mounts.size()-1:pair.j};
+            q.parts={pair.k,pair.l};
             q.point=points[i];
             q.normal=normals[i];
             q.peakImpulse=impulse;
@@ -175,7 +213,7 @@ bool CylinderRig::reposition(std::span<const Vec> origins) {
     require(origins.size()==mounts.size());
     auto next=mounts;
     for(size_t i=0;i<next.size();++i) {
-        require(length(origins[i])<1e4 && origins[i].z==next[i].origin.z);
+        require(length(origins[i])<1e4);
         next[i].origin=origins[i];
     }
     // Check the reference pose too, as it must remain a valid recipe for
@@ -184,11 +222,23 @@ bool CylinderRig::reposition(std::span<const Vec> origins) {
         auto &a=mounts[i],&b=mounts[j];
         auto where=[&](size_t index,Vec p) {
             double t=state.angle[slot(index,mounts.size())],c=std::cos(t),s=std::sin(t);
-            return mounts[index].origin+Vec{c*p.x-s*p.y,s*p.x+c*p.y,p.z};
+            return mounts[index].at({c*p.x-s*p.y,s*p.x+c*p.y,p.z});
         };
         Vec shift=(origins[j]-b.origin)-(origins[i]-a.origin);
         double squared=dot(shift,shift);
         for(auto &p:a.parts) for(auto &r:b.parts) {
+            if(oriented || shift.z) {
+                auto clear=[&](Vec x,Vec y,Vec sweep) {
+                    try {
+                        auto plane=detail::approach({x,a.orientation.z,p.radius,p.length*.5},
+                                                    {y,b.orientation.z,r.radius,r.length*.5},1e-10,sweep);
+                        return !plane || plane->gap>=-1e-10;
+                    } catch(const std::invalid_argument &) {return false;}
+                };
+                if(!clear(next[i].at(p.centre),next[j].at(r.centre),{}) ||
+                   !clear(where(i,p.centre),where(j,r.centre),shift)) return false;
+                continue;
+            }
             Vec delta=where(j,r.centre)-where(i,p.centre);
             if(std::abs(delta.z)+1e-12>=(p.length+r.length)*.5) continue;
             delta.z=0;
@@ -210,10 +260,11 @@ void CylinderRig::stop() {
 
 save::Bytes CylinderRig::checkpoint() const {
     records::Writer w;
-    w.put(0x31594c43); // CLY1
+    w.put(oriented?0x32594c43:0x31594c43); // CLY2 or original CLY1
     w.put(unsigned(mounts.size()));
     for(auto &m:mounts) {
         w.vec(m.origin);
+        if(oriented) {w.vec(m.orientation.x);w.vec(m.orientation.y);w.vec(m.orientation.z);}
         w.put(unsigned(m.parts.size()));
         for(auto &p:m.parts) {
             w.vec(p.centre);

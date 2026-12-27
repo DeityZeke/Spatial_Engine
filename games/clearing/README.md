@@ -6,6 +6,31 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Cross Lab
+
+Launch [Microvoxel](../microvoxel/CrossLab.cmd) or [Traditional 3D](../traditional_3d/CrossLab.cmd). Press **P** to start the horizontal shaft. Its upright wooden wheel pushes the dowels on a horizontal board below it. Watch the output turn on a vertical bearing.
+
+![Cross Lab showing the pegs under load in red](cross.png)
+
+**Compare reach.** Each number starts a fresh paused trial. Try **8**, **P** with 12 mm dowels. The shafts are close but the short pegs miss. Press **9**, **P** for 36 mm dowels. Their rims now catch each other. Press **2**, **P** to return to 55 mm dowels. Red highlights identify the pair with the strongest push in the last tick. **End push** means at least one impulse involved an end or rim that tick. Contact numbers are average signed torques on the input and output.
+
+**Try a fault.** Select **5**, **P**. One fat dowel stops the assembly. Reverse with **R** to back out. In **4** two missing pegs interrupt the output. Try **B** to brake a running output, then release it. **G** slides the vertical support 90 mm along the bench. Reinsertion can be blocked. Pause and step with **.** to try a different alignment.
+
+| Preset | What changes |
+|---|---|
+| 1 Smooth | Remove all pins. The board faces remain clear. |
+| 2 Regular | Twelve 55 mm dowels on each wheel. |
+| 3 Uneven | Shift the spacing on the output. |
+| 4 Missing | Omit two adjacent output pegs. |
+| 5 Oversize | Enlarge one output peg. |
+| 6 Wide | Start with the output moved away. |
+| 7 Larger | Drive sixteen pegs on a larger, heavier board. Compare accumulated turns. |
+| 8 Short / 9 Tips | Change only the length of both sets of pegs. |
+
+**V** cycles five views, including a close view of the crossing. **T** slows time, **H** hides the overlay and highlights. The remaining [Peg Lab controls](#peg-lab) apply. **F5 / F9** use a separate Cross Lab slot for each client. **Home** restores the regular perpendicular fixture.
+
+[Contact model](../../src/README.md#oriented-cylinders) · [Nine measured layouts](../../benchmarks/results/README.md#perpendicular-shafts)
+
 ## Peg Lab
 
 Launch [Microvoxel](../microvoxel/PegLab.cmd) or [Traditional 3D](../traditional_3d/PegLab.cmd). Press **P** to run. Watch the cream arrows on the wooden faces and the accumulated turns under each RPM reading. Both shafts start at rest. The input has 5 N·m of drive and the output has 2 N·m of resistance.
