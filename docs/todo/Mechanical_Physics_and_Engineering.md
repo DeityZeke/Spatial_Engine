@@ -11,7 +11,9 @@ Next integration candidate is a mechanically operated sluice. Let a guided edge 
 
 ### M1t retained geometric transmission
 
-**Proposed experiment.** Keep the [loaded M1k windmill](../../games/clearing/README.md#mill-lab) as the geometric reference and the [M1s population cases](../../benchmarks/results/Mechanical_Scale.md) as scale controls. The earlier [tooth-contact study](../../benchmarks/results/README.md#adaptive-gear-contact) supplies a comparison for conventional profiles. The peg solver still discovers its contacts geometrically.
+**Experiment completed for regular crossed peg rings, 27 December 2026.** [Results and limits](../../benchmarks/results/Mill_Retention.md) · [Engine contract](../../src/README.md#retained-peg-crossing). Press **F** in Mill Lab for the exact comparison. The retained crossing selects potential contacts from shaft phase. Motion, reaction and end contacts still require integration. The headless local interval method advances farther with measurable phase error. Automatic damage, compliance and arbitrary transmissions remain open.
+
+**Original experiment brief.** Keep the [loaded M1k windmill](../../games/clearing/README.md#mill-lab) as the geometric reference and the [M1s population cases](../../benchmarks/results/Mechanical_Scale.md) as scale controls. The earlier [tooth-contact study](../../benchmarks/results/README.md#adaptive-gear-contact) supplies a comparison for conventional profiles. The peg solver still discovers its contacts geometrically.
 
 1. **Discover.** Record supporting frames, geometry revisions, contact positions, normals, signed arms, relative phase and separation bounds. Check an entire relative geometric cycle. Test a missing peg away from the starting contact and a clearance defect. Startup alone cannot certify later travel.
 2. **Retain.** Derive admissible phase intervals and loaded flanks from the evidence. Preserve genuine gaps, backlash and interrupted engagement. Advance compatible motion using coupled inertia, current drive and load reactions. Resample wind and steering as needed. Changing speed alone need not discard valid geometric evidence. Do not prescribe a peg ratio from component names.
@@ -27,7 +29,7 @@ Compare discovery time, retained time, periodic checks, memory and invalidation 
 
 ### M1s and M2a progress · 27 December 2026
 
-Retain [Mill Lab](../../games/clearing/README.md#mill-lab) as the M1 regression fixture. [M1s](../../benchmarks/results/Mechanical_Scale.md) shows acceleration cost at scale and synchronized invalidation spikes. Investigate retained unlabelled peg relationships later. These are independent populations with up to three shaft coordinates each.
+Retain [Mill Lab](../../games/clearing/README.md#mill-lab) as the M1 regression fixture. [M1s](../../benchmarks/results/Mechanical_Scale.md) shows acceleration cost at scale and synchronized invalidation spikes. See the [M1t comparison](#m1t-retained-geometric-transmission) for the regular crossing. These are independent populations with up to three shaft coordinates each.
 
 [Block Lab](../../games/clearing/README.md#block-lab) opens M01 with uniform boxes translating in the XY plane. Compare gravity, pinning, momentum transfer, stack reactions, pressure and grip. [Resting stacks](../../benchmarks/results/README.md#block-motion-and-rest) retain loads until a change invalidates their own group. Fixed orientation precludes tipping. Fixture refits are external experiments. No material is processed.
 

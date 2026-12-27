@@ -327,6 +327,7 @@ These proposed variants supplement the catalog. The listed IDs identify related 
 
 | Experiment | Controlled comparison and adverse case | Checks and measurements |
 |---|---|---|
+| [Retained crossing](../benchmarks/results/Mill_Retention.md) (F-08, F-27, F-37, S-24) | Loaded mill, intact and edited rings | Compare first impact with the measured rim section, require identical checkpoints at matched steps, track cost, drift and losses separately when interval policy changes. |
 | [Mechanical populations](../benchmarks/results/Mechanical_Scale.md) (F-08, F-09, F-37) | Independent machines, healthy and disturbed relationships | Compare isolated checkpoints, activation bursts, resident and active counts, acceleration and later running cost. |
 | [Settling and wake](../benchmarks/results/Basin_Spill.md) (F-11, F-37, S-04, S-08, S-24) | Two finite feeds, bed edits, idle and restore | Check projected depth, exact detail, rejection and conservation against W2. Record both retained storage and transition costs. |
 | [Primed line](../benchmarks/results/Water_Line.md) (F-02, F-11, S-09, S-10, S-24) | Static, regulated, reversing, isolated and broken | Check trapped stock, heat arrival, falling head, joint rejection and ordered restart. |

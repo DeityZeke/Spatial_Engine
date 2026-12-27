@@ -54,6 +54,9 @@ struct Encounter {
     Vec driveWork{},contactWork{};
     Vec point{},normal{},reaction{}; // strongest witness and total signed angular impulses
     unsigned steps{},tests{},touches{},pushes{},endPushes{};
+    uint64_t candidates{}; // pairs visited, including endpoint validation
+    unsigned reused{},entries{},exits{},flanks{}; // qualified steps, transitions, side rows
+    unsigned rims{},retries{};
     double depth{},peakImpulse{};
     std::array<size_t,2> owners{},parts{}; // indices of the strongest witness
 };
@@ -66,7 +69,15 @@ class CylinderRig {
     bool oriented{},panelled{};
     RotaryState state;
     Encounter stats;
-    void discover(RotaryState &,Encounter &,double h,RotaryDrive) const;
+    // Optional derived evidence. A slot is one angular pitch on a regular
+    // ring. Only three neighbouring slots can enter the crossing per side.
+    struct Crossing {
+        double slotsPerRadian{},inputZero{},outputZero{},reach{};
+        int count{};
+    } crossing;
+    bool requested{},usingCrossing{};
+    Crossing qualify() const;
+    void discover(RotaryState &,Encounter &,double h,RotaryDrive,double trialArc=0) const;
 public:
     explicit CylinderRig(std::vector<Spindle>,std::optional<Carrier> = {});
     const auto &support() const {return carrier;}
@@ -74,7 +85,12 @@ public:
     Vec inertias() const {return inertia;}
     RotaryState accepted() const {return state;}
     Encounter last() const {return stats;}
-    void advance(RotaryDrive,double seconds,double maxTurn=.003);
+    bool setRetained(bool enable);
+    bool retained() const {return crossing.count!=0;}
+    bool requestedRetention() const {return requested;}
+    // Local arc trials change the numerical path. The default always uses
+    // the original energy bound, even when the crossing is retained.
+    void advance(RotaryDrive,double seconds,double maxTurn=.003,bool localArc=false);
     // Instantaneous fixture edit at fixed angles. Test the entire translation.
     bool reposition(std::span<const Vec> origins);
     void stop();

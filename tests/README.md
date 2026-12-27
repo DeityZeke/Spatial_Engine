@@ -27,6 +27,10 @@
 
 [settled_basin](basin.cpp) compares levels and pressure to independent lattice counts, checks separate owners on opposite sides of a crest and rejects unsupported geometry. Fill, drain, displacement and repeated edit controls reconcile liquid kg and sensible joules. [Evidence](../benchmarks/results/Settled_Basin.md)
 
+## Retained peg crossing
+
+[Mechanical retention tests](mill_retention.cpp) check the first input angle against a circle and rim calculation in both directions. The neighbouring peg reaches the output rim before the bottom peg reaches the side. Compare forces via impulses, strongest witnesses, spin, yaw, output, contact work, losses and checkpoints on the nine [Mill Lab](../games/clearing/README.md#mill-lab) kits. Test an interrupted ring, oversized peg and offset peg away from startup contact. Include accepted and rejected separation edits, rejected steps and repeated restoration. Local intervals use separate work, conservation, retry and detailed pose checks. [Measurements](../benchmarks/results/Mill_Retention.md)
+
 ## Moving head transmission
 
 - [Rolling grindstone](cylinders.cpp) compares reflected kinetic energy with translation and two perpendicular rotations. Follow a material point through bottom contact by central differences at three angles in both directions. Reject invalid dimensions, a wheel on the input and a changed load on restore. [Mill Lab](mechanical_lab.cpp) disconnects a running machine, checks continued work without peg impulses and compares uninterrupted coasting to restart.

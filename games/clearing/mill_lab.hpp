@@ -16,11 +16,12 @@ public:
     int speed() const {return blowing?wind:0;}
     bool apart() const {return separated;}
     const auto &body() const {return rig;}
+    bool setRetained(bool enable) {return rig.setRetained(enable);}
     const auto &settings() const {return controls;}
     Rigid frame() const;
     Vec air() const;
     mechanics::BearingLoads loads() const;
-    void advance(double arc=.003,double seconds=1./60);
+    void advance(double arc=.003,double seconds=1./60,bool localArc=false);
     const char *key(int);
     Scene scene(Style,bool) const;
     save::Bytes checkpoint() const;

@@ -336,7 +336,9 @@ struct Game {
                         blocks=BlockLab::restore(save::read(file));
                         slowTick=0;
                     } else if(mill) {
+                        bool retain=mill->body().requestedRetention();
                         mill=MillLab::restore(save::read(file));
+                        mill->setRetained(retain);
                         slowTick=0;
                     } else if(yawLab) {
                         yawLab=YawLab::restore(save::read(file));

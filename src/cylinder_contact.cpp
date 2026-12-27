@@ -111,9 +111,77 @@ CylinderRig::CylinderRig(std::vector<Spindle> s,std::optional<Carrier> moving)
     stats={};
 }
 
+// Prove the crossing for *all* relative phases. In bearing coordinates
+// the input ring passes the bottom of its circle, the output passes the
+// top. Outside those two arcs a fixed separating plane suffices. Inside,
+// the two flanks are the signed X separation of the peg centres, offset
+// by their radii. Finite cap contacts still require a distance query.
+CylinderRig::Crossing CylinderRig::qualify() const {
+    if(mounts.size()!=2) return {};
+    auto &a=mounts[0],&b=mounts[1];
+    if(a.orientation.x!=Vec{1,0,0} || a.orientation.y!=Vec{0,1,0} || a.orientation.z!=Vec{0,0,1} ||
+       b.orientation.x!=Vec{1,0,0} || b.orientation.y!=Vec{0,0,1} || b.orientation.z!=Vec{0,-1,0} ||
+       a.origin.x!=b.origin.x || a.parts.size()!=b.parts.size()) return {};
+    // Coaxial supports precede the two cyclic lists. Never fill in a
+    // missing slot or infer motion from the nominal number of teeth.
+    auto first=[](const Spindle &m) {
+        size_t i=0;
+        while(i<m.parts.size() && m.parts[i].centre.x==0 && m.parts[i].centre.y==0) ++i;
+        return i;
+    };
+    size_t start=first(a);
+    int count=int(a.parts.size()-start);
+    if(first(b)!=start || count<4) return {};
+    constexpr double pi=std::numbers::pi;
+    double pitch=2*pi/count;
+    auto ring=[&](const Spindle &m) {
+        auto &p=m.parts[start];
+        auto c=p.centre;
+        if(std::hypot(c.x,c.y)<1e-5) return false;
+        for(int i=1;i<count;++i) {
+            auto &r=m.parts[start+i];
+            double cs=std::cos(i*pitch),sn=std::sin(i*pitch);
+            if(r.radius!=p.radius || r.length!=p.length || r.centre.z!=c.z ||
+               std::abs(r.centre.x-(cs*c.x-sn*c.y))>1e-12 ||
+               std::abs(r.centre.y-(sn*c.x+cs*c.y))>1e-12) return false;
+        }
+        return true;
+    };
+    if(!ring(a) || !ring(b)) return {};
+    // advance bounds each centre's arc by 0.1 times the smallest
+    // cylinder radius. Check the actual bound again at point of use.
+    double reach=.2*radius+skin+1e-10;
+    auto arm=[](const Cylinder &p) {return std::hypot(p.centre.x,p.centre.y);};
+    auto &p=a.parts[start],&r=b.parts[start];
+    double dy=a.origin.y-(b.origin.y-r.centre.z),dz=a.origin.z+p.centre.z-b.origin.z;
+    // Require a real crossing with both centre lines inside the lengths.
+    if(std::abs(dy-arm(p))>=r.length*.5 || std::abs(dz-arm(r))>=p.length*.5) return {};
+    // Nearest slot and one on each side cover 1.5 pitches either way.
+    // Leave extra margin for phase reduction and the ring fit tolerance.
+    double edge=std::cos(1.5*pitch);
+    if(dy-arm(p)*edge<=p.radius+r.length*.5+reach+1e-7 ||
+       dz-arm(r)*edge<=r.radius+p.length*.5+reach+1e-7) return {};
+    // Coaxial parts are stationary. Bound their support against each
+    // opposite circle swept through a full turn along Y or Z.
+    for(size_t i=0;i<a.parts.size();++i) for(size_t j=0;j<b.parts.size();++j) {
+        if(i>=start && j>=start) continue;
+        auto &x=a.parts[i],&y=b.parts[j];
+        double gapY=std::abs(a.origin.y-(b.origin.y-y.centre.z))-arm(x)-x.radius-y.length*.5;
+        double gapZ=std::abs(a.origin.z+x.centre.z-b.origin.z)-arm(y)-y.radius-x.length*.5;
+        if(std::max(gapY,gapZ)<=reach) return {};
+    }
+    return {1/pitch,(-pi*.5-std::atan2(p.centre.y,p.centre.x))/pitch,
+            (pi*.5-std::atan2(r.centre.y,r.centre.x))/pitch,reach,count};
+}
+bool CylinderRig::setRetained(bool enable) {
+    requested=enable;
+    crossing=enable?qualify():Crossing{};
+    return retained();
+}
+
 // A passive contact cannot increase kinetic energy. Bound each centre's
 // travel from the externally driven energy, then test every reachable pair.
-void CylinderRig::discover(RotaryState &s,Encounter &q,double h,RotaryDrive u) const {
+void CylinderRig::discover(RotaryState &s,Encounter &q,double h,RotaryDrive u,double trialArc) const {
     Vec mass=inertia;
     if(!mass.y) mass.y=1;
     Vec momentum=product(s.speed,mass)+u.torque*h;
@@ -123,82 +191,154 @@ void CylinderRig::discover(RotaryState &s,Encounter &q,double h,RotaryDrive u) c
     // Discover contacts in the rotating carrier frame. The stationary
     // output turns there by output + yaw because its axis is reversed.
     if(carrier && !u.lockCarrier) travel*=std::sqrt(2.);
+    if(trialArc) travel=trialArc*offset;
     auto project=[&](Vec row) {
         if(u.lockInput) row.x=0;
         if(u.lockCarrier) row.y=0;
         return row;
     };
-    Vec centres[3][64];
-    double bounds[3][64];
-    for(size_t i=0;i<mounts.size();++i) {
-        double angle=carrier && i?relativeOutput(s.angle):s.angle[slot(i,mounts.size())],cs=std::cos(angle),sn=std::sin(angle);
-        size_t j=0;
-        for(auto &p:mounts[i].parts) {
-            auto c=p.centre;
-            if(oriented) bounds[i][j]=p.radius+p.length*.5;
-            centres[i][j++]=mounts[i].at({cs*c.x-sn*c.y,sn*c.x+cs*c.y,c.z});
-        }
-    }
     RotorLimit limits[32];
     Vec points[32],normals[32],physical[32];
     struct Pair { Vec a,b,axisA,axisB; size_t i,j,k,l; bool end; };
     Pair pairs[32];
     unsigned count=0;
-    for(size_t i=0;i<mounts.size();++i) for(size_t j=i+1;j<mounts.size();++j) {
+    auto constrain=[&](size_t i,size_t j,size_t k,size_t l,Vec x,Vec y,Vec n,Vec point,
+                       bool end,bool parallel,double gap) {
         auto &a=mounts[i],&b=mounts[j];
-        for(size_t k=0;k<a.parts.size();++k) for(size_t l=0;l<b.parts.size();++l) {
-            auto &p=a.parts[k],&r=b.parts[l];
-            Vec x=centres[i][k],y=centres[j][l];
-            Vec u=a.orientation.z,v=b.orientation.z;
-            Vec n,point;
-            bool end=false;
-            double gap;
-            bool parallel=u==v || u==v*(-1);
-            if(parallel) {
-                Vec d=y-x;
-                double axial=dot(d,u);
-                if(std::abs(axial)+1e-12>=(p.length+r.length)*.5) continue;
-                ++q.tests;
-                d=d-u*axial;
-                double reach=p.radius+r.radius+2*travel+1e-12;
-                if(dot(d,d)>reach*reach) continue;
-                double distance=std::sqrt(dot(d,d));
-                require(distance>0);
-                gap=distance-(p.radius+r.radius);
-                n=d*(1/distance);
-                point=x+n*p.radius+u*(.5*(std::max(-p.length*.5,axial-r.length*.5)+
-                                            std::min(p.length*.5,axial+r.length*.5)));
-            } else {
-                double bound=bounds[i][k]+bounds[j][l]+2*travel+skin;
-                if(dot(y-x,y-x)>bound*bound) continue;
-                ++q.tests;
-                // Keep a two-micrometre clearance around nonsmooth features
-                // so that a rim normal remains defined at the next sample.
-                auto plane=detail::approach({x,u,p.radius,p.length*.5},{y,v,r.radius,r.length*.5},
-                                            2*travel+skin);
-                if(!plane) continue;
-                n=plane->normal;
-                point=plane->point;
-                end=plane->end;
-                gap=plane->gap;
+        Vec u=a.orientation.z,v=b.orientation.z;
+        require(gap>=-tolerance);
+        q.depth=std::max(q.depth,-gap);
+        if(gap<=1e-10) ++q.touches;
+        if(!h) return;
+        // For a surface of revolution the contact's radial offset
+        // contributes zero torque about the cylinder's own axis.
+        Vec arms=basis(slot(j,mounts.size()))*dot(v,cross(y-b.origin,n))-
+                 basis(slot(i,mounts.size()))*dot(u,cross(x-a.origin,n));
+        if(carrier) arms.y=arms.z; // transpose of the relative velocity map
+        if(dot(project(arms),project(arms))<1e-24) return; // concentric on bearings, no leverage
+        require(count<32);
+        points[count]=point;
+        normals[count]=n;
+        pairs[count]={x-a.origin,y-b.origin,u,v,slot(i,mounts.size()),slot(j,mounts.size()),k,l,end};
+        if(!parallel) gap-=skin;
+        physical[count]=arms;
+        limits[count++]={project(arms),-std::max(0.,gap)/h};
+    };
+    double out=relativeOutput(s.angle);
+    double reach=2*travel+skin;
+    if(retained() && reach<=crossing.reach && std::abs(s.angle.x)<1e6 && std::abs(out)<1e6) {
+        if(h) ++q.reused;
+        // Address the live slots directly from phase. Preserve original
+        // pair order through the wrap for deterministic contact ties.
+        struct Slot {size_t index; Vec centre;};
+        auto slots=[&](const Spindle &m,double angle,double zero) {
+            int n=crossing.count;
+            int nearest=int(std::floor(zero-angle*crossing.slotsPerRadian+.5))%n;
+            if(nearest<0) nearest+=n;
+            int ids[3]={nearest-1,nearest,nearest+1};
+            if(!nearest) {ids[0]=0;ids[1]=1;ids[2]=n-1;}
+            if(nearest==n-1) {ids[0]=0;ids[1]=n-2;ids[2]=n-1;}
+            double cs=std::cos(angle),sn=std::sin(angle);
+            std::array<Slot,3> result;
+            for(int i=0;i<3;++i) {
+                size_t k=m.parts.size()-n+ids[i];
+                auto c=m.parts[k].centre;
+                result[i]={k,m.at({cs*c.x-sn*c.y,sn*c.x+cs*c.y,c.z})};
             }
-            require(gap>=-tolerance);
-            q.depth=std::max(q.depth,-gap);
-            if(gap<=1e-10) ++q.touches;
-            if(!h) continue;
-            // For a surface of revolution the contact's radial offset
-            // contributes zero torque about the cylinder's own axis.
-            Vec arms=basis(slot(j,mounts.size()))*dot(v,cross(y-b.origin,n))-
-                     basis(slot(i,mounts.size()))*dot(u,cross(x-a.origin,n));
-            if(carrier) arms.y=arms.z; // transpose of the relative velocity map
-            if(dot(project(arms),project(arms))<1e-24) continue; // concentric on bearings, no leverage
-            require(count<32);
-            points[count]=point;
-            normals[count]=n;
-            pairs[count]={x-a.origin,y-b.origin,u,v,slot(i,mounts.size()),slot(j,mounts.size()),k,l,end};
-            if(!parallel) gap-=skin;
-            physical[count]=arms;
-            limits[count++]={project(arms),-std::max(0.,gap)/h};
+            return result;
+        };
+        auto &a=mounts[0],&b=mounts[1];
+        auto input=slots(a,s.angle.x,crossing.inputZero),output=slots(b,out,crossing.outputZero);
+        auto &p=a.parts.back(),&r=b.parts.back();
+        q.candidates+=9;
+        for(auto [k,x]:input) for(auto [l,y]:output) {
+            Vec d=y-x;
+            if(std::abs(d.x)>p.radius+r.radius+reach ||
+               std::abs(d.y)>p.radius+r.length*.5+reach ||
+               std::abs(d.z)>r.radius+p.length*.5+reach) continue;
+            if(std::abs(d.z)<=p.length*.5 && std::abs(d.y)<=r.length*.5 && d.x!=0) {
+                // Side-to-side: the common normal is the crossing X axis.
+                // Re-evaluate the actual arms, allowing release and reversal.
+                ++q.flanks;
+                Vec n{d.x<0?-1.:1.,0,0};
+                constrain(0,1,k,l,x,y,n,x+Vec{0,0,d.z}+n*p.radius,false,false,
+                          std::abs(d.x)-p.radius-r.radius);
+            } else if(trialArc && std::abs(d.z)<=p.length*.5 && std::abs(d.x)>r.radius) {
+                // The nearest output rim point lies inside the input's
+                // axial span. Its XY section gives the exact support plane.
+                ++q.rims;
+                Vec edge{d.x-std::copysign(r.radius,d.x),d.y-std::copysign(.5*r.length,d.y),0};
+                double distance=std::sqrt(dot(edge,edge));
+                if(distance>p.radius+reach) continue;
+                Vec n=edge*(1/distance);
+                constrain(0,1,k,l,x,y,n,x+Vec{0,0,d.z}+n*p.radius,true,false,distance-p.radius);
+            } else if(trialArc && std::abs(d.y)<=r.length*.5 && std::abs(d.x)>p.radius) {
+                ++q.rims;
+                Vec edge{d.x-std::copysign(p.radius,d.x),0,d.z-std::copysign(.5*p.length,d.z)};
+                double distance=std::sqrt(dot(edge,edge));
+                if(distance>r.radius+reach) continue;
+                Vec n=edge*(1/distance);
+                constrain(0,1,k,l,x,y,n,x+(d-edge),true,false,distance-r.radius);
+            } else {
+                ++q.tests;
+                auto plane=detail::approach({x,a.orientation.z,p.radius,p.length*.5},
+                                            {y,b.orientation.z,r.radius,r.length*.5},reach);
+                if(plane) constrain(0,1,k,l,x,y,plane->normal,plane->point,plane->end,false,plane->gap);
+            }
+        }
+    } else {
+        Vec centres[3][64];
+        double bounds[3][64];
+        for(size_t i=0;i<mounts.size();++i) {
+            double angle=carrier && i?relativeOutput(s.angle):s.angle[slot(i,mounts.size())],cs=std::cos(angle),sn=std::sin(angle);
+            size_t j=0;
+            for(auto &p:mounts[i].parts) {
+                auto c=p.centre;
+                if(oriented) bounds[i][j]=p.radius+p.length*.5;
+                centres[i][j++]=mounts[i].at({cs*c.x-sn*c.y,sn*c.x+cs*c.y,c.z});
+            }
+        }
+        for(size_t i=0;i<mounts.size();++i) for(size_t j=i+1;j<mounts.size();++j) {
+            auto &a=mounts[i],&b=mounts[j];
+            q.candidates+=a.parts.size()*b.parts.size();
+            for(size_t k=0;k<a.parts.size();++k) for(size_t l=0;l<b.parts.size();++l) {
+                auto &p=a.parts[k],&r=b.parts[l];
+                Vec x=centres[i][k],y=centres[j][l];
+                Vec u=a.orientation.z,v=b.orientation.z;
+                Vec n,point;
+                bool end=false;
+                double gap;
+                bool parallel=u==v || u==v*(-1);
+                if(parallel) {
+                    Vec d=y-x;
+                    double axial=dot(d,u);
+                    if(std::abs(axial)+1e-12>=(p.length+r.length)*.5) continue;
+                    ++q.tests;
+                    d=d-u*axial;
+                    double reach=p.radius+r.radius+2*travel+1e-12;
+                    if(dot(d,d)>reach*reach) continue;
+                    double distance=std::sqrt(dot(d,d));
+                    require(distance>0);
+                    gap=distance-(p.radius+r.radius);
+                    n=d*(1/distance);
+                    point=x+n*p.radius+u*(.5*(std::max(-p.length*.5,axial-r.length*.5)+
+                                                std::min(p.length*.5,axial+r.length*.5)));
+                } else {
+                    double bound=bounds[i][k]+bounds[j][l]+2*travel+skin;
+                    if(dot(y-x,y-x)>bound*bound) continue;
+                    ++q.tests;
+                    // Keep a two-micrometre clearance around nonsmooth features
+                    // so that a rim normal remains defined at the next sample.
+                    auto plane=detail::approach({x,u,p.radius,p.length*.5},{y,v,r.radius,r.length*.5},
+                                                2*travel+skin);
+                    if(!plane) continue;
+                    n=plane->normal;
+                    point=plane->point;
+                    end=plane->end;
+                    gap=plane->gap;
+                }
+                constrain(i,j,k,l,x,y,n,point,end,parallel,gap);
+            }
         }
     }
     if(!h) return;
@@ -267,7 +407,7 @@ void CylinderRig::discover(RotaryState &s,Encounter &q,double h,RotaryDrive u) c
     s.angle=s.angle+v*h;
     s.speed=v;
 }
-void CylinderRig::advance(RotaryDrive u,double seconds,double maxTurn) {
+void CylinderRig::advance(RotaryDrive u,double seconds,double maxTurn,bool localArc) {
     require(seconds>0 && seconds<=.1 && maxTurn>0 && maxTurn<=.01 &&
             length(u.torque)<1e6 && (inertia.y || !u.torque.y) &&
             u.drag>=0 && u.load>=0 && u.brake>=0 && u.drag+u.load+u.brake<1e6);
@@ -282,17 +422,52 @@ void CylinderRig::advance(RotaryDrive u,double seconds,double maxTurn) {
     // Bound angular travel even when a light part receives all available
     // energy. Also keep centre travel small compared to the smallest radius.
     double arc=std::min(maxTurn,radius*.1/std::max(offset,radius));
+    double budget=arc;
     if(carrier && !u.lockCarrier) arc/=std::sqrt(2.);
+    bool usingNow=usingCrossing;
     for(double left=seconds;left>0;) {
         require(++q.steps<=4096);
-        double speed=std::sqrt(2*energy(s.speed,inertia)/minimum)+left*length(u.torque)/minimum;
-        double h=std::min(left,arc/std::max(1e-10,speed));
-        discover(s,q,h,u);
+        auto prior=q.reused;
+        double h=0;
+        if(localArc && retained() && std::abs(s.angle.x)<1e6 && std::abs(relativeOutput(s.angle))<1e6) {
+            // Predict a longer interval from the two actual phase rates.
+            // Only accept after checking both solved displacements, including
+            // any reversal or impulse. No assumption of a fixed speed ratio.
+            auto rate=[&](Vec v){return std::max(std::abs(v.x),std::abs(relativeOutput(v)));};
+            double estimate=rate(s.speed)+left*length(u.torque)*std::sqrt(2.)/minimum;
+            h=std::min(left,.96*budget/std::max(1e-10,estimate));
+            auto trial=s;
+            auto result=q;
+            discover(trial,result,h,u,budget);
+            if(h*rate(trial.speed)<=budget) {
+                s=trial;
+                q=result;
+            } else {
+                // Keep work counters, discard the speculative motion, impulses
+                // and energy, then retry with the conservative global bound.
+                ++q.retries;
+                q.candidates=result.candidates;
+                q.tests=result.tests;
+                q.flanks=result.flanks;
+                q.rims=result.rims;
+                h=0;
+            }
+        }
+        if(!h) {
+            double speed=std::sqrt(2*energy(s.speed,inertia)/minimum)+left*length(u.torque)/minimum;
+            h=std::min(left,arc/std::max(1e-10,speed));
+            discover(s,q,h,u);
+        }
+        bool qualified=q.reused!=prior;
+        q.entries+=qualified && !usingNow;
+        q.exits+=!qualified && usingNow;
+        usingNow=qualified;
         left-=h;
     }
     s.time+=seconds;
     discover(s,q,0,{}); // validate final geometry before publishing
     require(std::abs(s.residual(inertia))<1e-8*(1+s.supplied));
+    usingCrossing=usingNow;
     state=s;
     stats=q;
 }
@@ -338,6 +513,7 @@ bool CylinderRig::reposition(std::span<const Vec> origins) {
         }
     }
     mounts=std::move(next);
+    if(requested) crossing=qualify();
     stats={};
     return true;
 }

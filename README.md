@@ -20,7 +20,7 @@ Try [Block Lab](games/clearing/README.md#block-lab) in [Microvoxel](games/microv
 
 New headless results cover [mechanical populations](benchmarks/results/Mechanical_Scale.md), [resting stacks](benchmarks/results/README.md#block-motion-and-rest) and [irregular water basins](benchmarks/results/Settled_Basin.md).
 
-Open [Mill Lab](games/clearing/README.md#mill-lab) in [Microvoxel](games/microvoxel/MillLab.cmd) or [Traditional 3D](games/traditional_3d/MillLab.cmd). **P** starts the mill. Press **V** once for the right-angle peg drive and again for the upright stone rolling around the basin. Try **3**, then **P** to send work through the steering motion alone.
+Open [Mill Lab](games/clearing/README.md#mill-lab) in [Microvoxel](games/microvoxel/MillLab.cmd) or [Traditional 3D](games/traditional_3d/MillLab.cmd). **P** starts the mill. **F** compares [retained peg geometry](benchmarks/results/Mill_Retention.md) with detailed contact. Press **V** once for the right-angle peg drive and again for the upright stone rolling around the basin. Try **3**, then **P** to send work through the steering motion alone.
 
 Open [Yaw Lab](games/clearing/README.md#yaw-lab) in [Microvoxel](games/microvoxel/YawLab.cmd) or [Traditional 3D](games/traditional_3d/YawLab.cmd). Press **P** to watch a tail vane steer a spinning rotor. Try **5**, then **P** to see what the rotor does on its own.
 

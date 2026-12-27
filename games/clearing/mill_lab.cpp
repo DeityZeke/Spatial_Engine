@@ -50,18 +50,23 @@ BearingLoads MillLab::loads() const {
     return bearingLoads(frame(),s.speed.y,s.angle.x,s.speed.x,rig.support()->panels,
                         rig.geometry().front().panels,[v=air()](Vec){return Air{v,1.225};});
 }
-void MillLab::advance(double arc,double seconds) {
+void MillLab::advance(double arc,double seconds,bool localArc) {
     auto u=controls;
     auto q=loads();
     u.torque={q.spin,q.carrier+q.childOnCarrier,0};
-    rig.advance(u,seconds,arc);
+    rig.advance(u,seconds,arc,localArc);
 }
 const char *MillLab::key(int k) {
     if(k>='1' && k<='9') {
+        bool retain=rig.requestedRetention();
         *this=MillLab(k-'0');
+        setRetained(retain);
         return "Fresh trial   /   P  Run";
     }
     switch(k) {
+    case 'F':
+        setRetained(!rig.requestedRetention());
+        return !rig.requestedRetention()?"Detailed geometry":rig.retained()?"Crossing qualified":"Detailed   /   No crossing";
     case ' ': blowing=!blowing;break;
     case 'B': controls.brake=controls.brake?0:40;break;
     case 'L': controls.load=std::fmod(controls.load+1,13.);break;

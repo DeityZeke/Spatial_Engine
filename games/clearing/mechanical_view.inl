@@ -96,6 +96,8 @@
              body.geometry().back().wheel->roll(s.speed.z)*deg/6);
         line(724,44,ivory,"Load %.0f Nm    Brake %s",u.load,u.brake?"On":"Off");
         line(724,74,mint,"Out  %.2f J    %.2f W",s.useful,q.output.work*60);
+        line(14,104,gold,"F  %s   %llu pairs",body.retained()?"Retained":body.requestedRetention()?"Fallback":"Detailed",
+             static_cast<unsigned long long>(q.candidates));
         if(GetTickCount64()<g.until) caption(369,106,g.notice,gold);
         caption(14,472,"1 Fixed   2 Free   3 Hold rotor   4 Brake   5 Apart   6 Heavy   7 No tail   8 Long arm   9 No load     Home Reset",mint);
         caption(14,503,"J Lock head   K Lock rotor   B Brake   L Load   G Slide gear   X Stop   P Run/pause   . Step   T Slow   F5 Save   F9 Load",gold);

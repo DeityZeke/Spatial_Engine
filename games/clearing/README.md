@@ -92,6 +92,8 @@ Launch [Microvoxel](../microvoxel/MillLab.cmd) or [Traditional 3D](../traditiona
 
 ![Wind-driven machine with a tail, turning head, peg wheels, upright shaft and stone](mill.png)
 
+**F** switches between detailed contact and [retained geometry](../../benchmarks/results/Mill_Retention.md) without resetting motion. Watch the pair count below the rotor speed. It counts the last completed tick. Lower the gear with **G** to see the detailed fallback. A successful re-engagement checks the geometry again. Trial selection and F9 keep the current preference. Home restores detailed mode. The lab keeps the same step policy in both modes. The faster interval experiments run headlessly.
+
 **Press V twice for the basin.** Arm RPM measures laps around the basin. Roll RPM measures turns on the axle. The 320 mm track radius and 170 mm stone radius give about 1.88 rolls per lap. Try **T** for slow motion or **P** to pause and **.** to step. **H** hides the controls.
 
 ![Upright stone, radial axle and worn circular track in the heavy trial](mill-basin.png)
