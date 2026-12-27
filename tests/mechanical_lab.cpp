@@ -34,6 +34,67 @@ int main() {
         check(g.read().speedB>0);
         check(GearLab::restore(g.checkpoint()).read()==g.read());
     }
+    for(int kit=1;kit<=3;++kit) {
+        GearLab g(1,true);
+        g.key('0'+kit);
+        g.key('M');
+        g.key('M');
+        g.key('C');
+        g.key('L');
+        check(g.solver() && g.solver()->config().clearance==.003);
+        check(g.solver()->config().missingA==(3u<<(g.body().driver().teeth-2)));
+        for(int i=0;i<52;++i) g.advance();
+        auto saved=g.checkpoint();
+        g.key('M');
+        g.key('C');
+        check(g.checkpoint()==saved);
+        auto copy=GearLab::restore(saved);
+        for(int i=0;i<70;++i) {g.advance();copy.advance();}
+        check(copy.checkpoint()==g.checkpoint());
+        for(auto style:{Style::grid,Style::mesh}) {
+            auto count=g.scene(style,g.read()).items.size();
+            check(count<32768 && count>g.scene(style,g.read(),false).items.size());
+        }
+        g.key('G');
+        check(!g.read().engaged && GearLab::restore(g.checkpoint()).read()==g.read());
+        g.key('X');
+        for(int i=0;i<110;++i) g.advance();
+        g.key('G');
+        check(g.read().engaged && !g.read().a.omega && !g.read().speedB);
+        g.key('C');
+        check(g.time()==0 && g.solver()->config().clearance==.05);
+        saved[19]^=1;
+        try {g=GearLab::restore(saved);check(false);}
+        catch(const std::invalid_argument &) {}
+    }
+    // The same gap can be bridged, interrupt drive or leave the next
+    // tooth pushing close to radially against B. Exercise the actual presets.
+    for(int kit:{1,3}) {
+        GearLab g(kit,true);
+        g.key('M');
+        g.key('M');
+        g.key('L');
+        g.key('L');
+        int gap=0,longest=0;
+        bool started=false,recovered=false;
+        for(int i=0;i<180;++i) {
+            g.advance();
+            auto q=g.solver()->last();
+            if(q.impulses) {started=true;recovered|=gap>=5;gap=0;}
+            else if(started) longest=std::max(longest,++gap);
+        }
+        std::cout<<"kit "<<kit<<" longest "<<longest<<" B "<<g.read().speedB<<" J "<<g.solver()->last().impulses
+                 <<" arm "<<g.solver()->last().armB<<std::endl;
+        check(longest>=5 && recovered);
+        if(kit==1) check(g.read().speedB<-2);
+        else {
+            auto q=g.solver()->last();
+            check(!g.read().speedB && !g.read().a.omega && q.impulses && std::abs(q.armB)<.01);
+            g.key('R');
+            for(int j=0;j<60;++j) g.advance();
+            check(g.read().speedB>0 && g.read().a.omega<0);
+        }
+    }
     for (int kit='1';kit<='4';++kit) {
         MechanicalLab lab;
         check(lab.key(kit));

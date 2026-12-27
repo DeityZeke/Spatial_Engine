@@ -390,19 +390,31 @@ Scene MechanicalLab::scene(Style style,double radians) const {
     return std::move(b.out);
 }
 
-Scene GearLab::scene(Style style,const PairState &p) const {
+Scene GearLab::scene(Style style,const PairState &p,bool overlay) const {
     Bench b{{},style==Style::grid};
     b.room();
     b.foundation(.653,.47);
-    auto &a=gears.driver(),&d=gears.driven();
+    auto &a=gears.driver(),&d=contact?contact->driven():gears.driven();
     auto u=gears.settings();
     double x=std::remainder(p.a.radians,tau),y=std::remainder(p.angleB,tau);
     b.axle(a.mount,x);
     b.axle(d.mount,y);
     b.housing({a.mount.frame.origin.x,.42,.345},u.a.drive?brass:steel);
     b.housing({d.mount.frame.origin.x,.42,.345},u.b.brake?red:steel);
-    b.gear(a,gears.shapeA(),x,0,false);
+    b.gear(a,contact?contact->shapeA():gears.shapeA(),x,0,false);
     b.gear(d,gears.shapeB(),y,p.engaged?0:gears.stroke(),true);
+    if(contact && overlay) {
+        auto origin=a.mount.frame.origin+Vec{0,0,a.centre-a.width*.5-.014};
+        for(unsigned i=0;i<a.teeth;++i) if(contact->config().missingA&(1u<<i))
+            b.mark(origin,x+tau*i/a.teeth,a.root()*.84,a.root()*.99,.006,red);
+        auto q=contact->last();
+        if(q.impulses) {
+            auto pos=origin+q.point;
+            b.mark(pos,std::atan2(q.normal.y,q.normal.x),-.018,.032,.0016,red);
+            b.disk(pos-Vec{0,0,.003},.006,.003,ink,16);
+            b.disk(pos-Vec{0,0,.005},.004,.002,cream,16);
+        }
+    }
     return std::move(b.out);
 }
 } // namespace clearing

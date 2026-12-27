@@ -7,8 +7,10 @@ constexpr double pi=std::numbers::pi;
 void require(bool ok) {
     if(!ok) throw std::invalid_argument("invalid external gear pair");
 }
+}
 
-GearShape makeShape(const Gear &g,double stroke) {
+GearShape gearProfile(const Gear &g,double stroke,uint32_t missing) {
+    require(g.teeth>=32 || (missing>>g.teeth)==0);
     auto &s=g.mount;
     require(g.teeth>=18 && g.teeth<=160 && g.module>0 && std::isfinite(g.module));
     auto blank=[&](double offset) {
@@ -33,11 +35,18 @@ GearShape makeShape(const Gear &g,double stroke) {
     for(unsigned i=0;i<g.teeth;++i) {
         double t=i*2*pi/g.teeth;
         for(int side:{-1,1}) {
+            double start=std::max(base,g.root());
             auto point=[&](double radius,double offset) {
                 double angle=t+side*offset;
+                // Replace the absent tooth with an arc of the root blank.
+                // Preserve the same vertex count and angular order for meshing.
+                if(i<32 && (missing&(1u<<i))) {
+                    const int count=start>g.root()?16:14;
+                    angle=t+half*(2.*(p.outline.size()%count)/(count-1)-1.);
+                    radius=g.root();
+                }
                 p.outline.push_back({radius*std::cos(angle),radius*std::sin(angle),0});
             };
-            double start=std::max(base,g.root());
             if(side<0 && start>g.root()) point(g.root(),half);
             for(int j=0;j<=6;++j) {
                 double r=std::lerp(start,g.tip(),(side<0?j:6-j)/6.);
@@ -69,6 +78,7 @@ GearShape makeShape(const Gear &g,double stroke) {
     return p;
 }
 
+namespace {
 void checkInputs(PairInputs u) {
     require(u.b.drive==0);
     for(auto v:{u.a,u.b}) {
@@ -112,7 +122,7 @@ Gear readGear(records::Reader &r) {
 }
 
 GearPair::GearPair(Gear a,Gear b,double stroke)
-    : first(a),second(b),left(makeShape(a,0)),right(makeShape(b,stroke)),
+    : first(a),second(b),left(gearProfile(a,0)),right(gearProfile(b,stroke)),
       ratio(-double(a.teeth)/b.teeth),slide(stroke) {
     require(a.mount.id!=b.mount.id && a.module==b.module);
     auto &f=a.mount.frame;

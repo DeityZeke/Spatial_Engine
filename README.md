@@ -8,6 +8,8 @@
 
 ## Build and play
 
+Open [Contact Lab](games/clearing/README.md#contact-lab) in [Microvoxel](games/microvoxel/ContactLab.cmd) or [Traditional 3D](games/traditional_3d/ContactLab.cmd). Cut teeth, change shaft spacing and watch a loaded pair coast, catch or jam.
+
 Open [Gear Lab](games/clearing/README.md#gear-lab) in [Microvoxel](games/microvoxel/GearLab.cmd) or [Traditional 3D](games/traditional_3d/GearLab.cmd). Press **P** to start. **G** slides the brass wheel off the mesh. **L** adds load to its shaft. Press **V** to see the separation from the side. See the [art guide](examples/VOXEL_ART_DIRECTION.md) for the shape and palette reference.
 
 Try the [Mechanical Lab](games/clearing/README.md#mechanical-lab) in [Microvoxel](games/microvoxel/MechanicalLab.cmd) or [Traditional 3D](games/traditional_3d/MechanicalLab.cmd). Press **P** to spin up the iron wheel. Press **R** while it turns and watch the drive absorb energy before accelerating in reverse. **X** brakes to rest. Fit another wheel with **1–4**, release the brake with **X** and reconnect the drive with **Space**.

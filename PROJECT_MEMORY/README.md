@@ -2,6 +2,13 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-26 · M1c rigid tooth contact
+
+- Following b484342. Both games have [ContactLab.cmd](../games/clearing/README.md#contact-lab). Keep M1a and the M1b ideal pair as separate controls. **3, M twice, L twice, V four times, P** produces a two-tooth gap and reversible jam. R frees it. Home resets. In reduction the same cut and load let B coast for six ticks and recover. T slows playback 10× and period steps one paused tick. Separate GLB2 saves wrap the rig and STC1 continuation.
+- [Engine](../src/README.md#tooth-contact) applies Nathan's occupancy idea to swept strips and row masks. Actual polygon normals and moment arms determine whether a push can move either shaft. Only supported parallel spur profiles, 18–32 teeth. M changes A's integrated outline and inertia at trial start. No live breakage or debris. Same sculpted supports and palette. HUD markers are last-tick diagnostics.
+- [Checks](../tests/README.md#tooth-contact) · [raw measurements](../benchmarks/results/README.md#tooth-contact). Loaded masked trials took 55–99 μs per tick compared with 944–1,723 μs exhaustive. Costs exclude rendering. Do not compare to M1b passive query timings as equivalent work. Masked and exhaustive controls agree. Maximum sampled overlap 18.66 μm. Single competing reaction and implicit damping remain limitations. The jam lost about 1 J of 2.046 J supplied to numerical damping. Never hand that to thermal materials as physical heat.
+- Played and inspected both clients at 1920×1080, including close view, slide, spacing, slow motion, stepping, restore, stop and reverse. Release CTest 41/41 Vulkan, 41/41 CPU clearing and 32/32 engine-only. [M1d candidate](../docs/todo/Mechanical_Physics_and_Engineering.md) tests retaining a validated mesh relationship against the geometric control. Preserve backlash and re-check the tip jam under step and profile changes before stress modelling.
+
 ## 2026-12-26 · M1b interconnected shafts and sculpted supports
 
 - Following b7202bd. [Gear Lab](../games/clearing/README.md#gear-lab) runs in both clients via GearLab.cmd. The original MechanicalLab.cmd remains separate. P runs, G slides B, V cycles views. U/L load A/B. X stops both, G aligns and reconnects at rest, X releases, Space drives. Keys 1–3 start fresh trials at rest. Separate F5/F9 slots. [Engine](../src/README.md#external-gears) · [checks](../tests/README.md#external-gears) · [measurements](../benchmarks/results/README.md#external-gears).

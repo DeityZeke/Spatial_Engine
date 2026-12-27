@@ -1,5 +1,22 @@
 # Experimental results
 
+## Tooth contact
+
+2026-12-26 · M1c following b484342 · Windows Release, LLVM MinGW. [Raw CSV](2026-12-26-m1c-contact.csv) · [Protocol](../README.md#tooth-contact) · [Tests](../../tests/README.md#tooth-contact). One run per row. Times include contact search, substeps, work and diagnostics for one pair. Moving mesh rebuilds and graphics are separate.
+
+| Intact pair at 3 s, 6 N·m in, 2 N·m load | B RPM ideal | B RPM contact | Maximum phase error (rad) | Masked μs/tick | Exhaustive μs/tick |
+|---|---:|---:|---:|---:|---:|
+| 18→27 | −29.54 | −29.46 | 0.00279 | 99.2 | 1,722.6 |
+| 22→22 | −27.51 | −27.37 | 0.00345 | 74.2 | 1,275.7 |
+| 27→18 | −18.99 | −19.04 | 0.00414 | 55.3 | 943.7 |
+
+In reduction, filtering cut polygon tests from 3,081,726 to 48,605. Loaded results matched the exhaustive search in all three rigs. The filters share the same narrow contact solve. The independent tests also check unwrapped phase and edge crossings. Actual acceleration can differ from the ideal drive even with correct indexing. In the separate 25 mm module overdrive test, the final B angle differed from ideal by 0.0963 rad but the phase relative to actual A travel differed by just 0.00339 rad.
+
+- Reduction with zero, one and two missing teeth peaked at **64.5, 141.7 and 673.4 N** respectively, averaged over the strongest 1/60 s tick. One missing tooth left enough engagement for similar final RPM. Two left six whole ticks without a push and cut useful work from 9.30 to 7.03 J.
+- With the same two-tooth cut, equal gearing went ten ticks without a push. Overdrive stopped on recontact. The live rig showed about 23.8 N against B with just 0.05 N·m of torque. Reversing freed it. [Try both](../../games/clearing/README.md#contact-lab).
+- At 50 mm extra spacing, none of the three rigs transferred work. At 3 mm all three took up the slack. A 12 N·m load eventually stopped all three nominal rigs after brief initial motion.
+- The largest sampled penetration across all 24 rows was 18.66 μm. Maximum absolute energy residual was below 1.4 × 10⁻¹¹ J after accounting for losses. In the overdrive jam, 2.046 J supplied included 1.000 J of implicit step loss and 0.305 J of normal loss. This is substantial damping. The ledger checks bookkeeping only. Impact severity, material failure and exact stopping times need separate validation.
+
 ## External gears
 
 2026-12-26 · M1b following b7202bd · Windows Release, LLVM MinGW. [Raw CSV](2026-12-26-m1b-gears.csv) · [Protocol](../README.md#external-gears) · [Checks](../../tests/README.md#external-gears) · [Play](../../games/clearing/README.md#gear-lab).

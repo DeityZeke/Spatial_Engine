@@ -26,17 +26,39 @@ bool matches(const Gear &a,const Gear &b) {
            a.centre==b.centre && a.width==b.width && a.material==b.material && a.density==b.density;
 }
 }
-GearLab::GearLab(unsigned kit):gears(buildPair(kit)) {gears.set(0,{{double(torque)}, {}});}
+GearLab::GearLab(unsigned kit,bool physical):gears(buildPair(kit)) {
+    gears.set(0,{{double(torque)}, {}});
+    if(physical) contact.emplace(gears);
+}
+void GearLab::advance() {
+    if(contact) contact->advance(gears.settings(),1./60);
+    ++ticks;
+}
 
 const char *GearLab::key(int k) {
     auto u=gears.settings();
+    if(contact && (k=='M' || k=='C')) {
+        if(auto p=read();p.a.omega || p.speedB) return "X  Stop both before a new trial";
+        auto cfg=contact->config();
+        unsigned bit=1u<<(gears.driver().teeth-1);
+        if(k=='M') cfg.missingA=!cfg.missingA?bit:cfg.missingA==bit?bit|(bit>>1):0;
+        else cfg.clearance=cfg.clearance==0?.003:cfg.clearance==.003?.05:0;
+        contact.emplace(gears,cfg);
+        ticks=0;
+        return "New geometry   /   P  Run";
+    }
     if(k>='1' && k<='3') {
         if(auto p=read();p.a.omega || p.speedB) return "Stop both shafts before a new trial";
-        *this=GearLab(k-'0');
+        *this=GearLab(k-'0',contact.has_value());
         return "Fresh trial   /   P  Run";
     }
     switch(k) {
     case 'G': {
+        if(contact) {
+            bool seat=!read().engaged;
+            if(!contact->insert(seat)) return "Teeth obstruct slide   /   X  Stop both, then G";
+            return seat?"Inserted   /   Waiting for contact":"B slid clear   /   Free shafts";
+        }
         bool engage=!gears.accepted().engaged;
         if(!gears.connect(time(),engage,true)) return "Out of phase   /   X  Stop both, then G";
         return engage?"Teeth aligned   /   Engaged":"B slid clear   /   Free shafts";
@@ -60,17 +82,22 @@ const char *GearLab::key(int k) {
         break;
     default:return nullptr;
     }
-    gears.set(time(),u);
+    gears.set(contact?0:time(),u);
     return nullptr;
 }
 
 save::Bytes GearLab::checkpoint() const {
     records::Writer w;
-    w.put(0x31424c47); // GLB1
+    w.put(contact?0x32424c47:0x31424c47); // GLB2 adds a contact continuation
     w.wide(ticks);
     w.put(unsigned(torque+12));
     auto data=gears.checkpoint();
+    if(contact) w.put(unsigned(data.size()));
     w.data.insert(w.data.end(),data.begin(),data.end());
+    if(contact) {
+        auto c=contact->checkpoint();
+        w.data.insert(w.data.end(),c.begin(),c.end());
+    }
     w.put(records::checksum(w.data));
     return std::move(w.data);
 }
@@ -78,11 +105,14 @@ save::Bytes GearLab::checkpoint() const {
 GearLab GearLab::restore(records::View data) {
     records::valid(data.size()>4);
     records::Reader r{data.first(data.size()-4)};
-    records::valid(records::Reader{data.last(4)}.get()==records::checksum(r.rest) && r.get()==0x31424c47);
+    records::valid(records::Reader{data.last(4)}.get()==records::checksum(r.rest));
+    auto tag=r.get();
+    records::valid(tag==0x31424c47 || tag==0x32424c47);
+    bool physical=tag==0x32424c47;
     auto tick=r.wide();
     auto setting=r.get();
     records::valid(tick<(1ULL<<52) && setting<=24 && setting!=12);
-    auto pair=GearPair::restore(r.rest);
+    auto pair=GearPair::restore(physical?r.take(r.get()):r.rest);
     auto n=pair.driver().teeth;
     GearLab result(n==18?1:n==22?2:3);
     records::valid(matches(result.gears.driver(),pair.driver()) && matches(result.gears.driven(),pair.driven())
@@ -95,6 +125,15 @@ GearLab GearLab::restore(records::View data) {
     for(double x:{a.load,b.load,b.brake}) records::valid(std::floor(x)==x);
     result.ticks=tick;
     result.gears=std::move(pair);
+    if(physical) {
+        result.contact=ToothContact::restore(result.gears,r.rest);
+        auto cfg=result.contact->config();
+        unsigned bit=1u<<(n-1);
+        records::valid((!cfg.missingA || cfg.missingA==bit || cfg.missingA==(bit|(bit>>1))) &&
+                       (cfg.clearance==0 || cfg.clearance==.003 || cfg.clearance==.05) &&
+                       result.gears.accepted().a.time==0 &&
+                       std::abs(result.read().a.time-result.time())<1e-8*(1+result.time()));
+    }
     (void)result.read();
     return result;
 }

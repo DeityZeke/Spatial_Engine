@@ -6,6 +6,31 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Contact Lab
+
+Open [Microvoxel](../microvoxel/ContactLab.cmd) or [Traditional 3D](../traditional_3d/ContactLab.cmd). Both start paused. The same iron and brass-coloured wheels as [Gear Lab](#gear-lab) can now turn independently. Only a push between their actual tooth profiles transmits torque. Compare the ideal pair below.
+
+**Try to jam the gears.** Press **3**, **M** twice and **L** twice. This gives the large driver two adjacent missing teeth and puts a 2 N·m load on the smaller wheel. Press **V** four times for the close view, then **P**. Watch the next tooth push almost straight toward B's centre. Both wheels stop despite the 6 N·m drive. Press **R** to back out. Now try **Home**, **M** twice, **L** twice and **P**. The reduction pair coasts through the gap and resumes pushing.
+
+![Two missing teeth on the large driver leave the next tooth pushing nearly radially against the small gear](tooth-contact.png)
+
+| Keys | Experiment |
+|---|---|
+| **P**, **T**, **.** | Pause or resume, toggle one-tenth speed, step one 1/60 s tick while paused |
+| **1 / 2 / 3** | At rest start fresh reduction, equal or overdrive trials |
+| **M**, **C** | At rest cycle 0/1/2 cut teeth on A or 0/3/50 mm extra centre spacing. Each starts a new paused trial with current controls. |
+| **G** | Slide B out or try to reinsert it. Overlap blocks insertion while moving. At rest B can be indexed by hand. |
+| **Space**, **A D**, **R** | Toggle drive, change torque magnitude, reverse |
+| **U**, **L**, **J K**, **B** | Cycle A/B loads, decrease/increase B brake, cycle bearing resistance |
+| **X** | Disconnect drive and brake both. Let time run until stopped. Press again to release, then **Space** to drive. |
+| **V**, **Drag**, **W S** | Cycle five views, orbit, zoom |
+| **F5**, **F9**, **Home** | Save, restore paused in a separate Contact Lab slot, reset to reduction |
+| **H**, **F3**, **F12**, **Esc** | Toggle HUD and markers, profiler, capture, exit |
+
+Red rim marks locate missing teeth. The dot and line mark the strongest impulse and its normal during the last tick. At speed the teeth can already have moved past the marker. **Peak** identifies those original tooth indices, starting at zero. Tick mean force, torque to B and mesh power average the whole tick. **Free** means no push during that tick. **Holding** means a reaction with both shafts stopped. A restore discards the last tick's diagnostics until you step again.
+
+The rotating geometry uses analytical profiles with recomputed mass and inertia. The supports retain the sculpted cell and wedge construction. The solver accounts separately for normal work and numerical damping. See [results and limits](../../benchmarks/results/README.md#tooth-contact).
+
 ## Gear Lab
 
 Launch [Microvoxel](../microvoxel/GearLab.cmd) or [Traditional 3D](../traditional_3d/GearLab.cmd). The standalone flywheel remains available below. Both start paused. Rebuild with `Build.ps1` once if the launchers find an older executable.

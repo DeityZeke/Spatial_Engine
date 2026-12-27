@@ -1,5 +1,15 @@
 # Acceptance tests
 
+## Tooth contact
+
+[Engine control](tooth_contact.cpp) · [Game control](mechanical_lab.cpp) · [Protocol](../benchmarks/README.md#tooth-contact). Run CTest `tooth_contact`, `gears`, `mechanics` and, with clients enabled, `mechanical_lab`.
+
+Compare every accepted checkpoint with exhaustive tooth pairs for three loaded ratios and reduction trials with offsets and cut teeth. Check opposing angular momentum changes from one measured normal, a nonnegative loss ledger, first-tick slack, reversal, stall, separated coasting, refused insertion, stopped indexing, moving insertion without synchronization and checkpoint continuation. Wrong inputs and corrupt records must fail.
+
+The independent fixtures use 25 mm module. Check intact **unwrapped** phase to 0.009 rad even when one 60 Hz tick crosses a whole tooth pitch. Also compare final B travel to the ideal drive within 4% over three seconds and the signed speed ratio within 0.04. These regression bounds apply to these fixtures only. Check sampled depth below 30 μm for intact runs and independently test for edge crossings after shrinking both outlines radially by 0.025%. This catches gross overlap while allowing numerical contact error. Neither test certifies continuous clearance.
+
+Both lab styles build the cut profiles under the item limit. Check resistance to moving refits, separate saves with true contact continuation, slide state, brakes, spacing resets and diagnostic visibility.
+
 ## External gears
 
 `ctest --test-dir build -R "gears|mechanic" --output-on-failure` covers the [pair](gears.cpp), [lab](mechanical_lab.cpp) and the original shaft control. The [benchmark](../benchmarks/results/README.md#external-gears) uses the game dimensions. The headless tests use different supports, thickness and module.

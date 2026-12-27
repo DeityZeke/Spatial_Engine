@@ -17,6 +17,7 @@ struct GearShape {
     double hub{}, rim{}, windowAngle{}; // six annular sector cutouts
     Properties rotor; // including axle
 };
+GearShape gearProfile(const Gear &,double stroke,uint32_t missing=0);
 struct PairInputs {
     Inputs a,b; // A is driven, both support passive loads
     bool operator==(const PairInputs &) const = default;

@@ -154,6 +154,16 @@ struct Game {
     std::unique_ptr<DraftSite> site;
     std::optional<MechanicalLab> machine;
     std::optional<GearLab> gearLab;
+    bool contactSlow{},lastContact{};
+    unsigned slowTick{};
+    void gearTick() {
+        try {gearLab->advance();}
+        catch(const std::invalid_argument &) {
+            paused=true;
+            notice="Solver limit   /   Home to restart";
+            until=GetTickCount64()+4000;
+        }
+    }
     double lastB{};
     unsigned gearView{};
     void viewPair() {
@@ -175,7 +185,9 @@ struct Game {
     void machineKey(int k) {
         if(k==VK_HOME) {
             if(gearLab) {
-                gearLab.emplace();
+                gearLab.emplace(1,gearLab->solver()!=nullptr);
+                contactSlow=false;
+                slowTick=0;
                 gearView=0;
                 viewPair();
             } else {
@@ -192,14 +204,19 @@ struct Game {
                 auto dir=_wgetenv(L"SPATIAL_SAVE_DIR"),local=_wgetenv(L"LOCALAPPDATA");
                 if(!dir && !local) throw std::runtime_error("no save directory");
                 auto path=dir?std::filesystem::path(dir):std::filesystem::path(local)/"SpatialEngine"/"Saves";
-                path/=gearLab?"GearLab":"MechanicalLab";
+                path/=gearLab?(gearLab->solver()?"ContactLab":"GearLab"):"MechanicalLab";
                 auto file=path/(style==Style::grid?"grid.rot":"mesh.rot");
                 if(k==VK_F5) {
                     std::filesystem::create_directories(path);
                     save::publish(file,gearLab?gearLab->checkpoint():machine->checkpoint());
                     notice="Assembly saved";
                 } else {
-                    if(gearLab) gearLab=GearLab::restore(save::read(file));
+                    if(gearLab) {
+                        auto fresh=GearLab::restore(save::read(file));
+                        records::valid(bool(fresh.solver())==bool(gearLab->solver()));
+                        gearLab=std::move(fresh);
+                        slowTick=0;
+                    }
                     else {
                         machine=MechanicalLab::restore(save::read(file));
                         restartTrace();
@@ -218,8 +235,15 @@ struct Game {
             if(k=='V') {
                 gearView=(gearView+1)%5;
                 viewPair();
-            } else if(auto message=gearLab->key(k)) {
-                if(k>='1' && k<='3' && gearLab->time()==0) paused=true;
+            } else if(gearLab->solver() && k=='T') {
+                contactSlow=!contactSlow;
+                slowTick=0;
+            } else if(gearLab->solver() && k==VK_OEM_PERIOD && paused) gearTick();
+            else if(auto message=gearLab->key(k)) {
+                if(((k>='1' && k<='3') || k=='M' || k=='C') && gearLab->time()==0) {
+                    paused=true;
+                    slowTick=0;
+                }
                 notice=message;
                 until=GetTickCount64()+1700;
             }
@@ -1430,7 +1454,10 @@ struct Game {
             player.pitch=std::clamp(player.pitch+(keys[VK_UP]-keys[VK_DOWN])*.019,-1.42,.28);
             distance=std::clamp(distance+(keys['S']-keys['W'])*.012,.60,2.2);
             if(!paused) {
-                if(gearLab) {gearLab->advance(); return;}
+                if(gearLab) {
+                    if(!contactSlow || ++slowTick==10) {slowTick=0;gearTick();}
+                    return;
+                }
                 machine->advance();
                 if(++traceStep==6) {
                     traceStep=0;
@@ -3881,8 +3908,8 @@ int play(Style style, int argc, char **argv) {
             g.paused=true;
         }
         bool woodFire=argc==2 && std::string_view(argv[1])=="--wood-fire";
-        if(argc==2 && std::string_view(argv[1])=="--gear-lab") {
-            g.gearLab.emplace();
+        if(argc==2 && (std::string_view(argv[1])=="--gear-lab" || std::string_view(argv[1])=="--contact-lab")) {
+            g.gearLab.emplace(1,std::string_view(argv[1])=="--contact-lab");
             g.machineKey(VK_HOME);
         }
         if(argc==2 && std::string_view(argv[1])=="--mechanical-lab") g.machineKey(VK_HOME);
@@ -3980,7 +4007,7 @@ int play(Style style, int argc, char **argv) {
             auto now = Clock::now();
             credit += std::chrono::duration<double>(now - last).count();
             last = now;
-            sample.mode = g.gearLab ? "gears" : g.machine ? "mechanical" : g.site ? (g.site->trial?(g.site->experimental()?"air-experimental":g.site->adaptive()?"air-series":"air-control"):g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
+            sample.mode = g.gearLab ? (g.gearLab->solver()?"contact":"gears") : g.machine ? "mechanical" : g.site ? (g.site->trial?(g.site->experimental()?"air-experimental":g.site->adaptive()?"air-series":"air-control"):g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
                           : g.array     ? "array"
                           : g.lab     ? "lab"
                           : g.ridge   ? "ridge"

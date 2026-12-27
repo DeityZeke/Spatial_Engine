@@ -2,6 +2,14 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Tooth contact
+
+Build `contact_bench` in Release with clearing enabled and run it without arguments. [Source](tooth_contact.cpp) · [Results](results/README.md#tooth-contact). Time an entire sequence of 60 Hz advances and diagnostic reads on one supported pair. Setup, ideal sampling, CSV writing, graphics and saves are outside the timer.
+
+Each 18→27, 22→22 and 27→18 rig starts aligned at rest. Apply +6 N·m to A and 2 N·m resistance to B for three seconds. Repeat without candidate filters, remove the last one or two A teeth, increase spacing by 3 or 50 mm, or raise resistance to 12 N·m. Fast trials use 48 and 3 N·m for two seconds. The ideal columns always describe the intact nominal M1b pair under the same inputs.
+
+Record summed receipts, elapsed microseconds per tick, substeps, polygon pair tests, pushing and competing substeps, sampled depth at substep starts and peak tick-mean force. Count only complete ticks without impulse after the first push, which is numbered from one (−1 if never). Phase is the largest absolute unwrapped B-angle error against the nominal ratio applied to **actual** A travel at tick boundaries. On a free shaft or with missing teeth, this can grow by design.
+
 ## External gears
 
 Build `cmake --build build --target gear_bench` with clearing enabled. Run `build\gear_bench.exe` to print [CSV](results/README.md#external-gears). [Source](gears.cpp) · [controls](../tests/README.md#external-gears).

@@ -1,5 +1,7 @@
 # Reference games
 
+[Contact Lab](clearing/README.md#contact-lab) uses the actual tooth profiles to transfer torque in [Microvoxel](microvoxel/ContactLab.cmd) and [Traditional 3D](traditional_3d/ContactLab.cmd).
+
 [Gear Lab](clearing/README.md#gear-lab) pairs two supported shafts in [Microvoxel](microvoxel/GearLab.cmd) and [Traditional 3D](traditional_3d/GearLab.cmd).
 
 [Mechanical Lab](clearing/README.md#mechanical-lab) runs the same supported shaft with stepped and smooth wheel outlines. Open [Microvoxel](microvoxel/MechanicalLab.cmd) or [Traditional 3D](traditional_3d/MechanicalLab.cmd).

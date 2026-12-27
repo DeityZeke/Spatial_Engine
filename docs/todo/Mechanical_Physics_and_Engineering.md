@@ -3,6 +3,12 @@
 **Spatial Engine • Deferred design and experiment brief**  
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
+### M1c progress · 26 December 2026
+
+[Contact Lab](../../games/clearing/README.md#contact-lab) exercises a second part of M09. Two supported rotors now push through the actual remaining teeth. [Tests](../../tests/README.md#tooth-contact) compare the candidate masks with a complete search, momentum changes with contact arms and phase with ideal transmission. [Measurements](../../benchmarks/results/README.md#tooth-contact) include a reversible tip jam. Limit this conclusion to the tested rigid profiles and loads.
+
+**M1d candidate.** Test when stable tooth contact can safely reuse the ideal relationship. Keep the full geometric path as the control. Compare force direction, backlash on reversal, transmitted work, losses, speed and computational cost. Require a safe fallback on separation, spacing or profile edits, unloading, reversal and competing contact. Test sensitivity of the jam to stepping and profile tessellation before treating impacts as material stress. Keep damage, compliance and fracture as later work.
+
 ### M1b progress · 26 December 2026
 
 [Gear Lab](../../games/clearing/README.md#gear-lab) now implements the two-shaft control proposed below. [Energy and phase checks](../../tests/README.md#external-gears) and [measurements](../../benchmarks/results/README.md#external-gears) cover all three ratios. This exercises part of M09. Geometry validates an explicitly requested relationship. No contact solver discovers a mesh yet.

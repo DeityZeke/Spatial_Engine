@@ -1,5 +1,7 @@
 # Microvoxel game
 
+[Contact Lab](ContactLab.cmd) · [Test a missing tooth, a stall and reversal](../clearing/README.md#contact-lab)
+
 [Gear Lab](GearLab.cmd) · [Compare reduction, equal gearing and overdrive](../clearing/README.md#gear-lab)
 
 [Mechanical Lab](MechanicalLab.cmd) · [Spin, coast, brake and compare flywheels](../clearing/README.md#mechanical-lab)

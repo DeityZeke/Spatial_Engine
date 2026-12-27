@@ -3,11 +3,13 @@
         auto &pair=lab.body();
         auto p=lab.read();
         auto &m=p.a;
-        if(g.dirty || g.lastAngle!=m.radians || g.lastB!=p.angleB) {
-            g.frame.geometry=lab.scene(g.style,p);
+        if(g.dirty || g.lastAngle!=m.radians || g.lastB!=p.angleB ||
+           (lab.solver() && g.lastContact!=bool(lab.solver()->last().impulses))) {
+            g.frame.geometry=lab.scene(g.style,p,g.show);
             g.profile.pending.upload+=renderer.upload(g.frame.geometry);
             g.lastAngle=m.radians;
             g.lastB=p.angleB;
+            g.lastContact=lab.solver() && lab.solver()->last().impulses;
             g.dirty=false;
         }
         auto f=g.player.forward();
@@ -29,8 +31,43 @@
             caption(x,y,text,color,218);
         };
         auto [a,b]=pair.settings();
-        auto r=pair.read(p);
         double rpm=30/std::numbers::pi;
+        if(auto sim=lab.solver()) {
+            auto q=sim->last();
+            auto s=sim->accepted();
+            auto cfg=sim->config();
+            double ia=sim->shapeA().rotor.inertia,ib=sim->shapeB().rotor.inertia;
+            line(14,14,mint,"A   /   %u teeth     %+.1f RPM",pair.driver().teeth-std::popcount(cfg.missingA),m.omega*rpm);
+            line(792,14,gold,"B   /   %u teeth     %+.1f RPM",pair.driven().teeth,p.speedB*rpm);
+            line(14,44,ivory,"Missing   %d     I   %.3f",std::popcount(cfg.missingA),ia);
+            line(792,44,ivory,"Extra spacing   %.0f mm",cfg.clearance*1000);
+            line(14,74,mint,"Drive  %s  %+d Nm",a.drive?"ON":"OFF",lab.driveSetting());
+            line(792,74,gold,"To B    %+.2f Nm",q.impulseB*60);
+            line(14,104,ivory,"Load %.0f    Brake %.0f Nm",a.load,a.brake);
+            line(792,104,ivory,"Load %.0f    Brake %.0f Nm",b.load,b.brake);
+            line(14,134,mint,"%s bearings",a.dry?"Dry":a.viscous?"Viscous":"Ideal");
+            line(792,134,gold,"Mesh power   %+.1f W",q.workB*60);
+            line(14,174,ivory,"Stored A    %.2f J",.5*ia*m.omega*m.omega);
+            line(792,174,ivory,"Stored B    %.2f J",.5*ib*p.speedB*p.speedB);
+            line(14,204,ivory,"Supplied     %.2f J",m.supplied);
+            line(14,234,ivory,"Returned    %.2f J",m.returned);
+            line(14,264,mint,"Useful out    %.2f J",m.useful);
+            line(792,204,ivory,"Drag + brake    %.2f J",m.bearingHeat+m.brakeHeat);
+            line(792,234,ivory,"Contact loss   %.3f J",p.engagementHeat);
+            line(792,264,ivory,"Step loss    %.3f J",s.stepLoss);
+            line(792,294,gold,"Balance    %+.2g J",s.residual(ia,ib));
+            line(14,304,ivory,"Tick mean    %.1f N",q.normalImpulse*60);
+            if(q.impulses) line(14,334,mint,"Peak   A %d    /    B %d",q.toothA,q.toothB);
+            line(292,14,mint,"CONTACT   /   %s    %.3f s    %s",g.paused?"Paused":g.contactSlow?"Slow":"Live",
+                m.time,!p.engaged?"Apart":!q.steps?"Ready":q.impulses?(!m.omega && !p.speedB?"Holding":"Pushing"):"Free");
+            if(GetTickCount64()<g.until) caption(310,45,g.notice,gold);
+            caption(14,441,"At rest     M  Cut teeth     C  Spacing     1  Reduction     2  Equal     3  Overdrive",mint);
+            caption(14,472,"P  Pause     .  Step     T  Slow     Space  Drive     A D  Torque     R  Reverse     G  Slide B     X  Stop / release",gold);
+            caption(14,503,"U  Load A     L  Load B     J K  Brake B     B  Bearings     V  View     Drag  Orbit     W S  Zoom",ivory);
+            caption(14,534,"Home  Reset     F5  Save     F9  Load     H  Hide     Esc  Exit",mint);
+            return;
+        }
+        auto r=pair.read(p);
         line(14,14,mint,"A   /   %u teeth     %+.1f RPM",pair.driver().teeth,m.omega*rpm);
         line(792,14,gold,"B   /   %u teeth     %+.1f RPM",pair.driven().teeth,p.speedB*rpm+0.);
         line(14,44,ivory,"Inertia    %.3f kg m2",pair.shapeA().rotor.inertia);
