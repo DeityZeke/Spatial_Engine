@@ -3,11 +3,27 @@
 **Spatial Engine • Deferred design and experiment brief**  
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
+### M2c guided motion and the first water load · 27 December 2026
+
+[Lever Lab](../../games/clearing/README.md#lever-lab) retains a hinge and two vertical sliders with horizontal pin slots. The [prescribed-load experiments](../../benchmarks/results/Guided_Lever.md) include self-weight, motion under a changing couple, inelastic travel stops, balanced rest and selective wake. In [trial 0](../../benchmarks/results/Water_Line.md#moving-ends), port heights control flow and transferred water alters the moments. The guided loads remain upright. A filled, externally supported line stays connected. No wheel, valve linkage or production step is implied.
+
+Next integration candidate is a mechanically operated sluice. Let a guided edge control a measured opening between finite inventories. Project fluid reactions onto the moving part, test reversal, and compare with a gate driven through the same motion externally. Check a blocked gate under load, dry supply, reclosure and restart between contacts. Keep line inventory separate from delivered material. Establish the available work before using flow to drive a wheel or transmission.
+
+### M1t retained geometric transmission
+
+**Proposed experiment.** Keep the [loaded M1k windmill](../../games/clearing/README.md#mill-lab) as the geometric reference and the [M1s population cases](../../benchmarks/results/Mechanical_Scale.md) as scale controls. The earlier [tooth-contact study](../../benchmarks/results/README.md#adaptive-gear-contact) supplies a comparison for conventional profiles. The peg solver still discovers its contacts geometrically.
+
+1. **Discover.** Record supporting frames, geometry revisions, contact positions, normals, signed arms, relative phase and separation bounds. Check an entire relative geometric cycle. Test a missing peg away from the starting contact and a clearance defect. Startup alone cannot certify later travel.
+2. **Retain.** Derive admissible phase intervals and loaded flanks from the evidence. Preserve genuine gaps, backlash and interrupted engagement. Advance compatible motion using coupled inertia, current drive and load reactions. Resample wind and steering as needed. Changing speed alone need not discard valid geometric evidence. Do not prescribe a peg ratio from component names.
+3. **Requalify.** Stop at the first unsupported phase, separation, geometry change, misalignment, reversing contact or exceeded grip or strength. A load-derived failure must trigger invalidation even without an edit command. Resume detailed discovery before crossing the suspect interval. Preserve energy, impulse, work and shaft phase through the transition. If no bound can be established, keep detailed contact active.
+
+Compare discovery time, retained time, periodic checks, memory and invalidation spikes separately. Vary speed at fixed geometry, then wear, clearance, load reversal, stalls, braking, carrier rotation and replacement. Include isolated and synchronized changes in 1 and 100 mills. Track phase drift, delivered work, first jam or missed contact, impact loss and error against the same geometric history with a smaller contact step. Reject speedups that bridge a missing peg or make a stalled mill deliver work. Keep production outside the comparison.
+
 ### M2b progress · 27 December 2026
 
 [Traction Lab](../../games/clearing/README.md#traction-lab) tests a disc against a floor and end planes. Surface grip and applied loads determine whether the contact rolls or slides. With sufficient grip, [measured phase and work](../../benchmarks/results/Disc_Traction.md) agree with the ideal M1k relation over equivalent travel. The straight track omits curved tread scrub. Keep the mill unchanged as a regression fixture.
 
-**Next candidates.** M2c can test guides, hinges, limited travel and counterweights. M2d can test attachment changes and separation. [W2](../../benchmarks/results/Finite_Spill.md) now supports a finite spill. Establish through-flow and a work boundary before coupling a wheel to a water supply. Production stays deferred.
+**Further work.** M2d can test attachment changes and separation. [W2](../../benchmarks/results/Finite_Spill.md) now supports a finite spill. Establish through-flow and a work boundary before coupling a wheel to a water supply. Production stays deferred.
 
 ### M1s and M2a progress · 27 December 2026
 

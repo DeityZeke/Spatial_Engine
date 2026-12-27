@@ -7,6 +7,8 @@
 #include "block_lab.hpp"
 #include "traction_lab.hpp"
 #include "spill_lab.hpp"
+#include "pipe_lab.hpp"
+#include "lever_lab.hpp"
 #include "meshing.hpp"
 #include <numbers>
 
@@ -763,6 +765,8 @@ Scene YawLab::scene(Style style,bool overlay) const {
 
 #include "traction_scene.inl"
 #include "spill_scene.inl"
+#include "pipe_scene.inl"
+#include "lever_scene.inl"
 
 Scene BlockLab::scene(Style style,bool overlay) const {
     Bench b{{},style==Style::grid};

@@ -8,6 +8,10 @@
 
 ## Build and play
 
+Try the water counterweight in [Lever Lab](games/clearing/README.md#lever-lab) in [Microvoxel](games/microvoxel/LeverLab.cmd) or [Traditional 3D](games/traditional_3d/LeverLab.cmd). Press **0**, **P**, then **Space**. Opening the valve tips the beam as water shifts to the lower side. Use **D** to drive it back and **X** to let go.
+
+Open [Pipe Lab](games/clearing/README.md#pipe-lab) in [Microvoxel](games/microvoxel/PipeLab.cmd) or [Traditional 3D](games/traditional_3d/PipeLab.cmd). Try **2**, **P**, then **A** to reverse a warm pulse in the line. Try **5**, **B** to recover the isolated pipe's contents.
+
 Try [Spill Lab](games/clearing/README.md#spill-lab) in [Microvoxel](games/microvoxel/SpillLab.cmd) or [Traditional 3D](games/traditional_3d/SpillLab.cmd). Press **4**, **P** to catch 48 L behind two gates. Wait for **Settled**, open the left gate with **A**, then lower the divider with **B**. Watch the two pools share the original water.
 
 Open [Traction Lab](games/clearing/README.md#traction-lab) in [Microvoxel](games/microvoxel/TractionLab.cmd) or [Traditional 3D](games/traditional_3d/TractionLab.cmd). Press **3**, **P** for backspin. Both stones start moving right. One reverses while the other is still sliding right.

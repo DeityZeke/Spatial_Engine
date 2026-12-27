@@ -1,5 +1,12 @@
 # Acceptance tests
 
+## Water and guided motion
+
+- [basin_spill](basin_spill.cpp) compares a compact owner with a detailed control through repeated qualification, idle time, rejection, wake, donor transfer, edits and SPL1 restart. Check exact tile amounts and reject apparently quiet beds whose accumulated slope exceeds the projection budget.
+- [water_line](water_line.cpp) checks bore capacity, rejected rupture, hydrostatic equalization, regulated transfer, a marked pulse after reversal, receipt order, depletion and capacity. [pipe_lab](pipe_lab.cpp) checks five layouts, both displays and 20,000 steps with seeded interventions.
+- [lever](lever.cpp) checks angle-dependent inertia, mean reactions, stop events, rest and partition controls. [lever_lab](lever_lab.cpp) checks nine dry fixtures plus water coupling, rejected steps, save/replay, reversal and the combined energy account. A further 12,000 steps mix controls and restores.
+- [Basin evidence](../benchmarks/results/Basin_Spill.md) · [Guided lever](../benchmarks/results/Guided_Lever.md) · [Pipe and water counterweight](../benchmarks/results/Water_Line.md)
+
 ## Finite spill
 
 - [spill](spill.cpp) checks falling head through exact exhaustion, ballistic flight, altered bed and wet landing, valve and target changes, simultaneous transfers, two pools below and above a crest, barriers, wake, failed edits, mass and sensible energy. Compare every tick to a full sweep with four restarts. [Results](../benchmarks/results/Finite_Spill.md)

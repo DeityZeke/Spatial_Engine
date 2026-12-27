@@ -1,5 +1,13 @@
 # Experimental results
 
+## Water and guided motion
+
+27 December 2026 · following e23edda
+
+- [W2b settling and reactivation](Basin_Spill.md) preserved detailed state in every measured pair. The 256² example retained 776 bytes between interventions. Qualification, wake and save increased total time.
+- [M2c guided lever](Guided_Lever.md) tests beam mass, reaction forces, stops and changing loads. Compare moving populations, polling and known edits.
+- [W3 and the water counterweight](Water_Line.md) separates head response from thermal arrival, then couples two moving vessels through a primed path. The beam tipped under gravity and required 20 J of axle work for the measured reversal.
+
 ## Finite spill and disc traction
 
 27 December 2026 · following 5ec0669 · single-threaded Release runs

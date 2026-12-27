@@ -15,6 +15,8 @@ An industrial system is a network of resource-bearing containers, spatial pathwa
 
 For general transaction, time, revision and failure rules, use [Interaction and Simulation Contracts](Interaction_and_Simulation_Contracts.md). The global ledger, fluid pressure, phase state and environmental reserve rules are defined in [Environmental and Resource Systems](Environmental_and_Resource_Systems.md). This document adds industrial-specific constraints and proposed execution models.
 
+[W3](../src/README.md#reversible-water-line) exercises one fully occupied water path. A pressure change affects the current flow, while arrival depends on the intervening stock and cumulative displacement. The [coupled lever trial](../benchmarks/results/Water_Line.md#moving-ends) uses elevation head as an internal exchange. General routing, pump power, live leakage and partially occupied networks remain open.
+
 ## 2. Transport and storage descriptor
 
 ```text

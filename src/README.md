@@ -4,6 +4,26 @@ The C++20 spatial target has no host, GPU or simulation dependency. [spatial.hpp
 
 The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies for retained scenes. Ray directions are normalized. A query can report a known hit beyond an unavailable box with incomplete nearest evidence. Inside starts return the outgoing surface, zero-distance crossings count and equal distances choose the lowest ID. Parallel box faces follow half-open ownership, isolated grazing contacts are excluded, and noncoplanar triangles include their edges. This is per-primitive surface traversal. It does not merge touching solids into one shell. Geometry inputs are expected to be finite and well formed.
 
+## Reversible water line
+
+[WaterLine](water_line.hpp) in `spatial_environment` owns two finite stores and a full bore. A positive end area in m² gives vented head relative to the floor. Area zero selects prescribed pressure, independent of stock. The caller supplies differential pressure or relative port elevation in metres at each intervention. Positive head drives left to right. A closed pair of valves, exhausted donor, full receiver or head magnitude at most 10⁻¹² m stops displacement.
+
+[Advance](water_line.cpp) integrates the existing signed head law at constant controls, limited by donor and receiver. Stage a single displacement. Withdraw at the exit face and insert at the inlet, retaining order through reversal. Adjacent input within 10⁻¹⁰ °C of the inlet run merges by adding kg and joules. For travel at least one bore length, retain the last boreful directly. Reject a result exceeding 4,096 runs. A delivered batch in the report is a receipt. The tank already owns it. Isolate before a single rupture into a caller-owned collector with capacity for the full inventory. WLN1 preserves direction-independent run order, controls, stores and time. [Pipe Lab](../games/clearing/README.md#pipe-lab) wraps it as WPL1.
+
+The integral of the positive head drop is a mechanical loss in joules. Sensible energy follows the water without dissipation heating. When elevation supplies the head bias, account for port work inside the connected machine. [Water counterweight](../benchmarks/results/Water_Line.md#moving-ends) shows one case. Network junctions, partial fill, water hammer, live leaks and distributed pipe momentum remain open.
+
+## Settling a spill
+
+[BasinSpill](basin_spill.hpp) in `spatial_environment` holds either a W2 field or a W1 settled basin plus signed corrections. Request `settle()` on a rest transition. Qualification requires eligible geometry, preserved wet boundaries, maximum projected depth discrepancy of 0.1 mm, temperature discrepancy within 10⁻⁶ °C, exact reconstruction and a storage saving. [Implementation](basin_spill.cpp) merges matching rows and floors, with a 1,024 rectangle cap. A rejection retains the field.
+
+Use `tile` for exact local reads and `settled` for the bounded hydrostatic projection. `activate` restores the full field before an edit. Reacquire references after transitions. `feed` moves a finite batch from a separate W1 donor into an empty W2 supply. Checkpointing expands SPL1 and retains its original size. [Storage and timing](../benchmarks/results/Basin_Spill.md)
+
+## Guided lever
+
+[LeverRig](lever.hpp) in `spatial_mechanics` keeps a uniform hinged beam, two vertically guided loads, horizontal pin slots and fixed angular limits. The [solver](lever.cpp) integrates one angle and angular velocity, accounting for the angle-dependent inertia of the moving loads. It splits at reversals and inelastic stops. It returns mean pin and hinge reactions, stop impulse, work, loss and a signed energy residual. Retain exact balanced and stop-supported states until intervention. LVR1 restores the mechanical owner.
+
+[Lever Lab](../games/clearing/README.md#lever-lab) wraps the rig in LVL1. Dry load edits exchange energy at matched carriage velocity. In trial 0 a filled line changes the loads. Stage the line and lever together, refresh port elevations after movement and check the combined ledger on restore. This coupling assumes equal arms and externally supported pipe contents. [Mechanical controls](../benchmarks/results/Guided_Lever.md)
+
 ## Finite spill
 
 [SpillField](spill.hpp) in `spatial_environment` owns a vented tank, vertical packets, upright equal-area tiles and a separate overflow inventory. [Advance](spill.cpp) runs at 60 Hz. Mass in kilograms and sensible heat in joules follow each liquid transfer. The tank releases under falling head. A packet retains its target through redirection and falls from rest to the surface sampled at the beginning of the arrival tick. A raised bed cannot intersect a packet. A changed liquid level can intercept it on the next tick.

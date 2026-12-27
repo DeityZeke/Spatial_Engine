@@ -1,5 +1,9 @@
 # Microvoxel game
 
+[Lever Lab](LeverLab.cmd) · [Test guided loads and a water counterweight](../clearing/README.md#lever-lab)
+
+[Pipe Lab](PipeLab.cmd) · [Follow water through a reversible pipe](../clearing/README.md#pipe-lab)
+
 [Spill Lab](SpillLab.cmd) · [Catch a tankful and redirect it with gates](../clearing/README.md#spill-lab)
 
 [Traction Lab](TractionLab.cmd) · [Compare grip, spin and sliding on two tracks](../clearing/README.md#traction-lab)

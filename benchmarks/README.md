@@ -2,6 +2,12 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Settled water, pipes and levers
+
+- Run [basin_spill_bench](basin_spill.cpp) for W2b. Include qualification, quiescence, a full save, expansion and a second release. Compare retained bytes and elapsed time separately. [Protocol](results/Basin_Spill.md)
+- Run [water_line_bench](water_line.cpp) for W3. Compare gross and net mass, sensible heat and loss at matched interventions. Run [water_lever_bench](water_lever.cpp) with clearing enabled to test the changing hydraulic head at 30 to 960 Hz. [Protocol](results/Water_Line.md)
+- Run [lever_bench](lever.cpp) with no arguments and again with `--population`. Separate prescribed mass exchange from external shaft work and stop losses. [Protocol](results/Guided_Lever.md)
+
 ## Spill and traction
 
 Build `spill_bench` and `traction_bench` with or without the games. [Spill protocol](results/Finite_Spill.md) compares local work with a full sweep, a fixed wet footprint inside growing terrain and a widely active bed. Count flight and collected water. [Traction protocol](results/Disc_Traction.md) compares 60 and 240 Hz trajectories. Run again with `--population` for 64 Hz rolling, polling and known edits among balanced discs. Include final time catch-up.

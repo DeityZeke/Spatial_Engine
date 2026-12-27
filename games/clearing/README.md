@@ -6,6 +6,34 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Lever Lab
+
+Open [Microvoxel](../microvoxel/LeverLab.cmd) or [Traditional 3D](../traditional_3d/LeverLab.cmd). Press **0** for the water counterweight, then **P**. Each side carries 2 L of water on a 4 kg carriage. The beam starts slightly tilted and holds there. Press **Space** to connect the vessels. The higher surface sends water to the lower one. That side gets heavier and drops, increasing the difference in height.
+
+![Water moving left through the line as the loaded beam tips](water-lever.png)
+
+- Let the left vessel fill, then press **D**. Watch for the flow to reverse as the right end drops. Press **X** to remove the drive. **A** drives the other way. Both drives apply 40 N·m. Press **Space** during a transfer to trap unequal loads. Closing the valve leaves the lever free to move.
+- **G** shows the energy accounts. In the water trial, potential includes the water columns and flow loss is separate from stop loss. The capacity of the filled pipe is additional to the 4 L shared by the vessels. The line is idealized and its own weight is externally supported.
+- For dry trials **1–9**, **Tab** selects a carriage. **A / D** subtract or add 1 kg and **J / L** adjust by 0.1 kg. **R** exchanges the loads. **Q / E** adjust axle torque in 5 N·m steps in all trials. Use **X** to clear torque.
+- Compare **3** to **4**. A 0.5 m arm carrying 6 kg and a 1 m arm carrying 3 kg would balance on a weightless beam. Here the beam weighs 7.2 kg. Try **4**, **P**, then one tap of **L** to disturb its balance.
+- **1** lifts a load, **2** starts level, **5** limits travel, **6** applies torque, **7** starts with angular speed, **8** balances at a tilt and **9** starts against a stop. The last two views show the selected pin and the pivot. See [shared controls](#spill-lab).
+
+## Pipe Lab
+
+Open [Microvoxel](../microvoxel/PipeLab.cmd) or [Traditional 3D](../traditional_3d/PipeLab.cmd). Press **P** to run. Blue is cold water and orange is hot water. The moving arrows show displacement. **Net** counts signed litres toward the right. **Total** counts litres moved in both directions.
+
+![The warm front is partway down the pipe while the receiving tank still fills with cold water](pipe.png)
+
+| Trial | What to try |
+|---|---|
+| 1 Balance | Watch the lower tank fill with cold water already in the pipe. The warm front arrives later. The flow slows as the levels approach 80 L each. |
+| 2 Pulse | A warm band starts between two cold batches. Press **A** within the first second to reverse it. |
+| 3 Regulated | The prescribed head stays constant as stock moves. Pressure is independent of the displayed fill heights here. The supply is finite. |
+| 4 Pressure | Equal starting levels with added pressure. Remove it with **X** and watch the new level difference drive the return. |
+| 5 Isolated | Press **B** to release 78.54 L into the tray. The two tanks stay at 80 L. The 10 m path is drawn at one fifth of its length. |
+
+**Space** isolates both ends or fully opens them. **F** cycles quarter, half and full aperture. **A / D** apply a metre of pressure head toward the left or right. **X** clears it. **B** removes the sleeve only after isolation. The tray takes the pipe contents immediately. Choose a trial to refit. See [shared controls](#spill-lab).
+
 ## Spill Lab
 
 Open [Microvoxel](../microvoxel/SpillLab.cmd) or [Traditional 3D](../traditional_3d/SpillLab.cmd). Press **P** to release the water. Watch the tank level fall, the stream cross the gap and the two pools fill. The displayed litres include water in flight and in the overflow collector. The latter is off the table.

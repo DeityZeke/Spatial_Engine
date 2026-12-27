@@ -2,7 +2,7 @@
 
 **W0 research · 27 December 2026.** Start with a finite amount of liquid and ask which connected space it can occupy. A quiet lake needs a level and a capacity model. A river can have a steady level while continually delivering material downstream. These cases need different work even if their surfaces look identical.
 
-[Master §§15.3 and 16](../Spatial_Engine_Design_v0.3.md#153-water-cycle-moisture-and-weather) and [environmental contracts](../Environmental_and_Resource_Systems.md#8-fluids-irregular-reservoirs-and-occupied-pathways) govern this investigation. W1 and W2 are separate bounded implementations. W3 through W5 are candidates.
+[Master §§15.3 and 16](../Spatial_Engine_Design_v0.3.md#153-water-cycle-moisture-and-weather) and [environmental contracts](../Environmental_and_Resource_Systems.md#8-fluids-irregular-reservoirs-and-occupied-pathways) govern this investigation. W1 and W2 have a bounded transition in W2b. W3 covers a filled path. One moving-load trial connects it to M2c. Broader environmental and hydraulic coupling remains research.
 
 ## What we already have
 
@@ -45,6 +45,14 @@ With both gates open, each depression receives 24 L. Close one gate before relea
 
 The [ridge test](../../tests/spill.cpp) isolates a 100 mm crest between two 1 m² pools at 100 and 25 mm elevation. Only adding another 20 kg causes spill. The two levels settle within 0.1 mm of 100 and 45 mm. [Timing and restart evidence](../../benchmarks/results/Finite_Spill.md) separates the cost of checking active tiles from the storage cost of the full field. Test how to hand stock between an active front and a compact settled owner before extending this approach across large connected bodies.
 
+## W2b qualification and W3 transport
+
+[W2b](../../benchmarks/results/Basin_Spill.md) answers the W2 residue question with a reversible projection. A resting tray can retire its tile array only when the shared surface fits the entire wet support and permits bit-exact local reconstruction. A 0.498 mm accumulated slope across an 8² test bed failed even though every local edge was quiet. The tray stayed detailed. This avoids deleting the residue. Compare a compact restart format and localized expansion next. The current format still expands the whole field on save.
+
+[W3](../../benchmarks/results/Water_Line.md) uses finite end stores with the earlier head law and a separate ordered pipe inventory. A receiver can fill while its temperature stays unchanged until the warm front arrives. Reversing flow reverses the choice of exit without instant mixing. The regulated case tests constant pressure at finite stock. Variable floor bands, partially full conduits, network junctions and open rivers remain separate cases.
+
+[Two moving vessels](../../games/clearing/README.md#lever-lab) connect through one full line. Both poses and contents affect the next displacement. Check mechanical energy and column potential together. The pressure contribution from changing port height belongs to this system. Counting it again as external shaft work would create energy. Before adding a wheel, test a gate whose actual motion changes the opening. Compare fluid reaction, travel, delivery, bypass and the blocked condition.
+
 ## Proposed contracts across fluids
 
 Keep the [preservation guarantees](../Spatial_Information_and_Representation.md#5-preservation-contracts-and-transition-procedure) and [time rules](../Interaction_and_Simulation_Contracts.md#2-time-and-observation). Test the [independent fidelity proposal](Simulation_Fidelity.md) on real interfaces before extracting reusable code.
@@ -70,7 +78,7 @@ The renderer may sample wind, depth, fetch and current to animate waves, ripples
 ## Comparison sequence
 
 1. **W2 · Spill and rest, bounded control above.** Feed two offset trays from a finite batch. Give the upper lip a measured drop to the lower tray. For zero initial vertical speed and uniform gravity, check first arrival against `sqrt(2 × drop / g)`. Count source, both trays, transit and explicit overflow at every step. Change the landing surface mid-flight. Preserve already released stock through redirection. Then compare an active spreading frontier to a fixed-step sweep over supported terrain, including reactivation and a final quiet interval.
-2. **W3 · Through-flow.** Compare a retained head law with smaller steps. Split at floor bands, exposed ports, submergence and reversal. Test a finite river supply, a pulse through an isolated full pipe, backpressure and a break while the valve is closed. Pressure propagation and parcel arrival can differ. Measure equilibrium, gross flow and local arrival separately (S-09, S-10).
+2. **W3 · Through-flow, filled path tested above.** Compare a retained head law with smaller steps. Split at floor bands, exposed ports, submergence and reversal. Test a finite river supply, a pulse through an isolated full pipe, backpressure and a break while the valve is closed. Pressure propagation and parcel arrival can differ. Measure equilibrium, gross flow and local arrival separately (S-09, S-10).
 3. **W4 · Environmental exchange.** Collect 20 L at 10 mm/h on 1 m² for two hours at full efficiency. Cover the receiver, reroute runoff and account for the rain source (S-11). Return evaporated mass and enthalpy to air. Give absorbed water to the material and update wet mass. Check film drainage, phase transfers and limited receiving capacity.
 4. **W5 · Hydraulic mechanics.** Reuse the [mechanical work boundary](../Industrial_Transport_and_Networks.md#mechanical-output). Compare a guided gate with integrated pressure on each side, a floating body with displaced weight, and a filling counterweight with its changing centre of mass. Test tilted and leaking supports (S-12, S-23) and a trapped air pocket with controlled venting (S-13). Avoid counting hydrostatic surface forces twice through a second buoyancy term.
 

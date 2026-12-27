@@ -1,5 +1,9 @@
 # Reference games
 
+[Lever Lab](clearing/README.md#lever-lab) · [Microvoxel](microvoxel/LeverLab.cmd) and [Traditional 3D](traditional_3d/LeverLab.cmd) · Try a slotted beam with guided counterweights, then connect two moving vessels.
+
+[Pipe Lab](clearing/README.md#pipe-lab) · [Microvoxel](microvoxel/PipeLab.cmd) and [Traditional 3D](traditional_3d/PipeLab.cmd) · Follow a warm pulse through the line, reverse it or isolate and break the pipe.
+
 [Spill Lab](clearing/README.md#spill-lab) · [Microvoxel](microvoxel/SpillLab.cmd) and [Traditional 3D](traditional_3d/SpillLab.cmd) · Direct a finite stream, capture it, then reconnect the pools.
 
 [Traction Lab](clearing/README.md#traction-lab) · [Microvoxel](microvoxel/TractionLab.cmd) and [Traditional 3D](traditional_3d/TractionLab.cmd) · Compare rolling, sliding and rest on two tracks.

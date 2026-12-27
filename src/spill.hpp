@@ -28,6 +28,7 @@ struct SpillTile {
 // A bounded tray with a common overflow rim. Row major z * width + x.
 // One tick is 1/60 s. Only the dry, closed outer boundary is implicit.
 class SpillField {
+    friend class BasinSpill; // install a validated retained bed without replaying pours
 public:
     static constexpr double dt=1./60, gravity=9.81, tolerance=.0001;
     SpillField(unsigned width,unsigned depth,double pitch,double rim,
