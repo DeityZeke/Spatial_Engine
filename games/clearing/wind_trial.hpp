@@ -7,6 +7,7 @@ struct WindTrial {
     int speed=14,heading=0; // signed m/s and yaw in 15-degree increments
     unsigned screen=0;
     bool enabled=true;
+    static std::vector<mechanics::Panel> boards(unsigned kit,double z);
     static void fit(std::vector<mechanics::Spindle> &,unsigned kit);
     Vec ambient() const;
     Box barrier() const;

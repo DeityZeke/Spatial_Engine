@@ -6,6 +6,28 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Yaw Lab
+
+Launch [Microvoxel](../microvoxel/YawLab.cmd) or [Traditional 3D](../traditional_3d/YawLab.cmd). **P** runs a head that can turn on its post while the sails spin on a horizontal axle. Press **V** for an overhead view. The gold pointer marks the front of the head. The mint pointer marks where the wind comes from. The arrows travel with the air.
+
+![A spinning rotor and offset vane on a vertical pivot](yaw.png)
+
+Watch **Tail yaw** and **Rotor yaw**. Both show wind torque around the post, before bearing drag. The offset is the signed angle from the head to the incoming wind. Try **Q** six times to change wind direction by 90°. After the turn, the two moments can balance with a few degrees of offset remaining.
+
+| Keys | Experiment |
+|---|---|
+| **2**, **3**, **4** | Compare standard, longer arm and wider tail. Each number starts a fresh paused trial. Press **P** to run. |
+| **5**, **6** | Remove the tail or add ballast to the head. Give the bare rotor eight seconds and watch the RPM sign. |
+| **1**, **7**, **8** | Isolate the vane with its centre on the pivot, behind it or ahead of it. The sails are absent. |
+| **9**, **B** | Start with steering locked. **B** locks or releases steering in any trial. The rotor stays free. |
+| **L**, **X** | Cycle steering drag through 1.45, 8 and 0.12 N·m·s/rad. **X** stops both axes and disables wind. |
+| **Q / E**, **R**, **A / D**, **Space** | Turn wind by 15°, reverse, adjust 1–24 m/s, toggle calm. |
+| **P**, **.**, **T**, **Home** | Run or pause, step while paused, slow motion, reset. |
+| **V**, drag or arrows, **W / S**, **H** | Cycle five views, orbit, zoom, toggle diagnostics. |
+| **F5**, **F9**, **Esc** | Save, restore paused or exit. Each client has its own Yaw Lab slot. |
+
+The uniform wind is external. The surrounding shop is scenery. The vertical output stays disconnected while the head can turn. For the stone and transmission use [Sail Lab](#sail-lab). [Steering results](../../benchmarks/results/README.md#free-yaw)
+
 ## Sail Lab
 
 Launch [Microvoxel](../microvoxel/SailLab.cmd) or [Traditional 3D](../traditional_3d/SailLab.cmd). Press **P**. Wind pushes pitched wooden boards. The horizontal shaft pushes pegs on a vertical shaft carrying a stone wheel. Watch output work accumulate against the load. Red pegs show the strongest push in the last tick. A gap can open between pushes while the stone keeps turning.

@@ -2,6 +2,14 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Free yaw
+
+Build `yaw_bench` with clearing enabled. [Source](yaw.cpp) writes one CSV row for each [Yaw Lab](../games/clearing/README.md#yaw-lab) trial at 60 and 120 Hz. Start at rest, heading zero, with uniform 14 m/s air from +45°. At 8 s switch to −45° and continue to 16 s. Two additional standard trials vary viscous head drag. Common spin drag is 0.16 N·m·s/rad.
+
+The standard vane has eight planks at 0.74 m aft with 0.171 m² total face area (rounded), 8 mm thickness and 450 kg/m³ density. The rotor uses the [Sail Lab](#wind-driven-rotation) boards 0.36 m ahead of the pivot. Bare fixture inertias are 0.32 and 0.012 kg·m², with 4.2 replacing 0.32 in the ballast case.
+
+Angles are degrees. Error is wind heading minus head angle wrapped to ±180°. First entry into ±5° and minimum signed error cover the first 8 s only. −1 s means no entry. Initial acceleration is in rad/s². Each work account covers the full run. Max residual is the largest absolute per-axis energy discrepancy at any tick. Divide serial elapsed microseconds by 960 for cost per 1/60 s including wind, pressure, integration and diagnostics. Exclude setup, graphics, saves and CSV output. [Results](results/README.md#free-yaw)
+
 ## Wind-driven rotation
 
 Build the optional `sail_bench` target with clearing enabled and redirect its stdout to CSV. [Source](sail.cpp) runs 20 fresh [Sail Lab](../games/clearing/README.md#sail-lab) cases for 10 s each, first at 60 then 120 Hz with the same 0.003 rad travel limit. Measure the complete headless advance, including shelter construction when present, sampling, contact substeps and ledger checks. Exclude setup, graphics, persistence and CSV output. `us_per_60Hz` divides elapsed microseconds by 600 in both runs, so a 120 Hz row includes two ticks per interval.

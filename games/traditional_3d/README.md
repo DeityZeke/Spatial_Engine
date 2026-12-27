@@ -1,5 +1,7 @@
 # Traditional 3D game
 
+[Yaw Lab](YawLab.cmd) · [Try a free head and a tail vane](../clearing/README.md#yaw-lab)
+
 [Sail Lab](SailLab.cmd) · [Try wind, shelter and a stone wheel](../clearing/README.md#sail-lab)
 
 [Cross Lab](CrossLab.cmd) · [Try perpendicular shafts and end contact](../clearing/README.md#cross-lab)

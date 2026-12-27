@@ -1,5 +1,10 @@
 # Acceptance tests
 
+## Nested bearings
+
+- [bearing_pair](bearing_pair.cpp) runs without either client. A unit sheet 2 m behind a pivot gives 16 N·m in a 4 m/s crosswind. Check its inertia, initial speed and angular travel. Then turn four tangential sheets in still air at simultaneous yaw and spin rates of 2 and 3 rad/s. Normal speed magnitudes 3, 3, 1 and 5 m/s imply −24 N·m on the carrier and −44 N·m on the child, drawing 180 W together. Repeat in a moved and rotated frame. Check locking, rejection of asymmetric inertia, failed sampling and failed second-axis advancement without partial publication.
+- [mechanical_lab](mechanical_lab.cpp) checks all nine [Yaw Lab](../games/clearing/README.md#yaw-lab) arrangements, both rendering budgets, moment scaling, ballast, overshoot, absent or reversed steering, work closure, corrupt saves and replay after a wind change. [Time-step comparison](../benchmarks/results/README.md#free-yaw) covers the same fixtures plus two drag variants.
+
 ## Surface pressure
 
 - [cylinder_contact](cylinders.cpp) checks a 1 m² sheet at a 2 m arm in a 4 m/s stream at unit density and coefficient. Expect 8 N, −16 N·m and 32 W of relative dissipation. Check reversed winding, translated and rotated frames, matching translation or rotation, still-air drag, rectangular inertia and invalid inputs.

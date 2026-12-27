@@ -2,6 +2,13 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-27 · M1i free yaw and nested rotation
+
+- Following 4826c29. [Yaw Lab](../games/clearing/README.md#yaw-lab) in both clients. P to run, V overhead, Q/E turn wind, B lock/release steering, L vary drag. Compare 2 with 5 (remove vane) and 7 (vane alone). Played and visually inspected both clients at 1920×1080. Checked revised room and views, wind changes, lock, coast, ballast and F5/F9. YWL1 binds the nine fixed trials by version and kit. Bump the version if their geometry or constants change.
+- [BearingPair](../src/README.md#nested-bearings) combines point velocities before evaluating external air pressure once per panel. Child moment contributes to both rotations. Two intersecting axes, fixed base, balanced transverse child tensor, midpoint drag and separate work accounts. No child contact, gravity, automatic attachments, shelter or wake here. [Game](../games/clearing/yaw_lab.cpp) supplies fixture inertias, panel sets, controlled air and mounting. The moving visuals are derived triangles. Reviewed the SpatialLab guide and sibling wind reference read-only. No dependency.
+- [Checks](../tests/README.md#nested-bearings) passed 44/44 Vulkan, 44/44 CPU clearing, 35/35 engine-only. [22 runs](../benchmarks/results/README.md#free-yaw) at 60/120 Hz. Standard 60 Hz reached ±5° in 0.73 s then overshot 13.67°. Removing the vane allowed rotor pressure to turn the head downwind and reverse spin. All 40 M1h non-timing rows matched at CSV precision.
+- [M1j candidate](../docs/todo/Mechanical_Physics_and_Engineering.md#m1i-progress--27-december-2026) couples a moving carrier to a separately supported vertical output. Establish a single moving contact and a locked-head baseline before adding the stone. Preserve reaction and work on all three axes.
+
 ## 2026-12-26 · M1h wind-driven rotation
 
 - Following f0982bc. [Sail Lab](../games/clearing/README.md#sail-lab) in both clients. P starts. Try F twice to shelter the rotor, wait for stall, then R to reverse through the same screen. Space cuts wind. G separates the shafts. V cycles views. Compare 2, 3, 4, 5, 6 and 8 with P after each. Played and inspected both clients at 1920×1080 including revised cameras, arrows, braking, separation, coast and F5/F9.

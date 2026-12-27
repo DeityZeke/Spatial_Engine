@@ -4,6 +4,14 @@ The C++20 spatial target has no host, GPU or simulation dependency. [spatial.hpp
 
 The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies for retained scenes. Ray directions are normalized. A query can report a known hit beyond an unavailable box with incomplete nearest evidence. Inside starts return the outgoing surface, zero-distance crossings count and equal distances choose the lowest ID. Parallel box faces follow half-open ownership, isolated grazing contacts are excluded, and noncoplanar triangles include their edges. This is per-primitive surface traversal. It does not merge touching solids into one shell. Geometry inputs are expected to be finite and well formed.
 
+## Nested bearings
+
+[mechanics::BearingPair](bearing_pair.hpp) supports two intersecting rotations in a fixed, arbitrarily oriented base. The carrier turns about base Y. The child spins about carrier Z. Both sets of [rectangles](#surface-pressure) use the pivot as their frame origin. For world axes **y**, **z**, the child angular velocity is **y** times yaw rate plus **z** times spin rate. The resulting point velocity enters every pressure sample. Project both air moments onto **y** and only the child's onto **z**. A locked carrier still lets the child spin.
+
+[Implementation](bearing_pair.cpp) sums the second mass moments of the boards, including thickness, about the pivot. The caller supplies the remaining fixture inertias, counting the bare child's transverse inertia once in the carrier. The child panel set must have equal X and Y second moments and zero products of inertia within tolerance. This makes its yaw inertia independent of spin angle and eliminates the mixed kinetic term. A missing arm generally violates that restriction. The carrier panels need no such symmetry. The bearing supports out-of-plane reactions. There is no gravity, shaft contact or free translation in this model.
+
+Each call holds starting pressure and uses midpoint speed for viscous drag and signed work on each axis. Supply minus return minus heat equals the change in kinetic energy. Stopping books removed energy to heat. Sample a pure provider. The pair publishes both rotations together after checking the candidate time, finite inputs and ledger residuals. Select a short interval for the applied speeds and compare with a smaller step. [Independent checks](../tests/README.md#nested-bearings) · [Game configuration](../games/clearing/yaw_lab.cpp)
+
 ## Surface pressure
 
 [Panel and surfaceLoad](surface_force.hpp) accept ordinary two-sided rectangles in a rigid frame. Use full orthogonal edge vectors in metres, world linear velocity at the frame origin, and world angular velocity in rad/s. A caller supplies air velocity and density at each world centre. With world offset **r**, unit normal **n**, area A and coefficient C, the centre rule is

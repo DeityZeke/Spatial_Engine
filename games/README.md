@@ -1,5 +1,7 @@
 # Reference games
 
+[Yaw Lab](clearing/README.md#yaw-lab) explores wind steering and nested rotation in [Microvoxel](microvoxel/YawLab.cmd) and [Traditional 3D](traditional_3d/YawLab.cmd).
+
 [Sail Lab](clearing/README.md#sail-lab) uses wind on pitched planks to turn a stone wheel in [Microvoxel](microvoxel/SailLab.cmd) and [Traditional 3D](traditional_3d/SailLab.cmd).
 
 [Cross Lab](clearing/README.md#cross-lab) turns a load through 90 degrees in [Microvoxel](microvoxel/CrossLab.cmd) and [Traditional 3D](traditional_3d/CrossLab.cmd).

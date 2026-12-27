@@ -2,6 +2,7 @@
 #include "gear_lab.hpp"
 #include "train_lab.hpp"
 #include "peg_lab.hpp"
+#include "yaw_lab.hpp"
 #include <iostream>
 using namespace clearing;
 
@@ -11,6 +12,46 @@ void check(bool ok) {
 }
 }
 int main() {
+    {
+        YawLab normal,extended(3),wide(4),heavy(6),vane(7),forward(8);
+        check(normal.loads().carrier>0 && normal.loads().childOnCarrier<0);
+        check(std::abs(extended.loads().carrier/normal.loads().carrier-1.08/.74)<1e-10);
+        check(std::abs(wide.loads().carrier/normal.loads().carrier-1.4)<1e-10);
+        check(forward.loads().carrier==-vane.loads().carrier);
+        normal.advance();heavy.advance();
+        check(heavy.body().accepted().carrier.speed<normal.body().accepted().carrier.speed);
+        for(unsigned k=1;k<=9;++k) {
+            YawLab lab(k);
+            for(auto style:{Style::grid,Style::mesh})
+                check(lab.scene(style,true).items.size()<32768);
+            bool overshot=false;
+            auto &b=lab.body();
+            auto &s=b.accepted();
+            for(int i=0;i<480;++i) {
+                lab.advance();
+                overshot|=lab.error()<0;
+                check(std::abs(s.carrier.residual(b.carrierInertia()))<1e-8);
+                check(std::abs(s.child.residual(b.childInertia()))<1e-8);
+            }
+            if(k==1 || k==9) check(s.carrier.radians==0 && s.carrier.supplied==0);
+            if(k==9) check(s.child.speed>10);
+            if(k==5 || k==8) check(std::abs(lab.error())>170);
+            if(k==5) check(s.child.speed<0);
+            if(k==7 || k==1 || k==8) check(s.child.speed==0);
+            if(k==7) check(std::abs(lab.error())<1);
+            if(k==2) check(overshot && std::abs(lab.error())<8);
+            lab.key('A');lab.key('R');lab.key('Q');lab.key('L');
+            auto bytes=lab.checkpoint();
+            auto replay=YawLab::restore(bytes);
+            for(int i=0;i<120;++i){lab.advance();replay.advance();}
+            check(lab.checkpoint()==replay.checkpoint());
+            bytes.back()^=1;
+            try {YawLab::restore(bytes);check(false);}
+            catch(const std::invalid_argument &) {}
+            lab.key('X');
+            check(!s.carrier.speed && !s.child.speed && lab.speed()==0);
+        }
+    }
     {
         auto torque=[](const PegLab &l){return l.field()->sample(l.body()).moment.z;};
         PegLab lab(2,true,true),opposite(3,true,true),missing(4,true,true),light(5,true,true);

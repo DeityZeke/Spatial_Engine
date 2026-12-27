@@ -2,6 +2,7 @@
 #include "gear_lab.hpp"
 #include "train_lab.hpp"
 #include "peg_lab.hpp"
+#include "yaw_lab.hpp"
 #include "meshing.hpp"
 #include <numbers>
 
@@ -366,9 +367,9 @@ struct Bench {
         for (int i=-14;i<=14;++i)
             box({i*.195,-.053,0},{.192,.076,5},0x714833+(i%3+1)*0x060503);
     }
-    void sails(const Spindle &shaft,double t) {
-        Rigid pose=Rigid::rotation({0,0,1},t,shaft.origin);
-        auto hub=pose.point({0,0,.60});
+    void sails(std::span<const mechanics::Panel> boards,Vec origin,double t) {
+        Rigid pose=Rigid::rotation({0,0,1},t,origin);
+        auto hub=pose.point({0,0,boards.front().centre.z});
         disk(hub-Vec{0,0,.075},.035,.23,silver,32,t);
         disk(hub,.095,.065,ink,40,t);
         disk(hub,.080,.085,teal,40,t);
@@ -379,8 +380,8 @@ struct Bench {
                 disk(hub+polar(t+tau*i/8,.067,side*.043),.0055,.008,cream,6,t);
             mark(hub+Vec{0,0,side*.052},t,0,.03,.004,ink);
         }
-        for(size_t j=0;j<shaft.panels.size();++j) {
-            auto &p=shaft.panels[j];
+        for(size_t j=0;j<boards.size();++j) {
+            auto &p=boards[j];
             Vec c=pose.point(p.centre),a=pose.direction(p.span)*.5,b=pose.direction(p.chord)*.5;
             auto d=cross(a,b);
             auto n=d*(1/length(d));
@@ -514,6 +515,107 @@ Scene GearLab::scene(Style style,const PairState &p,bool overlay) const {
     return std::move(b.out);
 }
 
+Scene YawLab::scene(Style style,bool overlay) const {
+    Bench b{{},style==Style::grid};
+    b.room();
+    // The head can face any wall. Close the open side of the bench.
+    b.box({0,1.7,-2.54},{5.2,3.5,.08},0x293f4b);
+    for(int i=-5;i<=5;++i)
+        b.box({i*.46,1.45,-2.46},{.045,3,.065},ink);
+    for(double y:{.08,1.,1.83}) {
+        b.box({0,y,-2.40},{5,.094,.116},ink);
+        b.box({0,y+.039,-2.34},{5,.009,.012},brass);
+    }
+    for(int side:{-1,1})
+        b.box({side*2.56,2.88,0},{.08,1.10,5},0x304654);
+    b.box({0,2.88,1.86},{6,1.06,.10},0x293f4b);
+    auto &s=rig.accepted();
+    auto &g=rig.geometry();
+    // All moving parts are triangle surfaces in the bearing frame.
+    auto place=[&](size_t start,Rigid frame) {
+        for(size_t i=start;i<b.out.items.size();++i) {
+            auto &p=std::get<Triangle>(b.out.items[i].shape);
+            p={frame.point(p.a),frame.point(p.b),frame.point(p.c)};
+        }
+    };
+    auto upright=Rigid::rotation({1,0,0},-tau/4);
+    auto base=b.out.items.size();
+    b.disk({0,0,.017},.68,.055,ink,64);
+    b.disk({0,0,.049},.65,.014,teal,64);
+    b.band({},.53,.057,.54,.057,brass,64);
+    for(int i=0;i<72;++i)
+        b.mark({0,0,.057},tau*i/72,.55,i%3?.585:.635,i%3?.004:.009,i%3?steel:cream);
+    b.band({},.29,.056,.13,.215,enamel);
+    b.disk({0,0,.21},.15,.035,brass);
+    b.band({},.13,.226,.084,.80,steel,16);
+    b.disk({0,0,.79},.123,.083,ink);
+    b.disk({0,0,.845},.128,.031,locked?red:brass);
+    b.disk({0,0,.89},.113,.06,enamel);
+    if(kit==6) b.disk({0,0,.89},.265,.05,steel);
+    place(base,upright);
+    auto moving=b.out.items.size();
+    b.disk({},.115,.29,enamel);
+    for(int side:{1,-1}) {
+        b.disk({0,0,.145*side},.121,.035,ink);
+        b.disk({0,0,.165*side},.099,.022,teal);
+        b.disk({0,0,.178*side},.075,.009,brass);
+        for(int i=0;i<8;++i)
+            b.disk(polar(tau*i/8,.085,.178*side),.008,.012,cream,6);
+    }
+    if(!g.child.empty()) {
+        b.disk({0,0,.208},.035,.065,silver);
+        b.sails(g.child,{},s.child.radians);
+    }
+    if(!g.carrier.empty()) {
+        double z=g.carrier.front().centre.z;
+        if(z) {
+            b.disk({0,0,z*.5},.024,std::abs(z),brass,12);
+            b.disk({0,0,z},.043,.085,ink,12);
+        }
+        auto strut=b.out.items.size();
+        b.disk({0,0,.247},.018,.50,teal,12);
+        b.disk({0,0,.503},.028,.016,brass);
+        place(strut,Rigid::rotation({1,0,0},-tau/4,{0,0,z}));
+        for(auto &p:g.carrier) {
+            auto c=p.centre;
+            Vec y=p.span*.5,d=p.chord*.5,x{p.thickness*.5,0,0};
+            for(int side:{-1,1}) {
+                Vec f=c+x*side;
+                b.quad(f-y-d,f-y+d,f+y+d,f+y-d,c.y>.40 || c.y<.20?brass:0x1f9290);
+                b.quad(f-y-d*.84+x*side*.1,f-y-d*.73+x*side*.1,
+                       f+y-d*.73+x*side*.1,f+y-d*.84+x*side*.1,cream);
+                auto tip=c+d*side;
+                b.quad(tip-x-y,tip+x-y,tip+x+y,tip-x+y,ink);
+                auto edge=c+y*side;
+                b.quad(edge-d-x,edge+d-x,edge+d+x,edge-d+x,enamel);
+            }
+        }
+    }
+    place(moving,rig.frame());
+    if(overlay) {
+        auto wind=air().velocity;
+        Vec axis=rig.frame().z;
+        auto pointer=[&](Vec centre,Vec d,double r,unsigned paint) {
+            auto w=cross({0,1,0},d)*r;
+            b.triangle(centre+d*r*2,centre-d*r+w,centre-d*r-w,paint);
+        };
+        pointer(axis*.48+Vec{0,.059,0},axis,.046,brass);
+        if(speed()) {
+            Vec d=wind*(1./speed()),side=cross({0,1,0},d);
+            for(int i=0;i<9;++i) {
+                double t=std::fmod(s.time*.055*speed()+i*.23,1.);
+                Vec pos=side*((i-4)*.228)-d*(1.24-t*.52)+Vec{0,.58+.14*(i%3),0};
+                Vec h{0,.009,0},tail=pos-d*.16;
+                b.quad(tail-h,tail+h,pos+h,pos-h,0x7bdcd0);
+                for(auto w:{h*3,side*.026})
+                    b.triangle(pos+d*.058,pos+w,pos-w,cream);
+            }
+            pointer(d*(-.61)+Vec{0,.064,0},d,.047,0x8bfde2);
+        }
+    }
+    return std::move(b.out);
+}
+
 Scene PegLab::scene(Style style,bool overlay) const {
     Bench b{{},style==Style::grid};
     b.room();
@@ -540,7 +642,7 @@ Scene PegLab::scene(Style style,bool overlay) const {
     } else b.foundation(.60,.47);
     auto state=rig.accepted();
     if(wind) {
-        b.sails(rig.geometry().front(),state.angle.x);
+        b.sails(rig.geometry().front().panels,rig.geometry().front().origin,state.angle.x);
         if(wind->screen) b.windScreen(*wind);
         if(overlay) b.windArrows(*wind,state.time);
     }

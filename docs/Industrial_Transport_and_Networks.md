@@ -115,6 +115,12 @@ A future thermal owner must claim a receipt once before crediting its heat. A fu
 
 The [trial](../benchmarks/results/README.md#wind-driven-rotation) treats wind as an external source or sink. Book shaft work from actual angular displacement. A future finite atmosphere would need a coordinated impulse and energy exchange with the affected air, including dissipation, before claiming conservation across both systems.
 
+### Nested rotation
+
+[M1i](../src/README.md#nested-bearings) demonstrates two rotations about intersecting axes. The moving carrier and the child have independent angles and work accounts. A force at a child panel can do work on both. Compute relative velocity once with the full motion, then project that same moment onto each permitted axis. Do not charge the pressure work again on transfer to the carrier.
+
+[Yaw Lab](../games/clearing/README.md#yaw-lab) uses this model for a steering head and a spinning rotor. A lock removes the head's kinetic energy to heat and leaves the child free. The output is disconnected. A transmission crossing this boundary must use actual relative velocity at the contact, including carrier motion, and apply the resulting reaction to all affected coordinates.
+
 ## 8. Manufacturing and transformation
 
 A recipe/process specifies typed inputs and quantities, outputs and by-products, duration, environmental conditions, energy/mana requirements, intermediate progress and cancellation/failure behaviour. Reserve inputs before consuming them; avoid promising unavailable output space. Decide whether a machine starts only with output capacity reserved or may accumulate intermediate/finished goods in an accounted buffer.

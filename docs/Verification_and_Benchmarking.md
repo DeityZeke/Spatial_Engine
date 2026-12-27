@@ -327,6 +327,7 @@ These proposed variants supplement the catalog. The listed IDs identify related 
 
 | Experiment | Controlled comparison and adverse case | Checks and measurements |
 |---|---|---|
+| [Free yaw](../tests/README.md#nested-bearings) (F-02, F-11, S-24) | Two intersecting axes, fixed pivot, offset boards, combined point velocity and a direction change | Compare signed moments and work against hand calculations, reject incompatible mass distributions, preserve both axes on failure and replay steering changes. |
 | [Wind-driven rotation](../tests/README.md#surface-pressure) (F-02, S-24) | Moving rectangles, controlled wind, shelter, transmission and stone | Check a known pressure and arm, cancellation, drag, signed work, geometry-bound restart and sensitivity to time step. |
 | [Perpendicular shafts](../tests/README.md#oriented-cylinders) (F-02, F-11, S-24) | Two supported axes, unequal boards, finite tips, oblique controls, interrupted delivery and a jam | Verify witness positions and arms, contact loss under shortening, relative support sweep, work balance, reverse and restore. |
 | [Peg wheels](../tests/README.md#cylinder-contact) (F-02, F-11, F-14, S-24) | Offset cylinders, tangent discs, irregular layouts, a reversible stall, unequal counts and support motion | Check signed leverage, free separation, interrupted delivery, accumulated turns, energy, edit rejection, step sensitivity and replay. |

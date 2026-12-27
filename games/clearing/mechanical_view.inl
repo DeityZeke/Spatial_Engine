@@ -1,3 +1,49 @@
+    void drawYaw(Game &g,Vulkan &renderer) {
+        auto &lab=*g.yawLab;
+        auto &body=lab.body();
+        auto &s=body.accepted();
+        if(g.dirty) {
+            g.frame.geometry=lab.scene(g.style,g.show);
+            g.profile.pending.upload+=renderer.upload(g.frame.geometry);
+            g.dirty=false;
+        }
+        auto f=g.player.forward();
+        Vec focus{0,g.gearView==1?.95:.975,0};
+        auto eye=focus-f*g.distance;
+        preview::Camera camera{};
+        camera.daylight=.94f;
+        camera.lit=g.gearView!=1;
+        camera.lamp[0]=1.28f;camera.lamp[1]=2.15f;camera.lamp[2]=.40f;
+        for(int i=0;i<3;++i) {
+            camera.forward[i]=float(f[i]);
+            camera.eye[i]=float(eye[i]);
+        }
+        beginHud(renderer.draw(camera,{},{}));
+        if(!g.show) return;
+        constexpr auto mint=RGB(144,241,213),ivory=RGB(250,244,225),gold=RGB(255,197,111);
+        auto line=[&](int x,int y,COLORREF color,const char *fmt,auto...args) {
+            char text[144];
+            std::snprintf(text,sizeof(text),fmt,args...);
+            caption(x,y,text,color,285);
+        };
+        constexpr double deg=180/std::numbers::pi;
+        auto q=lab.loads();
+        line(14,14,mint,"Wind from  %d deg   %d m/s",lab.heading(),lab.speed());
+        line(14,44,ivory,"Head  %+.1f deg   %s",std::remainder(s.carrier.radians*deg,360.),lab.held()?"Locked":"Free");
+        if(lab.speed()) line(14,74,mint,"Offset   %+.1f deg",lab.error());
+        else line(14,74,mint,"%s","Calm");
+        line(369,14,ivory,"YAW LAB    /    %s",lab.name());
+        line(369,44,gold,"Rotor   %+.1f RPM",s.child.speed*deg/6);
+        line(369,74,mint,"%s    %.2f s    Drag %.2f",g.paused?"Paused":g.contactSlow?"Slow":"Live",s.time,lab.drag());
+        line(724,14,ivory,"Steering   %+.1f deg/s",s.carrier.speed*deg);
+        line(724,44,mint,"Tail yaw   %+.2f Nm",q.carrier);
+        line(724,74,gold,"Rotor yaw   %+.2f Nm",q.childOnCarrier);
+        if(GetTickCount64()<g.until) caption(369,106,g.notice,gold);
+        caption(14,441,"1  Centred   2  Standard   3  Long   4  Wide   5  No tail   6  Ballast   7  Vane only   8  Forward   9  Locked",mint);
+        caption(14,472,"Q E  Turn wind     R  Reverse     A D  Speed     Space  Wind     B  Lock head     L  Drag     X  Stop",gold);
+        caption(14,503,"P  Run/pause     .  Step     T  Slow     V  View     Drag  Orbit     W S  Zoom",ivory);
+        caption(14,534,"Home  Reset     F5  Save     F9  Load     H  Hide     Esc  Exit",mint);
+    }
     void drawPegs(Game &g,Vulkan &renderer) {
         auto &lab=*g.peg;
         auto &rig=lab.body();

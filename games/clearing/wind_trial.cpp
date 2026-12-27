@@ -2,11 +2,8 @@
 #include <numbers>
 
 namespace clearing {
-void WindTrial::fit(std::vector<mechanics::Spindle> &mounts,unsigned kit) {
-    auto &input=mounts.front(),&output=mounts.back();
-    // The shaft ends at the outside of the hub. Leave clearance to the
-    // bearing housings and to the table throughout the full sweep.
-    input.parts[2]={{0,0,.20},.035,.90,7870};
+std::vector<mechanics::Panel> WindTrial::boards(unsigned kit,double z) {
+    std::vector<mechanics::Panel> result;
     for(int blade=0;blade<(kit==4?3:4);++blade) {
         double angle=(blade+.5)*std::numbers::pi/2;
         int sign=kit==1?0:kit==3 || (kit==6 && blade%2)?-1:1;
@@ -17,9 +14,17 @@ void WindTrial::fit(std::vector<mechanics::Spindle> &mounts,unsigned kit) {
         // inertia and rendering. No prescribed torque or target RPM.
         constexpr double widths[]={.086,.123,.152,.17,.18,.154};
         for(int j=0;j<6;++j)
-            input.panels.push_back({along*(.105+.07*(j+.5))+Vec{0,0,.60},
+            result.push_back({along*(.105+.07*(j+.5))+Vec{0,0,z},
                                     along*.069,across*widths[j],.012,680,1.25});
     }
+    return result;
+}
+void WindTrial::fit(std::vector<mechanics::Spindle> &mounts,unsigned kit) {
+    auto &input=mounts.front(),&output=mounts.back();
+    // The shaft ends at the outside of the hub. Leave clearance to the
+    // bearing housings and to the table throughout the full sweep.
+    input.parts[2]={{0,0,.20},.035,.90,7870};
+    input.panels=boards(kit,.60);
     if(kit!=5) {
         // Replace the top 60 mm of stub shaft with a solid stone wheel.
         output.parts[2]={{0,0,-.095},.035,.19,7870};

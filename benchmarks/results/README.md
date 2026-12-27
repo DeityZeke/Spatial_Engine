@@ -1,5 +1,25 @@
 # Experimental results
 
+## Free yaw
+
+2026-12-27 · M1i following 4826c29 · Windows Release, LLVM MinGW · [22 runs](2026-12-27-m1i-yaw.csv) · [Protocol](../README.md#free-yaw) · [Play](../../games/clearing/README.md#yaw-lab). Each 60 Hz trial starts 45° off the wind. At 8 s the wind turns 90°. Entry measures first passage within 5°. A brief crossing can precede a substantial overshoot.
+
+| Trial | Initial tail N·m | Initial yaw rad/s² | Entry s | Offset at 8 s | RPM at 8 s | Offset at 16 s |
+|---|---:|---:|---:|---:|---:|---:|
+| Centred vane only | 0 | 0 | — | 45° | 0 | −45° |
+| Standard | 9.47 | 7.73 | 0.73 | −6.56° | 152.49 | −6.55° |
+| Long arm | 13.82 | 8.72 | 0.65 | 4.53° | 153.13 | −4.35° |
+| Wider planks | 13.25 | 9.91 | 0.60 | 4.72° | 153.09 | −4.70° |
+| No tail | 0 | −2.00 | — | 179.88° | −152.85 | 179.99° |
+| Ballast | 9.47 | 1.64 | 1.27 | 8.00° | 149.13 | 20.21° |
+| Aft vane only | 9.47 | 14.20 | 0.52 | 0.55° | 0 | −0.36° |
+| Forward vane only | −9.47 | −14.20 | — | 179.88° | 0 | 179.64° |
+| Locked head | 9.47 | 0 | — | 45° | 102.24 | −45° |
+
+The standard rotor initially applied −1.40 N·m about the pivot in addition to +2.64 N·m about its own shaft. With the tail removed this turned the assembly downwind. On the complete head, reducing drag from 1.45 to 0.12 increased initial overshoot from 13.67° to 30.32°. At drag 8 the head stayed outside ±5° through 8 s. Increasing arm length increased both available torque and inertia.
+
+At 120 Hz standard overshoot was 13.42° and the offset at 8 s was −6.56°. Low drag was more sensitive, with 8 s offsets of 9.14° and 7.29° at 60 and 120 Hz. All per-axis residuals stayed below 2 × 10⁻¹¹ J. Standard cost averaged 1.65 µs per 60 Hz tick on this machine, one run per case. This excludes the transmission. All 40 earlier [Sail Lab](#wind-driven-rotation) runs repeated their recorded non-timing columns after extracting shared plank geometry. These comparisons test the approximation and its bookkeeping. No physical wind tunnel or coupled atmosphere was used.
+
 ## Wind-driven rotation
 
 2026-12-26 · M1h following f0982bc · Windows Release, LLVM MinGW · [40 runs](2026-12-26-m1h-sail.csv) · [Protocol](../README.md#wind-driven-rotation) · [Play](../../games/clearing/README.md#sail-lab). One 10 s local run per configuration and rate. Selected 60 Hz results from rest follow.

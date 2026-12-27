@@ -3,6 +3,12 @@
 **Spatial Engine • Deferred design and experiment brief**  
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
+### M1i progress · 27 December 2026
+
+[Yaw Lab](../../games/clearing/README.md#yaw-lab) demonstrates a freely turning head, spinning child and a tail of ordinary boards. [22 trials](../../benchmarks/results/README.md#free-yaw) include isolated vanes, steering lock, a change of wind, inertia and drag. The rotor alone can turn downwind. Initial alignment and eventual steering error are distinct. The [engine model](../../src/README.md#nested-bearings) requires intersecting axes and compatible child inertia. All mounts are explicit and the air is prescribed.
+
+**M1j candidate.** Transfer power from a turning carrier to an independently supported vertical shaft. Start with one contact, then compare a locked head with the M1g/M1h fixtures. Use the moving peg's full velocity and apply signed angular impulses to carrier, rotor and output together. Test pure steering with the rotor held, a free and a braked stone, changing wind, disengagement and restoration. Measure which member supplied or absorbed each joule. Verify clearance through the sweep. Leave grain processing for a separate milestone.
+
 ### M1h progress · 26 December 2026
 
 [Sail Lab](../../games/clearing/README.md#sail-lab) drives the perpendicular rig from air sampled at moving oak boards. [Controls and comparisons](../../benchmarks/results/README.md#wind-driven-rotation) include a stone, loss of an arm, opposing pitches, partial shelter, coast and disconnected output. The fixture owns the boards and supports. The engine only needs geometry, material parameters, motion and local air.
