@@ -1,5 +1,7 @@
 # Traditional 3D game
 
+[Gear Lab](GearLab.cmd) · [Compare reduction, equal gearing and overdrive](../clearing/README.md#gear-lab)
+
 [Mechanical Lab](MechanicalLab.cmd) · [Spin, coast, brake and compare flywheels](../clearing/README.md#mechanical-lab)
 
 [Air Lab](AirLab.cmd) · [Breach a sealed enclosure and compare three atmospheres](../clearing/README.md#air-lab) · [Adjust a shutter](../clearing/README.md#adjustable-openings) · [Build with five materials](../clearing/README.md#construction-materials)

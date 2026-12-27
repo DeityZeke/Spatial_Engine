@@ -14,6 +14,7 @@ struct Surfaces {
     std::array<preview::IndexRange,3> ranges{};
     size_t rectangles{}, units{}, clipped{};
 };
+Surfaces sculptSurface(const Assets &);
 Surfaces buildSurfaces(const Assets &assets, Path path, const std::filesystem::path &root);
 // Scratch overrides by source block address, only during extraction.
 using Blocks=std::map<uint32_t,std::array<uint32_t,4096>>;

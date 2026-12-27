@@ -6,6 +6,36 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Gear Lab
+
+Launch [Microvoxel](../microvoxel/GearLab.cmd) or [Traditional 3D](../traditional_3d/GearLab.cmd). The standalone flywheel remains available below. Both start paused. Rebuild with `Build.ps1` once if the launchers find an older executable.
+
+![The iron input turns the slower brass-coloured wheel under a 9 N·m load](gears.png)
+
+**Try the reduction.** Press **P** to accelerate. Pause after a few seconds, tap **L** nine times, then resume. The 6 N·m drive sustains a 9 N·m load. Compare the signed RPM and the watts on each side. Raise the load once more to slow both wheels to a stall. At rest, torque can hold the mechanism with zero power.
+
+**Separate the shafts.** While turning, press **G**. B slides back along its shaft. A can accelerate independently while B coasts or slows under load. Try to reconnect. Out-of-phase teeth refuse to mesh. Press **X** and let time run until both shafts stop. **G** then aligns B to the nearest gap and reconnects. **X** releases both brakes and **Space** reconnects the drive. Clear any unwanted load by cycling it back to zero.
+
+| Keys | Action |
+|---|---|
+| **1 / 2 / 3** | With both shafts stopped, start a fresh paused run at 18→27, 22→22 or 27→18 teeth. Each resets time and energy. |
+| **P**, **Home** | Pause or resume, reset to reduction |
+| **Space**, **A D**, **R** | Connect or disconnect the drive, adjust magnitude, reverse |
+| **U**, **L** | Cycle useful resistance on A and B independently, 0–12 N·m |
+| **J K**, **B**, **X** | Adjust brake B, cycle both sets of bearings, disconnect the drive and brake both shafts or release both brakes |
+| **G**, **V** | Slide B in or out, cycle perspective, front, side, top and tooth views |
+| **Drag** or **arrows**, **W S** | Orbit, zoom |
+| **F5**, **F9** | Save or restore to a paused Gear Lab slot per client |
+| **H**, **F3**, **F12**, **Esc** | Hide readouts, profiler, capture, exit |
+
+The HUD reports the tooth count ratio even when disconnected. Mesh torque is the signed reaction on B. Mesh power is the internal transfer to B. Useful output accumulates work exported to both loads. Coupling heat records speed mismatch at an aligned moving engagement. An arbitrary moving reconnection usually misses the narrow phase tolerance. The [headless controls](../../tests/README.md#external-gears) deliberately hit it.
+
+### Modelling the rig
+
+Both labs follow the [stove art reference](../../examples/VOXEL_ART_DIRECTION.md). The open bearing pedestals use material-coloured cells and rotated wedges at 1/128 m, meshed once with the existing greedy and partial-face path. Both clients share these castings and use different tessellation densities on turned parts. The gear profiles are analytical. Six sector openings in each gear remove real rotating mass. The silver and brass finishes distinguish the shafts. Both gear cores use the same iron density. Painted marks, collars, bolt heads and bevels are visual details. Neither a voxel gear asset nor a new MVX file is generated.
+
+The mechanics model assumes fixed supports, parallel axes and an ideal mesh. Gear teeth have a little visible flank clearance. The solver has no simulated backlash, friction between teeth, breaking teeth or tooth-by-tooth contact.
+
 ## Mechanical Lab
 
 Open [Microvoxel](../microvoxel/MechanicalLab.cmd) or [Traditional 3D](../traditional_3d/MechanicalLab.cmd). Rebuild once with `Build.ps1` if an older executable is installed. The shaft starts paused with the drive engaged at +4 N·m. The gold housing is the drive, the front housing turns red under braking, and the two green supports hold the bearings. The rail ticks are 2 cm apart.
@@ -27,7 +57,7 @@ Open [Microvoxel](../microvoxel/MechanicalLab.cmd) or [Traditional 3D](../tradit
 
 The cream index starts along local +X. Positive RPM turns toward local +Y. Viewing from the other end reverses the apparent sense. The graph samples signed speed at 10 Hz, with zero in the middle. At high speeds the painted index can look stationary or reversed between frames. Trust the signed reading. Revolutions show net displacement. Drive shows the selected torque even when disconnected. Brake and load show maximum resistance, while net torque includes actual static reactions. Motion query reports smoothed CPU evaluation time excluding geometry and drawing.
 
-Both presentations use [the same analytical assembly](../../src/README.md#supported-shaft). These are selectable machined shapes with an illustrative finish. The stepped outline, bolts and trim have no independent mass. The brake and bearing heat counters record energy awaiting any future thermal receiver.
+Both presentations use [the same analytical assembly](../../src/README.md#supported-shaft). These are selectable machined shapes with an illustrative finish. The bevels, bolts and trim have no independent mass. The brake and bearing heat counters record energy awaiting any future thermal receiver.
 
 ## Air Lab
 

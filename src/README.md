@@ -4,6 +4,18 @@ The C++20 spatial target has no host, GPU or simulation dependency. [spatial.hpp
 
 The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies for retained scenes. Ray directions are normalized. A query can report a known hit beyond an unavailable box with incomplete nearest evidence. Inside starts return the outgoing surface, zero-distance crossings count and equal distances choose the lowest ID. Parallel box faces follow half-open ownership, isolated grazing contacts are excluded, and noncoplanar triangles include their edges. This is per-primitive surface traversal. It does not merge touching solids into one shell. Geometry inputs are expected to be finite and well formed.
 
+## External gears
+
+[gears.hpp](gears.hpp) and [gears.cpp](gears.cpp) extend `spatial_mechanics` with one ideal external spur pair. [Controls](../tests/README.md#external-gears) · [read timings](../benchmarks/results/README.md#external-gears) · [playable rig](../games/clearing/README.md#gear-lab).
+
+- Each shaft retains its own frame, scoped part IDs, supports and gear. Use equal module m, fixed 20° pressure angle, 18–160 teeth, co-oriented axes, B along A's local +X, aligned faces and centre spacing m(Nₐ+Nᵦ)/2. The slide stroke must clear the face widths. Validate the whole swept mounting interval against the two fixed supports. The existing 64-bit occupancy check only filters mounting candidates.
+- Pitch radius is mN/2. Six chords per involute flank approximate the 2D profile. Half thickness at pitch is 0.49π/N radians. Integrate area and polar moment of the outline, subtract the circular bore and six annular sector openings, multiply by thickness and density and add the solid shaft. Rendering reuses these dimensions. Trim, the visible bevel and facet approximations are outside the mass model.
+- A accepts signed drive. Both accept passive loads, dry braking, dry and viscous bearings. With r = −Nₐ/Nᵦ, ωᵦ = rωₐ. Reduce to inertia Iₐ + r²Iᵦ. Multiply B's dry capacities by |r| and viscous coefficient by r². Compute transmitted torque from B's acceleration and external reactions. At rest A's local holding capacity takes priority. The two mesh powers cancel. Only external work and dissipated energy enter the combined ledger.
+- `set` and `connect` advance under previous conditions before committing a change. Separate shafts evolve independently. At pitch contact, θᵦ − rθₐ = π − π/Nᵦ modulo 2π/Nᵦ. Align by hand only at rest when requested. Moving phase error above 1e−8 rad rejects without advancing. For aligned capture use ω′ₐ = (Iₐωₐ + rIᵦωᵦ)/(Iₐ + r²Iᵦ). Book the loss ½ IₐIᵦ(ωᵦ − rωₐ)²/(Iₐ + r²Iᵦ) once. Housing reactions exchange momentum with the frame.
+- `sample(t)` and `read(state)` are passive. Read a state against its corresponding pair snapshot. The A motion stores the shared ledger. Use the pair reading for combined balance. GPR1 stores both mounts, gears, settings, phase, state and receipts. GLB1 adds logical ticks and the disconnected torque setting. Restores verify the record, gear relationship, work balance and game recipe.
+
+The slide is an instantaneous change of constraint. No axial dynamics, wear, tooth friction, compliance, arbitrary placement, broad-phase moving contact or continuous collision detection. Very long unbounded angles can lose phase precision. The validated cases cover the three lab ratios.
+
 ## Supported shaft
 
 Link `spatial_mechanics` and include [mechanics.hpp](mechanics.hpp). [Implementation](mechanics.cpp) · [tests](../tests/README.md#supported-shaft) · [timing](../benchmarks/results/README.md#supported-shaft). The module depends only on the spatial core. The [client](../games/clearing/mechanical_lab.cpp) chooses material examples, controls and visual geometry.

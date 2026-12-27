@@ -3,6 +3,12 @@
 **Spatial Engine • Deferred design and experiment brief**  
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
+### M1b progress · 26 December 2026
+
+[Gear Lab](../../games/clearing/README.md#gear-lab) now implements the two-shaft control proposed below. [Energy and phase checks](../../tests/README.md#external-gears) and [measurements](../../benchmarks/results/README.md#external-gears) cover all three ratios. This exercises part of M09. Geometry validates an explicitly requested relationship. No contact solver discovers a mesh yet.
+
+**M1c candidate.** Use the existing profile and analytic pair as controls for a limited geometric contact experiment. Sweep a tooth through a pitch at several speeds. Compare candidate masks against direct edge testing. Vary gap, alignment, load and a missing tooth. Check for missed collisions, lever arm, transmitted work and a real interruption in drive when contact is lost. Keep deformable materials and fracture separate until contact is reliable.
+
 ### M1a progress · 26 December 2026
 
 The owner selected a narrow part of M09 first. [Mechanical Lab](../../games/clearing/README.md#mechanical-lab) demonstrates supported rotation, material-derived inertia, braking and energy transfer. [Checks](../../tests/README.md#supported-shaft) · [Measured scaling](../../benchmarks/results/README.md#supported-shaft). The rest of this brief records the original research direction.

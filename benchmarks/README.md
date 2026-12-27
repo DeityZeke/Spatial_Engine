@@ -2,6 +2,14 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## External gears
+
+Build `cmake --build build --target gear_bench` with clearing enabled. Run `build\gear_bench.exe` to print [CSV](results/README.md#external-gears). [Source](gears.cpp) · [controls](../tests/README.md#external-gears).
+
+For each Gear Lab kit start at rest. Drive A at 6 N·m for 3 s. Balance with a productive B load for 3 s. Disengage for 1 s with unchanged inputs. Disconnect power and brake both shafts at 20 N·m for 5 s. Index B at rest and apply 6 N·m against a 10 N·m output load for 1 s. Reverse drive with 1 N·m load and 0.4 N·m per rad/s viscous resistance on each shaft for 3 s. In a separate reset, turn A one tooth in 1 s, capture B from rest and coast for 1 s.
+
+Record signed RPM, transmitted torque, power and energy receipts. Reject absolute endpoint residuals over 1e−8 J. Each timing averages 100,000 passive sample and diagnostic calls across the most recent constant-input interval with a checksum. Exclude construction, edits, serialization, geometry and rendering. Use this as a single-pair query measurement only.
+
 ## Supported shaft
 
 Build `cmake --build build --target mechanics_bench` in Release. Run `build\mechanics_bench.exe` for the [CSV](results/README.md#supported-shaft). [Source](mechanics.cpp) · [independent controls](../tests/README.md#supported-shaft).

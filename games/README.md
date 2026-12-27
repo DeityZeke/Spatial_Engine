@@ -1,5 +1,7 @@
 # Reference games
 
+[Gear Lab](clearing/README.md#gear-lab) pairs two supported shafts in [Microvoxel](microvoxel/GearLab.cmd) and [Traditional 3D](traditional_3d/GearLab.cmd).
+
 [Mechanical Lab](clearing/README.md#mechanical-lab) runs the same supported shaft with stepped and smooth wheel outlines. Open [Microvoxel](microvoxel/MechanicalLab.cmd) or [Traditional 3D](traditional_3d/MechanicalLab.cmd).
 
 [Air Lab](clearing/README.md#air-lab) compares the series and panel solvers on the same construction edits in [Microvoxel](microvoxel/AirLab.cmd) and [Traditional 3D](traditional_3d/AirLab.cmd).

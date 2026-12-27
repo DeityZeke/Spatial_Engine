@@ -1,3 +1,68 @@
+    void drawGears(Game &g,Vulkan &renderer) {
+        auto &lab=*g.gearLab;
+        auto &pair=lab.body();
+        auto p=lab.read();
+        auto &m=p.a;
+        if(g.dirty || g.lastAngle!=m.radians || g.lastB!=p.angleB) {
+            g.frame.geometry=lab.scene(g.style,p);
+            g.profile.pending.upload+=renderer.upload(g.frame.geometry);
+            g.lastAngle=m.radians;
+            g.lastB=p.angleB;
+            g.dirty=false;
+        }
+        auto f=g.player.forward();
+        auto focus=g.gearView==4?Vec{(pair.driver().pitchRadius()-pair.driven().pitchRadius())*.5,.42,-.32}
+                                :Vec{0,.37,-.19};
+        auto eye=focus-f*g.distance;
+        preview::Camera camera{};
+        camera.daylight=.94f;
+        for(int i=0;i<3;++i) {
+            camera.forward[i]=float(f[i]);
+            camera.eye[i]=float(eye[i]);
+        }
+        beginHud(renderer.draw(camera,{},{}));
+        if(!g.show) return;
+        constexpr auto mint=RGB(144,241,213),ivory=RGB(250,244,225),gold=RGB(255,197,111);
+        auto line=[&](int x,int y,COLORREF color,const char *fmt,auto...args) {
+            char text[160];
+            std::snprintf(text,sizeof(text),fmt,args...);
+            caption(x,y,text,color,218);
+        };
+        auto [a,b]=pair.settings();
+        auto r=pair.read(p);
+        double rpm=30/std::numbers::pi;
+        line(14,14,mint,"A   /   %u teeth     %+.1f RPM",pair.driver().teeth,m.omega*rpm);
+        line(792,14,gold,"B   /   %u teeth     %+.1f RPM",pair.driven().teeth,p.speedB*rpm+0.);
+        line(14,44,ivory,"Inertia    %.3f kg m2",pair.shapeA().rotor.inertia);
+        line(792,44,ivory,"Inertia    %.3f kg m2",pair.shapeB().rotor.inertia);
+        line(14,74,mint,"Drive  %s  %+d Nm",a.drive?"ON":"OFF",lab.driveSetting());
+        line(792,74,gold,"To B    %+.2f Nm",r.torqueB+0.);
+        line(14,104,ivory,"Load %.0f    Brake %.0f Nm",a.load,a.brake);
+        line(792,104,ivory,"Load %.0f    Brake %.0f Nm",b.load,b.brake);
+        line(14,134,mint,"From drive    %+.1f W",a.drive*m.omega);
+        line(792,134,gold,"Mesh power    %+.1f W",r.powerB+0.);
+        line(14,174,ivory,"Stored A    %.2f J",r.energyA);
+        line(792,174,ivory,"Stored B    %.2f J",r.energyB);
+        line(14,204,ivory,"Supplied     %.2f J",m.supplied);
+        line(14,234,ivory,"Returned    %.2f J",m.returned);
+        line(14,264,mint,"Useful out    %.2f J",m.useful);
+        line(792,204,ivory,"Brakes     %.2f J",m.brakeHeat);
+        line(792,234,ivory,"Bearings    %.2f J",m.bearingHeat);
+        line(792,264,ivory,"Coupling    %.2f J",p.engagementHeat);
+        line(792,294,gold,"Balance    %+.2g J",r.residual);
+        line(14,304,ivory,"%s bearings",a.dry?"Dry":a.viscous?"Viscous":"Ideal");
+        if(p.engaged) line(14,334,mint,"Effective I    %.3f",pair.inertia());
+        else line(14,334,gold,"Phase error  %+.2f deg",pair.phaseError(p)*180/std::numbers::pi);
+        bool stalled=a.drive && !m.omega && !r.alphaA;
+        line(290,14,p.engaged?mint:gold,"GEARS   /   %s   %.2f s    %s    Teeth A/B  %.3f",
+            g.paused?"Paused":"Live",m.time,!p.engaged?"Free":stalled?"Stalled":"Engaged",-pair.speedRatio());
+        if(GetTickCount64()<g.until) caption(334,45,g.notice,gold);
+        else if(std::max(std::abs(m.omega),std::abs(p.speedB))>65) caption(334,45,"High RPM   /   Motion may alias",gold);
+        caption(14,472,"P  Pause     Space  Drive     A D  Torque     R  Reverse     G  Slide B     X  Stop / release     V  View",gold);
+        caption(14,503,"U  Load A     L  Load B     J K  Brake B     B  Bearings      New trial at rest    1  Reduction    2  Equal    3  Overdrive",ivory);
+        caption(14,534,"Drag  Orbit     W S  Zoom     Home  Reset     F5  Save     F9  Load     H  Hide     Esc  Exit",mint);
+    }
+
     void drawMachine(Game &g,Vulkan &renderer) {
         auto &lab=*g.machine;
         auto &shaft=lab.body();

@@ -156,6 +156,29 @@ void native(Assets &a, unsigned id, const Bytes &data) {
 }
 } // namespace
 
+Assets sculpt(const std::map<mvx::Key,mvx::Block> &chunks,const std::vector<uint32_t> &palette,unsigned scale) {
+    mvx::require(!chunks.empty() && !palette.empty() && palette.size()<=256 && scale>0);
+    for(auto &[key,block]:chunks)
+        for(int x:key) mvx::require(x>=-1000000 && x<=1000000);
+    auto colors=palette;
+    colors.resize(256);
+    for(auto &[key,block]:chunks)
+        for(auto value:block) mvx::require((value&4095)<palette.size());
+    Assets result;
+    templates(result.words);
+    append(result,0,chunks,colors,scale);
+    return result;
+}
+
+unsigned wedge(int normalX,int normalY) {
+    static const auto bases=rotations();
+    for(unsigned i=0;i<bases.size();++i) {
+        auto n=bases[i][1]-bases[i][0];
+        if(n.x==normalX && n.y==normalY && n.z==0) return (2u<<12)|(i<<20);
+    }
+    throw std::invalid_argument("Invalid XY wedge normal");
+}
+
 Assets stove(const std::filesystem::path &root) {
     Assets a;
     templates(a.words);

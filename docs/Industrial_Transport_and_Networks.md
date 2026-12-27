@@ -101,6 +101,8 @@ A battery has energy capacity (e.g. joules), charge/discharge power limits (watt
 
 A future thermal owner must claim a receipt once before crediting its heat. A future coupling must settle the same transmitted work on both sides and account for engagement loss. The drive in [Mechanical Lab](../games/clearing/README.md#mechanical-lab) is an external source. No electrical, fluid or thermal inventory funds it. The fixed supports and external torque exchange angular momentum with the surroundings.
 
+[M1b](../src/README.md#external-gears) adds an ideal external gear pair. Rigid engagement combines two angular coordinates under a signed ratio while retaining the individual kinetic energies. Signed transfer at the mesh is internal. Count exported loads, brake, bearing and speed synchronization losses once. A valid disconnected state retains both signed speeds and phases. Reject incompatible mounting or moving alignment before changing either shaft. [Measured trials](../benchmarks/results/README.md#external-gears) cover three ratios.
+
 ## 8. Manufacturing and transformation
 
 A recipe/process specifies typed inputs and quantities, outputs and by-products, duration, environmental conditions, energy/mana requirements, intermediate progress and cancellation/failure behaviour. Reserve inputs before consuming them; avoid promising unavailable output space. Decide whether a machine starts only with output capacity reserved or may accumulate intermediate/finished goods in an accounted buffer.

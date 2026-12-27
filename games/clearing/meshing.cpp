@@ -259,6 +259,13 @@ void cachedWall(preview::Indexed &m,const std::filesystem::path &root) {
 }
 } // namespace
 
+Surfaces sculptSurface(const Assets &a) {
+    Surfaces result;
+    Builder b(a,result,Path::greedy);
+    b.select(0);
+    b.all();
+    return result;
+}
 Surfaces buildSurfaces(const Assets &assets, Path path, const std::filesystem::path &root) {
     Surfaces result;
     Builder build(assets,result,path);

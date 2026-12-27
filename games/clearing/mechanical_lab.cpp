@@ -1,4 +1,6 @@
 #include "mechanical_lab.hpp"
+#include "gear_lab.hpp"
+#include "meshing.hpp"
 #include <numbers>
 
 namespace clearing {
@@ -100,6 +102,43 @@ namespace {
 constexpr double tau=2*std::numbers::pi;
 constexpr unsigned ink=0x192733,steel=0x62798a,silver=0xbacbd0,teal=0x157f82,
                    enamel=0x104e5b,brass=0xe19942,cream=0xffe6a6,red=0xdd492b;
+Vec polar(double t,double r,double z=0) {return {std::cos(t)*r,std::sin(t)*r,z};}
+
+// Symmetric cast legs with sloped outer rails, an open arch and proud ribs.
+// Local coordinates are relative to the shaft centre at 128 cells/m.
+inspection::Surfaces casting() {
+    std::map<mvx::Key,mvx::Block> cells;
+    auto put=[&](int x,int y,int z,unsigned value) {
+        auto chunk=[](int i){return int(std::floor(i/16.));};
+        cells[{chunk(x),chunk(y),chunk(z)}][(x&15)+16*(y&15)+256*(z&15)]=value;
+    };
+    for(int sign:{-1,1}) {
+        unsigned slope=inspection::wedge(sign,1),inside=inspection::wedge(-sign,-1);
+        // Join continuous 45-degree runs to vertical faces. Each wedge
+        // ends exactly at the start of the following row.
+        auto outer=[](int y){return 23-std::clamp(y-4,0,8)-std::clamp(y-25,0,7);};
+        auto inner=[](int y){return 13-std::clamp(y-4,0,5)-std::clamp(y-22,0,8);};
+        for(int row=0;row<44;++row) {
+            int hi=row<4?26:outer(row),lo=row<4?0:inner(row+1);
+            for(int i=lo;i<hi;++i) {
+                unsigned shape=0;
+                if(row>=4 && outer(row+1)<hi && i==hi-1) shape=slope;
+                else if(row>=4 && inner(row)>lo && i==lo) shape=inside;
+                int x=sign==1?i:-1-i;
+                bool rib=(row<30 && i<=lo+1) || i>=hi-2;
+                int depth=row<4?10:rib?6:5;
+                for(int z=-depth;z<depth;++z) {
+                    unsigned paint=row<2?1:row<4?2:rib?4:i==lo?3:5;
+                    if(row<4 && i>=24 && (z>=8 || z< -8)) continue;
+                    put(x,row-50,z,paint|shape);
+                }
+            }
+        }
+    }
+    auto asset=inspection::sculpt(cells,{0,ink,steel,enamel,0x28898a,0x15646d},128);
+    return inspection::sculptSurface(asset);
+}
+
 struct Bench {
     Scene out;
     bool grid;
@@ -113,69 +152,227 @@ struct Bench {
         triangle(a,b,c,color);
         triangle(a,c,d,color);
     }
-    // Visible surfaces only. The grid client extrudes a stair-stepped
-    // circular perimeter in wheel-local cells before applying the pose.
-    void disk(Vec centre,double radius,double width,unsigned color,int segments=48,double angle=0) {
-        Vec h{0,0,width*.5};
-        auto edge=[&](Vec a,Vec b) {
-            if (a==b) return;
-            triangle(centre-h,a-h,b-h,color);
-            triangle(centre+h,a+h,b+h,color);
-            quad(a-h,a+h,b+h,b-h,color);
-        };
-        if (grid && segments>8) {
-            int n=std::max(4,int(std::round(radius*128)));
-            for (int q=0;q<4;++q) {
-                double t=angle+q*tau/4;
-                Vec dx=Vec{std::cos(t),std::sin(t),0}*(radius/n),dy{-dx.y,dx.x,0};
-                int x=n, y=0;
-                auto next=[&](int i,int j) {
-                    edge(centre+dx*x+dy*y,centre+dx*i+dy*j);
-                    x=i; y=j;
-                };
-                for (int i=0;i<n;++i) {
-                    int extent=int(std::round(std::sqrt(n*n-(i+.5)*(i+.5))));
-                    if (x!=extent) { next(x,i); next(extent,i); }
-                }
-                next(x,n);
-                next(0,n);
-            }
-        } else {
-            auto rim=[&](int i) {
-                double t=angle+i*tau/segments;
-                return centre+Vec{std::cos(t),std::sin(t),0}*radius;
-            };
-            for (int i=0;i<segments;++i) edge(rim(i),rim(i+1));
-        }
-    }
     void mark(Vec c,double t,double start,double end,double half,unsigned color) {
-        Vec r{std::cos(t),std::sin(t),0}, h{-r.y*half,r.x*half,0};
+        Vec r=polar(t,1),h{-r.y*half,r.x*half,0};
         quad(c+r*start-h,c+r*end-h,c+r*end+h,c+r*start+h,color);
     }
+    // Turn a cross section around the shaft. Keep the shoulders sharp.
+    void band(Vec c,double r0,double z0,double r1,double z1,unsigned color,int n=36,double t=0) {
+        for(int i=0;i<n;++i) {
+            double a=t+tau*i/n,b=t+tau*(i+1)/n;
+            auto p=c+polar(a,r0,z0),q=c+polar(b,r0,z0);
+            auto u=c+polar(a,r1,z1),v=c+polar(b,r1,z1);
+            if(r0) triangle(p,q,v,color);
+            if(r1) triangle(p,v,u,color);
+        }
+    }
+    void disk(Vec c,double r,double width,unsigned color,int n=32,double t=0) {
+        double h=width*.5;
+        band(c,0,-h,r,-h,color,n,t);
+        band(c,r,-h,r,h,color,n,t);
+        band(c,r,h,0,h,color,n,t);
+    }
+    void plate(double x,double y,double z,double w,double h,double depth,double cut,unsigned color) {
+        std::array<Vec,8> edge{{{-w+cut,0,-depth},{w-cut,0,-depth},{w,0,-depth+cut},
+            {w,0,depth-cut},{w-cut,0,depth},{-w+cut,0,depth},{-w,0,depth-cut},{-w,0,-depth+cut}}};
+        Vec bottom{x,y-h,z},top{x,y+h,z};
+        for(int i=0;i<8;++i) {
+            auto a=edge[i],b=edge[(i+1)%8];
+            triangle(bottom,bottom+a,bottom+b,color);
+            triangle(top,top+a,top+b,color);
+            quad(top+a,top+b,bottom+b,bottom+a,color);
+        }
+    }
+    void bearing(Vec c) {
+        static const auto form=casting();
+        auto &m=form.mesh;
+        for(size_t i=0;i<m.indices.size();i+=3) {
+            auto point=[&](size_t j) {
+                auto p=m.vertices[m.indices[i+j]].point;
+                return c+Vec{p[0],p[1],p[2]};
+            };
+            triangle(point(0),point(1),point(2),m.vertices[m.indices[i]].color&0xffffff);
+        }
+        disk(c,.092,.08,teal);
+        disk(c,.069,.09,ink);
+        disk(c,.053,.096,brass);
+        for(int sign:{-1,1}) {
+            plate(c.x+sign*.175,.069,c.z,.017,.009,.021,.009,ink);
+            plate(c.x+sign*.175,.081,c.z,.012,.005,.014,.005,silver);
+        }
+    }
+    void axle(const Mount &m,double t) {
+        auto c=m.frame.origin;
+        for(auto p:m.bearings) bearing(c+Vec{0,0,p.centre});
+        disk(c,m.radius,m.length,silver,grid?20:36,t);
+        for(int s:{-1,1}) mark(c+Vec{0,0,s*(m.length*.5+.001)},t,0,.031,.006,ink);
+    }
+    void housing(Vec c,unsigned color) {
+        // An apron flares from the round housing to its bolted foot.
+        plate(c.x,.049,c.z,.109,.019,.053,.018,ink);
+        for(int s:{-1,1}) {
+            Vec a{c.x+s*.087,.068,c.z-.04},b{c.x+s*.045,.33,c.z-.04};
+            Vec back{0,0,.08};
+            quad(a,b,b+back,a+back,steel);
+            quad({c.x,.068,c.z-.04},a,b,{c.x,.33,c.z-.04},enamel);
+            quad({c.x,.068,c.z+.04},a+back,b+back,{c.x,.33,c.z+.04},enamel);
+        }
+        disk(c,.103,.074,ink);
+        disk(c,.098,.083,color);
+        disk(c,.076,.099,enamel);
+        for(int j=0;j<8;++j) mark(c+Vec{0,0,-.042},j*tau/8,.081,.096,.003,cream);
+    }
     void wheel(Wheel w,double t) {
-        Vec centre=rig.frame.point({0,0,w.centre});
-        double r=w.radius;
+        Vec c=rig.frame.point({0,0,w.centre});
+        double r=w.radius,h=w.width*.5;
+        int n=grid?48:96;
         bool stone=w.material==1;
-        disk(centre,r,w.width,stone?0x968878:steel,96,t);
-        for (int side:{-1,1}) {
-            Vec face=centre+Vec{0,0,side*w.width*.5},dz{0,0,side*.001};
-            disk(face+dz,r*.936,.001,stone?0xc6b098:ink,96,t);
-            disk(face+dz*2,r*.902,.001,stone?0xb79f89:teal,96,t);
-            disk(face+dz*3,r*.735,.001,stone?0x796659:enamel,80,t);
-            disk(face+dz*5,.075,.005,ink,48,t);
-            disk(face+dz*9,.063,.005,brass,36,t);
-            for (int j=0;j<36;++j) {
+        band(c,r,-h+.006,r,h-.006,stone?0x968878:steel,n,t);
+        for(int sign:{-1,1}) {
+            auto strip=[&](double a,double z,double b,double v,unsigned color) {
+                band(c,a,sign*(h+z),b,sign*(h+v),color,n,t);
+            };
+            strip(r,-.006,r-.006,0,stone?0xc6b098:silver);
+            strip(r-.006,0,r*.93,0,ink);
+            strip(r*.93,0,r*.76,0,stone?0xb79f89:teal);
+            strip(r*.76,0,r*.735,-.006,stone?0x796659:brass);
+            strip(r*.735,-.006,.080,-.006,stone?0x796659:enamel);
+            strip(.080,-.006,.073,.006,ink);
+            strip(.073,.006,.059,.012,brass);
+            strip(.059,.012,.035,.012,steel);
+            Vec face=c+Vec{0,0,sign*h},dz{0,0,sign*.001};
+            for(int j=0;j<36;++j) {
                 double a=t+j*tau/36;
-                if (j%3==0) {
-                    Vec p=face+Vec{std::cos(a),std::sin(a),0}*(r*.812);
-                    disk(p+dz*5,.011,.004,ink,8,t);
-                    disk(p+dz*8,.007,.004,silver,6,t);
-                } else mark(face+dz*4,a,r*.837,r*.87,.0018,silver);
+                if(j%3==0) {
+                    Vec p=face+polar(a,r*.827);
+                    disk(p+dz*2,.011,.004,ink,8,t);
+                    disk(p+dz*5,.007,.004,silver,6,t);
+                } else mark(face+dz,a,r*.837,r*.87,.0018,silver);
             }
-            mark(face+dz*6,t,.077,r*.757,.012,cream);
-            mark(face+dz*10,t,r*.87,r*.97,.012,cream);
-            for (double a:{-.13,.13}) mark(face+dz*5,t+a,r*.40,r*.71,.002,brass);
-            mark(face+dz*5,t+tau*.5,r*.47,r*.72,.026,red);
+            mark(face+dz,t,.077,r*.757,.012,cream);
+            mark(face+dz,t,r*.87,r*.97,.012,cream);
+            for(double a:{-.13,.13}) mark(face-dz*5,t+a,r*.40,r*.71,.002,brass);
+            mark(face-dz*5,t+tau*.5,r*.47,r*.72,.026,red);
+        }
+    }
+    void gear(const Gear &g,const GearShape &form,double t,double slide,bool output) {
+        Vec c=g.mount.frame.point({0,0,g.centre+slide});
+        double h=g.width*.5;
+        double cs=std::cos(t),sn=std::sin(t);
+        auto transform=[&](Vec v){return c+Vec{cs*v.x-sn*v.y,sn*v.x+cs*v.y,0};};
+        unsigned edge=output?0xcb8433:steel,face=output?0xf6b957:silver;
+        Vec dz{0,0,h};
+        // Bevel both sides of every tooth, keeping its centre section
+        // on the physical outline. Join the two rings by angle, sharing
+        // the exact rim vertices used by the web and window walls.
+        double step=tau/6,half=(step-form.windowAngle)*.5;
+        auto rimAngle=[&](size_t i) {
+            int j=int(i%16);
+            return (i/16)*step+(j<4?-half+j*half*.5:half+(j-4)*form.windowAngle/12);
+        };
+        size_t n=form.outline.size();
+        auto point=[&](size_t i){return form.outline[i%n];};
+        auto angle=[&](size_t i) {
+            auto p=point(i);
+            double u=std::atan2(p.y,p.x);
+            return u+tau*std::round((double(i)/n*tau-u)/tau);
+        };
+        auto inward=[](Vec v){return Vec{-v.y,v.x,0}*(1/length(v));};
+        auto inset=[&](size_t i) {
+            auto p=point(i);
+            auto u=inward(p-point(i+n-1)),v=inward(point(i+1)-p);
+            return transform(p+(u+v)*(.0018/(1+dot(u,v))));
+        };
+        for(size_t i=0;i<n;++i) {
+            Vec a=transform(point(i)),b=transform(point(i+1));
+            Vec h0{0,0,h-.002};
+            quad(a-h0,b-h0,b+h0,a+h0,edge);
+            for(int s:{-1,1}) quad(a+h0*s,b+h0*s,inset(i+1)+dz*s,inset(i)+dz*s,output?cream:0xdceaed);
+        }
+        for(size_t i=0,j=0;i<n || j<96;) {
+            auto outer=inset(i),inner=c+polar(t+rimAngle(j),form.rim);
+            bool next=j==96 || (i<n && angle(i+1)<rimAngle(j+1));
+            auto end=next?inset(++i):c+polar(t+rimAngle(++j),form.rim);
+            for(int s:{-1,1}) triangle(outer+dz*s,inner+dz*s,end+dz*s,face);
+        }
+        // Six real openings. The spokes are bounded by radial faces.
+        for(int i=0;i<6;++i) {
+            double axis=t+i*step;
+            for(int side:{-1,1}) {
+                double u=axis+side*half;
+                auto inner=c+polar(u,form.hub),outer=c+polar(u,form.rim);
+                quad(inner-dz,outer-dz,outer+dz,inner+dz,enamel);
+            }
+            for(int j=0;j<16;++j) {
+                bool spoke=j<4;
+                auto l=t+rimAngle(i*16+j),r=t+rimAngle(i*16+j+1);
+                auto u=c+polar(l,form.hub),v=c+polar(r,form.hub);
+                auto x=c+polar(l,form.rim),y=c+polar(r,form.rim);
+                if(!spoke) {
+                    quad(x-dz,y-dz,y+dz,x+dz,ink);
+                    quad(u-dz,v-dz,v+dz,u+dz,enamel);
+                }
+                for(int s:{-1,1}) {
+                    auto z=dz*s;
+                    if(spoke) quad(u+z,v+z,y+z,x+z,teal);
+                    quad(u+z,v+z,c+polar(r,g.mount.radius)+z,c+polar(l,g.mount.radius)+z,enamel);
+                }
+            }
+            for(int s:{-1,1}) {
+                Vec p=c+Vec{0,0,s*(h+.001)};
+                mark(p,axis,form.hub,form.rim,.006,i?enamel:cream);
+                disk(p+polar(axis,g.root()*.9,s*.006),.010,.004,ink,8,t);
+                disk(p+polar(axis,g.root()*.9,s*.009),.006,.003,silver,6,t);
+            }
+        }
+        for(int s:{-1,1}) {
+            auto ring=[&](double x,double u,double y,double v,unsigned color) {
+                band(c,x,s*(h+u),y,s*(h+v),color,grid?36:72,t);
+            };
+            double r=g.root();
+            ring(.813*r,0,.84*r,.006,ink);
+            ring(.84*r,.006,.96*r,.006,output?brass:teal);
+            ring(.96*r,.006,.98*r,0,steel);
+            ring(form.hub,0,form.hub*.9,.011,ink);
+            ring(form.hub*.9,.011,.046,.011,brass);
+            ring(.046,.011,.035,.019,steel);
+            mark(c+Vec{0,0,s*(h+.008)},t,r*.93,r*1.015,.007,cream);
+        }
+    }
+    void room() {
+        // Plank worktop, graduated rail and bolted pillow blocks.
+        // Recessed panelling behind the worktop gives the revolving index
+        // a quiet background even at grazing camera angles.
+        box({2.56,1.1,0},{.08,2.5,5},0x304654);
+        box({-2.56,1.1,0},{.08,2.5,5},0x304654);
+        for (int i=-5;i<=4;++i)
+            box({-2.50,1.1,i*.44},{.05,2.5,.038},ink);
+        for(double y:{.08,1.0,1.83}) {
+            box({-2.46,y,0},{.095,.094,5},0x1d303c);
+            box({-2.41,y+.039,0},{.012,.009,5},brass);
+        }
+        box({0,1.1,1.86},{6,2.6,.10},ink);
+        for(int i=-12;i<=12;++i) {
+            box({i*.24,1.1,1.80},{.234,2.4,.045},0x293f4b+(i%3+1)*0x020202);
+            if(i%4==0) box({i*.24,1.12,1.74},{.044,2.3,.065},0x152c36);
+        }
+        for(double y:{.08,1.0,1.83}) {
+            box({0,y,1.69},{6,.094,.116},0x1d303c);
+            box({0,y+.039,1.628},{6,.009,.012},brass);
+        }
+        box({0,-.106,0},{10,.1,10},ink);
+        for (int i=-14;i<=14;++i)
+            box({i*.195,-.053,0},{.192,.076,5},0x714833+(i%3+1)*0x060503);
+    }
+    void foundation(double extent,double depth) {
+        plate(0,-.002,0,extent,.026,depth,.05,ink);
+        plate(0,.018,0,extent-.01,.0115,depth-.01,.05,enamel);
+        for(int side:{-1,1}) {
+            double x=side*(extent-.039);
+            box({x,.03,0},{.025,.006,2*(depth-.05)},brass);
+            int count=int((depth-.05)*50);
+            for(int i=-count;i<=count;++i)
+                box({x,.034,i*.02},{i%5?.012:.025,.002,.003},ink);
         }
     }
 };
@@ -184,63 +381,28 @@ struct Bench {
 Scene MechanicalLab::scene(Style style,double radians) const {
     Bench b{{},style==Style::grid};
     double t=std::remainder(radians,tau);
-    // Plank worktop, graduated rail and bolted pillow blocks.
-    // Recessed panelling behind the worktop gives the revolving index
-    // a quiet background even at grazing camera angles.
-    b.box({-2.56,1.1,0},{.08,2.5,5},0x304654);
-    for (int i=-5;i<=4;++i)
-        b.box({-2.50,1.1,i*.44},{.05,2.5,.038},ink);
-    for(double y:{.08,1.0,1.83}) {
-        b.box({-2.46,y,0},{.095,.094,5},0x1d303c);
-        b.box({-2.41,y+.039,0},{.012,.009,5},brass);
-    }
-    b.box({0,1.1,1.86},{6,2.6,.10},ink);
-    for(int i=-12;i<=12;++i) {
-        b.box({i*.24,1.1,1.80},{.234,2.4,.045},0x293f4b+(i%3+1)*0x020202);
-        if(i%4==0) b.box({i*.24,1.12,1.74},{.044,2.3,.065},0x152c36);
-    }
-    for(double y:{.08,1.0,1.83}) {
-        b.box({0,y,1.69},{6,.094,.116},0x1d303c);
-        b.box({0,y+.039,1.628},{6,.009,.012},brass);
-    }
-    b.box({0,-.106,0},{10,.1,10},ink);
-    for (int i=-14;i<=14;++i)
-        b.box({i*.195,-.053,0},{.192,.076,5},0x714833+(i%3+1)*0x060503);
-    b.box({0,-.002,0},{.69,.026,1.12},ink);
-    b.box({0,.018,0},{.67,.02,1.10},enamel);
-    for (int side:{-1,1}) {
-        b.box({side*.306,.03,0},{.025,.006,1.06},brass);
-        for(int i=-25;i<=25;++i)
-            b.box({side*.306,.034,i*.02},{i%5?.012:.025,.002,.003},ink);
-    }
-    for (auto p:rig.bearings) {
-        double z=p.centre;
-        b.box({0,.05,z},{.42,.05,.18},steel);
-        b.box({0,.217,z},{.146,.29,.08},enamel);
-        b.box({0,.208,z},{.054,.265,.105},teal);
-        b.box({0,.355,z},{.20,.04,.112},steel);
-        for(int sign:{-1,1}) {
-            b.box({sign*.154,.087,z},{.039,.024,.039},ink);
-            b.box({sign*.154,.102,z},{.027,.008,.027},silver);
-        }
-        b.disk({0,.42,z},.09,p.width,teal);
-        b.disk({0,.42,z},.069,p.width+.007,ink);
-        b.disk({0,.42,z},.053,p.width+.014,brass);
-    }
-    b.disk(rig.frame.origin,rig.radius,rig.length,silver,32,t);
-    for (int sign:{-1,1}) {
-        double z=sign*.402;
-        unsigned color=sign==1?(enabled?brass:steel):(brake?red:steel);
-        b.box({0,.17,z},{.104,.28,.066},ink);
-        b.box({0,.29,z},{.12,.06,.08},color);
-        b.disk({0,.42,z},.103,.074,ink);
-        b.disk({0,.42,z},.098,.083,color);
-        b.disk({0,.42,z},.076,.099,enamel);
-        Vec tip{0,.42,sign*.481};
-        b.mark(tip,t,0,.031,.006,ink);
-        for (int j=0;j<8;++j) b.mark({0,.42,sign*.453},j*tau/8,.081,.096,.003,cream);
-    }
+    b.room();
+    b.foundation(.345,.56);
+    b.axle(rig,t);
+    b.housing({0,.42,-.402},brake?red:steel);
+    b.housing({0,.42,.402},enabled?brass:steel);
     for(auto w:shaft.parts()) b.wheel(w,t);
+    return std::move(b.out);
+}
+
+Scene GearLab::scene(Style style,const PairState &p) const {
+    Bench b{{},style==Style::grid};
+    b.room();
+    b.foundation(.653,.47);
+    auto &a=gears.driver(),&d=gears.driven();
+    auto u=gears.settings();
+    double x=std::remainder(p.a.radians,tau),y=std::remainder(p.angleB,tau);
+    b.axle(a.mount,x);
+    b.axle(d.mount,y);
+    b.housing({a.mount.frame.origin.x,.42,.345},u.a.drive?brass:steel);
+    b.housing({d.mount.frame.origin.x,.42,.345},u.b.brake?red:steel);
+    b.gear(a,gears.shapeA(),x,0,false);
+    b.gear(d,gears.shapeB(),y,p.engaged?0:gears.stroke(),true);
     return std::move(b.out);
 }
 } // namespace clearing

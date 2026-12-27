@@ -6,6 +6,7 @@
 #include "heat_lab.hpp"
 #include "draft_site.hpp"
 #include "mechanical_lab.hpp"
+#include "gear_lab.hpp"
 #include <numbers>
 #include "heat_array.hpp"
 #include "inspection.hpp"
@@ -152,6 +153,16 @@ struct Game {
     std::optional<Inspection> inspection;
     std::unique_ptr<DraftSite> site;
     std::optional<MechanicalLab> machine;
+    std::optional<GearLab> gearLab;
+    double lastB{};
+    unsigned gearView{};
+    void viewPair() {
+        constexpr double views[][3]={{-.32,-.235,1.45},{0,0,1.39},{-1.20,-.39,1.68},{-.14,-1.36,1.65},{-.06,-.06,.78}};
+        auto &v=views[gearView];
+        player.yaw=v[0];
+        player.pitch=v[1];
+        distance=v[2];
+    }
     double lastAngle{},queryUs{};
     // Display history only. Rebuild the trace from the restored instant.
     std::array<double,101> rpmTrace{};
@@ -163,36 +174,56 @@ struct Game {
     }
     void machineKey(int k) {
         if(k==VK_HOME) {
-            machine.emplace();
-            restartTrace();
+            if(gearLab) {
+                gearLab.emplace();
+                gearView=0;
+                viewPair();
+            } else {
+                machine.emplace();
+                restartTrace();
+                player.yaw=-.69;
+                player.pitch=-.40;
+                distance=1.08;
+            }
             paused=true;
-            player.yaw=-.69;
-            player.pitch=-.40;
-            distance=1.08;
             until=0;
         } else if(k==VK_F5 || k==VK_F9) {
             try {
                 auto dir=_wgetenv(L"SPATIAL_SAVE_DIR"),local=_wgetenv(L"LOCALAPPDATA");
                 if(!dir && !local) throw std::runtime_error("no save directory");
                 auto path=dir?std::filesystem::path(dir):std::filesystem::path(local)/"SpatialEngine"/"Saves";
-                path/="MechanicalLab";
+                path/=gearLab?"GearLab":"MechanicalLab";
                 auto file=path/(style==Style::grid?"grid.rot":"mesh.rot");
                 if(k==VK_F5) {
                     std::filesystem::create_directories(path);
-                    save::publish(file,machine->checkpoint());
+                    save::publish(file,gearLab?gearLab->checkpoint():machine->checkpoint());
                     notice="Assembly saved";
                 } else {
-                    machine=MechanicalLab::restore(save::read(file));
-                    restartTrace();
+                    if(gearLab) gearLab=GearLab::restore(save::read(file));
+                    else {
+                        machine=MechanicalLab::restore(save::read(file));
+                        restartTrace();
+                    }
                     paused=true;
                     notice="Restored   /   P  Resume";
                 }
             } catch(const std::exception &) {notice=k==VK_F5?"Save failed":"No valid save";}
             until=GetTickCount64()+1800;
-        } else if(k=='P') paused=!paused;
-        else if(k=='H') show=!show;
+        } else if(k=='P') {
+            paused=!paused;
+            until=0;
+        } else if(k=='H') show=!show;
         else if(k==VK_F12) capture=true;
-        else if(!machine->key(k)) {
+        else if(gearLab) {
+            if(k=='V') {
+                gearView=(gearView+1)%5;
+                viewPair();
+            } else if(auto message=gearLab->key(k)) {
+                if(k>='1' && k<='3' && gearLab->time()==0) paused=true;
+                notice=message;
+                until=GetTickCount64()+1700;
+            }
+        } else if(!machine->key(k)) {
             notice="Stop before refitting   /   X  Brake";
             until=GetTickCount64()+1800;
         }
@@ -776,7 +807,7 @@ struct Game {
         until = GetTickCount64() + 1100;
     }
     void key(int k) {
-        if(machine && k!=VK_F2 && k!=VK_F3 && k!=VK_F4) return machineKey(k);
+        if((machine || gearLab) && k!=VK_F2 && k!=VK_F3 && k!=VK_F4) return machineKey(k);
         if(site && k!=VK_F2 && k!=VK_F3 && k!=VK_F4) return siteKey(k);
         if(kit && k==VK_F11 && !lab && !ridge) {
             lights.cycle();
@@ -1290,7 +1321,7 @@ struct Game {
         }
     }
     void update(Vulkan &renderer) {
-        if(machine) return; // upload the pose after logical ticks, alongside its HUD sample
+        if(machine || gearLab) return; // upload the pose after logical ticks, alongside its HUD sample
         if(site) {
             if(dirty) {
                 frame.geometry=site->scene(style);
@@ -1394,11 +1425,12 @@ struct Game {
         stagedUpload = false;
     }
     void tick(bool physicsOnly=false) {
-        if(machine) {
+        if(machine || gearLab) {
             player.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*.024;
             player.pitch=std::clamp(player.pitch+(keys[VK_UP]-keys[VK_DOWN])*.019,-1.42,.28);
             distance=std::clamp(distance+(keys['S']-keys['W'])*.012,.60,2.2);
             if(!paused) {
+                if(gearLab) {gearLab->advance(); return;}
                 machine->advance();
                 if(++traceStep==6) {
                     traceStep=0;
@@ -2262,8 +2294,9 @@ struct Display {
         SetWindowExtEx(dc, layoutWidth, layoutHeight, nullptr);
         SetViewportExtEx(dc, width, height, nullptr);
         SelectObject(dc, font);
-        if (g.lab || g.inspection || g.site || g.machine) {
-            if(g.machine) drawMachine(g,renderer);
+        if (g.lab || g.inspection || g.site || g.machine || g.gearLab) {
+            if(g.gearLab) drawGears(g,renderer);
+            else if(g.machine) drawMachine(g,renderer);
             else if(g.site) drawSite(g,renderer);
             else if (g.inspection)
                 drawInspection(g,renderer);
@@ -3848,6 +3881,10 @@ int play(Style style, int argc, char **argv) {
             g.paused=true;
         }
         bool woodFire=argc==2 && std::string_view(argv[1])=="--wood-fire";
+        if(argc==2 && std::string_view(argv[1])=="--gear-lab") {
+            g.gearLab.emplace();
+            g.machineKey(VK_HOME);
+        }
         if(argc==2 && std::string_view(argv[1])=="--mechanical-lab") g.machineKey(VK_HOME);
         bool airLab=argc==2 && std::string_view(argv[1])=="--air-lab";
         if(airLab || woodFire || (argc==2 && std::string_view(argv[1])=="--draft")) {
@@ -3943,7 +3980,7 @@ int play(Style style, int argc, char **argv) {
             auto now = Clock::now();
             credit += std::chrono::duration<double>(now - last).count();
             last = now;
-            sample.mode = g.machine ? "mechanical" : g.site ? (g.site->trial?(g.site->experimental()?"air-experimental":g.site->adaptive()?"air-series":"air-control"):g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
+            sample.mode = g.gearLab ? "gears" : g.machine ? "mechanical" : g.site ? (g.site->trial?(g.site->experimental()?"air-experimental":g.site->adaptive()?"air-series":"air-control"):g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
                           : g.array     ? "array"
                           : g.lab     ? "lab"
                           : g.ridge   ? "ridge"
@@ -3981,7 +4018,7 @@ int play(Style style, int argc, char **argv) {
                 sample.draw = Profiler::elapsed(drawing);
                 sample.interval = std::chrono::duration<double, std::milli>(done - presented).count();
                 sample.gpu = renderer.allocatedBytes();
-                if (!g.machine && !g.site && !g.lab && !g.ridge && !g.inspection) {
+                if (!g.gearLab && !g.machine && !g.site && !g.lab && !g.ridge && !g.inspection) {
                     sample.links = g.world.contact.links;
                     if(g.world.panel) {
                         sample.panelLot=(g.overview ? g.selectedLot : g.village.focus)+1;

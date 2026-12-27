@@ -2,6 +2,13 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-26 · M1b interconnected shafts and sculpted supports
+
+- Following b7202bd. [Gear Lab](../games/clearing/README.md#gear-lab) runs in both clients via GearLab.cmd. The original MechanicalLab.cmd remains separate. P runs, G slides B, V cycles views. U/L load A/B. X stops both, G aligns and reconnects at rest, X releases, Space drives. Keys 1–3 start fresh trials at rest. Separate F5/F9 slots. [Engine](../src/README.md#external-gears) · [checks](../tests/README.md#external-gears) · [measurements](../benchmarks/results/README.md#external-gears).
+- Retain the combined angle relationship only while engaged. Once separated, advance independently. Reject moving engagements out of phase. For aligned capture project momentum onto the constraint and account for the heat. A 6 N·m drive sustained 9, 6 or 4 N·m on B for reduction, equal or overdrive. The single-pair CPU readings exclude mesh rebuilds and do not predict train scaling.
+- Nathan supplied the [art guide](../examples/VOXEL_ART_DIRECTION.md) and [reference sheet](../examples/cast_iron_stove_reference.png). Keep the teal, brass, iron and cream palette. Use sculpted geometry, true openings, tapers and deliberate edge profiles. Viewed the supplied stove and inspected both rigs in both clients. The stationary cast supports use 1/128 m material-coloured cells with oriented wedges and greedy meshing. Tooth profiles and turned parts remain analytical. No new MVX asset or format. Gear mass includes the outline, bore and six openings. Cosmetic trim and bevels are visual only.
+- Release CTest passed 40/40 Vulkan, 40/40 CPU clearing and 31/31 engine-only. Played all ratios, separation, refused engagement, stopped re-indexing, stall, reverse, load and restore. M1c recommendation in the [mechanical brief](../docs/todo/Mechanical_Physics_and_Engineering.md) compares swept tooth contact against the ideal pair. No arbitrary gears, contact discovery, backlash, damage or fracture yet.
+
 ## 2026-12-26 · M1a supported rotation
 
 - Following 4e2232f. Nathan authorized starting mechanics with the shaft experiment. Preserve R11j atmospheric profiles and Air Labs. [Controls and screenshot](../games/clearing/README.md#mechanical-lab) · [module](../src/README.md#supported-shaft) · [tests](../tests/README.md#supported-shaft) · [timings](../benchmarks/results/README.md#supported-shaft). The SpatialLab guide had no directly comparable shaft control. Independent C++20 implementation.

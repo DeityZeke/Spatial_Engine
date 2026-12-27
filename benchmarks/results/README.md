@@ -1,5 +1,21 @@
 # Experimental results
 
+## External gears
+
+2026-12-26 · M1b following b7202bd · Windows Release, LLVM MinGW. [Raw CSV](2026-12-26-m1b-gears.csv) · [Protocol](../README.md#external-gears) · [Checks](../../tests/README.md#external-gears) · [Play](../../games/clearing/README.md#gear-lab).
+
+**A slower output sustained more torque at the same transmitted power.** After three seconds of acceleration from rest, a matching output load held both speeds steady for three more seconds. The driver supplied 6 N·m throughout.
+
+| A → B teeth | A RPM | B RPM | Mesh torque on B | Input and transmitted power |
+|---|---:|---:|---:|---:|
+| 18 → 27 | 56.96 | −37.97 | −9 N·m | 35.79 W |
+| 22 → 22 | 41.27 | −41.27 | −6 N·m | 25.93 W |
+| 27 → 18 | 25.32 | −37.97 | −4 N·m | 15.91 W |
+
+While accelerating the first rig, its output reaction reached −6.13 N·m. The input shaft was storing part of the drive work. Once separated for one second the same rig registered 116.53 and −19.39 RPM, with zero mesh power. All three stalled from rest under 10 N·m output resistance. In a separate phase-aligned capture the first input supplied 0.234398 J. The shafts retained 0.074714 J and the coupling took 0.159685 J, rounded separately.
+
+Across 21 endpoints the largest absolute balance error was below 3e−14 J. One serial sweep measured 59–114 ns per full passive query. It excludes the cost of rebuilding the moving display mesh. It establishes no gear-train scaling result.
+
 ## Supported shaft
 
 2026-12-26 · M1a following 4e2232f · Windows Release, LLVM MinGW. [120 rows](2026-12-26-m1a-rotors.csv) · [Protocol](../README.md#supported-shaft) · [Controls](../../tests/README.md#supported-shaft) · [Mechanical Lab](../../games/clearing/README.md#mechanical-lab).

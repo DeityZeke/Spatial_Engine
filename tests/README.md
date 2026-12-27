@@ -1,5 +1,16 @@
 # Acceptance tests
 
+## External gears
+
+`ctest --test-dir build -R "gears|mechanic" --output-on-failure` covers the [pair](gears.cpp), [lab](mechanical_lab.cpp) and the original shaft control. The [benchmark](../benchmarks/results/README.md#external-gears) uses the game dimensions. The headless tests use different supports, thickness and module.
+
+- Sweep 128 phases per tooth pitch for 18→27, 22→22 and 27→18. Check for proper polygon edge crossings. This sampled test does not certify every possible contact. Reject mismatched pitch, spacing, axes, axial offset and obstructed or insufficient stroke.
+- Verify phase, signed speed, reflected inertia and loads, torque under acceleration and steady motion, cancelling mesh power, dry and viscous reversal, stall, free rotation and work. Compare uninterrupted and restored states on both sides of separation. Reject out-of-phase engagement, invalid input, stale time and damaged records without changing accepted state.
+- Drive the free input exactly one tooth in one second. Engage a stationary output at that instant. Compare projected speed and heat against the change in kinetic energy. Exercise stopped indexing separately.
+- Exercise the playable controls and both mesh budgets, including original wheel marker rays. Played both clients at 1920 × 1080, inspected perspective, front, side, top and tooth views, pulled B out under power, tried a mismatched reconnection, stopped, reconnected, changed ratios, stalled, reversed and restored. Also checked the updated flywheel and the stove in its native viewer.
+
+Related F-02, F-08, F-27 and S-24 evidence. General gearing and the rest of M09 remain open.
+
 ## Supported shaft
 
 Run `ctest --test-dir build -R mechan --output-on-failure`. [Mechanics](mechanics.cpp) is engine-only. [Mechanical Lab](mechanical_lab.cpp) also uses the shared game scenario. [Population results](../benchmarks/results/README.md#supported-shaft) · [controls and capture](../games/clearing/README.md#mechanical-lab).

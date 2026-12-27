@@ -24,6 +24,10 @@ Identify engine mechanisms and application policy first. Prototype at the simple
 
 Report maturity per capability. **Explored** means an idea or experiment exists. **Demonstrated** means a playable scenario exercises it. **Integrated** means another application can call it through public engine interfaces. **Verified** means independent tests check the stated contracts within documented bounds. Running the same scenario in two games establishes demonstration only. Record remaining approximations and evidence gaps.
 
+## Game asset authoring
+
+Read the [voxel art direction](examples/VOXEL_ART_DIRECTION.md) before creating or revising game models. Use the [stove](examples/Cast_iron_stove.mvx) and [reference sheet](examples/cast_iron_stove_reference.png) for silhouette, relief and purposeful negative space. Preserve the existing palette, deliberate hard edges and material identities. Use supported shapes and inspect the result from multiple angles. Distinguish authored cells, derived surfaces and analytical geometry in the handoff.
+
 ## External implementation reuse
 
 Appropriately licensed algorithms, numerical routines, data structures, shaders, tests and subsystems may be translated into C or C++20, modified and optimized. Choose by technical fit, licensing compatibility, correctness, maintenance and measured full-workload cost. Attribution work alone is no reason to rewrite a suitable implementation. Preserve geometry independence, independent properties, observation independence, extreme spatial scalability and coordinated resource ownership.
