@@ -6,6 +6,27 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Sail Lab
+
+Launch [Microvoxel](../microvoxel/SailLab.cmd) or [Traditional 3D](../traditional_3d/SailLab.cmd). Press **P**. Wind pushes pitched wooden boards. The horizontal shaft pushes pegs on a vertical shaft carrying a stone wheel. Watch output work accumulate against the load. Red pegs show the strongest push in the last tick. A gap can open between pushes while the stone keeps turning.
+
+![Sail Lab running the stone wheel with four pitched arms](sails.png)
+
+Try **F** once to shelter half the rotor. Torque now changes as boards enter and leave the sheltered area. Press **F** again and wait for the wheel to stop. Leave the screen in place and press **R**. The wind now reaches the rotor first and drives the wheel backwards. **Space** cuts the wind while leaving the machine free to coast.
+
+| Keys | Experiment |
+|---|---|
+| **1**, **2**, **3** | Start fresh with flat, +30° or −30° boards. Press **P** after choosing. |
+| **4**, **5**, **6** | Remove one arm, remove the stone, or alternate opposite pitches. |
+| **7**, **8**, **9** | Fit 16 output pegs, shorten the pegs to 12 mm, or give them 36 mm of reach. |
+| **A / D**, **Q / E** | Adjust wind speed from 1 to 24 m/s and heading in 15° steps. The wind sign shows reversal. |
+| **L**, **B**, **G**, **X** | Cycle load through 0–12 N·m, toggle the brake, slide the output away or back, or stop and disable wind. If the pegs obstruct return, step and retry. |
+| **P**, **.**, **T**, **Home** | Run or pause, step while paused, toggle slow motion, reset to the four-arm trial. |
+| **V**, drag or arrows, **W / S**, **H** | Cycle five views, orbit, zoom, hide or show diagnostics. |
+| **F5**, **F9**, **Esc** | Save the trial, restore paused, exit. Each client has its own Sail Lab save. |
+
+“At sails” is the area-weighted speed of the air at the boards. Rotor torque uses their motion relative to that air. The arrows sample the local wind near the rotor. This bench uses controlled external wind, a fixed head and a weighted shaft. The screen is the only wind obstacle. No wake, free steering or milling yet. See [measurements](../../benchmarks/results/README.md#wind-driven-rotation).
+
 ## Cross Lab
 
 Launch [Microvoxel](../microvoxel/CrossLab.cmd) or [Traditional 3D](../traditional_3d/CrossLab.cmd). Press **P** to start the horizontal shaft. Its upright wooden wheel pushes the dowels on a horizontal board below it. Watch the output turn on a vertical bearing.

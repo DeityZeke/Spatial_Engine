@@ -1,5 +1,6 @@
 #pragma once
 #include "rotor_contact.hpp"
+#include "surface_force.hpp"
 #include "records.hpp"
 
 namespace spatial::mechanics {
@@ -13,6 +14,7 @@ struct Spindle {
     Vec origin{};
     std::vector<Cylinder> parts;
     Rigid orientation{}; // rotation only, local +Z is the bearing axis
+    std::vector<Panel> panels{}; // mass and pressure, excluded from cylinder contacts
     Vec at(Vec local) const {return origin+orientation.direction(local);}
 };
 struct RotaryDrive {
@@ -34,7 +36,7 @@ class CylinderRig {
     std::vector<Spindle> mounts;
     Vec inertia{};
     double radius{},offset{};
-    bool oriented{};
+    bool oriented{},panelled{};
     RotaryState state;
     Encounter stats;
     void discover(RotaryState &,Encounter &,double h,RotaryDrive) const;

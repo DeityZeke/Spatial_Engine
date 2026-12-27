@@ -5,7 +5,7 @@
         auto q=rig.last();
         bool cross=lab.perpendicular();
         unsigned mark=q.pushes?1u+unsigned(q.parts[0]*64+q.parts[1]):0u;
-        if(g.dirty || g.trainAngles!=s.angle || g.trainMarks!=mark) {
+        if(g.dirty || (lab.field() && g.show && !g.paused) || g.trainAngles!=s.angle || g.trainMarks!=mark) {
             g.frame.geometry=lab.scene(g.style,g.show);
             g.profile.pending.upload+=renderer.upload(g.frame.geometry);
             g.trainAngles=s.angle;
@@ -15,9 +15,15 @@
         auto f=g.player.forward();
         double extra=rig.geometry()[1].parts.front().radius>.25?.15:0;
         auto focus=cross?Vec{0,g.gearView==4?.39:.35,g.gearView==3?-.54:-.37}:Vec{0,g.gearView==3?.42:.35,-.32};
+        if(lab.field() && g.gearView<3) focus={0,.47,.145};
+        if(lab.field() && g.gearView==1) focus={0,.56,.51};
         auto eye=focus-f*(g.distance+extra);
         preview::Camera camera{};
         camera.daylight=.94f;
+        if(lab.field()) {
+            camera.lit=1;
+            camera.lamp[0]=-.40f;camera.lamp[1]=1.85f;camera.lamp[2]=0.f;
+        }
         for(int i=0;i<3;++i) {
             camera.forward[i]=float(f[i]);
             camera.eye[i]=float(eye[i]);
@@ -33,6 +39,25 @@
         auto u=lab.settings();
         constexpr double tau=2*std::numbers::pi;
         auto rpm=[&](double w){return std::abs(w)<.0005?0.:w*60/tau;};
+        if(auto &wind=lab.field()) {
+            auto air=wind->sample(rig);
+            line(14,14,mint,"Wind  %+.0f m/s    %d deg",wind->enabled?double(wind->speed):0.,wind->heading*15);
+            line(369,14,ivory,"SAIL LAB    /    %s",lab.name());
+            line(724,14,gold,"%s    %+.2f RPM",lab.stone()?"Stone":"Output",rpm(s.speed.z));
+            line(14,44,ivory,"At sails   %.2f m/s",air.meanSpeed);
+            line(369,44,mint,"Rotor  %+.2f RPM   %+.2f Nm",rpm(s.speed.x),air.moment.z);
+            line(724,44,ivory,"Load %.0f    Brake %.0f Nm",u.load,u.brake);
+            line(14,74,mint,"Screen   %s",!wind->screen?"Open":wind->screen==1?"Half":"Full");
+            line(369,74,gold,"%s   %.2f s   %s",g.paused?"Paused":g.contactSlow?"Slow":"Live",s.time,
+                lab.apart()?"Apart":!q.steps?"Ready":!q.pushes?"Gap":length(s.speed)<1e-6?"Holding":"Pushing");
+            line(724,74,mint,"Output work    %.2f J",s.useful);
+            if(GetTickCount64()<g.until) caption(369,106,g.notice,gold);
+            caption(14,441,"1  Flat    2  Pitched    3  Reverse pitch    4  Missing    5  Light    6  Balanced    7  Larger    8  Short    9  Tips",mint);
+            caption(14,472,"Space  Wind     A D  Speed     Q E  Direction     R  Reverse     F  Screen     L  Load     B  Brake",gold);
+            caption(14,503,"P  Run/pause     .  Step     T  Slow     G  Slide     X  Stop     V  View     Drag  Orbit     W S  Zoom",ivory);
+            caption(14,534,"Home  Reset     F5  Save     F9  Load     H  Hide     Esc  Exit",mint);
+            return;
+        }
         line(14,14,mint,"Input   %zu pegs   %+.2f RPM",rig.geometry()[0].parts.size()-3,rpm(s.speed.x));
         line(369,14,ivory,"%s   /   %s%s",cross?"CROSS":"PEG LAB",lab.name(),lab.apart()?" apart":"");
         line(724,14,gold,"Output   %zu pegs   %+.2f RPM",rig.geometry()[1].parts.size()-3,rpm(s.speed.z));

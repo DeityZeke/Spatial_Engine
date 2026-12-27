@@ -327,6 +327,7 @@ These proposed variants supplement the catalog. The listed IDs identify related 
 
 | Experiment | Controlled comparison and adverse case | Checks and measurements |
 |---|---|---|
+| [Wind-driven rotation](../tests/README.md#surface-pressure) (F-02, S-24) | Moving rectangles, controlled wind, shelter, transmission and stone | Check a known pressure and arm, cancellation, drag, signed work, geometry-bound restart and sensitivity to time step. |
 | [Perpendicular shafts](../tests/README.md#oriented-cylinders) (F-02, F-11, S-24) | Two supported axes, unequal boards, finite tips, oblique controls, interrupted delivery and a jam | Verify witness positions and arms, contact loss under shortening, relative support sweep, work balance, reverse and restore. |
 | [Peg wheels](../tests/README.md#cylinder-contact) (F-02, F-11, F-14, S-24) | Offset cylinders, tangent discs, irregular layouts, a reversible stall, unequal counts and support motion | Check signed leverage, free separation, interrupted delivery, accumulated turns, energy, edit rejection, step sensitivity and replay. |
 | [Rotor trains](../tests/README.md#rotor-trains) (F-02, F-08, F-27, S-24) | Three supported rotors with shared middle inertia, competing impulses, output brake, cuts, release and reversal | Check order independence, signed reactions, work balance, jam recovery, mixed retention and checkpoint continuity. |

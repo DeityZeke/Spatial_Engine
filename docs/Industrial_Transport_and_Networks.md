@@ -111,6 +111,10 @@ A future thermal owner must claim a receipt once before crediting its heat. A fu
 
 [M1g](../src/README.md#oriented-cylinders) allows each shaft its own bearing orientation. At a contact, project each body's moment onto its own axis. Do not equate torque magnitudes across different arms. The common normal and compressive impulse provide both signed contributions. Finite ends may drive the output even if the closest points on the infinite lines fall outside the parts. [Cross Lab](../games/clearing/README.md#cross-lab) separates end engagement from clearance, intermittent delivery and blocked rotation.
 
+[M1h](../src/README.md#surface-pressure) connects a velocity and density sample to an ordinary moving rectangle. Sum signed moments and apply only the component about the supported axis. Pressure can drive or oppose a turning shaft. At rest the force can be large while delivered power stays zero. [Sail Lab](../games/clearing/README.md#sail-lab) couples that shaft to a stone through the same peg contacts. The fixed support carries off-axis reactions.
+
+The [trial](../benchmarks/results/README.md#wind-driven-rotation) treats wind as an external source or sink. Book shaft work from actual angular displacement. A future finite atmosphere would need a coordinated impulse and energy exchange with the affected air, including dissipation, before claiming conservation across both systems.
+
 ## 8. Manufacturing and transformation
 
 A recipe/process specifies typed inputs and quantities, outputs and by-products, duration, environmental conditions, energy/mana requirements, intermediate progress and cancellation/failure behaviour. Reserve inputs before consuming them; avoid promising unavailable output space. Decide whether a machine starts only with output capacity reserved or may accumulate intermediate/finished goods in an accounted buffer.

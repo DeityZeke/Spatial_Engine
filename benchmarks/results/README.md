@@ -1,5 +1,25 @@
 # Experimental results
 
+## Wind-driven rotation
+
+2026-12-26 · M1h following f0982bc · Windows Release, LLVM MinGW · [40 runs](2026-12-26-m1h-sail.csv) · [Protocol](../README.md#wind-driven-rotation) · [Play](../../games/clearing/README.md#sail-lab). One 10 s local run per configuration and rate. Selected 60 Hz results from rest follow.
+
+| Change | Starting N·m | Rotor turns | Output turns | Load J | µs/tick |
+|---|---:|---:|---:|---:|---:|
+| Four arms | 4.520 | 9.408 | −9.407 | 118.22 | 78.22 |
+| Opposite pitch | −4.520 | −9.408 | 9.406 | 118.20 | 79.21 |
+| One arm removed | 3.390 | 5.700 | −5.694 | 71.55 | 63.02 |
+| Stone removed | 4.520 | 10.723 | −10.717 | 134.67 | 114.42 |
+| Half screen | 2.384 | 1.381 | −1.372 | 17.24 | 30.41 |
+| Full screen | 0.248 | 0.009 | −0.00022 | 0.003 | 18.56 |
+| Full screen, reversed wind | −4.520 | −9.408 | 9.406 | 118.20 | 84.14 |
+| 12 mm pegs | 4.520 | 29.617 | 0 | 0 | 100.50 |
+| 36 mm pegs | 4.520 | 6.872 | −6.867 | 86.29 | 70.17 |
+
+Still air, flat boards and alternating pitch produced zero recorded travel from rest. Halving the wind quartered starting torque and the load held after a short take-up. Reversing wind put the screen downstream and matched the unsheltered reverse trial. Removing the stone reduced output inertia from 0.4563 to 0.1704 kg·m². The faster shaft required more contact work per tick. With wind cut halfway, the moving rotor returned 0.175 J to the external field.
+
+At 120 Hz the regular output delivered 118.44 J (0.19% higher). The largest change in output travel was 0.113 turn for tip contact, where useful work rose from 86.29 to 87.71 J. The ledger closed within 1.8 × 10⁻¹¹ J across all runs, including explicit contact and step losses. Those losses reached 10.42 and 22.31 J in the 60 Hz tip case. Ledger closure alone cannot establish accurate impacts, real sail efficiency or wake behaviour.
+
 ## Perpendicular shafts
 
 2026-12-26 · M1g following 6db0a60 · Windows Release, LLVM MinGW · [18 runs](2026-12-26-m1g-cross.csv) · [Workload](../README.md#perpendicular-shafts) · [Play](../../games/clearing/README.md#cross-lab). Each row below uses one 6 s trial at 60 Hz and the default 0.003 rad maximum travel. Timings include the full mechanical step on one local machine, excluding graphics. Each configuration was timed once.

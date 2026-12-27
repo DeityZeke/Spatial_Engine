@@ -155,22 +155,23 @@ Draft World::draft(const Openings &air) const {
     return {std::move(flow), door, window, shaft, intake, gaps, std::move(env.vents)};
 }
 static Vec indoorVelocity(Vec point, std::span<const double> bands, std::span<const Vent> vents);
-WindSample World::windAt(Vec point, const Draft &flow, const Obstacles *shelter) const {
-    if (!indoors(point)) {
-        Vec wind = windVelocity();
-        double speed = length(wind);
-        if (!speed || !shelter)
-            return {wind, false};
-        // Sample a narrow fan upwind. An obstruction's lee fades with distance.
-        Vec upwind = wind * (-1 / speed), across = cross(upwind, {0, 1, 0});
-        double exposure = 0;
-        constexpr double reach = 8;
-        for (int i = -2; i <= 2; ++i) {
-            auto hit = shelter->distance(point, upwind + across * (.12 * i), reach);
-            exposure += hit ? .2 + .8 * *hit / reach : 1.;
-        }
-        return {wind * (exposure / 5), false};
+Vec exposedWind(Vec wind,Vec point,const Obstacles *shelter) {
+    double speed = length(wind);
+    if (!speed || !shelter)
+        return wind;
+    // Sample a narrow fan upwind. An obstruction's lee fades with distance.
+    Vec upwind = wind * (-1 / speed), across = cross(upwind, {0, 1, 0});
+    double exposure = 0;
+    constexpr double reach = 8;
+    for (int i = -2; i <= 2; ++i) {
+        auto hit = shelter->distance(point, upwind + across * (.12 * i), reach);
+        exposure += hit ? .2 + .8 * *hit / reach : 1.;
     }
+    return wind*(exposure/5);
+}
+WindSample World::windAt(Vec point, const Draft &flow, const Obstacles *shelter) const {
+    if (!indoors(point))
+        return {exposedWind(windVelocity(),point,shelter),false};
     return {indoorVelocity(point, flow.bands, flow.vents), true};
 }
 static Vec indoorVelocity(Vec point, std::span<const double> bands, std::span<const Vent> vents) {

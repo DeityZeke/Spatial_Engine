@@ -366,6 +366,100 @@ struct Bench {
         for (int i=-14;i<=14;++i)
             box({i*.195,-.053,0},{.192,.076,5},0x714833+(i%3+1)*0x060503);
     }
+    void sails(const Spindle &shaft,double t) {
+        Rigid pose=Rigid::rotation({0,0,1},t,shaft.origin);
+        auto hub=pose.point({0,0,.60});
+        disk(hub-Vec{0,0,.075},.035,.23,silver,32,t);
+        disk(hub,.095,.065,ink,40,t);
+        disk(hub,.080,.085,teal,40,t);
+        disk(hub,.054,.094,brass,32,t);
+        disk(hub,.037,.102,steel,8,t);
+        for(int side:{-1,1}) {
+            for(int i=0;i<8;++i)
+                disk(hub+polar(t+tau*i/8,.067,side*.043),.0055,.008,cream,6,t);
+            mark(hub+Vec{0,0,side*.052},t,0,.03,.004,ink);
+        }
+        for(size_t j=0;j<shaft.panels.size();++j) {
+            auto &p=shaft.panels[j];
+            Vec c=pose.point(p.centre),a=pose.direction(p.span)*.5,b=pose.direction(p.chord)*.5;
+            auto d=cross(a,b);
+            auto n=d*(1/length(d));
+            Vec h=n*(p.thickness*.5);
+            unsigned wood=0xba6a32+unsigned((j*13)%19)*0x020201;
+            // Plank edges and a central rib carry the alternating oak faces.
+            for(int side:{-1,1}) {
+                Vec face=c+h*side;
+                quad(face-a-b,face+a-b,face+a+b,face-a+b,wood);
+                quad(c+a*side-b-h,c+a*side+b-h,c+a*side+b+h,c+a*side-b+h,0x673a24);
+                quad(c+b*side-a-h,c+b*side+a-h,c+b*side+a+h,c+b*side-a+h,0x814925);
+                auto strip=[&](double left,double right,double height,unsigned paint) {
+                    Vec f=face+n*(height*side);
+                    quad(f+a*left-b,f+a*right-b,f+a*right+b,f+a*left+b,paint);
+                };
+                strip(-.96,-.88,.0004,0xe0a264);
+                strip(.59,.62,.0004,0x98592e);
+                if(j%6==4) {
+                    strip(-.53,.65,.0008,teal);
+                    strip(.45,.58,.001,cream);
+                }
+                if(j%6==5) {
+                    strip(-1,-.7,.0008,cream);
+                    strip(.47,1,.0008,enamel);
+                }
+                Vec half=b*(.011/length(b)),rib=face+n*(side*.006);
+                quad(rib-a-half,rib+a-half,rib+a+half,rib-a+half,0x623624);
+                for(int s:{-1,1}) {
+                    quad(face-a+half*s,face+a+half*s,rib+a+half*s,rib-a+half*s,0x41291e);
+                    quad(face+a*s-half,face+a*s+half,rib+a*s+half,rib+a*s-half,0x41291e);
+                }
+                Vec stud=rib+n*(side*.0009);
+                quad(stud-a*.14,stud+half*.5,stud+a*.14,stud-half*.5,brass);
+            }
+            if(j%6==0) {
+                Vec root=c-a;
+                Vec r=root-hub;
+                Vec width=b*(.017/length(b));
+                for(int s:{-1,1}) {
+                    auto z=n*(s*.012);
+                    quad(hub+z-width,root+z-width,root+z+width,hub+z+width,steel);
+                    quad(hub+width*s-z,hub+width*s+z,hub+width*s+z+r,hub+width*s-z+r,ink);
+                }
+            }
+        }
+    }
+    void windScreen(const WindTrial &trial) {
+        auto wall=trial.barrier();
+        auto c=(wall.lo+wall.hi)*.5,size=wall.hi-wall.lo;
+        box(c,size,enamel);
+        for(int side:{-1,1}) {
+            box(c+Vec{side*(size.x*.5-.014),0,0},{.028,size.y,.063},brass);
+            box(c+Vec{0,side*(size.y*.5-.013),0},{size.x,.026,.057},ink);
+        }
+        for(int i=0;i<12;++i)
+            box({c.x,c.y+(i-5.5)*.093,c.z},{size.x-.064,.086,.045},i%2?0x22616d:0x236977);
+    }
+    void windArrows(const WindTrial &trial,double time) {
+        Vec air=trial.ambient();
+        if(length(air)<1e-6) return;
+        Vec d=air*(1/length(air)),across=cross(d,{0,1,0});
+        // Each indicator samples the same upstream geometry as the sails.
+        Item wall{1,trial.barrier(),0};
+        std::optional<Obstacles> shelter;
+        if(trial.screen) shelter.emplace(std::span<const Item>{&wall,1},std::span<const Box>{});
+        for(int i=0;i<8;++i) {
+            Vec p=Vec{0,.60,.60}+Vec{0,(i/2-1.5)*.214,0}+across*(i%2?.226:-.226);
+            double local=length(exposedWind(air,p,shelter?&*shelter:nullptr));
+            double phase=std::fmod(time*local*.075+i*.37,1.);
+            double fraction=local/length(air);
+            Vec c=p-d*(.208-phase*.126);
+            auto h=Vec{0,.007,0},w=across*.007;
+            for(auto edge:{h,w}) {
+                Vec tail=c-d*(.092*fraction);
+                quad(c-edge,c+edge,tail+edge,tail-edge,0x9ae5da);
+                triangle(c-edge*2.7,c+edge*2.7,c+d*.034,cream);
+            }
+        }
+    }
     void foundation(double extent,double depth) {
         plate(0,-.002,0,extent,.026,depth,.05,ink);
         plate(0,.018,0,extent-.01,.0115,depth-.01,.05,enamel);
@@ -445,6 +539,11 @@ Scene PegLab::scene(Style style,bool overlay) const {
         }
     } else b.foundation(.60,.47);
     auto state=rig.accepted();
+    if(wind) {
+        b.sails(rig.geometry().front(),state.angle.x);
+        if(wind->screen) b.windScreen(*wind);
+        if(overlay) b.windArrows(*wind,state.time);
+    }
     auto q=rig.last();
     for(int i=0;i<2;++i) {
         auto &m=rig.geometry()[i];
@@ -459,6 +558,22 @@ Scene PegLab::scene(Style style,bool overlay) const {
             // Build the upright output in the same local frame as its board.
             Vec foot=m.origin;
             b.disk(foot-Vec{0,0,.191},.035,.458,silver,32,t);
+            if(stone()) {
+                auto &wheel=m.parts.back();
+                auto centre=foot+wheel.centre;
+                double r=wheel.radius,h=wheel.length*.5;
+                b.band(centre,0,-h,r-.006,-h,0xb2a499,64,t);
+                b.band(centre,r-.006,-h,r,-h+.006,0x978d88,64,t);
+                b.band(centre,r,-h+.006,r,h-.006,0x807975,64,t);
+                b.band(centre,r,h-.006,r-.006,h,0x59565a,64,t);
+                b.band(centre,r-.006,h,0,h,0x656368,64,t);
+                for(int j=0;j<32;++j) {
+                    auto at=t+j*tau/32;
+                    auto p=centre+polar(at,r+.0006),z=Vec{0,0,.021};
+                    auto edge=polar(at+tau*.25,j%8?.002:.006);
+                    b.quad(p-edge-z,p+edge-z,p+edge+z,p-edge+z,j%8?0x615950:cream);
+                }
+            }
             b.mark(foot-Vec{0,0,.421},t,0,.031,.006,ink);
             b.disk(foot-Vec{0,0,.015},.155,.026,ink,48);
             b.band(foot,.142,-.028,.110,-.052,enamel,48);
@@ -470,7 +585,7 @@ Scene PegLab::scene(Style style,bool overlay) const {
         } else {
             b.axle(mount,t);
             auto housing=b.out.items.size();
-            b.housing({m.origin.x,.42,.345},i?(controls.brake?red:steel):(controls.torque.x?brass:steel));
+            b.housing({m.origin.x,.42,.345},i?(controls.brake?red:steel):(controls.torque.x || wind?brass:steel));
             if(crossed) for(size_t j=housing;j<b.out.items.size();++j) {
                 auto &tri=std::get<Triangle>(b.out.items[j].shape);
                 tri.a.y+=.18;tri.b.y+=.18;tri.c.y+=.18;
@@ -512,7 +627,7 @@ Scene PegLab::scene(Style style,bool overlay) const {
         Vec face=c-Vec{0,0,h+.002};
         b.mark(face,t,.084,.14,.009,cream);
         b.triangle(face+polar(t,.152),face+polar(t-.12,.131),face+polar(t+.12,.131),cream);
-        for(size_t j=3;j<m.parts.size();++j) {
+        for(size_t j=3;j<m.parts.size()-(i && stone());++j) {
             auto &p=m.parts[j];
             auto o=turn(p.centre);
             double a=p.radius,z=p.length*.5;

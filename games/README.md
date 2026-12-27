@@ -1,5 +1,7 @@
 # Reference games
 
+[Sail Lab](clearing/README.md#sail-lab) uses wind on pitched planks to turn a stone wheel in [Microvoxel](microvoxel/SailLab.cmd) and [Traditional 3D](traditional_3d/SailLab.cmd).
+
 [Cross Lab](clearing/README.md#cross-lab) turns a load through 90 degrees in [Microvoxel](microvoxel/CrossLab.cmd) and [Traditional 3D](traditional_3d/CrossLab.cmd).
 
 [Peg Lab](clearing/README.md#peg-lab) tests contact between ordinary cylinders in [Microvoxel](microvoxel/PegLab.cmd) and [Traditional 3D](traditional_3d/PegLab.cmd).

@@ -178,7 +178,12 @@ struct Game {
         player.yaw=v[0];
         player.pitch=v[1];
         distance=v[2];
-        if(peg && peg->perpendicular()) {
+        if(peg && peg->field()) {
+            constexpr double presets[][3]={{-.90,-.25,2.05},{-.70,-.19,1.63},
+                                          {-1.49,-.25,2.02},{-.87,-.44,1.24},{-1.18,-.18,.68}};
+            auto &pose=presets[gearView];
+            player.yaw=pose[0];player.pitch=pose[1];distance=pose[2];
+        } else if(peg && peg->perpendicular()) {
             constexpr double presets[][3]={{-.87,-.42,1.28},{-.21,-.32,1.32},
                                             {-1.48,-.14,1.24},{-.36,-1.22,1.36},{-1.16,-.23,.66}};
             auto &pose=presets[gearView];
@@ -205,7 +210,7 @@ struct Game {
     void machineKey(int k) {
         if(k==VK_HOME) {
             if(peg || train || gearLab) {
-                if(peg) peg.emplace(2,peg->perpendicular());
+                if(peg) peg.emplace(2,peg->perpendicular(),bool(peg->field()));
                 else if(train) train.emplace();
                 else gearLab.emplace(1,gearLab->solver()!=nullptr);
                 contactSlow=false;
@@ -226,7 +231,7 @@ struct Game {
                 auto dir=_wgetenv(L"SPATIAL_SAVE_DIR"),local=_wgetenv(L"LOCALAPPDATA");
                 if(!dir && !local) throw std::runtime_error("no save directory");
                 auto path=dir?std::filesystem::path(dir):std::filesystem::path(local)/"SpatialEngine"/"Saves";
-                path/=peg?(peg->perpendicular()?"CrossLab":"PegLab"):train?"TrainLab":gearLab?(gearLab->solver()?"ContactLab":"GearLab"):"MechanicalLab";
+                path/=peg?(peg->field()?"SailLab":peg->perpendicular()?"CrossLab":"PegLab"):train?"TrainLab":gearLab?(gearLab->solver()?"ContactLab":"GearLab"):"MechanicalLab";
                 auto file=path/(style==Style::grid?"grid.rot":"mesh.rot");
                 if(k==VK_F5) {
                     std::filesystem::create_directories(path);
@@ -235,7 +240,7 @@ struct Game {
                 } else {
                     if(peg) {
                         auto fresh=PegLab::restore(save::read(file));
-                        records::valid(peg->perpendicular()==fresh.perpendicular());
+                        records::valid(peg->perpendicular()==fresh.perpendicular() && bool(peg->field())==bool(fresh.field()));
                         peg=std::move(fresh);
                         slowTick=0;
                     } else if(train) {
@@ -3944,8 +3949,9 @@ int play(Style style, int argc, char **argv) {
         }
         bool woodFire=argc==2 && std::string_view(argv[1])=="--wood-fire";
         bool crossed=argc==2 && std::string_view(argv[1])=="--cross-lab";
-        if(crossed || (argc==2 && std::string_view(argv[1])=="--peg-lab")) {
-            g.peg.emplace(2,crossed);
+        bool windDriven=argc==2 && std::string_view(argv[1])=="--sail-lab";
+        if(windDriven || crossed || (argc==2 && std::string_view(argv[1])=="--peg-lab")) {
+            g.peg.emplace(2,crossed,windDriven);
             g.machineKey(VK_HOME);
         }
         if(trainMode) {
@@ -4051,7 +4057,7 @@ int play(Style style, int argc, char **argv) {
             auto now = Clock::now();
             credit += std::chrono::duration<double>(now - last).count();
             last = now;
-            sample.mode = g.peg ? (g.peg->perpendicular()?"cross":"pegs") : g.train ? "train" : g.gearLab ? (g.gearLab->solver()?"contact":"gears") : g.machine ? "mechanical" : g.site ? (g.site->trial?(g.site->experimental()?"air-experimental":g.site->adaptive()?"air-series":"air-control"):g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
+            sample.mode = g.peg ? (g.peg->field()?"sails":g.peg->perpendicular()?"cross":"pegs") : g.train ? "train" : g.gearLab ? (g.gearLab->solver()?"contact":"gears") : g.machine ? "mechanical" : g.site ? (g.site->trial?(g.site->experimental()?"air-experimental":g.site->adaptive()?"air-series":"air-control"):g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
                           : g.array     ? "array"
                           : g.lab     ? "lab"
                           : g.ridge   ? "ridge"

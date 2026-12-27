@@ -62,6 +62,7 @@ struct Draft : Flow {
     double entrance, side, shaft, intake, gapFlow;
     std::vector<Vent> vents;
 };
+Vec exposedWind(Vec wind,Vec point,const Obstacles *shelter);
 struct WindSample {
     Vec velocity; // estimated m/s at the query, independent of the listener's facing
     bool indoors;

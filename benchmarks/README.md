@@ -2,6 +2,12 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Wind-driven rotation
+
+Build the optional `sail_bench` target with clearing enabled and redirect its stdout to CSV. [Source](sail.cpp) runs 20 fresh [Sail Lab](../games/clearing/README.md#sail-lab) cases for 10 s each, first at 60 then 120 Hz with the same 0.003 rad travel limit. Measure the complete headless advance, including shelter construction when present, sampling, contact substeps and ledger checks. Exclude setup, graphics, persistence and CSV output. `us_per_60Hz` divides elapsed microseconds by 600 in both runs, so a 120 Hz row includes two ticks per interval.
+
+Four arms of six 12 mm oak boards at 30° drive 12 against 12 pegs. Air is prescribed at 14 m/s and 1.225 kg/m³, C = 1.25. Use 0.075 N·m·s/rad drag per shaft and 2 N·m load on the output carrying a 0.185 m radius, 60 mm stone disc. Vary pitch, wind (7 or 18 m/s, 30° oblique, reversed or off), upstream geometry, arms, stone, peg count and length, separation and brake. Coast cuts the wind after 5 s. Record initial torque, inertias in kg·m², absolute peak rotor RPM, final signed speeds and travel, work channels and largest absolute mechanical residual. [Results](results/README.md#wind-driven-rotation)
+
 ## Perpendicular shafts
 
 Run `peg_bench --cross` to time the nine [Cross Lab trials](../games/clearing/README.md#cross-lab) with the [Peg Lab protocol](#peg-wheels). Both kits use the same rig implementation. The contact geometry, inertias, supports and travel differ. The added CSV column `end_pushes` counts positive impulse rows from finite end or rim searches across all substeps. Several can occur in a single tick. The default command still runs the parallel set. [Results](results/README.md#perpendicular-shafts).

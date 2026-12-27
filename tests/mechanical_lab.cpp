@@ -11,6 +11,61 @@ void check(bool ok) {
 }
 }
 int main() {
+    {
+        auto torque=[](const PegLab &l){return l.field()->sample(l.body()).moment.z;};
+        PegLab lab(2,true,true),opposite(3,true,true),missing(4,true,true),light(5,true,true);
+        const auto &rig=lab.body();
+        auto start=torque(lab);
+        check(start>4 && std::abs(start+torque(opposite))<1e-10);
+        check(std::abs(.75*start-torque(missing))<1e-10);
+        check(missing.body().inertias().x<rig.inertias().x);
+        check(light.body().inertias().z<rig.inertias().z);
+        check(torque(light)==start && lab.settings().torque==Vec{});
+        for(unsigned k:{1,2,6}) {
+            PegLab control(k,true,true);
+            if(k==2) control.key(' ');
+            for(int i=0;i<60;++i) control.advance();
+            check(length(control.body().accepted().speed)<1e-10);
+        }
+        auto screens=lab;
+        screens.key('F');
+        auto half=torque(screens);
+        screens.key('F');
+        check(start>half && half>torque(screens) && torque(screens)>0);
+        for(auto style:{Style::grid,Style::mesh})
+            check(screens.scene(style,true).items.size()<32768);
+        screens.key('R');
+        check(std::abs(start+torque(screens))<1e-10);
+        for(int i=0;i<7;++i) screens.key('A');
+        check(std::abs(start+4*torque(screens))<1e-10);
+        for(int i=0;i<240;++i) {
+            auto before=rig.accepted();
+            auto t=torque(lab);
+            lab.advance();
+            auto after=rig.accepted();
+            check(std::abs(after.supplied-before.supplied-(after.returned-before.returned)
+                -t*(after.angle.x-before.angle.x))<1e-9);
+            check(std::abs(after.residual(rig.inertias()))<1e-8);
+        }
+        check(rig.accepted().useful>10 && rig.accepted().speed.z<0 && torque(lab)<start);
+        lab.key(' ');
+        check(torque(lab)<0);
+        lab.advance();
+        check(rig.accepted().returned>0);
+        auto mounts=rig.geometry();
+        mounts.front().panels.front().normalCoefficient+=.1;
+        try {mechanics::CylinderRig::restore(mounts,rig.checkpoint());check(false);}
+        catch(const std::invalid_argument &) {}
+        screens.key('G');screens.key('E');screens.key('L');
+        screens.advance();
+        auto other=PegLab::restore(screens.checkpoint());
+        for(int i=0;i<60;++i){screens.advance();other.advance();}
+        check(other.apart() && screens.checkpoint()==other.checkpoint());
+        PegLab braked(2,true,true);
+        braked.key('B');
+        for(int i=0;i<120;++i) braked.advance();
+        check(length(braked.body().accepted().speed)<1e-7);
+    }
     for(unsigned k=1;k<=7;++k) {
         PegLab lab(k);
         for(auto style:{Style::grid,Style::mesh})

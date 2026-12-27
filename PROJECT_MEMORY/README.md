@@ -2,6 +2,13 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-26 · M1h wind-driven rotation
+
+- Following f0982bc. [Sail Lab](../games/clearing/README.md#sail-lab) in both clients. P starts. Try F twice to shelter the rotor, wait for stall, then R to reverse through the same screen. Space cuts wind. G separates the shafts. V cycles views. Compare 2, 3, 4, 5, 6 and 8 with P after each. Played and inspected both clients at 1920×1080 including revised cameras, arrows, braking, separation, coast and F5/F9.
+- [Engine](../src/README.md#surface-pressure) takes ordinary moving rectangular sheets and a world-space air provider. Spindle owns mass and inertia. CLY3 binds sheets, WLB1 saves controls. [Game](../games/clearing/wind_trial.cpp) owns the board layout, stone, prescribed wind and screen. Revisited the read-only sibling's Spatial.Wind WindShelter and Viewer WindShelterLab for separation of exposure and forcing. Reused this repo's five-ray outdoor wind query. No imports. Only the screen shelters the bench. Panels have no collision. Boards, turned parts and decorations use derived triangles, with sculpted supports. No two-way air transfer, milling or construction discovery.
+- [Checks](../tests/README.md#surface-pressure) passed 43/43 Vulkan, 43/43 CPU clearing, 34/34 engine-only. [40 trials](../benchmarks/results/README.md#wind-driven-rotation) at 60/120 Hz. Regular at 60 Hz delivered 118.22 J in 10 s, half screen 17.24 J, full screen 0.003 J. Tip contacts remain sensitive to step size. Pressure is held for each outer tick.
+- [M1i candidate](../docs/todo/Mechanical_Physics_and_Engineering.md#m1h-progress--26-december-2026) is a free yaw bearing with a tail vane. Isolate steering before coupling the carrier to a fixed output.
+
 ## 2026-12-26 · M1g perpendicular shafts
 
 - Following 6db0a60. [Cross Lab](../games/clearing/README.md#cross-lab) in both clients. P drives the horizontal input. Compare 8 then P (12 mm misses), 9 then P (36 mm tips), 2 then P (55 mm regular). Try 5 then P, reverse with R. G slides the output. Red dowels indicate the strongest push. Played and inspected both clients at 1920×1080 including braking, reversal, stepping, separation, save/restore and the revised side and overhead views.

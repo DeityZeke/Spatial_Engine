@@ -13,6 +13,38 @@ void reject(auto f) {
 }
 }
 int main() {
+    {
+        // One square metre normal to a 4 m/s stream, 2 m off centre.
+        Panel sheet{{2,0,0},{1,0,0},{0,1,0},.02,500,1};
+        auto face=std::span(&sheet,1);
+        auto flow=[](Vec){return Air{{0,0,4},1};};
+        near(sheet.axialInertia(),10*(4+1./6));
+        auto q=surfaceLoad(face,{},{},{},flow);
+        near(q.area,1);
+        near(q.meanSpeed,4);
+        near(q.force.z,8);
+        near(q.moment.y,-16);
+        near(q.relativeLoss,32);
+        std::swap(sheet.span,sheet.chord);
+        near(surfaceLoad(face,{},{},{},flow).moment.y,-16);
+        near(length(surfaceLoad(face,{},{0,0,4},{},flow).force),0);
+        near(length(surfaceLoad(face,{},{},{0,-2,0},flow).force),0);
+        auto drag=surfaceLoad(face,{},{},{0,-2,0},[](Vec){return Air{{},1};});
+        near(drag.moment.y,16);
+        near(drag.relativeLoss,-drag.moment.y*(-2));
+        auto pose=Rigid::rotation({0,1,0},std::numbers::pi/2);
+        pose.origin={3,1,2};
+        auto rotated=surfaceLoad(face,pose,{},{},[](Vec p){
+            near(length(p-Vec{3,1,0}),0);
+            return Air{{4,0,0},1};
+        });
+        near(rotated.force.x,8);
+        near(rotated.moment.y,-16);
+        reject([&]{surfaceLoad(face,{},{},{},[](Vec){return Air{{},-1};});});
+        sheet.span.x=1;
+        reject([&]{surfaceLoad(face,{},{},{},flow);});
+        reject([&]{sheet.axialInertia();});
+    }
     // Two tangent masses, each one kilogram, offset on opposite sides of
     // the bearings. Equal normal arms imply equal and opposite speeds.
     constexpr double r=.025,density=1/(std::numbers::pi*r*r*.1);

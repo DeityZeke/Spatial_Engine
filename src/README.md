@@ -4,6 +4,22 @@ The C++20 spatial target has no host, GPU or simulation dependency. [spatial.hpp
 
 The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies for retained scenes. Ray directions are normalized. A query can report a known hit beyond an unavailable box with incomplete nearest evidence. Inside starts return the outgoing surface, zero-distance crossings count and equal distances choose the lowest ID. Parallel box faces follow half-open ownership, isolated grazing contacts are excluded, and noncoplanar triangles include their edges. This is per-primitive surface traversal. It does not merge touching solids into one shell. Geometry inputs are expected to be finite and well formed.
 
+## Surface pressure
+
+[Panel and surfaceLoad](surface_force.hpp) accept ordinary two-sided rectangles in a rigid frame. Use full orthogonal edge vectors in metres, world linear velocity at the frame origin, and world angular velocity in rad/s. A caller supplies air velocity and density at each world centre. With world offset **r**, unit normal **n**, area A and coefficient C, the centre rule is
+
+```
+u = dot(n, airVelocity - velocity - cross(omega, r))
+F = n * (0.5 * density * C * A * u * abs(u))
+moment = cross(r, F)
+```
+
+Return summed world force and moment, area, area-weighted absolute air speed and slip power Σ F·n u in watts. Reversing the normal leaves force unchanged. Tangential skin drag and flow variation across a single panel are omitted. Use a pure provider. Invalid frames, degenerate rectangles, negative air density and nonfinite results reject the evaluation. A failed sample cannot advance the rig.
+
+[Spindle](cylinder_contact.hpp) includes the mass of each attached board exactly once. Its local Z inertia uses the squared radial centre offset plus one twelfth of the sum of the squared transverse projections of all three full edges, multiplied by mass. Panels are excluded from contact. The owner must provide disjoint mass and clearance. CLY3 binds ordered panels, dimensions, density, coefficient, frames and cylinders on restore. Empty panel lists keep the existing CLY1/2 encodings.
+
+[Sail Lab](../games/clearing/wind_trial.cpp) projects the moment onto the input axis at tick start. The [existing rig](#oriented-cylinders) holds it over contact substeps and books actual signed shaft work. The bearings constrain the remaining motion. Slip power is diagnostic only. WLB1 stores rig and trial controls. [Controls](../games/clearing/README.md#sail-lab) · [Checks](../tests/README.md#surface-pressure)
+
 ## Oriented cylinders
 
 M1g extends [CylinderRig](cylinder_contact.hpp) to independently oriented supported axes. Each spindle has a validated right-handed rotation and a separate origin. Local +Z is its axis. Each flat-ended cylinder on that spindle stays parallel to that local axis. Its eccentric centre follows the shaft. [Cross Lab](../games/clearing/README.md#cross-lab) supplies the two orientations and explicit attachments. No mesh graph, transmission ratio or special 90-degree response is supplied.

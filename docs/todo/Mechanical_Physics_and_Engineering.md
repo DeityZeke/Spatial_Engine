@@ -3,6 +3,12 @@
 **Spatial Engine • Deferred design and experiment brief**  
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
+### M1h progress · 26 December 2026
+
+[Sail Lab](../../games/clearing/README.md#sail-lab) drives the perpendicular rig from air sampled at moving oak boards. [Controls and comparisons](../../benchmarks/results/README.md#wind-driven-rotation) include a stone, loss of an arm, opposing pitches, partial shelter, coast and disconnected output. The fixture owns the boards and supports. The engine only needs geometry, material parameters, motion and local air.
+
+**M1i candidate.** Let a head turn on a vertical bearing under the moment from a tail vane. First isolate a vane with known inertia, arm and drag. Compare a centred vane, reversed arm, locked bearing, overshoot and a wind change. Then include head rotation in each plank's velocity and test a spinning rotor. Check work on both axes and clearance around the moving assembly. Keep any fixed output disconnected until the contact model accounts for the moving carrier. Defer grain processing and air feedback to separate experiments.
+
 ### M1g progress · 26 December 2026
 
 [Cross Lab](../../games/clearing/README.md#cross-lab) demonstrates perpendicular transmission, finite end contact, interference and shifting the output support. [Tests](../../tests/README.md#oriented-cylinders) also check isolated contacts on oblique axes. [Nine layouts](../../benchmarks/results/README.md#perpendicular-shafts) share one response solver. Attachments and supports remain explicit. A later construction trial should test which fitted pegs stay in their holes under load.

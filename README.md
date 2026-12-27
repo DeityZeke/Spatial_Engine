@@ -8,6 +8,8 @@
 
 ## Build and play
 
+Open [Sail Lab](games/clearing/README.md#sail-lab) in [Microvoxel](games/microvoxel/SailLab.cmd) or [Traditional 3D](games/traditional_3d/SailLab.cmd). Press **P** to drive a stone wheel with wind, then **F** twice to shelter the sails and **R** to put the screen downwind.
+
 Open [Cross Lab](games/clearing/README.md#cross-lab) in [Microvoxel](games/microvoxel/CrossLab.cmd) or [Traditional 3D](games/traditional_3d/CrossLab.cmd). Drive a vertical shaft from a horizontal one. Compare dowels that miss, push at the tips, or jam.
 
 Open [Peg Lab](games/clearing/README.md#peg-lab) in [Microvoxel](games/microvoxel/PegLab.cmd) or [Traditional 3D](games/traditional_3d/PegLab.cmd). Test seven wooden wheel layouts. The shapes determine whether the shafts drive, miss or jam.

@@ -1,5 +1,10 @@
 # Acceptance tests
 
+## Surface pressure
+
+- [cylinder_contact](cylinders.cpp) checks a 1 m² sheet at a 2 m arm in a 4 m/s stream at unit density and coefficient. Expect 8 N, −16 N·m and 32 W of relative dissipation. Check reversed winding, translated and rotated frames, matching translation or rotation, still-air drag, rectangular inertia and invalid inputs.
+- [mechanical_lab](mechanical_lab.cpp) checks still air, opposing and flat boards, pitch reversal, quadratic starting torque, partial and reversed shelter, removed mass, game scene bounds, braking, changed-geometry rejection and continuation after restore. Compare signed external work with starting torque times actual travel at each tick. The [step comparison](../benchmarks/results/README.md#wind-driven-rotation) probes time discretization. No aerodynamic calibration is implied.
+
 ## Oriented cylinders
 
 Run CTest `cylinder_contact` and `mechanical_lab`. The [engine controls](cylinders.cpp) rotate the entire fixture and vary the angle between bearings through 0.49, π/2 and 2.35 radians. Check the point, normal and equal-arm impulse against the analytical two-mass control, including separation. Check a flat end touching a side and a rim pair with known 10 µm clearance. Reject an invalid frame and a mismatched checkpoint.

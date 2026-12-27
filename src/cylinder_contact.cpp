@@ -14,6 +14,18 @@ size_t slot(size_t i,size_t count) {return i+1==count?2:i;} // resistance on Z
 constexpr double tolerance=.00005;
 constexpr double skin=2e-6;
 }
+double Panel::axialInertia() const {
+    auto radius2=[](Vec v){return v.x*v.x+v.y*v.y;};
+    double area=length(cross(span,chord));
+    require(area>0 && std::abs(dot(span,chord))<area*1e-10 && thickness>0 &&
+            density>0 && normalCoefficient>=0 && std::isfinite(normalCoefficient));
+    Vec depth=cross(span,chord)*(thickness/area);
+    double inertia=area*thickness*density*(radius2(centre)+
+        (radius2(span)+radius2(chord)+radius2(depth))/12);
+    require(std::isfinite(inertia) && std::isfinite(centre.z));
+    return inertia;
+}
+
 double RotaryState::residual(Vec inertia) const {
     return supplied-returned-useful-heat-contactLoss-stepLoss-energy(speed,inertia);
 }
@@ -42,6 +54,9 @@ CylinderRig::CylinderRig(std::vector<Spindle> s):mounts(std::move(s)),radius(1) 
                         std::hypot(v.x,v.y)+1e-12>=p.radius+other.radius);
             }
         }
+        require(m.panels.size()<=4096);
+        panelled|=!m.panels.empty();
+        for(auto &p:m.panels) sum+=p.axialInertia();
         require(sum>1e-8 && std::isfinite(sum));
         inertia=inertia+basis(slot(i,mounts.size()))*sum;
     }
@@ -260,11 +275,18 @@ void CylinderRig::stop() {
 
 save::Bytes CylinderRig::checkpoint() const {
     records::Writer w;
-    w.put(oriented?0x32594c43:0x31594c43); // CLY2 or original CLY1
+    w.put(panelled?0x33594c43:oriented?0x32594c43:0x31594c43); // CLY3, CLY2 or original CLY1
     w.put(unsigned(mounts.size()));
     for(auto &m:mounts) {
         w.vec(m.origin);
-        if(oriented) {w.vec(m.orientation.x);w.vec(m.orientation.y);w.vec(m.orientation.z);}
+        if(oriented || panelled) {w.vec(m.orientation.x);w.vec(m.orientation.y);w.vec(m.orientation.z);}
+        if(panelled) {
+            w.put(unsigned(m.panels.size()));
+            for(auto &p:m.panels) {
+                w.vec(p.centre); w.vec(p.span); w.vec(p.chord);
+                w.real(p.thickness); w.real(p.density); w.real(p.normalCoefficient);
+            }
+        }
         w.put(unsigned(m.parts.size()));
         for(auto &p:m.parts) {
             w.vec(p.centre);
