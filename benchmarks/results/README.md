@@ -1,5 +1,29 @@
 # Experimental results
 
+## Block motion and rest
+
+2026-12-27 · following b8c7d46 · Windows x64 Release, LLVM MinGW, Ryzen 7 7800X3D · [Population records](2026-12-27-m2a-block.csv) · [Trial records](2026-12-27-m2a-trials.csv) · [Protocol](../README.md#mechanical-populations-blocks-and-water) · [Block Lab](../../games/clearing/README.md#block-lab)
+
+**10,000 stationary stacks with one known load change per tick took 9.15 µs per tick using the changed list.** Each stack contains two 4 kg boxes on its own fixed support. A change toggles downward pressure on the top box. The affected stack remains supported and must recompute its reactions. Times are the median of three run means in µs per 1/64 s population tick. The last column takes the median of the three p95 values.
+
+| Stacks | Changes | Force every solve | Poll with retention | Changed list | List p95 |
+|---:|---:|---:|---:|---:|---:|
+| 100 | 1 | 905.91 | 9.45 | 8.99 | 9.10 |
+| 1,000 | 1 | 8,973.12 | 12.56 | 8.82 | 8.90 |
+| 10,000 | 1 | 90,387.85 | 48.95 | 9.15 | 9.60 |
+| 10,000 | 10 | 90,566.88 | 126.54 | 90.55 | 92.40 |
+
+At 10,000 stacks, owner storage was 12.8 MB and serialized state was 3.84 MB. In the single-edit list case initial settlement took 89.2 ms. Final full read including clock catch-up took 96.8 µs and serialization plus comparison took 11.17 ms. For the same 64 ticks, 64 solves replaced 640,000 and every final BLK1 record matched. The baseline includes forced invalidation. The list comes directly from fixture events. No discovery of independent groups, broad phase between groups, moving piles, partial unloading, graphics or scheduler is measured. Each group reserves eight slots. Storage excludes audit buffers, temporary stack and allocator overhead.
+
+**Moving cases.** The nine playable setups ran four simulated seconds each. Median active cost at 60 Hz ranged from 1.80 to 5.90 µs per group per call. In trial 6 the 14 m/s wind moved oak against stone. The initially stationary stone moved 41.43 mm after impact. It moved 40.99 mm at 480 Hz. With the second board pinned there was no movement of that board. The rough trial held both. The released shelf in trial 5 transferred 334.26 N to the floor after landing.
+
+The solver uses four force intervals per 60 Hz call and one per 480 Hz call. The loss estimates depend on where impact falls in that interval. Define numerical remainder as external work less mechanical energy change, collision loss and estimated sliding loss. The twin drop produced −0.156 J at 60 Hz and +1.187 J at 480 Hz against about 254 J of gravitational energy. Halving the interval did not uniformly reduce this error. No remainder feeds heat, production or wear. Trial 2 has one sample, so the second coordinates are unused. The trial timer includes counters and per-call time sampling. Rendering and persistence are separate.
+
+## Machinery and water baselines
+
+- [M1s independent machine populations](Mechanical_Scale.md) covers 89 runs, 267 phases, key load bursts and a later mill window. The existing 40 M1k records were reproduced with equal non-timing columns.
+- [W1 settled basin](Settled_Basin.md) compares capacity, levels and pressure with independent references. Connectivity rebuild dominates larger edits.
+
 ## Rolling grindstone
 
 2026-12-27 · M1k following 4c65c00 · Windows Release, LLVM MinGW · [40 runs](2026-12-27-m1k-mill.csv) · [Protocol](../README.md#moving-head-transmission) · [Play](../../games/clearing/README.md#mill-lab). One 16 s run per configuration. Below, 14 m/s steady wind at 45° and 0.003 rad contact cap. Laps and rolls are signed. Travel counts both directions.

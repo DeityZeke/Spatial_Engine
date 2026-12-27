@@ -2,6 +2,13 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Mechanical populations, blocks and water
+
+- [Mechanical scale protocol](results/Mechanical_Scale.md#reproduction-and-scope) · run `mechanical_scale_bench` and `mechanical_scale_bench --late` with clearing enabled. Keep timing separate from correctness and read costs.
+- [Resting blocks](block_motion.cpp) · build and run `block_bench`. Each 64 Hz run applies the same one or ten 10 N load toggles per tick to independent resting stacks. Force a fresh solve by invalidating each untouched group, poll all groups with retention, then advance only the edited list. Catch up resting clocks before edits and at final read. Compare every final checkpoint byte and floor reaction against the baseline. Three repeats per size following a warm-up.
+- [Block trials](block_trials.cpp) · run `block_trial_bench` with clearing enabled. Four seconds per setup, shelf withdrawn at 1 s. Compare 60 and 480 Hz calls, three repeats each after warm-up. Include timing and diagnostics, exclude fixture creation, shelf edit, drawing and saves. [Both results](results/README.md#block-motion-and-rest)
+- [Settled water protocol](results/Settled_Basin.md#reproduce) · run `basin_bench` with or without clearing.
+
 ## Moving head transmission
 
 Build `mill_bench` with clearing enabled. [Source](mill.cpp) runs the nine [Mill Lab](../games/clearing/README.md#mill-lab) kits plus kit 2 with the head locked. Each starts from rest and runs 960 ticks at 60 Hz with 14 m/s wind. Kit 1 starts aligned, all others at 45°. Repeat with a −90° wind change at 8 s and repeat both sets with the contact travel cap reduced from 0.003 to 0.0015 rad. Use kit 2 with and without the lock for the same starting wind.

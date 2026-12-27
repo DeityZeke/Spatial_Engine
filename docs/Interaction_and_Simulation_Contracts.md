@@ -164,6 +164,10 @@ A phenomenon can have different physical, source, potential influence, actual af
 
 Required preparation preserves incoming information before commit. Predictive preparation is optional, cancellable and budgeted. If memory is exhausted, preserve accounted pending state or defer/reject according to the applicable contract. Follow master §22.4: immediate integrity and hard invariants precede authorized quality targets, performance and optional work. Optional diagnostic costs must not silently alter authoritative advancement.
 
+### Retaining a supported group
+
+[M2a](../src/README.md#translating-blocks) retains the reactions of an independent, motionless contact group. Intervene at accepted time. Catch up an unchanged group before applying any change of support, force, properties or wind. An edit invalidates that whole group. A caller supplying only changed owners needs to prove there are no missed dependencies. [The workload](../benchmarks/results/README.md#block-motion-and-rest) knows its isolated owners in advance. A passive read cannot wake or advance a group. Stable water levels with balanced flow would need a separate transfer account.
+
 ### Regional appointments and publication experiments
 
 [R10r](../src/README.md#distributed-regional-renewal) explores eligible refresh times within an atmospheric calculation. Existing per-step guards and coordinated publication still apply. An early refresh can change a numerical trajectory, so the policy belongs to reproducible advancement state. Required work on loss of validity always takes precedence. Optional preparation must not alter the committed physical result.

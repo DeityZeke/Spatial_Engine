@@ -1,5 +1,7 @@
 # Microvoxel game
 
+[Block Lab](BlockLab.cmd) · [Drop, push, pin and compare materials](../clearing/README.md#block-lab)
+
 [Mill Lab](MillLab.cmd) · [Roll an upright grindstone around a basin](../clearing/README.md#mill-lab)
 
 [Yaw Lab](YawLab.cmd) · [Try a free head and a tail vane](../clearing/README.md#yaw-lab)

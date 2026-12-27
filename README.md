@@ -8,6 +8,10 @@
 
 ## Build and play
 
+Try [Block Lab](games/clearing/README.md#block-lab) in [Microvoxel](games/microvoxel/BlockLab.cmd) or [Traditional 3D](games/traditional_3d/BlockLab.cmd). Press **5**, **P**, then **G** to drop the loaded shelf's contents. Try **6**, **P** for wind and momentum transfer.
+
+New headless results cover [mechanical populations](benchmarks/results/Mechanical_Scale.md), [resting stacks](benchmarks/results/README.md#block-motion-and-rest) and [irregular water basins](benchmarks/results/Settled_Basin.md).
+
 Open [Mill Lab](games/clearing/README.md#mill-lab) in [Microvoxel](games/microvoxel/MillLab.cmd) or [Traditional 3D](games/traditional_3d/MillLab.cmd). **P** starts the mill. Press **V** once for the right-angle peg drive and again for the upright stone rolling around the basin. Try **3**, then **P** to send work through the steering motion alone.
 
 Open [Yaw Lab](games/clearing/README.md#yaw-lab) in [Microvoxel](games/microvoxel/YawLab.cmd) or [Traditional 3D](games/traditional_3d/YawLab.cmd). Press **P** to watch a tail vane steer a spinning rotor. Try **5**, then **P** to see what the rotor does on its own.
@@ -156,6 +160,7 @@ See [third-party attribution](THIRD_PARTY.md) for implementation provenance and 
 | [Spatial Addressing and Query Contracts](docs/Spatial_Addressing_and_Query_Contracts.md) | Mathematical addresses, frames, conversion, traversal, evidence, aggregation and observation support | Building spatial queries or integration adapters |
 | [Interaction and Simulation Contracts](docs/Interaction_and_Simulation_Contracts.md) | Time, typed topology, communication, atomic changes, scheduling, reproducibility and observation independence | Connecting independent systems |
 | [Environmental and Resource Systems](docs/Environmental_and_Resource_Systems.md) | Materials, resource continuity/reserves, thermal, fluids, air, weather, ecology, combustion, light and sound | Implementing physical modules |
+| [Water and shared fluids](docs/research/Water_and_Fluids.md) | W0 research, settled basins and staged liquid experiments | Planning conservative liquid transport and hydraulic loads |
 | [Industrial Transport and Networks](docs/Industrial_Transport_and_Networks.md) | Occupied pathways, logistics, routing, power, manufacturing and fictional conduits | Building factories and transport |
 | [Reference Game Design](docs/Reference_Game_Design.md) | Intended player experiences, construction, survival, ecological agency, optional magic and demo scenarios | Designing application/game features |
 | [Verification and Benchmarking](docs/Verification_and_Benchmarking.md) | Acceptance catalog (64 scenarios), IDs, fixtures, benchmarks, evidence protocol and delivery gates | Before writing or evaluating code |

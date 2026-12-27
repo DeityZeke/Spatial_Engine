@@ -1,5 +1,15 @@
 # Acceptance tests
 
+## Block motion
+
+- [block_motion](block_motion.cpp) checks volume, inertia, free fall, support removal, stack loads, friction, sliding distance, momentum transfer, initial and swept impacts, wind, slow motion under 10⁻⁹ N, wake, restart and rejection without partial advancement. For the frictionless 4 kg to 16 kg collision at 20 m/s the oracle is 4 m/s and 640 J lost. With 10 m/s² gravity and 0.5/0.25 friction, a 4 kg block holds 19 N and accelerates at 3 m/s² under 22 N.
+- [mechanical_lab](mechanical_lab.cpp) runs nine [Block Lab](../games/clearing/README.md#block-lab) sequences. Replays include withdrawal of a loaded shelf, both visual styles, rest under friction, an oak board knocking a stationary stone into motion, the pinned comparison and corruption rejection. [Results](../benchmarks/results/README.md#block-motion-and-rest)
+- [M1s](../benchmarks/results/Mechanical_Scale.md) compares population advancement to isolated replay with extra reads. Retain the [M1k](../benchmarks/results/README.md#rolling-grindstone) crossing as the mechanical regression fixture.
+
+## Settled basin
+
+[settled_basin](basin.cpp) compares levels and pressure to independent lattice counts, checks separate owners on opposite sides of a crest and rejects unsupported geometry. Fill, drain, displacement and repeated edit controls reconcile liquid kg and sensible joules. [Evidence](../benchmarks/results/Settled_Basin.md)
+
 ## Moving head transmission
 
 - [Rolling grindstone](cylinders.cpp) compares reflected kinetic energy with translation and two perpendicular rotations. Follow a material point through bottom contact by central differences at three angles in both directions. Reject invalid dimensions, a wheel on the input and a changed load on restore. [Mill Lab](mechanical_lab.cpp) disconnects a running machine, checks continued work without peg impulses and compares uninterrupted coasting to restart.

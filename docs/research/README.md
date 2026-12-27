@@ -2,6 +2,10 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Water and machinery
+
+[Water and shared fluids](Water_and_Fluids.md) records W0 source inspection, negative controls and proposals through hydraulic engineering. [W1 evidence](../../benchmarks/results/Settled_Basin.md) covers settled containment only. [Mechanical work](../todo/Mechanical_Physics_and_Engineering.md) now includes [machine populations](../../benchmarks/results/Mechanical_Scale.md) and [block motion](../../benchmarks/results/README.md#block-motion-and-rest).
+
 ## Atmospheric consolidation and next experiments
 
 [R11j](../../benchmarks/results/README.md#independent-movement-scheduling) closes this atmospheric optimization phase. Use [Simulation fidelity and spatial ownership](Simulation_Fidelity.md) for the proposed world settings, local and regional physics, background activity, summaries with transferred authority, conservative mixed-resolution interfaces, lighting and weather. [Mechanical Lab](Simulation_Fidelity.md#mechanical-lab-first-experiment) now has a [playable single shaft](../../games/clearing/README.md#mechanical-lab). Separate the analytical energy checks from later gearing, construction and graphical work.

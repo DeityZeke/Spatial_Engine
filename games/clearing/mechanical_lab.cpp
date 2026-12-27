@@ -4,6 +4,7 @@
 #include "peg_lab.hpp"
 #include "yaw_lab.hpp"
 #include "mill_lab.hpp"
+#include "block_lab.hpp"
 #include "meshing.hpp"
 #include <numbers>
 
@@ -741,6 +742,93 @@ Scene YawLab::scene(Style style,bool overlay) const {
     b.tail(g.carrier);
     b.place(moving,rig.frame());
     if(overlay) b.flow(air().velocity,rig.frame().z,s.time);
+    return std::move(b.out);
+}
+
+Scene BlockLab::scene(Style style,bool overlay) const {
+    Bench b{{},style==Style::grid};
+    b.enclosedRoom();
+    auto parts=rig.bodies();
+    auto floor=parts[samples()];
+    // Graduated bench, end stops and a withdrawing bridge.
+    b.plate(0,.018,0,1.34,.029,.41,.07,ink);
+    b.plate(0,.05,0,1.31,.013,.377,.05,brass);
+    b.plate(0,.122,0,1.275,.061,.354,.035,enamel);
+    b.plate(0,.189,0,1.27,.011,floor.size.z*.5,.02,rig.track().grip?steel:silver);
+    b.box({0,.121,-.355},{2.44,.087,.008},ink);
+    for(int i=-58;i<=58;++i) {
+        double h=i%5?.024:i%10?.043:.068;
+        b.box({i*.02,.158-h*.5,-.361},{i%5?.002:.005,h,.004},i%5?silver:cream);
+    }
+    for(int sign:{-1,1}) {
+        auto stop=parts[samples()+(sign<0?1:2)];
+        auto p=stop.centre;
+        b.plate(p.x,p.y,0,.04,.60,.22,.017,teal);
+        b.plate(p.x,1.41,0,.053,.016,.233,.023,brass);
+        b.plate(p.x,.244,0,.061,.044,.255,.022,ink);
+        b.box({p.x,.833,-.222},{.049,1.04,.008},ink);
+        for(int i=0;i<=40;++i)
+            b.box({p.x,.33+i*.025,-.227},{i%4?.014:.036,.003,.003},i%4?steel:brass);
+        for(double y:{.244,1.378}) b.disk({p.x,y,y<1?-.258:-.221},.021,.013,silver,8);
+    }
+    if(shelf()) {
+        auto p=parts.back().centre;
+        b.plate(0,p.y,p.z,.52,.04,.24,.019,teal);
+        b.box(p+Vec{0,0,-.242},{.96,.045,.005},brass);
+        for(int s:{-1,1}) {
+            b.disk(p+Vec{s*.44,0,-.246},.017,.01,ink,8);
+            b.disk({s*.34,p.y,(p.z+1.8)*.5},.03,1.8-p.z,silver,24);
+        }
+    }
+    for(unsigned i=0;i<samples();++i) {
+        auto a=parts[i];
+        auto p=a.centre,r=a.size*.5;
+        bool wood=a.density==600;
+        unsigned material=wood?0xb46531:0x847e77;
+        double bevel=std::min(.014,r.x*.28);
+        b.plate(p.x,p.y,p.z,r.x,r.y,r.z,bevel,material);
+        // Shallow material relief, edge straps and a circular maker's mark.
+        for(int j=0;j<10;++j) {
+            double h=(r.y-.024)/5;
+            auto c=p+Vec{0,(j-4.5)*h,-r.z-.0005};
+            unsigned tint=material+unsigned((7*j+i)%11)*0x020201;
+            b.box(c,{2*(r.x-bevel),h-.001,.002},tint);
+            for(double side:{-1.,1.})
+                b.box(p+Vec{side*r.x,(j-4.5)*h,0},{.0008,h-.001,2*(r.z-bevel)},tint);
+        }
+        for(int side:{-1,1}) {
+            double y=p.y+side*(r.y-.014);
+            b.plate(p.x,y,p.z,r.x+.001,.012,r.z+.003,bevel,wood?0x653522:steel);
+            b.plate(p.x,y,p.z,r.x+.002,.003,r.z+.004,bevel,wood?brass:silver);
+        }
+        double radius=std::min(.046,.68*r.x);
+        auto face=p-Vec{0,0,r.z};
+        b.disk(face,.99*radius,.013,ink);
+        b.disk(face-Vec{0,0,.008},radius*.84,.008,a.fixed?red:i?teal:brass);
+        for(int j=0;j<=int(i);++j)
+            b.box(face+Vec{(j-.5*i)*radius*.47,0,-.014},{.18*radius,.91*radius,.006},cream);
+        if(overlay && selection==i) {
+            auto tip=face+Vec{0,r.y-.052,-.021};
+            b.triangle(tip,tip+Vec{-.021,.025,0},tip+Vec{.021,.025,0},cream);
+            if(a.force.x) {
+                double d=a.force.x>0?1:-1;
+                auto tail=face+Vec{0,-.067,-.018};
+                double span=.065+std::abs(a.force.x)*.00065;
+                b.box(tail+Vec{d*span*.5,0,0},{span,.012,.005},brass);
+                auto end=tail+Vec{d*span,0,0};
+                b.triangle(end+Vec{d*.039,0,0},end+Vec{0,.025,0},end-Vec{0,.025,0},cream);
+            }
+        }
+    }
+    if(overlay && rig.track().airDensity) {
+        double d=rig.track().wind>0?1:-1;
+        // Static direction markers remain readable even on a sleeping trial.
+        for(int i=0;i<6;++i) {
+            Vec end{d*(i*.34-.76),.84,.35};
+            b.box(end-Vec{d*.078,0,0},{.156,.009,.01},0x77e7d6);
+            b.triangle(end+Vec{d*.056,0,0},end+Vec{0,.021,0},end-Vec{0,.021,0},cream);
+        }
+    }
     return std::move(b.out);
 }
 

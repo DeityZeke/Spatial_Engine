@@ -1,3 +1,54 @@
+    void drawBlocks(Game &g,Vulkan &renderer) {
+        auto &lab=*g.blocks;
+        auto &rig=lab.body();
+        if(g.dirty) {
+            g.frame.geometry=lab.scene(g.style,g.show);
+            g.profile.pending.upload+=renderer.upload(g.frame.geometry);
+            g.dirty=false;
+        }
+        auto f=g.player.forward();
+        auto eye=Vec{0,.69,0}-f*g.distance;
+        preview::Camera camera{};
+        camera.daylight=.98f;
+        camera.lamp[0]=-.60f;camera.lamp[1]=1.85f;camera.lamp[2]=-1.1f;
+        camera.lit=true;
+        for(int i=0;i<3;++i) {
+            camera.forward[i]=float(f[i]);
+            camera.eye[i]=float(eye[i]);
+        }
+        beginHud(renderer.draw(camera,{},{}));
+        if(!g.show) return;
+        constexpr auto mint=RGB(144,241,213),ivory=RGB(250,244,225),gold=RGB(255,197,111);
+        auto line=[&](int x,int y,COLORREF color,const char *fmt,auto...args) {
+            char text[144];
+            std::snprintf(text,sizeof(text),fmt,args...);
+            caption(x,y,text,color,302);
+        };
+        auto i=lab.selected();
+        auto &a=rig.bodies()[i];
+        auto q=rig.load(i);
+        auto t=rig.track();
+        line(14,14,gold,"BLOCK LAB   /   %s",lab.name());
+        line(14,44,ivory,"%s   %.2f s   %s",g.paused?"Paused":g.contactSlow?"Slow":"Live",rig.seconds(),
+            rig.resting()?"Resting":"");
+        line(14,74,mint,"Grip %.2f   Slide %.2f",t.grip,t.slide);
+        line(362,14,gold,"%s   %s   %.2f kg   %s",i?"II":"I",a.density==600?"Oak":"Stone",a.mass(),a.fixed?"Fixed":"");
+
+        line(362,74,mint,"Speed x %+.2f   y %+.2f m/s",a.velocity.x,a.velocity.y);
+        if(rig.hasLoads()) {
+            line(362,44,ivory,"Push %+.0f N   Friction %+.1f N",a.force.x,q.friction);
+            line(698,14,gold,"Wind %+.0f m/s   %+.1f N",t.airDensity?t.wind:0.,q.wind);
+            line(698,44,ivory,"Support %.1f N   On top %.1f N",q.support,q.carried);
+            line(698,74,mint,"Side %+.1f N   Floor %.1f N",q.side,rig.load(lab.samples()).carried);
+        } else {
+            line(362,44,ivory,"Push %+.0f N   Wind %+.0f m/s",a.force.x,t.airDensity?t.wind:0.);
+            caption(698,14,"P Run   /   . Sample loads",gold);
+        }
+        if(GetTickCount64()<g.until) caption(362,106,g.notice,gold);
+        caption(14,472,"1 Drop   2 Grip   3 Push   4 Impact   5 Stack   6 Wind   7 Fixed   8 Rough   9 Airborne",mint);
+        caption(14,503,"Tab Select   A D Push   X Clear   F Friction   M Material   Y Width   K Pin   G Shelf   Space Wind   R Reverse",gold);
+        caption(14,534,"P Run/pause    . Step    T Slow    V View    Drag Orbit    W S Zoom    Home Reset    F5 Save    F9 Load    H Hide    Esc Exit",ivory);
+    }
     void drawMill(Game &g,Vulkan &renderer) {
         auto &lab=*g.mill;
         auto &body=lab.body();

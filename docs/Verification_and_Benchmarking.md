@@ -327,6 +327,9 @@ These proposed variants supplement the catalog. The listed IDs identify related 
 
 | Experiment | Controlled comparison and adverse case | Checks and measurements |
 |---|---|---|
+| [Mechanical populations](../benchmarks/results/Mechanical_Scale.md) (F-08, F-09, F-37) | Independent machines, healthy and disturbed relationships | Compare isolated checkpoints, activation bursts, resident and active counts, acceleration and later running cost. |
+| [Translating blocks](../tests/README.md#block-motion) (F-02, F-11, F-37, S-24) | Gravity, floor, contacts, friction, push, pressure, support withdrawal | Verify impulse, energy residual, grip limit, rest and wake under changed forces and replay. |
+| [Settled basin](../tests/README.md#settled-basin) (F-11, F-18, S-07, S-08) | Known vented columns and explicit separate pools | Check capacity inversion against dense enumeration, pressure, spill handoff and failure without partial publication. |
 | [Moving head transmission](../tests/README.md#moving-head-transmission) (F-02, F-11, S-24) | Spin, steering and stationary-supported output, sliding engagement, lock and brake | Verify one contact against inverse inertias, recover fixed-head travel, account for work on all axes and test blocking and restart. Check rolling inertia and follow a tread point through contact in both directions. |
 | [Free yaw](../tests/README.md#nested-bearings) (F-02, F-11, S-24) | Two intersecting axes, fixed pivot, offset boards, combined point velocity and a direction change | Compare signed moments and work against hand calculations, reject incompatible mass distributions, preserve both axes on failure and replay steering changes. |
 | [Wind-driven rotation](../tests/README.md#surface-pressure) (F-02, S-24) | Moving rectangles, controlled wind, shelter, transmission and stone | Check a known pressure and arm, cancellation, drag, signed work, geometry-bound restart and sensitivity to time step. |

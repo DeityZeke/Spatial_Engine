@@ -3,6 +3,14 @@
 **Spatial Engine • Deferred design and experiment brief**  
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
+### M1s and M2a progress · 27 December 2026
+
+Retain [Mill Lab](../../games/clearing/README.md#mill-lab) as the M1 regression fixture. [M1s](../../benchmarks/results/Mechanical_Scale.md) shows acceleration cost at scale and synchronized invalidation spikes. Investigate retained unlabelled peg relationships later. These are independent populations with up to three shaft coordinates each.
+
+[Block Lab](../../games/clearing/README.md#block-lab) opens M01 with uniform boxes translating in the XY plane. Compare gravity, pinning, momentum transfer, stack reactions, pressure and grip. [Resting stacks](../../benchmarks/results/README.md#block-motion-and-rest) retain loads until a change invalidates their own group. Fixed orientation precludes tipping. Fixture refits are external experiments. No material is processed.
+
+**Next candidates.** M2b can isolate planar angular contact with a free disc and a floor. Compare static rolling to slip under torque, then the [M1k](../../benchmarks/results/README.md#rolling-grindstone) constraint and differential tread travel. M2c can test linear guides, stops, hinges and counterweights. M2d can test attachments and splitting. Keep the broader catalogue below. [Water research](../research/Water_and_Fluids.md) proposes W2 finite spill alongside these mechanics, then flow, exchange and eventual hydraulic coupling.
+
 ### M1k progress · 27 December 2026
 
 [Mill Lab](../../games/clearing/README.md#mill-lab) now uses the perpendicular peg transmission to carry an upright stone around a stationary basin. The centre of its tread rolls without slip by constraint. Its inertia changes delivery in [matched tests](../../benchmarks/results/README.md#rolling-grindstone). A future friction experiment could compare this control against skid and scrub across the tread width.

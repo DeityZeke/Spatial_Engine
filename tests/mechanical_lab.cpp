@@ -4,6 +4,7 @@
 #include "peg_lab.hpp"
 #include "yaw_lab.hpp"
 #include "mill_lab.hpp"
+#include "block_lab.hpp"
 #include <iostream>
 using namespace clearing;
 
@@ -13,6 +14,44 @@ void check(bool ok) {
 }
 }
 int main() {
+    for(unsigned k=1;k<=9;++k) {
+        BlockLab lab(k);
+        for(auto style:{Style::grid,Style::mesh}) check(lab.scene(style,true).items.size()<32768);
+        for(int n=0;n<12;++n) lab.advance();
+        if(k==6) check(lab.body().bodies()[0].centre.x>-.7 && lab.body().bodies()[1].centre.x==.38);
+        auto bytes=lab.checkpoint();
+        auto other=BlockLab::restore(bytes);
+        for(int n=0;n<240;++n) {
+            if(k==5 && n==60) {lab.key('G');other.key('G');}
+            lab.advance();other.advance();
+        }
+        check(lab.checkpoint()==other.checkpoint());
+        auto &rig=lab.body();
+        auto b=rig.bodies();
+        if(k==1) check(rig.resting() && b[0].centre.y==b[1].centre.y);
+        if(k==2) {
+            check(rig.resting());
+            lab.key('D');lab.key('D');lab.advance();
+            check(b[0].velocity.x>0);
+        }
+        if(k==3 || k==4) check(b[1].centre.x>.1);
+        if(k==5) check(rig.resting() && b[0].centre.y<.4 && rig.load(2).carried>300);
+        // Wind starts just the oak board. Impact then moves the stone.
+        if(k==6) check(b[0].centre.x>0 && b[1].centre.x>.38 && rig.resting());
+        if(k==7) check(b[0].centre.x>0 && b[1].centre.x==.38);
+        if(k==8) check(rig.resting() && b[0].centre.x==-.7);
+        if(k==9) check(b[1].centre.x>.38);
+        if(k==8) {
+            double mass=b[0].mass();
+            lab.key('Y');
+            check(std::abs(b[0].mass()-1.5*mass)<1e-9 && !rig.resting());
+            lab.key('M');lab.advance();
+            check(rig.resting() && b[0].density==2600);
+        }
+        bytes.back()^=4;
+        try {BlockLab::restore(bytes);check(false);}
+        catch(const std::invalid_argument &) {}
+    }
     {
         // Fixed-head baseline. Rebase Sail Lab onto the crossing without
         // moving any parts relative to one another. The new carrier is held.

@@ -6,6 +6,28 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Block Lab
+
+Launch [Microvoxel](../microvoxel/BlockLab.cmd) or [Traditional 3D](../traditional_3d/BlockLab.cmd). **P** runs the selected trial. Use **T** for one-tenth speed or **.** to advance one tick while paused. A small triangle on the front marks the selected sample. **Tab** switches samples.
+
+![The wooden block carries a stone on a retractable shelf](blocks.png)
+
+| Trial | Try this |
+|---|---|
+| **1** Twin drop | Press **T**, then **P**. The oak and stone have the same dimensions. Compare falling speeds with **Tab**. |
+| **2** Grip | Press **P**. A 20 N push holds against about 28 N of static grip. Press **D** once to start sliding, then **X** to remove the push. |
+| **3** Push | Start with **P**. The lighter block hits the heavy one and continues pushing. Press **X** to coast or **A** repeatedly to pull back. |
+| **4** Impact | Both slide together after impact on a frictionless surface. The end stops absorb motion. |
+| **5** Stack | Press **P**, then **G** to withdraw the shelf. The oak carries the stone's weight before and after the drop. Compare the floor load. **G** extends the shelf again if clear. |
+| **6** Wind | The oak board moves first. Watch it bump the stone. Try **R** to reverse the wind. |
+| **7**, **8**, **9** | Compare pinned oak, a rough surface and release into wind above the track. Try the angled views with **V**. |
+
+**A / D** change the selected push by −10 / +10 N, up to 250 N either way. **X** clears that push. **F** cycles frictionless, standard and rough tracks. **Space** toggles airflow, **R** reverses it. With the sample stationary, **K** changes its pin, **M** swaps oak and stone, **Y** changes width by a factor of 1.5. These are fixture edits. A blocked fit leaves the trial intact.
+
+**V** cycles views. Drag or use arrows to orbit, **W / S** to zoom, **H** to hide diagnostics, **Home** to reset, **Esc** to exit. **F5 / F9** save and restore paused in the client's own BlockLab slot. Step once to refresh measurements after an edit or restore.
+
+Forces are tick averages. Support acts from below, On top measures load coming from above, Side is signed horizontal contact and Floor reads the bench alone. The grip and slide coefficients apply to horizontal contacts. The stops are smooth. The blocks translate with fixed orientation. Prescribed wind reaches each broad face independently. [Model](../../src/README.md#translating-blocks) · [Measurements](../../benchmarks/results/README.md#block-motion-and-rest)
+
 ## Mill Lab
 
 Launch [Microvoxel](../microvoxel/MillLab.cmd) or [Traditional 3D](../traditional_3d/MillLab.cmd). Press **P**. The rotor shaft drives a pair of wooden peg gears at right angles. The vertical shaft sweeps a radial axle around a stationary basin. The upright stone rolls on that axle. Watch the light stripe on the stone turn as it travels.
