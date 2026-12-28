@@ -1,6 +1,8 @@
 # Reference games
 
-[Impact Lab](clearing/README.md#impact-lab) · [Microvoxel](microvoxel/ImpactLab.cmd) and [Traditional 3D](traditional_3d/ImpactLab.cmd) · Compare simultaneous and successive impacts, then release the rails of a supported pyramid.
+[Natural Water Lab](clearing/README.md#natural-water-lab) · [Microvoxel](microvoxel/NaturalWaterLab.cmd) and [Traditional 3D](traditional_3d/NaturalWaterLab.cmd) · Dam a stream, open a bypass and move a waterfall landing during a fall.
+
+[Impact Lab](clearing/README.md#impact-lab) · [Microvoxel](microvoxel/ImpactLab.cmd) and [Traditional 3D](traditional_3d/ImpactLab.cmd) · Compare simultaneous and successive impacts, then release the rails of a supported pyramid or remove a support under one of three columns.
 
 [Governor Lab](clearing/README.md#governor-lab) · [Microvoxel](microvoxel/GovernorLab.cmd) and [Traditional 3D](traditional_3d/GovernorLab.cmd) · Load a continuously rotating waterwheel and watch a centrifugal governor move the gate.
 

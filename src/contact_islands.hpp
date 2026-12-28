@@ -24,4 +24,7 @@ using Bodies=std::span<Body3>;
 using Rows=std::span<Row>;
 std::vector<Island> partition(Bodies,std::vector<Row> &);
 Solution resolve(Bodies,Rows,double restitution);
+// Use the same reference solve with individually qualified fixed faces.
+// The final impulse rows are scratch used to derive local rest evidence.
+SupportStep settleLocal(Bodies,double,Vec,std::span<const std::vector<BallPlane>>,std::vector<Row> &);
 } // namespace spatial::mechanics::contacts

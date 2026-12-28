@@ -9,6 +9,34 @@ void check(bool ok,std::source_location loc=std::source_location::current()) {
 }
 }
 int main() {
+    for(bool baseFirst:{false,true}) {
+        ImpactLab columns(7);
+        check(std::abs(columns.supportN()-29.43)<1e-7);
+        columns.advance();
+        check(columns.report().active==0 && columns.report().dormant==12);
+        columns.key(baseFirst?'X':'K');
+        auto replay=ImpactLab::restore(columns.checkpoint());
+        check(replay.pending());
+        for(int k=0;k<90;++k) {
+            if(k==40) {columns.key(baseFirst?'K':'X');replay.key(baseFirst?'K':'X');}
+            columns.advance();
+            replay.advance();
+            if(!k) check(columns.report().active==(baseFirst?3u:1u));
+            if(k==45) replay=ImpactLab::restore(columns.checkpoint());
+            check(columns.checkpoint()==replay.checkpoint() && columns.latestWake()==replay.latestWake());
+            for(size_t i=0;i<12;++i) {
+                check(columns.bodies()[i].checkpoint()==replay.bodies()[i].checkpoint());
+                if(i/4!=1) check(columns.bodies()[i].velocity==Vec{});
+            }
+        }
+        check(columns.latestWake()==4 && !columns.report().active);
+        check(std::abs(columns.supportN()-39.24)<1e-7);
+        columns.key('\t');
+        check(columns.selected()==8);
+        for(auto style:{Style::grid,Style::mesh}) check(columns.scene(style,true).items.size()<32768);
+        columns.key('R');
+        check(columns.checkpoint()==ImpactLab(7).checkpoint());
+    }
     // Compare the shared domain fixture with the original analytical
     // half-space control, including the interior rail edit and the tap.
     for(bool open:{false,true}) for(bool tap:{false,true}) {

@@ -27,6 +27,13 @@
 
 [settled_basin](basin.cpp) compares levels and pressure to independent lattice counts, checks separate owners on opposite sides of a crest and rejects unsupported geometry. Fill, drain, displacement and repeated edit controls reconcile liquid kg and sensible joules. [Evidence](../benchmarks/results/Settled_Basin.md)
 
+## Local support and terrain water
+
+- [local_support](local_support.cpp) compares a stock edit, a loaded arch and an arriving sphere against eager support, including changed reaction on a stationary footing. [spatial_contact](spatial_contact.cpp) also exercises small accelerations and failed updates. [impact_lab](impact_lab.cpp) checks the playable three-column trial and replay of timed edits.
+- [compound_mass](compound_mass.cpp) compares the complete inertia tensor against independent integration over transformed fragments. Cut a cavity, separate dense stock, refine heat, reattach and repeat with grid, mesh and box providers.
+- [natural_water](natural_water.cpp) checks capacity, sill crossing, split and merged pools, cascades, altered landings, mass, sensible heat and invalid records. [natural_lab](natural_lab.cpp) checks both views, passive diagnostics, geometry bounds and continuation after save.
+- After building the test targets run `ctest --test-dir build --output-on-failure -R "local_support|spatial_contact|compound_mass|impact_lab|natural_water|natural_lab"`. The two lab tests require the clearing target. [Mechanical trials](../benchmarks/results/Local_Support.md) and [valley trials](../benchmarks/results/Natural_Water.md) include separate timing commands.
+
 ## Governor and mechanical foundations
 
 - [governor](governor.cpp) tests changing inertia, radial work, jet bounds, forward and reverse flow, stall, rest, wake and checkpoint continuity. [wheel_lab](wheel_lab.cpp) adds all nine governor arrangements, both rendering styles and control replay.

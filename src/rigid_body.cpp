@@ -384,8 +384,9 @@ BallSweep sweepBalls(std::span<Body3> bodies,double dt,Vec gravity,ContactLaw c,
     publish(staged,bodies,dt);
     return result;
 }
-SupportStep settleBalls(std::span<Body3> bodies,double dt,Vec gravity,
-                       std::span<const BallPlane> planes,BallRest *cache) {
+SupportStep settle(std::span<Body3> bodies,double dt,Vec gravity,
+                          std::span<const BallPlane> planes,BallRest *cache,
+                          std::span<const std::vector<BallPlane>> local,std::vector<contacts::Row> &rows) {
     checkPacket(bodies,dt,gravity);
     for(auto p:planes) valid(std::abs(dot(p.inward,p.inward)-1)<1e-12 && std::isfinite(p.offset));
     bool stationary=std::all_of(bodies.begin(),bodies.end(),[](auto &b){
@@ -408,7 +409,7 @@ SupportStep settleBalls(std::span<Body3> bodies,double dt,Vec gravity,
     std::vector<Body3> staged(bodies.begin(),bodies.end());
     std::vector<Box> hulls;
     hulls.reserve(staged.size());
-    std::vector<contacts::Row> rows;
+    rows.clear();
     std::vector<contacts::Row> possible;
     SupportStep result;
     // Bound motion along each initial separating axis. The projected
@@ -426,7 +427,7 @@ SupportStep settleBalls(std::span<Body3> bodies,double dt,Vec gravity,
         auto p=b.pose.origin;
         auto extent=Vec{1,1,1}*(b.size.x*1.5+1e-10);
         hulls.push_back({p-extent,p+extent});
-        for(auto plane:planes)
+        for(auto plane:local.empty()?planes:std::span<const BallPlane>(local[i]))
             constrain(i,contacts::wall,plane.inward,dot(p,plane.inward)-b.size.x-plane.offset,.5*b.size.x);
     }
     discover(staged,hulls,SweepAxis::adaptive,result.candidates,[&](size_t i,size_t j){
@@ -475,7 +476,17 @@ SupportStep settleBalls(std::span<Body3> bodies,double dt,Vec gravity,
     for(size_t i=0;i<staged.size();++i) {
         auto &b=staged[i];
         valid(length(b.velocity)*dt<=.5*b.size.x);
-        if(length(b.velocity)<1e-10 && length(gravity)*dt>1e-9) b.velocity={};
+        if(length(b.velocity)<1e-10 && length(gravity)*dt>1e-9) {
+            if(local.empty()) b.velocity={};
+            else {
+                // Preserve free drift even below solver tolerance. Only
+                // remove roundoff along axes actually receiving impulses.
+                Vec free=bodies[i].velocity+gravity*dt;
+                if(b.velocity.x!=free.x) b.velocity.x=0;
+                if(b.velocity.y!=free.y) b.velocity.y=0;
+                if(b.velocity.z!=free.z) b.velocity.z=0;
+            }
+        }
         auto change=b.velocity-bodies[i].velocity;
         result.integrationJ+=.5*b.mass()*dot(change,change);
         flight(b,dt,{});
@@ -495,6 +506,16 @@ SupportStep settleBalls(std::span<Body3> bodies,double dt,Vec gravity,
     publish(staged,bodies,dt);
     if(cache) *cache=std::move(rest);
     return result;
+}
+SupportStep settleBalls(std::span<Body3> bodies,double dt,Vec gravity,
+                        std::span<const BallPlane> planes,BallRest *cache) {
+    std::vector<contacts::Row> rows;
+    return settle(bodies,dt,gravity,planes,cache,{},rows);
+}
+SupportStep contacts::settleLocal(Bodies bodies,double dt,Vec gravity,
+                                 std::span<const std::vector<BallPlane>> planes,std::vector<Row> &rows) {
+    valid(planes.size()==bodies.size());
+    return settle(bodies,dt,gravity,{},nullptr,planes,rows);
 }
 save::Bytes Body3::checkpoint() const {
     validate();

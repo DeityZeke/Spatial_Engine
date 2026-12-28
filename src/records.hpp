@@ -69,4 +69,14 @@ struct Reader {
     Box box() { return {vec(), vec()}; }
 };
 
+inline void seal(Writer &w) {
+    w.put(checksum(w.data));
+    valid(w.data.size()<=save::maxBytes);
+}
+inline Reader openChecked(View bytes) {
+    valid(bytes.size()>=4 && bytes.size()<=save::maxBytes);
+    auto payload=bytes.first(bytes.size()-4);
+    valid(checksum(payload)==Reader{bytes.last(4)}.get());
+    return {payload};
+}
 } // namespace spatial::records

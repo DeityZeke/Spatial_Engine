@@ -3,7 +3,36 @@
 Scene ImpactLab::scene(Style style,bool overlay) const {
     Bench b{{},style==Style::grid};
     b.wideRoom();
-    if(stack()) {
+    if(columns()) {
+        b.plate(0,.059,0,.88,.047,.28,.065,ink);
+        b.plate(0,.108,0,.86,.006,.25,.04,brass);
+        b.plate(0,catcher-.015,0,.83,.015,.22,.04,enamel);
+        for(int i=0;i<3;++i) {
+            double x=spacing*(i-1);
+            bool selected=overlay && unsigned(i)==selection/4;
+            b.plate(x,.84,.217,.064,.70,.04,.015,ink);
+            b.box({x,.845,.175},{.014,1.365,.005},brass);
+            for(int j=0;j<27;++j)
+                b.box({x,.19+.05*j,.171},{j%5?.042:.083,.003,.002},cream);
+            b.plate(x,1.545,.217,.073,.012,.05,.021,brass);
+            for(int tier=0;tier<2;++tier) {
+                double h=tier?gate:seat;
+                auto on=!removed[i+tier*3];
+                if(on) {
+                    b.plate(x,h-.025,0,.18,.013,.19,.036,ink);
+                    b.plate(x,h-.006,0,.18,.006,.19,.033,selected?brass:steel);
+                }
+                for(double s:{-1.,1.}) {
+                    b.plate(x+s*.088,h-.024,.204,.035,.03,.076,.016,steel);
+                    b.disk({x+s*.088,h-.024,.13},.017,.013,on?brass:ink,8);
+                }
+            }
+            b.disk({x,.065,-.279},.048,.017,selected?cream:brass);
+            b.disk({x,.065,-.292},.039,.012,selected?teal:ink);
+            for(int j=0;j<=i;++j)
+                b.box({x+(j-i*.5)*.016,.065,-.3},{.007,.036,.005},cream);
+        }
+    } else if(stack()) {
         double y=floorHeight;
         b.plate(0,y-.092,0,1.03,.057,1.03,.07,ink);
         b.plate(0,y-.036,0,1.018,.009,1.018,.06,brass);
@@ -58,7 +87,7 @@ Scene ImpactLab::scene(Style style,bool overlay) const {
         auto &body=samples[i];
         auto centre=body.pose.origin;
         double r=body.size.x;
-        bool striker=stack()?i==samples.size()-1:!i || (kit==1 && i==2) || (kit==5 && i==6);
+        bool striker=columns()?i%4==3:stack()?i==samples.size()-1:!i || (kit==1 && i==2) || (kit==5 && i==6);
         // Concentric inlays on both poles of a turned shell. All points
         // on its meridians share the collision radius, including the trim.
         unsigned main=striker?0xf5a541:0x2daca4;

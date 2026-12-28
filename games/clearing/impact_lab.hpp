@@ -1,15 +1,22 @@
 #pragma once
 #include "clearing.hpp"
-#include "rigid_body.hpp"
+#include "local_support.hpp"
 
 namespace clearing {
 // Short zero-gravity flights and a gravity-driven support trial.
 class ImpactLab {
-    unsigned duration() const {return stack()?240:90;}
+    unsigned duration() const {return columns()?1800:stack()?240:90;}
     unsigned kit,finish{},selection{},ticks{},pairs{},groups{},peak{};
     double loss{};
     std::vector<mechanics::Body3> samples;
     mechanics::BallRest rest;
+    std::optional<mechanics::LocalSupport> rack;
+    std::shared_ptr<const Domains> stand;
+    Journal journal;
+    mechanics::LocalStep activity;
+    std::array<unsigned,6> removed{};
+    unsigned lastWake{},direct{};
+    void release(unsigned slot);
     bool released{},cached{},nudged{};
     void tap();
 public:
@@ -22,7 +29,14 @@ public:
     unsigned islands() const {return groups;}
     unsigned largestIsland() const {return peak;}
     double bounce() const;
-    bool stack() const {return kit==6;}
+    bool stack() const {return kit>=6;}
+    bool columns() const {return kit==7;}
+    const auto &report() const {return activity;}
+    unsigned latestWake() const {return lastWake;}
+    unsigned directWake() const {return direct;}
+    bool pending() const {return std::find(removed.begin(),removed.end(),ticks+1)!=removed.end();}
+    double supportN() const {return rack->reactionImpulse(samples[selection].id).y*120;}
+    static constexpr double spacing=.55,seat=.43,catcher=.145,gate=1.25;
     bool open() const {return released;}
     bool supported() const {return cached;}
     static constexpr double floorHeight=.34,inner=.33,outer=.95;

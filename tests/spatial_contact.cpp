@@ -1,4 +1,5 @@
 #include "rigid_body.hpp"
+#include "local_support.hpp"
 #include "condensed.hpp"
 #include "transfer.hpp"
 #include <numbers>
@@ -150,6 +151,24 @@ void frames() {
     }
 }
 }
+void weakForce() {
+    Domain plate{42,0,{},geometry(Scene{{{1,Box{{-2,-.25,-2},{2,0,2}},0}},{}})};
+    auto fixed=Domains::paged(1,{&plate,1});
+    Journal journal;
+    LocalSupport rest({ball()});
+    rest.step(dt,g,fixed,journal);
+    check(!rest.step(dt,g,fixed,journal).active);
+    // A tiny free component along a loaded face must accumulate.
+    Vec weak{1e-10,g.y,0};
+    for(int i=0;i<120;++i) check(rest.step(dt,weak,fixed,journal).active==1);
+    check(std::abs(rest.bodies().front().velocity.x-2e-10)<1e-21);
+    auto before=rest.bodies().front().checkpoint();
+    reject([&]{rest.step(dt,weak,fixed,journal,std::array<DomainId,2>{3,3});});
+    reject([&]{rest.step(dt,{1e5,0,0},fixed,journal);});
+    check(before==rest.bodies().front().checkpoint());
+    check(rest.step(dt,weak,fixed,journal).moved==1);
+}
 int main() {
+    weakForce();
     queries();frames();coverage();material(SolidGeometry::grid);material(SolidGeometry::boxes);
 }

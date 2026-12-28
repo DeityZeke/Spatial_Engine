@@ -4,6 +4,20 @@ The C++20 spatial target has no host, GPU or simulation dependency. [spatial.hpp
 
 The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies for retained scenes. Ray directions are normalized. A query can report a known hit beyond an unavailable box with incomplete nearest evidence. Inside starts return the outgoing surface, zero-distance crossings count and equal distances choose the lowest ID. Parallel box faces follow half-open ownership, isolated grazing contacts are excluded, and noncoplanar triangles include their edges. This is per-primitive surface traversal. It does not merge touching solids into one shell. Geometry inputs are expected to be finite and well formed.
 
+## Local support and mass properties
+
+[LocalSupport](local_support.hpp) advances spheres at one accepted time under common acceleration. Supply stable body IDs and successive fixed [Domains](spatial.hpp) snapshots paired with one owner's [Journal](changes.hpp). Edits to fixed geometry take effect at a step boundary. A separate list can retire bodies. [The solver](local_support.cpp) looks up the old and new supports, follows loaded neighbours and checks trial drifts against dormant candidates before accepting a step. Fixed supports use translated axis-aligned solid faces covering the possible transverse drift. An unresolved edge, missing evidence, overlapping ID in a support query or excessive drift rejects the step.
+
+Moving poses live in paged placements. The private sphere boxes supply conservative candidates only. Mechanical records retain the remaining body properties, loaded links and reactions. Read all bodies only when needed. The [cost study](../benchmarks/results/Local_Support.md) separates full reads from local updates and compares against eager and whole-packet support. General moving stock, arbitrary external forces and swept edits of fixed obstacles remain open.
+
+[compoundMass](compound_mass.hpp) derives a part's mass, local centre and complete symmetric inertia about that centre from the accepted material fragments and densities. It returns the part ID and body revision. It creates no additional stock. The [test](../tests/compound_mass.cpp) checks the derived tensor separately from the sphere solver.
+
+## Terrain water
+
+[NaturalWater](natural_water.hpp) samples a closed patch of at most 4,096 one-metre squares in a supplied domain snapshot. Downward queries from y = 128 m require complete first-hit evidence within 256 m. It groups edge-connected equal beds, stages outflows at old heads every 1/60 s and owns both pooled liquid and falling batches. A terrain rebase resamples the whole patch, redistributes by overlapping area, rechecks landings and publishes together. Restore requires the same bed. [Limits and timings](../benchmarks/results/Natural_Water.md) cover the constant-area model and its lack of horizontal momentum.
+
+The [valley fixture](../examples/valley.cpp) owns terrain choices, initialization and intervention keys. Both games and the headless benchmark use it. The environmental library has no dependency on the fixture or on rendering.
+
 ## Spatial discovery for mechanics
 
 [Bounds queries](bounds_query.hpp) compare a temporary span of boxes in one frame. Use candidatePairs for possible contact including touch, then test the actual shapes. PairSearch selects the fixed X sweep, adaptive sweep, hierarchy or exhaustive control. Map temporary input slots back to stable participant IDs. [Measured costs](../benchmarks/results/Spatial_Discovery.md) include building the search on each pass.

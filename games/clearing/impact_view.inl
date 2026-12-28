@@ -7,7 +7,7 @@ void drawImpact(Game &g,Vulkan &renderer) {
     }
     auto &body=lab.bodies()[lab.selected()];
     auto f=g.player.forward();
-    auto focus=g.gearView==4?body.pose.origin:Vec{0,lab.stack()?.36:.68,0};
+    auto focus=g.gearView==4?body.pose.origin:Vec{0,lab.columns()?.82:lab.stack()?.36:.68,0};
     auto eye=focus-f*g.distance;
     preview::Camera camera{};
     camera.daylight=.96f;
@@ -28,6 +28,21 @@ void drawImpact(Game &g,Vulkan &renderer) {
     double energy=0;
     for(auto &sample:lab.bodies()) energy+=sample.kinetic();
     auto phase=lab.resting()?"End":g.paused?"Paused":g.contactSlow?"Slow":"Live";
+    if(lab.columns()) {
+        auto &a=lab.report();
+        line(14,14,gold,"SUPPORT   /   Column %u of 3",lab.selected()/4+1);
+        if(lab.pending()) caption(14,44,"Edit pending    /    P  Run",ivory,316);
+        else line(14,44,ivory,"%s    Base load %.2f N",phase,lab.supportN());
+        line(354,14,mint,"Solved %zu    Dormant %zu",a.active,a.dormant);
+        line(354,44,ivory,"Loaded %zu    Links %zu",a.contacts,a.edges);
+        line(694,14,gold,"Peak wake    %u direct  /  %u total",lab.directWake(),lab.latestWake());
+        line(694,44,ivory,"Motion %.3f J    Lost %.3f J",energy,lab.lossJ());
+        if(GetTickCount64()<g.until) caption(354,80,g.notice,gold);
+        caption(14,472,"7 Supports    Tab Column    X Pull base    K Drop striker    R Rebuild    1 - 6 Other trials",mint);
+        caption(14,503,"P Run / pause    . Step    T Slow    V View    Drag Orbit    W S Zoom    F5 Save    F9 Load",gold);
+        caption(14,534,"H Hide    Esc Exit",ivory);
+        return;
+    }
     if(lab.stack()) {
         line(14,14,gold,"PYRAMID   /   Rails %s",lab.open()?"open":"closed");
         line(14,44,ivory,"%s    %.3f s    Tap %s",phase,body.time,lab.tapped()?"on":"off");
@@ -43,7 +58,7 @@ void drawImpact(Game &g,Vulkan &renderer) {
     auto v=body.velocity;
     line(694,44,ivory,"%+.3f       %+.3f       %+.3f",display(v.x),display(v.y),display(v.z));
     if(GetTickCount64()<g.until) caption(354,80,g.notice,gold);
-    caption(14,472,"1 Opposed    2 Touching    3 Gaps    4 Fork    5 Both rows    6 Pyramid    Tab Select",mint);
+    caption(14,472,"1 Opposed    2 Touching    3 Gaps    4 Fork    5 Rows    6 Pyramid    7 Supports    Tab Select",mint);
     caption(14,503,lab.stack()?"X Rails   K Tap   P Run / pause    . Step    T Slow    R Rewind    Home Reset    F5 Save    F9 Load":
         "P Run / pause   . Step   J Next impact   E Bounce   T Slow   R Rewind   Home Reset   F5 Save   F9 Load",gold);
     caption(14,534,"V View    Drag Orbit    W S Zoom    H Hide    Esc Exit",ivory);

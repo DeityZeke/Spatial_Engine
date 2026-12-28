@@ -6,6 +6,22 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Natural Water Lab
+
+Open [Microvoxel](../microvoxel/NaturalWaterLab.cmd) or [Traditional 3D](../traditional_3d/NaturalWaterLab.cmd). You arrive 20 seconds after filling the valley. The 280 m³ of water is finite. Follow the stream from the upper lake on the left to the waterfall above the lower lake. Watch the total as you change the terrain. It includes water in the air.
+
+![The two lakes and the winding channel between them](valley.png)
+
+1. Press **4** for the dam and **F** for the strongest outgoing flow at each sample. Raise the dam with **D**. Let the water back up for 20 seconds, then pull the dam with **D**. Watch the surge and the delayed response downstream.
+2. Press **5** and **B** to cut a second route. Try the dam again. **E** lowers the main outlet. Each terrain key toggles the change. **A** adds 20 m³ to the upper basin and **R** takes 20 m³ if available.
+3. Press **3** and **T** for a slow view of the falls. **L** raises a ledge beneath the falling stream. Watch the first landing and follow the next spill. Pause with **P**, step with **.** and compare the in-flight volume before and after the edit.
+
+![The main fall from the channel lip into the lower lake](falls.png)
+
+**1** returns to the valley and **2** shows the map. **V** cycles views. Drag to orbit and use **W / S** to zoom. **H** hides the HUD and arrows. **Home** resets the valley. **F5 / F9** save and restore terrain choices, water and pending falls. Loading pauses. The default folder is `%LOCALAPPDATA%\SpatialEngine\Saves\NaturalWaterLab` with separate `grid.rot` and `mesh.rot` files.
+
+The [experiment](../../benchmarks/results/Natural_Water.md) samples one bed height per square metre. Equal-height connected patches share a level. Water moves in finite steps between patches. The flow readout sums all outgoing edges at the main outlet even when arrows show just one direction. Bank relief, spray, trees and the projected tabletop scale are visual. This lab runs separately from the cabin.
+
 ## Impact Lab
 
 Open [Microvoxel](../microvoxel/ImpactLab.cmd) or [Traditional 3D](../traditional_3d/ImpactLab.cmd). Press **5**, then **J**. Both rows received the same strike. Step with **.** or press **P** to see the top striker rebound while the bottom row passes the strike down the line. The only change between rows is 30 mm of space between successive targets.
@@ -20,6 +36,15 @@ Open [Microvoxel](../microvoxel/ImpactLab.cmd) or [Traditional 3D](../traditiona
 | 4 | The central ball pushes three neighbours along three different directions. Use **V** or drag to see depth. |
 | 5 | Run 2 above 3 on the same clock. The rows remain physically independent. |
 | 6 | Compare a supported pyramid under gravity with the same stack after removing its side rails. |
+| 7 | Pull a base or drop an overhead striker and trace the load through the selected column. |
+
+**Trial 7.** Select a column with **Tab**, press **X** and step once with **.** The support edit reaches the bottom sphere directly. The retained loads bring the other two into the solve. Nine bodies remain dormant. **P** runs the fall. Try **R** to rebuild, then **K** and **P** to drop the gold sphere onto an intact column. The base starts at 29.43 N and carries 39.24 N once all four balls are at rest.
+
+![One removed plate wakes three spheres while the two neighbouring columns stay supported](support.png)
+
+**Peak wake** reports the direct seeds and total at the largest solve since the last edit. **Solved** includes bodies checked even if their position stayed fixed. **Dormant** counts bodies able to skip the next unchanged step. **Links** counts loaded sphere pairs. The [solver comparison](../../benchmarks/results/Local_Support.md) includes a sideways load and a much larger bin. The 30 s trial saves a replay of the timed removals. Loading an earlier trial still uses its original recipe.
+
+**Trials 1–6.**
 
 In **1–5** the gold balls launch at 0.80 m/s. Every sphere weighs 1 kg and has radius 110 mm. At full bounce the last ball in the touching row reaches 0.267 m/s, compared with 0.800 m/s in the separated row. This is one rigid simultaneous impact model. Elastic deformation can produce different results. No gravity, friction, spin or support forces act in these 1.5 s trials. The graduated ruler and castings are visual references. Both clients use analytical spheres for contact and procedural faceted shells for display. The castings reuse the voxel bearing surface.
 

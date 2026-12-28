@@ -13,6 +13,7 @@
 #include "mill_lab.hpp"
 #include "block_lab.hpp"
 #include "spill_lab.hpp"
+#include "natural_lab.hpp"
 #include "pipe_lab.hpp"
 #include "lever_lab.hpp"
 #include "sluice_lab.hpp"
@@ -175,10 +176,12 @@ struct Game {
     std::optional<WheelLab> wheel;
     std::optional<PipeLab> pipeLab;
     std::optional<SpillLab> spill;
+    std::optional<NaturalLab> valley;
+    unsigned valleyUploaded=~0u;
     std::optional<TractionLab> traction;
     std::optional<ImpactLab> impact;
     std::optional<TrainLab> train;
-    bool workbench() const {return pipeLab || lever || sluice || wheel || spill || traction || impact;}
+    bool workbench() const {return pipeLab || lever || sluice || wheel || spill || valley || traction || impact;}
     bool pairedLab() const {return workbench() || blocks || mill || yawLab || peg || train || gearLab;}
     // Called only for pairedLab(). Keep controls and save selection in sync.
     auto withPair(auto visit) {
@@ -187,6 +190,7 @@ struct Game {
         if(sluice) return visit(*sluice,"SluiceLab");
         if(wheel) return visit(*wheel,wheel->governorLab()?"GovernorLab":"WaterwheelLab");
         if(spill) return visit(*spill,"SpillLab");
+        if(valley) return visit(*valley,"NaturalWaterLab");
         if(traction) return visit(*traction,"TractionLab");
         if(impact) return visit(*impact,"ImpactLab");
         if(blocks) return visit(*blocks,"BlockLab");
@@ -212,6 +216,7 @@ struct Game {
             else if(sluice) step(*sluice);
             else if(wheel) step(*wheel);
             else if(spill) step(*spill);
+            else if(valley) step(*valley);
             else if(traction) step(*traction);
             else if(impact) {
                 step(*impact);
@@ -240,7 +245,10 @@ struct Game {
         player.yaw=v[0];
         player.pitch=v[1];
         distance=v[2];
-        if(workbench()) {
+        if(valley) {
+            auto pose=NaturalLab::view(gearView);
+            player.yaw=pose.yaw;player.pitch=pose.pitch;distance=pose.distance;
+        } else if(workbench()) {
             constexpr double pipes[][3]={{-.12,-.19,3.10},{0,0,3.04},{-.68,-.33,3.34},
                                          {-.21,-.16,1.65},{.46,-.32,1.18}};
             constexpr double levers[][3]={{-.17,-.17,2.68},{0,0,2.6},{-.78,-.27,2.84},
@@ -312,6 +320,7 @@ struct Game {
                 else if(sluice) sluice.emplace();
                 else if(wheel) wheel.emplace(wheel->governorLab()?10:2,Race{180});
                 else if(spill) spill.emplace();
+                else if(valley) valley.emplace();
                 else if(traction) traction.emplace();
                 else if(impact) impact.emplace();
                 else if(blocks) blocks.emplace();
@@ -345,7 +354,7 @@ struct Game {
                     save::publish(file,pairedLab()?withPair([](auto &lab,const char *) {
                         return lab.checkpoint();
                     }):machine->checkpoint());
-                    notice=pipeLab?"Pipe saved":spill?"Spill saved":sluice?"Sluice saved":"Assembly saved";
+                    notice=pipeLab?"Pipe saved":valley?"Valley saved":spill?"Spill saved":sluice?"Sluice saved":"Assembly saved";
                 } else {
                     if(pipeLab) {
                         pipeLab=PipeLab::restore(save::read(file));
@@ -363,6 +372,9 @@ struct Game {
                         slowTick=0;
                     } else if(spill) {
                         spill=SpillLab::restore(save::read(file));
+                        slowTick=0;
+                    } else if(valley) {
+                        valley=NaturalLab::restore(save::read(file));
                         slowTick=0;
                     } else if(traction) {
                         traction=TractionLab::restore(save::read(file));
@@ -415,7 +427,10 @@ struct Game {
         } else if(k=='H') show=!show;
         else if(k==VK_F12) capture=true;
         else if(pairedLab()) {
-            if(k=='V') {
+            if(valley && k>='1' && k<='5') {
+                gearView=unsigned(k-'1');
+                viewPair();
+            } else if(k=='V') {
                 gearView=(gearView+1)%5;
                 viewPair();
             } else if(canStep() && k=='T') {
@@ -423,7 +438,7 @@ struct Game {
                 slowTick=0;
             } else if(canStep() && k==VK_OEM_PERIOD && paused) gearTick();
             else if(auto message=withPair([k](auto &lab,const char *){return lab.key(k);})) {
-                if(impact && k>='1' && k<='6') viewPair();
+                if(impact && k>='1' && k<='7') viewPair();
                 if(impact || ((workbench() || blocks || mill || yawLab) ? (k>=(lever?'0':'1') && k<='9') || (wheel && k=='C') : peg ? k>='1' && k<=(peg->perpendicular()?'9':'7') :
                    ((k>='1' && k<='3') || k=='M' || k=='C') && (train?train->body().accepted().time:gearLab->time())==0)) {
                     paused=true;
@@ -1637,7 +1652,10 @@ struct Game {
         if(machine || pairedLab()) {
             player.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*.024;
             player.pitch=std::clamp(player.pitch+(keys[VK_UP]-keys[VK_DOWN])*.019,-1.42,workbench()?.04:.28);
-            distance=std::clamp(distance+(keys['S']-keys['W'])*.012,.60,(yawLab && gearView==1) || mill || blocks || workbench()?3.8:2.2);
+            if(valley) {
+                distance=std::clamp(distance*(1.+(keys['S']-keys['W'])*.018),2.,52.);
+                player.pitch=std::clamp(player.pitch,-1.42,-.20);
+            } else distance=std::clamp(distance+(keys['S']-keys['W'])*.012,.60,(yawLab && gearView==1) || mill || blocks || workbench()?3.8:2.2);
             if(!paused) {
                 if(pairedLab()) {
                     if(!contactSlow || ++slowTick==10) {slowTick=0;gearTick();}
@@ -2500,6 +2518,7 @@ struct Display {
 #include "traction_view.inl"
 #include "impact_view.inl"
 #include "spill_view.inl"
+#include "natural_view.inl"
 #include "pipe_view.inl"
 #include "lever_view.inl"
 #include "sluice_view.inl"
@@ -2519,6 +2538,7 @@ struct Display {
             else if(g.sluice) drawSluice(g,renderer);
             else if(g.wheel) drawWheel(g,renderer);
             else if(g.spill) drawSpill(g,renderer);
+            else if(g.valley) drawNatural(g,renderer);
             else if(g.traction) drawTraction(g,renderer);
             else if(g.impact) drawImpact(g,renderer);
             else if(g.blocks) drawBlocks(g,renderer);
@@ -4137,6 +4157,10 @@ int play(Style style, int argc, char **argv) {
             g.spill.emplace();
             g.machineKey(VK_HOME);
         }
+        if(argc==2 && std::string_view(argv[1])=="--natural-water-lab") {
+            g.valley.emplace();
+            g.viewPair();
+        }
         if(argc==2 && std::string_view(argv[1])=="--traction-lab") {
             g.traction.emplace();
             g.machineKey(VK_HOME);
@@ -4264,7 +4288,7 @@ int play(Style style, int argc, char **argv) {
             auto now = Clock::now();
             credit += std::chrono::duration<double>(now - last).count();
             last = now;
-            sample.mode = g.impact ? "impact" : g.wheel ? "waterwheel" : g.pipeLab ? "pipe" : g.lever ? "lever" : g.sluice ? "sluice" : g.spill ? "spill" : g.traction ? "traction"
+            sample.mode = g.valley ? "valley" : g.impact ? "impact" : g.wheel ? "waterwheel" : g.pipeLab ? "pipe" : g.lever ? "lever" : g.sluice ? "sluice" : g.spill ? "spill" : g.traction ? "traction"
                           : g.blocks ? "blocks" : g.mill ? "mill" : g.yawLab ? "yaw" : g.peg ? (g.peg->field()?"sails":g.peg->perpendicular()?"cross":"pegs") : g.train ? "train" : g.gearLab ? (g.gearLab->solver()?"contact":"gears") : g.machine ? "mechanical" : g.site ? (g.site->trial?(g.site->experimental()?"air-experimental":g.site->adaptive()?"air-series":"air-control"):g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
                           : g.array     ? "array"
                           : g.lab     ? "lab"

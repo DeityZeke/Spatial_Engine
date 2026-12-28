@@ -4,6 +4,22 @@
 
 [Master §§15.3 and 16](../Spatial_Engine_Design_v0.3.md#153-water-cycle-moisture-and-weather) and [environmental contracts](../Environmental_and_Resource_Systems.md#8-fluids-irregular-reservoirs-and-occupied-pathways) govern this investigation. W1 and W2 have a bounded transition in W2b. W3 covers a filled path. One moving-load trial connects it to M2c. Broader environmental and hydraulic coupling remains research.
 
+## W6a terrain and the next channel comparison
+
+The [Natural Water Lab](../../games/clearing/README.md#natural-water-lab) uses [domain queries and equal-bed terraces](../../src/natural_water.cpp). The [measurements](../../benchmarks/results/Natural_Water.md) include split and merged basins, branching paths and in-flight interception. The model is useful for head-driven drainage. It can reverse a difference in head but does not carry a current through a moment of equal head. Water placed anywhere on one flat terrace affects its full length immediately.
+
+**W6b proposal.** Raise and lower a downstream barrier during a finite upstream release. Vary length, slope, constriction and tailwater independently. First use a straight reach, then introduce a branch that can flood over a bank. Keep the W6a rebuild and flux calculation as a simple comparison.
+
+| Candidate | Quantity carried | Discriminating test |
+|---|---|---|
+| Current terrace model | Liquid and heat per flat, instantaneous edge rates | Equal levels and no supply must remain quiet. Measure the early arrival on a long flat. |
+| One-dimensional open reaches | Wetted cross-section, liquid, heat and signed discharge along each reach | Compare first arrival, reversal time, backwater height and momentum loss at a restriction. Derive sections from bed and banks. |
+| Local depth and horizontal momentum patches | Wet area, volume, heat and two horizontal components | Compare lateral inundation, split and return flow at a junction and cost per active area. |
+
+Use [W3](../../benchmarks/results/Water_Line.md) to check marked inventory after reversal and [W5e](../../benchmarks/results/Wheel_Channel.md) for delayed delivery under changing tailwater. A filled pipe and a reserved landing impose different boundary conditions from an open river. At each interface accept one signed transfer, carry its liquid and heat once and name the owner of any in-transit balance. Measure mass, heat, work, dry-front stability, wake cost, worst tick, memory and cold restart. A steady stage can conceal continuing transport. Retain discharge only while geometry, forcing and the downstream condition justify it.
+
+**Movement and waves.** Try the existing [independent movement scheduling](../../src/README.md#independent-movement-scheduling) idea with a sample carrying support, frame, time interval and validity evidence. Keep bulk transport distinct from local velocity, oscillatory wave motion and any net drift. A uniform channel can supply a mean current from discharge and wet area. Combine a local correction only over its valid support. A physical wave provider would also need a surface displacement and velocity at a common phase. A cosmetic ripple cannot move stock. Test a still tank, a zero-mean travelling disturbance and a current carrying a marked batch with observation disabled and enabled. Only a single agreed flux can move the batch or deliver work to a wheel. None of these proposed movement or wave providers is active in W6a.
+
 ## What we already have
 
 | Local evidence | Reuse and boundary |

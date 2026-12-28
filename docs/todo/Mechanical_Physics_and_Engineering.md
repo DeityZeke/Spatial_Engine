@@ -3,6 +3,10 @@
 **Spatial Engine • Deferred design and experiment brief**  
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
+### Local support checkpoint
+
+27 December 2026. [M3s](../Physics_and_Spatial_Services.md#local-support) uses the shared placement service and change history in [Impact Lab trial 7](../../games/clearing/README.md#impact-lab). [Measurements](../../benchmarks/results/Local_Support.md) separate local activation, synchronized collapse, discovery and discrete loss. [Compound mass](../../src/compound_mass.hpp) is a separate read-only calculation. Next compare finite edge witnesses and split impact times against the bounded controls. Keep material pose, inertia and motion at the same accepted revision before extending the lab to moving stock.
+
 ### Spatial integration before extending M3s
 
 27 December 2026. The [lab and solver review](../Physics_and_Spatial_Services.md) records where the experiments already use shared services. Preserve the numerical controls for correctness and comparative timing. For general contact discovery and dormancy use the engine's existing addressing, domain transforms, compact occupancy, geometry queries, hierarchical acceleration and local change history. Keep the solver responsible for motion, contact laws and constraints. Resolve ownership of moving stock and atomic publication before treating a lab body as part of a persistent world.
