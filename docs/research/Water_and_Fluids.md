@@ -47,7 +47,7 @@ The [ridge test](../../tests/spill.cpp) isolates a 100 mm crest between two 1 mÂ
 
 ## W5c wheel and W5d feedback
 
-[Waterwheel Lab](../../games/clearing/README.md#waterwheel-lab) demonstrates useful work, stall and reverse transfer, followed by a feedback loop through the winch. A 32 kg opening weight and the jet opposing it produced similar partial openings from opposite initial conditions. Falling head subsequently changed the balance. [Evidence and equations](../../benchmarks/results/Waterwheel.md). Next compare a channel with finite storage and delayed delivery against the present zero-storage assumption.
+[Waterwheel Lab](../../games/clearing/README.md#waterwheel-lab) demonstrates useful work, stall and reverse transfer, followed by a feedback loop through the winch. A 32 kg opening weight and the jet opposing it produced similar partial openings from opposite initial conditions. Falling head subsequently changed the balance. [Evidence and equations](../../benchmarks/results/Waterwheel.md). [W5e](../../benchmarks/results/Wheel_Channel.md) compares four delays. Water carries its mass, heat and jet energy. The gate uses reserved downstream head. Future work can vary storage area and resolve backpressure separately from this prescribed delay.
 
 ## W5b geared lift
 

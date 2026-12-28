@@ -6,6 +6,47 @@ void check(bool ok,std::source_location loc=std::source_location::current()) {
     if(!ok) throw std::runtime_error("wheel lab line "+std::to_string(loc.line()));
 }
 int main() {
+    // Delay alone changes a stable partial opening into repeated closures.
+    for(unsigned slots:{0,180}) {
+        WheelLab regulator(6,{slots});
+        unsigned closures=0;
+        double low=.14,high=0;
+        for(int i=0;i<360;++i) {
+            auto &gate=regulator.body().gate();
+            auto before=gate.lift();
+            regulator.advance();
+            if(before && !gate.lift()) ++closures;
+            if(i>=120) {
+                low=std::min(low,gate.lift());
+                high=std::max(high,gate.lift());
+            }
+        }
+        if(slots) check(closures>=2 && !low && high==.14);
+        else check(!closures && low>.055 && high<.057);
+    }
+    WheelLab race;
+    for(unsigned slots:{60,180,360,0}) {
+        race.key('C');
+        check(race.body().channel().slots==slots);
+        for(char trial:std::string("24678")) {
+            race.key(trial);
+            for(int i=0;i<25;++i) race.advance();
+            auto before=race.checkpoint();
+            if(race.body().transit().water.kg) {
+                check(race.key('R') && race.checkpoint()==before);
+                for(auto style:{Style::grid,Style::mesh})
+                    check(race.scene(style,true).items.size()<32768);
+            }
+            auto resumed=WheelLab::restore(before);
+            for(int i=0;i<300;++i) {
+                race.advance();
+                resumed.advance();
+                auto &a=race.body();
+                check(std::abs(a.tank(0).kg+a.tank(1).kg+a.transit().water.kg-1500)<1e-7);
+            }
+            check(race.checkpoint()==resumed.checkpoint());
+        }
+    }
     for(unsigned k=1;k<=9;++k) {
         WheelLab w;
         w.key('0'+int(k));

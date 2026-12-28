@@ -3,6 +3,10 @@
 **Spatial Engine • Deferred design and experiment brief**  
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
+### W5e finite transit
+
+**27 December 2026.** [Channel experiments](../../benchmarks/results/Wheel_Channel.md) demonstrate repeated gate travel when delivery lags admission. Suggested W5f experiment uses a continuously rotating loaded shaft and a mechanical governor with a separate bounded gate coordinate. Compare against the short rack and fixed opening controls. Track work to the load and regulator separately, test stall and overspeed, and keep production outside the solver. Consider direct integration of the speed-dependent jet separately.
+
 ### W5c and W5d waterwheel, M1w shared limits
 
 **27 December 2026.** [Waterwheel trials](../../benchmarks/results/Waterwheel.md) drive a free shaft and close the loop to a gate. Test sensitivity to transit time and upstream storage next. Keep production separate from delivered shaft and rack work. [M1w](../../benchmarks/results/Mill_Matched.md#m1w-shared-relationship-profiles) shares qualified immutable limits without sharing physical state. Automatic discovery and profile reuse across shifted local supports remain open.

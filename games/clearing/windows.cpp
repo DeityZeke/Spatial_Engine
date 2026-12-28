@@ -299,7 +299,7 @@ struct Game {
                 if(pipeLab) pipeLab.emplace();
                 else if(lever) lever.emplace();
                 else if(sluice) sluice.emplace();
-                else if(wheel) wheel.emplace();
+                else if(wheel) wheel.emplace(2,Race{180});
                 else if(spill) spill.emplace();
                 else if(traction) traction.emplace();
                 else if(blocks) blocks.emplace();
@@ -401,7 +401,7 @@ struct Game {
                 slowTick=0;
             } else if(canStep() && k==VK_OEM_PERIOD && paused) gearTick();
             else if(auto message=withPair([k](auto &lab,const char *){return lab.key(k);})) {
-                if((workbench() || blocks || mill || yawLab) ? k>=(lever?'0':'1') && k<='9' : peg ? k>='1' && k<=(peg->perpendicular()?'9':'7') :
+                if((workbench() || blocks || mill || yawLab) ? (k>=(lever?'0':'1') && k<='9') || (wheel && k=='C') : peg ? k>='1' && k<=(peg->perpendicular()?'9':'7') :
                    ((k>='1' && k<='3') || k=='M' || k=='C') && (train?train->body().accepted().time:gearLab->time())==0) {
                     paused=true;
                     slowTick=0;
@@ -4104,7 +4104,7 @@ int play(Style style, int argc, char **argv) {
             g.machineKey(VK_HOME);
         }
         if(argc==2 && std::string_view(argv[1])=="--waterwheel-lab") {
-            g.wheel.emplace();
+            g.wheel.emplace(2,Race{180});
             g.machineKey(VK_HOME);
         }
         if(argc==2 && std::string_view(argv[1])=="--spill-lab") {

@@ -51,6 +51,72 @@ void controlled() {
     Waterwheel dry(Sluice({{},{}} ,{20},.1));
     check(!dry.advance(1).kg && !dry.speed() && dry.resting());
 }
+void channel() {
+    constexpr double dt=1./240;
+    SluiceSetup s;
+    s.travel=.1;
+    s.left.joules=s.left.kg*37*WaterPool::specificHeat;
+    auto gate=Sluice(s,{20},.1);
+    Waterwheel direct(gate),a(gate,{},false,{},{120});
+    check(!a.channelBytes());
+    auto b=a;
+    b.swap();
+    auto stalled=a;
+    stalled.resist(0,200);
+    std::vector<WheelStep> control;
+    control.resize(120);
+    for(int tick=1;tick<=480;++tick) {
+        control.push_back(direct.advance(dt));
+        auto q=a.advance(dt),r=b.advance(dt),k=stalled.advance(dt);
+        auto ref=control[tick-1];
+        check(q.arrivedKg==ref.kg && q.arrivedKg==-r.arrivedKg);
+        check(std::abs(q.headJ-ref.headJ)<1e-10 && std::abs(q.torque-ref.torque)<1e-9);
+        check(std::abs(a.speed()+b.speed())<1e-10);
+        if(tick<=120) check(!a.speed() && !q.torque && !a.shaftWork() && !a.resting());
+        else check(k.torque>0 && !stalled.shaftWork() && q.arrivedKg>0);
+        // Analytical falling head at the two different physical times.
+        auto sent=[](int n) {
+            double root=std::sqrt(.6)-.62*.25*.1*std::sqrt(2*9.81)*n/240;
+            return 500*(.6-root*root);
+        };
+        auto in=sent(tick),out=sent(std::max(0,tick-120));
+        auto l=a.tank(0),h=a.tank(1),p=a.transit().water;
+        check(std::abs(l.kg-800+in)<1e-8 && std::abs(h.kg-200-out)<1e-8);
+        check(std::abs(p.kg-in+out)<1e-8 && std::abs(p.joules-p.kg*37*4180)<1e-5);
+        check(std::abs(l.joules+h.joules+p.joules-s.left.joules-s.right.joules)<1e-4);
+        double release=9.81*(800*800+200*200-l.kg*l.kg-h.kg*h.kg)/2000;
+        check(std::abs(release-a.storedInRace()-a.flowLoss()-a.shaftWork())<1e-7);
+        check(a.flowLoss()>=-1e-8);
+    }
+    auto saved=a.checkpoint();
+    reject([&]{a.swap();});
+    reject([&]{a.advance(.001);});
+    reject([&]{(void)a.packet(120);});
+    reject([&]{Waterwheel invalid(gate,{},false,{},{481});});
+    check(a.checkpoint()==saved);
+    // A physically invalid packet with a repaired outer checksum.
+    auto bad=saved;
+    records::Writer checksum;
+    std::fill_n(bad.begin()+8+13*8+16+16,8,0);
+    checksum.put(records::checksum(records::View(bad).first(bad.size()-4)));
+    std::copy(checksum.data.begin(),checksum.data.end(),bad.end()-4);
+    reject([&]{Waterwheel::restore(bad);});
+    auto copy=Waterwheel::restore(saved);
+    for(auto *w:{&a,&copy}) {w->configure({20,-200});w->resist(12,0);}
+    bool tail=false;
+    for(int i=0;i<240;++i) {
+        auto q=a.advance(dt);
+        if(!a.gate().lift() && !q.kg && q.arrivedKg>0 && q.torque>0) tail=true;
+    }
+    copy.advance(1);
+    check(tail);
+    check(!a.transit().water.kg);
+    check(!a.channelBytes());
+    check(a.checkpoint()==copy.checkpoint());
+    a.swap();
+    a.configure({20,200});
+    check(a.advance().kg<0 && !a.advance().arrivedKg);
+}
 void feedback() {
     SluiceSetup s;
     s.travel=.14;s.width=.15;
@@ -93,4 +159,4 @@ void feedback() {
     }
 }
 }
-int main() {controlled();feedback();}
+int main() {controlled();feedback();channel();}

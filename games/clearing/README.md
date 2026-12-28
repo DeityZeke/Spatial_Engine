@@ -8,23 +8,25 @@ The default render target and screenshots are **1920 × 1080**. The starting win
 
 ## Waterwheel Lab
 
-Launch [Microvoxel](../microvoxel/WaterwheelLab.cmd) or [Traditional 3D](../traditional_3d/WaterwheelLab.cmd). Start a numbered trial and press **P**. Both tanks are finite. Watch how the wheel slows as the levels approach each other.
+Launch [Microvoxel](../microvoxel/WaterwheelLab.cmd) or [Traditional 3D](../traditional_3d/WaterwheelLab.cmd). The lab opens paused on **2** with a **0.75 s** channel. Press **P** to start. Watch the blue gauge fill from Gate to Wheel while the receiving tank stays at 300 L. Press **Space** after the wheel picks up speed. Water already in flight keeps driving it after the gate closes. Stored spin can keep it moving even after the channel drains.
 
-![Linked waterwheel and weighted rack](waterwheel.png)
+**C** resets the current trial and cycles through 0, 0.25, 0.75 and 1.50 seconds of transit. Number keys keep that delay. Try **6, P** at 0.75 s and watch the gate close and reopen. Press **C** twice to reach 0 s, then **P** to compare. The same weight holds the blade partway open. **Home** restores the launch setup. [Channel tests](../../benchmarks/results/Wheel_Channel.md).
+
+![Closed gate and water still driving the wheel](wheel-channel.png)
 
 | Trial | What to try |
 |---|---|
 | 1 · Coast | Unloaded wheel. Compare speed and power with 2. |
 | 2 · Load | Starts with 9 Nm resistance. Press **Space** to close the gate. The wheel can still drive the load from stored rotation. |
 | 3 · Brake | Water flows past the stopped wheel. Compare torque and power, then press **F** to release it. |
-| 4 · Reverse | Start with the higher water on the right. **R** exchanges the stores at any time. |
+| 4 · Reverse | Start with the higher water on the right. **R** exchanges the stores when the channel is empty. |
 | 5 · Shut | Start sealed. **Space** opens the gate. |
 | 6 / 7 · Linked | A 32 kg weight opens the blade while the current tries to close it. Start sealed or fully open. Compare the gaps after three seconds, then wait for the head to fall. |
 | 8 / 9 · Linked | A 20 kg weight balances the blade, 25 kg favours opening. Compare how much water gets through. |
 
 **A / D** remove or add 1 Nm of load in 1–5, or 1 kg of counterweight in 6–9. **F** toggles the brake. **G** switches to energy. **V** cycles views. Drag to orbit and use **W / S** to zoom. **T** slows time. Press **period** to step while paused. **F5 / F9** save and restore, **Home** resets, **H** hides controls and **Esc** exits.
 
-In 6–9 the wheel is physically linked to a short rack stroke. It can turn only part of a revolution and can be driven backwards by the weight. Positive flow goes right. Negative shaft work means the rotor is returning energy to the stream. Output is signed rack work in linked trials. The trial name describes the starting setup. [Measurements and limitations](../../benchmarks/results/Waterwheel.md).
+In 6–9 the wheel is physically linked to a short rack stroke. It can turn only part of a revolution and can be driven backwards by the weight. Positive flow goes right. Negative shaft work means the rotor is returning energy to the stream. Output is signed rack work in linked trials. The trial name describes the starting setup. The gate head includes downstream space reserved for approaching water. The tank gauges show only water already present. The gauge always runs from gate to wheel, including in reverse. [Immediate controls and limitations](../../benchmarks/results/Waterwheel.md).
 
 ## Sluice Lab
 

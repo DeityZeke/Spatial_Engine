@@ -34,6 +34,10 @@ At 10,000 stacks, owner storage was 12.8 MB and serialized state was 3.84 MB. In
 
 The solver uses four force intervals per 60 Hz call and one per 480 Hz call. The loss estimates depend on where impact falls in that interval. Define numerical remainder as external work less mechanical energy change, collision loss and estimated sliding loss. The twin drop produced −0.156 J at 60 Hz and +1.187 J at 480 Hz against about 254 J of gravitational energy. Halving the interval did not uniformly reduce this error. No remainder feeds heat, production or wear. Trial 2 has one sample, so the second coordinates are unused. The trial timer includes counters and per-call time sampling. Rendering and persistence are separate.
 
+## Waterwheel transit
+
+[W5e](Wheel_Channel.md) compares immediate delivery with 0.25, 0.75 and 1.50 s channels. Measure delayed work, gate oscillation, in-flight inventory and dry versus active storage.
+
 ## Waterwheel feedback and shared profiles
 
 [W5c and W5d](Waterwheel.md) exercise finite discharge, stall, useful work and a gate driven by the same wheel. [M1w](Mill_Matched.md#m1w-shared-relationship-profiles) measures sharing a single immutable relationship across 100 and 1,000 independently built windmills.

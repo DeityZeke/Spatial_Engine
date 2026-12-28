@@ -1,4 +1,4 @@
-// Sectional bench. Contents between the two ports have negligible storage.
+// Sectional bench. The short cutaway race represents elapsed travel time.
 Scene WheelLab::scene(Style style,bool overlay) const {
     Bench b{{},style==Style::grid};
     b.wideRoom();
@@ -14,7 +14,7 @@ Scene WheelLab::scene(Style style,bool overlay) const {
     b.plate(0,.098,0,1.531,.017,.596,.09,enamel);
     // Mirrored gauge tanks, with an exposed front and water-level marks.
     for(int sign:{-1,1}) {
-        double h=g.level(sign==1),x=sign*1.074;
+        double h=wheel.tank(sign==1).kg/(1000*g.setup().area),x=sign*1.074;
         b.box({x,bed+.5,.44},{.784,1,.04},0x173046);
         b.box({x,bed+h*.5,0},{.777,h,.84},0x116ba2);
         for(int i=0;i<10;++i) {
@@ -46,7 +46,35 @@ Scene WheelLab::scene(Style style,bool overlay) const {
     b.plate(0,bed+.012,-.281,.71,.012,.024,.009,brass);
     double flow=g.rate();
     double direction=flow>0?1.:-1.;
-    if(flow) {
+    auto [slots,hz]=wheel.channel();
+    if(slots) {
+        // Aggregate the real packets into slices, newest at the inlet.
+        // Keep the tail visible when the gate closes upstream.
+        direction=wheel.destination()?1.:-1.;
+        auto ribbon=[&](double left,double right,double rate,bool foam) {
+            if(!rate) return;
+            double h=std::min(.14,.012+.0026*rate);
+            double x=direction*(left+right)*.5;
+            b.box({x,bed+h*.5,0},{right-left,h,.461},0x148ec2);
+            b.quad({x-(right-left)*.5,bed+h+.001,-.23},{x+(right-left)*.5,bed+h+.001,-.23},
+                   {x+(right-left)*.5,bed+h+.001,.23},{x-(right-left)*.5,bed+h+.001,.23},0x45d5dd);
+            if(foam) for(double z:{-.16,0.,.16}) {
+                auto p=Vec{x,bed+h+.003,z};
+                b.triangle(p+Vec{direction*.013,0,0},p+Vec{-direction*.01,0,.012},
+                           p-Vec{direction*.01,0,.012},cream);
+            }
+        };
+        for(unsigned i=0;i<30;++i) {
+            double kg=0;
+            unsigned lo=slots*i/30,hi=slots*(i+1)/30;
+            for(unsigned j=lo;j<hi;++j) kg+=wheel.packet(j).water.kg;
+            bool foam=(i+unsigned(std::fmod(g.seconds()*hz*30/slots,6.)))%6==0;
+            ribbon(-.7*(i+1)/30,-.7*i/30,kg*hz/(hi-lo),foam);
+        }
+        // The short tailrace represents the latest receipt, with no
+        // additional storage. The receiving tank already owns this water.
+        ribbon(0,.70,std::abs(arrivalRate()),false);
+    } else if(flow) {
         double height=std::min(gap,.018+.0023*std::abs(flow));
         b.box({0,bed+height*.5,0},{1.40,height,.461},0x20a3c9);
         for(int lane=-2;lane<=2;++lane) for(int j=0;j<9;++j) {

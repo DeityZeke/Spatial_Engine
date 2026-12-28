@@ -9,10 +9,16 @@ class WheelLab {
     WheelStep last{};
     bool gauges{};
 public:
-    explicit WheelLab(unsigned trial=2);
+    explicit WheelLab(unsigned trial=2,Race={});
     const char *name() const;
     const Waterwheel &body() const {return wheel;}
     const WheelStep &step() const {return last;}
+    double arrivalRate() const {
+        if(last.seconds) return last.arrivedKg/last.seconds;
+        auto [slots,hz]=wheel.channel();
+        if(!slots) return wheel.gate().rate();
+        return (wheel.destination()?1.:-1.)*wheel.packet(0).water.kg*hz;
+    }
     bool resting() const {return wheel.resting();}
     bool showEnergy() const {return gauges;}
     void advance(double dt=1./60) {last=wheel.advance(dt);}

@@ -1,6 +1,6 @@
 # Reference games
 
-[Waterwheel Lab](clearing/README.md#waterwheel-lab) · [Microvoxel](microvoxel/WaterwheelLab.cmd) and [Traditional 3D](traditional_3d/WaterwheelLab.cmd) · Compare coasting, stalling and feedback from a moving gate.
+[Waterwheel Lab](clearing/README.md#waterwheel-lab) · [Microvoxel](microvoxel/WaterwheelLab.cmd) and [Traditional 3D](traditional_3d/WaterwheelLab.cmd) · Compare coasting, stalling and feedback from a moving gate with selectable transit time.
 
 [Sluice Lab](clearing/README.md#sluice-lab) · [Microvoxel](microvoxel/SluiceLab.cmd) and [Traditional 3D](traditional_3d/SluiceLab.cmd) · Lift a pressure-loaded gate, compare a tight seal with an initial gap and [drive the geared winch](clearing/README.md#geared-winch).
 

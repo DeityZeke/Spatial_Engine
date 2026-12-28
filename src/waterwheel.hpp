@@ -12,6 +12,15 @@ struct PaddleRotor {
 struct WheelStep {
     double seconds{},kg{},headJ{},shaftJ{},loadJ{},torque{}; // last interval torque
     unsigned intervals{},evaluations{};
+    double arrivedKg{}; // signed mass at wheel. kg is signed gate discharge
+};
+struct RacePacket {
+    Liquid water;
+    double headJ{};
+};
+struct Race {
+    unsigned slots{},hz=240; // plug transit in whole transport intervals
+    bool operator==(const Race &) const =default;
 };
 class Waterwheel {
     WinchGate assembly;
@@ -19,18 +28,33 @@ class Waterwheel {
     mechanics::Motion spin; // standalone only
     double load{},brake{};
     bool coupled{};
-    void validate() const;
-    void interval(double,WheelStep &);
+    Race race;
+    std::vector<RacePacket> line;
+    unsigned first{},receiver{};
+    RacePacket pending{};
+    void inventory();
+    void transport(WheelStep &);
+    void validate(bool fromSave=false) const;
+    void interval(double,WheelStep &,double arriving=0,double energy=0);
 public:
     // Attach at rest to a fresh gate. In coupled mode the rotor inertia
     // is added to the supplied train's bare input inertia exactly once.
-    Waterwheel(Sluice,PaddleRotor={},bool linked=false,Winch={});
+    Waterwheel(Sluice,PaddleRotor={},bool linked=false,Winch={},Race={});
+    // Gate pressure includes reserved tailwater. Use tank() for liquid
+    // physically present. Slot zero arrives in the next transport step.
+    Race channel() const {return race;}
+    size_t channelBytes() const {return line.capacity()*sizeof(RacePacket);}
+    const RacePacket &packet(unsigned slot) const;
+    const RacePacket &transit() const {return pending;}
+    unsigned destination() const {return receiver;}
+    Liquid tank(unsigned side) const;
+    double storedInRace() const; // reserved elevation plus jet energy
     const Sluice &gate() const {return assembly.body();}
     const WinchGate &train() const {return assembly;}
     const PaddleRotor &paddles() const {return rotor;}
     bool linked() const {return coupled;}
     void configure(SluiceDrive);
-    void swap() {assembly.swap();}
+    void swap();
     void resist(double loadNm,double brakeNm);
     double resistance() const {return load;}
     double braking() const {return brake;}
@@ -42,7 +66,7 @@ public:
     double shaftWork() const {return supplied()-returned();}
     double delivery() const {return coupled?assembly.ledger().rackJ:spin.useful;}
     double mechanicalLoss() const;
-    double flowLoss() const {return gate().ledger().headLossJ-shaftWork();}
+    double flowLoss() const {return gate().ledger().headLossJ-pending.headJ-shaftWork();}
     double residual() const;
     bool resting() const;
     WheelStep advance(double dt=1./60);

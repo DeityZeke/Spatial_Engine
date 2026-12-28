@@ -27,6 +27,10 @@
 
 [settled_basin](basin.cpp) compares levels and pressure to independent lattice counts, checks separate owners on opposite sides of a crest and rejects unsupported geometry. Fill, drain, displacement and repeated edit controls reconcile liquid kg and sensible joules. [Evidence](../benchmarks/results/Settled_Basin.md)
 
+## Waterwheel channel
+
+[W5e](waterwheel.cpp) checks analytical levels at separate admission and receipt times, heat, jet work, reverse flow, closure, empty storage, rejected changes and a forged packet. [Wheel Lab](wheel_lab.cpp) compares the steady and oscillating gate, renders both styles and resumes live channels. [Run and results](../benchmarks/results/Wheel_Channel.md).
+
 ## Waterwheel and shared profiles
 
 [waterwheel](waterwheel.cpp) verifies falling head, torque at stall, reverse travel and work, signed flow, feedback, dry behaviour, rejected changes and coupled restart. [wheel_lab](wheel_lab.cpp) audits the whole machine after edits, all nine trials, both scene styles and persistence. [mill_phase](mill_phase.cpp) checks sharing across different loads, independent lifetimes, invalidation, rejected geometry and deterministic advancement.

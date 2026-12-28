@@ -3,7 +3,7 @@
 
 namespace clearing {
 namespace {
-Waterwheel fixture(unsigned trial) {
+Waterwheel fixture(unsigned trial,Race race) {
     records::valid(trial>=1 && trial<=9);
     SluiceSetup s;
     s.area=1.5;s.travel=.14;s.width=.15;
@@ -16,12 +16,12 @@ Waterwheel fixture(unsigned trial) {
     // closing torque then follows the admitted flow in either direction.
     double kg=trial==8?20:trial==9?25:linked?32:20;
     Waterwheel w(Sluice(s,{kg,linked?0.:trial==5?-200.:200.},gap),
-                 {},linked,Winch{20,20,.32/std::numbers::pi});
+                 {},linked,Winch{20,20,.32/std::numbers::pi},race);
     w.resist(linked || trial==1?0:9,trial==3?70:0);
     return w;
 }
 }
-WheelLab::WheelLab(unsigned trial):kit(trial),wheel(fixture(trial)) {}
+WheelLab::WheelLab(unsigned trial,Race race):kit(trial),wheel(fixture(trial,race)) {}
 const char *WheelLab::name() const {
     constexpr const char *names[]={"Coast","Load","Brake","Reverse","Shut",
                                    "Self start","Open start","Balanced","Light"};
@@ -29,7 +29,7 @@ const char *WheelLab::name() const {
 }
 const char *WheelLab::key(int k) {
     if(k>='1' && k<='9') {
-        *this=WheelLab(k-'0');
+        *this=WheelLab(k-'0',wheel.channel());
         return "P  Run";
     }
     auto d=wheel.gate().drive();
@@ -47,7 +47,15 @@ const char *WheelLab::key(int k) {
         d.force=-d.force;
         wheel.configure(d);
         break;
-    case 'R':wheel.swap();break;
+    case 'C': {
+        auto [slots,hz]=wheel.channel();
+        unsigned next=!slots?hz/4:slots==hz/4?3*hz/4:slots==3*hz/4?3*hz/2:0;
+        *this=WheelLab(kit,{next,next?hz:240});
+        return "Trial reset   /   P  Run";
+    }
+    case 'R':
+        if(wheel.transit().water.kg) return "Drain channel before exchanging tanks";
+        wheel.swap();break;
     case 'F':wheel.resist(wheel.resistance(),wheel.braking()?0:70);break;
     case 'G':gauges=!gauges;return nullptr;
     default:return nullptr;
@@ -71,6 +79,8 @@ WheelLab WheelLab::restore(records::View data) {
     valid(r.get()==0x314c5757);
     WheelLab lab(r.get());
     auto w=Waterwheel::restore(r.rest);
+    auto [slots,hz]=w.channel();
+    valid(hz==240 && (!slots || slots==60 || slots==180 || slots==360));
     auto &ref=lab.body();
     valid(w.linked()==ref.linked() && w.paddles()==ref.paddles() && w.train().winch()==ref.train().winch());
     auto &g=w.gate();

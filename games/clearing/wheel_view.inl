@@ -28,22 +28,44 @@
              gate.seconds(),w.speed()*30/std::numbers::pi+0.);
         line(14,74,mint,"Gap %.1f cm   %+.1f L/s",100*gate.lift(),gate.rate());
         if(lab.showEnergy()) {
-            line(358,14,gold,"Water drop   %.2f J",gate.ledger().headLossJ);
+            line(358,14,gold,"Arrived   %.2f J",gate.ledger().headLossJ-w.transit().headJ);
             line(358,44,ivory,"To shaft   %+.2f J",w.shaftWork());
             line(358,74,mint,"Flow loss   %.2f J",w.flowLoss());
             line(698,14,gold,"Spin %.2f   Loss %.2f J",w.kinetic(),w.mechanicalLoss()+gate.ledger().frictionJ+gate.ledger().stopJ);
             line(698,44,ivory,"%s   %+.2f J",w.linked()?"To rack":"To load",w.delivery());
             line(698,74,mint,"Error   %.2e J",w.residual());
         } else {
-            line(358,14,gold,"Left %.0f L   Right %.0f L",gate.water(0).kg,gate.water(1).kg);
-            line(358,44,ivory,"Head   %+.3f m",gate.level(0)-gate.level(1));
+            line(358,14,gold,"Left %.0f L   Right %.0f L",w.tank(0).kg,w.tank(1).kg);
+            line(358,44,ivory,"Gate head   %+.3f m",gate.level(0)-gate.level(1));
             line(358,74,mint,"Jet torque   %+.2f Nm",q.torque);
             line(698,14,gold,"%s %.0f %s   %s",w.linked()?"Weight":"Load",
                  w.linked()?gate.drive().counterKg:w.resistance(),w.linked()?"kg":"Nm",w.braking()?"Brake":"Free");
             line(698,44,ivory,"Jet to shaft   %+.1f W",q.seconds?q.shaftJ/q.seconds:0.);
             line(698,74,mint,"%s   %+.1f W",w.linked()?"To rack":"To load",q.seconds?q.loadJ/q.seconds:0.);
         }
-        if(GetTickCount64()<g.until) caption(14,106,g.notice,gold);
+        auto [slots,hz]=w.channel();
+        line(14,104,gold,"C  Change delay   %.2f s",double(slots)/hz);
+        if(lab.showEnergy()) line(358,104,ivory,"In flight   %.2f J jet",w.transit().headJ);
+        else line(358,104,ivory,"In flight   %.2f L",w.transit().water.kg);
+        line(698,104,mint,"At wheel   %+.1f L/s",lab.arrivalRate());
+        if(slots) {
+            // Read left to right in time, independent of camera or tank side.
+            caption(287,435,"Gate",gold,426);
+            caption(713,435,"Wheel",mint);
+            auto fill=CreateSolidBrush(RGB(68,205,218));
+            for(unsigned i=0;i<60;++i) {
+                unsigned start=slots*i/60,end=slots*(i+1)/60;
+                double mass=0;
+                for(unsigned j=start;j<end;++j) mass+=w.packet(slots-1-j).water.kg;
+                if(!mass) continue;
+                int x=345+int(i)*6;
+                int height=std::clamp(int(std::round(mass*hz/(end-start)*.44)),1,20);
+                RECT bar{x,459-height,x+5,459};
+                FillRect(dc,&bar,fill);
+            }
+            DeleteObject(fill);
+        }
+        if(GetTickCount64()<g.until) caption(14,136,g.notice,gold);
         caption(14,472,"1 Coast   2 Load   3 Brake   4 Reverse   5 Shut     Linked gate   /   6 Self start   7 Open   8 Balanced   9 Light",mint);
         caption(14,503,w.linked()?"A D Counterweight -/+ 1 kg     F Brake    R Swap tanks    G Energy    P Run/pause    . Step    T Slow"
                                 :"A D Load -/+ 1 Nm   Space Gate   F Brake   R Swap tanks   G Energy   P Run/pause   . Step   T Slow",gold);

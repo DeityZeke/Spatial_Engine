@@ -58,6 +58,14 @@ The optional spatial_hydraulics target links spatial_environment and spatial_mec
 
 [Advance](waterwheel.cpp) stages the gate and rotor together, accepting a common transfer and mean rim travel or retrying from the original state. Expose remaining water loss through flowLoss(). The inner gate's headLossJ is the gross head release in this composition. Negative shaft work returns to the flow. WWH1 wraps the drive and water state. WWL1 adds the selected game fixture. [Tests and model](../benchmarks/results/Waterwheel.md).
 
+### Finite wheel channel
+
+For [W5e](../benchmarks/results/Wheel_Channel.md), pass Race{180} as the final Waterwheel argument for 0.75 s of transit. Race{} keeps the immediate path. Choose 240 or 960 Hz, at most two seconds of slots and advance in whole transport intervals up to one second. packet(0) is next to arrive. An empty channel needs no packet buffer. Each accepted tick stages the owner, writes one slot per transport interval and sums occupied inventory in arrival order. Storage and active copying scale with the configured delay in steps.
+
+Use tank(side) for physical contents and transit() for pending liquid and jet energy. gate().water(side) includes downstream reservations. The gate pressure estimate uses this projected level. To account from actual tank levels include storedInRace() once, which includes both reserved gravitational potential and pending jet energy. To account from gate().energy() add only transit().headJ. flowLoss() excludes that pending jet and signed work. WheelStep kg is signed discharge, arrivedKg and headJ describe the batch at the wheel. Exchanging tanks requires a drained race. WWH2 stores ordered packets and reconstructs their original heads during validation. Immediate WWH1 records still load.
+
+### Shared mill profiles
+
 [sharePhase](peg_phase.cpp) allows an independently qualified CylinderRig to reuse an immutable profile with exactly matching local ring geometry. Refusing a mismatch preserves both rigs. Callers choose another source or prepare locally. [Cost and scope](../benchmarks/results/Mill_Matched.md#m1w-shared-relationship-profiles).
 
 ## Geared rack winch and mill handover
