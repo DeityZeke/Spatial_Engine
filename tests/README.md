@@ -27,6 +27,13 @@
 
 [settled_basin](basin.cpp) compares levels and pressure to independent lattice counts, checks separate owners on opposite sides of a crest and rejects unsupported geometry. Fill, drain, displacement and repeated edit controls reconcile liquid kg and sensible joules. [Evidence](../benchmarks/results/Settled_Basin.md)
 
+## Governor and mechanical foundations
+
+- [governor](governor.cpp) tests changing inertia, radial work, jet bounds, forward and reverse flow, stall, rest, wake and checkpoint continuity. [wheel_lab](wheel_lab.cpp) adds all nine governor arrangements, both rendering styles and control replay.
+- [rigid_body](rigid_body.cpp) checks free 3D motion, spin, pair impulses, first rebound, fast sweeps, rolling, friction and rejected shared impacts. [Comparison](../benchmarks/results/Rigid_Body.md).
+- [shaft_network](shaft_network.cpp) tests qualified loops, reaction and delivered work, topology edits, rejection and SHN1 restart. [Evidence](../docs/research/Mechanical_Networks.md).
+- [calendar](calendar.cpp) checks integer day boundaries, profile switching, cadence and pause, analytical and quadrature period controls, bearing loss, impulses and restart. [Long runs](../benchmarks/results/Calendar_Pendulum.md) use --measure.
+
 ## Waterwheel channel
 
 [W5e](waterwheel.cpp) checks analytical levels at separate admission and receipt times, heat, jet work, reverse flow, closure, empty storage, rejected changes and a forged packet. [Wheel Lab](wheel_lab.cpp) compares the steady and oscillating gate, renders both styles and resumes live channels. [Run and results](../benchmarks/results/Wheel_Channel.md).

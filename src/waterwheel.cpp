@@ -7,17 +7,58 @@ constexpr double gravity=9.81;
 void checkRace(Race c) {
     valid((c.hz==240 || (c.slots && c.hz==960)) && c.slots<=2*c.hz);
 }
-Winch mount(Winch w,PaddleRotor p,bool linked) {
+Winch mount(Winch w,PaddleRotor p,bool linked,Flyweights f) {
     if(linked) w.inputInertia+=p.inertia;
+    // Radial kinetic energy is already part of the gate coordinate.
+    w.outputInertia+=f.kg*f.slope*f.slope*w.radius*w.radius;
     return w;
 }
 }
 
-Waterwheel::Waterwheel(Sluice g,PaddleRotor p,bool linked,Winch w,Race c)
-    :assembly(g,mount(w,p,linked)),rotor(p),coupled(linked),race(c) {
+Waterwheel::Waterwheel(Sluice g,PaddleRotor p,bool linked,Winch w,Race c,Flyweights f)
+    :assembly(g,mount(w,p,linked,f)),rotor(p),coupled(linked),weights(f),race(c) {
     valid(!g.seconds() && !g.ledger().headLossJ);
+    valid(!governed() || g.lift()==g.setup().travel);
     checkRace(c);
     validate();
+}
+double Waterwheel::inertiaAt(double lift) const {
+    if(!governed()) return rotor.inertia;
+    double r=radiusAt(lift);
+    return rotor.inertia+weights.kg*r*r;
+}
+double Waterwheel::springEnergy() const {
+    double x=gate().setup().travel-gate().lift();
+    return governed()?.5*weights.spring*x*x:0;
+}
+double Waterwheel::governorWork() const {
+    auto &a=assembly.ledger();
+    return governed()?a.suppliedJ-a.returnedJ+springEnergy():0;
+}
+void Waterwheel::obstruct(bool block) {
+    valid(governed());
+    jammed=block;
+    assembly.setDrive(assembly.inputTorque(),block?300:0);
+}
+// Operator split. First move the sliders at fixed angular momentum L.
+// Use the secant of L²/(2 I) + spring potential so gate work exactly
+// matches the change of stored energy even for finite radial travel.
+bool Waterwheel::regulate(double dt,WinchGate &drive,double &kg,WheelStep &out) const {
+    double start=gate().lift(),end=start;
+    double scale=drive.winch().radiansPerMetre();
+    for(int i=0;i<16;++i) {
+        ++out.governorTrials;
+        double r=.5*(radiusAt(start)+radiusAt(end));
+        double closing=weights.kg*weights.slope*r*spin.omega*spin.omega*inertia()/inertiaAt(end);
+        double opening=weights.spring*(gate().setup().travel-.5*(start+end));
+        drive=assembly;
+        drive.setDrive((opening-closing)/scale,jammed?300:0);
+        kg=drive.advance(dt).signedKg;
+        double accepted=drive.body().lift();
+        if(std::abs(accepted-end)<1e-12) return true;
+        end=accepted;
+    }
+    return false;
 }
 void Waterwheel::swap() {
     // Exchanging tanks would invalidate the reserved receiving elevations.
@@ -78,24 +119,34 @@ double Waterwheel::mechanicalLoss() const {
 }
 double Waterwheel::residual() const {
     return std::abs(gate().residual())+std::abs(assembly.residual())+
-           std::abs(spin.residual(rotor.inertia));
+           std::abs(spin.residual(inertia())-governorWork());
 }
-bool Waterwheel::resting() const {
-    if(speed() || gate().rate() || pending.water.kg) return false;
+WinchGate Waterwheel::staticDrive() const {
     // A stored interval torque never drives the next interval.
     auto idle=assembly;
     if(coupled) idle.setDrive(0,brake);
-    return idle.resting();
+    if(governed()) idle.setDrive(weights.spring*(gate().setup().travel-gate().lift())/
+                               idle.winch().radiansPerMetre(),jammed?300:0);
+    return idle;
+}
+bool Waterwheel::resting() const {
+    return !speed() && !gate().rate() && !pending.water.kg && staticDrive().resting();
 }
 void Waterwheel::validate(bool fromSave) const {
     valid(rotor.radius>=.05 && rotor.radius<=1 && rotor.inertia>=.05 && rotor.inertia<=40 &&
           rotor.intercept>0 && rotor.intercept<=1);
+    valid(weights==Flyweights{} || (governed() && !coupled && weights.kg<=40 &&
+          weights.slope>0 && weights.slope<=2 && weights.radius>=.02 && radiusAt(0)<=1 &&
+          weights.spring>=0 && weights.spring<=5000 &&
+          assembly.winch().outputInertia>weights.kg*weights.slope*weights.slope*
+          assembly.winch().radius*assembly.winch().radius));
     if(coupled) {
         valid(!gate().drive().force && assembly.winch().inputInertia>rotor.inertia &&
               spin==mechanics::Motion{} && assembly.brakeTorque()==brake);
     } else {
-        valid(!assembly.inputTorque() && !assembly.brakeTorque() && spin.time==gate().seconds());
-        (void)mechanics::evolve(spin,rotor.inertia,{},spin.time);
+        valid((governed() || !assembly.inputTorque()) && assembly.brakeTorque()==(jammed?300:0) &&
+              spin.time==gate().seconds());
+        (void)mechanics::evolve(spin,inertia(),{},spin.time);
     }
     double delivered=gate().ledger().headLossJ-pending.headJ;
     valid(residual()<1e-7*(1+supplied()+returned()) && delivered>=-1e-7 &&
@@ -122,7 +173,7 @@ void Waterwheel::validate(bool fromSave) const {
         }
     }
 }
-void Waterwheel::interval(double dt,WheelStep &out,double arriving,double energy) {
+void Waterwheel::interval(double dt,WheelStep &out,JetSolve solve,double arriving,double energy) {
     // Solve torque against the accepted mass and mean rim travel of this
     // same interval. Every trial starts from the same unmodified state.
     auto initial=angle();
@@ -132,8 +183,32 @@ void Waterwheel::interval(double dt,WheelStep &out,double arriving,double energy
     auto drive=assembly;
     // An independent gate does not react to the wheel. Compute its
     // accepted transfer once and reuse it for all torque trials.
-    if(!coupled) kg=drive.advance(dt).signedKg;
-    for(int i=0;i<20;++i) {
+    bool ready=true;
+    auto start=spin;
+    if(governed()) {
+        ready=regulate(dt,drive,kg,out);
+        start.omega*=inertia()/inertiaAt(drive.body().lift());
+    } else if(!coupled) kg=drive.advance(dt).signedKg;
+    double I=inertiaAt(drive.body().lift());
+    if(ready && !coupled && solve==JetSolve::linear) {
+        // Without a sign change, mean speed is affine in constant torque.
+        // Solve that line against the jet law, then verify the actual
+        // analytical arc below. Stops and reversals retain the fallback.
+        double m=race.slots?arriving:kg;
+        if(m && start.omega*m>=0) {
+            double u=race.slots?std::sqrt(2*energy/std::abs(m)):
+                std::sqrt(gravity*(std::abs(head)+std::abs(drive.body().level(0)-drive.body().level(1))));
+            double gain=rotor.intercept*std::abs(m)*rotor.radius/dt;
+            double z=.08*dt/I;
+            double slope=dt/I*(.5-z/6+z*z/24-z*z*z/120);
+            double v=std::abs(start.omega),drag=load+brake+.12;
+            double mean=v-slope*(drag+.08*v);
+            double push=gain*(u-rotor.radius*mean)/(1+gain*rotor.radius*slope);
+            if(!v && gain*u<=drag) push=gain*u;
+            t=std::copysign(std::clamp(push,0.,1000.),m);
+        }
+    }
+    for(int i=0;ready && i<20;++i) {
         ++out.evaluations;
         auto motion=spin;
         if(coupled) {
@@ -141,7 +216,7 @@ void Waterwheel::interval(double dt,WheelStep &out,double arriving,double energy
             drive.setDrive(-t,brake);
             kg=drive.advance(dt).signedKg;
         } else
-            motion=mechanics::evolve(spin,rotor.inertia,{t,brake,load,.12,.08},drive.body().seconds());
+            motion=mechanics::evolve(start,I,{t,brake,load,.12,.08},drive.body().seconds());
         double turn=(coupled?-drive.angle():motion.radians)-initial;
         double end=drive.body().level(0)-drive.body().level(1);
         double u=std::sqrt(gravity*(std::abs(head)+std::abs(end)));
@@ -174,14 +249,14 @@ void Waterwheel::interval(double dt,WheelStep &out,double arriving,double energy
     // Strong velocity coupling or a breakaway inside the interval.
     // Refine both participants together or discard the staged tick.
     valid(dt>1e-6);
-    interval(dt*.5,out,arriving*.5,energy*.5);
-    interval(dt*.5,out,arriving*.5,energy*.5);
+    interval(dt*.5,out,solve,arriving*.5,energy*.5);
+    interval(dt*.5,out,solve,arriving*.5,energy*.5);
 }
-void Waterwheel::transport(WheelStep &out) {
+void Waterwheel::transport(WheelStep &out,JetSolve solve) {
     auto incoming=packet(0);
     auto head=gate().level(0)-gate().level(1);
     WheelStep step{};
-    interval(1./race.hz,step,receiver?incoming.water.kg:-incoming.water.kg,incoming.headJ);
+    interval(1./race.hz,step,solve,receiver?incoming.water.kg:-incoming.water.kg,incoming.headJ);
     // A newly admitted batch replaces the delivered one even if the
     // supply was cut. An empty interval must travel down the race too.
     RacePacket slot{};
@@ -207,15 +282,15 @@ void Waterwheel::transport(WheelStep &out) {
     out.shaftJ+=step.shaftJ;
     out.intervals+=step.intervals;
     out.evaluations+=step.evaluations;
+    out.governorTrials+=step.governorTrials;
 }
-WheelStep Waterwheel::advance(double dt) {
+WheelStep Waterwheel::advance(double dt,JetSolve solve) {
     valid(dt>=1e-8 && dt<=1);
     if(race.slots) valid(std::abs(dt*race.hz-std::round(dt*race.hz))<1e-9);
     WheelStep step{dt};
     if(resting()) {
         // Keep the shaft clock synchronized during quiet intervals.
-        auto idle=assembly;
-        if(coupled) idle.setDrive(0,brake);
+        auto idle=staticDrive();
         idle.advance(dt);
         assembly=idle;
         if(!coupled) spin.time=gate().seconds();
@@ -224,11 +299,11 @@ WheelStep Waterwheel::advance(double dt) {
     auto next=*this;
     if(race.slots) {
         int n=int(std::round(dt*race.hz));
-        for(int i=0;i<n;++i) next.transport(step);
+        for(int i=0;i<n;++i) next.transport(step,solve);
         next.inventory();
     } else {
         int n=int(std::ceil(dt*240));
-        for(int i=0;i<n;++i) next.interval(dt/n,step);
+        for(int i=0;i<n;++i) next.interval(dt/n,step,solve);
     }
     next.validate();
     *this=std::move(next);
@@ -236,12 +311,16 @@ WheelStep Waterwheel::advance(double dt) {
 }
 save::Bytes Waterwheel::checkpoint() const {
     records::Writer w;
-    w.put(race.slots?0x32485757:0x31485757); // WWH2 or immediate WWH1
+    w.put(governed()?0x33485757:race.slots?0x32485757:0x31485757);
     w.put(coupled);
     for(double x:{rotor.radius,rotor.inertia,rotor.intercept,load,brake,spin.time,spin.radians,
                   spin.omega,spin.supplied,spin.returned,spin.useful,spin.brakeHeat,spin.bearingHeat})
         w.real(x);
-    if(race.slots) {
+    if(governed()) {
+        for(double x:{weights.kg,weights.slope,weights.radius,weights.spring}) w.real(x);
+        w.put(jammed);
+    }
+    if(race.slots || governed()) {
         w.put(race.slots);
         w.put(race.hz);
         w.put(receiver);
@@ -262,19 +341,26 @@ Waterwheel Waterwheel::restore(records::View data) {
     valid(data.size()>=4 && records::checksum(data.first(data.size()-4))==records::Reader{data.last(4)}.get());
     records::Reader r{data.first(data.size()-4)};
     auto version=r.get();
-    valid(version==0x31485757 || version==0x32485757);
+    valid(version==0x31485757 || version==0x32485757 || version==0x33485757);
     auto link=r.get();
     valid(link<=1);
     Waterwheel w(Sluice{},PaddleRotor{r.real(),r.real(),r.real()},link);
     double l=r.real(),b=r.real();
     w.resist(l,b);
     w.spin={r.real(),r.real(),r.real(),r.real(),r.real(),r.real(),r.real(),r.real()};
-    if(version==0x32485757) {
+    if(version==0x33485757) {
+        w.weights={r.real(),r.real(),r.real(),r.real()};
+        auto jam=r.get();
+        valid(!link && w.governed() && jam<=1);
+        w.jammed=jam;
+    }
+    if(version!=0x31485757) {
         w.race={r.get(),r.get()};
         checkRace(w.race);
         w.receiver=r.get();
+        valid(w.receiver<=1 && (w.race.slots || !w.receiver));
         auto count=r.get();
-        valid(w.race.slots && (!count || count==w.race.slots));
+        valid((w.race.slots || w.governed()) && (!count || count==w.race.slots));
         w.line.resize(count);
         for(auto &p:w.line) {
             p={{r.real(),r.real()},r.real()};

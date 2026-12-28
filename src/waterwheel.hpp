@@ -13,6 +13,13 @@ struct WheelStep {
     double seconds{},kg{},headJ{},shaftJ{},loadJ{},torque{}; // last interval torque
     unsigned intervals{},evaluations{};
     double arrivedKg{}; // signed mass at wheel. kg is signed gate discharge
+    unsigned governorTrials{};
+};
+// Opposed radial sliders and a cam. Total mass of both weights, radial
+// travel per metre of gate closure, open radius and return spring rate.
+struct Flyweights {
+    double kg{},slope=1,radius=.105,spring=850;
+    bool operator==(const Flyweights &) const =default;
 };
 struct RacePacket {
     Liquid water;
@@ -22,24 +29,30 @@ struct Race {
     unsigned slots{},hz=240; // plug transit in whole transport intervals
     bool operator==(const Race &) const =default;
 };
+enum class JetSolve {iterate,linear};
 class Waterwheel {
     WinchGate assembly;
     PaddleRotor rotor;
     mechanics::Motion spin; // standalone only
     double load{},brake{};
     bool coupled{};
+    Flyweights weights;
+    bool jammed{};
+    WinchGate staticDrive() const;
+    double inertiaAt(double lift) const;
+    bool regulate(double,WinchGate &,double &,WheelStep &) const;
     Race race;
     std::vector<RacePacket> line;
     unsigned first{},receiver{};
     RacePacket pending{};
     void inventory();
-    void transport(WheelStep &);
+    void transport(WheelStep &,JetSolve);
     void validate(bool fromSave=false) const;
-    void interval(double,WheelStep &,double arriving=0,double energy=0);
+    void interval(double,WheelStep &,JetSolve,double arriving=0,double energy=0);
 public:
     // Attach at rest to a fresh gate. In coupled mode the rotor inertia
     // is added to the supplied train's bare input inertia exactly once.
-    Waterwheel(Sluice,PaddleRotor={},bool linked=false,Winch={},Race={});
+    Waterwheel(Sluice,PaddleRotor={},bool linked=false,Winch={},Race={},Flyweights={});
     // Gate pressure includes reserved tailwater. Use tank() for liquid
     // physically present. Slot zero arrives in the next transport step.
     Race channel() const {return race;}
@@ -53,6 +66,14 @@ public:
     const WinchGate &train() const {return assembly;}
     const PaddleRotor &paddles() const {return rotor;}
     bool linked() const {return coupled;}
+    bool governed() const {return weights.kg>0;}
+    const Flyweights &governor() const {return weights;}
+    double radiusAt(double lift) const {return weights.radius+weights.slope*(gate().setup().travel-lift);}
+    double inertia() const {return inertiaAt(gate().lift());}
+    double springEnergy() const;
+    double governorWork() const;
+    bool obstructed() const {return jammed;}
+    void obstruct(bool);
     void configure(SluiceDrive);
     void swap();
     void resist(double loadNm,double brakeNm);
@@ -60,7 +81,7 @@ public:
     double braking() const {return brake;}
     double angle() const {return coupled?-assembly.angle():spin.radians;}
     double speed() const {return coupled?-assembly.speed():spin.omega;}
-    double kinetic() const {return coupled?assembly.kinetic():spin.energy(rotor.inertia);}
+    double kinetic() const {return coupled?assembly.kinetic():spin.energy(inertia());}
     double supplied() const {return coupled?assembly.ledger().suppliedJ:spin.supplied;}
     double returned() const {return coupled?assembly.ledger().returnedJ:spin.returned;}
     double shaftWork() const {return supplied()-returned();}
@@ -69,7 +90,7 @@ public:
     double flowLoss() const {return gate().ledger().headLossJ-pending.headJ-shaftWork();}
     double residual() const;
     bool resting() const;
-    WheelStep advance(double dt=1./60);
+    WheelStep advance(double dt=1./60,JetSolve=JetSolve::iterate);
     save::Bytes checkpoint() const;
     static Waterwheel restore(records::View);
 };

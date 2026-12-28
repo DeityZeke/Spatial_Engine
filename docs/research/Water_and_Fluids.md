@@ -45,6 +45,10 @@ With both gates open, each depression receives 24 L. Close one gate before relea
 
 The [ridge test](../../tests/spill.cpp) isolates a 100 mm crest between two 1 m² pools at 100 and 25 mm elevation. Only adding another 20 kg causes spill. The two levels settle within 0.1 mm of 100 and 45 mm. [Timing and restart evidence](../../benchmarks/results/Finite_Spill.md) separates the cost of checking active tiles from the storage cost of the full field. Test how to hand stock between an active front and a compact settled owner before extending this approach across large connected bodies.
 
+## W5f governed rotation
+
+[Governor Lab](../../games/clearing/README.md#governor-lab) keeps the finite W5e channel and separates continuous shaft rotation from the gate stroke. [Measured](../../benchmarks/results/Governor.md) changes in load, friction, head and weight alter admission. The axial clamp can stop feedback without stopping rotation. The next hydraulic comparisons should separate receiver backpressure, variable travel speed, downstream pooling and flooding. Keep W4 rain, evaporation and absorption, buoyancy, displacement and moving containers on the broader roadmap.
+
 ## W5c wheel and W5d feedback
 
 [Waterwheel Lab](../../games/clearing/README.md#waterwheel-lab) demonstrates useful work, stall and reverse transfer, followed by a feedback loop through the winch. A 32 kg opening weight and the jet opposing it produced similar partial openings from opposite initial conditions. Falling head subsequently changed the balance. [Evidence and equations](../../benchmarks/results/Waterwheel.md). [W5e](../../benchmarks/results/Wheel_Channel.md) compares four delays. Water carries its mass, heat and jet energy. The gate uses reserved downstream head. Future work can vary storage area and resolve backpressure separately from this prescribed delay.

@@ -183,7 +183,7 @@ struct Game {
         if(pipeLab) return visit(*pipeLab,"PipeLab");
         if(lever) return visit(*lever,"LeverLab");
         if(sluice) return visit(*sluice,"SluiceLab");
-        if(wheel) return visit(*wheel,"WaterwheelLab");
+        if(wheel) return visit(*wheel,wheel->governorLab()?"GovernorLab":"WaterwheelLab");
         if(spill) return visit(*spill,"SpillLab");
         if(traction) return visit(*traction,"TractionLab");
         if(blocks) return visit(*blocks,"BlockLab");
@@ -299,7 +299,7 @@ struct Game {
                 if(pipeLab) pipeLab.emplace();
                 else if(lever) lever.emplace();
                 else if(sluice) sluice.emplace();
-                else if(wheel) wheel.emplace(2,Race{180});
+                else if(wheel) wheel.emplace(wheel->governorLab()?10:2,Race{180});
                 else if(spill) spill.emplace();
                 else if(traction) traction.emplace();
                 else if(blocks) blocks.emplace();
@@ -342,7 +342,9 @@ struct Game {
                         lever=LeverLab::restore(save::read(file));
                         slowTick=0;
                     } else if(wheel) {
-                        wheel=WheelLab::restore(save::read(file));
+                        auto lab=WheelLab::restore(save::read(file));
+                        records::valid(lab.governorLab()==wheel->governorLab());
+                        wheel=std::move(lab);
                         slowTick=0;
                     } else if(sluice) {
                         sluice=SluiceLab::restore(save::read(file));
@@ -4103,8 +4105,9 @@ int play(Style style, int argc, char **argv) {
             g.sluice.emplace();
             g.machineKey(VK_HOME);
         }
-        if(argc==2 && std::string_view(argv[1])=="--waterwheel-lab") {
-            g.wheel.emplace(2,Race{180});
+        if(argc==2 && (std::string_view(argv[1])=="--waterwheel-lab" ||
+                      std::string_view(argv[1])=="--governor-lab")) {
+            g.wheel.emplace(std::string_view(argv[1])=="--governor-lab"?10:2,Race{180});
             g.machineKey(VK_HOME);
         }
         if(argc==2 && std::string_view(argv[1])=="--spill-lab") {

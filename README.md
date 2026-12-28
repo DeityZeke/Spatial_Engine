@@ -20,6 +20,8 @@ Try [Block Lab](games/clearing/README.md#block-lab) in [Microvoxel](games/microv
 
 New headless results cover [mechanical populations](benchmarks/results/Mechanical_Scale.md), [resting stacks](benchmarks/results/README.md#block-motion-and-rest) and [irregular water basins](benchmarks/results/Settled_Basin.md).
 
+Open **Governor Lab** in [Microvoxel](games/microvoxel/GovernorLab.cmd) or [Traditional 3D](games/traditional_3d/GovernorLab.cmd). Press **P**, then **L** after three seconds. Watch the spinning weights throttle the supply. [Controls](games/clearing/README.md#governor-lab) · [Results](benchmarks/results/Governor.md) · [3D rigid bodies](benchmarks/results/Rigid_Body.md) · [Connected shafts](docs/research/Mechanical_Networks.md) · [Calendar and pendulum](benchmarks/results/Calendar_Pendulum.md).
+
 Open [Waterwheel Lab](games/clearing/README.md#waterwheel-lab) in [Microvoxel](games/microvoxel/WaterwheelLab.cmd) or [Traditional 3D](games/traditional_3d/WaterwheelLab.cmd). Press **P**, then **Space** to close the gate. Watch the [water in transit](benchmarks/results/Wheel_Channel.md) keep driving the wheel. **C** changes the delay and restarts the trial. Try **3, P, F** for a stalled wheel and **6, P** or **7, P** for a wheel that controls its own water supply. [Water and work](benchmarks/results/Waterwheel.md) · [Shared mill profiles](benchmarks/results/Mill_Matched.md#m1w-shared-relationship-profiles).
 
 Try the [geared winch](games/clearing/README.md#geared-winch) in Sluice Lab. Compare **7, P** and **8, P** for the same crank torque with different gears. **9, P** demonstrates how a small water leak releases a stalled drive. [Results](benchmarks/results/Winch.md) · [Windmill contact and switching tests](benchmarks/results/Mill_Matched.md).

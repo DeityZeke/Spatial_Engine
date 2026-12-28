@@ -6,6 +6,8 @@ These are unverified hypotheses. The [principles](../Foundational_Principles.md)
 
 [Water and shared fluids](Water_and_Fluids.md) records W0 source inspection, negative controls and proposals through hydraulic engineering. [W1 evidence](../../benchmarks/results/Settled_Basin.md) covers settled containment. [W2](../../benchmarks/results/Finite_Spill.md) tests finite release, flight, local spreading and reactivation. [W2b](../../benchmarks/results/Basin_Spill.md) measures qualification and re-expansion. [W3](../../benchmarks/results/Water_Line.md) connects an occupied water line to [M2c](../../benchmarks/results/Guided_Lever.md). [Mechanical work](../todo/Mechanical_Physics_and_Engineering.md) now includes [machine populations](../../benchmarks/results/Mechanical_Scale.md), [block motion](../../benchmarks/results/README.md#block-motion-and-rest) and [traction](../../benchmarks/results/Disc_Traction.md).
 
+[W5f](../../benchmarks/results/Governor.md) measures centrifugal control under load. [M3a and M3b](../../benchmarks/results/Rigid_Body.md) test free motion, contact and swept-sphere discovery. [M4a](Mechanical_Networks.md) qualifies larger spur assemblies. [Calendar and pendulum](../../benchmarks/results/Calendar_Pendulum.md) establish physical time controls before an escapement.
+
 ## Atmospheric consolidation and next experiments
 
 [R11j](../../benchmarks/results/README.md#independent-movement-scheduling) closes this atmospheric optimization phase. Use [Simulation fidelity and spatial ownership](Simulation_Fidelity.md) for the proposed world settings, local and regional physics, background activity, summaries with transferred authority, conservative mixed-resolution interfaces, lighting and weather. [Mechanical Lab](Simulation_Fidelity.md#mechanical-lab-first-experiment) now has a [playable single shaft](../../games/clearing/README.md#mechanical-lab). Separate the analytical energy checks from later gearing, construction and graphical work.
@@ -286,6 +288,8 @@ The prototype can display cached faces before decoding volumes, share original g
 | Which state should cross the publication boundary? | [Descriptions](../Interaction_and_Simulation_Contracts.md#publishing-descriptions), deltas or full updates. Test optional GPU reconstruction for presentation. | Many consumers repeat expensive work, miss a base revision or wait on synchronization. Include both producer and consumer costs and compare against direct publication. |
 
 ## External inspiration
+
+[Svet](https://github.com/IgorKonovalov/Svet) is an optional compact geometry comparison. The upstream overview lists MIT or Apache-2.0. Verify the precise files, revision and third-party terms before any adaptation. No code or measurement imported. For the proposed experiment, compare 8³ occupancy bricks, eight 64-bit masks, material palettes, bit planes, uniform descriptors and word-level carving with our R2–R5b traversal, sharing and condensation controls. Measure incremental mass moments, carving, connectivity, broad-phase rejection, CPU and GPU publication and total storage. A rotated mask overlap alone cannot establish a contact witness. Keep authoritative material information and collision geometry distinct from the index.
 
 Start with the [SpatialLab comparison guide](SpatialLab.md) for the experiment families, archived source locations and results. The [companion notes](#spatiallab-companion) add detail on publication and construction.
 

@@ -6,6 +6,21 @@ void check(bool ok,std::source_location loc=std::source_location::current()) {
     if(!ok) throw std::runtime_error("wheel lab line "+std::to_string(loc.line()));
 }
 int main() {
+    for(unsigned k=10;k<=18;++k) {
+        WheelLab lab(k,{180});
+        lab.key('1'+int(k-10));
+        for(int i=0;i<110;++i) lab.advance();
+        for(auto style:{Style::grid,Style::mesh})
+            check(lab.scene(style,true).items.size()<32768);
+        for(char key:std::string("FJALD JF G")) {
+            lab.key(key);
+            auto resumed=WheelLab::restore(lab.checkpoint());
+            for(int i=0;i<30;++i) {lab.advance();resumed.advance();}
+            check(lab.checkpoint()==resumed.checkpoint());
+        }
+        lab.key('C');
+        check(lab.governorLab() && lab.body().channel().slots==360);
+    }
     // Delay alone changes a stable partial opening into repeated closures.
     for(unsigned slots:{0,180}) {
         WheelLab regulator(6,{slots});

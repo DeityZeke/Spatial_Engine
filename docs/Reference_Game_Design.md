@@ -89,6 +89,19 @@ Local feedback should be intelligible: a forest creates shade and wind resistanc
 
 Closed-world water accounting with atmospheric recycling is the intended reference-world policy. Resource repair is a resilience feature, not a player-facing source of free water. See [Environmental and Resource Systems](Environmental_and_Resource_Systems.md) for the exact safeguards and [Interaction Contracts](Interaction_and_Simulation_Contracts.md) for persistence and causality.
 
+### Calendar and mechanical timekeeping
+
+The provisional default for the reference world is **Normal at 10×**. **Fast at 24×** is the second primary profile. Durations below assume uninterrupted real-time playback.
+
+| Profile | Physical seconds per game minute | Physical time per game day | Minute hand revolution | Hour hand revolution |
+|---|---:|---:|---:|---:|
+| Normal 10× | 6 | 144 min | 6 min | 72 min |
+| Fast 24× | 2.5 | 60 min | 2.5 min | 30 min |
+
+Use the [calendar mapping](Interaction_and_Simulation_Contracts.md#calendar-mapping) for dates, sun position, seasons and explicitly designated ecological processes. Machinery, gravity, water transport, heat exchange and combustion continue to use physical seconds. Pausing, changing playback speed and choosing how often to run a solver are separate controls. The [headless reference](../benchmarks/results/Calendar_Pendulum.md) leaves the current clients' day and night controls intact.
+
+The proposed [clock tower](todo/Mechanical_Physics_and_Engineering.md#7-emergent-play-the-working-clock-tower) should keep time through a pendulum, escapement and finite drive. A one-RPM reference shaft would need a 6:1 reduction for the Normal minute hand or 5:2 for Fast, followed by a 12:1 reduction for the hour hand. Changing the calendar leaves the physical clock running at its existing speed. Matching the new rate would require changing the gearing and resetting the hands. First test timing, interruption, restart and energy delivery on the bench. A compact grandfather clock can later test the same mechanism at smaller dimensions.
+
 ## 4. Core play scenarios and feedback
 
 | Scenario | Player actions | Observable response | Main capabilities |

@@ -140,6 +140,10 @@ The [W5b winch](../benchmarks/results/Winch.md) accepts prescribed crank torque 
 
 [Benchmark evidence](../benchmarks/results/README.md#moving-head-transmission) includes steering as the sole source of work with rotor spin held.
 
+[W5f](../benchmarks/results/Governor.md) separates shaft rotation from gate travel through opposed sliding masses. Changes of rotational inertia transfer work to and from the regulator. Include radial inertia with the gate and count the load once at the rotating port. The spring stores recoverable energy. A stopped gate can sustain force while the wheel continues to deliver power.
+
+[M4a](research/Mechanical_Networks.md) qualifies coplanar spur contacts and projects each compatible connected component onto one rotation. Count each inertia once even around a closed loop. Withdrawals regroup from accepted velocities. Incompatible re-engagement fails before publication. Detailed contacts remain necessary for impact, backlash and slip. The wheel and network currently have independent work controls.
+
 ## 8. Manufacturing and transformation
 
 A recipe/process specifies typed inputs and quantities, outputs and by-products, duration, environmental conditions, energy/mana requirements, intermediate progress and cancellation/failure behaviour. Reserve inputs before consuming them; avoid promising unavailable output space. Decide whether a machine starts only with output capacity reserved or may accumulate intermediate/finished goods in an accounted buffer.

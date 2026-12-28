@@ -3,6 +3,15 @@
 **Spatial Engine • Deferred design and experiment brief**  
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
+### Development sequence following dced411
+
+27 December 2026. The [governor](../../benchmarks/results/Governor.md) is playable. The following numerical controls run headlessly. Their current scope is narrower than the full roadmap.
+
+1. [M3a and first M3b controls](../../benchmarks/results/Rigid_Body.md) cover analytical free motion, plane support and swept spheres. Next resolve simultaneous shared contacts, starting with a symmetric three-ball impact. Measure momentum, energy, order sensitivity and bounded rejection. Build connected islands, persistent support, wake cascades, arbitrarily oriented face contacts and tipping incrementally. For M3s include dense piles, moving supports and sudden removals alongside separated populations. Report tail costs and dormant work.
+2. [M4a](../research/Mechanical_Networks.md) demonstrates connected ideal spur networks. Compare detailed release and engagement at one edge of a retained group. Couple finite drive and useful load through signed work. M4b can add tension-only ropes, pulleys and winding drums before belt slip and chains. Build toward an enterable workshop with distributed shafts, flywheel, branches, disconnectable loads and jams.
+3. [M4c pendulum](../../benchmarks/results/Calendar_Pendulum.md) provides the unpowered control. Add physical tooth release, impulse timing and a falling drive weight before clock hands. Change gearing for [10× and 24× calendars](../Reference_Game_Design.md#calendar-and-mechanical-timekeeping). Test winding, interruption and accumulated phase drift before an enterable clock tower and then a compact grandfather clock.
+4. Preserve incremental work on strength, elasticity, material fracture, cloth, granular contact and [natural water](../research/Water_and_Fluids.md). The rolling stone remains a mechanical load. Production depends on future material interaction. Leave [network interest management](Chunk_x_Chunk_AoI_Profile.md) and renderer migrations separate.
+
 ### W5e finite transit
 
 **27 December 2026.** [Channel experiments](../../benchmarks/results/Wheel_Channel.md) demonstrate repeated gate travel when delivery lags admission. Suggested W5f experiment uses a continuously rotating loaded shaft and a mechanical governor with a separate bounded gate coordinate. Compare against the short rack and fixed opening controls. Track work to the load and regulator separately, test stall and overspeed, and keep production outside the solver. Consider direct integration of the speed-dependent jet separately.

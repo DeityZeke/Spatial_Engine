@@ -11,6 +11,7 @@ class WheelLab {
 public:
     explicit WheelLab(unsigned trial=2,Race={});
     const char *name() const;
+    bool governorLab() const {return kit>=10;}
     const Waterwheel &body() const {return wheel;}
     const WheelStep &step() const {return last;}
     double arrivalRate() const {

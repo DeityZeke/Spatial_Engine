@@ -181,6 +181,87 @@ Scene WheelLab::scene(Style style,bool overlay) const {
             }
         }
     }
+    if(wheel.governed()) {
+        // Two opposed weights slide along rotating guides. The cam sleeve
+        // travels towards the observer as the blade goes down.
+        auto rod=[&](Vec a,Vec d,double r,unsigned color) {
+            auto mid=(a+d)*.5;
+            double span=length(a-d);
+            auto z=(d-a)*(1/span);
+            auto x=cross(std::abs(z.y)<.9?Vec{0,1,0}:Vec{1,0,0},z);
+            x=x*(1/length(x));
+            auto start=b.out.items.size();
+            b.disk({},r,span,color,10);
+            b.place(start,{mid,x,cross(z,x),z});
+        };
+        double travel=g.setup().travel-gap,collar=-.51-travel;
+        double r=wheel.radiusAt(gap),tip=wheel.radiusAt(0)+.035;
+        b.disk({0,axis,-.658},.032,.36,steel);
+        b.disk({0,axis,collar},.069,.057,enamel);
+        for(double dz:{-.029,.029}) b.disk({0,axis,collar+dz},.075,.009,brass);
+        b.plate(-.24,axis,collar,.21,.016,.016,.007,wheel.obstructed()?red:teal);
+        // Diagonal follower slot and fixed compression spring seat.
+        double y=axis-travel;
+        for(double dz:{-.022,.022})
+            rod({-.444,y-.02,-.49+dz},{-.444,y+.16,-.67+dz},.01,brass);
+        b.disk({-.444,axis,collar},.024,.036,wheel.obstructed()?red:silver,16);
+        b.plate(-.53,y,-.49,.101,.019,.019,.009,enamel);
+        b.plate(xGate,y,-.394,.023,.021,.12,.008,steel);
+        b.plate(-.54,.22,-.493,.043,.012,.041,.008,teal);
+        b.plate(-.54,.166,-.493,.016,.054,.016,.005,steel);
+        rod({-.54,.23,-.493},{-.54,y,-.493},.009,ink);
+        auto coil=[&](int i) {
+            double t=i/100.;
+            return Vec{-.54+.029*std::cos(10*t*tau),.232+t*(y-.25),-.493+.029*std::sin(10*t*tau)};
+        };
+        for(int i=0;i<100;++i) rod(coil(i),coil(i+1),.005,silver);
+        // The blade and opening weight travel in opposite directions.
+        // Show the fixed sheaves and the changing free length of each run.
+        for(double x:{xGate,-.82}) {
+            b.plate(x,.994,-.45,.014,.056,.066,.01,enamel);
+            b.disk({x,1.04,-.52},.047,.033,steel,28);
+            b.disk({x,1.04,-.54},.036,.011,brass,28);
+            b.mark({x,1.04,-.547},-gap/.047,-.031,.031,.004,ink);
+            bolt({x,1.04,-.55});
+        }
+        rod({xGate,1.087,-.52},{-.82,1.087,-.52},.005,ink);
+        rod({xGate+.047,1.04,-.52},{xGate+.047,y,-.52},.005,ink);
+        double top=.74-gap;
+        rod({-.867,1.04,-.52},{-.867,top,-.52},.005,ink);
+        auto ballast=b.out.items.size();
+        b.disk({0,0,0},.029,.04,brass,16);
+        for(int j=0;j<11;++j)
+            b.disk({0,0,-.022-j*.011},.062,.011,j%5?steel:brass,20);
+        b.place(ballast,Rigid::rotation({1,0,0},-tau/4,{-.867,top,-.52}));
+        for(double t:{theta,theta+tau/2}) {
+            auto start=b.out.items.size();
+            b.plate(tip*.5,0,-.769,tip*.5,.023,.018,.01,enamel);
+            for(double side:{-.024,.024})
+                b.plate(tip*.5,side,-.785,tip*.5,.004,.008,.004,brass);
+            b.plate(tip,0,-.778,.011,.037,.028,.006,steel);
+            // A sloping groove travels with the collar. The radial slide
+            // pin follows its intersection with the fixed guide plane.
+            double base=wheel.governor().radius;
+            rod({base,0,collar},{wheel.radiusAt(0),0,collar+.14},.011,brass);
+            rod({.047,0,collar},{base,0,collar},.016,teal);
+            b.disk({r,0,-.649},.015,.28,silver,12);
+            b.plate(r,0,-.782,.032,.036,.026,.008,ink);
+            double size=wheel.governor().kg>12?.067:.057;
+            for(int i=0;i<12;++i) {
+                double a=tau*i/24,v=tau*(i+1)/24;
+                b.band({r,0,-.847},size*std::sin(a),size*std::cos(a),
+                       i==11?0:size*std::sin(v),size*std::cos(v),
+                       i==5 || i==6?brass:0xca632c,24);
+            }
+            b.disk({r,0,-.847-size},.018,.008,brass,12);
+            b.place(start,Rigid::rotation({0,0,1},t,{0,axis,0}));
+        }
+        b.disk({0,axis,-.803},.058,.087,wheel.braking()?red:brass,32);
+        b.disk({0,axis,-.85},.041,.016,enamel,24);
+        b.disk({0,axis,-.868},.026,.023,steel,6,theta);
+        b.mark({0,axis,-.881},theta,.005,.026,.004,cream);
+        return std::move(b.out);
+    }
     b.disk({0,axis,-.52},.063,.034,wheel.braking()?red:brass,24,theta);
     b.disk({0,axis,-.542},.038,.024,steel,6,theta);
     b.mark({0,axis,-.555},theta,.006,.035,.006,cream);

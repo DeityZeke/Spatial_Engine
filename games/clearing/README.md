@@ -6,6 +6,29 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Governor Lab
+
+Launch [Microvoxel](../microvoxel/GovernorLab.cmd) or [Traditional 3D](../traditional_3d/GovernorLab.cmd). This is a separate experiment and save slot. The [original wheel](#waterwheel-lab) retains the short rack.
+
+![Centrifugal governor on the wheel shaft](governor.png)
+
+Press **P**, let the wheel pick up speed for three seconds and press **L** to disconnect the load. Watch the orange weights slide outward. The collar moves the gate down against a spring and the water already in the channel continues to arrive. Press **L** again after two seconds to put 9 Nm back on the shaft. Try **J** while spinning to jam the linkage, then **F** to brake the shaft. Release each independently. The spring and opening weight can reopen the gate as the rotor slows.
+
+| Key | Experiment |
+|---|---|
+| 1 / 2 | Standard 9 Nm load or unloaded start |
+| 3 / 4 | Increase total slider mass from 12 to 18 kg or cam slope from 1 to 1.25 |
+| 5 / 6 | Rough guides or higher initial water head |
+| 7 / 8 / 9 | Softer spring, linkage pinned open or reversed flow |
+| A / D · L | Adjust load by 1 Nm or toggle between zero and 9 Nm |
+| Space · F · J | Apply or release the manual closer, shaft brake or linkage clamp |
+| C · G | Reset with the next transit time or inspect energy |
+| V · drag · W / S | Cycle views, orbit and zoom |
+| P · period · T | Pause or resume, step while paused and toggle slow motion |
+| F5 / F9 · Home · H · Esc | Save or restore, reset, hide display and quit |
+
+The wheel can rotate continuously through a finite gate stroke. Water and power eventually run down. The displayed radius is the distance of each weight centre from the shaft. The control name identifies the starting setup. The work counter measures a resisting load. [Equations, controls and results](../../benchmarks/results/Governor.md).
+
 ## Waterwheel Lab
 
 Launch [Microvoxel](../microvoxel/WaterwheelLab.cmd) or [Traditional 3D](../traditional_3d/WaterwheelLab.cmd). The lab opens paused on **2** with a **0.75 s** channel. Press **P** to start. Watch the blue gauge fill from Gate to Wheel while the receiving tank stays at 300 L. Press **Space** after the wheel picks up speed. Water already in flight keeps driving it after the gate closes. Stored spin can keep it moving even after the channel drains.

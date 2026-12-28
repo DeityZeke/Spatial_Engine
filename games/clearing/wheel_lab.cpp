@@ -4,11 +4,28 @@
 namespace clearing {
 namespace {
 Waterwheel fixture(unsigned trial,Race race) {
-    records::valid(trial>=1 && trial<=9);
+    records::valid(trial>=1 && trial<=18);
     SluiceSetup s;
     s.area=1.5;s.travel=.14;s.width=.15;
     auto water=[](double kg){return Liquid{kg,kg*WaterPool::specificHeat*15};};
     s.left=water(1200);s.right=water(300);
+    if(trial>=10) {
+        s.grip=.032;
+        s.slide=.025;
+        Flyweights weights{12};
+        switch(trial) {
+        case 12:weights.kg=18;break;
+        case 13:weights.slope=1.25;break;
+        case 14:s.grip=.14;s.slide=.10;break;
+        case 15:s.left=water(1350);s.right=water(150);break;
+        case 16:weights.spring=400;break;
+        case 18:std::swap(s.left,s.right);break;
+        }
+        Waterwheel w(Sluice(s,{22},s.travel),{},false,Winch{20,20,.32/std::numbers::pi},race,weights);
+        w.resist(trial==11?0:9,0);
+        if(trial==17) w.obstruct(true);
+        return w;
+    }
     if(trial==4) std::swap(s.left,s.right);
     bool linked=trial>=6;
     double gap=trial==5 || trial==6?0.:s.travel;
@@ -24,12 +41,13 @@ Waterwheel fixture(unsigned trial,Race race) {
 WheelLab::WheelLab(unsigned trial,Race race):kit(trial),wheel(fixture(trial,race)) {}
 const char *WheelLab::name() const {
     constexpr const char *names[]={"Coast","Load","Brake","Reverse","Shut",
-                                   "Self start","Open start","Balanced","Light"};
+                                   "Self start","Open start","Balanced","Light",
+                                   "Standard","Coast","Heavy","Cam","Rough","High head","Soft","Pinned","Reverse"};
     return names[kit-1];
 }
 const char *WheelLab::key(int k) {
     if(k>='1' && k<='9') {
-        *this=WheelLab(k-'0',wheel.channel());
+        *this=WheelLab(k-'0'+(governorLab()?9:0),wheel.channel());
         return "P  Run";
     }
     auto d=wheel.gate().drive();
@@ -44,8 +62,16 @@ const char *WheelLab::key(int k) {
     }
     case ' ':
         if(wheel.linked()) return "Gate driven by wheel   /   A D  Weight";
-        d.force=-d.force;
+        d.force=governorLab()?(d.force?0.:-250.):-d.force;
         wheel.configure(d);
+        break;
+    case 'J':
+        if(!governorLab()) return nullptr;
+        wheel.obstruct(!wheel.obstructed());
+        break;
+    case 'L':
+        if(!governorLab()) return nullptr;
+        wheel.resist(wheel.resistance()?0:9,wheel.braking());
         break;
     case 'C': {
         auto [slots,hz]=wheel.channel();
@@ -82,6 +108,7 @@ WheelLab WheelLab::restore(records::View data) {
     auto [slots,hz]=w.channel();
     valid(hz==240 && (!slots || slots==60 || slots==180 || slots==360));
     auto &ref=lab.body();
+    valid(w.governor()==ref.governor());
     valid(w.linked()==ref.linked() && w.paddles()==ref.paddles() && w.train().winch()==ref.train().winch());
     auto &g=w.gate();
     auto &a=g.setup(),&b=ref.gate().setup();
@@ -93,7 +120,8 @@ WheelLab WheelLab::restore(records::View data) {
     auto &d=g.drive();
     valid(!d.stop && (w.braking()==0 || w.braking()==70) &&
           w.resistance()<=60 && w.resistance()==std::round(w.resistance()));
-    if(w.linked()) valid(d.counterKg>=10 && d.counterKg<=50 && d.counterKg==std::round(d.counterKg));
+    if(w.governed()) valid(d.counterKg==22 && (!d.force || d.force==-250));
+    else if(w.linked()) valid(d.counterKg>=10 && d.counterKg<=50 && d.counterKg==std::round(d.counterKg));
     else valid(d.counterKg==20 && std::abs(d.force)==200);
     auto &q=g.ledger();
     valid(std::abs(ref.gate().energy()+q.externalJ-g.energy()-q.frictionJ-q.stopJ-q.headLossJ)

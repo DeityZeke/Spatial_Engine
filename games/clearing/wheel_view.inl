@@ -9,6 +9,10 @@
         }
         auto f=g.player.forward();
         Vec focus=g.gearView==3?Vec{-.30,.32,-.22}:g.gearView==4?Vec{-.22,.61,-.34}:Vec{0,.574,0};
+        if(w.governed()) {
+            if(g.gearView==3) focus={-.45,.51,-.5};
+            if(g.gearView==4) focus={0,.605,-.775};
+        }
         auto eye=focus-f*g.distance;
         preview::Camera camera{};
         camera.lit=true;camera.daylight=.96f;
@@ -23,7 +27,7 @@
             caption(x,y,text,color,306);
         };
         auto &q=lab.step();
-        line(14,14,gold,"WHEEL   /   %s",lab.name());
+        line(14,14,gold,"%s   /   %s",w.governed()?"GOVERNOR":"WHEEL",lab.name());
         line(14,44,ivory,"%s  %.2f s   %+.1f RPM",g.paused?"Paused":g.contactSlow?"Slow":"Live",
              gate.seconds(),w.speed()*30/std::numbers::pi+0.);
         line(14,74,mint,"Gap %.1f cm   %+.1f L/s",100*gate.lift(),gate.rate());
@@ -64,6 +68,17 @@
                 FillRect(dc,&bar,fill);
             }
             DeleteObject(fill);
+        }
+        if(w.governed()) {
+            line(14,134,ivory,"Weights  %.0f kg   r %.0f mm",w.governor().kg,w.radiusAt(gate.lift())*1000);
+            line(358,134,mint,"Spring   %.2f J",w.springEnergy());
+            line(698,134,gold,"%s   /   %.1f turns",w.obstructed()?"Jammed":gate.drive().force?"Closing":"Auto",
+                 w.angle()/(2*std::numbers::pi));
+            if(GetTickCount64()<g.until) caption(14,166,g.notice,gold);
+            caption(14,472,"1 Load   2 Coast   3 Heavy   4 Cam   5 Rough   6 High head   7 Soft   8 Pinned   9 Reverse",mint);
+            caption(14,503,"A D Load -/+   L 0/9 Nm   Space Shut/release   J Jam   F Brake   G Energy   P Run/pause   . Step   T Slow",gold);
+            caption(14,534,"V View    Drag Orbit    W S Zoom    Home Reset    F5 Save    F9 Load    H Hide    Esc Exit",ivory);
+            return;
         }
         if(GetTickCount64()<g.until) caption(14,136,g.notice,gold);
         caption(14,472,"1 Coast   2 Load   3 Brake   4 Reverse   5 Shut     Linked gate   /   6 Self start   7 Open   8 Balanced   9 Light",mint);

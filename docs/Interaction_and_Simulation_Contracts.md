@@ -43,6 +43,16 @@ Logical world time is separate from simulation time, observation time, publicati
 
 Equivalent committed initial state, ordered inputs, logical time and authorized fidelity history must produce equivalent authoritative histories under the selected reproducibility contract regardless of observation count/order. Camera distance, rendering LOD, graphics settings and debugging overlays are presentation choices. Player proximity may affect authoritative fidelity only through an explicit policy with declared behavioural guarantees. Keep the [resolution dimensions](Spatial_Addressing_and_Query_Contracts.md#7-resolution-and-observation-support) independent. Throttle or defer optional reads under load and report logical-time lag. Keep required gameplay inputs and deadlines explicit.
 
+### Calendar mapping
+
+The [provisional reference game profiles](Reference_Game_Design.md#calendar-and-mechanical-timekeeping) scale the calendar by 10× or 24×. [WorldCalendar](../src/calendar.hpp) accepts explicit physical intervals in the same 60,000 units per second as the [atmospheric experiment](../src/combustion_air.hpp). It has no dependency on that solver. For accepted physical duration d, increment the elapsed counter by d and the calendar by d times the current integer multiplier. Day zero starts at the common epoch. Calendar days each span 86,400 calendar seconds.
+
+The host converts elapsed time to physical intervals under an explicit playback policy, preserving any fractional remainder. Pause accepts zero and accumulates no debt. At a profile change, finish the preceding interval under the old rate, leave both counters untouched and use the new rate for subsequent intervals. A host that must commit several owners together stages the calendar with the physical owners and publishes only after all accept. A rejected advance leaves the prior counters intact.
+
+Host updates at 16, 20, 30, 50 ms or another supported interval can each cover zero or more subsystem appointments. Mechanics use physical time. Calendar-based events such as a designated season boundary use logical calendar time. A passive sample, presentation frame or publication never supplies additional elapsed time. The host retains any pending physical appointments and required input history across checkpoint boundaries.
+
+CAL1 persists physical and calendar counters, multiplier and pause state. Restore checks the checksum and that some combination of the two permitted rates can produce the counters. The record supplies the current mapping, with historical rate changes left to the host's command history. [Tests and evidence](../benchmarks/results/Calendar_Pendulum.md) cover the isolated mapping and a pendulum replay. The clients still use their existing clocks.
+
 ## 3. Communication mechanisms
 
 | Mechanism | Purpose and semantics |

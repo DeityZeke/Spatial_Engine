@@ -327,6 +327,10 @@ These proposed variants supplement the catalog. The listed IDs identify related 
 
 | Experiment | Controlled comparison and adverse case | Checks and measurements |
 |---|---|---|
+| [Governed waterwheel](../benchmarks/results/Governor.md) (F-02, F-37, S-10, S-24) | Continuous load and bounded gate with radial weights and spring | Compare fixed opening, short rack, load removal, stall, pin, reversed head, closure, delay and numerical controls. |
+| [3D rigid motion](../benchmarks/results/Rigid_Body.md) (F-02, F-37, S-24) | Analytical solids, known witnesses and swept spheres | Check spin, restitution, force, friction, energy, rest, fast collisions, axis choice, rejection and restart. |
+| [Connected spur network](research/Mechanical_Networks.md) (F-02, F-37, S-24) | Opposed drives, branch braking and a closed loop | Check inertia once per axis, distributed work, braking, withdrawal, failed joins, shared layout and replay. |
+| [Calendar and pendulum](../benchmarks/results/Calendar_Pendulum.md) (F-02, F-08, S-24) | Two rates, five host cadences and identical physical inputs | Check exact midnight, pause, switching, passive reads, coupled replay and period against quadrature. |
 | [Wheel channel](../benchmarks/results/Wheel_Channel.md) (F-02, F-37, S-10, S-24) | Vary travel time, retain immediate control and replay in-flight batches | Compare two physical column inventories against their analytical histories. Check heat, jet and elevation budgets, work after closure, delayed feedback, dry allocation and stop counts across rates. |
 | [Waterwheel](../benchmarks/results/Waterwheel.md) (F-02, F-37, S-10, S-24) | A finite jet with load, brake, reverse travel and a gate coupled to the shaft | Check discharge, impulse at stall, useful work bounds, feedback from opposite starts, counterweight edits, combined energy and recovery. |
 | [Shared mill profiles](../benchmarks/results/Mill_Matched.md#m1w-shared-relationship-profiles) (F-27, F-37) | Independently built identical rings with different loads | Compare preparation cost, retained bytes and physical checkpoints. Reject a mismatch and release the original owner. |
