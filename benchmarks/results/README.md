@@ -1,5 +1,11 @@
 # Experimental results
 
+## Dry basin and shared observations
+
+- [Terrain refinement](Terrain_Refinement.md) measures vertical reuse, surface error and GPU cost. [Matched views](Terrain_Views.md) include a one-kilometre approach and a dry rim cut.
+- [Terrain storage](Terrain_Storage.md) compares packed materials, addresses, immutable receipts and face extraction.
+- [C2 follow-through and C3](Observation.md) compares wake staging and preparation across multiple readers.
+
 ## Physical activity and the geological world
 
 - [C2](Activation.md) compares actual change-driven wake, physical time and requalification against eager and retained controls for up to 10,000 supported owners.

@@ -7,6 +7,59 @@ namespace {
 void check(bool ok,std::source_location at=std::source_location::current()) {
     if(!ok) throw std::runtime_error("terrain view test at "+std::to_string(at.line()));
 }
+// Replay the exact partial upload spans on a different buffer, then
+// compare every physical word to a separately admitted full window.
+void streaming() {
+    Terrain t;
+    std::vector<uint32_t> published(Terrain::slots*Terrain::pageWords);
+    auto publish=[&](Vec eye){
+        size_t bytes=0;
+        for(unsigned id:t.prepare(eye)) t.page(id).ranges([&](unsigned offset,auto words){
+            check(offset+words.size()<=Terrain::pageWords);
+            bytes+=words.size_bytes();
+            std::copy(words.begin(),words.end(),published.begin()+id*Terrain::pageWords+offset);
+        });
+        for(unsigned id=0;id<Terrain::slots;id++) {
+            auto &p=t.page(id);
+            check(std::equal(p.words.begin(),p.words.end(),published.begin()+id*Terrain::pageWords));
+            check(p.low==t.floorY() && p.low<=eye.y-64 && p.low+Terrain::height>=eye.y+64);
+            for(int y=p.low;y<p.low+Terrain::height;y+=13)
+                check(t.resident({p.x,y,p.z})==t.world().sample(p.x,y,p.z));
+        }
+        return bytes;
+    };
+    check(publish({0,0,0})==published.size()*4);
+    check(publish({0,32,0})==Terrain::slots*Terrain::slabWords*4);
+    check(publish({0,31,0})==0);
+    check(publish({0,-1,0})==Terrain::slots*Terrain::slabWords*4);
+    for(Vec eye:{Vec{8,-59,-8},{17,-178,15},{-20,-337,-8},{8,-239,3},{107,72,64},{0,550,0}}) {
+        publish(eye);
+        Terrain fresh;
+        fresh.prepare({eye.x,double(t.floorY()+96),eye.z});
+        for(unsigned i=0;i<Terrain::slots;i++)check(t.page(i).words==fresh.page(i).words);
+    }
+    Walker w;
+    t.visit(w,7);
+    check(t.exact && t.inspectRim(w));
+    auto rim=t.target(w);
+    check(rim && rim->cell==Terrain::Cell{-206,52,-15});
+    t.excavate(w);
+    check(Terrace::inspect(t.world(),-211,-16).result==Terrace::Result::lower);
+    Walker restored;
+    auto again=Terrain::restore(t.checkpoint(w),restored);
+    check(again.inspectRim(restored));
+    again.visit(restored,8);
+    check(!again.exact);
+    t.replace(w);
+    check(Terrace::inspect(t.world(),-211,-16).interior.size()==12);
+    t.visit(w,4);publish(w.eye);
+    auto c=t.target(w).value().cell;
+    t.excavate(w);
+    check(t.resident(c)==Rock::unknown);
+    check(publish(w.eye)==Terrain::slabWords*4 && t.resident(c)==Rock::air);
+    t.replace(w);
+    check(publish(w.eye)==Terrain::slabWords*4 && t.resident(c)==Rock::copper);
+}
 void compare(Terrain &t,Vec eye) {
     t.prepare(eye);
     int x=int(std::floor(eye.x/8))*8,z=int(std::floor(eye.z/8))*8;
@@ -19,6 +72,7 @@ void compare(Terrain &t,Vec eye) {
 }
 }
 int main() {
+    streaming();
     Terrain t;
     check(t.prepare({0,53,0}).size()==256);
     check(t.prepare({.3,46,4}).empty());

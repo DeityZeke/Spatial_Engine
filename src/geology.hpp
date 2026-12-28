@@ -17,6 +17,10 @@ public:
     static constexpr size_t editLimit=8192;
     struct Column {
         int x{},z{},top{};
+        double elevation{}; // continuous relief at the cell centre before GEO1 rounding
+        // Highest generated cavity for approximate distant views. Excludes
+        // edits and other layers. Ask sample() for actual occupancy.
+        std::pair<int,int> upperGap() const;
     private:
         friend class Geology;
         unsigned seed{};
@@ -39,7 +43,10 @@ public:
     Rock sample(int x,int y,int z) const;
     int surface(int x,int z) const; // first free y above highest solid, -depth if empty
     // x is fastest, then y, then z. Includes unavailable cells across a world edge.
-    void fill(int x,int y,int z,int w,int h,int d,std::span<Rock> out) const;
+    // Optional pre-carve elevations reuse generated columns, x fastest.
+    // Only covered columns have a meaningful elevation.
+    void fill(int x,int y,int z,int w,int h,int d,std::span<Rock> out,
+              std::span<float> elevations={}) const;
     // Recover exact material supports using the engine's full-face
     // compactor. The requested window must be completely available.
     std::vector<Fragment> fragments(int x,int y,int z,int w,int h,int d) const;

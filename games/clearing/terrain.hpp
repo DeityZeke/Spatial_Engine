@@ -1,6 +1,7 @@
 #pragma once
 #include "clearing.hpp"
 #include "geology.hpp"
+#include "terrain_boundary.hpp"
 #include <optional>
 
 namespace clearing {
@@ -9,16 +10,32 @@ namespace clearing {
 class Terrain {
 public:
     static constexpr int side=4000, mapPitch=4, mapSize=side/mapPitch+1;
-    static constexpr unsigned mapWords=mapSize*mapSize;
+    static constexpr unsigned mapWords=2*mapSize*mapSize;
     static constexpr int tile=8, span=128, height=192, across=span/tile;
-    static constexpr unsigned pageWords=tile*tile*height/8, slots=across*across;
+    static constexpr int slab=32, bands=height/slab;
+    static constexpr unsigned slabWords=tile*tile*slab/8, slots=across*across;
+    static constexpr unsigned pageWords=slabWords*bands+tile*tile;
+    static constexpr unsigned maskStart=mapWords+pageWords*slots, tailWords=pageWords*slots+16;
     using Cell=std::array<int,3>;
     struct Target {Cell cell;Rock kind;double metres;};
     struct Page {
         int x{},z{},low{};
         bool ready{};
+        unsigned dirty{},changed{};
         std::array<uint32_t,pageWords> words{};
+        template<class F> void ranges(F write) const {
+            // Merge adjacent dirty slabs, including the height strip on admission.
+            for(unsigned i=0;i<=bands;) {
+                if(!(changed&(1u<<i))) {++i;continue;}
+                auto first=i*slabWords;
+                do ++i; while(changed&(1u<<i));
+                write(first,std::span(words).subspan(first,std::min(i*slabWords,pageWords)-first));
+            }
+        }
     };
+    // The full-height control uses the same packing and surface data.
+    bool reuseVertical=true;
+    int diagnostic{};
     Terrain();
     const Geology &world() const {return ground;}
     static std::vector<uint32_t> atlas(const Geology &);
@@ -36,6 +53,9 @@ public:
     const char *excavate(const Walker &);
     const char *replace(const Walker &);
     bool section{},exact{},torch=true,follow{};
+    // Small, disposable survey of the same cells used for picks.
+    std::optional<Terrace> terrace;
+    bool inspectRim(const Walker &) const;
     save::Bytes checkpoint(const Walker &) const;
     static Terrain restore(records::View,Walker &);
 private:

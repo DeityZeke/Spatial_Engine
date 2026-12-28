@@ -2,6 +2,10 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Refinement and publication
+
+Build `terrain_boundary_bench terrain_storage_bench observation_bench activation_staging_bench` and, with clearing, `terrain_view_bench` using `cmake --build build --target` followed by the desired names. Each prints CSV. The [terrain study](results/Terrain_Refinement.md) includes the Vulkan-only `--terrain-study` switch and baseline protocol. See the separate [storage workloads](results/Terrain_Storage.md) and [C2/C3 controls](results/Observation.md) for input paths, repetitions, excluded costs and reproduction.
+
 ## Activation and geological survey
 
 Build the explicit Release targets `activation_bench`, `geology_bench` and, with clearing, `terrain_view_bench`. Each executable writes CSV to standard output. Keep each header with the data. The separate live traces require both Vulkan clients.

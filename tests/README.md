@@ -1,5 +1,14 @@
 # Acceptance tests
 
+## Refinement and publication
+
+Run `ctest --test-dir build --output-on-failure -R "^(activation|observation|terrain_boundary|terrain_storage|geology|terrain_view)$"`. Only the last requires clearing.
+
+- [Terrain boundaries](terrain_boundary.cpp) checks cap integrals, scene rays, seams and a generated one-layer basin against settled water, including the route after excavation and replay.
+- [Terrain view](terrain_view.cpp) replays partial writes against fresh admission, checks dirty reads and restores the dry route. [Matching captures](../benchmarks/results/Terrain_Views.md) cover both renderer revisions separately.
+- [Terrain storage](terrain_storage.cpp) compares packed material, face coverage and immutable excavation receipts. See [scope](../benchmarks/results/Terrain_Storage.md) for limits.
+- [Activation](activation.cpp) and [observation](observation.cpp) cover joint wake causes, failed motion, retired evidence, delivery and recovery. [C3](../benchmarks/results/Observation.md) compares every delivered view with a producer scan and replays C2 with different reader counts.
+
 ## Activity and terrain
 
 - [activation](activation.cpp) compares advancing all owners with selective wake on support changes, arriving motion, loads and lost history. It checks rollback, held reactions, split physical intervals, calendar changes, dormant and active restart and observer independence with a moving water control. A second fixture removes one real geological support beneath two sleeping blocks, reloads mid-fall and rejects a conflicting return.

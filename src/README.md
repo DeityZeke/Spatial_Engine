@@ -10,6 +10,8 @@ The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies f
 
 ## Procedural geology
 
+The [terrain boundary interface](terrain_boundary.hpp) keeps two meanings separate. `Terrace::inspect` reads current GEO1 columns and returns a revision and either first-layer boxes and lip candidates, a path to a lower cell or an explicit failure. Discard derived geometry after a revision change. Confirm the downstream bed and liquid owner before transferring water. `TerrainCap` is a comparison with two triangles and analytical slab volumes. It supplies no collision, mass or stock to the site. [Measured limits](../benchmarks/results/Terrain_Refinement.md#physical-boundaries) include the steep cliff case.
+
 [Geology](geology.hpp) provides signed, half-open metre cells for a dry site with generator version 1. Query current material through the owner, including when reusing a column. Relief omits edits. Bulk samples include unknown coverage outside the support. Compact fragment queries require a fully covered window. Each active removal maps the original address to an intact [material assembly](transfer.hpp). Returning it restores that address. The [journal](changes.hpp) reports support changes. GEO1 saves reconstruction inputs and sparse transfers. Incompatible versions and inconsistent provenance fail before replacing the owner. [Generation, limits and costs](../benchmarks/results/Geology.md) cover the engine service. Both games build the [view](../games/clearing/terrain.hpp) and SRV1 navigation record separately.
 
 ## Moving assemblies and hydraulic boundaries

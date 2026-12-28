@@ -1,6 +1,8 @@
 # Capability progress
 
-28 December 2026 · Audit baseline `d036351` plus the changes described below. [Current work](todo/Consolidation_and_Integration_Plan.md) · [Play](../games/README.md) · [Audit](Documentation_Audit.md)
+**[Complete capability matrix](Capability_Progress.md)** · [Research experiments](research/Comparative_Research_Register.md#experiment-status) · [Current work](todo/Consolidation_and_Integration_Plan.md) · [Play](../games/README.md) · [Audit](Documentation_Audit.md)
+
+28 December 2026 · The overview groups related behaviours and future goals. The matrix links each implementation, local check and world result separately. Its [source rows](Capability_Inventory.md#reading-the-register) include the remaining integrated tests.
 
 **Ready** means the stated capability is implemented within its limits. **Trial** means experimental or partial. **Planned** and **Deferred** have no implementation in the scope named. **✓** links to a separate correctness check of the stated behaviour. A dash leaves the verification claim open. **Live** marks use in the first persistent reference site. These four terrain entries share one generator and save format. Water, mechanics and weather still run in separate experiments. An isolated lab or benchmark stays **Pending** even if playable and tested.
 
@@ -72,7 +74,8 @@ The [inventory](Capability_Inventory.md) owns stable behaviour IDs and world che
 | Listener wind, fire, boiling and liquid impact audio | Trial | — | Pending | [SND-02](Capability_Inventory.md#sound-as-observation) · [S-20](Implementation_Status.md#subsystems) |
 | Versioned local saves and bounded input replay | Ready | ✓ | Pending | [RUN-03](Capability_Inventory.md#publication-replay-and-measurement) · [S-24](Implementation_Status.md#subsystems) · [checks](../tests/drift_log.cpp) |
 | Streaming a persistent multi-system world | Planned | — | Pending | [S-24](Implementation_Status.md#subsystems) |
-| Networking, shared subscriptions and AoI recovery | Deferred | — | Pending | [Plan](todo/Consolidation_and_Integration_Plan.md#integration-order) |
+| In-process observer sharing and recovery of replaceable state | Trial | ✓ | Pending | [C3](../benchmarks/results/Observation.md) · [checks](../tests/observation.cpp) · [trace](../benchmarks/results/2026-12-28-observation.csv) |
+| Networking, live subscriptions and transport recovery | Deferred | — | Pending | [Plan](todo/Consolidation_and_Integration_Plan.md#integration-order) |
 | Gameplay integration in two separate lab clients | Trial | — | Pending | [RUN-04](Capability_Inventory.md#publication-replay-and-measurement) · [F-08](Implementation_Status.md#foundation) |
 | Performance controls for sparse and clustered activity | Trial | — | Pending | [RUN-07](Capability_Inventory.md#publication-replay-and-measurement) · [F-37](Implementation_Status.md#foundation) |
 | Full combined world workload and optimization | Planned | — | Pending | [F-37](Implementation_Status.md#foundation) |

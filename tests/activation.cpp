@@ -113,6 +113,40 @@ void rollback() {
     reject([&]{MaterialActivity::restore(before);});
 }
 
+void simultaneous() {
+    Pair p(128,4);
+    p.step();
+    p.step(375);
+    // One support moves 496 m. The new site also has a deck. A partial
+    // overlap there must reject even the already staged falls at the old site.
+    auto valid=p.fixed;
+    auto before=p.actual.checkpoint();
+    p.fixed.shift(0,4*124+1.25);
+    reject([&]{p.step(625);});
+    check(p.actual.checkpoint()==before);
+    p.fixed=valid;
+    p.fixed.shift(0,4*124);
+    // An input due at the intervention competes with an opposing impulse.
+    // Both apply once, alongside the deck change and a duplicate sweep.
+    AppliedLoad inputs[]={{1,{},{0,18,0}},{1,{},{0,-6,0}}};
+    Box sweep{{x(0)-1,.75,-1},{x(0)+1,1,1}};
+    auto q=p.step(625,inputs,{&sweep,1});
+    check(q.evaluated==8 && q.solved==4 && q.qualified==4 && q.visits==9);
+    check(p.actual.time(65).evaluated==1000 && p.actual.time(128).evaluated==2000);
+    double v=12/p.actual.body(1).mass(1).kg;
+    near(p.actual.body(1).velocity(1).y,v-9.81*625/60000);
+    // Retire the cursor in flight. Requalification may not erase velocity.
+    for(size_t i=0;i<=Journal::capacity;i+=2) {
+        p.fixed.shift(31,-4);
+        p.fixed.shift(31,4);
+    }
+    q=p.step();
+    check(q.missingHistory && q.evaluated==128 && q.solved==4);
+    near(p.actual.body(1).velocity(1).y,v-9.81*1625/60000);
+    for(int i=0;i<32;++i) p.step();
+    check(!p.step().evaluated);
+}
+
 void interruption() {
     Pair p(8);
     p.step();
@@ -252,6 +286,29 @@ void excavation() {
     check(wake.evaluated==1 && wake.solved==1 && active.time(right).sleeping);
     check(active.body(left).centre(left).y<start.y);
     for(int i=0;i<10;++i) step(fixed,land.journal());
+    // Branch while the first cube is in flight. Remove the other support
+    // without disturbing the original single-cut checkpoint comparison.
+    {
+        auto cut=land;
+        auto driven=active,control=eager;
+        auto startRight=driven.body(right).centre(right);
+        check(cut.dig(2,cut.surface(2,z)-1,z));
+        auto changed=support(cut);
+        for(int i=0;i<35;++i) {
+            auto a=driven.advance(1000,changed,cut.journal());
+            auto b=control.advance(1000,changed,cut.journal());
+            if(!i) check(a.solved==2 && a.evaluated==2);
+            check(a.impacts==b.impacts);
+            near(a.normalImpulse,b.normalImpulse);
+            near(a.lossJ,b.lossJ);
+            for(auto id:{left,right}) {
+                check(driven.body(id).centre(id)==control.body(id).centre(id));
+                check(driven.body(id).velocity(id)==control.body(id).velocity(id));
+            }
+        }
+        near(driven.body(right).centre(right).y,startRight.y-1);
+        check(driven.time(left).sleeping && driven.time(right).sleeping && cut.count()==2);
+    }
     auto original=fixed;
     auto history=land.journal();
     land=Geology::restore(land.checkpoint());
@@ -293,6 +350,7 @@ void host() {
 int main() {
     discovery();
     rollback();
+    simultaneous();
     interruption();
     incoming();
     excavation();

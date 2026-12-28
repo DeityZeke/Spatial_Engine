@@ -94,7 +94,8 @@ Geology::Column Geology::column(int i,int j) const {
     double x=i+.5,z=j+.5;
     double rough=noise(x,z,6,key+23),drift=noise(x,z,23,key+24);
     double layers=noise(x,z,149,key+25);
-    c.top=int(std::floor(landscape(x,z,key)+.5));
+    c.elevation=landscape(x,z,key);
+    c.top=int(std::floor(c.elevation+.5));
     c.soil=c.top-int(std::clamp(2.8+2*drift+rough-.025*std::max(0,c.top-95),0.,6.));
     c.weather=c.soil-3-int(2*rough);
     c.cover=c.top<29?(drift>0?Rock::clay:Rock::sand):
@@ -153,6 +154,17 @@ Geology::Column Geology::column(int i,int j) const {
     return c;
 }
 
+std::pair<int,int> Geology::Column::upperGap() const {
+    std::pair<int,int> result{};
+    for(unsigned i=0;i<n;++i) {
+        auto [lo,hi]=gaps[i];
+        if(lo<top && (result.first==result.second || hi>result.second)) result=gaps[i];
+    }
+    for(unsigned pass=0;pass<n;++pass) for(unsigned i=0;i<n;++i)
+        if(gaps[i].first<result.first && gaps[i].second>=result.first && result.first<result.second)
+            result.first=gaps[i].first;
+    return result;
+}
 Rock Geology::baseline(const Column &c,int y) const {
     if(y>=c.top) return Rock::air;
     for(unsigned i=0;i<c.n;++i)
@@ -179,24 +191,32 @@ int Geology::surface(int x,int z) const {
     while(y> -bottom && sample(c,y-1)==Rock::air) --y;
     return y;
 }
-void Geology::fill(int x,int y,int z,int w,int h,int d,std::span<Rock> out) const {
+void Geology::fill(int x,int y,int z,int w,int h,int d,std::span<Rock> out,
+                   std::span<float> elevations) const {
     valid(w>0 && h>0 && d>0 && w<=256 && h<=256 && d<=256 &&
           x<=INT_MAX-w && y<=INT_MAX-h && z<=INT_MAX-d && out.size()==size_t(w*h*d));
+    valid(elevations.empty() || elevations.size()==size_t(w*d));
     bool complete=inside(x,z) && inside(x+w-1,z+d-1) && y>=-bottom;
     if(!complete) {
         for(int k=0;k<d;++k) for(int i=0;i<w;++i) {
             auto c=column(x+i,z+k);
+            if(!elevations.empty()) elevations[i+w*k]=float(c.elevation);
             for(int j=0;j<h;++j) out[i+w*(j+h*k)]=sample(c,y+j);
         }
         return;
     }
     // Conservative bounds on v1 relief (< 512 m) and the deepest
     // formation transition (>= -180 m). Excavation can still cut granite.
+    if(!elevations.empty() && (y>=512 || y+h<=-192)) {
+        for(int k=0;k<d;++k) for(int i=0;i<w;++i)
+            elevations[i+w*k]=float(relief(x+i+.5,z+k+.5));
+    }
     if(y>=512) {std::fill(out.begin(),out.end(),Rock::air);return;}
     if(y+h<=-192) std::fill(out.begin(),out.end(),Rock::granite);
     else {
         for(int k=0;k<d;++k) for(int i=0;i<w;++i) {
             auto c=column(x+i,z+k);
+            if(!elevations.empty()) elevations[i+w*k]=float(c.elevation);
             for(int j=0;j<h;++j) out[i+w*(j+h*k)]=baseline(c,y+j);
         }
     }

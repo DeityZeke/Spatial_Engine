@@ -1,7 +1,9 @@
 # Validate repository-local links and the distinct acceptance and preservation records.
 # Run from any working directory. No build tree or network required.
+param([switch]$UpdateMatrix)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
+. (Join-Path $PSScriptRoot 'capability_matrix.ps1')
 $paths=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 $files=git -C $root -c core.quotepath=false ls-files --cached --others --exclude-standard
 if ($LASTEXITCODE) {throw 'Cannot enumerate repository files'}
@@ -59,6 +61,25 @@ foreach($prefix in 'F','S') {
     }
 }
 if($catalog.Count -ne 64 -or $status.Count -ne 64){$errors.Add('Check catalogue and status counts')}
+# Reviewed catalogue at 0bc24fe. A deliberate criterion revision must update
+# this digest in the same review. Normalize line endings, retain row order.
+$criteria=($pages['docs/Verification_and_Benchmarking.md'].Split([char]10) |
+    Where-Object {$_ -cmatch '^\| [FS]-\d\d '} | ForEach-Object {$_.TrimEnd([char]13)}) -join [char]10
+$hasher=[Security.Cryptography.SHA256]::Create()
+try {
+    $hash=[BitConverter]::ToString($hasher.ComputeHash([Text.Encoding]::UTF8.GetBytes($criteria))).Replace('-','')
+} finally { $hasher.Dispose() }
+if($hash -ne '5BD80C1AF18E158D8306A892F6B8CAEA86666CA6ED2A0E5347FBC4A69056CA21'){
+    $errors.Add('Formal acceptance criteria differ from the reviewed catalogue')
+}
+foreach($id in $status.Keys){
+    $fields=$status[$id].Split('|').Trim()
+    if($fields[3] -cnotin 'Planned','Explored','Demonstrated','Integrated','Verified' -or
+       ($fields[3] -eq 'Verified' -and $fields[4] -notmatch '\]\(')){
+        $errors.Add("Invalid acceptance status or missing evidence for $id")
+    }
+}
+$beforeInventory=$errors.Count
 $inventory=Get-RegisterRows 'docs/Capability_Inventory.md' '([A-Z]+-\d{2,})'
 # Preservation IDs are append-only. Additional families and later IDs are allowed.
 $baseline=@{SP=9;GEO=10;MAT=8;HEAT=9;FIRE=9;AIR=19;STEP=11;WATER=16
@@ -69,9 +90,51 @@ foreach($family in $baseline.Keys) {
         if(!$inventory[$id]){$errors.Add("Missing preservation row $id")}
     }
 }
+$blank=[string][char]0x2014
+$resultLink='\]\(\.\./benchmarks/results/[^)]+\)'
+$sourceLink='\]\(\.\./(src|games|examples|benchmarks)/[^)]+\)'
+$testLink='\]\(\.\./(tests|games|benchmarks)/[^)]+\)'
 foreach($id in $inventory.Keys) {
-    $fields=$inventory[$id].Split('|')
-    if($fields.Length -ne 13 -or $fields[11].Trim() -notin 'Pending','Implemented','Verified'){$errors.Add("Invalid inventory row $id")}
+    $v=$inventory[$id].Split('|').Trim()
+    if($v.Length -ne 16 -or $v[11] -cnotin 'Pending','Implemented','Verified' -or
+       $v[12] -cnotin 'Ready','Trial','Planned','Deferred' -or
+       $v[13] -cnotin 'Open','Partial','Verified' -or
+       $v[9] -cnotin 'Preserve','Merge','Reference only','Replace','Defer' -or
+       !$v[3] -or !$v[8] -or !$v[10]){
+        $errors.Add("Invalid inventory row $id")
+        continue
+    }
+    if($v[12] -in 'Ready','Trial'){
+        if($v[4] -notmatch $sourceLink){$errors.Add("Missing implementation for $id")}
+    }elseif($v[11] -ne 'Pending' -or $v[13] -ne 'Open'){
+        $errors.Add("Unimplemented capability claims verification or world use for $id")
+    }
+    if($v[13] -ne 'Open' -and $v[5] -notmatch $testLink){$errors.Add("Missing local check for $id")}
+    if($v[6] -ne $blank -and $v[6] -notmatch $resultLink){$errors.Add("Missing benchmark result for $id")}
+    if(($v[11] -eq 'Pending' -and $v[14] -ne $blank) -or
+       ($v[11] -ne 'Pending' -and $v[14] -notmatch $resultLink)){
+        $errors.Add("World status lacks matching evidence for $id")
+    }
+    $proof=[regex]::Match($v[14],'\[world check\]\((\.\./benchmarks/results/[^)]+)\)')
+    if(($v[11] -eq 'Verified') -ne $proof.Success -or ($proof.Success -and
+       ($v[13] -ne 'Verified' -or $v[14] -notmatch "$resultLink.*\[world check\]" -or
+       $v[5].Contains($proof.Groups[1].Value) -or
+       $v[14].Substring(0,$proof.Index).Contains('('+$proof.Groups[1].Value+')')))){
+        $errors.Add("Integrated verification needs a distinct result for $id")
+    }
+}
+$matrixPath='docs/Capability_Progress.md'
+if($inventory.Count -and $errors.Count -eq $beforeInventory){
+    $expected=New-CapabilityMatrix $pages['docs/Capability_Inventory.md']
+    $actual=[string]$pages[$matrixPath]
+    if($actual.Replace("`r`n","`n") -cne $expected){
+        if($UpdateMatrix){
+            [IO.File]::WriteAllText((Join-Path $root $matrixPath),$expected,[Text.UTF8Encoding]::new($false))
+            & $PSCommandPath
+            return
+        }
+        $errors.Add("Stale $matrixPath. Run check_docs.ps1 -UpdateMatrix")
+    }
 }
 $progress=$pages['docs/Progress_Tracker.md']
 $tracked=@{}
@@ -89,15 +152,55 @@ foreach($line in $progress.Split([char]10)) {
     foreach($m in [regex]::Matches($line,'\b[A-Z]+-\d{2,}\b')){
         $id=$m.Value
         if(!$inventory[$id] -and !$status[$id]){$errors.Add("Unknown tracker ID $id")}
-        if($inventory[$id] -match '\| (Implemented|Verified) \|'){$hasWorldEvidence=$true;$tracked[$id]=$true}
+        if(!$inventory[$id]){continue}
+        $v=$inventory[$id].Split('|').Trim()
+        if($v[11] -in 'Implemented','Verified'){$hasWorldEvidence=$true;$tracked[$id]=$true}
+        if($v[12] -cne $state -or ($v[13] -eq 'Verified') -ne $checked){
+            $errors.Add("Summary disagrees with inventory for $id")
+        }
     }
     if($live -ne $hasWorldEvidence){$errors.Add("World status disagrees with inventory $line")}
 }
 foreach($id in $inventory.Keys) {
-    if($inventory[$id] -match '\| (Implemented|Verified) \|' -and !$tracked[$id]){
+    if($inventory[$id].Split('|')[11].Trim() -in 'Implemented','Verified' -and !$tracked[$id]){
         $errors.Add("Missing shared-world tracker entry for $id")
     }
 }
 if(!$inventory.Count -or !$progress){throw 'Missing preservation or progress register'}
+$researchPath='docs/research/Comparative_Research_Register.md'
+$research=Get-RegisterRows $researchPath '([A-Z]+-\d{2,})'
+$questions=@{CP=9;SL=10;LI=6;GR=11;IN=14}
+foreach($family in $questions.Keys){
+    foreach($i in 1..$questions[$family]){
+        $id='{0}-{1:00}' -f $family,$i
+        if(!$research[$id]){$errors.Add("Missing experiment $id")}
+    }
+}
+foreach($id in $research.Keys){
+    $v=$research[$id].Split('|').Trim()
+    if($v.Length -ne 10 -or $v[2] -notmatch '\]\(' -or $v[3] -cnotin 'Lead','Read' -or
+       $v[4] -cnotin 'Yes','No' -or $v[5] -cnotin 'Yes','No' -or
+       $v[6] -cnotin 'Yes','Part','No' -or
+       $v[7] -cnotin 'Selected','Trial','Rejected','Deferred','Blocked' -or !$v[8]){
+        $errors.Add("Invalid experiment record $id")
+        continue
+    }
+    if($v[4] -eq 'Yes'){
+        if($v[8] -notmatch '\]\(\.\./\.\./(src|games|benchmarks|examples)/(?!results/)[^)]+\)'){
+            $errors.Add("Missing experiment implementation for $id")
+        }
+    }elseif($v[5] -ne 'No' -or $v[6] -ne 'No' -or $v[7] -in 'Selected','Trial','Rejected'){
+        $errors.Add("No local implementation for claimed experiment outcome $id")
+    }
+    if($v[5] -eq 'Yes' -and $v[8] -notmatch '\]\(\.\./\.\./benchmarks/results/[^)]+\)'){
+        $errors.Add("Missing experiment measurement for $id")
+    }
+    if($v[6] -eq 'Yes' -and $v[8] -notmatch '\]\(\.\./\.\./(tests/|games/[^)]+_check\.|benchmarks/[^/]+\.cpp)'){
+        $errors.Add("Missing experiment check for $id")
+    }
+    if($v[7] -eq 'Selected' -and ($v[3] -ne 'Read' -or $v[5] -ne 'Yes' -or $v[6] -ne 'Yes')){
+        $errors.Add("Selection without source, measurement and check for $id")
+    }
+}
 if($errors.Count){$errors;throw "$($errors.Count) documentation errors"}
-"Checked $($pages.Count) Markdown files, $count local links, $($status.Count) acceptance IDs and $($inventory.Count) preservation IDs."
+"Checked $($pages.Count) Markdown files, $count local links, $($status.Count) acceptance IDs, $($inventory.Count) preservation IDs and $($research.Count) experiments."

@@ -8,37 +8,69 @@ int base(double x) {return int(std::floor(x/Terrain::tile))*Terrain::tile;}
 unsigned slot(int x,int z) {
     return (unsigned(x)&127)/8+16*((unsigned(z)&127)/8);
 }
+unsigned ring(int y) {
+    return unsigned((y%Terrain::height+Terrain::height)%Terrain::height);
+}
 unsigned address(int x,int y,int z) {
-    return ((unsigned(x)&7)+8*(unsigned(z)&7))*24+unsigned(y)/8;
+    auto h=ring(y);
+    return h/Terrain::slab*Terrain::slabWords+((unsigned(x)&7)+8*(unsigned(z)&7))*(Terrain::slab/8)+h%Terrain::slab/8;
 }
 }
 Terrain::Terrain():pages(slots) {
     cuts.reserve(Geology::editLimit);
 }
 std::vector<uint32_t> Terrain::atlas(const Geology &g) {
-    records::valid(g.extent()==side && g.seed()==Geology::defaultSeed);
+    records::valid(g.extent()==side && g.seed()==Geology::defaultSeed && g.count()==0);
     std::vector<uint32_t> result(mapWords);
-    for(int z=0;z<mapSize;++z) for(int x=0;x<mapSize;++x)
-        result[x+z*mapSize]=std::bit_cast<uint32_t>(float(g.relief(x*mapPitch-side/2,z*mapPitch-side/2)));
+    for(int z=0;z<mapSize;++z) for(int x=0;x<mapSize;++x) {
+        auto c=g.column(std::min(x*mapPitch-side/2,side/2-1),std::min(z*mapPitch-side/2,side/2-1));
+        auto [a,b]=c.upperGap();
+        unsigned k=2*(x+z*mapSize);
+        result[k]=std::bit_cast<uint32_t>(float(c.elevation));
+        result[k+1]=unsigned(g.sample(c,c.top-1)) | ((unsigned(a)&4095u)<<4) | ((unsigned(b)&4095u)<<16);
+    }
     return result;
 }
 std::vector<unsigned> Terrain::prepare(Vec eye) {
     std::vector<unsigned> changed;
-    low=int(std::floor((eye.y+32)/64))*64-height/2;
+    // Overlap leaves at least 64 m usable above and below the camera.
+    // A deadband avoids re-publishing when reversing at the same seam.
+    if(!reuseVertical) low=int(std::floor((eye.y+32)/64))*64-height/2;
+    else if(std::abs(eye.y-(low+height/2))>=slab)
+        low=int(std::floor((eye.y+slab*.5)/slab))*slab-height/2;
     int x0=base(eye.x)-span/2,z0=base(eye.z)-span/2;
     for(int z=z0;z<z0+span;z+=tile) for(int x=x0;x<x0+span;x+=tile) {
         unsigned id=slot(x,z);
         auto &p=pages[id];
-        if(p.ready && p.x==x && p.z==z && p.low==low) continue;
-        static_assert(unsigned(Rock::unknown)<16);
+        bool admit=!p.ready || p.x!=x || p.z!=z;
+        if(!admit && !p.dirty && p.low==low) continue;
+        p.changed=p.dirty;
+        if(admit) p.changed|=1u<<bands;
+        auto needed=[&](int y) {
+            return admit || (!reuseVertical && p.low!=low) || y<p.low || y>=p.low+height ||
+                   (p.dirty&(1u<<(ring(y)/slab)));
+        };
         std::array<Rock,tile*tile*height> material;
-        ground.fill(x,low,z,tile,height,tile,material);
-        for(int k=0;k<tile;++k) for(int i=0;i<tile;++i) for(int j=0;j<height;j+=8) {
-            uint32_t bits=0;
-            for(int b=0;b<8;++b) bits|=unsigned(material[i+tile*(j+b+height*k)])<<(4*b);
-            p.words[address(i,j,k)]=bits;
+        for(int y=low;y<low+height;) {
+            if(!needed(y)) {y+=slab;continue;}
+            int first=y;
+            do {
+                p.changed|=1u<<(ring(y)/slab);
+                y+=slab;
+            } while(y<low+height && needed(y));
+            int h=y-first;
+            std::array<float,tile*tile> elevations;
+            ground.fill(x,first,z,tile,h,tile,std::span(material).first(tile*tile*h),
+                        admit?std::span<float>(elevations):std::span<float>{});
+            if(admit) for(unsigned a=0;a<elevations.size();a++)
+                p.words[bands*slabWords+a]=std::bit_cast<uint32_t>(elevations[a]);
+            for(int k=0;k<tile;k++) for(int i=0;i<tile;i++) for(int j=0;j<h;j+=8) {
+                uint32_t bits=0;
+                for(int b=0;b<8;++b) bits|=unsigned(material[i+tile*(j+b+h*k)])<<(4*b);
+                p.words[address(i,first+j,k)]=bits;
+            }
         }
-        p.x=x;p.z=z;p.low=low;p.ready=true;
+        p.x=x;p.z=z;p.low=low;p.ready=true;p.dirty=0;
         changed.push_back(id);
     }
     return changed;
@@ -47,7 +79,8 @@ Rock Terrain::resident(Cell c) const {
     auto [x,y,z]=c;
     auto &p=pages[slot(x,z)];
     if(!p.ready || p.x!=base(x) || p.z!=base(z) || y<p.low || y>=p.low+height) return Rock::unknown;
-    return Rock((p.words[address(x,y-p.low,z)]>>(4*((y-p.low)&7)))&15);
+    if(p.dirty&(1u<<(ring(y)/slab))) return Rock::unknown;
+    return Rock((p.words[address(x,y,z)]>>(4*(ring(y)&7)))&15);
 }
 bool Terrain::free(Vec p) const {
     return std::abs(p.x)<side/2-.25 && std::abs(p.z)<side/2-.25 &&
@@ -55,6 +88,7 @@ bool Terrain::free(Vec p) const {
            ground.sample(int(std::floor(p.x)),int(std::floor(p.y)),int(std::floor(p.z)))==Rock::air;
 }
 void Terrain::visit(Walker &w,unsigned mark) {
+    if(inspectRim(w)) exact=false;
     follow=false;section=false;
     switch(mark) {
     case 2:w={ground.entrance(),0,-.29};break;
@@ -62,8 +96,14 @@ void Terrain::visit(Walker &w,unsigned mark) {
     case 4:w={ground.oreView(),0,0};break;
     case 5:w={ground.chamber(),0,0};section=true;break;
     case 6:w={{-210,415,-1060},-.09,-.41};break;
+    case 7:w={{-205.5,62,-17},0,-std::atan2(9.,2.5)};exact=true;diagnostic=0;break;
+    case 8:w={{-74.5,ground.surface(-75,-197)+2.4,-196.5},-.143,-.154};break;
+    case 9:w={{-109.5,ground.surface(-110,610)+2.4,610.5},-.45,-.30};break;
     default:w={ground.overlook(),-.143,-.154};break;
     }
+}
+bool Terrain::inspectRim(const Walker &w) const {
+    return exact && !section && length(w.eye-Vec{-208,52,-16})<19;
 }
 void Terrain::toggleSection(Walker &w) {
     follow=false;
@@ -117,7 +157,8 @@ std::optional<Terrain::Target> Terrain::target(const Walker &w) const {
 }
 void Terrain::invalidate(Cell c) {
     auto &p=pages[slot(c[0],c[2])];
-    if(p.x==base(c[0]) && p.z==base(c[2])) p.ready=false;
+    if(p.ready && p.x==base(c[0]) && p.z==base(c[2]) && c[1]>=p.low && c[1]<p.low+height)
+        p.dirty|=1u<<(ring(c[1])/slab);
 }
 const char *Terrain::excavate(const Walker &w) {
     if(section) return "Return to a 3D view to dig";
@@ -173,6 +214,8 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
                    w.eye.y<=560 && (section || result.free(w.eye)));
     for(auto [x,y,z]:result.cuts)
         records::valid(g.parcel(x,y,z)!=nullptr);
+    // Open a resumed dry-basin inspection with its physical route visible.
+    result.exact=!result.section && length(w.eye-Vec{-208,52,-16})<19;
     camera=w;
     return result;
 }

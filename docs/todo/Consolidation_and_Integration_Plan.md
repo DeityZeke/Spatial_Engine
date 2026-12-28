@@ -20,17 +20,21 @@ Each change should identify the authoritative owner, supported shapes and operat
 
 C2 now discovers wakes from spatial changes and swept arrivals. It splits advancement at physical interventions, compares to eager motion and requalifies after lost evidence or restart. The caller owns fixed supports and pending interventions. Unsupported geometry or failed motion rejects the packet. The [two-column trial](../../benchmarks/results/Activation.md#a-cut-in-generated-terrain) couples a real geological edit to a sleeping block headlessly. Moving structures, pending loads and replay in the playable site remain integrated checks.
 
+[Further C2 checks](../../benchmarks/results/Observation.md#c2-follow-through) cover a move of 496 m, a failed retry, simultaneous impulses, retirement in flight and a second geological cut. Keep the original reserve policy. The comparison gave no repeatable benefit for reserving all candidates.
+
 ## Activity and observation
 
 - **Area of Simulation (AoS)** follows loads, contacts, pending transfers, propagation and deadlines. A distant current can require work while a nearby beam sleeps. Keep per-channel appointments and physical elapsed time separate from display rate and calendar scale.
 - **Area of Interest (AoI)** selects a consumer's records. **Publication** exposes an accepted version. **Residency** controls what is in memory. **Visibility** selects presentation. Test readers entering, leaving and teleporting against a run with no observers. An unavailable dependency cannot be interpreted as empty or asleep.
-- Compare the [Chunk × Chunk proposal](Chunk_x_Chunk_AoI_Profile.md) with direct queries and prepared source records. Vary rates, overlap and churn. Bound version histories, force recovery and charge payload preparation, storage and reconciliation to the measured trial. Defer network transport.
+- [C3's serial comparison](../../benchmarks/results/Observation.md) covers direct, dirty source, shared regional selection and prepared transitions. Share transitions for repeated compatible reads at one centre in the experiment. Keep dirty sources for dispersed interests and long gaps. Before a [broader trial](Chunk_x_Chunk_AoI_Profile.md), test real moving producers, permission changes, unavailable regions and ordered events across restart. Defer network transport.
 - Compare [detailed, reduced, analytical, statistical and dormant representations](../research/Simulation_Fidelity.md) per channel where justified. For example, keep shaft phase analytically while the supporting rock sleeps. At a transition, account for time, identities, material, work, extrema, significant gradients, boundary connections and pending transfers. Transfer authority once. Refine from current accepted state. Interrupt between appointments and test repeated transitions. Keep a fully advanced control.
 - Use sparse active records and localized notifications. Merge duplicate invalidations. Do not merge away accountable physical receipts. Check bounded queue overflow, stable ordering and failure before publication. Keep the solver-specific validity tests until there is evidence for sharing them.
 
 ## I1 · Terrain first
 
 **Implemented subset.** [I1a–c](../../benchmarks/results/Geology.md) cover a versioned seed, dry formations and caves, unit-cell excavation, stock and replay. [I1d](../../benchmarks/results/Terrain.md) covers bounded presentation and paging in both clients. Working limits include fixed geological cells, 8,192 intact parcels, no structural response and a coarse unedited far surface. The following comparison goals remain applicable as the world grows.
+
+**I1e–i follow-through.** The [dry survey](../../benchmarks/results/Terrain_Refinement.md) uses unrounded generator samples, coarse openings and reusable vertical slabs. Its shape comparison found substantial disagreement on steep ground. All physical checks still use GEO1. The [compact stock and surface trials](../../benchmarks/results/Terrain_Storage.md) remain headless. Require independent changed pieces and joint release checks before promoting receipts. The [review](../research/Consolidation_Review.md) lists other duplicate work and the evidence needed to remove it.
 
 
 Use **4 km × 4 km** as the primary reference area. Run the same seed and probes at 1 km for quick regression, 16 km for comparison and 64 km for sparse logical extent. Vary underground depth independently, initially a few hundred metres. Report logical bounds, generated and edited support, active work, resident memory and drawn area separately. No dense world allocation or new global resolution follows from these sizes.
@@ -43,7 +47,12 @@ Use **4 km × 4 km** as the primary reference area. Run the same seed and probes
 
 ## Integration order
 
-**Next bounded test · I2a.** Take a depression in the generated terrain and derive its spill elevation and finite capacity from current occupancy. Admit a known volume, settle it against the W1 control, cut the rim from both clients and measure the outflow and remaining stock. Restore mid-release, repeat without a viewer and close the mass ledger including water in transit. Reject unknown downstream support before committing an edit. Resolve the reach when reflections matter. Keep snow, waves and basin-wide erosion for later.
+**Next bounded test · I2a.** Start at **7** in both clients, seed 3701. [Dry discovery](../../src/terrain_boundary.hpp) from (−211, −16) gives 12 m³ at a 53 m lip. [The test](../../tests/terrain_boundary.cpp) checks the closed layer with W1 and a connected route after excavation. Restrict the first liquid experiment to known metre cells. Use GEO1 for support and all edits. Recompute the receiver from the current revision before changing ownership. A path to a drop alone gives no outflow rate or receiving capacity.
+
+1. Fill that layer with a known finite inventory. Compare level, energy and overflow against W1. Record terrain version and seed.
+2. Excavate (−206, 52, −15). Stage the material transfer, capacity change, outgoing inventory and receiving geometry together. Reject unknown or unsupported geometry and a conflicting refill without moving either stock.
+3. Measure the release through actual downstream cells with a finite receiver and delayed arrival. Charge liquid in transit once. Compare the interrupted run, the unobserved run and both clients against uninterrupted mass, energy, level and transfer order.
+4. Save mid-release, unload both ends, reverse the order of visits and restore. Exercise the final failed write and duplicate delivery. Use resolved reaches when reflections matter. Defer snow, waves and basin-wide erosion.
 
 
 | Stage | New shared-world checks |

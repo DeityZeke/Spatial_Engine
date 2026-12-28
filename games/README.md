@@ -11,7 +11,7 @@ See [build and play](../README.md#build-and-play) for setup. In a local Windows 
 | Experiment and controls | Microvoxel | Traditional 3D | Try this |
 |---|---|---|---|
 | [Woodland clearing](clearing/README.md#try-the-cabin) | [Play](microvoxel/Play.cmd) | [Play](traditional_3d/Play.cmd) | Walk up to the door and press **E**. Try **K** for the ridge, **M** for the hearth or **J** for the thermal lab. |
-| [Terrain](clearing/README.md#terrain) | [Terrain](microvoxel/Terrain.cmd) | [Terrain](traditional_3d/Terrain.cmd) | Press **3** for a cave and **4** for ore. Aim at nearby rock, press **X** to excavate one cubic metre, then **R** to put it back. |
+| [Terrain](clearing/README.md#terrain) | [Terrain](microvoxel/Terrain.cmd) | [Terrain](traditional_3d/Terrain.cmd) | **7** visits a dry basin. Press **X** to cut the rim and **R** to return the soil. **8** and **9** visit a hillside and a lake bed. **B** cycles terrain diagnostics. |
 | [Village](clearing/README.md#walk-the-village) | [Village](microvoxel/Village.cmd) | [Village](traditional_3d/Village.cmd) | Compare the four heated houses with their sixteen cold neighbours. |
 | [Modular cabin](clearing/README.md#modular-cabin-and-village) | [ModularCabin](microvoxel/ModularCabin.cmd) | [ModularCabin](traditional_3d/ModularCabin.cmd) | Visit the cabin beside the stream. |
 | [Modular village](clearing/README.md#modular-cabin-and-village) | [ModularVillage](microvoxel/ModularVillage.cmd) | [ModularVillage](traditional_3d/ModularVillage.cmd) | Inspect shared building components. **F1** frames the village. |

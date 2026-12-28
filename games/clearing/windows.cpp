@@ -183,7 +183,8 @@ struct Game {
         until=0;
         if(k==VK_F12) capture=true;
         else if(k=='H') show=!show;
-        else if((k>='1' && k<='6') || k==VK_HOME) terrain->visit(player,k==VK_HOME?1:k-'0');
+        else if((k>='1' && k<='9') || k==VK_HOME) terrain->visit(player,k==VK_HOME?1:k-'0');
+        else if(k=='B') terrain->diagnostic=(terrain->diagnostic+1)%10;
         else if(k=='M') terrain->exact=!terrain->exact;
         else if(k=='C') terrain->toggleSection(player);
         else if(k=='L') terrain->torch=!terrain->torch;
@@ -3117,6 +3118,8 @@ void benchmarkAssets(Game &g, Display &display, Vulkan &renderer, const std::fil
 
 // Paired replay. Finish each frame for attribution, without the live pacing sleep.
 // Capture checks are separate from the measured population.
+#include "terrain_study.inl"
+
 void benchmarkRenderer(Game &g, Display &display, Vulkan &renderer, const std::filesystem::path &dir) {
     auto id = std::string(g.style == Style::grid ? "grid-" : "mesh-") + (g.direct ? "gpu" : "cpu");
     std::ofstream out(dir/("renderer-"+id+".csv"));
@@ -4108,7 +4111,8 @@ int play(Style style, int argc, char **argv) {
         bool night=walls || lightCheck || (argc==2 && std::string_view(argv[1])=="--night-village");
         bool town=night || (argc==2 && std::string_view(argv[1])=="--modular-village");
         bool modular=moduleCheck || town || (argc==2 && std::string_view(argv[1])=="--modular-cabin");
-        bool terrain=argc==2 && std::string_view(argv[1])=="--terrain";
+        bool survey=argc==2 && std::string_view(argv[1])=="--terrain-study";
+        bool terrain=survey || (argc==2 && std::string_view(argv[1])=="--terrain");
         auto shader = (dir / (terrain ? "terrain.spv" : modular ? "modules.comp.spv" : yard ? "yard.comp.spv" : surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
         auto prefix=(dir/(modular?"modules":yard?"yard":"surface")).string();
         if (argc == 2 && std::string(argv[1]) == "--array-bench") {
@@ -4158,7 +4162,7 @@ int play(Style style, int argc, char **argv) {
         std::unique_ptr<Vulkan> backend;
         if (!baseline) {
             try {
-                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words,(modular||surfaces)?prefix.c_str():nullptr,terrain?Terrain::slots*Terrain::pageWords:yard?Yard::tailWords:0,modular,capacity);
+                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words,(modular||surfaces)?prefix.c_str():nullptr,terrain?Terrain::tailWords:yard?Yard::tailWords:0,modular,capacity);
             } catch (const std::exception &e) {
                 if (wallCheck || lightCheck || moduleCheck || renderBench || assetCheck || compare || yardCheck || (requested && std::string_view(requested)=="gpu"))
                     throw;
@@ -4166,7 +4170,7 @@ int play(Style style, int argc, char **argv) {
             }
         }
         if (!backend)
-            backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,assets.words,(modular||surfaces)?prefix.c_str():nullptr,terrain?Terrain::slots*Terrain::pageWords:yard?Yard::tailWords:0,modular,capacity);
+            backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,assets.words,(modular||surfaces)?prefix.c_str():nullptr,terrain?Terrain::tailWords:yard?Yard::tailWords:0,modular,capacity);
         if(yard) {
             auto &lib=g.inspection->yard->lib;
             lib.packed.assign(assets.words.begin(),assets.words.begin()+lib.directory+lib.slots);
@@ -4187,6 +4191,10 @@ int play(Style style, int argc, char **argv) {
         }
         if (!scripted && !benchmark)
             ShowWindow(display.win, SW_SHOW);
+        if(survey) {
+            terrainStudy(g,display,renderer,dir);
+            return 0;
+        }
         if(yardCheck) {
             benchmarkYard(g,display,renderer,dir);
             return 0;

@@ -2,7 +2,8 @@
 ## Shared spatial observation, versioned publication and parallel state distribution
 
 **Design specification — CxC.1**  
-**Status:** Proposed experimental profile; not yet implemented or benchmarked  
+**Status** · A [serial headless comparison](../../benchmarks/results/Observation.md) tested shared selection and prepared transitions on 28 December 2026. Parallel distribution, transport and durable event recovery remain proposals.
+
 **Date:** 2026-12-27  
 **Companion architecture:** *Spatial_Publication_and_Distribution_Kernel_Proposal_v3.md*  
 **Intended audience:** Kernel developers, network engineers, simulation developers, and Codex implementation agents.

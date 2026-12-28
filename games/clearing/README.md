@@ -10,7 +10,11 @@ The default render target and screenshots are **1920 × 1080**. The starting win
 
 Open **[Microvoxel Terrain](../microvoxel/Terrain.cmd)** or **[Traditional 3D Terrain](../traditional_3d/Terrain.cmd)**. Both survey the same 4 km × 4 km dry landscape. The generator and transfer rules are shared. Saves are separate. This is the first site in the [reference world](../../docs/todo/Consolidation_and_Integration_Plan.md). The woodland cabin and earlier labs have their own worlds.
 
-[![View along the valley](terrain.png)](terrain.png)
+[![View along the valley](../../benchmarks/results/terrain/refined-ridge.jpg)](../../benchmarks/results/Terrain_Views.md)
+
+**Try the rim cut first.** Press **7** with labels visible. The mint patch maps the dry depression up to the first lip at 53 m. Keep the crosshair where it lands and press **X**. One cubic metre of soil moves to stock. The amber strip follows 11 cells to lower ground. **F5**, **6**, **F9** brings you back to the opened route. Press **R** to put the soil back. The colours show a geometric test. No liquid is present.
+
+[![Dry route from the cut](../../benchmarks/results/terrain/spill.jpg)](../../benchmarks/results/terrain/spill.jpg)
 
 | Key | Try this |
 |---|---|
@@ -18,14 +22,18 @@ Open **[Microvoxel Terrain](../microvoxel/Terrain.cmd)** or **[Traditional 3D Te
 | **WASD**, **Q / E**, **Shift**, **Ctrl** | Fly, descend or ascend, travel quickly or slowly. Drag the mouse or use arrows to look around. **G** follows the top surface. |
 | **2**, **3**, **L** | Look into the cave mouth and fly forward. Jump to the chamber. Switch the survey lamp off and on. |
 | **4**, **X**, **R** | Face the copper seam. Dig twice. Stock rises to 2 m³ and 6.60 tonnes. Return the last piece to its original position. Move clear first. |
-| **M** | Switch between rounded relief and unit cells nearby. The reticle always selects the first occupied cell within 14 m in 3D. |
+| **M** | Inspect the nearby metre cells used by excavation. The reticle always selects the first occupied cell within 14 m in 3D. |
+| **7**, **8**, **9** | Inspect the dry basin in cells view, fly across a grassy hill or visit a dry lake bed. |
+| **B** | Cycle shaded, unlit, normals, cover and slope, occlusion, direct sun, detail weights, pixel footprint, cell difference and geological material. |
 | **5**, **C** | Inspect the chamber section or toggle a vertical section at your location. Slide with **A/D**, change elevation with **Q/E** and depth with **W/S**. The reticle reads the cut. Exit with **C**. A cursor inside rock returns to the surface. |
-| **F5**, **F9** | Save the cuts, stock, view position and section mode. Load after travelling to another site or restarting. Lamp, cell view and surface following reset on load. |
+| **F5**, **F9** | Save and restore cuts, stock, position and section mode. The view resets on load and selects cells near the basin so you can see the route again. |
 | **F3**, **F4**, **H**, **F12**, **Esc** | Inspect timing, export the profile, hide labels, capture the frame or leave. |
 
-[![Copper-bearing fracture in the chamber](terrain-chamber.png)](terrain-chamber.png)
+[![Copper-bearing fracture in the chamber](../../benchmarks/results/terrain/refined-cave.jpg)](../../benchmarks/results/terrain/refined-cave.jpg)
 
-The flight camera tests a point. This site has no body dynamics, flowing water or atmosphere yet. Each **X** transfers one intact cubic metre, up to 8,192 outstanding pieces. This survey pitch leaves the game's finer working scale open. Look closely with **M** when aiming near a rounded edge. The distant relief beyond 48 m drops material detail, including cavities and edits. Return to see the actual cut. The [terrain report](../../benchmarks/results/Terrain.md) describes the costs and visual limits.
+**Reading the diagnostics.** Detail weights fade from cyan near the camera to red in the distance. In cell difference mode, green means similar depth, red means the smooth hit is farther away, blue means closer, and magenta means just one surface hit within 48 m. Distant comparisons are dimmed. Use **M** for a precise cut, particularly at cliffs. Section mode always reads cells.
+
+Flight checks point clearance. The dry site has no body dynamics, flowing water or atmosphere yet. Each **X** transfers one intact cubic metre, up to 8,192 outstanding pieces. The game's finer working pitch remains open. Relief blends into a 4 m atlas between 20 and 53 m. Distant cuts disappear and caves reduce to one coarse interval per sample. See the [refinement measurements](../../benchmarks/results/Terrain_Refinement.md), [matching views](../../benchmarks/results/Terrain_Views.md) and original [valley](terrain.png) and [chamber](terrain-chamber.png).
 
 ### Save slots
 
