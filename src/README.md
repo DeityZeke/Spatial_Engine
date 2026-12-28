@@ -52,6 +52,14 @@ A fully stationary group with unchanged positions and zero velocities throughout
 
 [SettledBasin](basin.hpp) owns a single finite [Liquid](water.hpp) and a derived capacity curve. [Construction](basin.cpp) checks positive-edge access uphill from one minimum through disjoint open columns with a common rim. Provide separate owners for disconnected pools. Input order gives stable floor indices. Level inverts volume in logarithmic time. A point query scans columns and returns depth and gauge pressure, zero for dry interior and no sample outside. Explicit batch references retain excess, receive withdrawals and accept overflow after validated floor edits. A rejected edit leaves both participants intact. [W0 and W1 boundaries](../docs/research/Water_and_Fluids.md) · [Checks and costs](../benchmarks/results/Settled_Basin.md)
 
+## Finite stream and shared mill profiles
+
+The optional spatial_hydraulics target links spatial_environment and spatial_mechanics. [Waterwheel](waterwheel.hpp) accepts a fresh Sluice, a PaddleRotor, a fixed choice of linked or independent operation, and winch parameters. The independent wheel uses the mechanical shaft integrator. Linking adds the rotor inertia once to the winch. The assembly then owns both motion and rack work. Do not apply a second shaft load or hand force in linked mode.
+
+[Advance](waterwheel.cpp) stages the gate and rotor together, accepting a common transfer and mean rim travel or retrying from the original state. Expose remaining water loss through flowLoss(). The inner gate's headLossJ is the gross head release in this composition. Negative shaft work returns to the flow. WWH1 wraps the drive and water state. WWL1 adds the selected game fixture. [Tests and model](../benchmarks/results/Waterwheel.md).
+
+[sharePhase](peg_phase.cpp) allows an independently qualified CylinderRig to reuse an immutable profile with exactly matching local ring geometry. Refusing a mismatch preserves both rigs. Callers choose another source or prepare locally. [Cost and scope](../benchmarks/results/Mill_Matched.md#m1w-shared-relationship-profiles).
+
 ## Geared rack winch and mill handover
 
 [WinchGate](sluice.hpp) owns a Sluice and a fixed Winch. Attach at rest. The caller supplies tooth counts, rack pitch radius and shaft inertias. The [game fixture](../games/clearing/sluice_lab.cpp) gets the inertias from gearProfile. Input travel, speed and kinetic energy derive from the same lift and velocity. Use setDrive for signed crank torque and nonnegative brake capacity in Nm. The lift threshold is the static upward threshold below the stop. A blocked shaft can carry torque without doing work.

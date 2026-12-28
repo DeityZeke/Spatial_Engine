@@ -119,6 +119,44 @@ void branches() {
     check(count==60);
 }
 using Clock=std::chrono::steady_clock;
+void shared(int count,int repeat,bool reuse) {
+    // Distinct assemblies, including heavier stones, independent controls.
+    std::vector<MillLab> mills;
+    mills.reserve(count);
+    for(int i=0;i<count;++i) {
+        auto &m=mills.emplace_back(i%2?6:2);
+        if(i%3==1) m.key('D');
+        if(i%3==2) m.key('B');
+    }
+    auto begin=Clock::now();
+    unsigned owners=0;
+    for(auto &m:mills) {
+        check(m.setRetained(true));
+        if(!reuse || !owners) {
+            check(m.preparePhase());
+            ++owners;
+        } else check(m.sharePhase(mills.front()));
+    }
+    auto prepared=Clock::now();
+    for(int tick=0;tick<60;++tick)
+        for(auto &m:mills) m.advance(.003,1./60,false,Transmission::phaseRim);
+    auto end=Clock::now();
+    // Byte comparisons and per-configuration independent controls are
+    // deliberately outside the timer. No sharing of physical state.
+    std::array<save::Bytes,6> controls;
+    for(int i=0;i<6;++i) {
+        MillLab m(i%2?6:2);
+        if(i%3==1) m.key('D');
+        if(i%3==2) m.key('B');
+        policies[5].start(m);
+        for(int tick=0;tick<60;++tick) policies[5].step(m);
+        controls[i]=m.checkpoint();
+    }
+    for(int i=0;i<count;++i) check(mills[i].checkpoint()==controls[i%6]);
+    if(repeat) std::printf("%d,%d,%d,%u,%zu,%.9g,%.9g,%d\n",count,repeat,int(reuse),owners,
+        owners*mills.front().body().phaseBytes(),std::chrono::duration<double,std::milli>(prepared-begin).count(),
+        std::chrono::duration<double,std::milli>(end-prepared).count()/60,count);
+}
 void continuous() {
     std::puts("policy,seconds,steps,flights,boundaries,fallbacks,arm_rad,work_J,peak_arm_rad,peak_mesh_rad,peak_work_J,push_disagreements,residual_J");
     struct Sample {
@@ -189,6 +227,14 @@ void timeSwitch(const MillLab &seed,Policy p,int repeat) {
 }
 int main(int argc,char **argv) {
     if(argc==1) {branches();return 0;}
+    if(argc==2 && std::string_view(argv[1])=="--share") {
+        std::puts("count,repeat,shared,profiles,profile_B,prepare_ms,mean_ms,identical");
+        for(int n:{100,1000}) for(int r=0;r<=5;++r) {
+            shared(n,r,r%2);
+            shared(n,r,!(r%2));
+        }
+        return 0;
+    }
     if(argc==2 && std::string_view(argv[1])=="--long") {continuous();return 0;}
     if(argc!=2 || std::string_view(argv[1])!="--switch") return 2;
     std::puts("policy,wind,repeat,ticks,steps,fallbacks,prepare_ms,first_ms,mean_ms,p95_ms,max_ms,arm_rad,load_J");

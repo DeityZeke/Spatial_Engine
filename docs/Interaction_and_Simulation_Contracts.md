@@ -166,6 +166,8 @@ Required preparation preserves incoming information before commit. Predictive pr
 
 ### Retaining a supported group
 
+[W5d feedback](../benchmarks/results/Waterwheel.md) solves gate travel, transferred mass, wheel torque and work for one accepted interval. Each correction starts from the same pre-step state. Failure to converge triggers subdivision or rejection without partial publication. Accounting cancels internal rack work and deducts net shaft work from gross head release.
+
 [W5b](../benchmarks/results/Winch.md) binds the winch, gate and water to one accepted interval. Use the same signed rack displacement to book shaft output and gate input. Resolve stops and direction changes before aggregating work. A held mechanism can skip the coupled step only while transfer also vanishes. Restore the drive and both energy accounts together.
 
 [W5a sluice](../benchmarks/results/Sluice.md) accepts blade movement, counterweight movement, guide and stop reactions and both water stores together. An edit to the moving mass supplies or removes energy at the current speed and height. Reject a pin inside the blade's occupied travel. A resting gate with continuing transfer remains active because decreasing pressure can release it.

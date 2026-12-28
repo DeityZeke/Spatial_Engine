@@ -327,6 +327,8 @@ These proposed variants supplement the catalog. The listed IDs identify related 
 
 | Experiment | Controlled comparison and adverse case | Checks and measurements |
 |---|---|---|
+| [Waterwheel](../benchmarks/results/Waterwheel.md) (F-02, F-37, S-10, S-24) | A finite jet with load, brake, reverse travel and a gate coupled to the shaft | Check discharge, impulse at stall, useful work bounds, feedback from opposite starts, counterweight edits, combined energy and recovery. |
+| [Shared mill profiles](../benchmarks/results/Mill_Matched.md#m1w-shared-relationship-profiles) (F-27, F-37) | Independently built identical rings with different loads | Compare preparation cost, retained bytes and physical checkpoints. Reject a mismatch and release the original owner. |
 | [Matched interactions](../benchmarks/results/Mill_Matched.md) (F-08, F-27, F-37) | Branch from the same pose before contact, brake, reversal or insertion | Measure first event and subsequent pushing separately. Include fallback counts, switch peaks and drift over three minutes. |
 | [Geared winch](../benchmarks/results/Winch.md) (F-02, F-37, S-10, S-24) | Two gear ratios, finite water, guided blade and shaft brake | Verify reflected inertia, hydrostatic breakaway, zero work at stall, negative work on descent, restart and separate loss accounts. |
 | [Phase-dependent crossing](../benchmarks/results/Mill_Phase.md) (F-08, F-27, F-37, S-24) | Loaded windmill across speeds, reversals and support edits | Separate rim treatment from interval choice. Compare unwrapped shaft travel, pitch error, work and individual reconnection outcomes against two detailed bounds. Include setup and fallback costs. |

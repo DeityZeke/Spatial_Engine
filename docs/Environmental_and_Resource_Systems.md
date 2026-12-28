@@ -243,6 +243,8 @@ Dust storm: dry liftable material + sufficient wind + particle transport. Firest
 
 **W2b transition.** [BasinSpill](../src/README.md#settling-a-spill) can replace eligible resting W2 tiles with a single W1 inventory and exact signed corrections to its projection. Check global departure from the inferred level, wet boundaries and temperature before retiring the field. A chain of individually small surface differences can fail this check. [Measurements](../benchmarks/results/Basin_Spill.md) include both retirement and full expansion.
 
+**W5c and W5d waterwheel.** The [combined owner](../src/waterwheel.hpp) converts a portion of the integrated head release to signed shaft work. Debit that work before reporting residual flow dissipation. An opposing counterweight may raise the water loss above the head release. A stalled wheel still allows discharge. Flow is quasi-steady and the channel has no separate inventory.
+
 **W5b geared opening.** [Shaft work](../benchmarks/results/Winch.md) raises or lowers the blade through the rack. The changing guide load affects start torque and acceleration. A stationary crank can coexist with continued transfer, including while on the brake. The fluid still dissipates its head loss at the opening.
 
 **W5a variable opening.** [Sluice](../benchmarks/results/Sluice.md) uses the integrated horizontal pressure difference on the wet blade to load its guides. Only the open, wetted section admits transfer. Credit mass and sensible heat to the opposite column once. Track the reduction in gravitational energy as head loss. A future downstream machine must claim its share before that loss is booked. The blade receives no direct vertical work from horizontal water pressure.

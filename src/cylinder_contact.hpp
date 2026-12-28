@@ -95,6 +95,9 @@ public:
     bool retained() const {return crossing.count!=0;}
     bool requestedRetention() const {return requested;}
     bool preparePhase();
+    // Attach immutable limits from an independently qualified twin.
+    // A rejected match leaves both choices and all physical state intact.
+    bool sharePhase(const CylinderRig &source);
     bool phaseReady() const {return bool(profile);}
     size_t phaseBytes() const;
     // Local arc trials change the numerical path. The default always uses

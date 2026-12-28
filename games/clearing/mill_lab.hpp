@@ -18,6 +18,7 @@ public:
     const auto &body() const {return rig;}
     bool setRetained(bool enable) {return rig.setRetained(enable);}
     bool preparePhase() {return rig.preparePhase();}
+    bool sharePhase(const MillLab &source) {return rig.sharePhase(source.rig);}
     const auto &settings() const {return controls;}
     Rigid frame() const;
     Vec air() const;

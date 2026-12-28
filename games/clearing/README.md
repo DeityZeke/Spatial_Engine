@@ -6,6 +6,26 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Waterwheel Lab
+
+Launch [Microvoxel](../microvoxel/WaterwheelLab.cmd) or [Traditional 3D](../traditional_3d/WaterwheelLab.cmd). Start a numbered trial and press **P**. Both tanks are finite. Watch how the wheel slows as the levels approach each other.
+
+![Linked waterwheel and weighted rack](waterwheel.png)
+
+| Trial | What to try |
+|---|---|
+| 1 · Coast | Unloaded wheel. Compare speed and power with 2. |
+| 2 · Load | Starts with 9 Nm resistance. Press **Space** to close the gate. The wheel can still drive the load from stored rotation. |
+| 3 · Brake | Water flows past the stopped wheel. Compare torque and power, then press **F** to release it. |
+| 4 · Reverse | Start with the higher water on the right. **R** exchanges the stores at any time. |
+| 5 · Shut | Start sealed. **Space** opens the gate. |
+| 6 / 7 · Linked | A 32 kg weight opens the blade while the current tries to close it. Start sealed or fully open. Compare the gaps after three seconds, then wait for the head to fall. |
+| 8 / 9 · Linked | A 20 kg weight balances the blade, 25 kg favours opening. Compare how much water gets through. |
+
+**A / D** remove or add 1 Nm of load in 1–5, or 1 kg of counterweight in 6–9. **F** toggles the brake. **G** switches to energy. **V** cycles views. Drag to orbit and use **W / S** to zoom. **T** slows time. Press **period** to step while paused. **F5 / F9** save and restore, **Home** resets, **H** hides controls and **Esc** exits.
+
+In 6–9 the wheel is physically linked to a short rack stroke. It can turn only part of a revolution and can be driven backwards by the weight. Positive flow goes right. Negative shaft work means the rotor is returning energy to the stream. Output is signed rack work in linked trials. The trial name describes the starting setup. [Measurements and limitations](../../benchmarks/results/Waterwheel.md).
+
 ## Sluice Lab
 
 Open [Microvoxel](../microvoxel/SluiceLab.cmd) or [Traditional 3D](../traditional_3d/SluiceLab.cmd). Each number key starts a paused trial. The name at the top identifies the starting setup. Read the line below it for the blade's current motion.

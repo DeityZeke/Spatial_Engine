@@ -78,6 +78,31 @@ void history(Transmission mode,unsigned kit) {
     else check(rims && !flights && !bound && !miss);
 }
 
+void sharing() {
+    MillLab twin(6),control(6);
+    check(twin.setRetained(true) && control.setRetained(true));
+    {
+        MillLab first;
+        auto original=twin.checkpoint();
+        check(!twin.sharePhase(first));
+        check(first.setRetained(true) && first.preparePhase());
+        check(twin.sharePhase(first) && original==twin.checkpoint());
+        auto mounts=first.body().geometry();
+        for(auto &p:mounts[0].parts) if(p.centre.x || p.centre.y) p.radius*=.98;
+        CylinderRig other(mounts,first.body().support());
+        check(other.setRetained(true) && !other.sharePhase(first.body()) && !other.phaseReady());
+        first.key('G');
+        check(!first.body().phaseReady() && twin.body().phaseReady() && !twin.sharePhase(first));
+    }
+    check(twin.body().phaseReady());
+    for(int i=0;i<240;++i) {
+        twin.advance(.003,dt,false,Transmission::phaseRim);
+        control.advance(.003,dt,false,Transmission::phaseRim);
+        check(twin.checkpoint()==control.checkpoint());
+    }
+    twin.key('G');
+    check(!twin.body().phaseReady() && control.body().phaseReady());
+}
 void changeSupport() {
     MillLab lab;
     lab.setRetained(true);
@@ -109,6 +134,7 @@ void changeSupport() {
 }
 
 int main() {
+    sharing();
     changeSupport();
     for(auto mode:{Transmission::rim,Transmission::phase,Transmission::phaseRim,Transmission::phaseShort}) {
         firstHit(mode,1);

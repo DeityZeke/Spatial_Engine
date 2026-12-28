@@ -110,6 +110,23 @@ struct CylinderRig::PhaseProfile {
 
 size_t CylinderRig::phaseBytes() const {return profile?sizeof(PhaseProfile):0;}
 
+bool CylinderRig::sharePhase(const CylinderRig &source) {
+    if(!retained() || !source.profile || crossing.count!=source.crossing.count) return false;
+    // qualify() already proves axes and clearance of non-ring parts for
+    // each machine. Require exact local support and all cyclic offsets.
+    // Mass, sails, angular state and attached loads stay with each owner.
+    for(int j=0;j<2;++j) {
+        const auto &a=mounts[j],&b=source.mounts[j];
+        if(a.origin!=b.origin) return false;
+        for(int k=1;k<=crossing.count;++k) {
+            auto &p=a.parts[a.parts.size()-k],&q=b.parts[b.parts.size()-k];
+            if(p.centre!=q.centre || p.radius!=q.radius || p.length!=q.length) return false;
+        }
+    }
+    profile=source.profile;
+    return true;
+}
+
 bool CylinderRig::preparePhase() {
     if(profile) return true;
     if(!retained()) return false;

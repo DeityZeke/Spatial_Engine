@@ -12,6 +12,10 @@ See the [results index](results/README.md) for recorded measurements. Choose a [
 
 Build `spill_bench` and `traction_bench` with or without the games. [Spill protocol](results/Finite_Spill.md) compares local work with a full sweep, a fixed wet footprint inside growing terrain and a widely active bed. Count flight and collected water. [Traction protocol](results/Disc_Traction.md) compares 60 and 240 Hz trajectories. Run again with `--population` for 64 Hz rolling, polling and known edits among balanced discs. Include final time catch-up.
 
+## Waterwheel and shared profiles
+
+[waterwheel_bench](waterwheel.cpp) emits 48-second histories or `--population` measurements. [Results](results/Waterwheel.md). The existing mill_matched_bench adds `--share` for [M1w](results/Mill_Matched.md#m1w-shared-relationship-profiles). Both are explicit clearing targets with headless execution.
+
 ## Winch and matched mill interactions
 
 [winch_bench](winch.cpp) uses the playable gear profiles and reports 11 trials at three frequencies. Use `--population` for 1,000 independent drives. [W5b results](results/Winch.md).

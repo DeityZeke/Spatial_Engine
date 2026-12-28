@@ -16,6 +16,7 @@
 #include "pipe_lab.hpp"
 #include "lever_lab.hpp"
 #include "sluice_lab.hpp"
+#include "wheel_lab.hpp"
 #include "traction_lab.hpp"
 #include <numbers>
 #include "heat_array.hpp"
@@ -170,17 +171,19 @@ struct Game {
     std::optional<BlockLab> blocks;
     std::optional<LeverLab> lever;
     std::optional<SluiceLab> sluice;
+    std::optional<WheelLab> wheel;
     std::optional<PipeLab> pipeLab;
     std::optional<SpillLab> spill;
     std::optional<TractionLab> traction;
     std::optional<TrainLab> train;
-    bool workbench() const {return pipeLab || lever || sluice || spill || traction;}
+    bool workbench() const {return pipeLab || lever || sluice || wheel || spill || traction;}
     bool pairedLab() const {return workbench() || blocks || mill || yawLab || peg || train || gearLab;}
     // Called only for pairedLab(). Keep controls and save selection in sync.
     auto withPair(auto visit) {
         if(pipeLab) return visit(*pipeLab,"PipeLab");
         if(lever) return visit(*lever,"LeverLab");
         if(sluice) return visit(*sluice,"SluiceLab");
+        if(wheel) return visit(*wheel,"WaterwheelLab");
         if(spill) return visit(*spill,"SpillLab");
         if(traction) return visit(*traction,"TractionLab");
         if(blocks) return visit(*blocks,"BlockLab");
@@ -204,6 +207,7 @@ struct Game {
             if(pipeLab) step(*pipeLab);
             else if(lever) step(*lever);
             else if(sluice) step(*sluice);
+            else if(wheel) step(*wheel);
             else if(spill) step(*spill);
             else if(traction) step(*traction);
             else if(blocks) {
@@ -240,7 +244,9 @@ struct Game {
                                          {-.73,-.27,1.32},{0,-.78,1.58}};
             constexpr double lanes[][3]={{-.11,-.13,2.74},{0,0,2.74},{-.55,-.22,3.18},
                                          {-.23,-.17,.895},{.66,-.32,1.06}};
-            auto &pose=pipeLab?pipes[gearView]:lever?levers[gearView]:sluice?gates[gearView]:
+            constexpr double wheels[][3]={{-.21,-.21,3.23},{0,0,3.05},{.68,-.45,3.32},
+                                          {-.23,-.16,1.14},{.25,-.19,1.36}};
+            auto &pose=wheel?wheels[gearView]:pipeLab?pipes[gearView]:lever?levers[gearView]:sluice?gates[gearView]:
                        spill?trays[gearView]:lanes[gearView];
             player.yaw=pose[0];player.pitch=pose[1];distance=pose[2];
         } else if(blocks) {
@@ -293,6 +299,7 @@ struct Game {
                 if(pipeLab) pipeLab.emplace();
                 else if(lever) lever.emplace();
                 else if(sluice) sluice.emplace();
+                else if(wheel) wheel.emplace();
                 else if(spill) spill.emplace();
                 else if(traction) traction.emplace();
                 else if(blocks) blocks.emplace();
@@ -333,6 +340,9 @@ struct Game {
                         slowTick=0;
                     } else if(lever) {
                         lever=LeverLab::restore(save::read(file));
+                        slowTick=0;
+                    } else if(wheel) {
+                        wheel=WheelLab::restore(save::read(file));
                         slowTick=0;
                     } else if(sluice) {
                         sluice=SluiceLab::restore(save::read(file));
@@ -2469,6 +2479,7 @@ struct Display {
 #include "pipe_view.inl"
 #include "lever_view.inl"
 #include "sluice_view.inl"
+#include "wheel_view.inl"
     void draw(Game &g, Vulkan &renderer) {
         g.update(renderer);
         // Draw HUD primitives in logical coordinates. Restore device pixels
@@ -2482,6 +2493,7 @@ struct Display {
             if(g.pipeLab) drawPipe(g,renderer);
             else if(g.lever) drawLever(g,renderer);
             else if(g.sluice) drawSluice(g,renderer);
+            else if(g.wheel) drawWheel(g,renderer);
             else if(g.spill) drawSpill(g,renderer);
             else if(g.traction) drawTraction(g,renderer);
             else if(g.blocks) drawBlocks(g,renderer);
@@ -4091,6 +4103,10 @@ int play(Style style, int argc, char **argv) {
             g.sluice.emplace();
             g.machineKey(VK_HOME);
         }
+        if(argc==2 && std::string_view(argv[1])=="--waterwheel-lab") {
+            g.wheel.emplace();
+            g.machineKey(VK_HOME);
+        }
         if(argc==2 && std::string_view(argv[1])=="--spill-lab") {
             g.spill.emplace();
             g.machineKey(VK_HOME);
@@ -4218,7 +4234,7 @@ int play(Style style, int argc, char **argv) {
             auto now = Clock::now();
             credit += std::chrono::duration<double>(now - last).count();
             last = now;
-            sample.mode = g.pipeLab ? "pipe" : g.lever ? "lever" : g.sluice ? "sluice" : g.spill ? "spill" : g.traction ? "traction"
+            sample.mode = g.wheel ? "waterwheel" : g.pipeLab ? "pipe" : g.lever ? "lever" : g.sluice ? "sluice" : g.spill ? "spill" : g.traction ? "traction"
                           : g.blocks ? "blocks" : g.mill ? "mill" : g.yawLab ? "yaw" : g.peg ? (g.peg->field()?"sails":g.peg->perpendicular()?"cross":"pegs") : g.train ? "train" : g.gearLab ? (g.gearLab->solver()?"contact":"gears") : g.machine ? "mechanical" : g.site ? (g.site->trial?(g.site->experimental()?"air-experimental":g.site->adaptive()?"air-series":"air-control"):g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
                           : g.array     ? "array"
                           : g.lab     ? "lab"

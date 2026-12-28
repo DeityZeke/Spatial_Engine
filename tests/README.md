@@ -27,6 +27,10 @@
 
 [settled_basin](basin.cpp) compares levels and pressure to independent lattice counts, checks separate owners on opposite sides of a crest and rejects unsupported geometry. Fill, drain, displacement and repeated edit controls reconcile liquid kg and sensible joules. [Evidence](../benchmarks/results/Settled_Basin.md)
 
+## Waterwheel and shared profiles
+
+[waterwheel](waterwheel.cpp) verifies falling head, torque at stall, reverse travel and work, signed flow, feedback, dry behaviour, rejected changes and coupled restart. [wheel_lab](wheel_lab.cpp) audits the whole machine after edits, all nine trials, both scene styles and persistence. [mill_phase](mill_phase.cpp) checks sharing across different loads, independent lifetimes, invalidation, rejected geometry and deterministic advancement.
+
 ## Winch and shaft handover
 
 [sluice](sluice.cpp) solves the smooth-guide acceleration independently at the input shaft. Check rack work, reflected inertia, dry brake, negative input work, impacts, rejection and 2,400 randomized coupled restarts. [sluice_lab](sluice_lab.cpp) exercises all nine presets and checks the crank, brake and pin. [mill_phase](mill_phase.cpp) includes the rim fallback and short-flight options in both directions and repeated restore checks. The [M1v harness](../benchmarks/results/Mill_Matched.md) measures event differences separately from cumulative drift.

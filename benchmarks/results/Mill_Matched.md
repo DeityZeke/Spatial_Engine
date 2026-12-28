@@ -4,6 +4,19 @@
 
 **When given the same pose, all seven policies accepted the same 40 of 60 sleeve insertions.** [M1u](Mill_Phase.md) let the shafts evolve independently before the edit. Its disagreement tells us how much the history matters. These two tests answer different questions.
 
+## M1w shared relationship profiles
+
+27 December 2026 · following 12adab9 · [Raw setup and running times](2026-12-27-m1w-profiles.csv) · [Sharing checks](../../tests/mill_phase.cpp)
+
+An independently built rotor can attach an existing immutable profile after its own crossing qualification and exact comparison of the two local ring supports. Origins, peg order, centres, radii and lengths must agree. Loads, inertia, bearing motion, time and work remain local. The application chooses the source explicitly. Repositioning or detaching one machine leaves other references valid. A mismatched or missing profile is refused without disturbing an existing reference.
+
+| Mills | Preparation, independent | Preparation, shared | Profile bytes, independent | Profile bytes, shared | Mean tick, independent | Mean tick, shared |
+|---:|---:|---:|---:|---:|---:|---:|
+| 100 | 27.094 ms | 0.391 ms | 237,600 | 2,376 | 0.298 ms | 0.296 ms |
+| 1,000 | 265.084 ms | 1.193 ms | 2,376,000 | 2,376 | 3.012 ms | 2.969 ms |
+
+Run `build/mill_matched_bench.exe --share` in the same Release environment as below. One warmup, five measured repeats alternating order, median of each metric. Time qualification and profile construction or matching together, excluding assembly construction. Advance 60 startup ticks with phaseRim using six combinations of standard or heavy stone and standard, stronger or braked wind operation. Every final checkpoint matched its independently prepared control byte for byte. Profile bytes exclude allocator overhead and the existing per-rig pointer. This optimization changes preparation and retained memory. No general cache or automatic promotion was introduced.
+
 ## Short branches
 
 Advance a detailed 3 mrad mill once to generate each starting point, then copy the whole physical state before selecting a policy. Each branch lasts 30 ticks at 60 Hz. Compare paired ticks to detailed 1.5 mrad motion. This is a numerical comparison internal to the engine. Some windows overlap.
