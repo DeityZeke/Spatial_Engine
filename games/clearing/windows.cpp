@@ -265,10 +265,13 @@ struct Game {
                                             {0,-1.41,2.79},{.4,-.66,.85}};
             constexpr double ramps[][3]={{-.15,-.16,2.32},{0,0,2.28},{-.70,-.38,2.44},
                                          {.26,-.26,1.18},{.07,-.12,.87}};
+            constexpr double inclines[][3]={{-.08,-.105,2.32},{0,0,2.3},{-.62,-.36,2.62},
+                                            {.45,-.27,2.4},{.07,-.12,.87}};
             constexpr double wheels[][3]={{-.21,-.21,3.23},{0,0,3.05},{.68,-.45,3.32},
                                           {-.23,-.16,1.14},{.25,-.19,1.36}};
             auto &pose=wheel?wheels[gearView]:pipeLab?pipes[gearView]:lever?levers[gearView]:sluice?gates[gearView]:
-                       spill?trays[gearView]:impact && impact->ramps()?ramps[gearView]:
+                       spill?trays[gearView]:impact && impact->rolling()?inclines[gearView]:
+                       impact && impact->ramps()?ramps[gearView]:
                        impact?(impact->stack()?pyramids[gearView]:impacts[gearView]):lanes[gearView];
             player.yaw=pose[0];player.pitch=pose[1];distance=pose[2];
         } else if(blocks) {
@@ -435,7 +438,7 @@ struct Game {
             if(valley && k>='1' && k<='5') {
                 gearView=unsigned(k-'1');
                 viewPair();
-            } else if(valley && k=='6') {
+            } else if(valley && (k=='6' || k=='7')) {
                 notice=valley->key(k);
                 gearView=0;
                 viewPair();
@@ -450,7 +453,7 @@ struct Game {
                 slowTick=0;
             } else if(canStep() && k==VK_OEM_PERIOD && paused) gearTick();
             else if(auto message=withPair([k](auto &lab,const char *){return lab.key(k);})) {
-                if(impact && k>='1' && k<='8') {gearView=0;viewPair();}
+                if(impact && k>='1' && k<='9') {gearView=0;viewPair();}
                 if(impact || ((workbench() || blocks || mill || yawLab) ? (k>=(lever?'0':'1') && k<='9') || (wheel && k=='C') : peg ? k>='1' && k<=(peg->perpendicular()?'9':'7') :
                    ((k>='1' && k<='3') || k=='M' || k=='C') && (train?train->body().accepted().time:gearLab->time())==0)) {
                     paused=true;
@@ -1666,7 +1669,7 @@ struct Game {
             player.pitch=std::clamp(player.pitch+(keys[VK_UP]-keys[VK_DOWN])*.019,-1.42,workbench()?.04:.28);
             if(valley) {
                 distance=std::clamp(distance*(1.+(keys['S']-keys['W'])*.018),2.,52.);
-                player.pitch=std::clamp(player.pitch,-1.42,-.20);
+                player.pitch=std::clamp(player.pitch,-1.42,valley->tank()?0.:-.20);
             } else distance=std::clamp(distance+(keys['S']-keys['W'])*.012,.60,(yawLab && gearView==1) || mill || blocks || workbench()?3.8:2.2);
             if(!paused) {
                 if(pairedLab()) {

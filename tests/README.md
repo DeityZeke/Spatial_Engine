@@ -27,6 +27,12 @@
 
 [settled_basin](basin.cpp) compares levels and pressure to independent lattice counts, checks separate owners on opposite sides of a crest and rejects unsupported geometry. Fill, drain, displacement and repeated edit controls reconcile liquid kg and sensible joules. [Evidence](../benchmarks/results/Settled_Basin.md)
 
+## Rolling and displacement
+
+- [rolling](rolling.cpp) checks the onset of slip on a rotated incline, a skid ending in rolling, edge and corner impulses, a sphere pair across a gap, a loaded wedge, dormancy, tilt and removal via the journal. Compare with the plane and pair references and check rejection before acceptance. [impact_lab](impact_lab.cpp) runs all twelve pairs of surface and launch settings, energy closure and IMP4 replay including malformed recipes. [Rate sweep](../benchmarks/results/Rolling.md).
+- [buoyancy](buoyancy.cpp) checks displaced volume by direct clipping, free fall, damped recovery, neutral and grounded cases, external ballast, retained poses, fill and overflow, heat and restart. [natural_lab](natural_lab.cpp) checks sight lines through the tank, the geometry and draw budget, interventions and switching between FLT1, RCH1 and VLY1. [Tank results](../benchmarks/results/Buoyancy.md).
+- Build the targets and run `ctest --test-dir build --output-on-failure -R "rolling|buoyancy|impact_lab|natural_lab"`. The last two need the game library. The engine cases also run with the games excluded.
+
 ## Finite contact and dynamic channels
 
 - [finite](finite.cpp) checks analytical chord impacts, randomized segment clearance, seam traversal, two-edge support and wake, a second hit after deflection and rejected placements. [impact_lab](impact_lab.cpp) sweeps 96 starts and five receiver histories, checks the 43/44 cm and 86/87 cm transitions and replays IMP3. [M3c measurements](../benchmarks/results/Finite_Contact.md) include an independent trajectory and the M3s rerun.

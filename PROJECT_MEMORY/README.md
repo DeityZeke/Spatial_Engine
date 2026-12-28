@@ -2,6 +2,16 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-27 · Rolling, slip and guided flotation
+
+After a971969. Both clients use the shared [lab controls](../games/clearing/README.md). The [status register](../docs/Implementation_Status.md) and [checks](../tests/README.md#rolling-and-displacement) cover the new evidence. The master remains unchanged.
+
+- **M3d.** ImpactLab.cmd **9, P** races two 1 kg spheres on parallel 12° slopes for one second. **K** cycles launch, **E** lower grip, **J** stops at the first metre, **V** changes view and **Tab** switches follow target. The gold reference slides freely. From rest it leads by 29.3 cm. With topspin (**K** three times) the grippy teal ball leads by 8.4 cm. The shell stripe uses the actual pose. IMP4 replays settings and tick. [Measurements](../benchmarks/results/Rolling.md) cover 12 cases at five rates. Trial 9 uses 240 Hz, maximum 4.25 mm position discrepancy at 1 s against the plane. Trial 8 retains its normal-only 960 Hz.
+- **Mechanism.** [LocalSupport](../src/local_support.hpp) takes an optional inelastic contact law per population. Tangential impulses transfer spin at a common point. Zero point slip can still mean active motion. The normal-only default remains available. Angular and linear integration defects are separate from endpoint work. No rolling resistance or general solid contact. Keep the standalone controls.
+- **W6c.** NaturalWaterLab.cmd **7, F** starts a 36 m³ tank and shows forces. **D** dips, **B / X** add or remove iron, **A / R** add or drain 4 m³. Two plates leave 87.5 mm exposed. A third sinks the settled assembly in 1.82 s. Removing one permits a slow rise. [Buoyancy](../src/buoyancy.cpp) uses one material pose, compound mass, a derived section curve and a settled pool with spill accounting. Ballast swaps prepared assemblies under fresh IDs. FLT1 wraps BOY1 and the material checkpoint. [Measurements](../benchmarks/results/Buoyancy.md) include direct clipping, a damped release and overflow. Motion is vertical only. No wave or channel feedback. The decorative trim and transparent water have no authority.
+- **Checked.** Release 77/77 Vulkan, 77/77 CPU clearing and 58/58 engine only. Played both labs in both 1920 × 1080 Vulkan clients, including mid-motion replay, alternate views, spin changes, dipping, grounding, refloating, overflow, emptying and switching scenes. Fixed profile clamping, arrow visibility and shallow water tint. The read-only SpatialLab notes on water containers were conceptual comparisons only.
+- **Proposed next.** [General moving material and a finite basin/channel boundary](../docs/todo/Mechanical_Physics_and_Engineering.md#integration-checkpoint-and-proposed-consolidation) before a floating log obstruction. Keep one spatial authority. Follow with a measured consolidation phase and integrated benchmark scene. The O1–O6 outline is advisory.
+
 ## 2026-12-27 · Finite contacts and dynamic channels
 
 After 639fdb8. Both clients consume the same experiments. The earlier trials, master, general scheduler and renderer stay in place. [Status](../docs/Implementation_Status.md) · [controls](../games/clearing/README.md) · [tests](../tests/README.md#finite-contact-and-dynamic-channels).

@@ -2,7 +2,7 @@ void drawNatural(Game &g,Vulkan &renderer) {
     auto &lab=*g.valley;
     if(g.dirty) {
         // Retain terrain and its forest until an accepted edit changes the bed.
-        // Replace just the water surfaces and stream geometry on ordinary ticks.
+        // Replace only the moving surface, float and markers on ordinary ticks.
         if(g.valleyUploaded!=lab.terrainKey()) {
             auto forest=lab.woodland(g.style);
             g.frame.geometry=lab.terrain(g.style);
@@ -19,7 +19,7 @@ void drawNatural(Game &g,Vulkan &renderer) {
     camera.daylight=.97f;
     // The valley uses the preview ripple. In the flume, moving highlights
     // should stop or reverse with the measured current.
-    camera.time=lab.reach()?0.f:float(lab.body().water.seconds());
+    camera.time=lab.tank()?float(lab.tank()->rig.seconds()):lab.reach()?0.f:float(lab.body().water.seconds());
     for(int i=0;i<3;++i) {
         camera.forward[i]=float(f[i]);
         camera.eye[i]=float(eye[i]);
@@ -33,6 +33,27 @@ void drawNatural(Game &g,Vulkan &renderer) {
         caption(x,y,text,color,316);
     };
     auto phase=g.paused?"Paused":lab.resting()?"Settled":g.contactSlow?"Slow":"Live";
+    if(auto *tank=lab.tank()) {
+        const auto &w=tank->rig;
+        auto state=w.grounded()?"On bed":w.resting()?"Afloat":w.speed()>.005?"Rising":
+            w.speed()<-.005?(w.draft()>0?"Sinking":"Falling"):"Free";
+        line(14,14,gold,"FLOAT   /   %s   %s",view.name,phase);
+        line(14,44,ivory,"%.1f s    Water %.2f m3",w.seconds(),w.m3());
+        line(354,14,mint,"Level %.3f m    %s",w.level(),state);
+        line(354,44,ivory,"Draft %.3f m    %+.2f m/s",w.draft(),w.speed());
+        line(694,14,gold,"Iron %u/%u    Total %.1f kg",tank->ballast(),FloatTank::maxBallast,w.kg());
+        line(694,44,ivory,"Displaced %.4f m3",w.displacedM3());
+        if(lab.arrows()) {
+            line(14,74,ivory,"Spilled %.3f m3",w.spillM3());
+            line(354,74,mint,"Lift %.2f kN",w.liftN()*.001);
+            line(694,74,gold,"Weight %.2f kN",w.kg()*w.gravity*.001);
+        }
+        if(GetTickCount64()<g.until) caption(14,lab.arrows()?106:76,g.notice,gold);
+        caption(14,472,"D Dip    B Add iron    X Remove iron    A Fill 4 m3    R Drain 4 m3    F Forces",mint);
+        caption(14,503,"1 Tank   2 Profile   3 Deck   4 Gauge   5 Plan   6 New channel   7 New valley   W S Zoom",gold);
+        caption(14,534,"P Run / pause    . Step    T Slow    Home Reset    F5 Save    F9 Load    H Hide    Esc Exit",ivory);
+        return;
+    }
     if(auto *reach=lab.reach()) {
         const auto &w=reach->water;
         constexpr unsigned mid=Reach::length/2;
@@ -52,7 +73,7 @@ void drawNatural(Game &g,Vulkan &renderer) {
         }
         if(GetTickCount64()<g.until) caption(14,lab.arrows()?106:76,g.notice,gold);
         caption(14,472,"A Warm pulse    B Cold tailwater    R Drain tail    D Gate    F Flow arrows",mint);
-        caption(14,503,"1 Flume    2 Profile    3 Inlet    4 Gate    5 Tail    6 New valley    V View    W S Zoom",gold);
+        caption(14,503,"1 Flume   2 Profile   3 Inlet   4 Gate   5 Tail   6 New valley   7 Float tank   W S Zoom",gold);
         caption(14,534,"P Run / pause    . Step    T Slow    Home Reset    F5 Save    F9 Load    H Hide    Esc Exit",ivory);
         return;
     }
@@ -74,6 +95,6 @@ void drawNatural(Game &g,Vulkan &renderer) {
     }
     if(GetTickCount64()<g.until) caption(14,lab.arrows()?106:76,g.notice,gold);
     caption(14,472,"A Add    R Remove    D Dam    B Bypass    E Cut outlet    L Landing ledge    F Flow",mint);
-    caption(14,503,"1 Valley   2 Map   3 Falls   4 Dam   5 Bypass   6 New channel   V View   W S Zoom",gold);
+    caption(14,503,"1 Valley   2 Map   3 Falls   4 Dam   5 Bypass   6 New channel   7 Float tank   W S Zoom",gold);
     caption(14,534,"P Run / pause    . Step    T Slow    Home Reset    F5 Save    F9 Load    H Hide    Esc Exit",ivory);
 }

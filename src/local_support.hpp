@@ -13,6 +13,11 @@ struct LocalStep {
     size_t faces{},edgesHit{},corners{};
     double lossJ{},integrationJ{};
     Vec wallImpulse{};
+    // Loaded contacts with friction enabled. Slip is the largest final
+    // relative tangent speed (m/s). Endpoint friction work is part of
+    // lossJ. Include integrationJ once for the complete energy balance.
+    size_t sliding{},sticking{};
+    double maxSlip{},frictionJ{};
 };
 
 // Single writer. One time for the entire population, one pose per ball in
@@ -37,10 +42,13 @@ class LocalSupport {
     double time{},interval{};
     Revision cursor{};
     Vec acceleration{},reaction{};
+    ContactLaw law;
     size_t links{},loaded{},edgesHit{},corners{};
     Body3 sample(DomainId) const;
 public:
-    explicit LocalSupport(std::vector<Body3>);
+    // One coefficient pair for all contacts in this population. Only
+    // non-bouncing solid spheres. Zero grip keeps the normal-only solve.
+    explicit LocalSupport(std::vector<Body3>,ContactLaw={});
     // Supply successive snapshots and the paired journal from ONE owner.
     // Fixed geometry edits occur at accepted boundaries. Box and GridBox
     // solids may be arbitrarily oriented. Each trial drift is bounded by

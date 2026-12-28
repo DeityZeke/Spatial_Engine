@@ -72,6 +72,8 @@ struct SupportStep {
     Vec wallImpulse{};
     double lossJ{},integrationJ{}; // endpoint contact work and implicit step dissipation
     bool reused{};
+    unsigned sliding{};
+    double maxSlip{},frictionJ{};
 };
 namespace contacts { struct Row; }
 class BallRest {
@@ -84,7 +86,7 @@ class BallRest {
     SupportStep receipt{};
     friend SupportStep settleBalls(std::span<Body3>,double,Vec,std::span<const BallPlane>,BallRest *);
     friend SupportStep settle(std::span<Body3>,double,Vec,std::span<const BallPlane>,BallRest *,
-                              std::span<const std::vector<BallPlane>>,std::vector<contacts::Row> &);
+                              std::span<const std::vector<BallPlane>>,std::vector<contacts::Row> &,ContactLaw);
 };
 // First-order frictionless settling. One bounded step, no bounce. Rejects
 // displacement exceeding half a radius. The caller can retry at smaller dt.

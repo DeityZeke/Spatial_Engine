@@ -34,6 +34,11 @@ At 10,000 stacks, owner storage was 12.8 MB and serialized state was 3.84 MB. In
 
 The solver uses four force intervals per 60 Hz call and one per 480 Hz call. The loss estimates depend on where impact falls in that interval. Define numerical remainder as external work less mechanical energy change, collision loss and estimated sliding loss. The twin drop produced −0.156 J at 60 Hz and +1.187 J at 480 Hz against about 254 J of gravitational energy. Halving the interval did not uniformly reduce this error. No remainder feeds heat, production or wear. Trial 2 has one sample, so the second coordinates are unused. The trial timer includes counters and per-call time sampling. Rendering and persistence are separate.
 
+## Rolling and displacement
+
+- [M3d](Rolling.md) compares 12 launches and surfaces at five rates against the standalone plane. In one second from rest the free slider gained 29.3 cm over the roller. The rolling ball led by 8.4 cm when both launched with topspin.
+- [W6c](Buoyancy.md) compares the tank with direct clipping and a damped oscillator. Two plates leave 87.5 mm above the surface. Three sink the raft. A separate overflow run measures how much water leaves solely because the raft moves.
+
 ## Finite contact and dynamic channels
 
 - [M3c](Finite_Contact.md) compares a release onto a finite ramp with a ballistic calculation. The 960 Hz lab trial matched the first feature for all 86 measured starts. The 240 Hz sweep missed two. The original 1,000-body removal still wakes nine, with a 92.3 µs first solve. Simultaneous collapse at 10,000 peaked at 58.22 ms.

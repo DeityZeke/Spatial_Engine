@@ -101,8 +101,85 @@ void dynamicChannel() {
     before.back()^=1;
     try {NaturalLab::restore(before);check(false);} catch(const std::invalid_argument &) {}
 }
+
+void floatViews(const NaturalLab &lab) {
+    auto before=lab.checkpoint();
+    const auto &rig=lab.tank()->rig;
+    auto sheet=lab.surface(false);
+    check(!sheet.items.empty() && lab.surface(true).items.size()<11520);
+    // The top of each material and the liquid interface can cross one
+    // another. The transparent pool must still leave the material visible.
+    Scene water,solid;
+    for(auto &item:sheet.items) {
+        auto b=item.bounds();
+        check(std::isfinite(length(b.lo)+length(b.hi)) && length(b.hi-b.lo)>0);
+        (item.color>>24==21?water:solid).items.push_back(item);
+    }
+    auto height=[](const Scene &scene,double x) {
+        auto hit=scene.first(NaturalLab::project({x,5.,0}),{0,-1,0},1.);
+        check(hit.complete && hit.closestKnown);
+        return 5.-6.*hit.closestKnown->metres;
+    };
+    if(rig.m3()) check(std::abs(height(water,1.72)-rig.level())<1e-8);
+    else check(water.items.empty());
+    check(std::abs(height(solid,.7)-(rig.bottom()+.75))<1e-8);
+    check(std::abs(height(solid,0)-(rig.bottom()+.75+.125*lab.tank()->ballast()))<1e-8);
+    for(auto style:{Style::grid,Style::mesh}) {
+        auto bed=lab.terrain(style),bank=lab.woodland(style);
+        check(!bed.items.empty() && !bank.items.empty());
+        check(bed.items.size()+bank.items.size()+11520<=32768);
+        check(std::abs(height(bed,.75))<1e-8);
+        auto v=lab.view(1);
+        auto eye=NaturalLab::project(v.focus-Vec{0,std::sin(v.pitch),std::cos(v.pitch)}*v.distance);
+        auto ray=NaturalLab::project({0,rig.bottom()+.375,0})-eye;
+        check(!bed.first(eye,ray,length(ray)).closestKnown);
+        check(!bank.first(eye,ray,length(ray)).closestKnown);
+        check(solid.first(eye,ray,length(ray)).closestKnown.has_value());
+    }
+    check(lab.checkpoint()==before);
+}
+
+void buoyantTimber() {
+    NaturalLab lab;
+    auto valley=lab.checkpoint();
+    check(lab.key('7') && lab.tank() && lab.resting());
+    auto start=lab.checkpoint();
+    check(lab.terrainKey()==18 && !lab.reach());
+    floatViews(lab);
+    check(lab.key('D') && !lab.resting());
+    for(int i=0;i<12;++i) lab.advance();
+    check(lab.tank()->rig.speed()>0);
+    auto mid=lab.checkpoint();
+    check(lab.key('F') && lab.arrows());
+    check(lab.surface(true).items.size()>lab.surface(false).items.size());
+    check(mid==lab.checkpoint());
+    auto replay=NaturalLab::restore(mid);
+    check(replay.tank() && !replay.arrows());
+    for(int i=0;i<60;++i) {lab.advance();replay.advance();}
+    check(replay.checkpoint()==lab.checkpoint());
+    for(int i=0;i<3;++i) check(lab.key('B'));
+    for(int i=0;i<360;++i) lab.advance();
+    check(lab.tank()->ballast()==3 && lab.tank()->rig.grounded());
+    floatViews(lab);
+    check(lab.key('X') && !lab.resting());
+    for(int i=0;i<120;++i) lab.advance();
+    check(!lab.tank()->rig.grounded() && lab.terrainKey()==18);
+    for(int i=0;i<9;++i) check(lab.key('R'));
+    floatViews(lab);
+    for(int i=0;i<19;++i) check(lab.key('A'));
+    check(lab.tank()->rig.spillM3()>0);
+    floatViews(lab);
+    lab.reset();
+    check(start==lab.checkpoint() && !lab.arrows());
+    check(lab.key('6') && lab.reach() && !lab.tank());
+    check(lab.key('7') && start==lab.checkpoint());
+    check(lab.key('7') && valley==lab.checkpoint());
+    mid.back()^=1;
+    try {NaturalLab::restore(mid);check(false);} catch(const std::invalid_argument &) {}
+}
 }
 int main() {
+    buoyantTimber();
     dynamicChannel();
     NaturalLab lab;
     check(!lab.body().water.flights().empty());

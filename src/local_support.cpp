@@ -150,8 +150,8 @@ bool constrainRims(std::span<const Body3> trial,double dt,std::vector<Rim> &rims
     return changed;
 }
 }
-LocalSupport::LocalSupport(std::vector<Body3> input) {
-    valid(!input.empty());
+LocalSupport::LocalSupport(std::vector<Body3> input,ContactLaw c):law(c) {
+    valid(!input.empty() && c.bounce==0 && c.slide>=0 && c.grip>=c.slide && c.grip<=10);
     time=input.front().time;
     std::map<double,std::shared_ptr<const Obstacles>> shapes;
     std::vector<Domain> parts;
@@ -248,7 +248,7 @@ LocalStep LocalSupport::step(double dt,Vec gravity,std::shared_ptr<const Domains
         for(unsigned pass=0;;++pass) {
             valid(pass<64);
             ++q.passes;
-            solve=contacts::settleLocal(trial,dt,gravity,faces,rows);
+            solve=contacts::settleLocal(trial,dt,gravity,faces,rows,law);
             q.iterations+=solve.iterations;
             q.candidates+=solve.candidates;
             if(!constrainRims(trial,dt,rims,faces)) break;
@@ -274,6 +274,9 @@ LocalStep LocalSupport::step(double dt,Vec gravity,std::shared_ptr<const Domains
     q.largest=solve.largestIsland;
     q.lossJ=solve.lossJ;
     q.integrationJ=solve.integrationJ;
+    q.frictionJ=solve.frictionJ;
+    q.maxSlip=solve.maxSlip;
+    q.sliding=solve.sliding;
 
     // Stage only changed motion and receipts. No accepted data are
     // modified until geometry, neighbour checks and allocations succeed.
@@ -298,7 +301,8 @@ LocalStep LocalSupport::step(double dt,Vec gravity,std::shared_ptr<const Domains
         forget(s);
         next.push_back({s.order,s.material,0,0,s.radius,s.density,b.velocity,b.spinMomentum,{}});
         // The last stopping impulse is not the next static reaction.
-        if(s.velocity!=Vec{} || b.velocity!=Vec{} || b.spinMomentum!=Vec{}) dynamic.push_back(b.id);
+        if(s.velocity!=Vec{} || b.velocity!=Vec{} || s.spin!=Vec{} || b.spinMomentum!=Vec{})
+            dynamic.push_back(b.id);
         if(b.pose.origin!=placements->world(b.id).origin || b.spinMomentum!=Vec{}) {
             ++q.moved;
             edits.push_back({b.id,0,b.pose,placements->get(b.id).geometry});
@@ -310,6 +314,7 @@ LocalStep LocalSupport::step(double dt,Vec gravity,std::shared_ptr<const Domains
         ++s.contacts;
         if(row.b==contacts::wall) {
             s.reaction=s.reaction+row.normal*row.impulse;
+            if(law.grip) s.reaction=s.reaction+row.tangent;
             auto start=std::lower_bound(rims.begin(),rims.end(),row.a,[](const Rim &r,size_t i){return r.body<i;});
             const Rim *best=nullptr;
             for(auto r=start;r!=rims.end() && r->body==row.a;++r)
@@ -341,6 +346,7 @@ LocalStep LocalSupport::step(double dt,Vec gravity,std::shared_ptr<const Domains
     valid(before%2==0 && after%2==0 && q.edges>=before/2);
     q.edges=q.edges-before/2+after/2;
     q.faces=q.contacts-q.edges-q.edgesHit-q.corners;
+    if(law.grip) q.sticking=q.contacts-q.sliding;
     q.dormant=sites.size()-gone.size()-dynamic.size();
     auto published=placements;
     if(!edits.empty() || !gone.empty()) {

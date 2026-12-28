@@ -1,8 +1,8 @@
 # Reference games
 
-[Natural Water Lab](clearing/README.md#natural-water-lab) · [Microvoxel](microvoxel/NaturalWaterLab.cmd) and [Traditional 3D](traditional_3d/NaturalWaterLab.cmd) · Dam a stream, open a bypass and move a waterfall landing during a fall. **6** switches to an open channel with a reflecting gate.
+[Natural Water Lab](clearing/README.md#natural-water-lab) · [Microvoxel](microvoxel/NaturalWaterLab.cmd) and [Traditional 3D](traditional_3d/NaturalWaterLab.cmd) · Dam a stream, open a bypass and move a waterfall landing during a fall. **6** switches to an open channel with a reflecting gate. **7** opens the [float tank](clearing/README.md#float-tank).
 
-[Impact Lab](clearing/README.md#impact-lab) · [Microvoxel](microvoxel/ImpactLab.cmd) and [Traditional 3D](traditional_3d/ImpactLab.cmd) · Compare simultaneous and successive impacts, then release the rails of a supported pyramid or remove a support under one of three columns. In trial **8**, vary a ball’s release by one centimetre to find where it clears a ramp.
+[Impact Lab](clearing/README.md#impact-lab) · [Microvoxel](microvoxel/ImpactLab.cmd) and [Traditional 3D](traditional_3d/ImpactLab.cmd) · Compare simultaneous and successive impacts, then release the rails of a supported pyramid or remove a support under one of three columns. In trial **8**, vary a ball’s release by one centimetre to find where it clears a ramp. In **9** compare slip, rolling and a spinning launch on matching slopes.
 
 [Governor Lab](clearing/README.md#governor-lab) · [Microvoxel](microvoxel/GovernorLab.cmd) and [Traditional 3D](traditional_3d/GovernorLab.cmd) · Load a continuously rotating waterwheel and watch a centrifugal governor move the gate.
 

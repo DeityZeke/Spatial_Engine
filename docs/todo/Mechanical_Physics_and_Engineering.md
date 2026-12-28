@@ -3,9 +3,29 @@
 **Spatial Engine • Deferred design and experiment brief**  
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
+### Integration checkpoint and proposed consolidation
+
+27 December 2026. [M3d](../../benchmarks/results/Rolling.md) adds slip, angular impulse and rolling on placed geometry. [W6c](../../benchmarks/results/Buoyancy.md) moves one material assembly along a guide. These are **experimental** paths. The standalone plane response and direct volume clip remain **reference** controls. Reserve **preferred** for a specific workload after matched measurements, replay checks and failure tests. These labels describe implementation choices independently of the [acceptance register](../Implementation_Status.md).
+
+Proposed next work, in two independent steps before the combined trial.
+
+1. **Moving stock.** Publish pose, momentum and edits through the [existing spatial and material services](../Physics_and_Spatial_Services.md#next-integration-test). Compare an intact part and a cut part, including rejection and retained reads.
+2. **Finite basin boundary.** Couple a settled pool and one [signed channel](../research/Water_and_Fluids.md#w6c-displacement). Check reversal, overflow, transfer accounting and restart. Test a floating log once both parts work. Let it turn, strike an obstruction, lodge and change the flow. Verify the upstream response and release without special log behaviour.
+
+A proposed consolidation sequence follows. Keep the small controls as well as one reproducible scene with a village, fires, rain and wind, lake, stream, falls, loaded mill and wheel, thousands of sleeping bodies and a smaller moving population. Compare quiet, established motion, edits and synchronized wake on identical input histories. That combined scene remains future work.
+
+| Pass | Decision and evidence |
+|---|---|
+| O1 Baseline | Profile solver, activation, observation, publication and upload separately and together. Record hardware, input, CPU per simulated second, tick means, p95, p99, worst and memory. |
+| O2 Architecture | Trace duplicate staging, full scans and ownership. Check localized edits against full recomputation and observe long-running retention. |
+| O3 Advancement | Compare event timing at a grazing contact with the 960 Hz landing control. Check adaptive atmospheric cadence, established mechanical motion and steady discharge against disturbances. |
+| O4 Data | Measure allocation, layout, locality, temporary storage and retained snapshots on the same scenarios. |
+| O5 Parallel work | Schedule only independent groups. Check deterministic reconciliation, publication cost and wake bursts. |
+| O6 Consolidation | Record preferred paths per workload, retain reference cases, polish controls and presentation and rerun integration regressions. |
+
 ### Finite contacts and channel movement
 
-27 December 2026. [M3c](../../benchmarks/results/Finite_Contact.md) demonstrates sphere motion past finite, oriented corners, edges and faces. [W6b](../../benchmarks/results/Channel.md) measures currents and backwater. Keep the earlier controls. Next compare tangential impulses on an incline and hydrostatic displacement in a finite basin separately. Bring them together with a floating object only once a shared owner can account for displaced water, signed current, gravity, drag, contact reactions and work. A useful later test would float a log past a bend, lodge it against a dam and measure changed discharge upstream.
+27 December 2026. [M3c](../../benchmarks/results/Finite_Contact.md) demonstrates sphere motion past finite, oriented corners, edges and faces. [W6b](../../benchmarks/results/Channel.md) measures currents and backwater. Keep the earlier controls. M3d and W6c now check tangential impulses and hydrostatic displacement separately. Bring them together with a floating object only once a shared owner can account for displaced water, signed current, gravity, drag, contact reactions and work. A useful later test would float a log past a bend, lodge it against a dam and measure changed discharge upstream.
 
 ### Local support checkpoint
 

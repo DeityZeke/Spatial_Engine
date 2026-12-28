@@ -8,6 +8,57 @@ namespace {
 void check(bool ok,std::source_location loc=std::source_location::current()) {
     if(!ok) throw std::runtime_error("impact lab line "+std::to_string(loc.line()));
 }
+void rolling() {
+    using Rig=examples::RollingRig;
+    ImpactLab lab;
+    lab.key('9');
+    check(lab.rolling());
+    for(unsigned grip=0;grip<3;++grip) {
+        for(unsigned launch=0;launch<4;++launch) {
+            check(lab.grip()==grip && lab.preset()==launch);
+            lab.key('\t');
+            auto initial=lab.bodies();
+            lab.key('J');
+            check(std::max(lab.travel(0),lab.travel(1))>=1);
+            if(launch==0 && grip<2) check(lab.travel(1)<1);
+            auto copy=ImpactLab::restore(lab.checkpoint());
+            check(copy.checkpoint()==lab.checkpoint());
+            while(!lab.resting()) {lab.advance();copy.advance();}
+            check(copy.resting() && copy.frictionJ()==lab.frictionJ());
+            double residual=lab.lossJ();
+            for(unsigned i=0;i<2;++i) {
+                auto &b=lab.bodies()[i];
+                check(b.checkpoint()==copy.bodies()[i].checkpoint());
+                check(std::abs(b.time-1)<1e-12 && lab.travel(i)<2.5);
+                residual+=b.kinetic()-initial[i].kinetic()+9.81*(b.pose.origin.y-initial[i].pose.origin.y);
+            }
+            check(std::abs(residual)<1e-9);
+            check(std::abs(lab.bodies()[0].omega().z-Rig::spin[launch])<1e-10);
+            if(!grip) {
+                check(std::abs(lab.slip(1))<1e-9);
+                if(launch) check(lab.frictionJ()>.01);
+                else {
+                    check(std::abs(lab.travel(1)/lab.travel(0)-5./7)<1e-10);
+                    check(std::abs(lab.frictionJ())<1e-10);
+                }
+            } else if(grip==1) check(lab.slip(1)>.1);
+            else check(std::abs(lab.travel(0)-lab.travel(1))<1e-10 && !lab.frictionJ());
+            for(auto style:{Style::grid,Style::mesh})
+                check(lab.scene(style,true).items.size()<32768);
+            lab.key('K');
+        }
+        lab.key('E');
+    }
+    for(auto field:{3u,4u,2u,61u}) {
+        records::Writer w;
+        w.put(0x34504d49);
+        for(auto n:{3u,4u,2u,61u}) w.put(n==field?n:0);
+        records::seal(w);
+        try {ImpactLab::restore(w.data);check(false);} catch(const std::invalid_argument &) {}
+    }
+    lab.key('8');
+    check(lab.ramps() && lab.releaseCm()==55);
+}
 void ramps() {
     using Track=spatial::examples::Runout;
     ImpactLab lab;
@@ -71,6 +122,7 @@ void ramps() {
 }
 }
 int main() {
+    rolling();
     ramps();
     for(bool baseFirst:{false,true}) {
         ImpactLab columns(7);

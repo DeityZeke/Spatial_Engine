@@ -1,16 +1,20 @@
 #pragma once
 #include "clearing.hpp"
 #include "local_support.hpp"
+#include "rolling_rig.hpp"
 
 namespace clearing {
 // Short zero-gravity flights and gravity-driven support trials.
 class ImpactLab {
-    unsigned duration() const {return ramps()?360:columns()?1800:stack()?240:90;}
+    unsigned duration() const {return rolling()?60:ramps()?360:columns()?1800:stack()?240:90;}
     unsigned kit,finish{},selection{},ticks{},pairs{},groups{},peak{};
     double loss{};
     std::vector<mechanics::Body3> samples;
     mechanics::BallRest rest;
     std::optional<mechanics::LocalSupport> rack;
+    std::vector<mechanics::LocalSupport> tracks;
+    unsigned launch{};
+    double friction{};
     std::shared_ptr<const Domains> stand;
     Journal journal;
     mechanics::LocalStep activity;
@@ -24,7 +28,8 @@ class ImpactLab {
     bool released{},cached{},nudged{};
     void tap();
 public:
-    explicit ImpactLab(unsigned trial=1,unsigned surface=0,unsigned releaseCm=55);
+    explicit ImpactLab(unsigned trial=1,unsigned surface=0):ImpactLab(trial,surface,trial==8?55:0) {}
+    ImpactLab(unsigned trial,unsigned surface,unsigned releaseSetting);
     const char *name() const;
     const auto &bodies() const {return samples;}
     unsigned selected() const {return selection;}
@@ -36,6 +41,14 @@ public:
     bool stack() const {return kit>=6;}
     bool columns() const {return kit==7;}
     bool ramps() const {return kit==8;}
+    bool rolling() const {return kit==9;}
+    unsigned preset() const {return launch;}
+    unsigned grip() const {return finish;}
+    double frictionJ() const {return friction;}
+    double slip(unsigned i) const {return examples::RollingRig::slip(stand->world(100+i),samples[i]);}
+    double travel(unsigned i) const {
+        return stand->world(100+i).localPoint(samples[i].pose.origin).x-examples::RollingRig::start;
+    }
     unsigned releaseCm() const {return startCm;}
     bool receiver() const {return !removed[0];}
     const char *landing() const;

@@ -73,9 +73,15 @@ When a face covers the possible motion, a plane is sufficient. Otherwise the clo
 
 [Trial 8](../games/clearing/README.md#impact-lab) uses [placed geometry](../examples/runout.hpp) to launch and catch a sphere. Its selected substep is specific to resolving release distances one centimetre apart. The old trials retain their rates. Contact acts on a straight trial drift and the step remains inelastic. The solver rejects unsupported shapes and excessive drift. Local frames still matter for pose precision.
 
+## Friction and displacement
+
+[M3d](../benchmarks/results/Rolling.md) changes the mechanical response to a discovered witness. Discovery, shape support, snapshot identity and journal invalidation remain shared. The optional tangential solve consumes contact rows, with lever arms measured from each sphere centre to a common point. Publish spin and pose at the same accepted time. A spinning body can change orientation while its bounding box and centre remain fixed. Zero slip at a rolling contact cannot certify rest. [Tests](../tests/rolling.cpp) tilt a plate under one of two sleeping spheres, then remove it during rolling.
+
+[W6c](../benchmarks/results/Buoyancy.md) uses the existing material owner for occupied boxes, density, pose and identity. Its derived vertical section table can be rebuilt from accepted material. Moving the body reuses its geometry. The experimental guide takes the lateral loads and moments. Changing ballast swaps whole prepared assemblies through an external input. This leaves arbitrary material editing under load and joint publication with a full rigid-body solve open.
+
 ## Next integration test
 
-Compare frictionless sliding, slipping and rolling of the same sphere on the placed incline. Retain the original M3c trajectory as a zero-friction control. Check that tangential impulses exchange translation and spin without creating energy. A rolling body can have zero relative speed at contact while still approaching a finite edge. Keep it active.
+Advance an existing material assembly with one pose writer. Compare its free motion with the analytical rigid body, then place it against a support. Move or cut the material between steps. Check the new inertia and momenta, contact discovery, retained snapshots and restart. Reject a stale revision or unavailable provider without changing any participant. A separate water trial can connect one settled basin to one channel before testing a freely moving log.
 
 1. Select the accepted snapshot and relevant old, new and swept supports. Bound possible arrivals over the entire interval. Query existing providers before spending work on contact geometry.
 2. Follow actual contacts and constraints to propagate possible wake beyond the edited volume. Include external forcing and scheduled inputs. Revalidate equilibrium before skipping work.

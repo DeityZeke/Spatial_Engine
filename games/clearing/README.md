@@ -8,7 +8,7 @@ The default render target and screenshots are **1920 × 1080**. The starting win
 
 ## Natural Water Lab
 
-Open [Microvoxel](../microvoxel/NaturalWaterLab.cmd) or [Traditional 3D](../traditional_3d/NaturalWaterLab.cmd). You arrive 20 seconds after filling the valley. The 280 m³ of water is finite. Press **6** to switch to the [channel](#channel-and-gate). Switching starts a fresh scene. Follow the stream from the upper lake on the left to the waterfall above the lower lake. Watch the total as you change the terrain. It includes water in the air.
+Open [Microvoxel](../microvoxel/NaturalWaterLab.cmd) or [Traditional 3D](../traditional_3d/NaturalWaterLab.cmd). You arrive 20 seconds after filling the valley. The 280 m³ of water is finite. Press **6** for the [channel](#channel-and-gate) or **7** for the [float tank](#float-tank). Switching starts a fresh scene. Follow the stream from the upper lake on the left to the waterfall above the lower lake. Watch the total as you change the terrain. It includes water in the air.
 
 ![The two lakes and the winding channel between them](valley.png)
 
@@ -21,6 +21,20 @@ Open [Microvoxel](../microvoxel/NaturalWaterLab.cmd) or [Traditional 3D](../trad
 **1** returns to the valley and **2** shows the map. **V** cycles views. Drag to orbit and use **W / S** to zoom. **H** hides the HUD and arrows. **Home** resets the valley. **F5 / F9** save and restore terrain choices, water and pending falls. Loading pauses. The default folder is `%LOCALAPPDATA%\SpatialEngine\Saves\NaturalWaterLab` with separate `grid.rot` and `mesh.rot` files.
 
 The [experiment](../../benchmarks/results/Natural_Water.md) samples one bed height per square metre. Equal-height connected patches share a level. Water moves in finite steps between patches. The flow readout sums all outgoing edges at the main outlet even when arrows show just one direction. Bank relief, spray, trees and the projected tabletop scale are visual. This lab runs separately from the cabin.
+
+### Float tank
+
+Press **7**, then **F** for the force arrows. Start with **2** for the side view. Mint shows lift and gold shows weight. Press **D** to push the timber down half a metre and let go. Watch the gauge rise as the solid pushes water out of its way. The tank still holds 36 m³.
+
+![Timber afloat in a clear-sided tank with a graduated staff](float.png)
+
+- **B** adds an iron plate. Let the timber settle after each one. With two plates the wood is underwater, but part of the iron is still above the surface. A third plate takes the assembly to the bed. Press **X** to remove one and watch it lift off. At the bed, the floor carries the weight left over after buoyancy.
+- **A** pours in 4 m³. Excess goes over the rim. **R** drains up to 4 m³. Try filling the tank first, then pressing **D**. **F** shows the cumulative spill.
+- **1–5** select the tank, profile, deck, gauge and plan views. **P** pauses, **.** steps and **T** slows time. **F5 / F9** save and restore the moving assembly and water. **Home** resets the tank. **6** starts a new channel and **7** returns to a fresh valley.
+
+![Fully submerged assembly with a shorter upward force arrow than its weight](ballast.png)
+
+The [experiment](../../benchmarks/results/Buoyancy.md) allows vertical motion only. The water settles instantly around the occupied material. Straps, edge bevels and fittings are visual. Adding or removing iron swaps prepared assemblies at the same height and speed. The player supplies that change.
 
 ### Channel and gate
 
@@ -35,7 +49,7 @@ In Natural Water Lab, press **6**, then promptly **D** to close the gate. Press 
 | 1–5 | View the whole flume, side profile, inlet, gate or tail. |
 | P / . / T | Pause or resume, step once while paused or toggle slow motion. |
 | Home / 6 | Reset this experiment while paused or switch to a fresh valley. |
-| F5 / F9 | Save either scene to the same client slot or load the saved scene paused. Save before switching. |
+| F5 / F9 | Save any of the three scenes to the same client slot or load the saved scene paused. Save before switching. |
 
 The 36 m flume starts at 2 s with 66 m³. **Fall** is the difference between the two levels across the gauge, positive downhill to the right. **Flow** is the last step’s signed discharge. **Speed** samples the upstream cell and **Momentum** sums the whole reach. Gate force is a hydrostatic estimate. A solid front wall is cut away for the view. The staffs have 25 cm divisions with metre marks in gold. Water colour follows temperature. Glints follow local motion and restart their visual phase on load. The [channel](../../benchmarks/results/Channel.md) and [valley](../../benchmarks/results/Natural_Water.md) use separate experiments.
 
@@ -55,6 +69,15 @@ Open [Microvoxel](../microvoxel/ImpactLab.cmd) or [Traditional 3D](../traditiona
 | 6 | Compare a supported pyramid under gravity with the same stack after removing its side rails. |
 | 7 | Pull a base or drop an overhead striker and trace the load through the selected column. |
 | 8 | Change the release distance and see which surface catches the gold ball. |
+| 9 | Release two identical spheres on parallel 12° slopes. Change the lower surface or give both balls spin. |
+
+**Trial 9.** Press **9, P**. The gold ball slides freely. The teal one needs some of the energy of the descent to spin up. Follow the ivory mark and compare the signed **Slip** at the contact point. A reading of zero can mean the sphere is moving fast and rolling cleanly.
+
+![The free slider and a spinning ball on graduated inclines](rolling.png)
+
+- **K** cycles through rest, a 0.70 m/s push, backspin and topspin. Both spin launches include the same push. Press **P** after each change. With topspin the teal ball can finish ahead even while rotating faster. **E** cycles the lower surface through Grip, Slick and Free. The two coefficients are static and kinetic friction, in that order.
+- **J** pauses on the first 60 Hz tick when either centre has travelled at least one metre. **T** slows time and **.** advances one tick when paused. **R** rewinds the chosen trial. **V** cycles views, including a follow camera where **Tab** switches balls. **F5 / F9** save and replay the settings and tick.
+- The [race](../../benchmarks/results/Rolling.md) lasts one second. Each rail has 5 cm divisions and large triangles at metre intervals from the release. **Sliding work** counts energy dissipated by tangential impulses at the end of each substep. The panels and analytical spheres provide the contact geometry. The coloured inlays turn with the simulated pose.
 
 **Trial 8.** Press **J** to pause just after the first landing. At 55 cm the ball catches the receiver’s edge. **P** continues to the tray. **K** changes the release distance and resets the rig. Repeat **K, J** for 100 cm, which clears the receiver, and 20 cm, which lands on its face. The dotted line records the path already taken.
 

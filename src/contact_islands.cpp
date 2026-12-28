@@ -161,4 +161,95 @@ Solution resolve(Bodies bodies,Rows rows,double e) {
     result.loss=std::max(0.,result.loss);
     return result;
 }
+
+Solution resolveGrip(Bodies bodies,Rows rows,std::span<const Body3> initial,ContactLaw law) {
+    // One common witness per pair, including speculative rows across a
+    // small gap. Sharing that gap in proportion to radii keeps the two
+    // torques consistent with the change in orbital angular momentum.
+    struct Patch {
+        Vec a,b;
+        double inverse,limit;
+        Vec slip(std::span<const Body3> state,const Row &q) const {
+            auto v=state[q.a].velocityAt(a);
+            if(q.b!=wall) v=v-state[q.b].velocityAt(b);
+            return v-q.normal*dot(q.normal,v);
+        }
+        Vec target(Vec velocity,const Row &q,double slide,bool apply=false) {
+            auto desired=q.tangent-velocity*(1/inverse);
+            double size=length(desired);
+            if(size<=limit*q.impulse) return desired;
+            // Once grip breaks, keep the kinetic bound for this step.
+            // A later normal correction must not flip between cones.
+            if(apply && q.impulse>0) limit=slide;
+            return desired*(slide*q.impulse/size);
+        }
+    };
+    constexpr double slipTolerance=1e-10;
+    std::vector<Patch> patches;
+    patches.reserve(rows.size());
+    for(auto &q:rows) {
+        const auto &a=bodies[q.a];
+        q.inverseA=1/a.mass();
+        double r=a.size.x,s=0;
+        if(q.b!=wall) {
+            const auto &b=bodies[q.b];
+            q.inverseB=1/b.mass();
+            double scale=length(a.pose.origin-b.pose.origin)/(r+b.size.x);
+            r*=scale;
+            s=b.size.x*scale;
+        }
+        // Uniform spheres have the same effective mass in both
+        // tangential directions, independent of orientation.
+        double k=q.inverseA+q.inverseB+r*r/a.principal().x;
+        if(q.b!=wall) k+=s*s/bodies[q.b].principal().x;
+        records::valid(k>0 && std::isfinite(k));
+        auto &p=patches.emplace_back(Patch{q.normal*(-r),q.normal*s,k,law.grip});
+        // An existing skid has only kinetic friction available to stop
+        // it. A rolling contact can use the full static cone.
+        if(length(p.slip(initial,q))>slipTolerance) p.limit=law.slide;
+    }
+    Solution result;
+    for(;;) {
+        if(++result.iterations>4096) throw std::invalid_argument("friction iteration limit");
+        for(size_t i=0;i<rows.size();++i) {
+            auto &q=rows[i];
+            auto &p=patches[i];
+            double change=(q.minimum-speed(bodies,q))/(q.inverseA+q.inverseB);
+            push(bodies,q,std::max(-q.impulse,change));
+            auto next=p.target(p.slip(bodies,q),q,law.slide,true);
+            auto impulse=next-q.tangent;
+            q.tangent=next;
+            auto &a=bodies[q.a];
+            a.velocity=a.velocity+impulse*q.inverseA;
+            a.spinMomentum=a.spinMomentum+cross(p.a,impulse);
+            if(q.b!=wall) {
+                auto &b=bodies[q.b];
+                b.velocity=b.velocity-impulse*q.inverseB;
+                b.spinMomentum=b.spinMomentum-cross(p.b,impulse);
+            }
+        }
+        // A later row can change both the normal load and slip on a
+        // previous contact. Require both projections to agree at exit.
+        double error=residual(bodies,rows);
+        for(size_t i=0;i<rows.size();++i) {
+            auto &q=rows[i];
+            auto &p=patches[i];
+            auto wanted=p.target(p.slip(bodies,q),q,law.slide);
+            error=std::max(error,length(wanted-q.tangent)*p.inverse);
+        }
+        if(error<=2e-12) break;
+    }
+    for(size_t i=0;i<rows.size();++i) {
+        auto &q=rows[i];
+        if(q.impulse<=0) continue;
+        ++result.hits;
+        auto slip=patches[i].slip(bodies,q);
+        double v=length(slip),loss=-dot(slip,q.tangent);
+        records::valid(std::isfinite(v+loss) && loss>=-1e-10*(1+length(q.tangent)));
+        result.maxSlip=std::max(result.maxSlip,v);
+        result.sliding+=v>slipTolerance;
+        result.loss+=std::max(0.,loss);
+    }
+    return result;
+}
 } // namespace spatial::mechanics::contacts

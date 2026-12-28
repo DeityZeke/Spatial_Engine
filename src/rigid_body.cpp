@@ -386,7 +386,8 @@ BallSweep sweepBalls(std::span<Body3> bodies,double dt,Vec gravity,ContactLaw c,
 }
 SupportStep settle(std::span<Body3> bodies,double dt,Vec gravity,
                           std::span<const BallPlane> planes,BallRest *cache,
-                          std::span<const std::vector<BallPlane>> local,std::vector<contacts::Row> &rows) {
+                          std::span<const std::vector<BallPlane>> local,std::vector<contacts::Row> &rows,
+                          ContactLaw c) {
     checkPacket(bodies,dt,gravity);
     for(auto p:planes) valid(std::abs(dot(p.inward,p.inward)-1)<1e-12 && std::isfinite(p.offset));
     bool stationary=std::all_of(bodies.begin(),bodies.end(),[](auto &b){
@@ -419,6 +420,10 @@ SupportStep settle(std::span<Body3> bodies,double dt,Vec gravity,
         if(gap>limit) return;
         Vec v=staged[i].velocity-(j==contacts::wall?Vec{}:staged[j].velocity);
         auto &list=(j==contacts::wall || gap<=1e-10)?rows:possible;
+        // Within the touching tolerance use one consistent rest target.
+        // Demanding closure of a roundoff gap in a loaded, sticking loop
+        // can overconstrain the rolling velocities.
+        if(c.grip && gap<=1e-10) gap=0;
         list.push_back({i,j,n,dot(v,n),-std::max(0.,gap)/dt});
     };
     for(size_t i=0;i<staged.size();++i) {
@@ -443,7 +448,12 @@ SupportStep settle(std::span<Body3> bodies,double dt,Vec gravity,
         valid(pass<64);
         for(auto group:contacts::partition(staged,rows)) {
             auto set=contacts::Rows(rows).subspan(group.start,group.end-group.start);
-            auto solution=contacts::resolve(staged,set,0);
+            auto solution=c.grip?contacts::resolveGrip(staged,set,bodies,c):contacts::resolve(staged,set,0);
+            if(c.grip) {
+                result.frictionJ+=solution.loss;
+                result.sliding+=solution.sliding;
+                result.maxSlip=std::max(result.maxSlip,solution.maxSlip);
+            }
             result.iterations+=solution.iterations;
             result.contacts+=solution.hits;
             ++result.islands;
@@ -463,18 +473,25 @@ SupportStep settle(std::span<Body3> bodies,double dt,Vec gravity,
             return true;
         });
         if(rows.size()==count) break;
-        for(auto &q:rows) q.impulse=0;
-        for(size_t i=0;i<staged.size();++i) staged[i].velocity=bodies[i].velocity+gravity*dt;
+        for(auto &q:rows) {q.impulse=0;q.tangent={};}
+        for(size_t i=0;i<staged.size();++i) {
+            staged[i].velocity=bodies[i].velocity+gravity*dt;
+            staged[i].spinMomentum=bodies[i].spinMomentum;
+        }
+        result.frictionJ=result.maxSlip=0;
+        result.sliding=0;
         result.contacts=result.islands=result.largestIsland=0;
     }
     for(auto &q:rows) {
         bool fixed=q.b==contacts::wall;
         if(fixed) result.wallImpulse=result.wallImpulse+q.normal*q.impulse;
+        if(fixed && c.grip) result.wallImpulse=result.wallImpulse+q.tangent;
         // The drift uses final velocity. Split endpoint contact work
         // from the kinetic defect of the implicit velocity step.
         auto v1=staged[q.a].velocity-(fixed?Vec{}:staged[q.b].velocity);
         result.lossJ-=q.impulse*dot(q.normal,v1);
     }
+    result.lossJ+=result.frictionJ;
     for(size_t i=0;i<staged.size();++i) {
         auto &b=staged[i];
         valid(length(b.velocity)*dt<=.5*b.size.x);
@@ -487,12 +504,22 @@ SupportStep settle(std::span<Body3> bodies,double dt,Vec gravity,
                 if(b.velocity.x!=free.x) b.velocity.x=0;
                 if(b.velocity.y!=free.y) b.velocity.y=0;
                 if(b.velocity.z!=free.z) b.velocity.z=0;
+                if(c.grip && length(b.omega())*b.size.x<1e-10) {
+                    auto spin=bodies[i].spinMomentum;
+                    if(b.spinMomentum.x!=spin.x) b.spinMomentum.x=0;
+                    if(b.spinMomentum.y!=spin.y) b.spinMomentum.y=0;
+                    if(b.spinMomentum.z!=spin.z) b.spinMomentum.z=0;
+                }
             }
         }
         auto change=b.velocity-bodies[i].velocity;
         result.integrationJ+=.5*b.mass()*dot(change,change);
+        if(c.grip) {
+            auto angular=b.spinMomentum-bodies[i].spinMomentum;
+            result.integrationJ+=.5*dot(angular,angular)/b.principal().x;
+        }
         flight(b,dt,{});
-        stationary&=b.velocity==Vec{};
+        stationary&=b.velocity==Vec{} && b.spinMomentum==Vec{};
     }
     valid(result.lossJ>=-1e-9*(1+length(result.wallImpulse)) &&
           std::isfinite(result.integrationJ+result.lossJ+length(result.wallImpulse)));
@@ -512,12 +539,13 @@ SupportStep settle(std::span<Body3> bodies,double dt,Vec gravity,
 SupportStep settleBalls(std::span<Body3> bodies,double dt,Vec gravity,
                         std::span<const BallPlane> planes,BallRest *cache) {
     std::vector<contacts::Row> rows;
-    return settle(bodies,dt,gravity,planes,cache,{},rows);
+    return settle(bodies,dt,gravity,planes,cache,{},rows,{});
 }
 SupportStep contacts::settleLocal(Bodies bodies,double dt,Vec gravity,
-                                 std::span<const std::vector<BallPlane>> planes,std::vector<Row> &rows) {
+                                 std::span<const std::vector<BallPlane>> planes,std::vector<Row> &rows,
+                                 ContactLaw c) {
     valid(planes.size()==bodies.size());
-    return settle(bodies,dt,gravity,{},nullptr,planes,rows);
+    return settle(bodies,dt,gravity,{},nullptr,planes,rows,c);
 }
 save::Bytes Body3::checkpoint() const {
     validate();

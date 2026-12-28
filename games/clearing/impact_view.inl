@@ -7,7 +7,7 @@ void drawImpact(Game &g,Vulkan &renderer) {
     }
     auto &body=lab.bodies()[lab.selected()];
     auto f=g.player.forward();
-    auto focus=g.gearView==4?body.pose.origin:Vec{0,lab.ramps()?.81:lab.columns()?.82:lab.stack()?.36:.68,0};
+    auto focus=g.gearView==4?body.pose.origin:Vec{0,lab.rolling()?.745:lab.ramps()?.81:lab.columns()?.82:lab.stack()?.36:.68,0};
     auto eye=focus-f*g.distance;
     preview::Camera camera{};
     camera.daylight=.96f;
@@ -28,6 +28,28 @@ void drawImpact(Game &g,Vulkan &renderer) {
     double energy=0;
     for(auto &sample:lab.bodies()) energy+=sample.kinetic();
     auto phase=lab.resting()?"End":g.paused?"Paused":g.contactSlow?"Slow":"Live";
+    if(lab.rolling()) {
+        using Race=examples::RollingRig;
+        const auto law=Race::laws[lab.grip()];
+        line(14,14,ivory,"ROLLING   /   %s   %.2f s",phase,body.time);
+        line(14,44,ivory,"%s   /   %s  %.2f  %.2f",Race::launch[lab.preset()],Race::surface[lab.grip()],law.grip,law.slide);
+        for(unsigned i=0;i<2;++i) {
+            auto &ball=lab.bodies()[i];
+            auto slip=lab.slip(i);
+            int x=i?694:354;
+            line(x,14,i?mint:gold,"%s   %.2f m   %.2f m/s",i?"Test":"Free",lab.travel(i),length(ball.velocity));
+            line(x,44,ivory,"%+.1f rad/s    Slip %+.2f m/s",ball.omega().z,std::abs(slip)<.005?0.:slip);
+        }
+        if(GetTickCount64()<g.until) caption(354,80,g.notice,gold);
+        caption(14,472,"9 Rolling    K Launch    E Grip    J First metre    R Reset    P Run / pause    . Step    T Slow",mint);
+        caption(14,503,"V View    Tab Change tracked ball    Drag Orbit    W S Zoom    F5 Save    F9 Load    H Hide    Esc Exit",gold);
+        line(14,534,ivory,"Sliding work    %.3f J",lab.frictionJ());
+        double lead=lab.travel(1)-lab.travel(0);
+        if(std::abs(lead)<.0005) caption(354,534,"Level    /    12 deg incline",ivory,316);
+        else line(354,534,lead>0?mint:gold,"%s ahead by %.1f cm",lead>0?"Test":"Free",std::abs(lead)*100);
+        caption(694,534,"Static / kinetic      1 - 8 Trials",ivory,316);
+        return;
+    }
     if(lab.ramps()) {
         line(14,14,gold,"RAMPS   /   %s    %.2f s",phase,body.time);
         line(14,44,ivory,"Start %u cm    Receiver %s",lab.releaseCm(),lab.receiver()?"in":"out");
@@ -39,7 +61,7 @@ void drawImpact(Game &g,Vulkan &renderer) {
         if(GetTickCount64()<g.until) caption(354,80,g.notice,gold);
         caption(14,472,"8 Ramps    K Start preset    A D Adjust 1 cm    X Pull receiver    J First landing    R Reset",mint);
         caption(14,503,"P Run / pause    . Step    T Slow    V View    Drag Orbit    W S Zoom    F5 Save    F9 Load",gold);
-        caption(14,534,"1 - 7 Other trials    H Hide    Esc Exit",ivory);
+        caption(14,534,"9 Rolling    1 - 7 Other trials    H Hide    Esc Exit",ivory);
         return;
     }
     if(lab.columns()) {
@@ -52,7 +74,7 @@ void drawImpact(Game &g,Vulkan &renderer) {
         line(694,14,gold,"Peak wake    %u direct  /  %u total",lab.directWake(),lab.latestWake());
         line(694,44,ivory,"Motion %.3f J    Lost %.3f J",energy,lab.lossJ());
         if(GetTickCount64()<g.until) caption(354,80,g.notice,gold);
-        caption(14,472,"7 Supports    Tab Column    X Pull base    K Drop striker    R Rebuild    8 Ramps",mint);
+        caption(14,472,"7 Supports    Tab Column    X Pull base    K Drop striker    R Rebuild    8 Ramps    9 Rolling",mint);
         caption(14,503,"P Run / pause    . Step    T Slow    V View    Drag Orbit    W S Zoom    F5 Save    F9 Load",gold);
         caption(14,534,"H Hide    Esc Exit",ivory);
         return;
@@ -72,7 +94,7 @@ void drawImpact(Game &g,Vulkan &renderer) {
     auto v=body.velocity;
     line(694,44,ivory,"%+.3f       %+.3f       %+.3f",display(v.x),display(v.y),display(v.z));
     if(GetTickCount64()<g.until) caption(354,80,g.notice,gold);
-    caption(14,472,"1 Opposed    2 Touching    3 Gaps    4 Fork    5 Rows    6 Pyramid    7 Supports    8 Ramps    Tab Select",mint);
+    caption(14,472,"1 Opposed   2 Touch   3 Gaps   4 Fork   5 Rows   6 Pyramid   7 Supports   8 Ramps   9 Rolling   Tab Select",mint);
     caption(14,503,lab.stack()?"X Rails   K Tap   P Run / pause    . Step    T Slow    R Rewind    Home Reset    F5 Save    F9 Load":
         "P Run / pause   . Step   J Next impact   E Bounce   T Slow   R Rewind   Home Reset   F5 Save   F9 Load",gold);
     caption(14,534,"V View    Drag Orbit    W S Zoom    H Hide    Esc Exit",ivory);

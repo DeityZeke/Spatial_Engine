@@ -3,7 +3,45 @@
 Scene ImpactLab::scene(Style style,bool overlay) const {
     Bench b{{},style==Style::grid};
     b.wideRoom();
-    if(ramps()) {
+    if(rolling()) {
+        using Race=examples::RollingRig;
+        b.plate(0,.04,0,1.48,.036,.314,.07,ink);
+        b.plate(0,.082,0,1.46,.006,.3,.06,brass);
+        b.plate(0,.098,0,1.45,.01,.29,.056,enamel);
+        for(int i=0;i<2;++i) {
+            auto pose=stand->world(100+i);
+            auto bounds=*stand->get(100+i).geometry->bounds();
+            double w=bounds.hi.x,z=bounds.hi.z,h=-bounds.lo.y;
+            unsigned paint=i?0x2daca4:0xf5a541;
+            for(double sign:{-1.,1.}) {
+                auto p=pose.point({sign*(w-.074),-h*.5,z+.06});
+                if(!i) {
+                    b.plate(p.x,(p.y+.108)/2,p.z,.044,(p.y-.108)/2,.04,.018,ink);
+                    b.plate(p.x,.139,p.z,.075,.031,.057,.025,steel);
+                    b.plate(p.x,p.y+.01,p.z,.058,.011,.047,.021,brass);
+                }
+                b.disk(p,.061,.084,enamel);
+            }
+            size_t first=b.out.items.size();
+            b.plate(0,-h*.5-.006,0,w,h*.5-.006,z,.023,ink);
+            b.plate(0,-.006,0,w,.006,z,.023,i && finish!=2?enamel:steel);
+            for(double s:{-1.,1.}) {
+                for(int j=-2;j<=48;++j) {
+                    double x=Race::start+.05*j;
+                    double a=j%5?.002:.004,low=j%5?-.033:-.05;
+                    auto front=s*(z+.001);
+                    b.quad({x-a,low,front},{x+a,low,front},{x+a,-.015,front},{x-a,-.015,front},j%5?cream:paint);
+                    if(overlay && (j==0 || j==20 || j==40))
+                        b.triangle({x,-.003,front+s*.001},{x-.026,-.056,front+s*.001},{x+.026,-.056,front+s*.001},paint);
+                }
+                for(double end:{w-.074,-w+.074}) {
+                    b.disk({end,-h*.5,s*z},.024,.012,brass,16);
+                    b.disk({end,-h*.5,s*(z+.007)},.014,.007,paint,6);
+                }
+            }
+            b.place(first,pose);
+        }
+    } else if(ramps()) {
         using Track=examples::Runout;
         // The playing surfaces come from the same placed boxes the
         // contact query sees. Keep trim off the centre of each track.
@@ -139,19 +177,31 @@ Scene ImpactLab::scene(Style style,bool overlay) const {
     }
     for(unsigned i=0;i<samples.size();++i) {
         auto &body=samples[i];
-        auto centre=body.pose.origin;
+        auto first=b.out.items.size();
+        auto centre=rolling()?Vec{}:body.pose.origin;
         double r=body.size.x;
-        bool striker=ramps()?!i:columns()?i%4==3:stack()?i==samples.size()-1:!i || (kit==1 && i==2) || (kit==5 && i==6);
+        bool striker=(rolling() || ramps())?!i:columns()?i%4==3:stack()?i==samples.size()-1:!i || (kit==1 && i==2) || (kit==5 && i==6);
         // Concentric inlays on both poles of a turned shell. All points
         // on its meridians share the collision radius, including the trim.
         unsigned main=striker?0xf5a541:0x2daca4;
         unsigned accent=striker?0xad4b24:enamel;
-        if(stack() && overlay && i==selection) accent=cream;
+        if(stack() && !rolling() && overlay && i==selection) accent=cream;
         for(double side:{-1.,1.}) {
             double x=r,z=0;
             auto ring=[&](double a,unsigned color) {
                 double u=a==tau/4?0:r*std::cos(a),v=side*r*std::sin(a);
-                b.band(centre,x,z,u,v,color,stack()?(b.grid?20:26):(b.grid?28:40));
+                auto begin=b.out.items.size();
+                b.band(centre,x,z,u,v,color,rolling()?32:stack()?(b.grid?20:26):(b.grid?28:40));
+                if(rolling()) {
+                    // Long ivory hand and short counterweight follow the
+                    // actual rigid pose. Keep the whole inlay on the shell.
+                    for(unsigned j=0;j<32;++j) {
+                        if(j!=7 && j!=8 && j!=23 && j!=24) continue;
+                        if(j>8 && a>.90) continue;
+                        for(unsigned k=0;k<(u?2u:1u);++k)
+                            b.out.items[begin+j*(u?2:1)+k].color=j<9?cream:ink;
+                    }
+                }
                 x=u;z=v;
             };
             for(double a:{.18,.36,.54,.72,.90}) ring(a,main);
@@ -160,6 +210,10 @@ Scene ImpactLab::scene(Style style,bool overlay) const {
             ring(1.23,accent);
             ring(1.40,main);
             ring(tau/4,main);
+        }
+        if(rolling()) {
+            b.place(first,body.pose);
+            continue;
         }
         if(!overlay) continue;
         if(i==selection && !stack()) {

@@ -45,6 +45,11 @@ vec3 localVector(vec3 v){
 vec3 localPoint(vec3 p){return localVector(p-vec3(hillX,hillY,hillZ));}
 struct Hit {float t; vec3 n; uint color; bool upper;};
 float paneDistance=1e20;
+#ifndef MODULES
+// Single transparent pool in the cutaway tank. Keep only its first
+// interface on the primary ray and shade through to the immersed solid.
+vec2 poolEntry=vec2(1e20,0.);
+#endif
 Hit traceLocal(vec3 o,vec3 d,float farT,bool shadow,bool aerosol,uint root){
     vec3 inv=1./mix(d,vec3(1e-8),lessThan(abs(d),vec3(1e-8)));
     Hit hit=Hit(farT,vec3(0),0u,false);
@@ -103,6 +108,12 @@ Hit traceLocal(vec3 o,vec3 d,float farT,bool shadow,bool aerosol,uint root){
             paneDistance=min(paneDistance,low);
             continue;
         }
+#ifndef MODULES
+        if(mat==21u){
+            if(!shadow&&!aerosol&&low<poolEntry.x)poolEntry=vec2(low,abs(n.y));
+            continue;
+        }
+#endif
         hit=Hit(low,n,c,root!=0u);
         if(shadow)break;
     }
@@ -1116,6 +1127,22 @@ void main(){
         }
     }
     if(highlight>=6u&&pane.w>0.)result=runoffView(result,d,h.t);
+#ifndef MODULES
+    if(poolEntry.x<h.t&&(h.color>>24)!=11u){
+        vec3 p=eye+d*poolEntry.x;
+        float depth=h.t-poolEntry.x;
+        float sheet=poolEntry.y;
+        vec3 tint=mix(vec3(.045,.48,.59),vec3(.09,.65,.72),sheet);
+        // Keep a visible surface even where the deck is just awash.
+        // Distances here are in the 1:6 preview, not tank metres.
+        float wet=sheet*smoothstep(0.,.009,depth);
+        result=mix(result,tint,1.-(1.-.235*wet)*exp(-2.45*depth));
+        result+=sheet*.16*pow(1.-abs(d.y),3.)*sky;
+        float glint=sin(121.*p.z+2.2*sin(24.*p.x-13.*p.z))*
+                    sin(26.*p.x+54.*p.z+1.6*cos(39.*p.x));
+        result+=sheet*.21*pow(max(glint,0.),10.);
+    }
+#endif
     if(highlight>=6u&&pane.x>0.&&glassT<h.t)result=wetGlass(result,eye+d*glassT);
     if(highlight==7u)result=carriedWood(result,uv);
     float edge=smoothstep(.07,1.22,dot(uv,uv));
