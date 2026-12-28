@@ -166,6 +166,8 @@ Required preparation preserves incoming information before commit. Predictive pr
 
 ### Retaining a supported group
 
+[W5b](../benchmarks/results/Winch.md) binds the winch, gate and water to one accepted interval. Use the same signed rack displacement to book shaft output and gate input. Resolve stops and direction changes before aggregating work. A held mechanism can skip the coupled step only while transfer also vanishes. Restore the drive and both energy accounts together.
+
 [W5a sluice](../benchmarks/results/Sluice.md) accepts blade movement, counterweight movement, guide and stop reactions and both water stores together. An edit to the moving mass supplies or removes energy at the current speed and height. Reject a pin inside the blade's occupied travel. A resting gate with continuing transfer remains active because decreasing pressure can release it.
 
 [M2c and W3](../benchmarks/results/Water_Line.md#moving-ends) share an accepted interval in Lever Lab. Freeze the port elevations for one displacement, apply the resulting masses at the current pose, advance the hinge, then update elevations. Publish both or neither. A motionless beam against a stop can still have changing inventory. Skip the joint solve only after checking both owners. A pressure change can reverse the exit face immediately while the water retains its physical order.

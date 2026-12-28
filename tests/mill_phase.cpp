@@ -43,7 +43,7 @@ void history(Transmission mode,unsigned kit) {
     MillLab m(kit);
     check(m.setRetained(true) && !m.body().phaseReady());
     auto start=m.checkpoint();
-    bool phase=mode==Transmission::phase;
+    bool phase=mode!=Transmission::rim;
     if(phase) check(m.preparePhase() && m.body().phaseBytes()>0);
     check(start==m.checkpoint());
     MillLab replay=m;
@@ -110,7 +110,7 @@ void changeSupport() {
 
 int main() {
     changeSupport();
-    for(auto mode:{Transmission::rim,Transmission::phase}) {
+    for(auto mode:{Transmission::rim,Transmission::phase,Transmission::phaseRim,Transmission::phaseShort}) {
         firstHit(mode,1);
         firstHit(mode,-1);
         history(mode,1);

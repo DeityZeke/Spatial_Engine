@@ -1,6 +1,6 @@
 # Traditional 3D game
 
-[Sluice Lab](SluiceLab.cmd) · [Test the pressure and counterweight needed to raise a gate](../clearing/README.md#sluice-lab)
+[Sluice Lab](SluiceLab.cmd) · [Test gate pressure](../clearing/README.md#sluice-lab) and [drive the geared winch](../clearing/README.md#geared-winch)
 
 [Lever Lab](LeverLab.cmd) · [Test guided loads and a water counterweight](../clearing/README.md#lever-lab)
 

@@ -3,6 +3,7 @@
 #include "water.hpp"
 
 namespace spatial {
+class WinchGate;
 // Two vented vertical columns of equal horizontal area. The gate spans the
 // rectangular opening from sill to rim. Water in each column is well mixed.
 struct SluiceSetup {
@@ -48,13 +49,60 @@ public:
     save::Bytes checkpoint() const;
     static Sluice restore(records::View);
 private:
+    friend class WinchGate;
     SluiceSetup basin;
     SluiceDrive input;
     SluiceLedger account;
     double y{},v{},time{},initialEnergy{};
     void validate() const;
-    bool held() const;
+    bool held(double extra=0,double brake=0) const;
     double transfer(double meanLift,double dt);
-    void move(double dt,SluiceStep &);
+    void move(double dt,SluiceStep &,WinchGate *shaft=nullptr);
+    SluiceStep integrate(double dt,WinchGate *);
+    SluiceStep hold(double dt,double force);
+    void checkInterval(double dt) const;
+};
+
+// Rigid geared rack winch. Positive input rotation raises the gate.
+// Shaft inertias include gears. The gear pair reverses the output.
+struct Winch {
+    unsigned pinion=12,gear=36;
+    double radius=.1,inputInertia=.012,outputInertia=.048; // m, kg m²
+    double ratio() const {return double(gear)/pinion;}
+    double radiansPerMetre() const {return ratio()/radius;}
+    double reflectedKg() const {return (outputInertia+inputInertia*ratio()*ratio())/(radius*radius);}
+    bool operator==(const Winch &) const =default;
+};
+struct ShaftLedger {
+    double suppliedJ{},returnedJ{},brakeJ{},impactJ{},rackJ{};
+};
+class WinchGate {
+    friend class Sluice;
+    Sluice gate;
+    Winch train;
+    ShaftLedger work;
+    double torque{},brake{};
+    void validate() const;
+public:
+    // Attach once at rest. No live ratio change or shaft detachment.
+    WinchGate(Sluice,Winch);
+    const Sluice &body() const {return gate;}
+    const Winch &winch() const {return train;}
+    const ShaftLedger &ledger() const {return work;}
+    void setDrive(double torqueNm,double brakeNm=0);
+    void configure(SluiceDrive d) {gate.configure(d);}
+    void swap() {gate.swap();}
+    double inputTorque() const {return torque;}
+    double brakeTorque() const {return brake;}
+    double angle() const {return gate.lift()*train.radiansPerMetre();}
+    double speed() const {return gate.speed()*train.radiansPerMetre();}
+    double outputAngle() const {return -gate.lift()/train.radius;}
+    double liftThreshold() const; // input torque at upward breakaway from rest
+    bool resting() const;
+    double kinetic() const;
+    double residual() const;
+    SluiceStep advance(double seconds=1./60);
+    save::Bytes checkpoint() const;
+    static WinchGate restore(records::View);
 };
 } // namespace spatial

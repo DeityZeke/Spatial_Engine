@@ -134,6 +134,8 @@ The [trial](../benchmarks/results/README.md#wind-driven-rotation) treats wind as
 3. Book only accepted load work once. Internal gear impulses, brake heat, numerical losses and energy still in the shafts are unavailable to production. Average mechanical power is accepted work divided by elapsed simulation time. Rendering, pausing and re-reading the same interval grant no additional work.
 4. The current [lab](../games/clearing/README.md#mill-lab) has a cumulative mechanical ledger and transient last-step diagnostics. A production integration still needs coordinated reservations, commit or rollback, and restart-safe consumption with its own material balances. Do not infer quantities produced from turns or speed.
 
+The [W5b winch](../benchmarks/results/Winch.md) accepts prescribed crank torque and can return energy to that external boundary. A signed rack transfer is internal to the combined mechanism. Debit brake, guide and impact losses separately. Replacing the crank with a finite source requires solving both efforts over the same interval and respecting a stalled or backdriven source.
+
 [Benchmark evidence](../benchmarks/results/README.md#moving-head-transmission) includes steering as the sole source of work with rotor spin held.
 
 ## 8. Manufacturing and transformation

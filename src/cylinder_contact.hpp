@@ -49,7 +49,7 @@ struct RotaryState {
 struct OutputDelivery {
     double positiveRadians{},negativeRadians{},work{},brakeHeat{};
 };
-enum class Transmission { standard, rim, phase };
+enum class Transmission { standard, rim, phase, phaseRim, phaseShort };
 struct Encounter {
     OutputDelivery output{};
     Vec driveWork{},contactWork{};
@@ -79,7 +79,7 @@ class CylinderRig {
     } crossing;
     struct PhaseProfile;
     std::shared_ptr<const PhaseProfile> profile;
-    bool phaseStep(RotaryState &,Encounter &,double &remaining,RotaryDrive) const;
+    bool phaseStep(RotaryState &,Encounter &,double &remaining,RotaryDrive,bool shortFlight) const;
     bool requested{},usingCrossing{};
     Crossing qualify() const;
     void discover(RotaryState &,Encounter &,double h,RotaryDrive,double trialArc=0,bool rim=false) const;

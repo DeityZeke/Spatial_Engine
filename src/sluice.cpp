@@ -42,9 +42,10 @@ double Sluice::rate() const {
     double height=wetHeight(y,std::min(level(0),level(1)),std::abs(h));
     return density*basin.width*basin.coefficient*height*std::copysign(std::sqrt(2*gravity*std::abs(h)),h);
 }
-bool Sluice::held() const {
-    return !v && ((y==input.stop && thrust()<=0) || (y==basin.travel && thrust()>=0) ||
-                  std::abs(thrust())<=basin.grip*std::abs(normal()));
+bool Sluice::held(double extra,double brake) const {
+    double force=thrust()+extra;
+    return !v && ((y==input.stop && force<=0) || (y==basin.travel && force>=0) ||
+                  std::abs(force)<=basin.grip*std::abs(normal())+brake);
 }
 bool Sluice::resting() const {return held() && !rate();}
 double Sluice::energy() const {
@@ -102,11 +103,14 @@ double Sluice::transfer(double meanLift,double dt) {
     return signedKg;
 }
 
-void Sluice::move(double left,SluiceStep &step) {
-    const double mass=basin.bladeKg+input.counterKg,drive=thrust();
+void Sluice::move(double left,SluiceStep &step,WinchGate *shaft) {
+    const double scale=shaft?shaft->train.radiansPerMetre():0;
+    const double extra=shaft?shaft->torque*scale:0,brake=shaft?shaft->brake*scale:0;
+    const double rotors=shaft?shaft->train.reflectedKg():0;
+    const double moving=basin.bladeKg+input.counterKg,mass=moving+rotors,drive=thrust()+extra;
     while(left>0) {
         valid(++step.intervals<=1024);
-        if(held()) {
+        if(held(extra,brake)) {
             if((y==input.stop && drive<0) || (y==basin.travel && drive>0))
                 step.stopImpulse-=drive*left;
             step.signedKg+=transfer(y,left);
@@ -116,7 +120,7 @@ void Sluice::move(double left,SluiceStep &step) {
         // of direction. Split reversals so friction always opposes travel.
         double sign=std::copysign(1.,v?v:drive);
         double drag=basin.slide*std::abs(normal());
-        double acc=(sign*drive-drag)/mass,speed=std::abs(v);
+        double acc=(sign*drive-drag-brake)/mass,speed=std::abs(v);
         double bound=sign>0?basin.travel:input.stop;
         double h=left;
         bool halt=acc<0 && speed+acc*h<=0;
@@ -133,11 +137,24 @@ void Sluice::move(double left,SluiceStep &step) {
         if(hit || (sign>0?end>=bound:end<=bound)) {hit=true;end=bound;}
         account.externalJ+=input.force*(end-y);
         account.frictionJ+=drag*std::abs(end-y);
+        if(shaft) {
+            // The rack sees only the effort left after shaft acceleration.
+            // Split at velocity zeros to preserve both directions of work.
+            auto &w=shaft->work;
+            double dx=end-y,effort=extra*dx;
+            double rack=(extra-sign*(brake+rotors*acc))*dx;
+            w.suppliedJ+=std::max(0.,effort);
+            w.returnedJ+=std::max(0.,-effort);
+            w.brakeJ+=brake*std::abs(dx);
+            w.rackJ+=rack;
+            account.externalJ+=rack;
+        }
         step.signedKg+=transfer(mean,h);
         y=end;
         v=sign*(speed+acc*h);
         if(hit) {
-            account.stopJ+=.5*mass*v*v;
+            account.stopJ+=.5*moving*v*v;
+            if(shaft) shaft->work.impactJ+=.5*rotors*v*v;
             step.stopImpulse-=mass*v;
             ++step.impacts;
         }
@@ -146,21 +163,30 @@ void Sluice::move(double left,SluiceStep &step) {
     }
 }
 SluiceStep Sluice::advance(double dt) {
-    valid(dt>=1e-9 && dt<=1 && time+dt>time && time+dt+1./60>time+dt);
-    SluiceStep step;
-    if(resting()) {
-        step.retained=true;
-        if((y==input.stop && thrust()<0) || (y==basin.travel && thrust()>0))
-            step.stopImpulse=-thrust()*dt;
-        time+=dt;
-        return step;
-    }
+    checkInterval(dt);
+    if(resting()) return hold(dt,thrust());
     auto next=*this;
-    int count=int(std::ceil(dt*240));
-    for(int i=0;i<count;++i) next.move(dt/count,step);
-    next.time+=dt;
-    next.validate();
+    auto step=next.integrate(dt,nullptr);
     *this=next;
+    return step;
+}
+void Sluice::checkInterval(double dt) const {
+    valid(dt>=1e-9 && dt<=1 && time+dt>time && time+dt+1./60>time+dt);
+}
+SluiceStep Sluice::hold(double dt,double force) {
+    SluiceStep step;
+    step.retained=true;
+    if((y==input.stop && force<0) || (y==basin.travel && force>0))
+        step.stopImpulse=-force*dt;
+    time+=dt;
+    return step;
+}
+SluiceStep Sluice::integrate(double dt,WinchGate *shaft) {
+    SluiceStep step;
+    int count=int(std::ceil(dt*240));
+    for(int i=0;i<count;++i) move(dt/count,step,shaft);
+    time+=dt;
+    validate();
     return step;
 }
 
@@ -188,6 +214,69 @@ Sluice Sluice::restore(records::View data) {
     result.initialEnergy=r.real();
     result.account={r.real(),r.real(),r.real(),r.real(),r.real(),r.real()};
     valid(r.rest.empty());
+    result.validate();
+    return result;
+}
+
+WinchGate::WinchGate(Sluice g,Winch w):gate(g),train(w) {
+    valid(!gate.speed());
+    validate();
+}
+void WinchGate::setDrive(double t,double b) {
+    valid(std::abs(t)<=1000 && b>=0 && b<=1000);
+    torque=t;
+    brake=b;
+}
+double WinchGate::liftThreshold() const {
+    return brake+(gate.setup().grip*std::abs(gate.normal())-gate.thrust())/train.radiansPerMetre();
+}
+bool WinchGate::resting() const {
+    auto scale=train.radiansPerMetre();
+    return gate.held(torque*scale,brake*scale) && !gate.rate();
+}
+double WinchGate::kinetic() const {
+    return .5*train.reflectedKg()*square(gate.speed());
+}
+double WinchGate::residual() const {
+    return work.suppliedJ-work.returnedJ-work.rackJ-work.brakeJ-work.impactJ-kinetic();
+}
+void WinchGate::validate() const {
+    valid(train.pinion>=4 && train.pinion<=256 && train.gear>=4 && train.gear<=256 &&
+          train.radius>=.01 && train.radius<=2 && train.inputInertia>0 && train.inputInertia<=100 &&
+          train.outputInertia>0 && train.outputInertia<=100);
+    valid(work.suppliedJ>=0 && work.returnedJ>=0 && work.brakeJ>=0 && work.impactJ>=0 &&
+          std::abs(residual())<1e-8*(1+work.suppliedJ+work.returnedJ+std::abs(work.rackJ)));
+}
+SluiceStep WinchGate::advance(double dt) {
+    gate.checkInterval(dt);
+    if(resting()) return gate.hold(dt,gate.thrust()+torque*train.radiansPerMetre());
+    auto next=*this;
+    auto step=next.gate.integrate(dt,&next);
+    next.validate();
+    *this=next;
+    return step;
+}
+save::Bytes WinchGate::checkpoint() const {
+    records::Writer w;
+    w.put(0x31434757); // WGC1
+    w.put(train.pinion);
+    w.put(train.gear);
+    for(double x:{train.radius,train.inputInertia,train.outputInertia,torque,brake,
+                  work.suppliedJ,work.returnedJ,work.brakeJ,work.impactJ,work.rackJ}) w.real(x);
+    auto water=gate.checkpoint();
+    w.data.insert(w.data.end(),water.begin(),water.end());
+    w.put(records::checksum(w.data));
+    return w.data;
+}
+WinchGate WinchGate::restore(records::View data) {
+    valid(data.size()>=4 && records::Reader{data.last(4)}.get()==records::checksum(data.first(data.size()-4)));
+    records::Reader r{data.first(data.size()-4)};
+    valid(r.get()==0x31434757);
+    WinchGate result(Sluice{},Winch{r.get(),r.get(),r.real(),r.real(),r.real()});
+    double t=r.real(),b=r.real();
+    result.setDrive(t,b);
+    result.work={r.real(),r.real(),r.real(),r.real(),r.real()};
+    result.gate=Sluice::restore(r.rest);
     result.validate();
     return result;
 }

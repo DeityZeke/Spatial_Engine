@@ -327,6 +327,8 @@ These proposed variants supplement the catalog. The listed IDs identify related 
 
 | Experiment | Controlled comparison and adverse case | Checks and measurements |
 |---|---|---|
+| [Matched interactions](../benchmarks/results/Mill_Matched.md) (F-08, F-27, F-37) | Branch from the same pose before contact, brake, reversal or insertion | Measure first event and subsequent pushing separately. Include fallback counts, switch peaks and drift over three minutes. |
+| [Geared winch](../benchmarks/results/Winch.md) (F-02, F-37, S-10, S-24) | Two gear ratios, finite water, guided blade and shaft brake | Verify reflected inertia, hydrostatic breakaway, zero work at stall, negative work on descent, restart and separate loss accounts. |
 | [Phase-dependent crossing](../benchmarks/results/Mill_Phase.md) (F-08, F-27, F-37, S-24) | Loaded windmill across speeds, reversals and support edits | Separate rim treatment from interval choice. Compare unwrapped shaft travel, pitch error, work and individual reconnection outcomes against two detailed bounds. Include setup and fallback costs. |
 | [Pressure-loaded sluice](../benchmarks/results/Sluice.md) (F-02, F-37, S-10, S-24) | Two finite columns with a guided blade and opposed weight | Check analytical breakaway and discharge, reverse flow, pin obstruction, dry motion, losses, restore and one wake among 1,000 gates. |
 | [Retained crossing](../benchmarks/results/Mill_Retention.md) (F-08, F-27, F-37, S-24) | Loaded mill, intact and edited rings | Compare first impact with the measured rim section, require identical checkpoints at matched steps, track cost, drift and losses separately when interval policy changes. |

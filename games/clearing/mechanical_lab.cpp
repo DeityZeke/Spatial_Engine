@@ -265,7 +265,7 @@ struct Bench {
             mark(face-dz*5,t+tau*.5,r*.47,r*.72,.026,red);
         }
     }
-    void gear(const Gear &g,const GearShape &form,double t,double slide,bool output) {
+    void gear(const Gear &g,const GearShape &form,double t,double slide,bool output,double trim=1) {
         Vec c=g.mount.frame.point({0,0,g.centre+slide});
         double h=g.width*.5;
         double cs=std::cos(t),sn=std::sin(t);
@@ -291,7 +291,7 @@ struct Bench {
         auto inset=[&](size_t i) {
             auto p=point(i);
             auto u=inward(p-point(i+n-1)),v=inward(point(i+1)-p);
-            return transform(p+(u+v)*(.0018/(1+dot(u,v))));
+            return transform(p+(u+v)*(.0018*trim/(1+dot(u,v))));
         };
         for(size_t i=0;i<n;++i) {
             Vec a=transform(point(i)),b=transform(point(i+1));
@@ -330,9 +330,9 @@ struct Bench {
             }
             for(int s:{-1,1}) {
                 Vec p=c+Vec{0,0,s*(h+.001)};
-                mark(p,axis,form.hub,form.rim,.006,i?enamel:cream);
-                disk(p+polar(axis,g.root()*.9,s*.006),.010,.004,ink,8,t);
-                disk(p+polar(axis,g.root()*.9,s*.009),.006,.003,silver,6,t);
+                mark(p,axis,form.hub,form.rim,.006*trim,i?enamel:cream);
+                disk(p+polar(axis,g.root()*.9,s*.006),.010*trim,.004,ink,8,t);
+                disk(p+polar(axis,g.root()*.9,s*.009),.006*trim,.003,silver,6,t);
             }
         }
         for(int s:{-1,1}) {
@@ -344,9 +344,9 @@ struct Bench {
             ring(.84*r,.006,.96*r,.006,output?brass:teal);
             ring(.96*r,.006,.98*r,0,steel);
             ring(form.hub,0,form.hub*.9,.011,ink);
-            ring(form.hub*.9,.011,.046,.011,brass);
-            ring(.046,.011,.035,.019,steel);
-            mark(c+Vec{0,0,s*(h+.008)},t,r*.93,r*1.015,.007,cream);
+            ring(form.hub*.9,.011,.046*trim,.011,brass);
+            ring(.046*trim,.011,g.mount.radius,.019,steel);
+            mark(c+Vec{0,0,s*(h+.008)},t,r*.93,r*1.015,.007*trim,cream);
         }
     }
     void room() {

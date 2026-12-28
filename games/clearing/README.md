@@ -29,6 +29,21 @@ Open [Microvoxel](../microvoxel/SluiceLab.cmd) or [Traditional 3D](../traditiona
 
 The cutaway shows two finite water columns, a blade and a counterweight linked 1:1. The wheels and belt illustrate that constraint. The coloured bands and arrows show the measured levels and direction of transfer. Only the water above the blade edge loads the guides. [Measurements, model and limits](../../benchmarks/results/Sluice.md).
 
+### Geared winch
+
+[Sluice Lab for Microvoxel](../microvoxel/SluiceLab.cmd) · [Traditional 3D](../traditional_3d/SluiceLab.cmd) · [Measurements](../../benchmarks/results/Winch.md)
+
+![A hand crank driving the sluice through a small pinion and a large gear](winch.png)
+
+Select **7** and press **P**. With the two equal gears the crank stalls. Select **8** and press **P** to apply the same 6 Nm through a 3:1 reduction. The blade rises. Press **V** four times from the initial camera to inspect the crank. **Lift from rest** is the torque needed to begin lifting against gravity, guide friction and any brake at the current water levels.
+
+- Switch to **9** and press **P**. The crank applies 5.7 Nm. The initial 2 cm opening gradually reduces the torque needed for lift. Compare with **8**, **Q** three times, **P** to try the same torque with a sealed blade.
+- In trials **7–9**, **Q / E** adjust input by −0.1 / +0.1 Nm. **Z** reverses it. **X** removes drive torque and **F** toggles a 12 Nm brake. Try applying the brake halfway up. The opening keeps passing water.
+- With the gate raised, press **B** to fit the pin, then **X** to let gravity drive the gears back to the stop. Press **B** again to reseal. Weight, tank and pause controls still apply.
+- **G** shows crank work, returned energy, signed work reaching the rack, kinetic energy and losses. Positive flow goes right. A supported crank can exert torque without transferring energy. **F5 / F9** save and restore the coupled mechanism.
+
+The crank uses a prescribed torque. The two gears stay engaged, and the rack links to the counterweight as in the earlier trials.
+
 ## Lever Lab
 
 Open [Microvoxel](../microvoxel/LeverLab.cmd) or [Traditional 3D](../traditional_3d/LeverLab.cmd). Press **0** for the water counterweight, then **P**. Each side carries 2 L of water on a 4 kg carriage. The beam starts slightly tilted and holds there. Press **Space** to connect the vessels. The higher surface sends water to the lower one. That side gets heavier and drops, increasing the difference in height.

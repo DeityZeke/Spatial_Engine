@@ -133,7 +133,7 @@ bool CylinderRig::preparePhase() {
 // Drift along a segment or across empty clearance to the first boundary.
 // Contact is unilateral. If the reaction would pull, the shafts move
 // independently again. No state is published until the whole tick succeeds.
-bool CylinderRig::phaseStep(RotaryState &s,Encounter &q,double &left,RotaryDrive u) const {
+bool CylinderRig::phaseStep(RotaryState &s,Encounter &q,double &left,RotaryDrive u,bool shortFlight) const {
     auto &p=*profile;
     constexpr int N=PhaseProfile::count;
     constexpr double eps=2e-10;
@@ -175,6 +175,12 @@ bool CylinderRig::phaseStep(RotaryState &s,Encounter &q,double &left,RotaryDrive
                                   {&constraint,size_t(sign!=0)},h*(u.load+u.brake));
         auto v=solution.speed;
         double impulse=solution.impulse[0];
+        // M1v comparison. Limit backward Euler drift in free travel while
+        // keeping the same external force samples and bound-segment rule.
+        if(shortFlight && !impulse && h>1./240) {
+            h=1./240;
+            continue;
+        }
         double da=v.x*h,dd=-h*(v.x+relativeOutput(v));
         if(std::abs(da)>2*p.pitch || std::abs(dd)>2*p.pitch) return false;
         double fraction=1;

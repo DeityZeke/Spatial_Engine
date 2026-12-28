@@ -99,6 +99,61 @@ void obstruction() {
     check(gate.checkpoint()==resumed.checkpoint() && gate.resting());
 }
 
+void geared() {
+    Winch gear{18,54,.1,.01,.05};
+    SluiceSetup smooth;
+    smooth.grip=smooth.slide=0;
+    // Solve independently at the input coordinate. The falling weights
+    // contribute J=m*(r/3)^2 and the output wheel contributes J/9.
+    WinchGate a(Sluice(smooth,{10}),gear);
+    a.setDrive(5);
+    double alpha=(5-98.1/30)/(.01+.05/9+30./900);
+    a.advance(.25);
+    check(std::abs(a.speed()-alpha*.25)<1e-10);
+    check(std::abs(a.angle()-alpha*.25*.25/2)<1e-10);
+    check(std::abs(a.outputAngle()+a.angle()/3)<1e-10);
+    auto &w=a.ledger();
+    auto &g=a.body();
+    check(std::abs(w.suppliedJ-5*a.angle())<1e-10);
+    check(std::abs(w.rackJ-(98.1*g.lift()+15*g.speed()*g.speed()))<1e-10);
+    auto before=a.checkpoint();
+    reject([&]{a.advance(-1);});
+    reject([&]{a.setDrive(1,-1);});
+    reject([&]{a.configure({10,0,.2});});
+    reject([&]{WinchGate bad(g,gear);});
+    reject([&]{WinchGate bad(Sluice{},Winch{0});});
+    check(before==a.checkpoint());
+    a.setDrive(1,8);
+    a.advance(.25);
+    check(!a.speed() && w.brakeJ>0 && !a.resting()); // water still flows
+    a.setDrive(1);
+    a.advance(.6);
+    check(!a.angle() && w.returnedJ>0 && w.impactJ>0 && a.resting());
+    check(std::abs(a.residual())+std::abs(g.residual())<1e-9);
+    auto equal=gear;
+    equal.gear=18;
+    WinchGate direct(Sluice({},{10}),equal),lift(Sluice({},{10}),gear);
+    check(std::abs(lift.liftThreshold()-171.675/30)<1e-10);
+    check(std::abs(direct.liftThreshold()-3*lift.liftThreshold())<1e-10);
+    direct.setDrive(6);
+    lift.setDrive(6);
+    check(direct.advance(1).retained && !direct.ledger().suppliedJ);
+    lift.advance(1);
+    check(lift.body().lift()>0 && lift.liftThreshold()<5.7225);
+    std::mt19937 random(511);
+    for(int i=0;i<2400;++i) {
+        if(i%19==0) lift.setDrive(int(random()%21)-10,random()%4);
+        if(i%73==0) lift.swap();
+        auto copy=WinchGate::restore(lift.checkpoint());
+        lift.advance();
+        copy.advance();
+        check(lift.checkpoint()==copy.checkpoint());
+        check(std::abs(lift.residual())+std::abs(lift.body().residual())<1e-7);
+    }
+    before.back()^=1;
+    reject([&]{WinchGate::restore(before);});
+}
+
 void rejectionAndReplay() {
     SluiceSetup p{batch(900,5),batch(40,60)};
     Sluice gate(p);
@@ -161,6 +216,7 @@ void rejectionAndReplay() {
 }
 
 int main() {
+    geared();
     pressure();
     prescribed();
     obstruction();

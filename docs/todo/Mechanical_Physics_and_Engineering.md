@@ -3,11 +3,17 @@
 **Spatial Engine • Deferred design and experiment brief**  
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
+### M1v matched interactions and W5b geared winch
+
+**27 December 2026.** [M1v](../../benchmarks/results/Mill_Matched.md) branched identical poses immediately before contact and edits. The phase solver matched key event ticks, but push duration differed. Using rim fallback reduced synchronized spikes. A shorter flight interval improved local agreement and worsened long-run drift. Keep these headless and test reversals that stay inside the profile.
+
+[W5b](../../benchmarks/results/Winch.md) demonstrates bidirectional effort with a continuously engaged geared rack, opposed weight and pressure-loaded blade. The crank applies external torque. A finite flow-driven shaft (W5c) and coupled waterwheel and gate (W5d) are logical next experiments.
+
 ### M2c guided motion and the first water load · 27 December 2026
 
 [Lever Lab](../../games/clearing/README.md#lever-lab) retains a hinge and two vertical sliders with horizontal pin slots. The [prescribed-load experiments](../../benchmarks/results/Guided_Lever.md) include self-weight, motion under a changing couple, inelastic travel stops, balanced rest and selective wake. In [trial 0](../../benchmarks/results/Water_Line.md#moving-ends), port heights control flow and transferred water alters the moments. The guided loads remain upright. A filled, externally supported line stays connected. No wheel, valve linkage or production step is implied.
 
-Next integration candidate is a mechanically operated sluice. Let a guided edge control a measured opening between finite inventories. Project fluid reactions onto the moving part, test reversal, and compare with a gate driven through the same motion externally. Check a blocked gate under load, dry supply, reclosure and restart between contacts. Keep line inventory separate from delivered material. Establish the available work before using flow to drive a wheel or transmission.
+The original candidate was a mechanically operated sluice, now covered in part by W5a and W5b. Let a guided edge control a measured opening between finite inventories. Project fluid reactions onto the moving part, test reversal, and compare with a gate driven through the same motion externally. Check a blocked gate under load, dry supply, reclosure and restart between contacts. Keep line inventory separate from delivered material. Establish the available work before using flow to drive a wheel or transmission.
 
 ### M1u transmission and W5a hydraulic gate
 

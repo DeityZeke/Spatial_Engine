@@ -45,6 +45,10 @@ With both gates open, each depression receives 24 L. Close one gate before relea
 
 The [ridge test](../../tests/spill.cpp) isolates a 100 mm crest between two 1 m² pools at 100 and 25 mm elevation. Only adding another 20 kg causes spill. The two levels settle within 0.1 mm of 100 and 45 mm. [Timing and restart evidence](../../benchmarks/results/Finite_Spill.md) separates the cost of checking active tiles from the storage cost of the full field. Test how to hand stock between an active front and a compact settled owner before extending this approach across large connected bodies.
 
+## W5b geared lift
+
+[Winch measurements](../../benchmarks/results/Winch.md) cover stalls, pressure-dependent starting torque, braking, return work and impact under a fixed gear ratio. Next test a wheel on finite through-flow (W5c). Establish available energy and compare unloaded, loaded and stopped cases. W5d can then connect its shaft back to a gate and measure the resulting feedback. Any power recovered from a discharge must reduce the loss booked there.
+
 ## W5a pressure-loaded gate
 
 [Sluice Lab](../../games/clearing/README.md#sluice-lab) explores the guided gate part of W5. Transfer between two finite columns changes the pressure on a moving blade. Even a stationary blade with a small gap can start to lift as friction falls. [Tests and measurements](../../benchmarks/results/Sluice.md) include reversed pressure, a jammed blade, a dry fixture and a prescribed motion control. General water networks, displaced volumes and the separate W4 environmental exchanges remain open.

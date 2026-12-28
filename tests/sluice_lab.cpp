@@ -18,8 +18,8 @@ void run(SluiceLab &lab,unsigned ticks) {
 }
 int main() {
     reject([]{SluiceLab invalid(0);});
-    reject([]{SluiceLab invalid(7);});
-    for(unsigned k=1;k<=6;++k) {
+    reject([]{SluiceLab invalid(10);});
+    for(unsigned k=1;k<=9;++k) {
         SluiceLab lab;
         lab.key('0'+int(k));
         check(lab.checkpoint()==SluiceLab(k).checkpoint());
@@ -42,6 +42,26 @@ int main() {
         record.back()^=1;
         reject([&]{SluiceLab::restore(record);});
     }
+    SluiceLab equal(7),triple(8),leaky(9);
+    run(equal,60);run(triple,60);run(leaky,60);
+    check(equal.resting() && !equal.body().lift() && triple.body().lift()>.02);
+    check(leaky.body().lift()>.02 && leaky.shaft()->liftThreshold()<5.7);
+    triple.key('F');
+    run(triple,30);
+    check(!triple.body().speed() && triple.shaft()->ledger().brakeJ>0);
+    triple.key('F');
+    run(triple,180);
+    check(triple.body().lift()==.3);
+    triple.key('B');
+    triple.key('X');
+    run(triple,120);
+    check(triple.body().lift()==.1 && !triple.shaft()->speed());
+    triple.key('B');
+    triple.key('Q');
+    triple.key('Z');
+    check(triple.shaft()->inputTorque()==.1);
+    run(triple,120);
+    check(triple.resting() && !triple.body().lift());
     // A single kilogram or a small initial leak can both change the result.
     SluiceLab held(2),seep(3);
     auto &s=held.body();

@@ -420,8 +420,9 @@ void CylinderRig::advance(RotaryDrive u,double seconds,double maxTurn,bool local
     RotaryState s=state;
     if(u.lockInput) {require(!s.speed.x);u.torque.x=0;}
     if(u.lockCarrier) {require(!s.speed.y);u.torque.y=0;}
-    require(mode==Transmission::standard || (!localArc && (mode==Transmission::rim || mode==Transmission::phase)));
-    bool phase=mode==Transmission::phase && preparePhase();
+    bool usePhase=mode==Transmission::phase || mode==Transmission::phaseRim || mode==Transmission::phaseShort;
+    require(mode==Transmission::standard || (!localArc && (mode==Transmission::rim || usePhase)));
+    bool phase=usePhase && preparePhase();
     Encounter q{};
     double minimum=std::min(inertia.x,inertia.z);
     if(inertia.y) minimum=std::min(minimum,inertia.y);
@@ -435,12 +436,12 @@ void CylinderRig::advance(RotaryDrive u,double seconds,double maxTurn,bool local
         require(++q.steps<=4096);
         auto prior=q.reused;
         double h=0;
-        if(phase && phaseStep(s,q,left,u)) {
+        if(phase && phaseStep(s,q,left,u,mode==Transmission::phaseShort)) {
             q.entries+=!usingNow;
             usingNow=true;
             continue;
         }
-        if(mode==Transmission::phase) ++q.fallbacks;
+        if(usePhase) ++q.fallbacks;
         if(localArc && retained() && std::abs(s.angle.x)<1e6 && std::abs(relativeOutput(s.angle))<1e6) {
             // Predict a longer interval from the two actual phase rates.
             // Only accept after checking both solved displacements, including
@@ -468,7 +469,7 @@ void CylinderRig::advance(RotaryDrive u,double seconds,double maxTurn,bool local
         if(!h) {
             double speed=std::sqrt(2*energy(s.speed,inertia)/minimum)+left*length(u.torque)/minimum;
             h=std::min(left,arc/std::max(1e-10,speed));
-            discover(s,q,h,u,0,mode==Transmission::rim);
+            discover(s,q,h,u,0,mode==Transmission::rim || (phase && mode!=Transmission::phase));
         }
         bool qualified=q.reused!=prior;
         q.entries+=qualified && !usingNow;

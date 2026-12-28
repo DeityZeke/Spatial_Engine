@@ -27,6 +27,10 @@
 
 [settled_basin](basin.cpp) compares levels and pressure to independent lattice counts, checks separate owners on opposite sides of a crest and rejects unsupported geometry. Fill, drain, displacement and repeated edit controls reconcile liquid kg and sensible joules. [Evidence](../benchmarks/results/Settled_Basin.md)
 
+## Winch and shaft handover
+
+[sluice](sluice.cpp) solves the smooth-guide acceleration independently at the input shaft. Check rack work, reflected inertia, dry brake, negative input work, impacts, rejection and 2,400 randomized coupled restarts. [sluice_lab](sluice_lab.cpp) exercises all nine presets and checks the crank, brake and pin. [mill_phase](mill_phase.cpp) includes the rim fallback and short-flight options in both directions and repeated restore checks. The [M1v harness](../benchmarks/results/Mill_Matched.md) measures event differences separately from cumulative drift.
+
 ## Windmill phase and gate pressure
 
 - [mill_phase](mill_phase.cpp) checks the two directions of first rim contact against an independent section, then changes wind, brakes, loads and locks. Restore through ordinary cylinder validation every 13 ticks. Check deterministic replay, invalid policy combinations, cache lifetime on support edits and detailed fallback for a missing peg. [Long-run comparison](../benchmarks/results/Mill_Phase.md) measures differences without asserting identical trajectories.

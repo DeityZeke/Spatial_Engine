@@ -2,6 +2,7 @@
 // The ideal bilateral connection is drawn as two opposed racks with
 // equal pinions. The visual teeth follow the lift and add no inertia.
 Scene SluiceLab::scene(Style style,bool overlay) const {
+    auto &gate=body();
     Bench b{{},style==Style::grid};
     b.wideRoom();
     constexpr double sill=.09,front=-.50,edge=.072;
@@ -146,6 +147,31 @@ Scene SluiceLab::scene(Style style,bool overlay) const {
         b.disk({0,0,bottomWeight-.014},.128,.028,enamel,24);
         b.disk({0,0,bottomWeight-.034},.103,.012,brass,24);
         b.place(n,Rigid::rotation({1,0,0},-tau/4,{rack+.018,0,-.511}));
+    }
+    if(auto w=shaft()) {
+        auto &p=gears();
+        b.gear(p.driver(),p.shapeA(),w->angle(),0,false,w->winch().ratio()==1?.8:.42);
+        b.gear(p.driven(),p.shapeB(),p.accepted().angleB+w->outputAngle(),0,true,
+               w->winch().ratio()==1?.8:1.);
+        double x=p.driver().mount.frame.origin.x;
+        b.plate(x,axle-.189,-.28,.039,.196,.05,.012,enamel);
+        b.plate(x,1.046,-.28,.075,.018,.070,.015,steel);
+        b.disk({x,axle,-.29},.049,.123,brass,24);
+        b.disk({x,axle,-.58},.015,.615,steel,24);
+        b.disk({r,axle,-.763},.015,.16,steel,24);
+        b.disk({r,axle,-.841},.023,.014,brass,6,w->outputAngle());
+        // Cast crank with an inset stripe, raised cheek and turned grip.
+        auto n=b.out.items.size();
+        b.disk({},.036,.042,w->brakeTorque()?red:enamel,24);
+        b.plate(.074,0,0,.074,.021,.014,.011,teal);
+        b.plate(.074,0,-.014,.054,.006,.003,.002,brass);
+        b.disk({0,0,-.022},.020,.012,brass,6);
+        b.disk({.144,0,0},.026,.038,teal,24);
+        b.disk({.144,0,-.054},.012,.091,silver,16);
+        for(int j=0;j<8;++j)
+            b.disk({.144,0,-.075-.013*j},.018+.003*std::sin(j*tau/14),.013,
+                   j==0 || j==7?brass:j%2?0x994428:0xb05a2f,20);
+        b.place(n,Rigid::rotation({0,0,1},w->angle(),{x,axle,-.88}));
     }
     return std::move(b.out);
 }

@@ -52,6 +52,14 @@ A fully stationary group with unchanged positions and zero velocities throughout
 
 [SettledBasin](basin.hpp) owns a single finite [Liquid](water.hpp) and a derived capacity curve. [Construction](basin.cpp) checks positive-edge access uphill from one minimum through disjoint open columns with a common rim. Provide separate owners for disconnected pools. Input order gives stable floor indices. Level inverts volume in logarithmic time. A point query scans columns and returns depth and gauge pressure, zero for dry interior and no sample outside. Explicit batch references retain excess, receive withdrawals and accept overflow after validated floor edits. A rejected edit leaves both participants intact. [W0 and W1 boundaries](../docs/research/Water_and_Fluids.md) · [Checks and costs](../benchmarks/results/Settled_Basin.md)
 
+## Geared rack winch and mill handover
+
+[WinchGate](sluice.hpp) owns a Sluice and a fixed Winch. Attach at rest. The caller supplies tooth counts, rack pitch radius and shaft inertias. The [game fixture](../games/clearing/sluice_lab.cpp) gets the inertias from gearProfile. Input travel, speed and kinetic energy derive from the same lift and velocity. Use setDrive for signed crank torque and nonnegative brake capacity in Nm. The lift threshold is the static upward threshold below the stop. A blocked shaft can carry torque without doing work.
+
+The [integrator](sluice.cpp) splits at stops and reversals, credits signed rack work to the gate and keeps rotor impact and brake losses with the shaft. Check both residuals. Rest requires both zero motion under the combined effort and no flow. A held assembly advances only its clock. Active steps validate a staged copy before publication. WGC1 wraps SLC1 with shaft parameters, effort and ledger. SGL1 selects the appropriate payload for the saved trial. The first six game fixtures still use SLC1 alone. [Limits and measurements](../benchmarks/results/Winch.md).
+
+For [M1v](../benchmarks/results/Mill_Matched.md), `Transmission::phaseRim` uses the analytical rim shortcut on fallback steps when a qualified profile exists. `phaseShort` additionally caps free flight at 1/240 s with unchanged forcing. Both are explicit research controls. The original phase, detailed and retained paths stay available.
+
 ## Phase-dependent transmission
 
 [M1u measurements](../benchmarks/results/Mill_Phase.md) · [Profile and stepping](peg_phase.cpp) · [Rig](cylinder_contact.hpp)

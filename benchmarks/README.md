@@ -12,6 +12,12 @@ See the [results index](results/README.md) for recorded measurements. Choose a [
 
 Build `spill_bench` and `traction_bench` with or without the games. [Spill protocol](results/Finite_Spill.md) compares local work with a full sweep, a fixed wet footprint inside growing terrain and a widely active bed. Count flight and collected water. [Traction protocol](results/Disc_Traction.md) compares 60 and 240 Hz trajectories. Run again with `--population` for 64 Hz rolling, polling and known edits among balanced discs. Include final time catch-up.
 
+## Winch and matched mill interactions
+
+[winch_bench](winch.cpp) uses the playable gear profiles and reports 11 trials at three frequencies. Use `--population` for 1,000 independent drives. [W5b results](results/Winch.md).
+
+[mill_matched_bench](mill_matched.cpp) copies pre-intervention states. Use `--switch` for 100 machines at two wind speeds or `--long` for the uninterrupted comparison. [M1v results](results/Mill_Matched.md). Both benchmarks are explicit targets with clearing enabled.
+
 ## Windmill phase and sluice
 
 [Windmill comparison](results/Mill_Phase.md) · [mill_phase_bench](mill_phase.cpp) times 100 mills. Use `--history` to compare cumulative drift and `--edits` for independent sleeve insertions. The half-arc control runs outside the timings.

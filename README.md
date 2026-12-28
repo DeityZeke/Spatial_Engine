@@ -20,6 +20,8 @@ Try [Block Lab](games/clearing/README.md#block-lab) in [Microvoxel](games/microv
 
 New headless results cover [mechanical populations](benchmarks/results/Mechanical_Scale.md), [resting stacks](benchmarks/results/README.md#block-motion-and-rest) and [irregular water basins](benchmarks/results/Settled_Basin.md).
 
+Try the [geared winch](games/clearing/README.md#geared-winch) in Sluice Lab. Compare **7, P** and **8, P** for the same crank torque with different gears. **9, P** demonstrates how a small water leak releases a stalled drive. [Results](benchmarks/results/Winch.md) · [Windmill contact and switching tests](benchmarks/results/Mill_Matched.md).
+
 Open [Sluice Lab](games/clearing/README.md#sluice-lab) in [Microvoxel](games/microvoxel/SluiceLab.cmd) or [Traditional 3D](games/traditional_3d/SluiceLab.cmd). Compare **2, P** with **3, P**. A small gap changes the pressure on the gate guides and eventually lets the same weight raise the blade. [Water and work measurements](benchmarks/results/Sluice.md).
 
 [Windmill transmission experiment](benchmarks/results/Mill_Phase.md) compares a faster rim calculation and motion between peg contacts over three minutes. The new policies are headless trials. The playable mill keeps its existing controls.
