@@ -121,13 +121,15 @@ bool OpenChannel::equilibrium() const {
     return true;
 }
 
-double OpenChannel::advance() {
+double OpenChannel::advance() {return advanceWith(nullptr);}
+double OpenChannel::advanceWith(Terminal *tail) {
     valid(tick<UINT64_MAX);
-    if(still) {++tick;return 0;}
+    if(still && !tail) {++tick;return 0;}
     const unsigned n=unsigned(cells.size());
     struct Stage {Liquid out,in;double impulse;};
     std::vector<Stage> delta(n);
     auto next=cells;
+    auto imports=added,exports=removed;
     for(auto &c:next) c.rate=0;
     double impulse=0;
     // Bound the sum of the two possible outward fractions below one.
@@ -139,10 +141,45 @@ double OpenChannel::advance() {
             delta[i]={next[i].stock,{},0};
             maxWave=std::max(maxWave,std::abs(next[i].speed())+std::sqrt(g*h(i)));
         }
-        double step=maxWave?std::min(remaining,.45*dx/maxWave):remaining;
+        double pondDepth=tail?tail->pool.level()-tail->bed:0;
+        double span=dx;
+        if(tail && tail->open) {
+            maxWave=std::max(maxWave,std::sqrt(g*pondDepth));
+            span=std::min(span,tail->storageLength);
+        }
+        double step=maxWave?std::min(remaining,.45*span/maxWave):remaining;
         double scale=step*rho*width;
         for(unsigned j=0;j<=n;++j) {
             unsigned l=j?j-1:0,r=j==n?n-1:j;
+            if(tail && j==n) {
+                // Same old-state reconstruction as an interior face,
+                // with the receiving pool at rest after each exchange.
+                auto f=interfaceFlux(h(l),pondDepth,next[l].speed(),0,
+                                     tail->bed-next[l].bed,tail->open);
+                delta[l].impulse-=scale*f.left;
+                tail->impulse-=scale*(f.left+pressure(h(l)));
+                double kg=scale*f.q;
+                auto pool=tail->pool.inventory();
+                auto &bank=delta[l];
+                // Do not debit a transfer smaller than roundoff at one
+                // participant. A quiet interface can approach this limit.
+                if(std::abs(kg)<=8*std::numeric_limits<double>::epsilon()*
+                        std::max(next[l].stock.kg,pool.kg)) continue;
+                if(kg>0) {
+                    auto batch=bank.out.take(kg);
+                    exports.add(batch);
+                    tail->pool.pour(batch);
+                    tail->overflow.add(batch);
+                } else {
+                    Liquid batch;
+                    tail->pool.drain(-kg,batch);
+                    bank.in.add(batch);
+                    imports.add(batch);
+                    valid(imports.kg<=1e12);
+                }
+                tail->netKg+=kg;
+                continue;
+            }
             double open=(!j || j==n)?0:j==barrier?aperture:1.;
             auto f=interfaceFlux(h(l),h(r),next[l].speed(),next[r].speed(),next[r].bed-next[l].bed,open);
             if(j) delta[l].impulse-=scale*f.left;
@@ -165,6 +202,8 @@ double OpenChannel::advance() {
         remaining-=step;
     }
     cells.swap(next);
+    added=imports;
+    removed=exports;
     ++tick;
     still=equilibrium();
     return impulse;

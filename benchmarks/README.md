@@ -2,6 +2,20 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Coupled motion and activity
+
+Build the experiments separately in a Release configuration. Each driver writes CSV on standard output. Run the generators without a second benchmark competing for CPU time.
+
+```powershell
+cmake --build build --config Release --target moving_material_bench basin_channel_bench drift_log_bench activity_control_bench
+.\build\moving_material_bench.exe
+.\build\basin_channel_bench.exe
+.\build\drift_log_bench.exe
+.\build\activity_control_bench.exe
+```
+
+Use the [matched histories](results/README.md#moving-material-and-flowing-water) for free and supported motion, finite versus resolved tailwater, contact with and without aperture feedback, and polling versus skipping supported fixtures. The older atmospheric `activity_bench` remains independent.
+
 ## Settled water, pipes and levers
 
 - Run [basin_spill_bench](basin_spill.cpp) for W2b. Include qualification, quiescence, a full save, expansion and a second release. Compare retained bytes and elapsed time separately. [Protocol](results/Basin_Spill.md)

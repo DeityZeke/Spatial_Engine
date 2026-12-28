@@ -79,9 +79,15 @@ When a face covers the possible motion, a plane is sufficient. Otherwise the clo
 
 [W6c](../benchmarks/results/Buoyancy.md) uses the existing material owner for occupied boxes, density, pose and identity. Its derived vertical section table can be rebuilt from accepted material. Moving the body reuses its geometry. The experimental guide takes the lateral loads and moments. Changing ballast swaps whole prepared assemblies through an external input. This leaves arbitrary material editing under load and joint publication with a full rigid-body solve open.
 
+## Moving material and a finite current
+
+[M3e](../benchmarks/results/Moving_Material.md) gives [MovingMaterial](../src/moving_material.cpp) one assembly. Local fragments, definitions, material heat and placement snapshots stay authoritative there. The motion records add per-part velocity, yaw rate and a step count. Inertia, footprints and stationary support are derived. The existing provider answers the swept support query. Body3 handles translation and the normal reaction. A coordinated pose batch validates final placements before publication. Only upright prisms on full horizontal support are covered. Separate pieces must have clear paths.
+
+[W6d](../benchmarks/results/Basin_Channel.md) owns a finite boundary between two liquid representations. [W6e](../benchmarks/results/Drift_Log.md) shares that bed with the moving assembly. The four screen constraints belong to the guided fixture. A general obstruction should come from a placement query with valid evidence, including removal. The internal aperture is a hydraulic effect. There is no second spatial scene, extra water batch or general contact discovery in the log example.
+
 ## Next integration test
 
-Advance an existing material assembly with one pose writer. Compare its free motion with the analytical rigid body, then place it against a support. Move or cut the material between steps. Check the new inertia and momenta, contact discovery, retained snapshots and restart. Reject a stale revision or unavailable provider without changing any participant. A separate water trial can connect one settled basin to one channel before testing a freely moving log.
+Extend the [C1 control](../benchmarks/results/Activity.md) to real domain changes, an unobserved active neighbour and save during wake. Include missing history and an edit spanning multiple regions. Compare the sleeping path with polling at the same physical time.
 
 1. Select the accepted snapshot and relevant old, new and swept supports. Bound possible arrivals over the entire interval. Query existing providers before spending work on contact geometry.
 2. Follow actual contacts and constraints to propagate possible wake beyond the edited volume. Include external forcing and scheduled inputs. Revalidate equilibrium before skipping work.

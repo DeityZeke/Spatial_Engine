@@ -3,6 +3,7 @@
 Scene ImpactLab::scene(Style style,bool overlay) const {
     Bench b{{},style==Style::grid};
     b.wideRoom();
+    if(bar) return stockScene(b,*bar,selection,overlay);
     if(rolling()) {
         using Race=examples::RollingRig;
         b.plate(0,.04,0,1.48,.036,.314,.07,ink);

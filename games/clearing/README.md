@@ -22,6 +22,26 @@ Open [Microvoxel](../microvoxel/NaturalWaterLab.cmd) or [Traditional 3D](../trad
 
 The [experiment](../../benchmarks/results/Natural_Water.md) samples one bed height per square metre. Equal-height connected patches share a level. Water moves in finite steps between patches. The flow readout sums all outgoing edges at the main outlet even when arrows show just one direction. Bank relief, spray, trees and the projected tabletop scale are visual. This lab runs separately from the cabin.
 
+### Drifting timber
+
+Press **9** in Natural Water Lab. Press **F** for flow arrows and forces. The high pool on the right sends a current to the left. Watch the beam turn when one end hits the screen. **3** looks down at the turn and **4** watches the screen. **1** follows the beam.
+
+![Timber caught broadside with the current flowing through the remaining opening](drift.png)
+
+- Pause with **P** after four seconds. Save with **F5**. Press **X** to lift the screen and **P** to continue. **F9** restores the caught beam and pauses. Resume with the screen in place to compare discharge at the same time.
+- **K** cycles through 600, 920 and 1,400 kg/m³ with the same dimensions and starting height. Watch the last one sink and slide along the bed. **R** restarts the selected density. **Home** resets to dry timber. The trial ends at 15 seconds. **P** runs it again.
+- **Wet** is the mean immersed depth sampled for the last lift calculation. The displayed flow is positive toward the pool. **Blocked** measures the fraction of the section obstructed by the lodged beam. The [experiment](../../benchmarks/results/Drift_Log.md) allows forward and vertical motion and yaw. The water responds through the opening. Displaced volume and drag reaction in the water remain future work.
+
+### Finite basin
+
+Press **8**, then **F**. Watch the warm right-hand basin drain. Leave the gate open for about 19 seconds to see water start flowing back into the pool. **4** shows the gate and **5** looks into the basin.
+
+![Warm water draining through the gate with the direction arrow in front of the cutaway](tailwater.png)
+
+**D** opens or shuts the gate. Close it, use **R** to withdraw up to 12 m³ at a time, then reopen it. **B** adds 12 m³ of warm water to the basin. **A** adds 8 m³ of cold water at the opposite end of the reach. Excess basin water goes into the spill ledger. The [comparison against a longer channel](../../benchmarks/results/Basin_Channel.md) shows how much the settled pool damps returning waves.
+
+**6–9** switch among the channel, tank, finite basin and drifting timber. Press the current mode key again for the valley. Switching starts a fresh trial. These trials share the Natural Water Lab save slot within each client. **F9** selects the saved trial and pauses it.
+
 ### Float tank
 
 Press **7**, then **F** for the force arrows. Start with **2** for the side view. Mint shows lift and gold shows weight. Press **D** to push the timber down half a metre and let go. Watch the gauge rise as the solid pushes water out of its way. The tank still holds 36 m³.
@@ -69,7 +89,18 @@ Open [Microvoxel](../microvoxel/ImpactLab.cmd) or [Traditional 3D](../traditiona
 | 6 | Compare a supported pyramid under gravity with the same stack after removing its side rails. |
 | 7 | Pull a base or drop an overhead striker and trace the load through the selected column. |
 | 8 | Change the release distance and see which surface catches the gold ball. |
+| 0 | Split an iron-tipped timber beam or withdraw the platform while it turns. |
 | 9 | Release two identical spheres on parallel 12° slopes. Change the lower surface or give both balls spin. |
+
+### Moving material
+
+Press **0**, then **P** to start the 2.5 second run. The iron at one end shifts the centre of mass away from the midpoint. Press **B** during the turn. The cut pauses time. Press **P** again and watch the lighter piece move away faster. **Tab** switches the selected piece. **X** takes away the platform. Try cutting during the fall and saving with **F5**. **F9** restores the trial and pauses it.
+
+![The split beam continues to turn as its separated pieces drift apart](moving.png)
+
+**K** resets with zero spin, then reverse spin, then forward again. Split at rest and the two pieces stay together. The [motion test](../../benchmarks/results/Moving_Material.md) preserves the velocity each half already had. A cut adds no kick. The support is level and frictionless. The pieces cannot tip or collide with each other in this trial.
+
+### Rolling and sliding
 
 **Trial 9.** Press **9, P**. The gold ball slides freely. The teal one needs some of the energy of the descent to spin up. Follow the ivory mark and compare the signed **Slip** at the contact point. A reading of zero can mean the sphere is moving fast and rolling cleanly.
 

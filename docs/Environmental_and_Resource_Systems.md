@@ -241,6 +241,10 @@ Dust storm: dry liftable material + sufficient wind + particle transport. Firest
 
 ## 8. Fluids, irregular reservoirs and occupied pathways
 
+**W6d terminal pool.** [BasinChannel](../src/basin_channel.hpp) couples a vented rectangular pool to the last section of a resolved reach. Per substep, bound the signed transfer by donor stock. Move sensible heat at donor temperature and credit excess liquid to overflow once. The reach already owns its moving water. Account for longitudinal impulse at the boundary separately. The pool instantly mixes incoming water and carries no wave momentum. See [reversal and return flow](../benchmarks/results/Basin_Channel.md).
+
+**W6e obstruction.** In the [guided timber trial](../benchmarks/results/Drift_Log.md) immersed material samples contribute buoyancy and drag. A lodged projection restricts the area of an ordinary gate. The screen can react to the beam while leaving the gate hydraulically open in the control. The trial has no free-capacity adjustment or opposite drag impulse on the reach. Do not use it to infer displaced water, total energy conservation across owners or arbitrary river navigation.
+
 **W6c guided flotation.** [Buoyancy](../src/buoyancy.hpp) uses one settled liquid inventory and an upright material assembly in an open rectangular tank. Derive mass from density and occupied fragments. For any candidate bottom height, solve for the level where tank volume below the surface minus the submerged solid equals retained water volume. Lift equals displaced volume times liquid density times gravity. Liquid and sensible heat above capacity transfer to the spill receipt, including when motion alone causes overflow.
 
 One vertical degree of freedom, instantaneous levelling, a drained bed, prescribed damping and external ballast replacement bound this trial. The guide takes all moments. Connected voids must be vented. The [results](../benchmarks/results/Buoyancy.md) include explicit external inputs, spill and restart. Coupling to a moving current, exchanging drag work as heat and handling trapped water remain open.

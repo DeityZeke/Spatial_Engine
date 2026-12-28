@@ -178,7 +178,77 @@ void buoyantTimber() {
     try {NaturalLab::restore(mid);check(false);} catch(const std::invalid_argument &) {}
 }
 }
+static void finiteTail() {
+    NaturalLab lab;
+    lab.key('8');
+    auto &water=lab.tail()->water;
+    check(std::abs(water.m3()-108)<1e-10);
+    for(int i=0;i<60;++i) lab.advance();
+    check(water.discharge()<-4 && water.pool().level()>3);
+    auto start=lab.checkpoint();
+    lab.key('F');
+    auto wet=lab.surface(false);
+    check(lab.surface(true).items.size()>wet.items.size());
+    auto probe=NaturalLab::project({40,8,12});
+    auto h=wet.first(probe,{0,-1,0},2);
+    check(h.closestKnown && std::abs(8-h.closestKnown->metres*6-water.pool().level())<1e-8);
+    for(auto style:{Style::grid,Style::mesh}) {
+        auto floor=lab.terrain(style);
+        check(floor.items.size()+lab.woodland(style).items.size()+11520<=32768);
+        auto bed=floor.first(probe,{0,-1,0},2);
+        check(bed.closestKnown && std::abs(8-bed.closestKnown->metres*6-1)<.01);
+    }
+    check(lab.checkpoint()==start);
+    auto replay=NaturalLab::restore(start);
+    for(int i=0;i<19*60;++i) {lab.advance();replay.advance();}
+    check(water.discharge()>1 && replay.checkpoint()==lab.checkpoint());
+    auto key=lab.terrainKey();
+    lab.key('D');
+    check(lab.tail()->closed() && key!=lab.terrainKey());
+    auto retained=water.channel().m3();
+    for(int i=0;i<6;++i) lab.key('B');
+    lab.advance();
+    check(water.overflow().kg>0 && !water.discharge() && std::abs(retained-water.channel().m3())<1e-8);
+    for(int i=0;i<6;++i) lab.key('R');
+    check(water.pool().inventory().kg==0);
+    lab.key('D');lab.advance();
+    check(water.discharge()>0);
+    lab.reset();
+    check(lab.tail() && !lab.arrows() && lab.tail()->water.channel().seconds()==0);
+    lab.key('7');check(lab.tank());
+    lab.key('8');check(lab.tail());
+    lab.key('6');check(lab.reach());
+    lab.key('8');lab.key('8');check(!lab.tail() && !lab.reach() && !lab.tank());
+}
+void driftingTimber() {
+    NaturalLab lab;
+    check(lab.key('9') && lab.beam() && lab.terrainKey()==21);
+    for(int i=0;i<300;++i) lab.advance();
+    auto state=lab.checkpoint();
+    check(lab.key('F') && lab.beam()->blocked()>0);
+    auto surface=lab.surface(true);
+    check(surface.items.size()>lab.surface(false).items.size() && surface.items.size()<11520);
+    auto focus=lab.view(0).focus;
+    check(length(focus-lab.beam()->motion().centre(DriftLog::id))<1e-9);
+    for(auto style:{Style::grid,Style::mesh}) {
+        check(lab.terrain(style).items.size()+lab.woodland(style).items.size()+11520<=32768);
+    }
+    check(lab.checkpoint()==state);
+    auto replay=NaturalLab::restore(state);
+    check(replay.beam() && !replay.arrows() && replay.checkpoint()==state);
+    check(lab.key('X') && lab.surface(true).items.size()<surface.items.size());
+    check(!lab.beam()->boom() && replay.beam()->boom());
+    for(int i=0;i<610;++i) lab.advance();
+    check(lab.resting() && lab.view(0).focus.x<focus.x-1);
+    check(lab.key('K') && !lab.resting() && lab.beam()->preset()==1);
+    lab.reset();
+    check(lab.beam() && lab.beam()->preset()==0 && lab.beam()->boom());
+    lab.key('9');
+    check(!lab.beam() && lab.terrainKey()==0);
+}
 int main() {
+    driftingTimber();
+    finiteTail();
     buoyantTimber();
     dynamicChannel();
     NaturalLab lab;

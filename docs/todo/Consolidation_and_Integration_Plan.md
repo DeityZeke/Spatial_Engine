@@ -1,0 +1,66 @@
+# Consolidation and reference world
+
+28 December 2026 · Working plan. [Master v0.3](../Spatial_Engine_Design_v0.3.md) · [Capability inventory](../Capability_Inventory.md) · [Acceptance register](../Implementation_Status.md) · [Comparative research](../research/Comparative_Research_Register.md)
+
+## Starting point
+
+M3e, W6d and W6e close a bounded gap between the laboratories. Two clients can move and cut a real assembly, reverse flow at a finite basin and catch a guided timber beam in that current. These trials remain separate from the clearing. The inventory now records 146 behaviours across 15 families. **Common-world verification is still pending.** Preserve the tests and launchers while adding sites to one persistent world. Keep the acceptance IDs stable.
+
+Each change should identify the authoritative owner, supported shapes and operations, failure boundary, retained information, numerical assumptions, test and workload. A reference implementation remains a correctness or cost control. An experimental candidate has a bounded result. Prefer a path for a named workload after matched measurements, restart and failure checks. Replacing one requires a migration check and a reason in the inventory. Review [spatial services](../Physics_and_Spatial_Services.md) before adding indices or persistent state to a solver.
+
+## I0 · Evidence before consolidation
+
+| Control | Evidence | Implication |
+|---|---|---|
+| [M3e](../../benchmarks/results/Moving_Material.md) | Eight histories, rest through a split during flight | Reuse accepted placements and local material geometry. Keep the standalone body and compound mass checks. Extend beyond full-width support separately. |
+| [W6d](../../benchmarks/results/Basin_Channel.md) | A settled pool reduces mean cost by about 18% but more than halves the peak return flow. | Keep a resolved tail where reflections matter. Neither representation has earned a universal default. |
+| [W6e](../../benchmarks/results/Drift_Log.md) | Removing the screen, keeping contact and changing effective opening isolate the physical response. | Retain all three controls. Coupled capacity, work and momentum need a separate study. |
+| [C1](../../benchmarks/results/Activity.md) | 512 resting owners, one platform removal, 0/1/128 readers and one unobserved moving reach. | Avoid polling proven rest under the measured conditions. Recheck discovery, clock alignment and initial activation before selecting a world scheduler. |
+
+**Next bounded test.** Use actual domain changes to invalidate resting owners. Move a platform across a region boundary, withdraw it, deliver two edits on the same tick, overflow the journal and restore during the fall. Measure cold activation separately from quiet and wake ticks. Compare all poses, support impulses, time and inventories with polling. Feed immutable versions to passive readers in different orders. Missing evidence must cause revalidation or explicit rejection. A fixture call count cannot stand in for elapsed world time.
+
+## Activity and observation
+
+- **Area of Simulation (AoS)** follows loads, contacts, pending transfers, propagation and deadlines. A distant current can require work while a nearby beam sleeps. Keep per-channel appointments and physical elapsed time separate from display rate and calendar scale.
+- **Area of Interest (AoI)** selects a consumer's records. **Publication** exposes an accepted version. **Residency** controls what is in memory. **Visibility** selects presentation. Test readers entering, leaving and teleporting against a run with no observers. An unavailable dependency cannot be interpreted as empty or asleep.
+- Compare the [Chunk × Chunk proposal](Chunk_x_Chunk_AoI_Profile.md) with direct queries and prepared source records. Vary rates, overlap and churn. Bound version histories, force recovery and charge payload preparation, storage and reconciliation to the measured trial. Defer network transport.
+- Compare [detailed, reduced, analytical, statistical and dormant representations](../research/Simulation_Fidelity.md) per channel where justified. For example, keep shaft phase analytically while the supporting rock sleeps. At a transition, account for time, identities, material, work, extrema, significant gradients, boundary connections and pending transfers. Transfer authority once. Refine from current accepted state. Interrupt between appointments and test repeated transitions. Keep a fully advanced control.
+- Use sparse active records and localized notifications. Merge duplicate invalidations. Do not merge away accountable physical receipts. Check bounded queue overflow, stable ordering and failure before publication. Keep the solver-specific validity tests until there is evidence for sharing them.
+
+## I1 · Terrain first
+
+Use **4 km × 4 km** as the primary reference area. Run the same seed and probes at 1 km for quick regression, 16 km for comparison and 64 km for sparse logical extent. Vary underground depth independently, initially a few hundred metres. Report logical bounds, generated and edited support, active work, resident memory and drawn area separately. No dense world allocation or new global resolution follows from these sizes.
+
+1. Begin with an addressable, versioned procedural provider. Give it conservative support bounds and test equivalent geometry queries before and after local materialization. Preserve known empty, unavailable and implicit states. Compare simple direct samples against accelerated regions, including negative seams and translated coordinates.
+2. Generate drainage, relief, cliffs, lake depressions and an inland basin or coastline. Use weathered cover, variable strata and a small material library. Condition sheets, seams, veins and intrusions on formation, host and depth. Derive quantity from support and SI properties.
+3. Cross region boundaries with chambers, winding tunnels, narrow fractures, shafts and entrances. Test disconnected and multi-level voids, overhangs, sealed pockets and an excavated connection. Compare the [cave candidates](../research/Comparative_Research_Register.md#terrain-and-rendering) with the same samples and connectivity probes. Water and air come later.
+4. Excavate a seam into a separately owned piece. Reconcile material, volume and energy. Save generator version, seed and sparse modifications. Unload both sides and revisit in reverse order. Reject incompatible versions explicitly until a migration exists. Never regenerate removed material.
+5. Compare traversal orders, hashes, cold generation, retained queries, edits, saves, reloads and memory on fixed routes. Preserve the authored valley as a control. Then inspect the same geological cut in both clients.
+
+## Integration order
+
+| Stage | New shared-world checks |
+|---|---|
+| I2 | Fill lake and stream geometry, reverse a tail, spill and divert. Preserve pending falls. |
+| I3 | Connect air and wind through caves and structures, then test wind-driven waves. |
+| I4 | Add exchange, combustion, heat, snow and ice. Recheck smoke signalling, openings and thaw. |
+| I5 | Couple soil moisture, vegetation, shelter, erosion candidates and biomes. |
+| I6 | Place construction, cut and move real material, wake contacts and change flow paths. |
+| I7 | Connect wind and water machines, loads, regulators, clocks and calendar interruptions. |
+| I8 | Integrate resource and ecology interactions with play and persistence. |
+| I9 | Exercise combined workloads, distribution and presentation. Keep earlier sites playable. |
+
+## Optimization rounds
+
+Repeat these passes as sites join the world. Use fixed seeds and command histories, the same solver tolerance and release build, and unobserved versus both playable runs. Report setup, first response, steady cost per simulated second, p95, p99, worst, retained and temporary bytes, restart, CPU and GPU work separately. Compare quiet, sustained, localized edit and simultaneous wake. Independently vary world extent, occupied information, active sources, contact density, visible assets and consumers.
+
+| Pass | Decision |
+|---|---|
+| O1 | Establish matched baselines and ledgers. Include a village, stream, falls, wind, rain, fires, loaded wheel and mill, many supported bodies and a smaller moving population when available. |
+| O2 | Trace duplicate ownership, staging, discovery and invalidation. Compare localized operations to full recomputation. |
+| O3 | Compare numerical advancement and event timing. Reject shortcuts that lose consequential changes or time. |
+| O4 | Measure data layout, prefixes, compact mixed bricks, placement locality, edit churn and retained generations. |
+| O5 | Parallelize independent work and compare state under different worker counts, completion order and failed proposals. |
+| O6 | Record workload-specific preferences and exclusions. Rerun regression, saves, both clients and the [renderer plan](Renderer_Development_and_Optimization_Plan.md). |
+
+A capability leaves **Pending** once it works under the shared ownership and persistence model. **Verified** requires reproducible evidence for its integrated check. Keep explicit decisions for reference-only or deferred work. No single combined benchmark replaces the individual controls.

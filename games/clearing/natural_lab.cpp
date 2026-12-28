@@ -3,6 +3,27 @@
 
 namespace clearing {
 NaturalLab::View NaturalLab::view(unsigned i) const {
+    if(auto *log=beam()) {
+        auto p=log->motion().centre(DriftLog::id);
+        View poses[]{
+            {p,-.23,-.50,3.85,"Follow"},
+            {{29,2.,12},-.12,-.32,6.45,"Reach"},
+            {p,0,-1.38,3.62,"Plan"},
+            {{27.5,2.,12},-.43,-.48,3.95,"Screen"},
+            {{21,1.9,12},0,-.32,22.6,"Basin"}
+        };
+        return poses[i%std::size(poses)];
+    }
+    if(tail()) {
+        constexpr View poses[]{
+            {{35.1,1.9,12},-.23,-.50,11.9,"Junction"},
+            {{21,1.85,12},0,-.29,22.6,"Reach"},
+            {{6.4,1.96,12},-.43,-.51,7.7,"Inlet"},
+            {{36,2.15,12},-.16,-.27,7.25,"Gate"},
+            {{38.2,1.88,12},-.32,-.89,7.9,"Basin"}
+        };
+        return poses[i%std::size(poses)];
+    }
     if(auto *t=tank()) {
         // Overview and profile keep a fixed datum. The detail cameras
         // follow the deck and meniscus even after a complete drain.
@@ -40,32 +61,51 @@ NaturalLab::View NaturalLab::view(unsigned i) const {
 
 NaturalLab NaturalLab::restore(records::View bytes) {
     auto tag=records::Reader{bytes}.get();
+    if(tag==0x31474f4c) return NaturalLab(DriftLog::restore(bytes));
+    if(tag==0x314c4154) return NaturalLab(Tailwater::restore(bytes));
     if(tag==0x31544c46) return NaturalLab(FloatTank::restore(bytes));
     if(tag==0x31484352) return NaturalLab(Reach::restore(bytes));
     return NaturalLab(Valley::restore(bytes));
 }
 void NaturalLab::reset() {
-    *this=tank()?NaturalLab(FloatTank{}):reach()?NaturalLab(Reach{}):NaturalLab{};
+    if(beam()) {*this=NaturalLab(DriftLog{});return;}
+    *this=tail()?NaturalLab(Tailwater{}):tank()?NaturalLab(FloatTank{}):reach()?NaturalLab(Reach{}):NaturalLab{};
 }
 void NaturalLab::advance() {
     if(auto *t=std::get_if<FloatTank>(&experiment)) return t->advance();
-    if(auto *r=std::get_if<Reach>(&experiment)) {
-        r->advance();
+    if(beam() || reach() || tail()) {
+        static_assert(Tailwater::length==Reach::length && Tailwater::width==Reach::width);
+        if(beam()) {
+            if(beam()->finished()) return;
+            std::get<DriftLog>(experiment).advance();
+        } else if(tail()) std::get<Tailwater>(experiment).advance();
+        else std::get<Reach>(experiment).advance();
+        const auto &channel=beam()?beam()->water().channel():tail()?tail()->water.channel():reach()->water;
         // Animate glints with the integrated local velocity. A changing
         // current must not retroactively change the travelled distance.
         for(unsigned i=0;i<drift.size();++i) {
-            double x=drift[i]+r->water.velocity(i)*OpenChannel::dt;
+            double x=drift[i]+channel.velocity(i)*OpenChannel::dt;
             drift[i]=x-std::floor(x);
         }
     } else std::get<Valley>(experiment).advance();
 }
 unsigned NaturalLab::terrainKey() const {
+    if(beam()) return 21;
+    if(auto *t=tail()) return 19u+t->closed();
     if(tank()) return 18;
     if(auto *r=reach()) return 16u+r->closed();
     const auto &valley=body();
     return valley.dammed()+2*valley.diverted()+4*valley.excavated()+8*valley.raised();
 }
 const char *NaturalLab::key(int k) {
+    if(k=='9') {
+        *this=beam()?NaturalLab{}:NaturalLab(DriftLog{});
+        return beam()?"Timber in the current":"Valley   /   D raises the dam";
+    }
+    if(k=='8') {
+        *this=tail()?NaturalLab{}:NaturalLab(Tailwater{});
+        return tail()?"Warm basin feeds the reach":"Valley   /   D raises the dam";
+    }
     if(k=='7') {
         *this=tank()?NaturalLab{}:NaturalLab(FloatTank{});
         return tank()?"Float tank   /   D dips the timber":"Valley   /   D raises the dam";
@@ -76,10 +116,12 @@ const char *NaturalLab::key(int k) {
     }
     if(k=='F') {
         flow=!flow;
+        if(beam()) return flow?"Current and contact forces":"Forces hidden";
         if(tank()) return flow?"Lift in mint   /   Weight in gold":"Forces hidden";
-        return flow?(reach()?"Last flow   /   Gold downstream   Coral upstream":"Flow arrows and water ledger"):"Water surface";
+        return flow?(reach() || tail()?"Last flow   /   Gold downstream   Coral upstream":"Flow arrows and water ledger"):"Water surface";
     }
     try {
+        if(beam() && (k=='R' || k=='K')) drift.fill(0);
         auto message=std::visit([&](auto &scene){return scene.key(k);},experiment);
         return message && *message?message:nullptr;
     } catch(const std::invalid_argument &) {
@@ -213,8 +255,10 @@ unsigned grass(int x,int z) {
 }
 
 Scene NaturalLab::terrain(Style style) const {
+    if(auto *b=beam()) return flume(b->water().channel(),false,style,true,true);
     if(auto *t=tank()) return tankWalls(*t,style);
-    if(auto *r=reach()) return flume(*r,style);
+    if(auto *t=tail()) return flume(t->water.channel(),t->closed(),style,true);
+    if(auto *r=reach()) return flume(r->water,r->closed(),style,false);
     Surface b(style);
     const auto &valley=body();
     const auto &w=valley.water;
@@ -247,7 +291,7 @@ Scene NaturalLab::terrain(Style style) const {
 
 Scene NaturalLab::woodland(Style style) const {
     if(tank()) return tankBanks(style);
-    if(reach()) return flumeBanks(style);
+    if(reach() || tail() || beam()) return flumeBanks(style,tail() || beam());
     Surface b(style);
     const auto &w=body().water;
     b.s.items.reserve(7500);
@@ -347,8 +391,10 @@ void tumble(Surface &b,const Flight &packet,double landing,double time,bool deta
 }
 
 Scene NaturalLab::surface(bool hud) const {
+    if(auto *b=beam()) return flumeWater(b->water().channel(),false,drift,hud && flow,&b->water(),b);
     if(auto *t=tank()) return tankFloat(*t,hud && flow);
-    if(auto *r=reach()) return flumeWater(*r,drift,hud && flow);
+    if(auto *t=tail()) return flumeWater(t->water.channel(),t->closed(),drift,hud && flow,&t->water);
+    if(auto *r=reach()) return flumeWater(r->water,r->closed(),drift,hud && flow,nullptr);
     Surface b;
     const auto &w=body().water;
     b.s.items.reserve(1900);

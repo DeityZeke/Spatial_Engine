@@ -769,6 +769,7 @@ Scene YawLab::scene(Style style,bool overlay) const {
 }
 
 #include "traction_scene.inl"
+#include "stock_scene.inl"
 #include "impact_scene.inl"
 #include "spill_scene.inl"
 #include "pipe_scene.inl"

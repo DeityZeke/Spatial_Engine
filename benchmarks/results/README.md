@@ -34,6 +34,13 @@ At 10,000 stacks, owner storage was 12.8 MB and serialized state was 3.84 MB. In
 
 The solver uses four force intervals per 60 Hz call and one per 480 Hz call. The loss estimates depend on where impact falls in that interval. Define numerical remainder as external work less mechanical energy change, collision loss and estimated sliding loss. The twin drop produced −0.156 J at 60 Hz and +1.187 J at 480 Hz against about 254 J of gravitational energy. Halving the interval did not uniformly reduce this error. No remainder feeds heat, production or wear. Trial 2 has one sample, so the second coordinates are unused. The trial timer includes counters and per-call time sampling. Rendering and persistence are separate.
 
+## Moving material and flowing water
+
+- [M3e · Moving material](Moving_Material.md) tracks a rotating beam through a cut, withdrawal of support and landing. Momentum is inherited at each new centre. Rest needed one solve in 150 ticks.
+- [W6d · Basin and channel](Basin_Channel.md) measures 18.15 s to reversal with one settled pool versus 16.08 s with the longer resolved reach. The pool damps the return wave.
+- [W6e · Timber in a current](Drift_Log.md) isolates the effect of a changing opening. At eight seconds the caught 600 kg/m³ beam reduced flow magnitude from 2.102 to 1.762 m³/s. Water displacement and drag reaction remain separate work.
+- [C1 · Activity](Activity.md) compares polling and skipping idle owners while a separate channel continues to evolve. With 512 bars and no readers the measured means were 58.48 and 9.95 µs per physical tick. One owner showed no consistent improvement.
+
 ## Rolling and displacement
 
 - [M3d](Rolling.md) compares 12 launches and surfaces at five rates against the standalone plane. In one second from rest the free slider gained 29.3 cm over the roller. The rolling ball led by 8.4 cm when both launched with topspin.

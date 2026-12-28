@@ -2,10 +2,22 @@
 #include "spill.hpp"
 
 namespace spatial {
+class SettledBasin;
+class BasinChannel;
 // Depth-averaged, constant-width channel along a horizontal frame's +X.
 // Each section owns its liquid and longitudinal momentum. No second
 // inventory for the material represented by a moving current.
 class OpenChannel {
+    friend class BasinChannel;
+    // One terminal face. Its pool and spill receipt are staged by the
+    // enclosing owner and never outlive the current advance.
+    struct Terminal {
+        SettledBasin &pool;
+        Liquid overflow;
+        double bed,storageLength,open;
+        double netKg{},impulse{};
+    };
+    double advanceWith(Terminal *);
     struct Section {
         double bed{};
         Liquid stock{};

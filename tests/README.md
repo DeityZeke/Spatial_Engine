@@ -27,6 +27,13 @@
 
 [settled_basin](basin.cpp) compares levels and pressure to independent lattice counts, checks separate owners on opposite sides of a crest and rejects unsupported geometry. Fill, drain, displacement and repeated edit controls reconcile liquid kg and sensible joules. [Evidence](../benchmarks/results/Settled_Basin.md)
 
+## Moving material and flowing water
+
+- [moving_material](moving_material.cpp) compares centre motion, compound inertia, cut inheritance, joint placement, full support, reactivation, held snapshots, rejection and restart. [impact_lab](impact_lab.cpp) verifies the playable sequence and IMP5. [Measurements](../benchmarks/results/Moving_Material.md).
+- [basin_channel](basin_channel.cpp) checks a signed terminal transfer, thermal accounting, donor limits, gate changes, return flow, overflow, rejection, restart and a staged transfer with the original valley. [Comparison](../benchmarks/results/Basin_Channel.md).
+- [drift_log](drift_log.cpp) compares three densities through the same sampled flow with and without screen feedback. It audits contact, work, momentum and replay. [natural_lab](natural_lab.cpp) checks the selectable trials, geometry budget and camera independence. [Measurements](../benchmarks/results/Drift_Log.md).
+- [activity_control_bench](../benchmarks/activity_control.cpp) includes assertions against a polled trajectory with passive readers. It runs separately from CTest. [Protocol](../benchmarks/results/Activity.md).
+
 ## Rolling and displacement
 
 - [rolling](rolling.cpp) checks the onset of slip on a rotated incline, a skid ending in rolling, edge and corner impulses, a sphere pair across a gap, a loaded wedge, dormancy, tilt and removal via the journal. Compare with the plane and pair references and check rejection before acceptance. [impact_lab](impact_lab.cpp) runs all twelve pairs of surface and launch settings, energy closure and IMP4 replay including malformed recipes. [Rate sweep](../benchmarks/results/Rolling.md).

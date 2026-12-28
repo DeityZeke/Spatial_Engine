@@ -32,7 +32,7 @@ const Domains &tray(bool released) {
 }
 
 ImpactLab::ImpactLab(unsigned trial,unsigned surface,unsigned setting):kit(trial),finish(surface) {
-    records::valid(kit>=1 && kit<=9 && finish<(rolling()?std::size(Race::laws):std::size(rebound)));
+    records::valid(kit>=1 && kit<=10 && finish<(rolling()?std::size(Race::laws):std::size(rebound)));
     auto sphere=[&](Vec p,double vx=0) {
         constexpr double density=.75/(std::numbers::pi*radius*radius*radius); // 1 kg
         samples.push_back({samples.size()+1,finish+1,mechanics::Solid::ball,{radius,0,0},
@@ -45,6 +45,9 @@ ImpactLab::ImpactLab(unsigned trial,unsigned surface,unsigned setting):kit(trial
         for(int i=0;i<5;++i) sphere({-1.5*diameter+i*spacing,y,0});
     };
     switch(kit) {
+    case 10:
+        bar.emplace();
+        break;
     case 1:
         sphere(centre-Vec{diameter+gap,0,0},speed);
         sphere(centre);
@@ -116,6 +119,7 @@ ImpactLab::ImpactLab(unsigned trial,unsigned surface,unsigned setting):kit(trial
     }
 }
 const char *ImpactLab::name() const {
+    if(bar) return "Moving stock";
     constexpr const char *names[]={"Opposed","Touching","30 mm gaps","3D fork","Both rows","Pyramid","Columns","Ramps","Rolling"};
     return names[kit-1];
 }
@@ -126,6 +130,7 @@ const char *ImpactLab::landing() const {
 double ImpactLab::bounce() const {return rebound[finish];}
 void ImpactLab::advance() {
     if(resting()) return;
+    if(bar) return bar->advance();
     if(rolling()) {
         static_assert(Race::hz%60==0);
         auto next=tracks;
@@ -220,9 +225,19 @@ void ImpactLab::release(unsigned slot) {
     direct=lastWake=0;
 }
 const char *ImpactLab::key(int k) {
+    if(k=='0') {
+        *this=ImpactLab(10);
+        return "Moving stock   /   P  Run";
+    }
     if(k>='1' && k<='9') {
         *this=ImpactLab(k-'0',rolling() || k=='9'?0:finish);
         return "Ready   /   P  Run";
+    }
+    if(bar) {
+        if(k=='\t' && bar->split()) selection=1-selection;
+        if(k=='K' || k=='R') selection=0;
+        if(k=='B' || k=='X' || k=='K' || k=='R') return bar->key(k);
+        return nullptr;
     }
     if(rolling()) {
         if(k=='\t') selection=1-selection;
@@ -310,6 +325,14 @@ const char *ImpactLab::key(int k) {
 // a new version. Nothing in the recipe depends on camera or host cadence.
 save::Bytes ImpactLab::checkpoint() const {
     records::Writer w;
+    if(bar) {
+        w.put(0x35504d49); // IMP5 embeds the accepted material and motion.
+        w.put(selection);
+        auto bytes=bar->checkpoint();
+        w.data.insert(w.data.end(),bytes.begin(),bytes.end());
+        records::seal(w);
+        return std::move(w.data);
+    }
     if(rolling()) {
         w.put(0x34504d49); // IMP4, paired inclines
         w.put(finish);w.put(launch);w.put(selection);w.put(ticks);
@@ -332,6 +355,13 @@ ImpactLab ImpactLab::restore(records::View data) {
     using records::valid;
     auto r=records::openChecked(data);
     auto magic=r.get();
+    if(magic==0x35504d49) {
+        ImpactLab lab(10);
+        lab.selection=r.get();
+        lab.bar=examples::MovingFixture::restore(r.rest);
+        valid(lab.selection<=unsigned(lab.bar->split()));
+        return lab;
+    }
     if(magic==0x34504d49) {
         auto grip=r.get(),preset=r.get();
         ImpactLab lab(9,grip,preset);

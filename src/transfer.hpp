@@ -46,6 +46,7 @@ class MaterialAssembly {
         const SolidPart *replacement{}, *added{};
         DomainId retired{};
         const ThermalBody *moving{};
+        std::span<const Domain> placements{};
     };
     std::shared_ptr<const Domains> prepareFrames(Revision, EditBudget, Changes) const;
     void publishFrames(const std::shared_ptr<const Domains> &) noexcept;
@@ -68,6 +69,9 @@ class MaterialAssembly {
     void join(DomainId returning, TransferWork *work = nullptr, EditBudget = {});
     // With pieces present, the root stays fixed.
     void place(DomainId, Rigid);
+    // One revision for simultaneous motion, including the root. Validate
+    // occupied supports at the proposed poses before publishing any pose.
+    void placeBatch(Revision expected, std::span<const std::pair<DomainId,Rigid>>);
     void advance(DomainId id, Heating h);
     void layers(int axis, double depth) {
         if(!detached.empty()) throw std::invalid_argument("Layering requires intact stock");

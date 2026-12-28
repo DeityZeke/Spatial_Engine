@@ -8,6 +8,54 @@ namespace {
 void check(bool ok,std::source_location loc=std::source_location::current()) {
     if(!ok) throw std::runtime_error("impact lab line "+std::to_string(loc.line()));
 }
+void movingStock() {
+    ImpactLab lab;
+    lab.key('0');
+    for(unsigned preset=0;preset<3;++preset) {
+        auto &fixture=*lab.moving();
+        check(fixture.preset()==preset && !fixture.split());
+        auto start=fixture.motion().centre(1);
+        constexpr double balance=(-.03125*1.1875*600+.59375*.0625*7850)/(1.1875*600+.0625*7850);
+        check(std::abs(start.x-balance)<1e-12);
+        double before=fixture.motion().kinetic();
+        for(int i=0;i<15;++i) lab.advance();
+        if(preset==1) check(fixture.report().reused==1);
+        check(length(fixture.motion().centre(1)-start)<1e-10);
+        lab.key('X');
+        for(int i=0;i<7;++i) lab.advance();
+        auto descent=fixture.motion().velocity(1);
+        check(descent.y<0);
+        lab.key('B');
+        lab.key('\t');
+        check(fixture.split() && !fixture.supported() && lab.selected()==1);
+        check(fixture.motion().velocity(2).y==descent.y);
+        auto saved=lab.checkpoint();
+        auto copy=ImpactLab::restore(saved);
+        check(copy.checkpoint()==saved);
+        saved.back()^=1;
+        try {ImpactLab::restore(saved);check(false);} catch(const std::invalid_argument &) {}
+        for(unsigned i=0;i<2;++i) {
+            for(auto style:{Style::grid,Style::mesh}) {
+                auto shown=lab.scene(style,true);
+                check(shown.items.size()<32768 && shown.items.size()>lab.scene(style,false).items.size());
+                for(unsigned id:{1u,2u}) {
+                    auto centre=fixture.motion().centre(id);
+                    auto hit=shown.first(centre+Vec{0,.3,0},{0,-1,0},.3);
+                    check(hit.closestKnown && hit.closestKnown->metres>.17 && hit.closestKnown->metres<.21);
+                }
+            }
+            while(!lab.resting()) {lab.advance();copy.advance();}
+        }
+        check(lab.checkpoint()==copy.checkpoint());
+        auto &m=fixture.motion();
+        check(std::abs(m.centre(2).y-.21875)<1e-8);
+        check(std::abs(before-m.kinetic())<1e-8);
+        check(std::abs(lab.lossJ()-.75*9.81*(m.mass(1).kg+m.mass(2).kg))<1e-8);
+        lab.key('K');
+    }
+    lab.key('9');
+    check(lab.rolling() && !lab.moving());
+}
 void rolling() {
     using Rig=examples::RollingRig;
     ImpactLab lab;
@@ -122,6 +170,7 @@ void ramps() {
 }
 }
 int main() {
+    movingStock();
     rolling();
     ramps();
     for(bool baseFirst:{false,true}) {

@@ -198,6 +198,10 @@ Required preparation preserves incoming information before commit. Predictive pr
 
 [M3d](../benchmarks/results/Rolling.md) keeps a moving contact active even at zero slip. The tangential impulse applies at a shared witness and changes spin as well as translation. Solve all coupled rows against the same beginning state. Reject unconverged results before publishing. [W6c](../benchmarks/results/Buoyancy.md) derives draft and lift from the current assembly and liquid inventory. A pose change that displaces excess liquid must publish the pose, pool debit and spill receipt together. Checkpoints store the motion and inventories. Rebuild the displacement curve and all visual indicators on restore.
 
+[M3e](../benchmarks/results/Moving_Material.md) accepts all changed poses at one material revision. At a cut each new centre receives its old rigid velocity and spin. Reject stale authority, unsupported motion, missing support coverage or a failed edit before changing any participant. Retained support requires unchanged loads and matching history. See [C1](../benchmarks/results/Activity.md) for a restricted control where the next possible edit is known.
+
+[W6d](../benchmarks/results/Basin_Channel.md) treats the pool and reach as the two owners on a terminal face. Only the accepted signed batch changes their inventories. [W6e](../benchmarks/results/Drift_Log.md) stages the beam, opening and water together. It samples lift and drag on the previous accepted state. Preserve the distinction between a constricted aperture and a displacement or momentum transfer.
+
 ### Regional appointments and publication experiments
 
 [R10r](../src/README.md#distributed-regional-renewal) explores eligible refresh times within an atmospheric calculation. Existing per-step guards and coordinated publication still apply. An early refresh can change a numerical trajectory, so the policy belongs to reproducible advancement state. Required work on loss of validity always takes precedence. Optional preparation must not alter the committed physical result.

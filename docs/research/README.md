@@ -2,6 +2,10 @@
 
 These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Consolidation review
+
+The [comparative register](Comparative_Research_Register.md) records the pinned Svet format and edit paths, deferred renderer and publication trials, geology references and unavailable video evidence. The [integration plan](../todo/Consolidation_and_Integration_Plan.md) links these to the [capability inventory](../Capability_Inventory.md).
+
 ## Water and machinery
 
 [Water and shared fluids](Water_and_Fluids.md) records W0 source inspection, negative controls and proposals through hydraulic engineering. [W1 evidence](../../benchmarks/results/Settled_Basin.md) covers settled containment. [W2](../../benchmarks/results/Finite_Spill.md) tests finite release, flight, local spreading and reactivation. [W2b](../../benchmarks/results/Basin_Spill.md) measures qualification and re-expansion. [W3](../../benchmarks/results/Water_Line.md) connects an occupied water line to [M2c](../../benchmarks/results/Guided_Lever.md). [Mechanical work](../todo/Mechanical_Physics_and_Engineering.md) now includes [machine populations](../../benchmarks/results/Mechanical_Scale.md), [block motion](../../benchmarks/results/README.md#block-motion-and-rest) and [traction](../../benchmarks/results/Disc_Traction.md).

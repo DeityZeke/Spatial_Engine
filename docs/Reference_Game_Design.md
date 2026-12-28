@@ -11,7 +11,7 @@
 
 ## 1. Vision and status
 
-The reference game is an open-ended persistent sandbox in which players survive, build, engineer, explore and reshape a reactive world. It demonstrates the engine's capabilities, but its mechanics are optional for spatial-only hosts. Follow the [platform and multiplayer direction](decisions/Initial_Project_Direction.md). Title, camera, progression tree, combat model, world size and narrative remain open.
+The reference game is an open-ended persistent sandbox in which players survive, build, engineer, explore and reshape a reactive world. It demonstrates the engine's capabilities, but its mechanics are optional for spatial-only hosts. Follow the [platform and multiplayer direction](decisions/Initial_Project_Direction.md). Title, camera, progression tree, combat model, final game extent and narrative remain open. The [reference integration plan](todo/Consolidation_and_Integration_Plan.md) targets a 4 km × 4 km terrain for comparisons. The current [beam and water trials](../games/clearing/README.md#drifting-timber) run in separate fixtures.
 
 ### Playable world goal
 

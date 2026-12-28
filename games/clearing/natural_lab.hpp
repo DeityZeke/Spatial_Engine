@@ -2,6 +2,8 @@
 #include "clearing.hpp"
 #include "float_tank.hpp"
 #include "reach.hpp"
+#include "tailwater.hpp"
+#include "drift_log.hpp"
 #include "valley.hpp"
 #include <variant>
 
@@ -9,15 +11,19 @@ namespace clearing {
 using spatial::examples::Valley;
 using spatial::examples::Reach;
 using spatial::examples::FloatTank;
+using spatial::examples::Tailwater;
+using spatial::examples::DriftLog;
 // Each scene owns its experiment. The camera, current markers and diagnostics
 // never enter the physics checkpoint or feed back into the hydraulic step.
 class NaturalLab {
-    std::variant<Valley,Reach,FloatTank> experiment;
+    std::variant<Valley,Reach,FloatTank,Tailwater,DriftLog> experiment;
     bool flow{};
     std::array<double,Reach::length> drift{};
     explicit NaturalLab(Valley state):experiment(std::move(state)) {}
     explicit NaturalLab(Reach state):experiment(std::move(state)) {}
     explicit NaturalLab(FloatTank state):experiment(std::move(state)) {}
+    explicit NaturalLab(Tailwater state):experiment(std::move(state)) {}
+    explicit NaturalLab(DriftLog state):experiment(std::move(state)) {}
 public:
     NaturalLab()=default;
     struct View {Vec focus;double yaw,pitch,distance;const char *name;};
@@ -28,9 +34,13 @@ public:
     const Valley &body() const {return std::get<Valley>(experiment);}
     const Reach *reach() const {return std::get_if<Reach>(&experiment);}
     const FloatTank *tank() const {return std::get_if<FloatTank>(&experiment);}
+    const Tailwater *tail() const {return std::get_if<Tailwater>(&experiment);}
+    const DriftLog *beam() const {return std::get_if<DriftLog>(&experiment);}
     bool arrows() const {return flow;}
     bool resting() const {
+        if(auto *b=beam()) return b->finished();
         if(auto *t=tank()) return t->rig.resting();
+        if(auto *t=tail()) return t->water.resting();
         return reach()?reach()->water.resting():body().water.resting();
     }
     void advance();

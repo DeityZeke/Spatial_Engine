@@ -7,7 +7,9 @@ Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
 27 December 2026. [M3d](../../benchmarks/results/Rolling.md) adds slip, angular impulse and rolling on placed geometry. [W6c](../../benchmarks/results/Buoyancy.md) moves one material assembly along a guide. These are **experimental** paths. The standalone plane response and direct volume clip remain **reference** controls. Reserve **preferred** for a specific workload after matched measurements, replay checks and failure tests. These labels describe implementation choices independently of the [acceptance register](../Implementation_Status.md).
 
-Proposed next work, in two independent steps before the combined trial.
+28 December 2026. The two steps below now have bounded results in [M3e](../../benchmarks/results/Moving_Material.md) and [W6d](../../benchmarks/results/Basin_Channel.md). The [guided log](../../benchmarks/results/Drift_Log.md) adds hydraulic obstruction feedback. Displacement in moving water remains open. Use the [inventory](../Capability_Inventory.md) and [current integration plan](Consolidation_and_Integration_Plan.md) for the transition to shared terrain.
+
+Original comparison goals follow.
 
 1. **Moving stock.** Publish pose, momentum and edits through the [existing spatial and material services](../Physics_and_Spatial_Services.md#next-integration-test). Compare an intact part and a cut part, including rejection and retained reads.
 2. **Finite basin boundary.** Couple a settled pool and one [signed channel](../research/Water_and_Fluids.md#w6c-displacement). Check reversal, overflow, transfer accounting and restart. Test a floating log once both parts work. Let it turn, strike an obstruction, lodge and change the flow. Verify the upstream response and release without special log behaviour.

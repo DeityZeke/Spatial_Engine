@@ -5,9 +5,11 @@ void drawImpact(Game &g,Vulkan &renderer) {
         g.profile.pending.upload+=renderer.upload(g.frame.geometry);
         g.dirty=false;
     }
-    auto &body=lab.bodies()[lab.selected()];
+    const auto &bar=lab.moving();
     auto f=g.player.forward();
-    auto focus=g.gearView==4?body.pose.origin:Vec{0,lab.rolling()?.745:lab.ramps()?.81:lab.columns()?.82:lab.stack()?.36:.68,0};
+    auto focus=Vec{0,lab.rolling()?.745:lab.ramps()?.81:lab.columns()?.82:lab.stack()?.36:.68,0};
+    if(bar) focus={.15,.74,0};
+    if(g.gearView==4) focus=bar?bar->motion().centre(1+lab.selected()):lab.bodies()[lab.selected()].pose.origin;
     auto eye=focus-f*g.distance;
     preview::Camera camera{};
     camera.daylight=.96f;
@@ -28,6 +30,22 @@ void drawImpact(Game &g,Vulkan &renderer) {
     double energy=0;
     for(auto &sample:lab.bodies()) energy+=sample.kinetic();
     auto phase=lab.resting()?"End":g.paused?"Paused":g.contactSlow?"Slow":"Live";
+    if(bar) {
+        const auto &m=bar->motion();
+        unsigned id=1+lab.selected();
+        line(14,14,gold,"STOCK   /   %s   %.2f s",phase,m.ticks()*World::step);
+        line(14,44,ivory,"%s    Platform %s",bar->split()?"Split":"Whole",bar->supported()?"in":"out");
+        line(354,14,id==1?mint:gold,"Part %u    %.2f kg    %+.2f rad/s",id,m.mass(id).kg,m.yawRate(id));
+        line(354,44,ivory,"Speed %.2f m/s    Y %.2f m",length(m.velocity(id)),m.centre(id).y);
+        line(694,14,gold,"Motion %.2f J    Lost %.2f J",m.kinetic(),bar->lossJ());
+        line(694,44,ivory,"Solved %zu    Reused %zu",bar->report().solved,bar->report().reused);
+        if(GetTickCount64()<g.until) caption(354,80,g.notice,gold);
+        caption(14,472,"0 Stock    K Spin    B Split    X Pull platform    Tab Select part    R Rewind    V View",mint);
+        caption(14,503,"P Run / pause    . Step    T Slow    Drag Orbit    W S Zoom    F5 Save    F9 Load",gold);
+        caption(14,534,"Rings mark centres of mass    1 - 9 Other trials    H Hide    Esc Exit",ivory);
+        return;
+    }
+    auto &body=lab.bodies()[lab.selected()];
     if(lab.rolling()) {
         using Race=examples::RollingRig;
         const auto law=Race::laws[lab.grip()];
@@ -97,5 +115,5 @@ void drawImpact(Game &g,Vulkan &renderer) {
     caption(14,472,"1 Opposed   2 Touch   3 Gaps   4 Fork   5 Rows   6 Pyramid   7 Supports   8 Ramps   9 Rolling   Tab Select",mint);
     caption(14,503,lab.stack()?"X Rails   K Tap   P Run / pause    . Step    T Slow    R Rewind    Home Reset    F5 Save    F9 Load":
         "P Run / pause   . Step   J Next impact   E Bounce   T Slow   R Rewind   Home Reset   F5 Save   F9 Load",gold);
-    caption(14,534,"V View    Drag Orbit    W S Zoom    H Hide    Esc Exit",ivory);
+    caption(14,534,"0 Moving stock    V View    Drag Orbit    W S Zoom    H Hide    Esc Exit",ivory);
 }

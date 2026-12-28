@@ -4,11 +4,15 @@
 
 [Master §§15.3 and 16](../Spatial_Engine_Design_v0.3.md#153-water-cycle-moisture-and-weather) and [environmental contracts](../Environmental_and_Resource_Systems.md#8-fluids-irregular-reservoirs-and-occupied-pathways) govern this investigation. W1 and W2 have a bounded transition in W2b. W3 covers a filled path. One moving-load trial connects it to M2c. Broader environmental and hydraulic coupling remains research.
 
+## W6d and W6e
+
+[W6d](../../benchmarks/results/Basin_Channel.md) completed the finite-boundary comparison proposed below. It preserved the donor ledger but damped the return wave. [W6e](../../benchmarks/results/Drift_Log.md) adds a guided beam. A screen contact can reduce the effective opening enough to measure an upstream response. Compare a future joint displacement and momentum solve with the tank, contact-only and unobstructed controls. Check the same stock moving through a section boundary, including overflow and restart. Apply hydrostatic force once.
+
 ## W6c displacement
 
 [Guided flotation](../../benchmarks/results/Buoyancy.md) checks one idea in the [SpatialLab water proposals](SpatialLab.md). Keep the water inventory in one bulk owner and invert free capacity for level. Here the assembly moves, so its occupied cross-section translates relative to the bed. A separate direct clip checks the answer. The body can spill water by moving down even when there is no inflow. Both experiments and measurements are local to Spatial Engine.
 
-A useful next test is a finite pool at one channel boundary. Start with equal heads and zero flow, then pulse the inlet, partially close the connection, reverse the gradient and restart while discharge opposes it. Add a dipping body only after proving conservation on the stationary case. Account for liquid, heat, signed momentum and the reaction at the interface. Compare against a longer resolved reach. A failed transfer must leave both owners unchanged.
+The original follow-up proposed a finite pool at one channel boundary. Start with equal heads and zero flow, then pulse the inlet, partially close the connection, reverse the gradient and restart while discharge opposes it. Add a dipping body only after proving conservation on the stationary case. Account for liquid, heat, signed momentum and the reaction at the interface. Compare against a longer resolved reach. A failed transfer must leave both owners unchanged.
 
 ## W6b results and remaining comparisons
 

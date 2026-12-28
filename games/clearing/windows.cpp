@@ -216,7 +216,10 @@ struct Game {
             else if(sluice) step(*sluice);
             else if(wheel) step(*wheel);
             else if(spill) step(*spill);
-            else if(valley) step(*valley);
+            else if(valley) {
+                step(*valley);
+                if(valley->beam() && valley->beam()->finished()) paused=true;
+            }
             else if(traction) step(*traction);
             else if(impact) {
                 step(*impact);
@@ -267,10 +270,13 @@ struct Game {
                                          {.26,-.26,1.18},{.07,-.12,.87}};
             constexpr double inclines[][3]={{-.08,-.105,2.32},{0,0,2.3},{-.62,-.36,2.62},
                                             {.45,-.27,2.4},{.07,-.12,.87}};
+            constexpr double stockViews[][3]={{-.18,-.86,2.72},{0,-1.42,3.31},{.37,-.29,2.52},
+                                              {-.8,-.54,2.37},{.09,-.8,1.43}};
             constexpr double wheels[][3]={{-.21,-.21,3.23},{0,0,3.05},{.68,-.45,3.32},
                                           {-.23,-.16,1.14},{.25,-.19,1.36}};
             auto &pose=wheel?wheels[gearView]:pipeLab?pipes[gearView]:lever?levers[gearView]:sluice?gates[gearView]:
-                       spill?trays[gearView]:impact && impact->rolling()?inclines[gearView]:
+                       spill?trays[gearView]:impact && impact->moving()?stockViews[gearView]:
+                       impact && impact->rolling()?inclines[gearView]:
                        impact && impact->ramps()?ramps[gearView]:
                        impact?(impact->stack()?pyramids[gearView]:impacts[gearView]):lanes[gearView];
             player.yaw=pose[0];player.pitch=pose[1];distance=pose[2];
@@ -426,6 +432,10 @@ struct Game {
             } catch(const std::exception &) {notice=k==VK_F5?"Save failed":"No valid save";}
             until=GetTickCount64()+1800;
         } else if(k=='P') {
+            if(valley && valley->beam() && valley->beam()->finished()) {
+                valley->key('R');
+                slowTick=0;
+            }
             if(impact && impact->resting()) {
                 impact->key('R');
                 slowTick=0;
@@ -438,7 +448,7 @@ struct Game {
             if(valley && k>='1' && k<='5') {
                 gearView=unsigned(k-'1');
                 viewPair();
-            } else if(valley && (k=='6' || k=='7')) {
+            } else if(valley && k>='6' && k<='9') {
                 notice=valley->key(k);
                 gearView=0;
                 viewPair();
@@ -453,7 +463,7 @@ struct Game {
                 slowTick=0;
             } else if(canStep() && k==VK_OEM_PERIOD && paused) gearTick();
             else if(auto message=withPair([k](auto &lab,const char *){return lab.key(k);})) {
-                if(impact && k>='1' && k<='9') {gearView=0;viewPair();}
+                if(impact && k>='0' && k<='9') {gearView=0;viewPair();}
                 if(impact || ((workbench() || blocks || mill || yawLab) ? (k>=(lever?'0':'1') && k<='9') || (wheel && k=='C') : peg ? k>='1' && k<=(peg->perpendicular()?'9':'7') :
                    ((k>='1' && k<='3') || k=='M' || k=='C') && (train?train->body().accepted().time:gearLab->time())==0)) {
                     paused=true;

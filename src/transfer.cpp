@@ -159,18 +159,19 @@ std::shared_ptr<const Domains> MaterialAssembly::prepareFrames(Revision rev, Edi
     struct View {
         const SolidPart &part;
         const ThermalBody &body;
+        const Rigid &pose;
         bool changed;
     };
     std::vector<View> owners;
     std::vector<Domain> frames;
     owners.reserve(detached.size() + 2);
     // The first split and checkpoint restore have no paged base.
-    const bool incremental = (edits.replacement || edits.moving) && !detached.empty();
+    const bool incremental = (edits.replacement || edits.moving || !edits.placements.empty()) && !detached.empty();
     frames.reserve(incremental ? 2 : detached.size() + 2);
     size_t fragments = 0, regions = 0;
     HeatBudget total;
     // During decode there is no trusted prior snapshot. Recheck all pairs.
-    const bool fresh = !edits.replacement && !edits.moving;
+    const bool fresh = !edits.replacement && !edits.moving && edits.placements.empty();
     auto add = [&](const SolidPart &p) {
         if (p.body.id == edits.retired)
             return;
@@ -184,9 +185,13 @@ std::shared_ptr<const Domains> MaterialAssembly::prepareFrames(Revision rev, Edi
             combine(total, body.budget());
         fragments += part.fragments.size();
         regions += body.cells->size();
-        owners.push_back({part, body, fresh || replace || move || &p == edits.added});
+        auto pose = std::find_if(edits.placements.begin(), edits.placements.end(),
+                                 [&](const Domain &d) {return d.id == body.id;});
+        const bool placed = pose != edits.placements.end();
+        owners.push_back({part, body, placed ? pose->local : body.pose(),
+                          fresh || replace || move || placed || &p == edits.added});
         if (!incremental || owners.back().changed)
-            frames.push_back(body.frames->get(body.id));
+            frames.push_back(placed ? *pose : body.frames->get(body.id));
     };
     add(root);
     for (auto &[id, p] : detached)
@@ -199,12 +204,12 @@ std::shared_ptr<const Domains> MaterialAssembly::prepareFrames(Revision rev, Edi
             regions <= std::min(hard.regions, limit.regions) && total.balanced());
     for (size_t i = 0; i < owners.size(); i++) {
         auto &p = owners[i];
-        auto &a = p.body.pose();
+        auto &a = p.pose;
         for (size_t j = 0; j < i; j++) {
             auto &q = owners[j];
             if (!p.changed && !q.changed)
                 continue;
-            auto &b = q.body.pose();
+            auto &b = q.pose;
             if (a.origin == b.origin && a.x == b.x && a.y == b.y && a.z == b.z)
                 continue;
             auto relative = a.relativeTo(b);
@@ -246,6 +251,28 @@ void MaterialAssembly::place(DomainId id, Rigid pose) {
     body = std::move(moving);
     if (log)
         root.body.log = std::move(*log);
+    publishFrames(frames);
+}
+void MaterialAssembly::placeBatch(Revision expected, std::span<const std::pair<DomainId,Rigid>> poses) {
+    require(expected == root.body.frames->revision() && expected < std::numeric_limits<Revision>::max()
+            && !poses.empty() && poses.size() <= 1 + detached.size());
+    std::vector<Domain> placements;
+    std::vector<Change> changes;
+    std::vector<std::pair<ThermalBody *, Journal>> updates;
+    for (const auto &[id,pose] : poses) {
+        require((id == root.body.id || detached.contains(id)) &&
+                std::none_of(placements.begin(),placements.end(),[&](const Domain &d){return d.id == id;}));
+        pose.validate();
+        auto &b = select(id);
+        placements.push_back({id,0,pose,b.frames->get(id).geometry});
+        changes.push_back({id,Channel::pose,Support(b.extent,b.pose()),Support(b.extent,pose)});
+        if (id != root.body.id)
+            updates.emplace_back(&b,b.log.stage(b.log.revision(),3,{changes.back()}));
+    }
+    updates.emplace_back(&root.body,root.body.log.stage(root.body.log.revision(),3,std::move(changes)));
+    auto frames = prepareFrames(expected+1, {}, {.placements=placements});
+    static_assert(std::is_nothrow_move_assignable_v<Journal>);
+    for (auto &[body,log] : updates) body->log=std::move(log);
     publishFrames(frames);
 }
 void MaterialAssembly::cut(Box local, DomainId newId, TransferWork *work) {
