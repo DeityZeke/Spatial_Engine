@@ -36,6 +36,10 @@ The solver uses four force intervals per 60 Hz call and one per 480 Hz call. The
 
 ## Governed wheel and 3D motion
 
+[Shared discovery](Spatial_Discovery.md) compares exhaustive checks, fixed and adaptive sweeps and a rebuilt hierarchy on the same three 1,000-sphere trials. All four produced identical final records. [Integration review](../../docs/Physics_and_Spatial_Services.md).
+
+[M3b and early M3s](Impact.md) compare shared impacts up to 2,197 spheres, a 2,000-body chain, full and retained support, and removal from a loaded 1,000-ball bin. [Impact Lab](../../games/clearing/README.md#impact-lab) includes a 14-ball pyramid with removable side rails.
+
 [W5f](Governor.md) measures work, transient regulation and two jet calculations. [M3a and the first M3b sweeps](Rigid_Body.md) compare 3D motion, impacts and placement-dependent cost. [M4a](../../docs/research/Mechanical_Networks.md) measures connected machines with up to 400 shafts. [Calendar profiles and M4c](Calendar_Pendulum.md) compare timing, restart and passive observation.
 
 ## Waterwheel transit

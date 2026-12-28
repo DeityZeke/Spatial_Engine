@@ -1,5 +1,6 @@
 #pragma once
 #include "property.hpp"
+#include "bounds_query.hpp"
 #include <functional>
 #include <type_traits>
 
@@ -23,22 +24,13 @@ template <class Records, class Bounds> bool disjoint(const Records &records, Bou
     // Sweep along the axis with the lowest mean relative interval length.
     std::vector<const Box *> sorted;
     sorted.reserve(records.size());
-    Box extent = bounds(records.front());
-    Vec sum{};
+    bounds_detail::SweepExtent range{bounds(records.front())};
     for (auto &item : records) {
         const Box &b = bounds(item);
         sorted.push_back(&b);
-        sum = sum + (b.hi - b.lo);
-        extent.lo = {std::min(extent.lo.x, b.lo.x), std::min(extent.lo.y, b.lo.y),
-                     std::min(extent.lo.z, b.lo.z)};
-        extent.hi = {std::max(extent.hi.x, b.hi.x), std::max(extent.hi.y, b.hi.y),
-                     std::max(extent.hi.z, b.hi.z)};
+        range.add(b);
     }
-    Vec span = extent.hi - extent.lo;
-    int axis = 0;
-    for (int d = 1; d < 3; d++)
-        if (sum[d] / span[d] < sum[axis] / span[axis])
-            axis = d;
+    int axis = range.axis();
     auto earlier = [axis](auto a, auto b) { return a->lo[axis] < b->lo[axis]; };
     if (!std::is_sorted(sorted.begin(), sorted.end(), earlier))
         std::sort(sorted.begin(), sorted.end(), earlier);

@@ -1,0 +1,105 @@
+#include "impact_lab.hpp"
+#include <source_location>
+#include <string>
+
+using namespace clearing;
+namespace {
+void check(bool ok,std::source_location loc=std::source_location::current()) {
+    if(!ok) throw std::runtime_error("impact lab line "+std::to_string(loc.line()));
+}
+}
+int main() {
+    // Compare the shared domain fixture with the original analytical
+    // half-space control, including the interior rail edit and the tap.
+    for(bool open:{false,true}) for(bool tap:{false,true}) {
+        ImpactLab trial(6);
+        if(open) trial.key('X');
+        if(tap) trial.key('K');
+        auto reference=trial.bodies();
+        double width=open?.95:.33;
+        std::array<mechanics::BallPlane,5> boundaries{{{{0,1,0},.34},
+            {{1,0,0},-width},{{-1,0,0},-width},{{0,0,1},-width},{{0,0,-1},-width}}};
+        for(int tick=0;tick<240;++tick) {
+            trial.advance();
+            for(int j=0;j<4;++j)
+                mechanics::settleBalls(reference,1./240,{0,-9.81,0},boundaries);
+            for(size_t i=0;i<reference.size();++i)
+                check(reference[i].checkpoint()==trial.bodies()[i].checkpoint());
+        }
+    }
+    ImpactLab pile(6);
+    for(int i=0;i<30;++i) pile.advance();
+    check(pile.supported() && pile.bodies().back().velocity==Vec{});
+    for(auto style:{Style::grid,Style::mesh})
+        check(pile.scene(style,true).items.size()<32768);
+    pile.key('X');
+    pile.advance();
+    check(pile.open() && pile.bodies().back().velocity.y<0);
+    auto copy=ImpactLab::restore(pile.checkpoint());
+    for(int i=0;i<240;++i) {pile.advance();copy.advance();}
+    check(pile.checkpoint()==copy.checkpoint() && pile.lossJ()>0);
+    // With exact symmetry the top ball comes to rest on the central
+    // bottom one. A small lateral impulse breaks that balance.
+    check(pile.supported() && std::abs(pile.bodies().back().pose.origin.y-.67)<1e-8);
+    check(std::abs(pile.lossJ()-9.81*(6*std::sqrt(2.)*.11-.22))<1e-8);
+    for(size_t i=0;i<pile.bodies().size();++i) {
+        auto &b=pile.bodies()[i];
+        check(b.checkpoint()==copy.bodies()[i].checkpoint());
+        check(b.pose.origin.y>=ImpactLab::floorHeight+b.size.x-1e-9);
+        for(auto &p:pile.bodies()) if(p.id!=b.id)
+            check(length(p.pose.origin-b.pose.origin)>=2*b.size.x-1e-9);
+    }
+    for(bool open:{false,true}) {
+        ImpactLab tap(6);
+        tap.key('K');
+        if(open) tap.key('X');
+        check(std::abs(tap.bodies().back().velocity.x-.12)<1e-10);
+        while(!tap.resting()) tap.advance();
+        auto restored=ImpactLab::restore(tap.checkpoint());
+        check(restored.bodies().back().checkpoint()==tap.bodies().back().checkpoint());
+        if(open) {
+            check(tap.bodies().back().pose.origin.y<.451);
+            double energy=tap.lossJ();
+            for(auto &b:tap.bodies()) energy+=b.kinetic()+9.81*(b.pose.origin.y-.45);
+            check(std::abs(energy-9.81*6*std::sqrt(2.)*.11-.5*.12*.12)<1e-8);
+        }
+    }
+    for(unsigned surface=0;surface<3;++surface) for(unsigned kit=1;kit<=5;++kit) {
+        ImpactLab lab(kit,surface);
+        double initial=0;
+        for(auto &b:lab.bodies()) initial+=b.kinetic();
+        lab.key('J');
+        check(lab.hits()>0 && !lab.resting());
+        lab.key('\t');
+        auto saved=lab.checkpoint();
+        auto other=ImpactLab::restore(saved);
+        for(int i=0;i<90;++i) {lab.advance();other.advance();}
+        check(lab.resting() && lab.checkpoint()==other.checkpoint());
+        double energy=lab.lossJ();
+        for(size_t i=0;i<lab.bodies().size();++i) {
+            auto &b=lab.bodies()[i];
+            energy+=b.kinetic();
+            check(b.checkpoint()==other.bodies()[i].checkpoint());
+        }
+        check(std::abs(initial-energy)<1e-9);
+        switch(kit) {
+        case 1: check(lab.hits()==2 && lab.islands()==1 && length(lab.bodies()[1].velocity)<1e-9);break;
+        case 2: check(lab.hits()==5 && lab.islands()==1 && lab.largestIsland()==6);break;
+        case 3: check(lab.hits()==5 && lab.islands()==5 && lab.largestIsland()==2);break;
+        case 4: check(lab.hits()==4 && lab.largestIsland()==5 && lab.bodies()[3].velocity.z>0);break;
+        case 5: check(lab.hits()==10 && lab.islands()==6 && lab.largestIsland()==6);break;
+        }
+        if(!surface && kit==5) {
+            check(std::abs(lab.bodies()[5].velocity.x-.8/3)<1e-10);
+            check(std::abs(lab.bodies()[11].velocity.x-.8)<1e-10);
+        }
+        if(!surface) for(auto style:{Style::grid,Style::mesh}) {
+            auto visible=lab.scene(style,true);
+            check(visible.items.size()<32768 && lab.scene(style,false).items.size()<visible.items.size());
+        }
+        saved[8]^=1;
+        try {ImpactLab::restore(saved);check(false);} catch(const std::invalid_argument &) {}
+        lab.key('R');
+        check(!lab.hits() && !lab.resting());
+    }
+}

@@ -95,14 +95,21 @@ struct GeometryPage {
 struct PageWork {
     size_t rebuilt{}, reused{}, items{}, branches{};
 };
+struct DomainItem {
+    DomainId domain;
+    Item local;
+};
+namespace bounds_detail {
+struct BoundsNode {
+    Box bounds;
+    size_t end;
+    size_t begin, count;
+};
+}
 // Immutable snapshot for repeated segment queries. Throw on incomplete
 // coverage so an unavailable region cannot silently become open air.
 class Obstacles {
-    struct Node {
-        Box bounds;
-        size_t end;
-        size_t begin, count;
-    };
+    using Node = bounds_detail::BoundsNode;
     std::vector<Node> tree;
     std::optional<Box> coverage;
     std::vector<Item> items;
@@ -111,7 +118,9 @@ class Obstacles {
     size_t slots{}, occupied{};
     bool unknown{};
     friend class ObstacleField;
-    std::optional<size_t> countCandidates(Box) const;
+    friend class Domains;
+    std::optional<size_t> countCandidates(Box, std::vector<DomainItem> * = nullptr,
+                                          DomainId = 0, size_t limit = 0) const;
     void probe(Vec, Vec, double &, std::optional<Hit> &, double &, DomainId) const;
 
   public:
@@ -160,6 +169,7 @@ class ObstacleField {
     std::vector<Obstacles::Node> tree;
     std::vector<std::pair<DomainId, size_t>> lookup;
     void refit(size_t node, size_t changed);
+    template<class Test, class Visit> bool traverse(Test, Visit) const;
 
   public:
     void add(std::shared_ptr<const Obstacles>, Vec translation = {});
@@ -209,6 +219,9 @@ class Domains {
     const Rigid &world(DomainId id) const;
     Rigid relative(DomainId from, DomainId to) const { return world(from).relativeTo(world(to)); }
     const ObstacleField &obstacles() const { return field; }
+    // Closed world AABB against this snapshot. Local items retain their
+    // originating domain. Unknown coverage returns no usable list.
+    std::optional<std::vector<DomainItem>> candidates(Box worldRegion, size_t maxItems) const;
 };
 void meshBox(Scene &, Box, std::uint32_t id, std::uint32_t color);
 GridBox alignedBox(Box);

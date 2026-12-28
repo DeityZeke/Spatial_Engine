@@ -21,12 +21,6 @@ std::optional<Support> cover(std::span<const Item> items, const Rigid &pose) {
 }
 } // namespace
 Support::Support(Box b, const Rigid &pose) : local(b), world(pose.bounds(b)) {}
-bool overlaps(Box a, Box b) {
-    for (int axis = 0; axis < 3; axis++)
-        if (a.hi[axis] < b.lo[axis] || a.lo[axis] > b.hi[axis])
-            return false;
-    return true;
-}
 Journal::Journal(Revision revision) : head(revision) {
     if (!head)
         throw std::invalid_argument("reserved revision");

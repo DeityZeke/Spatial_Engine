@@ -3,6 +3,18 @@
 **Spatial Engine • Deferred design and experiment brief**  
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
+### Spatial integration before extending M3s
+
+27 December 2026. The [lab and solver review](../Physics_and_Spatial_Services.md) records where the experiments already use shared services. Preserve the numerical controls for correctness and comparative timing. For general contact discovery and dormancy use the engine's existing addressing, domain transforms, compact occupancy, geometry queries, hierarchical acceleration and local change history. Keep the solver responsible for motion, contact laws and constraints. Resolve ownership of moving stock and atomic publication before treating a lab body as part of a persistent world.
+
+[Four discovery strategies](../../benchmarks/results/Spatial_Discovery.md) agree for three 1,000-body populations. Use the existing [stock removal test](../../tests/spatial_contact.cpp) as a starting point for journal-driven wake across multiple independent groups.
+
+### Contact groups following 55b9195
+
+27 December 2026. [Impact Lab](../../games/clearing/README.md#impact-lab) demonstrates simultaneous sphere contacts, a three-dimensional fork, touching and separated rows and a supported pyramid in both clients. [M3b and early M3s](../../benchmarks/results/Impact.md) quantify the difference between an isolated impact, an entire lattice contracting and a stack carrying load every tick. The first M3b sweep below is historical.
+
+Next extend M3s to local support invalidation. Removing one base sphere changes nine final heights in a 1,000-body fixture. The current global solve still costs about 10.7 ms on the first tick. Compare against that full solve before and after edits, including a bridge or sloped pile where load redistributes sideways. Check support reactions as well as motion and include the cost of discovery, invalidation and publication. Then broaden contact geometry and friction. Keep the regulated wheel as a reference and preserve the M4a hybrid contact, M4b rope and M4c clock work below.
+
 ### Development sequence following dced411
 
 27 December 2026. The [governor](../../benchmarks/results/Governor.md) is playable. The following numerical controls run headlessly. Their current scope is narrower than the full roadmap.

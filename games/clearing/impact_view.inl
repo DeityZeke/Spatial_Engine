@@ -1,0 +1,50 @@
+void drawImpact(Game &g,Vulkan &renderer) {
+    auto &lab=*g.impact;
+    if(g.dirty) {
+        g.frame.geometry=lab.scene(g.style,g.show);
+        g.profile.pending.upload+=renderer.upload(g.frame.geometry);
+        g.dirty=false;
+    }
+    auto &body=lab.bodies()[lab.selected()];
+    auto f=g.player.forward();
+    auto focus=g.gearView==4?body.pose.origin:Vec{0,lab.stack()?.36:.68,0};
+    auto eye=focus-f*g.distance;
+    preview::Camera camera{};
+    camera.daylight=.96f;
+    camera.lit=true;
+    camera.lamp[0]=-.55f;camera.lamp[1]=1.68f;camera.lamp[2]=-1.21f;
+    for(int j=0;j<3;++j) {
+        camera.forward[j]=float(f[j]);
+        camera.eye[j]=float(eye[j]);
+    }
+    beginHud(renderer.draw(camera,{},{}));
+    if(!g.show) return;
+    constexpr auto mint=RGB(144,241,213),ivory=RGB(250,244,225),gold=RGB(255,197,111);
+    auto line=[&](int x,int y,COLORREF color,const char *fmt,auto...args) {
+        char text[128];
+        std::snprintf(text,sizeof(text),fmt,args...);
+        caption(x,y,text,color,316);
+    };
+    double energy=0;
+    for(auto &sample:lab.bodies()) energy+=sample.kinetic();
+    auto phase=lab.resting()?"End":g.paused?"Paused":g.contactSlow?"Slow":"Live";
+    if(lab.stack()) {
+        line(14,14,gold,"PYRAMID   /   Rails %s",lab.open()?"open":"closed");
+        line(14,44,ivory,"%s    %.3f s    Tap %s",phase,body.time,lab.tapped()?"on":"off");
+        line(354,14,mint,"Contacts %u    %s",lab.hits(),!body.time?"Ready":lab.supported()?"Resting":"Dynamic");
+    } else {
+        line(14,14,gold,"IMPACT   /   %s   /   Zero G",lab.name());
+        line(14,44,ivory,"%s    %.3f s    Bounce %.2f",phase,body.time,lab.bounce());
+        line(354,14,mint,"Impulses %u    Islands %u    Peak %u",lab.hits(),lab.islands(),lab.largestIsland());
+    }
+    line(354,44,ivory,"Motion %.3f J    Lost %.3f J",energy,lab.lossJ());
+    line(694,14,gold,"Ball %u   /   Velocity XYZ   m/s",lab.selected()+1);
+    auto display=[](double v) {return std::abs(v)<.0005?0.:v;};
+    auto v=body.velocity;
+    line(694,44,ivory,"%+.3f       %+.3f       %+.3f",display(v.x),display(v.y),display(v.z));
+    if(GetTickCount64()<g.until) caption(354,80,g.notice,gold);
+    caption(14,472,"1 Opposed    2 Touching    3 Gaps    4 Fork    5 Both rows    6 Pyramid    Tab Select",mint);
+    caption(14,503,lab.stack()?"X Rails   K Tap   P Run / pause    . Step    T Slow    R Rewind    Home Reset    F5 Save    F9 Load":
+        "P Run / pause   . Step   J Next impact   E Bounce   T Slow   R Rewind   Home Reset   F5 Save   F9 Load",gold);
+    caption(14,534,"V View    Drag Orbit    W S Zoom    H Hide    Esc Exit",ivory);
+}

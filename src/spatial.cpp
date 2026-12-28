@@ -1,5 +1,7 @@
 #include "spatial.hpp"
 #include "placement_tree.hpp"
+#include "bounds_query.hpp"
+#include <numeric>
 #include <limits>
 
 namespace spatial {
@@ -137,6 +139,65 @@ void buildTree(auto &tree, auto &items, auto extent, size_t first, size_t end) {
     tree[id].end = tree.size();
 }
 } // namespace
+namespace {
+void validateBounds(Box b) {
+    for (int i=0;i<3;++i)
+        if (!std::isfinite(b.lo[i]) || !std::isfinite(b.hi[i]) || b.lo[i]>b.hi[i])
+            throw std::invalid_argument("invalid query bounds");
+}
+}
+PairWork candidatePairs(std::span<const Box> input,PairSearch search,const PairVisitor &visit) {
+    PairWork work;
+    if(!visit) throw std::invalid_argument("missing pair visitor");
+    if(input.empty()) return work;
+    bounds_detail::SweepExtent range{input.front()};
+    for(Box b:input) {
+        validateBounds(b);
+        if(search==PairSearch::adaptive) range.add(b);
+    }
+    auto test=[&](size_t a,size_t b) {
+        ++work.visits;
+        if(!overlaps(input[a],input[b])) return;
+        ++work.pairs;
+        visit(std::min(a,b),std::max(a,b));
+    };
+    if(search==PairSearch::exhaustive) {
+        for(size_t i=0;i<input.size();++i)
+            for(size_t j=i+1;j<input.size();++j) test(i,j);
+        return work;
+    }
+    std::vector<size_t> slots(input.size());
+    std::iota(slots.begin(),slots.end(),size_t{});
+    if(search==PairSearch::hierarchy) {
+        // Same median tree and skip links as Obstacles and placed geometry.
+        // Only indices move. Never turn motion envelopes into solid Items.
+        std::vector<bounds_detail::BoundsNode> nodes;
+        buildTree(nodes,slots,[&](size_t i){return input[i];},0,slots.size());
+        for(size_t i=0;i<slots.size();++i) {
+            for(size_t k=0;k<nodes.size();) {
+                auto &node=nodes[k++];
+                ++work.branches;
+                if(!overlaps(input[slots[i]],node.bounds)) {k=node.end;continue;}
+                for(size_t j=std::max(i+1,node.begin);j<node.begin+node.count;++j)
+                    test(slots[i],slots[j]);
+            }
+        }
+        return work;
+    }
+    if(search!=PairSearch::fixedX && search!=PairSearch::adaptive)
+        throw std::invalid_argument("unknown pair search");
+    int axis=search==PairSearch::adaptive?range.axis():0;
+    std::sort(slots.begin(),slots.end(),[&](size_t i,size_t j) {
+        auto a=input[i].lo[axis],b=input[j].lo[axis];
+        return a<b || (a==b && i<j);
+    });
+    for(size_t i=0;i<slots.size();++i) {
+        auto end=input[slots[i]].hi[axis];
+        for(size_t j=i+1;j<slots.size() && input[slots[j]].lo[axis]<=end;++j)
+            test(slots[i],slots[j]);
+    }
+    return work;
+}
 Obstacles::Obstacles(const Scene &s) : Obstacles(s.items, s.unavailable) {}
 Obstacles::Obstacles(std::span<const Item> input, std::span<const Box> gaps)
     : items(input.begin(), input.end()), unavailable(gaps.begin(), gaps.end()), unknown(!gaps.empty()) {
@@ -225,21 +286,18 @@ size_t Obstacles::storageBytes() const {
     return bytes;
 }
 std::optional<size_t> Obstacles::candidates(Box b) const {
-    if (!std::isfinite(length(b.lo) + length(b.hi)) || b.lo.x > b.hi.x || b.lo.y > b.hi.y || b.lo.z > b.hi.z)
-        throw std::invalid_argument("invalid query bounds");
+    validateBounds(b);
     return countCandidates(b);
 }
-std::optional<size_t> Obstacles::countCandidates(Box b) const {
-    auto touches = [&](Box a) {
-        return a.lo.x <= b.hi.x && a.hi.x >= b.lo.x && a.lo.y <= b.hi.y && a.hi.y >= b.lo.y &&
-               a.lo.z <= b.hi.z && a.hi.z >= b.lo.z;
-    };
+std::optional<size_t> Obstacles::countCandidates(Box b, std::vector<DomainItem> *found,
+                                                 DomainId domain, size_t maxItems) const {
+    auto touches = [&](Box a) { return overlaps(a,b); };
     if (std::any_of(unavailable.begin(), unavailable.end(), touches))
         return {};
     size_t n = 0;
     for (auto &child : children)
         if (child && touches(*child->coverage)) {
-            auto count = child->countCandidates(b);
+            auto count = child->countCandidates(b, found, domain, maxItems);
             if (!count)
                 return {};
             n += *count;
@@ -250,10 +308,67 @@ std::optional<size_t> Obstacles::countCandidates(Box b) const {
             i = node.end;
             continue;
         }
-        for (size_t j = node.begin; j < node.begin + node.count; j++)
-            n += touches(items[j].bounds());
+        for (size_t j = node.begin; j < node.begin + node.count; j++) {
+            if (!touches(items[j].bounds()))
+                continue;
+            ++n;
+            if (found) {
+                if (found->size() >= maxItems)
+                    throw std::length_error("domain candidate budget");
+                found->push_back({domain,items[j]});
+            }
+        }
     }
     return n;
+}
+// Rays and regions share the same placement walk. Each query supplies
+// its own conservative rejection test and local evidence requirements.
+template<class Test, class Visit>
+bool ObstacleField::traverse(Test test, Visit visit) const {
+    auto range = [&](size_t begin, size_t end) {
+        for (size_t i = begin; i < end; ++i) {
+            auto &p = instances[i];
+            if (test(p.worldBounds) && !visit(p.id, p.pose, *p.index))
+                return false;
+        }
+        return true;
+    };
+    if (tree.empty() && !range(0, instances.size()))
+        return false;
+    for (size_t i = 0; i < tree.size();) {
+        auto &node = tree[i++];
+        if (!test(node.bounds))
+            i = node.end;
+        else if (!range(node.begin, node.begin + node.count))
+            return false;
+    }
+    if (!directory)
+        return true;
+    auto walk = [&](auto &self, const PlacementTree &node) -> bool {
+        if (!node.bounds || !test(*node.bounds))
+            return true;
+        if (node.left)
+            return self(self, *node.left) && self(self, *node.right);
+        for (auto &[d, bounds] : node.records)
+            if (bounds && test(*bounds) && !visit(d.id, d.local, *d.geometry))
+                return false;
+        return true;
+    };
+    return walk(walk, *directory);
+}
+std::optional<std::vector<DomainItem>> Domains::candidates(Box region, size_t maxItems) const {
+    validateBounds(region);
+    std::vector<DomainItem> result;
+    auto visit = [&](DomainId id, const Rigid &pose, const Obstacles &geometry) {
+        // Translate before rotating to preserve small displacements.
+        Rigid inverse{pose.localPoint(region.lo), pose.localDirection({1,0,0}),
+                      pose.localDirection({0,1,0}), pose.localDirection({0,0,1})};
+        Box local = inverse.bounds({{},region.hi-region.lo});
+        return geometry.countCandidates(local, &result, id, maxItems).has_value();
+    };
+    if (!field.traverse([&](Box b) { return overlaps(b, region); }, visit))
+        return {};
+    return result;
 }
 std::optional<double> Obstacles::distance(Vec o, Vec d, double reach) const {
     double norm = length(d);
@@ -359,46 +474,12 @@ Result ObstacleField::first(Vec o, Vec d, double reach, Vec translation) const {
     d = {d.x / norm, d.y / norm, d.z / norm};
     double missing = inf;
     Result result;
-    auto probe = [&](const Placement &p) {
-        auto &[index, pose, id, bounds] = p;
-        if (!crosses(bounds, o + translation, d, reach))
-            return;
-        Vec local = pose.localDirection(o + (translation - pose.origin));
-        index->probe(local, pose.localDirection(d), reach, result.closestKnown, missing, id);
-    };
-    if (tree.empty()) {
-        for (auto &p : instances)
-            probe(p);
-    } else
-        for (size_t i = 0; i < tree.size();) {
-            auto &node = tree[i++];
-            if (!crosses(node.bounds, o + translation, d, reach)) {
-                i = node.end;
-                continue;
-            }
-            for (size_t j = node.begin; j < node.begin + node.count; j++)
-                probe(instances[j]);
-        }
-    if (directory) {
-        auto visit = [&](auto &self, const PlacementTree &node) -> void {
-            if (!node.bounds || !crosses(*node.bounds, o + translation, d, reach))
-                return;
-            if (node.left) {
-                self(self, *node.left);
-                self(self, *node.right);
-                return;
-            }
-            for (auto &[domain, box] : node.records) {
-                if (!box || !crosses(*box, o + translation, d, reach))
-                    continue;
-                auto &pose = domain.local;
-                domain.geometry->probe(pose.localDirection(o + (translation - pose.origin)),
-                                       pose.localDirection(d), reach, result.closestKnown, missing,
-                                       domain.id);
-            }
-        };
-        visit(visit, *directory);
-    }
+    traverse([&](Box bounds) { return crosses(bounds, o + translation, d, reach); },
+             [&](DomainId id, const Rigid &pose, const Obstacles &geometry) {
+                 Vec local = pose.localDirection(o + (translation - pose.origin));
+                 geometry.probe(local, pose.localDirection(d), reach, result.closestKnown, missing, id);
+                 return true;
+             });
     // Unknown space behind a closer solid in another index cannot change the result.
     result.complete = missing > reach;
     return result;

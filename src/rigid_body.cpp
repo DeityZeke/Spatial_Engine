@@ -1,4 +1,5 @@
 #include "rigid_body.hpp"
+#include "contact_islands.hpp"
 #include <numbers>
 
 namespace spatial::mechanics {
@@ -161,7 +162,7 @@ double touchTime(const Body3 &a,const Body3 &b,double dt) {
     double disc=closing*closing-gap*dot(u,u);
     // A grazing pair has no normal impulse. Suppress only roundoff at a
     // contact already resolved, so the event loop can make progress.
-    if(closing<=0 || disc<=0 || (!gap && closing<1e-12*r)) return dt+1;
+    if(closing<=1e-11*distance || disc<=0) return dt+1;
     return gap/(closing+std::sqrt(disc));
 }
 }
@@ -291,23 +292,38 @@ BodyContact strike(Body3 &a,Body3 &b,Vec point,Vec n,double rebound) {
     b=y;
     return out;
 }
-BallSweep sweepBalls(std::span<Body3> bodies,double dt,Vec gravity,ContactLaw c,SweepAxis axis) {
+namespace {
+void checkPacket(std::span<const Body3> bodies,double dt,Vec gravity) {
     valid(!bodies.empty());
-    law(c,{1,0,0});
-    std::vector<Body3> staged(bodies.begin(),bodies.end());
-    struct Hull {Vec low,high;size_t index;};
-    std::vector<Hull> hulls(staged.size());
     std::vector<DomainId> ids;
-    ids.reserve(staged.size());
-    for(auto &b:staged) {
+    ids.reserve(bodies.size());
+    for(auto &b:bodies) {
         inputs(b,dt,gravity);
-        valid(b.shape==Solid::ball && b.time==staged.front().time);
+        valid(b.shape==Solid::ball && b.time==bodies.front().time);
         ids.push_back(b.id);
     }
     std::sort(ids.begin(),ids.end());
     valid(std::adjacent_find(ids.begin(),ids.end())==ids.end());
-    std::vector<bool> touched(staged.size());
-    std::vector<std::pair<size_t,size_t>> events;
+}
+void discover(std::span<const Body3> bodies,std::span<const Box> bounds,PairSearch search,
+              std::uint64_t &visits,auto visit) {
+    visits+=candidatePairs(bounds,search,[&](size_t a,size_t b) {
+        if(bodies[a].id>bodies[b].id) std::swap(a,b);
+        visit(a,b);
+    }).visits;
+}
+void publish(std::span<Body3> staged,std::span<Body3> bodies,double dt) {
+    for(auto &b:staged) {b.time+=dt;b.validate();}
+    std::copy(staged.begin(),staged.end(),bodies.begin());
+}
+}
+BallSweep sweepBalls(std::span<Body3> bodies,double dt,Vec gravity,ContactLaw c,SweepAxis axis) {
+    law(c,{1,0,0});
+    checkPacket(bodies,dt,gravity);
+    std::vector<Body3> staged(bodies.begin(),bodies.end());
+    std::vector<Box> hulls(staged.size());
+    std::vector<std::pair<size_t,size_t>> pairs;
+    std::vector<contacts::Row> rows;
     BallSweep result;
     double left=dt;
     while(left>0) {
@@ -318,66 +334,166 @@ BallSweep sweepBalls(std::span<Body3> bodies,double dt,Vec gravity,ContactLaw c,
             auto p=b.pose.origin,q=p+b.velocity*left;
             double r=b.size.x+1e-10;
             hulls[i]={{std::min(p.x,q.x)-r,std::min(p.y,q.y)-r,std::min(p.z,q.z)-r},
-                      {std::max(p.x,q.x)+r,std::max(p.y,q.y)+r,std::max(p.z,q.z)+r},i};
+                      {std::max(p.x,q.x)+r,std::max(p.y,q.y)+r,std::max(p.z,q.z)+r}};
         }
-        if(axis==SweepAxis::adaptive) {
-            // Minimize average projected swept width relative to the
-            // population span. Only permute temporary broad-phase data.
-            double best=0;
-            int chosen=0;
-            for(int j=0;j<3;++j) {
-                double lo=hulls[0].low[j],hi=hulls[0].high[j],sum=0;
-                for(auto &h:hulls) {
-                    lo=std::min(lo,h.low[j]);
-                    hi=std::max(hi,h.high[j]);
-                    sum+=h.high[j]-h.low[j];
-                }
-                if(sum>0 && hi-lo>best*sum) {chosen=j;best=(hi-lo)/sum;}
-            }
-            if(chosen) for(auto &h:hulls) {
-                std::swap(h.low.x,chosen==1?h.low.y:h.low.z);
-                std::swap(h.high.x,chosen==1?h.high.y:h.high.z);
-            }
-        }
-        std::sort(hulls.begin(),hulls.end(),[](const Hull &a,const Hull &b) {
-            return a.low.x<b.low.x || (a.low.x==b.low.x && a.index<b.index);
+        double when=left+1;
+        pairs.clear();
+        discover(staged,hulls,axis,result.axisCandidates,[&](size_t a,size_t b) {
+            ++result.sweptPairs;
+            when=std::min(when,touchTime(staged[a],staged[b],left));
+            pairs.emplace_back(a,b);
         });
-        double when=left;
-        events.clear();
-        for(size_t i=0;i<hulls.size();++i) {
-            auto &a=hulls[i];
-            for(size_t j=i+1;j<hulls.size() && hulls[j].low.x<=a.high.x;++j) {
-                auto &b=hulls[j];
-                ++result.axisCandidates;
-                if(a.high.y<b.low.y || a.high.z<b.low.z || b.high.y<a.low.y || b.high.z<a.low.z)
-                    continue;
-                ++result.sweptPairs;
-                double t=touchTime(staged[a.index],staged[b.index],left);
-                if(t>left || t>when+1e-12) continue;
-                if(t<when-1e-12) events.clear();
-                when=std::min(when,t);
-                // Keep the same point witness across sort axes and input orders.
-                if(staged[a.index].id<staged[b.index].id) events.emplace_back(a.index,b.index);
-                else events.emplace_back(b.index,a.index);
-            }
-        }
-        for(auto &b:staged) flight(b,when,gravity);
+        for(auto &b:staged) flight(b,std::min(when,left),gravity);
+        if(when>left) break;
         left-=when;
-        std::fill(touched.begin(),touched.end(),false);
-        for(auto [a,b]:events) {
-            valid(!touched[a] && !touched[b]);
-            touched[a]=touched[b]=true;
+        // At the earliest time, include every touching neighbour, even
+        // when it had no approaching root of its own. Bounds alone and
+        // nearly equal arrival times do not establish contact.
+        rows.clear();
+        for(auto [a,b]:pairs) {
             auto &x=staged[a],&y=staged[b];
-            auto n=unit(x.pose.origin-y.pose.origin);
-            BodyContact q;
-            hit(x,&y,x.pose.origin-n*x.size.x,n,c,q);
-            valid(q.hits==1);
-            result.lossJ+=q.lossJ;
-            ++result.hits;
+            auto d=x.pose.origin-y.pose.origin;
+            if(length(d)>x.size.x+y.size.x+1e-10) continue;
+            Vec n=unit(d);
+            rows.push_back({a,b,n,dot(x.velocity-y.velocity,n),0});
+        }
+        auto groups=contacts::partition(staged,rows);
+        valid(!groups.empty());
+        for(auto group:groups) {
+            auto set=contacts::Rows(rows).subspan(group.start,group.end-group.start);
+            ++result.islands;
+            result.largestIsland=std::max(result.largestIsland,group.count);
+            result.contacts+=unsigned(set.size());
+            if(set.size()==1) {
+                auto &q=set.front();
+                auto &x=staged[q.a],&y=staged[q.b];
+                BodyContact pair;
+                hit(x,&y,x.pose.origin-q.normal*x.size.x,q.normal,c,pair);
+                valid(pair.hits==1);
+                result.lossJ+=pair.lossJ;
+                ++result.hits;
+            } else {
+                valid(!c.grip);
+                auto solution=contacts::resolve(staged,set,c.bounce);
+                result.lossJ+=solution.loss;
+                result.hits+=solution.hits;
+                result.iterations+=solution.iterations;
+            }
         }
     }
-    for(auto &b:staged) {b.time+=dt;b.validate();}
-    std::copy(staged.begin(),staged.end(),bodies.begin());
+    publish(staged,bodies,dt);
+    return result;
+}
+SupportStep settleBalls(std::span<Body3> bodies,double dt,Vec gravity,
+                       std::span<const BallPlane> planes,BallRest *cache) {
+    checkPacket(bodies,dt,gravity);
+    for(auto p:planes) valid(std::abs(dot(p.inward,p.inward)-1)<1e-12 && std::isfinite(p.offset));
+    bool stationary=std::all_of(bodies.begin(),bodies.end(),[](auto &b){
+        return b.velocity==Vec{} && b.spinMomentum==Vec{};
+    });
+    if(cache && stationary && gravity==cache->acceleration && dt==cache->duration &&
+       std::equal(planes.begin(),planes.end(),cache->planes.begin(),cache->planes.end()) &&
+       std::equal(bodies.begin(),bodies.end(),cache->sites.begin(),cache->sites.end(),
+                  [](auto &b,auto &s) {
+                      return b.id==s.id && b.pose.origin==s.centre &&
+                             b.size.x==s.radius && b.density==s.density;
+                  })) {
+        for(auto &b:bodies) b.time+=dt;
+        auto receipt=cache->receipt;
+        receipt.reused=true;
+        receipt.iterations=0;
+        receipt.candidates=0;
+        return receipt;
+    }
+    std::vector<Body3> staged(bodies.begin(),bodies.end());
+    std::vector<Box> hulls;
+    hulls.reserve(staged.size());
+    std::vector<contacts::Row> rows;
+    std::vector<contacts::Row> possible;
+    SupportStep result;
+    // Bound motion along each initial separating axis. The projected
+    // centre distance is a lower bound on distance throughout the drift.
+    auto constrain=[&](size_t i,size_t j,Vec n,double gap,double limit) {
+        valid(gap>=-1e-9);
+        if(gap>limit) return;
+        Vec v=staged[i].velocity-(j==contacts::wall?Vec{}:staged[j].velocity);
+        auto &list=(j==contacts::wall || gap<=1e-10)?rows:possible;
+        list.push_back({i,j,n,dot(v,n),-std::max(0.,gap)/dt});
+    };
+    for(size_t i=0;i<staged.size();++i) {
+        auto &b=staged[i];
+        b.velocity=b.velocity+gravity*dt;
+        auto p=b.pose.origin;
+        auto extent=Vec{1,1,1}*(b.size.x*1.5+1e-10);
+        hulls.push_back({p-extent,p+extent});
+        for(auto plane:planes)
+            constrain(i,contacts::wall,plane.inward,dot(p,plane.inward)-b.size.x-plane.offset,.5*b.size.x);
+    }
+    discover(staged,hulls,SweepAxis::adaptive,result.candidates,[&](size_t i,size_t j){
+        auto &a=staged[i],&b=staged[j];
+        auto delta=a.pose.origin-b.pose.origin;
+        double r=a.size.x+b.size.x,d=length(delta);
+        valid(d>0);
+        if(d<=1.5*r) constrain(i,j,delta*(1/d),d-r,.5*r);
+    });
+    for(unsigned pass=0;;++pass) {
+        valid(pass<64);
+        for(auto group:contacts::partition(staged,rows)) {
+            auto set=contacts::Rows(rows).subspan(group.start,group.end-group.start);
+            auto solution=contacts::resolve(staged,set,0);
+            result.iterations+=solution.iterations;
+            result.contacts+=solution.hits;
+            ++result.islands;
+            result.largestIsland=std::max(result.largestIsland,group.count);
+        }
+        // A glancing pass may be safe even when its initial tangent
+        // plane would forbid the motion. Introduce a speculative row
+        // only if the corrected trajectories really would penetrate.
+        size_t count=rows.size();
+        std::erase_if(possible,[&](const contacts::Row &row) {
+            auto &a=staged[row.a],&b=staged[row.b];
+            Vec u=a.velocity-b.velocity,d=a.pose.origin-b.pose.origin;
+            if(dot(d,u)>=0) return false;
+            double closest=std::min(dt,-dot(d,u)/dot(u,u));
+            if(length(d+u*closest)>=a.size.x+b.size.x-1e-11) return false;
+            rows.push_back(row);
+            return true;
+        });
+        if(rows.size()==count) break;
+        for(auto &q:rows) q.impulse=0;
+        for(size_t i=0;i<staged.size();++i) staged[i].velocity=bodies[i].velocity+gravity*dt;
+        result.contacts=result.islands=result.largestIsland=0;
+    }
+    for(auto &q:rows) {
+        bool fixed=q.b==contacts::wall;
+        if(fixed) result.wallImpulse=result.wallImpulse+q.normal*q.impulse;
+        // The drift uses final velocity. Split endpoint contact work
+        // from the kinetic defect of the implicit velocity step.
+        auto v1=staged[q.a].velocity-(fixed?Vec{}:staged[q.b].velocity);
+        result.lossJ-=q.impulse*dot(q.normal,v1);
+    }
+    for(size_t i=0;i<staged.size();++i) {
+        auto &b=staged[i];
+        valid(length(b.velocity)*dt<=.5*b.size.x);
+        if(length(b.velocity)<1e-10 && length(gravity)*dt>1e-9) b.velocity={};
+        auto change=b.velocity-bodies[i].velocity;
+        result.integrationJ+=.5*b.mass()*dot(change,change);
+        flight(b,dt,{});
+        stationary&=b.velocity==Vec{};
+    }
+    valid(result.lossJ>=-1e-9*(1+length(result.wallImpulse)) &&
+          std::isfinite(result.integrationJ+result.lossJ+length(result.wallImpulse)));
+    result.lossJ=stationary?0:std::max(0.,result.lossJ);
+    BallRest rest;
+    if(cache && stationary) {
+        for(auto &b:staged) rest.sites.push_back({b.id,b.pose.origin,b.size.x,b.density});
+        rest.planes.assign(planes.begin(),planes.end());
+        rest.duration=dt;
+        rest.acceleration=gravity;
+        rest.receipt=result;
+    }
+    publish(staged,bodies,dt);
+    if(cache) *cache=std::move(rest);
     return result;
 }
 save::Bytes Body3::checkpoint() const {

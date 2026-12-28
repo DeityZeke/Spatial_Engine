@@ -1,5 +1,5 @@
 #pragma once
-#include "spatial.hpp"
+#include "bounds_query.hpp"
 #include <initializer_list>
 
 namespace spatial {
@@ -28,7 +28,6 @@ struct Commit {
     std::uint64_t origin;
     std::vector<Change> changes;
 };
-bool overlaps(Box, Box);
 // A cursor belongs to one history. Consumers choose channels and their own
 // support. A retired cursor always requires a fresh observation.
 class Journal {

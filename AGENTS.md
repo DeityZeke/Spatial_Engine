@@ -20,6 +20,8 @@ Read the [documentation map](README.md#3-documentation-map) and the relevant sec
 
 ## Engine integration for playable experiments
 
+For mechanics, consult the [spatial integration review](docs/Physics_and_Spatial_Services.md). Preserve standalone numerical controls and compare them with engine-backed trials. Reuse engine frames, addressing, geometry providers, bounds queries and change history before adding spatial facilities. Keep impulses, material response and mechanical constraints with the solver. A contact group or sleeping cache is derived work and cannot become a second authority for occupancy, object identity or world revisions.
+
 Identify engine mechanisms and application policy first. Prototype at the simplest suitable boundary and verify behaviour against a baseline. A temporary game implementation is fine if the handoff records its limits and intended extraction or replacement. Promote proven reusable mechanisms into optional engine modules, test them headlessly without a game or renderer, and have both games consume them. Keep scenario configuration, controls, art and gameplay consequences with the application. Test failures before publication across all coupled participants.
 
 Report maturity per capability. **Explored** means an idea or experiment exists. **Demonstrated** means a playable scenario exercises it. **Integrated** means another application can call it through public engine interfaces. **Verified** means independent tests check the stated contracts within documented bounds. Running the same scenario in two games establishes demonstration only. Record remaining approximations and evidence gaps.

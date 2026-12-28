@@ -94,6 +94,14 @@ Cell ownership is not geometric contact. Adjacent half-open cells have unique po
 | Region coverage | Positive-measure overlap, contact, or containment as requested; union overlap rather than double-counting. |
 | Nearest qualifying | Distance definition, candidate filter, and proof that unresolved closer support cannot invalidate a complete result. |
 
+### Contact candidates
+
+[Bounds queries](../src/bounds_query.hpp) use closed overlap for possible contact, including tangencies and flat bounds. Half-open cell ownership and positive-volume material intersection keep their own rules. The caller supplies conservative bounds over the full interval in a common frame. Each unordered pair is reported once using input slots. Slots and traversal order have no persistent meaning. The response stage must verify contact using the underlying shapes.
+
+[Domains::candidates](../src/spatial.cpp) queries a retained snapshot through the existing placement hierarchy and geometry pages. The result carries domain IDs and local primitives. Conservative transforms can add false positives. An empty complete list excludes candidates in the queried region. Overlapping unavailable coverage withholds the list. A result over budget fails before returning a partial list. No snapshot alone proves an interval clear of moving arrivals.
+
+For reuse across revisions, check affected frames and channels, including old and new supports, swept motion and topology changes. A retired cursor needs new evidence. [Current integration and limits](Physics_and_Spatial_Services.md).
+
 ## 5. Evidence-aware results
 
 Separate query outcome from accuracy, temporal validity, coverage, provenance and authority. A present or absent result can be verified only within the support established. Unresolved, unavailable, uninitialized, unsupported and outside scope are not zero. Partial results identify what has and has not been established. Approximate, historical and predicted are qualifiers, not replacements for availability.

@@ -6,6 +6,35 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Impact Lab
+
+Open [Microvoxel](../microvoxel/ImpactLab.cmd) or [Traditional 3D](../traditional_3d/ImpactLab.cmd). Press **5**, then **J**. Both rows received the same strike. Step with **.** or press **P** to see the top striker rebound while the bottom row passes the strike down the line. The only change between rows is 30 mm of space between successive targets.
+
+![The upper striker rebounds while the end ball leaves the lower row](impact.png)
+
+| Key | Experiment |
+|---|---|
+| 1 | Two opposing strikes reach the centre together. Watch the centre ball's velocity. |
+| 2 | One strike reaches five touching targets. The six bodies share a simultaneous contact solve. |
+| 3 | Small gaps separate the five targets into successive pair impacts. |
+| 4 | The central ball pushes three neighbours along three different directions. Use **V** or drag to see depth. |
+| 5 | Run 2 above 3 on the same clock. The rows remain physically independent. |
+| 6 | Compare a supported pyramid under gravity with the same stack after removing its side rails. |
+
+In **1–5** the gold balls launch at 0.80 m/s. Every sphere weighs 1 kg and has radius 110 mm. At full bounce the last ball in the touching row reaches 0.267 m/s, compared with 0.800 m/s in the separated row. This is one rigid simultaneous impact model. Elastic deformation can produce different results. No gravity, friction, spin or support forces act in these 1.5 s trials. The graduated ruler and castings are visual references. Both clients use analytical spheres for contact and procedural faceted shells for display. The castings reuse the voxel bearing surface.
+
+**Tab** selects the ball marked from below. Read its signed velocity components at the upper right. Arrows show direction and speed. **Impulses** counts contacts carrying an impulse. **Islands** counts connected groups solved across all impact events. **Peak** gives the largest group in bodies. **Motion** is kinetic energy and **Lost** accumulates impact dissipation.
+
+**P** runs, pauses or replays after the end. **J** pauses after the next tick containing an impact or at the end. **.** advances one 1/60 s tick while paused. **T** toggles one-tenth speed. **E** cycles restitution through 1, 0.9 and 0.8, then rewinds. **R** rewinds with the same selection. **Home** resets the lab. **F5 / F9** save and restore a per-client replay recipe and tick in the ImpactLab slot. Restore pauses. **V** cycles five views including a close-up that follows the selected ball. Drag or use arrows to orbit, **W / S** to zoom, **H** to hide instruments and **Esc** to exit.
+
+### Release the pyramid
+
+Press **6, P** to see fourteen balls support each other against the rails. Press **X, P** to run from the same starting positions with the inner rails removed. The gold ball can balance on the centre ball. Press **K, P** to try the same release with a sideways impulse of 0.12 N·s on the gold ball. It now drops to the tray. **X** and **K** each toggle one starting condition and rewind. The outer rim remains in place. Use **V** three times to see the tray from above.
+
+![Balls spreading as the upper layers lose support](pyramid.png)
+
+The four-second gravity trial uses four frictionless, inelastic substeps per tick. **Contacts** counts the latest loaded constraints including walls. **Resting** means the full group reused its support result. **Lost** includes numerical dissipation. The highlighted band marks the selected ball. **J** and **E** apply to the flight trials only. Both clients use the same [engine solver](../../benchmarks/results/Impact.md). The [tray query](../../src/region_support.cpp) takes fixed supporting faces from placed geometry. Releasing the inner rails removes their domain. The visible trim is shorter than the full-height logical rails for visibility.
+
 ## Governor Lab
 
 Launch [Microvoxel](../microvoxel/GovernorLab.cmd) or [Traditional 3D](../traditional_3d/GovernorLab.cmd). This is a separate experiment and save slot. The [original wheel](#waterwheel-lab) retains the short rack.

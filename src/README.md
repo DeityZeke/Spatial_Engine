@@ -4,6 +4,18 @@ The C++20 spatial target has no host, GPU or simulation dependency. [spatial.hpp
 
 The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies for retained scenes. Ray directions are normalized. A query can report a known hit beyond an unavailable box with incomplete nearest evidence. Inside starts return the outgoing surface, zero-distance crossings count and equal distances choose the lowest ID. Parallel box faces follow half-open ownership, isolated grazing contacts are excluded, and noncoplanar triangles include their edges. This is per-primitive surface traversal. It does not merge touching solids into one shell. Geometry inputs are expected to be finite and well formed.
 
+## Spatial discovery for mechanics
+
+[Bounds queries](bounds_query.hpp) compare a temporary span of boxes in one frame. Use candidatePairs for possible contact including touch, then test the actual shapes. PairSearch selects the fixed X sweep, adaptive sweep, hierarchy or exhaustive control. Map temporary input slots back to stable participant IDs. [Measured costs](../benchmarks/results/Spatial_Discovery.md) include building the search on each pass.
+
+For existing world geometry call Domains::candidates(worldRegion, maxItems) on a retained snapshot. Inspect each returned local Item with that snapshot's world(domain) transform. An empty list means no candidate. A missing optional signals unavailable geometry. Exceeding the item budget throws. [settleRegion](region_support.cpp) accepts at most 256 candidates and qualifies full-span fixed slab faces from translated grid or box geometry. It rejects partial faces and unsupported representations. Use settleBalls with explicit planes as the reference. See the [ownership review](../docs/Physics_and_Spatial_Services.md) before generalizing the fixture.
+
+## Sphere contact groups
+
+[sweepBalls](rigid_body.hpp) advances synchronized analytical spheres to the next event under common gravity. The caller supplies all possible participants. Disconnected pairs retain their friction option. Shared witnesses use frictionless compression, rebound and any necessary correction. [contact_islands.cpp](contact_islands.cpp) orders rows by stable identity and uses temporary local indices. BallSweep reports accumulated active groups, maximum body count per group, candidate and touching pairs, impulse counts, iterations and net dissipation.
+
+For fixed planes under gravity, settleBalls provides a separate inelastic mode with a maximum drift of half a radius per call. Supply optional BallRest to reuse stationary support. Preserve the body records, planes and external inputs across a restart. Rebuild the cache on demand. Failed steps leave the input population and cache unchanged. [Equations, tolerances and limitations](../benchmarks/results/Impact.md).
+
 ## Physical experiments following W5e
 
 - [Waterwheel](waterwheel.hpp) accepts a final Flyweights argument on a fresh, fully open, independent wheel. Positive combined slider mass enables radial inertia and a spring. An ideal collar couples the slider radius to gate travel. obstruct() clamps just that linkage. The governor exchanges work with the wheel. Add springEnergy(), train().kinetic() and kinetic() to the gate's energy, cancel internal rack work and count the manual force separately. [W5f equations and receipts](../benchmarks/results/Governor.md#mechanism). WWH3 adds governor state. JetSolve::linear is optional.

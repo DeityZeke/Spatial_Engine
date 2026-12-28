@@ -6,6 +6,8 @@ These are unverified hypotheses. The [principles](../Foundational_Principles.md)
 
 [Water and shared fluids](Water_and_Fluids.md) records W0 source inspection, negative controls and proposals through hydraulic engineering. [W1 evidence](../../benchmarks/results/Settled_Basin.md) covers settled containment. [W2](../../benchmarks/results/Finite_Spill.md) tests finite release, flight, local spreading and reactivation. [W2b](../../benchmarks/results/Basin_Spill.md) measures qualification and re-expansion. [W3](../../benchmarks/results/Water_Line.md) connects an occupied water line to [M2c](../../benchmarks/results/Guided_Lever.md). [Mechanical work](../todo/Mechanical_Physics_and_Engineering.md) now includes [machine populations](../../benchmarks/results/Mechanical_Scale.md), [block motion](../../benchmarks/results/README.md#block-motion-and-rest) and [traction](../../benchmarks/results/Disc_Traction.md).
 
+[M3b and early M3s](../../benchmarks/results/Impact.md) compare a direct straight-chain projection with general connected contacts and measure retained support. Test whether unchanged parts of an edited structure can reuse their load solution without hiding lateral redistribution. Keep the full solve as the reference.
+
 [W5f](../../benchmarks/results/Governor.md) measures centrifugal control under load. [M3a and M3b](../../benchmarks/results/Rigid_Body.md) test free motion, contact and swept-sphere discovery. [M4a](Mechanical_Networks.md) qualifies larger spur assemblies. [Calendar and pendulum](../../benchmarks/results/Calendar_Pendulum.md) establish physical time controls before an escapement.
 
 ## Atmospheric consolidation and next experiments

@@ -146,8 +146,37 @@ void sweep() {
         check(line[i].checkpoint()==next[line.size()-1-i].checkpoint());
     std::array simultaneous={ball(1,1,{-2,0,0},{2,0,0}),ball(2,1),ball(3,1,{2,0,0},{-2,0,0})};
     auto old=simultaneous;
-    reject([&]{sweepBalls(simultaneous,.7,{},{1});});
+    reject([&]{sweepBalls(simultaneous,.7,{},{1,.3,.2});});
     for(size_t i=0;i<old.size();++i) check(old[i].checkpoint()==simultaneous[i].checkpoint());
+    auto shared=sweepBalls(simultaneous,.7,{},{1});
+    check(shared.hits==2 && shared.islands==1 && shared.largestIsland==3 && shared.lossJ<1e-10);
+    for(size_t i=0;i<old.size();++i)
+        check(length(old[i].velocity+simultaneous[i].velocity)<1e-10);
+    // Mixing a valid first impact with a later unsupported island must
+    // leave even the independent pair and its clock unchanged.
+    std::vector<Body3> mixed={ball(4,1,{-1,2,0},{2,0,0}),ball(5,1,{.5,2,0})};
+    mixed.insert(mixed.end(),old.begin(),old.end());
+    auto before=mixed;
+    reject([&]{sweepBalls(mixed,.7,g,{.5,.4,.2});});
+    for(size_t i=0;i<mixed.size();++i) check(before[i].checkpoint()==mixed[i].checkpoint());
+    // Unequal masses, scrambled identities and an initially separating
+    // last member. Only the first three share the incoming momentum.
+    auto split=std::array{ball(4,1,{-1,0,0},{6,0,0}),ball(2,2),ball(1,3,{1,0,0}),
+                          ball(3,1,{2,0,0},{4,0,0})};
+    auto stopped=sweepBalls(split,.1,{},{});
+    check(stopped.hits==2 && stopped.contacts==3 && std::abs(stopped.lossJ-15)<1e-10);
+    for(size_t i=0;i<4;++i) check(std::abs(split[i].velocity.x-(i==3?4:1))<1e-10);
+    // A rigid, touching train has one simultaneous compression. The
+    // separated control above has successive independent collisions.
+    for(double e:{0.,.75,1.}) {
+        for(unsigned i=0;i<line.size();++i)
+            line[i]=ball(i+1,1,{double(i),0,0},{i?0.:16.,0,0});
+        auto packet=sweepBalls(line,.01,g,{e});
+        check(packet.hits==15 && packet.largestIsland==16 && packet.islands==1);
+        for(size_t i=0;i<line.size();++i)
+            check(std::abs(line[i].velocity.x-(1+e-(i?0:16*e)))<1e-10);
+        check(std::abs(packet.lossJ-120*(1-e*e))<1e-9);
+    }
     std::vector<Body3> pairs;
     for(unsigned i=0;i<50;++i) {
         pairs.push_back(ball(2*i+1,1,{-1,0,2.*i},{2,0,0}));

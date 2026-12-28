@@ -30,7 +30,9 @@
 ## Governor and mechanical foundations
 
 - [governor](governor.cpp) tests changing inertia, radial work, jet bounds, forward and reverse flow, stall, rest, wake and checkpoint continuity. [wheel_lab](wheel_lab.cpp) adds all nine governor arrangements, both rendering styles and control replay.
-- [rigid_body](rigid_body.cpp) checks free 3D motion, spin, pair impulses, first rebound, fast sweeps, rolling, friction and rejected shared impacts. [Comparison](../benchmarks/results/Rigid_Body.md).
+- [spatial_contact](spatial_contact.cpp) checks all four searches against an exhaustive box oracle, nested and paged domains, condensed occupancy, absent versus unavailable coverage, unsupported faces and atomic rejection. It cuts and moves a load-bearing plate in both material providers and checks the existing change journal. [impact_lab](impact_lab.cpp) compares every pyramid step to the plane control for all rail and tap combinations. [Scope by experiment](../docs/Physics_and_Spatial_Services.md).
+- [rigid_body](rigid_body.cpp) checks free 3D motion, spin, pair impulses, first rebound, fast sweeps, rolling, friction, opposing strikes, touching chains and atomic rejection of unsupported shared friction. [Initial comparison](../benchmarks/results/Rigid_Body.md).
+- [impact](impact.cpp) exhausts feasible contact subsets in two 3D fixtures. [settling](settling.cpp) checks support, a falling column, wall removal, cache invalidation, grazing and secondary contacts. [impact_lab](impact_lab.cpp) checks the shared client scenarios, a symmetric collapse with and without a tap, energy and recipe replay. [Scale data and commands](../benchmarks/results/Impact.md).
 - [shaft_network](shaft_network.cpp) tests qualified loops, reaction and delivered work, topology edits, rejection and SHN1 restart. [Evidence](../docs/research/Mechanical_Networks.md).
 - [calendar](calendar.cpp) checks integer day boundaries, profile switching, cadence and pause, analytical and quadrature period controls, bearing loss, impulses and restart. [Long runs](../benchmarks/results/Calendar_Pendulum.md) use --measure.
 

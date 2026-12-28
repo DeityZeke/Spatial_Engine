@@ -1,5 +1,7 @@
 # M3a · Free rigid bodies and a first M3b sphere sweep
 
+Historical baseline. [M3b and early M3s](Impact.md) supersede the rejection of simultaneous shared sphere impacts for frictionless groups and add a separate support experiment. The following describes the earlier revision.
+
 27 December 2026 · following dced411 · [Interface](../../src/rigid_body.hpp) · [Implementation](../../src/rigid_body.cpp) · [Controls](../../tests/rigid_body.cpp) · [Harness](../rigid_body.cpp) · [Raw measurements](2026-12-27-m3a-rigid.csv)
 
 **Two layouts with 500 identical impacts cost 0.199 and 0.399 ms per tick for 1,000 spheres.** A single-axis search worked well when the pairs were spread along the search axis. Moving the same pairs into separate lanes across Z increased candidate visits from 2,000 to 30,689,500 over two seconds. This is a headless numerical reference. Capacity for large connected contact groups remains unknown.

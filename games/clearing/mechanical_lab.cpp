@@ -6,6 +6,7 @@
 #include "mill_lab.hpp"
 #include "block_lab.hpp"
 #include "traction_lab.hpp"
+#include "impact_lab.hpp"
 #include "spill_lab.hpp"
 #include "pipe_lab.hpp"
 #include "lever_lab.hpp"
@@ -13,6 +14,7 @@
 #include "wheel_lab.hpp"
 #include "meshing.hpp"
 #include <numbers>
+#include <tuple>
 
 namespace clearing {
 using namespace mechanics;
@@ -766,6 +768,7 @@ Scene YawLab::scene(Style style,bool overlay) const {
 }
 
 #include "traction_scene.inl"
+#include "impact_scene.inl"
 #include "spill_scene.inl"
 #include "pipe_scene.inl"
 #include "lever_scene.inl"

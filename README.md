@@ -8,6 +8,8 @@
 
 ## Build and play
 
+Open [Impact Lab](games/clearing/README.md#impact-lab) in [Microvoxel](games/microvoxel/ImpactLab.cmd) or [Traditional 3D](games/traditional_3d/ImpactLab.cmd). Press **5, J, P** to compare touching and separated rows. Then try **6, X, P** to release a pyramid under gravity. **K, P** repeats the release with a small sideways tap. [Measurements and limits](benchmarks/results/Impact.md).
+
 Try the water counterweight in [Lever Lab](games/clearing/README.md#lever-lab) in [Microvoxel](games/microvoxel/LeverLab.cmd) or [Traditional 3D](games/traditional_3d/LeverLab.cmd). Press **0**, **P**, then **Space**. Opening the valve tips the beam as water shifts to the lower side. Use **D** to drive it back and **X** to let go.
 
 Open [Pipe Lab](games/clearing/README.md#pipe-lab) in [Microvoxel](games/microvoxel/PipeLab.cmd) or [Traditional 3D](games/traditional_3d/PipeLab.cmd). Try **2**, **P**, then **A** to reverse a warm pulse in the line. Try **5**, **B** to recover the isolated pipe's contents.
@@ -176,6 +178,7 @@ See [third-party attribution](THIRD_PARTY.md) for implementation provenance and 
 | [Foundational Principles](docs/Foundational_Principles.md) | Permanent objectives, capability profiles, correctness precedence and dependency boundaries | Reviewing any proposed design |
 | [Spatial Information and Representation](docs/Spatial_Information_and_Representation.md) | Providers, independent properties, composition, equivalence, adaptation, lifetime and persistence obligations | Building storage or geometry providers |
 | [Spatial Addressing and Query Contracts](docs/Spatial_Addressing_and_Query_Contracts.md) | Mathematical addresses, frames, conversion, traversal, evidence, aggregation and observation support | Building spatial queries or integration adapters |
+| [Physics and spatial services](docs/Physics_and_Spatial_Services.md) | Which experiments use shared geometry, what the solvers own and where to connect world edits | Advancing mechanical labs, contact discovery and dormancy |
 | [Interaction and Simulation Contracts](docs/Interaction_and_Simulation_Contracts.md) | Time, typed topology, communication, atomic changes, scheduling, reproducibility and observation independence | Connecting independent systems |
 | [Environmental and Resource Systems](docs/Environmental_and_Resource_Systems.md) | Materials, resource continuity/reserves, thermal, fluids, air, weather, ecology, combustion, light and sound | Implementing physical modules |
 | [Water and shared fluids](docs/research/Water_and_Fluids.md) | W0 research, settled basins and staged liquid experiments | Planning conservative liquid transport and hydraulic loads |
