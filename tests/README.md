@@ -1,5 +1,13 @@
 # Acceptance tests
 
+## Activity and terrain
+
+- [activation](activation.cpp) compares advancing all owners with selective wake on support changes, arriving motion, loads and lost history. It checks rollback, held reactions, split physical intervals, calendar changes, dormant and active restart and observer independence with a moving water control. A second fixture removes one real geological support beneath two sleeping blocks, reloads mid-fall and rejects a conflicting return.
+- [geology](geology.cpp) compares procedural, cached and materialized queries across signed boundaries and different orders. Follow the entrance to the lower cave, open and refill a route to a sealed pocket, exercise mineral transfer, capacity and corrupt saves.
+- [terrain_view](terrain_view.cpp) needs clearing. It checks local cache admission, alias rejection, exact picks, camera clearance, cuts, returns and SRV1 restart. See [the visual route](../benchmarks/results/Terrain.md) for the separate tests of the Vulkan clients.
+
+Run `ctest --test-dir build --output-on-failure -R "^(activation|geology|terrain_view)$"`. Engine-only builds include the first two.
+
 ## Water and guided motion
 
 - [basin_spill](basin_spill.cpp) compares a compact owner with a detailed control through repeated qualification, idle time, rejection, wake, donor transfer, edits and SPL1 restart. Check exact tile amounts and reject apparently quiet beds whose accumulated slope exceeds the projection budget.

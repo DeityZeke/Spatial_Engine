@@ -133,7 +133,7 @@ struct Vulkan::Device {
     bool immutable{},pull{};
     void init(const char *path, HWND window, std::span<const uint32_t> storage,const char *prefix,size_t pageWords) {
         pull=pageWords!=0;
-        if(pull && (!prefix || storage.empty())) throw std::invalid_argument("Missing page source");
+        if(pull && storage.empty()) throw std::invalid_argument("Missing page source");
         immutable = !storage.empty();
         VkInstanceCreateInfo instanceInfo{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
         const char *extensions[]{VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME};

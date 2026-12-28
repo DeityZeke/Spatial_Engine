@@ -202,6 +202,11 @@ Required preparation preserves incoming information before commit. Predictive pr
 
 [W6d](../benchmarks/results/Basin_Channel.md) treats the pool and reach as the two owners on a terminal face. Only the accepted signed batch changes their inventories. [W6e](../benchmarks/results/Drift_Log.md) stages the beam, opening and water together. It samples lift and drag on the previous accepted state. Preserve the distinction between a constricted aperture and a displacement or momentum transfer.
 
+[C2](../benchmarks/results/Activation.md) accepts elapsed physical time for all members of a packet even when a sleeping member need not run. The last evaluation time and validity of continuing support are separate facts. Split intervals at interventions. Wake against both ends of a change and validate the current support before accepting the interval. Missing history forces requalification. Unavailable geometry or failed motion rejects the packet including the clock. Restore external commands and terrain at the same physical instant as ACT1.
+
+[I1](../benchmarks/results/Geology.md) establishes terrain by a versioned recipe and sparse exceptions. A removal receipt also owns the intact transferred material. Publish the receipt, stock and changed support together. Derived pages, visual interpolation and visibility cannot establish or return material. On restart validate provenance, reconstruct the immutable parcels and discard cached observations.
+
+
 ### Regional appointments and publication experiments
 
 [R10r](../src/README.md#distributed-regional-renewal) explores eligible refresh times within an atmospheric calculation. Existing per-step guards and coordinated publication still apply. An early refresh can change a numerical trajectory, so the policy belongs to reproducible advancement state. Required work on loss of validity always takes precedence. Optional preparation must not alter the committed physical result.

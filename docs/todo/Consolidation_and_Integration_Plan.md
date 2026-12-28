@@ -4,7 +4,7 @@
 
 ## Starting point
 
-M3e, W6d and W6e close a bounded gap between the laboratories. Two clients can move and cut a real assembly, reverse flow at a finite basin and catch a guided timber beam in that current. These trials remain separate from the clearing. The inventory now records 146 behaviours across 15 families. **Common-world verification is still pending.** Preserve the tests and launchers while adding sites to one persistent world. Keep the acceptance IDs stable.
+The first shared site is the [dry survey world](../../games/clearing/README.md#terrain). Four LAND behaviours now work there. The other 147 behaviours in the [inventory](../Capability_Inventory.md) retain their separate checks. Keep C1, M3e, W6d, W6e and the earlier laboratories available as controls. Common-world verification remains open.
 
 Each change should identify the authoritative owner, supported shapes and operations, failure boundary, retained information, numerical assumptions, test and workload. A reference implementation remains a correctness or cost control. An experimental candidate has a bounded result. Prefer a path for a named workload after matched measurements, restart and failure checks. Replacing one requires a migration check and a reason in the inventory. Review [spatial services](../Physics_and_Spatial_Services.md) before adding indices or persistent state to a solver.
 
@@ -16,8 +16,9 @@ Each change should identify the authoritative owner, supported shapes and operat
 | [W6d](../../benchmarks/results/Basin_Channel.md) | A settled pool reduces mean cost by about 18% but more than halves the peak return flow. | Keep a resolved tail where reflections matter. Neither representation has earned a universal default. |
 | [W6e](../../benchmarks/results/Drift_Log.md) | Removing the screen, keeping contact and changing effective opening isolate the physical response. | Retain all three controls. Coupled capacity, work and momentum need a separate study. |
 | [C1](../../benchmarks/results/Activity.md) | 512 resting owners, one platform removal, 0/1/128 readers and one unobserved moving reach. | Avoid polling proven rest under the measured conditions. Recheck discovery, clock alignment and initial activation before selecting a world scheduler. |
+| [C2](../../benchmarks/results/Activation.md) | Real dependency discovery for up to 10,000 independent beams. One withdrawal took 15.2 µs at that count. Simultaneous release peaked at 84.32 ms. | Keep the eager control. Test multi-owner dependencies before generalizing the scheduler. |
 
-**Next bounded test.** Use actual domain changes to invalidate resting owners. Move a platform across a region boundary, withdraw it, deliver two edits on the same tick, overflow the journal and restore during the fall. Measure cold activation separately from quiet and wake ticks. Compare all poses, support impulses, time and inventories with polling. Feed immutable versions to passive readers in different orders. Missing evidence must cause revalidation or explicit rejection. A fixture call count cannot stand in for elapsed world time.
+C2 now discovers wakes from spatial changes and swept arrivals. It splits advancement at physical interventions, compares to eager motion and requalifies after lost evidence or restart. The caller owns fixed supports and pending interventions. Unsupported geometry or failed motion rejects the packet. The [two-column trial](../../benchmarks/results/Activation.md#a-cut-in-generated-terrain) couples a real geological edit to a sleeping block headlessly. Moving structures, pending loads and replay in the playable site remain integrated checks.
 
 ## Activity and observation
 
@@ -29,6 +30,9 @@ Each change should identify the authoritative owner, supported shapes and operat
 
 ## I1 · Terrain first
 
+**Implemented subset.** [I1a–c](../../benchmarks/results/Geology.md) cover a versioned seed, dry formations and caves, unit-cell excavation, stock and replay. [I1d](../../benchmarks/results/Terrain.md) covers bounded presentation and paging in both clients. Working limits include fixed geological cells, 8,192 intact parcels, no structural response and a coarse unedited far surface. The following comparison goals remain applicable as the world grows.
+
+
 Use **4 km × 4 km** as the primary reference area. Run the same seed and probes at 1 km for quick regression, 16 km for comparison and 64 km for sparse logical extent. Vary underground depth independently, initially a few hundred metres. Report logical bounds, generated and edited support, active work, resident memory and drawn area separately. No dense world allocation or new global resolution follows from these sizes.
 
 1. Begin with an addressable, versioned procedural provider. Give it conservative support bounds and test equivalent geometry queries before and after local materialization. Preserve known empty, unavailable and implicit states. Compare simple direct samples against accelerated regions, including negative seams and translated coordinates.
@@ -38,6 +42,9 @@ Use **4 km × 4 km** as the primary reference area. Run the same seed and probes
 5. Compare traversal orders, hashes, cold generation, retained queries, edits, saves, reloads and memory on fixed routes. Preserve the authored valley as a control. Then inspect the same geological cut in both clients.
 
 ## Integration order
+
+**Next bounded test · I2a.** Take a depression in the generated terrain and derive its spill elevation and finite capacity from current occupancy. Admit a known volume, settle it against the W1 control, cut the rim from both clients and measure the outflow and remaining stock. Restore mid-release, repeat without a viewer and close the mass ledger including water in transit. Reject unknown downstream support before committing an edit. Resolve the reach when reflections matter. Keep snow, waves and basin-wide erosion for later.
+
 
 | Stage | New shared-world checks |
 |---|---|

@@ -1,5 +1,11 @@
 # Experimental results
 
+## Physical activity and the geological world
+
+- [C2](Activation.md) compares actual change-driven wake, physical time and requalification against eager and retained controls for up to 10,000 supported owners.
+- [I1a–c](Geology.md) measure generation, sparse excavation and recovery at several extents and compare mixed material records.
+- [I1d](Terrain.md) measures survey paging and replay on the 4 km site, with separate live GPU and frame traces for both games.
+
 ## Water and guided motion
 
 27 December 2026 · following e23edda

@@ -4,4 +4,4 @@
 
 [Workshop yard](voxel_scale/README.md) is an independent C++20 visual study of four voxel sizes. [Open the comparison](voxel_scale/index.html) without a build.
 
-Future integration examples include cabin ventilation, irregular tanks and occupied pipes, factory congestion and power, a moving vehicle and barrel, a moonpool, watershed restoration and optional elemental items. See [Reference Game Design](../docs/Reference_Game_Design.md) and [Verification and Benchmarking](../docs/Verification_and_Benchmarking.md).
+Use [Air Lab](../games/clearing/README.md#air-lab) for ventilation, [Natural Water Lab](../games/clearing/README.md#natural-water-lab) for bounded drainage and the [primed line](../benchmarks/results/Water_Line.md) for occupied transport. A persistent watershed, factory congestion and power, a vehicle with cargo, a moonpool and optional elemental items remain [design scenarios](../docs/Reference_Game_Design.md). Check their individual [verification requirements](../docs/Verification_and_Benchmarking.md).

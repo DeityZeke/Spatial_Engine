@@ -1,6 +1,6 @@
 # Mechanical Physics and Engineering
 
-**Spatial Engine • Deferred design and experiment brief**  
+**Spatial Engine · Experiment history and remaining research**
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
 ### Integration checkpoint and proposed consolidation
@@ -14,16 +14,9 @@ Original comparison goals follow.
 1. **Moving stock.** Publish pose, momentum and edits through the [existing spatial and material services](../Physics_and_Spatial_Services.md#next-integration-test). Compare an intact part and a cut part, including rejection and retained reads.
 2. **Finite basin boundary.** Couple a settled pool and one [signed channel](../research/Water_and_Fluids.md#w6c-displacement). Check reversal, overflow, transfer accounting and restart. Test a floating log once both parts work. Let it turn, strike an obstruction, lodge and change the flow. Verify the upstream response and release without special log behaviour.
 
-A proposed consolidation sequence follows. Keep the small controls as well as one reproducible scene with a village, fires, rain and wind, lake, stream, falls, loaded mill and wheel, thousands of sleeping bodies and a smaller moving population. Compare quiet, established motion, edits and synchronized wake on identical input histories. That combined scene remains future work.
+Use the [optimization rounds](Consolidation_and_Integration_Plan.md#optimization-rounds) for priorities. Keep the 960 Hz landing control for grazing contacts and compare physical time, reaction forces and wake bursts at equal input histories.
 
-| Pass | Decision and evidence |
-|---|---|
-| O1 Baseline | Profile solver, activation, observation, publication and upload separately and together. Record hardware, input, CPU per simulated second, tick means, p95, p99, worst and memory. |
-| O2 Architecture | Trace duplicate staging, full scans and ownership. Check localized edits against full recomputation and observe long-running retention. |
-| O3 Advancement | Compare event timing at a grazing contact with the 960 Hz landing control. Check adaptive atmospheric cadence, established mechanical motion and steady discharge against disturbances. |
-| O4 Data | Measure allocation, layout, locality, temporary storage and retained snapshots on the same scenarios. |
-| O5 Parallel work | Schedule only independent groups. Check deterministic reconciliation, publication cost and wake bursts. |
-| O6 Consolidation | Record preferred paths per workload, retain reference cases, polish controls and presentation and rerun integration regressions. |
+**Earlier checkpoints.** The dated notes below preserve goals at each stage. Later measurements above resolve some of their open questions. Use the [progress tracker](../Progress_Tracker.md) for current maturity.
 
 ### Finite contacts and channel movement
 
@@ -189,7 +182,7 @@ Keep rigid motion cheap while parts remain locked. For compliant bodies, resolve
 
 ## 1. Purpose and scope
 
-Capture the mechanical engineering and physics ideas discussed in the project so they can be revisited without diverting the current work. R7 was in progress when this brief was requested. Mechanical physics is a future candidate, not the automatically assigned next milestone. Finish or strengthen the existing renderer, regional information and environmental foundations wherever their evidence is insufficient before deciding whether to begin this work.
+Sections 1–9 preserve the original R7-era design questions. The [mechanical laboratories](../../games/clearing/README.md#mechanical-lab) have since exercised some of these behaviours. The immediate goal remains working mechanics from drive to load. Production recipes can come later.
 
 **Design intent:** Author the material. Shape the object. Apply the force. Derive the behaviour. Machinery should function because of the physical relationships between its components, not because a component has been labelled as a gear, pulley, spring, clock or other functional block.
 
@@ -208,7 +201,7 @@ The proposed lab begins with rigid motion, contact, constraints and mechanical p
 
 No commitment is made to an octree, a fixed world chunk size, one voxel pitch, a per-voxel solver, a particular numerical method or a third-party physics library. A custom cuboid-oriented physics engine is a hypothesis to evaluate, not a predetermined replacement for all existing physics technology.
 
-**Status:** Park this brief in research documentation. The experiments below are proposed acceptance evidence, not claims of implemented or verified functionality.
+M01–M12 below label proposed fixtures. The later M1, M2, M3 and M4 reports identify actual trials. Map each through its supported operation before claiming evidence.
 
 ## 2. Spatial contact and occupancy
 
@@ -384,14 +377,14 @@ Measure candidate discovery, contact tests/manifolds, active bodies and links, c
 
 ## 9. Return criteria and proposed implementation order
 
-This brief intentionally does not supersede current milestones or the master design. Before picking up mechanics, review the current evidence in the repository and decide what is still insufficient. R7 completion, lighting, chunking and other foundations may justify further work first. Do not require perfection in every system before a bounded mechanical lab can be useful, but do not let novelty displace an unresolved foundational obligation.
+This sequence records the original selection criteria. Recheck each condition when extending a supported case. Preserve the numerical controls and use the [shared spatial services](../Physics_and_Spatial_Services.md) for engine trials.
 
 | Review area | Questions before reprioritizing |
 | --- | --- |
 | R7 physical construction | Do render geometry, collision, ownership, airflow, smoke, rain and lighting respond coherently to the same edits? Are boundaries, saved identities and restoration tested? |
 | Regional information | Are independent property condensation/refinement, cross-region identities, local updates and unavailable-detail semantics adequate for moving and editable objects? Standalone fields are not proof of integrated ownership. |
 | Renderer and lighting | Are actual asset streaming, detail transitions, frame tails, shadow agreement and selective updates sufficiently evidenced? Million-source CPU discovery is not proof of million-light GPU rendering. Dense overlaps and atmosphere remain distinct workloads. |
-| Environment and hydraulics | Are current finite-resource, thermal and transport obligations preserved? The previously deferred primed-pipe experiment remains a separate candidate. |
+| Environment and hydraulics | Are current finite-resource, thermal and transport obligations preserved? Use the [W3 primed line](../../benchmarks/results/Water_Line.md) as a bounded control. |
 | Foundation contracts | Do compatible snapshots, typed change publication, persistence and failure rollback support the intended lab without corrupting other systems? |
 
 ### When selected, use bounded phases
@@ -406,4 +399,4 @@ This brief intentionally does not supersede current milestones or the master des
 
 ### Reference and handoff
 
-Suggested repository location: `docs/research/Mechanical_Physics_and_Engineering.md`. Cross-reference the master `docs/Spatial_Engine_Design_v0.3.md`, `docs/Spatial_Information_and_Representation.md`, `docs/Spatial_Addressing_and_Query_Contracts.md`, `docs/Interaction_and_Simulation_Contracts.md`, `docs/Verification_and_Benchmarking.md`, and `PROJECT_MEMORY/README.md` when revisiting. This brief records the conversation; it does not alter those documents, the current roadmap or any implementation status. The worm-video reference is unverified. Numerical methods, tolerances, performance targets and scheduling are proposed research decisions to validate when the milestone is authorized.
+Consult the [design and contracts](../../README.md#3-documentation-map) and the [verification catalogue](../Verification_and_Benchmarking.md) before extending a fixture. The worm-video reference remains unverified. Validate any proposed numerical method, tolerance, performance target or scheduling policy against the selected workload.

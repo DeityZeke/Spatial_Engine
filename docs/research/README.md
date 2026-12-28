@@ -1,6 +1,6 @@
 # Research questions
 
-These are unverified hypotheses. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
+This index groups hypotheses and scoped trials. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
 ## Consolidation review
 
@@ -9,6 +9,8 @@ The [comparative register](Comparative_Research_Register.md) records the pinned 
 ## Water and machinery
 
 [Water and shared fluids](Water_and_Fluids.md) records W0 source inspection, negative controls and proposals through hydraulic engineering. [W1 evidence](../../benchmarks/results/Settled_Basin.md) covers settled containment. [W2](../../benchmarks/results/Finite_Spill.md) tests finite release, flight, local spreading and reactivation. [W2b](../../benchmarks/results/Basin_Spill.md) measures qualification and re-expansion. [W3](../../benchmarks/results/Water_Line.md) connects an occupied water line to [M2c](../../benchmarks/results/Guided_Lever.md). [Mechanical work](../todo/Mechanical_Physics_and_Engineering.md) now includes [machine populations](../../benchmarks/results/Mechanical_Scale.md), [block motion](../../benchmarks/results/README.md#block-motion-and-rest) and [traction](../../benchmarks/results/Disc_Traction.md).
+
+The subsequent [waterwheel](../../benchmarks/results/Waterwheel.md) and [governor](../../benchmarks/results/Governor.md) have dedicated hydraulic models. The [finite channel boundary](../../benchmarks/results/Basin_Channel.md) and [guided obstruction](../../benchmarks/results/Drift_Log.md) test different water behaviour. The [moving assembly](../../benchmarks/results/Moving_Material.md) covers edits under motion. Compare these paths before sharing a water or momentum ledger.
 
 [M3b and early M3s](../../benchmarks/results/Impact.md) compare a direct straight-chain projection with general connected contacts and measure retained support. Test whether unchanged parts of an edited structure can reuse their load solution without hiding lateral redistribution. Keep the full solve as the reference.
 

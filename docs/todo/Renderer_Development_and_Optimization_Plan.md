@@ -7,7 +7,7 @@ Version 0.1 | 25 December 2026 | Proposal, not implementation authorization
 
 Preserve the renderer discussion, previous optimization research, and the UltraSim sliding-window design in one actionable plan. The long-term goal is a renderer that supports enormous worlds with fine local geometry, independently editable material, conventional meshes, moving domains, dynamic lighting and atmospheric effects, while keeping memory and work proportional to relevant information rather than the world's total logical size.
 
-This document is a companion to the master v0.3 specification and the existing GPU rendering research, not a replacement for either. The renderer baseline is the audited Spatial Engine commit `550e248` (R7b); UltraSim is reviewed at `1ec876c`. R8 adaptive atmospheric propagation was the active next direction in the discussion. Refresh the actual implementation status before selecting a renderer milestone. Do not interrupt R8, start mechanics or change the master roadmap merely because this plan exists.
+The original comparison uses Spatial Engine `550e248` (R7b) and UltraSim `1ec876c`. It predates the later atmospheric, mechanical and water experiments. Use [GPU research](../research/GPU_Rendering.md), [current tests](../../tests/README.md#renderer-foundation) and the [integration plan](Consolidation_and_Integration_Plan.md) before selecting work.
 
 **Core principle:** Keep the world authoritative and stationary in its own coordinate system. Slide the presentation, not the simulation. Keep geometry, physical state, visibility, detail, residency and work budgets separate.
 
@@ -220,7 +220,7 @@ Adapt grouping, shared geometry, deterministic scatter, conservative deformed bo
 
 ## 9. Proposed implementation sequence
 
-This sequence is deferred and intentionally does not assign new R-numbers. R8 may change the relevant environmental data or spatial contracts. Reassess after it is complete. A phase may be split or reordered if measurements justify it; do not attempt every technique in one implementation pass.
+These phases are candidates. Reassess the spatial and environmental interfaces actually in use. Split or reorder phases when measurements justify it.
 
 | Phase | Work package and exit evidence |
 | --- | --- |
@@ -232,11 +232,11 @@ This sequence is deferred and intentionally does not assign new R-numbers. R8 ma
 | F — Lighting extension | Dynamic selective updates, cached direct lighting and transmission; compare indirect methods, then scale torch workloads. Preserve cross-boundary and off-camera effects. |
 | G — Integrated large-world stress | Mixed terrain, vegetation, buildings, unique/cut assets, moving domains and atmospheric effects. Long traversal, cold/warm loading, sparse/dense scenes and sustained tests in both games. |
 
-**First useful renderer milestone when selected:** generalized camera-relative coordinates and sliding presentation windows (A/B), using UltraSim's lifecycle tests as a reference and the current village/yard as regression controls. Do not wait for a production procedural terrain generator; an authored or deterministic fixture that spans many windows is sufficient. Minimum safe page allocation and synchronization are prerequisites, even though broad resource optimization is a later package.
+**First useful renderer milestone when selected:** generalized camera-relative coordinates and sliding presentation windows (A/B), using UltraSim's lifecycle tests as a reference and the current village/yard as regression controls. The [I1 terrain](../../benchmarks/results/Geology.md) now supplies a deterministic fixture with local edits. Compare the display cache against the provider at page crossings and after a reload. Minimum safe page allocation and synchronization are prerequisites, even though broad resource optimization is a later package.
 
 ### Relationship to other development
 
-General placement, cross-region queries, physical geometry ownership and independent information channels must remain shared with R8 and later mechanics. Keep the deferred Mechanical Physics and Engineering brief separate. Renderer work should help those foundations, not make mechanical simulation or a complete water cycle prerequisites. Avoid requiring every speculative rendering optimization before returning to engineering. Choose the next phase according to measured correctness, memory, work scaling and actual user-facing bottlenecks.
+Reuse shared placement, cross-region queries, physical geometry ownership and independent information channels. The [physics integration review](../Physics_and_Spatial_Services.md) identifies the services used for mechanical discovery. Prioritize visible bottlenecks and measure correctness, memory and work scaling.
 
 ## 10. Experiment matrix and acceptance gates
 
@@ -263,7 +263,7 @@ For fixed local complexity, test whether increasing world extent leaves resident
 
 ## 11. Source map and handoff
 
-Suggested repository location: `docs/research/Renderer_Development_and_Optimization_Plan.md`. This is an additional research plan, not an edit to the master, the implementation status register or the existing GPU research. When work is authorized, cross-reference the applicable foundation/subsystem acceptance IDs from the current register rather than inventing new IDs. REN identifiers here are proposed experiment labels only.
+REN identifiers label proposed renderer experiments. Link selected work to the existing [acceptance register](../Implementation_Status.md) and retain the historical controls.
 
 ### Spatial Engine pinned baseline
 

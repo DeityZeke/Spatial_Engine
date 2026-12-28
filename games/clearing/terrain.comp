@@ -1,0 +1,219 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "pixel.glsl"
+layout(local_size_x=8,local_size_y=8) in;
+layout(std430,binding=1) readonly buffer TerrainData {uint words[];};
+layout(push_constant) uniform View {
+    vec3 eye; float baseY;
+    vec3 forward; float mode;
+    float lamp,gridStyle,hudOn;
+};
+const vec3 sun=vec3(-.80,.51,.317);
+const vec3 mist=vec3(.794,.852,.901);
+
+// Terrain::atlas, then a ring of 16 x 16 material pages. The marching
+// radius fits inside the window even at the trailing corner of a tile.
+float relief(vec2 p) {
+    vec2 u=clamp(.25*p+500.,vec2(0.),vec2(999.999));
+    int k=int(u.x)+int(u.y)*1001;
+    vec2 f=fract(u);
+    return mix(mix(uintBitsToFloat(words[k]),uintBitsToFloat(words[k+1]),f.x),
+               mix(uintBitsToFloat(words[k+1001]),uintBitsToFloat(words[k+1002]),f.x),f.y);
+}
+int material(ivec3 p) {
+    int y=p.y-int(baseY);
+    if(y<0 || y>=192) return 0;
+    int slot=((p.x&127)>>3)+16*((p.z&127)>>3);
+    int i=1002001+slot*1536+((p.x&7)+8*(p.z&7))*24+(y>>3);
+    int value=int(words[i]>>uint((y&7)*4))&15;
+    return value==11?0:value;
+}
+float solid(ivec3 p) {return float(material(p)>0);}
+float field(vec3 p) {
+    vec3 d=p-.5;
+    ivec3 a=ivec3(floor(d));
+    vec3 f=fract(d);
+    vec4 lo=vec4(solid(a),solid(a+ivec3(1,0,0)),solid(a+ivec3(0,0,1)),solid(a+ivec3(1,0,1)));
+    a.y++;
+    vec4 hi=vec4(solid(a),solid(a+ivec3(1,0,0)),solid(a+ivec3(0,0,1)),solid(a+ivec3(1,0,1)));
+    vec4 c=mix(lo,hi,f.y);
+    return mix(mix(c.x,c.y,f.x),mix(c.z,c.w,f.x),f.z);
+}
+vec3 normalAt(vec3 p) {
+    vec3 d=vec3(.78,0,0);
+    vec3 n=vec3(field(p-d)-field(p+d),field(p-d.yxz)-field(p+d.yxz),field(p-d.zyx)-field(p+d.zyx));
+    return normalize(n+vec3(0,.0001,0));
+}
+vec3 farNormal(vec2 p) {
+    vec2 e=vec2(2.5,0);
+    return normalize(vec3(relief(p-e)-relief(p+e),5,relief(p-e.yx)-relief(p+e.yx)));
+}
+
+// An optional grid inspection view follows the exact unit-cell boundaries.
+float cells(vec3 d,out vec3 n,out int m) {
+    vec3 s=sign(d),inv=1./max(abs(d),vec3(.000001));
+    ivec3 c=ivec3(floor(eye));
+    vec3 next=(.5+s*(vec3(c)+.5-eye))*inv;
+    float t=0;
+    n=-d;
+    for(int j=0;j<96 && t<48.;++j) {
+        m=material(c);
+        if(m!=0)return t;
+        t=min(next.x,min(next.y,next.z));
+        vec3 a=vec3(lessThanEqual(next,vec3(t)));
+        n=-s*a;
+        c-=ivec3(n);
+        next+=inv*a;
+    }
+    return -1.;
+}
+float trace(vec3 d,out vec3 n,out int m) {
+    if(mode==1.) {
+        float t=cells(d,n,m);
+        if(t>=0.)return t;
+    } else {
+        // Reconstruction only. The CPU picks and transfers whole cells.
+        for(float t=.0;t<=48.;t+=.5) {
+            vec3 p=eye+d*t;
+            if(field(p)<.5) continue;
+            float a=max(0.,t-.5),b=t;
+            for(int j=0;j<6;++j) {
+                float mid=.5*(a+b);
+                if(field(eye+mid*d)>.5)b=mid;else a=mid;
+            }
+            p=eye+d*b;
+            n=normalAt(p);
+            m=material(ivec3(floor(p-n*.44)));
+            if(m==0)m=material(ivec3(floor(p-n*.78)));
+            if(m==0)m=material(ivec3(floor(p+d*.38)));
+            if(m==0)m=5;
+            return b;
+        }
+    }
+    float t=48.;
+    for(int i=0;i<220 && t<1950.;++i) {
+        vec3 p=eye+d*t;
+        if(max(abs(p.x),abs(p.z))>=2000. || (p.y>400. && d.y>=0.)) break;
+        float h=p.y-relief(p.xz);
+        if(h<=0.) {
+            float lo=max(48.,t-max(3.+t*.018,64.)),hi=t;
+            for(int j=0;j<9;++j) {
+                float q=(lo+hi)*.5;
+                vec3 pt=eye+d*q;
+                if(pt.y>relief(pt.xz)) lo=q; else hi=q;
+            }
+            p=eye+d*hi;
+            n=farNormal(p.xz);
+            m=p.y<29.?2:8;
+            return hi;
+        }
+        t+=clamp(h*.44,1.+t*.008,64.);
+    }
+    return -1.;
+}
+float hash(vec3 p) {
+    uvec3 v=uvec3(ivec3(p));
+    uint a=v.x*0x9e3779b9u^v.y*0x3f13db5bu^v.z*0x97c49561u;
+    a=(a^(a>>16))*0x7feb352du;
+    a=(a^(a>>15))*0x846ca68bu;
+    return float(a^(a>>16))*(1./4294967296.);
+}
+float noise2(vec2 p) {
+    vec2 f=fract(p);f=f*f*(3.-2.*f);
+    vec3 a=vec3(floor(p),3.);
+    return mix(mix(hash(a),hash(a+vec3(1,0,0)),f.x),mix(hash(a+vec3(0,1,0)),hash(a+vec3(1,1,0)),f.x),f.y);
+}
+vec3 sky(vec3 d) {
+    float edge=max(0.,d.y),alignment=max(0.,dot(d,sun));
+    vec3 c=mix(mist,vec3(.12,.41,.769),smoothstep(-.09,.55,d.y));
+    vec2 u=d.xz/max(.08,d.y+.05)*vec2(1.05,2.3);
+    float cloud=.61*noise2(u)+.25*noise2(u*2.3)+.14*noise2(u*6.3);
+    c=mix(c,vec3(1,.957,.867),.8*smoothstep(.56,.72,cloud)*smoothstep(.01,.18,edge));
+    return c+vec3(1,.74,.43)*(.24*pow(alignment,16.)+.85*smoothstep(.9995,.99985,alignment));
+}
+vec3 rock(int m,vec3 p,float t) {
+    const vec3 colors[11]=vec3[](vec3(0),vec3(.48,.321,.19),vec3(.87,.70,.40),
+        vec3(.59,.54,.48),vec3(.72,.338,.20),vec3(.369,.415,.488),vec3(.818,.745,.58),
+        vec3(.758,.468,.264),vec3(.47,.44,.475),vec3(.112,.117,.145),vec3(.66,.316,.14));
+    vec3 base=colors[m];
+    float q=hash(floor(p*vec3(5,12,5)));
+    float vein=sin(p.y*10.+p.x*1.47+sin(p.z*2.)+.86*q);
+    float grit=hash(floor(p*mix(25.,42.,gridStyle)));
+    float strata=noise2(vec2(dot(p.xz,vec2(.61,.77))*.65,p.y*3.3));
+    float grain=1.+(.26*q+.14*grit+.046*vein-.20)*(1.-smoothstep(10.,52.,t))+.24*(strata-.5)*(1.-smoothstep(12.,65.,t));
+    if(m==10) {
+        vec2 ore=vec2(dot(p.xz,vec2(1.1,.97)),p.y)*3.;
+        float seam=noise2(ore+noise2(ore*.4)*1.8)+.32*noise2(ore*3.1)+.12*grit;
+        base=mix(vec3(.325,.268,.251),vec3(.96,.522,.219),smoothstep(.45,.86,seam));
+        base=mix(base,vec3(.225,.648,.535),smoothstep(.78,.98,1.14-seam+.16*q));
+    }
+    return base*grain;
+}
+float shadow(vec3 p,float t) {
+    float lit=1.;
+    if(t<36.) {
+        for(float a=.8;a<11.;a+=.83)
+            if(solid(ivec3(floor(p+sun*a)))>0.)return 0.;
+    }
+    for(float a=12.;a<320.;a*=1.24) {
+        vec3 b=p+sun*a;
+        lit=min(lit,smoothstep(-.085,.05,(b.y-relief(b.xz))/a));
+    }
+    return lit;
+}
+vec3 landscape(vec3 d) {
+    vec3 n;int m;
+    float t=trace(d,n,m);
+    if(t<0.)return sky(d);
+    vec3 p=eye+t*d;
+    vec3 base=rock(m,p,t);
+    float variation=noise2(p.xz*.028)+.26*noise2(p.xz*.24);
+    float detail=(hash(floor(p*9.))-.5)*(1.-smoothstep(14.,50.,t));
+    float fine=noise2(p.xz*1.2)*(1.-smoothstep(25.,240.,t));
+    float cover=smoothstep(.48,.88,n.y+.07*detail)*(1.-smoothstep(78.,174.,p.y+38.*(variation-.55)));
+    if(t>=48.) {
+        float seams=sin(p.y*1.43+noise2(p.xz*.045)*8.);
+        base=mix(vec3(.35,.357,.407),vec3(.748,.665,.55),clamp(.2+.48*variation+.32*fine+.08*seams,0.,1.));
+        if(p.y<29.)base=vec3(.84,.667,.446)*(.76+.27*variation);
+    }
+    if((m==1 || t>48.) && p.y>28.) {
+        vec3 grass=mix(vec3(.15,.32,.185),vec3(.77,.736,.322),smoothstep(.12,1.1,variation))*(.86+fine*.33+detail*.25);
+        base=mix(base,grass,cover);
+    }
+    float depth=relief(p.xz)-p.y;
+    float outside=1.-smoothstep(2.,17.,depth);
+    float ao=1.;
+    if(t<40.) {
+        vec3 u=p+n*.88;
+        ao=1.-.098*(solid(ivec3(floor(u+vec3(.9,0,0))))+solid(ivec3(floor(u-vec3(.9,0,0))))+
+            solid(ivec3(floor(u+vec3(0,.9,0))))+solid(ivec3(floor(u+vec3(0,0,.9))))+solid(ivec3(floor(u-vec3(0,0,.9)))));
+    }
+    float direct=max(dot(n,sun),0.)*shadow(p+n*.64,t);
+    vec3 light=vec3(.151,.18,.22)+vec3(.332,.422,.56)*(.62+.38*n.y)*outside+
+               vec3(.989,.802,.554)*direct;
+    vec3 l=normalize(-d*max(1.,t)+vec3(-2.,3.,.75));
+    float incidence=.25+.75*max(dot(n,l),0.);
+    light+=lamp*vec3(1.31,1.122,.934)*incidence/(1.+.00285*t*t)*(1.-outside*.91);
+    light+=vec3(.117,.19,.23)*max(0.,n.y)*(1.-outside);
+    vec3 c=base*light*ao;
+    float haze=max(1.-exp(-.00093*t),smoothstep(15.,48.,t)*(1.-outside));
+    return mix(c,mix(vec3(.102,.131,.173),mist,outside),haze);
+}
+void main(){
+    uvec2 xy=gl_GlobalInvocationID.xy;
+    vec2 pix=vec2(xy)+.5-vec2(960,540);
+    vec3 right=normalize(cross(vec3(0,1,0),forward));
+    vec3 d=normalize(forward*974.+right*pix.x+cross(right,forward)*pix.y);
+    vec3 c;
+    if(mode==2.) {
+        vec3 p=eye+vec3(pix.x,-pix.y,0)/18.;
+        int m=material(ivec3(floor(p)));
+        c=m==0?vec3(.072,.115,.153):rock(m,p,0.);
+        if(m!=0 && material(ivec3(floor(p))+ivec3(0,1,0))==0)c*=1.18;
+        if(min(fract(p.x),fract(p.y))<.035)c*=.83;
+    } else c=landscape(d);
+    vec2 q=abs(pix);
+    if(hudOn>.5 && min(q.x,q.y)<2. && max(q.x,q.y)<11. && max(q.x,q.y)>2.)
+        c=min(q.x,q.y)<1. && max(q.x,q.y)<10.?vec3(1.,.96,.755):vec3(.06,.074,.078);
+    outputPixel(xy.y*1920+xy.x,c);
+}

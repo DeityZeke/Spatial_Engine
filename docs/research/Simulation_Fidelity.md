@@ -1,10 +1,10 @@
 # Simulation fidelity and spatial ownership
 
-**R11j research proposals · 2026-12-26.** These are candidates for future consolidation. The [master fidelity contract](../Spatial_Engine_Design_v0.3.md#133-fidelity-controls) governs changes to physical detail. [R11i](../../benchmarks/results/README.md#block-owned-atmospheric-scheduling) scheduled selected heat and soot work within one shared publication interval. Independent owners and the world settings below remain proposals. [Mechanical Lab](../../games/clearing/README.md#mechanical-lab) now demonstrates the first single-shaft experiment.
+**R11j research proposals · 2026-12-26.** These are candidates for future consolidation. The [master fidelity contract](../Spatial_Engine_Design_v0.3.md#133-fidelity-controls) governs changes to physical detail. [R11i](../../benchmarks/results/README.md#block-owned-atmospheric-scheduling) scheduled selected heat and soot work within one shared publication interval. The [activity controls](../todo/Consolidation_and_Integration_Plan.md#activity-and-observation) now test when an owner needs work. The atmospheric modes below remain proposals. [Mechanical Lab](../../games/clearing/README.md#mechanical-lab) now demonstrates the first single-shaft experiment.
 
 ## C1 activity comparison
 
-[Polling and skipping supported fixtures](../../benchmarks/results/Activity.md) now have a matched 150-tick control. The stream continues even with no readers. Skipping preserves a known constant reaction and wakes one bar on a scheduled withdrawal. It leaves fixture call counters behind world time. Test actual dependency discovery, elapsed-time persistence and simultaneous wake before using this outside the benchmark. Reduced and statistical advancement and the [publication profile](../todo/Chunk_x_Chunk_AoI_Profile.md) remain separate studies.
+[Polling and skipping supported fixtures](../../benchmarks/results/Activity.md) now have a matched 150-tick control. The stream continues even with no readers. Skipping preserves a known constant reaction and wakes one bar on a scheduled withdrawal. It leaves fixture call counters behind world time. [C2](../../benchmarks/results/Activation.md) tests dependency discovery and persistent time for resting beams. A synchronized release can still exceed the tick budget. Other channels need independent tests. Reduced and statistical advancement and the [publication profile](../todo/Chunk_x_Chunk_AoI_Profile.md) remain separate studies.
 
 ## Atmospheric physics as a world setting
 

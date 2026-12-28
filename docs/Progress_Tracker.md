@@ -1,0 +1,78 @@
+# Capability progress
+
+28 December 2026 · Audit baseline `d036351` plus the changes described below. [Current work](todo/Consolidation_and_Integration_Plan.md) · [Play](../games/README.md) · [Audit](Documentation_Audit.md)
+
+**Ready** means the stated capability is implemented within its limits. **Trial** means experimental or partial. **Planned** and **Deferred** have no implementation in the scope named. **✓** links to a separate correctness check of the stated behaviour. A dash leaves the verification claim open. **Live** marks use in the first persistent reference site. These four terrain entries share one generator and save format. Water, mechanics and weather still run in separate experiments. An isolated lab or benchmark stays **Pending** even if playable and tested.
+
+The [inventory](Capability_Inventory.md) owns stable behaviour IDs and world checks. The [acceptance register](Implementation_Status.md) owns maturity against the 64 broader criteria. An ID here points to related evidence. A check in one row does not certify the whole criterion. Update the row when the evidence changes.
+
+## Space and matter
+
+| Capability and limits | State | Verified | World | Evidence |
+|---|---|:---:|:---:|---|
+| Spatial addressing, signed bounds and half-open cells | Ready | ✓ | Pending | [SP-01](Capability_Inventory.md#spatial-representation-and-discovery) · [F-03](Implementation_Status.md#foundation) · [checks](../tests/foundation.cpp) |
+| Nested rigid frames and retained placement pages | Ready | ✓ | Pending | [SP-02](Capability_Inventory.md#spatial-representation-and-discovery) · [S-01](Implementation_Status.md#subsystems) · [checks](../tests/domains.cpp) |
+| Localized changes and journal retirement | Ready | ✓ | Pending | [SP-03](Capability_Inventory.md#spatial-representation-and-discovery) · [F-34](Implementation_Status.md#foundation) · [checks](../tests/changes.cpp) |
+| Compact uniform occupancy and exact refinement | Ready | ✓ | Pending | [SP-05](Capability_Inventory.md#spatial-representation-and-discovery) · [S-03](Implementation_Status.md#subsystems) · [checks](../tests/regions.cpp) |
+| Nearest hits on boxes, aligned cells and triangles | Ready | ✓ | Pending | [GEO-01](Capability_Inventory.md#geometry-and-editable-assets) · [F-15](Implementation_Status.md#foundation) · [checks](../tests/foundation.cpp) |
+| Shaped assets and editable shared instances | Trial | ✓ | Pending | [GEO-08](Capability_Inventory.md#geometry-and-editable-assets) · [F-21](Implementation_Status.md#foundation) · [checks](../tests/yard.cpp) |
+| Seeded relief in signed 1 m cells | Ready | ✓ | Live | [LAND-01](Capability_Inventory.md#terrain-and-geology) · [F-10](Implementation_Status.md#foundation) · [checks](../tests/geology.cpp) |
+| Formations, ore and connected cave fixture | Trial | ✓ | Live | [LAND-02](Capability_Inventory.md#terrain-and-geology) · [F-18](Implementation_Status.md#foundation) · [checks](../tests/geology.cpp) |
+| Persistent excavation of intact cubic metres | Trial | ✓ | Live | [LAND-03](Capability_Inventory.md#terrain-and-geology) · [F-31](Implementation_Status.md#foundation) · [checks](../tests/geology.cpp) |
+| Terrain paging, sections and stock replay in both games | Trial | ✓ | Live | [LAND-04](Capability_Inventory.md#terrain-and-geology) · [S-24](Implementation_Status.md#subsystems) · [checks](../tests/terrain_view.cpp) |
+| Material ownership, cuts and fragment identity | Ready | ✓ | Pending | [MAT-02](Capability_Inventory.md#material-ownership-and-construction) · [F-32](Implementation_Status.md#foundation) · [checks](../benchmarks/results/Moving_Material.md) |
+| Construction with removable panels and finite stock | Trial | ✓ | Pending | [GEO-10](Capability_Inventory.md#geometry-and-editable-assets) · [S-01](Implementation_Status.md#subsystems) · [checks](../tests/wall_trial.cpp) |
+| General load-bearing failure and structural collapse | Planned | — | Pending | [Plan](todo/Consolidation_and_Integration_Plan.md#integration-order) |
+
+## Environment
+
+| Capability and limits | State | Verified | World | Evidence |
+|---|---|:---:|:---:|---|
+| Independent thermal regions, exchange and latent heat | Ready | ✓ | Pending | [HEAT-08](Capability_Inventory.md#thermal-exchange-and-phase) · [F-06](Implementation_Status.md#foundation) · [checks](../tests/thermal.cpp) |
+| Finite combustion, air supply and soot transport | Trial | ✓ | Pending | [AIR-16](Capability_Inventory.md#atmospheric-representations-and-transport) · [S-19](Implementation_Status.md#subsystems) · [checks](../tests/combustion_air.cpp) |
+| Airflow through placed openings in bounded air fields | Trial | ✓ | Pending | [AIR-01](Capability_Inventory.md#atmospheric-representations-and-transport) · [S-19](Implementation_Status.md#subsystems) · [checks](../tests/air_field.cpp) |
+| Rain collection and wind shelter in the clearing | Trial | ✓ | Pending | [WATER-01](Capability_Inventory.md#water-inventory-phases-and-transport) · [S-11](Implementation_Status.md#subsystems) · [checks](../tests/clearing.cpp) |
+| Regional weather, snow and ice inventories | Planned | — | Pending | [Plan](todo/Consolidation_and_Integration_Plan.md#integration-order) |
+| Water storage, level and connected basins | Ready | ✓ | Pending | [WATER-06](Capability_Inventory.md#water-inventory-phases-and-transport) · [S-07](Implementation_Status.md#subsystems) · [checks](../tests/basin.cpp) |
+| Channel current, momentum and a finite terminal pool | Trial | ✓ | Pending | [WATER-15](Capability_Inventory.md#water-inventory-phases-and-transport) · [S-10](Implementation_Status.md#subsystems) · [checks](../tests/basin_channel.cpp) |
+| Wind waves and depth-dependent circulation | Planned | — | Pending | [Plan](todo/Consolidation_and_Integration_Plan.md#integration-order) |
+| Waterfalls with accountable arrivals | Trial | ✓ | Pending | [WATER-12](Capability_Inventory.md#water-inventory-phases-and-transport) · [S-08](Implementation_Status.md#subsystems) · [checks](../tests/natural_water.cpp) |
+| Guided vertical flotation and overflow | Ready | ✓ | Pending | [WATER-14](Capability_Inventory.md#water-inventory-phases-and-transport) · [S-02](Implementation_Status.md#subsystems) · [checks](../tests/buoyancy.cpp) |
+| Guided timber turning and restricting a current | Trial | ✓ | Pending | [WATER-16](Capability_Inventory.md#water-inventory-phases-and-transport) · [S-10](Implementation_Status.md#subsystems) · [checks](../tests/drift_log.cpp) |
+| Free rotation and two-way displacement in a river | Planned | — | Pending | [S-12](Implementation_Status.md#subsystems) |
+| Ecology, soil moisture and climate-driven biomes | Planned | — | Pending | [S-25](Implementation_Status.md#subsystems) |
+
+## Physics and engineering
+
+| Capability and limits | State | Verified | World | Evidence |
+|---|---|:---:|:---:|---|
+| Rigid free motion, plane and pair response | Ready | ✓ | Pending | [RIG-03](Capability_Inventory.md#rigid-motion-support-and-contact) · [F-02](Implementation_Status.md#foundation) · [checks](../tests/rigid_body.cpp) |
+| Swept spheres and finite support contact | Trial | ✓ | Pending | [RIG-08](Capability_Inventory.md#rigid-motion-support-and-contact) · [F-16](Implementation_Status.md#foundation) · [checks](../tests/finite.cpp) |
+| Localized wake through supporting neighbours | Trial | ✓ | Pending | [RIG-07](Capability_Inventory.md#rigid-motion-support-and-contact) · [F-29](Implementation_Status.md#foundation) · [checks](../tests/local_support.cpp) |
+| Moving material, yaw and cuts in flight | Trial | ✓ | Pending | [RIG-10](Capability_Inventory.md#rigid-motion-support-and-contact) · [S-01](Implementation_Status.md#subsystems) · [checks](../tests/moving_material.cpp) |
+| Arbitrary rotating solid collision and tipping | Planned | — | Pending | [Plan](todo/Consolidation_and_Integration_Plan.md#integration-order) |
+| Shaft, tooth and perpendicular peg transmission | Trial | — | Pending | [DRIVE-07](Capability_Inventory.md#transmission-and-mechanical-power) · [F-02](Implementation_Status.md#foundation) |
+| Windmill, load and retained motion | Trial | — | Pending | [DRIVE-13](Capability_Inventory.md#transmission-and-mechanical-power) · [F-27](Implementation_Status.md#foundation) |
+| Hydraulic gate, wheel and governor feedback | Trial | ✓ | Pending | [HYD-06](Capability_Inventory.md#hydraulic-machinery) · [S-10](Implementation_Status.md#subsystems) · [checks](../benchmarks/results/Governor.md) |
+| Flexible connections, cloth and granular solids | Deferred | — | Pending | [Plan](todo/Consolidation_and_Integration_Plan.md#integration-order) |
+| Physical clock with 10× and 24× calendar profiles | Ready | ✓ | Pending | [TIME-01](Capability_Inventory.md#physical-and-calendar-time) · [F-25](Implementation_Status.md#foundation) · [checks](../tests/calendar.cpp) |
+| Pendulum dynamics | Trial | ✓ | Pending | [TIME-02](Capability_Inventory.md#physical-and-calendar-time) · [F-02](Implementation_Status.md#foundation) · [checks](../tests/calendar.cpp) |
+| Escapement, working clock tower and grandfather clock | Planned | — | Pending | [Plan](todo/Consolidation_and_Integration_Plan.md#integration-order) |
+
+## Runtime and games
+
+| Capability and limits | State | Verified | World | Evidence |
+|---|---|:---:|:---:|---|
+| Area of Simulation under a known edit schedule | Trial | ✓ | Pending | [RUN-08](Capability_Inventory.md#publication-replay-and-measurement) · [F-29](Implementation_Status.md#foundation) · [checks](../benchmarks/results/Activity.md) |
+| Change-driven wake and physical time for supported beams | Trial | ✓ | Pending | [RUN-09](Capability_Inventory.md#publication-replay-and-measurement) · [F-29](Implementation_Status.md#foundation) · [checks](../tests/activation.cpp) |
+| Independent atmospheric cadence and fidelity | Trial | — | Pending | [STEP-11](Capability_Inventory.md#atmospheric-scheduling-and-workload-controls) · [F-27](Implementation_Status.md#foundation) |
+| Residency and eviction of private asset edits | Trial | ✓ | Pending | [VIEW-05](Capability_Inventory.md#rendering-and-visual-comparison) · [F-21](Implementation_Status.md#foundation) · [checks](../tests/yard.cpp) |
+| Surface extraction for Vulkan asset views | Trial | ✓ | Pending | [VIEW-04](Capability_Inventory.md#rendering-and-visual-comparison) · [F-20](Implementation_Status.md#foundation) · [checks](../tests/meshing.cpp) |
+| Direct lights, regional selection and shadows | Trial | — | Pending | [VIEW-07](Capability_Inventory.md#rendering-and-visual-comparison) · [S-20](Implementation_Status.md#subsystems) |
+| Listener wind, fire, boiling and liquid impact audio | Trial | — | Pending | [SND-02](Capability_Inventory.md#sound-as-observation) · [S-20](Implementation_Status.md#subsystems) |
+| Versioned local saves and bounded input replay | Ready | ✓ | Pending | [RUN-03](Capability_Inventory.md#publication-replay-and-measurement) · [S-24](Implementation_Status.md#subsystems) · [checks](../tests/drift_log.cpp) |
+| Streaming a persistent multi-system world | Planned | — | Pending | [S-24](Implementation_Status.md#subsystems) |
+| Networking, shared subscriptions and AoI recovery | Deferred | — | Pending | [Plan](todo/Consolidation_and_Integration_Plan.md#integration-order) |
+| Gameplay integration in two separate lab clients | Trial | — | Pending | [RUN-04](Capability_Inventory.md#publication-replay-and-measurement) · [F-08](Implementation_Status.md#foundation) |
+| Performance controls for sparse and clustered activity | Trial | — | Pending | [RUN-07](Capability_Inventory.md#publication-replay-and-measurement) · [F-37](Implementation_Status.md#foundation) |
+| Full combined world workload and optimization | Planned | — | Pending | [F-37](Implementation_Status.md#foundation) |

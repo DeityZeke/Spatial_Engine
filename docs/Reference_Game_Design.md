@@ -15,7 +15,7 @@ The reference game is an open-ended persistent sandbox in which players survive,
 
 ### Playable world goal
 
-Start with a windswept cabin beside a stream. A player walks from exposed ground into shelter, places a torch, lights a fire and notices smoke collecting overhead. Opening a window and a door can create a draft. Building a chimney with a supply of fresh air can clear the breathing zone. Blocking it can make the room hazardous again. The player can experiment with the shape and height of openings, move fuel and extinguish or accidentally spread fire.
+The [clearing](../games/clearing/README.md#try-the-cabin) tests part of this goal in a windswept cabin beside a stream. The [reference world](todo/Consolidation_and_Integration_Plan.md) starts with terrain and will need its own tests for these interactions. A player walks from exposed ground into shelter, places a torch, lights a fire and notices smoke collecting overhead. Opening a window and a door can create a draft. Building a chimney with a supply of fresh air can clear the breathing zone. Blocking it can make the room hazardous again. The player can experiment with the shape and height of openings, move fuel and extinguish or accidentally spread fire.
 
 [Air Lab](../games/clearing/README.md#air-lab) lets a player try the same intervention in three simultaneous histories. The player may lift an ordinary panel, examine individual inward and outward transfers, and replace it. Use an opening's local directions for visualization. Net exchange alone hides counterflow. Switching views leaves each history intact. Older saves continue with their original pair.
 

@@ -2,6 +2,16 @@
 
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
+## Activation and geological survey
+
+Build the explicit Release targets `activation_bench`, `geology_bench` and, with clearing, `terrain_view_bench`. Each executable writes CSV to standard output. Keep each header with the data. The separate live traces require both Vulkan clients.
+
+| Driver | Comparison |
+|---|---|
+| [Activation](activation.cpp) | Eager, polling, retained and selective discovery, including idle, sparse edits and bursts. [Physical checks and costs](results/Activation.md). |
+| [Geology](geology.cpp) | Fixed requests at several extents, dense and compact regions, edit and save costs, mixed material brick study. [Controls](results/Geology.md). |
+| [Terrain view](terrain_view.cpp) | Cold and stationary windows, traverses, page churn and restart. [Route, profiler and costs](results/Terrain.md). |
+
 ## Coupled motion and activity
 
 Build the experiments separately in a Release configuration. Each driver writes CSV on standard output. Run the generators without a second benchmark competing for CPU time.

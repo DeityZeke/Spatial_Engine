@@ -1,6 +1,6 @@
 # Voxel assets, surfaces and local damage
 
-Research proposals for the [microvoxel game](../../games/microvoxel/README.md). The working pitch, smoothing rules, asset format and rendering path remain open. Apply the existing [provider and preservation contracts](../Spatial_Information_and_Representation.md#5-preservation-contracts-and-transition-procedure) to each supported operation.
+Research proposals for the [microvoxel game](../../games/microvoxel/README.md). The [stove yard](../../games/clearing/README.md#stove-yard) exercises a concrete asset and renderer. Follow the [art guide](../../examples/VOXEL_ART_DIRECTION.md) for current models. A production format, default pitch and smoothing rules remain open. Apply the existing [provider and preservation contracts](../Spatial_Information_and_Representation.md#5-preservation-contracts-and-transition-procedure) to each supported operation.
 
 ## Art direction and edge treatment
 

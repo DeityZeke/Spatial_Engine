@@ -14,6 +14,7 @@
 #include "block_lab.hpp"
 #include "spill_lab.hpp"
 #include "natural_lab.hpp"
+#include "terrain.hpp"
 #include "pipe_lab.hpp"
 #include "lever_lab.hpp"
 #include "sluice_lab.hpp"
@@ -177,6 +178,41 @@ struct Game {
     std::optional<PipeLab> pipeLab;
     std::optional<SpillLab> spill;
     std::optional<NaturalLab> valley;
+    std::unique_ptr<Terrain> terrain;
+    void terrainKey(int k) {
+        until=0;
+        if(k==VK_F12) capture=true;
+        else if(k=='H') show=!show;
+        else if((k>='1' && k<='6') || k==VK_HOME) terrain->visit(player,k==VK_HOME?1:k-'0');
+        else if(k=='M') terrain->exact=!terrain->exact;
+        else if(k=='C') terrain->toggleSection(player);
+        else if(k=='L') terrain->torch=!terrain->torch;
+        else if(k=='G' && !terrain->section) {
+            terrain->follow=!terrain->follow;
+            if(terrain->follow) terrain->move(player,0,0,0,0);
+        } else if(k=='X' || k=='R' || k==VK_F5 || k==VK_F9) {
+            try {
+                if(k=='X') notice=terrain->excavate(player);
+                else if(k=='R') notice=terrain->replace(player);
+                else {
+                    auto dir=_wgetenv(L"SPATIAL_SAVE_DIR"),local=_wgetenv(L"LOCALAPPDATA");
+                    if(!dir && !local) throw std::runtime_error("no save directory");
+                    auto path=dir?std::filesystem::path(dir):std::filesystem::path(local)/"SpatialEngine"/"Saves";
+                    path/="Terrain";
+                    auto file=path/(style==Style::grid?"grid.srv":"mesh.srv");
+                    if(k==VK_F5) {
+                        std::filesystem::create_directories(path);
+                        save::publish(file,terrain->checkpoint(player));
+                        notice="Terrain saved";
+                    } else {
+                        *terrain=Terrain::restore(save::read(file),player);
+                        notice="Restored terrain and survey position";
+                    }
+                }
+            } catch(const std::exception &) {notice=k==VK_F9?"No valid terrain save":"Operation failed";}
+            until=GetTickCount64()+1700;
+        }
+    }
     unsigned valleyUploaded=~0u;
     std::optional<TractionLab> traction;
     std::optional<ImpactLab> impact;
@@ -1056,6 +1092,7 @@ struct Game {
         until = GetTickCount64() + 1100;
     }
     void key(int k) {
+        if(terrain && k!=VK_F2 && k!=VK_F3 && k!=VK_F4) return terrainKey(k);
         if((machine || pairedLab()) && k!=VK_F2 && k!=VK_F3 && k!=VK_F4) return machineKey(k);
         if(site && k!=VK_F2 && k!=VK_F3 && k!=VK_F4) return siteKey(k);
         if(kit && k==VK_F11 && !lab && !ridge) {
@@ -1570,6 +1607,7 @@ struct Game {
         }
     }
     void update(Vulkan &renderer) {
+        if(terrain) return;
         if(machine || pairedLab()) return; // upload the pose after logical ticks, alongside its HUD sample
         if(site) {
             if(dirty) {
@@ -1674,6 +1712,14 @@ struct Game {
         stagedUpload = false;
     }
     void tick(bool physicsOnly=false) {
+        if(terrain) {
+            player.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*.024;
+            player.pitch=std::clamp(player.pitch+(keys[VK_UP]-keys[VK_DOWN])*.019,-1.48,1.48);
+            if(keys['E'] || keys['Q']) terrain->follow=false;
+            terrain->move(player,keys['W']-keys['S'],keys['D']-keys['A'],keys['E']-keys['Q'],
+                          (keys[VK_SHIFT]?54.:keys[VK_CONTROL]?1.5:6.)*World::step);
+            return;
+        }
         if(machine || pairedLab()) {
             player.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*.024;
             player.pitch=std::clamp(player.pitch+(keys[VK_UP]-keys[VK_DOWN])*.019,-1.42,workbench()?.04:.28);
@@ -2544,6 +2590,7 @@ struct Display {
 #include "impact_view.inl"
 #include "spill_view.inl"
 #include "natural_view.inl"
+#include "terrain_view.inl"
 #include "pipe_view.inl"
 #include "lever_view.inl"
 #include "sluice_view.inl"
@@ -2557,8 +2604,9 @@ struct Display {
         SetWindowExtEx(dc, layoutWidth, layoutHeight, nullptr);
         SetViewportExtEx(dc, width, height, nullptr);
         SelectObject(dc, font);
-        if (g.lab || g.inspection || g.site || g.machine || g.pairedLab()) {
-            if(g.pipeLab) drawPipe(g,renderer);
+        if (g.terrain || g.lab || g.inspection || g.site || g.machine || g.pairedLab()) {
+            if(g.terrain) drawTerrain(g,renderer);
+            else if(g.pipeLab) drawPipe(g,renderer);
             else if(g.lever) drawLever(g,renderer);
             else if(g.sluice) drawSluice(g,renderer);
             else if(g.wheel) drawWheel(g,renderer);
@@ -4060,7 +4108,8 @@ int play(Style style, int argc, char **argv) {
         bool night=walls || lightCheck || (argc==2 && std::string_view(argv[1])=="--night-village");
         bool town=night || (argc==2 && std::string_view(argv[1])=="--modular-village");
         bool modular=moduleCheck || town || (argc==2 && std::string_view(argv[1])=="--modular-cabin");
-        auto shader = (dir / (modular ? "modules.comp.spv" : yard ? "yard.comp.spv" : surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
+        bool terrain=argc==2 && std::string_view(argv[1])=="--terrain";
+        auto shader = (dir / (terrain ? "terrain.spv" : modular ? "modules.comp.spv" : yard ? "yard.comp.spv" : surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
         auto prefix=(dir/(modular?"modules":yard?"yard":"surface")).string();
         if (argc == 2 && std::string(argv[1]) == "--array-bench") {
             Vulkan renderer(shader.c_str());
@@ -4069,6 +4118,13 @@ int play(Style style, int argc, char **argv) {
         }
         Game g{style};
         inspection::Assets assets;
+        if(terrain) {
+            g.terrain=std::make_unique<Terrain>();
+            g.terrain->visit(g.player,1);
+            auto start=Profiler::Clock::now();
+            assets.words=Terrain::atlas(g.terrain->world());
+            std::cout<<"Relief "<<assets.words.size()*4<<" bytes, "<<Profiler::elapsed(start)<<" ms"<<std::endl;
+        }
         if (inspect) {
             auto root=dir.parent_path();
             if (!std::filesystem::exists(root/"examples/Cast_iron_stove.mvx"))
@@ -4102,7 +4158,7 @@ int play(Style style, int argc, char **argv) {
         std::unique_ptr<Vulkan> backend;
         if (!baseline) {
             try {
-                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words,(modular||surfaces)?prefix.c_str():nullptr,yard?Yard::tailWords:0,modular,capacity);
+                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words,(modular||surfaces)?prefix.c_str():nullptr,terrain?Terrain::slots*Terrain::pageWords:yard?Yard::tailWords:0,modular,capacity);
             } catch (const std::exception &e) {
                 if (wallCheck || lightCheck || moduleCheck || renderBench || assetCheck || compare || yardCheck || (requested && std::string_view(requested)=="gpu"))
                     throw;
@@ -4110,7 +4166,7 @@ int play(Style style, int argc, char **argv) {
             }
         }
         if (!backend)
-            backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,assets.words,(modular||surfaces)?prefix.c_str():nullptr,yard?Yard::tailWords:0,modular,capacity);
+            backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,assets.words,(modular||surfaces)?prefix.c_str():nullptr,terrain?Terrain::slots*Terrain::pageWords:yard?Yard::tailWords:0,modular,capacity);
         if(yard) {
             auto &lib=g.inspection->yard->lib;
             lib.packed.assign(assets.words.begin(),assets.words.begin()+lib.directory+lib.slots);
@@ -4313,7 +4369,7 @@ int play(Style style, int argc, char **argv) {
             auto now = Clock::now();
             credit += std::chrono::duration<double>(now - last).count();
             last = now;
-            sample.mode = g.valley ? "valley" : g.impact ? "impact" : g.wheel ? "waterwheel" : g.pipeLab ? "pipe" : g.lever ? "lever" : g.sluice ? "sluice" : g.spill ? "spill" : g.traction ? "traction"
+            sample.mode = g.terrain ? "terrain" : g.valley ? "valley" : g.impact ? "impact" : g.wheel ? "waterwheel" : g.pipeLab ? "pipe" : g.lever ? "lever" : g.sluice ? "sluice" : g.spill ? "spill" : g.traction ? "traction"
                           : g.blocks ? "blocks" : g.mill ? "mill" : g.yawLab ? "yaw" : g.peg ? (g.peg->field()?"sails":g.peg->perpendicular()?"cross":"pegs") : g.train ? "train" : g.gearLab ? (g.gearLab->solver()?"contact":"gears") : g.machine ? "mechanical" : g.site ? (g.site->trial?(g.site->experimental()?"air-experimental":g.site->adaptive()?"air-series":"air-control"):g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
                           : g.array     ? "array"
                           : g.lab     ? "lab"
@@ -4352,7 +4408,9 @@ int play(Style style, int argc, char **argv) {
                 sample.draw = Profiler::elapsed(drawing);
                 sample.interval = std::chrono::duration<double, std::milli>(done - presented).count();
                 sample.gpu = renderer.allocatedBytes();
-                if (!g.pairedLab() && !g.machine && !g.site && !g.lab && !g.ridge && !g.inspection) {
+                if(g.terrain) {
+                    sample.tracked+=g.terrain->storageBytes();
+                } else if (!g.pairedLab() && !g.machine && !g.site && !g.lab && !g.ridge && !g.inspection) {
                     sample.links = g.world.contact.links;
                     if(g.world.panel) {
                         sample.panelLot=(g.overview ? g.selectedLot : g.village.focus)+1;

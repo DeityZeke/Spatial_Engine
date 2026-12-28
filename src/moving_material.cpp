@@ -86,6 +86,19 @@ size_t MovingMaterial::storageBytes() const {
     return bytes;
 }
 
+std::optional<Box> MovingMaterial::supportedFootprint(const Domains &fixed,double dt,double g,
+                                                       MaterialStep &q) const {
+    require(motion.size()==1 && dt>0 && dt<=1 && g>0 && std::isfinite(g));
+    const auto &[id,s]=*motion.begin();
+    if(s.velocity!=Vec{} || s.rate!=0) return {};
+    auto p=centre(id);
+    Vec extent{s.radius+1e-9,s.halfHeight+.5*g*dt*dt+1e-9,s.radius+1e-9};
+    Box footprint{p-extent,p+extent};
+    auto plane=support(fixed,footprint,p.y-s.halfHeight,q,motion);
+    if(!plane || p.y-*plane!=s.halfHeight) return {};
+    return footprint;
+}
+
 void MovingMaterial::cut(Revision expected,DomainId part,Box local,DomainId newId,EditBudget budget) {
     require(expected==revision() && motion.contains(part));
     // Only a topology edit stages the complete owner. A failed material

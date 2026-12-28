@@ -1,6 +1,6 @@
 # Capability preservation inventory
 
-C0 covers the initial audit through `1811309`, the M3e and W6d–e trials and the first C1 activity control, 28 December 2026. Use the [integration plan](todo/Consolidation_and_Integration_Plan.md) to schedule the checks. The [master v0.3](Spatial_Engine_Design_v0.3.md) remains the design authority. The [acceptance register](Implementation_Status.md) tracks the 64 acceptance IDs. A demonstrated lab can still be **Pending** here.
+The C0 baseline contains 146 behaviours in 15 families. C2 and I1 add five for a total of 151. The four LAND rows work in the same dry, persistent survey world in both clients. Their integrated checks still require further interactions. See the [progress tracker](Progress_Tracker.md), [plan](todo/Consolidation_and_Integration_Plan.md), [master v0.3](Spatial_Engine_Design_v0.3.md) and [64 acceptance IDs](Implementation_Status.md).
 
 ## Reading the register
 
@@ -32,6 +32,7 @@ Use separate sites and configurations in the same persistent 4 km × 4 km world.
 - [VIEW · Rendering and visual comparison](#rendering-and-visual-comparison)
 - [SND · Sound as observation](#sound-as-observation)
 - [RUN · Publication, replay and measurement](#publication-replay-and-measurement)
+- [LAND · Terrain and geology](#terrain-and-geology)
 
 ## Spatial representation and discovery
 
@@ -253,3 +254,13 @@ Use separate sites and configurations in the same persistent 4 km × 4 km world.
 | RUN-06 | 9e6021b | Separate represented volume, active changes, cold setup, publication, allocation and retained cost. | [mechanical_scale](../benchmarks/mechanical_scale.cpp) | [population](../tests/population.cpp) | [trace](../benchmarks/results/2026-12-22-populations.txt) · [report](../benchmarks/results/Mechanical_Scale.md) | — | Synthetic populations are isolated controls. | Reference only | Vary represented terrain independently from edits and active machines. Measure tails and retained readers as well as mean work. | Pending |
 | RUN-07 | eedc6be / R8n / R10t | Compare sparse, clustered and distant sources with identical durations and declared fuel models. | [fires](../benchmarks/fires.cpp) · [fire_scale](../benchmarks/fire_scale.cpp) | [air_field](../tests/air_field.cpp) · [combustion_air](../tests/combustion_air.cpp) | [report](../benchmarks/results/README.md#open-fire-scaling) · [report](../benchmarks/results/README.md#fire-scale-and-distribution) | — | Different generations use different burner and boundary policies. | Reference only | Use the same source history in a settlement and on bare terrain. Report exclusions, rejected workloads and late costs. | Pending |
 | RUN-08 | C1 | Skip idle owners while an unobserved current advances. | [control](../benchmarks/activity_control.cpp) | Matched polling and observer checks in driver | [report](../benchmarks/results/Activity.md) | — | Scripted schedules on separate fixtures. | Reference only | Use real dependencies to wake a platform in a shared world. Match uninterrupted time, state and downstream effects with zero and many observers. | Pending |
+| RUN-09 | C2 | Invalidate resting material by dependency and advance to physical deadlines. | [activity](../src/activation.hpp) | [checks](../tests/activation.cpp) | [report](../benchmarks/results/Activation.md) | — | Independent upright pieces on level supports. | Preserve | Remove generated support, replay a distant arrival during sleep and match polling across restart and reader churn. | Pending |
+
+## Terrain and geology
+
+| ID | Origin | Behaviour | Implementation | Test | Benchmark | Play | Limit today | Decision | Integrated check | Status |
+|---|---|---|---|---|---|---|---|---|---|---|
+| LAND-01 | I1a | Query versioned signed terrain at several extents. | [provider](../src/geology.hpp) | [checks](../tests/geology.cpp) | [report](../benchmarks/results/Geology.md) | Terrain 1, 6 | One metre cells, fixed generator version. | Preserve | Reload changed catchments and compare independent server queries to both clients at their shared boundaries. | Implemented |
+| LAND-02 | I1b | Follow a connected cave across layers to mineral deposits and sealed cavities. | [strata](../src/geology.cpp) | [checks](../tests/geology.cpp) | [report](../benchmarks/results/Geology.md) | Terrain 2–5 | Dry analytical cavities. | Preserve | Open a sealed pocket and trace water and air connectivity before and after restart. | Implemented |
+| LAND-03 | I1c | Excavate and return intact material with persistent ownership. | [stock](../src/geology.cpp) | [checks](../tests/geology.cpp) | [report](../benchmarks/results/Geology.md) | Terrain X, R, F5, F9 | Whole cubes, fixed properties and intact parcels. | Preserve | Use recovered material for construction. Check stock, support and water after return to the site. | Implemented |
+| LAND-04 | I1d | Explore the shared terrain, inspect sections and page local edits. | [survey](../games/clearing/terrain.cpp) | [checks](../tests/terrain_view.cpp) | [report](../benchmarks/results/Terrain.md) | Terrain C, G, M | Distant relief omits edits. | Preserve | Revisit edited shorelines with moving water and confirm paging changes no physical receipt. | Implemented |

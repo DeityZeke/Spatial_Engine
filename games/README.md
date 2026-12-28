@@ -1,52 +1,66 @@
 # Reference games
 
-[Natural Water Lab](clearing/README.md#natural-water-lab) · [Microvoxel](microvoxel/NaturalWaterLab.cmd) and [Traditional 3D](traditional_3d/NaturalWaterLab.cmd) · Dam a stream, open a bypass and move a waterfall landing during a fall. **6** switches to an open channel with a reflecting gate. **7** opens the [float tank](clearing/README.md#float-tank). **8** connects a warm basin to the channel. **9** releases [timber into the current](clearing/README.md#drifting-timber).
+[Microvoxel](microvoxel/README.md) and [Traditional 3D](traditional_3d/README.md) exercise one engine. Both start in the [woodland clearing](clearing/README.md). Use the same experiment in each client to compare results. Some asset studies and lab fixtures deliberately share geometry. Each launcher below opens a separate preset or trial. The [common-world checks](../docs/Capability_Inventory.md) track what still needs integration.
 
-[Impact Lab](clearing/README.md#impact-lab) · [Microvoxel](microvoxel/ImpactLab.cmd) and [Traditional 3D](traditional_3d/ImpactLab.cmd) · Compare simultaneous and successive impacts, then release the rails of a supported pyramid or remove a support under one of three columns. In trial **8**, vary a ball’s release by one centimetre to find where it clears a ramp. In **9** compare slip, rolling and a spinning launch on matching slopes. **0** lets you [split a turning beam](clearing/README.md#moving-material).
+See [build and play](../README.md#build-and-play) for setup. In a local Windows checkout, open a linked `.cmd` under the desired client. The experiment names lead to the [controls and save rules](clearing/README.md). Changes to launchers belong in this index and their instructions in that guide.
 
-[Governor Lab](clearing/README.md#governor-lab) · [Microvoxel](microvoxel/GovernorLab.cmd) and [Traditional 3D](traditional_3d/GovernorLab.cmd) · Load a continuously rotating waterwheel and watch a centrifugal governor move the gate.
+**Before saving**, check which slot the experiment uses. [ModularCabin and ModularVillage](clearing/README.md#modular-cabin-and-village) share saves with the corresponding cabin or village in the same client. **F5** can replace that save. Use a separate `SPATIAL_SAVE_DIR` for isolated experiments.
 
-[Waterwheel Lab](clearing/README.md#waterwheel-lab) · [Microvoxel](microvoxel/WaterwheelLab.cmd) and [Traditional 3D](traditional_3d/WaterwheelLab.cmd) · Compare coasting, stalling and feedback from a moving gate with selectable transit time.
+## Opening the world
 
-[Sluice Lab](clearing/README.md#sluice-lab) · [Microvoxel](microvoxel/SluiceLab.cmd) and [Traditional 3D](traditional_3d/SluiceLab.cmd) · Lift a pressure-loaded gate, compare a tight seal with an initial gap and [drive the geared winch](clearing/README.md#geared-winch).
+| Experiment and controls | Microvoxel | Traditional 3D | Try this |
+|---|---|---|---|
+| [Woodland clearing](clearing/README.md#try-the-cabin) | [Play](microvoxel/Play.cmd) | [Play](traditional_3d/Play.cmd) | Walk up to the door and press **E**. Try **K** for the ridge, **M** for the hearth or **J** for the thermal lab. |
+| [Terrain](clearing/README.md#terrain) | [Terrain](microvoxel/Terrain.cmd) | [Terrain](traditional_3d/Terrain.cmd) | Press **3** for a cave and **4** for ore. Aim at nearby rock, press **X** to excavate one cubic metre, then **R** to put it back. |
+| [Village](clearing/README.md#walk-the-village) | [Village](microvoxel/Village.cmd) | [Village](traditional_3d/Village.cmd) | Compare the four heated houses with their sixteen cold neighbours. |
+| [Modular cabin](clearing/README.md#modular-cabin-and-village) | [ModularCabin](microvoxel/ModularCabin.cmd) | [ModularCabin](traditional_3d/ModularCabin.cmd) | Visit the cabin beside the stream. |
+| [Modular village](clearing/README.md#modular-cabin-and-village) | [ModularVillage](microvoxel/ModularVillage.cmd) | [ModularVillage](traditional_3d/ModularVillage.cmd) | Inspect shared building components. **F1** frames the village. |
+| [Night village](clearing/README.md#night-village) | [NightVillage](microvoxel/NightVillage.cmd) | [NightVillage](traditional_3d/NightVillage.cmd) | Inspect lights after dark. |
+| [Removable wall](clearing/README.md#removable-wall) | [Wall](microvoxel/Wall.cmd) | [Wall](traditional_3d/Wall.cmd) | Move one panel, then compare the opening and airflow. |
+| [Asset inspection](clearing/README.md#asset-inspection) | [Assets](microvoxel/Assets.cmd) | [Assets](traditional_3d/Assets.cmd) | Study the cast iron stove, wedge orientations and six drawing paths. |
+| [Stove yard](clearing/README.md#stove-yard) | [Yard](microvoxel/Yard.cmd) | [Yard](traditional_3d/Yard.cmd) | Cut one of 100 instances and revisit the damage. |
 
-[Lever Lab](clearing/README.md#lever-lab) · [Microvoxel](microvoxel/LeverLab.cmd) and [Traditional 3D](traditional_3d/LeverLab.cmd) · Try a slotted beam with guided counterweights, then connect two moving vessels.
+## Shelter, fire and heat
 
-[Pipe Lab](clearing/README.md#pipe-lab) · [Microvoxel](microvoxel/PipeLab.cmd) and [Traditional 3D](traditional_3d/PipeLab.cmd) · Follow a warm pulse through the line, reverse it or isolate and break the pipe.
+| Experiment and controls | Microvoxel | Traditional 3D | Try this |
+|---|---|---|---|
+| [Air Lab](clearing/README.md#air-lab) | [AirLab](microvoxel/AirLab.cmd) | [AirLab](traditional_3d/AirLab.cmd) | Compare three air models. Try a breach, sliding shutter or change of material. |
+| [Draft](clearing/README.md#draft) | [Draft](microvoxel/Draft.cmd) | [Draft](traditional_3d/Draft.cmd) | Enclose an outdoor fire and add a vented shaft. |
+| [Wood fire](clearing/README.md#wood-fire) | [WoodFire](microvoxel/WoodFire.cmd) | [WoodFire](traditional_3d/WoodFire.cmd) | Compare dry and damp fuel. |
+| [Cast-iron range](clearing/README.md#cast-iron-range) | [Range](microvoxel/Range.cmd) | [Range](traditional_3d/Range.cmd) | Boil water, collect condensate and fill a vessel from a tank. |
+| [Forge](clearing/README.md#forge) | [Forge](microvoxel/Forge.cmd) | [Forge](traditional_3d/Forge.cmd) | Use glowing iron to melt wax with the fire out. |
+| [Afterheat](clearing/README.md#afterheat) | [Afterheat](microvoxel/Afterheat.cmd) | [Afterheat](traditional_3d/Afterheat.cmd) | Trace radiation from hot stone to copper. |
+| [Copper](clearing/README.md#compare-copper-cooling) | [Copper](microvoxel/Copper.cmd) | [Copper](traditional_3d/Copper.cmd) | Compare exposed and covered surfaces during heating. |
 
-[Spill Lab](clearing/README.md#spill-lab) · [Microvoxel](microvoxel/SpillLab.cmd) and [Traditional 3D](traditional_3d/SpillLab.cmd) · Direct a finite stream, capture it, then reconnect the pools.
+## Water and mechanical loads
 
-[Traction Lab](clearing/README.md#traction-lab) · [Microvoxel](microvoxel/TractionLab.cmd) and [Traditional 3D](traditional_3d/TractionLab.cmd) · Compare rolling, sliding and rest on two tracks.
+| Experiment and controls | Microvoxel | Traditional 3D | Try this |
+|---|---|---|---|
+| [Natural Water Lab](clearing/README.md#natural-water-lab) | [NaturalWaterLab](microvoxel/NaturalWaterLab.cmd) | [NaturalWaterLab](traditional_3d/NaturalWaterLab.cmd) | Dam the stream or change the waterfall landing. **6** channel, **7** float tank, **8** basin, **9** drifting timber. |
+| [Spill Lab](clearing/README.md#spill-lab) | [SpillLab](microvoxel/SpillLab.cmd) | [SpillLab](traditional_3d/SpillLab.cmd) | Catch a falling stream and reconnect the pools. |
+| [Pipe Lab](clearing/README.md#pipe-lab) | [PipeLab](microvoxel/PipeLab.cmd) | [PipeLab](traditional_3d/PipeLab.cmd) | Reverse a warm pulse or isolate and break a pipe. |
+| [Lever Lab](clearing/README.md#lever-lab) | [LeverLab](microvoxel/LeverLab.cmd) | [LeverLab](traditional_3d/LeverLab.cmd) | Vary guided loads or use water as a counterweight. |
+| [Sluice Lab](clearing/README.md#sluice-lab) | [SluiceLab](microvoxel/SluiceLab.cmd) | [SluiceLab](traditional_3d/SluiceLab.cmd) | Compare tight and leaking gates and try a geared winch. |
+| [Waterwheel Lab](clearing/README.md#waterwheel-lab) | [WaterwheelLab](microvoxel/WaterwheelLab.cmd) | [WaterwheelLab](traditional_3d/WaterwheelLab.cmd) | Watch water in flight drive the wheel after gate closure. |
+| [Governor Lab](clearing/README.md#governor-lab) | [GovernorLab](microvoxel/GovernorLab.cmd) | [GovernorLab](traditional_3d/GovernorLab.cmd) | Change a continuous load and watch a centrifugal regulator throttle the supply. |
 
-[Block Lab](clearing/README.md#block-lab) runs nine contact and wind experiments in [Microvoxel](microvoxel/BlockLab.cmd) and [Traditional 3D](traditional_3d/BlockLab.cmd).
+## Contact, transmission and wind
 
-[Mill Lab](clearing/README.md#mill-lab) connects the turning head, rotor, right-angle peg transmission and upright rolling grindstone in [Microvoxel](microvoxel/MillLab.cmd) and [Traditional 3D](traditional_3d/MillLab.cmd).
+| Experiment and controls | Microvoxel | Traditional 3D | Try this |
+|---|---|---|---|
+| [Impact Lab](clearing/README.md#impact-lab) | [ImpactLab](microvoxel/ImpactLab.cmd) | [ImpactLab](traditional_3d/ImpactLab.cmd) | Compare shared impacts and finite supports. **9** rolling, **0** split a spinning beam. |
+| [Block Lab](clearing/README.md#block-lab) | [BlockLab](microvoxel/BlockLab.cmd) | [BlockLab](traditional_3d/BlockLab.cmd) | Try dropping a loaded shelf, pinning a block and applying wind. |
+| [Traction Lab](clearing/README.md#traction-lab) | [TractionLab](microvoxel/TractionLab.cmd) | [TractionLab](traditional_3d/TractionLab.cmd) | Give the stones backspin and compare when they reverse. |
+| [Mechanical Lab](clearing/README.md#mechanical-lab) | [MechanicalLab](microvoxel/MechanicalLab.cmd) | [MechanicalLab](traditional_3d/MechanicalLab.cmd) | Spin, coast, brake and compare four flywheel setups on a supported shaft. |
+| [Gear Lab](clearing/README.md#gear-lab) | [GearLab](microvoxel/GearLab.cmd) | [GearLab](traditional_3d/GearLab.cmd) | Compare reduction, equal gearing and overdrive. |
+| [Contact Lab](clearing/README.md#contact-lab) | [ContactLab](microvoxel/ContactLab.cmd) | [ContactLab](traditional_3d/ContactLab.cmd) | Cut teeth and vary shaft spacing on a loaded pair. |
+| [Train Lab](clearing/README.md#train-lab) | [TrainLab](microvoxel/TrainLab.cmd) | [TrainLab](traditional_3d/TrainLab.cmd) | Jam and release a chain of three supported shafts. |
+| [Peg Lab](clearing/README.md#peg-lab) | [PegLab](microvoxel/PegLab.cmd) | [PegLab](traditional_3d/PegLab.cmd) | Try seven layouts with wooden pegs on parallel shafts. |
+| [Cross Lab](clearing/README.md#cross-lab) | [CrossLab](microvoxel/CrossLab.cmd) | [CrossLab](traditional_3d/CrossLab.cmd) | Turn the drive through 90 degrees. |
+| [Sail Lab](clearing/README.md#sail-lab) | [SailLab](microvoxel/SailLab.cmd) | [SailLab](traditional_3d/SailLab.cmd) | Shelter the pitched planks and inspect the load. |
+| [Yaw Lab](clearing/README.md#yaw-lab) | [YawLab](microvoxel/YawLab.cmd) | [YawLab](traditional_3d/YawLab.cmd) | Observe steering with and without a tail vane. |
+| [Mill Lab](clearing/README.md#mill-lab) | [MillLab](microvoxel/MillLab.cmd) | [MillLab](traditional_3d/MillLab.cmd) | Follow the rotor through a peg drive to an upright rolling grindstone. |
 
-[Yaw Lab](clearing/README.md#yaw-lab) explores wind steering and nested rotation in [Microvoxel](microvoxel/YawLab.cmd) and [Traditional 3D](traditional_3d/YawLab.cmd).
+## Shared checks
 
-[Sail Lab](clearing/README.md#sail-lab) uses wind on pitched planks to turn a stone wheel in [Microvoxel](microvoxel/SailLab.cmd) and [Traditional 3D](traditional_3d/SailLab.cmd).
-
-[Cross Lab](clearing/README.md#cross-lab) turns a load through 90 degrees in [Microvoxel](microvoxel/CrossLab.cmd) and [Traditional 3D](traditional_3d/CrossLab.cmd).
-
-[Peg Lab](clearing/README.md#peg-lab) tests contact between ordinary cylinders in [Microvoxel](microvoxel/PegLab.cmd) and [Traditional 3D](traditional_3d/PegLab.cmd).
-
-[Train Lab](clearing/README.md#train-lab) connects three supported shafts in [Microvoxel](microvoxel/TrainLab.cmd) and [Traditional 3D](traditional_3d/TrainLab.cmd).
-
-[Contact Lab](clearing/README.md#contact-lab) uses the actual tooth profiles to transfer torque in [Microvoxel](microvoxel/ContactLab.cmd) and [Traditional 3D](traditional_3d/ContactLab.cmd).
-
-[Gear Lab](clearing/README.md#gear-lab) pairs two supported shafts in [Microvoxel](microvoxel/GearLab.cmd) and [Traditional 3D](traditional_3d/GearLab.cmd).
-
-[Mechanical Lab](clearing/README.md#mechanical-lab) runs the same supported shaft with stepped and smooth wheel outlines. Open [Microvoxel](microvoxel/MechanicalLab.cmd) or [Traditional 3D](traditional_3d/MechanicalLab.cmd).
-
-[Air Lab](clearing/README.md#air-lab) compares the series and panel solvers on the same construction edits in [Microvoxel](microvoxel/AirLab.cmd) and [Traditional 3D](traditional_3d/AirLab.cmd).
-
-Both games offer the same [village experiment](clearing/README.md#walk-the-village) with twenty independent ranges and one shared outdoor smoke simulation.
-
-Both games consume one shared engine. They start with the [woodland clearing](clearing/README.md), a playable integration fixture with two geometry paths. Each game can grow independently. The games exercise the engine's public contracts and keep their own presentation and rules.
-
-| Consumer | Distinct question |
-|---|---|
-| [Microvoxel](microvoxel/README.md) | Can a player cut, move and restore fine detail in a huge compact structure? |
-| [Traditional 3D](traditional_3d/README.md) | Can standard meshes and terrain support the same interactions through native queries? |
-
-Keep the [opening](../docs/Reference_Game_Design.md#two-reference-games), ventilation, thermal exchange and rain collection as common integration tests. Include the hybrid opening variant. Keep game-specific content, controls and integration here. Shared acceptance checks belong in [tests](../tests/README.md), measured workloads in [benchmarks](../benchmarks/README.md) and small standalone demonstrations in [examples](../examples/README.md). Neither game should depend on the other.
+Keep the [opening](../docs/Reference_Game_Design.md#two-reference-games), ventilation, thermal exchange and rain collection as common integration tests. Include the hybrid opening variant. Each client owns its own rules and presentation. Put shared acceptance checks in [tests](../tests/README.md), measured workloads in [benchmarks](../benchmarks/README.md) and standalone demonstrations in [examples](../examples/README.md).

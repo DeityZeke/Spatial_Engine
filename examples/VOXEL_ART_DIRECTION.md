@@ -180,21 +180,6 @@ The intended world combines rural charm, natural wilderness, mystery and occasio
 
 Keep the current colors and atmosphere as the baseline. The same material and geometric vocabulary should support welcoming villages, old machinery, deep forests and abandoned haunted estates. Dark does not require gore. Sound and understated, melodic, sample-based music can reinforce place and physical activity, but are separate from model geometry tasks.
 
-## 12. Suggested repository instruction
+## 12. Repository guidance
 
-Add a short pointer to the repository's existing `AGENTS.md` or asset-authoring instructions (do not overwrite existing rules):
-
-```markdown
-### Game asset authoring
-
-Before creating or revising a non-placeholder voxel model, read
-`docs/VOXEL_ART_DIRECTION.md`. Follow its geometry-first workflow and acceptance
-checklist. Use the supplied `Cast_iron_stove.mvx` and reference sheet as positive
-examples of sculpted, functional geometry and restrained material variation.
-Do not default to stacked cuboids when the real object has shaped components,
-curves, tapers, openings or relief. Preserve deliberate hard edges and the
-existing engine/asset pipeline. Inspect the resulting model from multiple
-angles and report validation limits.
-```
-
-If using the suggested `docs/` location, keep this Markdown, the PNG and the MVX together there (or update the relative image and reference paths to match the repository). If the user requests a rough blockout, use that exception explicitly; this guidance does not override task-specific requirements or existing repository instructions.
+The [game asset instructions](../AGENTS.md#game-asset-authoring) point to this guide, the [cast iron stove](Cast_iron_stove.mvx) and its [reference sheet](cast_iron_stove_reference.png). Keep a requested rough blockout clearly labelled. Task-specific requirements and the repository instructions take priority.

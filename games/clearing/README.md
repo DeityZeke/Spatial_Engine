@@ -6,6 +6,31 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Terrain
+
+Open **[Microvoxel Terrain](../microvoxel/Terrain.cmd)** or **[Traditional 3D Terrain](../traditional_3d/Terrain.cmd)**. Both survey the same 4 km × 4 km dry landscape. The generator and transfer rules are shared. Saves are separate. This is the first site in the [reference world](../../docs/todo/Consolidation_and_Integration_Plan.md). The woodland cabin and earlier labs have their own worlds.
+
+[![View along the valley](terrain.png)](terrain.png)
+
+| Key | Try this |
+|---|---|
+| **1** or **Home**, **6** | Start on the ridge or look down the valley from altitude. |
+| **WASD**, **Q / E**, **Shift**, **Ctrl** | Fly, descend or ascend, travel quickly or slowly. Drag the mouse or use arrows to look around. **G** follows the top surface. |
+| **2**, **3**, **L** | Look into the cave mouth and fly forward. Jump to the chamber. Switch the survey lamp off and on. |
+| **4**, **X**, **R** | Face the copper seam. Dig twice. Stock rises to 2 m³ and 6.60 tonnes. Return the last piece to its original position. Move clear first. |
+| **M** | Switch between rounded relief and unit cells nearby. The reticle always selects the first occupied cell within 14 m in 3D. |
+| **5**, **C** | Inspect the chamber section or toggle a vertical section at your location. Slide with **A/D**, change elevation with **Q/E** and depth with **W/S**. The reticle reads the cut. Exit with **C**. A cursor inside rock returns to the surface. |
+| **F5**, **F9** | Save the cuts, stock, view position and section mode. Load after travelling to another site or restarting. Lamp, cell view and surface following reset on load. |
+| **F3**, **F4**, **H**, **F12**, **Esc** | Inspect timing, export the profile, hide labels, capture the frame or leave. |
+
+[![Copper-bearing fracture in the chamber](terrain-chamber.png)](terrain-chamber.png)
+
+The flight camera tests a point. This site has no body dynamics, flowing water or atmosphere yet. Each **X** transfers one intact cubic metre, up to 8,192 outstanding pieces. This survey pitch leaves the game's finer working scale open. Look closely with **M** when aiming near a rounded edge. The distant relief beyond 48 m drops material detail, including cavities and edits. Return to see the actual cut. The [terrain report](../../benchmarks/results/Terrain.md) describes the costs and visual limits.
+
+### Save slots
+
+Use one writer per slot. Under `%LOCALAPPDATA%\SpatialEngine\Saves`, Terrain stores `Terrain\grid.srv` or `Terrain\mesh.srv`. For an isolated run set `SPATIAL_SAVE_DIR` to a different root. The paired labs generally use `grid.rot` or `mesh.rot` inside their lab directory, including `MillLabRolling`. Air Lab, Draft and WoodFire use `.air` inside their respective directories. Presets within a lab can share a slot. Save another copy before overwriting a trial you want to keep.
+
 ## Natural Water Lab
 
 Open [Microvoxel](../microvoxel/NaturalWaterLab.cmd) or [Traditional 3D](../traditional_3d/NaturalWaterLab.cmd). You arrive 20 seconds after filling the valley. The 280 m³ of water is finite. Press **6** for the [channel](#channel-and-gate) or **7** for the [float tank](#float-tank). Switching starts a fresh scene. Follow the stream from the upper lake on the left to the waterfall above the lower lake. Watch the total as you change the terrain. It includes water in the air.
@@ -1173,7 +1198,7 @@ The [clearing](clearing.cpp) configures the [environment module](../../src/READM
 
 Balanced air volume can carry different amounts of smoke and oxygen in and out. At full power, 0.24 m³/s outward flue flow captures all new open-hearth smoke. The enclosed range has a separate capture threshold. Required flow scales with power. Weaker draft lets the balance spill into the upper layer. Smoke already in the room still needs ventilation. The walking scene has one cabin. The ridge trial and a separate [headless comparison](../../tests/README.md#smoke-re-entry) connect two cabins outdoors. Exterior oxygen stays at 20.9% even inside smoke parcels. Tree harvesting, player oxygen consumption, local eddies, breathing injury, fire spread, tree shelter and downstream water flow remain open.
 
-Rain is a prescribed external supply at 1 mm/s for demonstration. A 0.125 m² collector receives 0.125 L/s and fills its 12 L capacity in 96 simulation seconds. Overflow accumulates separately. The water surface is a visual fill indicator. The cabin checkpoint, board-only layout and thermal lab use separate slots. Multiplayer and editable terrain remain open.
+Rain is a prescribed external supply at 1 mm/s for demonstration. A 0.125 m² collector receives 0.125 L/s and fills its 12 L capacity in 96 simulation seconds. Overflow accumulates separately. The water surface is a visual fill indicator. The cabin checkpoint, board-only layout and thermal lab use separate slots. Multiplayer and terrain editing in the cabin scene remain open. Try excavation in [Terrain](#terrain).
 
 The [Vulkan compute renderer](../../src/preview.cpp) traces a temporary hierarchy over the display geometry into a 1920 × 1080 buffer. Direct mode composites the CPU-generated HUD in compute and transfers the result to the swapchain. The fallback combines the readback and HUD into a retained bitmap. Both scale to fit with bars on resize. The lighting and collision proxies are local to this demonstration. The clearing uses a separate placement buffer for boards, hearth pieces and harvested wood. Other scene changes such as an opening door or rising bucket water still rebuild the fixed hierarchy. The internal view size remains fixed. The presentation shader does not decide gameplay hits.
 

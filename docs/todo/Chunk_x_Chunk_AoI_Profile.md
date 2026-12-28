@@ -7,6 +7,8 @@
 **Companion architecture:** *Spatial_Publication_and_Distribution_Kernel_Proposal_v3.md*  
 **Intended audience:** Kernel developers, network engineers, simulation developers, and Codex implementation agents.
 
+**Review scope.** The named companion and `UltraSim_Packet_Producer_Audit_Codex_Task.md` are external leads absent from this checkout. Treat recalled figures as background until independently reproduced. This profile concerns publication to observers. The [activity plan](Consolidation_and_Integration_Plan.md#activity-and-observation) governs physical advancement even with no observers.
+
 ---
 
 ## 1. Executive summary

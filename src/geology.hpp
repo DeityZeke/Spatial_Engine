@@ -1,0 +1,77 @@
+#pragma once
+#include "records.hpp"
+#include "transfer.hpp"
+
+namespace spatial {
+enum class Rock : std::uint8_t {
+    air,soil,sand,gravel,clay,shale,limestone,sandstone,granite,coal,copper,unknown
+};
+
+// A dry reference world in a local metre frame. Signed unit cells are
+// half-open and aligned with the engine grid. Precomputed columns cache
+// only procedural facts. Sample through the owner to see current edits.
+class Geology {
+public:
+    static constexpr unsigned version=1,defaultSeed=3701;
+    static constexpr DomainId terrain=1;
+    static constexpr size_t editLimit=8192;
+    struct Column {
+        int x{},z{},top{};
+    private:
+        friend class Geology;
+        unsigned seed{};
+        int width{};
+        int soil{},weather{},fold{},intrusion{},vein{};
+        Rock cover{};
+        std::array<std::pair<int,int>,6> gaps{};
+        unsigned n{};
+    };
+    explicit Geology(int width=4000,int depth=384,unsigned seed=defaultSeed);
+    int extent() const {return width;}
+    int depth() const {return bottom;}
+    unsigned seed() const {return key;}
+    static const char *name(Rock);
+    static bool solid(Rock r) {return r>Rock::air && r<Rock::unknown;}
+    // Continuous pre-excavation relief for distant views.
+    double relief(double x,double z) const;
+    Column column(int x,int z) const;
+    Rock sample(const Column &,int y) const;
+    Rock sample(int x,int y,int z) const;
+    int surface(int x,int z) const; // first free y above highest solid, -depth if empty
+    // x is fastest, then y, then z. Includes unavailable cells across a world edge.
+    void fill(int x,int y,int z,int w,int h,int d,std::span<Rock> out) const;
+    // Recover exact material supports using the engine's full-face
+    // compactor. The requested window must be completely available.
+    std::vector<Fragment> fragments(int x,int y,int z,int w,int h,int d) const;
+    Vec overlook() const;
+    Vec entrance() const;
+    Vec chamber() const;
+    Vec oreView() const;
+    Vec ore() const;
+
+    // Transfer one intact cubic metre to the stockpile or return it to
+    // its original support. Unchanged operations return false.
+    bool dig(int x,int y,int z);
+    bool replace(int x,int y,int z);
+    SolidOwner parcel(int x,int y,int z) const;
+    size_t count() const {return removals.size();}
+    size_t count(Rock r) const;
+    Inventory inventory() const {return stock;}
+    Revision revision() const {return history.revision();}
+    const Journal &journal() const {return history;}
+    size_t storageBytes() const;
+    save::Bytes checkpoint() const;
+    static Geology restore(records::View);
+private:
+    using Address=std::array<int,3>;
+    struct Parcel {Rock rock; SolidOwner piece;};
+    int width,bottom;
+    unsigned key;
+    Journal history;
+    std::map<Address,Parcel> removals;
+    Inventory stock{};
+    bool inside(int x,int z) const;
+    Rock baseline(const Column &,int y) const;
+    void transfer(Address,Rock,DomainId);
+};
+} // namespace spatial

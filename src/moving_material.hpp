@@ -44,6 +44,12 @@ public:
     double angular(DomainId id) const {return yawRate(id)*mass(id).diagonal.y;}
     double kinetic() const;
     size_t storageBytes() const;
+    // Single intact prism at exact rest under vertical downward gravity.
+    // The returned box bounds the support queries for any shorter step.
+    std::optional<Box> supportedFootprint(const Domains &,double maximumDt,double g,
+                                         MaterialStep &) const;
+    // An external activity owner may retain the evidence instead.
+    void forgetSupport() noexcept {prior.reset();}
     // Upright prisms with Y a principal axis. No pitch, roll or mutual
     // collision response. Separate at an accepted edit with no impulse.
     void cut(Revision expected,DomainId part,Box local,DomainId newId,EditBudget={});
