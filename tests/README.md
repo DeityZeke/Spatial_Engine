@@ -27,6 +27,12 @@
 
 [settled_basin](basin.cpp) compares levels and pressure to independent lattice counts, checks separate owners on opposite sides of a crest and rejects unsupported geometry. Fill, drain, displacement and repeated edit controls reconcile liquid kg and sensible joules. [Evidence](../benchmarks/results/Settled_Basin.md)
 
+## Finite contact and dynamic channels
+
+- [finite](finite.cpp) checks analytical chord impacts, randomized segment clearance, seam traversal, two-edge support and wake, a second hit after deflection and rejected placements. [impact_lab](impact_lab.cpp) sweeps 96 starts and five receiver histories, checks the 43/44 cm and 86/87 cm transitions and replays IMP3. [M3c measurements](../benchmarks/results/Finite_Contact.md) include an independent trajectory and the M3s rerun.
+- [channel](channel.cpp) checks stepped beds, equal-head motion, a dry crest, wave speed, partial gates, mass, heat, impulse, restart and 6,000 intervention ticks. [natural_lab](natural_lab.cpp) checks backwater, flow reversal, edits, sight lines, passive arrows and VLY1/RCH1. [W6b measurements](../benchmarks/results/Channel.md) compare against the flat and graded W6a controls.
+- Run `ctest --test-dir build --output-on-failure -R "finite|channel|impact_lab|natural_lab"` after building. The two lab tests require clearing.
+
 ## Local support and terrain water
 
 - [local_support](local_support.cpp) compares a stock edit, a loaded arch and an arriving sphere against eager support, including changed reaction on a stationary footing. [spatial_contact](spatial_contact.cpp) also exercises small accelerations and failed updates. [impact_lab](impact_lab.cpp) checks the playable three-column trial and replay of timed edits.

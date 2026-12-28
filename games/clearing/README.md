@@ -8,7 +8,7 @@ The default render target and screenshots are **1920 × 1080**. The starting win
 
 ## Natural Water Lab
 
-Open [Microvoxel](../microvoxel/NaturalWaterLab.cmd) or [Traditional 3D](../traditional_3d/NaturalWaterLab.cmd). You arrive 20 seconds after filling the valley. The 280 m³ of water is finite. Follow the stream from the upper lake on the left to the waterfall above the lower lake. Watch the total as you change the terrain. It includes water in the air.
+Open [Microvoxel](../microvoxel/NaturalWaterLab.cmd) or [Traditional 3D](../traditional_3d/NaturalWaterLab.cmd). You arrive 20 seconds after filling the valley. The 280 m³ of water is finite. Press **6** to switch to the [channel](#channel-and-gate). Switching starts a fresh scene. Follow the stream from the upper lake on the left to the waterfall above the lower lake. Watch the total as you change the terrain. It includes water in the air.
 
 ![The two lakes and the winding channel between them](valley.png)
 
@@ -21,6 +21,23 @@ Open [Microvoxel](../microvoxel/NaturalWaterLab.cmd) or [Traditional 3D](../trad
 **1** returns to the valley and **2** shows the map. **V** cycles views. Drag to orbit and use **W / S** to zoom. **H** hides the HUD and arrows. **Home** resets the valley. **F5 / F9** save and restore terrain choices, water and pending falls. Loading pauses. The default folder is `%LOCALAPPDATA%\SpatialEngine\Saves\NaturalWaterLab` with separate `grid.rot` and `mesh.rot` files.
 
 The [experiment](../../benchmarks/results/Natural_Water.md) samples one bed height per square metre. Equal-height connected patches share a level. Water moves in finite steps between patches. The flow readout sums all outgoing edges at the main outlet even when arrows show just one direction. Bank relief, spray, trees and the projected tabletop scale are visual. This lab runs separately from the cabin.
+
+### Channel and gate
+
+In Natural Water Lab, press **6**, then promptly **D** to close the gate. Press **F** to show the last transfer across each section. Gold points downstream and coral points upstream. Watch the brass-capped gauge at **19 m**. At about **6 s** on the simulation clock the current still moves right while the water surface rises ahead of it. By **9 s** it flows back toward the inlet. Water behind the closed gate stays separate. **4** brings the gate and both depths into view.
+
+![An incoming surge raises the water against the closed gate](channel.png)
+
+| Control | Channel experiment |
+|---|---|
+| A / B | Add 8 m³ of warm water upstream or cold water at the far end when there is room. |
+| R / D | Drain up to 8 m³ from the far end or toggle the gate. |
+| 1–5 | View the whole flume, side profile, inlet, gate or tail. |
+| P / . / T | Pause or resume, step once while paused or toggle slow motion. |
+| Home / 6 | Reset this experiment while paused or switch to a fresh valley. |
+| F5 / F9 | Save either scene to the same client slot or load the saved scene paused. Save before switching. |
+
+The 36 m flume starts at 2 s with 66 m³. **Fall** is the difference between the two levels across the gauge, positive downhill to the right. **Flow** is the last step’s signed discharge. **Speed** samples the upstream cell and **Momentum** sums the whole reach. Gate force is a hydrostatic estimate. A solid front wall is cut away for the view. The staffs have 25 cm divisions with metre marks in gold. Water colour follows temperature. Glints follow local motion and restart their visual phase on load. The [channel](../../benchmarks/results/Channel.md) and [valley](../../benchmarks/results/Natural_Water.md) use separate experiments.
 
 ## Impact Lab
 
@@ -37,6 +54,15 @@ Open [Microvoxel](../microvoxel/ImpactLab.cmd) or [Traditional 3D](../traditiona
 | 5 | Run 2 above 3 on the same clock. The rows remain physically independent. |
 | 6 | Compare a supported pyramid under gravity with the same stack after removing its side rails. |
 | 7 | Pull a base or drop an overhead striker and trace the load through the selected column. |
+| 8 | Change the release distance and see which surface catches the gold ball. |
+
+**Trial 8.** Press **J** to pause just after the first landing. At 55 cm the ball catches the receiver’s edge. **P** continues to the tray. **K** changes the release distance and resets the rig. Repeat **K, J** for 100 cm, which clears the receiver, and 20 cm, which lands on its face. The dotted line records the path already taken.
+
+![The gold ball catches the lip of the receiver after leaving the upper ramp](ramps.png)
+
+Use **A / D** to move the starting position one centimetre down or up the launch ramp, measured from its lower lip. Try **86 cm** and **87 cm**. Pull the receiver with **X** before release or while sliding on it. **R** restores the receiver and rewinds at the selected distance. **T** slows time, **.** steps when paused and **V** cycles views, including a follow camera. **F5 / F9** save and replay the start and removal time in the shared Impact Lab slot.
+
+The [six-second experiment](../../benchmarks/results/Finite_Contact.md) uses frictionless, inelastic sphere contacts. The balls slide. The end stops, deck and two ramps are positioned solids. The posts, scales, fasteners and inlays are decorative. The contact readout uses the first load from a fixed surface after leaving the launch ramp.
 
 **Trial 7.** Select a column with **Tab**, press **X** and step once with **.** The support edit reaches the bottom sphere directly. The retained loads bring the other two into the solve. Nine bodies remain dormant. **P** runs the fall. Try **R** to rebuild, then **K** and **P** to drop the gold sphere onto an intact column. The base starts at 29.43 N and carries 39.24 N once all four balls are at rest.
 

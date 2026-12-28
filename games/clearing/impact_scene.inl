@@ -3,7 +3,61 @@
 Scene ImpactLab::scene(Style style,bool overlay) const {
     Bench b{{},style==Style::grid};
     b.wideRoom();
-    if(columns()) {
+    if(ramps()) {
+        using Track=examples::Runout;
+        // The playing surfaces come from the same placed boxes the
+        // contact query sees. Keep trim off the centre of each track.
+        b.plate(0,.035,0,1.5,.032,.315,.071,ink);
+        b.plate(0,.070,0,1.48,.008,.295,.063,brass);
+        b.plate(0,Track::floor-.03125,0,1.4375,.03125,.25,.038,enamel);
+        for(int tick=-27;tick<=27;++tick)
+            b.box({tick*.05,.122,-.251},{.005,tick%5?.013:.03,.002},cream);
+        for(double sign:{-1.,1.}) {
+            double x=sign*(Track::end+.03125);
+            b.plate(x,Track::floor+.15625,0,.03125,.15625,.25,.016,ink);
+            b.plate(x,Track::floor+.3125,0,.038,.008,.248,.017,brass);
+            for(double y:{.19,.40}) b.disk({x,y,-.252},.015,.009,silver,8);
+        }
+        for(auto id:{Track::ramp,Track::receiver}) {
+            bool high=id==Track::ramp;
+            if(!high && !receiver()) continue;
+            auto pose=stand->world(id);
+            auto panel=*stand->get(id).geometry->bounds();
+            double len=-panel.lo.x,z=panel.hi.z;
+            // Supports and brass pins on the far side of the running face.
+            for(double u:{.095,len-.095}) {
+                auto p=pose.point({-u,-.03125,.256});
+                b.plate(p.x,(p.y+.075)/2,p.z,.04,(p.y-.075)/2,.036,.016,ink);
+                b.plate(p.x,.109,p.z,.068,.034,.055,.016,steel);
+                b.disk(p,.062,.080,enamel);
+                b.disk(p,.043,.142,brass);
+            }
+            auto start=b.out.items.size();
+            b.plate(-len/2,-.0375,0,len/2,.025,z,.012,high?enamel:ink);
+            b.plate(-len/2,-.00625,0,len/2,.00625,z,.012,high?steel:brass);
+            for(double s:{-1.,1.}) {
+                for(int i=1;i*.05<len;++i) {
+                    double x=-i*.05,top=-.016,y=i%2?-.033:-.043,front=s*(z+.001);
+                    b.quad({x-.002,y,front},{x+.002,y,front},{x+.002,top,front},{x-.002,top,front},cream);
+                }
+                for(double u:{.095,len-.095}) {
+                    b.disk({-u,-.038,s*z},.017,.01,brass,12);
+                    b.disk({-u,-.038,s*(z+.006)},.009,.004,ink,6);
+                }
+            }
+            if(high && overlay) {
+                double x=-startCm*.01;
+                b.triangle({x,-.006,-z-.009},{x-.028,-.060,-z-.009},{x+.028,-.060,-z-.009},0xffba50);
+            }
+            b.place(start,pose);
+        }
+        if(overlay) for(size_t j=0;j+1<trace.size();j+=2) {
+            // Sparse centre samples, behind the ball and clear of the face.
+            auto p=trace[j]+Vec{0,0,.019};
+            if(length(trace[j]-samples[0].pose.origin)>Track::radius)
+                b.disk(p,.009,.003,cream,6);
+        }
+    } else if(columns()) {
         b.plate(0,.059,0,.88,.047,.28,.065,ink);
         b.plate(0,.108,0,.86,.006,.25,.04,brass);
         b.plate(0,catcher-.015,0,.83,.015,.22,.04,enamel);
@@ -87,7 +141,7 @@ Scene ImpactLab::scene(Style style,bool overlay) const {
         auto &body=samples[i];
         auto centre=body.pose.origin;
         double r=body.size.x;
-        bool striker=columns()?i%4==3:stack()?i==samples.size()-1:!i || (kit==1 && i==2) || (kit==5 && i==6);
+        bool striker=ramps()?!i:columns()?i%4==3:stack()?i==samples.size()-1:!i || (kit==1 && i==2) || (kit==5 && i==6);
         // Concentric inlays on both poles of a turned shell. All points
         // on its meridians share the collision radius, including the trim.
         unsigned main=striker?0xf5a541:0x2daca4;

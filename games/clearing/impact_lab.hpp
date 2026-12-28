@@ -3,9 +3,9 @@
 #include "local_support.hpp"
 
 namespace clearing {
-// Short zero-gravity flights and a gravity-driven support trial.
+// Short zero-gravity flights and gravity-driven support trials.
 class ImpactLab {
-    unsigned duration() const {return columns()?1800:stack()?240:90;}
+    unsigned duration() const {return ramps()?360:columns()?1800:stack()?240:90;}
     unsigned kit,finish{},selection{},ticks{},pairs{},groups{},peak{};
     double loss{};
     std::vector<mechanics::Body3> samples;
@@ -16,11 +16,15 @@ class ImpactLab {
     mechanics::LocalStep activity;
     std::array<unsigned,6> removed{};
     unsigned lastWake{},direct{};
+    unsigned startCm{};
+    enum class First {pending,face,edge,bed};
+    First first{};
+    std::vector<Vec> trace;
     void release(unsigned slot);
     bool released{},cached{},nudged{};
     void tap();
 public:
-    explicit ImpactLab(unsigned trial=1,unsigned surface=0);
+    explicit ImpactLab(unsigned trial=1,unsigned surface=0,unsigned releaseCm=55);
     const char *name() const;
     const auto &bodies() const {return samples;}
     unsigned selected() const {return selection;}
@@ -31,6 +35,10 @@ public:
     double bounce() const;
     bool stack() const {return kit>=6;}
     bool columns() const {return kit==7;}
+    bool ramps() const {return kit==8;}
+    unsigned releaseCm() const {return startCm;}
+    bool receiver() const {return !removed[0];}
+    const char *landing() const;
     const auto &report() const {return activity;}
     unsigned latestWake() const {return lastWake;}
     unsigned directWake() const {return direct;}

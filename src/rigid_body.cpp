@@ -427,8 +427,10 @@ SupportStep settle(std::span<Body3> bodies,double dt,Vec gravity,
         auto p=b.pose.origin;
         auto extent=Vec{1,1,1}*(b.size.x*1.5+1e-10);
         hulls.push_back({p-extent,p+extent});
-        for(auto plane:local.empty()?planes:std::span<const BallPlane>(local[i]))
+        if(local.empty()) for(auto plane:planes)
             constrain(i,contacts::wall,plane.inward,dot(p,plane.inward)-b.size.x-plane.offset,.5*b.size.x);
+        else for(auto plane:local[i])
+            constrain(i,contacts::wall,plane.inward,-plane.offset-b.size.x,.5*b.size.x);
     }
     discover(staged,hulls,SweepAxis::adaptive,result.candidates,[&](size_t i,size_t j){
         auto &a=staged[i],&b=staged[j];

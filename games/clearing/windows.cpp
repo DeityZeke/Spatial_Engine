@@ -246,7 +246,7 @@ struct Game {
         player.pitch=v[1];
         distance=v[2];
         if(valley) {
-            auto pose=NaturalLab::view(gearView);
+            auto pose=valley->view(gearView);
             player.yaw=pose.yaw;player.pitch=pose.pitch;distance=pose.distance;
         } else if(workbench()) {
             constexpr double pipes[][3]={{-.12,-.19,3.10},{0,0,3.04},{-.68,-.33,3.34},
@@ -263,10 +263,13 @@ struct Game {
                                            {-.28,-1.25,1.90},{.40,-.23,.72}};
             constexpr double pyramids[][3]={{-.47,-.48,2.86},{0,-.22,2.24},{-.78,-.71,2.94},
                                             {0,-1.41,2.79},{.4,-.66,.85}};
+            constexpr double ramps[][3]={{-.15,-.16,2.32},{0,0,2.28},{-.70,-.38,2.44},
+                                         {.26,-.26,1.18},{.07,-.12,.87}};
             constexpr double wheels[][3]={{-.21,-.21,3.23},{0,0,3.05},{.68,-.45,3.32},
                                           {-.23,-.16,1.14},{.25,-.19,1.36}};
             auto &pose=wheel?wheels[gearView]:pipeLab?pipes[gearView]:lever?levers[gearView]:sluice?gates[gearView]:
-                       spill?trays[gearView]:impact?(impact->stack()?pyramids[gearView]:impacts[gearView]):lanes[gearView];
+                       spill?trays[gearView]:impact && impact->ramps()?ramps[gearView]:
+                       impact?(impact->stack()?pyramids[gearView]:impacts[gearView]):lanes[gearView];
             player.yaw=pose[0];player.pitch=pose[1];distance=pose[2];
         } else if(blocks) {
             constexpr double presets[][3]={{-.16,-.19,2.38},{0,0,2.30},{-.68,-.29,2.4},
@@ -320,7 +323,7 @@ struct Game {
                 else if(sluice) sluice.emplace();
                 else if(wheel) wheel.emplace(wheel->governorLab()?10:2,Race{180});
                 else if(spill) spill.emplace();
-                else if(valley) valley.emplace();
+                else if(valley) valley->reset();
                 else if(traction) traction.emplace();
                 else if(impact) impact.emplace();
                 else if(blocks) blocks.emplace();
@@ -354,7 +357,7 @@ struct Game {
                     save::publish(file,pairedLab()?withPair([](auto &lab,const char *) {
                         return lab.checkpoint();
                     }):machine->checkpoint());
-                    notice=pipeLab?"Pipe saved":valley?"Valley saved":spill?"Spill saved":sluice?"Sluice saved":"Assembly saved";
+                    notice=pipeLab?"Pipe saved":valley?"Water saved":spill?"Spill saved":sluice?"Sluice saved":"Assembly saved";
                 } else {
                     if(pipeLab) {
                         pipeLab=PipeLab::restore(save::read(file));
@@ -375,6 +378,8 @@ struct Game {
                         slowTick=0;
                     } else if(valley) {
                         valley=NaturalLab::restore(save::read(file));
+                        gearView=0;
+                        viewPair();
                         slowTick=0;
                     } else if(traction) {
                         traction=TractionLab::restore(save::read(file));
@@ -430,6 +435,13 @@ struct Game {
             if(valley && k>='1' && k<='5') {
                 gearView=unsigned(k-'1');
                 viewPair();
+            } else if(valley && k=='6') {
+                notice=valley->key(k);
+                gearView=0;
+                viewPair();
+                paused=contactSlow=false;
+                slowTick=0;
+                until=GetTickCount64()+1600;
             } else if(k=='V') {
                 gearView=(gearView+1)%5;
                 viewPair();
@@ -438,7 +450,7 @@ struct Game {
                 slowTick=0;
             } else if(canStep() && k==VK_OEM_PERIOD && paused) gearTick();
             else if(auto message=withPair([k](auto &lab,const char *){return lab.key(k);})) {
-                if(impact && k>='1' && k<='7') viewPair();
+                if(impact && k>='1' && k<='8') {gearView=0;viewPair();}
                 if(impact || ((workbench() || blocks || mill || yawLab) ? (k>=(lever?'0':'1') && k<='9') || (wheel && k=='C') : peg ? k>='1' && k<=(peg->perpendicular()?'9':'7') :
                    ((k>='1' && k<='3') || k=='M' || k=='C') && (train?train->body().accepted().time:gearLab->time())==0)) {
                     paused=true;

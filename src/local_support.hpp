@@ -8,6 +8,9 @@ namespace spatial::mechanics {
 struct LocalStep {
     size_t active{},moved{},dormant{},candidates{},contacts{},iterations{},passes{},seeds{},
            islands{},visits{},edges{},refitted{},reused{},largest{};
+    // Positive fixed impulses by witness. 'edges' above counts loaded
+    // sphere pairs. All four counts include retained support.
+    size_t faces{},edgesHit{},corners{};
     double lossJ{},integrationJ{};
     Vec wallImpulse{};
 };
@@ -19,11 +22,14 @@ class LocalSupport {
     struct Site {
         size_t order;
         unsigned material;
+        std::uint16_t edgesHit{},corners{};
         double radius,density;
         Vec velocity,spin;
         std::vector<DomainId> loads;
         size_t contacts{};
         Vec reaction{};
+        DomainId support{};
+        unsigned feature{};
     };
     std::map<DomainId,Site> sites;
     std::shared_ptr<const Domains> placements,supports;
@@ -31,17 +37,23 @@ class LocalSupport {
     double time{},interval{};
     Revision cursor{};
     Vec acceleration{},reaction{};
-    size_t links{},loaded{};
+    size_t links{},loaded{},edgesHit{},corners{};
     Body3 sample(DomainId) const;
 public:
     explicit LocalSupport(std::vector<Body3>);
     // Supply successive snapshots and the paired journal from ONE owner.
-    // Fixed geometry edits occur at accepted boundaries. Moving bodies
-    // use continuous drift within the bounded settleBalls step.
+    // Fixed geometry edits occur at accepted boundaries. Box and GridBox
+    // solids may be arbitrarily oriented. Each trial drift is bounded by
+    // half a radius. Retry with shorter steps if a trial exceeds this.
     LocalStep step(double dt,Vec gravity,std::shared_ptr<const Domains> fixed,
                    const Journal &,std::span<const DomainId> remove={});
     std::vector<Body3> bodies() const;
     Vec reactionImpulse(DomainId id) const {return sites.at(id).reaction;}
+    // Strongest positive fixed impulse for this body (lowest domain ID
+    // on an exact tie). Zero means no load directly from a fixed solid.
+    DomainId supportId(DomainId id) const {return sites.at(id).support;}
+    bool onEdge(DomainId id) const {return sites.at(id).feature==2;}
+    bool onCorner(DomainId id) const {return sites.at(id).feature==3;}
     size_t bytes() const;
 };
 } // namespace spatial::mechanics

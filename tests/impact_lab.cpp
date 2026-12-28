@@ -1,4 +1,5 @@
 #include "impact_lab.hpp"
+#include "runout.hpp"
 #include <source_location>
 #include <string>
 
@@ -7,8 +8,70 @@ namespace {
 void check(bool ok,std::source_location loc=std::source_location::current()) {
     if(!ok) throw std::runtime_error("impact lab line "+std::to_string(loc.line()));
 }
+void ramps() {
+    using Track=spatial::examples::Runout;
+    ImpactLab lab;
+    lab.key('8');
+    for(auto expected:{"Ramp edge","Tray","Ramp face"}) {
+        lab.key('J');
+        check(std::string(lab.landing())==expected);
+        auto saved=lab.checkpoint();
+        auto copy=ImpactLab::restore(saved);
+        check(saved==copy.checkpoint() && std::string(copy.landing())==expected);
+        for(auto style:{Style::grid,Style::mesh}) {
+            auto shown=lab.scene(style,true);
+            check(shown.items.size()<32768 && shown.items.size()>lab.scene(style,false).items.size());
+        }
+        while(!lab.resting()) {lab.advance();copy.advance();}
+        for(unsigned i=0;i<3;++i) check(lab.bodies()[i].checkpoint()==copy.bodies()[i].checkpoint());
+        if(expected==std::string("Ramp face")) check(lab.bodies()[0].pose.origin.x<0);
+        if(expected==std::string("Tray")) check(lab.bodies()[0].pose.origin.x>0);
+        lab.key('K');
+    }
+    // Starts on either side of the two transitions from the ballistic control.
+    for(auto cm:{43u,44u,86u,87u}) {
+        ImpactLab near(8,0,cm);
+        near.key('J');
+        check(std::string(near.landing())==(cm==43?"Ramp face":cm==87?"Tray":"Ramp edge"));
+    }
+    // Probe every selectable start, including grazing and near-balanced edge
+    // contacts. Remove the lower ramp before, during and after contact.
+    for(unsigned cm=10;cm<=105;++cm) {
+        for(int remove:{-1,0,37,57,71}) {
+            ImpactLab trial(8,0,cm);
+            auto total=[&] {
+                double e=trial.lossJ();
+                for(auto &b:trial.bodies()) e+=b.kinetic()+9.81*b.mass()*b.pose.origin.y;
+                return e;
+            };
+            auto energy=total();
+            for(int i=0;!trial.resting();++i) {
+                if(i==remove) {
+                    trial.key('X');
+                    check(!trial.receiver() && trial.pending());
+                    if(cm==55) trial=ImpactLab::restore(trial.checkpoint());
+                }
+                trial.advance();
+                for(auto &b:trial.bodies()) {
+                    check(b.pose.origin.y>=Track::floor+Track::radius-1e-8);
+                    check(std::abs(b.pose.origin.x)<=Track::end-Track::radius+1e-8);
+                }
+            }
+            check(std::abs(total()-energy)<1e-7);
+            if(remove==0) check(std::string(trial.landing())=="Tray");
+        }
+    }
+    lab.key('A');
+    check(lab.releaseCm()==54);
+    lab.key('D');
+    check(lab.releaseCm()==55);
+    auto saved=lab.checkpoint();
+    saved[4]=0;
+    try {ImpactLab::restore(saved);check(false);} catch(const std::invalid_argument &) {}
+}
 }
 int main() {
+    ramps();
     for(bool baseFirst:{false,true}) {
         ImpactLab columns(7);
         check(std::abs(columns.supportN()-29.43)<1e-7);

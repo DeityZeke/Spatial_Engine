@@ -2,7 +2,17 @@
 #include <numbers>
 
 namespace clearing {
-NaturalLab::View NaturalLab::view(unsigned i) {
+NaturalLab::View NaturalLab::view(unsigned i) const {
+    if(reach()) {
+        constexpr View poses[]{
+            {{18,1.75,12},-.11,-.54,20.4,"Flume"},
+            {{18,1.75,12},0,-.20,18.9,"Profile"},
+            {{6.4,1.96,12},-.43,-.51,7.7,"Inlet"},
+            {{27,2.19,12},.46,-.46,6.4,"Gate"},
+            {{31.4,1.86,12},-.56,-.65,7.7,"Tail"}
+        };
+        return poses[i%std::size(poses)];
+    }
     // The camera looks towards +Z at yaw zero. The main cut runs west
     // to east. The falls view looks back up the lip from the lower lake.
     constexpr View poses[]{
@@ -15,16 +25,41 @@ NaturalLab::View NaturalLab::view(unsigned i) {
     return poses[i%std::size(poses)];
 }
 
+NaturalLab NaturalLab::restore(records::View bytes) {
+    if(records::Reader{bytes}.get()==0x31484352)
+        return NaturalLab(Reach::restore(bytes));
+    return NaturalLab(Valley::restore(bytes));
+}
+void NaturalLab::reset() {
+    *this=reach()?NaturalLab(Reach{}):NaturalLab{};
+}
+void NaturalLab::advance() {
+    if(auto *r=std::get_if<Reach>(&experiment)) {
+        r->advance();
+        // Animate glints with the integrated local velocity. A changing
+        // current must not retroactively change the travelled distance.
+        for(unsigned i=0;i<drift.size();++i) {
+            double x=drift[i]+r->water.velocity(i)*OpenChannel::dt;
+            drift[i]=x-std::floor(x);
+        }
+    } else std::get<Valley>(experiment).advance();
+}
 unsigned NaturalLab::terrainKey() const {
+    if(auto *r=reach()) return 16u+r->closed();
+    const auto &valley=body();
     return valley.dammed()+2*valley.diverted()+4*valley.excavated()+8*valley.raised();
 }
 const char *NaturalLab::key(int k) {
+    if(k=='6') {
+        *this=reach()?NaturalLab{}:NaturalLab(Reach{});
+        return reach()?"Channel   /   D closes the gate":"Valley   /   D raises the dam";
+    }
     if(k=='F') {
         flow=!flow;
-        return flow?"Flow arrows and water ledger":"Water surface";
+        return flow?(reach()?"Last flow   /   Gold downstream   Coral upstream":"Flow arrows and water ledger"):"Water surface";
     }
     try {
-        auto message=valley.key(k);
+        auto message=std::visit([&](auto &scene){return scene.key(k);},experiment);
         return message && *message?message:nullptr;
     } catch(const std::invalid_argument &) {
         return "Edit outside supported range";
@@ -64,6 +99,15 @@ struct Surface {
     void quad(Vec a,Vec b,Vec c,Vec d,unsigned colour) {
         triangle(a,b,c,colour);
         triangle(a,c,d,colour);
+    }
+    void log(Vec a,Vec d,Vec u,Vec v,unsigned tone,unsigned end=0x03c48c4e) {
+        for(int i=0;i<8;++i) {
+            auto side=[&](int j){return a+u*std::cos(tau*j/8)+v*std::sin(tau*j/8);};
+            auto p=side(i),q=side(i+1);
+            quad(p,q,q+d,p+d,tone);
+            triangle(a+d,p+d,q+d,end);
+            triangle(a,p,q,end);
+        }
     }
     void pine(Vec p,double h,double seed) {
         // Whorled branches taper in three offset fans around a leaning stem.
@@ -143,10 +187,13 @@ unsigned grass(int x,int z) {
     double cluster=std::sin(.32*x+.87*z)+std::cos(x*.45-z*.21);
     return shades[std::clamp(int(1.7+cluster*.72+.45*noise(x,z,6)),0,3)];
 }
+#include "reach_scene.inl"
 }
 
 Scene NaturalLab::terrain(Style style) const {
+    if(auto *r=reach()) return flume(*r,style);
     Surface b(style);
+    const auto &valley=body();
     const auto &w=valley.water;
     b.s.items.reserve(13500);
     for(int z=-2*skirt;z<2*(depth+skirt)-1;++z) for(int x=-2*skirt;x<2*(width+skirt)-1;++x) {
@@ -165,28 +212,20 @@ Scene NaturalLab::terrain(Style style) const {
         auto c=centre(Valley::dam,w.floor(Valley::dam));
         // Horizontal timber courses and iron-banded uprights identify
         // the lifted bed at the dam. These details carry no extra water.
-        auto log=[&](Vec a,Vec d,Vec u,Vec v,unsigned tone) {
-            for(int i=0;i<8;++i) {
-                auto side=[&](int j){return a+u*std::cos(tau*j/8)+v*std::sin(tau*j/8);};
-                auto p=side(i),q=side(i+1);
-                b.quad(p,q,q+d,p+d,tone);
-                b.triangle(a+d,p+d,q+d,0x03c48c4e);
-                b.triangle(a,p,q,0x03c48c4e);
-            }
-        };
         for(int j=0;j<11;++j)
-            log(c+Vec{.28,-.07-.22*j,-.73},{0,0,1.46},{.14,0,0},{0,.12,0},j%2?0x03985b30:0x03834f28);
+            b.log(c+Vec{.28,-.07-.22*j,-.73},{0,0,1.46},{.14,0,0},{0,.12,0},j%2?0x03985b30:0x03834f28);
         for(double side:{-.5,.5}) {
-            log(c+Vec{.44,-2.51,side},{0,2.62,0},{.085,0,0},{0,0,.085},0x03543527);
-            for(double y:{-.11,-.91}) log(c+Vec{.44,y,side},{0,.06,0},{.09,0,0},{0,0,.09},0x083d3f45);
+            b.log(c+Vec{.44,-2.51,side},{0,2.62,0},{.085,0,0},{0,0,.085},0x03543527);
+            for(double y:{-.11,-.91}) b.log(c+Vec{.44,y,side},{0,.06,0},{.09,0,0},{0,0,.09},0x083d3f45);
         }
     }
     return std::move(b.s);
 }
 
 Scene NaturalLab::woodland(Style style) const {
+    if(reach()) return flumeBanks(style);
     Surface b(style);
-    const auto &w=valley.water;
+    const auto &w=body().water;
     b.s.items.reserve(7500);
     for(int z=-skirt;z<depth+skirt;++z) for(int x=-skirt;x<width+skirt;++x) {
         double y=ground(w,x,z),u=noise(x,z,4),v=noise(x,z,5);
@@ -284,8 +323,9 @@ void tumble(Surface &b,const Flight &packet,double landing,double time,bool deta
 }
 
 Scene NaturalLab::surface(bool hud) const {
+    if(auto *r=reach()) return flumeWater(*r,drift,hud && flow);
     Surface b;
-    const auto &w=valley.water;
+    const auto &w=body().water;
     b.s.items.reserve(1900);
     for(int z=0;z<depth;++z) for(int x=0;x<width;++x) {
         unsigned i=z*width+x;

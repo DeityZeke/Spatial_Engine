@@ -4,6 +4,12 @@
 
 [Master §§15.3 and 16](../Spatial_Engine_Design_v0.3.md#153-water-cycle-moisture-and-weather) and [environmental contracts](../Environmental_and_Resource_Systems.md#8-fluids-irregular-reservoirs-and-occupied-pathways) govern this investigation. W1 and W2 have a bounded transition in W2b. W3 covers a filled path. One moving-load trial connects it to M2c. Broader environmental and hydraulic coupling remains research.
 
+## W6b results and remaining comparisons
+
+[The channel experiment](../../benchmarks/results/Channel.md) implements the one-dimensional candidate described below. A 1 cm rise reached the 19 m gauge at 2.32 s in the 36 m test. The thermal signal crossed its threshold later at 3.48 s. With the gate closed at 2 s, flow continued up the local surface gradient before reversing at 7.37 s. [Tests](../../tests/channel.cpp) separate equal-head movement, small-signal speed and the reaction of a dry step. The W6a flat instead changes everywhere at once.
+
+Before extending to a branched valley, compare a finite tail basin with a longer resolved reach, including downstream fill, signed backflow, partial closure and a restart during reversal. Preserve the existing two owners at the boundary. A transfer must commit or reject on both sides. Separately test static displacement by an immersed solid with the existing capacity law before adding motion or drag. Lateral inundation and wave providers remain proposals.
+
 ## W6a terrain and the next channel comparison
 
 The [Natural Water Lab](../../games/clearing/README.md#natural-water-lab) uses [domain queries and equal-bed terraces](../../src/natural_water.cpp). The [measurements](../../benchmarks/results/Natural_Water.md) include split and merged basins, branching paths and in-flight interception. The model is useful for head-driven drainage. It can reverse a difference in head but does not carry a current through a moment of equal head. Water placed anywhere on one flat terrace affects its full length immediately.

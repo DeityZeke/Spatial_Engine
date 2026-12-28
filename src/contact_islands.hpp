@@ -25,6 +25,8 @@ using Rows=std::span<Row>;
 std::vector<Island> partition(Bodies,std::vector<Row> &);
 Solution resolve(Bodies,Rows,double restitution);
 // Use the same reference solve with individually qualified fixed faces.
+// Each BallPlane uses world axes centred on that sphere's starting pose.
+// Keeping the offset relative avoids subtracting distant world projections.
 // The final impulse rows are scratch used to derive local rest evidence.
 SupportStep settleLocal(Bodies,double,Vec,std::span<const std::vector<BallPlane>>,std::vector<Row> &);
 } // namespace spatial::mechanics::contacts

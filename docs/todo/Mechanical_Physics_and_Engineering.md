@@ -3,6 +3,10 @@
 **Spatial Engine • Deferred design and experiment brief**  
 Version 0.1 · 24 December 2026 · Proposal, not implementation authorization
 
+### Finite contacts and channel movement
+
+27 December 2026. [M3c](../../benchmarks/results/Finite_Contact.md) demonstrates sphere motion past finite, oriented corners, edges and faces. [W6b](../../benchmarks/results/Channel.md) measures currents and backwater. Keep the earlier controls. Next compare tangential impulses on an incline and hydrostatic displacement in a finite basin separately. Bring them together with a floating object only once a shared owner can account for displaced water, signed current, gravity, drag, contact reactions and work. A useful later test would float a log past a bend, lodge it against a dam and measure changed discharge upstream.
+
 ### Local support checkpoint
 
 27 December 2026. [M3s](../Physics_and_Spatial_Services.md#local-support) uses the shared placement service and change history in [Impact Lab trial 7](../../games/clearing/README.md#impact-lab). [Measurements](../../benchmarks/results/Local_Support.md) separate local activation, synchronized collapse, discovery and discrete loss. [Compound mass](../../src/compound_mass.hpp) is a separate read-only calculation. Next compare finite edge witnesses and split impact times against the bounded controls. Keep material pose, inertia and motion at the same accepted revision before extending the lab to moving stock.

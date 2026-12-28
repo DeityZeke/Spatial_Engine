@@ -8,9 +8,9 @@
 
 ## Build and play
 
-Open [Natural Water Lab](games/clearing/README.md#natural-water-lab) in [Microvoxel](games/microvoxel/NaturalWaterLab.cmd) or [Traditional 3D](games/traditional_3d/NaturalWaterLab.cmd). Press **4, D** to dam the stream, then **B** to give the water another route. **3, L** changes the landing under the waterfall. [Measurements](benchmarks/results/Natural_Water.md).
+Open [Natural Water Lab](games/clearing/README.md#natural-water-lab) in [Microvoxel](games/microvoxel/NaturalWaterLab.cmd) or [Traditional 3D](games/traditional_3d/NaturalWaterLab.cmd). Press **6, D, F** to close a gate on an incoming surge. Watch the arrows at 19 m [change direction](benchmarks/results/Channel.md). In the valley, **4, D** dams the stream and **B** opens a bypass. **3, L** changes the landing under the waterfall. [Measurements](benchmarks/results/Natural_Water.md).
 
-Open [Impact Lab](games/clearing/README.md#impact-lab) in [Microvoxel](games/microvoxel/ImpactLab.cmd) or [Traditional 3D](games/traditional_3d/ImpactLab.cmd). Try **7, X, .** to pull a plate and see [which bodies wake](benchmarks/results/Local_Support.md). Press **5, J, P** to compare touching and separated rows. Then try **6, X, P** to release a pyramid under gravity. **K, P** repeats the release with a small sideways tap. [Measurements and limits](benchmarks/results/Impact.md).
+Open [Impact Lab](games/clearing/README.md#impact-lab) in [Microvoxel](games/microvoxel/ImpactLab.cmd) or [Traditional 3D](games/traditional_3d/ImpactLab.cmd). Press **8, J** to catch the first landing, then **K, J** to try another release on [finite ramps](benchmarks/results/Finite_Contact.md). Try **7, X, .** to pull a plate and see [which bodies wake](benchmarks/results/Local_Support.md). Press **5, J, P** to compare touching and separated rows. Then try **6, X, P** to release a pyramid under gravity. **K, P** repeats the release with a small sideways tap. [Measurements and limits](benchmarks/results/Impact.md).
 
 Try the water counterweight in [Lever Lab](games/clearing/README.md#lever-lab) in [Microvoxel](games/microvoxel/LeverLab.cmd) or [Traditional 3D](games/traditional_3d/LeverLab.cmd). Press **0**, **P**, then **Space**. Opening the valve tips the beam as water shifts to the lower side. Use **D** to drive it back and **X** to let go.
 

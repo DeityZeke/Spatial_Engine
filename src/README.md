@@ -6,11 +6,17 @@ The [experiment](../docs/decisions/Foundation_Experiment.md) uses value copies f
 
 ## Local support and mass properties
 
-[LocalSupport](local_support.hpp) advances spheres at one accepted time under common acceleration. Supply stable body IDs and successive fixed [Domains](spatial.hpp) snapshots paired with one owner's [Journal](changes.hpp). Edits to fixed geometry take effect at a step boundary. A separate list can retire bodies. [The solver](local_support.cpp) looks up the old and new supports, follows loaded neighbours and checks trial drifts against dormant candidates before accepting a step. Fixed supports use translated axis-aligned solid faces covering the possible transverse drift. An unresolved edge, missing evidence, overlapping ID in a support query or excessive drift rejects the step.
+[LocalSupport](local_support.hpp) advances spheres at one accepted time under common acceleration. Supply stable body IDs and successive fixed [Domains](spatial.hpp) snapshots paired with one owner's [Journal](changes.hpp). Edits to fixed geometry take effect at a step boundary. A separate list can retire bodies. [The solver](local_support.cpp) looks up the old and new supports, follows loaded neighbours and checks trial drifts against dormant candidates before accepting a step. Fixed supports accept finite, rigidly oriented boxes and aligned grid boxes. The [M3c path](../benchmarks/results/Finite_Contact.md) resolves faces, edges and corners for sphere motion up to half a radius per step. Unsupported candidates such as triangles, missing evidence, initial penetration beyond tolerance, an overlapping ID in a support query or excessive drift reject the step. Use local frames. The contact solver works with sphere-relative plane offsets in world axes. `supportId` reports the strongest loaded fixed domain, or zero. `onEdge` and `onCorner` classify that same witness. `LocalStep::edges` still counts loaded sphere pairs.
 
 Moving poses live in paged placements. The private sphere boxes supply conservative candidates only. Mechanical records retain the remaining body properties, loaded links and reactions. Read all bodies only when needed. The [cost study](../benchmarks/results/Local_Support.md) separates full reads from local updates and compares against eager and whole-packet support. General moving stock, arbitrary external forces and swept edits of fixed obstacles remain open.
 
 [compoundMass](compound_mass.hpp) derives a part's mass, local centre and complete symmetric inertia about that centre from the accepted material fragments and densities. It returns the part ID and body revision. It creates no additional stock. The [test](../tests/compound_mass.cpp) checks the derived tensor separately from the sphere solver.
+
+## Open channels
+
+[OpenChannel](channel.hpp) takes a horizontal rigid frame, fixed width, uniform section length and a snapshot of the bed. Each section owns its liquid and signed momentum. A single gate can restrict a fraction of a section interface. The [solver](channel.cpp) subdivides each 1/60 s interval by wave speed, stages exchanges, and returns total longitudinal impulse. Read the last mean transfer through a section's right face with `discharge(i)`. Read the current depth-averaged velocity with `velocity(i)`. These differ during a transient. Gate force reports the hydrostatic component only.
+
+The [reach](../examples/reach.cpp) and [valley](../examples/valley.cpp) are alternative fixtures for the two clients. A channel restore checks frame, bed, dimensions, liquid ledger and motion. Wave attenuation, thermal transport and finite arrivals have [separate controls](../benchmarks/results/Channel.md).
 
 ## Terrain water
 

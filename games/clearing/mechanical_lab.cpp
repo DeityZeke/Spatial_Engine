@@ -7,6 +7,7 @@
 #include "block_lab.hpp"
 #include "traction_lab.hpp"
 #include "impact_lab.hpp"
+#include "runout.hpp"
 #include "spill_lab.hpp"
 #include "pipe_lab.hpp"
 #include "lever_lab.hpp"

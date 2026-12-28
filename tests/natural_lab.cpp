@@ -36,8 +36,74 @@ void inspect(const NaturalLab &lab) {
     }
     check(state==lab.checkpoint());
 }
+
+void flumeViews(const NaturalLab &lab) {
+    const auto &water=lab.reach()->water;
+    auto before=lab.checkpoint();
+    auto surface=lab.surface(false);
+    for(auto style:{Style::grid,Style::mesh}) {
+        auto bed=lab.terrain(style),bank=lab.woodland(style);
+        check(!bed.items.empty() && !bank.items.empty() && !surface.items.empty());
+        check(bed.items.size()+bank.items.size()+11520<=32768);
+        // The near ridge previously obscured the central wave at the
+        // low profile camera. Check sight lines along the exposed wall.
+        auto v=lab.view(1);
+        auto eye=NaturalLab::project(v.focus-Vec{0,std::sin(v.pitch),std::cos(v.pitch)}*v.distance);
+        for(double x:{3.5,10.5,17.5,22.5,30.5,33.5}) {
+            Vec ray=NaturalLab::project({x,1.12,11})-eye;
+            check(!bed.first(eye,ray,length(ray)).closestKnown);
+            check(!bank.first(eye,ray,length(ray)).closestKnown);
+        }
+        // Check the water on both sides of the closed gate and the
+        // observations either side of the brass-capped middle staff.
+        for(auto i:{0u,18u,19u,26u,27u,35u}) {
+            Vec high=NaturalLab::project({i+.5,8.,12.});
+            auto height=[&](const Scene &s) {
+                auto hit=s.first(high,{0,-1,0},3.);
+                check(hit.complete && hit.closestKnown);
+                return 8.-6.*hit.closestKnown->metres;
+            };
+            check(std::abs(height(bed)-water.floor(i))<1e-7);
+            if(water.depth(i)>.0001)
+                check(std::abs(height(surface)-water.level(i))<1e-7);
+        }
+    }
+    check(lab.checkpoint()==before);
+}
+
+void dynamicChannel() {
+    NaturalLab lab;
+    auto valley=lab.checkpoint();
+    check(lab.key('6') && lab.reach());
+    auto start=lab.checkpoint();
+    check(lab.terrainKey()==16 && !lab.reach()->closed());
+    flumeViews(lab);
+    check(lab.key('D') && lab.reach()->closed() && lab.terrainKey()==17);
+    const auto &water=lab.reach()->water;
+    for(int i=0;i<240;++i) lab.advance();
+    check(water.discharge(18)>0 && water.level(19)>water.level(18));
+    check(water.gateForce()>0 && water.discharge(26)==0.);
+    auto before=lab.checkpoint();
+    check(lab.key('F') && lab.arrows() && lab.surface(true).items.size()>lab.surface(false).items.size());
+    check(before==lab.checkpoint());
+    flumeViews(lab);
+    auto copy=NaturalLab::restore(before);
+    check(copy.reach() && !copy.arrows() && copy.reach()->closed());
+    for(int i=0;i<180;++i) {lab.advance();copy.advance();}
+    check(water.discharge(18)<0 && lab.checkpoint()==copy.checkpoint());
+    check(lab.key('B') && std::abs(water.m3()-74.)<1e-8);
+    check(lab.key('R') && std::abs(water.m3()-66.)<1e-8);
+    check(lab.key('A') && std::abs(water.m3()-74.)<1e-8);
+    check(lab.key('D') && !lab.reach()->closed());
+    lab.reset();
+    check(lab.checkpoint()==start && !lab.arrows());
+    check(lab.key('6') && !lab.reach() && lab.checkpoint()==valley);
+    before.back()^=1;
+    try {NaturalLab::restore(before);check(false);} catch(const std::invalid_argument &) {}
+}
 }
 int main() {
+    dynamicChannel();
     NaturalLab lab;
     check(!lab.body().water.flights().empty());
     inspect(lab);

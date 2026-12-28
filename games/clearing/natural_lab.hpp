@@ -1,33 +1,39 @@
 #pragma once
 #include "clearing.hpp"
+#include "reach.hpp"
 #include "valley.hpp"
+#include <variant>
 
 namespace clearing {
 using spatial::examples::Valley;
-// A passive landscape view over the same water experiment in both games.
-// Only the Valley owns physical state. Camera and diagnostic choices do
-// not enter the checkpoint or feed back into the hydraulic step.
+using spatial::examples::Reach;
+// Each scene owns its experiment. The camera, current markers and diagnostics
+// never enter the physics checkpoint or feed back into the hydraulic step.
 class NaturalLab {
-    Valley valley;
+    std::variant<Valley,Reach> experiment;
     bool flow{};
-    explicit NaturalLab(Valley state):valley(std::move(state)) {}
+    std::array<double,Reach::length> drift{};
+    explicit NaturalLab(Valley state):experiment(std::move(state)) {}
+    explicit NaturalLab(Reach state):experiment(std::move(state)) {}
 public:
     NaturalLab()=default;
     struct View {Vec focus;double yaw,pitch,distance;const char *name;};
-    static View view(unsigned);
+    View view(unsigned) const;
     // The lab uses a tabletop projection to keep the landscape within the
     // clearing preview's fixed fog and ray range. All queries remain in SI.
     static Vec project(Vec p) {return p*(1./6.)+Vec{8.,0,8.};}
-    const Valley &body() const {return valley;}
+    const Valley &body() const {return std::get<Valley>(experiment);}
+    const Reach *reach() const {return std::get_if<Reach>(&experiment);}
     bool arrows() const {return flow;}
-    bool resting() const {return valley.water.resting();}
-    void advance() {valley.advance();}
+    bool resting() const {return reach()?reach()->water.resting():body().water.resting();}
+    void advance();
+    void reset();
     unsigned terrainKey() const;
     const char *key(int);
     Scene terrain(Style) const;
     Scene woodland(Style) const;
     Scene surface(bool hud) const;
-    save::Bytes checkpoint() const {return valley.checkpoint();}
-    static NaturalLab restore(records::View bytes) {return NaturalLab(Valley::restore(bytes));}
+    save::Bytes checkpoint() const {return reach()?reach()->checkpoint():body().checkpoint();}
+    static NaturalLab restore(records::View);
 };
 }

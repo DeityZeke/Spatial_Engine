@@ -1,4 +1,5 @@
 #include "impact_lab.hpp"
+#include "runout.hpp"
 #include <numbers>
 
 namespace clearing {
@@ -29,8 +30,8 @@ const Domains &tray(bool released) {
 }
 }
 
-ImpactLab::ImpactLab(unsigned trial,unsigned surface):kit(trial),finish(surface) {
-    records::valid(kit>=1 && kit<=7 && finish<std::size(rebound));
+ImpactLab::ImpactLab(unsigned trial,unsigned surface,unsigned cm):kit(trial),finish(surface),startCm(cm) {
+    records::valid(kit>=1 && kit<=8 && finish<std::size(rebound));
     auto sphere=[&](Vec p,double vx=0) {
         constexpr double density=.75/(std::numbers::pi*radius*radius*radius); // 1 kg
         samples.push_back({samples.size()+1,finish+1,mechanics::Solid::ball,{radius,0,0},
@@ -94,27 +95,52 @@ ImpactLab::ImpactLab(unsigned trial,unsigned surface):kit(trial),finish(surface)
         selection=4;
         break;
     }
+    case 8:
+        stand=examples::Runout::stand();
+        samples=examples::Runout::balls(cm);
+        rack.emplace(samples);
+        trace.reserve(duration()+1);
+        trace.push_back(samples.front().pose.origin);
+        break;
     }
 }
 const char *ImpactLab::name() const {
-    constexpr const char *names[]={"Opposed","Touching","30 mm gaps","3D fork","Both rows","Pyramid","Columns"};
+    constexpr const char *names[]={"Opposed","Touching","30 mm gaps","3D fork","Both rows","Pyramid","Columns","Ramps"};
     return names[kit-1];
+}
+const char *ImpactLab::landing() const {
+    constexpr const char *names[]{"Pending","Ramp face","Ramp edge","Tray"};
+    return names[unsigned(first)];
 }
 double ImpactLab::bounce() const {return rebound[finish];}
 void ImpactLab::advance() {
     if(resting()) return;
-    if(columns()) {
+    if(columns() || ramps()) {
         auto next=*rack;
         mechanics::LocalStep q;
         double dissipated=0;
         size_t peakWake=0,seeds=0;
-        for(int i=0;i<2;++i) {
-            q=next.step(World::step/2,{0,-9.81,0},stand,journal);
+        // The three-ball fixture resolves near-grazes at 960 Hz. The
+        // columns keep their original 120 Hz replay and work budget.
+        int substeps=ramps()?16:2;
+        First landing=first;
+        for(int i=0;i<substeps;++i) {
+            q=next.step(World::step/substeps,examples::Runout::gravity,stand,journal);
             dissipated+=q.lossJ+q.integrationJ;
             if(q.active>peakWake) {peakWake=q.active;seeds=q.seeds;}
+            if(ramps() && landing==First::pending) {
+                auto id=samples[0].id;
+                auto support=next.supportId(id);
+                if(support && support!=examples::Runout::ramp)
+                    landing=support!=examples::Runout::receiver?First::bed:
+                            next.onEdge(id)?First::edge:First::face;
+            }
         }
         if(peakWake>lastWake) {lastWake=unsigned(peakWake);direct=unsigned(seeds);}
         samples=next.bodies();
+        first=landing;
+        if(ramps() && length(samples.front().pose.origin-trace.back())>.021)
+            trace.push_back(samples.front().pose.origin);
         *rack=std::move(next);
         activity=q;
         loss+=dissipated;
@@ -163,9 +189,30 @@ void ImpactLab::release(unsigned slot) {
     direct=lastWake=0;
 }
 const char *ImpactLab::key(int k) {
-    if(k>='1' && k<='7') {
+    if(k>='1' && k<='8') {
         *this=ImpactLab(k-'0',finish);
         return "Ready   /   P  Run";
+    }
+    if(ramps()) {
+        if(k=='X') {
+            if(resting() || !receiver()) return "R  Reset receiver";
+            release(0);
+            return "Receiver removed    /    P  Run";
+        }
+        if(k=='J') {
+            if(first!=First::pending) return "R  Rewind to repeat";
+            while(!resting() && first==First::pending) advance();
+            return "First landing    /    P  Continue";
+        }
+        if(k=='K' || k=='A' || k=='D' || k=='R') {
+            auto cm=startCm;
+            if(k=='K') cm=cm<55?55:cm<100?100:20;
+            if(k=='A' && cm>10) --cm;
+            if(k=='D' && cm<105) ++cm;
+            *this=ImpactLab(8,finish,cm);
+            return "Ready   /   P  Run";
+        }
+        return nullptr;
     }
     if(columns()) {
         if(k=='\t') {selection=(selection+4)%12;return nullptr;}
@@ -217,6 +264,12 @@ const char *ImpactLab::key(int k) {
 // a new version. Nothing in the recipe depends on camera or host cadence.
 save::Bytes ImpactLab::checkpoint() const {
     records::Writer w;
+    if(ramps()) {
+        w.put(0x33504d49); // IMP3 stores one release position and optional edit
+        w.put(startCm);w.put(ticks);w.put(removed[0]);
+        records::seal(w);
+        return std::move(w.data);
+    }
     w.put(columns()?0x32504d49:0x31504d49); // IMP2 adds timed removals
     w.put(kit);w.put(finish);w.put(selection);w.put(ticks);w.put(released);w.put(nudged);
     if(columns()) for(auto tick:removed) w.put(tick);
@@ -225,12 +278,21 @@ save::Bytes ImpactLab::checkpoint() const {
 }
 ImpactLab ImpactLab::restore(records::View data) {
     using records::valid;
-    valid((data.size()==32 || data.size()==56) &&
-          records::checksum(data.first(data.size()-4))==records::Reader{data.last(4)}.get());
-    records::Reader r{data.first(data.size()-4)};
+    auto r=records::openChecked(data);
     auto magic=r.get();
+    if(magic==0x33504d49) {
+        ImpactLab lab(8,0,r.get());
+        auto target=r.get(),edit=r.get();
+        valid(r.rest.empty() && target<=lab.duration() && edit<=target+1 && edit<=lab.duration());
+        for(;;) {
+            if(edit==lab.ticks+1) lab.release(0);
+            if(lab.ticks==target) break;
+            lab.advance();
+        }
+        return lab;
+    }
     auto trial=r.get();
-    valid(trial==7 ? magic==0x32504d49 && data.size()==56 : magic==0x31504d49 && data.size()==32);
+    valid(trial==7 ? magic==0x32504d49 && data.size()==56 : trial<=6 && magic==0x31504d49 && data.size()==32);
     ImpactLab lab(trial,r.get());
     lab.selection=r.get();
     auto target=r.get();

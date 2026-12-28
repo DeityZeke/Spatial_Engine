@@ -12,14 +12,14 @@ void drawNatural(Game &g,Vulkan &renderer) {
         g.profile.pending.upload+=renderer.uploadPart(lab.surface(g.show));
         g.dirty=false;
     }
-    const auto &v=lab.body();
-    const auto &water=v.water;
     auto f=g.player.forward();
     auto view=lab.view(g.gearView);
     auto eye=lab.project(view.focus-f*g.distance);
     preview::Camera camera{};
     camera.daylight=.97f;
-    camera.time=float(water.seconds());
+    // The valley uses the preview ripple. In the flume, moving highlights
+    // should stop or reverse with the measured current.
+    camera.time=lab.reach()?0.f:float(lab.body().water.seconds());
     for(int i=0;i<3;++i) {
         camera.forward[i]=float(f[i]);
         camera.eye[i]=float(eye[i]);
@@ -33,6 +33,31 @@ void drawNatural(Game &g,Vulkan &renderer) {
         caption(x,y,text,color,316);
     };
     auto phase=g.paused?"Paused":lab.resting()?"Settled":g.contactSlow?"Slow":"Live";
+    if(auto *reach=lab.reach()) {
+        const auto &w=reach->water;
+        constexpr unsigned mid=Reach::length/2;
+        double q=w.discharge(mid),head=w.level(mid)-w.level(mid+1);
+        bool uphill=std::abs(q)>.01 && std::abs(head)>.0001 && q*head<0.;
+        line(14,14,gold,"CHANNEL   /   %s   %s",view.name,phase);
+        line(14,44,ivory,"%.1f s    Total %.2f m3",w.seconds(),w.m3());
+        line(354,14,mint,"19 m    Flow %+.3f m3/s",q);
+        line(354,44,uphill?gold:ivory,"Fall %+.3f m    %s",head,
+             uphill?"Uphill":std::abs(q)<.01?"Quiet":q>0?"To tail":"To inlet");
+        line(694,14,gold,"Gate %s    %+.2f kN",reach->closed()?"closed":"open",w.gateForce()*.001);
+        line(694,44,ivory,"Depth %.2f  |  %.2f m",w.depth(Reach::gate-1),w.depth(Reach::gate));
+        if(lab.arrows()) {
+            line(14,74,mint,"Momentum %+.2f kN s",w.momentum()*.001);
+            line(354,74,mint,"Speed %+.2f m/s   %.1f C",w.velocity(mid),w.temperature(mid));
+            line(694,74,mint,"Gate flow %+.3f m3/s",w.discharge(Reach::gate-1));
+        }
+        if(GetTickCount64()<g.until) caption(14,lab.arrows()?106:76,g.notice,gold);
+        caption(14,472,"A Warm pulse    B Cold tailwater    R Drain tail    D Gate    F Flow arrows",mint);
+        caption(14,503,"1 Flume    2 Profile    3 Inlet    4 Gate    5 Tail    6 New valley    V View    W S Zoom",gold);
+        caption(14,534,"P Run / pause    . Step    T Slow    Home Reset    F5 Save    F9 Load    H Hide    Esc Exit",ivory);
+        return;
+    }
+    const auto &v=lab.body();
+    const auto &water=v.water;
     line(14,14,gold,"WATER   /   %s    %s",view.name,phase);
     line(14,44,ivory,"%.1f s    Total %.2f m3",water.seconds(),water.m3());
     line(354,14,mint,"Upper %.2f m    Lower %.2f m",water.level(Valley::source),water.level(Valley::lake));
@@ -49,6 +74,6 @@ void drawNatural(Game &g,Vulkan &renderer) {
     }
     if(GetTickCount64()<g.until) caption(14,lab.arrows()?106:76,g.notice,gold);
     caption(14,472,"A Add    R Remove    D Dam    B Bypass    E Cut outlet    L Landing ledge    F Flow",mint);
-    caption(14,503,"1 Valley    2 Map    3 Falls    4 Dam    5 Bypass    V Cycle    Drag Orbit    W S Zoom",gold);
+    caption(14,503,"1 Valley   2 Map   3 Falls   4 Dam   5 Bypass   6 New channel   V View   W S Zoom",gold);
     caption(14,534,"P Run / pause    . Step    T Slow    Home Reset    F5 Save    F9 Load    H Hide    Esc Exit",ivory);
 }
