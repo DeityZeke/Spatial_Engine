@@ -11,7 +11,9 @@ See [build and play](../README.md#build-and-play) for setup. In a local Windows 
 | Experiment and controls | Microvoxel | Traditional 3D | Try this |
 |---|---|---|---|
 | [Woodland clearing](clearing/README.md#try-the-cabin) | [Play](microvoxel/Play.cmd) | [Play](traditional_3d/Play.cmd) | Walk up to the door and press **E**. Try **K** for the ridge, **M** for the hearth or **J** for the thermal lab. |
-| [Terrain](clearing/README.md#terrain) | [Terrain](microvoxel/Terrain.cmd) | [Terrain](traditional_3d/Terrain.cmd) | **7**, **F**, **X** fills and cuts the basin. **0** watches the drop. **K** visits the landing. **R** returns the soil. |
+| [Terrain](clearing/README.md#terrain) | [Terrain](microvoxel/Terrain.cmd) | [Terrain](traditional_3d/Terrain.cmd) | **J F X** connects the twin pools. **R V X** diverts the flow. **T** recovers all water. **7 F X** starts the hillside spill. |
+| [Sculpted stone arch](clearing/README.md#sculpted-objects) | [Sculpt](microvoxel/Sculpt.cmd) | [Sculpt](traditional_3d/Sculpt.cmd) | **3** frames the keystone. **4 X** cuts the pier. **Z** restores it. |
+| [Sculpted tree trunk](clearing/README.md#sculpted-objects) | [Tree](microvoxel/Tree.cmd) | [Tree](traditional_3d/Tree.cmd) | **3** shows the roots. **4 X** cuts into the bark. **B** switches display paths. |
 | [Village](clearing/README.md#walk-the-village) | [Village](microvoxel/Village.cmd) | [Village](traditional_3d/Village.cmd) | Compare the four heated houses with their sixteen cold neighbours. |
 | [Modular cabin](clearing/README.md#modular-cabin-and-village) | [ModularCabin](microvoxel/ModularCabin.cmd) | [ModularCabin](traditional_3d/ModularCabin.cmd) | Visit the cabin beside the stream. |
 | [Modular village](clearing/README.md#modular-cabin-and-village) | [ModularVillage](microvoxel/ModularVillage.cmd) | [ModularVillage](traditional_3d/ModularVillage.cmd) | Inspect shared building components. **F1** frames the village. |

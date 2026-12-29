@@ -1,19 +1,17 @@
 // Render the same physical history with different observer schedules.
 // Camera-only state and the view cache never enter the comparison.
-void waterStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem::path &dir) {
+void waterStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem::path &dir,bool twins) {
     auto &t=*g.terrain;
     auto &w=g.player;
     Terrain reference;
     Walker origin;
-    reference.visit(origin,7);
-    reference.pump(12000);
-    reference.excavate(origin);
     const bool grid=g.style==Style::grid;
-    auto folder=dir/(grid?"water-grid":"water-mesh");
+    auto folder=dir/(twins?(grid?"pools-grid":"pools-mesh"):(grid?"water-grid":"water-mesh"));
     std::filesystem::create_directories(folder);
     std::ofstream log(folder/"water.csv");
     log.exceptions(std::ios::failbit|std::ios::badbit);
-    log<<"tick,view,water_check,pool_kg,falling_kg,collector_kg,uploaded_B,gpu_ms,draw_retire_ms,device_B\n";
+    log<<"tick,view,water_check,pool_kg,falling_kg,";
+    log<<(twins?"south_kg,crossing_m3s,":"collector_kg,")<<"uploaded_B,gpu_ms,draw_retire_ms,device_B\n";
     auto draw=[&](int tick,unsigned view,const char *photo=nullptr){
         MSG msg;
         while(PeekMessage(&msg,nullptr,0,0,PM_REMOVE)) {
@@ -36,9 +34,57 @@ void waterStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem:
         records::valid(bytes==reference.liquid()->checkpoint(reference.world()) &&
                        t.world().checkpoint()==reference.world().checkpoint());
         auto b=t.liquid()->balance();
-        log<<tick<<','<<view<<','<<records::checksum(bytes)<<','<<b.source<<','<<b.flight<<','<<b.collected
-           <<','<<g.profile.pending.upload<<','<<stats.computeMs<<','<<duration<<','<<renderer.allocatedBytes()<<'\n';
+        log<<tick<<','<<view<<','<<records::checksum(bytes)<<','<<b.source<<','<<b.flight<<',';
+        if(twins)log<<b.receiver<<','<<b.intoReceiverM3s;
+        else log<<b.collected;
+        log<<','<<g.profile.pending.upload<<','<<stats.computeMs<<','<<duration<<','<<renderer.allocatedBytes()<<'\n';
     };
+    if(twins) {
+        auto start=[](Terrain &s,Walker &p){
+            s.visit(p,13);s.excavate(p);s.visit(p,11);s.pump(6000);s.excavate(p);
+            records::valid(s.world().count()==2 && s.liquid() && s.liquid()->site()==Terrain::lakes);
+        };
+        start(t,w);start(reference,origin);
+        unsigned view=11;
+        for(int tick=1;tick<=720;++tick) {
+            t.advance();reference.advance();
+            if(tick==30) {
+                records::valid(t.liquid()->balance().flight>200);
+                t.ledger=true;t.paused=true;
+                auto snap=t.checkpoint(w);
+                t.pump(0);
+                t=Terrain::restore(snap,w);
+                records::valid(t.checkpoint(w)==snap);
+                draw(tick,view,"arrival");
+                t.ledger=false;t.paused=false;
+            }
+            if(tick==180){draw(tick,view,"open");view=6;t.visit(w,view);}
+            if(tick==240){view=11;t.visit(w,view);}
+            if(tick==300){
+                t.replace(w);reference.replace(origin);
+                records::valid(t.world().count()==1);
+            }
+            if(tick==360){
+                view=12;t.visit(w,view);reference.visit(origin,view);
+                t.excavate(w);reference.excavate(origin);
+                records::valid(t.world().count()==2);
+            }
+            if(tick==480){
+                draw(tick,view,"bypass");
+                t.pump(14000,true);reference.pump(14000,true);
+                t.pump(-3000);reference.pump(-3000);
+            }
+            if(tick==600){
+                records::valid(t.liquid()->balance().intoReceiverM3s<0);
+                draw(tick,view,"reverse");
+            }
+            if(tick%(grid?4:6)==0)draw(tick,view);
+        }
+        return;
+    }
+    reference.visit(origin,7);
+    reference.pump(12000);
+    reference.excavate(origin);
     t.visit(w,7);
     t.pump(12000);
     draw(0,7,"filled");

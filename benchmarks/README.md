@@ -2,6 +2,8 @@
 
 ## Generated terrain and alternatives
 
+For I2b and G2 build `twin_pools_bench cap_water_bench sculpt_arch_bench` in Release. Each emits CSV to standard output. The last requires the clearing library. See [reversible channels](results/Twin_Pools.md), [shaped capacity](results/Cap_Water.md) and [editable solids](results/Sculpting_G2.md). Run `--twin-pools-study` and `--terrain-study` separately in both Vulkan clients for [observed playback](results/Twin_Replay.md) and [lighting](results/Terrain_Light.md).
+
 Build the requested Release targets with `cmake --build build --config Release --target terrain_water_bench sculpt_bench mutable_stock_bench ren_residency_bench`. Add `ren_comparison_bench` in a Vulkan build. The reports describe arguments and independent checks.
 
 - [Finite water](results/Terrain_Water.md) measures a minute of closure, spill, excavation and observation controls. [Replay](results/Terrain_Water_Replay.md) uses `--terrain-water-study` in each client.

@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## I2b and G2
+
+Run `ctest --test-dir build -C Release -R "^(twin_pools|terrain_view|cap_water|sculpt_arch|yard|meshing)$" --output-on-failure`. [Hydraulic regions](twin_pools.cpp) check joint and separate levels, drops, edits and both unload and return orders. [Survey](terrain_view.cpp) and [observed playback](../benchmarks/results/Twin_Replay.md) check the actual clients' commands, saves and camera changes. [Shaped dish](cap_water.cpp) tests a separate capacity and discharge control. [Editable solids](sculpt_arch.cpp) compares analytic and extracted volumes, exact addresses, ray depths and changed pages against a full rebuild. The arch and tree need the clearing library. [Lighting checks](../benchmarks/results/Terrain_Light.md) need Vulkan.
+
 ## I2a, G1 and material transitions
 
 Run `ctest --test-dir build -C Release -R "^(terrain_water|terrain_view|sculpt|mutable_stock)$" --output-on-failure`. Engine-only builds omit the survey host check. [Terrain water](terrain_water.cpp) reconciles finite stores, head, falls, changed beds, blocked returns and 900 steps after restart. [Terrain view](terrain_view.cpp) covers SRV1, SRV2, mixed states, failed publication, pause, terrain paging and a changed landing. [Sculpt](sculpt.cpp) checks intersections, volume, edits and spill capacity. [Mutable stock](mutable_stock.cpp) checks detached ownership and localized heating. [Full world replay](../benchmarks/results/Terrain_Water_Replay.md) uses the two Vulkan clients separately.

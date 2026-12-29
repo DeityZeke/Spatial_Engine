@@ -6,6 +6,7 @@
 #include <cstring>
 #include <fstream>
 #include <set>
+#include <unordered_map>
 
 namespace clearing::inspection {
 namespace {
@@ -14,7 +15,7 @@ using spatial::Vec;
 using Words=std::vector<uint32_t>;
 constexpr Vec axes[]={{1,0,0},{0,1,0},{0,0,1}};
 constexpr int stride[]={1,16,256};
-unsigned shape(unsigned value) { return (value>>12)&255; }
+bool shape(unsigned value) { return (value&(fitted|0xff000))!=0; }
 struct Plane { Vec n; double h; };
 using Polygon=std::vector<Vec>;
 
@@ -37,14 +38,24 @@ Polygon clip(const Polygon &p, Plane plane) {
 struct Template {
     std::vector<Plane> planes;
     std::vector<Polygon> faces;
-    void generate(const Words &w,unsigned code) {
+    void generate(const Words &w,unsigned address,bool slope) {
         for (auto axis:axes)
             for (int sign:{-1,1}) planes.push_back({axis*sign,.5});
-        unsigned i=w[24+code], count=w[i++];
+        unsigned i=address, count=w[i++];
         auto next=[&]{return double(std::bit_cast<float>(w[i++]));};
         for (unsigned k=0;k<count;++k)
             planes.push_back({{next(),next(),next()},next()});
+        if(slope) {
+            // Fitted slopes are unique to a boundary cell. Clip the six
+            // known square sides directly instead of re-solving each box.
+            faces.reserve(7);
+            for(int f=0;f<6;++f) {
+                auto n=planes[f].n,c=n*.5,u=axes[(f/2+1)%3]*.5,v=cross(n,u);
+                faces.push_back(clip({c-u-v,c+u-v,c+u+v,c-u+v},planes[6]));
+            }
+        }
         for (auto &face:planes) {
+            if(slope && &face!=&planes.back())continue;
             auto n=face.n;
             auto center=n*(face.h/dot(n,n));
             auto u=cross(n,std::abs(n.x)<.75 ? axes[0] : axes[1])*3;
@@ -69,6 +80,7 @@ struct Builder {
     }
     bool merge;
     std::array<Template,360> shapes{};
+    std::unordered_map<unsigned,Template> local;
     Vec origin;
     double pitch{};
     int dims[3]{};
@@ -87,9 +99,9 @@ struct Builder {
         return w[palette+256+k[0]+dims[0]*(k[1]+dims[1]*k[2])];
     }
     const Template &model(uint32_t value) {
-        unsigned code=shape(value)*24+(value>>20);
-        auto &t=shapes.at(code);
-        if (t.planes.empty()) t.generate(w,code);
+        unsigned code=((value>>12)&255)*24+(value>>20);
+        auto &t=value&fitted ? local[value>>12] : shapes.at(code);
+        if (t.planes.empty()) t.generate(w,inspection::planes(w,value),value&fitted);
         return t;
     }
     void polygon(std::span<const Vec> p,Vec at,Vec n,uint32_t value) {
@@ -129,6 +141,7 @@ struct Builder {
         ++out.clipped;
     }
     void chunk(Key key) {
+        local.clear();
         auto base=cells(block(key));
         if (!base) return;
         Vec start=origin+Vec{key[0]*16.,key[1]*16.,key[2]*16.};

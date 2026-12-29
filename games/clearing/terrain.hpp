@@ -16,6 +16,7 @@ public:
     static constexpr unsigned slabWords=tile*tile*slab/8, slots=across*across;
     static constexpr unsigned pageWords=slabWords*bands+tile*tile;
     static constexpr TerrainWater::Site river{-216,-23,22,16,-211,-16};
+    static constexpr TerrainWater::Site lakes{280,258,22,16,292,266,TerrainWater::Receiver{291,267,267}};
     static constexpr unsigned waterWords=river.width*river.depth*8;
     static constexpr unsigned maskStart=mapWords+pageWords*slots, tailWords=pageWords*slots+16+waterWords;
     using Cell=std::array<int,3>;
@@ -59,14 +60,16 @@ public:
     // Small, disposable survey of the same cells used for picks.
     std::optional<Terrace> terrace;
     bool inspectRim(const Walker &) const;
+    bool atLakes(const Walker &) const;
     bool waterView(const Walker &) const;
     bool paused{},ledger{},waterDirty{true};
     const TerrainWater *liquid() const {return water?&*water:nullptr;}
-    const char *pump(double kg);
+    const char *pump(double kg,bool south=false);
     void advance(bool single=false);
     save::Bytes checkpoint(const Walker &) const;
     static Terrain restore(records::View,Walker &);
 private:
+    bool selectLakes{};
     Geology ground;
     std::optional<TerrainWater> water;
     std::vector<Page> pages;

@@ -1,4 +1,5 @@
 #include "terrain.hpp"
+#include "../examples/twin_pools.hpp"
 #include <chrono>
 #include <filesystem>
 #include <source_location>
@@ -61,6 +62,44 @@ void streaming() {
     check(publish(w.eye)==Terrain::slabWords*4 && t.resident(c)==Rock::air);
     t.replace(w);
     check(publish(w.eye)==Terrain::slabWords*4 && t.resident(c)==Rock::copper);
+}
+void connected() {
+    static_assert(Terrain::lakes==twins::site);
+    Terrain t;
+    Walker w;
+    t.visit(w,13);
+    check(t.target(w)->cell==twins::landing);
+    t.excavate(w);
+    t.visit(w,11);
+    auto legacy=t.checkpoint(w);
+    t=Terrain::restore(legacy,w);
+    check(t.target(w)->cell==twins::mainCut);
+    t.pump(6000);t.excavate(w);
+    for(int i=0;i<30;i++)t.advance();
+    check(t.liquid()->site()==twins::site && t.liquid()->balance().flight>200);
+    auto saved=t.checkpoint(w);
+    Walker camera;
+    auto resumed=Terrain::restore(saved,camera);
+    check(resumed.checkpoint(camera)==saved);
+    resumed.visit(camera,7);
+    resumed.pump(6000);
+    check(resumed.liquid()->checkpoint(resumed.world())==t.liquid()->checkpoint(t.world()));
+    resumed.prepare(camera.eye);
+    for(int i=0;i<270;i++){t.advance();resumed.advance();}
+    check(resumed.liquid()->checkpoint(resumed.world())==t.liquid()->checkpoint(t.world()));
+    resumed.visit(camera,12);
+    check(resumed.target(camera)->cell==twins::bypass);
+    resumed.replace(camera);
+    check(resumed.world().count()==1);
+    resumed.excavate(camera);
+    check(resumed.world().count()==2);
+    resumed.pump(14000,true);
+    resumed.pump(-3000);
+    for(int i=0;i<120;i++)resumed.advance();
+    check(resumed.liquid()->balance().intoReceiverM3s<0);
+    resumed.pump(0);
+    resumed.replace(camera);resumed.replace(camera);
+    check(!resumed.world().count() && !resumed.liquid());
 }
 void coupled() {
     Terrain t;
@@ -147,6 +186,7 @@ void compare(Terrain &t,Vec eye) {
 }
 }
 int main() {
+    connected();
     coupled();
     streaming();
     Terrain t;

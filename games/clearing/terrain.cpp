@@ -88,7 +88,8 @@ bool Terrain::free(Vec p) const {
            ground.sample(int(std::floor(p.x)),int(std::floor(p.y)),int(std::floor(p.z)))==Rock::air;
 }
 void Terrain::visit(Walker &w,unsigned mark) {
-    if(inspectRim(w)) exact=false;
+    if(inspectRim(w) || atLakes(w)) exact=false;
+    if(mark==7 || mark==0 || mark==10)selectLakes=false;
     follow=false;section=false;
     switch(mark) {
     case 2:w={ground.entrance(),0,-.29};break;
@@ -101,6 +102,13 @@ void Terrain::visit(Walker &w,unsigned mark) {
     case 9:w={{-109.5,ground.surface(-110,610)+2.4,610.5},-.45,-.30};break;
     case 0:w={{-198.9,54.35,-18.9},-1.015,-.39};exact=true;diagnostic=0;break;
     case 10:w={{-201.5,57,-16.5},0,-std::atan2(6.,2.)};exact=true;diagnostic=0;break;
+    case 11:case 12:case 13: {
+        // The narrow crest, its alternate cut, and the receiving bed.
+        double x=mark==12?292.5:291.5,z=mark==11?266.5:267.5;
+        w={{x+4.4,59.6,z+3.3},std::atan2(-4.,-3.),-std::atan2(mark==13?9.6:8.6,5.5)};
+        selectLakes=true;exact=true;diagnostic=0;
+        break;
+    }
     default:w={ground.overlook(),-.143,-.154};break;
     }
 }
@@ -108,9 +116,13 @@ bool Terrain::inspectRim(const Walker &w) const {
     return exact && !section && length(w.eye-Vec{-208,52,-16})<19;
 }
 bool Terrain::waterView(const Walker &w) const {
-    return water && !section && length(w.eye-Vec{-205,52,-15})<30;
+    return water && (water->site()==lakes ? atLakes(w) :
+                     !section && length(w.eye-Vec{-205,52,-15})<30);
 }
-const char *Terrain::pump(double kg) {
+bool Terrain::atLakes(const Walker &w) const {
+    return !section && length(w.eye-Vec{291,50,267})<30;
+}
+const char *Terrain::pump(double kg,bool south) {
     if(!kg) {
         if(water && (water->recover(water->command()) || water->balance().supply>=water->capacityKg()-1.e-7)) {
             water.reset();
@@ -119,12 +131,16 @@ const char *Terrain::pump(double kg) {
         }
         return "Supply is full";
     }
+    if(water && selectLakes!=water->site().receiver.has_value())
+        return "Other site active   T Recover before switching";
+    if(south && !selectLakes)return "J Select twin pools first";
+    auto port=south?TerrainWater::Port::receiver:TerrainWater::Port::source;
     if(!water) {
         if(kg<0)return "Basin empty";
-        TerrainWater trial(ground,river);
-        if(!trial.transfer(0,kg))return "No room at inlet";
+        TerrainWater trial(ground,selectLakes?lakes:river);
+        if(!trial.transfer(0,kg,port))return "No room at inlet";
         water=std::move(trial);
-    } else if(!water->transfer(water->command(),kg))
+    } else if(!water->transfer(water->command(),kg,port))
         return kg>0?"Full or supply empty   T Recover all":"No water at inlet";
     waterDirty=true;
     return kg>0?"Filled from reserve":"Returned to reserve";
@@ -274,12 +290,13 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
         records::valid(g.parcel(x,y,z)!=nullptr);
     if(!liquid.empty()) {
         result.water=TerrainWater::restore(liquid,g);
-        records::valid(result.water->site()==river);
+        records::valid(result.water->site()==river || result.water->site()==lakes);
         result.paused=flags&1;
         result.ledger=flags&2;
     }
+    result.selectLakes=result.water?result.water->site()==lakes:result.atLakes(w);
     // Open a resumed dry-basin inspection with its physical route visible.
-    result.exact=!result.section && length(w.eye-Vec{-208,52,-16})<19;
+    result.exact=result.atLakes(w) || (!result.section && length(w.eye-Vec{-208,52,-16})<19);
     camera=w;
     return result;
 }

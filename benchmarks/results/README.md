@@ -1,5 +1,9 @@
 # Experimental results
 
+## Connected pools, sculpted assets and lighting
+
+28 December 2026 · after `c6d7bd6`. [Cut, dam and reverse the channel](Twin_Pools.md) · [300 world comparisons](Twin_Replay.md) · [Shaped spillway](Cap_Water.md) · [Editable arch and tree](Sculpting_G2.md) · [Caves and skyline](Terrain_Light.md). The second pool changes the flow through the first cut. The tree uses fitted slopes and rounded shoulders at the original pitch. The two asset trials run separately from the survey.
+
 ## Water on generated terrain
 
 28 December 2026 · after `1fdb5b5`. [Play the spill](Terrain_Water.md) · [Restart and camera checks](Terrain_Water_Replay.md) · [Headless CSV](2026-12-28-terrain-water.csv) · [Observed frames](2026-12-28-terrain-water-tour.csv). Opening the lip collected 7.198 m³ in 60 s. Deepening the landing reduced collection to 6.214 m³. Separate [sculpted solids and spill capacity](Sculpting.md), [heat-bearing stock](Mutable_Stock.md) and [Vulkan and terrain residency](Renderer_Comparison.md) reports cover the experimental alternatives.

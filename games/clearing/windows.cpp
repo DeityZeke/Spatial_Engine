@@ -25,6 +25,8 @@
 #include "heat_array.hpp"
 #include "inspection.hpp"
 #include "yard.hpp"
+#include "../../examples/sculpt_arch.hpp"
+#include "../../examples/sculpt_tree.hpp"
 #include <utility>
 #include "preview.hpp"
 #include "profiler.hpp"
@@ -188,6 +190,7 @@ struct Game {
         else if(k=='N') {terrain->paused=true;terrain->advance(true);}
         else if(k=='I') terrain->ledger=!terrain->ledger;
         else if(k=='K') terrain->visit(player,10);
+        else if(k=='J' || k=='V' || k=='O') terrain->visit(player,k=='J'?11:k=='V'?12:13);
         else if(k=='B') terrain->diagnostic=(terrain->diagnostic+1)%10;
         else if(k=='M') terrain->exact=!terrain->exact;
         else if(k=='C') terrain->toggleSection(player);
@@ -196,10 +199,11 @@ struct Game {
             terrain->follow=!terrain->follow;
             if(terrain->follow) terrain->move(player,0,0,0,0);
         } else if(k=='X' || k=='R' || k==VK_F5 || k==VK_F9 || k=='F' || k=='T' ||
-                  k==VK_OEM_4 || k==VK_OEM_6) {
+                  k=='U' || k=='Y' || k==VK_OEM_4 || k==VK_OEM_6) {
             try {
                 if(k=='X') notice=terrain->excavate(player);
                 else if(k=='R') notice=terrain->replace(player);
+                else if(k=='U' || k=='Y') notice=terrain->pump(k=='U'?14000:-3000,true);
                 else if(k=='F' || k=='T' || k==VK_OEM_4 || k==VK_OEM_6)
                     notice=terrain->pump(k=='F'?12000:k=='T'?0:k==VK_OEM_4?-3000:3000);
                 else {
@@ -217,7 +221,7 @@ struct Game {
                         notice="Restored terrain and survey position";
                     }
                 }
-            } catch(const std::exception &) {notice=k==VK_F9?"No valid terrain save":k=='F'||k==VK_OEM_6?"Unsupported basin geometry":"Operation failed";}
+            } catch(const std::exception &) {notice=k==VK_F9?"No valid terrain save":k=='F'||k=='U'||k==VK_OEM_6?"Unsupported basin geometry":"Operation failed";}
             until=GetTickCount64()+1700;
         }
     }
@@ -2537,6 +2541,23 @@ struct Display {
         char text[150];
         if(a.yard) {
             auto &y=*a.yard;
+            if(y.sculpted()) {
+                bool arch=y.subject==Yard::Subject::arch;
+                std::snprintf(text,sizeof(text),"%s    /    7.8125 mm    /    %s    /    %s",arch?"STONE ARCH":"OLD TRUNK",inspection::names[int(a.path)],modes[a.mode]);
+                caption(14,14,text,gold);
+                bool mesh=inspection::rasterized(a.path);
+                std::snprintf(text,sizeof(text),"Cut radius    %.0f mm    /    %zu edited blocks    /    %zu %s",
+                    y.radius*7.8125,y.pages.copies.empty()?size_t(0):y.pages.copies.begin()->second.damage.size(),
+                    mesh?a.triangles:a.source.shaped[0],mesh?"triangles":"shaped cells in source");
+                caption(14,46,text,mint);
+                if(!y.notice.empty())caption(14,78,y.notice.c_str(),ivory);
+                SetTextColor(dc,ivory);
+                TextOutA(dc,507,277,"+",1);
+                caption(14,502,arch?"1   Arch    2   Front    3   Keystone    4   Pier    5   Rear    X   Cut    T   Size    Z   Restore    B   Path    C   Display":
+                                    "1 Trunk   2 Front   3 Roots   4 Knot   5 Rear   6 Bark   7 Crown   X Cut   T Size   Z Restore   B Path   C Display",ivory);
+                caption(14,534,"WASD   Move    Q E   Height    Drag   Look    J K   Sun    L   Shadows    F3   Stats    H   Hide    Esc   Exit",mint);
+                return;
+            }
             std::snprintf(text,sizeof(text),"STOVE YARD    /    %zu of 100 resident    /    %zu cut here",y.resident.size(),y.pages.copies.size());
             caption(14,14,text,gold);
             std::snprintf(text,sizeof(text),"Selected   %02u    /    Cut radius   %.0f mm    /    %s",y.selected+1,y.radius*7.8125,modes[a.mode]);
@@ -4109,7 +4130,9 @@ int play(Style style, int argc, char **argv) {
         bool assetCheck = argc == 2 && std::string_view(argv[1])=="--asset-check";
         bool compare = argc==2 && std::string_view(argv[1])=="--surface-check";
         bool yardCheck=argc==2 && std::string_view(argv[1])=="--yard-check";
-        bool yard=yardCheck || (argc==2 && std::string_view(argv[1])=="--yard");
+        bool trunk=argc==2 && std::string_view(argv[1])=="--sculpt-tree";
+        bool sculpt=trunk || (argc==2 && std::string_view(argv[1])=="--sculpt");
+        bool yard=yardCheck || sculpt || (argc==2 && std::string_view(argv[1])=="--yard");
         bool surfaces = yard || compare || (argc==2 && std::string_view(argv[1])=="--assets");
         bool inspect = assetCheck || surfaces;
         bool moduleCheck=argc==2 && std::string_view(argv[1])=="--module-check";
@@ -4120,7 +4143,8 @@ int play(Style style, int argc, char **argv) {
         bool town=night || (argc==2 && std::string_view(argv[1])=="--modular-village");
         bool modular=moduleCheck || town || (argc==2 && std::string_view(argv[1])=="--modular-cabin");
         bool survey=argc==2 && std::string_view(argv[1])=="--terrain-study";
-        bool waterTour=argc==2 && std::string_view(argv[1])=="--terrain-water-study";
+        bool twinTour=argc==2 && std::string_view(argv[1])=="--twin-pools-study";
+        bool waterTour=twinTour || (argc==2 && std::string_view(argv[1])=="--terrain-water-study");
         bool terrain=survey || waterTour || (argc==2 && std::string_view(argv[1])=="--terrain");
         auto shader = (dir / (terrain ? "terrain.spv" : modular ? "modules.comp.spv" : yard ? "yard.comp.spv" : surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
         auto prefix=(dir/(modular?"modules":yard?"yard":"surface")).string();
@@ -4143,7 +4167,7 @@ int play(Style style, int argc, char **argv) {
             if (!std::filesystem::exists(root/"examples/Cast_iron_stove.mvx"))
                 root=root.parent_path();
             auto start=Profiler::Clock::now();
-            assets=yard ? inspection::stove(root) : inspection::load(root);
+            assets=trunk ? woodcraft::stump() : sculpt ? masonry::arch() : yard ? inspection::stove(root) : inspection::load(root);
             auto &a=g.inspection.emplace();
             a.root=root;
             if(yard) {
@@ -4152,7 +4176,12 @@ int play(Style style, int argc, char **argv) {
                 auto save=yardCheck ? dir/("yard-test-"+std::to_string(Profiler::Clock::now().time_since_epoch().count())) :
                         overrideDir ? std::filesystem::path(overrideDir) : std::filesystem::path(local)/"SpatialEngine"/"Saves";
                 a.source=std::move(assets);
-                a.yard=std::make_unique<Yard>(a.source,save/(style==Style::grid?"GridYard":"MeshYard"));
+                if(sculpt) {
+                    save/=trunk?"SculptTree2":"Sculpt";
+                    a.requested=trunk?inspection::Path::skip:inspection::Path::greedy;
+                }
+                auto subject=trunk ? Yard::Subject::trunk : sculpt ? Yard::Subject::arch : Yard::Subject::yard;
+                a.yard=std::make_unique<Yard>(a.source,save/(style==Style::grid?"GridYard":"MeshYard"),subject);
                 assets.words=std::move(a.yard->lib.packed);
                 a.yard->visit(g.player);
             }
@@ -4171,7 +4200,7 @@ int play(Style style, int argc, char **argv) {
         std::unique_ptr<Vulkan> backend;
         if (!baseline) {
             try {
-                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words,(modular||surfaces)?prefix.c_str():nullptr,terrain?Terrain::tailWords:yard?Yard::tailWords:0,modular,capacity);
+                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words,(modular||surfaces)?prefix.c_str():nullptr,terrain?Terrain::tailWords:yard?g.inspection->yard->tailWords:0,modular,capacity);
             } catch (const std::exception &e) {
                 if (wallCheck || lightCheck || moduleCheck || renderBench || assetCheck || compare || yardCheck || (requested && std::string_view(requested)=="gpu"))
                     throw;
@@ -4179,7 +4208,7 @@ int play(Style style, int argc, char **argv) {
             }
         }
         if (!backend)
-            backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,assets.words,(modular||surfaces)?prefix.c_str():nullptr,terrain?Terrain::tailWords:yard?Yard::tailWords:0,modular,capacity);
+            backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,assets.words,(modular||surfaces)?prefix.c_str():nullptr,terrain?Terrain::tailWords:yard?g.inspection->yard->tailWords:0,modular,capacity);
         if(yard) {
             auto &lib=g.inspection->yard->lib;
             lib.packed.assign(assets.words.begin(),assets.words.begin()+lib.directory+lib.slots);
@@ -4201,7 +4230,7 @@ int play(Style style, int argc, char **argv) {
         if (!scripted && !benchmark)
             ShowWindow(display.win, SW_SHOW);
         if(waterTour) {
-            waterStudy(g,display,renderer,dir);
+            waterStudy(g,display,renderer,dir,twinTour);
             return 0;
         }
         if(survey) {

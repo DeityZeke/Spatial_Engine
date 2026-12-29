@@ -116,9 +116,11 @@ void append(Assets &a, unsigned id, const Chunks &chunks, const Words &palette, 
         for (auto v : block) {
             if (!v) continue;
             unsigned shape=(v>>12)&255;
-            require((v&4095) && (v&4095)<palette.size() && shape<(id==1 ? 9u : 15u) && (v>>20)<24);
+            require((v&4095) && (v&4095)<palette.size());
+            if(v&fitted)require(!id && w[8] && ((v&~fitted)>>12)<w[9]);
+            else require(shape<(id==1 ? 9u : 15u) && (v>>20)<24);
             ++a.cells[id];
-            a.shaped[id]+=shape!=0;
+            a.shaped[id]+=shape!=0 || (v&fitted);
         }
         w.insert(w.end(),block.begin(),block.end());
     }
@@ -156,7 +158,8 @@ void native(Assets &a, unsigned id, const Bytes &data) {
 }
 } // namespace
 
-Assets sculpt(const std::map<mvx::Key,mvx::Block> &chunks,const std::vector<uint32_t> &palette,unsigned scale) {
+Assets sculpt(const std::map<mvx::Key,mvx::Block> &chunks,const std::vector<uint32_t> &palette,unsigned scale,
+              const std::vector<Slope> &slopes) {
     mvx::require(!chunks.empty() && !palette.empty() && palette.size()<=256 && scale>0);
     for(auto &[key,block]:chunks)
         for(int x:key) mvx::require(x>=-1000000 && x<=1000000);
@@ -166,17 +169,41 @@ Assets sculpt(const std::map<mvx::Key,mvx::Block> &chunks,const std::vector<uint
         for(auto value:block) mvx::require((value&4095)<palette.size());
     Assets result;
     templates(result.words);
+    if(!slopes.empty()) {
+        mvx::require(slopes.size()<=fitted>>12);
+        auto &w=result.words;
+        w[8]=unsigned(w.size());
+        w[9]=unsigned(slopes.size());
+        for(auto [x,y,z,h]:slopes) {
+            mvx::require(std::abs(x*x+y*y+z*z-1)<1e-5 && std::abs(h)<.5f*(std::abs(x)+std::abs(y)+std::abs(z)));
+            w.push_back(1);
+            for(float v:{x,y,z,h}) w.push_back(std::bit_cast<uint32_t>(v));
+        }
+    }
     append(result,0,chunks,colors,scale);
     return result;
 }
 
-unsigned wedge(int normalX,int normalY) {
+unsigned oriented(unsigned shape,int x,int y) {
+    static const auto bases=rotations();
+    auto axis=[](int a) {
+        if(!a || a>3 || a< -3)throw std::invalid_argument("Invalid MVX axis");
+        constexpr Vec unit[]={{1,0,0},{0,1,0},{0,0,1}};
+        return unit[std::abs(a)-1]*(a>0?1.:-1.);
+    };
+    auto u=axis(x),v=axis(y);
+    if(shape<15)for(unsigned i=0;i<bases.size();++i)
+        if(bases[i][0]==u && bases[i][1]==v)return (shape<<12)|(i<<20);
+    throw std::invalid_argument("Invalid oriented MVX shape");
+}
+
+unsigned wedge(int normalX,int normalY,int normalZ) {
     static const auto bases=rotations();
     for(unsigned i=0;i<bases.size();++i) {
         auto n=bases[i][1]-bases[i][0];
-        if(n.x==normalX && n.y==normalY && n.z==0) return (2u<<12)|(i<<20);
+        if(n.x==normalX && n.y==normalY && n.z==normalZ) return (2u<<12)|(i<<20);
     }
-    throw std::invalid_argument("Invalid XY wedge normal");
+    throw std::invalid_argument("Invalid wedge normal");
 }
 
 Assets stove(const std::filesystem::path &root) {

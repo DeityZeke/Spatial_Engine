@@ -37,6 +37,10 @@ Library::Library(const Assets &a):source(a) {
     for(unsigned k=0;k<slots;++k) if(auto b=base(k)) {
         full.insert(k);
         packed[directory+k]=unsigned(packed.size());
+        if(w[8]) {
+            packed.insert(packed.end(),w.begin()+b,w.begin()+b+4096);
+            continue;
+        }
         auto encode=[](unsigned x) {
             unsigned p=(x&31)|(((x>>12)&15)<<5)|((x>>20)<<9);
             check(p<65536 && x==((p&31)|((p>>5&15)<<12)|((p>>9)<<20)));
@@ -128,7 +132,7 @@ std::optional<Vec> Library::pick(const Damage &d,Vec eye,Vec dir,double &limit) 
         unsigned k=c[0]/16+w[4]*(c[1]/16+w[5]*(c[2]/16)), b=base(k);
         int i=c[0]%16+16*(c[1]%16+16*(c[2]%16));
         if(b && w[b+i] && !removed(d,k,i)) {
-            unsigned value=w[b+i], first=w[24+((value>>12)&255)*24+(value>>20)];
+            unsigned value=w[b+i], first=planes(w,value);
             Vec q=p-Vec{c[0]+.5,c[1]+.5,c[2]+.5};
             double lo=t,hi=next;
             auto j=first+1;

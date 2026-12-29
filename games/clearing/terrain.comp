@@ -48,18 +48,19 @@ float elevation(vec2 p,float t){
     if(t>=53.) return relief(p);
     return mix(localHill(p),relief(p),blendAt(t));
 }
-vec3 gapProfile(int i) {
+// Interpolate a bounded vertical margin to each sampled void. Averaging
+// the centres can invent an opening in the rock between unrelated layers.
+float gapMargin(int i,float y) {
     int word=int(words[i+1]);
     int lo=bitfieldExtract(word,4,12),hi=bitfieldExtract(word,16,12);
-    return vec3(.5*float(hi+lo),.5*float(hi-lo),float(hi>lo));
+    return hi>lo ? clamp(min(y-float(lo),float(hi)-y),-3.,3.) : -3.;
 }
 float farVoid(vec3 p){
     vec2 uv=atlasUV(p.xz),f=fract(uv);
     int i=atlasIndex(ivec2(uv));
-    vec3 opening=mix(mix(gapProfile(i),gapProfile(i+2),f.x),
-                     mix(gapProfile(i+2002),gapProfile(i+2004),f.x),f.y);
-    float head=opening.x/max(opening.z,.001);
-    return smoothstep(.26,.65,opening.z)*smoothstep(-1.,1.,opening.y-abs(p.y-head));
+    float margin=bilinear(vec4(gapMargin(i,p.y),gapMargin(i+2,p.y),
+                               gapMargin(i+2002,p.y),gapMargin(i+2004,p.y)),f);
+    return smoothstep(-.9,.9,margin);
 }
 vec3 coverCode(int i){
     uint m=words[i+1]&15u;
@@ -124,7 +125,8 @@ float cells(vec3 d,out vec3 n,out int m) {
     }
     return -1.;
 }
-float trace(vec3 d,out vec3 n,out int m) {
+float trace(vec3 d,out vec3 n,out int m,out float outdoors) {
+    outdoors=0.;
     // Flight clearance uses GEO1. Reveal the cells if the camera is
     // inside the reconstructed skin while occupying a legal air cell.
     bool useGrid=mode==1. || density(eye,0.)>=0.;
@@ -132,12 +134,15 @@ float trace(vec3 d,out vec3 n,out int m) {
         float t=cells(d,n,m);
         if(t>=0.)return t;
     }
-    float t=useGrid?48.:0.,prev=t;
+    float t=useGrid?48.:0.,prev=t,lastHeight=0.;
     // Skip clear air. Retain small steps where a ray could enter a cavity.
-    for(int i=0;i<305 && t<1950.;++i) {
+    for(int i=0;i<410 && t<1950.;++i) {
         vec3 p=eye+d*t;
         if(max(abs(p.x),abs(p.z))>=2000. || (p.y>400. && d.y>=0.)) break;
         float h=p.y-elevation(p.xz,t);
+        // Keep the length of the clear approach when the hit is far
+        // inside a cliff. A cavity should fade with its surroundings.
+        if(h>0.)outdoors=t;
         if(h<=0. && density(p,t)>=0.) {
             float lo=prev,hi=t;
             for(int j=0;j<10;++j) {
@@ -157,8 +162,16 @@ float trace(vec3 d,out vec3 n,out int m) {
             if(m==0)m=5;
             return hi;
         }
+        // An entering ray may cross both the surface and a cave wall in
+        // one step. On a miss, test just below the estimated crossing.
+        if(t<24. && h<-.004 && lastHeight>0.) {
+            t=mix(prev,t,(lastHeight+.004)/(lastHeight-h));
+            lastHeight=0.;
+            continue;
+        }
+        lastHeight=h;
         prev=t;
-        t+=clamp(h*.33,.43+smoothstep(32.,200.,t)*(.36+t*.007),mix(5.,54.,blendAt(t)));
+        t+=clamp(h*.33,.38+smoothstep(32.,200.,t)*(.28+t*.0027),mix(5.,28.,blendAt(t)));
     }
     return -1.;
 }
@@ -182,11 +195,14 @@ vec3 sky(vec3 d) {
     c=mix(c,vec3(1,.957,.867),.8*smoothstep(.56,.72,cloud)*smoothstep(.01,.18,edge));
     return c+vec3(1,.74,.43)*(.24*pow(alignment,16.)+.85*smoothstep(.9995,.99985,alignment));
 }
-vec3 rock(int m,vec3 p,float t) {
+vec3 pigment(int m) {
     const vec3 colors[11]=vec3[](vec3(0),vec3(.48,.321,.19),vec3(.87,.70,.40),
         vec3(.59,.54,.48),vec3(.72,.338,.20),vec3(.369,.415,.488),vec3(.818,.745,.58),
         vec3(.758,.468,.264),vec3(.47,.44,.475),vec3(.112,.117,.145),vec3(.66,.316,.14));
-    vec3 base=colors[m];
+    return colors[m];
+}
+vec3 rock(int m,vec3 p,float t) {
+    vec3 base=pigment(m);
     float q=hash(floor(p*vec3(5,12,5)));
     float vein=noise2(vec2(p.y*3.+q*.5,p.x+p.z))*2.-1.;
     float grit=hash(floor(p*mix(25.,42.,gridStyle)));
@@ -208,19 +224,78 @@ float grain(vec2 uv,float size,float fp){
     vec2 point=floor(uv/size)+smoothstep(.5-width,.5+width,f);
     return (noise2(point)-.5)*(1.-smoothstep(.32,1.25,fp/size));
 }
+// The smoothed surface can expose several materials across a metre.
+// Keep real seams visible without stepping the colour at the cell edge.
+vec3 seamColour(vec3 p,vec3 fallback) {
+    ivec3 a=ivec3(floor(p-.5));
+    vec3 f=smoothstep(.16,.84,fract(p-.5));
+    vec4 sum=vec4(0.);
+    for(int i=0;i<8;++i) {
+        ivec3 offset=(ivec3(i)>>ivec3(0,1,2))&1;
+        int mat=material(a+offset);
+        vec3 w=mix(1.-f,f,vec3(offset));
+        if(mat>0) sum+=vec4(pigment(mat),1.)*(w.x*w.y*w.z);
+    }
+    return sum.a>.01?sum.rgb/sum.a:fallback;
+}
 float shadow(vec3 p,float t) {
     float lit=1.;
-    if(t<39.) {
-        for(float a=.85;a<11.;a+=1.1) {
-            vec3 b=p+sun*a;
-            if(density(b,t+a)>.0) return smoothstep(21.,39.,t);
+    // Near sun samples include the actual roof and carved openings.
+    // Beyond the local stencil keep testing against the terrain horizon.
+    for(float a=.8;a<15.;a*=1.55) {
+        vec3 q=p+sun*a;
+        if(t+a<53.) {
+            float block=smoothstep(-.19,.22,density(q,t+a));
+            lit=min(lit,1.-block);
+            if(lit<=0.)return 0.;
+        } else if(a>=3.) {
+            lit=min(lit,smoothstep(-.125,.075,(q.y-relief(q.xz))/a));
         }
     }
-    for(float a=12.;a<320.;a*=1.24) {
+    for(float a=15.;a<520.;a*=1.23) {
         vec3 b=p+sun*a;
-        lit=min(lit,smoothstep(-.105,.077,(b.y-relief(b.xz))/a));
+        lit=min(lit,smoothstep(-.067,.052,(b.y-relief(b.xz))/a));
     }
     return lit;
+}
+// Sample a small dome of incident sky directions. The local probes
+// see edited occupancy. A coarse horizon estimate handles longer ranges.
+float skyAccess(vec3 p,float t) {
+    float open=0.;
+    float farWeight=smoothstep(37.,53.,t);
+    vec2 v=vec2(.85,.53);
+    for(int j=0;j<4;++j) {
+        vec3 dir=vec3(v.x,.75,v.y);
+        float reach=1.;
+        if(t<48.) {
+            // Use occupancy only for near occluders where the atlas
+            // cannot tell open air from a carved tunnel.
+            float a=smoothstep(-.36,.46,density(p+dir*2.15,t+2.15));
+            float b=smoothstep(-.36,.46,density(p+dir*6.65,t+6.65));
+            reach=1.-max(a,b)*(1.-smoothstep(37.,48.,t));
+        }
+        float angle=0.;
+        for(float r=8.;r<100.;r*=3.) {
+            float h=relief(p.xz+v*r);
+            angle=max(angle,(h-p.y)/r);
+        }
+        open+=reach*(1.-smoothstep(.03,1.05,angle));
+        v=vec2(-v.y,v.x);
+    }
+    float up=1.;
+    if(t<53.) {
+        for(float a=1.;a<16.;a*=2.3)
+            up=min(up,1.-smoothstep(-.34,.45,density(p+vec3(0.,a,0.),t)));
+    }
+    // Above a local overhang the vertical probe catches the roof,
+    // while the sloping rays allow a smaller amount of indirect light.
+    float height=relief(p.xz)-p.y;
+    float crown=mix(up,1.-smoothstep(1.,4.,height),farWeight);
+    return .2*(open+crown);
+}
+vec3 displayRange(vec3 colour) {
+    vec3 hi=max(colour-.73,vec3(0.));
+    return min(colour,.73)+.27*hi/(.27+hi);
 }
 float shadeAround(vec3 p,float t){
     if(t>=41.)return 1.;
@@ -305,10 +380,12 @@ vec3 river(vec3 d,float limit,vec3 behind) {
     }
     return behind;
 }
-vec3 landscape(vec3 d) {
+vec3 landscape(vec3 d,out float distanceM) {
     uint diagnostic=uint(inspectMode);
     vec3 n;int m;
-    float t=trace(d,n,m);
+    float outdoors;
+    float t=trace(d,n,m,outdoors);
+    distanceM=t;
     if(t<0.) {
         if(diagnostic==8u) { vec3 cn; int cm; if(cells(d,cn,cm)>=0.)return vec3(.88,.28,.82); }
         return river(d,48.,sky(d));
@@ -316,7 +393,7 @@ vec3 landscape(vec3 d) {
     vec3 p=eye+t*d;
     float fp=clamp(t/974./max(.20,abs(dot(n,d))),.001,20.);
     float depth=elevation(p.xz,t)-p.y;
-    float outside=1.-smoothstep(.5,12.,depth);
+    float outside=skyAccess(p+n*.42,t);
     float surface=1.-smoothstep(.12,1.3,depth);
     float apron=blendAt(t);
     vec2 uv=p.xz;
@@ -352,7 +429,8 @@ vec3 landscape(vec3 d) {
     ground=mix(ground,grass,meadow*(1.-.72*soil.z));
     base=mix(base,ground,surface);
     float ao=shadeAround(p+n*.81,t);
-    float direct=max(dot(n,sun),0.)*shadow(p+n*.46,t);
+    float direct=max(dot(n,sun),0.);
+    if(direct>0.)direct*=shadow(p+n*.46,t);
     if(diagnostic==1u)return base;
     if(diagnostic==2u)return n*.5+.5;
     if(diagnostic==3u)return vec3(slope*(1.-meadow),meadow,beach);
@@ -369,27 +447,49 @@ vec3 landscape(vec3 d) {
         return vec3(max(0.,diff),1.-abs(diff)*3.,max(0.,-diff));
     }
     if(diagnostic==9u)return rock(m,p,t);
-    vec3 light=vec3(.151,.18,.22)+vec3(.332,.422,.56)*(.62+.38*n.y)*outside+
-               vec3(.989,.802,.554)*direct;
-    vec3 l=normalize(-d*max(1.,t)+vec3(-2.,3.,.75));
-    float incidence=.25+.75*max(dot(n,l),0.);
-    light+=lamp*vec3(1.31,1.122,.934)*incidence/(1.+.00285*t*t)*(1.-outside*.91);
-    light+=vec3(.117,.19,.23)*max(0.,n.y)*(1.-outside);
-    vec3 c=base*light*ao;
-    float haze=max(1.-exp(-.00093*t),smoothstep(15.,55.,t)*(1.-outside));
+    if(depth>.5 && t<43. && mode==0. && m!=10) {
+        vec3 tint=seamColour(p-n*.48,pigment(m));
+        float w=.81*smoothstep(.5,2.,depth)*(1.-smoothstep(32.,43.,t));
+        base*=mix(vec3(1.),tint/pigment(m),w);
+    }
+    float facing=.69+.31*n.y;
+    vec3 light=vec3(.026,.033,.047)+vec3(.43,.56,.75)*facing*outside+
+               vec3(1.08,.92,.694)*direct;
+    vec3 l=normalize(-d*max(1.,t)+vec3(-1.25,1.55,.45));
+    float incidence=.24+.76*max(dot(n,l),0.);
+    float torch=lamp*(1.-.98*outside)*incidence/(1.+.0055*t*t);
+    light+=vec3(1.53,1.24,.945)*torch;
+    vec3 c=displayRange(base*light*ao);
+    // A distant unlit surface still has open air between it and the eye.
+    float path=mode==1.?t*outside:max(outdoors,t*outside);
+    float haze=1.-exp(-.00087*path);
     ivec3 cell=ivec3(floor(p+d*.001));
     ivec2 q=cell.xz+ivec2(215,23);
     if(probe.y>0. && n.y>.9 && cell.y<probe.x && all(greaterThanEqual(q,ivec2(0))) && all(lessThan(q,ivec2(16)))) {
         if((words[2004002+256*1600+q.y]&(1u<<q.x))!=0u)
             c=mix(c,probe.y==1.?vec3(.16,.96,.83):vec3(1.,.58,.07),.54);
     }
-    return river(d,t,mix(c,mix(vec3(.102,.131,.173),mist,outside),haze));
+    return river(d,t,mix(c,mist,haze));
+}
+// Coverage rays only query the distant relief. Nearby carved surfaces
+// keep the original primary hit. Reuse the adjacent shaded terrain colour
+// for subpixels that fall under a skyline at a sky-centred pixel.
+shared vec4 tile[64];
+bool mountain(vec3 d) {
+    float t=53.;
+    for(int i=0;i<410 && t<1950.;++i) {
+        vec3 p=eye+d*t;
+        if(max(abs(p.x),abs(p.z))>=2000. || (p.y>400. && d.y>=0.)) break;
+        float h=p.y-relief(p.xz);
+        if(h<=0.)return true;
+        t+=clamp(h*.33,.38+smoothstep(32.,200.,t)*(.28+t*.0027),28.);
+    }
+    return false;
 }
 void main(){
     uvec2 xy=gl_GlobalInvocationID.xy;
     vec2 pix=vec2(xy)+.5-vec2(960,540);
     vec3 right=normalize(cross(vec3(0,1,0),forward));
-    vec3 d=normalize(forward*974.+right*pix.x+cross(right,forward)*pix.y);
     vec3 c;
     if(mode==2.) {
         vec3 p=eye+vec3(pix.x,-pix.y,0)/18.;
@@ -397,7 +497,34 @@ void main(){
         c=m==0?vec3(.072,.115,.153):rock(m,p,0.);
         if(m!=0 && material(ivec3(floor(p))+ivec3(0,1,0))==0)c*=1.18;
         if(min(fract(p.x),fract(p.y))<.035)c*=.83;
-    } else c=landscape(d);
+    } else {
+        vec3 up=cross(right,forward);
+        vec3 ray=forward*974.+right*pix.x+up*pix.y;
+        float depth;
+        c=landscape(normalize(ray),depth);
+        tile[gl_LocalInvocationIndex]=vec4(c,depth);
+        barrier();
+        if(inspectMode==0. && (depth<0. || depth>64.)) {
+            ivec2 local=ivec2(gl_LocalInvocationID.xy);
+            bool edge=false;
+            vec3 ground=c;
+            for(int i=0;i<4;++i) {
+                ivec2 offset=(i<2?ivec2(1,0):ivec2(0,1))*(1-2*(i&1));
+                ivec2 q=clamp(local+offset,ivec2(0),ivec2(7));
+                vec4 other=tile[q.y*8+q.x];
+                if(depth<0. && other.a>64.) {ground=other.rgb;edge=true;}
+                if(depth>64. && other.a<0.)edge=true;
+            }
+            if(edge) {
+                float coverage=0.;
+                for(int i=0;i<4;++i) {
+                    vec2 shift=vec2(i&1,i>>1)*.5-.25;
+                    if(mountain(normalize(ray+right*shift.x+up*shift.y)))coverage+=.25;
+                }
+                c=mix(sky(normalize(ray)),ground,coverage);
+            }
+        }
+    }
     vec2 q=abs(pix);
     if(hudOn>.5 && min(q.x,q.y)<2. && max(q.x,q.y)<11. && max(q.x,q.y)>2.)
         c=min(q.x,q.y)<1. && max(q.x,q.y)<10.?vec3(1.,.96,.755):vec3(.06,.074,.078);

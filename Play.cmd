@@ -9,6 +9,8 @@ if /I "%~2"=="assets" if not exist "build\surface.comp.spv" goto build
 if /I "%~2"=="assets" if not exist "build\surface.vert.spv" goto build
 if /I "%~2"=="assets" if not exist "build\surface.frag.spv" goto build
 if /I "%~2"=="yard" for %%s in (comp vert frag) do if not exist "build\yard.%%s.spv" goto build
+if /I "%~2"=="sculpt" for %%s in (comp vert frag) do if not exist "build\yard.%%s.spv" goto build
+if /I "%~2"=="sculpt-tree" for %%s in (comp vert frag) do if not exist "build\yard.%%s.spv" goto build
 for %%m in (modular-cabin modular-village night-village wall-trial) do if /I "%~2"=="%%m" for %%s in (comp vert frag cull) do if not exist "build\modules.%%s.spv" goto build
 if exist "build\woodland.spv" goto play
 :build
@@ -23,6 +25,8 @@ if /I "%~2"=="range" set "scenario=--range"
 if /I "%~2"=="village" set "scenario=--village"
 if /I "%~2"=="assets" set "scenario=--assets"
 if /I "%~2"=="yard" set "scenario=--yard"
+if /I "%~2"=="sculpt" set "scenario=--sculpt"
+if /I "%~2"=="sculpt-tree" set "scenario=--sculpt-tree"
 if /I "%~2"=="modular-cabin" set "scenario=--modular-cabin"
 if /I "%~2"=="modular-village" set "scenario=--modular-village"
 if /I "%~2"=="night-village" set "scenario=--night-village"

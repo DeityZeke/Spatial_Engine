@@ -6,6 +6,8 @@
 
 ## Generated terrain
 
+[I2b](../../benchmarks/results/Twin_Pools.md) uses two naturally bounded depressions on the same seed. The receiving level reduces discharge and can reverse it. [World playback](../../benchmarks/results/Twin_Replay.md) separates hydraulic unavailability from observer residency. Unloading either side pauses the connected patch. The next comparison needs a longer reach between unequal floors with a real overflow receiver, measured momentum effects and explicit ownership during a missing arrival. The [G2 shaped dish](../../benchmarks/results/Cap_Water.md) supplies a separate test of capacity and tailwater at an editable notch.
+
 [I2a](../../benchmarks/results/Terrain_Water.md) reuses the terrace and W1 to bound the source, W6a for metre beds, signed transfers and falls, and GEO1 for extraction. The unchanged flat-grouping control remains useful away from a new breach. Resolving every square on this small patch prevents instantaneous sharing along the shelf. The [separate replay](../../benchmarks/results/Terrain_Water_Replay.md) checks observation schedules, restart and arrivals. Next compare a [communicating receiver](../todo/Consolidation_and_Integration_Plan.md#integration-order) to the present collector. The [four-cap test](../../benchmarks/results/Sculpting.md#a-shaped-storage-boundary) supplies a static volume oracle for shaped floors.
 
 

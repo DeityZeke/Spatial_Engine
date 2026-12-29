@@ -12,6 +12,15 @@ Open **[Microvoxel Terrain](../microvoxel/Terrain.cmd)** or **[Traditional 3D Te
 
 [![View along the valley](../../benchmarks/results/terrain/refined-ridge.jpg)](../../benchmarks/results/Terrain_Views.md)
 
+**Try the twin pools.** Press **J**, **F**, then **X** without moving the aim. The left pool fills with 6 m³ and the cut opens a path to the right. Press **R** after a few seconds. The water stays on both sides of the new dam. Press **V**, **X** to open the bypass. **U** fills the southern pool using the remaining reserve. **[** takes up to 3 m³ out of the north. Watch the current reverse. **I** shows mass and heat errors. **F5** saves both pools, camera and stock. **F9** restores them.
+
+[![Two communicating pools](../../benchmarks/results/twin-pools/open.jpg)](../../benchmarks/results/Twin_Pools.md)
+
+**Try a fall.** Start fresh and press **O X**, **J F X**. The first cut deepens the landing, so water falls through air before reaching the south pool. **P** pauses and **N** advances by one step. The two pools share 14 m³ with their reserve. **Y** withdraws up to 3 m³ from the south. **T** recovers all water but leaves the cuts. Use **R** once per cut to put the soil back. A return can fail when displaced water has nowhere adjacent to go or a drop is about to land there.
+
+Use **T** before switching water experiments. Each survey runs one active water site at a time. The original hillside and twin pools share the terrain save slot in that game.
+
+
 **Try a spill.** Press **7**, **F**, then **X** without moving the aim. Watch 12 m³ of water start draining through the cut. Press **0** to watch it drop, then **I** to inspect the balance. **F5** saves during the spill. Press **R** to close the breach and **F9** to return to the active release. See the [measurements and gallery](../../benchmarks/results/Terrain_Water.md).
 
 [![Water crossing the shelf](../../benchmarks/results/water-site/drop.jpg)](../../benchmarks/results/Terrain_Water_Replay.md)
@@ -29,6 +38,8 @@ Open **[Microvoxel Terrain](../microvoxel/Terrain.cmd)** or **[Traditional 3D Te
 | **2**, **3**, **L** | Look into the cave mouth and fly forward. Jump to the chamber. Switch the survey lamp off and on. |
 | **4**, **X**, **R** | Face the copper seam. Dig twice. Stock rises to 2 m³ and 6.60 tonnes. Return the last piece to its original position. Move clear first. |
 | **M** | Inspect the nearby metre cells used by excavation. The reticle always selects the first occupied cell within 14 m in 3D. |
+| **J**, **V**, **O** | Frame the main ridge, bypass or southern landing. **X** cuts at the crosshair. |
+| **U**, **Y** | At the twin pools fill the southern side or withdraw up to 3 m³. **F** and the brackets operate on the northern side. |
 | **7**, **0**, **K**, **8**, **9** | Visit the inlet, downstream drop, first landing, grassy hill or dry lake bed. |
 | **F**, **[**, **]**, **T** | Fill from the finite reserve, withdraw or add up to 3 m³ at the inlet, or recover all water and end the trial. The terrain edits remain. |
 | **P**, **N**, **I** | Pause or resume, step once and pause, or toggle the water ledger. |
@@ -41,11 +52,18 @@ Open **[Microvoxel Terrain](../microvoxel/Terrain.cmd)** or **[Traditional 3D Te
 
 **Reading the diagnostics.** Detail weights fade from cyan near the camera to red in the distance. In cell difference mode, green means similar depth, red means the smooth hit is farther away, blue means closer, and magenta means just one surface hit within 48 m. Distant comparisons are dimmed. Use **M** for a precise cut, particularly at cliffs. Section mode always reads cells.
 
-Flight checks point clearance. Water is active only in the 22 × 16 m trial area. A collector holds water that reaches the border. The nearby shaded view shows the surface over the exact stepped beds. Distance, diagnostics and sections can hide water while it continues to move. Body dynamics and atmosphere remain separate. Each **X** transfers one intact cubic metre, up to 8,192 outstanding pieces. The game's finer working pitch remains open. Relief blends into a 4 m atlas between 20 and 53 m. Distant cuts disappear and caves reduce to one coarse interval per sample. See the [refinement measurements](../../benchmarks/results/Terrain_Refinement.md), [matching views](../../benchmarks/results/Terrain_Views.md) and original [valley](terrain.png) and [chamber](terrain-chamber.png).
+Flight checks point clearance. Each active trial covers 22 × 16 m. Only the original hillside has a perimeter collector. The twin pools have a closed boundary. The nearby shaded view shows the surface over the exact stepped beds. Distance, diagnostics and sections can hide water while it continues to move. Body dynamics and atmosphere remain separate. Each **X** transfers one intact cubic metre, up to 8,192 outstanding pieces. The game's finer working pitch remains open. Relief blends into a 4 m atlas between 20 and 53 m. Distant cuts disappear and caves reduce to one coarse interval per sample. See the [refinement measurements](../../benchmarks/results/Terrain_Refinement.md), [matching views](../../benchmarks/results/Terrain_Views.md) and original [valley](terrain.png) and [chamber](terrain-chamber.png).
 
 ### Save slots
 
 Use one writer per slot. Under `%LOCALAPPDATA%\SpatialEngine\Saves`, Terrain stores `Terrain\grid.srv` or `Terrain\mesh.srv`. For an isolated run set `SPATIAL_SAVE_DIR` to a different root. The paired labs generally use `grid.rot` or `mesh.rot` inside their lab directory, including `MillLabRolling`. Air Lab, Draft and WoodFire use `.air` inside their respective directories. Presets within a lab can share a slot. Save another copy before overwriting a trial you want to keep.
+
+## Sculpted objects
+
+Inspect the [stone arch](../microvoxel/Sculpt.cmd) or [tree trunk](../microvoxel/Tree.cmd) in Microvoxel, or open the [arch](../traditional_3d/Sculpt.cmd) or [trunk](../traditional_3d/Tree.cmd) in Traditional 3D. **1–5** choose views. In Tree use **6** for the bark and **7** for the crown. **4 X** cuts a pier or exposes wood. **T** changes brush radius. **B** compares the merged surface with cell traversal. **C** cycles diagnostics. **Z** restores the entire selected object. Cuts autosave under `Sculpt` or `SculptTree2` in the [save directory](#save-slots) with separate GridYard and MeshYard slots.
+
+These [7.8125 mm specimens](../../benchmarks/results/Sculpting_G2.md) use the asset yard. The tree opens in direct voxel view. The first switch to its optional mesh briefly pauses for generation. The new tree slot leaves cuts from the earlier specimen untouched. Cuts affect visible shape and picking. They do not add material to terrain stock.
+
 
 ## Natural Water Lab
 

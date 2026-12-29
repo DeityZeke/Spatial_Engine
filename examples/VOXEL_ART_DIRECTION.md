@@ -190,6 +190,8 @@ The owner points to the craftsmanship of community builds in **EverQuest Next La
 
 The [G1 comparison](../benchmarks/results/Sculpting.md) exercises a separate procedural boundary candidate. Its plates are geometry studies. The engine's existing MVX authoring and inspection conventions still apply to production assets.
 
+The [G2 tree close-ups](../benchmarks/results/Sculpting_G2.md) show the owner's preferred approach for organic transitions. Keep the warm palette and readable pixels. Give a root flare, fork, sawn rim or concave knot actual depth by fitting slopes across neighbouring voxels and rounding shoulders. Inspect a grazing silhouette, the material view and the shape underneath a cut. Compare a continuous ramp and a quarter-pipe bend with the staircase they replace. The tree uses a generated in-memory plane table alongside native shapes. It does not extend the MVX file registry.
+
 ### Owner's reference collection
 
 Use these original files as visual references only. Borrow relationships among shape, colour, light and scale. Develop original subjects and layouts. Lighting should eventually respond to the surroundings as conditions change.

@@ -1,9 +1,15 @@
 #pragma once
 #include "meshing.hpp"
 #include "spatial.hpp"
+#include <bit>
 #include <optional>
 
 namespace clearing::inspection {
+// Additional space for the optional raster comparison and edit patches.
+constexpr unsigned yardWords(bool fittedCells) {return (fittedCells?24u:4u)*1024*1024;}
+// The fourth component of a yard pose transports a raw uint word address.
+// Converting to a floating value loses odd offsets above 2^24 words.
+constexpr float directoryWord(uint32_t offset) {return std::bit_cast<float>(offset);}
 using Words=std::vector<uint32_t>;
 using Mask=std::array<uint32_t,128>;
 using Damage=std::map<unsigned,Mask>; // block directory index -> removed cell bits

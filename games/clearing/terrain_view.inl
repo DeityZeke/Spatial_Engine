@@ -3,7 +3,7 @@
 void publishWater(Game &g,Vulkan &renderer) {
     auto &t=*g.terrain;
     auto &water=*t.liquid();
-    constexpr auto width=Terrain::river.width;
+    auto width=water.site().width;
     std::array<uint32_t,Terrain::waterWords> words{};
     std::array<Vec,Terrain::waterWords/8> flux{};
     for(auto f:water.flows()) {
@@ -64,8 +64,9 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     if(local) {
         if(t.waterDirty)publishWater(g,renderer);
         cam.lamp[2]=1.f+float(std::fmod(t.liquid()->seconds(),3600.));
-        cam.fire[0]=Terrain::river.x;cam.fire[1]=Terrain::river.z;
-        cam.fire[2]=Terrain::river.width;cam.burn=Terrain::river.depth;
+        auto s=t.liquid()->site();
+        cam.fire[0]=float(s.x);cam.fire[1]=float(s.z);
+        cam.fire[2]=float(s.width);cam.burn=float(s.depth);
     }
     if(!t.liquid() && g.show && t.inspectRim(w)) {
         if(!t.terrace || t.terrace->revision!=land.revision()) {
@@ -109,7 +110,19 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         else caption(14,115,"Dry basin    Incomplete or complex enclosure",cream);
     }
     constexpr const char *views[]={"Shaded","Unlit","Normals","Cover / slope","Occlusion","Direct sun","LOD weights","Pixel footprint","Cell difference","Near material"};
-    if(auto water=t.liquid()) {
+    bool twin=t.atLakes(w);
+    if(t.liquid() && t.liquid()->site().receiver) {
+        auto &water=*t.liquid();
+        auto b=water.balance();
+        double q=b.intoReceiverM3s;
+        line(14,115,mint,"%s  %.1f s   North %.2f m3   South %.2f m3",t.paused?"Paused":"Pools",water.seconds(),b.source/1000,b.receiver/1000);
+        line(14,146,cream,"%s   %.3f m3/s    In flight %.1f kg",std::abs(q)<.0005?"Across divide":q>0?"To south":"To north",std::abs(q),b.flight);
+        if(t.ledger) {
+            line(14,177,cream,"Cuts %.1f kg   Reserve %.1f kg",b.outlet+b.reach+b.lower,b.supply);
+            line(14,208,cream,"Poured %.1f kg    Withdrawn %.1f",b.filled,b.withdrawn);
+            line(14,239,mint,"Balance  %+.2g kg    %+.2g J",b.kgError,b.jouleError);
+        }
+    } else if(auto water=t.liquid()) {
         auto b=water->balance();
         line(14,115,mint,"%s  %.2f s    Pool %.2f m3    Out %+.3f m3/s",t.paused?"Paused":"Water",water->seconds(),b.source/1000,b.netOutM3s);
         if(t.ledger) {
@@ -118,11 +131,16 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             line(14,208,cream,"Poured %.1f kg    Withdrawn %.1f",b.filled,b.withdrawn);
             line(14,239,mint,"Balance  %+.2g kg    %+.2g J",b.kgError,b.jouleError);
         }
-    }
-    if(!t.section && (t.liquid() || t.inspectRim(w)))
+    } else if(twin)caption(14,115,"Twin pools    F Fill north    U Fill south    X Dig at crosshair",cream);
+    if(twin) {
+        caption(14,438,"J Main cut    V Bypass    O Landing    X Dig    R Return last cut    7 Hillside basin",sand);
+        caption(14,470,"F North   [ ] - / + 3 m3   U South   Y -3 m3   T Recover   I Balance   P Pause   N Step",mint);
+    } else if(!t.section && (t.liquid() || t.inspectRim(w)))
         caption(14,405,"F Fill    [ ] - / + 3 m3    T Recover all    P Pause    N Step    I Balance    0 Downstream",sand);
-    if(!t.section) line(14,438,mint,"7 Basin    K Landing    8 Hillside    9 Lake bed    B Inspect    %s",views[t.diagnostic]);
-    caption(14,470,"1 Vista    2 Cave mouth    3 Chamber    4 Vein    5 Section    6 High view    M Cells    L Lamp",sand);
+    if(!twin) {
+        if(!t.section) line(14,438,mint,"J Twin pools    7 Basin    K Drop    8 Hillside    9 Lake bed    B Inspect    %s",views[t.diagnostic]);
+        caption(14,470,"1 Vista    2 Cave mouth    3 Chamber    4 Vein    5 Section    6 High view    M Cells    L Lamp",sand);
+    }
     caption(14,502,t.section?"A D  Across    Q E  Height    W S  Slice depth    Shift  Fast    1 - 4  Return to 3D":
             "WASD Fly    Q E Height    Drag / arrows Look    Shift Fast    G Follow ground    X Dig    R Replace",mint);
     caption(14,534,"C Local section    F5 Save    F9 Load    F3 Stats    H Hide    Home Vista    Esc Exit",cream);

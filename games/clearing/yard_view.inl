@@ -2,18 +2,21 @@
 // only controls residency. The edit files remain keyed by stable yard ID.
 struct Yard {
     using Path=inspection::Path;
-    static constexpr unsigned tailWords=4*1024*1024;
+    unsigned tailWords;
     inspection::Library lib;
     inspection::Store store;
     inspection::Pages pages;
     std::vector<unsigned> resident;
     unsigned selected=4;
+    enum class Subject { yard,arch,trunk };
+    Subject subject;
+    bool sculpted() const {return subject!=Subject::yard;}
     int action{},radius=12;
     size_t uploaded{},reloaded{},evictions{},privateBytes{};
     unsigned rebuilt{};
     std::string notice;
-    explicit Yard(const inspection::Assets &source,std::filesystem::path dir)
-        :lib(source),store{std::move(dir)} {
+    explicit Yard(const inspection::Assets &source,std::filesystem::path dir,Subject specimen=Subject::yard)
+        :tailWords(inspection::yardWords(specimen==Subject::trunk)),lib(source),store{std::move(dir)},subject(specimen) {
         pages.start=unsigned(lib.packed.size());
         pages.limit=pages.start+tailWords;
     }
@@ -21,12 +24,38 @@ struct Yard {
         return {(int(id%10)-4)*2.5,0,-2.5*int(id/10)};
     }
     void visit(Walker &p) const {
+        if(subject==Subject::trunk) {
+            p={{1.8,1.68,-3.2},-.51,-.207};
+            return;
+        }
+        if(subject==Subject::arch) {
+            p={{1.52,1.70,-2.72},-.51,-.167};
+            return;
+        }
         auto v=position(selected);
         p={{v.x+.34,1.11,-v.z-2.03},-.145,-.14};
     }
     void key(int k,Walker &p,Inspection &a) {
         if(k=='X' || k=='Z') action=k;
         if(k=='T') radius=radius==12?20:radius==20?5:12;
+        if(sculpted()) {
+            if(k==VK_HOME || k=='1') visit(p);
+            if(subject==Subject::arch) {
+                if(k=='2') p={{0,1.17,-2.90},0,-.018};
+                if(k=='3') p={{.39,2.13,-.87},-.59,-.21};
+                if(k=='4') p={{.59,.79,-1.06},.216,-.18};
+                if(k=='5') p={{-1.51,1.68,2.71},2.63,-.16};
+            } else {
+                if(k=='2') p={{0,1.06,-3.3},0,-.08};
+                if(k=='3') p={{-.64,1.10,-1.65},.345,-.61};
+                if(k=='4') p={{.13,1.01,-1.04},-.14,-.14};
+                if(k=='5') p={{-1.68,1.68,3},2.63,-.2};
+                if(k=='6') p={{.49,1.055,-.536},-.72,-.34};
+                if(k=='7') p={{-.13,2.45,-.46},-.49,-.72};
+            }
+            if(k=='B') a.requested=a.requested==Path::greedy?Path::skip:Path::greedy;
+            return;
+        }
         if(k==VK_OEM_4 || k==VK_OEM_6) {
             selected=(selected+(k==VK_OEM_4?99:1))%100;
             visit(p);
@@ -50,6 +79,7 @@ struct Yard {
         std::vector<unsigned> ids;
         ids.reserve(100);
         for(unsigned i=0;i<100;++i) {
+            if(sculpted() && i!=selected)continue;
             auto v=position(i)-eye;
             bool here=std::binary_search(resident.begin(),resident.end(),i);
             if(v.x*v.x+v.z*v.z<(here?33*33:31*31)) ids.push_back(i);
@@ -115,15 +145,15 @@ struct Yard {
                         }
                         dirty=unsigned(lib.affected(delta).size());
                         message="Cut "+std::to_string(removed)+" cells";
-                    } else message="Aim at a stove within 4 m";
+                    } else message=sculpted()?"Aim at the model within 4 m":"Aim at a stove within 4 m";
                 } else if(next.copies.contains(selected) && length(position(selected)-eye)<4.) {
                     edit=selected;
                     message="Restored from shared source";
-                } else message="Return to a cut stove to restore";
+                } else message=sculpted()?"Return to an edited model to restore":"Return to a cut stove to restore";
                 if(edit) next.update(lib,a.requested,target,damage);
             } else if(evicted) message="Private detail evicted";
             else if(store.reads>before) message="Restored from disk";
-            else if(remesh) message="Changed surface path";
+            else if(remesh && !sculpted()) message="Changed surface path";
             std::vector<float> poses;
             std::vector<preview::IndexRange> draws;
             size_t triangles=0;
@@ -131,7 +161,7 @@ struct Yard {
                 auto v=position(id);
                 unsigned directory=next.copies.contains(id)?next.copies.at(id).volume.first:lib.directory;
                 next.draw(id,unsigned(poses.size()/4),draws);
-                poses.insert(poses.end(),{float(v.x),float(v.y),float(v.z),float(directory)});
+                poses.insert(poses.end(),{float(v.x),float(v.y),float(v.z),inspection::directoryWord(directory)});
             }
             for(auto r:draws) triangles+=r.count/3;
             auto packed=poses;
@@ -157,7 +187,7 @@ struct Yard {
                 if(ids==resident && !remesh && edit) {
                     auto it=std::lower_bound(ids.begin(),ids.end(),*edit);
                     unsigned word=unsigned(it-ids.begin())*4+3;
-                    if(poses[word]!=a.poses[word])
+                    if(std::bit_cast<unsigned>(poses[word])!=std::bit_cast<unsigned>(a.poses[word]))
                         profile.pending.placement+=renderer.uploadSamples(packed,{&word,1},false);
                 } else if(remesh || ids!=resident)
                     profile.pending.placement+=renderer.uploadSamples(packed,{},true);
@@ -187,6 +217,14 @@ struct Yard {
             a.requested=a.path;
             notice=e.what();
         } catch(const std::length_error &e) {
+            // The persisted mask budget guarantees a native restart.
+            // Very extensive edits can exceed the extra mesh space.
+            if(sculpted() && !publishing && resident.empty() && a.requested==Path::greedy) {
+                a.requested=Path::skip;
+                publish(a,p,renderer,profile);
+                notice="Mesh space full   /   Showing edited cells";
+                return;
+            }
             if(resident.empty() || publishing) throw;
             a.requested=a.path;
             notice=e.what();

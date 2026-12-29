@@ -48,8 +48,9 @@ struct Limb {
         return norm((p-a)-ab*t)-(r+t*(s-r));
     }
 };
-inline double tree(Vec p) {
-    static constexpr Limb stem[]{
+// Shared control points for G1's continuous field and G2's discrete trunk.
+namespace tree_form {
+    inline constexpr Limb stem[]{
         {{-.045,.078,0},{.124,.69,.031},.345,.224},
         {{.124,.69,.031},{-.108,1.33,0},.225,.225},
         {{-.108,1.33,0},{-.34,1.771,-.005},.216,.146},
@@ -61,7 +62,7 @@ inline double tree(Vec p) {
         {{-.733,1.84,.13},{-.84,1.97,.142},.074,.048},
         {{.093,.773,.105},{.294,.965,.293},.101,.064}
     };
-    static constexpr Limb roots[]{
+    inline constexpr Limb roots[]{
         {{-.16,.264,.094},{-.47,.106,.374},.193,.115},
         {{-.47,.106,.374},{-.872,.011,.35},.115,.052},
         {{-.5,.082,.372},{-.714,.016,.745},.088,.036},
@@ -74,6 +75,9 @@ inline double tree(Vec p) {
         {{-.449,.113,-.46},{-.857,.025,-.686},.087,.029},
         {{-.03,.12,-.143},{.188,.027,-.805},.212,.064}
     };
+}
+inline double tree(Vec p) {
+    using namespace tree_form;
     if(p.y>.6 && (std::abs(p.z)>.5 || (std::abs(p.x)>.44 && p.y<1.11))) return .2;
     double f=5;
     for(auto &l:stem)f=join(f,l.distance(p),.072);
