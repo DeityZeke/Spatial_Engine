@@ -79,5 +79,8 @@ void geographyStudy(Game &g,Display &display,Vulkan &renderer,
         run("plateau",{Recipe::mesa,mode,0,0,0,1},0);
         run("arete",{Recipe::arete,mode,0,0,0,1},Geography::detail);
     }
+    run("saddle",{Recipe::sample,Mode::refined,0,0,0,0},0);
+    run("neighbours",{Recipe::quilt,Mode::refined,0,0,0,0,{9,1,1,1,4}},0);
+    run("outcrops",{Recipe::terraces,Mode::refined,0,0,0,0,{9,0,2,0,4}},0);
     std::cout<<"Wrote "<<file.filename().string()<<std::endl;
 }

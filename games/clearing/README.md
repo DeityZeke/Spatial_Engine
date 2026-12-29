@@ -10,6 +10,18 @@ The default render target and screenshots are **1920 × 1080**. The starting win
 
 Launch [Microvoxel](../microvoxel/Geography.cmd) or [Traditional 3D](../traditional_3d/Geography.cmd) with the Vulkan build, or pass `--geography`. This dry lab has its own saves. [Joined slopes](../../benchmarks/results/Joint.md) · [Ridge comparison](../../benchmarks/results/Geography.md)
 
+**Inspect a shape.** Press **6**, then **F**. The same opposite high corners can form a ridge or a valley. Watch the initial volume change from 42.667 to 21.333 m³. Press **Tab** twice for a recess and a bulge. **7** repeats the corner pattern over nine tiles. **8** assembles two outcrops from three rises. Try **V** for a side view or **C** to see the layers. [Examples and limits](../../benchmarks/results/Tower.md)
+
+| Keys in 6–8 | Action |
+| --- | --- |
+| **Comma / Period** | Cycle the 16 corner masks on 6 and 7. Bits 1, 2, 4 and 8 raise corners 00, 10, 01 and 11 in X, Z order. The outcrops supply their own heights. |
+| **F**, **Tab** | Flip the connecting diagonal. Cycle linear, recessed and bulging faces. |
+| **N**, **O** | Cycle 4, 8 or 2 segments per rise. Cycle tile sides of 4 m, 1 m or 125 mm. |
+| **J X I** | Cut both sides of the join by one eighth of the tile side and inspect the returned rock. Initial profile volume excludes the base and rim. Stock tracks actual cuts across both owners. |
+| **End**, **B**, **C**, **T** | Close view, inspection modes, section or bed slope. **R** restores the last cut outside section view. |
+
+Changes to the defining shape settings select a separate experiment. The outcrops share one continuous surface. You can cut into it, but cannot pull out individual blocks. The following presets and controls cover specimens 1–5.
+
 **Try the tower.** Press **4 End**. Look at the lower edge of the light limestone band. **Tab** switches to the same spacing with a single plane per triangle, then to 1 m spacing, then back to joined slopes. **B** four times shows the intersection in gold. Two more presses step through flat lighting and back to regular lighting. **I X** shows the two kinds of rock removed. **C** slices through this end of the tower. Leave the section before using **R**.
 
 **Try the alpine crest.** Use **5 End** to sight along the crest and **Tab** to compare the silhouettes. **J X** cuts through the shared row. With **I** on, both A and B should have rock in stock. **F5** replaces the current Geography save, **F9** restores the saved specimen, and **J R** shows the ridge after undo.
@@ -36,6 +48,8 @@ Each combination of shape, variant, placement, grid and slope has separate cuts.
 ## Terrain
 
 Open **[Microvoxel Terrain](../microvoxel/Terrain.cmd)** or **[Traditional 3D Terrain](../traditional_3d/Terrain.cmd)**. Both survey the same 4 km × 4 km landscape. The generator and transfer rules are shared. Saves are separate. This is the first site in the [reference world](../../docs/todo/Consolidation_and_Integration_Plan.md). The woodland cabin and earlier labs have their own worlds.
+
+**Twin towers.** Press **Insert** in a fresh survey. The thin blue-grey shale band crosses the foot of the nearer tower. Use **I X** to inspect the excavated volume, **R** to restore it and **Insert** three more times to see the corner, rear saddle and both towers. The [new survey](../../benchmarks/results/Tower.md) preserves the intersection of the wall and apron. For the previous surface set `SPATIAL_BASIN_V3=1` before launching. Loading a save restores its own version. **F5** replaces the selected game's Terrain save.
 
 **East mesa.** In a fresh survey press **End** to look up a fracture. Press it again for the opposite view. The third press aims at the limestone lip. Use **I** for stock, **X** to cut, **F5** to save, **F9** to reload and **R** to undo. **C** slices the formation and **M** shows the facets. A fourth press of **End** gives an aerial view. The fitted ridges use the same terrain queries and stock as the [rest of Red Basin](../../benchmarks/results/Fit.md). Loading a previous survey restores its original geometry and cuts. Start fresh to see the new fit. Each game has one Terrain slot and **F5** replaces that slot.
 

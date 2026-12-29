@@ -4,7 +4,7 @@ A custom C++20 engine for worlds that keep changing when no one is watching. The
 
 [Progress at a glance](docs/Progress_Tracker.md) · [Playable experiments](games/README.md) · [Current development](docs/todo/Consolidation_and_Integration_Plan.md) · [Documentation map](#3-documentation-map)
 
-**Current focus.** [Follow the limestone around a tower and cross an alpine crest](benchmarks/results/Joint.md). Launch [Geography](games/clearing/README.md#geography), press **4 End** or **5 End**, then **Tab** to compare the same view with the previous surface. Try **X I** to inspect excavated rock and **R** to restore it. [Persistent Red Basin](benchmarks/results/Fit.md) · [Mirrored ridge](benchmarks/results/Geography.md)
+**Current focus.** Try the [playable shape inspector](games/clearing/README.md#geography) in either game. Press **6 F** to turn a ridge into a valley with the same four corner heights. Use **7** or **8** to see neighbouring shapes. In [Terrain](games/clearing/README.md#terrain), **Insert** tours a Red Basin tower where its wall meets the rocky apron. [Gallery and measurements](benchmarks/results/Tower.md) · [Earlier slope experiments](benchmarks/results/Joint.md)
 
 **Water and air.** [Walk the cascade, open the gully roof and cut a limestone spillway](games/clearing/README.md#terrain) in either client. [I3a and I2d results](benchmarks/results/Terrain_Integration.md) include paired waterfall captures, wind reversal, localized lighting and the limits of the shaped experiment. [Frame pacing](benchmarks/results/Terrain_Pacing.md) separates application waits from presentation and GPU work.
 

@@ -220,9 +220,12 @@ Strata::Strata(Layout input):chart(std::move(input)) {
         for(auto bit:p.diagonals)valid(bit<=1);
         w.data.insert(w.data.end(),p.diagonals.begin(),p.diagonals.end());
     }
-    if(chart.folds.empty())valid(!chart.lowerEnvelope);
+    if(chart.folds.empty())valid(!chart.lowerEnvelope && !chart.localFolds);
     else {
-        valid(chart.joinedFloor && p.positions.empty());
+        if(chart.localFolds) {
+            valid(!chart.joinedFloor && !chart.beds.empty());
+            w.put(0x31434f4c);
+        } else valid(chart.joinedFloor && p.positions.empty());
         w.put(0x31444c46);w.put(chart.lowerEnvelope);w.put(unsigned(chart.folds.size()));
         unsigned next=0;
         for(auto f:chart.folds) {
@@ -232,6 +235,14 @@ Strata::Strata(Layout input):chart(std::move(input)) {
         }
         // Check the new extrema on the intersections, including the rim.
         for(auto [i,d]:chart.folds) {
+            if(chart.localFolds) {
+                // Leave the boundary unchanged. Neither a roof nor a
+                // displaced station can share a composed cell.
+                valid(i%nx>=2 && i%nx+2<nx && i/nx>=2 && i/nx+2<chart.z.size());
+                for(auto row:{i-unsigned(nx),i,i+unsigned(nx)})
+                    for(unsigned j=row-1;j<=row+1;++j)
+                        valid(!chart.warped(j) && chart.nodes[j].ground==chart.nodes[j].crest);
+            }
             auto check=[&](unsigned j){
                 double q=chart.delta(j);
                 if(crossing(d,q)) {
@@ -300,7 +311,7 @@ std::optional<Strata::Column> Strata::column(double x,double z) const {
         double l=height(a,part),m=height(b,part),h=height(c,part);
         return l+(m-l)*wb+(h-l)*wc;
     };
-    if(!chart.folds.empty()) {
+    if(chart.foldCell(root)) {
         // The loss from interpolating the selected heights is the
         // smaller of the two interpolated, nonnegative deficits.
         auto [x0,x1,x2]=gaps(chart,tri);
@@ -379,7 +390,7 @@ template<class F> void Strata::emit(unsigned root,Ids tri,F add) const {
     auto &a=chart.nodes[root];
     auto push=[&](Part p,Ids ids) {
         Triangle t{vertex(ids[0],p),vertex(ids[1],p),vertex(ids[2],p)};
-        if(!chart.folds.empty()) {
+        if(chart.foldCell(root)) {
             pieces(chart,ids,t,[&](Triangle part,unsigned plane) {
                 auto [u,v,w]=bedLevels(chart,part);
                 add(Face{part,contact(chart,(u+v+w)/3,floor),a.baseGroup,floor,ids,plane});
@@ -496,7 +507,7 @@ std::optional<Strata::Pick> Strata::first(Vec o,Vec d,double reach,
             (hit && m>=hit->metres-eps))return;
         if(accept && !accept(o+d*m))return;
         unsigned corner=1-s-t>=std::max(s,t)?0:s>=t?1:2;
-        if(!chart.folds.empty()) {
+        if(face.plane) {
             // Excavation acts on an original station. Clipping vertices
             // have no independent identity or inventory.
             auto [i,j,k]=face.knots;
@@ -520,7 +531,7 @@ Strata::Ledger Strata::retained() const {
         auto &k=chart.nodes[root];
         for(bool second:{false,true}) {
             auto tri=ids(root,second);
-            if(!chart.folds.empty()) {
+            if(chart.foldCell(root)) {
                 auto [a,b,c]=tri;
                 pieces(chart,tri,{vertex(a,floor),vertex(b,floor),vertex(c,floor)},[&](Triangle t,unsigned){
                     auto base=t;
@@ -581,14 +592,16 @@ bool Strata::change(unsigned i,Part part,double value,bool returning) {
         // In a bedded chart moving a collapsed roof vertex would shift
         // adjoining rock across bed planes without removing any volume.
         if(old.ground==old.crest) {
-            if(!chart.beds.empty() && chart.warped(i)) {
+            bool shaped=chart.warped(i) || (chart.localFolds && (chart.foldCell(i-nx-1) ||
+                        chart.foldCell(i-nx) || chart.foldCell(i-1) || chart.foldCell(i)));
+            if(!chart.beds.empty() && shaped) {
                 // Explicitly aligned interior floors may descend as one
                 // surface only if their whole incident fan is roofless.
                 bool roof=false;
                 neighbours(chart,i,[&](unsigned j){roof|=chart.nodes[j].crest>chart.nodes[j].soffit;});
                 if(roof)return false;
             }
-            if(chart.beds.empty() || chart.joinedFloor || chart.warped(i))next.soffit=next.crest=value;
+            if(chart.beds.empty() || chart.joinedFloor || shaped)next.soffit=next.crest=value;
         }
         else if(old.ground==old.soffit)return false;
         next.ground=value;
@@ -616,7 +629,7 @@ bool Strata::change(unsigned i,Part part,double value,bool returning) {
         unsigned r=unsigned(part==floor?k.base:k.cap);
         auto [a,b,c]=tri;
         Triangle t{vertex(a,part),vertex(b,part),vertex(c,part)};
-        if(!chart.folds.empty()) {
+        if(chart.foldCell(root)) {
             // Relative plane offsets are fixed. Interpolate the edit
             // onto each clipped vertex, then split by the inclined beds.
             unsigned corner=a==i?0:b==i?1:2;

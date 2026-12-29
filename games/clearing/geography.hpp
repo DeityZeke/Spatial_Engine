@@ -46,6 +46,9 @@ public:
     double slice{},generationMs{},editMs{},packMs{},gpuMs{};
     // Measured from the current physical chart, including excavation.
     double minCrest{},maxCrest{};
+    // Volume under the generated profiles, before cuts. Excludes the
+    // sloping rim and the supporting bed below y=0.
+    double profileVolume{};
 private:
     Recipe setting;
     Pair regions;
@@ -57,6 +60,7 @@ private:
     mutable std::optional<Aim> lastHit;
     std::array<std::optional<unsigned>,2> dirty;
     void install(Recipe,records::View);
+    double clearance() const {return setting.inspector()?setting.shape.side()*.01:.04;}
     bool clear(Vec world) const;
 };
 } // namespace clearing

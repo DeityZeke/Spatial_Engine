@@ -37,13 +37,14 @@ struct BasinCut {
 class BasinSite {
     friend class BasinRead;
 public:
-    enum class Recipe : unsigned { original=1, vault=2, fitted=3 };
-    static constexpr unsigned version=unsigned(Recipe::fitted);
+    enum class Recipe : unsigned { original=1, vault=2, fitted=3, joined=4 };
+    static constexpr unsigned version=unsigned(Recipe::joined);
 private:
     static spatial::Strata::Layout layout(const spatial::Geology &g,unsigned side,Recipe recipe) {
         using spatial::Rock;
         auto l=redBasin(g,side,recipe==Recipe::original);
-        if(recipe==Recipe::fitted && !side)fitEastMesa(l);
+        if(recipe>=Recipe::fitted && !side)fitEastMesa(l);
+        if(recipe==Recipe::joined && !side)joinTower(l);
         l.owner=0x52420001+side;
         l.beds={{-18,Rock::granite},{-11,Rock::clay},{-9.5,Rock::sand},{-7.5,Rock::sandstone},
                 {-4.5,Rock::shale},{-3.75,Rock::sandstone},{1.,Rock::limestone},{1.625,Rock::shale},
@@ -60,8 +61,8 @@ public:
     spatial::RockPassage passage{{-96,0,672},18,1,
         spatial::RockPassage::Section::shoulder(3,6,1.5,5),
         spatial::RockPassage::Section::shoulder(1.5,4,1,2)};
-    BasinSite(const spatial::Geology &g,bool legacy):BasinSite(g,legacy?Recipe::original:Recipe::fitted) {}
-    explicit BasinSite(const spatial::Geology &g,Recipe r=Recipe::fitted)
+    BasinSite(const spatial::Geology &g,bool legacy):BasinSite(g,legacy?Recipe::original:Recipe::joined) {}
+    explicit BasinSite(const spatial::Geology &g,Recipe r=Recipe::joined)
         :recipe(r),regions{spatial::Strata(layout(g,0,r)),spatial::Strata(layout(g,1,r))} {
         auto &a=regions[0].layout(),&b=regions[1].layout();
         spatial::records::valid(a.x==b.x && a.z.back()==b.z.front());
@@ -76,7 +77,8 @@ public:
     }
     bool open() const {return breached;}
     bool legacy() const {return recipe==Recipe::original;}
-    bool fitted() const {return recipe==Recipe::fitted;}
+    bool fitted() const {return recipe>=Recipe::fitted;}
+    bool joined() const {return recipe==Recipe::joined;}
     BasinCut opening() const {return shape;}
     // A single accepted cut owns both ledger entries. Reject stale
     // proposals before changing geometry, revision or the cached receipt.

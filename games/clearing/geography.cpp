@@ -9,11 +9,30 @@ double ms(Clock::time_point t) {return std::chrono::duration<double,std::milli>(
 using records::valid;
 using Recipe=Geography::Recipe;
 constexpr uint32_t magic=0x3142414c;
+constexpr uint32_t shapeMagic=0x3242414c;
 Recipe readKey(records::Reader &r) {
-    valid(r.get()==magic);
+    auto tag=r.get();
+    valid(tag==magic || tag==shapeMagic);
     Recipe key{Recipe::Family(r.get()),Geography::Mode(r.get()),r.get(),r.get(),r.get(),r.get()};
+    valid(key.inspector()==(tag==shapeMagic));
+    if(key.inspector())key.shape={r.get(),r.get(),r.get(),r.get(),r.get()};
     valid(key.valid());
     return key;
+}
+double specimenVolume(const Strata::Layout &l) {
+    // Integrate the two accepted triangles in each cell up to the
+    // central join. Both triangles touch the low and high diagonal.
+    double sum=0.;
+    size_t nx=l.x.size();
+    size_t first=l.z.front()==0.?0:2,last=l.z.size()-(l.z.back()==0.?1:3);
+    for(size_t z=first;z<last;++z)
+    for(size_t x=2;x+3<nx;++x) {
+        size_t i=z*nx+x;
+        double y=2*(l.nodes[i].ground+l.nodes[i+nx+1].ground)+
+                 l.nodes[i+1].ground+l.nodes[i+nx].ground;
+        sum+=(l.x[x+1]-l.x[x])*(l.z[z+1]-l.z[z])*y/6.;
+    }
+    return sum;
 }
 // A cut on the shared row is one history entry and two physical debits.
 // Check every paired operation before allowing undo on a restored pair.
@@ -41,6 +60,7 @@ Geography::Geography(Recipe key) {install(key,{});}
 void Geography::install(Recipe key,records::View data) {
     auto start=Clock::now();
     auto layouts=formations::tiles(key);
+    double volume=key.inspector()?specimenVolume(layouts[0])+specimenVolume(layouts[1]):0.;
     Pair next;
     std::vector<uint8_t> log;
     std::array<Strata::Ledger,2> baseline;
@@ -63,6 +83,7 @@ void Geography::install(Recipe key,records::View data) {
     verify(next,log);
     regions=std::move(next);
     initial=baseline;
+    profileVolume=volume;
     order=std::move(log);
     setting=key;
     full=true;dirty={};
@@ -81,9 +102,13 @@ void Geography::select(Recipe key) {
 }
 save::Bytes Geography::checkpoint() const {
     records::Writer w;
-    w.put(magic);
+    w.put(setting.inspector()?shapeMagic:magic);
     w.put(setting.family);w.put(unsigned(setting.mode));w.put(setting.seed);
     w.put(setting.angle);w.put(setting.shift);w.put(setting.tilt);
+    if(setting.inspector()) {
+        auto s=setting.shape;
+        w.put(s.mask);w.put(s.diagonal);w.put(s.curve);w.put(s.scale);w.put(s.bands);
+    }
     w.put(unsigned(order.size()));
     w.data.insert(w.data.end(),order.begin(),order.end());
     for(auto &tile:regions) {
@@ -133,14 +158,15 @@ bool Geography::change(const Pair &expected,unsigned s,unsigned k,std::optional<
         if(returning) {
             if(tile->cuts().empty() || tile->cuts().back().knot!=knot ||
                !tile->replace(tile->revision()))return false;
-        } else if(!tile->dig(tile->revision(),knot,Strata::floor))return false;
+        } else if(!tile->dig(tile->revision(),knot,Strata::floor,
+                              setting.inspector()?setting.shape.side()/8:.625))return false;
         next[i]=std::move(tile);
         changed[i]=knot;
     }
     if(returning) {
         auto p=setting.toChart(*returnAt);
         auto floor=next[p.z>=0]->column(p.x,p.z);
-        if(floor && p.y<=floor->height()+.04)return false;
+        if(floor && p.y<=floor->height()+clearance())return false;
         order.pop_back();
     }
     else order.push_back(uint8_t(mask));
@@ -163,9 +189,10 @@ bool Geography::undo(const Walker &w) {
 bool Geography::clear(Vec world) const {
     auto p=setting.toChart(world);
     auto column=regions[p.z>=0]->column(p.x,p.z);
-    return !column || p.y>column->height()+.04;
+    return !column || p.y>column->height()+clearance();
 }
 void Geography::move(Walker &w,Vec d) {
+    if(setting.inspector())d=d*(setting.shape.side()*.25);
     if(section) {
         slice=std::clamp(slice+d.y,-16.,16.);
         return;
@@ -177,7 +204,7 @@ void Geography::move(Walker &w,Vec d) {
     if(clear(pos))w.eye=pos;
 }
 void Geography::visit(Walker &w,unsigned index) {
-    bool close=index==detail && (setting.family==Recipe::mesa || setting.family==Recipe::arete);
+    bool close=index==detail && setting.family>=Recipe::mesa;
     view=close?detail:index%views;
     section=false;
     auto &a=regions[0]->layout();
@@ -186,7 +213,25 @@ void Geography::visit(Walker &w,unsigned index) {
     auto mid=setting.mode==Mode::aligned?setting.fromFeature(local):local;
     Vec from,to=mid;
     bool fin=setting.family==Recipe::fin;
-    switch(view) {
+    if(setting.inspector()) {
+        double side=setting.shape.side(),span=side*setting.width();
+        bool outcrop=setting.family==Recipe::terraces;
+        to={0,(outcrop?1.:.30)*side,0};
+        switch(view) {
+        case 0: from=outcrop?Vec{.78*span,side+.74*span,-1.34*span}:
+                             Vec{.91*span,side+1.28*span,-1.57*span};break;
+        case 1: from={-.95*span,side+.36*span,-1.30*span};break;
+        case 2: from={1.24*span,side+.32*span,.86*span};break;
+        // Stay within the desktop look limit (1.48 radians). The
+        // first input tick must leave the reticle on the shared node.
+        case 3: from=mid+Vec{0,2.*side,-.20*side};to=mid;break;
+        case detail:
+            from=outcrop?Vec{0,2.45*side,-2.7*side}:Vec{.42*side,1.1*side,-1.05*side};
+            if(outcrop)to={-2.2*side,1.7*side,.35*side};
+            break;
+        default: from={0,side+1.22*span,-.24*span};
+        }
+    } else switch(view) {
     case 0: from={10,13,-26}; to={0,fin?2.:1.,0};break;
     case 1:
         from=setting.fromFeature(fin?Vec{5,7.6,-10}:Vec{6,11,-13});
@@ -246,10 +291,15 @@ void Geography::publish() {
         v[0]=nx;v[1]=nz;
         v[2]=bits(a.dipX);v[3]=bits(a.dipZ);
         v[4]=unsigned(a.beds.size());
-        valid(5+2*a.beds.size()<=Frame::header);
+        valid(5+2*a.beds.size()<=Frame::header-3);
         for(unsigned i=0;i<a.beds.size();++i) {
             v[5+2*i]=bits(a.beds[i].base);
             v[6+2*i]=unsigned(a.beds[i].rock);
+        }
+        if(setting.inspector()) {
+            v[45]=bits(setting.shape.side());
+            v[46]=bits(setting.shape.side()*setting.width());
+            v[47]=setting.width();
         }
     }
     for(unsigned j:{0,1})if(full || dirty[j]) {

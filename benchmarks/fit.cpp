@@ -117,7 +117,7 @@ int main(int argc,char **argv) {
         return 0;
     }
     Geology g;
-    formations::BasinSite old(g,Recipe::vault),fitted(g);
+    formations::BasinSite old(g,Recipe::vault),fitted(g,Recipe::fitted);
     profiles(old.regions[0],"original");
     // Isolate each change on precisely the same footprint and knot IDs.
     auto positions=fitted.regions[0].layout();

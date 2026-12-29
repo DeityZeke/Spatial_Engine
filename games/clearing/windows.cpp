@@ -250,6 +250,8 @@ struct Game {
         else if(k==VK_RETURN && terrain->hasBasin())terrain->visit(player,30);
         else if(k==VK_END && terrain->hasBasin())
             terrain->visit(player,terrain->landmark>=41 && terrain->landmark<44?terrain->landmark+1:41);
+        else if(k==VK_INSERT && terrain->hasBasin())
+            terrain->visit(player,terrain->landmark>=45 && terrain->landmark<48?terrain->landmark+1:45);
         else if(k==VK_TAB && terrain->basinTour(player.eye))terrain->visit(player,35);
         else if(terrain->atWall(player.eye) && (k==VK_OEM_4 || k==VK_OEM_6 ||
                 k==VK_OEM_MINUS || k==VK_OEM_PLUS || k=='T' || k=='Y')) {
@@ -4306,8 +4308,10 @@ int play(Style style, int argc, char **argv) {
         } else if(terrain) {
             using Recipe=formations::BasinSite::Recipe;
             auto v2=std::getenv("SPATIAL_BASIN_V2");
+            auto v3=std::getenv("SPATIAL_BASIN_V3");
             g.terrain=std::make_unique<Terrain>(!control,!basinControl && !strataPace,
-                v2 && std::string_view(v2)=="1"?Recipe::vault:Recipe::fitted);
+                v2 && std::string_view(v2)=="1"?Recipe::vault:
+                (v3 && std::string_view(v3)=="1") || std::getenv("SPATIAL_FIT_STUDY")?Recipe::fitted:Recipe::joined);
             g.terrain->visit(g.player,1);
             auto start=Profiler::Clock::now();
             startup.terrain=start;

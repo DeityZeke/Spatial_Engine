@@ -1,5 +1,9 @@
 # Experimental results
 
+## Terrain and playable profiles
+
+[Red Basin and shape inspector](Tower.md) · [Tower foot errors, contact costs and inventories](Tower_CPU.md) · [Deriving stacked cells and splitting them locally](Stack_Fit.md)
+
 ## Shared slope geometry
 
 [Play and inspect the two envelopes](Joint.md) · [Tower accuracy, material volumes and edit order](Joint_CPU.md) · [Corner templates, concave and convex variations, and procedural fits](Profiles.md)

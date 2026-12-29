@@ -67,6 +67,8 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
               requested+"-"+limiter.label()+".csv";
     bool fitStudy=basin && g.terrain->basin() && std::getenv("SPATIAL_FIT_STUDY");
     if(fitStudy)file=std::string(g.terrain->basin()->fitted()?"fit-":"original-")+file;
+    bool towerStudy=basin && g.terrain->basin() && std::getenv("SPATIAL_TOWER_STUDY");
+    if(towerStudy)file=std::string(g.terrain->basin()->joined()?"joined-":"prior-")+file;
     std::ofstream out(dir/file);
     out.exceptions(std::ios::failbit|std::ios::badbit);
     out<<"scene,pass,cap,requested,effective,frames,wall_ms,loop_fps,p50_ms,p95_ms,p99_ms,max_ms,"
@@ -157,6 +159,12 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
         auto &s=*g.terrain;
         s.visit(g.player,30);run("approach");
         s.visit(g.player,31);run("mesa");
+        if(towerStudy) {
+            s.visit(g.player,45);run("wall_foot");
+            s.visit(g.player,46);run("east_corner");
+            s.visit(g.player,47);run("saddle");
+            s.visit(g.player,48);run("overlook");
+        }
         if(fitStudy) {
             s.visit(g.player,41);run("up_fracture");
             s.visit(g.player,42);run("down_fracture");

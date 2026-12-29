@@ -128,13 +128,17 @@ void Terrain::visit(Walker &w,unsigned mark) {
     if(mark==7 || mark==0 || mark==10)selectReach=selectLakes=false;
     follow=false;section=false;
     switch(mark) {
-    case 41:case 42:case 43:case 44: {
-        // The same eye and target in both versions of the eastern mesa.
+    case 41:case 42:case 43:case 44:case 45:case 46:case 47:case 48: {
+        // Matched eye and target across the east mesa and tower recipes.
         static constexpr struct {Vec from,to;} poses[]{
             {{-74.35,17.2,653},{-66.8,14.3,646}},
             {{-62.65,19.1,642},{-70.1,14.9,649}},
             {{-69,18.25,648},{-70.9404296875,15.756,648}},
-            {{-75,39,636},{-69,12,648}}};
+            {{-75,39,636},{-69,12,648}},
+            {{-82.5,-3.2,642},{-82.5,-4.35,645}},
+            {{-79.25,-2,644},{-81.5,-3.65,645.85}},
+            {{-79,10,650.5},{-83,3,649.65}},
+            {{-76,7,633},{-84,-.7,647}}};
         auto [from,to]=poses[mark-41];
         auto d=to-from;
         w={from,std::atan2(d.x,d.z),std::atan2(d.y,std::hypot(d.x,d.z))};

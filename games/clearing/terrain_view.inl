@@ -181,7 +181,14 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     bool twin=t.atLakes(w);
     bool ridge=t.atReach(w);
     if(basin) {
-        if(w.eye.x>=-79 && w.eye.x<=-52 && w.eye.z>=635 && w.eye.z<=658) {
+        if(w.eye.x>=-87 && w.eye.x<=-75 && w.eye.z>=632 && w.eye.z<=652 &&
+           (w.eye.x< -79 || t.landmark<41 || t.landmark>44)) {
+            constexpr const char *poses[]={"Wall foot    X Cut","East corner","Rear saddle","Overview"};
+            auto kind=t.basin()->joined()?"Joined":"Original";
+            if(t.section || t.landmark<45 || t.landmark>48)
+                line(14,115,mint,"Twin towers    %s    Ins    Tour tower",kind);
+            else line(14,115,mint,"Twin towers    %s    %s    Ins  %u/4",kind,poses[t.landmark-45],t.landmark-44);
+        } else if(w.eye.x>=-79 && w.eye.x<=-52 && w.eye.z>=635 && w.eye.z<=658) {
             constexpr const char *poses[]={"Up the fracture","Down the fracture","West lip    X Cut","Overview"};
             auto kind=t.basin()->fitted()?"Aligned":"Original";
             if(t.section || t.landmark<41 || t.landmark>44)
@@ -284,14 +291,14 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         caption(14,438,"F7 Ridge    F8 Roof    F11 Inside    X Open    R Return    I Stats    P Pause    N Step",mint);
         caption(14,470,"Comma Reverse    Period Turn    Minus Speed    / Arrows    M Cells    1 Vista",sand);
     } else if(basin) {
-        caption(14,438,"End Mesa    Tab Wall    Enter , Hollow    X Cut    R Restore    I Stock    M Facets",mint);
+        caption(14,438,"Ins Tower   End Mesa   Tab Wall   Enter , Hollow   X Cut   R Restore   I Stock   M Facets",mint);
         line(14,470,sand,"Comma / period  Tour    9 Stone gates    B Inspect    %s",views[t.diagnostic]);
     } else if(gorge) {
         line(14,438,mint,"9 Stone gates    Comma / period  Tour    M Facets    B Inspect    %s",views[t.diagnostic]);
         caption(14,470,t.basin()?"Enter Red Basin    2 Cave mouth    X Cut    R Return    C Slice":
                 "1 Vista    2 Cave mouth    Shift 9 Lake    X Cut    R Return    C Slice",sand);
     } else if(!twin && !ridge) {
-        if(!t.section) line(14,438,mint,"Enter Canyon    End Mesa    Z Ridge    J Pools    7 Basin    K Drop    9 Gates    B %s",views[t.diagnostic]);
+        if(!t.section) line(14,438,mint,"Enter Canyon   Ins Tower   End Mesa   Z Ridge   J Pools   7 Basin   K Drop   9 Gates   B %s",views[t.diagnostic]);
         caption(14,470,"1 Vista    2 Cave mouth    3 Chamber    4 Vein    5 Section    6 High view    M Cells    L Lamp",sand);
     }
     caption(14,502,t.section?"A D  Across    Q E  Height    W S  Slice depth    Shift  Fast    1 - 4  Return to 3D":

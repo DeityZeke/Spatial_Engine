@@ -1,6 +1,7 @@
 #pragma once
 #include "ridge.hpp"
 #include "red_basin.hpp"
+#include "shape_inspector.hpp"
 #include <compare>
 #include <numbers>
 
@@ -12,13 +13,18 @@ using spatial::Vec;
 // The controls compare separate, reproducible specimens. A new sampling
 // choice never resamples or reinterprets an edited specimen.
 struct Recipe {
-    enum Family : unsigned { fin, dunes, grass, mesa, arete };
+    enum Family : unsigned { fin, dunes, grass, mesa, arete, sample, quilt, terraces };
     Family family=fin;
     RidgeMode mode=RidgeMode::aligned;
     unsigned seed=0,angle=2,shift=1,tilt=1;
+    ShapeSpec shape{};
     auto operator<=>(const Recipe &) const=default;
+    bool inspector() const {return family>=sample && family<=terraces;}
+    unsigned width() const {return family==sample?1:family==quilt?3:11;}
     bool valid() const {
-        return family<=arete && (unsigned(mode)<=unsigned(RidgeMode::aligned) ||
+        if(inspector())return mode==RidgeMode::refined && !seed && !angle && !shift && tilt<4 &&
+                             shape.valid() && (family!=terraces || shape.mask==9);
+        return shape==ShapeSpec{} && family<=arete && (unsigned(mode)<=unsigned(RidgeMode::aligned) ||
                ((family==mesa || family==arete) && mode==RidgeMode::compound)) &&
                seed<3 && tilt<4 && angle<=7 && shift<4 &&
                (family==fin || (mode!=RidgeMode::aligned && !angle && !shift));
@@ -29,8 +35,9 @@ struct Recipe {
     Vec along() const {return {std::sin(radians()),0,std::cos(radians())};}
     Vec toFeature(Vec p) const {return {dot(p,normal())-offset(),p.y,dot(p,along())};}
     Vec fromFeature(Vec p) const {return normal()*(p.x+offset())+Vec{0,p.y,0}+along()*p.z;}
-    Vec toChart(Vec p) const {return mode==RidgeMode::aligned?toFeature(p):p;}
+    Vec toChart(Vec p) const {return inspector()?shape.local(p):mode==RidgeMode::aligned?toFeature(p):p;}
     Vec direction(Vec d) const {
+        if(inspector())return shape.local(d);
         return mode==RidgeMode::aligned?Vec{dot(d,normal()),d.y,dot(d,along())}:d;
     }
     Vec worldDip() const {
@@ -99,7 +106,8 @@ inline std::array<Strata::Layout,2> tiles(Recipe key) {
     using spatial::records::valid;
     valid(key.valid());
     Strata::Layout l;
-    if(key.family==Recipe::fin)l=ridge(key.mode,key.radians(),key.offset(),key.seed);
+    if(key.inspector())l=shape_detail::build(key.shape,key.width());
+    else if(key.family==Recipe::fin)l=ridge(key.mode,key.radians(),key.offset(),key.seed);
     else {
         l.bottom=-8;
         int n=key.mode==RidgeMode::coarse?24:72;
@@ -131,11 +139,11 @@ inline std::array<Strata::Layout,2> tiles(Recipe key) {
             }
         }
     }
-    l.beds={{-8,Rock::granite},{-5.5,Rock::shale},{-4.75,Rock::limestone},
+    if(!key.inspector())l.beds={{-8,Rock::granite},{-5.5,Rock::shale},{-4.75,Rock::limestone},
             {-3.5,Rock::clay},{-2.5,Rock::gravel}};
     if(key.family==Recipe::dunes)l.beds.push_back({-2.,Rock::sand});
     else if(key.family==Recipe::grass)l.beds.push_back({-2.,Rock::soil});
-    else {
+    else if(!key.inspector()) {
         l.beds.insert(l.beds.end(),{{-2.,Rock::sandstone},{.8,Rock::shale},{1.08,Rock::sandstone},
             {2.45,Rock::limestone},{3.1,Rock::sandstone},{4.85,Rock::shale},{5.,Rock::sandstone},
             {6.65,Rock::limestone},{7.25,Rock::sandstone},{9.,Rock::clay}});

@@ -68,8 +68,11 @@ inline void packChartRegion(const spatial::Strata &s,std::optional<unsigned> edi
         w[5]=unsigned(k.base)|(unsigned(k.cap)<<4)|(k.baseGroup?256u:0u)|(k.capGroup?512u:0u);
         // A roofless composition reuses the two overburden heights.
         // Keep the selected height in word 2 for single-plane triangles.
-        if(!layout.folds.empty()) {
-            double d=layout.delta(i);
+        if(layout.localFolds && i%nx+1<nx && i/nx+1<nz && layout.foldCell(i)) {
+            w[5]|=16384u;
+            if(layout.lowerEnvelope)w[5]|=8192u;
+        }
+        if(double d=layout.delta(i);d || (!layout.localFolds && !layout.folds.empty())) {
             w[3]=bits(k.ground+(layout.lowerEnvelope?std::max(0.,d):std::min(0.,d)));
             w[4]=bits(k.ground-(layout.lowerEnvelope?std::min(0.,d):std::max(0.,d)));
             if(layout.lowerEnvelope)w[5]|=8192u;

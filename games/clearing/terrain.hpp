@@ -51,7 +51,7 @@ public:
     bool reuseVertical=true;
     int diagnostic{};
     explicit Terrain(bool withStrata=true,bool withBasin=true,
-                     formations::BasinSite::Recipe recipe=formations::BasinSite::Recipe::fitted);
+                     formations::BasinSite::Recipe recipe=formations::BasinSite::Recipe::joined);
     const formations::BasinSite *basin() const {return district?&*district:nullptr;}
     bool hasBasin() const {return district || !archive.empty();}
     bool wallOpen() const {return district?district->open():archivedWall;}

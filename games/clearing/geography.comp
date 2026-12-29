@@ -17,6 +17,7 @@ const int chartStart=49;
 bool hollow(vec3 p){return false;}
 ivec3 shapeGrid(bool basin){return ivec3(chartStart,words[1],words[2]);}
 float number(int i){return uintBitsToFloat(words[i]);}
+float detailScale(){return family<5.?1.:number(46)*.25;}
 int bed(vec3 p) {
     float y=p.y-dot(p.xz,vec2(number(3),number(4)));
     int m=int(words[7]);
@@ -38,6 +39,7 @@ vec3 pigment(int m) {
     return palette[m];
 }
 vec3 rock(vec3 p,int m,bool cover,float dist) {
+    p/=detailScale();
     vec3 col=pigment(m);
     float detail=1.-smoothstep(10.,60.,dist);
     float fleck=(noise3(p*20.)-.5)*detail;
@@ -60,18 +62,23 @@ vec2 floorAt(vec2 p) {
 }
 vec3 sectionView(vec2 pix,vec3 bg) {
     float scale=zoom==0.?35.:83.;
-    float u=pix.x/scale,y=(zoom==0.?2.:family==3.?6.:3.)-pix.y/scale;
+    float center=zoom==0.?2.:family==3.?6.:3.;
+    if(family>=5.) {
+        scale=min(660./number(46),1460./number(47))*(zoom==0.?1.:2.35);
+        center=(family==7.?1.:.42)*number(46);
+    }
+    float u=pix.x/scale,y=center-pix.y/scale;
     vec2 xz=vec2(cut.x,-cut.y)*(u+cut.z)+vec2(cut.y,cut.x)*slice;
     if(any(greaterThan(abs(xz),vec2(24.))))return bg;
     float roof=floorAt(xz).x;
     if(abs(y-roof)<1.1/scale)return vec3(.98,.85,.6);
     if(y>roof || y< -8.) {
-        float step=zoom==0.?5.:1.;
+        float step=family>=5.?number(46)*(zoom==0.?1.:.25):zoom==0.?5.:1.;
         vec2 grid=abs(fract(vec2(u,y)/step+.5)-.5);
         return bg+float(min(grid.x,grid.y)<.55/(step*scale))*.065;
     }
     vec3 p=vec3(xz.x,y,xz.y);
-    float guide=smoothstep(.48,.5,abs(fract(y*.2)-.5));
+    float guide=smoothstep(.48,.5,abs(fract(y*.2/detailScale())-.5));
     return mix(rock(p,bed(p),false,15.),vec3(1),guide*.15);
 }
 vec3 scene(vec3 d,vec3 bg) {
@@ -107,7 +114,7 @@ vec3 scene(vec3 d,vec3 bg) {
         float gap=min(abs(uv.x-uv.y),min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));
         float broad=min(delta.x,delta.y);
         vec3 tint=mix(vec3(.14,.49,.5),vec3(.88,.54,.19),smoothstep(.04,.95,broad));
-        if(abs(p.z)<.044)return vec3(1.,.88,.5);
+        if(abs(p.z)<.044*detailScale())return vec3(1.,.88,.5);
         if(fold) {
             float width=max(abs(deltaY.x-deltaY.y),abs(deltaY.y-deltaY.z));
             if(abs(separation)<width*(.014+min(.05,h.t*.0005/broad)))return vec3(1.,.77,.28);
@@ -117,20 +124,26 @@ vec3 scene(vec3 d,vec3 bg) {
     }
     float direct=max(0.,dot(n,sun));
     if(direct>0. && dot(h.n,sun)>0.) {
-        if(traceRegion(p+.004*h.n,sun,65.,false).t>0.)direct*=.04;
+        if(traceRegion(p+max(.00035,.004*detailScale())*h.n,sun,65.,false).t>0.)direct*=.04;
     } else direct=0.;
     float ao=1.;
     if(h.part==0) {
         float bend=0.;
         for(int j=0;j<4;++j) {
-            vec2 step=(j<2?vec2(.8,0):vec2(0,.8))*(1.-2.*(j&1));
-            bend+=max(0.,floorAt(p.xz+step).x-p.y);
+            vec2 step=(j<2?vec2(.8,0):vec2(0,.8))*(1.-2.*(j&1))*detailScale();
+            bend+=max(0.,floorAt(p.xz+step).x-p.y)/detailScale();
         }
         ao=1.-.38*smoothstep(.22,2.5,bend);
     }
     vec3 sky=vec3(.23,.33,.49)*(.58+.42*n.y);
     vec3 light=sky*ao+vec3(1.25,1.04,.78)*direct+vec3(.17,.091,.069)*(1.-n.y*.65);
     vec3 lit=col*sqrt(max(vec3(.1),light))+.028*direct;
+    if(family>=5. && h.part==0 && max(abs(p.x),abs(p.z))>number(47)*.5+number(46)/32.) {
+        vec2 grid=abs(fract(p.xz/number(46)+.5)-.5);
+        float thick=clamp(h.t*.001/number(46),.001,.025);
+        float guide=1.-smoothstep(thick*.5,thick*1.5,min(grid.x,grid.y));
+        lit*=vec3(.49,.57,.67)+guide*.15;
+    }
     vec3 high=max(lit-.78,vec3(0.));
     lit=min(lit,vec3(.78))+.22*(1.-exp(-high/.22));
     return mix(lit,vec3(.75,.829,.874),smoothstep(14.,102.,h.t)*.23);

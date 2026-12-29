@@ -137,15 +137,16 @@ inline spatial::Strata::Knot vault(double x,double z,double bed,double peak,unsi
     return station(floor,soffit,soffit+cap,1);
 }
 
-inline spatial::Strata::Knot relief(double x,double z,bool legacy) {
+inline spatial::Strata::Knot relief(double x,double z,bool legacy,double *towerDelta=nullptr) {
     constexpr Knob joints[]{
         {-30,-12,3.35,17.,.07},{-26,-15,2.6,23.,-.14},{-31,-18,3.6,25.,.04},
         {-27,-21,2.7,20.,.11},{-24,-25,2.4,16.,.24},{-21,-20,2.2,12.,-.05},
         {-19,-29,2.6,18.,.14},{-19,-34,2.8,23.,.2},{-17,-38,2.2,9.,-.18},
         {24,19,2.9,15.,.25},{27,17,2.3,22.,.3},{30,15,2.35,20.,.12},
         {30,20,3.4,23.,-.1},{26,25,3.1,18.,-.28},{22,29,2.7,15.,.14},
-        {9.,-24.,2.1,15.,-.14},{13.,-24.,2.3,12.,.21}
+        {9.,-24.,2.1,15.,-.14}
     };
+    constexpr Knob tower{13.,-24.,2.3,12.,.21};
     constexpr Mesa terraces[]{
         {-35,-28,13.7,19.2,26.,-.23},{-27,-34,7.8,14.,15.,.12},
         eastMesa,{20,-18,9.7,9.,12.2,.55},
@@ -169,6 +170,12 @@ inline spatial::Strata::Knot relief(double x,double z,bool legacy) {
     double debris=0;
     for(auto &p:talus)debris=std::max(debris,p.fragment(x,z));
     double mass=divide(x,z);
+    auto [wall,skirt]=tower.slopes(x,z);
+    if(towerDelta) {
+        auto snap=[](double y){return std::round(1024*y)/1024;};
+        *towerDelta=snap(bed+wall)-snap(bed+std::max({wind,rolling,columns,skirt,debris,mass}));
+    }
+    columns=std::max(columns,std::max(skirt,wall));
     double rise=std::max({wind,rolling,columns,debris,mass});
     double peak=bed+rise;
     unsigned group=columns>0 && columns==rise?0:debris>0 && debris==rise?4:
@@ -256,6 +263,31 @@ inline void fitEastMesa(spatial::Strata::Layout &l) {
             if(fit!=x)l.nodes[j*l.x.size()+i]=relief(fit,z,false);
         }
     }
+}
+
+// Retain the two competing slopes only at endpoints of crossing
+// edges. Everywhere else the station height alone is sufficient.
+inline void joinTower(spatial::Strata::Layout &l) {
+    unsigned nx=unsigned(l.x.size());
+    auto range=[](auto &axis,double a,double b) {
+        return std::pair{unsigned(std::lower_bound(axis.begin(),axis.end(),a)-axis.begin()),
+                         unsigned(std::upper_bound(axis.begin(),axis.end(),b)-axis.begin())};
+    };
+    auto [x0,x1]=range(l.x,-96+9,-96+17);
+    auto [z0,z1]=range(l.z,672-29,672-20);
+    unsigned width=x1-x0;
+    std::vector<double> d(width*(z1-z0));
+    for(unsigned j=z0;j<z1;++j)for(unsigned i=x0;i<x1;++i)
+        basin_detail::relief(l.x[i]+96,l.z[j]-672,false,&d[(j-z0)*width+i-x0]);
+    for(unsigned j=z0;j<z1;++j)for(unsigned i=x0;i<x1;++i) {
+        unsigned k=(j-z0)*width+i-x0;
+        if(d[k]==0.)continue;
+        bool crossing=(i>x0 && d[k]*d[k-1]<0) || (i+1<x1 && d[k]*d[k+1]<0) ||
+            (j>z0 && (d[k]*d[k-width]<0 || (i>x0 && d[k]*d[k-width-1]<0))) ||
+            (j+1<z1 && (d[k]*d[k+width]<0 || (i+1<x1 && d[k]*d[k+width+1]<0)));
+        if(crossing)l.folds.push_back({j*nx+i,d[k]});
+    }
+    l.localFolds=true;
 }
 
 inline spatial::Strata::Layout redBasin(const spatial::Geology &g,unsigned region,bool legacy=false) {

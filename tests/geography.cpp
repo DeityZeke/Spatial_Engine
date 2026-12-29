@@ -9,7 +9,82 @@ void check(bool ok,std::source_location loc=std::source_location::current()) {
     if(!ok)throw std::runtime_error("formation test "+std::to_string(loc.line()));
 }
 void near(double x,double y) {check(std::abs(x-y)<1.e-7);}
+void inspectShapes() {
+    Walker w;
+    Recipe key{Recipe::sample,Mode::refined,0,0,0,0};
+    Geography lab(key);
+    auto &s=key.shape;
+    // Compare columns from the accepted chart with the source functions
+    // between every pair of band stations. Integrate independently using
+    // the source triangles, whose triangulation differs from Strata's.
+    for(unsigned mask=0;mask<16;++mask)
+    for(unsigned diagonal:{0,1})for(unsigned curve:{0,1,2})for(unsigned scale:{0,1,2}) {
+        s={mask,diagonal,curve,scale,2u<<scale};
+        lab.select(key);
+        double side=s.side();
+        profiles::Profile p(mask,diagonal,s.bands,s.bend());
+        double expected=0.;
+        p.surface([&](auto t){
+            expected+=cross(t.b-t.a,t.c-t.a).y*(t.a.y+t.b.y+t.c.y)/6.;
+        });
+        near(lab.profileVolume,expected*side*side*side);
+        if(mask==9 && !curve)near(expected,diagonal?1./3.:2./3.);
+        for(unsigned i=0;i<=17;++i)for(unsigned j=0;j<=17;++j) {
+            double x=i/17.,z=j/17.;
+            auto q=key.toChart({(x-.5)*side,0,(z-.5)*side});
+            near(lab.tiles()[q.z>=0]->column(q.x,q.z)->height(),p.height(x,z)*side);
+        }
+    }
+    for(auto family:{Recipe::sample,Recipe::quilt,Recipe::terraces})
+    for(unsigned diagonal:{0,1})for(unsigned scale:{0,1,2}) {
+        key.family=family;
+        s={9,diagonal,scale,scale,4};
+        lab.select(key);
+        lab.publish();
+        auto original=lab.frame.words;
+        for(unsigned i=0;i<key.width();++i)for(unsigned j=0;j<key.width();++j) {
+            double x=.23,z=.67,y=0;
+            for(unsigned k=0;k<3;++k) {
+                auto m=formations::shape_detail::maskAt(s,key.width(),i,j,k);
+                y+=profiles::Profile(m,s.diagonal,s.bands,s.bend()).height(x,z);
+            }
+            auto q=key.toChart({(i+x-key.width()*.5)*s.side(),0,(j+z-key.width()*.5)*s.side()});
+            near(lab.tiles()[q.z>=0]->column(q.x,q.z)->height(),y*s.side());
+        }
+        lab.visit(w,3);
+        check(std::abs(w.pitch)<=1.48);
+        auto hit=lab.pick(w);
+        auto before=lab.ledger(false);
+        check(hit && lab.cut(w) && lab.lastMask()==3 && lab.pick(w)->metres>hit->metres);
+        lab.publish();
+        check(lab.frame.words!=original && lab.frame.writes.size()==3 && !lab.frame.rebuild);
+        for(auto r:lab.frame.writes)check(r.count==27);
+        auto stock=lab.ledger(true);
+        double step=s.side()/s.bands;
+        near(Strata::total(stock).volume,step*step*s.side()/8);
+        auto a=lab.tiles()[0]->retained(),b=lab.tiles()[1]->retained();
+        for(unsigned i=1;i<a.size();++i)near(a[i].volume+b[i].volume+stock[i].volume,before[i].volume);
+        auto saved=lab.checkpoint();
+        Geography replay;
+        replay.load(saved);replay.publish();
+        check(replay.recipe()==key && replay.frame.words==lab.frame.words && replay.checkpoint()==saved);
+        for(unsigned index:{0,28,32,36,40,44}) {
+            records::Writer forged{saved};
+            forged.data.resize(saved.size()-4);
+            forged.data[index]=99;
+            records::seal(forged);
+            bool rejected=false;
+            try {lab.load(forged.data);}catch(const std::invalid_argument &){rejected=true;}
+            check(rejected && lab.checkpoint()==saved);
+        }
+        auto other=key;other.shape.diagonal^=1;
+        lab.select(other);check(!lab.edits());lab.select(key);check(lab.checkpoint()==saved);
+        check(lab.undo(w));lab.publish();
+        check(!lab.edits() && lab.frame.words==original);
+    }
+}
 int main() {
+    inspectShapes();
     Geography lab;
     Walker w;
     // Same sampled solids, different diagonals. Also test a level crest
@@ -157,5 +232,5 @@ int main() {
         check(test.undo(w));test.publish();
         check(test.frame.words==base);
     }
-    std::cout<<"Geography passed joined and single-region edits, sparse folds, packed replay and undo\n";
+    std::cout<<"Geography passed shape profiles, joined and single-region edits, sparse folds, packed replay and undo\n";
 }

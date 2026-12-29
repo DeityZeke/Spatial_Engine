@@ -182,6 +182,52 @@ void fittedRidges(const Geology &g,const formations::BasinSite &site) {
     }
 }
 
+void tower(const Geology &g,const formations::BasinSite &site) {
+    using Site=formations::BasinSite;
+    const Site old(g,Site::Recipe::fitted);
+    check(site.joined() && !old.joined() && old.fitted());
+    check(old.regions[1].checkpoint()==site.regions[1].checkpoint());
+    auto &a=site.regions[0],&base=old.regions[0];
+    auto &l=a.layout();
+    check(l.localFolds && !l.folds.empty() && l.nodes.size()==base.layout().nodes.size());
+    unsigned nx=unsigned(l.x.size());
+    for(unsigned i=0;i<l.nodes.size();++i) {
+        auto &k=l.nodes[i],&b=base.layout().nodes[i];
+        check(k.ground==b.ground && k.soffit==b.soffit && k.crest==b.crest);
+        check(l.stationX(i)==base.layout().stationX(i));
+        if(i%nx+1==nx || i+nx>=l.nodes.size())continue;
+        double z=(l.z[i/nx]+l.z[i/nx+1])*.5;
+        double x=(l.stationX(i)+l.stationX(i+1)+l.stationX(i+nx)+l.stationX(i+nx+1))*.25;
+        if(l.foldCell(i)) {
+            check(x> -87 && x< -79 && z>643 && z<652);
+        } else {
+            auto q=a.column(x,z).value(),r=base.column(x,z).value();
+            check(q.ground==r.ground && q.soffit==r.soffit && q.crest==r.crest);
+        }
+    }
+    // A cut on the zero-difference ring still moves both contributors.
+    // A mismatched recipe must never reinterpret the station history.
+    auto i=l.folds.front().knot-nx;
+    check(!l.delta(i) && l.foldCell(i));
+    auto copy=a;
+    auto before=copy.retained();
+    check(copy.dig(copy.revision(),i,Strata::floor));
+    auto &q=copy.layout().nodes[i];
+    check(q.ground==q.crest);
+    auto after=copy.retained();
+    for(unsigned j=1;j<after.size();++j)
+        check(std::abs(before[j].volume-after[j].volume-copy.stock()[j].volume)<1.e-7);
+    auto reject=[](auto op) {
+        try{op();}catch(const std::invalid_argument &){return;}
+        check(false);
+    };
+    reject([&]{Strata::restore(base.layout(),copy.checkpoint());});
+    reject([&]{auto c=l;c.nodes[i].crest+=1.;Strata bad(std::move(c));});
+    reject([&]{auto c=l;c.folds.front().knot=nx+2;Strata bad(std::move(c));});
+    reject([&]{auto c=l;c.folds={{l.warp.z*nx+l.warp.x,1.}};Strata bad(std::move(c));});
+    reject([&]{auto c=l;c.folds.clear();Strata bad(std::move(c));});
+}
+
 void centralRock(const formations::BasinSite &site) {
     // Renderer early exit assumes the two galleries are completely
     // embedded in this protected band. Each boundary is affine over
@@ -204,6 +250,7 @@ int main() {
     Geology g;
     formations::BasinSite site(g);
     fittedRidges(g,site);
+    tower(g,site);
     Stats old,fresh;
     for(unsigned i:{0,1}) {
         Strata control(formations::redBasin(g,i,true));

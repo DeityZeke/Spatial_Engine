@@ -51,11 +51,21 @@ public:
         Warp warp{};
         std::vector<Fold> folds{};
         bool lowerEnvelope{}; // min(A,B) instead of max(A,B)
+        // Interior islands in a bedded chart. A nonzero difference
+        // reserves its four incident cells for the two floor planes.
+        bool localFolds{};
         double delta(unsigned knot) const {
             if(folds.empty() || knot<folds.front().knot || knot>folds.back().knot)return 0.;
             auto p=std::lower_bound(folds.begin(),folds.end(),knot,
                 [](const Fold &f,unsigned k){return f.knot<k;});
             return p->knot==knot?p->delta:0.;
+        }
+        bool foldCell(unsigned root) const {
+            if(folds.empty())return false;
+            if(!localFolds)return true;
+            auto next=root+unsigned(x.size());
+            if(next+1<folds.front().knot || root>folds.back().knot)return false;
+            return delta(root) || delta(root+1) || delta(next) || delta(next+1);
         }
         bool warped(unsigned knot) const {
             if(warp.positions.empty())return false;

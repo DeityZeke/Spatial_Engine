@@ -5,14 +5,23 @@
 using namespace clearing;
 
 int main(int argc,char **argv) {
-    if(argc!=2)throw std::invalid_argument("Pass the path to joint_hits.spv");
+    bool shapes=argc==3 && std::string_view(argv[2])=="--shapes";
+    if(argc!=2 && !shapes)throw std::invalid_argument("Pass the path to joint_hits.spv [--shapes]");
     using Recipe=Geography::Recipe;
     using Mode=Geography::Mode;
     std::cout<<"specimen,mode,cut,direction,rays,misses,over_1mm,worst_m,mean_m,column_max_m\n";
-    for(auto family:{Recipe::mesa,Recipe::arete})
-    for(auto mode:{Mode::refined,Mode::compound}) {
-        Geography lab({family,mode,0,0,0,1});
-        bool tower=family==Recipe::mesa;
+    std::vector<Recipe> recipes;
+    if(shapes) {
+        recipes={{Recipe::sample,Mode::refined,0,0,0,0,{9,0,2,2,8}},
+                 {Recipe::quilt,Mode::refined,0,0,0,2,{9,1,1,1,4}},
+                 {Recipe::terraces,Mode::refined,0,0,0,0,{9,0,2,0,4}}};
+    } else for(auto family:{Recipe::mesa,Recipe::arete})
+        for(auto mode:{Mode::refined,Mode::compound})recipes.push_back({family,mode,0,0,0,1});
+    for(auto recipe:recipes) {
+        Geography lab(recipe);
+        bool tower=recipe.family==Recipe::mesa;
+        auto name=tower?"tower":recipe.family==Recipe::arete?"arete":
+                  recipe.family==Recipe::sample?"small":recipe.family==Recipe::quilt?"neighbours":"outcrops";
         Walker w;
         lab.visit(w,tower?Geography::detail:3);
         for(unsigned cut:{0,1}) {
@@ -31,6 +40,11 @@ int main(int argc,char **argv) {
                 // Aim through the sample footprint. Probe the height
                 // at the actual ray origin independently of the hit.
                 o=o-Vec{d.x,0,d.z}*(o.y-(tower?2.25:10.));
+                if(shapes) {
+                    double s=recipe.shape.side();
+                    double span=s*(recipe.width()+.09);
+                    o=Vec{(x-.5)*span,4.*s,(z-.5)*span}-Vec{d.x,0,d.z}*(3.5*s);
+                }
                 for(auto *p:{&o,&d}) {
                     *p={float(p->x),float(p->y),float(p->z)};
                     for(int k=0;k<3;++k)v.push_back(std::bit_cast<uint32_t>(float((*p)[k])));
@@ -55,7 +69,7 @@ int main(int argc,char **argv) {
                     worst=std::max(worst,e);sum+=e;bad+=e>.001;
                     column=std::max(column,std::abs(h-columns[i]));
                 }
-                std::cout<<(tower?"tower":"arete")<<','<<unsigned(mode)<<','<<cut<<','<<n<<','
+                std::cout<<name<<','<<unsigned(recipe.mode)<<','<<cut<<','<<n<<','
                          <<samples<<','<<misses<<','<<bad<<','<<worst<<','<<sum/samples<<','<<column<<std::endl;
                 if(misses || bad || column>.001)return 1;
             }

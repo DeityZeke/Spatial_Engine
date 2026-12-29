@@ -176,10 +176,12 @@ void eastMesa() {
         s.dirtyBasin={};s.fullBasin=s.dirtyProfile=false;
         return bytes;
     };
-    for(auto recipe:{Recipe::original,Recipe::vault,Recipe::fitted}) {
+    std::vector<uint32_t> prior;
+    for(auto recipe:{Recipe::original,Recipe::vault,Recipe::fitted,Recipe::joined})
+    for(int editPose:{43,45}) {
         Terrain t(true,true,recipe);
         Walker w;
-        for(int pose=41;pose<=44;++pose) {
+        for(int pose=41;pose<=48;++pose) {
             t.visit(w,pose);
             check(t.materialAt(w.eye)==Rock::air);
         }
@@ -189,7 +191,17 @@ void eastMesa() {
         auto other=t.basin()->regions[1].checkpoint();
         auto full=publish(t);
         auto baseline=t.basinWords;
-        t.visit(w,43);
+        if(recipe==Recipe::fitted)prior=baseline;
+        if(recipe==Recipe::joined) {
+            check(prior.size()==baseline.size() && prior!=baseline);
+            for(size_t k=0;k<prior.size();++k)if(prior[k]!=baseline[k]) {
+                check(k>=128);
+                size_t first=k-(k-128)%9;
+                auto x=std::bit_cast<float>(baseline[first]),z=std::bit_cast<float>(baseline[first+1]);
+                check(x>=-87 && x<=-79 && z>=643 && z<=652);
+            }
+        }
+        t.visit(w,editPose);
         auto hit=t.target(w);
         check(hit && hit->region==0 && hit->shaped);
         auto original=t.basin()->retained(0);
@@ -213,10 +225,11 @@ void eastMesa() {
         auto snapshot=formations::BasinRead(*t.basin());
         t.retireDistantBasin({0,50,0});
         check(!t.basin() && t.materialAt(below)==Rock::unknown && t.checkpoint(w)==save);
-        t.visit(w,43);
+        t.visit(w,editPose);
         check(publish(t)==full && t.basinWords==edited && t.checkpoint(w)==save);
         auto otherRun=Terrain::restore(save,w);
-        check(w.eye==eye && otherRun.wallOpen() && otherRun.basin()->fitted()==(recipe==Recipe::fitted));
+        check(w.eye==eye && otherRun.wallOpen() && otherRun.basin()->fitted()==(recipe>=Recipe::fitted));
+        check(otherRun.basin()->joined()==(recipe==Recipe::joined));
         check(otherRun.checkpoint(w)==save && publish(otherRun)==full && otherRun.basinWords==edited);
         otherRun.lantern=below;
         otherRun.replace(w);
