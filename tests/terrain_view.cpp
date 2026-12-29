@@ -1,4 +1,5 @@
 #include "terrain.hpp"
+#include "water_view.hpp"
 #include "../examples/twin_pools.hpp"
 #include <chrono>
 #include <filesystem>
@@ -63,6 +64,101 @@ void streaming() {
     t.replace(w);
     check(publish(w.eye)==Terrain::slabWords*4 && t.resident(c)==Rock::copper);
 }
+void followReach() {
+    Terrain t;
+    Walker w;
+    t.visit(w,14);
+    t.pump(19000);
+    t.earthworks(w,reach::Plan::channel);
+    w={{-880.5,50.4,16.5},0,0};
+    t.follow=true;
+    auto steps=[&](int n,int sign){
+        for(int i=0;i<n;++i) {
+            Vec before=w.eye;
+            double y=w.eye.y;
+            t.move(w,sign,0,0,.1);
+            check(std::abs(t.renderEye(before,w.eye,.5).y-(w.eye.y+y)*.5)<1e-9);
+            check(std::abs(w.eye.y-y)<=.095001);
+            check(w.eye.y>=t.world().surface(-881,int(w.eye.z))+.349);
+        }
+    };
+    steps(65,1);
+    steps(60,0);
+    check(std::abs(w.eye.y-47.4)<1e-5);
+    steps(70,-1);
+    steps(60,0);
+    check(w.eye.z<17 && std::abs(w.eye.y-50.4)<1e-5);
+    constexpr unsigned a=reach::index(-881,17),b=reach::index(-881,18);
+    for(unsigned tick=1;tick<=9000;++tick) {
+        if(tick==241 || tick==1761)t.earthworks(w,reach::Plan::barrier);
+        t.advance();
+        const auto &water=*t.liquid();
+        if(tick==1 || tick==90 || tick==527 || tick==8460) {
+            auto intensity=WaterView(water).curtain(a,b,reach::site.width)>>24;
+            unsigned count=0,old=0;
+            for(auto f:water.flights())if(f.from==a && f.to==b) {
+                ++count;
+                old+=unsigned(f.m3*15000);
+            }
+            if(tick==1)check(intensity==0);
+            if(tick==90)check(count && intensity);
+            if(tick==527)check(!count && intensity);
+            if(tick==8460)check(count && !old && intensity);
+        }
+    }
+}
+
+void windAndLight() {
+    Terrain t;
+    Walker w;
+    namespace site=terrain_air_site;
+    t.visit(w,4);
+    t.lantern=w.eye;
+    auto dry=t.checkpoint(w);
+    check(Terrain::restore(dry,w).lantern==t.lantern);
+    t.lantern.reset();
+    t.visit(w,14);
+    t.pump(19000);
+    t.earthworks(w,reach::Plan::channel);
+    t.visit(w,18);
+    check(t.target(w) && t.target(w)->cell==site::cut);
+    t.visit(w,19);
+    check(t.windField()->velocity(w.eye).has_value() && t.target(w) && t.target(w)->cell==site::cut);
+    t.visit(w,18);
+    for(int i=0;i<240;++i)t.advance();
+    auto vent=[&]{return t.windField()->flux(1,site::vent);};
+    check(vent()==0);
+    t.excavate(w);
+    check(vent()<-8);
+    t.lantern=site::aim;
+    t.replace(w);
+    check(vent()<-8);
+    auto state=t.checkpoint(w);
+    Walker v;
+    auto copy=Terrain::restore(state,v);
+    check(copy.checkpoint(v)==state);
+    check(copy.liquid()->balance().flight>0);
+    t.paused=true;
+    t.advance();
+    t.paused=false;
+    check(state==t.checkpoint(w));
+    t.visit(w,6);
+    t.wind({0,0,-4});
+    copy.wind({0,0,-4});
+    for(int i=0;i<300;++i){t.advance();copy.advance();}
+    check(vent()>8 && vent()==copy.windField()->flux(1,site::vent));
+    check(t.liquid()->checkpoint(t.world())==copy.liquid()->checkpoint(copy.world()));
+    check(t.windField()->checkpoint(t.world())==copy.windField()->checkpoint(copy.world()));
+    t.lantern.reset();
+    t.replace(w);
+    check(vent()==0 && !t.world().parcel(-256,47,1269) && t.world().count()==22);
+    check(copy.windField()->flux(1,site::vent)>8);
+    copy.lantern.reset();
+    copy.replace(v);
+    check(copy.liquid()->checkpoint(copy.world())==t.liquid()->checkpoint(t.world()));
+    check(copy.windField()->checkpoint(copy.world())==t.windField()->checkpoint(t.world()));
+}
+
 void ridge() {
     Terrain t;
     Walker eye;
@@ -248,6 +344,8 @@ void compare(Terrain &t,Vec eye) {
 }
 }
 int main() {
+    followReach();
+    windAndLight();
     ridge();
     connected();
     coupled();

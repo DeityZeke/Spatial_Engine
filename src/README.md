@@ -1,5 +1,7 @@
 # Source code
 
+[I3a](../benchmarks/results/Terrain_Air.md) reuses the [projection kernel](flow_projection.hpp) for a [bounded dry wind field](terrain_air.hpp) on GEO1. Synchronize after changes along one geological history. Release the derived response independently of wind and time. An absent velocity sample is unavailable. The [limestone experiment](../examples/rock_site.hpp) uses a separate local frame, [shaped water](../examples/cap_water.hpp) and the same [bounds index](spatial.hpp) as hierarchical candidate pairs for its derived render order. [Integration limits](../benchmarks/results/Terrain_Integration.md)
+
 [I2c](../benchmarks/results/Ridge.md) adds horizontal momentum to an optional three-basin `TerrainWater` site. [Current](terrain_current.cpp) and [channel](channel.cpp) share the [face flux](channel_flux.hpp). Use `editBatch` with the GEO1 revision for all-or-nothing excavation or return. WTR3 saves the full field in spatial order. `reduce` changes only the resident encoding of nonzero currents per region. Physical owners remain available. See the [site example](../examples/river_reach.hpp) and [restart and endurance tests](../tests/reach.cpp).
 
 

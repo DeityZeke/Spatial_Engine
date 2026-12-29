@@ -1,5 +1,9 @@
 # Benchmark workloads
 
+## Terrain wind, shaped water and pacing
+
+Build `rock_site_bench`, `terrain_air_tests`, `microvoxel` and `traditional_3d` in Release. Run the first two for [G2 and I2d](results/Rock_Site.md) and [projection and recovery](results/Terrain_Air.md). Run the clients with `--falls-study` for the [9,000-step comparison](results/Terrain_Integration.md). Use `--pacing-study` and `--oak-pacing-study` with [the pacing controls](results/Terrain_Pacing.md). Keep measurement runs separate from compilation and other GPU work.
+
 Build `reach_bench sculpt_population_bench` in Release with the clearing library enabled. Run `build\reach_bench.exe` and `build\sculpt_population_bench.exe .` from the root. See [three hollows](results/Ridge.md), [client tours](results/Ridge_Replay.md), [oak populations](results/Sculpt_Population.md), [device buffers](results/Oak_Allocation.md) and [timber ownership](results/Oak_Stock.md).
 
 

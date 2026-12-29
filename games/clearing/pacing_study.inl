@@ -1,0 +1,160 @@
+// Internal Windows host utilities. Physics never reads the limiter.
+struct FramePacer {
+    FrameBudget budget;
+    HANDLE timer{};
+    FramePacer() {
+        auto value=std::getenv("SPATIAL_FPS");
+        budget=FrameBudget::parse(value?value:"");
+        if(budget.fps) {
+            // CREATE_WAITABLE_TIMER_HIGH_RESOLUTION. Fall back on older systems.
+            timer=CreateWaitableTimerExW(nullptr,nullptr,0x00000002,TIMER_MODIFY_STATE|SYNCHRONIZE);
+        }
+    }
+    FramePacer(const FramePacer &)=delete;
+    ~FramePacer() {if(timer)CloseHandle(timer);}
+    std::string label() const {
+        return budget.legacy?"legacy":budget.fps?std::to_string(budget.fps):"off";
+    }
+    double wait(FrameBudget::Time frame, FrameBudget::Time sim) const {
+        if(!budget.fps && !budget.legacy)return 0;
+        auto until=budget.deadline(frame,sim);
+        auto start=Profiler::Clock::now();
+        if(start>=until)return 0;
+        LARGE_INTEGER due{};
+        using Quantum=std::chrono::duration<long long,std::ratio<1,10000000>>;
+        due.QuadPart=-std::chrono::ceil<Quantum>(until-start).count();
+        if(!timer || !SetWaitableTimer(timer,&due,0,nullptr,nullptr,FALSE) ||
+           WaitForSingleObject(timer,INFINITE)!=WAIT_OBJECT_0)
+            std::this_thread::sleep_until(until);
+        return Profiler::elapsed(start);
+    }
+};
+
+// Warm up upload and shader work separately. Every run spans the same
+// 75 ticks, irrespective of the number of submitted views. Time from
+// launch of one loop to the next after pacing and the single fence.
+void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem::path &dir,
+                 const FramePacer &limiter) {
+    using Clock=Profiler::Clock;
+    auto requested=preview::name(g.profile.requested);
+    auto file=std::string(g.terrain?"terrain":"oak")+"-pace-"+(g.style==Style::grid?"grid-":"mesh-")+
+              requested+"-"+limiter.label()+".csv";
+    std::ofstream out(dir/file);
+    out.exceptions(std::ios::failbit|std::ios::badbit);
+    out<<"scene,pass,cap,requested,effective,frames,wall_ms,loop_fps,p50_ms,p95_ms,p99_ms,max_ms,"
+         "sleep_ms,update_ms,simulation_ms,draw_ms,wait_ms,acquire_ms,submit_ms,present_ms,"
+         "gpu_pipeline_ms,gpu_raster_ms,gpu_tail_ms,overlay_ms,dib_copy_ms,frames_with_wsi,"
+         "ticks,max_ticks,advance_s,water_check,allocated_B\n";
+    auto messages=[&] {
+        MSG msg;
+        while(PeekMessage(&msg,nullptr,0,0,PM_REMOVE)) {
+            if(msg.message==WM_QUIT)throw std::runtime_error("Pacing study interrupted");
+            if(msg.message==WM_PAINT || msg.message==WM_SIZE) DispatchMessage(&msg);
+        }
+        if(IsIconic(display.win))throw std::runtime_error("Pacing study minimized");
+    };
+    g.show=false;
+    auto run=[&](const char *scene) {
+        for(int i=0;i<12;++i) {
+            messages();
+            display.draw(g,renderer);
+            renderer.retire();
+        }
+        bool water=g.terrain && g.terrain->liquid();
+        auto wet=water?g.terrain->checkpoint(g.player):save::Bytes{};
+        save::Bytes reference;
+        for(int pass=1;pass<=2;++pass) {
+            if(water)*g.terrain=Terrain::restore(wet,g.player);
+            // Prime after restart too, so admission does not affect a single run.
+            display.draw(g,renderer);
+            renderer.retire();
+            std::vector<double> intervals;
+            intervals.reserve(8192);
+            double sleep=0,update=0,simulation=0,draw=0,wait=0,acquire=0,submit=0,present=0;
+            double pipeline=0,raster=0,tail=0,hud=0,copy=0;
+            unsigned ticks=0,peak=0,wsi=0;
+            auto first=Clock::now(),frame=first;
+            constexpr unsigned target=75;
+            do {
+                messages();
+                g.profile.pending={};
+                auto start=Clock::now();
+                g.update(renderer);
+                auto sim=Clock::now();
+                update+=std::chrono::duration<double,std::milli>(sim-start).count();
+                auto due=std::min(target,unsigned(std::chrono::duration<double>(sim-first).count()/World::step));
+                peak=std::max(peak,due-ticks);
+                while(ticks<due) {g.tick();++ticks;}
+                simulation+=Profiler::elapsed(sim);
+                start=Clock::now();
+                display.draw(g,renderer);
+                draw+=Profiler::elapsed(start);
+                sleep+=limiter.wait(frame,sim);
+                auto s=renderer.retire();
+                wait+=s.waitMs;
+                acquire+=s.acquireMs;
+                submit+=s.submitMs;
+                present+=s.presentMs;
+                pipeline+=s.computeMs;
+                raster+=s.rasterMs;
+                tail+=s.transferMs;
+                hud+=s.overlayMs;
+                copy+=display.copyMs;
+                wsi+=s.images!=0;
+                auto end=Clock::now();
+                intervals.push_back(std::chrono::duration<double,std::milli>(end-frame).count());
+                frame=end;
+            } while(ticks<target);
+            auto wall=std::chrono::duration<double,std::milli>(frame-first).count();
+            auto state=water?g.terrain->liquid()->checkpoint(g.terrain->world()):save::Bytes{};
+            if(pass==1)reference=state;
+            else records::valid(reference==state);
+            if(g.inspection && g.inspection->path!=g.inspection->requested)
+                throw std::runtime_error("Requested oak presentation path unavailable");
+            std::sort(intervals.begin(),intervals.end());
+            auto n=intervals.size();
+            auto p=[&](unsigned rank){return intervals[(rank*n-1)/100];};
+            out<<scene<<','<<pass<<','<<limiter.label()<<','<<requested<<','<<preview::name(renderer.policy())
+               <<','<<n<<','<<wall<<','<<1000.*n/wall<<','<<p(50)<<','<<p(95)<<','<<p(99)<<','<<intervals.back()
+               <<','<<sleep/n<<','<<update/n<<','<<simulation/n<<','<<draw/n<<','<<wait/n<<','<<acquire/n
+               <<','<<submit/n<<','<<present/n<<','<<pipeline/n<<','<<raster/n<<','<<tail/n<<','<<hud/n
+               <<','<<copy/n<<','<<wsi<<','<<ticks<<','<<peak<<','<<ticks*World::step
+               <<','<<(water?records::checksum(state):0)<<','<<renderer.allocatedBytes()<<std::endl;
+        }
+    };
+    if(g.terrain) {
+        auto &s=*g.terrain;
+        s.visit(g.player,6);g.player.pitch=1.35;run("sky");
+        s.visit(g.player,6);run("panorama");
+        s.visit(g.player,8);run("grass");
+        s.visit(g.player,1);run("ridge");
+        s.visit(g.player,2);run("mouth");
+        s.visit(g.player,3);s.torch=false;run("cave");
+        s.torch=true;run("lamp");
+        s.torch=0;s.visit(g.player,4);
+        auto place=g.player.eye;
+        g.player.eye.z-=1.5;
+        run("ore");
+        s.lantern=place;run("placed");
+        s.lantern.reset();
+        g.key(VK_F6);g.key('1');g.key('P');run("arch");
+        g.key('2');g.key('X');g.key('N');run("notch");
+        g.key(VK_F6);
+        s.torch=true;
+        s.visit(g.player,14);
+        s.pump(19000);
+        s.earthworks(g.player,reach::Plan::channel);
+        for(int i=0;i<90;++i)s.advance();
+        records::valid(s.liquid() && s.liquid()->balance().flight>0);
+        run("cascade");
+        s.torch=0;
+        s.visit(g.player,18);s.excavate(g.player);s.visit(g.player,19);
+        for(int i=0;i<240;++i)s.advance();
+        run("open_roof");
+    } else {
+        run("oak_direct");
+        g.key('B');run("oak_mesh");
+        g.key('B');g.key('8');run("grove");
+    }
+    std::cout<<"Wrote "<<file<<std::endl;
+}

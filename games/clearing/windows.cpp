@@ -15,6 +15,8 @@
 #include "spill_lab.hpp"
 #include "natural_lab.hpp"
 #include "terrain.hpp"
+#include "water_view.hpp"
+#include "rock_site.hpp"
 #include "pipe_lab.hpp"
 #include "lever_lab.hpp"
 #include "sluice_lab.hpp"
@@ -30,6 +32,7 @@
 #include <utility>
 #include "preview.hpp"
 #include "profiler.hpp"
+#include "pacing.hpp"
 #include "village_view.hpp"
 #include "village_lights.hpp"
 #include "carpentry.hpp"
@@ -181,14 +184,78 @@ struct Game {
     std::optional<SpillLab> spill;
     std::optional<NaturalLab> valley;
     std::unique_ptr<Terrain> terrain;
+    std::optional<examples::RockSite> specimen;
+    Walker rockCamera{{.15,2.45,-3.8},-.02,-.12};
+    bool rockView{},rockPaused{},stoneDirty=true;
+    unsigned stoneNodes{};
+    std::optional<Vec> priorEye;
+    double renderFraction=1;
+    static std::filesystem::path terrainDir() {
+        auto dir=_wgetenv(L"SPATIAL_SAVE_DIR"),local=_wgetenv(L"LOCALAPPDATA");
+        if(!dir && !local)throw std::runtime_error("no save directory");
+        auto path=dir?std::filesystem::path(dir):std::filesystem::path(local)/"SpatialEngine"/"Saves";
+        return path/"Terrain";
+    }
+    void rockKey(int k) {
+        auto &site=*specimen;
+        if(k=='1')rockCamera={{.15,2.45,-3.8},-.02,-.12};
+        if(k=='2')rockCamera={{.75,2.95,3.70},-2.88,-.71};
+        if(k=='3')rockCamera={{0,5.8,-1.7},0,-1.1};
+        if(k=='P')rockPaused=!rockPaused;
+        if(k=='N'){rockPaused=true;site.advance();}
+        if(k=='X' || k=='R') {
+            bool changed=site.edit(site.revision(),k=='X');
+            stoneDirty|=changed;
+            notice=changed?(site.cut()?"Notch cut    Limestone moved to stock":"Limestone returned"):
+                           (site.cut()?"Already open":"Already closed");
+            until=GetTickCount64()+1500;
+        }
+        if(k==VK_HOME || k=='U') {
+            specimen.emplace(k=='U');
+            stoneDirty=true;
+            rockPaused=false;
+        }
+        if(k==VK_F5 || k==VK_F9) {
+            try {
+                auto file=terrainDir()/(style==Style::grid?"rock-grid.srv":"rock-mesh.srv");
+                if(k==VK_F5) {
+                    std::filesystem::create_directories(file.parent_path());
+                    save::publish(file,site.checkpoint());
+                    notice="Limestone pools saved";
+                } else {
+                    site=examples::RockSite::restore(save::read(file));
+                    stoneDirty=true;
+                    rockPaused=true;
+                    notice="Restored pools    P Resume";
+                }
+            } catch(const std::exception &) {notice=k==VK_F9?"No valid pools save":"Save failed";}
+            until=GetTickCount64()+1700;
+        }
+    }
     void terrainKey(int k) {
+        priorEye.reset();
         until=0;
         if(k==VK_F12) capture=true;
         else if(k=='H') show=!show;
+        else if(k==VK_F6) {
+            if(!specimen)specimen.emplace();
+            rockView=!rockView;
+        }
+        else if(rockView)rockKey(k);
         else if((k>='0' && k<='9') || k==VK_HOME) terrain->visit(player,k==VK_HOME?1:k-'0');
         else if(k=='P') terrain->paused=!terrain->paused;
         else if(k=='N') {terrain->paused=true;terrain->advance(true);}
         else if(k=='I') terrain->ledger=!terrain->ledger;
+        else if(k==VK_F7 || k==VK_F8 || k==VK_F11)
+            terrain->visit(player,k==VK_F7?17:k==VK_F8?18:19);
+        else if(terrain->windField() && (k==VK_OEM_COMMA || k==VK_OEM_PERIOD || k==VK_OEM_MINUS)) {
+            Vec v=terrain->windField()->wind();
+            if(k==VK_OEM_COMMA)v=v*(-1);
+            else if(k==VK_OEM_PERIOD)v={v.z,0,-v.x};
+            else v=length(v)==0?terrain_air_site::wind:length(v)<6?v*2:Vec{};
+            terrain->wind(v);
+        }
+        else if(k==VK_OEM_2)terrain->streams=!terrain->streams;
         else if(k=='Z') terrain->visit(player,14);
         else if(terrain->atReach(player) && (k=='O' || k=='K')) terrain->visit(player,k=='O'?15:16);
         else if(k=='K') terrain->visit(player,10);
@@ -201,7 +268,9 @@ struct Game {
         else if(k=='B') terrain->diagnostic=(terrain->diagnostic+1)%10;
         else if(k=='M') terrain->exact=!terrain->exact;
         else if(k=='C') terrain->toggleSection(player);
-        else if(k=='L') terrain->torch=!terrain->torch;
+        else if(k=='L') terrain->torch=(terrain->torch+1)%3;
+        else if(k==VK_F1 && !terrain->section)terrain->lantern=player.eye;
+        else if(k==VK_BACK)terrain->lantern.reset();
         else if(k=='G' && !terrain->section) {
             terrain->follow=!terrain->follow;
             if(terrain->follow) terrain->move(player,0,0,0,0);
@@ -214,10 +283,7 @@ struct Game {
                 else if(k=='F' || k=='T' || k==VK_OEM_4 || k==VK_OEM_6)
                     notice=terrain->pump(k=='F'?(terrain->atReach(player)?19000:12000):k=='T'?0:k==VK_OEM_4?-3000:3000);
                 else {
-                    auto dir=_wgetenv(L"SPATIAL_SAVE_DIR"),local=_wgetenv(L"LOCALAPPDATA");
-                    if(!dir && !local) throw std::runtime_error("no save directory");
-                    auto path=dir?std::filesystem::path(dir):std::filesystem::path(local)/"SpatialEngine"/"Saves";
-                    path/="Terrain";
+                    auto path=terrainDir();
                     auto file=path/(style==Style::grid?"grid.srv":"mesh.srv");
                     if(k==VK_F5) {
                         std::filesystem::create_directories(path);
@@ -1010,6 +1076,7 @@ struct Game {
     double fixedMs{}, partMs{};
     void overlook() { observer = Walker{{7.4, 5.15, -8.25}, -1.045, -.075}; }
     Walker &camera() {
+        if(rockView)return rockCamera;
         if(overview) return observer;
         if (!lab && !ridge && tending && world.range() && inspectingGlass)
             return inspectingTank ? tankView : atStand() ? yardView : glassView;
@@ -1733,9 +1800,17 @@ struct Game {
     void tick(bool physicsOnly=false) {
         if(terrain) {
             terrain->advance();
+            if(specimen && !rockPaused)specimen->advance();
+            if(rockView) {
+                rockCamera.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*.024;
+                rockCamera.pitch=std::clamp(rockCamera.pitch+(keys[VK_UP]-keys[VK_DOWN])*.024,-1.48,1.48);
+                return;
+            }
             player.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*.024;
             player.pitch=std::clamp(player.pitch+(keys[VK_UP]-keys[VK_DOWN])*.019,-1.48,1.48);
             if(keys['E'] || keys['Q']) terrain->follow=false;
+            if(terrain->follow)priorEye=player.eye;
+            else priorEye.reset();
             terrain->move(player,keys['W']-keys['S'],keys['D']-keys['A'],keys['E']-keys['Q'],
                           (keys[VK_SHIFT]?54.:keys[VK_CONTROL]?1.5:6.)*World::step);
             return;
@@ -2494,8 +2569,9 @@ struct Display {
             caption(p.right ? layoutWidth - 364 : 14, y, line, color, 350);
             y += 26;
         };
-        row(cyan, "LIVE   /   %.1f fps       %.2f ms", p.fps, p.fps > 0 ? 1000 / p.fps : 0.);
-        row(white, "Frame p95 / 99 / max    %.1f   %.1f   %.1f", p.p95, p.p99, p.worst);
+        row(cyan, "Loop   %.1f fps    %.2f ms    Cap %s", p.fps, p.fps > 0 ? 1000 / p.fps : 0., p.cap.c_str());
+        row(grey,"%s > %s   Sleep %.2f ms", preview::name(p.requested), preview::name(s.effective),s.pacingMs);
+        row(white, "p50/95/99/max   %.1f  %.1f  %.1f  %.1f", p.p50, p.p95, p.p99, p.worst);
         if (s.resident)
             row(white, "Updates   %.1f / %u Hz    Debt %.1f ms", p.hz, s.targetHz, s.backlog);
         else
@@ -2632,6 +2708,7 @@ struct Display {
 #include "impact_view.inl"
 #include "spill_view.inl"
 #include "natural_view.inl"
+#include "rock_view.inl"
 #include "terrain_view.inl"
 #include "pipe_view.inl"
 #include "lever_view.inl"
@@ -2647,7 +2724,8 @@ struct Display {
         SetViewportExtEx(dc, width, height, nullptr);
         SelectObject(dc, font);
         if (g.terrain || g.lab || g.inspection || g.site || g.machine || g.pairedLab()) {
-            if(g.terrain) drawTerrain(g,renderer);
+            if(g.rockView) drawRockSite(g,renderer);
+            else if(g.terrain) drawTerrain(g,renderer);
             else if(g.pipeLab) drawPipe(g,renderer);
             else if(g.lever) drawLever(g,renderer);
             else if(g.sluice) drawSluice(g,renderer);
@@ -3160,6 +3238,7 @@ void benchmarkAssets(Game &g, Display &display, Vulkan &renderer, const std::fil
 // Paired replay. Finish each frame for attribution, without the live pacing sleep.
 // Capture checks are separate from the measured population.
 #include "terrain_study.inl"
+#include "pacing_study.inl"
 
 void benchmarkRenderer(Game &g, Display &display, Vulkan &renderer, const std::filesystem::path &dir) {
     auto id = std::string(g.style == Style::grid ? "grid-" : "mesh-") + (g.direct ? "gpu" : "cpu");
@@ -4143,7 +4222,9 @@ int play(Style style, int argc, char **argv) {
         bool compare = argc==2 && std::string_view(argv[1])=="--surface-check";
         bool yardCheck=argc==2 && std::string_view(argv[1])=="--yard-check";
         bool referenceTree=argc==2 && std::string_view(argv[1])=="--sculpt-tree-g2";
-        bool trunk=referenceTree || (argc==2 && std::string_view(argv[1])=="--sculpt-tree");
+        bool paceOak=argc==2 && std::string_view(argv[1])=="--oak-pacing-study";
+        bool paceTerrain=argc==2 && std::string_view(argv[1])=="--pacing-study";
+        bool trunk=referenceTree || paceOak || (argc==2 && std::string_view(argv[1])=="--sculpt-tree");
         bool sculpt=trunk || (argc==2 && std::string_view(argv[1])=="--sculpt");
         bool yard=yardCheck || sculpt || (argc==2 && std::string_view(argv[1])=="--yard");
         bool surfaces = yard || compare || (argc==2 && std::string_view(argv[1])=="--assets");
@@ -4158,8 +4239,9 @@ int play(Style style, int argc, char **argv) {
         bool survey=argc==2 && std::string_view(argv[1])=="--terrain-study";
         bool twinTour=argc==2 && std::string_view(argv[1])=="--twin-pools-study";
         bool reachTour=argc==2 && std::string_view(argv[1])=="--reach-study";
-        bool waterTour=reachTour || twinTour || (argc==2 && std::string_view(argv[1])=="--terrain-water-study");
-        bool terrain=survey || waterTour || (argc==2 && std::string_view(argv[1])=="--terrain");
+        bool fallsTour=argc==2 && std::string_view(argv[1])=="--falls-study";
+        bool waterTour=fallsTour || reachTour || twinTour || (argc==2 && std::string_view(argv[1])=="--terrain-water-study");
+        bool terrain=paceTerrain || survey || waterTour || (argc==2 && std::string_view(argv[1])=="--terrain");
         auto shader = (dir / (terrain ? "terrain.spv" : modular ? "modules.comp.spv" : yard ? "yard.comp.spv" : surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
         auto prefix=(dir/(modular?"modules":yard?"yard":"surface")).string();
         if (argc == 2 && std::string(argv[1]) == "--array-bench") {
@@ -4211,13 +4293,21 @@ int play(Style style, int argc, char **argv) {
         size_t capacity=trainMode?49152:32768;
         Display display(g);
         auto requested = std::getenv("SPATIAL_PRESENT");
-        bool baseline = scripted || benchmark || (requested && std::string_view(requested)=="cpu");
+        auto policy=preview::presentation(requested?requested:"");
+        bool offscreen=policy==preview::Presentation::offscreen;
+        if(offscreen && !(paceTerrain || paceOak))
+            throw std::invalid_argument("Offscreen rendering is only available during a pacing study");
+        FramePacer limiter;
+        g.profile.requested=policy;
+        g.profile.cap=limiter.label();
+        g.profile.right=terrain; // Keep the water and airflow readouts visible on the left.
+        bool baseline = scripted || benchmark || policy==preview::Presentation::cpu;
         std::unique_ptr<Vulkan> backend;
         if (!baseline) {
             try {
-                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words,(modular||surfaces)?prefix.c_str():nullptr,terrain?Terrain::tailWords:yard?g.inspection->yard->initialWords():0,modular,capacity);
+                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words,(modular||surfaces)?prefix.c_str():nullptr,terrain?Terrain::tailWords:yard?g.inspection->yard->initialWords():0,modular,capacity,policy);
             } catch (const std::exception &e) {
-                if (wallCheck || lightCheck || moduleCheck || renderBench || assetCheck || compare || yardCheck || (requested && std::string_view(requested)=="gpu"))
+                if (paceTerrain || paceOak || wallCheck || lightCheck || moduleCheck || renderBench || assetCheck || compare || yardCheck || (requested && std::string_view(requested)=="gpu"))
                     throw;
                 std::cerr << "Vulkan presentation unavailable: " << e.what() << ". Using DIB." << std::endl;
             }
@@ -4242,10 +4332,15 @@ int play(Style style, int argc, char **argv) {
                      <<g.kit->occupied<<" occupied, "<<g.kit->surfaces.bytes()<<" bytes, build and upload "
                      <<Profiler::elapsed(start)<<" ms, indirect "<<g.indirect<<std::endl;
         }
-        if (!scripted && !benchmark)
+        if (!scripted && !benchmark && !offscreen)
             ShowWindow(display.win, SW_SHOW);
+        if(paceTerrain || paceOak) {
+            pacingStudy(g,display,renderer,dir,limiter);
+            return 0;
+        }
         if(waterTour) {
-            waterStudy(g,display,renderer,dir,twinTour,reachTour);
+            if(fallsTour)fallsStudy(g,display,renderer,dir);
+            else waterStudy(g,display,renderer,dir,twinTour,reachTour);
             return 0;
         }
         if(survey) {
@@ -4404,11 +4499,14 @@ int play(Style style, int argc, char **argv) {
             tour(g, display, renderer, argv[2]);
             return 0;
         }
+        std::cout<<"Application cap "<<limiter.label()<<", presentation "<<preview::name(renderer.policy())<<std::endl;
+        double pacingMs=0;
         using Clock = std::chrono::steady_clock;
         auto last = Clock::now();
         auto presented = last;
         double credit = 0;
         while (true) {
+            auto frameStart=Clock::now();
             auto timing = renderer.retire();
             g.lastDraw=timing;
             if (g.profile.active && g.profile.total)
@@ -4424,10 +4522,13 @@ int play(Style style, int argc, char **argv) {
                 WaitMessage();
                 last = Clock::now();
                 presented = last;
+                pacingMs=0;
                 continue;
             }
             auto &profile = g.profile;
             auto &sample = profile.pending;
+            sample.pacingMs=pacingMs;
+            sample.effective=renderer.policy();
             auto updateStart = Clock::now();
             g.update(renderer);
             sample.publish = Profiler::elapsed(updateStart);
@@ -4445,7 +4546,7 @@ int play(Style style, int argc, char **argv) {
             sample.targetHz = g.site ? (g.keys[VK_SHIFT]?320:20) : g.lab && !g.array ? 20 : 60;
             while (credit >= World::step) {
                 ++sample.steps;
-                if (g.terrain ? (g.terrain->liquid() && !g.terrain->paused) : g.site ? false : g.array   ? !g.array->paused
+                if (g.terrain ? (g.rockView?!g.rockPaused:(g.terrain->liquid() || g.terrain->windField()) && !g.terrain->paused) : g.site ? false : g.array   ? !g.array->paused
                     : g.lab   ? (!g.lab->paused && (g.lab->ticks + 1) % 3 == 0)
                     : g.ridge ? !g.ridgePaused
                               : !g.paused)
@@ -4464,6 +4565,7 @@ int play(Style style, int argc, char **argv) {
                 credit -= World::step;
             }
             sample.remainder = credit * 1000;
+            g.renderFraction=credit/World::step;
             sample.backlog = sample.steps > 1 ? (sample.steps - 1) * World::step * 1000 : 0;
             sample.simulation = Profiler::elapsed(now);
             auto drawing = Clock::now();
@@ -4475,6 +4577,11 @@ int play(Style style, int argc, char **argv) {
                 sample.gpu = renderer.allocatedBytes();
                 if(g.terrain) {
                     sample.tracked+=g.terrain->storageBytes();
+                    if(g.rockView) {
+                        sample.mode="rock";
+                        sample.geometry=g.specimen->surface().size();
+                        sample.tracked+=sizeof(*g.specimen);
+                    }
                 } else if (!g.pairedLab() && !g.machine && !g.site && !g.lab && !g.ridge && !g.inspection) {
                     sample.links = g.world.contact.links;
                     if(g.world.panel) {
@@ -4666,7 +4773,7 @@ int play(Style style, int argc, char **argv) {
                     std::memset(display.data,0,width*height*4);
                 g.capture = false;
             }
-            std::this_thread::sleep_until(now + std::chrono::milliseconds(16));
+            pacingMs=limiter.wait(frameStart,now);
         }
     } catch (const std::exception &e) {
         std::cerr << e.what() << std::endl;

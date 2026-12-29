@@ -1,5 +1,14 @@
 # Acceptance tests
 
+## Terrain wind, shaped water and presentation
+
+`ctest --test-dir build -R "^(terrain_view|terrain_air|rock_site|pacing)$" --output-on-failure` runs the targeted checks. The engine-only build omits the client survey test.
+
+- [Survey](terrain_view.cpp) checks camera clearance and midpoint sampling across a three-metre bed change, two waterfall visibility regressions, lamp occupancy and matching air and water histories through restart and observation changes.
+- [Dry wind](terrain_air.cpp) checks the same projection on open air, ducts and a real gully, including journal retirement and released storage.
+- [Local formation](rock_site.cpp) checks orientation, closure, point queries, wedge stock, energy, water volume from independent intersections, both flow directions and restart.
+- [Frame timing](pacing.cpp) checks application budgets, mode parsing and fallback. [Hardware evidence](../benchmarks/results/Terrain_Pacing.md) and [client checks](../benchmarks/results/Terrain_Integration.md) are separate.
+
 ## Three terraces and sculpted timber
 
 Run `ctest --test-dir build -C Release -R "^(channel|reach|terrain_view|sculpt_oak|yard)$" --output-on-failure`. [Channel](channel.cpp) checks receding dry fronts in both directions. [Reach](reach.cpp) covers the dry face, arrival delay, dam response, reversal, diversion, sparse residence, failed edits, [rapid refill after recovery](../benchmarks/results/Ridge.md), slow drainage and three 600 s histories. [Survey](terrain_view.cpp) checks the client state. [Oak](sculpt_oak.cpp) also checks [timber and packet ownership](../benchmarks/results/Oak_Stock.md). Repeat [Vulkan water replay](../benchmarks/results/Ridge_Replay.md) and [oak publication](../benchmarks/results/Oak_Allocation.md) separately.

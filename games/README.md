@@ -1,5 +1,7 @@
 # Reference games
 
+In either [Terrain client](clearing/README.md#terrain), try **Z F Space K G** to walk up the waterfall, **F8 X F11** to open the roof of a gully, or **F6 2 X** to cut the lip of a separate limestone pool. [See the results](../benchmarks/results/Terrain_Integration.md).
+
 [Microvoxel](microvoxel/README.md) and [Traditional 3D](traditional_3d/README.md) exercise one engine. Both start in the [woodland clearing](clearing/README.md). Use the same experiment in each client to compare results. Some asset studies and lab fixtures deliberately share geometry. Each launcher below opens a separate preset or trial. The [common-world checks](../docs/Capability_Inventory.md) track what still needs integration.
 
 See [build and play](../README.md#build-and-play) for setup. In a local Windows checkout, open a linked `.cmd` under the desired client. The experiment names lead to the [controls and save rules](clearing/README.md). Changes to launchers belong in this index and their instructions in that guide.

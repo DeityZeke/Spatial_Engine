@@ -10,6 +10,16 @@ The default render target and screenshots are **1920 × 1080**. The starting win
 
 Open **[Microvoxel Terrain](../microvoxel/Terrain.cmd)** or **[Traditional 3D Terrain](../traditional_3d/Terrain.cmd)**. Both survey the same 4 km × 4 km landscape. The generator and transfer rules are shared. Saves are separate. This is the first site in the [reference world](../../docs/todo/Consolidation_and_Integration_Plan.md). The woodland cabin and earlier labs have their own worlds.
 
+**Walk the channel.** Press **Z F Space K G**, then hold **W** to climb out and **S** to walk back down. **G** eases the camera towards the surface even when engaged high above the ground. Slopes in the camera path leave the metre steps, water capacity and pick targets intact. Use **Q** or **E** to go back to flight.
+
+**Open the cave roof.** **F7** starts the wind experiment. **F8** aims at the thin roof. **X** opens it. Look up through the new hole with **F11**. **Comma** reverses the driving wind, **Period** turns it a quarter turn, and **Minus** cycles 4 m/s, 8 m/s and calm. The drive changes over time. Watch the sign of the upward flux. **R** returns the last piece. **/** hides or shows the arrows. **I** adds solver statistics. **P** and **N** pause and step both air and water. The two patches can run together but are physically separate. The arrows show sampled velocity, including local currents beside a sealed roof.
+
+**Take light underground.** Press **4** for the copper seam. **L** cycles the inspection beam through low, high and off. Press **F1** to put a warm light at your current position. Back away and look back towards it. **Backspace** removes it. The light stays in the survey save and blocks replacement in its own cell. [Lighting and airflow comparison](../../benchmarks/results/Terrain_Integration.md)
+
+**Cut a shaped spillway.** **F6** opens the [limestone experiment](../../benchmarks/results/Rock_Site.md) in its own frame. **1** looks down the gorge, **2** faces the notch and **3** looks over both pools. Drag to look around. **X** removes a 650 kg wedge, **R** returns it. **U X** starts with a full downstream pool and opens the lip to reverse the flow. **Home** resets to the original supply. **P** pauses this experiment, **N** steps once. **F5** and **F9** save and load the pools separately. **F6** returns to the survey. Both clocks keep running unless paused individually.
+
+**Frame limits.** The default is 60 fps and FIFO. Set `SPATIAL_FPS=0` to remove the application wait or use an integer cap from 1 to 1000. `SPATIAL_PRESENT` selects `fifo`, `mailbox` or `immediate` where supported. See [pacing controls and results](../../benchmarks/results/Terrain_Pacing.md).
+
 [![View along the valley](../../benchmarks/results/terrain/refined-ridge.jpg)](../../benchmarks/results/Terrain_Views.md)
 
 **Try the cascade.** From a fresh survey press **Z**, **F**, **Space**. That puts 19 m³ in the upper pool from a finite 32 m³ reserve, then excavates 22 m³ of the ridge. **K** looks up the fall from the trench. **Z** returns to the overview. After about four seconds press **Tab** to raise a dam from the original stone. Watch the upstream rise, then press **Tab** again to release it or **V** to divert the flow. The dam can overtop. **F** tops up only the available space up to the original lip. **T** recovers water but leaves the channel open, so the next fill starts draining immediately. Small amounts and slow flow display in litres and L/s.
@@ -41,7 +51,7 @@ Use **T** before switching water experiments. Each survey runs one active water 
 |---|---|
 | **1** or **Home**, **6** | Start on the ridge or look down the valley from altitude. |
 | **WASD**, **Q / E**, **Shift**, **Ctrl** | Fly, descend or ascend, travel quickly or slowly. Drag the mouse or use arrows to look around. **G** follows the top surface. |
-| **2**, **3**, **L** | Look into the cave mouth and fly forward. Jump to the chamber. Switch the survey lamp off and on. |
+| **2**, **3**, **L** | Look into the cave mouth and fly forward. Jump to the chamber. Cycle the survey lamp through low, high and off. |
 | **4**, **X**, **R** | Face the copper seam. Dig twice. Stock rises to 2 m³ and 6.60 tonnes. Return the last piece to its original position. Move clear first. |
 | **M** | Inspect the nearby metre cells used by excavation. The reticle always selects the first occupied cell within 14 m in 3D. |
 | **Z**, **K**, **O** | Visit the cascade. While nearby, **K** frames the fall and **O** the lower sill. |
@@ -53,18 +63,18 @@ Use **T** before switching water experiments. Each survey runs one active water 
 | **P**, **N**, **I** | Pause or resume, step once and pause, or toggle the water ledger. |
 | **B** | Cycle shaded, unlit, normals, cover and slope, occlusion, direct sun, detail weights, pixel footprint, cell difference and geological material. |
 | **5**, **C** | Inspect the chamber section or toggle a vertical section at your location. Slide with **A/D**, change elevation with **Q/E** and depth with **W/S**. The reticle reads the cut. Exit with **C**. A cursor inside rock returns to the surface. |
-| **F5**, **F9** | Save and restore stock, cuts, camera, section mode and active water including drops in flight. Dry survey saves still load. |
+| **F5**, **F9** | Save and restore stock, cuts, camera, section mode and active water including drops in flight, wind and the placed light. Dry survey saves still load. |
 | **F3**, **F4**, **H**, **F12**, **Esc** | Inspect timing, export the profile, hide labels, capture the frame or leave. |
 
 [![Copper-bearing fracture in the chamber](../../benchmarks/results/terrain/refined-cave.jpg)](../../benchmarks/results/terrain/refined-cave.jpg)
 
 **Reading the diagnostics.** Detail weights fade from cyan near the camera to red in the distance. In cell difference mode, green means similar depth, red means the smooth hit is farther away, blue means closer, and magenta means just one surface hit within 48 m. Distant comparisons are dimmed. Use **M** for a precise cut, particularly at cliffs. Section mode always reads cells.
 
-Flight checks point clearance. The original hillside and twin pools cover 22 × 16 m each. The cascade covers 16 × 17 m. The hillside and cascade count any water leaving through the perimeter in a collector. The twin pools have a closed boundary. The nearby shaded view shows the surface over the exact stepped beds. Distance, diagnostics and sections can hide water while it continues to move. Body dynamics and atmosphere remain separate. Each **X** transfers one intact cubic metre, up to 8,192 outstanding pieces. The game's finer working pitch remains open. Relief blends into a 4 m atlas between 20 and 53 m. Distant cuts disappear and caves reduce to one coarse interval per sample. See the [refinement measurements](../../benchmarks/results/Terrain_Refinement.md), [matching views](../../benchmarks/results/Terrain_Views.md) and original [valley](terrain.png) and [chamber](terrain-chamber.png).
+Flight checks point clearance. The original hillside and twin pools cover 22 × 16 m each. The cascade covers 16 × 17 m. The hillside and cascade count any water leaving through the perimeter in a collector. The twin pools have a closed boundary. The nearby shaded view shows the surface over the exact stepped beds. Distance, diagnostics and sections can hide water while it continues to move. The gully uses a separate dry wind field. On GEO1 each **X** transfers one intact cubic metre, up to 8,192 outstanding pieces. The game's finer working pitch remains open. Relief blends into a 4 m atlas between 20 and 53 m. Distant cuts disappear and caves reduce to one coarse interval per sample. See the [refinement measurements](../../benchmarks/results/Terrain_Refinement.md), [matching views](../../benchmarks/results/Terrain_Views.md) and original [valley](terrain.png) and [chamber](terrain-chamber.png).
 
 ### Save slots
 
-Use one writer per slot. Under `%LOCALAPPDATA%\SpatialEngine\Saves`, Terrain stores `Terrain\grid.srv` or `Terrain\mesh.srv`. For an isolated run set `SPATIAL_SAVE_DIR` to a different root. The paired labs generally use `grid.rot` or `mesh.rot` inside their lab directory, including `MillLabRolling`. Air Lab, Draft and WoodFire use `.air` inside their respective directories. Presets within a lab can share a slot. Save another copy before overwriting a trial you want to keep.
+Use one writer per slot. Under `%LOCALAPPDATA%\SpatialEngine\Saves`, Terrain stores `Terrain\grid.srv` or `Terrain\mesh.srv`. F6 uses `Terrain\rock-grid.srv` or `Terrain\rock-mesh.srv`. For an isolated run set `SPATIAL_SAVE_DIR` to a different root. The paired labs generally use `grid.rot` or `mesh.rot` inside their lab directory, including `MillLabRolling`. Air Lab, Draft and WoodFire use `.air` inside their respective directories. Presets within a lab can share a slot. Save another copy before overwriting a trial you want to keep.
 
 ## Sculpted objects
 

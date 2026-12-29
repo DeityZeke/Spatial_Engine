@@ -370,12 +370,13 @@ struct Vulkan::Device {
             vkDestroyInstance(instance, nullptr);
     }
 };
-Vulkan::Vulkan(const char *path, void *window, std::span<const uint32_t> storage,const char *prefix,size_t pageWords,bool modular,size_t primitiveCapacity)
+Vulkan::Vulkan(const char *path, void *window, std::span<const uint32_t> storage,const char *prefix,size_t pageWords,bool modular,size_t primitiveCapacity,Presentation policy)
     : device(std::make_unique<Device>()) {
     if(modular && (!prefix || pageWords || !storage.empty())) throw std::invalid_argument("Invalid modular scene");
     if(primitiveCapacity<maxNodes/2 || primitiveCapacity>65536) throw std::invalid_argument("Invalid preview capacity");
     device->nodeCapacity=primitiveCapacity*2;
     device->modular=modular;
+    device->requested=window?policy:Presentation::cpu;
     device->init(path, static_cast<HWND>(window),storage,prefix,pageWords);
 }
 size_t Vulkan::place(std::span<const Instance> instances) { return device->place(instances); }
@@ -504,6 +505,7 @@ Vulkan::WordStats Vulkan::publishWords(WordBatch batch,const std::function<void(
 }
 void Vulkan::uploadMesh(const Indexed &m) { device->uploadMesh(m); }
 bool Vulkan::direct() const { return device->surface != VK_NULL_HANDLE; }
+Presentation Vulkan::policy() const {return device->effective;}
 FrameStats Vulkan::retire() { return device->retire(); }
 void Vulkan::present(std::span<std::uint32_t> overlay, bool capture) { device->present(overlay,capture); }
 Vulkan::~Vulkan() = default;

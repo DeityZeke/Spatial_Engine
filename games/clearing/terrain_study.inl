@@ -1,3 +1,81 @@
+// Trace the fixed sill face across direct transport, launch, landing and
+// the point where per-packet 8-bit truncation used to hide the entire fall.
+void fallsStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem::path &dir) {
+    auto &t=*g.terrain;
+    auto &eye=g.player;
+    bool grid=g.style==Style::grid;
+    auto folder=dir/(grid?"falls-grid":"falls-mesh");
+    std::filesystem::create_directories(folder);
+    std::ofstream out(folder/"face.csv");
+    out.exceptions(std::ios::failbit|std::ios::badbit);
+    out<<"tick,lip_m,landing_m,lip_pz,landing_pz,q_m3s,packets,flight_L,depart_L,land_L,old_strength,strength,lo_cm,hi_cm,observed\n";
+    g.show=false;
+    t.visit(eye,14);
+    t.pump(19000);
+    t.earthworks(eye,reach::Plan::channel);
+    t.visit(eye,16);
+    constexpr auto a=reach::index(-881,17),b=reach::index(-881,18);
+    double previous=0;
+    for(int tick=1;tick<=9000;++tick) {
+        if(tick==241 || tick==1761)t.earthworks(eye,reach::Plan::barrier);
+        t.advance();
+        if(tick==300) {
+            auto bytes=t.checkpoint(eye);
+            t=Terrain::restore(bytes,eye);
+            records::valid(bytes==t.checkpoint(eye));
+        }
+        const auto &w=*t.liquid();
+        double q=0,litres=0,depart=0;
+        unsigned count=0,old=0;
+        for(auto f:w.flows()) {
+            if(f.from==a && f.to==b)q=f.m3s;
+            if(f.from==b && f.to==a)q=-f.m3s;
+        }
+        for(auto f:w.flights())if(f.from==a && f.to==b) {
+            ++count;
+            old=std::min(255u,old+unsigned(f.m3*15000));
+            litres+=1000*f.m3;
+            if(!f.age)depart+=1000*f.m3;
+        }
+        auto word=WaterView(w).curtain(a,b,w.site().width);
+        bool sample=(tick<=60 || (tick>490 && tick<560) || (tick>=8400 && tick<=8470))
+                     && tick%(grid?2:3)==0;
+        bool photo=tick==90 || tick==526 || tick==527 || tick==600 || tick==1670 || tick==8460;
+        out<<tick<<','<<w.level(a)<<','<<w.level(b)<<','<<w.momentum(a).z<<','<<w.momentum(b).z<<','
+           <<q<<','<<count<<','<<litres<<','<<depart<<','<<previous+depart-litres<<','<<old<<','
+           <<(word>>24)<<','<<(word&4095)<<','<<((word>>12)&4095)<<','<<(sample||photo)<<'\n';
+        previous=litres;
+        if(!sample && !photo)continue;
+        MSG msg;
+        while(PeekMessage(&msg,nullptr,0,0,PM_REMOVE)) {
+            if(msg.message==WM_QUIT)throw std::runtime_error("Fall study interrupted");
+            if(msg.message==WM_PAINT || msg.message==WM_SIZE)DispatchMessage(&msg);
+        }
+        g.capture=photo;
+        display.draw(g,renderer);
+        renderer.retire();
+        if(photo) {
+            display.save(folder/(std::to_string(tick)+".ppm"));
+            std::memset(display.data,0,width*height*4);
+            if(!old && (word>>24)) {
+                // Replay this face's old zero-opacity result with the
+                // current shader and identical time, camera and inventory.
+                uint32_t hidden=0;
+                Vulkan::Write prior{Terrain::maskStart+16+8*b+4+WaterView::face(a,b,w.site().width)%4,{&hidden,1}};
+                renderer.uploadWords({&prior,1});
+                g.capture=true;
+                display.draw(g,renderer);
+                renderer.retire();
+                display.save(folder/("hidden-"+std::to_string(tick)+".ppm"));
+                std::memset(display.data,0,width*height*4);
+                t.waterDirty=true;
+            }
+        }
+    }
+    g.capture=false;
+}
+
+
 // Render the same physical history with different observer schedules.
 // Camera-only state and the view cache never enter the comparison.
 void waterStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem::path &dir,bool twins,bool ridge) {

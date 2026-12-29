@@ -9,6 +9,7 @@ static constexpr VkFormat format = VK_FORMAT_B8G8R8A8_UNORM;
 static constexpr VkImageSubresourceRange colorRange{VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
 static constexpr VkImageSubresourceLayers colorLayer{VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};
 HWND hwnd{};
+Presentation requested{Presentation::fifo},effective{Presentation::cpu};
 VkSurfaceKHR surface{};
 VkSwapchainKHR chain{};
 VkExtent2D extent{};
@@ -104,7 +105,15 @@ bool rebuild() {
     info.imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     info.preTransform = caps.currentTransform;
     info.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
-    info.presentMode = VK_PRESENT_MODE_FIFO_KHR;
+    unsigned modeCount=0;
+    check(vkGetPhysicalDeviceSurfacePresentModesKHR(gpu,surface,&modeCount,nullptr));
+    std::vector<VkPresentModeKHR> modes(modeCount);
+    check(vkGetPhysicalDeviceSurfacePresentModesKHR(gpu,surface,&modeCount,modes.data()));
+    auto supports=[&](VkPresentModeKHR mode){return std::find(modes.begin(),modes.end(),mode)!=modes.end();};
+    bool mailbox=supports(VK_PRESENT_MODE_MAILBOX_KHR),immediate=supports(VK_PRESENT_MODE_IMMEDIATE_KHR);
+    effective=selectPresentation(requested,mailbox,immediate);
+    info.presentMode = effective==Presentation::mailbox?VK_PRESENT_MODE_MAILBOX_KHR:
+                       effective==Presentation::immediate?VK_PRESENT_MODE_IMMEDIATE_KHR:VK_PRESENT_MODE_FIFO_KHR;
     info.clipped = VK_TRUE;
     check(vkCreateSwapchainKHR(dev,&info,nullptr,&chain));
     unsigned n = 0;
@@ -115,6 +124,9 @@ bool rebuild() {
     VkSemaphoreCreateInfo sem{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
     for (auto &s : ready)
         check(vkCreateSemaphore(dev,&sem,nullptr,&s));
+    std::cout<<"Vulkan modes fifo"<<(mailbox?" mailbox":"")<<(immediate?" immediate":"")
+             <<", requested "<<name(requested)<<", using "<<name(effective)<<", "<<images.size()<<" images, "
+             <<timestampBits<<" timestamp bits"<<std::endl;
     outdated = false;
     return true;
 }
@@ -127,6 +139,12 @@ void initPresentation(const VkPhysicalDeviceMemoryProperties &mem) {
     }
     if (!surface)
         return;
+    VkFenceCreateInfo f{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+    check(vkCreateFence(dev,&f,nullptr,&fence));
+    if(requested==Presentation::offscreen) {
+        effective=requested;
+        return; // Same direct output buffer, no swapchain or readback.
+    }
     unsigned count = 0;
     check(vkGetPhysicalDeviceSurfaceFormatsKHR(gpu,surface,&count,nullptr));
     std::vector<VkSurfaceFormatKHR> formats(count);
@@ -141,8 +159,6 @@ void initPresentation(const VkPhysicalDeviceMemoryProperties &mem) {
                               VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
     if (!compatible || (props.optimalTilingFeatures & blit) != blit)
         throw std::runtime_error("Cannot present BGRA8 with scaled blits");
-    VkFenceCreateInfo f{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
-    check(vkCreateFence(dev,&f,nullptr,&fence));
     VkSemaphoreCreateInfo s{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
     check(vkCreateSemaphore(dev,&s,nullptr,&acquired));
     VkImageCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
@@ -169,8 +185,6 @@ void initPresentation(const VkPhysicalDeviceMemoryProperties &mem) {
     localBytes += req.size;
     check(vkBindImageMemory(dev,intermediate,intermediateMemory,0));
     rebuild();
-    std::cout << "Vulkan FIFO presentation, " << images.size() << " images, "
-              << timestampBits << " timestamp bits" << std::endl;
 }
 void transition(VkImage image, VkImageLayout from, VkImageLayout to) {
     VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
@@ -238,12 +252,14 @@ void present(std::span<uint32_t> overlay, bool capture) {
     stats.overlayBytes = end*4;
     stats.overlayMs = ms(start);
     start = Clock::now();
-    RECT rect{};
-    GetClientRect(hwnd,&rect);
-    outdated |= !chain || LONG(extent.width)!=rect.right || LONG(extent.height)!=rect.bottom;
     unsigned index = 0;
     bool show = false;
-    for (int retry=0; retry<2; ++retry) {
+    if(effective!=Presentation::offscreen) {
+        RECT rect{};
+        GetClientRect(hwnd,&rect);
+        outdated |= !chain || LONG(extent.width)!=rect.right || LONG(extent.height)!=rect.bottom;
+    }
+    for (int retry=0; effective!=Presentation::offscreen && retry<2; ++retry) {
         if (outdated && !rebuild())
             break;
         auto result = vkAcquireNextImageKHR(dev,chain,UINT64_MAX,acquired,VK_NULL_HANDLE,&index);
@@ -256,7 +272,7 @@ void present(std::span<uint32_t> overlay, bool capture) {
         break;
     }
     stats.images = unsigned(images.size());
-    stats.acquireMs = ms(start);
+    if(effective!=Presentation::offscreen)stats.acquireMs = ms(start);
     VkMemoryBarrier barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
     barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
     barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;

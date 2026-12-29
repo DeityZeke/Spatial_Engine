@@ -19,6 +19,8 @@ The [clearing](../games/clearing/README.md#try-the-cabin) tests part of this goa
 
 [Air Lab](../games/clearing/README.md#air-lab) lets a player try the same intervention in three simultaneous histories. The player may lift an ordinary panel, examine individual inward and outward transfers, and replace it. Use an opening's local directions for visualization. Net exchange alone hides counterflow. Switching views leaves each history intact. Older saves continue with their original pair.
 
+In [Terrain](../games/clearing/README.md#terrain) the player can open a gully roof, stand beneath it, reverse the wind and return the original piece. The same save can retain a distant running cascade. The [separate limestone trial](../benchmarks/results/Rock_Site.md) lets the player change a spillway by removing a measured wedge of stock. The two experiments explore the consequences of a cut at different geometric resolutions.
+
 [Sliding panels](../games/clearing/README.md#adjustable-openings) let players compare two openings with the same area at different heights. Moving a shutter changes material exposure and the remaining air passage together. Report both crossing directions when a single band has opposing streams. The presets only place panels. They do not select a flow or fire response.
 
 [Cold setup](../games/clearing/README.md#construction-materials) lets players repeat a design with different materials. They can compare a stone enclosure and a metal-lined shaft or single out one panel over the intake. Preserve panel identity through live changes. Keep the bulk material properties separate from visual finish and from the resulting draft.

@@ -2,6 +2,8 @@
 #include "clearing.hpp"
 #include "geology.hpp"
 #include "terrain_water.hpp"
+#include "terrain_air.hpp"
+#include "../../examples/terrain_air_site.hpp"
 #include "../../examples/river_reach.hpp"
 #include <optional>
 
@@ -20,7 +22,9 @@ public:
     static constexpr TerrainWater::Site lakes{280,258,22,16,292,266,TerrainWater::Receiver{291,267,267}};
     static constexpr unsigned waterWords=river.width*river.depth*8;
     static_assert(reach::site.width*reach::site.depth*8<=waterWords);
-    static constexpr unsigned maskStart=mapWords+pageWords*slots, tailWords=pageWords*slots+16+waterWords;
+    static constexpr unsigned maskStart=mapWords+pageWords*slots;
+    static constexpr unsigned rockStart=maskStart+16+waterWords, wetRockStart=rockStart+11000;
+    static constexpr unsigned tailWords=wetRockStart-mapWords+260;
     using Cell=std::array<int,3>;
     struct Target {Cell cell;Rock kind;double metres;};
     struct Page {
@@ -52,13 +56,23 @@ public:
     void toggleSection(Walker &);
     size_t storageBytes() const {
         return ground.storageBytes()+pages.capacity()*sizeof(Page)+cuts.capacity()*sizeof(Cell)+
-               (water?water->storageBytes():0);
+               (water?water->storageBytes():0)+(air?air->storageBytes():0);
     }
     void move(Walker &,double forward,double right,double up,double speed) const;
+    Vec renderEye(Vec previous,Vec now,double fraction) const {
+        Vec eye=previous+(now-previous)*std::clamp(fraction,0.,1.);
+        return follow && free(eye)?eye:now;
+    }
     std::optional<Target> target(const Walker &) const;
     const char *excavate(const Walker &);
     const char *replace(const Walker &);
-    bool section{},exact{},torch=true,follow{};
+    bool section{},exact{},follow{};
+    unsigned torch{};
+    std::optional<Vec> lantern;
+    bool streams=true;
+    bool atWind(const Walker &) const;
+    const TerrainAir *windField() const {return air?&*air:nullptr;}
+    void wind(Vec target);
     // Small, disposable survey of the same cells used for picks.
     std::optional<Terrace> terrace;
     bool inspectRim(const Walker &) const;
@@ -76,6 +90,8 @@ private:
     bool selectLakes{},selectReach{};
     Geology ground;
     std::optional<TerrainWater> water;
+    std::optional<TerrainAir> air;
+    bool transfer(std::span<const Cell>,bool returning);
     std::vector<Page> pages;
     std::vector<Cell> cuts;
     int low{};

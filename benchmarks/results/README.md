@@ -1,5 +1,11 @@
 # Experimental results
 
+## Water visibility, limestone and wind through a cave
+
+29 December 2026 · [Integration report and gallery](Terrain_Integration.md) · [Frame pacing](Terrain_Pacing.md) · [Shaped spillway](Rock_Site.md) · [Dry terrain wind](Terrain_Air.md)
+
+The [fall trace](2026-12-29-falls.csv) distinguishes transfers without airborne parcels from small launches lost to per-packet rounding. [Additional render timings](2026-12-29-terrain-expanded.csv) cover the placed light, local shaped specimen and a live roof opening with distant water still advancing. Both clients expose the controls under [Terrain](../../games/clearing/README.md#terrain).
+
 ## Three natural terraces and sculpted timber
 
 28 December 2026 · after `1038e82`. [Dry site selection](Reach_Site.md) · [Current, diversion and endurance](Ridge.md) · [Client replay and gallery](Ridge_Replay.md) · [1,000 edited placements on CPU](Sculpt_Population.md) · [Vulkan allocation and gallery](Oak_Allocation.md) · [Shavings and return](Oak_Stock.md).

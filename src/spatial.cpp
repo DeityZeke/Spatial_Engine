@@ -146,12 +146,18 @@ void validateBounds(Box b) {
             throw std::invalid_argument("invalid query bounds");
 }
 }
+bounds_detail::BoundsIndex::BoundsIndex(std::span<const Box> input):slots(input.size()) {
+    if(input.empty())return;
+    for(auto b:input)validateBounds(b);
+    std::iota(slots.begin(),slots.end(),size_t{});
+    buildTree(nodes,slots,[&](size_t i){return input[i];},0,slots.size());
+}
 PairWork candidatePairs(std::span<const Box> input,PairSearch search,const PairVisitor &visit) {
     PairWork work;
     if(!visit) throw std::invalid_argument("missing pair visitor");
     if(input.empty()) return work;
     bounds_detail::SweepExtent range{input.front()};
-    for(Box b:input) {
+    if(search!=PairSearch::hierarchy)for(Box b:input) {
         validateBounds(b);
         if(search==PairSearch::adaptive) range.add(b);
     }
@@ -166,13 +172,10 @@ PairWork candidatePairs(std::span<const Box> input,PairSearch search,const PairV
             for(size_t j=i+1;j<input.size();++j) test(i,j);
         return work;
     }
-    std::vector<size_t> slots(input.size());
-    std::iota(slots.begin(),slots.end(),size_t{});
     if(search==PairSearch::hierarchy) {
         // Same median tree and skip links as Obstacles and placed geometry.
         // Only indices move. Never turn motion envelopes into solid Items.
-        std::vector<bounds_detail::BoundsNode> nodes;
-        buildTree(nodes,slots,[&](size_t i){return input[i];},0,slots.size());
+        const auto &[nodes,slots]=bounds_detail::BoundsIndex(input);
         for(size_t i=0;i<slots.size();++i) {
             for(size_t k=0;k<nodes.size();) {
                 auto &node=nodes[k++];
@@ -184,6 +187,8 @@ PairWork candidatePairs(std::span<const Box> input,PairSearch search,const PairV
         }
         return work;
     }
+    std::vector<size_t> slots(input.size());
+    std::iota(slots.begin(),slots.end(),size_t{});
     if(search!=PairSearch::fixedX && search!=PairSearch::adaptive)
         throw std::invalid_argument("unknown pair search");
     int axis=search==PairSearch::adaptive?range.axis():0;

@@ -1,5 +1,7 @@
 # SpatialLab comparison guide
 
+**I3a follow-up, 29 December 2026.** Revisited the sibling's `docs/Wind-Integration.md`, `src/Spatial.Wind/HorizontalShelter.cs` and `WindAdvection.cs` read-only. Its upstream direction can remain the same under positive speed scaling. The tracer experiment distinguishes display motion from transported inventory. Our [terrain projection](../../benchmarks/results/Terrain_Air.md) keeps separate unit X and Z solutions across changes to the wind vector. Verify shelter, reversed through-flow and zero flux on a closed roof directly. Keep the [arrows](../../games/clearing/terrain_view.inl) outside that accounting. No source was copied.
+
 Read-only survey on 2026-12-25 of the C# sibling `Spatial Engine` at `781dfc08c578c3c2ff0fc5ab9178723bd967d332`. Paths in code refer to that checkout. All numbers here are its authors' recorded measurements. No sibling builds, replay, extraction to disk or source adaptation were performed. The C++ [results register](../../benchmarks/results/README.md) owns our measurements.
 
 ## How to use this guide

@@ -1,6 +1,6 @@
 # Comparative research register
 
-28 December 2026 · C0 baseline after `1811309`, C2 and I1 after `d036351`, terrain comparisons after `0bc24fe`, I2a following `1fdb5b5`, and I2b, G2 and lighting following `c6d7bd6`. [Research index](README.md) · [Preservation inventory](../Capability_Inventory.md) · [Integration plan](../todo/Consolidation_and_Integration_Plan.md)
+29 December 2026 · C0 baseline after `1811309`, C2 and I1 after `d036351`, terrain comparisons after `0bc24fe`, I2a following `1fdb5b5`, and I2b, G2 and lighting following `c6d7bd6`. [Research index](README.md) · [Preservation inventory](../Capability_Inventory.md) · [Integration plan](../todo/Consolidation_and_Integration_Plan.md)
 
 This register records source observations and testable ideas. Commit links pin the source under discussion. The [results register](../../benchmarks/results/README.md) holds local measurements. No upstream timing is counted as a local result. No external source was adapted or dependency introduced in this pass. Before reuse, check the exact files and dependencies, licensing, attribution, modifications and provenance in the [third-party register](../../THIRD_PARTY.md).
 
@@ -54,6 +54,10 @@ Follow-through after `1fdb5b5`. The read-only [SpatialLab comparison](SpatialLab
 | RW-18 | [REN · Visible sky, shelter and highlights](SpatialLab.md) | Read | Yes | Yes | Part | Trial | [Shader](../../games/clearing/terrain.comp), [matched views](../../benchmarks/results/Terrain_Light.md#exposure). Display samples change brightness and clipping. A physical light field remains open. |
 | RW-19 | [REN · Coarse gaps and cave crossings](../../benchmarks/results/Terrain_Refinement.md) | Read | Yes | Yes | Part | Trial | [Ray and atlas tests](../../games/clearing/terrain.comp), [entrance correction](../../benchmarks/results/Terrain_Light.md#final-cave-entrance-correction). Compare against thin and multi-level passages in motion. |
 | RW-20 | [REN · Selective mountain coverage](GPU_Rendering.md) | Read | Yes | Yes | Part | Trial | [Workgroup samples](../../games/clearing/terrain.comp), [dense coverage comparison](../../benchmarks/results/Terrain_Light.md#skyline-sampling). Measure temporal stability and peaks missed by the coarse surface. |
+| RW-21 | [I2d · Joint shape and spill](../../benchmarks/results/Cap_Water.md) | Read | Yes | Yes | Yes | Trial | [Shell](../../examples/rock_site.cpp), [independent integration](../../tests/rock_site.cpp), [costs](../../benchmarks/results/Rock_Site.md). Survey ownership is still open. |
+| RW-22 | [I3a · Project horizontal wind onto a cave](../../src/implicit_flow.cpp) | Read | Yes | Yes | Yes | Trial | [Projection](../../src/terrain_air.cpp), [connectivity](../../tests/terrain_air.cpp), [timings](../../benchmarks/results/Terrain_Air.md). Test wet obstruction before coupling. |
+| RW-23 | [REN-P1 · Host or GPU limit](../../src/presentation.inl) | Read | Yes | Yes | Yes | Selected | [Modes](../../games/clearing/pacing_study.inl), [policy](../../tests/pacing.cpp), [loops](../../benchmarks/results/Terrain_Pacing.md). Keep independent caps and FIFO fallback. |
+| RW-24 | [I2c · Fall visibility at small discharge and high stage](../../benchmarks/results/Ridge.md) | Read | Yes | Yes | Yes | Selected | [Run packing](../../games/clearing/water_view.hpp), [direct and airborne tests](../../tests/terrain_view.cpp), [comparison](../../benchmarks/results/Terrain_Integration.md). Draw accepted exchange and the strongest contiguous fall. |
 
 ### Vercidium heightmap
 

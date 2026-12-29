@@ -18,7 +18,8 @@ struct Profiler {
     }
     struct Sample {
         preview::FrameStats render;
-        double copyMs{}, paintMs{};
+        double copyMs{}, paintMs{}, pacingMs{};
+        preview::Presentation effective{};
         std::string_view mode{};
         std::string_view surfacePath{},lightPath{};
         unsigned sources{},activeLights{},panelLot{};
@@ -59,7 +60,9 @@ struct Profiler {
     bool active{}, request{}, right{};
     ULONGLONG feedback{};
     bool saved{};
-    double fps{}, hz{}, p95{}, p99{}, worst{}, meanTick{}, meanDraw{}, lastPublication{};
+    double fps{}, hz{}, p50{}, p95{}, p99{}, worst{}, meanTick{}, meanDraw{}, lastPublication{};
+    std::string cap;
+    preview::Presentation requested{};
     std::array<double,3> labUs{};
     size_t lastBytes{};
     const Sample &last() const { return history[(total + capacity - 1) % capacity]; }
@@ -71,7 +74,7 @@ struct Profiler {
             history.back() = {};
             pending = {};
             lastBytes = 0;
-            fps = hz = p95 = p99 = worst = meanTick = meanDraw = lastPublication = 0;
+            fps = hz = p50 = p95 = p99 = worst = meanTick = meanDraw = lastPublication = 0;
             feedback = 0;
         }
     }
@@ -118,6 +121,7 @@ struct Profiler {
         if(advances) for(auto &v:labUs) v*=1000/advances;
         meanTick = sim / n;
         meanDraw = draw / n;
+        p50 = times[(50 * n - 1) / 100];
         p95 = times[(95 * n - 1) / 100];
         p99 = times[(99 * n - 1) / 100];
         worst = times[n - 1];
@@ -148,7 +152,8 @@ struct Profiler {
                "light_path,sources,lit,light_write_B,light_prepare_ms,sampled_candidates,sampled_shadows,sampled_contributions,group_tests,part_tests,region_B,region_build_ms,cpu_select_draw_ms,"
                "panel_house,panel_inner_C,panel_outer_C,room_to_panel_W,outside_to_panel_W,"
                "room_to_panel_J,outside_to_panel_J,panel_stored_J,flow_cells,smoke_records,at_fire_C,at_fire_smoke,up_m3s,field_error_J,"
-               "prepared_blocks,sleeping_cells,skipped_faces,idle_panels,field_merges,lab_series_ms,lab_control_ms,lab_experimental_ms\n";
+               "prepared_blocks,sleeping_cells,skipped_faces,idle_panels,field_merges,lab_series_ms,lab_control_ms,lab_experimental_ms,"
+               "app_cap,requested_present,effective_present,prior_pace_ms\n";
         for (auto i = total - std::min(total, capacity); i < total; i++) {
             auto &s = history[i % capacity];
             out << i << ',' << s.mode << ',' << s.interval << ',' << s.steps << ',' << s.advances << ','
@@ -197,7 +202,8 @@ struct Profiler {
                 << ',' << s.probeSmoke << ',' << s.upward << ',' << s.heatError
                 << ',' << s.prepared << ',' << s.sleeping << ',' << s.skippedFaces
                 << ',' << s.idleSheets << ',' << s.fieldMerges
-                << ',' << s.labMs[0] << ',' << s.labMs[1] << ',' << s.labMs[2] << '\n';
+                << ',' << s.labMs[0] << ',' << s.labMs[1] << ',' << s.labMs[2]
+                << ',' << cap << ',' << preview::name(requested) << ',' << preview::name(s.effective) << ',' << s.pacingMs << '\n';
             out.precision(precision);
         }
         out.close();

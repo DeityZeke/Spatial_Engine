@@ -9,7 +9,11 @@ layout(push_constant) uniform View {
     float lamp,gridStyle,hudOn; uint reserved;
     vec3 probe; float inspectMode;
     vec4 wetArea;
+    vec4 beacon;
+    float airTime; uint samples;
 };
+struct WindTrail {vec3 centre; float width; vec3 normal; float height; float speed,phase; vec2 pad;};
+layout(std430,binding=2) readonly buffer Indicators {vec4 basis; WindTrail streams[16];};
 const vec3 sun=vec3(-.80,.51,.317);
 const vec3 mist=vec3(.794,.852,.901);
 
@@ -331,7 +335,8 @@ vec3 river(vec3 d,float limit,vec3 behind) {
                 uint column=words[j+4+a];
                 if((column>>24)==0u)continue;
                 int axis=a/2;
-                float strength=float(column>>24)/255.;
+                float signal=float(column>>24)/255.;
+                float strength=signal*signal;
                 // Start at the lip and lean out over the wet landing.
                 float top=bed+float((column>>12)&4095u)*.01;
                 // A fresh jet joins the source's vertical wet face.
@@ -349,9 +354,9 @@ vec3 river(vec3 d,float limit,vec3 behind) {
                 float s=abs(origin[1-axis]+rd[1-axis]*u-float(c[1-axis])-.5);
                 if(height<float(column&4095u)-12. || height>(top-bed)*100.+1. || s>.5)continue;
                 float breakup=noise2(vec2(s*43.+clock,height*.05+clock*14.));
-                float halfWidth=.16+.31*strength+.07*(breakup-.5);
+                float halfWidth=.46*signal*(.94+.12*breakup);
                 if(s>=halfWidth)continue;
-                edgeFade=1.-smoothstep(halfWidth-.075,halfWidth,s);
+                edgeFade=1.-smoothstep(halfWidth*.75,halfWidth,s);
                 mist=(1.-smoothstep(0.,.36,eye.y+d.y*u-h))*breakup;
                 jet=strength;
                 best=u;
@@ -362,7 +367,7 @@ vec3 river(vec3 d,float limit,vec3 behind) {
                 float bubbles=noise2(vec2((p.x+p.z)*94.+stripe,p.y*19.+clock*60.));
                 float foam=smoothstep(.26,.9,.56*stripe+.44*bubbles+mist);
                 return mix(behind,mix(vec3(.09,.42,.53),vec3(.87,.98,1.),foam),
-                           (.15+.76*sqrt(jet))*edgeFade);
+                           min(.93,1.25*sqrt(jet))*edgeFade);
             }
             if(wet) {
                 vec3 p=eye+d*surface;
@@ -397,6 +402,60 @@ vec3 river(vec3 d,float limit,vec3 behind) {
         t=last;
     }
     return behind;
+}
+// The exact cell view tests the occupied survey cells along the segment.
+bool clearPath(vec3 p,vec3 v,float dist) {
+    vec3 s=sign(v),inv=1./max(abs(v),vec3(.000001));
+    ivec3 cell=ivec3(floor(p));
+    if(material(cell)!=0)return false;
+    vec3 edge=(.5+s*(vec3(cell)+.5-p))*inv;
+    for(int j=0;j<19;++j) {
+        float t=min(edge.x,min(edge.y,edge.z));
+        if(t>=dist)return true;
+        vec3 stepAxis=vec3(lessThanEqual(edge,vec3(t)));
+        cell+=ivec3(stepAxis*s);
+        if(material(cell)!=0)return false;
+        edge+=stepAxis*inv;
+    }
+    return false;
+}
+float lampVisibility(vec3 p,vec3 n,vec3 dir,float dist) {
+    if(mode==1.)return clearPath(p+n*.002,dir,dist)?1.:0.;
+    // In relief the interpolated hit may lie just inside a solid cell.
+    // Shadow it against that same surface to prevent square self-shadows.
+    if(length(eye-beacon.xyz)<.001)return 1.;
+    float visible=1.;
+    for(float a=.14;a<dist;a+=.25) {
+        vec3 q=p+n*.03+dir*a;
+        visible=min(visible,1.-smoothstep(-.03,.04,density(q,length(q-eye))));
+        if(visible==0.)break;
+    }
+    return visible;
+}
+vec3 windMarks(vec3 colour,vec3 d,float hit) {
+    for(uint i=0u;i<samples;++i) {
+        WindTrail a=streams[i];
+        vec3 offset=a.centre-eye;
+        float t=dot(offset,d);
+        if(t<.4 || t>hit+.55)continue;
+        vec3 axis=a.normal;
+        vec3 sideways=axis-d*dot(axis,d);
+        float along=dot(offset,sideways)/max(.0001,dot(sideways,sideways));
+        float phase=fract(airTime*min(3.,.28*a.speed)+float(i)*.381);
+        float span=.19+.19*smoothstep(0.,4.,a.speed);
+        float u=clamp(-along,-span,span);
+        vec3 point=offset+axis*u;
+        float depth=dot(point,d);
+        if(depth>=hit || depth<.18)continue;
+        float side=length(point-depth*d);
+        float head=smoothstep(.5,.58,u/span)*(1.-smoothstep(.58,1.,u/span));
+        float r=max(.014,depth*.0014)*(1.+3.6*head);
+        float edge=1.-smoothstep(.65*r,r,side);
+        float pulse=1.-smoothstep(0.,.25,abs(.5*u/span+.5-phase));
+        vec3 ink=mix(vec3(.18,.86,.96),vec3(1.,.77,.32),smoothstep(2.,7.,a.speed));
+        colour=mix(colour,mix(ink,vec3(1.),pulse),edge*(.7+.28*pulse));
+    }
+    return colour;
 }
 vec3 landscape(vec3 d,out float distanceM) {
     uint diagnostic=uint(inspectMode);
@@ -471,12 +530,36 @@ vec3 landscape(vec3 d,out float distanceM) {
         base*=mix(vec3(1.),tint/pigment(m),w);
     }
     float facing=.69+.31*n.y;
+    // Resolve nearby thin ceilings in the cell view. The broad probes
+    // can jump over a single closed layer between samples.
+    if(mode==1. && t<24. && depth>.5) {
+        vec3 start=p+n*.002;
+        float clear=clearPath(start,vec3(0,1,0),8.)?1.:0.;
+        vec3 v=vec3(.6,.8,0.);
+        for(int j=0;j<4;++j) {
+            if(clearPath(start,v,8.))clear+=1.;
+            v=vec3(-v.z,v.y,v.x);
+        }
+        outside=min(outside,.2*clear);
+        if(direct>0. && !clearPath(start,sun,8.))direct=0.;
+    }
     vec3 light=vec3(.026,.033,.047)+vec3(.43,.56,.75)*facing*outside+
                vec3(1.08,.92,.694)*direct;
-    vec3 l=normalize(-d*max(1.,t)+vec3(-1.25,1.55,.45));
-    float incidence=.24+.76*max(dot(n,l),0.);
-    float torch=lamp*(1.-.98*outside)*incidence/(1.+.0055*t*t);
-    light+=vec3(1.53,1.24,.945)*torch;
+    if(lamp>0. && t<11.) {
+        float beam=smoothstep(.72,.985,dot(d,forward));
+        float falloff=1.-smoothstep(5.,11.,t);
+        light+=vec3(1.,.89,.74)*lamp*beam*falloff*(.16+.84*max(dot(n,-d),0.))/(1.+.15*t*t);
+    }
+    if(beacon.w>0.) {
+        vec3 towards=beacon.xyz-p;
+        float dist=length(towards);
+        if(dist<beacon.w && dist>.001 && dot(n,towards)>0.) {
+            vec3 dir=towards/dist;
+            float edge=1.-dist*dist/(beacon.w*beacon.w);
+            float visibility=lampVisibility(p,n,dir,dist);
+            light+=vec3(10.,5.4,2.3)*dot(n,dir)*edge*edge*visibility/(.3+dist*dist);
+        }
+    }
     vec3 c=displayRange(base*light*ao);
     // A distant unlit surface still has open air between it and the eye.
     float path=mode==1.?t*outside:max(outdoors,t*outside);
@@ -504,12 +587,15 @@ bool mountain(vec3 d) {
     }
     return false;
 }
+#include "rock_view.glsl"
 void main(){
     uvec2 xy=gl_GlobalInvocationID.xy;
     vec2 pix=vec2(xy)+.5-vec2(960,540);
     vec3 right=normalize(cross(vec3(0,1,0),forward));
     vec3 c;
-    if(mode==2.) {
+    if(mode==3.) {
+        c=rockScene(normalize(forward*974.+right*pix.x+cross(right,forward)*pix.y));
+    } else if(mode==2.) {
         vec3 p=eye+vec3(pix.x,-pix.y,0)/18.;
         int m=material(ivec3(floor(p)));
         c=m==0?vec3(.072,.115,.153):rock(m,p,0.);
@@ -520,6 +606,7 @@ void main(){
         vec3 ray=forward*974.+right*pix.x+up*pix.y;
         float depth;
         c=landscape(normalize(ray),depth);
+        if(samples>0u)c=windMarks(c,normalize(ray),depth<0.?1e6:depth);
         tile[gl_LocalInvocationIndex]=vec4(c,depth);
         barrier();
         if(inspectMode==0. && (depth<0. || depth>64.)) {

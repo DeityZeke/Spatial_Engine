@@ -105,6 +105,13 @@ struct BoundsNode {
     size_t end;
     size_t begin, count;
 };
+// Preorder and skip links for immutable, caller-owned bounds. Each leaf
+// indexes a run of slots. Payload and spatial identity stay with the caller.
+struct BoundsIndex {
+    std::vector<BoundsNode> nodes;
+    std::vector<size_t> slots;
+    explicit BoundsIndex(std::span<const Box>);
+};
 }
 // Immutable snapshot for repeated segment queries. Throw on incomplete
 // coverage so an unavailable region cannot silently become open air.

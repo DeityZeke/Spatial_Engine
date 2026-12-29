@@ -2,6 +2,17 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-29 · I2d, I3a and walking the falls
+
+After `9f3f823`. Nathan reported abrupt camera steps near the water. [Controls](../games/clearing/README.md#terrain) · [Integrated experiments, measurements and images](../benchmarks/results/Terrain_Integration.md) · [Tracker](../docs/Capability_Progress.md) · [Next](../docs/todo/Consolidation_and_Integration_Plan.md#integration-order).
+
+- **Z F Space K G**, then W and S. The camera eases across cell centres, waits before climbing into a cliff and interpolates between 60 Hz ticks. Physical GEO1, picks and the water bed retain their actual steps. At the lip [water publication](../games/clearing/water_view.hpp) now uses accepted direct flow when the landing rises and accumulates continuous packets before quantization. Preserve both cases at ticks 527 and 8,460 of `--falls-study`. The refill repair below still applies.
+- **F8 X F11**, comma to reverse, R to restore. [Dry I3a](../benchmarks/results/Terrain_Air.md) reuses projection and the GEO1 change journal. Unit X/Z responses rebuild together for a relevant edit. Time and target can survive released storage. One air region and one remote water site can coexist, with separate physics. SRV3 wraps dry data, optional placed light, wind and water. Old SRV1 and SRV2 still load. **L** controls the inspection beam. **F1** places one persistent source, Backspace removes it. Use reconstructed occlusion in relief to avoid block-shaped shadows inside the shaded wall.
+- **F6 2 X**, R to return or U X to reverse. [Limestone pools](../benchmarks/results/Rock_Site.md) use shared local faces, actual cap volume, independent 650 kg wedge stock and a separate RCK1 slot. F6 returns to survey. Both trials continue unless paused independently. One supported cut, two vented pools. No arbitrary shaped hydraulic passages, integrated survey stock or airborne transfer here.
+- [Presentation](../benchmarks/results/Terrain_Pacing.md) defaults to 60 fps FIFO. `SPATIAL_FPS=0` removes the host wait. Compare `SPATIAL_PRESENT=fifo` and `immediate` separately. [Later measurements](../benchmarks/results/2026-12-29-terrain-expanded.csv) include the source, rock and wind views. The additional device reservation for the specimen is fixed.
+- Played both clients, tested both saves and matched 9,000 face samples and 200 common water checks. Release Vulkan and CPU each passed 97 tests, engine only 75. [Next I3b](../docs/todo/Consolidation_and_Integration_Plan.md#integration-order) should establish wet surface exposure and moving boundary validity before applying wind stress. Keep arbitrary shape integration separate.
+
+
 ## 2026-12-29 · Refill crash and slow drainage
 
 Nathan reported a Terrain exit after **T Z F F** with the main channel excavated. [Cause, measurements and capture](../benchmarks/results/Ridge.md#rapid-refill-and-slow-drainage--29-december-2026). A receding front could deliver momentum to a dry column while its mass flux rounded to zero. [Shared flux](../src/channel_flux.hpp) now computes one-way mass and momentum consistently. Preserve the strict dry-column check. [Channel](../tests/channel.cpp), [reach](../tests/reach.cpp) and [survey](../tests/terrain_view.cpp) regressions cover it. WTR3 is unchanged. The original I2c checksums predate the floating-point change.

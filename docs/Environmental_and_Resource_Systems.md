@@ -190,6 +190,8 @@ Reserve redistribution restores global inventory, not the original distribution 
 
 ## 4. Climate, air, pressure and wind
 
+[Terrain wind](../benchmarks/results/Terrain_Air.md) applies a prescribed horizontal drive to a bounded set of connected dry cells. Two steady unit responses derive from GEO1 occupancy and open exterior faces. Geometry changes invalidate the affected response through the journal. The [public field](../src/terrain_air.hpp) keeps the clock and drive when the solution is released. A missing velocity sample cannot certify calm air. Signed face flux measures exchange. Neither a velocity arrow nor an unobserved tick transfers smoke, heat or water.
+
 The [village trial](../tests/README.md#village-scale) advances independent two-layer rooms, surfaces, fuel, water and window film. Sites use fixed translations. Every inlet can receive outdoor smoke from any source. Previous-step parcels compete across all rooms before new exhaust enters the shared exterior. Placement and inlet filtering may reject impossible candidates, preserving transfer order and each parcel's available mass. Outdoor air temperature, humidity, oxygen and prevailing wind remain prescribed boundaries. Wind obstruction for listener and pan estimates currently samples the local plot.
 
 The cheapest baseline is procedural ambient temperature/humidity and prevailing wind based on location, season, day cycle, elevation and weather. Add locally resolved velocity and pressure differences when required. Relative buoyancy models hot, less-dense air rising and cooler, denser air descending; a room/portal network approximates exchange, and local fields resolve obstructed airflow where useful. No global compressible CFD solver is assumed.
@@ -240,6 +242,8 @@ The combustion owner consumes eligible fuel or an explicit game-defined supply; 
 Dust storm: dry liftable material + sufficient wind + particle transport. Firestorm: sustained intense combustion + fuel + coupled airflow and oxygen, not heat and wind alone. Fog: condensed droplets in suitable air; can supply water and attenuate light. Classify these phenomena from state rather than relying exclusively on scripted events. Feedback loops require bounded coupling and numerical stability, not unbounded amplification.
 
 ## 8. Fluids, irregular reservoirs and occupied pathways
+
+[The limestone trial](../benchmarks/results/Rock_Site.md) uses a common piecewise planar bed for liquid capacity and the solid receipt. The V-notch changes both the bowl's capacity and its opening. A return requires the original receipt and sufficient water capacity. The vented pools exchange mass and heat directly. In contrast the [terrain reach](../benchmarks/results/Terrain_Integration.md) can own water in flight. Both exchange modes can produce visible flow. Rendered sheets have no inventory of their own.
 
 **Connected sites · I2b.** A [shared bed stencil](../benchmarks/results/Twin_Pools.md) spans two natural depressions. Metadata selects test meters and observations. The current beds, levels and available mass determine direction. Count crossings at launch and assign pending drops once to the destination. Keep all wet excavations in the balance even outside both original footprints. One finite reserve supplies both sides.
 
@@ -304,6 +308,8 @@ An air pocket over an opening underwater can remain partly dry because gas press
 A barrel has a local domain. Its settled liquid surface follows effective gravity, not local Y; cache/invalidate capacity curves by orientation and gravity. Open containers spill when water reaches an outlet under the selected model. Sealed containers retain mass; richer models handle acceleration, sloshing, multiple phases and zero-gravity alternatives. A leak from a moving vehicle transfers to world space, with its support and interval recorded. Changing representation or destroying a tank must not drop contents.
 
 ## 9. Light and spatial sound
+
+In [Terrain](../benchmarks/results/Terrain_Integration.md) the inspection beam follows the observer and stays out of saves. The placed source has a persistent position and a finite illumination radius. Source removal and visibility are independent. A cell containing the source cannot be filled by returning a rock. This example does not consume fuel or deposit heat.
 
 Light and sound have independent propagation, but share boundary queries, typed portals, material data and caching. Simulation observations are separate from rendered pixels and audio waveforms.
 

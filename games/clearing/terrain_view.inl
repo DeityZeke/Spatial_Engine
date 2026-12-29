@@ -3,29 +3,8 @@
 void publishWater(Game &g,Vulkan &renderer) {
     auto &t=*g.terrain;
     auto &water=*t.liquid();
-    auto width=water.site().width;
-    std::array<uint32_t,Terrain::waterWords> words{};
-    std::array<Vec,Terrain::waterWords/8> flux{};
-    for(auto f:water.flows()) {
-        Vec v{double(f.to%width)-f.from%width,0,double(f.to/width)-f.from/width};
-        for(auto i:{f.from,f.to})flux[i]=flux[i]+v*f.m3s;
-    }
-    for(unsigned i=0;i<water.size();++i) {
-        words[8*i]=std::bit_cast<uint32_t>(float(water.level(i)));
-        words[8*i+1]=std::bit_cast<uint32_t>(float(water.floor(i)));
-        words[8*i+2]=std::bit_cast<uint32_t>(float(flux[i].x));
-        words[8*i+3]=std::bit_cast<uint32_t>(float(flux[i].z));
-    }
-    for(auto &f:water.flights()) {
-        int step=int(f.from)-int(f.to);
-        auto &word=words[8*f.to+4+(step==-1?0:step==1?1:step==-int(width)?2:3)];
-        unsigned y=unsigned(std::clamp((f.height()-water.floor(f.to))*100.,0.,4095.));
-        unsigned lo=word?std::min(word&4095,y):y;
-        unsigned hi=std::max((word>>12)&4095,y);
-        unsigned strength=std::min(255u,(word>>24)+unsigned(std::min(255.,f.m3*15000.)));
-        word=lo+(hi<<12)+(strength<<24);
-    }
-    auto published=std::span(words).first(8*water.size());
+    WaterView view(water);
+    auto published=std::span(view.words).first(8*water.size());
     Vulkan::Write write{Terrain::maskStart+16,published};
     renderer.uploadWords({&write,1});
     g.profile.pending.upload+=published.size_bytes();
@@ -33,7 +12,8 @@ void publishWater(Game &g,Vulkan &renderer) {
 }
 void drawTerrain(Game &g,Vulkan &renderer) {
     auto &t=*g.terrain;
-    auto &w=g.player;
+    auto w=g.player;
+    if(g.priorEye)w.eye=t.renderEye(*g.priorEye,w.eye,g.renderFraction);
     auto &land=t.world();
     auto start=Profiler::Clock::now();
     auto changed=t.prepare(w.eye);
@@ -86,7 +66,31 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         cam.lamp[0]=float(t.terrace->floor);
         cam.lamp[1]=t.terrace->result==Terrace::Result::closed?1.f:2.f;
     }
-    beginHud(renderer.draw(cam,{},{}));
+    if(t.lantern && length(*t.lantern-w.eye)<47) {
+        cam.upperExtinction=float(t.lantern->x);cam.boundary=float(t.lantern->y);
+        cam.blend=float(t.lantern->z);cam.strain=8;
+    }
+    bool wind=t.atWind(w);
+    std::array<preview::WindTrail,16> arrows{};
+    unsigned samples=0;
+    if(wind && t.streams && !t.diagnostic) {
+        auto &field=*t.windField();
+        cam.cough=float(std::fmod(field.seconds(),3600.));
+        auto probe=[&](Vec p) {
+            auto velocity=field.velocity(p);
+            if(!velocity || length(*velocity)<.025 || samples==arrows.size())return;
+            double speed=length(*velocity);
+            auto &a=arrows[samples++];
+            for(int i=0;i<3;++i) {
+                a.centre[i]=float(p[i]);a.normal[i]=float((*velocity)[i]/speed);
+            }
+            a.speed=float(speed);
+        };
+        for(int y=43;y<=49;++y)probe({-255.5,y+.5,1269.5});
+        for(int z:{1266,1269,1272})for(int x:{-258,-256,-254})
+            probe({x+.5,double(land.surface(x,z))+1.5,z+.5});
+    }
+    beginHud(renderer.draw(cam,{},{arrows.data(),samples}));
     if(!g.show) return;
     constexpr auto sand=RGB(255,204,130),mint=RGB(141,237,212),cream=RGB(250,247,229);
     auto line=[&](int x,int y,COLORREF ink,const char *fmt,auto...args) {
@@ -113,7 +117,18 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     constexpr const char *views[]={"Shaded","Unlit","Normals","Cover / slope","Occlusion","Direct sun","LOD weights","Pixel footprint","Cell difference","Near material"};
     bool twin=t.atLakes(w);
     bool ridge=t.atReach(w);
-    if(t.liquid() && t.liquid()->site().reach) {
+    if(wind) {
+        auto &field=*t.windField();
+        auto goal=field.wind(),drive=field.driving();
+        line(14,115,mint,"%s %.1f s    Target X %+.1f Z %+.1f    Wind X %+.2f Z %+.2f m/s",
+             t.paused?"Paused":"Air",field.seconds(),goal.x,goal.z,drive.x,drive.z);
+        line(14,146,cream,"Roof %s   Up %+.2f m3/s   Chamber %.2f m/s",
+             land.parcel(-256,47,1269)?"open":"intact",field.flux(1,terrain_air_site::vent),
+             length(field.velocity(terrain_air_site::inside).value_or(Vec{})));
+        if(auto v=field.velocity(w.eye))line(14,177,sand,"At eye %.2f m/s    X %+.2f   Y %+.2f   Z %+.2f",length(*v),v->x,v->y,v->z);
+        if(t.ledger) line(14,208,mint,"Geology %llu   Air cells %zu    Max residual %.2g",
+              (unsigned long long)field.revision(),field.work().cells,field.work().imbalance);
+    } else if(t.liquid() && t.liquid()->site().reach) {
         auto &water=*t.liquid();
         auto b=water.balance();
         // A shallow film can still discharge litres per second below
@@ -166,13 +181,19 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     } else if(twin) {
         caption(14,438,"J Main cut    V Bypass    O Landing    X Dig    R Return last cut    7 Hillside basin",sand);
         caption(14,470,"F North   [ ] - / + 3 m3   U South   Y -3 m3   T Recover   I Balance   P Pause   N Step",mint);
-    } else if(!t.section && (t.liquid() || t.inspectRim(w)))
+    } else if(!wind && !t.section && (t.liquid() || t.inspectRim(w)))
         caption(14,405,"F Fill    [ ] - / + 3 m3    T Recover all    P Pause    N Step    I Balance    0 Downstream",sand);
-    if(!twin && !ridge) {
+    if(!t.section && !ridge && !twin && (!t.liquid() || wind))
+        line(14,405,cream,"L Inspect %s    F1 Place light    Backspace Remove    World light %s",
+            !t.torch?"off":t.torch==1?"low":"high",t.lantern?"on":"off");
+    if(wind) {
+        caption(14,438,"F7 Ridge    F8 Roof    F11 Inside    X Open    R Return    I Stats    P Pause    N Step",mint);
+        caption(14,470,"Comma Reverse    Period Turn    Minus Speed    / Arrows    M Cells    1 Vista",sand);
+    } else if(!twin && !ridge) {
         if(!t.section) line(14,438,mint,"Z Ridge    J Twin pools    7 Basin    K Drop    8 Hill    9 Lake bed    B Inspect    %s",views[t.diagnostic]);
         caption(14,470,"1 Vista    2 Cave mouth    3 Chamber    4 Vein    5 Section    6 High view    M Cells    L Lamp",sand);
     }
     caption(14,502,t.section?"A D  Across    Q E  Height    W S  Slice depth    Shift  Fast    1 - 4  Return to 3D":
             "WASD Fly    Q E Height    Drag / arrows Look    Shift Fast    G Follow ground    X Dig    R Replace",mint);
-    caption(14,534,"C Local section    F5 Save    F9 Load    F3 Stats    H Hide    Home Vista    Esc Exit",cream);
+    caption(14,534,"C Section    F5 Save    F9 Load    F6 Rock    F7 Wind    F3 Stats    H Hide    Home Vista    Esc Exit",cream);
 }
