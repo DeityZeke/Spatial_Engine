@@ -1,5 +1,9 @@
 # Experimental results
 
+## Shaped terrain and cave travel
+
+29 December 2026 · [GEO2 gallery, walking regression and frame times](Gorge.md) · [Material, void and query controls](Strata_Queries.md). One bounded dry region uses continuous upper and lower boundaries in the persistent survey. Existing wet and wind sites retain their stepped geology.
+
 ## Water visibility, limestone and wind through a cave
 
 29 December 2026 · [Integration report and gallery](Terrain_Integration.md) · [Frame pacing](Terrain_Pacing.md) · [Shaped spillway](Rock_Site.md) · [Dry terrain wind](Terrain_Air.md)

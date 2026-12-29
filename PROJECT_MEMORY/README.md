@@ -2,6 +2,16 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-29 · GEO2 and cave following
+
+After `a8ca5d6`. Nathan reported that **G** climbed onto the mountain at a cave entrance. The current priority is dry authoritative geology before I3b. [Play](../games/clearing/README.md#terrain) · [gallery, comparison and scope](../benchmarks/results/Gorge.md) · [independent controls](../benchmarks/results/Strata_Queries.md) · [plan](../docs/todo/Consolidation_and_Integration_Plan.md)
+
+- **2 L L G**, hold W about eight seconds, then S. The eye stays in the connected air interval. Fixed-step chamber height 45.4 m. Keep the low passage, accelerated route and waterfall regressions. This is a point camera. The high inspection light reaches farther.
+- **9 G** walks beneath both gates. **9** then **Period** twice and **X** removes 0.15625 m³ of sand. **R** returns stock for the targeted provider. **Shift+9** for the nearby original lake bed. **Comma / period** step through eight views. **M** compares normal treatments. **C** slices. **F5 / F9** store and recover both sets of cuts in SRV4. SRV1–3 retain GEO1. Use isolated save directories for tests. Both clients were driven and inspected, including two independent material returns, the cave, walking the arches, a section, a cut, undo and reload. Unlabelled PPM before and after return matched exactly, as did cut and reload.
+- [Strata](../src/strata.hpp) owns a nonuniform chart with two solid intervals at most. The [recipe](../examples/strata_site.hpp) occupies one 64 m square. Its void supersedes baseline terrain too. Use Terrain::materialAt for the survey. The metre cache cannot certify partial rock. Existing water, dry wind and F6 remain separate. GEO2 uses signed heights in metres, triangulated linear surfaces, material stock by incident wedge and ordered changes, with matching layout required on load. No change to the game's undecided voxel pitch.
+- 10,712 knots, 431,024 B tracked owner, 385,632 B single GPU chart, 324 B single edit publication. Consecutive changes without a draw repack. Return checks still copy the chart. RTX 4070 Ti SUPER entrance about 2.8 ms GPU, ridge 3.75 ms in uncapped immediate trials. The original cave mouth costs more. Preserve the [comparison commands](../benchmarks/README.md). LAND-05 is a trial, implemented in the survey with separate local checks. Fourteen of 168 behaviours live. No new formal acceptance IDs.
+- Next recommended GEO2b joins independently edited dry regions across a sloping passage, tests a blocked throat and multiple overhangs, and checks stock and void continuity after handoffs. Keep air and water transport at the old sites until there is evidence for connected free space and material changes at seams. No erosion, flow solver changes or structural collapse in GEO2.
+
 ## 2026-12-29 · I2d, I3a and walking the falls
 
 After `9f3f823`. Nathan reported abrupt camera steps near the water. [Controls](../games/clearing/README.md#terrain) · [Integrated experiments, measurements and images](../benchmarks/results/Terrain_Integration.md) · [Tracker](../docs/Capability_Progress.md) · [Next](../docs/todo/Consolidation_and_Integration_Plan.md#integration-order).

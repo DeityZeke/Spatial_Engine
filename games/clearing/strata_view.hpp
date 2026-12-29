@@ -1,0 +1,64 @@
+#pragma once
+#include "strata.hpp"
+#include <bit>
+
+namespace clearing {
+// Disposable chart for the survey shader. Only positions and strata codes
+// determine intersections. Normals respect authored group breaks.
+template<class Write>
+inline void packChartRegion(const spatial::Strata &s,std::optional<unsigned> edit,
+                            std::span<uint32_t> words,Write write) {
+    using namespace spatial;
+    const auto &layout=s.layout();
+    unsigned nx=unsigned(layout.x.size()),nz=unsigned(layout.z.size());
+    records::valid(words.size()==9*layout.nodes.size());
+    unsigned x0=0,z0=0,width=nx,depth=nz;
+    if(edit) {
+        auto x=*edit%nx,z=*edit/nx;
+        records::valid(x>0 && z>0 && x+1<nx && z+1<nz);
+        x0=x-1;z0=z-1;width=depth=3;
+    }
+    std::vector<std::array<Vec,3>> normals(width*depth);
+    for(auto &f:edit?s.patch(*edit):s.surface())if(f.group) {
+        auto [a,b,c]=f.triangle;
+        auto n=cross(b-a,c-a);
+        for(auto i:f.knots) {
+            unsigned x=i%nx-x0,z=i/nx-z0;
+            if(x>=width || z>=depth)continue;
+            auto &k=layout.nodes[i];
+            bool base=f.part==Strata::floor;
+            if((base?k.baseGroup:k.capGroup)==f.group && (base?k.base:k.cap)==f.rock)
+                normals[x+z*width][f.part]=normals[x+z*width][f.part]+n;
+        }
+    }
+    auto bits=[](double x){return std::bit_cast<uint32_t>(float(x));};
+    auto snorm=[](double d){return uint32_t(std::lround(d*511.))&1023u;};
+    for(unsigned local=0;local<width*depth;++local) {
+        unsigned i=(z0+local/width)*nx+x0+local%width;
+        auto &k=layout.nodes[i];
+        auto w=words.data()+9*i;
+        w[0]=bits(layout.x[i%layout.x.size()]);
+        w[1]=bits(layout.z[i/layout.x.size()]);
+        w[2]=bits(k.ground);w[3]=bits(k.soffit);w[4]=bits(k.crest);
+        w[5]=unsigned(k.base)|(unsigned(k.cap)<<4)|(k.baseGroup?256u:0u)|(k.capGroup?512u:0u);
+        for(unsigned j=0;j<3;++j) {
+            auto n=normals[local][j];
+            w[6+j]=0;
+            if(double mag=length(n)) {
+                n=n*(1./mag);
+                w[6+j]=snorm(n.x)|(snorm(n.y)<<10)|(snorm(n.z)<<20);
+            }
+        }
+    }
+    if(!edit)write(0,words);
+    else for(unsigned z=z0;z<z0+depth;++z) {
+        auto offset=9*(z*nx+x0);
+        write(offset,words.subspan(offset,9*width));
+    }
+}
+inline std::vector<uint32_t> packChart(const spatial::Strata &s) {
+    std::vector<uint32_t> words(s.layout().nodes.size()*9);
+    packChartRegion(s,{},words,[](unsigned,auto){});
+    return words;
+}
+} // namespace clearing

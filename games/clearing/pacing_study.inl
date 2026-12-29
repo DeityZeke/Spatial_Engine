@@ -34,10 +34,10 @@ struct FramePacer {
 // 75 ticks, irrespective of the number of submitted views. Time from
 // launch of one loop to the next after pacing and the single fence.
 void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem::path &dir,
-                 const FramePacer &limiter) {
+                 const FramePacer &limiter,bool strata) {
     using Clock=Profiler::Clock;
     auto requested=preview::name(g.profile.requested);
-    auto file=std::string(g.terrain?"terrain":"oak")+"-pace-"+(g.style==Style::grid?"grid-":"mesh-")+
+    auto file=std::string(strata?(g.terrain->formation()?"strata":"geo1"):g.terrain?"terrain":"oak")+"-pace-"+(g.style==Style::grid?"grid-":"mesh-")+
               requested+"-"+limiter.label()+".csv";
     std::ofstream out(dir/file);
     out.exceptions(std::ios::failbit|std::ios::badbit);
@@ -122,7 +122,16 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
                <<','<<(water?records::checksum(state):0)<<','<<renderer.allocatedBytes()<<std::endl;
         }
     };
-    if(g.terrain) {
+    if(strata) {
+        auto &s=*g.terrain;
+        s.visit(g.player,20);run("gates");
+        s.flatFacets=true;run("facets");s.flatFacets=false;
+        s.visit(g.player,21);run("ridge");
+        s.visit(g.player,25);run("skylight");
+        s.visit(g.player,26);run("approach");
+        s.visit(g.player,27);run("far");
+        s.visit(g.player,2);run("legacy_mouth");
+    } else if(g.terrain) {
         auto &s=*g.terrain;
         s.visit(g.player,6);g.player.pitch=1.35;run("sky");
         s.visit(g.player,6);run("panorama");

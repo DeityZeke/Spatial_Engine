@@ -1,6 +1,7 @@
 #pragma once
 #include "clearing.hpp"
 #include "geology.hpp"
+#include "strata.hpp"
 #include "terrain_water.hpp"
 #include "terrain_air.hpp"
 #include "../../examples/terrain_air_site.hpp"
@@ -24,9 +25,10 @@ public:
     static_assert(reach::site.width*reach::site.depth*8<=waterWords);
     static constexpr unsigned maskStart=mapWords+pageWords*slots;
     static constexpr unsigned rockStart=maskStart+16+waterWords, wetRockStart=rockStart+11000;
-    static constexpr unsigned tailWords=wetRockStart-mapWords+260;
+    static constexpr unsigned strataStart=wetRockStart+260,strataWords=9*12000;
+    static constexpr unsigned tailWords=strataStart-mapWords+strataWords;
     using Cell=std::array<int,3>;
-    struct Target {Cell cell;Rock kind;double metres;};
+    struct Target {Cell cell;Rock kind;double metres;std::optional<Strata::Pick> shaped{};};
     struct Page {
         int x{},z{},low{};
         bool ready{};
@@ -45,8 +47,22 @@ public:
     // The full-height control uses the same packing and surface data.
     bool reuseVertical=true;
     int diagnostic{};
-    Terrain();
+    explicit Terrain(bool withStrata=true);
+    // GEO1 remains the source for the unmodified part of the world.
     const Geology &world() const {return ground;}
+    const Strata *formation() const {return layers?&*layers:nullptr;}
+    Rock materialAt(Vec) const;
+    bool nearFormation(Vec p) const {return std::max(std::abs(p.x+96),std::abs(p.z-576))<48;}
+    bool flatFacets{};
+    unsigned landmark{};
+    bool strataDirty=true;
+    std::optional<unsigned> editedKnot;
+    void chartChanged(unsigned knot) {
+        // Two changes before a draw use the safe full admission path.
+        if(strataDirty)editedKnot.reset();else editedKnot=knot;
+        strataDirty=true;
+    }
+    std::vector<uint32_t> publishedChart;
     static std::vector<uint32_t> atlas(const Geology &);
     std::vector<unsigned> prepare(Vec);
     int floorY() const {return low;}
@@ -55,8 +71,8 @@ public:
     void visit(Walker &,unsigned landmark);
     void toggleSection(Walker &);
     size_t storageBytes() const {
-        return ground.storageBytes()+pages.capacity()*sizeof(Page)+cuts.capacity()*sizeof(Cell)+
-               (water?water->storageBytes():0)+(air?air->storageBytes():0);
+        return ground.storageBytes()+publishedChart.capacity()*4+pages.capacity()*sizeof(Page)+cuts.capacity()*sizeof(Cell)+
+               (water?water->storageBytes():0)+(air?air->storageBytes():0)+(layers?layers->storageBytes():0);
     }
     void move(Walker &,double forward,double right,double up,double speed) const;
     Vec renderEye(Vec previous,Vec now,double fraction) const {
@@ -64,6 +80,8 @@ public:
         return follow && free(eye)?eye:now;
     }
     std::optional<Target> target(const Walker &) const;
+    bool localStock(const Walker &,const std::optional<Target> &) const;
+    bool touring(Vec p) const {return landmark>=20 && length(p-Vec{-96,0,576})<245;}
     const char *excavate(const Walker &);
     const char *replace(const Walker &);
     bool section{},exact{},follow{};
@@ -89,6 +107,9 @@ public:
 private:
     bool selectLakes{},selectReach{};
     Geology ground;
+    std::optional<Strata> layers;
+    save::Bytes surveyRecord(const Walker &) const;
+    bool followFormation(Vec previous,Vec &p,int steps) const;
     std::optional<TerrainWater> water;
     std::optional<TerrainAir> air;
     bool transfer(std::span<const Cell>,bool returning);

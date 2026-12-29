@@ -58,6 +58,7 @@ Follow-through after `1fdb5b5`. The read-only [SpatialLab comparison](SpatialLab
 | RW-22 | [I3a · Project horizontal wind onto a cave](../../src/implicit_flow.cpp) | Read | Yes | Yes | Yes | Trial | [Projection](../../src/terrain_air.cpp), [connectivity](../../tests/terrain_air.cpp), [timings](../../benchmarks/results/Terrain_Air.md). Test wet obstruction before coupling. |
 | RW-23 | [REN-P1 · Host or GPU limit](../../src/presentation.inl) | Read | Yes | Yes | Yes | Selected | [Modes](../../games/clearing/pacing_study.inl), [policy](../../tests/pacing.cpp), [loops](../../benchmarks/results/Terrain_Pacing.md). Keep independent caps and FIFO fallback. |
 | RW-24 | [I2c · Fall visibility at small discharge and high stage](../../benchmarks/results/Ridge.md) | Read | Yes | Yes | Yes | Selected | [Run packing](../../games/clearing/water_view.hpp), [direct and airborne tests](../../tests/terrain_view.cpp), [comparison](../../benchmarks/results/Terrain_Integration.md). Draw accepted exchange and the strongest contiguous fall. |
+| RW-25 | [GEO2 · Sparse heights, closed faces or fine cells for a vault](../../src/strata.cpp) | Read | Yes | Yes | Yes | Trial | [Driver](../../benchmarks/strata.cpp), [geometry](../../tests/strata.cpp), [sampling and space](../../benchmarks/results/Strata_Queries.md), [gorge](../../benchmarks/results/Gorge.md). Retain chart queries for this bounded shape. Test joining providers and deeper caves before wider use. |
 
 ### Vercidium heightmap
 

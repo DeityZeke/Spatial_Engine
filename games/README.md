@@ -1,5 +1,7 @@
 # Reference games
 
+**Stone gates** · Open [Microvoxel Terrain](microvoxel/Terrain.cmd) or [Traditional 3D Terrain](traditional_3d/Terrain.cmd). Press **9 G** and hold **W** under both arches. Press **9**, then **Period** twice and **X** to cut the path. Press **R** to replace the material. [GEO2 gallery](../benchmarks/results/Gorge.md)
+
 In either [Terrain client](clearing/README.md#terrain), try **Z F Space K G** to walk up the waterfall, **F8 X F11** to open the roof of a gully, or **F6 2 X** to cut the lip of a separate limestone pool. [See the results](../benchmarks/results/Terrain_Integration.md).
 
 [Microvoxel](microvoxel/README.md) and [Traditional 3D](traditional_3d/README.md) exercise one engine. Both start in the [woodland clearing](clearing/README.md). Use the same experiment in each client to compare results. Some asset studies and lab fixtures deliberately share geometry. Each launcher below opens a separate preset or trial. The [common-world checks](../docs/Capability_Inventory.md) track what still needs integration.

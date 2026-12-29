@@ -1,5 +1,6 @@
 #include "terrain.hpp"
 #include "water_view.hpp"
+#include "strata_view.hpp"
 #include "../examples/twin_pools.hpp"
 #include <chrono>
 #include <filesystem>
@@ -63,6 +64,149 @@ void streaming() {
     check(publish(w.eye)==Terrain::slabWords*4 && t.resident(c)==Rock::air);
     t.replace(w);
     check(publish(w.eye)==Terrain::slabWords*4 && t.resident(c)==Rock::copper);
+}
+void shapedSurvey() {
+    Terrain t;
+    Walker w;
+    for(unsigned pose=20;pose<28;++pose) {
+        t.visit(w,pose);
+        check(t.materialAt(w.eye)==Rock::air);
+    }
+    t.visit(w,20);
+    t.follow=true;
+    for(int dir:{1,-1}) {
+        for(int i=0;i<435;++i) {
+            auto previous=w.eye;
+            t.move(w,dir,0,0,.1);
+            auto p=t.renderEye(previous,w.eye,.5);
+            check(t.materialAt(p)==Rock::air && t.materialAt(w.eye)==Rock::air);
+            check(std::abs(previous.y-w.eye.y)<.09501 && w.eye.y< -5.);
+        }
+        check(std::abs(w.eye.z-(dir>0?597.:553.5))<1.e-6);
+    }
+    t.visit(w,22);
+    t.prepare(w.eye);
+    check(t.resident({-96,-10,560})==Rock::unknown);
+    auto before=packChart(*t.formation());
+    check(before.size()<=Terrain::strataWords);
+    auto hit=t.target(w).value();
+    check(hit.shaped && hit.shaped->face.part==Strata::floor);
+    auto p=w.eye+w.forward()*hit.metres;
+    check(t.materialAt(p+Vec{0,.001,0})==Rock::air);
+    check(t.materialAt(p-Vec{0,.001,0})==hit.kind);
+    t.flatFacets=true;
+    t.strataDirty=false;
+    auto ground=t.world().checkpoint();
+    t.excavate(w);
+    check(t.target(w)->metres>hit.metres && t.world().checkpoint()==ground);
+    auto packed=packChart(*t.formation());
+    auto replay=before;
+    size_t bytesChanged=0;
+    packChartRegion(*t.formation(),t.editedKnot,replay,[&](unsigned,auto range){bytesChanged+=range.size_bytes();});
+    check(bytesChanged==324 && replay==packed);
+    unsigned changed=0;
+    for(size_t i=0;i<packed.size();++i)changed+=before[i]!=packed[i];
+    check(changed>0 && changed<=9*9);
+    auto displaced=p-Vec{0,.01,0};
+    check(t.materialAt(displaced)==Rock::air);
+    t.lantern=displaced;
+    t.replace(w);
+    check(t.formation()->cuts().size()==1);
+    t.lantern.reset();
+    auto bytes=t.checkpoint(w);
+    Walker loaded;
+    auto resumed=Terrain::restore(bytes,loaded);
+    check(resumed.checkpoint(loaded)==bytes && packChart(*resumed.formation())==packed);
+    resumed.replace(loaded);
+    check(packChart(*resumed.formation())==before);
+    check(Strata::total(resumed.formation()->stock()).mass==0.);
+    // Occupy the same XZ address above and below the arch.
+    w={{-96,-7,569},0,1.48};
+    auto roof=t.target(w).value();
+    check(roof.shaped && roof.shaped->face.part==Strata::ceiling);
+    t.excavate(w);
+    check(t.target(w)->metres>roof.metres);
+    w={{-96,8,569},0,-1.48};
+    check(t.target(w)->shaped->face.part==Strata::top);
+    t.follow=true;
+    for(int i=0;i<130;++i)t.move(w,0,0,0,0);
+    check(std::abs(w.eye.y-t.formation()->column(-96,569)->crest-2.4)<.001);
+    // A wet GEO1 site and GEO2 stock can survive the same restart.
+    t.visit(w,14);
+    t.pump(19000);
+    t.advance();
+    auto saved=t.checkpoint(w);
+    resumed=Terrain::restore(saved,loaded);
+    check(resumed.liquid() && resumed.formation()->cuts().size()==2 && resumed.checkpoint(loaded)==saved);
+    // A nearby ordinary cell just outside the patch has its own stock.
+    t.visit(w,9);
+    w.pitch=-1.4;
+    check(t.nearFormation(w.eye) && !t.localStock(w,t.target(w)));
+    t.excavate(w);
+    check(t.world().count()==1 && t.formation()->cuts().size()==2);
+    t.replace(w);
+    check(!t.world().count() && t.formation()->cuts().size()==2);
+    t.visit(w,20);
+    t.replace(w);t.replace(w);
+    check(packChart(*t.formation())==before);
+}
+void followCave() {
+    Terrain t;
+    Walker w;
+    t.visit(w,2);
+    t.follow=true;
+    const auto &g=t.world();
+    auto walk=[&](int count,int dir,double speed=.1) {
+        for(int i=0;i<count;++i) {
+            Vec before=w.eye;
+            t.move(w,dir,0,0,speed);
+            if(speed==.1)check(std::abs(w.eye.y-before.y)<=.095001);
+            for(double fraction:{.25,.5,.75,1.}) {
+                Vec p=before+(w.eye-before)*fraction;
+                check(g.sample(int(std::floor(p.x)),int(std::floor(p.y)),
+                               int(std::floor(p.z)))==Rock::air);
+                check(t.renderEye(before,w.eye,fraction)==p);
+            }
+        }
+    };
+    // The first metre of ceiling masks an opening eleven metres high.
+    // Taking the highest occupied cell instead ascends the entire scarp.
+    check(g.sample(0,72,2)!=Rock::air && g.sample(0,71,2)==Rock::air);
+    walk(150,1);
+    check(w.eye.z>2 && w.eye.y<65);
+    walk(310,1);
+    walk(60,0);
+    check(std::abs(w.eye.z-33.5)<1e-7 && std::abs(w.eye.y-45.4)<1e-5);
+    walk(480,-1);
+    check(w.eye.z< -11 && w.eye.y<67 && !g.count());
+    t.visit(w,2);
+    t.follow=true;
+    walk(52,1,.9);
+    check(w.eye.z>20 && w.eye.y<62);
+
+    // Cut a shaft and a one-cell-high side passage. The survey eye
+    // must descend before crossing, then rise on its way back out.
+    constexpr int x=-1001,z=-181;
+    int y=g.surface(x,z)-6;
+    w={{x+.5,y+6.5,z+.5},0,-1.45};
+    for(int i=0;i<6;++i) {
+        t.excavate(w);
+        w.eye.y-=1;
+    }
+    w.pitch=0;
+    check(g.count()==6 && g.sample(x,y+1,z+1)!=Rock::air);
+    t.excavate(w);
+    check(g.count()==7 && g.sample(x,y,z+1)==Rock::air);
+    walk(60,0);
+    check(std::abs(w.eye.y-(y+2.4))<1e-5);
+    walk(30,1);
+    check(w.eye.z>z+1 && w.eye.z<z+2 && w.eye.y<y+1);
+    walk(10,-1);
+    walk(60,0);
+    check(w.eye.z<z+1 && std::abs(w.eye.y-(y+2.4))<1e-5);
+    t.replace(w);
+    walk(60,1);
+    check(g.count()==6 && w.eye.z<z+1 && w.eye.y<y+3);
 }
 void followReach() {
     Terrain t;
@@ -260,7 +404,7 @@ void connected() {
     check(!resumed.world().count() && !resumed.liquid());
 }
 void coupled() {
-    Terrain t;
+    Terrain t(false); // Exercise original SRV1/SRV2 layouts independently.
     Walker w;
     t.visit(w,10);
     check(t.target(w)->cell==Terrain::Cell{-202,50,-15});
@@ -344,13 +488,15 @@ void compare(Terrain &t,Vec eye) {
 }
 }
 int main() {
+    followCave();
+    shapedSurvey();
     followReach();
     windAndLight();
     ridge();
     connected();
     coupled();
     streaming();
-    Terrain t;
+    Terrain t(false); // Keep the SRV1 cut-order tamper test at the original offsets.
     check(t.prepare({0,53,0}).size()==256);
     check(t.prepare({.3,46,4}).empty());
     check(t.prepare({8,45,0}).size()==16);

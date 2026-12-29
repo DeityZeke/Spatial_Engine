@@ -1,5 +1,9 @@
 # Benchmark workloads
 
+## Stone gates
+
+Build the optional `strata_bench` target and follow the [CPU comparison](results/Strata_Queries.md). On the Windows host use `--strata-control` and `--strata-study` on each client for matched dry-lake and shaped-site poses, each run twice. [Settings and gallery](results/Gorge.md).
+
 ## Terrain wind, shaped water and pacing
 
 Build `rock_site_bench`, `terrain_air_tests`, `microvoxel` and `traditional_3d` in Release. Run the first two for [G2 and I2d](results/Rock_Site.md) and [projection and recovery](results/Terrain_Air.md). Run the clients with `--falls-study` for the [9,000-step comparison](results/Terrain_Integration.md). Use `--pacing-study` and `--oak-pacing-study` with [the pacing controls](results/Terrain_Pacing.md). Keep measurement runs separate from compilation and other GPU work.

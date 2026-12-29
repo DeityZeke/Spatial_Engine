@@ -35,6 +35,7 @@ public:
     int depth() const {return bottom;}
     unsigned seed() const {return key;}
     static const char *name(Rock);
+    static Inventory inventory(Rock,double cubicMetres);
     static bool solid(Rock r) {return r>Rock::air && r<Rock::unknown;}
     // Continuous pre-excavation relief for distant views.
     double relief(double x,double z) const;

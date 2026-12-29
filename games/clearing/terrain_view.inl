@@ -30,6 +30,25 @@ void drawTerrain(Game &g,Vulkan &renderer) {
                  <<" prepare+publish_ms "<<Profiler::elapsed(start)<<'\n';
     }
     preview::Camera cam{};
+    if(auto s=t.formation()) {
+        cam.oxygenStrain=float(Terrain::strataStart);
+        cam.hillX=float(s->layout().x.size());
+        cam.hillY=float(s->layout().z.size());
+        cam.hillSmoke=float(t.flatFacets);
+        if(t.strataDirty) {
+            auto count=s->layout().nodes.size()*9;
+            records::valid(count<=Terrain::strataWords);
+            t.publishedChart.resize(count);
+            std::vector<Vulkan::Write> writes;
+            packChartRegion(*s,t.editedKnot,t.publishedChart,[&](unsigned offset,auto words){
+                writes.push_back({Terrain::strataStart+offset,words});
+                g.profile.pending.upload+=words.size_bytes();
+            });
+            renderer.uploadWords(writes);
+            t.strataDirty=false;
+            t.editedKnot.reset();
+        }
+    }
     auto d=w.forward();
     for(int a=0;a<3;++a) {
         cam.eye[a]=float(w.eye[a]);
@@ -99,12 +118,22 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         caption(x,y,s,ink);
     };
     const char *mode=t.section?"Section":t.follow?"Surface":"Flight";
-    line(14,14,mint,"TERRAIN    /    4 km    /    %s    %s",mode,t.section?"":local?"Wet cells":t.exact?"Cells":"Relief");
+    auto hit=t.target(w);
+    bool localStock=t.localStock(w,hit);
+    bool gorge=t.formation() && (localStock || t.touring(w.eye));
+    line(14,14,mint,"TERRAIN    /    4 km    /    %s    %s",mode,t.section?"":gorge?(t.flatFacets?"GEO2 facets":"GEO2"):local?"Wet cells":t.exact?"Cells":"Relief");
     line(14,46,cream,"X  %.1f    Y  %.1f    Z  %.1f m",w.eye.x,w.eye.y,w.eye.z);
-    line(705,14,sand,"Stock    %zu m3    %.2f t",land.count(),land.inventory().mass/1000);
-    if(auto hit=t.target(w))
-        line(705,46,mint,"%s    %.1f m    /    %zu in stock",Geology::name(hit->kind),hit->metres,land.count(hit->kind));
-    else line(705,46,cream,"128 x 128 m    /    %zu tiles fresh",changed.size());
+    if(localStock) {
+        auto stock=Strata::total(t.formation()->stock());
+        line(705,14,sand,"Gorge stock    %.3f m3    %.1f kg",stock.volume,stock.mass);
+        if(hit)line(705,46,mint,"%s    %.2f m    /    %zu cuts",Geology::name(hit->kind),hit->metres,t.formation()->cuts().size());
+        else caption(705,46,"Gorge    /    64 x 64 m",cream);
+    } else {
+        line(705,14,sand,"Stock    %zu m3    %.2f t",land.count(),land.inventory().mass/1000);
+        if(hit)
+            line(705,46,mint,"%s    %.1f m    /    %zu in stock",Geology::name(hit->kind),hit->metres,land.count(hit->kind));
+        else line(705,46,cream,"128 x 128 m    /    %zu tiles fresh",changed.size());
+    }
     if(GetTickCount64()<g.until) caption(14,82,g.notice,sand);
     if(cam.lamp[1]>0 && !t.diagnostic) {
         auto &b=*t.terrace;
@@ -189,8 +218,11 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     if(wind) {
         caption(14,438,"F7 Ridge    F8 Roof    F11 Inside    X Open    R Return    I Stats    P Pause    N Step",mint);
         caption(14,470,"Comma Reverse    Period Turn    Minus Speed    / Arrows    M Cells    1 Vista",sand);
+    } else if(gorge) {
+        line(14,438,mint,"9 Stone gates    Comma / period  Tour    M Facets    B Inspect    %s",views[t.diagnostic]);
+        caption(14,470,"1 Vista    2 Cave mouth    Shift 9 Lake    X Cut    R Return    C Slice",sand);
     } else if(!twin && !ridge) {
-        if(!t.section) line(14,438,mint,"Z Ridge    J Twin pools    7 Basin    K Drop    8 Hill    9 Lake bed    B Inspect    %s",views[t.diagnostic]);
+        if(!t.section) line(14,438,mint,"Z Ridge    J Pools    7 Basin    K Drop    8 Hill    9 Stone gates    B Inspect    %s",views[t.diagnostic]);
         caption(14,470,"1 Vista    2 Cave mouth    3 Chamber    4 Vein    5 Section    6 High view    M Cells    L Lamp",sand);
     }
     caption(14,502,t.section?"A D  Across    Q E  Height    W S  Slice depth    Shift  Fast    1 - 4  Return to 3D":

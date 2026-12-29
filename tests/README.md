@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## Shaped geology and cave travel
+
+Run `ctest --test-dir build -R "^(strata|terrain_view)$" --output-on-failure`. [Strata](strata.cpp) checks a closed shell against inventories, openings, capacity, edits, stale commands and restart failures. [Survey](terrain_view.cpp) walks in and out of the GEO1 cave, enters a cut one-cell passage, checks upper and lower travel at the same coordinates on GEO2, and compares local publication with full regeneration. Includes recovery beside a separate active water site. Only the first test requires no game. [Evidence](../benchmarks/results/Gorge.md)
+
 ## Terrain wind, shaped water and presentation
 
 `ctest --test-dir build -R "^(terrain_view|terrain_air|rock_site|pacing)$" --output-on-failure` runs the targeted checks. The engine-only build omits the client survey test.

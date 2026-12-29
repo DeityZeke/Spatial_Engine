@@ -4,7 +4,9 @@ A custom C++20 engine for worlds that keep changing when no one is watching. The
 
 [Progress at a glance](docs/Progress_Tracker.md) · [Playable experiments](games/README.md) · [Current development](docs/todo/Consolidation_and_Integration_Plan.md) · [Documentation map](#3-documentation-map)
 
-**Current focus.** [Walk the cascade, open the gully roof and cut a limestone spillway](games/clearing/README.md#terrain) in either client. [I3a and I2d results](benchmarks/results/Terrain_Integration.md) include paired waterfall captures, wind reversal, localized lighting and the limits of the shaped experiment. [Frame pacing](benchmarks/results/Terrain_Pacing.md) separates application waits from presentation and GPU work.
+**Current focus.** [Walk through two stone gates](games/clearing/README.md#terrain) with **9 G** in either Terrain client. **2 L L G** takes you into the original cave when you hold **W**. See [GEO2 views and measurements](benchmarks/results/Gorge.md) and the [geometry comparisons](benchmarks/results/Strata_Queries.md).
+
+**Water and air.** [Walk the cascade, open the gully roof and cut a limestone spillway](games/clearing/README.md#terrain) in either client. [I3a and I2d results](benchmarks/results/Terrain_Integration.md) include paired waterfall captures, wind reversal, localized lighting and the limits of the shaped experiment. [Frame pacing](benchmarks/results/Terrain_Pacing.md) separates application waits from presentation and GPU work.
 
 **Earlier work.** [Excavate a three-pool cascade](benchmarks/results/Ridge.md), dam it and cut a diversion. See [both clients replay the same water history](benchmarks/results/Ridge_Replay.md). Carve the [oak](benchmarks/results/Sculpting_G3.md), [pack the shavings](benchmarks/results/Oak_Stock.md) and compare [memory costs](benchmarks/results/Oak_Allocation.md). Earlier controls include the [twin pools](benchmarks/results/Twin_Pools.md), [sculpted arch](benchmarks/results/Sculpting_G2.md), [shaped spillway](benchmarks/results/Cap_Water.md) and [cave and skyline lighting](benchmarks/results/Terrain_Light.md).
 

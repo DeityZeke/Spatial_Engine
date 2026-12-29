@@ -83,6 +83,13 @@ bool Geology::inside(int x,int z) const {
 const char *Geology::name(Rock r) {
     return kinds[std::min(unsigned(r),unsigned(Rock::unknown))].label;
 }
+Inventory Geology::inventory(Rock r,double volume) {
+    valid(solid(r) && volume>=0 && std::isfinite(volume));
+    const auto &k=kinds[unsigned(r)];
+    double mass=volume*k.density,capacity=mass*k.specificHeat;
+    valid(std::isfinite(capacity*12));
+    return {volume,mass,capacity,capacity*12};
+}
 double Geology::relief(double x,double z) const {
     valid(std::abs(x)<=1.e6 && std::abs(z)<=1.e6);
     return landscape(x,z,key);

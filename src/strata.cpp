@@ -1,0 +1,274 @@
+#include "strata.hpp"
+
+namespace spatial {
+namespace {
+using records::valid;
+unsigned interval(const std::vector<double> &axis,double p) {
+    return unsigned(std::upper_bound(axis.begin(),axis.end(),p)-axis.begin()-1);
+}
+double height(const Strata::Knot &k,Strata::Part face) {
+    return face==Strata::floor?k.ground:face==Strata::ceiling?k.soffit:k.crest;
+}
+double area(Triangle t) {return std::abs(cross(t.b-t.a,t.c-t.a).y)*.5;}
+}
+
+Strata::Strata(Layout input):chart(std::move(input)) {
+    records::Writer w;
+    w.put(version);
+    w.real(chart.bottom);
+    for(auto &axis:{&chart.x,&chart.z}) {
+        valid(axis->size()>=2 && axis->size()<=1024);
+        w.put(unsigned(axis->size()));
+        for(size_t i=0;i<axis->size();++i) {
+            valid(std::abs((*axis)[i])<=1.e6 && (!i || (*axis)[i]-(*axis)[i-1]>=pitch));
+            w.real((*axis)[i]);
+        }
+    }
+    auto nx=chart.x.size();
+    valid(chart.nodes.size()==nx*chart.z.size() && std::abs(chart.bottom)<=1.e6);
+    for(size_t i=0;i<chart.nodes.size();++i) {
+        auto &k=chart.nodes[i];
+        valid(k.ground>chart.bottom && k.ground<=k.soffit && k.soffit<=k.crest && k.crest<=1.e6);
+        valid(Geology::solid(k.base) && Geology::solid(k.cap));
+        if(!i || i<nx || i+nx>=chart.nodes.size() || i%nx==0 || i%nx==nx-1)
+            valid(k.ground==k.crest);
+        w.vec({k.ground,k.soffit,k.crest});
+        w.put(unsigned(k.base));w.put(unsigned(k.cap));
+        w.put(k.baseGroup);w.put(k.capGroup);
+    }
+    signature=records::checksum(w.data);
+}
+Box Strata::bounds() const {
+    double high=chart.bottom;
+    for(auto &k:chart.nodes)high=std::max(high,k.crest);
+    return {{chart.x.front(),chart.bottom,chart.z.front()},{chart.x.back(),high,chart.z.back()}};
+}
+Strata::Ids Strata::ids(unsigned root,bool second) const {
+    auto row=unsigned(chart.x.size());
+    // Counterclockwise seen from +Y. Both triangles start at the low XZ corner.
+    return {root,second?root+row+1:root+row,second?root+1:root+row+1};
+}
+Vec Strata::vertex(unsigned i,Part part) const {
+    return {chart.x[i%chart.x.size()],part==underside?chart.bottom:height(chart.nodes[i],part),chart.z[i/chart.x.size()]};
+}
+std::optional<Strata::Column> Strata::column(double x,double z) const {
+    if(!(x>=chart.x.front() && x<chart.x.back() && z>=chart.z.front() && z<chart.z.back()))return {};
+    unsigned i=interval(chart.x,x),j=interval(chart.z,z);
+    double u=(x-chart.x[i])/(chart.x[i+1]-chart.x[i]);
+    double v=(z-chart.z[j])/(chart.z[j+1]-chart.z[j]);
+    auto tri=ids(i+j*unsigned(chart.x.size()),u>v);
+    auto &a=chart.nodes[tri[0]],&b=chart.nodes[tri[1]],&c=chart.nodes[tri[2]];
+    auto level=[&](Part part) {
+        double l=height(a,part),m=height(b,part),h=height(c,part);
+        return l+(m-l)*(v>=u?v-u:v)+(h-l)*(v>=u?u:u-v);
+    };
+    return Column{level(floor),level(ceiling),level(top),a.base,a.cap};
+}
+Rock Strata::sample(Vec p) const {
+    auto c=column(p.x,p.z);
+    if(!c || !(p.y>=chart.bottom) || !std::isfinite(p.y))return Rock::unknown;
+    if(p.y<c->ground)return c->base;
+    if(p.y>=c->soffit && p.y<c->crest)return c->cap;
+    return Rock::air;
+}
+template<class F> void Strata::emit(Ids tri,F add) const {
+    bool gap=false,roof=false;
+    for(auto i:tri) {
+        auto &k=chart.nodes[i];
+        gap|=k.ground<k.soffit;
+        roof|=k.soffit<k.crest;
+    }
+    auto &a=chart.nodes[tri[0]];
+    auto push=[&](Part p,Ids ids) {
+        add(Face{{vertex(ids[0],p),vertex(ids[1],p),vertex(ids[2],p)},
+            p==floor?a.base:a.cap,p==floor?a.baseGroup:a.capGroup,p,ids});
+    };
+    if(!roof || gap)push(floor,tri);
+    if(roof) {
+        push(top,tri);
+        if(gap)push(ceiling,{tri[0],tri[2],tri[1]});
+    }
+}
+std::vector<Strata::Face> Strata::surface(bool closed) const {
+    std::vector<Face> out;
+    out.reserve(chart.nodes.size()*(closed?5:3));
+    unsigned nx=unsigned(chart.x.size()),nz=unsigned(chart.z.size());
+    auto wall=[&](unsigned a,unsigned b){
+        Vec u=vertex(a,floor),v=vertex(b,floor),w=vertex(a,underside),q=vertex(b,underside);
+        Rock r=chart.nodes[a].base;
+        out.push_back({{v,u,w},r,0,edge,{b,a,a}});
+        out.push_back({{v,w,q},r,0,edge,{b,a,b}});
+    };
+    for(unsigned z=0;z+1<nz;++z)for(unsigned x=0;x+1<nx;++x) {
+        unsigned i=z*nx+x;
+        for(bool second:{false,true}) {
+            auto tri=ids(i,second);
+            emit(tri,[&](Face f){out.push_back(f);});
+            if(closed) {
+                auto [a,b,c]=tri;
+                out.push_back({{vertex(a,underside),vertex(c,underside),vertex(b,underside)},
+                               chart.nodes[i].base,0,underside,{a,c,b}});
+            }
+        }
+        if(!closed)continue;
+        if(!x)wall(i,i+nx);
+        if(!z)wall(i+1,i);
+        if(x+2==nx)wall(i+nx+1,i+1);
+        if(z+2==nz)wall(i+nx,i+nx+1);
+    }
+    return out;
+}
+std::vector<Strata::Face> Strata::patch(unsigned i) const {
+    valid(i<chart.nodes.size());
+    unsigned nx=unsigned(chart.x.size()),nz=unsigned(chart.z.size()),x=i%nx,z=i/nx;
+    std::vector<Face> faces;
+    faces.reserve(4*4*6);
+    for(unsigned j=z>1?z-2:0;j<std::min(z+2,nz-1);++j)
+        for(unsigned k=x>1?x-2:0;k<std::min(x+2,nx-1);++k)
+            for(bool second:{false,true})emit(ids(j*nx+k,second),[&](Face f){faces.push_back(f);});
+    return faces;
+}
+std::optional<Strata::Pick> Strata::first(Vec o,Vec d,double reach) const {
+    double norm=length(d);
+    valid(norm>0 && std::isfinite(norm+length(o)+reach) && reach>=0);
+    d=d*(1/norm);
+    Vec end=o+d*reach;
+    // The chart itself bounds the search. Include neighbours on exact ties.
+    auto range=[](double a,double b,const std::vector<double> &axis){
+        auto start=std::lower_bound(axis.begin(),axis.end(),std::min(a,b)-1.e-10);
+        auto stop=std::upper_bound(axis.begin(),axis.end(),std::max(a,b)+1.e-10);
+        return std::pair{unsigned(std::max<ptrdiff_t>(0,start-axis.begin()-1)),
+                         unsigned(std::min<ptrdiff_t>(axis.size()-1,stop-axis.begin()))};
+    };
+    auto [x0,x1]=range(o.x,end.x,chart.x);
+    auto [z0,z1]=range(o.z,end.z,chart.z);
+    std::optional<Pick> hit;
+    auto test=[&](Face face) {
+        auto [a,b,c]=face.triangle;
+        Vec u=b-a,v=c-a,w=o-a,p=cross(d,v),q=cross(w,u);
+        double det=dot(u,p);
+        if(std::abs(det)<1.e-15)return;
+        double s=dot(w,p)/det,t=dot(d,q)/det,m=dot(v,q)/det;
+        constexpr double eps=1.e-10;
+        if(s< -eps || t< -eps || s+t>1+eps || m< -eps || m>reach+eps ||
+            (hit && m>=hit->metres-eps))return;
+        unsigned corner=1-s-t>=std::max(s,t)?0:s>=t?1:2;
+        hit=Pick{std::clamp(m,0.,reach),face,face.knots[corner]};
+    };
+    for(unsigned z=z0;z<z1;++z)for(unsigned x=x0;x<x1;++x)
+        for(bool second:{false,true})emit(ids(z*unsigned(chart.x.size())+x,second),test);
+    return hit;
+}
+Strata::Ledger Strata::retained() const {
+    Ledger result{};
+    unsigned nx=unsigned(chart.x.size()),nz=unsigned(chart.z.size());
+    for(unsigned z=0;z+1<nz;++z)for(unsigned x=0;x+1<nx;++x) {
+        unsigned root=z*nx+x;
+        auto &k=chart.nodes[root];
+        double weight=(chart.x[x+1]-chart.x[x])*(chart.z[z+1]-chart.z[z])/6.;
+        for(bool second:{false,true})for(auto i:ids(root,second)) {
+            auto &v=chart.nodes[i];
+            result[unsigned(k.base)].volume+=(v.ground-chart.bottom)*weight;
+            result[unsigned(k.cap)].volume+=(v.crest-v.soffit)*weight;
+        }
+    }
+    for(unsigned i=1;i<result.size();++i)result[i]=Geology::inventory(Rock(i),result[i].volume);
+    return result;
+}
+Inventory Strata::total(const Ledger &bins) {
+    Inventory all{};
+    for(auto q:bins) {
+        all.mass+=q.mass;all.volume+=q.volume;
+        all.energy+=q.energy;all.capacity+=q.capacity;
+    }
+    return all;
+}
+bool Strata::dig(Revision expected,unsigned i,Part part,double depth) {
+    if(i>=chart.nodes.size() || part>top || !(depth>=pitch && depth<=4) ||
+       expected!=revision() || edits.size()>=maxEdits)return false;
+    return change(i,part,height(chart.nodes[i],part)+(part==ceiling?depth:-depth),false);
+}
+bool Strata::replace(Revision expected) {
+    if(expected!=revision() || edits.empty())return false;
+    auto &c=edits.back();
+    return change(c.knot,c.part,c.previous,true);
+}
+bool Strata::change(unsigned i,Part part,double value,bool returning) {
+    unsigned nx=unsigned(chart.x.size()),nz=unsigned(chart.z.size()),x=i%nx,z=i/nx;
+    if(!x || !z || x+1==nx || z+1==nz || revision()==UINT64_MAX)return false;
+    auto &old=chart.nodes[i];
+    double prior=height(old,part);
+    auto next=old;
+    if(part==floor) {
+        if(old.ground==old.crest)next.soffit=next.crest=value;
+        else if(old.ground==old.soffit)return false;
+        next.ground=value;
+    } else if(part==ceiling) {
+        if(old.soffit==old.ground)return false;
+        next.soffit=value;
+    } else next.crest=value;
+    if(next.ground<=chart.bottom || (part!=floor && next.crest<=next.soffit) ||
+       (!returning && (std::abs(value-prior)<pitch || std::abs(value-prior)>4)))return false;
+    // The integral of one planar hat function equals one third of the
+    // projected area of each incident triangle. Credit its own material.
+    auto stock=removed;
+    Box affected{vertex(i,part),vertex(i,part)};
+    auto include=[&](Vec p) {
+        auto &[a,b]=affected;
+        a={std::min(a.x,p.x),std::min(a.y,p.y),std::min(a.z,p.z)};
+        b={std::max(b.x,p.x),std::max(b.y,p.y),std::max(b.z,p.z)};
+    };
+    include({affected.lo.x,value,affected.lo.z});
+    for(unsigned root:{i-nx-1,i-nx,i-1,i})for(bool second:{false,true}) {
+        auto tri=ids(root,second);
+        if(std::find(tri.begin(),tri.end(),i)==tri.end())continue;
+        auto &k=chart.nodes[root];
+        unsigned r=unsigned(part==floor?k.base:k.cap);
+        auto [a,b,c]=tri;
+        double m3=area({vertex(a,part),vertex(b,part),vertex(c,part)})*std::abs(value-prior)/3.;
+        double volume=stock[r].volume+(returning?-m3:m3);
+        stock[r]=Geology::inventory(Rock(r),std::max(0.,volume));
+        for(auto j:tri)include(vertex(j,part));
+    }
+    auto support=Support(affected,{});
+    auto staged=history.stage(revision(),domain,{{domain,Channel::geometry,support,support}});
+    if(returning)edits.pop_back();
+    else edits.push_back({i,part,prior,value});
+    old=next;
+    removed=edits.empty()?Ledger{}:stock;
+    history=std::move(staged);
+    return true;
+}
+size_t Strata::storageBytes() const {
+    size_t bytes=sizeof(*this)+(chart.x.capacity()+chart.z.capacity())*sizeof(double)
+        +chart.nodes.capacity()*sizeof(Knot)+edits.capacity()*sizeof(Cut);
+    for(auto &r:history.records())bytes+=sizeof(r)+r.changes.capacity()*sizeof(Change);
+    return bytes;
+}
+save::Bytes Strata::checkpoint() const {
+    records::Writer w;
+    w.put(0x324f4547);w.put(version);w.put(signature);w.wide(revision());w.put(unsigned(edits.size()));
+    for(auto &c:edits){w.put(c.knot);w.put(c.part);w.real(c.value);}
+    records::seal(w);
+    return std::move(w.data);
+}
+Strata Strata::restore(Layout original,records::View bytes) {
+    auto r=records::openChecked(bytes);
+    Strata out(std::move(original));
+    valid(r.get()==0x324f4547 && r.get()==version && r.get()==out.signature);
+    auto revision=r.wide();
+    unsigned n=r.get();
+    valid(n<=maxEdits && revision>n && (revision-1-n)%2==0);
+    for(unsigned j=0;j<n;++j) {
+        unsigned i=r.get(),part=r.get();
+        double v=r.real();
+        valid(i<out.chart.nodes.size() && part<=top);
+        auto kind=Part(part);
+        double amount=(height(out.chart.nodes[i],kind)-v)*(kind==ceiling?-1:1);
+        valid(amount>=pitch && amount<=4 && out.change(i,kind,v,false));
+    }
+    valid(r.rest.empty());
+    out.history=Journal(revision);
+    return out;
+}
+} // namespace spatial
