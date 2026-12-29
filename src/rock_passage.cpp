@@ -144,7 +144,8 @@ double RockPassage::cutVolumeBelow(double absoluteY) const {
     return 2.*web*sectionArea(cut,grade,absoluteY-origin.y-sill);
 }
 Strata::Ledger RockPassage::removed(const Strata &chart,bool apertureOnly) const {
-    auto &beds=chart.layout().beds;
+    auto &layout=chart.layout();
+    auto &beds=layout.beds;
     double rise=apertureOnly?grade:0.,base=apertureOnly?sill:0.;
     auto centre=origin;
     if(apertureOnly)centre.z+=offset;
@@ -154,6 +155,8 @@ Strata::Ledger RockPassage::removed(const Strata &chart,bool apertureOnly) const
     records::valid(!beds.empty() && origin.y+low>=chart.layout().bottom);
     records::valid(!section.limits.empty() && section.limits.size()<=10);
     Vec extent{apertureOnly?web:reach,0,section.halfWidth};
+    double datum=centre.x*layout.dipX+centre.z*layout.dipZ;
+    double spread=extent.x*std::abs(layout.dipX)+extent.z*std::abs(layout.dipZ);
     chart.visitProjected(centre-extent,centre+extent,[&](const Strata::Face &f) {
         auto [a,b,c]=f.triangle;
         a=a-centre;b=b-centre;c=c-centre;
@@ -184,18 +187,23 @@ Strata::Ledger RockPassage::removed(const Strata &chart,bool apertureOnly) const
                     // from the positive face-to-bed height. A reversed
                     // ceiling contributes the same integral negatively.
                     auto top=[&](Vec v){return floor(v)+roof(v);};
-                    auto above=[&](double y) {
-                        if(y>=high+section.height)return 0.;
-                        y=std::max(low,y);
-                        auto q=clip(segment,[&](Vec v){return top(v)-y;});
-                        double amount=integral(q,[&](Vec v){return v.y-y;})-
+                    auto above=[&](double y,bool baseline=false) {
+                        if(!baseline && y-spread>=high+section.height)return 0.;
+                        // Local Z was reflected for one shoulder. Reflect
+                        // the dip as well, keeping the physical bed fixed.
+                        bool below=baseline || y+spread<=low;
+                        auto bed=[&](Vec v) {
+                            return below?low:y+v.x*layout.dipX+v.z*sign*layout.dipZ;
+                        };
+                        auto q=clip(segment,[&](Vec v){return top(v)-bed(v);});
+                        double amount=integral(q,[&](Vec v){return v.y-bed(v);})-
                                       integral(q,[&](Vec v){return v.y-top(v);});
-                        if(y<high)amount-=integral(q,[&](Vec v){return floor(v)-y;});
+                        if(y-spread<high)amount-=integral(q,[&](Vec v){return floor(v)-bed(v);});
                         return amount;
                     };
-                    double lower=above(low);
+                    double lower=above(low,true);
                     for(size_t j=0;j<beds.size();++j) {
-                        auto upper=j+1==beds.size()?0.:above(beds[j+1].base-origin.y);
+                        auto upper=j+1==beds.size()?0.:above(beds[j+1].base+datum-origin.y);
                         result[unsigned(beds[j].rock)].volume+=sign*(lower-upper);
                         lower=upper;
                     }

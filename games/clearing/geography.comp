@@ -1,0 +1,140 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_control_flow_attributes : require
+#include "pixel.glsl"
+layout(local_size_x=8,local_size_y=8) in;
+layout(std430,binding=1) readonly buffer Chart {uint words[];};
+layout(push_constant) uniform View {
+    vec3 eye; float family;
+    vec3 forward; float section;
+    float slice,zoom,hudOn; uint reserved;
+    vec3 sun; float diagnostic;
+    vec3 cut; float seam;
+};
+const int chartStart=49;
+#define FORMATION_LAB
+#include "chart.glsl"
+bool hollow(vec3 p){return false;}
+ivec3 shapeGrid(bool basin){return ivec3(chartStart,words[1],words[2]);}
+float number(int i){return uintBitsToFloat(words[i]);}
+int bed(vec3 p) {
+    float y=p.y-dot(p.xz,vec2(number(3),number(4)));
+    int m=int(words[7]);
+    for(int k=1;k<int(words[5]);++k) {
+        if(y<number(6+2*k))break;
+        m=int(words[7+2*k]);
+    }
+    return m;
+}
+float noise3(vec3 p) {
+    uvec3 v=uvec3(ivec3(floor(p)))*uvec3(1597334677,3812015801u,2798796415u);
+    uint q=(v.x^v.y^v.z)*1597334677u;
+    return float(q>>8)/16777216.;
+}
+vec3 pigment(int m) {
+    const vec3 palette[11]=vec3[](vec3(0),vec3(.40,.25,.15),vec3(.93,.72,.46),vec3(.51,.445,.39),
+        vec3(.62,.312,.185),vec3(.275,.307,.35),vec3(.878,.765,.582),vec3(.801,.418,.24),
+        vec3(.36,.394,.44),vec3(.14),vec3(.87,.47,.27));
+    return palette[m];
+}
+vec3 rock(vec3 p,int m,bool cover,float dist) {
+    vec3 col=pigment(m);
+    float detail=1.-smoothstep(10.,60.,dist);
+    float fleck=(noise3(p*20.)-.5)*detail;
+    float streak=sin(p.y*17.+.7*sin(p.z)+sin(.5*p.x))*.019;
+    float variation=sin(.5*p.x+.25*p.z)+sin(.78*p.z+.45*sin(.37*p.x));
+    if(cover && m==1)col=mix(vec3(.195,.338,.219),vec3(.676,.75,.32),clamp(.48+.11*variation+.041*p.y+fleck*.22,0.,1.));
+    if(cover && m==2) {
+        float ripple=sin(15.*p.z+.93*p.x+2.*sin(.74*p.x+p.z));
+        col+=vec3(.025,.024,.016)*ripple*detail;
+    }
+    return col*(1.+.043*variation+.057*(noise3(p*vec3(4,9,4))-.5)+.125*fleck+streak);
+}
+vec2 floorAt(vec2 p) {
+    ivec3 grid=shapeGrid(false);
+    ivec2 k=chartIndex(p,grid);
+    int i=chartStart+9*(k.y*grid.y+k.x),r=9*grid.y;
+    vec2 uv=clamp((p-station(i))/(station(i+r+9)-station(i)),0.,1.);
+    float h=levels(i).x*(1.-max(uv.x,uv.y))+levels(i+r+9).x*min(uv.x,uv.y)
+            +levels(i+(uv.x<=uv.y?r:9)).x*abs(uv.x-uv.y);
+    return vec2(h,min(abs(uv.x-uv.y),min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))));
+}
+vec3 sectionView(vec2 pix,vec3 bg) {
+    float scale=zoom==0.?35.:83.;
+    float u=pix.x/scale,y=(zoom==0.?2.:family==3.?6.:3.)-pix.y/scale;
+    vec2 xz=vec2(cut.x,-cut.y)*(u+cut.z)+vec2(cut.y,cut.x)*slice;
+    if(any(greaterThan(abs(xz),vec2(24.))))return bg;
+    float roof=floorAt(xz).x;
+    if(abs(y-roof)<1.1/scale)return vec3(.98,.85,.6);
+    if(y>roof || y< -8.) {
+        float step=zoom==0.?5.:1.;
+        vec2 grid=abs(fract(vec2(u,y)/step+.5)-.5);
+        return bg+float(min(grid.x,grid.y)<.55/(step*scale))*.065;
+    }
+    vec3 p=vec3(xz.x,y,xz.y);
+    float guide=smoothstep(.48,.5,abs(fract(y*.2)-.5));
+    return mix(rock(p,bed(p),false,15.),vec3(1),guide*.15);
+}
+vec3 scene(vec3 d,vec3 bg) {
+    StrataHit h=traceRegion(eye,d,160.,false);
+    if(h.t<0.) {
+        if(d.y>=0.)return bg;
+        vec2 xz=eye.xz-d.xz*(eye.y+8.)/d.y;
+        float edge=length(max(abs(xz)-24.,vec2(0)));
+        return bg*(1.-.52*exp(-edge*.28));
+    }
+    vec3 p=eye+h.t*d;
+    vec3 n=h.n;
+    int i=h.root,r=9*int(words[1]);
+    vec2 uv=h.uv;
+    if(h.part==0) {
+        int mat=faceCode(i,0);
+        n=normalize(cornerNormal(i,0,n,mat)*(1.-max(uv.x,uv.y))+
+                    cornerNormal(i+r+9,0,n,mat)*min(uv.x,uv.y)+
+                    cornerNormal(i+(uv.x<=uv.y?r:9),0,n,mat)*abs(uv.x-uv.y));
+    }
+    int m=bed(p-.00002*h.n);
+    vec3 col=rock(p,m,h.part==0,h.t);
+    if(diagnostic==1.)return pigment(m);
+    if(diagnostic==2.)return .5+.5*h.n;
+    if(diagnostic==3.)return .5+.5*n;
+    if(diagnostic==4. && h.part==0) {
+        vec2 delta=station(i+r+9)-station(i);
+        float gap=min(abs(uv.x-uv.y),min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));
+        float broad=min(delta.x,delta.y);
+        vec3 tint=mix(vec3(.14,.49,.5),vec3(.88,.54,.19),smoothstep(.04,.95,broad));
+        if(abs(p.z)<.044)return vec3(1.,.88,.5);
+        return tint*(.45+.55*n.y)*mix(.35,1.,smoothstep(.0,.018+min(.045,h.t*.0006/broad),gap));
+    }
+    float direct=max(0.,dot(n,sun));
+    if(direct>0. && dot(h.n,sun)>0.) {
+        if(traceRegion(p+.004*h.n,sun,65.,false).t>0.)direct*=.04;
+    } else direct=0.;
+    float ao=1.;
+    if(h.part==0) {
+        float bend=0.;
+        for(int j=0;j<4;++j) {
+            vec2 step=(j<2?vec2(.8,0):vec2(0,.8))*(1.-2.*(j&1));
+            bend+=max(0.,floorAt(p.xz+step).x-p.y);
+        }
+        ao=1.-.38*smoothstep(.22,2.5,bend);
+    }
+    vec3 sky=vec3(.23,.33,.49)*(.58+.42*n.y);
+    vec3 light=sky*ao+vec3(1.25,1.04,.78)*direct+vec3(.17,.091,.069)*(1.-n.y*.65);
+    vec3 lit=col*sqrt(max(vec3(.1),light))+.028*direct;
+    vec3 high=max(lit-.78,vec3(0.));
+    lit=min(lit,vec3(.78))+.22*(1.-exp(-high/.22));
+    return mix(lit,vec3(.75,.829,.874),smoothstep(14.,102.,h.t)*.23);
+}
+void main() {
+    uvec2 xy=gl_GlobalInvocationID.xy;
+    vec2 pix=vec2(xy)+.5-vec2(960,540);
+    vec3 bg=mix(vec3(.073,.104,.139),vec3(.19,.26,.30),clamp(1.-length(pix*vec2(.0008,.0011)),0.,1.));
+    vec3 right=normalize(cross(vec3(0,1,0),forward));
+    vec3 d=normalize(forward*1060.+right*pix.x+cross(right,forward)*pix.y);
+    vec3 col=section!=0.?sectionView(pix,bg):scene(d,bg);
+    float aim=length(pix);
+    if(hudOn!=0. && section==0. && (aim<1.8 || (aim>6. && aim<8.)))
+        col=mix(vec3(1.,.94,.74),vec3(.08),float(aim>=7.));
+    outputPixel(xy.y*1920+xy.x,col);
+}

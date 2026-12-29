@@ -1,0 +1,5 @@
+Vulkan: NVIDIA GeForce RTX 4070 Ti SUPER
+Vulkan modes fifo mailbox immediate, requested fifo, using fifo, 3 images, 64 timestamp bits
+Startup Vulkan device_ms=133.775 presentation_ms=147.274 buffers_layout_ms=1.2772 read_module_ms=0.1865 compute_pipeline_ms=99.9229 commands_ms=0.0225
+Application cap 60, presentation fifo
+Startup Terrain game_ms=0.3222 terrain_ms=0.6881 atlas_ms=0 window_ms=2.8455 backend_ms=383.463 before_draw_ms=10.8843 draw_ms=2.9048 until_retire_ms=13.8544 total_ms=414.963 gpu_ms=1.35206 fence_ms=0.003

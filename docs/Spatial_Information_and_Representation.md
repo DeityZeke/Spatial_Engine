@@ -32,6 +32,14 @@ A [dry depression](../src/strata.cpp) has a different contract. For a seed knot 
 
 The client can retain a distant rendering after retiring both decoded charts. The accepted checkpoint remains available. Point queries within retired support return unknown until readmission. Visual interpolation can use incident faces from both owners, while each chart keeps its own inventory. This experiment supports a single guarded wall and synchronous publication.
 
+## Inclined beds and shared floor edits
+
+[GEO2d](../benchmarks/results/Geography.md) gives a bedded [Strata layout](../src/strata.hpp) a common pair of gradients. In chart coordinates the i-th interface is `y = base[i] + dipX*x + dipZ*z` for i > 0. The first rock fills down to the fixed chart bottom. Query material at a point. A height alone cannot identify an inclined bed. Use zero gradients for the existing horizontal contract. Transform the gradients and plane intercept when placing a world-fixed bed in a local frame.
+
+Subtract the rise from **all** integration limits including the bottom. The vertical shear preserves volume and maps each face to a plane. Clip each surviving solid interval against the resulting horizontal beds. For a [passage](../src/rock_passage.cpp) express those interfaces in its section coordinates, including reflection and displacement. Changing the layer orientation alone leaves the exterior envelope and total occupied volume unchanged.
+
+The [inspector](../games/clearing/geography.cpp) opts two roofless, bedded owners into matching edits on opposite open Z edges. The outer rim stays fixed. A shared station describes one surface position. Each side accounts only for the adjacent solid it owns. Validate both expected owners, build the changed copies, then publish together. A local edit reuses the untouched owner. Earlier readers keep their snapshots. Save the chosen recipe and ordered edits. Replaying a different sampling grid would change the shape and amount excavated, so each grid has a distinct history. The joined display buffer and its normals can be regenerated from the two owners.
+
 ## 1. Information model
 
 A domain establishes a frame and a space in which providers can describe information. A provider implements particular services over a support (shape, region, path or object membership). A channel names a typed property; a medium or owner can qualify a channel. An object identity is stable independently of the shape, current address or storage layout used to describe it. Resource ownership, where enabled, is a separate obligation.

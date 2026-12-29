@@ -15,6 +15,7 @@
 #include "spill_lab.hpp"
 #include "natural_lab.hpp"
 #include "terrain.hpp"
+#include "geography.hpp"
 #include "strata_view.hpp"
 #include "basin_view.hpp"
 #include "water_view.hpp"
@@ -186,6 +187,8 @@ struct Game {
     std::optional<SpillLab> spill;
     std::optional<NaturalLab> valley;
     std::unique_ptr<Terrain> terrain;
+    std::unique_ptr<Geography> geography;
+#include "geography_keys.inl"
     std::optional<examples::RockSite> specimen;
     Walker rockCamera{{.15,2.45,-3.8},-.02,-.12};
     bool rockView{},rockPaused{},stoneDirty=true;
@@ -1198,6 +1201,7 @@ struct Game {
         until = GetTickCount64() + 1100;
     }
     void key(int k) {
+        if(geography && k!=VK_F2 && k!=VK_F3 && k!=VK_F4)return geographyKey(k);
         if(terrain && k!=VK_F2 && k!=VK_F3 && k!=VK_F4) return terrainKey(k);
         if((machine || pairedLab()) && k!=VK_F2 && k!=VK_F3 && k!=VK_F4) return machineKey(k);
         if(site && k!=VK_F2 && k!=VK_F3 && k!=VK_F4) return siteKey(k);
@@ -1713,7 +1717,7 @@ struct Game {
         }
     }
     void update(Vulkan &renderer) {
-        if(terrain) return;
+        if(terrain || geography) return;
         if(machine || pairedLab()) return; // upload the pose after logical ticks, alongside its HUD sample
         if(site) {
             if(dirty) {
@@ -1818,6 +1822,15 @@ struct Game {
         stagedUpload = false;
     }
     void tick(bool physicsOnly=false) {
+        if(geography) {
+            player.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*.024;
+            player.pitch=std::clamp(player.pitch+(keys[VK_UP]-keys[VK_DOWN])*.019,-1.48,1.48);
+            Vec right{std::cos(player.yaw),0,-std::sin(player.yaw)};
+            Vec d{0,double(keys['E']-keys['Q']),0};
+            if(!geography->section)d=d+player.forward()*(keys['W']-keys['S'])+right*(keys['D']-keys['A']);
+            geography->move(player,d*((keys[VK_SHIFT]?18.:keys[VK_CONTROL]?1.5:6.)*World::step));
+            return;
+        }
         if(terrain) {
             terrain->advance();
             if(specimen && !rockPaused)specimen->advance();
@@ -2730,6 +2743,7 @@ struct Display {
 #include "natural_view.inl"
 #include "rock_view.inl"
 #include "terrain_view.inl"
+#include "geography_view.inl"
 #include "pipe_view.inl"
 #include "lever_view.inl"
 #include "sluice_view.inl"
@@ -2743,8 +2757,9 @@ struct Display {
         SetWindowExtEx(dc, layoutWidth, layoutHeight, nullptr);
         SetViewportExtEx(dc, width, height, nullptr);
         SelectObject(dc, font);
-        if (g.terrain || g.lab || g.inspection || g.site || g.machine || g.pairedLab()) {
-            if(g.rockView) drawRockSite(g,renderer);
+        if (g.geography || g.terrain || g.lab || g.inspection || g.site || g.machine || g.pairedLab()) {
+            if(g.geography) drawGeography(g,renderer);
+            else if(g.rockView) drawRockSite(g,renderer);
             else if(g.terrain) drawTerrain(g,renderer);
             else if(g.pipeLab) drawPipe(g,renderer);
             else if(g.lever) drawLever(g,renderer);
@@ -3259,6 +3274,7 @@ void benchmarkAssets(Game &g, Display &display, Vulkan &renderer, const std::fil
 // Capture checks are separate from the measured population.
 #include "terrain_study.inl"
 #include "pacing_study.inl"
+#include "geography_study.inl"
 
 void benchmarkRenderer(Game &g, Display &display, Vulkan &renderer, const std::filesystem::path &dir) {
     auto id = std::string(g.style == Style::grid ? "grid-" : "mesh-") + (g.direct ? "gpu" : "cpu");
@@ -4267,18 +4283,25 @@ int play(Style style, int argc, char **argv) {
         bool waterTour=fallsTour || reachTour || twinTour || (argc==2 && std::string_view(argv[1])=="--terrain-water-study");
         bool control=strataControl || (argc==2 && std::string_view(argv[1])=="--terrain-geo1");
         bool terrain=paceTerrain || survey || waterTour || control || (argc==2 && std::string_view(argv[1])=="--terrain");
-        auto shader = (dir / (terrain ? "terrain.spv" : modular ? "modules.comp.spv" : yard ? "yard.comp.spv" : surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
+        bool geoStudy=argc==2 && std::string_view(argv[1])=="--geography-study";
+        bool geography=geoStudy || (argc==2 && std::string_view(argv[1])=="--geography");
+        auto shader = (dir / (geography?"geography.spv":terrain ? "terrain.spv" : modular ? "modules.comp.spv" : yard ? "yard.comp.spv" : surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
         auto prefix=(dir/(modular?"modules":yard?"yard":"surface")).string();
         if (argc == 2 && std::string(argv[1]) == "--array-bench") {
             Vulkan renderer(shader.c_str());
             benchmarkArray(renderer);
             return 0;
         }
-        TerrainStartup startup(terrain);
+        TerrainStartup startup(terrain || geography);
         Game g{style};
         inspection::Assets assets;
         startup.game=startup.mark();
-        if(terrain) {
+        if(geography) {
+            g.geography=std::make_unique<Geography>();
+            g.geography->visit(g.player,0);
+            assets.words={1};
+            startup.terrain=startup.atlas=startup.mark();
+        } else if(terrain) {
             g.terrain=std::make_unique<Terrain>(!control,!basinControl && !strataPace);
             g.terrain->visit(g.player,1);
             auto start=Profiler::Clock::now();
@@ -4329,13 +4352,13 @@ int play(Style style, int argc, char **argv) {
         FramePacer limiter;
         g.profile.requested=policy;
         g.profile.cap=limiter.label();
-        g.profile.right=terrain; // Keep the water and airflow readouts visible on the left.
+        g.profile.right=terrain || geography;
         bool baseline = scripted || benchmark || policy==preview::Presentation::cpu;
         std::unique_ptr<Vulkan> backend;
         startup.window=startup.mark();
         if (!baseline) {
             try {
-                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words,(modular||surfaces)?prefix.c_str():nullptr,terrain?Terrain::tailWords:yard?g.inspection->yard->initialWords():0,modular,capacity,policy);
+                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words,(modular||surfaces)?prefix.c_str():nullptr,geography?1:terrain?Terrain::tailWords:yard?g.inspection->yard->initialWords():0,modular,capacity,policy);
             } catch (const std::exception &e) {
                 if (paceTerrain || paceOak || wallCheck || lightCheck || moduleCheck || renderBench || assetCheck || compare || yardCheck || (requested && std::string_view(requested)=="gpu"))
                     throw;
@@ -4343,7 +4366,7 @@ int play(Style style, int argc, char **argv) {
             }
         }
         if (!backend)
-            backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,assets.words,(modular||surfaces)?prefix.c_str():nullptr,terrain?Terrain::tailWords:yard?g.inspection->yard->initialWords():0,modular,capacity);
+            backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,assets.words,(modular||surfaces)?prefix.c_str():nullptr,geography?1:terrain?Terrain::tailWords:yard?g.inspection->yard->initialWords():0,modular,capacity);
         startup.backend=startup.mark();
         if(yard) {
             auto &lib=g.inspection->yard->lib;
@@ -4365,6 +4388,10 @@ int play(Style style, int argc, char **argv) {
         }
         if (!scripted && !benchmark && !offscreen)
             ShowWindow(display.win, SW_SHOW);
+        if(geoStudy) {
+            geographyStudy(g,display,renderer,dir,startup);
+            return 0;
+        }
         if(paceTerrain || paceOak) {
             pacingStudy(g,display,renderer,dir,limiter,strataPace,basinPace,startup);
             return 0;
@@ -4539,6 +4566,8 @@ int play(Style style, int argc, char **argv) {
         while (true) {
             auto frameStart=Clock::now();
             auto timing = renderer.retire();
+            if(g.geography && timing.computeMs>=0.)
+                g.geography->gpuMs=timing.computeMs;
             // Interactive retirement also includes any intervening frame cap.
             if(startup.active && startup.drawn!=Clock::time_point{})startup.finish(timing);
             g.lastDraw=timing;
@@ -4579,7 +4608,7 @@ int play(Style style, int argc, char **argv) {
             sample.targetHz = g.site ? (g.keys[VK_SHIFT]?320:20) : g.lab && !g.array ? 20 : 60;
             while (credit >= World::step) {
                 ++sample.steps;
-                if (g.terrain ? (g.rockView?!g.rockPaused:(g.terrain->liquid() || g.terrain->windField()) && !g.terrain->paused) : g.site ? false : g.array   ? !g.array->paused
+                if (g.geography ? false : g.terrain ? (g.rockView?!g.rockPaused:(g.terrain->liquid() || g.terrain->windField()) && !g.terrain->paused) : g.site ? false : g.array   ? !g.array->paused
                     : g.lab   ? (!g.lab->paused && (g.lab->ticks + 1) % 3 == 0)
                     : g.ridge ? !g.ridgePaused
                               : !g.paused)
@@ -4612,7 +4641,11 @@ int play(Style style, int argc, char **argv) {
                 sample.draw = Profiler::elapsed(drawing);
                 sample.interval = std::chrono::duration<double, std::milli>(done - presented).count();
                 sample.gpu = renderer.allocatedBytes();
-                if(g.terrain) {
+                if(g.geography) {
+                    sample.mode="geography";
+                    sample.tracked+=g.geography->bytes();
+                    sample.geometry=(g.geography->frame.words.size()-Geography::Frame::header)/9;
+                } else if(g.terrain) {
                     sample.tracked+=g.terrain->storageBytes();
                     if(g.rockView) {
                         sample.mode="rock";

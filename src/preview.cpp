@@ -137,7 +137,8 @@ struct Vulkan::Device {
     bool wordLocal{};
     void init(const char *path, HWND window, std::span<const uint32_t> storage,const char *prefix,size_t pageWords) {
         auto startup=std::getenv("SPATIAL_STARTUP");
-        bool timing=startup && std::string_view(startup)=="1" && std::string_view(path).ends_with("terrain.spv");
+        bool timing=startup && std::string_view(startup)=="1" &&
+            (std::string_view(path).ends_with("terrain.spv") || std::string_view(path).ends_with("geography.spv"));
         auto mark=[&]{return timing?Clock::now():Clock::time_point{};};
         auto begin=mark();
         pull=pageWords!=0;

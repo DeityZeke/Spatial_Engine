@@ -4,6 +4,7 @@ cd /d "%~dp0"
 set "game=microvoxel"
 if /I "%~1"=="traditional_3d" set "game=traditional_3d"
 if not exist "build\%game%.exe" goto build
+if /I "%~2"=="geography" if not exist "build\geography.spv" goto build
 if /I "%~2"=="assets" if not exist "build\inspection.spv" goto build
 if /I "%~2"=="assets" if not exist "build\surface.comp.spv" goto build
 if /I "%~2"=="assets" if not exist "build\surface.vert.spv" goto build
@@ -44,6 +45,7 @@ if /I "%~2"=="waterwheel-lab" set "scenario=--waterwheel-lab"
 if /I "%~2"=="governor-lab" set "scenario=--governor-lab"
 if /I "%~2"=="spill-lab" set "scenario=--spill-lab"
 if /I "%~2"=="terrain" set "scenario=--terrain"
+if /I "%~2"=="geography" set "scenario=--geography"
 if /I "%~2"=="natural-water-lab" set "scenario=--natural-water-lab"
 if /I "%~2"=="traction-lab" set "scenario=--traction-lab"
 if /I "%~2"=="impact-lab" set "scenario=--impact-lab"

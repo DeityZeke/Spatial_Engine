@@ -1,5 +1,7 @@
 # Reference games
 
+**Inspect a ridge.** Open Geography in [Microvoxel](microvoxel/Geography.cmd) or [Traditional 3D](traditional_3d/Geography.cmd). Try **F Tab Tab** to compare three ways to build the same crest. Use **J X X I** to cut through a layer across the centre seam. **2**, **3** and **4** visit dunes, meadow and mesa. [Controls](clearing/README.md#geography) · [Gallery](../benchmarks/results/Geography.md)
+
 **Shape the crossing.** Press **Enter Tab** in a new [Microvoxel](microvoxel/Terrain.cmd) or [Traditional 3D](traditional_3d/Terrain.cmd) survey. Aim to move the outline. Try **Y T T T** for a rounded passage with a sloping floor, **X** to cut through, **I** to inspect the rock and **G W** to walk. **Enter** then **Comma** visits a dry hollow. [Gallery](../benchmarks/results/Seam.md) · [Controls](clearing/README.md#terrain)
 
 **Red Basin** · In a fresh [Microvoxel](microvoxel/Terrain.cmd) or [Traditional 3D](traditional_3d/Terrain.cmd) survey press **Enter G** and hold **W**. A second passage runs across the ceiling. Press **Enter Tab X** to cut the thin wall on that level. [Controls](clearing/README.md#terrain) · [Views and tests](../benchmarks/results/Red_Basin.md)

@@ -1,5 +1,9 @@
 # Benchmark workloads
 
+## Geography
+
+Build `ridge_bench` for the 72 placement and representation comparisons. Run each Vulkan client with `--geography-study` for the two-pass draw, paired excavation and upload measurements. [Procedure and results](results/Geography.md)
+
 ## Adjustable crossing
 
 Use `strata_bench --basin` for chart generation, dry capacity, edits and restoration. Set `SPATIAL_BASIN_LIGHTS=1` for the optional lighting breakdown with `--basin-study`, or `SPATIAL_STARTUP=1` for first-frame timings. [GEO2c evidence and controls](results/Seam.md)

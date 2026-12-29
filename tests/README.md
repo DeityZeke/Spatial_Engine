@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## Geography
+
+`ridge` measures crest shape and checks the local frame against authored planes. `inclined` independently integrates bed and passage volumes. `geography` exercises paired and single-region edits, rejected transactions, replay, earlier snapshots and partial GPU data against complete packing. [Scope and evidence](../benchmarks/results/Geography.md)
+
 ## Shaped crossing
 
 [opening](opening.cpp) checks the two bed ledgers against independent interval integration and sweeps 15,210 player settings. It also replays an original district and rejects stale and malformed proposals. [basin_quality](basin_quality.cpp) measures unintended wedges, closed shells, seam crossings, the protected gallery band and two disconnected synthetic pits. [terrain_view](terrain_view.cpp) checks both packed seam rows, a sloped crossing, a dry hollow, retirement and return. [Results and client checks](../benchmarks/results/Seam.md)

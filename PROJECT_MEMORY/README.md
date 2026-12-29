@@ -2,6 +2,16 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-29 · GEO2d · Geography and the mirrored ridge
+
+After `b5f9773`. [Play](../games/clearing/README.md#geography) · [gallery, 72 placements and both performance logs](../benchmarks/results/Geography.md) · [bed and edit contract](../docs/Spatial_Information_and_Representation.md#inclined-beds-and-shared-floor-edits) · [next experiment](../docs/todo/Consolidation_and_Integration_Plan.md)
+
+- Open **Geography.cmd** in either game. Fresh **F F** compares −45° and +45° with identical 290.78146 m³ volumes but 2.85651 m versus zero crest variation. **F Tab Tab** returns to −45° and steps through refinement to aligned planes. **J X X I C Z** shows a shared cut in section, 6 → 4.75 m and 142.7 kg. **C F5**, visit **2** dunes, **3** meadow or **4 C T** mesa beds, then **F9 J R R** to restore. Each recipe has separate edits in memory. F5 saves one specimen under Terrain/formation-grid.bin or formation-mesh.bin, separate from SRV5.
+- [Ridge](../examples/ridge.hpp) derives the cap from existing shape 5. Orientation and translation can cause either teeth or a smooth but low crest. Record both range and bias. [Aligned local stations](../examples/formation.hpp) retained the authored profile at all measured placements. The inclined −45° paired trial used 120,944 vs 783,344 provider bytes and about 0.84 vs 2.62 ms GPU compared with refined axes on the 4070 Ti SUPER. This rotates the apron too.
+- [Strata](../src/strata.cpp) now supports parallel bed dip. [Independent volumes](../tests/inclined.cpp) include partial-host passage cuts. [Geography](../games/clearing/geography.cpp) stages full copies of affected tiles for roofless seam edits, reuses unrelated owners and retains prior readers. One edit packs 324 bytes. A second unpublished edit triggers a full pack. The dedicated shader shares traversal with Terrain. Lab launches took about 0.41 s in two samples without clearing driver caches. The general cold Terrain pipeline remains open.
+- Played both clients, including reload from a new save directory, undo, sections and the separate Terrain lower wash, sealed wall and open passage. All six Terrain frame controls matched GEO2c byte for byte. Vulkan 105/105, CPU clearing 105/105, engine 82/82 Release. [LAND-08](../docs/Capability_Inventory.md#terrain-and-geology) is a trial. [Matrix](../docs/Capability_Progress.md) has 171 behaviours, 115 independently checked, 16 live and four verified in the persistent site.
+- **Next GEO2e.** Measure a specific Red Basin ridge before changing it. Fit one aligned feature locally with stable boundaries, world-fixed geology, cuts, replay and old SRV5 controls. Check costs at the join. The inspector isolates a mechanism for teeth. The persistent site has yet to demonstrate that fit. Keep water and air paused.
+
 ## 2026-12-29 · GEO2c · Shaping the crossing
 
 After `d100611`. [Controls](../games/clearing/README.md#terrain) · [comparison gallery, timing logs and scope](../benchmarks/results/Seam.md) · [contract](../docs/Spatial_Information_and_Representation.md#adjustable-excavation-and-dry-capacity) · [next experiment](../docs/todo/Consolidation_and_Integration_Plan.md)

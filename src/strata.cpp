@@ -28,9 +28,14 @@ double above(const Levels &sorted,double y) {
     double d=y-lo;
     return full+d/3*(d/(hi-lo))*(d/(mid-lo));
 }
-auto after(std::span<const Strata::Bed> beds,double y) {
-    return std::upper_bound(beds.begin(),beds.end(),y,
-        [](double y,const Strata::Bed &b){return y<b.base;});
+double rise(const Strata::Layout &chart,Vec p) {
+    return chart.dipX*p.x+chart.dipZ*p.z;
+}
+auto after(std::span<const Strata::Bed> beds,double y,double shift=0.) {
+    // A tilted interface can leave the chart through its bottom.
+    // The first material always extends down to the physical base.
+    return std::upper_bound(beds.begin()+1,beds.end(),y,
+        [shift](double y,const Strata::Bed &b){return y<b.base+shift;});
 }
 // Split the prism between two linear triangles by the bed planes. The
 // final bed receives the unsplit remainder, including any roundoff.
@@ -52,9 +57,20 @@ void deposit(Strata::Ledger &ledger,std::span<const Strata::Bed> beds,
     }
     ledger[unsigned(next[-1].rock)].volume+=area*thickness;
 }
-double inward(double y,Strata::Part part) {
-    return part==Strata::floor || part==Strata::top?
-        std::nextafter(y,-std::numeric_limits<double>::infinity()):y;
+Levels bedLevels(const Strata::Layout &chart,const Triangle &t) {
+    // Interpolate in the bed frame. A face coincident with an interface
+    // has constant bed height even at non-dyadic barycentric samples.
+    auto level=[&](Vec p){return p.y-rise(chart,p);};
+    return {level(t.a),level(t.b),level(t.c)};
+}
+Rock contact(const Strata::Layout &chart,double y,Strata::Part part) {
+    if(part==Strata::floor || part==Strata::top)
+        y=std::nextafter(y,-std::numeric_limits<double>::infinity());
+    return after(chart.beds,y)[-1].rock;
+}
+Vec centroid(Vec a,Vec b,Vec c) {
+    auto v=a+b+c;
+    return {v.x/3,v.y/3,v.z/3};
 }
 }
 
@@ -76,6 +92,7 @@ Strata::Strata(Layout input):chart(std::move(input)) {
     for(size_t i=0;i<chart.nodes.size();++i) {
         auto &k=chart.nodes[i];
         valid(k.ground>chart.bottom && k.ground<=k.soffit && k.soffit<=k.crest && k.crest<=1.e6);
+        valid(!chart.joinedFloor || k.ground==k.crest);
         valid(Geology::solid(k.base) && Geology::solid(k.cap));
         if((i<nx && !(chart.openZ&1)) || (i+nx>=chart.nodes.size() && !(chart.openZ&2)) ||
            i%nx==0 || i%nx==nx-1)
@@ -95,6 +112,21 @@ Strata::Strata(Layout input):chart(std::move(input)) {
             w.real(b.base);
             w.put(unsigned(b.rock));
         }
+    }
+    if(chart.dipX!=0 || chart.dipZ!=0) {
+        valid(!chart.beds.empty());
+        // Bound both terms as well as their sum to avoid large cancelling
+        // offsets. An affine displacement has its extrema at the corners.
+        for(double x:{chart.x.front(),chart.x.back()})
+            for(double z:{chart.z.front(),chart.z.back()})
+                valid(std::abs(x*chart.dipX)<=1.e6 && std::abs(z*chart.dipZ)<=1.e6 &&
+                      std::abs(rise(chart,{x,0,z}))<=1.e6);
+        w.real(chart.dipX);
+        w.real(chart.dipZ);
+    }
+    if(chart.joinedFloor) {
+        valid(chart.openZ && !chart.beds.empty());
+        w.put(0x314e4f4a);
     }
     signature=records::checksum(w.data);
 }
@@ -125,15 +157,20 @@ std::optional<Strata::Column> Strata::column(double x,double z) const {
     return Column{level(floor),level(ceiling),level(top),a.base,a.cap};
 }
 Rock Strata::rockAt(double y,Rock fallback) const {
+    if(chart.dipX!=0 || chart.dipZ!=0)return Rock::unknown;
+    return rockAt({0,y,0},fallback);
+}
+Rock Strata::rockAt(Vec p,Rock fallback) const {
     if(chart.beds.empty())return fallback;
-    if(!std::isfinite(y) || y<chart.bottom)return Rock::unknown;
-    return after(chart.beds,y)[-1].rock;
+    double shift=rise(chart,p);
+    if(!std::isfinite(shift) || !std::isfinite(p.y) || p.y<chart.bottom)return Rock::unknown;
+    return after(chart.beds,p.y,shift)[-1].rock;
 }
 Rock Strata::sample(Vec p) const {
     auto c=column(p.x,p.z);
     if(!c || !(p.y>=chart.bottom) || !std::isfinite(p.y))return Rock::unknown;
-    if(p.y<c->ground)return rockAt(p.y,c->base);
-    if(p.y>=c->soffit && p.y<c->crest)return rockAt(p.y,c->cap);
+    if(p.y<c->ground)return rockAt(p,c->base);
+    if(p.y>=c->soffit && p.y<c->crest)return rockAt(p,c->cap);
     return Rock::air;
 }
 std::optional<Strata::Pocket> Strata::pocket(double x,double z) const {
@@ -186,7 +223,10 @@ template<class F> void Strata::emit(Ids tri,F add) const {
     auto push=[&](Part p,Ids ids) {
         Triangle t{vertex(ids[0],p),vertex(ids[1],p),vertex(ids[2],p)};
         Rock r=p==floor?a.base:a.cap;
-        if(!chart.beds.empty())r=rockAt(inward((t.a.y+t.b.y+t.c.y)/3,p),r);
+        if(!chart.beds.empty()) {
+            auto [u,v,w]=bedLevels(chart,t);
+            r=contact(chart,(u+v+w)/3,p);
+        }
         add(Face{t,r,p==floor?a.baseGroup:a.capGroup,p,ids});
     };
     if(!roof || gap)push(floor,tri);
@@ -202,8 +242,8 @@ std::vector<Strata::Face> Strata::surface(bool closed) const {
     auto wall=[&](unsigned a,unsigned b){
         auto span=[&](Part lower,Part upper,Rock fallback){
             Vec u=vertex(a,upper),v=vertex(b,upper),w=vertex(a,lower),q=vertex(b,lower);
-            if(u.y>w.y)out.push_back({{v,u,w},rockAt((v.y+u.y+w.y)/3,fallback),0,edge,{b,a,a}});
-            if(v.y>q.y)out.push_back({{v,w,q},rockAt((v.y+w.y+q.y)/3,fallback),0,edge,{b,a,b}});
+            if(u.y>w.y)out.push_back({{v,u,w},rockAt(centroid(v,u,w),fallback),0,edge,{b,a,a}});
+            if(v.y>q.y)out.push_back({{v,w,q},rockAt(centroid(v,w,q),fallback),0,edge,{b,a,b}});
         };
         span(underside,floor,chart.nodes[a].base);
         if(chart.openZ)span(ceiling,top,chart.nodes[a].cap);
@@ -215,8 +255,10 @@ std::vector<Strata::Face> Strata::surface(bool closed) const {
             emit(tri,[&](Face f){out.push_back(f);});
             if(closed) {
                 auto [a,b,c]=tri;
-                out.push_back({{vertex(a,underside),vertex(c,underside),vertex(b,underside)},
-                               rockAt(chart.bottom,chart.nodes[i].base),0,underside,{a,c,b}});
+                Triangle t{vertex(a,underside),vertex(c,underside),vertex(b,underside)};
+                auto centre=centroid(t.a,t.b,t.c);
+                centre.y=chart.bottom;
+                out.push_back({t,rockAt(centre,chart.nodes[i].base),0,underside,{a,c,b}});
             }
         }
         if(!closed)continue;
@@ -267,7 +309,10 @@ std::optional<Strata::Pick> Strata::first(Vec o,Vec d,double reach,
             (hit && m>=hit->metres-eps))return;
         if(accept && !accept(o+d*m))return;
         unsigned corner=1-s-t>=std::max(s,t)?0:s>=t?1:2;
-        if(!chart.beds.empty())face.rock=rockAt(inward(a.y+s*u.y+t*v.y,face.part),face.rock);
+        if(!chart.beds.empty()) {
+            auto [l,h,k]=bedLevels(chart,face.triangle);
+            face.rock=contact(chart,l+s*(h-l)+t*(k-l),face.part);
+        }
         hit=Pick{std::clamp(m,0.,reach),face,face.knots[corner]};
     };
     visitProjected(o,o+d*reach,std::cref(test));
@@ -283,7 +328,12 @@ Strata::Ledger Strata::retained() const {
         if(!chart.beds.empty()) {
             for(bool second:{false,true}) {
                 auto [a,b,c]=ids(root,second);
-                auto levels=[&](Part p){return Levels{vertex(a,p).y,vertex(b,p).y,vertex(c,p).y};};
+                // Subtract the same linear rise from both surfaces.
+                // This shear preserves thickness and projected area.
+                auto levels=[&](Part p) {
+                    auto level=[&](unsigned i){auto v=vertex(i,p);return v.y-rise(chart,v);};
+                    return Levels{level(a),level(b),level(c)};
+                };
                 deposit(result,chart.beds,levels(underside),levels(floor),weight*3);
                 deposit(result,chart.beds,levels(ceiling),levels(top),weight*3);
             }
@@ -318,7 +368,10 @@ bool Strata::replace(Revision expected) {
 }
 bool Strata::change(unsigned i,Part part,double value,bool returning) {
     unsigned nx=unsigned(chart.x.size()),nz=unsigned(chart.z.size()),x=i%nx,z=i/nx;
-    if(!x || !z || x+1==nx || z+1==nz || revision()==UINT64_MAX)return false;
+    if(!x || x+1==nx || revision()==UINT64_MAX)return false;
+    if(chart.joinedFloor && part!=floor)return false;
+    if((!z && !(chart.joinedFloor && (chart.openZ&1))) ||
+       (z+1==nz && !(chart.joinedFloor && (chart.openZ&2))))return false;
     auto &old=chart.nodes[i];
     double prior=height(old,part);
     auto next=old;
@@ -326,7 +379,7 @@ bool Strata::change(unsigned i,Part part,double value,bool returning) {
         // In a bedded chart moving a collapsed roof vertex would shift
         // adjoining rock across bed planes without removing any volume.
         if(old.ground==old.crest) {
-            if(chart.beds.empty())next.soffit=next.crest=value;
+            if(chart.beds.empty() || chart.joinedFloor)next.soffit=next.crest=value;
         }
         else if(old.ground==old.soffit)return false;
         next.ground=value;
@@ -346,7 +399,8 @@ bool Strata::change(unsigned i,Part part,double value,bool returning) {
         b={std::max(b.x,p.x),std::max(b.y,p.y),std::max(b.z,p.z)};
     };
     include({affected.lo.x,value,affected.lo.z});
-    for(unsigned root:{i-nx-1,i-nx,i-1,i})for(bool second:{false,true}) {
+    for(unsigned row=z?z-1:0;row<=z && row+1<nz;++row)
+    for(unsigned root:{row*nx+x-1,row*nx+x})for(bool second:{false,true}) {
         auto tri=ids(root,second);
         if(std::find(tri.begin(),tri.end(),i)==tri.end())continue;
         auto &k=chart.nodes[root];
@@ -355,10 +409,11 @@ bool Strata::change(unsigned i,Part part,double value,bool returning) {
         Triangle t{vertex(a,part),vertex(b,part),vertex(c,part)};
         if(chart.beds.empty())displaced[r].volume+=area(t)*std::abs(value-prior)/3.;
         else {
-            Levels low{t.a.y,t.b.y,t.c.y},high=low;
+            Levels low=bedLevels(chart,t),high=low;
             auto corner=a==i?0:b==i?1:2;
-            low[corner]=std::min(prior,value);
-            high[corner]=std::max(prior,value);
+            double shift=rise(chart,vertex(i,part));
+            low[corner]=std::min(prior,value)-shift;
+            high[corner]=std::max(prior,value)-shift;
             deposit(displaced,chart.beds,low,high,area(t));
         }
         for(auto j:tri)include(vertex(j,part));

@@ -1,5 +1,7 @@
 # Source code
 
+[GEO2d](../benchmarks/results/Geography.md) adds parallel inclined beds to [Strata](strata.hpp). Use the point overload of `rockAt` for tilted beds. [RockPassage](rock_passage.cpp) clips each bed in section space. Only explicitly joined roofless layouts expose shared floor knots. The [client](../games/clearing/geography.cpp) validates and publishes both sides together.
+
 [GEO2c](../benchmarks/results/Seam.md) extends [RockPassage](rock_passage.hpp) with an offset and inclined section, area, lowest sill and volume below a height. [Strata](strata.hpp) measures a roofless pocket against the lowest escape to a chart edge. Tool detents, residency distances and the paired edit belong to the [example](../examples/basin_site.hpp) and client.
 
 [GEO2b](../benchmarks/results/Red_Basin.md) adds ordered beds, independent owner IDs, open seams and bounded face visits to [Strata](strata.hpp). [RockPassage](rock_passage.hpp) derives a piecewise planar cut from the [native cell planes](cell_shapes.hpp). Combine the two through the [district example](../examples/basin_site.hpp) for final samples and retained stock. A chart by itself still contains the stone removed by the passage.

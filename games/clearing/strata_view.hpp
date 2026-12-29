@@ -15,8 +15,8 @@ inline void packChartRegion(const spatial::Strata &s,std::optional<unsigned> edi
     unsigned x0=0,z0=0,width=nx,depth=nz;
     if(edit) {
         auto x=*edit%nx,z=*edit/nx;
-        records::valid(x>0 && z>0 && x+1<nx && z+1<nz);
-        x0=x-1;z0=z-1;width=depth=3;
+        records::valid(x>0 && x+1<nx && z<nz);
+        x0=x-1;z0=z?z-1:0;width=3;depth=std::min(z+2,nz)-z0;
     }
     std::vector<std::array<Vec,3>> normals(width*depth);
     auto accumulate=[&](const Strata::Face &f,int shift) {

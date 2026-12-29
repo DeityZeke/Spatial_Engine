@@ -6,6 +6,28 @@ A first playable Windows experiment for both game consumers. Open [Microvoxel](.
 
 The default render target and screenshots are **1920 × 1080**. The starting window has a 1920 × 1080 client area when the desktop can accommodate its borders. On smaller desktops it fits the available work area. The HUD, click coordinates and construction guides use the same 16:9 framing.
 
+## Geography
+
+Launch [Microvoxel](../microvoxel/Geography.cmd) or [Traditional 3D](../traditional_3d/Geography.cmd) with the Vulkan build, or pass `--geography`. This dry lab has its own saves. [Gallery and comparisons](../../benchmarks/results/Geography.md)
+
+1. Press **F** for a straight 6 m ridge across the grid diagonals. Watch the crest range. Press **F** again to reflect the ridge and **F** once more to return. **Tab** twice takes you through the refined grid to the aligned planes. Keep the same view and watch the silhouette.
+2. Press **J X X I** to lower the crest by 1.25 m where the two regions meet. Check the stock from A and B. **C Z** shows the cut in section. Move the slice with **Q/E**. Return with **C** before cutting or undoing.
+3. Press **F5**, choose **4 C** and cycle **T** to follow the beds through the mesa. **F9 J** returns to the saved cut. Press **R** twice to restore it.
+
+| Keys | Action |
+| --- | --- |
+| **1–4**, **N** | Ridge, dunes, meadow and split mesa. Cycle three variants of each. |
+| **Comma / Period**, **O** | Rotate a ridge in 15° steps from 0° through 90° plus a −45° control. Move its centre by a quarter metre per step. |
+| **F**, **Tab** | Select the diagonal ridge control, then reflect it. Cycle 1 m, refined and ridge-aligned grids. Other families have 1 m and ⅓ m grids. |
+| **T**, **B** | Cycle four bed slopes including horizontal. Inspect lighting, materials, geometric normals, smooth normals and triangles with the join in gold. |
+| **V**, **Home**, **J** | Cycle five cameras, return to overview or aim at the join. |
+| **WASD**, **Q/E**, drag or arrows | Fly, change elevation and look around. |
+| **C**, **Q/E**, **Z** | Toggle section, slide through it and zoom. |
+| **X**, **R**, **I** | Lower the targeted station 0.625 m, undo a cut or inspect retained rock and excavated stock. Outer borders stay fixed. Move clear before undoing. |
+| **F3**, **H**, **F12**, **Esc** | Statistics, hide overlays, capture or exit. |
+
+Each combination of shape, variant, placement, grid and slope has separate cuts. Switch back to revisit them during this session. **F5** saves just the active specimen. **F9** restores its recipe and history at the overview. Slots are `Terrain/formation-grid.bin` and `Terrain/formation-mesh.bin` under the normal save root. Switching grids after a cut compares different specimens.
+
 ## Terrain
 
 Open **[Microvoxel Terrain](../microvoxel/Terrain.cmd)** or **[Traditional 3D Terrain](../traditional_3d/Terrain.cmd)**. Both survey the same 4 km × 4 km landscape. The generator and transfer rules are shared. Saves are separate. This is the first site in the [reference world](../../docs/todo/Consolidation_and_Integration_Plan.md). The woodland cabin and earlier labs have their own worlds.

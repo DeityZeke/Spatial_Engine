@@ -23,8 +23,16 @@ public:
         double bottom{};
         // A roof may cross the low (1) or high (2) Z boundary.
         unsigned openZ{};
-        std::vector<Bed> beds; // ascending horizontal layers, inclusive bases
+        // Ascending inclusive bases. The first entry (base <= bottom)
+        // supplies the material below all interfaces, down to bottom.
+        std::vector<Bed> beds;
         DomainId owner=domain;
+        // Each subsequent interface is y = base + dipX*x + dipZ*z
+        // in chart coordinates. All layers share this gradient.
+        double dipX{},dipZ{};
+        // Roofless tiles only. Stage matching open-Z edits on both
+        // participants before publishing the joined surface.
+        bool joinedFloor{};
     };
     enum Part : unsigned { floor, ceiling, top, edge, underside };
     struct Face {
@@ -52,6 +60,9 @@ public:
     const Layout &layout() const {return chart;}
     Box bounds() const;
     std::optional<Column> column(double x,double z) const;
+    // Material within rock, independent of footprint and occupancy.
+    // The height-only query returns unknown when the beds incline.
+    Rock rockAt(Vec point,Rock fallback) const;
     Rock rockAt(double y,Rock fallback) const;
     Rock sample(Vec) const; // unknown outside the horizontal support or below the base
     // Open floor only. Minimum escape level to this chart's rim and

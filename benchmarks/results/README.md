@@ -1,5 +1,9 @@
 # Experimental results
 
+## Geography
+
+[The mirrored ridge](Geography.md) gives the same volume on two coarse grids while one crest varies by 2.86 m. Compare aligned planes with refinement, cut inclined rock across a boundary and inspect four families in both games.
+
 ## Shaped excavation in Red Basin
 
 [GEO2c](Seam.md) covers adjustable cuts across two owners, the dry hollow, roof and seam comparisons, old survey replay, CPU retirement and upper gallery visibility costs. The [fixed crossing](Red_Basin.md) remains the historical control.
