@@ -10,9 +10,23 @@ The default render target and screenshots are **1920 × 1080**. The starting win
 
 Open **[Microvoxel Terrain](../microvoxel/Terrain.cmd)** or **[Traditional 3D Terrain](../traditional_3d/Terrain.cmd)**. Both survey the same 4 km × 4 km landscape. The generator and transfer rules are shared. Saves are separate. This is the first site in the [reference world](../../docs/todo/Consolidation_and_Integration_Plan.md). The woodland cabin and earlier labs have their own worlds.
 
-**Red Basin.** Press **Enter G**, then hold **W** to walk beneath the divide and through the join between two regions. Look up at the skylight. Press **Enter** and use **Period** and **Comma** to tour ten views. The third and fourth look down at clay on opposite sides. Use **X** at each, then **I** to compare stock. **R** returns the most recent cut on the targeted side. Ordinary digging protects the outer rims, shared row and upper passage.
+**Red Basin.** Press **Enter G**, then hold **W** to walk beneath the divide and through the join between two regions. Look up at the skylight. Press **Enter** and use **Period** and **Comma** to tour eleven views. The third and fourth look down at clay on opposite sides. Use **X** at each, then **I** to compare stock. **R** returns the most recent cut on the targeted side. Ordinary digging protects the outer rims, shared row and upper passage.
 
-**Open a second route.** Press **Enter Tab** to face the upper wall. Press **X** once, then **G** and hold **W** for about three seconds. Press **R** from the other side while still in the tunnel. If you or your placed lamp occupy the cut, the wall stays open. The shared cut has its own stock. To see both levels together, press **Enter**, then **Period** six times and **C**. [Gallery and measurements](../../benchmarks/results/Red_Basin.md)
+**Open a second route.** Press **Enter Tab** to face the upper wall. Aim across the rock or strafe with **A/D** to move the green outline. Keep the HUD on. The offset snaps to eighths of a metre and stops before the opening leaves either region.
+
+| Key | Effect |
+|---|---|
+| **[** and **]** | Narrow or widen by 25 cm, from 1.5 to 4 m |
+| **−** and **+** | Lower or raise the crown by 25 cm, from 2 to 4 m |
+| **T** | Cycle through level sills at 0, 0.5 and 1 m, then two 0.75 m sills with opposite 25% slopes across the opening |
+| **Y** | Toggle bevelled and rounded shoulders |
+| **X** then **I** | Cut once and inspect the excavated beds, open area, lowest lip and the volume of the cut below world Y = 1 m |
+| **G** then hold **W** | Walk through. A high sill can require **E** to fly up |
+| **R** | Return the rock from the gallery when the eye and placed lamp are clear. The tool unlocks again |
+
+For a sloping arch try **[ [ − − T T T Y X** from the default. To see both levels, press **Enter**, then **Period** six times and **C**. [Upper crossing](../../benchmarks/results/Seam.md) · [Lower route](../../benchmarks/results/Red_Basin.md)
+
+**Dry hollow.** Press **Enter**, then **Comma**. Note the volume to the lowest escape route. Press **X** to deepen the floor and **R** to undo. This measures the shape of a depression. It doesn't add water.
 
 [![The lower passage below the divide](../../benchmarks/results/red_basin/redwide.jpg)](../../benchmarks/results/Red_Basin.md)
 
@@ -86,7 +100,7 @@ Flight checks point clearance. The original hillside and twin pools cover 22 × 
 
 ### Save slots
 
-A new survey saves as SRV5. SRV4 keeps Stone gates and its original lake, without Red Basin. Loading an older SRV1–3 file preserves its original GEO1 landscape, including the unmodified lake at **9**. Start a fresh session to explore the new geology. Back up the old slot before overwriting it. A placed world light persists. The handheld lamp and following mode reset on load.
+A new survey saves as SRV5 with district recipe 2. **F5** keeps a cut's shape and **F9** restores it. A preview is temporary. Earlier SRV5 surveys retain the first basin and its fixed opening. Start fresh for an adjustable crossing. SRV4 keeps Stone gates and its original lake, without Red Basin. Loading an older SRV1–3 file preserves its original GEO1 landscape, including the unmodified lake at **9**. Start a fresh session to explore the new geology. Back up the old slot before overwriting it. A placed world light persists. The handheld lamp and following mode reset on load.
 
 Use one writer per slot. Under `%LOCALAPPDATA%\SpatialEngine\Saves`, Terrain stores `Terrain\grid.srv` or `Terrain\mesh.srv`. F6 uses `Terrain\rock-grid.srv` or `Terrain\rock-mesh.srv`. For an isolated run set `SPATIAL_SAVE_DIR` to a different root. The paired labs generally use `grid.rot` or `mesh.rot` inside their lab directory, including `MillLabRolling`. Air Lab, Draft and WoodFire use `.air` inside their respective directories. Presets within a lab can share a slot. Save another copy before overwriting a trial you want to keep.
 
@@ -1258,7 +1272,7 @@ The [transfer service](../../src/README.md#material-transfer) preserves the curr
 3. Exit with **Esc**, relaunch the same game and press **J**, then **F9**. Check for “Lab restored”. A running save continues immediately. A paused save waits for **P**. Time away adds no heat or cooling.
 4. Press **X** again to reattach. The piece keeps its current heat. **R** resets the live experiment and leaves the file alone. A missing or incompatible save leaves the running lab intact.
 
-Slots live in `%LOCALAPPDATA%\SpatialEngine\Saves` as `microvoxel.spmt` and `traditional_3d.spmt`. Set `SPATIAL_SAVE_DIR` to a separate directory for isolated tests. A new survey saves as SRV5. SRV4 keeps Stone gates and its original lake, without Red Basin. Loading an older SRV1–3 file preserves its original GEO1 landscape, including the unmodified lake at **9**. Start a fresh session to explore the new geology. Back up the old slot before overwriting it. A placed world light persists. The handheld lamp and following mode reset on load.
+Slots live in `%LOCALAPPDATA%\SpatialEngine\Saves` as `microvoxel.spmt` and `traditional_3d.spmt`. Set `SPATIAL_SAVE_DIR` to a separate directory for isolated tests. A new survey saves as SRV5 with district recipe 2. **F5** keeps a cut's shape and **F9** restores it. A preview is temporary. Earlier SRV5 surveys retain the first basin and its fixed opening. Start fresh for an adjustable crossing. SRV4 keeps Stone gates and its original lake, without Red Basin. Loading an older SRV1–3 file preserves its original GEO1 landscape, including the unmodified lake at **9**. Start a fresh session to explore the new geology. Back up the old slot before overwriting it. A placed world light persists. The handheld lamp and following mode reset on load.
 
 Use one writer per slot. A sibling `.pending` file belongs to the writer and is never a load candidate. The [format](../../src/README.md#material-checkpoints) preserves the experiment, controls, orbit and timing. Version 2 also stores the selected piece, size and individual movement controls. Both games can open version 1 slots. Saving upgrades the slot and older builds cannot reopen it. The slot excludes woodland state, window preferences and other games.
 

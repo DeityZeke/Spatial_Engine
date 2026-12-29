@@ -212,6 +212,7 @@ void basin(int width) {
         return model.regions[0].storageBytes()+model.regions[1].storageBytes();
     };
     one.time("paired_generate",[&]{return BasinSite(geo);},bytes);
+    one.time("pocket",[&]{return s.regions[1].pocket(-96,709).value().volume;});
     std::cout<<"# provider_bytes="<<bytes(s)<<",checkpoint_bytes="<<s.checkpoint().size()<<"\n";
     std::vector<Vec> points(65536);
     std::mt19937 rng(214);

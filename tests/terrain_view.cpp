@@ -75,7 +75,7 @@ void basinSurvey() {
             check(offset+words.size()<=Terrain::districtWords);
             bytes+=words.size_bytes();
         });
-        site.fullBasin=false;
+        site.fullBasin=site.dirtyProfile=false;
         site.dirtyBasin={};
         return bytes;
     };
@@ -87,19 +87,18 @@ void basinSurvey() {
         check(t.materialAt(w.eye)==Rock::air);
     }
     auto original=t.formation()->checkpoint();
-    // At A's final editable row, B supplies the seam normals. Neither
-    // the seam nor the remaining B records can change after this cut.
+    // The seam uses contributions from both sides, even on a local cut.
     auto floor=t.basin()->regions[0].column(-70,671.5)->height();
     w={{-70,floor+1.4,671.5},0,-1.48};
     auto edge=t.target(w);
     check(edge && edge->shaped && edge->region==0);
     t.excavate(w);
-    check(publish(t)==216);
+    check(publish(t)==324);
     auto adjacent=t.basinWords;
     t.fullBasin=true;
     check(publish(t)==n && t.basinWords==adjacent);
     t.replace(w);
-    check(publish(t)==216 && t.basinWords==clean);
+    check(publish(t)==324 && t.basinWords==clean);
     for(unsigned i:{0u,1u}) {
         t.visit(w,32+i);
         auto hit=t.target(w);
@@ -168,6 +167,97 @@ void basinSurvey() {
     bool bad=false;
     try{copy=Terrain::restore(spoof.data,loaded);}catch(const std::invalid_argument &){bad=true;}
     check(bad && loaded.eye==w.eye && copy.basin()->open());
+}
+void variableWall() {
+    Terrain t;
+    Walker w;
+    auto sync=[](Terrain &s) {
+        size_t bytes=0;
+        packBasin(s,[&](unsigned,auto range){bytes+=range.size_bytes();});
+        s.dirtyBasin={};
+        s.fullBasin=s.dirtyProfile=false;
+        return bytes;
+    };
+    auto n=sync(t);
+    auto clean=t.basinWords;
+    // Both chart projections have to agree on position, material tags
+    // and quantized lighting normals at every shared station.
+    auto seam=[&] {
+        auto &a=t.basin()->regions[0],&b=t.basin()->regions[1];
+        auto side=[](const Strata &s,const Strata &other) {
+            std::vector<uint32_t> words(9*s.layout().nodes.size());
+            packChartRegion(s,{},words,[](auto,auto){},&other);
+            return words;
+        };
+        auto left=side(a,b),right=side(b,a);
+        check(std::equal(left.end()-9*a.layout().x.size(),left.end(),right.begin()));
+    };
+    seam();
+    for(double z:{671.5,672.5}) {
+        auto h=t.basin()->regions[z<672?0:1].column(-70,z)->height();
+        w={{-70,h+1.4,z},0,-1.48};
+        t.excavate(w);
+    }
+    check(t.fullBasin && sync(t)==n && t.basinWords!=clean);
+    seam();
+    t.visit(w,40);
+    auto before=t.hollowMeasure().value();
+    check(std::abs(before.volume-59.6322169309)<1e-8);
+    t.excavate(w);
+    auto pit=t.hollowMeasure().value();
+    check(pit.spill==before.spill && std::abs(pit.volume-before.volume-.3125)<1e-9);
+    check(sync(t)==324);
+    t.visit(w,35);
+    auto closed=t.checkpoint(w);
+    using A=Terrain::Adjust;
+    for(auto a:{A::narrower,A::narrower,A::lower,A::lower,A::sill,A::sill,A::sill,A::crown})t.adjust(a);
+    check(t.checkpoint(w)==closed);
+    check(sync(t)==128);
+    w.eye.z+=.5;
+    auto plan=t.aimedCut(w,t.target(w));
+    check(plan && *plan==formations::BasinCut{10,14,3,4,true});
+    t.excavate(w);
+    check(t.basin()->open() && t.tool()==plan && sync(t)==128);
+    auto opened=t.basinWords;
+    t.fullBasin=true;
+    check(sync(t)==n && t.basinWords==opened);
+    auto saved=t.checkpoint(w);
+    t.adjust(A::sill);
+    check(t.tool()==plan && t.checkpoint(w)==saved);
+    t.follow=true;
+    auto walk=[&](int count) {
+        for(int i=0;i<count;++i) {
+            auto prev=w.eye;
+            t.move(w,1,0,0,.1);
+            check(t.materialAt(w.eye)==Rock::air && t.materialAt((prev+w.eye)*.5)==Rock::air);
+        }
+    };
+    walk(70);
+    check(std::abs(w.eye.x+96)<1e-7 && w.eye.y>2.9);
+    t.lantern=w.eye;
+    walk(65);
+    t.replace(w);
+    check(t.basin()->open());
+    t.lantern.reset();
+    t.replace(w);
+    check(!t.basin()->open() && sync(t)==128);
+    t=Terrain::restore(saved,w);
+    check(t.tool()==plan && sync(t)==n && t.basinWords==opened);
+    auto bytes=t.storageBytes();
+    Vec missing{-96,2,672};
+    t.retireDistantBasin(w.eye);
+    check(t.basin() && t.materialAt(missing)==Rock::air);
+    t.visit(w,1);
+    auto away=t.checkpoint(w);
+    t.retireDistantBasin(w.eye);
+    check(t.hasBasin() && !t.basin() && t.storageBytes()+2000000<bytes);
+    check(t.checkpoint(w)==away && t.materialAt(missing)==Rock::unknown && !t.target({missing,0,0}));
+    t.visit(w,35);
+    check(t.basin() && t.wallOpen() && t.tool()==plan && sync(t)==n && t.basinWords==opened);
+    check(t.hollowMeasure()->volume==pit.volume);
+    t.retireDistantBasin({0,1,0});
+    t.prepare({-96,4,490});
+    check(t.basin() && t.wallOpen() && t.materialAt(missing)==Rock::air);
 }
 void shapedSurvey() {
     Terrain t(true,false); // SRV4 control includes an ordinary GEO1 lake viewpoint.
@@ -593,6 +683,7 @@ void compare(Terrain &t,Vec eye) {
 }
 int main() {
     basinSurvey();
+    variableWall();
     followCave();
     shapedSurvey();
     followReach();

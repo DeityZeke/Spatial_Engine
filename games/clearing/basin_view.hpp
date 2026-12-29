@@ -3,9 +3,8 @@
 #include "strata_view.hpp"
 
 namespace clearing {
-// One contiguous projection for both charts. The +Z side supplies the
-// shared row for both full and incremental publication, regardless of
-// edit order. The logical inventories and revisions remain separate.
+// One contiguous projection. Both sides calculate the same shared
+// normal fan. The logical inventories and revisions remain separate.
 template<class Write> void packBasin(Terrain &t,Write write) {
     auto &b=*t.basin();
     auto &a=b.regions[0].layout(),&c=b.regions[1].layout();
@@ -23,34 +22,33 @@ template<class Write> void packBasin(Terrain &t,Write write) {
             image[cursor++]=bits(bed.base);
             image[cursor++]=unsigned(bed.rock);
         }
+        image[104]=bits(b.passage.origin.x);image[105]=bits(b.passage.origin.y);image[106]=bits(b.passage.origin.z);
+        image[107]=bits(b.passage.reach);image[108]=bits(b.passage.web);
+    }
+    if(t.fullBasin || t.dirtyProfile) {
+        auto bits=[](double d){return std::bit_cast<uint32_t>(float(d));};
+        auto plan=t.tool();
+        auto profile=plan.section();
+        std::fill_n(image.begin()+80,24,0u);
         for(bool cut:{false,true}) {
-            auto &s=cut?b.passage.cut:b.passage.bore;
-            cursor=cut?80:56;
+            auto &s=cut?profile:b.passage.bore;
+            unsigned cursor=cut?80:56;
             records::valid(s.limits.size()<=10);
             image[cursor++]=bits(s.halfWidth);
             image[cursor++]=unsigned(s.limits.size());
             for(auto [k,h]:s.limits) {image[cursor++]=bits(k);image[cursor++]=bits(h);}
         }
-        image[104]=bits(b.passage.origin.x);image[105]=bits(b.passage.origin.y);image[106]=bits(b.passage.origin.z);
-        image[107]=bits(b.passage.reach);image[108]=bits(b.passage.web);
+        image[109]=bits(plan.offset());image[110]=bits(plan.sill());image[111]=bits(plan.grade());
+        if(!t.fullBasin)write(80,std::span(image).subspan(80,32));
     }
     unsigned seam=header+9*unsigned(a.nodes.size()-nx);
     for(unsigned i=0;i<2;++i)if(t.fullBasin || t.dirtyBasin[i]) {
         auto &s=b.regions[i];
         unsigned start=i?seam:header;
         auto part=std::span(image).subspan(start,9*s.layout().nodes.size());
-        // A patch just before the seam must leave its neighbour's
-        // normals untouched. Save the three affected records temporarily.
-        std::array<uint32_t,27> shared{};
-        std::optional<unsigned> offset;
-        if(!t.fullBasin && !i && t.dirtyBasin[i].value()/nx+2==a.z.size()) {
-            offset=seam+9*(t.dirtyBasin[i].value()%nx-1);
-            std::copy_n(image.begin()+*offset,27,shared.begin());
-        }
         packChartRegion(s,t.fullBasin?std::nullopt:t.dirtyBasin[i],part,[&](unsigned first,auto range){
-            if(!t.fullBasin && (i || start+first<seam))write(start+first,range);
-        });
-        if(offset)std::copy_n(shared.begin(),27,image.begin()+*offset);
+            if(!t.fullBasin)write(start+first,range);
+        },&b.regions[1-i]);
     }
     if(t.fullBasin)write(0,std::span(image));
 }

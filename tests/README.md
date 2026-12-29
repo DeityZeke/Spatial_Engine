@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## Shaped crossing
+
+[opening](opening.cpp) checks the two bed ledgers against independent interval integration and sweeps 15,210 player settings. It also replays an original district and rejects stale and malformed proposals. [basin_quality](basin_quality.cpp) measures unintended wedges, closed shells, seam crossings, the protected gallery band and two disconnected synthetic pits. [terrain_view](terrain_view.cpp) checks both packed seam rows, a sloped crossing, a dry hollow, retirement and return. [Results and client checks](../benchmarks/results/Seam.md)
+
 ## Connected dry regions
 
 Run `ctest --test-dir build -R "^(rock_beds|passage|strata|terrain_view)$" --output-on-failure`. [Beds](rock_beds.cpp) checks clipped volumes against a separate integration and preserves original records. [Passage](passage.cpp) checks native shoulder planes, real voids, sloping cuts, regional stocks, independent admission, retained readers and malformed edits. [Terrain](terrain_view.cpp) walks both paths, checks partial publication against full regeneration and restores into the opening. See [Red Basin](../benchmarks/results/Red_Basin.md).

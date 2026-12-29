@@ -4,7 +4,7 @@ A custom C++20 engine for worlds that keep changing when no one is watching. The
 
 [Progress at a glance](docs/Progress_Tracker.md) · [Playable experiments](games/README.md) · [Current development](docs/todo/Consolidation_and_Integration_Plan.md) · [Documentation map](#3-documentation-map)
 
-**Current focus.** [Red Basin](benchmarks/results/Red_Basin.md) has two crossing passages on different levels. In either [Terrain client](games/clearing/README.md#terrain), press **Enter G** and hold **W** for the lower route. **Enter Tab X** cuts through the upper wall. **I** shows the recovered rock. The earlier [Stone gates](benchmarks/results/Gorge.md) and [query comparisons](benchmarks/results/Strata_Queries.md) remain available.
+**Current focus.** [Sculpt a passage in Red Basin](benchmarks/results/Seam.md). Start a fresh [Terrain survey](games/clearing/README.md#terrain) in either game. Press **Enter Tab** and aim across the wall. **[ ]** and **− +** size the opening, **T** changes the sill, **Y** rounds the shoulders and **X** cuts it. **I** shows what came out. Press **G** and walk through. **Enter** then **Comma** visits a dry hollow where a floor cut changes capacity. Water and wind remain at their earlier sites.
 
 **Water and air.** [Walk the cascade, open the gully roof and cut a limestone spillway](games/clearing/README.md#terrain) in either client. [I3a and I2d results](benchmarks/results/Terrain_Integration.md) include paired waterfall captures, wind reversal, localized lighting and the limits of the shaped experiment. [Frame pacing](benchmarks/results/Terrain_Pacing.md) separates application waits from presentation and GPU work.
 

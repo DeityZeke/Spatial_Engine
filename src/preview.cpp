@@ -7,9 +7,11 @@
 #define VK_USE_PLATFORM_WIN32_KHR
 #include <vulkan/vulkan.h>
 #include <chrono>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <string_view>
 
 namespace preview {
 using namespace spatial;
@@ -134,6 +136,10 @@ struct Vulkan::Device {
     size_t wordAllocation{};
     bool wordLocal{};
     void init(const char *path, HWND window, std::span<const uint32_t> storage,const char *prefix,size_t pageWords) {
+        auto startup=std::getenv("SPATIAL_STARTUP");
+        bool timing=startup && std::string_view(startup)=="1" && std::string_view(path).ends_with("terrain.spv");
+        auto mark=[&]{return timing?Clock::now():Clock::time_point{};};
+        auto begin=mark();
         pull=pageWords!=0;
         if(pull && storage.empty()) throw std::invalid_argument("Missing page source");
         immutable = !storage.empty();
@@ -214,7 +220,9 @@ struct Vulkan::Device {
         vkGetDeviceQueue(dev, family, 0, &queue);
         VkPhysicalDeviceMemoryProperties mem;
         vkGetPhysicalDeviceMemoryProperties(gpu, &mem);
+        auto deviceReady=mark();
         initPresentation(mem);
+        auto presentationReady=mark();
         VkDescriptorSetLayoutBinding bindings[7]{};
         VkDescriptorBufferInfo infos[6]{};
         for (unsigned i = 0; i < (modular?6u:5u); i++) {
@@ -323,7 +331,9 @@ struct Vulkan::Device {
         pl.pushConstantRangeCount = 1;
         pl.pPushConstantRanges = &range;
         check(vkCreatePipelineLayout(dev, &pl, nullptr, &pipelineLayout));
+        auto layoutReady=mark();
         shader=moduleFrom(path);
+        auto moduleReady=mark();
         if (prefix) makeRaster(prefix);
         if (indirect) makeCull(prefix);
         VkComputePipelineCreateInfo cp{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
@@ -332,7 +342,9 @@ struct Vulkan::Device {
         cp.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
         cp.stage.module = shader;
         cp.stage.pName = "main";
+        auto pipelineStart=mark();
         check(vkCreateComputePipelines(dev, VK_NULL_HANDLE, 1, &cp, nullptr, &pipeline));
+        auto pipelineReady=mark();
         VkCommandPoolCreateInfo poolInfo{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
         poolInfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
         poolInfo.queueFamilyIndex = family;
@@ -342,6 +354,18 @@ struct Vulkan::Device {
         cb.commandBufferCount = 1;
         cb.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
         check(vkAllocateCommandBuffers(dev, &cb, &cmd));
+        if(timing) {
+            auto elapsed=[](auto a,auto b){return std::chrono::duration<double,std::milli>(b-a).count();};
+            auto ready=mark();
+            // Wall time inside the driver call. A driver may reuse prior
+            // work or defer compilation beyond pipeline creation.
+            std::cout<<"Startup Vulkan device_ms="<<elapsed(begin,deviceReady)
+                     <<" presentation_ms="<<elapsed(deviceReady,presentationReady)
+                     <<" buffers_layout_ms="<<elapsed(presentationReady,layoutReady)
+                     <<" read_module_ms="<<elapsed(layoutReady,moduleReady)
+                     <<" compute_pipeline_ms="<<elapsed(pipelineStart,pipelineReady)
+                     <<" commands_ms="<<elapsed(pipelineReady,ready)<<std::endl;
+        }
     }
     ~Device() {
         if (dev) {

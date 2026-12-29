@@ -32,7 +32,11 @@ bool hollow(vec3 p){
     vec3 v=p-boreOrigin();
     if(v.y<0. || abs(v.x)>datum(107) || abs(v.z)>datum(56))return false;
     int offset=abs(v.x)<datum(108)?80:56;
-    if(offset==80 && (district>0. || abs(v.z)>datum(80)))return false;
+    if(offset==80) {
+        v.z-=datum(109);
+        v.y-=datum(110)+datum(111)*v.z;
+        if(district>0. || v.y<0. || abs(v.z)>datum(80))return false;
+    }
     int count=int(words[header()+offset+1]);
     for(int i=0;i<count;++i)
         if(v.y>=datum(offset+3+2*i)+datum(offset+2+2*i)*abs(v.z))return false;
@@ -83,11 +87,14 @@ StrataHit passageHit(vec3 o,vec3 d,float limit,StrataHit hit) {
         float right=part==0?-datum(108):part==1?datum(107):datum(108);
         BoreClip c=BoreClip(vec2(-1.e18,1.e18),vec3(0),vec3(0));
         planeCut(c,v,d,vec3(-1,0,0),-left);planeCut(c,v,d,vec3(1,0,0),right);
-        planeCut(c,v,d,vec3(0,-1,0),0.);
+        vec3 local=v;
+        float sill=0.,grade=0.;
+        if(part==2){local.z-=datum(109);sill=datum(110);grade=datum(111);}
+        planeCut(c,local,d,vec3(0,-1,grade),-sill);
         [[dont_unroll]] for(int side=-1;side<=1;side+=2){
-            planeCut(c,v,d,vec3(0,0,side),datum(offset));
+            planeCut(c,local,d,vec3(0,0,side),datum(offset));
             for(int j=0;j<int(words[header()+offset+1]);++j)
-                planeCut(c,v,d,vec3(0,1,-side*datum(offset+2+j*2)),datum(offset+3+j*2));
+                planeCut(c,local,d,vec3(0,1,-grade-side*datum(offset+2+j*2)),sill+datum(offset+3+j*2));
         }
         if(c.range.x>=c.range.y)continue;
         [[dont_unroll]] for(int j=0;j<2;++j) {
@@ -159,17 +166,31 @@ StrataHit traceRegion(vec3 o,vec3 d,float limit,bool basin) {
 StrataHit strataTrace(vec3 o,vec3 d,float limit){
     StrataHit best=StrataHit(-1.,0,0,vec2(0),vec3(0));
     if(chartStart<=0.)return best;
+    // Inside the protected central rock all exposed faces are from
+    // the subtraction. No chart triangle can cut this ray before its
+    // first exit. The portals still need the full regional comparison.
+    bool firstBore=district!=0. && airTime!=-4. && abs(o.x+96.)<12. && hollow(o);
+    if(firstBore) {
+        best=passageHit(o,d,limit,best);
+        // Only a confirmed face bounds the ray. A grazing miss may
+        // leave the gallery vertically within this same X interval.
+        if(best.t>=0.) {
+            limit=best.t;
+            if(abs(o.x+96.+d.x*limit)<12.)return best;
+        }
+    }
     [[dont_unroll]] for(int i=0;i<(district==0.?1:2);++i){
         StrataHit q=traceRegion(o,d,limit,i==1);
         if(q.t>=0. && q.t<limit){best=q;limit=q.t;}
     }
-    if(district!=0.)best=passageHit(o,d,limit,best);
+    if(district!=0. && !firstBore)best=passageHit(o,d,limit,best);
     return best;
 }
 vec3 cornerNormal(int i,int j,vec3 n,int materialId) {
     int bits=int(words[i+6+j]);
     vec3 v=vec3(bitfieldExtract(bits,0,10),bitfieldExtract(bits,10,10),bitfieldExtract(bits,20,10))/511.;
-    return faceCode(i,j)==materialId && dot(n,v)>.66?v:n;
+    if(faceCode(i,j)!=materialId)return n;
+    return mix(n,v,smoothstep(.30,.74,dot(n,v)));
 }
 vec3 strataShade(StrataHit hit,vec3 d) {
     int i=hit.root,j=hit.part,m=faceCode(i,j==3?0:j);
@@ -184,6 +205,20 @@ vec3 strataShade(StrataHit hit,vec3 d) {
             cornerNormal(i+(uv.x<=uv.y?row:9),j,n,m)*abs(uv.x-uv.y));
     }
     if(basin)m=bedRock(p.y-.0001*hit.n.y);
+    // Preview only on the actual web face under the survey tool. The
+    // local dry view can borrow the two unused wet-area components.
+    if(basin && j==4 && district>0. && probe.z==0. && wetArea.y==1. && inspectMode==0.
+       && abs(abs(p.x-datum(104))-datum(108))<.001) {
+        float z=p.z-datum(106)-wetArea.x;
+        float y=p.y-datum(105)-datum(110)-datum(111)*z;
+        float edge=min(y,datum(80)-abs(z));
+        for(int k=0;k<int(words[header()+81]);++k){
+            float slope=datum(82+2*k);
+            edge=min(edge,(datum(83+2*k)+slope*abs(z)-y)*inversesqrt(1.+slope*slope));
+        }
+        float line=max(.009,t*.0018);
+        if(abs(edge)<line)return vec3(.59,1.,.84);
+    }
     vec2 uv=vec2(p.x+.58*p.z,p.y+.19*p.z);
     float detail=1.-smoothstep(18.,120.,t);
     float lintel=p.y+.43*noise2(p.xz*.123)+.11*noise2(uv*.49);
@@ -211,9 +246,11 @@ vec3 strataShade(StrataHit hit,vec3 d) {
     float dist=length(toward);
     bool placed=dist<beacon.w && dist>.01 && dot(n,toward)>0.;
     float visible=0.;
-    [[dont_unroll]] for(int ray=0;ray<(placed?5:4);++ray) {
+    // Negative times select ablations in the dry lighting study only.
+    int rays=airTime==-1.?0:airTime==-2.?1:(placed?5:4);
+    [[dont_unroll]] for(int ray=0;ray<rays;++ray) {
         vec3 dir=ray==0?sun:normalize((ray==1?vec3(.07,1,.13):ray==2?
-                    vec3(.43,.5,-.63):vec3(-.53,.4,.58))+.65*hit.n);
+                    vec3(.43,.5,-.63):vec3(-.53,.4,.58))+.65*n);
         float reach=ray==0?50.:12.;
         if(ray==4){dir=toward/dist;reach=dist-.01;}
         float block=dot(dir,hit.n)<=0.?0.:strataTrace(origin,dir,reach).t;

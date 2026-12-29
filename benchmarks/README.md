@@ -1,5 +1,9 @@
 # Benchmark workloads
 
+## Adjustable crossing
+
+Use `strata_bench --basin` for chart generation, dry capacity, edits and restoration. Set `SPATIAL_BASIN_LIGHTS=1` for the optional lighting breakdown with `--basin-study`, or `SPATIAL_STARTUP=1` for first-frame timings. [GEO2c evidence and controls](results/Seam.md)
+
 ## Red Basin
 
 Build `strata_bench` and run `strata_bench --basin` for the paired region trial. Use `--basin-control` and `--basin-study` with each Windows client for the seven camera comparisons. [Reproduction and scope](results/Red_Basin.md) · [Integration method](results/Rock_Beds.md)

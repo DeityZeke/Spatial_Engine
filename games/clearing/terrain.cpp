@@ -36,6 +36,7 @@ std::vector<uint32_t> Terrain::atlas(const Geology &g) {
     return result;
 }
 std::vector<unsigned> Terrain::prepare(Vec eye) {
+    if(!archive.empty() && std::max(std::abs(eye.x+96),std::abs(eye.z-672))<220)admitBasin();
     std::vector<unsigned> changed;
     // Overlap leaves at least 64 m usable above and below the camera.
     // A deadband avoids re-publishing when reversing at the same seam.
@@ -83,7 +84,7 @@ Rock Terrain::resident(Cell c) const {
     auto [x,y,z]=c;
     // A metre cache cannot certify a partial prism.
     if(layers && y>=-12 && layers->column(x+.5,z+.5))return Rock::unknown;
-    if(district && formations::BasinSite::side({x+.5,y+.5,z+.5})>=0)return Rock::unknown;
+    if(hasBasin() && formations::BasinSite::side({x+.5,y+.5,z+.5})>=0)return Rock::unknown;
     auto &p=pages[slot(x,z)];
     if(!p.ready || p.x!=base(x) || p.z!=base(z) || y<p.low || y>=p.low+height) return Rock::unknown;
     if(p.dirty&(1u<<(ring(y)/slab))) return Rock::unknown;
@@ -92,7 +93,7 @@ Rock Terrain::resident(Cell c) const {
 Rock Terrain::materialAt(Vec p) const {
     if(!(std::abs(p.x)<side/2 && std::abs(p.z)<side/2 && p.y>=-ground.depth() && p.y<=560))
         return Rock::unknown;
-    if(district && formations::BasinSite::side(p)>=0)return district->sample(p);
+    if(hasBasin() && formations::BasinSite::side(p)>=0)return district?district->sample(p):Rock::unknown;
     if(layers) {
         auto rock=layers->sample(p);
         if(rock!=Rock::unknown)return rock;
@@ -104,19 +105,37 @@ bool Terrain::free(Vec p) const {
            p.y>=-ground.depth() && p.y<=560 &&
            materialAt(p)==Rock::air;
 }
+void Terrain::retireDistantBasin(Vec eye) {
+    if(!district || fullBasin || dirtyProfile || dirtyBasin[0] || dirtyBasin[1] ||
+       std::max(std::abs(eye.x+96),std::abs(eye.z-672))<320)return;
+    archive=district->checkpoint();
+    archivedWall=district->open();
+    district.reset();
+    std::vector<uint32_t>().swap(basinWords);
+}
+void Terrain::admitBasin() {
+    if(archive.empty())return;
+    auto next=formations::BasinSite::restore(ground,archive);
+    records::valid(next.open()==archivedWall);
+    district.emplace(std::move(next));
+    save::Bytes().swap(archive);
+    fullBasin=true;
+}
 void Terrain::visit(Walker &w,unsigned mark) {
+    if(mark==9 || mark>=20)admitBasin();
     landmark=mark;
     if(inspectRim(w) || atLakes(w) || atReach(w) || atWind(w)) exact=false;
     if(mark==7 || mark==0 || mark==10)selectReach=selectLakes=false;
     follow=false;section=false;
     switch(mark) {
-    case 30:case 31:case 32:case 33:case 34:case 35:case 36:case 37:case 38:case 39: {
-        static constexpr Walker views[]{
+    case 30:case 31:case 32:case 33:case 34:case 35:case 36:case 37:case 38:case 39:case 40: {
+        static const Walker views[]{
             {{-96,-6.9,632},0,.22},{{-153,54,612},.77,-.61},
             {{-96,-7.8,666},0,-.96},{{-96,-7.8,677},0,-.96},
             {{-120,3,672},1.57079632679,.06},{{-103,2.35,672},1.57079632679,-.025},
             {{-96,-7.65,672},0,.06},{{-96,-7,683.5},0,1.34},
-            {{-96,-6.9,714},3.14,.18},{{-106,65,843},3.11,-.39}};
+            {{-96,-6.9,714},3.14,.18},{{-106,65,843},3.11,-.39},
+            {{-96,-8.02734375,708.5},0,-std::atan2(4.,.5)}};
         w=views[mark-30];
         if(!free(w.eye)) {
             auto c=profile(w.eye);
@@ -310,7 +329,8 @@ bool Terrain::followFormation(Vec previous,Vec &p,int steps) const {
         if(!col)return Space{double(ground.surface(int(std::floor(point.x)),int(std::floor(point.z)))),560.};
         if(district && previous.y>=0) {
             auto h=district->passage.clearance(point,district->open());
-            if(h>0 && previous.y<h && col->height()>0)return Space{0.,h};
+            auto sill=district->passage.floorAt(point);
+            if(h>0 && previous.y<std::max(6.,sill+h) && col->height()>0)return Space{sill,sill+h};
         }
         if(under)return Space{col->ground,col->soffit};
         return Space{col->height(),560.};
@@ -376,6 +396,13 @@ int Terrain::localRegion(const Walker &w,const std::optional<Target> &hit) const
 void Terrain::basinChanged(unsigned i,unsigned knot) {
     if(dirtyBasin[i])fullBasin=true;
     dirtyBasin[i]=knot;
+    if(dirtyBasin[0] && dirtyBasin[1]) {
+        auto &a=district->regions[0].layout();
+        auto nx=a.x.size();
+        // Avoid overlapping Vulkan copy destinations on the shared row.
+        if(*dirtyBasin[0]/nx+2==a.z.size() && *dirtyBasin[1]/nx==1 &&
+           std::abs(int(*dirtyBasin[0]%nx)-int(*dirtyBasin[1]%nx))<3)fullBasin=true;
+    }
 }
 // Pick the first occupied unit cell along the crosshair ray. Half-open ties
 // enter all crossing axes together. Unknown coverage ends the query.
@@ -392,7 +419,8 @@ std::optional<Terrain::Target> Terrain::target(const Walker &w) const {
     while(t<=14.) {
         if(shaped && shaped->metres<=t+1.e-10)return shaped;
         Vec centre{cell[0]+.5,cell[1]+.5,cell[2]+.5};
-        int side=district?formations::BasinSite::side(centre):-1;
+        int side=hasBasin()?formations::BasinSite::side(centre):-1;
+        if(side>=0 && !district)return {};
         bool chart=side>=0 || (layers && cell[1]>=-12 && layers->column(centre.x,centre.z));
         if(chart && section) {
             auto rock=materialAt(w.eye);
@@ -420,15 +448,57 @@ void Terrain::invalidate(Cell c) {
     if(p.ready && p.x==base(c[0]) && p.z==base(c[2]) && c[1]>=p.low && c[1]<p.low+height)
         p.dirty|=1u<<(ring(c[1])/slab);
 }
+bool Terrain::atWall(Vec p) const {
+    return district && !section && !district->legacy() && p.y>=0 && p.y<6 && district->passage.spans(p);
+}
+std::optional<Strata::Pocket> Terrain::hollowMeasure() const {
+    if(!district)return {};
+    auto &chart=district->regions[1];
+    if(pocketRevision!=chart.revision()) {
+        pocket=chart.pocket(-96,709);
+        pocketRevision=chart.revision();
+    }
+    return pocket;
+}
+const char *Terrain::adjust(Adjust a) {
+    if(!district || district->legacy() || district->open())return "Restore the wall before changing the cut";
+    auto next=draft;
+    switch(a) {
+    case Adjust::narrower: --next.width;break;
+    case Adjust::wider: ++next.width;break;
+    case Adjust::lower: --next.height;break;
+    case Adjust::higher: ++next.height;break;
+    case Adjust::sill: next.lip=(next.lip+1)%5;break;
+    case Adjust::crown: next.round=!next.round;break;
+    }
+    if(!next.valid())return "Tool limit reached";
+    draft=next;
+    dirtyProfile=true;
+    return "";
+}
+std::optional<formations::BasinCut> Terrain::aimedCut(const Walker &w,const std::optional<Target> &hit) const {
+    if(!district || district->open() || section || !hit || !hit->passage)return {};
+    auto &p=district->passage;
+    auto v=w.eye+w.forward()*hit->metres-p.origin;
+    if(std::abs(std::abs(v.x)-p.web)>1.e-5 || v.x*w.forward().x>=0)return {};
+    if(district->legacy()) {
+        if(!p.inside(w.eye+w.forward()*(hit->metres+.000001),true))return {};
+        return formations::BasinCut{};
+    }
+    auto next=draft;
+    next.shift=std::clamp(int(std::round(v.z*8)),-next.reach(),next.reach());
+    return next;
+}
 const char *Terrain::excavate(const Walker &w) {
     if(section) return "Return to a 3D view to dig";
     auto hit=target(w);
     if(!hit) return "Aim at rock within 14 m";
     if(hit->passage) {
-        auto p=w.eye+w.forward()*(hit->metres+.000001);
+        auto plan=aimedCut(w,hit);
+        if(!plan)return "Aim at the thin wall between the galleries";
         auto &site=*district;
-        if(site.open() || !site.passage.inside(p,true))return "Aim at the centre of the thin wall";
-        if(!site.toggle(w.eye,lantern))return "Opening rejected";
+        if(!site.excavate(site.generation(),*plan))return "Opening rejected";
+        dirtyProfile|=plan->shift!=0;
         return "Passage open    R Return wall from outside the cut";
     }
     if(hit->region>=0) {
@@ -461,6 +531,7 @@ const char *Terrain::replace(const Walker &w) {
     auto hit=target(w);
     if(district && district->open() && w.eye.y>=0 && district->passage.spans(w.eye) && w.eye.y<6) {
         if(!district->toggle(w.eye,lantern))return "Blocked    Clear the opening and light";
+        dirtyProfile|=district->opening().shift!=0;
         return "Returned original layers    Passage blocked";
     }
     if(int i=localRegion(w,hit);i>=0) {
@@ -508,10 +579,10 @@ save::Bytes Terrain::checkpoint(const Walker &w) const {
     out.data.insert(out.data.end(),rock.begin(),rock.end());
     out.data.insert(out.data.end(),survey.begin(),survey.end());
     records::seal(out);
-    if(!district)return std::move(out.data);
+    if(!hasBasin())return std::move(out.data);
     records::Writer bundle;
     bundle.put(0x35565253); // SRV5 adds the paired district to SRV4.
-    auto bytes=district->checkpoint();
+    auto bytes=district?district->checkpoint():archive;
     bundle.put(unsigned(bytes.size()));
     bundle.data.insert(bundle.data.end(),bytes.begin(),bytes.end());
     bundle.data.insert(bundle.data.end(),out.data.begin(),out.data.end());
@@ -604,6 +675,8 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
     }
     if(!basin.empty()) {
         result.district=formations::BasinSite::restore(g,basin);
+        result.draft=result.district->opening();
+        result.draft.shift=0;
         for(auto [x,y,z]:result.cuts)
             records::valid(formations::BasinSite::side({x+.5,y+.5,z+.5})<0);
     }

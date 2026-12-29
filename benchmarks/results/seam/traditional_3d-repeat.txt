@@ -1,0 +1,2 @@
+Startup Vulkan device_ms=133.398 presentation_ms=146.157 buffers_layout_ms=7.2603 read_module_ms=0.2949 compute_pipeline_ms=4.2739 commands_ms=0.0186
+Startup Terrain game_ms=0.3608 terrain_ms=26.9862 atlas_ms=324.805 window_ms=4.5155 backend_ms=291.546 before_draw_ms=10.4842 draw_ms=18.0699 until_retire_ms=4.7875 total_ms=681.555 gpu_ms=4.09219 fence_ms=4.7724

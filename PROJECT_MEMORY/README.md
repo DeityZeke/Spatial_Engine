@@ -2,6 +2,17 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-29 · GEO2c · Shaping the crossing
+
+After `d100611`. [Controls](../games/clearing/README.md#terrain) · [comparison gallery, timing logs and scope](../benchmarks/results/Seam.md) · [contract](../docs/Spatial_Information_and_Representation.md#adjustable-excavation-and-dry-capacity) · [next experiment](../docs/todo/Consolidation_and_Integration_Plan.md)
+
+- Fresh **Terrain** in either game. **Enter Tab** and aim across the wall. **[ [ − − T T T Y X I** cuts a rounded 2.5 × 3.5 m opening with an inclined sill and shows the inventory. **G W** to walk through, **R** from inside either gallery once the eye and lamp are outside the web. **Enter** then **Comma** visits the dry hollow. **X** adds 0.3125 m³ to its original 59.6322 m³ capacity. **F5/F9** keeps the accepted state. Older SRV5 saves retain the fixed opening and original vault. No wet solver changes.
+- [New vault](../examples/red_basin.hpp) places its feet on chart stations. [Checks](../tests/basin_quality.cpp) compare original and revised wedges, closed charts, skylight and the protected gallery. Both chart owners contribute to the shared normals. [BasinCut](../examples/basin_site.hpp) selects section, Z displacement, height, sill and slope. [Opening](../tests/opening.cpp) checks 15,210 combinations, material splits and a recipe 1 archive. Only the protected wall is adjustable. The rest of the seam stays locked.
+- [Terrain](../games/clearing/terrain.cpp) retires decoded CPU charts together at 320 m after publication. GPU projection stays resident. Reads return unknown until admission within 220 m or a visit. Regeneration and restore took about 22 ms. Read snapshots can retire a single side. Keep generation and stock tied to accepted edits.
+- Played and inspected both clients. Four full-HD frames per game matched `SPATIAL_BASIN_REFERENCE=1` exactly after requiring a positive hit inside the protected band. With `SPATIAL_BASIN_LIGHTS=1 --basin-study` the sealed view cost about 2.0 vs 13.3 ms on the 4070 Ti SUPER. Lower wash cost rose to 5.86–5.87 ms. `SPATIAL_STARTUP=1` localized the 23 s first launch mostly to pipeline creation. Repeat launches took about 0.68 s. No cache intervention.
+- Release passed 102/102 Vulkan, 102/102 CPU clearing and 80/80 engine only. [Matrix](../docs/Capability_Progress.md) has 170 behaviours, 114 independently checked, 16 live and four with separate integrated world checks.
+- **Next proposal GEO2d.** Compare an inclined bed with the horizontal control in a small formation inspector. Preserve exact ownership, picking, bed quantities and legacy replay. Test changing one region with an older read view. Keep expansion of water, air and the larger world on hold through the dry checks.
+
 ## 2026-12-29 · GEO2b · Red Basin
 
 After `e477435`. [Play](../games/clearing/README.md#terrain) · [gallery, timings, limits](../benchmarks/results/Red_Basin.md) · [bed integrals](../benchmarks/results/Rock_Beds.md) · [formation catalogue](../docs/research/Geographical_Formations.md) · [regional associations](../docs/research/Regional_Associations.md) · [plan](../docs/todo/Consolidation_and_Integration_Plan.md)

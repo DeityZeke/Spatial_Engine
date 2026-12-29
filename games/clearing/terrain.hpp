@@ -52,6 +52,20 @@ public:
     int diagnostic{};
     explicit Terrain(bool withStrata=true,bool withBasin=true);
     const formations::BasinSite *basin() const {return district?&*district:nullptr;}
+    bool hasBasin() const {return district || !archive.empty();}
+    bool wallOpen() const {return district?district->open():archivedWall;}
+    // The GPU keeps the last published geometry at long range. A local
+    // physical query requires admission of the exact saved generation.
+    void retireDistantBasin(Vec eye);
+    enum class Adjust { narrower,wider,lower,higher,sill,crown };
+    const char *adjust(Adjust);
+    bool atWall(Vec p) const;
+    bool atHollow(Vec p) const {return district && !section && length(p-Vec{-96,-12,709})<10;}
+    std::optional<Strata::Pocket> hollowMeasure() const;
+    std::optional<formations::BasinCut> aimedCut(const Walker &,const std::optional<Target> &) const;
+    formations::BasinCut tool() const {return district && district->open()?district->opening():draft;}
+    bool dirtyProfile{};
+    unsigned lightingStudy{};
     bool basinTour(Vec p) const {return district && (formations::BasinSite::side(p)>=0 ||
         (landmark>=30 && length(p-Vec{-96,0,672})<320));}
     int localRegion(const Walker &w,const std::optional<Target> &hit) const;
@@ -81,7 +95,7 @@ public:
     void visit(Walker &,unsigned landmark);
     void toggleSection(Walker &);
     size_t storageBytes() const {
-        return (district?district->regions[0].storageBytes()+district->regions[1].storageBytes()+basinWords.capacity()*4:0)+
+        return (district?district->regions[0].storageBytes()+district->regions[1].storageBytes()+basinWords.capacity()*4:0)+archive.capacity()+
                ground.storageBytes()+publishedChart.capacity()*4+pages.capacity()*sizeof(Page)+cuts.capacity()*sizeof(Cell)+
                (water?water->storageBytes():0)+(air?air->storageBytes():0)+(layers?layers->storageBytes():0);
     }
@@ -120,6 +134,12 @@ private:
     Geology ground;
     std::optional<Strata> layers;
     std::optional<formations::BasinSite> district;
+    formations::BasinCut draft;
+    save::Bytes archive;
+    bool archivedWall{};
+    mutable std::optional<Strata::Pocket> pocket;
+    mutable Revision pocketRevision{};
+    void admitBasin();
     std::optional<Strata::Column> profile(Vec p) const;
     std::optional<Target> shapedRay(Vec eye,Vec direction,double reach) const;
     void basinChanged(unsigned region,unsigned knot);

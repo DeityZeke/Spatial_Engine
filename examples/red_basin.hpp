@@ -78,9 +78,54 @@ inline double divide(double x,double z) {
     return h;
 }
 
-// Carve the wash under the divide. A taper in the soffit closes into each
-// bank. Tapering the roof separately keeps both entrances full height.
-inline spatial::Strata::Knot relief(double x,double z) {
+// The two feet of the vault terminate on actual X stations. Vary the
+// rise and the bank along the wash, keeping their joining line intact.
+// A moving zero of the gap would otherwise jump between diagonals.
+inline spatial::Strata::Knot vault(double x,double z,double bed,double peak,unsigned group) {
+    using spatial::Rock;
+    auto station=[](double floor,double soffit,double crest,unsigned surface){
+        auto snap=[](double y){return std::round(1024*y)/1024;};
+        return spatial::Strata::Knot{snap(floor),snap(soffit),snap(crest),
+                                    Rock::sandstone,Rock::sandstone,surface,2};
+    };
+    constexpr double toe=5.25,mouth=21.5;
+    double a=std::abs(x),b=std::abs(z);
+    if(a>=9 || b>=29)return station(peak,peak,peak,group);
+    double t=std::min(a/toe,1.);
+    double shoulder=1.-ease(mouth-3,mouth+3,b);
+    double bank=1.62+.31*std::sin(.47*z+.28*x)+.19*std::cos(.75*z-.38*x);
+    double floor=bed+shoulder*(.52*ease(.35,.8,t)+bank*square(square(t)));
+    double lip=1.-ease(mouth-3,mouth,b);
+    if(a>toe || b>mouth) {
+        double apron=std::max({lip,ease(toe,9.,a),ease(mouth+3.,29.,b)});
+        double outside=std::lerp(floor,peak,apron);
+        return station(outside,outside,outside,group);
+    }
+    double width=5.54+.59*std::sin(z*.32)+.39*std::cos(z*.6);
+    double sway=.7*std::sin(.29*z)+.4*std::cos(.72*z);
+    double loft=7.23+.4*std::sin(.63*z)+.25*std::cos(.93*x+.3*z);
+    double crown=loft*(1.-.46*square(sway/width));
+    double bias=.30*std::sin(.4*z)+.43*std::sin(.17*z);
+    double bend=.43+.14*std::sin(.32*z+.28*x);
+    double height=(crown+(x/toe)*bias)*(1.-bend*square(t)-(1.-bend)*square(square(square(t))));
+    double soffit=floor+height;
+    double crest=std::max(soffit+.75,peak);
+    // A six-sided throat follows the available edges and diagonals.
+    // Its upper rim blends into an inclined, rounded erosion profile.
+    double u=x-.5,v=z-12.;
+    double rim=std::max({std::abs(u)-2.,std::abs(v)-2.5,std::abs(u-v)-3.});
+    double r=std::hypot((u+.15*v)/3.57,v/4.29);
+    double opening=std::max(ease(0.,1.5,rim)*.14,ease(.80,1.18,r));
+    // Give the first supported row a real stone lip. Terminate its
+    // last corner on the bank, avoiding a triangle with only a gap at
+    // one vertex and only a cap at another. This defines this recipe's
+    // boundary. Thin shapes elsewhere remain valid chart contents.
+    bool exposed=rim<=0 || lip==0 || (x*z<0 && a==toe && b==mouth-.5);
+    double cap=exposed?0:std::max(.375,(crest-soffit)*opening*lip);
+    return station(floor,soffit,soffit+cap,1);
+}
+
+inline spatial::Strata::Knot relief(double x,double z,bool legacy) {
     constexpr Knob joints[]{
         {-30,-12,3.35,17.,.07},{-26,-15,2.6,23.,-.14},{-31,-18,3.6,25.,.04},
         {-27,-21,2.7,20.,.11},{-24,-25,2.4,16.,.24},{-21,-20,2.2,12.,-.05},
@@ -125,6 +170,8 @@ inline spatial::Strata::Knot relief(double x,double z) {
         double cliff=std::lerp(walk,std::max(10.5,peak),1.-ease(14.,18.,a));
         peak=std::lerp(peak,std::max(cliff,std::min(bed,-.25)),shoulder);
     }
+    if(!legacy)return vault(x,z,bed,peak,group);
+    // The original recipe signature and edits remain valid in SRV5.
     double width=5.54+.59*std::sin(z*.32)+.39*std::cos(z*.6);
     double arch=std::abs(x-.7*std::sin(.29*z)-.4*std::cos(.72*z))/width;
     double loft=7.23+.4*std::sin(.63*z)+.25*std::cos(.93*x+.3*z);
@@ -147,7 +194,7 @@ inline spatial::Strata::Knot relief(double x,double z) {
 }
 } // namespace basin_detail
 
-inline spatial::Strata::Layout redBasin(const spatial::Geology &g,unsigned region) {
+inline spatial::Strata::Layout redBasin(const spatial::Geology &g,unsigned region,bool legacy=false) {
     spatial::records::valid(region<2);
     spatial::Strata::Layout layout;
     layout.bottom=-18;
@@ -167,7 +214,7 @@ inline spatial::Strata::Layout redBasin(const spatial::Geology &g,unsigned regio
     }
     layout.nodes.reserve(layout.x.size()*layout.z.size());
     for(double z:layout.z)for(double x:layout.x) {
-        auto k=basin_detail::relief(x+96,z-672);
+        auto k=basin_detail::relief(x+96,z-672,legacy);
         double rim=std::max(std::abs(x+96),std::abs(z-672));
         if(rim>45) {
             double y=0;

@@ -1,5 +1,7 @@
 # Source code
 
+[GEO2c](../benchmarks/results/Seam.md) extends [RockPassage](rock_passage.hpp) with an offset and inclined section, area, lowest sill and volume below a height. [Strata](strata.hpp) measures a roofless pocket against the lowest escape to a chart edge. Tool detents, residency distances and the paired edit belong to the [example](../examples/basin_site.hpp) and client.
+
 [GEO2b](../benchmarks/results/Red_Basin.md) adds ordered beds, independent owner IDs, open seams and bounded face visits to [Strata](strata.hpp). [RockPassage](rock_passage.hpp) derives a piecewise planar cut from the [native cell planes](cell_shapes.hpp). Combine the two through the [district example](../examples/basin_site.hpp) for final samples and retained stock. A chart by itself still contains the stone removed by the passage.
 
 [GEO2](strata.hpp) owns a bounded terrain chart with an optional upper layer, material accounting, incident face queries, edits and replay. [Survey routing](../games/clearing/terrain.cpp) assigns a dry rectangle of the world to this provider. [The example](../examples/strata_site.hpp) owns the geology recipe. [Measurements](../benchmarks/results/Strata_Queries.md) compare independent surface and cell queries. Keep GEO1 available for the surrounding world and existing environmental sites.

@@ -7,7 +7,7 @@ namespace clearing {
 // determine intersections. Normals respect authored group breaks.
 template<class Write>
 inline void packChartRegion(const spatial::Strata &s,std::optional<unsigned> edit,
-                            std::span<uint32_t> words,Write write) {
+                            std::span<uint32_t> words,Write write,const spatial::Strata *neighbour=nullptr) {
     using namespace spatial;
     const auto &layout=s.layout();
     unsigned nx=unsigned(layout.x.size()),nz=unsigned(layout.z.size());
@@ -19,10 +19,13 @@ inline void packChartRegion(const spatial::Strata &s,std::optional<unsigned> edi
         x0=x-1;z0=z-1;width=depth=3;
     }
     std::vector<std::array<Vec,3>> normals(width*depth);
-    for(auto &f:edit?s.patch(*edit):s.surface())if(f.group) {
+    auto accumulate=[&](const Strata::Face &f,int shift) {
+        if(!f.group)return;
         auto [a,b,c]=f.triangle;
         auto n=cross(b-a,c-a);
-        for(auto i:f.knots) {
+        for(auto knot:f.knots) {
+            auto i=unsigned(int(knot)+shift);
+            if(i>=layout.nodes.size())continue;
             unsigned x=i%nx-x0,z=i/nx-z0;
             if(x>=width || z>=depth)continue;
             auto &k=layout.nodes[i];
@@ -30,7 +33,19 @@ inline void packChartRegion(const spatial::Strata &s,std::optional<unsigned> edi
             if((base?k.baseGroup:k.capGroup)==f.group && (!layout.beds.empty() || (base?k.base:k.cap)==f.rock))
                 normals[x+z*width][f.part]=normals[x+z*width][f.part]+n;
         }
-    }
+    };
+    // Share the complete incident fan at an open edge. Always accumulate
+    // the negative-Z chart first for identical results on either side.
+    auto join=[&](bool previous) {
+        auto &other=neighbour->layout();
+        int shift=previous?-int(other.nodes.size()-nx):int(layout.nodes.size()-nx);
+        double seam=previous?layout.z.front():layout.z.back();
+        neighbour->visitProjected({layout.x[x0],0,seam},{layout.x[x0+width-1],0,seam},
+                                  [&](auto &f){accumulate(f,shift);});
+    };
+    if(neighbour && !z0 && (layout.openZ&1))join(true);
+    for(auto &f:edit?s.patch(*edit):s.surface())accumulate(f,0);
+    if(neighbour && z0+depth==nz && (layout.openZ&2))join(false);
     auto bits=[](double x){return std::bit_cast<uint32_t>(float(x));};
     auto snorm=[](double d){return uint32_t(std::lround(d*511.))&1023u;};
     for(unsigned local=0;local<width*depth;++local) {

@@ -54,6 +54,10 @@ public:
     std::optional<Column> column(double x,double z) const;
     Rock rockAt(double y,Rock fallback) const;
     Rock sample(Vec) const; // unknown outside the horizontal support or below the base
+    // Open floor only. Minimum escape level to this chart's rim and
+    // volume of the connected depression just below that level.
+    struct Pocket { double spill,volume; };
+    std::optional<Pocket> pocket(double x,double z) const; // seed at a knot
     // Surface excludes the artificial perimeter and bottom unless closed is requested.
     std::vector<Face> surface(bool closed=false) const;
     // Visit whole triangles from chart cells touching the XZ rectangle.

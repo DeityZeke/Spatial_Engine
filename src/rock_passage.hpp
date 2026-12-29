@@ -17,9 +17,18 @@ public:
     Vec origin;
     double reach,web;
     Section bore,cut;
+    // In the web use w = z - origin.z - offset. Both floor and roof
+    // rise with grade * w, preserving the section's vertical clearance.
+    double offset{},sill{},grade{};
     bool spans(Vec p) const;
     bool inside(Vec p,bool open) const;
+    double floorAt(Vec p) const; // absolute Y of the candidate floor
     double clearance(Vec p,bool open) const;
+    // Geometry of the intended cut alone. Actual excavated stock may
+    // be smaller wherever the host already contains empty space.
+    double cutArea() const;
+    double cutVolumeBelow(double absoluteY) const;
+    double spillHeight() const;
     // Report actual rock to air transitions, ignoring internal joins.
     std::optional<double> first(Vec o,Vec d,double limit,bool open,
                                 const std::function<bool(Vec)> &solid) const;

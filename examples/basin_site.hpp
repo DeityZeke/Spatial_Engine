@@ -3,13 +3,42 @@
 #include "rock_passage.hpp"
 
 namespace formations {
+// A player tool, in quarter metres and signed eighth metres. Every
+// setting crosses both owners and stays within the protected shoulders.
+struct BasinCut {
+    int width=12,height=16,lip=0,shift=0;
+    bool round=false;
+    bool operator==(const BasinCut &) const=default;
+    int reach() const {return std::min({8,width-1,22-width});}
+    bool valid() const {
+        return width>=6 && width<=16 && height>=8 && height<=16 && lip>=0 && lip<=4 &&
+               shift>=-reach() && shift<=reach();
+    }
+    double offset() const {return shift*.125;}
+    double sill() const {return lip<3?lip*.5:.75;}
+    double grade() const {return lip==3?.25:lip==4?-.25:0.;}
+    spatial::RockPassage::Section section() const {
+        spatial::records::valid(valid());
+        return spatial::RockPassage::Section::shoulder(width*.125,height*.25,
+            std::min(1.,width*.125),round?5:2);
+    }
+    unsigned code() const {
+        spatial::records::valid(valid());
+        return width|(height<<5)|(lip<<10)|((shift+8)<<13)|(unsigned(round)<<18);
+    }
+    static BasinCut decode(unsigned key) {
+        BasinCut c{int(key&31),int((key>>5)&31),int((key>>10)&7),int((key>>13)&31)-8,bool(key&(1u<<18))};
+        spatial::records::valid(c.code()==key);
+        return c;
+    }
+};
 // Example policy for one dry district. A stable owner on either side of
 // the join. The small central web is a single shared, reversible cut.
 class BasinSite {
     friend class BasinRead;
-    static spatial::Strata::Layout layout(const spatial::Geology &g,unsigned side) {
+    static spatial::Strata::Layout layout(const spatial::Geology &g,unsigned side,bool legacy) {
         using spatial::Rock;
-        auto l=redBasin(g,side);
+        auto l=redBasin(g,side,legacy);
         l.owner=0x52420001+side;
         l.beds={{-18,Rock::granite},{-11,Rock::clay},{-9.5,Rock::sand},{-7.5,Rock::sandstone},
                 {-4.5,Rock::shale},{-3.75,Rock::sandstone},{1.,Rock::limestone},{1.625,Rock::shale},
@@ -18,15 +47,17 @@ class BasinSite {
         return l;
     }
     bool breached{};
+    bool original{};
+    BasinCut shape;
     spatial::Revision revision=1;
 public:
-    static constexpr unsigned version=1;
+    static constexpr unsigned version=2;
     std::array<spatial::Strata,2> regions;
     spatial::RockPassage passage{{-96,0,672},18,1,
         spatial::RockPassage::Section::shoulder(3,6,1.5,5),
         spatial::RockPassage::Section::shoulder(1.5,4,1,2)};
-    explicit BasinSite(const spatial::Geology &g)
-        :regions{spatial::Strata(layout(g,0)),spatial::Strata(layout(g,1))} {
+    explicit BasinSite(const spatial::Geology &g,bool legacy=false)
+        :original(legacy),regions{spatial::Strata(layout(g,0,legacy)),spatial::Strata(layout(g,1,legacy))} {
         auto &a=regions[0].layout(),&b=regions[1].layout();
         spatial::records::valid(a.x==b.x && a.z.back()==b.z.front());
         for(size_t i=0;i<a.x.size();++i) {
@@ -39,11 +70,32 @@ public:
         return p.z<672?0:1;
     }
     bool open() const {return breached;}
-    bool toggle(spatial::Vec eye,std::optional<spatial::Vec> lamp) {
-        auto blocked=[&](spatial::Vec p){return passage.inside(p,true) && !passage.inside(p,false);};
-        if(revision==UINT64_MAX || (breached && (blocked(eye) || (lamp && blocked(*lamp)))))return false;
+    bool legacy() const {return original;}
+    BasinCut opening() const {return shape;}
+    // A single accepted cut owns both ledger entries. Reject stale
+    // proposals before changing geometry, revision or the cached receipt.
+    spatial::Revision generation() const {return revision;}
+    bool excavate(spatial::Revision expected,BasinCut tool) {
+        if(breached || revision!=expected || revision==UINT64_MAX || !tool.valid() ||
+           (original && tool!=BasinCut{}))return false;
+        if(shape!=tool) {
+            passage.cut=tool.section();
+            passage.sill=tool.sill();
+            passage.grade=tool.grade();
+            passage.offset=tool.offset();
+            shape=tool;
+            cached.reset();
+        }
         ++revision;
-        breached=!breached;
+        breached=true;
+        return true;
+    }
+    bool toggle(spatial::Vec eye,std::optional<spatial::Vec> lamp) {
+        if(!breached)return excavate(revision,shape);
+        auto blocked=[&](spatial::Vec p){return passage.inside(p,true) && !passage.inside(p,false);};
+        if(revision==UINT64_MAX || blocked(eye) || (lamp && blocked(*lamp)))return false;
+        ++revision;
+        breached=false;
         return true;
     }
     spatial::Rock sample(spatial::Vec p) const {
@@ -95,7 +147,8 @@ private:
 public:
     spatial::save::Bytes checkpoint() const {
         spatial::records::Writer w;
-        w.put(version);w.wide(revision);w.put(breached);
+        w.put(original?1:version);w.wide(revision);w.put(breached);
+        if(!original && breached)w.put(shape.code());
         for(auto &region:regions) {
             auto bytes=region.checkpoint();
             w.put(unsigned(bytes.size()));
@@ -107,12 +160,17 @@ public:
     static BasinSite restore(const spatial::Geology &g,spatial::records::View data,bool reverse=false) {
         using namespace spatial;
         auto r=records::openChecked(data);
-        records::valid(r.get()==version);
-        BasinSite result(g);
+        auto format=r.get();
+        records::valid(format==1 || format==version);
+        BasinSite result(g,format==1);
         result.revision=r.wide();
         auto open=r.get();
         records::valid(result.revision && open==((result.revision-1)&1));
-        result.breached=open!=0;
+        if(open) {
+            auto tool=result.original?BasinCut{}:BasinCut::decode(r.get());
+            --result.revision;
+            records::valid(result.excavate(result.revision,tool));
+        }
         std::array<records::View,2> recordsBySide{r.take(r.get()),r.take(r.get())};
         records::valid(r.rest.empty());
         for(unsigned j=0;j<2;++j) {
@@ -133,14 +191,14 @@ class BasinRead {
     std::array<spatial::save::Bytes,2> saved;
     std::array<std::optional<spatial::Strata>,2> decoded;
     spatial::RockPassage passage;
-    bool open;
+    bool open,original;
 public:
     explicit BasinRead(const BasinSite &site)
         :saved{site.regions[0].checkpoint(),site.regions[1].checkpoint()},
-         passage(site.passage),open(site.open()) {}
+         passage(site.passage),open(site.open()),original(site.legacy()) {}
     void admit(const spatial::Geology &g,unsigned i) {
         auto &bytes=saved.at(i);
-        auto next=spatial::Strata::restore(BasinSite::layout(g,i),bytes);
+        auto next=spatial::Strata::restore(BasinSite::layout(g,i,original),bytes);
         for(auto &c:next.cuts())spatial::records::valid(!BasinSite::locked(next.layout(),c.knot));
         decoded[i].emplace(std::move(next));
     }

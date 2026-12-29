@@ -244,12 +244,19 @@ struct Game {
             rockView=!rockView;
         }
         else if(rockView)rockKey(k);
-        else if(k==VK_RETURN && terrain->basin())terrain->visit(player,30);
+        else if(k==VK_RETURN && terrain->hasBasin())terrain->visit(player,30);
         else if(k==VK_TAB && terrain->basinTour(player.eye))terrain->visit(player,35);
+        else if(terrain->atWall(player.eye) && (k==VK_OEM_4 || k==VK_OEM_6 ||
+                k==VK_OEM_MINUS || k==VK_OEM_PLUS || k=='T' || k=='Y')) {
+            using A=Terrain::Adjust;
+            notice=terrain->adjust(k==VK_OEM_4?A::narrower:k==VK_OEM_6?A::wider:
+                k==VK_OEM_MINUS?A::lower:k==VK_OEM_PLUS?A::higher:k=='T'?A::sill:A::crown);
+            if(*notice)until=GetTickCount64()+1400;
+        }
         else if(k=='9' && !keys[VK_SHIFT]) terrain->visit(player,20);
         else if(terrain->basinTour(player.eye) && !terrain->touring(player.eye) &&
                 (k==VK_OEM_COMMA || k==VK_OEM_PERIOD))
-            terrain->visit(player,30+((terrain->landmark>=30?terrain->landmark-30:0)+(k==VK_OEM_COMMA?9:1))%10);
+            terrain->visit(player,30+((terrain->landmark>=30?terrain->landmark-30:0)+(k==VK_OEM_COMMA?10:1))%11);
         else if((terrain->touring(player.eye) || terrain->nearFormation(player.eye)) &&
                 (k==VK_OEM_COMMA || k==VK_OEM_PERIOD))
             terrain->visit(player,20+((terrain->landmark>=20?terrain->landmark-20:0)+(k==VK_OEM_COMMA?7:1))%8);
@@ -4267,13 +4274,17 @@ int play(Style style, int argc, char **argv) {
             benchmarkArray(renderer);
             return 0;
         }
+        TerrainStartup startup(terrain);
         Game g{style};
         inspection::Assets assets;
+        startup.game=startup.mark();
         if(terrain) {
             g.terrain=std::make_unique<Terrain>(!control,!basinControl && !strataPace);
             g.terrain->visit(g.player,1);
             auto start=Profiler::Clock::now();
+            startup.terrain=start;
             assets.words=Terrain::atlas(g.terrain->world());
+            startup.atlas=startup.mark();
             std::cout<<"Relief "<<assets.words.size()*4<<" bytes, "<<Profiler::elapsed(start)<<" ms"<<std::endl;
         }
         if (inspect) {
@@ -4321,6 +4332,7 @@ int play(Style style, int argc, char **argv) {
         g.profile.right=terrain; // Keep the water and airflow readouts visible on the left.
         bool baseline = scripted || benchmark || policy==preview::Presentation::cpu;
         std::unique_ptr<Vulkan> backend;
+        startup.window=startup.mark();
         if (!baseline) {
             try {
                 backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words,(modular||surfaces)?prefix.c_str():nullptr,terrain?Terrain::tailWords:yard?g.inspection->yard->initialWords():0,modular,capacity,policy);
@@ -4332,6 +4344,7 @@ int play(Style style, int argc, char **argv) {
         }
         if (!backend)
             backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,assets.words,(modular||surfaces)?prefix.c_str():nullptr,terrain?Terrain::tailWords:yard?g.inspection->yard->initialWords():0,modular,capacity);
+        startup.backend=startup.mark();
         if(yard) {
             auto &lib=g.inspection->yard->lib;
             lib.packed.assign(assets.words.begin(),assets.words.begin()+lib.directory+lib.slots);
@@ -4353,7 +4366,7 @@ int play(Style style, int argc, char **argv) {
         if (!scripted && !benchmark && !offscreen)
             ShowWindow(display.win, SW_SHOW);
         if(paceTerrain || paceOak) {
-            pacingStudy(g,display,renderer,dir,limiter,strataPace,basinPace);
+            pacingStudy(g,display,renderer,dir,limiter,strataPace,basinPace,startup);
             return 0;
         }
         if(waterTour) {
@@ -4526,6 +4539,8 @@ int play(Style style, int argc, char **argv) {
         while (true) {
             auto frameStart=Clock::now();
             auto timing = renderer.retire();
+            // Interactive retirement also includes any intervening frame cap.
+            if(startup.active && startup.drawn!=Clock::time_point{})startup.finish(timing);
             g.lastDraw=timing;
             if (g.profile.active && g.profile.total)
                 g.profile.history[(g.profile.total-1)%Profiler::capacity].render = timing;
@@ -4589,6 +4604,10 @@ int play(Style style, int argc, char **argv) {
             auto drawing = Clock::now();
             display.draw(g, renderer);
             auto done = Clock::now();
+            if(startup.active) {
+                startup.drawing=drawing;
+                startup.drawn=done;
+            }
             if (profile.active) {
                 sample.draw = Profiler::elapsed(drawing);
                 sample.interval = std::chrono::duration<double, std::milli>(done - presented).count();

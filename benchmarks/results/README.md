@@ -1,5 +1,9 @@
 # Experimental results
 
+## Shaped excavation in Red Basin
+
+[GEO2c](Seam.md) covers adjustable cuts across two owners, the dry hollow, roof and seam comparisons, old survey replay, CPU retirement and upper gallery visibility costs. The [fixed crossing](Red_Basin.md) remains the historical control.
+
 ## Connected dry regions
 
 29 December 2026 · [Red Basin gallery, performance and replay](Red_Basin.md) · [Horizontal beds and intersecting openings](Rock_Beds.md) · [CPU records](red_basin/query.csv)

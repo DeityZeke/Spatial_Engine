@@ -1,4 +1,5 @@
 #include "strata.hpp"
+#include <queue>
 
 namespace spatial {
 namespace {
@@ -134,6 +135,45 @@ Rock Strata::sample(Vec p) const {
     if(p.y<c->ground)return rockAt(p.y,c->base);
     if(p.y>=c->soffit && p.y<c->crest)return rockAt(p.y,c->cap);
     return Rock::air;
+}
+std::optional<Strata::Pocket> Strata::pocket(double x,double z) const {
+    auto ix=std::lower_bound(chart.x.begin(),chart.x.end(),x);
+    auto iz=std::lower_bound(chart.z.begin(),chart.z.end(),z);
+    if(ix==chart.x.end() || iz==chart.z.end() || *ix!=x || *iz!=z)return {};
+    unsigned nx=unsigned(chart.x.size()),nz=unsigned(chart.z.size());
+    unsigned seed=unsigned(ix-chart.x.begin()+(iz-chart.z.begin())*nx);
+    auto y=[&](unsigned i){return chart.nodes[i].ground;};
+    // A linear triangle connects its submerged vertices exactly along
+    // its edges. Include only the two actual diagonals incident at i.
+    using Entry=std::pair<double,unsigned>;
+    std::priority_queue<Entry,std::vector<Entry>,std::greater<>> queue;
+    std::vector<double> cost(chart.nodes.size(),std::numeric_limits<double>::infinity());
+    queue.emplace(cost[seed]=y(seed),seed);
+    double spill=y(seed);
+    while(!queue.empty()) {
+        auto [level,i]=queue.top();
+        queue.pop();
+        if(level!=cost[i])continue;
+        if(i%nx==0 || i/nx==0 || i%nx==nx-1 || i/nx==nz-1) {spill=level;break;}
+        for(unsigned n:{i-1,i+1,i-nx,i+nx,i-nx-1,i+nx+1}) {
+            double candidate=std::max(level,y(n));
+            if(candidate<cost[n])queue.emplace(cost[n]=candidate,n);
+        }
+    }
+    if(spill<=y(seed))return {};
+    double volume=0;
+    for(unsigned row=0;row+1<nz;++row)for(unsigned col=0;col+1<nx;++col) {
+        auto area=.5*(chart.x[col+1]-chart.x[col])*(chart.z[row+1]-chart.z[row]);
+        for(bool second:{false,true}) {
+            auto [a,b,c]=ids(row*nx+col,second);
+            if(std::min({cost[a],cost[b],cost[c]})>=spill)continue;
+            for(auto i:{a,b,c})if(chart.nodes[i].soffit<chart.nodes[i].crest)return {};
+            Levels inverted{-y(a),-y(b),-y(c)};
+            std::sort(inverted.begin(),inverted.end());
+            volume+=area*above(inverted,-spill);
+        }
+    }
+    return Pocket{spill,volume};
 }
 template<class F> void Strata::emit(Ids tri,F add) const {
     bool gap=false,roof=false;

@@ -30,11 +30,37 @@ struct FramePacer {
     }
 };
 
+// Observe existing startup work and the first submitted frame. No
+// extra draw, queue wait or cache reset. Vulkan phases nest in backend.
+struct TerrainStartup {
+    using Clock=Profiler::Clock;
+    using Stamp=Clock::time_point;
+    bool active{};
+    Stamp start{},game{},terrain{},atlas{},window{},backend{},drawing{},drawn{};
+    explicit TerrainStartup(bool survey) {
+        auto enabled=std::getenv("SPATIAL_STARTUP");
+        active=survey && enabled && std::string_view(enabled)=="1";
+        start=mark();
+    }
+    Stamp mark() const {return active?Clock::now():Stamp{};}
+    void finish(const preview::FrameStats &frame) {
+        auto end=Clock::now();
+        auto ms=[](Stamp a,Stamp b){return std::chrono::duration<double,std::milli>(b-a).count();};
+        std::cout<<"Startup Terrain game_ms="<<ms(start,game)<<" terrain_ms="<<ms(game,terrain)
+                 <<" atlas_ms="<<ms(terrain,atlas)<<" window_ms="<<ms(atlas,window)
+                 <<" backend_ms="<<ms(window,backend)<<" before_draw_ms="<<ms(backend,drawing)
+                 <<" draw_ms="<<ms(drawing,drawn)<<" until_retire_ms="<<ms(drawn,end)
+                 <<" total_ms="<<ms(start,end)<<" gpu_ms="<<frame.computeMs
+                 <<" fence_ms="<<frame.waitMs<<std::endl;
+        active=false;
+    }
+};
+
 // Warm up upload and shader work separately. Every run spans the same
 // 75 ticks, irrespective of the number of submitted views. Time from
 // launch of one loop to the next after pacing and the single fence.
 void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem::path &dir,
-                 const FramePacer &limiter,bool strata,bool basin) {
+                 const FramePacer &limiter,bool strata,bool basin,TerrainStartup &startup) {
     using Clock=Profiler::Clock;
     auto requested=preview::name(g.profile.requested);
     auto file=std::string(basin?(g.terrain->basin()?"basin":"unextended"):strata?(g.terrain->formation()?"strata":"geo1"):g.terrain?"terrain":"oak")+"-pace-"+(g.style==Style::grid?"grid-":"mesh-")+
@@ -57,8 +83,11 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
     auto run=[&](const char *scene) {
         for(int i=0;i<12;++i) {
             messages();
+            if(startup.active)startup.drawing=Clock::now();
             display.draw(g,renderer);
-            renderer.retire();
+            if(startup.active)startup.drawn=Clock::now();
+            auto first=renderer.retire();
+            if(startup.active)startup.finish(first);
         }
         bool water=g.terrain && g.terrain->liquid();
         auto wet=water?g.terrain->checkpoint(g.player):save::Bytes{};
@@ -127,6 +156,13 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
         s.visit(g.player,30);run("approach");
         s.visit(g.player,31);run("mesa");
         s.visit(g.player,35);run("blocked");
+        if(s.basin() && std::getenv("SPATIAL_BASIN_LIGHTS")) {
+            s.lightingStudy=1;run("primary");
+            s.lightingStudy=2;run("sun");
+            s.lightingStudy=4;run("full_chart");
+            s.lightingStudy=0;s.lantern=g.player.eye;run("placed");
+            s.lantern.reset();
+        }
         if(s.basin())s.excavate(g.player);
         run("breach");
         s.visit(g.player,36);run("seam");

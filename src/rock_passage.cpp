@@ -25,34 +25,44 @@ bool RockPassage::spans(Vec p) const {
     auto v=p-origin;
     return std::abs(v.x)<=reach && std::abs(v.z)<=bore.halfWidth;
 }
+double RockPassage::floorAt(Vec p) const {
+    if(std::abs(p.x-origin.x)>=web)return origin.y;
+    return origin.y+sill+grade*(p.z-origin.z-offset);
+}
 double RockPassage::clearance(Vec p,bool open) const {
     auto v=p-origin;
     if(std::abs(v.x)>reach)return 0;
-    if(std::abs(v.x)<web)return open?cut.roof(v.z):0;
+    if(std::abs(v.x)<web)return open?cut.roof(v.z-offset):0;
     return bore.roof(v.z);
 }
 bool RockPassage::inside(Vec p,bool open) const {
-    return p.y>=origin.y && p.y<origin.y+clearance(p,open);
+    double floor=floorAt(p);
+    return p.y>=floor && p.y<floor+clearance(p,open);
+}
+double RockPassage::spillHeight() const {
+    return origin.y+sill-std::abs(grade)*cut.halfWidth;
 }
 std::optional<double> RockPassage::first(Vec eye,Vec d,double limit,bool open,
                                          const std::function<bool(Vec)> &solid) const {
     records::valid(length(d)>0 && std::isfinite(length(d)+limit+length(eye)) && limit>=0);
     d=d*(1./length(d));
     Vec o=eye-origin;
-    if(std::abs(o.z)>limit+bore.halfWidth || std::abs(o.x)>limit+reach ||
-       o.y< -limit || o.y>limit+bore.height)return {};
+    double dz=std::abs(grade)*cut.halfWidth;
+    if(std::abs(o.z)>limit+std::max(bore.halfWidth,std::abs(offset)+cut.halfWidth) ||
+       std::abs(o.x)>limit+reach || o.y<std::min(0.,sill-dz)-limit ||
+       o.y>limit+std::max(bore.height,sill+dz+cut.height))return {};
     std::optional<double> best;
-    auto span=[&](const Section &s,double left,double right) {
+    auto span=[&](const Section &s,double left,double right,Vec start,Vec rate) {
         double lo=-1e30,hi=1e30;
-        auto plane=[&](double offset,double rate) {
-            if(std::abs(rate)<1.e-12) {if(offset<0)lo=1.e30;}
-            else if(rate>0)hi=std::min(hi,offset/rate);
-            else lo=std::max(lo,offset/rate);
+        auto plane=[&](double distance,double speed) {
+            if(std::abs(speed)<1.e-12) {if(distance<0)lo=1.e30;}
+            else if(speed>0)hi=std::min(hi,distance/speed);
+            else lo=std::max(lo,distance/speed);
         };
-        plane(o.x-left,-d.x);plane(right-o.x,d.x);plane(o.y,-d.y);
+        plane(start.x-left,-rate.x);plane(right-start.x,rate.x);plane(start.y,-rate.y);
         for(double side:{1.,-1.}) {
-            plane(s.halfWidth-o.z*side,d.z*side);
-            for(auto [k,h]:s.limits)plane(h+k*side*o.z-o.y,d.y-k*side*d.z);
+            plane(s.halfWidth-start.z*side,rate.z*side);
+            for(auto [k,h]:s.limits)plane(h+k*side*start.z-start.y,rate.y-k*side*rate.z);
         }
         if(hi<=lo)return;
         for(double t:{lo,hi})if(t>=0 && t<=limit && (!best || t<*best)) {
@@ -61,18 +71,23 @@ std::optional<double> RockPassage::first(Vec eye,Vec d,double limit,bool open,
             if(rock(p+d*.000001)!=rock(p-d*.000001))best=t;
         }
     };
-    span(bore,-reach,-web);span(bore,web,reach);
-    if(open)span(cut,-web,web);
+    span(bore,-reach,-web,o,d);span(bore,web,reach,o,d);
+    if(open) {
+        // Transform the complete ray to the cut's unsheared coordinates.
+        // Keep the transformed rate unnormalised so t stays in metres.
+        double w=o.z-offset;
+        span(cut,-web,web,{o.x,o.y-sill-grade*w,w},{d.x,d.y-grade*d.z,d.z});
+    }
     return best;
 }
 namespace {
 // Clip a graph triangle by affine inequalities. A fan integral of
 // linear height over XZ is area times the average corner value.
 // A convex clip adds at most one vertex. Start at three, then allow
-// four strip planes, up to nine competing roof planes and two height
+// four strip planes, up to nine competing roof planes and three height
 // cuts. Coalesce exact endpoints when an edge passes through a vertex.
 struct Polygon {
-    std::array<Vec,18> points;
+    std::array<Vec,19> points;
     size_t n{};
     void append(Vec p) {
         if(n && points[n-1]==p)return;
@@ -104,24 +119,54 @@ template<class F> double integral(const Polygon &input,F f) {
         sum+=cross(p[i-1]-p[0],p[i]-p[0]).y*(f(p[0])+f(p[i-1])+f(p[i]))/6.;
     return sum;
 }
+// Integrate both YZ halves in their own section frame. The shear that
+// tilts the sill preserves area, with level measured above its centre.
+double sectionArea(const RockPassage::Section &s,double grade,double level) {
+    records::valid(!s.limits.empty() && s.limits.size()<=10);
+    double total=0;
+    for(double sign:{-1.,1.}) {
+        Polygon p;
+        p.append({0,0,0});p.append({0,s.height,0});
+        p.append({0,s.height,s.halfWidth});p.append({0,0,s.halfWidth});
+        for(auto [k,h]:s.limits)p=clip(p,[&](Vec v){return h+k*v.z-v.y;});
+        p=clip(p,[&](Vec v){return level-sign*grade*v.z-v.y;});
+        for(size_t i=2;i<p.size();++i)total+=.5*cross(p[i-1]-p[0],p[i]-p[0]).x;
+    }
+    return total;
+}
+}
+double RockPassage::cutArea() const {
+    return sectionArea(cut,0.,cut.height);
+}
+double RockPassage::cutVolumeBelow(double absoluteY) const {
+    records::valid(std::isfinite(absoluteY));
+    if(absoluteY<=spillHeight())return 0.;
+    return 2.*web*sectionArea(cut,grade,absoluteY-origin.y-sill);
 }
 Strata::Ledger RockPassage::removed(const Strata &chart,bool apertureOnly) const {
     auto &beds=chart.layout().beds;
-    records::valid(!beds.empty() && origin.y>=chart.layout().bottom);
+    double rise=apertureOnly?grade:0.,base=apertureOnly?sill:0.;
+    auto centre=origin;
+    if(apertureOnly)centre.z+=offset;
     Strata::Ledger result{};
     auto &section=apertureOnly?cut:bore;
+    double low=base-std::abs(rise)*section.halfWidth,high=base+std::abs(rise)*section.halfWidth;
+    records::valid(!beds.empty() && origin.y+low>=chart.layout().bottom);
     records::valid(!section.limits.empty() && section.limits.size()<=10);
     Vec extent{apertureOnly?web:reach,0,section.halfWidth};
-    chart.visitProjected(origin-extent,origin+extent,[&](const Strata::Face &f) {
+    chart.visitProjected(centre-extent,centre+extent,[&](const Strata::Face &f) {
         auto [a,b,c]=f.triangle;
-        a=a-origin;b=b-origin;c=c-origin;
+        a=a-centre;b=b-centre;c=c-centre;
         if(std::min({a.z,b.z,c.z})>=section.halfWidth || std::max({a.z,b.z,c.z})<=-section.halfWidth ||
-           std::min({a.x,b.x,c.x})>=reach || std::max({a.x,b.x,c.x})<=-reach || std::max({a.y,b.y,c.y})<=0)return;
+           std::min({a.x,b.x,c.x})>=extent.x || std::max({a.x,b.x,c.x})<=-extent.x ||
+           std::max({a.y,b.y,c.y})<=low)return;
         for(double sign:{-1.,1.}) {
             Polygon tri;
             for(auto v:{a,b,c})tri.append({v.x,v.y,v.z*sign});
             auto p=clip(tri,[](Vec v){return v.z;});
             p=clip(p,[&](Vec v){return section.halfWidth-v.z;});
+            auto floor=[&](Vec v){return base+sign*rise*v.z;};
+            p=clip(p,[&](Vec v){return v.y-floor(v);});
             if(p.size()<3)continue;
             auto strip=[&](double left,double right){
                 auto part=clip(p,[&](Vec v){return v.x-left;});
@@ -133,16 +178,22 @@ Strata::Ledger RockPassage::removed(const Strata &chart,bool apertureOnly) const
                     for(auto l:section.limits)if(k!=l.slope)
                         segment=clip(segment,[&](Vec v){return l.intercept+l.slope*v.z-roof(v);});
                     if(segment.size()<3)continue;
-                    // Signed volume between this boundary and y, clipped
-                    // at the crown. Ceilings contribute with negative area.
+                    // At each XZ point integrate the overlap of [bed,face]
+                    // with [floor,top]. Discard faces below the floor and
+                    // beds above the top first. Subtract the two excesses
+                    // from the positive face-to-bed height. A reversed
+                    // ceiling contributes the same integral negatively.
+                    auto top=[&](Vec v){return floor(v)+roof(v);};
                     auto above=[&](double y) {
-                        if(y>=section.height)return 0.;
-                        y=std::max(0.,y);
-                        auto q=clip(segment,[&](Vec v){return roof(v)-y;});
-                        return integral(q,[&](Vec v){return v.y-y;})-
-                               integral(q,[&](Vec v){return v.y-roof(v);});
+                        if(y>=high+section.height)return 0.;
+                        y=std::max(low,y);
+                        auto q=clip(segment,[&](Vec v){return top(v)-y;});
+                        double amount=integral(q,[&](Vec v){return v.y-y;})-
+                                      integral(q,[&](Vec v){return v.y-top(v);});
+                        if(y<high)amount-=integral(q,[&](Vec v){return floor(v)-y;});
+                        return amount;
                     };
-                    double lower=above(0);
+                    double lower=above(low);
                     for(size_t j=0;j<beds.size();++j) {
                         auto upper=j+1==beds.size()?0.:above(beds[j+1].base-origin.y);
                         result[unsigned(beds[j].rock)].volume+=sign*(lower-upper);

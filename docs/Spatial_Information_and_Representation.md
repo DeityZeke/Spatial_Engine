@@ -24,6 +24,14 @@ Both native assets and [passage sections](../src/rock_passage.cpp) read the same
 
 Within the district, resolve the chart and subtract the selected passage before reporting material. A solid point uses the highest horizontal bed base at or below its elevation. An edit intersects all crossed beds even if the face centroid lies in just one. The initial voids are excluded from retained inventory. The shared cut is charged once, separately from each chart's ordinary excavation stock. [Integration and limits](../benchmarks/results/Rock_Beds.md) describe the dry case. Fluid consumers would still need complete connected volumes, clipped boundary areas and revision-coherent transfer on edits.
 
+### Adjustable excavation and dry capacity
+
+[GEO2c](../benchmarks/results/Seam.md) treats a preview as a query. A single accepted edit records a section, a displacement along Z, a sill and a cross slope. In section coordinates, subtract the offset from Z, then subtract the sill and the slope times local Z from Y. This shear preserves volume. Stock must still be clipped in world space against both owners, each bed and any existing void. The low point of the section and its volume below a plane are properties of this cut. They say nothing by themselves about downstream connectivity.
+
+A [dry depression](../src/strata.cpp) has a different contract. For a seed knot on one open floor, find the lowest level at which its submerged component can escape to the chart perimeter. Integrate positive depth within that component just below escape. Reject a missing knot, a seed with no storage or an overlapping roof. The chart edge is an explicit outlet assumption. A wider catchment would need evidence across its neighbours.
+
+The client can retain a distant rendering after retiring both decoded charts. The accepted checkpoint remains available. Point queries within retired support return unknown until readmission. Visual interpolation can use incident faces from both owners, while each chart keeps its own inventory. This experiment supports a single guarded wall and synchronous publication.
+
 ## 1. Information model
 
 A domain establishes a frame and a space in which providers can describe information. A provider implements particular services over a support (shape, region, path or object membership). A channel names a typed property; a medium or owner can qualify a channel. An object identity is stable independently of the shape, current address or storage layout used to describe it. Resource ownership, where enabled, is a separate obligation.
