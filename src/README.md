@@ -1,5 +1,7 @@
 # Source code
 
+[StrataCell](strata_cell.hpp) derives the occupied prisms inside one box from a supported chart. A valid empty result, missing coverage and unsupported geometry have different treatment. Use the returned ledger for the intersection. The client owns admission and subsequent subtraction. [Provider contract](../docs/Spatial_Information_and_Representation.md#intersecting-floors) · [GEO2h trial](../benchmarks/results/Chisel.md)
+
 [GEO2f](../benchmarks/results/Joint.md) adds sparse differences between two planes to roofless [Strata](strata.hpp) charts. Use [the composition contract](../docs/Spatial_Information_and_Representation.md#intersecting-floors) for lower or upper envelopes, clipping, original edit handles and inclined material volumes.
 
 [GEO2e](../benchmarks/results/Fit.md) adds a bounded patch of per-row X positions and a diagonal mask to [Strata](strata.hpp). Use `stationX` for a knot's physical coordinate. The grid indices remain stable within a recipe. [Local placement contract](../docs/Spatial_Information_and_Representation.md#fixed-boundaries-and-local-station-placement)

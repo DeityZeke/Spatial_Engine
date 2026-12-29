@@ -1,5 +1,9 @@
 # Benchmark workloads
 
+## Red Basin outcrop
+
+[GEO2h measurements](results/Chisel.md) use `chisel_bench` for clipping, inventory and replay, `chisel_hits` for first contact and material agreement, and `SPATIAL_CHISEL_STUDY=1` with `--basin-study` for both games. The [CPU study](results/Chisel_CPU.md) distinguishes temporary geometry, live exceptions and checkpoint costs.
+
 ## Intersections and shapes
 
 [GEO2f](results/Joint.md) runs the Geography GPU study, the optional `joint_hits` contact and section comparison, [CPU transects and material inventories](results/Joint_CPU.md) using `joint_bench`, and [corner and fitting experiments](results/Profiles.md) using `profiles_bench`. Use both CPU benchmark orders before interpreting edit costs.

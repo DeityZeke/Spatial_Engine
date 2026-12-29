@@ -66,7 +66,11 @@ vec2 cellUV(vec2 point,vec2 origin,vec2 opposite,vec2 widths) {
 int faceCode(int root,int part) {
     return int((words[root+5]>>(part==0?0u:4u))&15u);
 }
+#ifdef STRATA_BASIN_CUTS
+bool removedFace(vec3 o,vec3 d,float t,bool entering);
+#else
 bool hollow(vec3 p);
+#endif
 ivec3 shapeGrid(bool basin);
 StrataHit traceRegion(vec3 o,vec3 d,float limit,bool basin) {
     StrataHit miss=StrataHit(-1.,0,0,vec2(0),vec3(0));
@@ -167,7 +171,11 @@ StrataHit traceRegion(vec3 o,vec3 d,float limit,bool basin) {
                 }
                 int part=fold?0:j;
                 vec3 n=normalize(vec3(-dx[j],1.,-dz[j]))*(part==1?-1.:1.);
+#ifdef STRATA_BASIN_CUTS
+                if(basin && removedFace(o,d,q,part==1?slope[j]>0.:slope[j]<0.))continue;
+#else
                 if(basin && hollow(o+d*q))continue;
+#endif
                 hit=StrataHit(q,a,part,uv,n);
             }
         }

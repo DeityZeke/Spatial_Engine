@@ -69,6 +69,8 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
     if(fitStudy)file=std::string(g.terrain->basin()->fitted()?"fit-":"original-")+file;
     bool towerStudy=basin && g.terrain->basin() && std::getenv("SPATIAL_TOWER_STUDY");
     if(towerStudy)file=std::string(g.terrain->basin()->joined()?"joined-":"prior-")+file;
+    bool chiselStudy=basin && g.terrain->basin() && g.terrain->basin()->outcrop() && std::getenv("SPATIAL_CHISEL_STUDY");
+    if(chiselStudy)file="chisel-"+file;
     std::ofstream out(dir/file);
     out.exceptions(std::ios::failbit|std::ios::badbit);
     out<<"scene,pass,cap,requested,effective,frames,wall_ms,loop_fps,p50_ms,p95_ms,p99_ms,max_ms,"
@@ -184,6 +186,23 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
         s.visit(g.player,36);run("seam");
         s.visit(g.player,39);run("far");
         s.visit(g.player,20);run("gates");
+        if(chiselStudy) {
+            s.visit(g.player,49);run("intact");
+            auto carve=[&](unsigned expected) {
+                s.excavate(g.player);
+                records::valid(s.basin()->scars().size()==expected);
+            };
+            carve(1);run("mixed");
+            carve(2);carve(3);run("deep");
+            s.visit(g.player,51);run("wide");
+            for(int i=0;i<3;++i)s.replace(g.player);
+            s.visit(g.player,52);s.chiselLevel=6;
+            run("close");
+            carve(1);run("fine");
+            for(unsigned i=2;i<=32;++i)carve(i);
+            run("fine_32");
+            s.visit(g.player,51);run("wide_32");
+        }
     } else if(strata) {
         auto &s=*g.terrain;
         s.visit(g.player,20);run("gates");

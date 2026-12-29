@@ -1,5 +1,5 @@
 #pragma once
-#include "strata.hpp"
+#include "strata_cell.hpp"
 
 // GEO2g derived geometry control. One material, square footprints and
 // upward-facing piecewise planar tops. Caps are internal cell limits.
@@ -10,64 +10,10 @@ using spatial::Triangle;
 using spatial::Strata;
 using spatial::records::valid;
 
-struct Polygon {
-    // Starting with a triangle each axis clip adds at most one corner.
-    // A child footprint needs up to four side planes and two Y planes.
-    Vec p[9];
-    unsigned n;
-    explicit Polygon(Triangle t):p{t.a,t.b,t.c},n(3){}
-    Polygon():n(0){}
-    void push(Vec v) {valid(n<9);p[n++]=v;}
-    Polygon clip(int axis,double level,bool below) const {
-        Polygon out;
-        if(!n)return out;
-        Vec a=p[n-1];
-        for(unsigned i=0;i<n;++i) {
-            Vec b=p[i];
-            double u=a[axis]-level,v=b[axis]-level;
-            if((u<0 && v>0) || (u>0 && v<0)) {
-                // Use the same direction on a shared edge.
-                auto lo=u<0?a:b,hi=u<0?b:a;
-                auto q=lo+(hi-lo)*((level-lo[axis])/(hi[axis]-lo[axis]));
-                if(axis==0)q.x=level;
-                if(axis==1)q.y=level;
-                if(axis==2)q.z=level;
-                out.push(q);
-            }
-            if(below?v<=0:v>=0)out.push(b);
-            a=b;
-        }
-        return out;
-    }
-    template<class Emit> void fan(Emit emit) const {
-        for(unsigned i=2;i<n;++i) {
-            Triangle t{p[0],p[i-1],p[i]};
-            if(cross(t.b-t.a,t.c-t.a).y>0.)emit(t);
-        }
-    }
-};
+using spatial::strata_clip::Polygon;
+using spatial::strata_clip::band;
+using spatial::strata_clip::volume;
 
-// Restrict the occupied prism beneath a polygon to one Y interval.
-// The sloped part ends exactly where a horizontal cap begins. Clamping
-// just the original corner heights would distort the contact location.
-template<class Emit> void band(const Polygon &p,double low,double high,Emit emit) {
-    bool above=false,inside=false;
-    for(unsigned i=0;i<p.n;++i) {
-        above|=p.p[i].y>high;
-        inside|=p.p[i].y>low;
-    }
-    if(!inside)return;
-    if(above) {
-        auto cap=p.clip(1,high,false);
-        for(unsigned i=0;i<cap.n;++i)cap.p[i].y=high;
-        cap.fan(emit);
-    }
-    p.clip(1,low,false).clip(1,high,true).fan(emit);
-}
-
-inline double volume(Triangle t,double bottom) {
-    return cross(t.b-t.a,t.c-t.a).y*((t.a.y-bottom)+(t.b.y-bottom)+(t.c.y-bottom))/6.;
-}
 inline double roof(std::span<const Triangle> pieces,double bottom,double x,double z) {
     for(auto t:pieces) {
         Vec a=t.b-t.a,b=t.c-t.a,o=Vec{x,0,z}-t.a;

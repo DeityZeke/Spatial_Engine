@@ -51,7 +51,7 @@ public:
     bool reuseVertical=true;
     int diagnostic{};
     explicit Terrain(bool withStrata=true,bool withBasin=true,
-                     formations::BasinSite::Recipe recipe=formations::BasinSite::Recipe::joined);
+                     formations::BasinSite::Recipe recipe=formations::BasinSite::Recipe::outcrop);
     const formations::BasinSite *basin() const {return district?&*district:nullptr;}
     bool hasBasin() const {return district || !archive.empty();}
     bool wallOpen() const {return district?district->open():archivedWall;}
@@ -66,6 +66,17 @@ public:
     std::optional<formations::BasinCut> aimedCut(const Walker &,const std::optional<Target> &) const;
     formations::BasinCut tool() const {return district && district->open()?district->opening():draft;}
     bool dirtyProfile{};
+    bool dirtyChips{};
+    unsigned chiselLevel{};
+    double chiselSize() const {return .5/(1u<<chiselLevel);}
+    bool nearOutcrop(Vec p) const {
+        return district && district->outcrop() && p.x>=-116 && p.x<=-99 && p.z>=619 && p.z<=639;
+    }
+    std::optional<Box> aimedCell(const Walker &,const std::optional<Target> &) const;
+    bool usingChisel(const Walker &w,const std::optional<Target> &hit) const {
+        return aimedCell(w,hit).has_value() || (nearOutcrop(w.eye) &&
+            (!hit || section || (landmark>=49 && landmark<=52)));
+    }
     unsigned lightingStudy{};
     bool basinTour(Vec p) const {return district && (formations::BasinSite::side(p)>=0 ||
         (landmark>=30 && length(p-Vec{-96,0,672})<320));}
@@ -96,7 +107,8 @@ public:
     void visit(Walker &,unsigned landmark);
     void toggleSection(Walker &);
     size_t storageBytes() const {
-        return (district?district->regions[0].storageBytes()+district->regions[1].storageBytes()+basinWords.capacity()*4:0)+archive.capacity()+
+        return (district?district->regions[0].storageBytes()+district->regions[1].storageBytes()+
+                district->scars().capacity()*sizeof(Box)+basinWords.capacity()*4:0)+archive.capacity()+
                ground.storageBytes()+publishedChart.capacity()*4+pages.capacity()*sizeof(Page)+cuts.capacity()*sizeof(Cell)+
                (water?water->storageBytes():0)+(air?air->storageBytes():0)+(layers?layers->storageBytes():0);
     }
@@ -111,6 +123,7 @@ public:
     const char *excavate(const Walker &);
     const char *replace(const Walker &);
     bool section{},exact{},follow{};
+    std::optional<Walker> beforeSlice;
     unsigned torch{};
     std::optional<Vec> lantern;
     bool streams=true;

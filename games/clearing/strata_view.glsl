@@ -1,8 +1,10 @@
+#define STRATA_BASIN_CUTS
 #include "chart.glsl"
 // The district carries material beds and two cell-derived shoulder
 // profiles, packed once alongside the physical station heights.
 int header(){return int(abs(district));}
 float datum(int k){return uintBitsToFloat(words[header()+k]);}
+#include "chisel.glsl"
 int bedRock(float y) {
     int h=header(),m=0;
     for(int i=0;i<int(words[h+2]);++i){
@@ -12,7 +14,7 @@ int bedRock(float y) {
     return m;
 }
 vec3 boreOrigin(){return vec3(datum(104),datum(105),datum(106));}
-bool hollow(vec3 p){
+bool inBore(vec3 p){
     vec3 v=p-boreOrigin();
     if(v.y<0. || abs(v.x)>datum(107) || abs(v.z)>datum(56))return false;
     int offset=abs(v.x)<datum(108)?80:56;
@@ -25,6 +27,10 @@ bool hollow(vec3 p){
     for(int i=0;i<count;++i)
         if(v.y>=datum(offset+3+2*i)+datum(offset+2+2*i)*abs(v.z))return false;
     return true;
+}
+bool hollow(vec3 p){return inBore(p) || chiseled(p);}
+bool removedFace(vec3 o,vec3 d,float t,bool entering) {
+    return inBore(o+d*t) || chiseledContact(o,d,t,entering);
 }
 ivec3 shapeGrid(bool basin){
     if(basin)return ivec3(header()+128,int(words[header()]),int(words[header()+1]));
@@ -95,7 +101,7 @@ StrataHit strataTrace(vec3 o,vec3 d,float limit){
     // Inside the protected central rock all exposed faces are from
     // the subtraction. No chart triangle can cut this ray before its
     // first exit. The portals still need the full regional comparison.
-    bool firstBore=district!=0. && airTime!=-4. && abs(o.x+96.)<12. && hollow(o);
+    bool firstBore=district!=0. && airTime!=-4. && abs(o.x+96.)<12. && inBore(o);
     if(firstBore) {
         best=passageHit(o,d,limit,best);
         // Only a confirmed face bounds the ray. A grazing miss may
@@ -105,14 +111,16 @@ StrataHit strataTrace(vec3 o,vec3 d,float limit){
             if(abs(o.x+96.+d.x*limit)<12.)return best;
         }
     }
-    [[dont_unroll]] for(int i=0;i<(district==0.?1:2);++i){
+    [[dont_unroll]] for(int i=rows==0.?1:0;i<(district==0.?1:2);++i){
         StrataHit q=traceRegion(o,d,limit,i==1);
         if(q.t>=0. && q.t<limit){best=q;limit=q.t;}
     }
     if(district!=0. && !firstBore)best=passageHit(o,d,limit,best);
+    if(district!=0.)best=chiselHit(o,d,limit,best);
     return best;
 }
 
+#ifndef STRATA_TRACE_ONLY
 vec3 strataShade(StrataHit hit,vec3 d) {
     int i=hit.root,j=hit.part,m=faceCode(i,j==3?0:j);
     float t=hit.t;
@@ -134,6 +142,19 @@ vec3 strataShade(StrataHit hit,vec3 d) {
             cornerNormal(last,fan.z,n,m)*weights.z+cornerNormal(mid,fan.y,n,m)*weights.y);
     }
     if(basin)m=bedRock(p.y-.0001*hit.n.y);
+    // Intersect the tool with the actual face. Convert the coordinate
+    // gaps to distances along that plane. An axis normal to the face
+    // cannot draw a border, even on a flush wall of an earlier cut.
+    if(basin && hudOn!=0. && inspectMode==0. && wetArea.w<0.) {
+        float side=-wetArea.w;
+        vec3 q=p-wetArea.xyz,gap=min(q,side-q);
+        if(all(greaterThanEqual(gap,vec3(-.00004)))) {
+            vec3 rate=sqrt(max(vec3(0.),1.-hit.n*hit.n));
+            vec3 edge=mix(vec3(side),gap/max(rate,vec3(.001)),greaterThan(rate,vec3(.001)));
+            float width=min(.075*side,max(.00008,t*.0017));
+            if(min(edge.x,min(edge.y,edge.z))<width)return vec3(.55,1.,.82);
+        }
+    }
     // Preview only on the actual web face under the survey tool. The
     // local dry view can borrow the two unused wet-area components.
     if(basin && j==4 && district>0. && probe.z==0. && wetArea.y==1. && inspectMode==0.
@@ -167,7 +188,11 @@ vec3 strataShade(StrataHit hit,vec3 d) {
     if(inspectMode==1.)return albedo;
     if(inspectMode==2.)return n*.5+.5;
     if(inspectMode==3.)return mix(pigment(m)*.43,pigment(m),max(n.y,0.));
-    vec3 origin=p+.006*hit.n;
+    // Stay close to small carved walls, including the original slope
+    // at the lip of a recess. Elsewhere keep the previous shadow bias.
+    bool fine=j==5 || (basin && words[header()+112]!=0u &&
+        cutContains(p,cutVector(header()+114)-.01,cutVector(header()+117)+.01));
+    vec3 origin=p+(fine?.00035:.006)*hit.n;
     float skyLight=0.,sunlight=0.;
     // Trace against the physical faces for both sun and sky. A point
     // under the lintel sees a different hemisphere than the crest.
@@ -201,3 +226,4 @@ vec3 strataShade(StrataHit hit,vec3 d) {
         light+=vec3(10.,5.4,2.3)*dot(n,toward/dist)*pow(1.-dist*dist/(beacon.w*beacon.w),2.)/(.3+dist*dist);
     return mix(displayRange(albedo*light*ao),mist,1.-exp(-.00087*t));
 }
+#endif

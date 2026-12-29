@@ -106,7 +106,7 @@ bool Terrain::free(Vec p) const {
            materialAt(p)==Rock::air;
 }
 void Terrain::retireDistantBasin(Vec eye) {
-    if(!district || fullBasin || dirtyProfile || dirtyBasin[0] || dirtyBasin[1] ||
+    if(!district || fullBasin || dirtyProfile || dirtyChips || dirtyBasin[0] || dirtyBasin[1] ||
        std::max(std::abs(eye.x+96),std::abs(eye.z-672))<320)return;
     archive=district->checkpoint();
     archivedWall=district->open();
@@ -126,9 +126,10 @@ void Terrain::visit(Walker &w,unsigned mark) {
     landmark=mark;
     if(inspectRim(w) || atLakes(w) || atReach(w) || atWind(w)) exact=false;
     if(mark==7 || mark==0 || mark==10)selectReach=selectLakes=false;
-    follow=false;section=false;
+    follow=false;section=false;beforeSlice.reset();
     switch(mark) {
-    case 41:case 42:case 43:case 44:case 45:case 46:case 47:case 48: {
+    case 41:case 42:case 43:case 44:case 45:case 46:case 47:case 48:
+    case 49:case 50:case 51:case 52: {
         // Matched eye and target across the east mesa and tower recipes.
         static constexpr struct {Vec from,to;} poses[]{
             {{-74.35,17.2,653},{-66.8,14.3,646}},
@@ -138,7 +139,11 @@ void Terrain::visit(Walker &w,unsigned mark) {
             {{-82.5,-3.2,642},{-82.5,-4.35,645}},
             {{-79.25,-2,644},{-81.5,-3.65,645.85}},
             {{-79,10,650.5},{-83,3,649.65}},
-            {{-76,7,633},{-84,-.7,647}}};
+            {{-76,7,633},{-84,-.7,647}},
+            {{-105.77,-4.32,626.7},{-105.77,-4.32,630}},
+            {{-104.55,-4.06,627.1},{-105.77,-4.32,629.2}},
+            {{-101,1.6,621},{-106,-5,631}},
+            {{-105.75390625,-4.31640625,629.08},{-105.75390625,-4.31640625,630}}};
         auto [from,to]=poses[mark-41];
         auto d=to-from;
         w={from,std::atan2(d.x,d.z),std::atan2(d.y,std::hypot(d.x,d.z))};
@@ -325,7 +330,16 @@ void Terrain::toggleSection(Walker &w) {
     follow=false;
     section=!section;
     if(section) {
+        if(nearOutcrop(w.eye) && !district->scars().empty()) {
+            beforeSlice=w;
+            auto b=district->scars().back();
+            w.eye=(b.lo+b.hi)*.5;
+            chiselLevel=unsigned(std::ilogb(.5/(b.hi.x-b.lo.x)));
+        }
         w.pitch=w.yaw=0;
+    } else if(beforeSlice && free(beforeSlice->eye)) {
+        w=*beforeSlice;
+        beforeSlice.reset();
     } else if(!free(w.eye)) {
         auto col=profile(w.eye);
         w.eye.y=(col?col->height():ground.surface(int(std::floor(w.eye.x)),int(std::floor(w.eye.z))))+2.4;
@@ -350,6 +364,24 @@ bool Terrain::followFormation(Vec previous,Vec &p,int steps) const {
             if(h>0 && previous.y<std::max(6.,sill+h) && col->height()>0)return Space{sill,sill+h};
         }
         if(under)return Space{col->ground,col->soffit};
+        if(district && !district->scars().empty() && nearOutcrop(point)) {
+            // Find the connected air interval at the previous eye
+            // height, or follow the top if the path is outside a cut.
+            auto floor=col->height();
+            Vec test{point.x,previous.y,point.z};
+            double low=district->vacant(test)?std::min(previous.y,floor):floor;
+            double high=low;
+            bool changed;
+            do {
+                changed=false;
+                for(auto b:district->scars()) {
+                    if(!b.contains({point.x,b.lo.y,point.z}) || b.hi.y<low || b.lo.y>high)continue;
+                    if(b.lo.y<low){low=b.lo.y;changed=true;}
+                    if(b.hi.y>high){high=b.hi.y;changed=true;}
+                }
+            } while(changed);
+            return Space{low,high>=floor?560.:high};
+        }
         return Space{col->height(),560.};
     };
     bool below=a && a->roof() && previous.y<a->soffit;
@@ -393,12 +425,22 @@ std::optional<Terrain::Target> Terrain::shapedRay(Vec eye,Vec d,double reach) co
     if(auto q=layers->first(eye,d,reach))best=Target{{},q->face.rock,q->metres,q};
     if(!district || std::abs(eye.x+96)>64+reach || std::abs(eye.z-672)>64+reach)return best;
     auto &site=*district;
-    auto accept=[&](Vec p){return !site.passage.inside(p,site.open());};
+    auto step=d*(1.e-7/length(d));
+    auto accept=[&](Vec p){
+        if(site.passage.inside(p,site.open()))return false;
+        if(site.scars().empty() || !nearOutcrop(p))return true;
+        return !site.vacant(Geology::solid(site.regions[0].sample(p+step))?p+step:p-step);
+    };
     for(int i=0;i<2;++i) {
         auto q=site.regions[i].first(eye,d,reach,accept);
         if(q && (!best || q->metres<best->metres))best=Target{{},q->face.rock,q->metres,q,i};
     }
     auto rock=[&](Vec p){return Geology::solid(site.sample(p));};
+    if(auto t=formations::Outcrop::first(site.scars(),eye,d,reach,rock);
+        t && (!best || *t<best->metres)) {
+        auto p=eye+d*((*t+1.e-7)/length(d));
+        best=Target{{},site.sample(p),*t,{},0};
+    }
     auto t=site.passage.first(eye,d,reach,site.open(),rock);
     if(t && (!best || *t<best->metres)) {
         Vec p=eye+d*((*t+.000001)/length(d));
@@ -506,6 +548,12 @@ std::optional<formations::BasinCut> Terrain::aimedCut(const Walker &w,const std:
     next.shift=std::clamp(int(std::round(v.z*8)),-next.reach(),next.reach());
     return next;
 }
+std::optional<Box> Terrain::aimedCell(const Walker &w,const std::optional<Target> &hit) const {
+    if(section || !district || !district->outcrop() || !hit || hit->region!=0)return {};
+    auto p=w.eye+w.forward()*(hit->metres+1.e-7);
+    if(!formations::Outcrop::bounds.contains(p))return {};
+    return formations::Outcrop::cell(p,chiselSize());
+}
 const char *Terrain::excavate(const Walker &w) {
     if(section) return "Return to a 3D view to dig";
     auto hit=target(w);
@@ -519,6 +567,13 @@ const char *Terrain::excavate(const Walker &w) {
         return "Passage open    R Return wall from outside the cut";
     }
     if(hit->region>=0) {
+        if(auto box=aimedCell(w,hit)) {
+            if(district->scars().size()>=formations::Outcrop::capacity)return "Chisel limit    R Restore last cut";
+            if(!district->carve(district->generation(),*box))return "Overlapping cut    [ Smaller chisel";
+            dirtyChips=true;
+            return "Carved rock    X Deeper    R Restore";
+        }
+        if(!hit->shaped || usingChisel(w,hit))return "Aim inside the outcrop";
         auto &s=district->regions[hit->region];
         auto &q=hit->shaped.value();
         if(district->protectedKnot(hit->region,q.knot) || !s.dig(s.revision(),q.knot,q.face.part))
@@ -546,6 +601,15 @@ bool Terrain::localStock(const Walker &w,const std::optional<Target> &hit) const
 }
 const char *Terrain::replace(const Walker &w) {
     auto hit=target(w);
+    if(usingChisel(w,hit)) {
+        if(district->scars().empty())return "No chisel cuts to restore";
+        auto b=district->scars().back();
+        auto blocked=[&](Vec p){return b.contains(p) && Geology::solid(district->regions[0].sample(p));};
+        if((!section && blocked(w.eye)) || (lantern && blocked(*lantern)))return "Clear the cut and light first";
+        if(!district->mend(district->generation()))return "Return failed";
+        dirtyChips=true;
+        return "Last chisel cut restored";
+    }
     if(district && district->open() && w.eye.y>=0 && district->passage.spans(w.eye) && w.eye.y<6) {
         if(!district->toggle(w.eye,lantern))return "Blocked    Clear the opening and light";
         dirtyProfile|=district->opening().shift!=0;
@@ -556,7 +620,7 @@ const char *Terrain::replace(const Walker &w) {
         if(s.cuts().empty())return "No cuts to return on this side";
         auto trial=s;
         if(!trial.replace(trial.revision()))return "Return failed";
-        auto blocked=[&](Vec p){return Geology::solid(trial.sample(p)) &&
+        auto blocked=[&](Vec p){return !district->vacant(p) && Geology::solid(trial.sample(p)) &&
               !district->passage.inside(p,district->open());};
         if((!section && blocked(w.eye)) || (lantern && blocked(*lantern)))
             return "Return blocked    Move away or remove light";
@@ -692,6 +756,10 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
     }
     if(!basin.empty()) {
         result.district=formations::BasinSite::restore(g,basin);
+        if(!result.district->scars().empty()) {
+            auto b=result.district->scars().back();
+            result.chiselLevel=unsigned(std::ilogb(.5/(b.hi.x-b.lo.x)));
+        }
         result.draft=result.district->opening();
         result.draft.shift=0;
         for(auto [x,y,z]:result.cuts)

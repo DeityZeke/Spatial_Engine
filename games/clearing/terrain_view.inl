@@ -51,14 +51,14 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     }
     if(t.hasBasin()) {
         cam.hillZ=float(Terrain::districtStart)*(t.wallOpen()?-1.f:1.f);
-        if(t.fullBasin || t.dirtyProfile || t.dirtyBasin[0] || t.dirtyBasin[1]) {
+        if(t.fullBasin || t.dirtyProfile || t.dirtyChips || t.dirtyBasin[0] || t.dirtyBasin[1]) {
             std::vector<Vulkan::Write> writes;
             packBasin(t,[&](unsigned offset,auto words){
                 writes.push_back({Terrain::districtStart+offset,words});
                 g.profile.pending.upload+=words.size_bytes();
             });
             renderer.uploadWords(writes);
-            t.fullBasin=t.dirtyProfile=false;
+            t.fullBasin=t.dirtyProfile=t.dirtyChips=false;
             t.dirtyBasin={};
         }
         t.retireDistantBasin(w.eye);
@@ -72,6 +72,13 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     bool local=t.waterView(w);
     bool tool=t.atWall(w.eye);
     auto hit=g.show?t.target(w):std::optional<Terrain::Target>{};
+    auto cell=t.aimedCell(w,hit);
+    bool shaping=t.usingChisel(w,hit);
+    auto chip=cell?t.basin()->preview(*cell):std::optional<StrataCell>{};
+    if(chip) {
+        for(int a=0;a<3;++a)cam.fire[a]=float(cell->lo[a]);
+        cam.burn=-float(t.chiselSize());
+    } else if(shaping && t.section)cam.burn=-float(t.chiselSize());
     auto plan=tool?t.aimedCut(w,hit):std::optional<formations::BasinCut>{};
     if(plan) {
         cam.fire[0]=float(plan->offset());
@@ -147,7 +154,12 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     int side=t.localRegion(w,hit);
     line(14,14,mint,"TERRAIN    /    4 km    /    %s    %s",mode,t.section?"":basin?(t.flatFacets?"Basin facets":"Red Basin"):gorge?(t.flatFacets?"GEO2 facets":"GEO2"):local?"Wet cells":t.exact?"Cells":"Relief");
     line(14,46,cream,"X  %.1f    Y  %.1f    Z  %.1f m",w.eye.x,w.eye.y,w.eye.z);
-    if(side>=0) {
+    if(shaping) {
+        auto q=Strata::total(t.basin()->chips());
+        if(q.volume<.001)line(705,14,sand,"Chips    %.3f mL    %.3f g",q.volume*1e6,q.mass*1000);
+        else line(705,14,sand,"Chips    %.3f L    %.3f kg",q.volume*1000,q.mass);
+        line(705,46,mint,"%s    /    %zu cuts",hit?Geology::name(hit->kind):"Outcrop",t.basin()->scars().size());
+    } else if(side>=0) {
         auto &s=t.basin()->regions[side];
         auto q=Strata::total(s.stock());
         line(705,14,sand,"Region %c    %.3f m3    %.1f kg",'A'+side,q.volume,q.mass);
@@ -181,7 +193,28 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     bool twin=t.atLakes(w);
     bool ridge=t.atReach(w);
     if(basin) {
-        if(w.eye.x>=-87 && w.eye.x<=-75 && w.eye.z>=632 && w.eye.z<=652 &&
+        if(shaping) {
+            double mm=t.chiselSize()*1000;
+            if(chip) {
+                auto q=Strata::total(chip->ledger);
+                if(q.volume<.001)line(14,115,mint,"Chisel  %.7g mm    Selected    %.3f mL    %.3f g",mm,q.volume*1e6,q.mass*1000);
+                else line(14,115,mint,"Chisel  %.7g mm    Selected    %.3f L    %.3f kg",mm,q.volume*1000,q.mass);
+            } else line(14,115,sand,"Chisel  %.7g mm    %s",mm,t.section?"Section    [ ] Zoom":
+                        cell?"Overlapping cut    [ Smaller chisel":"Aim at the sculpted outcrop");
+            if(t.ledger) {
+                auto &stock=t.basin()->chips();
+                unsigned row=146;
+                for(unsigned i=1;i<stock.size();++i) {
+                    auto selected=chip?chip->ledger[i].volume:0.;
+                    if(selected<=0 && stock[i].volume<=0)continue;
+                    bool litres=std::max(selected,stock[i].volume)>=.001;
+                    double scale=litres?1000.:1.e6;
+                    line(14,row,cream,"%s    %s    Selected %.3f    Recovered %.3f",
+                         Geology::name(Rock(i)),litres?"L":"mL",selected*scale,stock[i].volume*scale);
+                    row+=31;
+                }
+            }
+        } else if(w.eye.x>=-87 && w.eye.x<=-75 && w.eye.z>=632 && w.eye.z<=652 &&
            (w.eye.x< -79 || t.landmark<41 || t.landmark>44)) {
             constexpr const char *poses[]={"Wall foot    X Cut","East corner","Rear saddle","Overview"};
             auto kind=t.basin()->joined()?"Joined":"Original";
@@ -203,11 +236,11 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             line(14,115,mint,"Upper crossing   %s    Wall stock   %.2f m3    %.2f t",
                 t.basin()->open()?"Open":"Blocked",receipt.volume,receipt.mass/1000);
         }
-        if(t.ledger)for(unsigned i=0;i<2;++i) {
+        if(t.ledger && !shaping)for(unsigned i=0;i<2;++i) {
             auto q=Strata::total(t.basin()->regions[i].stock());
             line(14,146+31*i,cream,"Region %c    %.4f m3    %.1f kg    %.1f kJ",'A'+i,q.volume,q.mass,q.energy/1000);
         }
-        if(t.ledger && t.basin()->open() && !t.atHollow(w.eye)) {
+        if(t.ledger && !shaping && t.basin()->open() && !t.atHollow(w.eye)) {
             auto stock=t.basin()->stock();
             line(14,208,sand,"Wall m3    Sandstone %.2f    Limestone %.2f    Shale %.2f",
                 stock[unsigned(Rock::sandstone)].volume,stock[unsigned(Rock::limestone)].volume,
@@ -291,14 +324,16 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         caption(14,438,"F7 Ridge    F8 Roof    F11 Inside    X Open    R Return    I Stats    P Pause    N Step",mint);
         caption(14,470,"Comma Reverse    Period Turn    Minus Speed    / Arrows    M Cells    1 Vista",sand);
     } else if(basin) {
-        caption(14,438,"Ins Tower   End Mesa   Tab Wall   Enter , Hollow   X Cut   R Restore   I Stock   M Facets",mint);
+        caption(14,438,shaping?(t.section?"C  Return    Del  Outcrop views    [ ] Zoom    R Restore    I Stock    Ctrl Slow":
+                "Del  Outcrop views    [ ] Size    X Carve    R Restore    I Stock    Ctrl Slow    M Facets"):
+                "Del Outcrop   Ins Tower   End Mesa   Tab Wall   Enter , Hollow   X Cut   R Restore   I Stock",mint);
         line(14,470,sand,"Comma / period  Tour    9 Stone gates    B Inspect    %s",views[t.diagnostic]);
     } else if(gorge) {
         line(14,438,mint,"9 Stone gates    Comma / period  Tour    M Facets    B Inspect    %s",views[t.diagnostic]);
         caption(14,470,t.basin()?"Enter Red Basin    2 Cave mouth    X Cut    R Return    C Slice":
                 "1 Vista    2 Cave mouth    Shift 9 Lake    X Cut    R Return    C Slice",sand);
     } else if(!twin && !ridge) {
-        if(!t.section) line(14,438,mint,"Enter Canyon   Ins Tower   End Mesa   Z Ridge   J Pools   7 Basin   K Drop   9 Gates   B %s",views[t.diagnostic]);
+        if(!t.section) line(14,438,mint,"Enter Canyon   Del Outcrop   Ins Tower   End Mesa   Z Ridge   J Pools   7 Basin   9 Gates   B %s",views[t.diagnostic]);
         caption(14,470,"1 Vista    2 Cave mouth    3 Chamber    4 Vein    5 Section    6 High view    M Cells    L Lamp",sand);
     }
     caption(14,502,t.section?"A D  Across    Q E  Height    W S  Slice depth    Shift  Fast    1 - 4  Return to 3D":

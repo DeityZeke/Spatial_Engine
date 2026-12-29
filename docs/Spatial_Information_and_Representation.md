@@ -64,6 +64,10 @@ One triangular support can yield three exposed triangles. This is a local surfac
 
 In the [shape inspector](../examples/shape_inspector.hpp), corner heights, diagonal, bend and segment count define piecewise planar support. Compile it onto a conforming chart before admitting edits. Neighbours agree along a whole edge, including bend breakpoints. Changing those source parameters creates another specimen. [Vertical clipping](../benchmarks/results/Stack_Fit.md) instead partitions already accepted planes. Derived pieces have no independent inventory, revision or save authority. Re-evaluating a curve with more segments can change the solid.
 
+[GEO2h](../benchmarks/results/Chisel.md) adds a sparse subtraction to a bounded part of a survey. [StrataCell](../src/strata_cell.hpp) clips the accepted floor and the horizontal beds to a box. It returns transient pieces and their per-material amounts. Discard the pieces after preview or admission. The recorded exception is the empty box within this owner's support. Occupancy is the original solid less the union of admitted boxes. Only their occupied intersections move into chip stock.
+
+The [site](../examples/basin_site.hpp) protects the incident stations, rejects overlapping tools and rebuilds the ledger from the recipe and ordered cuts. This permits independent replay of unrelated station edits. Direct reads of the original station chart still describe the uncut substrate. Use site queries for current material, including undercuts. A retired chart yields unknown until readmission even where an edit is known. The GPU projection, picked face and transient clip have no authority to mint stock.
+
 ## 1. Information model
 
 A domain establishes a frame and a space in which providers can describe information. A provider implements particular services over a support (shape, region, path or object membership). A channel names a typed property; a medium or owner can qualify a channel. An object identity is stable independently of the shape, current address or storage layout used to describe it. Resource ownership, where enabled, is a separate obligation.

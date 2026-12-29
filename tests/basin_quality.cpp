@@ -248,7 +248,7 @@ void centralRock(const formations::BasinSite &site) {
 
 int main() {
     Geology g;
-    formations::BasinSite site(g);
+    formations::BasinSite site(g,formations::BasinSite::Recipe::joined);
     fittedRidges(g,site);
     tower(g,site);
     Stats old,fresh;

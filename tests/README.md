@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## Local terrain excavation
+
+[Cell checks](strata_cell.cpp) integrate known planes, partition parents, exercise clipped profiles and reject unsupported geometry. [Survey checks](chisel.cpp) verify the fixed rim, partial recovery from two beds, failure atomicity, shared faces, occupied return guards, incremental uploads, original surveys and regional restart. [GEO2h measurements](../benchmarks/results/Chisel.md) include the optional Vulkan comparison.
+
 ## Intersecting slopes
 
 [Folds](folds.cpp) integrates analytic plane pairs across 64 placements, checks oriented closed surfaces, first hits, hidden extrema, dipping beds, failed cuts and replay. [Geography](geography.cpp) compares the sparse payload with both complete input surfaces at interior probes, then checks local and paired edits against a fresh publication. [Profiles](profiles.cpp) checks corner orientation, native shape equivalences, edge compatibility, volumes and 259,200 independent rays. [GEO2f results](../benchmarks/results/Joint.md)

@@ -1,5 +1,9 @@
 # Experimental results
 
+## Cutting a profiled outcrop
+
+[First contacts, player views and rendering](Chisel.md) · [Material by layer, local derivation and 128 cuts](Chisel_CPU.md)
+
 ## Terrain and playable profiles
 
 [Red Basin and shape inspector](Tower.md) · [Tower foot errors, contact costs and inventories](Tower_CPU.md) · [Deriving stacked cells and splitting them locally](Stack_Fit.md)

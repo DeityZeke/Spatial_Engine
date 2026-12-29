@@ -630,7 +630,8 @@ void main(){
     if(mode==3.) {
         c=rockScene(normalize(forward*974.+right*pix.x+cross(right,forward)*pix.y));
     } else if(mode==2.) {
-        vec3 p=eye+vec3(pix.x,-pix.y,0)/18.;
+        float scale=wetArea.w<0.?-wetArea.w/160.:1./18.;
+        vec3 p=eye+vec3(pix.x,-pix.y,0)*scale;
         int m=material(ivec3(floor(p)));
         bool shaped=shapedPoint(p);
         if(shaped)m=strataSample(p);

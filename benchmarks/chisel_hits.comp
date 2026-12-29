@@ -1,0 +1,26 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_control_flow_attributes : require
+layout(local_size_x=8,local_size_y=8) in;
+layout(std430,binding=0) writeonly buffer Results {uint result[];};
+layout(std430,binding=1) readonly buffer Chart {uint words[];};
+// One packed basin starts at word 0. A signed, nonzero fraction
+// selects it with header() == 0. There is no second survey chart.
+const float chartStart=128.,cols=0.,rows=0.,airTime=0.;
+float district;
+bool basinAt(vec2 p){return p.x>=-160. && p.x< -32. && p.y>=608. && p.y<736.;}
+#define STRATA_TRACE_ONLY
+#include "../games/clearing/strata_view.glsl"
+
+void main() {
+    uint id=gl_GlobalInvocationID.y*1920+gl_GlobalInvocationID.x;
+    uint base=words[3],count=words[base];
+    if(id>=count)return;
+    district=words[120]==0u?.5:-.5;
+    int i=int(base+1+6*id);
+    vec3 o=cutVector(i),d=normalize(cutVector(i+3));
+    float depth=strataTrace(o,d,14.).t;
+    result[id]=floatBitsToUint(depth);
+    result[id+count]=uint(strataSample(o));
+    result[id+2*count]=uint(strataSample(o+d*(depth+.00025)));
+}

@@ -252,6 +252,18 @@ struct Game {
             terrain->visit(player,terrain->landmark>=41 && terrain->landmark<44?terrain->landmark+1:41);
         else if(k==VK_INSERT && terrain->hasBasin())
             terrain->visit(player,terrain->landmark>=45 && terrain->landmark<48?terrain->landmark+1:45);
+        else if(k==VK_DELETE && terrain->hasBasin()) {
+            terrain->visit(player,terrain->landmark>=49 && terrain->landmark<52?terrain->landmark+1:49);
+            if(!terrain->basin()->outcrop()) {
+                notice="Earlier survey    Start fresh for the outcrop";
+                until=GetTickCount64()+2200;
+            }
+        }
+        else if((k==VK_OEM_4 || k==VK_OEM_6) && terrain->usingChisel(player,terrain->target(player))) {
+            auto &level=terrain->chiselLevel;
+            if(k==VK_OEM_4 && level<6)++level;
+            if(k==VK_OEM_6 && level)--level;
+        }
         else if(k==VK_TAB && terrain->basinTour(player.eye))terrain->visit(player,35);
         else if(terrain->atWall(player.eye) && (k==VK_OEM_4 || k==VK_OEM_6 ||
                 k==VK_OEM_MINUS || k==VK_OEM_PLUS || k=='T' || k=='Y')) {
@@ -1848,8 +1860,9 @@ struct Game {
             if(keys['E'] || keys['Q']) terrain->follow=false;
             if(terrain->follow)priorEye=player.eye;
             else priorEye.reset();
+            double scale=terrain->nearOutcrop(player.eye)?terrain->chiselSize()*2:1.;
             terrain->move(player,keys['W']-keys['S'],keys['D']-keys['A'],keys['E']-keys['Q'],
-                          (keys[VK_SHIFT]?54.:keys[VK_CONTROL]?1.5:6.)*World::step);
+                          (keys[VK_SHIFT]?54.:keys[VK_CONTROL]?1.5*scale:terrain->section?6.*scale:6.)*World::step);
             return;
         }
         if(machine || pairedLab()) {
@@ -4309,9 +4322,11 @@ int play(Style style, int argc, char **argv) {
             using Recipe=formations::BasinSite::Recipe;
             auto v2=std::getenv("SPATIAL_BASIN_V2");
             auto v3=std::getenv("SPATIAL_BASIN_V3");
+            auto v4=std::getenv("SPATIAL_BASIN_V4");
             g.terrain=std::make_unique<Terrain>(!control,!basinControl && !strataPace,
                 v2 && std::string_view(v2)=="1"?Recipe::vault:
-                (v3 && std::string_view(v3)=="1") || std::getenv("SPATIAL_FIT_STUDY")?Recipe::fitted:Recipe::joined);
+                (v3 && std::string_view(v3)=="1") || std::getenv("SPATIAL_FIT_STUDY")?Recipe::fitted:
+                (v4 && std::string_view(v4)=="1") || std::getenv("SPATIAL_TOWER_STUDY")?Recipe::joined:Recipe::outcrop);
             g.terrain->visit(g.player,1);
             auto start=Profiler::Clock::now();
             startup.terrain=start;

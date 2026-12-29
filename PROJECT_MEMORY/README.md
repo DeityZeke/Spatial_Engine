@@ -2,6 +2,18 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-29 · GEO2h · Carve into a persistent profile
+
+After `c83f9b7`. [Gallery and GPU data](../benchmarks/results/Chisel.md) · [Clipping and history](../benchmarks/results/Chisel_CPU.md) · [Terrain](../games/clearing/README.md#terrain) · [Plan](../docs/todo/Consolidation_and_Integration_Plan.md)
+
+- Both **Terrain.cmd** clients start fresh Red Basin surveys on recipe 5. **Delete** cycles face, oblique, overview and close-up. At the face use **I X X**. The first 500 mm cut recovers 72.741 L shale and 12.394 L sandstone, the next 125 L rock. **C** centres a section on the last cut. **C** again returns to the previous camera if clear. **R** restores the latest cut. Clear the player and any light. **F5** replaces the client's slot. **F9** retains the saved recipe and chooses the latest cut size. V1–4 stay intact. `SPATIAL_BASIN_V4=1` starts the prior recipe.
+- For a fresh fine trial press **Delete** four times then **[** six times. **X** chips out 0.229 mL of shale at 7.8125 mm. **]** doubles the width. Hold **Ctrl** to move slowly. A large tool crossing an earlier fine cut is refused. Only this 8 × 10 × 8 m dry patch accepts the chisel. Horizontal beds, no roof and at most 128 disjoint cuts. The shaped slope remains on the accepted chart. The cutter has axis-aligned faces.
+- [StrataCell](../src/strata_cell.hpp) derives transient prisms from the original floor and bed intervals. [Outcrop](../examples/outcrop.hpp) adds profile rises with an unchanged rim on A. [BasinSite](../examples/basin_site.hpp) owns sparse exceptions, protects the knots and exposes current samples, retained material and chip stock. Keep wall, station and chip ledgers distinct. Read through the site for physical queries. Restore replays the cuts. The GPU projection can outlive the decoded site at distance. Physical reads return unknown while retired.
+- At 7.8125 mm the selected cell cost 0.895 µs and 1,080 B vs 16.85 µs and 17,456 B for 27. At 128 cuts the site checkpoint reached 1,112 B from 88, live box capacity 6,144 B. Undo and recut grew to 78.24 µs. The renderer updates 32 B plus 16 B per current cut. The close-up with 32 fine cuts added 0.087–0.100 ms GPU per frame across the two clients. One pipeline creation took 24.51 s.
+- Played both games with isolated slots through inspection, cuts, undo, fresh and prior saves. Fixed near-plane misses and a displaced thin wedge by evaluating exits in station coordinates. All 290,000 [GPU comparisons](../benchmarks/chisel_hits.cpp) agreed within 0.123 mm with matching sampled materials. Release passed 111/111 Vulkan, 111/111 CPU clearing and 87/87 engine only. Matrix 176 behaviours, 120 checked locally, 19 live and four separately verified in the survey. Consulted the companion's storage fixture for concepts only.
+- **Suggested GEO2i.** Cross smaller cuts with a larger tool. Account only for newly removed rock and preserve each undo. Compare the flat list with grouped or merged support, including dispersed cuts, boundary hits, memory and replay. Keep water and air paused. The previous tower's rear and east fitting errors and cold shader startup remain open.
+
+
 ## 2026-12-29 · GEO2g · Red Basin tower and playable corner profiles
 
 After `fed0fb6`. [Gallery and GPU checks](../benchmarks/results/Tower.md) · [Contacts and mass](../benchmarks/results/Tower_CPU.md) · [Stacked boundary study](../benchmarks/results/Stack_Fit.md) · [Controls](../games/clearing/README.md#geography) · [Plan](../docs/todo/Consolidation_and_Integration_Plan.md)

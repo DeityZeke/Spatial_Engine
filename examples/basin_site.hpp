@@ -1,5 +1,6 @@
 #pragma once
 #include "red_basin.hpp"
+#include "outcrop.hpp"
 #include "rock_passage.hpp"
 
 namespace formations {
@@ -37,14 +38,15 @@ struct BasinCut {
 class BasinSite {
     friend class BasinRead;
 public:
-    enum class Recipe : unsigned { original=1, vault=2, fitted=3, joined=4 };
-    static constexpr unsigned version=unsigned(Recipe::joined);
+    enum class Recipe : unsigned { original=1, vault=2, fitted=3, joined=4, outcrop=5 };
+    static constexpr unsigned version=unsigned(Recipe::outcrop);
 private:
     static spatial::Strata::Layout layout(const spatial::Geology &g,unsigned side,Recipe recipe) {
         using spatial::Rock;
         auto l=redBasin(g,side,recipe==Recipe::original);
         if(recipe>=Recipe::fitted && !side)fitEastMesa(l);
-        if(recipe==Recipe::joined && !side)joinTower(l);
+        if(recipe>=Recipe::joined && !side)joinTower(l);
+        if(recipe==Recipe::outcrop && !side)Outcrop::build(l);
         l.owner=0x52420001+side;
         l.beds={{-18,Rock::granite},{-11,Rock::clay},{-9.5,Rock::sand},{-7.5,Rock::sandstone},
                 {-4.5,Rock::shale},{-3.75,Rock::sandstone},{1.,Rock::limestone},{1.625,Rock::shale},
@@ -56,13 +58,15 @@ private:
     Recipe recipe;
     BasinCut shape;
     spatial::Revision revision=1;
+    std::vector<spatial::Box> cuts;
+    spatial::Strata::Ledger removed{};
 public:
     std::array<spatial::Strata,2> regions;
     spatial::RockPassage passage{{-96,0,672},18,1,
         spatial::RockPassage::Section::shoulder(3,6,1.5,5),
         spatial::RockPassage::Section::shoulder(1.5,4,1,2)};
-    BasinSite(const spatial::Geology &g,bool legacy):BasinSite(g,legacy?Recipe::original:Recipe::joined) {}
-    explicit BasinSite(const spatial::Geology &g,Recipe r=Recipe::joined)
+    BasinSite(const spatial::Geology &g,bool legacy):BasinSite(g,legacy?Recipe::original:Recipe::outcrop) {}
+    explicit BasinSite(const spatial::Geology &g,Recipe r=Recipe::outcrop)
         :recipe(r),regions{spatial::Strata(layout(g,0,r)),spatial::Strata(layout(g,1,r))} {
         auto &a=regions[0].layout(),&b=regions[1].layout();
         spatial::records::valid(a.x==b.x && a.z.back()==b.z.front());
@@ -78,7 +82,41 @@ public:
     bool open() const {return breached;}
     bool legacy() const {return recipe==Recipe::original;}
     bool fitted() const {return recipe>=Recipe::fitted;}
-    bool joined() const {return recipe==Recipe::joined;}
+    bool joined() const {return recipe>=Recipe::joined;}
+    bool outcrop() const {return recipe==Recipe::outcrop;}
+    const auto &scars() const {return cuts;}
+    const auto &chips() const {return removed;}
+    bool vacant(spatial::Vec p) const {return Outcrop::removed(cuts,p);}
+    std::optional<spatial::StrataCell> preview(spatial::Box b) const {
+        if(!outcrop() || !Outcrop::valid(b))return {};
+        for(auto other:cuts)if(Outcrop::overlap(other,b))return {};
+        auto cell=spatial::StrataCell::derive(regions[0],b);
+        if(!cell || spatial::Strata::total(cell->ledger).volume<=0)return {};
+        return cell;
+    }
+    bool carve(spatial::Revision expected,spatial::Box b) {
+        if(expected!=revision || revision==UINT64_MAX || cuts.size()>=Outcrop::capacity)return false;
+        auto cell=preview(b);
+        if(!cell)return false;
+        cuts.push_back(b);
+        for(unsigned i=1;i<removed.size();++i)
+            removed[i]=spatial::Geology::inventory(spatial::Rock(i),removed[i].volume+cell->ledger[i].volume);
+        ++revision;
+        return true;
+    }
+    bool mend(spatial::Revision expected) {
+        if(expected!=revision || revision==UINT64_MAX || cuts.empty())return false;
+        // Restore the exact same accumulation order as fresh admission.
+        spatial::Strata::Ledger next{};
+        for(size_t k=0;k+1<cuts.size();++k) {
+            auto cell=spatial::StrataCell::derive(regions[0],cuts[k]);
+            if(!cell)return false;
+            for(unsigned i=1;i<next.size();++i)
+                next[i]=spatial::Geology::inventory(spatial::Rock(i),next[i].volume+cell->ledger[i].volume);
+        }
+        cuts.pop_back();removed=next;++revision;
+        return true;
+    }
     BasinCut opening() const {return shape;}
     // A single accepted cut owns both ledger entries. Reject stale
     // proposals before changing geometry, revision or the cached receipt.
@@ -109,7 +147,7 @@ public:
     spatial::Rock sample(spatial::Vec p) const {
         int i=side(p);
         if(i<0)return spatial::Rock::unknown;
-        return passage.inside(p,breached)?spatial::Rock::air:regions[i].sample(p);
+        return vacant(p) || passage.inside(p,breached)?spatial::Rock::air:regions[i].sample(p);
     }
     // Each chart supplies the pre-bore solids. The two original voids
     // reduce the baseline. Only the central web can become stock.
@@ -119,6 +157,7 @@ public:
         auto web=breached?passage.removed(s,true):spatial::Strata::Ledger{};
         for(unsigned j=1;j<result.size();++j) {
             double amount=result[j].volume-voids[j].volume-web[j].volume;
+            if(!side)amount-=removed[j].volume;
             spatial::records::valid(amount>=-1.e-9);
             result[j]=spatial::Geology::inventory(spatial::Rock(j),std::max(0.,amount));
         }
@@ -144,12 +183,13 @@ private:
     mutable std::optional<spatial::Strata::Ledger> cached;
 public:
     bool protectedKnot(unsigned region,unsigned knot) const {
-        return locked(regions.at(region).layout(),knot);
+        return locked(regions.at(region).layout(),knot,recipe);
     }
 private:
-    static bool locked(const spatial::Strata::Layout &l,unsigned knot) {
+    static bool locked(const spatial::Strata::Layout &l,unsigned knot,Recipe r) {
         size_t x=knot%l.x.size(),z=knot/l.x.size();
         if(!x || !z || x+1==l.x.size() || z+1==l.z.size())return true;
+        if(r==Recipe::outcrop && Outcrop::locked(l,knot))return true;
         return l.x[x+1]>-114 && l.x[x-1]<-78 && l.z[z+1]>669 && l.z[z-1]<675;
     }
 public:
@@ -157,6 +197,10 @@ public:
         spatial::records::Writer w;
         w.put(unsigned(recipe));w.wide(revision);w.put(breached);
         if(!legacy() && breached)w.put(shape.code());
+        if(outcrop()) {
+            w.put(unsigned(cuts.size()));
+            for(auto cut:cuts)Outcrop::write(w,cut);
+        }
         for(auto &region:regions) {
             auto bytes=region.checkpoint();
             w.put(unsigned(bytes.size()));
@@ -171,14 +215,21 @@ public:
         auto format=r.get();
         records::valid(format>=1 && format<=version);
         BasinSite result(g,Recipe(format));
-        result.revision=r.wide();
+        auto finalRevision=r.wide();
         auto open=r.get();
-        records::valid(result.revision && open==((result.revision-1)&1));
+        records::valid(open<=1);
+        auto tool=open && !result.legacy()?BasinCut::decode(r.get()):BasinCut{};
+        unsigned count=result.outcrop()?r.get():0;
+        records::valid(count<=Outcrop::capacity && finalRevision>count &&
+                       open==((finalRevision-1-count)&1));
+        result.revision=finalRevision-count;
         if(open) {
-            auto tool=result.legacy()?BasinCut{}:BasinCut::decode(r.get());
             --result.revision;
             records::valid(result.excavate(result.revision,tool));
         }
+        // Coarse station edits touching the tool support are forbidden,
+        // so the two logs commute. Recompute all material debits.
+        for(unsigned i=0;i<count;++i)records::valid(result.carve(result.revision,Outcrop::read(r)));
         std::array<records::View,2> recordsBySide{r.take(r.get()),r.take(r.get())};
         records::valid(r.rest.empty());
         for(unsigned j=0;j<2;++j) {
@@ -199,16 +250,17 @@ class BasinRead {
     std::array<spatial::save::Bytes,2> saved;
     std::array<std::optional<spatial::Strata>,2> decoded;
     spatial::RockPassage passage;
+    std::vector<spatial::Box> cuts;
     bool open;
     BasinSite::Recipe recipe;
 public:
     explicit BasinRead(const BasinSite &site)
         :saved{site.regions[0].checkpoint(),site.regions[1].checkpoint()},
-         passage(site.passage),open(site.open()),recipe(site.recipe) {}
+         passage(site.passage),cuts(site.scars()),open(site.open()),recipe(site.recipe) {}
     void admit(const spatial::Geology &g,unsigned i) {
         auto &bytes=saved.at(i);
         auto next=spatial::Strata::restore(BasinSite::layout(g,i,recipe),bytes);
-        for(auto &c:next.cuts())spatial::records::valid(!BasinSite::locked(next.layout(),c.knot));
+        for(auto &c:next.cuts())spatial::records::valid(!BasinSite::locked(next.layout(),c.knot,recipe));
         decoded[i].emplace(std::move(next));
     }
     void retire(unsigned i) {decoded.at(i).reset();}
@@ -220,7 +272,7 @@ public:
     spatial::Rock sample(spatial::Vec p) const {
         auto i=BasinSite::side(p);
         if(i<0 || !decoded[i])return spatial::Rock::unknown;
-        return passage.inside(p,open)?spatial::Rock::air:decoded[i]->sample(p);
+        return Outcrop::removed(cuts,p) || passage.inside(p,open)?spatial::Rock::air:decoded[i]->sample(p);
     }
 };
 } // namespace formations

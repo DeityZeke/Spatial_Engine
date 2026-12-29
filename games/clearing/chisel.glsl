@@ -1,0 +1,89 @@
+// Sparse voids in the basin projection. A box removes the part of its
+// support occupied by the original chart. It contributes no new rock.
+vec3 cutVector(int i) {
+    return uintBitsToFloat(uvec3(words[i],words[i+1],words[i+2]));
+}
+bool cutContains(vec3 p,vec3 lo,vec3 hi) {
+    return all(greaterThanEqual(p,lo)) && all(lessThan(p,hi));
+}
+bool chiseled(vec3 p) {
+    int h=header(),count=int(words[h+112]);
+    if(count==0 || !cutContains(p,cutVector(h+114),cutVector(h+117)))return false;
+    int start=h+int(words[h+113]);
+    [[dont_unroll]] for(int j=0;j<count;++j) {
+        int i=start+j*4;
+        vec3 lo=cutVector(i);
+        if(cutContains(p,lo,lo+uintBitsToFloat(words[i+3])))return true;
+    }
+    return false;
+}
+
+// A chart hit on a cut's upper face enters that box when travelling
+// down. For a parallel ray, ordinary half-open ownership still applies.
+bool chiseledContact(vec3 o,vec3 d,float t,bool entering) {
+    int h=header(),count=int(words[h+112]);
+    if(count==0)return false;
+    vec3 p=o+d*t;
+    if(any(lessThan(p,cutVector(h+114)-.000125)) || any(greaterThan(p,cutVector(h+117)+.000125)))return false;
+    int start=h+int(words[h+113]);
+    vec3 step=sign(d)*(entering?1.:-1.)*clamp(t*3.e-7,1.e-6,.000125);
+    [[dont_unroll]] for(int j=0;j<count;++j) {
+        int i=start+j*4;
+        vec3 offset=fma(d,vec3(t),o-cutVector(i))+step;
+        if(cutContains(offset,vec3(0.),vec3(uintBitsToFloat(words[i+3]))))return true;
+    }
+    return false;
+}
+
+// Slabs parallel to a ray use the same half-open ownership as a point
+// query. An edge or corner touched at a single instant removes no length.
+bool cutSpan(vec3 o,vec3 inv,bvec3 parallel,vec3 lo,vec3 hi,float limit,
+             out float leave,out vec3 ends) {
+    if(any(bvec3(parallel.x && (o.x<lo.x || o.x>=hi.x),
+                 parallel.y && (o.y<lo.y || o.y>=hi.y),
+                 parallel.z && (o.z<lo.z || o.z>=hi.z))))return false;
+    vec3 a=(lo-o)*inv,b=(hi-o)*inv;
+    vec3 begin=mix(min(a,b),vec3(-1.e25),parallel);
+    ends=mix(max(a,b),vec3(1.e25),parallel);
+    leave=min(ends.x,min(ends.y,ends.z));
+    return max(max(begin.x,begin.y),max(begin.z,0.))<min(leave,limit);
+}
+ivec3 shapeGrid(bool basin);
+// The editable footprint has rectangular stations and a single floor.
+// Work in station coordinates. A world-space nudge along the normal can
+// jump out of a thin wedge on the sloping face.
+bool retainedAtExit(vec3 o,vec3 d,float t) {
+    if(chiseledContact(o,d,t,true))return false;
+    ivec3 grid=shapeGrid(true);
+    ivec2 k=chartIndex(o.xz+d.xz*t,grid);
+    int row=9*grid.y,a=grid.x+9*k.x+row*k.y;
+    int stride=mirrored(a)?-9:9,first=a+(stride<0?9:0);
+    vec2 base=station(first),extent=station(first+row+stride)-base;
+    vec2 uv=clamp(fma(d.xz,vec2(t),o.xz-base)/extent,0.,1.);
+    float ground=levels(first).x*(1.-max(uv.x,uv.y))+levels(first+row+stride).x*min(uv.x,uv.y)
+                 +levels(first+(uv.x<=uv.y?row:stride)).x*abs(uv.x-uv.y);
+    return o.y+d.y*t<ground;
+}
+StrataHit chiselHit(vec3 o,vec3 d,float limit,StrataHit hit) {
+    int h=header(),count=int(words[h+112]);
+    if(count==0)return hit;
+    if(hit.t>=0.)limit=min(limit,hit.t);
+    bvec3 parallel=equal(d,vec3(0));
+    vec3 inv=1./mix(d,vec3(1.),parallel);
+    vec3 ends;
+    float t;
+    if(!cutSpan(o,inv,parallel,cutVector(h+114),cutVector(h+117),limit,t,ends))return hit;
+    int start=h+int(words[h+113]);
+    [[dont_unroll]] for(int j=0;j<count;++j) {
+        int i=start+j*4;
+        vec3 lo=cutVector(i),hi=lo+uintBitsToFloat(words[i+3]);
+        if(!cutSpan(o,inv,parallel,lo,hi,limit,t,ends) || t>=limit)continue;
+        if(!retainedAtExit(o,d,t))continue;
+        int axis=t==ends.x?0:t==ends.y?1:2;
+        vec3 n=vec3(0.);
+        n[axis]=-sign(d[axis]);
+        hit=StrataHit(t,h+128,5,vec2(0),n);
+        limit=t;
+    }
+    return hit;
+}

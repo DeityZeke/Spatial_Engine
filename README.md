@@ -4,7 +4,7 @@ A custom C++20 engine for worlds that keep changing when no one is watching. The
 
 [Progress at a glance](docs/Progress_Tracker.md) · [Playable experiments](games/README.md) · [Current development](docs/todo/Consolidation_and_Integration_Plan.md) · [Documentation map](#3-documentation-map)
 
-**Current focus.** Try the [playable shape inspector](games/clearing/README.md#geography) in either game. Press **6 F** to turn a ridge into a valley with the same four corner heights. Use **7** or **8** to see neighbouring shapes. In [Terrain](games/clearing/README.md#terrain), **Insert** tours a Red Basin tower where its wall meets the rocky apron. [Gallery and measurements](benchmarks/results/Tower.md) · [Earlier slope experiments](benchmarks/results/Joint.md)
+**Current focus.** Carve a recess through the shale band in [Terrain](games/clearing/README.md#terrain). Press **Delete**, **I**, then **X**. Inspect the cut with **C** and restore the rock with **R**. For a 7.8125 mm tool use **[** six times. [Outcrop gallery and measurements](benchmarks/results/Chisel.md) · [Tower and shape inspector](benchmarks/results/Tower.md)
 
 **Water and air.** [Walk the cascade, open the gully roof and cut a limestone spillway](games/clearing/README.md#terrain) in either client. [I3a and I2d results](benchmarks/results/Terrain_Integration.md) include paired waterfall captures, wind reversal, localized lighting and the limits of the shaped experiment. [Frame pacing](benchmarks/results/Terrain_Pacing.md) separates application waits from presentation and GPU work.
 
