@@ -1,3 +1,81 @@
+// Render the same physical history with different observer schedules.
+// Camera-only state and the view cache never enter the comparison.
+void waterStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem::path &dir) {
+    auto &t=*g.terrain;
+    auto &w=g.player;
+    Terrain reference;
+    Walker origin;
+    reference.visit(origin,7);
+    reference.pump(12000);
+    reference.excavate(origin);
+    const bool grid=g.style==Style::grid;
+    auto folder=dir/(grid?"water-grid":"water-mesh");
+    std::filesystem::create_directories(folder);
+    std::ofstream log(folder/"water.csv");
+    log.exceptions(std::ios::failbit|std::ios::badbit);
+    log<<"tick,view,water_check,pool_kg,falling_kg,collector_kg,uploaded_B,gpu_ms,draw_retire_ms,device_B\n";
+    auto draw=[&](int tick,unsigned view,const char *photo=nullptr){
+        MSG msg;
+        while(PeekMessage(&msg,nullptr,0,0,PM_REMOVE)) {
+            if(msg.message==WM_QUIT)throw std::runtime_error("Water study interrupted");
+            if(msg.message==WM_PAINT || msg.message==WM_SIZE)DispatchMessage(&msg);
+        }
+        g.capture=photo!=nullptr;
+        g.profile.pending.upload=0;
+        auto start=Profiler::Clock::now();
+        display.draw(g,renderer);
+        auto stats=renderer.retire();
+        double duration=Profiler::elapsed(start);
+        if(photo) {
+            display.save(folder/(std::string(photo)+".ppm"));
+            std::memset(display.data,0,width*height*4);
+            g.capture=false;
+            return;
+        }
+        auto bytes=t.liquid()->checkpoint(t.world());
+        records::valid(bytes==reference.liquid()->checkpoint(reference.world()) &&
+                       t.world().checkpoint()==reference.world().checkpoint());
+        auto b=t.liquid()->balance();
+        log<<tick<<','<<view<<','<<records::checksum(bytes)<<','<<b.source<<','<<b.flight<<','<<b.collected
+           <<','<<g.profile.pending.upload<<','<<stats.computeMs<<','<<duration<<','<<renderer.allocatedBytes()<<'\n';
+    };
+    t.visit(w,7);
+    t.pump(12000);
+    draw(0,7,"filled");
+    t.excavate(w);
+    unsigned view=7;
+    for(int tick=1;tick<=720;++tick) {
+        t.advance();
+        reference.advance();
+        if(tick==180)draw(tick,view,"opened");
+        if(tick==240){view=0;t.visit(w,view);}
+        if(tick==360){
+            draw(tick,view,"drop");
+            t.ledger=true;
+            t.paused=true;
+            auto snapshot=t.checkpoint(w);
+            t.replace(w);
+            t=Terrain::restore(snapshot,w);
+            records::valid(t.checkpoint(w)==snapshot);
+            draw(tick,view,"resumed");
+            t.paused=false;t.ledger=false;
+        }
+        if(tick==420) {view=6;t.visit(w,view);}
+        if(tick==540) {view=7;t.visit(w,view);}
+        if(tick==600) {
+            t.replace(w);reference.replace(origin);
+            draw(tick,view,"closed");
+        }
+        if(tick%(grid?4:6)==0)draw(tick,view);
+    }
+    t.pump(0);
+    t.visit(w,10);t.excavate(w);
+    t.visit(w,7);t.pump(12000);t.excavate(w);
+    for(int i=0;i<1500;++i)t.advance();
+    t.visit(w,10);
+    draw(1500,10,"catch");
+}
+
 // Same route, seed and lens on both clients. Time normal frames separately
 // from the explicit capture readback. Repeated poses exercise GPU cost.
 void terrainStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem::path &dir) {

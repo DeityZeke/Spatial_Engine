@@ -4,6 +4,11 @@
 
 [Master §§15.3 and 16](../Spatial_Engine_Design_v0.3.md#153-water-cycle-moisture-and-weather) and [environmental contracts](../Environmental_and_Resource_Systems.md#8-fluids-irregular-reservoirs-and-occupied-pathways) govern this investigation. W1 and W2 have a bounded transition in W2b. W3 covers a filled path. One moving-load trial connects it to M2c. Broader environmental and hydraulic coupling remains research.
 
+## Generated terrain
+
+[I2a](../../benchmarks/results/Terrain_Water.md) reuses the terrace and W1 to bound the source, W6a for metre beds, signed transfers and falls, and GEO1 for extraction. The unchanged flat-grouping control remains useful away from a new breach. Resolving every square on this small patch prevents instantaneous sharing along the shelf. The [separate replay](../../benchmarks/results/Terrain_Water_Replay.md) checks observation schedules, restart and arrivals. Next compare a [communicating receiver](../todo/Consolidation_and_Integration_Plan.md#integration-order) to the present collector. The [four-cap test](../../benchmarks/results/Sculpting.md#a-shaped-storage-boundary) supplies a static volume oracle for shaped floors.
+
+
 ## W6d and W6e
 
 [W6d](../../benchmarks/results/Basin_Channel.md) completed the finite-boundary comparison proposed below. It preserved the donor ledger but damped the return wave. [W6e](../../benchmarks/results/Drift_Log.md) adds a guided beam. A screen contact can reduce the effective opening enough to measure an upstream response. Compare a future joint displacement and momentum solve with the tank, contact-only and unobstructed controls. Check the same stock moving through a section boundary, including overflow and restart. Apply hydrostatic force once.

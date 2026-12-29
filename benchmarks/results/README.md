@@ -1,5 +1,10 @@
 # Experimental results
 
+## Water on generated terrain
+
+28 December 2026 · after `1fdb5b5`. [Play the spill](Terrain_Water.md) · [Restart and camera checks](Terrain_Water_Replay.md) · [Headless CSV](2026-12-28-terrain-water.csv) · [Observed frames](2026-12-28-terrain-water-tour.csv). Opening the lip collected 7.198 m³ in 60 s. Deepening the landing reduced collection to 6.214 m³. Separate [sculpted solids and spill capacity](Sculpting.md), [heat-bearing stock](Mutable_Stock.md) and [Vulkan and terrain residency](Renderer_Comparison.md) reports cover the experimental alternatives.
+
+
 ## Dry basin and shared observations
 
 - [Terrain refinement](Terrain_Refinement.md) measures vertical reuse, surface error and GPU cost. [Matched views](Terrain_Views.md) include a one-kilometre approach and a dry rim cut.

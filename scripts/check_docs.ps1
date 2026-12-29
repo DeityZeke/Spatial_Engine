@@ -82,8 +82,8 @@ foreach($id in $status.Keys){
 $beforeInventory=$errors.Count
 $inventory=Get-RegisterRows 'docs/Capability_Inventory.md' '([A-Z]+-\d{2,})'
 # Preservation IDs are append-only. Additional families and later IDs are allowed.
-$baseline=@{SP=9;GEO=10;MAT=8;HEAT=9;FIRE=9;AIR=19;STEP=11;WATER=16
-            RIG=10;DRIVE=15;HYD=6;TIME=2;VIEW=10;SND=4;RUN=9;LAND=4}
+$baseline=@{SP=9;GEO=11;MAT=9;HEAT=9;FIRE=9;AIR=19;STEP=11;WATER=17
+            RIG=10;DRIVE=15;HYD=6;TIME=2;VIEW=12;SND=4;RUN=9;LAND=4}
 foreach($family in $baseline.Keys) {
     foreach($i in 1..$baseline[$family]){
         $id='{0}-{1:00}' -f $family,$i
@@ -169,7 +169,7 @@ foreach($id in $inventory.Keys) {
 if(!$inventory.Count -or !$progress){throw 'Missing preservation or progress register'}
 $researchPath='docs/research/Comparative_Research_Register.md'
 $research=Get-RegisterRows $researchPath '([A-Z]+-\d{2,})'
-$questions=@{CP=9;SL=10;LI=6;GR=11;IN=14}
+$questions=@{CP=9;SL=10;LI=6;GR=11;IN=14;RW=13}
 foreach($family in $questions.Keys){
     foreach($i in 1..$questions[$family]){
         $id='{0}-{1:00}' -f $family,$i

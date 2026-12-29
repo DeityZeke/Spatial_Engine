@@ -180,6 +180,36 @@ The intended world combines rural charm, natural wilderness, mystery and occasio
 
 Keep the current colors and atmosphere as the baseline. The same material and geometric vocabulary should support welcoming villages, old machinery, deep forests and abandoned haunted estates. Dark does not require gore. Sound and understated, melodic, sample-based music can reinforce place and physical activity, but are separate from model geometry tasks.
 
+### Sculpting and scale
+
+The owner points to the craftsmanship of community builds in **EverQuest Next Landmark**. Aim for finely sculpted, editable geometry with deliberately pixelated material detail. Compare a characteristic profile at hand distance and across the clearing. Preserve intermediate shapes such as the ledges in a cliff, the spread of a root and the shoulder of an arch at both distances.
+
+- Try **7.8125 mm** for a fine study, eight engine addressing increments per cell. “8 mm” is shorthand. The game pitch remains open. Vary the material pattern's scale separately.
+- Keep a uniform interior compact. Spend samples where the surface turns, the material changes or a player makes a cut. Inspect deliberately sharp seams alongside slopes, partial cells, bevels and curved approximations. Distinguish the supported shape templates from any experimental reconstruction.
+- Give granite fractures and irregular weathered planes, sandstone bedding, limestone cavities, sand a continuous fall, and worked stone a flat bearing face. Let wood taper and branch. These cues belong to art direction. Physical identity and inventory come from the applicable material owner.
+
+The [G1 comparison](../benchmarks/results/Sculpting.md) exercises a separate procedural boundary candidate. Its plates are geometry studies. The engine's existing MVX authoring and inspection conventions still apply to production assets.
+
+### Owner's reference collection
+
+Use these original files as visual references only. Borrow relationships among shape, colour, light and scale. Develop original subjects and layouts. Lighting should eventually respond to the surroundings as conditions change.
+
+| View | What to study |
+|---|---|
+| [Sunlit woodland](../docs/references/ChatGPT%20Image%20Dec%2028,%202026,%2005_00_21%20PM.png) | Separate silhouettes with depth, warm shafts and cool occluded foliage. |
+| [Hillside settlement](../docs/references/ChatGPT%20Image%20Dec%2028,%202026,%2005_00_31%20PM.png) | Give individual steps worn edges. Preserve load-bearing faces and plausible joints. |
+| [Coastal longhouse](../docs/references/ChatGPT%20Image%20Dec%2028,%202026,%2005_00_35%20PM.png) | Keep the distant roof clear against the sky. Use foreground grass to frame the view. |
+| [Treetop dwellings](../docs/references/ChatGPT%20Image%20Dec%2028,%202026,%2005_00_59%20PM.png) | Contrast vertical trunks with suspended spans, crafted joints and mist. |
+| [Ornate interior](../docs/references/ChatGPT%20Image%20Dec%2028,%202026,%2005_01_06%20PM.png) | Use carved reveals, recessed openings and pools of local light to frame a brighter view. |
+| [Foggy wetland](../docs/references/ChatGPT%20Image%20Dec%2028,%202026,%2005_01_09%20PM.png) | Follow the transition from trunk to root to water. Reserve edge highlights for wet surfaces. |
+| [Autumn banks](../docs/references/ChatGPT%20Image%20Dec%2028,%202026,%2005_01_15%20PM.png) | Break up the shoreline with faceted rocks. Change reflections and foliage with the environment. |
+| [Columnar mountain](../docs/references/ChatGPT%20Image%20Dec%2028,%202026,%2005_01_18%20PM.png) | Use coherent geological repetition where appropriate, such as basalt columns with irregular heights. |
+| [Island panorama](../docs/references/ChatGPT%20Image%20Dec%2028,%202026,%2005_01_22%20PM.png) | Preserve memorable landforms, silhouettes and regional colours across distance. |
+| [Torchlit masonry](../docs/references/ChatGPT%20Image%20Dec%2028,%202026,%2005_21_31%20PM.png) | Let small chips and bevels catch warm light against cool, simple planes. |
+| [Stone passage](../docs/references/ChatGPT%20Image%20Dec%2028,%202026,%2005_21_36%20PM.png) | Shape voussoirs, arches and pillars. Carry real clearance through their openings. |
+| [Desert settlement](../docs/references/ChatGPT%20Image%20Dec%2028,%202026,%2005_21_39%20PM.png) | Build a local palette from the surrounding geology. Give sandstone both beds and worn edges. |
+| [Volcanic landmark](../docs/references/ChatGPT%20Image%20Dec%2028,%202026,%2005_21_43%20PM.png) | Preserve a distinctive skyline and readable intermediate ridges, even in haze. |
+
 ## 12. Repository guidance
 
 The [game asset instructions](../AGENTS.md#game-asset-authoring) point to this guide, the [cast iron stove](Cast_iron_stove.mvx) and its [reference sheet](cast_iron_stove_reference.png). Keep a requested rough blockout clearly labelled. Task-specific requirements and the repository instructions take priority.

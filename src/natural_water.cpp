@@ -31,7 +31,13 @@ NaturalWater::NaturalWater(unsigned width,unsigned height,const Domains &terrain
     build(floors);
 }
 
-void NaturalWater::build(std::span<const double> floor) {
+// Resolve flow even along a flat reach. Joining a breached pool to the
+// entire downstream terrace would otherwise teleport water on excavation.
+NaturalWater::NaturalWater(unsigned w,unsigned h,std::span<const double> beds):nx(w),nz(h) {
+    valid(nx && nz && nx<=4096/nz && beds.size()==nx*nz);
+    build(beds,true);
+}
+void NaturalWater::build(std::span<const double> floor,bool resolved) {
     // W1 constant-area special case per connected flat. No corner flow.
     // Within each flat we assume fast mixing. Adjacent terraces still have
     // to exchange real liquid before either is at the same hydraulic head.
@@ -49,7 +55,7 @@ void NaturalWater::build(std::span<const double> floor) {
                 cells.push_back(n);
             }
         };
-        for(size_t k=0;k<cells.size();++k) {
+        for(size_t k=0;!resolved && k<cells.size();++k) {
             unsigned j=cells[k];
             if(j%nx) join(j-1);
             if(j%nx+1<nx) join(j+1);
@@ -197,8 +203,11 @@ void NaturalWater::advance() {
 }
 
 save::Bytes NaturalWater::checkpoint() const {
+    return encode(0x3154414e); // NAT1
+}
+save::Bytes NaturalWater::encode(unsigned tag) const {
     records::Writer w;
-    w.put(0x3154414e); // NAT1
+    w.put(tag);
     w.put(nx);
     w.put(nz);
     w.wide(tick);
@@ -221,7 +230,13 @@ NaturalWater NaturalWater::restore(records::View bytes,const Domains &terrain) {
     auto r=records::openChecked(bytes);
     valid(r.get()==0x3154414e);
     unsigned width=r.get(),height=r.get();
-    NaturalWater next(width,height,terrain);
+    return readState(r,NaturalWater(width,height,terrain));
+}
+NaturalWater NaturalWater::readState(records::Reader &r,NaturalWater next) {
+    auto width=next.nx,height=next.nz;
+    // Rest is derived. A reconstructed dry bed can now contain both
+    // active head differences and undelivered packets.
+    next.settled=false;
     next.tick=r.wide();
     next.added=batch(r);
     next.removed=batch(r);

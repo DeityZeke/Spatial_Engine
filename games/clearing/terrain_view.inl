@@ -1,3 +1,35 @@
+// Per-column stage, bed, signed transport and the bounds of actual
+// falling receipts on each incident face. No visual copy owns liquid.
+void publishWater(Game &g,Vulkan &renderer) {
+    auto &t=*g.terrain;
+    auto &water=*t.liquid();
+    constexpr auto width=Terrain::river.width;
+    std::array<uint32_t,Terrain::waterWords> words{};
+    std::array<Vec,Terrain::waterWords/8> flux{};
+    for(auto f:water.flows()) {
+        Vec v{double(f.to%width)-f.from%width,0,double(f.to/width)-f.from/width};
+        for(auto i:{f.from,f.to})flux[i]=flux[i]+v*f.m3s;
+    }
+    for(unsigned i=0;i<water.size();++i) {
+        words[8*i]=std::bit_cast<uint32_t>(float(water.level(i)));
+        words[8*i+1]=std::bit_cast<uint32_t>(float(water.floor(i)));
+        words[8*i+2]=std::bit_cast<uint32_t>(float(flux[i].x));
+        words[8*i+3]=std::bit_cast<uint32_t>(float(flux[i].z));
+    }
+    for(auto &f:water.flights()) {
+        int step=int(f.from)-int(f.to);
+        auto &word=words[8*f.to+4+(step==-1?0:step==1?1:step==-int(width)?2:3)];
+        unsigned y=unsigned(std::clamp((f.height()-water.floor(f.to))*100.,0.,4095.));
+        unsigned lo=word?std::min(word&4095,y):y;
+        unsigned hi=std::max((word>>12)&4095,y);
+        unsigned strength=std::min(255u,(word>>24)+unsigned(std::min(255.,f.m3*15000.)));
+        word=lo+(hi<<12)+(strength<<24);
+    }
+    Vulkan::Write write{Terrain::maskStart+16,words};
+    renderer.uploadWords({&write,1});
+    g.profile.pending.upload+=sizeof(words);
+    t.waterDirty=false;
+}
 void drawTerrain(Game &g,Vulkan &renderer) {
     auto &t=*g.terrain;
     auto &w=g.player;
@@ -23,12 +55,19 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         cam.forward[a]=float(d[a]);
     }
     cam.time=float(t.floorY());
-    cam.daylight=t.section?2.f:t.exact?1.f:0.f;
+    bool local=t.waterView(w);
+    cam.daylight=t.section?2.f:(local || t.exact)?1.f:0.f;
     cam.lowerExtinction=float(t.torch);
     cam.wind=float(g.style==Style::grid);
     cam.rain=float(g.show);
     cam.lit=float(t.diagnostic);
-    if(g.show && t.inspectRim(w)) {
+    if(local) {
+        if(t.waterDirty)publishWater(g,renderer);
+        cam.lamp[2]=1.f+float(std::fmod(t.liquid()->seconds(),3600.));
+        cam.fire[0]=Terrain::river.x;cam.fire[1]=Terrain::river.z;
+        cam.fire[2]=Terrain::river.width;cam.burn=Terrain::river.depth;
+    }
+    if(!t.liquid() && g.show && t.inspectRim(w)) {
         if(!t.terrace || t.terrace->revision!=land.revision()) {
             t.terrace=Terrace::inspect(land,-211,-16);
             std::array<uint32_t,16> mask{};
@@ -54,7 +93,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         caption(x,y,s,ink);
     };
     const char *mode=t.section?"Section":t.follow?"Surface":"Flight";
-    line(14,14,mint,"TERRAIN    /    4 km    /    %s    %s",mode,t.section?"":t.exact?"Cells":"Relief");
+    line(14,14,mint,"TERRAIN    /    4 km    /    %s    %s",mode,t.section?"":local?"Wet cells":t.exact?"Cells":"Relief");
     line(14,46,cream,"X  %.1f    Y  %.1f    Z  %.1f m",w.eye.x,w.eye.y,w.eye.z);
     line(705,14,sand,"Stock    %zu m3    %.2f t",land.count(),land.inventory().mass/1000);
     if(auto hit=t.target(w))
@@ -64,13 +103,25 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     if(cam.lamp[1]>0 && !t.diagnostic) {
         auto &b=*t.terrace;
         if(b.result==Terrace::Result::closed)
-            line(14,115,mint,"Dry basin    Capacity %zu m3    Lip %d m    X Cut rim",b.interior.size(),b.floor+1);
+            line(14,115,mint,"Dry basin    Capacity %zu m3    Lip %d m    7 then X to cut rim",b.interior.size(),b.floor+1);
         else if(b.result==Terrace::Result::lower)
-            line(14,115,sand,"Dry basin    Open path to lower ground    %zu cells    R Return",b.path.size());
+            line(14,115,sand,"Dry basin    Open path to lower ground    %zu cells    R Return last cut",b.path.size());
         else caption(14,115,"Dry basin    Incomplete or complex enclosure",cream);
     }
     constexpr const char *views[]={"Shaded","Unlit","Normals","Cover / slope","Occlusion","Direct sun","LOD weights","Pixel footprint","Cell difference","Near material"};
-    if(!t.section) line(14,438,mint,"7 Dry basin    8 Hillside    9 Lake bed    B Inspect    %s",views[t.diagnostic]);
+    if(auto water=t.liquid()) {
+        auto b=water->balance();
+        line(14,115,mint,"%s  %.2f s    Pool %.2f m3    Out %+.3f m3/s",t.paused?"Paused":"Water",water->seconds(),b.source/1000,b.netOutM3s);
+        if(t.ledger) {
+            line(14,146,cream,"Outlet %.1f kg    Shelf %.1f    Falling %.2f",b.outlet,b.reach,b.flight);
+            line(14,177,cream,"Lower %.1f kg    Collector %.1f    Supply %.1f",b.lower,b.collected,b.supply);
+            line(14,208,cream,"Poured %.1f kg    Withdrawn %.1f",b.filled,b.withdrawn);
+            line(14,239,mint,"Balance  %+.2g kg    %+.2g J",b.kgError,b.jouleError);
+        }
+    }
+    if(!t.section && (t.liquid() || t.inspectRim(w)))
+        caption(14,405,"F Fill    [ ] - / + 3 m3    T Recover all    P Pause    N Step    I Balance    0 Downstream",sand);
+    if(!t.section) line(14,438,mint,"7 Basin    K Landing    8 Hillside    9 Lake bed    B Inspect    %s",views[t.diagnostic]);
     caption(14,470,"1 Vista    2 Cave mouth    3 Chamber    4 Vein    5 Section    6 High view    M Cells    L Lamp",sand);
     caption(14,502,t.section?"A D  Across    Q E  Height    W S  Slice depth    Shift  Fast    1 - 4  Return to 3D":
             "WASD Fly    Q E Height    Drag / arrows Look    Shift Fast    G Follow ground    X Dig    R Replace",mint);

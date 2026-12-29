@@ -18,6 +18,8 @@ The [inventory](Capability_Inventory.md) owns stable behaviour IDs and world che
 | Compact uniform occupancy and exact refinement | Ready | ✓ | Pending | [SP-05](Capability_Inventory.md#spatial-representation-and-discovery) · [S-03](Implementation_Status.md#subsystems) · [checks](../tests/regions.cpp) |
 | Nearest hits on boxes, aligned cells and triangles | Ready | ✓ | Pending | [GEO-01](Capability_Inventory.md#geometry-and-editable-assets) · [F-15](Implementation_Status.md#foundation) · [checks](../tests/foundation.cpp) |
 | Shaped assets and editable shared instances | Trial | ✓ | Pending | [GEO-08](Capability_Inventory.md#geometry-and-editable-assets) · [F-21](Implementation_Status.md#foundation) · [checks](../tests/yard.cpp) |
+| Sculpted partial cells and cut surfaces | Trial | — | Pending | [GEO-11](Capability_Inventory.md#geometry-and-editable-assets) · [plates](../benchmarks/results/Sculpting.md) |
+| Intact stock promoted for heating | Trial | ✓ | Pending | [MAT-09](Capability_Inventory.md#material-ownership-and-construction) · [checks](../tests/mutable_stock.cpp) |
 | Seeded relief in signed 1 m cells | Ready | ✓ | Live | [LAND-01](Capability_Inventory.md#terrain-and-geology) · [F-10](Implementation_Status.md#foundation) · [checks](../tests/geology.cpp) |
 | Formations, ore and connected cave fixture | Trial | ✓ | Live | [LAND-02](Capability_Inventory.md#terrain-and-geology) · [F-18](Implementation_Status.md#foundation) · [checks](../tests/geology.cpp) |
 | Persistent excavation of intact cubic metres | Trial | ✓ | Live | [LAND-03](Capability_Inventory.md#terrain-and-geology) · [F-31](Implementation_Status.md#foundation) · [checks](../tests/geology.cpp) |
@@ -38,7 +40,9 @@ The [inventory](Capability_Inventory.md) owns stable behaviour IDs and world che
 | Water storage, level and connected basins | Ready | ✓ | Pending | [WATER-06](Capability_Inventory.md#water-inventory-phases-and-transport) · [S-07](Implementation_Status.md#subsystems) · [checks](../tests/basin.cpp) |
 | Channel current, momentum and a finite terminal pool | Trial | ✓ | Pending | [WATER-15](Capability_Inventory.md#water-inventory-phases-and-transport) · [S-10](Implementation_Status.md#subsystems) · [checks](../tests/basin_channel.cpp) |
 | Wind waves and depth-dependent circulation | Planned | — | Pending | [Plan](todo/Consolidation_and_Integration_Plan.md#integration-order) |
-| Waterfalls with accountable arrivals | Trial | ✓ | Pending | [WATER-12](Capability_Inventory.md#water-inventory-phases-and-transport) · [S-08](Implementation_Status.md#subsystems) · [checks](../tests/natural_water.cpp) |
+| Excavated terrain, finite release and bypass | Trial | ✓ | Live | [WATER-11](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/terrain_water.cpp) |
+| Waterfalls with accountable arrivals | Trial | ✓ | Live | [WATER-12](Capability_Inventory.md#water-inventory-phases-and-transport) · [S-08](Implementation_Status.md#subsystems) · [checks](../tests/natural_water.cpp) |
+| Wet restart under different camera schedules | Trial | ✓ | Live | [WATER-17](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../benchmarks/results/Terrain_Water_Replay.md) |
 | Guided vertical flotation and overflow | Ready | ✓ | Pending | [WATER-14](Capability_Inventory.md#water-inventory-phases-and-transport) · [S-02](Implementation_Status.md#subsystems) · [checks](../tests/buoyancy.cpp) |
 | Guided timber turning and restricting a current | Trial | ✓ | Pending | [WATER-16](Capability_Inventory.md#water-inventory-phases-and-transport) · [S-10](Implementation_Status.md#subsystems) · [checks](../tests/drift_log.cpp) |
 | Free rotation and two-way displacement in a river | Planned | — | Pending | [S-12](Implementation_Status.md#subsystems) |
@@ -70,6 +74,7 @@ The [inventory](Capability_Inventory.md) owns stable behaviour IDs and world che
 | Independent atmospheric cadence and fidelity | Trial | — | Pending | [STEP-11](Capability_Inventory.md#atmospheric-scheduling-and-workload-controls) · [F-27](Implementation_Status.md#foundation) |
 | Residency and eviction of private asset edits | Trial | ✓ | Pending | [VIEW-05](Capability_Inventory.md#rendering-and-visual-comparison) · [F-21](Implementation_Status.md#foundation) · [checks](../tests/yard.cpp) |
 | Surface extraction for Vulkan asset views | Trial | ✓ | Pending | [VIEW-04](Capability_Inventory.md#rendering-and-visual-comparison) · [F-20](Implementation_Status.md#foundation) · [checks](../tests/meshing.cpp) |
+| Compact raster inputs and nested terrain residency | Trial | — | Pending | [VIEW-11](Capability_Inventory.md#rendering-and-visual-comparison) · [VIEW-12](Capability_Inventory.md#rendering-and-visual-comparison) · [comparisons](../benchmarks/results/Renderer_Comparison.md) |
 | Direct lights, regional selection and shadows | Trial | — | Pending | [VIEW-07](Capability_Inventory.md#rendering-and-visual-comparison) · [S-20](Implementation_Status.md#subsystems) |
 | Listener wind, fire, boiling and liquid impact audio | Trial | — | Pending | [SND-02](Capability_Inventory.md#sound-as-observation) · [S-20](Implementation_Status.md#subsystems) |
 | Versioned local saves and bounded input replay | Ready | ✓ | Pending | [RUN-03](Capability_Inventory.md#publication-replay-and-measurement) · [S-24](Implementation_Status.md#subsystems) · [checks](../tests/drift_log.cpp) |

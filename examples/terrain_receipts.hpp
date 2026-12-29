@@ -1,6 +1,7 @@
 #pragma once
-// I1h / R-C2. Isolated comparison for the immutable, dry GEO1 trial.
+// I1h / R-C2 with an optional, experimental branch for heated stock.
 #include "geology.hpp"
+#include "mutable_stock.hpp"
 #include <set>
 
 namespace terrain_trial {
@@ -157,14 +158,16 @@ public:
         history=std::move(next);
         return true;
     }
-    // Move one receipt between the pooled inventory and a distinct,
-    // immutable assembly. Its original support remains absent in both.
+    // Move one receipt between the pooled inventory and a distinct
+    // assembly. Its original support remains absent in both. A heated
+    // owner no longer meets the original aggregation contract.
     // Publish a change to the receipt, never a terrain geometry event.
     bool individual(Point p,bool split) {
         auto hit=cuts.find(p);
         if(!hit) return false;
         auto i=piece(hit->id);
         if((i==separate.end())!=split || (split && separate.size()==objectLimit)) return false;
+        if(!split && hot::pulses(**i)) return false;
         auto [x,y,z]=p;
         Support receipt{alignedBox({{double(x),double(y),double(z)},{x+1.,y+1.,z+1.}}).bounds(),{}};
         auto next=history.stage(revision(),Geology::terrain,
@@ -173,6 +176,25 @@ public:
         else separate.erase(i);
         accumulate(pooled,kinds[unsigned(hit->rock)].q,split?-1:1);
         ++transfers;
+        history=std::move(next);
+        return true;
+    }
+    // Owner transitions never use the read-only parcel() reconstruction.
+    // The directory keeps only the source hole, rock and current identity.
+    // The assembly in separate holds the sole independent physical state.
+    bool heat(Point p,DomainId id,Revision expected,unsigned joules) {
+        auto hit=cuts.find(p);
+        if(expected!=revision() || !hit || hit->id!=id) return false;
+        auto i=piece(id);
+        if(i==separate.end()) return false;
+        auto replacement=hot::heated(**i,joules);
+        if(!replacement) return false;
+        // The first pulse refines the thermal partition. Forward both
+        // the field and representation evidence from that same operation.
+        const auto &change=replacement->solid().body.journal().records().back();
+        auto next=history.stage(expected,id,change.changes);
+        separate[size_t(i-separate.cbegin())]=std::move(replacement);
+        total.energy+=joules; // integral input, distinct from the pooled balance
         history=std::move(next);
         return true;
     }
@@ -199,13 +221,24 @@ public:
         // RCT1 is experiment-only, never sent to the production loader.
         records::Writer w;
         bool extended=count()>Geology::editLimit || transfers;
-        w.put(extended?0x31544352:0x314f4547);
+        Revision pulses=0;
+        for(auto &m:separate) pulses+=hot::pulses(*m);
+        w.put(pulses?hot::tag:extended?0x31544352:0x314f4547);
         w.put(Geology::version);w.put(base.seed());w.put(base.extent());w.put(base.depth());
         w.wide(revision());w.put(unsigned(count()));
         if(extended) w.wide(transfers);
+        if(pulses) {w.wide(pulses);w.real(total.energy);}
         auto emit=[&](Point p,Rock r,DomainId id) {
             for(int x:p) w.put(unsigned(x));
-            w.put(unsigned(r)|(piece(id)!=separate.end()?256u:0u));w.wide(id);
+            auto i=piece(id);
+            bool individual=i!=separate.end();
+            bool changed=individual && hot::pulses(**i);
+            w.put(unsigned(r)|(individual?256u:0u)|(changed?512u:0u));w.wide(id);
+            if(changed) {
+                auto data=MaterialCheckpoint{**i,revision(),hot::origin(p,base.seed())}.encode();
+                w.put(unsigned(data.size()));
+                w.data.insert(w.data.end(),data.begin(),data.end());
+            }
         };
         if constexpr(std::is_same_v<Directory,Direct>) cuts.visit(emit);
         else {
@@ -226,25 +259,41 @@ public:
         Stock s(int(w),int(d),seed);
         auto rev=reader.wide();
         auto n=reader.get();
-        if(tag==0x31544352u) s.transfers=reader.wide();
-        valid(tag==(n<=Geology::editLimit && !s.transfers?0x314f4547u:0x31544352u) && n<=limit &&
-              rev>n && s.transfers<=rev-1-n && (rev-1-n-s.transfers)%2==0 &&
-              reader.rest.size()==size_t(n)*24);
+        bool heated=tag==hot::tag;
+        if(tag==0x31544352u || heated) s.transfers=reader.wide();
+        auto remaining=heated?reader.wide():0;
+        double energy=heated?reader.real():0;
+        valid(heated?(remaining>0 && s.transfers>0):
+              tag==(n<=Geology::editLimit && !s.transfers?0x314f4547u:0x31544352u));
+        valid(n<=limit && rev>n && s.transfers<=rev-1-n && remaining<=rev-1-n-s.transfers &&
+              (rev-1-n-s.transfers-remaining)%2==0 && reader.rest.size()>=size_t(n)*24);
         std::set<DomainId> used;
         for(unsigned i=0;i<n;++i) {
             Point p{int(reader.get()),int(reader.get()),int(reader.get())};
             auto r=reader.get();
             auto id=reader.wide();
             auto k=s.base.sample(p[0],p[1],p[2]);
-            valid(Geology::solid(k) && (r&~256u)==unsigned(k) && id>Geology::terrain && id<=rev &&
+            auto flags=r&~255u;
+            bool changed=flags==768u;
+            valid(flags==0 || flags==256u || (changed && heated));
+            valid(Geology::solid(k) && (r&255u)==unsigned(k) && id>Geology::terrain && id<=rev &&
                   used.insert(id).second);
             s.add(p,k,id);
             if(r&256u) {
                 valid(s.objects()<objectLimit && id<rev);
-                s.separate.push_back(s.materialize(k,id));
+                if(changed) {
+                    auto bytes=reader.take(reader.get());
+                    auto m=hot::restore(bytes,rev,id,s.kinds[unsigned(k)].material,p,seed);
+                    auto pulses=hot::pulses(*m);
+                    valid(pulses<=remaining && pulses<rev-id);
+                    remaining-=pulses;
+                    s.total.energy+=m->budget().supplied;
+                    s.separate.push_back(std::move(m));
+                } else s.separate.push_back(s.materialize(k,id));
                 accumulate(s.pooled,s.kinds[unsigned(k)].q,-1);
             }
         }
+        valid(!remaining && reader.rest.empty() && (!heated || energy==s.total.energy));
         valid(s.objects()<=s.transfers && (s.transfers-s.objects())%2==0);
         s.history=Journal(rev);
         return s;

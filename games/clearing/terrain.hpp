@@ -1,7 +1,7 @@
 #pragma once
 #include "clearing.hpp"
 #include "geology.hpp"
-#include "terrain_boundary.hpp"
+#include "terrain_water.hpp"
 #include <optional>
 
 namespace clearing {
@@ -15,7 +15,9 @@ public:
     static constexpr int slab=32, bands=height/slab;
     static constexpr unsigned slabWords=tile*tile*slab/8, slots=across*across;
     static constexpr unsigned pageWords=slabWords*bands+tile*tile;
-    static constexpr unsigned maskStart=mapWords+pageWords*slots, tailWords=pageWords*slots+16;
+    static constexpr TerrainWater::Site river{-216,-23,22,16,-211,-16};
+    static constexpr unsigned waterWords=river.width*river.depth*8;
+    static constexpr unsigned maskStart=mapWords+pageWords*slots, tailWords=pageWords*slots+16+waterWords;
     using Cell=std::array<int,3>;
     struct Target {Cell cell;Rock kind;double metres;};
     struct Page {
@@ -46,7 +48,8 @@ public:
     void visit(Walker &,unsigned landmark);
     void toggleSection(Walker &);
     size_t storageBytes() const {
-        return ground.storageBytes()+pages.capacity()*sizeof(Page)+cuts.capacity()*sizeof(Cell);
+        return ground.storageBytes()+pages.capacity()*sizeof(Page)+cuts.capacity()*sizeof(Cell)+
+               (water?water->storageBytes():0);
     }
     void move(Walker &,double forward,double right,double up,double speed) const;
     std::optional<Target> target(const Walker &) const;
@@ -56,10 +59,16 @@ public:
     // Small, disposable survey of the same cells used for picks.
     std::optional<Terrace> terrace;
     bool inspectRim(const Walker &) const;
+    bool waterView(const Walker &) const;
+    bool paused{},ledger{},waterDirty{true};
+    const TerrainWater *liquid() const {return water?&*water:nullptr;}
+    const char *pump(double kg);
+    void advance(bool single=false);
     save::Bytes checkpoint(const Walker &) const;
     static Terrain restore(records::View,Walker &);
 private:
     Geology ground;
+    std::optional<TerrainWater> water;
     std::vector<Page> pages;
     std::vector<Cell> cuts;
     int low{};

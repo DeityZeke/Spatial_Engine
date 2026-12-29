@@ -183,7 +183,11 @@ struct Game {
         until=0;
         if(k==VK_F12) capture=true;
         else if(k=='H') show=!show;
-        else if((k>='1' && k<='9') || k==VK_HOME) terrain->visit(player,k==VK_HOME?1:k-'0');
+        else if((k>='0' && k<='9') || k==VK_HOME) terrain->visit(player,k==VK_HOME?1:k-'0');
+        else if(k=='P') terrain->paused=!terrain->paused;
+        else if(k=='N') {terrain->paused=true;terrain->advance(true);}
+        else if(k=='I') terrain->ledger=!terrain->ledger;
+        else if(k=='K') terrain->visit(player,10);
         else if(k=='B') terrain->diagnostic=(terrain->diagnostic+1)%10;
         else if(k=='M') terrain->exact=!terrain->exact;
         else if(k=='C') terrain->toggleSection(player);
@@ -191,10 +195,13 @@ struct Game {
         else if(k=='G' && !terrain->section) {
             terrain->follow=!terrain->follow;
             if(terrain->follow) terrain->move(player,0,0,0,0);
-        } else if(k=='X' || k=='R' || k==VK_F5 || k==VK_F9) {
+        } else if(k=='X' || k=='R' || k==VK_F5 || k==VK_F9 || k=='F' || k=='T' ||
+                  k==VK_OEM_4 || k==VK_OEM_6) {
             try {
                 if(k=='X') notice=terrain->excavate(player);
                 else if(k=='R') notice=terrain->replace(player);
+                else if(k=='F' || k=='T' || k==VK_OEM_4 || k==VK_OEM_6)
+                    notice=terrain->pump(k=='F'?12000:k=='T'?0:k==VK_OEM_4?-3000:3000);
                 else {
                     auto dir=_wgetenv(L"SPATIAL_SAVE_DIR"),local=_wgetenv(L"LOCALAPPDATA");
                     if(!dir && !local) throw std::runtime_error("no save directory");
@@ -210,7 +217,7 @@ struct Game {
                         notice="Restored terrain and survey position";
                     }
                 }
-            } catch(const std::exception &) {notice=k==VK_F9?"No valid terrain save":"Operation failed";}
+            } catch(const std::exception &) {notice=k==VK_F9?"No valid terrain save":k=='F'||k==VK_OEM_6?"Unsupported basin geometry":"Operation failed";}
             until=GetTickCount64()+1700;
         }
     }
@@ -1714,6 +1721,7 @@ struct Game {
     }
     void tick(bool physicsOnly=false) {
         if(terrain) {
+            terrain->advance();
             player.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*.024;
             player.pitch=std::clamp(player.pitch+(keys[VK_UP]-keys[VK_DOWN])*.019,-1.48,1.48);
             if(keys['E'] || keys['Q']) terrain->follow=false;
@@ -4112,7 +4120,8 @@ int play(Style style, int argc, char **argv) {
         bool town=night || (argc==2 && std::string_view(argv[1])=="--modular-village");
         bool modular=moduleCheck || town || (argc==2 && std::string_view(argv[1])=="--modular-cabin");
         bool survey=argc==2 && std::string_view(argv[1])=="--terrain-study";
-        bool terrain=survey || (argc==2 && std::string_view(argv[1])=="--terrain");
+        bool waterTour=argc==2 && std::string_view(argv[1])=="--terrain-water-study";
+        bool terrain=survey || waterTour || (argc==2 && std::string_view(argv[1])=="--terrain");
         auto shader = (dir / (terrain ? "terrain.spv" : modular ? "modules.comp.spv" : yard ? "yard.comp.spv" : surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
         auto prefix=(dir/(modular?"modules":yard?"yard":"surface")).string();
         if (argc == 2 && std::string(argv[1]) == "--array-bench") {
@@ -4191,6 +4200,10 @@ int play(Style style, int argc, char **argv) {
         }
         if (!scripted && !benchmark)
             ShowWindow(display.win, SW_SHOW);
+        if(waterTour) {
+            waterStudy(g,display,renderer,dir);
+            return 0;
+        }
         if(survey) {
             terrainStudy(g,display,renderer,dir);
             return 0;
@@ -4388,7 +4401,7 @@ int play(Style style, int argc, char **argv) {
             sample.targetHz = g.site ? (g.keys[VK_SHIFT]?320:20) : g.lab && !g.array ? 20 : 60;
             while (credit >= World::step) {
                 ++sample.steps;
-                if (g.site ? false : g.array   ? !g.array->paused
+                if (g.terrain ? (g.terrain->liquid() && !g.terrain->paused) : g.site ? false : g.array   ? !g.array->paused
                     : g.lab   ? (!g.lab->paused && (g.lab->ticks + 1) % 3 == 0)
                     : g.ridge ? !g.ridgePaused
                               : !g.paused)

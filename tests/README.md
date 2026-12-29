@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## I2a, G1 and material transitions
+
+Run `ctest --test-dir build -C Release -R "^(terrain_water|terrain_view|sculpt|mutable_stock)$" --output-on-failure`. Engine-only builds omit the survey host check. [Terrain water](terrain_water.cpp) reconciles finite stores, head, falls, changed beds, blocked returns and 900 steps after restart. [Terrain view](terrain_view.cpp) covers SRV1, SRV2, mixed states, failed publication, pause, terrain paging and a changed landing. [Sculpt](sculpt.cpp) checks intersections, volume, edits and spill capacity. [Mutable stock](mutable_stock.cpp) checks detached ownership and localized heating. [Full world replay](../benchmarks/results/Terrain_Water_Replay.md) uses the two Vulkan clients separately.
+
 ## Refinement and publication
 
 Run `ctest --test-dir build --output-on-failure -R "^(activation|observation|terrain_boundary|terrain_storage|geology|terrain_view)$"`. Only the last requires clearing.

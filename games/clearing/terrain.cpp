@@ -99,11 +99,40 @@ void Terrain::visit(Walker &w,unsigned mark) {
     case 7:w={{-205.5,62,-17},0,-std::atan2(9.,2.5)};exact=true;diagnostic=0;break;
     case 8:w={{-74.5,ground.surface(-75,-197)+2.4,-196.5},-.143,-.154};break;
     case 9:w={{-109.5,ground.surface(-110,610)+2.4,610.5},-.45,-.30};break;
+    case 0:w={{-198.9,54.35,-18.9},-1.015,-.39};exact=true;diagnostic=0;break;
+    case 10:w={{-201.5,57,-16.5},0,-std::atan2(6.,2.)};exact=true;diagnostic=0;break;
     default:w={ground.overlook(),-.143,-.154};break;
     }
 }
 bool Terrain::inspectRim(const Walker &w) const {
     return exact && !section && length(w.eye-Vec{-208,52,-16})<19;
+}
+bool Terrain::waterView(const Walker &w) const {
+    return water && !section && length(w.eye-Vec{-205,52,-15})<30;
+}
+const char *Terrain::pump(double kg) {
+    if(!kg) {
+        if(water && (water->recover(water->command()) || water->balance().supply>=water->capacityKg()-1.e-7)) {
+            water.reset();
+            waterDirty=true;
+            return "All water recovered to supply";
+        }
+        return "Supply is full";
+    }
+    if(!water) {
+        if(kg<0)return "Basin empty";
+        TerrainWater trial(ground,river);
+        if(!trial.transfer(0,kg))return "No room at inlet";
+        water=std::move(trial);
+    } else if(!water->transfer(water->command(),kg))
+        return kg>0?"Full or supply empty   T Recover all":"No water at inlet";
+    waterDirty=true;
+    return kg>0?"Filled from reserve":"Returned to reserve";
+}
+void Terrain::advance(bool single) {
+    if(!water || (paused && !single))return;
+    waterDirty|=water->active();
+    water->advance();
 }
 void Terrain::toggleSection(Walker &w) {
     follow=false;
@@ -165,7 +194,11 @@ const char *Terrain::excavate(const Walker &w) {
     auto hit=target(w);
     if(!hit) return "Aim at rock within 14 m";
     auto [x,y,z]=hit->cell;
-    if(!ground.dig(x,y,z)) return "No transfer  /  check stock capacity";
+    if(water) {
+        if(!water->edit(ground,ground.revision(),hit->cell,false))
+            return "Cut rejected   Check bed or stock";
+        waterDirty=true;
+    } else if(!ground.dig(x,y,z)) return "No transfer  /  check stock capacity";
     cuts.push_back(hit->cell);
     invalidate(hit->cell);
     return "Moved one cubic metre to stock";
@@ -176,7 +209,11 @@ const char *Terrain::replace(const Walker &w) {
     auto [x,y,z]=c;
     if(!section && std::floor(w.eye.x)==x && std::floor(w.eye.y)==y && std::floor(w.eye.z)==z)
         return "Move outside the cut before replacing";
-    if(!ground.replace(x,y,z)) return "Cannot return material";
+    if(water) {
+        if(!water->edit(ground,ground.revision(),c,true))
+            return "Return blocked   Water needs room";
+        waterDirty=true;
+    } else if(!ground.replace(x,y,z)) return "Cannot return material";
     cuts.pop_back();
     invalidate(c);
     return "Returned last piece to its original position";
@@ -190,11 +227,32 @@ save::Bytes Terrain::checkpoint(const Walker &w) const {
     auto bytes=ground.checkpoint();
     out.data.insert(out.data.end(),bytes.begin(),bytes.end());
     records::seal(out);
-    return std::move(out.data);
+    if(!water)return std::move(out.data);
+    records::Writer joint;
+    joint.put(0x32565253); // SRV2 wraps SRV1 plus its WTR1 participant
+    joint.put(unsigned(paused)+2*unsigned(ledger));
+    joint.put(unsigned(out.data.size()));
+    joint.data.insert(joint.data.end(),out.data.begin(),out.data.end());
+    auto wet=water->checkpoint(ground);
+    joint.data.insert(joint.data.end(),wet.begin(),wet.end());
+    records::seal(joint);
+    return std::move(joint.data);
 }
 Terrain Terrain::restore(records::View bytes,Walker &camera) {
     auto r=records::openChecked(bytes);
-    records::valid(r.get()==0x31565253);
+    auto tag=r.get();
+    records::View liquid;
+    unsigned flags=0;
+    if(tag==0x32565253) {
+        flags=r.get();
+        records::valid(flags<=3);
+        auto dry=r.take(r.get());
+        liquid=r.rest;
+        records::valid(!liquid.empty());
+        r=records::openChecked(dry);
+        tag=r.get();
+    }
+    records::valid(tag==0x31565253);
     Walker w{r.vec(),r.real(),r.real()};
     unsigned section=r.get(),n=r.get();
     records::valid(section<=1 && n<=Geology::editLimit && std::abs(w.pitch)<=1.48 && std::abs(w.yaw)<1e8);
@@ -214,6 +272,12 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
                    w.eye.y<=560 && (section || result.free(w.eye)));
     for(auto [x,y,z]:result.cuts)
         records::valid(g.parcel(x,y,z)!=nullptr);
+    if(!liquid.empty()) {
+        result.water=TerrainWater::restore(liquid,g);
+        records::valid(result.water->site()==river);
+        result.paused=flags&1;
+        result.ledger=flags&2;
+    }
     // Open a resumed dry-basin inspection with its physical route visible.
     result.exact=!result.section && length(w.eye-Vec{-208,52,-16})<19;
     camera=w;

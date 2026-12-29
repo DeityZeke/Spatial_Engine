@@ -8,11 +8,17 @@ The default render target and screenshots are **1920 × 1080**. The starting win
 
 ## Terrain
 
-Open **[Microvoxel Terrain](../microvoxel/Terrain.cmd)** or **[Traditional 3D Terrain](../traditional_3d/Terrain.cmd)**. Both survey the same 4 km × 4 km dry landscape. The generator and transfer rules are shared. Saves are separate. This is the first site in the [reference world](../../docs/todo/Consolidation_and_Integration_Plan.md). The woodland cabin and earlier labs have their own worlds.
+Open **[Microvoxel Terrain](../microvoxel/Terrain.cmd)** or **[Traditional 3D Terrain](../traditional_3d/Terrain.cmd)**. Both survey the same 4 km × 4 km landscape. The generator and transfer rules are shared. Saves are separate. This is the first site in the [reference world](../../docs/todo/Consolidation_and_Integration_Plan.md). The woodland cabin and earlier labs have their own worlds.
 
 [![View along the valley](../../benchmarks/results/terrain/refined-ridge.jpg)](../../benchmarks/results/Terrain_Views.md)
 
-**Try the rim cut first.** Press **7** with labels visible. The mint patch maps the dry depression up to the first lip at 53 m. Keep the crosshair where it lands and press **X**. One cubic metre of soil moves to stock. The amber strip follows 11 cells to lower ground. **F5**, **6**, **F9** brings you back to the opened route. Press **R** to put the soil back. The colours show a geometric test. No liquid is present.
+**Try a spill.** Press **7**, **F**, then **X** without moving the aim. Watch 12 m³ of water start draining through the cut. Press **0** to watch it drop, then **I** to inspect the balance. **F5** saves during the spill. Press **R** to close the breach and **F9** to return to the active release. See the [measurements and gallery](../../benchmarks/results/Terrain_Water.md).
+
+[![Water crossing the shelf](../../benchmarks/results/water-site/drop.jpg)](../../benchmarks/results/Terrain_Water_Replay.md)
+
+**Change the landing.** From a fresh start press **K**, **X** before **7**, **F**, **X**. Go back with **K** after 25 seconds. The deeper pool catches water that used to flow away. **T** recovers all the water. **R** returns the last piece of soil, so press it twice to undo two cuts.
+
+**Inspect the dry route.** Without adding water, **7** shows the closed depression in mint. Press **X** to trace the dry route to lower ground in amber. These marks predict connectivity only.
 
 [![Dry route from the cut](../../benchmarks/results/terrain/spill.jpg)](../../benchmarks/results/terrain/spill.jpg)
 
@@ -23,17 +29,19 @@ Open **[Microvoxel Terrain](../microvoxel/Terrain.cmd)** or **[Traditional 3D Te
 | **2**, **3**, **L** | Look into the cave mouth and fly forward. Jump to the chamber. Switch the survey lamp off and on. |
 | **4**, **X**, **R** | Face the copper seam. Dig twice. Stock rises to 2 m³ and 6.60 tonnes. Return the last piece to its original position. Move clear first. |
 | **M** | Inspect the nearby metre cells used by excavation. The reticle always selects the first occupied cell within 14 m in 3D. |
-| **7**, **8**, **9** | Inspect the dry basin in cells view, fly across a grassy hill or visit a dry lake bed. |
+| **7**, **0**, **K**, **8**, **9** | Visit the inlet, downstream drop, first landing, grassy hill or dry lake bed. |
+| **F**, **[**, **]**, **T** | Fill from the finite reserve, withdraw or add up to 3 m³ at the inlet, or recover all water and end the trial. The terrain edits remain. |
+| **P**, **N**, **I** | Pause or resume, step once and pause, or toggle the water ledger. |
 | **B** | Cycle shaded, unlit, normals, cover and slope, occlusion, direct sun, detail weights, pixel footprint, cell difference and geological material. |
 | **5**, **C** | Inspect the chamber section or toggle a vertical section at your location. Slide with **A/D**, change elevation with **Q/E** and depth with **W/S**. The reticle reads the cut. Exit with **C**. A cursor inside rock returns to the surface. |
-| **F5**, **F9** | Save and restore cuts, stock, position and section mode. The view resets on load and selects cells near the basin so you can see the route again. |
+| **F5**, **F9** | Save and restore stock, cuts, camera, section mode and active water including drops in flight. Dry survey saves still load. |
 | **F3**, **F4**, **H**, **F12**, **Esc** | Inspect timing, export the profile, hide labels, capture the frame or leave. |
 
 [![Copper-bearing fracture in the chamber](../../benchmarks/results/terrain/refined-cave.jpg)](../../benchmarks/results/terrain/refined-cave.jpg)
 
 **Reading the diagnostics.** Detail weights fade from cyan near the camera to red in the distance. In cell difference mode, green means similar depth, red means the smooth hit is farther away, blue means closer, and magenta means just one surface hit within 48 m. Distant comparisons are dimmed. Use **M** for a precise cut, particularly at cliffs. Section mode always reads cells.
 
-Flight checks point clearance. The dry site has no body dynamics, flowing water or atmosphere yet. Each **X** transfers one intact cubic metre, up to 8,192 outstanding pieces. The game's finer working pitch remains open. Relief blends into a 4 m atlas between 20 and 53 m. Distant cuts disappear and caves reduce to one coarse interval per sample. See the [refinement measurements](../../benchmarks/results/Terrain_Refinement.md), [matching views](../../benchmarks/results/Terrain_Views.md) and original [valley](terrain.png) and [chamber](terrain-chamber.png).
+Flight checks point clearance. Water is active only in the 22 × 16 m trial area. A collector holds water that reaches the border. The nearby shaded view shows the surface over the exact stepped beds. Distance, diagnostics and sections can hide water while it continues to move. Body dynamics and atmosphere remain separate. Each **X** transfers one intact cubic metre, up to 8,192 outstanding pieces. The game's finer working pitch remains open. Relief blends into a 4 m atlas between 20 and 53 m. Distant cuts disappear and caves reduce to one coarse interval per sample. See the [refinement measurements](../../benchmarks/results/Terrain_Refinement.md), [matching views](../../benchmarks/results/Terrain_Views.md) and original [valley](terrain.png) and [chamber](terrain-chamber.png).
 
 ### Save slots
 

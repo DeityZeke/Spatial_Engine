@@ -1,4 +1,6 @@
 #include "terrain.hpp"
+#include <chrono>
+#include <filesystem>
 #include <source_location>
 #include <string>
 using namespace clearing;
@@ -60,6 +62,79 @@ void streaming() {
     t.replace(w);
     check(publish(w.eye)==Terrain::slabWords*4 && t.resident(c)==Rock::copper);
 }
+void coupled() {
+    Terrain t;
+    Walker w;
+    t.visit(w,10);
+    check(t.target(w)->cell==Terrain::Cell{-202,50,-15});
+    t.excavate(w);
+    t.visit(w,7);
+    auto legacy=t.checkpoint(w);
+    check(records::openChecked(legacy).get()==0x31565253);
+    t=Terrain::restore(legacy,w);
+    check(!t.liquid());
+    t.pump(12000);
+    t.excavate(w);
+    for(int i=0;i<240;i++)t.advance();
+    check(t.liquid() && t.liquid()->balance().flight>0);
+    t.ledger=t.paused=true;
+    auto saved=t.checkpoint(w);
+    t.advance();
+    check(t.checkpoint(w)==saved);
+    auto reject=[&](save::Bytes bad){
+        bool failed=false;
+        try{t=Terrain::restore(bad,w);}catch(const std::invalid_argument &){failed=true;}
+        check(failed && t.checkpoint(w)==saved);
+    };
+    auto shorter=saved;shorter.resize(shorter.size()-7);reject(shorter);
+    records::Writer broken;
+    broken.data.assign(saved.begin(),saved.end()-4);
+    broken.data.back()^=1;
+    records::seal(broken);
+    reject(broken.data);
+    // Two independently valid participants at different revisions.
+    auto r=records::openChecked(saved);
+    records::Writer wrong;
+    wrong.put(r.get());wrong.put(r.get());wrong.put(unsigned(legacy.size()));
+    r.take(r.get());
+    wrong.data.insert(wrong.data.end(),legacy.begin(),legacy.end());
+    wrong.data.insert(wrong.data.end(),r.rest.begin(),r.rest.end());
+    records::seal(wrong);
+    reject(wrong.data);
+    auto file=std::filesystem::temp_directory_path()/("spatial-basin-"+
+        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+".srv");
+    save::publish(file,saved);
+    t.advance(true);
+    check(t.checkpoint(w)!=saved);
+    bool interrupted=false;
+    try {save::publish(file,t.checkpoint(w),[](save::Boundary point) {
+        if(point==save::Boundary::flushed)throw std::runtime_error("interruption");
+    });} catch(const std::runtime_error &){interrupted=true;}
+    check(interrupted && save::read(file)==saved);
+    Walker view;
+    auto resumed=Terrain::restore(save::read(file),view);
+    std::filesystem::remove(file);
+    check(resumed.paused && resumed.ledger && resumed.checkpoint(view)==saved);
+    resumed.advance(true);
+    check(resumed.checkpoint(view)==t.checkpoint(w));
+    t.paused=resumed.paused=false;
+    for(int i=0;i<660;++i) {
+        t.advance();resumed.advance();
+        if(i%90==0)resumed.visit(view,i%180==0?6:0);
+        if(i%10==0)resumed.prepare(view.eye);
+        if(i%60==0) {
+            check(t.liquid()->checkpoint(t.world())==resumed.liquid()->checkpoint(resumed.world()));
+            check(t.world().checkpoint()==resumed.world().checkpoint());
+        }
+    }
+    resumed.visit(view,7);
+    check(resumed.checkpoint(view)==t.checkpoint(w));
+    t.replace(w);
+    check(t.world().count()==1 && t.liquid()->balance().netOutM3s==0);
+    t.pump(0);
+    t.replace(w);
+    check(!t.liquid() && !t.world().count());
+}
 void compare(Terrain &t,Vec eye) {
     t.prepare(eye);
     int x=int(std::floor(eye.x/8))*8,z=int(std::floor(eye.z/8))*8;
@@ -72,6 +147,7 @@ void compare(Terrain &t,Vec eye) {
 }
 }
 int main() {
+    coupled();
     streaming();
     Terrain t;
     check(t.prepare({0,53,0}).size()==256);

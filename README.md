@@ -4,7 +4,7 @@ A custom C++20 engine for worlds that keep changing when no one is watching. The
 
 [Progress at a glance](docs/Progress_Tracker.md) · [Playable experiments](games/README.md) · [Current development](docs/todo/Consolidation_and_Integration_Plan.md) · [Documentation map](#3-documentation-map)
 
-**Current focus.** Explore the [4 km terrain](games/clearing/README.md#terrain), cut the lip of a dry basin and inspect the route to lower ground. The [refinement study](benchmarks/results/Terrain_Refinement.md) covers physical limits, [before and after views](benchmarks/results/Terrain_Views.md), compact excavation and shared observations. Finite water through that cut is next. The [complete matrix](docs/Capability_Progress.md) tracks which laboratory behaviours have reached the shared site.
+**Current focus.** [Fill and breach the hillside basin](benchmarks/results/Terrain_Water.md) in either game. The water follows edited terrain and survives [a restart during the spill](benchmarks/results/Terrain_Water_Replay.md). Compare the [sculpted pieces](benchmarks/results/Sculpting.md), [rendering trials](benchmarks/results/Renderer_Comparison.md) and [heated stock experiment](benchmarks/results/Mutable_Stock.md) separately.
 
 ## Build and play
 
@@ -13,7 +13,7 @@ On Windows x64 with a Vulkan driver, use one of the launchers from your local ch
 | Try | Microvoxel | Traditional 3D |
 |---|---|---|
 | [Woodland clearing](games/clearing/README.md#try-the-cabin) · Walk with **W**, use **E** at the door and **F** at the fire. | [Play](games/microvoxel/Play.cmd) | [Play](games/traditional_3d/Play.cmd) |
-| [Terrain](games/clearing/README.md#terrain) · **7**, **X**, **R** opens and closes a dry basin. **8** visits a hillside. **4** visits the copper seam. | [Terrain](games/microvoxel/Terrain.cmd) | [Terrain](games/traditional_3d/Terrain.cmd) |
+| [Terrain](games/clearing/README.md#terrain) · **7**, **F**, **X** fills and cuts the basin. **0** watches the drop. **R** returns the soil. | [Terrain](games/microvoxel/Terrain.cmd) | [Terrain](games/traditional_3d/Terrain.cmd) |
 | [Drifting timber](games/clearing/README.md#drifting-timber) · Press **9, F**, wait for the beam to turn and press **X** to release it. | [Natural Water Lab](games/microvoxel/NaturalWaterLab.cmd) | [Natural Water Lab](games/traditional_3d/NaturalWaterLab.cmd) |
 | [Moving material](games/clearing/README.md#moving-material) · Press **0, P**, then **B** to split the spinning beam and **P** to continue. | [Impact Lab](games/microvoxel/ImpactLab.cmd) | [Impact Lab](games/traditional_3d/ImpactLab.cmd) |
 

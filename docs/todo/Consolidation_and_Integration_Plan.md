@@ -4,7 +4,7 @@
 
 ## Starting point
 
-The first shared site is the [dry survey world](../../games/clearing/README.md#terrain). Four LAND behaviours now work there. The other 147 behaviours in the [inventory](../Capability_Inventory.md) retain their separate checks. Keep C1, M3e, W6d, W6e and the earlier laboratories available as controls. Common-world verification remains open.
+The first shared site is the [terrain survey](../../games/clearing/README.md#terrain). Four LAND behaviours and three WATER behaviours run there. [WATER-17](../../benchmarks/results/Terrain_Water_Replay.md) checks a release across a restart and camera changes. The [matrix](../Capability_Progress.md) distinguishes that check from local tests and broader acceptance. Keep C1, M3e, W6d, W6e and the earlier laboratories available as controls.
 
 Each change should identify the authoritative owner, supported shapes and operations, failure boundary, retained information, numerical assumptions, test and workload. A reference implementation remains a correctness or cost control. An experimental candidate has a bounded result. Prefer a path for a named workload after matched measurements, restart and failure checks. Replacing one requires a migration check and a reason in the inventory. Review [spatial services](../Physics_and_Spatial_Services.md) before adding indices or persistent state to a solver.
 
@@ -47,12 +47,16 @@ Use **4 km × 4 km** as the primary reference area. Run the same seed and probes
 
 ## Integration order
 
-**Next bounded test · I2a.** Start at **7** in both clients, seed 3701. [Dry discovery](../../src/terrain_boundary.hpp) from (−211, −16) gives 12 m³ at a 53 m lip. [The test](../../tests/terrain_boundary.cpp) checks the closed layer with W1 and a connected route after excavation. Restrict the first liquid experiment to known metre cells. Use GEO1 for support and all edits. Recompute the receiver from the current revision before changing ownership. A path to a drop alone gives no outflow rate or receiving capacity.
+**I2a · First integrated spill.** The [survey release](../../benchmarks/results/Terrain_Water.md) connects the dry terrace around (−211, −16), its editable rim, a shelf, a falling reach and a lower depression. The checked site has 352 metre beds. The wet save binds physical stock, topography and water in transit. Both clients support excavation, closure, withdrawal and recovery. Water beyond the perimeter resides in a collector. A camera move can evict view pages while the site remains physically resident.
 
-1. Fill that layer with a known finite inventory. Compare level, energy and overflow against W1. Record terrain version and seed.
-2. Excavate (−206, 52, −15). Stage the material transfer, capacity change, outgoing inventory and receiving geometry together. Reject unknown or unsupported geometry and a conflicting refill without moving either stock.
-3. Measure the release through actual downstream cells with a finite receiver and delayed arrival. Charge liquid in transit once. Compare the interrupted run, the unobserved run and both clients against uninterrupted mass, energy, level and transfer order.
-4. Save mid-release, unload both ends, reverse the order of visits and restore. Exercise the final failed write and duplicate delivery. Use resolved reaches when reflections matter. Defer snow, waves and basin-wide erosion.
+**Next bounded test · I2b.** Connect the lower depression to a finite receiving basin in this same world.
+
+1. Discover the connecting sill and the receiver from the current geological revision. Compare a direct fine bed to a settled receiver and the [W6d tailwater control](../../benchmarks/results/Basin_Channel.md). Change the lower level through the sill, checking stagnation, reversal and a subsequent spill.
+2. Close the first outlet and divert through the bypass. Reconcile inlet, reach, flight, lake and perimeter inventory on every accepted edit. Reject unsupported layers or an unavailable receiver without spending either stock. Exercise one return that cannot fit.
+3. Unload physical reaches independently while a drop is in transit. Resume in both orders and test duplicate delivery, failed publication, migration from dry and wet saves and unobserved progress against continuous owners. Measure dependency work and transient memory as well as resident bytes.
+4. Keep the present exact wet bed and [near surface](../../benchmarks/results/Terrain_Water_Replay.md) as controls for I2c. Test visibility at a distance, moving shorelines and flowing water over shaped floors only after their queries and capacity agree. Leave air, weather, waves and erosion for their own checks.
+
+**Parallel trials.** [G1](../../benchmarks/results/Sculpting.md) motivates local rebuilds and a shaped floor with reconciled material removal. [Heated stock](../../benchmarks/results/Mutable_Stock.md) needs energy-preserving return, fragmentation and reaggregation. [REN](../../benchmarks/results/Renderer_Comparison.md) favours testing compact indexed faces on mixed objects and retaining terrain pages. Resolve sparse height error and seams before considering a renderer change.
 
 
 | Stage | New shared-world checks |

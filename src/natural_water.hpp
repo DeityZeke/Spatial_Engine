@@ -20,6 +20,7 @@ struct Flight {
 // terrain snapshot. Each edge-connected terrace shares one liquid inventory.
 // Cell addresses index this numerical stencil only. Units m, kg, J, s.
 class NaturalWater {
+    friend class TerrainWater; // certified open beds and a coupled checkpoint
     struct Terrace {
         double bed;
         unsigned cells{};
@@ -37,7 +38,10 @@ class NaturalWater {
     std::vector<WaterFlow> rates;
     std::vector<Flight> packets;
     bool settled{};
-    void build(std::span<const double>);
+    NaturalWater(unsigned width,unsigned height,std::span<const double> beds);
+    void build(std::span<const double>,bool resolved=false);
+    save::Bytes encode(unsigned tag) const;
+    static NaturalWater readState(records::Reader &,NaturalWater);
     void land();
 public:
     static constexpr double dt=SpillField::dt;

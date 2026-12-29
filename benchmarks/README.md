@@ -1,5 +1,13 @@
 # Benchmark workloads
 
+## Generated terrain and alternatives
+
+Build the requested Release targets with `cmake --build build --config Release --target terrain_water_bench sculpt_bench mutable_stock_bench ren_residency_bench`. Add `ren_comparison_bench` in a Vulkan build. The reports describe arguments and independent checks.
+
+- [Finite water](results/Terrain_Water.md) measures a minute of closure, spill, excavation and observation controls. [Replay](results/Terrain_Water_Replay.md) uses `--terrain-water-study` in each client.
+- [Sculpted solids](results/Sculpting.md) compares geometry and appearance at several scales. [Heated stock](results/Mutable_Stock.md) measures a receipt becoming independently mutable.
+- [REN](results/Renderer_Comparison.md) separates GPU draw and preparation costs from terrain sampling, incremental publication and height errors.
+
 See the [results index](results/README.md) for recorded measurements. Choose a [workload](../docs/Verification_and_Benchmarking.md#supplemental-workloads), record [populations](../docs/Verification_and_Benchmarking.md#population-accounting) for each phase and follow the [run protocol](../docs/Verification_and_Benchmarking.md#7-run-protocol-and-results-schema). Store actual run artifacts in [results/](results/README.md).
 
 ## Refinement and publication

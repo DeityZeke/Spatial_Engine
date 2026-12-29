@@ -8,6 +8,7 @@ layout(push_constant) uniform View {
     vec3 forward; float mode;
     float lamp,gridStyle,hudOn; uint reserved;
     vec3 probe; float inspectMode;
+    vec4 wetArea;
 };
 const vec3 sun=vec3(-.80,.51,.317);
 const vec3 mist=vec3(.794,.852,.901);
@@ -231,13 +232,86 @@ float shadeAround(vec3 p,float t){
     }
     return 1.-.079*blocks*(1.-smoothstep(20.,41.,t));
 }
+// The near physical terrain and water share metre boundaries. Intersect
+// accepted flat stages front to back, stopping at the first occupied cell.
+// Ripples perturb reflection only. Falling curtains span received samples.
+vec3 river(vec3 d,float limit,vec3 behind) {
+    if(probe.z<=0. || inspectMode!=0.)return behind;
+    vec2 rd=d.xz,inv=1./max(abs(rd),vec2(1e-7)),origin=eye.xz-wetArea.xy;
+    ivec2 stepDir=ivec2(sign(rd)),c=ivec2(floor(origin));
+    vec2 edge=(.5+sign(rd)*(vec2(c)+.5-origin))*inv;
+    float t=0.,end=min(limit,48.),clock=probe.z-1.;
+    for(int k=0;k<74 && t<end;k++) {
+        float last=min(min(edge.x,edge.y),end);
+        if(all(greaterThanEqual(c,ivec2(0))) && all(lessThan(c,ivec2(wetArea.zw)))) {
+            int j=2004002+256*1600+16+8*(c.x+c.y*int(wetArea.z));
+            float h=uintBitsToFloat(words[j]),bed=uintBitsToFloat(words[j+1]);
+            vec2 v=uintBitsToFloat(uvec2(words[j+2],words[j+3]));
+            float surface=d.y<0.?max(t,(h-eye.y)/d.y):t;
+            float y=eye.y+d.y*surface;
+            bool wet=h>bed && y>=bed-.00001 && y<=h+.00001 && surface<last;
+            float best=wet?surface:last;
+            float jet=0.;
+            for(int a=0;a<4;++a) {
+                uint column=words[j+4+a];
+                if((column>>24)==0u)continue;
+                int axis=a/2;
+                float strength=float(column>>24)/255.;
+                float inset=.055+.1*strength;
+                float face=float(c[axis])+((a&1)==0?inset:1.-inset);
+                if(abs(rd[axis])<1e-6)continue;
+                float u=(face-origin[axis])/rd[axis];
+                if(u<t || u>=best)continue;
+                float height=(eye.y+d.y*u-bed)*100.;
+                float s=abs(origin[1-axis]+rd[1-axis]*u-float(c[1-axis])-.5);
+                if(height<float(column&4095u)-7. || height>float((column>>12)&4095u)+1. || s>.18+.31*strength)continue;
+                jet=strength;
+                best=u;
+            }
+            if(jet>0.) {
+                vec3 p=eye+d*best;
+                float stripe=noise2(vec2((p.x+p.z)*31.,p.y*4.+clock*9.));
+                return mix(behind,mix(vec3(.12,.51,.62),vec3(.9,.99,1.),stripe),.17+.79*sqrt(jet));
+            }
+            if(wet) {
+                vec3 p=eye+d*surface;
+                float path=min(limit-surface,(h-bed)/max(abs(d.y),.1));
+                float speed=length(v);
+                vec2 flow=v/max(.01,speed);
+                vec2 drift=flow*min(1.7,sqrt(speed)*1.8);
+                vec2 uv=p.xz;
+                float a=noise2(uv*vec2(2.,6.)+vec2(.22,-.32)*clock);
+                float b=noise2(uv*vec2(7.,15.)+vec2(.37,.16)*clock);
+                vec3 n=normalize(vec3((a-.5)*.22,1.,(b-.5)*.14));
+                vec3 reflection=sky(reflect(d,n));
+                float glint=pow(max(0.,dot(reflect(d,n),normalize(sun))),180.);
+                float shore=1.-smoothstep(0.,.12,path);
+                vec3 water=mix(vec3(.08,.62,.54),vec3(.03,.29,.39),smoothstep(.04,1.2,path));
+                vec3 col=mix(behind*vec3(.67,.93,.89),water,.38+.53*(1.-exp(-2.*path)));
+                col=mix(col,reflection,.14+.56*pow(1.-abs(d.y),3.)+.12*a);
+                vec2 run=vec2(dot(uv,flow),dot(uv,vec2(-flow.y,flow.x)));
+                float trail=noise2(vec2((run.x-clock*length(drift))*4.,run.y*29.));
+                float foam=smoothstep(.64,.98,trail)*smoothstep(.04,.68,speed);
+                float crest=smoothstep(.78,.96,a*.56+b*.44);
+                col=mix(col,vec3(.85,1.,.99),.46*foam+.13*b*shore+.34*crest);
+                col+=vec3(.8,.76,.55)*glint;
+                return mix(behind,col,.10+.9*smoothstep(.0001,.012,path));
+            }
+        }
+        bvec2 crossed=lessThanEqual(edge,vec2(last));
+        c+=ivec2(crossed)*stepDir;
+        edge+=vec2(crossed)*inv;
+        t=last;
+    }
+    return behind;
+}
 vec3 landscape(vec3 d) {
     uint diagnostic=uint(inspectMode);
     vec3 n;int m;
     float t=trace(d,n,m);
     if(t<0.) {
         if(diagnostic==8u) { vec3 cn; int cm; if(cells(d,cn,cm)>=0.)return vec3(.88,.28,.82); }
-        return sky(d);
+        return river(d,48.,sky(d));
     }
     vec3 p=eye+t*d;
     float fp=clamp(t/974./max(.20,abs(dot(n,d))),.001,20.);
@@ -309,7 +383,7 @@ vec3 landscape(vec3 d) {
         if((words[2004002+256*1600+q.y]&(1u<<q.x))!=0u)
             c=mix(c,probe.y==1.?vec3(.16,.96,.83):vec3(1.,.58,.07),.54);
     }
-    return mix(c,mix(vec3(.102,.131,.173),mist,outside),haze);
+    return river(d,t,mix(c,mix(vec3(.102,.131,.173),mist,outside),haze));
 }
 void main(){
     uvec2 xy=gl_GlobalInvocationID.xy;
