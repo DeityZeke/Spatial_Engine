@@ -17,6 +17,17 @@ public:
         double base;
         Rock rock;
     };
+    // A local rectangle of row-major, absolute X positions. Z and the
+    // outer rim stay fixed. Rows remain strictly ordered across the join.
+    struct Warp {
+        unsigned x{},z{},width{};
+        std::vector<double> positions;
+        bool reverse{}; // reflect all cells rooted in the patch, or just marked ones
+        std::vector<uint8_t> diagonals{};
+        bool row(unsigned j) const {
+            return j>=z && size_t(j-z)*width<positions.size();
+        }
+    };
     struct Layout {
         std::vector<double> x,z;
         std::vector<Knot> nodes;
@@ -33,6 +44,22 @@ public:
         // Roofless tiles only. Stage matching open-Z edits on both
         // participants before publishing the joined surface.
         bool joinedFloor{};
+        Warp warp{};
+        bool warped(unsigned knot) const {
+            if(warp.positions.empty())return false;
+            auto i=knot%x.size();
+            return i>=warp.x && i-warp.x<warp.width && warp.row(unsigned(knot/x.size()));
+        }
+        size_t patchIndex(unsigned knot) const {
+            return (knot/x.size()-warp.z)*warp.width+knot%x.size()-warp.x;
+        }
+        bool reversed(unsigned root) const {
+            return warp.reverse && warped(root) &&
+                   (warp.diagonals.empty() || warp.diagonals[patchIndex(root)]);
+        }
+        double stationX(unsigned knot) const {
+            return warped(knot)?warp.positions[patchIndex(knot)]:x[knot%x.size()];
+        }
     };
     enum Part : unsigned { floor, ceiling, top, edge, underside };
     struct Face {
@@ -98,7 +125,7 @@ private:
     using Ids=std::array<unsigned,3>;
     Ids ids(unsigned root,bool second) const;
     Vec vertex(unsigned i,Part part) const;
-    template<class F> void emit(Ids,F) const;
+    template<class F> void emit(unsigned root,Ids,F) const;
     bool change(unsigned knot,Part part,double value,bool returning);
 };
 } // namespace spatial

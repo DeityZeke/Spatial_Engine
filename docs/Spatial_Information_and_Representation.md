@@ -40,6 +40,14 @@ Subtract the rise from **all** integration limits including the bottom. The vert
 
 The [inspector](../games/clearing/geography.cpp) opts two roofless, bedded owners into matching edits on opposite open Z edges. The outer rim stays fixed. A shared station describes one surface position. Each side accounts only for the adjacent solid it owns. Validate both expected owners, build the changed copies, then publish together. A local edit reuses the untouched owner. Earlier readers keep their snapshots. Save the chosen recipe and ordered edits. Replaying a different sampling grid would change the shape and amount excavated, so each grid has a distinct history. The joined display buffer and its normals can be regenerated from the two owners.
 
+## Fixed boundaries and local station placement
+
+[GEO2e](../benchmarks/results/Fit.md) keeps the address of a chart knot independent of its position in X. An optional [Strata patch](../src/strata.hpp) records absolute X coordinates on part of successive, fixed Z rows. The first and last rows and columns stay fixed. Strict order on every row also orders the edges between rows by linear interpolation. Outside the patch, use the original X axis. A cell touching one changed vertex can extend beyond the patch by one interval.
+
+An optional mask chooses the diagonal for each cell rooted inside the patch. With A and B on the lower Z row and C and D on the upper row, the normal split joins A to D. A reversed cell joins B to C. Use the same choice for all vertical intervals, surface connectivity, point and ray queries, incident edits and volume. A triangle's projected area is half its **own** row width times the separation of the rows. Its mate can have a different area. Spatial queries search interpolated side edges or conservative bounds from both rows. Original regular-grid addresses alone cannot bound the affected triangles.
+
+[The survey](../examples/basin_site.hpp) creates fitted geometry only for a fresh recipe. The saved version regenerates station placement and splits before the region verifies its signature and replays vertical changes. Never carry a knot edit to a different surface merely because its indices match. The material interfaces stay in the district frame. The [renderer](../games/clearing/chart.glsl) derives traversal and shading from the placed knots, with no second terrain surface or additional authority for materials.
+
 ## 1. Information model
 
 A domain establishes a frame and a space in which providers can describe information. A provider implements particular services over a support (shape, region, path or object membership). A channel names a typed property; a medium or owner can qualify a channel. An object identity is stable independently of the shape, current address or storage layout used to describe it. Resource ownership, where enabled, is a separate obligation.

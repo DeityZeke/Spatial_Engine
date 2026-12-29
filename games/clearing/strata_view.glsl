@@ -37,9 +37,11 @@ int strataSample(vec3 p) {
     ivec3 grid=shapeGrid(basin);
     ivec2 k=chartIndex(p.xz,grid);
     int row=9*grid.y,a=grid.x+9*k.x+row*k.y;
-    vec2 uv=(p.xz-station(a))/(station(a+row+9)-station(a));
-    vec3 h=levels(a)*(1.-max(uv.x,uv.y))+levels(a+row+9)*min(uv.x,uv.y)
-          +levels(a+(uv.x<=uv.y?row:9))*abs(uv.x-uv.y);
+    int stride=mirrored(a)?-9:9,first=a+(stride<0?9:0);
+    vec2 origin=station(first),opp=station(first+row+stride);
+    vec2 uv=cellUV(p.xz,origin,opp,vec2(station(first+stride).x-origin.x,opp.x-station(first+row).x));
+    vec3 h=levels(first)*(1.-max(uv.x,uv.y))+levels(first+row+stride)*min(uv.x,uv.y)
+          +levels(first+(uv.x<=uv.y?row:stride))*abs(uv.x-uv.y);
     if(p.y<h.x || (p.y>=h.y && p.y<h.z))return basin?bedRock(p.y):faceCode(a,p.y<h.x?0:2);
     return 0;
 }
@@ -118,9 +120,10 @@ vec3 strataShade(StrataHit hit,vec3 d) {
     if(flatLight==0. && j<3 && (words[i+5]&(j==0?256u:512u))!=0u) {
         int row=9*shapeGrid(basin).y;
         vec2 uv=hit.uv;
-        n=normalize(cornerNormal(i,j,n,m)*(1.-max(uv.x,uv.y))+
-            cornerNormal(i+row+9,j,n,m)*min(uv.x,uv.y)+
-            cornerNormal(i+(uv.x<=uv.y?row:9),j,n,m)*abs(uv.x-uv.y));
+        int stride=mirrored(i)?-9:9,first=i+(stride<0?9:0);
+        n=normalize(cornerNormal(first,j,n,m)*(1.-max(uv.x,uv.y))+
+            cornerNormal(first+row+stride,j,n,m)*min(uv.x,uv.y)+
+            cornerNormal(first+(uv.x<=uv.y?row:stride),j,n,m)*abs(uv.x-uv.y));
     }
     if(basin)m=bedRock(p.y-.0001*hit.n.y);
     // Preview only on the actual web face under the survey tool. The

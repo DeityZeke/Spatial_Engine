@@ -181,7 +181,13 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     bool twin=t.atLakes(w);
     bool ridge=t.atReach(w);
     if(basin) {
-        if(t.atHollow(w.eye)) {
+        if(w.eye.x>=-79 && w.eye.x<=-52 && w.eye.z>=635 && w.eye.z<=658) {
+            constexpr const char *poses[]={"Up the fracture","Down the fracture","West lip    X Cut","Overview"};
+            auto kind=t.basin()->fitted()?"Aligned":"Original";
+            if(t.section || t.landmark<41 || t.landmark>44)
+                line(14,115,mint,"East mesa    %s    End    Tour fractures",kind);
+            else line(14,115,mint,"East mesa    %s    %s    End  %u/4",kind,poses[t.landmark-41],t.landmark-40);
+        } else if(t.atHollow(w.eye)) {
             auto p=t.hollowMeasure();
             if(p)line(14,115,mint,"Dry hollow   %.4f m3 to spill   Rim Y %.3f m    X Cut    R Restore",p->volume,p->spill);
             else caption(14,115,"No supported depression at the marker",sand);
@@ -278,14 +284,14 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         caption(14,438,"F7 Ridge    F8 Roof    F11 Inside    X Open    R Return    I Stats    P Pause    N Step",mint);
         caption(14,470,"Comma Reverse    Period Turn    Minus Speed    / Arrows    M Cells    1 Vista",sand);
     } else if(basin) {
-        caption(14,438,"Enter Canyon    Tab Upper wall    Enter , Hollow    X Cut    R Restore    I Stock    M Facets",mint);
+        caption(14,438,"End Mesa    Tab Wall    Enter , Hollow    X Cut    R Restore    I Stock    M Facets",mint);
         line(14,470,sand,"Comma / period  Tour    9 Stone gates    B Inspect    %s",views[t.diagnostic]);
     } else if(gorge) {
         line(14,438,mint,"9 Stone gates    Comma / period  Tour    M Facets    B Inspect    %s",views[t.diagnostic]);
         caption(14,470,t.basin()?"Enter Red Basin    2 Cave mouth    X Cut    R Return    C Slice":
                 "1 Vista    2 Cave mouth    Shift 9 Lake    X Cut    R Return    C Slice",sand);
     } else if(!twin && !ridge) {
-        if(!t.section) line(14,438,mint,"Enter Red Basin    Z Ridge    J Pools    7 Basin    K Drop    9 Stone gates    B %s",views[t.diagnostic]);
+        if(!t.section) line(14,438,mint,"Enter Canyon    End Mesa    Z Ridge    J Pools    7 Basin    K Drop    9 Gates    B %s",views[t.diagnostic]);
         caption(14,470,"1 Vista    2 Cave mouth    3 Chamber    4 Vein    5 Section    6 High view    M Cells    L Lamp",sand);
     }
     caption(14,502,t.section?"A D  Across    Q E  Height    W S  Slice depth    Shift  Fast    1 - 4  Return to 3D":

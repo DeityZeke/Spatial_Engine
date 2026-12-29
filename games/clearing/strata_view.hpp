@@ -52,10 +52,19 @@ inline void packChartRegion(const spatial::Strata &s,std::optional<unsigned> edi
         unsigned i=(z0+local/width)*nx+x0+local%width;
         auto &k=layout.nodes[i];
         auto w=words.data()+9*i;
-        w[0]=bits(layout.x[i%layout.x.size()]);
+        w[0]=bits(layout.stationX(i));
         w[1]=bits(layout.z[i/layout.x.size()]);
         w[2]=bits(k.ground);w[3]=bits(k.soffit);w[4]=bits(k.crest);
         w[5]=unsigned(k.base)|(unsigned(k.cap)<<4)|(k.baseGroup?256u:0u)|(k.capGroup?512u:0u);
+        // A row flag selects the sloping-edge search. The root of each
+        // affected cell carries its traversal and diagonal flags.
+        if(!layout.warp.positions.empty() && i/nx+1<nz &&
+           (layout.warp.row(i/nx) || layout.warp.row(i/nx+1))) {
+            if(i%nx==0)w[5]|=1024u;
+            if(i%nx+1<nx && (layout.warped(i) || layout.warped(i+1) ||
+                             layout.warped(i+nx) || layout.warped(i+nx+1)))w[5]|=2048u;
+            if(layout.reversed(i))w[5]|=4096u;
+        }
         for(unsigned j=0;j<3;++j) {
             auto n=normals[local][j];
             w[6+j]=0;

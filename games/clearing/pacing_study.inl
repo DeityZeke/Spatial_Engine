@@ -65,6 +65,8 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
     auto requested=preview::name(g.profile.requested);
     auto file=std::string(basin?(g.terrain->basin()?"basin":"unextended"):strata?(g.terrain->formation()?"strata":"geo1"):g.terrain?"terrain":"oak")+"-pace-"+(g.style==Style::grid?"grid-":"mesh-")+
               requested+"-"+limiter.label()+".csv";
+    bool fitStudy=basin && g.terrain->basin() && std::getenv("SPATIAL_FIT_STUDY");
+    if(fitStudy)file=std::string(g.terrain->basin()->fitted()?"fit-":"original-")+file;
     std::ofstream out(dir/file);
     out.exceptions(std::ios::failbit|std::ios::badbit);
     out<<"scene,pass,cap,requested,effective,frames,wall_ms,loop_fps,p50_ms,p95_ms,p99_ms,max_ms,"
@@ -155,6 +157,12 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
         auto &s=*g.terrain;
         s.visit(g.player,30);run("approach");
         s.visit(g.player,31);run("mesa");
+        if(fitStudy) {
+            s.visit(g.player,41);run("up_fracture");
+            s.visit(g.player,42);run("down_fracture");
+            s.visit(g.player,43);run("west_lip");
+            s.visit(g.player,44);run("plateau");
+        }
         s.visit(g.player,35);run("blocked");
         if(s.basin() && std::getenv("SPATIAL_BASIN_LIGHTS")) {
             s.lightingStudy=1;run("primary");

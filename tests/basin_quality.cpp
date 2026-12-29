@@ -137,6 +137,51 @@ void capacities() {
     check(!Strata(l).pocket(2,2));
 }
 
+void fittedRidges(const Geology &g,const formations::BasinSite &site) {
+    using namespace formations;
+    const BasinSite old(g,BasinSite::Recipe::vault);
+    check(site.fitted() && !old.fitted() && !old.legacy());
+    check(old.regions[1].checkpoint()==site.regions[1].checkpoint());
+    for(unsigned j:{0,1}) {
+        // Pin the two GEO2c bedded signatures before local placement.
+        auto bytes=old.regions[j].checkpoint();
+        auto reader=records::openChecked(bytes);
+        reader.get();reader.get();
+        check(reader.get()==(j?0x5793e56fu:0x1da879feu));
+    }
+    auto &s=site.regions[0],&base=old.regions[0];
+    auto &l=s.layout();
+    check(l.x==base.layout().x && l.z==base.layout().z);
+    // Unchanged positions along the rectangular join, including
+    // fractional probes at slanted triangle edges and both ends.
+    for(int k=0;k<=512;++k) {
+        double t=k/512.;
+        for(double x:{17.5,44.}) {
+            double z=672+std::lerp(-33.5,-14.,t);
+            check(s.column(-96+x,z)->height()==base.column(-96+x,z)->height());
+        }
+        for(double z:{-33.5,-14.}) {
+            double x=-96+std::lerp(17.5,44.,t);
+            check(s.column(x,672+z)->height()==base.column(x,672+z)->height());
+        }
+    }
+    // Compare with the continuous recipe, not the projected normals.
+    for(bool branch:{false,true})for(int line:{-1,0,1}) {
+        double worst=0.,prior=0.;
+        for(int j=branch?-848:-1024;j<=(branch?-496:-608);++j) {
+            double z=j/32.,x=basin_detail::eastMesa.fracture(z,branch)+line*(branch?2.61:1.94);
+            double expected=basin_detail::relief(x,z,false).ground;
+            Vec p{x-96,28,z+672};
+            auto q=s.first(p,{0,-1,0},40).value();
+            double height=p.y-q.metres;
+            check(std::abs(height-s.column(p.x,p.z)->ground)<1.e-9);
+            worst=std::max(worst,std::abs(height-expected));
+            prior=std::max(prior,std::abs(base.column(p.x,p.z)->ground-expected));
+        }
+        check(worst<.16 && worst<prior*.25);
+    }
+}
+
 void centralRock(const formations::BasinSite &site) {
     // Renderer early exit assumes the two galleries are completely
     // embedded in this protected band. Each boundary is affine over
@@ -158,6 +203,7 @@ void centralRock(const formations::BasinSite &site) {
 int main() {
     Geology g;
     formations::BasinSite site(g);
+    fittedRidges(g,site);
     Stats old,fresh;
     for(unsigned i:{0,1}) {
         Strata control(formations::redBasin(g,i,true));

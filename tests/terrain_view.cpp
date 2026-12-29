@@ -168,6 +168,67 @@ void basinSurvey() {
     try{copy=Terrain::restore(spoof.data,loaded);}catch(const std::invalid_argument &){bad=true;}
     check(bad && loaded.eye==w.eye && copy.basin()->open());
 }
+void eastMesa() {
+    using Recipe=formations::BasinSite::Recipe;
+    auto publish=[](Terrain &s) {
+        size_t bytes=0;
+        packBasin(s,[&](unsigned,auto range){bytes+=range.size_bytes();});
+        s.dirtyBasin={};s.fullBasin=s.dirtyProfile=false;
+        return bytes;
+    };
+    for(auto recipe:{Recipe::original,Recipe::vault,Recipe::fitted}) {
+        Terrain t(true,true,recipe);
+        Walker w;
+        for(int pose=41;pose<=44;++pose) {
+            t.visit(w,pose);
+            check(t.materialAt(w.eye)==Rock::air);
+        }
+        t.visit(w,35);
+        t.excavate(w);
+        check(t.wallOpen());
+        auto other=t.basin()->regions[1].checkpoint();
+        auto full=publish(t);
+        auto baseline=t.basinWords;
+        t.visit(w,43);
+        auto hit=t.target(w);
+        check(hit && hit->region==0 && hit->shaped);
+        auto original=t.basin()->retained(0);
+        auto eye=w.eye;
+        auto &s=t.basin()->regions[0];
+        unsigned knot=hit->shaped->knot;
+        auto &l=s.layout();
+        auto old=l.nodes[knot].ground;
+        Vec below{l.stationX(knot),old-.3,l.z[knot/l.x.size()]};
+        check(Geology::solid(t.materialAt(below)));
+        t.excavate(w);
+        check(s.cuts().size()==1 && t.materialAt(below)==Rock::air);
+        check(publish(t)==324 && baseline!=t.basinWords);
+        auto after=t.basin()->retained(0);
+        for(unsigned k=1;k<after.size();++k)
+            check(std::abs(original[k].volume-after[k].volume-s.stock()[k].volume)<1.e-7);
+        auto edited=t.basinWords;
+        t.fullBasin=true;
+        check(publish(t)==full && t.basinWords==edited);
+        auto save=t.checkpoint(w);
+        auto snapshot=formations::BasinRead(*t.basin());
+        t.retireDistantBasin({0,50,0});
+        check(!t.basin() && t.materialAt(below)==Rock::unknown && t.checkpoint(w)==save);
+        t.visit(w,43);
+        check(publish(t)==full && t.basinWords==edited && t.checkpoint(w)==save);
+        auto otherRun=Terrain::restore(save,w);
+        check(w.eye==eye && otherRun.wallOpen() && otherRun.basin()->fitted()==(recipe==Recipe::fitted));
+        check(otherRun.checkpoint(w)==save && publish(otherRun)==full && otherRun.basinWords==edited);
+        otherRun.lantern=below;
+        otherRun.replace(w);
+        check(otherRun.materialAt(below)==Rock::air && !publish(otherRun));
+        otherRun.lantern.reset();
+        otherRun.replace(w);
+        check(publish(otherRun)==324 && otherRun.basinWords==baseline);
+        check(otherRun.basin()->regions[1].checkpoint()==other && Geology::solid(otherRun.materialAt(below)));
+        snapshot.admit(otherRun.world(),0);
+        check(snapshot.sample(below)==Rock::air);
+    }
+}
 void variableWall() {
     Terrain t;
     Walker w;
@@ -682,6 +743,7 @@ void compare(Terrain &t,Vec eye) {
 }
 }
 int main() {
+    eastMesa();
     basinSurvey();
     variableWall();
     followCave();

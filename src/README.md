@@ -1,5 +1,7 @@
 # Source code
 
+[GEO2e](../benchmarks/results/Fit.md) adds a bounded patch of per-row X positions and a diagonal mask to [Strata](strata.hpp). Use `stationX` for a knot's physical coordinate. The grid indices remain stable within a recipe. [Local placement contract](../docs/Spatial_Information_and_Representation.md#fixed-boundaries-and-local-station-placement)
+
 [GEO2d](../benchmarks/results/Geography.md) adds parallel inclined beds to [Strata](strata.hpp). Use the point overload of `rockAt` for tilted beds. [RockPassage](rock_passage.cpp) clips each bed in section space. Only explicitly joined roofless layouts expose shared floor knots. The [client](../games/clearing/geography.cpp) validates and publishes both sides together.
 
 [GEO2c](../benchmarks/results/Seam.md) extends [RockPassage](rock_passage.hpp) with an offset and inclined section, area, lowest sill and volume below a height. [Strata](strata.hpp) measures a roofless pocket against the lowest escape to a chart edge. Tool detents, residency distances and the paired edit belong to the [example](../examples/basin_site.hpp) and client.

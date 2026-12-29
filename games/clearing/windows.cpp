@@ -248,6 +248,8 @@ struct Game {
         }
         else if(rockView)rockKey(k);
         else if(k==VK_RETURN && terrain->hasBasin())terrain->visit(player,30);
+        else if(k==VK_END && terrain->hasBasin())
+            terrain->visit(player,terrain->landmark>=41 && terrain->landmark<44?terrain->landmark+1:41);
         else if(k==VK_TAB && terrain->basinTour(player.eye))terrain->visit(player,35);
         else if(terrain->atWall(player.eye) && (k==VK_OEM_4 || k==VK_OEM_6 ||
                 k==VK_OEM_MINUS || k==VK_OEM_PLUS || k=='T' || k=='Y')) {
@@ -4302,7 +4304,10 @@ int play(Style style, int argc, char **argv) {
             assets.words={1};
             startup.terrain=startup.atlas=startup.mark();
         } else if(terrain) {
-            g.terrain=std::make_unique<Terrain>(!control,!basinControl && !strataPace);
+            using Recipe=formations::BasinSite::Recipe;
+            auto v2=std::getenv("SPATIAL_BASIN_V2");
+            g.terrain=std::make_unique<Terrain>(!control,!basinControl && !strataPace,
+                v2 && std::string_view(v2)=="1"?Recipe::vault:Recipe::fitted);
             g.terrain->visit(g.player,1);
             auto start=Profiler::Clock::now();
             startup.terrain=start;

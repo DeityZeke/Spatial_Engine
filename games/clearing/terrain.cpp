@@ -18,10 +18,10 @@ unsigned address(int x,int y,int z) {
     return h/Terrain::slab*Terrain::slabWords+((unsigned(x)&7)+8*(unsigned(z)&7))*(Terrain::slab/8)+h%Terrain::slab/8;
 }
 }
-Terrain::Terrain(bool withStrata,bool withBasin):pages(slots) {
+Terrain::Terrain(bool withStrata,bool withBasin,formations::BasinSite::Recipe recipe):pages(slots) {
     cuts.reserve(Geology::editLimit);
     if(withStrata)layers.emplace(formations::causeway(ground));
-    if(withStrata && withBasin)district.emplace(ground);
+    if(withStrata && withBasin)district.emplace(ground,recipe);
 }
 std::vector<uint32_t> Terrain::atlas(const Geology &g) {
     records::valid(g.extent()==side && g.seed()==Geology::defaultSeed && g.count()==0);
@@ -128,6 +128,19 @@ void Terrain::visit(Walker &w,unsigned mark) {
     if(mark==7 || mark==0 || mark==10)selectReach=selectLakes=false;
     follow=false;section=false;
     switch(mark) {
+    case 41:case 42:case 43:case 44: {
+        // The same eye and target in both versions of the eastern mesa.
+        static constexpr struct {Vec from,to;} poses[]{
+            {{-74.35,17.2,653},{-66.8,14.3,646}},
+            {{-62.65,19.1,642},{-70.1,14.9,649}},
+            {{-69,18.25,648},{-70.9404296875,15.756,648}},
+            {{-75,39,636},{-69,12,648}}};
+        auto [from,to]=poses[mark-41];
+        auto d=to-from;
+        w={from,std::atan2(d.x,d.z),std::atan2(d.y,std::hypot(d.x,d.z))};
+        exact=false;diagnostic=0;
+        break;
+    }
     case 30:case 31:case 32:case 33:case 34:case 35:case 36:case 37:case 38:case 39:case 40: {
         static const Walker views[]{
             {{-96,-6.9,632},0,.22},{{-153,54,612},.77,-.61},

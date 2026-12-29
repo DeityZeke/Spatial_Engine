@@ -1,0 +1,19 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_control_flow_attributes : require
+layout(local_size_x=8,local_size_y=8) in;
+layout(std430,binding=0) writeonly buffer Results {uint result[];};
+layout(std430,binding=1) readonly buffer Chart {uint words[];};
+const int chartStart=128;
+#include "../games/clearing/chart.glsl"
+bool hollow(vec3 p){return false;} // This patch is outside the gallery.
+ivec3 shapeGrid(bool basin){return ivec3(chartStart,words[0],words[1]);}
+void main() {
+    uint id=gl_GlobalInvocationID.y*1920+gl_GlobalInvocationID.x;
+    uint base=words[3];
+    if(id>=words[base])return;
+    uint i=base+1+6*id;
+    vec3 eye=uintBitsToFloat(uvec3(words[i],words[i+1],words[i+2]));
+    vec3 dir=uintBitsToFloat(uvec3(words[i+3],words[i+4],words[i+5]));
+    result[id]=floatBitsToUint(traceRegion(eye,normalize(dir),48.,true).t);
+}

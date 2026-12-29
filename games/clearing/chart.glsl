@@ -1,5 +1,5 @@
 // Non-uniform projected grid. One 9-word record per shared vertex.
-// Use the same low-low to high-high diagonal as Strata::column and emit.
+// Mirrored cells exchange the two ends of both rows before interpolation.
 struct StrataHit {float t;int root;int part;vec2 uv;vec3 n;};
 vec2 station(int i) {
     return uintBitsToFloat(uvec2(words[i],words[i+1]));
@@ -16,9 +16,33 @@ int stationIndex(float q,int start,int stride,int count) {
     return a;
 }
 ivec2 chartIndex(vec2 p,ivec3 grid) {
-    return ivec2(stationIndex(p.x,grid.x,9,grid.y),
-                 stationIndex(p.y,grid.x+1,9*grid.y,grid.z));
+    int row=9*grid.y,z=stationIndex(p.y,grid.x+1,row,grid.z);
+#ifndef FORMATION_LAB
+    int start=grid.x+z*row;
+    if((words[start+5]&1024u)!=0u) {
+        float y=station(start).y;
+        float v=clamp((p.y-y)/(station(start+row).y-y),0.,1.);
+        int lo=0,hi=grid.y-1;
+        while(lo+1<hi) {
+            int m=(lo+hi)>>1,i=start+9*m;
+            if(mix(station(i).x,station(i+row).x,v)<=p.x)lo=m;else hi=m;
+        }
+        return ivec2(lo,z);
+    }
+#endif
+    return ivec2(stationIndex(p.x,grid.x,9,grid.y),z);
 }
+#ifndef FORMATION_LAB
+bool mirrored(int i){return (words[i+5]&4096u)!=0u;}
+// In a trapezoid the two halves can have unequal bases. The signed
+// offset from the diagonal uses the base on the same triangle.
+vec2 cellUV(vec2 point,vec2 origin,vec2 opposite,vec2 widths) {
+    float v=clamp((point.y-origin.y)/(opposite.y-origin.y),0.,1.);
+    float gap=point.x-mix(origin.x,opposite.x,v);
+    float u=v+gap/(gap*widths.x>0.?widths.x:widths.y);
+    return vec2(clamp(u,0.,1.),v);
+}
+#endif
 int faceCode(int root,int part) {
     return int((words[root+5]>>(part==0?0u:4u))&15u);
 }
@@ -42,12 +66,35 @@ StrataHit traceRegion(vec3 o,vec3 d,float limit,bool basin) {
     ivec3 grid=shapeGrid(basin);
     ivec2 k=chartIndex(o.xz+t*d.xz,grid),stepDir=ivec2(sign(d.xz));
     int row=9*grid.y;
-    for(int pass=0;pass<grid.y+grid.z;++pass) {
+    // A changing edge slope can reverse the X march in a new row.
+    // Each trapezoid is convex and can be traversed at most once.
+    for(int pass=0;pass<grid.y*grid.z;++pass) {
         int a=grid.x+9*k.x+row*k.y;
-        vec2 xy=station(a),opp=station(a+row+9),scale=1./(opp-xy);
+        vec2 xy=station(a),opp=station(a+row+9);
         vec2 edge=(mix(xy,opp,greaterThanEqual(d.xz,vec2(0)))-o.xz)*inv.xz;
+        int first=a,stride=9;
+#ifndef FORMATION_LAB
+        bool warped=(words[a+5]&2048u)!=0u;
+        vec2 widths=vec2(opp.x-xy.x);
+        if(warped) {
+            vec2 low=vec2(xy.x,station(a+9).x),high=vec2(station(a+row).x,opp.x);
+            vec2 skew=(high-low)/(opp.y-xy.y);
+            vec2 rate=d.x-skew*d.z;
+            vec2 times=(low-o.x+skew*(o.z-xy.y))/rate;
+            float west=rate.x<0.?times.x:1.e25,east=rate.y>0.?times.y:1.e25;
+            edge.x=min(west,east);
+            stepDir.x=west<east?-1:1;
+            widths=vec2(low.y-low.x,high.y-high.x);
+            if(mirrored(a)) {
+                first=a+9;stride=-9;
+                xy.x=low.y;opp.x=high.x;
+                widths=-widths;
+            }
+        } else stepDir.x=int(sign(d.x));
+#endif
+        vec2 scale=1./(opp-xy);
         float finish=min(end,min(edge.x,edge.y));
-        vec3 A=levels(a),D=levels(a+row+9);
+        vec3 A=levels(first),D=levels(first+row+stride);
         StrataHit hit=miss;
         if(pass==0 && t>.0002 && t==max(lo.x,lo.z)) {
             vec2 uv=clamp((o.xz+d.xz*t-xy)*scale,0.,1.);
@@ -58,17 +105,26 @@ StrataHit traceRegion(vec3 o,vec3 d,float limit,bool basin) {
         }
         [[dont_unroll]] for(int halfId=0;halfId<2;++halfId) {
             bool left=halfId==0;
-            vec3 M=levels(a+(left?row:9));
+            vec3 M=levels(first+(left?row:stride));
             bool roof=A.y<A.z || D.y<D.z || M.y<M.z;
             bool gap=A.x<A.y || D.x<D.y || M.x<M.y;
             if(min(o.y+d.y*t,o.y+d.y*finish)>max(A.z,max(D.z,M.z))+.001)continue;
             vec3 dx=(left?D-M:M-A)*scale.x,dz=(left?M-A:D-M)*scale.y;
+#ifndef FORMATION_LAB
+            if(warped) {
+                dx=(left?D-M:M-A)/(left?widths.y:widths.x);
+                dz=(D-A-dx*(opp.x-xy.x))*scale.y;
+            }
+#endif
             vec3 slope=vec3(d.y)-dx*d.x-dz*d.z;
             vec3 time=(A-vec3(o.y)+dx*(o.x-xy.x)+dz*(o.z-xy.y))/slope;
             for(int j=roof && !gap?2:0;j<(roof?3:1);++j) {
                 float q=time[j];
                 if(!(q>=t-.00015 && q<=finish+.00015 && q>.0001) || (hit.t>=0. && q>=hit.t))continue;
                 vec2 uv=clamp((o.xz-xy+d.xz*q)*scale,0.,1.);
+#ifndef FORMATION_LAB
+                if(warped)uv=cellUV(o.xz+d.xz*q,xy,opp,widths);
+#endif
                 if(left?uv.x>uv.y+.0002:uv.x<uv.y-.0002)continue;
                 vec3 n=normalize(vec3(-dx[j],1.,-dz[j]))*(j==1?-1.:1.);
                 if(basin && hollow(o+d*q))continue;

@@ -2,6 +2,16 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-29 · GEO2e · Editable east mesa in Red Basin
+
+After `bb8a091`. [Play](../games/clearing/README.md#terrain) · [paired views, CPU, GPU and replay](../benchmarks/results/Fit.md) · [Geography tower diagnosis](../benchmarks/results/Mesa.md) · [next experiment](../docs/todo/Consolidation_and_Integration_Plan.md)
+
+- Fresh **Terrain.cmd** in both games uses SRV5 recipe 3. **End** cycles up the fracture, back down, west lip and overview. From the third pose **I X** yields 0.32191 m³ / 835.7 kg limestone in A, B unchanged. **F5** replaces the game's one Terrain slot. **F9 C C R** reloads, sections and restores. Old saves keep recipes 1 or 2 and their own cut volumes. For a fresh control set `SPATIAL_BASIN_V2=1`.
+- [Strata](../src/strata.hpp) accepts one optional patch of ordered X positions across fixed Z rows with local diagonal choices. Keep geometry, picks, triangle areas, edits and chart traversal together. [East mesa](../examples/red_basin.hpp) uses 988 existing positions and a fixed perimeter. It remains a procedural prism surface. No district rotation, cell count increase or shaped asset conversion.
+- Main fracture maximum sampled error fell 2.130 → 0.045 m and branch 0.751 → 0.148 m. Positions alone worsened the main maximum to 2.724 m. Side terraces remain rough. Both providers together cost 8,892 extra bytes, projection unchanged, 324 B per lip edit. Largest paired GPU mean increase 0.47 ms at 1080p. First rebuilt launch took about 23 s, warm about 0.67 s. Shader startup remains open.
+- Played both clients including walk, cut, reload, section, undo and gallery. Tested a recipe 2 save with the new default. The wash and sealed/open gallery matched earlier captures byte for byte. Vulkan/CPU clearing/engine-only passed 106/106, 106/106 and 83/83. Optional `fit_hits` found zero misses and maximum CPU/GPU difference below 0.092 mm over 120,000 sampled downward rays.
+- **Next GEO2f.** In Geography specimen 4, compare preserving the intersection of skirt and wall with a single interpolated surface. The numerical control reduced the west face error from 0.415 to 0.042 m at the same pitch. Check a shared shaped boundary, neighbour contacts, inclined beds, edits, replay and cost before moving it into the valley. Water and air remain paused.
+
 ## 2026-12-29 · GEO2d · Geography and the mirrored ridge
 
 After `b5f9773`. [Play](../games/clearing/README.md#geography) · [gallery, 72 placements and both performance logs](../benchmarks/results/Geography.md) · [bed and edit contract](../docs/Spatial_Information_and_Representation.md#inclined-beds-and-shared-floor-edits) · [next experiment](../docs/todo/Consolidation_and_Integration_Plan.md)

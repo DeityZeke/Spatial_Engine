@@ -1,5 +1,7 @@
 # Reference games
 
+**Explore the eastern mesa.** In a fresh [Microvoxel](microvoxel/Terrain.cmd) or [Traditional 3D](traditional_3d/Terrain.cmd) survey, **End** cycles through the fractures, the west lip and the plateau. Try **X I** on the third view, then **F5**, **F9** and **R**. [Comparison](../benchmarks/results/Fit.md) · [Controls](clearing/README.md#terrain)
+
 **Inspect a ridge.** Open Geography in [Microvoxel](microvoxel/Geography.cmd) or [Traditional 3D](traditional_3d/Geography.cmd). Try **F Tab Tab** to compare three ways to build the same crest. Use **J X X I** to cut through a layer across the centre seam. **2**, **3** and **4** visit dunes, meadow and mesa. [Controls](clearing/README.md#geography) · [Gallery](../benchmarks/results/Geography.md)
 
 **Shape the crossing.** Press **Enter Tab** in a new [Microvoxel](microvoxel/Terrain.cmd) or [Traditional 3D](traditional_3d/Terrain.cmd) survey. Aim to move the outline. Try **Y T T T** for a rounded passage with a sloping floor, **X** to cut through, **I** to inspect the rock and **G W** to walk. **Enter** then **Comma** visits a dry hollow. [Gallery](../benchmarks/results/Seam.md) · [Controls](clearing/README.md#terrain)

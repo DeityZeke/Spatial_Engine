@@ -1,5 +1,9 @@
 # Benchmark workloads
 
+## Eastern mesa
+
+Run `fit_bench` for the two fractures and the rectangular survey or add `--cost` for cut, packing and replay costs. Build `fit_hits` on Windows for the optional Vulkan trace comparison. Set `SPATIAL_FIT_STUDY=1` when running either client with `--basin-study`. [Comparison and reproduction](results/Fit.md) · [Separate laboratory mesa diagnosis](results/Mesa.md)
+
 ## Geography
 
 Build `ridge_bench` for the 72 placement and representation comparisons. Run each Vulkan client with `--geography-study` for the two-pass draw, paired excavation and upload measurements. [Procedure and results](results/Geography.md)

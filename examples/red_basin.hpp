@@ -34,6 +34,11 @@ struct Knob {
 // steep steps and narrow benches. The two breaks cut across the terraces.
 struct Mesa {
     double x,z,rx,rz,height,skew;
+    static constexpr double halfBreak=1.94,halfBranch=2.61;
+    double fracture(double v,bool branch=false) const {
+        double b=v-z;
+        return x-skew*b-.37*b-.6*std::sin(.23*b)+(branch?.31*b+4.:-3.);
+    }
     double top(double u,double v) const {
         double b=v-z,a=u-x+skew*b;
         double r=std::hypot(a/rx,b/rz);
@@ -42,11 +47,13 @@ struct Mesa {
         double s=1.-r+.069*std::sin(a*.48+b*.24)+.033*std::cos(.82*b-.11*a);
         double ledge=.27*ease(-.32,.09,s)+.22*ease(.04,.16,s)+
                      .29*ease(.17,.315,s)+.22*ease(.38,.52,s);
-        double notch=std::max(0.,1.-std::abs(f+3.)/1.94)+
-                 .52*std::max(0.,1.-std::abs(f-.31*b-4.)/2.61);
+        double notch=std::max(0.,1.-std::abs(f+3.)/halfBreak)+
+                 .52*std::max(0.,1.-std::abs(f-.31*b-4.)/halfBranch);
         return ledge*(height+.145*a-.071*b-.24*height*notch);
     }
 };
+
+inline constexpr Mesa eastMesa{30,-24,14.4,18.,22.8,.58};
 
 // A curved dune with a short steep lee and a longer windward slope.
 inline double dune(double u,double v,double width,double reach,double height) {
@@ -136,7 +143,7 @@ inline spatial::Strata::Knot relief(double x,double z,bool legacy) {
     };
     constexpr Mesa terraces[]{
         {-35,-28,13.7,19.2,26.,-.23},{-27,-34,7.8,14.,15.,.12},
-        {30,-24,14.4,18.,22.8,.58},{20,-18,9.7,9.,12.2,.55},
+        eastMesa,{20,-18,9.7,9.,12.2,.55},
         {-22,29,14.5,19.,19.,.46},{-16,18,11.,9.,17.,.2},
         {36,23,16.,18.7,27.8,.29},{24,35,13.,9.9,15.,.41}
     };
@@ -193,6 +200,58 @@ inline spatial::Strata::Knot relief(double x,double z,bool legacy) {
         spatial::Rock::sandstone,clearance>0?1u:group,2};
 }
 } // namespace basin_detail
+
+// Each eastern break has three hard lines in the original recipe. Follow
+// them with existing stations. Each half-metre advance moves the centre
+// at most one column west, so a column edge or the opposite diagonal joins
+// consecutive samples. Fade the placement back to the fixed apron.
+inline void fitEastMesa(spatial::Strata::Layout &l) {
+    using namespace basin_detail;
+    auto &w=l.warp;
+    auto index=[](const auto &axis,double value) {
+        auto it=std::lower_bound(axis.begin(),axis.end(),value);
+        spatial::records::valid(it!=axis.end() && *it==value);
+        return unsigned(it-axis.begin());
+    };
+    w.x=index(l.x,-96.+18);
+    w.z=index(l.z,672.-33);
+    w.width=index(l.x,-96.+43)-w.x+1;
+    w.reverse=true;
+    auto height=index(l.z,672.-14.5)-w.z+1;
+    w.positions.reserve(w.width*height);
+    w.diagonals.reserve(w.width*height);
+    for(unsigned j=w.z;j<w.z+height;++j) {
+        double z=l.z[j]-672.;
+        // The notches converge near the south end. Give the deeper
+        // fracture ownership of any shared shoulder station.
+        double centre=eastMesa.fracture(z),branch=eastMesa.fracture(z,true);
+        double primary=ease(-33.5,-32.,z)*(1.-ease(-19.,-17.5,z));
+        double secondary=ease(-33.5,-31.5,z)*(1.-ease(-15.5,-14.,z));
+        for(unsigned i=w.x;i<w.x+w.width;++i) {
+            double x=l.x[i]+96.,fit=x;
+            bool reverse=false;
+            auto align=[&](double line,double halfWidth,double fade) {
+                if(!fade)return;
+                // Snap each shoulder independently. Sharing a rounded
+                // centre index would stretch one neighbouring cell by
+                // nearly a metre on the wider fracture.
+                double left=std::round(line-halfWidth),right=std::round(line+halfWidth);
+                double middle=std::round(line);
+                reverse|=x>=left-1 && x<right;
+                if(x>=left && x<=right) {
+                    double span=x<middle?middle-left:right-middle;
+                    fit=std::lerp(x,line+halfWidth*(x-middle)/span,fade);
+                }
+            };
+            align(branch,Mesa::halfBranch,secondary);
+            align(centre,Mesa::halfBreak,primary);
+            fit=std::round(1024.*fit)/1024.;
+            w.positions.push_back(fit-96.);
+            w.diagonals.push_back(reverse);
+            if(fit!=x)l.nodes[j*l.x.size()+i]=relief(fit,z,false);
+        }
+    }
+}
 
 inline spatial::Strata::Layout redBasin(const spatial::Geology &g,unsigned region,bool legacy=false) {
     spatial::records::valid(region<2);

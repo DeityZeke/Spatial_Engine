@@ -1,5 +1,9 @@
 # Experimental results
 
+## Local terrain placement
+
+[Two fractures in Red Basin](Fit.md) compare the old surface, local diagonal changes, station placement and their combination. [The Geography tower](Mesa.md) exposes another source of teeth where two slopes meet. Its separate-plane control remains headless.
+
 ## Geography
 
 [The mirrored ridge](Geography.md) gives the same volume on two coarse grids while one crest varies by 2.86 m. Compare aligned planes with refinement, cut inclined rock across a boundary and inspect four families in both games.
