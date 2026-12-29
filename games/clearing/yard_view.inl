@@ -10,13 +10,15 @@ struct Yard {
     unsigned selected=4;
     enum class Subject { yard,arch,trunk };
     Subject subject;
+    bool grove{};
     bool sculpted() const {return subject!=Subject::yard;}
+    bool carving() const {return subject==Subject::trunk && lib.source.words[10];}
     int action{},radius=12;
     size_t uploaded{},reloaded{},evictions{},privateBytes{};
     unsigned rebuilt{};
     std::string notice;
     explicit Yard(const inspection::Assets &source,std::filesystem::path dir,Subject specimen=Subject::yard)
-        :tailWords(inspection::yardWords(specimen==Subject::trunk)),lib(source),store{std::move(dir)},subject(specimen) {
+        :tailWords(inspection::yardWords(specimen==Subject::trunk)),lib(source,source.words[10]!=0),store{std::move(dir)},subject(specimen) {
         pages.start=unsigned(lib.packed.size());
         pages.limit=pages.start+tailWords;
     }
@@ -36,9 +38,14 @@ struct Yard {
         p={{v.x+.34,1.11,-v.z-2.03},-.145,-.14};
     }
     void key(int k,Walker &p,Inspection &a) {
-        if(k=='X' || k=='Z') action=k;
+        if(k=='X' || k=='Z' || (k=='V' && carving())) action=k;
         if(k=='T') radius=radius==12?20:radius==20?5:12;
         if(sculpted()) {
+            if(carving()) {
+                if(k=='8') {grove=true;p={{3.8,3.45,-6.6},-.42,-.26};return;}
+                if(k=='9') {grove=true;selected=5;p={{2.63,1.01,-1.04},-.14,-.14};return;}
+                if((k>='1' && k<='7') || k==VK_HOME) {grove=false;selected=4;}
+            }
             if(k==VK_HOME || k=='1') visit(p);
             if(subject==Subject::arch) {
                 if(k=='2') p={{0,1.17,-2.90},0,-.018};
@@ -79,7 +86,9 @@ struct Yard {
         std::vector<unsigned> ids;
         ids.reserve(100);
         for(unsigned i=0;i<100;++i) {
-            if(sculpted() && i!=selected)continue;
+            if(grove) {
+                if(i/10>=3 || i%10<3 || i%10>5)continue;
+            } else if(sculpted() && i!=selected)continue;
             auto v=position(i)-eye;
             bool here=std::binary_search(resident.begin(),resident.end(),i);
             if(v.x*v.x+v.z*v.z<(here?33*33:31*31)) ids.push_back(i);
@@ -119,7 +128,7 @@ struct Yard {
             unsigned dirty=0;
             if(op) {
                 unsigned target=selected;
-                if(op=='X') {
+                if(op=='X' || op=='V') {
                     double distance=4.;
                     Vec point;
                     const inspection::Damage empty;
@@ -133,18 +142,17 @@ struct Yard {
                         target=*edit;
                         auto it=next.copies.find(target);
                         auto &old=it==next.copies.end()?empty:it->second.damage;
-                        damage=lib.cut(old,point,radius);
-                        inspection::Damage delta;
+                        damage=carving()?lib.scoop(old,point,radius,op=='V'):lib.cut(old,point,radius);
+                        auto delta=inspection::difference(old,damage);
                         size_t removed=0;
-                        for(auto &[slot,m]:damage) {
-                            auto diff=m;
-                            if(old.contains(slot))
-                                for(int j=0;j<128;++j) diff[j]^=old.at(slot)[j];
-                            if(diff!=inspection::Mask{}) delta[slot]=diff;
-                            for(auto n:diff) removed+=std::popcount(n);
-                        }
+                        for(auto &[slot,m]:delta)for(auto n:m)removed+=std::popcount(n);
                         dirty=unsigned(lib.affected(delta).size());
-                        message="Cut "+std::to_string(removed)+" cells";
+                        if(carving()) {
+                            char volume[112];
+                            std::snprintf(volume,sizeof(volume),"%s    /    %zu cells changed    /    %.1f cm3 removed total",
+                                          op=='V'?"Cove":"Scoop",removed,lib.removedVolume(damage)*1e6);
+                            message=volume;
+                        } else message="Cut "+std::to_string(removed)+" cells";
                     } else message=sculpted()?"Aim at the model within 4 m":"Aim at a stove within 4 m";
                 } else if(next.copies.contains(selected) && length(position(selected)-eye)<4.) {
                     edit=selected;

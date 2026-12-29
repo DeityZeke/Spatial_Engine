@@ -11,8 +11,20 @@ constexpr unsigned yardWords(bool fittedCells) {return (fittedCells?24u:4u)*1024
 // Converting to a floating value loses odd offsets above 2^24 words.
 constexpr float directoryWord(uint32_t offset) {return std::bit_cast<float>(offset);}
 using Words=std::vector<uint32_t>;
-using Mask=std::array<uint32_t,128>;
+struct Mask {
+    std::array<uint32_t,128> bits{};
+    // Additional half spaces intersect the original material in this cell.
+    std::map<unsigned,std::vector<Slope>> clips;
+    auto &operator[](size_t i) {return bits[i];}
+    auto operator[](size_t i) const {return bits[i];}
+    auto begin() {return bits.begin();}
+    auto end() {return bits.end();}
+    auto begin() const {return bits.begin();}
+    auto end() const {return bits.end();}
+    bool operator==(const Mask &) const=default;
+};
 using Damage=std::map<unsigned,Mask>; // block directory index -> removed cell bits
+Damage difference(const Damage &before,const Damage &after);
 struct Segment {
     unsigned first{}, count{};
     unsigned end() const { return first+count; }
@@ -29,15 +41,22 @@ struct Copy {
 struct Library {
     const Assets &source;
     Words packed;
+    bool compact{};
     unsigned slots{},directory{},fingerprint{};
     std::set<unsigned> full;
-    explicit Library(const Assets &);
+    explicit Library(const Assets &,bool compact=false);
+    // Decode the same shared block layout used by the direct shader.
+    unsigned packedCell(unsigned slot,unsigned index) const;
     unsigned base(unsigned slot) const { return source.words[directory+slot]; }
     // Only the affected blocks need scratch words. Adjacent faces can
     // depend on an edit only if it reached their shared boundary.
     Blocks expand(const Damage &) const;
     std::set<unsigned> affected(const Damage &) const;
     Words overlay(const Damage &,unsigned offset) const;
+    size_t overlaySize(const Damage &) const;
+    // A round gouge, optionally swept along the vertical axis for a cove.
+    Damage scoop(const Damage &,spatial::Vec point,int radius,bool cove=false) const;
+    double removedVolume(const Damage &) const;
     Damage cut(const Damage &,spatial::Vec point,int radius) const;
     std::optional<spatial::Vec> pick(const Damage &,spatial::Vec origin,spatial::Vec dir,double &limit) const;
     Words encode(unsigned id,const Damage &) const;
@@ -46,7 +65,7 @@ struct Library {
 struct Stream {
     Words words;
     size_t exact{},floating{};
-    Stream(const preview::Indexed &,unsigned offset);
+    Stream(const preview::Indexed &,unsigned offset,bool compact=false);
 };
 struct Pages {
     unsigned start{},limit{};

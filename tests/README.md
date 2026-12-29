@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## Sculpted oak
+
+Run `ctest --test-dir build -C Release -R "^(sculpt_oak|sculpt_arch|yard|meshing)$" --output-on-failure`. [Oak](sculpt_oak.cpp) checks compact decoding on four fixtures, a spherical cavity, intersecting cuts, persisted records, isolation and every indexed vertex of the patched surface against a fresh rebuild. [In-game checks](../benchmarks/results/Sculpting_G3.md) cover the two display paths and relaunch.
+
 ## I2b and G2
 
 Run `ctest --test-dir build -C Release -R "^(twin_pools|terrain_view|cap_water|sculpt_arch|yard|meshing)$" --output-on-failure`. [Hydraulic regions](twin_pools.cpp) check joint and separate levels, drops, edits and both unload and return orders. [Survey](terrain_view.cpp) and [observed playback](../benchmarks/results/Twin_Replay.md) check the actual clients' commands, saves and camera changes. [Shaped dish](cap_water.cpp) tests a separate capacity and discharge control. [Editable solids](sculpt_arch.cpp) compares analytic and extracted volumes, exact addresses, ray depths and changed pages against a full rebuild. The arch and tree need the clearing library. [Lighting checks](../benchmarks/results/Terrain_Light.md) need Vulkan.

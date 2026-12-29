@@ -40,7 +40,7 @@ IDs lead to the full family records, including play modes, measurements and the 
 | [GEO-09](Capability_Inventory.md#geometry-and-editable-assets) | Assemble pitched roofs, walls and floors from reusable placed components. | [🟡 Trial](../games/clearing/carpentry.cpp) | [🟡 Part](../tests/carpentry.cpp) | ⚪ Pending | ⚪ Open | Visual pieces need matching physical support. |
 | [GEO-10](Capability_Inventory.md#geometry-and-editable-assets) | Remove, move and reinsert an individual panel with retained material identity. | [🟡 Trial](../games/clearing/carpentry.cpp) | [🟢 Yes](../tests/wall_trial.cpp) | ⚪ Pending | ⚪ Open | Selected panel locations only. |
 | [GEO-11](Capability_Inventory.md#geometry-and-editable-assets) 🔵 | Cut partial solids and reuse oriented facets for hits, volume and appearance. | [🟡 Trial](../examples/sculpt.hpp) | [🟡 Part](../tests/sculpt.cpp) | ⚪ Pending | ⚪ Open | Offline, procedural specimens. Independent cap only for capacity. |
-| [GEO-12](Capability_Inventory.md#geometry-and-editable-assets) | Cut and restore a sculpted arch or trunk, rebuilding only affected surface blocks. | [🟡 Trial](../examples/sculpt_arch.hpp) | [🟢 Yes](../tests/sculpt_arch.cpp) | ⚪ Pending | ⚪ Open | Separate inspection yard with persistent removal masks. No detached stock. |
+| [GEO-12](Capability_Inventory.md#geometry-and-editable-assets) | Cut and restore sculpted masonry and timber, including partial-cell scoops and coves. Rebuild affected surface blocks. | [🟡 Trial](../examples/sculpt_arch.hpp) | [🟢 Yes](../tests/sculpt_arch.cpp) | ⚪ Pending | ⚪ Open | Shared source with per-placement masks and clips. No detached stock. |
 
 ## Material ownership and construction
 

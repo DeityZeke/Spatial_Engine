@@ -2,6 +2,15 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-28 · Sculpted oak and curved cuts
+
+After `1a1892f`, scoped to Nathan's tree feedback. [New gallery and CPU results](../benchmarks/results/Sculpting_G3.md) · [Controls](../games/clearing/README.md#sculpted-objects) · [Generator](../examples/sculpt_oak.hpp) · [Checks](../tests/sculpt_oak.cpp). Preserve the warm pixel palette and proportions. Use real slope transitions, bevels, rounded shoulders and concave channels through editable voxels. Extend that detail into cuts. Colour bands may keep visible pixels.
+
+- Both **Tree.cmd** launchers open the oak at the original 1/128 m. Try **4 X**, **Z V**, **Z T V**, **C C** for normals. **6** shoulder, **7** end grain, **8** grove, **9** neighbour. **Z** restores the selected tree. `SculptTree3` saves each placement independently. `--sculpt-tree-g2` keeps the previous tree and `SculptTree2` edits. The arch, native MVX files, survey and woodland scenery have separate geometry.
+- In-memory compound planes support 30,400 rounded cells. Per-placement edits keep full removal bits plus up to 12 extra tangent planes per remaining cell. The direct renderer, CPU picking, mesh, volume and reload consult the same support. Single-cell convex approximation, small ledges and a 1.06% volume overshoot in the five-cell sphere check. No material handoff. Compact direct 7,048,728 B and optional mesh 62,356,408 B. Still a full CPU source, 96 MiB yard reserve, synchronous mesh build and per-copy overlay publication.
+- Played both Windows clients, compared direct and mesh, inspected roots, knot, bark, crown, grove and cuts. Direct frames matched after relaunch and restoration on both placements. Also played G2 and arch and ran Vulkan yard checks. Release passed 93/93 with Vulkan, 93/93 CPU and 71/71 engine only.
+- Keep the attached connected-water and persistent activity suggestions for follow-up. I2c remains open. The oak work is an isolated GEO-12 trial. Check material ownership, seams, per-copy costs and scratch allocation before adopting it for persistent forests.
+
 ## 2026-12-28 · Linked terraces and fitted tree cells
 
 I2b and G2 after `c6d7bd6`. [Play](../games/clearing/README.md#terrain) · [Measurements](../benchmarks/results/Twin_Pools.md) · [World replay](../benchmarks/results/Twin_Replay.md) · [Tree and arch gallery](../benchmarks/results/Sculpting_G2.md) · [Lighting](../benchmarks/results/Terrain_Light.md) · [Matrix](../docs/Capability_Progress.md) · [Next steps](../docs/todo/Consolidation_and_Integration_Plan.md#integration-order).

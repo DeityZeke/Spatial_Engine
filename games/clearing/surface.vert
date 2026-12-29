@@ -18,16 +18,25 @@ void main(){
 #ifdef YARD
     uint i=gl_VertexIndex, code=words[i++];
     vec3 position, normal=vec3(0);
+    uint color;
     if((code>>31)==0u) {
         uvec3 grid=(uvec3(code)>>uvec3(0,9,18))&511u;
         position=(vec3(grid)-256.)/128.;
         uint n=code>>27;
         normal[n/2]=n%2==0u?1.:-1.;
+        color=words[i];
     } else {
         for(int a=0;a<3;a++)position[a]=uintBitsToFloat(words[i++]);
-        for(int a=0;a<3;a++)normal[a]=uintBitsToFloat(words[i++]);
+        if((code>>30)==3u) {
+            uint n=(code>>25)&7u;
+            normal[n/2]=n%2==0u?1.:-1.;
+            color=code&0x1ffffffu;
+        }else{
+            if((code&0x20000000u)!=0u)i=uint(gl_VertexIndex)-(code&0x1fffffffu);
+            for(int a=0;a<3;a++)normal[a]=uintBitsToFloat(words[i++]);
+            color=words[i];
+        }
     }
-    uint color=words[i];
 #endif
     vec3 p=position+poses[gl_InstanceIndex].xyz-eye;
     vec3 right=normalize(cross(forward,vec3(0,1,0)));

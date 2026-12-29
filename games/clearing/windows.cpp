@@ -26,7 +26,7 @@
 #include "inspection.hpp"
 #include "yard.hpp"
 #include "../../examples/sculpt_arch.hpp"
-#include "../../examples/sculpt_tree.hpp"
+#include "../../examples/sculpt_oak.hpp"
 #include <utility>
 #include "preview.hpp"
 #include "profiler.hpp"
@@ -2543,19 +2543,23 @@ struct Display {
             auto &y=*a.yard;
             if(y.sculpted()) {
                 bool arch=y.subject==Yard::Subject::arch;
-                std::snprintf(text,sizeof(text),"%s    /    7.8125 mm    /    %s    /    %s",arch?"STONE ARCH":"OLD TRUNK",inspection::names[int(a.path)],modes[a.mode]);
+                std::string title=arch?"STONE ARCH":y.carving()?"OLD OAK":"OLD TRUNK";
+                if(y.grove) title+="    /    Tree "+std::to_string(y.selected+1);
+                std::snprintf(text,sizeof(text),"%s    /    7.8125 mm    /    %s    /    %s",title.c_str(),inspection::names[int(a.path)],modes[a.mode]);
                 caption(14,14,text,gold);
                 bool mesh=inspection::rasterized(a.path);
                 std::snprintf(text,sizeof(text),"Cut radius    %.0f mm    /    %zu edited blocks    /    %zu %s",
-                    y.radius*7.8125,y.pages.copies.empty()?size_t(0):y.pages.copies.begin()->second.damage.size(),
+                    y.radius*7.8125,y.pages.copies.contains(y.selected)?y.pages.copies.at(y.selected).damage.size():size_t(0),
                     mesh?a.triangles:a.source.shaped[0],mesh?"triangles":"shaped cells in source");
                 caption(14,46,text,mint);
                 if(!y.notice.empty())caption(14,78,y.notice.c_str(),ivory);
                 SetTextColor(dc,ivory);
                 TextOutA(dc,507,277,"+",1);
-                caption(14,502,arch?"1   Arch    2   Front    3   Keystone    4   Pier    5   Rear    X   Cut    T   Size    Z   Restore    B   Path    C   Display":
+                caption(14,502,y.carving()?"1 Tree   2 Front   3 Roots   4 Knot   5 Rear   6 Bark   7 Crown   8 Grove   9 Next tree   T Size   Z Restore   B Path   C Display":
+                                    arch?"1   Arch    2   Front    3   Keystone    4   Pier    5   Rear    X   Cut    T   Size    Z   Restore    B   Path    C   Display":
                                     "1 Trunk   2 Front   3 Roots   4 Knot   5 Rear   6 Bark   7 Crown   X Cut   T Size   Z Restore   B Path   C Display",ivory);
-                caption(14,534,"WASD   Move    Q E   Height    Drag   Look    J K   Sun    L   Shadows    F3   Stats    H   Hide    Esc   Exit",mint);
+                caption(14,534,y.carving()?"X Scoop   V Cove   WASD Move   Q E Height   Drag Look   J K Sun   L Shadows   F3 Stats   H Hide   Esc Exit":
+                    "WASD   Move    Q E   Height    Drag   Look    J K   Sun    L   Shadows    F3   Stats    H   Hide    Esc   Exit",mint);
                 return;
             }
             std::snprintf(text,sizeof(text),"STOVE YARD    /    %zu of 100 resident    /    %zu cut here",y.resident.size(),y.pages.copies.size());
@@ -4130,7 +4134,8 @@ int play(Style style, int argc, char **argv) {
         bool assetCheck = argc == 2 && std::string_view(argv[1])=="--asset-check";
         bool compare = argc==2 && std::string_view(argv[1])=="--surface-check";
         bool yardCheck=argc==2 && std::string_view(argv[1])=="--yard-check";
-        bool trunk=argc==2 && std::string_view(argv[1])=="--sculpt-tree";
+        bool referenceTree=argc==2 && std::string_view(argv[1])=="--sculpt-tree-g2";
+        bool trunk=referenceTree || (argc==2 && std::string_view(argv[1])=="--sculpt-tree");
         bool sculpt=trunk || (argc==2 && std::string_view(argv[1])=="--sculpt");
         bool yard=yardCheck || sculpt || (argc==2 && std::string_view(argv[1])=="--yard");
         bool surfaces = yard || compare || (argc==2 && std::string_view(argv[1])=="--assets");
@@ -4167,7 +4172,8 @@ int play(Style style, int argc, char **argv) {
             if (!std::filesystem::exists(root/"examples/Cast_iron_stove.mvx"))
                 root=root.parent_path();
             auto start=Profiler::Clock::now();
-            assets=trunk ? woodcraft::stump() : sculpt ? masonry::arch() : yard ? inspection::stove(root) : inspection::load(root);
+            assets=referenceTree ? woodcraft::stump() : trunk ? woodcraft::oldOak() :
+                   sculpt ? masonry::arch() : yard ? inspection::stove(root) : inspection::load(root);
             auto &a=g.inspection.emplace();
             a.root=root;
             if(yard) {
@@ -4177,7 +4183,7 @@ int play(Style style, int argc, char **argv) {
                         overrideDir ? std::filesystem::path(overrideDir) : std::filesystem::path(local)/"SpatialEngine"/"Saves";
                 a.source=std::move(assets);
                 if(sculpt) {
-                    save/=trunk?"SculptTree2":"Sculpt";
+                    save/=referenceTree?"SculptTree2":trunk?"SculptTree3":"Sculpt";
                     a.requested=trunk?inspection::Path::skip:inspection::Path::greedy;
                 }
                 auto subject=trunk ? Yard::Subject::trunk : sculpt ? Yard::Subject::arch : Yard::Subject::yard;

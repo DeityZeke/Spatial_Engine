@@ -38,10 +38,19 @@ uint lookup(ivec3 i,ivec3 dims,uint palette){
     uint index=uint(j.x+16*j.y+256*j.z);
 #ifdef YARD
     if(base==0u)return 0u;
+    if((base>>30)==1u)return data[(base&0x3fffffffu)+index];
     if((base>>31)!=0u){
         base&=0x7fffffffu;
         if((data[base+1u+index/32u]&(1u<<(index%32u)))!=0u)return 0u;
         base=data[base];
+    }
+    if((base>>29)==1u)return base&15u;
+    if((base>>28)==1u){
+        base&=0x0fffffffu;
+        uint group=index>>5, mask=data[base+512u+group], bit=1u<<(index%32u);
+        if((mask&bit)==0u)return (data[base+index/8u]>>(4u*(index%8u)))&15u;
+        uint before=(data[base+640u+group/2u]>>(16u*(group%2u)))&65535u;
+        return data[base+704u+before+uint(bitCount(mask&(bit-1u)))];
     }
     if(data[8]!=0u)return data[base+index];
     uint v=(data[base+index/2u]>>(16u*(index%2u)))&65535u;
@@ -54,7 +63,12 @@ uint lookup(ivec3 i,ivec3 dims,uint palette){
 // An occupied neighbour may leave any portion of a boundary exposed.
 bool clipCell(uint v,vec3 atEntry,vec3 d,inout float t,float end,inout vec3 n){
     uint shape=(v>>12)&255u;
-    uint block=(v&0x80000000u)!=0u?data[8]+5u*((v&0x7fffffffu)>>12):data[24+shape*24+(v>>20)];
+    uint block;
+    if((v&0x80000000u)!=0u){
+        block=data[8]+5u*((v&0x7fffffffu)>>12);
+        if(data[block]==0u)block=data[block+1u];
+    }else if((v&0x40000000u)!=0u)block=(v&0x3fffffffu)>>5;
+    else block=data[24+shape*24+(v>>20)];
     uint planes=data[block++];
     float entry=0., exitT=end-t;
     for(uint j=0;j<planes;j++,block+=4){
@@ -77,7 +91,7 @@ vec3 face(vec3 times,float t){
 float occlusion(ivec3 i,ivec3 dims,uint palette){
     if(any(lessThan(i,ivec3(0)))||any(greaterThanEqual(i,dims*16)))return 0.;
     uint v=lookup(i,dims,palette);
-    return v==0?0.:(v&0x800ff000u)==0?1.:.5;
+    return v==0?0.:(v&0xc00ff000u)==0?1.:.5;
 }
 void surface(inout Hit hit,vec3 n,vec3 p,ivec3 cell,ivec3 dims,uint palette,uint color,bool shaped){
     hit.normal=n;
@@ -140,12 +154,13 @@ bool volume(vec3 origin,vec3 d,vec4 pose,bool shadow,inout Hit hit){
         if(value!=0 && next>t){
             vec3 n=normal;
             float entry=t;
-            bool shaped=(value&0x800ff000u)!=0u;
+            bool shaped=(value&0xc00ff000u)!=0u;
             if(!shaped||clipCell(value,o+t*d-vec3(cell)-.5,d,entry,min(next,limit),n)){
                 if(shadow)return true;
                 vec3 p=o+entry*d;
                 hit.t=entry/scale;
-                surface(hit,n,p,cell,dims,palette,data[data[id+7]+(value&4095u)],shaped);
+                uint material=value&((value>>30)==1u?31u:4095u);
+                surface(hit,n,p,cell,dims,palette,data[data[id+7]+material],shaped);
                 return true;
             }
         }

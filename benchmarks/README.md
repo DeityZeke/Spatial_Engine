@@ -1,5 +1,9 @@
 # Benchmark workloads
 
+## Sculpted oak
+
+Build `sculpt_oak_bench` with the clearing library. Run `build\sculpt_oak_bench.exe .` from the repository root for three CSV trials of the stove, arch, G2 trunk and new oak. [Report and gallery](results/Sculpting_G3.md) cover unpacked and compact data, surface generation and carving.
+
 ## Generated terrain and alternatives
 
 For I2b and G2 build `twin_pools_bench cap_water_bench sculpt_arch_bench` in Release. Each emits CSV to standard output. The last requires the clearing library. See [reversible channels](results/Twin_Pools.md), [shaped capacity](results/Cap_Water.md) and [editable solids](results/Sculpting_G2.md). Run `--twin-pools-study` and `--terrain-study` separately in both Vulkan clients for [observed playback](results/Twin_Replay.md) and [lighting](results/Terrain_Light.md).

@@ -1,5 +1,9 @@
 # Experimental results
 
+## Sculpting inside a voxel
+
+28 December 2026 · after `1a1892f`. [Oak gallery and checks](Sculpting_G3.md) · [Three-run CPU comparison](2026-12-28-sculpt-oak.csv). Compare the original trunk cut with a round scoop and a curved channel at the same pitch. Nine placements share one source and keep individual changes.
+
 ## Connected pools, sculpted assets and lighting
 
 28 December 2026 · after `c6d7bd6`. [Cut, dam and reverse the channel](Twin_Pools.md) · [300 world comparisons](Twin_Replay.md) · [Shaped spillway](Cap_Water.md) · [Editable arch and tree](Sculpting_G2.md) · [Caves and skyline](Terrain_Light.md). The second pool changes the flow through the first cut. The tree uses fitted slopes and rounded shoulders at the original pitch. The two asset trials run separately from the survey.

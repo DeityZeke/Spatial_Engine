@@ -192,6 +192,8 @@ The [G1 comparison](../benchmarks/results/Sculpting.md) exercises a separate pro
 
 The [G2 tree close-ups](../benchmarks/results/Sculpting_G2.md) show the owner's preferred approach for organic transitions. Keep the warm palette and readable pixels. Give a root flare, fork, sawn rim or concave knot actual depth by fitting slopes across neighbouring voxels and rounding shoulders. Inspect a grazing silhouette, the material view and the shape underneath a cut. Compare a continuous ramp and a quarter-pipe bend with the staircase they replace. The tree uses a generated in-memory plane table alongside native shapes. It does not extend the MVX file registry.
 
+The [oak comparison](../benchmarks/results/Sculpting_G3.md) extends the same principle into the wood. Keep a deliberate bevel on a sawn edge, turn several facets through a rounded shoulder and use a sequence of angled cells to describe a concave channel. Check the result in the normals view and from the side. The curve should remain visible after a new cut. Growth bands can retain their pixel edges.
+
 ### Owner's reference collection
 
 Use these original files as visual references only. Borrow relationships among shape, colour, light and scale. Develop original subjects and layouts. Lighting should eventually respond to the surroundings as conditions change.

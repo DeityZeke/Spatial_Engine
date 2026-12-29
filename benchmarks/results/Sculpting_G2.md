@@ -4,7 +4,7 @@
 
 ## From steps to sloping cells
 
-The tree keeps its **7.8125 mm** pitch, palette and limb layout. The first version gave exposed corners a 45° wedge. In the current version the roots flare into the trunk, the branch shoulders roll into the bark and the rim of the knot curves into a hollow. The geometry carries these details in both direct traversal and the derived mesh.
+The tree keeps its **7.8125 mm** pitch, palette and limb layout. The first version gave exposed corners a 45° wedge. In G2 the roots flare into the trunk, the branch shoulders roll into the bark and the rim of the knot curves into a hollow. The geometry carries these details in both direct traversal and the derived mesh.
 
 | First pass | Fitted cells |
 |---|---|
@@ -21,7 +21,7 @@ The tree keeps its **7.8125 mm** pitch, palette and limb layout. The first versi
 
 ## Try it
 
-Run **Sculpt.cmd** or **Tree.cmd** from either game directory (`--sculpt` or `--sculpt-tree`). Use **1–5** for overview, front, keystone or roots, pier or knot, and rear. Tree adds **6** for the branch shoulder and **7** for the sawn crown. **4 X** cuts. Aim within 4 m. **T** cycles 12, 20 and 5 cells of brush radius. **B** switches between merged surfaces and direct traversal. **C** cycles diagnostics. Move with **WASD**, change height with **Q/E**, drag to look and use **J/K** to move the sun. **H** hides the HUD.
+Run **Sculpt.cmd** for the arch or use `Play.cmd microvoxel sculpt-tree-g2` or `Play.cmd traditional_3d sculpt-tree-g2` from the root for this trunk. **Tree.cmd** now opens the [new oak](Sculpting_G3.md). Use **1–5** for overview, front, keystone or roots, pier or knot, and rear. Tree adds **6** for the branch shoulder and **7** for the sawn crown. **4 X** cuts. Aim within 4 m. **T** cycles 12, 20 and 5 cells of brush radius. **B** switches between merged surfaces and direct traversal. **C** cycles diagnostics. Move with **WASD**, change height with **Q/E**, drag to look and use **J/K** to move the sun. **H** hides the HUD.
 
 Exit and relaunch to inspect a saved cut. **Z** nearby restores the whole specimen. Each has its own saved mask under `%LOCALAPPDATA%\SpatialEngine\Saves` or the `SPATIAL_SAVE_DIR` override. Subdirectories are `Sculpt` or `SculptTree2`, then `GridYard` or `MeshYard`, then `4.yard`. Earlier tree masks refer to different cells. Leave the old `SculptTree` directory intact.
 

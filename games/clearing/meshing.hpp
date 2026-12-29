@@ -17,8 +17,16 @@ struct Surfaces {
 Surfaces sculptSurface(const Assets &);
 Surfaces buildSurfaces(const Assets &assets, Path path, const std::filesystem::path &root);
 // Scratch overrides by source block address, only during extraction.
-using Blocks=std::map<uint32_t,std::array<uint32_t,4096>>;
+struct Blocks {
+    std::map<uint32_t,std::array<uint32_t,4096>> cells;
+    std::vector<uint32_t> planes;
+    auto &operator[](uint32_t k) {return cells[k];}
+    auto find(uint32_t k) const {return cells.find(k);}
+    auto end() const {return cells.end();}
+    bool empty() const {return cells.empty();}
+};
 using Ranges=std::map<unsigned,preview::IndexRange>;
+double cellVolume(const std::vector<uint32_t> &planes,unsigned start);
 preview::Indexed stoveSurface(const Assets &,Path,const Blocks &,const std::set<unsigned> &,Ranges &);
 struct EditResult {
     unsigned blocks{}, removed{};

@@ -60,9 +60,11 @@ Use one writer per slot. Under `%LOCALAPPDATA%\SpatialEngine\Saves`, Terrain sto
 
 ## Sculpted objects
 
-Inspect the [stone arch](../microvoxel/Sculpt.cmd) or [tree trunk](../microvoxel/Tree.cmd) in Microvoxel, or open the [arch](../traditional_3d/Sculpt.cmd) or [trunk](../traditional_3d/Tree.cmd) in Traditional 3D. **1–5** choose views. In Tree use **6** for the bark and **7** for the crown. **4 X** cuts a pier or exposes wood. **T** changes brush radius. **B** compares the merged surface with cell traversal. **C** cycles diagnostics. **Z** restores the entire selected object. Cuts autosave under `Sculpt` or `SculptTree2` in the [save directory](#save-slots) with separate GridYard and MeshYard slots.
+Open [Tree in Microvoxel](../microvoxel/Tree.cmd) or [Tree in Traditional 3D](../traditional_3d/Tree.cmd). The [oak gallery](../../benchmarks/results/Sculpting_G3.md) compares the cuts. Choose **1** whole tree, **2** front, **3** roots, **4** knot, **5** rear, **6** bark or **7** crown. **8** shows nine trees. **9** visits the tree to the right. **4** returns to the original. Only the tree you carve changes.
 
-These [7.8125 mm specimens](../../benchmarks/results/Sculpting_G2.md) use the asset yard. The tree opens in direct voxel view. The first switch to its optional mesh briefly pauses for generation. The new tree slot leaves cuts from the earlier specimen untouched. Cuts affect visible shape and picking. They do not add material to terrain stock.
+Aim within 4 m. **X** scoops out a round hollow. **V** cuts a vertical channel with rounded ends. **T** cycles the radius from 12 to 20 to 5 cells. Try **4 T V** on a fresh oak and press **C** twice to see the curved surface normals. **Z** restores the entire selected tree when nearby. **B** switches between direct traversal and a mesh. Allow about a second for the first mesh. The removed volume includes partially cut cells. No detached stock enters the survey.
+
+The [Microvoxel arch](../microvoxel/Sculpt.cmd), [Traditional 3D arch](../traditional_3d/Sculpt.cmd) and [previous trunk](../../benchmarks/results/Sculpting_G2.md) keep whole-cell cuts. Run `Play.cmd microvoxel sculpt-tree-g2` or `Play.cmd traditional_3d sculpt-tree-g2` to revisit that trunk. **4 X** cuts a pier or trunk. **Z** restores it. All three specimens use 7.8125 mm cells. Edits autosave separately under `Sculpt` (arch), `SculptTree2` (old trunk) or `SculptTree3` (oak), then `GridYard` or `MeshYard` in the [save directory](#save-slots).
 
 
 ## Natural Water Lab

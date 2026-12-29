@@ -159,7 +159,7 @@ void native(Assets &a, unsigned id, const Bytes &data) {
 } // namespace
 
 Assets sculpt(const std::map<mvx::Key,mvx::Block> &chunks,const std::vector<uint32_t> &palette,unsigned scale,
-              const std::vector<Slope> &slopes) {
+              const std::vector<Slope> &slopes,const Shoulders &extra) {
     mvx::require(!chunks.empty() && !palette.empty() && palette.size()<=256 && scale>0);
     for(auto &[key,block]:chunks)
         for(int x:key) mvx::require(x>=-1000000 && x<=1000000);
@@ -169,15 +169,28 @@ Assets sculpt(const std::map<mvx::Key,mvx::Block> &chunks,const std::vector<uint
         for(auto value:block) mvx::require((value&4095)<palette.size());
     Assets result;
     templates(result.words);
+    mvx::require(extra.empty() || extra.rbegin()->first<slopes.size());
     if(!slopes.empty()) {
         mvx::require(slopes.size()<=fitted>>12);
         auto &w=result.words;
         w[8]=unsigned(w.size());
         w[9]=unsigned(slopes.size());
-        for(auto [x,y,z,h]:slopes) {
-            mvx::require(std::abs(x*x+y*y+z*z-1)<1e-5 && std::abs(h)<.5f*(std::abs(x)+std::abs(y)+std::abs(z)));
-            w.push_back(1);
-            for(float v:{x,y,z,h}) w.push_back(std::bit_cast<uint32_t>(v));
+        auto plane=[&](Slope s) {
+            mvx::require(validSlope(s));
+            for(float v:s)w.push_back(std::bit_cast<uint32_t>(v));
+        };
+        for(auto s:slopes) {w.push_back(1);plane(s);}
+        w[10]=unsigned(extra.size());
+        // A zero count redirects to a convex intersection. Most cells
+        // retain the original single-plane layout and fingerprint.
+        for(auto &[i,bounds]:extra) {
+            mvx::require(!bounds.empty() && bounds.size()<=4);
+            unsigned at=w[8]+5*i;
+            w[at]=0;
+            w[at+1]=unsigned(w.size());
+            w.push_back(unsigned(bounds.size()+1));
+            plane(slopes[i]);
+            for(auto s:bounds)plane(s);
         }
     }
     append(result,0,chunks,colors,scale);

@@ -1,6 +1,7 @@
 #include "meshing.hpp"
 #include "mvx_fixture.hpp"
 #include "spatial.hpp"
+#include <algorithm>
 #include <bit>
 #include <chrono>
 #include <cstring>
@@ -15,7 +16,7 @@ using spatial::Vec;
 using Words=std::vector<uint32_t>;
 constexpr Vec axes[]={{1,0,0},{0,1,0},{0,0,1}};
 constexpr int stride[]={1,16,256};
-bool shape(unsigned value) { return (value&(fitted|0xff000))!=0; }
+bool shape(unsigned value) { return (value&(fitted|carved|0xff000))!=0; }
 struct Plane { Vec n; double h; };
 using Polygon=std::vector<Vec>;
 
@@ -42,9 +43,17 @@ struct Template {
         for (auto axis:axes)
             for (int sign:{-1,1}) planes.push_back({axis*sign,.5});
         unsigned i=address, count=w[i++];
+        slope=slope && count==1;
         auto next=[&]{return double(std::bit_cast<float>(w[i++]));};
-        for (unsigned k=0;k<count;++k)
-            planes.push_back({{next(),next(),next()},next()});
+        for (unsigned k=0;k<count;++k) {
+            Plane p{{next(),next(),next()},next()};
+            // A tangent can coincide with an existing fitted facet.
+            // Emit that face once, including for volume integration.
+            if(k && std::any_of(planes.begin()+6,planes.end(),[&](Plane q){
+                return q.n==p.n && q.h==p.h;
+            }))continue;
+            planes.push_back(p);
+        }
         if(slope) {
             // Fitted slopes are unique to a boundary cell. Clip the six
             // known square sides directly instead of re-solving each box.
@@ -100,8 +109,11 @@ struct Builder {
     }
     const Template &model(uint32_t value) {
         unsigned code=((value>>12)&255)*24+(value>>20);
-        auto &t=value&fitted ? local[value>>12] : shapes.at(code);
-        if (t.planes.empty()) t.generate(w,inspection::planes(w,value),value&fitted);
+        auto &t=value&(fitted|carved) ? local[value] : shapes.at(code);
+        if (t.planes.empty()) {
+            if(isCarved(value))t.generate(overrides->planes,(value&~carved)>>5,true);
+            else t.generate(w,inspection::planes(w,value),value&fitted);
+        }
         return t;
     }
     void polygon(std::span<const Vec> p,Vec at,Vec n,uint32_t value) {
@@ -116,7 +128,7 @@ struct Builder {
             m.indices.insert(m.indices.end(),{first,first+i-1,first+i});
         }
         if (m.indices.empty() || m.indices.back()<first) return;
-        unsigned color=w[palette+(value&4095)]|(shape(value)?1u<<24:0);
+        unsigned color=w[palette+materialIndex(value)]|(shape(value)?1u<<24:0);
         for (auto x:p) {
             Vec v=(at+x)*pitch;
             m.vertices.push_back({{float(v.x),float(v.y),float(v.z)},
@@ -271,6 +283,16 @@ void cachedWall(preview::Indexed &m,const std::filesystem::path &root) {
     require(batches==888 && m.vertices.size()-vertices==342456 && m.indices.size()-indices==550584);
 }
 } // namespace
+
+double cellVolume(const std::vector<uint32_t> &planes,unsigned start) {
+    if(!planes[start])return 1;
+    Template t;
+    t.generate(planes,start,true);
+    double v=0;
+    for(auto &p:t.faces)
+        for(size_t j=2;j<p.size();++j)v+=dot(p[0],cross(p[j-1],p[j]));
+    return std::clamp(v/6,0.,1.);
+}
 
 Surfaces sculptSurface(const Assets &a) {
     Surfaces result;
