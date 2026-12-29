@@ -4,6 +4,10 @@
 
 **Start with a relationship.** A valley floor runs under an arch. In section the visitor should find ground, an open passage, a roof and open sky, in that order. Follow the same line through two stacked passages and there must be two distinct traversable spaces. Both examples can have the same summit elevation. A surface elevation alone cannot distinguish them.
 
+The [GEO2f lab](../../benchmarks/results/Joint.md) uses two complementary operations. At the foot of an MT-09 tower the higher of two surfaces preserves the broad skirt and rising wall. On an IC-02 arête the lower of two faces preserves a winding crest across a regional join. These are editable examples of shape, without a simulation of uplift or glaciation. A stepped shoulder inside a single face is still sampled.
+
+The art direction allows planar faces, facets and sharp rock edges. Eliminate repeating teeth caused by the sampling grid. Keep sharp boundaries when smoothing the light across a flank. The [corner study](../../benchmarks/results/Profiles.md) relates concave and convex profiles to their linear corner arrangements. Neighbours must agree along the full edge. Curvature belongs to the composed surface. Corner fitting, material transitions and shading choices remain experiments.
+
 ## How to use this catalogue
 
 Look up a form by its stable ID. Pick a parent landscape from [regional associations](Regional_Associations.md), choose compatible materials and vary the controls in the row. Check the resulting shape from the side, in section and after a cut. Compare material volumes, openings and spill levels before looking at shading.

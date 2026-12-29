@@ -7,6 +7,21 @@ vec2 station(int i) {
 vec3 levels(int i) {
     return uintBitsToFloat(uvec3(words[i+2],words[i+3],words[i+4]));
 }
+#ifdef FORMATION_LAB
+// Roofless charts carry the selected knot height and both contributors.
+// The columns, sections, shadow rays and primary rays all take the
+// envelope *after* interpolation. Unsplit triangles use the first word.
+bool splitFloor(vec3 a,vec3 m,vec3 d) {
+    vec3 delta=vec3(a.y-a.z,m.y-m.z,d.y-d.z);
+    return min(delta.x,min(delta.y,delta.z))<0. && max(delta.x,max(delta.y,delta.z))>0.;
+}
+bool lowerFloor(int i){return (words[i+5]&8192u)!=0u;}
+float floorHeight(int i,int row,vec2 uv) {
+    vec2 h=levels(i).yz*(1.-max(uv.x,uv.y))+levels(i+row+9).yz*min(uv.x,uv.y)
+           +levels(i+(uv.x<=uv.y?row:9)).yz*abs(uv.x-uv.y);
+    return lowerFloor(i)?min(h.x,h.y):max(h.x,h.y);
+}
+#endif
 int stationIndex(float q,int start,int stride,int count) {
     int a=0,b=count-1;
     while(a+1<b) {
@@ -98,17 +113,28 @@ StrataHit traceRegion(vec3 o,vec3 d,float limit,bool basin) {
         StrataHit hit=miss;
         if(pass==0 && t>.0002 && t==max(lo.x,lo.z)) {
             vec2 uv=clamp((o.xz+d.xz*t-xy)*scale,0.,1.);
+#ifdef FORMATION_LAB
+            float floorY=floorHeight(a,row,uv);
+#else
             float floorY=A.x*(1.-max(uv.x,uv.y))+D.x*min(uv.x,uv.y)+
                 levels(a+(uv.x<=uv.y?row:9)).x*abs(uv.x-uv.y);
+#endif
             if(o.y+d.y*t<floorY)return StrataHit(t,a,3,uv,
                 lo.x>lo.z?vec3(-sign(d.x),0,0):vec3(0,0,-sign(d.z)));
         }
         [[dont_unroll]] for(int halfId=0;halfId<2;++halfId) {
             bool left=halfId==0;
             vec3 M=levels(first+(left?row:stride));
+#ifdef FORMATION_LAB
+            bool fold=splitFloor(A,M,D);
+            float high=max(A.x,max(M.x,D.x));
+            if(fold && lowerFloor(a))high=max(A.y,max(M.y,D.y));
+            if(min(o.y+d.y*t,o.y+d.y*finish)>high+.001)continue;
+#else
             bool roof=A.y<A.z || D.y<D.z || M.y<M.z;
             bool gap=A.x<A.y || D.x<D.y || M.x<M.y;
             if(min(o.y+d.y*t,o.y+d.y*finish)>max(A.z,max(D.z,M.z))+.001)continue;
+#endif
             vec3 dx=(left?D-M:M-A)*scale.x,dz=(left?M-A:D-M)*scale.y;
 #ifndef FORMATION_LAB
             if(warped) {
@@ -118,7 +144,11 @@ StrataHit traceRegion(vec3 o,vec3 d,float limit,bool basin) {
 #endif
             vec3 slope=vec3(d.y)-dx*d.x-dz*d.z;
             vec3 time=(A-vec3(o.y)+dx*(o.x-xy.x)+dz*(o.z-xy.y))/slope;
+#ifdef FORMATION_LAB
+            for(int j=fold?1:0;j<(fold?3:1);++j) {
+#else
             for(int j=roof && !gap?2:0;j<(roof?3:1);++j) {
+#endif
                 float q=time[j];
                 if(!(q>=t-.00015 && q<=finish+.00015 && q>.0001) || (hit.t>=0. && q>=hit.t))continue;
                 vec2 uv=clamp((o.xz-xy+d.xz*q)*scale,0.,1.);
@@ -126,9 +156,18 @@ StrataHit traceRegion(vec3 o,vec3 d,float limit,bool basin) {
                 if(warped)uv=cellUV(o.xz+d.xz*q,xy,opp,widths);
 #endif
                 if(left?uv.x>uv.y+.0002:uv.x<uv.y-.0002)continue;
+#ifdef FORMATION_LAB
+                if(fold) {
+                    vec2 heights=A.yz*(1.-max(uv.x,uv.y))+D.yz*min(uv.x,uv.y)+M.yz*abs(uv.x-uv.y);
+                    float diff=(heights.x-heights.y)*(j==1?1.:-1.);
+                    if(lowerFloor(a)?diff>.00001:diff<-.00001)continue;
+                }
+                hit=StrataHit(q,a,0,uv,normalize(vec3(-dx[j],1.,-dz[j])));
+#else
                 vec3 n=normalize(vec3(-dx[j],1.,-dz[j]))*(j==1?-1.:1.);
                 if(basin && hollow(o+d*q))continue;
                 hit=StrataHit(q,a,j,uv,n);
+#endif
             }
         }
         if(hit.t>=0.)return hit;
@@ -141,7 +180,13 @@ StrataHit traceRegion(vec3 o,vec3 d,float limit,bool basin) {
     return miss;
 }
 vec3 cornerNormal(int i,int j,vec3 n,int materialId) {
-    int bits=int(words[i+6+j]);
+    int slot=j;
+#ifdef FORMATION_LAB
+    // Only the floor is exposed. A nonzero j requests the other
+    // contributor's normal at this station.
+    j=0;
+#endif
+    int bits=int(words[i+6+slot]);
     vec3 v=vec3(bitfieldExtract(bits,0,10),bitfieldExtract(bits,10,10),bitfieldExtract(bits,20,10))/511.;
     if(faceCode(i,j)!=materialId)return n;
     return mix(n,v,smoothstep(.30,.74,dot(n,v)));

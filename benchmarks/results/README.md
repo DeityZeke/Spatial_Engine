@@ -1,5 +1,9 @@
 # Experimental results
 
+## Shared slope geometry
+
+[Play and inspect the two envelopes](Joint.md) · [Tower accuracy, material volumes and edit order](Joint_CPU.md) · [Corner templates, concave and convex variations, and procedural fits](Profiles.md)
+
 ## Local terrain placement
 
 [Two fractures in Red Basin](Fit.md) compare the old surface, local diagonal changes, station placement and their combination. [The Geography tower](Mesa.md) exposes another source of teeth where two slopes meet. Its separate-plane control remains headless.

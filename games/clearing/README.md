@@ -8,7 +8,11 @@ The default render target and screenshots are **1920 × 1080**. The starting win
 
 ## Geography
 
-Launch [Microvoxel](../microvoxel/Geography.cmd) or [Traditional 3D](../traditional_3d/Geography.cmd) with the Vulkan build, or pass `--geography`. This dry lab has its own saves. [Gallery and comparisons](../../benchmarks/results/Geography.md)
+Launch [Microvoxel](../microvoxel/Geography.cmd) or [Traditional 3D](../traditional_3d/Geography.cmd) with the Vulkan build, or pass `--geography`. This dry lab has its own saves. [Joined slopes](../../benchmarks/results/Joint.md) · [Ridge comparison](../../benchmarks/results/Geography.md)
+
+**Try the tower.** Press **4 End**. Look at the lower edge of the light limestone band. **Tab** switches to the same spacing with a single plane per triangle, then to 1 m spacing, then back to joined slopes. **B** four times shows the intersection in gold. Two more presses step through flat lighting and back to regular lighting. **I X** shows the two kinds of rock removed. **C** slices through this end of the tower. Leave the section before using **R**.
+
+**Try the alpine crest.** Use **5 End** to sight along the crest and **Tab** to compare the silhouettes. **J X** cuts through the shared row. With **I** on, both A and B should have rock in stock. **F5** replaces the current Geography save, **F9** restores the saved specimen, and **J R** shows the ridge after undo.
 
 1. Press **F** for a straight 6 m ridge across the grid diagonals. Watch the crest range. Press **F** again to reflect the ridge and **F** once more to return. **Tab** twice takes you through the refined grid to the aligned planes. Keep the same view and watch the silhouette.
 2. Press **J X X I** to lower the crest by 1.25 m where the two regions meet. Check the stock from A and B. **C Z** shows the cut in section. Move the slice with **Q/E**. Return with **C** before cutting or undoing.
@@ -16,10 +20,11 @@ Launch [Microvoxel](../microvoxel/Geography.cmd) or [Traditional 3D](../traditio
 
 | Keys | Action |
 | --- | --- |
-| **1–4**, **N** | Ridge, dunes, meadow and split mesa. Cycle three variants of each. |
+| **1–5**, **N** | Ridge, dunes, meadow, split mesa and alpine arête. Cycle three variants of each. |
 | **Comma / Period**, **O** | Rotate a ridge in 15° steps from 0° through 90° plus a −45° control. Move its centre by a quarter metre per step. |
-| **F**, **Tab** | Select the diagonal ridge control, then reflect it. Cycle 1 m, refined and ridge-aligned grids. Other families have 1 m and ⅓ m grids. |
-| **T**, **B** | Cycle four bed slopes including horizontal. Inspect lighting, materials, geometric normals, smooth normals and triangles with the join in gold. |
+| **F**, **Tab** | Select the diagonal ridge control, then reflect it. Tab cycles grid choices. Specimens 4 and 5 have joined slopes, ⅓ m and 1 m controls. |
+| **T**, **B** | Cycle four bed slopes including horizontal. Inspect lighting, materials, face normals, shading normals, triangles and flat lighting. The triangle view highlights both owner seams and slope intersections. |
+| **End** | Close view of the mesa or alpine ridge. Also positions the section plane. |
 | **V**, **Home**, **J** | Cycle five cameras, return to overview or aim at the join. |
 | **WASD**, **Q/E**, drag or arrows | Fly, change elevation and look around. |
 | **C**, **Q/E**, **Z** | Toggle section, slide through it and zoom. |

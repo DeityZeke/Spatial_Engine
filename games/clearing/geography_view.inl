@@ -38,9 +38,9 @@ void drawGeography(Game &g,Vulkan &renderer) {
         char s[148];
         std::snprintf(s,sizeof(s),fmt,args...);caption(x,y,s,ink);
     };
-    constexpr const char *family[]{"Fin ridge","Crescent dunes","Rolling meadow","Split mesa"};
-    constexpr const char *mode[]{"1 m grid","Refined grid","Aligned planes"};
-    constexpr const char *layers[]{"Lit","Materials","Face normals","Smooth normals","Triangles"};
+    constexpr const char *family[]{"Fin ridge","Crescent dunes","Rolling meadow","Split mesa","Alpine arete"};
+    constexpr const char *mode[]{"1 m grid","Refined grid","Aligned planes","Joined slopes"};
+    constexpr const char *layers[]{"Lit","Materials","Face normals","Shading normals","Triangles","Flat lit"};
     line(14,14,mint,"GEOGRAPHY   /   %s    %u   /   %s",family[s.family],s.seed+1,mode[unsigned(s.mode)]);
     auto dip=s.worldDip();
     if(fin)line(14,46,cream,"%+.0f deg    Offset %.2f m    Dip X %+.2f%%    Z %+.2f%%",
@@ -74,8 +74,9 @@ void drawGeography(Game &g,Vulkan &renderer) {
             line(700,y+30,sand,"Build %.2f   Pack %.2f   Edit %.2f ms",lab.generationMs,lab.packMs,lab.editMs);
         }
     }
-    caption(14,452,"1 Ridge    2 Dunes    3 Meadow    4 Mesa      N Seed     Tab Grid     T Dip     B Inspect     C Section",mint);
+    caption(14,452,"1 Ridge    2 Dunes    3 Meadow    4 Mesa    5 Arete    N Seed    Tab Grid    T Dip    B Inspect    C Section",mint);
     if(fin)caption(14,482,"F Mirror test    , / . Rotate    O Offset    V View    J Aim at join    X Cut    R Undo    I Stock",cream);
+    else if(s.family>=Recipe::mesa)caption(14,482,"End Close up    V View    J Aim at join    X Cut    R Undo    I Stock    Home Overview",cream);
     else caption(14,482,"V View     J Aim at join     X Cut     R Undo     I Stock     Home Overview",cream);
     caption(14,512,"WASD Fly    Q / E Height    Drag / arrows Look    F5 Save    F9 Load    F3 Stats    H Hide    Esc Exit",sand);
 }

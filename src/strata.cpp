@@ -40,6 +40,48 @@ double height(const Strata::Knot &k,Strata::Part face) {
 }
 double area(Triangle t) {return std::abs(cross(t.b-t.a,t.c-t.a).y)*.5;}
 using Levels=std::array<double,3>;
+// On a crossing edge the two candidates agree once. Always evaluate
+// from the positive end so both adjacent triangles produce the same
+// vertex, even when visited in the opposite direction.
+bool crossing(double a,double b) {return (a>0 && b<0) || (a<0 && b>0);}
+Vec junction(Vec a,Vec b,double da,double db,bool lower) {
+    if(da<0) {std::swap(a,b);std::swap(da,db);}
+    double t=da/(da-db);
+    double y=std::lerp(a.y,b.y,t)+(lower?1.:-1.)*(-db*t);
+    return {std::lerp(a.x,b.x,t),y,std::lerp(a.z,b.z,t)};
+}
+using Corners=std::array<unsigned,3>;
+Levels gaps(const Strata::Layout &l,Corners ids) {
+    return {l.delta(ids[0]),l.delta(ids[1]),l.delta(ids[2])};
+}
+// Partition the projected footprint, keeping one exposed plane on
+// either side of A=B. Each polygon has at most four vertices. No
+// internal face or overlapping column is needed at the crease.
+template<class Emit>
+void pieces(const Strata::Layout &l,Corners ids,Triangle support,Emit emit) {
+    auto d=gaps(l,ids);
+    auto [lo,hi]=std::minmax_element(d.begin(),d.end());
+    if(!crossing(*lo,*hi))return emit(support,0u);
+    Vec points[]{support.a,support.b,support.c};
+    for(int sign:{1,-1}) {
+        Vec poly[4];
+        unsigned n=0;
+        for(unsigned i=0;i<3;++i) {
+            unsigned j=(i+1)%3;
+            if(sign*d[i]>=0.)poly[n++]=points[i];
+            if(crossing(d[i],d[j]))
+                poly[n++]=junction(points[i],points[j],d[i],d[j],l.lowerEnvelope);
+        }
+        unsigned plane=(sign>0)!=l.lowerEnvelope?1:2;
+        for(unsigned k=2;k<n;++k)emit(Triangle{poly[0],poly[k-1],poly[k]},plane);
+    }
+}
+Levels weights(Triangle support,Vec p) {
+    auto a=support.b-support.a,b=support.c-support.a,u=p-support.a;
+    double inv=1./cross(a,b).y;
+    double v=cross(u,b).y*inv,w=cross(a,u).y*inv;
+    return {1.-v-w,v,w};
+}
 // Mean of max(height - y, 0) on a planar triangle. On either side of
 // the middle vertex the clip leaves (or removes) one similar triangle.
 // Its two edge ratios scale the area, and its mean height is one third
@@ -178,11 +220,40 @@ Strata::Strata(Layout input):chart(std::move(input)) {
         for(auto bit:p.diagonals)valid(bit<=1);
         w.data.insert(w.data.end(),p.diagonals.begin(),p.diagonals.end());
     }
+    if(chart.folds.empty())valid(!chart.lowerEnvelope);
+    else {
+        valid(chart.joinedFloor && p.positions.empty());
+        w.put(0x31444c46);w.put(chart.lowerEnvelope);w.put(unsigned(chart.folds.size()));
+        unsigned next=0;
+        for(auto f:chart.folds) {
+            valid(f.knot>=next && f.knot<chart.nodes.size() && f.delta!=0. && std::abs(f.delta)<=2.e6);
+            next=f.knot+1;
+            w.put(f.knot);w.real(f.delta);
+        }
+        // Check the new extrema on the intersections, including the rim.
+        for(auto [i,d]:chart.folds) {
+            auto check=[&](unsigned j){
+                double q=chart.delta(j);
+                if(crossing(d,q)) {
+                    auto y=junction(vertex(i,floor),vertex(j,floor),d,q,chart.lowerEnvelope).y;
+                    valid(y>chart.bottom && y<=1.e6);
+                }
+            };
+            if(i%nx+1<nx)check(i+1);
+            if(i+nx<chart.nodes.size()) {
+                check(unsigned(i+nx));
+                if(i%nx+1<nx)check(unsigned(i+nx+1));
+            }
+        }
+    }
     signature=records::checksum(w.data);
 }
 Box Strata::bounds() const {
     double high=chart.bottom;
     for(auto &k:chart.nodes)high=std::max(high,k.crest);
+    if(chart.lowerEnvelope)
+        visitProjected({chart.x.front(),0,chart.z.front()},{chart.x.back(),0,chart.z.back()},
+            [&](const Face &f){auto [a,b,c]=f.triangle;high=std::max({high,a.y,b.y,c.y});});
     return {{chart.x.front(),chart.bottom,chart.z.front()},{chart.x.back(),high,chart.z.back()}};
 }
 Strata::Ids Strata::ids(unsigned root,bool second) const {
@@ -229,6 +300,16 @@ std::optional<Strata::Column> Strata::column(double x,double z) const {
         double l=height(a,part),m=height(b,part),h=height(c,part);
         return l+(m-l)*wb+(h-l)*wc;
     };
+    if(!chart.folds.empty()) {
+        // The loss from interpolating the selected heights is the
+        // smaller of the two interpolated, nonnegative deficits.
+        auto [x0,x1,x2]=gaps(chart,tri);
+        auto deficit=[&](double sign) {
+            return (1.-wb-wc)*std::max(0.,sign*x0)+wb*std::max(0.,sign*x1)+wc*std::max(0.,sign*x2);
+        };
+        double y=level(floor)+(chart.lowerEnvelope?1.:-1.)*std::min(deficit(1.),deficit(-1.));
+        return Column{y,y,y,a.base,a.cap};
+    }
     return Column{level(floor),level(ceiling),level(top),chart.nodes[root].base,chart.nodes[root].cap};
 }
 Rock Strata::rockAt(double y,Rock fallback) const {
@@ -249,6 +330,7 @@ Rock Strata::sample(Vec p) const {
     return Rock::air;
 }
 std::optional<Strata::Pocket> Strata::pocket(double x,double z) const {
+    if(!chart.folds.empty())return {};
     auto iz=std::lower_bound(chart.z.begin(),chart.z.end(),z);
     if(iz==chart.z.end() || *iz!=z)return {};
     unsigned nx=unsigned(chart.x.size()),nz=unsigned(chart.z.size());
@@ -297,6 +379,13 @@ template<class F> void Strata::emit(unsigned root,Ids tri,F add) const {
     auto &a=chart.nodes[root];
     auto push=[&](Part p,Ids ids) {
         Triangle t{vertex(ids[0],p),vertex(ids[1],p),vertex(ids[2],p)};
+        if(!chart.folds.empty()) {
+            pieces(chart,ids,t,[&](Triangle part,unsigned plane) {
+                auto [u,v,w]=bedLevels(chart,part);
+                add(Face{part,contact(chart,(u+v+w)/3,floor),a.baseGroup,floor,ids,plane});
+            });
+            return;
+        }
         Rock r=p==floor?a.base:a.cap;
         if(!chart.beds.empty()) {
             auto [u,v,w]=bedLevels(chart,t);
@@ -315,6 +404,13 @@ std::vector<Strata::Face> Strata::surface(bool closed) const {
     out.reserve(chart.nodes.size()*(closed?5:3));
     unsigned nx=unsigned(chart.x.size()),nz=unsigned(chart.z.size());
     auto wall=[&](unsigned a,unsigned b){
+        if(!chart.folds.empty() && crossing(chart.delta(a),chart.delta(b))) {
+            Vec u=vertex(a,floor),v=vertex(b,floor),w=vertex(a,underside),q=vertex(b,underside);
+            auto p=junction(u,v,chart.delta(a),chart.delta(b),chart.lowerEnvelope);
+            for(Triangle t:{Triangle{v,p,q},Triangle{p,w,q},Triangle{p,u,w}})
+                out.push_back({t,rockAt(centroid(t.a,t.b,t.c),chart.nodes[a].base),0,edge,{b,a,a}});
+            return;
+        }
         auto span=[&](Part lower,Part upper,Rock fallback){
             Vec u=vertex(a,upper),v=vertex(b,upper),w=vertex(a,lower),q=vertex(b,lower);
             if(u.y>w.y)out.push_back({{v,u,w},rockAt(centroid(v,u,w),fallback),0,edge,{b,a,a}});
@@ -400,6 +496,13 @@ std::optional<Strata::Pick> Strata::first(Vec o,Vec d,double reach,
             (hit && m>=hit->metres-eps))return;
         if(accept && !accept(o+d*m))return;
         unsigned corner=1-s-t>=std::max(s,t)?0:s>=t?1:2;
+        if(!chart.folds.empty()) {
+            // Excavation acts on an original station. Clipping vertices
+            // have no independent identity or inventory.
+            auto [i,j,k]=face.knots;
+            auto bary=weights({vertex(i,floor),vertex(j,floor),vertex(k,floor)},o+d*m);
+            corner=unsigned(std::max_element(bary.begin(),bary.end())-bary.begin());
+        }
         if(!chart.beds.empty()) {
             auto [l,h,k]=bedLevels(chart,face.triangle);
             face.rock=contact(chart,l+s*(h-l)+t*(k-l),face.part);
@@ -417,6 +520,15 @@ Strata::Ledger Strata::retained() const {
         auto &k=chart.nodes[root];
         for(bool second:{false,true}) {
             auto tri=ids(root,second);
+            if(!chart.folds.empty()) {
+                auto [a,b,c]=tri;
+                pieces(chart,tri,{vertex(a,floor),vertex(b,floor),vertex(c,floor)},[&](Triangle t,unsigned){
+                    auto base=t;
+                    base.a.y=base.b.y=base.c.y=chart.bottom;
+                    deposit(result,chart.beds,bedLevels(chart,base),bedLevels(chart,t),area(t));
+                });
+                continue;
+            }
             double weight=projectedArea(chart,root,second)/3.;
             if(!chart.beds.empty()) {
                 auto [a,b,c]=tri;
@@ -504,7 +616,26 @@ bool Strata::change(unsigned i,Part part,double value,bool returning) {
         unsigned r=unsigned(part==floor?k.base:k.cap);
         auto [a,b,c]=tri;
         Triangle t{vertex(a,part),vertex(b,part),vertex(c,part)};
-        if(chart.beds.empty())displaced[r].volume+=area(t)*std::abs(value-prior)/3.;
+        if(!chart.folds.empty()) {
+            // Relative plane offsets are fixed. Interpolate the edit
+            // onto each clipped vertex, then split by the inclined beds.
+            unsigned corner=a==i?0:b==i?1:2;
+            bool allowed=true;
+            pieces(chart,tri,t,[&](Triangle before,unsigned) {
+                auto after=before;
+                for(auto p:{&after.a,&after.b,&after.c}) {
+                    include(*p);
+                    p->y+=(value-prior)*std::clamp(weights(t,*p)[corner],0.,1.);
+                    include(*p);
+                    if(p->y<=chart.bottom || p->y>1.e6)allowed=false;
+                }
+                auto lo=bedLevels(chart,before),hi=bedLevels(chart,after);
+                if(!returning)std::swap(lo,hi);
+                deposit(displaced,chart.beds,lo,hi,area(before));
+            });
+            if(!allowed)return false;
+        }
+        else if(chart.beds.empty())displaced[r].volume+=area(t)*std::abs(value-prior)/3.;
         else {
             Levels low=bedLevels(chart,t),high=low;
             auto corner=a==i?0:b==i?1:2;
@@ -531,7 +662,7 @@ bool Strata::change(unsigned i,Part part,double value,bool returning) {
 }
 size_t Strata::storageBytes() const {
     size_t bytes=sizeof(*this)+(chart.x.capacity()+chart.z.capacity()+chart.warp.positions.capacity())*sizeof(double)
-        +chart.warp.diagonals.capacity()+chart.nodes.capacity()*sizeof(Knot)
+        +chart.warp.diagonals.capacity()+chart.nodes.capacity()*sizeof(Knot)+chart.folds.capacity()*sizeof(Fold)
         +chart.beds.capacity()*sizeof(Bed)+edits.capacity()*sizeof(Cut);
     for(auto &r:history.records())bytes+=sizeof(r)+r.changes.capacity()*sizeof(Change);
     return bytes;

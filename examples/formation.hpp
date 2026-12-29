@@ -12,13 +12,14 @@ using spatial::Vec;
 // The controls compare separate, reproducible specimens. A new sampling
 // choice never resamples or reinterprets an edited specimen.
 struct Recipe {
-    enum Family : unsigned { fin, dunes, grass, mesa };
+    enum Family : unsigned { fin, dunes, grass, mesa, arete };
     Family family=fin;
     RidgeMode mode=RidgeMode::aligned;
     unsigned seed=0,angle=2,shift=1,tilt=1;
     auto operator<=>(const Recipe &) const=default;
     bool valid() const {
-        return family<=mesa && unsigned(mode)<=unsigned(RidgeMode::aligned) &&
+        return family<=arete && (unsigned(mode)<=unsigned(RidgeMode::aligned) ||
+               ((family==mesa || family==arete) && mode==RidgeMode::compound)) &&
                seed<3 && tilt<4 && angle<=7 && shift<4 &&
                (family==fin || (mode!=RidgeMode::aligned && !angle && !shift));
     }
@@ -38,6 +39,36 @@ struct Recipe {
     }
 };
 
+inline basin_detail::Knob::Slopes mesaSlopes(Recipe key,double x,double z) {
+    using namespace basin_detail;
+    double s=key.seed,a=x+.13*s*z;
+    auto front=Knob{7,-6+s,3.1,7.4,-.32}.slopes(a,z);
+    auto back=Knob{-13+s,4,2.8,6.2,.29}.slopes(a,z);
+    return {std::max(front.wall,back.wall),
+            std::max({Mesa{-2,1,11,10,10.5,.1*s}.top(a,z),
+                      Mesa{11,10,6.5,8,7,-.25}.top(a,z),
+                      front.skirt,back.skirt,.35+.24*std::cos(.46*a+.17*z)})};
+}
+
+// Two inclined faces meet in a winding alpine crest. The lower face
+// bounds solid rock. The flanks ease out together into a rolling apron.
+inline basin_detail::Knob::Slopes areteSlopes(Recipe key,double x,double z) {
+    using basin_detail::ease;
+    double s=key.seed;
+    double u=x-.12-.25*z-2.15*std::sin(.25*z+s);
+    double apron=.7+.44*std::sin(.34*x+.1*z)+.31*std::cos(.29*z-.3*x);
+    double crest=10.8+.98*std::sin(z*.44+s)+.35*std::sin(.83*z-.5*s)
+        -2.2*std::exp(-.13*(z-5.)*(z-5.));
+    double end=1.-ease(12.,23.,std::abs(z));
+    auto ramp=[&](double distance) {
+        // Extend each plane through the crest so clipping can recover
+        // the meeting line even when it runs between chart stations.
+        double d=std::max(-1.,distance);
+        return std::lerp(apron,crest-d,end*(1.-ease(5.,10.,d)));
+    };
+    return {ramp(1.18*u),ramp(-.86*u)};
+}
+
 inline double rollingLand(Recipe key,double x,double z) {
     using namespace basin_detail;
     double s=key.seed;
@@ -56,12 +87,12 @@ inline double rollingLand(Recipe key,double x,double z) {
         return 2.1+1.35*std::sin(.19*x+.11*z+s)+1.1*std::cos(.29*z-.12*x)
               +.62*std::sin(.38*x-.18*z+2.*s)-2.6*std::exp(-.072*creek*creek);
     }
-    double a=x+.13*s*z;
-    return std::max({Mesa{-2,1,11,10,10.5,.1*s}.top(a,z),
-                     Mesa{11,10,6.5,8,7,-.25}.top(a,z),
-                     Knob{7,-6+s,3.1,7.4,-.32}.buttress(a,z),
-                     Knob{-13+s,4,2.8,6.2,.29}.buttress(a,z),
-                     .35+.24*std::cos(.46*a+.17*z)});
+    if(key.family==Recipe::arete) {
+        auto [a,b]=areteSlopes(key,x,z);
+        return std::min(a,b);
+    }
+    auto [wall,skirt]=mesaSlopes(key,x,z);
+    return std::max(wall,skirt);
 }
 
 inline std::array<Strata::Layout,2> tiles(Recipe key) {
@@ -74,9 +105,30 @@ inline std::array<Strata::Layout,2> tiles(Recipe key) {
         int n=key.mode==RidgeMode::coarse?24:72;
         for(int i=-n;i<=n;++i)l.x.push_back(24.*i/n);
         l.z=l.x;
+        std::vector<double> difference;
+        l.lowerEnvelope=key.family==Recipe::arete && key.mode==RidgeMode::compound;
+        auto snap=[](double y){return std::round(y*1024.)/1024.;};
         for(double z:l.z)for(double x:l.x) {
-            double y=std::round(rollingLand(key,x,z)*1024.)/1024.;
+            double y;
+            if(key.mode==RidgeMode::compound) {
+                auto [wall,skirt]=l.lowerEnvelope?areteSlopes(key,x,z):mesaSlopes(key,x,z);
+                difference.push_back(snap(wall)-snap(skirt));
+                y=snap(l.lowerEnvelope?std::min(wall,skirt):std::max(wall,skirt));
+            } else y=snap(rollingLand(key,x,z));
             l.nodes.push_back({y,y,y,Rock::soil,Rock::soil,1,1});
+        }
+        // Only endpoints of crossing edges can change an interpolated
+        // height. Select once before dividing into owners at the seam.
+        if(!difference.empty()) {
+            unsigned nx=unsigned(l.x.size());
+            for(unsigned i=0;i<difference.size();++i) {
+                auto crosses=[&](unsigned j){return difference[i]*difference[j]<0.;};
+                bool left=i%nx!=0,right=i%nx!=nx-1;
+                if((left && crosses(i-1)) || (right && crosses(i+1)) ||
+                   (i>=nx && (crosses(i-nx) || (left && crosses(i-nx-1)))) ||
+                   (i+nx<difference.size() && (crosses(i+nx) || (right && crosses(i+nx+1)))))
+                    l.folds.push_back({i,difference[i]});
+            }
         }
     }
     l.beds={{-8,Rock::granite},{-5.5,Rock::shale},{-4.75,Rock::limestone},
@@ -106,6 +158,9 @@ inline std::array<Strata::Layout,2> tiles(Recipe key) {
         size_t start=j?middle:0,end=j?l.z.size():middle+1;
         part.z.assign(l.z.begin()+start,l.z.begin()+end);
         part.nodes.assign(l.nodes.begin()+start*l.x.size(),l.nodes.begin()+end*l.x.size());
+        for(auto f:l.folds)if(f.knot>=start*l.x.size() && f.knot<end*l.x.size())
+            part.folds.push_back({unsigned(f.knot-start*l.x.size()),f.delta});
+        part.lowerEnvelope=l.lowerEnvelope && !part.folds.empty();
     }
     return halves;
 }

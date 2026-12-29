@@ -2,6 +2,15 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-29 · GEO2f · Intersecting slopes and shaped profiles
+
+After `3f5fe7c`. [Play](../games/clearing/README.md#geography) · [Matched views and GPU evidence](../benchmarks/results/Joint.md) · [CPU and inventory](../benchmarks/results/Joint_CPU.md) · [Profiles and fitting](../benchmarks/results/Profiles.md) · [Contract](../docs/Spatial_Information_and_Representation.md#intersecting-floors)
+
+- Both games' **Geography.cmd** now open the new choices with **4 End** (tower foot) and **5 End** (alpine arête). **Tab** cycles joined slopes → refined → 1 m → joined slopes, retaining separate edits. Try **B** four times for triangle and intersection lines, twice more for flat and normal lighting. **4 End I X** gives 69.444 L and 165.162 kg across three inclined beds. **5 J X** debits both owners. **F5** replaces a single lab slot per client. **F9** restores at overview. **J R** undoes the shared cut. Existing two-cut fin saves replayed in both.
+- [Strata](../src/strata.cpp) keeps signed A − B at endpoints of crossing edges. The tower uses the higher plane, the crest the lower. Each footprint is clipped at equality and charged once. Edits move both planes with the original station weights. Crossing vertices have no separate inventory. Separate normal fans preserve a sharp edge while blending neighbouring facets. The [shape study](../examples/shape_profiles.hpp) remains headless. Some facets are intentional. Preserve continuous edge profiles and explicit diagonals. No MVX ID changes. All nine steep tower attempts failed the restricted native fit.
+- West and east foot peak height errors fell 41.5 → 4.2 and 31.9 → 2.4 cm. Three crest variants peaked at 21.8 → 1.12 cm. Fresh mesa providers +6,144 B, packed 757,092 B unchanged, 324 B per edit. West rays cost more. Reversing trial order reversed the apparent edit speedup. No speedup claim. Both clients played through cuts, sections, save, restore and undo. CPU and GPU first contacts differed by less than 0.059 mm on 98,304 probes. Release tests 108/108 Vulkan, 108/108 CPU clearing and 85/85 engine-only.
+- **Next GEO2g.** Isolate a tower foot in a comparison Red Basin recipe with an unchanged ring separating the patch from roofs and skewed X rows. Folds currently require roofless joined charts, reuse GPU roof fields and decline pocket queries. Check mixed traversal, old saves, edits, ownership, bounds and costs before adopting. The district stays on recipe 3. Keep water and air paused. Independent residency and Terrain pipeline startup remain open.
+
 ## 2026-12-29 · GEO2e · Editable east mesa in Red Basin
 
 After `bb8a091`. [Play](../games/clearing/README.md#terrain) · [paired views, CPU, GPU and replay](../benchmarks/results/Fit.md) · [Geography tower diagnosis](../benchmarks/results/Mesa.md) · [next experiment](../docs/todo/Consolidation_and_Integration_Plan.md)

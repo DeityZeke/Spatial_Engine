@@ -13,14 +13,19 @@ struct Knob {
 
     // Three pairs of faces. A displaced diagonal breaks one top corner,
     // while the lower section spreads into a wider foot of broken stone.
-    double buttress(double u,double v) const {
+    struct Slopes {double wall,skirt;};
+    Slopes slopes(double u,double v) const {
         double b=v-z,a=u-x+skew*b;
         double r=std::max({std::abs(a),std::abs(.55*a+.88*b),std::abs(.58*a-.81*b)});
-        if(r>radius+3)return 0;
+        if(r>radius+3)return {};
         double crown=rise-.13*b+skew*a-1.4*ease(.53,1.11,(a-.43*b)/radius);
         double shoulder=radius-r;
-        return std::max(.31*rise*ease(-3.,.3,shoulder),
-                        crown*ease(-1.22,.86,shoulder)-.82*ease(.49,1.,r/radius));
+        return {crown*ease(-1.22,.86,shoulder)-.82*ease(.49,1.,r/radius),
+                .31*rise*ease(-3.,.3,shoulder)};
+    }
+    double buttress(double u,double v) const {
+        auto [wall,skirt]=slopes(u,v);
+        return std::max(skirt,wall);
     }
 
     double fragment(double u,double v) const {

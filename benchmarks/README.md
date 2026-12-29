@@ -1,5 +1,9 @@
 # Benchmark workloads
 
+## Intersections and shapes
+
+[GEO2f](results/Joint.md) runs the Geography GPU study, the optional `joint_hits` contact and section comparison, [CPU transects and material inventories](results/Joint_CPU.md) using `joint_bench`, and [corner and fitting experiments](results/Profiles.md) using `profiles_bench`. Use both CPU benchmark orders before interpreting edit costs.
+
 ## Eastern mesa
 
 Run `fit_bench` for the two fractures and the rectangular survey or add `--cost` for cut, packing and replay costs. Build `fit_hits` on Windows for the optional Vulkan trace comparison. Set `SPATIAL_FIT_STUDY=1` when running either client with `--basin-study`. [Comparison and reproduction](results/Fit.md) · [Separate laboratory mesa diagnosis](results/Mesa.md)

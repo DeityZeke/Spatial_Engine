@@ -4,16 +4,37 @@
 layout(local_size_x=8,local_size_y=8) in;
 layout(std430,binding=0) writeonly buffer Results {uint result[];};
 layout(std430,binding=1) readonly buffer Chart {uint words[];};
+#ifdef FORMATION_LAB
+const int chartStart=49;
+#else
 const int chartStart=128;
+#endif
 #include "../games/clearing/chart.glsl"
 bool hollow(vec3 p){return false;} // This patch is outside the gallery.
+#ifdef FORMATION_LAB
+ivec3 shapeGrid(bool basin){return ivec3(chartStart,words[1],words[2]);}
+#else
 ivec3 shapeGrid(bool basin){return ivec3(chartStart,words[0],words[1]);}
+#endif
 void main() {
     uint id=gl_GlobalInvocationID.y*1920+gl_GlobalInvocationID.x;
+#ifdef FORMATION_LAB
+    uint base=uint(chartStart)+9*words[1]*words[2];
+#else
     uint base=words[3];
+#endif
     if(id>=words[base])return;
     uint i=base+1+6*id;
     vec3 eye=uintBitsToFloat(uvec3(words[i],words[i+1],words[i+2]));
     vec3 dir=uintBitsToFloat(uvec3(words[i+3],words[i+4],words[i+5]));
+#ifdef FORMATION_LAB
+    result[id]=floatBitsToUint(traceRegion(eye,normalize(dir),48.,false).t);
+    ivec3 grid=shapeGrid(false);
+    ivec2 k=chartIndex(eye.xz,grid);
+    int root=chartStart+9*(k.x+k.y*grid.y);
+    vec2 uv=(eye.xz-station(root))/(station(root+9*grid.y+9)-station(root));
+    result[id+words[base]]=floatBitsToUint(floorHeight(root,9*grid.y,uv));
+#else
     result[id]=floatBitsToUint(traceRegion(eye,normalize(dir),48.,true).t);
+#endif
 }

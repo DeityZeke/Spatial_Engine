@@ -3,7 +3,7 @@
 #include "strata.hpp"
 
 namespace formations {
-enum class RidgeMode {coarse,refined,aligned};
+enum class RidgeMode {coarse,refined,aligned,compound};
 
 namespace ridge_detail {
 // One section across the fin and one profile along its backbone. The

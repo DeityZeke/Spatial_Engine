@@ -1,5 +1,7 @@
 # Reference games
 
+**Try the joined slopes.** Open [Microvoxel Geography](microvoxel/Geography.cmd) or [Traditional 3D Geography](traditional_3d/Geography.cmd). Use **4 End** for the tower, **5 End** for the crest and **Tab** for the two earlier grid choices. [Gallery](../benchmarks/results/Joint.md) · [Lab controls](clearing/README.md#geography)
+
 **Explore the eastern mesa.** In a fresh [Microvoxel](microvoxel/Terrain.cmd) or [Traditional 3D](traditional_3d/Terrain.cmd) survey, **End** cycles through the fractures, the west lip and the plateau. Try **X I** on the third view, then **F5**, **F9** and **R**. [Comparison](../benchmarks/results/Fit.md) · [Controls](clearing/README.md#terrain)
 
 **Inspect a ridge.** Open Geography in [Microvoxel](microvoxel/Geography.cmd) or [Traditional 3D](traditional_3d/Geography.cmd). Try **F Tab Tab** to compare three ways to build the same crest. Use **J X X I** to cut through a layer across the centre seam. **2**, **3** and **4** visit dunes, meadow and mesa. [Controls](clearing/README.md#geography) · [Gallery](../benchmarks/results/Geography.md)

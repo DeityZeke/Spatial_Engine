@@ -177,7 +177,8 @@ void Geography::move(Walker &w,Vec d) {
     if(clear(pos))w.eye=pos;
 }
 void Geography::visit(Walker &w,unsigned index) {
-    view=index%views;
+    bool close=index==detail && (setting.family==Recipe::mesa || setting.family==Recipe::arete);
+    view=close?detail:index%views;
     section=false;
     auto &a=regions[0]->layout();
     auto x=*std::lower_bound(a.x.begin(),a.x.end(),0.);
@@ -192,6 +193,20 @@ void Geography::visit(Walker &w,unsigned index) {
         to=setting.fromFeature(fin?Vec{0,5.,2}:Vec{0,2,3});break;
     case 2: from=setting.fromFeature({16,5,-2});to=setting.fromFeature({0,3,0});break;
     case 3: from=mid+Vec{0,10,-1};break;
+    case detail:
+        if(setting.family==Recipe::mesa) {
+            from={3.7,4.05,-12.3};to={5.,2.25,-9.340059};
+            for(auto p:{&from,&to}) {
+                p->z+=setting.seed;
+                p->x-=.13*setting.seed*p->z;
+            }
+            slice=to.z;
+        } else {
+            from={-2.4,13.4,-7.6};
+            to={.12+2.15*std::sin(double(setting.seed)),10.7,0};
+            slice=0.;
+        }
+        break;
     default: from={8,42,-43};to={0,0,0};
     }
     if(!clear(from))from.y=17;

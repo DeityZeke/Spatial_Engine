@@ -21,9 +21,10 @@ void geographyKey(int k) {
         lab.slice=0;lab.diagnostic=0;
         lab.visit(player,1);
     }
-    else if(k=='B')lab.diagnostic=(lab.diagnostic+1)%5;
+    else if(k=='B')lab.diagnostic=(lab.diagnostic+1)%6;
     else if(k=='I')lab.inventory=!lab.inventory;
-    else if(k=='V')lab.visit(player,lab.view+1);
+    else if(k=='V')lab.visit(player,(lab.view+1)%Geography::views);
+    else if(k==VK_END && spec.family>=Recipe::mesa)lab.visit(player,Geography::detail);
     else if(k=='J')lab.visit(player,3);
     else if(k==VK_HOME)lab.visit(player,0);
     else if(k=='X' || k=='R') {
@@ -51,16 +52,20 @@ void geographyKey(int k) {
         }
     } else {
         bool ridge=spec.family==Recipe::fin;
-        if(k>='1' && k<='4') {
+        if(k>='1' && k<='5') {
             spec=Recipe{};
             spec.family=Recipe::Family(k-'1');
             if(spec.family!=Recipe::fin) {
                 spec.angle=spec.shift=0;
                 spec.mode=Mode::refined;
-                if(spec.family!=Recipe::mesa)spec.tilt=0;
+                if(spec.family>=Recipe::mesa)spec.mode=Mode::compound;
+                else spec.tilt=0;
             }
         } else if(k=='N')spec.seed=(spec.seed+1)%3;
         else if(k=='T')spec.tilt=(spec.tilt+1)%4;
+        else if(k==VK_TAB && spec.family>=Recipe::mesa)
+            spec.mode=spec.mode==Mode::compound?Mode::refined:
+                      spec.mode==Mode::refined?Mode::coarse:Mode::compound;
         else if(k==VK_TAB)spec.mode=Mode((unsigned(spec.mode)+1)%(ridge?3:2));
         else if(ridge && (k==VK_OEM_COMMA || k==VK_OEM_PERIOD))
             spec.angle=(spec.angle+(k==VK_OEM_COMMA?7:1))%8;
@@ -68,7 +73,7 @@ void geographyKey(int k) {
         else return;
         auto old=lab.recipe();
         lab.select(spec);
-        if(k>='1' && k<='4') {lab.slice=0.;lab.diagnostic=0;lab.visit(player,0);}
+        if(k>='1' && k<='5') {lab.slice=0.;lab.diagnostic=0;lab.visit(player,0);}
         else if(!lab.section && (old.angle!=spec.angle || old.seed!=spec.seed))
             lab.visit(player,lab.view);
         else if(!lab.section)lab.ensureClear(player);

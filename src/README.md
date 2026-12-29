@@ -1,5 +1,7 @@
 # Source code
 
+[GEO2f](../benchmarks/results/Joint.md) adds sparse differences between two planes to roofless [Strata](strata.hpp) charts. Use [the composition contract](../docs/Spatial_Information_and_Representation.md#intersecting-floors) for lower or upper envelopes, clipping, original edit handles and inclined material volumes.
+
 [GEO2e](../benchmarks/results/Fit.md) adds a bounded patch of per-row X positions and a diagonal mask to [Strata](strata.hpp). Use `stationX` for a knot's physical coordinate. The grid indices remain stable within a recipe. [Local placement contract](../docs/Spatial_Information_and_Representation.md#fixed-boundaries-and-local-station-placement)
 
 [GEO2d](../benchmarks/results/Geography.md) adds parallel inclined beds to [Strata](strata.hpp). Use the point overload of `rockAt` for tilted beds. [RockPassage](rock_passage.cpp) clips each bed in section space. Only explicitly joined roofless layouts expose shared floor knots. The [client](../games/clearing/geography.cpp) validates and publishes both sides together.

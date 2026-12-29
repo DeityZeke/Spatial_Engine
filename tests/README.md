@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## Intersecting slopes
+
+[Folds](folds.cpp) integrates analytic plane pairs across 64 placements, checks oriented closed surfaces, first hits, hidden extrema, dipping beds, failed cuts and replay. [Geography](geography.cpp) compares the sparse payload with both complete input surfaces at interior probes, then checks local and paired edits against a fresh publication. [Profiles](profiles.cpp) checks corner orientation, native shape equivalences, edge compatibility, volumes and 259,200 independent rays. [GEO2f results](../benchmarks/results/Joint.md)
+
 ## Fitted terrain
 
 [Stations](stations.cpp) checks 210 skew triangles under three diagonal policies, oblique and vertical picks, inclined rock, local cuts, malformed patches, pocket connectivity and replay. [Basin quality](basin_quality.cpp) checks six tracks, the outer join and old signatures. [Terrain survey](terrain_view.cpp) exercises three versions with a breached wall and a lip edit through retirement, reload, blocked undo and restoration. [Vulkan comparison and results](../benchmarks/results/Fit.md)

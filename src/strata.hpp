@@ -28,6 +28,10 @@ public:
             return j>=z && size_t(j-z)*width<positions.size();
         }
     };
+    // The two floor planes are described by their chosen height at the
+    // original vertex and their signed difference A - B. A missing entry
+    // means equality. A local cut moves both planes by the same amount.
+    struct Fold {unsigned knot; double delta;};
     struct Layout {
         std::vector<double> x,z;
         std::vector<Knot> nodes;
@@ -45,6 +49,14 @@ public:
         // participants before publishing the joined surface.
         bool joinedFloor{};
         Warp warp{};
+        std::vector<Fold> folds{};
+        bool lowerEnvelope{}; // min(A,B) instead of max(A,B)
+        double delta(unsigned knot) const {
+            if(folds.empty() || knot<folds.front().knot || knot>folds.back().knot)return 0.;
+            auto p=std::lower_bound(folds.begin(),folds.end(),knot,
+                [](const Fold &f,unsigned k){return f.knot<k;});
+            return p->knot==knot?p->delta:0.;
+        }
         bool warped(unsigned knot) const {
             if(warp.positions.empty())return false;
             auto i=knot%x.size();
@@ -67,7 +79,8 @@ public:
         Rock rock; // representative at centroid, resolved at contact for Pick
         unsigned group;
         Part part;
-        std::array<unsigned,3> knots;
+        std::array<unsigned,3> knots; // original supporting stations, including on clipped faces
+        unsigned plane{}; // 1 or 2 on a clipped floor, 0 otherwise
     };
     struct Column {
         double ground,soffit,crest;
@@ -93,7 +106,8 @@ public:
     Rock rockAt(double y,Rock fallback) const;
     Rock sample(Vec) const; // unknown outside the horizontal support or below the base
     // Open floor only. Minimum escape level to this chart's rim and
-    // volume of the connected depression just below that level.
+    // volume of the connected depression just below that level. Folded
+    // floors require extra spill vertices and currently return no result.
     struct Pocket { double spill,volume; };
     std::optional<Pocket> pocket(double x,double z) const; // seed at a knot
     // Surface excludes the artificial perimeter and bottom unless closed is requested.

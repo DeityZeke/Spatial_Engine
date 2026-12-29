@@ -74,5 +74,10 @@ void geographyStudy(Game &g,Display &display,Vulkan &renderer,
     run("meadow",{Recipe::grass,Mode::refined,0,0,0,0},0);
     run("mesa",{Recipe::mesa,Mode::refined,0,0,0,1},0);
     run("section",{},0,true);
+    for(auto mode:{Mode::coarse,Mode::refined,Mode::compound}) {
+        run("tower",{Recipe::mesa,mode,0,0,0,1},Geography::detail);
+        run("plateau",{Recipe::mesa,mode,0,0,0,1},0);
+        run("arete",{Recipe::arete,mode,0,0,0,1},Geography::detail);
+    }
     std::cout<<"Wrote "<<file.filename().string()<<std::endl;
 }

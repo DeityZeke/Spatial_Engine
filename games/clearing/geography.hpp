@@ -21,6 +21,7 @@ public:
         bool rebuild{};
     };
     static constexpr unsigned views=5;
+    static constexpr unsigned detail=5;
     explicit Geography(Recipe key={});
     const Recipe &recipe() const {return setting;}
     const Pair &tiles() const {return regions;}

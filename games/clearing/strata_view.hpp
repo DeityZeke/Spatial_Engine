@@ -30,8 +30,18 @@ inline void packChartRegion(const spatial::Strata &s,std::optional<unsigned> edi
             if(x>=width || z>=depth)continue;
             auto &k=layout.nodes[i];
             bool base=f.part==Strata::floor;
-            if((base?k.baseGroup:k.capGroup)==f.group && (!layout.beds.empty() || (base?k.base:k.cap)==f.rock))
-                normals[x+z*width][f.part]=normals[x+z*width][f.part]+n;
+            if((base?k.baseGroup:k.capGroup)!=f.group || (layout.beds.empty() && (base?k.base:k.cap)!=f.rock))
+                continue;
+            unsigned channel=f.part;
+            // The original three stations also support the clipped
+            // plane beyond its visible edge. Keep separate fans so
+            // smoothing never averages across the crease.
+            if(f.plane) {
+                auto delta=layout.delta(i);
+                if(delta && ((delta>0)!=layout.lowerEnvelope)!=(f.plane==1))channel=1;
+            }
+            auto &sum=normals[x+z*width][channel];
+            sum=sum+n;
         }
     };
     // Share the complete incident fan at an open edge. Always accumulate
@@ -56,6 +66,14 @@ inline void packChartRegion(const spatial::Strata &s,std::optional<unsigned> edi
         w[1]=bits(layout.z[i/layout.x.size()]);
         w[2]=bits(k.ground);w[3]=bits(k.soffit);w[4]=bits(k.crest);
         w[5]=unsigned(k.base)|(unsigned(k.cap)<<4)|(k.baseGroup?256u:0u)|(k.capGroup?512u:0u);
+        // A roofless composition reuses the two overburden heights.
+        // Keep the selected height in word 2 for single-plane triangles.
+        if(!layout.folds.empty()) {
+            double d=layout.delta(i);
+            w[3]=bits(k.ground+(layout.lowerEnvelope?std::max(0.,d):std::min(0.,d)));
+            w[4]=bits(k.ground-(layout.lowerEnvelope?std::min(0.,d):std::max(0.,d)));
+            if(layout.lowerEnvelope)w[5]|=8192u;
+        }
         // A row flag selects the sloping-edge search. The root of each
         // affected cell carries its traversal and diagonal flags.
         if(!layout.warp.positions.empty() && i/nx+1<nz &&

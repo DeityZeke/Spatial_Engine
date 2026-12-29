@@ -55,8 +55,7 @@ vec2 floorAt(vec2 p) {
     ivec2 k=chartIndex(p,grid);
     int i=chartStart+9*(k.y*grid.y+k.x),r=9*grid.y;
     vec2 uv=clamp((p-station(i))/(station(i+r+9)-station(i)),0.,1.);
-    float h=levels(i).x*(1.-max(uv.x,uv.y))+levels(i+r+9).x*min(uv.x,uv.y)
-            +levels(i+(uv.x<=uv.y?r:9)).x*abs(uv.x-uv.y);
+    float h=floorHeight(i,r,uv);
     return vec2(h,min(abs(uv.x-uv.y),min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))));
 }
 vec3 sectionView(vec2 pix,vec3 bg) {
@@ -87,11 +86,16 @@ vec3 scene(vec3 d,vec3 bg) {
     vec3 n=h.n;
     int i=h.root,r=9*int(words[1]);
     vec2 uv=h.uv;
-    if(h.part==0) {
+    vec3 a=levels(i),b=levels(i+(uv.x<=uv.y?r:9)),c=levels(i+r+9);
+    bool fold=splitFloor(a,b,c);
+    vec3 deltaY=vec3(a.y-a.z,b.y-b.z,c.y-c.z);
+    float separation=dot(deltaY,vec3(1.-max(uv.x,uv.y),abs(uv.x-uv.y),min(uv.x,uv.y)));
+    if(h.part==0 && diagnostic!=5.) {
         int mat=faceCode(i,0);
-        n=normalize(cornerNormal(i,0,n,mat)*(1.-max(uv.x,uv.y))+
-                    cornerNormal(i+r+9,0,n,mat)*min(uv.x,uv.y)+
-                    cornerNormal(i+(uv.x<=uv.y?r:9),0,n,mat)*abs(uv.x-uv.y));
+        ivec3 fan=ivec3(lessThan(deltaY*separation,vec3(0.)));
+        n=normalize(cornerNormal(i,fan.x,n,mat)*(1.-max(uv.x,uv.y))+
+                    cornerNormal(i+r+9,fan.z,n,mat)*min(uv.x,uv.y)+
+                    cornerNormal(i+(uv.x<=uv.y?r:9),fan.y,n,mat)*abs(uv.x-uv.y));
     }
     int m=bed(p-.00002*h.n);
     vec3 col=rock(p,m,h.part==0,h.t);
@@ -104,6 +108,11 @@ vec3 scene(vec3 d,vec3 bg) {
         float broad=min(delta.x,delta.y);
         vec3 tint=mix(vec3(.14,.49,.5),vec3(.88,.54,.19),smoothstep(.04,.95,broad));
         if(abs(p.z)<.044)return vec3(1.,.88,.5);
+        if(fold) {
+            float width=max(abs(deltaY.x-deltaY.y),abs(deltaY.y-deltaY.z));
+            if(abs(separation)<width*(.014+min(.05,h.t*.0005/broad)))return vec3(1.,.77,.28);
+            tint=separation>0.?vec3(.70,.30,.19):vec3(.15,.46,.75);
+        }
         return tint*(.45+.55*n.y)*mix(.35,1.,smoothstep(.0,.018+min(.045,h.t*.0006/broad),gap));
     }
     float direct=max(0.,dot(n,sun));
