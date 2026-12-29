@@ -1,5 +1,10 @@
 # Experimental results
 
+## Three natural terraces and sculpted timber
+
+28 December 2026 · after `1038e82`. [Dry site selection](Reach_Site.md) · [Current, diversion and endurance](Ridge.md) · [Client replay and gallery](Ridge_Replay.md) · [1,000 edited placements on CPU](Sculpt_Population.md) · [Vulkan allocation and gallery](Oak_Allocation.md) · [Shavings and return](Oak_Stock.md).
+
+
 ## Sculpting inside a voxel
 
 28 December 2026 · after `1a1892f`. [Oak gallery and checks](Sculpting_G3.md) · [Three-run CPU comparison](2026-12-28-sculpt-oak.csv). Compare the original trunk cut with a round scoop and a curved channel at the same pitch. Nine placements share one source and keep individual changes.

@@ -2,6 +2,7 @@
 #include "clearing.hpp"
 #include "geology.hpp"
 #include "terrain_water.hpp"
+#include "../../examples/river_reach.hpp"
 #include <optional>
 
 namespace clearing {
@@ -18,6 +19,7 @@ public:
     static constexpr TerrainWater::Site river{-216,-23,22,16,-211,-16};
     static constexpr TerrainWater::Site lakes{280,258,22,16,292,266,TerrainWater::Receiver{291,267,267}};
     static constexpr unsigned waterWords=river.width*river.depth*8;
+    static_assert(reach::site.width*reach::site.depth*8<=waterWords);
     static constexpr unsigned maskStart=mapWords+pageWords*slots, tailWords=pageWords*slots+16+waterWords;
     using Cell=std::array<int,3>;
     struct Target {Cell cell;Rock kind;double metres;};
@@ -61,6 +63,8 @@ public:
     std::optional<Terrace> terrace;
     bool inspectRim(const Walker &) const;
     bool atLakes(const Walker &) const;
+    bool atReach(const Walker &) const;
+    const char *earthworks(const Walker &,reach::Plan);
     bool waterView(const Walker &) const;
     bool paused{},ledger{},waterDirty{true};
     const TerrainWater *liquid() const {return water?&*water:nullptr;}
@@ -69,7 +73,7 @@ public:
     save::Bytes checkpoint(const Walker &) const;
     static Terrain restore(records::View,Walker &);
 private:
-    bool selectLakes{};
+    bool selectLakes{},selectReach{};
     Geology ground;
     std::optional<TerrainWater> water;
     std::vector<Page> pages;

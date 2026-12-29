@@ -88,8 +88,8 @@ bool Terrain::free(Vec p) const {
            ground.sample(int(std::floor(p.x)),int(std::floor(p.y)),int(std::floor(p.z)))==Rock::air;
 }
 void Terrain::visit(Walker &w,unsigned mark) {
-    if(inspectRim(w) || atLakes(w)) exact=false;
-    if(mark==7 || mark==0 || mark==10)selectLakes=false;
+    if(inspectRim(w) || atLakes(w) || atReach(w)) exact=false;
+    if(mark==7 || mark==0 || mark==10)selectReach=selectLakes=false;
     follow=false;section=false;
     switch(mark) {
     case 2:w={ground.entrance(),0,-.29};break;
@@ -102,11 +102,22 @@ void Terrain::visit(Walker &w,unsigned mark) {
     case 9:w={{-109.5,ground.surface(-110,610)+2.4,610.5},-.45,-.30};break;
     case 0:w={{-198.9,54.35,-18.9},-1.015,-.39};exact=true;diagnostic=0;break;
     case 10:w={{-201.5,57,-16.5},0,-std::atan2(6.,2.)};exact=true;diagnostic=0;break;
+    case 14:case 15:case 16: {
+        Vec centre=mark==14?Vec{-882.2,46.8,20.5}:mark==15?Vec{-881.5,46,25.5}:Vec{-880.5,47,18.1};
+        Vec offset=mark==14?Vec{1.9,15.5,.24}:mark==15?Vec{-2.7,7.5,4.6}:Vec{.03,5.9,2.3};
+        if(mark==16 && ground.surface(-881,21)<=47) {
+            centre.y=46.7;
+            offset={.09,.91,3.73};
+        }
+        w={centre+offset,std::atan2(-offset.x,-offset.z),-std::atan2(offset.y,std::hypot(offset.x,offset.z))};
+        selectReach=true;selectLakes=false;exact=true;diagnostic=0;
+        break;
+    }
     case 11:case 12:case 13: {
         // The narrow crest, its alternate cut, and the receiving bed.
         double x=mark==12?292.5:291.5,z=mark==11?266.5:267.5;
         w={{x+4.4,59.6,z+3.3},std::atan2(-4.,-3.),-std::atan2(mark==13?9.6:8.6,5.5)};
-        selectLakes=true;exact=true;diagnostic=0;
+        selectReach=false;selectLakes=true;exact=true;diagnostic=0;
         break;
     }
     default:w={ground.overlook(),-.143,-.154};break;
@@ -116,11 +127,39 @@ bool Terrain::inspectRim(const Walker &w) const {
     return exact && !section && length(w.eye-Vec{-208,52,-16})<19;
 }
 bool Terrain::waterView(const Walker &w) const {
-    return water && (water->site()==lakes ? atLakes(w) :
+    return water && (water->site()==reach::site ? atReach(w) : water->site()==lakes ? atLakes(w) :
                      !section && length(w.eye-Vec{-205,52,-15})<30);
 }
 bool Terrain::atLakes(const Walker &w) const {
     return !section && length(w.eye-Vec{291,50,267})<30;
+}
+bool Terrain::atReach(const Walker &w) const {
+    return !section && length(w.eye-Vec{-881,47,21})<30;
+}
+const char *Terrain::earthworks(const Walker &w,reach::Plan plan) {
+    if(!atReach(w) || !water || water->site()!=reach::site)return "Z Visit ridge    F Fill upper pool first";
+    auto [x,y,z]=reach::dam;
+    int bed=ground.surface(x,z);
+    bool returning=plan==reach::Plan::barrier && bed==y;
+    if(plan!=reach::Plan::channel && ground.surface(-881,17)>48)return "Space   Open the reach first";
+    if(plan==reach::Plan::barrier && !returning && bed!=y+2)return "Space   Finish the main cut first";
+    auto work=reach::work(ground,plan,returning);
+    if(work.empty())return "Cut already open";
+    auto staged=cuts;
+    staged.reserve(Geology::editLimit);
+    for(auto c:work) {
+        if(returning) {
+            if(std::floor(w.eye.x)==c[0] && std::floor(w.eye.y)==c[1] && std::floor(w.eye.z)==c[2])
+                return "Move outside the dam";
+            if(!std::erase(staged,c))return "Original parcel unavailable";
+        } else staged.push_back(c);
+    }
+    if(!water->editBatch(ground,ground.revision(),work,returning))return "Work rejected   Check water and stock";
+    cuts.swap(staged);
+    for(auto c:work)invalidate(c);
+    waterDirty=true;
+    return returning?"Raised dam with original stone":plan==reach::Plan::bypass?
+           "Opened a parallel cut":"Opened channel   Rock moved to stock";
 }
 const char *Terrain::pump(double kg,bool south) {
     if(!kg) {
@@ -131,13 +170,14 @@ const char *Terrain::pump(double kg,bool south) {
         }
         return "Supply is full";
     }
-    if(water && selectLakes!=water->site().receiver.has_value())
+    auto selected=selectReach?reach::site:selectLakes?lakes:river;
+    if(water && water->site()!=selected)
         return "Other site active   T Recover before switching";
-    if(south && !selectLakes)return "J Select twin pools first";
+    if(south && !selected.receiver)return "J Twin pools or Z Ridge first";
     auto port=south?TerrainWater::Port::receiver:TerrainWater::Port::source;
     if(!water) {
         if(kg<0)return "Basin empty";
-        TerrainWater trial(ground,selectLakes?lakes:river);
+        TerrainWater trial(ground,selected);
         if(!trial.transfer(0,kg,port))return "No room at inlet";
         water=std::move(trial);
     } else if(!water->transfer(water->command(),kg,port))
@@ -245,7 +285,7 @@ save::Bytes Terrain::checkpoint(const Walker &w) const {
     records::seal(out);
     if(!water)return std::move(out.data);
     records::Writer joint;
-    joint.put(0x32565253); // SRV2 wraps SRV1 plus its WTR1 participant
+    joint.put(0x32565253); // SRV2 wraps SRV1 plus the selected water participant
     joint.put(unsigned(paused)+2*unsigned(ledger));
     joint.put(unsigned(out.data.size()));
     joint.data.insert(joint.data.end(),out.data.begin(),out.data.end());
@@ -290,13 +330,14 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
         records::valid(g.parcel(x,y,z)!=nullptr);
     if(!liquid.empty()) {
         result.water=TerrainWater::restore(liquid,g);
-        records::valid(result.water->site()==river || result.water->site()==lakes);
+        records::valid(result.water->site()==river || result.water->site()==lakes || result.water->site()==reach::site);
         result.paused=flags&1;
         result.ledger=flags&2;
     }
     result.selectLakes=result.water?result.water->site()==lakes:result.atLakes(w);
+    result.selectReach=result.water?result.water->site()==reach::site:result.atReach(w);
     // Open a resumed dry-basin inspection with its physical route visible.
-    result.exact=result.atLakes(w) || (!result.section && length(w.eye-Vec{-208,52,-16})<19);
+    result.exact=result.atLakes(w) || result.atReach(w) || (!result.section && length(w.eye-Vec{-208,52,-16})<19);
     camera=w;
     return result;
 }

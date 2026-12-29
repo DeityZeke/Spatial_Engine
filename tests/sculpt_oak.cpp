@@ -1,7 +1,11 @@
 #include "../examples/sculpt_arch.hpp"
 #include "../examples/sculpt_oak.hpp"
 #include "yard.hpp"
+#include "timber.hpp"
 #include <bit>
+#include <chrono>
+#include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <numbers>
 #include <source_location>
@@ -78,6 +82,119 @@ double verify(Pages &p,Words &gpu,const Library &lib,const Damage &d) {
     check(next==fresh.indices.size());
     return v/6;
 }
+void ownership(const Library &lib,const Damage &round,const Damage &both,double meshVolume) {
+    using namespace std::filesystem;
+    using Clock=std::chrono::steady_clock;
+    auto dir=temp_directory_path()/("spatial-oak-"+std::to_string(Clock::now().time_since_epoch().count()));
+    check(create_directory(dir));
+    constexpr auto budget=yardWords(true);
+    // Genuine old files, one with a mask only and one with partial cuts.
+    Store legacy(dir);
+    legacy.save(lib,5,round,budget);
+    auto mask=lib.cut({},{.005,.63,.18},12);
+    check(!mask.empty());
+    legacy.save(lib,6,mask,budget);
+    auto start=Clock::now();
+    Store first(dir);
+    first.trackTimber(lib);
+    std::cout<<std::setprecision(10)<<"Prepare stock us "
+             <<std::chrono::duration<double,std::micro>(Clock::now()-start).count()<<'\n';
+    check(first.load(lib,4).empty());
+    const auto initial=first.timber(4).retained;
+    check(std::abs(initial.volume-meshVolume)<1e-7);
+    std::cout<<"Oak volume "<<initial.volume<<" m3, mass "<<initial.mass<<" kg\n";
+    auto balance=[&](Store &s,unsigned id,spatial::Revision rev,const Damage &d) {
+        auto q=s.timber(id);
+        auto piece=q.packet?q.packet->solid().inventory():spatial::Inventory{};
+        double volume=lib.removedVolume(d);
+        check(q.revision==rev && q.pooled.volume>=0 && q.retained.volume>=0);
+        auto close=[](double a,double b){return std::abs(a-b)<=1e-12*(1+std::abs(a));};
+        check(close(volume,q.pooled.volume+piece.volume));
+        check(close(volume*384,q.pooled.mass+piece.mass));
+        check(close(volume*384*1500*12,q.pooled.energy+piece.energy));
+        for(auto k:{&spatial::Inventory::volume,&spatial::Inventory::mass,
+                    &spatial::Inventory::capacity,&spatial::Inventory::energy})
+            check(close(initial.*k,q.retained.*k+q.pooled.*k+piece.*k));
+    };
+    auto fails=[](auto operation){
+        try {operation();}catch(const std::runtime_error &){return;}
+        catch(const std::length_error &){return;}
+        check(false);
+    };
+    for(int i=0;i<2;++i)check(first.load(lib,5)==round);
+    check(first.load(lib,6)==mask);
+    balance(first,5,1,round);
+    balance(first,6,1,mask);
+    balance(first,4,0,{});
+    start=Clock::now();
+    first.transfer(lib,4,0,WoodEdit::carve,{},round,budget);
+    std::cout<<"Scoop transfer us "<<std::chrono::duration<double,std::micro>(Clock::now()-start).count()
+             <<", stock "<<first.timber(4).pooled.mass<<" kg, "<<first.writes<<" B saved\n";
+    balance(first,4,1,round);
+    auto written=first.writes;
+    first.transfer(lib,4,1,WoodEdit::carve,round,round,budget);
+    check(first.writes==written);
+    fails([&]{first.transfer(lib,4,0,WoodEdit::carve,round,both,budget);});
+    fails([&]{first.transfer(lib,4,1,WoodEdit::carve,{},both,budget);});
+    fails([&]{first.transfer(lib,4,1,WoodEdit::carve,round,{},budget);});
+    fails([&]{first.transfer(lib,4,1,WoodEdit::carve,round,both,0);});
+    check(create_directory(dir/"4.yard.tmp"));
+    fails([&]{first.transfer(lib,4,1,WoodEdit::carve,round,both,budget);});
+    check(remove(dir/"4.yard.tmp"));
+    check(first.writes==written && first.load(lib,4)==round);
+    balance(first,4,1,round);
+    first.transfer(lib,4,1,WoodEdit::togglePacket,round,round,budget);
+    auto owner=first.timber(4).packet;
+    check(owner && owner->solid().inventory().mass==clearing::Timber::pieceKg);
+    balance(first,4,2,round);
+    balance(first,5,1,round);
+    Store resumed(dir);
+    resumed.trackTimber(lib);
+    check(resumed.load(lib,4)==round);
+    check(resumed.timber(4).packet->highWater()==owner->highWater());
+    balance(resumed,4,2,round);
+    size_t erased=0;
+    for(auto &[k,m]:round)for(auto &[i,clips]:m.clips)
+        erased+=bool(both.at(k)[i/32]&(1u<<(i%32)));
+    check(erased>0);
+    resumed.transfer(lib,4,2,WoodEdit::carve,round,both,budget);
+    std::cout<<"Cumulative after overlap "<<resumed.timber(4).pooled.mass<<" kg loose, "
+             <<erased<<" partial cells now fully removed\n";
+    balance(resumed,4,3,both);
+    fails([&]{resumed.transfer(lib,4,3,WoodEdit::returnAll,both,{},budget);});
+    check(resumed.load(lib,4)==both && resumed.timber(4).packet->highWater()==owner->highWater());
+    resumed.transfer(lib,4,3,WoodEdit::togglePacket,both,both,budget);
+    check(!resumed.timber(4).packet && owner->solid().inventory().mass==.375);
+    balance(resumed,4,4,both);
+    double reach=4;
+    auto point=lib.pick(both,{.005,1.38,1},{0,0,-1},reach).value();
+    auto separate=lib.scoop(both,point,5);
+    auto tiny=lib.scoop({},point,5);
+    check(std::abs(lib.removedVolume(both)+lib.removedVolume(tiny)-lib.removedVolume(separate))<1e-12);
+    resumed.transfer(lib,4,4,WoodEdit::carve,both,separate,budget);
+    balance(resumed,4,5,separate);
+    resumed.transfer(lib,4,5,WoodEdit::returnAll,separate,{},budget);
+    balance(resumed,4,6,{});
+    check(resumed.load(lib,5)==round);
+    balance(resumed,5,1,round);
+    Store restored(dir);
+    restored.trackTimber(lib);
+    check(restored.load(lib,4).empty());
+    balance(restored,4,6,{});
+    restored.transfer(lib,4,6,WoodEdit::carve,{},tiny,budget);
+    fails([&]{restored.transfer(lib,4,7,WoodEdit::togglePacket,tiny,tiny,budget);});
+    balance(restored,4,7,tiny);
+    {
+        std::fstream file(dir/"4.yard",std::ios::binary|std::ios::in|std::ios::out);
+        file.seekp(8);
+        file.put(1);
+        check(bool(file));
+    }
+    fails([&]{restored.load(lib,4);});
+    balance(restored,4,7,tiny);
+    for(auto name:{"4.yard","5.yard","6.yard"})check(remove(dir/name));
+    check(remove(dir));
+}
 void oak() {
     auto a=clearing::woodcraft::oldOak();
     compression(a);
@@ -110,6 +227,7 @@ void oak() {
     p.mesh(lib,Path::greedy);
     Words gpu(p.limit);
     auto whole=verify(p,gpu,lib,{});
+    ownership(lib,round,both,whole);
     p.update(lib,Path::greedy,5,round);
     auto unrelated=p.copies.at(5).volume.first;
     for(auto &d:{round,both,Damage{}}) {

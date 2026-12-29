@@ -1,5 +1,8 @@
 # Carving the oak at 7.8125 mm
 
+This report preserves the initial measurements. See the follow-up [population test](Sculpt_Population.md), [on-demand device storage](Oak_Allocation.md) and [persistent stock](Oak_Stock.md) for the current Tree client.
+
+
 28 December 2026 · after `1a1892f` · [Microvoxel](../../games/microvoxel/Tree.cmd) · [Traditional 3D](../../games/traditional_3d/Tree.cmd) · [Controls and saves](../../games/clearing/README.md#sculpted-objects) · [Original trunk](Sculpting_G2.md)
 
 The easiest comparison is **4 X**. Both pictures use the same camera, pitch and brush radius. The original brush removed whole cells. The new one shapes the walls of the cut and exposes bands of heartwood.

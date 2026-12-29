@@ -131,6 +131,8 @@ struct Vulkan::Device {
     #include "presentation.inl"
     #include "raster.inl"
     bool immutable{},pull{};
+    size_t wordAllocation{};
+    bool wordLocal{};
     void init(const char *path, HWND window, std::span<const uint32_t> storage,const char *prefix,size_t pageWords) {
         pull=pageWords!=0;
         if(pull && storage.empty()) throw std::invalid_argument("Missing page source");
@@ -225,7 +227,8 @@ struct Vulkan::Device {
                                    : width * height * 4;
             buffer.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
             if(i==5) buffer.usage|=VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
-            if (pull && i==1) buffer.usage|=VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
+            if (pull && i==1) buffer.usage|=VK_BUFFER_USAGE_INDEX_BUFFER_BIT |
+                VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
             if (surface && i == 0)
                 buffer.usage |= VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
             if (surface && i == 4)
@@ -265,6 +268,8 @@ struct Vulkan::Device {
             if (i == 1 && immutable) {
                 nodeBytes = storage.size_bytes();
                 reservedBytes = size_t(buffer.size);
+                wordAllocation=req.size;
+                wordLocal=(mem.memoryTypes[choice].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)!=0;
                 if(pull) indexCount=reservedBytes/4;
                 std::memcpy(b.data,storage.data(),nodeBytes);
             }
@@ -388,6 +393,114 @@ void Vulkan::uploadWords(std::span<const Write> writes) {
             throw std::out_of_range("Invalid page write");
     for(auto &w:writes) if(!w.words.empty())
         std::memcpy(static_cast<uint32_t *>(d.buffers[1].data)+w.first,w.words.data(),w.words.size_bytes());
+}
+Vulkan::WordStats Vulkan::publishWords(WordBatch batch,const std::function<void()> &accept) {
+    auto &d=*device;
+    d.retire();
+    VkPhysicalDeviceProperties props;
+    vkGetPhysicalDeviceProperties(d.gpu,&props);
+    if(!d.pull || !batch.tailWords ||
+       batch.tailWords>(props.limits.maxStorageBufferRange-d.nodeBytes)/4)
+        throw std::length_error("Page allocation exceeds device limit");
+    size_t words=d.nodeBytes/4+batch.tailWords;
+    for(auto &w:batch.writes)
+        if(w.first<d.nodeBytes/4 || w.first>words || w.words.size()>words-w.first)
+            throw std::length_error("Page write exceeds staged buffer");
+    auto samples=batch.samples;
+    auto changed=batch.sampleIndices;
+    if(samples.size_bytes()>4096*sizeof(FieldCell) || (!changed.empty() &&
+        (samples.size()!=d.sampleCount || std::any_of(changed.begin(),changed.end(),
+         [&](unsigned i){return i>=samples.size();}))))
+        throw std::length_error("Invalid placement update");
+    WordStats s{words*4,d.wordAllocation,d.wordAllocation};
+    auto &active=d.buffers[1];
+    Device::Storage staged;
+    bool local=false;
+    try {
+        if(s.reserved!=d.reservedBytes) {
+            VkBufferCreateInfo b{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+            b.size=s.reserved;
+            b.usage=VK_BUFFER_USAGE_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_INDEX_BUFFER_BIT|
+                    VK_BUFFER_USAGE_TRANSFER_SRC_BIT|VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+            check(vkCreateBuffer(d.dev,&b,nullptr,&staged.handle));
+            VkMemoryRequirements req;
+            vkGetBufferMemoryRequirements(d.dev,staged.handle,&req);
+            VkMemoryAllocateInfo alloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+            s.allocation=alloc.allocationSize=req.size;
+            VkPhysicalDeviceMemoryProperties mem;
+            vkGetPhysicalDeviceMemoryProperties(d.gpu,&mem);
+            constexpr auto required=VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT|VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+            alloc.memoryTypeIndex=d.memoryType(req.memoryTypeBits,required);
+            for(unsigned i=0;i<mem.memoryTypeCount;++i) {
+                constexpr auto preferred=required|VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+                if((req.memoryTypeBits&(1u<<i)) && (mem.memoryTypes[i].propertyFlags&preferred)==preferred) {
+                    alloc.memoryTypeIndex=i;
+                    local=true;
+                    break;
+                }
+            }
+            check(vkAllocateMemory(d.dev,&alloc,nullptr,&staged.memory));
+            check(vkBindBufferMemory(d.dev,staged.handle,staged.memory,0));
+            check(vkMapMemory(d.dev,staged.memory,0,req.size,0,&staged.data));
+            // New paths rebuild the entire tail. Incremental changes retain
+            // stable absolute addresses for the other placements.
+            s.copied=batch.rebuild?d.nodeBytes:std::min(d.reservedBytes,s.reserved);
+            // Avoid reading device-local, write-combined pages on the CPU.
+            // This infrequent resize completes before committing an edit.
+            check(vkResetCommandBuffer(d.cmd,0));
+            VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+            begin.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+            check(vkBeginCommandBuffer(d.cmd,&begin));
+            VkBufferCopy copy{0,0,s.copied};
+            vkCmdCopyBuffer(d.cmd,active.handle,staged.handle,1,&copy);
+            VkMemoryBarrier visible{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+            visible.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;
+            visible.dstAccessMask=VK_ACCESS_MEMORY_READ_BIT;
+            vkCmdPipelineBarrier(d.cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                 0,1,&visible,0,nullptr,0,nullptr);
+            check(vkEndCommandBuffer(d.cmd));
+            VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+            submit.commandBufferCount=1;
+            submit.pCommandBuffers=&d.cmd;
+            check(vkQueueSubmit(d.queue,1,&submit,VK_NULL_HANDLE));
+            check(vkQueueWaitIdle(d.queue));
+        }
+        accept();
+    } catch(...) {
+        d.release(staged);
+        throw;
+    }
+    // Nothing fallible after accepting the host change. Raster and compute
+    // share the same descriptor set and the next draw rebinds the indices.
+    auto dest=static_cast<uint32_t *>(staged.handle?staged.data:active.data);
+    for(auto &w:batch.writes)if(!w.words.empty())
+        std::memcpy(dest+w.first,w.words.data(),w.words.size_bytes());
+    if(!samples.empty()) {
+        auto poses=static_cast<float *>(d.buffers[3].data);
+        if(changed.empty()) {
+            s.sampleBytes=samples.size_bytes();
+            std::memcpy(poses,samples.data(),s.sampleBytes);
+            d.sampleCount=samples.size();
+        } else {
+            s.sampleBytes=changed.size()*sizeof(float);
+            for(auto i:changed)std::memcpy(poses+i,samples.data()+i,sizeof(float));
+        }
+    }
+    if(staged.handle) {
+        VkDescriptorBufferInfo info{staged.handle,0,s.reserved};
+        VkWriteDescriptorSet write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,nullptr,d.set,1,0,1,
+                                   VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,nullptr,&info};
+        vkUpdateDescriptorSets(d.dev,1,&write,0,nullptr);
+        d.release(active);
+        active=staged;
+        d.allocated=d.allocated-d.wordAllocation+s.allocation;
+        d.localBytes=d.localBytes-(d.wordLocal?d.wordAllocation:0)+(local?s.allocation:0);
+        d.wordLocal=local;
+        d.wordAllocation=s.allocation;
+        d.reservedBytes=s.reserved;
+        d.indexCount=words;
+    }
+    return s;
 }
 void Vulkan::uploadMesh(const Indexed &m) { device->uploadMesh(m); }
 bool Vulkan::direct() const { return device->surface != VK_NULL_HANDLE; }

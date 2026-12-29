@@ -1,5 +1,10 @@
 # Acceptance tests
 
+## Three terraces and sculpted timber
+
+Run `ctest --test-dir build -C Release -R "^(channel|reach|terrain_view|sculpt_oak|yard)$" --output-on-failure`. [Channel](channel.cpp) checks receding dry fronts in both directions. [Reach](reach.cpp) covers the dry face, arrival delay, dam response, reversal, diversion, sparse residence, failed edits, [rapid refill after recovery](../benchmarks/results/Ridge.md), slow drainage and three 600 s histories. [Survey](terrain_view.cpp) checks the client state. [Oak](sculpt_oak.cpp) also checks [timber and packet ownership](../benchmarks/results/Oak_Stock.md). Repeat [Vulkan water replay](../benchmarks/results/Ridge_Replay.md) and [oak publication](../benchmarks/results/Oak_Allocation.md) separately.
+
+
 ## Sculpted oak
 
 Run `ctest --test-dir build -C Release -R "^(sculpt_oak|sculpt_arch|yard|meshing)$" --output-on-failure`. [Oak](sculpt_oak.cpp) checks compact decoding on four fixtures, a spherical cavity, intersecting cuts, persisted records, isolation and every indexed vertex of the patched surface against a fresh rebuild. [In-game checks](../benchmarks/results/Sculpting_G3.md) cover the two display paths and relaunch.

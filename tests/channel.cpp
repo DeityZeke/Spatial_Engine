@@ -1,5 +1,6 @@
 #include "reach.hpp"
 #include "natural_water.hpp"
+#include "channel_flux.hpp"
 #include <source_location>
 #include <string>
 
@@ -26,6 +27,18 @@ Domains bed(std::vector<double> levels,Rigid frame={},int gap=-1) {
     }
     Domain d{7,0,frame,std::make_shared<const Obstacles>(s)};
     return Domains(1,{&d,1});
+}
+void recedingFront() {
+    // In a receding film the wave speed can vanish when added to the
+    // velocity. The small remaining flux is still 1/2 h sqrt(g h).
+    double h=1e-36,u=.125;
+    double q=.5*h*std::sqrt(shallow::g*h);
+    auto a=shallow::interfaceFlux(0,h,0,u,0,1);
+    auto b=shallow::interfaceFlux(h,0,-u,0,0,1);
+    near(a.q/q,-1.,1e-13);
+    near(b.q/q,1.,1e-13);
+    near(a.left/q,-u,1e-13);
+    near(b.right/q,-u,1e-13);
 }
 void equilibrium() {
     auto pose=Rigid::rotation({0,1,0},.7,{-22,0,11});
@@ -188,4 +201,4 @@ void interventions() {
     }
 }
 }
-int main() {equilibrium();gates();front();reflected();interventions();}
+int main() {recedingFront();equilibrium();gates();front();reflected();interventions();}

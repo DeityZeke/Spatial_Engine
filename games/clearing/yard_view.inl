@@ -3,6 +3,15 @@
 struct Yard {
     using Path=inspection::Path;
     unsigned tailWords;
+    static constexpr unsigned pageWords=1024*1024/4;
+    bool adaptive{},reported{};
+    unsigned initialWords() const {return adaptive?pageWords:tailWords;}
+    unsigned requiredWords(const inspection::Pages &next) const {
+        if(!adaptive || next.allocated.empty())return initialWords();
+        auto [base,n]=*next.allocated.rbegin();
+        unsigned used=base+n-next.start;
+        return std::min(tailWords,((used+pageWords-1)/pageWords)*pageWords);
+    }
     inspection::Library lib;
     inspection::Store store;
     inspection::Pages pages;
@@ -13,6 +22,14 @@ struct Yard {
     bool grove{};
     bool sculpted() const {return subject!=Subject::yard;}
     bool carving() const {return subject==Subject::trunk && lib.source.words[10];}
+    std::string stockText() const {
+        auto q=store.timber(selected);
+        char text[176];
+        std::snprintf(text,sizeof(text),"Tree %.3f kg   /   Shavings %.3f kg   %.2f kJ   /   Pack %s   /   Rev %llu",
+                      q.retained.mass,q.pooled.mass,q.pooled.energy/1000,q.packet?"375 g":"none",
+                      static_cast<unsigned long long>(q.revision));
+        return text;
+    }
     int action{},radius=12;
     size_t uploaded{},reloaded{},evictions{},privateBytes{};
     unsigned rebuilt{};
@@ -21,6 +38,11 @@ struct Yard {
         :tailWords(inspection::yardWords(specimen==Subject::trunk)),lib(source,source.words[10]!=0),store{std::move(dir)},subject(specimen) {
         pages.start=unsigned(lib.packed.size());
         pages.limit=pages.start+tailWords;
+        if(carving()) {
+            store.trackTimber(lib);
+            auto fixed=std::getenv("SPATIAL_YARD_FIXED");
+            adaptive=!fixed || std::string_view(fixed)!="1";
+        }
     }
     static Vec position(unsigned id) {
         return {(int(id%10)-4)*2.5,0,-2.5*int(id/10)};
@@ -38,7 +60,7 @@ struct Yard {
         p={{v.x+.34,1.11,-v.z-2.03},-.145,-.14};
     }
     void key(int k,Walker &p,Inspection &a) {
-        if(k=='X' || k=='Z' || (k=='V' && carving())) action=k;
+        if(k=='X' || k=='Z' || ((k=='V' || k=='Y') && carving())) action=k;
         if(k=='T') radius=radius==12?20:radius==20?5:12;
         if(sculpted()) {
             if(carving()) {
@@ -123,7 +145,9 @@ struct Yard {
                     next.update(lib,a.requested,id,pages.copies.at(id).damage);
             }
             std::optional<unsigned> edit;
-            inspection::Damage damage;
+            inspection::Damage damage,priorDamage;
+            auto woodEdit=inspection::WoodEdit::carve;
+            spatial::Revision revision{};
             std::string message;
             unsigned dirty=0;
             if(op) {
@@ -156,9 +180,22 @@ struct Yard {
                     } else message=sculpted()?"Aim at the model within 4 m":"Aim at a stove within 4 m";
                 } else if(next.copies.contains(selected) && length(position(selected)-eye)<4.) {
                     edit=selected;
-                    message="Restored from shared source";
+                    if(op=='Y') {
+                        woodEdit=inspection::WoodEdit::togglePacket;
+                        damage=next.copies.at(selected).damage;
+                        message=store.timber(selected).packet?"Unpacked wood into shavings":"Packed 375 g from shavings";
+                    } else {
+                        woodEdit=inspection::WoodEdit::returnAll;
+                        message=carving()?"Returned shavings to this tree":"Restored from shared source";
+                    }
+                } else if(op=='Y') {
+                    message="Visit an edited tree with 375 g of shavings";
                 } else message=sculpted()?"Return to an edited model to restore":"Return to a cut stove to restore";
-                if(edit) next.update(lib,a.requested,target,damage);
+                if(edit && carving()) {
+                    revision=store.timber(target).revision;
+                    if(next.copies.contains(target))priorDamage=next.copies.at(target).damage;
+                }
+                if(edit && op!='Y')next.update(lib,a.requested,target,damage);
             } else if(evicted) message="Private detail evicted";
             else if(store.reads>before) message="Restored from disk";
             else if(remesh && !sculpted()) message="Changed surface path";
@@ -185,21 +222,38 @@ struct Yard {
                 bytes+=w.size()*4;
             }
             for(auto &[_,c]:next.copies) volumes+=c.volume.count*4;
-            // No mapped writes or releases until staging and file replacement
-            // succeed. No submission until all page and pose writes complete.
-            renderer.retire();
-            if(edit) store.save(lib,*edit,damage,tailWords);
-            publishing=true;
-            renderer.uploadWords(writes);
+            std::span<const float> posesToWrite;
+            std::span<const unsigned> changed;
+            unsigned word=0;
             if(!packed.empty()) {
                 if(ids==resident && !remesh && edit) {
                     auto it=std::lower_bound(ids.begin(),ids.end(),*edit);
-                    unsigned word=unsigned(it-ids.begin())*4+3;
-                    if(std::bit_cast<unsigned>(poses[word])!=std::bit_cast<unsigned>(a.poses[word]))
-                        profile.pending.placement+=renderer.uploadSamples(packed,{&word,1},false);
+                    word=unsigned(it-ids.begin())*4+3;
+                    if(std::bit_cast<unsigned>(poses[word])!=std::bit_cast<unsigned>(a.poses[word])) {
+                        posesToWrite=packed;
+                        changed={&word,1};
+                    }
                 } else if(remesh || ids!=resident)
-                    profile.pending.placement+=renderer.uploadSamples(packed,{},true);
+                    posesToWrite=packed;
             }
+            unsigned tail=requiredWords(next);
+            auto start=Profiler::Clock::now();
+            auto stats=renderer.publishWords({tail,remesh,writes,posesToWrite,changed},[&] {
+                if(edit) {
+                    if(carving())store.transfer(lib,*edit,revision,woodEdit,priorDamage,damage,tailWords);
+                    else store.save(lib,*edit,damage,tailWords);
+                }
+                publishing=true;
+            });
+            if(carving() && (!reported || stats.copied || remesh || edit)) {
+                std::printf("Oak pages %s %s live %zu tail %zu reserved %zu previous %zu allocation %zu total %zu copied %zu writes %zu publish %.3f ms\n",
+                    adaptive?"adaptive":"fixed",inspection::names[int(a.requested)],next.live(),size_t(tail)*4,
+                    stats.reserved,stats.previousAllocation,stats.allocation,renderer.allocatedBytes(),stats.copied,
+                    bytes,Profiler::elapsed(start));
+                reported=true;
+            }
+            profile.pending.placement+=stats.sampleBytes;
+            bytes+=stats.copied;
             profile.pending.upload+=bytes;
             next.writes.clear();
             resident=std::move(ids);

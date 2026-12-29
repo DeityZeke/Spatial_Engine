@@ -4,7 +4,7 @@ A custom C++20 engine for worlds that keep changing when no one is watching. The
 
 [Progress at a glance](docs/Progress_Tracker.md) · [Playable experiments](games/README.md) · [Current development](docs/todo/Consolidation_and_Integration_Plan.md) · [Documentation map](#3-documentation-map)
 
-**Current focus.** [Open, dam and reverse a channel between two natural pools](benchmarks/results/Twin_Pools.md). Both clients [replay the same water history](benchmarks/results/Twin_Replay.md) at different viewing rates. Inspect the [carved oak](benchmarks/results/Sculpting_G3.md), [sculpted arch](benchmarks/results/Sculpting_G2.md), [shaped spillway](benchmarks/results/Cap_Water.md) and [cave and skyline lighting](benchmarks/results/Terrain_Light.md).
+**Current focus.** [Excavate a three-pool cascade](benchmarks/results/Ridge.md), dam it and cut a diversion. See [both clients replay the same water history](benchmarks/results/Ridge_Replay.md). Carve the [oak](benchmarks/results/Sculpting_G3.md), [pack the shavings](benchmarks/results/Oak_Stock.md) and compare [memory costs](benchmarks/results/Oak_Allocation.md). Earlier controls include the [twin pools](benchmarks/results/Twin_Pools.md), [sculpted arch](benchmarks/results/Sculpting_G2.md), [shaped spillway](benchmarks/results/Cap_Water.md) and [cave and skyline lighting](benchmarks/results/Terrain_Light.md).
 
 ## Build and play
 
@@ -13,8 +13,8 @@ On Windows x64 with a Vulkan driver, use one of the launchers from your local ch
 | Try | Microvoxel | Traditional 3D |
 |---|---|---|
 | [Woodland clearing](games/clearing/README.md#try-the-cabin) · Walk with **W**, use **E** at the door and **F** at the fire. | [Play](games/microvoxel/Play.cmd) | [Play](games/traditional_3d/Play.cmd) |
-| [Terrain](games/clearing/README.md#terrain) · **J F X** joins two pools. **R V X** switches outlet. **7 F X** on a fresh survey runs the earlier spill. | [Terrain](games/microvoxel/Terrain.cmd) | [Terrain](games/traditional_3d/Terrain.cmd) |
-| [Sculpted oak](benchmarks/results/Sculpting_G3.md) · **4** knot, **X** scoop, **V** cove, **Z** restore. | [Tree](games/microvoxel/Tree.cmd) | [Tree](games/traditional_3d/Tree.cmd) |
+| [Terrain](games/clearing/README.md#terrain) · **Z F Space** opens the cascade. **Tab** toggles the dam. **V** diverts. | [Terrain](games/microvoxel/Terrain.cmd) | [Terrain](games/traditional_3d/Terrain.cmd) |
+| [Sculpted oak](benchmarks/results/Sculpting_G3.md) · **4** knot, **X** scoop, **V** cove, **Y** pack or unpack, **Z** return. | [Tree](games/microvoxel/Tree.cmd) | [Tree](games/traditional_3d/Tree.cmd) |
 | [Masonry](benchmarks/results/Sculpting_G2.md) · **4 X** cuts a pier, **Z** restores it. | [Arch](games/microvoxel/Sculpt.cmd) | [Arch](games/traditional_3d/Sculpt.cmd) |
 | [Drifting timber](games/clearing/README.md#drifting-timber) · Press **9, F**, wait for the beam to turn and press **X** to release it. | [Natural Water Lab](games/microvoxel/NaturalWaterLab.cmd) | [Natural Water Lab](games/traditional_3d/NaturalWaterLab.cmd) |
 | [Moving material](games/clearing/README.md#moving-material) · Press **0, P**, then **B** to split the spinning beam and **P** to continue. | [Impact Lab](games/microvoxel/ImpactLab.cmd) | [Impact Lab](games/traditional_3d/ImpactLab.cmd) |

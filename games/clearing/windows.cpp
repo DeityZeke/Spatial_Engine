@@ -189,7 +189,14 @@ struct Game {
         else if(k=='P') terrain->paused=!terrain->paused;
         else if(k=='N') {terrain->paused=true;terrain->advance(true);}
         else if(k=='I') terrain->ledger=!terrain->ledger;
+        else if(k=='Z') terrain->visit(player,14);
+        else if(terrain->atReach(player) && (k=='O' || k=='K')) terrain->visit(player,k=='O'?15:16);
         else if(k=='K') terrain->visit(player,10);
+        else if(terrain->atReach(player) && (k=='V' || k==VK_SPACE || k==VK_TAB)) {
+            notice=terrain->earthworks(player,k=='V'?reach::Plan::bypass:
+                k==VK_TAB?reach::Plan::barrier:reach::Plan::channel);
+            until=GetTickCount64()+2300;
+        }
         else if(k=='J' || k=='V' || k=='O') terrain->visit(player,k=='J'?11:k=='V'?12:13);
         else if(k=='B') terrain->diagnostic=(terrain->diagnostic+1)%10;
         else if(k=='M') terrain->exact=!terrain->exact;
@@ -205,7 +212,7 @@ struct Game {
                 else if(k=='R') notice=terrain->replace(player);
                 else if(k=='U' || k=='Y') notice=terrain->pump(k=='U'?14000:-3000,true);
                 else if(k=='F' || k=='T' || k==VK_OEM_4 || k==VK_OEM_6)
-                    notice=terrain->pump(k=='F'?12000:k=='T'?0:k==VK_OEM_4?-3000:3000);
+                    notice=terrain->pump(k=='F'?(terrain->atReach(player)?19000:12000):k=='T'?0:k==VK_OEM_4?-3000:3000);
                 else {
                     auto dir=_wgetenv(L"SPATIAL_SAVE_DIR"),local=_wgetenv(L"LOCALAPPDATA");
                     if(!dir && !local) throw std::runtime_error("no save directory");
@@ -2553,12 +2560,13 @@ struct Display {
                     mesh?a.triangles:a.source.shaped[0],mesh?"triangles":"shaped cells in source");
                 caption(14,46,text,mint);
                 if(!y.notice.empty())caption(14,78,y.notice.c_str(),ivory);
+                if(y.carving())caption(14,110,y.stockText().c_str(),mint);
                 SetTextColor(dc,ivory);
                 TextOutA(dc,507,277,"+",1);
-                caption(14,502,y.carving()?"1 Tree   2 Front   3 Roots   4 Knot   5 Rear   6 Bark   7 Crown   8 Grove   9 Next tree   T Size   Z Restore   B Path   C Display":
+                caption(14,502,y.carving()?"1 Tree   2 Front   3 Roots   4 Knot   5 Rear   6 Bark   7 Crown   8 Grove   9 Next tree   T Size   Z Return   B Path   C Display":
                                     arch?"1   Arch    2   Front    3   Keystone    4   Pier    5   Rear    X   Cut    T   Size    Z   Restore    B   Path    C   Display":
                                     "1 Trunk   2 Front   3 Roots   4 Knot   5 Rear   6 Bark   7 Crown   X Cut   T Size   Z Restore   B Path   C Display",ivory);
-                caption(14,534,y.carving()?"X Scoop   V Cove   WASD Move   Q E Height   Drag Look   J K Sun   L Shadows   F3 Stats   H Hide   Esc Exit":
+                caption(14,534,y.carving()?"X Scoop   V Cove   Y Pack / Unpack   WASD Move   Q E Height   Drag Look   J K Sun   L Shadows   F3 Stats   H Hide   Esc Exit":
                     "WASD   Move    Q E   Height    Drag   Look    J K   Sun    L   Shadows    F3   Stats    H   Hide    Esc   Exit",mint);
                 return;
             }
@@ -4149,7 +4157,8 @@ int play(Style style, int argc, char **argv) {
         bool modular=moduleCheck || town || (argc==2 && std::string_view(argv[1])=="--modular-cabin");
         bool survey=argc==2 && std::string_view(argv[1])=="--terrain-study";
         bool twinTour=argc==2 && std::string_view(argv[1])=="--twin-pools-study";
-        bool waterTour=twinTour || (argc==2 && std::string_view(argv[1])=="--terrain-water-study");
+        bool reachTour=argc==2 && std::string_view(argv[1])=="--reach-study";
+        bool waterTour=reachTour || twinTour || (argc==2 && std::string_view(argv[1])=="--terrain-water-study");
         bool terrain=survey || waterTour || (argc==2 && std::string_view(argv[1])=="--terrain");
         auto shader = (dir / (terrain ? "terrain.spv" : modular ? "modules.comp.spv" : yard ? "yard.comp.spv" : surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
         auto prefix=(dir/(modular?"modules":yard?"yard":"surface")).string();
@@ -4206,7 +4215,7 @@ int play(Style style, int argc, char **argv) {
         std::unique_ptr<Vulkan> backend;
         if (!baseline) {
             try {
-                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words,(modular||surfaces)?prefix.c_str():nullptr,terrain?Terrain::tailWords:yard?g.inspection->yard->tailWords:0,modular,capacity);
+                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words,(modular||surfaces)?prefix.c_str():nullptr,terrain?Terrain::tailWords:yard?g.inspection->yard->initialWords():0,modular,capacity);
             } catch (const std::exception &e) {
                 if (wallCheck || lightCheck || moduleCheck || renderBench || assetCheck || compare || yardCheck || (requested && std::string_view(requested)=="gpu"))
                     throw;
@@ -4214,7 +4223,7 @@ int play(Style style, int argc, char **argv) {
             }
         }
         if (!backend)
-            backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,assets.words,(modular||surfaces)?prefix.c_str():nullptr,terrain?Terrain::tailWords:yard?g.inspection->yard->tailWords:0,modular,capacity);
+            backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,assets.words,(modular||surfaces)?prefix.c_str():nullptr,terrain?Terrain::tailWords:yard?g.inspection->yard->initialWords():0,modular,capacity);
         if(yard) {
             auto &lib=g.inspection->yard->lib;
             lib.packed.assign(assets.words.begin(),assets.words.begin()+lib.directory+lib.slots);
@@ -4236,7 +4245,7 @@ int play(Style style, int argc, char **argv) {
         if (!scripted && !benchmark)
             ShowWindow(display.win, SW_SHOW);
         if(waterTour) {
-            waterStudy(g,display,renderer,dir,twinTour);
+            waterStudy(g,display,renderer,dir,twinTour,reachTour);
             return 0;
         }
         if(survey) {

@@ -1,16 +1,17 @@
 // Render the same physical history with different observer schedules.
 // Camera-only state and the view cache never enter the comparison.
-void waterStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem::path &dir,bool twins) {
+void waterStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem::path &dir,bool twins,bool ridge) {
     auto &t=*g.terrain;
     auto &w=g.player;
     Terrain reference;
     Walker origin;
     const bool grid=g.style==Style::grid;
-    auto folder=dir/(twins?(grid?"pools-grid":"pools-mesh"):(grid?"water-grid":"water-mesh"));
+    auto folder=dir/(ridge?(grid?"ridge-grid":"ridge-mesh"):twins?(grid?"pools-grid":"pools-mesh"):(grid?"water-grid":"water-mesh"));
     std::filesystem::create_directories(folder);
     std::ofstream log(folder/"water.csv");
     log.exceptions(std::ios::failbit|std::ios::badbit);
     log<<"tick,view,water_check,pool_kg,falling_kg,";
+    if(ridge)log<<"reach_kg,lower_kg,west_kg,out_m3s,lower_m3s,west_m3s,";
     log<<(twins?"south_kg,crossing_m3s,":"collector_kg,")<<"uploaded_B,gpu_ms,draw_retire_ms,device_B\n";
     auto draw=[&](int tick,unsigned view,const char *photo=nullptr){
         MSG msg;
@@ -35,10 +36,66 @@ void waterStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem:
                        t.world().checkpoint()==reference.world().checkpoint());
         auto b=t.liquid()->balance();
         log<<tick<<','<<view<<','<<records::checksum(bytes)<<','<<b.source<<','<<b.flight<<',';
+        if(ridge)log<<b.reach<<','<<b.receiver<<','<<b.overflow<<','<<b.netOutM3s<<','<<b.intoReceiverM3s<<','<<b.intoOverflowM3s<<',';
         if(twins)log<<b.receiver<<','<<b.intoReceiverM3s;
         else log<<b.collected;
         log<<','<<g.profile.pending.upload<<','<<stats.computeMs<<','<<duration<<','<<renderer.allocatedBytes()<<'\n';
     };
+    if(ridge) {
+        g.show=false;
+        auto both=[&](auto action){action(t,w);action(reference,origin);};
+        both([](Terrain &s,Walker &p) {
+            s.visit(p,14);
+            s.pump(19000);
+            records::valid(s.liquid() && s.liquid()->balance().source==19000);
+        });
+        unsigned view=14;
+        auto look=[&](unsigned i){view=i;t.visit(w,i);};
+        draw(0,view,"filled");
+        auto work=[&](reach::Plan plan){
+            both([&](Terrain &s,Walker &p){
+                if(!s.atReach(p))s.visit(p,14);
+                auto prior=s.world().revision();
+                s.earthworks(p,plan);
+                records::valid(s.world().revision()!=prior);
+            });
+        };
+        work(reach::Plan::channel);
+        for(int tick=1;tick<=1440;++tick) {
+            t.advance();reference.advance();
+            if(tick==90) {
+                records::valid(t.liquid()->balance().flight>0);
+                look(16);
+                auto bytes=t.checkpoint(w);
+                t.pump(0);
+                t=Terrain::restore(bytes,w);
+                records::valid(t.checkpoint(w)==bytes);
+                draw(tick,view,"fall");
+            }
+            if(tick==120)look(14);
+            if(tick==240){draw(tick,view,"open");work(reach::Plan::barrier);}
+            if(tick==330)draw(tick,view,"closed");
+            if(tick==360)work(reach::Plan::barrier);
+            if(tick==420)look(6);
+            if(tick==540)look(14);
+            if(tick==960){look(15);draw(tick,view,"overflow");}
+            if(tick==1170) {
+                auto target=t.target(w);
+                records::valid(t.liquid()->balance().overflow>0 && target && target->cell==reach::sill);
+                both([](Terrain &s,Walker &p){s.visit(p,15);s.excavate(p);});
+                records::valid(t.world().parcel(-882,45,25)!=nullptr);
+            }
+            if(tick==1200)draw(tick,view,"notch");
+            if(tick==1260) {
+                both([](Terrain &s,Walker &p){s.replace(p);});
+                records::valid(!t.world().parcel(-882,45,25));
+                look(14);work(reach::Plan::bypass);
+            }
+            if(tick==1440)draw(tick,view,"bypass");
+            if(tick%(grid?6:9)==0)draw(tick,view);
+        }
+        return;
+    }
     if(twins) {
         auto start=[](Terrain &s,Walker &p){
             s.visit(p,13);s.excavate(p);s.visit(p,11);s.pump(6000);s.excavate(p);

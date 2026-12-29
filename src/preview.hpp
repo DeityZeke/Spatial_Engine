@@ -4,6 +4,7 @@
 #include "lighting.hpp"
 #include <span>
 #include <memory>
+#include <functional>
 
 namespace preview {
 // Construction buffer in woodland.comp, in floats.
@@ -78,6 +79,22 @@ class Vulkan {
     // are absolute in words. Retire and validate the entire batch first.
     struct Write { unsigned first; std::span<const uint32_t> words; };
     void uploadWords(std::span<const Write>);
+    // At a frame boundary, stage a writable tail and optional placement
+    // changes. Empty sampleIndices replaces all supplied samples. With
+    // rebuild=true the caller supplies every live tail range anew.
+    struct WordBatch {
+        size_t tailWords;
+        bool rebuild;
+        std::span<const Write> writes;
+        std::span<const float> samples;
+        std::span<const unsigned> sampleIndices;
+    };
+    struct WordStats {
+        size_t reserved{},previousAllocation{},allocation{},copied{},sampleBytes{};
+    };
+    // Invoke accept once after validation and allocation. It can throw
+    // to cancel. The callback must not reenter the renderer.
+    WordStats publishWords(WordBatch,const std::function<void()> &accept);
     void uploadMesh(const Indexed &);
     ~Vulkan();
     bool direct() const;

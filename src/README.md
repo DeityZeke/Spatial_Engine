@@ -1,5 +1,8 @@
 # Source code
 
+[I2c](../benchmarks/results/Ridge.md) adds horizontal momentum to an optional three-basin `TerrainWater` site. [Current](terrain_current.cpp) and [channel](channel.cpp) share the [face flux](channel_flux.hpp). Use `editBatch` with the GEO1 revision for all-or-nothing excavation or return. WTR3 saves the full field in spatial order. `reduce` changes only the resident encoding of nonzero currents per region. Physical owners remain available. See the [site example](../examples/river_reach.hpp) and [restart and endurance tests](../tests/reach.cpp).
+
+
 **Water on editable terrain.** [TerrainWater](terrain_water.hpp) in `spatial_environment` binds one [geology](geology.hpp) revision to a certified surface patch. Route subsequent edits through that participant. The [implementation](terrain_water.cpp) retains the W6a [transport](natural_water.cpp) stencil with independent metre beds and a finite experimental reserve and collector. Recheck the joint checkpoint before publication. See the [contract](../docs/Environmental_and_Resource_Systems.md#8-fluids-irregular-reservoirs-and-occupied-pathways) and [limits](../benchmarks/results/Terrain_Water.md).
 
 [I2b](../benchmarks/results/Twin_Pools.md) also supports two metered pools on one closed patch. Query the active site before selecting a meter. Unloading a hydraulic region suspends the coupled patch. [Reload and camera eviction](../benchmarks/results/Twin_Replay.md) have different effects on availability. The [shaped spillway](../examples/cap_water.hpp) remains a separate application of the capacity and basin services.

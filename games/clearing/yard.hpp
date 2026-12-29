@@ -1,6 +1,7 @@
 #pragma once
 #include "meshing.hpp"
 #include "spatial.hpp"
+#include "transfer.hpp"
 #include <bit>
 #include <optional>
 
@@ -82,13 +83,39 @@ struct Pages {
     void update(const Library &,Path,unsigned id,const Damage &);
     void draw(unsigned id,unsigned placement,std::vector<preview::IndexRange> &) const;
 };
+// An immutable local balance for one tree. The optional packet owns its
+// share independently of the pooled shavings. Keep across page eviction.
+struct TimberBalance {
+    spatial::Revision revision{};
+    spatial::Inventory retained{},pooled{};
+    spatial::SolidOwner packet;
+};
+enum class WoodEdit { carve,returnAll,togglePacket };
 struct Store {
     std::filesystem::path directory;
+    explicit Store(std::filesystem::path path):directory(std::move(path)) {}
     size_t reads{},writes{};
     // Single-writer yard. Account for evicted directories as well so that
     // the entire saved population still fits a fresh Native session.
     std::array<size_t,100> footprint{};
     Damage load(const Library &,unsigned id);
     void save(const Library &,unsigned id,const Damage &,size_t capacityWords);
+    // Single species, constant temperature. Enable once before loading.
+    void trackTimber(const Library &);
+    TimberBalance timber(unsigned id) const {return balances.at(id).stock;}
+    void transfer(const Library &,unsigned id,spatial::Revision expected,WoodEdit,
+                  const Damage &before,const Damage &after,size_t capacityWords);
+private:
+    struct Receipt {
+        TimberBalance stock;
+        unsigned geometry{}; // check caller's previous damage record
+        bool loaded{};
+    };
+    std::vector<Receipt> balances;
+    double whole{};
+    unsigned timberSource{};
+    Receipt receipt(const Library &,unsigned,const Damage &,spatial::Revision,
+                    spatial::DomainId packet,unsigned geometry) const;
+    void replace(const Library &,unsigned,const Damage &,size_t capacityWords,const Words &);
 };
 } // namespace clearing::inspection

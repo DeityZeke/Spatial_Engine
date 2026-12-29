@@ -25,9 +25,10 @@ void publishWater(Game &g,Vulkan &renderer) {
         unsigned strength=std::min(255u,(word>>24)+unsigned(std::min(255.,f.m3*15000.)));
         word=lo+(hi<<12)+(strength<<24);
     }
-    Vulkan::Write write{Terrain::maskStart+16,words};
+    auto published=std::span(words).first(8*water.size());
+    Vulkan::Write write{Terrain::maskStart+16,published};
     renderer.uploadWords({&write,1});
-    g.profile.pending.upload+=sizeof(words);
+    g.profile.pending.upload+=published.size_bytes();
     t.waterDirty=false;
 }
 void drawTerrain(Game &g,Vulkan &renderer) {
@@ -111,7 +112,34 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     }
     constexpr const char *views[]={"Shaded","Unlit","Normals","Cover / slope","Occlusion","Direct sun","LOD weights","Pixel footprint","Cell difference","Near material"};
     bool twin=t.atLakes(w);
-    if(t.liquid() && t.liquid()->site().receiver) {
+    bool ridge=t.atReach(w);
+    if(t.liquid() && t.liquid()->site().reach) {
+        auto &water=*t.liquid();
+        auto b=water.balance();
+        // A shallow film can still discharge litres per second below
+        // the precision of the ordinary cubic-metre readout.
+        auto measure=[](double cubic,bool rate=false) {
+            std::array<char,32> text{};
+            double magnitude=std::abs(cubic);
+            if(magnitude>=.1)
+                std::snprintf(text.data(),text.size(),rate?"%+.2f m3/s":"%.2f m3",cubic);
+            else if(magnitude>=.0000005)
+                std::snprintf(text.data(),text.size(),rate?"%+.3g L/s":"%.3g L",cubic*1000);
+            else // Below half a millilitre, including numerical traces on an advancing front.
+                std::snprintf(text.data(),text.size(),"%s",rate?"0 L/s":"0 L");
+            return text;
+        };
+        line(14,115,mint,"%s %.1f s   Upper %s   Lower %s   West %s",
+            t.paused?"Paused":"Ridge",water.seconds(),measure(b.source/1000).data(),
+            measure(b.receiver/1000).data(),measure(b.overflow/1000).data());
+        line(14,146,cream,"Out %s   Lower %s   West %s",measure(b.netOutM3s,true).data(),
+            measure(b.intoReceiverM3s,true).data(),measure(b.intoOverflowM3s,true).data());
+        if(t.ledger) {
+            line(14,177,cream,"Reach %.1f kg   In flight %.1f kg",b.reach,b.flight);
+            line(14,208,cream,"Supply %.1f kg   Export %.1f kg",b.supply,b.collected);
+            line(14,239,mint,"Balance  %+.2g kg    %+.2g J",b.kgError,b.jouleError);
+        }
+    } else if(t.liquid() && t.liquid()->site().receiver) {
         auto &water=*t.liquid();
         auto b=water.balance();
         double q=b.intoReceiverM3s;
@@ -132,13 +160,16 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             line(14,239,mint,"Balance  %+.2g kg    %+.2g J",b.kgError,b.jouleError);
         }
     } else if(twin)caption(14,115,"Twin pools    F Fill north    U Fill south    X Dig at crosshair",cream);
-    if(twin) {
+    if(ridge) {
+        caption(14,438,"Z Ridge   K Falls   O Sill   F Fill upper   Space Cut reach   Tab Dam / reopen   V Bypass",sand);
+        caption(14,470,"U Fill lower    Y Drain lower    [ ] Upper - / + 3 m3    T Recover    I Balance    P Pause    N Step",mint);
+    } else if(twin) {
         caption(14,438,"J Main cut    V Bypass    O Landing    X Dig    R Return last cut    7 Hillside basin",sand);
         caption(14,470,"F North   [ ] - / + 3 m3   U South   Y -3 m3   T Recover   I Balance   P Pause   N Step",mint);
     } else if(!t.section && (t.liquid() || t.inspectRim(w)))
         caption(14,405,"F Fill    [ ] - / + 3 m3    T Recover all    P Pause    N Step    I Balance    0 Downstream",sand);
-    if(!twin) {
-        if(!t.section) line(14,438,mint,"J Twin pools    7 Basin    K Drop    8 Hillside    9 Lake bed    B Inspect    %s",views[t.diagnostic]);
+    if(!twin && !ridge) {
+        if(!t.section) line(14,438,mint,"Z Ridge    J Twin pools    7 Basin    K Drop    8 Hill    9 Lake bed    B Inspect    %s",views[t.diagnostic]);
         caption(14,470,"1 Vista    2 Cave mouth    3 Chamber    4 Vein    5 Section    6 High view    M Cells    L Lamp",sand);
     }
     caption(14,502,t.section?"A D  Across    Q E  Height    W S  Slice depth    Shift  Fast    1 - 4  Return to 3D":

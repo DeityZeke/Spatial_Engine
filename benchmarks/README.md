@@ -1,5 +1,8 @@
 # Benchmark workloads
 
+Build `reach_bench sculpt_population_bench` in Release with the clearing library enabled. Run `build\reach_bench.exe` and `build\sculpt_population_bench.exe .` from the root. See [three hollows](results/Ridge.md), [client tours](results/Ridge_Replay.md), [oak populations](results/Sculpt_Population.md), [device buffers](results/Oak_Allocation.md) and [timber ownership](results/Oak_Stock.md).
+
+
 ## Sculpted oak
 
 Build `sculpt_oak_bench` with the clearing library. Run `build\sculpt_oak_bench.exe .` from the repository root for three CSV trials of the stove, arch, G2 trunk and new oak. [Report and gallery](results/Sculpting_G3.md) cover unpacked and compact data, surface generation and carving.

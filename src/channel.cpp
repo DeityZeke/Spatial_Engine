@@ -1,33 +1,13 @@
 #include "channel.hpp"
+#include "channel_flux.hpp"
 #include "basin.hpp"
 
 namespace spatial {
 namespace {
 using records::valid;
 constexpr double rho=SettledBasin::density,g=SpillField::gravity;
-double pressure(double h) {return .5*g*h*h;} // depth-integrated per unit density
-struct Flux {
-    double q,left,right; // m²/s, m³/s² applied at either side
-};
-
-// Hydrostatic reconstruction at a step plus a local Lax-Friedrichs flux.
-// Subtract each cell's own still pressure on both faces. Those terms
-// cancel over the cell, leaving exactly zero force at a level surface.
-Flux interfaceFlux(double ha,double hb,double u,double v,double bedStep,double open) {
-    double a=std::max(0.,ha-std::max(0.,bedStep));
-    double b=std::max(0.,hb+std::min(0.,bedStep));
-    // A dry crest has no transmitting section. Water below it still
-    // strikes the exposed riser, as at a closed gate.
-    if(!a && !b) open=0;
-    double speed=std::max(std::abs(u)+std::sqrt(g*a),std::abs(v)+std::sqrt(g*b));
-    double q=.5*(a*u+b*v+speed*(a-b));
-    double force=.5*(a*u*u+b*v*v+pressure(a)+pressure(b)+speed*(a*u-b*v));
-    // Reflect against blocked width using a ghost with opposite velocity.
-    double left=ha*u*(u+std::abs(u)+std::sqrt(g*ha));
-    double right=hb*v*(v-std::abs(v)-std::sqrt(g*hb));
-    return {open*q,open*(force-pressure(a))+(1-open)*left,
-                   open*(force-pressure(b))+(1-open)*right};
-}
+using shallow::interfaceFlux;
+using shallow::pressure;
 void write(records::Writer &w,Liquid b) {w.real(b.kg);w.real(b.joules);}
 Liquid read(records::Reader &r) {
     Liquid b{r.real(),r.real()};

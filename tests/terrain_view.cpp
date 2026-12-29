@@ -63,6 +63,68 @@ void streaming() {
     t.replace(w);
     check(publish(w.eye)==Terrain::slabWords*4 && t.resident(c)==Rock::copper);
 }
+void ridge() {
+    Terrain t;
+    Walker eye;
+    t.visit(eye,14);
+    t.pump(19000);
+    check(t.atReach(eye) && t.waterView(eye));
+    t.prepare(eye.eye);
+    auto block=reach::dam;
+    check(Geology::solid(t.resident(block)));
+    t.earthworks(eye,reach::Plan::channel);
+    check(t.world().count()==22 && t.resident(block)==Rock::unknown);
+    t.prepare(eye.eye);
+    check(t.resident(block)==Rock::air);
+    for(int i=0;i<90;++i)t.advance();
+    check(t.liquid()->balance().flight>0);
+    t.visit(eye,16);
+    t.paused=t.ledger=true;
+    auto wet=t.checkpoint(eye);
+    Walker other;
+    auto resumed=Terrain::restore(wet,other);
+    check(resumed.atReach(other) && resumed.checkpoint(other)==wet && resumed.ledger && resumed.paused);
+    resumed.visit(other,6);
+    resumed.prepare(other.eye);
+    check(!resumed.waterView(other) && resumed.resident(block)==Rock::unknown);
+    for(int i=0;i<150;++i) {t.advance(true);resumed.advance(true);}
+    check(t.liquid()->checkpoint(t.world())==resumed.liquid()->checkpoint(resumed.world()));
+    t.visit(eye,14);
+    t.earthworks(eye,reach::Plan::barrier);
+    check(t.world().count()==20 && Geology::solid(t.world().sample(block[0],block[1],block[2])));
+    t.earthworks(eye,reach::Plan::barrier);
+    check(t.world().count()==22);
+    t.visit(eye,15);
+    check(t.target(eye).value().cell==reach::sill);
+    t.excavate(eye);
+    check(t.world().count()==23);
+    t.replace(eye);
+    check(t.world().count()==22);
+    t.earthworks(eye,reach::Plan::bypass);
+    check(t.world().count()==34);
+    auto copy=Terrain::restore(t.checkpoint(eye),other);
+    check(copy.checkpoint(other)==t.checkpoint(eye));
+    copy.pump(0);
+    check(!copy.liquid() && copy.world().count()==34);
+    copy.visit(other,14);
+    copy.pump(19000);
+    for(int i=0;i<22;++i)copy.advance(true);
+    copy.pump(19000);
+    for(int i=0;i<720;++i)copy.advance(true);
+    check(copy.liquid()->balance().filled>19000 && copy.liquid()->balance().overflow>0);
+    copy.pump(0);
+    for(int i=0;i<34;++i)copy.replace(other);
+    check(!copy.world().count() && copy.world().inventory().mass==0);
+    // Water shortcuts select the fill target. Scenic views retain it.
+    for(unsigned mark:{0,7,10,11,12,13,8,9}) {
+        copy.visit(other,14);
+        copy.visit(other,mark);
+        copy.pump(1000);
+        auto expected=mark>=11?Terrain::lakes:(mark==8 || mark==9?reach::site:Terrain::river);
+        check(copy.liquid() && copy.liquid()->site()==expected);
+        copy.pump(0);
+    }
+}
 void connected() {
     static_assert(Terrain::lakes==twins::site);
     Terrain t;
@@ -186,6 +248,7 @@ void compare(Terrain &t,Vec eye) {
 }
 }
 int main() {
+    ridge();
     connected();
     coupled();
     streaming();

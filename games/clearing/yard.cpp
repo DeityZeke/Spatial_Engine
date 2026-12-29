@@ -4,6 +4,7 @@
 #include <windows.h>
 #endif
 #include "yard.hpp"
+#include "timber.hpp"
 #include <algorithm>
 #include <bit>
 #include <fstream>
@@ -248,7 +249,11 @@ size_t Library::overlaySize(const Damage &d) const {
     return n;
 }
 Words Library::overlay(const Damage &d,unsigned offset) const {
-    Words out(packed.begin()+directory,packed.begin()+directory+slots);
+    // Staged uploads can outlive a single edit. Size the full private
+    // image once, before appending blocks and their variable plane lists.
+    Words out;
+    out.reserve(overlaySize(d));
+    out.insert(out.end(),packed.begin()+directory,packed.begin()+directory+slots);
     for(auto &[k,m]:d) {
         if(!m.clips.empty()) {
             unsigned start=unsigned(out.size()),b=base(k);
@@ -401,9 +406,83 @@ Damage Library::decode(unsigned id,const Words &w) const {
     check(j==w.size()-1 && encode(id,d)==w);
     return d;
 }
+namespace {
+// Version 3 binds a single timber definition and one measured packet to
+// the previous geometry record. Its colour variations have no mass effect.
+constexpr unsigned timberRecord=0x03445259u;
+constexpr spatial::Revision lastRevision=UINT64_MAX>>8;
+constexpr double packetVolume=Timber::pieceKg/Timber::density;
+spatial::Inventory inventory(double m3) {
+    double kg=m3*Timber::density,capacity=kg*Timber::specificHeat;
+    return {m3,kg,capacity,capacity*Timber::initialC};
+}
+spatial::SolidOwner makePacket(spatial::DomainId key) {
+    // A formed portion of the stock in a local frame. A box is appropriate
+    // for the packed wood, never as an estimate of the shape of the cut.
+    spatial::ThermalMaterial m{{{},{Timber::length,Timber::width,Timber::width/4}},
+                                Timber::density,Timber::specificHeat,.13,Timber::initialC};
+    auto packet=std::make_shared<const spatial::MaterialAssembly>(spatial::SolidGeometry::boxes,
+        key,spatial::Rigid{},std::vector{m},0.);
+    auto q=packet->solid().inventory();
+    check(q.volume==packetVolume && q.mass==Timber::pieceKg && q.energy==inventory(packetVolume).energy);
+    return packet;
+}
+void checkCarve(const Damage &old,const Damage &next) {
+    // Reject moving a hole or returning only a portion while carving.
+    // Keeping every earlier plane guarantees no regrowth within a cell.
+    for(auto &[k,a]:old) {
+        check(next.contains(k));
+        auto &b=next.at(k);
+        for(unsigned i=0;i<a.bits.size();++i)check(!(a[i]&~b[i]));
+        for(auto &[i,clips]:a.clips) {
+            if(b[i/32]&(1u<<(i%32)))continue;
+            check(b.clips.contains(i));
+            auto &v=b.clips.at(i);
+            check(v.size()>=clips.size() && std::equal(clips.begin(),clips.end(),v.begin()));
+        }
+    }
+}
+} // namespace
+void Store::trackTimber(const Library &lib) {
+    check(balances.empty() && lib.source.words[10]);
+    auto &w=lib.source.words;
+    double cells=0;
+    for(unsigned k:lib.full) {
+        auto base=lib.base(k);
+        for(unsigned i=0;i<4096;++i)if(auto v=w[base+i]) {
+            check(materialIndex(v)>=1 && materialIndex(v)<=8);
+            cells+=v<16?1.:cellVolume(w,planes(w,v));
+        }
+    }
+    double pitch=1./w[3];
+    whole=cells*pitch*pitch*pitch;
+    timberSource=lib.fingerprint;
+    balances.resize(footprint.size());
+    for(auto &entry:balances)entry.stock.retained=inventory(whole);
+}
+Store::Receipt Store::receipt(const Library &lib,unsigned id,const Damage &d,spatial::Revision rev,
+                              spatial::DomainId packet,unsigned geometry) const {
+    check(lib.fingerprint==timberSource && rev<=lastRevision);
+    double removed=lib.removedVolume(d);
+    check(removed>=0 && removed<=whole && (d.empty() || rev));
+    TimberBalance stock{rev,inventory(whole-removed),inventory(removed),{}};
+    if(packet) {
+        check((packet&255)==id+1 && (packet>>8)>0 && (packet>>8)<=rev);
+        if(removed<packetVolume)throw std::runtime_error("Need 375 g of shavings to pack");
+        auto &prior=balances.at(id).stock.packet;
+        stock.packet=prior && prior->highWater()==packet?prior:makePacket(packet);
+        stock.pooled=inventory(removed-packetVolume);
+    }
+    return {std::move(stock),geometry,true};
+}
 Damage Store::load(const Library &lib,unsigned id) {
     auto path=directory/(std::to_string(id)+".yard");
     if(!std::filesystem::exists(path)) {
+        if(!balances.empty()) {
+            auto &entry=balances.at(id);
+            check(!entry.stock.revision);
+            entry=receipt(lib,id,{},0,0,lib.encode(id,{}).back());
+        }
         footprint.at(id)=0;
         return {};
     }
@@ -414,18 +493,84 @@ Damage Store::load(const Library &lib,unsigned id) {
     Words w(size_t(bytes)/4);
     check(bool(f.seekg(0).read(reinterpret_cast<char*>(w.data()),bytes)));
     reads+=bytes;
+    if(!balances.empty()) {
+        auto &entry=balances.at(id);
+        auto owned=w.front()==timberRecord;
+        uint64_t revision=0,packet=0;
+        double saved=0;
+        if(owned) {
+            check(w.size()>=13);
+            unsigned sum=w.back();
+            w.pop_back();
+            check(checksum(w)==sum);
+            auto wide=[&](unsigned i){return w[i]|(uint64_t(w[i+1])<<32);};
+            revision=wide(1);
+            packet=wide(3);
+            saved=std::bit_cast<double>(wide(5));
+            check(revision && std::isfinite(saved));
+            w.erase(w.begin(),w.begin()+7);
+        }
+        auto d=lib.decode(id,w);
+        // Prior saves held only the geometric receipt. Attribute its
+        // missing support once to this placement on import.
+        if(!owned && !d.empty())revision=1;
+        auto next=receipt(lib,id,d,revision,packet,w.back());
+        check(!owned || saved==next.stock.pooled.volume);
+        check(!entry.loaded || (entry.stock.revision==revision && entry.geometry==w.back() &&
+              bool(entry.stock.packet)==bool(packet) && (!packet || entry.stock.packet->highWater()==packet)));
+        footprint.at(id)=lib.overlaySize(d);
+        entry=std::move(next);
+        return d;
+    }
     auto d=lib.decode(id,w);
     footprint.at(id)=lib.overlaySize(d);
     return d;
 }
 void Store::save(const Library &lib,unsigned id,const Damage &d,size_t capacityWords) {
+    check(balances.empty());
+    replace(lib,id,d,capacityWords,lib.encode(id,d));
+}
+void Store::transfer(const Library &lib,unsigned id,spatial::Revision expected,WoodEdit op,
+                     const Damage &before,const Damage &after,size_t capacityWords) {
+    auto &entry=balances.at(id);
+    auto &prior=entry.stock;
+    check(entry.loaded && expected==prior.revision && expected<lastRevision &&
+          lib.fingerprint==timberSource && entry.geometry==lib.encode(id,before).back());
+    auto rev=expected+1;
+    spatial::DomainId packet=prior.packet?prior.packet->highWater():0;
+    if(op==WoodEdit::togglePacket) {
+        check(before==after);
+        packet=packet?0:(rev<<8)|(id+1);
+    } else if(op==WoodEdit::returnAll) {
+        check(after.empty());
+        if(packet)throw std::runtime_error("Unpack this tree's wood with Y before returning it");
+        if(before.empty())return;
+    } else {
+        check(op==WoodEdit::carve);
+        if(before==after)return;
+        checkCarve(before,after);
+    }
+    auto geometry=lib.encode(id,after);
+    check(lib.decode(id,geometry)==after);
+    auto next=receipt(lib,id,after,rev,packet,geometry.back());
+    if(op==WoodEdit::carve)check(next.stock.pooled.volume>prior.pooled.volume);
+    Words w{timberRecord};
+    auto put=[&](uint64_t u){w.push_back(unsigned(u));w.push_back(unsigned(u>>32));};
+    put(rev);
+    put(packet);
+    put(std::bit_cast<uint64_t>(next.stock.pooled.volume));
+    w.insert(w.end(),geometry.begin(),geometry.end());
+    w.push_back(checksum(w));
+    replace(lib,id,after,capacityWords,w);
+    entry=std::move(next);
+}
+void Store::replace(const Library &lib,unsigned id,const Damage &d,size_t capacityWords,const Words &w) {
     auto staged=footprint;
     staged.at(id)=lib.overlaySize(d);
     for(size_t n:staged) {
         if(n>capacityWords) throw std::length_error("Save budget full - restore an object first");
         capacityWords-=n;
     }
-    auto w=lib.encode(id,d);
     if(lib.source.words[8])check(w.size()<=yardWords(true));
     std::filesystem::create_directories(directory);
     auto path=directory/(std::to_string(id)+".yard");
