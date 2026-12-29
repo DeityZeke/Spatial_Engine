@@ -1,5 +1,6 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_control_flow_attributes : require
 #include "pixel.glsl"
 layout(local_size_x=8,local_size_y=8) in;
 layout(std430,binding=1) readonly buffer TerrainData {uint words[];};
@@ -11,10 +12,16 @@ layout(push_constant) uniform View {
     vec4 wetArea;
     vec4 beacon;
     float airTime; uint samples;
-    float chartStart,cols,rows,spare,flatLight;
+    float chartStart,cols,rows,district,flatLight;
 };
+bool basinAt(vec2 p){
+    return district!=0. && p.x>=-160. && p.x< -32. && p.y>=608. && p.y<736.;
+}
 bool inChart(vec2 p){
-    return chartStart>0. && p.x>=-128. && p.x< -64. && p.y>=544. && p.y<608.;
+    return basinAt(p) || (chartStart>0. && p.x>=-128. && p.x< -64. && p.y>=544. && p.y<608.);
+}
+bool shapedPoint(vec3 p){
+    return (p.y>=-12. && inChart(p.xz)) || (p.y>=-18. && basinAt(p.xz));
 }
 struct WindTrail {vec3 centre; float width; vec3 normal; float height; float speed,phase; vec2 pad;};
 layout(std430,binding=2) readonly buffer Indicators {vec4 basis; WindTrail streams[16];};
@@ -44,7 +51,7 @@ float localHill(vec2 p) {
     return bilinear(vec4(hill(a),hill(a+ivec2(1,0)),hill(a+ivec2(0,1)),hill(a+1)),fract(p-.5));
 }
 int material(ivec3 p) {
-    if(p.y>=-12 && inChart(vec2(p.xz)+.5))return 0;
+    if(shapedPoint(vec3(p)+.5))return 0;
     if(p.y<int(baseY) || p.y>=int(baseY)+192) return 0;
     int y=(p.y+768)%192;
     int i=slotStart(p.xz)+(y>>5)*256+indexInTile(p.xz)*4+((y&31)>>3);
@@ -96,7 +103,7 @@ float interior(vec3 p) {
     return bilinear(mix(lo,hi,f.y),f.xz);
 }
 float density(vec3 p,float t) {
-    if(inChart(p.xz) && p.y>=-12.)return -1.;
+    if(shapedPoint(p))return -1.;
     float h=elevation(p.xz,t)-p.y;
     if(h<=-.5)return h;
     float wall=t>=53. ? .5-farVoid(p) : interior(p)-.5;
@@ -470,7 +477,7 @@ vec3 landscape(vec3 d,out float distanceM) {
     float outdoors;
     StrataHit gate=strataTrace(eye,d,1950.);
     float t=-1.;
-    if(gate.t<0. || !inChart(eye.xz))t=trace(d,n,m,outdoors);
+    if(gate.t<0. || !inChart(eye.xz) || basinAt(eye.xz)!=basinAt((eye+gate.t*d).xz))t=trace(d,n,m,outdoors);
     float transition=0.;
     vec3 chartColour=vec3(0);
     if(gate.t>=0. && (t<0. || gate.t<=t)) {
@@ -479,7 +486,7 @@ vec3 landscape(vec3 d,out float distanceM) {
         // Continue the surrounding dry deposits across the edge. Only
         // pigment and illumination blend. The sampled hit stays put.
         vec3 q=eye+gate.t*d;
-        vec2 extent=abs(q.xz-vec2(-96,576));
+        vec2 extent=basinAt(q.xz)?abs(q.xz-vec2(-96,672))-32.:abs(q.xz-vec2(-96,576));
         transition=smoothstep(18.,30.,max(extent.x,extent.y)+2.*noise2(q.xz*.32))*
             (gate.part==3?1.:smoothstep(.45,.88,gate.n.y));
         if(transition<=0. || diagnostic!=0u)return chartColour;
@@ -625,7 +632,7 @@ void main(){
     } else if(mode==2.) {
         vec3 p=eye+vec3(pix.x,-pix.y,0)/18.;
         int m=material(ivec3(floor(p)));
-        bool shaped=inChart(p.xz) && p.y>=-12.;
+        bool shaped=shapedPoint(p);
         if(shaped)m=strataSample(p);
         c=m==0?vec3(.072,.115,.153):rock(m,p,0.);
         if(!shaped) {

@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## Connected dry regions
+
+Run `ctest --test-dir build -R "^(rock_beds|passage|strata|terrain_view)$" --output-on-failure`. [Beds](rock_beds.cpp) checks clipped volumes against a separate integration and preserves original records. [Passage](passage.cpp) checks native shoulder planes, real voids, sloping cuts, regional stocks, independent admission, retained readers and malformed edits. [Terrain](terrain_view.cpp) walks both paths, checks partial publication against full regeneration and restores into the opening. See [Red Basin](../benchmarks/results/Red_Basin.md).
+
 ## Shaped geology and cave travel
 
 Run `ctest --test-dir build -R "^(strata|terrain_view)$" --output-on-failure`. [Strata](strata.cpp) checks a closed shell against inventories, openings, capacity, edits, stale commands and restart failures. [Survey](terrain_view.cpp) walks in and out of the GEO1 cave, enters a cut one-cell passage, checks upper and lower travel at the same coordinates on GEO2, and compares local publication with full regeneration. Includes recovery beside a separate active water site. Only the first test requires no game. [Evidence](../benchmarks/results/Gorge.md)

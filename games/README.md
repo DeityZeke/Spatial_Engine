@@ -1,5 +1,7 @@
 # Reference games
 
+**Red Basin** · In a fresh [Microvoxel](microvoxel/Terrain.cmd) or [Traditional 3D](traditional_3d/Terrain.cmd) survey press **Enter G** and hold **W**. A second passage runs across the ceiling. Press **Enter Tab X** to cut the thin wall on that level. [Controls](clearing/README.md#terrain) · [Views and tests](../benchmarks/results/Red_Basin.md)
+
 **Stone gates** · Open [Microvoxel Terrain](microvoxel/Terrain.cmd) or [Traditional 3D Terrain](traditional_3d/Terrain.cmd). Press **9 G** and hold **W** under both arches. Press **9**, then **Period** twice and **X** to cut the path. Press **R** to replace the material. [GEO2 gallery](../benchmarks/results/Gorge.md)
 
 In either [Terrain client](clearing/README.md#terrain), try **Z F Space K G** to walk up the waterfall, **F8 X F11** to open the roof of a gully, or **F6 2 X** to cut the lip of a separate limestone pool. [See the results](../benchmarks/results/Terrain_Integration.md).

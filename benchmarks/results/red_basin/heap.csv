@@ -1,0 +1,16 @@
+work,width_m,batch,repeats,max_live_growth_B,max_peak_growth_B,max_allocations,median_batch_us,max_batch_us,checksum
+paired_generate,4000,1,9,1194784,2767488,86,20589.3,20879.9,10761264
+# provider_bytes=1195696,checkpoint_bytes=84
+sample,4000,65536,9,0,0,0,5389.9,5641.5,1194615
+edit_undo,4000,128,9,0,8704,8448,455.5,465.9,12105
+cut_measure_restore,4000,1,9,0,648,13069,471.9,490.3,198
+paired_ledger,4000,1,9,0,792,423310,18304.8,18626.3,2246650.52307
+checkpoint,4000,1,9,128,224,21,1,1.2,900
+regenerate_restore,4000,1,9,1192648,3363880,139,24115,24478.3,198
+# baseline_m3=249649.992147,edited_bytes=1204424,checkpoint_bytes=100,balance_m3=2.91038304567e-11
+paired_generate,16000,1,9,1194784,2767488,86,20660.6,21354.2,10761264
+# provider_bytes=1195696,checkpoint_bytes=84
+sample,16000,65536,9,0,0,0,5357.1,5597.7,1194615
+paired_generate,64000,1,9,1194784,2767488,86,20659,20930.7,10761264
+# provider_bytes=1195696,checkpoint_bytes=84
+sample,64000,65536,9,0,0,0,5405.9,5692,1194615

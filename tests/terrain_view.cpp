@@ -1,6 +1,7 @@
 #include "terrain.hpp"
 #include "water_view.hpp"
 #include "strata_view.hpp"
+#include "basin_view.hpp"
 #include "../examples/twin_pools.hpp"
 #include <chrono>
 #include <filesystem>
@@ -65,8 +66,111 @@ void streaming() {
     t.replace(w);
     check(publish(w.eye)==Terrain::slabWords*4 && t.resident(c)==Rock::copper);
 }
-void shapedSurvey() {
+void basinSurvey() {
     Terrain t;
+    Walker w;
+    auto publish=[&](Terrain &site) {
+        size_t bytes=0;
+        packBasin(site,[&](unsigned offset,auto words) {
+            check(offset+words.size()<=Terrain::districtWords);
+            bytes+=words.size_bytes();
+        });
+        site.fullBasin=false;
+        site.dirtyBasin={};
+        return bytes;
+    };
+    auto n=publish(t);
+    check(n>0 && n==t.basinWords.size()*4 && !publish(t));
+    auto clean=t.basinWords;
+    for(unsigned i=30;i<=39;++i) {
+        t.visit(w,i);
+        check(t.materialAt(w.eye)==Rock::air);
+    }
+    auto original=t.formation()->checkpoint();
+    // At A's final editable row, B supplies the seam normals. Neither
+    // the seam nor the remaining B records can change after this cut.
+    auto floor=t.basin()->regions[0].column(-70,671.5)->height();
+    w={{-70,floor+1.4,671.5},0,-1.48};
+    auto edge=t.target(w);
+    check(edge && edge->shaped && edge->region==0);
+    t.excavate(w);
+    check(publish(t)==216);
+    auto adjacent=t.basinWords;
+    t.fullBasin=true;
+    check(publish(t)==n && t.basinWords==adjacent);
+    t.replace(w);
+    check(publish(t)==216 && t.basinWords==clean);
+    for(unsigned i:{0u,1u}) {
+        t.visit(w,32+i);
+        auto hit=t.target(w);
+        check(hit && hit->region==int(i) && hit->shaped);
+        auto untouched=t.basin()->regions[1-i].checkpoint();
+        t.excavate(w);
+        check(t.basin()->regions[i].cuts().size()==1 && t.basin()->regions[1-i].checkpoint()==untouched);
+        check(publish(t)==324 && t.basinWords!=clean);
+        auto local=t.basinWords;
+        t.fullBasin=true;
+        check(publish(t)==n && t.basinWords==local);
+    }
+    auto walk=[&](int count,double sign=1.){
+        t.follow=true;
+        for(int i=0;i<count;++i){
+            auto previous=w.eye;
+            t.move(w,sign,0,0,.1);
+            check(t.materialAt(w.eye)==Rock::air && t.materialAt((previous+w.eye)*.5)==Rock::air);
+        }
+    };
+    t.visit(w,30);
+    walk(800);
+    check(std::abs(w.eye.z-712)<.001 && w.eye.y< -6);
+    walk(800,-1);
+    check(std::abs(w.eye.z-632)<.001);
+    t.visit(w,35);
+    auto hit=t.target(w);
+    check(hit && hit->passage && hit->kind==Rock::sandstone);
+    walk(120);
+    check(w.eye.x<=-97 && w.eye.x> -97.2);
+    t.visit(w,35);
+    t.excavate(w);
+    check(t.basin()->open() && !t.target(w) && !publish(t));
+    walk(70);
+    check(std::abs(w.eye.x+96)<.001);
+    t.replace(w);
+    check(t.basin()->open());
+    auto bytes=t.checkpoint(w);
+    Walker loaded;
+    auto copy=Terrain::restore(bytes,loaded);
+    check(copy.checkpoint(loaded)==bytes && copy.basin()->open());
+    check(publish(copy)==n && copy.basinWords==t.basinWords);
+    walk(160);
+    check(std::abs(w.eye.x+80)<.001);
+    t.replace(w);
+    check(!t.basin()->open() && t.materialAt(loaded.eye)==Rock::sandstone);
+    for(unsigned i:{1u,0u}) {
+        t.visit(w,32+i);
+        t.replace(w);
+        check(t.basin()->regions[i].cuts().empty());
+    }
+    check(publish(t)==648 && t.basinWords==clean);
+    check(t.formation()->checkpoint()==original && !t.world().count());
+    // Old SRV4 retains the old lake and a standalone causeway.
+    Terrain old(true,false);
+    old.visit(w,9);
+    auto prior=old.checkpoint(w);
+    auto legacy=Terrain::restore(prior,loaded);
+    check(!legacy.basin() && legacy.formation() && legacy.checkpoint(loaded)==prior);
+    // A damaged participant cannot be made valid by resealing SRV5.
+    records::Writer spoof;
+    spoof.data.assign(bytes.begin(),bytes.end()-4);
+    spoof.data[26]^=1;
+    records::seal(spoof);
+    loaded=w;
+    bool bad=false;
+    try{copy=Terrain::restore(spoof.data,loaded);}catch(const std::invalid_argument &){bad=true;}
+    check(bad && loaded.eye==w.eye && copy.basin()->open());
+}
+void shapedSurvey() {
+    Terrain t(true,false); // SRV4 control includes an ordinary GEO1 lake viewpoint.
     Walker w;
     for(unsigned pose=20;pose<28;++pose) {
         t.visit(w,pose);
@@ -488,6 +592,7 @@ void compare(Terrain &t,Vec eye) {
 }
 }
 int main() {
+    basinSurvey();
     followCave();
     shapedSurvey();
     followReach();

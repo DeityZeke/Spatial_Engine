@@ -2,6 +2,10 @@
 
 This index groups hypotheses and scoped trials. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Landforms and regional composition
+
+The [formation catalogue](Geographical_Formations.md) groups 132 design entries into ten families. The [regional associations](Regional_Associations.md) suggest 37 settings and combinations. [Red Basin](../../benchmarks/results/Red_Basin.md) records the subset implemented, observed and measured.
+
 ## Consolidation review
 
 The [comparative register](Comparative_Research_Register.md) records the pinned Svet format and edit paths, deferred renderer and publication trials, geology references and unavailable video evidence. The [integration plan](../todo/Consolidation_and_Integration_Plan.md) links these to the [capability inventory](../Capability_Inventory.md).

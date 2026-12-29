@@ -1,5 +1,7 @@
 # Source code
 
+[GEO2b](../benchmarks/results/Red_Basin.md) adds ordered beds, independent owner IDs, open seams and bounded face visits to [Strata](strata.hpp). [RockPassage](rock_passage.hpp) derives a piecewise planar cut from the [native cell planes](cell_shapes.hpp). Combine the two through the [district example](../examples/basin_site.hpp) for final samples and retained stock. A chart by itself still contains the stone removed by the passage.
+
 [GEO2](strata.hpp) owns a bounded terrain chart with an optional upper layer, material accounting, incident face queries, edits and replay. [Survey routing](../games/clearing/terrain.cpp) assigns a dry rectangle of the world to this provider. [The example](../examples/strata_site.hpp) owns the geology recipe. [Measurements](../benchmarks/results/Strata_Queries.md) compare independent surface and cell queries. Keep GEO1 available for the surrounding world and existing environmental sites.
 
 [I3a](../benchmarks/results/Terrain_Air.md) reuses the [projection kernel](flow_projection.hpp) for a [bounded dry wind field](terrain_air.hpp) on GEO1. Synchronize after changes along one geological history. Release the derived response independently of wind and time. An absent velocity sample is unavailable. The [limestone experiment](../examples/rock_site.hpp) uses a separate local frame, [shaped water](../examples/cap_water.hpp) and the same [bounds index](spatial.hpp) as hierarchical candidate pairs for its derived render order. [Integration limits](../benchmarks/results/Terrain_Integration.md)

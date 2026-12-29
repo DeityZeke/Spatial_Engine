@@ -2,6 +2,15 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-29 · GEO2b · Red Basin
+
+After `e477435`. [Play](../games/clearing/README.md#terrain) · [gallery, timings, limits](../benchmarks/results/Red_Basin.md) · [bed integrals](../benchmarks/results/Rock_Beds.md) · [formation catalogue](../docs/research/Geographical_Formations.md) · [regional associations](../docs/research/Regional_Associations.md) · [plan](../docs/todo/Consolidation_and_Integration_Plan.md)
+
+- Fresh Terrain in both clients. **Enter G**, hold **W** along the lower canyon. **Enter Tab X I** opens the upper crossing and shows its separate 22 m³, 52.36 t stock. **G**, walk across, then **R** while still in the gallery. **Enter**, six periods, **C** shows the two levels. Views 32 and 33 allow separate clay edits. **9** retains Stone gates. SRV5 nests SRV4, previous saves retain their old landscapes.
+- [BasinSite](../examples/basin_site.hpp) composes two fixed charts, 15 bed bases and a single protected crossing. Use its combined samples and retained inventory. [RockPassage](../src/rock_passage.cpp) shares native cell planes 5 and 2. Ordinary edits lock the seam and passage footprint. [BasinRead](../tests/passage.cpp) tests retiring and restoring one side with old snapshots and unknown coverage. Both sides stay pinned in play.
+- Both games played and inspected, with matched wall frames on undo and reload. Release passed 100/100 Vulkan, 100/100 CPU clearing, 78/78 engine. Reproduce via `strata_bench --basin`, `--basin-control` and `--basin-study`. Upper crossing about 12 ms GPU on this 4070 Ti SUPER, first start can take tens of seconds. Ground following still uses an eye point.
+- **Next proposal GEO2c.** Player-directed seam cuts with variable support and a sloping sill. Prove stock, connected opening area, fill capacity and coherent publication during residency changes before resuming wind or water. The 132 catalogue entries and 37 regional settings are research. Six relief profiles run together in one authored district.
+
 ## 2026-12-29 · GEO2 and cave following
 
 After `a8ca5d6`. Nathan reported that **G** climbed onto the mountain at a cave entrance. The current priority is dry authoritative geology before I3b. [Play](../games/clearing/README.md#terrain) · [gallery, comparison and scope](../benchmarks/results/Gorge.md) · [independent controls](../benchmarks/results/Strata_Queries.md) · [plan](../docs/todo/Consolidation_and_Integration_Plan.md)

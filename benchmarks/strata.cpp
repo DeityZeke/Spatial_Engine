@@ -1,5 +1,6 @@
 #include "allocation_meter.hpp"
 #include "../examples/strata_site.hpp"
+#include "../examples/basin_site.hpp"
 #include <chrono>
 #include <iomanip>
 #include <iostream>
@@ -202,13 +203,78 @@ void site(int width) {
     std::cout<<"# edited_bytes="<<s.storageBytes()<<",checkpoint_bytes="<<saved.size()
              <<",stock_m3="<<Strata::total(s.stock()).volume<<"\n";
 }
+void basin(int width) {
+    using formations::BasinSite;
+    Geology geo(width);
+    BasinSite s(geo);
+    Run one{width,1};
+    auto bytes=[](const BasinSite &model) {
+        return model.regions[0].storageBytes()+model.regions[1].storageBytes();
+    };
+    one.time("paired_generate",[&]{return BasinSite(geo);},bytes);
+    std::cout<<"# provider_bytes="<<bytes(s)<<",checkpoint_bytes="<<s.checkpoint().size()<<"\n";
+    std::vector<Vec> points(65536);
+    std::mt19937 rng(214);
+    auto draw=[&]{return rng()/4294967296.;};
+    for(auto &p:points)p={-160+128*draw(),-18+50*draw(),608+128*draw()};
+    Run{width,points.size()}.time("sample",[&]{
+        unsigned sum=0;
+        for(auto p:points)sum+=unsigned(s.sample(p));
+        return sum;
+    });
+    if(width!=4000)return;
+    auto ledger=[&]{
+        return Strata::total(s.retained(0)).volume+Strata::total(s.retained(1)).volume;
+    };
+    double initial=ledger();
+    auto &a=s.regions[0];
+    auto &l=a.layout();
+    auto k=unsigned(std::find(l.x.begin(),l.x.end(),-96.)-l.x.begin()+
+                    (std::find(l.z.begin(),l.z.end(),666.)-l.z.begin())*l.x.size());
+    auto edit=[&]{check(a.dig(a.revision(),k,Strata::floor) && a.replace(a.revision()));};
+    for(unsigned j=0;j<Journal::capacity;++j)edit();
+    Run{width,128}.time("edit_undo",[&]{
+        for(unsigned j=0;j<128;++j)edit();
+        return a.revision();
+    });
+    check(a.dig(a.revision(),k,Strata::floor));
+    Vec west{-103,2,672};
+    // Time the first payout independently from the immutable cached receipt.
+    one.time("cut_measure_restore",[&]{
+        check(s.toggle(west,{}));
+        double volume=0;
+        for(auto &region:s.regions)volume+=Strata::total(s.passage.removed(region,true)).volume;
+        check(s.toggle(west,{}));
+        return volume;
+    });
+    check(s.toggle(west,{}));
+    one.time("paired_ledger",ledger);
+    auto saved=s.checkpoint();
+    formations::BasinRead reader(s);
+    auto cycle=[&](unsigned side) {
+        reader.admit(geo,side);
+        size_t bytes=reader.decodedBytes();
+        reader.retire(side);
+        return bytes;
+    };
+    one.time("admit_A_retire",[&]{return cycle(0);});
+    reader.admit(geo,0);
+    one.time("admit_B_retire_with_A",[&]{return cycle(1);});
+    one.time("checkpoint",[&]{return s.checkpoint();},[](auto &data){return data.size();});
+    one.time("regenerate_restore",[&]{return BasinSite::restore(geo,saved,true);},
+             [&](auto &copy){check(copy.checkpoint()==saved);return copy.receipt().volume;});
+    double residual=initial-ledger()-s.receipt().volume-Strata::total(a.stock()).volume;
+    check(std::abs(residual)<1.e-7);
+    std::cout<<"# baseline_m3="<<initial<<",edited_bytes="<<bytes(s)<<",checkpoint_bytes="<<saved.size()
+             <<",balance_m3="<<residual<<"\n";
+}
 } // namespace
 
-int main() {
+int main(int argc,char **argv) {
     std::cout<<std::setprecision(12)
              <<"work,width_m,batch,repeats,max_live_growth_B,max_peak_growth_B,max_allocations,"
                "median_batch_us,max_batch_us,checksum\n";
-    site(4000);
-    site(16000);
-    site(64000);
+    bool paired=argc==2 && std::string_view(argv[1])=="--basin";
+    if(!paired && argc!=1)return 2;
+    for(int width:{4000,16000,64000})(paired?basin:site)(width);
 }

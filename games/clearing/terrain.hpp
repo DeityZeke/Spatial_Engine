@@ -2,6 +2,7 @@
 #include "clearing.hpp"
 #include "geology.hpp"
 #include "strata.hpp"
+#include "../../examples/basin_site.hpp"
 #include "terrain_water.hpp"
 #include "terrain_air.hpp"
 #include "../../examples/terrain_air_site.hpp"
@@ -26,9 +27,11 @@ public:
     static constexpr unsigned maskStart=mapWords+pageWords*slots;
     static constexpr unsigned rockStart=maskStart+16+waterWords, wetRockStart=rockStart+11000;
     static constexpr unsigned strataStart=wetRockStart+260,strataWords=9*12000;
-    static constexpr unsigned tailWords=strataStart-mapWords+strataWords;
+    static constexpr unsigned districtStart=strataStart+strataWords,districtWords=128+9*160*200;
+    static constexpr unsigned tailWords=districtStart-mapWords+districtWords;
     using Cell=std::array<int,3>;
-    struct Target {Cell cell;Rock kind;double metres;std::optional<Strata::Pick> shaped{};};
+    struct Target {Cell cell;Rock kind;double metres;std::optional<Strata::Pick> shaped{};
+        int region=-1;bool passage=false;};
     struct Page {
         int x{},z{},low{};
         bool ready{};
@@ -47,7 +50,14 @@ public:
     // The full-height control uses the same packing and surface data.
     bool reuseVertical=true;
     int diagnostic{};
-    explicit Terrain(bool withStrata=true);
+    explicit Terrain(bool withStrata=true,bool withBasin=true);
+    const formations::BasinSite *basin() const {return district?&*district:nullptr;}
+    bool basinTour(Vec p) const {return district && (formations::BasinSite::side(p)>=0 ||
+        (landmark>=30 && length(p-Vec{-96,0,672})<320));}
+    int localRegion(const Walker &w,const std::optional<Target> &hit) const;
+    std::vector<uint32_t> basinWords;
+    std::array<std::optional<unsigned>,2> dirtyBasin;
+    bool fullBasin=true;
     // GEO1 remains the source for the unmodified part of the world.
     const Geology &world() const {return ground;}
     const Strata *formation() const {return layers?&*layers:nullptr;}
@@ -71,7 +81,8 @@ public:
     void visit(Walker &,unsigned landmark);
     void toggleSection(Walker &);
     size_t storageBytes() const {
-        return ground.storageBytes()+publishedChart.capacity()*4+pages.capacity()*sizeof(Page)+cuts.capacity()*sizeof(Cell)+
+        return (district?district->regions[0].storageBytes()+district->regions[1].storageBytes()+basinWords.capacity()*4:0)+
+               ground.storageBytes()+publishedChart.capacity()*4+pages.capacity()*sizeof(Page)+cuts.capacity()*sizeof(Cell)+
                (water?water->storageBytes():0)+(air?air->storageBytes():0)+(layers?layers->storageBytes():0);
     }
     void move(Walker &,double forward,double right,double up,double speed) const;
@@ -81,7 +92,7 @@ public:
     }
     std::optional<Target> target(const Walker &) const;
     bool localStock(const Walker &,const std::optional<Target> &) const;
-    bool touring(Vec p) const {return landmark>=20 && length(p-Vec{-96,0,576})<245;}
+    bool touring(Vec p) const {return landmark>=20 && landmark<30 && length(p-Vec{-96,0,576})<245;}
     const char *excavate(const Walker &);
     const char *replace(const Walker &);
     bool section{},exact{},follow{};
@@ -108,6 +119,10 @@ private:
     bool selectLakes{},selectReach{};
     Geology ground;
     std::optional<Strata> layers;
+    std::optional<formations::BasinSite> district;
+    std::optional<Strata::Column> profile(Vec p) const;
+    std::optional<Target> shapedRay(Vec eye,Vec direction,double reach) const;
+    void basinChanged(unsigned region,unsigned knot);
     save::Bytes surveyRecord(const Walker &) const;
     bool followFormation(Vec previous,Vec &p,int steps) const;
     std::optional<TerrainWater> water;

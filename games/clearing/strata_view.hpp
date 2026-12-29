@@ -27,7 +27,7 @@ inline void packChartRegion(const spatial::Strata &s,std::optional<unsigned> edi
             if(x>=width || z>=depth)continue;
             auto &k=layout.nodes[i];
             bool base=f.part==Strata::floor;
-            if((base?k.baseGroup:k.capGroup)==f.group && (base?k.base:k.cap)==f.rock)
+            if((base?k.baseGroup:k.capGroup)==f.group && (!layout.beds.empty() || (base?k.base:k.cap)==f.rock))
                 normals[x+z*width][f.part]=normals[x+z*width][f.part]+n;
         }
     }

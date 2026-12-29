@@ -1,4 +1,5 @@
 #include "inspection.hpp"
+#include "cell_shapes.hpp"
 #include "mvx_fixture.hpp"
 #include "spatial.hpp"
 #include <bit>
@@ -45,7 +46,6 @@ std::vector<Basis> rotations() {
 // cell-centred coordinates, so turning a template only rotates its normals.
 void templates(Words &out) {
     auto bases=rotations();
-    constexpr double pi=std::numbers::pi;
     out.resize(24+15*24);
     for (int shape=0; shape<15; ++shape)
         for (int r=0; r<24; ++r) {
@@ -59,31 +59,7 @@ void templates(Words &out) {
                     out.push_back(std::bit_cast<uint32_t>(float(c/spatial::length(n))));
                 ++out[start];
             };
-            switch (shape) {
-            case 0: break;
-            case 1: plane({0,1,0},0); break;
-            case 2: plane({-1,1,0},0); break;
-            case 3: plane({-1,1,0},0); plane({0,1,-1},0); break;
-            case 4: plane({1,1,0},.5); break;
-            case 5:
-                for (int i=0; i<5; ++i) {
-                    double a=(i+.5)*pi/10;
-                    plane({std::cos(a),std::sin(a),0},.5);
-                }
-                break;
-            case 6:
-                for (int i=0; i<4; ++i)
-                    for (int j=0; j<4; ++j) {
-                        double a=(i+.5)*pi/8,b=(j+.5)*pi/8;
-                        plane({std::cos(a)*std::cos(b),std::sin(a),std::cos(a)*std::sin(b)},.5);
-                    }
-                break;
-            case 7: plane({-.5,1,0},-.25); break;
-            case 8: plane({1,1,1},.5); break;
-            default:
-                constexpr int eighths[]={1,2,3,5,6,7};
-                plane({0,1,0},eighths[shape-9]/8.-.5);
-            }
+            spatial::cellPlanes(shape,plane);
         }
 }
 

@@ -10,6 +10,51 @@ double height(const Strata::Knot &k,Strata::Part face) {
     return face==Strata::floor?k.ground:face==Strata::ceiling?k.soffit:k.crest;
 }
 double area(Triangle t) {return std::abs(cross(t.b-t.a,t.c-t.a).y)*.5;}
+using Levels=std::array<double,3>;
+// Mean of max(height - y, 0) on a planar triangle. On either side of
+// the middle vertex the clip leaves (or removes) one similar triangle.
+// Its two edge ratios scale the area, and its mean height is one third
+// of the remaining extreme. Flat edges never reach a zero divisor.
+double above(const Levels &sorted,double y) {
+    auto [lo,mid,hi]=sorted;
+    if(y>=hi)return 0.;
+    if(y>=mid) {
+        double d=hi-y;
+        return d/3*(d/(hi-lo))*(d/(hi-mid));
+    }
+    double full=((lo-y)+(mid-y)+(hi-y))/3;
+    if(y<=lo)return full;
+    double d=y-lo;
+    return full+d/3*(d/(hi-lo))*(d/(mid-lo));
+}
+auto after(std::span<const Strata::Bed> beds,double y) {
+    return std::upper_bound(beds.begin(),beds.end(),y,
+        [](double y,const Strata::Bed &b){return y<b.base;});
+}
+// Split the prism between two linear triangles by the bed planes. The
+// final bed receives the unsplit remainder, including any roundoff.
+void deposit(Strata::Ledger &ledger,std::span<const Strata::Bed> beds,
+             Levels bottom,Levels top,double area) {
+    double thickness=0;
+    for(unsigned i=0;i<3;++i)thickness+=top[i]-bottom[i];
+    if(thickness==0.)return;
+    thickness/=3;
+    std::sort(bottom.begin(),bottom.end());
+    std::sort(top.begin(),top.end());
+    auto next=after(beds,bottom.front());
+    while(next!=beds.end() && next->base<top.back()) {
+        double y=next->base;
+        double rest=std::clamp(above(top,y)-above(bottom,y),0.,thickness);
+        ledger[unsigned(next[-1].rock)].volume+=area*(thickness-rest);
+        thickness=rest;
+        ++next;
+    }
+    ledger[unsigned(next[-1].rock)].volume+=area*thickness;
+}
+double inward(double y,Strata::Part part) {
+    return part==Strata::floor || part==Strata::top?
+        std::nextafter(y,-std::numeric_limits<double>::infinity()):y;
+}
 }
 
 Strata::Strata(Layout input):chart(std::move(input)) {
@@ -26,15 +71,29 @@ Strata::Strata(Layout input):chart(std::move(input)) {
     }
     auto nx=chart.x.size();
     valid(chart.nodes.size()==nx*chart.z.size() && std::abs(chart.bottom)<=1.e6);
+    valid(chart.openZ<=3 && chart.owner && chart.beds.size()<=UINT32_MAX);
     for(size_t i=0;i<chart.nodes.size();++i) {
         auto &k=chart.nodes[i];
         valid(k.ground>chart.bottom && k.ground<=k.soffit && k.soffit<=k.crest && k.crest<=1.e6);
         valid(Geology::solid(k.base) && Geology::solid(k.cap));
-        if(!i || i<nx || i+nx>=chart.nodes.size() || i%nx==0 || i%nx==nx-1)
+        if((i<nx && !(chart.openZ&1)) || (i+nx>=chart.nodes.size() && !(chart.openZ&2)) ||
+           i%nx==0 || i%nx==nx-1)
             valid(k.ground==k.crest);
         w.vec({k.ground,k.soffit,k.crest});
         w.put(unsigned(k.base));w.put(unsigned(k.cap));
         w.put(k.baseGroup);w.put(k.capGroup);
+    }
+    // Preserve the exact GEO2 recipe signature for historical layouts.
+    if(chart.openZ || !chart.beds.empty() || chart.owner!=domain) {
+        w.put(chart.openZ);
+        w.wide(chart.owner);
+        w.put(unsigned(chart.beds.size()));
+        for(size_t i=0;i<chart.beds.size();++i) {
+            auto &b=chart.beds[i];
+            valid(Geology::solid(b.rock) && (i?chart.beds[i-1].base<b.base:b.base<=chart.bottom));
+            w.real(b.base);
+            w.put(unsigned(b.rock));
+        }
     }
     signature=records::checksum(w.data);
 }
@@ -64,11 +123,16 @@ std::optional<Strata::Column> Strata::column(double x,double z) const {
     };
     return Column{level(floor),level(ceiling),level(top),a.base,a.cap};
 }
+Rock Strata::rockAt(double y,Rock fallback) const {
+    if(chart.beds.empty())return fallback;
+    if(!std::isfinite(y) || y<chart.bottom)return Rock::unknown;
+    return after(chart.beds,y)[-1].rock;
+}
 Rock Strata::sample(Vec p) const {
     auto c=column(p.x,p.z);
     if(!c || !(p.y>=chart.bottom) || !std::isfinite(p.y))return Rock::unknown;
-    if(p.y<c->ground)return c->base;
-    if(p.y>=c->soffit && p.y<c->crest)return c->cap;
+    if(p.y<c->ground)return rockAt(p.y,c->base);
+    if(p.y>=c->soffit && p.y<c->crest)return rockAt(p.y,c->cap);
     return Rock::air;
 }
 template<class F> void Strata::emit(Ids tri,F add) const {
@@ -80,8 +144,10 @@ template<class F> void Strata::emit(Ids tri,F add) const {
     }
     auto &a=chart.nodes[tri[0]];
     auto push=[&](Part p,Ids ids) {
-        add(Face{{vertex(ids[0],p),vertex(ids[1],p),vertex(ids[2],p)},
-            p==floor?a.base:a.cap,p==floor?a.baseGroup:a.capGroup,p,ids});
+        Triangle t{vertex(ids[0],p),vertex(ids[1],p),vertex(ids[2],p)};
+        Rock r=p==floor?a.base:a.cap;
+        if(!chart.beds.empty())r=rockAt(inward((t.a.y+t.b.y+t.c.y)/3,p),r);
+        add(Face{t,r,p==floor?a.baseGroup:a.capGroup,p,ids});
     };
     if(!roof || gap)push(floor,tri);
     if(roof) {
@@ -94,10 +160,13 @@ std::vector<Strata::Face> Strata::surface(bool closed) const {
     out.reserve(chart.nodes.size()*(closed?5:3));
     unsigned nx=unsigned(chart.x.size()),nz=unsigned(chart.z.size());
     auto wall=[&](unsigned a,unsigned b){
-        Vec u=vertex(a,floor),v=vertex(b,floor),w=vertex(a,underside),q=vertex(b,underside);
-        Rock r=chart.nodes[a].base;
-        out.push_back({{v,u,w},r,0,edge,{b,a,a}});
-        out.push_back({{v,w,q},r,0,edge,{b,a,b}});
+        auto span=[&](Part lower,Part upper,Rock fallback){
+            Vec u=vertex(a,upper),v=vertex(b,upper),w=vertex(a,lower),q=vertex(b,lower);
+            if(u.y>w.y)out.push_back({{v,u,w},rockAt((v.y+u.y+w.y)/3,fallback),0,edge,{b,a,a}});
+            if(v.y>q.y)out.push_back({{v,w,q},rockAt((v.y+w.y+q.y)/3,fallback),0,edge,{b,a,b}});
+        };
+        span(underside,floor,chart.nodes[a].base);
+        if(chart.openZ)span(ceiling,top,chart.nodes[a].cap);
     };
     for(unsigned z=0;z+1<nz;++z)for(unsigned x=0;x+1<nx;++x) {
         unsigned i=z*nx+x;
@@ -107,7 +176,7 @@ std::vector<Strata::Face> Strata::surface(bool closed) const {
             if(closed) {
                 auto [a,b,c]=tri;
                 out.push_back({{vertex(a,underside),vertex(c,underside),vertex(b,underside)},
-                               chart.nodes[i].base,0,underside,{a,c,b}});
+                               rockAt(chart.bottom,chart.nodes[i].base),0,underside,{a,c,b}});
             }
         }
         if(!closed)continue;
@@ -128,11 +197,7 @@ std::vector<Strata::Face> Strata::patch(unsigned i) const {
             for(bool second:{false,true})emit(ids(j*nx+k,second),[&](Face f){faces.push_back(f);});
     return faces;
 }
-std::optional<Strata::Pick> Strata::first(Vec o,Vec d,double reach) const {
-    double norm=length(d);
-    valid(norm>0 && std::isfinite(norm+length(o)+reach) && reach>=0);
-    d=d*(1/norm);
-    Vec end=o+d*reach;
+void Strata::visitProjected(Vec o,Vec end,const std::function<void(const Face &)> &visit) const {
     // The chart itself bounds the search. Include neighbours on exact ties.
     auto range=[](double a,double b,const std::vector<double> &axis){
         auto start=std::lower_bound(axis.begin(),axis.end(),std::min(a,b)-1.e-10);
@@ -142,6 +207,14 @@ std::optional<Strata::Pick> Strata::first(Vec o,Vec d,double reach) const {
     };
     auto [x0,x1]=range(o.x,end.x,chart.x);
     auto [z0,z1]=range(o.z,end.z,chart.z);
+    for(unsigned z=z0;z<z1;++z)for(unsigned x=x0;x<x1;++x)
+        for(bool second:{false,true})emit(ids(z*unsigned(chart.x.size())+x,second),std::cref(visit));
+}
+std::optional<Strata::Pick> Strata::first(Vec o,Vec d,double reach,
+                                         const std::function<bool(Vec)> &accept) const {
+    double norm=length(d);
+    valid(norm>0 && std::isfinite(norm+length(o)+reach) && reach>=0);
+    d=d*(1/norm);
     std::optional<Pick> hit;
     auto test=[&](Face face) {
         auto [a,b,c]=face.triangle;
@@ -152,11 +225,12 @@ std::optional<Strata::Pick> Strata::first(Vec o,Vec d,double reach) const {
         constexpr double eps=1.e-10;
         if(s< -eps || t< -eps || s+t>1+eps || m< -eps || m>reach+eps ||
             (hit && m>=hit->metres-eps))return;
+        if(accept && !accept(o+d*m))return;
         unsigned corner=1-s-t>=std::max(s,t)?0:s>=t?1:2;
+        if(!chart.beds.empty())face.rock=rockAt(inward(a.y+s*u.y+t*v.y,face.part),face.rock);
         hit=Pick{std::clamp(m,0.,reach),face,face.knots[corner]};
     };
-    for(unsigned z=z0;z<z1;++z)for(unsigned x=x0;x<x1;++x)
-        for(bool second:{false,true})emit(ids(z*unsigned(chart.x.size())+x,second),test);
+    visitProjected(o,o+d*reach,std::cref(test));
     return hit;
 }
 Strata::Ledger Strata::retained() const {
@@ -166,6 +240,15 @@ Strata::Ledger Strata::retained() const {
         unsigned root=z*nx+x;
         auto &k=chart.nodes[root];
         double weight=(chart.x[x+1]-chart.x[x])*(chart.z[z+1]-chart.z[z])/6.;
+        if(!chart.beds.empty()) {
+            for(bool second:{false,true}) {
+                auto [a,b,c]=ids(root,second);
+                auto levels=[&](Part p){return Levels{vertex(a,p).y,vertex(b,p).y,vertex(c,p).y};};
+                deposit(result,chart.beds,levels(underside),levels(floor),weight*3);
+                deposit(result,chart.beds,levels(ceiling),levels(top),weight*3);
+            }
+            continue;
+        }
         for(bool second:{false,true})for(auto i:ids(root,second)) {
             auto &v=chart.nodes[i];
             result[unsigned(k.base)].volume+=(v.ground-chart.bottom)*weight;
@@ -200,7 +283,11 @@ bool Strata::change(unsigned i,Part part,double value,bool returning) {
     double prior=height(old,part);
     auto next=old;
     if(part==floor) {
-        if(old.ground==old.crest)next.soffit=next.crest=value;
+        // In a bedded chart moving a collapsed roof vertex would shift
+        // adjoining rock across bed planes without removing any volume.
+        if(old.ground==old.crest) {
+            if(chart.beds.empty())next.soffit=next.crest=value;
+        }
         else if(old.ground==old.soffit)return false;
         next.ground=value;
     } else if(part==ceiling) {
@@ -211,7 +298,7 @@ bool Strata::change(unsigned i,Part part,double value,bool returning) {
        (!returning && (std::abs(value-prior)<pitch || std::abs(value-prior)>4)))return false;
     // The integral of one planar hat function equals one third of the
     // projected area of each incident triangle. Credit its own material.
-    auto stock=removed;
+    Ledger displaced{};
     Box affected{vertex(i,part),vertex(i,part)};
     auto include=[&](Vec p) {
         auto &[a,b]=affected;
@@ -225,13 +312,24 @@ bool Strata::change(unsigned i,Part part,double value,bool returning) {
         auto &k=chart.nodes[root];
         unsigned r=unsigned(part==floor?k.base:k.cap);
         auto [a,b,c]=tri;
-        double m3=area({vertex(a,part),vertex(b,part),vertex(c,part)})*std::abs(value-prior)/3.;
-        double volume=stock[r].volume+(returning?-m3:m3);
-        stock[r]=Geology::inventory(Rock(r),std::max(0.,volume));
+        Triangle t{vertex(a,part),vertex(b,part),vertex(c,part)};
+        if(chart.beds.empty())displaced[r].volume+=area(t)*std::abs(value-prior)/3.;
+        else {
+            Levels low{t.a.y,t.b.y,t.c.y},high=low;
+            auto corner=a==i?0:b==i?1:2;
+            low[corner]=std::min(prior,value);
+            high[corner]=std::max(prior,value);
+            deposit(displaced,chart.beds,low,high,area(t));
+        }
         for(auto j:tri)include(vertex(j,part));
     }
+    auto stock=removed;
+    for(unsigned r=1;r<stock.size();++r)if(displaced[r].volume>0.) {
+        double volume=stock[r].volume+(returning?-1.:1.)*displaced[r].volume;
+        stock[r]=Geology::inventory(Rock(r),std::max(0.,volume));
+    }
     auto support=Support(affected,{});
-    auto staged=history.stage(revision(),domain,{{domain,Channel::geometry,support,support}});
+    auto staged=history.stage(revision(),chart.owner,{{chart.owner,Channel::geometry,support,support}});
     if(returning)edits.pop_back();
     else edits.push_back({i,part,prior,value});
     old=next;
@@ -241,7 +339,7 @@ bool Strata::change(unsigned i,Part part,double value,bool returning) {
 }
 size_t Strata::storageBytes() const {
     size_t bytes=sizeof(*this)+(chart.x.capacity()+chart.z.capacity())*sizeof(double)
-        +chart.nodes.capacity()*sizeof(Knot)+edits.capacity()*sizeof(Cut);
+        +chart.nodes.capacity()*sizeof(Knot)+chart.beds.capacity()*sizeof(Bed)+edits.capacity()*sizeof(Cut);
     for(auto &r:history.records())bytes+=sizeof(r)+r.changes.capacity()*sizeof(Change);
     return bytes;
 }

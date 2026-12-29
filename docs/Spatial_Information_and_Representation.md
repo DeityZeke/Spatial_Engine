@@ -16,6 +16,14 @@
 
 A chart interpolates ordered heights on a common triangulation. Each column owns [bottom, ground) and optionally [soffit, crest). Equal heights collapse unused intervals. Faces shared by touching intervals are internal. A change to one interior height modifies the incident prisms. Their projected areas determine each affected material's contribution to stock. Queries and changes use the provider revision. The GPU copy and the closed shell used for integration can both be discarded. This trial supports a base and one roof. More complicated caves require a richer provider or explicit decomposition. No world-wide coordinate or pitch choice follows from the test.
 
+### Connected charts and subtractive geometry
+
+[Red Basin](../benchmarks/results/Red_Basin.md) extends the bounded trial. The two local chart owners meet on a locked row of identical coordinates. Positive Z owns the seam. Open rows may carry rock above a void all the way to the boundary. A closed volume mesh for independent measurement can include accounting caps there. A walk, pick or visibility query must traverse the open interface. A missing decoded chart yields unavailable even inside a known passage.
+
+Both native assets and [passage sections](../src/rock_passage.cpp) read the same [unit cell planes](../src/cell_shapes.hpp). Translation, scaling and reflection preserve each selected planar constraint. A five-plane shoulder remains faceted. A shaped terrain knot describes a boundary with interpolation over a triangle. It does not encode an arbitrary cell or guarantee lossless conversion of a whole object. Joined charts, a local subtraction and conventional meshes retain distinct representations.
+
+Within the district, resolve the chart and subtract the selected passage before reporting material. A solid point uses the highest horizontal bed base at or below its elevation. An edit intersects all crossed beds even if the face centroid lies in just one. The initial voids are excluded from retained inventory. The shared cut is charged once, separately from each chart's ordinary excavation stock. [Integration and limits](../benchmarks/results/Rock_Beds.md) describe the dry case. Fluid consumers would still need complete connected volumes, clipped boundary areas and revision-coherent transfer on edits.
+
 ## 1. Information model
 
 A domain establishes a frame and a space in which providers can describe information. A provider implements particular services over a support (shape, region, path or object membership). A channel names a typed property; a medium or owner can qualify a channel. An object identity is stable independently of the shape, current address or storage layout used to describe it. Resource ownership, where enabled, is a separate obligation.

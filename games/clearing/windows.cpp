@@ -16,6 +16,7 @@
 #include "natural_lab.hpp"
 #include "terrain.hpp"
 #include "strata_view.hpp"
+#include "basin_view.hpp"
 #include "water_view.hpp"
 #include "rock_site.hpp"
 #include "pipe_lab.hpp"
@@ -243,7 +244,12 @@ struct Game {
             rockView=!rockView;
         }
         else if(rockView)rockKey(k);
+        else if(k==VK_RETURN && terrain->basin())terrain->visit(player,30);
+        else if(k==VK_TAB && terrain->basinTour(player.eye))terrain->visit(player,35);
         else if(k=='9' && !keys[VK_SHIFT]) terrain->visit(player,20);
+        else if(terrain->basinTour(player.eye) && !terrain->touring(player.eye) &&
+                (k==VK_OEM_COMMA || k==VK_OEM_PERIOD))
+            terrain->visit(player,30+((terrain->landmark>=30?terrain->landmark-30:0)+(k==VK_OEM_COMMA?9:1))%10);
         else if((terrain->touring(player.eye) || terrain->nearFormation(player.eye)) &&
                 (k==VK_OEM_COMMA || k==VK_OEM_PERIOD))
             terrain->visit(player,20+((terrain->landmark>=20?terrain->landmark-20:0)+(k==VK_OEM_COMMA?7:1))%8);
@@ -271,7 +277,7 @@ struct Game {
         }
         else if(k=='J' || k=='V' || k=='O') terrain->visit(player,k=='J'?11:k=='V'?12:13);
         else if(k=='B') terrain->diagnostic=(terrain->diagnostic+1)%10;
-        else if(k=='M' && (terrain->touring(player.eye) || terrain->localStock(player,terrain->target(player))) && terrain->formation())
+        else if(k=='M' && (terrain->basinTour(player.eye) || terrain->touring(player.eye) || terrain->localStock(player,terrain->target(player))) && terrain->formation())
             terrain->flatFacets=!terrain->flatFacets;
         else if(k=='M') terrain->exact=!terrain->exact;
         else if(k=='C') terrain->toggleSection(player);
@@ -4232,7 +4238,9 @@ int play(Style style, int argc, char **argv) {
         bool paceOak=argc==2 && std::string_view(argv[1])=="--oak-pacing-study";
         bool strataControl=argc==2 && std::string_view(argv[1])=="--strata-control";
         bool strataPace=strataControl || (argc==2 && std::string_view(argv[1])=="--strata-study");
-        bool paceTerrain=strataPace || (argc==2 && std::string_view(argv[1])=="--pacing-study");
+        bool basinControl=argc==2 && std::string_view(argv[1])=="--basin-control";
+        bool basinPace=basinControl || (argc==2 && std::string_view(argv[1])=="--basin-study");
+        bool paceTerrain=basinPace || strataPace || (argc==2 && std::string_view(argv[1])=="--pacing-study");
         bool trunk=referenceTree || paceOak || (argc==2 && std::string_view(argv[1])=="--sculpt-tree");
         bool sculpt=trunk || (argc==2 && std::string_view(argv[1])=="--sculpt");
         bool yard=yardCheck || sculpt || (argc==2 && std::string_view(argv[1])=="--yard");
@@ -4262,7 +4270,7 @@ int play(Style style, int argc, char **argv) {
         Game g{style};
         inspection::Assets assets;
         if(terrain) {
-            g.terrain=std::make_unique<Terrain>(!control);
+            g.terrain=std::make_unique<Terrain>(!control,!basinControl && !strataPace);
             g.terrain->visit(g.player,1);
             auto start=Profiler::Clock::now();
             assets.words=Terrain::atlas(g.terrain->world());
@@ -4345,7 +4353,7 @@ int play(Style style, int argc, char **argv) {
         if (!scripted && !benchmark && !offscreen)
             ShowWindow(display.win, SW_SHOW);
         if(paceTerrain || paceOak) {
-            pacingStudy(g,display,renderer,dir,limiter,strataPace);
+            pacingStudy(g,display,renderer,dir,limiter,strataPace,basinPace);
             return 0;
         }
         if(waterTour) {

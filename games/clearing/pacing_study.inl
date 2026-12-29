@@ -34,10 +34,10 @@ struct FramePacer {
 // 75 ticks, irrespective of the number of submitted views. Time from
 // launch of one loop to the next after pacing and the single fence.
 void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem::path &dir,
-                 const FramePacer &limiter,bool strata) {
+                 const FramePacer &limiter,bool strata,bool basin) {
     using Clock=Profiler::Clock;
     auto requested=preview::name(g.profile.requested);
-    auto file=std::string(strata?(g.terrain->formation()?"strata":"geo1"):g.terrain?"terrain":"oak")+"-pace-"+(g.style==Style::grid?"grid-":"mesh-")+
+    auto file=std::string(basin?(g.terrain->basin()?"basin":"unextended"):strata?(g.terrain->formation()?"strata":"geo1"):g.terrain?"terrain":"oak")+"-pace-"+(g.style==Style::grid?"grid-":"mesh-")+
               requested+"-"+limiter.label()+".csv";
     std::ofstream out(dir/file);
     out.exceptions(std::ios::failbit|std::ios::badbit);
@@ -122,7 +122,17 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
                <<','<<(water?records::checksum(state):0)<<','<<renderer.allocatedBytes()<<std::endl;
         }
     };
-    if(strata) {
+    if(basin) {
+        auto &s=*g.terrain;
+        s.visit(g.player,30);run("approach");
+        s.visit(g.player,31);run("mesa");
+        s.visit(g.player,35);run("blocked");
+        if(s.basin())s.excavate(g.player);
+        run("breach");
+        s.visit(g.player,36);run("seam");
+        s.visit(g.player,39);run("far");
+        s.visit(g.player,20);run("gates");
+    } else if(strata) {
         auto &s=*g.terrain;
         s.visit(g.player,20);run("gates");
         s.flatFacets=true;run("facets");s.flatFacets=false;

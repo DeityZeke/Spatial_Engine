@@ -1,5 +1,9 @@
 # Benchmark workloads
 
+## Red Basin
+
+Build `strata_bench` and run `strata_bench --basin` for the paired region trial. Use `--basin-control` and `--basin-study` with each Windows client for the seven camera comparisons. [Reproduction and scope](results/Red_Basin.md) · [Integration method](results/Rock_Beds.md)
+
 ## Stone gates
 
 Build the optional `strata_bench` target and follow the [CPU comparison](results/Strata_Queries.md). On the Windows host use `--strata-control` and `--strata-study` on each client for matched dry-lake and shaped-site poses, each run twice. [Settings and gallery](results/Gorge.md).

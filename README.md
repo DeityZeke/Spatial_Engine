@@ -4,7 +4,7 @@ A custom C++20 engine for worlds that keep changing when no one is watching. The
 
 [Progress at a glance](docs/Progress_Tracker.md) · [Playable experiments](games/README.md) · [Current development](docs/todo/Consolidation_and_Integration_Plan.md) · [Documentation map](#3-documentation-map)
 
-**Current focus.** [Walk through two stone gates](games/clearing/README.md#terrain) with **9 G** in either Terrain client. **2 L L G** takes you into the original cave when you hold **W**. See [GEO2 views and measurements](benchmarks/results/Gorge.md) and the [geometry comparisons](benchmarks/results/Strata_Queries.md).
+**Current focus.** [Red Basin](benchmarks/results/Red_Basin.md) has two crossing passages on different levels. In either [Terrain client](games/clearing/README.md#terrain), press **Enter G** and hold **W** for the lower route. **Enter Tab X** cuts through the upper wall. **I** shows the recovered rock. The earlier [Stone gates](benchmarks/results/Gorge.md) and [query comparisons](benchmarks/results/Strata_Queries.md) remain available.
 
 **Water and air.** [Walk the cascade, open the gully roof and cut a limestone spillway](games/clearing/README.md#terrain) in either client. [I3a and I2d results](benchmarks/results/Terrain_Integration.md) include paired waterfall captures, wind reversal, localized lighting and the limits of the shaped experiment. [Frame pacing](benchmarks/results/Terrain_Pacing.md) separates application waits from presentation and GPU work.
 

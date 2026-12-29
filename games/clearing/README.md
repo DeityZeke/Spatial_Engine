@@ -10,6 +10,12 @@ The default render target and screenshots are **1920 × 1080**. The starting win
 
 Open **[Microvoxel Terrain](../microvoxel/Terrain.cmd)** or **[Traditional 3D Terrain](../traditional_3d/Terrain.cmd)**. Both survey the same 4 km × 4 km landscape. The generator and transfer rules are shared. Saves are separate. This is the first site in the [reference world](../../docs/todo/Consolidation_and_Integration_Plan.md). The woodland cabin and earlier labs have their own worlds.
 
+**Red Basin.** Press **Enter G**, then hold **W** to walk beneath the divide and through the join between two regions. Look up at the skylight. Press **Enter** and use **Period** and **Comma** to tour ten views. The third and fourth look down at clay on opposite sides. Use **X** at each, then **I** to compare stock. **R** returns the most recent cut on the targeted side. Ordinary digging protects the outer rims, shared row and upper passage.
+
+**Open a second route.** Press **Enter Tab** to face the upper wall. Press **X** once, then **G** and hold **W** for about three seconds. Press **R** from the other side while still in the tunnel. If you or your placed lamp occupy the cut, the wall stays open. The shared cut has its own stock. To see both levels together, press **Enter**, then **Period** six times and **C**. [Gallery and measurements](../../benchmarks/results/Red_Basin.md)
+
+[![The lower passage below the divide](../../benchmarks/results/red_basin/redwide.jpg)](../../benchmarks/results/Red_Basin.md)
+
 **Walk into the mountain.** Press **2 L L G** from a fresh start and hold **W** for about eight seconds. The high lamp shows the passage leading down to the chamber. Back out with **S**. Ground following uses the connected open space at the eye, so you can travel beneath rock. It still stops at walls and steep rises. **Q/E** resume flight.
 
 **Stone gates.** Press **9 G** and hold **W** to pass beneath the sandstone bridge and the limestone vault. Look up for the skylight. Press **9** again and use **Period** or **Comma** for eight views. **M** switches between the authored smoothing groups and flat faces here. **C** shows a vertical section. Press **9**, then **Period** twice for a nearby patch of sand. **X** cuts the surface at a vertex of the triangle you hit. **R** returns the last local cut when clear. The rim, bottom and last thickness of a roof are protected. The stock readout here is separate from the metre parcels. Water and wind run at their original sites. [Views, measurements and limits](../../benchmarks/results/Gorge.md)
@@ -59,12 +65,12 @@ Use **T** before switching water experiments. Each survey runs one active water 
 | **WASD**, **Q / E**, **Shift**, **Ctrl** | Fly, descend or ascend, travel quickly or slowly. Drag the mouse or use arrows to look around. **G** follows the accessible floor. |
 | **2**, **3**, **L** | Look into the cave mouth and fly forward. Jump to the chamber. Cycle the survey lamp through low, high and off. |
 | **4**, **X**, **R** | Face the copper seam. Dig twice. Stock rises to 2 m³ and 6.60 tonnes. Return the last piece to its original position. Move clear first. |
-| **M** | Inspect the nearby metre cells used by excavation. The reticle selects the first occupied cell or shaped surface within 14 m in 3D. At Stone gates this key changes only the normals. |
+| **M** | Inspect the nearby metre cells used by excavation. The reticle selects the first occupied cell or shaped surface within 14 m in 3D. At Stone gates and in Red Basin this key changes only the normals. |
 | **Z**, **K**, **O** | Visit the cascade. While nearby, **K** frames the fall and **O** the lower sill. |
 | **Space**, **Tab**, **V** | At the cascade after filling, dig the main cut, raise or lower the dam, or excavate the bypass. **U / Y** add or withdraw up to 3 m³ below. |
 | **J**, **V**, **O** | Visit the twin pools first with **J**, then frame the bypass or southern landing. **X** cuts at the crosshair. |
 | **U**, **Y** | At the twin pools fill the southern side or withdraw up to 3 m³. **F** and the brackets operate on the northern side. |
-| **7**, **0**, **K**, **8**, **Shift+9** | Visit the inlet, downstream drop, first landing, grassy hill or dry lake bed. |
+| **7**, **0**, **K**, **8**, **Shift+9** | Visit the inlet, downstream drop, first landing, grassy hill or dry lake margin. In Red Basin surveys the new apron meets the lake here. |
 | **F**, **[**, **]**, **T** | Fill from the finite reserve, withdraw or add up to 3 m³ at the inlet, or recover all water and end the trial. The terrain edits remain. |
 | **P**, **N**, **I** | Pause or resume, step once and pause, or toggle the water ledger. |
 | **B** | Cycle shaded, unlit, normals, cover and slope, occlusion, direct sun, detail weights, pixel footprint, cell difference and geological material. |
@@ -74,13 +80,13 @@ Use **T** before switching water experiments. Each survey runs one active water 
 
 [![Copper-bearing fracture in the chamber](../../benchmarks/results/terrain/refined-cave.jpg)](../../benchmarks/results/terrain/refined-cave.jpg)
 
-**Reading the diagnostics.** Detail weights fade from cyan near the camera to red in the distance. In cell difference mode, green means similar depth, red means the smooth hit is farther away, blue means closer, and magenta means just one surface hit within 48 m. Distant comparisons are dimmed. Use **M** for a precise cut, particularly at cliffs. Section mode reads cells on GEO1 and continuous layers at Stone gates. Cyan in the cell comparison means the metre test is unavailable there.
+**Reading the diagnostics.** Detail weights fade from cyan near the camera to red in the distance. In cell difference mode, green means similar depth, red means the smooth hit is farther away, blue means closer, and magenta means just one surface hit within 48 m. Distant comparisons are dimmed. Use **M** for a precise cut, particularly at cliffs. Section mode reads cells on GEO1 and continuous layers and openings at both shaped sites. Cyan in the cell comparison means the metre test is unavailable there.
 
 Flight checks point clearance. The original hillside and twin pools cover 22 × 16 m each. The cascade covers 16 × 17 m. The hillside and cascade count any water leaving through the perimeter in a collector. The twin pools have a closed boundary. The nearby shaded view shows the surface over the exact stepped beds. Distance, diagnostics and sections can hide water while it continues to move. The gully uses a separate dry wind field. On GEO1 each **X** transfers one intact cubic metre, up to 8,192 outstanding pieces. The game's finer working pitch remains open. Relief blends into a 4 m atlas between 20 and 53 m. Distant cuts disappear and caves reduce to one coarse interval per sample. See the [refinement measurements](../../benchmarks/results/Terrain_Refinement.md), [matching views](../../benchmarks/results/Terrain_Views.md) and original [valley](terrain.png) and [chamber](terrain-chamber.png).
 
 ### Save slots
 
-A new survey saves as SRV4. Loading an older SRV1–3 file preserves its original GEO1 landscape, including the unmodified lake at **9**. Start a fresh session to explore the new geology. Back up the old slot before overwriting it. A placed world light persists. The handheld lamp and following mode reset on load.
+A new survey saves as SRV5. SRV4 keeps Stone gates and its original lake, without Red Basin. Loading an older SRV1–3 file preserves its original GEO1 landscape, including the unmodified lake at **9**. Start a fresh session to explore the new geology. Back up the old slot before overwriting it. A placed world light persists. The handheld lamp and following mode reset on load.
 
 Use one writer per slot. Under `%LOCALAPPDATA%\SpatialEngine\Saves`, Terrain stores `Terrain\grid.srv` or `Terrain\mesh.srv`. F6 uses `Terrain\rock-grid.srv` or `Terrain\rock-mesh.srv`. For an isolated run set `SPATIAL_SAVE_DIR` to a different root. The paired labs generally use `grid.rot` or `mesh.rot` inside their lab directory, including `MillLabRolling`. Air Lab, Draft and WoodFire use `.air` inside their respective directories. Presets within a lab can share a slot. Save another copy before overwriting a trial you want to keep.
 
@@ -1252,7 +1258,7 @@ The [transfer service](../../src/README.md#material-transfer) preserves the curr
 3. Exit with **Esc**, relaunch the same game and press **J**, then **F9**. Check for “Lab restored”. A running save continues immediately. A paused save waits for **P**. Time away adds no heat or cooling.
 4. Press **X** again to reattach. The piece keeps its current heat. **R** resets the live experiment and leaves the file alone. A missing or incompatible save leaves the running lab intact.
 
-Slots live in `%LOCALAPPDATA%\SpatialEngine\Saves` as `microvoxel.spmt` and `traditional_3d.spmt`. Set `SPATIAL_SAVE_DIR` to a separate directory for isolated tests. A new survey saves as SRV4. Loading an older SRV1–3 file preserves its original GEO1 landscape, including the unmodified lake at **9**. Start a fresh session to explore the new geology. Back up the old slot before overwriting it. A placed world light persists. The handheld lamp and following mode reset on load.
+Slots live in `%LOCALAPPDATA%\SpatialEngine\Saves` as `microvoxel.spmt` and `traditional_3d.spmt`. Set `SPATIAL_SAVE_DIR` to a separate directory for isolated tests. A new survey saves as SRV5. SRV4 keeps Stone gates and its original lake, without Red Basin. Loading an older SRV1–3 file preserves its original GEO1 landscape, including the unmodified lake at **9**. Start a fresh session to explore the new geology. Back up the old slot before overwriting it. A placed world light persists. The handheld lamp and following mode reset on load.
 
 Use one writer per slot. A sibling `.pending` file belongs to the writer and is never a load candidate. The [format](../../src/README.md#material-checkpoints) preserves the experiment, controls, orbit and timing. Version 2 also stores the selected piece, size and individual movement controls. Both games can open version 1 slots. Saving upgrades the slot and older builds cannot reopen it. The slot excludes woodland state, window preferences and other games.
 

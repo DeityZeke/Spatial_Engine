@@ -1,25 +1,35 @@
 #pragma once
 #include "geology.hpp"
+#include <functional>
 
 namespace spatial {
 // A nonuniform chart of triangular prisms in metres. The same diagonal
 // governs floor, void and overburden. No vertical samples inside a layer.
 class Strata {
 public:
+    static constexpr DomainId domain=0x47454f32;
     struct Knot {
         double ground{},soffit{},crest{};
         Rock base{},cap{};
         unsigned baseGroup{},capGroup{};
     };
+    struct Bed {
+        double base;
+        Rock rock;
+    };
     struct Layout {
         std::vector<double> x,z;
         std::vector<Knot> nodes;
         double bottom{};
+        // A roof may cross the low (1) or high (2) Z boundary.
+        unsigned openZ{};
+        std::vector<Bed> beds; // ascending horizontal layers, inclusive bases
+        DomainId owner=domain;
     };
     enum Part : unsigned { floor, ceiling, top, edge, underside };
     struct Face {
         Triangle triangle;
-        Rock rock;
+        Rock rock; // representative at centroid, resolved at contact for Pick
         unsigned group;
         Part part;
         std::array<unsigned,3> knots;
@@ -36,19 +46,23 @@ public:
         unsigned knot;
     };
     static constexpr unsigned version=1, maxEdits=2048;
-    static constexpr DomainId domain=0x47454f32;
     using Ledger=std::array<Inventory,unsigned(Rock::unknown)>;
     struct Cut {unsigned knot; Part part; double previous,value;};
     explicit Strata(Layout);
     const Layout &layout() const {return chart;}
     Box bounds() const;
     std::optional<Column> column(double x,double z) const;
+    Rock rockAt(double y,Rock fallback) const;
     Rock sample(Vec) const; // unknown outside the horizontal support or below the base
     // Surface excludes the artificial perimeter and bottom unless closed is requested.
     std::vector<Face> surface(bool closed=false) const;
+    // Visit whole triangles from chart cells touching the XZ rectangle.
+    // The caller clips these candidates against its exact support.
+    void visitProjected(Vec a,Vec b,const std::function<void(const Face &)> &) const;
     // Incident faces and their one-ring neighbours for derived surfaces.
     std::vector<Face> patch(unsigned knot) const;
-    std::optional<Pick> first(Vec eye,Vec direction,double reach) const;
+    std::optional<Pick> first(Vec eye,Vec direction,double reach,
+                              const std::function<bool(Vec)> &accept={}) const;
     bool dig(Revision expected,unsigned knot,Part part,double depth=.625);
     bool replace(Revision expected);
     const Journal &journal() const {return history;}
