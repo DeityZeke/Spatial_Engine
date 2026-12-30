@@ -259,6 +259,12 @@ struct Game {
                 until=GetTickCount64()+2200;
             }
         }
+        else if(k=='Y' && terrain->usingChisel(player,terrain->target(player))) {
+            if(!terrain->basin()->wedges()) {
+                notice="Earlier survey    Start fresh for wedges";
+                until=GetTickCount64()+2200;
+            } else if(!terrain->section)terrain->wedgeChisel=!terrain->wedgeChisel;
+        }
         else if(k=='T' && terrain->usingChisel(player,terrain->target(player)) && terrain->basin()->overlapping()) {
             if(terrain->section)terrain->sideSlice=!terrain->sideSlice;
             else terrain->centeredChisel=!terrain->centeredChisel;
@@ -4328,11 +4334,13 @@ int play(Style style, int argc, char **argv) {
             auto v3=std::getenv("SPATIAL_BASIN_V3");
             auto v4=std::getenv("SPATIAL_BASIN_V4");
             auto v5=std::getenv("SPATIAL_BASIN_V5");
+            auto v6=std::getenv("SPATIAL_BASIN_V6");
             g.terrain=std::make_unique<Terrain>(!control,!basinControl && !strataPace,
                 v2 && std::string_view(v2)=="1"?Recipe::vault:
                 (v3 && std::string_view(v3)=="1") || std::getenv("SPATIAL_FIT_STUDY")?Recipe::fitted:
                 (v4 && std::string_view(v4)=="1") || std::getenv("SPATIAL_TOWER_STUDY")?Recipe::joined:
-                v5 && std::string_view(v5)=="1"?Recipe::outcrop:Recipe::overlapping);
+                v5 && std::string_view(v5)=="1"?Recipe::outcrop:
+                v6 && std::string_view(v6)=="1"?Recipe::overlapping:Recipe::wedge);
             g.terrain->visit(g.player,1);
             auto start=Profiler::Clock::now();
             startup.terrain=start;

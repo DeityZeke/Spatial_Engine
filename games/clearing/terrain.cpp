@@ -375,13 +375,17 @@ bool Terrain::followFormation(Vec previous,Vec &p,int steps) const {
             bool changed;
             do {
                 changed=false;
-                district->voids().visit({{point.x,low-.000001,point.z},{point.x,high,point.z}},[&](const auto &boxes) {
+                Box scan{{point.x,low-.000001,point.z},{point.x,high,point.z}};
+                auto extend=[&](const auto &boxes,bool ramp) {
                     for(auto b:boxes) {
+                        if(ramp)b.lo.y=CutRamp::floor(b,point.z);
                         if(!b.contains({point.x,b.lo.y,point.z}) || b.hi.y<low || b.lo.y>high)continue;
                         if(b.lo.y<low){low=b.lo.y;changed=true;}
                         if(b.hi.y>high){high=b.hi.y;changed=true;}
                     }
-                });
+                };
+                district->voids().visit(scan,[&](const auto &boxes){extend(boxes,false);});
+                district->voids().visitRamps(scan,[&](const auto &boxes){extend(boxes,true);});
             } while(changed);
             return Space{low,high>=floor?560.:high};
         }
@@ -559,6 +563,13 @@ std::optional<Box> Terrain::aimedCell(const Walker &w,const std::optional<Target
     if(centeredChisel && district->overlapping())return formations::Outcrop::centered(p,chiselSize());
     return formations::Outcrop::cell(p,chiselSize());
 }
+bool Terrain::carve(Box box,bool wedge) {
+    using Tool=formations::Outcrop;
+    if(!district || district->scars().size()>=Tool::playLimit ||
+       !district->carve(district->generation(),box,Tool::boxLimit,wedge))return false;
+    dirtyChips=true;
+    return true;
+}
 const char *Terrain::excavate(const Walker &w) {
     if(section) return "Return to a 3D view to dig";
     auto hit=target(w);
@@ -577,11 +588,11 @@ const char *Terrain::excavate(const Walker &w) {
             if(district->scars().size()>=std::min(Tool::playLimit,district->strokeLimit()))
                 return "Chisel history full    R Restore last cut";
             if(!Tool::valid(*box,district->overlapping()))return "Tool crosses the rim    [ Smaller chisel";
-            if(!district->carve(district->generation(),*box,Tool::boxLimit)) {
+            if(!carve(*box,wedgeChisel)) {
                 if(!district->overlapping())return "Earlier survey    Overlapping cut";
-                return district->preview(*box)?"Too many separate voids    R Restore":"No new rock inside the tool";
+                return district->preview(*box,wedgeChisel)?"Too many separate voids    R Restore":"No new rock inside the tool";
             }
-            dirtyChips=true;
+            if(wedgeChisel)return "Wedge carved    C Side section    R Restore";
             return "Carved rock    X Deeper    R Restore";
         }
         if(!hit->shaped || usingChisel(w,hit))return "Aim inside the outcrop";
@@ -615,7 +626,8 @@ const char *Terrain::replace(const Walker &w) {
     if(usingChisel(w,hit)) {
         if(district->scars().empty())return "No chisel cuts to restore";
         auto blocked=[&](Vec p){return district->restores(p);};
-        if((!section && blocked(w.eye)) || (lantern && blocked(*lantern)))return "Clear the cut and light first";
+        if((!section && blocked(w.eye)) || (section && beforeSlice && blocked(beforeSlice->eye)) ||
+           (lantern && blocked(*lantern)))return "Clear the cut and light first";
         if(!district->mend(district->generation()))return "Return failed";
         dirtyChips=true;
         return "Last chisel cut restored";
@@ -770,6 +782,7 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
             auto b=result.district->scars().back();
             result.chiselLevel=unsigned(std::ilogb(.5/(b.hi.x-b.lo.x)));
             result.centeredChisel=!formations::Outcrop::valid(b);
+            result.wedgeChisel=result.district->wedgeAt(result.district->scars().size()-1);
         }
         result.draft=result.district->opening();
         result.draft.shift=0;

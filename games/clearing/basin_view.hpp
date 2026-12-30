@@ -17,9 +17,11 @@ template<class Write> void packBasin(Terrain &t,Write write) {
         // Project current disjoint support only. Undo and persistence own
         // the stroke history. Keep this wire layout in sync with chisel.glsl.
         const auto &blocks=b.support();
+        const auto &ramps=b.voids().ramps();
         unsigned count=unsigned(b.supportCount());
         auto directory=startCuts+4*count;
-        size_t size=directory+(count>32?4+blocks.size():0);
+        // Upper bound. A page with both forms only needs one directory entry.
+        size_t size=directory+(count>32?4+blocks.size()+ramps.size():0);
         records::valid(size<=Terrain::districtWords);
         image.resize(size);
         std::fill_n(image.begin()+112,8,0u);
@@ -28,14 +30,13 @@ template<class Write> void packBasin(Terrain &t,Write write) {
             constexpr auto patch=formations::Outcrop::bounds;
             if(count>32) {
                 for(int axis=0;axis<3;++axis)image[directory++]=bits(patch.lo[axis]);
-                image[directory++]=unsigned(blocks.size());
+                ++directory;
             }
             auto cursor=startCuts;
             std::array lo{patch.hi.x,patch.hi.y,patch.hi.z},hi{patch.lo.x,patch.lo.y,patch.lo.z};
-            for(auto &[key,boxes]:blocks) {
-                if(count>32)image[directory++]=(key<<16)|((cursor-startCuts)/4);
+            auto pack=[&](const auto &boxes,bool slope) {
                 for(auto box:boxes) {
-                    unsigned extent=0;
+                    unsigned extent=unsigned(slope)<<21;
                     for(int i=0;i<3;++i) {
                         image[cursor++]=bits(box.lo[i]);
                         extent|=unsigned((box.hi[i]-box.lo[i])/formations::Outcrop::fine)<<(7*i);
@@ -44,8 +45,20 @@ template<class Write> void packBasin(Terrain &t,Write write) {
                     }
                     image[cursor++]=extent;
                 }
+            };
+            // Merge the two sorted key streams without an auxiliary index.
+            auto flat=blocks.begin(),ramp=ramps.begin();
+            auto firstPage=directory;
+            while(flat!=blocks.end() || ramp!=ramps.end()) {
+                unsigned key=std::min(flat==blocks.end()?UINT32_MAX:flat->first,
+                                      ramp==ramps.end()?UINT32_MAX:ramp->first);
+                if(count>32)image[directory++]=(key<<16)|((cursor-startCuts)/4);
+                if(flat!=blocks.end() && flat->first==key)pack((flat++)->second,false);
+                if(ramp!=ramps.end() && ramp->first==key)pack((ramp++)->second,true);
             }
-            records::valid(cursor==startCuts+4*count && directory==size);
+            if(count>32)image[firstPage-1]=directory-firstPage;
+            records::valid(cursor==startCuts+4*count && directory<=size);
+            image.resize(directory);
             for(int i=0;i<3;++i){image[114+i]=bits(lo[i]);image[117+i]=bits(hi[i]);}
         }
         if(!t.fullBasin) {

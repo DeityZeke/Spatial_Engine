@@ -73,6 +73,8 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
     if(chiselStudy)file="chisel-"+file;
     bool unionStudy=basin && g.terrain->basin() && g.terrain->basin()->overlapping() && std::getenv("SPATIAL_UNION_STUDY");
     if(unionStudy)file="union-"+file;
+    bool wedgeStudy=basin && g.terrain->basin() && g.terrain->basin()->wedges() && std::getenv("SPATIAL_WEDGE_STUDY");
+    if(wedgeStudy)file="wedge-"+file;
     std::ofstream out(dir/file);
     out.exceptions(std::ios::failbit|std::ios::badbit);
     out<<"scene,pass,cap,requested,effective,frames,wall_ms,loop_fps,p50_ms,p95_ms,p99_ms,max_ms,"
@@ -159,7 +161,52 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
                <<','<<(water?records::checksum(state):0)<<','<<renderer.allocatedBytes()<<std::endl;
         }
     };
-    if(unionStudy) {
+    if(wedgeStudy) {
+        auto &s=*g.terrain;
+        auto cut=[&](bool wedge,const char *tag) {
+            s.chiselLevel=wedge?0:1;
+            s.wedgeChisel=wedge;
+            auto n=s.basin()->scars().size();
+            s.excavate(g.player);
+            records::valid(s.basin()->scars().size()==n+1);
+            run(tag);
+        };
+        auto reset=[&] {
+            while(!s.basin()->scars().empty()) {
+                auto n=s.basin()->scars().size();
+                s.replace(g.player);
+                records::valid(s.basin()->scars().size()+1==n);
+            }
+        };
+        s.visit(g.player,49);run("intact");
+        cut(false,"box");
+        cut(true,"box_wedge");
+        auto pair=s.basin()->scars();
+        reset();
+        cut(true,"wedge");
+        cut(false,"wedge_box");
+        records::valid(pair[0]==s.basin()->scars()[1] && pair[1]==s.basin()->scars()[0]);
+        reset();
+        s.visit(g.player,51);run("wide");
+        // Find the same 512 sites for the fine wedge and cube controls.
+        // Both tools must be able to recover material in the unedited chart.
+        s.chiselLevel=6;
+        std::vector<Box> sites;
+        for(unsigned i=0;i<1024 && sites.size()<512;++i) {
+            unsigned cell=(i*353)%1024;
+            Walker down{{-109.875+.25*(cell%32),3,628.125+.25*(cell/32)},0,-std::atan2(1.,0.)};
+            auto b=s.aimedCell(down,s.target(down));
+            if(b && s.basin()->preview(*b,true))sites.push_back(*b);
+        }
+        records::valid(sites.size()==512);
+        for(unsigned pattern=0;pattern<3;++pattern) {
+            for(size_t i=0;i<sites.size();++i)
+                records::valid(s.carve(sites[i],pattern==2 || (pattern==1 && (i&1))));
+            records::valid(s.basin()->supportCount()==512);
+            run(pattern==0?"box_512":pattern==1?"mixed_512":"wedge_512");
+            reset();
+        }
+    } else if(unionStudy) {
         auto &s=*g.terrain;
         auto carve=[&](const Walker &w) {
             auto n=s.basin()->scars().size();

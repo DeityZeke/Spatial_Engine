@@ -1,5 +1,9 @@
 # Benchmark workloads
 
+## Sloped excavations
+
+[GEO2j](results/Wedge.md#reproduction) adds `chisel_hits` with `--wedge` after the shader path. Use `SPATIAL_WEDGE_STUDY=1` with `--basin-study` for matched views in both clients. [CPU comparisons](results/Wedge_CPU.md#reproduction) use `wedge_cuts_bench` and `--reverse`.
+
 ## Overlapping excavations
 
 [GEO2i](results/Union.md) adds `chisel_hits --overlap` after the shader path, plus `SPATIAL_UNION_STUDY=1` with `--basin-study`. [CPU comparisons](results/Union_CPU.md) use `union_cuts_bench` and `--reverse`. Try `--quick` for a shorter run.

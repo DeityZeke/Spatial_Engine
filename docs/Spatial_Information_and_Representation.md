@@ -68,6 +68,16 @@ In the [shape inspector](../examples/shape_inspector.hpp), corner heights, diago
 
 The [site](../examples/basin_site.hpp) protects the incident stations, rejects overlapping tools and rebuilds the ledger from the recipe and ordered cuts. This permits independent replay of unrelated station edits. Direct reads of the original station chart still describe the uncut substrate. Use site queries for current material, including undercuts. A retired chart yields unknown until readmission even where an edit is known. The GPU projection, picked face and transient clip have no authority to mint stock.
 
+### Sloped excavations
+
+[GEO2j](../benchmarks/results/Wedge.md) extends the overlapping tool with one plane from [native template 2](../src/cell_shapes.hpp), substituting local Z for X. The remaining slope is [profile 12](../examples/shape_profiles.hpp). Inside half-open bounds the ramp removes points where `y - lo.y >= z - lo.z`. The inclined boundary belongs to the cavity. X width can vary in the service. Y and Z spans must match. The survey uses cubes for both tool envelopes.
+
+Within intersecting bounds each tool removes the interval above a constant threshold of `y - z`. A box has no lower limit. The lower threshold wins the union. Only the strip below the old threshold and above the new one can yield material. [StrataCell::deriveBand](../src/strata_cell.hpp) clips that strip against each accepted bed prism. It splits the footprint where the active top or floor changes. Each resulting triangle has affine thickness. Multiply projected area by mean corner thickness to get volume. Use `Piece::floorAt(z)` for the bottom of a sloped piece. The floating point contact test treats offsets within two machine epsilons times the coordinate scale as coincident.
+
+[CutSupport](../src/excavation.cpp) keeps rectangular and inclined pieces in separate sparse maps by page. Clipping a wedge leaves at most two full strips and one ramp per rectangular fragment. Merge ramps only along X with matching cross sections. Both maps participate in contact, point membership, movement, snapshot reads and undo. A box by itself retains the earlier clipping path. No second material store is created. Only the union and its per-material totals must agree across edit orders. The subdivision and the individual receipts can differ.
+
+The survey's recipe 7 records the wedge flag in bit 31 of the width word. The derived GPU piece uses bit 21 of the extent word. V6 and earlier saves keep their original rules. The parallel-plane property is essential to this trial. A second direction, a rounded tool or a moving substrate needs its own intersection and conservation evidence.
+
 ### Overlapping excavations
 
 [GEO2i](../benchmarks/results/Union.md) extends that outcrop with overlapping cuts. Let S be occupied support in the protected chart, U the union of past cutters and B the proposed cutter. Only `S ∩ (B ∖ U)` can change ownership. Partition B by affected pages and use the engine's exact [aligned box difference](../src/spatial.cpp) against the current disjoint cover. Integrate each residual against the accepted slope and material beds. Empty results, unavailable support and rejected limits leave history, stock and geometry unchanged.

@@ -234,5 +234,116 @@ void overlappingSurvey() {
     prior.chiselLevel=0;prior.excavate(w);
     check(!prior.basin()->overlapping() && prior.checkpoint(w)==v5);
 }
+
+void wedgeSurvey() {
+    auto project=[](Terrain &t) {
+        packBasin(t,[](unsigned,auto){});
+        t.fullBasin=t.dirtyChips=false;
+        return t.basinWords;
+    };
+    Strata::Ledger totals{};
+    std::vector<Box> control;
+    for(bool startWedge:{false,true}) {
+        Terrain t;
+        Walker w;
+        t.visit(w,49);
+        auto &s=*t.basin();
+        auto base=project(t);
+        auto carve=[&](bool wedge) {
+            t.wedgeChisel=wedge;
+            t.chiselLevel=wedge?0:1;
+            auto box=t.aimedCell(w,t.target(w)).value();
+            auto expected=s.preview(box,wedge).value().ledger;
+            t.excavate(w);
+            check(t.dirtyChips && s.wedgeAt(s.scars().size()-1)==wedge);
+            check(Strata::total(expected).mass==Strata::total(s.lastReceipt()).mass);
+        };
+        carve(startWedge);
+        auto first=project(t);
+        double mass=Strata::total(s.chips()).mass;
+        if(startWedge) {
+            // Head-on, the first solid point lies on the rising diagonal.
+            auto toSlope=629+(w.eye.y+4.5625)-w.eye.z;
+            check(std::abs(t.target(w)->metres-toSlope)<1.e-10);
+            Walker walking=w;
+            t.move(walking,1,0,0,toSlope-.001);
+            auto inside=walking.eye;
+            check(std::abs(inside.z-w.eye.z-toSlope+.001)<1.e-10);
+            t.move(walking,1,0,0,.002);
+            check(walking.eye==inside && t.materialAt(inside)==Rock::air);
+            t.toggleSection(walking);
+            t.replace(walking);
+            check(s.scars().size()==1);
+            t.toggleSection(walking);
+            check(walking.eye==inside);
+            // A repeated grid stroke has no new material.
+            t.excavate(w);
+            check(!t.dirtyChips && s.scars().size()==1);
+        }
+        carve(!startWedge);
+        auto second=project(t);
+        check(s.scars().size()==2 && s.supportCount()==3);
+        if(startWedge) {
+            check(control[0]==s.scars()[1] && control[1]==s.scars()[0]);
+            for(size_t i=1;i<totals.size();++i)
+                check(std::abs(totals[i].volume-s.chips()[i].volume)<1.e-13);
+        } else {totals=s.chips();control=s.scars();}
+        auto save=t.checkpoint(w);
+        t.toggleSection(w);
+        check(t.sideSlice && w.eye==(s.scars().back().lo+s.scars().back().hi)*.5);
+        t.toggleSection(w);
+        check(t.checkpoint(w)==save);
+        t.retireDistantBasin({0,0,0});
+        check(!t.basin() && t.checkpoint(w)==save);
+        t.visit(w,49);
+        check(project(t)==second);
+        auto loaded=Terrain::restore(save,w);
+        check(loaded.wedgeChisel!=startWedge && loaded.checkpoint(w)==save && project(loaded)==second);
+        loaded.replace(w);
+        check(project(loaded)==first && Strata::total(loaded.basin()->chips()).mass==mass);
+        loaded.replace(w);
+        check(project(loaded)==base);
+    }
+    // The box and ramp share bounds. The upper half stays empty when
+    // undo restores just the newly removed rock beneath the ramp.
+    Terrain hollow;
+    Walker w;
+    hollow.visit(w,49);
+    Box b=Outcrop::cell({-105.75,-7.5,630.25},.5);
+    auto floor=b.lo.y+.25;
+    Vec above{-105.75,floor+.125,630.25},below{-105.75,floor-.125,630.25};
+    check(hollow.carve(b,true) && hollow.carve(b,false));
+    hollow.lantern=below;
+    hollow.replace(w);
+    check(hollow.basin()->scars().size()==2);
+    hollow.lantern=above;
+    hollow.replace(w);
+    check(hollow.basin()->scars().size()==1 && hollow.materialAt(above)==Rock::air &&
+          Geology::solid(hollow.materialAt(below)));
+    // Parallel rays just inside the cavity reach the far side, with no
+    // second contact on the diagonal. The plane itself belongs to air.
+    auto rock=[&](Vec p){return Geology::solid(hollow.materialAt(p));};
+    for(double dy:{0.,.03125}) {
+        auto hit=Outcrop::first(hollow.basin()->voids(),{above.x,floor+dy,above.z},{1,0,0},2.,rock);
+        check(hit && *hit==.25);
+    }
+    // Open a shaft above the wedge. Ground following must find the
+    // actual inclined floor rather than the bottom of the tool bounds.
+    for(auto y=b.hi.y;y<-.0625;y+=.5) {
+        Box next=Outcrop::cell({above.x,y,above.z},.5);
+        if(hollow.basin()->preview(next))check(hollow.carve(next,false));
+    }
+    hollow.follow=true;
+    w.eye={above.x,floor+2.4,above.z};
+    hollow.move(w,1,0,0,.1);
+    for(int i=0;i<80;++i)hollow.move(w,0,0,0,0);
+    check(std::abs(w.eye.z-above.z-.1)<1.e-10 && std::abs(w.eye.y-floor-2.5)<1.e-8);
+    Terrain old(true,true,BasinSite::Recipe::overlapping);
+    old.visit(w,49);
+    old.excavate(w);
+    auto prior=old.checkpoint(w);
+    auto legacy=Terrain::restore(prior,w);
+    check(!legacy.basin()->wedges() && !legacy.carve(b,true) && legacy.checkpoint(w)==prior);
 }
-int main() {ownership();play();overlappingSurvey();}
+}
+int main() {ownership();play();overlappingSurvey();wedgeSurvey();}

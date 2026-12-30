@@ -55,17 +55,19 @@ struct Outcrop {
         for(int i=0;i<3;++i)if(a.lo[i]>=b.hi[i] || b.lo[i]>=a.hi[i])return false;
         return true;
     }
-    // 10 bits each for local X and Z, 11 for Y. One bit stays
-    // reserved. Width in fine cells is checked again on replay.
-    static void write(spatial::records::Writer &w,spatial::Box b) {
+    // 10 bits each for local X and Z, 11 for Y. A V7 ramp sets
+    // the high bit of the width. Earlier recipes reject this flag.
+    static void write(spatial::records::Writer &w,spatial::Box b,bool wedge=false) {
         auto p=(b.lo-bounds.lo)*(1./fine);
         w.put(unsigned(p.x)|(unsigned(p.z)<<10)|(unsigned(p.y)<<20));
-        w.put(unsigned((b.hi.x-b.lo.x)/fine));
+        w.put(unsigned((b.hi.x-b.lo.x)/fine)|(unsigned(wedge)<<31));
     }
-    static spatial::Box read(spatial::records::Reader &r) {
+    static spatial::Box read(spatial::records::Reader &r,bool &wedge) {
         unsigned k=r.get();
         spatial::Vec lo=bounds.lo+spatial::Vec{double(k&1023),double(k>>20),double((k>>10)&1023)}*fine;
-        double s=r.get()*fine;
+        unsigned width=r.get();
+        wedge=(width>>31)!=0;
+        double s=(width&0x7fffffffu)*fine;
         return {lo,lo+spatial::Vec{s,s,s}};
     }
     // Keep the tool centre on the fine grid, including for a larger tool.
@@ -82,7 +84,7 @@ struct Outcrop {
         std::optional<double> best;
         if(!cuts.size())return best;
         dir=dir*(1./length(dir));
-        auto interval=[&](spatial::Box b) {
+        auto interval=[&](spatial::Box b,bool ramp=false) {
             double t0=0.,t1=1.e30;
             for(int i=0;i<3;++i) {
                 if(dir[i]==0.) {
@@ -92,18 +94,27 @@ struct Outcrop {
                     t0=std::max(t0,std::min(a,c));t1=std::min(t1,std::max(a,c));
                 }
             }
+            if(ramp) {
+                double v=dir.y-dir.z;
+                double from=(eye.y-b.lo.y)-(eye.z-b.lo.z);
+                if(v==0 && from<0)return -1.;
+                if(v>0)t0=std::max(t0,-from/v);
+                if(v<0)t1=std::min(t1,-from/v);
+            }
             return t1>t0 && t0<=reach?t1:-1.;
         };
         if(interval(bounds)<0)return best;
         auto to=eye+dir*reach;
         spatial::Box path{{std::min(eye.x,to.x),std::min(eye.y,to.y),std::min(eye.z,to.z)},
                           {std::max(eye.x,to.x),std::max(eye.y,to.y),std::max(eye.z,to.z)}};
-        cuts.visit(path,[&](const auto &page) {
+        auto test=[&](const auto &page,bool ramp) {
             for(auto b:page) {
-                double t=interval(b);
+                double t=interval(b,ramp);
                 if(t>=0 && t<=reach && (!best || t<*best) && solid(eye+dir*(t+1.e-7)))best=t;
             }
-        });
+        };
+        cuts.visit(path,[&](const auto &page){test(page,false);});
+        cuts.visitRamps(path,[&](const auto &page){test(page,true);});
         return best;
     }
 };

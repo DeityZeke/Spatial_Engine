@@ -38,8 +38,8 @@ struct BasinCut {
 class BasinSite {
     friend class BasinRead;
 public:
-    enum class Recipe : unsigned { original=1, vault=2, fitted=3, joined=4, outcrop=5, overlapping=6 };
-    static constexpr unsigned version=unsigned(Recipe::overlapping);
+    enum class Recipe : unsigned { original=1, vault=2, fitted=3, joined=4, outcrop=5, overlapping=6, wedge=7 };
+    static constexpr unsigned version=unsigned(Recipe::wedge);
 private:
     static spatial::Strata::Layout layout(const spatial::Geology &g,unsigned side,Recipe recipe) {
         using spatial::Rock;
@@ -64,8 +64,8 @@ public:
     spatial::RockPassage passage{{-96,0,672},18,1,
         spatial::RockPassage::Section::shoulder(3,6,1.5,5),
         spatial::RockPassage::Section::shoulder(1.5,4,1,2)};
-    BasinSite(const spatial::Geology &g,bool legacy):BasinSite(g,legacy?Recipe::original:Recipe::overlapping) {}
-    explicit BasinSite(const spatial::Geology &g,Recipe r=Recipe::overlapping)
+    BasinSite(const spatial::Geology &g,bool legacy):BasinSite(g,legacy?Recipe::original:Recipe::wedge) {}
+    explicit BasinSite(const spatial::Geology &g,Recipe r=Recipe::wedge)
         :recipe(r),regions{spatial::Strata(layout(g,0,r)),spatial::Strata(layout(g,1,r))} {
         auto &a=regions[0].layout(),&b=regions[1].layout();
         spatial::records::valid(a.x==b.x && a.z.back()==b.z.front());
@@ -84,6 +84,8 @@ public:
     bool joined() const {return recipe>=Recipe::joined;}
     bool outcrop() const {return recipe>=Recipe::outcrop;}
     bool overlapping() const {return recipe>=Recipe::overlapping;}
+    bool wedges() const {return recipe>=Recipe::wedge;}
+    bool wedgeAt(size_t i) const {return journal.wedgeAt(i);}
     const auto &scars() const {return journal.history();}
     const auto &chips() const {return journal.stock();}
     const auto &support() const {return journal.support().pages();}
@@ -99,14 +101,14 @@ public:
         return journal.restores(p) && spatial::Geology::solid(regions[0].sample(p));
     }
     unsigned strokeLimit() const {return overlapping()?Outcrop::historyLimit:Outcrop::capacity;}
-    std::optional<spatial::StrataCell> preview(spatial::Box b) const {
-        if(!outcrop() || !Outcrop::valid(b,overlapping()))return {};
-        return journal.preview(regions[0],b,overlapping());
+    std::optional<spatial::StrataCell> preview(spatial::Box b,bool wedge=false) const {
+        if(!outcrop() || (wedge && !wedges()) || !Outcrop::valid(b,overlapping()))return {};
+        return journal.preview(regions[0],b,overlapping(),wedge);
     }
-    bool carve(spatial::Revision expected,spatial::Box b,size_t maxBoxes=SIZE_MAX) {
+    bool carve(spatial::Revision expected,spatial::Box b,size_t maxBoxes=SIZE_MAX,bool wedge=false) {
         if(expected!=revision || revision==UINT64_MAX || scars().size()>=strokeLimit() ||
            !outcrop() || !Outcrop::valid(b,overlapping()))return false;
-        if(!journal.cut(regions[0],b,overlapping(),maxBoxes))return false;
+        if((wedge && !wedges()) || !journal.cut(regions[0],b,overlapping(),maxBoxes,wedge))return false;
         ++revision;
         return true;
     }
@@ -197,7 +199,7 @@ public:
         if(!legacy() && breached)w.put(shape.code());
         if(outcrop()) {
             w.put(unsigned(scars().size()));
-            for(auto cut:scars())Outcrop::write(w,cut);
+            for(size_t i=0;i<scars().size();++i)Outcrop::write(w,scars()[i],wedgeAt(i));
         }
         for(auto &region:regions) {
             auto bytes=region.checkpoint();
@@ -227,7 +229,11 @@ public:
         }
         // Coarse station edits touching the tool support are forbidden,
         // so the two logs commute. Recompute all material debits.
-        for(unsigned i=0;i<count;++i)records::valid(result.carve(result.revision,Outcrop::read(r),playable?Outcrop::boxLimit:SIZE_MAX));
+        for(unsigned i=0;i<count;++i) {
+            bool wedge;
+            auto box=Outcrop::read(r,wedge);
+            records::valid(result.carve(result.revision,box,playable?Outcrop::boxLimit:SIZE_MAX,wedge));
+        }
         std::array<records::View,2> recordsBySide{r.take(r.get()),r.take(r.get())};
         records::valid(r.rest.empty());
         for(unsigned j=0;j<2;++j) {

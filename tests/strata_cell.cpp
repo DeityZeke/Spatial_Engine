@@ -15,7 +15,8 @@ StrataCell derive(const Strata &s,Box box) {
     auto size=box.hi-box.lo;
     double unit=size.x*size.y*size.z;
     check(cell.storageBytes()>=sizeof(cell)+cell.pieces.size()*sizeof(StrataCell::Piece));
-    for(auto &[t,bottom,rock]:cell.pieces) {
+    for(auto &[t,bottom,rock,sloped]:cell.pieces) {
+        check(!sloped);
         for(auto v:{t.a,t.b,t.c}) {
             check(v.x>=box.lo.x && v.x<=box.hi.x && v.z>=box.lo.z && v.z<=box.hi.z);
             check(v.y>=bottom && bottom>=box.lo.y && v.y<=box.hi.y);

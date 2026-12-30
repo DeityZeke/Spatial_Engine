@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## Sloped excavations
+
+[Bed clipping](strata_band.cpp) tests the space between parallel inclines. [Wedge cuts](wedge_cuts.cpp) compare the journal against half-cell masks, analytical intersections and independent vertical samples. [Chisel](chisel.cpp) repeats both interactive orders and tests movement, lantern clearance, inclined ground, save, retirement and V6 compatibility. See the [ray and frame study](../benchmarks/results/Wedge.md#reproduction) and [headless benchmark](../benchmarks/results/Wedge_CPU.md#reproduction).
+
 ## Overlapping excavations
 
 [Union checks](union_cuts.cpp) compare stroke receipts and current geometry against a separate Cartesian partition, numerical integration of a slope and an eight-to-one merge. [Survey replay](chisel.cpp) checks the same final projection for two histories, overlap-aware player and lantern exclusion, sections and a restored V5 survey. [Run the Vulkan comparison and headless scale tests](../benchmarks/results/Union.md#reproduction).

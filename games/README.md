@@ -1,5 +1,7 @@
 # Reference games
 
+**Carve an incline.** In a fresh [Microvoxel](microvoxel/Terrain.cmd) or [Traditional 3D](traditional_3d/Terrain.cmd) survey use **Delete I Y X**. Add a 250 mm box with **[ Y X**. **C** shows a section through the step and ramp. See [both orders](../benchmarks/results/Wedge.md).
+
 **Enlarge a recess.** Open [Microvoxel Terrain](microvoxel/Terrain.cmd) or [Traditional 3D Terrain](traditional_3d/Terrain.cmd). In a fresh survey press **Delete I**, then **[ X ] X** to take a small chip and widen it. **T X** extends the cut partway into the next cell. **C** shows a side section. **R** restores one stroke. [Controls](clearing/README.md#terrain) · [Gallery](../benchmarks/results/Union.md)
 
 **Build up a shape.** In [Microvoxel Geography](microvoxel/Geography.cmd) or [Traditional 3D Geography](traditional_3d/Geography.cmd), try **6 F Tab** to change the diagonal and bend, **7** for neighbours or **8** for two outcrops. In a fresh [Microvoxel Terrain](microvoxel/Terrain.cmd) or [Traditional 3D Terrain](traditional_3d/Terrain.cmd) survey, press **Insert** for the tower foot and **I X** for an excavation. [Side-by-side views](../benchmarks/results/Tower.md)

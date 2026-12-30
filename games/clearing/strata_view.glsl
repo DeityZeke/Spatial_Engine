@@ -28,7 +28,6 @@ bool inBore(vec3 p){
         if(v.y>=datum(offset+3+2*i)+datum(offset+2+2*i)*abs(v.z))return false;
     return true;
 }
-bool hollow(vec3 p){return inBore(p) || chiseled(p);}
 bool removedFace(vec3 o,vec3 d,float t,bool entering) {
     return inBore(o+d*t) || chiseledContact(o,d,t,entering);
 }
@@ -37,9 +36,10 @@ ivec3 shapeGrid(bool basin){
     return ivec3(int(chartStart),int(cols),int(rows));
 }
 
-int strataSample(vec3 p) {
+int strataSample(vec3 o,vec3 d,float t) {
+    vec3 p=o+d*t;
     bool basin=basinAt(p.xz);
-    if(basin && hollow(p))return 0;
+    if(basin && (inBore(p) || (t==0.?chiseled(p):chiseledAlong(o,d,t,0.))))return 0;
     ivec3 grid=shapeGrid(basin);
     ivec2 k=chartIndex(p.xz,grid);
     int row=9*grid.y,a=grid.x+9*k.x+row*k.y;
@@ -52,6 +52,7 @@ int strataSample(vec3 p) {
     if(p.y<h.x || (p.y>=h.y && p.y<h.z))return basin?bedRock(p.y):faceCode(a,p.y<h.x?0:2);
     return 0;
 }
+int strataSample(vec3 p) {return strataSample(p,vec3(0.),0.);}
 struct BoreClip {vec2 range;vec3 front;vec3 back;};
 void planeCut(inout BoreClip c,vec3 o,vec3 d,vec3 n,float bound) {
     float rate=dot(n,d),delta=bound-dot(n,o);
@@ -155,10 +156,20 @@ vec3 strataShade(StrataHit hit,vec3 d) {
     // cannot draw a border, even on a flush wall of an earlier cut.
     if(basin && hudOn!=0. && inspectMode==0. && wetArea.w<0.) {
         float side=-wetArea.w;
-        vec3 q=p-wetArea.xyz,gap=min(q,side-q);
-        if(all(greaterThanEqual(gap,vec3(-.00004)))) {
+        vec3 q=fma(d,vec3(t),eye-wetArea.xyz),gap=min(q,side-q);
+        bool wedge=probe.z<0.;
+        if(all(greaterThanEqual(gap,vec3(-.00004))) && (!wedge || q.y>=q.z-.00004)) {
             vec3 rate=sqrt(max(vec3(0.),1.-hit.n*hit.n));
             vec3 edge=mix(vec3(side),gap/max(rate,vec3(.001)),greaterThan(rate,vec3(.001)));
+            if(wedge) {
+                // In local YZ the tool only has three sides. Its base at
+                // Y=0 and far Z side each touch the cut along one line.
+                float dotN=hit.n.y-hit.n.z;
+                float slope=sqrt(max(0.,2.-dotN*dotN));
+                edge.y=rate.y>.001?(side-q.y)/rate.y:side;
+                edge.z=rate.z>.001?q.z/rate.z:side;
+                if(slope>.001)edge.x=min(edge.x,(q.y-q.z)/slope);
+            }
             float width=min(.075*side,max(.00008,t*.0017));
             if(min(edge.x,min(edge.y,edge.z))<width)return vec3(.55,1.,.82);
         }

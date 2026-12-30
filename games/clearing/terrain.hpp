@@ -51,7 +51,7 @@ public:
     bool reuseVertical=true;
     int diagnostic{};
     explicit Terrain(bool withStrata=true,bool withBasin=true,
-                     formations::BasinSite::Recipe recipe=formations::BasinSite::Recipe::overlapping);
+                     formations::BasinSite::Recipe recipe=formations::BasinSite::Recipe::wedge);
     const formations::BasinSite *basin() const {return district?&*district:nullptr;}
     bool hasBasin() const {return district || !archive.empty();}
     bool wallOpen() const {return district?district->open():archivedWall;}
@@ -68,7 +68,8 @@ public:
     bool dirtyProfile{};
     bool dirtyChips{};
     unsigned chiselLevel{};
-    bool centeredChisel{},sideSlice{};
+    bool centeredChisel{},sideSlice{},wedgeChisel{};
+    bool carve(Box b,bool wedge);
     double chiselSize() const {return .5/(1u<<chiselLevel);}
     bool nearOutcrop(Vec p) const {
         return district && district->outcrop() && p.x>=-116 && p.x<=-99 && p.z>=619 && p.z<=639;

@@ -15,6 +15,7 @@ struct Probes {
     std::vector<Contact> control;
     std::vector<Rock> section;
     size_t published{};
+    unsigned inclined{};
 
     explicit Probes(Terrain &terrain):t(terrain) {
         packBasin(terrain,[&](unsigned,auto words){published+=words.size_bytes();});
@@ -41,12 +42,13 @@ struct Probes {
     }
     void point(Vec p) {section.push_back(t.materialAt(append(p)));}
 
-    bool report(const char *shader,unsigned groups,auto prefix) {
+    bool report(const char *shader,unsigned groups,auto prefix,std::vector<uint32_t> *views=nullptr) {
         unsigned count=unsigned(control.size()),samples=count/groups;
         records::valid(samples && samples*groups==count && (groups==1 || section.empty()));
-        records::valid(3*count+section.size()<=preview::Vulkan::width*preview::Vulkan::height);
+        records::valid(3*count+section.size()+inclined<=preview::Vulkan::width*preview::Vulkan::height);
         v[v[3]]=count;
         v[121]=unsigned(section.size());
+        v[122]=inclined;
         preview::Vulkan gpu(shader,nullptr,v);
         auto result=gpu.draw({}, {}, {});
         bool ok=true;
@@ -56,6 +58,10 @@ struct Probes {
             for(unsigned i=j*samples;i<(j+1)*samples;++i) {
                 double depth=std::bit_cast<float>(result[i]);
                 eye+=result[i+count]!=unsigned(control[i].eye);
+                if(result[i+count*2]!=unsigned(control[i].behind) && behind<2) {
+                    std::cerr.precision(15);
+                    std::cerr<<"behind mismatch "<<i<<" "<<control[i].metres<<" "<<depth<<" "<<unsigned(control[i].behind)<<" "<<result[i+count*2]<<"\n";
+                }
                 behind+=result[i+count*2]!=unsigned(control[i].behind);
                 if(!(depth>=0 && depth<=14.)){++misses;continue;}
                 double e=std::abs(control[i].metres-depth);
@@ -69,6 +75,19 @@ struct Probes {
                 for(unsigned i=0;i<section.size();++i)wrong+=result[3*count+i]!=unsigned(section[i]);
                 std::cout<<','<<section.size()<<','<<wrong;
                 if(wrong)ok=false;
+            }
+            if(views) {
+                unsigned wrong=0;
+                for(unsigned i=0;i<inclined;++i)wrong+=result[3*count+section.size()+i]!=1;
+                std::cout<<','<<inclined<<','<<wrong;
+                if(wrong)ok=false;
+                // Keep the three common views to compare edit orders.
+                records::valid(groups==1 && samples>=30000);
+                views->clear();
+                for(unsigned k=0;k<3;++k) {
+                    auto first=result.begin()+k*count;
+                    views->insert(views->end(),first,first+30000);
+                }
             }
             std::cout<<std::endl;
             if(misses || bad || eye || behind)ok=false;
@@ -209,10 +228,111 @@ bool overlap(const char *shader) {
     }
     return ok;
 }
+
+bool wedge(const char *shader) {
+    std::cout<<"case,strokes,pieces,ramps,blocks,edit_bytes,rays,misses,over_1mm,max_error_m,mean_error_m,"
+                "eye_material,behind_material,section_points,section_material,incline_normals,wrong_normal\n";
+    Terrain t(true,true,Recipe::wedge);
+    Walker player;
+    t.visit(player,49);
+    packBasin(t,[](unsigned,auto){});
+    t.fullBasin=false;
+    const auto &site=*t.basin();
+    const auto &ramps=site.voids().ramps();
+    bool ok=true;
+    auto trial=[&](const char *name) {
+        Probes p(t);
+        // Three identical views for each order, including oblique rays.
+        for(unsigned i=0;i<10000;++i) {
+            double u=(i%100+.5)/100,v=(i/100+.5)/100;
+            double x=-106+.625*u,y=-4.6875+.625*v;
+            p.ray({x,y,626.7},{0,0,1});
+            p.ray({x+.4,y,628.1},{-.32,-.02,1});
+            p.ray({-110+8*u,3,628+8*v},{0,-1,0});
+        }
+        // Cross retained inclines from inside, including rays whose
+        // components have like signs and a nonzero diagonal crossing rate.
+        size_t blocks=site.support().size(),inclines=0;
+        for(auto &[key,boxes]:ramps) {
+            blocks+=!site.support().contains(key);
+            inclines+=boxes.size();
+            for(auto b:boxes)for(double f:{.25,.5,.75}) {
+                auto q=b.lo+(b.hi-b.lo)*f;
+                if(!Geology::solid(t.materialAt(q-Vec{0,.0005,0})))continue;
+                for(Vec d:{Vec{0,0,1},Vec{0,-1,0},Vec{0,.5,1},Vec{0,-1,-.5}}) {
+                    p.ray(q-d*((b.hi.y-b.lo.y)/8),d);
+                    ++p.inclined;
+                }
+            }
+        }
+        for(bool slope:{false,true}) {
+            for(auto &[key,boxes]:slope?ramps:site.support())for(auto b:boxes) {
+                auto mid=(b.lo+b.hi)*.5;
+                for(double e:{-.0005,0.,.0005}) {
+                    for(auto f:{b.lo,b.hi}) {
+                        p.point({f.x+e,mid.y,mid.z});
+                        p.point({mid.x,f.y+e,mid.z});
+                        p.point({mid.x,mid.y,f.z+e});
+                    }
+                    if(slope)for(double f:{.25,.5,.75})
+                        p.point(b.lo+(b.hi-b.lo)*f+Vec{0,e,0});
+                }
+            }
+        }
+        std::vector<uint32_t> views;
+        ok&=p.report(shader,1,[&](unsigned) {
+            std::cout<<name<<','<<site.scars().size()<<','<<site.supportCount()<<','<<inclines
+                     <<','<<blocks<<','<<p.published<<',';
+        },&views);
+        return views;
+    };
+    auto cube=[](Vec lo,double size=.5){return Box{lo,lo+Vec{size,size,size}};};
+    auto undo=[&] {
+        size_t before=site.scars().size();
+        t.replace(player);
+        records::valid(site.scars().size()+1==before);
+    };
+    // The ramp crosses a half-metre page boundary in all three axes.
+    auto a=cube({-106,-4.5625,629}),b=cube({-105.875,-4.6875,629.25});
+    records::valid(t.carve(a,false));
+    auto flat=trial("cube"),prior=t.basinWords;
+    records::valid(t.carve(b,true));
+    auto pair=trial("cube_wedge");
+    undo();
+    records::valid(trial("undo_wedge")==flat && t.basinWords==prior);
+    undo();
+    records::valid(t.carve(b,true));
+    auto slope=trial("wedge");
+    prior=t.basinWords;
+    records::valid(t.carve(a,false));
+    records::valid(trial("wedge_cube")==pair);
+    undo();
+    records::valid(trial("undo_cube")==slope && t.basinWords==prior);
+    records::valid(t.carve(a,false));
+    // Guarantee a fully buried incline even for the finest tool. As
+    // the directory switches on, check mixed and single-kind pages.
+    for(unsigned i=0;i<64;++i) {
+        auto c=cube({-109.75+.5*(i%16),-9.75,628.125+.5*(i/16)},formations::Outcrop::fine);
+        records::valid(t.carve(c,i%2==0));
+        if(!i)trial("fine");
+        if(site.supportCount()==32) {
+            auto before=trial("flat");
+            prior=t.basinWords;
+            c.lo.z+=.125;c.hi.z+=.125;
+            records::valid(t.carve(c,i%2!=0));
+            trial("indexed");
+            undo();
+            records::valid(trial("undo_index")==before && t.basinWords==prior);
+            return ok;
+        }
+    }
+    return false;
+}
 } // namespace
 
 int main(int argc,char **argv) {
     if(argc==2)return baseline(argv[1])?0:1;
     if(argc==3 && std::string_view(argv[2])=="--overlap")return overlap(argv[1])?0:1;
-    throw std::invalid_argument("Pass the path to chisel_hits.spv [--overlap]");
+    if(argc==3 && std::string_view(argv[2])=="--wedge")return wedge(argv[1])?0:1;
+    throw std::invalid_argument("Pass the path to chisel_hits.spv [--overlap|--wedge]");
 }

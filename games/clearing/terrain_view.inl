@@ -74,8 +74,9 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     auto hit=g.show?t.target(w):std::optional<Terrain::Target>{};
     auto cell=t.aimedCell(w,hit);
     bool shaping=t.usingChisel(w,hit);
-    auto chip=cell?t.basin()->preview(*cell):std::optional<StrataCell>{};
+    auto chip=cell?t.basin()->preview(*cell,t.wedgeChisel):std::optional<StrataCell>{};
     if(chip) {
+        if(t.wedgeChisel)cam.lamp[2]=-1.f;
         for(int a=0;a<3;++a)cam.fire[a]=float(cell->lo[a]);
         cam.burn=-float(t.chiselSize());
     } else if(shaping && t.section) {
@@ -161,7 +162,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         auto q=Strata::total(t.basin()->chips());
         if(q.volume<.001)line(705,14,sand,"Chips    %.3f mL    %.3f g",q.volume*1e6,q.mass*1000);
         else line(705,14,sand,"Chips    %.3f L    %.3f kg",q.volume*1000,q.mass);
-        line(705,46,mint,"Cuts %zu    /    Boxes %zu",t.basin()->scars().size(),t.basin()->supportCount());
+        line(705,46,mint,"Cuts %zu    /    Pieces %zu",t.basin()->scars().size(),t.basin()->supportCount());
     } else if(side>=0) {
         auto &s=t.basin()->regions[side];
         auto q=Strata::total(s.stock());
@@ -199,7 +200,8 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         if(shaping) {
             auto &site=*t.basin();
             double mm=t.chiselSize()*1000;
-            const char *mode=t.centeredChisel?"Centered":"Grid";
+            const char *mode=t.wedgeChisel?(t.centeredChisel?"Wedge centered":"Wedge grid"):
+                                           (t.centeredChisel?"Box centered":"Box grid");
             if(chip) {
                 auto q=Strata::total(chip->ledger);
                 if(q.volume<.001)line(14,115,mint,"%s  %.7g mm    New rock    %.3f mL    %.3f g",mode,mm,q.volume*1e6,q.mass*1000);
@@ -207,7 +209,8 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             } else if(t.section)line(14,115,mint,"%s section    %.7g mm    [ ] Zoom",t.sideSlice?"Side":"Front",mm);
             else line(14,115,sand,"%s  %.7g mm    %s",mode,mm,!cell?"Aim at the sculpted outcrop":
                       !site.overlapping()?"Earlier survey    Overlapping cut":
-                      !formations::Outcrop::valid(*cell,true)?"Tool crosses the rim":"No new rock");
+                      !formations::Outcrop::valid(*cell,true)?"Tool crosses the rim":
+                      t.wedgeChisel?"No new rock in wedge    Y Box":"No new rock");
             if(t.ledger) {
                 auto &stock=site.chips();
                 auto last=site.lastReceipt();
@@ -345,6 +348,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
                 "Del Outcrop   Ins Tower   End Mesa   Tab Wall   Enter , Hollow   X Cut   R Restore   I Stock",mint);
         if(shaping && t.basin()->overlapping())
             caption(14,470,t.section?"T  Switch side / front    C Return to tool":
+                    t.basin()->wedges()?"Y  Box / wedge    T  Grid / centered    C  Slice last cut    H  Hide":
                     "T  Grid / centered    X Cut new rock    C Slice last cut    H Hide",sand);
         else line(14,470,sand,"Comma / period  Tour    9 Stone gates    B Inspect    %s",views[t.diagnostic]);
     } else if(gorge) {

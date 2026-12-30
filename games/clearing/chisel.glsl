@@ -1,5 +1,5 @@
-// Sparse voids in the basin projection. A box removes the part of its
-// support occupied by the original chart. It contributes no new rock.
+// Sparse voids in the basin projection. Each piece removes the part of
+// its support occupied by the original chart. It contributes no new rock.
 vec3 cutVector(int i) {
     return uintBitsToFloat(uvec3(words[i],words[i+1],words[i+2]));
 }
@@ -8,6 +8,8 @@ vec3 cutVector(int i) {
 vec3 cutExtent(int i) {
     return vec3((uvec3(words[i+3])>>uvec3(0,7,14))&127u)*(1./128.);
 }
+// Bit 21 clips a piece above the diagonal of its square YZ section.
+bool cutRamp(int i) {return (words[i+3]&(1u<<21))!=0u;}
 bool cutContains(vec3 p,vec3 lo,vec3 hi) {
     return all(greaterThanEqual(p,lo)) && all(lessThan(p,hi));
 }
@@ -17,7 +19,8 @@ ivec2 cutRange(int index,int block,int blocks,int count) {
     int i=index+4+block;
     return ivec2(int(words[i]&65535u),block+1<blocks?int(words[i+1]&65535u):count);
 }
-bool cutAt(vec3 o,vec3 d,float t,vec3 step,int start,int count) {
+bool cutAt(vec3 o,vec3 d,float t,float bias,int start,int count) {
+    vec3 step=sign(d)*bias;
     ivec2 range=ivec2(0,count);
     if(count>32) {
         int index=start+4*count,blocks=int(words[index+3]);
@@ -37,33 +40,43 @@ bool cutAt(vec3 o,vec3 d,float t,vec3 step,int start,int count) {
     }
     [[dont_unroll]] for(int j=range.x;j<range.y;++j) {
         int i=start+4*j;
-        vec3 offset=fma(d,vec3(t),o-cutVector(i))+step;
-        if(cutContains(offset,vec3(0.),cutExtent(i)))return true;
+        vec3 local=o-cutVector(i);
+        vec3 offset=fma(d,vec3(t),local)+step;
+        if(!cutContains(offset,vec3(0.),cutExtent(i)))continue;
+        if(!cutRamp(i))return true;
+        // Bias the diagonal by its own crossing direction. The component
+        // offsets cancel when Y and Z have the same sign but unequal rates.
+        float rate=d.y-d.z;
+        if(fma(rate,t,local.y-local.z)+sign(rate)*bias>=0.)return true;
     }
     return false;
 }
 bool chiseled(vec3 p) {
     int h=header(),count=int(words[h+112]);
     if(count==0 || !cutContains(p,cutVector(h+114),cutVector(h+117)))return false;
-    return cutAt(p,vec3(0.),0.,vec3(0.),h+int(words[h+113]),count);
+    return cutAt(p,vec3(0.),0.,0.,h+int(words[h+113]),count);
 }
 
-// A chart hit on a cut's upper face enters that box when travelling
-// down. For a parallel ray, ordinary half-open ownership still applies.
-bool chiseledContact(vec3 o,vec3 d,float t,bool entering) {
+// Carry a parametric position to the page. Adding a small displacement
+// in world float precision can round it onto the next cut's boundary.
+bool chiseledAlong(vec3 o,vec3 d,float t,float bias) {
     int h=header(),count=int(words[h+112]);
     if(count==0)return false;
     vec3 p=o+d*t;
     if(any(lessThan(p,cutVector(h+114)-.000125)) || any(greaterThan(p,cutVector(h+117)+.000125)))return false;
     int start=h+int(words[h+113]);
-    vec3 step=sign(d)*(entering?1.:-1.)*clamp(t*3.e-7,1.e-6,.000125);
-    return cutAt(o,d,t,step,start,count);
+    return cutAt(o,d,t,bias,start,count);
+}
+// A chart hit on a cut's upper face enters that box when travelling
+// down. For a parallel ray, ordinary half-open ownership still applies.
+bool chiseledContact(vec3 o,vec3 d,float t,bool entering) {
+    return chiseledAlong(o,d,t,(entering?1.:-1.)*clamp(t*3.e-7,1.e-6,.000125));
 }
 
 // Slabs parallel to a ray use the same half-open ownership as a point
 // query. An edge or corner touched at a single instant removes no length.
 bool cutSpan(vec3 o,vec3 inv,bvec3 parallel,vec3 lo,vec3 hi,float limit,
-             out float leave,out vec3 ends) {
+             out float enter,out float leave,out vec3 ends) {
     if(any(bvec3(parallel.x && (o.x<lo.x || o.x>=hi.x),
                  parallel.y && (o.y<lo.y || o.y>=hi.y),
                  parallel.z && (o.z<lo.z || o.z>=hi.z))))return false;
@@ -71,7 +84,8 @@ bool cutSpan(vec3 o,vec3 inv,bvec3 parallel,vec3 lo,vec3 hi,float limit,
     vec3 begin=mix(min(a,b),vec3(-1.e25),parallel);
     ends=mix(max(a,b),vec3(1.e25),parallel);
     leave=min(ends.x,min(ends.y,ends.z));
-    return max(max(begin.x,begin.y),max(begin.z,0.))<min(leave,limit);
+    enter=max(max(begin.x,begin.y),max(begin.z,0.));
+    return enter<min(leave,limit);
 }
 ivec3 shapeGrid(bool basin);
 // The editable footprint has rectangular stations and a single floor.
@@ -96,8 +110,8 @@ StrataHit chiselHit(vec3 o,vec3 d,float limit,StrataHit hit) {
     bvec3 parallel=equal(d,vec3(0));
     vec3 inv=1./mix(d,vec3(1.),parallel);
     vec3 ends;
-    float t;
-    if(!cutSpan(o,inv,parallel,cutVector(h+114),cutVector(h+117),limit,t,ends))return hit;
+    float enter,t;
+    if(!cutSpan(o,inv,parallel,cutVector(h+114),cutVector(h+117),limit,enter,t,ends))return hit;
     int start=h+int(words[h+113]),index=start+count*4;
     int blocks=count>32?int(words[index+3]):1;
     [[dont_unroll]] for(int b=0;b<blocks;++b) {
@@ -105,17 +119,28 @@ StrataHit chiselHit(vec3 o,vec3 d,float limit,StrataHit hit) {
         if(count>32) {
             uint k=words[index+4+b]>>16;
             vec3 base=cutVector(index)+.5*vec3(k&15u,k>>8,(k>>4)&15u);
-            if(!cutSpan(o,inv,parallel,base,base+.5,limit,t,ends))continue;
+            if(!cutSpan(o,inv,parallel,base,base+.5,limit,enter,t,ends))continue;
             range=cutRange(index,b,blocks,count);
         }
         [[dont_unroll]] for(int j=range.x;j<range.y;++j) {
             int i=start+j*4;
             vec3 lo=cutVector(i),hi=lo+cutExtent(i);
-            if(!cutSpan(o,inv,parallel,lo,hi,limit,t,ends) || t>=limit)continue;
-            if(!retainedAtExit(o,d,t))continue;
+            if(!cutSpan(o,inv,parallel,lo,hi,limit,enter,t,ends))continue;
             int axis=t==ends.x?0:t==ends.y?1:2;
             vec3 n=vec3(0.);
             n[axis]=-sign(d[axis]);
+            if(cutRamp(i)) {
+                vec3 v=o-lo;
+                float rate=d.y-d.z,side=v.y-v.z;
+                if(rate==0. && side<0.)continue;
+                if(rate>0.)enter=max(enter,-side/rate);
+                if(rate<0. && -side/rate<t) {
+                    t=-side/rate;
+                    n=normalize(vec3(0.,1.,-1.));
+                }
+                if(enter>=t)continue;
+            }
+            if(t>=limit || !retainedAtExit(o,d,t))continue;
             hit=StrataHit(t,h+128,5,vec2(0),n);
             limit=t;
         }

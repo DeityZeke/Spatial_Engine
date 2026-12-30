@@ -1,5 +1,9 @@
 # Experimental results
 
+## Sloped excavations
+
+[Wedge, box and combined views](Wedge.md) · [Two cutting orders and material accounting](Wedge_CPU.md)
+
 ## Overlapping excavations
 
 [Two clients, incremental uploads and ray tests](Union.md) · [Material accounting and 100,000 strokes](Union_CPU.md)
