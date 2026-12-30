@@ -1,5 +1,9 @@
 # Experimental results
 
+## Chamber and shaft
+
+[Cut, enlarge, undo and reload](Space.md) · [CPU geometry, controls and costs](Space_CPU.md)
+
 ## Sloped excavations
 
 [Wedge, box and combined views](Wedge.md) · [Two cutting orders and material accounting](Wedge_CPU.md)

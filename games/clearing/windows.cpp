@@ -247,6 +247,21 @@ struct Game {
             rockView=!rockView;
         }
         else if(rockView)rockKey(k);
+        else if(k==VK_NEXT && terrain->hasBasin()) {
+            notice=terrain->visitChamber(player);
+            if(*notice)until=GetTickCount64()+2000;
+        }
+        else if(terrain->chamberView(player.eye) &&
+                (k=='T' || k=='Y' || k==VK_OEM_4 || k==VK_OEM_6)) {
+            if(k=='T') {
+                if(!terrain->section)terrain->toggleSection(player);
+                terrain->centreChamber(player,!terrain->sideSlice);
+            } else if(k=='Y')terrain->wedgeChisel=!terrain->wedgeChisel;
+            else {
+                terrain->depthSteps=std::clamp(terrain->depthSteps+(k==VK_OEM_4?-1:1),0,32);
+                terrain->survey->update(*terrain->basin(),terrain->stage());
+            }
+        }
         else if(k==VK_RETURN && terrain->hasBasin())terrain->visit(player,30);
         else if(k==VK_END && terrain->hasBasin())
             terrain->visit(player,terrain->landmark>=41 && terrain->landmark<44?terrain->landmark+1:41);
@@ -340,7 +355,8 @@ struct Game {
                         notice="Terrain saved";
                     } else {
                         *terrain=Terrain::restore(save::read(file),player);
-                        notice="Restored terrain and survey position";
+                        notice=terrain->nearOutcrop(player.eye) && terrain->basin()->wedges()?
+                            "Restored terrain    PgDn Chamber":"Restored terrain and survey position";
                     }
                 }
             } catch(const std::exception &) {notice=k==VK_F9?"No valid terrain save":k=='F'||k=='U'||k==VK_OEM_6?"Unsupported basin geometry":"Operation failed";}

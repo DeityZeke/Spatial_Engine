@@ -2,6 +2,7 @@
 #include "strata_site.hpp"
 #include "ground_follow.hpp"
 #include <bit>
+#include <numbers>
 #include <set>
 
 namespace clearing {
@@ -109,6 +110,7 @@ void Terrain::retireDistantBasin(Vec eye) {
     if(!district || fullBasin || dirtyProfile || dirtyChips || dirtyBasin[0] || dirtyBasin[1] ||
        std::max(std::abs(eye.x+96),std::abs(eye.z-672))<320)return;
     archive=district->checkpoint();
+    survey.reset();
     archivedWall=district->open();
     district.reset();
     std::vector<uint32_t>().swap(basinWords);
@@ -121,7 +123,32 @@ void Terrain::admitBasin() {
     save::Bytes().swap(archive);
     fullBasin=true;
 }
+const char *Terrain::visitChamber(Walker &w) {
+    using C=formations::Chamber;
+    admitBasin();
+    if(!district || !district->wedges())return "Start a fresh survey for the chamber";
+    if(district->space(C::room).capacity()!=8.) {
+        if(!C::prepare(*district))return "Chamber site occupied    Keep existing cuts";
+        dirtyChips=true;
+    }
+    landmark=53;
+    follow=exact=false;
+    section=true;
+    beforeSlice=Walker{{-104.45,-8.25,630.625},-std::numbers::pi/2.,0};
+    torch=1;
+    chiselLevel=0;
+    centeredChisel=false;
+    wedgeChisel=true;
+    centreChamber(w,false);
+    survey.emplace().update(*district,stage());
+    return "";
+}
+void Terrain::centreChamber(Walker &w,bool side) {
+    sideSlice=side;
+    w={side?Vec{-106.25,-8.3125,630.75}:Vec{-105.5,-8.6875,630.625},0,0};
+}
 void Terrain::visit(Walker &w,unsigned mark) {
+    survey.reset();
     if(mark==9 || mark>=20)admitBasin();
     landmark=mark;
     if(inspectRim(w) || atLakes(w) || atReach(w) || atWind(w)) exact=false;
@@ -330,6 +357,11 @@ void Terrain::toggleSection(Walker &w) {
     follow=false;
     section=!section;
     if(section) {
+        if(chamberView(w.eye)) {
+            beforeSlice=w;
+            centreChamber(w,false);
+            return;
+        }
         sideSlice=nearOutcrop(w.eye) && district->overlapping();
         if(nearOutcrop(w.eye) && !district->scars().empty()) {
             beforeSlice=w;
@@ -568,9 +600,12 @@ bool Terrain::carve(Box box,bool wedge) {
     if(!district || district->scars().size()>=Tool::playLimit ||
        !district->carve(district->generation(),box,Tool::boxLimit,wedge))return false;
     dirtyChips=true;
+    if(survey)survey->update(*district,stage(),box);
     return true;
 }
 const char *Terrain::excavate(const Walker &w) {
+    if(chamberView(w.eye))
+        return carve(formations::Chamber::tool,wedgeChisel)?"":"No new cut    Y Change tool    R Undo";
     if(section) return "Return to a 3D view to dig";
     auto hit=target(w);
     if(!hit) return "Aim at rock within 14 m";
@@ -625,10 +660,14 @@ const char *Terrain::replace(const Walker &w) {
     auto hit=target(w);
     if(usingChisel(w,hit)) {
         if(district->scars().empty())return "No chisel cuts to restore";
+        auto last=district->scars().back();
+        if(chamberView(w.eye) && last!=formations::Chamber::tool)
+            return "Use Del for the full cut history";
         auto blocked=[&](Vec p){return district->restores(p);};
         if((!section && blocked(w.eye)) || (section && beforeSlice && blocked(beforeSlice->eye)) ||
            (lantern && blocked(*lantern)))return "Clear the cut and light first";
         if(!district->mend(district->generation()))return "Return failed";
+        if(survey)survey->update(*district,stage(),last);
         dirtyChips=true;
         return "Last chisel cut restored";
     }

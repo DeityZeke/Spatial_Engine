@@ -4,7 +4,7 @@ A custom C++20 engine for worlds that keep changing when no one is watching. The
 
 [Progress at a glance](docs/Progress_Tracker.md) · [Playable experiments](games/README.md) · [Current development](docs/todo/Consolidation_and_Integration_Plan.md) · [Documentation map](#3-documentation-map)
 
-**Current focus.** Cut a 45° ramp and a rectangular step through the same shale bed. In a fresh [Terrain](games/clearing/README.md#terrain) survey press **Delete I Y X**, then **[ Y X C**. The side section shows where the two tools crossed. **C** returns to the face and **R** restores one cut. [Gallery and GPU checks](benchmarks/results/Wedge.md) · [Material conservation in both orders](benchmarks/results/Wedge_CPU.md)
+**Current focus.** Find the lowest route from an underground chamber to an open shaft. In a fresh [Terrain survey](games/clearing/README.md#terrain), **Page Down** digs the chamber. **X** cuts a ramp through the wall. **T** faces the opening. Use **[ ]** to adjust the test depth, then **Y X** to enlarge the opening and **R** to undo. [Chamber views](benchmarks/results/Space.md) · [Volume and route tests](benchmarks/results/Space_CPU.md) · [Earlier wedge experiment](benchmarks/results/Wedge.md)
 
 **Water and air.** [Walk the cascade, open the gully roof and cut a limestone spillway](games/clearing/README.md#terrain) in either client. [I3a and I2d results](benchmarks/results/Terrain_Integration.md) include paired waterfall captures, wind reversal, localized lighting and the limits of the shaped experiment. [Frame pacing](benchmarks/results/Terrain_Pacing.md) separates application waits from presentation and GPU work.
 

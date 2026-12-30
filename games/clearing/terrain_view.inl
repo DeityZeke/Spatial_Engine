@@ -72,10 +72,16 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     bool local=t.waterView(w);
     bool tool=t.atWall(w.eye);
     auto hit=g.show?t.target(w):std::optional<Terrain::Target>{};
-    auto cell=t.aimedCell(w,hit);
+    bool chamber=t.chamberView(g.player.eye);
+    auto cell=chamber?std::optional<Box>{}:t.aimedCell(w,hit);
     bool shaping=t.usingChisel(w,hit);
     auto chip=cell?t.basin()->preview(*cell,t.wedgeChisel):std::optional<StrataCell>{};
-    if(chip) {
+    if(chamber && t.section) {
+        cam.fire[0]=float(t.sideSlice);
+        cam.fire[1]=float(t.stage());
+        cam.fire[2]=1.f;
+        cam.burn=t.sideSlice?-.23f:-.60f;
+    } else if(chip) {
         if(t.wedgeChisel)cam.lamp[2]=-1.f;
         for(int a=0;a<3;++a)cam.fire[a]=float(cell->lo[a]);
         cam.burn=-float(t.chiselSize());
@@ -152,6 +158,25 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         caption(x,y,s,ink);
     };
     const char *mode=t.section?"Section":t.follow?"Surface":"Flight";
+    if(chamber) {
+        t.survey->update(*t.basin(),t.stage());
+        auto &r=t.survey->reading;
+        line(14,14,sand,"RED BASIN    /    Chamber    /    %s",t.section?(t.sideSlice?"Aperture":"Shaft section"):"Inside");
+        line(676,14,sand,"Dry test    /    Pinned %s",t.wedgeChisel?"wedge":"box");
+        if(r) {
+            line(14,46,cream,"Room  %.3f m3    Wall void  %.1f L    Opening  %.3f m2",r->room,r->channel*1000,r->area);
+            line(676,46,cream,"Depth  %.5g m    Fits  %.0f L",t.depthSteps/16.,r->capacity*1000);
+            if(r->path.connected)
+                line(14,78,mint,"Shaft connected    Sill  %.3f m    %s",r->path.spill-formations::Chamber::room.lo.y,
+                     t.stage()>r->path.spill?"Above sill":"At or below sill");
+            else caption(14,78,"No path to shaft",mint);
+            line(676,78,mint,"Below level    %.5f m2",r->below);
+        } else caption(14,46,"Survey unavailable    Check room and shaft",cream);
+        if(GetTickCount64()<g.until)caption(14,110,g.notice,sand);
+        caption(14,438,"X  Cut wall    Y  Wedge / box    R  Undo wall cut    [ ]  Test depth    PgDn  Recenter",mint);
+        caption(14,470,"T  Shaft / aperture    C  Section / 3D    Del  Outcrop    F5 Save    F9 Load    H Hide    Home Vista",cream);
+        return;
+    }
     bool localStock=t.localStock(w,hit);
     bool gorge=t.formation() && (localStock || t.touring(w.eye));
     bool basin=t.basinTour(w.eye) && !t.touring(w.eye);
@@ -357,7 +382,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
                 "1 Vista    2 Cave mouth    Shift 9 Lake    X Cut    R Return    C Slice",sand);
     } else if(!twin && !ridge) {
         if(!t.section) line(14,438,mint,"Enter Canyon   Del Outcrop   Ins Tower   End Mesa   Z Ridge   J Pools   7 Basin   9 Gates   B %s",views[t.diagnostic]);
-        caption(14,470,"1 Vista    2 Cave mouth    3 Chamber    4 Vein    5 Section    6 High view    M Cells    L Lamp",sand);
+        caption(14,470,"1 Vista    2 Cave    3 Chamber    4 Vein    5 Section    6 High    PgDn Dig chamber    L Lamp",sand);
     }
     caption(14,502,t.section?"A D  Across    Q E  Height    W S  Slice depth    Shift  Fast    1 - 4  Return to 3D":
             "WASD Fly    Q E Height    Drag / arrows Look    Shift Fast    G Follow ground    X Dig    R Replace",mint);

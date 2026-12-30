@@ -346,4 +346,44 @@ void wedgeSurvey() {
     check(!legacy.basin()->wedges() && !legacy.carve(b,true) && legacy.checkpoint(w)==prior);
 }
 }
-int main() {ownership();play();overlappingSurvey();wedgeSurvey();}
+void chamberSurvey() {
+    Terrain terrain;
+    Walker w;
+    using C=formations::Chamber;
+    terrain.visitChamber(w);
+    auto &t=terrain;
+    check(t.chamberView(w.eye) && t.section && !t.sideSlice && !t.survey->reading->path.connected);
+    auto count=t.basin()->scars().size();
+    t.replace(w);
+    check(count==t.basin()->scars().size());
+    t.excavate(w);
+    check(t.survey->reading->area==.125 && t.survey->reading->below==.03125);
+    auto saved=t.checkpoint(w);
+    t.centreChamber(w,true);
+    t.wedgeChisel=false;
+    t.excavate(w);
+    check(t.survey->reading->area==.25 && t.survey->reading->below==.125);
+    t.toggleSection(w);
+    check(C::room.contains(w.eye));
+    t.move(w,1,0,0,1.8);
+    check(C::tool.contains(w.eye));
+    t.toggleSection(w);
+    t.replace(w);
+    check(t.survey->reading->area==.125);
+    t.replace(w); // cannot bury the previous 3D camera
+    check(t.survey->reading->area==.125);
+    t.toggleSection(w);
+    t.move(w,-1,0,0,1.);
+    t.replace(w);
+    check(!t.survey->reading->path.connected);
+    auto back=Terrain::restore(saved,w);
+    back.visitChamber(w);
+    check(back.survey->reading->area==.125 && back.basin()->scars().size()==count+1);
+    back.visit(w,49);
+    check(!back.survey && !back.chamberView(w.eye));
+    Terrain conflict;
+    check(conflict.carve(C::tool,true));
+    conflict.visitChamber(w);
+    check(!conflict.survey && conflict.basin()->scars().size()==1);
+}
+int main() {ownership();play();overlappingSurvey();wedgeSurvey();chamberSurvey();}

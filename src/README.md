@@ -1,5 +1,7 @@
 # Source code
 
+[Space queries](space_query.hpp) measure convex partitions in one frame. Use [measureSpace](strata_space.hpp) for a chart and accepted subtractions, or [BasinSite::space](../examples/basin_site.hpp) for live survey geometry. Check availability before reading volume. Hold the returned regions stable while using a `SpaceGraph`. [Boundary and route semantics](../docs/Spatial_Addressing_and_Query_Contracts.md#edited-space-queries) · [Chamber results](../benchmarks/results/Space_CPU.md)
+
 [Excavation](excavation.hpp) keeps current voids separate from reversible tool commands. Query `support().contains(p)` for the union. Read both `pages()` and `ramps()` for bulk operations. `visit` enumerates boxes and `visitRamps` enumerates ramps. A ramp removes the part of its box at or above `CutRamp::floor(box,z)`. Pass the final wedge flag to `preview` and `cut` and pair each history entry with `wedgeAt(i)`. Keep the substrate fixed. See the [contract](../docs/Spatial_Information_and_Representation.md#sloped-excavations) and [measurements](../benchmarks/results/Wedge_CPU.md).
 
 [StrataCell](strata_cell.hpp) derives the occupied prisms inside one box from a supported chart. A valid empty result, missing coverage and unsupported geometry have different treatment. Use the returned ledger for the intersection. The client owns admission and subsequent subtraction. [Provider contract](../docs/Spatial_Information_and_Representation.md#intersecting-floors) · [GEO2h trial](../benchmarks/results/Chisel.md)

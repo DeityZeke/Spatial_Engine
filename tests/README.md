@@ -2,6 +2,8 @@
 
 ## Sloped excavations
 
+[Convex clipping](space_poly.cpp), [routes and apertures](space_graph.cpp), [chart stacks and shared passage](strata_space.cpp) and [excavated chamber](space_read.cpp) run engine-only. [Chisel](chisel.cpp) also tests the chamber camera, pinned cut, protected undo and restart. [World replay](chamber_replay.cpp) also accepts saves from both clients. See [measurements](../benchmarks/results/Space_CPU.md) and [play](../benchmarks/results/Space.md).
+
 [Bed clipping](strata_band.cpp) tests the space between parallel inclines. [Wedge cuts](wedge_cuts.cpp) compare the journal against half-cell masks, analytical intersections and independent vertical samples. [Chisel](chisel.cpp) repeats both interactive orders and tests movement, lantern clearance, inclined ground, save, retirement and V6 compatibility. See the [ray and frame study](../benchmarks/results/Wedge.md#reproduction) and [headless benchmark](../benchmarks/results/Wedge_CPU.md#reproduction).
 
 ## Overlapping excavations

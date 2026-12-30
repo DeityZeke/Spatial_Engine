@@ -118,6 +118,19 @@ Observation / QueryResult (logical fields)
 
 A resolved read handle may carry common metadata for a typed batch. It does not grant access beyond its declared support or revision. A stale or incomplete index can be used only if it still gives conservative evidence or is bypassed/repaired. Unknown data must not be pruned as if known empty. An implicit procedural provider may establish verified absence or a value where its rules actually define it.
 
+### Edited space queries
+
+[GEO2k](../src/space_query.hpp) measures a bounded region in metres. A provider supplies non-overlapping convex parts in one frame. `SpaceRegion::occupied(material)` counts solid volume in m³, optionally filtered by material. `capacity(y)` counts free volume below absolute elevation Y across **all** components. A known zero is a valid answer. Unknown coverage, invalid inputs, unsupported geometry and exhausted work limits have distinct statuses and provide no usable volumes or routes.
+
+To join regions, keep their storage alive and immutable for the life of a `SpaceGraph`. Inputs must belong to one accepted history. Adjacent boxes may share faces. Their interiors must be disjoint. The graph checks finite positive volumes, total volume closure to 1e−8 relative error and matching chart and edit revisions within each owner. A nonzero group also requires a common edit generation across owners. The provider guarantees convexity, outward winding and a complete interior partition. Equal revision numbers cannot identify forks. Discard derived graphs when changing sites or histories. Node numbers and component labels are local to a graph.
+
+- `links` carry convex free-to-free intersections oriented from node A to B, with minimum and maximum elevations. `walls` carry material and a normal from solid into free space. A shared edge, vertex or disjoint pair of openings gives no positive-area connection.
+- `aperture(i,j,y)` sums areas in m² on the common interface strictly below Y. It can include multiple unrelated passages. It measures the interface, independent of how far a passage continues.
+- `path(p,q)` asks about two points within the supplied supports. An endpoint outside coverage, on a solid or ambiguous between components gives no result. A known disconnected pair has infinite spill. Otherwise the spill value is the infimum stage reaching both probes via positive-area links. It includes both probe heights. A level **above** that value admits a route. A mere touch at the sill passes no area. Use low probes to find an outlet sill.
+- Convexity survives clipping below a horizontal plane. Sorting links by their lowest elevation and joining components in order finds the lowest pass even if the shortest route goes higher. The [detour test](../tests/space_graph.cpp) finds a 375 mm saddle in a 64 × 64 field with an 875 mm direct crest in both input orders.
+
+These are bounded geometric answers. They imply neither finite-body clearance nor any particular discharge, pressure, permeability or material transport. Qualification against solver control volumes is still open. See the [chart adapter](Spatial_Information_and_Representation.md#measuring-an-edited-chart) and [chamber experiment](../benchmarks/results/Space_CPU.md).
+
 ## 6. Discovery and aggregation strategy
 
 The query dispatcher resolves candidate domains/providers, checks supported operation and evidence requirements, uses safe coarse summaries to eliminate irrelevant support, and descends only where needed. A min/max summary can reject a temperature threshold if its bounds prove no match; material-presence summaries can eliminate regions without qualifying fuel. Maintain summaries only when measured savings justify invalidation and storage costs. Query execution does not have to traverse a tree if a direct analytic or aggregate answer suffices.

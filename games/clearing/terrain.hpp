@@ -2,7 +2,7 @@
 #include "clearing.hpp"
 #include "geology.hpp"
 #include "strata.hpp"
-#include "../../examples/basin_site.hpp"
+#include "../../examples/chamber.hpp"
 #include "terrain_water.hpp"
 #include "terrain_air.hpp"
 #include "../../examples/terrain_air_site.hpp"
@@ -70,6 +70,12 @@ public:
     unsigned chiselLevel{};
     bool centeredChisel{},sideSlice{},wedgeChisel{};
     bool carve(Box b,bool wedge);
+    bool chamberView(Vec p) const {return survey && landmark==53 && nearOutcrop(p);}
+    const char *visitChamber(Walker &);
+    void centreChamber(Walker &,bool side);
+    std::optional<formations::ChamberSurvey> survey;
+    int depthSteps=20;
+    double stage() const {return formations::Chamber::room.lo.y+depthSteps/16.;}
     double chiselSize() const {return .5/(1u<<chiselLevel);}
     bool nearOutcrop(Vec p) const {
         return district && district->outcrop() && p.x>=-116 && p.x<=-99 && p.z>=619 && p.z<=639;
@@ -77,7 +83,7 @@ public:
     std::optional<Box> aimedCell(const Walker &,const std::optional<Target> &) const;
     bool usingChisel(const Walker &w,const std::optional<Target> &hit) const {
         return aimedCell(w,hit).has_value() || (nearOutcrop(w.eye) &&
-            (!hit || section || (landmark>=49 && landmark<=52)));
+            (!hit || section || (landmark>=49 && landmark<=53)));
     }
     unsigned lightingStudy{};
     bool basinTour(Vec p) const {return district && (formations::BasinSite::side(p)>=0 ||

@@ -2,6 +2,8 @@
 
 ## Sloped excavations
 
+[GEO2k](results/Space_CPU.md#reproduction) uses `space_read_bench` with no options, `--reverse` and `--survey`. Compare complete reads and retained queries to a centre-sampling baseline. [Chamber views](results/Space.md) cover the two playable clients.
+
 [GEO2j](results/Wedge.md#reproduction) adds `chisel_hits` with `--wedge` after the shader path. Use `SPATIAL_WEDGE_STUDY=1` with `--basin-study` for matched views in both clients. [CPU comparisons](results/Wedge_CPU.md#reproduction) use `wedge_cuts_bench` and `--reverse`.
 
 ## Overlapping excavations

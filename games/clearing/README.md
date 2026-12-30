@@ -49,6 +49,19 @@ Each combination of shape, variant, placement, grid and slope has separate cuts.
 
 Open **[Microvoxel Terrain](../microvoxel/Terrain.cmd)** or **[Traditional 3D Terrain](../traditional_3d/Terrain.cmd)**. Both survey the same 4 km × 4 km landscape. The generator and transfer rules are shared. Saves are separate. This is the first site in the [reference world](../../docs/todo/Consolidation_and_Integration_Plan.md). The woodland cabin and earlier labs have their own worlds.
 
+**Chamber and shaft.** In a fresh survey press **Page Down**. This digs a 2 m room and an exterior shaft using 79 normal strokes. They share a 500 mm wall. Earlier survey recipes and conflicting cuts block setup. You can return to an existing chamber with the same key. The top left shows the full opening. The right side shows room capacity and open area below the test line. Shading marks all empty space below this elevation, even in isolated pockets. No liquid is placed.
+
+| Key | Chamber experiment |
+|---|---|
+| **X** | Cut the wall at the pinned position. The first wedge exposes 0.125 m². |
+| **T**, **C** | Switch between the shaft and the opening in section. **C** takes you inside in 3D and back. |
+| **[ ]** | Move the depth line in 62.5 mm steps. Try four steps down from the initial 1.25 m. The opening still connects to the shaft, but the area below the line falls to zero. |
+| **Y X** | Change to the box and remove the other half. The sill stays 1 m above the floor. |
+| **R** | Undo one wall cut. Clear the camera and lamp first. **Delete** returns to normal outcrop tools and full undo history. |
+| **F5**, **F9** | Save or load the terrain slot. Press **Page Down** after loading to measure the chamber again. The overlay, test depth and tool selection are session controls. |
+
+The [gallery](../../benchmarks/results/Space.md) shows how the section relates to the [measured areas](../../benchmarks/results/Space_CPU.md). **X** in this experiment always uses the wall position, including when looking elsewhere. Leave with **Delete** or **Home** to resume ordinary aiming.
+
 **Carve a wedge.** In a fresh Red Basin survey press **Delete** once, then **I** for material amounts. Keep the camera still. **Y** changes the box to a wedge, **X** cuts a 45° incline rising toward +Z. The mint outline follows the selected tool. The ramp takes **28.533 L**. Repeating the same stroke removes nothing. Press **[** to halve the width, **Y** for the box, then **X**. You now have **36.144 L**. **C** opens a side view through the latest cut. Press **T** there for a front view. **C** returns. **R** should leave just the slope.
 
 To reverse the order from a fresh face use **Delete I [ X ] Y X**. The last receipt changes and the total stays the same. Each section passes through the center of the last tool, so the two sections show different slices. **W S** move the side slice across the face. The [gallery](../../benchmarks/results/Wedge.md) shows both cuts. At other viewpoints the ramp always rises along the same local axis. Switch to a box, shift the aim or use a different size to remove more rock.

@@ -1,7 +1,7 @@
 #pragma once
 #include "red_basin.hpp"
 #include "outcrop.hpp"
-#include "rock_passage.hpp"
+#include "strata_space.hpp"
 
 namespace formations {
 // A player tool, in quarter metres and signed eighth metres. Every
@@ -79,6 +79,18 @@ public:
         return p.z<672?0:1;
     }
     bool open() const {return breached;}
+    static spatial::SpaceRegion readSpace(const spatial::Strata &s,spatial::Box b,spatial::Revision revision,
+                                          const spatial::CutSupport &cuts,const spatial::RockPassage &passage,bool breached) {
+        auto r=spatial::measureSpace(s,b,revision,b.lo.z<672?&cuts:nullptr,&passage,breached);
+        r.stamp.group=0x52420000;
+        if(b.lo.z<672 && b.hi.z>672 && r.status==spatial::SpaceStatus::unavailable)
+            r.status=spatial::SpaceStatus::unsupported;
+        return r;
+    }
+    spatial::SpaceRegion space(spatial::Box b) const {
+        unsigned i=b.lo.z>=672;
+        return readSpace(regions[i],b,revision,journal.support(),passage,breached);
+    }
     bool legacy() const {return recipe==Recipe::original;}
     bool fitted() const {return recipe>=Recipe::fitted;}
     bool joined() const {return recipe>=Recipe::joined;}
@@ -256,11 +268,21 @@ class BasinRead {
     spatial::RockPassage passage;
     spatial::CutSupport cuts;
     bool open;
+    spatial::Revision generation;
     BasinSite::Recipe recipe;
 public:
     explicit BasinRead(const BasinSite &site)
         :saved{site.regions[0].checkpoint(),site.regions[1].checkpoint()},
-         passage(site.passage),cuts(site.voids()),open(site.open()),recipe(site.recipe) {}
+         passage(site.passage),cuts(site.voids()),open(site.open()),generation(site.generation()),recipe(site.recipe) {}
+    spatial::SpaceRegion space(spatial::Box b) const {
+        unsigned i=b.lo.z>=672;
+        if(!decoded[i]) {
+            spatial::SpaceRegion r{};
+            r.region=b;
+            return r;
+        }
+        return BasinSite::readSpace(*decoded[i],b,generation,cuts,passage,open);
+    }
     void admit(const spatial::Geology &g,unsigned i) {
         auto &bytes=saved.at(i);
         auto next=spatial::Strata::restore(BasinSite::layout(g,i,recipe),bytes);

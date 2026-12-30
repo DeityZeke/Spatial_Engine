@@ -1,5 +1,7 @@
 # Reference games
 
+**Test a buried chamber.** Launch [Microvoxel Terrain](microvoxel/Terrain.cmd) or [Traditional 3D Terrain](traditional_3d/Terrain.cmd). Press **Page Down**, then **X T**. Compare the triangular opening with **Y X** and undo with **R**. The line tests a depth without adding water. [Controls](clearing/README.md#terrain) · [Section views](../benchmarks/results/Space.md)
+
 **Carve an incline.** In a fresh [Microvoxel](microvoxel/Terrain.cmd) or [Traditional 3D](traditional_3d/Terrain.cmd) survey use **Delete I Y X**. Add a 250 mm box with **[ Y X**. **C** shows a section through the step and ramp. See [both orders](../benchmarks/results/Wedge.md).
 
 **Enlarge a recess.** Open [Microvoxel Terrain](microvoxel/Terrain.cmd) or [Traditional 3D Terrain](traditional_3d/Terrain.cmd). In a fresh survey press **Delete I**, then **[ X ] X** to take a small chip and widen it. **T X** extends the cut partway into the next cell. **C** shows a side section. **R** restores one stroke. [Controls](clearing/README.md#terrain) · [Gallery](../benchmarks/results/Union.md)
