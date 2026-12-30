@@ -1,5 +1,7 @@
 # Reference games
 
+**Send a pulse down a dry wash.** Open either [Terrain survey](clearing/README.md#terrain). **Space** visits Dry Fork and cycles four views. **F** feeds the wash. Close the gate with **X**, open the side outlet with **V** and watch what happens downstream. **K** recovers all the water. **Page Up** and three taps of **,** visit the dunes, clay shelves and gravel ridge. [Gallery](../benchmarks/results/Dry_Fork.md) · [Underground checks](../benchmarks/results/Caves.md)
+
 **Connect two mountain lakes.** Either Terrain launcher starts over the [Eastern Ranges](../benchmarks/results/Landscape.md). Use **,** and **.** to tour, **Tab** to reach High Tarns and **X** to lower the pass. Look down and grade the hills outside the lake district. [Controls](clearing/README.md#terrain) · [Save checks](../benchmarks/results/Eastern_Replay.md)
 
 **Flood a buried chamber.** Launch [Microvoxel Terrain](microvoxel/Terrain.cmd) or [Traditional 3D Terrain](traditional_3d/Terrain.cmd). Press **Page Down**, **F**, **X**. Compare a small triangular opening with a rectangular one using **T**, **Y**, **X**. Watch the two levels with **T** or step inside with **C**. [All keys](clearing/README.md#terrain) · [Wet experiment](../benchmarks/results/Wet.md) · [Dry control](../benchmarks/results/Space.md)

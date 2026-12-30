@@ -1,6 +1,6 @@
 # Formation coverage in Terrain and Geography
 
-WQ2 · [Design catalogue](Geographical_Formations.md) · [Regional choices](Regional_Associations.md#regional-trials) · [Terrain tour](../../benchmarks/results/Landscape.md) · [Capability inventory](../Capability_Inventory.md#terrain-and-geology)
+WQ3 · [Design catalogue](Geographical_Formations.md) · [Regional choices](Regional_Associations.md#regional-trials) · [Terrain tour](../../benchmarks/results/Landscape.md) · [Three new districts](../../benchmarks/results/Regional_CPU.md) · [Capability inventory](../Capability_Inventory.md#terrain-and-geology)
 
 Use this page to find **which variant exists, where to try it and what has been checked**. The design catalogue owns all names and proposals. Each ID below includes the whole proposal by reference. The status applies only to the variant described here. The [64 acceptance criteria](../Implementation_Status.md) and engine capability inventory retain their own evidence and maturity.
 
@@ -13,48 +13,54 @@ Count each ID once per column. The same form may occur in several places, and on
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | MT | 14 | 6 | 6 | 6 | 2 | 6 | 6 | 1 | 0 | 0 |
 | RK | 15 | 8 | 5 | 8 | 3 | 8 | 8 | 3 | 0 | 0 |
-| FL | 15 | 8 | 6 | 8 | 0 | 8 | 7 | 4 | 2 | 1 |
+| FL | 15 | 8 | 6 | 8 | 0 | 8 | 7 | 4 | 3 | 1 |
 | KA | 15 | 6 | 5 | 6 | 0 | 6 | 6 | 4 | 0 | 0 |
-| DR | 13 | 3 | 3 | 3 | 1 | 3 | 3 | 0 | 0 | 0 |
+| DR | 13 | 5 | 4 | 5 | 1 | 5 | 5 | 1 | 0 | 0 |
 | PL | 8 | 4 | 4 | 4 | 1 | 4 | 4 | 0 | 0 | 0 |
-| IC | 16 | 1 | 1 | 1 | 1 | 0 | 1 | 1 | 0 | 0 |
+| IC | 16 | 4 | 3 | 4 | 1 | 3 | 4 | 2 | 0 | 0 |
 | VO | 13 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | CO | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| WL | 9 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Total | 132 | 36 | 30 | 36 | 8 | 35 | 35 | 13 | 2 | 1 |
+| WL | 9 | 2 | 1 | 2 | 0 | 2 | 2 | 2 | 0 | 0 |
+| Total | 132 | 43 | 34 | 43 | 8 | 42 | 42 | 17 | 3 | 1 |
 
-**23 trials and 13 scoped verifications** have a shape to inspect. Local editing applies to 34 IDs in Terrain and 1 more in Geography alone. The register also lists 8 related controls missing a key property and 88 proposals.
+**26 trials and 17 scoped verifications** have a shape to inspect. Local editing applies to 41 IDs in Terrain and 1 more in Geography alone. The register also lists 8 related controls missing a key property and 81 proposals.
 
-**22 catalogue IDs** describe variants on the eastern sheet. Of those, 12 have evidence only here. Look for DR-08, DR-12, FL-09, FL-14, MT-01, MT-03, MT-04, MT-06, PL-03, PL-04, PL-07, RK-08.
+**29 catalogue IDs** describe variants on the eastern sheet. Of those, 19 have evidence only here. Look for DR-01, DR-03, DR-08, DR-12, FL-09, FL-14, IC-06, IC-07, IC-08, MT-01, MT-03, MT-04, MT-06, PL-03, PL-04, PL-07, RK-08, WL-01, WL-08.
 
-The [placement control](../../benchmarks/results/landscape/placements.csv) counts separate inputs for eight profiles. Each input has one primary ID here, even when its relief also contributes to another form.
+The [placement control](../../benchmarks/results/regional/placements.csv) counts separate inputs for twelve profiles. Each input has one primary ID here, even when its relief also contributes to another form. The [WQ2 control](../../benchmarks/results/landscape/placements.csv) retains the earlier results.
 
 | Profile | Primary ID | Placed | Changed at least one station |
 |---|---|---:|---:|
 | peak | MT-03 | 12 | 12 |
 | spur | MT-04 | 12 | 12 |
 | mesa | MT-09 | 9 | 9 |
-| gully | FL-04 | 268 | 267 |
-| tor | RK-08 | 93 | 93 |
-| knoll | PL-03 | 76 | 76 |
+| gully | FL-04 | 268 | 266 |
+| tor | RK-08 | 93 | 88 |
+| knoll | PL-03 | 76 | 72 |
 | hollow | PL-07 | 35 | 35 |
 | fin | DR-08 | 118 | 118 |
-| Total | — | 623 | 622 |
+| drumlin | IC-06 | 12 | 12 |
+| kettle | IC-08 | 5 | 5 |
+| hummock | WL-08 | 28 | 28 |
+| dune | DR-03 | 7 | 7 |
+| Total | — | 675 | 664 |
 <!-- end formation totals -->
 
 ### What earns a mark
 
 - **Planned** means a researched authoring proposal. **Related** points to a useful control missing an essential property. Neither earns implementation credit. **Trial** means the stated shape is present. **Verified** requires an independent check of the specific narrow claim in the evidence cell. No row certifies the whole geological process, every variant or all occurrences.
 - **Recipe** indicates a reusable profile or generation rule (**Family**) or a configuration authored for one location (**Site**). A fixed location can contain instances of a reusable profile. **Headless** records construction by a noninteractive test or benchmark, including a complete site generated as a unit. A dash means no evidence claimed.
-- **Lab** gives the **Geography.cmd** number. **Terrain** gives the persistent survey owner. **Base** uses GEO1, **Gorge** the shaped causeway, **Red** the joined district and **East** the WQ2 landscape. **Solid** records the corresponding material representation. **Cells** are GEO1 volumes, **Beds** are Strata solids, **Sheet** is the eastern surface over its substrate and **Mixed** indicates more than one representation across specimens.
+- **Lab** gives the **Geography.cmd** number. **Terrain** gives the persistent survey owner. **Base** uses GEO1, **Gorge** the shaped causeway, **Red** the joined district and **East** the WQ2 and WQ3 landscape. **Solid** records the corresponding material representation. **Cells** are GEO1 volumes, **Beds** are Strata solids, **Sheet** is the eastern surface over its substrate and **Mixed** indicates more than one representation across specimens.
 - **Edit** and **Save** report a supported local operation and saved edit scope in Geography (**Lab**), Terrain (**World**) or **Both**. **Stock** denotes a saved water balance on a protected bed. Edit credit means that the tool applies to that kind of terrain. It gives no permission to edit every flank, cave roof or surface. See the tests for the individual occurrences exercised.
-- **Boundary** records a dedicated environmental geometry probe. **Dry** tests geometry alone. **Water** or **Air** requires evidence for the corresponding consumer. **Active** records actual liquid inventory or air movement at a named occurrence. For example, the dry gully in the new landscape receives no wind credit from the old windy site.
+- **Boundary** records a dedicated environmental geometry probe. **Dry** tests geometry alone. **Water** or **Air** requires evidence for the corresponding consumer. **Active** records actual liquid inventory or air movement at a named occurrence. A measured geometric depression in Kettle Vale earns no hydraulic credit from High Tarns.
 
 ## Implementation evidence
 
 ### Eastern landscape
 
-[LandscapePlan](../../examples/landscape.hpp) drives [station generation](../../examples/landscape.cpp). Eight placement kinds feed the surrounding profiles. Peaks and spurs reinforce a wandering mountain spine. Gullies cut across rock and soil. Mesas and fins rise out of dissected terrain. Knolls, hollows and tors interrupt rolling ground. The gravel wash, benches and broad slopes are continuous controls across tile edges. [Tile checks](../../tests/landscape.cpp) and [population measurements](../../benchmarks/results/Landscape_CPU.md) compare these results with direct generation. Count placements separately from accepted relief. An overlapping, flattened or blended input need not yield a unique hill.
+In fresh WQ3 worlds the [regional profiles](../../benchmarks/results/Regional_CPU.md) add drumlins and kettles around a winding esker, low hummocks over a shallow clay bowl and transverse dunes below sandstone bluffs. Ordinary grading applies throughout their interiors. Use **Page Up** and press **,** once for Amber Sands, again for Reed Hollow and a third time for Kettle Vale. Earlier saves keep their original terrain. Only a [bounded reach](../../tests/dry_fork.cpp) of the wash carries the new flowing water. That reach has its own controls and a protected grading margin.
+
+[LandscapePlan](../../examples/landscape.hpp) drives [station generation](../../examples/landscape.cpp). The eight original placement kinds feed the surrounding profiles. Peaks and spurs reinforce a wandering mountain spine. Gullies cut across rock and soil. Mesas and fins rise out of dissected terrain. Knolls, hollows and tors interrupt rolling ground. The gravel wash, benches and broad slopes are continuous controls across tile edges. [Tile checks](../../tests/landscape.cpp) and [population measurements](../../benchmarks/results/Landscape_CPU.md) compare these results with direct generation. Count placements separately from accepted relief. An overlapping, flattened or blended input need not yield a unique hill.
 
 The [Terrain tools](../../games/clearing/uplands.cpp) lower eligible interior stations by 250 mm per stroke. The saved history records the sequence of stations to replay. The outer edge and lake area stay protected. Only the prescribed divide operation can change the bed between the two main pools. The [survey replay test](../../tests/range_replay.cpp) combines a dry cut at the shared tile corner X 1216 m, Z 1536 m with the wet divide and compares loaded geometry and water with the saved state. These limits apply to fresh surveys with the eastern landscape. [Earlier survey saves](../../games/clearing/terrain.cpp) retain their original owners.
 
@@ -125,7 +131,7 @@ The [Terrain tools](../../games/clearing/uplands.cpp) lower eligible interior st
 | FL-02 | Canyon, gorge, barranca | Trial | Site | Yes | — | Gorge, Red | Beds | World | World | — | — | [Dry gorge](#earlier-survey) and winding lower canyon. No automatic current. |
 | FL-03 | Slot canyon | Planned | — | — | — | — | — | — | — | — | — | — |
 | FL-04 | Ravine, gully, tributary notch | Verified | Family | Yes | — | Base, East | Mixed | World | World | Air | Air | [GEO1 gully](../../tests/terrain_air.cpp) only for airflow and roof edits. East adds dry gullies. |
-| FL-05 | Intermittent channel, dry wash, wadi, dry riverbed | Verified | Family | Yes | — | Red, East | Mixed | World | World | Dry | — | [Gravel bed](../../tests/landscape.cpp) falls over 311 rows. Red has a [dry hollow](../../benchmarks/results/Seam.md). |
+| FL-05 | Intermittent channel, dry wash, wadi, dry riverbed | Verified | Family | Yes | — | Red, East | Mixed | World | World | Water | Water | [Gravel bed](../../tests/landscape.cpp) falls over 311 rows. One [128 m segment](../../tests/dry_fork.cpp) carries finite liquid. Red has a [dry hollow](../../benchmarks/results/Seam.md). |
 | FL-06 | River valley, meander belt and stream channel | Trial | Family | Yes | — | Base | Cells | World | World | — | — | [Curved incised corridor](../../tests/geology.cpp), tested for a downstream drop only. |
 | FL-07 | Alluvial fan, merged fans or bajada | Planned | — | — | — | — | — | — | — | — | — | — |
 | FL-08 | Floodplain and natural levees | Planned | — | — | — | — | — | — | — | — | — | — |
@@ -165,9 +171,9 @@ The [Terrain tools](../../games/clearing/uplands.cpp) lower eligible interior st
 
 | ID | Catalogue form | State | Recipe | Headless | Lab | Terrain | Solid | Edit | Save | Boundary | Active | Scope and evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| DR-01 | Sand sheet, sand sea or erg | Planned | — | — | — | — | — | — | — | — | — | — |
+| DR-01 | Sand sheet, sand sea or erg | Trial | Site | Yes | — | East | Sheet | World | World | — | — | [Amber Sands](../../benchmarks/results/Regional_CPU.md) has finite sand cover over granite. Thickness is fixed. |
 | DR-02 | Crescent or barchan dune | Trial | Family | Yes | 2 | Red | Beds | Both | Both | — | — | [Curved asymmetric dunes](#geography-laboratory), repeated with different spans. No migration. |
-| DR-03 | Transverse dune ridges | Planned | — | — | — | — | — | — | — | — | — | — |
+| DR-03 | Transverse dune ridges | Verified | Family | Yes | — | East | Sheet | World | World | — | — | Six [crests on a fixed line](../../tests/landscape.cpp) have steeper east faces. No sand transport. |
 | DR-04 | Longitudinal or linear dunes | Planned | — | — | — | — | — | — | — | — | — | — |
 | DR-05 | Parabolic dune and blowout | Planned | — | — | — | — | — | — | — | — | — | — |
 | DR-06 | Star and reversing dunes | Planned | — | — | — | — | — | — | — | — | — | — |
@@ -205,9 +211,9 @@ The [Terrain tools](../../games/clearing/uplands.cpp) lower eligible interior st
 | IC-03 | Hanging valley | Planned | — | — | — | — | — | — | — | — | — | — |
 | IC-04 | Rounded rock, roche moutonnée and striations | Planned | — | — | — | — | — | — | — | — | — | — |
 | IC-05 | Terminal, lateral and recessional moraines | Planned | — | — | — | — | — | — | — | — | — | — |
-| IC-06 | Drumlin field | Planned | — | — | — | — | — | — | — | — | — | — |
-| IC-07 | Esker and outwash plain | Planned | — | — | — | — | — | — | — | — | — | — |
-| IC-08 | Kettle depression, kettle field | Planned | — | — | — | — | — | — | — | — | — | — |
+| IC-06 | Drumlin field | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Kettle Vale](../../benchmarks/results/Regional_CPU.md) has twelve aligned hill contributions with tapering tails. |
+| IC-07 | Esker and outwash plain | Trial | Site | Yes | — | East | Sheet | World | World | — | — | [Gravel crest](../../benchmarks/results/Regional_CPU.md) gives way to a flatter gravel and sand apron. |
+| IC-08 | Kettle depression, kettle field | Verified | Family | Yes | — | East | Sheet | World | World | Dry | — | Two [isolated floors](../../tests/landscape.cpp) below 114 m in the outwash probe. Formation history is prescribed. |
 | IC-09 | Glacial erratic and boulder deposit | Planned | — | — | — | — | — | — | — | — | — | — |
 | IC-10 | Rock glacier and alpine talus | Planned | — | — | — | — | — | — | — | — | — | — |
 | IC-11 | Patterned ground, frozen-ground polygons | Planned | — | — | — | — | — | — | — | — | — | — |
@@ -264,14 +270,14 @@ The [Terrain tools](../../games/clearing/uplands.cpp) lower eligible interior st
 
 | ID | Catalogue form | State | Recipe | Headless | Lab | Terrain | Solid | Edit | Save | Boundary | Active | Scope and evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| WL-01 | Freshwater marsh basin | Planned | — | — | — | — | — | — | — | — | — | — |
+| WL-01 | Freshwater marsh basin | Verified | Site | Yes | — | East | Sheet | World | World | Dry | — | [Projected bounds](../../tests/landscape.cpp) confirm a broad clay shelf between 88 and 88.25 m. No water or reeds. |
 | WL-02 | Salt marsh, tidal creek and mudflat | Planned | — | — | — | — | — | — | — | — | — | — |
 | WL-03 | Swamp, backswamp, low forested wetland | Planned | — | — | — | — | — | — | — | — | — | — |
 | WL-04 | Floodplain wetland, oxbow and backwater | Planned | — | — | — | — | — | — | — | — | — | — |
 | WL-05 | Peatland, bog, raised peat surface | Planned | — | — | — | — | — | — | — | — | — | — |
 | WL-06 | Fen, patterned fen | Planned | — | — | — | — | — | — | — | — | — | — |
 | WL-07 | Seasonal pool, vernal pool, shallow depression | Related | — | — | — | — | — | — | — | — | — | [High Tarns](#eastern-landscape) provides a small pool without seasonal recharge or a wetland substrate. |
-| WL-08 | Natural hummock, wetland island, soft bank | Planned | — | — | — | — | — | — | — | — | — | — |
+| WL-08 | Natural hummock, wetland island, soft bank | Verified | Family | Yes | — | East | Sheet | World | World | Dry | — | [Disconnected rises](../../tests/landscape.cpp) above 89 m in Reed Hollow. Dry mineral shapes only. |
 | WL-09 | Deltaic wetland plain and sediment lobes | Planned | — | — | — | — | — | — | — | — | — | — |
 
 ## Maintenance

@@ -4,7 +4,9 @@ A custom C++20 engine for worlds that keep changing when no one is watching. The
 
 [Progress at a glance](docs/Progress_Tracker.md) · [Playable experiments](games/README.md) · [Current development](docs/todo/Consolidation_and_Integration_Plan.md) · [Documentation map](#3-documentation-map)
 
-**Current focus.** Explore the [Eastern Ranges](benchmarks/results/Landscape.md) in either [Terrain survey](games/clearing/README.md#terrain). Press **Tab** for High Tarns. Lower the divide with **X** four times, then press **U** twice to raise the eastern lake and reverse the current. **R** returns soil one layer at a time. [Play and measurements](benchmarks/results/Landscape.md) · [Formation coverage](docs/research/Formation_Coverage.md)
+**Current focus.** Send a flood pulse down [Dry Fork](benchmarks/results/Dry_Fork.md) in either [Terrain survey](games/clearing/README.md#terrain). Press **Space**, then **F**. Once the water passes the midpoint, close the gate with **X**. The lower reach keeps draining. **V** opens a side intake. [Underground performance](benchmarks/results/Caves.md) · [Regional terrain](benchmarks/results/Regional_CPU.md) · [Formation coverage](docs/research/Formation_Coverage.md)
+
+**High Tarns.** Press **Page Up**, **Tab**. Lower the divide with **X** four times, then press **U** twice to raise the eastern lake and reverse the current. **R** returns soil one layer at a time. [Play and measurements](benchmarks/results/Landscape.md)
 
 **Wet chamber.** Cut a wet wall and watch the flow reverse. Open either [Terrain survey](games/clearing/README.md#terrain), press **Page Down**, **F**, **X**, then **Y X** to widen the opening. Cut a second outlet with **O**, wait for the levels to settle, then press **R** to seal just that outlet. [Pictures and measurements](benchmarks/results/Wet.md) · [Terrain sizes](docs/Terrain_Scales.md)
 

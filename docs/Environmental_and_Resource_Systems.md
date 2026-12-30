@@ -243,6 +243,12 @@ Dust storm: dry liftable material + sufficient wind + particle transport. Firest
 
 ## 8. Fluids, irregular reservoirs and occupied pathways
 
+### Flow along a shaped wash
+
+For a path with appreciable travel time, store water **in the path**. [Dry Fork](../benchmarks/results/Fork_CPU.md) divides a selected 128 m wash into 32 sections. Each participant uses the two ground planes per terrain cell for stage capacity. The shared face integrates only wetted openings. A row carries mass, sensible heat and axial momentum. Advancing at 60 Hz, the [owner](../examples/dry_fork.cpp) limits outgoing flux to available inventory and receiver space. Credit an accepted parcel exactly once. Only the next step may forward it. A laterally mixed row cannot predict a cross-channel current.
+
+Closing the main gate leaves downstream inventory free to drain. A side intake can withdraw from the same face into a separate collector. Lower-end feed can drive flow uphill. The supply and two collectors close the water and sensible heat accounts. Recovery discards motion. Wall forces, dissipation, drive work and mechanical energy are outside this balance. [The two clients](../benchmarks/results/Fork_Replay.md) retain the channel through retirement and restart. Visible surface joins, gate markers and ripples have no physical authority. Physical grading within the support, a submerged receiver, overflow and lateral routes need further tests.
+
 ### Water in generated hollows
 
 In the [High Tarns trial](../benchmarks/results/Lakes_CPU.md), a scenario chooses where to search and how much liquid to supply. The [owner](../examples/lakes.cpp) finds sinks on the accepted terrain, groups equal elevations and assigns triangular supports before measuring storage below 99 m. A connected sublevel on each side, dry perimeter and isolation of the third pocket are required. Shared faces are clipped by the bed. Finite inventories determine both levels. The [same transfer service](../src/space_flow.cpp) used for openings in walls integrates flow over these faces under equal air pressure. A point contact has zero open area. As the opposite head rises, transfer slows or reverses.

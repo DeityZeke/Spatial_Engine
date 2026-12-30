@@ -79,6 +79,11 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
     if(chamberStudy)file="wet-"+file;
     bool rangeStudy=basin && g.terrain->uplands && std::getenv("SPATIAL_RANGE_STUDY");
     if(rangeStudy)file="east-"+file;
+    auto caveStudy=basin?std::getenv("SPATIAL_CAVE_STUDY"):nullptr;
+    unsigned caveFrames=caveStudy && std::string_view(caveStudy)=="long"?120:10;
+    if(caveStudy)file=(caveFrames==10?"cave-":"cave-long-")+file;
+    bool forkStudy=rangeStudy && g.terrain->uplands->fork() && std::getenv("SPATIAL_FORK_STUDY");
+    if(forkStudy)file="fork-"+file;
     std::ofstream out(dir/file);
     out.exceptions(std::ios::failbit|std::ios::badbit);
     out<<"scene,pass,cap,requested,effective,frames,wall_ms,loop_fps,p50_ms,p95_ms,p99_ms,max_ms,"
@@ -95,7 +100,7 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
     };
     g.show=false;
     auto run=[&](const char *scene) {
-        for(int i=0;i<12;++i) {
+        for(int i=0;i<(caveStudy?3:12);++i) {
             messages();
             if(startup.active)startup.drawing=Clock::now();
             display.draw(g,renderer);
@@ -103,7 +108,7 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
             auto first=renderer.retire();
             if(startup.active)startup.finish(first);
         }
-        bool water=g.terrain && (g.terrain->liquid() || g.terrain->flood() || g.terrain->uplands);
+        bool water=!caveStudy && g.terrain && (g.terrain->liquid() || g.terrain->flood() || g.terrain->uplands);
         auto wet=water?g.terrain->checkpoint(g.player):save::Bytes{};
         save::Bytes reference;
         for(int pass=1;pass<=2;++pass) {
@@ -147,7 +152,7 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
                 auto end=Clock::now();
                 intervals.push_back(std::chrono::duration<double,std::milli>(end-frame).count());
                 frame=end;
-            } while(ticks<target);
+            } while(caveStudy?intervals.size()<caveFrames:ticks<target);
             auto wall=std::chrono::duration<double,std::milli>(frame-first).count();
             auto state=!water?save::Bytes{}:g.terrain->uplands?g.terrain->uplands->checkpoint():
                        g.terrain->flood()?g.terrain->flood()->checkpoint():
@@ -167,7 +172,29 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
                <<','<<(water?records::checksum(state):0)<<','<<renderer.allocatedBytes()<<std::endl;
         }
     };
-    if(rangeStudy) {
+    if(caveStudy) {
+        for(unsigned i=0;i<8;++i) {
+            caveView(*g.terrain,g.player,i);
+            std::cout<<"Cave "<<i<<" material "<<int(g.terrain->materialAt(g.player.eye))<<std::endl;
+            run(((i<4?"underground_":"entrance_")+std::to_string(i%4)).c_str());
+        }
+    } else if(forkStudy) {
+        auto &s=*g.terrain;
+        s.visitEast(g.player,0);run("overview");
+        s.visitEast(g.player,12);run("kettle");
+        s.visitEast(g.player,13);run("hollow");
+        s.visitEast(g.player,14);run("sands");
+        s.visitFork(g.player,0);run("dry_fork");
+        records::valid(s.uplands->fork()->release());
+        for(int i=0;i<1800;++i)s.advance();
+        run("pulse");
+        s.visitFork(g.player,2);
+        s.uplands->fork()->toggleGate();
+        s.uplands->fork()->toggleBranch();
+        g.show=true;
+        run("divert");
+        s.toggleSection(g.player);run("section");
+    } else if(rangeStudy) {
         auto &s=*g.terrain;
         s.visitEast(g.player,0);run("eastern_overview");
         s.visitEast(g.player,6);run("crown");

@@ -210,6 +210,8 @@ Compare current direct lighting with queued, spatially cached lighting pages ins
 
 ### Retaining sky exposure across terrain edits
 
+GR-13 measured two reported underground sites with the original WQ1 and WQ2 shaders. [Paired views and control shaders](../../benchmarks/results/Caves.md) show that even returning distance at the hit cost over 75 ms on the +X probes. WQ3 retains occupancy corners and skips directional probes once the existing horizon already gives zero light. The eight matched images were unchanged. Follow the remaining long frames with per-frame timestamps during motion, edits and seam crossings. Keep GR-12 open for changing apertures and moving emitters.
+
 GR-12 is a deferred comparison from the owner's WQ2 notes on PlanetSmith lighting. The notes suggest separating sunlight, sky exposure and locally emitted light. They also suggest uniform regions, four-bit intensities, local propagation and independent moving-light pages. Treat these as hypotheses. The existing [PlanetSmith lead](../research/GPU_Rendering.md) supplied no implementation for this work.
 
 1. Use the [terrain shader](../../games/clearing/terrain.comp) and [terrain controls](../../benchmarks/results/Terrain_Light.md) as the repeated-probe baseline. Compare vertical exposure and retained sky samples against direct sun and directional sky probes on the downs, in a sealed cave and through a wedge as it opens, grows and closes. Include a fine slit and an obstructed turn. [SpaceGraph](../../src/space_graph.cpp) can identify likely affected openings. A line to the light still requires an optical test through the actual solids.

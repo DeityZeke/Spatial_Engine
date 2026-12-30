@@ -813,7 +813,11 @@ std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> 
         throw std::invalid_argument("invalid heat array view");
     if (d.gridBits && view.highlight < 2)
         throw std::logic_error("packed preview is lab only");
-    if (view.highlight >= 6 && (d.hasSecond || d.gridBits || d.sampleCount != constructionFloats))
+    // Compute-only page views can address a projection in the writable
+    // tail with two flag bits. Construction uses a separate sample buffer.
+    bool pageProjection=d.pull && !d.pass && !d.sampleCount &&
+        (view.highlight>>2)>=d.nodeBytes/4 && (view.highlight>>2)<d.indexCount;
+    if (!pageProjection && view.highlight >= 6 && (d.hasSecond || d.gridBits || d.sampleCount != constructionFloats))
         throw std::invalid_argument("invalid construction view");
     if (view.highlight >= 2 && view.highlight <= 5)
         view.time = float(d.gridBits);

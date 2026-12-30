@@ -30,6 +30,19 @@ void drawTerrain(Game &g,Vulkan &renderer) {
                  <<" prepare+publish_ms "<<Profiler::elapsed(start)<<'\n';
     }
     preview::Camera cam{};
+    const auto projected=t.projectCorners(changed);
+    if(!projected.empty()) {
+        std::vector<Vulkan::Write> writes;
+        for(size_t i=0;i<projected.size();) {
+            auto first=projected[i++];
+            while(i<projected.size() && projected[i]==projected[i-1]+1)++i;
+            unsigned offset=first*Terrain::stencilPage;
+            size_t count=(projected[i-1]+1-first)*Terrain::stencilPage;
+            writes.push_back({Terrain::stencilStart+offset,std::span(t.stencil).subspan(offset,count)});
+            g.profile.pending.upload+=count*4;
+        }
+        renderer.uploadWords(writes);
+    }
     if(auto s=t.formation()) {
         cam.oxygenStrain=float(Terrain::strataStart);
         cam.hillX=float(s->layout().x.size());
@@ -65,7 +78,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     }
     if(t.uplands) {
         auto &east=*t.uplands;
-        cam.highlight=1;
+        cam.highlight=east.fork()?2:1;
         std::vector<Vulkan::Write> writes;
         east.publish([&](unsigned offset,auto data){
             writes.push_back({Terrain::uplandStart+offset,data});
@@ -75,6 +88,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         if(!Uplands::contains(w.eye,240))east.retire();
     }
     auto d=w.forward();
+    cam.highlight|=Terrain::stencilStart<<2;
     for(int a=0;a<3;++a) {
         cam.eye[a]=float(w.eye[a]);
         cam.forward[a]=float(d[a]);
@@ -184,9 +198,28 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     const char *mode=t.section?"Section":t.follow?"Surface":"Flight";
     if(t.eastern(w.eye)) {
         auto &east=*t.uplands;
-        line(14,14,mint,"EAST    /    %s    /    %s",east.land().regionName(w.eye.x,w.eye.z),mode);
+        if(!t.atFork(w.eye))line(14,14,mint,"EAST    /    %s    /    %s",east.land().regionName(w.eye.x,w.eye.z),mode);
         line(14,46,cream,"X %.1f   Y %.1f   Z %.1f m",w.eye.x,w.eye.y,w.eye.z);
-        if(t.tarns(w.eye)) {
+        if(t.atFork(w.eye)) {
+            auto &q=*east.fork();
+            auto &s=q.state();
+            line(14,14,mint,"DRY FORK    /    %s    /    %s",mode,t.paused?"Paused":"Live");
+            line(14,78,sand,"Feed   %s     Gate   %s     Branch   %s",
+                 s.feed>0?"Upper":s.feed<0?"Lower":"Off",s.closed?"Closed":"Open",s.branch?"Open":"Off");
+            line(14,110,cream,"Gate  %+.2f     Exit  %.2f     Side  %.2f m3/s",s.flux,s.outflow,s.diversion);
+            line(694,14,cream,"Supply   %.1f m3",s.supply.kg*.001);
+            line(694,46,mint,"In transit   %.1f m3",q.stored()*.001);
+            line(694,78,cream,"Exit   %.1f m3",s.exit.kg*.001);
+            line(694,110,sand,"Side   %.1f m3",s.side.kg*.001);
+            if(t.ledger) {
+                constexpr unsigned row=Uplands::Fork::gate-1;
+                line(14,146,mint,"Gate depth   %.2f m    Speed  %+.2f m/s",
+                     std::max(0.,q.level(row)-q.bottom(row)),q.velocity(row));
+                line(694,146,mint,"Water time  %.1f s",s.ticks/60.);
+            }
+            caption(14,438,"F Upper feed   T Stop   R Lower feed   X Gate   V Branch   K Recover   Space Views",cream);
+            caption(14,470,"P Pause    N Step    O +5 s    I Flow    C Section    F5 Save    F9 Load",sand);
+        } else if(t.tarns(w.eye)) {
             auto &q=east.water();
             auto &s=q.state();
             line(14,78,sand,"Pass  %.2f m    %u / %u cuts    %s",q.sill(),s.cuts,q.cutLimit,
@@ -208,7 +241,8 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             caption(14,470,"X Grade ground    R Undo    C Section    B Inspect    F5 Save    F9 Load",sand);
         }
         if(GetTickCount64()<g.until && *g.notice)caption(14,184,g.notice,sand);
-        caption(14,502,"PgUp  Eastern ranges    Tab  High Tarns    , / .  Tour    PgDn Chamber    Home Vista",cream);
+        if(east.fork())caption(14,502,"PgUp East    Tab Tarns    Space Dry Fork    , / . Tour    PgDn Chamber    Home Vista",cream);
+        else caption(14,502,"PgUp  Eastern ranges    Tab  High Tarns    , / .  Tour    PgDn Chamber    Home Vista",cream);
         caption(14,534,"WASD Fly   Q E Height   Drag / arrows Look   Shift Fast   G Follow   H Hide   Esc Exit",mint);
         return;
     }

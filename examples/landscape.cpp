@@ -41,6 +41,7 @@ double bluff(double z) {
 // profiles, never station coordinates or the identity of a solution.
 struct Relief {
     double peak{},spur{},mesa{},gully{},fin{},knoll{},hollow{},tor{};
+    double drumlin{},kettle{},hummock{},dune{};
     void include(const P::Feature &p,double x,double z,double weather,bool raw) {
         double dx=x-p.x,dz=z-p.z;
         double u=(dx*p.ca+dz*p.sa)/p.rx,v=(dz*p.ca-dx*p.sa)/p.rz;
@@ -81,12 +82,90 @@ struct Relief {
             hollow+=p.rise*(.17*rim*(1.-u)-sq(envelope(1.85*radial)));break;
         }
         case P::tor: tor=std::max(tor,p.rise*ease(1.,.08,radial));break;
+        case P::drumlin: {
+            // Short blunt head, long tail. Material follows the tilted flank.
+            double lateral=v/(.76-.23*u);
+            double hill=envelope(u*u+lateral*lateral);
+            drumlin=std::max(drumlin,p.rise*hill*(.82-.56*u));
+            break;
+        }
+        case P::kettle: kettle=std::max(kettle,p.rise*sq(envelope(radial)));break;
+        case P::hummock: hummock=std::max(hummock,p.rise*sq(envelope(radial)));break;
+        case P::dune: {
+            // The long axis lies across the transport direction. The
+            // leeward slip face is steeper than the windward ramp.
+            double crest=.31+.14*std::sin(6*u)+.08*weather;
+            double face=v<crest?(v+1.)/(crest+1.):(1.-v)/(1.-crest);
+            dune=std::max(dune,p.rise*face*ease(1.,.70,std::abs(u)));
+            break;
+        }
         default: valid(false);
         }
     }
 };
 
-L::Station sample(const spatial::Geology &g,int ix,int iz,std::span<const P::Feature> features,bool raw) {
+// Regional influences only shape the starting ground. The compact
+// result remains one elevation and one cover material per station.
+void regionalRelief(double x,double z,double field,double macro,double w,const Relief &p,
+                    double &h,Rock &rock,L::Province &name) {
+    if(x<950 || z<480 || z>1800)return;
+    // Former ice path along +Z. A winding gravel ridge crosses the
+    // field of streamlined till hills and spills onto a lower apron.
+    if(z<940) {
+        double u=x-1138,v=z-722;
+        double d=sq((u-10.*macro)/166.)+sq(v/213.);
+        if(d>=1.)return;
+        double blend=ease(1.,.47,d);
+        double axis=u-14.*std::sin(v*.039)-7.*std::cos(v*.074);
+        double spread=ease(24.,103.,v);
+        double ridge=ease(23.,1.,std::abs(axis)+2.*w)*(1.-spread);
+        double terrace=124.-.031*v+1.7*macro+.47*w-5.*spread;
+        double hill=p.drumlin-p.kettle+ridge*13.;
+        h=std::lerp(h,terrace+hill,blend);
+        if(blend>.46) {
+            name=L::foreland;
+            if(ridge>.18 || (spread>.45 && std::abs(axis)<spread*69.+field*15.))
+                rock=std::abs(axis)>25.+7.*macro?Rock::sand:Rock::gravel;
+            else rock=p.kettle>.95?Rock::clay:Rock::soil;
+        }
+        return;
+    }
+    if(z<=1300)return;
+    // Continuous warmth and wetness tendencies are authoring hints.
+    // They are not stored water, soil saturation or weather readings.
+    double warm=1.-ease(93.,185.,h);
+    double moisture=ease(1520.,1100.,x+38.*macro+16.*field);
+    if(x<1390) {
+        double u=x-1184,v=z-1468;
+        double d=sq((u+.22*v)/180.)+sq(v/136.)+.04*field+.053*macro;
+        if(d>=1.)return;
+        double blend=ease(1.,.56,d);
+        double bank=ease(.27,.51,d+.025*w);
+        double floor=88.+.40*d+.28*field+.12*w+.09*macro;
+        double hummock=p.hummock*(.65+.35*moisture);
+        h=std::lerp(h,floor+bank*2.6+hummock,blend);
+        if(blend>.48) {
+            name=L::marsh;
+            rock=moisture>.48 && bank<.5 && hummock<.65?Rock::clay:Rock::soil;
+        }
+        return;
+    }
+    // A sand apron below the sandstone escarpments. The lee of each
+    // crest grades into a bare trough or a gravel window at the margin.
+    double u=x-1584,v=z-1640;
+    double d=sq((u+.12*v)/186.)+sq(v/144.)+.035*field;
+    if(d>=1.)return;
+    double blend=ease(1.,.50,d);
+    double dry=(1.-moisture)*(.84+.16*warm);
+    double apron=104.-.075*v+.017*u+1.7*macro+.54*field;
+    h=std::lerp(h,apron+dry*p.dune,blend);
+    if(blend>.48) {
+        name=L::dunes;
+        rock=dry*blend>.61 || p.dune>2.?Rock::sand:Rock::gravel;
+    }
+}
+
+L::Station sample(const spatial::Geology &g,int ix,int iz,std::span<const P::Feature> features,bool raw,bool regional) {
     double x=L::x0+ix*L::pitch,z=L::z0+iz*L::pitch;
     unsigned key=g.seed();
     double macro=texture(key+1,x,z,107),field=texture(key+2,x,z,48);
@@ -151,6 +230,7 @@ L::Station sample(const spatial::Geology &g,int ix,int iz,std::span<const P::Fea
             if(x<1216. && z<1280.)name=L::lakes;
         }
     }
+    if(regional)regionalRelief(x,z,field,macro,w,p,h,rock,name);
     int toEdge=std::min({ix,iz,L::n-1-ix,L::n-1-iz})*L::pitch;
     if(toEdge<148)h=std::lerp(g.relief(x,z),h,ease(0.,148.,toEdge));
     double q=std::round(16.*h);
@@ -159,7 +239,8 @@ L::Station sample(const spatial::Geology &g,int ix,int iz,std::span<const P::Fea
 }
 } // namespace
 
-LandscapePlan::LandscapePlan(unsigned seed,Profile profile,unsigned localPercent,std::optional<unsigned> omit):key(seed),raw(profile==Profile::rough) {
+LandscapePlan::LandscapePlan(unsigned seed,Profile profile,unsigned localPercent,std::optional<unsigned> omit)
+    :key(seed),raw(profile==Profile::rough),regional(profile==Profile::regional) {
     valid(localPercent<=100);
     auto place=[&](unsigned addr,Form form,double x,double z,double turn,double a,double b,double h) {
         if(omit==addr || (form>=gully && randomAt(seed,addr,30)*100.>=localPercent))return;
@@ -195,6 +276,35 @@ LandscapePlan::LandscapePlan(unsigned seed,Profile profile,unsigned localPercent
         else if(r(3)<.28)place(id,knoll,x,z,r(4),31.+42.*r(5),20.+28.*r(6),4.+9.*r(7));
         else if(r(3)<.34)place(id,tor,x,z,r(4),14.+10.*r(5),8.+10.*r(6),3.+8.*r(7));
     }
+    if(!regional)return;
+    // Use independent address ranges so previous candidates retain
+    // their identity when new local families are added.
+    constexpr double north=1.5707963267948966;
+    for(unsigned n=0;n<12;++n) {
+        unsigned id=2048+n;
+        auto r=[&](unsigned lane){return randomAt(seed,id,lane);};
+        double x=1138.+(n%4<2?-1.:1.)*(50.+44.*(n%2)+13.*r(1));
+        place(id,drumlin,x,596.+n/4*89.+27.*r(2),north+.19*r(3)-.10,
+              44.+25.*r(4),20.+11.*r(5),9.+12.*r(6));
+    }
+    for(unsigned n=0;n<5;++n) {
+        unsigned id=2112+n;
+        auto r=[&](unsigned lane){return randomAt(seed,id,lane);};
+        place(id,kettle,1060.+n*38.+9.*r(1),822.+33.*r(2),r(3),14.+9.*r(4),12.+11.*r(5),2.+6.*r(6));
+    }
+    for(unsigned n=0;n<28;++n) {
+        unsigned id=2176+n;
+        auto r=[&](unsigned lane){return randomAt(seed,id,lane);};
+        double angle=6.283185307179586*r(1),radius=.12+std::sqrt(r(2))*.50;
+        place(id,hummock,1184.+158.*radius*std::cos(angle),1468.+119.*radius*std::sin(angle),
+              -.23+r(3)*.65,9.+11.*r(4),7.+8.*r(5),.95+1.35*r(6));
+    }
+    for(unsigned n=0;n<7;++n) {
+        unsigned id=2240+n;
+        auto r=[&](unsigned lane){return randomAt(seed,id,lane);};
+        place(id,dune,1455.+n*43.+6.*r(1),1632.+r(2)*24.,-north-.12+.11*r(3),
+              107.+24.*r(4),25.+3.*r(5),9.+7.*r(6));
+    }
 }
 
 LandscapePlan::Tile LandscapePlan::generate(const spatial::Geology &g,int tx,int tz,bool cull) const {
@@ -211,11 +321,12 @@ LandscapePlan::Tile LandscapePlan::generate(const spatial::Geology &g,int tx,int
     }
     Tile result;
     for(int j=0;j<=L::tile;++j)for(int i=0;i<=L::tile;++i)
-        result[j*(L::tile+1)+i]=sample(g,tx*L::tile+i,tz*L::tile+j,cull?local:placements,raw);
+        result[j*(L::tile+1)+i]=sample(g,tx*L::tile+i,tz*L::tile+j,cull?local:placements,raw,regional);
     return result;
 }
 
-Landscape::Landscape(const spatial::Geology &g):Landscape(g,LandscapePlan(g.seed())) {}
+Landscape::Landscape(const spatial::Geology &g,bool regional)
+    :Landscape(g,LandscapePlan(g.seed(),regional?P::accepted:P::Profile::tempered)) {}
 Landscape::Landscape(const spatial::Geology &g,const LandscapePlan &plan):data(count) {
     for(int j=0;j<across;++j)for(int i=0;i<across;++i) {
         auto patch=plan.generate(g,i,j);
@@ -226,6 +337,26 @@ Landscape::Landscape(const spatial::Geology &g,const LandscapePlan &plan):data(c
 const Landscape::Station &Landscape::station(int i,int j) const {
     valid(i>=0 && i<n && j>=0 && j<n);
     return data[j*n+i];
+}
+std::uint32_t Landscape::cacheWord(int i,int j) const {
+    static_assert(std::size(regionNames)<=16 && unsigned(Rock::unknown)<=16);
+    auto s=station(i,j);
+    bool wet=wetStation(i,j);
+    valid(!wet || s.province==lakes);
+    return std::uint16_t(s.elevation) | (unsigned(s.cover)<<16) | (wet?0u:unsigned(s.province)<<20);
+}
+Landscape Landscape::readmit(std::span<const std::uint32_t> words) {
+    valid(words.size()==count);
+    Landscape out;
+    out.data.resize(count);
+    for(int j=0;j<n;++j)for(int i=0;i<n;++i) {
+        auto word=words[j*n+i];
+        auto label=wetStation(i,j)?lakes:Province((word>>20)&15);
+        auto cover=Rock((word>>16)&15);
+        valid(label<std::size(regionNames) && cover>Rock::air && cover<=Rock::granite);
+        out.data[j*n+i]={std::int16_t(word),cover,label};
+    }
+    return out;
 }
 const char *Landscape::regionName(double x,double z) const {
     if(!(x>=x0 && x<=x0+edge && z>=z0 && z<=z0+edge))return "";

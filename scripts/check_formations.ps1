@@ -103,18 +103,27 @@ $summary+="**$($east.Count) catalogue IDs** describe variants on the eastern she
 
 # Keep catalogue counts separate from occurrence counts. The archived
 # comparison drops one placement at a time to measure its contribution.
-$placements=Import-Csv -LiteralPath (Join-Path $dir '../../benchmarks/results/landscape/placements.csv')
-$mapping=[ordered]@{peak='MT-03';spur='MT-04';mesa='MT-09';gully='FL-04';tor='RK-08';knoll='PL-03';hollow='PL-07';fin='DR-08'}
+$placements=Import-Csv -LiteralPath (Join-Path $dir '../../benchmarks/results/regional/placements.csv')
+$mapping=[ordered]@{
+    peak='MT-03';spur='MT-04';mesa='MT-09';gully='FL-04';tor='RK-08';knoll='PL-03';hollow='PL-07';fin='DR-08'
+    drumlin='IC-06';kettle='IC-08';hummock='WL-08';dune='DR-03'
+}
 $seen=@{}
 foreach($p in $placements) {
     if ($p.id -cnotmatch '^\d+$' -or $seen.ContainsKey($p.id) -or !$mapping.Contains($p.form) -or
         $p.changed_vertices -notmatch '^\d+$' -or [int]$p.changed_vertices -lt 0) {
         throw "Invalid placement $($p.id)"
     }
-    $seen[$p.id]=$true
+    $seen[$p.id]=$p
 }
 $summary+=''
-$summary+='The [placement control](../../benchmarks/results/landscape/placements.csv) counts separate inputs for eight profiles. Each input has one primary ID here, even when its relief also contributes to another form.'
+foreach($prior in (Import-Csv -LiteralPath (Join-Path $dir '../../benchmarks/results/landscape/placements.csv'))) {
+    $current=$seen[$prior.id]
+    if (!$current -or $current.form -cne $prior.form -or $current.x -cne $prior.x -or $current.z -cne $prior.z) {
+        throw "Lost or moved prior placement $($prior.id)"
+    }
+}
+$summary+='The [placement control](../../benchmarks/results/regional/placements.csv) counts separate inputs for twelve profiles. Each input has one primary ID here, even when its relief also contributes to another form. The [WQ2 control](../../benchmarks/results/landscape/placements.csv) retains the earlier results.'
 $summary+=''
 $summary+='| Profile | Primary ID | Placed | Changed at least one station |'
 $summary+='|---|---|---:|---:|'

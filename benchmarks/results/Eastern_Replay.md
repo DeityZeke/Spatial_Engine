@@ -2,6 +2,8 @@
 
 29 December 2026 · WQ2 · LAND-17 and WATER-24 · [Play](Landscape.md) · [Test](../../tests/range_replay.cpp) · [Replay rows](east/replay.csv) · [Timing samples](east/lifecycle.csv)
 
+To repeat the six-district survey on a newer build, set `SPATIAL_WQ2_TERRAIN=1` before starting a fresh client. The [current survey](Dry_Fork.md) uses SRV8.
+
 ## Matching two real saves
 
 From each fresh 1920 × 1080 Terrain client, press **P**, **Tab**, **X**, **X**, **N**, **F5**. Both runs had 48 undisturbed ticks before the pause. The manual step moved 52.415 kg east. Each **372-byte** save includes the two excavations, 259,200 kg of recovered soil and the state after that step. Loading with **F9** after **Home** returned to the paused flight view.

@@ -2,6 +2,8 @@
 
 29 December 2026 · WQ2 · [Play](../../games/clearing/README.md#terrain) · [Formation audit](../../docs/research/Formation_Coverage.md) · [Landscape measurements](Landscape_CPU.md) · [Water measurements](Lakes_CPU.md) · [Joint replay](Eastern_Replay.md)
 
+To repeat the six-district survey on a newer build, set `SPATIAL_WQ2_TERRAIN=1` before starting a fresh client. The [current survey](Dry_Fork.md) uses SRV8.
+
 ![The Eastern Ranges from the starting viewpoint. Sandstone bluffs and a granite ridge enclose a grassy valley, three lakes and a gravel wash.](east/grid-east0.jpg)
 
 **One continuous 1,536 × 1,536 m region** now occupies 2.359296 km² of the existing 4 × 4 km Terrain survey. Fly to the lakes, lower the divide and change the direction of flow by filling the lower lake. Both games use the same ground for material queries, picking, movement, edits and hydraulic measurements.

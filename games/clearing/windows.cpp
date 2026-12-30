@@ -157,7 +157,17 @@ struct Inspection {
     }
 };
 #include "yard_view.inl"
+// Repeatable positions from the underground survey. The sight lines
+// bracket the entrance and tunnel since the original headings are unknown.
+void caveView(Terrain &t,Walker &w,unsigned pose) {
+    t.visit(w,1);
+    t.exact=false;
+    t.diagnostic=0;
+    t.torch=2;
+    w={pose<4?Vec{22.5,-8.1,761.7}:Vec{-284.9,3.6,444.3},1.57079632679*(pose%4),-.10};
+}
 struct Game {
+    unsigned cavePose{};
     explicit Game(Style provider) : style(provider) {
         world.stove.emplace();
         resetContacts();
@@ -248,13 +258,34 @@ struct Game {
             rockView=!rockView;
         }
         else if(rockView)rockKey(k);
+        else if(k==VK_OEM_5)caveView(*terrain,player,cavePose++%8);
         else if(k==VK_PRIOR) {
             if(terrain->uplands)terrain->visitEast(player,0);
             else {notice="Earlier survey    Start fresh for the eastern ranges";until=GetTickCount64()+2200;}
         }
+        else if(terrain->eastern(player.eye) && k==VK_SPACE) {
+            if(terrain->uplands->fork()) {
+                unsigned i=terrain->landmark>=Terrain::forkMark?terrain->landmark-Terrain::forkMark+1:0;
+                terrain->visitFork(player,i);
+            } else {notice="Earlier survey    Start fresh for Dry Fork";until=GetTickCount64()+2000;}
+        }
+        else if(terrain->atFork(player.eye) && (k=='F' || k=='T' || k=='R' || k=='K' ||
+                                               k=='V' || k=='X' || k=='O')) {
+            auto &reach=*terrain->uplands->fork();
+            if(k=='X')reach.toggleGate();
+            else if(k=='V')reach.toggleBranch();
+            else if(k=='T')reach.stop();
+            else if(k=='K')reach.recover();
+            else if(k=='O') {
+                for(unsigned i=0;i<300;++i)terrain->advance(true);
+                notice="Advanced all terrain sites by 5 s";until=GetTickCount64()+1100;
+            } else if(!reach.release(k=='R')) {
+                notice="Feed unavailable    K to recover water";until=GetTickCount64()+2000;
+            }
+        }
         else if(terrain->eastern(player.eye) && (k==VK_OEM_COMMA || k==VK_OEM_PERIOD || k==VK_TAB)) {
-            unsigned i=terrain->landmark>=54?terrain->landmark-54:0;
-            terrain->visitEast(player,k==VK_TAB?1:i+(k==VK_OEM_PERIOD?1:Uplands::poses-1));
+            unsigned i=terrain->landmark>=54 && terrain->landmark<Terrain::forkMark?terrain->landmark-54:0;
+            terrain->visitEast(player,k==VK_TAB?1:i+(k==VK_OEM_PERIOD?1:terrain->uplands->tourLength()-1));
         }
         else if(terrain->tarns(player.eye) && (k=='F' || k=='U' || k=='Y' || k=='T' ||
                 k==VK_OEM_4 || k==VK_OEM_6)) {
@@ -4390,7 +4421,7 @@ int play(Style style, int argc, char **argv) {
                       !v2 && !v3 && !v4 && !v5 && !v6 && !std::getenv("SPATIAL_PRIOR_TERRAIN");
             if(east) {
                 auto begin=Profiler::Clock::now();
-                g.terrain->populate();
+                g.terrain->populate(!std::getenv("SPATIAL_WQ2_TERRAIN"));
                 g.terrain->visitEast(g.player,0);
                 std::cout<<"Eastern ranges prepare_ms "<<Profiler::elapsed(begin)<<std::endl;
             } else g.terrain->visit(g.player,1);

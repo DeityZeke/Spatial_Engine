@@ -1,5 +1,6 @@
 #pragma once
 #include "lakes.hpp"
+#include "dry_fork.hpp"
 #include <optional>
 
 namespace clearing {
@@ -9,9 +10,12 @@ class Uplands {
 public:
     using Map=formations::Landscape;
     using Water=formations::Lakes;
+    using Fork=formations::DryFork;
     using Vec=spatial::Vec;
     static constexpr unsigned edges=4+Map::count,words=edges+257;
-    static constexpr int poses=12;
+    static constexpr unsigned forkWords=1+4*Fork::rows;
+    static constexpr unsigned poses=12, regionalPoses=15, forkPoses=4;
+    unsigned tourLength() const {return channel?regionalPoses:poses;}
     static bool contains(Vec p,double margin=0) {
         return p.x>=Map::x0-margin && p.x<Map::x0+Map::edge+margin &&
                p.z>=Map::z0-margin && p.z<Map::z0+Map::edge+margin;
@@ -19,14 +23,16 @@ public:
     static bool catchment(Vec p) {
         return std::abs(p.x-1088)<128 && std::abs(p.z-1152)<128;
     }
-    explicit Uplands(const spatial::Geology &);
+    explicit Uplands(const spatial::Geology &,bool regional=false);
     bool live() const {return map.has_value();}
     void admit(const spatial::Geology &);
     void retire();
     const Map &land() const {return map.value();}
     const Water &water() const {return bodies;}
     bool pump(unsigned side,double kg) {return bodies.pump(side,kg);}
-    void advance() {bodies.advance();}
+    Fork *fork() {return channel?&*channel:nullptr;}
+    const Fork *fork() const {return channel?&*channel:nullptr;}
+    void advance() {bodies.advance();if(channel)channel->advance();}
     double elevation(int i,int j) const;
     double top(double x,double z) const;
     spatial::Rock material(Vec) const;
@@ -39,19 +45,42 @@ public:
     std::optional<Vec> last() const;
     size_t storageBytes() const;
     spatial::save::Bytes checkpoint() const;
-    static Uplands restore(const spatial::Geology &,spatial::records::View);
+    static Uplands restore(const spatial::Geology &,spatial::records::View,bool regional=false);
 
-    // Changed row spans point into a stable packet until the next call.
+    // Read-only views into the CPU base cache and its mutable overlays.
+    // Changed row spans remain stable until the next call.
     template<class Emit> void publish(Emit emit) {
         auto levels=surfaceWords();
         if(packet.empty()) {
-            packet.resize(words);
+            packet.resize(words+(channel?forkWords:0));
             std::copy(levels.begin(),levels.end(),packet.begin());
             for(int j=0;j<Map::n;++j)for(int i=0;i<Map::n;++i)
                 packet[4+j*Map::n+i]=pack(i,j);
             packEdges();
+            if(channel) {
+                auto reach=forkSurface();
+                std::copy(reach.begin(),reach.end(),packet.begin()+words);
+            }
             emit(0u,std::span<const uint32_t>(packet));
         } else {
+            if(channel) {
+                auto reach=forkSurface();
+                // Consecutive changing rows share an upload. A dry band
+                // between a pulse and backwater remains untouched.
+                for(unsigned i=0;i<forkWords;) {
+                    unsigned start=i;
+                    while(i<forkWords) {
+                        unsigned end=i?i+4:1;
+                        if(std::equal(reach.begin()+i,reach.begin()+end,packet.begin()+words+i))break;
+                        i=end;
+                    }
+                    if(i>start) {
+                        std::copy(reach.begin()+start,reach.begin()+i,packet.begin()+words+start);
+                        emit(words+start,std::span<const uint32_t>(packet).subspan(words+start,i-start));
+                    }
+                    i+=i?4:1;
+                }
+            }
             if(!std::equal(levels.begin(),levels.end(),packet.begin())) {
                 std::copy(levels.begin(),levels.end(),packet.begin());
                 emit(0u,std::span<const uint32_t>(packet).first(4));
@@ -74,6 +103,7 @@ public:
 private:
     std::optional<Map> map;
     Water bodies;
+    std::optional<Fork> channel;
     std::vector<unsigned> history;
     std::map<unsigned,unsigned> cuts;
     spatial::Inventory receipts{};
@@ -83,6 +113,7 @@ private:
     uint32_t pack(int i,int j) const;
     void packEdges();
     std::array<uint32_t,4> surfaceWords() const;
+    std::array<uint32_t,forkWords> forkSurface() const;
     double bed(double x,double z,bool original) const;
     bool change(int i,int j,bool undo);
 };

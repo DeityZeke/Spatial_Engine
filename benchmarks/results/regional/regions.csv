@@ -1,0 +1,10 @@
+region,stations,relief_changed,cover_changed,max_height_delta_m,grade_le20pct_m2
+Crown Range,22784,0,0,0,1968
+Foothills,16603,0,0,0,4672
+Dry Fork,8931,0,0,0,48008
+High Tarns,4096,0,0,0,41472
+Rolling Downs,45922,2988,0,9.875,243560
+Ochre Bluffs,37008,671,0,68.125,44944
+Kettle Vale,5094,5069,1541,20.3125,32064
+Reed Hollow,3813,3811,1619,30.5,49216
+Amber Sands,3974,3973,3023,134.3125,5184

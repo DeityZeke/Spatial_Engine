@@ -1,6 +1,6 @@
 # Regional associations
 
-29 December 2026 · [Geographical formations](Geographical_Formations.md) · [Coverage by ID](Formation_Coverage.md) · [Regional trials](#regional-trials) · [Worked sequences](#worked-sequences) · [Research index](README.md) · [Implementation inventory](../Capability_Inventory.md#terrain-and-geology)
+30 December 2026 · [Geographical formations](Geographical_Formations.md) · [Coverage by ID](Formation_Coverage.md) · [Regional trials](#regional-trials) · [Worked sequences](#worked-sequences) · [Research index](README.md) · [Implementation inventory](../Capability_Inventory.md#terrain-and-geology)
 
 **A region can have several descriptions at once.** A coastal mountain range could be volcanic in origin, glaciated in its upper valleys and forested at lower elevations. A cold desert and a warm coast can both have dunes. Their sand can share a recipe while their neighbours, underlying rock and internal deposits differ.
 
@@ -97,17 +97,22 @@ The [Lower Mississippi](https://www.nps.gov/locations/lowermsdeltaregion/natreso
 
 ## Regional trials
 
-The 37 associations describe possible combinations. The [WQ2 eastern landscape](../../benchmarks/results/Landscape.md) places ingredients from five of them in six survey provinces. Province labels summarize nearby relief. A single grade, mountain axis or material unit can continue across a change of label. The associations below give **partial matches**. Climate, vegetation and geological history still need independent evidence.
+The 37 associations describe possible combinations. The [WQ2 eastern landscape](../../benchmarks/results/Landscape.md) placed ingredients from five of them in six survey provinces. WQ3 brings this to eight associations in nine provinces. Province labels summarize nearby relief. A single grade, mountain axis or material unit can continue across a change of label. The associations below give **partial matches**. Climate, vegetation and geological history still need independent evidence.
 
 | Inspect in Terrain | Related design | Present relationship | Open comparison |
 |---|---|---|---|
 | Crown Range and Foothills | RA-05 | MT-01 crest belt, MT-03 peaks and MT-04 spurs descend into MT-06. | Compare an actual walking pass with the low point of the skyline. |
 | Rolling Downs | RA-14 | PL-02 swells with local PL-03 knolls, PL-04 rock exposures and PL-07 hollows. | Check which of the shallow hollows close after all overlapping relief is applied. |
 | Ochre Bluffs | RA-20 | MT-09 remnants and DR-08 ribs among gullies and DR-12 broken relief. | Trace a marker bed through an incision. The present simplified cover cannot establish the proposed sedimentary sequence. |
-| Dry Fork | RA-25 | The FL-05 graded gravel wash and FL-09 benches give a dry channel profile beside the valley. | Test a sustained current, levees and a bypass. Surface relief alone gives no water inventory. |
+| Dry Fork | RA-25 | The FL-05 graded gravel wash and FL-09 benches provide the bed for a [128 m flowing reach](../../tests/dry_fork.cpp) in WQ3. | Connect the reach to additional surveyed sections and test overtopping. |
 | High Tarns | RA-30 | The FL-13 saddle between two pools and the separate FL-14 hollow exercise the proposed connection test. | Check seasonal inflow and a second outlet. The present trial uses a finite water reserve. |
+| Kettle Vale | RA-07 | WQ3 adds IC-06 aligned low hills, a sinuous IC-07 gravel crest, an outwash apron and IC-08 hollows. | Compare deeper deposits, stonier cores and free boulders. |
+| Amber Sands | RA-17 | Repeated DR-03 asymmetric ridges cross a DR-01 sand sheet below the older bluffs. | Compare the fixed four-metre mantle with exposed interdune bedrock. |
+| Reed Hollow | RA-26 | A dry WL-01 basin has low clay ground, WL-08 hummocks and a grassy bank. | Compare seasonal recharge and vegetation against the dry geometric control. |
 
-See [repeated placements](Formation_Coverage.md#read-the-totals), [per-province area and material](../../benchmarks/results/landscape/area.csv) and [shared-edge tests](../../tests/landscape.cpp). Red Basin remains an earlier [RA-18 and RA-20 comparison](../../benchmarks/results/Red_Basin.md). The new landscape leaves the volcanic, maritime and wetland associations open.
+The [three WQ3 trials](../../benchmarks/results/Regional_CPU.md) vary elevation, warmth tendency and moisture tendency across the existing region. Those inputs affect initial heights and the material of the top layer. The hills, sand and deposits remain in the generated material record after admission. A player excavation never reapplies a biome to the changed ground. Atmospheric and water inventories remain separate.
+
+See [repeated placements](Formation_Coverage.md#read-the-totals), [per-province area and material](../../benchmarks/results/regional/area.csv) and [shared-edge tests](../../tests/landscape.cpp). Red Basin remains an earlier [RA-18 and RA-20 comparison](../../benchmarks/results/Red_Basin.md). Volcanic and maritime trials remain open. Reed Hollow covers only the dry landforms of a wetland setting.
 
 ## Worked sequences
 

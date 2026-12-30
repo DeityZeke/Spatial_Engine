@@ -1,0 +1,8 @@
+client,reference,compare,changed_pixels,over_4,max_channel_delta,mean_channel_delta
+microvoxel,wallBase,wallCut,164982,93284,115,0.74106883
+microvoxel,wallBase,wallReturn,0,0,0,0.00000000
+traditional_3d,wallBase,wallCut,165068,93442,113,0.74224312
+traditional_3d,wallBase,wallReturn,0,0,0,0.00000000
+microvoxel,WQ2Base,WQ3Base,0,0,0,0.00000000
+microvoxel,WQ2Cut,WQ3Cut,0,0,0,0.00000000
+microvoxel,WQ2Return,WQ3Return,0,0,0,0.00000000

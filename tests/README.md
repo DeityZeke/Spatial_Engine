@@ -1,5 +1,12 @@
 # Acceptance tests
 
+## Dry Fork and cave views
+
+- [dry_fork](dry_fork.cpp) checks sloping sections, finite inventory, timing, flow controls and restart. [Measured histories](../benchmarks/results/Fork_CPU.md)
+- [fork_replay](fork_replay.cpp) accepts two optional SRV8 files saved after **P Space F** and six **O** steps on fresh terrain. It checks continued state while distant, section return, published faces and earlier saves. [Replay](../benchmarks/results/Fork_Replay.md)
+- [landscape](landscape.cpp) checks the new districts against the earlier recipe and full evaluation. [Regional measurements](../benchmarks/results/Regional_CPU.md)
+- [terrain_corners](terrain_corners.cpp) decodes each sampled bit independently from the metre pages. It checks edits, returns, horizontal seams, vertical shifts, chart exclusions and fresh reconstruction. [CPU and GPU checks](../benchmarks/results/Caves.md)
+
 ## Eastern Ranges
 
 [Landscape](landscape.cpp) checks two seeds, material integrals, seams, locality, a descending dry route and population selection. [Lakes](lakes.cpp) compares a four-part space graph, blocked pass and direct triangle integration with the wet owner. [Range replay](range_replay.cpp) checks the projection of each triangle, tour and walking, grades, sections, corruption, repeated retirement, mixed sites and full restart. Run without arguments for CTest or with both [real saves](../benchmarks/results/Eastern_Replay.md) for the paired check. The optional `--profile` reports nine complete terrain cycles.

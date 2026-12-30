@@ -24,12 +24,12 @@ Terrain::Terrain(bool withStrata,bool withBasin,formations::BasinSite::Recipe re
     if(withStrata)layers.emplace(formations::causeway(ground));
     if(withStrata && withBasin)district.emplace(ground,recipe);
 }
-void Terrain::populate() {
+void Terrain::populate(bool regional) {
     if(uplands)return;
     // Called only for a pristine survey. Old worlds keep the geometry
     // and cell receipts of their original format.
     records::valid(district && district->wedges() && cuts.empty() && !ground.count());
-    uplands.emplace(ground);
+    uplands.emplace(ground,regional);
 }
 void Terrain::visitEast(Walker &w,unsigned pose) {
     if(!uplands)return;
@@ -47,11 +47,14 @@ void Terrain::visitEast(Walker &w,unsigned pose) {
         {{906,126,796},{880,97,900}},
         {{1278,210,1370},{1580,225,1270}},
         {{1356,155,824},{1548,208,870}},
-        {{1265,302,1415},{1580,207,1272}}
+        {{1265,302,1415},{1580,207,1272}},
+        {{1108,191,868},{1136,120,716}},
+        {{1170,98,1466},{1146,89,1436}},
+        {{1694,169,1700},{1535,113,1635}}
     };
-    static_assert(std::size(views)==Uplands::poses);
+    static_assert(std::size(views)==Uplands::regionalPoses);
     uplands->admit(ground);
-    pose%=Uplands::poses;
+    pose%=uplands->tourLength();
     landmark=54+pose;
     survey.reset();beforeSlice.reset();
     section=follow=exact=false;
@@ -60,6 +63,33 @@ void Terrain::visitEast(Walker &w,unsigned pose) {
     eye.y=std::max(eye.y,uplands->top(eye.x,eye.z)+2.4);
     auto d=aim-eye;
     w={eye,std::atan2(d.x,d.z),std::atan2(d.y,std::hypot(d.x,d.z))};
+}
+void Terrain::visitFork(Walker &w,unsigned pose) {
+    if(!uplands || !uplands->fork())return;
+    uplands->admit(ground);
+    auto &reach=*uplands->fork();
+    using F=Uplands::Fork;
+    auto bed=[&](unsigned row) {
+        return Vec{reach.centerX(row),reach.bottom(row),F::z0+F::pitch*(.5+row)};
+    };
+    auto gate=bed(F::gate)-Vec{0,0,2};
+    struct View {Vec eye,aim;};
+    const View sites[]{
+        {gate+Vec{65,68,-9},gate},
+        {bed(0)+Vec{6,11,-11},bed(5)},
+        {gate+Vec{12,10,-17},gate},
+        {bed(F::rows-1)+Vec{-4,8,14},bed(F::rows-6)}
+    };
+    static_assert(std::size(sites)==Uplands::forkPoses);
+    pose%=Uplands::forkPoses;
+    auto [eye,aim]=sites[pose];
+    eye.y=std::max(eye.y,uplands->top(eye.x,eye.z)+2.4);
+    auto d=aim-eye;
+    w={eye,std::atan2(d.x,d.z),std::atan2(d.y,std::hypot(d.x,d.z))};
+    landmark=forkMark+pose;
+    survey.reset();beforeSlice.reset();
+    section=follow=exact=false;
+    diagnostic=0;torch=0;
 }
 std::vector<uint32_t> Terrain::atlas(const Geology &g) {
     records::valid(g.extent()==side && g.seed()==Geology::defaultSeed && g.count()==0);
@@ -436,6 +466,12 @@ void Terrain::toggleSection(Walker &w) {
         if(eastern(w.eye)) {
             beforeSlice=w;
             if(tarns(w.eye))w.eye=uplands->water().saddle();
+            else if(atFork(w.eye)) {
+                using F=Uplands::Fork;
+                auto &reach=*uplands->fork();
+                constexpr unsigned row=F::gate-1;
+                w.eye={reach.centerX(row),reach.bottom(row)+.6,F::z0+F::pitch*(.5+row)};
+            }
             else w.eye.y=uplands->top(w.eye.x,w.eye.z);
             w.yaw=w.pitch=0;
             return;
@@ -847,7 +883,8 @@ save::Bytes Terrain::checkpoint(const Walker &w) const {
     auto prior=districtRecord(w);
     if(!uplands)return prior;
     records::Writer out;
-    out.put(0x37565253);
+    // SRV8 selects the regional recipe and its independently retained reach.
+    out.put(uplands->fork()?0x38565253:0x37565253);
     bool bookmark=section && beforeSlice && eastern(beforeSlice->eye);
     out.put(unsigned(paused)|(landmark>=54 && eastern(w.eye)?(landmark-53)<<1:0)|
             (bookmark?256u:0u));
@@ -935,7 +972,8 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
     records::View east;
     unsigned eastControl=0;
     std::optional<Walker> easternReturn;
-    if(tag==0x37565253) {
+    const bool regional=tag==0x38565253;
+    if(tag==0x37565253 || regional) {
         eastControl=r.get();
         if(eastControl&256) {
             easternReturn=Walker{r.vec(),r.real(),r.real()};
@@ -944,7 +982,8 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
         east=r.take(r.get());
         r=records::openChecked(r.rest);
         tag=r.get();
-        records::valid(!east.empty() && (eastControl>>1)<=Uplands::poses &&
+        unsigned limit=regional?Uplands::regionalPoses+Uplands::forkPoses:Uplands::poses;
+        records::valid(!east.empty() && (eastControl>>1)<=limit &&
                        (tag==0x35565253 || tag==0x36565253));
     }
     records::View chamber;
@@ -1019,7 +1058,7 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
         if(!east.empty()) {
             records::valid(result.district->wedges());
             for(auto [x,y,z]:result.cuts)records::valid(!Uplands::contains({x+.5,y+.5,z+.5}));
-            result.uplands=Uplands::restore(g,east);
+            result.uplands=Uplands::restore(g,east,regional);
             if(eastControl>>1) {
                 records::valid(result.eastern(w.eye));
                 result.landmark=53+(eastControl>>1);

@@ -1,5 +1,9 @@
 # Benchmark workloads
 
+## Dry Fork and cave rendering
+
+[Hydraulic benchmark](results/Fork_CPU.md) measures travel, storage, gate response, reversal and scale. [Regional tests](results/Regional_CPU.md) measure elevation, materials, placement and readmission. Compare [world replay](results/Fork_Replay.md) with [eight paced views](results/Dry_Fork.md). The [cave study](results/Caves.md) retains two historical shaders, diagnostic variants and two clients at the same poses.
+
 ## Eastern Ranges
 
 [Landscape](results/Landscape_CPU.md#reproduce) compares full population with tile selection, two profiles and four densities. [Lakes](results/Lakes_CPU.md#reproduce) covers spill, lowering, overfill refusal, long runs and 1–1,000 independent copies. [Client replay](results/Eastern_Replay.md) reports tracked storage, publication and restart. [Seven views](results/Landscape.md) exercise both Vulkan clients.

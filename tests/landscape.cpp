@@ -46,7 +46,7 @@ void schedule(const Geology &g,const L &sheet) {
 
 void physical(const Geology &g,const L &s) {
     double cover=0,low=1e10,high=-1e10;
-    std::array<int,6> areas{};
+    std::array<int,std::size(L::regionNames)> areas{};
     for(int j=0;j<L::n;++j)for(int i=0;i<L::n;++i) {
         int x=L::x0+L::pitch*i,z=L::z0+L::pitch*j;
         double y=s.height(i,j);
@@ -136,6 +136,112 @@ void controls(const Geology &g,const L &s) {
     for(int j=168;j<=216;++j)for(int i=168;i<=216;++i)
         check(s.station(i,j)==control.station(i,j));
 }
+
+void retirement(const L &s) {
+    std::vector<std::uint32_t> words(L::count);
+    for(int j=0;j<L::n;++j)for(int i=0;i<L::n;++i) {
+        // Throw away all live edit data, even if every edited height
+        // would differ. Within the tarn window overwrite both labels.
+        unsigned k=j*L::n+i;
+        unsigned overlay=(k%65)<<24;
+        if(L::wetStation(i,j))overlay|=(k%16)<<20;
+        check((s.cacheWord(i,j)&overlay)==0);
+        words[k]=s.cacheWord(i,j)|overlay;
+    }
+    auto copy=L::readmit(words);
+    for(int j=0;j<L::n;++j)for(int i=0;i<L::n;++i)
+        check(copy.station(i,j)==s.station(i,j));
+    reject([&]{L::readmit(std::span(words).subspan(1));});
+    auto head=words[0];
+    words[0]=head|(15u<<20);
+    reject([&]{L::readmit(words);});
+    words[0]=head&~(15u<<16);
+    reject([&]{L::readmit(words);});
+}
+
+void unchanged(const Geology &g,const L &s) {
+    L old(g,false);
+    retirement(old);
+    P prior(g.seed(),P::Profile::tempered);
+    unsigned long long digest=0;
+    for(int n=0;n<L::across*L::across;++n) {
+        int id=(n*37+67)%(L::across*L::across);
+        auto tile=prior.generate(g,id%L::across,id/L::across);
+        unsigned long long part=0;
+        for(auto v:tile)part=33*part+std::uint16_t(v.elevation)+65536u*unsigned(v.cover)+1048576u*unsigned(v.province);
+        digest=digest*31+part;
+    }
+    // Archived WQ2 all/144 measurement for seed 3701.
+    if(g.seed()==Geology::defaultSeed)check(digest==2233566659212518948ULL);
+    for(int j=0;j<L::n;++j)for(int i=0;i<L::n;++i) {
+        int x=L::x0+4*i,z=L::z0+4*j;
+        auto before=old.station(i,j);
+        if((x>=816 && x<=908 && z>=924 && z<=1060) ||
+           L::wetStation(i,j) || before.province==L::lakes || before.province==L::wash ||
+           before.province==L::crests || before.province==L::foothills)
+            check(before==s.station(i,j));
+    }
+}
+
+// A threshold on a triangular surface has the same connectivity as
+// its vertices on that side of the threshold. A component touching
+// the measurement boundary could continue elsewhere. Omit it.
+unsigned enclosed(const L &s,int x0,int x1,int z0,int z1,double stage,bool above) {
+    using Point=std::pair<int,int>;
+    std::set<Point> open;
+    for(int z=z0;z<=z1;z+=4)for(int x=x0;x<=x1;x+=4) {
+        double h=s.height((x-L::x0)/4,(z-L::z0)/4);
+        if(above?h>stage:h<stage)open.emplace(x,z);
+    }
+    unsigned components=0;
+    while(!open.empty()) {
+        std::vector<Point> pending{*open.begin()};
+        open.erase(open.begin());
+        bool edge=false;
+        for(size_t k=0;k<pending.size();++k) {
+            auto [x,z]=pending[k];
+            edge|=x==x0 || x==x1 || z==z0 || z==z1;
+            for(auto [dx,dz]:{Point{-4,-4},{-4,0},{0,-4},{0,4},{4,0},{4,4}})
+                if(open.erase({x+dx,z+dz}))pending.emplace_back(x+dx,z+dz);
+        }
+        components+=!edge && pending.size()>=3;
+    }
+    return components;
+}
+void profiles(const L &s) {
+    auto high=enclosed(s,1020,1348,1336,1600,89.,true);
+    auto pockets=enclosed(s,1020,1272,792,888,114.,false);
+    auto bowl=enclosed(s,1000,1360,1324,1616,89.,false);
+    std::cout<<"Interior rises "<<high<<"   kettle floors "<<pockets<<"   bowls "<<bowl<<'\n';
+    check(high>=8 && pockets>=2 && bowl==1);
+    // Along a fixed probe line compare crest and flank relief over
+    // 12 m on each side, irrespective of placement order or spacing.
+    auto height=[&](int x,int z){return s.height((x-L::x0)/4,(z-L::z0)/4);};
+    // Independent projected bounds. Even if every partially crossed
+    // triangle at 88 m were full, the wholly lower faces at 88.25 m
+    // alone must cover at least four times as much ground.
+    int touched=0,full=0;
+    for(int z=1324;z<1616;z+=4)for(int x=1000;x<1360;x+=4) {
+        auto low=height(x,z),high=height(x+4,z+4);
+        for(double mid:{height(x+4,z),height(x,z+4)}) {
+            if(std::min({low,high,mid})<88.)touched+=8;
+            if(std::max({low,high,mid})<88.25)full+=8;
+        }
+    }
+    check(touched>0 && full>4*touched);
+    int crests=0,asymmetric=0;
+    for(int x=1460;x<1696;x+=4) {
+        double h=height(x,1640);
+        if(h<height(x-4,1640) || h<=height(x+4,1640))continue;
+        double up=h-height(x-12,1640),down=h-height(x+12,1640);
+        if(std::min(up,down)<1.)continue;
+        ++crests;
+        asymmetric+=down>up;
+        check(s.rock((x-L::x0)/4,(1640-L::z0)/4)==Rock::sand);
+    }
+    std::cout<<"Crests "<<crests<<"   steep lee "<<asymmetric<<'\n';
+    check(crests>=5 && asymmetric>=5);
+}
 } // namespace
 
 int main() {
@@ -145,11 +251,16 @@ int main() {
     physical(g,s);
     valleys(s);
     controls(g,s);
+    retirement(s);
+    unchanged(g,s);
+    profiles(s);
     auto other=Geology(4000,384,9201);
     L alt(other);
     schedule(other,alt);
     physical(other,alt);
     valleys(alt);
+    retirement(alt);
+    unchanged(other,alt);
     int different=0;
     for(int j=0;j<L::n;++j)for(int i=0;i<L::n;++i)
         different+=(s.station(i,j)!=alt.station(i,j));

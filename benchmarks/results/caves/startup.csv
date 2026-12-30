@@ -1,0 +1,5 @@
+client,run,compute_pipeline_ms,total_ms,first_gpu_ms
+microvoxel,fork-out.txt,5025.95,5940.75,189.485
+microvoxel,fork-pace.log,3.1379,736.707,7.14006
+traditional_3d,fork-out.txt,5163.78,6074.58,199.815
+traditional_3d,fork-pace.log,3.0356,726.953,6.54602

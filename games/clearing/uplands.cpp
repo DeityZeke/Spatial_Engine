@@ -4,9 +4,15 @@
 namespace clearing {
 using namespace spatial;
 
-Uplands::Uplands(const Geology &g):map(std::in_place,g),bodies(*map) {}
+Uplands::Uplands(const Geology &g,bool regional):map(std::in_place,g,regional),bodies(*map) {
+    if(regional)channel.emplace(*map);
+}
 void Uplands::admit(const Geology &g) {
-    if(!map)map.emplace(g);
+    if(map)return;
+    // Retirement keeps a CPU copy of the exact base stations. This is
+    // never read back from a device. A fresh load regenerates from seed.
+    if(packet.empty())map.emplace(g,channel.has_value());
+    else map=Map::readmit(std::span(packet).subspan(4,Map::count));
 }
 void Uplands::retire() {
     // Publish the last geometry change before its source leaves memory.
@@ -14,7 +20,8 @@ void Uplands::retire() {
 }
 size_t Uplands::storageBytes() const {
     return (map?map->storageBytes():0)+bodies.storageBytes()+history.capacity()*sizeof(unsigned)+
-           cuts.size()*sizeof(decltype(cuts)::value_type)+packet.capacity()*4;
+           cuts.size()*sizeof(decltype(cuts)::value_type)+packet.capacity()*4+
+           (channel?channel->storageBytes():0);
 }
 
 double Uplands::elevation(int i,int j) const {
@@ -80,6 +87,10 @@ void Uplands::dirty(int i,int j) {
 bool Uplands::change(int i,int j,bool undo) {
     if(!live() || i<=0 || j<=0 || i>=Map::n-1 || j>=Map::n-1 ||
        (i>=Water::i0-1 && j>=Water::j0-1 && i<=Water::i0+Water::cells+1 && j<=Water::j0+Water::cells+1))return false;
+    // Protect the accepted bed and one station around each bank.
+    int px=Map::x0+i*Map::pitch,pz=Map::z0+j*Map::pitch;
+    if(channel && px>=Fork::x0-Map::pitch && px<=Fork::x1+Map::pitch &&
+       pz>=Fork::z0-Map::pitch && pz<=Fork::z1+Map::pitch)return false;
     unsigned k=j*Map::n+i;
     if(!undo && (history.size()>=historyLimit || (cuts.contains(k) && cuts.at(k)>=16)))return false;
     // A knot belongs to six triangles. Integrating its linear basis
@@ -135,10 +146,10 @@ uint32_t Uplands::pack(int i,int j) const {
     int original=s.elevation,steps=int(std::round((original/16.-elevation(i,j))*16));
     auto zone=[&](bool lower) {return unsigned(bodies.owner(i,j,lower)+1);};
     records::valid(steps>=0 && steps<=64);
-    // 16 bits of height, 4 cover, 4 for two owners, 7 of lowering
-    // in sixteenths of a metre. Keep the original rock interface in place.
-    return uint16_t(original) | (unsigned(s.cover)<<16) | (zone(true)<<20) |
-           (zone(false)<<22) | (unsigned(steps)<<24);
+    static_assert(Map::wetFirst==Water::i0 && Map::wetFirst==Water::j0 &&
+                  Map::wetLast==Water::i0+Water::cells);
+    auto labels=Map::wetStation(i,j)?(zone(true)<<20)|(zone(false)<<22):0u;
+    return land().cacheWord(i,j) | labels | (unsigned(steps)<<24);
 }
 void Uplands::packEdges() {
     // Each lower triangle owns the publication of its three interfaces.
@@ -166,26 +177,59 @@ std::array<uint32_t,4> Uplands::surfaceWords() const {
     out[3]=std::bit_cast<uint32_t>(float(bodies.discharge()));
     return out;
 }
+std::array<uint32_t,Uplands::forkWords> Uplands::forkSurface() const {
+    std::array<uint32_t,forkWords> out{};
+    auto &s=channel->state();
+    out[0]=unsigned(s.closed) | (unsigned(s.branch)<<1);
+    auto encode=[](double x){return std::bit_cast<uint32_t>(float(x));};
+    for(unsigned i=0;i<Fork::rows;++i) {
+        auto stage=channel->level(i);
+        unsigned k=1+4*i;
+        out[k]=encode(stage);
+        out[k+1]=encode(channel->velocity(i));
+        if(stage<0.)continue;
+        out[0]|=4u;
+        // Render a continuous ribbon between measured sections. Average
+        // submerged depth along the sloping thalweg, integrating only the
+        // wet part of a shallow front. A dry row gets no surface at all.
+        double a=i?channel->bottom(i-1):channel->inletBottom(),b=channel->bottom(i);
+        double d=stage-b,drop=a-b;
+        double depth=d<drop?.5*d*d/drop:d-.5*drop;
+        out[k+2]=encode(a+depth);
+        out[k+3]=encode(b+depth);
+        if(i && channel->level(i-1)>0 && (i!=Fork::gate || !s.closed)) {
+            double edge=.5*(a+depth+std::bit_cast<float>(out[k-1]));
+            out[k-1]=out[k+2]=encode(edge);
+        }
+    }
+    return out;
+}
 save::Bytes Uplands::checkpoint() const {
     records::Writer r;
     r.put(Map::version);
     r.put(unsigned(history.size()));
     for(auto k:history)r.put(k);
+    if(channel) {
+        auto reach=channel->checkpoint();
+        r.put(unsigned(reach.size()));
+        r.data.insert(r.data.end(),reach.begin(),reach.end());
+    }
     auto wet=bodies.checkpoint();
     r.data.insert(r.data.end(),wet.begin(),wet.end());
     records::seal(r);
     return std::move(r.data);
 }
-Uplands Uplands::restore(const Geology &g,records::View bytes) {
+Uplands Uplands::restore(const Geology &g,records::View bytes,bool regional) {
     auto r=records::openChecked(bytes);
     records::valid(r.get()==Map::version);
     unsigned n=r.get();
     records::valid(n<=historyLimit);
-    Uplands out(g);
+    Uplands out(g,regional);
     for(unsigned i=0;i<n;++i) {
         auto k=r.get();
         records::valid(k<Map::count && out.change(k%Map::n,k/Map::n,false));
     }
+    if(regional)out.channel=Fork::restore(*out.map,r.take(r.get()));
     out.bodies=Water::restore(*out.map,r.rest);
     return out;
 }

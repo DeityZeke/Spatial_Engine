@@ -1,0 +1,11 @@
+phase,source_pages,projected_pages,bytes,host_us
+first,256,256,3145728,2155.1
+static,0,0,0,0.1
+edit,1,4,49152,27.2
+return,1,4,49152,27.1
+x_seam,16,32,393216,223.3
+vertical,256,256,3145728,1969
+travel,256,256,3145728,1828
+travel,256,256,3145728,1774.7
+travel,256,256,3145728,2704.2
+travel,256,256,3145728,1284.3

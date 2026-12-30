@@ -78,6 +78,10 @@ The survey keeps one 385 × 385 array while nearby. Each vertical column contain
 
 The terrain and liquid owners retain recipes, grades, inventory and measurements separately. Retiring the array invalidates detailed reads. Its last projection can still shade the horizon. [Checks](../benchmarks/results/Eastern_Replay.md) require the same continued flow and reconstructed terrain through retirement and restart. The survey uses one surface in this region. Multi-layer cave charts elsewhere retain their own contracts.
 
+[WQ3](../benchmarks/results/Regional_CPU.md) gives the eastern survey two reproducible terrain versions. Outside the tarn window the CPU station packet preserves the province in the four bits used for triangle owners inside that window. A return can decode the original height, cover and province locally. Apply the saved lowering and pass edits once. Cold loads still reconstruct from the recipe. [Checks](../benchmarks/results/Fork_Replay.md) compare recovery with fresh evaluation of both versions. The channel and its margin exclude ordinary grades.
+
+The older metre pages have a separate [corner projection](../benchmarks/results/Caves.md) to accelerate rendering. Samples crossing an 8 m tile edge depend on neighbours. Recompute the affected masks after a source update, preserving the exclusions for shaped charts. These words are disposable. Material queries, collision, storage and saves still read their original providers.
+
 ### Measuring an edited chart
 
 [measureSpace](../src/strata_space.cpp) intersects a finite box with the current [Strata](../src/strata.hpp) footprints. For each projected triangle, clip against its three vertical sides and split at the accepted floor, soffit and crest. The chart supplies clipped triangles for folded floors. Intersect occupied fragments with current [cut support](../src/excavation.hpp) and any open portions of the [passage](../src/rock_passage.hpp). Each outside fragment belongs to the first cutter plane it fails. Only rock inside the subtraction becomes additional free space. Then split remaining rock along bed planes, including inclined beds, or retain the material of the owning cell.

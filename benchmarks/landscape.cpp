@@ -109,6 +109,70 @@ unsigned long long digest(const P::Tile &tile) {
 }
 struct Sample {size_t bytes;unsigned long long value;};
 
+// Comparison against the archived WQ2 accepted profile. Province
+// counts by themselves do not measure the size of a transition zone.
+void regional(const Geology &g) {
+    L old(g,false),land(g);
+    std::cout<<"region,stations,relief_changed,cover_changed,max_height_delta_m,grade_le20pct_m2\n";
+    for(int p=0;p<int(std::size(L::regionNames));++p) {
+        int stations=0,relief=0,cover=0,low=0;
+        double delta=0;
+        for(int j=0;j<L::n;++j)for(int i=0;i<L::n;++i) {
+            auto &s=land.station(i,j);
+            if(int(s.province)!=p)continue;
+            ++stations;
+            auto &before=old.station(i,j);
+            relief+=s.elevation!=before.elevation;
+            cover+=s.cover!=before.cover;
+            delta=std::max(delta,std::abs(s.elevation-before.elevation)/16.);
+            if(i==L::n-1 || j==L::n-1)continue;
+            for(double h:{land.height(i+1,j),land.height(i,j+1)})
+                low+=8*(std::hypot(h-land.height(i,j),land.height(i+1,j+1)-h)<=.20*L::pitch);
+        }
+        std::cout<<L::regionNames[p]<<','<<stations<<','<<relief<<','<<cover<<','<<delta<<','<<low<<'\n';
+    }
+}
+void transects(const Geology &g) {
+    L land(g);
+    std::cout<<"profile,x,z,height_m,material\n";
+    for(auto [z,x0,x1]:{std::array{1640,1440,1720},std::array{716,1000,1280},
+                       std::array{1468,1020,1348},std::array{824,1024,1248}}) {
+        for(int x=x0;x<=x1;x+=4) {
+            int i=(x-L::x0)/4,j=(z-L::z0)/4;
+            std::cout<<land.regionName(x,z)<<','<<x<<','<<z<<','<<land.height(i,j)<<','<<Geology::name(land.rock(i,j))<<'\n';
+        }
+    }
+}
+void shelves(const Geology &g) {
+    L land(g);
+    std::cout<<"stage_m,full_m2,below_m2,touched_m2\n";
+    for(int step=0;step<=26;++step) {
+        double stage=87.75+.125*step;
+        double area=0.;
+        unsigned full=0,touched=0;
+        for(int z=1324;z<1616;z+=4)for(int x=1000;x<1360;x+=4) {
+            int i=(x-L::x0)/4,j=(z-L::z0)/4;
+            for(double mid:{land.height(i+1,j),land.height(i,j+1)}) {
+                std::array<double,3> y{land.height(i,j),mid,land.height(i+1,j+1)};
+                std::sort(y.begin(),y.end());
+                if(stage<=y[0])continue;
+                touched+=8;
+                if(stage>y[2]) {area+=8.;full+=8;continue;}
+                // Similar triangles at the high or low corner. Take
+                // the complement when two endpoints lie below stage.
+                if(stage<=y[1]) {
+                    double h=stage-y[0];
+                    area+=8.*h*h/((y[1]-y[0])*(y[2]-y[0]));
+                } else {
+                    double h=y[2]-stage;
+                    area+=8.-8.*h*h/((y[2]-y[1])*(y[2]-y[0]));
+                }
+            }
+        }
+        std::cout<<stage<<','<<full<<','<<area<<','<<touched<<'\n';
+    }
+}
+
 template<class F>
 void timed(std::string_view variant,int n,F work) {
     auto control=work();
@@ -145,6 +209,24 @@ void timing(const Geology &g,const P &plan) {
         for(int i=0;i<L::n;++i)sum=33*sum+std::uint16_t(s.station(i,i).elevation);
         return Sample{s.storageBytes(),sum};
     });
+    L ground(g);
+    std::vector<std::uint32_t> cache(L::count);
+    timed("cache_write",144,[&]{
+        for(int j=0;j<L::n;++j)for(int i=0;i<L::n;++i)cache[j*L::n+i]=ground.cacheWord(i,j);
+        return Sample{cache.size()*4,cache.front()};
+    });
+    timed("cache_read",144,[&]{
+        auto s=L::readmit(cache);
+        unsigned long long sum=0;
+        for(int i=0;i<L::n;++i)sum=33*sum+std::uint16_t(s.station(i,i).elevation);
+        return Sample{s.storageBytes(),sum};
+    });
+    timed("prior",144,[&]{
+        L s(g,false);
+        unsigned long long sum=0;
+        for(int i=0;i<L::n;++i)sum=33*sum+std::uint16_t(s.station(i,i).elevation);
+        return Sample{s.storageBytes(),sum};
+    });
     for(auto percent:{0u,25u,50u,100u}) {
         timed("density_"+std::to_string(percent),144,[&]{
             P trial(g.seed(),P::accepted,percent);
@@ -166,5 +248,8 @@ int main(int argc,char **argv) {
     else if(argc==2 && std::string_view(argv[1])=="--area")coverage(L(g));
     else if(argc==2 && std::string_view(argv[1])=="--rough")coverage(L(g,P(g.seed(),P::Profile::rough)));
     else if(argc==2 && std::string_view(argv[1])=="--placements")omissions(g,plan,L(g));
-    else throw std::invalid_argument("landscape_bench [--area | --rough | --placements]");
+    else if(argc==2 && std::string_view(argv[1])=="--regions")regional(g);
+    else if(argc==2 && std::string_view(argv[1])=="--profiles")transects(g);
+    else if(argc==2 && std::string_view(argv[1])=="--shelves")shelves(g);
+    else throw std::invalid_argument("landscape_bench [--area | --rough | --placements | --regions | --profiles | --shelves]");
 }

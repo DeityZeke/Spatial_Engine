@@ -13,8 +13,9 @@ layout(push_constant) uniform View {
     vec4 beacon;
     float airTime; uint samples;
     float chartStart,cols,rows,district,flatLight;
-    uint populated;
+    uint projection;
 };
+#define populated (projection&3u)
 // The same 00-11 diagonal and compact elevation as Uplands::bed.
 // Four hydraulic words precede the 385 x 385 shared station lattice.
 int highBase(){return int(abs(district))+288128;}
@@ -126,27 +127,28 @@ vec3 deposits(vec2 p){
 }
 // Extend each column's uppermost sample to remove only the terracing
 // of the original relief. Carved voids and the cave ceiling remain.
-float under(ivec3 p) {
-    p.y=min(p.y,int(floor(hill(p.xz)+.5))-1);
-    return float(cachedMaterial(p)>0);
-}
 float interior(vec3 p) {
     vec3 d=p-.5;
     ivec3 a=ivec3(floor(d));
     vec3 f=fract(d);
-    vec4 lo=vec4(under(a),under(a+ivec3(1,0,0)),under(a+ivec3(0,0,1)),under(a+ivec3(1,0,1)));
-    a.y++;
-    vec4 hi=vec4(under(a),under(a+ivec3(1,0,0)),under(a+ivec3(0,0,1)),under(a+ivec3(1,0,1)));
+    ivec2 page=(a.xz&127)>>3;
+    int y=(a.y+768)%192;
+    int k=int(projection>>2)+(page.x+16*page.y)*3072+(y>>2)*64+indexInTile(a.xz);
+    uint mask=(words[k]>>((y&3)*4))&255u;
+    vec4 lo=vec4((uvec4(mask)>>uvec4(0,1,2,3))&1u);
+    vec4 hi=vec4((uvec4(mask)>>uvec4(4,5,6,7))&1u);
     return bilinear(mix(lo,hi,f.y),f.xz);
+}
+float subsurface(vec3 p,float t) {
+    float wall=t>=53. ? .5-farVoid(p) : interior(p)-.5;
+    if(t>36. && t<53.) wall=mix(wall,.5-farVoid(p),smoothstep(36.,53.,t));
+    return wall;
 }
 float density(vec3 p,float t) {
     if(shapedPoint(p))return -1.;
     float h=elevation(p.xz,t)-p.y;
-    if(eastern(p.xz))return h;
-    if(h<=-.5)return h;
-    float wall=t>=53. ? .5-farVoid(p) : interior(p)-.5;
-    if(t>36. && t<53.) wall=mix(wall,.5-farVoid(p),smoothstep(36.,53.,t));
-    return min(h,wall);
+    if(h<=-.5 || eastern(p.xz))return h;
+    return min(h,subsurface(p,t));
 }
 vec3 terrainNormal(vec2 p,float t) {
     float b=blendAt(t);
@@ -198,7 +200,8 @@ float trace(vec3 d,out vec3 n,out int m,out float outdoors) {
         // Keep the length of the clear approach when the hit is far
         // inside a cliff. A cavity should fade with its surroundings.
         if(h>0.)outdoors=t;
-        if(h<=0. && density(p,t)>=0.) {
+        // A hit needs the sign only. The height test already succeeded.
+        if(h<=0. && !shapedPoint(p) && (eastern(p.xz) || subsurface(p,t)>=0.)) {
             float lo=prev,hi=t;
             [[dont_unroll]] for(int j=0;j<10;++j) {
                 float q=(lo+hi)*.5;
@@ -328,6 +331,10 @@ float skyAccess(vec3 p,float t) {
     vec2 v=vec2(.85,.53);
     [[dont_unroll]] for(int j=0;j<4;++j) {
         vec3 dir=vec3(v.x,.75,v.y);
+        // The first horizon sample alone can prove a zero contribution.
+        // Keep all near samples for every still-visible direction.
+        float angle=max(0.,(relief(p.xz+v*8.)-p.y)/8.);
+        if(angle>=1.05){v=vec2(-v.y,v.x);continue;}
         float reach=1.;
         if(t<48.) {
             // Use occupancy only for near occluders where the atlas
@@ -336,8 +343,7 @@ float skyAccess(vec3 p,float t) {
             float b=smoothstep(-.36,.46,density(p+dir*6.65,t+6.65));
             reach=1.-max(a,b)*(1.-smoothstep(37.,48.,t));
         }
-        float angle=0.;
-        [[dont_unroll]] for(float r=8.;r<100.;r*=3.) {
+        [[dont_unroll]] for(float r=24.;r<100.;r*=3.) {
             float h=relief(p.xz+v*r);
             angle=max(angle,(h-p.y)/r);
         }
@@ -608,6 +614,18 @@ vec3 landscape(vec3 d,out float distanceM) {
             low=mix(low,mix(sand,crag,.65*smoothstep(.64,1.,weight)),weight*clamp(.52+.48*bank+.14*tuft,0.,1.));
         }
         base=mix(stone*(.95+.28*grit+.13*fleck),low,pasture);
+        // Reed Hollow has shallow clay shelves and grass-topped hummocks.
+        // This surface pigment carries no liquid inventory.
+        if(populated==2u && abs(p.x-1184.)<169. && abs(p.z-1468.)<107.) {
+            vec2 hollow=vec2((p.x-1184.+.22*(p.z-1468.))/180.,(p.z-1468.)/136.);
+            float mask=1.-smoothstep(.44,.57,dot(hollow,hollow));
+            float groundHeight=p.y+.24*fleck+.22*(tuft-.5);
+            float shallow=1.-smoothstep(88.26,89.1,groundHeight);
+            vec3 clay=mix(vec3(.21,.184,.117),vec3(.51,.419,.275),field+.32*fleck);
+            vec3 sedge=mix(vec3(.132,.276,.196),vec3(.67,.641,.28),.14+.62*field+.35*fleck);
+            vec3 carpet=mix(sedge,clay,1.-smoothstep(88.,88.58,groundHeight));
+            base=mix(base,carpet*(.88+.31*stalks+.35*fleck),mask*shallow);
+        }
         base=mix(base,vec3(.82,.863,.889)*(.95+.17*fleck),frost*slope*(1.-ochre));
         float edge=poolAt(p.xz);
         if(edge> -500.)base=mix(base,vec3(.54,.444,.299)*(.94+.24*fleck),
@@ -747,6 +765,7 @@ vec3 tarnSurface(vec3 ray,float hit,vec3 behind) {
     }
     return mix(water,mist,1.-exp(-.00087*t));
 }
+#include "fork.glsl"
 bool mountain(vec3 d) {
     float t=53.;
     for(int i=0;i<410 && t<1950.;++i) {
@@ -806,7 +825,7 @@ void main(){
         float scale=wetArea.w<0.?-wetArea.w/160.:1./18.;
         vec3 offset=wetArea.w<0. && wetArea.x==1.?vec3(0.,-pix.y,pix.x):vec3(pix.x,-pix.y,0.);
         vec3 p=eye+offset*scale;
-        if(eastern(eye.xz))p=eye+vec3(pix.x,-pix.y,0.)*.085;
+        if(eastern(eye.xz))p=eye+vec3(pix.x,-pix.y,0.)*(forkView(eye.xz)?.024:.085);
         int m=material(ivec3(floor(p)));
         bool shaped=shapedPoint(p);
         if(shaped)m=strataSample(p);
@@ -814,7 +833,7 @@ void main(){
         if(eastern(p.xz)) {
             m=regionalRock(p);
             c=m==0?vec3(.075,.124,.177):rock(m,p,1.);
-            float level=poolAt(p.xz);
+            float level=max(poolAt(p.xz),forkStage(p.xz));
             if(m==0 && p.y<=level)c=level-p.y<.16?vec3(.72,.969,.94):vec3(.061,.465,.563);
         }
         if(probe.y<0. && m==0 && poolFootprint(p)) {
@@ -852,6 +871,7 @@ void main(){
         float depth;
         c=landscape(normalize(ray),depth);
         c=tarnSurface(normalize(ray),depth,c);
+        if(populated==2u && inspectMode==0.)c=forkSurface(normalize(ray),depth,c);
         if(probe.y<0. && inspectMode==0.)c=chamberSurface(normalize(ray),depth,c);
         if(samples>0u)c=windMarks(c,normalize(ray),depth<0.?1e6:depth);
         tile[gl_LocalInvocationIndex]=vec4(c,depth);

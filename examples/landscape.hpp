@@ -11,9 +11,10 @@ public:
     static constexpr int tile=32,across=(n-1)/tile;
     static constexpr unsigned version=1;
     static constexpr double lakeY=96.;
-    enum Province : std::uint8_t {crests,foothills,wash,lakes,plains,badlands};
+    enum Province : std::uint8_t {crests,foothills,wash,lakes,plains,badlands,foreland,marsh,dunes};
     static constexpr const char *regionNames[]={"Crown Range","Foothills","Dry Fork",
-                                               "High Tarns","Rolling Downs","Ochre Bluffs"};
+                                               "High Tarns","Rolling Downs","Ochre Bluffs",
+                                               "Kettle Vale","Reed Hollow","Amber Sands"};
     struct Station {
         std::int16_t elevation;
         spatial::Rock cover;
@@ -21,14 +22,26 @@ public:
         bool operator==(const Station &) const = default;
     };
 
-    explicit Landscape(const spatial::Geology &);
+    // WQ2 and WQ3 share the hydraulic bed and its version. The outer
+    // survey envelope selects whether the surrounding terrain expands.
+    explicit Landscape(const spatial::Geology &,bool regional=true);
     Landscape(const spatial::Geology &,const class LandscapePlan &);
     const Station &station(int i,int j) const;
+    // In-memory base cache. The upper byte is available for overlays.
+    // The 49x49 tarn window has one province, leaving four extra bits
+    // for two local triangle labels. No overlay participates in admission.
+    static constexpr int wetFirst=168,wetLast=216;
+    static constexpr bool wetStation(int i,int j) {
+        return i>=wetFirst && j>=wetFirst && i<=wetLast && j<=wetLast;
+    }
+    std::uint32_t cacheWord(int i,int j) const;
+    static Landscape readmit(std::span<const std::uint32_t>);
     double height(int i,int j) const {return station(i,j).elevation/16.;}
     spatial::Rock rock(int i,int j) const {return station(i,j).cover;}
     const char *regionName(double worldX,double worldZ) const;
     size_t storageBytes() const {return data.capacity()*sizeof(Station);}
 private:
+    Landscape()=default;
     std::vector<Station> data;
 };
 
@@ -36,16 +49,17 @@ private:
 // shared edge in isolation. Placement addresses are stable per recipe.
 class LandscapePlan {
 public:
-    enum Form {peak,spur,mesa,gully,fin,knoll,hollow,tor,forms};
-    static constexpr const char *names[]={"peak","spur","mesa","gully","fin","knoll","hollow","tor"};
+    enum Form {peak,spur,mesa,gully,fin,knoll,hollow,tor,drumlin,kettle,hummock,dune,forms};
+    static constexpr const char *names[]={"peak","spur","mesa","gully","fin","knoll","hollow","tor",
+                                         "drumlin","kettle","hummock","dune"};
     struct Feature {
         unsigned address;
         Form form;
         double x,z,ca,sa,rx,rz,rise;
     };
     // Controls for fixed-extent population, weathering and omission tests.
-    enum class Profile {rough,tempered};
-    static constexpr Profile accepted=Profile::tempered;
+    enum class Profile {rough,tempered,regional};
+    static constexpr Profile accepted=Profile::regional;
     explicit LandscapePlan(unsigned seed,Profile profile=accepted,unsigned localPercent=100,
                            std::optional<unsigned> omit={});
     using Tile=std::array<Landscape::Station,(Landscape::tile+1)*(Landscape::tile+1)>;
@@ -54,7 +68,7 @@ public:
     size_t storageBytes() const {return placements.capacity()*sizeof(Feature);}
 private:
     unsigned key;
-    bool raw;
+    bool raw,regional;
     std::vector<Feature> placements;
 };
 } // namespace formations
