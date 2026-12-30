@@ -1,5 +1,9 @@
 # Benchmark workloads
 
+## Wet chamber
+
+[Geometry and liquid](results/Wet_CPU.md#reproduction) uses `chamber_water_bench` for a one-hour sweep, collar checks, edit history and retained versus repeated geometry. [Replay](results/Wet_Replay.md) compares saved worlds. [Play and frame costs](results/Wet.md) cover both Vulkan clients with `SPATIAL_WET_STUDY=1`.
+
 ## Sloped excavations
 
 [GEO2k](results/Space_CPU.md#reproduction) uses `space_read_bench` with no options, `--reverse` and `--survey`. Compare complete reads and retained queries to a centre-sampling baseline. [Chamber views](results/Space.md) cover the two playable clients.

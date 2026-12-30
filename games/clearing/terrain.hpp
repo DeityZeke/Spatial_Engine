@@ -2,7 +2,7 @@
 #include "clearing.hpp"
 #include "geology.hpp"
 #include "strata.hpp"
-#include "../../examples/chamber.hpp"
+#include "../../examples/chamber_water.hpp"
 #include "terrain_water.hpp"
 #include "terrain_air.hpp"
 #include "../../examples/terrain_air_site.hpp"
@@ -72,6 +72,10 @@ public:
     bool carve(Box b,bool wedge);
     bool chamberView(Vec p) const {return survey && landmark==53 && nearOutcrop(p);}
     const char *visitChamber(Walker &);
+    const formations::ChamberWater *flood() const {return chamberLiquid?&*chamberLiquid:nullptr;}
+    const char *charge(double kg,unsigned side=0);
+    const char *lowerOutlet();
+    void ordinaryTool();
     void centreChamber(Walker &,bool side);
     std::optional<formations::ChamberSurvey> survey;
     int depthSteps=20;
@@ -118,7 +122,8 @@ public:
         return (district?district->regions[0].storageBytes()+district->regions[1].storageBytes()+
                 district->cutBytes()+basinWords.capacity()*4:0)+archive.capacity()+
                ground.storageBytes()+publishedChart.capacity()*4+pages.capacity()*sizeof(Page)+cuts.capacity()*sizeof(Cell)+
-               (water?water->storageBytes():0)+(air?air->storageBytes():0)+(layers?layers->storageBytes():0);
+               (water?water->storageBytes():0)+(air?air->storageBytes():0)+(layers?layers->storageBytes():0)+
+               (chamberLiquid?chamberLiquid->storageBytes():0);
     }
     void move(Walker &,double forward,double right,double up,double speed) const;
     Vec renderEye(Vec previous,Vec now,double fraction) const {
@@ -168,6 +173,7 @@ private:
     save::Bytes surveyRecord(const Walker &) const;
     bool followFormation(Vec previous,Vec &p,int steps) const;
     std::optional<TerrainWater> water;
+    std::optional<formations::ChamberWater> chamberLiquid;
     std::optional<TerrainAir> air;
     bool transfer(std::span<const Cell>,bool returning);
     std::vector<Page> pages;

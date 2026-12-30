@@ -73,6 +73,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     bool tool=t.atWall(w.eye);
     auto hit=g.show?t.target(w):std::optional<Terrain::Target>{};
     bool chamber=t.chamberView(g.player.eye);
+    auto wet=t.flood();
     auto cell=chamber?std::optional<Box>{}:t.aimedCell(w,hit);
     bool shaping=t.usingChisel(w,hit);
     auto chip=cell?t.basin()->preview(*cell,t.wedgeChisel):std::optional<StrataCell>{};
@@ -101,6 +102,17 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     cam.wind=float(g.style==Style::grid);
     cam.rain=float(g.show);
     cam.lit=float(t.diagnostic);
+    if(wet && length(w.eye-formations::Chamber::inside)<48.) {
+        // Both absolute levels are negative in this lab. The unclipped
+        // spans stay valid across camera motion and HUD changes.
+        cam.lamp[0]=float(wet->level(0));
+        cam.lamp[1]=float(wet->level(1));
+        if(chamber && t.section) {
+            double q=wet->discharge();
+            cam.fire[1]=q==0?0.f:float(std::copysign(1.+(wet->state().ticks%60)/60.,q));
+            cam.fire[2]=0.f;
+        }
+    }
     if(local) {
         if(t.waterDirty)publishWater(g,renderer);
         cam.lamp[2]=1.f+float(std::fmod(t.liquid()->seconds(),3600.));
@@ -159,6 +171,25 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     };
     const char *mode=t.section?"Section":t.follow?"Surface":"Flight";
     if(chamber) {
+        if(wet) {
+            auto &s=wet->state();
+            auto &port=wet->opening();
+            auto floor=formations::Chamber::room.lo.y;
+            double a=wet->level(0),b=wet->level(1);
+            line(14,14,mint,"WATER    /    %s    %.1f s    /    %s",t.paused?"Paused":wet->asleep()?"Settled":"Live",
+                 s.ticks/60.,t.wedgeChisel?"Wedge":"Box");
+            line(14,46,cream,"Room    %.1f / %.1f L    %.3f m",s.pools[0].kg,wet->limitKg(0),a-floor);
+            line(14,78,cream,"Shaft     %.1f / %.1f L    %.3f m",s.pools[1].kg,wet->limitKg(1),b-floor);
+            line(616,14,sand,"Tank  %.1f L    Displaced  %.2f L",s.reserve.kg,s.displaced);
+            line(616,46,mint,"To shaft    %+.2f L/s    Net    %+.1f L",1000*wet->discharge(),s.forward-s.reverse);
+            if(std::isfinite(port.sill()))
+                line(616,78,cream,"Sill    %.3f m    Wet    %.5f m2",port.sill()-floor,port.area(std::max(a,b)));
+            else caption(616,78,"Wall sealed",cream);
+            if(GetTickCount64()<g.until && *g.notice)caption(14,110,g.notice,sand);
+            caption(14,438,"F  Add 5000 L    [ ]  Room -/+ 250 L    U  Shaft +375 L    K  Recover    P  Pause    N  Step",mint);
+            caption(14,470,"X  Cut    Y  Wedge / box    O  Lower outlet    R  Undo    T  Slice    C  3D    F5 Save    F9 Load    H Hide",cream);
+            return;
+        }
         t.survey->update(*t.basin(),t.stage());
         auto &r=t.survey->reading;
         line(14,14,sand,"RED BASIN    /    Chamber    /    %s",t.section?(t.sideSlice?"Aperture":"Shaft section"):"Inside");
@@ -173,7 +204,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             line(676,78,mint,"Below level    %.5f m2",r->below);
         } else caption(14,46,"Survey unavailable    Check room and shaft",cream);
         if(GetTickCount64()<g.until)caption(14,110,g.notice,sand);
-        caption(14,438,"X  Cut wall    Y  Wedge / box    R  Undo wall cut    [ ]  Test depth    PgDn  Recenter",mint);
+        caption(14,438,"F  Fill 5000 L    U  Fill shaft    X  Cut wall    Y  Wedge / box    R  Undo    [ ]  Test depth",mint);
         caption(14,470,"T  Shaft / aperture    C  Section / 3D    Del  Outcrop    F5 Save    F9 Load    H Hide    Home Vista",cream);
         return;
     }
@@ -373,7 +404,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
                 "Del Outcrop   Ins Tower   End Mesa   Tab Wall   Enter , Hollow   X Cut   R Restore   I Stock",mint);
         if(shaping && t.basin()->overlapping())
             caption(14,470,t.section?"T  Switch side / front    C Return to tool":
-                    t.basin()->wedges()?"Y  Box / wedge    T  Grid / centered    C  Slice last cut    H  Hide":
+                    t.basin()->wedges()?"V  Terrain sizes    Y  Box / wedge    T  Grid / centered    C  Slice last cut    H  Hide":
                     "T  Grid / centered    X Cut new rock    C Slice last cut    H Hide",sand);
         else line(14,470,sand,"Comma / period  Tour    9 Stone gates    B Inspect    %s",views[t.diagnostic]);
     } else if(gorge) {

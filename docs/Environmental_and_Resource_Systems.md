@@ -243,6 +243,18 @@ Dust storm: dry liftable material + sufficient wind + particle transport. Firest
 
 ## 8. Fluids, irregular reservoirs and occupied pathways
 
+### Water through a shaped wall
+
+The [WQ1 experiment](../benchmarks/results/Wet.md) has one liquid owner for a room, shaft and reserve. It uses the [submerged connectivity contract](Spatial_Addressing_and_Query_Contracts.md#submerged-connectivity) independently for each side. The application prescribes the two supports, a plane half way through the wall, equal gas pressure and a finite top to the receiving volume. Each side owns the water in its adjacent half-channel. An opening has no separate inventory. The current intersection of the two free faces supplies every aperture.
+
+[SpaceFlow](../src/space_flow.cpp) takes disjoint vertical convex aperture polygons once per interface. Integrate horizontal width against `0.43 sqrt(2 g (H − max(y, L)))` over their wet heights in metres. H and L are the higher and lower surfaces and g is 9.81 m/s². Sign follows the higher surface. The submerged portion has uniform head. Above the tail the pressure falls to zero at the free surface. The [G2 comparison](../tests/space_flow.cpp) checks rectangular and triangular portions, partial drowning, an opening below both surfaces and multiple apertures. The model neglects wall friction, finite transit time, air compression, surface tension and inertia.
+
+At 60 Hz limit the predictor and trapezoidal update by available water above the lowest sill and free receiving capacity. Stop at equal head if the step would reverse. Move one liquid parcel with its sensible heat. The pump and rock replacement supply external work. Potential energy, pressure losses, momentum and work are outside this thermal ledger. A quiet owner retains time and skips numerical work until a fill, topology change or rebind. Archiving an immutable chart leaves a complete liquid model resident. With a stale live binding the host suspends that owner.
+
+For returning stone, stage the proposed geometry with the original receipt, measure remaining space at each **old** level and subtract it from that side's water volume. This is the displacement for a monotone contraction. Raise each pool locally to accommodate its own inventory. Reject the entire change if either would overflow, even when the opposite side has space. A seal preserves accumulated transfers. The laboratory undo returns the exact stone and can separate two wet stocks. It models neither the time to rebuild a wall nor material processing. [Failure cases](../tests/chamber_water.cpp) and [world history](../benchmarks/results/Wet_Replay.md) bound this policy.
+
+### Other reservoir and channel trials
+
 [The limestone trial](../benchmarks/results/Rock_Site.md) uses a common piecewise planar bed for liquid capacity and the solid receipt. The V-notch changes both the bowl's capacity and its opening. A return requires the original receipt and sufficient water capacity. The vented pools exchange mass and heat directly. In contrast the [terrain reach](../benchmarks/results/Terrain_Integration.md) can own water in flight. Both exchange modes can produce visible flow. Rendered sheets have no inventory of their own.
 
 **Connected sites · I2b.** A [shared bed stencil](../benchmarks/results/Twin_Pools.md) spans two natural depressions. Metadata selects test meters and observations. The current beds, levels and available mass determine direction. Count crossings at launch and assign pending drops once to the destination. Keep all wet excavations in the balance even outside both original footprints. One finite reserve supplies both sides.

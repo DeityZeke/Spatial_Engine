@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## Wet chamber
+
+[Reachability](reachable.cpp) checks the lower of two passes, disconnected pockets, oblique shapes and subdivision. [Discharge](space_flow.cpp) checks analytic and integrated flow, fine openings and bounded transfer. [Wet edits](chamber_water.cpp) verify stock, displacement, backwater and rejection. [Survey replay](wet_replay.cpp) checks seven complete snapshots across district retirement, restoration and undo. It optionally accepts the [two real client saves](../benchmarks/results/Wet_Replay.md) as arguments.
+
 ## Sloped excavations
 
 [Convex clipping](space_poly.cpp), [routes and apertures](space_graph.cpp), [chart stacks and shared passage](strata_space.cpp) and [excavated chamber](space_read.cpp) run engine-only. [Chisel](chisel.cpp) also tests the chamber camera, pinned cut, protected undo and restart. [World replay](chamber_replay.cpp) also accepts saves from both clients. See [measurements](../benchmarks/results/Space_CPU.md) and [play](../benchmarks/results/Space.md).

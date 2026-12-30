@@ -119,6 +119,7 @@ void Terrain::admitBasin() {
     if(archive.empty())return;
     auto next=formations::BasinSite::restore(ground,archive,false,true);
     records::valid(next.open()==archivedWall);
+    if(chamberLiquid)records::valid(chamberLiquid->requalify(next));
     district.emplace(std::move(next));
     save::Bytes().swap(archive);
     fullBasin=true;
@@ -142,6 +143,32 @@ const char *Terrain::visitChamber(Walker &w) {
     centreChamber(w,false);
     survey.emplace().update(*district,stage());
     return "";
+}
+void Terrain::ordinaryTool() {
+    constexpr auto sizes=formations::TerrainScales::ordinary;
+    double next=chiselSize()==sizes[0]?sizes[1]:chiselSize()==sizes[1]?sizes[2]:sizes[0];
+    chiselLevel=unsigned(std::ilogb(formations::TerrainScales::half/next));
+}
+const char *Terrain::charge(double kg,unsigned side) {
+    if(!district || !survey)return "PgDn    Visit chamber";
+    if(!kg) {
+        if(!chamberLiquid)return "Already dry";
+        for(unsigned i=0;i<2;++i)chamberLiquid->pump(i,-formations::ChamberWater::supplyKg);
+        chamberLiquid.reset();
+        return "Returned charge to tank    Dry test";
+    }
+    if(!chamberLiquid) {
+        if(kg<0)return "Room empty";
+        auto trial=formations::ChamberWater::create(*district);
+        if(!trial)return "Check chamber enclosure and shaft";
+        chamberLiquid=std::move(trial);
+    }
+    if(!chamberLiquid->current(*district))return "Water suspended    Geometry changed";
+    if(!chamberLiquid->pump(side,kg))return kg>0?"Full or tank empty":"Room empty";
+    return "";
+}
+const char *Terrain::lowerOutlet() {
+    return survey && carve(formations::ChamberWater::lower,false)?"Lower outlet cut":"No lower cut available";
 }
 void Terrain::centreChamber(Walker &w,bool side) {
     sideSlice=side;
@@ -348,6 +375,9 @@ const char *Terrain::pump(double kg,bool south) {
 }
 void Terrain::advance(bool single) {
     if(paused && !single)return;
+    // A retired district cannot receive edits. Its certified relationships
+    // remain usable independently of the camera and GPU residency.
+    if(chamberLiquid && (!district || chamberLiquid->current(*district)))chamberLiquid->advance();
     if(air)air->advance();
     if(!water)return;
     waterDirty|=water->active();
@@ -372,6 +402,10 @@ void Terrain::toggleSection(Walker &w) {
         w.pitch=w.yaw=0;
     } else if(beforeSlice && free(beforeSlice->eye)) {
         w=*beforeSlice;
+        if(chamberLiquid && chamberView(w.eye) && w.eye==Vec{-104.45,-8.25,630.625}) {
+            w.eye.y=-7.84;
+            w.pitch=-.24;
+        }
         beforeSlice.reset();
     } else if(!free(w.eye)) {
         auto col=profile(w.eye);
@@ -597,8 +631,10 @@ std::optional<Box> Terrain::aimedCell(const Walker &w,const std::optional<Target
 }
 bool Terrain::carve(Box box,bool wedge) {
     using Tool=formations::Outcrop;
-    if(!district || district->scars().size()>=Tool::playLimit ||
-       !district->carve(district->generation(),box,Tool::boxLimit,wedge))return false;
+    if(!district || district->scars().size()>=Tool::playLimit)return false;
+    if(chamberLiquid) {
+        if(!chamberLiquid->edit(*district,box,wedge,false))return false;
+    } else if(!district->carve(district->generation(),box,Tool::boxLimit,wedge))return false;
     dirtyChips=true;
     if(survey)survey->update(*district,stage(),box);
     return true;
@@ -614,6 +650,7 @@ const char *Terrain::excavate(const Walker &w) {
         if(!plan)return "Aim at the thin wall between the galleries";
         auto &site=*district;
         if(!site.excavate(site.generation(),*plan))return "Opening rejected";
+        if(chamberLiquid)records::valid(chamberLiquid->requalify(site));
         dirtyProfile|=plan->shift!=0;
         return "Passage open    R Return wall from outside the cut";
     }
@@ -624,6 +661,8 @@ const char *Terrain::excavate(const Walker &w) {
                 return "Chisel history full    R Restore last cut";
             if(!Tool::valid(*box,district->overlapping()))return "Tool crosses the rim    [ Smaller chisel";
             if(!carve(*box,wedgeChisel)) {
+                if(chamberLiquid && volume(intersection(*box,formations::ChamberWater::guard)))
+                    return "Water experiment protected    PgDn K to recover";
                 if(!district->overlapping())return "Earlier survey    Overlapping cut";
                 return district->preview(*box,wedgeChisel)?"Too many separate voids    R Restore":"No new rock inside the tool";
             }
@@ -636,6 +675,7 @@ const char *Terrain::excavate(const Walker &w) {
         if(district->protectedKnot(hit->region,q.knot) || !s.dig(s.revision(),q.knot,q.face.part))
             return "Protected rim, crossing or roof    Move along the path";
         basinChanged(hit->region,q.knot);
+        if(chamberLiquid && !hit->region)records::valid(chamberLiquid->requalify(*district));
         return "Cut    Recovered rock by layer";
     }
     if(hit->shaped) {
@@ -661,18 +701,22 @@ const char *Terrain::replace(const Walker &w) {
     if(usingChisel(w,hit)) {
         if(district->scars().empty())return "No chisel cuts to restore";
         auto last=district->scars().back();
-        if(chamberView(w.eye) && last!=formations::Chamber::tool)
+        if(chamberView(w.eye) && !formations::ChamberWater::pinned(last))
             return "Use Del for the full cut history";
         auto blocked=[&](Vec p){return district->restores(p);};
         if((!section && blocked(w.eye)) || (section && beforeSlice && blocked(beforeSlice->eye)) ||
            (lantern && blocked(*lantern)))return "Clear the cut and light first";
-        if(!district->mend(district->generation()))return "Return failed";
+        if(chamberLiquid) {
+            if(!chamberLiquid->edit(*district,last,false,true))
+                return "Return blocked    Drain water or recover with PgDn K";
+        } else if(!district->mend(district->generation()))return "Return failed";
         if(survey)survey->update(*district,stage(),last);
         dirtyChips=true;
         return "Last chisel cut restored";
     }
     if(district && district->open() && w.eye.y>=0 && district->passage.spans(w.eye) && w.eye.y<6) {
         if(!district->toggle(w.eye,lantern))return "Blocked    Clear the opening and light";
+        if(chamberLiquid)records::valid(chamberLiquid->requalify(*district));
         dirtyProfile|=district->opening().shift!=0;
         return "Returned original layers    Passage blocked";
     }
@@ -687,6 +731,7 @@ const char *Terrain::replace(const Walker &w) {
             return "Return blocked    Move away or remove light";
         basinChanged(i,s.cuts().back().knot);
         s=std::move(trial);
+        if(chamberLiquid && !i)records::valid(chamberLiquid->requalify(*district));
         return "Returned original layers";
     }
     if(localStock(w,hit)) {
@@ -729,7 +774,26 @@ save::Bytes Terrain::checkpoint(const Walker &w) const {
     bundle.data.insert(bundle.data.end(),bytes.begin(),bytes.end());
     bundle.data.insert(bundle.data.end(),out.data.begin(),out.data.end());
     records::seal(bundle);
-    return std::move(bundle.data);
+    if(!chamberLiquid)return std::move(bundle.data);
+    records::valid(!district || chamberLiquid->current(*district));
+    // SRV6 wraps an unchanged SRV5. The outer checksum binds both
+    // participants and the clock even when the chart is archived.
+    records::Writer wet;
+    wet.put(0x36565253);
+    bool chamber=chamberView(w.eye);
+    wet.put(unsigned(paused) | (chamber?2u|unsigned(sideSlice)<<2|unsigned(wedgeChisel)<<3|unsigned(section)<<4:0));
+    if(chamber && section) {
+        records::valid(beforeSlice.has_value());
+        wet.vec(beforeSlice->eye);
+        wet.real(beforeSlice->yaw);wet.real(beforeSlice->pitch);
+    }
+    wet.put(records::checksum(bytes));
+    auto state=chamberLiquid->checkpoint();
+    wet.put(unsigned(state.size()));
+    wet.data.insert(wet.data.end(),state.begin(),state.end());
+    wet.data.insert(wet.data.end(),bundle.data.begin(),bundle.data.end());
+    records::seal(wet);
+    return std::move(wet.data);
 }
 save::Bytes Terrain::surveyRecord(const Walker &w) const {
     records::Writer out;
@@ -762,6 +826,20 @@ save::Bytes Terrain::surveyRecord(const Walker &w) const {
 Terrain Terrain::restore(records::View bytes,Walker &camera) {
     auto r=records::openChecked(bytes);
     auto tag=r.get();
+    records::View chamber;
+    unsigned stopped=0,controls=0,owner=0;
+    std::optional<Walker> returnTo;
+    if(tag==0x36565253) {
+        controls=r.get();
+        stopped=controls&1;
+        records::valid(controls<32 && ((controls&2) || controls<2));
+        if(controls&16)returnTo=Walker{r.vec(),r.real(),r.real()};
+        owner=r.get();
+        chamber=r.take(r.get());
+        r=records::openChecked(r.rest);
+        tag=r.get();
+        records::valid(!chamber.empty() && tag==0x35565253);
+    }
     records::View formation,basin;
     if(tag==0x35565253) {
         basin=r.take(r.get());
@@ -843,6 +921,23 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
     if(lamp)records::valid(result.free(*lamp));
     result.lantern=lamp;
     result.paused=flags&1;
+    if(!chamber.empty()) {
+        records::valid(records::checksum(basin)==owner);
+        if(!liquid.empty() || !atmosphere.empty() || lamp)records::valid(stopped==unsigned(result.paused));
+        result.paused=stopped;
+        result.chamberLiquid.emplace(formations::ChamberWater::restore(*result.district,chamber));
+        if(controls&2) {
+            records::valid(result.nearOutcrop(w.eye) && section==returnTo.has_value());
+            if(returnTo)records::valid(result.free(returnTo->eye) && std::abs(returnTo->pitch)<=1.48 &&
+                                       std::abs(returnTo->yaw)<1.e8);
+            result.beforeSlice=returnTo;
+            result.landmark=53;
+            result.sideSlice=controls&4;
+            result.wedgeChisel=controls&8;
+            result.torch=1;
+            result.survey.emplace().update(*result.district,result.stage());
+        }
+    }
     result.ledger=flags&2;
     result.selectLakes=result.water?result.water->site()==lakes:result.atLakes(w);
     result.selectReach=result.water?result.water->site()==reach::site:result.atReach(w);

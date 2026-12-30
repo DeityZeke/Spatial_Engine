@@ -184,7 +184,8 @@ Keep the current colors and atmosphere as the baseline. The same material and ge
 
 The owner points to the craftsmanship of community builds in **EverQuest Next Landmark**. Aim for finely sculpted, editable geometry with deliberately pixelated material detail. Compare a characteristic profile at hand distance and across the clearing. Preserve intermediate shapes such as the ledges in a cliff, the spread of a root and the shoulder of an arch at both distances.
 
-- Try **7.8125 mm** for a fine study, eight engine addressing increments per cell. “8 mm” is shorthand. The game pitch remains open. Vary the material pattern's scale separately.
+- For [terrain and sculpting](../docs/Terrain_Scales.md), start ordinary landscaping at **250 mm**, refine through **125 mm** to **62.5 mm**, and reserve finer work for features such as carved trim, narrow drains and fractures. Carry slopes and deliberate facets across tool boundaries so the shape reads continuously.
+- The survey's finest physical sculpting pitch is **7.8125 mm**, eight engine addressing increments per cell. “8 mm” is shorthand. The everyday game asset pitch remains open. Vary the material pattern's scale separately.
 - Keep a uniform interior compact. Spend samples where the surface turns, the material changes or a player makes a cut. Inspect deliberately sharp seams alongside slopes, partial cells, bevels and curved approximations. Distinguish the supported shape templates from any experimental reconstruction.
 - Give granite fractures and irregular weathered planes, sandstone bedding, limestone cavities, sand a continuous fall, and worked stone a flat bearing face. Let wood taper and branch. These cues belong to art direction. Physical identity and inventory come from the applicable material owner.
 

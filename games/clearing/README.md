@@ -49,16 +49,22 @@ Each combination of shape, variant, placement, grid and slope has separate cuts.
 
 Open **[Microvoxel Terrain](../microvoxel/Terrain.cmd)** or **[Traditional 3D Terrain](../traditional_3d/Terrain.cmd)**. Both survey the same 4 km × 4 km landscape. The generator and transfer rules are shared. Saves are separate. This is the first site in the [reference world](../../docs/todo/Consolidation_and_Integration_Plan.md). The woodland cabin and earlier labs have their own worlds.
 
-**Chamber and shaft.** In a fresh survey press **Page Down**. This digs a 2 m room and an exterior shaft using 79 normal strokes. They share a 500 mm wall. Earlier survey recipes and conflicting cuts block setup. You can return to an existing chamber with the same key. The top left shows the full opening. The right side shows room capacity and open area below the test line. Shading marks all empty space below this elevation, even in isolated pockets. No liquid is placed.
+**Chamber and shaft.** In a fresh survey press **Page Down**. This digs a 2 m room and an exterior shaft using 79 normal strokes. They share a 500 mm wall. Earlier survey recipes and conflicting cuts block setup. You can return to an existing chamber with the same key. The top left shows the full opening. The right side shows room capacity and open area below the test line. Shading marks all empty space below this elevation, even in isolated pockets. The survey starts dry. Press **F** to run the [wet experiment](../../benchmarks/results/Wet.md). The room and the bottom 2.25 m of shaft have finite capacity and equal prescribed air pressure. The tank holds 9,000 L and stays separate from the river sites.
 
 | Key | Chamber experiment |
 |---|---|
 | **X** | Cut the wall at the pinned position. The first wedge exposes 0.125 m². |
 | **T**, **C** | Switch between the shaft and the opening in section. **C** takes you inside in 3D and back. |
-| **[ ]** | Move the depth line in 62.5 mm steps. Try four steps down from the initial 1.25 m. The opening still connects to the shaft, but the area below the line falls to zero. |
+| **F**, **U** | Add up to 5,000 L to the room or 375 L to the shaft. Both draw from the same tank. Start with **U X** for reverse flow. |
+| **O** | Cut a second rectangular opening 750 mm below the upper sill. Wait for equal levels with both ports open. Press **R** once to try reversing the flow. |
+| **P**, **N**, **K** | Pause or resume, advance one paused tick, or return both pools to the tank. **K** keeps the cuts. |
+| **[ ]** when wet | Return up to 250 L from the room to the tank or add up to 250 L. |
+| **[ ]** when dry | Move the depth line in 62.5 mm steps. Try four steps down from the initial 1.25 m. The opening still connects to the shaft, but the area below the line falls to zero. |
 | **Y X** | Change to the box and remove the other half. The sill stays 1 m above the floor. |
-| **R** | Undo one wall cut. Clear the camera and lamp first. **Delete** returns to normal outcrop tools and full undo history. |
-| **F5**, **F9** | Save or load the terrain slot. Press **Page Down** after loading to measure the chamber again. The overlay, test depth and tool selection are session controls. |
+| **R** | Return the last wall cut. Each side keeps its water. Drain some first if the replacement would overfill it. Clear the camera and lamp first. **Delete** returns to normal outcrop tools and full undo history. |
+| **F5**, **F9** | Save or load the terrain slot. Wet saves retain water, pause and chamber view. For a dry save press **Page Down** again after loading. The dry test depth is temporary. |
+
+The signed rate points toward the shaft when positive. The arrows show direction. **Net** counts water that crossed the wall since filling, excluding tank transfers. **Displaced** reports the water moved within both sides by the last wall change. Opening the room does not rewind earlier transfers. After **Delete**, **V** cycles the [ordinary terrain widths](../../docs/Terrain_Scales.md) of 250, 125 and 62.5 mm. The full chisel range still reaches 7.8125 mm.
 
 The [gallery](../../benchmarks/results/Space.md) shows how the section relates to the [measured areas](../../benchmarks/results/Space_CPU.md). **X** in this experiment always uses the wall position, including when looking elsewhere. Leave with **Delete** or **Home** to resume ordinary aiming.
 

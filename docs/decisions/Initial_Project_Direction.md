@@ -13,3 +13,5 @@ Accepted by the project owner on 2026-12-22 for this repository. These decisions
 The initial host has an AMD Ryzen 7 7800X3D, 32 GiB installed memory, NVIDIA GeForce RTX 4070 Ti SUPER with approximately 16 GiB VRAM, and Windows 10 Pro build 19045. This is the only available test machine at present. It establishes no minimum requirements. Reduced budgets on this machine can expose scaling problems but cannot qualify a low-end PC.
 
 Revisit these choices if portability checks, profiling, integration experiments or the owner's goals change. Record alternatives and evidence here or in a superseding decision. Multiplayer protocol, tick rate, lockstep, rollback, exact performance targets and game voxel scale remain open.
+
+**29 December 2026 clarification.** The [terrain and sculpting scale policy](../Terrain_Scales.md) establishes widths for survey tools in both games. The choice of everyday game asset pitch remains open.

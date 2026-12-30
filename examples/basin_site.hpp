@@ -2,6 +2,7 @@
 #include "red_basin.hpp"
 #include "outcrop.hpp"
 #include "strata_space.hpp"
+#include <atomic>
 
 namespace formations {
 // A player tool, in quarter metres and signed eighth metres. Every
@@ -58,6 +59,13 @@ private:
     Recipe recipe;
     BasinCut shape;
     spatial::Revision revision=1;
+    // Process-local publication identity. Copies can share a read until
+    // either copy accepts a new edit. Never serialize this value.
+    static uint64_t issue() {
+        static std::atomic<uint64_t> next{1};
+        return next.fetch_add(1,std::memory_order_relaxed);
+    }
+    uint64_t publication=issue();
     spatial::Excavation journal{Outcrop::bounds,512};
 public:
     std::array<spatial::Strata,2> regions;
@@ -121,11 +129,13 @@ public:
         if(expected!=revision || revision==UINT64_MAX || scars().size()>=strokeLimit() ||
            !outcrop() || !Outcrop::valid(b,overlapping()))return false;
         if((wedge && !wedges()) || !journal.cut(regions[0],b,overlapping(),maxBoxes,wedge))return false;
+        publication=issue();
         ++revision;
         return true;
     }
     bool mend(spatial::Revision expected) {
         if(expected!=revision || revision==UINT64_MAX || !journal.undo())return false;
+        publication=issue();
         ++revision;
         return true;
     }
@@ -133,6 +143,7 @@ public:
     // A single accepted cut owns both ledger entries. Reject stale
     // proposals before changing geometry, revision or the cached receipt.
     spatial::Revision generation() const {return revision;}
+    uint64_t publicationId() const {return publication;}
     bool excavate(spatial::Revision expected,BasinCut tool) {
         if(breached || revision!=expected || revision==UINT64_MAX || !tool.valid() ||
            (legacy() && tool!=BasinCut{}))return false;
@@ -146,6 +157,7 @@ public:
         }
         ++revision;
         breached=true;
+        publication=issue();
         return true;
     }
     bool toggle(spatial::Vec eye,std::optional<spatial::Vec> lamp) {
@@ -154,6 +166,7 @@ public:
         if(revision==UINT64_MAX || blocked(eye) || (lamp && blocked(*lamp)))return false;
         ++revision;
         breached=false;
+        publication=issue();
         return true;
     }
     spatial::Rock sample(spatial::Vec p) const {

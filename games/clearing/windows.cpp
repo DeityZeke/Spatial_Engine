@@ -238,10 +238,11 @@ struct Game {
         }
     }
     void terrainKey(int k) {
+        // Capture the current frame, including any edit refusal.
+        if(k==VK_F12) {capture=true;return;}
         priorEye.reset();
         until=0;
-        if(k==VK_F12) capture=true;
-        else if(k=='H') show=!show;
+        if(k=='H') show=!show;
         else if(k==VK_F6) {
             if(!specimen)specimen.emplace();
             rockView=!rockView;
@@ -250,6 +251,13 @@ struct Game {
         else if(k==VK_NEXT && terrain->hasBasin()) {
             notice=terrain->visitChamber(player);
             if(*notice)until=GetTickCount64()+2000;
+        }
+        else if(terrain->chamberView(player.eye) && (k=='F' || k=='U' || k=='K' || k=='O' ||
+                (terrain->flood() && (k==VK_OEM_4 || k==VK_OEM_6)))) {
+            if(k=='O')notice=terrain->lowerOutlet();
+            else if(k=='U')notice=terrain->charge(375,1);
+            else notice=terrain->charge(k=='K'?0:k=='F'?5000:k==VK_OEM_4?-250:250);
+            if(*notice)until=GetTickCount64()+1400;
         }
         else if(terrain->chamberView(player.eye) &&
                 (k=='T' || k=='Y' || k==VK_OEM_4 || k==VK_OEM_6)) {
@@ -274,6 +282,8 @@ struct Game {
                 until=GetTickCount64()+2200;
             }
         }
+        else if(k=='V' && !terrain->section && terrain->usingChisel(player,terrain->target(player)))
+            terrain->ordinaryTool();
         else if(k=='Y' && terrain->usingChisel(player,terrain->target(player))) {
             if(!terrain->basin()->wedges()) {
                 notice="Earlier survey    Start fresh for wedges";
@@ -355,7 +365,8 @@ struct Game {
                         notice="Terrain saved";
                     } else {
                         *terrain=Terrain::restore(save::read(file),player);
-                        notice=terrain->nearOutcrop(player.eye) && terrain->basin()->wedges()?
+                        notice=terrain->chamberView(player.eye)?"Restored chamber and water":
+                            terrain->nearOutcrop(player.eye) && terrain->basin()->wedges()?
                             "Restored terrain    PgDn Chamber":"Restored terrain and survey position";
                     }
                 }
@@ -4662,7 +4673,7 @@ int play(Style style, int argc, char **argv) {
             sample.targetHz = g.site ? (g.keys[VK_SHIFT]?320:20) : g.lab && !g.array ? 20 : 60;
             while (credit >= World::step) {
                 ++sample.steps;
-                if (g.geography ? false : g.terrain ? (g.rockView?!g.rockPaused:(g.terrain->liquid() || g.terrain->windField()) && !g.terrain->paused) : g.site ? false : g.array   ? !g.array->paused
+                if (g.geography ? false : g.terrain ? (g.rockView?!g.rockPaused:(g.terrain->liquid() || g.terrain->flood() || g.terrain->windField()) && !g.terrain->paused) : g.site ? false : g.array   ? !g.array->paused
                     : g.lab   ? (!g.lab->paused && (g.lab->ticks + 1) % 3 == 0)
                     : g.ridge ? !g.ridgePaused
                               : !g.paused)

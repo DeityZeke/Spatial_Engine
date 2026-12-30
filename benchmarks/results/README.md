@@ -1,5 +1,9 @@
 # Experimental results
 
+## Water through an excavated wall
+
+[Play and frame times](Wet.md) · [Capacity, discharge, edits and costs](Wet_CPU.md) · [Restart and district retirement](Wet_Replay.md)
+
 ## Chamber and shaft
 
 [Cut, enlarge, undo and reload](Space.md) · [CPU geometry, controls and costs](Space_CPU.md)

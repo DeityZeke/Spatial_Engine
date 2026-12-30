@@ -1,6 +1,7 @@
 #pragma once
 #include "shape_profiles.hpp"
 #include "excavation.hpp"
+#include "terrain_scales.hpp"
 
 namespace formations {
 // A bounded tool for the survey. The rock stays in its original chart.
@@ -8,7 +9,7 @@ namespace formations {
 struct Outcrop {
     static constexpr spatial::Box bounds{{-110,-10.0625,628},{-102,-.0625,636}};
     static constexpr unsigned capacity=128,historyLimit=100000,playLimit=4096,boxLimit=1024;
-    static constexpr double fine=1./128;
+    static constexpr double fine=TerrainScales::microvoxel; // historical stroke unit
 
     static void build(spatial::Strata::Layout &l) {
         // Four overlapping rises, with common corner heights and bends
@@ -44,7 +45,7 @@ struct Outcrop {
     }
     static bool valid(spatial::Box b,bool movable=false) {
         double side=b.hi.x-b.lo.x;
-        if(!(side>=fine && side<=.5))return false;
+        if(!(side>=fine && side<=TerrainScales::half))return false;
         int exponent;
         if(std::frexp(side,&exponent)!=.5)return false;
         return bounds.contains(b.lo) && b.hi.y<=bounds.hi.y && b.hi.x<=bounds.hi.x &&

@@ -75,6 +75,8 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
     if(unionStudy)file="union-"+file;
     bool wedgeStudy=basin && g.terrain->basin() && g.terrain->basin()->wedges() && std::getenv("SPATIAL_WEDGE_STUDY");
     if(wedgeStudy)file="wedge-"+file;
+    bool chamberStudy=basin && g.terrain->basin() && g.terrain->basin()->wedges() && std::getenv("SPATIAL_WET_STUDY");
+    if(chamberStudy)file="wet-"+file;
     std::ofstream out(dir/file);
     out.exceptions(std::ios::failbit|std::ios::badbit);
     out<<"scene,pass,cap,requested,effective,frames,wall_ms,loop_fps,p50_ms,p95_ms,p99_ms,max_ms,"
@@ -99,7 +101,7 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
             auto first=renderer.retire();
             if(startup.active)startup.finish(first);
         }
-        bool water=g.terrain && g.terrain->liquid();
+        bool water=g.terrain && (g.terrain->liquid() || g.terrain->flood());
         auto wet=water?g.terrain->checkpoint(g.player):save::Bytes{};
         save::Bytes reference;
         for(int pass=1;pass<=2;++pass) {
@@ -145,7 +147,8 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
                 frame=end;
             } while(ticks<target);
             auto wall=std::chrono::duration<double,std::milli>(frame-first).count();
-            auto state=water?g.terrain->liquid()->checkpoint(g.terrain->world()):save::Bytes{};
+            auto state=!water?save::Bytes{}:g.terrain->flood()?g.terrain->flood()->checkpoint():
+                       g.terrain->liquid()->checkpoint(g.terrain->world());
             if(pass==1)reference=state;
             else records::valid(reference==state);
             if(g.inspection && g.inspection->path!=g.inspection->requested)
@@ -161,7 +164,23 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
                <<','<<(water?records::checksum(state):0)<<','<<renderer.allocatedBytes()<<std::endl;
         }
     };
-    if(wedgeStudy) {
+    if(chamberStudy) {
+        auto &s=*g.terrain;
+        s.visitChamber(g.player);
+        records::valid(s.chamberView(g.player.eye));
+        s.excavate(g.player);
+        run("dry_section");
+        s.toggleSection(g.player);
+        g.player.eye.y=-7.84;g.player.pitch=-.24;
+        run("dry_room");
+        s.charge(5000);
+        records::valid(s.flood()!=nullptr);
+        run("wet_room");
+        s.toggleSection(g.player);
+        run("wet_section");
+        g.show=true;
+        run("wet_hud");
+    } else if(wedgeStudy) {
         auto &s=*g.terrain;
         auto cut=[&](bool wedge,const char *tag) {
             s.chiselLevel=wedge?0:1;

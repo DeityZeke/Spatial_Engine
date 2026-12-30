@@ -28,6 +28,8 @@ The storage provider may use another internal address scheme. It must still map 
 
 ## 2. Aligned grid ownership
 
+The [survey scale table](Terrain_Scales.md#exact-sizes) expresses tool widths in engine increments. The standard 250 mm block spans 256 increments along each axis. The 62.5 mm landscaping step spans 64, and the 7.8125 mm sculpting step spans eight. Changing a tool preserves existing addresses and the provider's ownership rules.
+
 For local origin `o`, positive axis sizes `s`, and signed integer indices `i`:
 
 ```text
@@ -129,7 +131,13 @@ To join regions, keep their storage alive and immutable for the life of a `Space
 - `path(p,q)` asks about two points within the supplied supports. An endpoint outside coverage, on a solid or ambiguous between components gives no result. A known disconnected pair has infinite spill. Otherwise the spill value is the infimum stage reaching both probes via positive-area links. It includes both probe heights. A level **above** that value admits a route. A mere touch at the sill passes no area. Use low probes to find an outlet sill.
 - Convexity survives clipping below a horizontal plane. Sorting links by their lowest elevation and joining components in order finds the lowest pass even if the shortest route goes higher. The [detour test](../tests/space_graph.cpp) finds a 375 mm saddle in a 64 × 64 field with an 875 mm direct crest in both input orders.
 
-These are bounded geometric answers. They imply neither finite-body clearance nor any particular discharge, pressure, permeability or material transport. Qualification against solver control volumes is still open. See the [chart adapter](Spatial_Information_and_Representation.md#measuring-an-edited-chart) and [chamber experiment](../benchmarks/results/Space_CPU.md).
+These are bounded geometric answers. They imply neither finite-body clearance nor any particular discharge, pressure, permeability or material transport. The [two-pool trial](../benchmarks/results/Wet.md) qualifies a fixed control surface through a measured wall. Arbitrary control volumes remain open. See the [chart adapter](Spatial_Information_and_Representation.md#measuring-an-edited-chart) and [chamber experiment](../benchmarks/results/Space_CPU.md).
+
+#### Submerged connectivity
+
+Use [reachableCapacity](../src/reachable.hpp) for a finite elevation and a free seed below it. Include only parts joined to the seed through **positive shared area strictly below the elevation**. A path over a sill does not join the wet regions at equality. Sum the clipped pieces of the seed component once. A dry, ambiguous or solid seed, incompatible publication, missing region or unsupported query gives no answer. [Two 125 L pockets](../tests/reachable.cpp) illustrate the difference. At half depth with a closed web, the aggregate is 125 L while the seed reaches 62.5 L. The same distinction holds just at the tip of the opened wedge.
+
+[CapacityCurve](../src/reachable.cpp) certifies one settled pool. Immediately above each distinct floor, all parts with positive volume must be joined. As the level rises between floors, links can only be gained. Failure at any floor requires separate pools or a different solver. Integrate quadratic horizontal areas between vertex heights into cubic volume bands. Inversion uses a linear or quadratic solution where available and 56 bisections otherwise. Endpoints saturate for geometric queries. The liquid owner must reject overfill separately. Both measurement and construction consume current, compatible [edited space](#edited-space-queries).
 
 ## 6. Discovery and aggregation strategy
 
