@@ -77,6 +77,8 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
     if(wedgeStudy)file="wedge-"+file;
     bool chamberStudy=basin && g.terrain->basin() && g.terrain->basin()->wedges() && std::getenv("SPATIAL_WET_STUDY");
     if(chamberStudy)file="wet-"+file;
+    bool rangeStudy=basin && g.terrain->uplands && std::getenv("SPATIAL_RANGE_STUDY");
+    if(rangeStudy)file="east-"+file;
     std::ofstream out(dir/file);
     out.exceptions(std::ios::failbit|std::ios::badbit);
     out<<"scene,pass,cap,requested,effective,frames,wall_ms,loop_fps,p50_ms,p95_ms,p99_ms,max_ms,"
@@ -101,7 +103,7 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
             auto first=renderer.retire();
             if(startup.active)startup.finish(first);
         }
-        bool water=g.terrain && (g.terrain->liquid() || g.terrain->flood());
+        bool water=g.terrain && (g.terrain->liquid() || g.terrain->flood() || g.terrain->uplands);
         auto wet=water?g.terrain->checkpoint(g.player):save::Bytes{};
         save::Bytes reference;
         for(int pass=1;pass<=2;++pass) {
@@ -147,7 +149,8 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
                 frame=end;
             } while(ticks<target);
             auto wall=std::chrono::duration<double,std::milli>(frame-first).count();
-            auto state=!water?save::Bytes{}:g.terrain->flood()?g.terrain->flood()->checkpoint():
+            auto state=!water?save::Bytes{}:g.terrain->uplands?g.terrain->uplands->checkpoint():
+                       g.terrain->flood()?g.terrain->flood()->checkpoint():
                        g.terrain->liquid()->checkpoint(g.terrain->world());
             if(pass==1)reference=state;
             else records::valid(reference==state);
@@ -164,7 +167,21 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
                <<','<<(water?records::checksum(state):0)<<','<<renderer.allocatedBytes()<<std::endl;
         }
     };
-    if(chamberStudy) {
+    if(rangeStudy) {
+        auto &s=*g.terrain;
+        s.visitEast(g.player,0);run("eastern_overview");
+        s.visitEast(g.player,6);run("crown");
+        s.visitEast(g.player,9);run("bluffs");
+        s.visitEast(g.player,1);run("tarns");
+        for(int i=0;i<4;++i)s.excavate(g.player);
+        records::valid(s.uplands->water().state().cuts==4);
+        run("lowered");
+        s.visitEast(g.player,2);
+        g.show=true;
+        run("divide_hud");
+        s.toggleSection(g.player);
+        run("section");
+    } else if(chamberStudy) {
         auto &s=*g.terrain;
         s.visitChamber(g.player);
         records::valid(s.chamberView(g.player.eye));

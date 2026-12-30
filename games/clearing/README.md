@@ -49,6 +49,20 @@ Each combination of shape, variant, placement, grid and slope has separate cuts.
 
 Open **[Microvoxel Terrain](../microvoxel/Terrain.cmd)** or **[Traditional 3D Terrain](../traditional_3d/Terrain.cmd)**. Both survey the same 4 km × 4 km landscape. The generator and transfer rules are shared. Saves are separate. This is the first site in the [reference world](../../docs/todo/Consolidation_and_Integration_Plan.md). The woodland cabin and earlier labs have their own worlds.
 
+**Eastern Ranges.** Fresh surveys start above the new region. Fly continuously from the gravel wash and grassland into mountain country or sandstone bluffs. **Page Up** returns to the overview. Within the region **,** and **.** cycle twelve viewpoints. **Home** takes you back to the original vista. The first Vulkan launch after a shader change took about 39 seconds on the test machine. [Views and timings](../../benchmarks/results/Landscape.md)
+
+| Try this | What to watch |
+|---|---|
+| **Tab** in the east, then **P** | Inspect High Tarns while paused. The view looks toward decreasing Z, so the western lake is on the **right**. Press **.** once for the divide. |
+| **X** up to four times | Each cut lowers the central pass by 0.5 m and recovers 96 m³ of soil. A positive reading means flow to the east. **C** shows a section. Press **C** again to return. |
+| **N**, then **P** | Advance one tick, then run. **I** toggles counters for net water transfer and displacement in the last repair. |
+| **U** twice after the fourth cut | Raise the east lake from the reserve. Watch the sign reverse. Use **R** four times to return soil. If there is too little room for water, drain the affected side first. Move clear of the cut. |
+| **F / T**, **U / Y**, **[ / ]** | Add or return 1,000 m³ west and east respectively. The isolated pond uses 100 m³ per stroke, with **[** removing and **]** adding. Press **F** once on fresh terrain to see the untouched pass spill. |
+| Outside High Tarns, **G**, look down, **X** | Follow the surface. Aim at ground within 14 m. Lower the nearest station by 250 mm across six sloping faces. **R** undoes the last ordinary grade. The perimeter and water survey have protected margins. |
+| **F5 / F9** | Save and load the complete terrain slot, including the clock, water, grades and section return view. Earlier saves retain their original geography. Start fresh to explore the new region. |
+
+The [eastern study](../../benchmarks/results/Eastern_Replay.md) uses a separate finite reserve. **Page Down** remains available for the earlier chamber. For a fresh survey using the pre-WQ2 geography, set `SPATIAL_PRIOR_TERRAIN=1` before launch and clear it afterwards. Loading either generation restores its own geography.
+
 **Chamber and shaft.** In a fresh survey press **Page Down**. This digs a 2 m room and an exterior shaft using 79 normal strokes. They share a 500 mm wall. Earlier survey recipes and conflicting cuts block setup. You can return to an existing chamber with the same key. The top left shows the full opening. The right side shows room capacity and open area below the test line. Shading marks all empty space below this elevation, even in isolated pockets. The survey starts dry. Press **F** to run the [wet experiment](../../benchmarks/results/Wet.md). The room and the bottom 2.25 m of shaft have finite capacity and equal prescribed air pressure. The tank holds 9,000 L and stays separate from the river sites.
 
 | Key | Chamber experiment |

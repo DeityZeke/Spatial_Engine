@@ -1,5 +1,9 @@
 # Experimental results
 
+## Eastern Ranges and High Tarns
+
+[Landscape tour and frame times](Landscape.md) · [Regional generation and omissions](Landscape_CPU.md) · [Lakes and population tests](Lakes_CPU.md) · [Both live saves and residency costs](Eastern_Replay.md)
+
 ## Water through an excavated wall
 
 [Play and frame times](Wet.md) · [Capacity, discharge, edits and costs](Wet_CPU.md) · [Restart and district retirement](Wet_Replay.md)

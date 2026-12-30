@@ -248,6 +248,23 @@ struct Game {
             rockView=!rockView;
         }
         else if(rockView)rockKey(k);
+        else if(k==VK_PRIOR) {
+            if(terrain->uplands)terrain->visitEast(player,0);
+            else {notice="Earlier survey    Start fresh for the eastern ranges";until=GetTickCount64()+2200;}
+        }
+        else if(terrain->eastern(player.eye) && (k==VK_OEM_COMMA || k==VK_OEM_PERIOD || k==VK_TAB)) {
+            unsigned i=terrain->landmark>=54?terrain->landmark-54:0;
+            terrain->visitEast(player,k==VK_TAB?1:i+(k==VK_OEM_PERIOD?1:Uplands::poses-1));
+        }
+        else if(terrain->tarns(player.eye) && (k=='F' || k=='U' || k=='Y' || k=='T' ||
+                k==VK_OEM_4 || k==VK_OEM_6)) {
+            unsigned side=k=='F' || k=='T'?0:k=='U' || k=='Y'?1:2;
+            double amount=side==2?100000:1000000;
+            if(k=='T' || k=='Y' || k==VK_OEM_4)amount=-amount;
+            if(!terrain->uplands->pump(side,amount)) {
+                notice="No transfer    Check capacity and reserve";until=GetTickCount64()+1700;
+            }
+        }
         else if(k==VK_NEXT && terrain->hasBasin()) {
             notice=terrain->visitChamber(player);
             if(*notice)until=GetTickCount64()+2000;
@@ -365,7 +382,8 @@ struct Game {
                         notice="Terrain saved";
                     } else {
                         *terrain=Terrain::restore(save::read(file),player);
-                        notice=terrain->chamberView(player.eye)?"Restored chamber and water":
+                        notice=terrain->eastern(player.eye)?"Restored landscape and water":
+                            terrain->chamberView(player.eye)?"Restored chamber and water":
                             terrain->nearOutcrop(player.eye) && terrain->basin()->wedges()?
                             "Restored terrain    PgDn Chamber":"Restored terrain and survey position";
                     }
@@ -4368,7 +4386,14 @@ int play(Style style, int argc, char **argv) {
                 (v4 && std::string_view(v4)=="1") || std::getenv("SPATIAL_TOWER_STUDY")?Recipe::joined:
                 v5 && std::string_view(v5)=="1"?Recipe::outcrop:
                 v6 && std::string_view(v6)=="1"?Recipe::overlapping:Recipe::wedge);
-            g.terrain->visit(g.player,1);
+            bool east=(!paceTerrain || std::getenv("SPATIAL_RANGE_STUDY")) && !control && !basinControl &&
+                      !v2 && !v3 && !v4 && !v5 && !v6 && !std::getenv("SPATIAL_PRIOR_TERRAIN");
+            if(east) {
+                auto begin=Profiler::Clock::now();
+                g.terrain->populate();
+                g.terrain->visitEast(g.player,0);
+                std::cout<<"Eastern ranges prepare_ms "<<Profiler::elapsed(begin)<<std::endl;
+            } else g.terrain->visit(g.player,1);
             auto start=Profiler::Clock::now();
             startup.terrain=start;
             assets.words=Terrain::atlas(g.terrain->world());
@@ -4673,7 +4698,7 @@ int play(Style style, int argc, char **argv) {
             sample.targetHz = g.site ? (g.keys[VK_SHIFT]?320:20) : g.lab && !g.array ? 20 : 60;
             while (credit >= World::step) {
                 ++sample.steps;
-                if (g.geography ? false : g.terrain ? (g.rockView?!g.rockPaused:(g.terrain->liquid() || g.terrain->flood() || g.terrain->windField()) && !g.terrain->paused) : g.site ? false : g.array   ? !g.array->paused
+                if (g.geography ? false : g.terrain ? (g.rockView?!g.rockPaused:(g.terrain->liquid() || g.terrain->flood() || g.terrain->uplands || g.terrain->windField()) && !g.terrain->paused) : g.site ? false : g.array   ? !g.array->paused
                     : g.lab   ? (!g.lab->paused && (g.lab->ticks + 1) % 3 == 0)
                     : g.ridge ? !g.ridgePaused
                               : !g.paused)

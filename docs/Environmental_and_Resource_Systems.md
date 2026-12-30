@@ -243,6 +243,14 @@ Dust storm: dry liftable material + sufficient wind + particle transport. Firest
 
 ## 8. Fluids, irregular reservoirs and occupied pathways
 
+### Water in generated hollows
+
+In the [High Tarns trial](../benchmarks/results/Lakes_CPU.md), a scenario chooses where to search and how much liquid to supply. The [owner](../examples/lakes.cpp) finds sinks on the accepted terrain, groups equal elevations and assigns triangular supports before measuring storage below 99 m. A connected sublevel on each side, dry perimeter and isolation of the third pocket are required. Shared faces are clipped by the bed. Finite inventories determine both levels. The [same transfer service](../src/space_flow.cpp) used for openings in walls integrates flow over these faces under equal air pressure. A point contact has zero open area. As the opposite head rises, transfer slows or reverses.
+
+An outlet stroke changes the terrain first in a candidate state. Recompute both affected capacities and the common faces. Require existing water to fit and return displaced water to space on its own side by raising its level. Reject the whole stroke on a failed check. Return soil in reverse order. Transferred water keeps its new owner. Independent soil and liquid accounts cover mass and sensible heat at 12 °C. Excavation work, travel time and momentum are outside this trial.
+
+The [retained measures](../benchmarks/results/Eastern_Replay.md) remain valid during retirement while geometry stays immutable. New detailed queries require admission. Reconstruct the same ownership on restart. More general edits that split pools, wet previously unassigned supports or alter the watershed need explicit redistribution and fresh qualification. The present owner supports one bounded three-pool site. No other depression gains a liquid inventory merely by appearing in the landscape.
+
 ### Water through a shaped wall
 
 The [WQ1 experiment](../benchmarks/results/Wet.md) has one liquid owner for a room, shaft and reserve. It uses the [submerged connectivity contract](Spatial_Addressing_and_Query_Contracts.md#submerged-connectivity) independently for each side. The application prescribes the two supports, a plane half way through the wall, equal gas pressure and a finite top to the receiving volume. Each side owns the water in its adjacent half-channel. An opening has no separate inventory. The current intersection of the two free faces supplies every aperture.

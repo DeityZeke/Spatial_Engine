@@ -24,6 +24,43 @@ Terrain::Terrain(bool withStrata,bool withBasin,formations::BasinSite::Recipe re
     if(withStrata)layers.emplace(formations::causeway(ground));
     if(withStrata && withBasin)district.emplace(ground,recipe);
 }
+void Terrain::populate() {
+    if(uplands)return;
+    // Called only for a pristine survey. Old worlds keep the geometry
+    // and cell receipts of their original format.
+    records::valid(district && district->wedges() && cuts.empty() && !ground.count());
+    uplands.emplace(ground);
+}
+void Terrain::visitEast(Walker &w,unsigned pose) {
+    if(!uplands)return;
+    using V=Vec;
+    struct View {V eye,aim;};
+    static constexpr View views[]{
+        {{910,368,1536},{1030,118,1070}},
+        {{1081,163,1244},{1088,95,1154}},
+        {{1083,105,1157},{1088,95,1144}},
+        {{1025,99,1132},{1087,95,1143}},
+        {{1119,106,1224},{1095,95,1200}},
+        {{1240,135,1660},{800,119,1138}},
+        {{886,300,1350},{600,275,970}},
+        {{677,301,830},{837,103,1000}},
+        {{906,126,796},{880,97,900}},
+        {{1278,210,1370},{1580,225,1270}},
+        {{1356,155,824},{1548,208,870}},
+        {{1265,302,1415},{1580,207,1272}}
+    };
+    static_assert(std::size(views)==Uplands::poses);
+    uplands->admit(ground);
+    pose%=Uplands::poses;
+    landmark=54+pose;
+    survey.reset();beforeSlice.reset();
+    section=follow=exact=false;
+    diagnostic=0;torch=0;
+    auto [eye,aim]=views[pose];
+    eye.y=std::max(eye.y,uplands->top(eye.x,eye.z)+2.4);
+    auto d=aim-eye;
+    w={eye,std::atan2(d.x,d.z),std::atan2(d.y,std::hypot(d.x,d.z))};
+}
 std::vector<uint32_t> Terrain::atlas(const Geology &g) {
     records::valid(g.extent()==side && g.seed()==Geology::defaultSeed && g.count()==0);
     std::vector<uint32_t> result(mapWords);
@@ -37,6 +74,7 @@ std::vector<uint32_t> Terrain::atlas(const Geology &g) {
     return result;
 }
 std::vector<unsigned> Terrain::prepare(Vec eye) {
+    if(uplands && Uplands::contains(eye,80))uplands->admit(ground);
     if(!archive.empty() && std::max(std::abs(eye.x+96),std::abs(eye.z-672))<220)admitBasin();
     std::vector<unsigned> changed;
     // Overlap leaves at least 64 m usable above and below the camera.
@@ -46,6 +84,9 @@ std::vector<unsigned> Terrain::prepare(Vec eye) {
         low=int(std::floor((eye.y+slab*.5)/slab))*slab-height/2;
     int x0=base(eye.x)-span/2,z0=base(eye.z)-span/2;
     for(int z=z0;z<z0+span;z+=tile) for(int x=x0;x<x0+span;x+=tile) {
+        // The aligned regional lattice owns the entire vertical column.
+        // Leave unrelated cached GEO1 slots untouched until needed again.
+        if(uplands && Uplands::contains({double(x),0,double(z)},-tile))continue;
         unsigned id=slot(x,z);
         auto &p=pages[id];
         bool admit=!p.ready || p.x!=x || p.z!=z;
@@ -83,6 +124,7 @@ std::vector<unsigned> Terrain::prepare(Vec eye) {
 }
 Rock Terrain::resident(Cell c) const {
     auto [x,y,z]=c;
+    if(eastern({x+.5,y+.5,z+.5}))return Rock::unknown;
     // A metre cache cannot certify a partial prism.
     if(layers && y>=-12 && layers->column(x+.5,z+.5))return Rock::unknown;
     if(hasBasin() && formations::BasinSite::side({x+.5,y+.5,z+.5})>=0)return Rock::unknown;
@@ -94,6 +136,7 @@ Rock Terrain::resident(Cell c) const {
 Rock Terrain::materialAt(Vec p) const {
     if(!(std::abs(p.x)<side/2 && std::abs(p.z)<side/2 && p.y>=-ground.depth() && p.y<=560))
         return Rock::unknown;
+    if(eastern(p))return uplands->material(p);
     if(hasBasin() && formations::BasinSite::side(p)>=0)return district?district->sample(p):Rock::unknown;
     if(layers) {
         auto rock=layers->sample(p);
@@ -299,6 +342,7 @@ void Terrain::wind(Vec target) {
     air->setWind(target);
 }
 bool Terrain::transfer(std::span<const Cell> cells,bool returning) {
+    if(uplands)for(auto [x,y,z]:cells)if(eastern({x+.5,y+.5,z+.5}))return false;
     if(returning && lantern)for(auto c:cells) {
         if(std::floor(lantern->x)==c[0] && std::floor(lantern->y)==c[1] &&
            std::floor(lantern->z)==c[2])return false;
@@ -375,6 +419,7 @@ const char *Terrain::pump(double kg,bool south) {
 }
 void Terrain::advance(bool single) {
     if(paused && !single)return;
+    if(uplands)uplands->advance();
     // A retired district cannot receive edits. Its certified relationships
     // remain usable independently of the camera and GPU residency.
     if(chamberLiquid && (!district || chamberLiquid->current(*district)))chamberLiquid->advance();
@@ -386,7 +431,15 @@ void Terrain::advance(bool single) {
 void Terrain::toggleSection(Walker &w) {
     follow=false;
     section=!section;
+    if(!section && beforeSlice && eastern(beforeSlice->eye))uplands->admit(ground);
     if(section) {
+        if(eastern(w.eye)) {
+            beforeSlice=w;
+            if(tarns(w.eye))w.eye=uplands->water().saddle();
+            else w.eye.y=uplands->top(w.eye.x,w.eye.z);
+            w.yaw=w.pitch=0;
+            return;
+        }
         if(chamberView(w.eye)) {
             beforeSlice=w;
             centreChamber(w,false);
@@ -413,6 +466,11 @@ void Terrain::toggleSection(Walker &w) {
     }
 }
 std::optional<Strata::Column> Terrain::profile(Vec p) const {
+    if(eastern(p) && uplands->live()) {
+        double h=uplands->top(p.x,p.z);
+        auto m=uplands->material({p.x,h-.01,p.z});
+        return Strata::Column{h,h,h,m,m};
+    }
     int side=formations::BasinSite::side(p);
     if(side>=0 && district)return district->regions[side].column(p.x,p.z);
     return layers?layers->column(p.x,p.z):std::nullopt;
@@ -478,7 +536,7 @@ void Terrain::move(Walker &w,double ahead,double sideward,double up,double speed
     int steps=std::max(1,int(std::ceil(speed/.23)));
     for(int i=0;i<steps;++i) {
         auto p=w.eye+delta*(speed/steps);
-        bool local=(layers && nearFormation(p) && w.eye.y>=-12) ||
+        bool local=eastern(p) || eastern(w.eye) || (layers && nearFormation(p) && w.eye.y>=-12) ||
                    (district && std::abs(p.x+96)<66 && std::abs(p.z-672)<66 && w.eye.y>=-18);
         if(follow && !(local?followFormation(w.eye,p,steps):followGround(ground,w.eye,p,steps)))break;
         if(section) {
@@ -488,6 +546,7 @@ void Terrain::move(Walker &w,double ahead,double sideward,double up,double speed
         } else if(free(p)) {
             // A legal endpoint can be on the opposite side of a thin roof.
             auto d=p-w.eye;
+            if(!follow && uplands && uplands->first(w.eye,d,length(d)>0?1.:0.))break;
             if(local && length(d)>1.e-9 && shapedRay(w.eye,d,length(d)))break;
             w.eye=p;
         }
@@ -542,6 +601,15 @@ void Terrain::basinChanged(unsigned i,unsigned knot) {
 std::optional<Terrain::Target> Terrain::target(const Walker &w) const {
     Cell cell{};
     Vec d=w.forward();
+    if(eastern(w.eye) && uplands->live()) {
+        auto q=section?std::optional<double>{0.}:uplands->first(w.eye,d,14.);
+        if(q) {
+            auto p=w.eye+d*(*q);
+            auto m=materialAt(p-Vec{0,.00001,0});
+            if(Geology::solid(m))return Target{{},m,*q,{},2};
+        }
+        return {};
+    }
     auto shaped=section?std::nullopt:shapedRay(w.eye,d,14.);
     std::array<double,3> next{};
     for(int a=0;a<3;++a) {
@@ -552,6 +620,7 @@ std::optional<Terrain::Target> Terrain::target(const Walker &w) const {
     while(t<=14.) {
         if(shaped && shaped->metres<=t+1.e-10)return shaped;
         Vec centre{cell[0]+.5,cell[1]+.5,cell[2]+.5};
+        if(eastern(centre))return {};
         int side=hasBasin()?formations::BasinSite::side(centre):-1;
         if(side>=0 && !district)return {};
         bool chart=side>=0 || (layers && cell[1]>=-12 && layers->column(centre.x,centre.z));
@@ -640,6 +709,13 @@ bool Terrain::carve(Box box,bool wedge) {
     return true;
 }
 const char *Terrain::excavate(const Walker &w) {
+    if(tarns(w.eye))return uplands->outlet(false,w.eye,lantern)?
+        "Pass lowered 500 mm    Soil recovered":"No further supported cut";
+    if(eastern(w.eye)) {
+        auto hit=target(w);
+        if(!hit || section)return "Aim at ground within 14 m";
+        return uplands->grade(w.eye+w.forward()*hit->metres,false);
+    }
     if(chamberView(w.eye))
         return carve(formations::Chamber::tool,wedgeChisel)?"":"No new cut    Y Change tool    R Undo";
     if(section) return "Return to a 3D view to dig";
@@ -697,6 +773,17 @@ bool Terrain::localStock(const Walker &w,const std::optional<Target> &hit) const
     return w.eye.y>=layers->layout().bottom && layers->column(w.eye.x,w.eye.z).has_value();
 }
 const char *Terrain::replace(const Walker &w) {
+    if(tarns(w.eye))return uplands->outlet(true,section && beforeSlice?beforeSlice->eye:w.eye,lantern)?
+        "Restored one layer":"Return blocked    Check cuts, water or clearance";
+    if(eastern(w.eye)) {
+        auto p=uplands->last();
+        if(!p)return "No grade to restore";
+        auto blocked=[&](Vec q){return std::abs(q.x-p->x)<=4 && std::abs(q.z-p->z)<=4 &&
+                                       q.y<uplands->top(q.x,q.z)+.25;};
+        if(blocked(section && beforeSlice?beforeSlice->eye:w.eye) || (lantern && blocked(*lantern)))
+            return "Move away from the cut";
+        return uplands->grade(*p,true);
+    }
     auto hit=target(w);
     if(usingChisel(w,hit)) {
         if(district->scars().empty())return "No chisel cuts to restore";
@@ -757,6 +844,25 @@ const char *Terrain::replace(const Walker &w) {
     return "Returned last piece to its original position";
 }
 save::Bytes Terrain::checkpoint(const Walker &w) const {
+    auto prior=districtRecord(w);
+    if(!uplands)return prior;
+    records::Writer out;
+    out.put(0x37565253);
+    bool bookmark=section && beforeSlice && eastern(beforeSlice->eye);
+    out.put(unsigned(paused)|(landmark>=54 && eastern(w.eye)?(landmark-53)<<1:0)|
+            (bookmark?256u:0u));
+    if(bookmark) {
+        out.vec(beforeSlice->eye);
+        out.real(beforeSlice->yaw);out.real(beforeSlice->pitch);
+    }
+    auto region=uplands->checkpoint();
+    out.put(unsigned(region.size()));
+    out.data.insert(out.data.end(),region.begin(),region.end());
+    out.data.insert(out.data.end(),prior.begin(),prior.end());
+    records::seal(out);
+    return std::move(out.data);
+}
+save::Bytes Terrain::districtRecord(const Walker &w) const {
     auto survey=surveyRecord(w);
     if(!layers)return survey;
     records::Writer out;
@@ -826,6 +932,21 @@ save::Bytes Terrain::surveyRecord(const Walker &w) const {
 Terrain Terrain::restore(records::View bytes,Walker &camera) {
     auto r=records::openChecked(bytes);
     auto tag=r.get();
+    records::View east;
+    unsigned eastControl=0;
+    std::optional<Walker> easternReturn;
+    if(tag==0x37565253) {
+        eastControl=r.get();
+        if(eastControl&256) {
+            easternReturn=Walker{r.vec(),r.real(),r.real()};
+            eastControl&=~256u;
+        }
+        east=r.take(r.get());
+        r=records::openChecked(r.rest);
+        tag=r.get();
+        records::valid(!east.empty() && (eastControl>>1)<=Uplands::poses &&
+                       (tag==0x35565253 || tag==0x36565253));
+    }
     records::View chamber;
     unsigned stopped=0,controls=0,owner=0;
     std::optional<Walker> returnTo;
@@ -895,6 +1016,15 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
     }
     if(!basin.empty()) {
         result.district=formations::BasinSite::restore(g,basin,false,true);
+        if(!east.empty()) {
+            records::valid(result.district->wedges());
+            for(auto [x,y,z]:result.cuts)records::valid(!Uplands::contains({x+.5,y+.5,z+.5}));
+            result.uplands=Uplands::restore(g,east);
+            if(eastControl>>1) {
+                records::valid(result.eastern(w.eye));
+                result.landmark=53+(eastControl>>1);
+            }
+        }
         if(!result.district->scars().empty()) {
             auto b=result.district->scars().back();
             result.chiselLevel=unsigned(std::ilogb(.5/(b.hi.x-b.lo.x)));
@@ -937,6 +1067,17 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
             result.torch=1;
             result.survey.emplace().update(*result.district,result.stage());
         }
+    }
+    if(result.uplands) {
+        if(easternReturn) {
+            auto &home=*easternReturn;
+            records::valid(section && !result.beforeSlice && result.eastern(home.eye) && result.free(home.eye)
+                           && std::abs(home.pitch)<=1.48 && std::abs(home.yaw)<1.e8);
+            result.beforeSlice=home;
+        }
+        if(!chamber.empty() || !liquid.empty() || !atmosphere.empty() || lamp)
+            records::valid(result.paused==bool(eastControl&1));
+        result.paused=eastControl&1;
     }
     result.ledger=flags&2;
     result.selectLakes=result.water?result.water->site()==lakes:result.atLakes(w);

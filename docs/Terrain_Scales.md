@@ -2,6 +2,8 @@
 
 **Survey policy for both games · 29 December 2026.** Use **250 mm** for ordinary landscaping. Step down to **125 mm** and **62.5 mm** for smaller work. Use **7.8125 mm** for fine sculpting, craftsmanship and exceptional openings. These conventions apply to tools and authoring. The [engine's addressing contract](Spatial_Addressing_and_Query_Contracts.md#2-aligned-grid-ownership) and the [choice of everyday asset pitch](../examples/voxel_scale/README.md) remain independent.
 
+The [Eastern Ranges](../benchmarks/results/Landscape.md) sample broad relief every 4 m. Elevations use a 62.5 mm increment. Faces interpolate continuously between samples. Ordinary grading drops a shared station 250 mm and affects six triangles. The pass tool applies a tapered 500 mm central drop, in multiples of 125 mm. These two tools have much larger footprints than their vertical steps.
+
 ## Exact sizes
 
 [TerrainScales](../examples/terrain_scales.hpp) gives widths in metres. One microvoxel in this table spans eight engine grid increments. The counts describe lengths along one axis.

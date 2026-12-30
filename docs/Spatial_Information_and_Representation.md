@@ -70,6 +70,14 @@ In the [shape inspector](../examples/shape_inspector.hpp), corner heights, diago
 
 The [site](../examples/basin_site.hpp) protects the incident stations, rejects overlapping tools and rebuilds the ledger from the recipe and ordered cuts. This permits independent replay of unrelated station edits. Direct reads of the original station chart still describe the uncut substrate. Use site queries for current material, including undercuts. A retired chart yields unknown until readmission even where an edit is known. The GPU projection, picked face and transient clip have no authority to mint stock.
 
+### Regional generation and accepted surfaces
+
+The [eastern trial](../benchmarks/results/Landscape_CPU.md) gives each placement an address within a seed and version. A placement suggests relief. Only the assembled, rounded station heights and cover determine material. Tile shortlists may change evaluation work if they reproduce the full field, including each boundary. A station shared by several tiles has one height and one edit record. Half-open cells own volumes. The two planes in each cell meet along its low-coordinate to high-coordinate diagonal.
+
+The survey keeps one 385 × 385 array while nearby. Each vertical column contains up to four metres of cover over the original sloping granite interface. A grade removes a weighted wedge from each incident face. At an interior station a drop of 0.25 m removes six times 8 m² times 0.25 m divided by three, or 4 m³. [The host](../games/clearing/uplands.cpp) derives mass and sensible heat by the material of each affected cell. Restoring a cut returns that parcel to its original support. The outer rim and a halo around the [hydraulic support](Environmental_and_Resource_Systems.md#water-in-generated-hollows) exclude this tool.
+
+The terrain and liquid owners retain recipes, grades, inventory and measurements separately. Retiring the array invalidates detailed reads. Its last projection can still shade the horizon. [Checks](../benchmarks/results/Eastern_Replay.md) require the same continued flow and reconstructed terrain through retirement and restart. The survey uses one surface in this region. Multi-layer cave charts elsewhere retain their own contracts.
+
 ### Measuring an edited chart
 
 [measureSpace](../src/strata_space.cpp) intersects a finite box with the current [Strata](../src/strata.hpp) footprints. For each projected triangle, clip against its three vertical sides and split at the accepted floor, soffit and crest. The chart supplies clipped triangles for folded floors. Intersect occupied fragments with current [cut support](../src/excavation.hpp) and any open portions of the [passage](../src/rock_passage.hpp). Each outside fragment belongs to the first cutter plane it fails. Only rock inside the subtraction becomes additional free space. Then split remaining rock along bed planes, including inclined beds, or retain the material of the owning cell.

@@ -1,6 +1,8 @@
 # Geographical formations
 
-29 December 2026 · [Regional associations](Regional_Associations.md) · [Research index](README.md) · [Implementation evidence](../Capability_Inventory.md#terrain-and-geology) · [Spatial contracts](../Spatial_Information_and_Representation.md)
+29 December 2026 · [Coverage by ID](Formation_Coverage.md) · [Regional associations](Regional_Associations.md) · [Research index](README.md) · [Implementation evidence](../Capability_Inventory.md#terrain-and-geology) · [Spatial contracts](../Spatial_Information_and_Representation.md)
+
+**Looking for something to try?** [Formation coverage](Formation_Coverage.md#coverage-by-design-id) lists every proposal below, the shape implemented so far, its evidence and where to find it. On the [eastern landscape](../../benchmarks/results/Landscape.md), follow the dry wash across tile boundaries or lower the divide between the High Tarns to see how a small cut can connect two pools.
 
 **Start with a relationship.** A valley floor runs under an arch. In section the visitor should find ground, an open passage, a roof and open sky, in that order. Follow the same line through two stacked passages and there must be two distinct traversable spaces. Both examples can have the same summit elevation. A surface elevation alone cannot distinguish them.
 
@@ -254,5 +256,6 @@ The [EPA wetland classification](https://www.epa.gov/wetlands/classification-and
 3. Query a route, a blocked alternative and the narrowest opening. Compare occupied volume with an independent solid or analytical section. For a basin, compare volume at several levels and locate the limiting saddle.
 4. Change a crest, roof or bed close to a region boundary. Compare material removed with the change in solid volume. Reverse it, restart and approach from either side. A missing neighbour leaves connectivity unresolved.
 5. Compare the coarse view, a near view, a material section and actual picks. Keep the [geometry evidence and local invalidation contract](../Spatial_Engine_Design_v0.3.md#84-geometry-evidence-and-localized-invalidation) visible when optimizing. Preserve prior edits across refinement.
+6. Update the [coverage row](Formation_Coverage.md#maintenance) with the narrowest supported variant, the applicable owner and the independent probe. If it shares a generator with another ID, say what differs. Count placements and edits separately from the number of supported design entries.
 
 **Example pair.** Construct two identical rock fins with adjacent bends. Bore a tunnel through one and a shelter ending just short of the far side in the other. The front elevations may look alike. An entrance-to-exit path, a section through the back wall and the material receipt for opening the shelter distinguish them. Repeat with a sealed fracture, then a small open crack. A light ray may pass when a walking volume cannot.

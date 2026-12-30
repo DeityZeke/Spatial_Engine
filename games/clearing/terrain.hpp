@@ -4,6 +4,7 @@
 #include "strata.hpp"
 #include "../../examples/chamber_water.hpp"
 #include "terrain_water.hpp"
+#include "uplands.hpp"
 #include "terrain_air.hpp"
 #include "../../examples/terrain_air_site.hpp"
 #include "../../examples/river_reach.hpp"
@@ -28,7 +29,8 @@ public:
     static constexpr unsigned rockStart=maskStart+16+waterWords, wetRockStart=rockStart+11000;
     static constexpr unsigned strataStart=wetRockStart+260,strataWords=9*12000;
     static constexpr unsigned districtStart=strataStart+strataWords,districtWords=128+9*160*200;
-    static constexpr unsigned tailWords=districtStart-mapWords+districtWords;
+    static constexpr unsigned uplandStart=districtStart+districtWords;
+    static constexpr unsigned tailWords=uplandStart-mapWords+Uplands::words;
     using Cell=std::array<int,3>;
     struct Target {Cell cell;Rock kind;double metres;std::optional<Strata::Pick> shaped{};
         int region=-1;bool passage=false;};
@@ -98,6 +100,11 @@ public:
     bool fullBasin=true;
     // GEO1 remains the source for the unmodified part of the world.
     const Geology &world() const {return ground;}
+    void populate();
+    std::optional<Uplands> uplands;
+    bool eastern(Vec p) const {return uplands && Uplands::contains(p);}
+    bool tarns(Vec p) const {return eastern(p) && Uplands::catchment(p);}
+    void visitEast(Walker &,unsigned pose);
     const Strata *formation() const {return layers?&*layers:nullptr;}
     Rock materialAt(Vec) const;
     bool nearFormation(Vec p) const {return std::max(std::abs(p.x+96),std::abs(p.z-576))<48;}
@@ -123,7 +130,7 @@ public:
                 district->cutBytes()+basinWords.capacity()*4:0)+archive.capacity()+
                ground.storageBytes()+publishedChart.capacity()*4+pages.capacity()*sizeof(Page)+cuts.capacity()*sizeof(Cell)+
                (water?water->storageBytes():0)+(air?air->storageBytes():0)+(layers?layers->storageBytes():0)+
-               (chamberLiquid?chamberLiquid->storageBytes():0);
+               (chamberLiquid?chamberLiquid->storageBytes():0)+(uplands?uplands->storageBytes():0);
     }
     void move(Walker &,double forward,double right,double up,double speed) const;
     Vec renderEye(Vec previous,Vec now,double fraction) const {
@@ -171,6 +178,7 @@ private:
     std::optional<Target> shapedRay(Vec eye,Vec direction,double reach) const;
     void basinChanged(unsigned region,unsigned knot);
     save::Bytes surveyRecord(const Walker &) const;
+    save::Bytes districtRecord(const Walker &) const;
     bool followFormation(Vec previous,Vec &p,int steps) const;
     std::optional<TerrainWater> water;
     std::optional<formations::ChamberWater> chamberLiquid;

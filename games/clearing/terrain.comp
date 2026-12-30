@@ -13,7 +13,39 @@ layout(push_constant) uniform View {
     vec4 beacon;
     float airTime; uint samples;
     float chartStart,cols,rows,district,flatLight;
+    uint populated;
 };
+// The same 00-11 diagonal and compact elevation as Uplands::bed.
+// Four hydraulic words precede the 385 x 385 shared station lattice.
+int highBase(){return int(abs(district))+288128;}
+bool eastern(vec2 p) {
+    return populated!=0u && p.x>=320. && p.y>=384. && p.x<1856. && p.y<1920.;
+}
+vec2 regionalUV(vec2 p){return (p-vec2(320,384))*.25;}
+int regionalIndex(vec2 uv){return highBase()+4+int(uv.x)+385*int(uv.y);}
+float stationY(uint word){return float(bitfieldExtract(int(word),0,16)-int(word>>24))*.0625;}
+float regionalBed(vec2 p) {
+    vec2 uv=regionalUV(p),f=fract(uv);
+    int k=regionalIndex(uv);
+    return stationY(words[k])*(1.-max(f.x,f.y))+stationY(words[k+386])*min(f.x,f.y)+
+           stationY(words[k+(f.x>=f.y?1:385)])*abs(f.x-f.y);
+}
+int regionalRock(vec3 p) {
+    vec2 uv=regionalUV(p.xz),f=fract(uv);
+    int k=regionalIndex(uv);
+    uint a=words[k],b=words[k+386],c=words[k+(f.x>=f.y?1:385)];
+    vec3 weights=vec3(1.-max(f.x,f.y),min(f.x,f.y),abs(f.x-f.y));
+    float top=dot(weights,vec3(stationY(a),stationY(b),stationY(c)));
+    if(p.y>=top)return 0;
+    float lowered=dot(weights,vec3(uvec3(a,b,c)>>24))*.0625;
+    return p.y<top+lowered-4.?8:int((a>>16)&15u);
+}
+float poolAt(vec2 p) {
+    if(!eastern(p) || any(greaterThan(abs(p-vec2(1088,1152)),vec2(96))))return -1000.;
+    vec2 uv=regionalUV(p),f=fract(uv);
+    int owner=int((words[regionalIndex(uv)]>>(f.x>=f.y?20:22))&3u);
+    return owner==0?-1000.:uintBitsToFloat(words[highBase()+owner-1]);
+}
 bool basinAt(vec2 p){
     return district!=0. && p.x>=-160. && p.x< -32. && p.y>=608. && p.y<736.;
 }
@@ -34,6 +66,7 @@ vec2 atlasUV(vec2 p) {return clamp((p-.5)*.25+500.,vec2(0.),vec2(999.999));}
 int atlasIndex(ivec2 k){return 2*(k.x+k.y*1001);}
 float bilinear(vec4 q,vec2 f){return mix(mix(q.x,q.y,f.x),mix(q.z,q.w,f.x),f.y);}
 float relief(vec2 p) {
+    if(eastern(p))return regionalBed(p);
     vec2 u=atlasUV(p);
     int k=atlasIndex(ivec2(u));
     return bilinear(uintBitsToFloat(uvec4(words[k],words[k+2],words[k+2002],words[k+2004])),fract(u));
@@ -50,7 +83,7 @@ float localHill(vec2 p) {
     ivec2 a=ivec2(floor(p-.5));
     return bilinear(vec4(hill(a),hill(a+ivec2(1,0)),hill(a+ivec2(0,1)),hill(a+1)),fract(p-.5));
 }
-int material(ivec3 p) {
+int cachedMaterial(ivec3 p) {
     if(shapedPoint(vec3(p)+.5))return 0;
     if(p.y<int(baseY) || p.y>=int(baseY)+192) return 0;
     int y=(p.y+768)%192;
@@ -58,8 +91,12 @@ int material(ivec3 p) {
     int value=int(words[i]>>uint((y&7)*4))&15;
     return value==11?0:value;
 }
+int material(ivec3 p) {
+    return eastern(vec2(p.xz))?regionalRock(vec3(p)+.5):cachedMaterial(p);
+}
 float blendAt(float t){return smoothstep(20.,53.,t);}
 float elevation(vec2 p,float t){
+    if(eastern(p))return regionalBed(p);
     if(t<=20.) return localHill(p);
     if(t>=53.) return relief(p);
     return mix(localHill(p),relief(p),blendAt(t));
@@ -91,7 +128,7 @@ vec3 deposits(vec2 p){
 // of the original relief. Carved voids and the cave ceiling remain.
 float under(ivec3 p) {
     p.y=min(p.y,int(floor(hill(p.xz)+.5))-1);
-    return float(material(p)>0);
+    return float(cachedMaterial(p)>0);
 }
 float interior(vec3 p) {
     vec3 d=p-.5;
@@ -105,6 +142,7 @@ float interior(vec3 p) {
 float density(vec3 p,float t) {
     if(shapedPoint(p))return -1.;
     float h=elevation(p.xz,t)-p.y;
+    if(eastern(p.xz))return h;
     if(h<=-.5)return h;
     float wall=t>=53. ? .5-farVoid(p) : interior(p)-.5;
     if(t>36. && t<53.) wall=mix(wall,.5-farVoid(p),smoothstep(36.,53.,t));
@@ -146,7 +184,7 @@ float trace(vec3 d,out vec3 n,out int m,out float outdoors) {
     outdoors=0.;
     // Flight clearance uses GEO1. Reveal the cells if the camera is
     // inside the reconstructed skin while occupying a legal air cell.
-    bool useGrid=mode==1. || density(eye,0.)>=0.;
+    bool useGrid=!eastern(eye.xz) && (mode==1. || density(eye,0.)>=0.);
     if(useGrid) {
         float t=cells(d,n,m);
         if(t>=0.)return t;
@@ -155,18 +193,24 @@ float trace(vec3 d,out vec3 n,out int m,out float outdoors) {
     // Skip clear air. Retain small steps where a ray could enter a cavity.
     for(int i=0;i<410 && t<1950.;++i) {
         vec3 p=eye+d*t;
-        if(max(abs(p.x),abs(p.z))>=2000. || (p.y>400. && d.y>=0.)) break;
+        if(max(abs(p.x),abs(p.z))>=2000. || (p.y>560. && d.y>=0.)) break;
         float h=p.y-elevation(p.xz,t);
         // Keep the length of the clear approach when the hit is far
         // inside a cliff. A cavity should fade with its surroundings.
         if(h>0.)outdoors=t;
         if(h<=0. && density(p,t)>=0.) {
             float lo=prev,hi=t;
-            for(int j=0;j<10;++j) {
+            [[dont_unroll]] for(int j=0;j<10;++j) {
                 float q=(lo+hi)*.5;
                 if(density(eye+d*q,q)<0.)lo=q;else hi=q;
             }
             p=eye+d*hi;
+            if(eastern(p.xz)) {
+                int k=regionalIndex(regionalUV(p.xz));
+                m=int((words[k]>>16)&15u);
+                n=terrainNormal(p.xz,hi);
+                return hi;
+            }
             n=normalAt(p,hi);
             m=0;
             if(hi<53.) {
@@ -188,7 +232,8 @@ float trace(vec3 d,out vec3 n,out int m,out float outdoors) {
         }
         lastHeight=h;
         prev=t;
-        t+=clamp(h*.33,.38+smoothstep(32.,200.,t)*(.28+t*.0027),mix(5.,28.,blendAt(t)));
+        if(eastern(p.xz))t+=clamp(h*.29,.17+min(1.1,t*.0012),28.);
+        else t+=clamp(h*.33,.38+smoothstep(32.,200.,t)*(.28+t*.0027),mix(5.,28.,blendAt(t)));
     }
     return -1.;
 }
@@ -281,7 +326,7 @@ float skyAccess(vec3 p,float t) {
     float open=0.;
     float farWeight=smoothstep(37.,53.,t);
     vec2 v=vec2(.85,.53);
-    for(int j=0;j<4;++j) {
+    [[dont_unroll]] for(int j=0;j<4;++j) {
         vec3 dir=vec3(v.x,.75,v.y);
         float reach=1.;
         if(t<48.) {
@@ -292,7 +337,7 @@ float skyAccess(vec3 p,float t) {
             reach=1.-max(a,b)*(1.-smoothstep(37.,48.,t));
         }
         float angle=0.;
-        for(float r=8.;r<100.;r*=3.) {
+        [[dont_unroll]] for(float r=8.;r<100.;r*=3.) {
             float h=relief(p.xz+v*r);
             angle=max(angle,(h-p.y)/r);
         }
@@ -301,7 +346,7 @@ float skyAccess(vec3 p,float t) {
     }
     float up=1.;
     if(t<53.) {
-        for(float a=1.;a<16.;a*=2.3)
+        [[dont_unroll]] for(float a=1.;a<16.;a*=2.3)
             up=min(up,1.-smoothstep(-.34,.45,density(p+vec3(0.,a,0.),t)));
     }
     // Above a local overhang the vertical probe catches the roof,
@@ -318,7 +363,7 @@ float shadeAround(vec3 p,float t){
     if(t>=41.)return 1.;
     vec3 u=vec3(.97,0,0);
     float blocks=0.;
-    for(int j=0;j<3;++j) {
+    [[dont_unroll]] for(int j=0;j<3;++j) {
         blocks+=smoothstep(-.2,.42,density(p+u,t))+smoothstep(-.2,.42,density(p-u,t));
         u=u.yzx;
     }
@@ -471,6 +516,10 @@ vec3 windMarks(vec3 colour,vec3 d,float hit) {
     return colour;
 }
 #include "strata_view.glsl"
+float bankAt(int k) {
+    int m=int((words[k]>>16)&15u);
+    return m==3?1.:m==2?.69:0.;
+}
 vec3 landscape(vec3 d,out float distanceM) {
     uint diagnostic=uint(inspectMode);
     vec3 n;int m;
@@ -538,6 +587,32 @@ vec3 landscape(vec3 d,out float distanceM) {
     vec3 ground=mix(crag,sand,beach*slope);
     ground=mix(ground,grass,meadow*(1.-.72*soil.z));
     base=mix(base,ground,surface);
+    if(eastern(p.xz)) {
+        // Let grass climb the cooler slopes and thin out on the folded
+        // sandstone. Preserve distinct warm and cool rock faces.
+        float ochre=smoothstep(1250.,1430.,p.x+55.*(field-.45));
+        float frost=smoothstep(191.,242.,p.y+24.*(mosaic-.5)+13.*fleck);
+        float pasture=slope*(1.-smoothstep(105.,223.,p.y+19.*fleck));
+        vec3 leaf=mix(vec3(.136,.309,.175),vec3(.666,.742,.321),smoothstep(.05,.98,field+fleck*.32));
+        leaf*=.88+fleck*.48+.17*stalks;
+        float band=noise2(vec2(dot(uv,vec2(.033,.014)),p.y*.46+1.3*mosaic));
+        vec3 ridgeRock=mix(vec3(.22,.252,.302),vec3(.63,.58,.51),.44*field+.42*band+.14*mosaic);
+        vec3 russet=mix(vec3(.46,.168,.094),vec3(.91,.605,.297),.52*band+.33*field+.15*split);
+        vec3 stone=mix(ridgeRock,russet,ochre);
+        vec3 low=mix(leaf,vec3(.79,.55,.29)*(.91+.18*band+.17*fleck),ochre);
+        vec2 ab=clamp(regionalUV(uv)-.5,vec2(0.),vec2(383.999));
+        int k=regionalIndex(ab);
+        float weight=bilinear(vec4(bankAt(k),bankAt(k+1),bankAt(k+385),bankAt(k+386)),fract(ab));
+        if(weight>0.) {
+            float bank=1.-smoothstep(108.,144.,p.y);
+            low=mix(low,mix(sand,crag,.65*smoothstep(.64,1.,weight)),weight*clamp(.52+.48*bank+.14*tuft,0.,1.));
+        }
+        base=mix(stone*(.95+.28*grit+.13*fleck),low,pasture);
+        base=mix(base,vec3(.82,.863,.889)*(.95+.17*fleck),frost*slope*(1.-ochre));
+        float edge=poolAt(p.xz);
+        if(edge> -500.)base=mix(base,vec3(.54,.444,.299)*(.94+.24*fleck),
+                                (1.-smoothstep(.15,1.03,p.y-edge+.19*tuft))*slope);
+    }
     float ao=shadeAround(p+n*.81,t);
     float direct=max(dot(n,sun),0.);
     if(direct>0.)direct*=shadow(p+n*.46,t);
@@ -569,7 +644,7 @@ vec3 landscape(vec3 d,out float distanceM) {
         vec3 start=p+n*.002;
         float clear=clearPath(start,vec3(0,1,0),8.)?1.:0.;
         vec3 v=vec3(.6,.8,0.);
-        for(int j=0;j<4;++j) {
+        [[dont_unroll]] for(int j=0;j<4;++j) {
             if(clearPath(start,v,8.))clear+=1.;
             v=vec3(-v.z,v.y,v.x);
         }
@@ -610,11 +685,73 @@ vec3 landscape(vec3 d,out float distanceM) {
 // keep the original primary hit. Reuse the adjacent shaded terrain colour
 // for subpixels that fall under a skyline at a sky-centred pixel.
 shared vec4 tile[64];
+// Only accept a level on its own triangle, over a submerged bed and
+// before the first terrain intersection. Reflections are visual only.
+vec3 tarnSurface(vec3 ray,float hit,vec3 behind) {
+    if(populated==0u || inspectMode!=0.)return behind;
+    float t=hit<0.?1950.:hit;
+    vec3 pos;
+    float deep=-1.;
+    for(int i=0;i<3 && abs(ray.y)>1.e-6;++i) {
+        float y=uintBitsToFloat(words[highBase()+i]);
+        float r=(y-eye.y)/ray.y;
+        if(y< -500. || r<0. || r>t)continue;
+        vec3 p=eye+r*ray;
+        if(poolAt(p.xz)!=y)continue;
+        float h=y-regionalBed(p.xz);
+        if(h<=0.)continue;
+        pos=p;t=r;deep=h;
+    }
+    float q=uintBitsToFloat(words[highBase()+3]);
+    float foam=0.;
+    if(abs(q)>0. && distance(eye.xz,vec2(1088,1144))<260.) {
+        vec2 surface=uintBitsToFloat(uvec2(words[highBase()],words[highBase()+1]));
+        int index=highBase()+148229;
+        int count=int(words[index]);
+        for(int j=1;j<=count;++j) {
+            uint e=words[index+j];
+            vec4 ends=vec4(992,1056,992,1056)+4.*vec4((uvec4(e)>>uvec4(0,8,16,24))&255u);
+            vec2 edge=ends.zw-ends.xy;
+            vec2 n=vec2(edge.y,-edge.x);
+            float v=dot(n,ray.xz);
+            if(abs(v)>.000001) {
+                float r=dot(n,ends.xy-eye.xz)/v;
+                vec3 p=eye+ray*r;
+                float u=dot(p.xz-ends.xy,edge)/dot(edge,edge);
+                if(r>0. && r<t && u>=0. && u<=1. && p.y<=max(surface.x,surface.y) &&
+                   p.y>=min(surface.x,surface.y) && p.y>=regionalBed(p.xz)) {
+                    t=r;pos=p;deep=.5;foam=1.;
+                }
+            }
+            if(deep>=0. && distance(pos.xz,vec2(1088,1144))<16.) {
+                vec2 nearest=ends.xy+edge*clamp(dot(pos.xz-ends.xy,edge)/dot(edge,edge),0.,1.);
+                if(regionalBed(nearest)<max(surface.x,surface.y))
+                    foam=max(foam,1.-smoothstep(.08,1.1,distance(pos.xz,nearest)));
+            }
+        }
+    }
+    if(deep<0.)return eye.y<poolAt(eye.xz)?mix(behind,vec3(.052,.25,.285),.58):behind;
+    vec2 v=vec2(dot(pos.xz,vec2(.78,.62)),dot(pos.xz,vec2(-.62,.78)));
+    float wave=.58*noise2(v*vec2(1.6,4.2))+.42*noise2(pos.xz*vec2(3.8,2.7));
+    float grazing=pow(1.-abs(ray.y),3.);
+    vec3 reflected=mix(vec3(.42,.69,.81),vec3(.84,.91,.91),wave);
+    vec3 water=mix(vec3(.112,.611,.598),vec3(.042,.262,.355),smoothstep(0.,3.1,deep+.38*wave));
+    water=mix(water,reflected,.15+.58*grazing);
+    water+=vec3(.088,.132,.161)*(wave-.54);
+    water+=vec3(.24,.23,.17)*smoothstep(.79,.94,wave)*grazing;
+    water=mix(behind,water,.42+.58*smoothstep(0.,.68,deep));
+    if(foam>0.) {
+        vec2 drift=vec2(-sign(q),.6)*probe.x;
+        float froth=noise2(vec2(pos.x+pos.y,pos.z)*4.+drift*4.);
+        water=mix(water,vec3(.83,.97,.94),foam*smoothstep(.0,2.,abs(q))*(.2+.65*froth));
+    }
+    return mix(water,mist,1.-exp(-.00087*t));
+}
 bool mountain(vec3 d) {
     float t=53.;
     for(int i=0;i<410 && t<1950.;++i) {
         vec3 p=eye+d*t;
-        if(max(abs(p.x),abs(p.z))>=2000. || (p.y>400. && d.y>=0.)) break;
+        if(max(abs(p.x),abs(p.z))>=2000. || (p.y>560. && d.y>=0.)) break;
         float h=p.y-relief(p.xz);
         if(h<=0.)return true;
         t+=clamp(h*.33,.38+smoothstep(32.,200.,t)*(.28+t*.0027),28.);
@@ -669,10 +806,17 @@ void main(){
         float scale=wetArea.w<0.?-wetArea.w/160.:1./18.;
         vec3 offset=wetArea.w<0. && wetArea.x==1.?vec3(0.,-pix.y,pix.x):vec3(pix.x,-pix.y,0.);
         vec3 p=eye+offset*scale;
+        if(eastern(eye.xz))p=eye+vec3(pix.x,-pix.y,0.)*.085;
         int m=material(ivec3(floor(p)));
         bool shaped=shapedPoint(p);
         if(shaped)m=strataSample(p);
         c=m==0?vec3(.072,.115,.153):rock(m,p,0.);
+        if(eastern(p.xz)) {
+            m=regionalRock(p);
+            c=m==0?vec3(.075,.124,.177):rock(m,p,1.);
+            float level=poolAt(p.xz);
+            if(m==0 && p.y<=level)c=level-p.y<.16?vec3(.72,.969,.94):vec3(.061,.465,.563);
+        }
         if(probe.y<0. && m==0 && poolFootprint(p)) {
             float waterline=p.x>=-106.25?probe.x:probe.y;
             float depth=waterline-p.y;
@@ -698,7 +842,7 @@ void main(){
             if(abs(level)<1.5 && (m==0 || mod(pix.x,18.)<9.))
                 c=mix(c,vec3(.49,.96,.91),m==0?1.:.65);
         }
-        if(!shaped) {
+        if(!shaped && !eastern(p.xz)) {
             if(m!=0 && material(ivec3(floor(p))+ivec3(0,1,0))==0)c*=1.18;
             if(min(fract(p.x),fract(p.y))<.035)c*=.83;
         }
@@ -707,6 +851,7 @@ void main(){
         vec3 ray=forward*974.+right*pix.x+up*pix.y;
         float depth;
         c=landscape(normalize(ray),depth);
+        c=tarnSurface(normalize(ray),depth,c);
         if(probe.y<0. && inspectMode==0.)c=chamberSurface(normalize(ray),depth,c);
         if(samples>0u)c=windMarks(c,normalize(ray),depth<0.?1e6:depth);
         tile[gl_LocalInvocationIndex]=vec4(c,depth);
@@ -715,7 +860,7 @@ void main(){
             ivec2 local=ivec2(gl_LocalInvocationID.xy);
             bool edge=false;
             vec3 ground=c;
-            for(int i=0;i<4;++i) {
+            [[dont_unroll]] for(int i=0;i<4;++i) {
                 ivec2 offset=(i<2?ivec2(1,0):ivec2(0,1))*(1-2*(i&1));
                 ivec2 q=clamp(local+offset,ivec2(0),ivec2(7));
                 vec4 other=tile[q.y*8+q.x];
@@ -724,7 +869,7 @@ void main(){
             }
             if(edge) {
                 float coverage=0.;
-                for(int i=0;i<4;++i) {
+                [[dont_unroll]] for(int i=0;i<4;++i) {
                     vec2 shift=vec2(i&1,i>>1)*.5-.25;
                     if(mountain(normalize(ray+right*shift.x+up*shift.y)))coverage+=.25;
                 }

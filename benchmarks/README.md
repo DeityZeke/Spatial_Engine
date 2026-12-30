@@ -1,5 +1,9 @@
 # Benchmark workloads
 
+## Eastern Ranges
+
+[Landscape](results/Landscape_CPU.md#reproduce) compares full population with tile selection, two profiles and four densities. [Lakes](results/Lakes_CPU.md#reproduce) covers spill, lowering, overfill refusal, long runs and 1–1,000 independent copies. [Client replay](results/Eastern_Replay.md) reports tracked storage, publication and restart. [Seven views](results/Landscape.md) exercise both Vulkan clients.
+
 ## Wet chamber
 
 [Geometry and liquid](results/Wet_CPU.md#reproduction) uses `chamber_water_bench` for a one-hour sweep, collar checks, edit history and retained versus repeated geometry. [Replay](results/Wet_Replay.md) compares saved worlds. [Play and frame costs](results/Wet.md) cover both Vulkan clients with `SPATIAL_WET_STUDY=1`.

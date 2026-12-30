@@ -63,6 +63,17 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         }
         t.retireDistantBasin(w.eye);
     }
+    if(t.uplands) {
+        auto &east=*t.uplands;
+        cam.highlight=1;
+        std::vector<Vulkan::Write> writes;
+        east.publish([&](unsigned offset,auto data){
+            writes.push_back({Terrain::uplandStart+offset,data});
+            g.profile.pending.upload+=data.size_bytes();
+        });
+        if(!writes.empty())renderer.uploadWords(writes);
+        if(!Uplands::contains(w.eye,240))east.retire();
+    }
     auto d=w.forward();
     for(int a=0;a<3;++a) {
         cam.eye[a]=float(w.eye[a]);
@@ -161,6 +172,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         for(int z:{1266,1269,1272})for(int x:{-258,-256,-254})
             probe({x+.5,double(land.surface(x,z))+1.5,z+.5});
     }
+    if(t.eastern(w.eye))cam.lamp[0]=float(t.uplands->water().state().ticks%3600)/60.f;
     beginHud(renderer.draw(cam,{},{arrows.data(),samples}));
     if(!g.show) return;
     constexpr auto sand=RGB(255,204,130),mint=RGB(141,237,212),cream=RGB(250,247,229);
@@ -170,6 +182,36 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         caption(x,y,s,ink);
     };
     const char *mode=t.section?"Section":t.follow?"Surface":"Flight";
+    if(t.eastern(w.eye)) {
+        auto &east=*t.uplands;
+        line(14,14,mint,"EAST    /    %s    /    %s",east.land().regionName(w.eye.x,w.eye.z),mode);
+        line(14,46,cream,"X %.1f   Y %.1f   Z %.1f m",w.eye.x,w.eye.y,w.eye.z);
+        if(t.tarns(w.eye)) {
+            auto &q=east.water();
+            auto &s=q.state();
+            line(14,78,sand,"Pass  %.2f m    %u / %u cuts    %s",q.sill(),s.cuts,q.cutLimit,
+                 t.paused?"Paused":q.asleep()?"Settled":"Live");
+            line(14,110,mint,"To east  %+.3f m3/s    Wet  %.2f m2",q.discharge(),q.area());
+            for(unsigned i=0;i<3;++i)
+                line(694,14+32*i,cream,"%s    %.2f m    %.1f m3",i==0?"West":i==1?"East":"Pond",
+                     q.level(i),s.pools[i].kg/1000.);
+            line(694,110,sand,"Stock  %.1f t    Tank  %.0f m3",q.soilKg()/1000.,s.reserve.kg/1000.);
+            if(t.ledger) {
+                line(14,146,cream,"Net  %+.3f m3    Displaced  %.3f m3",(s.forward-s.reverse)/1000.,s.displaced/1000.);
+                line(694,146,mint,"Water time  %.1f s",s.ticks/60.);
+            }
+            caption(14,438,"X  Lower pass    R  Return soil    P  Pause    N  Step    I  Balance    C  Slice",cream);
+            caption(14,470,"F / T  West + / -    U / Y  East + / -    [ ]  Pond - / +    F5 Save    F9 Load",mint);
+        } else {
+            line(696,14,cream,"Grade    %u cuts    %.1f m3",east.count(),east.stock().volume);
+            if(hit)line(696,46,sand,"%s    %.2f m",Geology::name(hit->kind),hit->metres);
+            caption(14,470,"X Grade ground    R Undo    C Section    B Inspect    F5 Save    F9 Load",sand);
+        }
+        if(GetTickCount64()<g.until && *g.notice)caption(14,184,g.notice,sand);
+        caption(14,502,"PgUp  Eastern ranges    Tab  High Tarns    , / .  Tour    PgDn Chamber    Home Vista",cream);
+        caption(14,534,"WASD Fly   Q E Height   Drag / arrows Look   Shift Fast   G Follow   H Hide   Esc Exit",mint);
+        return;
+    }
     if(chamber) {
         if(wet) {
             auto &s=wet->state();
@@ -413,7 +455,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
                 "1 Vista    2 Cave mouth    Shift 9 Lake    X Cut    R Return    C Slice",sand);
     } else if(!twin && !ridge) {
         if(!t.section) line(14,438,mint,"Enter Canyon   Del Outcrop   Ins Tower   End Mesa   Z Ridge   J Pools   7 Basin   9 Gates   B %s",views[t.diagnostic]);
-        caption(14,470,"1 Vista    2 Cave    3 Chamber    4 Vein    5 Section    6 High    PgDn Dig chamber    L Lamp",sand);
+        caption(14,470,"1 Vista    2 Cave    3 Chamber    4 Vein    5 Section    PgUp East    PgDn Dig chamber    L Lamp",sand);
     }
     caption(14,502,t.section?"A D  Across    Q E  Height    W S  Slice depth    Shift  Fast    1 - 4  Return to 3D":
             "WASD Fly    Q E Height    Drag / arrows Look    Shift Fast    G Follow ground    X Dig    R Replace",mint);

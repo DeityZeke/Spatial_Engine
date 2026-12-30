@@ -4,7 +4,9 @@ A custom C++20 engine for worlds that keep changing when no one is watching. The
 
 [Progress at a glance](docs/Progress_Tracker.md) · [Playable experiments](games/README.md) · [Current development](docs/todo/Consolidation_and_Integration_Plan.md) · [Documentation map](#3-documentation-map)
 
-**Current focus.** Cut a wet wall and watch the flow reverse. Open either [Terrain survey](games/clearing/README.md#terrain), press **Page Down**, **F**, **X**, then **Y X** to widen the opening. Cut a second outlet with **O**, wait for the levels to settle, then press **R** to seal just that outlet. [Pictures and measurements](benchmarks/results/Wet.md) · [Terrain sizes](docs/Terrain_Scales.md)
+**Current focus.** Explore the [Eastern Ranges](benchmarks/results/Landscape.md) in either [Terrain survey](games/clearing/README.md#terrain). Press **Tab** for High Tarns. Lower the divide with **X** four times, then press **U** twice to raise the eastern lake and reverse the current. **R** returns soil one layer at a time. [Play and measurements](benchmarks/results/Landscape.md) · [Formation coverage](docs/research/Formation_Coverage.md)
+
+**Wet chamber.** Cut a wet wall and watch the flow reverse. Open either [Terrain survey](games/clearing/README.md#terrain), press **Page Down**, **F**, **X**, then **Y X** to widen the opening. Cut a second outlet with **O**, wait for the levels to settle, then press **R** to seal just that outlet. [Pictures and measurements](benchmarks/results/Wet.md) · [Terrain sizes](docs/Terrain_Scales.md)
 
 **Water and air.** [Walk the cascade, open the gully roof and cut a limestone spillway](games/clearing/README.md#terrain) in either client. [I3a and I2d results](benchmarks/results/Terrain_Integration.md) include paired waterfall captures, wind reversal, localized lighting and the limits of the shaped experiment. [Frame pacing](benchmarks/results/Terrain_Pacing.md) separates application waits from presentation and GPU work.
 

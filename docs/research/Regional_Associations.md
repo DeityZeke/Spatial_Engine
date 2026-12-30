@@ -1,6 +1,6 @@
 # Regional associations
 
-29 December 2026 · [Geographical formations](Geographical_Formations.md) · [Worked sequences](#worked-sequences) · [Research index](README.md) · [Implementation inventory](../Capability_Inventory.md#terrain-and-geology)
+29 December 2026 · [Geographical formations](Geographical_Formations.md) · [Coverage by ID](Formation_Coverage.md) · [Regional trials](#regional-trials) · [Worked sequences](#worked-sequences) · [Research index](README.md) · [Implementation inventory](../Capability_Inventory.md#terrain-and-geology)
 
 **A region can have several descriptions at once.** A coastal mountain range could be volcanic in origin, glaciated in its upper valleys and forested at lower elevations. A cold desert and a warm coast can both have dunes. Their sand can share a recipe while their neighbours, underlying rock and internal deposits differ.
 
@@ -94,6 +94,20 @@ The [Lower Mississippi](https://www.nps.gov/locations/lowermsdeltaregion/natreso
 | RA-35 | Fjord region | IC-01 trough meets CO-06 inlet. Add steep sidewalls and IC-03 hanging tributaries. | Keep the entrance sill shallower than the inner basin. Compare with a branching ria. |
 | RA-36 | Island or archipelago | CO-12 chain on a shared submerged ridge, a VO-13 flank or fragmented continental rock | Different islands can share submerged rock. Trace CO-13 to the deeper margin. |
 | RA-37 | Reef-associated coast | CO-14 fringing or detached carbonate rim enclosing a lagoon | Compare a reef beside high ground with an atoll around a lagoon. No reef growth is implied. |
+
+## Regional trials
+
+The 37 associations describe possible combinations. The [WQ2 eastern landscape](../../benchmarks/results/Landscape.md) places ingredients from five of them in six survey provinces. Province labels summarize nearby relief. A single grade, mountain axis or material unit can continue across a change of label. The associations below give **partial matches**. Climate, vegetation and geological history still need independent evidence.
+
+| Inspect in Terrain | Related design | Present relationship | Open comparison |
+|---|---|---|---|
+| Crown Range and Foothills | RA-05 | MT-01 crest belt, MT-03 peaks and MT-04 spurs descend into MT-06. | Compare an actual walking pass with the low point of the skyline. |
+| Rolling Downs | RA-14 | PL-02 swells with local PL-03 knolls, PL-04 rock exposures and PL-07 hollows. | Check which of the shallow hollows close after all overlapping relief is applied. |
+| Ochre Bluffs | RA-20 | MT-09 remnants and DR-08 ribs among gullies and DR-12 broken relief. | Trace a marker bed through an incision. The present simplified cover cannot establish the proposed sedimentary sequence. |
+| Dry Fork | RA-25 | The FL-05 graded gravel wash and FL-09 benches give a dry channel profile beside the valley. | Test a sustained current, levees and a bypass. Surface relief alone gives no water inventory. |
+| High Tarns | RA-30 | The FL-13 saddle between two pools and the separate FL-14 hollow exercise the proposed connection test. | Check seasonal inflow and a second outlet. The present trial uses a finite water reserve. |
+
+See [repeated placements](Formation_Coverage.md#read-the-totals), [per-province area and material](../../benchmarks/results/landscape/area.csv) and [shared-edge tests](../../tests/landscape.cpp). Red Basin remains an earlier [RA-18 and RA-20 comparison](../../benchmarks/results/Red_Basin.md). The new landscape leaves the volcanic, maritime and wetland associations open.
 
 ## Worked sequences
 

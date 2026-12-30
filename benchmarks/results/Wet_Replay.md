@@ -2,6 +2,8 @@
 
 29 December 2026 · WATER-23 · [Playable experiment](Wet.md) · [Headless controls](Wet_CPU.md) · [World check](../../tests/wet_replay.cpp) · [Raw rows](wet/replay.csv)
 
+**Reproducing the original record after WQ2.** Set `$env:SPATIAL_PRIOR_TERRAIN='1'` before starting either client for these SRV6 byte comparisons. Clear the variable for [the current survey](Eastern_Replay.md). Fresh SRV7 worlds wrap the earlier record with independent eastern ground and lake state.
+
 ## A save during transfer
 
 In each 1920 × 1080 Vulkan client with a fresh **Terrain** survey, press **Page Down**, **P**, **F**, **X**, **N**, **F5**. Both clients saved exactly 1,036 bytes, identical to each other and to the headless survey after one tick. At that instant 0.259394686 L had entered the shaft. The rounded depth is already visible at the bottom of the section. Leave with **Home**, then load with **F9**. The paused wet view, wedge and balances return. Resume with **P**.

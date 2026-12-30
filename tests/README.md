@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## Eastern Ranges
+
+[Landscape](landscape.cpp) checks two seeds, material integrals, seams, locality, a descending dry route and population selection. [Lakes](lakes.cpp) compares a four-part space graph, blocked pass and direct triangle integration with the wet owner. [Range replay](range_replay.cpp) checks the projection of each triangle, tour and walking, grades, sections, corruption, repeated retirement, mixed sites and full restart. Run without arguments for CTest or with both [real saves](../benchmarks/results/Eastern_Replay.md) for the paired check. The optional `--profile` reports nine complete terrain cycles.
+
 ## Wet chamber
 
 [Reachability](reachable.cpp) checks the lower of two passes, disconnected pockets, oblique shapes and subdivision. [Discharge](space_flow.cpp) checks analytic and integrated flow, fine openings and bounded transfer. [Wet edits](chamber_water.cpp) verify stock, displacement, backwater and rejection. [Survey replay](wet_replay.cpp) checks seven complete snapshots across district retirement, restoration and undo. It optionally accepts the [two real client saves](../benchmarks/results/Wet_Replay.md) as arguments.
