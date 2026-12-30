@@ -4,7 +4,7 @@ A custom C++20 engine for worlds that keep changing when no one is watching. The
 
 [Progress at a glance](docs/Progress_Tracker.md) · [Playable experiments](games/README.md) · [Current development](docs/todo/Consolidation_and_Integration_Plan.md) · [Documentation map](#3-documentation-map)
 
-**Current focus.** Carve a recess through the shale band in [Terrain](games/clearing/README.md#terrain). Press **Delete**, **I**, then **X**. Inspect the cut with **C** and restore the rock with **R**. For a 7.8125 mm tool use **[** six times. [Outcrop gallery and measurements](benchmarks/results/Chisel.md) · [Tower and shape inspector](benchmarks/results/Tower.md)
+**Current focus.** Enlarge a cut through two layers of rock in [Terrain](games/clearing/README.md#terrain). In a fresh survey press **Delete**, **I**, then **[ X ] X**. Check how much each cut recovered. Press **T X** to overlap the recess, **C** to see its depth and **R** to undo a stroke. [Gallery and GPU checks](benchmarks/results/Union.md) · [100,000-stroke comparisons](benchmarks/results/Union_CPU.md)
 
 **Water and air.** [Walk the cascade, open the gully roof and cut a limestone spillway](games/clearing/README.md#terrain) in either client. [I3a and I2d results](benchmarks/results/Terrain_Integration.md) include paired waterfall captures, wind reversal, localized lighting and the limits of the shaped experiment. [Frame pacing](benchmarks/results/Terrain_Pacing.md) separates application waits from presentation and GPU work.
 

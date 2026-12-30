@@ -78,7 +78,10 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     if(chip) {
         for(int a=0;a<3;++a)cam.fire[a]=float(cell->lo[a]);
         cam.burn=-float(t.chiselSize());
-    } else if(shaping && t.section)cam.burn=-float(t.chiselSize());
+    } else if(shaping && t.section) {
+        cam.fire[0]=float(t.sideSlice);
+        cam.burn=-float(t.chiselSize());
+    }
     auto plan=tool?t.aimedCut(w,hit):std::optional<formations::BasinCut>{};
     if(plan) {
         cam.fire[0]=float(plan->offset());
@@ -158,7 +161,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         auto q=Strata::total(t.basin()->chips());
         if(q.volume<.001)line(705,14,sand,"Chips    %.3f mL    %.3f g",q.volume*1e6,q.mass*1000);
         else line(705,14,sand,"Chips    %.3f L    %.3f kg",q.volume*1000,q.mass);
-        line(705,46,mint,"%s    /    %zu cuts",hit?Geology::name(hit->kind):"Outcrop",t.basin()->scars().size());
+        line(705,46,mint,"Cuts %zu    /    Boxes %zu",t.basin()->scars().size(),t.basin()->supportCount());
     } else if(side>=0) {
         auto &s=t.basin()->regions[side];
         auto q=Strata::total(s.stock());
@@ -194,23 +197,36 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     bool ridge=t.atReach(w);
     if(basin) {
         if(shaping) {
+            auto &site=*t.basin();
             double mm=t.chiselSize()*1000;
+            const char *mode=t.centeredChisel?"Centered":"Grid";
             if(chip) {
                 auto q=Strata::total(chip->ledger);
-                if(q.volume<.001)line(14,115,mint,"Chisel  %.7g mm    Selected    %.3f mL    %.3f g",mm,q.volume*1e6,q.mass*1000);
-                else line(14,115,mint,"Chisel  %.7g mm    Selected    %.3f L    %.3f kg",mm,q.volume*1000,q.mass);
-            } else line(14,115,sand,"Chisel  %.7g mm    %s",mm,t.section?"Section    [ ] Zoom":
-                        cell?"Overlapping cut    [ Smaller chisel":"Aim at the sculpted outcrop");
+                if(q.volume<.001)line(14,115,mint,"%s  %.7g mm    New rock    %.3f mL    %.3f g",mode,mm,q.volume*1e6,q.mass*1000);
+                else line(14,115,mint,"%s  %.7g mm    New rock    %.3f L    %.3f kg",mode,mm,q.volume*1000,q.mass);
+            } else if(t.section)line(14,115,mint,"%s section    %.7g mm    [ ] Zoom",t.sideSlice?"Side":"Front",mm);
+            else line(14,115,sand,"%s  %.7g mm    %s",mode,mm,!cell?"Aim at the sculpted outcrop":
+                      !site.overlapping()?"Earlier survey    Overlapping cut":
+                      !formations::Outcrop::valid(*cell,true)?"Tool crosses the rim":"No new rock");
             if(t.ledger) {
-                auto &stock=t.basin()->chips();
+                auto &stock=site.chips();
+                auto last=site.lastReceipt();
                 unsigned row=146;
+                // Use independent units for the next, last and cumulative
+                // amounts so a fine chip stays legible beside a large cut.
+                auto volume=[](double v) {
+                    char s[36];
+                    if(v<.001)std::snprintf(s,sizeof(s),"%.3f mL",v*1e6);
+                    else std::snprintf(s,sizeof(s),"%.3f L",v*1000);
+                    return std::string(s);
+                };
                 for(unsigned i=1;i<stock.size();++i) {
                     auto selected=chip?chip->ledger[i].volume:0.;
                     if(selected<=0 && stock[i].volume<=0)continue;
-                    bool litres=std::max(selected,stock[i].volume)>=.001;
-                    double scale=litres?1000.:1.e6;
-                    line(14,row,cream,"%s    %s    Selected %.3f    Recovered %.3f",
-                         Geology::name(Rock(i)),litres?"L":"mL",selected*scale,stock[i].volume*scale);
+                    if(t.section)line(14,row,cream,"%s    Last %s    Total %s",Geology::name(Rock(i)),
+                        volume(last[i].volume).c_str(),volume(stock[i].volume).c_str());
+                    else line(14,row,cream,"%s    Next %s    Last %s    Total %s",Geology::name(Rock(i)),
+                        volume(selected).c_str(),volume(last[i].volume).c_str(),volume(stock[i].volume).c_str());
                     row+=31;
                 }
             }
@@ -327,7 +343,10 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         caption(14,438,shaping?(t.section?"C  Return    Del  Outcrop views    [ ] Zoom    R Restore    I Stock    Ctrl Slow":
                 "Del  Outcrop views    [ ] Size    X Carve    R Restore    I Stock    Ctrl Slow    M Facets"):
                 "Del Outcrop   Ins Tower   End Mesa   Tab Wall   Enter , Hollow   X Cut   R Restore   I Stock",mint);
-        line(14,470,sand,"Comma / period  Tour    9 Stone gates    B Inspect    %s",views[t.diagnostic]);
+        if(shaping && t.basin()->overlapping())
+            caption(14,470,t.section?"T  Switch side / front    C Return to tool":
+                    "T  Grid / centered    X Cut new rock    C Slice last cut    H Hide",sand);
+        else line(14,470,sand,"Comma / period  Tour    9 Stone gates    B Inspect    %s",views[t.diagnostic]);
     } else if(gorge) {
         line(14,438,mint,"9 Stone gates    Comma / period  Tour    M Facets    B Inspect    %s",views[t.diagnostic]);
         caption(14,470,t.basin()?"Enter Red Basin    2 Cave mouth    X Cut    R Return    C Slice":

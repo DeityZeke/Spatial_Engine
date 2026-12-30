@@ -1,6 +1,6 @@
 # Reference games
 
-**Carve across two rock layers.** Open [Microvoxel Terrain](microvoxel/Terrain.cmd) or [Traditional 3D Terrain](traditional_3d/Terrain.cmd). In a new survey press **Delete**, **I**, then **X** twice. **C** shows the opening in section. Press **C** again and use **R** twice to return the chips. [Fine tools and controls](clearing/README.md#terrain) · [Gallery](../benchmarks/results/Chisel.md)
+**Enlarge a recess.** Open [Microvoxel Terrain](microvoxel/Terrain.cmd) or [Traditional 3D Terrain](traditional_3d/Terrain.cmd). In a fresh survey press **Delete I**, then **[ X ] X** to take a small chip and widen it. **T X** extends the cut partway into the next cell. **C** shows a side section. **R** restores one stroke. [Controls](clearing/README.md#terrain) · [Gallery](../benchmarks/results/Union.md)
 
 **Build up a shape.** In [Microvoxel Geography](microvoxel/Geography.cmd) or [Traditional 3D Geography](traditional_3d/Geography.cmd), try **6 F Tab** to change the diagonal and bend, **7** for neighbours or **8** for two outcrops. In a fresh [Microvoxel Terrain](microvoxel/Terrain.cmd) or [Traditional 3D Terrain](traditional_3d/Terrain.cmd) survey, press **Insert** for the tower foot and **I X** for an excavation. [Side-by-side views](../benchmarks/results/Tower.md)
 

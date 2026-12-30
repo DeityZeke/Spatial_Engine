@@ -115,7 +115,7 @@ void Terrain::retireDistantBasin(Vec eye) {
 }
 void Terrain::admitBasin() {
     if(archive.empty())return;
-    auto next=formations::BasinSite::restore(ground,archive);
+    auto next=formations::BasinSite::restore(ground,archive,false,true);
     records::valid(next.open()==archivedWall);
     district.emplace(std::move(next));
     save::Bytes().swap(archive);
@@ -330,6 +330,7 @@ void Terrain::toggleSection(Walker &w) {
     follow=false;
     section=!section;
     if(section) {
+        sideSlice=nearOutcrop(w.eye) && district->overlapping();
         if(nearOutcrop(w.eye) && !district->scars().empty()) {
             beforeSlice=w;
             auto b=district->scars().back();
@@ -374,11 +375,13 @@ bool Terrain::followFormation(Vec previous,Vec &p,int steps) const {
             bool changed;
             do {
                 changed=false;
-                for(auto b:district->scars()) {
-                    if(!b.contains({point.x,b.lo.y,point.z}) || b.hi.y<low || b.lo.y>high)continue;
-                    if(b.lo.y<low){low=b.lo.y;changed=true;}
-                    if(b.hi.y>high){high=b.hi.y;changed=true;}
-                }
+                district->voids().visit({{point.x,low-.000001,point.z},{point.x,high,point.z}},[&](const auto &boxes) {
+                    for(auto b:boxes) {
+                        if(!b.contains({point.x,b.lo.y,point.z}) || b.hi.y<low || b.lo.y>high)continue;
+                        if(b.lo.y<low){low=b.lo.y;changed=true;}
+                        if(b.hi.y>high){high=b.hi.y;changed=true;}
+                    }
+                });
             } while(changed);
             return Space{low,high>=floor?560.:high};
         }
@@ -399,6 +402,7 @@ void Terrain::move(Walker &w,double ahead,double sideward,double up,double speed
     if(section) w.yaw=w.pitch=0;
     Vec delta{std::sin(w.yaw)*ahead+std::cos(w.yaw)*sideward,up,
               std::cos(w.yaw)*ahead-std::sin(w.yaw)*sideward};
+    if(section && sideSlice && nearOutcrop(w.eye))delta={-ahead,up,sideward};
     if(!follow && !section) delta=delta+(w.forward()-Vec{std::sin(w.yaw),0,std::cos(w.yaw)})*ahead;
     if(length(delta)>1.) delta=delta*(1/length(delta));
     int steps=std::max(1,int(std::ceil(speed/.23)));
@@ -436,7 +440,7 @@ std::optional<Terrain::Target> Terrain::shapedRay(Vec eye,Vec d,double reach) co
         if(q && (!best || q->metres<best->metres))best=Target{{},q->face.rock,q->metres,q,i};
     }
     auto rock=[&](Vec p){return Geology::solid(site.sample(p));};
-    if(auto t=formations::Outcrop::first(site.scars(),eye,d,reach,rock);
+    if(auto t=formations::Outcrop::first(site.voids(),eye,d,reach,rock);
         t && (!best || *t<best->metres)) {
         auto p=eye+d*((*t+1.e-7)/length(d));
         best=Target{{},site.sample(p),*t,{},0};
@@ -552,6 +556,7 @@ std::optional<Box> Terrain::aimedCell(const Walker &w,const std::optional<Target
     if(section || !district || !district->outcrop() || !hit || hit->region!=0)return {};
     auto p=w.eye+w.forward()*(hit->metres+1.e-7);
     if(!formations::Outcrop::bounds.contains(p))return {};
+    if(centeredChisel && district->overlapping())return formations::Outcrop::centered(p,chiselSize());
     return formations::Outcrop::cell(p,chiselSize());
 }
 const char *Terrain::excavate(const Walker &w) {
@@ -568,8 +573,14 @@ const char *Terrain::excavate(const Walker &w) {
     }
     if(hit->region>=0) {
         if(auto box=aimedCell(w,hit)) {
-            if(district->scars().size()>=formations::Outcrop::capacity)return "Chisel limit    R Restore last cut";
-            if(!district->carve(district->generation(),*box))return "Overlapping cut    [ Smaller chisel";
+            using Tool=formations::Outcrop;
+            if(district->scars().size()>=std::min(Tool::playLimit,district->strokeLimit()))
+                return "Chisel history full    R Restore last cut";
+            if(!Tool::valid(*box,district->overlapping()))return "Tool crosses the rim    [ Smaller chisel";
+            if(!district->carve(district->generation(),*box,Tool::boxLimit)) {
+                if(!district->overlapping())return "Earlier survey    Overlapping cut";
+                return district->preview(*box)?"Too many separate voids    R Restore":"No new rock inside the tool";
+            }
             dirtyChips=true;
             return "Carved rock    X Deeper    R Restore";
         }
@@ -603,8 +614,7 @@ const char *Terrain::replace(const Walker &w) {
     auto hit=target(w);
     if(usingChisel(w,hit)) {
         if(district->scars().empty())return "No chisel cuts to restore";
-        auto b=district->scars().back();
-        auto blocked=[&](Vec p){return b.contains(p) && Geology::solid(district->regions[0].sample(p));};
+        auto blocked=[&](Vec p){return district->restores(p);};
         if((!section && blocked(w.eye)) || (lantern && blocked(*lantern)))return "Clear the cut and light first";
         if(!district->mend(district->generation()))return "Return failed";
         dirtyChips=true;
@@ -755,10 +765,11 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
             records::valid(y< -12 || !result.layers->column(x+.5,z+.5));
     }
     if(!basin.empty()) {
-        result.district=formations::BasinSite::restore(g,basin);
+        result.district=formations::BasinSite::restore(g,basin,false,true);
         if(!result.district->scars().empty()) {
             auto b=result.district->scars().back();
             result.chiselLevel=unsigned(std::ilogb(.5/(b.hi.x-b.lo.x)));
+            result.centeredChisel=!formations::Outcrop::valid(b);
         }
         result.draft=result.district->opening();
         result.draft.shift=0;

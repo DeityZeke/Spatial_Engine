@@ -111,12 +111,20 @@ StrataHit strataTrace(vec3 o,vec3 d,float limit){
             if(abs(o.x+96.+d.x*limit)<12.)return best;
         }
     }
+    bool crossedVoid=false;
     [[dont_unroll]] for(int i=rows==0.?1:0;i<(district==0.?1:2);++i){
-        StrataHit q=traceRegion(o,d,limit,i==1);
+        StrataHit q=traceRegion(o,d,limit,i==1,crossedVoid);
         if(q.t>=0. && q.t<limit){best=q;limit=q.t;}
     }
     if(district!=0. && !firstBore)best=passageHit(o,d,limit,best);
+    // From air, the ray can only reach a carved wall if it starts in
+    // a tool or crosses an original face that the subtraction removed.
+    // Skip even the block tests for rays that only see intact rock.
+#ifdef STRATA_SCAN_ALL_CUTS
     if(district!=0.)best=chiselHit(o,d,limit,best);
+#else
+    if(district!=0. && (crossedVoid || chiseled(o)))best=chiselHit(o,d,limit,best);
+#endif
     return best;
 }
 

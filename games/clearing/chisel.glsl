@@ -3,19 +3,49 @@
 vec3 cutVector(int i) {
     return uintBitsToFloat(uvec3(words[i],words[i+1],words[i+2]));
 }
+// 7 bits per extent, in 1/128 m steps. The largest piece spans one
+// 0.5 m block. These records describe disjoint support, in block order.
+vec3 cutExtent(int i) {
+    return vec3((uvec3(words[i+3])>>uvec3(0,7,14))&127u)*(1./128.);
+}
 bool cutContains(vec3 p,vec3 lo,vec3 hi) {
     return all(greaterThanEqual(p,lo)) && all(lessThan(p,hi));
+}
+// Above 32 pieces a sparse directory follows the boxes. One entry
+// per occupied block, high 16 bits key and low 16 bits first box.
+ivec2 cutRange(int index,int block,int blocks,int count) {
+    int i=index+4+block;
+    return ivec2(int(words[i]&65535u),block+1<blocks?int(words[i+1]&65535u):count);
+}
+bool cutAt(vec3 o,vec3 d,float t,vec3 step,int start,int count) {
+    ivec2 range=ivec2(0,count);
+    if(count>32) {
+        int index=start+4*count,blocks=int(words[index+3]);
+        // Apply contact bias in patch coordinates. Adding it to world Z
+        // first can lose the bias on a shared block boundary.
+        vec3 p=fma(d,vec3(t),o-cutVector(index))+step;
+        ivec3 k=ivec3(floor(p*2.));
+        if(any(lessThan(k,ivec3(0))) || any(greaterThanEqual(k,ivec3(16,20,16))))return false;
+        uint key=uint(k.x+16*(k.z+16*k.y));
+        int a=0,b=blocks;
+        while(a+1<b) {
+            int m=(a+b)>>1;
+            if((words[index+4+m]>>16)<=key)a=m;else b=m;
+        }
+        if((words[index+4+a]>>16)!=key)return false;
+        range=cutRange(index,a,blocks,count);
+    }
+    [[dont_unroll]] for(int j=range.x;j<range.y;++j) {
+        int i=start+4*j;
+        vec3 offset=fma(d,vec3(t),o-cutVector(i))+step;
+        if(cutContains(offset,vec3(0.),cutExtent(i)))return true;
+    }
+    return false;
 }
 bool chiseled(vec3 p) {
     int h=header(),count=int(words[h+112]);
     if(count==0 || !cutContains(p,cutVector(h+114),cutVector(h+117)))return false;
-    int start=h+int(words[h+113]);
-    [[dont_unroll]] for(int j=0;j<count;++j) {
-        int i=start+j*4;
-        vec3 lo=cutVector(i);
-        if(cutContains(p,lo,lo+uintBitsToFloat(words[i+3])))return true;
-    }
-    return false;
+    return cutAt(p,vec3(0.),0.,vec3(0.),h+int(words[h+113]),count);
 }
 
 // A chart hit on a cut's upper face enters that box when travelling
@@ -27,12 +57,7 @@ bool chiseledContact(vec3 o,vec3 d,float t,bool entering) {
     if(any(lessThan(p,cutVector(h+114)-.000125)) || any(greaterThan(p,cutVector(h+117)+.000125)))return false;
     int start=h+int(words[h+113]);
     vec3 step=sign(d)*(entering?1.:-1.)*clamp(t*3.e-7,1.e-6,.000125);
-    [[dont_unroll]] for(int j=0;j<count;++j) {
-        int i=start+j*4;
-        vec3 offset=fma(d,vec3(t),o-cutVector(i))+step;
-        if(cutContains(offset,vec3(0.),vec3(uintBitsToFloat(words[i+3]))))return true;
-    }
-    return false;
+    return cutAt(o,d,t,step,start,count);
 }
 
 // Slabs parallel to a ray use the same half-open ownership as a point
@@ -73,17 +98,27 @@ StrataHit chiselHit(vec3 o,vec3 d,float limit,StrataHit hit) {
     vec3 ends;
     float t;
     if(!cutSpan(o,inv,parallel,cutVector(h+114),cutVector(h+117),limit,t,ends))return hit;
-    int start=h+int(words[h+113]);
-    [[dont_unroll]] for(int j=0;j<count;++j) {
-        int i=start+j*4;
-        vec3 lo=cutVector(i),hi=lo+uintBitsToFloat(words[i+3]);
-        if(!cutSpan(o,inv,parallel,lo,hi,limit,t,ends) || t>=limit)continue;
-        if(!retainedAtExit(o,d,t))continue;
-        int axis=t==ends.x?0:t==ends.y?1:2;
-        vec3 n=vec3(0.);
-        n[axis]=-sign(d[axis]);
-        hit=StrataHit(t,h+128,5,vec2(0),n);
-        limit=t;
+    int start=h+int(words[h+113]),index=start+count*4;
+    int blocks=count>32?int(words[index+3]):1;
+    [[dont_unroll]] for(int b=0;b<blocks;++b) {
+        ivec2 range=ivec2(0,count);
+        if(count>32) {
+            uint k=words[index+4+b]>>16;
+            vec3 base=cutVector(index)+.5*vec3(k&15u,k>>8,(k>>4)&15u);
+            if(!cutSpan(o,inv,parallel,base,base+.5,limit,t,ends))continue;
+            range=cutRange(index,b,blocks,count);
+        }
+        [[dont_unroll]] for(int j=range.x;j<range.y;++j) {
+            int i=start+j*4;
+            vec3 lo=cutVector(i),hi=lo+cutExtent(i);
+            if(!cutSpan(o,inv,parallel,lo,hi,limit,t,ends) || t>=limit)continue;
+            if(!retainedAtExit(o,d,t))continue;
+            int axis=t==ends.x?0:t==ends.y?1:2;
+            vec3 n=vec3(0.);
+            n[axis]=-sign(d[axis]);
+            hit=StrataHit(t,h+128,5,vec2(0),n);
+            limit=t;
+        }
     }
     return hit;
 }

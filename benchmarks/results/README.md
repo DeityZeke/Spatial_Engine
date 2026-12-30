@@ -1,5 +1,9 @@
 # Experimental results
 
+## Overlapping excavations
+
+[Two clients, incremental uploads and ray tests](Union.md) · [Material accounting and 100,000 strokes](Union_CPU.md)
+
 ## Cutting a profiled outcrop
 
 [First contacts, player views and rendering](Chisel.md) · [Material by layer, local derivation and 128 cuts](Chisel_CPU.md)

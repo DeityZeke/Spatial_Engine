@@ -14,26 +14,43 @@ template<class Write> void packBasin(Terrain &t,Write write) {
     unsigned startCuts=header+nx*nz*9;
     auto bits=[](double d){return std::bit_cast<uint32_t>(float(d));};
     if(t.fullBasin || t.dirtyChips) {
-        auto &cuts=b.scars();
-        size_t size=startCuts+4*cuts.size();
+        // Project current disjoint support only. Undo and persistence own
+        // the stroke history. Keep this wire layout in sync with chisel.glsl.
+        const auto &blocks=b.support();
+        unsigned count=unsigned(b.supportCount());
+        auto directory=startCuts+4*count;
+        size_t size=directory+(count>32?4+blocks.size():0);
         records::valid(size<=Terrain::districtWords);
         image.resize(size);
         std::fill_n(image.begin()+112,8,0u);
-        if(!cuts.empty()) {
-            image[112]=unsigned(cuts.size());image[113]=startCuts;
-            auto cursor=startCuts;
-            auto lo=cuts.front().lo,hi=cuts.front().hi;
-            for(auto box:cuts) {
-                for(int i=0;i<3;++i)image[cursor++]=bits(box.lo[i]);
-                image[cursor++]=bits(box.hi.x-box.lo.x);
-                lo={std::min(lo.x,box.lo.x),std::min(lo.y,box.lo.y),std::min(lo.z,box.lo.z)};
-                hi={std::max(hi.x,box.hi.x),std::max(hi.y,box.hi.y),std::max(hi.z,box.hi.z)};
+        if(count) {
+            image[112]=count;image[113]=startCuts;
+            constexpr auto patch=formations::Outcrop::bounds;
+            if(count>32) {
+                for(int axis=0;axis<3;++axis)image[directory++]=bits(patch.lo[axis]);
+                image[directory++]=unsigned(blocks.size());
             }
+            auto cursor=startCuts;
+            std::array lo{patch.hi.x,patch.hi.y,patch.hi.z},hi{patch.lo.x,patch.lo.y,patch.lo.z};
+            for(auto &[key,boxes]:blocks) {
+                if(count>32)image[directory++]=(key<<16)|((cursor-startCuts)/4);
+                for(auto box:boxes) {
+                    unsigned extent=0;
+                    for(int i=0;i<3;++i) {
+                        image[cursor++]=bits(box.lo[i]);
+                        extent|=unsigned((box.hi[i]-box.lo[i])/formations::Outcrop::fine)<<(7*i);
+                        lo[i]=std::min(lo[i],box.lo[i]);
+                        hi[i]=std::max(hi[i],box.hi[i]);
+                    }
+                    image[cursor++]=extent;
+                }
+            }
+            records::valid(cursor==startCuts+4*count && directory==size);
             for(int i=0;i<3;++i){image[114+i]=bits(lo[i]);image[117+i]=bits(hi[i]);}
         }
         if(!t.fullBasin) {
             write(112,std::span(image).subspan(112,8));
-            if(!cuts.empty())write(startCuts,std::span(image).subspan(startCuts));
+            if(count)write(startCuts,std::span(image).subspan(startCuts));
         }
     }
     if(t.fullBasin) {

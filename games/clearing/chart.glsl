@@ -72,7 +72,11 @@ bool removedFace(vec3 o,vec3 d,float t,bool entering);
 bool hollow(vec3 p);
 #endif
 ivec3 shapeGrid(bool basin);
-StrataHit traceRegion(vec3 o,vec3 d,float limit,bool basin) {
+StrataHit traceRegion(vec3 o,vec3 d,float limit,bool basin
+#ifdef STRATA_BASIN_CUTS
+                      ,inout bool crossedVoid
+#endif
+                      ) {
     StrataHit miss=StrataHit(-1.,0,0,vec2(0),vec3(0));
     if(chartStart<=0.)return miss;
     vec3 inv=1./mix(d,vec3(1.e-12),lessThan(abs(d),vec3(1.e-12)));
@@ -172,7 +176,10 @@ StrataHit traceRegion(vec3 o,vec3 d,float limit,bool basin) {
                 int part=fold?0:j;
                 vec3 n=normalize(vec3(-dx[j],1.,-dz[j]))*(part==1?-1.:1.);
 #ifdef STRATA_BASIN_CUTS
-                if(basin && removedFace(o,d,q,part==1?slope[j]>0.:slope[j]<0.))continue;
+                if(basin && removedFace(o,d,q,part==1?slope[j]>0.:slope[j]<0.)) {
+                    crossedVoid=true;
+                    continue;
+                }
 #else
                 if(basin && hollow(o+d*q))continue;
 #endif

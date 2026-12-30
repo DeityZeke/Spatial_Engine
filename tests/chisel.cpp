@@ -14,7 +14,7 @@ void invalid(auto attempt) {
 }
 void ownership() {
     Geology g;
-    BasinSite site(g),old(g,BasinSite::Recipe::joined);
+    BasinSite site(g,BasinSite::Recipe::outcrop),old(g,BasinSite::Recipe::joined);
     auto &a=site.regions[0].layout(),&b=old.regions[0].layout();
     check(a.x==b.x && a.z==b.z && site.regions[1].checkpoint()==old.regions[1].checkpoint());
     // Same stations, unaltered rim, no second surface through the rise.
@@ -144,7 +144,7 @@ void play() {
     t.visit(w,52);
     t.chiselLevel=6;
     for(int i=0;i<3;++i)t.excavate(w);
-    check(t.basin()->scars().size()==3 && flush()==80);
+    check(t.basin()->scars().size()==3 && t.basin()->supportCount()==1 && flush()==48);
     auto fine=t.checkpoint(w);
     auto loaded=Terrain::restore(fine,w);
     check(loaded.chiselSize()==Outcrop::fine && loaded.checkpoint(w)==fine);
@@ -157,5 +157,82 @@ void play() {
     t.move(w,1,0,0,.002);
     check(w.eye==inside && t.materialAt(w.eye)==Rock::air);
 }
+
+void overlappingSurvey() {
+    Terrain t,one;
+    Walker w;
+    t.visit(w,49);
+    t.chiselLevel=1;
+    t.excavate(w);
+    auto &s=*t.basin();
+    auto first=Strata::total(s.chips());
+    auto firstSupport=s.support();
+    check(s.overlapping() && s.scars().size()==1 && first.volume>0);
+    t.chiselLevel=0;
+    auto outer=t.aimedCell(w,t.target(w)).value();
+    auto next=s.preview(outer).value();
+    t.excavate(w);
+    one.excavate(w);
+    auto project=[](Terrain &terrain) {
+        packBasin(terrain,[](unsigned,auto){});
+        terrain.fullBasin=terrain.dirtyChips=false;
+        return terrain.basinWords;
+    };
+    check(s.scars().size()==2 && s.supportCount()==1);
+    check(s.support()==one.basin()->support() && project(t)==project(one));
+    check(Strata::total(s.lastReceipt()).volume==Strata::total(next.ledger).volume);
+    check(std::abs(Strata::total(s.chips()).volume-Strata::total(one.basin()->chips()).volume)<1e-12);
+    auto large=t.basinWords;
+    t.centeredChisel=true;
+    auto cross=t.aimedCell(w,t.target(w)).value();
+    check(Outcrop::overlap(outer,cross) && cross.lo.z==629.25);
+    t.excavate(w);
+    auto edited=project(t);
+    check(edited!=large && s.scars().size()==3);
+    auto image=t.checkpoint(w);
+    auto last=Strata::total(s.lastReceipt());
+    auto support=s.support();
+    t.toggleSection(w);
+    check(t.section && t.sideSlice);
+    auto origin=w.eye;
+    t.move(w,0,1,0,.1);
+    check(w.eye.z>origin.z && w.eye.x==origin.x);
+    t.toggleSection(w);
+    check(t.checkpoint(w)==image);
+    t.retireDistantBasin({0,0,0});
+    check(!t.basin() && t.checkpoint(w)==image);
+    t.visit(w,49);
+    check(project(t)==edited && t.basin()->support()==support);
+    Walker camera;
+    auto loaded=Terrain::restore(image,camera);
+    check(loaded.centeredChisel && loaded.checkpoint(camera)==image && project(loaded)==edited);
+    check(Strata::total(loaded.basin()->lastReceipt()).mass==last.mass);
+    loaded.replace(camera);
+    check(project(loaded)==large);
+    // A light in newly removed material must block undo. An observer or
+    // light in the earlier cut still has air after the larger cut returns.
+    camera.eye.z=629.20;
+    check(loaded.materialAt(camera.eye)==Rock::air);
+    loaded.lantern=camera.eye+Vec{0,0,.1};
+    loaded.replace(camera);
+    check(loaded.basin()->scars().size()==2 && !loaded.dirtyChips);
+    loaded.lantern=camera.eye;
+    loaded.replace(camera);
+    check(loaded.basin()->scars().size()==1 && loaded.basin()->support()==firstSupport);
+    check(Strata::total(loaded.basin()->chips()).volume==first.volume);
+    check(loaded.materialAt(camera.eye)==Rock::air && loaded.materialAt(camera.eye+Vec{0,0,.1})==Rock::shale);
+    check(std::abs(loaded.target(camera)->metres-.05)<1.e-9);
+    loaded.lantern.reset();
+    loaded.replace(camera);
+    check(loaded.basin()->scars().size()==1);
+    // Prior V5 surveys retain disjoint-only tools on both sides of reload.
+    Terrain old(true,true,BasinSite::Recipe::outcrop);
+    old.visit(w,49);
+    old.chiselLevel=1;old.excavate(w);
+    auto v5=old.checkpoint(w);
+    auto prior=Terrain::restore(v5,w);
+    prior.chiselLevel=0;prior.excavate(w);
+    check(!prior.basin()->overlapping() && prior.checkpoint(w)==v5);
 }
-int main() {ownership();play();}
+}
+int main() {ownership();play();overlappingSurvey();}

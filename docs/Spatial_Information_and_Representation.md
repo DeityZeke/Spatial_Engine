@@ -68,6 +68,16 @@ In the [shape inspector](../examples/shape_inspector.hpp), corner heights, diago
 
 The [site](../examples/basin_site.hpp) protects the incident stations, rejects overlapping tools and rebuilds the ledger from the recipe and ordered cuts. This permits independent replay of unrelated station edits. Direct reads of the original station chart still describe the uncut substrate. Use site queries for current material, including undercuts. A retired chart yields unknown until readmission even where an edit is known. The GPU projection, picked face and transient clip have no authority to mint stock.
 
+### Overlapping excavations
+
+[GEO2i](../benchmarks/results/Union.md) extends that outcrop with overlapping cuts. Let S be occupied support in the protected chart, U the union of past cutters and B the proposed cutter. Only `S ∩ (B ∖ U)` can change ownership. Partition B by affected pages and use the engine's exact [aligned box difference](../src/spatial.cpp) against the current disjoint cover. Integrate each residual against the accepted slope and material beds. Empty results, unavailable support and rejected limits leave history, stock and geometry unchanged.
+
+[Excavation](../src/excavation.hpp) prepares replacement vectors for touched pages. Within each page, clip the previous cover away from B, insert the full tool portion and merge boxes sharing a complete face until no pair joins. This procedure is lossless for the accepted subtraction. It need not find a minimum cover or identical partitions for different histories. Page boundaries can stop a merge. Unoccupied pages have no entries. The survey chooses half-metre pages in a local frame. The service accepts rectangular grid boxes and stores inverse changes in 16-bit offsets from the domain origin at the engine pitch. Each axis of that domain must fit 65,535 increments and a whole number of pages.
+
+Each stroke retains per-material increments, previous volumes and a reversible difference between sorted covers. Undo restores only that stroke and can leave a player or lamp in an older recess. Current queries use the page directory. A captured reader copies current geometry without the full undo list. Saved survey commands rebuild support and receipts under the recorded recipe. The commands and the expanded cover describe the same changes. Neither may be counted as a second supply of rock.
+
+The bounded recipe keeps the chart under the edits fixed. It does not address moving tools across owners, changing the underlying material while a hole exists, or spending recovered stock before undo. [Measurements](../benchmarks/results/Union_CPU.md) distinguish geometry memory from the cost of keeping each operation reversible.
+
 ## 1. Information model
 
 A domain establishes a frame and a space in which providers can describe information. A provider implements particular services over a support (shape, region, path or object membership). A channel names a typed property; a medium or owner can qualify a channel. An object identity is stable independently of the shape, current address or storage layout used to describe it. Resource ownership, where enabled, is a separate obligation.

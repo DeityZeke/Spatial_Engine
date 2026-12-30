@@ -1,5 +1,7 @@
 # Source code
 
+[Excavation](excavation.hpp) keeps a sparse cover of empty boxes alongside a reversible command log. [StrataCell](strata_cell.hpp) clips each newly uncovered portion to the original floor and beds. Keep the substrate fixed over the editable support. Read the [contract](../docs/Spatial_Information_and_Representation.md#overlapping-excavations) and [comparison](../benchmarks/results/Union_CPU.md) before extending the tool set.
+
 [StrataCell](strata_cell.hpp) derives the occupied prisms inside one box from a supported chart. A valid empty result, missing coverage and unsupported geometry have different treatment. Use the returned ledger for the intersection. The client owns admission and subsequent subtraction. [Provider contract](../docs/Spatial_Information_and_Representation.md#intersecting-floors) · [GEO2h trial](../benchmarks/results/Chisel.md)
 
 [GEO2f](../benchmarks/results/Joint.md) adds sparse differences between two planes to roofless [Strata](strata.hpp) charts. Use [the composition contract](../docs/Spatial_Information_and_Representation.md#intersecting-floors) for lower or upper envelopes, clipping, original edit handles and inclined material volumes.

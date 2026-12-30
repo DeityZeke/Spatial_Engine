@@ -1,13 +1,13 @@
 #pragma once
 #include "shape_profiles.hpp"
-#include "strata_cell.hpp"
+#include "excavation.hpp"
 
 namespace formations {
 // A bounded tool for the survey. The rock stays in its original chart.
 // Only exceptions persist. A clipped cell exists for one transaction.
 struct Outcrop {
     static constexpr spatial::Box bounds{{-110,-10.0625,628},{-102,-.0625,636}};
-    static constexpr unsigned capacity=128;
+    static constexpr unsigned capacity=128,historyLimit=100000,playLimit=4096,boxLimit=1024;
     static constexpr double fine=1./128;
 
     static void build(spatial::Strata::Layout &l) {
@@ -42,13 +42,14 @@ struct Outcrop {
         auto lo=bounds.lo+spatial::Vec{snap(local.x),snap(local.y),snap(local.z)};
         return {lo,lo+spatial::Vec{side,side,side}};
     }
-    static bool valid(spatial::Box b) {
+    static bool valid(spatial::Box b,bool movable=false) {
         double side=b.hi.x-b.lo.x;
         if(!(side>=fine && side<=.5))return false;
         int exponent;
         if(std::frexp(side,&exponent)!=.5)return false;
         return bounds.contains(b.lo) && b.hi.y<=bounds.hi.y && b.hi.x<=bounds.hi.x &&
-               b.hi.z<=bounds.hi.z && b==cell(b.lo,side);
+               b.hi.z<=bounds.hi.z && b.hi.y-b.lo.y==side && b.hi.z-b.lo.z==side &&
+               b.lo==cell(b.lo,movable?fine:side).lo;
     }
     static bool overlap(spatial::Box a,spatial::Box b) {
         for(int i=0;i<3;++i)if(a.lo[i]>=b.hi[i] || b.lo[i]>=a.hi[i])return false;
@@ -67,17 +68,19 @@ struct Outcrop {
         double s=r.get()*fine;
         return {lo,lo+spatial::Vec{s,s,s}};
     }
-    static bool removed(std::span<const spatial::Box> cuts,spatial::Vec p) {
-        if(cuts.empty() || !bounds.contains(p))return false;
-        for(auto b:cuts)if(b.contains(p))return true;
-        return false;
+    // Keep the tool centre on the fine grid, including for a larger tool.
+    static spatial::Box centered(spatial::Vec p,double side) {
+        if(side==fine)return cell(p,side);
+        auto c=cell(p,fine).lo;
+        spatial::Vec r{side*.5,side*.5,side*.5};
+        return {c-r,c+r};
     }
     // A ray from empty space can enter solid at the original surface
     // or by leaving a cut. Ignore internal faces shared by two cuts.
-    template<class Solid> static std::optional<double> first(std::span<const spatial::Box> cuts,
+    template<class Solid> static std::optional<double> first(const spatial::CutSupport &cuts,
             spatial::Vec eye,spatial::Vec dir,double reach,Solid solid) {
         std::optional<double> best;
-        if(cuts.empty())return best;
+        if(!cuts.size())return best;
         dir=dir*(1./length(dir));
         auto interval=[&](spatial::Box b) {
             double t0=0.,t1=1.e30;
@@ -92,10 +95,15 @@ struct Outcrop {
             return t1>t0 && t0<=reach?t1:-1.;
         };
         if(interval(bounds)<0)return best;
-        for(auto b:cuts) {
-            double t=interval(b);
-            if(t>=0 && t<=reach && (!best || t<*best) && solid(eye+dir*(t+1.e-7)))best=t;
-        }
+        auto to=eye+dir*reach;
+        spatial::Box path{{std::min(eye.x,to.x),std::min(eye.y,to.y),std::min(eye.z,to.z)},
+                          {std::max(eye.x,to.x),std::max(eye.y,to.y),std::max(eye.z,to.z)}};
+        cuts.visit(path,[&](const auto &page) {
+            for(auto b:page) {
+                double t=interval(b);
+                if(t>=0 && t<=reach && (!best || t<*best) && solid(eye+dir*(t+1.e-7)))best=t;
+            }
+        });
         return best;
     }
 };

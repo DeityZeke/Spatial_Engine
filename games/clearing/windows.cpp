@@ -259,6 +259,10 @@ struct Game {
                 until=GetTickCount64()+2200;
             }
         }
+        else if(k=='T' && terrain->usingChisel(player,terrain->target(player)) && terrain->basin()->overlapping()) {
+            if(terrain->section)terrain->sideSlice=!terrain->sideSlice;
+            else terrain->centeredChisel=!terrain->centeredChisel;
+        }
         else if((k==VK_OEM_4 || k==VK_OEM_6) && terrain->usingChisel(player,terrain->target(player))) {
             auto &level=terrain->chiselLevel;
             if(k==VK_OEM_4 && level<6)++level;
@@ -4323,10 +4327,12 @@ int play(Style style, int argc, char **argv) {
             auto v2=std::getenv("SPATIAL_BASIN_V2");
             auto v3=std::getenv("SPATIAL_BASIN_V3");
             auto v4=std::getenv("SPATIAL_BASIN_V4");
+            auto v5=std::getenv("SPATIAL_BASIN_V5");
             g.terrain=std::make_unique<Terrain>(!control,!basinControl && !strataPace,
                 v2 && std::string_view(v2)=="1"?Recipe::vault:
                 (v3 && std::string_view(v3)=="1") || std::getenv("SPATIAL_FIT_STUDY")?Recipe::fitted:
-                (v4 && std::string_view(v4)=="1") || std::getenv("SPATIAL_TOWER_STUDY")?Recipe::joined:Recipe::outcrop);
+                (v4 && std::string_view(v4)=="1") || std::getenv("SPATIAL_TOWER_STUDY")?Recipe::joined:
+                v5 && std::string_view(v5)=="1"?Recipe::outcrop:Recipe::overlapping);
             g.terrain->visit(g.player,1);
             auto start=Profiler::Clock::now();
             startup.terrain=start;

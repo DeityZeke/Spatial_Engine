@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## Overlapping excavations
+
+[Union checks](union_cuts.cpp) compare stroke receipts and current geometry against a separate Cartesian partition, numerical integration of a slope and an eight-to-one merge. [Survey replay](chisel.cpp) checks the same final projection for two histories, overlap-aware player and lantern exclusion, sections and a restored V5 survey. [Run the Vulkan comparison and headless scale tests](../benchmarks/results/Union.md#reproduction).
+
 ## Local terrain excavation
 
 [Cell checks](strata_cell.cpp) integrate known planes, partition parents, exercise clipped profiles and reject unsupported geometry. [Survey checks](chisel.cpp) verify the fixed rim, partial recovery from two beds, failure atomicity, shared faces, occupied return guards, incremental uploads, original surveys and regional restart. [GEO2h measurements](../benchmarks/results/Chisel.md) include the optional Vulkan comparison.

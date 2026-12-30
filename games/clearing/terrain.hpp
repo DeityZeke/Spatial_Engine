@@ -51,7 +51,7 @@ public:
     bool reuseVertical=true;
     int diagnostic{};
     explicit Terrain(bool withStrata=true,bool withBasin=true,
-                     formations::BasinSite::Recipe recipe=formations::BasinSite::Recipe::outcrop);
+                     formations::BasinSite::Recipe recipe=formations::BasinSite::Recipe::overlapping);
     const formations::BasinSite *basin() const {return district?&*district:nullptr;}
     bool hasBasin() const {return district || !archive.empty();}
     bool wallOpen() const {return district?district->open():archivedWall;}
@@ -68,6 +68,7 @@ public:
     bool dirtyProfile{};
     bool dirtyChips{};
     unsigned chiselLevel{};
+    bool centeredChisel{},sideSlice{};
     double chiselSize() const {return .5/(1u<<chiselLevel);}
     bool nearOutcrop(Vec p) const {
         return district && district->outcrop() && p.x>=-116 && p.x<=-99 && p.z>=619 && p.z<=639;
@@ -108,7 +109,7 @@ public:
     void toggleSection(Walker &);
     size_t storageBytes() const {
         return (district?district->regions[0].storageBytes()+district->regions[1].storageBytes()+
-                district->scars().capacity()*sizeof(Box)+basinWords.capacity()*4:0)+archive.capacity()+
+                district->cutBytes()+basinWords.capacity()*4:0)+archive.capacity()+
                ground.storageBytes()+publishedChart.capacity()*4+pages.capacity()*sizeof(Page)+cuts.capacity()*sizeof(Cell)+
                (water?water->storageBytes():0)+(air?air->storageBytes():0)+(layers?layers->storageBytes():0);
     }

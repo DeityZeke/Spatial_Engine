@@ -1,5 +1,9 @@
 # Benchmark workloads
 
+## Overlapping excavations
+
+[GEO2i](results/Union.md) adds `chisel_hits --overlap` after the shader path, plus `SPATIAL_UNION_STUDY=1` with `--basin-study`. [CPU comparisons](results/Union_CPU.md) use `union_cuts_bench` and `--reverse`. Try `--quick` for a shorter run.
+
 ## Red Basin outcrop
 
 [GEO2h measurements](results/Chisel.md) use `chisel_bench` for clipping, inventory and replay, `chisel_hits` for first contact and material agreement, and `SPATIAL_CHISEL_STUDY=1` with `--basin-study` for both games. The [CPU study](results/Chisel_CPU.md) distinguishes temporary geometry, live exceptions and checkpoint costs.

@@ -15,8 +15,12 @@ bool basinAt(vec2 p){return p.x>=-160. && p.x< -32. && p.y>=608. && p.y<736.;}
 void main() {
     uint id=gl_GlobalInvocationID.y*1920+gl_GlobalInvocationID.x;
     uint base=words[3],count=words[base];
-    if(id>=count)return;
     district=words[120]==0u?.5:-.5;
+    // Optional section samples include exact shared faces and both sides
+    // of each support boundary, independently of ray visibility.
+    if(id<words[121])
+        result[id+3*count]=uint(strataSample(cutVector(int(base+1+6*count+3*id))));
+    if(id>=count)return;
     int i=int(base+1+6*id);
     vec3 o=cutVector(i),d=normalize(cutVector(i+3));
     float depth=strataTrace(o,d,14.).t;

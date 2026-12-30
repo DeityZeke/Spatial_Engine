@@ -6,6 +6,8 @@
 
 The [GEO2f lab](../../benchmarks/results/Joint.md) uses two complementary operations. At the foot of an MT-09 tower the higher of two surfaces preserves the broad skirt and rising wall. On an IC-02 arête the lower of two faces preserves a winding crest across a regional join. These are editable examples of shape, without a simulation of uplift or glaciation. A stepped shoulder inside a single face is still sampled.
 
+[GEO2i](../../benchmarks/results/Union.md) tests enlarging and offsetting the same excavation. The [three histories](../../benchmarks/results/Union_CPU.md) show how different one present-day shape can be from its operation count. Before trying a rounded cutter, test a single sloping plane crossing an old rectangular void. Require the section, material receipt, ray hit and reconstructed hole to agree.
+
 [GEO2h](../../benchmarks/results/Chisel.md) uses overlapping corner profiles on the existing station grid in Red Basin. Preserve the rim and integrate each occupied bed of the selected cell. A [disposable local clip](../../benchmarks/results/Chisel_CPU.md) costs less than retaining 27 cells for a single pick. Compare repeated strokes and overlapping removals before generalizing beyond this outcrop.
 
 [GEO2g](../../benchmarks/results/Tower.md) brings the tower intersection to one Red Basin outcrop and the corner family into Geography. Use a single opposite-high pair to test the diagonal, repeat it to expose seams and compare the resulting valley with an assembly of stacked rises. [Clipping experiments](../../benchmarks/results/Stack_Fit.md) cover the steep footprints missed by the earlier one-cell fit. Preserve the distinction between deriving cells from a surface and sampling a different curve.

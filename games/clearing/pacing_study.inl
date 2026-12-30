@@ -71,6 +71,8 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
     if(towerStudy)file=std::string(g.terrain->basin()->joined()?"joined-":"prior-")+file;
     bool chiselStudy=basin && g.terrain->basin() && g.terrain->basin()->outcrop() && std::getenv("SPATIAL_CHISEL_STUDY");
     if(chiselStudy)file="chisel-"+file;
+    bool unionStudy=basin && g.terrain->basin() && g.terrain->basin()->overlapping() && std::getenv("SPATIAL_UNION_STUDY");
+    if(unionStudy)file="union-"+file;
     std::ofstream out(dir/file);
     out.exceptions(std::ios::failbit|std::ios::badbit);
     out<<"scene,pass,cap,requested,effective,frames,wall_ms,loop_fps,p50_ms,p95_ms,p99_ms,max_ms,"
@@ -157,7 +159,46 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
                <<','<<(water?records::checksum(state):0)<<','<<renderer.allocatedBytes()<<std::endl;
         }
     };
-    if(basin) {
+    if(unionStudy) {
+        auto &s=*g.terrain;
+        auto carve=[&](const Walker &w) {
+            auto n=s.basin()->scars().size();
+            s.excavate(w);
+            records::valid(s.basin()->scars().size()==n+1);
+        };
+        auto reset=[&] {
+            while(!s.basin()->scars().empty()) {
+                auto n=s.basin()->scars().size();
+                s.replace(g.player);
+                records::valid(s.basin()->scars().size()==n-1);
+            }
+        };
+        s.visit(g.player,49);run("intact");
+        s.chiselLevel=1;carve(g.player);run("small");
+        s.chiselLevel=0;carve(g.player);run("enlarged");
+        s.centeredChisel=true;carve(g.player);run("cross");
+        s.replace(g.player);run("undo");
+        reset();
+        s.centeredChisel=false;carve(g.player);run("direct");
+        reset();
+        s.visit(g.player,52);s.chiselLevel=6;run("close");
+        for(unsigned i=0;i<32;++i)carve(g.player);
+        run("fine_32");
+        reset();
+        s.visit(g.player,51);run("wide");
+        for(unsigned i=0;i<1024 && s.basin()->scars().size()<512;++i) {
+            unsigned cell=(i*353)%1024;
+            Walker down{{-109.875+.25*(cell%32),3,628.125+.25*(cell/32)},0,-std::atan2(1.,0.)};
+            if(!s.aimedCell(down,s.target(down)))continue;
+            carve(down);
+            auto n=s.basin()->scars().size();
+            if(n==32 || n==33 || n==128 || n==512) {
+                records::valid(s.basin()->supportCount()==n);
+                run(("scattered_"+std::to_string(n)).c_str());
+            }
+        }
+        records::valid(s.basin()->supportCount()==512);
+    } else if(basin) {
         auto &s=*g.terrain;
         s.visit(g.player,30);run("approach");
         s.visit(g.player,31);run("mesa");
