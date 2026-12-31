@@ -11,7 +11,7 @@ namespace flora {
 // Relative word addresses live between the tree list and Crown water.
 using Word=std::uint32_t;
 constexpr unsigned start=1u<<20, patchWords=35,pageWords=16*patchWords+2,across=14,pages=across*across;
-constexpr unsigned models=start+pages*pageWords, variants=2;
+constexpr unsigned seedWord=start+pages*pageWords, models=seedWord+1, variants=2;
 constexpr unsigned blocks=8*8*16;
 // X and Z elevations (32x64) and plan (32x32), four bits per texel.
 constexpr unsigned sheetWords=(2*width*height+width*width)/8;

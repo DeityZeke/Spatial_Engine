@@ -257,10 +257,10 @@ float groveLight(vec3 p) {
     TreePixel ignored;
     return groveRay(p,sun,true,reach,ignored)?.14:1.;
 }
-vec3 forestSurface(vec3 ray,inout float depth,vec3 behind) {
-    TreePixel tree;
-    float t=depth<0.?570.:min(depth,570.);
-    if(!groveRay(eye,ray,false,t,tree))return behind;
+float treeFade(TreePixel tree,float t) {
+    return tree.kind==10u?smoothstep(210.,286.,t):tree.kind>=9u?smoothstep(126.,165.,t):smoothstep(430.,570.,t);
+}
+vec3 forestSurface(TreePixel tree,vec3 ray,float t,vec3 behind) {
     vec3 p=eye+ray*t,n=tree.n;
     const vec3 canopy[11]=vec3[](vec3(.35,.52,.134),vec3(.64,.57,.158),vec3(.139,.362,.245),
         vec3(.439,.609,.19),vec3(.205,.401,.225),vec3(.807,.422,.102),vec3(.17,.363,.308),
@@ -280,7 +280,8 @@ vec3 forestSurface(vec3 ray,inout float depth,vec3 behind) {
     if(tree.kind==9u && tree.tone>.94 && tree.age>.67)
         albedo=mix(vec3(.73,.419,.59),vec3(1.,.84,.59),3.*(tree.age-.67));
     if(tree.kind==10u)albedo=mix(vec3(.266,.263,.294),vec3(.65,.44,.259),smoothstep(1290.,1460.,p.x))*(.84+.27*tree.tone);
-    albedo*=.86+.27*grain;
+    float filtered=leaf?smoothstep(19.,96.,t):0.;
+    albedo*=1.+.27*(grain-.5)*(1.-filtered);
     float side=dot(sun,n);
     float key=shadow(p+sun*.45,t);
     if(key>0.)key*=groveLight(p+sun*.14);
@@ -289,6 +290,7 @@ vec3 forestSurface(vec3 ray,inout float depth,vec3 behind) {
     // Thin foliage admits some light through the back. Soften the
     // difference between adjacent sunlit facets without brightening bark.
     float light=leaf?.22+.78*max(side,0.)+.27*max(-side,0.):max(side,0.);
+    light=mix(light,.55,filtered*.53);
     vec3 lit=albedo*(fill+vec3(1.31,1.16,.87)*key*light);
     if(leaf && tree.kind!=10u){
         float rim=1.-clamp(dot(n,-ray),0.,1.);
@@ -297,6 +299,5 @@ vec3 forestSurface(vec3 ray,inout float depth,vec3 behind) {
     if(tree.kind>=8u)lit*=.53+.47*smoothstep(.045,.34,tree.high);
     vec3 colour=displayRange(lit);
     float haze=1.-exp(-.00164*t);
-    depth=t;
-    return mix(mix(colour,mist,haze),behind,tree.kind==10u?smoothstep(210.,286.,t):tree.kind>=9u?smoothstep(126.,165.,t):smoothstep(430.,570.,t));
+    return mix(mix(colour,mist,haze),behind,treeFade(tree,t));
 }

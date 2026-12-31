@@ -117,7 +117,11 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             auto base=Terrain::mapWords+Terrain::tailWords;
             std::vector<Vulkan::Write> trees{{base,data}};
             if(!g.treeLibraryUploaded)trees.push_back({base+forest::libraryOffset,forest::library().words});
-            if(land.riverlands())trees.push_back({base+flora::models,flora::library()});
+            unsigned seed=land.regionSeed();
+            if(land.riverlands()) {
+                trees.push_back({base+flora::seedWord,{&seed,1}});
+                trees.push_back({base+flora::models,flora::library()});
+            }
             for(auto &write:trees)g.profile.pending.upload+=write.words.size_bytes();
             renderer.uploadWords(trees);
             g.treeLibraryUploaded=true;

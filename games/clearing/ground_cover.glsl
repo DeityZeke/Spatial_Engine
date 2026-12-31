@@ -100,8 +100,8 @@ bool tuftSheet(int library,uint info,float bed,vec2 lo,vec2 hi,vec3 ray,float a,
     vec3 origin=vec3(centre.x,bed,centre.y);
     vec3 o=eye-origin;
     vec3 inv=treeInverse(ray);
-    // Only admit the top projection for sufficiently steep views.
-    vec3 t=(vec3(0.,.10*scale,0.)-o)*inv;
+    // A low horizontal slice also closes the gap directly above a tuft.
+    vec3 t=(vec3(0.,.055*scale,0.)-o)*inv;
     vec2 flip=vec2((info&32u)!=0u?-1.:1.,(info&64u)!=0u?-1.:1.);
     bool swapXZ=(info&128u)!=0u;
     int model=int(info&31u)-1;
@@ -109,7 +109,7 @@ bool tuftSheet(int library,uint info,float bed,vec2 lo,vec2 hi,vec3 ray,float a,
     hit=b;
     [[unroll]] for(int i=0;i<3;++i) {
         float d=t[i];
-        if(d<a || d>=hit || (i==1 && abs(ray.y)<.46))continue;
+        if(d<a || d>=hit || (i==1 && abs(ray.y)<.0001))continue;
         vec3 p=o+ray*d;
         vec2 q=p.xz/span;
         if(swapXZ)q=q.yx;
@@ -157,12 +157,79 @@ vec3 plantLight(uint info,uint pigment,float level,vec3 n,vec3 ray,float t) {
     return displayRange(base*(.88+.22*variation)*top*(fill+direct));
 }
 
+// Same corner function, metre scales and seed offsets as the placement
+// recipe in ground_cover.cpp. Evaluate the continuous field here. The
+// detailed patch takes its value at its two-metre centre.
+float coverCorner(ivec2 p,uint seed) {
+    uint h=uint(p.x)*0x8da6b343u ^ uint(p.y)*0xd8163841u ^ seed;
+    h=(h^(h>>16))*0x7feb352du;
+    h=(h^(h>>15))*0x846ca68bu;
+    h^=h>>16;
+    return float(h>>8)*(1./8388608.)-1.;
+}
+float coverField(vec2 uv,uint seed) {
+    ivec2 p=ivec2(floor(uv));
+    vec2 f=smoothstep(0.,1.,fract(uv));
+    return mix(mix(coverCorner(p,seed),coverCorner(p+ivec2(1,0),seed),f.x),
+               mix(coverCorner(p+ivec2(0,1),seed),coverCorner(p+1,seed),f.x),f.y);
+}
+
+// Shade several heights above the tangent plane of this terrain hit.
+// The low layer fills gaps, upper layers leave glimpses of seed heads
+// and flowers. Only the local sculpts and their projections change depth.
+vec3 fieldColour(vec3 soil,vec3 p,vec3 d,vec3 n,float t,uint zone,float support,float lift) {
+    bool bank=zone==9u || zone==15u;
+    bool meadow=zone==6u;
+    bool arid=zone==11u;
+    bool grass=zone==12u || meadow;
+    bool shade=zone==2u || zone==4u || zone==5u || zone==8u;
+    if(!(bank || arid || grass || shade || zone==13u) || t<10. || support<=0.)return soil;
+    if(bank)support*=smoothstep(-.15,.55,lift);
+    float spread=smoothstep(9.,32.,t)*(1.-smoothstep(470.,980.,t));
+    uint seed=words[coverStart()+196*562];
+    float drift=coverField(p.xz/23.,seed+19u);
+    float growth=coverField(p.xz/7.,seed+6u);
+    float density=clamp(.66+.49*growth+.24*drift,.09,1.);
+    float warmth=clamp(.57-.35*drift+.2*growth,.03,.98);
+    vec3 green=grass?mix(vec3(.263,.398,.108),vec3(.828,.609,.207),warmth):
+               bank?mix(vec3(.072,.239,.108),vec3(.421,.505,.122),warmth):
+               shade?vec3(.109,.233,.065):vec3(.399,.337,.124);
+    // Fade the finest strands first as a pixel grows across a clump.
+    float facing=max(.12,-dot(n,d));
+    vec2 shift=d.xz*min(4.,n.y/facing)*(grass?.68:bank?.83:shade?.32:.39);
+    vec3 result=soil;
+    float fine=1.-smoothstep(.045,.18,t/(974.*facing));
+    float strand=1.-smoothstep(.17,.63,t/(974.*facing));
+    vec3 bloom=drift>.15?vec3(.57,.243,.789):vec3(1.,.96,.78);
+    float flowers=(grass?smoothstep(.17,.74,growth)*(1.11*(meadow?1.:.23)):0.);
+    [[dont_unroll]] for(int layer=0;layer<3;++layer) {
+        float level=float(layer)*.5;
+        vec2 xz=p.xz-shift*(.08+.87*level);
+        vec2 uv=mat2(.91,.4146,-.4146,.91)*xz;
+        float bunch=noise2(uv*1.52);
+        float head=noise2(uv*4.6);
+        float filaments=noise2(vec2(uv.x*13.4,uv.y*8.3));
+        float tuft=.48*bunch+.34*mix(.5,head,strand)+.18*mix(.5,filaments,fine);
+        float patchy=tuft+.35*(density-.56)-(arid?.24:shade?.19:0.);
+        float alpha=smoothstep(.16+.46*level,.54+.40*level,patchy);
+        float light=.72+.32*level+.62*(tuft-.42);
+        vec3 tips=mix(green,vec3(.995,.858,.434),grass?.42*level*level:bank?.25*level:0.);
+        vec3 colour=tips*light;
+        if(grass && layer>0) {
+            float flecks=smoothstep(.46,.77,head+.24*(filaments-.5)*fine);
+            colour=mix(colour,bloom,flowers*(.35+.65*flecks)*level);
+        }
+        result=mix(result,colour,alpha);
+    }
+    return mix(soil,result,spread*support);
+}
+
 vec3 plantSurface(vec3 ray,inout float depth,vec3 behind) {
     bool closeOnly=hudOn==-4.;
     float reach=closeOnly?22.:47.;
     float end=depth<0.?reach:min(depth,reach);
     int first=coverStart();
-    int library=first+196*562;
+    int library=first+196*562+1;
     vec2 stepSide=step(vec2(0),ray.xz),inv=treeInverse(ray).xz;
     float t=0.,through=0.;
     [[dont_unroll]] for(int j=0;j<37 && t<end;++j) {
@@ -205,7 +272,7 @@ vec3 plantSurface(vec3 ray,inout float depth,vec3 behind) {
                     else seen=tuftSheet(library,info,bed,low,high,ray,q,last,hit,level,n,pigment);
                     if(seen) {
                         depth=hit;
-                        float fade=closeOnly?smoothstep(12.,22.,hit):smoothstep(28.,reach,hit);
+                        float fade=closeOnly?smoothstep(12.,22.,hit):smoothstep(18.,mix(reach,32.,smoothstep(.41,.84,-ray.y)),hit);
                         return mix(plantLight(info,pigment,level,n,ray,hit),behind,fade);
                     }
                 }

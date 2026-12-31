@@ -579,13 +579,24 @@ float bankAt(int k) {
 // Negative HUD values are isolated controls for the paired survey.
 #include "forest.glsl"
 #include "ground_cover.glsl"
-vec3 landscape(vec3 d,out float distanceM) {
+vec3 landscape(vec3 d,out float distanceM,out float treeDepth,out TreePixel tree) {
     uint diagnostic=uint(inspectMode);
     vec3 n;int m;
     float outdoors;
     StrataHit gate=strataTrace(eye,d,1950.);
     float t=-1.;
     if(gate.t<0. || !inChart(eye.xz) || basinAt(eye.xz)!=basinAt((eye+gate.t*d).xz))t=trace(d,n,m,outdoors);
+    // The unoccluded depth is also the reference for the silhouette pass.
+    // Avoid terrain lighting and shadow queries under opaque tree hits.
+    distanceM=gate.t>=0. && (t<0. || gate.t<=t)?gate.t:t;
+    treeDepth=-1.;
+    if(styleFlags>=4. && diagnostic==0u && hudOn!=-3.) {
+        float hit=distanceM<0.?570.:min(distanceM,570.);
+        if(groveRay(eye,d,false,hit,tree)) {
+            treeDepth=hit;
+            if(treeFade(tree,hit)==0.)return vec3(0.);
+        }
+    }
     float transition=0.;
     vec3 chartColour=vec3(0);
     if(gate.t>=0. && (t<0. || gate.t<=t)) {
@@ -749,6 +760,8 @@ vec3 landscape(vec3 d,out float distanceM) {
             base=mix(base,leafMould,.62*cover);
         }
         if(t<22. && depth<.3 && mode==0. && diagnostic==0u && hudOn!=-1.)base*=soilShadow(p.xz,t);
+        if(mode==0. && diagnostic==0u && hudOn!=-1. && hudOn!=-4.)
+            base=fieldColour(base,p,d,n,t,zone,cover,height);
     }
     float ao=shadeAround(p+n*.81,t);
     float direct=max(dot(n,sun),0.);
@@ -1133,9 +1146,14 @@ void main(){
         vec3 up=cross(right,forward);
         vec3 ray=forward*974.+right*pix.x+up*pix.y;
         float depth;
-        c=landscape(normalize(ray),depth);
+        TreePixel tree;
+        float treeDepth;
+        c=landscape(normalize(ray),depth,treeDepth,tree);
         float reliefDepth=depth;
-        if(styleFlags>=4. && inspectMode==0. && hudOn!=-3.)c=forestSurface(normalize(ray),depth,c);
+        if(treeDepth>=0.) {
+            c=forestSurface(tree,normalize(ray),treeDepth,c);
+            depth=treeDepth;
+        }
         if(styleFlags>=8. && inspectMode==0. && mode==0. && hudOn!=-1.)c=plantSurface(normalize(ray),depth,c);
         if(styleFlags>=8. && inspectMode==0.)c=regionalSurface(normalize(ray),depth,c);
         c=tarnSurface(normalize(ray),depth,c);
