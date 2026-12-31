@@ -657,7 +657,7 @@ if(BUILD_TESTING)
         add_executable(range_replay_tests tests/range_replay.cpp)
         target_link_libraries(range_replay_tests PRIVATE clearing)
         add_test(NAME range_replay COMMAND range_replay_tests)
-        foreach(name fork_replay terrain_corners delta_replay world_replay watershed_replay crown_replay gallery_replay land_replay pocket_replay habitat_replay seam_replay ridge_control_replay outcrop_replay basin_replay evidence_replay stand_replay address_replay core_replay survey_ridge stove_replay discovery_replay time_replay supply_replay aperture_replay cabin_transfer hot_seam shaped_cut vertex_replay region_views)
+        foreach(name fork_replay terrain_corners delta_replay world_replay watershed_replay crown_replay gallery_replay land_replay pocket_replay habitat_replay seam_replay ridge_control_replay outcrop_replay basin_replay evidence_replay stand_replay address_replay core_replay survey_ridge stove_replay discovery_replay time_replay supply_replay aperture_replay cabin_transfer hot_seam stove_surface shaped_cut vertex_replay region_views)
             add_executable(${name}_tests tests/${name}.cpp)
             target_link_libraries(${name}_tests PRIVATE clearing)
             add_test(NAME ${name} COMMAND ${name}_tests)
@@ -770,6 +770,13 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
         DEPENDS benchmarks/surface_masks.comp VERBATIM)
     add_executable(surface_masks EXCLUDE_FROM_ALL benchmarks/surface_masks.cpp "${surface_shader}")
     target_link_libraries(surface_masks PRIVATE preview clearing user32)
+    if(BUILD_TESTING)
+        add_executable(stove_surface_gpu EXCLUDE_FROM_ALL tests/stove_surface.cpp
+            "${CMAKE_CURRENT_BINARY_DIR}/yard.vert.spv" "${CMAKE_CURRENT_BINARY_DIR}/yard.frag.spv"
+            "${CMAKE_CURRENT_BINARY_DIR}/yard.comp.spv")
+        target_compile_definitions(stove_surface_gpu PRIVATE STOVE_SURFACE_GPU)
+        target_link_libraries(stove_surface_gpu PRIVATE preview clearing user32)
+    endif()
     set(hit_shader "${CMAKE_CURRENT_BINARY_DIR}/fit_hits.spv")
     add_custom_command(OUTPUT "${hit_shader}"
         COMMAND "${GLSL_VALIDATOR}" -V "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/fit_hits.comp" -o "${hit_shader}"
