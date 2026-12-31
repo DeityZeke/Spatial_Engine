@@ -6,6 +6,11 @@
 - [Landforms](WQ7_Landforms.md) · [Sculpture and voxel silhouettes](wq7/README.md) · [Stand persistence](Stand_Replay.md) · [Geological sections](Sections.md) · [Hot seam](Hot_Seam.md) · [Shaped spill](Shaped_Cut.md) · [Stove cut](Stove_Surface.md)
 - [Crown water](Crown_Water.md) · [Gallery ventilation](Gallery_Air.md) · [Paired client saves](WQ7_Replay.md) · [Resize checks](Survey_Resize.md)
 - [Delivery](Supply_Replay.md) · [Discovery](Discovery_Replay.md) · [Time](Time_Replay.md) · [Stoves](Stove_Replay.md) · [Surface masks](Surface_Masks.md) · [Shutters](Aperture_Replay.md) · [Door and panel](Cabin_Transfer.md) · [Vertices](Vertex_Replay.md)
+- [Heat](Heat_Replay.md) · [Hearth](Hearth_Replay.md) · [Smoke](Smoke_Replay.md) · [Plumes](Plume_Replay.md) · [Audio](Audio_Replay.md) · [Optics](Survey_Optics.md)
+- [Fire](Burn_Replay.md) · [Valley](Valley_Replay.md) · [Openings](Panel_Replay.md) · [Transport](Draft_Replay.md) · [Time steps](Cadence_Replay.md) · [Sustained activity](Renewal_Replay.md)
+- [Water](Water_Replay.md) · [Lines](Hydro_Replay.md) · [Reaches](Reach_Replay.md) · [In flight](Participant_Replay.md) · [Interrupted save](Survey_Commit.md) · [Limestone](Limestone_Replay.md)
+- [Rigs](Rig_Replay.md) · [Supports](Support_Replay.md) · [Gears](Gear_Replay.md) · [Mill](Mill_Replay.md) · [Gate](Gate_Replay.md) · [Activation](Activity_Replay.md)
+- [Settlement](Survey_Settlement.md) · [Lantern pitch](Pitch_Replay.md) · [Partial raster upload](Survey_Raster.md) · [Window seams](Seam_Window.md) · [Cave and skyline](Survey_Light.md) · [Two GPUs](Survey_Devices.md)
 
 ## Post-SX1 code review
 

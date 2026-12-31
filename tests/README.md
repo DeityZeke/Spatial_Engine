@@ -1,5 +1,23 @@
 # Acceptance tests
 
+## WQ7 world checks
+
+Run `ctest --test-dir build --output-on-failure` for the configured suite. Use `-R "replay|seam_window|forest|gallery_air|crown"` for a subset. The [world evidence guide](../benchmarks/results/WQ7.md#additional-world-evidence) lists the independent controls and the limits of each check. Most replay tests generate a fixture with no arguments. Some also accept the [Crown saves](../benchmarks/results/WQ7_Replay.md) from both clients. Keep the [limestone](../benchmarks/results/Limestone_Replay.md) and gallery saves in separate directories.
+
+For example, after copying the two paused Crown saves into `build/wq7final/Terrain` and building the desktop targets, run the following from the repository root.
+
+```powershell
+$grid = 'build/wq7final/Terrain/grid.srv'
+$mesh = 'build/wq7final/Terrain/mesh.srv'
+.\build\gear_replay_tests.exe $grid $mesh
+.\build\mill_replay_tests.exe $grid $mesh
+.\build\gate_replay_tests.exe $grid $mesh
+.\build\cadence_replay_tests.exe $grid $mesh
+.\build\renewal_replay_tests.exe --hour $grid $mesh
+```
+
+GPU comparisons and interactive studies run separately. See [surface masks](../benchmarks/results/Surface_Masks.md), [raster stripes](../benchmarks/results/Survey_Raster.md), [glow and smoke](../benchmarks/results/Survey_Optics.md) [moving shade](../benchmarks/results/Survey_Light.md), [pacing on two GPUs](../benchmarks/results/Survey_Devices.md) and [settlement](../benchmarks/results/Survey_Settlement.md).
+
 ## Post-SX1 regression checks
 
 Run CTest with `-R "^(foundation|watershed|watershed_allocation|sx_ray|sx_pick)$"`. [Decimal mesh panels](foundation.cpp) cover seam hits and real slits. [Watershed recovery](watershed.cpp) covers suspended pages and restore. [Allocation failures](watershed_allocation.cpp) run in an isolated executable with injection restricted to advancement. Packet and pick tests include rounded owner changes, paired digest collisions and failed terrain replacement. [Review measurements](../benchmarks/results/Review_SX1.md) include benchmark-only index limit checks.

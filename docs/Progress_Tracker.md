@@ -4,7 +4,9 @@
 
 31 December 2026 · The overview groups related behaviours and future goals. The matrix links each implementation, local check and world result separately. Its [source rows](Capability_Inventory.md#reading-the-register) include the remaining integrated tests.
 
-**Ready** means the stated capability is implemented within its limits. **Trial** means experimental or partial. **Planned** and **Deferred** have no implementation in the scope named. **✓** links to a separate correctness check of the stated behaviour. A dash leaves the verification claim open. **Live** marks use in the persistent survey, with a player-facing path. **Replay** marks a bounded test using real saved terrain or site state. Some trials attach temporary owners and extra records for that run. The [WQ7 field guide](../benchmarks/results/WQ7.md) distinguishes those from normal gameplay. The survey supports [Crown spill and Skylight Hall](../benchmarks/results/WQ7_Replay.md), one of three earlier surface water sites at a time, the independent [Dry Fork](../benchmarks/results/Dry_Fork.md) and [High Tarns](../benchmarks/results/Landscape.md), a [wet chamber](../benchmarks/results/Wet_Replay.md) with its own water supply and a [dry wind region](../benchmarks/results/Terrain_Air.md) that runs alongside water elsewhere. The [chamber](../benchmarks/results/Space_Replay.md) checks geometry through a save from each client. The [hill spill](../benchmarks/results/Terrain_Water_Replay.md), [twin pools](../benchmarks/results/Twin_Replay.md) and [cascade](../benchmarks/results/Ridge_Replay.md) have independent world checks. An isolated lab or benchmark stays **Pending** even if playable and tested.
+All **202** behaviours now have a scoped world check. **45** are live in Terrain. **157** have been exercised through saved-site trials only. The latter can require a lab, test driver or temporary state. Only **36** are rated locally Ready, with **166** still in Trial. The next integration work is to make more of these interactions persist and remain editable during ordinary play. The [adapter comparison](../benchmarks/results/Survey_Devices.md) also shows a substantial performance constraint on integrated graphics.
+
+**Ready** means the stated capability is implemented within its limits. **Trial** means experimental or partial. **Planned** and **Deferred** have no implementation in the scope named. **✓** links to a separate correctness check of the stated behaviour. A dash leaves the verification claim open. **Live** marks use in the persistent survey, with a player-facing path. **Replay** marks a bounded test using real saved terrain or site state. Trials can run headlessly or in a scripted desktop client. Some attach temporary owners and extra records for that run. The [WQ7 field guide](../benchmarks/results/WQ7.md) distinguishes those from normal gameplay. After the first F6 visit the [limestone pools](../benchmarks/results/Limestone_Replay.md) save with the survey. The survey supports [Crown spill and Skylight Hall](../benchmarks/results/WQ7_Replay.md), one of three earlier surface water sites at a time, the independent [Dry Fork](../benchmarks/results/Dry_Fork.md) and [High Tarns](../benchmarks/results/Landscape.md), a [wet chamber](../benchmarks/results/Wet_Replay.md) with its own water supply and a [dry wind region](../benchmarks/results/Terrain_Air.md) that runs alongside water elsewhere. The [chamber](../benchmarks/results/Space_Replay.md) checks geometry through a save from each client. The [hill spill](../benchmarks/results/Terrain_Water_Replay.md), [twin pools](../benchmarks/results/Twin_Replay.md) and [cascade](../benchmarks/results/Ridge_Replay.md) have independent world checks. An isolated lab or benchmark stays **Pending** even if playable and tested.
 
 The [inventory](Capability_Inventory.md) owns stable behaviour IDs and world checks. The [acceptance register](Implementation_Status.md) owns maturity against the 64 broader criteria. An ID here points to related evidence. A check in one row does not certify the whole criterion. Update the row when the evidence changes.
 
@@ -62,6 +64,23 @@ The [inventory](Capability_Inventory.md) owns stable behaviour IDs and world che
 | Limestone arches, gallery and skylight | Trial | ✓ | Live | [LAND-20](Capability_Inventory.md#terrain-and-geology) · [checks](../tests/world_replay.cpp) · [replay](../benchmarks/results/World_Replay.md) |
 | Eastern river bends, dry volcanics, glacial valleys and exposed coast | Trial | ✓ | Live | [LAND-23](Capability_Inventory.md#terrain-and-geology) · [checks](../tests/landforms.cpp) · [tour](../benchmarks/results/WQ7_Landforms.md) |
 | Skylight Hall pressure, tracer and shutters | Trial | ✓ | Live | [AIR-21](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../tests/gallery_replay.cpp) |
+| Separate carrying and mixing through a slot | Trial | ✓ | Replay | [AIR-18](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../tests/cadence_replay.cpp) |
+| Grouped oxygen across a burner move | Trial | ✓ | Replay | [AIR-19](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../tests/cadence_replay.cpp) |
+| Pressure jump at a reopened flue | Trial | ✓ | Replay | [AIR-10](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../tests/draft_replay.cpp) |
+| Barrier wake and implicit wind | Trial | ✓ | Replay | [AIR-11](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../tests/draft_replay.cpp) |
+| Draft and recovery on retained pressure bases | Trial | ✓ | Replay | [AIR-12](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../tests/draft_replay.cpp) |
+| Retention across two buildings | Trial | ✓ | Replay | [AIR-13](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../tests/draft_replay.cpp) |
+| Distant smoke and arrival time | Trial | ✓ | Replay | [AIR-14](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../tests/draft_replay.cpp) |
+| Fixed, focused and mixed pressure resolution | Trial | ✓ | Replay | [AIR-15](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../tests/draft_replay.cpp) |
+| Arrival across a refinement boundary | Trial | ✓ | Replay | [AIR-02](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../tests/burn_replay.cpp) |
+| Optical depth and arrival on independent soot support | Trial | ✓ | Replay | [AIR-06](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../tests/burn_replay.cpp) |
+| Alternating heat at fixed and moving sites | Trial | ✓ | Replay | [AIR-07](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../tests/burn_replay.cpp) |
+| Air heat and independently installed panels | Trial | ✓ | Replay | [AIR-09](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../tests/panel_replay.cpp) |
+| Slits, opposite flows and retained wall heat | Trial | ✓ | Replay | [AIR-17](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../tests/panel_replay.cpp) |
+| Relocated burners and ordered flux | Trial | ✓ | Replay | [AIR-03](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../tests/valley_replay.cpp) |
+| Local pressure arrival and retained pages | Trial | ✓ | Replay | [AIR-04](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../tests/valley_replay.cpp) |
+| Repeated movement and full rebuilds | Trial | ✓ | Replay | [AIR-05](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../tests/valley_replay.cpp) |
+| Cooling soot and pressure work | Trial | ✓ | Replay | [AIR-08](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../tests/valley_replay.cpp) |
 | Organic relief and habitat atlas | Trial | ✓ | Live | [LAND-21](Capability_Inventory.md#terrain-and-geology) · [three seeds](../benchmarks/results/Watershed.md) · [checks](../tests/habitat_replay.cpp) |
 | Crown Massif and major biome comparison | Trial | ✓ | Live | [LAND-22](Capability_Inventory.md#terrain-and-geology) · [results](../benchmarks/results/Regions.md) · [checks](../tests/habitat_replay.cpp) |
 | Material ownership, cuts and fragment identity | Ready | ✓ | Replay | [MAT-02](Capability_Inventory.md#material-ownership-and-construction) · [F-32](Implementation_Status.md#foundation) · [checks](../benchmarks/results/Moving_Material.md) |
@@ -75,21 +94,47 @@ The [inventory](Capability_Inventory.md) owns stable behaviour IDs and world che
 
 | Capability and limits | State | Verified | World | Evidence |
 |---|---|:---:|:---:|---|
-| Independent thermal regions, exchange and latent heat | Ready | ✓ | Pending | [HEAT-08](Capability_Inventory.md#thermal-exchange-and-phase) · [F-06](Implementation_Status.md#foundation) · [checks](../tests/thermal.cpp) |
-| Finite combustion, air supply and soot transport | Trial | ✓ | Pending | [AIR-16](Capability_Inventory.md#atmospheric-representations-and-transport) · [S-19](Implementation_Status.md#subsystems) · [checks](../tests/combustion_air.cpp) |
-| Airflow through placed openings in bounded air fields | Trial | ✓ | Pending | [AIR-01](Capability_Inventory.md#atmospheric-representations-and-transport) · [S-19](Implementation_Status.md#subsystems) · [checks](../tests/air_field.cpp) |
+| Molten wax through restart | Ready | ✓ | Replay | [HEAT-08](Capability_Inventory.md#thermal-exchange-and-phase) · [checks](../tests/hearth_replay.cpp) |
+| Partial radiant shielding | Trial | ✓ | Replay | [HEAT-06](Capability_Inventory.md#thermal-exchange-and-phase) · [checks](../tests/hearth_replay.cpp) |
+| Secondary radiation reversal | Trial | ✓ | Replay | [HEAT-07](Capability_Inventory.md#thermal-exchange-and-phase) · [checks](../tests/hearth_replay.cpp) |
+| Dry pan transfer between supports | Trial | ✓ | Replay | [HEAT-09](Capability_Inventory.md#thermal-exchange-and-phase) · [checks](../tests/hearth_replay.cpp) |
+| Furnace pulse and thermal coarsening | Ready | ✓ | Replay | [HEAT-01](Capability_Inventory.md#thermal-exchange-and-phase) · [checks](../tests/heat_replay.cpp) |
+| Idle heat transfer and reference pipe | Ready | ✓ | Replay | [HEAT-02](Capability_Inventory.md#thermal-exchange-and-phase) · [checks](../tests/heat_replay.cpp) |
+| Plate contact and sandwich removal | Trial | ✓ | Replay | [HEAT-03](Capability_Inventory.md#thermal-exchange-and-phase) · [checks](../tests/heat_replay.cpp) |
+| Extinguished hearth energy | Trial | ✓ | Replay | [HEAT-04](Capability_Inventory.md#thermal-exchange-and-phase) · [checks](../tests/heat_replay.cpp) |
+| Signed cooling and exposed area | Ready | ✓ | Replay | [HEAT-05](Capability_Inventory.md#thermal-exchange-and-phase) · [checks](../tests/heat_replay.cpp) |
+| Door and window exchange after wind reversal | Trial | ✓ | Replay | [FIRE-01](Capability_Inventory.md#combustion-and-early-air-controls) · [checks](../tests/smoke_replay.cpp) |
+| Equal dry charges at two rates | Ready | ✓ | Replay | [FIRE-09](Capability_Inventory.md#combustion-and-early-air-controls) · [checks](../tests/burn_replay.cpp) |
+| Moving screen and returning tracer | Trial | ✓ | Replay | [FIRE-06](Capability_Inventory.md#combustion-and-early-air-controls) · [checks](../tests/plume_replay.cpp) |
+| Loops, dead ends and linked rooms | Trial | ✓ | Replay | [FIRE-07](Capability_Inventory.md#combustion-and-early-air-controls) · [checks](../tests/plume_replay.cpp) |
+| Twenty-lot attribution across three searches | Trial | ✓ | Replay | [FIRE-08](Capability_Inventory.md#combustion-and-early-air-controls) · [checks](../tests/plume_replay.cpp) |
+| Layered pulse at two step sizes | Trial | ✓ | Replay | [FIRE-02](Capability_Inventory.md#combustion-and-early-air-controls) · [checks](../tests/smoke_replay.cpp) |
+| Standing and crouched dose with a passive control | Trial | ✓ | Replay | [FIRE-03](Capability_Inventory.md#combustion-and-early-air-controls) · [checks](../tests/smoke_replay.cpp) |
+| Damper pulse gaps and recapture after reversal | Trial | ✓ | Replay | [FIRE-04](Capability_Inventory.md#combustion-and-early-air-controls) · [checks](../tests/smoke_replay.cpp) |
+| Oxygen per kg, depletion and draft recovery | Trial | ✓ | Replay | [FIRE-05](Capability_Inventory.md#combustion-and-early-air-controls) · [checks](../tests/smoke_replay.cpp) |
+| Finite combustion, air supply and soot transport | Trial | ✓ | Replay | [AIR-16](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../tests/panel_replay.cpp) |
+| Box burn through a side opening | Trial | ✓ | Replay | [AIR-01](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../tests/burn_replay.cpp) |
 | Wind through a gully and excavated cave roof | Trial | ✓ | Live | [AIR-20](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../benchmarks/results/Terrain_Integration.md) · [results](../benchmarks/results/Terrain_Air.md) |
-| Rain collection and wind shelter in the clearing | Trial | ✓ | Pending | [WATER-01](Capability_Inventory.md#water-inventory-phases-and-transport) · [S-11](Implementation_Status.md#subsystems) · [checks](../tests/clearing.cpp) |
+| Rain collection across a gully roof edit | Trial | ✓ | Replay | [WATER-01](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/water_replay.cpp) |
+| Surge, reversal and reflection | Trial | ✓ | Replay | [WATER-13](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/reach_replay.cpp) |
+| Pour diversion, heat and full sweeps | Trial | ✓ | Replay | [WATER-07](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/hydro_replay.cpp) |
+| Quiet pond drainage and restart | Trial | ✓ | Replay | [WATER-08](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/hydro_replay.cpp) |
+| Reversing head and thermal fronts | Trial | ✓ | Replay | [WATER-09](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/hydro_replay.cpp) |
+| Work and moving water on a guided beam | Trial | ✓ | Replay | [WATER-10](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/hydro_replay.cpp) |
+| Dry-out, latent heat and reheating | Trial | ✓ | Replay | [WATER-02](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/water_replay.cpp) |
+| Cool pane film and vapour balance | Trial | ✓ | Replay | [WATER-03](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/water_replay.cpp) |
+| Movable vessels, runoff and overflow | Trial | ✓ | Replay | [WATER-04](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/water_replay.cpp) |
+| Head across a blocked and reopened outlet | Trial | ✓ | Replay | [WATER-05](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/water_replay.cpp) |
 | Regional weather, snow and ice inventories | Planned | — | Pending | [Plan](todo/Consolidation_and_Integration_Plan.md#integration-order) |
-| Water storage, level and connected basins | Ready | ✓ | Pending | [WATER-06](Capability_Inventory.md#water-inventory-phases-and-transport) · [S-07](Implementation_Status.md#subsystems) · [checks](../tests/basin.cpp) |
-| Channel current, momentum and a finite terminal pool | Trial | ✓ | Pending | [WATER-15](Capability_Inventory.md#water-inventory-phases-and-transport) · [S-10](Implementation_Status.md#subsystems) · [checks](../tests/basin_channel.cpp) |
+| Five-layer tank waterline and pressure | Ready | ✓ | Replay | [WATER-06](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/hydro_replay.cpp) |
+| Channel exchange with a finite terminal pool | Trial | ✓ | Replay | [WATER-15](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/reach_replay.cpp) |
 | Wind waves and depth-dependent circulation | Planned | — | Pending | [Plan](todo/Consolidation_and_Integration_Plan.md#integration-order) |
 | Excavated terrain, finite release and bypass | Trial | ✓ | Live | [WATER-11](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/terrain_water.cpp) |
 | Waterfalls with accountable arrivals | Trial | ✓ | Live | [WATER-12](Capability_Inventory.md#water-inventory-phases-and-transport) · [S-08](Implementation_Status.md#subsystems) · [checks](../tests/natural_water.cpp) |
 | Wet restart under different camera schedules | Trial | ✓ | Live | [WATER-17](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../benchmarks/results/Terrain_Water_Replay.md) |
 | Reversible flow through an excavated divide and a second opening | Trial | ✓ | Live | [WATER-18](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../benchmarks/results/Twin_Replay.md) |
-| Ordered and reverse hydraulic region reloads during a fall | Trial | ✓ | Pending | [WATER-19](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/twin_pools.cpp) |
-| Finite exchange through a V-shaped notch | Trial | ✓ | Pending | [WATER-20](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/cap_water.cpp) · [results](../benchmarks/results/Cap_Water.md) |
+| Ordered and reverse hydraulic region reloads during a fall | Trial | ✓ | Replay | [WATER-19](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/participant_replay.cpp) |
+| Finite exchange through a V-shaped notch | Trial | ✓ | Live | [WATER-20](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/cap_water.cpp) · [results](../benchmarks/results/Cap_Water.md) |
 | Three terraces, falling current, backwater, natural overflow and diversion | Trial | ✓ | Live | [WATER-21](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../benchmarks/results/Ridge_Replay.md) · [results](../benchmarks/results/Ridge.md) |
 | Reachable water, wedge and rectangular openings, reverse flow and wet repairs | Trial | ✓ | Live | [WATER-23](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/wet_replay.cpp) · [results](../benchmarks/results/Wet.md) |
 | Generated tarns, pass excavation, backwater and isolation | Trial | ✓ | Live | [WATER-24](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/lakes.cpp) · [results](../benchmarks/results/Lakes_CPU.md) · [replay](../benchmarks/results/Eastern_Replay.md) |
@@ -98,9 +143,9 @@ The [inventory](Capability_Inventory.md) owns stable behaviour IDs and world che
 | Discovered passes and finite spring diversion | Trial | ✓ | Live | [WATER-27](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/watershed.cpp) · [replay](../benchmarks/results/Watershed_Replay.md) |
 | Sparse cross-region exchange | Trial | ✓ | Live | [WATER-28](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/watershed.cpp) · [replay](../benchmarks/results/Regions_Replay.md) |
 | Crown spring, editable saddle and regional sheet recovery | Trial | ✓ | Live | [WATER-29](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/crown_replay.cpp) |
-| Limestone notch, partial stock and two-way water exchange in an isolated frame | Trial | ✓ | Pending | [WATER-22](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/rock_site.cpp) · [results](../benchmarks/results/Rock_Site.md) |
-| Guided vertical flotation and overflow | Ready | ✓ | Pending | [WATER-14](Capability_Inventory.md#water-inventory-phases-and-transport) · [S-02](Implementation_Status.md#subsystems) · [checks](../tests/buoyancy.cpp) |
-| Guided timber turning and restricting a current | Trial | ✓ | Pending | [WATER-16](Capability_Inventory.md#water-inventory-phases-and-transport) · [S-10](Implementation_Status.md#subsystems) · [checks](../tests/drift_log.cpp) |
+| Limestone notch, partial stock and two-way water exchange in a local survey frame | Trial | ✓ | Live | [WATER-22](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/rock_site.cpp) · [results](../benchmarks/results/Rock_Site.md) |
+| Guided raft and displacement | Ready | ✓ | Replay | [WATER-14](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/reach_replay.cpp) |
+| Timber interception, ground contact and release | Trial | ✓ | Replay | [WATER-16](Capability_Inventory.md#water-inventory-phases-and-transport) · [checks](../tests/reach_replay.cpp) |
 | Free rotation and two-way displacement in a river | Planned | — | Pending | [S-12](Implementation_Status.md#subsystems) |
 | Ecology, soil moisture and climate-driven biomes | Planned | — | Pending | [S-25](Implementation_Status.md#subsystems) |
 
@@ -108,14 +153,38 @@ The [inventory](Capability_Inventory.md) owns stable behaviour IDs and world che
 
 | Capability and limits | State | Verified | World | Evidence |
 |---|---|:---:|:---:|---|
-| Rigid free motion, plane and pair response | Ready | ✓ | Pending | [RIG-03](Capability_Inventory.md#rigid-motion-support-and-contact) · [F-02](Implementation_Status.md#foundation) · [checks](../tests/rigid_body.cpp) |
-| Swept spheres and finite support contact | Trial | ✓ | Pending | [RIG-08](Capability_Inventory.md#rigid-motion-support-and-contact) · [F-16](Implementation_Status.md#foundation) · [checks](../tests/finite.cpp) |
-| Localized wake through supporting neighbours | Trial | ✓ | Pending | [RIG-07](Capability_Inventory.md#rigid-motion-support-and-contact) · [F-29](Implementation_Status.md#foundation) · [checks](../tests/local_support.cpp) |
-| Moving material, yaw and cuts in flight | Trial | ✓ | Pending | [RIG-10](Capability_Inventory.md#rigid-motion-support-and-contact) · [S-01](Implementation_Status.md#subsystems) · [checks](../tests/moving_material.cpp) |
+| Spin after an off-centre strike | Ready | ✓ | Replay | [RIG-03](Capability_Inventory.md#rigid-motion-support-and-contact) · [checks](../tests/rig_replay.cpp) |
+| Two removable rails and a loaded pile | Trial | ✓ | Replay | [RIG-06](Capability_Inventory.md#rigid-motion-support-and-contact) · [checks](../tests/support_replay.cpp) |
+| Cutting out a rolling contact at the gully | Trial | ✓ | Replay | [RIG-09](Capability_Inventory.md#rigid-motion-support-and-contact) · [checks](../tests/support_replay.cpp) |
+| Loaded crate at a drop | Trial | ✓ | Replay | [RIG-01](Capability_Inventory.md#rigid-motion-support-and-contact) · [checks](../tests/rig_replay.cpp) |
+| Disc across two surface materials | Trial | ✓ | Replay | [RIG-02](Capability_Inventory.md#rigid-motion-support-and-contact) · [checks](../tests/rig_replay.cpp) |
+| Skid and bounce on an isolated plane | Ready | ✓ | Replay | [RIG-04](Capability_Inventory.md#rigid-motion-support-and-contact) · [checks](../tests/rig_replay.cpp) |
+| Touching and separated impact rows | Trial | ✓ | Replay | [RIG-05](Capability_Inventory.md#rigid-motion-support-and-contact) · [checks](../tests/rig_replay.cpp) |
+| Swept sphere against rotated geometry | Trial | ✓ | Replay | [RIG-08](Capability_Inventory.md#rigid-motion-support-and-contact) · [checks](../tests/support_replay.cpp) |
+| Localized wake through 2,048 supports | Trial | ✓ | Replay | [RIG-07](Capability_Inventory.md#rigid-motion-support-and-contact) · [checks](../tests/support_replay.cpp) |
+| Mixed stock cut and restart during flight | Trial | ✓ | Replay | [RIG-10](Capability_Inventory.md#rigid-motion-support-and-contact) · [checks](../tests/support_replay.cpp) |
 | Arbitrary rotating solid collision and tipping | Planned | — | Pending | [Plan](todo/Consolidation_and_Integration_Plan.md#integration-order) |
-| Shaft, tooth and perpendicular peg transmission | Trial | — | Pending | [DRIVE-07](Capability_Inventory.md#transmission-and-mechanical-power) · [F-02](Implementation_Status.md#foundation) |
-| Windmill, load and retained motion | Trial | — | Pending | [DRIVE-13](Capability_Inventory.md#transmission-and-mechanical-power) · [F-27](Implementation_Status.md#foundation) |
-| Hydraulic gate, wheel and governor feedback | Trial | ✓ | Pending | [HYD-06](Capability_Inventory.md#hydraulic-machinery) · [S-10](Implementation_Status.md#subsystems) · [checks](../benchmarks/results/Governor.md) |
+| Rim and end contacts across shafts | Trial | ✓ | Replay | [DRIVE-07](Capability_Inventory.md#transmission-and-mechanical-power) · [checks](../tests/gear_replay.cpp) |
+| Wind shelter and stall at sail panels | Trial | ✓ | Replay | [DRIVE-08](Capability_Inventory.md#transmission-and-mechanical-power) · [checks](../tests/mill_replay.cpp) |
+| Carrier yaw and independent rotor spin | Trial | ✓ | Replay | [DRIVE-09](Capability_Inventory.md#transmission-and-mechanical-power) · [checks](../tests/mill_replay.cpp) |
+| Rolling stone under load | Trial | ✓ | Replay | [DRIVE-10](Capability_Inventory.md#transmission-and-mechanical-power) · [checks](../tests/mill_replay.cpp) |
+| Shaft markers, discovery and publication | Trial | ✓ | Replay | [DRIVE-11](Capability_Inventory.md#transmission-and-mechanical-power) · [checks](../tests/mill_replay.cpp) |
+| Sliding an output peg under load | Trial | ✓ | Replay | [DRIVE-12](Capability_Inventory.md#transmission-and-mechanical-power) · [checks](../tests/mill_replay.cpp) |
+| Lever work and stop losses | Trial | ✓ | Replay | [DRIVE-14](Capability_Inventory.md#transmission-and-mechanical-power) · [checks](../tests/mill_replay.cpp) |
+| Isolated branches of a shared transmission | Trial | ✓ | Replay | [DRIVE-15](Capability_Inventory.md#transmission-and-mechanical-power) · [checks](../tests/mill_replay.cpp) |
+| Flywheel input, braking and coast | Ready | ✓ | Replay | [DRIVE-01](Capability_Inventory.md#transmission-and-mechanical-power) · [checks](../tests/gear_replay.cpp) |
+| Phase and loss through geared reversal | Ready | ✓ | Replay | [DRIVE-02](Capability_Inventory.md#transmission-and-mechanical-power) · [checks](../tests/gear_replay.cpp) |
+| Removed tooth, shaft brake and a mounted obstruction | Trial | ✓ | Replay | [DRIVE-03](Capability_Inventory.md#transmission-and-mechanical-power) · [checks](../tests/gear_replay.cpp) |
+| Retained engagement and a load change | Trial | ✓ | Replay | [DRIVE-04](Capability_Inventory.md#transmission-and-mechanical-power) · [checks](../tests/gear_replay.cpp) |
+| Reaction to a locked output | Trial | ✓ | Replay | [DRIVE-05](Capability_Inventory.md#transmission-and-mechanical-power) · [checks](../tests/gear_replay.cpp) |
+| Eccentric peg overlap | Trial | ✓ | Replay | [DRIVE-06](Capability_Inventory.md#transmission-and-mechanical-power) · [checks](../tests/gear_replay.cpp) |
+| Shared profile and independent handover | Trial | ✓ | Replay | [DRIVE-13](Capability_Inventory.md#transmission-and-mechanical-power) · [checks](../tests/mill_replay.cpp) |
+| Governor response after removing the load | Trial | ✓ | Replay | [HYD-06](Capability_Inventory.md#hydraulic-machinery) · [checks](../tests/gate_replay.cpp) |
+| Head, gate effort and obstruction | Trial | ✓ | Replay | [HYD-01](Capability_Inventory.md#hydraulic-machinery) · [checks](../tests/gate_replay.cpp) |
+| Geared gate backdrive and braking | Trial | ✓ | Replay | [HYD-02](Capability_Inventory.md#hydraulic-machinery) · [checks](../tests/gate_replay.cpp) |
+| Flow reversal under a loaded wheel | Trial | ✓ | Replay | [HYD-03](Capability_Inventory.md#hydraulic-machinery) · [checks](../tests/gate_replay.cpp) |
+| Link and release a gate under hydraulic load | Trial | ✓ | Replay | [HYD-04](Capability_Inventory.md#hydraulic-machinery) · [checks](../tests/gate_replay.cpp) |
+| In-flight work after supply closure | Trial | ✓ | Replay | [HYD-05](Capability_Inventory.md#hydraulic-machinery) · [checks](../tests/gate_replay.cpp) |
 | Flexible connections, cloth and granular solids | Deferred | — | Pending | [Plan](todo/Consolidation_and_Integration_Plan.md#integration-order) |
 | Physical clock with 10× and 24× calendar profiles | Ready | ✓ | Replay | [TIME-01](Capability_Inventory.md#physical-and-calendar-time) · [F-25](Implementation_Status.md#foundation) · [checks](../tests/calendar.cpp) |
 | Pendulum dynamics | Trial | ✓ | Replay | [TIME-02](Capability_Inventory.md#physical-and-calendar-time) · [F-02](Implementation_Status.md#foundation) · [checks](../tests/calendar.cpp) |
@@ -125,29 +194,51 @@ The [inventory](Capability_Inventory.md) owns stable behaviour IDs and world che
 
 | Capability and limits | State | Verified | World | Evidence |
 |---|---|:---:|:---:|---|
-| Area of Simulation under a known edit schedule | Trial | ✓ | Pending | [RUN-08](Capability_Inventory.md#publication-replay-and-measurement) · [F-29](Implementation_Status.md#foundation) · [checks](../benchmarks/results/Activity.md) |
+| A rising platform closes the barrier | Trial | ✓ | Replay | [RUN-08](Capability_Inventory.md#publication-replay-and-measurement) · [checks](../tests/activity_replay.cpp) |
+| Active rotors, terrain area and reader retention | Trial | ✓ | Replay | [RUN-06](Capability_Inventory.md#publication-replay-and-measurement) · [checks](../tests/activity_replay.cpp) |
 | Uninterrupted and reloaded hot ore joins | Ready | ✓ | Replay | [RUN-01](Capability_Inventory.md#publication-replay-and-measurement) · [checks](../tests/hot_seam.cpp) |
 | Waterfall save interruptions | Ready | ✓ | Replay | [RUN-02](Capability_Inventory.md#publication-replay-and-measurement) · [checks](../tests/survey_commit.cpp) |
-| Change-driven wake and physical time for supported beams | Trial | ✓ | Pending | [RUN-09](Capability_Inventory.md#publication-replay-and-measurement) · [F-29](Implementation_Status.md#foundation) · [checks](../tests/activation.cpp) |
-| Independent atmospheric cadence and fidelity | Trial | — | Pending | [STEP-11](Capability_Inventory.md#atmospheric-scheduling-and-workload-controls) · [F-27](Implementation_Status.md#foundation) |
+| Distant arrival and wake after support removal | Trial | ✓ | Replay | [RUN-09](Capability_Inventory.md#publication-replay-and-measurement) · [checks](../tests/activity_replay.cpp) |
+| Guarded movement across a reversal | Trial | ✓ | Replay | [STEP-11](Capability_Inventory.md#atmospheric-scheduling-and-workload-controls) · [checks](../tests/cadence_replay.cpp) |
+| Off-tick ignition at three rates | Trial | ✓ | Replay | [STEP-09](Capability_Inventory.md#atmospheric-scheduling-and-workload-controls) · [checks](../tests/cadence_replay.cpp) |
+| Arrival in sleeping blocks with dense fallback | Trial | ✓ | Replay | [STEP-10](Capability_Inventory.md#atmospheric-scheduling-and-workload-controls) · [checks](../tests/cadence_replay.cpp) |
+| Minute one and sixty read the same route | Trial | ✓ | Replay | [STEP-01](Capability_Inventory.md#atmospheric-scheduling-and-workload-controls) · [checks](../tests/renewal_replay.cpp) |
+| Selective publication during growth | Trial | ✓ | Replay | [STEP-02](Capability_Inventory.md#atmospheric-scheduling-and-workload-controls) · [checks](../tests/renewal_replay.cpp) |
+| Staggered renewal after a disturbance | Trial | ✓ | Replay | [STEP-03](Capability_Inventory.md#atmospheric-scheduling-and-workload-controls) · [checks](../tests/renewal_replay.cpp) |
+| Changed links around a village deposit | Trial | ✓ | Replay | [STEP-04](Capability_Inventory.md#atmospheric-scheduling-and-workload-controls) · [checks](../tests/renewal_replay.cpp) |
+| Restart after adding fuel during a hold | Trial | ✓ | Replay | [STEP-05](Capability_Inventory.md#atmospheric-scheduling-and-workload-controls) · [checks](../tests/renewal_replay.cpp) |
+| Distinct projections across 144 sources | Trial | ✓ | Replay | [STEP-06](Capability_Inventory.md#atmospheric-scheduling-and-workload-controls) · [checks](../tests/renewal_replay.cpp) |
+| Combined and isolated pressure histories | Trial | ✓ | Replay | [STEP-07](Capability_Inventory.md#atmospheric-scheduling-and-workload-controls) · [checks](../tests/renewal_replay.cpp) |
+| Paused breach and observer independence | Trial | ✓ | Replay | [STEP-08](Capability_Inventory.md#atmospheric-scheduling-and-workload-controls) · [checks](../tests/cadence_replay.cpp) |
 | Residency and eviction of private asset edits | Trial | ✓ | Replay | [VIEW-05](Capability_Inventory.md#rendering-and-visual-comparison) · [F-21](Implementation_Status.md#foundation) · [checks](../tests/yard.cpp) |
+| Direct and derived stove hits, normals and colours | Trial | ✓ | Replay | [VIEW-03](Capability_Inventory.md#rendering-and-visual-comparison) · [checks](../tests/stove_surface.cpp) |
+| Iron emission and cooling from two viewpoints | Trial | ✓ | Replay | [VIEW-08](Capability_Inventory.md#rendering-and-visual-comparison) · [checks](../benchmarks/results/Survey_Optics.md) |
+| Inflow streaks and timed chimney pulses | Trial | ✓ | Replay | [VIEW-09](Capability_Inventory.md#rendering-and-visual-comparison) · [checks](../benchmarks/results/Survey_Optics.md) |
+| Lantern features and cost across four pitches | Trial | ✓ | Replay | [VIEW-01](Capability_Inventory.md#rendering-and-visual-comparison) · [checks](../tests/pitch_replay.cpp) |
 | Surface extraction for Vulkan asset views | Trial | ✓ | Replay | [VIEW-04](Capability_Inventory.md#rendering-and-visual-comparison) · [F-20](Implementation_Status.md#foundation) · [checks](../tests/meshing.cpp) |
 | Named stove surface hits in anchored assets | Trial | ✓ | Replay | [GEO-06](Capability_Inventory.md#geometry-and-editable-assets) · [checks](../tests/stove_surface.cpp) |
 | Patched and rebuilt flue edge coverage | Trial | ✓ | Replay | [GEO-07](Capability_Inventory.md#geometry-and-editable-assets) · [checks](../tests/stove_surface.cpp) |
-| Compact raster inputs and nested terrain residency | Trial | — | Pending | [VIEW-11](Capability_Inventory.md#rendering-and-visual-comparison) · [VIEW-12](Capability_Inventory.md#rendering-and-visual-comparison) · [comparisons](../benchmarks/results/Renderer_Comparison.md) |
-| Terrain shelter, cave reconstruction and antialiased skylines | Trial | — | Live | [VIEW-13](Capability_Inventory.md#rendering-and-visual-comparison) · [views](../benchmarks/results/Terrain_Light.md) |
-| Stationary light and local cell occlusion | Trial | — | Live | [VIEW-14](Capability_Inventory.md#rendering-and-visual-comparison) · [views](../benchmarks/results/Terrain_Integration.md) |
-| Presentation mode, application cap and measured physical time | Trial | ✓ | Live | [VIEW-15](Capability_Inventory.md#rendering-and-visual-comparison) · [checks](../tests/pacing.cpp) · [results](../benchmarks/results/Terrain_Pacing.md) |
-| Local cave occupancy and occluded sky samples | Trial | ✓ | Live | [VIEW-16](Capability_Inventory.md#rendering-and-visual-comparison) · [checks](../tests/terrain_corners.cpp) · [results](../benchmarks/results/Caves.md) |
-| Retained sky opening above a western chamber | Trial | ✓ | Live | [VIEW-17](Capability_Inventory.md#rendering-and-visual-comparison) · [checks](../tests/terrain_corners.cpp) · [results](../benchmarks/results/World.md) |
+| Single door edit and full scene replacement | Trial | ✓ | Replay | [VIEW-10](Capability_Inventory.md#rendering-and-visual-comparison) · [checks](../benchmarks/results/Survey_Settlement.md) |
+| Regular grid with streamed irregular geometry | Trial | ✓ | Replay | [VIEW-11](Capability_Inventory.md#rendering-and-visual-comparison) · [checks](../benchmarks/results/Survey_Raster.md) |
+| Seven nested grids through a cave edit | Trial | ✓ | Replay | [VIEW-12](Capability_Inventory.md#rendering-and-visual-comparison) · [checks](../benchmarks/results/Seam_Window.md) |
+| Terrain shelter, cave reconstruction and antialiased skylines | Trial | ✓ | Live | [VIEW-13](Capability_Inventory.md#rendering-and-visual-comparison) · [views](../benchmarks/results/Terrain_Light.md) · [checks](../benchmarks/results/Survey_Light.md) |
+| Stationary light and local cell occlusion | Trial | ✓ | Live | [VIEW-14](Capability_Inventory.md#rendering-and-visual-comparison) · [views](../benchmarks/results/Terrain_Integration.md) · [checks](../benchmarks/results/Survey_Light.md) |
+| Presentation mode, application cap and measured physical time | Trial | ✓ | Live | [VIEW-15](Capability_Inventory.md#rendering-and-visual-comparison) · [checks](../tests/pacing.cpp) · [results](../benchmarks/results/Terrain_Pacing.md) · [comparison](../benchmarks/results/Survey_Devices.md) |
+| Local cave occupancy and occluded sky samples | Trial | ✓ | Live | [VIEW-16](Capability_Inventory.md#rendering-and-visual-comparison) · [checks](../tests/terrain_corners.cpp) · [results](../benchmarks/results/Caves.md) · [comparison](../benchmarks/results/Survey_Light.md) |
+| Retained sky opening above a western chamber | Trial | ✓ | Live | [VIEW-17](Capability_Inventory.md#rendering-and-visual-comparison) · [checks](../tests/terrain_corners.cpp) · [results](../benchmarks/results/World.md) · [comparison](../benchmarks/results/Survey_Light.md) |
 | Temperature and habitat dependent stands with shaped boundary cells | Trial | ✓ | Live | [VIEW-18](Capability_Inventory.md#rendering-and-visual-comparison) · [checks](../benchmarks/forest_compare.cpp) · [pairs](../benchmarks/results/wq7/README.md) |
 | Fixed Vulkan survey frame through resize and restore | Trial | ✓ | Live | [VIEW-02](Capability_Inventory.md#rendering-and-visual-comparison) · [checks](../tests/SurveyResize.ps1) |
-| Direct lights, regional selection and shadows | Trial | — | Pending | [VIEW-07](Capability_Inventory.md#rendering-and-visual-comparison) · [S-20](Implementation_Status.md#subsystems) |
-| Listener wind, fire, boiling and liquid impact audio | Trial | — | Pending | [SND-02](Capability_Inventory.md#sound-as-observation) · [S-20](Implementation_Status.md#subsystems) |
+| Visibility and repeat travel through 20 lots | Trial | ✓ | Replay | [VIEW-06](Capability_Inventory.md#rendering-and-visual-comparison) · [checks](../benchmarks/results/Survey_Settlement.md) |
+| Tiled lights and exhaustive visibility | Trial | ✓ | Replay | [VIEW-07](Capability_Inventory.md#rendering-and-visual-comparison) · [checks](../benchmarks/results/Survey_Settlement.md) |
+| Air speed at sheltered and exposed poses | Trial | ✓ | Replay | [SND-02](Capability_Inventory.md#sound-as-observation) · [checks](../tests/audio_replay.cpp) |
+| Relit hearth stereo and muted control | Trial | ✓ | Replay | [SND-01](Capability_Inventory.md#sound-as-observation) · [checks](../tests/audio_replay.cpp) |
+| Boiling and contact event order | Trial | ✓ | Replay | [SND-03](Capability_Inventory.md#sound-as-observation) · [checks](../tests/audio_replay.cpp) |
+| Water impact sound, catchment and misses | Trial | ✓ | Replay | [SND-04](Capability_Inventory.md#sound-as-observation) · [checks](../tests/audio_replay.cpp) |
 | Pending cut, falling water and recipe rejection | Ready | ✓ | Replay | [RUN-03](Capability_Inventory.md#publication-replay-and-measurement) · [checks](../tests/survey_commit.cpp) |
 | Streaming a persistent multi-system world | Planned | — | Pending | [S-24](Implementation_Status.md#subsystems) |
 | In-process observer sharing and recovery of replaceable state | Trial | ✓ | Pending | [C3](../benchmarks/results/Observation.md) · [checks](../tests/observation.cpp) · [trace](../benchmarks/results/2026-12-28-observation.csv) |
 | Networking, live subscriptions and transport recovery | Deferred | — | Pending | [Plan](todo/Consolidation_and_Integration_Plan.md#integration-order) |
 | Client surveys with passive probes in either order | Trial | ✓ | Replay | [RUN-04](Capability_Inventory.md#publication-replay-and-measurement) · [checks](../tests/survey_commit.cpp) |
-| Performance controls for sparse and clustered activity | Trial | — | Pending | [RUN-07](Capability_Inventory.md#publication-replay-and-measurement) · [F-37](Implementation_Status.md#foundation) |
+| Hidden and visible profiler passes in a village | Trial | ✓ | Replay | [RUN-05](Capability_Inventory.md#publication-replay-and-measurement) · [checks](../benchmarks/results/Survey_Settlement.md) |
+| Settlement and bare fuel histories | Trial | ✓ | Replay | [RUN-07](Capability_Inventory.md#publication-replay-and-measurement) · [checks](../tests/activity_replay.cpp) |
 | Full combined world workload and optimization | Planned | — | Pending | [F-37](Implementation_Status.md#foundation) |
