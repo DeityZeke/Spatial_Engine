@@ -81,7 +81,7 @@ struct Tree {
         }
         bool evergreen=kind==pine || kind==fir || kind==redwood;
         double radius=kind==redwood?9.8:kind==oak?8.:kind==birch?3.4:kind==ash?4.3:5.9;
-        double tall=evergreen?191:kind==acacia?89:kind==oak || kind==willow?114:153;
+        double tall=evergreen?191:kind==acacia?89:kind==oak || kind==willow?114:kind==ash?146:153;
         // Each buttress disappears below the ground independently.
         for(int i=0;i<11;++i) {
             double a=i*2.4+.35*rng();
@@ -93,7 +93,7 @@ struct Tree {
         int count=evergreen?29:13;
         for(int i=0;i<count;++i) {
             double f=double(i+1)/count,g=double(i)/count;
-            double lean=evergreen?1.8:7.;
+            double lean=evergreen?1.8:kind==oak?4.:7.;
             auto q=foot+Vec{lean*(std::sin(f*5)+.45*rng()),f*tall,lean*(std::cos(f*6)-1)};
             auto girth=[&](double t){return .8+radius*(1-t*.97)*(1+.55*std::exp(-18*t));};
             limb(p,q,girth(g),girth(f));
@@ -149,8 +149,23 @@ struct Field {
     // coverage along the discarded dimension before any 3D sampling.
     using Views=std::array<std::vector<bool>,3>;
     Views source;
+    Words cuts;
+    // Rotate the shared horizontal cut to the gradient of the closest
+    // sculpted primitive, then shift it within this cell. Zero means full.
+    static Word cut(Vec n,double depth,unsigned pigment) {
+        auto component=[](double a){return Word(std::round(a*31.5+31.5));};
+        Word bits=component(n.x)|(component(n.y)<<6)|(component(n.z)<<12)|(pigment<<18);
+        spatial::cellPlanes(1,[&](Vec up,double h){
+            double r=(depth+h)/up.y;
+            double span=.5*(std::abs(n.x)+std::abs(n.y)+std::abs(n.z));
+            if(r<=-span)bits=0;
+            else if(r<span)bits|=Word(std::clamp(std::round(32+36*r),1.,63.))<<26;
+        });
+        return bits;
+    }
     static int index(int x,int y,int z){return x+width*(z+width*y);}
-    explicit Field(const Tree &tree,bool qualify) {
+    explicit Field(const Tree &tree,bool qualify,bool sculpted) {
+        if(sculpted)cuts.resize(volume);
         if(qualify)for(auto &v:source)v.resize(height*height);
         auto stamp=[&](Vec a,Vec b,Vec extent,unsigned hue,auto sdf) {
             int lo[3],hi[3];
@@ -160,8 +175,32 @@ struct Field {
             }
             for(int y=lo[1];y<hi[1];++y)for(int z=lo[2];z<hi[2];++z)for(int x=lo[0];x<hi[0];++x) {
                 auto i=index(x,y,z);
-                float d=float(sdf(Vec{x+.5,y+.5,z+.5},-1));
-                if(d<distance[i]){distance[i]=d;colour[i]=uint8_t(hue);}
+                Vec p{x+.5,y+.5,z+.5};
+                double d=sdf(p,-1);
+                if(sculpted) {
+                    if(d>.9 || distance[i]<-.9)continue;
+                    Vec n{0,1,0};
+                    if(d>-.9) {
+                        // Mean second-order remainder across a unit cell.
+                        // This limits the extra silhouette a tangent plane
+                        // would leave around thin twigs and drooping sprays.
+                        double curvature=0;
+                        auto diff=[&](Vec step){
+                            double a=sdf(p+step,-1),b=sdf(p-step,-1);
+                            curvature+=(a+b-2*d)*16;
+                            return (a-b)*2;
+                        };
+                        n={diff({.25,0,0}),diff({0,.25,0}),diff({0,0,.25})};
+                        double length=std::sqrt(dot(n,n));
+                        if(length>1.e-8){d=d/length+std::clamp(curvature/(24*length),-.06,.10);n=n*(1./length);}
+                        else n={0,1,0};
+                    }
+                    if(d>=distance[i])continue;
+                    Word word=cut(n,-d,hue);
+                    if(!word)continue;
+                    cuts[i]=word;
+                }
+                if(d<distance[i]){distance[i]=float(d);colour[i]=uint8_t(hue);}
             }
             if(qualify)for(int k=0;k<3;++k) {
                 int u=(k+1)%3,v=(k+2)%3;
@@ -200,11 +239,25 @@ struct Field {
             size_t start=out.size();
             for(int y=by*8;y<by*8+8;++y)for(int z=bz*8;z<bz*8+8;++z)for(int x=bx*8;x<bx*8+8;++x) {
                 int i=index(x,y,z);
-                if(distance[i]>0)continue;
+                if(cuts.empty()?distance[i]>0:!cuts[i])continue;
                 if(start==out.size()) {
                     ++s.blocks;
                     out[base+bx+side*(bz+side*by)]=unsigned(start);
                     out.resize(start+512);
+                }
+                if(colour[i])++s.leaves;else ++s.wood;
+                auto &cell=out[start+(x&7)+8*(z&7)+64*(y&7)];
+                if(!cuts.empty()) {
+                    cell=cuts[i];
+                    int code=int(cell>>26);
+                    s.shaped+=code!=0;
+                    if(qualify) {
+                        Vec n{double(cell&63)-31.5,double((cell>>6)&63)-31.5,double((cell>>12)&63)-31.5};
+                        double r=(code-32)*std::sqrt(dot(n,n))/36;
+                        int uv[]={y+height*z,z+height*x,x+height*y};
+                        for(int k=0;k<3;++k)if(!code || r>=-.5*std::abs(n[k]))projected[k][uv[k]]=true;
+                    }
+                    continue;
                 }
                 if(qualify) {
                     projected[0][y+height*z]=projected[1][z+height*x]=projected[2][x+height*y]=true;
@@ -217,9 +270,8 @@ struct Field {
                 // Shape 6 is the rounded corner. Reflect toward the exposed octant.
                 bool edge=distance[i]>-.49;
                 s.shaped+=edge;
-                if(colour[i])++s.leaves;else ++s.wood;
                 auto channel=[](double a){return unsigned(std::round(a*63.5+63.5));};
-                out[start+(x&7)+8*(z&7)+64*(y&7)]=channel(n.x)|(channel(n.y)<<7)|(channel(n.z)<<14)|
+                cell=channel(n.x)|(channel(n.y)<<7)|(channel(n.z)<<14)|
                     (unsigned(colour[i])<<21)|(unsigned(edge)<<29)|(1u<<30);
             }
         }
@@ -240,7 +292,7 @@ Library::Library(bool qualify) {
         Tree t{Species(i)};
         auto &s=report[i];
         s.limbs=int(t.limbs.size());s.sprays=int(t.leaves.size());
-        Field(t,qualify).pack(words,s,qualify);
+        Field(t,qualify,i<reed).pack(words,s,qualify);
     }
     valid(words.size()<maxWords);
 }

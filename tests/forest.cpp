@@ -19,9 +19,9 @@ int main(){
             for(int k=0;k<512;k++){
                 auto word=packed.at(offset+k);
                 if(!word)continue;
-                if((word>>30)!=1)return 3;
-                if((word>>21)&255u)++leaves;else ++wood;
-                if(word&(1u<<29))++shaped;
+                if(i>=reed && (word>>30)!=1)return 3;
+                if((word>>(i<reed?18:21))&255u)++leaves;else ++wood;
+                if(i<reed?word>>26:word&(1u<<29))++shaped;
             }
         }
         if(wood!=s.wood || leaves!=s.leaves || shaped!=s.shaped)return 4;

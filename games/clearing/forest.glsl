@@ -55,14 +55,29 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,bool occlusion,inout float
             ivec3 q=cell&7;
             uint v=words[lib+int(ref)+q.x+8*q.z+64*q.y];
             if(v!=0u){
-                if(occlusion)return true;
-                vec3 n=normalize(vec3(v&127u,(v>>7)&127u,(v>>14)&127u)-63.5);
+                vec3 n;
                 float extra=0.;
-                if((v&(1u<<29))==0u || t*s>40. ||
-                        roundHit(lib,n,o+d*t-vec3(cell)-.5,d,next-t,extra)){
+                vec3 local=o+d*t-vec3(cell)-.5;
+                float span=min(end,next)-t;
+                bool covered;
+                if(kind<8u) {
+                    n=normalize(vec3(v&63u,(v>>6)&63u,(v>>12)&63u)-31.5);
+                    uint code=v>>26;
+                    float delta=(float(code)-32.)/36.-dot(n,local);
+                    covered=code==0u || delta>=0.;
+                    if(!covered && dot(n,d)<0.) {
+                        extra=delta/dot(n,d);
+                        covered=extra<span;
+                    }
+                } else {
+                    n=normalize(vec3(v&127u,(v>>7)&127u,(v>>14)&127u)-63.5);
+                    covered=(v&(1u<<29))==0u || t*s>40. || roundHit(lib,n,local,d,span,extra);
+                }
+                if(covered) {
+                    if(occlusion)return true;
                     hit=(t+extra)*s;
                     n.xz=transpose(m)*n.xz;
-                    shade=TreePixel(kind,float((v>>21)&255u)/255.,float(words[instance+7]&255u)/255.,p.y/224.,n);
+                    shade=TreePixel(kind,float((v>>(kind<8u?18u:21u))&255u)/255.,float(words[instance+7]&255u)/255.,p.y/224.,n);
                     return true;
                 }
             }
