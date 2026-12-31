@@ -564,7 +564,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         caption(14,438,"J Main cut    V Bypass    O Landing    X Dig    R Return last cut    7 Hillside basin",sand);
         caption(14,470,"F North   [ ] - / + 3 m3   U South   Y -3 m3   T Recover   I Balance   P Pause   N Step",mint);
     } else if(!tool && !wind && !t.section && (t.liquid() || t.inspectRim(w)))
-        caption(14,405,"F Fill    [ ] - / + 3 m3    T Recover all    P Pause    N Step    I Balance    0 Downstream",sand);
+        caption(14,405,"F Fill    [ ] - / + 3 m3    T Recover all    P Pause    N Step    I Balance    Ctrl 0 Downstream",sand);
     if(tool && !t.wallOpen())
         caption(14,405,"Aim to shift    [ ] Width    - + Height    T Sill    Y Shape    X Cut",cream);
     else if(!t.section && !ridge && !twin && (!t.liquid() || wind || tool))

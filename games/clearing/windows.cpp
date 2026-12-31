@@ -337,7 +337,7 @@ struct Game {
             }
             until=GetTickCount64()+1600;
         }
-        else if(k=='0' && terrain->uplands && terrain->uplands->crown) {
+        else if(k=='0' && !keys[VK_CONTROL] && terrain->uplands && terrain->uplands->crown) {
             auto &s=*terrain->uplands->crown;
             auto p=s.point(s.pass);
             auto v=s.point(s.downstream)-s.point(s.receiver);

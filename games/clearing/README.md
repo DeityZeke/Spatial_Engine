@@ -49,9 +49,15 @@ Each combination of shape, variant, placement, grid and slope has separate cuts.
 
 Open **[Microvoxel Terrain](../microvoxel/Terrain.cmd)** or **[Traditional 3D Terrain](../traditional_3d/Terrain.cmd)**. Both survey the same 4 km × 4 km landscape. The generator and transfer rules are shared. Saves are separate. This is the first site in the [reference world](../../docs/todo/Consolidation_and_Integration_Plan.md). The woodland cabin and earlier labs have their own worlds.
 
+**Eastern trails.** Fresh Terrain starts at Willow Reach. Press **'** to tour ten [seeded landmarks](../../benchmarks/results/WQ7_Landforms.md). Press **semicolon** to cycle through oak, ash, redwood, willow, pine, birch, fir, acacia and sedge. **H** hides the survey overlay. Trees and loose scree are scenery. You can still move through them. Set `SPATIAL_REGION_SEED=1` before launch for the eroded coast and exposed seabed. The standard seed is 3701.
+
+**Crown spill.** Press **0** and **P** to pause on arrival. **F** toggles the 4 m³/s spring. **O** advances the whole survey 30 seconds here. Compare the pocket and downstream readings. **B** raises the pass and pressing it again returns the material. **U** cuts or replaces the original crest. Return the previous change before making a different one. **K** recovers the water. [Experiment](../../benchmarks/results/Crown_Water.md)
+
+**Skylight Hall.** Press **Shift+0**. **F** releases a single pulse of 1 kg tracer and 100 kJ. Save first with **F5** to repeat a trial with **F9**. **B**, **U** and **Y** shutter the north, south and overhead openings. **K** isolates the blind branch. **T** reverses the wind. **O** advances 30 seconds. Cyan clouds sample the tracer. Closing a shutter changes the airflow boundary without adding a rock wall. [Two experiments to try](../../benchmarks/results/WQ7_Replay.md)
+
 **Field atlas.** Press **Backtick** (below Esc on a US keyboard). **Tab** cycles relief, potential habitats, terrain coverage, climate tendencies, surface material, Reed Hollow drainage and major biomes. The regional maps show your position in gold. Time runs until **P**. **Esc** closes the atlas. [Compare three seeds](../../benchmarks/results/Regions.md).
 
-**Crown Massif.** Press **M** in the atlas for the mountain overlook. Compare layer **07** (broad climate and elevation) with **02** (local potential habitat). Set `SPATIAL_RELIEF` before starting Terrain to `uplift`, `incised` (default) or `rugged`. The chosen profile and regional seed are saved. Loading a previous survey uses its original terrain.
+**Crown Massif.** Press **M** in the atlas for the mountain overlook. Compare layer **07** (broad climate and elevation) with **02** (local potential habitat). Set `SPATIAL_RELIEF` before starting Terrain to `wild` (default), `uplift`, `incised` or `rugged`. The chosen profile and regional seed are saved. Loading a previous survey uses its original terrain. The new trails, spring and gallery use `wild`.
 
 **Western terrain.** From the atlas, choose **1** for Ice Gate, **2** for Folded Hills, **3–4** for a dry river and its abandoned bend or **5–9** for the limestone field, entrances and skylight. **Shift + Page Up** jumps west directly. **,** and **.** cycle western views. At **8**, look down, compare **M** cells with relief and try **X** and **R** on the floor. **L** changes the lamp. Use **G** near the floor for terrain following.
 
@@ -191,7 +197,7 @@ For a sloping arch try **[ [ − − T T T Y X** from the default. To see both l
 Use **T** before switching water experiments. Each survey runs one active water site at a time. All three sites share the terrain save slot in that game.
 
 
-**Try a spill.** Press **7**, **F**, then **X** without moving the aim. Watch 12 m³ of water start draining through the cut. Press **0** to watch it drop, then **I** to inspect the balance. **F5** saves during the spill. Press **R** to close the breach and **F9** to return to the active release. See the [measurements and gallery](../../benchmarks/results/Terrain_Water.md).
+**Try a spill.** Press **7**, **F**, then **X** without moving the aim. Watch 12 m³ of water start draining through the cut. Press **Ctrl+0** to watch it drop, then **I** to inspect the balance. **F5** saves during the spill. Press **R** to close the breach and **F9** to return to the active release. See the [measurements and gallery](../../benchmarks/results/Terrain_Water.md).
 
 [![Water crossing the shelf](../../benchmarks/results/water-site/drop.jpg)](../../benchmarks/results/Terrain_Water_Replay.md)
 
@@ -212,7 +218,7 @@ Use **T** before switching water experiments. Each survey runs one active water 
 | **Space**, **Tab**, **V** | At the cascade after filling, dig the main cut, raise or lower the dam, or excavate the bypass. **U / Y** add or withdraw up to 3 m³ below. |
 | **J**, **V**, **O** | Visit the twin pools first with **J**, then frame the bypass or southern landing. **X** cuts at the crosshair. |
 | **U**, **Y** | At the twin pools fill the southern side or withdraw up to 3 m³. **F** and the brackets operate on the northern side. |
-| **7**, **0**, **K**, **8**, **Shift+9** | Visit the inlet, downstream drop, first landing, grassy hill or dry lake margin. In Red Basin surveys the new apron meets the lake here. |
+| **7**, **Ctrl+0**, **K**, **8**, **Shift+9** | Visit the inlet, downstream drop, first landing, grassy hill or dry lake margin. In Red Basin surveys the new apron meets the lake here. |
 | **F**, **[**, **]**, **T** | Fill from the finite reserve, withdraw or add up to 3 m³ at the inlet, or recover all water and end the trial. The terrain edits remain. |
 | **P**, **N**, **I** | Pause or resume, step once and pause, or toggle the water ledger. |
 | **B** | Cycle shaded, unlit, normals, cover and slope, occlusion, direct sun, detail weights, pixel footprint, cell difference and geological material. |
