@@ -26,6 +26,7 @@ struct Tree {
     std::vector<sculpt::Limb> limbs;
     std::vector<Spray> leaves;
     Random rng;
+    std::array<Vec,11> tips{};
     void limb(Vec a,Vec b,double r,double end) {limbs.push_back({a,b,r,end});}
     void tuft(Vec p,Vec r) {leaves.push_back({p,r,unsigned(20+rng()*197)});}
     void plume(Vec p,double radius,double rise) {
@@ -87,7 +88,8 @@ struct Tree {
             double a=i*2.4+.35*rng();
             auto b=foot+radial(a,radius*1.28,2+rng()*3);
             limb(foot+Vec{0,radius*(1.4+rng()),0},b,radius*.62,radius*.49);
-            limb(b,foot+radial(a+.15,radius*(2.3+2.*rng()),-6),radius*.49,1.2);
+            tips[i]=radial(a+.15,radius*(2.3+2.*rng()),-6);
+            limb(b,foot+tips[i],radius*.49,1.2);
         }
         Vec p=foot+Vec{0,-11,0};
         int count=evergreen?29:13;
@@ -300,6 +302,13 @@ const Library &library() {static const Library instance;return instance;}
 
 Stand::Stand(const formations::Landscape &map,const spatial::Geology &g) {
     using M=formations::Landscape;
+    // Reject sites where roots would hang over a cliff. Invert the
+    // shader's world-to-model rotation before sampling each root tip.
+    static const auto roots=[]{
+        std::array<std::array<Vec,11>,reed> tips;
+        for(int i=0;i<reed;++i)tips[i]=Tree(Species(i)).tips;
+        return tips;
+    }();
     focus.fill(-1);
     std::array<std::vector<std::pair<double,int>>,types> candidates;
     unsigned seed=g.regionSeed()^0x6941;
@@ -364,9 +373,19 @@ Stand::Stand(const formations::Landscape &map,const spatial::Geology &g) {
         else kind=roll<.37?oak:roll<.68?ash:roll<.86?birch:pine;
         constexpr double sizes[]={.089,.076,.15,.084,.081,.058,.069,.052,.014};
         double scale=sizes[kind]*(.35+.88*std::pow(rng(),.74));
+        double angle=tau*rng();
+        if(kind<reed) {
+            double c=std::cos(angle)*scale,s=std::sin(angle)*scale;
+            bool hanging=std::any_of(roots[kind].begin(),roots[kind].end(),[&](Vec tip){
+                double tx=x+c*tip.x+s*tip.z,tz=z-s*tip.x+c*tip.z;
+                return tx<M::x0 || tz<M::z0 || tx>=M::x0+M::edge || tz>=M::z0+M::edge ||
+                       surface(tx,tz)<y+scale*tip.y;
+            });
+            if(hanging)continue;
+        }
         double score=(1.-slope*.24)*scale*ramp(0,30,std::min({x-320,z-384,1856-x,1920-z}));
         candidates[kind].emplace_back(score,int(trees.size()));
-        trees.push_back({{x,y,z},scale,tau*rng(),kind,mix(rng.state)});
+        trees.push_back({{x,y,z},scale,angle,kind,mix(rng.state)});
         if(slope<2 && kind!=reed && herbs()>.71) {
             int count=1+int(4*herbs());
             for(int j=0;j<count;j++) {
