@@ -243,6 +243,10 @@ struct Field {
             for(int y=by*8;y<by*8+8;++y)for(int z=bz*8;z<bz*8+8;++z)for(int x=bx*8;x<bx*8+8;++x) {
                 int i=index(x,y,z);
                 if(cuts.empty()?distance[i]>0:!cuts[i])continue;
+                int dx=std::max(80-x,x+1-80),dz=std::max(80-z,z+1-80);
+                s.radius2=std::max(s.radius2,dx*dx+dz*dz);
+                s.halfWidth=std::max({s.halfWidth,dx,dz});
+                s.top=std::max(s.top,y+1);
                 if(start==out.size()) {
                     ++s.blocks;
                     out[base+bx+side*(bz+side*by)]=unsigned(start);
@@ -292,7 +296,7 @@ Library::Library(bool qualify) {
         words.insert(words.end(),{real(n.x),real(n.y),real(n.z),real(r)});
     });
     valid(words.size()==barkBase);
-    words.resize(sprayBase+1);
+    words.resize(sprayBase+1+types);
     Words tiles;
     for(int i=0;i<types;++i) {
         words[i]=unsigned(words.size());
@@ -300,6 +304,7 @@ Library::Library(bool qualify) {
         auto &s=report[i];
         s.limbs=int(t.limbs.size());s.sprays=int(t.leaves.size());
         Field(t,qualify,i<reed).pack(words,s,qualify);
+        words[sprayBase+1+i]=Word(s.halfWidth)|(Word(s.top)<<8);
         if(i<reed)carve(t,Species(i),words,tiles);
     }
     words[barkBase]=unsigned(words.size());
@@ -554,14 +559,17 @@ Words Stand::publish() const {
         unsigned p=unsigned(data.size());
         data.insert(data.end(),{real(t.p.x),real(t.p.y),real(t.p.z),real(t.scale),
             real(std::cos(t.angle)),real(std::sin(t.angle)),unsigned(t.species),t.variation});
-        double radius=t.scale*114;
+        // Include every rotated cell corner, with a small margin for float
+        // transforms. Understorey shading also needs the root footprint.
+        auto &model=library().report[t.species];
+        double radius=t.scale*(regional?std::max(22.,std::sqrt(model.radius2)+.1):114.);
         auto index=[&](double p){return std::clamp(int(p/pitch),0,across-1);};
         for(int j=index(t.p.z-z0-radius);j<=index(t.p.z-z0+radius);++j)
         for(int i=index(t.p.x-x0-radius);i<=index(t.p.x-x0+radius);++i) {
             auto &cell=cells[i+across*j];
             cell.refs.push_back(p);
             cell.low=std::min(cell.low,t.p.y-12*t.scale-4.);
-            cell.high=std::max(cell.high,t.p.y+212*t.scale+4.);
+            cell.high=std::max(cell.high,t.p.y+(regional?model.top-12:212)*t.scale+4.);
         }
     }
     for(int i=0;i<count;++i) {

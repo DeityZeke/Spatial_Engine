@@ -64,19 +64,21 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,bool occlusion,inout float
     o.xz=m*o.xz;d.xz=m*d.xz;
     vec3 inv=treeInverse(d);
     // Only sample the current bed for trees whose footprint the ray crosses.
-    vec2 a=(-80.*s-o.xz)*inv.xz,b=(80.*s-o.xz)*inv.xz;
+    uint kind=words[instance+6];
+    uint bounds=words[lib+77+int(kind)];
+    float radius=float(bounds&255u)*s,top=float(bounds>>8);
+    vec2 a=(-radius-o.xz)*inv.xz,b=(radius-o.xz)*inv.xz;
     vec2 lo=min(a,b),hi=max(a,b);
     float near=max(0.,max(lo.x,lo.y)),far=min(hit,min(hi.x,hi.y));
-    if(near>=far || min(o.y+near*d.y,o.y+far*d.y)>212.*s+4. ||
+    if(near>=far || min(o.y+near*d.y,o.y+far*d.y)>(top-12.)*s+4. ||
             max(o.y+near*d.y,o.y+far*d.y)<-12.*s-4.)return false;
     // Only the eastern station sheet has live grade edits. Other regions
     // already carry the fitted root height in the instance record.
     if(eastern(base.xz))o.y=start.y-regionalBed(base.xz);
     o=o/s+vec3(80,12,80);
-    vec2 h=(vec2(0,224)-o.y)*inv.y;
+    vec2 h=(vec2(0,top)-o.y)*inv.y;
     float t=max(near/s,min(h.x,h.y));
     float end=min(far/s,max(h.x,h.y));
-    uint kind=words[instance+6];
     if(kind>=9u && near>(kind==10u?286.:165.))return false;
     int directory=lib+int(words[lib+int(kind)]);
     vec3 stepSide=step(vec3(0),d);

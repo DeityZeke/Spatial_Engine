@@ -52,6 +52,10 @@ auto replay(const char *name,const save::Bytes &bytes) {
         check(tree.species==i);
         site.visitScenic(camera,{stand.viewpoint[i],tree.p+Vec{0,75*tree.scale,0},names[i]});
         check(site.materialAt(camera.eye)==Rock::air);
+        if(i<reed)for(bool crown:{false,true}) {
+            site.visitScenic(camera,stand.inspect(tree.species,crown),.5);
+            check(site.materialAt(camera.eye)==Rock::air);
+        }
     }
     for(unsigned i=0;i<Map::landmarks;++i){
         auto view=map.landmark(i);

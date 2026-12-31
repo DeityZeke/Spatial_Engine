@@ -62,7 +62,7 @@ bool relief(const Library &lib) {
                     auto v=fine(w,base,start+j%8+32*(j/8%8)+1024*(j/64));
                     if(v>>13) {leaf=true;match|=plate==v;}
                 }
-                if(leaf?!match:plate!=0)return false;
+                if(leaf!=match || (!leaf && plate))return false;
             }
         }
         std::printf("%s bark %u cut-with-gaps %u full-carved %u blade cells %u clear %u layered %u\n",
@@ -91,6 +91,13 @@ int main(){
             for(int k=0;k<512;k++){
                 auto word=envelope(packed,i,packed.at(offset+k));
                 if(!word)continue;
+                int x=j%20*8+k%8-80,z=j/20%20*8+k/8%8-80;
+                int y=j/400*8+k/64;
+                auto bounds=packed.at(sprayBase+1+i);
+                if(y>=int(bounds>>8))return 11;
+                for(int a:{x,x+1})for(int b:{z,z+1}) {
+                    if(a*a+b*b>s.radius2 || std::max(std::abs(a),std::abs(b))>int(bounds&255))return 12;
+                }
                 if(i>=reed && (word>>30)!=1)return 3;
                 if((word>>(i<reed?18:21))&255u)++leaves;else ++wood;
                 if(i<reed?word>>26:word&(1u<<29))++shaped;

@@ -33,6 +33,7 @@ struct Stand {
 };
 struct Specimen {
     int limbs{},sprays{},wood{},leaves{},shaped{},blocks{};
+    int halfWidth{},radius2{},top{};
     // Orthographic samples compared against continuous source projections.
     std::array<unsigned,3> overlap{},either{};
 };
