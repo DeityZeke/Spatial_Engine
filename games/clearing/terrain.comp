@@ -201,6 +201,15 @@ float cells(vec3 d,out vec3 n,out int m) {
     }
     return -1.;
 }
+// Grazing rays can run alongside a rolling field for hundreds of metres.
+// Don't declare sky merely because the fine-step allowance ran out.
+// Retain near steps, then cover the remaining range at sub-atlas pitch.
+const int fineSteps=410,raySteps=fineSteps+650;
+float advanceRelief(vec2 p,float h,float t,int i) {
+    float stepLength=eastern(p)?clamp(h*.22,.23+min(1.1,t*.0012),p.x>1260.?5.:16.):
+                               clamp(h*.33,.38+smoothstep(32.,200.,t)*(.28+t*.0027),mix(5.,28.,blendAt(t)));
+    return i<fineSteps?stepLength:max(3.,stepLength);
+}
 float trace(vec3 d,out vec3 n,out int m,out float outdoors) {
     outdoors=0.;
     // Flight clearance uses GEO1. Reveal the cells if the camera is
@@ -212,7 +221,7 @@ float trace(vec3 d,out vec3 n,out int m,out float outdoors) {
     }
     float t=useGrid?48.:0.,prev=t,lastHeight=0.;
     // Skip clear air. Retain small steps where a ray could enter a cavity.
-    for(int i=0;i<410 && t<1950.;++i) {
+    for(int i=0;i<raySteps && t<1950.;++i) {
         vec3 p=eye+d*t;
         if(max(abs(p.x),abs(p.z))>=2000. || (p.y>560. && d.y>=0.)) break;
         float h=p.y-elevation(p.xz,t);
@@ -254,8 +263,7 @@ float trace(vec3 d,out vec3 n,out int m,out float outdoors) {
         }
         lastHeight=h;
         prev=t;
-        if(eastern(p.xz))t+=clamp(h*.22,.23+min(1.1,t*.0012),p.x>1260.?5.:16.);
-        else t+=clamp(h*.33,.38+smoothstep(32.,200.,t)*(.28+t*.0027),mix(5.,28.,blendAt(t)));
+        t+=advanceRelief(p.xz,h,t,i);
     }
     return -1.;
 }
@@ -1009,12 +1017,12 @@ vec3 regionalSurface(vec3 d,inout float hit,vec3 behind) {
 }
 bool mountain(vec3 d) {
     float t=53.;
-    for(int i=0;i<410 && t<1950.;++i) {
+    for(int i=0;i<raySteps && t<1950.;++i) {
         vec3 p=eye+d*t;
         if(max(abs(p.x),abs(p.z))>=2000. || (p.y>560. && d.y>=0.)) break;
         float h=p.y-relief(p.xz);
         if(h<=0.)return true;
-        t+=eastern(p.xz)?clamp(h*.22,.23+min(1.1,t*.0012),p.x>1260.?5.:16.):clamp(h*.33,.38+smoothstep(32.,200.,t)*(.28+t*.0027),28.);
+        t+=advanceRelief(p.xz,h,t,i);
     }
     return false;
 }

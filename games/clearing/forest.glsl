@@ -238,7 +238,8 @@ vec3 forestSurface(vec3 ray,inout float depth,vec3 behind) {
     if(tree.kind==10u)albedo=mix(vec3(.266,.263,.294),vec3(.65,.44,.259),smoothstep(1290.,1460.,p.x))*(.84+.27*tree.tone);
     albedo*=.86+.27*grain;
     float side=dot(sun,n);
-    float key=shadow(p+sun*.45,t)*groveLight(p+sun*.14);
+    float key=shadow(p+sun*.45,t);
+    if(key>0.)key*=groveLight(p+sun*.14);
     float ao=mix(.55,1.,smoothstep(0.,.65,tree.high));
     vec3 fill=vec3(.5,.624,.79)*(.87+.31*n.y)*ao+vec3(.116,.095,.067)*(1.-.25*n.y);
     // Thin foliage admits some light through the back. Soften the
