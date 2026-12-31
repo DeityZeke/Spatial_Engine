@@ -2,6 +2,8 @@
 
 **Companion specification:** revision 0.2 · aligned with master v0.3
 
+[WQ7](../benchmarks/results/WQ7.md) exercises two bounded environmental histories in one Terrain save. [Crown](../benchmarks/results/Crown_Water.md) uses accepted triangular ground, sparse water and a finite source. Its saddle edits exchange material with local stock. [Skylight Hall](../benchmarks/results/Gallery_Air.md) uses dry connected supports, wind pressure and transported tracer and heat. Rebuilding a view cannot reset either inventory. These sites have separate supports. There is no exchange of water and gas between them. The tree groves use climate for placement only.
+
 **Status:** proposed design; not an implemented or validated specification.  
 **Scope:** Physical and environmental module responsibilities, resource conservation, fluids, light and spatial sound.
 

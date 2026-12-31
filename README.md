@@ -4,6 +4,8 @@ A custom C++20 engine for worlds that keep changing when no one is watching. The
 
 [Progress at a glance](docs/Progress_Tracker.md) · [Playable experiments](games/README.md) · [Current development](docs/todo/Consolidation_and_Integration_Plan.md) · [Documentation map](#3-documentation-map)
 
+**Walk the new eastern trails.** In [Terrain](games/clearing/README.md#terrain), press **'** for ten landmarks or **semicolon** for the tree stands. Try **0** for the Crown spill or **Shift+0** to trace the draft in Skylight Hall. [Field notes and pictures](benchmarks/results/WQ7.md) · [Sculpted trees before and after voxelization](benchmarks/results/wq7/README.md)
+
 **SX1 spatial research.** [Decisions and results](benchmarks/results/SX1.md) cover addressing, masks, shaped rays, journal validation and cave timing. Both Terrain clients now reuse clean material data for targeting and regenerate water edges from packed rows.
 
 **Explore Crown Massif.** Open [Terrain](games/clearing/README.md#terrain), press **Backtick**, then **M** for the new mountains. The atlas now separates local habitats from major biomes. At **J**, follow water across the dotted regional boundaries on atlas layer 06. [WQ6 comparison](benchmarks/results/Regions.md)
