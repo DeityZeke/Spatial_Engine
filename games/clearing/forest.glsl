@@ -55,7 +55,7 @@ bool roundHit(int lib,vec3 n,vec3 q,vec3 d,float len,inout float entry) {
     }
     return true;
 }
-bool treeRay(int lib,int instance,vec3 start,vec3 ray,bool occlusion,inout float hit,inout TreePixel shade) {
+bool treeRay(int lib,int instance,vec3 start,vec3 ray,vec2 interval,bool occlusion,inout float hit,inout TreePixel shade) {
     vec3 base=treeVector(instance);
     float s=treeReal(instance+3);
     vec2 rot=vec2(treeReal(instance+4),treeReal(instance+5));
@@ -69,7 +69,10 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,bool occlusion,inout float
     float radius=float(bounds&255u)*s,top=float(bounds>>8);
     vec2 a=(-radius-o.xz)*inv.xz,b=(radius-o.xz)*inv.xz;
     vec2 lo=min(a,b),hi=max(a,b);
-    float near=max(0.,max(lo.x,lo.y)),far=min(hit,min(hi.x,hi.y));
+    // The same tree can span several directory tiles. Trace only the part
+    // in this tile, with a small overlap at the shared float boundary.
+    float near=max(max(0.,interval.x-.002),max(lo.x,lo.y));
+    float far=min(min(hit,interval.y+.002),min(hi.x,hi.y));
     if(near>=far || min(o.y+near*d.y,o.y+far*d.y)>(top-12.)*s+4. ||
             max(o.y+near*d.y,o.y+far*d.y)<-12.*s-4.)return false;
     // Only the eastern station sheet has live grade edits. Other regions
@@ -184,7 +187,7 @@ bool groveRay(vec3 start,vec3 ray,bool occlusion,inout float hit,out TreePixel s
         if(count>0 && max(y.x,y.y)>=treeReal(tileBase+2) && min(y.x,y.y)<=treeReal(tileBase+3)){
             int first=base+int(words[tileBase]);
             [[dont_unroll]] for(int k=0;k<count;k++){
-                if(treeRay(lib,base+int(words[first+k]),start,ray,occlusion,hit,shade)){
+                if(treeRay(lib,base+int(words[first+k]),start,ray,vec2(t,next),occlusion,hit,shade)){
                     if(occlusion)return true;
                     found=true;
                 }

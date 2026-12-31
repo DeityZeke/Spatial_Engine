@@ -727,14 +727,14 @@ vec3 landscape(vec3 d,out float distanceM) {
         float height=p.y-max(6.,30.-.02*p.z);
         float cover=slope*surface*(1.-smoothstep(136.,198.,p.y));
         vec3 stubble=mix(vec3(.343,.415,.144),vec3(.858,.671,.273),
-                          smoothstep(.22,.76,.74*field+.26*split+.28*fleck));
+                          smoothstep(.22,.76,.74*field+.26*split+.16*small));
         if(zone==12u || zone==11u)
-            base=mix(base,zone==11u?mix(stubble,sand,.56):stubble,cover*(.87+.24*stalks+.17*tuft));
+            base=mix(base,zone==11u?mix(stubble,sand,.56):stubble,cover*(.87+.24*stalks+.1*small));
         if(zone==6u || zone==12u || zone==11u || zone==9u || zone==15u) {
             // Coarse pigment occupies the same survey sites beyond blade range.
             float drift=noise2(ridge*.082+.7*mosaic);
             vec3 seedheads=zone==15u || zone==9u ? vec3(.372,.516,.166):vec3(.827,.636,.237);
-            float grainMix=smoothstep(.28,.79,drift+.57*fleck+.16*tuft);
+            float grainMix=smoothstep(.28,.79,drift+.19*fleck+.18*small);
             base=mix(base,seedheads*(.95+.37*tuft),grainMix*cover*.43*smoothstep(.1,2.,height));
             if(zone==6u)base=mix(base,vec3(.512,.347,.646),
                 .61*cover*smoothstep(.69,.97,mosaic-.32*tuft+.49*fleck));
