@@ -105,7 +105,8 @@ public:
     // GEO1 remains the source for the unmodified part of the world.
     const Geology &world() const {return ground;}
     void populate(bool regional=false,bool connected=false,unsigned seed=Geology::defaultSeed,bool organic=false,
-                  Uplands::Recipe recipe=Uplands::Recipe::authored);
+                  Uplands::Recipe recipe=Uplands::Recipe::authored,
+                  Geology::Layout layout=Geology::Layout::classic);
     using Gallery=formations::GalleryAir;
     std::optional<Gallery> gallery;
     bool visitGallery(Walker &);

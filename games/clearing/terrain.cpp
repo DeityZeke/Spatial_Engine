@@ -25,8 +25,10 @@ Terrain::Terrain(bool withStrata,bool withBasin,formations::BasinSite::Recipe re
     if(withStrata)layers.emplace(formations::causeway(ground));
     if(withStrata && withBasin)district.emplace(ground,recipe);
 }
-void Terrain::populate(bool regional,bool connected,unsigned seed,bool organic,Uplands::Recipe recipe) {
+void Terrain::populate(bool regional,bool connected,unsigned seed,bool organic,Uplands::Recipe recipe,Geology::Layout layout) {
     if(uplands)return;
+    records::valid(layout==Geology::Layout::classic ||
+                   (connected && organic && recipe==Uplands::Recipe::wild));
     // Called only for a pristine survey. Old worlds keep the geometry
     // and cell receipts of their original format.
     records::valid(district && district->wedges() && cuts.empty() && !ground.count());
@@ -37,7 +39,7 @@ void Terrain::populate(bool regional,bool connected,unsigned seed,bool organic,U
         records::valid(organic || recipe==Uplands::Recipe::authored);
         // Generation can reject a recipe or run out of memory. Keep the
         // original provider and prepared pages until construction succeeds.
-        Geology next(side,384,Geology::defaultSeed,seed,organic);
+        Geology next(side,384,Geology::defaultSeed,seed,organic,layout);
         uplands.emplace(next,regional,connected,recipe);
         static_assert(std::is_nothrow_move_assignable_v<Geology>);
         ground=std::move(next);
@@ -158,7 +160,7 @@ std::vector<uint32_t> Terrain::atlas(const Geology &g) {
         auto [a,b]=c.upperGap();
         unsigned k=2*(x+z*mapSize);
         result[k]=std::bit_cast<uint32_t>(float(c.elevation));
-        result[k+1]=unsigned(g.sample(c,c.top-1)) | ((unsigned(a)&4095u)<<4) | ((unsigned(b)&4095u)<<16);
+        result[k+1]=unsigned(g.sample(c,c.top-1)) | ((unsigned(a)&4095u)<<4) | ((unsigned(b)&4095u)<<16)|(c.district<<28);
     }
     return result;
 }
@@ -1196,6 +1198,7 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
     auto &g=result.ground;
     g=Geology::restore(r.rest);
     records::valid(bool(g.regionSeed())==connected && organic==g.organic());
+    records::valid(!g.riverlands() || profile==unsigned(Uplands::Recipe::wild));
     records::valid(g.seed()==Geology::defaultSeed && g.extent()==side && g.depth()==384 && g.count()==n);
     if(!formation.empty()) {
         result.layers=Strata::restore(formations::causeway(g),formation);

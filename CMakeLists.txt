@@ -90,7 +90,7 @@ target_include_directories(gallery_air_fixture PUBLIC examples)
 add_executable(gallery_air_bench EXCLUDE_FROM_ALL benchmarks/gallery_air.cpp)
 target_link_libraries(gallery_air_bench PRIVATE gallery_air_fixture)
 add_library(watershed_fixture ALIAS dry_fork_fixture)
-target_sources(spatial_environment PRIVATE src/territories.cpp)
+target_sources(spatial_environment PRIVATE src/territories.cpp src/riverlands.cpp)
 add_library(territories_fixture ALIAS spatial_environment)
 add_library(delta_fixture ALIAS dry_fork_fixture)
 target_link_libraries(dry_fork_fixture PUBLIC lakes_fixture spatial_hydraulics)
@@ -670,7 +670,7 @@ if(BUILD_TESTING)
         add_test(NAME survey_commit COMMAND "${CMAKE_COMMAND}" "-DTEST=$<TARGET_FILE:survey_commit_tests>"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/survey_commit.cmake")
         foreach(name
-            fork_replay terrain_corners delta_replay world_replay watershed_replay crown_replay
+            fork_replay terrain_corners delta_replay world_replay watershed_replay crown_replay riverlands
             gallery_replay land_replay pocket_replay habitat_replay seam_replay ridge_control_replay
             outcrop_replay basin_replay evidence_replay stand_replay address_replay core_replay
             survey_ridge stove_replay discovery_replay time_replay supply_replay aperture_replay

@@ -1,4 +1,5 @@
 #include "landscape.hpp"
+#include "riverlands.hpp"
 #include "landforms.hpp"
 #include "lake_beds.hpp"
 
@@ -391,6 +392,22 @@ Landscape::Landscape(const spatial::Geology &g,bool regional,bool connected,Reci
         valid(connected && g.organic());
         shape(g.regionSeed(),recipe==Recipe::wild?Recipe::rugged:recipe);
         if(recipe==Recipe::wild)LandformBlueprint{}.compose(*this,g.regionSeed());
+        if(g.riverlands()) {
+            // Join the south-east tributary across the metre / triangle seam.
+            // Its head ends before the independent tarn and marsh surveys.
+            spatial::Riverlands river{g.regionSeed()};
+            for(int j=0;j<n;++j)for(int i=0;i<n;++i) {
+                double x=x0+i*pitch,z=z0+j*pitch;
+                if(x>940 || z<1170 || z>1560)continue;
+                auto p=river.at(x,z);
+                if(p.bank()>=114.)continue;
+                auto &s=data[j*n+i];
+                auto y=g.relief(x,z);
+                double blend=spatial::geology_detail::ramp(114.,18.,p.bank());
+                s.elevation=std::int16_t(std::round(std::lerp(double(s.elevation),16.*y,blend)));
+                if(p.bank()<8)s.cover=Rock::gravel;
+            }
+        }
     }
 }
 Landscape::Landscape(const spatial::Geology &g,const LandscapePlan &plan):data(count) {

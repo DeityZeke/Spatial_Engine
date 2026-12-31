@@ -15,8 +15,10 @@ public:
     static constexpr unsigned version=1,defaultSeed=3701;
     static constexpr DomainId terrain=1;
     static constexpr size_t editLimit=8192;
+    enum class Layout {classic,riverlands};
     struct Column {
         int x{},z{},top{};
+        unsigned district{}; // chart code for the generated surface, zero on legacy columns
         double elevation{}; // continuous relief at the cell centre before GEO1 rounding
         // Highest generated cavity for approximate distant views. Excludes
         // edits and other layers. Ask sample() for actual occupancy.
@@ -25,6 +27,7 @@ public:
         friend class Geology;
         unsigned seed{},regions{};
         bool organic{};
+        Layout layout{};
         int width{};
         int soil{},weather{},fold{},intrusion{},vein{};
         Rock cover{};
@@ -33,14 +36,17 @@ public:
         std::array<std::pair<int,int>,9> gaps{};
         unsigned n{};
     };
-    explicit Geology(int width=4000,int depth=384,unsigned seed=defaultSeed,unsigned regionSeed=0,bool organic=false);
+    explicit Geology(int width=4000,int depth=384,unsigned seed=defaultSeed,unsigned regionSeed=0,bool organic=false,
+                     Layout layout=Layout::classic);
     int extent() const {return width;}
     int depth() const {return bottom;}
     unsigned seed() const {return key;}
-    // Regional recipes change only the west of the 4 km reference survey.
+    // Regional recipes are tied to the 4 km reference survey.
     // Zero retains the original GEO1 recipe and its unmodified save format.
     unsigned regionSeed() const {return regional;}
     bool organic() const {return natural;}
+    Layout layout() const {return plan;}
+    bool riverlands() const {return plan==Layout::riverlands;}
     struct Territory {
         unsigned id;
         const char *name;
@@ -96,6 +102,7 @@ private:
     int width,bottom;
     unsigned key,regional;
     bool natural;
+    Layout plan;
     struct Western {
         double height{},weight{},fold{},ore{};
         int mantle{},capBottom{512};

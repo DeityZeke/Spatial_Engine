@@ -172,6 +172,7 @@ struct Game {
     unsigned cavePose{};
     unsigned westPose{},atlasSeed{};
     bool atlasOrganic{};
+    Geology::Layout atlasLayout{},groveLayout{};
     bool worldMap{};
     unsigned mapLayer{};
     explicit Game(Style provider) : style(provider) {
@@ -4588,17 +4589,20 @@ int play(Style style, int argc, char **argv) {
                 }
                 bool organic=connected && !std::getenv("SPATIAL_WQ4_TERRAIN");
                 auto recipe=Uplands::Recipe::authored;
+                auto layout=Geology::Layout::classic;
                 if(organic && !std::getenv("SPATIAL_WQ5_TERRAIN")) {
                     recipe=Uplands::Recipe::wild;
+                    layout=Geology::Layout::riverlands;
                     if(auto preset=std::getenv("SPATIAL_RELIEF")) {
                         std::string_view p=preset;
+                        if(p!="riverlands")layout=Geology::Layout::classic;
                         if(p=="uplift")recipe=Uplands::Recipe::uplift;
                         else if(p=="rugged")recipe=Uplands::Recipe::rugged;
                         else if(p=="incised")recipe=Uplands::Recipe::incised;
-                        else if(p!="wild")throw std::invalid_argument("SPATIAL_RELIEF accepts uplift, incised, rugged or wild");
+                        else if(p!="wild" && p!="riverlands")throw std::invalid_argument("SPATIAL_RELIEF accepts riverlands, uplift, incised, rugged or wild");
                     }
                 }
-                g.terrain->populate(regional,connected,seed,organic,recipe);
+                g.terrain->populate(regional,connected,seed,organic,recipe,layout);
                 if(recipe==Uplands::Recipe::wild)g.terrain->visitScenic(g.player,g.terrain->uplands->land().landmark(0));
                 else g.terrain->visitEast(g.player,0);
                 std::cout<<"Eastern ranges prepare_ms "<<Profiler::elapsed(begin)<<std::endl;
@@ -4607,6 +4611,7 @@ int play(Style style, int argc, char **argv) {
             startup.terrain=start;
             assets.words=Terrain::atlas(g.terrain->world());
             g.atlasSeed=g.terrain->world().regionSeed();
+            g.atlasLayout=g.terrain->world().layout();
             g.atlasOrganic=g.terrain->world().organic();
             startup.atlas=startup.mark();
             std::cout<<"Relief "<<assets.words.size()*4<<" bytes, "<<Profiler::elapsed(start)<<" ms"<<std::endl;

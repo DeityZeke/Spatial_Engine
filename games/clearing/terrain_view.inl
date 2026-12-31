@@ -15,13 +15,14 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     auto w=g.player;
     if(g.priorEye)w.eye=t.renderEye(*g.priorEye,w.eye,g.renderFraction);
     auto &land=t.world();
-    if(g.atlasSeed!=land.regionSeed() || g.atlasOrganic!=land.organic()) {
+    if(g.atlasLayout!=land.layout() || g.atlasSeed!=land.regionSeed() || g.atlasOrganic!=land.organic()) {
         // The horizon is the unedited recipe. Local pages below add edits.
-        auto atlas=Terrain::atlas(Geology(land.extent(),land.depth(),land.seed(),land.regionSeed(),land.organic()));
+        auto atlas=Terrain::atlas(Geology(land.extent(),land.depth(),land.seed(),land.regionSeed(),land.organic(),land.layout()));
         Vulkan::Write base{0,atlas};
         renderer.uploadWords({&base,1});
         g.profile.pending.upload+=atlas.size()*4;
         g.atlasSeed=land.regionSeed();g.atlasOrganic=land.organic();
+        g.atlasLayout=land.layout();
     }
     auto start=Profiler::Clock::now();
     auto changed=t.prepare(w.eye);
@@ -99,7 +100,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             g.profile.pending.upload+=levels.size_bytes();
         }
         if(!writes.empty())renderer.uploadWords(writes);
-        if(east.profile()==Uplands::Recipe::wild && (!g.grove || g.groveSeed!=land.regionSeed())) {
+        if(east.profile()==Uplands::Recipe::wild && (!g.grove || g.groveLayout!=land.layout() || g.groveSeed!=land.regionSeed())) {
             east.admit(land);
             g.grove.emplace(east.land(),land);
             auto data=g.grove->publish();
@@ -110,6 +111,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             for(auto &write:trees)g.profile.pending.upload+=write.words.size_bytes();
             renderer.uploadWords(trees);
             g.groveSeed=land.regionSeed();
+            g.groveLayout=land.layout();
         }
         if(!Uplands::contains(w.eye,240))east.retire();
     }
@@ -150,7 +152,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     if(t.lightingStudy || reference)cam.cough=t.lightingStudy?-float(t.lightingStudy):-4.f;
     cam.daylight=t.section?2.f:(local || t.exact)?1.f:0.f;
     cam.lowerExtinction=float(t.torch);
-    cam.wind=float(g.style==Style::grid)+(land.organic()?2.f:0.f)+
+    cam.wind=float(g.style==Style::grid)+(land.riverlands()?8.f:0.f)+(land.organic()?2.f:0.f)+
              (t.uplands && t.uplands->profile()==Uplands::Recipe::wild?4.f:0.f);
     cam.rain=float(g.show);
     cam.lit=float(t.diagnostic);

@@ -1,5 +1,6 @@
 #include "geology_noise.hpp"
 #include "geology.hpp"
+#include "riverlands.hpp"
 #include <set>
 #include <climits>
 
@@ -50,7 +51,9 @@ double landscape(double x,double z,unsigned key) {
 }
 }
 
-Geology::Geology(int w,int depth,unsigned seed,unsigned regions,bool organic):width(w),bottom(depth),key(seed),regional(regions),natural(organic) {
+Geology::Geology(int w,int depth,unsigned seed,unsigned regions,bool organic,Layout layout)
+    :width(w),bottom(depth),key(seed),regional(regions),natural(organic),plan(layout) {
+    valid(plan==Layout::classic || (riverlands() && natural));
     valid(!natural || regional);
     valid(w>=1000 && w<=64000 && !(w%2) && depth>=128 && depth<=4096);
     valid(!regional || (w==4000 && depth==384 && seed==defaultSeed));
@@ -71,15 +74,19 @@ Inventory Geology::inventory(Rock r,double volume) {
 }
 double Geology::relief(double x,double z) const {
     valid(std::abs(x)<=1.e6 && std::abs(z)<=1.e6);
-    if(regional && x< -500 && x>=-2000 && z>=-2000 && z<2000) {
+    double base=landscape(x,z,key);
+    if(!regional || x< -2000 || x>=2000 || z< -2000 || z>=2000)return base;
+    if(x< -500) {
         auto w=west(x,z);
-        return std::lerp(landscape(x,z,key),w.height,w.weight);
+        base=std::lerp(base,w.height,w.weight);
     }
-    return landscape(x,z,key);
+    if(!riverlands())return base;
+    Riverlands r{regional};
+    return r.terrain(r.at(x,z),x,z,base);
 }
 Geology::Column Geology::column(int i,int j) const {
     Column c{};
-    c.x=i;c.z=j;c.seed=key;c.width=width;c.regions=regional;c.organic=natural;
+    c.x=i;c.z=j;c.seed=key;c.width=width;c.regions=regional;c.organic=natural;c.layout=plan;
     if(!inside(i,j)) {c.top=-bottom;return c;}
     double x=i+.5,z=j+.5;
     double rough=noise(x,z,6,key+23),drift=noise(x,z,23,key+24);
@@ -169,6 +176,29 @@ Geology::Column Geology::column(int i,int j) const {
         if(w.hall.first<w.hall.second)c.gaps[c.n++]=w.hall;
         if(w.shaft.first<w.shaft.second)c.gaps[c.n++]=w.shaft;
     }
+    if(riverlands()) {
+        Riverlands r{regional};
+        auto p=r.at(x,z);
+        c.district=p.chart();
+        double y=r.terrain(p,x,z,c.elevation);
+        if(y!=c.elevation) {
+            int top=int(std::floor(y+.5));
+            c.soil+=top-c.top;
+            c.weather+=top-c.top;
+            c.top=top;c.elevation=y;
+            c.cover=p.bank()<5?Rock::gravel:p.area==Riverlands::badlands?Rock::sandstone:
+                    p.area==Riverlands::steppe?Rock::sand:p.area==Riverlands::karst?Rock::limestone:
+                    p.area==Riverlands::marsh?Rock::clay:y>169?Rock::granite:Rock::soil;
+            // Keep pre-existing underground pockets beneath the new bed.
+            unsigned kept=0;
+            for(unsigned n=0;n<c.n;++n) {
+                auto [lo,hi]=c.gaps[n];
+                hi=std::min(hi,c.top-6);
+                if(lo<hi)c.gaps[kept++]={lo,hi};
+            }
+            c.n=kept;
+        }
+    }
     return c;
 }
 
@@ -198,7 +228,7 @@ Rock Geology::baseline(const Column &c,int y) const {
            band==24?Rock::coal:band<36?Rock::sandstone:Rock::shale;
 }
 Rock Geology::sample(const Column &c,int y) const {
-    if(!inside(c.x,c.z) || y< -bottom || c.seed!=key || c.width!=width || c.regions!=regional || c.organic!=natural) return Rock::unknown;
+    if(!inside(c.x,c.z) || y< -bottom || c.seed!=key || c.width!=width || c.regions!=regional || c.organic!=natural || c.layout!=plan) return Rock::unknown;
     auto r=baseline(c,y);
     if(!solid(r) || removals.empty()) return r;
     return removals.contains({c.x,y,c.z})?Rock::air:r;
@@ -356,7 +386,7 @@ size_t Geology::storageBytes() const {
 save::Bytes Geology::checkpoint() const {
     records::Writer w;
     w.put(0x314f4547); // GEO1. V1 parcels are immutable, with SI properties fixed by version.
-    w.put(natural?3:regional?2:version);w.put(key);w.put(width);w.put(bottom);
+    w.put(riverlands()?4:natural?3:regional?2:version);w.put(key);w.put(width);w.put(bottom);
     if(regional)w.put(regional);
     w.wide(revision());w.put(unsigned(count()));
     for(auto &[a,p]:removals) {
@@ -370,11 +400,11 @@ Geology Geology::restore(records::View bytes) {
     auto reader=records::openChecked(bytes);
     valid(reader.get()==0x314f4547);
     auto recipe=reader.get();
-    valid(recipe==version || recipe==2 || recipe==3);
+    valid(recipe==version || recipe==2 || recipe==3 || recipe==4);
     auto seed=reader.get(),w=reader.get(),depth=reader.get();
     auto regions=recipe>=2?reader.get():0;
     valid(recipe==version || regions);
-    Geology g(int(w),int(depth),seed,regions,recipe==3);
+    Geology g(int(w),int(depth),seed,regions,recipe>=3,recipe==4?Layout::riverlands:Layout::classic);
     auto rev=reader.wide();
     auto n=reader.get();
     valid(n<=editLimit && rev>n && (rev-1-n)%2==0 && reader.rest.size()==size_t(n)*24);

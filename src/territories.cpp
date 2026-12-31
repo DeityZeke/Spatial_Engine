@@ -1,4 +1,5 @@
 #include "geology.hpp"
+#include "riverlands.hpp"
 #include "geology_noise.hpp"
 
 namespace spatial {
@@ -75,6 +76,13 @@ Geology::Territory Geology::habitat(double x,double z,double h) const {
     constexpr const char *names[]={"Alpine","Cold heath","Pine forest","Mixed forest","Wet meadow",
                                   "Grassland","Dry scrub","Open woods","River margin"};
     bool margin=x< -1100 && z>210 && z<840 && h<43 && std::abs(x-stream(z,mix(regional^river)))<38;
+    if(riverlands()) {
+        auto p=Riverlands{regional}.at(x,z);
+        margin=p.bank()<18;
+        double influence=1-ramp(16.,192.,p.bank());
+        wet=std::clamp(wet+.34*influence+.21*ramp(1000.,1520.,z)*(1-ramp(-1200.,-300.,x))
+                       -.2*ramp(450.,1300.,x)*(1-ramp(-620.,300.,z)),0.,1.);
+    }
     unsigned id=h>175 || temp<.19?0:margin?8:temp<.34?1:wet>.73 && h<53?4:
                 wet<.34?6:temp<.51 && wet>.51?2:wet>.61?3:wet>.48?7:5;
     double edge=std::min({std::abs(wet-.34),std::abs(wet-.48),std::abs(wet-.61),
