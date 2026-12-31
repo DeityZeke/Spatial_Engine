@@ -1,6 +1,6 @@
 # Formation coverage in Terrain and Geography
 
-WQ4 · [Design catalogue](Geographical_Formations.md) · [Regional choices](Regional_Associations.md#regional-trials) · [Western territories](../../benchmarks/results/Territories_CPU.md) · [Eastern districts](../../benchmarks/results/Regional_CPU.md) · [Capability inventory](../Capability_Inventory.md#terrain-and-geology)
+WQ5 · [Design catalogue](Geographical_Formations.md) · [Regional choices](Regional_Associations.md#regional-trials) · [Western territories](../../benchmarks/results/Territories_CPU.md) · [Eastern districts](../../benchmarks/results/Regional_CPU.md) · [Capability inventory](../Capability_Inventory.md#terrain-and-geology)
 
 Use this page to find **which variant exists, where to try it and what has been checked**. The design catalogue owns all names and proposals. Each ID below includes the whole proposal by reference. The status applies only to the variant described here. The [64 acceptance criteria](../Implementation_Status.md) and engine capability inventory retain their own evidence and maturity.
 
@@ -14,20 +14,20 @@ Count each ID once per column. The same form may occur in several places, and on
 | MT | 14 | 7 | 7 | 7 | 2 | 7 | 7 | 1 | 0 | 0 |
 | RK | 15 | 8 | 5 | 8 | 3 | 8 | 8 | 3 | 0 | 0 |
 | FL | 15 | 10 | 8 | 10 | 0 | 10 | 9 | 5 | 4 | 1 |
-| KA | 15 | 8 | 7 | 8 | 0 | 8 | 8 | 4 | 0 | 0 |
+| KA | 15 | 9 | 8 | 9 | 0 | 9 | 9 | 4 | 0 | 0 |
 | DR | 13 | 5 | 4 | 5 | 1 | 5 | 5 | 1 | 0 | 0 |
 | PL | 8 | 5 | 5 | 5 | 1 | 5 | 5 | 0 | 0 | 0 |
 | IC | 16 | 6 | 5 | 6 | 1 | 5 | 6 | 2 | 0 | 0 |
 | VO | 13 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | CO | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | WL | 9 | 2 | 1 | 2 | 0 | 2 | 2 | 2 | 0 | 0 |
-| Total | 132 | 51 | 42 | 51 | 8 | 50 | 50 | 18 | 4 | 1 |
+| Total | 132 | 52 | 43 | 52 | 8 | 51 | 51 | 18 | 4 | 1 |
 
-**33 trials and 18 scoped verifications** have a shape to inspect. Local editing applies to 49 IDs in Terrain and 1 more in Geography alone. The register also lists 8 related controls missing a key property and 73 proposals.
+**34 trials and 18 scoped verifications** have a shape to inspect. Local editing applies to 50 IDs in Terrain and 1 more in Geography alone. The register also lists 8 related controls missing a key property and 72 proposals.
 
 **30 catalogue IDs** describe variants on the eastern sheet. Of those, 19 have evidence only here. Look for DR-01, DR-03, DR-08, DR-12, FL-09, FL-14, IC-06, IC-07, IC-08, MT-01, MT-03, MT-04, MT-06, PL-03, PL-04, PL-07, RK-08, WL-01, WL-08.
 
-**13 catalogue IDs** also occur in the [western survey](#western-survey). Look for FL-06, FL-08, FL-11, IC-01, IC-05, KA-01, KA-03, KA-04, KA-06, KA-07, KA-11, MT-12, PL-01. Count the eastern and western versions of FL-08 once in the overall total.
+**14 catalogue IDs** also occur in the [western survey](#western-survey). Look for FL-06, FL-08, FL-11, IC-01, IC-05, KA-01, KA-03, KA-04, KA-06, KA-07, KA-09, KA-11, MT-12, PL-01. Count the eastern and western versions of FL-08 once in the overall total.
 
 The [placement control](../../benchmarks/results/regional/placements.csv) counts separate inputs for twelve profiles. Each input has one primary ID here, even when its relief also contributes to another form. The [WQ2 control](../../benchmarks/results/landscape/placements.csv) retains the earlier results.
 
@@ -145,7 +145,7 @@ The [Terrain tools](../../games/clearing/uplands.cpp) lower eligible interior st
 | FL-10 | Point bar, gravel bar, braided reach | Planned | — | — | — | — | — | — | — | — | — | — |
 | FL-11 | Oxbow depression, abandoned channel, chute cutoff | Trial | Family | Yes | — | West | Cells | World | World | — | — | [Old Channel](../../src/territories.cpp) forms a curved clay depression beside the younger incision. [Four transects](../../tests/territories.cpp) check an open neck and a drop greater than two metres. Hydraulic isolation remains untested. |
 | FL-12 | Waterfall escarpment and plunge pool | Related | — | — | — | — | — | — | — | — | — | [Cascade](../../benchmarks/results/Ridge.md) models falls over steps. A scoured plunge pool remains open. |
-| FL-13 | Watershed divide, drainage saddle, linked basins | Verified | Family | Yes | — | Base, East | Mixed | World | World | Water | Water | [GEO1 divide](../../tests/twin_pools.cpp) and [High Tarns](../../tests/lakes.cpp). Local pass and reversal, no watershed network. |
+| FL-13 | Watershed divide, drainage saddle, linked basins | Verified | Family | Yes | — | Base, East | Mixed | World | World | Water | Water | [GEO1 divide](../../tests/twin_pools.cpp) and [High Tarns](../../tests/lakes.cpp). [Reed Hollow](../../tests/watershed.cpp) discovers multiple depressions and passes on one bounded sheet. |
 | FL-14 | Closed basin | Verified | Site | Yes | — | East | Sheet | — | Stock | Water | Water | [Third pond](../../tests/lakes.cpp), isolated within the supported stages. No subterranean drains in this owner. |
 | FL-15 | Crevasse splay | Planned | — | — | — | — | — | — | — | — | — | — |
 
@@ -158,12 +158,12 @@ The [Terrain tools](../../games/clearing/uplands.cpp) lower eligible interior st
 | KA-01 | Cave mouth, collapsed entrance | Verified | Family | Yes | — | Base, Gorge, Red, West | Mixed | World | World | — | — | [Cave entry under the scarp](../../tests/terrain_view.cpp) and [two new entrances](../../tests/territories.cpp). |
 | KA-02 | Fracture cave, narrow passage | Trial | Family | Yes | — | Base | Cells | World | World | — | — | [Subsurface fracture](../../src/geology.cpp) beneath the upper network. |
 | KA-03 | Dissolution cave, cave network | Verified | Family | Yes | — | Base, West | Cells | World | World | — | — | [Two connected levels](../../tests/geology.cpp) and [gallery path](../../tests/territories.cpp). No dissolution process. |
-| KA-04 | Chamber, underground hall, side room | Verified | Family | Yes | — | Base, Gorge, West | Mixed | World | World | — | — | [Connected and sealed chambers](../../tests/geology.cpp) distinguished with an independent flood. [Skylight Hall](../../tests/territories.cpp) has a roof and a traversable floor. |
+| KA-04 | Chamber, underground hall, side room | Verified | Family | Yes | — | Base, Gorge, West | Mixed | World | World | — | — | [Connected and sealed chambers](../../tests/geology.cpp) distinguished with an independent flood. [Skylight Hall](../../tests/territories.cpp) has a roof, a traversable floor and a blind side passage. |
 | KA-05 | Underground canyon, channel and basin | Related | — | — | — | — | — | — | — | — | — | [Dry wash under the vault](../../benchmarks/results/Seam.md) lacks a second incision inside a wider route. |
 | KA-06 | Shaft, vertical chimney, skylight | Verified | Family | Yes | — | Base, Gorge, Red, West | Mixed | World | World | — | — | [GEO1 shaft reachability](../../tests/geology.cpp), [shaped skylights](#earlier-survey) and [open and roofed portions of a new chamber](../../tests/territories.cpp). |
 | KA-07 | Sinkhole, doline, natural well | Trial | Family | Yes | — | West | Cells | World | World | — | — | [Doline field](../../src/territories.cpp) uses irregular clay-floored basins on limestone. A dip alone supplies no evidence of a connection. |
 | KA-08 | Coalescing depressions, large enclosed karst plain | Planned | — | — | — | — | — | — | — | — | — | — |
-| KA-09 | Tower karst, cones, karst pinnacles and stone forest | Planned | — | — | — | — | — | — | — | — | — | — |
+| KA-09 | Tower karst, cones, karst pinnacles and stone forest | Trial | Family | Yes | — | West | Cells | World | World | — | — | [Cone Karst](../../benchmarks/results/Watershed.md) varies spacing, fluting, height and flank breadth. Stone forests remain open. |
 | KA-10 | Limestone pavement, clints and grikes | Planned | — | — | — | — | — | — | — | — | — | — |
 | KA-11 | Cave columns, stalactites, stalagmites | Trial | Family | Yes | — | West | Cells | World | World | — | — | [Opposing limestone tips](../../src/territories.cpp) intrude into the generated void, with one joined pair. Growth and mineral transport remain open. |
 | KA-12 | Flowstone, draped mineral sheets and curtains | Planned | — | — | — | — | — | — | — | — | — | — |

@@ -15,13 +15,13 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     auto w=g.player;
     if(g.priorEye)w.eye=t.renderEye(*g.priorEye,w.eye,g.renderFraction);
     auto &land=t.world();
-    if(g.atlasSeed!=land.regionSeed()) {
+    if(g.atlasSeed!=land.regionSeed() || g.atlasOrganic!=land.organic()) {
         // The horizon is the unedited recipe. Local pages below add edits.
-        auto atlas=Terrain::atlas(Geology(land.extent(),land.depth(),land.seed(),land.regionSeed()));
+        auto atlas=Terrain::atlas(Geology(land.extent(),land.depth(),land.seed(),land.regionSeed(),land.organic()));
         Vulkan::Write base{0,atlas};
         renderer.uploadWords({&base,1});
         g.profile.pending.upload+=atlas.size()*4;
-        g.atlasSeed=land.regionSeed();
+        g.atlasSeed=land.regionSeed();g.atlasOrganic=land.organic();
     }
     auto start=Profiler::Clock::now();
     auto changed=t.prepare(w.eye);
@@ -86,6 +86,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     }
     if(t.uplands) {
         auto &east=*t.uplands;
+        static_assert(Terrain::uplandStart+Uplands::hollowStart+2048==Terrain::stencilStart);
         cam.highlight=east.connected()?3:east.fork()?2:1;
         std::vector<Vulkan::Write> writes;
         east.publish([&](unsigned offset,auto data){
@@ -132,7 +133,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     if(t.lightingStudy || reference)cam.cough=t.lightingStudy?-float(t.lightingStudy):-4.f;
     cam.daylight=t.section?2.f:(local || t.exact)?1.f:0.f;
     cam.lowerExtinction=float(t.torch);
-    cam.wind=float(g.style==Style::grid);
+    cam.wind=float(g.style==Style::grid)+(land.organic()?2.f:0.f);
     cam.rain=float(g.show);
     cam.lit=float(t.diagnostic);
     if(wet && length(w.eye-formations::Chamber::inside)<48.) {
@@ -211,9 +212,18 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     const char *mode=t.section?"Section":t.follow?"Surface":"Flight";
     if(t.eastern(w.eye)) {
         auto &east=*t.uplands;
-        if(!t.atFork(w.eye))line(14,14,mint,"EAST    /    %s    /    %s",east.land().regionName(w.eye.x,w.eye.z),mode);
+        if(!t.atFork(w.eye) && !east.atHollow(w.eye))line(14,14,mint,"EAST    /    %s    /    %s",east.land().regionName(w.eye.x,w.eye.z),mode);
         line(14,46,cream,"X %.1f   Y %.1f   Z %.1f m",w.eye.x,w.eye.y,w.eye.z);
-        if(t.atFork(w.eye) && east.connected()) {
+        if(east.atHollow(w.eye)) {
+            auto &s=*east.hollow;
+            line(14,14,mint,"REED HOLLOW   /   %s    %s",t.paused?"Paused":"Live",s.feeding?"Spring on":"Spring off");
+            line(14,78,cream,"Reserve %.1f    In hollow %.1f m3",s.reserve(),std::max(0.,s.supply-s.reserve()));
+            line(690,14,mint,"%u sinks    Source %d",unsigned(s.sinks.size()),s.source);
+            if(!s.outlets.empty())line(690,46,cream,"To %d   Pass %.3f m",s.receiver(),s.outlets.front().level/16.);
+            line(690,78,sand,"Cut %.1f m3    Plan %.0f m3",east.stock().volume,4.*s.trench.size());
+            caption(14,438,"F Spring    K Recover    O +120 s    P Pause    B Cut pass    U Restore pass",mint);
+            caption(14,470,"X Grade    R Undo    ~ Tab to drainage map    C Section    F5 Save    F9 Load",sand);
+        } else if(t.atFork(w.eye) && east.connected()) {
 #include "delta_view.inl"
         } else if(t.atFork(w.eye)) {
             auto &q=*east.fork();
@@ -256,7 +266,8 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             caption(14,470,"X Grade ground    R Undo    C Section    B Inspect    F5 Save    F9 Load",sand);
         }
         if(GetTickCount64()<g.until && *g.notice)caption(14,184,g.notice,sand);
-        if(east.connected())caption(14,502,"~ Map    Shift PgUp West    PgUp East    Tab Tarns    Space Dry Fork    , / . Tour    PgDn Chamber",cream);
+        if(east.hollow)caption(14,502,"~ Atlas    J Reed Hollow    Shift PgUp West    PgUp East    Tab Tarns    Space Dry Fork",cream);
+        else if(east.connected())caption(14,502,"~ Map    Shift PgUp West    PgUp East    Tab Tarns    Space Dry Fork    , / . Tour    PgDn Chamber",cream);
         else if(east.fork())caption(14,502,"PgUp East    Tab Tarns    Space Dry Fork    , / . Tour    PgDn Chamber    Home Vista",cream);
         else caption(14,502,"PgUp  Eastern ranges    Tab  High Tarns    , / .  Tour    PgDn Chamber    Home Vista",cream);
         caption(14,534,"WASD Fly   Q E Height   Drag / arrows Look   Shift Fast   G Follow   H Hide   Esc Exit",mint);

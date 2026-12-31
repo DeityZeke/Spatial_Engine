@@ -4,6 +4,8 @@ A custom C++20 engine for worlds that keep changing when no one is watching. The
 
 [Progress at a glance](docs/Progress_Tracker.md) · [Playable experiments](games/README.md) · [Current development](docs/todo/Consolidation_and_Integration_Plan.md) · [Documentation map](#3-documentation-map)
 
+**Find a new route for the spring.** Start [Terrain](games/clearing/README.md#terrain) and press **P J F**. Each **O** advances two minutes. Try twelve presses, then **K B F** and repeat. The same water now crosses a different pass. [Compare the maps, cuts and water measurements](benchmarks/results/Watershed.md).
+
 **Explore the western ranges and divert a river.** In either [Terrain survey](games/clearing/README.md#terrain), press **Backtick** for the field atlas. **Tab** compares the regional plan with actual terrain coverage. **8** visits the limestone skylight. Return east with **Page Up** and press **Space** to try [Dry Fork’s new side channel and floodplain](benchmarks/results/World.md). [Three seeds](benchmarks/results/Territories_CPU.md) · [Bank experiments](benchmarks/results/Delta_CPU.md) · [Formation coverage](docs/research/Formation_Coverage.md)
 
 **High Tarns.** Press **Page Up**, **Tab**. Lower the divide with **X** four times, then press **U** twice to raise the eastern lake and reverse the current. **R** returns soil one layer at a time. [Play and measurements](benchmarks/results/Landscape.md)

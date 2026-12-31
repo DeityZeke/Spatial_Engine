@@ -87,7 +87,9 @@ The [survey replay](../../benchmarks/results/Twin_Replay.md) checks both games a
 
 **WQ4.** [The western ranges and connected Dry Fork](../../benchmarks/results/World.md) put a regional plan, excavatable karst and a finite diversion in the same saved survey. [Bank trials](../../benchmarks/results/Delta_CPU.md) cover overtopping, conservative repair, return flow and recession over a designated corridor.
 
-**Proposed next step · Derive a route from the terrain.** Identify a second basin pair and a saddle from accepted stations without hand-assigning every owner. Check a seed change and a local cut that changes the preferred exit. Test agreement with the fixed control, closure, stranded water and replay. Keep the western gallery dry for independent air-path qualification before coupling wind and water.
+**WQ5.** [Reed Hollow](../../benchmarks/results/Watershed.md) measures depressions and alternate cuts on accepted terrain. Two seeds divert finite water and a third has no qualifying alternative. Compare against the older fixed network for different questions. The two solvers use different momentum assumptions.
+
+**Proposed next step · Test one catchment across boundaries.** Let the same basin straddle independently admitted sheets. Compare a split and a whole run before and after a wet edit, including queue costs, seams, stranded water, rollback and restart. For the next dry airflow test use the two portals, side gallery and shaft. Seal each opening separately and check passive sampling against the existing air control before coupling to water.
 
 **Geology checkpoint.** Return to an environmental consumer when it can discover usable space, shared apertures and boundaries from the same authoritative support as movement, after edits and reload, without knowing the cutter history or terrain layout. Keep rotated and curved tools, regional growth, history retirement, tower fit and cold Vulkan startup as separate follow-ups.
 

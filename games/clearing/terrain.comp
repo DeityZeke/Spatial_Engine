@@ -7,7 +7,7 @@ layout(std430,binding=1) readonly buffer TerrainData {uint words[];};
 layout(push_constant) uniform View {
     vec3 eye; float baseY;
     vec3 forward; float mode;
-    float lamp,gridStyle,hudOn; uint reserved;
+    float lamp,styleFlags,hudOn; uint reserved;
     vec3 probe; float inspectMode;
     vec4 wetArea;
     vec4 beacon;
@@ -15,6 +15,7 @@ layout(push_constant) uniform View {
     float chartStart,cols,rows,district,flatLight;
     uint projection;
 };
+#define gridStyle mod(styleFlags,2.)
 #define populated (projection&3u)
 // The same 00-11 diagonal and compact elevation as Uplands::bed.
 // Four hydraulic words precede the 385 x 385 shared station lattice.
@@ -40,6 +41,12 @@ int regionalRock(vec3 p) {
     if(p.y>=top)return 0;
     float lowered=dot(weights,vec3(uvec3(a,b,c)>>24))*.0625;
     return p.y<top+lowered-4.?8:int((a>>16)&15u);
+}
+float hollowAt(vec2 p) {
+    if(styleFlags<2. || any(lessThan(p,vec2(1120,1404))) || any(greaterThanEqual(p,vec2(1248,1532))))return -1000.;
+    vec2 uv=(p-vec2(1120,1404))*.25;
+    int k=2*(int(uv.x)+32*int(uv.y))+int(fract(uv.x)<fract(uv.y));
+    return uintBitsToFloat(words[int(projection>>2)-2048+k]);
 }
 float poolAt(vec2 p) {
     if(!eastern(p) || any(greaterThan(abs(p-vec2(1088,1152)),vec2(96))))return -1000.;
@@ -634,6 +641,13 @@ vec3 landscape(vec3 d,out float distanceM) {
             vec3 clay=mix(vec3(.21,.184,.117),vec3(.51,.419,.275),field+.32*fleck);
             vec3 sedge=mix(vec3(.132,.276,.196),vec3(.67,.641,.28),.14+.62*field+.35*fleck);
             vec3 carpet=mix(sedge,clay,1.-smoothstep(88.,88.58,groundHeight));
+            if(styleFlags>=2.) {
+                float shelf=p.y+1.4*(mosaic-.5)+.65*(tuft-.5)+.95*fleck;
+                float reeds=smoothstep(84.5,87.6,shelf);
+                float scree=smoothstep(.42,.62,band+.12*grit)*smoothstep(86.,89.,shelf);
+                carpet=mix(mix(clay,sedge,reeds),ridgeRock,scree*.64);
+                shallow=1.-smoothstep(88.,94.,shelf);
+            }
             base=mix(base,carpet*(.88+.31*stalks+.35*fleck),mask*shallow);
         }
         base=mix(base,vec3(.82,.863,.889)*(.95+.17*fleck),frost*slope*(1.-ochre));
@@ -738,6 +752,29 @@ vec3 tarnSurface(vec3 ray,float hit,vec3 behind) {
         float h=y-regionalBed(p.xz);
         if(h<=0.)continue;
         pos=p;t=r;deep=h;
+    }
+    // Intersect the accepted horizontal water plane of each triangle
+    // under the ray, stopping at the nearest bed, water or patch edge.
+    if(styleFlags>=2. && abs(ray.y)>.00001) {
+        vec3 inv=1./mix(ray,vec3(.000001),lessThan(abs(ray),vec3(.000001)));
+        vec3 a=(vec3(1120,76,1404)-eye)*inv,b=(vec3(1248,92,1532)-eye)*inv;
+        vec3 lo=min(a,b),hi=max(a,b);
+        float first=max(0.,max(max(lo.x,lo.y),lo.z)),last=min(t,min(min(hi.x,hi.y),hi.z));
+        [[dont_unroll]] for(int i=0;i<68 && first<last;++i) {
+            vec2 uv=(eye.xz+ray.xz*(first+.0001)-vec2(1120,1404))*.25;
+            vec2 stepEdge=(step(vec2(0),ray.xz)-fract(uv))*4.*inv.xz;
+            float next=first+.0001+min(stepEdge.x,stepEdge.y);
+            vec2 cell=clamp(floor(uv),vec2(0),vec2(31));
+            for(int side=0;side<2;++side) {
+                float y=hollowAt(vec2(1120,1404)+cell*4.+(side==0?vec2(3,1):vec2(1,3)));
+                float r=(y-eye.y)/ray.y;
+                if(y<70. || r<first-.001 || r>min(t,next+.001))continue;
+                vec3 p=eye+r*ray;
+                if(hollowAt(p.xz)!=y || regionalBed(p.xz)>=y)continue;
+                t=r;last=r;pos=p;deep=y-regionalBed(p.xz);
+            }
+            first=next;
+        }
     }
     float q=uintBitsToFloat(words[highBase()+3]);
     float foam=0.;
@@ -852,7 +889,7 @@ void main(){
         if(eastern(p.xz)) {
             m=regionalRock(p);
             c=m==0?vec3(.075,.124,.177):rock(m,p,1.);
-            float level=max(poolAt(p.xz),forkStage(p.xz));
+            float level=max(hollowAt(p.xz),max(poolAt(p.xz),forkStage(p.xz)));
             if(m==0 && p.y<=level)c=level-p.y<.16?vec3(.72,.969,.94):vec3(.061,.465,.563);
         }
         if(probe.y<0. && m==0 && poolFootprint(p)) {

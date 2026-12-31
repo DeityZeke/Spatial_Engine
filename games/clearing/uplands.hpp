@@ -1,6 +1,7 @@
 #pragma once
 #include "lakes.hpp"
 #include "dry_fork.hpp"
+#include "watershed.hpp"
 #include <optional>
 
 namespace clearing {
@@ -51,10 +52,17 @@ public:
     bool pump(unsigned side,double kg) {return bodies.pump(side,kg);}
     Fork *fork() {return channel?&*channel:nullptr;}
     const Fork *fork() const {return channel?&*channel:nullptr;}
-    void advance() {bodies.advance();if(channel)channel->advance();}
+    using Basin=formations::Watershed;
+    std::optional<Basin> hollow;
+    static constexpr unsigned hollowWords=Basin::triangles;
+    static constexpr unsigned hollowStart=words+forkWords+deltaWords;
+    bool atHollow(Vec p) const {return hollow && std::abs(p.x-1184.)<110 && std::abs(p.z-1468.)<110;}
+    const char *trench(bool undo,Vec eye,std::optional<Vec> lamp);
+    void advance() {bodies.advance();if(channel)channel->advance();if(hollow)hollow->advance();}
     double elevation(int i,int j) const;
     // Last published station, available for a distant plan after retirement.
     double overview(int i,int j) const;
+    uint32_t baseWord(int i,int j) const {return packet.at(4+j*Map::n+i);}
     double top(double x,double z) const;
     spatial::Rock material(Vec) const;
     std::optional<double> first(Vec eye,Vec direction,double reach) const;
@@ -73,11 +81,12 @@ public:
     template<class Emit> void publish(Emit emit) {
         auto levels=surfaceWords();
         if(packet.empty()) {
-            packet.resize(words+(channel?forkWords:0)+(connected()?deltaWords:0));
+            packet.resize(words+(channel?forkWords:0)+(connected()?deltaWords:0)+(hollow?hollowWords:0));
             std::copy(levels.begin(),levels.end(),packet.begin());
             for(int j=0;j<Map::n;++j)for(int i=0;i<Map::n;++i)
                 packet[4+j*Map::n+i]=pack(i,j);
             packEdges();
+            if(hollow)packHollow();
             if(channel) {
                 auto reach=forkSurface();
                 std::copy(reach.begin(),reach.end(),packet.begin()+words);
@@ -112,6 +121,10 @@ public:
                 std::copy(levels.begin(),levels.end(),packet.begin());
                 emit(0u,std::span<const uint32_t>(packet).first(4));
             }
+            if(hollow) {
+                auto [first,last]=packHollow();
+                if(first<last)emit(first,std::span<const uint32_t>(packet).subspan(first,last-first));
+            }
             for(int j=zmin;j<=zmax;++j) {
                 int a=Map::n,b=-1;
                 for(int i=xmin;i<=xmax;++i) {
@@ -139,6 +152,7 @@ private:
     void dirty(int i,int j);
     uint32_t pack(int i,int j) const;
     void packEdges();
+    std::pair<unsigned,unsigned> packHollow();
     std::array<uint32_t,4> surfaceWords() const;
     std::array<uint32_t,forkWords> forkSurface() const;
     std::array<uint32_t,deltaWords> deltaSurface() const;

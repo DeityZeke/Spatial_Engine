@@ -6,11 +6,11 @@ The [Eastern Ranges](../benchmarks/results/Landscape.md) sample broad relief eve
 
 ## Regional scale
 
-Use a nominal **one kilometre across** for a major biome territory in the 4 × 4 km reference world. Plan for sixteen dominant areas. Aim for roughly 900–1,100 m through their centres, with a mean near 1 km. Allow adjacent influences to overlap over roughly 100–200 m. This gives a typical total influence width near 1.1–1.2 km. Count each location once by dominant area. River corridors, coasts, mountain chains and small enclaves can have narrower crossings or span many territories.
+Use **roughly one kilometre across** as a design guide for a recognizable major region. Aim for mean characteristic widths around 900 m or more, with overlapping influences often extending to 1.1–1.2 km. A 4 × 4 km world has room for about sixteen kilometre-scale areas. Leave their number, shape and arrangement open. A dry lee can span two ridges, a river can cross a forest and a wet pocket can sit inside grassland. Distinguish the influence of a process, the extent of a label and the terrain actually present. Report a sampling method and fragmentation alongside any average.
 
 Districts describe landscape changes over tens to hundreds of metres within or between these areas. Individual features range from metres to hundreds of metres. A district can contain many features. A geological formation can also cross districts. The template guides generation and places no constraints on paging, frame transforms, material resolution or how far a physical disturbance may travel.
 
-The [three-seed survey](../benchmarks/results/Territories_CPU.md) measured 948–1,034 m equivalent widths (square root of dominant area) and 910–1,090 m central crossings at 10 m sampling. [Actual terrain coverage](../benchmarks/results/World.md) is measured separately from the plan. The legacy sites and the eastern hydraulic beds retain their original coordinates.
+The [WQ4 control](../benchmarks/results/Territories_CPU.md) measured sixteen near-equal territories. [WQ5](../benchmarks/results/Watershed.md) measures connected patches of potential habitat independently of terrain coverage. Equivalent square sides describe area only. Both trials retain earlier hydraulic test sites.
 
 
 ## Exact sizes

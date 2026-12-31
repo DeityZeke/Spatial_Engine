@@ -1,5 +1,9 @@
 # Benchmark workloads
 
+## Organic terrain and Reed Hollow
+
+Build `watershed_bench` explicitly. Run with `plan` for region areas or no arguments for finite water, local and full updates and step comparisons. [Method, CSVs and play](results/Watershed.md) · [Client saves](results/Watershed_Replay.md)
+
 ## Western ranges and connected Dry Fork
 
 Build `territories_bench` and `delta_bench` explicitly. [Template and rocks](results/Territories_CPU.md) · [Hydraulics](results/Delta_CPU.md) · [Both clients and cave timings](results/World.md). Use the default WQ4 survey for these tests. Set `SPATIAL_WQ3_TERRAIN=1` when repeating the older four-view Dry Fork study.

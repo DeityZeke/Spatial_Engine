@@ -4,6 +4,8 @@ This index groups hypotheses and scoped trials. The [principles](../Foundational
 
 ## Landforms and regional composition
 
+[Organic regional comparison](../../benchmarks/results/Watershed.md) · [Sprez's terrain generator and Far View research leads](Comparative_Research_Register.md#terrain-generator-and-far-view)
+
 The [formation catalogue](Geographical_Formations.md) groups 132 design entries into ten families. The [regional associations](Regional_Associations.md) suggest 37 settings and combinations. Use [coverage by ID](Formation_Coverage.md) to separate reusable recipes, lab specimens, populated terrain, edits and environmental evidence. Compare [Red Basin](../../benchmarks/results/Red_Basin.md) with the [eastern landscape](../../benchmarks/results/Landscape.md) and its [regional trials](Regional_Associations.md#regional-trials).
 
 ## Consolidation review

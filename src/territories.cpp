@@ -10,9 +10,15 @@ using namespace geology_detail;
 enum Stream:unsigned {boundary=0x13e5a,upland=0x559ac,bedding=0x948be,river=0xc17d2,
                        karst=0xe231a,deposit=0xe9da2,climate=0xfda9b};
 double pick(unsigned s,unsigned tag) {return double(mix(s+tag)>>8)/8388608.-1;}
-double support(double x,double z) {
+double support(double x,double z,bool organic=false) {
     // Preserve the old hydrograph and views around the excavated reach.
     double d=std::max(std::abs(x+880.),std::abs(z-16.));
+    if(organic) {
+        // Enclose the old control, rounding the collar and feathering
+        // the eastern join over a variable width along the valley.
+        d=std::hypot(x+880.,z-16.);
+        return (1-ramp(-735.+82*noise(z,0,276,471),-500.,x))*ramp(136.,344.,d);
+    }
     return (1-ramp(-680.,-500.,x))*ramp(96.,220.,d);
 }
 struct Band {
@@ -57,8 +63,28 @@ std::pair<int,int> interval(double a,double b) {
     return {int(std::ceil(a-.5)),int(std::ceil(b-.5))};
 }
 }
+Geology::Territory Geology::habitat(double x,double z,double h) const {
+    records::valid(natural && x>=-2000 && x<2000 && z>=-2000 && z<2000 && std::isfinite(h));
+    unsigned s=mix(regional^climate);
+    // Broad maritime influence, a dry lee and altitude-dependent cooling.
+    // These are generation tendencies. Neither humidity nor water is owned here.
+    double ridge=x+810+318*noise(x,z,606,s+7);
+    double temp=std::clamp(.61+.000101*z-.00225*(h-60)+.14*noise(x,z,518,s),0.,1.);
+    double wet=std::clamp(.74-.37*ramp(-320.,1430.,ridge)+.26*noise(x,z,490,s+1)
+                  +.13*noise(x,z,142,s+2)+.12*(1-ramp(35.,88.,h)),0.,1.);
+    constexpr const char *names[]={"Alpine","Cold heath","Pine forest","Mixed forest","Wet meadow",
+                                  "Grassland","Dry scrub","Open woods","River margin"};
+    bool margin=x< -1100 && z>210 && z<840 && h<43 && std::abs(x-stream(z,mix(regional^river)))<38;
+    unsigned id=h>175 || temp<.19?0:margin?8:temp<.34?1:wet>.73 && h<53?4:
+                wet<.34?6:temp<.51 && wet>.51?2:wet>.61?3:wet>.48?7:5;
+    double edge=std::min({std::abs(wet-.34),std::abs(wet-.48),std::abs(wet-.61),
+                          std::abs(temp-.34),std::abs(temp-.51)});
+    return {id,names[id],1.-ramp(.0,.052,edge),temp,wet,support(x,z,true)};
+}
+
 Geology::Territory Geology::territory(double x,double z) const {
     records::valid(regional && x>=-2000 && x<2000 && z>=-2000 && z<2000);
+    if(natural)return habitat(x,z,relief(x,z));
     unsigned s=mix(regional^boundary);
     auto a=band(x,z,s),b=band(z,x,s+9);
     unsigned i=a.cut-1+4*(b.cut-1);
@@ -76,14 +102,36 @@ Geology::Territory Geology::territory(double x,double z) const {
 
 Geology::Western Geology::west(double x,double z) const {
     Western out;
-    out.weight=support(x,z);
+    out.weight=support(x,z,natural);
     if(!out.weight)return out;
     unsigned s=mix(regional^boundary),rock=mix(regional^bedding);
-    auto a=band(x,z,s),b=band(z,x,s+9);
+    // Older saves retain their rectangular plan. In the new recipe
+    // overlap a curving glacial trough, strike belt, river and limestone
+    // highland independently of ecological labels.
+    Band a{},b{};
+    if(!natural){a=band(x,z,s);b=band(z,x,s+9);}
     auto rough=noise(x,z,9,rock+1)+.36*noise(x,z,3.9,rock+2);
     auto drift=noise(x,z,56,rock+3);
     auto large=noise(x,z,157,rock+4);
-    auto dx=a.after(1);
+    double dx=a.after(1);
+    double north=1-b.after(1),folds=b.after(1)*(1-b.after(2)),plain=b.after(2)*(1-b.after(3)),limeWeight=b.after(3);
+    if(natural) {
+        double driftX=x+1400+133*large;
+        double bend=163*noise(x,z,387,s)+62*drift;
+        double centre=std::abs(x-glacier(z,mix(regional^upland)));
+        north=1-ramp(-1190.,-586.,z+.31*driftX+bend+.22*centre);
+        double riverWidth=std::abs(x-stream(z,mix(regional^river)));
+        double flood=ramp(-323.,350.,z+.25*driftX-.46*riverWidth+bend);
+        limeWeight=ramp(740.,1240.,z-.18*driftX+.85*bend);
+        Gallery g(mix(regional^karst));
+        limeWeight=std::max(limeWeight,1-ramp(228.,433.,std::hypot(x-g.x,z-g.z)));
+        folds=(1-north)*(1-flood)*(1-limeWeight);
+        plain=(1-north)*flood*(1-limeWeight);
+        north*=1-limeWeight;
+        dx=ramp(-1260.,-654.,x-.17*z+119*large+72*drift);
+        double lead=std::max({north,folds,plain,limeWeight});
+        b.id=lead==north?0:lead==folds?1:lead==plain?2:3;
+    }
     auto y0=0.,y1=0.,y2=0.,y3=0.;
     out.fold=12*large+3*drift;
     out.cover=Rock::soil;
@@ -93,7 +141,7 @@ Geology::Western Geology::west(double x,double z) const {
     unsigned ore=mix(regional^deposit);
     if(std::abs(noise(x,z,99,ore))<.036 && noise(x,z,72,ore+1)>.16)
         out.ore=-42+26*noise(x,z,116,ore+2);
-    if(b.after(1)<1) {
+    if(north>0) {
         // A broad, glacially scoured path, steep shoulders, paired margins
         // and an interrupted arc of unconsolidated debris at the lower end.
         unsigned ice=mix(regional^upland);
@@ -116,7 +164,7 @@ Geology::Western Geology::west(double x,double z) const {
             } else if(y0>158+rough*4)out.cover=Rock::granite;
         }
     }
-    if(b.after(1)>0 && b.after(2)<1) {
+    if(folds>0) {
         // Eroded tilted beds. The same geological coordinate controls
         // asymmetry at the surface and the continuation of subsurface bands.
         double shift=37*large+21*drift+5*rough;
@@ -125,7 +173,7 @@ Geology::Western Geology::west(double x,double z) const {
         double fold=ramp(0.,.17,q)*(1.-ramp(.17,1.,q));
         double ridge=fold*(83+31*large+11*drift);
         y1=std::lerp(67+30*large+ridge,71+19*large+5*drift,dx)+1.5*rough;
-        out.fold+=.21*(axis+1480)*b.after(1)*(1-b.after(2));
+        out.fold+=natural?.21*(axis+1480)*folds:.21*(axis+1480)*b.after(1)*(1-b.after(2));
         if(b.id==1) {
             if(dx<.5 && q<.22 && q>.035) {
                 out.cover=Rock::sandstone;
@@ -133,7 +181,7 @@ Geology::Western Geology::west(double x,double z) const {
             }
         }
     }
-    if(b.after(2)>0 && b.after(3)<1) {
+    if(plain>0) {
         // A dry, gently falling sheet. The active incised path and an old
         // abandoned bend both affect the actual bed and cover.
         unsigned meander=mix(regional^river);
@@ -155,7 +203,7 @@ Geology::Western Geology::west(double x,double z) const {
             else if(bank>.38)out.cover=Rock::sand;
         }
     }
-    if(b.after(3)>0) {
+    if(limeWeight>0) {
         unsigned lime=mix(regional^karst);
         Gallery hall(lime);
         double v=z-hall.z,axis=hall.axis(v);
@@ -169,6 +217,19 @@ Geology::Western Geology::west(double x,double z) const {
         double d=std::hypot(x-136*i-68-10*pick(f,0),z-136*j-68-10*pick(f,1));
         double bowl=(1-ramp(3.,43+8*pick(f,3),d+2*rough))*(17+9*pick(f,4));
         y3=std::lerp(plain+28-1.1*bowl,65+13*large+7*drift-bowl*.32,dx);
+        if(natural && x< -1500 && z>1080 && z<1650) {
+            // Solution along crossing joints separates fluted limestone cones.
+            double cone=0;
+            for(unsigned k=0;k<6;++k) {
+                unsigned key=mix(lime+41+k);
+                double a=x+1830.-(k%3)*92.-29.*pick(key,0);
+                double b=z-1255.-(k/3)*142.-52.*pick(key,1);
+                double q=std::hypot(a+.18*b,.83*b)/(64.+15.*pick(key,2));
+                double lip=1.-ramp(.04,1.,q+.07*rough+.05*drift);
+                cone=std::max(cone,(56.+21.*pick(key,3))*lip*lip);
+            }
+            y3+=cone;
+        }
         if(b.id==3 && dx<.5) {
             out.capBottom=24;
             out.cap=Rock::limestone;
@@ -219,12 +280,19 @@ Geology::Western Geology::west(double x,double z) const {
                     }
                     out.hall=interval(floor,roof);
                 }
+                // A blind lateral gallery follows a joint off the main bore.
+                if(natural && u>0 && u<54 && !out.hall.second) {
+                    double w=(v-34.-u*.22-2*drift)/7.5;
+                    double r=1-w*w-sq(std::max(0.,u-36.)/18.);
+                    if(r>0)out.hall=interval(94.-5*std::sqrt(r),94.+7*std::sqrt(r));
+                }
                 double hole=std::hypot(u-8.,v+6.);
                 if(hole<8+.7*rough)out.shaft=interval(100.,220.);
             }
         }
     }
-    out.height=std::lerp(std::lerp(y0,y1,b.after(1)),std::lerp(y2,y3,b.after(3)),b.after(2));
+    if(natural)out.height=y0*north+y1*folds+y2*plain+y3*limeWeight;
+    else out.height=std::lerp(std::lerp(y0,y1,b.after(1)),std::lerp(y2,y3,b.after(3)),b.after(2));
     return out;
 }
 
@@ -239,7 +307,8 @@ Geology::View Geology::westView(unsigned i) const {
         case 2:return {hill(stream(437,plain)-162,279,129),{stream(460,plain)+51,38,463},"Great Bend"};
         case 3:return {hill(-1460-56*pick(plain,5),682+78*pick(plain,6),219),
                        {-1280-56*pick(plain,5),41,510+78*pick(plain,6)},"Old Channel"};
-        case 4:return {hill(-1690,1127,216),{-1580,87,1340},"Doline Field"};
+        case 4:if(natural)return {hill(-1840,1110,208),{-1680,115,1340},"Cone Karst"};
+               return {hill(-1690,1127,216),{-1580,87,1340},"Doline Field"};
         case 5:return {hill(hall.x-92,hall.z-185,199),hall.point(0,114),"Limestone Gate"};
         case 6:{
             auto p=hall.point(-111,91)+Vec{-12,0,0};

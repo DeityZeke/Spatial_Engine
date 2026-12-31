@@ -273,6 +273,19 @@ L::Station sample(const spatial::Geology &g,int ix,int iz,std::span<const P::Fea
     }
     if(regional)regionalRelief(x,z,field,macro,w,p,h,rock,name);
     if(connected)spillway(x,z,field,h,rock,name);
+    // A hummocky terminal basin in Reed Hollow. Only the rim is constrained.
+    // All sink positions, subcatchments and saddles are measured downstream.
+    if(connected && g.organic()) {
+        double u=x-1184.,v=z-1468.,r=std::hypot(u+.12*v,v);
+        if(r<119.) {
+            unsigned s=g.regionSeed();
+            double roll=texture(s+23,x,z,24),drift=texture(s+53,x,z,13);
+            double rise=ease(40.,55.,r+2*roll+2*drift);
+            double floor=86.+2.15*roll+1.19*drift+.43*texture(s+99,x,z,7);
+            h=std::lerp(std::lerp(floor,94.+std::abs(3*roll)+drift,rise),h,ease(97.,119.,r));
+            if(r<70.){rock=Rock::clay;name=L::marsh;}
+        }
+    }
     int toEdge=std::min({ix,iz,L::n-1-ix,L::n-1-iz})*L::pitch;
     if(toEdge<148)h=std::lerp(g.relief(x,z),h,ease(0.,148.,toEdge));
     double q=std::round(16.*h);

@@ -1,5 +1,9 @@
 # Experimental results
 
+## Organic terrain and natural drainage
+
+[Field atlas, three seeds, finite diversion and costs](Watershed.md) · [Save and replay](Watershed_Replay.md)
+
 ## Regional plan, western geology and connected diversion
 
 [Atlas, tour and timings](World.md) · [Regional and underground tests](Territories_CPU.md) · [Hydraulic histories](Delta_CPU.md) · [Live diversion replay](Delta_Replay.md) · [Combined restart](World_Replay.md)

@@ -24,6 +24,7 @@ public:
     private:
         friend class Geology;
         unsigned seed{},regions{};
+        bool organic{};
         int width{};
         int soil{},weather{},fold{},intrusion{},vein{};
         Rock cover{};
@@ -32,13 +33,14 @@ public:
         std::array<std::pair<int,int>,9> gaps{};
         unsigned n{};
     };
-    explicit Geology(int width=4000,int depth=384,unsigned seed=defaultSeed,unsigned regionSeed=0);
+    explicit Geology(int width=4000,int depth=384,unsigned seed=defaultSeed,unsigned regionSeed=0,bool organic=false);
     int extent() const {return width;}
     int depth() const {return bottom;}
     unsigned seed() const {return key;}
     // Regional recipes change only the west of the 4 km reference survey.
     // Zero retains the original GEO1 recipe and its unmodified save format.
     unsigned regionSeed() const {return regional;}
+    bool organic() const {return natural;}
     struct Territory {
         unsigned id;
         const char *name;
@@ -47,6 +49,7 @@ public:
     struct View {Vec eye,aim; const char *name;};
     static constexpr unsigned westViews=9;
     Territory territory(double x,double z) const;
+    Territory habitat(double x,double z,double surface) const;
     View westView(unsigned) const;
     static const char *name(Rock);
     static Inventory inventory(Rock,double cubicMetres);
@@ -89,6 +92,7 @@ private:
     struct Parcel {Rock rock; SolidOwner piece;};
     int width,bottom;
     unsigned key,regional;
+    bool natural;
     struct Western {
         double height{},weight{},fold{},ore{};
         int mantle{},capBottom{512};

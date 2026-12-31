@@ -245,6 +245,8 @@ Dust storm: dry liftable material + sufficient wind + particle transport. Firest
 
 ### Flow along a shaped wash
 
+[Reed Hollow](../benchmarks/results/Watershed.md) tests a second case. On a triangulated surface, a minimax path gives a geometric spill level. A separate flux calculation moves finite parcels over each shared edge using the wet part of its inclined span. An excavation can lower the first spill level while leaving the original path open. Keep the pass estimate, actual water arriving at a receiver and total inventory separate. Returning displaced soil keeps the current liquid state. The bounded depression test ignores momentum and atmospheric exchange. Dry Fork remains the moving-channel control.
+
 In the [connected experiment](../benchmarks/results/Delta_CPU.md), each section owns one inventory. The branch exchanges signed transfers with the main reach and receiving bowl at opposite ends. The branch has its own travel time. The receiving bowl and plain each own one level derived from stored volume over their triangulated bed. Sum the 32 main sections, 16 branch sections, two pools, reserve and exit once. The reported side total is derived. Use head and wetted area on both sides of the opening, including after a downstream intervention.
 
 A crest edit must stage both pool capacities, the shared opening and the material receipt. Accept when both inventories fit and the ground change clears protected positions. Keep mass and sensible heat, recompute both stages and resume exchange. Otherwise refuse without mutating any participant. The [replay](../benchmarks/results/Delta_Replay.md) covers wet repair and reversal. Friction and momentum loss at the turn and on settling are model approximations. No mechanical energy closure is claimed.

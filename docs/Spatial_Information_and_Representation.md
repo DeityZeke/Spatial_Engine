@@ -72,6 +72,8 @@ The [site](../examples/basin_site.hpp) protects the incident stations, rejects o
 
 ### Regional generation and accepted surfaces
 
+[WQ5](../benchmarks/results/Watershed.md) keeps the generation recipe with the regional seed. GEO1 recipe 3 drives the overlapping western relief, habitats and eastern Reed Hollow. SRVA checks that recipe before restoring edits and wet triangles. Recipe 2 remains available through SRV9. Generation gives a potential climate and habitat at the supplied surface elevation. The eastern sheet can supply that elevation independently of the underlying broad relief. Only the terrain provider owns rock and voids. A habitat name, atlas pixel or candidate drainage route grants no material, fluid or atmospheric state.
+
 The [WQ4 plan](../benchmarks/results/Territories_CPU.md) assigns a stable slot in a 4 × 4 template, a seed and blended weights to each location. The [regional scale policy](Terrain_Scales.md#regional-scale) governs recognizable width. These weights guide the western provider only on its assigned footprint. The eastern station sheet, protected moving reach and earlier local charts retain their own authority. A named territory never substitutes for a material query.
 
 [Western geology](../src/territories.cpp) composes the upper surface with a roofed void and a shaft. The highest boundary alone cannot answer an underground support or visibility query. Material, excavation and the saved stock share the existing metre cells. The regional seed participates in column identity and replay. The far horizon and the 8 m survey map can be regenerated without owning a single parcel. See [restart during a diversion](../benchmarks/results/World_Replay.md).

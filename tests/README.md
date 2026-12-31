@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## Reed Hollow
+
+[watershed](watershed.cpp) checks first spill against a submerged triangle connectivity sweep, local cuts against full recomputation, wet volume inversion, inventory and damaged records. [watershed_replay](watershed_replay.cpp) accepts two optional client files together. See the [save point](../benchmarks/results/Watershed_Replay.md). [territories](territories.cpp) covers both geological recipes.
+
 ## Regional terrain and connected water
 
 - [territories](territories.cpp) checks the full plan, regional order, ground and void queries, older sites, the gallery floor and three-seed reproducibility. [Measurements](../benchmarks/results/Territories_CPU.md)

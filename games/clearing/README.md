@@ -49,11 +49,17 @@ Each combination of shape, variant, placement, grid and slope has separate cuts.
 
 Open **[Microvoxel Terrain](../microvoxel/Terrain.cmd)** or **[Traditional 3D Terrain](../traditional_3d/Terrain.cmd)**. Both survey the same 4 km × 4 km landscape. The generator and transfer rules are shared. Saves are separate. This is the first site in the [reference world](../../docs/todo/Consolidation_and_Integration_Plan.md). The woodland cabin and earlier labs have their own worlds.
 
-**Field atlas.** Press **Backtick** (the key below Esc on a US keyboard). **Tab** cycles relief, the sixteen territories and the areas covered by each terrain recipe. The gold dot marks your location. The map leaves time running until you press **P**. **Esc** closes it. [Compare three seeds](../../benchmarks/results/World.md)
+**Field atlas.** Press **Backtick** (below Esc on a US keyboard). **Tab** cycles relief, potential habitats, terrain coverage, climate tendencies, surface material and Reed Hollow drainage. The regional maps show your position in gold. Time runs until **P**. **Esc** closes the atlas. [Compare three seeds](../../benchmarks/results/Watershed.md).
 
 **Western terrain.** From the atlas, choose **1** for Ice Gate, **2** for Folded Hills, **3–4** for a dry river and its abandoned bend or **5–9** for the limestone field, entrances and skylight. **Shift + Page Up** jumps west directly. **,** and **.** cycle western views. At **8**, look down, compare **M** cells with relief and try **X** and **R** on the floor. **L** changes the lamp. Use **G** near the floor for terrain following.
 
-Set `SPATIAL_REGION_SEED=7793` or `9187` before launching for another western landscape. The default is 3701. **F5** saves the regional key, excavation and active water together. **F9** restores the saved recipe, including earlier survey versions. Start fresh to explore the additions. `SPATIAL_WQ3_TERRAIN=1` and `SPATIAL_WQ2_TERRAIN=1` select the earlier experiments.
+Set `SPATIAL_REGION_SEED=7793` or `9187` before launch for another western landscape and spring catchment. Default 3701. **F5** saves the seed, excavations and water. **F9** restores the saved recipe. Start fresh for the new features. Set `SPATIAL_WQ4_TERRAIN=1` for the older sixteen territories and three atlas layers. WQ3 and WQ2 have their own switches with the same naming pattern.
+
+### Reed Hollow
+
+1. In fresh Terrain press **P** to pause, **J** to visit and **F** to open the spring. **O** advances all Terrain sites 120 seconds even while paused. At twelve presses the spring has delivered 936 m³. Watch the right-hand arm.
+2. Press **K** to recover this site's water and close its spring. **B** excavates a surveyed alternative with ordinary 25 cm strokes. **F**, then twelve more **O** presses, gives the same input. Compare the left-hand basin. **U** returns the soil if those cuts are still last and clear of the player and lamp. Water already delivered stays in place and can redistribute. **X** grades one aimed station, **R** reverses the latest stroke.
+3. On the last atlas layer, gold marks the source, white the depressions and cyan the first predicted receiver. Mint traces a minimum spill path and coral shows the original cut plan. Blue follows the current water surface. This close-up faces the same way as **J** with +X to the left. The plan can be absent, as on seed 9187. Keep the spring off for a dry survey.
 
 
 **Eastern Ranges.** Fresh surveys start above the eastern region. **Page Up** returns. In the east, **,** and **.** cycle fifteen viewpoints. Tap **,** three times from the overview for Amber Sands, Reed Hollow and Kettle Vale. **Home** returns to the original vista. **Backslash** cycles the eight [cave performance views](../../benchmarks/results/Caves.md) with the bright lamp on. [Regional gallery and timings](../../benchmarks/results/Dry_Fork.md)

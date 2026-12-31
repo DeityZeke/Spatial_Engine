@@ -118,6 +118,8 @@ The [three WQ3 trials](../../benchmarks/results/Regional_CPU.md) vary elevation,
 
 ### Territory template
 
+WQ5 uses [overlapping relief and climate fields](../../benchmarks/results/Watershed.md) and a separate map of nine potential habitats. Apply the [scale guide](../Terrain_Scales.md#regional-scale) to recognizable areas. Count islands and repeated occurrences separately from habitat types. The earlier layout is a saved control.
+
 WQ4 overlays a [sixteen-territory plan](../../benchmarks/results/Territories_CPU.md#follow-the-plan) on the 4 × 4 km survey. The labels supply approximate regional character across different seeds. Shared, irregular transition bands feed neighbouring relief profiles in the west. The [measured widths](../../benchmarks/results/Territories_CPU.md#recognizable-width-and-transitions) and transition areas refer to dominant territory labels. The region names and warmth and moisture tendencies have no direct effect on water ownership or meteorology.
 
 The western extension uses metre cells with real soil, rock, pockets, copper and an open gallery. The eastern landscape retains its separate triangular supports. A [raised bank](../../tests/delta.cpp) on the eastern Dry Fork divides flowing water from an FL-08 floodplain, whose behaviour can be compared with the dry western controls. A landmark in one of these regions establishes only the tested variant of its association.

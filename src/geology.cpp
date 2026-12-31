@@ -50,7 +50,8 @@ double landscape(double x,double z,unsigned key) {
 }
 }
 
-Geology::Geology(int w,int depth,unsigned seed,unsigned regions):width(w),bottom(depth),key(seed),regional(regions) {
+Geology::Geology(int w,int depth,unsigned seed,unsigned regions,bool organic):width(w),bottom(depth),key(seed),regional(regions),natural(organic) {
+    valid(!natural || regional);
     valid(w>=1000 && w<=64000 && !(w%2) && depth>=128 && depth<=4096);
     valid(!regional || (w==4000 && depth==384 && seed==defaultSeed));
 }
@@ -78,7 +79,7 @@ double Geology::relief(double x,double z) const {
 }
 Geology::Column Geology::column(int i,int j) const {
     Column c{};
-    c.x=i;c.z=j;c.seed=key;c.width=width;c.regions=regional;
+    c.x=i;c.z=j;c.seed=key;c.width=width;c.regions=regional;c.organic=natural;
     if(!inside(i,j)) {c.top=-bottom;return c;}
     double x=i+.5,z=j+.5;
     double rough=noise(x,z,6,key+23),drift=noise(x,z,23,key+24);
@@ -197,7 +198,7 @@ Rock Geology::baseline(const Column &c,int y) const {
            band==24?Rock::coal:band<36?Rock::sandstone:Rock::shale;
 }
 Rock Geology::sample(const Column &c,int y) const {
-    if(!inside(c.x,c.z) || y< -bottom || c.seed!=key || c.width!=width || c.regions!=regional) return Rock::unknown;
+    if(!inside(c.x,c.z) || y< -bottom || c.seed!=key || c.width!=width || c.regions!=regional || c.organic!=natural) return Rock::unknown;
     auto r=baseline(c,y);
     if(!solid(r) || removals.empty()) return r;
     return removals.contains({c.x,y,c.z})?Rock::air:r;
@@ -347,7 +348,7 @@ size_t Geology::storageBytes() const {
 save::Bytes Geology::checkpoint() const {
     records::Writer w;
     w.put(0x314f4547); // GEO1. V1 parcels are immutable, with SI properties fixed by version.
-    w.put(regional?2:version);w.put(key);w.put(width);w.put(bottom);
+    w.put(natural?3:regional?2:version);w.put(key);w.put(width);w.put(bottom);
     if(regional)w.put(regional);
     w.wide(revision());w.put(unsigned(count()));
     for(auto &[a,p]:removals) {
@@ -361,11 +362,11 @@ Geology Geology::restore(records::View bytes) {
     auto reader=records::openChecked(bytes);
     valid(reader.get()==0x314f4547);
     auto recipe=reader.get();
-    valid(recipe==version || recipe==2);
+    valid(recipe==version || recipe==2 || recipe==3);
     auto seed=reader.get(),w=reader.get(),depth=reader.get();
-    auto regions=recipe==2?reader.get():0;
-    valid(recipe!=2 || regions);
-    Geology g(int(w),int(depth),seed,regions);
+    auto regions=recipe>=2?reader.get():0;
+    valid(recipe==version || regions);
+    Geology g(int(w),int(depth),seed,regions,recipe==3);
     auto rev=reader.wide();
     auto n=reader.get();
     valid(n<=editLimit && rev>n && (rev-1-n)%2==0 && reader.rest.size()==size_t(n)*24);

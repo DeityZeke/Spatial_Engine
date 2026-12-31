@@ -162,13 +162,23 @@ int main() {
         hall(g);
         records::Writer a;
         a.data=g.checkpoint();
-        a.data[4]=3;
+        a.data[4]=4; // First unknown recipe after the organic terrain reader.
         a.data.resize(a.data.size()-4);
         records::seal(a);
         reject([&]{Geology::restore(a.data);});
+        Geology natural(4000,384,3701,seed,true);
+        check(Geology::restore(natural.checkpoint()).organic());
+        hall(natural);
+        auto camera=natural.westView(7).eye;
+        unsigned extra=0;
+        for(int z=int(camera.z)+30;z<int(camera.z)+70;++z)
+            for(int x=int(camera.x)+17;x<int(camera.x)+64;++x)
+                if(natural.sample(x,94,z)==Rock::air && Geology::solid(g.sample(x,94,z))
+                   && natural.surface(x,z)>110)++extra;
+        check(extra>120);
     }
-    for(unsigned seed=1;seed<=64;++seed) {
-        auto g=world(seed);
+    for(unsigned seed=1;seed<=64;++seed)for(bool organic:{false,true}) {
+        Geology g(4000,384,3701,seed,organic);
         for(unsigned i=0;i<Geology::westViews;++i) {
             auto p=g.westView(i).eye;
             check(g.sample(int(std::floor(p.x)),int(p.y),int(std::floor(p.z)))==Rock::air);

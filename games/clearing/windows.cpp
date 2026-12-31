@@ -170,6 +170,7 @@ void caveView(Terrain &t,Walker &w,unsigned pose) {
 struct Game {
     unsigned cavePose{};
     unsigned westPose{},atlasSeed{};
+    bool atlasOrganic{};
     bool worldMap{};
     unsigned mapLayer{};
     explicit Game(Style provider) : style(provider) {
@@ -262,11 +263,13 @@ struct Game {
             return;
         }
         if(worldMap) {
-            if(k>='1' && k<='9') {
+            if(k=='J' && terrain->world().organic()) {
+                terrain->visitEast(player,13);worldMap=false;
+            } else if(k>='1' && k<='9') {
                 westPose=k-'1';
                 terrain->visitWest(player,westPose);
                 worldMap=false;
-            } else if(k==VK_TAB)mapLayer=(mapLayer+1)%3;
+            } else if(k==VK_TAB)mapLayer=(mapLayer+1)%(terrain->world().organic()?6:3);
             else if(k=='P')terrain->paused=!terrain->paused;
             else if(k==VK_PRIOR || k==VK_HOME) {
                 worldMap=false;
@@ -289,6 +292,22 @@ struct Game {
                 (k==VK_OEM_COMMA || k==VK_OEM_PERIOD)) {
             westPose=(westPose+(k==VK_OEM_PERIOD?1:Geology::westViews-1))%Geology::westViews;
             terrain->visitWest(player,westPose);
+        }
+        else if(k=='J' && terrain->world().organic())terrain->visitEast(player,13);
+        else if(terrain->uplands && terrain->uplands->atHollow(player.eye) &&
+                (k=='B' || k=='U' || k=='F' || k=='K' || k=='O')) {
+            auto &u=*terrain->uplands;
+            if(k=='B' || k=='U')notice=u.trench(k=='U',terrain->beforeSlice?terrain->beforeSlice->eye:player.eye,terrain->lantern);
+            else if(k=='F') {
+                auto &s=*u.hollow;
+                s.feeding=s.reserve()>0 && !s.feeding;
+                notice=s.feeding?"Spring open":"Spring closed";
+            } else if(k=='K'){u.hollow->recover();notice="Recovered all hollow water";}
+            else {
+                for(int step=0;step<7200;++step)terrain->advance(true);
+                notice="Advanced terrain sites by 120 s";
+            }
+            until=GetTickCount64()+1500;
         }
         else if(k==VK_OEM_5)caveView(*terrain,player,cavePose++%8);
         else if(k==VK_PRIOR) {
@@ -451,6 +470,7 @@ struct Game {
                         notice="Terrain saved";
                     } else {
                         *terrain=Terrain::restore(save::read(file),player);
+                        if(!terrain->world().organic())mapLayer%=3;
                         notice=terrain->eastern(player.eye)?"Restored landscape and water":
                             terrain->chamberView(player.eye)?"Restored chamber and water":
                             terrain->nearOutcrop(player.eye) && terrain->basin()->wedges()?
@@ -4472,7 +4492,7 @@ int play(Style style, int argc, char **argv) {
                     if(p!=end || ec!=std::errc() || !seed)
                         throw std::invalid_argument("SPATIAL_REGION_SEED must be a positive 32-bit unsigned integer");
                 }
-                g.terrain->populate(regional,connected,seed);
+                g.terrain->populate(regional,connected,seed,connected && !std::getenv("SPATIAL_WQ4_TERRAIN"));
                 g.terrain->visitEast(g.player,0);
                 std::cout<<"Eastern ranges prepare_ms "<<Profiler::elapsed(begin)<<std::endl;
             } else g.terrain->visit(g.player,1);
@@ -4480,6 +4500,7 @@ int play(Style style, int argc, char **argv) {
             startup.terrain=start;
             assets.words=Terrain::atlas(g.terrain->world());
             g.atlasSeed=g.terrain->world().regionSeed();
+            g.atlasOrganic=g.terrain->world().organic();
             startup.atlas=startup.mark();
             std::cout<<"Relief "<<assets.words.size()*4<<" bytes, "<<Profiler::elapsed(start)<<" ms"<<std::endl;
         }

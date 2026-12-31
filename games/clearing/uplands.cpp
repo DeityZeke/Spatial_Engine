@@ -8,6 +8,7 @@ Uplands::Uplands(const Geology &g,bool regional,bool connected)
     :map(std::in_place,g,regional,connected),bodies(*map) {
     records::valid(!connected || regional);
     if(regional)channel.emplace(*map,connected);
+    if(g.organic()){records::valid(connected);hollow.emplace(*map);}
 }
 void Uplands::admit(const Geology &g) {
     if(map)return;
@@ -23,7 +24,7 @@ void Uplands::retire() {
 size_t Uplands::storageBytes() const {
     return (map?map->storageBytes():0)+bodies.storageBytes()+history.capacity()*sizeof(unsigned)+
            cuts.size()*sizeof(decltype(cuts)::value_type)+packet.capacity()*4+
-           (channel?channel->storageBytes():0);
+           (channel?channel->storageBytes():0)+(hollow?hollow->storageBytes():0);
 }
 
 double Uplands::overview(int i,int j) const {
@@ -112,8 +113,9 @@ bool Uplands::change(int i,int j,bool undo) {
         auto v=Geology::inventory(land().rock(x,z),triangles*Map::pitch*Map::pitch*.25/6.);
         parcel.mass+=v.mass;parcel.energy+=v.energy;parcel.capacity+=v.capacity;
     }
+    if(undo && (history.empty() || history.back()!=k))return false;
+    if(hollow && Basin::contains(i,j) && !hollow->change(Basin::vertex(i,j),undo?4:-4))return false;
     if(undo) {
-        if(history.empty() || history.back()!=k)return false;
         history.pop_back();
         if(!--cuts.at(k))cuts.erase(k);
     } else {
@@ -259,6 +261,35 @@ std::array<uint32_t,Uplands::deltaWords> Uplands::deltaSurface() const {
     out[1+4*Delta::plain+3]=encode(channel->state().diversion);
     return out;
 }
+std::pair<unsigned,unsigned> Uplands::packHollow() {
+    unsigned first=hollowStart+hollowWords,last=0;
+    for(unsigned k=0;k<hollowWords;++k) {
+        auto y=std::bit_cast<uint32_t>(float(hollow->stage(k)));
+        unsigned i=hollowStart+k;
+        if(packet[i]!=y){packet[i]=y;first=std::min(first,i);last=i+1;}
+    }
+    return {first,last};
+}
+const char *Uplands::trench(bool undo,Vec eye,std::optional<Vec> lamp) {
+    if(!live() || !hollow || hollow->trench.empty())return "No alternate cut qualified";
+    auto &plan=hollow->trench;
+    if(!undo)for(int v:plan) {
+        unsigned k=(Basin::j0+v/Basin::n)*Map::n+Basin::i0+v%Basin::n;
+        if(cuts.contains(k))return "Restore existing cuts first";
+    }
+    auto trial=*this;
+    for(size_t k=0;k<plan.size();++k) {
+        int v=plan[undo?plan.size()-1-k:k];
+        auto p=Basin::point(v);
+        if(!trial.change(Basin::i0+v%Basin::n,Basin::j0+v/Basin::n,undo))
+            return "No change    Check cut history and capacity";
+        auto blocked=[&](Vec a){return std::abs(a.x-p.x)<=4 && std::abs(a.z-p.z)<=4 &&
+                                      a.y<trial.top(a.x,a.z)+.25;};
+        if(undo && (blocked(eye) || (lamp && blocked(*lamp))))return "Move clear of the excavation";
+    }
+    *this=std::move(trial);
+    return undo?"Returned soil    Drainage measured again":"Excavated alternate pass    Soil in stock";
+}
 save::Bytes Uplands::checkpoint() const {
     records::Writer r;
     r.put(Map::version);
@@ -268,6 +299,11 @@ save::Bytes Uplands::checkpoint() const {
         auto reach=channel->checkpoint();
         r.put(unsigned(reach.size()));
         r.data.insert(r.data.end(),reach.begin(),reach.end());
+    }
+    if(hollow) {
+        auto state=hollow->checkpoint();
+        r.put(unsigned(state.size()));
+        r.data.insert(r.data.end(),state.begin(),state.end());
     }
     auto wet=bodies.checkpoint();
     r.data.insert(r.data.end(),wet.begin(),wet.end());
@@ -285,6 +321,7 @@ Uplands Uplands::restore(const Geology &g,records::View bytes,bool regional,bool
         records::valid(k<Map::count && out.change(k%Map::n,k/Map::n,false));
     }
     if(regional)out.channel=Fork::restore(*out.map,r.take(r.get()),connected);
+    if(out.hollow)out.hollow->load(r.take(r.get()));
     out.bodies=Water::restore(*out.map,r.rest);
     return out;
 }
