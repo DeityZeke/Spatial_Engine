@@ -227,7 +227,8 @@ Rock Terrain::preparedCell(Cell c) const {
     return Rock((p.words[address(x,y,z)]>>(4*(ring(y)&7)))&15);
 }
 Rock Terrain::materialAt(Vec p) const {
-    if(!(std::abs(p.x)<side/2 && std::abs(p.z)<side/2 && p.y>=-ground.depth() && p.y<=560))
+    if(!(p.x>=-side/2 && p.x<side/2 && p.z>=-side/2 && p.z<side/2 &&
+         p.y>=-ground.depth() && p.y<=560))
         return Rock::unknown;
     if(eastern(p))return uplands->material(p);
     if(hasBasin() && formations::BasinSite::side(p)>=0)return district?district->sample(p):Rock::unknown;
