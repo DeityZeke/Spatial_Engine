@@ -1,5 +1,7 @@
 # Experimental results
 
+[Riverlands](Riverlands.md) covers the new default regional layout, gallery and channel checks, the previous save pair, and views from both Terrain clients.
+
 ## WQ7 · Continuous regional terrain
 
 - [Play route, before and after images, independent review and world replay index](WQ7.md)

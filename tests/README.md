@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## Riverlands
+
+Run `riverlands_tests` to check four regional seeds, channel and lake clearances, marsh, eastern edge, gallery entry, stand publication and reload. Supply paths to previous WQ7 Terrain archives as extra arguments to also check byte-for-byte restoration. See the [field report](../benchmarks/results/Riverlands.md).
+
 ## WQ7 world checks
 
 To repeat the [twelve broader trials](../benchmarks/results/WQ7.md#broader-tracker-trials), use the first command below. The second repeats the combined workload with the [saved client pair](../benchmarks/results/WQ7_Replay.md).

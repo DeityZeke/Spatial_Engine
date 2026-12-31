@@ -1,5 +1,14 @@
 # Spatial Engine handoff
 
+## 2026-12-31 · Riverlands and old surveys
+
+- Nathan approved a labelled 4 × 4 km regional layout for **new** worlds based on the sketch. Both Terrain clients now open at the lake. Backtick opens the overview, click to fly, Tab cycles the survey layers. See [field notes and checks](../benchmarks/results/Riverlands.md).
+- Keep the [generator](../src/riverlands.hpp) and [atlas](../games/clearing/regional_map.inl) on the same region seed. The Riverlands layout is separate from the eastern Wild relief profile. Preserve older recipes and their save bytes. `SPATIAL_RELIEF=wild` selects the previous WQ7 layout. F9 loads the saved recipe. Verify older surveys using copies in a scratch `SPATIAL_SAVE_DIR`.
+- The regional channel and lake have real beds with reference stage rendering. The four local water experiments still have separate inventories. Regional trees are seeded scenery, with a 16 m discovery grid. They have no persistent per-tree material or collision. Keep local habitat, observed cover and the broader atlas districts distinct.
+- Four seeds passed channel, gallery and stand checks. Both clients passed the eight-page atlas route, click travel and restoration of WQ7 Crown Spill copies. The [paired flight timings](../benchmarks/results/Riverlands.md#cost-of-the-wider-scene) rose from about 6.5 ms to 18.4 ms median GPU at 1080p. Isolate tree visibility, shadow rays and water cost on identical ground before tuning. Keep the former Wild run for comparison.
+- The latest outside review favours connecting existing capabilities. A good next trial is persistent tree identity across an edit, departure and restore with occupied trunk support, wind shelter and recoverable material. Then connect one live catchment to the graded river with a water balance. These are proposals. Avoid marking catalogue entries world-ready on the strength of a screenshot.
+
+
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
 ## 2026-12-31 · WQ7, seeded survey and shared-world checks
