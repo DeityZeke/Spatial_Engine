@@ -10,6 +10,11 @@ constexpr int width=160,height=224,brick=8,tiles=128;
 constexpr unsigned volume=width*width*height;
 constexpr unsigned libraryOffset=2*1024*1024;
 constexpr unsigned maxWords=12*1024*1024;
+constexpr unsigned barkBase=types+16*4,barkStride=33,sprayBase=barkBase+1;
+inline bool carved(Word v){return v && !(v&4095u);}
+inline Word envelope(const std::vector<Word> &words,unsigned kind,Word v) {
+    return kind<reed && carved(v)?words.at(words.at(barkBase)+((v>>12)-1)*barkStride):v;
+}
 struct Instance {
     Vec p;
     double scale,angle;
@@ -22,6 +27,7 @@ struct Stand {
     std::array<int,types> focus{};
     std::array<Vec,types> viewpoint{};
     Stand(const formations::Landscape &,const spatial::Geology &);
+    spatial::Geology::View inspect(Species kind,bool crown) const;
     std::vector<Word> publish() const;
 };
 struct Specimen {

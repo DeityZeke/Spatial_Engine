@@ -207,6 +207,7 @@ struct Game {
     std::unique_ptr<Terrain> terrain;
     std::optional<forest::Stand> grove;
     unsigned groveSeed{},biomePose{},wildPose{1};
+    bool inspectCrown{};
     std::unique_ptr<Geography> geography;
 #include "geography_keys.inl"
     // The player camera stays local to this window.
@@ -347,12 +348,16 @@ struct Game {
                 terrain->visitScenic(player,view);
                 notice=view.name;
             }else{
-                auto index=grove->focus[biomePose++%forest::heather];
+                bool detail=keys[VK_SHIFT];
+                auto species=detail?(biomePose?biomePose-1:0)%forest::heather:biomePose++%forest::heather;
+                auto index=grove->focus[species];
                 if(index<0){notice="No stand in this climate";until=GetTickCount64()+1800;return;}
                 auto &tree=grove->trees[index];
                 double r=tree.scale;
-                terrain->visitScenic(player,{grove->viewpoint[tree.species],
-                    tree.p+Vec{0,75*r,0},forest::names[tree.species]});
+                if(detail)terrain->visitScenic(player,grove->inspect(tree.species,inspectCrown));
+                else terrain->visitScenic(player,{grove->viewpoint[tree.species],
+                        tree.p+Vec{0,75*r,0},forest::names[tree.species]});
+                inspectCrown=detail && !inspectCrown;
                 notice=forest::names[tree.species];
             }
             until=GetTickCount64()+1800;

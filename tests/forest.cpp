@@ -17,7 +17,7 @@ int main(){
             auto offset=packed.at(packed.at(i)+j);
             if(!offset)continue;
             for(int k=0;k<512;k++){
-                auto word=packed.at(offset+k);
+                auto word=envelope(packed,i,packed.at(offset+k));
                 if(!word)continue;
                 if(i>=reed && (word>>30)!=1)return 3;
                 if((word>>(i<reed?18:21))&255u)++leaves;else ++wood;

@@ -284,20 +284,28 @@ struct Field {
         }
     }
 };
+#include "forest_detail.inl"
 }
 Library::Library(bool qualify) {
     words.resize(types);
     spatial::cellPlanes(6,[&](Vec n,double r){
         words.insert(words.end(),{real(n.x),real(n.y),real(n.z),real(r)});
     });
+    valid(words.size()==barkBase);
+    words.resize(sprayBase+1);
+    Words tiles;
     for(int i=0;i<types;++i) {
         words[i]=unsigned(words.size());
         Tree t{Species(i)};
         auto &s=report[i];
         s.limbs=int(t.limbs.size());s.sprays=int(t.leaves.size());
         Field(t,qualify,i<reed).pack(words,s,qualify);
+        if(i<reed)carve(t,Species(i),words,tiles);
     }
-    valid(words.size()<maxWords);
+    words[barkBase]=unsigned(words.size());
+    words.insert(words.end(),tiles.begin(),tiles.end());
+    words[sprayBase]=unsigned(words.size());
+    valid(libraryOffset+words.size()<=maxWords);
 }
 const Library &library() {static const Library instance;return instance;}
 
@@ -491,6 +499,31 @@ Stand::Stand(const formations::Landscape &map,const spatial::Geology &g) {
         }
         trees.push_back({{x,y,z},scale,angle,kind,mix(rng.state)});
     }
+}
+
+spatial::Geology::View Stand::inspect(Species kind,bool crown) const {
+    auto &t=trees.at(focus.at(kind));
+    Vec dir=viewpoint[kind]-t.p;
+    dir.y=0;
+    dir=dir*(1./length(dir));
+    double c=std::cos(t.angle),s=std::sin(t.angle);
+    Tree source(kind);
+    auto world=[&](Vec local) {
+        Vec p=local-Vec{80,12,80};
+        return Vec{p.x*c+p.z*s,p.y,p.z*c-p.x*s};
+    };
+    Vec aim=t.p+world(source.limbs[kind==fir?22:23].b)*t.scale;
+    if(crown) {
+        // Pick an exposed cluster along the bright edge of this model.
+        double best=-1e9;
+        for(auto &spray:source.leaves) {
+            Vec q=world(spray.centre);
+            double score=dot(q,dir)+spray.radius.x-.12*std::abs(q.y-96);
+            if(score>best){aim=t.p+q*t.scale;best=score;}
+        }
+    }
+    double reach=crown?24.:kind==redwood?31.:kind==fir?13.:20.;
+    return {aim+(dir*reach+Vec{0,crown?4.:0.,0})*t.scale,aim,names[kind]};
 }
 
 // A tile indexes instances overlapping its column. The directory and all

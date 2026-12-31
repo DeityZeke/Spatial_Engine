@@ -101,7 +101,7 @@ Image decoded(Camera view,Species species,const Library &lib) {
         auto base=w.at(w.at(species)+block);
         if(!base)continue;
         for(int q=0;q<512;++q) {
-            auto word=w.at(base+q);
+            auto word=envelope(w,species,w.at(base+q));
             if(!word)continue;
             ++count;
             int y=block/400*8+q/64;

@@ -334,4 +334,15 @@ void terrainStudy(Game &g,Display &display,Vulkan &renderer,const std::filesyste
         g.terrainKey(VK_OEM_3);
         if(g.worldMap || g.mapLayer!=first)throw std::runtime_error("Atlas failed to wrap or close");
     }
+    if(g.grove)for(unsigned i=0;i<forest::reed;++i) {
+        auto kind=forest::Species(i);
+        g.biomePose=i;
+        if(g.grove->focus[i]<0)continue;
+        g.terrainKey(VK_OEM_1);
+        view(forest::names[i]);
+        for(bool crown:{false,true}) {
+            t.visitScenic(w,g.grove->inspect(kind,crown));
+            view(std::string(forest::names[i])+(crown?"-spray":"-bark"));
+        }
+    }
 }

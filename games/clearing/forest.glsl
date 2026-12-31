@@ -6,6 +6,39 @@ vec3 treeInverse(vec3 d) {
     return mix(vec3(1e8),1./d,greaterThan(abs(d),vec3(1e-8)));
 }
 struct TreePixel {uint kind;float tone,age,high;vec3 n;};
+// Both visibility and shadow rays enter the same clipped microcells.
+bool fineHit(int base,int size,int stride,vec3 q,vec3 d,vec3 inv,vec3 stepSide,
+             float span,out float extra,out vec3 n,out float tone) {
+    float t=0.;
+    q*=float(size);
+    [[dont_unroll]] for(int i=0;i<25 && t<span*float(size);++i) {
+        ivec3 k=ivec3(floor(q+d*(t+.0003)));
+        if(any(lessThan(k,ivec3(0))) || any(greaterThanEqual(k,ivec3(size))))break;
+        vec3 sides=(vec3(k)+stepSide-q)*inv;
+        float next=min(sides.x,min(sides.y,sides.z));
+        int offset=k.x+stride*(k.z+k.y*stride);
+        uint v=(words[base+(offset>>1)]>>uint(16*(offset&1)))&65535u;
+        if(v!=0u) {
+            vec2 xy=vec2(v&15u,(v>>4)&15u)/7.5-1.;
+            n=vec3(xy,1.-abs(xy.x)-abs(xy.y));
+            if(n.z<0.)n.xy=(1.-abs(xy.yx))*sign(xy);
+            n=normalize(n);
+            uint code=(v>>8)&31u;
+            float entry=t;
+            if(code!=31u) {
+                float a=(float(code)-16.)/17.-dot(n,q+t*d-vec3(k)-.5);
+                if(a<0.)entry=dot(n,d)<0.?t+a/dot(n,d):next;
+            }
+            if(entry<min(next,span*float(size))) {
+                tone=float(v>>13)/7.;
+                extra=entry/float(size);
+                return true;
+            }
+        }
+        t=max(t+.0002,next);
+    }
+    return false;
+}
 bool roundHit(int lib,vec3 n,vec3 q,vec3 d,float len,inout float entry) {
     vec3 orient=sign(n);
     [[dont_unroll]] for(int i=0;i<16;i++) {
@@ -62,7 +95,18 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,bool occlusion,inout float
                 vec3 local=o+d*t-vec3(cell)-.5;
                 float span=min(end,next)-t;
                 bool covered;
-                if(kind<8u) {
+                float tone=float((v>>(kind<8u?18u:21u))&255u)/255.;
+                bool bark=kind<8u && (v&4095u)==0u;
+                int tile=0;
+                if(bark) {
+                    tile=lib+int(words[lib+75])+33*(int(v>>12)-1);
+                    v=words[tile];
+                    tone=0.;
+                }
+                if(bark && s*t<75.) {
+                    covered=fineHit(tile+1,4,4,local+.5,d,inv,stepSide,span,extra,n,tone);
+                    tone=-tone;
+                } else if(kind<8u) {
                     n=normalize(vec3(v&63u,(v>>6)&63u,(v>>12)&63u)-31.5);
                     uint code=v>>26;
                     float delta=(float(code)-32.)/36.-dot(n,local);
@@ -79,7 +123,7 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,bool occlusion,inout float
                     if(occlusion)return true;
                     hit=(t+extra)*s;
                     n.xz=transpose(m)*n.xz;
-                    shade=TreePixel(kind,float((v>>(kind<8u?18u:21u))&255u)/255.,float(words[instance+7]&255u)/255.,p.y/224.,n);
+                    shade=TreePixel(kind,tone,float(words[instance+7]&255u)/255.,p.y/224.,n);
                     return true;
                 }
             }
@@ -158,6 +202,7 @@ vec3 forestSurface(vec3 ray,inout float depth,vec3 behind) {
         float furrow=noise2(vec2(dot(p.xz,vec2(7.3,3.4)),p.y*.58)+.27*noise2(p.xz*4.4));
         albedo*=.73+.53*furrow;
         if(tree.kind==5u)albedo*=.32+.68*smoothstep(.19,.35,noise2(vec2(dot(p.xz,vec2(1,3)),p.y*8.)));
+        albedo*=1.+.62*min(0.,tree.tone);
     }else albedo*=mix(vec3(.86,.96,.84),vec3(1.08,.94,.76),tree.age);
     if(tree.kind==9u && tree.tone>.94 && tree.age>.67)
         albedo=mix(vec3(.73,.419,.59),vec3(1.,.84,.59),3.*(tree.age-.67));
