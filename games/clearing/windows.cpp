@@ -3527,6 +3527,7 @@ void benchmarkAssets(Game &g, Display &display, Vulkan &renderer, const std::fil
 // Capture checks are separate from the measured population.
 #include "terrain_study.inl"
 #include "pacing_study.inl"
+#include "survey_settlement.inl"
 #include "geography_study.inl"
 
 void benchmarkRenderer(Game &g, Display &display, Vulkan &renderer, const std::filesystem::path &dir) {
@@ -4525,9 +4526,10 @@ int play(Style style, int argc, char **argv) {
         bool inspect = assetCheck || surfaces;
         bool moduleCheck=argc==2 && std::string_view(argv[1])=="--module-check";
         bool lightCheck=argc==2 && std::string_view(argv[1])=="--light-check";
+        bool settlement=argc==4 && std::string_view(argv[1])=="--survey-settlement";
         bool wallCheck=argc==2 && std::string_view(argv[1])=="--wall-check";
         bool walls=wallCheck || (argc==2 && std::string_view(argv[1])=="--wall-trial");
-        bool night=walls || lightCheck || (argc==2 && std::string_view(argv[1])=="--night-village");
+        bool night=settlement || walls || lightCheck || (argc==2 && std::string_view(argv[1])=="--night-village");
         bool town=night || (argc==2 && std::string_view(argv[1])=="--modular-village");
         bool modular=moduleCheck || town || (argc==2 && std::string_view(argv[1])=="--modular-cabin");
         bool survey=argc==2 && std::string_view(argv[1])=="--terrain-study";
@@ -4733,6 +4735,10 @@ int play(Style style, int argc, char **argv) {
             g.visibility=preview::Visibility::region8;
             if(!walls) g.weather(Action::daylight);
             g.player={{-5.5,1.57,-6.2},.91,.058};
+        }
+        if(settlement) {
+            surveySettlement(g,display,renderer,limiter,argv[2],argv[3]);
+            return 0;
         }
         if(walls) {
             g.player=Game::wallView();
