@@ -93,11 +93,17 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             writes.push_back({Terrain::uplandStart+offset,data});
             g.profile.pending.upload+=data.size_bytes();
         });
+        static_assert(Uplands::crownStart+Uplands::crownWords==forest::libraryOffset);
+        if(auto [first,levels]=east.publishCrown();!levels.empty()){
+            writes.push_back({Terrain::mapWords+Terrain::tailWords+Uplands::crownStart+first,levels});
+            g.profile.pending.upload+=levels.size_bytes();
+        }
         if(!writes.empty())renderer.uploadWords(writes);
         if(east.profile()==Uplands::Recipe::wild && (!g.grove || g.groveSeed!=land.regionSeed())) {
             east.admit(land);
             g.grove.emplace(east.land(),land);
             auto data=g.grove->publish();
+            records::valid(data.size()<=Uplands::crownStart);
             auto base=Terrain::mapWords+Terrain::tailWords;
             std::vector<Vulkan::Write> trees{{base,data}};
             if(!g.groveSeed)trees.push_back({base+forest::libraryOffset,forest::library().words});
@@ -224,10 +230,21 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     const char *mode=t.section?"Section":t.follow?"Surface":"Flight";
     if(t.eastern(w.eye)) {
         auto &east=*t.uplands;
-        if(east.profile()==Uplands::Recipe::wild)caption(14,405,";  Tree stands     '  Landmarks",mint);
-        if(!t.atFork(w.eye) && !east.atHollow(w.eye))line(14,14,mint,"EAST    /    %s    /    %s",east.land().regionName(w.eye.x,w.eye.z),mode);
+        if(east.profile()==Uplands::Recipe::wild)caption(14,405,";  Tree stands     '  Landmarks     0  Crown spill",mint);
+        if(!t.atFork(w.eye) && !east.atHollow(w.eye) && !east.atCrown(w.eye))line(14,14,mint,"EAST    /    %s    /    %s",east.land().regionName(w.eye.x,w.eye.z),mode);
         line(14,46,cream,"X %.1f   Y %.1f   Z %.1f m",w.eye.x,w.eye.y,w.eye.z);
-        if(east.atHollow(w.eye)) {
+        if(east.atCrown(w.eye)) {
+            auto &s=*east.crown;
+            line(14,14,mint,"CROWN SPILL   /   %s    %s",t.paused?"Paused":"Live",s.feeding?"Spring on":"Spring off");
+            line(14,78,cream,"Reserve %.1f    Released %.1f m3",s.reserve(),std::max(0.,s.supply-s.reserve()));
+            line(14,110,sand,"Pass %.2f m    %s    Kit %.0f m3",s.point(s.pass).y,
+                s.placed()?"Raised":s.excavated()?"Cut":"Original",s.stock().volume);
+            line(690,14,cream,"Pocket %.2f    Below %.2f m3",s.around(s.receiver),s.around(s.downstream));
+            line(690,46,mint,"Wet facets %d    Pages %d",s.wetCount(),s.wetPages());
+            line(690,78,sand,"Gross seam flow %.2f m3",s.gross());
+            caption(14,438,"F Spring    K Recover    O +30 s    P Pause    B Raise / return    U Cut / return",mint);
+            caption(14,470,"0 Return to saddle    C Section    F5 Save    F9 Load",sand);
+        } else if(east.atHollow(w.eye)) {
             auto &s=*east.hollow;
             line(14,14,mint,"REED HOLLOW   /   %s    %s",t.paused?"Paused":"Live",s.feeding?"Spring on":"Spring off");
             line(14,78,cream,"Reserve %.1f    In hollow %.1f m3",s.reserve(),std::max(0.,s.supply-s.reserve()));

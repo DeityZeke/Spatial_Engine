@@ -11,11 +11,13 @@ Uplands::Uplands(const Geology &g,bool regional,bool connected,Recipe mode)
     if(regional)channel.emplace(*map,connected);
     if(g.organic()){
         records::valid(connected);
+        if(mode==Recipe::wild)crown.emplace(*map,g.regionSeed());
         hollow.emplace(*map,divided()?Basin::Layout::regions:Basin::Layout::whole);
     }
 }
 void Uplands::admit(const Geology &g) {
     if(map)return;
+    if(crown)for(int id=0;id<Crown::regions;++id)crown->admit(id);
     // Retirement keeps a CPU copy of the exact base stations. This is
     // never read back from a device. A fresh load regenerates from seed.
     if(packet.empty())map.emplace(g,channel.has_value(),connected(),recipe);
@@ -23,23 +25,28 @@ void Uplands::admit(const Geology &g) {
 }
 void Uplands::retire() {
     // Publish the last geometry change before its source leaves memory.
-    if(!packet.empty() && zmin>zmax)map.reset();
+    if(map && !packet.empty() && zmin>zmax) {
+        map.reset();
+        if(crown)for(int id=0;id<Crown::regions;++id)crown->retire(id);
+    }
 }
 size_t Uplands::storageBytes() const {
     return (map?map->storageBytes():0)+bodies.storageBytes()+history.capacity()*sizeof(unsigned)+
            cuts.size()*sizeof(decltype(cuts)::value_type)+packet.capacity()*4+
-           (channel?channel->storageBytes():0)+(hollow?hollow->storageBytes():0);
+           (channel?channel->storageBytes():0)+(hollow?hollow->storageBytes():0)+
+           (crown?crown->storageBytes():0)+crownStage.capacity()*4;
 }
 
 double Uplands::overview(int i,int j) const {
     records::valid(!packet.empty() && i>=0 && i<Map::n && j>=0 && j<Map::n);
     auto word=packet[4+j*Map::n+i];
-    return (int(int16_t(word))-int(word>>24))/16.;
+    return (int(int16_t(word))-int(int8_t(word>>24)))/16.;
 }
 double Uplands::elevation(int i,int j) const {
     if(connected() && i==(Delta::bankX-Map::x0)/Map::pitch && j==(Delta::center-Map::z0)/Map::pitch)
         return channel->delta()->height(land(),i,j);
     double y=bodies.height(land(),i,j);
+    if(crown)y+=crown->offset(i,j)/16.;
     if(!cuts.empty()) {
         auto it=cuts.find(j*Map::n+i);
         if(it!=cuts.end())y-=.25*it->second;
@@ -101,6 +108,7 @@ void Uplands::dirty(int i,int j) {
 bool Uplands::change(int i,int j,bool undo) {
     if(!live() || i<=0 || j<=0 || i>=Map::n-1 || j>=Map::n-1 ||
        (i>=Water::i0-1 && j>=Water::j0-1 && i<=Water::i0+Water::cells+1 && j<=Water::j0+Water::cells+1))return false;
+    if(crown && crown->contains(i,j))return false;
     // Protect the accepted bed and one station around each bank.
     int px=Map::x0+i*Map::pitch,pz=Map::z0+j*Map::pitch;
     if(channel && px>=Fork::x0-Map::pitch && px<=Fork::x1+Map::pitch &&
@@ -180,7 +188,7 @@ uint32_t Uplands::pack(int i,int j) const {
     auto &s=land().station(i,j);
     int original=s.elevation,steps=int(std::round((original/16.-elevation(i,j))*16));
     auto zone=[&](bool lower) {return unsigned(bodies.owner(i,j,lower)+1);};
-    records::valid(steps>=0 && steps<=64);
+    records::valid(steps>=-64 && steps<=64);
     static_assert(Map::wetFirst==Water::i0 && Map::wetFirst==Water::j0 &&
                   Map::wetLast==Water::i0+Water::cells);
     auto labels=Map::wetStation(i,j)?(zone(true)<<20)|(zone(false)<<22):0u;
@@ -303,6 +311,47 @@ const char *Uplands::trench(bool undo,Vec eye,std::optional<Vec> lamp) {
     *this=std::move(trial);
     return undo?"Returned soil    Drainage measured again":"Excavated alternate pass    Soil in stock";
 }
+bool Uplands::atCrown(Vec p) const {
+    if(!crown)return false;
+    double x=p.x-Map::x0-4*crown->i0,z=p.z-Map::z0-4*crown->j0;
+    return x>=0 && z>=0 && x<256 && z<256;
+}
+const char *Uplands::earthwork(bool cut,Vec eye,std::optional<Vec> lamp) {
+    if(!map || !crown)return "Crown survey unavailable";
+    auto &s=*crown;
+    if((cut && s.placed()) || (!cut && s.excavated()))return "Return existing work first";
+    auto safe=[&](Vec q){
+        auto p=s.point(s.pass);
+        return std::abs(q.x-p.x)>4 || std::abs(q.z-p.z)>4 || q.y>top(q.x,q.z)+4.3;
+    };
+    if((cut?s.excavated():!s.placed()) && (!safe(eye) || (lamp && !safe(*lamp))))
+        return "Move clear of the pass first";
+    if(!(cut?s.cut(!s.excavated()):s.barrier(!s.placed())))return "Cannot displace this water";
+    dirty(s.i0+s.pass%Crown::n,s.j0+s.pass/Crown::n);
+    return s.placed()?"Raised pass    Used 64 m3":s.excavated()?"Lowered pass    Recovered 64 m3":"Original saddle restored";
+}
+std::pair<unsigned,std::span<const uint32_t>> Uplands::publishCrown() {
+    if(!crown)return {};
+    auto &s=*crown;
+    int change=int(s.placed())-int(s.excavated());
+    bool first=crownStage.empty();
+    if(!first && s.steps()==crownStep && change==crownChange && s.wetCount()==crownWet)return {};
+    if(first)crownStage.resize(crownWords);
+    std::array<uint32_t,crownWords> current;
+    current.fill(std::bit_cast<uint32_t>(-1000.f));
+    current[0]=Map::x0+4*s.i0;current[1]=Map::z0+4*s.j0;
+    current[2]=s.wetCount();current[3]=0;
+    s.visitWet([&](int k,double y){current[4+k]=std::bit_cast<uint32_t>(float(y));});
+    unsigned start=0,end=crownWords;
+    if(!first) {
+        while(start<end && current[start]==crownStage[start])++start;
+        while(end>start && current[end-1]==crownStage[end-1])--end;
+    }
+    crownStep=s.steps();crownChange=change;crownWet=s.wetCount();
+    std::copy(current.begin()+start,current.begin()+end,crownStage.begin()+start);
+    return {start,std::span(crownStage).subspan(start,end-start)};
+}
+
 save::Bytes Uplands::checkpoint() const {
     records::Writer r;
     r.put(Map::version);
@@ -315,6 +364,11 @@ save::Bytes Uplands::checkpoint() const {
     }
     if(hollow) {
         auto state=hollow->checkpoint();
+        r.put(unsigned(state.size()));
+        r.data.insert(r.data.end(),state.begin(),state.end());
+    }
+    if(crown) {
+        auto state=crown->checkpoint();
         r.put(unsigned(state.size()));
         r.data.insert(r.data.end(),state.begin(),state.end());
     }
@@ -335,6 +389,7 @@ Uplands Uplands::restore(const Geology &g,records::View bytes,bool regional,bool
     }
     if(regional)out.channel=Fork::restore(*out.map,r.take(r.get()),connected);
     if(out.hollow)out.hollow->load(r.take(r.get()));
+    if(out.crown)out.crown->load(r.take(r.get()));
     out.bodies=Water::restore(*out.map,r.rest);
     return out;
 }

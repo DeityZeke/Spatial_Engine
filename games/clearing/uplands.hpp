@@ -2,6 +2,7 @@
 #include "lakes.hpp"
 #include "dry_fork.hpp"
 #include "watershed.hpp"
+#include "crown_water.hpp"
 #include <optional>
 
 namespace clearing {
@@ -57,11 +58,19 @@ public:
     const Fork *fork() const {return channel?&*channel:nullptr;}
     using Basin=formations::Watershed;
     std::optional<Basin> hollow;
+    using Crown=formations::CrownWater;
+    std::optional<Crown> crown;
+    bool atCrown(Vec) const;
+    const char *earthwork(bool cut,Vec eye,std::optional<Vec> lamp);
+    static constexpr unsigned crownWords=4+Crown::triangles;
+    // Relative to the forest directory, below its shared geometry.
+    static constexpr unsigned crownStart=2*1024*1024-crownWords;
+    std::pair<unsigned,std::span<const uint32_t>> publishCrown();
     static constexpr unsigned hollowWords=Basin::triangles;
     static constexpr unsigned hollowStart=words+forkWords+deltaWords;
     bool atHollow(Vec p) const {return hollow && std::abs(p.x-1184.)<110 && std::abs(p.z-1468.)<110;}
     const char *trench(bool undo,Vec eye,std::optional<Vec> lamp);
-    void advance() {bodies.advance();if(channel)channel->advance();if(hollow)hollow->advance();}
+    void advance() {bodies.advance();if(channel)channel->advance();if(hollow)hollow->advance();if(crown)crown->advance();}
     double elevation(int i,int j) const;
     // Last published station, available for a distant plan after retirement.
     double overview(int i,int j) const;
@@ -154,7 +163,9 @@ private:
     std::vector<unsigned> history;
     std::map<unsigned,unsigned> cuts;
     spatial::Inventory receipts{};
-    std::vector<uint32_t> packet;
+    std::vector<uint32_t> packet,crownStage;
+    uint64_t crownStep{};
+    int crownChange{},crownWet{};
     std::array<uint64_t,hollowWords/64> publishedWet{};
     int xmin=Map::n,zmin=Map::n,xmax=-1,zmax=-1;
     void dirty(int i,int j);

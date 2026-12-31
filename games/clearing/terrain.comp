@@ -25,7 +25,7 @@ bool eastern(vec2 p) {
 }
 vec2 regionalUV(vec2 p){return (p-vec2(320,384))*.25;}
 int regionalIndex(vec2 uv){return highBase()+4+int(uv.x)+385*int(uv.y);}
-float stationY(uint word){return float(bitfieldExtract(int(word),0,16)-int(word>>24))*.0625;}
+float stationY(uint word){return float(bitfieldExtract(int(word),0,16)-bitfieldExtract(int(word),24,8))*.0625;}
 float regionalBed(vec2 p) {
     vec2 uv=regionalUV(p),f=fract(uv);
     int k=regionalIndex(uv);
@@ -39,7 +39,7 @@ int regionalRock(vec3 p) {
     vec3 weights=vec3(1.-max(f.x,f.y),min(f.x,f.y),abs(f.x-f.y));
     float top=dot(weights,vec3(stationY(a),stationY(b),stationY(c)));
     if(p.y>=top)return 0;
-    float lowered=dot(weights,vec3(uvec3(a,b,c)>>24))*.0625;
+    float lowered=dot(weights,vec3(bitfieldExtract(ivec3(a,b,c),24,8)))*.0625;
     return p.y<top+lowered-4.?8:int((a>>16)&15u);
 }
 float hollowAt(vec2 p) {
@@ -47,6 +47,15 @@ float hollowAt(vec2 p) {
     vec2 uv=(p-vec2(1120,1404))*.25;
     int k=2*(int(uv.x)+32*int(uv.y))+int(fract(uv.x)<fract(uv.y));
     return uintBitsToFloat(words[int(projection>>2)-2048+k]);
+}
+int crownBase(){return int(projection>>2)+256*3072+2097152-8196;}
+vec2 crownOrigin(){int k=crownBase();return vec2(words[k],words[k+1]);}
+float crownAt(vec2 p) {
+    if(styleFlags<4.)return -1000.;
+    vec2 uv=(p-crownOrigin())*.25;
+    if(any(lessThan(uv,vec2(0))) || any(greaterThanEqual(uv,vec2(64))))return -1000.;
+    int k=2*(int(uv.x)+64*int(uv.y))+int(fract(uv.x)<fract(uv.y));
+    return uintBitsToFloat(words[crownBase()+4+k]);
 }
 float poolAt(vec2 p) {
     if(!eastern(p) || any(greaterThan(abs(p-vec2(1088,1152)),vec2(96))))return -1000.;
@@ -774,23 +783,47 @@ vec3 tarnSurface(vec3 ray,float hit,vec3 behind) {
     }
     // Intersect the accepted horizontal water plane of each triangle
     // under the ray, stopping at the nearest bed, water or patch edge.
-    if(styleFlags>=2. && abs(ray.y)>.00001) {
+    for(int patchId=0;patchId<2 && styleFlags>=2. && abs(ray.y)>.00001;patchId++){
+        bool crown=patchId==1;
+        if(crown && (styleFlags<4. || words[crownBase()+2]==0u))break;
+        vec2 origin=crown?crownOrigin():vec2(1120,1404);
+        float sideN=crown?64.:32.;
         vec3 inv=1./mix(ray,vec3(.000001),lessThan(abs(ray),vec3(.000001)));
-        vec3 a=(vec3(1120,76,1404)-eye)*inv,b=(vec3(1248,92,1532)-eye)*inv;
+        vec3 a=(vec3(origin.x,crown?-80.:76.,origin.y)-eye)*inv;
+        vec3 b=(vec3(origin.x+sideN*4.,crown?760.:92.,origin.y+sideN*4.)-eye)*inv;
         vec3 lo=min(a,b),hi=max(a,b);
         float first=max(0.,max(max(lo.x,lo.y),lo.z)),last=min(t,min(min(hi.x,hi.y),hi.z));
-        [[dont_unroll]] for(int i=0;i<68 && first<last;++i) {
-            vec2 uv=(eye.xz+ray.xz*(first+.0001)-vec2(1120,1404))*.25;
+        [[dont_unroll]] for(int i=0;i<132 && first<last;++i) {
+            vec2 uv=(eye.xz+ray.xz*(first+.0001)-origin)*.25;
             vec2 stepEdge=(step(vec2(0),ray.xz)-fract(uv))*4.*inv.xz;
             float next=first+.0001+min(stepEdge.x,stepEdge.y);
-            vec2 cell=clamp(floor(uv),vec2(0),vec2(31));
+            vec2 cell=clamp(floor(uv),vec2(0),vec2(sideN-1.));
             for(int side=0;side<2;++side) {
-                float y=hollowAt(vec2(1120,1404)+cell*4.+(side==0?vec2(3,1):vec2(1,3)));
+                vec2 samplePos=origin+cell*4.+(side==0?vec2(3,1):vec2(1,3));
+                float y=crown?crownAt(samplePos):hollowAt(samplePos);
                 float r=(y-eye.y)/ray.y;
-                if(y<70. || r<first-.001 || r>min(t,next+.001))continue;
+                if(y< -500. || r<first-.001 || r>min(t,next+.001))continue;
                 vec3 p=eye+r*ray;
-                if(hollowAt(p.xz)!=y || regionalBed(p.xz)>=y)continue;
+                if((crown?crownAt(p.xz):hollowAt(p.xz))!=y || regionalBed(p.xz)>=y)continue;
                 t=r;last=r;pos=p;deep=y-regionalBed(p.xz);
+            }
+            // The two finite stages can differ. Close only the exposed
+            // part of the vertical face above the shared terrain edge.
+            if(crown) {
+                float du=ray.x-ray.z;
+                float diagonal=abs(du)<1.e-6?-1.:
+                    first+.0001+4.*(fract(uv.y)-fract(uv.x))/du;
+                for(int face=0;face<2;face++) {
+                    float r=face==0?diagonal:next;
+                    if(r<=first || r>next || r>=last)continue;
+                    vec3 point=eye+r*ray;
+                    float left=crownAt(point.xz-ray.xz*.002);
+                    float right=crownAt(point.xz+ray.xz*.002);
+                    if(point.y<=min(left,right) || point.y>=max(left,right))continue;
+                    float bed=regionalBed(point.xz);
+                    if(point.y<=bed)continue;
+                    t=r;last=r;pos=point;deep=max(left,right)-bed;
+                }
             }
             first=next;
         }
@@ -927,7 +960,7 @@ void main(){
         if(eastern(p.xz)) {
             m=regionalRock(p);
             c=m==0?vec3(.075,.124,.177):rock(m,p,1.);
-            float level=max(hollowAt(p.xz),max(poolAt(p.xz),forkStage(p.xz)));
+            float level=max(max(hollowAt(p.xz),crownAt(p.xz)),max(poolAt(p.xz),forkStage(p.xz)));
             if(m==0 && p.y<=level)c=level-p.y<.16?vec3(.72,.969,.94):vec3(.061,.465,.563);
         }
         if(probe.y<0. && m==0 && poolFootprint(p)) {
@@ -964,14 +997,15 @@ void main(){
         vec3 ray=forward*974.+right*pix.x+up*pix.y;
         float depth;
         c=landscape(normalize(ray),depth);
+        float reliefDepth=depth;
         if(styleFlags>=4. && inspectMode==0.)c=forestSurface(normalize(ray),depth,c);
         c=tarnSurface(normalize(ray),depth,c);
         if(populated>=2u && inspectMode==0.)c=forkSurface(normalize(ray),depth,c);
         if(probe.y<0. && inspectMode==0.)c=chamberSurface(normalize(ray),depth,c);
         if(samples>0u)c=windMarks(c,normalize(ray),depth<0.?1e6:depth);
-        tile[gl_LocalInvocationIndex]=vec4(c,depth);
+        tile[gl_LocalInvocationIndex]=vec4(c,reliefDepth);
         barrier();
-        if(inspectMode==0. && (depth<0. || depth>64.)) {
+        if(inspectMode==0. && depth==reliefDepth && (depth<0. || depth>64.)) {
             ivec2 local=ivec2(gl_LocalInvocationID.xy);
             bool edge=false;
             vec3 ground=c;

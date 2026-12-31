@@ -318,6 +318,43 @@ struct Game {
             }
             until=GetTickCount64()+1800;
         }
+        else if(k=='0' && terrain->uplands && terrain->uplands->crown) {
+            auto &s=*terrain->uplands->crown;
+            auto p=s.point(s.pass);
+            auto v=s.point(s.downstream)-s.point(s.receiver);
+            double r=1./std::max(1.,std::hypot(v.x,v.z));
+            // Look upstream from the lower bank of a potentially steep ravine.
+            auto &u=*terrain->uplands;
+            u.admit(terrain->world());
+            auto eye=p+Vec{0,18,0};
+            double best=1e9;
+            for(double offset:{0.,-4.,4.,-8.,8.}) {
+                auto q=p+Vec{(v.x*11-v.z*offset)*r,11,(v.z*11+v.x*offset)*r};
+                double rise=0;
+                for(double f:{.2,.4,.6,.8,1.}) {
+                    auto a=p+(q-p)*f;
+                    rise=std::max(rise,(u.top(a.x,a.z)-a.y+1.5)/f);
+                }
+                if(rise>=best)continue;
+                best=rise;eye=q+Vec{0,rise,0};
+            }
+            terrain->visitScenic(player,{eye,p,"Crown spill"});
+        }
+        else if(terrain->uplands && terrain->uplands->atCrown(player.eye) &&
+                (k=='B' || k=='U' || k=='F' || k=='K' || k=='O')) {
+            auto &u=*terrain->uplands;
+            auto &s=*u.crown;
+            if(k=='B' || k=='U')notice=u.earthwork(k=='U',terrain->beforeSlice?terrain->beforeSlice->eye:player.eye,terrain->lantern);
+            else if(k=='F') {
+                s.feeding=s.source!=s.receiver && s.reserve()>0 && !s.feeding;
+                notice=s.feeding?"Crown spring open":"Crown spring closed";
+            } else if(k=='K')notice=s.recover()?"Crown water returned":"Resume suspended regions first";
+            else {
+                for(int i=0;i<1800;++i)terrain->advance(true);
+                notice="Advanced all terrain sites by 30 s";
+            }
+            until=GetTickCount64()+1500;
+        }
         else if(k=='J' && terrain->world().organic())terrain->visitEast(player,13);
         else if(terrain->uplands && terrain->uplands->atHollow(player.eye) &&
                 (k=='B' || k=='U' || k=='F' || k=='K' || k=='O')) {
