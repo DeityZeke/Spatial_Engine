@@ -686,7 +686,7 @@ std::optional<Terrain::Target> Terrain::shapedRay(Vec eye,Vec d,double reach) co
     return best;
 }
 int Terrain::localRegion(const Walker &w,const std::optional<Target> &hit) const {
-    if(!district)return -1;
+    if(!district || (hit && hit->region==2))return -1;
     return hit && !section?hit->region:formations::BasinSite::side(w.eye);
 }
 void Terrain::basinChanged(unsigned i,unsigned knot) {
@@ -705,14 +705,26 @@ void Terrain::basinChanged(unsigned i,unsigned knot) {
 std::optional<Terrain::Target> Terrain::target(const Walker &w,Picking mode) const {
     Cell cell{};
     Vec d=w.forward();
-    if(eastern(w.eye) && uplands->live()) {
+    auto easternHit=[&]() -> std::optional<Target> {
         auto q=section?std::optional<double>{0.}:uplands->first(w.eye,d,14.);
         if(q) {
             auto p=w.eye+d*(*q);
+            // At the exclusive high edge, classify the face from inside
+            // the sheet, without changing the distance returned to the caller.
+            using Map=Uplands::Map;
+            auto inside=[](double x,double lo){return std::clamp(x,lo,std::nextafter(lo+Map::edge,lo));};
+            p.x=inside(p.x,Map::x0);
+            p.z=inside(p.z,Map::z0);
             auto m=materialAt(p-Vec{0,.00001,0});
             if(Geology::solid(m))return Target{{},m,*q,{},2};
         }
         return {};
+    };
+    bool checkedEast=eastern(w.eye);
+    if(checkedEast) {
+        if(!uplands->live())return {};
+        auto hit=easternHit();
+        if(hit || section || eastern(w.eye+d*14.))return hit;
     }
     auto shaped=section?std::nullopt:shapedRay(w.eye,d,14.);
     std::array<double,3> next{};
@@ -724,29 +736,36 @@ std::optional<Terrain::Target> Terrain::target(const Walker &w,Picking mode) con
     while(t<=14.) {
         if(shaped && shaped->metres<=t+1.e-10)return shaped;
         Vec centre{cell[0]+.5,cell[1]+.5,cell[2]+.5};
-        if(eastern(centre))return {};
-        int side=hasBasin()?formations::BasinSite::side(centre):-1;
-        if(side>=0 && !district)return {};
-        bool chart=side>=0 || (layers && cell[1]>=-12 && layers->column(centre.x,centre.z));
-        if(chart && section) {
-            auto rock=materialAt(w.eye);
-            if(Geology::solid(rock))return Target{cell,rock,0.};
-            return {};
+        if(eastern(centre)) {
+            if(!checkedEast) {
+                if(!uplands->live())return {};
+                if(auto hit=easternHit())return hit;
+                checkedEast=true;
+            }
+        } else {
+            int side=hasBasin()?formations::BasinSite::side(centre):-1;
+            if(side>=0 && !district)return {};
+            bool chart=side>=0 || (layers && cell[1]>=-12 && layers->column(centre.x,centre.z));
+            if(chart && section) {
+                auto rock=materialAt(w.eye);
+                if(Geology::solid(rock))return Target{cell,rock,0.};
+                return {};
+            }
+            if(chart && t>0 && !profile(w.eye+d*(t-.000001))) {
+                auto rock=materialAt(w.eye+d*(t+.000001));
+                if(Geology::solid(rock))return Target{cell,rock,t,Strata::Pick{t,{{},rock,0,Strata::edge,{}},0},side};
+            }
+            // Only the unit-cell provider may reuse the exact CPU material word.
+            // Missing, aliased and dirty pages all fall through without admission.
+            Rock r=Rock::air;
+            if(!chart) {
+                r=mode==Picking::reuse?preparedCell(cell):Rock::unknown;
+                if(r==Rock::unknown)r=ground.sample(cell[0],cell[1],cell[2]);
+            }
+            if(r==Rock::unknown) break;
+            if(Geology::solid(r)) return Target{cell,r,t};
+            if(section) break;
         }
-        if(chart && t>0 && !profile(w.eye+d*(t-.000001))) {
-            auto rock=materialAt(w.eye+d*(t+.000001));
-            if(Geology::solid(rock))return Target{cell,rock,t,Strata::Pick{t,{{},rock,0,Strata::edge,{}},0},side};
-        }
-        // Only the unit-cell provider may reuse the exact CPU material word.
-        // Missing, aliased and dirty pages all fall through without admission.
-        Rock r=Rock::air;
-        if(!chart) {
-            r=mode==Picking::reuse?preparedCell(cell):Rock::unknown;
-            if(r==Rock::unknown)r=ground.sample(cell[0],cell[1],cell[2]);
-        }
-        if(r==Rock::unknown) break;
-        if(Geology::solid(r)) return Target{cell,r,t};
-        if(section) break;
         t=std::min({next[0],next[1],next[2]});
         for(int a=0;a<3;++a) if(next[a]==t) {
             cell[a]+=d[a]>0?1:-1;
@@ -824,6 +843,7 @@ const char *Terrain::excavate(const Walker &w) {
     if(eastern(w.eye)) {
         auto hit=target(w);
         if(!hit || section)return "Aim at ground within 14 m";
+        if(hit->region!=2)return "Cross the boundary before digging";
         return uplands->grade(w.eye+w.forward()*hit->metres,false);
     }
     if(chamberView(w.eye))
@@ -831,6 +851,7 @@ const char *Terrain::excavate(const Walker &w) {
     if(section) return "Return to a 3D view to dig";
     auto hit=target(w);
     if(!hit) return "Aim at rock within 14 m";
+    if(hit->region==2)return "Cross the boundary before grading";
     if(hit->passage) {
         auto plan=aimedCut(w,hit);
         if(!plan)return "Aim at the thin wall between the galleries";
@@ -895,6 +916,7 @@ const char *Terrain::replace(const Walker &w) {
         return uplands->grade(*p,true);
     }
     auto hit=target(w);
+    if(hit && hit->region==2)return "Cross the boundary before restoring a grade";
     if(usingChisel(w,hit)) {
         if(district->scars().empty())return "No chisel cuts to restore";
         auto last=district->scars().back();
