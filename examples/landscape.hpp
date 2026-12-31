@@ -11,10 +11,16 @@ public:
     static constexpr int tile=32,across=(n-1)/tile;
     static constexpr unsigned version=1;
     static constexpr double lakeY=96.;
-    enum Province : std::uint8_t {crests,foothills,wash,lakes,plains,badlands,foreland,marsh,dunes};
+    enum Province : std::uint8_t {crests,foothills,wash,lakes,plains,badlands,foreland,marsh,dunes,
+                                  meadows,icefield,caldera,rift,playa,pavement};
+    // The original plan and its population audit cover exactly nine
+    // districts. Appended names are specific to the wild recipe.
     static constexpr const char *regionNames[]={"Crown Range","Foothills","Dry Fork",
                                                "High Tarns","Rolling Downs","Ochre Bluffs",
                                                "Kettle Vale","Reed Hollow","Amber Sands"};
+    static constexpr const char *wildNames[]={"Willow Reach","Lost Ice Pass","Cinder Crown",
+                                             "The Labyrinth","Sunken Flats","Chalk Downs"};
+    static constexpr size_t regionCount=std::size(regionNames)+std::size(wildNames);
     struct Station {
         std::int16_t elevation;
         spatial::Rock cover;
@@ -24,7 +30,7 @@ public:
 
     // WQ2 and WQ3 share the hydraulic bed and its version. The outer
     // survey envelope selects whether the surrounding terrain expands.
-    enum class Recipe:unsigned {authored,uplift,incised,rugged};
+    enum class Recipe:unsigned {authored,uplift,incised,rugged,wild};
     explicit Landscape(const spatial::Geology &,bool regional=true,bool connected=false,Recipe=Recipe::authored);
     Landscape(const spatial::Geology &,const class LandscapePlan &);
     const Station &station(int i,int j) const;
@@ -40,11 +46,14 @@ public:
     double height(int i,int j) const {return station(i,j).elevation/16.;}
     spatial::Rock rock(int i,int j) const {return station(i,j).cover;}
     const char *regionName(double worldX,double worldZ) const;
+    static constexpr unsigned landmarks=10;
+    spatial::Geology::View landmark(unsigned index) const;
     size_t storageBytes() const {return data.capacity()*sizeof(Station);}
 private:
     Landscape()=default;
     std::vector<Station> data;
     void shape(unsigned seed,Recipe);
+    friend struct LandformBlueprint;
 };
 
 // Coarse climate classification. Supply sampled elevations independently

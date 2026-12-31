@@ -1,4 +1,5 @@
 #include "landscape.hpp"
+#include "landforms.hpp"
 #include "lake_beds.hpp"
 
 namespace formations {
@@ -388,7 +389,8 @@ Landscape::Landscape(const spatial::Geology &g,bool regional,bool connected,Reci
     valid(!connected || regional);
     if(recipe!=Recipe::authored) {
         valid(connected && g.organic());
-        shape(g.regionSeed(),recipe);
+        shape(g.regionSeed(),recipe==Recipe::wild?Recipe::rugged:recipe);
+        if(recipe==Recipe::wild)LandformBlueprint{}.compose(*this,g.regionSeed());
     }
 }
 Landscape::Landscape(const spatial::Geology &g,const LandscapePlan &plan):data(count) {
@@ -403,7 +405,7 @@ const Landscape::Station &Landscape::station(int i,int j) const {
     return data[j*n+i];
 }
 std::uint32_t Landscape::cacheWord(int i,int j) const {
-    static_assert(std::size(regionNames)<=16 && unsigned(Rock::unknown)<=16);
+    static_assert(regionCount<=15 && unsigned(Rock::unknown)<=16);
     auto s=station(i,j);
     bool wet=wetStation(i,j);
     valid(!wet || s.province==lakes);
@@ -417,13 +419,14 @@ Landscape Landscape::readmit(std::span<const std::uint32_t> words) {
         auto word=words[j*n+i];
         auto label=wetStation(i,j)?lakes:Province((word>>20)&15);
         auto cover=Rock((word>>16)&15);
-        valid(label<std::size(regionNames) && cover>Rock::air && cover<=Rock::granite);
+        valid(label<regionCount && cover>Rock::air && cover<=Rock::granite);
         out.data[j*n+i]={std::int16_t(word),cover,label};
     }
     return out;
 }
 const char *Landscape::regionName(double x,double z) const {
     if(!(x>=x0 && x<=x0+edge && z>=z0 && z<=z0+edge))return "";
-    return regionNames[station(int((x-x0)/pitch),int((z-z0)/pitch)).province];
+    auto label=station(int((x-x0)/pitch),int((z-z0)/pitch)).province;
+    return label<std::size(regionNames)?regionNames[label]:wildNames[label-std::size(regionNames)];
 }
 } // namespace formations
