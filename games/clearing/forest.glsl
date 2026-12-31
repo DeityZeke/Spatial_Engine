@@ -95,7 +95,7 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,vec2 interval,bool occlusi
     // Every tile, shadow ray and detail level sees the same missing cells.
     uint bounds=words[lib+77+int(kind)];
     float radius=float(bounds&255u)*s,top=float(bounds>>8);
-    int bottomRow=detached?int(tag>>13):0;
+    int bottomRow=detached?int((tag>>13)&255u):0;
     if(stage==4u)top=22.;
     vec2 a=(-radius-o.xz)*inv.xz,b=(radius-o.xz)*inv.xz;
     vec2 lo=min(a,b),hi=max(a,b);
@@ -129,7 +129,7 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,vec2 interval,bool occlusi
             uint v=words[lib+int(ref)+q.x+8*q.z+64*q.y];
             if(stage!=0u && cell.y>=22 && cell.y<26) {
                 int coord=(tag&4096u)==0u?cell.x:cell.z;
-                if((coord>=int(tag>>13))==((tag&2048u)==0u))v=0u;
+                if((coord>=int((tag>>13)&255u))==((tag&2048u)==0u))v=0u;
             }
             if(v!=0u){
                 vec3 n;
@@ -184,6 +184,13 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,vec2 interval,bool occlusi
                     n=normalize(vec3(v&127u,(v>>7)&127u,(v>>14)&127u)-63.5);
                     covered=(v&(1u<<29))==0u || t*s>40. || roundHit(lib,n,local,d,span,extra);
                 }
+                // Unedited stems and rays passing through gaps need no
+                // ownership check. Use the parent address for all LODs.
+                if(covered && (tag>>24)!=0u && !bark && ((v>>18)&255u)!=0u && cell.y>=22) {
+                    uvec3 patchId=uvec3(cell)>>2;
+                    uint h=patchId.x*73856093u^patchId.y*19349663u^patchId.z*83492791u;
+                    covered=(((h^(h>>11))>>3)&3u)>=(tag>>24);
+                }
                 if(covered) {
                     if(occlusion)return true;
                     hit=(t+extra)*s;
@@ -195,7 +202,7 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,vec2 interval,bool occlusi
                         // face gets a fresh normal and end grain.
                         bool x=(tag&4096u)==0u,positive=(tag&2048u)==0u;
                         vec3 face=o+d*t;
-                        float delta=(x?face.x:face.z)-float(tag>>13);
+                        float delta=(x?face.x:face.z)-float((tag>>13)&255u);
                         bool openSide=stage==4u || (positive?delta>=0.:delta<=0.);
                         bool bottom=cell.y==21 && local.y>.497 && openSide;
                         bool ceiling=cell.y==26 && local.y<-.497 && openSide;

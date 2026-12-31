@@ -63,7 +63,7 @@ std::vector<LogPacket::Upload> LogPacket::update(const Stand &stand,const Harves
         if(previous!=bounds){previous=bounds;index=true;}
         // The original instance replaces yaw to anchor the wood grain.
         // The Rigid basis follows. The shader clips to [log.low, model.top).
-        Word tag=Word(tree.species)|(5u<<8)|(log.low<<13);
+        Word tag=Word(tree.species)|(5u<<8)|(log.low<<13)|(owner.foliage.stage(key)<<24);
         next.insert(next.end(),{bits(frame.origin.x),bits(frame.origin.y),bits(frame.origin.z),
                   bits(tree.scale),stand.instanceWord(log.index),0u,tag,tree.variation});
         for(auto axis:{frame.x,frame.y,frame.z})

@@ -18,6 +18,7 @@
 #include "forest.hpp"
 #include "harvest_view.hpp"
 #include "ground_cover.hpp"
+#include "litter_view.hpp"
 #include "riverlands.hpp"
 #include "geography.hpp"
 #include "strata_view.hpp"
@@ -211,6 +212,7 @@ struct Game {
     HarvestTool axe;
     std::optional<Vec> logCloseup;
     forest::LogPacket logPacket;
+    LitterView litterView;
     flora::Cover cover;
     int plantStudy{}; // observer controls for --terrain-study only
     bool treeLibraryUploaded{};
@@ -345,6 +347,17 @@ struct Game {
             rockView=!rockView;
         }
         else if(rockView)rockKey(k);
+        else if((k=='L' || k=='B' || k=='J') && keys[VK_CONTROL] && terrain->world().riverlands() && !terrain->section) {
+            if(k=='B') {
+                auto &f=terrain->timber.foliage;
+                f.turn();
+                notice=f.wind().x<0?"Leaf wind reversed":f.wind().x>0?"Leaf wind restored":"Leaf wind calm";
+            } else {
+                notice=k=='L'?axe.shake(*terrain,player):axe.trace(*terrain,player);
+                logCloseup.reset();
+            }
+            until=GetTickCount64()+1800;
+        }
         else if(k=='K' && keys[VK_CONTROL] && terrain->world().riverlands()) {
             // Two reproducible approaches in the reference survey. No forced
             // contact or edit. Both stems still have to be struck in reach.
@@ -402,7 +415,8 @@ struct Game {
                 auto species=detail || chopping?(biomePose?biomePose-1:0)%forest::heather:biomePose++%forest::heather;
                 auto population=terrain->stand();
                 auto index=population->focus[species];
-                if(chopping && axe.selected && axe.cut.stage==Harvest::stump)index=int(*axe.selected);
+                if(chopping && axe.selected && (axe.cut.stage==Harvest::stump ||
+                        axe.nearby(player.eye,population->trees.at(*axe.selected))))index=int(*axe.selected);
                 if(!chopping)axe.selected.reset();
                 if(index<0){notice="No stand in this climate";until=GetTickCount64()+1800;return;}
                 auto &tree=population->trees[index];
@@ -652,10 +666,10 @@ struct Game {
                     auto file=path/(style==Style::grid?"grid.srv":"mesh.srv");
                     if(k==VK_F5) {
                         std::filesystem::create_directories(path);
-                        save::publish(file,terrain->checkpoint(player));
+                        save::publish(file,terrain->checkpoint(player),nullptr,save::Budget::largeField);
                         notice="Terrain saved";
                     } else {
-                        *terrain=Terrain::restore(save::read(file),player);
+                        *terrain=Terrain::restore(save::read(file,save::Budget::largeField),player);
                         axe={};logCloseup.reset();
                         cover.invalidate();
                         stoneDirty=true;

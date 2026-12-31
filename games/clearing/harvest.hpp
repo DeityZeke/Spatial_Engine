@@ -1,5 +1,5 @@
 #pragma once
-#include "forest.hpp"
+#include "leaves.hpp"
 #include "records.hpp"
 #include <map>
 #include <optional>
@@ -34,10 +34,13 @@ public:
         bool held{},onLog{},released{};
     };
     static bool wood(forest::Species,int x,int y,int z);
+    bool occupied(Id,const Log &,spatial::Vec worldPoint) const;
     static spatial::Box grip(forest::Species,double scale,unsigned pieces);
     const auto &logs() const {return detached;}
     std::uint64_t logRevision() const {return logChanges;}
     std::uint64_t litter() const;
+    LeafFall foliage;
+    bool shed(Terrain &,unsigned index);
     bool gather(Id);
     void tick(Terrain &,bool timberContacts=true);
     // Horizontal broad-phase slots. Includes the original bases of felled trees.

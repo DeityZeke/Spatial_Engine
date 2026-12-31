@@ -225,6 +225,7 @@ if(SPATIAL_CLEARING)
     target_sources(clearing PRIVATE games/clearing/impact_lab.cpp games/clearing/natural_lab.cpp games/clearing/terrain.cpp games/clearing/forest.cpp)
     target_sources(clearing PRIVATE games/clearing/flora.cpp games/clearing/ground_cover.cpp)
     target_sources(clearing PRIVATE games/clearing/harvest.cpp games/clearing/log_packet.cpp games/clearing/timber_contact.cpp)
+    target_sources(clearing PRIVATE games/clearing/leaves.cpp games/clearing/litter_view.cpp)
     target_sources(clearing PRIVATE games/clearing/terrain_skin.cpp)
     target_sources(clearing PRIVATE games/clearing/geography.cpp games/clearing/uplands.cpp games/clearing/terrain_corners.cpp)
     add_executable(fit_bench EXCLUDE_FROM_ALL benchmarks/fit.cpp)
@@ -353,6 +354,12 @@ if(SPATIAL_CLEARING)
         add_executable(timber_contact_tests tests/timber_contact.cpp)
         target_link_libraries(timber_contact_tests PRIVATE clearing)
         add_test(NAME timber_contact COMMAND timber_contact_tests)
+        add_executable(litter_view_tests tests/litter_view.cpp)
+        target_link_libraries(litter_view_tests PRIVATE clearing)
+        add_test(NAME litter_view COMMAND litter_view_tests)
+        add_executable(leaf_fall_tests tests/leaf_fall.cpp)
+        target_link_libraries(leaf_fall_tests PRIVATE clearing)
+        add_test(NAME leaf_fall COMMAND leaf_fall_tests)
         add_executable(forest_compare benchmarks/forest_compare.cpp)
         target_link_libraries(forest_compare PRIVATE landscape_fixture)
         add_test(NAME forest_silhouettes COMMAND forest_compare --check)
@@ -768,7 +775,7 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
     add_custom_command(OUTPUT "${geography_shader}"
         COMMAND "${GLSL_VALIDATOR}" -V "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/geography.comp" -o "${geography_shader}"
         DEPENDS games/clearing/geography.comp games/clearing/chart.glsl games/clearing/pixel.glsl VERBATIM)
-    set(terrain_sources games/clearing/terrain.comp games/clearing/forest.glsl games/clearing/ground_cover.glsl games/clearing/fork.glsl
+    set(terrain_sources games/clearing/terrain.comp games/clearing/forest.glsl games/clearing/ground_cover.glsl games/clearing/litter_view.glsl games/clearing/fork.glsl
         games/clearing/rock_view.glsl games/clearing/strata_view.glsl games/clearing/chart.glsl
         games/clearing/chisel.glsl games/clearing/pixel.glsl)
     add_custom_target(survey_rays

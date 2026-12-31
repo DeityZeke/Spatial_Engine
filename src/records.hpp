@@ -69,12 +69,12 @@ struct Reader {
     Box box() { return {vec(), vec()}; }
 };
 
-inline void seal(Writer &w) {
+inline void seal(Writer &w,save::Budget budget=save::Budget::ordinary) {
     w.put(checksum(w.data));
-    valid(w.data.size()<=save::maxBytes);
+    valid(w.data.size()<=save::limit(budget));
 }
-inline Reader openChecked(View bytes) {
-    valid(bytes.size()>=4 && bytes.size()<=save::maxBytes);
+inline Reader openChecked(View bytes,save::Budget budget=save::Budget::ordinary) {
+    valid(bytes.size()>=4 && bytes.size()<=save::limit(budget));
     auto payload=bytes.first(bytes.size()-4);
     valid(checksum(payload)==Reader{bytes.last(4)}.get());
     return {payload};

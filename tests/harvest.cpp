@@ -192,7 +192,10 @@ int main() {
     for(auto &[id,log]:t.timber.logs())check(!log.settled && log.angle>0 && log.omega>.28);
     auto volume=t.timber.stock();
     auto saved=t.checkpoint(w);
-    check(saved.size()==first.size()+8+12*33+52*32);
+    auto &f=t.timber.foliage;
+    check(f.released()==t.timber.litter() && f.flying()==f.clouds().size());
+    check(saved.size()==first.size()+8+12*33+52*32+
+          (f.persistent()?20+8*f.sources().size()+56*f.flying():0));
     Walker restored;
     auto clean=Terrain::restore(first,restored);
     check(clean.checkpoint(restored)==first && !clean.timber.revision());
@@ -274,6 +277,8 @@ int main() {
     check(t.timber.logs().empty() && t.timber.litter()>0);
     // Full WQ9 stump records have no suffix. Loading an already credited
     // owner must neither reissue the upper wood nor create a second log.
+    check(t.timber.foliage.released()==t.timber.litter());
+    t.timber.foliage={}; // emulate WQ9 without any recorded litter positions
     auto priorFormat=t.checkpoint(w);
     check(priorFormat.size()==first.size()+8+12*33);
     auto old=Terrain::restore(priorFormat,restored);

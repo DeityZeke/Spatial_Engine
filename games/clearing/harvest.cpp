@@ -29,6 +29,7 @@ struct Section {
     double second[2]{};
 };
 struct Profile {
+    LeafFall::Layout sprays{};
     std::array<std::array<Slice,Harvest::stump+1>,4> notch{};
     std::array<Section,3> parts{};
     std::array<double,4> edge{};
@@ -62,6 +63,14 @@ Profile measure(forest::Species kind) {
             auto v=envelope(model.words,kind,model.words[ref+k]);
             if(!v)continue;
             unsigned x=b%20*8+k%8,y=b/400*8+k/64,z=b/20%20*8+k/8%8;
+            if(leaf(v) && y>=Harvest::low) {
+                unsigned part=y<Harvest::high?0:1+unsigned(y>=bound(1))+unsigned(y>=bound(2));
+                unsigned mid=part?(bound(part-1)+bound(part))/2:24;
+                unsigned sector=(x>=80)+2*(z>=80)+4*(y>=mid);
+                auto &spray=table.sprays[32*part+8*LeafFall::wave(x,y,z)+sector];
+                ++spray.count;
+                spray.sum=spray.sum+Vec{x+.5,y+.5,z+.5}-foot;
+            }
             if(y<Harvest::high) {
                 if(leaf(v))table.litter+=y>=Harvest::low;
                 else if(y<Harvest::low)++below;
@@ -381,11 +390,21 @@ void arrest(const Terrain &t,const forest::Stand &stand,const spatial::Domains *
 }
 }
 
+const LeafFall::Layout &LeafFall::layout(forest::Species kind) {return profile(kind).sprays;}
+
 bool Harvest::wood(forest::Species kind,int x,int y,int z) {
     if(kind>=forest::reed || unsigned(x)>=forest::width || unsigned(z)>=forest::width ||
             unsigned(y)>=forest::height)return false;
     auto w=parent(kind,x,y,z);
     return w && !leaf(w);
+}
+bool Harvest::occupied(Id id,const Log &body,Vec point) const {
+    Vec cell=body.pose.localPoint(point)*(1/body.scale)+foot;
+    if(cell.y<body.low || cell.y>=forest::height || cell.x<0 || cell.z<0 ||
+       cell.x>=forest::width || cell.z>=forest::width)return false;
+    unsigned x=unsigned(cell.x),y=unsigned(cell.y),z=unsigned(cell.z);
+    auto value=parent(forest::Species((id>>24)&7),x,y,z);
+    return value && (!leaf(value) || LeafFall::wave(x,y,z)>=foliage.stage(id));
 }
 Box Harvest::grip(forest::Species kind,double scale,unsigned pieces) {
     auto &box=profile(kind).parts.at(3-pieces).grip;
@@ -444,10 +463,12 @@ bool Harvest::advance(Terrain &t,const forest::Stand &stand,unsigned index,unsig
         log.omega=initialRate;
     }
     assign(tree.species,next,log);
-    // At detachment the cut record already exists. Do the only allocating
-    // operation first, then replace that record and publish the revision.
+    // Publish the cut only after both new owners have storage.
     if(log.pieces) {
+        log.leaves-=foliage.missing(key,3);
         if(!detached.emplace(key,log).second)return false;
+        try {foliage.release(key,index,0,log.pose,tree.scale,false);}
+        catch(...) {detached.erase(key);throw;}
         moving=true;
         ++logChanges;
     }
@@ -460,8 +481,10 @@ bool Harvest::gather(Id key) {
     if(it==detached.end() || !it->second.settled)return false;
     auto &c=changes.at(key);
     auto &log=it->second;
+    foliage.release(key,log.index,4-log.pieces,log.pose,log.scale,false);
     --log.pieces;
     assign(forest::Species((key>>24)&7),c,log);
+    log.leaves-=foliage.missing(key,log.pieces);
     if(!log.pieces)detached.erase(it);
     else {
         log.settled=log.held=log.onLog=log.released=false;
@@ -526,7 +549,14 @@ double Harvest::stock() const {
 }
 std::uint64_t Harvest::litter() const {
     std::uint64_t total=0;
+    // Historical receipts include foliage from sections already sawn.
+    // Add only the shed portion of sections still owned by a stem or log.
     for(auto &[key,c]:changes)total+=c.litter;
+    for(auto &[key,source]:foliage.sources())if(source.waves) {
+        auto body=detached.find(key);
+        auto left=cut(key).stage<stump?4:body==detached.end()?0:body->second.pieces;
+        total+=foliage.missing(key,left);
+    }
     return total;
 }
 
@@ -545,7 +575,7 @@ void Harvest::write(records::Writer &out,unsigned seed) const {
         if(it!=detached.end()) {
             auto &log=it->second;
             out.put(log.cells);
-            out.put(log.leaves);
+            out.put(log.leaves+foliage.missing(key,log.pieces)); // WQ10 section witness
             out.put(log.held?(log.onLog?5u:4u):log.released?6u:log.settled?2u:log.rocking?3u:log.omega>0?0u:1u);
             out.real(log.angle);
             out.real(log.pivotY);

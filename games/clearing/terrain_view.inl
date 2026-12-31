@@ -107,13 +107,16 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             // Rebind by stand, including newly restored sparse cut records.
             g.grove=std::move(stand);
             g.logPacket.clear();
+            g.litterView.clear();
             auto data=g.grove->publish();
             records::valid(data.size()<=(land.riverlands()?flora::start:Uplands::crownStart));
             for(auto &[key,cut]:t.timber.entries()) {
                 auto kind=g.grove->trees.at(cut.index).species;
                 data.at(g.grove->speciesWord(cut.index))=HarvestTool::tag(kind,cut);
             }
-            if(t.timber.revision() && !g.axe.selected)
+            for(auto &[id,source]:t.timber.foliage.sources())
+                data.at(g.grove->speciesWord(source.index))|=source.waves<<24;
+            if((t.timber.revision() || t.timber.foliage.persistent()) && !g.axe.selected)
                 g.axe.resume(t,*g.grove,w);
             auto base=Terrain::mapWords+Terrain::tailWords;
             std::vector<Vulkan::Write> trees{{base,data}};
@@ -139,6 +142,12 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         if(land.riverlands()) {
             static_assert(flora::models<=forest::logStart && forest::logEnd<=Uplands::crownStart);
             writes.clear();
+            static_assert(LitterView::end<=Uplands::crownStart);
+            auto &f=t.timber.foliage;
+            if(auto packet=g.litterView.update(f.clouds(),w.eye,w.forward(),f.seconds());!packet.empty()) {
+                writes.push_back({Terrain::mapWords+Terrain::tailWords+LitterView::start,packet});
+                g.profile.pending.upload+=packet.size_bytes();
+            }
             for(auto log:g.logPacket.update(*g.grove,t.timber)) {
                 writes.push_back({Terrain::mapWords+Terrain::tailWords+log.offset,log.words});
                 g.profile.pending.upload+=log.words.size_bytes();
@@ -301,8 +310,18 @@ void drawTerrain(Game &g,Vulkan &renderer) {
                 g.axe.held?(g.axe.onLog?"On a log":"Caught on tree"):t.paused?"Paused":g.axe.settled?"Settled":"Falling",g.axe.remaining,g.axe.pieces);
             else line(14,46,sand,cut.stage==Harvest::stump?"Stump    /    %.3f m3 recovered":"From this stem    %.3f m3",cut.volume);
             line(679,14,cream,"Wood stock    %.3f m3",g.axe.stock);
-            line(679,46,mint,"Crosswind  4.00   Lee  %.2f m/s",g.axe.lee);
-            if(GetTickCount64()<g.until && *g.notice)caption(14,89,g.notice,sand);
+            line(679,46,mint,"Test 4.0   Lee %.2f m/s",g.axe.lee);
+            auto &f=t.timber.foliage;
+            auto key=Harvest::id(land.regionSeed(),stem);
+            if(f.persistent()) {
+                line(14,80,cream,"Shed %u/%u    World  %u aloft    Ground %llu / %llu cells",
+                     f.stage(key),LeafFall::limit(stem.species),f.flying(),
+                     (unsigned long long)f.grounded(),(unsigned long long)f.released());
+                line(679,80,mint,"Drift %s    Here %.2f m/s",f.wind().x>0?"+X":f.wind().x<0?"-X":"off",
+                     length(f.breeze(t,*g.grove,w.eye)));
+            }
+            if(GetTickCount64()<g.until && *g.notice)caption(14,114,g.notice,sand);
+            caption(14,438,"Ctrl+L  Shed    Ctrl+B  Wind    Ctrl+J  Find litter    Ctrl+K / Ctrl+Shift+K  Pines",cream);
             if(g.axe.held)caption(14,470,"Ctrl+;  Approach    Ctrl+X  Saw    Remove support to restart fall    P  Pause",sand);
             else if(g.axe.log)caption(14,470,t.paused?"P Resume     N Step    Ctrl+;  Approach log":
                 g.axe.settled?"Ctrl+;  Approach log    Ctrl+X  Cut section    ;  Next stand":

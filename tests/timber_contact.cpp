@@ -1,5 +1,5 @@
 #include "timber_contact.hpp"
-#include "terrain.hpp"
+#include "harvest_view.hpp"
 #include <chrono>
 #include <iostream>
 #include <source_location>
@@ -139,6 +139,14 @@ int main() {
     auto prop=settle(t,key);
     check(prop.held && prop.onLog && prop.bearing==peer && prop.angle>first.angle);
     replay(true);
+    // Crossed crowns can hide a valid target from the assisted view.
+    Walker grip;
+    t.visitScenic(grip,HarvestTool::approach(t,other),.65);
+    auto aim=HarvestTool::pick(t,*stand,grip);
+    check(aim && aim->onLog && aim->index==support);
+    for(auto &[id,log]:t.timber.logs())
+        for(unsigned j=0;j<10;++j)
+            check(!t.timber.occupied(id,log,grip.eye+grip.forward()*(.1*j)));
     unsigned cuts=0;
     while(t.timber.logs().at(key).held && cuts<3) {
         check(t.timber.gather(peer));

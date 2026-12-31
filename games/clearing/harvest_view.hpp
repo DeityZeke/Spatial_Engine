@@ -48,6 +48,11 @@ struct HarvestTool {
         auto focus=pose.origin+along*(.37*span)+Vec{0,.40*span,0};
         return {focus+across*span+Vec{0,.14*span,0},focus,forest::names[tree.species]};
     }
+    static Geology::View canopy(const forest::Instance &tree,const Rigid &pose) {
+        auto h=(forest::library().report[tree.species].top-12)*tree.scale;
+        auto focus=pose.origin+Vec{0,h*.5,0};
+        return {focus+Vec{.26*h,-.14*h,-.93*h},focus,"Shedding"};
+    }
     // A grip bounds the next cut. For real hits and framing, use the woody
     // parent cells inside that grip, excluding air and detached foliage.
     static void gripCells(const forest::Instance &tree,const Harvest::Log &body,auto visit) {
@@ -87,19 +92,38 @@ struct HarvestTool {
                 // the fallen wood. Prefer an unobstructed side and recheck
                 // the same ground clearance and reach as the actual tool.
                 auto stand=t.stand();
-                for(auto target:targets)for(double offset:{1.93,-1.93}) {
+                // A grippable centre may still be hidden inside a crown.
+                // Check the sight line against the remaining parent cells,
+                // including other logs' branches outside their handles.
+                auto visibility=[&](Vec eye,Vec d) {
+                    int clear=24;
+                    for(auto &[id,log]:t.timber.logs()) {
+                        if(length(log.pose.origin-eye)>log.scale*250+reach)continue;
+                        for(int j=0;j<clear;++j)
+                            if(t.timber.occupied(id,log,eye+d*(j/24.)))clear=j;
+                    }
+                    return clear;
+                };
+                int clearest=-1;
+                auto fallback=body.pose.point(targets.front());
+                Geology::View shot{fallback+Vec{0,2.4,0},fallback,forest::names[tree.species]};
+                for(auto target:targets)for(auto offset:{side*1.93,side*(-1.93),body.pose.y*(-2.25)}) {
                     auto focus=body.pose.point(target);
-                    auto eye=focus+side*offset+Vec{0,2.45,0};
+                    auto eye=focus+offset+Vec{0,2.45,0};
                     if(t.eastern(eye))t.uplands->admit(t.world());
                     eye.y=std::max(eye.y,t.supportHeight(eye.x,eye.z)+.65);
                     auto d=focus-eye;
+                    int clear=visibility(eye,d);
+                    if(clear<=clearest)continue;
                     Walker view{eye,std::atan2(d.x,d.z),std::atan2(d.y,std::hypot(d.x,d.z))};
                     auto chosen=pick(t,*stand,view);
-                    if(chosen && chosen->onLog && chosen->index==body.index)
-                        return {eye,focus,forest::names[tree.species]};
+                    if(chosen && chosen->onLog && chosen->index==body.index) {
+                        shot={eye,focus,forest::names[tree.species]};
+                        clearest=clear;
+                        if(clear>=18)return shot;
+                    }
                 }
-                auto focus=body.pose.point(targets.front());
-                return {focus+Vec{0,2.4,0},focus,forest::names[tree.species]};
+                return shot;
             }
             return overview(tree,pose,state.side);
         }
@@ -112,7 +136,8 @@ struct HarvestTool {
     }
 
 private:
-    Vec point,wind,anchor,wide;
+    Vec point,wind,anchor,wide,crown;
+    double gripRadius{};
     Scene nearbyStems;
     std::uint64_t lastMotion{};
     // The existing five-ray shelter query expects a scene in one frame.
@@ -136,7 +161,7 @@ private:
     void probe(const Terrain &t,const forest::Stand &stand) {
         auto base=nearbyStems.items.size();
         log=settled=held=onLog=false;
-        remaining=0;
+        remaining=gripRadius=0;
         pieces=0;
         for(auto &[key,body]:t.timber.logs()) {
             auto &tree=stand.trees.at(body.index);
@@ -149,6 +174,7 @@ private:
                 remaining=body.volume;
                 pieces=body.pieces;
                 anchor=body.pose.point((body.grip.lo+body.grip.hi)*.5);
+                gripRadius=.5*length(body.grip.hi-body.grip.lo);
             }
         }
         Obstacles obstacle(nearbyStems);
@@ -168,6 +194,7 @@ public:
         stock=t.timber.stock();
         auto pose=frame(t,tree);
         wide=overview(tree,pose,cut.side).eye;
+        crown=canopy(tree,pose).eye;
         auto whole=band(tree);
         auto p=(whole.lo+whole.hi)*.5;
         if(cut.side<2){p.z=whole.hi.z+1.5;wind=pose.z*4.;}
@@ -195,7 +222,7 @@ public:
         if(selected && lastMotion!=t.timber.logRevision())probe(t,stand);
     }
     bool nearby(Vec eye,const forest::Instance &tree) const {
-        return length(eye-tree.p)<7. || length(eye-anchor)<7. || (cut.stage==Harvest::stump && length(eye-wide)<7.);
+        return length(eye-tree.p)<7. || length(eye-anchor)<7.+gripRadius || length(eye-crown)<4. || (cut.stage==Harvest::stump && length(eye-wide)<7.);
     }
     struct Aim {unsigned index,side;bool onLog{};};
     // Called on a key press only. The player aims at the original lower
@@ -265,7 +292,66 @@ public:
                 return;
             }
         }
-        if(auto aim=pick(t,stand,w))inspect(t,stand,aim->index);
+        for(auto &[key,entry]:t.timber.foliage.sources()) {
+            auto &tree=stand.trees.at(entry.index);
+            if(length(canopy(tree,frame(t,tree)).eye-w.eye)<2.) {
+                inspect(t,stand,entry.index);
+                return;
+            }
+        }
+        // A saved inspection of a drifting spray may face only air.
+        // Recover a nearby observation without granting tool reach.
+        const LeafCloud *nearest=nullptr;
+        double best=2.7;
+        for(auto &c:t.timber.foliage.clouds()) {
+            auto offset=c.p-w.eye;
+            double distance=length(offset);
+            if(distance<best && dot(offset,w.forward())>.65*distance) {
+                nearest=&c;
+                best=distance;
+            }
+        }
+        if(nearest) {
+            inspect(t,stand,t.timber.foliage.sources().at(nearest->tree).index);
+            anchor=nearest->p;
+        } else if(auto aim=pick(t,stand,w))inspect(t,stand,aim->index);
+    }
+    void publish(Terrain &t,const forest::Stand &stand,unsigned i) {
+        auto &tree=stand.trees[i];
+        auto key=Harvest::id(t.world().regionSeed(),tree);
+        pending[stand.speciesWord(i)]=tag(tree.species,t.timber.cut(key))|(t.timber.foliage.stage(key)<<24);
+    }
+    const char *shake(Terrain &t,Walker &w) {
+        auto stand=t.stand();
+        if(!stand || t.section)return "Return to the forest first";
+        auto aim=pick(t,*stand,w);
+        auto index=selected;
+        if(index && length(w.eye-crown)<4.)aim.reset();
+        if(aim && !aim->onLog)index=aim->index;
+        else if(!index || (length(w.eye-crown)>=4. && length(w.eye-stand->trees.at(*index).p)>=7.))
+            return "Ctrl+;  Approach a tree first";
+        auto &tree=stand->trees.at(*index);
+        if(!t.timber.shed(t,*index))return LeafFall::limit(tree.species)==2?
+            "No more loose needles":"No more leaves on this stem";
+        inspect(t,*stand,*index);
+        publish(t,*stand,*index);
+        t.visitScenic(w,canopy(tree,frame(t,tree)),.65);
+        return t.paused?"P  Resume to watch the fall":"Ctrl+J  Find fallen foliage";
+    }
+    const char *trace(Terrain &t,Walker &w) {
+        auto clouds=t.timber.foliage.clouds();
+        if(clouds.empty())return "Ctrl+L  Shake a tree first";
+        auto stand=t.stand();
+        auto &last=clouds.back();
+        auto &cloud=*std::max_element(clouds.begin(),clouds.end(),[&](auto &a,auto &b){
+            return (a.tree==last.tree?a.count:0)<(b.tree==last.tree?b.count:0);
+        });
+        auto index=t.timber.foliage.sources().at(cloud.tree).index;
+        inspect(t,*stand,index);
+        auto p=cloud.p;
+        t.visitScenic(w,{p+Vec{.43,1.1,-1.6},p,"Foliage"},.45);
+        anchor=p;
+        return cloud.resting?"Ground litter":"Airborne foliage";
     }
     const char *strike(Terrain &t,const Walker &w) {
         auto stand=t.stand();
@@ -285,7 +371,7 @@ public:
             if(log)return settled?"Stump    Ctrl+;  Approach the log":"Wait for the log to settle";
             return cut.stage==Harvest::stump?"Already harvested":"Cannot cut this stem";
         }
-        pending[stand->speciesWord(i)]=tag(stand->trees[i].species,cut);
+        publish(t,*stand,i);
         return log?"Tree released    Wait for it to settle":"Notch cut    Chips recovered";
     }
 };

@@ -685,6 +685,7 @@ float bankAt(int k) {
 // Negative HUD values are isolated controls for the paired survey.
 #include "forest.glsl"
 #include "ground_cover.glsl"
+#include "litter_view.glsl"
 vec3 landscape(vec3 d,out float distanceM,out float treeDepth,out TreePixel tree) {
     uint diagnostic=uint(inspectMode);
     vec3 n;int m;
@@ -1276,7 +1277,11 @@ void main(){
             c=forestSurface(tree,normalize(ray),treeDepth,c);
             depth=treeDepth;
         }
-        if(styleFlags>=8. && inspectMode==0. && mode==0. && hudOn!=-1.)c=plantSurface(normalize(ray),depth,c);
+        if(styleFlags>=8. && inspectMode==0. && mode==0. && hudOn!=-1.) {
+            float beforePlants=depth;
+            c=plantSurface(normalize(ray),depth,c);
+            c=litterSurface(normalize(ray),depth,c,beforePlants);
+        }
         if(styleFlags>=8. && inspectMode==0.)c=regionalSurface(normalize(ray),depth,c);
         c=tarnSurface(normalize(ray),depth,c);
         if(populated>=2u && inspectMode==0.)c=forkSurface(normalize(ray),depth,c);

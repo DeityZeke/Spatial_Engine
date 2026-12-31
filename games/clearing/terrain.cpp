@@ -530,6 +530,7 @@ void Terrain::advance(bool single) {
     if(limestone && !limestonePaused)limestone->advance();
     if(paused && !single)return;
     if(!timber.logs().empty())timber.tick(*this);
+    if(timber.foliage.persistent())timber.foliage.tick(*this);
     if(uplands)uplands->advance();
     // A retired district cannot receive edits. Its certified relationships
     // remain usable independently of the camera and GPU residency.
@@ -1002,6 +1003,7 @@ const char *Terrain::replace(const Walker &w) {
     return "Returned last piece to its original position";
 }
 static constexpr unsigned withLimestone=0x43565253; // SRVC
+static constexpr unsigned withLeaves=1u<<14; // SRVB sparse foliage, independent of cuts.
 static constexpr unsigned withSkin=1u<<13; // Poses already use sloped Riverlands parcels.
 static constexpr unsigned withHarvest=1u<<12; // Optional SRVB section for edited Riverlands only.
 save::Bytes Terrain::checkpoint(const Walker &w) const {
@@ -1014,7 +1016,7 @@ save::Bytes Terrain::checkpoint(const Walker &w) const {
     out.put(unsigned(local.size()));
     out.data.insert(out.data.end(),local.begin(),local.end());
     out.data.insert(out.data.end(),survey.begin(),survey.end());
-    records::seal(out);
+    records::seal(out,save::Budget::largeField);
     return std::move(out.data);
 }
 save::Bytes Terrain::landscapeRecord(const Walker &w) const {
@@ -1027,7 +1029,7 @@ save::Bytes Terrain::landscapeRecord(const Walker &w) const {
     bool bookmark=section && beforeSlice && eastern(beforeSlice->eye);
     out.put(unsigned(paused)|(landmark>=54 && eastern(w.eye)?(landmark-53)<<1:0)|
             (bookmark?256u:0u)|(gallery?(512u|(unsigned(torch)<<10)):0u)|
-            (timber.revision()?withHarvest:0u)|(ground.riverlands()?withSkin:0u));
+            (timber.foliage.persistent()?withLeaves:0u)|(timber.revision()?withHarvest:0u)|(ground.riverlands()?withSkin:0u));
     if(bookmark) {
         out.vec(beforeSlice->eye);
         out.real(beforeSlice->yaw);out.real(beforeSlice->pitch);
@@ -1038,11 +1040,12 @@ save::Bytes Terrain::landscapeRecord(const Walker &w) const {
         out.data.insert(out.data.end(),gas.begin(),gas.end());
     }
     if(timber.revision())timber.write(out,ground.regionSeed());
+    if(timber.foliage.persistent())timber.foliage.write(out);
     auto region=uplands->checkpoint();
     out.put(unsigned(region.size()));
     out.data.insert(out.data.end(),region.begin(),region.end());
     out.data.insert(out.data.end(),prior.begin(),prior.end());
-    records::seal(out);
+    records::seal(out,save::Budget::largeField);
     return std::move(out.data);
 }
 save::Bytes Terrain::districtRecord(const Walker &w) const {
@@ -1113,7 +1116,7 @@ save::Bytes Terrain::surveyRecord(const Walker &w) const {
     return std::move(joint.data);
 }
 Terrain Terrain::restore(records::View bytes,Walker &camera) {
-    auto r=records::openChecked(bytes);
+    auto r=records::openChecked(bytes,save::Budget::largeField);
     auto tag=r.get();
     std::optional<examples::RockSite> pools;
     bool pausedPools=false;
@@ -1122,11 +1125,11 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
         records::valid(pause<=1);
         pausedPools=pause!=0;
         pools=examples::RockSite::restore(r.take(r.get()));
-        r=records::openChecked(r.rest);
+        r=records::openChecked(r.rest,save::Budget::largeField);
         tag=r.get();
         records::valid(tag!=withLimestone);
     }
-    records::View east,galleryData,harvestData;
+    records::View east,galleryData,harvestData,leafData;
     unsigned eastControl=0,galleryLamp=0;
     bool skinPose=false;
     std::optional<Walker> easternReturn;
@@ -1157,6 +1160,12 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
             harvestData=r.take(r.get());
             records::valid(!harvestData.empty());
             eastControl&=~withHarvest;
+        }
+        if(eastControl&withLeaves) {
+            records::valid(profile==unsigned(Uplands::Recipe::wild) && skinPose);
+            leafData=r.take(r.get());
+            records::valid(!leafData.empty());
+            eastControl&=~withLeaves;
         }
         east=r.take(r.get());
         r=records::openChecked(r.rest);
@@ -1310,6 +1319,13 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
         if(!harvestData.empty()) {
             records::valid(g.riverlands());
             result.timber=Harvest::read(harvestData,g.regionSeed(),*result.stand());
+        }
+        if(!leafData.empty()) {
+            records::valid(g.riverlands());
+            auto &f=result.timber.foliage;
+            f=LeafFall::read(leafData,g.regionSeed(),*result.stand(),result.timber);
+            for(auto &[key,log]:result.timber.detached)log.leaves-=f.missing(key,log.pieces);
+            for(auto &c:f.debris)if(c.resting)f.fit(result,c);
         }
         if(easternReturn) {
             auto &home=*easternReturn;
