@@ -1,4 +1,4 @@
-#include "terrain.hpp"
+#include "pick_comparison.hpp"
 #include <bit>
 #include <chrono>
 #include <iostream>
@@ -13,8 +13,8 @@ int main() {
     Walker w;
     std::cout<<"site,state,pass,mode,prepare_us,rays,ns_ray,hits,checksum\n";
     auto run=[&](const char *site,const char *state,double cost=0.) {
-        uint64_t control=0;
         std::array<Walker,4096> rays;
+        std::vector<survey_check::Result> reference(rays.size()),results(rays.size());
         int i=0;
         for(auto &r:rays) {
             r=w;
@@ -25,19 +25,20 @@ int main() {
         for(int rep=0;rep<7;++rep)for(int j=0;j<2;++j) {
             bool reuse=(rep+j)%2;
             auto mode=reuse?Terrain::Picking::reuse:Terrain::Picking::provider;
+            auto start=Clock::now();
+            for(size_t k=0;k<rays.size();++k)results[k]=t.target(rays[k],mode);
+            double time=us(start);
+            if(!rep && !j)reference=results;
+            else records::valid(survey_check::sameBatch(reference,results));
+            // Keep the historical CSV fields for comparison only.
             unsigned hits=0;
             uint64_t hash=0;
-            auto start=Clock::now();
-            for(auto &r:rays) {
-                auto q=t.target(r,mode);
+            for(const auto &q:results) {
                 hash=std::rotl(hash,3);
                 if(!q)continue;
                 ++hits;
                 hash^=std::bit_cast<uint64_t>(q->metres)^unsigned(q->kind);
             }
-            double time=us(start);
-            if(!rep && !j)control=hash;
-            else records::valid(hash==control);
             std::cout<<site<<','<<state<<','<<rep<<','<<(reuse?"reuse":"direct")<<','<<cost
                      <<','<<rays.size()<<','<<1000.*time/rays.size()<<','<<hits<<','<<hash<<'\n';
         }

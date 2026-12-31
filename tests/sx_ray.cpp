@@ -120,6 +120,22 @@ int main() {
         rays.push_back({o,d,random()*30+31});
     }
     verify(32,scene,rays);
+    // Adding the integer lane offset can round up to the next half-open cell.
+    for(int axis:{0,1}) {
+        const Cell corners[]={{{1,0,0},1},{{0,1,0},1}};
+        Grid grid(4,corners,packed);
+        Work work;
+        std::array<Ray,16> packet;
+        std::array<Hit,16> out;
+        double edge=std::nextafter(1.,0.);
+        Vec p{axis?.25:edge,axis?edge:.25,-1};
+        for(int i=0;i<16;++i)
+            packet[i]={p+Vec{double(i&3),double(i>>2),0},{0,0,1},6};
+        try{grid.packet(packet,out,work);}
+        catch(const std::runtime_error &){continue;}
+        std::cerr<<"rounded packet changed lane ownership on axis "<<axis<<'\n';
+        return 1;
+    }
     {
         Grid grid(32,scene,packed);
         Work w;

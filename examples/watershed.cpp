@@ -241,18 +241,46 @@ Liquid Watershed::inventory() const {
     for(int k=0;k<triangles;++k)if(auto c=find(k))sum.add(c->batch);
     return sum;
 }
-void Watershed::recover() {
+bool Watershed::recover() {
+    if(stopped)return false;
+    tank=inventory();
+    clearWater();
+    return true;
+}
+void Watershed::clearWater() {
     stencil=std::vector<Link>{};stale=true;
-    tank=inventory();feeding=false;last={};active.fill(0);
+    feeding=false;last={};active.fill(0);
     for(auto &p:pages)p=Page{};
     for(auto &c:cells){c.stage=c.a;c.batch={};}
 }
 void Watershed::advance(bool halfStep) {
     if(!feeding && tank.kg>=supply*1000-1.e-7)return;
-    if(++tick<6)return;
+    if(tick<5){++tick;return;}
+    if(halfStep && partitioned()) {
+        // The optional half-step control has two commits in one caller tick.
+        // The second frontier depends on the first, so retain a rollback image.
+        auto prior=pages;
+        auto priorActive=active;
+        auto priorTank=tank;
+        auto priorFeeding=feeding;
+        auto previous=last;
+        try {stepRegions(.05);stepRegions(.05);}
+        catch(...) {
+            pages=std::move(prior);active=priorActive;stale=true;
+            tank=priorTank;feeding=priorFeeding;last=previous;
+            throw;
+        }
+    } else if(halfStep){step(.05);step(.05);}
+    else if(partitioned()) {
+        auto previous=last;
+        try {stepRegions(.1);}
+        catch(...) {
+            last=previous;
+            for(auto &p:pages)if(!p.wet)p=Page{};
+            throw;
+        }
+    } else step(.1);
     tick=0;
-    if(halfStep){step(.05);step(.05);}
-    else step(.1);
 }
 double Watershed::transfer(Face &edge,double dt) const {
     auto [a,b,u,v,w]=edge;
@@ -276,7 +304,6 @@ double Watershed::transfer(Face &edge,double dt) const {
     return q*w*dt*1000.;
 }
 void Watershed::step(double dt) {
-    if(partitioned()){stepRegions(dt);return;}
     last={};last.edges=int(faces.size());
     // Integrate the diffusive (zero retained momentum) shallow flux
     // along each inclined shared edge. The stage difference is constant
@@ -427,16 +454,20 @@ void Watershed::stepRegions(double dt) {
         touch(f.a).out+=kg;
         touch(f.b).in+=kg;
     });
+    // Admit every destination before the first debit. The commit then
+    // uses resident pages only, including a newly opened source.
+    bool inject=feeding && !suspended(owner(nozzle));
+    if(inject)touch(nozzle);
     eachSetBit(touched,[&](int k){
         auto &l=ledger[k];
-        auto c=find(k);
-        double kg=c?c->batch.kg:0.;
+        auto &c=access(k);
+        double kg=c.batch.kg;
         if(l.out)l.out=std::min(1.,kg/l.out);
-        if(l.in)l.in=std::clamp((capacity(k,ceiling)*1000.-kg)/l.in,0.,1.);
+        if(l.in)l.in=std::clamp((capacity(c,ceiling)*1000.-kg)/l.in,0.,1.);
     });
     // No received liquid can be sent out in this sweep.
     auto receive=[&](int k,Liquid parcel) {
-        auto &dst=touch(k);
+        auto &dst=ledger[k];
         dst.kg+=parcel.kg;dst.heat+=parcel.joules;
     };
     for(int i=0;i<size;++i) {
@@ -447,15 +478,14 @@ void Watershed::stepRegions(double dt) {
         if(owner(a)!=owner(b) && parcel.kg){++last.crossings;last.acrossKg+=parcel.kg;}
         receive(b,parcel);
     }
-    if(feeding && !suspended(owner(nozzle))) {
+    if(inject) {
         auto &c=access(nozzle);
-        double room=capacity(c,ceiling)*1000.-c.batch.kg-touch(nozzle).kg;
+        double room=capacity(c,ceiling)*1000.-c.batch.kg-ledger[nozzle].kg;
         receive(nozzle,tank.take(std::max(0.,std::min({room,dt*650.,tank.kg}))));
         if(!tank.kg)feeding=false;
     }
     eachSetBit(touched,[&](int k){
         auto &l=ledger[k];
-        if(!l.kg && !find(k))return;
         auto &c=access(k);
         c.batch.add({l.kg,l.heat});
         c.stage=level(c);
@@ -488,7 +518,7 @@ save::Bytes Watershed::checkpoint() const {
 }
 void Watershed::load(records::View bytes) {
     auto r=records::openChecked(bytes);
-    auto t=*this;t.recover();
+    auto t=*this;t.clearWater();
     valid(r.get()==unsigned(source));
     t.tick=r.get();auto on=r.get();valid(t.tick>=0 && t.tick<6 && (on>>1)<(partitioned()?1u<<regions:1u));
     t.feeding=bool(on&1);t.stopped=on>>1;

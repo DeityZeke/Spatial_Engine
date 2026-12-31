@@ -1,0 +1,12 @@
+sample,half,existing_pages,fail_after,delta_kg,delta_J,intact,retry
+before-alloc,0,0,0,0,0,0,0
+before-alloc,0,1,0,-6.21267e-05,-3.11626,0,0
+before-alloc,1,0,0,0,0,0,0
+before-alloc,1,1,0,-6.21751e-06,-0.31192,0,0
+step2-alloc,0,0,0,0,0,1,1
+step2-alloc,0,1,0,0,0,1,1
+step2-alloc,1,0,0,0,0,1,1
+step2-alloc,1,0,1,0,0,1,1
+step2-alloc,1,1,0,0,0,1,1
+step2-alloc,1,1,1,0,0,1,1
+step2-alloc,1,1,2,0,0,1,1

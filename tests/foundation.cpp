@@ -176,6 +176,53 @@ void opening(int kind, Vec shift) {
     read(current, 0, 2, 1.875);
     read(closed, 0, 2, 1.875);
 }
+void panelEdges() {
+    // A rectangular vent panel used to leak across the decimal diagonal.
+    for (int axis = 0; axis < 3; ++axis) {
+        auto orient = [=](Vec p) { return Vec{p[(axis+1)%3],p[(axis+2)%3],p[axis]}; };
+        int normal = (4 - axis) % 3;
+        Box channel{orient({-1,-1,-1}), orient({-.1,-.3,1})};
+        Scene mesh;
+        meshBox(mesh, {orient({-1,-1,0}), orient({-.1,-.3,.1})}, 7, 0);
+        auto front = mesh.first(orient({-.55,-.65,-1}),orient({0,0,1}),2);
+        CHECK(front.closestKnown && front.closestKnown->metres == 1);
+        // Keep only the front face, regardless of meshBox's emission order.
+        std::erase_if(mesh.items, [&](const Item &item) {
+            auto box = item.bounds();
+            return box.lo[normal] != 0 || box.hi[normal] != 0;
+        });
+        CHECK(mesh.items.size() == 2);
+        for (int winding : {0,1}) {
+            if (winding) for (auto &item : mesh.items) {
+                auto &t = std::get<Triangle>(item.shape);
+                std::swap(t.b,t.c);
+            }
+            Obstacles indexed(mesh);
+            CHECK(mesh.opening(channel,normal)->area == 0);
+            for (double z : {-1.,1.}) {
+                Vec d = orient({0,0,-z});
+                for (double x : {std::nextafter(-.55,-1.),-.55,std::nextafter(-.55,0.)}) {
+                    Vec origin = orient({x,-.65,z});
+                    auto hit = mesh.first(origin,d,1);
+                    CHECK(hit.closestKnown && hit.closestKnown->metres == 1);
+                    CHECK(indexed.distance(origin,d,1) == 1);
+                    CHECK(!mesh.first(origin,d,std::nextafter(1.,0.)).closestKnown);
+                }
+                auto outside = orient({std::nextafter(-.1,0.),-.65,z});
+                CHECK(!mesh.first(outside,d,2).closestKnown && !indexed.distance(outside,d,2));
+                auto start = orient({-.8,-.775,z}), slope = orient({.25,.125,-z});
+                auto hit = mesh.first(start,slope,2);
+                CHECK(hit.closestKnown && std::abs(hit.closestKnown->metres-length(slope)) < 1.e-12);
+                CHECK(std::abs(indexed.distance(start,slope,2).value()-length(slope)) < 1.e-12);
+            }
+        }
+        Scene gap;
+        constexpr double width = 0x1p-40;
+        meshBox(gap,{orient({-1,-1,0}),orient({-.5,-.3,.1})},1,0);
+        meshBox(gap,{orient({-.5+width,-1,0}),orient({-.1,-.3,.1})},2,0);
+        CHECK(gap.opening(channel,normal)->area == width*.7);
+    }
+}
 void layerControls() {
     LayeredAir air{{69, 12, 0}, {6, 12, 0}, 12};
     const ThermalShell insulated{180000, 250, 0};
@@ -289,6 +336,7 @@ int main() {
     exposedFaces();
     oxygenControls();
     parcelControls();
+    panelEdges();
     layerControls();
     CHECK(index(-pitch) == -1 && index(-.00001) == -1 && index(0) == 0 && index(pitch) == 1);
     CHECK(index(-limit * pitch) == -limit);

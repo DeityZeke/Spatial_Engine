@@ -2,6 +2,13 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-30 · Independent review of SX1 and shared geometry
+
+- Base `ff0d109`. [Reproductions, before/after tables, tradeoffs and CSVs](../benchmarks/results/Review_SX1.md). Nathan requested a critical independent review and measurements for each fix. Keep testing the adverse case alongside ordinary successful workloads.
+- A shared diagonal made a sealed decimal mesh panel appear 0.63 m² open. The shared CPU query now checks projected edges and skips unreachable planes. Repeated direct box queries improved, indexed boxes and isolated triangle pairs had small costs. Preserve narrow-gap tests. No save version changed.
+- Failed survey population preserves the old provider, save and prepared pages. Reed Hollow refuses whole recovery during suspension. Admit receiver pages before debiting water and heat, keep the tick due on allocation failure. The optional regional half-step control copies live pages for rollback. Whole-sheet replay and injected failures cover these limits.
+- SX1 now checks ordered pick results, rounded packet lanes, full-width sorted bounds and seven fresh ray builds. Avoid treating a single crossover as a policy. Played the cabin and survey in both clients. Fresh and older WQ6 saves replayed. WQ7 remains the next world milestone.
+
 ## 2026-12-30 · SX1 · Addresses, query evidence and traversal
 
 - Started at `fdee2ad`. [Decisions, client screenshots, raw comparisons and follow-ups](../benchmarks/results/SX1.md) · [addresses](../benchmarks/results/SX_Address.md) · [planes](../benchmarks/results/SX_Bits.md) · [rays](../benchmarks/results/SX_Ray.md) · [frame traces](../benchmarks/results/SX_Pacing.md). WQ7 paused during this investigation. Master v0.3 and saves unchanged. Baseline 375 passes, final 107 engine-only + 141 CPU + 141 Vulkan. SP-10–14 and RW-56–61 record scope.

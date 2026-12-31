@@ -2,6 +2,8 @@
 
 30 December 2026 · [Raw runs](sx1/rays.csv) · [Benchmark](../sx_ray.cpp) · [Trial code](../sx_ray.hpp) · [Correctness checks](../../tests/sx_ray.cpp)
 
+The [code review rerun](Review_SX1.md) checks rounded packet offsets and measures seven fresh constructions in alternating grid order. The original tables below use the earlier single-construction protocol.
+
 **Repeated probes of an immutable sculpted asset benefited from compact, ranked masks.** On the stove their extra build time took roughly 199,000 oblique rays to recover against a direct directory of 16³ blocks. For an occasional pick the simpler directory remains attractive. A much larger gain occurred when sixteen parallel rays shared exactly one aligned column of blocks. That result applies to orthographic probes with a specific layout.
 
 ## Reproduction and scope

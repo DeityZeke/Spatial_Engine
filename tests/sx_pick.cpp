@@ -1,4 +1,4 @@
-#include "terrain.hpp"
+#include "../benchmarks/pick_comparison.hpp"
 #include <iostream>
 #include <random>
 
@@ -7,12 +7,7 @@ using namespace clearing;
 using records::valid;
 void compare(const Terrain &t,Walker w) {
     auto a=t.target(w,Terrain::Picking::provider),b=t.target(w);
-    valid(bool(a)==bool(b));
-    if(!a)return;
-    valid(a->cell==b->cell && a->metres==b->metres && a->kind==b->kind &&
-          a->region==b->region && a->passage==b->passage && bool(a->shaped)==bool(b->shaped));
-    if(a->shaped)valid(a->shaped->knot==b->shaped->knot &&
-                       a->shaped->face.part==b->shaped->face.part);
+    valid(survey_check::samePick(a,b));
 }
 void sweep(const Terrain &t,Walker w) {
     auto saved=t.world().checkpoint();
@@ -35,6 +30,26 @@ int main() {
     sweep(t,w);
     auto hit=t.target(w);
     valid(hit && hit->kind==Rock::copper && t.resident(hit->cell)==Rock::copper);
+    auto pristine=t.checkpoint(w);
+    bool rejected=false;
+    try { t.populate(true,true,3701,false,Uplands::Recipe::incised); }
+    catch(const std::invalid_argument &) { rejected=true; }
+    valid(rejected && !t.uplands && t.checkpoint(w)==pristine);
+    valid(t.resident(hit->cell)==hit->kind);
+    Walker original;
+    auto copy=Terrain::restore(t.checkpoint(w),original);
+    valid(copy.checkpoint(original)==pristine);
+    // Two identical hits a raster row apart cancel in the former rotating XOR.
+    std::array<survey_check::Result,65> empty{},pair{};
+    pair[0]=pair[64]=hit;
+    valid(!survey_check::sameBatch(empty,pair));
+    auto changed=pair;
+    ++changed[0]->cell[0];
+    valid(!survey_check::sameBatch(pair,changed));
+    pair[0]->shaped.emplace();
+    changed=pair;
+    ++changed[0]->shaped->face.plane;
+    valid(!survey_check::sameBatch(pair,changed));
     t.excavate(w);
     valid(t.world().count()==1 && t.resident(hit->cell)==Rock::unknown);
     sweep(t,w);

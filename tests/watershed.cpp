@@ -107,11 +107,22 @@ int main() {
         auto held=pages.owned(region);
         check(held>0 && !pages.change(pages.source,-4));
         auto stopped=pages.checkpoint();
+        check(!pages.recover() && pages.checkpoint()==stopped && pages.owned(region)==held);
+        auto drained=ref;
+        check(drained.recover());
+        pages.load(drained.checkpoint());
+        check(!pages.suspended(region) && !pages.resident());
         pages.load(stopped);
+        check(pages.checkpoint()==stopped);
+        for(int bad:{-1,W::regions,32}) {
+            try{pages.suspended(bad);}
+            catch(const std::invalid_argument &){continue;}
+            check(false);
+        }
         for(int i=0;i<180;++i)pages.advance();
         check(pages.last.blocked>0 && pages.owned(region)==held && pages.suspended(region));
         balance(pages);
-        pages.suspend(region,false);pages.recover();
+        pages.suspend(region,false);check(pages.recover());
         balance(pages);check(!pages.resident());
         w.advance();check(dry==w.checkpoint());
         if(seed==9187){check(w.trench.empty());continue;}

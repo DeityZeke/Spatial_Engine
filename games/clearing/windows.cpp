@@ -305,7 +305,7 @@ struct Game {
                 auto &s=*u.hollow;
                 s.feeding=s.reserve()>0 && !s.feeding;
                 notice=s.feeding?"Spring open":"Spring closed";
-            } else if(k=='K'){u.hollow->recover();notice="Recovered all hollow water";}
+            } else if(k=='K')notice=u.hollow->recover()?"Recovered all hollow water":"Resume suspended regions first";
             else {
                 for(int step=0;step<7200;++step)terrain->advance(true);
                 notice="Advanced terrain sites by 120 s";

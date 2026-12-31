@@ -27,7 +27,7 @@ These comparisons have different scopes. A ray timing cannot predict a displayed
 
 The CPU window already contains exact geology material codes, eight cells per word. After excluding eastern station terrain and shaped regions, the crosshair checks the page coordinates, vertical range and slab dirty bit. Any miss or unknown code goes directly to the provider. An edit invalidates the affected band before the next query. Changing the generator on a prepared survey now retires all old page identities. No pick loads a page or queries a GPU buffer. The exact shaped intersection, 14 m limit and simultaneous axis crossings remain intact.
 
-Each row gives the median of seven alternating pairs of 4,096 rays. Timings include the complete pick. CPU preparation is shown separately because the display already does that work. The cold runs issue no preparation. Each timed pass compares hit count and depth/material digest.
+Each row gives the median of seven alternating pairs of 4,096 rays. Timings include the complete pick. CPU preparation is shown separately because the display already does that work. The cold runs issue no preparation. The original driver printed a hit count and checked a rotating digest. Two wrong hits could cancel. The [review rerun](Review_SX1.md) compares every result in order, including shaped faces.
 
 | Pose | Hits | Provider ns/ray | Reuse ns/ray | Page work before batch |
 |---|---:|---:|---:|---|
@@ -81,7 +81,7 @@ The [WQ6 phases](Regions.md#paired-experiment) run from identical beds. Three ro
 | 7793 | 7.275 | 7.088 | 7.124 | 2,782 |
 | 9187 | 9.012 | 8.836 | 9.045 | 3,788 |
 
-Rows saved about 1.7–3.2% across the twelve wet phases. The effect is small. Rows also remove the 384-byte temporary edge set and its second scan. The comparison policy and empty vector add 32 bytes to this fixture versus WQ6. The active default retains no link allocation. Physical save records matched across all strategies and repeats at each phase boundary. The tests also cover every 3 × 2 wet pattern, 2,048 randomized 32 × 32 patterns, half steps, edits, reload, suspension, recovery and restart. Existing whole-domain comparisons still apply.
+The twelve phase medians favored rows by about 1.7–3.2%. Rows won 34 of 36 individual pairs. The effect is small. Rows also remove the 384-byte temporary edge set and its second scan. The comparison policy and empty vector add 32 bytes to this fixture versus WQ6. The active default retains no link allocation. Physical save records matched across all strategies and repeats at each phase boundary. The tests also cover every 3 × 2 wet pattern, 2,048 randomized 32 × 32 patterns, half steps, edits, reload, suspension, recovery and restart. Existing whole-domain comparisons still apply.
 
 A missing external sheet carries no implied water or dry status. The ordered helper assumes complete coverage of a bounded rectangle. Keep independently admitted seams explicit in WQ7.
 

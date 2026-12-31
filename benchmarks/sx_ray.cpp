@@ -105,10 +105,10 @@ void same(Hit h,Hit expected) {
     check(h.value==expected.value && h.p==expected.p &&
           (!h.value || std::abs(h.entry-expected.entry)<1.e-9));
 }
-template<bool bundle=false,class F> void measure(const Batch &s,const std::vector<Hit> &control,const char *label,
+template<bool bundle=false,class F> void measure(int rep,const Batch &s,const std::vector<Hit> &control,const char *label,
                               size_t bytes,double prepare,F trace,size_t withScratch=0) {
     std::vector<Hit> out(s.rays.size());
-    for(int rep=-1;rep<7;++rep) {
+    for(int batch=0;batch<2;++batch) {
         Work w;
         auto start=Clock::now();
         if constexpr(bundle) {
@@ -120,19 +120,13 @@ template<bool bundle=false,class F> void measure(const Batch &s,const std::vecto
             same(out[i],control[i]);
             hits+=out[i].value!=0;
         }
-        if(rep<0)continue;
+        if(!batch)continue;
         std::cout<<s.name<<','<<label<<','<<rep<<','<<s.cells.size()<<','<<out.size()<<','
                  <<hits<<','<<bytes<<','<<withScratch<<','<<prepare<<','<<us<<','<<us*1000/out.size()<<','
                  <<w.coarse<<','<<w.fine<<','<<w.masks<<','<<w.exact<<','<<w.rejected<<'\n';
     }
 }
-void run(const Batch &s,bool boxes=false,bool bundle=false) {
-    std::vector<Hit> expected;
-    {
-        Grid control(s.width,s.cells,dda);
-        Work w;
-        for(size_t i=0;i<s.rays.size();++i)expected.push_back(control.trace(s.local(i),w));
-    }
+void pass(int rep,const Batch &s,const std::vector<Hit> &expected,bool boxes,bool bundle) {
     if(boxes) {
         spatial::Scene scene;
         for(auto [p,v]:s.cells) {
@@ -146,7 +140,7 @@ void run(const Batch &s,bool boxes=false,bool bundle=false) {
             auto c=s.cells.at(h.id-1);
             return Hit{c.p,c.value,h.metres};
         };
-        measure(s,expected,"scene",sizeof(scene)+scene.items.capacity()*sizeof(spatial::Item),0,
+        measure(rep,s,expected,"scene",sizeof(scene)+scene.items.capacity()*sizeof(spatial::Item),0,
                 [&](size_t i,Work &){
                     auto r=s.local(i);
                     return convert(scene.first(r.p,r.d,r.end));
@@ -158,27 +152,38 @@ void run(const Batch &s,bool boxes=false,bool bundle=false) {
         indexed.indexPlacements();
         auto us=elapsed(start);
         auto bytes=sizeof(indexed)+indexed.storageBytes()+sizeof(*geometry)+geometry->storageBytes();
-        measure(s,expected,"bounds",bytes,us,[&](size_t i,Work &){
+        measure(rep,s,expected,"bounds",bytes,us,[&](size_t i,Work &){
             auto r=s.local(i);
             return convert(indexed.first(r.p,r.d,r.end));
         });
     }
     constexpr const char *names[]={"direct","dda","hdda","prefix","footprint","axis","paged","line","mvx16","packed","axial","tight"};
-    for(auto mode:{direct,dda,hdda,prefix,footprint,axis,paged,line,mvx16,packed,axial,tight}) {
+    std::array modes{direct,dda,hdda,prefix,footprint,axis,paged,line,mvx16,packed,axial,tight};
+    if(rep%2)std::reverse(modes.begin(),modes.end());
+    for(auto mode:modes) {
         if(!s.aligned && alignedOnly(mode))continue;
         if(s.width>256 && (mode==direct || mode==paged || mode==line || mode==mvx16))continue;
         auto start=Clock::now();
         Grid g(s.width,s.cells,mode);
         auto us=elapsed(start);
-        measure(s,expected,names[mode],g.counted(),us,[&](size_t i,Work &w){
+        measure(rep,s,expected,names[mode],g.counted(),us,[&](size_t i,Work &w){
             return g.trace(s.local(i),w);
         },g.highWater());
         if(bundle && mode==packed) {
-            measure<true>(s,expected,"packet",g.counted(),us,[&](size_t i,std::span<Hit,16> out,Work &w){
+            measure<true>(rep,s,expected,"packet",g.counted(),us,[&](size_t i,std::span<Hit,16> out,Work &w){
                 g.packet(std::span<const Ray,16>(s.rays.data()+i,16),out,w);
             },g.highWater());
         }
     }
+}
+void run(const Batch &s,bool boxes=false,bool bundle=false) {
+    std::vector<Hit> expected;
+    {
+        Grid control(s.width,s.cells,dda);
+        Work w;
+        for(size_t i=0;i<s.rays.size();++i)expected.push_back(control.trace(s.local(i),w));
+    }
+    for(int rep=0;rep<7;++rep)pass(rep,s,expected,boxes,bundle);
 }
 } // namespace
 

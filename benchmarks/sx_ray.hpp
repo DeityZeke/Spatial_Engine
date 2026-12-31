@@ -362,6 +362,10 @@ public:
               r.p.z==(r.d.z>0?-1:side+1) && r.end==side+2);
         int x=int(r.p.x),y=int(r.p.y);
         check(!(x&3) && !(y&3));
+        // Offsets 0..3 are exact integers. Rounding can put a lane on
+        // its far boundary. Spacing below these positive integer edges
+        // only grows, so test the furthest sum on each axis once.
+        check(r.p.x+3<x+4 && r.p.y+3<y+4);
         for(int i=0;i<16;++i)
             check(rays[i].d==r.d && rays[i].end==r.end &&
                   rays[i].p==r.p+Vec{double(i&3),double(i>>2),0});

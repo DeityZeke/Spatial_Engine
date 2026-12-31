@@ -33,7 +33,10 @@ public:
     const auto &wetMask() const {return active;}
     // An explicit physical suspension. Retiring display geometry never calls this.
     void suspend(int id,bool paused);
-    bool suspended(int id) const {return stopped&(1u<<id);}
+    bool suspended(int id) const {
+        spatial::records::valid(id>=0 && id<regions);
+        return stopped&(1u<<id);
+    }
     double owned(int id) const;
     int source=-1;
     std::vector<int> trench; // one 250 mm stroke per entry
@@ -49,7 +52,8 @@ public:
     double capacity(int k,double head) const;
     double around(int vertex) const;
     spatial::Liquid inventory() const;
-    void recover();
+    // Whole-catchment recovery requires every region to be available.
+    bool recover();
     void advance(bool halfStep=false);
     bool change(int v,int delta,bool full=false);
     size_t storageBytes() const;
@@ -90,6 +94,7 @@ private:
     int tick=0,nozzle=-1;
     std::vector<int> heads,parents;
     void rebuild(int edit,bool propagate=false,bool full=false);
+    void clearWater();
     void step(double dt);
     void stepRegions(double dt);
 };

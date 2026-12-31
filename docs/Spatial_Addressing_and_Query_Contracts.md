@@ -88,6 +88,8 @@ World bounds project the local box half-extents through the absolute basis and a
 
 Cell ownership is not geometric contact. Adjacent half-open cells have unique point ownership but can touch. Define whether a query includes zero-distance contacts, inside starts, tangencies, simultaneous axis crossings, boundary-only intersections or positive-measure overlap. A ray at x=0 heading left immediately enters cell -1 after its origin; the origin belongs to cell 0. A ray along an exact cell face needs a declared contact policy, not accidental results from iteration order. Stable tie-breaking is required when the operation promises a unique ordered result.
 
+For two-sided triangle surfaces, the CPU first-hit query projects ray-relative endpoints onto the plane perpendicular to the dominant coordinate axis along the ray. Both triangles sharing an edge test the same endpoints. Reversing the edge reverses its sign, and either side accepts zero. Exact distance ties retain the existing ID rule. The [decimal panel tests](../tests/foundation.cpp) cover vents and narrow gaps on the tested floating-point build. Near-degenerate triangles, extreme scales and alternative floating-point contraction modes have no exactness guarantee.
+
 | Operation | Required meaning |
 |---|---|
 | First hit | Closest qualifying intersection under the declared contact and tie policy; certify no unresolved closer candidate. |

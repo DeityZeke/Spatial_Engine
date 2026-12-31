@@ -55,7 +55,7 @@ std::vector<GridBox> GridBox::subtract(const GridBox &cut) const {
 
 namespace {
 constexpr double inf = std::numeric_limits<double>::infinity();
-double intersect(Box b, Vec o, Vec d, bool gap = false) {
+double intersect(Box b, Vec o, Vec d, double reach, bool gap = false) {
     double entry = -inf, exit = inf;
     for (int i = 0; i < 3; i++) {
         if (d[i] == 0) {
@@ -66,21 +66,45 @@ double intersect(Box b, Vec o, Vec d, bool gap = false) {
         double a = (b.lo[i] - o[i]) / d[i], z = (b.hi[i] - o[i]) / d[i];
         entry = std::max(entry, std::min(a, z));
         exit = std::min(exit, std::max(a, z));
+        if (entry > reach || entry >= exit)
+            return inf;
     }
-    if (exit < 0 || entry >= exit)
+    if (exit < 0)
         return inf;
     return gap ? std::max(0., entry) : entry < 0 ? exit : entry;
 }
-double intersect(GridBox g, Vec o, Vec d) {
-    return intersect(g.bounds(), o, d);
+double intersect(GridBox g, Vec o, Vec d, double reach) {
+    return intersect(g.bounds(), o, d, reach);
 }
-double intersect(Triangle t, Vec o, Vec d) {
-    Vec u = t.b - t.a, v = t.c - t.a, p = cross(d, v), s = o - t.a, q = cross(s, u);
-    double det = dot(u, p);
+double intersect(const Triangle &t, Vec o, Vec d, double reach) {
+    Vec n = cross(t.b - t.a, t.c - t.a);
+    double det = dot(n, d);
     if (det == 0)
         return inf;
-    double a = dot(s, p) / det, b = dot(d, q) / det, r = dot(v, q) / det;
-    return a >= 0 && b >= 0 && a + b <= 1 && r >= 0 ? r : inf;
+    double r = dot(n, t.a - o) / det;
+    if (r < 0 || r > reach)
+        return inf;
+    // Project along the ray onto its dominant coordinate plane. Each
+    // shared edge uses the same two endpoint projections in reverse.
+    int k = std::abs(d.x) > std::abs(d.y) ? 0 : 1;
+    if (std::abs(d.z) > std::abs(d[k]))
+        k = 2;
+    int i = (k + 1) % 3, j = (k + 2) % 3;
+    struct Point { double x, y; };
+    auto project = [&](Vec a) {
+        return Point{a[i] * d[k] - a[k] * d[i], a[j] * d[k] - a[k] * d[j]};
+    };
+    auto edge = [](Point a, Point b) {
+        // Round both products before subtraction to preserve antisymmetry.
+        double left = a.x * b.y;
+        double right = a.y * b.x;
+        return left - right;
+    };
+    auto a = project(t.a - o), b = project(t.b - o), c = project(t.c - o);
+    double ab = edge(a, b), bc = edge(b, c), ca = edge(c, a);
+    if ((ab < 0 || bc < 0 || ca < 0) && (ab > 0 || bc > 0 || ca > 0))
+        return inf;
+    return r;
 }
 } // namespace
 namespace {
@@ -399,7 +423,7 @@ void Obstacles::probe(Vec o, Vec d, double &reach, std::optional<Hit> &hit, doub
             continue;
         }
         for (size_t j = node.begin; j < node.begin + node.count; j++) {
-            double t = std::visit([&](const auto &s) { return intersect(s, o, d); }, items[j].shape);
+            double t = std::visit([&](const auto &s) { return intersect(s, o, d, reach); }, items[j].shape);
             if (t <= reach && (!hit || t < reach || domain < hit->domain ||
                                (domain == hit->domain && items[j].id < hit->id))) {
                 hit = Hit{items[j].id, t, domain};
@@ -408,7 +432,7 @@ void Obstacles::probe(Vec o, Vec d, double &reach, std::optional<Hit> &hit, doub
         }
     }
     for (Box b : unavailable)
-        missing = std::min(missing, intersect(b, o, d, true));
+        missing = std::min(missing, intersect(b, o, d, reach, true));
 }
 void ObstacleField::add(std::shared_ptr<const Obstacles> index, Vec translation) {
     place(std::move(index), Rigid{translation}, 0);
@@ -507,14 +531,14 @@ Result Scene::first(Vec o, Vec d, double reach) const {
     d = {d.x / norm, d.y / norm, d.z / norm};
     Result result;
     for (auto &item : items) {
-        double t = std::visit([&](const auto &shape) { return intersect(shape, o, d); }, item.shape);
+        double t = std::visit([&](const auto &shape) { return intersect(shape, o, d, reach); }, item.shape);
         if (t <= reach && (!result.closestKnown || t < reach || item.id < result.closestKnown->id)) {
             result.closestKnown = Hit{item.id, t};
             reach = t;
         }
     }
     for (auto gap : unavailable)
-        if (intersect(gap, o, d, true) <= reach)
+        if (intersect(gap, o, d, reach, true) <= reach)
             result.complete = false;
     return result;
 }

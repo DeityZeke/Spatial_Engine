@@ -1,5 +1,9 @@
 # Experimental results
 
+## Post-SX1 code review
+
+[Failure cases, before and after measurements, client checks](Review_SX1.md)
+
 ## SX1 spatial research
 
 [Workloads, decisions and live results](SX1.md) · [Addresses and storage](SX_Address.md) · [Bit masks and GPU](SX_Bits.md) · [Ray traversal](SX_Ray.md)

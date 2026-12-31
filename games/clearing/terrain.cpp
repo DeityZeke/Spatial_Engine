@@ -4,6 +4,7 @@
 #include <bit>
 #include <numbers>
 #include <set>
+#include <type_traits>
 
 namespace clearing {
 namespace {
@@ -33,11 +34,16 @@ void Terrain::populate(bool regional,bool connected,unsigned seed,bool organic,U
         // The region seed also keys Reed Hollow in the organic recipe.
         // The tarn and Dry Fork controls retain their own keys.
         records::valid(regional && seed && !water && !air && !chamberLiquid);
-        ground=Geology(side,384,Geology::defaultSeed,seed,organic);
+        records::valid(organic || recipe==Uplands::Recipe::authored);
+        // Generation can reject a recipe or run out of memory. Keep the
+        // original provider and prepared pages until construction succeeds.
+        Geology next(side,384,Geology::defaultSeed,seed,organic);
+        uplands.emplace(next,regional,connected,recipe);
+        static_assert(std::is_nothrow_move_assignable_v<Geology>);
+        ground=std::move(next);
         // The same coordinates can now refer to a different recipe.
         for(auto &page:pages)page.ready=false;
-    }
-    uplands.emplace(ground,regional,connected,recipe);
+    } else uplands.emplace(ground,regional,connected,recipe);
 }
 void Terrain::visitWest(Walker &w,unsigned pose) {
     if(!ground.regionSeed())return;

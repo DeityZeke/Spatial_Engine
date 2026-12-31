@@ -274,7 +274,9 @@ template<class T,T(*encode)(Point)>struct Sorted {
     size_t count(Point p,unsigned b)const {
         auto q=origin(p,{b,b,b});
         auto first=lower_bound(keys.begin(),keys.end(),encode(q));
-        for(auto &x:q)x+=Cell(mask(b));
+        // Aligned ranks have b zero low bits. Even the full root ends
+        // at UINT64_MAX, with no signed addition or exclusive endpoint.
+        for(auto &x:q)x=unrank(rank(x)+mask(b));
         return upper_bound(first,keys.end(),encode(q))-first;
     }
     size_t storage()const{return sizeof(*this)+bytes(keys);}
@@ -362,6 +364,12 @@ void indexes(string_view name,const Records &r,span<const unsigned> order) {
         auto run=[&]<typename Index>(string_view kind) {
             Index idx;
             auto build=timeNs(N,[&]{idx.build(r);});
+            if constexpr(is_same_v<Index,Sorted<Key,key>>) {
+                check(idx.count({INT64_MIN,0,INT64_MAX},64)==r.size());
+                bool rejected=false;
+                try {idx.count({},65);} catch(const invalid_argument &) {rejected=true;}
+                check(rejected);
+            }
             size_t initial=idx.storage();
             vector<size_t> observed(N);
             auto probe=[&](const vector<size_t> &expected){

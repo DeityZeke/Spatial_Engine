@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## Post-SX1 regression checks
+
+Run CTest with `-R "^(foundation|watershed|watershed_allocation|sx_ray|sx_pick)$"`. [Decimal mesh panels](foundation.cpp) cover seam hits and real slits. [Watershed recovery](watershed.cpp) covers suspended pages and restore. [Allocation failures](watershed_allocation.cpp) run in an isolated executable with injection restricted to advancement. Packet and pick tests include rounded owner changes, paired digest collisions and failed terrain replacement. [Review measurements](../benchmarks/results/Review_SX1.md) include benchmark-only index limit checks.
+
 ## SX1 spatial services
 
 Run CTest with `-R "^sx_"` for [address limits](sx_address.cpp), [material and coverage masks](sx_bits.cpp), [nearest shaped hits](sx_ray.cpp), [evidence lifetime and wet edges](sx_evidence.cpp) and, when Clearing is built, [resident and direct terrain picks](sx_pick.cpp). The [comparison report](../benchmarks/results/SX1.md) separates CPU tests from explicit Vulkan runs and live save replays.
