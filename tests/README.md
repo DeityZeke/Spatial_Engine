@@ -2,6 +2,8 @@
 
 ## Riverlands
 
+[WQ10](../benchmarks/results/Felling.md) compares **land_skin** with independent barycentric heights and bisected rays, including old low flights, edit restoration and remote east grades. **harvest** checks wood ownership, moving save replay, support loss and recovery. **harvest_view** checks the actual approach, tool, HUD and probe on all eight species. **log_packet** applies partial writes to an independent mirror, including previously empty tiles and removal.
+
 WQ9 [tree edits](harvest.cpp) check all eight species, four approach sides, repeated cuts, regeneration and rejection of invalid saves. [Tool tests](harvest_view.cpp) cover reach, targeting, the one-stem shelter reading and localized publication. [Ground cover](ground_cover.cpp) checks the three compact projections against independent rays. Run `forest_compare --sprays` for the [six spacing variants](../benchmarks/forest_compare.cpp) and a separate integer check of every sampled plane mask. See [WQ9 results](../benchmarks/results/Vegetation.md).
 
 Run `ground_cover_tests` for all 26 plant model decodes, four seeds, both terrain providers, warmed versus fresh pages, excavation, restore and undo. Run `forest_compare --density` for a CSV comparing branch densities to the former crowns. The [habitat study](../benchmarks/results/Habitats.md) describes the six ground cameras and four timed rendering controls in both clients.

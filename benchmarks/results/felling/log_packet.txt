@@ -1,0 +1,1 @@
+two detached, first 250244 B, 248 changed ticks, 15680 B total in motion, 108 B peak, 13 -> 10 tiles

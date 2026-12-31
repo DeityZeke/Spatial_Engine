@@ -1,5 +1,7 @@
 # Experimental results
 
+[WQ10 · Sloped ground and falling timber](Felling.md) compares terrain queries, wood balances, support, save replay, moving geometry transfers and the two client tours.
+
 [Vegetation and harvest](Vegetation.md) compares blade spacing, ground cover from 10 to 320 metres, GPU costs and saved tree cuts in both games.
 
 [Riverlands habitats](Habitats.md) compares prairie and marsh planting, branch density, clipped plant geometry, edit replay and paired GPU timings in both games.

@@ -1,5 +1,14 @@
 # Spatial Engine handoff
 
+## 2026-12-31 · WQ10, sloped ground and felled timber
+
+- [Field report and captures](../benchmarks/results/Felling.md). LAND-26 and LAND-27 bring the [matrix](../docs/Capability_Progress.md) to 219 scoped behaviours, 50 live. Windows Release passed 221 tests. Played both Terrain clients through the fall, save during motion, restore, recuts, restored final tally, atlas, inspection, dig, replace and walking. The assisted close-up now steps back when the rest of the crown moves. Free flight stays independent.
+- In Riverlands use **M** on ordinary ground. Dark lines show parcels, gold lines show facets. Western GEO1 metre-centre samples feed a common triangle surface. Each vertical stack translates without changing material volume, seed or key. Eastern grade triangles and special sites keep their own rules. Exact primary traversal covers 16 m, the dig tool 14 m. The section and distant views remain approximations. SRVB bit 13 distinguishes new poses from old low flights and lamps.
+- **Ctrl + semicolon** approaches the selected tree. **Ctrl + X** four times leaves a rooted stump, notch stock and a moving log. Approach during motion for the wide shot or once settled for a cut. Repeat for three recoveries. **P / N** pause and step. **F5 / F9** preserve the motion. Codes 5–7 in the bit-12 harvest extension use 52 extra bytes per live log. Never reissue wood for a WQ9 stump. At seed 3701, 128 standing cuts across 32 trees credit 32.7837 m³ and 96 recuts bring that balance to 601.772 m³. The probe uses the existing shelter query at 4 m/s, without forcing the regional atmosphere.
+- Keep the SPIR-V optimizer enabled for Terrain. The same 241-frame flight measured 26.72 ms median GPU without it and 10.59 ms with it. Final grid / mesh 10.18 / 10.10 ms on the 4070 Ti SUPER. Use `SPATIAL_OPTIMIZE_TERRAIN=OFF` to reproduce the shader control. Small pixel differences and costly outlier stands remain. The extra 4³ occupancy mask and tighter tile experiment did not pay.
+- Next test contact against denser shared geometry and other trees. Fall is planar with up to 15 supporting witnesses and a highest-surface query. Leaves remain attached counts until a section is recovered. Track persistent litter, wind transport, variation of conifer sprays, wider spacing trials and regional shelter feedback separately. Preserve the compact shared models and avoid a second collision world.
+
+
 ## 2026-12-31 · WQ9, Riverlands vegetation and harvest
 
 - [Field report, photos and raw data](../benchmarks/results/Vegetation.md). Both clients played through atlas travel, walking, partial cut, save, harvest, extra stroke, restore, recut and another species. The final surveys include the revised acacia. Both archived WQ7 files round-tripped. Release passed 219 tests. [Matrix](../docs/Capability_Progress.md) has 217 scoped behaviours, 48 live, 169 replay only, 214 scoped world checks. S-25 ecology remains open.

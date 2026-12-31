@@ -1,0 +1,51 @@
+Oak
+  1 1.40854 m/s
+  2 2.44427 m/s
+  3 3.54936 m/s
+  4 4 m/s
+  landed 2.46866 m/s in 191 ticks
+Ash
+  1 1.40854 m/s
+  2 2.44427 m/s
+  3 3.49045 m/s
+  4 4 m/s
+  landed 1.02664 m/s in 227 ticks
+Redwood
+  1 1.40854 m/s
+  2 2.44427 m/s
+  3 3.75227 m/s
+  4 4 m/s
+  landed 3.8522 m/s in 248 ticks
+Willow
+  1 1.40854 m/s
+  2 1.50333 m/s
+  3 1.70273 m/s
+  4 1.86291 m/s
+  landed 1.43106 m/s in 167 ticks
+Pine
+  1 1.40854 m/s
+  2 2.44427 m/s
+  3 3.06041 m/s
+  4 4 m/s
+  landed 4 m/s in 268 ticks
+Birch
+  1 2.96086 m/s
+  2 2.96086 m/s
+  3 3.48086 m/s
+  4 4 m/s
+  landed 3.00293 m/s in 145 ticks
+Fir
+  1 1.40854 m/s
+  2 2.55676 m/s
+  3 3.67814 m/s
+  4 4 m/s
+  landed 4 m/s in 265 ticks
+Acacia
+  1 1.92513 m/s
+  2 2.44427 m/s
+  3 3.00621 m/s
+  4 4 m/s
+  landed 1.92513 m/s in 143 ticks
+Accepted 32 standing strokes, mean aim + cut + probe 102.216 us, 4 stem bytes each
+24 settled cuts, mean aim + harvest + probe 339.887 us
+2691 motion updates, mean probe 9.21126 us

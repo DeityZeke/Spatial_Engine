@@ -6,7 +6,7 @@ A custom C++20 engine for worlds that keep changing when no one is watching. The
 
 **Explore Riverlands.** New [Terrain](games/clearing/README.md#terrain) worlds start above the southern lake. Press **Backtick** to open the [4 × 4 km regional map](benchmarks/results/Riverlands.md), then click a location to fly there. **F9** restores your last survey with its original terrain.
 
-**Try a tree cut.** Press **Ctrl + semicolon** to approach an oak. Tap **Ctrl + X** four times. Try saving after two strokes with **F5** and restoring with **F9**. See the [vegetation study](benchmarks/results/Vegetation.md) for the wood balance, leaf spacing and longer grass draw distance.
+**Fell a tree in Terrain.** Press **Ctrl + semicolon** to approach the oak, then tap **Ctrl + X** four times. Use **Ctrl + semicolon** again to watch it fall. Once it settles, alternate approach and cut to recover three sections. Save mid-fall with **F5** and resume with **F9**. Press **M** over open ground to inspect the sloped parcels. See the [field report](benchmarks/results/Felling.md).
 
 **Walk through the [new habitats](benchmarks/results/Habitats.md).** Open the Terrain map with **Backtick** and choose **G** for prairie, **T** for cattails, **F** for the forest floor, **E** for wildflowers or **S** for steppe. In the world, **G** toggles following the ground.
 
