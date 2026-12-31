@@ -686,6 +686,7 @@ if(BUILD_TESTING)
             observer_replay
             ecology_replay
             socket_replay
+            fabric_replay
             vertex_replay region_views)
             add_executable(${name}_tests tests/${name}.cpp)
             target_link_libraries(${name}_tests PRIVATE clearing)
