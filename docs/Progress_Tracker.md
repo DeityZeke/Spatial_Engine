@@ -32,8 +32,8 @@ The [inventory](Capability_Inventory.md) owns stable behaviour IDs and world che
 | Carried grid endpoints on two poses (headless) | Ready | ✓ | Live | [GEO-05](Capability_Inventory.md#geometry-and-editable-assets) · [checks](../tests/vertex_replay.cpp) |
 | Sliding door in a vacated cabin wall (headless) | Trial | ✓ | Live | [GEO-09](Capability_Inventory.md#geometry-and-editable-assets) · [checks](../tests/cabin_transfer.cpp) |
 | Shaped assets and editable shared instances | Trial | ✓ | Live | [GEO-08](Capability_Inventory.md#geometry-and-editable-assets) · [F-21](Implementation_Status.md#foundation) · [checks](../tests/yard.cpp) |
-| Sculpted partial cells and cut surfaces | Trial | — | Pending | [GEO-11](Capability_Inventory.md#geometry-and-editable-assets) · [plates](../benchmarks/results/Sculpting.md) |
-| Local cuts on an arch and trunk, curved carving on nine shared oaks in the yard | Trial | ✓ | Pending | [GEO-12](Capability_Inventory.md#geometry-and-editable-assets) · [G2](../tests/sculpt_arch.cpp) · [checks](../tests/sculpt_oak.cpp) · [views](../benchmarks/results/Sculpting_G3.md) · [storage](../benchmarks/results/Oak_Allocation.md) |
+| Sculpted partial cells and cut surfaces | Trial | ✓ | Live | [GEO-11](Capability_Inventory.md#geometry-and-editable-assets) · [checks](../tests/shaped_cut.cpp) · [plates](../benchmarks/results/Sculpting.md) |
+| Survey outcrop replay and lab cuts on an arch and trunk, curved carving on nine shared oaks in the yard | Trial | ✓ | Live | [GEO-12](Capability_Inventory.md#geometry-and-editable-assets) · [G2](../tests/sculpt_arch.cpp) · [checks](../tests/sculpt_oak.cpp) · [views](../benchmarks/results/Sculpting_G3.md) · [storage](../benchmarks/results/Oak_Allocation.md) |
 | Intact stock promoted for heating | Trial | ✓ | Pending | [MAT-09](Capability_Inventory.md#material-ownership-and-construction) · [checks](../tests/mutable_stock.cpp) |
 | Oak shavings, 375 g packet and return across a restart | Trial | ✓ | Pending | [MAT-10](Capability_Inventory.md#material-ownership-and-construction) · [checks](../tests/sculpt_oak.cpp) · [results](../benchmarks/results/Oak_Stock.md) |
 | Seeded relief in signed 1 m cells | Ready | ✓ | Live | [LAND-01](Capability_Inventory.md#terrain-and-geology) · [F-10](Implementation_Status.md#foundation) · [checks](../tests/geology.cpp) |
@@ -60,7 +60,10 @@ The [inventory](Capability_Inventory.md) owns stable behaviour IDs and world che
 | Skylight Hall pressure, tracer and shutters | Trial | ✓ | Live | [AIR-21](Capability_Inventory.md#atmospheric-representations-and-transport) · [checks](../tests/gallery_replay.cpp) |
 | Organic relief and habitat atlas | Trial | ✓ | Live | [LAND-21](Capability_Inventory.md#terrain-and-geology) · [three seeds](../benchmarks/results/Watershed.md) · [checks](../tests/habitat_replay.cpp) |
 | Crown Massif and major biome comparison | Trial | ✓ | Live | [LAND-22](Capability_Inventory.md#terrain-and-geology) · [results](../benchmarks/results/Regions.md) · [checks](../tests/habitat_replay.cpp) |
-| Material ownership, cuts and fragment identity | Ready | ✓ | Pending | [MAT-02](Capability_Inventory.md#material-ownership-and-construction) · [F-32](Implementation_Status.md#foundation) · [checks](../benchmarks/results/Moving_Material.md) |
+| Material ownership, cuts and fragment identity | Ready | ✓ | Live | [MAT-02](Capability_Inventory.md#material-ownership-and-construction) · [F-32](Implementation_Status.md#foundation) · [checks](../benchmarks/results/Moving_Material.md) |
+| Hot seam excavation (headless) | Ready | ✓ | Live | [MAT-01](Capability_Inventory.md#material-ownership-and-construction) · [checks](../tests/hot_seam.cpp) |
+| Rejected stale and over-budget cuts (headless) | Ready | ✓ | Live | [MAT-03](Capability_Inventory.md#material-ownership-and-construction) · [checks](../tests/hot_seam.cpp) |
+| Retained survey material snapshots (headless) | Ready | ✓ | Live | [MAT-04](Capability_Inventory.md#material-ownership-and-construction) · [checks](../tests/hot_seam.cpp) |
 | Construction with removable panels and finite stock | Trial | ✓ | Live | [GEO-10](Capability_Inventory.md#geometry-and-editable-assets) · [S-01](Implementation_Status.md#subsystems) · [checks](../tests/cabin_transfer.cpp) |
 | General load-bearing failure and structural collapse | Planned | — | Pending | [Plan](todo/Consolidation_and_Integration_Plan.md#integration-order) |
 
@@ -122,7 +125,9 @@ The [inventory](Capability_Inventory.md) owns stable behaviour IDs and world che
 | Change-driven wake and physical time for supported beams | Trial | ✓ | Pending | [RUN-09](Capability_Inventory.md#publication-replay-and-measurement) · [F-29](Implementation_Status.md#foundation) · [checks](../tests/activation.cpp) |
 | Independent atmospheric cadence and fidelity | Trial | — | Pending | [STEP-11](Capability_Inventory.md#atmospheric-scheduling-and-workload-controls) · [F-27](Implementation_Status.md#foundation) |
 | Residency and eviction of private asset edits | Trial | ✓ | Live | [VIEW-05](Capability_Inventory.md#rendering-and-visual-comparison) · [F-21](Implementation_Status.md#foundation) · [checks](../tests/yard.cpp) |
-| Surface extraction for Vulkan asset views | Trial | ✓ | Pending | [VIEW-04](Capability_Inventory.md#rendering-and-visual-comparison) · [F-20](Implementation_Status.md#foundation) · [checks](../tests/meshing.cpp) |
+| Surface extraction for Vulkan asset views | Trial | ✓ | Live | [VIEW-04](Capability_Inventory.md#rendering-and-visual-comparison) · [F-20](Implementation_Status.md#foundation) · [checks](../tests/meshing.cpp) |
+| Named stove surface hits in anchored assets | Trial | ✓ | Live | [GEO-06](Capability_Inventory.md#geometry-and-editable-assets) · [checks](../tests/stove_surface.cpp) |
+| Patched and rebuilt flue edge coverage | Trial | ✓ | Live | [GEO-07](Capability_Inventory.md#geometry-and-editable-assets) · [checks](../tests/stove_surface.cpp) |
 | Compact raster inputs and nested terrain residency | Trial | — | Pending | [VIEW-11](Capability_Inventory.md#rendering-and-visual-comparison) · [VIEW-12](Capability_Inventory.md#rendering-and-visual-comparison) · [comparisons](../benchmarks/results/Renderer_Comparison.md) |
 | Terrain shelter, cave reconstruction and antialiased skylines | Trial | — | Live | [VIEW-13](Capability_Inventory.md#rendering-and-visual-comparison) · [views](../benchmarks/results/Terrain_Light.md) |
 | Stationary light and local cell occlusion | Trial | — | Live | [VIEW-14](Capability_Inventory.md#rendering-and-visual-comparison) · [views](../benchmarks/results/Terrain_Integration.md) |
