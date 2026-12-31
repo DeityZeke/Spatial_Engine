@@ -207,9 +207,9 @@ struct Game {
     unsigned groveSeed{},biomePose{},wildPose{1};
     std::unique_ptr<Geography> geography;
 #include "geography_keys.inl"
-    std::optional<examples::RockSite> specimen;
+    // The player camera stays local to this window.
     Walker rockCamera{{.15,2.45,-3.8},-.02,-.12};
-    bool rockView{},rockPaused{},stoneDirty=true;
+    bool rockView{},stoneDirty=true;
     unsigned stoneNodes{};
     std::optional<Vec> priorEye;
     double renderFraction=1;
@@ -220,6 +220,8 @@ struct Game {
         return path/"Terrain";
     }
     void rockKey(int k) {
+        auto &specimen=terrain->limestone;
+        auto &rockPaused=terrain->limestonePaused;
         auto &site=*specimen;
         if(k=='1')rockCamera={{.15,2.45,-3.8},-.02,-.12};
         if(k=='2')rockCamera={{.75,2.95,3.70},-2.88,-.71};
@@ -286,7 +288,10 @@ struct Game {
         }
         if(k=='H') show=!show;
         else if(k==VK_F6) {
-            if(!specimen)specimen.emplace();
+            if(!terrain->limestone) {
+                terrain->limestone.emplace();
+                stoneDirty=true;
+            }
             rockView=!rockView;
         }
         else if(rockView)rockKey(k);
@@ -551,6 +556,7 @@ struct Game {
                         notice="Terrain saved";
                     } else {
                         *terrain=Terrain::restore(save::read(file),player);
+                        stoneDirty=true;
                         if(!terrain->uplands || !terrain->uplands->divided())mapLayer%=terrain->world().organic()?6:3;
                         notice=terrain->eastern(player.eye)?"Restored landscape and water":
                             terrain->chamberView(player.eye)?"Restored chamber and water":
@@ -2074,7 +2080,7 @@ struct Game {
         }
         if(terrain) {
             terrain->advance();
-            if(specimen && !rockPaused)specimen->advance();
+
             if(worldMap)return;
             if(rockView) {
                 rockCamera.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*.024;
@@ -4903,7 +4909,7 @@ int play(Style style, int argc, char **argv) {
             sample.targetHz = g.site ? (g.keys[VK_SHIFT]?320:20) : g.lab && !g.array ? 20 : 60;
             while (credit >= World::step) {
                 ++sample.steps;
-                if (g.geography ? false : g.terrain ? (g.rockView?!g.rockPaused:(g.terrain->liquid() || g.terrain->flood() || g.terrain->uplands || g.terrain->windField()) && !g.terrain->paused) : g.site ? false : g.array   ? !g.array->paused
+                if (g.geography ? false : g.terrain ? (g.rockView?!g.terrain->limestonePaused:(g.terrain->liquid() || g.terrain->flood() || g.terrain->uplands || g.terrain->windField()) && !g.terrain->paused) : g.site ? false : g.array   ? !g.array->paused
                     : g.lab   ? (!g.lab->paused && (g.lab->ticks + 1) % 3 == 0)
                     : g.ridge ? !g.ridgePaused
                               : !g.paused)
@@ -4944,8 +4950,8 @@ int play(Style style, int argc, char **argv) {
                     sample.tracked+=g.terrain->storageBytes();
                     if(g.rockView) {
                         sample.mode="rock";
-                        sample.geometry=g.specimen->surface().size();
-                        sample.tracked+=sizeof(*g.specimen);
+                        sample.geometry=g.terrain->limestone->surface().size();
+
                     }
                 } else if (!g.pairedLab() && !g.machine && !g.site && !g.lab && !g.ridge && !g.inspection) {
                     sample.links = g.world.contact.links;

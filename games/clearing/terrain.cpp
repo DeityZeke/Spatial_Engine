@@ -518,6 +518,7 @@ const char *Terrain::pump(double kg,bool south) {
     return kg>0?"Filled from reserve":"Returned to reserve";
 }
 void Terrain::advance(bool single) {
+    if(limestone && !limestonePaused)limestone->advance();
     if(paused && !single)return;
     if(uplands)uplands->advance();
     // A retired district cannot receive edits. Its certified relationships
@@ -980,7 +981,21 @@ const char *Terrain::replace(const Walker &w) {
     invalidate(c);
     return "Returned last piece to its original position";
 }
+static constexpr unsigned withLimestone=0x43565253; // SRVC
 save::Bytes Terrain::checkpoint(const Walker &w) const {
+    auto survey=landscapeRecord(w);
+    if(!limestone)return survey;
+    auto local=limestone->checkpoint();
+    records::Writer out;
+    out.put(withLimestone);
+    out.put(unsigned(limestonePaused));
+    out.put(unsigned(local.size()));
+    out.data.insert(out.data.end(),local.begin(),local.end());
+    out.data.insert(out.data.end(),survey.begin(),survey.end());
+    records::seal(out);
+    return std::move(out.data);
+}
+save::Bytes Terrain::landscapeRecord(const Walker &w) const {
     auto prior=districtRecord(w);
     if(!uplands)return prior;
     records::Writer out;
@@ -1076,6 +1091,17 @@ save::Bytes Terrain::surveyRecord(const Walker &w) const {
 Terrain Terrain::restore(records::View bytes,Walker &camera) {
     auto r=records::openChecked(bytes);
     auto tag=r.get();
+    std::optional<examples::RockSite> pools;
+    bool pausedPools=false;
+    if(tag==withLimestone) {
+        unsigned pause=r.get();
+        records::valid(pause<=1);
+        pausedPools=pause!=0;
+        pools=examples::RockSite::restore(r.take(r.get()));
+        r=records::openChecked(r.rest);
+        tag=r.get();
+        records::valid(tag!=withLimestone);
+    }
     records::View east,galleryData;
     unsigned eastControl=0,galleryLamp=0;
     std::optional<Walker> easternReturn;
@@ -1157,6 +1183,8 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
     unsigned section=r.get(),n=r.get();
     records::valid(section<=1 && n<=Geology::editLimit && std::abs(w.pitch)<=1.48 && std::abs(w.yaw)<1e8);
     Terrain result(false);
+    result.limestone=std::move(pools);
+    result.limestonePaused=pausedPools;
     result.section=section!=0;
     std::set<Cell> unique;
     for(unsigned i=0;i<n;++i) {

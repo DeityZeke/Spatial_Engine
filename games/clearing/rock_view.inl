@@ -3,7 +3,7 @@
 void drawRockSite(Game &g,Vulkan &renderer) {
     static_assert(Terrain::mapWords+Terrain::tailWords-Terrain::wetRockStart>=
                   10*(examples::RockSite::maxWater+2));
-    auto &site=*g.specimen;
+    auto &site=*g.terrain->limestone;
     auto &w=g.rockCamera;
     auto begin=Profiler::Clock::now();
     std::vector<uint32_t> out;
@@ -71,7 +71,7 @@ void drawRockSite(Game &g,Vulkan &renderer) {
         std::snprintf(s,sizeof(s),fmt,args...);
         caption(14,y,s,ink);
     };
-    line(14,mint,"LIMESTONE    /    %s    /    %s    Sill %.2f m",g.rockPaused?"Paused":"Live",
+    line(14,mint,"LIMESTONE    /    %s    /    %s    Sill %.2f m",g.terrain->limestonePaused?"Paused":"Live",
         site.cut()?"V notch":"Intact",site.sill());
     line(46,cream,"Bowl %.3f m    Tail %.3f m    To tail %+.2f L/s",site.level(),site.tailLevel(),site.discharge()*1000);
     line(78,sand,"Stock %.2f m3   %.0f kg    Water %.1f + %.1f L",site.stock().volume,site.stock().mass,site.water().kg,site.tail().kg);

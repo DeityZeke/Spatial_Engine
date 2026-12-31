@@ -4,6 +4,7 @@
 #include "strata.hpp"
 #include "../../examples/chamber_water.hpp"
 #include "terrain_water.hpp"
+#include "../../examples/rock_site.hpp"
 #include "uplands.hpp"
 #include "terrain_air.hpp"
 #include "gallery_air.hpp"
@@ -111,6 +112,9 @@ public:
     bool atGallery(Vec p) const {return gallery && !section && gallery->bounds().contains(p);}
     void visitWest(Walker &,unsigned pose);
     std::optional<Uplands> uplands;
+    // Optional local site. Old surveys acquire it on first F6 visit.
+    std::optional<examples::RockSite> limestone;
+    bool limestonePaused{};
     bool eastern(Vec p) const {return uplands && Uplands::contains(p);}
     bool tarns(Vec p) const {return eastern(p) && Uplands::catchment(p);}
     bool atFork(Vec p) const {
@@ -151,7 +155,7 @@ public:
                 district->cutBytes()+basinWords.capacity()*4:0)+archive.capacity()+
                ground.storageBytes()+publishedChart.capacity()*4+pages.capacity()*sizeof(Page)+cuts.capacity()*sizeof(Cell)+stencil.capacity()*4+
                (water?water->storageBytes():0)+(air?air->storageBytes():0)+(layers?layers->storageBytes():0)+
-               (chamberLiquid?chamberLiquid->storageBytes():0)+(uplands?uplands->storageBytes():0);
+               (chamberLiquid?chamberLiquid->storageBytes():0)+(limestone?sizeof(*limestone):0)+(uplands?uplands->storageBytes():0);
     }
     void move(Walker &,double forward,double right,double up,double speed) const;
     Vec renderEye(Vec previous,Vec now,double fraction) const {
@@ -186,6 +190,8 @@ public:
     save::Bytes checkpoint(const Walker &) const;
     static Terrain restore(records::View,Walker &);
 private:
+    save::Bytes landscapeRecord(const Walker &) const;
+
     Rock preparedCell(Cell) const;
     bool selectLakes{},selectReach{};
     Geology ground;
