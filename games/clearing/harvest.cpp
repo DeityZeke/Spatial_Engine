@@ -1,41 +1,138 @@
 #include "terrain.hpp"
+#include <numbers>
 
 namespace clearing {
 using records::valid;
 namespace {
-// Shared specimen measurements. Count the stump and the four rows of
-// the tool once per species. The library already counted the whole tree.
+constexpr Vec foot{80,12,80};
+constexpr Vec up{0,1,0};
+constexpr Vec fall[]={{-1,0,0},{1,0,0},{0,0,-1},{0,0,1}};
+constexpr double gravity=9.81;
+constexpr double initialRate=.28; // angular impulse from severing the last fibres
+constexpr double minRock=.1;
+constexpr double limitAngle=.82*std::numbers::pi;
+
 struct Slice {
     unsigned edge{},removed{};
     Box bounds{};
 };
-using Profile=std::array<std::array<Slice,Harvest::stump+1>,4>;
+// Backed by the same upper wood and foliage as the rendered model. A
+// section owns all branches in its axial interval. Grip is the narrower
+// central region where the tool can be applied.
+struct Section {
+    unsigned low{},high{},wood{},leaves{};
+    Box grip{{160,224,160},{0,0,0}};
+    // Four forward woody witnesses plus a point on each newly sawn end.
+    std::array<std::array<Vec,5>,4> contacts{};
+    Vec sum{};
+    double second[2]{};
+};
+struct Profile {
+    std::array<std::array<Slice,Harvest::stump+1>,4> notch{};
+    std::array<Section,3> parts{};
+    std::array<double,4> edge{};
+    unsigned litter{};
+    double first{},second[2]{};
+};
+bool leaf(forest::Word w) {return (w>>18)&255u;}
+forest::Word parent(forest::Species kind,unsigned x,unsigned y,unsigned z) {
+    auto &data=forest::library().words;
+    unsigned ref=data[data[kind]+x/8+20*(z/8+20*(y/8))];
+    return ref?forest::envelope(data,kind,data[ref+x%8+8*(z%8+8*(y%8))]):0;
+}
 Profile measure(forest::Species kind) {
     using namespace forest;
     auto &model=library();
-    auto &data=model.words;
-    auto directory=data[kind];
+    auto &report=model.report[kind];
+    Profile table{};
     unsigned below=0;
     std::vector<std::array<unsigned,2>> section;
-    for(unsigned y=0;y<Harvest::high;++y)
-    for(unsigned z=0;z<width;++z)
-    for(unsigned x=0;x<width;++x) {
-        constexpr unsigned blocks=width/brick;
-        auto ref=data[directory+x/8+blocks*(z/8+blocks*(y/8))];
+    auto bound=[&](unsigned i){return Harvest::high+i*(report.top-Harvest::high)/3;};
+    for(unsigned i=0;i<3;++i) {
+        table.parts[i].low=bound(i);
+        table.parts[i].high=bound(i+1);
+    }
+    // Walk allocated bricks once. Neither a cut nor a moving log needs
+    // to re-materialize any geometry.
+    for(unsigned b=0;b<20*20*28;++b) {
+        auto ref=model.words[model.words[kind]+b];
         if(!ref)continue;
-        auto v=data[ref+x%8+8*(z%8)+64*(y%8)];
-        if(!v || ((envelope(data,kind,v)>>18)&255u))continue;
-        if(y<Harvest::low)++below;
-        else section.push_back({x,z});
+        for(unsigned k=0;k<512;++k) {
+            auto v=envelope(model.words,kind,model.words[ref+k]);
+            if(!v)continue;
+            unsigned x=b%20*8+k%8,y=b/400*8+k/64,z=b/20%20*8+k/8%8;
+            if(y<Harvest::high) {
+                if(leaf(v))table.litter+=y>=Harvest::low;
+                else if(y<Harvest::low)++below;
+                else section.push_back({x,z});
+                continue;
+            }
+            auto &part=table.parts[unsigned(y>=bound(1))+unsigned(y>=bound(2))];
+            if(leaf(v)){++part.leaves;continue;}
+            ++part.wood;
+            Vec p{x+.5,y+.5,z+.5};
+            if(std::abs(p.x-80)<16 && std::abs(p.z-80)<16) {
+                auto &box=part.grip;
+                box.lo={std::min(box.lo.x,p.x-.5),std::min(box.lo.y,p.y-.5),std::min(box.lo.z,p.z-.5)};
+                box.hi={std::max(box.hi.x,p.x+.5),std::max(box.hi.y,p.y+.5),std::max(box.hi.z,p.z+.5)};
+            }
+            double arm=p.y-Harvest::high;
+            table.first+=arm;
+            table.second[0]+=arm*arm+(p.x-80)*(p.x-80)+1./6;
+            table.second[1]+=arm*arm+(p.z-80)*(p.z-80)+1./6;
+            Vec r=p-foot;
+            part.sum=part.sum+r;
+            part.second[0]+=r.y*r.y+r.x*r.x+1./6;
+            part.second[1]+=r.y*r.y+r.z*r.z+1./6;
+            auto band=(y-part.low)*4/(part.high-part.low);
+            for(unsigned side=0;side<4;++side) {
+                auto d=fall[side];
+                auto &point=part.contacts[side][band];
+                if(point.y && dot(p-point,d)<=0)continue;
+                // A twig can flex instead of holding a whole tree upright.
+                // Require a woody core behind the outward face, with wood
+                // either side, above and below. Retain the sawn chords too.
+                auto occupied=[&](int along,int across,int rise=0) {
+                    return Harvest::wood(kind,int(x)+int(d.x)*along+int(d.z)*across,
+                                         int(y)+rise,int(z)+int(d.z)*along+int(d.x)*across);
+                };
+                if(!occupied(1,0) && occupied(-1,0) && occupied(-2,0) &&
+                   occupied(-1,1) && occupied(-1,-1) && occupied(-1,0,1) && occupied(-1,0,-1))
+                    point=p+d*.5-up*.5;
+            }
+        }
     }
     valid(below && !section.empty());
-    Profile table{};
+    for(auto &part:table.parts)valid(part.wood && part.grip.hi.y>part.grip.lo.y);
+    // The old cut band can also intersect a root or hanging twig.
+    // Roll about the trunk's widest continuous chord at the saw plane
+    // instead of pivoting the whole log around a distant twig.
+    for(auto &part:table.parts)for(int axis=0;axis<2;++axis) {
+        int widest=0;
+        for(int u=0;u<width;++u) {
+            int run=0;
+            for(int i=0;i<width;++i) {
+                run=Harvest::wood(kind,axis?u:i,part.low,axis?i:u)?run+1:0;
+                if(run<=widest)continue;
+                widest=run;
+                auto chord=[&](double k) {
+                    return Vec{axis?u+.5:k,double(part.low),axis?k:u+.5};
+                };
+                part.contacts[2*axis][4]=chord(i+1-run);
+                part.contacts[2*axis+1][4]=chord(i+1);
+            }
+        }
+        if(part.low==Harvest::high) {
+            valid(widest>0);
+            for(int s=2*axis;s<2*axis+2;++s)table.edge[s]=dot(part.contacts[s][4]-foot,fall[s]);
+        }
+    }
     for(unsigned side=0;side<4;++side) {
         unsigned axis=side/2;
         auto [a,b]=std::minmax_element(section.begin(),section.end(),
             [axis](auto u,auto v){return u[axis]<v[axis];});
         unsigned lo=(*a)[axis],hi=(*b)[axis]+1;
-        auto &path=table[side];
+        auto &path=table.notch[side];
         for(unsigned stage=0;stage<Harvest::stump;++stage) {
             unsigned depth=(hi-lo)*stage/Harvest::stump;
             auto &slice=path[stage];
@@ -54,26 +151,193 @@ Profile measure(forest::Species kind) {
             }
             valid(slice.removed<section.size() && (!stage || path[stage-1].removed<slice.removed));
         }
-        // Final stroke recovers the entire upper stem and limbs exactly
-        // once, including the notch already credited on earlier strokes.
-        valid(model.report[kind].wood>int(below+section.size()));
-        path.back().removed=unsigned(model.report[kind].wood)-below;
+        path.back().removed=unsigned(report.wood)-below;
+        valid(path.back().removed==section.size()+table.parts[0].wood+table.parts[1].wood+table.parts[2].wood);
     }
     return table;
 }
-const Slice &slice(forest::Species kind,unsigned side,unsigned stage) {
+const Profile &profile(forest::Species kind) {
     static const auto profiles=[] {
         std::array<Profile,forest::reed> all;
         for(unsigned i=0;i<all.size();++i)all[i]=measure(forest::Species(i));
         return all;
     }();
-    return profiles.at(kind).at(side).at(stage);
+    return profiles.at(kind);
 }
-Harvest::Cut receipt(const forest::Instance &tree,unsigned index,unsigned side,unsigned stage) {
-    auto &s=slice(tree.species,side,stage);
-    double p=tree.scale;
-    return {index,stage,side,s.edge,s.removed,s.removed*p*p*p};
+double volume(unsigned cells,double scale){return cells*scale*scale*scale;}
+void assign(forest::Species kind,Harvest::Cut &c,Harvest::Log &log) {
+    auto &p=profile(kind);
+    auto &slot=p.notch[c.side][c.stage];
+    c.edge=slot.edge;
+    c.cells=slot.removed;
+    log.cells=log.leaves=0;
+    if(c.stage==Harvest::stump) {
+        c.litter=p.litter;
+        for(unsigned j=0;j<3;j++) {
+            auto &part=p.parts[j];
+            if(j<3-log.pieces){c.litter+=part.leaves;continue;}
+            log.cells+=part.wood;
+            log.leaves+=part.leaves;
+        }
+        c.cells-=log.cells;
+    }
+    c.volume=volume(c.cells,log.scale);
+    if(log.pieces) {
+        auto &part=p.parts[3-log.pieces];
+        log.index=c.index;
+        log.low=part.low;
+        log.high=part.high;
+        log.grip=Harvest::grip(kind,log.scale,log.pieces);
+        log.volume=volume(log.cells,log.scale);
+    }
 }
+// Rotate away from the first cut. A pivot at the far lip clears the
+// stump. Motion is constrained to this plane. Axial gravity work uses
+// the wood-weighted distance and second moment about the cut centre,
+// ignoring lateral imbalance and any aerodynamic or foliage mass.
+Rigid pose(const forest::Instance &tree,unsigned side,double angle,double pivotY,double run=0) {
+    auto frame=Rigid::rotation(up,tree.angle,tree.p);
+    auto d=fall[side];
+    double edge=profile(tree.species).edge[side];
+    Vec hinge=(d*edge+up*(Harvest::high-foot.y))*tree.scale;
+    Vec pivot=frame.point(hinge+d*run);
+    pivot.y=pivotY;
+    auto result=frame.compose(Rigid::rotation(cross(up,d),angle));
+    result.origin=pivot-result.direction(hinge);
+    return result;
+}
+double speed(const forest::Instance &tree,unsigned side,double angle) {
+    auto &p=profile(tree.species);
+    return std::sqrt(initialRate*initialRate+2*gravity*(1-std::cos(angle))*p.first/
+                     (p.second[side/2]*tree.scale));
+}
+struct Contact {
+    Vec pivot{};
+    double gap=1.e6,acceleration{};
+};
+// Support is sampled on the accepted terrain, independent of the camera.
+// Roll on the nearest supporting point to the centre of mass until two
+// points bracket it in the fall plane. Ignore the lateral degree of freedom.
+Contact support(const Terrain &t,const forest::Instance &tree,unsigned side,const Harvest::Log &log) {
+    auto &pieces=profile(tree.species).parts;
+    Contact result;
+    std::array<std::pair<Vec,double>,15> hits;
+    unsigned count=0;
+    Vec sum{};
+    double moment=0.;
+    for(unsigned j=3-log.pieces;j<3;j++) {
+        sum=sum+pieces[j].sum;
+        moment+=pieces[j].second[side/2];
+        for(auto point:pieces[j].contacts[side]) {
+            if(!point.y)continue;
+            Vec local=(point-foot)*tree.scale;
+            auto world=log.pose.point(local);
+            auto gap=world.y-t.supportHeight(world.x,world.z);
+            result.gap=std::min(result.gap,gap);
+            hits[count++]={local,gap};
+        }
+    }
+    valid(std::isfinite(result.gap) && result.gap<1.e6);
+    Vec centre=sum*(tree.scale/log.cells);
+    Vec along=Rigid::rotation(up,tree.angle).direction(fall[side]);
+    double arm=1.e6;
+    for(unsigned i=0;i<count;++i) {
+        auto [local,gap]=hits[i];
+        if(gap>result.gap+.0005)continue;
+        double a=dot(log.pose.direction(centre-local),along);
+        if(std::abs(a)<.001 || (arm!=1.e6 && arm*a<=0.))return result;
+        if(std::abs(a)<std::abs(arm)){arm=a;result.pivot=local;}
+    }
+    // Parallel-axis theorem about the actual witness in the fall plane.
+    Vec offset=result.pivot-centre*2;
+    double inertia=moment*tree.scale*tree.scale/log.cells+offset.y*result.pivot.y+
+                   dot(offset,fall[side])*dot(result.pivot,fall[side]);
+    result.acceleration=gravity*arm/inertia;
+    return result;
+}
+void move(const Terrain &t,const forest::Instance &tree,unsigned side,Harvest::Log &log) {
+    auto set=[&](double a) {
+        log.angle=a;
+        log.pose=pose(tree,side,a,log.pivotY,log.run);
+    };
+    constexpr double dt=World::step;
+    log.settled=false;
+    if(!log.rocking && log.omega>0) {
+        // Midpoint advancement on the gravitational energy curve, limited
+        // to short angular spans. Bracket a first strike before arresting it.
+        double mid=log.angle+log.omega*dt*.5;
+        double target=std::min(limitAngle,log.angle+speed(tree,side,mid)*dt);
+        while(log.angle<target) {
+            double lo=log.angle,hi=std::min(target,lo+.025);
+            set(hi);
+            if(support(t,tree,side,log).gap<=0.) {
+                for(int i=0;i<10;++i) {
+                    set((lo+hi)*.5);
+                    if(support(t,tree,side,log).gap>0)lo=log.angle;
+                    else hi=log.angle;
+                }
+                set(hi);
+                log.omega=0;
+                break;
+            }
+            log.omega=target>=limitAngle && hi==target?0.:speed(tree,side,hi);
+        }
+        if(log.omega>0)return;
+    }
+    // On losing its support (recut or excavation), fall vertically first.
+    auto contact=support(t,tree,side,log);
+    log.dropSpeed+=gravity*dt;
+    double descent=std::min(contact.gap,log.dropSpeed*dt);
+    log.pivotY-=descent;
+    set(log.angle);
+    if(descent<contact.gap){log.rocking=false;log.omega=0;return;}
+    log.dropSpeed=0;
+    if(contact.acceleration) {
+        // Inelastic strike. Release the stump and fix the witness in
+        // world space while the unsupported end swings down under gravity.
+        log.rocking=true;
+        if(log.omega*contact.acceleration<0)log.omega=0.;
+        log.omega=std::clamp(log.omega+contact.acceleration*dt,-1.5,1.5);
+        double start=log.angle;
+        double next=std::clamp(start+log.omega*dt,std::min(minRock,start),limitAngle);
+        Vec fixed=log.pose.point(contact.pivot);
+        Vec along=Rigid::rotation(up,tree.angle).direction(fall[side]);
+        auto turn=[&](double a) {
+            auto shift=fixed-pose(tree,side,a,0).point(contact.pivot);
+            log.pivotY=shift.y;
+            log.run=dot(shift,along);
+            set(a);
+            return support(t,tree,side,log);
+        };
+        auto strike=turn(next);
+        if(strike.gap< -1.e-7) {
+            double from=start,to=next;
+            for(int i=0;i<12;++i) {
+                if(turn((from+to)*.5).gap< -1.e-7)to=log.angle;
+                else from=log.angle;
+            }
+            strike=turn(to);
+            log.omega=0;
+        }
+        log.pivotY-=strike.gap;
+        set(log.angle);
+        if(strike.acceleration && std::abs(log.angle-start)>1.e-9)return;
+    }
+    log.omega=0;
+    log.rocking=false;
+    log.settled=true;
+}
+}
+
+bool Harvest::wood(forest::Species kind,int x,int y,int z) {
+    if(kind>=forest::reed || unsigned(x)>=forest::width || unsigned(z)>=forest::width ||
+            unsigned(y)>=forest::height)return false;
+    auto w=parent(kind,x,y,z);
+    return w && !leaf(w);
+}
+Box Harvest::grip(forest::Species kind,double scale,unsigned pieces) {
+    auto &box=profile(kind).parts.at(3-pieces).grip;
+    return {(box.lo-foot)*scale,(box.hi-foot)*scale};
 }
 
 std::shared_ptr<const forest::Stand> Terrain::stand() {
@@ -87,7 +351,7 @@ std::shared_ptr<const forest::Stand> Terrain::stand() {
 bool Terrain::chop(unsigned index,unsigned side) {
     if(!ground.riverlands() || side>=4)return false;
     auto trees=stand();
-    return trees && timber.advance(ground.regionSeed(),*trees,index,side);
+    return trees && timber.advance(*this,*trees,index,side);
 }
 
 Harvest::Id Harvest::id(unsigned seed,const forest::Instance &tree) {
@@ -102,22 +366,76 @@ Harvest::Id Harvest::id(unsigned seed,const forest::Instance &tree) {
 }
 std::optional<Box> Harvest::band(forest::Species kind,Cut change) {
     if(kind>=forest::reed || change.stage>=stump)return {};
-    return slice(kind,change.side,change.stage).bounds;
+    return profile(kind).notch.at(change.side).at(change.stage).bounds;
 }
-bool Harvest::advance(unsigned seed,const forest::Stand &stand,unsigned index,unsigned side) {
+bool Harvest::advance(Terrain &t,const forest::Stand &stand,unsigned index,unsigned side) {
     if(index>=stand.trees.size())return false;
     auto &tree=stand.trees[index];
-    auto key=id(seed,tree);
+    auto key=id(t.world().regionSeed(),tree);
     auto previous=cut(key);
     if(!key || previous.stage==stump)return false;
     if(previous.stage) {
         if(previous.index!=index)return false;
         side=previous.side;
     }
-    auto next=receipt(tree,index,side,previous.stage+1);
+    Cut next{index,previous.stage+1,side};
+    Log log;
+    log.scale=tree.scale;
+    if(next.stage==stump) {
+        if(detached.size()>=forest::maxLogs)return false;
+        log.pieces=3;
+        log.pivotY=t.supportHeight(tree.p.x,tree.p.z)+(high-foot.y)*tree.scale;
+        log.pose=pose(tree,side,0,log.pivotY);
+        log.omega=initialRate;
+    }
+    assign(tree.species,next,log);
+    // At detachment the cut record already exists. Do the only allocating
+    // operation first, then replace that record and publish the revision.
+    if(log.pieces) {
+        if(!detached.emplace(key,log).second)return false;
+        moving=true;
+        ++logChanges;
+    }
     changes.insert_or_assign(key,next);
     ++strokes;
     return true;
+}
+bool Harvest::gather(Id key) {
+    auto it=detached.find(key);
+    if(it==detached.end() || !it->second.settled)return false;
+    auto &c=changes.at(key);
+    auto &log=it->second;
+    --log.pieces;
+    assign(forest::Species((key>>24)&7),c,log);
+    if(!log.pieces)detached.erase(it);
+    else {log.settled=false;moving=true;}
+    ++logChanges;
+    return true;
+}
+void Harvest::tick(Terrain &t) {
+    if(detached.empty())return;
+    bool edited=groundRevision!=t.world().revision() || grades!=t.uplands->count();
+    if(!edited && !moving)return;
+    auto stand=t.stand();
+    bool active=false;
+    for(auto &[id,log]:detached) {
+        if(log.settled && !edited)continue;
+        auto &tree=stand->trees.at(log.index);
+        auto side=changes.at(id).side;
+        if(log.settled) {
+            // One of two contacts may have disappeared while the other
+            // remains flush. Recheck balance before keeping a log asleep.
+            auto c=support(t,tree,side,log);
+            bool canRock=c.acceleration>0?log.angle<limitAngle:c.acceleration<0 && log.angle>minRock;
+            if(!canRock && std::abs(c.gap)<1e-7)continue;
+        }
+        move(t,tree,side,log);
+        active|=!log.settled;
+        ++logChanges;
+    }
+    groundRevision=t.world().revision();
+    grades=t.uplands->count();
+    moving=active;
 }
 double Harvest::stock() const {
     // No second mutable balance. Iterate in stable key order on restart.
@@ -125,43 +443,97 @@ double Harvest::stock() const {
     for(auto &[key,c]:changes)total+=c.volume;
     return total;
 }
+std::uint64_t Harvest::litter() const {
+    std::uint64_t total=0;
+    for(auto &[key,c]:changes)total+=c.litter;
+    return total;
+}
 
-// The low 27 key bits identify the original root and species. The side
-// and stage occupy the remaining bits. Volume is a replay witness, never
-// input to the balance. A recipe with different yield needs a migration.
+// Stages 1..4 are unchanged WQ9 records, including already credited
+// stumps. Codes 5..7 carry 1..3 remaining sections and a motion suffix.
+// The volume and counts are replay witnesses, never independent balances.
 void Harvest::write(records::Writer &out,unsigned seed) const {
-    out.put(unsigned(4+changes.size()*12));
+    out.put(unsigned(4+changes.size()*12+detached.size()*52));
     out.put(seed);
     for(auto &[key,c]:changes) {
         valid(unsigned(key>>32)==seed);
-        out.put(unsigned(key)|(c.side<<27)|(c.stage<<29));
+        auto it=detached.find(key);
+        unsigned code=c.stage+(it==detached.end()?0:it->second.pieces);
+        out.put(unsigned(key)|(c.side<<27)|(code<<29));
         out.real(c.volume);
+        if(it!=detached.end()) {
+            auto &log=it->second;
+            out.put(log.cells);
+            out.put(log.leaves);
+            out.put(log.settled?2u:log.rocking?3u:log.omega>0?0u:1u);
+            out.real(log.angle);
+            out.real(log.pivotY);
+            out.real(log.dropSpeed);
+            out.real(log.run);
+            out.real(log.omega);
+        }
     }
 }
 Harvest Harvest::read(records::View bytes,unsigned seed,const forest::Stand &stand) {
     records::Reader r{bytes};
-    valid(r.get()==seed && !r.rest.empty() && r.rest.size()%12==0 &&
-          r.rest.size()/12<=stand.trees.size());
+    valid(r.get()==seed && !r.rest.empty() && r.rest.size()%4==0);
     Harvest result;
     while(!r.rest.empty()) {
         auto packed=r.get();
         Id key=(Id(seed)<<32)|(packed&0x07ffffffu);
-        unsigned stage=packed>>29,side=(packed>>27)&3;
-        valid(stage && stage<=stump && (result.changes.empty() || result.changes.rbegin()->first<key));
+        unsigned code=packed>>29,side=(packed>>27)&3;
+        valid(code && result.changes.size()<stand.trees.size() &&
+              (result.changes.empty() || result.changes.rbegin()->first<key));
+        unsigned stage=std::min(code,stump);
         result.changes.emplace_hint(result.changes.end(),key,Cut{0,stage,side,0,0,r.real()});
         result.strokes+=stage;
+        if(code>stump) {
+            valid(result.detached.size()<forest::maxLogs);
+            auto &log=result.detached[key];
+            log.pieces=code-stump;
+            log.cells=r.get();
+            log.leaves=r.get();
+            auto phase=r.get();
+            log.angle=r.real();
+            log.pivotY=r.real();
+            log.dropSpeed=r.real();
+            log.run=r.real();
+            log.omega=r.real();
+            valid(phase<=3 && log.angle>=0 && log.angle<=limitAngle &&
+                  log.pivotY>=-512 && log.pivotY<=640 &&
+                  std::abs(log.run)<=256 &&
+                  log.dropSpeed>=0 && log.dropSpeed<=160 &&
+                  (phase==1 || !log.dropSpeed) &&
+                  (phase==0 || (phase==3 ? std::abs(log.omega)<=1.5 : !log.omega)) &&
+                  (phase!=0 || (log.pieces==3 && log.angle<limitAngle && !log.run && log.omega>0)) &&
+                  (phase==0 || log.angle>0));
+            log.settled=phase==2;
+            log.rocking=phase==3;
+        }
     }
-    // Resolve keys by regenerated placement, independent of instance
-    // ordering. Reject missing or ambiguous roots even on a resealed file.
+    // Resolve by original placement. Reject missing or ambiguous roots
+    // and inconsistent ownership even if a damaged file was resealed.
     size_t found=0;
     for(unsigned i=0;i<stand.trees.size();++i) {
         auto &tree=stand.trees[i];
-        auto it=result.changes.find(id(seed,tree));
+        auto key=id(seed,tree);
+        auto it=result.changes.find(key);
         if(it==result.changes.end())continue;
         auto &c=it->second;
-        auto verified=receipt(tree,i,c.side,c.stage);
-        valid(!c.cells && c.volume==verified.volume);
-        c=verified;
+        valid(!c.cells);
+        auto owner=result.detached.find(key);
+        Log empty;
+        auto &log=owner==result.detached.end()?empty:owner->second;
+        auto wood=log.cells,leaves=log.leaves;
+        double credit=c.volume;
+        c.index=i;
+        log.scale=tree.scale;
+        assign(tree.species,c,log);
+        valid(credit==c.volume && wood==log.cells && leaves==log.leaves);
+        if(log.pieces) {
+            log.pose=pose(tree,c.side,log.angle,log.pivotY,log.run);
+            if(log.omega && !log.rocking)valid(std::abs(log.omega-speed(tree,c.side,log.angle))<1.e-12);
+        }
         ++found;
     }
     valid(found==result.changes.size());

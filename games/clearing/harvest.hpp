@@ -5,6 +5,7 @@
 #include <optional>
 
 namespace clearing {
+class Terrain;
 // Sparse changes to the immutable seeded stand. The saved key never
 // contains a vector index, draw-list offset, camera or current elevation.
 class Harvest {
@@ -18,7 +19,25 @@ public:
         // presentation, so neither LOD nor viewing angle affects receipts.
         unsigned cells{};
         double volume{};
+        unsigned litter{}; // released parent foliage cells, not individual blades
     };
+    // Split owners reference intervals of the original specimen. Positions
+    // in pose are metres relative to the planted foot at (80,12,80).
+    struct Log {
+        unsigned index{},low{},high{},pieces{},cells{},leaves{};
+        double volume{},angle{},omega{};
+        bool settled{},rocking{};
+        spatial::Rigid pose{};
+        spatial::Box grip{}; // next section [low,high), remaining model [low,top)
+        double scale{},pivotY{},run{},dropSpeed{};
+    };
+    static bool wood(forest::Species,int x,int y,int z);
+    static spatial::Box grip(forest::Species,double scale,unsigned pieces);
+    const auto &logs() const {return detached;}
+    std::uint64_t logRevision() const {return logChanges;}
+    std::uint64_t litter() const;
+    bool gather(Id);
+    void tick(Terrain &);
     // Local X+, X-, Z+, Z- enter through the high, low, high, low faces.
     // A positive cut removes cells >= edge. A negative cut removes < edge.
     static std::optional<spatial::Box> band(forest::Species,Cut);
@@ -33,8 +52,13 @@ public:
 private:
     friend class Terrain;
     std::map<Id,Cut> changes;
+    std::map<Id,Log> detached;
+    std::uint64_t logChanges{};
+    std::uint64_t groundRevision{};
+    unsigned grades{~0u}; // force a support check on the first tick after restore
+    bool moving{};
     unsigned strokes{};
-    bool advance(unsigned seed,const forest::Stand &,unsigned index,unsigned side);
+    bool advance(Terrain &,const forest::Stand &,unsigned index,unsigned side);
     void write(spatial::records::Writer &,unsigned seed) const;
     static Harvest read(spatial::records::View,unsigned seed,const forest::Stand &);
 };

@@ -531,6 +531,7 @@ const char *Terrain::pump(double kg,bool south) {
 void Terrain::advance(bool single) {
     if(limestone && !limestonePaused)limestone->advance();
     if(paused && !single)return;
+    if(!timber.logs().empty())timber.tick(*this);
     if(uplands)uplands->advance();
     // A retired district cannot receive edits. Its certified relationships
     // remain usable independently of the camera and GPU residency.
