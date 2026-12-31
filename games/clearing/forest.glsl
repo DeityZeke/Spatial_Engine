@@ -5,7 +5,10 @@ vec3 treeVector(int i){return vec3(treeReal(i),treeReal(i+1),treeReal(i+2));}
 vec3 treeInverse(vec3 d) {
     return mix(vec3(1e8),1./d,greaterThan(abs(d),vec3(1e-8)));
 }
-struct TreePixel {uint kind;float tone,age,high;vec3 n;};
+struct TreePixel {uint kind;float tone,age,high;vec3 n;int moving;};
+mat3 logBasis(int instance) {
+    return mat3(treeVector(instance+8),treeVector(instance+11),treeVector(instance+14));
+}
 vec3 facetNormal(uint v) {
     vec2 xy=vec2(v&15u,(v>>4)&15u)/7.5-1.;
     vec3 n=vec3(xy,1.-abs(xy.x)-abs(xy.y));
@@ -76,15 +79,23 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,vec2 interval,bool occlusi
     float s=treeReal(instance+3);
     vec2 rot=vec2(treeReal(instance+4),treeReal(instance+5));
     mat2 m=mat2(rot,vec2(-rot.y,rot.x));
+    uint tag=words[instance+6],kind=tag&255u,stage=(tag>>8)&7u;
+    bool detached=stage==5u;
     vec3 o=start-base,d=ray;
-    o.xz=m*o.xz;d.xz=m*d.xz;
+    if(detached) {
+        mat3 localFrame=transpose(logBasis(instance));
+        o=localFrame*o;
+        d=localFrame*d;
+    } else {
+        o.xz=m*o.xz;d.xz=m*d.xz;
+    }
     vec3 inv=treeInverse(d);
     // Only sample the current bed for trees whose footprint the ray crosses.
     // HarvestTool::tag packs a local cut in the shared instance word.
     // Every tile, shadow ray and detail level sees the same missing cells.
-    uint tag=words[instance+6],kind=tag&255u,stage=(tag>>8)&7u;
     uint bounds=words[lib+77+int(kind)];
     float radius=float(bounds&255u)*s,top=float(bounds>>8);
+    int bottomRow=detached?int(tag>>13):0;
     if(stage==4u)top=22.;
     vec2 a=(-radius-o.xz)*inv.xz,b=(radius-o.xz)*inv.xz;
     vec2 lo=min(a,b),hi=max(a,b);
@@ -96,9 +107,9 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,vec2 interval,bool occlusi
             max(o.y+near*d.y,o.y+far*d.y)<-12.*s-4.)return false;
     // Only the eastern station sheet has live grade edits. Other regions
     // already carry the fitted root height in the instance record.
-    if(eastern(base.xz))o.y=start.y-regionalBed(base.xz);
+    if(!detached && eastern(base.xz))o.y=start.y-regionalBed(base.xz);
     o=o/s+vec3(80,12,80);
-    vec2 h=(vec2(0,top)-o.y)*inv.y;
+    vec2 h=(vec2(bottomRow,top)-o.y)*inv.y;
     float t=max(near/s,min(h.x,h.y));
     float end=min(far/s,max(h.x,h.y));
     if(kind>=9u && near>(kind==10u?286.:165.))return false;
@@ -176,7 +187,10 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,vec2 interval,bool occlusi
                 if(covered) {
                     if(occlusion)return true;
                     hit=(t+extra)*s;
-                    if(stage!=0u && cell.y>=21 && cell.y<=26 && extra<.003) {
+                    if(detached && cell.y==bottomRow && local.y<-.497 && extra<.003 && tone<=0.) {
+                        n=vec3(0,-1,0);
+                        tone=-2.-clamp(freshGrain(o+d*t,false,false,hit),0.,1.);
+                    } else if(stage!=0u && !detached && cell.y>=21 && cell.y<=26 && extra<.003) {
                         // Preserve the carved rim. Only a newly exposed
                         // face gets a fresh normal and end grain.
                         bool x=(tag&4096u)==0u,positive=(tag&2048u)==0u;
@@ -192,8 +206,9 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,vec2 interval,bool occlusi
                             tone=-2.-clamp(freshGrain(face,back,x,hit),0.,1.);
                         }
                     }
-                    n.xz=transpose(m)*n.xz;
-                    shade=TreePixel(kind,tone,float(words[instance+7]&255u)/255.,p.y/224.,n);
+                    if(detached)n=logBasis(instance)*n;
+                    else n.xz=transpose(m)*n.xz;
+                    shade=TreePixel(kind,tone,float(words[instance+7]&255u)/255.,p.y/224.,n,detached?instance:0);
                     return true;
                 }
             }
@@ -209,6 +224,10 @@ float forestPitch(){return styleFlags>=8.?16.:12.;}
 vec2 forestOrigin(){return styleFlags>=8.?vec2(-2000):vec2(320,384);}
 bool groveRay(vec3 start,vec3 ray,bool occlusion,inout float hit,out TreePixel shade) {
     int base=int(projection>>2)+256*3072,lib=base+int(words[base]);
+    // LogPacket follows the same column traversal. A moving stem can
+    // enter a tile with no planted trees, or lie outside their height range.
+    int logs=base+1360000,heads=base+1499265;
+    bool felled=styleFlags>=8. && words[logs]!=0u;
     vec2 iv=treeInverse(ray).xz;
     vec2 origin=start.xz-forestOrigin();
     vec2 a=-origin*iv,b=(float(forestSide())*forestPitch()-origin)*iv;
@@ -218,15 +237,22 @@ bool groveRay(vec3 start,vec3 ray,bool occlusion,inout float hit,out TreePixel s
     [[dont_unroll]] for(int j=0;j<84 && t<min(end,hit);j++){
         ivec2 tileId=ivec2(floor((origin+(t+.0005)*ray.xz)/forestPitch()));
         if(any(lessThan(tileId,ivec2(0))) || any(greaterThanEqual(tileId,ivec2(forestSide()))))break;
-        int tileBase=base+1+4*(tileId.x+forestSide()*tileId.y);
+        int tile=tileId.x+forestSide()*tileId.y;
+        int tileBase=base+1+4*tile;
         vec2 exitD=((vec2(tileId)+step(vec2(0),ray.xz))*forestPitch()-origin)*iv;
         float next=min(end,min(exitD.x,exitD.y));
         int count=int(words[tileBase+1]);
         vec2 y=start.y+ray.y*vec2(t,next);
-        if(count>0 && max(y.x,y.y)>=treeReal(tileBase+2) && min(y.x,y.y)<=treeReal(tileBase+3)){
+        if(count>0 && (max(y.x,y.y)<treeReal(tileBase+2) || min(y.x,y.y)>treeReal(tileBase+3)))count=0;
+        int offset=felled?int(words[heads+tile]):0;
+        int added=offset==0?0:int(words[heads+offset]);
+        if(count+added>0) {
             int first=base+int(words[tileBase]);
-            [[dont_unroll]] for(int k=0;k<count;k++){
-                if(treeRay(lib,base+int(words[first+k]),start,ray,vec2(t,next),occlusion,hit,shade)){
+            [[dont_unroll]] for(int k=0;k<count+added;k++){
+                int record;
+                if(k<count)record=base+int(words[first+k]);
+                else record=logs+int(words[heads+offset+1+k-count]);
+                if(treeRay(lib,record,start,ray,vec2(t,next),occlusion,hit,shade)){
                     if(occlusion)return true;
                     found=true;
                 }
@@ -267,14 +293,24 @@ vec3 forestSurface(TreePixel tree,vec3 ray,float t,vec3 behind) {
         vec3(.54,.49,.18),vec3(.415,.475,.189),vec3(.33,.475,.109),vec3(.51,.468,.402));
     bool leaf=tree.tone>0. || tree.kind==8u;
     vec3 bark=tree.kind==5u?vec3(.79,.775,.644):tree.kind==2u?vec3(.58,.254,.135):vec3(.39,.244,.157);
-    float grain=hash(floor(p*13.));
+    // Evaluate the pigment where this point used to be on the standing
+    // specimen. Otherwise its grain slides over the bark during a fall.
+    vec3 pigmentPoint=p;
+    if(tree.moving!=0) {
+        int root=int(projection>>2)+256*3072+int(words[tree.moving+4]);
+        vec2 rot=vec2(treeReal(root+4),treeReal(root+5));
+        pigmentPoint=transpose(logBasis(tree.moving))*(p-treeVector(tree.moving));
+        pigmentPoint.xz=mat2(rot.x,-rot.y,rot.y,rot.x)*pigmentPoint.xz;
+        pigmentPoint+=treeVector(root);
+    }
+    float grain=hash(floor(pigmentPoint*13.));
     vec3 albedo=leaf?canopy[tree.kind]*(.79+.39*tree.tone+.23*tree.age):bark;
     if(tree.tone< -1.5) {
         albedo=mix(vec3(.49,.314,.17),vec3(.78,.588,.365),-tree.tone-2.);
     } else if(!leaf) {
-        float furrow=noise2(vec2(dot(p.xz,vec2(7.3,3.4)),p.y*.58)+.27*noise2(p.xz*4.4));
+        float furrow=noise2(vec2(dot(pigmentPoint.xz,vec2(7.3,3.4)),pigmentPoint.y*.58)+.27*noise2(pigmentPoint.xz*4.4));
         albedo*=.73+.53*furrow;
-        if(tree.kind==5u)albedo*=.32+.68*smoothstep(.19,.35,noise2(vec2(dot(p.xz,vec2(1,3)),p.y*8.)));
+        if(tree.kind==5u)albedo*=.32+.68*smoothstep(.19,.35,noise2(vec2(dot(pigmentPoint.xz,vec2(1,3)),pigmentPoint.y*8.)));
         albedo*=1.+.62*min(0.,tree.tone);
     }else albedo*=mix(vec3(.86,.96,.84),vec3(1.08,.94,.76),tree.age);
     if(tree.kind==9u && tree.tone>.94 && tree.age>.67)

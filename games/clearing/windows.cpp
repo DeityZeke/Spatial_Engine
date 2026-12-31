@@ -209,6 +209,7 @@ struct Game {
     std::unique_ptr<Terrain> terrain;
     std::shared_ptr<const forest::Stand> grove;
     HarvestTool axe;
+    forest::LogPacket logPacket;
     flora::Cover cover;
     int plantStudy{}; // observer controls for --terrain-study only
     bool treeLibraryUploaded{};
@@ -375,12 +376,14 @@ struct Game {
                 auto species=detail || chopping?(biomePose?biomePose-1:0)%forest::heather:biomePose++%forest::heather;
                 auto population=terrain->stand();
                 auto index=population->focus[species];
+                if(chopping && axe.selected && axe.cut.stage==Harvest::stump)index=int(*axe.selected);
+                if(!chopping)axe.selected.reset();
                 if(index<0){notice="No stand in this climate";until=GetTickCount64()+1800;return;}
                 auto &tree=population->trees[index];
                 double r=tree.scale;
                 if(chopping) {
                     if(tree.species>=forest::reed){notice="Choose a woody tree with ;";until=GetTickCount64()+1800;return;}
-                    if(!biomePose)biomePose=1; // The default oak is now the selected stand.
+                    biomePose=unsigned(tree.species)+1;
                     terrain->visitScenic(player,HarvestTool::approach(*terrain,tree),.65);
                     axe.inspect(*terrain,*population,index);
                 }
@@ -388,7 +391,8 @@ struct Game {
                 else terrain->visitScenic(player,{population->viewpoint[tree.species],
                         tree.p+Vec{0,75*r,0},forest::names[tree.species]});
                 inspectCrown=detail && !inspectCrown;
-                notice=chopping?"Ctrl+X  Chop the lower trunk":forest::names[tree.species];
+                notice=chopping?(axe.log?(axe.settled?"Ctrl+X  Cut the settled log":"Watch the fall    Ctrl+; once settled"):
+                    axe.cut.stage==Harvest::stump?"Already harvested":"Ctrl+X  Chop the lower trunk"):forest::names[tree.species];
             }
             until=GetTickCount64()+1800;
         }

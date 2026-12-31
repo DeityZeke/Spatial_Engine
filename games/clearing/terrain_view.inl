@@ -106,6 +106,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             // Loading an older save can undo an edit even on the same seed.
             // Rebind by stand, including newly restored sparse cut records.
             g.grove=std::move(stand);
+            g.logPacket.clear();
             auto data=g.grove->publish();
             records::valid(data.size()<=(land.riverlands()?flora::start:Uplands::crownStart));
             for(auto &[key,cut]:t.timber.entries()) {
@@ -113,13 +114,14 @@ void drawTerrain(Game &g,Vulkan &renderer) {
                 data.at(g.grove->speciesWord(cut.index))=HarvestTool::tag(kind,cut);
             }
             if(t.timber.revision() && !g.axe.selected)
-                if(auto aim=HarvestTool::pick(t,*g.grove,w))g.axe.inspect(t,*g.grove,aim->index);
+                g.axe.resume(t,*g.grove,w);
             auto base=Terrain::mapWords+Terrain::tailWords;
             std::vector<Vulkan::Write> trees{{base,data}};
             if(!g.treeLibraryUploaded)trees.push_back({base+forest::libraryOffset,forest::library().words});
             unsigned seed=land.regionSeed();
             if(land.riverlands()) {
                 trees.push_back({base+flora::seedWord,{&seed,1}});
+                records::valid(flora::models+flora::library().size()<=forest::logStart);
                 trees.push_back({base+flora::models,flora::library()});
             }
             for(auto &write:trees)g.profile.pending.upload+=write.words.size_bytes();
@@ -135,7 +137,13 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             g.axe.pending.clear();
         }
         if(land.riverlands()) {
-            static_assert(flora::maxEnd<=Uplands::crownStart);
+            static_assert(flora::models<=forest::logStart && forest::logEnd<=Uplands::crownStart);
+            writes.clear();
+            for(auto log:g.logPacket.update(*g.grove,t.timber)) {
+                writes.push_back({Terrain::mapWords+Terrain::tailWords+log.offset,log.words});
+                g.profile.pending.upload+=log.words.size_bytes();
+            }
+            if(!writes.empty())renderer.uploadWords(writes);
             auto dirty=g.cover.update(t,w.eye,stationsChanged);
             writes.clear();
             for(size_t i=0;i<dirty.size();) {
@@ -285,14 +293,20 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     const char *mode=t.section?"Section":t.follow?"Surface":"Flight";
     if(g.axe.selected && g.grove && land.riverlands() && !t.section && !t.diagnostic) {
         auto &stem=g.grove->trees.at(*g.axe.selected);
-        if(length(w.eye-stem.p)<7.) {
+        g.axe.refresh(t,*g.grove);
+        if(g.axe.nearby(w.eye,stem)) {
             auto cut=g.axe.cut;
             line(14,14,mint,"TIMBER    /    %s    /    %s",forest::names[stem.species],mode);
-            line(14,46,sand,cut.stage==Harvest::stump?"Stump    /    %.3f m3 recovered":"From this stem    %.3f m3",cut.volume);
+            if(g.axe.log)line(14,46,sand,"%s    %.3f m3 in log    %u sections left",
+                t.paused?"Paused":g.axe.settled?"Settled":"Falling",g.axe.remaining,g.axe.pieces);
+            else line(14,46,sand,cut.stage==Harvest::stump?"Stump    /    %.3f m3 recovered":"From this stem    %.3f m3",cut.volume);
             line(679,14,cream,"Wood stock    %.3f m3",g.axe.stock);
             line(679,46,mint,"Crosswind  4.00   Lee  %.2f m/s",g.axe.lee);
             if(GetTickCount64()<g.until && *g.notice)caption(14,89,g.notice,sand);
-            line(14,470,sand,"Cut %u / %u    Ctrl+X  Chop low trunk     Ctrl+;  Approach     ;  Next stand",cut.stage,Harvest::stump);
+            if(g.axe.log)caption(14,470,t.paused?"P Resume     N Step    Ctrl+;  Approach log":
+                g.axe.settled?"Ctrl+;  Approach log    Ctrl+X  Cut section    ;  Next stand":
+                              "Tree falling    P  Pause    Ctrl+;  Watch fall",sand);
+            else line(14,470,sand,"Cut %u / %u    Ctrl+X  Chop low trunk     Ctrl+;  Approach     ;  Next stand",cut.stage,Harvest::stump);
             caption(14,502,"WASD Move    Q E Height    Drag / arrows Look    G Follow ground    Shift+; Detail",mint);
             caption(14,534,"F5 Save    F9 Load    F3 Stats    H Hide    Backtick Atlas    Home Vista    Esc Exit",cream);
             return;
