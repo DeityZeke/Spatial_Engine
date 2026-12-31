@@ -9,7 +9,7 @@ struct HarvestTool {
     std::optional<unsigned> selected;
     double stock{},lee{},remaining{};
     unsigned pieces{};
-    bool log{},settled{};
+    bool log{},settled{},held{},onLog{};
     Harvest::Cut cut{};
     static constexpr double reach=4.;
 
@@ -60,12 +60,13 @@ struct HarvestTool {
             if(body.grip.contains(centre) && Harvest::wood(tree.species,x,y,z))visit(centre);
         }
     }
-    static Geology::View approach(Terrain &t,const forest::Instance &tree) {
+    static Geology::View approach(Terrain &t,const forest::Instance &tree,unsigned face=0) {
         auto pose=frame(t,tree);
         auto box=handle(tree);
         auto aim=(box.lo+box.hi)*.5;
         auto key=Harvest::id(t.world().regionSeed(),tree);
         auto state=t.timber.cut(key);
+        if(!state.stage)state.side=face;
         double sign=(state.side&1)?-1.:1.;
         if(auto it=t.timber.logs().find(key);it!=t.timber.logs().end()) {
             auto &body=it->second;
@@ -134,7 +135,7 @@ private:
     }
     void probe(const Terrain &t,const forest::Stand &stand) {
         auto base=nearbyStems.items.size();
-        log=settled=false;
+        log=settled=held=onLog=false;
         remaining=0;
         pieces=0;
         for(auto &[key,body]:t.timber.logs()) {
@@ -143,6 +144,8 @@ private:
             if(body.index==selected) {
                 log=true;
                 settled=body.settled;
+                held=body.held;
+                onLog=body.onLog;
                 remaining=body.volume;
                 pieces=body.pieces;
                 anchor=body.pose.point((body.grip.lo+body.grip.hi)*.5);

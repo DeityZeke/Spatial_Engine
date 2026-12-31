@@ -345,6 +345,23 @@ struct Game {
             rockView=!rockView;
         }
         else if(rockView)rockKey(k);
+        else if(k=='K' && keys[VK_CONTROL] && terrain->world().riverlands()) {
+            // Two reproducible approaches in the reference survey. No forced
+            // contact or edit. Both stems still have to be struck in reach.
+            auto population=terrain->stand();
+            bool peer=keys[VK_SHIFT];
+            unsigned index=peer?6182:6432;
+            if(terrain->world().regionSeed()==3701 && population && index<population->trees.size()
+                    && population->trees[index].species==forest::pine) {
+                auto &tree=population->trees[index];
+                terrain->visitScenic(player,HarvestTool::approach(*terrain,tree,unsigned(peer)),.65);
+                axe.inspect(*terrain,*population,index);
+                biomePose=forest::pine+1;
+                logCloseup=axe.settled?std::optional{player.eye}:std::nullopt;
+                notice=peer?"Lower pine    Ctrl+K  First pine":"First pine    Ctrl+Shift+K  Lower pine";
+            } else notice="Paired pine approaches use seed 3701";
+            until=GetTickCount64()+2000;
+        }
         else if(k=='X' && keys[VK_CONTROL] && terrain->world().riverlands()) {
             auto start=Profiler::Clock::now();
             bool assisted=logCloseup && *logCloseup==player.eye && axe.settled;

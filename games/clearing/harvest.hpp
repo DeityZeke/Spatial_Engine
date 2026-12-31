@@ -30,6 +30,8 @@ public:
         spatial::Rigid pose{};
         spatial::Box grip{}; // next section [low,high), remaining model [low,top)
         double scale{},pivotY{},run{},dropSpeed{};
+        Id bearing{}; // derived from pose, resolved on first tick after restore
+        bool held{},onLog{},released{};
     };
     static bool wood(forest::Species,int x,int y,int z);
     static spatial::Box grip(forest::Species,double scale,unsigned pieces);
@@ -37,7 +39,9 @@ public:
     std::uint64_t logRevision() const {return logChanges;}
     std::uint64_t litter() const;
     bool gather(Id);
-    void tick(Terrain &);
+    void tick(Terrain &,bool timberContacts=true);
+    // Horizontal broad-phase slots. Includes the original bases of felled trees.
+    void nearbyStems(const forest::Stand &,spatial::Box bounds,std::vector<unsigned> &out) const;
     // Local X+, X-, Z+, Z- enter through the high, low, high, low faces.
     // A positive cut removes cells >= edge. A negative cut removes < edge.
     static std::optional<spatial::Box> band(forest::Species,Cut);
@@ -51,6 +55,10 @@ public:
 
 private:
     friend class Terrain;
+    mutable std::shared_ptr<const spatial::Domains> stems;
+    std::shared_ptr<const spatial::Domains> resting;
+    std::uint64_t supportRevision{},indexedRevision{~std::uint64_t(0)};
+    unsigned seenCuts{};
     std::map<Id,Cut> changes;
     std::map<Id,Log> detached;
     std::uint64_t logChanges{};

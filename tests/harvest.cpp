@@ -188,7 +188,7 @@ int main() {
     east.retire();
     check(!east.live() && t.chop(index,3));
     check(t.timber.logs().size()==32);
-    for(int step=0;step<9;++step)t.timber.tick(t);
+    for(int step=0;step<9;++step)t.timber.tick(t,false);
     for(auto &[id,log]:t.timber.logs())check(!log.settled && log.angle>0 && log.omega>.28);
     auto volume=t.timber.stock();
     auto saved=t.checkpoint(w);
@@ -216,10 +216,10 @@ int main() {
             auto &logs=t.timber.logs();
             if(std::all_of(logs.begin(),logs.end(),[](auto &p){return p.second.settled;}))return;
             start=Clock::now();
-            t.timber.tick(t);
+            t.timber.tick(t,false);
             ticksUs+=std::chrono::duration<double,std::micro>(Clock::now()-start).count();
             ++ticks;
-            if(both)replay.timber.tick(replay);
+            if(both)replay.timber.tick(replay,false);
             if(both && !restartedOnContact &&
                std::any_of(logs.begin(),logs.end(),[](auto &entry){return entry.second.rocking;})) {
                 auto landing=t.checkpoint(w);
@@ -236,7 +236,7 @@ int main() {
     check(restartedOnContact && !t.uplands->live() && replay.uplands->live());
     check(t.checkpoint(w)==replay.checkpoint(restored));
     auto held=t.timber.logRevision();
-    t.timber.tick(t);
+    t.timber.tick(t,false);
     check(t.timber.logRevision()==held);
     double minAngle=4.,maxAngle=0.;
     for(auto &[id,log]:t.timber.logs()) {
@@ -304,8 +304,8 @@ int main() {
         auto again=Terrain::restore(graded,restored);
         check(again.uplands->top(p.x,p.z)==after && again.timber.stock()==replay.timber.stock());
         check(again.timber.cut(id).stage==4 && again.checkpoint(restored)==graded);
-        replay.timber.tick(replay);
-        again.timber.tick(again);
+        replay.timber.tick(replay,false);
+        again.timber.tick(again,false);
         check(replay.checkpoint(restored)==again.checkpoint(restored));
         check(!replay.timber.logs().at(id).settled);
         lowered=true;

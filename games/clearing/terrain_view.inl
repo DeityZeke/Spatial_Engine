@@ -298,12 +298,13 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             auto cut=g.axe.cut;
             line(14,14,mint,"TIMBER    /    %s    /    %s",forest::names[stem.species],mode);
             if(g.axe.log)line(14,46,sand,"%s    %.3f m3 in log    %u sections left",
-                t.paused?"Paused":g.axe.settled?"Settled":"Falling",g.axe.remaining,g.axe.pieces);
+                g.axe.held?(g.axe.onLog?"On a log":"Caught on tree"):t.paused?"Paused":g.axe.settled?"Settled":"Falling",g.axe.remaining,g.axe.pieces);
             else line(14,46,sand,cut.stage==Harvest::stump?"Stump    /    %.3f m3 recovered":"From this stem    %.3f m3",cut.volume);
             line(679,14,cream,"Wood stock    %.3f m3",g.axe.stock);
             line(679,46,mint,"Crosswind  4.00   Lee  %.2f m/s",g.axe.lee);
             if(GetTickCount64()<g.until && *g.notice)caption(14,89,g.notice,sand);
-            if(g.axe.log)caption(14,470,t.paused?"P Resume     N Step    Ctrl+;  Approach log":
+            if(g.axe.held)caption(14,470,"Ctrl+;  Approach    Ctrl+X  Saw    Remove support to restart fall    P  Pause",sand);
+            else if(g.axe.log)caption(14,470,t.paused?"P Resume     N Step    Ctrl+;  Approach log":
                 g.axe.settled?"Ctrl+;  Approach log    Ctrl+X  Cut section    ;  Next stand":
                               "Tree falling    P  Pause    Ctrl+;  Watch fall",sand);
             else if(cut.stage==Harvest::stump)caption(14,470,"Timber recovered    ;  Next stand    Ctrl+;  Visit stump",sand);

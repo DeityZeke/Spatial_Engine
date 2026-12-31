@@ -1,4 +1,5 @@
 #include "terrain.hpp"
+#include "timber_contact.hpp"
 #include <numbers>
 
 namespace clearing {
@@ -206,10 +207,12 @@ Rigid pose(const forest::Instance &tree,unsigned side,double angle,double pivotY
     result.origin=pivot-result.direction(hinge);
     return result;
 }
-double speed(const forest::Instance &tree,unsigned side,double angle) {
+double acceleration(const forest::Instance &tree,unsigned side) {
     auto &p=profile(tree.species);
-    return std::sqrt(initialRate*initialRate+2*gravity*(1-std::cos(angle))*p.first/
-                     (p.second[side/2]*tree.scale));
+    return gravity*p.first/(p.second[side/2]*tree.scale);
+}
+double speed(const forest::Instance &tree,unsigned side,double angle) {
+    return std::sqrt(initialRate*initialRate+2*acceleration(tree,side)*(1-std::cos(angle)));
 }
 struct Contact {
     Vec pivot{};
@@ -262,11 +265,15 @@ void move(const Terrain &t,const forest::Instance &tree,unsigned side,Harvest::L
     };
     constexpr double dt=World::step;
     log.settled=false;
-    if(!log.rocking && log.omega>0) {
+    if(!log.rocking && (log.omega>0 || log.released)) {
         // Midpoint advancement on the gravitational energy curve, limited
         // to short angular spans. Bracket a first strike before arresting it.
-        double mid=log.angle+log.omega*dt*.5;
-        double target=std::min(limitAngle,log.angle+speed(tree,side,mid)*dt);
+        double initial=log.angle,rate=log.omega,k=acceleration(tree,side);
+        double mid=initial+rate*dt*.5;
+        // A caught stem lost the impact energy. Resume from rest and
+        // earn speed only over the newly travelled gravitational arc.
+        double average=log.released?rate+.5*dt*k*std::sin(mid):speed(tree,side,mid);
+        double target=std::min(limitAngle,log.angle+average*dt);
         while(log.angle<target) {
             double lo=log.angle,hi=std::min(target,lo+.025);
             set(hi);
@@ -280,9 +287,12 @@ void move(const Terrain &t,const forest::Instance &tree,unsigned side,Harvest::L
                 log.omega=0;
                 break;
             }
-            log.omega=target>=limitAngle && hi==target?0.:speed(tree,side,hi);
+            double omega=log.released?std::sqrt(rate*rate+2*k*(std::cos(initial)-std::cos(hi)))
+                                     :speed(tree,side,hi);
+            log.omega=target>=limitAngle && hi==target?0.:omega;
         }
         if(log.omega>0)return;
+        log.released=false;
     }
     // On losing its support (recut or excavation), fall vertically first.
     auto contact=support(t,tree,side,log);
@@ -326,6 +336,48 @@ void move(const Terrain &t,const forest::Instance &tree,unsigned side,Harvest::L
     log.omega=0;
     log.rocking=false;
     log.settled=true;
+}
+// Advance only through certified separation. A local point travels no
+// farther than pivot translation plus its arc length in this plane.
+void arrest(const Terrain &t,const forest::Stand &stand,const spatial::Domains *rest,
+            unsigned side,const Harvest::Log &from,Harvest::Log &next) {
+    timber::Neighbours peers(t,stand,rest,from,next);
+    if(peers.entries.empty())return;
+    auto &tree=stand.trees.at(from.index);
+    double reach=std::abs(next.pivotY-from.pivotY)+std::abs(next.run-from.run)+
+                 250*tree.scale*std::abs(next.angle-from.angle);
+    if(!reach)return;
+    auto trial=from;
+    double f=0;
+    for(unsigned i=0;i<64;++i) {
+        timber::Bearing hit;
+        double gap=peers.clearance(tree,trial,(1-f)*reach+.0001,hit);
+        if(!hit.id)return;
+        if(gap<=.0001 && trial.angle>0) {
+            trial.held=trial.settled=true;
+            trial.rocking=false;
+            trial.released=false;
+            trial.omega=trial.dropSpeed=0;
+            trial.onLog=hit.onLog;
+            trial.bearing=hit.id;
+            next=trial;
+            return;
+        }
+        if(f==1.)return;
+        f=std::min(1.,f+std::max(1.e-7,gap/reach));
+        trial.angle=std::lerp(from.angle,next.angle,f);
+        trial.pivotY=std::lerp(from.pivotY,next.pivotY,f);
+        trial.run=std::lerp(from.run,next.run,f);
+        trial.pose=pose(tree,side,trial.angle,trial.pivotY,trial.run);
+    }
+    // A nearly tangent approach may consume the iteration budget. Retain
+    // only the last certified fraction and continue on the next tick.
+    if(!trial.rocking && (trial.omega>0 || trial.released)) {
+        double work=2*acceleration(tree,side)*(std::cos(from.angle)-std::cos(trial.angle));
+        trial.omega=trial.released?std::sqrt(std::max(0.,from.omega*from.omega+work)):
+                                   speed(tree,side,trial.angle);
+    }
+    next=trial;
 }
 }
 
@@ -411,20 +463,43 @@ bool Harvest::gather(Id key) {
     --log.pieces;
     assign(forest::Species((key>>24)&7),c,log);
     if(!log.pieces)detached.erase(it);
-    else {log.settled=false;moving=true;}
+    else {
+        log.settled=log.held=log.onLog=log.released=false;
+        log.bearing=0;
+        moving=true;
+    }
+    ++supportRevision;
     ++logChanges;
     return true;
 }
-void Harvest::tick(Terrain &t) {
+void Harvest::tick(Terrain &t,bool timberContacts) {
     if(detached.empty())return;
     bool edited=groundRevision!=t.world().revision() || bedRevision!=t.uplands->bedRevision();
-    if(!edited && !moving)return;
+    bool timberEdited=timberContacts && (indexedRevision!=supportRevision || strokes!=seenCuts);
+    if(!edited && !moving && !timberEdited)return;
     auto stand=t.stand();
+    if(timberContacts && indexedRevision!=supportRevision) {
+        resting=timber::grounded(*stand,*this);
+        indexedRevision=supportRevision;
+    }
+    seenCuts=strokes;
     bool active=false;
     for(auto &[id,log]:detached) {
-        if(log.settled && !edited)continue;
+        if(log.settled && !edited && !(log.held && timberEdited))continue;
         auto &tree=stand->trees.at(log.index);
         auto side=changes.at(id).side;
+        if(log.held) {
+            timber::Bearing hit;
+            if(timberContacts) {
+                timber::Neighbours peers(t,*stand,resting.get(),log,log);
+                peers.clearance(tree,log,.0002,hit);
+            }
+            log.bearing=hit.id;
+            log.onLog=hit.onLog;
+            if(hit.id)continue;
+            log.held=log.settled=false;
+            log.released=log.pieces==3 && !log.run && log.angle<limitAngle;
+        }
         if(log.settled) {
             // One of two contacts may have disappeared while the other
             // remains flush. Recheck balance before keeping a log asleep.
@@ -432,7 +507,10 @@ void Harvest::tick(Terrain &t) {
             bool canRock=c.acceleration>0?log.angle<limitAngle:c.acceleration<0 && log.angle>minRock;
             if(!canRock && std::abs(c.gap)<1e-7)continue;
         }
+        auto prior=log;
         move(t,tree,side,log);
+        if(timberContacts)arrest(t,*stand,resting.get(),side,prior,log);
+        if(prior.settled || (log.settled && !log.held))++supportRevision;
         active|=!log.settled;
         ++logChanges;
     }
@@ -468,7 +546,7 @@ void Harvest::write(records::Writer &out,unsigned seed) const {
             auto &log=it->second;
             out.put(log.cells);
             out.put(log.leaves);
-            out.put(log.settled?2u:log.rocking?3u:log.omega>0?0u:1u);
+            out.put(log.held?(log.onLog?5u:4u):log.released?6u:log.settled?2u:log.rocking?3u:log.omega>0?0u:1u);
             out.real(log.angle);
             out.real(log.pivotY);
             out.real(log.dropSpeed);
@@ -502,15 +580,19 @@ Harvest Harvest::read(records::View bytes,unsigned seed,const forest::Stand &sta
             log.dropSpeed=r.real();
             log.run=r.real();
             log.omega=r.real();
-            valid(phase<=3 && log.angle>=0 && log.angle<=limitAngle &&
+            bool hinged=phase==0 || phase==6;
+            valid(phase<=6 && log.angle>=0 && log.angle<=limitAngle &&
                   log.pivotY>=-512 && log.pivotY<=640 &&
                   std::abs(log.run)<=256 &&
                   log.dropSpeed>=0 && log.dropSpeed<=160 &&
                   (phase==1 || !log.dropSpeed) &&
-                  (phase==0 || (phase==3 ? std::abs(log.omega)<=1.5 : !log.omega)) &&
-                  (phase!=0 || (log.pieces==3 && log.angle<limitAngle && !log.run && log.omega>0)) &&
+                  (hinged || (phase==3 ? std::abs(log.omega)<=1.5 : !log.omega)) &&
+                  (!hinged || (log.pieces==3 && log.angle<limitAngle && !log.run && log.omega>0)) &&
                   (phase==0 || log.angle>0));
-            log.settled=phase==2;
+            log.held=phase==4 || phase==5;
+            log.settled=phase==2 || log.held;
+            log.onLog=phase==5;
+            log.released=phase==6;
             log.rocking=phase==3;
         }
     }
@@ -535,7 +617,8 @@ Harvest Harvest::read(records::View bytes,unsigned seed,const forest::Stand &sta
         valid(credit==c.volume && wood==log.cells && leaves==log.leaves);
         if(log.pieces) {
             log.pose=pose(tree,c.side,log.angle,log.pivotY,log.run);
-            if(log.omega && !log.rocking)valid(std::abs(log.omega-speed(tree,c.side,log.angle))<1.e-12);
+            if(log.released)valid(log.omega<=speed(tree,c.side,log.angle)+1.e-12);
+            else if(log.omega && !log.rocking)valid(std::abs(log.omega-speed(tree,c.side,log.angle))<1.e-12);
         }
         ++found;
     }
