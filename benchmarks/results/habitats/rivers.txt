@@ -1,0 +1,14 @@
+seed 3701 pass 28,63
+29031 trees, 3004860 bytes, counts 80 5498 1574 3345 6247 1936 892 5716 12 222 577 256 2676 0
+east grass, outer grass, banks, marsh, wet woodland (count @ stems/ha) 176@0.788248 40@0.687285 40@5.78035 12@0.258176 5716@54.7719
+seed 1 pass 27,71
+29534 trees, 2882264 bytes, counts 91 5151 1486 3005 6209 2122 805 7019 36 261 555 277 2517 0
+east grass, outer grass, banks, marsh, wet woodland (count @ stems/ha) 160@0.717489 71@1.22668 46@6.53409 36@0.878906 7019@57.158
+seed 7793 pass 11,71
+27552 trees, 2879696 bytes, counts 94 5096 1355 2738 6827 1860 977 4731 43 259 543 244 2785 0
+east grass, outer grass, banks, marsh, wet woodland (count @ stems/ha) 170@0.744308 54@0.844806 20@2.90698 43@0.734792 4731@54.3294
+seed 9187 pass 19,144
+30082 trees, 3061524 bytes, counts 110 4705 1406 3680 7278 2143 961 6111 8 184 586 254 2656 0
+east grass, outer grass, banks, marsh, wet woodland (count @ stems/ha) 139@0.624326 78@1.37615 37@5.44118 8@0.17316 6111@59.8648
+preserved build/wq7final/Terrain/grid.srv
+preserved build/wq7final/Terrain/mesh.srv
