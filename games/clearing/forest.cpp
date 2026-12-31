@@ -251,6 +251,13 @@ Stand::Stand(const formations::Landscape &map,const spatial::Geology &g) {
     focus.fill(-1);
     std::array<std::vector<std::pair<double,int>>,types> candidates;
     unsigned seed=g.regionSeed()^0x6941;
+    auto surface=[&](double x,double z){
+        double u=(x-M::x0)/4,v=(z-M::z0)/4;
+        int i=int(u),j=int(v);
+        u-=i;v-=j;
+        return map.height(i,j)*(1-std::max(u,v))+map.height(i+1,j+1)*std::min(u,v)+
+               std::abs(u-v)*(u>v?map.height(i+1,j):map.height(i,j+1));
+    };
     for(int z0=M::z0+6;z0<M::z0+M::edge-6;z0+=6)
     for(int x0=M::x0+6;x0<M::x0+M::edge-6;x0+=6) {
         Random rng{hash(x0,z0,seed)};
@@ -258,8 +265,7 @@ Stand::Stand(const formations::Landscape &map,const spatial::Geology &g) {
         double u=(x-M::x0)/4,v=(z-M::z0)/4;
         int i=int(u),j=int(v);
         double a=map.height(i,j),b=map.height(i+1,j),c=map.height(i,j+1),d=map.height(i+1,j+1);
-        u-=i;v-=j;
-        double y=a*(1-std::max(u,v))+d*std::min(u,v)+std::abs(u-v)*(u>v?b:c);
+        double y=surface(x,z);
         double slope=std::max({a,b,c,d})-std::min({a,b,c,d});
         if(y>285 || slope>6.)continue;
         bool shore=M::wetStation(i,j) && y>=96 && y<98;
@@ -274,7 +280,9 @@ Stand::Stand(const formations::Landscape &map,const spatial::Geology &g) {
         auto patch=[&](Species k,double size,double dx,double dz){
             double px=x+dx,pz=z+dz;
             if(px<321 || px>1855 || pz<385 || pz>1919)return;
-            trees.push_back({{px,y,pz},size,tau*herbs(),k,mix(herbs.state)});
+            double ground=surface(px,pz);
+            if(std::abs(ground-y)>1.8 || (shore && ground<95.9))return;
+            trees.push_back({{px,ground,pz},size,tau*herbs(),k,mix(herbs.state)});
         };
         if(shore || (zone==M::rift && slope>1.3) || herbs()<ramp(.09,.77,under)*(stony?.38:.64)){
             int count=1+int(herbs()*(shore?10:stony?4:5));
@@ -331,7 +339,7 @@ Stand::Stand(const formations::Landscape &map,const spatial::Geology &g) {
                 double reach=tree.scale*(k==willow?204:k==reed?193:232);
                 auto eye=tree.p+dir*reach;
                 if(eye.x<325 || eye.x>1850 || eye.z<390 || eye.z>1914)continue;
-                auto level=[&](Vec p){return map.height(int((p.x-318)/4),int((p.z-382)/4));};
+                auto level=[&](Vec p){return surface(p.x,p.z);};
                 double rise=level(eye)-tree.p.y;
                 double quality=score*42-std::abs(rise)-2.1*dir.x+.75*dir.z;
                 for(double u:{8.,16.,32.,64.}) {
