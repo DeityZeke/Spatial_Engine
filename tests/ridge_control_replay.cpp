@@ -227,4 +227,3 @@ int main(int argc,char **argv) {
     auto expected=replay("generated",t.checkpoint(w));
     for(int i=1;i<argc;++i)check(expected==replay(argv[i],save::read(argv[i])));
 }
-
