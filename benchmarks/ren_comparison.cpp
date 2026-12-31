@@ -3,6 +3,10 @@
 #include "../examples/terrain_faces.hpp"
 #include "../games/clearing/mvx_fixture.hpp"
 #include <vulkan/vulkan.h>
+#ifdef REN_SURVEY
+#include "terrain.hpp"
+#include "ren_window.hpp"
+#endif
 #include <chrono>
 #include <climits>
 #include <cstring>
@@ -105,6 +109,7 @@ Source landscape(int x,int z) {
 struct Input {
     Words data,indices;
     unsigned instances=1;
+    unsigned firstException{},exceptionCount{};
     size_t bytes() const {return 4*(data.size()+indices.size());}
 };
 Input prepare(const Source &s,unsigned mode) {
@@ -421,7 +426,7 @@ public:
         if(!in.indices.empty())
             std::memcpy(static_cast<char *>(staging.map)+in.data.size()*4,in.indices.data(),in.indices.size()*4);
     }
-    Times draw(const Input &in,int mode,Frame view,bool upload,Words *pixels=nullptr) {
+    Times draw(const Input &in,int mode,Frame view,bool upload,Words *pixels=nullptr,size_t patchBytes=0) {
         auto start=Clock::now();
         vk(vkResetCommandBuffer(cmd,0));
         VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
@@ -430,7 +435,9 @@ public:
         vkCmdResetQueryPool(cmd,queries,0,3);
         vkCmdWriteTimestamp(cmd,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,queries,0);
         if(upload){
-            VkBufferCopy copy{0,0,in.bytes()};
+            check(patchBytes<=in.data.size()*4 && !(patchBytes%4));
+            size_t begin=patchBytes?in.data.size()*4-patchBytes:0;
+            VkBufferCopy copy{begin,begin,patchBytes?patchBytes:in.bytes()};
             vkCmdCopyBuffer(cmd,staging.handle,gpu.handle,1,&copy);
             VkMemoryBarrier barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
             barrier.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;
@@ -456,6 +463,10 @@ public:
             unsigned batch=mode==7?64:in.instances;
             for(unsigned i=0;i<in.instances;i+=batch)
                 vkCmdDrawIndexed(cmd,unsigned(in.indices.size()),std::min(batch,in.instances-i),0,0,i);
+        }
+        if(in.exceptionCount) {
+            vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,pipes[3]);
+            vkCmdDraw(cmd,in.exceptionCount,1,in.firstException,0);
         }
         vkCmdEndRenderPass(cmd);
         vkCmdWriteTimestamp(cmd,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,queries,2);
@@ -512,6 +523,9 @@ public:
         if(instance)vkDestroyInstance(instance,nullptr);
     }
 };
+#ifdef REN_SURVEY
+#include "ren_survey.inl"
+#endif
 void benchmark(Raster &r,const Source &s,const fs::path &base,const std::string &scene,double sourceUs){
     const char *modes[]{"indexed","quad_list","quad_instance","grid","implicit","strip","index_free","split64"};
     std::array<Words,6> reference;
@@ -573,6 +587,12 @@ int main(int argc,char **argv)try{
     fs::path dir=argc>1?fs::path(argv[1]):fs::absolute(argv[0]).parent_path();
     Raster r;
     r.init(dir);
+#ifdef REN_SURVEY
+    if(argc>=3) {
+        for(int i=2;i<argc;i++)surveyTrial(r,argv[i],dir/("ren-site-"+std::to_string(i-1)+".ppm"));
+        return 0;
+    }
+#endif
     std::cout<<"scene,mode,round,sample,source_us,extract_us,source_B,data_B,index_B,geometry_alloc_B,stage_alloc_B,common_alloc_B,"
                 "build_us,allocate_us,stage_us,copy_gpu_us,first_gpu_us,diff_pixels,max_byte_error,covered,encode_us,submit_us,wait_us,draw_gpu_us\n";
     auto run=[&](std::string name,auto make){
