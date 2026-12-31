@@ -30,7 +30,7 @@ struct Riverlands {
     }
     struct Tributary {double headX,headZ,joinZ,bow;};
     static constexpr Tributary branches[]={
-        {-1480,-940,-610,1.42},{1210,-915,-326,.74},
+        {-1480,-940,-610,1.79},{1210,-915,-326,1.51},
         {-826,665,894,1.12},{786,1306,1410,.91}
     };
     double branchZ(unsigned i,double t) const {
@@ -42,13 +42,13 @@ struct Riverlands {
         double s=noise(i,0,1,seed+82);
         if(t<=0 || t>=1)return t<=0?b.headZ:b.joinZ;
         return std::lerp(b.headZ,b.joinZ,t+bend+
-                         .041*s*std::sin(6.283185307*t)+.009*std::sin(25.13274123*t));
+                         .016*s*std::sin(6.283185307*t)+.0037*std::sin(25.13274123*t));
     }
     struct Sample {
         Region area;
-        double channel,tributary,shore; // lateral distances, negative inside the lake
+        double channel,tributary,shore,marshPool; // lateral distances, negative inside a basin
         // Distance to the reference shoreline. Widths are independent of drawing scale.
-        double bank() const {return std::min({channel-25.,tributary-10.,shore});}
+        double bank() const {return std::min({channel-25.,tributary-10.,shore,marshPool});}
         unsigned chart() const {return bank()<12?15:unsigned(area)+1;}
     };
     static double stage(double z) {return std::max(6.,30.-.02*z);}
@@ -67,6 +67,22 @@ struct Riverlands {
         double u=x+121*noise(x,z,564,seed+13)+46*noise(x,z,176,seed+14)+10*noise(x,z,51,seed+15);
         double v=z+127*noise(x,z,504,seed+16)+41*noise(x,z,152,seed+17)+12*noise(x,z,58,seed+18);
         double shore=std::hypot((x-10)*1.10+.24*(u-x),z-1510+.27*(v-z))-242;
+        // A promontory on the western shore, and an inlet on the east.
+        // Local variation tapers away before reaching the core of the lake.
+        if(std::abs(shore)<107.) {
+            double amount=1-ramp(19.,104.,std::abs(shore));
+            shore+=amount*(17*noise(x,z,83,seed+101)+
+                   48*ramp(115.,0.,std::hypot(x+203,z-1533))-
+                   41*ramp(130.,0.,std::hypot(x-224,z-1444)));
+        }
+        double pool=4000.;
+        if(z>1640 && x< -935) {
+            double run=z-1884.+14*noise(x,z,92,seed+94)+.11*(v-z);
+            double across=x+1543.+.24*(u-x);
+            pool=std::min({std::hypot(.19*across,run)-38.,
+                           std::hypot(.32*(across+186.),run-64.)-26.,
+                           std::hypot(.42*(across-253.),run+47.)-29.});
+        }
         auto inside=[&](double cx,double cz,double a,double b){return sq((u-cx)/a)+sq((v-cz)/b)<1;};
         Region r;
         if(shore<0)r=lake;
@@ -82,7 +98,7 @@ struct Riverlands {
         else if(u< -876+.12*v)r=mixed;
         else if(u>597-.31*v)r=prairie;
         else r=meadow;
-        return {r,river,brook,shore};
+        return {r,river,brook,shore,pool};
     }
     // Same graded bed on the metre columns and the eastern triangle sheet.
     static double bed(const Sample &p,double z,double texture) {

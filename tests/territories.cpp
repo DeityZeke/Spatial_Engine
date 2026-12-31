@@ -162,13 +162,16 @@ int main() {
         hall(g);
         records::Writer a;
         a.data=g.checkpoint();
-        a.data[4]=4; // First unknown recipe after the organic terrain reader.
+        a.data[4]=5; // First unknown recipe after the Riverlands reader.
         a.data.resize(a.data.size()-4);
         records::seal(a);
         reject([&]{Geology::restore(a.data);});
         Geology natural(4000,384,3701,seed,true);
         check(Geology::restore(natural.checkpoint()).organic());
         hall(natural);
+        Geology riverlands(4000,384,3701,seed,true,Geology::Layout::riverlands);
+        check(Geology::restore(riverlands.checkpoint()).riverlands());
+        hall(riverlands);
         auto camera=natural.westView(7).eye;
         unsigned extra=0;
         for(int z=int(camera.z)+30;z<int(camera.z)+70;++z)

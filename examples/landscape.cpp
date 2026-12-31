@@ -398,13 +398,29 @@ Landscape::Landscape(const spatial::Geology &g,bool regional,bool connected,Reci
             spatial::Riverlands river{g.regionSeed()};
             for(int j=0;j<n;++j)for(int i=0;i<n;++i) {
                 double x=x0+i*pitch,z=z0+j*pitch;
-                if(x>940 || z<1170 || z>1560)continue;
+                using namespace spatial::geology_detail;
+                // Retain full relief at the measured stations, with broad
+                // sloping aprons into the surrounding grassland.
                 auto p=river.at(x,z);
-                if(p.bank()>=114.)continue;
+                double shift=noise(x,z,176,river.seed+241)*62.;
+                auto patch=[&](double u,double v,double rx,double rz) {
+                    double d=std::hypot((x-u)/rx,(z-v)/rz);
+                    return 1.-ramp(.64,1.32,d+shift*.002);
+                };
+                double high=std::max({patch(796,965,355,430),patch(1100,1130,339,310),
+                                     patch(1130,1480,339,282)});
+                double rim=std::min({x-x0,x0+edge-x,z-z0,z0+edge-z});
+                double local=std::max({patch(1430,828,346,360),patch(683,873,330,517),
+                                       patch(1000,651,248,351),patch(1510,1450,334,501)});
+                double amount=std::max(high,.58*local+.14)*ramp(0.,191.,rim);
+                if((x>=812 && x<=1024 && z>=899 && z<=1058) || wetStation(i,j) ||
+                   (x>=1116 && x<=1252 && z>=1400 && z<=1536))amount=1.;
+                amount*=ramp(18.,136.,p.bank());
                 auto &s=data[j*n+i];
-                auto y=g.relief(x,z);
-                double blend=spatial::geology_detail::ramp(114.,18.,p.bank());
-                s.elevation=std::int16_t(std::round(std::lerp(double(s.elevation),16.*y,blend)));
+                if(amount<1.) {
+                    double y=g.relief(x,z);
+                    s.elevation=std::int16_t(std::round(std::lerp(16.*y,double(s.elevation),amount)));
+                }
                 if(p.bank()<8)s.cover=Rock::gravel;
             }
         }
