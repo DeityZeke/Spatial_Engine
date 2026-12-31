@@ -16,6 +16,7 @@
 #include "natural_lab.hpp"
 #include "terrain.hpp"
 #include "forest.hpp"
+#include "harvest_view.hpp"
 #include "ground_cover.hpp"
 #include "riverlands.hpp"
 #include "geography.hpp"
@@ -174,7 +175,7 @@ struct Game {
     unsigned cavePose{};
     unsigned westPose{},atlasSeed{};
     bool atlasOrganic{};
-    Geology::Layout atlasLayout{},groveLayout{};
+    Geology::Layout atlasLayout{};
     bool worldMap{};
     unsigned mapLayer{};
     explicit Game(Style provider) : style(provider) {
@@ -206,10 +207,12 @@ struct Game {
     std::optional<SpillLab> spill;
     std::optional<NaturalLab> valley;
     std::unique_ptr<Terrain> terrain;
-    std::optional<forest::Stand> grove;
+    std::shared_ptr<const forest::Stand> grove;
+    HarvestTool axe;
     flora::Cover cover;
     int plantStudy{}; // observer controls for --terrain-study only
-    unsigned groveSeed{},biomePose{},wildPose{1};
+    bool treeLibraryUploaded{};
+    unsigned biomePose{},wildPose{1};
     bool inspectCrown{};
     std::unique_ptr<Geography> geography;
 #include "geography_keys.inl"
@@ -343,6 +346,12 @@ struct Game {
             rockView=!rockView;
         }
         else if(rockView)rockKey(k);
+        else if(k=='X' && keys[VK_CONTROL] && terrain->world().riverlands()) {
+            auto start=Profiler::Clock::now();
+            notice=axe.strike(*terrain,player);
+            profile.pending.edit+=Profiler::elapsed(start);
+            until=GetTickCount64()+1800;
+        }
         else if(west && k==VK_PRIOR && keys[VK_SHIFT]) {
             westPose=0;
             terrain->visitWest(player,westPose);
@@ -362,16 +371,24 @@ struct Game {
                 notice=view.name;
             }else{
                 bool detail=keys[VK_SHIFT];
-                auto species=detail?(biomePose?biomePose-1:0)%forest::heather:biomePose++%forest::heather;
-                auto index=grove->focus[species];
+                bool chopping=keys[VK_CONTROL] && terrain->world().riverlands();
+                auto species=detail || chopping?(biomePose?biomePose-1:0)%forest::heather:biomePose++%forest::heather;
+                auto population=terrain->stand();
+                auto index=population->focus[species];
                 if(index<0){notice="No stand in this climate";until=GetTickCount64()+1800;return;}
-                auto &tree=grove->trees[index];
+                auto &tree=population->trees[index];
                 double r=tree.scale;
-                if(detail)terrain->visitScenic(player,grove->inspect(tree.species,inspectCrown),.5);
-                else terrain->visitScenic(player,{grove->viewpoint[tree.species],
+                if(chopping) {
+                    if(tree.species>=forest::reed){notice="Choose a woody tree with ;";until=GetTickCount64()+1800;return;}
+                    if(!biomePose)biomePose=1; // The default oak is now the selected stand.
+                    terrain->visitScenic(player,HarvestTool::approach(*terrain,tree),.65);
+                    axe.inspect(*terrain,*population,index);
+                }
+                else if(detail)terrain->visitScenic(player,population->inspect(tree.species,inspectCrown),.5);
+                else terrain->visitScenic(player,{population->viewpoint[tree.species],
                         tree.p+Vec{0,75*r,0},forest::names[tree.species]});
                 inspectCrown=detail && !inspectCrown;
-                notice=forest::names[tree.species];
+                notice=chopping?"Ctrl+X  Chop the lower trunk":forest::names[tree.species];
             }
             until=GetTickCount64()+1800;
         }
@@ -608,6 +625,7 @@ struct Game {
                         notice="Terrain saved";
                     } else {
                         *terrain=Terrain::restore(save::read(file),player);
+                        axe={};
                         cover.invalidate();
                         stoneDirty=true;
                         mapLayer=terrain->world().riverlands()?7:0;

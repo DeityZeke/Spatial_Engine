@@ -102,19 +102,33 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             g.profile.pending.upload+=levels.size_bytes();
         }
         if(!writes.empty())renderer.uploadWords(writes);
-        if(east.profile()==Uplands::Recipe::wild && (!g.grove || g.groveLayout!=land.layout() || g.groveSeed!=land.regionSeed())) {
-            east.admit(land);
-            g.grove.emplace(east.land(),land);
+        if(auto stand=t.stand();stand && stand!=g.grove) {
+            // Loading an older save can undo an edit even on the same seed.
+            // Rebind by stand, including newly restored sparse cut records.
+            g.grove=std::move(stand);
             auto data=g.grove->publish();
             records::valid(data.size()<=(land.riverlands()?flora::start:Uplands::crownStart));
+            for(auto &[key,cut]:t.timber.entries()) {
+                auto kind=g.grove->trees.at(cut.index).species;
+                data.at(g.grove->speciesWord(cut.index))=HarvestTool::tag(kind,cut);
+            }
+            if(t.timber.revision() && !g.axe.selected)
+                if(auto aim=HarvestTool::pick(t,*g.grove,w))g.axe.inspect(t,*g.grove,aim->index);
             auto base=Terrain::mapWords+Terrain::tailWords;
             std::vector<Vulkan::Write> trees{{base,data}};
-            if(!g.groveSeed)trees.push_back({base+forest::libraryOffset,forest::library().words});
+            if(!g.treeLibraryUploaded)trees.push_back({base+forest::libraryOffset,forest::library().words});
             if(land.riverlands())trees.push_back({base+flora::models,flora::library()});
             for(auto &write:trees)g.profile.pending.upload+=write.words.size_bytes();
             renderer.uploadWords(trees);
-            g.groveSeed=land.regionSeed();
-            g.groveLayout=land.layout();
+            g.treeLibraryUploaded=true;
+            g.axe.pending.clear();
+        } else if(!g.axe.pending.empty()) {
+            writes.clear();
+            for(auto &[offset,tag]:g.axe.pending)
+                writes.push_back({Terrain::mapWords+Terrain::tailWords+offset,{&tag,1}});
+            renderer.uploadWords(writes);
+            g.profile.pending.upload+=writes.size()*sizeof(unsigned);
+            g.axe.pending.clear();
         }
         if(land.riverlands()) {
             static_assert(flora::maxEnd<=Uplands::crownStart);
@@ -265,6 +279,21 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         caption(x,y,s,ink);
     };
     const char *mode=t.section?"Section":t.follow?"Surface":"Flight";
+    if(g.axe.selected && g.grove && land.riverlands() && !t.section && !t.diagnostic) {
+        auto &stem=g.grove->trees.at(*g.axe.selected);
+        if(length(w.eye-stem.p)<7.) {
+            auto cut=g.axe.cut;
+            line(14,14,mint,"TIMBER    /    %s    /    %s",forest::names[stem.species],mode);
+            line(14,46,sand,cut.stage==Harvest::stump?"Stump    /    %.3f m3 recovered":"From this stem    %.3f m3",cut.volume);
+            line(679,14,cream,"Wood stock    %.3f m3",g.axe.stock);
+            line(679,46,mint,"Crosswind  4.00   Lee  %.2f m/s",g.axe.lee);
+            if(GetTickCount64()<g.until && *g.notice)caption(14,89,g.notice,sand);
+            line(14,470,sand,"Cut %u / %u    Ctrl+X  Chop low trunk     Ctrl+;  Approach     ;  Next stand",cut.stage,Harvest::stump);
+            caption(14,502,"WASD Move    Q E Height    Drag / arrows Look    G Follow ground    Shift+; Detail",mint);
+            caption(14,534,"F5 Save    F9 Load    F3 Stats    H Hide    Backtick Atlas    Home Vista    Esc Exit",cream);
+            return;
+        }
+    }
     if(t.atGallery(w.eye)) {
         auto &s=*t.gallery;
         auto port=[&](int y,Terrain::Gallery::Port k,const char *key) {
@@ -288,7 +317,9 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     }
     if(t.eastern(w.eye)) {
         auto &east=*t.uplands;
-        if(east.profile()==Uplands::Recipe::wild)caption(14,405,"; Trees   Shift+; Detail   ' Landmarks   0 Spill   Shift+0 Cave air",mint);
+        if(east.profile()==Uplands::Recipe::wild)caption(14,405,land.riverlands()?
+            "; Trees   Shift+; Detail   Ctrl+; Approach   Ctrl+X Chop    ' Landmarks    0 Spill   Shift+0 Cave air":
+            "; Trees   Shift+; Detail   ' Landmarks   0 Spill   Shift+0 Cave air",mint);
         if(!t.atFork(w.eye) && !east.atHollow(w.eye) && !east.atCrown(w.eye))line(14,14,mint,"EAST    /    %s    /    %s",east.land().regionName(w.eye.x,w.eye.z),mode);
         line(14,46,cream,"X %.1f   Y %.1f   Z %.1f m",w.eye.x,w.eye.y,w.eye.z);
         if(east.atCrown(w.eye)) {
@@ -614,7 +645,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         auto r=spatial::Riverlands{land.regionSeed()}.at(w.eye.x,w.eye.z);
         line(14,438,mint,"RIVERLANDS    /    %s    /    Seed %u    /    Backtick  Atlas",
              spatial::Riverlands::labels[r.area].name,land.regionSeed());
-        caption(14,470,"; Trees   Shift+; Detail   ' Landmarks   0 Spill   Shift+0 Cave air     Enter  Red Basin",sand);
+        caption(14,470,"; Trees   Shift+; Detail   Ctrl+; Approach   Ctrl+X Chop    ' Landmarks    0 Spill   Shift+0 Cave air",sand);
     } else if(!twin && !ridge) {
         if(!t.section) line(14,438,mint,"Enter Canyon   Del Outcrop   Ins Tower   End Mesa   Z Ridge   J Pools   7 Basin   9 Gates   B %s",views[t.diagnostic]);
         caption(14,470,"1 Vista    2 Cave    3 Chamber    4 Vein    5 Section    PgUp East    PgDn Dig chamber    L Lamp",sand);

@@ -55,6 +55,22 @@ bool roundHit(int lib,vec3 n,vec3 q,vec3 d,float len,inout float entry) {
     }
     return true;
 }
+// End grain runs around the pith, while the depth face exposes fibres
+// along the trunk. Both are anchored in cells and soften at distance.
+float freshGrain(vec3 p,bool vertical,bool x,float range) {
+    vec2 q=p.xz-vec2(82.,79.);
+    float broad=noise2(p.xz*.36);
+    float detail=1.-smoothstep(5.,21.,range);
+    if(vertical) {
+        vec2 stripe=vec2(x?p.z:p.x,p.y);
+        float grain=noise2(stripe*vec2(3.7,.5)+noise2(stripe*.8));
+        return .46+.41*detail*(grain-.5)+.16*(broad-.5);
+    }
+    float r=length(q*vec2(.98,1.07))+.75*(broad-.5);
+    float latewood=smoothstep(.55,1.,sin(r*4.48+.91*sin(r*1.6)));
+    float sap=.36+.31*smoothstep(3.,9.,r)+.27*(broad-.5);
+    return sap+detail*(.15*(noise2(p.xz*3.7)-.5)-.24*latewood);
+}
 bool treeRay(int lib,int instance,vec3 start,vec3 ray,vec2 interval,bool occlusion,inout float hit,inout TreePixel shade) {
     vec3 base=treeVector(instance);
     float s=treeReal(instance+3);
@@ -64,9 +80,12 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,vec2 interval,bool occlusi
     o.xz=m*o.xz;d.xz=m*d.xz;
     vec3 inv=treeInverse(d);
     // Only sample the current bed for trees whose footprint the ray crosses.
-    uint kind=words[instance+6];
+    // HarvestTool::tag packs a local cut in the shared instance word.
+    // Every tile, shadow ray and detail level sees the same missing cells.
+    uint tag=words[instance+6],kind=tag&255u,stage=(tag>>8)&7u;
     uint bounds=words[lib+77+int(kind)];
     float radius=float(bounds&255u)*s,top=float(bounds>>8);
+    if(stage==4u)top=22.;
     vec2 a=(-radius-o.xz)*inv.xz,b=(radius-o.xz)*inv.xz;
     vec2 lo=min(a,b),hi=max(a,b);
     // The same tree can span several directory tiles. Trace only the part
@@ -97,6 +116,10 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,vec2 interval,bool occlusi
         if(ref!=0u) {
             ivec3 q=cell&7;
             uint v=words[lib+int(ref)+q.x+8*q.z+64*q.y];
+            if(stage!=0u && cell.y>=22 && cell.y<26) {
+                int coord=(tag&4096u)==0u?cell.x:cell.z;
+                if((coord>=int(tag>>13))==((tag&2048u)==0u))v=0u;
+            }
             if(v!=0u){
                 vec3 n;
                 float extra=0.;
@@ -153,6 +176,22 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,vec2 interval,bool occlusi
                 if(covered) {
                     if(occlusion)return true;
                     hit=(t+extra)*s;
+                    if(stage!=0u && cell.y>=21 && cell.y<=26 && extra<.003) {
+                        // Preserve the carved rim. Only a newly exposed
+                        // face gets a fresh normal and end grain.
+                        bool x=(tag&4096u)==0u,positive=(tag&2048u)==0u;
+                        vec3 face=o+d*t;
+                        float delta=(x?face.x:face.z)-float(tag>>13);
+                        bool openSide=stage==4u || (positive?delta>=0.:delta<=0.);
+                        bool bottom=cell.y==21 && local.y>.497 && openSide;
+                        bool ceiling=cell.y==26 && local.y<-.497 && openSide;
+                        bool back=cell.y>=22 && cell.y<26 && abs(delta)<.003;
+                        if(bottom || ceiling || back) {
+                            n=back?(x?vec3(1,0,0):vec3(0,0,1))*(positive?1.:-1.):
+                                   vec3(0,bottom?1.:-1.,0);
+                            tone=-2.-clamp(freshGrain(face,back,x,hit),0.,1.);
+                        }
+                    }
                     n.xz=transpose(m)*n.xz;
                     shade=TreePixel(kind,tone,float(words[instance+7]&255u)/255.,p.y/224.,n);
                     return true;
@@ -230,7 +269,9 @@ vec3 forestSurface(vec3 ray,inout float depth,vec3 behind) {
     vec3 bark=tree.kind==5u?vec3(.79,.775,.644):tree.kind==2u?vec3(.58,.254,.135):vec3(.39,.244,.157);
     float grain=hash(floor(p*13.));
     vec3 albedo=leaf?canopy[tree.kind]*(.79+.39*tree.tone+.23*tree.age):bark;
-    if(!leaf) {
+    if(tree.tone< -1.5) {
+        albedo=mix(vec3(.49,.314,.17),vec3(.78,.588,.365),-tree.tone-2.);
+    } else if(!leaf) {
         float furrow=noise2(vec2(dot(p.xz,vec2(7.3,3.4)),p.y*.58)+.27*noise2(p.xz*4.4));
         albedo*=.73+.53*furrow;
         if(tree.kind==5u)albedo*=.32+.68*smoothstep(.19,.35,noise2(vec2(dot(p.xz,vec2(1,3)),p.y*8.)));

@@ -29,6 +29,12 @@ struct Stand {
     std::array<Vec,types> viewpoint{};
     Stand(const formations::Landscape &,const spatial::Geology &);
     spatial::Geology::View inspect(Species kind,bool crown) const;
+    // Every directory tile overlapping a tree refers to the same record.
+    unsigned instanceWord(unsigned index) const {
+        unsigned side=regional?250:tiles;
+        return 1+4*side*side+8*index;
+    }
+    unsigned speciesWord(unsigned index) const {return instanceWord(index)+6;}
     std::vector<Word> publish() const;
 };
 struct Specimen {

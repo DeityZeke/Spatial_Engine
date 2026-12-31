@@ -8,9 +8,11 @@
 #include "uplands.hpp"
 #include "terrain_air.hpp"
 #include "gallery_air.hpp"
+#include "harvest.hpp"
 #include "../../examples/terrain_air_site.hpp"
 #include "../../examples/river_reach.hpp"
 #include <optional>
+#include <memory>
 
 namespace clearing {
 // Default survey site. The atlas and cache are disposable observations.
@@ -113,6 +115,10 @@ public:
     bool atGallery(Vec p) const {return gallery && !section && gallery->bounds().contains(p);}
     void visitWest(Walker &,unsigned pose);
     std::optional<Uplands> uplands;
+    // Lazily admit the same seeded placements for the game and headless edits.
+    std::shared_ptr<const forest::Stand> stand();
+    Harvest timber;
+    bool chop(unsigned index,unsigned side);
     // Optional local site. Old surveys acquire it on first F6 visit.
     std::optional<examples::RockSite> limestone;
     bool limestonePaused{};
@@ -193,6 +199,7 @@ public:
     save::Bytes checkpoint(const Walker &) const;
     static Terrain restore(records::View,Walker &);
 private:
+    std::shared_ptr<const forest::Stand> population;
     save::Bytes landscapeRecord(const Walker &) const;
 
     Rock preparedCell(Cell) const;

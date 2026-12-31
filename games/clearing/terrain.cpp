@@ -989,6 +989,7 @@ const char *Terrain::replace(const Walker &w) {
     return "Returned last piece to its original position";
 }
 static constexpr unsigned withLimestone=0x43565253; // SRVC
+static constexpr unsigned withHarvest=1u<<12; // Optional SRVB section for edited Riverlands only.
 save::Bytes Terrain::checkpoint(const Walker &w) const {
     auto survey=landscapeRecord(w);
     if(!limestone)return survey;
@@ -1011,7 +1012,8 @@ save::Bytes Terrain::landscapeRecord(const Walker &w) const {
     if(uplands->divided())out.put(unsigned(uplands->profile()));
     bool bookmark=section && beforeSlice && eastern(beforeSlice->eye);
     out.put(unsigned(paused)|(landmark>=54 && eastern(w.eye)?(landmark-53)<<1:0)|
-            (bookmark?256u:0u)|(gallery?(512u|(unsigned(torch)<<10)):0u));
+            (bookmark?256u:0u)|(gallery?(512u|(unsigned(torch)<<10)):0u)|
+            (timber.revision()?withHarvest:0u));
     if(bookmark) {
         out.vec(beforeSlice->eye);
         out.real(beforeSlice->yaw);out.real(beforeSlice->pitch);
@@ -1021,6 +1023,7 @@ save::Bytes Terrain::landscapeRecord(const Walker &w) const {
         out.put(unsigned(gas.size()));
         out.data.insert(out.data.end(),gas.begin(),gas.end());
     }
+    if(timber.revision())timber.write(out,ground.regionSeed());
     auto region=uplands->checkpoint();
     out.put(unsigned(region.size()));
     out.data.insert(out.data.end(),region.begin(),region.end());
@@ -1109,7 +1112,7 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
         tag=r.get();
         records::valid(tag!=withLimestone);
     }
-    records::View east,galleryData;
+    records::View east,galleryData,harvestData;
     unsigned eastControl=0,galleryLamp=0;
     std::optional<Walker> easternReturn;
     const bool divided=tag==0x42565253; // SRVB
@@ -1131,6 +1134,12 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
             galleryLamp=(eastControl>>10)&3u;
             records::valid(galleryLamp<=2);
             eastControl&=~(512u|3072u);
+        }
+        if(eastControl&withHarvest) {
+            records::valid(profile==unsigned(Uplands::Recipe::wild));
+            harvestData=r.take(r.get());
+            records::valid(!harvestData.empty());
+            eastControl&=~withHarvest;
         }
         east=r.take(r.get());
         r=records::openChecked(r.rest);
@@ -1269,6 +1278,10 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
         }
     }
     if(result.uplands) {
+        if(!harvestData.empty()) {
+            records::valid(g.riverlands());
+            result.timber=Harvest::read(harvestData,g.regionSeed(),*result.stand());
+        }
         if(easternReturn) {
             auto &home=*easternReturn;
             records::valid(section && !result.beforeSlice && result.eastern(home.eye) && result.free(home.eye)

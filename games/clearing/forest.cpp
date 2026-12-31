@@ -622,7 +622,7 @@ Words Stand::publish() const {
     double x0=regional?-2000.:320.,z0=regional?-2000.:384.,pitch=regional?16.:12.;
     struct Tile {std::vector<unsigned> refs;double low=1e4,high=-1e4;};
     std::vector<Tile> cells(count);
-    Words data(1+4*count);
+    Words data(instanceWord(0));
     for(auto &t:trees) {
         unsigned p=unsigned(data.size());
         data.insert(data.end(),{real(t.p.x),real(t.p.y),real(t.p.z),real(t.scale),
@@ -640,6 +640,7 @@ Words Stand::publish() const {
             cell.high=std::max(cell.high,t.p.y+(regional?model.top-12:212)*t.scale+4.);
         }
     }
+    valid(data.size()==instanceWord(unsigned(trees.size())));
     for(int i=0;i<count;++i) {
         auto &t=cells[i];
         data[1+i*4]=unsigned(data.size());data[2+i*4]=unsigned(t.refs.size());
