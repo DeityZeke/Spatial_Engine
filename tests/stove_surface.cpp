@@ -150,6 +150,25 @@ void gpuCheck(const fs::path &dir,const Library &lib,const Pages &p,const Words 
         check(covered && changed && diff*100<covered);
         std::cout<<" view "<<z<<" covered "<<covered<<" changed "<<changed
                  <<" native_diff "<<diff<<" raster_ms "<<stats.rasterMs<<" native_gpu_ms "<<nativeStats.computeMs;
+        // Compare only common foreground. Background pixels include the
+        // ground and sky in albedo mode, and coverage has its own count.
+        auto compareChannel=[&](int mode,int tolerance) {
+            camera.daylight=float(mode);
+            auto direct=frame({}),derived=frame(draw);
+            check(derived==frame(all));
+            unsigned mismatches=0;
+            for(size_t i=0;i<patch.size();i++) {
+                if(!(native[i]&0xffffff) || !(patch[i]&0xffffff))continue;
+                for(int shift:{0,8,16}) {
+                    int a=(direct[i]>>shift)&255,b=(derived[i]>>shift)&255;
+                    if(std::abs(a-b)>tolerance){++mismatches;break;}
+                }
+            }
+            return mismatches;
+        };
+        auto normals=compareChannel(4,1),materials=compareChannel(3,0);
+        std::cout<<" normal_diff "<<normals<<" albedo_diff "<<materials;
+        check(normals*100<covered && materials*100<covered);
         // Aim pixel (960,540) through the same source-cell witness. Its
         // centre lies half a pixel down and right of the optical axis.
         camera.daylight=3;

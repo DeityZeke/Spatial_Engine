@@ -44,6 +44,17 @@ The far-view discrepancy remains unresolved. The native comparison allows fewer 
 
 On grid / mesh captures, native CPU publication took 0.259 / 0.242 ms, dirty publication 9.624 / 9.342 ms and full extraction 25.716 / 25.782 ms. Full extraction excludes stream encoding. Native overlay writes took 0.024 / 0.024 ms and patched uploads 0.178 / 0.106 ms. GPU timestamps reported about 0.048 ms near and 0.011 ms far for raster alone. Native compute measured 0.924–0.927 ms near and 0.872–0.874 ms far. Raster still requires the subsequent compute pass. These single observations are diagnostic. They do not establish end-to-end speedups.
 
+## VIEW-03 · Matched shading inputs
+
+The extended GPU comparison reads back the direct and derived views in depth, normal and albedo modes. Both input surveys agreed on the counts. Patched and fully rebuilt raster views matched exactly across all three outputs.
+
+| Camera | Coverage mismatches | Normal differences over one byte level | Any RGB albedo difference |
+|---|---:|---:|---:|
+| 2.25 m | 0 | 7 | 12 |
+| 12 m | 8 | 3 | 14 |
+
+Normal and colour counts include only common foreground. A component difference of one level is allowed for encoded normals. The direct and derived comparisons bound each count below 1% of raster coverage in these two views. The small disagreements remain open. Colour does not identify different materials with the same palette value. The four named cell witnesses also check expected colours independently. [Unavailable support](Stove_Replay.md) is exercised separately on the CPU. Neither GPU path here accepts a partially missing asset.
+
 ## Reproduction
 
 Windows x64 Release, LLVM MinGW Clang 23.1.8, GeForce RTX 4070 Ti SUPER. CPU CTest passed in 0.52 s. The optional GPU target uses the existing yard shaders, with depth readback and no window.
