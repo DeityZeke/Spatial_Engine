@@ -56,7 +56,7 @@ Assets inspect(const fs::path &root,const Library &lib) {
     }
     // The scoop tool requires the fitted-cell directory. Supply one unused
     // legal slope in a scratch image. No source cell refers to it.
-    auto copy=sculpt(blocks,colors,128,{{1,0,0,0}});
+    auto copy=clearing::inspection::sculpt(blocks,colors,128,{{1,0,0,0}});
     Library scratch(copy);
     check(lib.full==scratch.full);
     for(auto k:lib.full)for(unsigned j=0;j<4096;++j)
