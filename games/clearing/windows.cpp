@@ -288,6 +288,16 @@ struct Game {
         case 'O':surveyFlight(-1532,-296,37,.65,-.35);break;
         case 'B':surveyFlight(1329,-845,155,2.89,-.4);break;
         case 'W':surveyFlight(-1749,1992,73,2.49,-.48);break;
+        case 'G':surveyFlight(1531.5,267.5,1.57,-.68,-.18);break;
+        case 'T':{
+            double z=1810.;
+            while(z<1884. && plan.at(-1543.5,z).marshPool>2.4)z+=.5;
+            surveyFlight(-1543.5,z,1.52,.92,-.23);
+            break;
+        }
+        case 'F':surveyFlight(-1532.5,-296.5,1.55,.65,-.25);break;
+        case 'E':surveyFlight(-521.5,-237.5,1.5,-.33,-.28);break;
+        case 'S':surveyFlight(1420.5,-409.5,1.58,-1.65,-.19);break;
         }
     }
     void terrainKey(int k) {
@@ -301,7 +311,7 @@ struct Game {
             return;
         }
         if(worldMap) {
-            if(terrain->world().riverlands() && (k=='L' || k=='R' || k=='A' || k=='O' || k=='B' || k=='W')) {
+            if(terrain->world().riverlands() && k>='A' && k<='Z' && std::strchr("LRAOBWGTFES",k)) {
                 riverTour(k);
             } else if(k=='J' && terrain->world().organic()) {
                 terrain->visitEast(player,13);worldMap=false;

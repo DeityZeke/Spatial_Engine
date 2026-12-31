@@ -345,4 +345,16 @@ void terrainStudy(Game &g,Display &display,Vulkan &renderer,const std::filesyste
             view(std::string(forest::names[i])+(crown?"-spray":"-bark"));
         }
     }
+    if(t.world().riverlands()) {
+        auto stop=[&](int key,const char *name) {
+            g.terrainKey(VK_OEM_3);
+            g.terrainKey(key);
+            if(g.worldMap)throw std::runtime_error("Missing habitat on regional map");
+            view(name);
+        };
+        stop('G',"prairie");stop('T',"marsh");stop('F',"understory");
+        stop('E',"flowers");stop('S',"steppe");
+        g.surveyFlight(1551.5,1764.5,1.6,-1.1,-.25);
+        view("east-grass");
+    }
 }

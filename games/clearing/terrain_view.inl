@@ -572,7 +572,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     else if(!t.section && !ridge && !twin && (!t.liquid() || wind || tool))
         line(14,405,cream,"L Inspect %s    F1 Place light    Backspace Remove    World light %s",
             !t.torch?"off":t.torch==1?"low":"high",t.lantern?"on":"off");
-    if(land.regionSeed() && w.eye.x< -500 && !ridge) {
+    if(!land.riverlands() && land.regionSeed() && w.eye.x< -500 && !ridge) {
         auto region=land.territory(w.eye.x,w.eye.z);
         line(14,438,mint,"WEST    /    %s    Seed %u    ~ Map     , / . Tour     PgUp East",region.name,land.regionSeed());
         caption(14,470,"M Cells    P Pause    N Step    B Inspect surface",sand);
