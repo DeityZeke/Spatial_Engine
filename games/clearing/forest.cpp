@@ -1,4 +1,5 @@
 #include "forest.hpp"
+#include "facet.hpp"
 #include "riverlands.hpp"
 #include "geology_noise.hpp"
 #include "cell_shapes.hpp"
