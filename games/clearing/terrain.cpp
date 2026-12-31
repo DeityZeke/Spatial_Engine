@@ -373,8 +373,12 @@ void Terrain::visit(Walker &w,unsigned mark) {
         break;
     }
     case 2:w={ground.entrance(),0,-.29};break;
-    case 3:w={ground.chamber(),.56,-.16};break;
-    case 4:w={ground.oreView(),0,0};break;
+    case 3:case 4:
+        // Outdoor tours leave the inspection lamp off. Give the two
+        // underground shortcuts a readable first frame, keeping L manual.
+        torch=mark==3?2:1;
+        w=mark==3?Walker{ground.chamber(),.56,-.16}:Walker{ground.oreView(),0,0};
+        break;
     case 5:w={ground.chamber(),0,0};section=true;break;
     case 6:w={{-210,415,-1060},-.09,-.41};break;
     case 7:w={{-205.5,62,-17},0,-std::atan2(9.,2.5)};exact=true;diagnostic=0;break;

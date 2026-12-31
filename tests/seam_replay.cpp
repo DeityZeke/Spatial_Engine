@@ -130,7 +130,10 @@ int main(int argc,char **argv){
     Terrain t;
     t.populate(true,true,3701,true,Map::Recipe::wild);
     Walker home;
+    t.visitScenic(home,t.uplands->land().landmark(0));
+    check(!t.torch);
     t.visit(home,4);
+    check(t.torch==1);
     replay("fresh",t.checkpoint(home));
     if(argc==3) {
         replay("grid",save::read(argv[1]));
