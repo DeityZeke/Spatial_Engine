@@ -7,6 +7,17 @@ static constexpr Vec habitatColours[]={{209,226,236},{126,152,150},{44,114,108},
     {213,182,97},{191,126,74},{165,179,102},{54,142,193}};
 static constexpr const char *habitatNames[]={"Alpine","Cold heath","Pine forest","Mixed forest","Wet meadow",
                                       "Grassland","Dry scrub","Open woods","River margin"};
+static constexpr const char *reliefLabel(Uplands::Recipe recipe) {
+    using Recipe=Uplands::Recipe;
+    switch(recipe) {
+    case Recipe::authored: return "Authored";
+    case Recipe::uplift: return "Uplift only";
+    case Recipe::incised: return "Incised";
+    case Recipe::rugged: return "Rugged";
+    case Recipe::wild: return "Wild";
+    }
+    return "Unknown relief";
+}
 void prepareSurveyMap(const Terrain &t) {
     constexpr int n=mapSide;
     auto &land=t.world();
@@ -180,8 +191,7 @@ void drawSurveyMap(Game &g) {
     if(land.organic())label(790,274,amber,"J     Reed Hollow");
     if(g.terrain->uplands->divided()){
         label(790,306,mint,"M    Crown Massif");
-        constexpr const char *recipe[]={"","Uplift only","Incised","Rugged"};
-        label(790,334,paper,recipe[unsigned(g.terrain->uplands->profile())]);
+        label(790,334,paper,reliefLabel(g.terrain->uplands->profile()));
         if(g.mapLayer==5)label(790,370,paper,"Dashes    32 m regions");
     }
     fill(558,419,439,1,rule);

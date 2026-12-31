@@ -321,4 +321,16 @@ void terrainStudy(Game &g,Display &display,Vulkan &renderer,const std::filesyste
         frame("flight",i);
         if(i==40 || i==44 || i==48 || i==192 || i==196 || i==200) frame("edge"+std::to_string(i),i,true);
     }
+    // Exercise the actual atlas labels and navigation outside the timed flight.
+    if(t.world().regionSeed()) {
+        g.terrainKey(VK_OEM_3);
+        unsigned layers=t.uplands->divided()?7:t.world().organic()?6:3;
+        for(unsigned i=0;i<layers;++i) {
+            if(!g.worldMap || g.mapLayer!=i)throw std::runtime_error("Atlas layer unavailable");
+            frame("atlas"+std::to_string(i+1),0,true);
+            g.terrainKey(VK_TAB);
+        }
+        g.terrainKey(VK_OEM_3);
+        if(g.worldMap || g.mapLayer!=0)throw std::runtime_error("Atlas failed to wrap or close");
+    }
 }
