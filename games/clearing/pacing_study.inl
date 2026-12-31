@@ -87,6 +87,18 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
     bool worldStudy=rangeStudy && g.terrain->uplands->connected() && std::getenv("SPATIAL_WORLD_STUDY");
     if(worldStudy)file="world-"+file;
     std::ofstream out(dir/file);
+    // Buffer one entire pass. Do not interleave file writes with measured frames.
+    struct Interval {
+        double total,update,simulation,draw,pace,retire;
+        preview::FrameStats gpu;
+        size_t bytes;
+    };
+    std::ofstream trace;
+    if(caveStudy && std::getenv("SPATIAL_FRAME_TRACE")) {
+        trace.exceptions(std::ios::failbit|std::ios::badbit);
+        trace.open(dir/("frames-"+file));
+        trace<<"scene,pass,frame,ms,update,simulation,draw,pace,retire,fence,acquire,submit,present,gpu,tail,overlay,bytes\n";
+    }
     out.exceptions(std::ios::failbit|std::ios::badbit);
     out<<"scene,pass,cap,requested,effective,frames,wall_ms,loop_fps,p50_ms,p95_ms,p99_ms,max_ms,"
          "sleep_ms,update_ms,simulation_ms,draw_ms,wait_ms,acquire_ms,submit_ms,present_ms,"
@@ -122,6 +134,8 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
             renderer.retire();
             std::vector<double> intervals;
             intervals.reserve(8192);
+            std::vector<Interval> samples;
+            if(trace.is_open())samples.reserve(caveFrames);
             double sleep=0,update=0,simulation=0,draw=0,wait=0,acquire=0,submit=0,present=0;
             double pipeline=0,raster=0,tail=0,hud=0,copy=0;
             unsigned ticks=0,peak=0,wsi=0;
@@ -133,15 +147,20 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
                 auto start=Clock::now();
                 g.update(renderer);
                 auto sim=Clock::now();
-                update+=std::chrono::duration<double,std::milli>(sim-start).count();
+                double cpu=std::chrono::duration<double,std::milli>(sim-start).count();
+                update+=cpu;
                 auto due=std::min(target,unsigned(std::chrono::duration<double>(sim-first).count()/World::step));
                 peak=std::max(peak,due-ticks);
                 while(ticks<due) {g.tick();++ticks;}
-                simulation+=Profiler::elapsed(sim);
+                double physics=Profiler::elapsed(sim);
+                simulation+=physics;
                 start=Clock::now();
                 display.draw(g,renderer);
-                draw+=Profiler::elapsed(start);
-                sleep+=limiter.wait(frame,sim);
+                double render=Profiler::elapsed(start);
+                draw+=render;
+                double pace=limiter.wait(frame,sim);
+                sleep+=pace;
+                auto retire=Clock::now();
                 auto s=renderer.retire();
                 wait+=s.waitMs;
                 acquire+=s.acquireMs;
@@ -155,9 +174,19 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
                 wsi+=s.images!=0;
                 auto end=Clock::now();
                 intervals.push_back(std::chrono::duration<double,std::milli>(end-frame).count());
+                if(trace.is_open())samples.push_back({intervals.back(),cpu,physics,render,pace,
+                    std::chrono::duration<double,std::milli>(end-retire).count(),s,renderer.allocatedBytes()});
                 frame=end;
             } while(caveStudy?intervals.size()<caveFrames:ticks<target);
             auto wall=std::chrono::duration<double,std::milli>(frame-first).count();
+            unsigned index=0;
+            for(auto &t:samples) {
+                auto &s=t.gpu;
+                trace<<scene<<','<<pass<<','<<++index<<','<<t.total<<','<<t.update<<','<<t.simulation
+                     <<','<<t.draw<<','<<t.pace<<','<<t.retire<<','<<s.waitMs<<','<<s.acquireMs<<','
+                     <<s.submitMs<<','<<s.presentMs<<','<<s.computeMs<<','<<s.transferMs<<','
+                     <<s.overlayMs<<','<<t.bytes<<'\n';
+            }
             auto state=!water?save::Bytes{}:g.terrain->uplands?g.terrain->uplands->checkpoint():
                        g.terrain->flood()?g.terrain->flood()->checkpoint():
                        g.terrain->liquid()->checkpoint(g.terrain->world());

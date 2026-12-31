@@ -18,7 +18,8 @@ public:
         bool operator==(const Outlet &)const=default;
     };
     enum class Layout { whole, regions };
-    explicit Watershed(const Landscape &, Layout=Layout::whole);
+    enum class Frontier { scatter, rows, retained };
+    explicit Watershed(const Landscape &, Layout=Layout::whole, Frontier=Frontier::rows);
     static constexpr int span=8,across=width/span,regions=across*across;
     static constexpr int owner(int k) {return (k/2%width)/span+across*(k/2/width/span);}
     struct Work {
@@ -66,6 +67,13 @@ private:
     std::vector<Page> pages;
     unsigned stopped{};
     std::array<uint64_t,triangles/64> active{};
+    // The stencil depends solely on wet membership. Never retain heads,
+    // flow directions, page pointers or suspension decisions.
+    struct Link {uint16_t a,b,u,v;};
+    std::vector<Link> stencil;
+    Frontier frontier;
+    bool stale=true;
+    template<class Visit> void incident(Visit);
     static constexpr int offset(int k) {return k%(2*span)+(k/(2*width)%span)*2*span;}
     const Cell *find(int k) const {
         if(!partitioned())return &cells[k];

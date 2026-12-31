@@ -152,7 +152,8 @@ public:
         Vec eye=previous+(now-previous)*std::clamp(fraction,0.,1.);
         return follow && free(eye)?eye:now;
     }
-    std::optional<Target> target(const Walker &) const;
+    enum class Picking { provider, reuse };
+    std::optional<Target> target(const Walker &,Picking=Picking::reuse) const;
     bool localStock(const Walker &,const std::optional<Target> &) const;
     bool touring(Vec p) const {return landmark>=20 && landmark<30 && length(p-Vec{-96,0,576})<245;}
     const char *excavate(const Walker &);
@@ -179,6 +180,7 @@ public:
     save::Bytes checkpoint(const Walker &) const;
     static Terrain restore(records::View,Walker &);
 private:
+    Rock preparedCell(Cell) const;
     bool selectLakes{},selectReach{};
     Geology ground;
     std::optional<Strata> layers;

@@ -1,5 +1,7 @@
 # Source code
 
+[SX1](../benchmarks/results/SX1.md) adds [checked prefix arithmetic](address_prefix.hpp), [ordered activity masks](activity_mask.hpp) and a [typed evidence slot](evidence.hpp). A slot is optional derived state. Read its [lineage and support contract](../docs/Spatial_Information_and_Representation.md#reusing-evidence-in-sx1) before applying it to a provider.
+
 [Reachable capacity](reachable.hpp) isolates the part below a stage accessible from one seed. Build a retained curve for an independently settled pool only when all its positive sublevels connect. [SpaceFlow](space_flow.hpp) integrates vertical aperture polygons and transfers liquid conservatively between two curves. The [survey fixture](../examples/chamber_water.hpp) owns the boundary policy, inventories, revisions and edit transaction. See [qualification](../benchmarks/results/Wet.md).
 
 [Space queries](space_query.hpp) measure convex partitions in one frame. Use [measureSpace](strata_space.hpp) for a chart and accepted subtractions, or [BasinSite::space](../examples/basin_site.hpp) for live survey geometry. Check availability before reading volume. Hold the returned regions stable while using a `SpaceGraph`. [Boundary and route semantics](../docs/Spatial_Addressing_and_Query_Contracts.md#edited-space-queries) · [Chamber results](../benchmarks/results/Space_CPU.md)

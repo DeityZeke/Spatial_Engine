@@ -1,5 +1,9 @@
 # Benchmark workloads
 
+## Spatial queries and evidence
+
+[Reproduction and decisions](results/SX1.md). Release targets `sx_address_bench`, `sx_bits_bench`, `sx_ray_bench`, `sx_evidence_bench` and, with Clearing, `sx_pick_bench`. Pass `water` to the evidence benchmark for Reed Hollow. The default measures edit and query policies. The optional shader and frame studies require Vulkan.
+
 ## Crown Massif and regional water
 
 Build `watershed_bench` and run with `relief` for terrain profiles or `regions` for paired water histories. [Results and controls](results/Regions.md) · [Restart, view and airflow tests](results/Regions_Replay.md)

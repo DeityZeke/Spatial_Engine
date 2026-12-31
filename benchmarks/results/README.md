@@ -1,5 +1,9 @@
 # Experimental results
 
+## SX1 spatial research
+
+[Workloads, decisions and live results](SX1.md) · [Addresses and storage](SX_Address.md) · [Bit masks and GPU](SX_Bits.md) · [Ray traversal](SX_Ray.md)
+
 ## Crown Massif and regional water
 
 [Generation profiles, regional water and frame times](Regions.md) · [Client replay, retained terrain window and dry wind](Regions_Replay.md)

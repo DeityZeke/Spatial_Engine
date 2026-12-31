@@ -1,5 +1,6 @@
 #include "watershed.hpp"
 #include "channel_flux.hpp"
+#include "activity_mask.hpp"
 #include <queue>
 #include <tuple>
 
@@ -81,7 +82,7 @@ std::vector<int> Watershed::path(int target) const {
     std::reverse(out.begin(),out.end());
     return out;
 }
-Watershed::Watershed(const Landscape &land,Layout layout) {
+Watershed::Watershed(const Landscape &land,Layout layout,Frontier policy):frontier(policy) {
     if(layout==Layout::regions)pages.resize(regions);
     else cells.resize(triangles);
     for(int j=0;j<n;++j)for(int i=0;i<n;++i) {
@@ -241,6 +242,7 @@ Liquid Watershed::inventory() const {
     return sum;
 }
 void Watershed::recover() {
+    stencil=std::vector<Link>{};stale=true;
     tank=inventory();feeding=false;last={};active.fill(0);
     for(auto &p:pages)p=Page{};
     for(auto &c:cells){c.stage=c.a;c.batch={};}
@@ -335,6 +337,7 @@ void Watershed::mark(int k,bool wet) {
     auto &bits=active[k/64];
     auto bit=uint64_t(1)<<(k%64);
     if(bool(bits&bit)==wet)return;
+    stale=true;
     pages[owner(k)].wet+=wet?1:-1;
     bits^=bit;
 }
@@ -358,20 +361,33 @@ double Watershed::owned(int id) const {
     for(int k=0;k<triangles;++k)if(owner(k)==id)sum+=volume(k);
     return sum;
 }
-namespace {
-template<size_t Size,class Visit> void eachBit(const std::array<uint64_t,Size> &bits,Visit visit) {
-    for(size_t i=0;i<Size;++i)
-        for(auto word=bits[i];word;word&=word-1)visit(int(64*i)+std::countr_zero(word));
-}
-}
-void Watershed::stepRegions(double dt) {
-    last={};
+template<class Visit> void Watershed::incident(Visit visit) {
+    static_assert(width==32 && triangles<=65536 && count<=65536);
+    auto link=[](int s,int edge) {
+        int k=2*s,v=s+s/width;
+        return Link{uint16_t(k),uint16_t(edge==0?k+1:edge==1?k-2*width+1:k+3),
+                    uint16_t(v+(edge==2)),uint16_t(v+(edge==1?1:n+1))};
+    };
+    if(frontier!=Frontier::scatter) {
+        last.wet=wetCount();
+        if(frontier==Frontier::rows) {
+            triangleFrontier<width>(active,[&](int s,int slot){visit(link(s,slot));});
+            return;
+        }
+        if(stale) {
+            stencil.clear();
+            triangleFrontier<width>(active,[&](int s,int slot){stencil.push_back(link(s,slot));});
+            stale=false;
+        }
+        for(auto entry:stencil)visit(entry);
+        return;
+    }
     // The three edges owned by square s have canonical addresses
     // 3*s + {diagonal, north, east}. Either wet side can schedule one.
     constexpr int limit=3*width*width;
     std::array<uint64_t,limit/64> due{};
     auto schedule=[&](int edge){due[edge/64]|=uint64_t(1)<<(edge%64);};
-    eachBit(active,[&](int k){
+    eachSetBit(active,[&](int k){
         ++last.wet;
         int s=k/2,x=s%width,z=s/width;
         schedule(s*3);
@@ -383,6 +399,11 @@ void Watershed::stepRegions(double dt) {
             if(x<width-1)schedule(3*s+2);
         }
     });
+    eachSetBit(due,[&](int id){visit(link(id/3,id%3));});
+}
+void Watershed::stepRegions(double dt) {
+    last={};
+    constexpr int limit=3*width*width;
     // Fixed scratch bounds for this fixture. Initialize only participants.
     struct Ledger {double in,out,kg,heat;};
     struct Move {int a,b;double kg;};
@@ -396,10 +417,8 @@ void Watershed::stepRegions(double dt) {
         return ledger[k];
     };
     int size=0;
-    eachBit(due,[&](int id){
-        int s=id/3,k=2*s,v=s+s/width;
-        Face f=id%3==0?Face{k,k+1,v,v+n+1,4*std::sqrt(2.)}:
-               id%3==1?Face{k,k-2*width+1,v,v+1,4.}:Face{k,k+3,v+1,v+n+1,4.};
+    incident([&](Link e){
+        Face f{e.a,e.b,e.u,e.v,e.b==e.a+1?4*std::sqrt(2.):4.};
         if(suspended(owner(f.a)) || suspended(owner(f.b))){++last.blocked;return;}
         ++last.edges;
         double kg=transfer(f,dt);
@@ -408,7 +427,7 @@ void Watershed::stepRegions(double dt) {
         touch(f.a).out+=kg;
         touch(f.b).in+=kg;
     });
-    eachBit(touched,[&](int k){
+    eachSetBit(touched,[&](int k){
         auto &l=ledger[k];
         auto c=find(k);
         double kg=c?c->batch.kg:0.;
@@ -434,7 +453,7 @@ void Watershed::stepRegions(double dt) {
         receive(nozzle,tank.take(std::max(0.,std::min({room,dt*650.,tank.kg}))));
         if(!tank.kg)feeding=false;
     }
-    eachBit(touched,[&](int k){
+    eachSetBit(touched,[&](int k){
         auto &l=ledger[k];
         if(!l.kg && !find(k))return;
         auto &c=access(k);
@@ -445,7 +464,7 @@ void Watershed::stepRegions(double dt) {
     for(auto &p:pages)if(!p.wet && !p.data.empty())p=Page{};
 }
 size_t Watershed::storageBytes() const {
-    size_t bytes=pages.capacity()*sizeof(Page);
+    size_t bytes=pages.capacity()*sizeof(Page)+stencil.capacity()*sizeof(Link);
     for(auto &p:pages)bytes+=p.data.capacity()*sizeof(Cell);
     return bytes+sizeof(*this)+cells.capacity()*sizeof(Cell)+faces.capacity()*sizeof(Face)+
            (heights.capacity()+heads.capacity()+parents.capacity()+sinks.capacity()+trench.capacity())*sizeof(int)+

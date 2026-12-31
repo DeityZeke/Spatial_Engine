@@ -2,6 +2,15 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-30 · SX1 · Addresses, query evidence and traversal
+
+- Started at `fdee2ad`. [Decisions, client screenshots, raw comparisons and follow-ups](../benchmarks/results/SX1.md) · [addresses](../benchmarks/results/SX_Address.md) · [planes](../benchmarks/results/SX_Bits.md) · [rays](../benchmarks/results/SX_Ray.md) · [frame traces](../benchmarks/results/SX_Pacing.md). WQ7 paused during this investigation. Master v0.3 and saves unchanged. Baseline 375 passes, final 107 engine-only + 141 CPU + 141 Vulkan. SP-10–14 and RW-56–61 record scope.
+- Nathan's sign 1, magnitude M maps to −1−M for aligned cells. It eliminates duplicate zero. [Checked conversion](../src/address_prefix.hpp) supports the full directed representation, including a 65-bit separation. Signed indices remain the default. Keep implicit station placement and local geometry for moving domains. Prefix packing doubled table space in one dispersed workload.
+- Both clients now reuse exact clean unit-cell words for crosshair targeting after provider selection. Direct fallback on dirty or absent data. Copper 1.434 → 0.131 µs per resident pick. Shaped results still use their providers. Played both clients including lamp, cuts, return, mountain, skylight, cave, wind and Reed Hollow. Fresh and prior WQ6 client saves passed watershed replay.
+- Reed Hollow now reconstructs ordered edges from [wet rows](../src/activity_mask.hpp). About 2% cheaper over active phases with matching serialized water. Frequent wet changes undermined caching all links. [Evidence slot](../src/evidence.hpp) stays opt-in. Owner publishes against the current journal, workers read immutable cuts, restore/fork requires a new lineage. Expiry and moving-frame checks matter. No default voxel index, GPU migration or generic physics scheduler.
+- FIFO sometimes shows ~20 ms at underground_3 even in Microvoxel. Long frames waited on the fence with ~6 ms measured compute. Cause remains open. Use SPATIAL_FRAME_TRACE=1 with the long cave study. Compare interleaved modes and device/OS timelines before changing presentation.
+- Resume [WQ7](../docs/todo/Consolidation_and_Integration_Plan.md) with a second watershed and independent terrain admission. Preserve explicit missing coverage, bed dependencies, one transfer per seam and a contiguous control. Keep physical advancement independent of display readiness.
+
 ## 2026-12-30 · WQ6 · Crown Massif and regional water
 
 - Started at `8e0e292`. [Results, controls and captures](../benchmarks/results/Regions.md) · [replay and supporting trials](../benchmarks/results/Regions_Replay.md) · [research notes](../docs/research/Comparative_Research_Register.md#terrain-generator-and-far-view). Both clients played including older saves. 103 engine-only + 136 CPU + 136 Vulkan CTest runs passed. Master v0.3 unchanged.

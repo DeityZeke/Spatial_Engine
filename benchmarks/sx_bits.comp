@@ -1,0 +1,21 @@
+#version 450
+layout(local_size_x=8,local_size_y=8) in;
+layout(std430,binding=0) writeonly buffer Results {uint result[];};
+layout(std430,binding=1) readonly buffer Planes {
+    uint halves, revision, requested;
+    uint words[];
+};
+void main() {
+    uint i=gl_GlobalInvocationID.y*1920+gl_GlobalInvocationID.x;
+    if(i>=halves)return;
+    // Current footprint, previously published geometry. Never use stale
+    // emptiness to eliminate a newly occupied location.
+    uint q=words[7*halves+i];
+    if(revision!=requested) {
+        result[i]=q;
+        return;
+    }
+    uint limestone=words[halves+i] & ~words[3*halves+i] & words[4*halves+i]
+                  & words[5*halves+i] & ~words[6*halves+i];
+    result[i]=q & (limestone | ~words[i]);
+}

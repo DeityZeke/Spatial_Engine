@@ -13,6 +13,10 @@ The [inventory](Capability_Inventory.md) owns stable behaviour IDs and world che
 | Capability and limits | State | Verified | World | Evidence |
 |---|---|:---:|:---:|---|
 | Spatial addressing, signed bounds and half-open cells | Ready | ✓ | Pending | [SP-01](Capability_Inventory.md#spatial-representation-and-discovery) · [F-03](Implementation_Status.md#foundation) · [checks](../tests/foundation.cpp) |
+| Checked signed and directed cell conversions | Ready | ✓ | Pending | [SP-10](Capability_Inventory.md#spatial-representation-and-discovery) · [measurements](../benchmarks/results/SX_Address.md) · [checks](../tests/sx_address.cpp) |
+| On-demand journal validation for derived results | Trial | ✓ | Pending | [SP-11](Capability_Inventory.md#spatial-representation-and-discovery) · [limits](../benchmarks/results/SX1.md#when-to-rebuild) · [checks](../tests/sx_evidence.cpp) |
+| Shaped ray packets and bit-parallel coverage | Trial | — | Pending | [SP-12 and SP-13](Capability_Inventory.md#spatial-representation-and-discovery) · [rays](../benchmarks/results/SX_Ray.md) · [masks](../benchmarks/results/SX_Bits.md) |
+| Reuse exact metre cells for survey picks | Ready | ✓ | Live | [SP-14](Capability_Inventory.md#spatial-representation-and-discovery) · [paired probes](../benchmarks/results/SX1.md#survey-picking) · [checks](../tests/sx_pick.cpp) |
 | Nested rigid frames and retained placement pages | Ready | ✓ | Pending | [SP-02](Capability_Inventory.md#spatial-representation-and-discovery) · [S-01](Implementation_Status.md#subsystems) · [checks](../tests/domains.cpp) |
 | Localized changes and journal retirement | Ready | ✓ | Pending | [SP-03](Capability_Inventory.md#spatial-representation-and-discovery) · [F-34](Implementation_Status.md#foundation) · [checks](../tests/changes.cpp) |
 | Compact uniform occupancy and exact refinement | Ready | ✓ | Pending | [SP-05](Capability_Inventory.md#spatial-representation-and-discovery) · [S-03](Implementation_Status.md#subsystems) · [checks](../tests/regions.cpp) |

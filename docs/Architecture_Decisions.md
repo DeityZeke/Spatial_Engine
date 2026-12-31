@@ -139,5 +139,8 @@ Date and changes; superseding decision link if applicable.
 ```
 
 ## 7. Initial sequence recommendation
+## 8. SX1 · Scoped implementation choices
+
+30 December 2026. [Decision record and controls](../benchmarks/results/SX1.md). Keep existing signed axes and implicit terrain positions. Reuse an exact resident material word only after the survey has selected the metre-cell provider and validated coordinates, band and dirty state. Direct sampling remains the fallback. Rebuild the Reed Hollow edge schedule from current wet rows, keeping transfer order and independent physical ownership. Revisit either selection when locality, provider layout or update rates change. No universal index, coordinate migration or cache policy was selected.
 
 Before foundation implementation, settle a minimal experiment's language/toolchain, coordinate types/ranges, exact reference provider, supported query operations, invariants, test oracle and workload protocol. Keep arbitrary coordinate scaling, advanced composition, adaptive physics, full environmental reserves and every industrial solver outside the initial experiment unless needed to test a declared contract. The master defines long-term scope; experiments decide economical mechanisms one at a time.

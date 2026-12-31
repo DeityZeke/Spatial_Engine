@@ -91,6 +91,10 @@ The [survey replay](../../benchmarks/results/Twin_Replay.md) checks both games a
 
 **WQ6.** [Crown Massif and regional Reed Hollow](../../benchmarks/results/Regions.md) test profile-dependent uplift and incision, distinct biome and habitat maps, a shared transfer schedule and sparse regional storage. [View and air trials](../../benchmarks/results/Regions_Replay.md) remain headless.
 
+**SX1.** [Spatial query decisions](../../benchmarks/results/SX1.md) retain signed addresses, use clean resident material words during picking and derive the active triangle edges from packed rows. Keep the CPU packet, generic cache and GPU mask trials available as controls.
+
+**Next · WQ7.** Find a second drainage network on shaped slopes. Cross a boundary between independently admitted sheets with edits, dry receivers and retirement. Preserve shared flux order or demonstrate equivalent physical results against the whole domain. A missing neighbour needs an explicit availability decision. Changing an observation window must leave physical advancement unchanged.
+
 **Proposed next step · Move beyond one bounded height graph.** Discover an additional catchment on the newly formed slopes. Use independently admitted neighbouring sheets, with explicit seam revisions, unavailable neighbours and a wet cut that changes the downstream graph. Keep Reed Hollow as a reference. Compare sparse costs when nearly full and when many regions are idle. Verify distant updates and air paths independently.
 
 **Geology checkpoint.** Return to an environmental consumer when it can discover usable space, shared apertures and boundaries from the same authoritative support as movement, after edits and reload, without knowing the cutter history or terrain layout. Keep rotated and curved tools, regional growth, history retirement, tower fit and cold Vulkan startup as separate follow-ups.

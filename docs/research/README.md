@@ -1,5 +1,7 @@
 # Research questions
 
+[SX1 decisions](../../benchmarks/results/SX1.md) connect [directed cells and inherited prefixes](Hexadecimal_Spatial_Addressing.md) to experiments RW-56 through RW-61 in the [comparative register](Comparative_Research_Register.md#current-comparisons).
+
 This index groups hypotheses and scoped trials. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
 ## Landforms and regional composition

@@ -4,6 +4,8 @@ A custom C++20 engine for worlds that keep changing when no one is watching. The
 
 [Progress at a glance](docs/Progress_Tracker.md) · [Playable experiments](games/README.md) · [Current development](docs/todo/Consolidation_and_Integration_Plan.md) · [Documentation map](#3-documentation-map)
 
+**SX1 spatial research.** [Decisions and results](benchmarks/results/SX1.md) cover addressing, masks, shaped rays, journal validation and cave timing. Both Terrain clients now reuse clean material data for targeting and regenerate water edges from packed rows.
+
 **Explore Crown Massif.** Open [Terrain](games/clearing/README.md#terrain), press **Backtick**, then **M** for the new mountains. The atlas now separates local habitats from major biomes. At **J**, follow water across the dotted regional boundaries on atlas layer 06. [WQ6 comparison](benchmarks/results/Regions.md)
 
 **Find a new route for the spring.** Start [Terrain](games/clearing/README.md#terrain) and press **P J F**. Each **O** advances two minutes. Try twelve presses, then **K B F** and repeat. The same water now crosses a different pass. [Compare the maps, cuts and water measurements](benchmarks/results/Watershed.md).

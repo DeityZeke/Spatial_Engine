@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## SX1 spatial services
+
+Run CTest with `-R "^sx_"` for [address limits](sx_address.cpp), [material and coverage masks](sx_bits.cpp), [nearest shaped hits](sx_ray.cpp), [evidence lifetime and wet edges](sx_evidence.cpp) and, when Clearing is built, [resident and direct terrain picks](sx_pick.cpp). The [comparison report](../benchmarks/results/SX1.md) separates CPU tests from explicit Vulkan runs and live save replays.
+
 ## Regional terrain
 
 [Watershed](watershed.cpp) compares the original bed, tuned profiles and sparse pages with the contiguous reference. [Regional views](region_views.cpp) checks coarse fallback and arch wind reversal. [Replay](watershed_replay.cpp) accepts two default SRVB saves together. [Procedure](../benchmarks/results/Regions_Replay.md).

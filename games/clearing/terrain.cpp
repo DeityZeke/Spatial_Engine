@@ -34,6 +34,8 @@ void Terrain::populate(bool regional,bool connected,unsigned seed,bool organic,U
         // The tarn and Dry Fork controls retain their own keys.
         records::valid(regional && seed && !water && !air && !chamberLiquid);
         ground=Geology(side,384,Geology::defaultSeed,seed,organic);
+        // The same coordinates can now refer to a different recipe.
+        for(auto &page:pages)page.ready=false;
     }
     uplands.emplace(ground,regional,connected,recipe);
 }
@@ -178,6 +180,10 @@ Rock Terrain::resident(Cell c) const {
     // A metre cache cannot certify a partial prism.
     if(layers && y>=-12 && layers->column(x+.5,z+.5))return Rock::unknown;
     if(hasBasin() && formations::BasinSite::side({x+.5,y+.5,z+.5})>=0)return Rock::unknown;
+    return preparedCell(c);
+}
+Rock Terrain::preparedCell(Cell c) const {
+    auto [x,y,z]=c;
     auto &p=pages[slot(x,z)];
     if(!p.ready || p.x!=base(x) || p.z!=base(z) || y<p.low || y>=p.low+height) return Rock::unknown;
     if(p.dirty&(1u<<(ring(y)/slab))) return Rock::unknown;
@@ -656,7 +662,7 @@ void Terrain::basinChanged(unsigned i,unsigned knot) {
 }
 // Pick the first occupied unit cell along the crosshair ray. Half-open ties
 // enter all crossing axes together. Unknown coverage ends the query.
-std::optional<Terrain::Target> Terrain::target(const Walker &w) const {
+std::optional<Terrain::Target> Terrain::target(const Walker &w,Picking mode) const {
     Cell cell{};
     Vec d=w.forward();
     if(eastern(w.eye) && uplands->live()) {
@@ -691,7 +697,13 @@ std::optional<Terrain::Target> Terrain::target(const Walker &w) const {
             auto rock=materialAt(w.eye+d*(t+.000001));
             if(Geology::solid(rock))return Target{cell,rock,t,Strata::Pick{t,{{},rock,0,Strata::edge,{}},0},side};
         }
-        Rock r=chart?Rock::air:ground.sample(cell[0],cell[1],cell[2]);
+        // Only the unit-cell provider may reuse the exact CPU material word.
+        // Missing, aliased and dirty pages all fall through without admission.
+        Rock r=Rock::air;
+        if(!chart) {
+            r=mode==Picking::reuse?preparedCell(cell):Rock::unknown;
+            if(r==Rock::unknown)r=ground.sample(cell[0],cell[1],cell[2]);
+        }
         if(r==Rock::unknown) break;
         if(Geology::solid(r)) return Target{cell,r,t};
         if(section) break;

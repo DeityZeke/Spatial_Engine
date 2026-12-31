@@ -1,4 +1,5 @@
 #include "uplands.hpp"
+#include "activity_mask.hpp"
 #include <bit>
 
 namespace clearing {
@@ -274,10 +275,8 @@ std::pair<unsigned,unsigned> Uplands::packHollow() {
     if(divided()) {
         // A disappearing wet level needs one final dry publication.
         const auto &wet=hollow->wetMask();
-        for(unsigned j=0;j<wet.size();++j) {
-            for(auto row=publishedWet[j]|wet[j];row;row&=row-1)
-                publishOne(64*j+std::countr_zero(row));
-        }
+        for(unsigned j=0;j<wet.size();++j)
+            spatial::eachSetBit(publishedWet[j]|wet[j],[&](int bit){publishOne(64*j+bit);});
         publishedWet=wet;
     } else {
         for(unsigned k=0;k<hollowWords;++k)publishOne(k);

@@ -28,6 +28,8 @@ The storage provider may use another internal address scheme. It must still map 
 
 ## 2. Aligned grid ownership
 
+[SX1](../benchmarks/results/SX_Address.md) verifies the optional directed cell mapping, inherited offsets and signed endpoint checks. Zero belongs to [0,1) in index units. The negative flag with stored magnitude zero selects [−1,0). Displacements use ordinary signed distance. The direction flag describes which side owns a cell.
+
 The [survey scale table](Terrain_Scales.md#exact-sizes) expresses tool widths in engine increments. The standard 250 mm block spans 256 increments along each axis. The 62.5 mm landscaping step spans 64, and the 7.8125 mm sculpting step spans eight. Changing a tool preserves existing addresses and the provider's ownership rules.
 
 For local origin `o`, positive axis sizes `s`, and signed integer indices `i`:
