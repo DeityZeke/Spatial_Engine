@@ -324,13 +324,14 @@ void terrainStudy(Game &g,Display &display,Vulkan &renderer,const std::filesyste
     // Exercise the actual atlas labels and navigation outside the timed flight.
     if(t.world().regionSeed()) {
         g.terrainKey(VK_OEM_3);
-        unsigned layers=t.uplands->divided()?7:t.world().organic()?6:3;
+        unsigned layers=t.world().riverlands()?8:t.uplands->divided()?7:t.world().organic()?6:3;
+        unsigned first=t.world().riverlands()?7:0;
         for(unsigned i=0;i<layers;++i) {
-            if(!g.worldMap || g.mapLayer!=i)throw std::runtime_error("Atlas layer unavailable");
-            frame("atlas"+std::to_string(i+1),0,true);
+            if(!g.worldMap || g.mapLayer!=(first+i)%layers)throw std::runtime_error("Atlas layer unavailable");
+            frame("atlas"+std::to_string(g.mapLayer+1),0,true);
             g.terrainKey(VK_TAB);
         }
         g.terrainKey(VK_OEM_3);
-        if(g.worldMap || g.mapLayer!=0)throw std::runtime_error("Atlas failed to wrap or close");
+        if(g.worldMap || g.mapLayer!=first)throw std::runtime_error("Atlas failed to wrap or close");
     }
 }

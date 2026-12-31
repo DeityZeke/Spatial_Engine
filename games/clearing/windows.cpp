@@ -16,6 +16,7 @@
 #include "natural_lab.hpp"
 #include "terrain.hpp"
 #include "forest.hpp"
+#include "riverlands.hpp"
 #include "geography.hpp"
 #include "strata_view.hpp"
 #include "basin_view.hpp"
@@ -258,6 +259,36 @@ struct Game {
             until=GetTickCount64()+1700;
         }
     }
+    unsigned mapPages() const {
+        return terrain->world().riverlands()?8:terrain->uplands->divided()?7:terrain->world().organic()?6:3;
+    }
+    void surveyFlight(double x,double z,double lift,double yaw,double pitch) {
+        // Select an unobstructed flight position without editing its site.
+        x=std::clamp(x,-1992.,1992.);z=std::clamp(z,-1992.,1992.);
+        auto &g=terrain->world();
+        double y=g.relief(x,z);
+        if(Uplands::contains({x,0,z})) {
+            terrain->uplands->admit(g);
+            y=terrain->uplands->top(x,z);
+        }
+        terrain->visit(player,1);
+        terrain->torch=0;
+        terrain->exact=false;
+        player={{x,std::min(550.,std::max(y,spatial::Riverlands::stage(z))+lift),z},yaw,pitch};
+        worldMap=false;
+        priorEye.reset();
+    }
+    void riverTour(int k) {
+        spatial::Riverlands plan{terrain->world().regionSeed()};
+        switch(k) {
+        case 'L':surveyFlight(-161,1878,99,2.75,-.205);break;
+        case 'R':surveyFlight(plan.course(-403)-88,-403,92,-.28,-.46);break;
+        case 'A':surveyFlight(-538,-820,268,-2.87,-.39);break;
+        case 'O':surveyFlight(-1532,-296,37,.65,-.35);break;
+        case 'B':surveyFlight(1329,-845,155,2.89,-.4);break;
+        case 'W':surveyFlight(-1749,1992,73,2.49,-.48);break;
+        }
+    }
     void terrainKey(int k) {
         // Capture the current frame, including any edit refusal.
         if(k==VK_F12) {capture=true;return;}
@@ -269,13 +300,15 @@ struct Game {
             return;
         }
         if(worldMap) {
-            if(k=='J' && terrain->world().organic()) {
+            if(terrain->world().riverlands() && (k=='L' || k=='R' || k=='A' || k=='O' || k=='B' || k=='W')) {
+                riverTour(k);
+            } else if(k=='J' && terrain->world().organic()) {
                 terrain->visitEast(player,13);worldMap=false;
             } else if(k>='1' && k<='9') {
                 westPose=k-'1';
                 terrain->visitWest(player,westPose);
                 worldMap=false;
-            } else if(k==VK_TAB)mapLayer=(mapLayer+1)%(terrain->uplands->divided()?7:terrain->world().organic()?6:3);
+            } else if(k==VK_TAB)mapLayer=(mapLayer+1)%mapPages();
             else if(k=='M' && terrain->uplands->divided()) {
                 terrain->visitEast(player,6);worldMap=false;
             }
@@ -558,7 +591,7 @@ struct Game {
                     } else {
                         *terrain=Terrain::restore(save::read(file),player);
                         stoneDirty=true;
-                        if(!terrain->uplands || !terrain->uplands->divided())mapLayer%=terrain->world().organic()?6:3;
+                        mapLayer=terrain->world().riverlands()?7:0;
                         notice=terrain->eastern(player.eye)?"Restored landscape and water":
                             terrain->chamberView(player.eye)?"Restored chamber and water":
                             terrain->nearOutcrop(player.eye) && terrain->basin()->wedges()?
@@ -2282,6 +2315,17 @@ LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
         game->dragging = false;
         return 0;
     case WM_LBUTTONDOWN:
+        if(game->worldMap) {
+            if(game->mapLayer==7) {
+                RECT r{};GetClientRect(win,&r);
+                int w=std::min(r.right,r.bottom*16/9),h=w*9/16;
+                if(!w || !h)return 0;
+                double u=((GET_X_LPARAM(l)-(r.right-w)/2)*double(layoutWidth)/w-20)/512;
+                double v=((GET_Y_LPARAM(l)-(r.bottom-h)/2)*double(layoutHeight)/h-28)/512;
+                if(u>=0 && u<1 && v>=0 && v<1)game->surveyFlight(4000*u-2000,4000*v-2000,112,3.14159265,-.64);
+            }
+            return 0;
+        }
         if (game->tending && game->world.range()) {
             if (game->inspectingGlass) {
                 if (!game->atStand() && !game->inspectingTank)
@@ -2994,6 +3038,7 @@ struct Display {
 #include "spill_view.inl"
 #include "natural_view.inl"
 #include "rock_view.inl"
+#include "regional_map.inl"
 #include "survey_map.inl"
 #include "terrain_view.inl"
 #include "geography_view.inl"
@@ -4603,7 +4648,10 @@ int play(Style style, int argc, char **argv) {
                     }
                 }
                 g.terrain->populate(regional,connected,seed,organic,recipe,layout);
-                if(recipe==Uplands::Recipe::wild)g.terrain->visitScenic(g.player,g.terrain->uplands->land().landmark(0));
+                if(g.terrain->world().riverlands()) {
+                    g.mapLayer=7;
+                    g.riverTour('L');
+                } else if(recipe==Uplands::Recipe::wild)g.terrain->visitScenic(g.player,g.terrain->uplands->land().landmark(0));
                 else g.terrain->visitEast(g.player,0);
                 std::cout<<"Eastern ranges prepare_ms "<<Profiler::elapsed(begin)<<std::endl;
             } else g.terrain->visit(g.player,1);

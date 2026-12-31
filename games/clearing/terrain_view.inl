@@ -592,6 +592,11 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         line(14,438,mint,"9 Stone gates    Comma / period  Tour    M Facets    B Inspect    %s",views[t.diagnostic]);
         caption(14,470,t.basin()?"Enter Red Basin    2 Cave mouth    X Cut    R Return    C Slice":
                 "1 Vista    2 Cave mouth    Shift 9 Lake    X Cut    R Return    C Slice",sand);
+    } else if(land.riverlands() && !twin && !ridge && !t.section) {
+        auto r=spatial::Riverlands{land.regionSeed()}.at(w.eye.x,w.eye.z);
+        line(14,438,mint,"RIVERLANDS    /    %s    /    Seed %u    /    Backtick  Atlas",
+             spatial::Riverlands::labels[r.area].name,land.regionSeed());
+        caption(14,470,";  Tree stands     '  Landmarks     0  Crown spill     Shift 0  Cave air     Enter  Red Basin",sand);
     } else if(!twin && !ridge) {
         if(!t.section) line(14,438,mint,"Enter Canyon   Del Outcrop   Ins Tower   End Mesa   Z Ridge   J Pools   7 Basin   9 Gates   B %s",views[t.diagnostic]);
         caption(14,470,"1 Vista    2 Cave    3 Chamber    4 Vein    5 Section    PgUp East    PgDn Dig chamber    L Lamp",sand);

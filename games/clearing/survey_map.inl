@@ -77,6 +77,7 @@ void prepareSurveyMap(const Terrain &t) {
     }
 }
 void drawSurveyMap(Game &g) {
+    if(g.mapLayer==7){drawRiverlands(g);return;}
     auto &land=g.terrain->world();
     if(surveyPixels.empty())prepareSurveyMap(*g.terrain);
     constexpr auto paper=RGB(240,239,215),mint=RGB(126,225,192),amber=RGB(255,200,120);
@@ -191,7 +192,7 @@ void drawSurveyMap(Game &g) {
     if(land.organic())label(790,274,amber,"J     Reed Hollow");
     if(g.terrain->uplands->divided()){
         label(790,306,mint,"M    Crown Massif");
-        label(790,334,paper,reliefLabel(g.terrain->uplands->profile()));
+        label(790,334,paper,land.riverlands()?"Riverlands":reliefLabel(g.terrain->uplands->profile()));
         if(g.mapLayer==5)label(790,370,paper,"Dashes    32 m regions");
     }
     fill(558,419,439,1,rule);
