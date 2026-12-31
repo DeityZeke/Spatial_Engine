@@ -23,12 +23,12 @@ struct Bounds {int west,north,east,south;};
 // Independent sublevel-set oracle. Connect the submerged corners of
 // each accepted triangle, including the diagonal. Count only components
 // that cannot leave the box. The authoring pass has no flood labels.
-int closed(const L &land,Bounds box,double level) {
+int closed(const L &land,Bounds box,double level,bool above=false) {
     auto [x,z,x1,z1]=box;
     int width=col(x1)-col(x)+1,depth=row(z1)-row(z)+1;
     std::vector<int> root(width*depth),count(width*depth);
     std::vector<bool> open(width*depth);
-    auto inside=[&](int k){return land.height(col(x)+k%width,row(z)+k/width)<=level;};
+    auto inside=[&](int k){return (land.height(col(x)+k%width,row(z)+k/width)<=level)!=above;};
     std::iota(root.begin(),root.end(),0);
     auto find=[&](int k){while(root[k]!=k){root[k]=root[root[k]];k=root[k];}return k;};
     for(int j=0;j<depth-1;++j)for(int i=0;i<width-1;++i) {
@@ -140,6 +140,78 @@ void tune() {
     reject([&]{L(g,true,true,L::Recipe(99));});
 }
 
+// Start on the exposed shelf. Follow real submerged edges of the
+// triangles, then require a second open path through the original
+// metre columns to X 1999. The interface is at a shared XZ position.
+void coast(unsigned seed,bool expected) {
+    Geology g(4000,384,3701,seed,true);
+    LandformBlueprint b;
+    b.margin=LandformBlueprint::Margin::inland;
+    L land=expected?L(g,true,true,L::Recipe::wild):b.preview(g);
+    constexpr int n=L::n;
+    constexpr double level=LandformBlueprint::highstand;
+    auto key=[](int x,int z){return col(x)+L::n*row(z);};
+    std::vector<bool> wet(L::count);
+    std::vector<int> flood,outer;
+    constexpr int columns=144,first=800,last=1256;
+    std::vector<bool> open(columns*(last-first));
+    auto admit=[&](int k) {
+        if(!open[k] && g.surface(1856+k%columns,first+k/columns)<level) {
+            open[k]=true;
+            outer.push_back(k);
+        }
+    };
+    auto visit=[&](int k){
+        if(!wet[k] && land.height(k%n,k/n)<level){wet[k]=true;flood.push_back(k);}
+    };
+    visit(key(1736,1120));
+    for(size_t i=0;i<flood.size();++i) {
+        int k=flood[i],x=k%n,z=k/n;
+        if(x>col(1256)){visit(k-1);if(z>row(908))visit(k-n-1);}
+        if(x<n-1){visit(k+1);if(z<row(1856))visit(k+n+1);}
+        if(z>row(908))visit(k-n);
+        if(z<row(1856))visit(k+n);
+        if(x==n-1 && z<row(last))admit(columns*(z*4+L::z0-first));
+    }
+    int outlets=0;
+    for(size_t i=0;i<outer.size();++i) {
+        int k=outer[i];
+        if(k%columns)admit(k-1);
+        if(k%columns<columns-1)admit(k+1);else ++outlets;
+        if(k>=columns)admit(k-columns);
+        if(k+columns<int(open.size()))admit(k+columns);
+    }
+    int stack=closed(land,{1460,952,1816,1360},level,true);
+    int island=closed(land,{1536,1608,1648,1788},level,true);
+    int channels=0;
+    bool was=false;
+    for(int z=1344;z<1468;z+=4) {
+        bool low=wet[key(1500,z)];
+        channels+=!was && low;
+        was=low;
+    }
+    auto name=land.landmark(6).name;
+    std::cout<<seed<<(expected?" shore":" inland")<<" shelf "<<flood.size()<<" exits "<<outlets<<" stacks "<<stack
+             <<" barrier "<<island<<" mouths "<<channels<<" bay "<<wet[key(1532,1164)]
+             <<" lagoon "<<wet[key(1552,1696)]<<" route "<<name<<" outer "<<outer.size()<<" border "<<wet[key(1856,1120)]<<std::endl;
+    check((std::string_view(name)=="Riven Cape")==expected);
+    check((outlets>0)==expected && (channels==3)==expected);
+    check((stack>=50)==expected && (island>=200)==expected);
+    check(wet[key(1532,1164)]==expected && wet[key(1552,1696)]==expected);
+    if(!expected)return;
+    check(wet[key(1676,1564)]);
+    check(land.rock(col(1628),row(1564))==Rock::limestone);
+    check(land.height(col(1628),row(1564))>level);
+    std::vector<uint32_t> words;
+    for(int j=0;j<n;++j)for(int i=0;i<n;++i)words.push_back(land.cacheWord(i,j));
+    L restored=L::readmit(words);
+    for(unsigned k=6;k<L::landmarks;++k) {
+        auto v=restored.landmark(k);
+        check(std::string_view(v.name)==land.landmark(k).name);
+        check(v.eye.y>restored.height(col(int(v.eye.x)),row(int(v.eye.z)))+1.75);
+    }
+}
+
 // Optional end-to-end timing mode. Compare accepted physical triangles
 // after the timed builds. A new label alone earns no area credit.
 void profile() {
@@ -171,5 +243,6 @@ void profile() {
 int main(int argc,char **argv) {
     if(argc==2 && std::string_view(argv[1])=="profile"){profile();return 0;}
     for(auto seed:{3701u,7793u,9187u})survey(seed);
+    for(auto seed:{1u,4u,6u}){coast(seed,true);coast(seed,false);}
     tune();
 }

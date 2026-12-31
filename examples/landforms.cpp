@@ -326,6 +326,106 @@ void sandSea(Surface &s,const Site &p) {
     s.blend(w,h,rock,L::dunes);
 }
 
+// A former coast on some seeds. A reference contour follows the
+// exposed shelf to the old eastern survey edge. No water is created.
+void shore(Surface &s,const Site &p) {
+    auto [x,z,warp,grain,chip,seed]=p;
+    double edge=ramp(1254.,1360.,x+14*warp)*ramp(904.,1024.,z+12*grain)*
+                ramp(1880.,1750.,z+23*warp+14*grain);
+    if(!edge)return;
+    double rock=ramp(1388.,1248.,z+26*warp);
+    double cape=64.*std::sin(.028*(z-994.)+.4*warp)+26.*std::cos(.046*z+grain);
+    double d=x-1440.-rock*cape-19*warp-11*grain;
+    double terrace=ramp(0.,-13.,d+3*chip),cliff=ramp(-18.,-33.,d+6*grain);
+    double beach=ramp(28.,-46.,d),berm=ridge((d+12.)/13.);
+    double shelf=ramp(38.,127.,d);
+    double offshore=x-1669.-15*warp;
+    double drop=ramp(25.,111.,offshore);
+    // A narrow submarine canyon crosses the break at the estuary.
+    double canyon=ramp(43.,5.,std::abs(z-1360.-.26*offshore+17*grain));
+    double h=LandformBlueprint::highstand-6.-11.*shelf-27.*drop+
+             std::lerp(11*beach+3*berm,13*terrace+54*cliff,rock)+
+             2*warp+.62*grain+.32*chip-16*canyon*ramp(-74.,29.,offshore);
+    h+=cliff*rock*(19*warp+9*grain+6*chip);
+    Rock cover=d>35.?Rock::gravel:rock>.36?Rock::sandstone:d> -48.?Rock::sand:Rock::soil;
+    L::Province district=d>35.?L::playa:rock>.36?L::rift:L::dunes;
+    // Widen the outer end of a sheltered inlet. Raised shoulders
+    // retain the cliff's upper surface on both sides.
+    double inlet=std::abs(z-1160.-18*std::sin(.036*x)-6*grain);
+    double ria=ramp(1300.,1410.,x)*ramp(75.,22.,inlet-.20*(x-1390.));
+    double branch=std::abs(z-1150.-.63*(1440.-x)+7*grain);
+    ria=std::max(ria,ramp(1308.,1368.,x)*ramp(1452.,1412.,x)*ramp(29.,8.,branch));
+    h=std::lerp(h,std::min(h,82.-.053*(x-1390.)+.0032*sq(std::min(inlet,branch))),ria);
+    if(ria>.5){cover=Rock::clay;district=L::playa;}
+    // A narrower bedrock neck connects the point to the mainland.
+    double neck=ramp(1336.,1416.,x)*ramp(1572.,1544.,x)*
+                ramp(19.,8.,std::abs(z-1236.-6*grain-.10*(x-1460.)));
+    double point=ramp(1.26,.53,sq((x-1544.)/47.)+sq((z-1244.)/28.)+.19*chip);
+    if(neck+point>0.) {
+        h=std::max(h,std::lerp(h,101.+4*grain+27*point,std::max(neck,point)));
+        if(neck+point>.4){cover=Rock::sandstone;district=L::rift;}
+    }
+    // Aligned high stacks and low stumps. More distant summits
+    // share one low ridge below the comparison contour.
+    double backbone=x-1640.-36*std::sin(.018*z)-9*warp;
+    h+=11*ramp(68.,6.,std::abs(backbone))*ramp(214.,119.,std::abs(z-1180.));
+    for(int k=0;k<6;++k) {
+        double a=backbone-17*p.pick(510+k),b=z-1042.-54.*k-9*p.pick(525+k);
+        double r=std::max({std::abs(a),std::abs(b),std::abs(.72*a-.49*b)})+2*chip;
+        if(r>24.)continue;
+        double rise=11*ramp(24.,11.,r)+(k%3==0?9.:47.+18*p.pick(545+k))*ramp(17.,6.,r);
+        h+=rise;
+        if(rise>7.){cover=Rock::sandstone;district=L::rift;}
+    }
+    // A distributary fan advances from the meadow into the shelf.
+    // Split the trunk, then incise across the individual sandy lobes.
+    double channel=z-1405.-11*std::sin(.042*x)-6*grain;
+    double width=45.+.45*positive(x-1332.);
+    double fan=ramp(1.19,.68,std::abs(channel)/width)*ramp(1664.,1524.,x+15*grain+6*chip);
+    if(fan) {
+        double sediment=94.1-.008*(x-1350.)+.8*warp+.4*grain;
+        double distance=1.e6,lobes=0.;
+        for(int k=-1;k<=1;++k) {
+            double a=std::abs(channel-k*.36*positive(x-1408.)-k*5*warp);
+            distance=std::min(distance,a);
+            lobes=std::max(lobes,ramp(1.,.34,sq((x-1532.-15*p.pick(570+k))/86.)+sq(a/48.)));
+        }
+        double bank=1.82*ridge((distance-13.)/8.);
+        double groove=ramp(12.,4.,distance);
+        sediment+=2*lobes+bank-6.5*groove-2.2*ramp(22.,48.,distance);
+        h=std::lerp(h,sediment,fan);
+        if(fan>.31) {
+            cover=distance<16. || lobes>.7?Rock::sand:Rock::clay;
+            district=L::meadows;
+        }
+    }
+    // A recurved spit reaches down-coast. Beyond the gap a detached
+    // barrier encloses the shallows, cut by two smaller tidal creeks.
+    if(z>1460.) {
+        double flat=ramp(1480.,1570.,z)*ramp(35.,83.,d)*ramp(165.,108.,d);
+        double finger=std::abs(z-1673.-14*grain-.21*d);
+        double creek=std::min(finger,std::abs(finger-.38*positive(130.-d)));
+        h=std::lerp(h,91.3+1.6*warp+.6*grain-3.4*ramp(13.,3.,creek),flat);
+        if(flat>.56){cover=Rock::clay;district=L::playa;}
+        double spit=ramp(1470.,1506.,z)*ramp(1620.,1578.,z);
+        double barX=1441.+99.*std::sin(.020*(z-1481.))-.13*(z-1550.);
+        double sand=spit*ramp(27.+9*grain,7.,std::abs(x-barX+4*grain));
+        double island=ramp(1619.,1668.,z)*ramp(1780.,1745.,z);
+        double offset=x-1588.+11*warp+7*grain+12.*std::sin(.031*(z-1698.));
+        sand=std::max(sand,island*ramp(31.+6*grain,8.,std::abs(offset)));
+        h=std::lerp(h,98.+3*grain+chip,sand);
+        if(sand>.25){cover=Rock::sand;district=L::dunes;}
+        // A detached carbonate rim on the shelf, open to the east.
+        double a=x-1676.+3*grain+6*std::sin((z-1564.)*.072),b=z-1564.+4*chip;
+        double r=std::hypot(a/48.,b/67.);
+        double gap=ramp(8.,29.,a)*ramp(22.,12.,std::abs(b));
+        double rim=ramp(.32,.06,std::abs(r-1.))*(1.-gap);
+        h=std::lerp(h,94.7+1.3*grain+.91*chip,rim);
+        if(rim>.18){cover=Rock::limestone;district=L::playa;}
+    }
+    s.blend(edge,h,cover,district);
+}
+
 // Suppress the added relief on the existing hydraulic controls.
 // Weights go continuously to zero before reaching any protected edge.
 double influence(double x,double z) {
@@ -385,11 +485,17 @@ Landscape LandformBlueprint::preview(const spatial::Geology &g) const {
 void LandformBlueprint::compose(Landscape &land,unsigned seed) const {
     valid(calderaRise>=40. && calderaRise<=260. && relief>=30. && relief<=230. &&
           jointSpacing>=24. && jointSpacing<=70. && std::abs(strike)<=.45 &&
-          incision>=0. && incision<=.5 && diffusion>=0. && diffusion<=.25);
+          incision>=0. && incision<=.5 && diffusion>=0. && diffusion<=.25 &&
+          (margin==Margin::seeded || margin==Margin::inland || margin==Margin::shore));
     unsigned key=mix(seed^0xc3525931u);
+    bool coastal=margin==Margin::shore || (margin==Margin::seeded && (mix(seed^0xbca52694u)>>30)==0);
     for(int j=1;j<L::n-1;++j)for(int i=1;i<L::n-1;++i) {
         double x=L::x0+i*L::pitch,z=L::z0+j*L::pitch;
         double w=influence(x,z);
+        // Follow the pre-existing low pass at the eastern margin.
+        // A long blend into the old upland here creates a false sill.
+        if(coastal && x>1738.)w=std::lerp(w,ramp(1856.,1832.,x),
+                                        ramp(1738.,1804.,x)*ramp(188.,54.,std::abs(z-1096.)));
         if(!w)continue;
         auto &a=land.data[j*L::n+i];
         Surface s{a.elevation/16.,a.cover,a.province};
@@ -401,6 +507,7 @@ void LandformBlueprint::compose(Landscape &land,unsigned seed) const {
             if(z<1390.)chalk(s,p,*this);
             if(z<1100.)volcanic(s,p,*this);
             if(z>1390.)sandSea(s,p);
+            if(coastal && z>880.)shore(s,p);
         }
         if(w>=.5){a.cover=s.rock;a.province=s.province;}
         double q=std::round(std::lerp(double(a.elevation),16.*s.h,w));
@@ -425,7 +532,16 @@ spatial::Geology::View Landscape::landmark(unsigned index) const {
         {1388,1412,355,1500,1136,0,"Rift Panorama"}
     };
     static_assert(std::size(path)==landmarks);
-    const auto &v=path[index];
+    static constexpr Look coast[]={
+        {1616,1168,118,1412,1092,8,"Riven Cape"},
+        {1716,1308,127,1580,1112,18,"Gannet Stacks"},
+        {1632,1536,112,1412,1372,7,"Three Mouths"},
+        {1684,1772,171,1472,1548,0,"Gull Spit"}
+    };
+    // The shelf cross-section survives cache retirement. No extra
+    // recipe state or random stream is needed to choose the route.
+    bool coastal=station((1768-x0)/pitch,(1120-z0)/pitch).province==playa;
+    const auto &v=coastal && index>=6?coast[index-6]:path[index];
     auto point=[&](int x,int z,double lift){
         return spatial::Vec{double(x),height((x-x0)/pitch,(z-z0)/pitch)+lift,double(z)};
     };

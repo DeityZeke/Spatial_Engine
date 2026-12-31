@@ -29,6 +29,23 @@ The [WQ6 rugged pass](../../examples/uplift.cpp) supplies the mountain range. A 
 
 To preview, construct a `formations::LandformBlueprint` and call `preview(g)` with a regional organic `Geology`. The accepted recipe uses exactly the same builder and frozen defaults. Preview adjustments do not change a running world. Rise and relief are in metres, joint spacing is measured across strike, strike is horizontal X shift per Z metre, incision and diffusion are dimensionless shaping gains. The defaults are 144, 130, 38, 0.17, 0.16 and 0.10 respectively. Disabling incision and diffusion changes 33,216 stations on 3701. These are artist controls, with no physical calibration. Invalid parameters and incompatible survey controls reject before a result is returned.
 
+## Exposed coast
+
+Set `SPATIAL_REGION_SEED=1` and start a fresh survey. Use **Apostrophe** six times to reach Riven Cape, then follow Gannet Stacks, Three Mouths and Gull Spit. A seeded choice selects an exposed former coast in approximately a quarter of the wild worlds. The control seeds 3701, 7793 and 9187 retain the inland margin. The preview also accepts `Margin::shore` and `Margin::inland` for paired comparisons at one seed.
+
+The headland narrows into a neck above a branching inlet. Lower remnant stacks rise on a common shelf. A sandy delta builds outward from the meadow. Farther along the shore a recurved spit ends before the barrier, leaving low mudflats and channels behind it. A separate limestone rim has an eastern gap and a lower centre. The reference height of 92 m describes the former shore in this recipe. The generated ground is dry. The comparison involves no tides, marine water, reef growth, groundwater or coastal erosion during play.
+
+The first exterior-path check found **zero** reachable edge columns. A broad blend into earlier uplands raised a sill across the low pass. Narrowing the blend at the pass preserves the original boundary stations while letting the shelf meet them lower down. The independent probe now starts at X 1736, Z 1120 m. It visits triangle edges strictly below 92 m and continues through adjoining metre columns whose first free elevation is below that level. The older columns come from the same fixed geology seed for all three trials.
+
+| Region seed | Joined shelf stations | Reached X 1999 columns | Largest detached rise in stack / barrier windows, stations | Openings at X 1500 m |
+|---|---:|---:|---:|---:|
+| 1 | 16,792 | 230 | 70 / 338 | 3 |
+| 4 | 17,175 | 230 | 64 / 277 | 3 |
+| 6 | 17,029 | 230 | 63 / 228 | 3 |
+| Same seeds with inland margin | 0 | 0 | 0 / 0 | 0 |
+
+Counts stop at the survey window and do not establish a global ocean. The bay, inner barrier flat and open centre of the limestone rim all connect to the shelf at the reference level. The western point on the rim has limestone cover and lies higher. Each detached rise is a connected group of stations above that level, excluding groups touching the measurement boundary. These tests cover variants of [RA-31–37](../../docs/research/Regional_Associations.md) within the existing shared sheet. Terrain area is unchanged.
+
 ## Shape checks
 
 The independent [sublevel test](../../tests/landforms.cpp) joins the corners at or below a comparison height on each of the two triangles in every cell. A component touching the measurement box boundary is ineligible. The table counts stations in the largest remaining component. An arbitrary test level describes a geometric cut. It gives neither filled volume nor the elevation of first overflow.

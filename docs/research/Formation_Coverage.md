@@ -14,18 +14,18 @@ Count each ID once per column. The same form may occur in several places, and on
 | MT | 14 | 11 | 11 | 11 | 2 | 11 | 11 | 1 | 0 | 0 |
 | RK | 15 | 10 | 7 | 10 | 3 | 10 | 10 | 3 | 0 | 0 |
 | FL | 15 | 15 | 13 | 15 | 0 | 15 | 14 | 7 | 4 | 1 |
-| KA | 15 | 11 | 10 | 11 | 0 | 11 | 11 | 5 | 0 | 0 |
+| KA | 15 | 11 | 10 | 11 | 0 | 11 | 11 | 5 | 0 | 4 |
 | DR | 13 | 12 | 11 | 12 | 1 | 12 | 12 | 2 | 0 | 0 |
 | PL | 8 | 7 | 7 | 7 | 1 | 7 | 7 | 0 | 0 | 0 |
 | IC | 16 | 8 | 7 | 8 | 1 | 7 | 8 | 2 | 0 | 0 |
 | VO | 13 | 8 | 8 | 8 | 0 | 8 | 8 | 2 | 0 | 0 |
-| CO | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| WL | 9 | 5 | 4 | 5 | 0 | 5 | 5 | 3 | 0 | 0 |
-| Total | 132 | 87 | 78 | 87 | 8 | 86 | 86 | 25 | 4 | 1 |
+| CO | 14 | 14 | 14 | 14 | 0 | 14 | 14 | 5 | 0 | 0 |
+| WL | 9 | 7 | 6 | 7 | 0 | 7 | 7 | 3 | 0 | 0 |
+| Total | 132 | 103 | 94 | 103 | 8 | 102 | 102 | 30 | 4 | 5 |
 
-**62 trials and 25 scoped verifications** have a shape to inspect. Local editing applies to 85 IDs in Terrain and 1 more in Geography alone. The register also lists 4 related controls missing a key property and 41 proposals.
+**73 trials and 30 scoped verifications** have a shape to inspect. Local editing applies to 101 IDs in Terrain and 1 more in Geography alone. The register also lists 4 related controls missing a key property and 25 proposals.
 
-**65 catalogue IDs** describe variants on the eastern sheet. Of those, 54 have evidence only here. Look for DR-01, DR-03, DR-04, DR-05, DR-06, DR-07, DR-08, DR-09, DR-10, DR-11, DR-12, FL-03, FL-07, FL-09, FL-10, FL-12, FL-14, FL-15, IC-03, IC-04, IC-06, IC-07, IC-08, KA-08, KA-10, MT-01, MT-02, MT-03, MT-04, MT-06, MT-07, MT-08, MT-10, PL-03, PL-04, PL-05, PL-07, PL-08, RK-03, RK-08, RK-10, VO-03, VO-04, VO-05, VO-06, VO-07, VO-08, VO-09, VO-10, WL-01, WL-03, WL-04, WL-07, WL-08.
+**81 catalogue IDs** describe variants on the eastern sheet. Of those, 70 have evidence only here. Look for CO-01, CO-02, CO-03, CO-04, CO-05, CO-06, CO-07, CO-08, CO-09, CO-10, CO-11, CO-12, CO-13, CO-14, DR-01, DR-03, DR-04, DR-05, DR-06, DR-07, DR-08, DR-09, DR-10, DR-11, DR-12, FL-03, FL-07, FL-09, FL-10, FL-12, FL-14, FL-15, IC-03, IC-04, IC-06, IC-07, IC-08, KA-08, KA-10, MT-01, MT-02, MT-03, MT-04, MT-06, MT-07, MT-08, MT-10, PL-03, PL-04, PL-05, PL-07, PL-08, RK-03, RK-08, RK-10, VO-03, VO-04, VO-05, VO-06, VO-07, VO-08, VO-09, VO-10, WL-01, WL-02, WL-03, WL-04, WL-07, WL-08, WL-09.
 
 **14 catalogue IDs** also occur in the [western survey](#western-survey). Look for FL-06, FL-08, FL-11, IC-01, IC-05, KA-01, KA-03, KA-04, KA-06, KA-07, KA-09, KA-11, MT-12, PL-01. Count the eastern and western versions of FL-08 once in the overall total.
 
@@ -65,6 +65,8 @@ WQ4 uses [procedural, excavatable columns](../../src/territories.cpp) on the wes
 ### Eastern landscape
 
 The [wild recipe](../../examples/landforms.cpp) pairs six new districts with the earlier mountain shape. Start in Willow Reach and use **Apostrophe** to tour a meander, a hanging valley, limestone pavement, a volcanic field, sandstone slots and fans, a playa and an expanded sand sheet. [Tests and measurements](../../benchmarks/results/WQ7_Landforms.md) cover the accepted station surface on three seeds. All new districts use the existing cover and grading rules. Their channels, pools and volcanic vents describe relief alone. [Crown Massif water](../../benchmarks/results/Crown_Water.md) uses a separate bounded catchment.
+
+On seeds 1, 4 and 6 the last four stops instead follow an [exposed former coast](../../benchmarks/results/WQ7_Landforms.md#exposed-coast). The 92 m contour is a comparison level for the shelf, inlet, three distributary mouths and sheltered flats. These forms carry no marine inventory. Active air marks in the western gallery refer to a [headless ventilation test](../../benchmarks/results/Gallery_Air.md) on the accepted survey geometry.
 
 In fresh WQ3 worlds the [regional profiles](../../benchmarks/results/Regional_CPU.md) add drumlins and kettles around a winding esker, low hummocks over a shallow clay bowl and transverse dunes below sandstone bluffs. Ordinary grading applies throughout their interiors. Use **Page Up** and press **,** once for Amber Sands, again for Reed Hollow and a third time for Kettle Vale. Earlier saves keep their original terrain. Only a [bounded reach](../../tests/dry_fork.cpp) of the wash carries the new flowing water. That reach has its own controls and a protected grading margin.
 
@@ -157,12 +159,12 @@ The [Terrain tools](../../games/clearing/uplands.cpp) lower eligible interior st
 
 | ID | Catalogue form | State | Recipe | Headless | Lab | Terrain | Solid | Edit | Save | Boundary | Active | Scope and evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| KA-01 | Cave mouth, collapsed entrance | Verified | Family | Yes | — | Base, Gorge, Red, West | Mixed | World | World | — | — | [Cave entry under the scarp](../../tests/terrain_view.cpp) and [two new entrances](../../tests/territories.cpp). |
+| KA-01 | Cave mouth, collapsed entrance | Verified | Family | Yes | — | Base, Gorge, Red, West | Mixed | World | World | Air | Air | [Cave entry under the scarp](../../tests/terrain_view.cpp) and [two new entrances](../../tests/territories.cpp). Two headless [gallery ports](../../benchmarks/results/Gallery_Air.md) exchange air. |
 | KA-02 | Fracture cave, narrow passage | Trial | Family | Yes | — | Base | Cells | World | World | — | — | [Subsurface fracture](../../src/geology.cpp) beneath the upper network. |
-| KA-03 | Dissolution cave, cave network | Verified | Family | Yes | — | Base, West | Cells | World | World | — | — | [Two connected levels](../../tests/geology.cpp) and [gallery path](../../tests/territories.cpp). No dissolution process. |
-| KA-04 | Chamber, underground hall, side room | Verified | Family | Yes | — | Base, Gorge, West | Mixed | World | World | — | — | [Connected and sealed chambers](../../tests/geology.cpp) distinguished with an independent flood. [Skylight Hall](../../tests/territories.cpp) has a roof, a traversable floor and a blind side passage. |
+| KA-03 | Dissolution cave, cave network | Verified | Family | Yes | — | Base, West | Cells | World | World | Air | Air | [Two connected levels](../../tests/geology.cpp) and [gallery path](../../tests/territories.cpp). No dissolution process. The [ventilation trial](../../tests/gallery_air.cpp) follows one connected western component. |
+| KA-04 | Chamber, underground hall, side room | Verified | Family | Yes | — | Base, Gorge, West | Mixed | World | World | Air | Air | [Connected and sealed chambers](../../tests/geology.cpp) distinguished with an independent flood. [Skylight Hall](../../tests/territories.cpp) has a roof, a traversable floor and a blind side passage. [Tracer transport](../../tests/gallery_air.cpp) isolates and reopens the blind branch in a headless control. |
 | KA-05 | Underground canyon, channel and basin | Related | — | — | — | — | — | — | — | — | — | [Dry wash under the vault](../../benchmarks/results/Seam.md) lacks a second incision inside a wider route. |
-| KA-06 | Shaft, vertical chimney, skylight | Verified | Family | Yes | — | Base, Gorge, Red, West | Mixed | World | World | — | — | [GEO1 shaft reachability](../../tests/geology.cpp), [shaped skylights](#earlier-survey) and [open and roofed portions of a new chamber](../../tests/territories.cpp). |
+| KA-06 | Shaft, vertical chimney, skylight | Verified | Family | Yes | — | Base, Gorge, Red, West | Mixed | World | World | Air | Air | [GEO1 shaft reachability](../../tests/geology.cpp), [shaped skylights](#earlier-survey) and [open and roofed portions of a new chamber](../../tests/territories.cpp). [Shaft flow](../../tests/gallery_air.cpp) reverses with the wind and vanishes when sealed in the headless trial. |
 | KA-07 | Sinkhole, doline, natural well | Trial | Family | Yes | — | West | Cells | World | World | — | — | [Doline field](../../src/territories.cpp) uses irregular clay-floored basins on limestone. A dip alone supplies no evidence of a connection. |
 | KA-08 | Coalescing depressions, large enclosed karst plain | Verified | Family | Yes | — | East | Sheet | World | World | Dry | — | [Triangle checks](../../tests/landforms.cpp) · Overlapping elongated hollows with a closed clay-floored depression in the carbonate belt at 127 m. No underground drains. |
 | KA-09 | Tower karst, cones, karst pinnacles and stone forest | Trial | Family | Yes | — | West | Cells | World | World | — | — | [Cone Karst](../../benchmarks/results/Watershed.md) varies spacing, fluting, height and flank breadth. Stone forests remain open. |
@@ -257,20 +259,20 @@ The [Terrain tools](../../games/clearing/uplands.cpp) lower eligible interior st
 
 | ID | Catalogue form | State | Recipe | Headless | Lab | Terrain | Solid | Edit | Save | Boundary | Active | Scope and evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| CO-01 | Coastline, rocky shore, coastal escarpment | Planned | — | — | — | — | — | — | — | — | — | — |
-| CO-02 | Sea cliff, wave-cut platform, coastal terrace | Planned | — | — | — | — | — | — | — | — | — | — |
-| CO-03 | Sea cave, sea arch, stack and stump | Planned | — | — | — | — | — | — | — | — | — | — |
-| CO-04 | Headland, cape, bay, cove or gulf | Planned | — | — | — | — | — | — | — | — | — | — |
-| CO-05 | Peninsula, isthmus, strait, channel | Planned | — | — | — | — | — | — | — | — | — | — |
-| CO-06 | Fjord, ria or drowned river valley | Planned | — | — | — | — | — | — | — | — | — | — |
-| CO-07 | Beach, berm and coastal dune | Planned | — | — | — | — | — | — | — | — | — | — |
-| CO-08 | Spit, sandbar, tombolo | Planned | — | — | — | — | — | — | — | — | — | — |
-| CO-09 | Barrier island and lagoon | Planned | — | — | — | — | — | — | — | — | — | — |
-| CO-10 | Estuary, tidal flat, mudflat | Planned | — | — | — | — | — | — | — | — | — | — |
-| CO-11 | Delta, distributary network | Planned | — | — | — | — | — | — | — | — | — | — |
-| CO-12 | Island, archipelago | Planned | — | — | — | — | — | — | — | — | — | — |
-| CO-13 | Continental shelf, slope, submarine canyon | Planned | — | — | — | — | — | — | — | — | — | — |
-| CO-14 | Fringing reef, barrier reef, atoll | Planned | — | — | — | — | — | — | — | — | — | — |
+| CO-01 | Coastline, rocky shore, coastal escarpment | Verified | Family | Yes | — | East | Sheet | World | World | Dry | — | [Triangle checks](../../tests/landforms.cpp) · At the 92 m reference contour, the exposed shelf connects to X 1999 through both accepted triangles and legacy metre columns. No sea water. |
+| CO-02 | Sea cliff, wave-cut platform, coastal terrace | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A lower bench and upper terrace at the base of a stepped bluff. No undercut. |
+| CO-03 | Sea cave, sea arch, stack and stump | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · Detached high stack and low stump profiles on the offshore ridge. No cave or arch. |
+| CO-04 | Headland, cape, bay, cove or gulf | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · Projecting sandstone points alternate with a sheltered inlet along the inherited cliff line. |
+| CO-05 | Peninsula, isthmus, strait, channel | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A low rock neck joins a projecting sandstone point to the headland. No strait qualification. |
+| CO-06 | Fjord, ria or drowned river valley | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A widening ria-shaped incision with a shorter side branch, exposed at the present dry stage. |
+| CO-07 | Beach, berm and coastal dune | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A gently sloping sand wedge and a low berm along the sheltered margin. |
+| CO-08 | Spit, sandbar, tombolo | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A narrowing sand ridge curves around the former bay. A lower gap separates it from the barrier. |
+| CO-09 | Barrier island and lagoon | Verified | Family | Yes | — | East | Sheet | World | World | Dry | — | [Triangle checks](../../tests/landforms.cpp) · A detached sandy rise above 92 m in the barrier window. The lagoon point behind it reaches the exterior below that contour. |
+| CO-10 | Estuary, tidal flat, mudflat | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · Fine flat with branching low channels behind the sandy barrier. No tides. |
+| CO-11 | Delta, distributary network | Verified | Family | Yes | — | East | Sheet | World | World | Dry | — | [Triangle checks](../../tests/landforms.cpp) · At X 1500 m the three distributary openings connect to the outer shelf below 92 m. No active discharge. |
+| CO-12 | Island, archipelago | Verified | Family | Yes | — | East | Sheet | World | World | Dry | — | [Triangle checks](../../tests/landforms.cpp) · An isolated high component of at least 50 stations in the offshore stack belt at the reference contour. |
+| CO-13 | Continental shelf, slope, submarine canyon | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A broad, gently sloping shelf steepens seaward. An incised ravine crosses the break. |
+| CO-14 | Fringing reef, barrier reef, atoll | Verified | Family | Yes | — | East | Sheet | World | World | Dry | — | [Triangle checks](../../tests/landforms.cpp) · Limestone rim with a low pass. One rim point rises above 92 m and the interior connects to the outer shelf below that elevation. No biological growth model. |
 
 ### Wet lowlands
 
@@ -279,14 +281,14 @@ The [Terrain tools](../../games/clearing/uplands.cpp) lower eligible interior st
 | ID | Catalogue form | State | Recipe | Headless | Lab | Terrain | Solid | Edit | Save | Boundary | Active | Scope and evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | WL-01 | Freshwater marsh basin | Verified | Site | Yes | — | East | Sheet | World | World | Dry | — | [Projected bounds](../../tests/landscape.cpp) confirm a broad clay shelf between 88 and 88.25 m. No water or reeds. |
-| WL-02 | Salt marsh, tidal creek and mudflat | Planned | — | — | — | — | — | — | — | — | — | — |
+| WL-02 | Salt marsh, tidal creek and mudflat | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A low mudflat and branching channels behind the sediment ridge. No assigned salinity. |
 | WL-03 | Swamp, backswamp, low forested wetland | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A fine-floored depression behind the raised bank, interrupted by higher land and a splay. No stored water. |
 | WL-04 | Floodplain wetland, oxbow and backwater | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A fine-floored abandoned bend with unequal end plugs. No stage or flow evidence. |
 | WL-05 | Peatland, bog, raised peat surface | Planned | — | — | — | — | — | — | — | — | — | — |
 | WL-06 | Fen, patterned fen | Planned | — | — | — | — | — | — | — | — | — | — |
 | WL-07 | Seasonal pool, vernal pool, shallow depression | Verified | Family | Yes | — | East | Sheet | World | World | Dry | — | [Triangle checks](../../tests/landforms.cpp) · Shallow meadow depressions with clay floors. An enclosed component at 87.5 m on three seeds. Seasonal recharge remains open. |
 | WL-08 | Natural hummock, wetland island, soft bank | Verified | Family | Yes | — | East | Sheet | World | World | Dry | — | [Disconnected rises](../../tests/landscape.cpp) above 89 m in Reed Hollow. Dry mineral shapes only. |
-| WL-09 | Deltaic wetland plain and sediment lobes | Planned | — | — | — | — | — | — | — | — | — | — |
+| WL-09 | Deltaic wetland plain and sediment lobes | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · Infilled ground and banks between the three mouths. Sand and clay patches represent exposed surfaces only. |
 
 ## Maintenance
 
