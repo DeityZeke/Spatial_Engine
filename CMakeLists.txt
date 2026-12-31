@@ -683,6 +683,7 @@ if(BUILD_TESTING)
             weather_replay
             frame_replay
             swell_replay
+            observer_replay
             vertex_replay region_views)
             add_executable(${name}_tests tests/${name}.cpp)
             target_link_libraries(${name}_tests PRIVATE clearing)
