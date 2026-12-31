@@ -685,6 +685,7 @@ if(BUILD_TESTING)
             swell_replay
             observer_replay
             ecology_replay
+            socket_replay
             vertex_replay region_views)
             add_executable(${name}_tests tests/${name}.cpp)
             target_link_libraries(${name}_tests PRIVATE clearing)
@@ -714,6 +715,9 @@ if(BUILD_TESTING)
         add_executable(carpentry_tests tests/carpentry.cpp)
         target_link_libraries(carpentry_tests PRIVATE clearing)
         add_test(NAME carpentry COMMAND carpentry_tests)
+        if(WIN32)
+            target_link_libraries(socket_replay_tests PRIVATE ws2_32)
+        endif()
         add_executable(yard_tests tests/yard.cpp)
         target_link_libraries(yard_tests PRIVATE clearing)
         add_test(NAME yard COMMAND yard_tests "${CMAKE_CURRENT_SOURCE_DIR}")
