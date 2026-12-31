@@ -416,7 +416,7 @@ if(BUILD_TESTING)
     target_link_libraries(landforms_tests PRIVATE landscape_fixture)
     add_test(NAME landforms COMMAND landforms_tests)
 
-    foreach(name soft_beds uplift_beds)
+    foreach(name soft_beds uplift_beds frozen_beds)
         add_executable(${name}_tests tests/${name}.cpp)
         target_link_libraries(${name}_tests PRIVATE landscape_fixture)
         add_test(NAME ${name} COMMAND ${name}_tests)
