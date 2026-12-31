@@ -45,6 +45,27 @@ void Terrain::populate(bool regional,bool connected,unsigned seed,bool organic,U
         for(auto &page:pages)page.ready=false;
     } else uplands.emplace(ground,regional,connected,recipe);
 }
+bool Terrain::visitGallery(Walker &w) {
+    if(!uplands || uplands->profile()!=Uplands::Recipe::wild)return false;
+    if(!gallery) {
+        try {
+            gallery.emplace(ground);
+            gallery->wind(6.);
+        } catch(const std::invalid_argument &) {return false;}
+    }
+    visitWest(w,7);
+    Vec target=gallery->pulsePoint();
+    Vec p=target+Vec{0,3,-12};
+    for(int i=0;i<12;++i) {
+        if(free(p)) {
+            auto d=target-p;
+            w={p,std::atan2(d.x,d.z),std::atan2(d.y,std::hypot(d.x,d.z))};
+            break;
+        }
+        p=p+(target-p)*.25;
+    }
+    return true;
+}
 void Terrain::visitWest(Walker &w,unsigned pose) {
     if(!ground.regionSeed())return;
     auto [eye,aim,name]=ground.westView(pose%Geology::westViews);
@@ -428,13 +449,15 @@ bool Terrain::transfer(std::span<const Cell> cells,bool returning) {
         auto [x,y,z]=cells.front();
         return returning?g.replace(x,y,z):g.dig(x,y,z);
     };
-    if(!air)return edit(ground,water);
+    if(!air && !gallery)return edit(ground,water);
     // The air snapshot shares immutable projection data across unrelated
     // edits. Accept the changed bed and projection together, or neither.
     auto land=ground;
     auto wet=water;
-    auto draft=*air;
-    if(!edit(land,wet) || !draft.sync(land))return false;
+    auto draft=air;
+    auto cave=gallery;
+    if(!edit(land,wet) || (draft && !draft->sync(land)) || (cave && !cave->sync(land)))return false;
+    gallery=std::move(cave);
     ground=std::move(land);
     water=std::move(wet);
     air=std::move(draft);
@@ -496,6 +519,7 @@ void Terrain::advance(bool single) {
     // remain usable independently of the camera and GPU residency.
     if(chamberLiquid && (!district || chamberLiquid->current(*district)))chamberLiquid->advance();
     if(air)air->advance();
+    if(gallery)gallery->advance();
     if(!water)return;
     waterDirty|=water->active();
     water->advance();
@@ -938,10 +962,15 @@ save::Bytes Terrain::checkpoint(const Walker &w) const {
     if(uplands->divided())out.put(unsigned(uplands->profile()));
     bool bookmark=section && beforeSlice && eastern(beforeSlice->eye);
     out.put(unsigned(paused)|(landmark>=54 && eastern(w.eye)?(landmark-53)<<1:0)|
-            (bookmark?256u:0u));
+            (bookmark?256u:0u)|(gallery?(512u|(unsigned(torch)<<10)):0u));
     if(bookmark) {
         out.vec(beforeSlice->eye);
         out.real(beforeSlice->yaw);out.real(beforeSlice->pitch);
+    }
+    if(gallery){
+        auto gas=gallery->checkpoint(ground);
+        out.put(unsigned(gas.size()));
+        out.data.insert(out.data.end(),gas.begin(),gas.end());
     }
     auto region=uplands->checkpoint();
     out.put(unsigned(region.size()));
@@ -1020,8 +1049,8 @@ save::Bytes Terrain::surveyRecord(const Walker &w) const {
 Terrain Terrain::restore(records::View bytes,Walker &camera) {
     auto r=records::openChecked(bytes);
     auto tag=r.get();
-    records::View east;
-    unsigned eastControl=0;
+    records::View east,galleryData;
+    unsigned eastControl=0,galleryLamp=0;
     std::optional<Walker> easternReturn;
     const bool divided=tag==0x42565253; // SRVB
     unsigned profile=divided?r.get():0;
@@ -1034,6 +1063,14 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
         if(eastControl&256) {
             easternReturn=Walker{r.vec(),r.real(),r.real()};
             eastControl&=~256u;
+        }
+        if(eastControl&512u) {
+            records::valid(profile==unsigned(Uplands::Recipe::wild));
+            galleryData=r.take(r.get());
+            records::valid(!galleryData.empty());
+            galleryLamp=(eastControl>>10)&3u;
+            records::valid(galleryLamp<=2);
+            eastControl&=~(512u|3072u);
         }
         east=r.take(r.get());
         r=records::openChecked(r.rest);
@@ -1115,6 +1152,10 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
         if(!east.empty()) {
             records::valid(result.district->wedges());
             for(auto [x,y,z]:result.cuts)records::valid(!Uplands::contains({x+.5,y+.5,z+.5}));
+            if(!galleryData.empty()) {
+                result.gallery=Gallery::restore(galleryData,g);
+                result.torch=galleryLamp;
+            }
             result.uplands=Uplands::restore(g,east,regional,connected,Uplands::Recipe(profile));
             if(eastControl>>1) {
                 records::valid(result.eastern(w.eye));

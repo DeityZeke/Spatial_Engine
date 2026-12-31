@@ -6,6 +6,7 @@
 #include "terrain_water.hpp"
 #include "uplands.hpp"
 #include "terrain_air.hpp"
+#include "gallery_air.hpp"
 #include "../../examples/terrain_air_site.hpp"
 #include "../../examples/river_reach.hpp"
 #include <optional>
@@ -104,6 +105,10 @@ public:
     const Geology &world() const {return ground;}
     void populate(bool regional=false,bool connected=false,unsigned seed=Geology::defaultSeed,bool organic=false,
                   Uplands::Recipe recipe=Uplands::Recipe::authored);
+    using Gallery=formations::GalleryAir;
+    std::optional<Gallery> gallery;
+    bool visitGallery(Walker &);
+    bool atGallery(Vec p) const {return gallery && !section && gallery->bounds().contains(p);}
     void visitWest(Walker &,unsigned pose);
     std::optional<Uplands> uplands;
     bool eastern(Vec p) const {return uplands && Uplands::contains(p);}

@@ -196,6 +196,23 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     bool wind=t.atWind(w);
     std::array<preview::WindTrail,16> arrows{};
     unsigned samples=0;
+    if(t.atGallery(w.eye) && !t.diagnostic) {
+        // Show up to sixteen high-mass zones. A negative width selects
+        // the tracer diagnostic on the existing wind observation buffer.
+        auto &s=*t.gallery;
+        cam.cough=float((s.clock()%216000)/60.);
+        s.visitTracer([&](Vec p,double grams,int volume){
+            if(grams<.001 || length(p-w.eye)>110)return;
+            preview::WindTrail a{};
+            for(int i=0;i<3;++i)a.centre[i]=float(p[i]);
+            a.speed=float(grams);
+            a.width=-float(std::clamp(.52*std::cbrt(double(volume)),.65,4.2));
+            a.height=float(grams/volume);
+            a.phase=float(p.x+p.z);
+            for(auto &entry:arrows)if(a.speed>entry.speed)std::swap(a,entry);
+            samples=std::min<unsigned>(samples+1,unsigned(arrows.size()));
+        });
+    }
     if(wind && t.streams && !t.diagnostic) {
         auto &field=*t.windField();
         cam.cough=float(std::fmod(field.seconds(),3600.));
@@ -228,9 +245,30 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         caption(x,y,s,ink);
     };
     const char *mode=t.section?"Section":t.follow?"Surface":"Flight";
+    if(t.atGallery(w.eye)) {
+        auto &s=*t.gallery;
+        auto port=[&](int y,Terrain::Gallery::Port k,const char *key) {
+            line(690,y,s.sealed(k)?sand:mint,"%s    %s    %+.2f m3/s",key,s.sealed(k)?"Shut":"Open",s.flux(k));
+        };
+        auto gas=s.inventory();
+        line(14,14,mint,"SKYLIGHT HALL    /    %s    %.1f s",t.paused?"Paused":"Live",s.clock()/60.);
+        line(14,46,cream,"Tracer  %.2f g    Out  %.2f g",gas.smoke,s.exported().smoke);
+        line(14,78,sand,"Heat  %.2f kJ    Wind  %+.0f m/s",gas.joules*.001,s.wind());
+        line(14,110,cream,"Blind branch    %s    %.2f g",s.isolated()?"Shut":"Open",s.blindContents().smoke);
+        port(14,Terrain::Gallery::north,"B  North");
+        port(46,Terrain::Gallery::south,"U  South");
+        port(78,Terrain::Gallery::shaft,"Y  Shaft");
+        if(GetTickCount64()<g.until && *g.notice)caption(14,168,g.notice,sand);
+        caption(14,438,s.used()?"Cyan    Tracer samples     Positive flow leaves the cave":
+            "F    Release 1 kg tracer + 100 kJ once    F5 before release to repeat",mint);
+        caption(14,470,"B North    U South    Y Shaft    K Side branch    T Reverse    O +30 s    P Pause",cream);
+        caption(14,502,"Shift 0 Return    , / . West tour    L Light    0 Crown spill    F5 Save    F9 Load",sand);
+        caption(14,534,"WASD Move    Q E Height    Drag / arrows Look    H Hide    Esc Exit",mint);
+        return;
+    }
     if(t.eastern(w.eye)) {
         auto &east=*t.uplands;
-        if(east.profile()==Uplands::Recipe::wild)caption(14,405,";  Tree stands     '  Landmarks     0  Crown spill",mint);
+        if(east.profile()==Uplands::Recipe::wild)caption(14,405,";  Tree stands     '  Landmarks     0  Crown spill     Shift 0  Cave air",mint);
         if(!t.atFork(w.eye) && !east.atHollow(w.eye) && !east.atCrown(w.eye))line(14,14,mint,"EAST    /    %s    /    %s",east.land().regionName(w.eye.x,w.eye.z),mode);
         line(14,46,cream,"X %.1f   Y %.1f   Z %.1f m",w.eye.x,w.eye.y,w.eye.z);
         if(east.atCrown(w.eye)) {

@@ -2,7 +2,7 @@
 
 30 December 2026 · [Fixture](../../examples/gallery_air.cpp) · [Tests](../../tests/gallery_air.cpp) · [Driver](../gallery_air.cpp) · [72 measurements](gallery_air.csv) · [Earlier north arch](Regions.md)
 
-The connected component includes both entrances, the chamber under the skylight and an eastern blind branch on all three organic seeds. At 6 m/s prescribed drive on seed 3701, closing the north entrance raised the amount of tracer remaining after 120 s from 7.83 to 930.31 g with 8 m mixing regions. Closing the skylight instead left 7.97 g. These are headless tests. The existing [TerrainAir](../../src/terrain_air.cpp) arch trial remains the playable wind control.
+The connected component includes both entrances, the chamber under the skylight and an eastern blind branch on all three organic seeds. At 6 m/s prescribed drive on seed 3701, closing the north entrance raised the amount of tracer remaining after 120 s from 7.83 to 930.31 g with 8 m mixing regions. Closing the skylight instead left 7.97 g. These measurements use the headless control. Both Terrain clients now expose this model with **Shift+0**. The existing [TerrainAir](../../src/terrain_air.cpp) arch trial remains the playable wind control.
 
 ## Geometric evidence
 
@@ -32,4 +32,4 @@ Build and run Release targets `gallery_air_tests` and `gallery_air_bench`. A sin
 
 Restart reconstructs geometry and projection, retaining the clock, drive, shutters, pulse state, local inventories and boundary accounts. All 36 continuations from 30 to 120 seconds matched uninterrupted checkpoint bytes. Tests separately restart between updates and reverse the drive. Rebinding a changed geological source remeasures the entire connected component. It can reuse the response and gas when the membership and aperture receipt matches, including after history expiry. A one-cell floor excavation changes measured volume by 1 m³ before activation. Once occupied inventories have advanced or received a pulse, that change refuses the staged edit. Gas displacement and remapping across changed solid support remain open.
 
-This checks bounded portions of F-08, F-11, F-12, F-18 and S-24. It does not establish a calibrated atmospheric model, a persistent client feature or general ventilation through shaped apertures.
+This checks bounded portions of F-08, F-11, F-12, F-18 and S-24. It does not establish a calibrated atmospheric model, gas displacement or general ventilation through shaped apertures.

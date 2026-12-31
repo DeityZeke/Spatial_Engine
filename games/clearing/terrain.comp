@@ -523,6 +523,18 @@ vec3 windMarks(vec3 colour,vec3 d,float hit) {
         vec3 offset=a.centre-eye;
         float t=dot(offset,d);
         if(t<.4 || t>hit+.55)continue;
+        if(a.width<0.){
+            if(t>=hit)continue;
+            vec3 p=(offset-d*t)/a.width;
+            float shape=dot(p,p);
+            if(shape<1.){
+                float cloud=noise2(vec2(p.x+p.z,p.y)*4.+vec2(.12*airTime,a.phase));
+                float concentration=min(.84,2.1*sqrt(a.height));
+                float density=(1.-smoothstep(.04,1.,shape))*(.51+.49*cloud);
+                colour=mix(colour,vec3(.34,.901,.934),density*concentration);
+            }
+            continue;
+        }
         vec3 axis=a.normal;
         vec3 sideways=axis-d*dot(axis,d);
         float along=dot(offset,sideways)/max(.0001,dot(sideways,sideways));
@@ -733,9 +745,9 @@ vec3 landscape(vec3 d,out float distanceM) {
     bool floodLamp=western && lamp==2.;
     if(lamp>0. && t<(floodLamp?35.:22.)) {
         float beam=smoothstep(.72,.985,dot(d,forward));
-        if(floodLamp)beam=mix(.18,1.,beam);
+        if(floodLamp)beam=mix(.32,1.,beam);
         float falloff=1.-smoothstep(5.,floodLamp?35.:lamp==2.?22.:11.,t);
-        light+=vec3(1.,.89,.74)*lamp*beam*falloff*(.16+.84*max(dot(n,-d),0.))/(1.+(floodLamp?.007:lamp==2.?.027:.15)*t*t);
+        light+=vec3(1.,.89,.74)*lamp*beam*falloff*(.24+.76*max(dot(n,-d),0.))/(1.+(floodLamp?.0029:lamp==2.?.027:.15)*t*t);
     }
     if(beacon.w>0.) {
         vec3 towards=beacon.xyz-p;

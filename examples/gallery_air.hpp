@@ -30,6 +30,13 @@ public:
     spatial::Gas blindContents() const {return state.at(side);}
     spatial::Vec blindPoint() const {return zones.at(side).anchor;}
     spatial::Vec pulsePoint() const {return zones.at(source).anchor;}
+    // Anchors are accepted air cells. The renderer may sample these for a
+    // tracer diagnostic without maintaining another copy of the graph.
+    template<class Visit> void visitTracer(Visit visit) const {
+        for(size_t i=0;i<state.size();++i)if(state[i].smoke>0.)
+            visit(zones[i].anchor,state[i].smoke,zones[i].volume);
+    }
+    bool used() const {return released;}
     spatial::Box bounds() const {return support;}
     struct Work {
         int volume{},zones{},interfaces{};

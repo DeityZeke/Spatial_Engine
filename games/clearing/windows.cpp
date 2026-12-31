@@ -318,6 +318,25 @@ struct Game {
             }
             until=GetTickCount64()+1800;
         }
+        else if(k=='0' && keys[VK_SHIFT]) {
+            if(terrain->visitGallery(player))westPose=7;
+            else {notice="Dry gallery unavailable on this survey";until=GetTickCount64()+1600;}
+        }
+        else if(terrain->atGallery(player.eye) && (k=='B' || k=='U' || k=='Y' || k=='F' || k=='T' || k=='O' || k=='K')) {
+            auto &s=*terrain->gallery;
+            if(k=='F')notice=s.release()?"Tracer released":"Pulse spent    Reload a pre-release save";
+            else if(k=='T') {s.wind(-s.wind());notice="Reversed wind";}
+            else if(k=='O') {
+                for(int i=0;i<1800;++i)terrain->advance(true);
+                notice="Advanced all sites by 30 s";
+            } else if(k=='K'){
+                s.isolateBlind(!s.isolated());notice=s.isolated()?"Side branch sealed":"Side branch open";
+            } else {
+                auto port=k=='B'?Terrain::Gallery::north:k=='U'?Terrain::Gallery::south:Terrain::Gallery::shaft;
+                s.seal(port,!s.sealed(port));notice=s.sealed(port)?"Shutter closed":"Shutter open";
+            }
+            until=GetTickCount64()+1600;
+        }
         else if(k=='0' && terrain->uplands && terrain->uplands->crown) {
             auto &s=*terrain->uplands->crown;
             auto p=s.point(s.pass);
