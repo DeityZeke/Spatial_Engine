@@ -384,7 +384,10 @@ bool Harvest::advance(Terrain &t,const forest::Stand &stand,unsigned index,unsig
     if(next.stage==stump) {
         if(detached.size()>=forest::maxLogs)return false;
         log.pieces=3;
-        log.pivotY=t.supportHeight(tree.p.x,tree.p.z)+(high-foot.y)*tree.scale;
+        // Match the standing instance exactly at handoff. Western roots
+        // already include buttress burial. Only eastern roots follow grades.
+        double root=t.eastern(tree.p)?t.supportHeight(tree.p.x,tree.p.z):tree.p.y;
+        log.pivotY=root+(high-foot.y)*tree.scale;
         log.pose=pose(tree,side,0,log.pivotY);
         log.omega=initialRate;
     }
@@ -414,7 +417,7 @@ bool Harvest::gather(Id key) {
 }
 void Harvest::tick(Terrain &t) {
     if(detached.empty())return;
-    bool edited=groundRevision!=t.world().revision() || grades!=t.uplands->count();
+    bool edited=groundRevision!=t.world().revision() || bedRevision!=t.uplands->bedRevision();
     if(!edited && !moving)return;
     auto stand=t.stand();
     bool active=false;
@@ -434,7 +437,7 @@ void Harvest::tick(Terrain &t) {
         ++logChanges;
     }
     groundRevision=t.world().revision();
-    grades=t.uplands->count();
+    bedRevision=t.uplands->bedRevision();
     moving=active;
 }
 double Harvest::stock() const {

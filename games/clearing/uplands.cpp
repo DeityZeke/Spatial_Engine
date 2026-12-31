@@ -102,6 +102,7 @@ std::optional<double> Uplands::first(Vec eye,Vec d,double reach) const {
 }
 
 void Uplands::dirty(int i,int j) {
+    ++bedChanges;
     xmin=std::min(i,xmin);xmax=std::max(i,xmax);
     zmin=std::min(j,zmin);zmax=std::max(j,zmax);
 }

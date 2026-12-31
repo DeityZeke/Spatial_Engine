@@ -163,6 +163,9 @@ int main() {
                 if(stage==4) {
                     auto &log=t.timber.logs().at(key);
                     check(!log.settled && log.pieces==3 && log.omega>0 && !log.angle);
+                    auto root=tree.p;
+                    if(t.eastern(root))root.y=t.uplands->top(root.x,root.z);
+                    check(length(log.pose.origin-root)<1e-8);
                     check(log.leaves==foliage[k][log.low] && cut.litter+log.leaves==foliage[k][22]);
                     check(!t.timber.gather(key) && log.leaves>0);
                     detached(t,key,tree,source,false);
@@ -292,6 +295,10 @@ int main() {
         land.grade(p,false);
         if(!land.count())continue;
         double after=land.top(p.x,p.z);
+        auto changed=land.bedRevision();
+        land.grade(p,true);
+        land.grade(p,false);
+        check(land.count()==1 && land.bedRevision()>changed && land.top(p.x,p.z)==after);
         check(after<before && land.stock().volume==4.);
         auto graded=replay.checkpoint(restored);
         auto again=Terrain::restore(graded,restored);

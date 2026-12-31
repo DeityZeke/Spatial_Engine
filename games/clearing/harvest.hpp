@@ -55,7 +55,7 @@ private:
     std::map<Id,Log> detached;
     std::uint64_t logChanges{};
     std::uint64_t groundRevision{};
-    unsigned grades{~0u}; // force a support check on the first tick after restore
+    std::uint64_t bedRevision{~std::uint64_t(0)}; // force a support check on the first tick after restore
     bool moving{};
     unsigned strokes{};
     bool advance(Terrain &,const forest::Stand &,unsigned index,unsigned side);

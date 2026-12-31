@@ -79,6 +79,9 @@ public:
     spatial::Rock material(Vec) const;
     std::optional<double> first(Vec eye,Vec direction,double reach) const;
     static constexpr unsigned historyLimit=256;
+    // A cut and a fill can leave the same receipt count but different support.
+    // This observer-independent revision also covers the managed spillways.
+    std::uint64_t bedRevision() const {return bedChanges;}
     const char *grade(Vec point,bool undo);
     bool outlet(bool undo,Vec eye,std::optional<Vec> lamp);
     const spatial::Inventory &stock() const {return receipts;}
@@ -168,6 +171,7 @@ private:
     int crownChange{},crownWet{};
     std::array<uint64_t,hollowWords/64> publishedWet{};
     int xmin=Map::n,zmin=Map::n,xmax=-1,zmax=-1;
+    std::uint64_t bedChanges{};
     void dirty(int i,int j);
     uint32_t pack(int i,int j) const;
     void packEdges();
