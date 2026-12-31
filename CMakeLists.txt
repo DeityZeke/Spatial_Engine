@@ -684,6 +684,7 @@ if(BUILD_TESTING)
             frame_replay
             swell_replay
             observer_replay
+            ecology_replay
             vertex_replay region_views)
             add_executable(${name}_tests tests/${name}.cpp)
             target_link_libraries(${name}_tests PRIVATE clearing)
