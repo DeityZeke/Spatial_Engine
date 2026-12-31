@@ -102,7 +102,8 @@ public:
     bool fullBasin=true;
     // GEO1 remains the source for the unmodified part of the world.
     const Geology &world() const {return ground;}
-    void populate(bool regional=false,bool connected=false,unsigned seed=Geology::defaultSeed,bool organic=false);
+    void populate(bool regional=false,bool connected=false,unsigned seed=Geology::defaultSeed,bool organic=false,
+                  Uplands::Recipe recipe=Uplands::Recipe::authored);
     void visitWest(Walker &,unsigned pose);
     std::optional<Uplands> uplands;
     bool eastern(Vec p) const {return uplands && Uplands::contains(p);}

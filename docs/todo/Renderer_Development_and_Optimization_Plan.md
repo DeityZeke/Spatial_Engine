@@ -5,6 +5,8 @@ Version 0.1 | 25 December 2026 | Proposal, not implementation authorization
 
 ## 1. Purpose and architectural direction
 
+[WQ6 CPU window trial](../../benchmarks/results/Regions_Replay.md) compares replacing exposed tiles with rebuilding a window. The fallback reads coarse stations from the same published sheet. Before selecting a live path, test asynchronous publication with version checks, edited details between retained samples, vertical holes, seam blending and whole-frame costs. The current Vulkan terrain path remains the control.
+
 Preserve the renderer discussion, previous optimization research, and the UltraSim sliding-window design in one actionable plan. The long-term goal is a renderer that supports enormous worlds with fine local geometry, independently editable material, conventional meshes, moving domains, dynamic lighting and atmospheric effects, while keeping memory and work proportional to relevant information rather than the world's total logical size.
 
 The original comparison uses Spatial Engine `550e248` (R7b) and UltraSim `1ec876c`. It predates the later atmospheric, mechanical and water experiments. Use [GPU research](../research/GPU_Rendering.md), [current tests](../../tests/README.md#renderer-foundation) and the [integration plan](Consolidation_and_Integration_Plan.md) before selecting work.

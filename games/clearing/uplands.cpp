@@ -4,17 +4,20 @@
 namespace clearing {
 using namespace spatial;
 
-Uplands::Uplands(const Geology &g,bool regional,bool connected)
-    :map(std::in_place,g,regional,connected),bodies(*map) {
+Uplands::Uplands(const Geology &g,bool regional,bool connected,Recipe mode)
+    :recipe(mode),map(std::in_place,g,regional,connected,mode),bodies(*map) {
     records::valid(!connected || regional);
     if(regional)channel.emplace(*map,connected);
-    if(g.organic()){records::valid(connected);hollow.emplace(*map);}
+    if(g.organic()){
+        records::valid(connected);
+        hollow.emplace(*map,divided()?Basin::Layout::regions:Basin::Layout::whole);
+    }
 }
 void Uplands::admit(const Geology &g) {
     if(map)return;
     // Retirement keeps a CPU copy of the exact base stations. This is
     // never read back from a device. A fresh load regenerates from seed.
-    if(packet.empty())map.emplace(g,channel.has_value(),connected());
+    if(packet.empty())map.emplace(g,channel.has_value(),connected(),recipe);
     else map=Map::readmit(std::span(packet).subspan(4,Map::count));
 }
 void Uplands::retire() {
@@ -263,10 +266,21 @@ std::array<uint32_t,Uplands::deltaWords> Uplands::deltaSurface() const {
 }
 std::pair<unsigned,unsigned> Uplands::packHollow() {
     unsigned first=hollowStart+hollowWords,last=0;
-    for(unsigned k=0;k<hollowWords;++k) {
+    auto publishOne=[&](unsigned k) {
         auto y=std::bit_cast<uint32_t>(float(hollow->stage(k)));
         unsigned i=hollowStart+k;
         if(packet[i]!=y){packet[i]=y;first=std::min(first,i);last=i+1;}
+    };
+    if(divided()) {
+        // A disappearing wet level needs one final dry publication.
+        const auto &wet=hollow->wetMask();
+        for(unsigned j=0;j<wet.size();++j) {
+            for(auto row=publishedWet[j]|wet[j];row;row&=row-1)
+                publishOne(64*j+std::countr_zero(row));
+        }
+        publishedWet=wet;
+    } else {
+        for(unsigned k=0;k<hollowWords;++k)publishOne(k);
     }
     return {first,last};
 }
@@ -310,12 +324,12 @@ save::Bytes Uplands::checkpoint() const {
     records::seal(r);
     return std::move(r.data);
 }
-Uplands Uplands::restore(const Geology &g,records::View bytes,bool regional,bool connected) {
+Uplands Uplands::restore(const Geology &g,records::View bytes,bool regional,bool connected,Recipe recipe) {
     auto r=records::openChecked(bytes);
     records::valid(r.get()==Map::version);
     unsigned n=r.get();
     records::valid(n<=historyLimit);
-    Uplands out(g,regional,connected);
+    Uplands out(g,regional,connected,recipe);
     for(unsigned i=0;i<n;++i) {
         auto k=r.get();
         records::valid(k<Map::count && out.change(k%Map::n,k/Map::n,false));

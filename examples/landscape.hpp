@@ -24,7 +24,8 @@ public:
 
     // WQ2 and WQ3 share the hydraulic bed and its version. The outer
     // survey envelope selects whether the surrounding terrain expands.
-    explicit Landscape(const spatial::Geology &,bool regional=true,bool connected=false);
+    enum class Recipe:unsigned {authored,uplift,incised,rugged};
+    explicit Landscape(const spatial::Geology &,bool regional=true,bool connected=false,Recipe=Recipe::authored);
     Landscape(const spatial::Geology &,const class LandscapePlan &);
     const Station &station(int i,int j) const;
     // In-memory base cache. The upper byte is available for overlays.
@@ -43,6 +44,16 @@ public:
 private:
     Landscape()=default;
     std::vector<Station> data;
+    void shape(unsigned seed,Recipe);
+};
+
+// Coarse climate classification. Supply sampled elevations independently
+// of the presentation or terrain provider.
+struct Biomes {
+    static constexpr int side=32;
+    std::array<double,side*side> elevation{};
+    static constexpr const char *names[]={"High country","Boreal","Woodland","Steppe","Grassland"};
+    unsigned at(unsigned seed,double x,double z) const;
 };
 
 // A compact placement plan can regenerate one 128 m tile plus its

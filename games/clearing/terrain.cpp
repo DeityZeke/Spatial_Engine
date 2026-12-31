@@ -24,7 +24,7 @@ Terrain::Terrain(bool withStrata,bool withBasin,formations::BasinSite::Recipe re
     if(withStrata)layers.emplace(formations::causeway(ground));
     if(withStrata && withBasin)district.emplace(ground,recipe);
 }
-void Terrain::populate(bool regional,bool connected,unsigned seed,bool organic) {
+void Terrain::populate(bool regional,bool connected,unsigned seed,bool organic,Uplands::Recipe recipe) {
     if(uplands)return;
     // Called only for a pristine survey. Old worlds keep the geometry
     // and cell receipts of their original format.
@@ -35,7 +35,7 @@ void Terrain::populate(bool regional,bool connected,unsigned seed,bool organic) 
         records::valid(regional && seed && !water && !air && !chamberLiquid);
         ground=Geology(side,384,Geology::defaultSeed,seed,organic);
     }
-    uplands.emplace(ground,regional,connected);
+    uplands.emplace(ground,regional,connected,recipe);
 }
 void Terrain::visitWest(Walker &w,unsigned pose) {
     if(!ground.regionSeed())return;
@@ -906,7 +906,8 @@ save::Bytes Terrain::checkpoint(const Walker &w) const {
     if(!uplands)return prior;
     records::Writer out;
     // SRV9 couples the western recipe with the connected eastern reach.
-    out.put(ground.organic()?0x41565253:uplands->connected()?0x39565253:uplands->fork()?0x38565253:0x37565253);
+    out.put(uplands->divided()?0x42565253:ground.organic()?0x41565253:uplands->connected()?0x39565253:uplands->fork()?0x38565253:0x37565253);
+    if(uplands->divided())out.put(unsigned(uplands->profile()));
     bool bookmark=section && beforeSlice && eastern(beforeSlice->eye);
     out.put(unsigned(paused)|(landmark>=54 && eastern(w.eye)?(landmark-53)<<1:0)|
             (bookmark?256u:0u));
@@ -994,7 +995,10 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
     records::View east;
     unsigned eastControl=0;
     std::optional<Walker> easternReturn;
-    const bool organic=tag==0x41565253; // SRVA
+    const bool divided=tag==0x42565253; // SRVB
+    unsigned profile=divided?r.get():0;
+    records::valid(!divided || (profile>0 && profile<=unsigned(Uplands::Recipe::rugged)));
+    const bool organic=divided || tag==0x41565253; // SRVA
     const bool connected=organic || tag==0x39565253;
     const bool regional=connected || tag==0x38565253;
     if(tag==0x37565253 || regional) {
@@ -1083,7 +1087,7 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
         if(!east.empty()) {
             records::valid(result.district->wedges());
             for(auto [x,y,z]:result.cuts)records::valid(!Uplands::contains({x+.5,y+.5,z+.5}));
-            result.uplands=Uplands::restore(g,east,regional,connected);
+            result.uplands=Uplands::restore(g,east,regional,connected,Uplands::Recipe(profile));
             if(eastControl>>1) {
                 records::valid(result.eastern(w.eye));
                 result.landmark=53+(eastControl>>1);

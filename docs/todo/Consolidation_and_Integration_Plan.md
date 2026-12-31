@@ -89,7 +89,9 @@ The [survey replay](../../benchmarks/results/Twin_Replay.md) checks both games a
 
 **WQ5.** [Reed Hollow](../../benchmarks/results/Watershed.md) measures depressions and alternate cuts on accepted terrain. Two seeds divert finite water and a third has no qualifying alternative. Compare against the older fixed network for different questions. The two solvers use different momentum assumptions.
 
-**Proposed next step · Test one catchment across boundaries.** Let the same basin straddle independently admitted sheets. Compare a split and a whole run before and after a wet edit, including queue costs, seams, stranded water, rollback and restart. For the next dry airflow test use the two portals, side gallery and shaft. Seal each opening separately and check passive sampling against the existing air control before coupling to water.
+**WQ6.** [Crown Massif and regional Reed Hollow](../../benchmarks/results/Regions.md) test profile-dependent uplift and incision, distinct biome and habitat maps, a shared transfer schedule and sparse regional storage. [View and air trials](../../benchmarks/results/Regions_Replay.md) remain headless.
+
+**Proposed next step · Move beyond one bounded height graph.** Discover an additional catchment on the newly formed slopes. Use independently admitted neighbouring sheets, with explicit seam revisions, unavailable neighbours and a wet cut that changes the downstream graph. Keep Reed Hollow as a reference. Compare sparse costs when nearly full and when many regions are idle. Verify distant updates and air paths independently.
 
 **Geology checkpoint.** Return to an environmental consumer when it can discover usable space, shared apertures and boundaries from the same authoritative support as movement, after edits and reload, without knowing the cutter history or terrain layout. Keep rotated and curved tools, regional growth, history retirement, tower fit and cold Vulkan startup as separate follow-ups.
 

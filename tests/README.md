@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## Regional terrain
+
+[Watershed](watershed.cpp) compares the original bed, tuned profiles and sparse pages with the contiguous reference. [Regional views](region_views.cpp) checks coarse fallback and arch wind reversal. [Replay](watershed_replay.cpp) accepts two default SRVB saves together. [Procedure](../benchmarks/results/Regions_Replay.md).
+
 ## Reed Hollow
 
 [watershed](watershed.cpp) checks first spill against a submerged triangle connectivity sweep, local cuts against full recomputation, wet volume inversion, inventory and damaged records. [watershed_replay](watershed_replay.cpp) accepts two optional client files together. See the [save point](../benchmarks/results/Watershed_Replay.md). [territories](territories.cpp) covers both geological recipes.

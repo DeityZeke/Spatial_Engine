@@ -269,7 +269,10 @@ struct Game {
                 westPose=k-'1';
                 terrain->visitWest(player,westPose);
                 worldMap=false;
-            } else if(k==VK_TAB)mapLayer=(mapLayer+1)%(terrain->world().organic()?6:3);
+            } else if(k==VK_TAB)mapLayer=(mapLayer+1)%(terrain->uplands->divided()?7:terrain->world().organic()?6:3);
+            else if(k=='M' && terrain->uplands->divided()) {
+                terrain->visitEast(player,6);worldMap=false;
+            }
             else if(k=='P')terrain->paused=!terrain->paused;
             else if(k==VK_PRIOR || k==VK_HOME) {
                 worldMap=false;
@@ -470,7 +473,7 @@ struct Game {
                         notice="Terrain saved";
                     } else {
                         *terrain=Terrain::restore(save::read(file),player);
-                        if(!terrain->world().organic())mapLayer%=3;
+                        if(!terrain->uplands || !terrain->uplands->divided())mapLayer%=terrain->world().organic()?6:3;
                         notice=terrain->eastern(player.eye)?"Restored landscape and water":
                             terrain->chamberView(player.eye)?"Restored chamber and water":
                             terrain->nearOutcrop(player.eye) && terrain->basin()->wedges()?
@@ -4492,7 +4495,18 @@ int play(Style style, int argc, char **argv) {
                     if(p!=end || ec!=std::errc() || !seed)
                         throw std::invalid_argument("SPATIAL_REGION_SEED must be a positive 32-bit unsigned integer");
                 }
-                g.terrain->populate(regional,connected,seed,connected && !std::getenv("SPATIAL_WQ4_TERRAIN"));
+                bool organic=connected && !std::getenv("SPATIAL_WQ4_TERRAIN");
+                auto recipe=Uplands::Recipe::authored;
+                if(organic && !std::getenv("SPATIAL_WQ5_TERRAIN")) {
+                    recipe=Uplands::Recipe::incised;
+                    if(auto preset=std::getenv("SPATIAL_RELIEF")) {
+                        std::string_view p=preset;
+                        if(p=="uplift")recipe=Uplands::Recipe::uplift;
+                        else if(p=="rugged")recipe=Uplands::Recipe::rugged;
+                        else if(p!="incised")throw std::invalid_argument("SPATIAL_RELIEF accepts uplift, incised or rugged");
+                    }
+                }
+                g.terrain->populate(regional,connected,seed,organic,recipe);
                 g.terrain->visitEast(g.player,0);
                 std::cout<<"Eastern ranges prepare_ms "<<Profiler::elapsed(begin)<<std::endl;
             } else g.terrain->visit(g.player,1);

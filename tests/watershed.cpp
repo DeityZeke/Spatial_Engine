@@ -50,16 +50,69 @@ void reject(W &w,save::Bytes bytes) {
     try {w.load(bytes);check(false);}catch(const std::invalid_argument &){}
     check(prior==w.checkpoint());
 }
+void checkRelief(const Geology &g,const Landscape &base) {
+    using L=Landscape;
+    for(auto profile:{L::Recipe::uplift,L::Recipe::incised,L::Recipe::rugged}) {
+        L a(g,true,true,profile),b(g,true,true,profile);
+        int changed=0;
+        double summit=0;
+        for(int j=L::n-1;j>=0;--j)for(int i=0;i<L::n;++i) {
+            check(a.station(i,j)==b.station(i,j));
+            int x=L::x0+L::pitch*i,z=L::z0+L::pitch*j;
+            if(x<=360 || x>=812 || z<=423 || z>=1870)
+                check(a.station(i,j)==base.station(i,j));
+            else {
+                changed+=a.height(i,j)!=base.height(i,j);
+                summit=std::max(summit,a.height(i,j));
+            }
+        }
+        check(changed>30000 && summit>300 && summit<480);
+        check(W(a).checkpoint()==W(base).checkpoint());
+    }
+}
 }
 int main() {
     for(auto seed:{3701u,7793u,9187u}) {
         Geology g(4000,384,3701,seed,true);
         Landscape land(g,true,true);
+        checkRelief(g,land);
         W w(land),cut(land);
         check(w.source==cut.source && w.trench==cut.trench);
         check(!cut.change(0,-4) && !cut.change(w.source,INT_MAX));
         routes(w);
         auto dry=w.checkpoint();
+        W pages(land,W::Layout::regions);
+        check(!pages.resident() && pages.checkpoint()==dry);
+        auto ref=w;
+        pages.feeding=ref.feeding=true;
+        double crossed=0;
+        for(int sec=0;sec<1080;++sec) {
+            if(sec==540)for(int k:w.trench)check(pages.change(k,-4) && ref.change(k,-4,true));
+            if(sec==720) {
+                W fresh(land,W::Layout::regions);
+                for(int k:w.trench)check(fresh.change(k,-4));
+                fresh.load(pages.checkpoint());
+                pages=std::move(fresh);
+            }
+            for(int tick=0;tick<60;++tick) {
+                pages.advance();ref.advance();
+                if(tick%6==5)crossed+=pages.last.acrossKg;
+            }
+            if(sec%60==0)check(ref.checkpoint()==pages.checkpoint());
+        }
+        check(crossed>0 && pages.resident()>1 && pages.resident()<W::regions);
+        check(ref.checkpoint()==pages.checkpoint());
+        int region=W::owner(2*(pages.source/W::n*W::width+pages.source%W::n));
+        pages.suspend(region,true);
+        auto held=pages.owned(region);
+        check(held>0 && !pages.change(pages.source,-4));
+        auto stopped=pages.checkpoint();
+        pages.load(stopped);
+        for(int i=0;i<180;++i)pages.advance();
+        check(pages.last.blocked>0 && pages.owned(region)==held && pages.suspended(region));
+        balance(pages);
+        pages.suspend(region,false);pages.recover();
+        balance(pages);check(!pages.resident());
         w.advance();check(dry==w.checkpoint());
         if(seed==9187){check(w.trench.empty());continue;}
         auto full=w;

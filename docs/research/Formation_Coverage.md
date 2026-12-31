@@ -1,6 +1,6 @@
 # Formation coverage in Terrain and Geography
 
-WQ5 · [Design catalogue](Geographical_Formations.md) · [Regional choices](Regional_Associations.md#regional-trials) · [Western territories](../../benchmarks/results/Territories_CPU.md) · [Eastern districts](../../benchmarks/results/Regional_CPU.md) · [Capability inventory](../Capability_Inventory.md#terrain-and-geology)
+WQ6 · [Design catalogue](Geographical_Formations.md) · [Regional choices](Regional_Associations.md#regional-trials) · [Western territories](../../benchmarks/results/Territories_CPU.md) · [Eastern districts](../../benchmarks/results/Regional_CPU.md) · [Capability inventory](../Capability_Inventory.md#terrain-and-geology)
 
 Use this page to find **which variant exists, where to try it and what has been checked**. The design catalogue owns all names and proposals. Each ID below includes the whole proposal by reference. The status applies only to the variant described here. The [64 acceptance criteria](../Implementation_Status.md) and engine capability inventory retain their own evidence and maturity.
 
@@ -11,7 +11,7 @@ Count each ID once per column. The same form may occur in several places, and on
 <!-- formation totals -->
 | Family | IDs | Trial or verified | Family recipe | Headless | Geography | Terrain | Edits | Verified | Active water | Active air |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| MT | 14 | 7 | 7 | 7 | 2 | 7 | 7 | 1 | 0 | 0 |
+| MT | 14 | 8 | 8 | 8 | 2 | 8 | 8 | 1 | 0 | 0 |
 | RK | 15 | 8 | 5 | 8 | 3 | 8 | 8 | 3 | 0 | 0 |
 | FL | 15 | 10 | 8 | 10 | 0 | 10 | 9 | 5 | 4 | 1 |
 | KA | 15 | 9 | 8 | 9 | 0 | 9 | 9 | 4 | 0 | 0 |
@@ -21,11 +21,11 @@ Count each ID once per column. The same form may occur in several places, and on
 | VO | 13 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | CO | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | WL | 9 | 2 | 1 | 2 | 0 | 2 | 2 | 2 | 0 | 0 |
-| Total | 132 | 52 | 43 | 52 | 8 | 51 | 51 | 18 | 4 | 1 |
+| Total | 132 | 53 | 44 | 53 | 8 | 52 | 52 | 18 | 4 | 1 |
 
-**34 trials and 18 scoped verifications** have a shape to inspect. Local editing applies to 50 IDs in Terrain and 1 more in Geography alone. The register also lists 8 related controls missing a key property and 72 proposals.
+**35 trials and 18 scoped verifications** have a shape to inspect. Local editing applies to 51 IDs in Terrain and 1 more in Geography alone. The register also lists 8 related controls missing a key property and 71 proposals.
 
-**30 catalogue IDs** describe variants on the eastern sheet. Of those, 19 have evidence only here. Look for DR-01, DR-03, DR-08, DR-12, FL-09, FL-14, IC-06, IC-07, IC-08, MT-01, MT-03, MT-04, MT-06, PL-03, PL-04, PL-07, RK-08, WL-01, WL-08.
+**31 catalogue IDs** describe variants on the eastern sheet. Of those, 20 have evidence only here. Look for DR-01, DR-03, DR-08, DR-12, FL-09, FL-14, IC-06, IC-07, IC-08, MT-01, MT-02, MT-03, MT-04, MT-06, PL-03, PL-04, PL-07, RK-08, WL-01, WL-08.
 
 **14 catalogue IDs** also occur in the [western survey](#western-survey). Look for FL-06, FL-08, FL-11, IC-01, IC-05, KA-01, KA-03, KA-04, KA-06, KA-07, KA-09, KA-11, MT-12, PL-01. Count the eastern and western versions of FL-08 once in the overall total.
 
@@ -91,7 +91,7 @@ The [Terrain tools](../../games/clearing/uplands.cpp) lower eligible interior st
 | ID | Catalogue form | State | Recipe | Headless | Lab | Terrain | Solid | Edit | Save | Boundary | Active | Scope and evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | MT-01 | Mountain range | Verified | Family | Yes | — | East | Sheet | World | World | — | — | [Several rises and intervening lows](../../tests/landscape.cpp) on a 1.536 km mountain belt. |
-| MT-02 | Massif | Planned | — | — | — | — | — | — | — | — | — | — |
+| MT-02 | Massif | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Crown Massif](../../benchmarks/results/Regions.md) uses a tilted uplift core and subsidiary ridges. Counts of station highs do not establish distinct named peaks. |
 | MT-03 | Peak, summit, rocky apex | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Faceted summit profiles](#eastern-landscape). Some placements can merge. |
 | MT-04 | Ridgeline, mountain spur | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Slanted tapering spurs](#eastern-landscape) on one mountain front. |
 | MT-05 | Saddle, pass, col | Trial | Family | Yes | 1 | East | Mixed | Both | Both | — | — | [Saddle on the third fin](#geography-laboratory) and East skyline lows. Walking passes unverified. |

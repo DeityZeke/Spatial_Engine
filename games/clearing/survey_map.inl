@@ -1,6 +1,7 @@
 // A temporary survey at 8 m intervals. Reuse the eastern packet even if
 // the observer is too far away for the detailed landscape to be resident.
 static constexpr int mapSide=500;
+static constexpr Vec biomeColours[]={{210,222,226},{49,117,126},{71,150,92},{202,120,65},{195,183,90}};
 std::vector<uint32_t> surveyPixels;
 static constexpr Vec habitatColours[]={{209,226,236},{126,152,150},{44,114,108},{85,152,83},{89,187,156},
     {213,182,97},{191,126,74},{165,179,102},{54,142,193}};
@@ -23,7 +24,17 @@ void prepareSurveyMap(const Terrain &t) {
         return (byte(c.x)<<16)|(byte(c.y)<<8)|byte(c.z);
     };
     auto mix=[](Vec a,Vec b,double f){return a+(b-a)*std::clamp(f,0.,1.);};
-    surveyPixels.resize((land.organic()?6:3)*n*n);
+    bool divided=t.uplands->divided();
+    formations::Biomes biomes;
+    if(divided) {
+        std::array<int,biomes.side*biomes.side> count{};
+        for(int j=0;j<n;++j)for(int i=0;i<n;++i) {
+            int k=(2*i+1)*biomes.side/(2*n)+(2*j+1)*biomes.side/(2*n)*biomes.side;
+            biomes.elevation[k]+=heights[i+n*j];++count[k];
+        }
+        for(size_t i=0;i<count.size();++i)biomes.elevation[i]/=count[i];
+    }
+    surveyPixels.resize((divided?7:land.organic()?6:3)*n*n);
     for(int j=0;j<n;++j)for(int i=0;i<n;++i) {
         int k=i+j*n;
         double x=pos(i),z=pos(j),h=heights[k];
@@ -39,6 +50,7 @@ void prepareSurveyMap(const Terrain &t) {
         auto zone=east(x,z)?Vec{222,159,89}:region.influence>0?Vec{90,188,156}:Vec{99,117,133};
         bool grid=!land.organic() && (i%125==0 || j%125==0);
         surveyPixels[k]=rgb(tint,shade*(grid?.86:1.));
+        if(divided)surveyPixels[k+6*n*n]=rgb(biomeColours[biomes.at(land.regionSeed(),x,z)],.55+.46*shade);
         surveyPixels[k+n*n]=rgb(weather,(.64+.4*shade)*(1.-.54*region.mixing));
         surveyPixels[k+2*n*n]=rgb(zone,(.42+.55*shade)*(grid?.83:1.));
         if(land.organic()) {
@@ -102,6 +114,12 @@ void drawSurveyMap(Game &g) {
         auto plot=[&](int k,int r,COLORREF c) {
             fill(24+coord(Pool::width-k%Pool::n)-r,36+coord(k/Pool::n)-r,2*r+1,2*r+1,c);
         };
+        if(water.partitioned())for(int i=Pool::span;i<Pool::width;i+=Pool::span) {
+            for(int j=0;j<480;j+=6) {
+                fill(24+coord(i),46+j,1,3,RGB(190,213,194));
+                fill(34+j,36+coord(i),3,1,RGB(190,213,194));
+            }
+        }
         for(int k:water.sinks)plot(k,4,paper);
         for(int k:water.trench)plot(k,5,RGB(243,130,90));
         for(int k:water.path(water.receiver()))plot(k,3,mint);
@@ -109,7 +127,7 @@ void drawSurveyMap(Game &g) {
         plot(water.source,7,amber);
     }
     if(land.organic()){
-        constexpr const char *layers[]={"01    /    Relief","02    /    Habitats","03    /    Terrain coverage","04    /    Climate tendencies","05    /    Surface material","06    /    Reed Hollow"};
+        constexpr const char *layers[]={"01    /    Relief","02    /    Habitats","03    /    Terrain coverage","04    /    Climate tendencies","05    /    Surface material","06    /    Reed Hollow","07    /    Major biomes"};
         label(24,9,mint,layers[g.mapLayer]);
     } else label(24,9,mint,g.mapLayer==0?"01    /    Relief":g.mapLayer==1?"02    /    Territory plan":"03    /    Terrain coverage");
     label(349,9,paper,g.mapLayer==5?"128 m      Top is -Z":"4 x 4 km      Top is -Z");
@@ -139,6 +157,7 @@ void drawSurveyMap(Game &g) {
         marker({862,0,992},"F",mint);
         marker({1088,0,1152},"T",mint);
         if(land.organic())marker({1184,0,1468},"J",amber);
+        if(g.terrain->uplands->divided())marker({600,0,1110},"M",paper);
     }
     if(g.mapLayer!=5){fill(hereX-5,hereY-5,11,11,deep);fill(hereX-3,hereY-3,7,7,amber);}
     char text[128];
@@ -159,6 +178,12 @@ void drawSurveyMap(Game &g) {
     label(790,209,paper,"Or Tab    High Tarns");
     label(790,238,mint,"Home    Central vista");
     if(land.organic())label(790,274,amber,"J     Reed Hollow");
+    if(g.terrain->uplands->divided()){
+        label(790,306,mint,"M    Crown Massif");
+        constexpr const char *recipe[]={"","Uplift only","Incised","Rugged"};
+        label(790,334,paper,recipe[unsigned(g.terrain->uplands->profile())]);
+        if(g.mapLayer==5)label(790,370,paper,"Dashes    32 m regions");
+    }
     fill(558,419,439,1,rule);
     if(g.mapLayer==0) {
         label(558,441,paper,"Broad relief at 8 m intervals. Caves lie below this view.");
@@ -167,6 +192,14 @@ void drawSurveyMap(Game &g) {
         label(558,434,paper,"Gold source    Cyan receiver    White sinks");
         label(558,459,mint,"Mint spill path    Coral cut plan    Blue water");
         label(558,484,paper,"J   Visit    /    Matches J view    /    Left is +X");
+    } else if(g.mapLayer==6) {
+        for(int i=0;i<5;++i) {
+            Vec c=biomeColours[i];
+            int x=558+148*(i%3),y=431+(i/3)*24;
+            fill(x,y+5,11,11,RGB(int(c.x),int(c.y),int(c.z)));
+            label(x+17,y,paper,formations::Biomes::names[i]);
+        }
+        label(558,484,mint,"Broad climate    /    See 02 for local habitat");
     } else if(g.mapLayer==4) {
         label(558,434,paper,"Green soil    Red clay    Gold sand    Grey gravel");
         label(558,464,paper,"Blue granite    Cream limestone    Ochre sandstone");

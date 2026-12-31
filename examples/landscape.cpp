@@ -383,9 +383,13 @@ LandscapePlan::Tile LandscapePlan::generate(const spatial::Geology &g,int tx,int
     return result;
 }
 
-Landscape::Landscape(const spatial::Geology &g,bool regional,bool connected)
+Landscape::Landscape(const spatial::Geology &g,bool regional,bool connected,Recipe recipe)
     :Landscape(g,LandscapePlan(g.seed(),connected?P::Profile::connected:regional?P::accepted:P::Profile::tempered)) {
     valid(!connected || regional);
+    if(recipe!=Recipe::authored) {
+        valid(connected && g.organic());
+        shape(g.regionSeed(),recipe);
+    }
 }
 Landscape::Landscape(const spatial::Geology &g,const LandscapePlan &plan):data(count) {
     for(int j=0;j<across;++j)for(int i=0;i<across;++i) {

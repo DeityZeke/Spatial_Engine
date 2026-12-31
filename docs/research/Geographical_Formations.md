@@ -1,5 +1,7 @@
 # Geographical formations
 
+[WQ6 Crown Massif](../../benchmarks/results/Regions.md) exercises MT-02 with variations of the same broad uplift and drainage profile. Catalogue entries describe targets. The coverage register records actual playable scope.
+
 29 December 2026 · [Coverage by ID](Formation_Coverage.md) · [Regional associations](Regional_Associations.md) · [Research index](README.md) · [Implementation evidence](../Capability_Inventory.md#terrain-and-geology) · [Spatial contracts](../Spatial_Information_and_Representation.md)
 
 **Looking for something to try?** [Formation coverage](Formation_Coverage.md#coverage-by-design-id) lists every proposal below, the shape implemented so far, its evidence and where to find it. On the [eastern landscape](../../benchmarks/results/Landscape.md), follow the dry wash across tile boundaries or lower the divide between the High Tarns to see how a small cut can connect two pools.

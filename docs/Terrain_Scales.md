@@ -6,6 +6,8 @@ The [Eastern Ranges](../benchmarks/results/Landscape.md) sample broad relief eve
 
 ## Regional scale
 
+WQ6 uses a 16 m generation stencil and a 4 m accepted surface pitch for the Crown Massif experiment. Water uses 32 m ownership regions over the existing bed. The atlas samples the world every 8 m and aggregates elevations into 125 m supports for the broad biome classification. None of these scales sets a minimum feature size elsewhere.
+
 Use **roughly one kilometre across** as a design guide for a recognizable major region. Aim for mean characteristic widths around 900 m or more, with overlapping influences often extending to 1.1–1.2 km. A 4 × 4 km world has room for about sixteen kilometre-scale areas. Leave their number, shape and arrangement open. A dry lee can span two ridges, a river can cross a forest and a wet pocket can sit inside grassland. Distinguish the influence of a process, the extent of a label and the terrain actually present. Report a sampling method and fragmentation alongside any average.
 
 Districts describe landscape changes over tens to hundreds of metres within or between these areas. Individual features range from metres to hundreds of metres. A district can contain many features. A geological formation can also cross districts. The template guides generation and places no constraints on paging, frame transforms, material resolution or how far a physical disturbance may travel.

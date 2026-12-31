@@ -2,6 +2,14 @@
 
 [Discoveries during play](Emergent_Play.md) keeps player observations separate from planned work. Nathan's first entry describes making smoke signals with the cabin damper and window.
 
+## 2026-12-30 · WQ6 · Crown Massif and regional water
+
+- Started at `8e0e292`. [Results, controls and captures](../benchmarks/results/Regions.md) · [replay and supporting trials](../benchmarks/results/Regions_Replay.md) · [research notes](../docs/research/Comparative_Research_Register.md#terrain-generator-and-far-view). Both clients played including older saves. 103 engine-only + 136 CPU + 136 Vulkan CTest runs passed. Master v0.3 unchanged.
+- Fresh Terrain SRVB stores a four-byte relief choice around the existing geology recipe 3. `SPATIAL_RELIEF=uplift|incised|rugged` defaults to incised. `SPATIAL_WQ5_TERRAIN=1` selects SRVA. Backtick then M visits Crown Massif. Tab compares local habitats (02) with major biomes (07). Coarse uplift, drainage and smoothing in [uplift.cpp](../examples/uplift.cpp) only affect generation. All consumers use the accepted station sheet. Earlier watershed beds are protected.
+- Reed Hollow on 3701, P J F, eight O presses, F5, B, four O presses, U K F9. Layer 06 shows 32 m seams. [Water](../examples/watershed.cpp) allocates wet triangle pages on demand, uses one ordered sweep and preserves suspended pages across saves. Cache retirement has no hydraulic effect. Whole and regional physical records matched through six phases on three seeds. At 24 minutes 3701 used 55,128 vs 214,360 counted bytes and 5.29 vs 7.14 µs/tick. Whole-patch scratch and a shared graph remain. No out-of-core flow yet.
+- The retained window and dry north arch wind are headless trials. The Traditional 3D cave pose underground_3 pass 2 reached 20.14–20.31 ms frame p95 on both new and older terrain. Investigate CPU and present waits separately. Microvoxel worst pose p95 was 14.18 ms.
+- Suggested WQ7 discovers another drainage network on shaped slopes, then tests crossing independently admitted and revised terrain sheets with a whole-domain control. [Plan](../docs/todo/Consolidation_and_Integration_Plan.md).
+
 ## 2026-12-30 · WQ5 · Organic terrain and Reed Hollow
 
 - Started at `2b41aba`. [Measured results and screenshots](../benchmarks/results/Watershed.md) · [live replay](../benchmarks/results/Watershed_Replay.md) · [controls](../games/clearing/README.md#reed-hollow). Both clients played. 103 engine-only + 135 CPU + 135 Vulkan CTest entries passed. The largest cave p95 was 14.95 ms grid and 13.44 ms mesh, with longer outliers.

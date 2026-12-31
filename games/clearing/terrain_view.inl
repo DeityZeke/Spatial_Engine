@@ -221,6 +221,10 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             line(690,14,mint,"%u sinks    Source %d",unsigned(s.sinks.size()),s.source);
             if(!s.outlets.empty())line(690,46,cream,"To %d   Pass %.3f m",s.receiver(),s.outlets.front().level/16.);
             line(690,78,sand,"Cut %.1f m3    Plan %.0f m3",east.stock().volume,4.*s.trench.size());
+            if(s.partitioned()) {
+                line(14,110,mint,"Wet regions %d / 16    Triangles %d",s.resident(),s.wetCount());
+                if(s.last.edges)line(690,110,mint,"Across seams %.2f L / step",s.last.acrossKg);
+            }
             caption(14,438,"F Spring    K Recover    O +120 s    P Pause    B Cut pass    U Restore pass",mint);
             caption(14,470,"X Grade    R Undo    ~ Tab to drainage map    C Section    F5 Save    F9 Load",sand);
         } else if(t.atFork(w.eye) && east.connected()) {

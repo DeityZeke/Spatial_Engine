@@ -81,7 +81,9 @@ std::vector<int> Watershed::path(int target) const {
     std::reverse(out.begin(),out.end());
     return out;
 }
-Watershed::Watershed(const Landscape &land):cells(triangles) {
+Watershed::Watershed(const Landscape &land,Layout layout) {
+    if(layout==Layout::regions)pages.resize(regions);
+    else cells.resize(triangles);
     for(int j=0;j<n;++j)for(int i=0;i<n;++i) {
         auto s=land.station(i0+i,j0+j);
         if(!i || !j || i==width || j==width)valid(s.elevation>=16*ceiling);
@@ -89,7 +91,7 @@ Watershed::Watershed(const Landscape &land):cells(triangles) {
     }
     for(int k=0;k<triangles;++k) {
         auto [a,b,c]=corners(k);
-        if(k%2==0) {
+        if(!partitioned() && k%2==0) {
             faces.push_back({k,k+1,a,c,4*std::sqrt(2.)});
             if(a/n)faces.push_back({k,k-2*width+1,a,b,4.});
             if(a%n<width-1)faces.push_back({k,k+3,b,c,4.});
@@ -162,10 +164,13 @@ void Watershed::rebuild(int edit,bool propagate,bool full) {
     auto refresh=[&](int k) {
         auto a=corners(k);
         if(nozzle<0 && std::find(a.begin(),a.end(),source)!=a.end())nozzle=k;
-        for(int &v:a)v=heights[v];
-        std::sort(a.begin(),a.end());
-        auto &c=cells[k];c.a=a[0]/16.;c.b=a[1]/16.;c.c=a[2]/16.;
-        c.stage=level(k);
+        if(find(k)) {
+            auto &c=access(k);
+            auto batch=c.batch;
+            c=profile(k);
+            c.batch=batch;
+            c.stage=level(c);
+        }
     };
     if(edit<0 || full) {
         for(int k=0;k<triangles;++k)refresh(k);
@@ -178,11 +183,18 @@ void Watershed::rebuild(int edit,bool propagate,bool full) {
 }
 bool Watershed::change(int v,int delta,bool full) {
     if(v<0 || v>=count || !delta || v%n==0 || v/n==0 || v%n==width || v/n==width)return false;
+    if(stopped) {
+        for(int dz:{-1,0})for(int dx:{-1,0})
+            if(suspended(owner(2*((v/n+dz)*width+v%n+dx))))return false;
+    }
     int prior=heights[v];
     if(delta!=4 && delta!=-4)return false;
     heights[v]+=delta;
     rebuild(v,delta<0,full);
-    for(auto &c:cells)if(c.batch.kg && c.stage>ceiling) {
+    auto invalid=[](const Cell &c){return c.batch.kg && c.stage>ceiling;};
+    bool overflow=std::any_of(cells.begin(),cells.end(),invalid);
+    for(auto &p:pages)overflow|=std::any_of(p.data.begin(),p.data.end(),invalid);
+    if(overflow) {
         heights[v]=prior;rebuild(v);return false;
     }
     return true;
@@ -191,23 +203,27 @@ bool Watershed::change(int v,int delta,bool full) {
 // Below the middle vertex the wetted wedge scales cubically. Above it
 // subtract the dry corner from the full prism integral.
 double Watershed::capacity(int k,double y) const {
-    auto &[a,b,c,stage,batch]=cells[k];
+    auto c=find(k);
+    return c?capacity(*c,y):capacity(profile(k),y);
+}
+double Watershed::capacity(const Cell &cell,double y) {
+    auto &[a,b,c,stage,batch]=cell;
     if(y<=a)return 0.;
     if(y<b)return (8./3.)*(y-a)*(y-a)*(y-a)/((b-a)*(c-a));
     double v=8.*(y-(a+b+c)/3.);
     if(y<c)v+=(8./3.)*(c-y)*(c-y)*(c-y)/((c-a)*(c-b));
     return std::max(0.,v);
 }
-double Watershed::level(int k) const {
-    auto &[a,b,c,stage,batch]=cells[k];
-    double v=volume(k),full=v/8.+(a+b+c)/3.;
+double Watershed::level(const Cell &cell) {
+    auto &[a,b,c,stage,batch]=cell;
+    double v=batch.kg*.001,full=v/8.+(a+b+c)/3.;
     if(!v)return a;
     if(full>=c)return full;
-    if(v<=capacity(k,b))return a+std::cbrt(.375*v*(b-a)*(c-a));
+    if(v<=capacity(cell,b))return a+std::cbrt(.375*v*(b-a)*(c-a));
     double lo=b,hi=c;
     for(int i=0;i<32;++i) {
         double mid=(lo+hi)*.5;
-        if(capacity(k,mid)<v)lo=mid;else hi=mid;
+        if(capacity(cell,mid)<v)lo=mid;else hi=mid;
     }
     return .5*(hi+lo);
 }
@@ -221,11 +237,12 @@ double Watershed::around(int v) const {
 }
 Liquid Watershed::inventory() const {
     auto sum=tank;
-    for(auto &c:cells)sum.add(c.batch);
+    for(int k=0;k<triangles;++k)if(auto c=find(k))sum.add(c->batch);
     return sum;
 }
 void Watershed::recover() {
-    tank=inventory();feeding=false;
+    tank=inventory();feeding=false;last={};active.fill(0);
+    for(auto &p:pages)p=Page{};
     for(auto &c:cells){c.stage=c.a;c.batch={};}
 }
 void Watershed::advance(bool halfStep) {
@@ -235,7 +252,30 @@ void Watershed::advance(bool halfStep) {
     if(halfStep){step(.05);step(.05);}
     else step(.1);
 }
+double Watershed::transfer(Face &edge,double dt) const {
+    auto [a,b,u,v,w]=edge;
+    auto ca=find(a),cb=find(b);
+    if((!ca || !ca->batch.kg) && (!cb || !cb->batch.kg))return 0.;
+    double l=ca?ca->stage:-1000.,r=cb?cb->stage:-1000.;
+    if(r>l){std::swap(l,r);std::swap(edge.a,edge.b);}
+    double y=heights[u]/16.,z=heights[v]/16.;
+    if(y>z)std::swap(y,z);
+    if(l<=y || l<=r)return 0.;
+    double h=l-y,d=l-r;
+    double q;
+    if(z==y)q=shallow::interfaceFlux(h,std::max(0.,r-y),0.,0.,0.,1.).q;
+    else {
+        auto integral=[d](double a){
+            double dry=std::min(d,a);
+            return .4*dry*dry*std::sqrt(dry)+(2./3.)*d*(a*std::sqrt(a)-dry*std::sqrt(dry));
+        };
+        q=.5*std::sqrt(shallow::g)*(integral(h)-integral(std::max(0.,l-z)))/(z-y);
+    }
+    return q*w*dt*1000.;
+}
 void Watershed::step(double dt) {
+    if(partitioned()){stepRegions(dt);return;}
+    last={};last.edges=int(faces.size());
     // Integrate the diffusive (zero retained momentum) shallow flux
     // along each inclined shared edge. The stage difference is constant
     // over the doubly wet segment. Integrate the free fall part separately.
@@ -244,25 +284,10 @@ void Watershed::step(double dt) {
     std::array<Request,3*width*width> moves;
     int size=0;
     for(auto &edge:faces) {
-        auto [a,b,u,v,w]=edge;
-        if(!cells[a].batch.kg && !cells[b].batch.kg)continue;
-        if(cells[b].stage>cells[a].stage)std::swap(a,b);
-        double l=cells[a].stage,r=cells[b].stage;
-        double y=heights[u]/16.,z=heights[v]/16.;
-        if(y>z)std::swap(y,z);
-        if(l<=y || l<=r)continue;
-        double h=l-y,d=l-r;
-        double q;
-        if(z==y)q=shallow::interfaceFlux(h,std::max(0.,r-y),0.,0.,0.,1.).q;
-        else {
-            auto integral=[d](double a){
-                double dry=std::min(d,a);
-                return .4*dry*dry*std::sqrt(dry)+(2./3.)*d*(a*std::sqrt(a)-dry*std::sqrt(dry));
-            };
-            q=.5*std::sqrt(shallow::g)*(integral(h)-integral(std::max(0.,l-z)))/(z-y);
-        }
-        double kg=q*w*dt*1000.;
-        if(kg<=0)continue;
+        Face oriented=edge;
+        double kg=transfer(oriented,dt);
+        if(kg<=0.)continue;
+        int a=oriented.a,b=oriented.b;
         moves[size++]={a,b,kg};out[a]+=kg;in[b]+=kg;
     }
     std::array<Liquid,triangles> incoming{};
@@ -284,11 +309,145 @@ void Watershed::step(double dt) {
     }
     for(int k=0;k<triangles;++k)if(incoming[k].kg || in[k] || cells[k].stage!=cells[k].a) {
         auto &c=cells[k];
-        c.batch.add(incoming[k]);c.stage=level(k);
+        c.batch.add(incoming[k]);c.stage=level(c);
     }
 }
+Watershed::Cell Watershed::profile(int k) const {
+    auto a=corners(k);
+    for(int &v:a)v=heights[v];
+    std::sort(a.begin(),a.end());
+    return {a[0]/16.,a[1]/16.,a[2]/16.,a[0]/16.,{}};
+}
+Watershed::Cell &Watershed::access(int k) {
+    if(!partitioned())return cells[k];
+    int id=owner(k);
+    auto &data=pages[id].data;
+    if(data.empty()) {
+        data.resize(2*span*span);
+        int start=2*span*(id%across+width*(id/across));
+        for(int j=0;j<span;++j)for(int i=0;i<2*span;++i)
+            data[2*span*j+i]=profile(start+2*width*j+i);
+    }
+    return data[offset(k)];
+}
+void Watershed::mark(int k,bool wet) {
+    if(!partitioned())return;
+    auto &bits=active[k/64];
+    auto bit=uint64_t(1)<<(k%64);
+    if(bool(bits&bit)==wet)return;
+    pages[owner(k)].wet+=wet?1:-1;
+    bits^=bit;
+}
+int Watershed::resident() const {
+    return int(std::count_if(pages.begin(),pages.end(),[](auto &p){return !p.data.empty();}));
+}
+int Watershed::wetCount() const {
+    int count=0;
+    for(auto &p:pages)count+=p.wet;
+    for(auto &cell:cells)count+=cell.batch.kg>0.;
+    return count;
+}
+void Watershed::suspend(int id,bool paused) {
+    valid(partitioned() && id>=0 && id<regions);
+    if(paused)stopped|=1u<<id;
+    else stopped&=~(1u<<id);
+}
+double Watershed::owned(int id) const {
+    valid(id>=0 && id<regions);
+    double sum=0;
+    for(int k=0;k<triangles;++k)if(owner(k)==id)sum+=volume(k);
+    return sum;
+}
+namespace {
+template<size_t Size,class Visit> void eachBit(const std::array<uint64_t,Size> &bits,Visit visit) {
+    for(size_t i=0;i<Size;++i)
+        for(auto word=bits[i];word;word&=word-1)visit(int(64*i)+std::countr_zero(word));
+}
+}
+void Watershed::stepRegions(double dt) {
+    last={};
+    // The three edges owned by square s have canonical addresses
+    // 3*s + {diagonal, north, east}. Either wet side can schedule one.
+    constexpr int limit=3*width*width;
+    std::array<uint64_t,limit/64> due{};
+    auto schedule=[&](int edge){due[edge/64]|=uint64_t(1)<<(edge%64);};
+    eachBit(active,[&](int k){
+        ++last.wet;
+        int s=k/2,x=s%width,z=s/width;
+        schedule(s*3);
+        if(k%2) {
+            if(z<width-1)schedule(3*(s+width)+1);
+            if(x)schedule(3*(s-1)+2);
+        } else {
+            if(z)schedule(3*s+1);
+            if(x<width-1)schedule(3*s+2);
+        }
+    });
+    // Fixed scratch bounds for this fixture. Initialize only participants.
+    struct Ledger {double in,out,kg,heat;};
+    struct Move {int a,b;double kg;};
+    std::array<Ledger,triangles> ledger;
+    std::array<Move,limit> moves;
+    std::array<uint64_t,triangles/64> touched{};
+    auto touch=[&](int k)->Ledger &{
+        auto bit=uint64_t(1)<<(k%64);
+        auto &mask=touched[k/64];
+        if(!(mask&bit)){mask|=bit;ledger[k]={};}
+        return ledger[k];
+    };
+    int size=0;
+    eachBit(due,[&](int id){
+        int s=id/3,k=2*s,v=s+s/width;
+        Face f=id%3==0?Face{k,k+1,v,v+n+1,4*std::sqrt(2.)}:
+               id%3==1?Face{k,k-2*width+1,v,v+1,4.}:Face{k,k+3,v+1,v+n+1,4.};
+        if(suspended(owner(f.a)) || suspended(owner(f.b))){++last.blocked;return;}
+        ++last.edges;
+        double kg=transfer(f,dt);
+        if(kg<=0.)return;
+        moves[size++]={f.a,f.b,kg};
+        touch(f.a).out+=kg;
+        touch(f.b).in+=kg;
+    });
+    eachBit(touched,[&](int k){
+        auto &l=ledger[k];
+        auto c=find(k);
+        double kg=c?c->batch.kg:0.;
+        if(l.out)l.out=std::min(1.,kg/l.out);
+        if(l.in)l.in=std::clamp((capacity(k,ceiling)*1000.-kg)/l.in,0.,1.);
+    });
+    // No received liquid can be sent out in this sweep.
+    auto receive=[&](int k,Liquid parcel) {
+        auto &dst=touch(k);
+        dst.kg+=parcel.kg;dst.heat+=parcel.joules;
+    };
+    for(int i=0;i<size;++i) {
+        auto [a,b,kg]=moves[i];
+        auto &from=access(a).batch;
+        double allowed=kg*std::min(ledger[a].out,ledger[b].in);
+        auto parcel=from.take(std::min(allowed,from.kg));
+        if(owner(a)!=owner(b) && parcel.kg){++last.crossings;last.acrossKg+=parcel.kg;}
+        receive(b,parcel);
+    }
+    if(feeding && !suspended(owner(nozzle))) {
+        auto &c=access(nozzle);
+        double room=capacity(c,ceiling)*1000.-c.batch.kg-touch(nozzle).kg;
+        receive(nozzle,tank.take(std::max(0.,std::min({room,dt*650.,tank.kg}))));
+        if(!tank.kg)feeding=false;
+    }
+    eachBit(touched,[&](int k){
+        auto &l=ledger[k];
+        if(!l.kg && !find(k))return;
+        auto &c=access(k);
+        c.batch.add({l.kg,l.heat});
+        c.stage=level(c);
+        mark(k,c.batch.kg>0.);
+    });
+    for(auto &p:pages)if(!p.wet && !p.data.empty())p=Page{};
+}
 size_t Watershed::storageBytes() const {
-    return sizeof(*this)+cells.capacity()*sizeof(Cell)+faces.capacity()*sizeof(Face)+
+    size_t bytes=pages.capacity()*sizeof(Page);
+    for(auto &p:pages)bytes+=p.data.capacity()*sizeof(Cell);
+    return bytes+sizeof(*this)+cells.capacity()*sizeof(Cell)+faces.capacity()*sizeof(Face)+
            (heights.capacity()+heads.capacity()+parents.capacity()+sinks.capacity()+trench.capacity())*sizeof(int)+
            outlets.capacity()*sizeof(Outlet);
 }
@@ -299,10 +458,10 @@ static unsigned bedStamp(const std::vector<int> &heights) {
 }
 save::Bytes Watershed::checkpoint() const {
     records::Writer w;
-    w.put(source);w.put(tick);w.put(feeding);
+    w.put(source);w.put(tick);w.put(unsigned(feeding)|(stopped<<1));
     w.put(bedStamp(heights));
     for(int k=0;k<triangles;++k)if(volume(k)){
-        w.put(k);w.real(cells[k].batch.kg);w.real(cells[k].batch.joules);
+        w.put(k);auto &c=*find(k);w.real(c.batch.kg);w.real(c.batch.joules);
     }
     w.put(triangles);w.real(tank.kg);w.real(tank.joules);
     records::seal(w);
@@ -312,16 +471,16 @@ void Watershed::load(records::View bytes) {
     auto r=records::openChecked(bytes);
     auto t=*this;t.recover();
     valid(r.get()==unsigned(source));
-    t.tick=r.get();auto on=r.get();valid(t.tick>=0 && t.tick<6 && on<=1);
-    t.feeding=on;
+    t.tick=r.get();auto on=r.get();valid(t.tick>=0 && t.tick<6 && (on>>1)<(partitioned()?1u<<regions:1u));
+    t.feeding=bool(on&1);t.stopped=on>>1;
     valid(r.get()==bedStamp(heights));
     int last=-1;
     for(;;) {
         auto k=r.get();if(k==triangles)break;
         valid(k<triangles && int(k)>last);last=int(k);
-        auto &c=t.cells[k];c.batch={r.real(),r.real()};c.batch.validate();
+        auto &c=t.access(k);t.mark(k,true);c.batch={r.real(),r.real()};c.batch.validate();
         valid(c.batch.kg>0 && c.batch.kg<=capacity(k,ceiling)*1000.+1.e-8);
-        c.stage=t.level(k);
+        c.stage=level(c);
     }
     t.tank={r.real(),r.real()};t.tank.validate();
     auto sum=t.inventory();

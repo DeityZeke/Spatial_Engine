@@ -118,6 +118,8 @@ The [three WQ3 trials](../../benchmarks/results/Regional_CPU.md) vary elevation,
 
 ### Territory template
 
+WQ6 adds [Crown Massif](../../benchmarks/results/Regions.md). A mountain group can span multiple habitat pockets within broad high country. The regional map derives broad classes from mean altitude and climate. The 37 associations remain suggestions for composition.
+
 WQ5 uses [overlapping relief and climate fields](../../benchmarks/results/Watershed.md) and a separate map of nine potential habitats. Apply the [scale guide](../Terrain_Scales.md#regional-scale) to recognizable areas. Count islands and repeated occurrences separately from habitat types. The earlier layout is a saved control.
 
 WQ4 overlays a [sixteen-territory plan](../../benchmarks/results/Territories_CPU.md#follow-the-plan) on the 4 × 4 km survey. The labels supply approximate regional character across different seeds. Shared, irregular transition bands feed neighbouring relief profiles in the west. The [measured widths](../../benchmarks/results/Territories_CPU.md#recognizable-width-and-transitions) and transition areas refer to dominant territory labels. The region names and warmth and moisture tendencies have no direct effect on water ownership or meteorology.

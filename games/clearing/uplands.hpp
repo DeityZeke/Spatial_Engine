@@ -43,7 +43,10 @@ public:
     static bool catchment(Vec p) {
         return std::abs(p.x-1088)<128 && std::abs(p.z-1152)<128;
     }
-    explicit Uplands(const spatial::Geology &,bool regional=false,bool connected=false);
+    using Recipe=Map::Recipe;
+    explicit Uplands(const spatial::Geology &,bool regional=false,bool connected=false,Recipe=Recipe::authored);
+    Recipe profile() const {return recipe;}
+    bool divided() const {return recipe!=Recipe::authored;}
     bool live() const {return map.has_value();}
     void admit(const spatial::Geology &);
     void retire();
@@ -74,7 +77,7 @@ public:
     std::optional<Vec> last() const;
     size_t storageBytes() const;
     spatial::save::Bytes checkpoint() const;
-    static Uplands restore(const spatial::Geology &,spatial::records::View,bool regional=false,bool connected=false);
+    static Uplands restore(const spatial::Geology &,spatial::records::View,bool regional=false,bool connected=false,Recipe=Recipe::authored);
 
     // Read-only views into the CPU base cache and its mutable overlays.
     // Changed row spans remain stable until the next call.
@@ -86,7 +89,10 @@ public:
             for(int j=0;j<Map::n;++j)for(int i=0;i<Map::n;++i)
                 packet[4+j*Map::n+i]=pack(i,j);
             packEdges();
-            if(hollow)packHollow();
+            if(hollow) {
+                std::fill(packet.begin()+hollowStart,packet.end(),std::bit_cast<uint32_t>(-1000.f));
+                packHollow();
+            }
             if(channel) {
                 auto reach=forkSurface();
                 std::copy(reach.begin(),reach.end(),packet.begin()+words);
@@ -141,6 +147,7 @@ public:
         xmin=zmin=Map::n;xmax=zmax=-1;
     }
 private:
+    Recipe recipe;
     std::optional<Map> map;
     Water bodies;
     std::optional<Fork> channel;
@@ -148,6 +155,7 @@ private:
     std::map<unsigned,unsigned> cuts;
     spatial::Inventory receipts{};
     std::vector<uint32_t> packet;
+    std::array<uint64_t,hollowWords/64> publishedWet{};
     int xmin=Map::n,zmin=Map::n,xmax=-1,zmax=-1;
     void dirty(int i,int j);
     uint32_t pack(int i,int j) const;

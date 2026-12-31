@@ -17,7 +17,23 @@ public:
         int sink=-1,pass=-1,level=0;
         bool operator==(const Outlet &)const=default;
     };
-    explicit Watershed(const Landscape &);
+    enum class Layout { whole, regions };
+    explicit Watershed(const Landscape &, Layout=Layout::whole);
+    static constexpr int span=8,across=width/span,regions=across*across;
+    static constexpr int owner(int k) {return (k/2%width)/span+across*(k/2/width/span);}
+    struct Work {
+        int wet{},edges{},crossings{},blocked{};
+        double acrossKg{};
+    };
+    Work last;
+    bool partitioned() const {return !pages.empty();}
+    int resident() const;
+    int wetCount() const;
+    const auto &wetMask() const {return active;}
+    // An explicit physical suspension. Retiring display geometry never calls this.
+    void suspend(int id,bool paused);
+    bool suspended(int id) const {return stopped&(1u<<id);}
+    double owned(int id) const;
     int source=-1;
     std::vector<int> trench; // one 250 mm stroke per entry
     std::vector<int> heights,sinks;
@@ -27,8 +43,8 @@ public:
     int receiver() const {return outlets.empty()?-1:outlets.front().sink;}
     bool feeding=false;
     double reserve() const {return tank.kg*.001;}
-    double stage(int k) const {return cells[k].batch.kg?cells[k].stage:-1000.;}
-    double volume(int k) const {return cells[k].batch.kg*.001;}
+    double stage(int k) const {auto c=find(k);return c && c->batch.kg?c->stage:-1000.;}
+    double volume(int k) const {auto c=find(k);return c?c->batch.kg*.001:0.;}
     double capacity(int k,double head) const;
     double around(int vertex) const;
     spatial::Liquid inventory() const;
@@ -46,11 +62,27 @@ private:
     struct Face {int a,b,u,v;double width;};
     std::vector<Cell> cells;
     std::vector<Face> faces;
+    struct Page {std::vector<Cell> data; int wet{};};
+    std::vector<Page> pages;
+    unsigned stopped{};
+    std::array<uint64_t,triangles/64> active{};
+    static constexpr int offset(int k) {return k%(2*span)+(k/(2*width)%span)*2*span;}
+    const Cell *find(int k) const {
+        if(!partitioned())return &cells[k];
+        auto &p=pages[owner(k)];
+        return p.data.empty()?nullptr:&p.data[offset(k)];
+    }
+    Cell &access(int k);
+    Cell profile(int k) const;
+    void mark(int k,bool wet);
+    static double capacity(const Cell &,double y);
+    static double level(const Cell &);
+    double transfer(Face &,double dt) const;
     spatial::Liquid tank{supply*1000,supply*1000*heat};
     int tick=0,nozzle=-1;
     std::vector<int> heads,parents;
     void rebuild(int edit,bool propagate=false,bool full=false);
-    double level(int k) const;
     void step(double dt);
+    void stepRegions(double dt);
 };
 } // namespace formations
