@@ -29,20 +29,40 @@ struct Tree {
     std::vector<Spray> leaves;
     Random rng;
     std::array<Vec,11> tips{};
+    unsigned quarters;
+    bool legacy;
     void limb(Vec a,Vec b,double r,double end) {limbs.push_back({a,b,r,end});}
-    void tuft(Vec p,Vec r) {leaves.push_back({p,r,unsigned(20+rng()*197)});}
+    void tuft(Vec p,Vec r,bool keep=true) {
+        unsigned hue=unsigned(20+rng()*197);
+        if(keep)leaves.push_back({p,r,hue});
+    }
+    // Keep whole terminal forks. Consume the same random sequence at all
+    // densities so thinning one bough never moves the next bough or root.
+    bool retained(int group) const {return legacy || unsigned(group%4)<quarters;}
     void plume(Vec p,double radius,double rise) {
-        tuft(p,{radius*.73,rise*.82,radius*.66});
+        tuft(p,{radius*.73,rise*.82,radius*.66},legacy);
         for(int j=0;j<12;++j) {
             double a=rng()*tau;
             Vec q=p+radial(a,radius*(.33+.56*rng()),rise*(rng()-.42));
             double w=radius*(.26+.31*rng());
-            tuft(q,{w,rise*(.28+.38*rng()),w*(.6+.6*rng())});
-            for(int i=0;i<3;++i)
-                tuft(q+radial(a+i,w*.88,rise*(rng()-.5)*.65),{w*.4,rise*.23,w*.4});
+            Vec r{w,rise*(.28+.38*rng()),w*(.6+.6*rng())};
+            if(retained(j) && !legacy)limb(p,q,.85,.43);
+            tuft(q,legacy?r:Vec{r.x*.85,r.y*.74,r.z*.85},retained(j));
+            for(int i=0;i<3;++i) {
+                Vec bud=q+radial(a+i,w*.88,rise*(rng()-.5)*.65);
+                if(retained(j) && !legacy)limb(q,bud,.44,.28);
+                tuft(bud,{w*.4,rise*.23,w*.4},retained(j));
+            }
         }
     }
-    explicit Tree(Species kind):rng{123464u+101u*kind} {
+    explicit Tree(Species kind,Crown crown=Crown::selected):rng{123464u+101u*kind},
+            quarters(unsigned(crown)),legacy(crown==Crown::legacy) {
+        if(crown==Crown::selected) {
+            // The ash loses the upper tiers at half density. Keep more
+            // forks on the narrow redwood and flat acacia crown as well.
+            constexpr unsigned density[types]={2,3,3,2,2,2,2,3};
+            quarters=density[kind];
+        }
         Vec foot{80,12,80};
         if(kind==scree){
             for(int i=0;i<13;i++){
@@ -71,7 +91,11 @@ struct Tree {
             }
             return;
         }
-        if(kind==willow)plume(foot+Vec{3,139,0},19,15);
+        // The original survey seeded the high willow spray first. Keep
+        // that sequence, then attach it when the leader is grown.
+        Vec leader=foot+Vec{3,139,0};
+        if(kind==willow)plume(leader,19,15);
+        auto leaderTwigs=limbs.size();
         if(kind==reed) {
             for(int i=0;i<95;++i) {
                 double a=rng()*tau,h=44+rng()*97;
@@ -112,9 +136,14 @@ struct Tree {
                     limb(p,mid,1.8,1.15);limb(mid,end,1.15,.63);
                     for(int j=0;j<8;++j) {
                         double fraction=.18+.81*rng(),w=(2.5+.156*r)*(1.27-.64*fraction);
-                        auto centre=p+(end-p)*fraction+radial(a+1.57,(rng()-.5)*w*1.6,-3+rng()*5);
-                        tuft(centre,{w,w*(kind==fir?.81:.55),w});
-                        tuft(centre+radial(a,w,rng()*5),{w*.46,w*.74,w*.46});
+                        auto base=fraction<.54?p+(mid-p)*(fraction/.54):mid+(end-mid)*((fraction-.54)/.46);
+                        auto centre=(legacy?p+(end-p)*fraction:base)+radial(a+1.57,(rng()-.5)*w*1.6,-3+rng()*5);
+                        if(retained(j) && !legacy)limb(base,centre,.66,.44);
+                        double span=legacy?w:w*.86;
+                        tuft(centre,{span,span*(kind==fir?.81:.55),span},retained(j));
+                        auto bud=centre+radial(a,w,rng()*5);
+                        if(retained(j) && !legacy)limb(centre,bud,.44,.29);
+                        tuft(bud,{w*.46,w*.74,w*.46},retained(j));
                     }
                 }
             } else if(f>.28) {
@@ -133,15 +162,23 @@ struct Tree {
                         double theta=rng()*tau,drop=13+rng()*std::min(b.y-29.,65.);
                         auto start=b+radial(theta,w*.66,2.);
                         double sweep=(rng()-.5)*10.;
+                        auto previous=b;
                         for(int k=0;k<8;++k) {
                             double u=k*.125;
                             double radius=(2.8-1.96*u)*(.74+rng()*.47);
-                            tuft(start+radial(theta+u*.61,7*std::sin(u*2.8),-u*drop)+Vec{sweep*u,0,4*u*u},
-                                 {radius,drop*(.125-u*.05),radius});
+                            auto point=start+radial(theta+u*.61,7*std::sin(u*2.8),-u*drop)+Vec{sweep*u,0,4*u*u};
+                            if(retained(h) && !legacy)limb(previous,point,.61-.24*u,.58-.24*u);
+                            previous=point;
+                            tuft(point,{radius,drop*(.125-u*.05),radius},retained(h));
                         }
                     }
                 }
             }
+        }
+        if(kind==willow && !legacy) {
+            limb(p,leader,.95,.69);
+            // Bark inspection and root placement expect buttresses first.
+            std::rotate(limbs.begin(),limbs.begin()+leaderTwigs,limbs.end());
         }
     }
 };
@@ -181,8 +218,12 @@ struct Field {
                 auto i=index(x,y,z);
                 Vec p{x+.5,y+.5,z+.5};
                 double d=sdf(p,-1);
+                unsigned pigment=hue;
                 if(sculpted) {
                     if(d>.9 || distance[i]<-.9)continue;
+                    // The centre of a woody shoot stays wood even inside a
+                    // porous bud. Keep the union's deeper cut for coverage.
+                    if(!tree.legacy && distance[i]<0. && !colour[i])pigment=0;
                     Vec n{0,1,0};
                     if(d>-.9) {
                         // Mean second-order remainder across a unit cell.
@@ -200,11 +241,11 @@ struct Field {
                         else n={0,1,0};
                     }
                     if(d>=distance[i])continue;
-                    Word word=cut(n,-d,hue);
+                    Word word=cut(n,-d,pigment);
                     if(!word)continue;
                     cuts[i]=word;
                 }
-                if(d<distance[i]){distance[i]=float(d);colour[i]=uint8_t(hue);}
+                if(d<distance[i]){distance[i]=float(d);colour[i]=uint8_t(pigment);}
             }
             if(qualify)for(int k=0;k<3;++k) {
                 int u=(k+1)%3,v=(k+2)%3;
@@ -291,7 +332,7 @@ struct Field {
 };
 #include "forest_detail.inl"
 }
-Library::Library(bool qualify) {
+Library::Library(bool qualify,Crown crown) {
     words.resize(types);
     spatial::cellPlanes(6,[&](Vec n,double r){
         words.insert(words.end(),{real(n.x),real(n.y),real(n.z),real(r)});
@@ -301,7 +342,7 @@ Library::Library(bool qualify) {
     Words tiles;
     for(int i=0;i<types;++i) {
         words[i]=unsigned(words.size());
-        Tree t{Species(i)};
+        Tree t{Species(i),crown};
         auto &s=report[i];
         s.limbs=int(t.limbs.size());s.sprays=int(t.leaves.size());
         Field(t,qualify,i<reed).pack(words,s,qualify);

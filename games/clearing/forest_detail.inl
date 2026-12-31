@@ -24,7 +24,7 @@ double furrow(Vec p,Species kind) {
 }
 
 void carve(const Tree &tree,Species kind,Words &out,Words &tiles) {
-    std::vector<const sculpt::Limb*> nearby;
+    std::vector<const sculpt::Limb*> nearby,candidates;
     // Surface cells in a brick reuse the same lattice faces. Cache the
     // incision at each node within this brick, independent of limb selection.
     std::vector<double> depths(33*33*33);
@@ -33,6 +33,21 @@ void carve(const Tree &tree,Species kind,Words &out,Words &tiles) {
         if(!base || b/(side*side)>14)continue;
         std::fill(depths.begin(),depths.end(),-1.);
         Vec corner{double(b%side*8),double(b/400*8),double(b/side%side*8)};
+        // The leaf-bearing twigs vastly outnumber the carved limbs. An
+        // expanded segment box rejects any that cannot reach this brick's
+        // cell centres, including the 1.25-cell collar used below.
+        candidates.clear();
+        for(auto &l:tree.limbs) {
+            double pad=std::max(l.r,l.s)+1.25;
+            bool beyond=false;
+            for(int a=0;a<3;++a) {
+                if(std::max(l.a[a],l.b[a])+pad<corner[a] || std::min(l.a[a],l.b[a])-pad>corner[a]+8.) {
+                    beyond=true;break;
+                }
+            }
+            if(!beyond)candidates.push_back(&l);
+        }
+        if(candidates.empty())continue;
         for(int j=0;j<512;++j) {
             Word &v=out[base+j];
             if(!v || ((v>>18)&255))continue;
@@ -41,10 +56,10 @@ void carve(const Tree &tree,Species kind,Words &out,Words &tiles) {
             if(p.y<8 || p.y>=120)continue;
             double dist=1e3,radius=0;
             nearby.clear();
-            for(auto &limb:tree.limbs) {
-                double d=limb.distance(centre);
-                if(d<dist){dist=d;radius=std::max(limb.r,limb.s);}
-                if(d<1.25)nearby.push_back(&limb);
+            for(auto limb:candidates) {
+                double d=limb->distance(centre);
+                if(d<dist){dist=d;radius=std::max(limb->r,limb->s);}
+                if(d<1.25)nearby.push_back(limb);
             }
             if(dist< -1.72 || radius<2.24 || nearby.empty())continue;
             int origin=4*(j%8+33*(j/8%8)+1089*(j/64));

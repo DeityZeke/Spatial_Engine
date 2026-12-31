@@ -37,10 +37,12 @@ struct Specimen {
     // Orthographic samples compared against continuous source projections.
     std::array<unsigned,3> overlap{},either{};
 };
+// A quarter refers to a share of terminal groups, not occupied volume.
+enum class Crown { selected,quarter,half,threeQuarters,full,legacy };
 struct Library {
     std::vector<Word> words;
     std::array<Specimen,types> report{};
-    explicit Library(bool qualify=false);
+    explicit Library(bool qualify=false,Crown crown=Crown::selected);
 };
 const Library &library();
 }

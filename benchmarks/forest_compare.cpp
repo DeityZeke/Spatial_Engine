@@ -3,6 +3,7 @@
 // Link only landscape_fixture. The reference below never calls Field, the
 // generator's distance functions, or its cell-centre projection code.
 #include "../games/clearing/forest.cpp"
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -130,6 +131,72 @@ Image decoded(Camera view,Species species,const Library &lib) {
     return image;
 }
 
+// Check the authored skeleton, separately from coverage after clipping.
+// A shoot may emerge partway along a limb. Terminal leaves must have an
+// actual stem endpoint and each stem must trace back to the trunk.
+void checkBranches(const Tree &tree) {
+    size_t trunk=2*tree.tips.size();
+    if(tree.limbs.at(trunk).a!=Vec{80,1,80})throw std::runtime_error("Missing trunk");
+    auto first=tree.limbs.begin()+trunk;
+    for(auto it=first;it!=tree.limbs.end();++it) {
+        if(it->a==it->b || it->r<=0. || it->s<=0.)throw std::runtime_error("Invalid branch");
+        if(it==first)continue;
+        auto supports=[&](const sculpt::Limb &l) {
+            Vec axis=l.b-l.a;
+            double t=std::clamp(dot(it->a-l.a,axis)/dot(axis,axis),0.,1.);
+            return length(it->a-(l.a+axis*t))<1.e-8;
+        };
+        if(std::none_of(first,it,supports))throw std::runtime_error("Disconnected branch");
+    }
+    for(auto &spray:tree.leaves) {
+        if(std::none_of(first,tree.limbs.end(),[&](auto &l){return l.b==spray.centre;}))
+            throw std::runtime_error("Unsupported spray");
+    }
+}
+
+// Hold the view and the original leaf-facing rays fixed. A newly uncovered
+// shoot and a newly unobstructed opening are distinct observations. Measure
+// the same parent surfaces as --check, before near leaf perforation.
+int densityStudy() {
+    using Clock=std::chrono::steady_clock;
+    std::cout<<"model,species,quarters,limbs,sprays,wood_cells,leaf_cells,blocks,"
+               "library_B,bake_ms,view,silhouette,wood_visible,legacy_leaf_rays,"
+               "now_clear,now_wood\n";
+    std::array<std::vector<bool>,3*reed> canopy;
+    auto trial=[&](Crown level,const char *label) {
+        auto start=Clock::now();
+        Library lib(false,level);
+        double ms=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
+        unsigned i=0;
+        for(auto view:views)for(int k=0;k<reed;++k) {
+            auto &mask=canopy.at(i++);
+            auto image=decoded(view,Species(k),lib);
+            auto &s=lib.report[k];
+            if(level==Crown::legacy)mask.resize(image.size());
+            unsigned silhouette=0,wood=0,prior=0,gaps=0,revealed=0;
+            for(size_t j=0;j<image.size();++j) {
+                bool hit=image[j].front!=empty;
+                bool leaf=image[j].pigment!=0;
+                if(level==Crown::legacy)mask[j]=leaf;
+                silhouette+=hit;
+                wood+=hit && !leaf;
+                if(!mask.at(j))continue;
+                ++prior;gaps+=!hit;revealed+=hit && !leaf;
+            }
+            Tree tree(Species(k),level);
+            if(view.w==2 && !tree.legacy)checkBranches(tree);
+            std::cout<<label<<','<<names[k]<<','<<(tree.legacy?0:tree.quarters)
+                     <<','<<s.limbs<<','<<s.sprays<<','<<s.wood<<','<<s.leaves<<','<<s.blocks
+                     <<','<<lib.words.size()*sizeof(Word)<<','<<ms<<','<<view.name<<','<<silhouette
+                     <<','<<wood<<','<<prior<<','<<gaps<<','<<revealed<<'\n';
+        }
+    };
+    trial(Crown::legacy,"legacy");
+    for(auto q:{Crown::quarter,Crown::half,Crown::threeQuarters,Crown::full})trial(q,"forks");
+    trial(Crown::selected,"selected");
+    return 0;
+}
+
 constexpr Vec paper{248,248,243},both{188,204,199},loss{201,67,27},gain{0,93,176};
 Vec shade(Surface s,Species kind) {
     if(s.front==empty)return paper;
@@ -160,7 +227,8 @@ struct Plate {
 }
 
 int main(int argc,char **argv) {
-    if(argc!=2){std::cerr<<"Usage: forest_compare OUTPUT_DIRECTORY | --check\n";return 2;}
+    if(argc!=2){std::cerr<<"Usage: forest_compare OUTPUT_DIRECTORY | --check | --density\n";return 2;}
+    if(std::string_view(argv[1])=="--density")return densityStudy();
     bool check=std::string_view(argv[1])=="--check",failed=false;
     std::filesystem::path dir(argv[1]);
     std::ofstream file;
@@ -177,6 +245,7 @@ int main(int argc,char **argv) {
         for(int k=0;k<8;++k) {
             Species kind=Species(k);
             Tree tree(kind);
+            if(view.w==2)checkBranches(tree);
             // A small clipped tip can pass the overlap threshold. Test the
             // exact extents of every ellipsoid before taking any samples.
             if(view.w==2)for(const auto &spray:tree.leaves)for(int axis=0;axis<3;++axis) {
