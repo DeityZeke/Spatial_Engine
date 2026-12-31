@@ -6,7 +6,7 @@ A custom C++20 engine for worlds that keep changing when no one is watching. The
 
 **Explore Riverlands.** New [Terrain](games/clearing/README.md#terrain) worlds start above the southern lake. Press **Backtick** to open the [4 × 4 km regional map](benchmarks/results/Riverlands.md), then click a location to fly there. **F9** restores your last survey with its original terrain.
 
-**Walk the new eastern trails.** In [Terrain](games/clearing/README.md#terrain), press **'** for ten landmarks or **semicolon** for the tree stands. Try **0** for the Crown spill or **Shift+0** to trace the draft in Skylight Hall. [Field notes and pictures](benchmarks/results/WQ7.md) · [Sculpted trees before and after voxelization](benchmarks/results/wq7/README.md)
+**Walk the new eastern trails.** In [Terrain](games/clearing/README.md#terrain), press **'** for ten landmarks or **semicolon** for the tree stands. **Shift + ;** alternates [bark and leaf close-ups](benchmarks/results/Tree_Relief.md). Try **0** for the Crown spill or **Shift+0** to trace the draft in Skylight Hall. [Field notes and pictures](benchmarks/results/WQ7.md) · [Sculpted trees before and after voxelization](benchmarks/results/wq7/README.md)
 
 **SX1 spatial research.** [Decisions and results](benchmarks/results/SX1.md) cover addressing, masks, shaped rays, journal validation and cave timing. Both Terrain clients now reuse clean material data for targeting and regenerate water edges from packed rows.
 

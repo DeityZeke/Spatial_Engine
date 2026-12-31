@@ -1,5 +1,7 @@
 # Experimental results
 
+[Tree relief](Tree_Relief.md) compares bark cuts, folded leaf sheets, intermediate geometry, render cost and close-up views in both games.
+
 [Riverlands](Riverlands.md) covers the new default regional layout, gallery and channel checks, the previous save pair, and views from both Terrain clients.
 
 ## WQ7 · Continuous regional terrain

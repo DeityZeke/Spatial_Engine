@@ -1,5 +1,12 @@
 # Spatial Engine handoff
 
+## 2026-12-31 · Tree relief
+
+- Nathan likes the silhouettes and colours. Preserve them while carving actual ridges, cracks and recesses into wood and using thin shaped leaf layers with empty space between them. The nominal 1 mm pitch is an option. Use local refinement according to cost. See the [paired captures and timings](../benchmarks/results/Tree_Relief.md).
+- In Terrain, **;** selects a stand and **Shift + ;** cycles bark and foliage cameras. Both clients share the [clipped detail library](../games/clearing/forest_detail.inl). Wood uses quarter-pitch cells, foliage eighth-pitch cells. Instance scale varies. Keep the forest payload and shader offsets in sync. Only about 696 KiB remain in the reserved library range.
+- The 99% comparison applies to the original envelope. The perforated geometry gets separate tests. Tighter tree bounds supersede the Riverlands placement packet sizes. Microvoxel flight median rose from 18.31 to 19.37 ms, first frame from 1.01 s to 3.25 s. Profile baking, traversal and leaf shimmer before further expansion. These trees still lack persistent material, wind and collision support.
+
+
 ## 2026-12-31 · Riverlands and old surveys
 
 - Nathan approved a labelled 4 × 4 km regional layout for **new** worlds based on the sketch. Both Terrain clients now open at the lake. Backtick opens the overview, click to fly, Tab cycles the survey layers. See [field notes and checks](../benchmarks/results/Riverlands.md).

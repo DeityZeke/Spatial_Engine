@@ -1,0 +1,9 @@
+Library words 10307621
+Oak bark 18620 cut-with-gaps 12597 full-carved 427 blade cells 37376 clear 350 layered 5955
+Ash bark 6174 cut-with-gaps 4302 full-carved 36 blade cells 34996 clear 498 layered 5502
+Redwood bark 13714 cut-with-gaps 8996 full-carved 536 blade cells 55536 clear 301 layered 6543
+Willow bark 14380 cut-with-gaps 10058 full-carved 172 blade cells 35209 clear 2774 layered 3233
+Pine bark 6430 cut-with-gaps 4345 full-carved 148 blade cells 56497 clear 416 layered 6416
+Birch bark 2903 cut-with-gaps 2174 full-carved 0 blade cells 40540 clear 512 layered 5945
+Fir bark 4419 cut-with-gaps 2812 full-carved 75 blade cells 55182 clear 744 layered 5970
+Acacia bark 14493 cut-with-gaps 9921 full-carved 187 blade cells 41064 clear 410 layered 5891

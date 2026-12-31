@@ -2,6 +2,8 @@
 
 ## Riverlands
 
+For [tree detail](../benchmarks/results/Tree_Relief.md) run `ctest --test-dir build -R '^(forest|forest_silhouettes|stand_replay)$' --output-on-failure`. The silhouette comparison targets the original crown envelopes. The forest test also decodes the live microcell payload, checks blade layers and verifies tree bounds. Each desktop client's `--terrain-study` records the tree tour after the atlas checks.
+
 Run `riverlands_tests` to check four regional seeds, channel and lake clearances, marsh, eastern edge, gallery entry, stand publication and reload. Supply paths to previous WQ7 Terrain archives as extra arguments to also check byte-for-byte restoration. See the [field report](../benchmarks/results/Riverlands.md).
 
 ## WQ7 world checks
