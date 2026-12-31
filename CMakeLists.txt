@@ -223,6 +223,7 @@ if(SPATIAL_CLEARING)
     target_sources(clearing PRIVATE games/clearing/water_kit.cpp games/clearing/inspection.cpp games/clearing/meshing.cpp games/clearing/yard.cpp games/clearing/carpentry.cpp games/clearing/panel_heat.cpp games/clearing/draft_site.cpp games/clearing/experimental_air.cpp games/clearing/mechanical_lab.cpp games/clearing/gear_lab.cpp games/clearing/train_lab.cpp games/clearing/peg_lab.cpp games/clearing/wind_trial.cpp games/clearing/yaw_lab.cpp games/clearing/mill_lab.cpp games/clearing/block_lab.cpp games/clearing/spill_lab.cpp games/clearing/lever_lab.cpp games/clearing/pipe_lab.cpp games/clearing/traction_lab.cpp)
     target_include_directories(clearing PUBLIC games/clearing)
     target_sources(clearing PRIVATE games/clearing/impact_lab.cpp games/clearing/natural_lab.cpp games/clearing/terrain.cpp games/clearing/forest.cpp)
+    target_sources(clearing PRIVATE games/clearing/flora.cpp games/clearing/ground_cover.cpp)
     target_sources(clearing PRIVATE games/clearing/geography.cpp games/clearing/uplands.cpp games/clearing/terrain_corners.cpp)
     add_executable(fit_bench EXCLUDE_FROM_ALL benchmarks/fit.cpp)
     target_link_libraries(fit_bench PRIVATE clearing)
@@ -332,6 +333,9 @@ if(SPATIAL_CLEARING)
         add_executable(forest_tests tests/forest.cpp)
         target_link_libraries(forest_tests PRIVATE clearing)
         add_test(NAME forest COMMAND forest_tests)
+        add_executable(ground_cover_tests tests/ground_cover.cpp)
+        target_link_libraries(ground_cover_tests PRIVATE clearing)
+        add_test(NAME ground_cover COMMAND ground_cover_tests)
         add_executable(forest_compare benchmarks/forest_compare.cpp)
         target_link_libraries(forest_compare PRIVATE landscape_fixture)
         add_test(NAME forest_silhouettes COMMAND forest_compare --check)
@@ -739,7 +743,7 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
     add_custom_command(OUTPUT "${geography_shader}"
         COMMAND "${GLSL_VALIDATOR}" -V "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/geography.comp" -o "${geography_shader}"
         DEPENDS games/clearing/geography.comp games/clearing/chart.glsl games/clearing/pixel.glsl VERBATIM)
-    set(terrain_sources games/clearing/terrain.comp games/clearing/forest.glsl games/clearing/fork.glsl
+    set(terrain_sources games/clearing/terrain.comp games/clearing/forest.glsl games/clearing/ground_cover.glsl games/clearing/fork.glsl
         games/clearing/rock_view.glsl games/clearing/strata_view.glsl games/clearing/chart.glsl
         games/clearing/chisel.glsl games/clearing/pixel.glsl)
     add_custom_target(survey_rays

@@ -356,5 +356,21 @@ void terrainStudy(Game &g,Display &display,Vulkan &renderer,const std::filesyste
         stop('E',"flowers");stop('S',"steppe");
         g.surveyFlight(1551.5,1764.5,1.6,-1.1,-.25);
         view("east-grass");
+        // Matched full-dispatch measurements. Repeat in reverse order to
+        // reduce ordering bias. Controls affect observation only.
+        auto sample=[&](std::string site){
+            constexpr const char *mode[]={"full","no-herbs","no-tree-shadows","no-tree-view"};
+            for(int i=0;i<8;++i) {
+                g.plantStudy=i<4?i:7-i;
+                for(int j=0;j<6;++j)frame(site+"-"+mode[g.plantStudy],j+(i>=4?6:0));
+            }
+        };
+        g.riverTour('G');sample("plain");
+        g.riverTour('F');sample("roots");
+        g.riverTour('O');sample("overhead");
+        if(g.grove && g.grove->focus[forest::oak]>=0) {
+            auto aim=g.grove->inspect(forest::oak,true);
+            t.visitScenic(w,aim,.5);sample("fork");
+        }
     }
 }

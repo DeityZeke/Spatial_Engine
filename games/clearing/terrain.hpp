@@ -144,6 +144,8 @@ public:
     std::vector<unsigned> prepare(Vec);
     int floorY() const {return low;}
     const Page &page(unsigned i) const {return pages.at(i);}
+    // Generated elevation at a resident column centre, as published for relief.
+    std::optional<float> preparedElevation(int x,int z) const;
     // Disposable occupancy at the eight corners of each interpolation
     // cell. The negative neighbours also depend on a changed page.
     std::vector<uint32_t> stencil;

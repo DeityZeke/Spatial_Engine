@@ -16,6 +16,7 @@
 #include "natural_lab.hpp"
 #include "terrain.hpp"
 #include "forest.hpp"
+#include "ground_cover.hpp"
 #include "riverlands.hpp"
 #include "geography.hpp"
 #include "strata_view.hpp"
@@ -206,6 +207,8 @@ struct Game {
     std::optional<NaturalLab> valley;
     std::unique_ptr<Terrain> terrain;
     std::optional<forest::Stand> grove;
+    flora::Cover cover;
+    int plantStudy{}; // observer controls for --terrain-study only
     unsigned groveSeed{},biomePose{},wildPose{1};
     bool inspectCrown{};
     std::unique_ptr<Geography> geography;
@@ -288,7 +291,7 @@ struct Game {
         case 'O':surveyFlight(-1532,-296,37,.65,-.35);break;
         case 'B':surveyFlight(1329,-845,155,2.89,-.4);break;
         case 'W':surveyFlight(-1749,1992,73,2.49,-.48);break;
-        case 'G':surveyFlight(1531.5,267.5,1.57,-.68,-.18);break;
+        case 'G':surveyFlight(981.5,1955.5,1.57,2.83,-.18);break;
         case 'T':{
             double z=1810.;
             while(z<1884. && plan.at(-1543.5,z).marshPool>2.4)z+=.5;
@@ -605,6 +608,7 @@ struct Game {
                         notice="Terrain saved";
                     } else {
                         *terrain=Terrain::restore(save::read(file),player);
+                        cover.invalidate();
                         stoneDirty=true;
                         mapLayer=terrain->world().riverlands()?7:0;
                         notice=terrain->eastern(player.eye)?"Restored landscape and water":

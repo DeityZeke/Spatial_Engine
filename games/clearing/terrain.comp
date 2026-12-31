@@ -568,7 +568,9 @@ float bankAt(int k) {
     int m=int((words[k]>>16)&15u);
     return m==3?1.:m==2?.69:0.;
 }
+// Negative HUD values are isolated controls for the paired survey.
 #include "forest.glsl"
+#include "ground_cover.glsl"
 vec3 landscape(vec3 d,out float distanceM) {
     uint diagnostic=uint(inspectMode);
     vec3 n;int m;
@@ -710,6 +712,35 @@ vec3 landscape(vec3 d,out float distanceM) {
         float edge=poolAt(p.xz);
         if(edge> -500.)base=mix(base,vec3(.54,.444,.299)*(.94+.24*fleck),
                                 (1.-smoothstep(.15,1.03,p.y-edge+.19*tuft))*slope);
+    }
+    // Keep the grassland continuous across the eastern provider seam.
+    if(styleFlags>=8.) {
+        uint zone=chartZone(p.xz);
+        float height=p.y-max(6.,30.-.02*p.z);
+        float cover=slope*surface*(1.-smoothstep(136.,198.,p.y));
+        vec3 stubble=mix(vec3(.343,.415,.144),vec3(.858,.671,.273),
+                          smoothstep(.22,.76,.74*field+.26*split+.28*fleck));
+        if(zone==12u || zone==11u)
+            base=mix(base,zone==11u?mix(stubble,sand,.56):stubble,cover*(.87+.24*stalks+.17*tuft));
+        if(zone==6u || zone==12u || zone==11u || zone==9u || zone==15u) {
+            // Coarse pigment occupies the same survey sites beyond blade range.
+            float drift=noise2(ridge*.082+.7*mosaic);
+            vec3 seedheads=zone==15u || zone==9u ? vec3(.372,.516,.166):vec3(.827,.636,.237);
+            float grainMix=smoothstep(.28,.79,drift+.57*fleck+.16*tuft);
+            base=mix(base,seedheads*(.95+.37*tuft),grainMix*cover*.43*smoothstep(.1,2.,height));
+            if(zone==6u)base=mix(base,vec3(.512,.347,.646),
+                .61*cover*smoothstep(.69,.97,mosaic-.32*tuft+.49*fleck));
+        }
+        if(zone==9u || zone==15u) {
+            vec3 mud=mix(vec3(.134,.107,.07),vec3(.46,.324,.16),field+.23*grit);
+            vec3 sedges=mix(vec3(.131,.275,.135),vec3(.492,.523,.208),field+.34*fleck);
+            base=mix(base,mix(mud,sedges,smoothstep(.28,2.36,height+.78*fleck)),.96*cover);
+        }
+        if(zone==4u || zone==2u || zone==5u || zone==8u) {
+            vec3 leafMould=mix(vec3(.224,.122,.075),vec3(.427,.413,.128),mosaic+.41*fleck);
+            base=mix(base,leafMould,.62*cover);
+        }
+        if(t<22. && depth<.3 && mode==0. && diagnostic==0u && hudOn!=-1.)base*=soilShadow(p.xz,t);
     }
     float ao=shadeAround(p+n*.81,t);
     float direct=max(dot(n,sun),0.);
@@ -1096,7 +1127,8 @@ void main(){
         float depth;
         c=landscape(normalize(ray),depth);
         float reliefDepth=depth;
-        if(styleFlags>=4. && inspectMode==0.)c=forestSurface(normalize(ray),depth,c);
+        if(styleFlags>=4. && inspectMode==0. && hudOn!=-3.)c=forestSurface(normalize(ray),depth,c);
+        if(styleFlags>=8. && inspectMode==0. && mode==0. && hudOn!=-1.)c=plantSurface(normalize(ray),depth,c);
         if(styleFlags>=8. && inspectMode==0.)c=regionalSurface(normalize(ray),depth,c);
         c=tarnSurface(normalize(ray),depth,c);
         if(populated>=2u && inspectMode==0.)c=forkSurface(normalize(ray),depth,c);

@@ -90,7 +90,9 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         static_assert(Terrain::uplandStart+Uplands::hollowStart+2048==Terrain::stencilStart);
         cam.highlight=east.connected()?3:east.fork()?2:1;
         std::vector<Vulkan::Write> writes;
+        bool stationsChanged=false;
         east.publish([&](unsigned offset,auto data){
+            if(offset<Uplands::edges && offset+data.size()>4)stationsChanged=true;
             writes.push_back({Terrain::uplandStart+offset,data});
             g.profile.pending.upload+=data.size_bytes();
         });
@@ -104,14 +106,30 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             east.admit(land);
             g.grove.emplace(east.land(),land);
             auto data=g.grove->publish();
-            records::valid(data.size()<=Uplands::crownStart);
+            records::valid(data.size()<=(land.riverlands()?flora::start:Uplands::crownStart));
             auto base=Terrain::mapWords+Terrain::tailWords;
             std::vector<Vulkan::Write> trees{{base,data}};
             if(!g.groveSeed)trees.push_back({base+forest::libraryOffset,forest::library().words});
+            if(land.riverlands())trees.push_back({base+flora::models,flora::library()});
             for(auto &write:trees)g.profile.pending.upload+=write.words.size_bytes();
             renderer.uploadWords(trees);
             g.groveSeed=land.regionSeed();
             g.groveLayout=land.layout();
+        }
+        if(land.riverlands()) {
+            static_assert(flora::maxEnd<=Uplands::crownStart);
+            auto dirty=g.cover.update(t,w.eye,stationsChanged);
+            writes.clear();
+            for(size_t i=0;i<dirty.size();) {
+                auto first=dirty[i++];
+                while(i<dirty.size() && dirty[i]==dirty[i-1]+1)++i;
+                auto offset=first*flora::pageWords;
+                auto count=(dirty[i-1]+1-first)*flora::pageWords;
+                writes.push_back({Terrain::mapWords+Terrain::tailWords+flora::start+offset,
+                                  std::span(g.cover.packet).subspan(offset,count)});
+                g.profile.pending.upload+=count*4;
+            }
+            if(!writes.empty())renderer.uploadWords(writes);
         }
         if(!Uplands::contains(w.eye,240))east.retire();
     }
@@ -154,7 +172,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     cam.lowerExtinction=float(t.torch);
     cam.wind=float(g.style==Style::grid)+(land.riverlands()?8.f:0.f)+(land.organic()?2.f:0.f)+
              (t.uplands && t.uplands->profile()==Uplands::Recipe::wild?4.f:0.f);
-    cam.rain=float(g.show);
+    cam.rain=g.plantStudy?-float(g.plantStudy):float(g.show);
     cam.lit=float(t.diagnostic);
     if(wet && length(w.eye-formations::Chamber::inside)<48.) {
         // Both absolute levels are negative in this lab. The unclipped

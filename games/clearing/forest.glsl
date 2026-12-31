@@ -210,6 +210,7 @@ float forestFloor(vec3 p) {
     return shade;
 }
 float groveLight(vec3 p) {
+    if(hudOn==-2.)return 1.;
     float reach=47.;
     TreePixel ignored;
     return groveRay(p,sun,true,reach,ignored)?.14:1.;
@@ -240,7 +241,10 @@ vec3 forestSurface(vec3 ray,inout float depth,vec3 behind) {
     float key=shadow(p+sun*.45,t)*groveLight(p+sun*.14);
     float ao=mix(.55,1.,smoothstep(0.,.65,tree.high));
     vec3 fill=vec3(.5,.624,.79)*(.87+.31*n.y)*ao+vec3(.116,.095,.067)*(1.-.25*n.y);
-    vec3 lit=albedo*(fill+vec3(1.31,1.16,.87)*key*(max(side,0.)+(leaf?.28:0.)));
+    // Thin foliage admits some light through the back. Soften the
+    // difference between adjacent sunlit facets without brightening bark.
+    float light=leaf?.22+.78*max(side,0.)+.27*max(-side,0.):max(side,0.);
+    vec3 lit=albedo*(fill+vec3(1.31,1.16,.87)*key*light);
     if(leaf && tree.kind!=10u){
         float rim=1.-clamp(dot(n,-ray),0.,1.);
         lit+=albedo*(vec3(.086,.136,.173)*n.y+vec3(.34,.237,.092)*rim*rim*(.4+.6*key));

@@ -213,6 +213,11 @@ std::vector<unsigned> Terrain::prepare(Vec eye) {
     }
     return changed;
 }
+std::optional<float> Terrain::preparedElevation(int x,int z) const {
+    auto &p=pages[slot(x,z)];
+    if(!p.ready || p.x!=base(x) || p.z!=base(z) || x< -side/2 || z< -side/2 || x>=side/2 || z>=side/2)return {};
+    return std::bit_cast<float>(p.words[bands*slabWords+(x-p.x)+tile*(z-p.z)]);
+}
 Rock Terrain::resident(Cell c) const {
     auto [x,y,z]=c;
     if(eastern({x+.5,y+.5,z+.5}))return Rock::unknown;
