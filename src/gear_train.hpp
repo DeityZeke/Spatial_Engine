@@ -52,6 +52,9 @@ public:
     bool adaptiveEnabled() const {return adaptive;}
     void setAdaptive(bool);
     bool insert(bool seated);
+    // Stationary service edit. The caller owns the removed material.
+    // Save the updated recipe alongside subsequent checkpoints.
+    bool removeDriverTooth(unsigned index);
     void stop();
     void advance(TrainInputs,double seconds,bool reverseSearch=false);
     save::Bytes checkpoint() const;

@@ -178,6 +178,135 @@ void interrupt(const Domains &site,Style style,const GearPair &pair) {
     check(cut.accepted().motion.speedB<0 && cut.accepted().motion.a.useful>jam.a.useful);
     std::cout<<"\n absent ticks "<<absent<<" brake J "<<jam.a.brakeHeat;
 }
+double flankDistance(const GearShape &g,int tooth,Vec p,double theta) {
+    // Measure the witness against every segment of the rotated tooth,
+    // independently of the contact solver's separating face.
+    check(tooth>=0 && 16u*(unsigned(tooth)+1)<=g.outline.size());
+    auto local=Rigid::rotation({0,0,1},theta).localPoint(p);
+    double d=1;
+    auto start=g.outline.begin()+16*tooth;
+    for(int i=0;i<16;++i) {
+        Vec v=start[i],e=start[(i+1)%16]-v;
+        auto t=std::clamp(dot(local-v,e)/dot(e,e),0.,1.);
+        d=std::min(d,length(local-v-e*t));
+    }
+    return d;
+}
+void obstruction(TrainRig r) {
+    // A single spur on the third mount is an axially removable stop.
+    // Its brake remains applied even in the withdrawn control.
+    constexpr unsigned stop=13,removed=17;
+    constexpr TrainInputs u{6,0,100};
+    check(r.gears[2].teeth==18);
+    r.cut[2]=(1u<<18)-1;
+    GearTrain blank(r);
+    r.cut[2]&=~(1u<<stop);
+    GearTrain cut(r);
+    for(auto rig:{&blank,&cut}) {
+        check(rig->insert(false));
+        for(int i=0;i<6;++i)rig->advance(u,dt);
+    }
+    auto spinning=cut.checkpoint();
+    check(!cut.removeDriverTooth(removed) && cut.checkpoint()==spinning);
+    auto warm=cut.accepted();
+    cut.stop();
+    blank.stop();
+    check(blank.removeDriverTooth(removed));
+    near(cut.accepted().brakeHeat-warm.brakeHeat,warm.kinetic(cut.inertias()));
+    auto intact=cut;
+    auto rest=cut.accepted();
+    check(cut.removeDriverTooth(removed));
+    check(cut.accepted().angle==rest.angle && cut.accepted().time==rest.time);
+    auto &a=r.gears[0];
+    auto mass=intact.profile(0).rotor.kg-cut.profile(0).rotor.kg;
+    auto inertia=intact.inertias().x-cut.inertias().x;
+    check(mass>0 && inertia>mass*a.root()*a.root() && inertia<mass*a.tip()*a.tip());
+    for(int k=0;k<16;++k)near(length(cut.profile(0).outline[16*removed+k]),a.root());
+    auto edited=cut.checkpoint();
+    check(!cut.removeDriverTooth(removed) && !cut.removeDriverTooth(a.teeth) && edited==cut.checkpoint());
+    reject([&]{GearTrain::restore(r,edited);});
+    auto replay=GearTrain::restore(cut.recipe(),edited);
+    auto advance=[&]{
+        auto before=cut.accepted();
+        cut.advance(u,dt);replay.advance(u,dt,true);
+        check(cut.checkpoint()==replay.checkpoint());
+        auto after=cut.accepted();
+        near(after.residual(cut.inertias()),0);
+        near(after.supplied-before.supplied-after.returned+before.returned,u.drive*(after.angle.x-before.angle.x));
+        near(after.brakeHeat-before.brakeHeat,u.brake*std::abs(after.angle.z-before.angle.z));
+        near(cut.inertias().y*(after.speed.y-before.speed.y),cut.last().middleA+cut.last().middleC);
+        check(cut.last().mesh[0].toothA!=int(removed));
+    };
+    unsigned skipped=0;
+    bool resumed=false;
+    for(int i=0;i<60;++i) {
+        intact.advance(u,dt);
+        blank.advance(u,dt);
+        auto prior=cut.accepted().speed.y;
+        advance();
+        auto hit=intact.last().mesh[0];
+        if(hit.toothA==int(removed) && hit.normalImpulse>0 && !cut.last().mesh[0].impulses) {
+            ++skipped;
+            near(cut.last().middleA,0);
+            near(cut.accepted().speed.y,prior);
+        }
+        if(skipped && cut.last().middleA<0)resumed=true;
+    }
+    std::cout<<"\n edit lost kg "<<mass<<" inertia "<<inertia<<" missed "<<skipped<<" resumed "<<resumed;
+    check(skipped && resumed);
+    auto run=cut.accepted();
+    auto moving=cut.checkpoint();
+    check(!cut.insert(true) && moving==cut.checkpoint());
+    cut.stop();replay.stop();blank.stop();
+    check(blank.insert(true));
+    auto open=cut;
+    auto stopped=cut.accepted();
+    near(stopped.brakeHeat-run.brakeHeat,run.kinetic(cut.inertias()));
+    check(cut.insert(true) && replay.insert(true));
+    auto seat=cut.accepted();
+    near(seat.angle.x,stopped.angle.x);near(seat.angle.y,stopped.angle.y);
+    check(std::abs(seat.angle.z-stopped.angle.z)<=pi/r.gears[2].teeth);
+    near(seat.supplied,stopped.supplied);near(seat.brakeHeat,stopped.brakeHeat);
+    for(int k=0;k<60;++k) {
+        open.advance(u,dt);
+        blank.advance(u,dt);
+        check(!blank.last().middleC && !blank.last().mesh[1].impulses);
+        advance();
+    }
+    auto jam=cut.accepted();
+    auto q=cut.last();
+    std::cout<<" tooth "<<q.mesh[1].toothB<<" reaction "<<q.mesh[1].impulseB/dt
+             <<" index "<<seat.angle.z-stopped.angle.z<<" brake J "<<jam.brakeHeat-seat.brakeHeat
+             <<" input J "<<jam.supplied-seat.supplied<<" normal J "<<jam.normalLoss-seat.normalLoss
+             <<" step J "<<jam.stepLoss-seat.stepLoss<<" withdrawn,blank rad/s "<<open.accepted().speed.y
+             <<" "<<blank.accepted().speed.y;
+    check(jam.speed==Vec{} && open.accepted().speed.y<0 && !open.last().middleC);
+    check(blank.accepted().speed.y<0 && blank.accepted().angle.z==stopped.angle.z);
+    check(q.coupled && q.mesh[1].toothB==int(stop) && q.mesh[1].normalImpulse>0);
+    check(q.mesh[1].impulseB>0 && q.mesh[1].impulseB<=u.brake*dt);
+    near(q.middleA+q.middleC,0);
+    near(jam.brakeHeat-seat.brakeHeat,u.brake*std::abs(jam.angle.z-seat.angle.z));
+    near(u.drive*(jam.angle.x-seat.angle.x),jam.brakeHeat-seat.brakeHeat+
+         jam.normalLoss-seat.normalLoss+jam.stepLoss-seat.stepLoss);
+    auto &hit=q.mesh[1];
+    auto local=hit.point-Vec{spacing,0,0};
+    auto d1=flankDistance(cut.profile(1),hit.toothA,hit.point,jam.angle.y);
+    auto d2=flankDistance(cut.profile(2),hit.toothB,local,jam.angle.z);
+    std::cout<<" distances "<<d1<<" "<<d2;
+    check(d1<1.e-6 && d2<1.e-6);
+    near(cross(local,hit.normal).z*hit.normalImpulse,hit.impulseB);
+    auto blocked=cut;
+    check(cut.insert(false) && replay.insert(false));
+    for(int k=0;k<30;++k) {
+        advance();blocked.advance(u,dt);
+        check(!cut.last().middleC && !cut.last().mesh[1].tested);
+        check(blocked.accepted().speed==Vec{});
+    }
+    near(blocked.accepted().supplied,jam.supplied);
+    near(blocked.accepted().brakeHeat,jam.brakeHeat);
+    check(cut.accepted().speed.y<0 && cut.accepted().supplied>jam.supplied);
+    std::cout<<" released rad/s "<<cut.accepted().speed.y;
+}
 void retain(const GearPair &pair) {
     ToothContact fast(pair),full(pair);
     fast.setAdaptive(true);
@@ -352,6 +481,7 @@ void run(const char *label,Style style,const save::Bytes &bytes) {
     flywheel(a.mount);
     ideal(pair);
     interrupt(site,style,pair);
+    obstruction({{a,b,c},{},.09});
     retain(pair);
     lock({{a,b,c},{},.09});
     pegs(a.mount.frame.origin);

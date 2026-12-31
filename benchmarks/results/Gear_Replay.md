@@ -2,11 +2,13 @@
 
 [Gear replay](../../tests/gear_replay.cpp) passed on Windows x64 Release
 for a generated wild seed 3701 survey and both archived Terrain inputs.
-CTest covers the generated case. The second command adds the two archives.
+CTest covers the generated case and the two headless contact suites.
+The final command adds the two archives.
 
 ```powershell
-ctest --test-dir build-wqland -R '^gear_replay$' --output-on-failure
-.\build-wqland\gear_replay_tests.exe build/wq7final/Terrain/grid.srv build/wq7final/Terrain/mesh.srv
+cmake --build build-sp-replay --target gear_replay_tests train_tests tooth_contact_tests
+ctest --test-dir build-sp-replay -R '^(gear_replay|gear_train|tooth_contact)$' --output-on-failure
+.\build-sp-replay\gear_replay_tests.exe build/wq7final/Terrain/grid.srv build/wq7final/Terrain/mesh.srv
 ```
 
 The bench stands over the surveyed pass at (472, 1044) m. A 2 × 1 m
@@ -37,7 +39,50 @@ the angular momenta onto a speed ratio of −2/3. A 6 N m drive then
 reverses to −12 N m. Unwrapped phase, opposite speeds, internal power
 cancellation and checkpoint replay agree through the reversal.
 
-## DRIVE-03 · Missing tooth and brake obstruction
+## DRIVE-03 · Removing a tooth and inserting a stop
+
+After six ticks the [train](../../src/gear_train.cpp) refused a tooth
+edit while moving. At rest it removed driver tooth 17, replacing its
+16 profile vertices with the root arc. The removed mass was 0.625966 kg
+and its polar inertia was 0.0301355 kg m². The edit preserved shaft angles
+and time. A duplicate cut and an invalid index left the checkpoint
+unchanged. Restoring required the updated train recipe. Reversing contact
+search order after restore gave identical checkpoints throughout.
+
+On restart a 6 N m drive produced one 60 Hz tick with a compressive
+impulse on tooth 17 of the intact control and no impulse on the edited
+train. The middle shaft coasted at unchanged speed through that tick.
+Transfer resumed on another tooth.
+
+The third mount carried a removable stop with one remaining tooth,
+number 13. An obstructed insertion while moving failed without changing
+the checkpoint. After stopping, the third rotor turned −0.130218 rad
+to clear the flanks for insertion. All three trials held its brake
+capacity at 100 N m and applied the same 6 N m input.
+
+| Third rotor | Middle speed after 1 s, rad/s | Final torque from mesh, N m |
+|---|---:|---:|
+| Withdrawn | −1.220977 | 0 |
+| Seated blank with all teeth removed | −1.220922 | 0 |
+| Seated single tooth | 0 | 4.271790 |
+
+At stall the measured contact point was within 1 µm of both tooth
+outlines by an independent point-to-segment check. Its moment arm
+and normal impulse reproduced the reaction on the stop. The impulses
+on the middle shaft cancelled. From insertion to stall the input did
+0.152896 J of work. The stop slipped 0.000852 rad and dissipated
+0.085182 J. Normal contact accounted for 0.032862 J and implicit
+integration loss for 0.034853 J. These figures exclude the earlier
+service stops, which charged the train's kinetic energy to brake heat.
+
+Withdrawing the stop under unchanged drive restored middle-shaft speed
+to −0.606774 rad/s in 0.5 s. The seated branch stayed still with zero
+additional drive work or brake heat. This establishes a stationary
+service edit and a mounted spur obstruction on supported parallel
+axes. Fracture under power, a loose wedge, and continuous axial motion
+during insertion remain outside the trial.
+
+### Separate two-shaft controls
 
 An intact pinion transfers a normal impulse at tooth 17 during one
 60 Hz appointment in which its cut counterpart coasts without contact.
@@ -51,10 +96,8 @@ normal force and 0.5 friction coefficient then set the shaft brake
 capacity to 50 N m. Both shafts stall under drive and the brake absorbs
 6.77245 J. Removing the shoe restores useful output.
 
-**Partial obstruction evidence.** The cut is a replacement profile
-specified before motion. The shoe supplies a passive shaft load. Live
-tooth fracture, a third body lodged between teeth and the contact forces
-on that body remain untested.
+Here the cut profile is specified before motion. The shoe supplies a
+passive shaft load independently of the three-rotor obstruction trial.
 
 ## DRIVE-04 · Retained contact and fallback
 

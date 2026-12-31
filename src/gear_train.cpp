@@ -61,6 +61,23 @@ bool GearTrain::insert(bool seated) {
     stats={};
     return true;
 }
+bool GearTrain::removeDriverTooth(unsigned index) {
+    auto &g=rig.gears[0];
+    if(index>=g.teeth || state.speed!=Vec{}) return false;
+    auto bit=uint32_t{1}<<index;
+    if(rig.cut[0]&bit) return false;
+    auto cut=rig.cut[0]|bit;
+    auto replacement=gearProfile(g,0,cut);
+    // Removing material cannot introduce an overlap. Rebuild the mass
+    // before publishing the edited profile and discard old flank evidence.
+    shape[0]=std::move(replacement);
+    inertia.x=shape[0].rotor.inertia;
+    rig.cut[0]=cut;
+    margin[0]=0;
+    evidence={};
+    stats={};
+    return true;
+}
 void GearTrain::stop() {
     state.brakeHeat+=state.kinetic(inertia);
     state.speed={};
