@@ -3462,6 +3462,7 @@ struct Display {
 #include "light_check.inl"
 #include "wall_check.inl"
 #include "survey_optics.inl"
+#include "survey_light.inl"
 
 void benchmarkAssets(Game &g, Display &display, Vulkan &renderer, const std::filesystem::path &dir) {
     std::string prefix=g.style==Style::grid ? "asset-grid-" : "asset-mesh-";
@@ -4508,6 +4509,7 @@ int play(Style style, int argc, char **argv) {
         SetProcessDPIAware();
         bool scripted = argc == 3 && std::string(argv[1]) == "--tour";
         bool opticalStudy=argc==4 && std::string_view(argv[1])=="--survey-optics";
+        bool rayStudy=argc==4 && std::string_view(argv[1])=="--survey-light";
         auto dir = std::filesystem::absolute(argv[0]).parent_path();
         bool assetCheck = argc == 2 && std::string_view(argv[1])=="--asset-check";
         bool compare = argc==2 && std::string_view(argv[1])=="--surface-check";
@@ -4538,10 +4540,11 @@ int play(Style style, int argc, char **argv) {
         bool fallsTour=argc==2 && std::string_view(argv[1])=="--falls-study";
         bool waterTour=fallsTour || reachTour || twinTour || (argc==2 && std::string_view(argv[1])=="--terrain-water-study");
         bool control=strataControl || (argc==2 && std::string_view(argv[1])=="--terrain-geo1");
-        bool terrain=paceTerrain || survey || waterTour || control || (argc==2 && std::string_view(argv[1])=="--terrain");
+        bool terrain=rayStudy || paceTerrain || survey || waterTour || control || (argc==2 && std::string_view(argv[1])=="--terrain");
         bool geoStudy=argc==2 && std::string_view(argv[1])=="--geography-study";
         bool geography=geoStudy || (argc==2 && std::string_view(argv[1])=="--geography");
         auto shader = (dir / (geography?"geography.spv":terrain ? "terrain.spv" : modular ? "modules.comp.spv" : yard ? "yard.comp.spv" : surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
+        if(rayStudy)shader=(dir/"survey-rays.spv").string();
         auto prefix=(dir/(modular?"modules":yard?"yard":"surface")).string();
         if (argc == 2 && std::string(argv[1]) == "--array-bench") {
             Vulkan renderer(shader.c_str());
@@ -4651,7 +4654,7 @@ int play(Style style, int argc, char **argv) {
         g.profile.requested=policy;
         g.profile.cap=limiter.label();
         g.profile.right=terrain || geography;
-        bool baseline = scripted || opticalStudy || benchmark || policy==preview::Presentation::cpu;
+        bool baseline = rayStudy || scripted || opticalStudy || benchmark || policy==preview::Presentation::cpu;
         std::unique_ptr<Vulkan> backend;
         std::span<const uint32_t> fixed=assets.words;
         if(terrain)fixed={}; // F9 can switch the survey's seed and recipe.
@@ -4690,6 +4693,10 @@ int play(Style style, int argc, char **argv) {
             std::cout<<"Modules "<<g.kit->library.size()<<" types, "<<g.kit->plan.size()<<" pieces, "
                      <<g.kit->occupied<<" occupied, "<<g.kit->surfaces.bytes()<<" bytes, build and upload "
                      <<Profiler::elapsed(start)<<" ms, indirect "<<g.indirect<<std::endl;
+        }
+        if(rayStudy) {
+            surveyLight(g,display,renderer,argv[2],argv[3]);
+            return 0;
         }
         if(opticalStudy) {
             surveyOptics(g,display,renderer,argv[2],argv[3]);

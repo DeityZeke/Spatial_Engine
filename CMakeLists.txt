@@ -734,9 +734,16 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
     add_custom_command(OUTPUT "${geography_shader}"
         COMMAND "${GLSL_VALIDATOR}" -V "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/geography.comp" -o "${geography_shader}"
         DEPENDS games/clearing/geography.comp games/clearing/chart.glsl games/clearing/pixel.glsl VERBATIM)
+    set(terrain_sources games/clearing/terrain.comp games/clearing/forest.glsl games/clearing/fork.glsl
+        games/clearing/rock_view.glsl games/clearing/strata_view.glsl games/clearing/chart.glsl
+        games/clearing/chisel.glsl games/clearing/pixel.glsl)
+    add_custom_target(survey_rays
+        COMMAND "${GLSL_VALIDATOR}" -V -DSURVEY_RAYS=1 "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/terrain.comp"
+            -o "${CMAKE_CURRENT_BINARY_DIR}/survey-rays.spv"
+        DEPENDS ${terrain_sources} VERBATIM)
     add_custom_command(OUTPUT "${terrain_shader}"
         COMMAND "${GLSL_VALIDATOR}" -V "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/terrain.comp" -o "${terrain_shader}"
-        DEPENDS games/clearing/terrain.comp games/clearing/forest.glsl games/clearing/fork.glsl games/clearing/rock_view.glsl games/clearing/strata_view.glsl games/clearing/chart.glsl games/clearing/chisel.glsl games/clearing/pixel.glsl VERBATIM)
+        DEPENDS ${terrain_sources} VERBATIM)
     set(shader "${CMAKE_CURRENT_BINARY_DIR}/woodland.spv")
     set(inspection "${CMAKE_CURRENT_BINARY_DIR}/inspection.spv")
     set(raster)

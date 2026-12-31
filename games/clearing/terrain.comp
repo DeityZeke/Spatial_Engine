@@ -967,6 +967,21 @@ vec3 chamberSurface(vec3 d,float hit,vec3 behind) {
 }
 void main(){
     uvec2 xy=gl_GlobalInvocationID.xy;
+#ifdef SURVEY_RAYS
+    // The survey comparison shader uses the same terrain packet, frame and
+    // visibility functions as normal play. The probes never enter terrain.spv.
+    if(inspectMode==10.) {
+        vec3 result=vec3(0);
+        if(all(lessThan(xy,uvec2(128)))) {
+            vec3 p=eye+vec3((vec2(xy)+.5-64.)/32.,0.).xzy;
+            vec3 dir=beacon.xyz-p;
+            result=vec3(lampVisibility(p,vec3(0,1,0),normalize(dir),length(dir)),
+                        openAbove(ivec2(floor(p.xz)),p.y),interior(p));
+        }
+        outputPixel(xy.y*1920+xy.x,result);
+        return;
+    }
+#endif
     vec2 pix=vec2(xy)+.5-vec2(960,540);
     vec3 right=normalize(cross(vec3(0,1,0),forward));
     vec3 c;
@@ -1029,7 +1044,15 @@ void main(){
         if(samples>0u)c=windMarks(c,normalize(ray),depth<0.?1e6:depth);
         tile[gl_LocalInvocationIndex]=vec4(c,reliefDepth);
         barrier();
+#ifdef SURVEY_RAYS
+        // Red is the primary hit, green the selective coverage and blue
+        // a 4 by 4 retrace. Also sample unflagged edges across tile seams.
+        bool study=inspectMode==11. || inspectMode==12.;
+        float actualCoverage=depth<0.?0.:1.;
+        if((inspectMode==0. || study) && depth==reliefDepth && (depth<0. || depth>64.)) {
+#else
         if(inspectMode==0. && depth==reliefDepth && (depth<0. || depth>64.)) {
+#endif
             ivec2 local=ivec2(gl_LocalInvocationID.xy);
             bool edge=false;
             vec3 ground=c;
@@ -1047,8 +1070,27 @@ void main(){
                     if(mountain(normalize(ray+right*shift.x+up*shift.y)))coverage+=.25;
                 }
                 c=mix(sky(normalize(ray)),ground,coverage);
+#ifdef SURVEY_RAYS
+                actualCoverage=coverage;
+#endif
             }
         }
+#ifdef SURVEY_RAYS
+    if(inspectMode==11. || inspectMode==12.) {
+        bool closeView=inspectMode==12.;
+        float primary=float(depth>=0. && (!closeView || depth<32.));
+        c=vec3(primary,closeView?primary:actualCoverage,primary);
+        if((xy.x&3u)==1u && (xy.y&3u)==1u) {
+            c.b=0.;
+            [[dont_unroll]] for(int j=0;j<16;++j) {
+                vec2 delta=(vec2(j&3,j>>2)-1.5)*.25;
+                vec3 normal;int code;float through;
+                float h=trace(normalize(ray+right*delta.x+up*delta.y),normal,code,through);
+                if(h>=0. && (!closeView || h<32.))c.b+=.0625;
+            }
+        }
+    }
+#endif
     }
     vec2 q=abs(pix);
     if(hudOn>.5 && min(q.x,q.y)<2. && max(q.x,q.y)<11. && max(q.x,q.y)>2.)
