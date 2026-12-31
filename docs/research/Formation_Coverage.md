@@ -1,6 +1,6 @@
 # Formation coverage in Terrain and Geography
 
-WQ6 · [Design catalogue](Geographical_Formations.md) · [Regional choices](Regional_Associations.md#regional-trials) · [Western territories](../../benchmarks/results/Territories_CPU.md) · [Eastern districts](../../benchmarks/results/Regional_CPU.md) · [Capability inventory](../Capability_Inventory.md#terrain-and-geology)
+WQ7 · [Design catalogue](Geographical_Formations.md) · [Regional choices](Regional_Associations.md#regional-trials) · [Western territories](../../benchmarks/results/Territories_CPU.md) · [Eastern districts](../../benchmarks/results/Regional_CPU.md) · [Wild terrain](../../benchmarks/results/WQ7_Landforms.md) · [Capability inventory](../Capability_Inventory.md#terrain-and-geology)
 
 Use this page to find **which variant exists, where to try it and what has been checked**. The design catalogue owns all names and proposals. Each ID below includes the whole proposal by reference. The status applies only to the variant described here. The [64 acceptance criteria](../Implementation_Status.md) and engine capability inventory retain their own evidence and maturity.
 
@@ -11,21 +11,21 @@ Count each ID once per column. The same form may occur in several places, and on
 <!-- formation totals -->
 | Family | IDs | Trial or verified | Family recipe | Headless | Geography | Terrain | Edits | Verified | Active water | Active air |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| MT | 14 | 8 | 8 | 8 | 2 | 8 | 8 | 1 | 0 | 0 |
-| RK | 15 | 8 | 5 | 8 | 3 | 8 | 8 | 3 | 0 | 0 |
-| FL | 15 | 10 | 8 | 10 | 0 | 10 | 9 | 5 | 4 | 1 |
-| KA | 15 | 9 | 8 | 9 | 0 | 9 | 9 | 4 | 0 | 0 |
-| DR | 13 | 5 | 4 | 5 | 1 | 5 | 5 | 1 | 0 | 0 |
-| PL | 8 | 5 | 5 | 5 | 1 | 5 | 5 | 0 | 0 | 0 |
-| IC | 16 | 6 | 5 | 6 | 1 | 5 | 6 | 2 | 0 | 0 |
-| VO | 13 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| MT | 14 | 11 | 11 | 11 | 2 | 11 | 11 | 1 | 0 | 0 |
+| RK | 15 | 10 | 7 | 10 | 3 | 10 | 10 | 3 | 0 | 0 |
+| FL | 15 | 15 | 13 | 15 | 0 | 15 | 14 | 7 | 4 | 1 |
+| KA | 15 | 11 | 10 | 11 | 0 | 11 | 11 | 5 | 0 | 0 |
+| DR | 13 | 12 | 11 | 12 | 1 | 12 | 12 | 2 | 0 | 0 |
+| PL | 8 | 7 | 7 | 7 | 1 | 7 | 7 | 0 | 0 | 0 |
+| IC | 16 | 8 | 7 | 8 | 1 | 7 | 8 | 2 | 0 | 0 |
+| VO | 13 | 8 | 8 | 8 | 0 | 8 | 8 | 2 | 0 | 0 |
 | CO | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| WL | 9 | 2 | 1 | 2 | 0 | 2 | 2 | 2 | 0 | 0 |
-| Total | 132 | 53 | 44 | 53 | 8 | 52 | 52 | 18 | 4 | 1 |
+| WL | 9 | 5 | 4 | 5 | 0 | 5 | 5 | 3 | 0 | 0 |
+| Total | 132 | 87 | 78 | 87 | 8 | 86 | 86 | 25 | 4 | 1 |
 
-**35 trials and 18 scoped verifications** have a shape to inspect. Local editing applies to 51 IDs in Terrain and 1 more in Geography alone. The register also lists 8 related controls missing a key property and 71 proposals.
+**62 trials and 25 scoped verifications** have a shape to inspect. Local editing applies to 85 IDs in Terrain and 1 more in Geography alone. The register also lists 4 related controls missing a key property and 41 proposals.
 
-**31 catalogue IDs** describe variants on the eastern sheet. Of those, 20 have evidence only here. Look for DR-01, DR-03, DR-08, DR-12, FL-09, FL-14, IC-06, IC-07, IC-08, MT-01, MT-02, MT-03, MT-04, MT-06, PL-03, PL-04, PL-07, RK-08, WL-01, WL-08.
+**65 catalogue IDs** describe variants on the eastern sheet. Of those, 54 have evidence only here. Look for DR-01, DR-03, DR-04, DR-05, DR-06, DR-07, DR-08, DR-09, DR-10, DR-11, DR-12, FL-03, FL-07, FL-09, FL-10, FL-12, FL-14, FL-15, IC-03, IC-04, IC-06, IC-07, IC-08, KA-08, KA-10, MT-01, MT-02, MT-03, MT-04, MT-06, MT-07, MT-08, MT-10, PL-03, PL-04, PL-05, PL-07, PL-08, RK-03, RK-08, RK-10, VO-03, VO-04, VO-05, VO-06, VO-07, VO-08, VO-09, VO-10, WL-01, WL-03, WL-04, WL-07, WL-08.
 
 **14 catalogue IDs** also occur in the [western survey](#western-survey). Look for FL-06, FL-08, FL-11, IC-01, IC-05, KA-01, KA-03, KA-04, KA-06, KA-07, KA-09, KA-11, MT-12, PL-01. Count the eastern and western versions of FL-08 once in the overall total.
 
@@ -64,6 +64,8 @@ WQ4 uses [procedural, excavatable columns](../../src/territories.cpp) on the wes
 
 ### Eastern landscape
 
+The [wild recipe](../../examples/landforms.cpp) pairs six new districts with the earlier mountain shape. Start in Willow Reach and use **Apostrophe** to tour a meander, a hanging valley, limestone pavement, a volcanic field, sandstone slots and fans, a playa and an expanded sand sheet. [Tests and measurements](../../benchmarks/results/WQ7_Landforms.md) cover the accepted station surface on three seeds. All new districts use the existing cover and grading rules. Their channels, pools and volcanic vents describe relief alone. [Crown Massif water](../../benchmarks/results/Crown_Water.md) uses a separate bounded catchment.
+
 In fresh WQ3 worlds the [regional profiles](../../benchmarks/results/Regional_CPU.md) add drumlins and kettles around a winding esker, low hummocks over a shallow clay bowl and transverse dunes below sandstone bluffs. Ordinary grading applies throughout their interiors. Use **Page Up** and press **,** once for Amber Sands, again for Reed Hollow and a third time for Kettle Vale. Earlier saves keep their original terrain. Only a [bounded reach](../../tests/dry_fork.cpp) of the wash carries the new flowing water. That reach has its own controls and a protected grading margin.
 
 [LandscapePlan](../../examples/landscape.hpp) drives [station generation](../../examples/landscape.cpp). The eight original placement kinds feed the surrounding profiles. Peaks and spurs reinforce a wandering mountain spine. Gullies cut across rock and soil. Mesas and fins rise out of dissected terrain. Knolls, hollows and tors interrupt rolling ground. The gravel wash, benches and broad slopes are continuous controls across tile edges. [Tile checks](../../tests/landscape.cpp) and [population measurements](../../benchmarks/results/Landscape_CPU.md) compare these results with direct generation. Count placements separately from accepted relief. An overlapping, flattened or blended input need not yield a unique hill.
@@ -96,10 +98,10 @@ The [Terrain tools](../../games/clearing/uplands.cpp) lower eligible interior st
 | MT-04 | Ridgeline, mountain spur | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Slanted tapering spurs](#eastern-landscape) on one mountain front. |
 | MT-05 | Saddle, pass, col | Trial | Family | Yes | 1 | East | Mixed | Both | Both | — | — | [Saddle on the third fin](#geography-laboratory) and East skyline lows. Walking passes unverified. |
 | MT-06 | Foothills, piedmont | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Decaying shoulder](#eastern-landscape) between the spine and lower relief. No fan deposits. |
-| MT-07 | Mountain escarpment, steep face | Planned | — | — | — | — | — | — | — | — | — | — |
-| MT-08 | Plateau, high plain | Planned | — | — | — | — | — | — | — | — | — | — |
+| MT-07 | Mountain escarpment, steep face | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A stepped sandstone mountain front. Joint width and cap retreat vary along the strike. |
+| MT-08 | Plateau, high plain | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · The gently tilted top of the table between incisions. No measured walking route. |
 | MT-09 | Mesa, butte | Trial | Family | Yes | 4 | Red, East | Mixed | Both | Both | — | — | [Terraced mesas](#earlier-survey) and [stepped remnants](#eastern-landscape). Buried bed correlation remains open. |
-| MT-10 | Inselberg, residual mountain | Planned | — | — | — | — | — | — | — | — | — | — |
+| MT-10 | Inselberg, residual mountain | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · An isolated, resistant granite mass above a gravel pediment. Buried contacts remain open. |
 | MT-11 | Dome mountain | Planned | — | — | — | — | — | — | — | — | — | — |
 | MT-12 | Folded mountains, cuesta, hogback | Trial | Family | Yes | — | West | Cells | World | World | — | — | [Folded Hills](../../src/territories.cpp) uses dipping resistant faces and long backs, with a shared perturbation of the subsurface bands. |
 | MT-13 | Fault-block mountains, horst and graben | Planned | — | — | — | — | — | — | — | — | — | — |
@@ -113,14 +115,14 @@ The [Terrain tools](../../games/clearing/uplands.cpp) lower eligible interior st
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | RK-01 | Cliff, bluff, crag, rock face | Trial | Family | Yes | — | Red, East | Mixed | World | World | — | — | [Cliff shoulders](#earlier-survey) and stepped eastern rock faces. Local cuts in Red and grades in East. |
 | RK-02 | Fault scarp | Related | — | — | — | — | — | — | — | — | — | [Fault relief](../../src/geology.cpp) lacks a matching offset of a measured marker bed. |
-| RK-03 | Jointed cliff, exposed fractures, fissures and crevices | Related | — | — | — | — | — | — | — | — | — | [Mesa notches](../../benchmarks/results/Fit.md) do not establish an open fracture set. |
+| RK-03 | Jointed cliff, exposed fractures, fissures and crevices | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · Two intersecting sets of open cuts in the sandstone table. Compare the earlier [mesa notches](../../benchmarks/results/Fit.md). No closed fractures. |
 | RK-04 | Fins, slabs, projecting spines | Verified | Family | Yes | 1 | East | Mixed | Both | Both | — | — | [Analytic cap and volume](../../tests/ridge.cpp) for the straight fin. East has elongated ribs. |
 | RK-05 | Columnar jointing, polygonal columns | Trial | Site | Yes | — | Gorge | Beds | World | World | — | — | [Angular pillars](#earlier-survey) with joined bases. Internal joint opening remains untested. |
 | RK-06 | Pinnacle, needle, spire, stone pillar, rock tower | Verified | Family | Yes | 4 | Red | Beds | Both | Both | — | — | [Two-plane tower intersection](../../tests/geography.cpp) at the skirt. [Red outcrop](../../benchmarks/results/Tower.md) reuses the profile. |
 | RK-07 | Ledges, natural stair-like strata | Trial | Family | Yes | 4 | Gorge, Red, East | Mixed | Both | Both | — | — | [Setback ledges](#earlier-survey) on the apron and mesa. The East steps model relief alone. |
 | RK-08 | Tor, rounded granite dome, weathered rock mass | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Rounded tor](#eastern-landscape) with granite exposed at stronger rises. No joint geometry. |
 | RK-09 | Balanced rock, pedestal rock, mushroom rock | Planned | — | — | — | — | — | — | — | — | — | — |
-| RK-10 | Hoodoo | Planned | — | — | — | — | — | — | — | — | — | — |
+| RK-10 | Hoodoo | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A line of residuals with variable caps, split stems and stepped aprons. Caps stay attached. |
 | RK-11 | Natural arch or window | Verified | Site | Yes | — | Gorge, Red | Beds | World | World | — | — | [Separate routes above and below the arch](../../tests/terrain_view.cpp). |
 | RK-12 | Stream-cut natural bridge | Related | — | — | — | — | — | — | — | — | — | [Dry bridge](../../examples/strata_site.hpp) lacks an identifiable abandoned meander. |
 | RK-13 | Overhang, rock shelter, alcove | Related | — | — | — | — | — | — | — | — | — | [Through vault](../../benchmarks/results/Gorge.md) gives a roof control. Blind recess comparison pending. |
@@ -135,19 +137,19 @@ The [Terrain tools](../../games/clearing/uplands.cpp) lower eligible interior st
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | FL-01 | Broad valley, narrow valley, V-shaped valley | Trial | Family | Yes | — | Base, East | Mixed | World | World | — | — | [Declining valley axis](../../src/geology.cpp) and [Dry Fork](#eastern-landscape). GEO1 metre cuts and local East grades. |
 | FL-02 | Canyon, gorge, barranca | Trial | Site | Yes | — | Gorge, Red | Beds | World | World | — | — | [Dry gorge](#earlier-survey) and winding lower canyon. No automatic current. |
-| FL-03 | Slot canyon | Planned | — | — | — | — | — | — | — | — | — | — |
+| FL-03 | Slot canyon | Verified | Family | Yes | — | East | Sheet | World | World | Dry | — | [Triangle checks](../../tests/landforms.cpp) · The central slot has gravel below paired shoulders over 26 m higher, 12 m to either side, on 33 consecutive sections. No undercut. |
 | FL-04 | Ravine, gully, tributary notch | Verified | Family | Yes | — | Base, East | Mixed | World | World | Air | Air | [GEO1 gully](../../tests/terrain_air.cpp) only for airflow and roof edits. East adds dry gullies. |
 | FL-05 | Intermittent channel, dry wash, wadi, dry riverbed | Verified | Family | Yes | — | Red, East | Mixed | World | World | Water | Water | [Gravel bed](../../tests/landscape.cpp) falls over 311 rows. One [128 m segment](../../tests/dry_fork.cpp) carries finite liquid. Red has a [dry hollow](../../benchmarks/results/Seam.md). |
 | FL-06 | River valley, meander belt and stream channel | Trial | Family | Yes | — | Base, West | Cells | World | World | — | — | [Curved incised corridor](../../tests/geology.cpp), tested for a downstream drop only. [Great Bend](../../src/territories.cpp) adds a dry incision on a low plain. |
-| FL-07 | Alluvial fan, merged fans or bajada | Planned | — | — | — | — | — | — | — | — | — | — |
+| FL-07 | Alluvial fan, merged fans or bajada | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · Three sediment wedges below the slots. Widening lobes have diverging grooves and finer toes. Deposit thickness is fixed. |
 | FL-08 | Floodplain and natural levees | Verified | Family | Yes | — | East, West | Mixed | World | World | Water | Water | [Dry Fork](../../tests/delta.cpp) checks the crossing over a raised bank and receipt on a floodplain. [Great Bend](../../src/territories.cpp) has separate dry levees. |
 | FL-09 | River terrace, gravel terrace | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Dry Fork benches](#eastern-landscape). Gravel cover, no graded fill history. |
-| FL-10 | Point bar, gravel bar, braided reach | Planned | — | — | — | — | — | — | — | — | — | — |
+| FL-10 | Point bar, gravel bar, braided reach | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A lens of gravel rises inside the meandering dry bed. Hydraulic reconnection remains open. |
 | FL-11 | Oxbow depression, abandoned channel, chute cutoff | Trial | Family | Yes | — | West | Cells | World | World | — | — | [Old Channel](../../src/territories.cpp) forms a curved clay depression beside the younger incision. [Four transects](../../tests/territories.cpp) check an open neck and a drop greater than two metres. Hydraulic isolation remains untested. |
-| FL-12 | Waterfall escarpment and plunge pool | Related | — | — | — | — | — | — | — | — | — | [Cascade](../../benchmarks/results/Ridge.md) models falls over steps. A scoured plunge pool remains open. |
-| FL-13 | Watershed divide, drainage saddle, linked basins | Verified | Family | Yes | — | Base, East | Mixed | World | World | Water | Water | [GEO1 divide](../../tests/twin_pools.cpp) and [High Tarns](../../tests/lakes.cpp). [Reed Hollow](../../tests/watershed.cpp) discovers multiple depressions and passes on one bounded sheet. |
+| FL-12 | Waterfall escarpment and plunge pool | Verified | Family | Yes | — | East | Sheet | World | World | Dry | — | [Triangle checks](../../tests/landforms.cpp) · A drop from a hanging sill to a scoured depression closed at 121 m. The [earlier cascade](../../benchmarks/results/Ridge.md) retains its separate flows. |
+| FL-13 | Watershed divide, drainage saddle, linked basins | Verified | Family | Yes | — | Base, East | Mixed | World | World | Water | Water | [GEO1 divide](../../tests/twin_pools.cpp) and [High Tarns](../../tests/lakes.cpp). [Reed Hollow](../../tests/watershed.cpp) discovers multiple depressions and passes on one bounded sheet. [Crown Massif](../../tests/crown_water.cpp) includes a natural spill and an editable pass across independent sheets. |
 | FL-14 | Closed basin | Verified | Site | Yes | — | East | Sheet | — | Stock | Water | Water | [Third pond](../../tests/lakes.cpp), isolated within the supported stages. No subterranean drains in this owner. |
-| FL-15 | Crevasse splay | Planned | — | — | — | — | — | — | — | — | — | — |
+| FL-15 | Crevasse splay | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A sand lobe spreads through a break in the natural levee. No sediment transfer or buried floodplain inventory. |
 
 ### Underground and karst
 
@@ -162,9 +164,9 @@ The [Terrain tools](../../games/clearing/uplands.cpp) lower eligible interior st
 | KA-05 | Underground canyon, channel and basin | Related | — | — | — | — | — | — | — | — | — | [Dry wash under the vault](../../benchmarks/results/Seam.md) lacks a second incision inside a wider route. |
 | KA-06 | Shaft, vertical chimney, skylight | Verified | Family | Yes | — | Base, Gorge, Red, West | Mixed | World | World | — | — | [GEO1 shaft reachability](../../tests/geology.cpp), [shaped skylights](#earlier-survey) and [open and roofed portions of a new chamber](../../tests/territories.cpp). |
 | KA-07 | Sinkhole, doline, natural well | Trial | Family | Yes | — | West | Cells | World | World | — | — | [Doline field](../../src/territories.cpp) uses irregular clay-floored basins on limestone. A dip alone supplies no evidence of a connection. |
-| KA-08 | Coalescing depressions, large enclosed karst plain | Planned | — | — | — | — | — | — | — | — | — | — |
+| KA-08 | Coalescing depressions, large enclosed karst plain | Verified | Family | Yes | — | East | Sheet | World | World | Dry | — | [Triangle checks](../../tests/landforms.cpp) · Overlapping elongated hollows with a closed clay-floored depression in the carbonate belt at 127 m. No underground drains. |
 | KA-09 | Tower karst, cones, karst pinnacles and stone forest | Trial | Family | Yes | — | West | Cells | World | World | — | — | [Cone Karst](../../benchmarks/results/Watershed.md) varies spacing, fluting, height and flank breadth. Stone forests remain open. |
-| KA-10 | Limestone pavement, clints and grikes | Planned | — | — | — | — | — | — | — | — | — | — |
+| KA-10 | Limestone pavement, clints and grikes | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · Limestone blocks between intersecting joint cuts. Some gravel-filled grikes. No through caverns. |
 | KA-11 | Cave columns, stalactites, stalagmites | Trial | Family | Yes | — | West | Cells | World | World | — | — | [Opposing limestone tips](../../src/territories.cpp) intrude into the generated void, with one joined pair. Growth and mineral transport remain open. |
 | KA-12 | Flowstone, draped mineral sheets and curtains | Planned | — | — | — | — | — | — | — | — | — | — |
 | KA-13 | Underground terraces and rimstone dams | Planned | — | — | — | — | — | — | — | — | — | — |
@@ -180,14 +182,14 @@ The [Terrain tools](../../games/clearing/uplands.cpp) lower eligible interior st
 | DR-01 | Sand sheet, sand sea or erg | Trial | Site | Yes | — | East | Sheet | World | World | — | — | [Amber Sands](../../benchmarks/results/Regional_CPU.md) has finite sand cover over granite. Thickness is fixed. |
 | DR-02 | Crescent or barchan dune | Trial | Family | Yes | 2 | Red | Beds | Both | Both | — | — | [Curved asymmetric dunes](#geography-laboratory), repeated with different spans. No migration. |
 | DR-03 | Transverse dune ridges | Verified | Family | Yes | — | East | Sheet | World | World | — | — | Six [crests on a fixed line](../../tests/landscape.cpp) have steeper east faces. No sand transport. |
-| DR-04 | Longitudinal or linear dunes | Planned | — | — | — | — | — | — | — | — | — | — |
-| DR-05 | Parabolic dune and blowout | Planned | — | — | — | — | — | — | — | — | — | — |
-| DR-06 | Star and reversing dunes | Planned | — | — | — | — | — | — | — | — | — | — |
-| DR-07 | Interdune hollow, oasis-supporting depression | Planned | — | — | — | — | — | — | — | — | — | — |
+| DR-04 | Longitudinal or linear dunes | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A set of low, approximately parallel sand ridges aligned with transport across the sheet. |
+| DR-05 | Parabolic dune and blowout | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A deflation hollow near the sand margin. Two arms trail the advancing nose. |
+| DR-06 | Star and reversing dunes | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · Unequal radial arms meet at a common star crest. No reversing transport. |
+| DR-07 | Interdune hollow, oasis-supporting depression | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A silty pocket between two long crests. No spring or groundwater. |
 | DR-08 | Yardang, wind-shaped rock ridge | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Asymmetric fins](#eastern-landscape) with short nose and tapering tail. No wind erosion. |
-| DR-09 | Desert pavement, gravel plain, rocky desert | Planned | — | — | — | — | — | — | — | — | — | — |
-| DR-10 | Pediment and mountain front | Planned | — | — | — | — | — | — | — | — | — | — |
-| DR-11 | Playa, dry lake bed, salt flat | Planned | — | — | — | — | — | — | — | — | — | — |
+| DR-09 | Desert pavement, gravel plain, rocky desert | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A low gravel plain around the dry lake bed and open windows between sand ridges. |
+| DR-10 | Pediment and mountain front | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A low-gradient apron below the table front, interrupted by fans. Buried contacts remain open. |
+| DR-11 | Playa, dry lake bed, salt flat | Verified | Family | Yes | — | East | Sheet | World | World | Dry | — | [Triangle checks](../../tests/landforms.cpp) · The fine flat at the centre of a closed dry basin. The 74 m contour encloses at least 700 stations in one component. No salt deposit. |
 | DR-12 | Badlands | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Ochre Bluffs](#eastern-landscape), incised relief and isolated remnants. Continuous marker beds remain open. |
 | DR-13 | Coppice dune or nebkha | Planned | — | — | — | — | — | — | — | — | — | — |
 
@@ -201,10 +203,10 @@ The [Terrain tools](../../games/clearing/uplands.cpp) lower eligible interior st
 | PL-02 | Rolling plain, undulating grassland | Trial | Family | Yes | 3 | East | Mixed | Both | Both | — | — | [Meadow](#geography-laboratory) and [Rolling Downs](#eastern-landscape) with gentle height variation. |
 | PL-03 | Low hill, residual hill, isolated ridge | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Low knolls](#eastern-landscape) without a folded lens. |
 | PL-04 | Bedrock window, isolated rocky outcrop | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Local granite windows](#eastern-landscape) on tors. Simplified cover depth. |
-| PL-05 | Low escarpment, terrace edge | Planned | — | — | — | — | — | — | — | — | — | — |
+| PL-05 | Low escarpment, terrace edge | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A low riser follows the outer edge of the channel plain and tapers into rolling ground. |
 | PL-06 | Loess-like mantle and eroded slopes | Planned | — | — | — | — | — | — | — | — | — | — |
 | PL-07 | Seasonal hollow, shallow dry basin, prairie pothole | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Shallow rimmed hollows](#eastern-landscape). Individual closure has no guarantee. |
-| PL-08 | River corridor through open country | Related | — | — | — | — | — | — | — | — | — | [Dry Fork](#eastern-landscape) supplies a valley and terraces. Backwater links remain open. |
+| PL-08 | River corridor through open country | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · An inset dry meander winds through a broad meadow. Raised banks separate lower, fine-filled hollows. No active flow. |
 
 ### Ice and cold ground
 
@@ -214,8 +216,8 @@ The [Terrain tools](../../games/clearing/uplands.cpp) lower eligible interior st
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | IC-01 | U-shaped glacial trough, glacial valley | Trial | Family | Yes | — | West | Cells | World | World | — | — | [Ice Gate](../../src/territories.cpp) cuts a wide floor with rounded shoulders through rugged relief. |
 | IC-02 | Cirque, arête, horn | Verified | Family | Yes | 5 | — | Beds | Lab | Lab | — | — | [Winding arête](../../tests/geography.cpp) from intersecting planes. No cirque or ice simulation. |
-| IC-03 | Hanging valley | Planned | — | — | — | — | — | — | — | — | — | — |
-| IC-04 | Rounded rock, roche moutonnée and striations | Planned | — | — | — | — | — | — | — | — | — | — |
+| IC-03 | Hanging valley | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A shallower eastern tributary meets the glacial trough above a steep step. |
+| IC-04 | Rounded rock, roche moutonnée and striations | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · One rounded outcrop with a smooth upstream flank, shorter lee and shallow grooves parallel to the valley. |
 | IC-05 | Terminal, lateral and recessional moraines | Trial | Family | Yes | — | West | Cells | World | World | — | — | [Gravel ridges](../../src/territories.cpp) follow both former margins and form a broken terminal arc. No ice simulation. |
 | IC-06 | Drumlin field | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Kettle Vale](../../benchmarks/results/Regional_CPU.md) has twelve aligned hill contributions with tapering tails. |
 | IC-07 | Esker and outwash plain | Trial | Site | Yes | — | East | Sheet | World | World | — | — | [Gravel crest](../../benchmarks/results/Regional_CPU.md) gives way to a flatter gravel and sand apron. |
@@ -237,14 +239,14 @@ The [Terrain tools](../../games/clearing/uplands.cpp) lower eligible interior st
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | VO-01 | Shield volcano | Planned | — | — | — | — | — | — | — | — | — | — |
 | VO-02 | Stratovolcano, composite cone | Planned | — | — | — | — | — | — | — | — | — | — |
-| VO-03 | Cinder cone and volcanic crater | Planned | — | — | — | — | — | — | — | — | — | — |
-| VO-04 | Caldera, crater lake basin | Planned | — | — | — | — | — | — | — | — | — | — |
-| VO-05 | Maar, tuff ring | Planned | — | — | — | — | — | — | — | — | — | — |
-| VO-06 | Lava dome | Planned | — | — | — | — | — | — | — | — | — | — |
-| VO-07 | Lava plateau, flow field, solidified lobes | Planned | — | — | — | — | — | — | — | — | — | — |
-| VO-08 | Lava channel, lava tube, collapse pit | Planned | — | — | — | — | — | — | — | — | — | — |
-| VO-09 | Volcanic neck, plug, dyke or dike | Planned | — | — | — | — | — | — | — | — | — | — |
-| VO-10 | Broken lava, pressure ridge, tumulus | Planned | — | — | — | — | — | — | — | — | — | — |
+| VO-03 | Cinder cone and volcanic crater | Verified | Family | Yes | — | East | Sheet | World | World | Dry | — | [Triangle checks](../../tests/landforms.cpp) · An eccentric crater inside a granular flank cone. Closed at 215 m on three seeds. |
+| VO-04 | Caldera, crater lake basin | Verified | Family | Yes | — | East | Sheet | World | World | Dry | — | [Triangle checks](../../tests/landforms.cpp) · A lowered block within a dissected rim. The largest dry depression below 199 m encloses at least 500 stations. No lake water. |
+| VO-05 | Maar, tuff ring | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A low ejecta ring around a hollow cut into the volcanic flank. Gravel and clay proxies. |
+| VO-06 | Lava dome | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A blocky dome and talus skirt inside the collapsed rim. No extrusive material model. |
+| VO-07 | Lava plateau, flow field, solidified lobes | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · Two offset solid lobes extend down the breached flank. Granite proxies, no buried flow boundaries. |
+| VO-08 | Lava channel, lava tube, collapse pit | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A lowered channel between raised flow banks. No tube, roof or fluid. |
+| VO-09 | Volcanic neck, plug, dyke or dike | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A narrow granite plug and dyke ridge exposed on one flank. No subsurface intrusion contact. |
+| VO-10 | Broken lava, pressure ridge, tumulus | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · Curved pressure ridges on the exposed lobes. No loose blocks. |
 | VO-11 | Ash bed and buried relief | Planned | — | — | — | — | — | — | — | — | — | — |
 | VO-12 | Geothermal depression, mineral terraces | Planned | — | — | — | — | — | — | — | — | — | — |
 | VO-13 | Volcanic island | Planned | — | — | — | — | — | — | — | — | — | — |
@@ -278,11 +280,11 @@ The [Terrain tools](../../games/clearing/uplands.cpp) lower eligible interior st
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | WL-01 | Freshwater marsh basin | Verified | Site | Yes | — | East | Sheet | World | World | Dry | — | [Projected bounds](../../tests/landscape.cpp) confirm a broad clay shelf between 88 and 88.25 m. No water or reeds. |
 | WL-02 | Salt marsh, tidal creek and mudflat | Planned | — | — | — | — | — | — | — | — | — | — |
-| WL-03 | Swamp, backswamp, low forested wetland | Planned | — | — | — | — | — | — | — | — | — | — |
-| WL-04 | Floodplain wetland, oxbow and backwater | Planned | — | — | — | — | — | — | — | — | — | — |
+| WL-03 | Swamp, backswamp, low forested wetland | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A fine-floored depression behind the raised bank, interrupted by higher land and a splay. No stored water. |
+| WL-04 | Floodplain wetland, oxbow and backwater | Trial | Family | Yes | — | East | Sheet | World | World | — | — | [Wild recipe](../../benchmarks/results/WQ7_Landforms.md) · A fine-floored abandoned bend with unequal end plugs. No stage or flow evidence. |
 | WL-05 | Peatland, bog, raised peat surface | Planned | — | — | — | — | — | — | — | — | — | — |
 | WL-06 | Fen, patterned fen | Planned | — | — | — | — | — | — | — | — | — | — |
-| WL-07 | Seasonal pool, vernal pool, shallow depression | Related | — | — | — | — | — | — | — | — | — | [High Tarns](#eastern-landscape) provides a small pool without seasonal recharge or a wetland substrate. |
+| WL-07 | Seasonal pool, vernal pool, shallow depression | Verified | Family | Yes | — | East | Sheet | World | World | Dry | — | [Triangle checks](../../tests/landforms.cpp) · Shallow meadow depressions with clay floors. An enclosed component at 87.5 m on three seeds. Seasonal recharge remains open. |
 | WL-08 | Natural hummock, wetland island, soft bank | Verified | Family | Yes | — | East | Sheet | World | World | Dry | — | [Disconnected rises](../../tests/landscape.cpp) above 89 m in Reed Hollow. Dry mineral shapes only. |
 | WL-09 | Deltaic wetland plain and sediment lobes | Planned | — | — | — | — | — | — | — | — | — | — |
 
