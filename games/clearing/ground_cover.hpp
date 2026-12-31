@@ -7,10 +7,10 @@ namespace clearing {
 class Terrain;
 namespace flora {
 // A disposable neighbourhood of 8 m pages. Every 2 m square starts with
-// its vertical interval followed by 4 x 4 half-metre root supports.
+// its vertical interval, 16 plant records and the seeded row/column splits.
 // Relative word addresses live between the tree list and Crown water.
 using Word=std::uint32_t;
-constexpr unsigned start=1u<<20, pageWords=16*(2+2*16)+2, pages=64;
+constexpr unsigned start=1u<<20, patchWords=35,pageWords=16*patchWords+2,pages=64;
 constexpr unsigned models=start+pages*pageWords, variants=2;
 constexpr unsigned blocks=8*8*16;
 constexpr unsigned maxEnd=models+count*variants*blocks*33;

@@ -66,7 +66,8 @@ struct Site {
         case R::oldGrowth:case R::mixed:case R::foothills:case R::wetWood:{
             bool wet=region.area==R::wetWood;
             bool dark=region.area==R::oldGrowth || region.area==R::foothills;
-            if(pick<.31+.33*clump+(dark?.09:wet?-.22:0.))return litter;
+            if(pick<.24+.46*clump+(dark?.04:wet?-.22:0.))
+                return growth-.54*clump<-.45?count:litter;
             if(pick<.61+.25*growth-.31*clump)return fern;
             if(clump<-.25 && pick<.86)return scrub;
             return wet?sedge:pick<.82?clover:shortgrass;
@@ -111,9 +112,18 @@ void plant(Word *dst,int x0,int z0,const Ground &ground,R plan) {
     auto seed=plan.seed;
     Site site{plan.at(x,z),noise(x,z,7,seed+6),noise(x,z,23,seed+19),seed};
     bool excluded=std::abs(x+96)<68 && std::abs(z-640)<98;
+    // Three irregular boundaries on Z and three X boundaries per strip.
+    // The middle split never moves far enough for a root to cross a
+    // metre ownership edge. A small residual jitter breaks up alignments.
+    unsigned splits=dst[34]=hash(x0,z0,seed+127);
+    auto edge=[&](int n,int strip) {
+        int shift=n==0 || n==4?0:int((splits>>(6*strip+2*(n-1)))&3)*2-3;
+        return n*.5+shift/16.;
+    };
     for(int j=0;j<16;++j) {
         int i=2*x0+j%4,k=2*z0+j/4;
-        double u=i*.5+.25,v=k*.5+.25;
+        auto centre=[&](int n,int strip){return (edge(n,strip)+edge(n+1,strip))*.5;};
+        double u=x0+centre(j%4,1+j/4),v=z0+centre(j/4,0);
         auto &root=dst[2+j*2],&info=dst[3+j*2];
         root=info=0;
         if(excluded || std::abs(u)>=1999. || std::abs(v)>=1999.)continue;
@@ -122,7 +132,7 @@ void plant(Word *dst,int x0,int z0,const Ground &ground,R plan) {
         // Keep each clump inside its support, but scatter the root
         // within it. The shader contracts its span by the same amount.
         int dx=int((key>>4)&15)-8,dz=int((key>>8)&15)-8;
-        u+=dx/128.;v+=dz/128.;
+        u+=dx/160.;v+=dz/160.;
         double slope=0.;
         auto y=ground.elevation(u,v,slope);
         if(y>=223.)continue;
@@ -173,9 +183,9 @@ std::vector<unsigned> Cover::update(const Terrain &t,spatial::Vec eye,bool stati
         auto dst=packet.data()+id*pageWords;
         float lo=1000,hi=-1000;
         for(int b=0;b<16;++b) {
-            plant(dst+34*b,8*i+2*(b%4),8*j+2*(b/4),{t},R{seed});
-            lo=std::min(lo,std::bit_cast<float>(dst[34*b]));
-            hi=std::max(hi,std::bit_cast<float>(dst[34*b+1]));
+            plant(dst+patchWords*b,8*i+2*(b%4),8*j+2*(b/4),{t},R{seed});
+            lo=std::min(lo,std::bit_cast<float>(dst[patchWords*b]));
+            hi=std::max(hi,std::bit_cast<float>(dst[patchWords*b+1]));
         }
         dst[pageWords-2]=bits(lo);dst[pageWords-1]=bits(hi);
         origins[id]={i,j};
@@ -187,7 +197,7 @@ std::vector<unsigned> Cover::update(const Terrain &t,spatial::Vec eye,bool stati
         for(auto [x,y,z]:cuts) {
             unsigned id=((x&63)>>3)+8*((z&63)>>3);
             unsigned b=((x&7)>>1)+4*((z&7)>>1);
-            auto p=packet.data()+id*pageWords+34*b+2+4*(x&1)+16*(z&1);
+            auto p=packet.data()+id*pageWords+patchWords*b+2+4*(x&1)+16*(z&1);
             for(int j:{0,2,8,10})
                 if(y+1.7>=std::bit_cast<float>(p[j]))p[j+1]=0;
         }

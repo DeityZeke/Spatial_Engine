@@ -58,18 +58,27 @@ void sites(unsigned seed) {
         for(int k=z0*2;k<2*z0+128;++k)for(int i=x0*2;i<2*x0+128;++i) {
             unsigned page=((i&127)>>4)+8*((k&127)>>4);
             unsigned b=((i&15)>>2)+4*((k&15)>>2);
-            auto first=page*546+b*34;
+            auto first=page*562+b*35;
             auto index=first+2+2*(i&3)+8*(k&3);
             auto info=cover.packet.at(index+1);
             if(!info)continue;
             auto kind=Kind(((info&31)-1)/2);
             census.at(kind)++;
             double y=std::bit_cast<float>(cover.packet[index]),scale=((info>>8)&255)*.01;
-            check(y-.03125*scale>=std::bit_cast<float>(cover.packet[page*546+544])-.0001);
-            check(y+.96875*scale<=std::bit_cast<float>(cover.packet[page*546+545])+.0001);
+            check(y-.03125*scale>=std::bit_cast<float>(cover.packet[page*562+560])-.0001);
+            check(y+.96875*scale<=std::bit_cast<float>(cover.packet[page*562+561])+.0001);
             check(y-.03125*scale>=std::bit_cast<float>(cover.packet[first])-.0001);
             check(y+.96875*scale<=std::bit_cast<float>(cover.packet[first+1])+.0001);
-            double u=.25+.5*i+(int(info>>24&15)-8)/128.,v=.25+.5*k+(int(info>>28)-8)/128.;
+            auto root=[&](int index,int strip,unsigned code){
+                unsigned split=cover.packet[first+34]>>(strip*6);
+                double edge[]={0,.3125+(split&3)*.125,.8125+((split>>2)&3)*.125,
+                               1.3125+((split>>4)&3)*.125,2.};
+                int slot=index&3;
+                double p=(edge[slot]+edge[slot+1])*.5+(int(code)-8)/160.;
+                check(p>edge[slot] && p<edge[slot+1] && int(p)==slot/2);
+                return .5*(index-slot)+p;
+            };
+            double u=root(i,1+(k&3),info>>24&15),v=root(k,0,info>>28);
             if(kind==lily)check(std::abs(y-plan.stage(v))<1e-5);
             else if(t.eastern({u,0,v}))check(std::abs(y-t.uplands->top(u,v))<1e-4);
             else if(i%8==0 && k%8==0) {

@@ -2,29 +2,44 @@
 int coverStart(){return int(projection>>2)+256*3072+1048576;}
 int patchOffset(ivec2 block) {
     ivec2 page=(block>>2)&7,slot=block&3;
-    return 546*(page.x+8*page.y)+34*(slot.x+4*slot.y);
+    return 562*(page.x+8*page.y)+35*(slot.x+4*slot.y);
 }
-vec2 scatter(uint info){return (vec2((info>>24)&15u,info>>28)-8.)/128.;}
+vec2 scatter(uint info){return (vec2((info>>24)&15u,info>>28)-8.)/160.;}
+int segment(uint bits,float p,out float lo,out float hi) {
+    vec3 walls=vec3(.3125,.8125,1.3125)+.125*vec3((uvec3(bits)>>uvec3(0,2,4))&3u);
+    bool first=p<walls.y;
+    lo=first?(p<walls.x?0.:walls.x):(p<walls.z?walls.y:walls.z);
+    hi=first?(p<walls.x?walls.x:walls.y):(p<walls.z?walls.z:2.);
+    return first?(p<walls.x?0:1):(p<walls.z?2:3);
+}
+int patchCell(int id,ivec2 block,vec2 p,out vec2 lo,out vec2 hi) {
+    uint splits=words[id+34];
+    vec2 uv=p-vec2(block)*2.;
+    int row=segment(splits,uv.y,lo.y,hi.y);
+    int column=segment(splits>>(6*(row+1)),uv.x,lo.x,hi.x);
+    lo+=vec2(block)*2.;hi+=vec2(block)*2.;
+    return id+2+2*(column+4*row);
+}
 // A small contact shadow at the rooted base, faded with the clump.
 float soilShadow(vec2 p,float t) {
-    ivec2 cell=ivec2(floor(p*2.));
-    int id=coverStart()+patchOffset(cell>>2)+3+2*(cell.x&3)+8*(cell.y&3);
-    uint info=words[id];
+    ivec2 block=ivec2(floor(p*.5));
+    vec2 lo,hi;
+    uint info=words[patchCell(coverStart()+patchOffset(block),block,p,lo,hi)+1];
     if(info==0u)return 1.;
-    vec2 q=p-(vec2(cell)*.5+.25)-scatter(info);
-    float radius=.25-max(abs(scatter(info).x),abs(scatter(info).y));
-    return 1.-.62*(1.-smoothstep(.0,radius*radius,dot(q,q)))*(1.-smoothstep(12.,22.,t));
+    vec2 q=(p-(lo+hi)*.5-scatter(info))/((hi-lo)*.5-abs(scatter(info)));
+    float shade=(info&31u)>=23u?.15:.44;
+    return 1.-shade*(1.-smoothstep(0.,1.,dot(q,q)))*(1.-smoothstep(12.,22.,t));
 }
 
 // The ground library shares the half-space encoding and traversal used for
 // bark and leaves. Transform a ray to a 32 x 64 x 32 tuft. Parameter t stays
 // in metres throughout, even when the vertical scale changes.
-bool plantHit(int library,uint info,float bed,vec2 centre,vec3 ray,float near,float far,
+bool plantHit(int library,uint info,float bed,vec2 low,vec2 high,vec3 ray,float near,float far,
               out float hit,out float level,out vec3 normal,out uint pigment) {
     float scale=float((info>>8)&255u)*.01;
     vec2 jitter=scatter(info);
-    float span=1.-4.*max(abs(jitter.x),abs(jitter.y));
-    centre+=jitter;
+    vec2 span=2.*(high-low)-4.*abs(jitter);
+    vec2 centre=.5*(low+high)+jitter;
     vec3 inverse=treeInverse(ray);
     vec2 y=(bed-eye.y+scale*vec2(-.03125,.96875))*inverse.y;
     float begin=max(near,min(y.x,y.y)),end=min(far,max(y.x,y.y));
@@ -39,7 +54,7 @@ bool plantHit(int library,uint info,float bed,vec2 centre,vec3 ray,float near,fl
     vec3 o=eye+begin*ray;
     o=vec3(o.x-centre.x,(o.y-bed)/scale,o.z-centre.y);
     vec3 d=vec3(ray.x,ray.y/scale,ray.z);
-    if(swapXZ){o.xz=o.zx;d.xz=d.zx;}
+    if(swapXZ){o.xz=o.zx;d.xz=d.zx;span=span.yx;}
     o.xz*=flip/span;d.xz*=flip/span;
     // Work in four-voxel blocks from a local origin to keep the entry
     // calculation precise even on the other side of the survey.
@@ -85,13 +100,14 @@ vec3 plantLight(uint info,uint pigment,float level,vec3 n,vec3 ray,float t) {
     vec3 base=green;
     if(pigment==0u)base*=.61;
     if(pigment==2u)base=mix(green,vec3(.9,.89,.346),.28);
-    if(pigment==3u)base=kind==11u?vec3(.593,.31,.124):vec3(.795,.596,.26);
+    if(pigment==3u)base=kind==11u?mix(vec3(.315,.322,.092),vec3(.563,.265,.106),warmth):vec3(.795,.596,.26);
     if(pigment==4u)base=vec3(.32,.141,.061);
     if(pigment==5u)base=kind==9u?mix(vec3(.345,.19,.77),vec3(.71,.365,.84),float(model&1u)):
                               kind==12u?vec3(1.,.59,.71):vec3(1.,.959,.825);
     if(pigment==6u)base=vec3(1.,.565,.04);
     if(pigment==7u)base=vec3(1.,.878,.617);
-    float shade=shadow(p+sun*.45,t)*groveLight(p+sun*.14);
+    float shade=shadow(p+sun*.45,t);
+    if(shade>0.)shade*=groveLight(p+sun*.14);
     float side=abs(dot(n,sun));
     float top=kind==11u || kind==12u?.88:.4+.60*smoothstep(.01,.42,level);
     vec3 fill=vec3(.46,.55,.63)*(.95+.26*n.y);
@@ -103,14 +119,14 @@ vec3 plantSurface(vec3 ray,inout float depth,vec3 behind) {
     const float reach=22.;
     float end=depth<0.?reach:min(depth,reach);
     int first=coverStart();
-    int library=first+64*546;
+    int library=first+64*562;
     vec2 stepSide=step(vec2(0),ray.xz),inv=treeInverse(ray).xz;
     float t=0.,through=0.;
     [[dont_unroll]] for(int j=0;j<19 && t<end;++j) {
         ivec2 block=ivec2(floor((eye.xz+ray.xz*(t+.0006))*.5));
         if(t>=through) {
             ivec2 page=block>>2;
-            int span=first+546*((page.x&7)+8*(page.y&7))+544;
+            int span=first+562*((page.x&7)+8*(page.y&7))+560;
             vec2 edge=((vec2(page)+stepSide)*8.-eye.xz)*inv;
             through=min(end,min(edge.x,edge.y));
             vec2 range=eye.y+vec2(t,through)*ray.y;
@@ -125,14 +141,15 @@ vec3 plantSurface(vec3 ray,inout float depth,vec3 behind) {
         vec2 y=eye.y+vec2(t,next)*ray.y;
         if(min(y.x,y.y)<=treeReal(id+1) && max(y.x,y.y)>=treeReal(id)) {
             float q=t;
-            [[dont_unroll]] for(int k=0;k<9 && q<next;++k) {
-                ivec2 cell=ivec2(floor((eye.xz+ray.xz*(q+.0006))*2.));
-                vec2 edges=((vec2(cell)+stepSide)*.5-eye.xz)*inv;
+            // Four strips each with four independent X intervals.
+            [[dont_unroll]] for(int k=0;k<16 && q<next;++k) {
+                vec2 low,high;
+                int base=patchCell(id,block,eye.xz+ray.xz*(q+.0006),low,high);
+                vec2 edges=(mix(low,high,stepSide)-eye.xz)*inv;
                 float last=min(next,min(edges.x,edges.y));
-                int base=id+2+2*(cell.x&3)+8*(cell.y&3);
                 uint info=words[base+1];
                 float hit,level;vec3 n;uint pigment;
-                if(info!=0u && plantHit(library,info,treeReal(base),.5*vec2(cell)+.25,ray,q,last,hit,level,n,pigment)) {
+                if(info!=0u && plantHit(library,info,treeReal(base),low,high,ray,q,last,hit,level,n,pigment)) {
                     depth=hit;
                     return mix(plantLight(info,pigment,level,n,ray,hit),behind,smoothstep(12.,reach,hit));
                 }
