@@ -101,38 +101,106 @@ void carve(const Tree &tree,Species kind,Words &out,Words &tiles) {
 }
 
 
-// A 4x4x4 cell canopy patch references a small stand of folded leaf blades.
-// Wrap the stamps through every face so the border gets the same coverage
-// as the middle. Otherwise horizontal slices show through a stand of trees.
+// A patch repeats through all six faces. Fit in that same periodic space,
+// before unioning the leaves (which only keeps one facet per fine cell).
+using Samples=std::uint64_t;
+Samples bladeSamples(Word facetCode) {
+    // 4^3 interior test points per fine cell. These are volume estimates.
+    // An empty mask does not exclude slivers thinner than the sample spacing.
+    static const auto masks=[] {
+        std::array<Samples,8192> lut{};
+        for(int c=256;c<8192;++c) {
+            double u=double(c&15)/7.5-1.,v=double((c>>4)&15)/7.5-1.;
+            double w=1.-std::abs(u)-std::abs(v);
+            Vec n=w<0.?Vec{std::copysign(1.-std::abs(v),u),std::copysign(1.-std::abs(u),v),w}:Vec{u,v,w};
+            double cut=((c>>8)-16)/17.*sculpt::norm(n);
+            for(int i=0;i<64;++i) {
+                Vec p{(i%4-1.5)*.25,(i/16-1.5)*.25,(i/4%4-1.5)*.25};
+                if(c>=31*256 || dot(p,n)<=cut)lut[c]|=Samples(1)<<i;
+            }
+        }
+        return lut;
+    }();
+    return masks[facetCode&8191];
+}
+enum class Fit { original, ordered, prune, turn, space, sun };
+struct LeafCounts {
+    int blades{},adjusted{},removed{},shaded{},touched{},volume{},overlap{},crowded{};
+};
+struct Fragment {int index; Word value; double distance;};
+struct Blade {
+    std::vector<Fragment> cells;
+    int volume{},overlap{},crowded{};
+    void reset() {cells.clear();volume=overlap=crowded=0;}
+    // Allow small contacts at the attachment and ignore sub-sample grazes.
+    bool crosses() const {return overlap>32 && 20*overlap>volume;}
+    int score(bool spacing) const {return overlap*4+(spacing?crowded:0);}
+};
+
 struct SprayPatch {
     Words &out;
     size_t offset;
+    std::vector<Samples> occupied;
     std::array<float,32768> best;
-    explicit SprayPatch(Words &data):out(data),offset(out.size()) {
+    explicit SprayPatch(Words &data):out(data),offset(out.size()),occupied(32768) {
         best.fill(99.f);
         out.resize(offset+sprayStride);
     }
+    void put(const Fragment &f) {
+        int i=f.index;
+        if(f.distance>=best[i])return;
+        best[i]=float(f.distance);
+        unsigned shift=(i&1)*16;
+        auto &pair=out[offset+i/2];
+        pair=(pair&~(65535u<<shift))|(f.value<<shift);
+    }
     template<class Shape>
-    void stamp(Vec a,Vec b,double extent,double pigment,Shape sdf){
+    void stamp(Vec a,Vec b,Vec extent,double pigment,Shape sdf,Blade *candidate=nullptr) {
         int low[3],high[3];
-        for(int k=0;k<3;k++){
-            low[k]=int(std::floor(std::min(a[k],b[k])-extent-1));
-            high[k]=int(std::ceil(std::max(a[k],b[k])+extent+1));
+        for(int k=0;k<3;k++) {
+            low[k]=int(std::floor(std::min(a[k],b[k])-extent[k]-1));
+            high[k]=int(std::ceil(std::max(a[k],b[k])+extent[k]+1));
         }
         for(int y=low[1];y<high[1];y++)for(int z=low[2];z<high[2];z++)for(int x=low[0];x<high[0];x++) {
             int i=(x&31)+32*(z&31)+1024*(y&31);
             Vec p{x+.5,y+.5,z+.5};
             double d=sdf(p);
-            if(d>.87 || d>=best[i])continue;
+            if(d>.87)continue;
             auto slope=[&](Vec step){return sdf(p+step)-sdf(p-step);};
             Vec g{slope({.11,0,0}),slope({0,.11,0}),slope({0,0,.11})};
             Vec n=dot(g,g)>1.e-10?g*(1./sculpt::norm(g)):Vec{0,1,0};
             Word v=facet(n,-d,pigment);
             if(!v)continue;
-            best[i]=float(d);
-            unsigned shift=(i&1)*16;
-            auto &pair=out[offset+i/2];
-            pair=(pair&~(65535u<<shift))|(v<<shift);
+            if(candidate) {
+                Samples m=bladeSamples(v);
+                candidate->volume+=std::popcount(m);
+                candidate->overlap+=std::popcount(m&occupied[i]);
+                if(occupied[i])candidate->crowded+=std::popcount(m);
+                candidate->cells.push_back({i,v,d});
+            } else put({i,v,d});
+        }
+    }
+    // Optional experiment. Check the upper half of the local neighbourhood
+    // against earlier leaves. A blocked sample biases selection only.
+    bool shaded(const Blade &blade) const {
+        int covered=0;
+        for(size_t j=0;j<blade.cells.size();j+=7) {
+            int i=blade.cells[j].index;
+            for(int dy=2;dy<=9;++dy) {
+                if(occupied[(i+1024*dy)&32767]) {++covered;break;}
+            }
+        }
+        return covered*7>.84*blade.cells.size();
+    }
+    void accept(const Blade &blade,LeafCounts &s) {
+        ++s.blades;
+        s.volume+=blade.volume;
+        s.overlap+=blade.overlap;
+        s.crowded+=blade.crowded;
+        s.touched+=blade.crosses();
+        for(auto &f:blade.cells) {
+            occupied[f.index]|=bladeSamples(f.value);
+            put(f);
         }
     }
     // At intermediate distances a single slanted slab represents a group
@@ -155,10 +223,13 @@ struct SprayPatch {
     }
 };
 
-void bakeSprays(Words &out) {
+void bakeSprays(Words &out,Fit fit=Fit::space,std::array<LeafCounts,reed> *results=nullptr) {
     auto unit=[](Vec v){return v*(1./sculpt::norm(v));};
+    Blade blade,trial;
     for(unsigned species=0;species<reed;species++)for(int id=0;id<8;id++) {
         SprayPatch patch(out);
+        LeafCounts sink;
+        auto &counts=results?(*results)[species]:sink;
         bool needles=species==pine || species==fir || species==redwood;
         bool weeping=species==willow;
         Random rng{mix(193u+species*119u+id)};
@@ -170,28 +241,66 @@ void bakeSprays(Words &out) {
             Vec centre{16.*((k&1)+rng()),16.*(((k>>1)&1)+rng()),16.*((k>>2)+rng())};
             Vec start=centre-axis*10.,tip=centre+axis*6.;
             sculpt::Limb stem{start,tip,.65,.29};
-            patch.stamp(start,tip,1.,0.,[&](Vec p){return stem.distance(p);});
+            patch.stamp(start,tip,{1.,1.,1.},0.,[&](Vec p){return stem.distance(p);});
             int blades=needles?17:weeping?8:6;
             for(int j=0;j<blades;j++) {
                 double f=(j+rng()*.65)/blades;
-                Vec a=start+axis*(f*15.);
-                double roll=(j%2)*tau*.5+(rng()-.5)*(needles?2.9:1.45);
-                Vec dir=unit(axis*(.45+.95*f)+side*std::cos(roll)+lift*std::sin(roll));
-                Vec span=unit(cross(dir,lift+axis*(rng()-.5)));
-                Vec n=cross(span,dir);
+                double scatter=rng()-.5,tilt=rng()-.5;
+                double roll=(j%2)*tau*.5+scatter*(needles?2.9:1.45);
                 double len=(12.+2.4*rng())*(1.-f*.37);
                 double width=(needles?1.08:weeping?1.63:species==ash?2.49:3.24)*(.86+.31*rng());
-                double bow=(rng()-.65)*3.8;
-                patch.stamp(a,a+dir*len,width+2.,.22+.78*rng(),[&](Vec p) {
-                    Vec r=p-a;
-                    double u=dot(r,dir)/len,v=std::abs(dot(r,span));
-                    double edge=4*u*(1.-u);
-                    double w=width*edge;
-                    if(species==oak)w*=.87+.13*std::cos(22.*u);
-                    // A folded sheet with a raised central rib and a pointed tip.
-                    double h=dot(r,n)-.28*v-bow*u*(1.-u);
-                    return std::max({v-w,std::abs(h)-(.21+.18*ramp(.43,0.,v)),-u*len,(u-1.)*len});
-                });
+                double bow=(rng()-.65)*3.8,ink=.22+.78*rng();
+                double lean=.45+.95*f;
+                if(fit!=Fit::original) {
+                    // Flat, alternating redwood combs, radial pine tufts,
+                    // and two staggered ranks of shorter fir needles.
+                    if(species==redwood) {
+                        roll=(j%2)*tau*.5+.43*scatter;width*=.74;len*=.81;lean*=.66;
+                    } else if(species==pine) {
+                        roll=j*2.39996+.38*scatter;width*=.49;len*=1.14;lean+=.58;
+                    } else if(species==fir) {
+                        roll=(j%2)*tau*.5+(j%4<2?.49:-.49)+.51*scatter;
+                        width*=.65;len*=.78;
+                    } else if(species==acacia || species==ash) {
+                        roll=(j%2)*tau*.5+.65*scatter;
+                        width*=species==acacia?.78:.88;len*=.9;
+                    } else if(species==birch) {width*=.82;len*=.8;}
+                    if(needles)bow*=.21;
+                }
+                // Fitting never draws from the generator. Retried blades
+                // stay attached to their twig and cannot perturb later buds.
+                auto pose=[&](Blade &b,double turn,double slide) {
+                    b.reset();
+                    Vec a=start+axis*std::clamp(f*15.+slide,0.,15.9);
+                    Vec dir=unit(axis*lean+side*std::cos(roll+turn)+lift*std::sin(roll+turn));
+                    Vec span=unit(cross(dir,lift+axis*tilt)),n=cross(span,dir);
+                    auto margin=[&](int i){return std::abs(span[i])*(width+.87)+std::abs(n[i])*(.28*(width+.87)+.27*std::abs(bow)+1.26);};
+                    Vec pad{margin(0),margin(1),margin(2)};
+                    patch.stamp(a,a+dir*len,pad,ink,[&](Vec p) {
+                        Vec r=p-a;
+                        double u=dot(r,dir)/len,v=std::abs(dot(r,span));
+                        double w=width*4*u*(1.-u);
+                        if(species==oak)w*=.87+.13*std::cos(22.*u);
+                        double h=dot(r,n)-.28*v-bow*u*(1.-u);
+                        return std::max({v-w,std::abs(h)-(.21+.18*ramp(.43,0.,v)),-u*len,(u-1.)*len});
+                    },&b);
+                };
+                pose(blade,0,0);
+                bool spacing=fit>=Fit::space;
+                if(fit>=Fit::turn && (blade.crosses() || (spacing && 4*blade.crowded>blade.volume))) {
+                    bool moved=false;
+                    for(double sign:{1.,-1.}) {
+                        pose(trial,sign*(needles?.43:.63),sign*(needles?.33:.89));
+                        if(trial.score(spacing)<blade.score(spacing)) {
+                            std::swap(trial,blade);moved=true;
+                        }
+                        if(!blade.score(spacing))break;
+                    }
+                    counts.adjusted+=moved;
+                }
+                if(fit>=Fit::prune && blade.crosses()){++counts.removed;continue;}
+                if(fit==Fit::sun && blade.crowded && patch.shaded(blade)){++counts.shaded;continue;}
+                patch.accept(blade,counts);
             }
         }
         patch.reduce();

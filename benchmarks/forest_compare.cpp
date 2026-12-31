@@ -224,10 +224,76 @@ struct Plate {
         out.write(reinterpret_cast<const char*>(bgr.data()),bgr.size());
     }
 };
+// Independent integer octahedron decode and a complete census of the
+// subcell samples. In particular, sharing a parent cell need not mean a hit.
+bool verifyLeafSamples() {
+    for(int code=1;code<=31;code++)for(int i=0;i<256;i++) {
+        int x=(i%16)*2-15,y=(i/16)*2-15,z=15-std::abs(x)-std::abs(y);
+        if(z<0){x+=x>0?z:-z;y+=y>0?z:-z;}
+        double length=std::sqrt(double(x*x+y*y+z*z));
+        auto mask=bladeSamples((code<<8)|i);
+        for(int k=0;k<64;k++) {
+            int d=x*(k%4*2-3)+z*((k/4)%4*2-3)+y*(k/16*2-3);
+            if(((mask>>k)&1)!=(code==31 || 17*d<=8*(code-16)*length))return false;
+        }
+    }
+    return true;
+}
+
+int sprayStudy() {
+    if(!verifyLeafSamples())return 1;
+    using Clock=std::chrono::steady_clock;
+    std::cout<<"fit,species,accepted,adjusted,removed,shaded,intersecting,overlap_samples,samples,crowded_samples,"
+                "cells,clear_columns,layered_columns,bank_ms\n";
+    std::vector<Word> bank,selected;
+    std::array<LeafCounts,reed> baseline{};
+    std::array<int,reed> layers{};
+    const char *labels[]={"original","ordered","prune","turn","space","sun"};
+    for(auto fit:{Fit::original,Fit::ordered,Fit::prune,Fit::turn,Fit::space,Fit::sun}) {
+        std::array<LeafCounts,reed> stats{};
+        bank.clear();
+        auto begin=Clock::now();
+        bakeSprays(bank,fit,&stats);
+        double ms=std::chrono::duration<double,std::milli>(Clock::now()-begin).count();
+        if(fit==Fit::space)selected=bank;
+        for(unsigned s=0;s<reed;s++) {
+            auto c=stats[s];
+            int cells=0,clear=0,layered=0;
+            for(int id=0;id<8;id++)for(int col=0;col<1024;col++) {
+                int runs=0;bool last=false;
+                for(int y=0;y<32;y++) {
+                    int q=col+1024*y;
+                    unsigned v=(bank.at((s*8+id)*sprayStride+q/2)>>(16*(q&1)))&65535;
+                    cells+=(v>>13)!=0;
+                    runs+=v && !last;last=v!=0;
+                }
+                clear+=!runs;layered+=runs>1;
+            }
+            int count=(s==pine || s==fir || s==redwood?17:s==willow?8:6)*64;
+            if(c.blades+c.removed+c.shaded!=count || !cells || !layered || !clear)return 2;
+            if(fit>=Fit::prune && c.touched)return 3;
+            if(fit==Fit::original){baseline[s]=c;layers[s]=layered;}
+            if(fit==Fit::space) {
+                // Keep the layered appearance. Thinning alone must not
+                // qualify a crowded spray or make a species disappear.
+                auto old=baseline[s];
+                if(c.blades<count*.90 || !c.adjusted || layered*4<layers[s]*3 ||
+                   double(c.overlap)/c.volume>=double(old.overlap)/old.volume)return 4;
+            }
+            std::cout<<labels[int(fit)]<<','<<names[s]<<','<<c.blades<<','<<c.adjusted<<','<<c.removed<<','
+                     <<c.shaded<<','<<c.touched<<','<<c.overlap<<','<<c.volume<<','<<c.crowded<<','
+                     <<cells<<','<<clear<<','<<layered<<','<<ms<<'\n';
+        }
+    }
+    bank.clear();
+    bakeSprays(bank);
+    return selected==bank?0:5;
+}
 }
 
 int main(int argc,char **argv) {
-    if(argc!=2){std::cerr<<"Usage: forest_compare OUTPUT_DIRECTORY | --check | --density\n";return 2;}
+    if(argc!=2){std::cerr<<"Usage: forest_compare OUTPUT_DIRECTORY | --check | --density | --sprays\n";return 2;}
+    if(std::string_view(argv[1])=="--sprays")return sprayStudy();
     if(std::string_view(argv[1])=="--density")return densityStudy();
     bool check=std::string_view(argv[1])=="--check",failed=false;
     std::filesystem::path dir(argv[1]);
