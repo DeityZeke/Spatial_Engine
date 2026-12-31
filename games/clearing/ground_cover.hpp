@@ -10,10 +10,16 @@ namespace flora {
 // its vertical interval, 16 plant records and the seeded row/column splits.
 // Relative word addresses live between the tree list and Crown water.
 using Word=std::uint32_t;
-constexpr unsigned start=1u<<20, patchWords=35,pageWords=16*patchWords+2,pages=64;
+constexpr unsigned start=1u<<20, patchWords=35,pageWords=16*patchWords+2,across=14,pages=across*across;
 constexpr unsigned models=start+pages*pageWords, variants=2;
 constexpr unsigned blocks=8*8*16;
-constexpr unsigned maxEnd=models+count*variants*blocks*33;
+// X and Z elevations (32x64) and plan (32x32), four bits per texel.
+constexpr unsigned sheetWords=(2*width*height+width*width)/8;
+constexpr unsigned maxEnd=models+count*variants*(blocks*33+sheetWords);
+constexpr unsigned slot(int x,int z){
+    auto wrap=[](int v){return unsigned((v%int(across)+int(across))%int(across));};
+    return wrap(x)+across*wrap(z);
+}
 const std::vector<Word> &library();
 
 struct Cover {

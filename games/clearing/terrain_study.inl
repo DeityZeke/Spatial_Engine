@@ -291,6 +291,34 @@ void terrainStudy(Game &g,Display &display,Vulkan &renderer,const std::filesyste
         for(int i=0;i<7;++i) frame(name,i);
         frame(name,7,true);
     };
+    // Repeat a fixed patch at several ranges with the normal lens. The
+    // control suppresses intermediate and far vegetation on the same seed.
+    if(t.world().riverlands() && std::getenv("SPATIAL_FIELD_STUDY")) {
+        for(int key:{'G','E','T','F','S','O'}) {
+            g.riverTour(key);
+            const char *site=key=='G'?"prairie":key=='E'?"flowers":key=='T'?"marsh":
+                             key=='F'?"understory":key=='S'?"steppe":"overhead";
+            for(int k:{0,4}) {
+                g.plantStudy=k;
+                view(std::string(site)+(k?"-near":""));
+            }
+        }
+        for(auto site:{"meadow","grassland"}) {
+            if(std::string_view(site)=="meadow")g.riverTour('E');
+            else g.surveyFlight(1551.5,1764.5,1.6,-1.1,-.25);
+            auto aim=w.eye-Vec{0,1.3,0};
+            w.pitch=-.56;
+            for(int distance:{10,18,24,36,48,80,160,320}) {
+                w.eye=aim-w.forward()*double(distance);
+                for(int k:{0,4}) {
+                    g.plantStudy=k;
+                    view(std::string(site)+std::to_string(distance)+(k?"-near":""));
+                }
+            }
+        }
+        g.plantStudy=0;
+        return;
+    }
     t.visit(w,1);view("ridge");
     auto low=[&](int x,int z,double yaw,double pitch){
         w={{x+.5,t.world().surface(x,z)+2.4,z+.5},yaw,pitch};

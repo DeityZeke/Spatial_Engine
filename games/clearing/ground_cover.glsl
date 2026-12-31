@@ -1,8 +1,8 @@
 // Mirrored page, clump and model addresses from ground_cover.hpp.
 int coverStart(){return int(projection>>2)+256*3072+1048576;}
 int patchOffset(ivec2 block) {
-    ivec2 page=(block>>2)&7,slot=block&3;
-    return 562*(page.x+8*page.y)+35*(slot.x+4*slot.y);
+    ivec2 page=((block>>2)+280)%14,slot=block&3;
+    return 562*(page.x+14*page.y)+35*(slot.x+4*slot.y);
 }
 vec2 scatter(uint info){return (vec2((info>>24)&15u,info>>28)-8.)/160.;}
 int segment(uint bits,float p,out float lo,out float hi) {
@@ -87,6 +87,48 @@ bool plantHit(int library,uint info,float bed,vec2 low,vec2 high,vec3 ray,float 
     return false;
 }
 
+
+// For a clump only a few pixels across use the sculpt's three orthogonal
+// projections. Retain the root, orientation, size and gaps between tufts.
+// Intersection is in the same local frame as the near model.
+bool tuftSheet(int library,uint info,float bed,vec2 lo,vec2 hi,vec3 ray,float a,float b,
+               out float hit,out float level,out vec3 n,out uint pigment) {
+    float scale=float((info>>8)&255u)*.01;
+    vec2 jitter=scatter(info);
+    vec2 centre=.5*(lo+hi)+jitter;
+    vec2 span=2.*(hi-lo)-4.*abs(jitter);
+    vec3 origin=vec3(centre.x,bed,centre.y);
+    vec3 o=eye-origin;
+    vec3 inv=treeInverse(ray);
+    // Only admit the top projection for sufficiently steep views.
+    vec3 t=(vec3(0.,.10*scale,0.)-o)*inv;
+    vec2 flip=vec2((info&32u)!=0u?-1.:1.,(info&64u)!=0u?-1.:1.);
+    bool swapXZ=(info&128u)!=0u;
+    int model=int(info&31u)-1;
+    int first=library+26*1024+640*model;
+    hit=b;
+    [[unroll]] for(int i=0;i<3;++i) {
+        float d=t[i];
+        if(d<a || d>=hit || (i==1 && abs(ray.y)<.46))continue;
+        vec3 p=o+ray*d;
+        vec2 q=p.xz/span;
+        if(swapXZ)q=q.yx;
+        ivec2 k=ivec2(floor((flip*q+.25)*64.));
+        float h=p.y/scale+.03125;
+        if(any(lessThan(k,ivec2(0))) || any(greaterThanEqual(k,ivec2(32))) || h<0. || h>=1.)continue;
+        bool side=swapXZ?i==2:i==0;
+        int index=i==1?4096+k.x+32*k.y:(side?2048+k.y:k.x)+32*int(h*64.);
+        uint v=(words[first+index/8]>>uint(4*(index&7)))&15u;
+        if(v!=0u) {
+            hit=d;
+            level=h;
+            pigment=v-1u;
+        }
+    }
+    n=normalize(vec3(-ray.x,.62,-ray.z));
+    return hit<b;
+}
+
 vec3 plantLight(uint info,uint pigment,float level,vec3 n,vec3 ray,float t) {
     vec3 p=eye+ray*t;
     uint model=(info&31u)-1u,kind=model/2u;
@@ -116,17 +158,19 @@ vec3 plantLight(uint info,uint pigment,float level,vec3 n,vec3 ray,float t) {
 }
 
 vec3 plantSurface(vec3 ray,inout float depth,vec3 behind) {
-    const float reach=22.;
+    bool closeOnly=hudOn==-4.;
+    float reach=closeOnly?22.:47.;
     float end=depth<0.?reach:min(depth,reach);
     int first=coverStart();
-    int library=first+64*562;
+    int library=first+196*562;
     vec2 stepSide=step(vec2(0),ray.xz),inv=treeInverse(ray).xz;
     float t=0.,through=0.;
-    [[dont_unroll]] for(int j=0;j<19 && t<end;++j) {
+    [[dont_unroll]] for(int j=0;j<37 && t<end;++j) {
         ivec2 block=ivec2(floor((eye.xz+ray.xz*(t+.0006))*.5));
         if(t>=through) {
             ivec2 page=block>>2;
-            int span=first+562*((page.x&7)+8*(page.y&7))+560;
+            ivec2 slot=(page+280)%14;
+            int span=first+562*(slot.x+14*slot.y)+560;
             vec2 edge=((vec2(page)+stepSide)*8.-eye.xz)*inv;
             through=min(end,min(edge.x,edge.y));
             vec2 range=eye.y+vec2(t,through)*ray.y;
@@ -149,9 +193,21 @@ vec3 plantSurface(vec3 ray,inout float depth,vec3 behind) {
                 float last=min(next,min(edges.x,edges.y));
                 uint info=words[base+1];
                 float hit,level;vec3 n;uint pigment;
-                if(info!=0u && plantHit(library,info,treeReal(base),low,high,ray,q,last,hit,level,n,pigment)) {
-                    depth=hit;
-                    return mix(plantLight(info,pigment,level,n,ray,hit),behind,smoothstep(12.,reach,hit));
+                if(info!=0u) {
+                    float bed=treeReal(base);
+                    // Stagger the handoff by root. A tall reed keeps its
+                    // sculpt longer than a tiny, low growing clump.
+                    float stretch=float((info>>8)&255u)*.01;
+                    float swapAt=9.+5.*min(stretch,1.8)+5.*float((info>>24)&15u)/15.;
+                    bool detail=closeOnly || q<swapAt;
+                    bool seen;
+                    if(detail)seen=plantHit(library,info,bed,low,high,ray,q,last,hit,level,n,pigment);
+                    else seen=tuftSheet(library,info,bed,low,high,ray,q,last,hit,level,n,pigment);
+                    if(seen) {
+                        depth=hit;
+                        float fade=closeOnly?smoothstep(12.,22.,hit):smoothstep(28.,reach,hit);
+                        return mix(plantLight(info,pigment,level,n,ray,hit),behind,fade);
+                    }
                 }
                 q=max(q+.0004,last);
             }

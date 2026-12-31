@@ -36,16 +36,36 @@ void append(std::vector<Word> &out,const Model &model,unsigned index) {
     }
 }
 
+
+// Reproject the occupied cells of a sculpt into three fixed local planes.
+// One nibble per texel, zero for a gap and 1..8 for the material pigment.
+// Keep the foremost layer on the positive side of each axis. Both sides
+// share this silhouette. The original clipped model remains intact.
+void project(std::vector<Word> &data,const Model &m,unsigned model) {
+    auto write=[&](unsigned pixel,Cell v){
+        unsigned shift=4*(pixel%8);
+        Word &w=data[count*variants*blocks+model*sheetWords+pixel/8];
+        w=(w&~(15u<<shift))|((1u+(v>>13))<<shift);
+    };
+    for(unsigned y=0;y<height;++y)for(unsigned z=0;z<width;++z)for(unsigned x=0;x<width;++x)
+        if(auto v=m[x+width*(z+width*y)]) {
+            write(x+32*y,v);
+            write(2048+z+32*y,v);
+            write(4096+x+32*z,v);
+        }
+}
+
 const Bank &bank() {
     static const auto packed=[] {
         Bank b;
-        b.data.resize(count*variants*blocks);
+        b.data.resize(count*variants*(blocks+sheetWords));
         for(unsigned i=0;i<count*variants;++i) {
             auto model=sculpt(Kind(i/variants),i%variants);
             auto last=std::find_if(model.rbegin(),model.rend(),[](Cell v){return v!=0;});
             valid(last!=model.rend());
             int y=int(last.base()-model.begin()-1)/(width*width);
             b.top[i]=(y+1-2)/64.;
+            project(b.data,model,i);
             append(b.data,model,i);
         }
         valid(b.data.size()<=maxEnd-models);
@@ -193,11 +213,14 @@ std::vector<unsigned> Cover::update(const Terrain &t,spatial::Vec eye,bool stati
     bool reset=seed!=land.regionSeed() || revision!=land.revision() || stationsChanged;
     seed=land.regionSeed();
     revision=land.revision();
-    int x0=int(std::floor(eye.x/8))-4,z0=int(std::floor(eye.z/8))-4;
+    // Leave an eight-metre guard in the terrain cache for interpolation.
+    constexpr int span=int(across);
+    static_assert((span+2)*8==Terrain::span);
+    int x0=int(std::floor(eye.x/8))-span/2,z0=int(std::floor(eye.z/8))-span/2;
     if(packet.empty())packet.resize(pages*pageWords);
     std::vector<unsigned> changed;
-    for(int j=z0;j<z0+8;++j)for(int i=x0;i<x0+8;++i) {
-        unsigned id=(i&7)+8*(j&7);
+    for(int j=z0;j<z0+span;++j)for(int i=x0;i<x0+span;++i) {
+        unsigned id=slot(i,j);
         if(!reset && origins[id].x==i && origins[id].z==j)continue;
         changed.push_back(id);
         auto dst=packet.data()+id*pageWords;
@@ -213,9 +236,9 @@ std::vector<unsigned> Cover::update(const Terrain &t,spatial::Vec eye,bool stati
     if(!changed.empty() && land.count()) {
         // Avoid leaving floating vegetation above excavations. A deep
         // tunnel need not disturb intact cover at the same horizontal key.
-        auto cuts=land.removedCells({{8.*x0,-384.,8.*z0},{8.*x0+64.,560.,8.*z0+64.}});
+        auto cuts=land.removedCells({{8.*x0,-384.,8.*z0},{8.*(x0+span),560.,8.*(z0+span)}});
         for(auto [x,y,z]:cuts) {
-            unsigned id=((x&63)>>3)+8*((z&63)>>3);
+            unsigned id=slot(x>>3,z>>3);
             unsigned b=((x&7)>>1)+4*((z&7)>>1);
             auto p=packet.data()+id*pageWords+patchWords*b+2+4*(x&1)+16*(z&1);
             for(int j:{0,2,8,10})

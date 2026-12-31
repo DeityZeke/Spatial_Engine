@@ -24,6 +24,19 @@ Heights decode() {
     unsigned total=0,shaped=0;
     for(unsigned i=0;i<count*2;++i) {
         auto model=flora::sculpt(Kind(i/2),i&1);
+        // Trace from the positive face in each direction, independently of
+        // the library builder's overwrite order, including transparent gaps.
+        for(unsigned j=0;j<5120;++j) {
+            unsigned expected=0;
+            for(int a=j>=4096?63:31;a>=0 && !expected;--a) {
+                int u=j%32,v=(j%2048)/32;
+                int x=j<2048 || j>=4096?u:a,z=j<2048?a:j<4096?u:v,y=j<4096?v:a;
+                auto value=model[x+32*(z+32*y)];
+                if(value)expected=1+(value>>13);
+            }
+            unsigned k=count*2*1024+640*i+j/8;
+            check(((words.at(k)>>(4*(j&7)))&15)==expected);
+        }
         unsigned occupied=0;
         for(int y=0;y<64;++y)for(int z=0;z<32;++z)for(int x=0;x<32;++x) {
             auto ref=words.at(i*1024+x/4+8*(z/4)+64*(y/4));
@@ -57,19 +70,19 @@ void sites(unsigned seed,const Heights &top) {
         auto start=Clock::now();
         auto dirty=cover.update(t,eye,false);
         double ms=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
-        check(dirty.size()==64 && cover.update(t,eye,false).empty());
-        std::array<double,64*16> patchTop;
+        check(dirty.size()==196 && cover.update(t,eye,false).empty());
+        std::array<double,196*16> patchTop;
         patchTop.fill(-1000.);
-        int x0=int(std::floor(eye.x/8.))*8-32,z0=int(std::floor(eye.z/8.))*8-32;
-        for(int k=z0*2;k<2*z0+128;++k)for(int i=x0*2;i<2*x0+128;++i) {
-            unsigned page=((i&127)>>4)+8*((k&127)>>4);
+        int x0=int(std::floor(eye.x/8.))*8-56,z0=int(std::floor(eye.z/8.))*8-56;
+        for(int k=z0*2;k<2*z0+224;++k)for(int i=x0*2;i<2*x0+224;++i) {
+            unsigned page=(((i>>4)+280)%14)+14*(((k>>4)+280)%14);
             unsigned b=((i&15)>>2)+4*((k&15)>>2);
             auto first=page*562+b*35;
             auto index=first+2+2*(i&3)+8*(k&3);
             auto info=cover.packet.at(index+1);
             if(!info)continue;
             auto kind=Kind(((info&31)-1)/2);
-            census.at(kind)++;
+            if(i>=2*x0+48 && i<2*x0+176 && k>=2*z0+48 && k<2*z0+176)census.at(kind)++;
             double y=std::bit_cast<float>(cover.packet[index]),scale=((info>>8)&255)*.01;
             check(y-.03125*scale>=std::bit_cast<float>(cover.packet[page*562+560])-.0001);
             check(y-.03125*scale>=std::bit_cast<float>(cover.packet[first])-.0001);
@@ -96,7 +109,7 @@ void sites(unsigned seed,const Heights &top) {
         }
         // Every painted cell fits. Require tight bounds even on litter,
         // including pages with no plants or empty patches.
-        for(unsigned page=0;page<64;++page) {
+        for(unsigned page=0;page<196;++page) {
             double hi=-1000.;
             for(int b=0;b<16;++b) {
                 auto tip=patchTop[page*16+b];
@@ -113,13 +126,13 @@ void sites(unsigned seed,const Heights &top) {
         auto saved=cover.packet;
         eye.x+=8;
         t.prepare(eye);
-        check(cover.update(t,eye,false).size()==8);
+        check(cover.update(t,eye,false).size()==14);
         Cover cold;
         cold.update(t,eye,false);
         check(cold.packet==cover.packet);
         eye.x-=8;
         t.prepare(eye);
-        check(cover.update(t,eye,false).size()==8 && cover.packet==saved);
+        check(cover.update(t,eye,false).size()==14 && cover.packet==saved);
         return census;
     };
     auto before=t.world().checkpoint();
