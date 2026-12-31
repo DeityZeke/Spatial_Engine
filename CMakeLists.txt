@@ -753,6 +753,13 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
         message(FATAL_ERROR "Use -DSPATIAL_PREVIEW=OFF outside Windows")
     endif()
     find_program(GLSL_VALIDATOR NAMES glslang glslangValidator REQUIRED)
+    # Keep a comparison path for shader studies and glslang builds
+    # compiled without the SPIR-V optimizer.
+    option(SPATIAL_OPTIMIZE_TERRAIN "Optimize Terrain SPIR-V with glslang -Os" ON)
+    set(terrain_flags)
+    if(SPATIAL_OPTIMIZE_TERRAIN)
+        list(APPEND terrain_flags -Os)
+    endif()
     set(terrain_shader "${CMAKE_CURRENT_BINARY_DIR}/terrain.spv")
     set(geography_shader "${CMAKE_CURRENT_BINARY_DIR}/geography.spv")
     add_custom_command(OUTPUT "${geography_shader}"
@@ -762,11 +769,11 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
         games/clearing/rock_view.glsl games/clearing/strata_view.glsl games/clearing/chart.glsl
         games/clearing/chisel.glsl games/clearing/pixel.glsl)
     add_custom_target(survey_rays
-        COMMAND "${GLSL_VALIDATOR}" -V -DSURVEY_RAYS=1 "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/terrain.comp"
+        COMMAND "${GLSL_VALIDATOR}" -V ${terrain_flags} -DSURVEY_RAYS=1 "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/terrain.comp"
             -o "${CMAKE_CURRENT_BINARY_DIR}/survey-rays.spv"
         DEPENDS ${terrain_sources} VERBATIM)
     add_custom_command(OUTPUT "${terrain_shader}"
-        COMMAND "${GLSL_VALIDATOR}" -V "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/terrain.comp" -o "${terrain_shader}"
+        COMMAND "${GLSL_VALIDATOR}" -V ${terrain_flags} "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/terrain.comp" -o "${terrain_shader}"
         DEPENDS ${terrain_sources} VERBATIM)
     set(shader "${CMAKE_CURRENT_BINARY_DIR}/woodland.spv")
     set(inspection "${CMAKE_CURRENT_BINARY_DIR}/inspection.spv")
