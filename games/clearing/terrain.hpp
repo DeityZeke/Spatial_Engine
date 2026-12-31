@@ -7,6 +7,7 @@
 #include "../../examples/rock_site.hpp"
 #include "uplands.hpp"
 #include "terrain_air.hpp"
+#include "land_skin.hpp"
 #include "gallery_air.hpp"
 #include "harvest.hpp"
 #include "../../examples/terrain_air_site.hpp"
@@ -135,6 +136,8 @@ public:
     void visitEast(Walker &,unsigned pose);
     const Strata *formation() const {return layers?&*layers:nullptr;}
     Rock materialAt(Vec) const;
+    LandSkin skin(double x,double z) const;
+    double supportHeight(double x,double z) const;
     bool nearFormation(Vec p) const {return std::max(std::abs(p.x+96),std::abs(p.z-576))<48;}
     bool flatFacets{};
     unsigned landmark{};
@@ -203,6 +206,8 @@ private:
     save::Bytes landscapeRecord(const Walker &) const;
 
     Rock preparedCell(Cell) const;
+    std::optional<Target> skinRay(Vec eye,Vec d,double length,Picking) const;
+    Cell parcelAddress(Vec p) const;
     bool selectLakes{},selectReach{};
     Geology ground;
     std::optional<Strata> layers;

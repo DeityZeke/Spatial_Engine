@@ -57,7 +57,7 @@ double Uplands::bed(double x,double z,bool original) const {
     double u=(x-Map::x0)/Map::pitch,v=(z-Map::z0)/Map::pitch;
     int i=std::clamp(int(std::floor(u)),0,Map::n-2),j=std::clamp(int(std::floor(v)),0,Map::n-2);
     double a=std::clamp(u-i,0.,1.),b=std::clamp(v-j,0.,1.);
-    auto h=[&](int i,int j){return original?land().height(i,j):elevation(i,j);};
+    auto h=[&](int i,int j){return !live()?overview(i,j):original?land().height(i,j):elevation(i,j);};
     return (1-std::max(a,b))*h(i,j)+std::min(a,b)*h(i+1,j+1)+
            std::abs(a-b)*(a>=b?h(i+1,j):h(i,j+1));
 }

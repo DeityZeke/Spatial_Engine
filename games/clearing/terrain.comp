@@ -114,9 +114,105 @@ int cachedMaterial(ivec3 p) {
 int material(ivec3 p) {
     return eastern(vec2(p.xz))?regionalRock(vec3(p)+.5):cachedMaterial(p);
 }
+// Same station diagonal, parcel boundaries and material lookup as land_skin.hpp.
+// A station square spans four parcel columns. Trace a line in local material
+// space between each horizontal grid crossing and triangle diagonal.
+bool metreSite(ivec2 c) {
+    ivec2 page=(c&127)>>3;
+    int k=int(projection>>2)+(page.x+16*page.y)*3072+indexInTile(c);
+    return (words[k]&(1u<<20))!=0u;
+}
+vec3 sheet(vec2 p) {
+    vec2 q=p-.5;
+    ivec2 k=ivec2(floor(q));
+    vec2 f=fract(q);
+    float a=hill(k),b=hill(k+ivec2(1,0)),c=hill(k+ivec2(0,1)),e=hill(k+1);
+    vec2 slope=f.x>=f.y?vec2(b-a,e-b):vec2(e-c,c-a);
+    return vec3(a+dot(slope,f),slope);
+}
+// Skip entire 4 m squares whose highest possible surface lies below
+// the ray. The grid starts at station centres, half a metre off the parcels.
+float clearApproach(vec3 d,float range) {
+    if(populated!=0u &&
+       all(lessThan(abs(eye.xz-clamp(eye.xz,vec2(320.,384.),vec2(1855.,1919.))),vec2(18.))))return 0.;
+    if(max(abs(eye.x),abs(eye.z))>1982.)return 0.;
+    vec2 uv=(eye.xz-.5)*.25;
+    ivec2 q=ivec2(floor(uv));
+    vec2 stride=4./max(abs(d.xz),vec2(1.e-10));
+    vec2 edge=(.5+sign(d.xz)*(vec2(q)+.5-uv))*stride;
+    float t=0.;
+    [[dont_unroll]] for(int i=0;i<8 && t<range;++i) {
+        float end=min(range,min(edge.x,edge.y));
+        ivec2 page=(q&31)>>1;
+        int k=int(projection>>2)+(page.x+16*page.y)*3072+64+(q.x&1)+2*(q.y&1);
+        float top=.5*float(int(words[k]>>20)-1024);
+        if(eye.y+d.y*(d.y<0.?end:t)<=top)return t;
+        bvec2 next=lessThanEqual(edge,vec2(end));
+        q+=ivec2(next)*ivec2(sign(d.xz));
+        edge+=vec2(next)*stride;
+        t=end;
+    }
+    return t;
+}
+float parcelTrace(vec3 d,out vec3 n,out int m,out float resume) {
+    const float range=16.;
+    resume=range;
+    float t=clearApproach(d,range);
+    if(t>=range)return -1.;
+    vec3 rate=vec3(2.*d.x,2.*d.z,d.x-d.z);
+    vec3 grid=vec3(2.*eye.x,2.*eye.z,eye.x-eye.z)+t*rate;
+    vec3 stride=1./max(abs(rate),vec3(1e-9));
+    vec3 edges=t+mix(vec3(1e8),(.5+sign(rate)*(floor(grid)+.5-grid))*stride,greaterThan(abs(rate),vec3(1.e-8)));
+    vec3 wall=-d;
+    [[dont_unroll]] for(int j=0;j<82 && t<range;++j) {
+        float end=min(range,min(edges.x,min(edges.y,edges.z)));
+        float dt=end-t;
+        vec3 p=eye+d*(t+.5*dt);
+        if(dt>.00001) {
+            if(eastern(p.xz)) {resume=t;break;}
+            if(max(abs(p.x),abs(p.z))>=2000.){resume=1950.;break;}
+            ivec2 c=ivec2(floor(p.xz));
+            float top=floor(hill(c)+.5);
+            vec3 face=metreSite(c)?vec3(top,0.,0.):sheet(p.xz);
+            float rateY=d.y-dot(face.yz,d.xz);
+            float height=p.y-face.x-.5*dt*rateY;
+            if(min(height,height+dt*rateY)<=0.) {
+                int y=int(floor(height+sign(rateY)*.00001));
+                bool side=height<0.;
+                float first=t;
+                if(!side && rateY<0.) {y=-1;first=t-height/rateY;}
+                [[dont_unroll]] for(int k=0;k<192 && first<end && y<0;++k) {
+                    int layer=int(top)+y;
+                    if(layer<int(baseY) && rateY<=0.)break;
+                    if(layer>=int(baseY)+192 && rateY>=0.)break;
+                    m=cachedMaterial(ivec3(c.x,layer,c.y));
+                    if(m!=0) {
+                        n=side?wall:normalize(vec3(-face.y,1.,-face.z))*sign(-rateY);
+                        return max(t,first);
+                    }
+                    if(abs(rateY)<1.e-8)break;
+                    y+=rateY>0.?1:-1;
+                    first=t+(float(y)+(rateY<0.?1.:0.)-height)/rateY;
+                    side=false;
+                }
+            }
+        }
+        bvec3 advance=lessThanEqual(edges,vec3(end+.00001));
+        edges+=vec3(advance)*stride;
+        wall=advance.x?vec3(-sign(d.x),0,0):vec3(0,0,-sign(d.z));
+        t=end;
+    }
+    return -1.;
+}
 float blendAt(float t){return smoothstep(20.,53.,t);}
 float elevation(vec2 p,float t){
     if(eastern(p))return regionalBed(p);
+    if(styleFlags>=8. && t<53.) {
+        float y=sheet(p).x;
+        ivec2 c=ivec2(floor(p));
+        if(metreSite(c))y=floor(hill(c)+.5);
+        return t<=20.?y:mix(y,relief(p),blendAt(t));
+    }
     if(t<=20.) return localHill(p);
     if(t>=53.) return relief(p);
     return mix(localHill(p),relief(p),blendAt(t));
@@ -214,12 +310,22 @@ float trace(vec3 d,out vec3 n,out int m,out float outdoors) {
     outdoors=0.;
     // Flight clearance uses GEO1. Reveal the cells if the camera is
     // inside the reconstructed skin while occupying a legal air cell.
-    bool useGrid=!eastern(eye.xz) && (mode==1. || density(eye,0.)>=0.);
+    float start=0.;
+    if(styleFlags>=8. && !eastern(eye.xz)) {
+        float hit=parcelTrace(d,n,m,start);
+        if(hit>=0.) {
+            vec3 p=eye+d*hit;
+            outdoors=abs(p.y-elevation(p.xz,hit))<.01?hit:0.;
+            if(mode==0. && n.y>0. && outdoors>0. && !metreSite(ivec2(floor(p.xz))))n=terrainNormal(p.xz,hit);
+            return hit;
+        }
+    }
+    bool useGrid=styleFlags<8. && !eastern(eye.xz) && (mode==1. || density(eye,0.)>=0.);
     if(useGrid) {
         float t=cells(d,n,m);
         if(t>=0.)return t;
     }
-    float t=useGrid?48.:0.,prev=t,lastHeight=0.;
+    float t=useGrid?48.:start,prev=t,lastHeight=0.;
     // Skip clear air. Retain small steps where a ray could enter a cavity.
     for(int i=0;i<raySteps && t<1950.;++i) {
         vec3 p=eye+d*t;
@@ -522,7 +628,7 @@ bool clearPath(vec3 p,vec3 v,float dist) {
     return false;
 }
 float lampVisibility(vec3 p,vec3 n,vec3 dir,float dist) {
-    if(mode==1.)return clearPath(p+n*.002,dir,dist)?1.:0.;
+    if(mode==1. && styleFlags<8.)return clearPath(p+n*.002,dir,dist)?1.:0.;
     // In relief the interpolated hit may lie just inside a solid cell.
     // Shadow it against that same surface to prevent square self-shadows.
     if(length(eye-beacon.xyz)<.001)return 1.;
@@ -797,7 +903,7 @@ vec3 landscape(vec3 d,out float distanceM,out float treeDepth,out TreePixel tree
     float facing=.69+.31*n.y;
     // Resolve nearby thin ceilings in the cell view. The broad probes
     // can jump over a single closed layer between samples.
-    if(mode==1. && t<24. && depth>.5) {
+    if(mode==1. && styleFlags<8. && t<24. && depth>.5) {
         vec3 start=p+n*.002;
         float clear=clearPath(start,vec3(0,1,0),8.)?1.:0.;
         vec3 v=vec3(.6,.8,0.);
@@ -837,6 +943,22 @@ vec3 landscape(vec3 d,out float distanceM,out float treeDepth,out TreePixel tree
         }
     }
     vec3 c=displayRange(base*light*ao);
+    if(mode==1. && styleFlags>=8. && t<20.) {
+        bool east=eastern(p.xz);
+        float stepM=east?4.:1.;
+        vec2 uv=p.xz/stepM;
+        vec2 edge=abs(fract(uv+.5)-.5);
+        vec2 local=fract(uv-(east?0.:.5));
+        float grid=min(edge.x,edge.y);
+        float diagonal=abs(local.x-local.y)*.7071;
+        float facet=east?diagonal:min(diagonal,min(.5-edge.x,.5-edge.y));
+        float line=max(.003,1.25*fp/stepM);
+        float fade=1.-smoothstep(12.,20.,t);
+        float seam=1.-smoothstep(line,2.*line,grid);
+        if(abs(n.y)>.001 && (east || !metreSite(ivec2(floor(p.xz)))))
+            c=mix(c,vec3(.99,.78,.32),.59*fade*(1.-smoothstep(.4*line,1.35*line,facet)));
+        c=mix(c,vec3(.06,.09,.08),.76*fade*seam);
+    }
     // Keep the blue-grey penumbra readable in steep, open ravines.
     // Lift the toe only. Neither sky diagnostics nor cave light is affected.
     if(styleFlags>=4. && eastern(p.xz))

@@ -131,7 +131,7 @@ struct Site {
     }
 };
 
-// Mirror the renderer's four metre station triangles or one metre bilinear
+// Mirror the renderer's four metre station triangles or one metre triangular
 // relief. Missing ring slots and the special shaped test sites aren't soil.
 struct Ground {
     const Terrain &t;
@@ -147,7 +147,8 @@ struct Ground {
         auto c=t.preparedElevation(i,j+1),d=t.preparedElevation(i+1,j+1);
         if(!a || !b || !c || !d)return 1000.;
         slope=std::max({std::abs(*a-*b),std::abs(*a-*c),std::abs(*d-*b),std::abs(*d-*c)});
-        return std::lerp(std::lerp(*a,*b,x-i-.5),std::lerp(*c,*d,x-i-.5),z-j-.5);
+        if(metreSite(t.world(),int(std::floor(x)),int(std::floor(z))))return 1000.;
+        return planes(*a,*b,*c,*d,x-i-.5,z-j-.5).height;
     }
 };
 

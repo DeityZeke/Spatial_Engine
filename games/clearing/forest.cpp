@@ -1,4 +1,5 @@
 #include "forest.hpp"
+#include "land_skin.hpp"
 #include "facet.hpp"
 #include "riverlands.hpp"
 #include "geology_noise.hpp"
@@ -559,6 +560,7 @@ Stand::Stand(const formations::Landscape &map,const spatial::Geology &g) {
         else if(p.area==R::wetWood)kind=pick<.47?redwood:pick<.73?ash:willow;
         double size=kind==reed?.015:kind==redwood?.162:kind==pine?.106:.091;
         double scale=size*(.52+.79*rng()),angle=tau*rng();
+        double sink=0.;
         if(kind<reed) {
             double c=std::cos(angle)*scale,s=std::sin(angle)*scale;
             // Sink the buttress into shallow slopes, retaining a bounded
@@ -569,8 +571,11 @@ Stand::Stand(const formations::Landscape &map,const spatial::Geology &g) {
                 base=std::min(base,ground-scale*tip.y);
             }
             if(y-base>scale*21.)continue;
-            y=base;
+            sink=y-base;
         }
+        // Preserve the recipe's decisions and original buttress depth.
+        // Only the final height uses the accepted support at this root.
+        y=clearing::landSkin(g,x,z).height-sink;
         trees.push_back({{x,y,z},scale,angle,kind,mix(rng.state)});
     }
 }

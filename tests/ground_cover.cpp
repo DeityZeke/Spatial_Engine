@@ -103,8 +103,10 @@ void sites(unsigned seed,const Heights &top) {
             else if(i%8==0 && k%8==0) {
                 // Uncached relief at all four centres under this root.
                 auto height=[&](int dx,int dz){return t.world().relief(.5*i+dx-.5,.5*k+dz-.5);};
-                auto line=[&](int dz){return std::lerp(height(0,dz),height(1,dz),u-.5*i+.5);};
-                check(std::abs(y-std::lerp(line(0),line(1),v-.5*k+.5))<1e-4);
+                double a=u-.5*i+.5,b=v-.5*k+.5;
+                double expected=(1-std::max(a,b))*height(0,0)+std::min(a,b)*height(1,1)+
+                                std::abs(a-b)*(a>=b?height(1,0):height(0,1));
+                check(std::abs(y-expected)<1e-4);
             }
         }
         // Every painted cell fits. Require tight bounds even on litter,

@@ -1,11 +1,12 @@
 #pragma once
-#include "geology.hpp"
+#include "land_skin.hpp"
 
 namespace clearing {
 // Survey camera policy for metre cells. The first free cell above the
 // highest solid may be on a roof, several levels above the visitor.
+template<class Surface>
 inline bool followGround(const spatial::Geology &ground,spatial::Vec previous,
-                         spatial::Vec &p,int steps) {
+                         spatial::Vec &p,int steps,Surface skin) {
     using namespace spatial;
     if(std::abs(p.x)>=ground.extent()*.5-.25 || std::abs(p.z)>=ground.extent()*.5-.25)
         return false;
@@ -32,18 +33,22 @@ inline bool followGround(const spatial::Geology &ground,spatial::Vec previous,
         return eye>from.floor+riser?band(c,eye):Band{};
     };
     auto cell=[](double a){return int(std::floor(a));};
-    int u=cell(previous.x),v=cell(previous.z),y=cell(previous.y);
+    double before=skin(previous),after=skin(p);
+    int u=cell(previous.x),v=cell(previous.z),y=cell(previous.y-before);
     int a=cell(p.x),b=cell(p.z);
     Band here=band(ground.column(u,v),y);
     if(!here.open())return false;
     Band next=a==u && b==v?here:adjacent(a,b,here,y);
     if(!next.open())return false;
-    int low=std::max(here.floor,next.floor),high=std::min(here.ceiling,next.ceiling);
+    double low=std::max(here.floor+before,next.floor+after);
+    double high=std::min(here.ceiling+before,next.ceiling+after);
     if(a!=u && b!=v) {
         // A diagonal substep must not cut through the corner of a wall.
-        for(auto side:{adjacent(a,v,here,y),adjacent(u,b,here,y)}) {
-            low=std::max(low,side.floor);
-            high=std::min(high,side.ceiling);
+        for(Vec corner:{Vec{p.x,0,previous.z},Vec{previous.x,0,p.z}}) {
+            auto side=adjacent(cell(corner.x),cell(corner.z),here,y);
+            double shift=skin(corner);
+            low=std::max(low,side.floor+shift);
+            high=std::min(high,side.ceiling+shift);
         }
     }
     if(low>=high)return false;
@@ -56,7 +61,9 @@ inline bool followGround(const spatial::Geology &ground,spatial::Vec previous,
     };
     int x=cell(p.x-.5),z=cell(p.z-.5);
     auto row=[&](int k){return std::lerp(floor(x,k),floor(x+1,k),p.x-.5-x);};
-    double target=std::lerp(row(z),row(z+1),p.z-.5-z)+2.4;
+    // The exposed surface already supplies a continuous floor. Blending
+    // neighbouring parcel numbers here would smooth the same slope twice.
+    double target=(ground.riverlands()?next.floor+after:std::lerp(row(z),row(z+1),p.z-.5-z))+2.4;
     target=std::clamp(target,low+.5,high-.5);
     double error=target-previous.y;
     double limit=std::clamp(.023*std::abs(error),.095,1.)/steps;
@@ -68,5 +75,10 @@ inline bool followGround(const spatial::Geology &ground,spatial::Vec previous,
         p.z=previous.z;
     }
     return true;
+}
+inline bool followGround(const spatial::Geology &g,spatial::Vec previous,spatial::Vec &p,int steps) {
+    return followGround(g,previous,p,steps,[&](spatial::Vec q){
+        return g.riverlands()?landSkin(g,q.x,q.z).shift():0.;
+    });
 }
 } // namespace clearing

@@ -84,7 +84,7 @@ void Terrain::visitScenic(Walker &w,Geology::View view,double clearance) {
     section=follow=exact=false;
     landmark=diagnostic=0;torch=0;
     auto eye=view.eye;
-    eye.y=std::max(eye.y,uplands->top(eye.x,eye.z)+clearance);
+    eye.y=std::max(eye.y,supportHeight(eye.x,eye.z)+clearance);
     auto d=view.aim-eye;
     w={eye,std::atan2(d.x,d.z),std::atan2(d.y,std::hypot(d.x,d.z))};
 }
@@ -200,8 +200,12 @@ std::vector<unsigned> Terrain::prepare(Vec eye) {
             std::array<float,tile*tile> elevations;
             ground.fill(x,first,z,tile,h,tile,std::span(material).first(tile*tile*h),
                         admit?std::span<float>(elevations):std::span<float>{});
-            if(admit) for(unsigned a=0;a<elevations.size();a++)
+            if(admit) for(unsigned a=0;a<elevations.size();a++) {
+                int i=x+int(a%tile),j=z+int(a/tile);
+                if(ground.riverlands() && (i< -2000 || i>=2000 || j< -2000 || j>=2000))
+                    elevations[a]=float(station(ground,i,j));
                 p.words[bands*slabWords+a]=std::bit_cast<uint32_t>(elevations[a]);
+            }
             for(int k=0;k<tile;k++) for(int i=0;i<tile;i++) for(int j=0;j<h;j+=8) {
                 uint32_t bits=0;
                 for(int b=0;b<8;++b) bits|=unsigned(material[i+tile*(j+b+h*k)])<<(4*b);
@@ -243,7 +247,8 @@ Rock Terrain::materialAt(Vec p) const {
         auto rock=layers->sample(p);
         if(rock!=Rock::unknown)return rock;
     }
-    return ground.sample(int(std::floor(p.x)),int(std::floor(p.y)),int(std::floor(p.z)));
+    auto [x,y,z]=parcelAddress(p);
+    return ground.sample(x,y,z);
 }
 bool Terrain::free(Vec p) const {
     return std::abs(p.x)<side/2-.25 && std::abs(p.z)<side/2-.25 &&
@@ -449,8 +454,7 @@ void Terrain::wind(Vec target) {
 bool Terrain::transfer(std::span<const Cell> cells,bool returning) {
     if(uplands)for(auto [x,y,z]:cells)if(eastern({x+.5,y+.5,z+.5}))return false;
     if(returning && lantern)for(auto c:cells) {
-        if(std::floor(lantern->x)==c[0] && std::floor(lantern->y)==c[1] &&
-           std::floor(lantern->z)==c[2])return false;
+        if(parcelAddress(*lantern)==c)return false;
     }
     auto edit=[&](Geology &g,std::optional<TerrainWater> &liquid) {
         if(liquid) {
@@ -594,12 +598,14 @@ std::optional<Strata::Column> Terrain::profile(Vec p) const {
 }
 bool Terrain::followFormation(Vec previous,Vec &p,int steps) const {
     auto a=profile(previous), b=profile(p);
-    if(!a && !b)return followGround(ground,previous,p,steps);
+    if(!a && !b)return followGround(ground,previous,p,steps,[&](Vec q){
+        return ground.riverlands()?skin(q.x,q.z).shift():0.;
+    });
     // Stay in the connected void. An underpass and a path across its
     // crown can have the same horizontal coordinates.
     struct Space {double floor,ceiling;};
     auto band=[&](auto col,Vec point,bool under) {
-        if(!col)return Space{double(ground.surface(int(std::floor(point.x)),int(std::floor(point.z)))),560.};
+        if(!col)return Space{supportHeight(point.x,point.z),560.};
         if(district && previous.y>=0) {
             auto h=district->passage.clearance(point,district->open());
             auto sill=district->passage.floorAt(point);
@@ -655,7 +661,7 @@ void Terrain::move(Walker &w,double ahead,double sideward,double up,double speed
         auto p=w.eye+delta*(speed/steps);
         bool local=eastern(p) || eastern(w.eye) || (layers && nearFormation(p) && w.eye.y>=-12) ||
                    (district && std::abs(p.x+96)<66 && std::abs(p.z-672)<66 && w.eye.y>=-18);
-        if(follow && !(local?followFormation(w.eye,p,steps):followGround(ground,w.eye,p,steps)))break;
+        if(follow && !((local || ground.riverlands())?followFormation(w.eye,p,steps):followGround(ground,w.eye,p,steps)))break;
         if(section) {
             p.x=std::clamp(p.x,-1999.,1999.);p.z=std::clamp(p.z,-1999.,1999.);
             p.y=std::clamp(p.y,1.-ground.depth(),395.);
@@ -664,6 +670,8 @@ void Terrain::move(Walker &w,double ahead,double sideward,double up,double speed
             // A legal endpoint can be on the opposite side of a thin roof.
             auto d=p-w.eye;
             if(!follow && uplands && uplands->first(w.eye,d,length(d)>0?1.:0.))break;
+            if(!follow && ground.riverlands() && length(d)>1.e-9 && !eastern(p) &&
+               skinRay(w.eye,d,1.,Picking::reuse))break;
             if(local && length(d)>1.e-9 && shapedRay(w.eye,d,length(d)))break;
             w.eye=p;
         }
@@ -740,6 +748,14 @@ std::optional<Terrain::Target> Terrain::target(const Walker &w,Picking mode) con
         if(hit || section || eastern(w.eye+d*14.))return hit;
     }
     auto shaped=section?std::nullopt:shapedRay(w.eye,d,14.);
+    if(ground.riverlands()) {
+        if(section && !checkedEast) {
+            if(auto r=materialAt(w.eye);Geology::solid(r))return Target{parcelAddress(w.eye),r,0.};
+            return {};
+        }
+        if(auto hit=skinRay(w.eye,d,14.,mode);hit && (!shaped || hit->metres<shaped->metres))
+            shaped=hit;
+    }
     std::array<double,3> next{};
     for(int a=0;a<3;++a) {
         cell[a]=int(std::floor(w.eye[a]));
@@ -771,7 +787,7 @@ std::optional<Terrain::Target> Terrain::target(const Walker &w,Picking mode) con
             // Only the unit-cell provider may reuse the exact CPU material word.
             // Missing, aliased and dirty pages all fall through without admission.
             Rock r=Rock::air;
-            if(!chart) {
+            if(!chart && !ground.riverlands()) {
                 r=mode==Picking::reuse?preparedCell(cell):Rock::unknown;
                 if(r==Rock::unknown)r=ground.sample(cell[0],cell[1],cell[2]);
             }
@@ -979,8 +995,7 @@ const char *Terrain::replace(const Walker &w) {
     }
     if(cuts.empty()) return "Stock is empty";
     auto c=cuts.back();
-    auto [x,y,z]=c;
-    if(!section && std::floor(w.eye.x)==x && std::floor(w.eye.y)==y && std::floor(w.eye.z)==z)
+    if(!section && parcelAddress(w.eye)==c)
         return "Move outside the cut before replacing";
     if(!transfer({&c,1},true))return "Return blocked   Check water and light placement";
     waterDirty=true;
@@ -989,6 +1004,7 @@ const char *Terrain::replace(const Walker &w) {
     return "Returned last piece to its original position";
 }
 static constexpr unsigned withLimestone=0x43565253; // SRVC
+static constexpr unsigned withSkin=1u<<13; // Poses already use sloped Riverlands parcels.
 static constexpr unsigned withHarvest=1u<<12; // Optional SRVB section for edited Riverlands only.
 save::Bytes Terrain::checkpoint(const Walker &w) const {
     auto survey=landscapeRecord(w);
@@ -1013,7 +1029,7 @@ save::Bytes Terrain::landscapeRecord(const Walker &w) const {
     bool bookmark=section && beforeSlice && eastern(beforeSlice->eye);
     out.put(unsigned(paused)|(landmark>=54 && eastern(w.eye)?(landmark-53)<<1:0)|
             (bookmark?256u:0u)|(gallery?(512u|(unsigned(torch)<<10)):0u)|
-            (timber.revision()?withHarvest:0u));
+            (timber.revision()?withHarvest:0u)|(ground.riverlands()?withSkin:0u));
     if(bookmark) {
         out.vec(beforeSlice->eye);
         out.real(beforeSlice->yaw);out.real(beforeSlice->pitch);
@@ -1114,6 +1130,7 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
     }
     records::View east,galleryData,harvestData;
     unsigned eastControl=0,galleryLamp=0;
+    bool skinPose=false;
     std::optional<Walker> easternReturn;
     const bool divided=tag==0x42565253; // SRVB
     unsigned profile=divided?r.get():0;
@@ -1123,6 +1140,8 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
     const bool regional=connected || tag==0x38565253;
     if(tag==0x37565253 || regional) {
         eastControl=r.get();
+        skinPose=(eastControl&withSkin)!=0;
+        eastControl&=~withSkin;
         if(eastControl&256) {
             easternReturn=Walker{r.vec(),r.real(),r.real()};
             eastControl&=~256u;
@@ -1245,6 +1264,18 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
         for(auto [x,y,z]:result.cuts)
             records::valid(formations::BasinSite::side({x+.5,y+.5,z+.5})<0);
     }
+    records::valid(!skinPose || g.riverlands());
+    // A WQ9 low flight or lamp could have been in legitimate air between
+    // the former flat parcel and today's upward slope. Only migrate that
+    // overlap and still reject any obstruction after moving.
+    auto migrate=[&](Vec &p) {
+        if(skinPose || !g.riverlands() || !(std::abs(p.x)<side/2 && std::abs(p.z)<side/2 &&
+           p.y>=-384 && p.y<=560) || result.eastern(p) || result.profile(p) || result.free(p))return;
+        if(g.sample(int(std::floor(p.x)),int(std::floor(p.y)),int(std::floor(p.z)))==Rock::air)
+            p.y+=result.skin(p.x,p.z).shift();
+    };
+    if(!section)migrate(w.eye);
+    if(lamp)migrate(*lamp);
     records::valid(std::abs(w.eye.x)<side/2 && std::abs(w.eye.z)<side/2 && w.eye.y>=-384 &&
                    w.eye.y<=560 && (section || result.free(w.eye)));
     for(auto [x,y,z]:result.cuts)
