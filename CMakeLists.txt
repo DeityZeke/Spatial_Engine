@@ -688,6 +688,7 @@ if(BUILD_TESTING)
             socket_replay
             fabric_replay
             float_replay
+            clock_replay
             vertex_replay region_views)
             add_executable(${name}_tests tests/${name}.cpp)
             target_link_libraries(${name}_tests PRIVATE clearing)
