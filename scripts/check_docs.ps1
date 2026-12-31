@@ -143,10 +143,10 @@ foreach($line in $progress.Split([char]10)) {
     $fields=$line.Split('|')
     $state=$fields[2].Trim()
     $checked=$fields[3].Trim() -eq [string][char]0x2713
-    $live=$fields[4].Trim() -eq 'Live'
+    $live=$fields[4].Trim() -in 'Live','Replay'
     if($fields.Length -ne 7 -or $state -notin 'Ready','Trial','Planned','Deferred' -or
        $fields[3].Trim() -notin ([string][char]0x2713),([string][char]0x2014) -or
-       $fields[4].Trim() -notin 'Pending','Live' -or ($checked -ne ($line -match '\[checks\]\(')) -or
+       $fields[4].Trim() -notin 'Pending','Live','Replay' -or ($checked -ne ($line -match '\[checks\]\(')) -or
        (($live -or $checked) -and $state -in 'Planned','Deferred')){$errors.Add("Inconsistent tracker row $line")}
     $hasWorldEvidence=$false
     foreach($m in [regex]::Matches($line,'\b[A-Z]+-\d{2,}\b')){
@@ -155,6 +155,9 @@ foreach($line in $progress.Split([char]10)) {
         if(!$inventory[$id]){continue}
         $v=$inventory[$id].Split('|').Trim()
         if($v[11] -in 'Implemented','Verified'){$hasWorldEvidence=$true;$tracked[$id]=$true}
+        if($v[14].StartsWith('[replay](') -ne ($fields[4].Trim() -eq 'Replay')){
+            $errors.Add("World workload disagrees with inventory for $id")
+        }
         if($v[12] -cne $state -or ($v[13] -eq 'Verified') -ne $checked){
             $errors.Add("Summary disagrees with inventory for $id")
         }

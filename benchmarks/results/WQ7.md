@@ -67,5 +67,7 @@ The following trials start from saved terrain. A headless reader can establish a
 - [Shared stoves](Stove_Replay.md) checks damage, incomplete sight lines and allocation lifetime. [GPU surface masks](Surface_Masks.md) checks exposed areas on the western metre grid before, during and after a cut.
 - [The pocket shutters](Aperture_Replay.md) compare moving screens, actual door area, ventilation and sight. [Cabin transfer](Cabin_Transfer.md) tests a hot panel and a door in a pair of anchored cabin worlds.
 - [Excavating an inclined outcrop](Shaped_Cut.md) compares the accepted surfaces, recovered mass and a finite release. [Hot seam](Hot_Seam.md) checks transfer and reassembly of 3,300 kg of copper ore. [The flue cut](Stove_Surface.md) checks four named colours and compares a partial update to complete raster and native voxel paths.
+- [Workshops](Workshop_Replay.md) exchange stock, rebuild a temporary shelter and measure wall flux. [Timber and iron](Weigh_Replay.md) compares mass properties with quadrature. [Receipts](Receipt_Replay.md) checks custody and retained heat on return.
+- [Interrupting a waterfall save](Survey_Commit.md) includes a due excavation and falling water. The process exits at five publication boundaries. The continuous reference has no observers.
 
 The new rows are LAND-23, AIR-21, WATER-29 and VIEW-18. Broader coverage, including outstanding game integration, is tracked per behaviour in the [inventory](../../docs/Capability_Inventory.md).
