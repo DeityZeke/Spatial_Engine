@@ -1,0 +1,52 @@
+#version 450
+// One 4^3 page per group, with six neighbouring pages in the padded input.
+layout(local_size_x=64) in;
+layout(std430,binding=0) writeonly buffer Totals {uvec4 totals[];};
+layout(std430,binding=1) readonly buffer Evidence {
+    uint published, requested, material, edge;
+    uint planes[];
+};
+// Two 32-bit halves per page. No intermediate mask leaves the workgroup.
+shared uvec3 masks[14];
+shared uvec4 area[64];
+void main() {
+    uint page=gl_WorkGroupID.x+gl_NumWorkGroups.x*gl_WorkGroupID.y;
+    if(page>=edge*edge*edge)return;
+    uint lane=gl_LocalInvocationIndex;
+    if(lane<14) {
+        int side=int(edge)+2;
+        int a=int(page%edge)+1,b=int(page/edge%edge)+1,c=int(page/(edge*edge))+1;
+        int delta[7]=int[7](0,-1,1,-side,side,-side*side,side*side);
+        int source=a+side*(b+side*c)+delta[lane/2];
+        uint w=14*uint(source)+(lane&1);
+        uint air=planes[w]&~planes[w+2],solid=planes[w+4],selected=solid;
+        for(uint k=0;k<4;k++) {
+            uint id=planes[w+6+2*k];
+            selected&=(material&(1u<<k))!=0 ? id : ~id;
+        }
+        masks[lane]=published==requested?uvec3(air,solid,selected):uvec3(0);
+    }
+    barrier();
+    uvec3 cell=masks[lane/32]&(1u<<(lane%32));
+    uvec4 result=uvec4(0);
+    for(uint d=0;d<6;d++) {
+        uint step=1u<<(2*(d/2));
+        bool plus=(d&1)!=0;
+        bool seam=(lane/step%4)==(plus?3:0);
+        uint other=plus?(seam?lane-3*step:lane+step):(seam?lane+3*step:lane-step);
+        uvec3 neighbour=masks[(seam?2*(d+1):0)+other/32]&(1u<<(other%32));
+        // Count directed unit faces. Unresolved faces need finer evidence.
+        if(cell.y!=0 && neighbour.x!=0) {
+            ++result.x;
+            if(cell.z!=0)++result.y;
+            result.w+=1+6*lane+d;
+        } else if(cell.x==0 && neighbour.y==0)++result.z;
+    }
+    area[lane]=result;
+    barrier();
+    for(uint stride=32;stride>0;stride/=2) {
+        if(lane<stride)area[lane]+=area[lane+stride];
+        barrier();
+    }
+    if(lane==0)totals[page]=area[0];
+}

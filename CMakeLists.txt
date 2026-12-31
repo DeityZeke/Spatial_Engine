@@ -764,6 +764,12 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
     target_sources(sx_bits_bench PRIVATE "${bits_shader}")
     target_compile_definitions(sx_bits_bench PRIVATE SX_BITS_GPU)
     target_link_libraries(sx_bits_bench PRIVATE preview user32)
+    set(surface_shader "${CMAKE_CURRENT_BINARY_DIR}/surface_masks.spv")
+    add_custom_command(OUTPUT "${surface_shader}"
+        COMMAND "${GLSL_VALIDATOR}" -V "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/surface_masks.comp" -o "${surface_shader}"
+        DEPENDS benchmarks/surface_masks.comp VERBATIM)
+    add_executable(surface_masks EXCLUDE_FROM_ALL benchmarks/surface_masks.cpp "${surface_shader}")
+    target_link_libraries(surface_masks PRIVATE preview clearing user32)
     set(hit_shader "${CMAKE_CURRENT_BINARY_DIR}/fit_hits.spv")
     add_custom_command(OUTPUT "${hit_shader}"
         COMMAND "${GLSL_VALIDATOR}" -V "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/fit_hits.comp" -o "${hit_shader}"
