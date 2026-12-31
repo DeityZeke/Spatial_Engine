@@ -2,6 +2,13 @@
 
 ## WQ7 world checks
 
+To repeat the [twelve broader trials](../benchmarks/results/WQ7.md#broader-tracker-trials), use the first command below. The second repeats the combined workload with the [saved client pair](../benchmarks/results/WQ7_Replay.md).
+
+```powershell
+ctest --test-dir build -R '^(frame|fabric|clock|weather|ecology|swell|float|stream|observer|socket|combined)_replay$' --output-on-failure
+.\build\combined_replay_tests.exe build/wq7final/Terrain/grid.srv build/wq7final/Terrain/mesh.srv
+```
+
 Run `ctest --test-dir build --output-on-failure` for the configured suite. Use `-R "replay|seam_window|forest|gallery_air|crown"` for a subset. The [world evidence guide](../benchmarks/results/WQ7.md#additional-world-evidence) lists the independent controls and the limits of each check. Most replay tests generate a fixture with no arguments. Some also accept the [Crown saves](../benchmarks/results/WQ7_Replay.md) from both clients. Keep the [limestone](../benchmarks/results/Limestone_Replay.md) and gallery saves in separate directories.
 
 For example, after copying the two paused Crown saves into `build/wq7final/Terrain` and building the desktop targets, run the following from the repository root.

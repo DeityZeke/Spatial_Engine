@@ -11,6 +11,8 @@
 - [Water](Water_Replay.md) · [Lines](Hydro_Replay.md) · [Reaches](Reach_Replay.md) · [In flight](Participant_Replay.md) · [Interrupted save](Survey_Commit.md) · [Limestone](Limestone_Replay.md)
 - [Rigs](Rig_Replay.md) · [Supports](Support_Replay.md) · [Gears](Gear_Replay.md) · [Mill](Mill_Replay.md) · [Gate](Gate_Replay.md) · [Activation](Activity_Replay.md)
 - [Settlement](Survey_Settlement.md) · [Lantern pitch](Pitch_Replay.md) · [Partial raster upload](Survey_Raster.md) · [Window seams](Seam_Window.md) · [Cave and skyline](Survey_Light.md) · [Two GPUs](Survey_Devices.md)
+- [Broader WQ7 trials](WQ7.md#broader-tracker-trials) · [Frame](Frame_Replay.md) · [Cloth](Fabric_Replay.md) · [Clocks](Clock_Replay.md) · [Weather](Weather_Replay.md) · [Grove](Ecology_Replay.md) · [Waves](Swell_Replay.md) · [Floating beam](Float_Replay.md)
+- [Streaming](Stream_Replay.md) · [Observers](Observer_Replay.md) · [Local UDP](Socket_Replay.md) · [Combined workload](Combined_Replay.md)
 
 ## Post-SX1 code review
 
