@@ -1,5 +1,7 @@
 # Experimental results
 
+[Vegetation and harvest](Vegetation.md) compares blade spacing, ground cover from 10 to 320 metres, GPU costs and saved tree cuts in both games.
+
 [Riverlands habitats](Habitats.md) compares prairie and marsh planting, branch density, clipped plant geometry, edit replay and paired GPU timings in both games.
 
 [Tree relief](Tree_Relief.md) compares bark cuts, folded leaf sheets, intermediate geometry, render cost and close-up views in both games.

@@ -1,0 +1,23 @@
+Library words 9650850
+Oak bark 18620 cut-with-gaps 12597 full-carved 427 blade cells 37909 clear 356 layered 5975
+Ash bark 6174 cut-with-gaps 4302 full-carved 36 blade cells 28813 clear 694 layered 5109
+Redwood bark 14391 cut-with-gaps 9445 full-carved 752 blade cells 37828 clear 148 layered 6130
+Willow bark 14438 cut-with-gaps 10103 full-carved 173 blade cells 35151 clear 2720 layered 3315
+Pine bark 7511 cut-with-gaps 5117 full-carved 276 blade cells 49879 clear 597 layered 6157
+Birch bark 2903 cut-with-gaps 2174 full-carved 0 blade cells 28723 clear 1213 layered 4489
+Fir bark 6917 cut-with-gaps 4631 full-carved 541 blade cells 38712 clear 1192 layered 5263
+Acacia bark 14496 cut-with-gaps 9924 full-carved 188 blade cells 31288 clear 677 layered 5101
+Oak limbs 805 sprays 720 wood 56834 leaves 133035 shaped 110209 0.9973 0.9969 0.9972
+Ash limbs 1165 sprays 1080 wood 30859 leaves 123986 shaped 98688 0.9960 0.9982 0.9963
+Redwood limbs 835 sprays 672 wood 54376 leaves 44164 shaped 46493 0.9967 0.9972 0.9968
+Willow limbs 1790 sprays 1704 wood 45163 leaves 236583 shaped 183139 0.9935 0.9969 0.9940
+Pine limbs 771 sprays 576 wood 31108 leaves 139825 shaped 92216 0.9980 0.9980 0.9974
+Birch limbs 805 sprays 720 wood 20649 leaves 82375 shaped 69246 0.9943 0.9969 0.9951
+Fir limbs 891 sprays 672 wood 32196 leaves 202489 shaped 110769 0.9981 0.9989 0.9979
+Acacia limbs 1165 sprays 1080 wood 36347 leaves 104324 shaped 94836 0.9975 0.9944 0.9968
+Sedge limbs 190 sprays 24 wood 81805 leaves 4206 shaped 36544 0.9868 0.9970 0.9887
+Heather limbs 46 sprays 384 wood 6520 leaves 128896 shaped 31959 0.9987 0.9992 0.9978
+Scree limbs 13 sprays 52 wood 121 leaves 187338 shaped 9551 0.9997 0.9998 1.0000
+3701 trees 17974 bytes 1000620 271 566 18 530 379 366 288 273 1048 6955 7280
+717 trees 17695 bytes 989580 295 508 15 439 489 459 333 137 945 6993 7082
+9011 trees 17584 bytes 985996 345 540 78 427 402 446 220 33 920 6596 7577
