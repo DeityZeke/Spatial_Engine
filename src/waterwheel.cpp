@@ -113,6 +113,67 @@ void Waterwheel::resist(double l,double b) {
     brake=b;
     if(coupled) assembly.setDrive(0,b);
 }
+void Waterwheel::link(bool engage) {
+    if(engage==coupled) return;
+    valid(!governed() && !load && !gate().drive().force);
+    auto next=*this;
+    auto &drive=next.assembly;
+    auto &s=drive.gate;
+    auto &w=drive.work;
+    auto &m=next.spin;
+    auto &c=next.clutch;
+    double energy=.5*rotor.inertia*speed()*speed();
+    // Each owner books the same kinetic transfer. It is internal to
+    // the wheel, so exclude it from both directions of jet work.
+    c.used=true;
+    c.transferJ+=energy;
+    if(!engage) {
+        m.time=s.seconds();
+        m.radians=angle();
+        m.omega=speed();
+        m.supplied+=energy;
+        w.returnedJ+=energy;
+        c.rackBiasJ+=w.rackJ;
+        drive.train.inputInertia-=rotor.inertia;
+    } else {
+        // Input coordinates are positive upward, opposite to rotor
+        // rotation. Include both the gear train and translating masses
+        // in the angular impulse. No other impulse acts during locking.
+        double scale=drive.train.radiansPerMetre();
+        double kg=s.setup().bladeKg+s.drive().counterKg;
+        double reflected=(kg+drive.train.reflectedKg())/(scale*scale);
+        double slip=m.omega+drive.speed();
+        double share=rotor.inertia/(reflected+rotor.inertia);
+        double v=s.v-share*slip/scale;
+        double heat=.5*reflected*share*slip*slip;
+        double rack=.5*kg*(v*v-s.v*s.v);
+        c.heatJ+=heat;
+        c.rackBiasJ-=w.rackJ;
+        s.v=v;
+        s.account.externalJ+=rack;
+        w.rackJ+=rack;
+        w.impactJ+=heat;
+        w.suppliedJ+=energy;
+        m.returned+=energy;
+        m.radians+=drive.angle();
+        m.time=m.omega=0;
+        drive.train.inputInertia+=rotor.inertia;
+    }
+    drive.setDrive(0,engage?brake:0);
+    next.coupled=engage;
+    s.validate();
+    drive.validate();
+    next.validate();
+    *this=std::move(next);
+}
+double Waterwheel::supplied() const {
+    if(!clutch.used) return coupled?assembly.ledger().suppliedJ:spin.supplied;
+    return std::max(0.,assembly.ledger().suppliedJ+spin.supplied-clutch.transferJ);
+}
+double Waterwheel::returned() const {
+    if(!clutch.used) return coupled?assembly.ledger().returnedJ:spin.returned;
+    return std::max(0.,assembly.ledger().returnedJ+spin.returned-clutch.transferJ);
+}
 double Waterwheel::mechanicalLoss() const {
     auto &q=assembly.ledger();
     return q.impactJ+q.brakeJ+spin.bearingHeat+spin.brakeHeat;
@@ -140,14 +201,21 @@ void Waterwheel::validate(bool fromSave) const {
           weights.spring>=0 && weights.spring<=5000 &&
           assembly.winch().outputInertia>weights.kg*weights.slope*weights.slope*
           assembly.winch().radius*assembly.winch().radius));
+    if(clutch.used) {
+        auto &w=assembly.ledger();
+        valid(!governed() && clutch.heatJ>=0 && clutch.heatJ<=w.impactJ &&
+              std::isfinite(clutch.rackBiasJ) && clutch.transferJ>=0 &&
+              clutch.transferJ<=(1+1e-12)*std::min(w.suppliedJ+spin.supplied,w.returnedJ+spin.returned));
+    }
     if(coupled) {
         valid(!gate().drive().force && assembly.winch().inputInertia>rotor.inertia &&
-              spin==mechanics::Motion{} && assembly.brakeTorque()==brake);
+              !spin.time && !spin.omega && (clutch.used || spin==mechanics::Motion{}) &&
+              assembly.brakeTorque()==brake);
     } else {
         valid((governed() || !assembly.inputTorque()) && assembly.brakeTorque()==(jammed?300:0) &&
               spin.time==gate().seconds());
-        (void)mechanics::evolve(spin,inertia(),{},spin.time);
     }
+    (void)mechanics::evolve(spin,inertia(),{},spin.time);
     double delivered=gate().ledger().headLossJ-pending.headJ;
     valid(residual()<1e-7*(1+supplied()+returned()) && delivered>=-1e-7 &&
           shaftWork()<=.5*rotor.intercept*delivered+1e-7);
@@ -217,7 +285,7 @@ void Waterwheel::interval(double dt,WheelStep &out,JetSolve solve,double arrivin
             kg=drive.advance(dt).signedKg;
         } else
             motion=mechanics::evolve(start,I,{t,brake,load,.12,.08},drive.body().seconds());
-        double turn=(coupled?-drive.angle():motion.radians)-initial;
+        double turn=coupled?assembly.angle()-drive.angle():motion.radians-initial;
         double end=drive.body().level(0)-drive.body().level(1);
         double u=std::sqrt(gravity*(std::abs(head)+std::abs(end)));
         double jet=race.slots?arriving:kg;
@@ -311,7 +379,7 @@ WheelStep Waterwheel::advance(double dt,JetSolve solve) {
 }
 save::Bytes Waterwheel::checkpoint() const {
     records::Writer w;
-    w.put(governed()?0x33485757:race.slots?0x32485757:0x31485757);
+    w.put(clutch.used?0x34485757:governed()?0x33485757:race.slots?0x32485757:0x31485757);
     w.put(coupled);
     for(double x:{rotor.radius,rotor.inertia,rotor.intercept,load,brake,spin.time,spin.radians,
                   spin.omega,spin.supplied,spin.returned,spin.useful,spin.brakeHeat,spin.bearingHeat})
@@ -320,7 +388,10 @@ save::Bytes Waterwheel::checkpoint() const {
         for(double x:{weights.kg,weights.slope,weights.radius,weights.spring}) w.real(x);
         w.put(jammed);
     }
-    if(race.slots || governed()) {
+    if(clutch.used) {
+        for(double x:{clutch.transferJ,clutch.heatJ,clutch.rackBiasJ}) w.real(x);
+    }
+    if(race.slots || governed() || clutch.used) {
         w.put(race.slots);
         w.put(race.hz);
         w.put(receiver);
@@ -341,7 +412,7 @@ Waterwheel Waterwheel::restore(records::View data) {
     valid(data.size()>=4 && records::checksum(data.first(data.size()-4))==records::Reader{data.last(4)}.get());
     records::Reader r{data.first(data.size()-4)};
     auto version=r.get();
-    valid(version==0x31485757 || version==0x32485757 || version==0x33485757);
+    valid(version==0x31485757 || version==0x32485757 || version==0x33485757 || version==0x34485757);
     auto link=r.get();
     valid(link<=1);
     Waterwheel w(Sluice{},PaddleRotor{r.real(),r.real(),r.real()},link);
@@ -354,13 +425,14 @@ Waterwheel Waterwheel::restore(records::View data) {
         valid(!link && w.governed() && jam<=1);
         w.jammed=jam;
     }
+    if(version==0x34485757) w.clutch={r.real(),r.real(),r.real(),true};
     if(version!=0x31485757) {
         w.race={r.get(),r.get()};
         checkRace(w.race);
         w.receiver=r.get();
         valid(w.receiver<=1 && (w.race.slots || !w.receiver));
         auto count=r.get();
-        valid((w.race.slots || w.governed()) && (!count || count==w.race.slots));
+        valid((w.race.slots || w.governed() || w.clutch.used) && (!count || count==w.race.slots));
         w.line.resize(count);
         for(auto &p:w.line) {
             p={{r.real(),r.real()},r.real()};

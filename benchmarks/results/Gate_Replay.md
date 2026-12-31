@@ -6,8 +6,8 @@ CTest runs the generated case. The executable also accepts the two
 archive paths.
 
 ```powershell
-ctest --test-dir build-wqland -R '^gate_replay$' --output-on-failure
-.\build-wqland\gate_replay_tests.exe build/wq7final/Terrain/grid.srv build/wq7final/Terrain/mesh.srv
+ctest --test-dir build-wqwater -R '^(gate_replay|waterwheel|governor|wheel_lab|sluice|sluice_lab)$' --output-on-failure
+.\build-wqwater\gate_replay_tests.exe build/wq7final/Terrain/grid.srv build/wq7final/Terrain/mesh.srv
 ```
 
 The test locates the Crown pass at (472, 1044) m and the highest of the
@@ -79,9 +79,51 @@ gate and no external load. The linked wheel drives a 1 to 1 rack train.
 It closes the inlet on tick 60 for the generated case and tick 98 for
 the saves. After 2 s it has passed 7.500 and 7.415 kg respectively and
 retains zero rotation. The independent wheels pass 96.106 and 57.974 kg
-and retain 647.759 and 218.902 J. **HYD-04 covers separately mounted
-configurations only.** The public wheel API has no live clutch, so this
-trial leaves disconnection while moving unverified.
+and retain 647.759 and 218.902 J.
+
+### HYD-04 · Disconnecting and reconnecting a moving wheel
+
+The [waterwheel](../../src/waterwheel.hpp) starts linked with a 2 N m
+brake. At tick 6 the gate is closing under live jet torque. Calling
+`link(false)` preserves both speeds, wheel angle, gate lift and total
+rotational energy. The brake follows the rotor. The detached rotor
+then drives a 9 N m load for 180 ticks. The released gate coasts to
+rest against guide friction. After removing the load the test calls
+`link(true)` while the wheel is still spinning and water is flowing.
+
+| Survey | Rotor energy at release J | Free load work J | Gap before locking mm | Rotor rad/s before → after | Clutch heat J | Ticks to close |
+|---|---:|---:|---:|---:|---:|---:|
+| Generated | 1.946 | 105.915 | 124.008 | 22.826 → 17.729 | 93.077 | 17 |
+| Both saves | 0.265 | 41.040 | 125.527 | 9.494 → 7.374 | 16.102 | 38 |
+
+Three copies at tick 426 show the effect on self-throttling. Both
+connected branches have shut and retain zero rotational energy. The
+detached branch still flows through the gap reported above.
+
+| Survey | Always linked kg | Reconnected kg | Left detached kg | Left detached J |
+|---|---:|---:|---:|---:|
+| Generated | 7.570 | 34.982 | 76.052 | 612.922 |
+| Both saves | 7.603 | 22.877 | 46.737 | 177.548 |
+
+The check conserves angular momentum in rotor coordinates using
+1.6 kg m² for the wheel and 0.460 kg m² for the train including the
+two 20 kg masses at a 0.1 m arm. It computes heat from the drop in
+kinetic energy across locking. This loss appears once in train impact
+work and can be read separately through `clutchHeat()`. Internal
+kinetic transfers cancel in the jet accounts. Signed rack work includes
+the carriage's kinetic change at locking. Independently summed jet
+torque times angular travel balances rotation, translation, load work,
+guide friction, impacts, brakes and bearing losses within 10⁻⁶ J.
+
+Switched rigs use WWH4. Unswitched rigs retain WWH1–3. Restoring both
+before and after engagement reproduces uninterrupted checkpoints byte
+for byte. A four-slot race also exercises repeated switching with a
+moving gate and packets in flight. Invalid heat with a recomputed
+checksum is rejected. Engagement with an external shaft load, manual
+gate force, governor or motion into a hard stop leaves the rig unchanged.
+This headless check models an instantaneous inelastic clutch at fixed
+ratio. It does not bound peak contact stress, simulate clutch wear or
+add client controls.
 
 ## HYD-05 · The last packets after closure
 

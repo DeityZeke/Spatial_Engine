@@ -216,6 +216,149 @@ void linkage(double head) {
     std::cout<<"\n linked vs free kg "<<coupled.gate().ledger().grossKg<<"/"<<loose.gate().ledger().grossKg
              <<" kinetic J "<<coupled.kinetic()<<"/"<<loose.kinetic()<<" linked peak "<<peak<<" stop "<<stop;
 }
+void clutch(double head) {
+    Waterwheel rig(open(head),{},true,Winch{20,20});
+    rig.resist(0,2);
+    auto roundTrip=[](const Waterwheel &w) {
+        auto bytes=w.checkpoint();
+        auto copy=Waterwheel::restore(bytes);
+        check(copy.checkpoint()==bytes);
+        return copy;
+    };
+    auto refused=[](Waterwheel &w) {
+        auto bytes=w.checkpoint();
+        reject([&]{w.link(true);});
+        check(w.checkpoint()==bytes);
+    };
+    // Two 20 kg masses, each travelling 0.1 m per input radian.
+    // Equal weights cancel gravitational work throughout this stroke.
+    constexpr double arm=.1,rotor=1.6,gear=.012+.048,train=gear+40*arm*arm;
+    double jet=0,useful=0,output=0;
+    auto auditDrive=[&] {
+        auto &s=rig.gate();
+        audit(s,head);
+        double v=s.speed(),om=rig.speed();
+        double spin=.5*(rotor*om*om+gear*(v/arm)*(v/arm));
+        near(spin,rig.rotationalEnergy());
+        near(jet,rig.shaftWork());
+        near(output,rig.delivery());
+        near(jet,spin+20*v*v+s.ledger().frictionJ+s.ledger().stopJ+useful+rig.mechanicalLoss(),1.e-6);
+        near(s.ledger().headLossJ,jet+rig.flowLoss(),1.e-6);
+        check(rig.flowLoss()>=0 && rig.residual()<1.e-6);
+    };
+    auto step=[&] {
+        auto angle=rig.angle(),rack=rig.train().ledger().rackJ;
+        auto q=rig.advance(dt);
+        check(q.intervals==1 || (!q.intervals && rig.resting()));
+        double arc=rig.angle()-angle;
+        near(q.shaftJ,q.torque*arc);
+        jet+=q.torque*arc;
+        double work=rig.resistance()*std::abs(arc);
+        useful+=work;
+        double delivered=rig.linked()?rig.train().ledger().rackJ-rack:work;
+        output+=delivered;
+        near(q.loadJ,delivered);
+        auditDrive();
+    };
+    for(int k=0;k<6;k++)step();
+    auto held=roundTrip(rig); // always linked
+    double speed=rig.speed(),angle=rig.angle(),energy=rig.rotationalEnergy(),lift=rig.gate().lift();
+    check(speed>0 && rig.gate().rate()>0 && rig.train().inputTorque()<0 && rig.delivery()>0);
+    rig.link(false);
+    check(!rig.linked() && rig.speed()==speed && rig.angle()==angle && rig.gate().lift()==lift);
+    check(!rig.train().inputTorque() && !rig.train().brakeTorque() && !rig.clutchHeat());
+    near(rig.train().speed(),-speed);
+    near(rig.rotationalEnergy(),energy);
+    near(rig.kinetic(),.5*rotor*speed*speed);
+    auditDrive();
+    rig.resist(9,2);
+    auto replay=roundTrip(rig);
+    for(int k=0;k<180;k++) {
+        step();
+        held.advance(dt);
+        replay.advance(dt);
+        check(replay.checkpoint()==rig.checkpoint());
+    }
+    check(!held.gate().rate() && !held.speed() && !held.gate().lift());
+    check(rig.gate().rate()>0 && rig.speed()>speed && rig.gate().lift()<lift && useful>0);
+    refused(rig); // remove external shaft load before locking
+    rig.resist(0,2);
+    rig.configure({20,1});refused(rig);rig.configure({20});
+    auto loose=rig; // remain detached after the decision point
+    double old=rig.gate().speed(),rot=rig.speed(),prior=rig.mechanicalLoss();
+    double gap=rig.gate().lift();
+    check(!old);
+    double momentum=rotor*rot-train*old/arm;
+    double locked=momentum/(rotor+train);
+    double lost=.5*(rotor*rot*rot+train*(old/arm)*(old/arm)-(rotor+train)*locked*locked);
+    rig.link(true);
+    check(rig.linked() && rig.train().brakeTorque()==2 && lost>0);
+    near(rig.angle(),loose.angle());
+    near(rig.speed(),locked);
+    near(rig.gate().speed(),-arm*locked);
+    near(rig.clutchHeat(),lost);
+    near(rig.mechanicalLoss()-prior,lost);
+    near(rig.supplied(),loose.supplied());near(rig.returned(),loose.returned());
+    output+=20*((arm*locked)*(arm*locked)-old*old);
+    auditDrive();
+    replay=roundTrip(rig);
+    // Reject a claimed heat larger than the train's impact account even
+    // when the WWH4 envelope has a valid checksum.
+    auto bad=rig.checkpoint();
+    records::Writer heat,checksum;
+    heat.real(rig.train().ledger().impactJ+1);
+    std::copy(heat.data.begin(),heat.data.end(),bad.begin()+8+14*8);
+    checksum.put(records::checksum(records::View(bad).first(bad.size()-4)));
+    std::copy(checksum.data.begin(),checksum.data.end(),bad.end()-4);
+    reject([&]{Waterwheel::restore(bad);});
+    int shut=0;
+    for(int k=1;k<=240;k++) {
+        step();
+        replay.advance(dt);
+        loose.advance(dt);
+        held.advance(dt);
+        check(replay.checkpoint()==rig.checkpoint());
+        if(!shut && !rig.gate().lift())shut=k;
+    }
+    check(shut && !rig.gate().rate() && !rig.rotationalEnergy() && loose.gate().rate()>0 &&
+          loose.gate().lift()==gap);
+    check(held.gate().seconds()==rig.gate().seconds() && loose.gate().seconds()==rig.gate().seconds());
+    check(held.gate().ledger().grossKg<rig.gate().ledger().grossKg &&
+          rig.gate().ledger().grossKg<loose.gate().ledger().grossKg);
+    std::cout<<"\n release rad/s "<<speed<<" rotor J "<<.5*rotor*speed*speed
+             <<" relock lift "<<gap<<" rad/s "<<rot<<" to "<<locked
+             <<" heat J "<<lost<<" useful J "<<useful<<" shut in ticks "<<shut
+             <<" kg "<<held.gate().ledger().grossKg<<"/"<<rig.gate().ledger().grossKg<<"/"<<loose.gate().ledger().grossKg
+             <<" retained J "<<loose.rotationalEnergy();
+    // No implicit stop impulse on engagement. Nor may a live governor
+    // acquire a second mechanical link.
+    Waterwheel stop(Sluice(stores(head),{20,0,.05},.05));
+    stop.advance(dt);
+    check(stop.speed()>0);
+    refused(stop);
+    Waterwheel governed(open(head),{},false,{},{},{8});
+    refused(governed);
+    // A short race is already delivering at release. No queued packet
+    // moves during either clutch action or checkpoint restoration.
+    Waterwheel race(open(head),{},true,Winch{20,20},{4});
+    for(int k=0;k<10;k++)race.advance(dt);
+    check(race.speed()>0 && race.transit().water.kg>0);
+    auto copy=roundTrip(race);
+    for(bool link:{false,true,false,true}) {
+        auto mass=race.transit().water.kg;
+        auto before=race.speed(),trainSpeed=-race.train().speed(),angleBefore=race.angle();
+        check(trainSpeed>0);
+        race.link(link);copy.link(link);
+        check(mass==race.transit().water.kg);
+        near(race.angle(),angleBefore);
+        near(race.speed(),link?(rotor*before+train*trainSpeed)/(train+rotor):before);
+        copy=roundTrip(copy);
+        for(int k=0;k<3;k++) {
+            race.advance(dt);copy.advance(dt);
+            check(race.checkpoint()==copy.checkpoint());
+        }
+    }
+}
 void channel(double head) {
     constexpr unsigned lag=120;
     Waterwheel line(open(head),{},false,{},{lag}),direct(open(head));
@@ -342,6 +485,7 @@ void run(const char *label,const save::Bytes &bytes) {
     near(direct,3*reduced);
     reverse(h.high);
     linkage(h.high);
+    clutch(h.high);
     channel(h.high);
     governor(h.high);
     check(t.checkpoint(w)==bytes);

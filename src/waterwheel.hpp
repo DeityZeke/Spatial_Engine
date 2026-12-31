@@ -33,7 +33,11 @@ enum class JetSolve {iterate,linear};
 class Waterwheel {
     WinchGate assembly;
     PaddleRotor rotor;
-    mechanics::Motion spin; // standalone only
+    mechanics::Motion spin; // when linked, radians stores the rotor phase at rack angle zero
+    struct Clutch {
+        double transferJ{},heatJ{},rackBiasJ{};
+        bool used{};
+    } clutch;
     double load{},brake{};
     bool coupled{};
     Flyweights weights;
@@ -66,6 +70,11 @@ public:
     const WinchGate &train() const {return assembly;}
     const PaddleRotor &paddles() const {return rotor;}
     bool linked() const {return coupled;}
+    // Change the input coupling between intervals. Release preserves both
+    // velocities. Engagement is inelastic and rejects motion into a stop,
+    // a governor, a separate shaft load or a manual blade force.
+    void link(bool);
+    double clutchHeat() const {return clutch.heatJ;} // included in mechanicalLoss()
     bool governed() const {return weights.kg>0;}
     const Flyweights &governor() const {return weights;}
     double radiusAt(double lift) const {return weights.radius+weights.slope*(gate().setup().travel-lift);}
@@ -79,13 +88,16 @@ public:
     void resist(double loadNm,double brakeNm);
     double resistance() const {return load;}
     double braking() const {return brake;}
-    double angle() const {return coupled?-assembly.angle():spin.radians;}
+    double angle() const {return coupled?spin.radians-assembly.angle():spin.radians;}
     double speed() const {return coupled?-assembly.speed():spin.omega;}
     double kinetic() const {return coupled?assembly.kinetic():spin.energy(inertia());}
-    double supplied() const {return coupled?assembly.ledger().suppliedJ:spin.supplied;}
-    double returned() const {return coupled?assembly.ledger().returnedJ:spin.returned;}
+    // The separate train also spins when the rotor is disconnected.
+    double rotationalEnergy() const {return assembly.kinetic()+(coupled?0:kinetic());}
+    double supplied() const;
+    double returned() const;
     double shaftWork() const {return supplied()-returned();}
-    double delivery() const {return coupled?assembly.ledger().rackJ:spin.useful;}
+    // Load work while free plus signed rack work while linked.
+    double delivery() const {return spin.useful+clutch.rackBiasJ+(coupled?assembly.ledger().rackJ:0);}
     double mechanicalLoss() const;
     double flowLoss() const {return gate().ledger().headLossJ-pending.headJ-shaftWork();}
     double residual() const;

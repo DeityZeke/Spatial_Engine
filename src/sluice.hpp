@@ -50,6 +50,7 @@ public:
     static Sluice restore(records::View);
 private:
     friend class WinchGate;
+    friend class Waterwheel;
     SluiceSetup basin;
     SluiceDrive input;
     SluiceLedger account;
@@ -78,6 +79,7 @@ struct ShaftLedger {
 };
 class WinchGate {
     friend class Sluice;
+    friend class Waterwheel;
     Sluice gate;
     Winch train;
     ShaftLedger work;
