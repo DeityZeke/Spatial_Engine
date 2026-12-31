@@ -40,16 +40,20 @@ double furrow(Vec p,Species kind) {
 
 void carve(const Tree &tree,Species kind,Words &out,Words &tiles) {
     std::vector<const sculpt::Limb*> nearby;
+    // Surface cells in a brick reuse the same lattice faces. Cache the
+    // incision at each node within this brick, independent of limb selection.
+    std::vector<double> depths(33*33*33);
     for(int b=0;b<side*side*rows;++b) {
         unsigned base=out[out[kind]+b];
-        if(!base || b/(side*side)>9)continue;
+        if(!base || b/(side*side)>14)continue;
+        std::fill(depths.begin(),depths.end(),-1.);
         Vec corner{double(b%side*8),double(b/400*8),double(b/side%side*8)};
         for(int j=0;j<512;++j) {
             Word &v=out[base+j];
             if(!v || ((v>>18)&255))continue;
             Vec p=corner+Vec{double(j%8),double(j/64),double(j/8%8)};
             Vec centre=p+Vec{.5,.5,.5};
-            if(p.y<8 || p.y>=80)continue;
+            if(p.y<8 || p.y>=120)continue;
             double dist=1e3,radius=0;
             nearby.clear();
             for(auto &limb:tree.limbs) {
@@ -58,13 +62,15 @@ void carve(const Tree &tree,Species kind,Words &out,Words &tiles) {
                 if(d<1.25)nearby.push_back(&limb);
             }
             if(dist< -1.72 || radius<2.24 || nearby.empty())continue;
+            int origin=4*(j%8+33*(j/8%8)+1089*(j/64));
             struct Sample {float d,shade;};
             Sample nodes[125];
             for(int y=0;y<=4;y++)for(int z=0;z<=4;z++)for(int x=0;x<=4;x++) {
                 Vec q=p+Vec{x*.25,y*.25,z*.25};
                 double d=1e3;
                 for(auto limb:nearby)d=std::min(d,limb->distance(q));
-                double r=furrow(q,kind)*ramp(8.,12.,q.y)*ramp(80.,61.,q.y);
+                double &r=depths[origin+x+33*z+1089*y];
+                if(r<0.)r=furrow(q,kind)*ramp(8.,12.,q.y)*ramp(120.,68.,q.y);
                 nodes[x+5*z+25*y]={float(d+r),float(r)};
             }
             std::array<Word,barkStride> tile{v};
