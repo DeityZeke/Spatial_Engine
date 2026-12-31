@@ -1,5 +1,15 @@
 # Spatial Engine handoff
 
+## 2026-12-31 · WQ11, timber contacts and foliage
+
+- [Physical vegetation](../benchmarks/results/Physical_Vegetation.md) records the two new live trials LAND-28 and LAND-29, bringing the [matrix](../docs/Capability_Progress.md) to 221 behaviours, 52 live. Both Terrain clients were played. Release passed 224 tests.
+- Seed 3701 uses **Ctrl + K** for the first pine and **Ctrl + Shift + K** for the lower one. Four **Ctrl + X** strokes each. First pine catches at 0.628 rad on a standing trunk. Cutting the lower tree restarts motion from rest. In reverse order the grounded log supports it at 1.650 rad. One recut releases it. Reuse the existing Domains, Obstacles and cylinder distance paths. The nine axial core samples omit branches, moving pairs and suspended chains. Keep terrain-only motion as a control.
+- **Ctrl + semicolon** approaches the selected stem. **Ctrl + L** sheds one wave. **Ctrl + B** cycles drift and **Ctrl + J** finds released groups. LeafFall is the sparse physical owner. A shared patch hash identifies detached parents. Remaining sections retain unshed groups and release them when sawn. Ground litter can fall again after grading. The 4 m/s crosswind diagnostic is independent from the local 3.16 m/s drift field.
+- SRVB bit 14 adds an optional foliage ledger. Historical receipts remain unlocated. Timber motion phases 4–6 fit the existing suffix. Terrain outer records and client slots use the existing 64 MiB budget. Ordinary standalone readers still cap input at 1 MiB. Avoid silently dropping old releases. Review persistent litter and view costs at scale before enabling autonomous seasonal shedding.
+- Keep Terrain optimized and check ownership after coverage. [Compiler comparison](../benchmarks/results/Shader_Audit.md) favours retaining current village and inspection settings. Unedited close stands still cost more than the WQ10 sample. The survey does not profile many simultaneous airborne releases.
+- Suggested WQ12 focus is regional airflow through changing trees and logs. Compare windward and sheltered probes, leaf movement and smoke in a single field before adding weather-driven release. Retain the localized test control. Also track branch contact, wet litter, conifer crown detail, spacing, small-plant harvest and special terrain transitions.
+
+
 ## 2026-12-31 · WQ10, sloped ground and felled timber
 
 - [Field report and captures](../benchmarks/results/Felling.md). LAND-26 and LAND-27 bring the [matrix](../docs/Capability_Progress.md) to 219 scoped behaviours, 50 live. Windows Release passed 221 tests. Played both Terrain clients through the fall, save during motion, restore, recuts, restored final tally, atlas, inspection, dig, replace and walking. The assisted close-up now steps back when the rest of the crown moves. Free flight stays independent.

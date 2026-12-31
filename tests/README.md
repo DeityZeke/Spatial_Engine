@@ -2,6 +2,8 @@
 
 ## Riverlands
 
+[WQ11](../benchmarks/results/Physical_Vegetation.md) compares [timber contacts](timber_contact.cpp) against a brute-force candidate list and a terrain-only control, checks both support orders, recuts and restart from rest. [Leaf fall](leaf_fall.cpp) counts source cells separately for eight species, reverses the wind, replays flight and ground, lowers a litter support, rejects malformed ownership records and covers a save over 1 MiB. [Litter projection](litter_view.cpp) checks screen bins, bounded output and retirement. The [shader audit](../benchmarks/results/Shader_Audit.md) compares two other rendering workloads.
+
 [WQ10](../benchmarks/results/Felling.md) compares **land_skin** with independent barycentric heights and bisected rays, including old low flights, edit restoration and remote east grades. **harvest** checks wood ownership, moving save replay, support loss and recovery. **harvest_view** checks the actual approach, tool, HUD and probe on all eight species. **log_packet** applies partial writes to an independent mirror, including previously empty tiles and removal.
 
 WQ9 [tree edits](harvest.cpp) check all eight species, four approach sides, repeated cuts, regeneration and rejection of invalid saves. [Tool tests](harvest_view.cpp) cover reach, targeting, the one-stem shelter reading and localized publication. [Ground cover](ground_cover.cpp) checks the three compact projections against independent rays. Run `forest_compare --sprays` for the [six spacing variants](../benchmarks/forest_compare.cpp) and a separate integer check of every sampled plane mask. See [WQ9 results](../benchmarks/results/Vegetation.md).

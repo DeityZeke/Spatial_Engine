@@ -1,0 +1,11 @@
+Oak shed 133035 / 133035
+Ash shed 123986 / 123986
+Redwood shed 21865 / 44164
+Willow shed 236580 / 236580
+Pine shed 69468 / 139825
+Birch shed 82375 / 82375
+Fir shed 99003 / 196325
+Acacia shed 104324 / 104324
+cells 870636 clouds 529 flight_us_per_tick 226.061 idle_us_per_tick 0.00421667 airborne_B 29708 grounded_B 17012
+oak shelter_m_per_s 0.772329 after harvest 3.16228 final_cells 133035
+large field 894 trees 1074260 B

@@ -8,6 +8,8 @@ A custom C++20 engine for worlds that keep changing when no one is watching. The
 
 **Fell a tree in Terrain.** Press **Ctrl + semicolon** to approach the oak, then tap **Ctrl + X** four times. Use **Ctrl + semicolon** again to watch it fall. Once it settles, alternate approach and cut to recover three sections. Save mid-fall with **F5** and resume with **F9**. Press **M** over open ground to inspect the sloped parcels. See the [field report](benchmarks/results/Felling.md).
 
+**Shake a crown.** In Terrain, press **Ctrl + semicolon** and **Ctrl + L**. Use **Ctrl + B** to change the wind and **Ctrl + J** to find loose leaves. On seed 3701, try **Ctrl + K** and **Ctrl + Shift + K** to reach two pines that can catch each other. See the [steps and measurements](benchmarks/results/Physical_Vegetation.md).
+
 **Walk through the [new habitats](benchmarks/results/Habitats.md).** Open the Terrain map with **Backtick** and choose **G** for prairie, **T** for cattails, **F** for the forest floor, **E** for wildflowers or **S** for steppe. In the world, **G** toggles following the ground.
 
 **Walk the new eastern trails.** In [Terrain](games/clearing/README.md#terrain), press **'** for ten landmarks or **semicolon** for the tree stands. **Shift + ;** alternates [bark and leaf close-ups](benchmarks/results/Tree_Relief.md). Try **0** for the Crown spill or **Shift+0** to trace the draft in Skylight Hall. [Field notes and pictures](benchmarks/results/WQ7.md) · [Sculpted trees before and after voxelization](benchmarks/results/wq7/README.md)

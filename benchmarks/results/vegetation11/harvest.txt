@@ -1,0 +1,2 @@
+seed 3701 stems 29031 admission_ms 553.273 strokes 128 mean_chop_us 0.586719 total_m3 32.7837 survey_B 2060 edited_B 12948
+angles_rad 0.626465..1.84144 ticks 696 mean_tick_us 57.6876 final_m3 602.708 recovered_32_m3 601.772 released_foliage_cells 4242456 recovered_B 2464

@@ -1,0 +1,5 @@
+seed 3701 directory_ms 7.1219 nearby 4
+control ticks 259 us_per_tick 1.36548 us_per_fall 353.659 radians 1.78441
+timber ticks 93 us_per_tick 3.65343 us_per_fall 339.769 radians 0.627985
+resumed 0.628069 rad 0.0100771 rad_per_s
+on_log 1.64954 support_recuts 1

@@ -1,5 +1,7 @@
 # Experimental results
 
+[WQ11 · Physical vegetation](Physical_Vegetation.md) measures timber contacts, foliage release, persistence and replay in both Terrain clients. The [shader audit](Shader_Audit.md) compares village and asset compilation separately.
+
 [WQ10 · Sloped ground and falling timber](Felling.md) compares terrain queries, wood balances, support, save replay, moving geometry transfers and the two client tours.
 
 [Vegetation and harvest](Vegetation.md) compares blade spacing, ground cover from 10 to 320 metres, GPU costs and saved tree cuts in both games.

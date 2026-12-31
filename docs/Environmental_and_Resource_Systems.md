@@ -71,6 +71,9 @@ The [movable hearth](../games/clearing/README.md#stack-the-hearth) uses a second
 
 #### Harvested timber
 
+In [Riverlands](../benchmarks/results/Physical_Vegetation.md), a standing specimen, its remaining log and recovered stock partition the woody cells. Support can suspend motion without transferring wood. Removal of a supporting stem or section wakes the affected timber. A leaf parent belongs to its original tree or log until its patch sheds or its section is sawn. The receiving group owns an exact parent count. A settled group can lose its support, retaining its identity and count when it returns to flight. Historical unlocated releases stay in the old receipt. Local airflow and the renderer read these changes. The cabin bench below has its own inventory.
+
+
 The [wood bench](../games/clearing/README.md#cut-and-carry-wood) starts with a squared 0.75 × 0.125 × 0.125 m log. Its dry density of 384 kg/m³, heat capacity of 1,500 J/(kg K), 12 °C starting temperature and 16.8 MJ/kg usable yield are scenario parameters. Total stock is 4.5 kg, 81 kJ sensible heat relative to 0 °C and 75.6 MJ chemical energy.
 
 [Timber](../games/clearing/timber.cpp) reconstructs uniform material for each cut. Sawing separates one section or takes the last one intact. Three further cuts leave four quarters. Validate mass and stored heat through the engine's material transfer operations before publishing the new state. Fixed dimensions and uniform temperature allow compact ownership by cut index after the split. Bench, hand, grate and spent are mutually exclusive. The hand travels with the player and has no independent rigid body.
