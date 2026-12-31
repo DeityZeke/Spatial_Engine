@@ -1,0 +1,37 @@
+#pragma once
+#include "landscape.hpp"
+
+namespace clearing::forest {
+using spatial::Vec;
+using Word=std::uint32_t;
+enum Species {oak,ash,redwood,willow,pine,birch,fir,acacia,reed,heather,scree,types};
+inline constexpr const char *names[]={"Oak","Ash","Redwood","Willow","Pine","Birch","Fir","Acacia","Sedge","Heather","Scree"};
+constexpr int width=160,height=224,brick=8,tiles=128;
+constexpr unsigned volume=width*width*height;
+constexpr unsigned libraryOffset=2*1024*1024;
+constexpr unsigned maxWords=12*1024*1024;
+struct Instance {
+    Vec p;
+    double scale,angle;
+    Species species;
+    unsigned variation;
+};
+struct Stand {
+    std::vector<Instance> trees;
+    std::array<int,types> focus{};
+    std::array<Vec,types> viewpoint{};
+    Stand(const formations::Landscape &,const spatial::Geology &);
+    std::vector<Word> publish() const;
+};
+struct Specimen {
+    int limbs{},sprays{},wood{},leaves{},shaped{},blocks{};
+    // Orthographic samples compared against continuous source projections.
+    std::array<unsigned,3> overlap{},either{};
+};
+struct Library {
+    std::vector<Word> words;
+    std::array<Specimen,types> report{};
+    explicit Library(bool qualify=false);
+};
+const Library &library();
+}

@@ -55,6 +55,16 @@ void Terrain::visitWest(Walker &w,unsigned pose) {
     landmark=diagnostic=0;
     torch=pose%Geology::westViews>=6?2:0;
 }
+void Terrain::visitScenic(Walker &w,Geology::View view) {
+    uplands->admit(ground);
+    survey.reset();beforeSlice.reset();
+    section=follow=exact=false;
+    landmark=diagnostic=0;torch=0;
+    auto eye=view.eye;
+    eye.y=std::max(eye.y,uplands->top(eye.x,eye.z)+1.75);
+    auto d=view.aim-eye;
+    w={eye,std::atan2(d.x,d.z),std::atan2(d.y,std::hypot(d.x,d.z))};
+}
 void Terrain::visitEast(Walker &w,unsigned pose) {
     if(!uplands)return;
     using V=Vec;
@@ -1015,7 +1025,7 @@ Terrain Terrain::restore(records::View bytes,Walker &camera) {
     std::optional<Walker> easternReturn;
     const bool divided=tag==0x42565253; // SRVB
     unsigned profile=divided?r.get():0;
-    records::valid(!divided || (profile>0 && profile<=unsigned(Uplands::Recipe::rugged)));
+    records::valid(!divided || (profile>0 && profile<=unsigned(Uplands::Recipe::wild)));
     const bool organic=divided || tag==0x41565253; // SRVA
     const bool connected=organic || tag==0x39565253;
     const bool regional=connected || tag==0x38565253;

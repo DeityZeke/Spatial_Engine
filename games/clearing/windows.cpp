@@ -15,6 +15,7 @@
 #include "spill_lab.hpp"
 #include "natural_lab.hpp"
 #include "terrain.hpp"
+#include "forest.hpp"
 #include "geography.hpp"
 #include "strata_view.hpp"
 #include "basin_view.hpp"
@@ -202,6 +203,8 @@ struct Game {
     std::optional<SpillLab> spill;
     std::optional<NaturalLab> valley;
     std::unique_ptr<Terrain> terrain;
+    std::optional<forest::Stand> grove;
+    unsigned groveSeed{},biomePose{},wildPose{1};
     std::unique_ptr<Geography> geography;
 #include "geography_keys.inl"
     std::optional<examples::RockSite> specimen;
@@ -295,6 +298,25 @@ struct Game {
                 (k==VK_OEM_COMMA || k==VK_OEM_PERIOD)) {
             westPose=(westPose+(k==VK_OEM_PERIOD?1:Geology::westViews-1))%Geology::westViews;
             terrain->visitWest(player,westPose);
+        }
+        else if((k==VK_OEM_1 || k==VK_OEM_7) && terrain->uplands &&
+                terrain->uplands->profile()==Uplands::Recipe::wild && grove) {
+            auto &east=*terrain->uplands;
+            east.admit(terrain->world());
+            if(k==VK_OEM_7){
+                auto view=east.land().landmark(wildPose++%formations::Landscape::landmarks);
+                terrain->visitScenic(player,view);
+                notice=view.name;
+            }else{
+                auto index=grove->focus[biomePose++%forest::heather];
+                if(index<0){notice="No stand in this climate";until=GetTickCount64()+1800;return;}
+                auto &tree=grove->trees[index];
+                double r=tree.scale;
+                terrain->visitScenic(player,{grove->viewpoint[tree.species],
+                    tree.p+Vec{0,75*r,0},forest::names[tree.species]});
+                notice=forest::names[tree.species];
+            }
+            until=GetTickCount64()+1800;
         }
         else if(k=='J' && terrain->world().organic())terrain->visitEast(player,13);
         else if(terrain->uplands && terrain->uplands->atHollow(player.eye) &&
@@ -4498,16 +4520,18 @@ int play(Style style, int argc, char **argv) {
                 bool organic=connected && !std::getenv("SPATIAL_WQ4_TERRAIN");
                 auto recipe=Uplands::Recipe::authored;
                 if(organic && !std::getenv("SPATIAL_WQ5_TERRAIN")) {
-                    recipe=Uplands::Recipe::incised;
+                    recipe=Uplands::Recipe::wild;
                     if(auto preset=std::getenv("SPATIAL_RELIEF")) {
                         std::string_view p=preset;
                         if(p=="uplift")recipe=Uplands::Recipe::uplift;
                         else if(p=="rugged")recipe=Uplands::Recipe::rugged;
-                        else if(p!="incised")throw std::invalid_argument("SPATIAL_RELIEF accepts uplift, incised or rugged");
+                        else if(p=="incised")recipe=Uplands::Recipe::incised;
+                        else if(p!="wild")throw std::invalid_argument("SPATIAL_RELIEF accepts uplift, incised, rugged or wild");
                     }
                 }
                 g.terrain->populate(regional,connected,seed,organic,recipe);
-                g.terrain->visitEast(g.player,0);
+                if(recipe==Uplands::Recipe::wild)g.terrain->visitScenic(g.player,g.terrain->uplands->land().landmark(0));
+                else g.terrain->visitEast(g.player,0);
                 std::cout<<"Eastern ranges prepare_ms "<<Profiler::elapsed(begin)<<std::endl;
             } else g.terrain->visit(g.player,1);
             auto start=Profiler::Clock::now();
@@ -4565,7 +4589,7 @@ int play(Style style, int argc, char **argv) {
         std::unique_ptr<Vulkan> backend;
         std::span<const uint32_t> fixed=assets.words;
         if(terrain)fixed={}; // F9 can switch the survey's seed and recipe.
-        size_t pages=geography?1:terrain?Terrain::mapWords+Terrain::tailWords:yard?g.inspection->yard->initialWords():0;
+        size_t pages=geography?1:terrain?Terrain::mapWords+Terrain::tailWords+forest::maxWords:yard?g.inspection->yard->initialWords():0;
         startup.window=startup.mark();
         if (!baseline) {
             try {

@@ -94,6 +94,17 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             g.profile.pending.upload+=data.size_bytes();
         });
         if(!writes.empty())renderer.uploadWords(writes);
+        if(east.profile()==Uplands::Recipe::wild && (!g.grove || g.groveSeed!=land.regionSeed())) {
+            east.admit(land);
+            g.grove.emplace(east.land(),land);
+            auto data=g.grove->publish();
+            auto base=Terrain::mapWords+Terrain::tailWords;
+            std::vector<Vulkan::Write> trees{{base,data}};
+            if(!g.groveSeed)trees.push_back({base+forest::libraryOffset,forest::library().words});
+            for(auto &write:trees)g.profile.pending.upload+=write.words.size_bytes();
+            renderer.uploadWords(trees);
+            g.groveSeed=land.regionSeed();
+        }
         if(!Uplands::contains(w.eye,240))east.retire();
     }
     auto d=w.forward();
@@ -133,7 +144,8 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     if(t.lightingStudy || reference)cam.cough=t.lightingStudy?-float(t.lightingStudy):-4.f;
     cam.daylight=t.section?2.f:(local || t.exact)?1.f:0.f;
     cam.lowerExtinction=float(t.torch);
-    cam.wind=float(g.style==Style::grid)+(land.organic()?2.f:0.f);
+    cam.wind=float(g.style==Style::grid)+(land.organic()?2.f:0.f)+
+             (t.uplands && t.uplands->profile()==Uplands::Recipe::wild?4.f:0.f);
     cam.rain=float(g.show);
     cam.lit=float(t.diagnostic);
     if(wet && length(w.eye-formations::Chamber::inside)<48.) {
@@ -212,6 +224,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     const char *mode=t.section?"Section":t.follow?"Surface":"Flight";
     if(t.eastern(w.eye)) {
         auto &east=*t.uplands;
+        if(east.profile()==Uplands::Recipe::wild)caption(14,405,";  Tree stands     '  Landmarks",mint);
         if(!t.atFork(w.eye) && !east.atHollow(w.eye))line(14,14,mint,"EAST    /    %s    /    %s",east.land().regionName(w.eye.x,w.eye.z),mode);
         line(14,46,cream,"X %.1f   Y %.1f   Z %.1f m",w.eye.x,w.eye.y,w.eye.z);
         if(east.atHollow(w.eye)) {

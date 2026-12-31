@@ -1,0 +1,157 @@
+// 12 m columns index overlapping instances. Geometry is shared between
+// rotations and sizes. Traverse empty bricks before occupied cells.
+float treeReal(int i){return uintBitsToFloat(words[i]);}
+vec3 treeVector(int i){return vec3(treeReal(i),treeReal(i+1),treeReal(i+2));}
+vec3 treeInverse(vec3 d) {
+    return mix(vec3(1e8),1./d,greaterThan(abs(d),vec3(1e-8)));
+}
+struct TreePixel {uint kind;float tone,age,high;vec3 n;};
+bool roundHit(int lib,vec3 n,vec3 q,vec3 d,float len,inout float entry) {
+    vec3 orient=sign(n);
+    [[dont_unroll]] for(int i=0;i<16;i++) {
+        int j=lib+11+i*4;
+        vec3 axis=treeVector(j)*orient;
+        float dist=treeReal(j+3)-dot(axis,q),v=dot(axis,d);
+        if(v>1e-6)len=min(len,dist/v);
+        else if(v< -1e-6)entry=max(entry,dist/v);
+        else if(dist<0.)return false;
+        if(len<entry)return false;
+    }
+    return true;
+}
+bool treeRay(int lib,int instance,vec3 start,vec3 ray,bool occlusion,inout float hit,inout TreePixel shade) {
+    vec3 base=treeVector(instance);
+    float s=treeReal(instance+3);
+    vec2 rot=vec2(treeReal(instance+4),treeReal(instance+5));
+    mat2 m=mat2(rot,vec2(-rot.y,rot.x));
+    vec3 o=start-base,d=ray;
+    o.xz=m*o.xz;d.xz=m*d.xz;
+    vec3 inv=treeInverse(d);
+    // Only sample the current bed for trees whose footprint the ray crosses.
+    vec2 a=(-80.*s-o.xz)*inv.xz,b=(80.*s-o.xz)*inv.xz;
+    vec2 lo=min(a,b),hi=max(a,b);
+    float near=max(0.,max(lo.x,lo.y)),far=min(hit,min(hi.x,hi.y));
+    if(near>=far || min(o.y+near*d.y,o.y+far*d.y)>212.*s+4. ||
+            max(o.y+near*d.y,o.y+far*d.y)<-12.*s-4.)return false;
+    o.y=start.y-regionalBed(base.xz);
+    o=o/s+vec3(80,12,80);
+    vec2 h=(vec2(0,224)-o.y)*inv.y;
+    float t=max(near/s,min(h.x,h.y));
+    float end=min(far/s,max(h.x,h.y));
+    uint kind=words[instance+6];
+    if(kind>=9u && near>(kind==10u?286.:165.))return false;
+    int directory=lib+int(words[lib+int(kind)]);
+    vec3 stepSide=step(vec3(0),d);
+    [[dont_unroll]] for(int k=0;k<548 && t<end;k++){
+        vec3 p=o+d*(t+.001);
+        ivec3 cell=ivec3(floor(p));
+        if(any(lessThan(cell,ivec3(0))) || any(greaterThanEqual(cell,ivec3(160,224,160))))break;
+        ivec3 block=cell>>3;
+        uint ref=words[directory+block.x+20*(block.z+20*block.y)];
+        vec3 bound=ref==0u?(vec3(block)+stepSide)*8.:vec3(cell)+stepSide;
+        vec3 sides=(bound-o)*inv;
+        float next=min(sides.x,min(sides.y,sides.z));
+        if(ref!=0u) {
+            ivec3 q=cell&7;
+            uint v=words[lib+int(ref)+q.x+8*q.z+64*q.y];
+            if(v!=0u){
+                if(occlusion)return true;
+                vec3 n=normalize(vec3(v&127u,(v>>7)&127u,(v>>14)&127u)-63.5);
+                float extra=0.;
+                if((v&(1u<<29))==0u || t*s>40. ||
+                        roundHit(lib,n,o+d*t-vec3(cell)-.5,d,next-t,extra)){
+                    hit=(t+extra)*s;
+                    n.xz=transpose(m)*n.xz;
+                    shade=TreePixel(kind,float((v>>21)&255u)/255.,float(words[instance+7]&255u)/255.,p.y/224.,n);
+                    return true;
+                }
+            }
+        }
+        t=max(t+.001,next);
+    }
+    return false;
+}
+bool groveRay(vec3 start,vec3 ray,bool occlusion,inout float hit,out TreePixel shade) {
+    int base=int(projection>>2)+256*3072,lib=base+int(words[base]);
+    vec2 iv=treeInverse(ray).xz;
+    vec2 origin=start.xz-vec2(320,384);
+    vec2 a=-origin*iv,b=(1536.-origin)*iv;
+    vec2 lo=min(a,b),hi=max(a,b);
+    float t=max(0.,max(lo.x,lo.y)),end=min(hit,min(hi.x,hi.y));
+    bool found=false;
+    [[dont_unroll]] for(int j=0;j<84 && t<min(end,hit);j++){
+        ivec2 tileId=ivec2(floor((origin+(t+.0005)*ray.xz)/12.));
+        if(any(lessThan(tileId,ivec2(0))) || any(greaterThanEqual(tileId,ivec2(128))))break;
+        int tileBase=base+1+4*(tileId.x+128*tileId.y);
+        vec2 exitD=((vec2(tileId)+step(vec2(0),ray.xz))*12.-origin)*iv;
+        float next=min(end,min(exitD.x,exitD.y));
+        int count=int(words[tileBase+1]);
+        vec2 y=start.y+ray.y*vec2(t,next);
+        if(count>0 && max(y.x,y.y)>=treeReal(tileBase+2) && min(y.x,y.y)<=treeReal(tileBase+3)){
+            int first=base+int(words[tileBase]);
+            [[dont_unroll]] for(int k=0;k<count;k++){
+                if(treeRay(lib,base+int(words[first+k]),start,ray,occlusion,hit,shade)){
+                    if(occlusion)return true;
+                    found=true;
+                }
+            }
+        }
+        t=max(t+.001,next);
+    }
+    return found;
+}
+float forestFloor(vec3 p) {
+    int base=int(projection>>2)+256*3072;
+    ivec2 cell=ivec2((p.xz-vec2(320,384))/12.);
+    int key=base+1+4*(cell.x+128*cell.y);
+    int first=base+int(words[key]),count=int(words[key+1]);
+    float shade=0.;
+    for(int k=0;k<count;k++) {
+        int i=base+int(words[first+k]);
+        vec2 delta=treeVector(i).xz-p.xz;
+        float r=treeReal(i+3)*22.;
+        shade=max(shade,1.-smoothstep(0.,r*r,dot(delta,delta)));
+    }
+    return shade;
+}
+float groveLight(vec3 p) {
+    float reach=47.;
+    TreePixel ignored;
+    return groveRay(p,sun,true,reach,ignored)?.14:1.;
+}
+vec3 forestSurface(vec3 ray,inout float depth,vec3 behind) {
+    TreePixel tree;
+    float t=depth<0.?570.:min(depth,570.);
+    if(!groveRay(eye,ray,false,t,tree))return behind;
+    vec3 p=eye+ray*t,n=tree.n;
+    const vec3 canopy[11]=vec3[](vec3(.35,.52,.134),vec3(.64,.57,.158),vec3(.139,.362,.245),
+        vec3(.439,.609,.19),vec3(.205,.401,.225),vec3(.807,.422,.102),vec3(.17,.363,.308),
+        vec3(.54,.49,.18),vec3(.415,.475,.189),vec3(.33,.475,.109),vec3(.51,.468,.402));
+    bool leaf=tree.tone>0. || tree.kind==8u;
+    vec3 bark=tree.kind==5u?vec3(.79,.775,.644):tree.kind==2u?vec3(.58,.254,.135):vec3(.39,.244,.157);
+    float grain=hash(floor(p*13.));
+    vec3 albedo=leaf?canopy[tree.kind]*(.79+.39*tree.tone+.23*tree.age):bark;
+    if(!leaf) {
+        float furrow=noise2(vec2(dot(p.xz,vec2(7.3,3.4)),p.y*.58)+.27*noise2(p.xz*4.4));
+        albedo*=.73+.53*furrow;
+        if(tree.kind==5u)albedo*=.32+.68*smoothstep(.19,.35,noise2(vec2(dot(p.xz,vec2(1,3)),p.y*8.)));
+    }else albedo*=mix(vec3(.86,.96,.84),vec3(1.08,.94,.76),tree.age);
+    if(tree.kind==9u && tree.tone>.94 && tree.age>.67)
+        albedo=mix(vec3(.73,.419,.59),vec3(1.,.84,.59),3.*(tree.age-.67));
+    if(tree.kind==10u)albedo=mix(vec3(.266,.263,.294),vec3(.65,.44,.259),smoothstep(1290.,1460.,p.x))*(.84+.27*tree.tone);
+    albedo*=.86+.27*grain;
+    float side=dot(sun,n);
+    float key=shadow(p+sun*.45,t)*groveLight(p+sun*.14);
+    float ao=mix(.55,1.,smoothstep(0.,.65,tree.high));
+    vec3 fill=vec3(.5,.624,.79)*(.87+.31*n.y)*ao+vec3(.116,.095,.067)*(1.-.25*n.y);
+    vec3 lit=albedo*(fill+vec3(1.31,1.16,.87)*key*(max(side,0.)+(leaf?.28:0.)));
+    if(leaf && tree.kind!=10u){
+        float rim=1.-clamp(dot(n,-ray),0.,1.);
+        lit+=albedo*(vec3(.086,.136,.173)*n.y+vec3(.34,.237,.092)*rim*rim*(.4+.6*key));
+    }
+    if(tree.kind>=8u)lit*=.53+.47*smoothstep(.045,.34,tree.high);
+    vec3 colour=displayRange(lit);
+    float haze=1.-exp(-.00164*t);
+    depth=t;
+    return mix(mix(colour,mist,haze),behind,tree.kind==10u?smoothstep(210.,286.,t):tree.kind>=9u?smoothstep(126.,165.,t):smoothstep(430.,570.,t));
+}

@@ -242,7 +242,7 @@ float trace(vec3 d,out vec3 n,out int m,out float outdoors) {
         }
         lastHeight=h;
         prev=t;
-        if(eastern(p.xz))t+=clamp(h*.29,.17+min(1.1,t*.0012),28.);
+        if(eastern(p.xz))t+=clamp(h*.22,.23+min(1.1,t*.0012),p.x>1260.?5.:16.);
         else t+=clamp(h*.33,.38+smoothstep(32.,200.,t)*(.28+t*.0027),mix(5.,28.,blendAt(t)));
     }
     return -1.;
@@ -264,8 +264,8 @@ vec3 sky(vec3 d) {
     vec3 c=mix(mist,vec3(.12,.41,.769),smoothstep(-.09,.55,d.y));
     vec2 u=d.xz/max(.08,d.y+.05)*vec2(1.05,2.3);
     float cloud=.61*noise2(u)+.25*noise2(u*2.3)+.14*noise2(u*6.3);
-    c=mix(c,vec3(1,.957,.867),.8*smoothstep(.56,.72,cloud)*smoothstep(.01,.18,edge));
-    return c+vec3(1,.74,.43)*(.24*pow(alignment,16.)+.85*smoothstep(.9995,.99985,alignment));
+    c=mix(c,vec3(1,.957,.867),.52*smoothstep(.54,.76,cloud)*smoothstep(.01,.18,edge));
+    return c+vec3(1,.74,.43)*(.27*pow(alignment,16.)+.29*pow(alignment,155.)+.54*smoothstep(.9987,.99989,alignment));
 }
 vec3 pigment(int m) {
     const vec3 colors[11]=vec3[](vec3(0),vec3(.48,.321,.19),vec3(.87,.70,.40),
@@ -324,9 +324,9 @@ float shadow(vec3 p,float t) {
             lit=min(lit,smoothstep(-.125,.075,(q.y-relief(q.xz))/a));
         }
     }
-    for(float a=15.;a<520.;a*=1.23) {
+    for(float a=15.;a<520.;a*=p.x>1260.?1.089:1.23) {
         vec3 b=p+sun*a;
-        lit=min(lit,smoothstep(-.067,.052,(b.y-relief(b.xz))/a));
+        lit=min(lit,smoothstep(-.100,.064,(b.y-relief(b.xz))/a));
     }
     return lit;
 }
@@ -538,6 +538,7 @@ float bankAt(int k) {
     int m=int((words[k]>>16)&15u);
     return m==3?1.:m==2?.69:0.;
 }
+#include "forest.glsl"
 vec3 landscape(vec3 d,out float distanceM) {
     uint diagnostic=uint(inspectMode);
     vec3 n;int m;
@@ -618,10 +619,17 @@ vec3 landscape(vec3 d,out float distanceM) {
         float pasture=slope*(1.-smoothstep(105.,223.,p.y+19.*fleck));
         vec3 leaf=mix(vec3(.136,.309,.175),vec3(.666,.742,.321),smoothstep(.05,.98,field+fleck*.32));
         leaf*=.88+fleck*.48+.17*stalks;
-        float band=noise2(vec2(dot(uv,vec2(.033,.014)),p.y*.46+1.3*mosaic));
+        float fold=6.*noise2(uv*.017)+1.8*mosaic+.34*split;
+        float bedline=p.y+fold+grit*.45;
+        float band=.62*noise2(vec2(dot(uv,vec2(.043,.024)),bedline*.33))+
+                   .38*noise2(vec2(dot(uv,vec2(.077,.053)),bedline*.81));
         vec3 ridgeRock=mix(vec3(.22,.252,.302),vec3(.63,.58,.51),.44*field+.42*band+.14*mosaic);
         vec3 russet=mix(vec3(.46,.168,.094),vec3(.91,.605,.297),.52*band+.33*field+.15*split);
         vec3 stone=mix(ridgeRock,russet,ochre);
+        vec2 jointUV=vec2(dot(uv,vec2(.29,.21)),p.y*.23)+vec2(1.9*split+.42*tuft,fold*.36);
+        float joint=.52*noise2(jointUV)+.48*noise2(jointUV*1.93);
+        stone*=(.94+.14*joint+.22*grit)-.16*(1.-slope)*(1.-smoothstep(.13,.39,joint));
+        stone*=.82+.18*smoothstep(.21,.41,band);
         vec3 low=mix(leaf,vec3(.79,.55,.29)*(.91+.18*band+.17*fleck),ochre);
         vec2 ab=clamp(regionalUV(uv)-.5,vec2(0.),vec2(383.999));
         int k=regionalIndex(ab);
@@ -631,6 +639,10 @@ vec3 landscape(vec3 d,out float distanceM) {
             low=mix(low,mix(sand,crag,.65*smoothstep(.64,1.,weight)),weight*clamp(.52+.48*bank+.14*tuft,0.,1.));
         }
         base=mix(stone*(.95+.28*grit+.13*fleck),low,pasture);
+        if(styleFlags>=4. && ((words[regionalIndex(regionalUV(uv))]>>20)&15u)==11u) {
+            vec3 basalt=mix(vec3(.146,.128,.146),vec3(.49,.472,.478),.62*joint+.34*field+.24*grit);
+            base=mix(basalt,vec3(.49,.272,.161),.52*smoothstep(.43,.85,split+fleck));
+        }
         // Reed Hollow has shallow clay shelves and grass-topped hummocks.
         // This surface pigment carries no liquid inventory.
         if(populated>=2u && abs(p.x-1184.)<169. && abs(p.z-1468.)<107.) {
@@ -658,6 +670,13 @@ vec3 landscape(vec3 d,out float distanceM) {
     float ao=shadeAround(p+n*.81,t);
     float direct=max(dot(n,sun),0.);
     if(direct>0.)direct*=shadow(p+n*.46,t);
+    if(styleFlags>=4. && t<570. && eastern(p.xz))
+        direct*=mix(groveLight(p+n*.14),1.,smoothstep(430.,570.,t));
+    if(styleFlags>=4. && t<90. && eastern(p.xz)){
+        float litter=forestFloor(p)*(1.-smoothstep(60.,90.,t));
+        ao*=1.-.23*litter;
+        base=mix(base,vec3(.389,.257,.114)*(.95+.64*grit),litter*(.56+.37*tuft));
+    }
     if(diagnostic==1u)return base;
     if(diagnostic==2u)return n*.5+.5;
     if(diagnostic==3u)return vec3(slope*(1.-meadow),meadow,beach);
@@ -722,7 +741,7 @@ vec3 landscape(vec3 d,out float distanceM) {
     vec3 c=displayRange(base*light*ao);
     // A distant unlit surface still has open air between it and the eye.
     float path=mode==1.?t*outside:max(outdoors,t*outside);
-    float haze=1.-exp(-.00087*path);
+    float haze=1.-exp(-.00122*path);
     ivec3 cell=ivec3(floor(p+d*.001));
     ivec2 q=cell.xz+ivec2(215,23);
     if(probe.y>0. && n.y>.9 && cell.y<probe.x && all(greaterThanEqual(q,ivec2(0))) && all(lessThan(q,ivec2(16)))) {
@@ -806,14 +825,33 @@ vec3 tarnSurface(vec3 ray,float hit,vec3 behind) {
     }
     if(deep<0.)return eye.y<poolAt(eye.xz)?mix(behind,vec3(.052,.25,.285),.58):behind;
     vec2 v=vec2(dot(pos.xz,vec2(.78,.62)),dot(pos.xz,vec2(-.62,.78)));
-    float wave=.58*noise2(v*vec2(1.6,4.2))+.42*noise2(pos.xz*vec2(3.8,2.7));
+    float w1=noise2(v*vec2(1.3,4.2)+.52*noise2(v*1.3))-.5;
+    float w2=noise2(pos.xz*vec2(3.8,2.7)+vec2(w1,.71))-.5;
+    float wave=.5+.43*w1+.35*w2;
     float grazing=pow(1.-abs(ray.y),3.);
-    vec3 reflected=mix(vec3(.42,.69,.81),vec3(.84,.91,.91),wave);
-    vec3 water=mix(vec3(.112,.611,.598),vec3(.042,.262,.355),smoothstep(0.,3.1,deep+.38*wave));
-    water=mix(water,reflected,.15+.58*grazing);
+    vec2 ripple=vec2(w1,w2)*(.027+.12*smoothstep(.0,1.7,deep));
+    vec3 mirror=reflect(ray,normalize(vec3(ripple.x,1.,ripple.y)));
+    vec3 reflected=sky(mirror);
+    if(styleFlags>=4. && grazing>.02 && t<145.){
+        // Low-frequency reflected bank colour. Sample accepted terrain
+        // along the reflected direction, keeping the spring ownership dry.
+        for(float m=1.1;m<165.;m=m*1.218+.6) {
+            vec3 bank=pos+mirror*m;
+            if(!eastern(bank.xz))break;
+            float h=regionalBed(bank.xz);
+            if(h>=bank.y) {
+                vec3 pigment=mix(vec3(.18,.295,.18),vec3(.49,.406,.347),
+                                  smoothstep(128.,170.,h));
+                reflected=mix(pigment,mist,.21+.16*wave);
+                break;
+            }
+        }
+    }
+    vec3 water=mix(vec3(.116,.404,.401),vec3(.042,.262,.355),smoothstep(0.,3.1,deep+.38*wave));
+    water=mix(water,reflected,.12+.67*grazing);
     water+=vec3(.088,.132,.161)*(wave-.54);
     water+=vec3(.24,.23,.17)*smoothstep(.79,.94,wave)*grazing;
-    water=mix(behind,water,.42+.58*smoothstep(0.,.68,deep));
+    water=mix(behind,water,.11+.89*smoothstep(0.,1.1,deep+.32*grazing));
     if(foam>0.) {
         vec2 drift=vec2(-sign(q),.6)*probe.x;
         float froth=noise2(vec2(pos.x+pos.y,pos.z)*4.+drift*4.);
@@ -829,7 +867,7 @@ bool mountain(vec3 d) {
         if(max(abs(p.x),abs(p.z))>=2000. || (p.y>560. && d.y>=0.)) break;
         float h=p.y-relief(p.xz);
         if(h<=0.)return true;
-        t+=clamp(h*.33,.38+smoothstep(32.,200.,t)*(.28+t*.0027),28.);
+        t+=eastern(p.xz)?clamp(h*.22,.23+min(1.1,t*.0012),p.x>1260.?5.:16.):clamp(h*.33,.38+smoothstep(32.,200.,t)*(.28+t*.0027),28.);
     }
     return false;
 }
@@ -926,6 +964,7 @@ void main(){
         vec3 ray=forward*974.+right*pix.x+up*pix.y;
         float depth;
         c=landscape(normalize(ray),depth);
+        if(styleFlags>=4. && inspectMode==0.)c=forestSurface(normalize(ray),depth,c);
         c=tarnSurface(normalize(ray),depth,c);
         if(populated>=2u && inspectMode==0.)c=forkSurface(normalize(ray),depth,c);
         if(probe.y<0. && inspectMode==0.)c=chamberSurface(normalize(ray),depth,c);
