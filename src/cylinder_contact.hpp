@@ -106,6 +106,10 @@ public:
                  Transmission=Transmission::standard);
     // Instantaneous fixture edit at fixed angles. Test the entire translation.
     bool reposition(std::span<const Vec> origins);
+    // Translate an off-axis output cylinder along its own spindle axis at
+    // a tick boundary. The fixture owns axial actuation. Mass, radius of
+    // rotation and all rotary accounts stay fixed. A blocked sweep is atomic.
+    bool slideOutputPeg(size_t part,double localZ);
     void stop();
     void stopBearings(bool input,bool head);
     save::Bytes checkpoint() const;

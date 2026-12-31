@@ -484,6 +484,57 @@ void CylinderRig::advance(RotaryDrive u,double seconds,double maxTurn,bool local
     state=s;
     stats=q;
 }
+namespace {
+Vec frozenCentre(const Spindle &m,Vec p,double angle) {
+    double c=std::cos(angle),s=std::sin(angle);
+    return m.at({c*p.x-s*p.y,s*p.x+c*p.y,p.z});
+}
+bool clearSlide(detail::Solid a,detail::Solid b,Vec sweep) {
+    try {
+        auto plane=detail::approach(a,b,1e-10,sweep);
+        return !plane || plane->gap>=-1e-10;
+    } catch(const std::invalid_argument &) {return false;}
+}
+}
+bool CylinderRig::slideOutputPeg(size_t part,double localZ) {
+    auto &out=mounts.back();
+    require(part<out.parts.size());
+    auto &peg=out.parts[part];
+    Vec target{peg.centre.x,peg.centre.y,localZ};
+    require((target.x!=0 || target.y!=0) && length(target)<100);
+    if(localZ==peg.centre.z)return true;
+
+    // Parallel cylinders on this same shaft have constant transverse
+    // separation. Test the whole swept interval, including both end caps.
+    for(auto &other:out.parts) {
+        if(&peg==&other)continue;
+        double half=(peg.length+other.length)*.5;
+        double closest=std::clamp(other.centre.z,std::min(peg.centre.z,localZ),std::max(peg.centre.z,localZ));
+        if(std::abs(closest-other.centre.z)+1e-12<half &&
+           std::hypot(target.x-other.centre.x,target.y-other.centre.y)+1e-12<peg.radius+other.radius)
+            return false;
+    }
+    // Check the frozen working sweep and the recipe's zero-angle pose.
+    // Neither test can rely on a ring certificate for the old geometry.
+    Vec start=frozenCentre(out,peg.centre,relativeOutput(state.angle));
+    Vec shift=out.orientation.z*(localZ-peg.centre.z);
+    for(size_t i=0;i+1<mounts.size();++i) {
+        auto &in=mounts[i];
+        for(auto &p:in.parts) {
+            auto clear=[&](Vec a,Vec b,Vec sweep) {
+                return clearSlide({a,in.orientation.z,p.radius,p.length*.5},
+                                  {b,out.orientation.z,peg.radius,peg.length*.5},sweep);
+            };
+            if(!clear(in.at(p.centre),out.at(target),{}) ||
+               !clear(frozenCentre(in,p.centre,state.angle[i]),start,shift))return false;
+        }
+    }
+    peg.centre=target;
+    stats={};
+    profile.reset();
+    if(requested)crossing=qualify();
+    return true;
+}
 bool CylinderRig::reposition(std::span<const Vec> origins) {
     require(origins.size()==mounts.size());
     if(carrier) require(origins[0]==mounts[0].origin &&
@@ -498,19 +549,16 @@ bool CylinderRig::reposition(std::span<const Vec> origins) {
     for(size_t i=0;i<mounts.size();++i) for(size_t j=i+1;j<mounts.size();++j) {
         auto &a=mounts[i],&b=mounts[j];
         auto where=[&](size_t index,Vec p) {
-            double t=carrier && index?relativeOutput(state.angle):state.angle[slot(index,mounts.size())],c=std::cos(t),s=std::sin(t);
-            return mounts[index].at({c*p.x-s*p.y,s*p.x+c*p.y,p.z});
+            double t=carrier && index?relativeOutput(state.angle):state.angle[slot(index,mounts.size())];
+            return frozenCentre(mounts[index],p,t);
         };
         Vec shift=(origins[j]-b.origin)-(origins[i]-a.origin);
         double squared=dot(shift,shift);
         for(auto &p:a.parts) for(auto &r:b.parts) {
             if(oriented || shift.z) {
                 auto clear=[&](Vec x,Vec y,Vec sweep) {
-                    try {
-                        auto plane=detail::approach({x,a.orientation.z,p.radius,p.length*.5},
-                                                    {y,b.orientation.z,r.radius,r.length*.5},1e-10,sweep);
-                        return !plane || plane->gap>=-1e-10;
-                    } catch(const std::invalid_argument &) {return false;}
+                    return clearSlide({x,a.orientation.z,p.radius,p.length*.5},
+                                      {y,b.orientation.z,r.radius,r.length*.5},sweep);
                 };
                 if(!clear(next[i].at(p.centre),next[j].at(r.centre),{}) ||
                    !clear(where(i,p.centre),where(j,r.centre),shift)) return false;

@@ -2,7 +2,7 @@
 
 31 December 2026 · DRIVE-08 through DRIVE-15 · [Replay](../../tests/mill_replay.cpp) · [Captured surveys](Crown_Water.md)
 
-**The sheltered rotor stalled under the same 0.2 N·m load that the open rotor carried. The full mill stopped at 12 N·m and recovered after unloading.** The fresh seed 3701 and both captured surveys passed. The loaded peg test covers a stationary service intervention. Live replacement in motion remains open.
+**The sheltered rotor stalled under the same 0.2 N·m load that the open rotor carried. The full mill stopped at 12 N·m and recovered after unloading.** The fresh seed 3701 and both captured surveys passed. With the mill turning under load, withdrawing one peg forced the solver to abandon its retained crossing. Reinstalling it restored the fast search.
 
 The replay translated the [20-lot village](../../games/clearing/village.cpp) to Dry Fork's gate row at (862, 96.0625, 992) m. The village provided shelter and placement for physical shaft markers. The lever and drive network used mounts beside the first two lots. The yaw, runner and peg comparisons used local mechanical rigs with prescribed winds or torque, independent of the survey's air and water. The tests left the survey checkpoints byte-identical. They did not save new machines into the clients.
 
@@ -50,13 +50,28 @@ Each tick used 20 bounds queries against an immutable [domain snapshot](../../sr
 
 The timings include lookup of known installation areas and exclude checkpoint comparisons. Runs overlapped other workstation activity. These results cover marker discovery and motion publication. Contact searches stayed local to each mill. Shared-machine collision discovery and larger populations remain unmeasured here.
 
-## DRIVE-12 · Peg change at a loaded stop
+## DRIVE-12 · Retracting a moving peg under load
+
+The [rotary solver](../../src/cylinder_contact.hpp) accepts an axial slide of one off-axis output cylinder between ticks. The trial shortens the roots of all twelve output dowels by 6 mm during assembly, leaving their working tips in place. An ideal guide allows each dowel to move back into that clearance. During the slide the shaft angles and speeds stay fixed. Mass, distance from the rotation axis and rotary inertia are unchanged. The fixture supplies axial motion outside the rotary energy account. Axial speed, actuation work, guide friction and machining are outside this model.
+
+With the carrier locked, the input received 5 N·m of torque against 2 N·m of output resistance. At 0.416667 s the output was turning at −0.308872 rad/s. Part 6 on the output was the strongest witness in a step with end contact, nonzero reaction and positive delivered work. A 7 mm retreat would enter the board. A longer move to a clear endpoint would pass through it. Both failed without altering the live crossing, its phase profile, the last reaction or the physical checkpoint.
+
+Withdrawing the peg 6 mm succeeded. The edit checked the entire swept translation against the assembled cylinders and checked the reference pose used to reconstruct the rig. It cleared the contact witness and invalidated the retained crossing and phase profile. The edited assembly rejected the intact profile. Reload succeeded against the changed geometry and failed against the original recipe. The untouched twin kept its own profile.
+
+| Interval after withdrawal | Contact search | Substeps |
+| --- | --- | ---: |
+| First second | Detailed fallback with the peg withdrawn | 753 |
+| Next two seconds | Qualified crossing with the peg restored | 3,632 |
+
+Of 60 trial returns on disposable copies, six were blocked at the current shaft angles. At one second the actual return succeeded and the crossing qualified again. Both edits preserved the unwrapped angles, angular speeds, clock and every rotary work and loss account exactly. The test compared physical checkpoints with a separate detailed run every tick, checked a restart of the withdrawn rig and independently summed signed output travel and resistance times absolute travel. All three surveys gave −4.089648 rad and 8.179297 J over the three seconds. Peak cumulative work difference from the untouched twin was 0.043967 J. The regular assembly used the retained geometry search with the standard integrator. The test requests phase stepping during the irregular interval to verify fallback.
+
+### Separate stationary service control
 
 The [crossing](Mill_Retention.md) carried 5 N·m of input torque, 2 N·m of resistance and a 40 N·m brake. At 3 s the retained path still reported two pushes, nonzero reaction and angular speed below 10⁻¹⁸ rad/s. The replay stopped the bearings, rotated the part descriptions to their accepted angles and reduced the contacting output peg's radius by 2 mm. The rig API requires reconstruction for this geometry change.
 
 The altered ring rejected the intact checkpoint, the retained crossing and the shared phase profile. After releasing the brake, all 180 subsequent steps agreed exactly with a separate detailed run of the edited geometry. The output turned −3.179103 rad and delivered 6.358206 J, compared with 6.218113 J for intact geometry. The edited run recorded 3,424 contact pushes.
 
-An additional intact control continued without rebasing. Its maximum angle-vector difference from the rebuilt intact control was 9.46 × 10⁻⁵ rad and maximum work difference was 0.000136 J. Both stayed below regression bounds of 0.001 in their respective units. **Evidence is partial for live editing.** The test starts a fresh work account at rest. It does not transfer moving momentum or account for machining energy.
+An additional intact control continued without rebasing. Its maximum angle-vector difference from the rebuilt intact control was 9.46 × 10⁻⁵ rad and maximum work difference was 0.000136 J. Both stayed below regression bounds of 0.001 in their respective units. This radius replacement starts a fresh work account at rest. Changing the mass of a rotating peg remains outside the trial.
 
 ## DRIVE-13 · Shared profile and independent handover
 

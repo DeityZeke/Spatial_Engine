@@ -138,8 +138,8 @@ void edit(){
     std::cout<<"loaded pushes speed peg "<<impact.pushes<<' '<<length(state.speed)<<' '
              <<impact.parts[1]<<std::endl;
     check(impact.pushes && impact.reused && impact.parts[1]>=3 && std::abs(impact.reaction.z)>0);
-    // Service at a loaded standstill. The public rig has no in-place
-    // cylinder edit. Rebase physical angles into the replacement geometry.
+    // A radius change needs a new part. Rebase physical angles into the
+    // replacement geometry at a loaded standstill.
     near(length(state.speed),0,1e-5);
     loaded.stop();
     auto mounts=loaded.geometry();
@@ -182,6 +182,108 @@ void edit(){
              <<" rebase max angle work "<<angleError<<' '<<workError<<std::endl;
 }
 
+void movingEdit() {
+    MillLab fixed(1);
+    auto mounts=fixed.body().geometry();
+    // Shorten each output dowel at the root to reserve 6 mm of axial
+    // travel in an ideal guide. The working tips keep their original reach.
+    constexpr double travel=.006;
+    for(size_t i=3;i<mounts.back().parts.size();++i) {
+        auto &peg=mounts.back().parts[i];
+        peg.length-=travel;
+        peg.centre.z-=travel*.5;
+    }
+    auto support=fixed.body().support();
+    CylinderRig cached(mounts,support),detail=cached;
+    check(cached.setRetained(true) && cached.preparePhase());
+    RotaryDrive drive{{5,0,0},.075,2};
+    drive.lockCarrier=true;
+    auto compare=[&] {
+        auto a=cached.last(),b=detail.last();
+        check(cached.checkpoint()==detail.checkpoint());
+        check(a.output.work==b.output.work && a.driveWork==b.driveWork &&
+              a.contactWork==b.contactWork && a.reaction==b.reaction &&
+              a.output.positiveRadians==b.output.positiveRadians &&
+              a.output.negativeRadians==b.output.negativeRadians);
+        near(cached.accepted().residual(cached.inertias()),0,1e-8);
+    };
+    for(int i=0;i<240;++i) {
+        cached.advance(drive,dt);detail.advance(drive,dt);
+        compare();
+        auto hit=cached.last();
+        if(hit.pushes && hit.endPushes && hit.reused && hit.output.work>0 &&
+           std::abs(cached.accepted().speed.z)>.3)break;
+    }
+    auto hit=cached.last();
+    auto start=cached.accepted();
+    size_t peg=hit.parts[1];
+    check(hit.pushes && hit.endPushes && hit.reused && hit.output.work>0 &&
+          std::abs(hit.reaction.z)>0 && peg>=3 && std::abs(start.speed.z)>.3);
+    double home=mounts.back().parts[peg].centre.z;
+    auto intact=cached;
+    // The board blocks another millimetre. Preserve the live profile,
+    // latest reaction and all rotary accounts on rejection.
+    check(!cached.slideOutputPeg(peg,home+travel+.001));
+    // The opposite endpoint is free, but reaching it would tunnel
+    // through the board. A no-op must keep a live profile.
+    check(!cached.slideOutputPeg(peg,0) && cached.slideOutputPeg(peg,home));
+    check(cached.phaseReady() && cached.retained() && cached.last().reaction==hit.reaction);
+    compare();
+    auto unchanged=[&](RotaryState a) {
+        auto b=cached.accepted();
+        check(a.angle==b.angle && a.speed==b.speed && a.time==b.time &&
+              a.useful==b.useful && a.supplied==b.supplied && a.returned==b.returned &&
+              a.heat==b.heat && a.contactLoss==b.contactLoss && a.stepLoss==b.stepLoss);
+        check(cached.inertias()==intact.inertias());
+    };
+    for(auto rig:{&cached,&detail})check(rig->slideOutputPeg(peg,home+travel));
+    unchanged(start);
+    compare();
+    check(cached.requestedRetention() && !cached.retained() && !cached.phaseReady() &&
+          !cached.sharePhase(intact) && intact.phaseReady() && !cached.last().pushes);
+    auto edited=mounts;
+    edited.back().parts[peg].centre.z=home+travel;
+    auto copy=CylinderRig::restore(edited,cached.checkpoint(),support);
+    bool stale=false;
+    try{(void)CylinderRig::restore(mounts,cached.checkpoint(),support);}
+    catch(const std::invalid_argument &){stale=true;}
+    check(stale);
+    size_t fallbacks=0,reused=0,blocked=0;
+    double work=0,travelled=0,peak=0;
+    for(int i=0;i<180;++i) {
+        if(i==60) {
+            auto before=cached.accepted();
+            for(auto rig:{&cached,&detail,&copy})check(rig->slideOutputPeg(peg,home));
+            unchanged(before);
+            check(cached.retained() && !cached.phaseReady() && cached.sharePhase(intact));
+            check(!detail.retained());
+        }
+        cached.advance(drive,dt,.003,false,i<60?Transmission::phase:Transmission::standard);
+        for(auto rig:{&detail,&copy,&intact})rig->advance(drive,dt);
+        compare();
+        auto q=cached.last();
+        check(copy.checkpoint()==cached.checkpoint());
+        if(i<60) {
+            check(q.fallbacks==q.steps && !q.reused && !q.boundSteps);
+            fallbacks+=q.fallbacks;
+            auto probe=cached;
+            if(!probe.slideOutputPeg(peg,home)) {
+                check(probe.checkpoint()==cached.checkpoint() && !probe.retained() &&
+                      probe.last().reaction==q.reaction);
+                ++blocked;
+            }
+        } else reused+=q.reused;
+        work+=drive.load*(q.output.positiveRadians+q.output.negativeRadians);
+        travelled+=q.output.positiveRadians-q.output.negativeRadians;
+        near(start.useful+work,cached.accepted().useful);
+        near(start.angle.z+travelled,cached.accepted().angle.z);
+        peak=std::max(peak,std::abs(cached.accepted().useful-intact.accepted().useful));
+    }
+    std::cout<<"moving edit time peg speed work phase fallback reuse peak difference "
+             <<start.time<<' '<<peg<<' '<<start.speed.z<<' '<<work<<' '<<travelled<<' '
+             <<fallbacks<<' '<<reused<<' '<<peak<<" blocked returns "<<blocked<<std::endl;
+    check(fallbacks && reused && blocked && peak>1e-5 && work>0);
+}
 void twins(){
     MillLab first,second;
     check(first.setRetained(true) && second.setRetained(true) && first.preparePhase() && second.sharePhase(first));
@@ -380,7 +482,7 @@ void trial(Style style,const save::Bytes &bytes) {
     auto free=sails(site,{-5,1.5,-1},.2),sheltered=sails(site,{3.9,1.5,2.5},.2);
     check(free>0 && !sheltered);
     check(yaw(2)<10 && yaw(5)>160);
-    runner();edit();twins();workshop(site);
+    runner();edit();movingEdit();twins();workshop(site);
     check(terrain.checkpoint(w)==bytes);
 }
 }
