@@ -3461,6 +3461,7 @@ struct Display {
 #include "module_check.inl"
 #include "light_check.inl"
 #include "wall_check.inl"
+#include "survey_optics.inl"
 
 void benchmarkAssets(Game &g, Display &display, Vulkan &renderer, const std::filesystem::path &dir) {
     std::string prefix=g.style==Style::grid ? "asset-grid-" : "asset-mesh-";
@@ -4505,6 +4506,7 @@ int play(Style style, int argc, char **argv) {
     try {
         SetProcessDPIAware();
         bool scripted = argc == 3 && std::string(argv[1]) == "--tour";
+        bool opticalStudy=argc==4 && std::string_view(argv[1])=="--survey-optics";
         auto dir = std::filesystem::absolute(argv[0]).parent_path();
         bool assetCheck = argc == 2 && std::string_view(argv[1])=="--asset-check";
         bool compare = argc==2 && std::string_view(argv[1])=="--surface-check";
@@ -4647,7 +4649,7 @@ int play(Style style, int argc, char **argv) {
         g.profile.requested=policy;
         g.profile.cap=limiter.label();
         g.profile.right=terrain || geography;
-        bool baseline = scripted || benchmark || policy==preview::Presentation::cpu;
+        bool baseline = scripted || opticalStudy || benchmark || policy==preview::Presentation::cpu;
         std::unique_ptr<Vulkan> backend;
         std::span<const uint32_t> fixed=assets.words;
         if(terrain)fixed={}; // F9 can switch the survey's seed and recipe.
@@ -4686,6 +4688,10 @@ int play(Style style, int argc, char **argv) {
             std::cout<<"Modules "<<g.kit->library.size()<<" types, "<<g.kit->plan.size()<<" pieces, "
                      <<g.kit->occupied<<" occupied, "<<g.kit->surfaces.bytes()<<" bytes, build and upload "
                      <<Profiler::elapsed(start)<<" ms, indirect "<<g.indirect<<std::endl;
+        }
+        if(opticalStudy) {
+            surveyOptics(g,display,renderer,argv[2],argv[3]);
+            return 0;
         }
         if (!scripted && !benchmark && !offscreen)
             ShowWindow(display.win, SW_SHOW);
