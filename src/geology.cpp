@@ -329,6 +329,14 @@ bool Geology::replace(int x,int y,int z) {
     history=std::move(next);
     return true;
 }
+std::vector<std::array<int,3>> Geology::removedCells(Box bounds) const {
+    std::vector<Address> result;
+    for(const auto &[a,p]:removals) {
+        if(a[0]+.5>=bounds.hi.x)break;
+        if(bounds.contains({a[0]+.5,a[1]+.5,a[2]+.5}))result.push_back(a);
+    }
+    return result;
+}
 size_t Geology::count(Rock r) const {
     return std::count_if(removals.begin(),removals.end(),[r](auto &e){return e.second.rock==r;});
 }

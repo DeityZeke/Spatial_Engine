@@ -75,9 +75,22 @@ void edits(const Geology &g,A original) {
     check(edited.replace(x,y,z));
     check(original.sync(edited) && original.work().volume==base);
     // Different history with the same support is safe to rebind. An
-    // exhausted history alone cannot certify this, so remeasure.
+    // exhausted history alone cannot certify this. Compare exact cuts.
     for(int i=0;i<=int(Journal::capacity);++i)check(edited.dig(400+i,0,100));
     auto old=live.inventory();
+    // A different branch hides a local cut behind many distant edits.
+    // Equal revision counts and unrelated recent records prove nothing.
+    auto fork=g;
+    check(fork.dig(499,0,100));
+    check(fork.dig(x,y,z));
+    for(int i=0;i<=int(Journal::capacity);++i)check(fork.dig(500+i,0,100));
+    auto region=live.bounds();
+    auto local=fork.removedCells(region);
+    check(local.size()==1 && local.front()==std::array<int,3>{x,y,z});
+    region.hi.x=x+.5;
+    check(fork.removedCells(region).empty());
+    check(fork.revision()==edited.revision());
+    check(!live.sync(fork) && live.checkpoint(g)==bytes);
     check(live.sync(edited) && live.inventory()==old);
     check(!live.sync(g));
     auto resumed=A::restore(live.checkpoint(edited),edited);

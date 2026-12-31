@@ -61,6 +61,7 @@ private:
     Gas entering{};
     Work stats{};
     spatial::Box support{};
+    std::vector<std::array<int,3>> cuts;
     std::uint64_t ticks{},revision{};
     unsigned seed{},baseSeed{},signature{},shape{},closed{};
     int pitch,source{},side{},cycles=1;

@@ -81,6 +81,9 @@ public:
     SolidOwner parcel(int x,int y,int z) const;
     size_t count() const {return removals.size();}
     size_t count(Rock r) const;
+    // Sorted, exact edit evidence for cell centres in a half-open query.
+    // Results only describe deviations from this recipe's generated support.
+    std::vector<std::array<int,3>> removedCells(Box bounds) const;
     Inventory inventory() const {return stock;}
     Revision revision() const {return history.revision();}
     const Journal &journal() const {return history;}

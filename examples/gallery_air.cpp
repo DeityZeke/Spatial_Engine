@@ -7,6 +7,12 @@ using records::valid;
 namespace {
 constexpr int width=136,height=48,depth=224,slab=width*height;
 constexpr int delta[]={1,-1,width,-width,slab,-slab};
+// Discovery also looks above the sampled volume to distinguish a
+// ceiling from open sky. Include the full height of each column.
+auto relevantCuts(const Geology &g,Box support) {
+    support.hi.y=std::numeric_limits<double>::max();
+    return g.removedCells(support);
+}
 constexpr int wall=-3,inside=-2,sky=-1;
 constexpr Gas ambient{1.,0.,AirField::oxygen,0.};
 constexpr double potential[]={92.,-92.,6.};
@@ -21,6 +27,7 @@ GalleryAir::GalleryAir(const Geology &g,int mixingMetres)
      signature(records::checksum(g.checkpoint())),pitch(mixingMetres) {
     valid(g.organic() && seed && (pitch==8 || pitch==4));
     discover(g);
+    cuts=relevantCuts(g,support);
     for(auto z:zones)state.push_back(ambient*z.volume);
     next.resize(zones.size());
     project();
@@ -205,14 +212,21 @@ Gas GalleryAir::inventory() const {Gas total{};for(auto g:state)total=total+g;re
 Gas GalleryAir::exported() const {Gas total{};for(auto g:leaving)total=total+g;return total;}
 Gas GalleryAir::exported(Port p) const {checkPort(p);return leaving[p];}
 size_t GalleryAir::storageBytes() const {
-    return sizeof(*this)+zones.capacity()*sizeof(Zone)+faces.capacity()*sizeof(Face)+
+    return sizeof(*this)+cuts.capacity()*sizeof(cuts.front())+zones.capacity()*sizeof(Zone)+faces.capacity()*sizeof(Face)+
            (state.capacity()+next.capacity())*sizeof(Gas);
 }
 bool GalleryAir::sync(const Geology &g) {
     if(!g.organic() || seed!=g.regionSeed() || baseSeed!=g.seed() || revision>g.revision())return false;
     auto nextSignature=records::checksum(g.checkpoint());
-    if(revision==g.revision())return signature==nextSignature;
-    // Do not assume that matching revision numbers imply a common history.
+    auto edits=relevantCuts(g,support);
+    if(revision==g.revision())return signature==nextSignature && edits==cuts;
+    // The fixed regional recipe and exactly the same removed cells
+    // yield the same inputs, even across branches or an expired journal.
+    if(edits==cuts) {
+        revision=g.revision();signature=nextSignature;
+        return true;
+    }
+    // At least one input inside the footprint changed.
     // Recapture the component on a changed source. Retain the full response
     // only if the measured volume membership and all interfaces still match.
     try {
@@ -221,11 +235,13 @@ bool GalleryAir::sync(const Geology &g) {
         fresh.source=fresh.side=0;
         fresh.discover(g);
         if(shape==fresh.shape) {
+            cuts=std::move(edits);
             revision=g.revision();signature=nextSignature;
             return true;
         }
         if(ticks || released)return false;
         fresh.revision=g.revision();fresh.signature=nextSignature;
+        fresh.cuts=std::move(edits);
         fresh.state.clear();
         for(auto z:fresh.zones)fresh.state.push_back(ambient*z.volume);
         fresh.next.resize(fresh.zones.size());
