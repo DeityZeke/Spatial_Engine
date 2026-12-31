@@ -210,6 +210,10 @@ Compare current direct lighting with queued, spatially cached lighting pages ins
 
 ### Retaining sky exposure across terrain edits
 
+WQ4 [packs](../../games/clearing/terrain_corners.cpp) a threshold for vertical visibility in the unused upper byte of the first corner word for each metre column. Read the highest occupied sample before extending the relief mask. Zero means no occluder in the window. A top beyond the window yields 255 and withholds daylight. Page changes publish masks and thresholds together. The western relief shader blends four nearby tests for a diffuse skylight contribution within 47 m. Direct sunlight continues to trace a separate path. [Oracle](../../tests/terrain_corners.cpp) · [Cave timing and image controls](../../benchmarks/results/World.md)
+
+The read-only SpatialLab light field proposal suggests examining retained directional visibility and local invalidation. This experiment covers one vertical direction, with no stored light intensities or added page bytes. Compare changing shafts, grazing angles and moving frame tails before extending the approach.
+
 GR-13 measured two reported underground sites with the original WQ1 and WQ2 shaders. [Paired views and control shaders](../../benchmarks/results/Caves.md) show that even returning distance at the hit cost over 75 ms on the +X probes. WQ3 retains occupancy corners and skips directional probes once the existing horizon already gives zero light. The eight matched images were unchanged. Follow the remaining long frames with per-frame timestamps during motion, edits and seam crossings. Keep GR-12 open for changing apertures and moving emitters.
 
 GR-12 is a deferred comparison from the owner's WQ2 notes on PlanetSmith lighting. The notes suggest separating sunlight, sky exposure and locally emitted light. They also suggest uniform regions, four-bit intensities, local propagation and independent moving-light pages. Treat these as hypotheses. The existing [PlanetSmith lead](../research/GPU_Rendering.md) supplied no implementation for this work.

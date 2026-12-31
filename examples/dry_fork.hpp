@@ -1,6 +1,5 @@
 #pragma once
-#include "landscape.hpp"
-#include "space_flow.hpp"
+#include "delta.hpp"
 
 namespace formations {
 // One laterally mixed cross section per four metres of the accepted
@@ -16,9 +15,16 @@ public:
         bool closed{},branch{};
         int feed{}; // +1 top, -1 bottom, 0 off
         double flux{},outflow{},diversion{}; // m3/s during the last step
+        // In the connected trial side summarizes all 18 parcels.
+        // Only the earlier control stores liquid in this field.
         spatial::Liquid supply{supplyKg,initialJ},exit,side;
     };
-    explicit DryFork(const Landscape &);
+    explicit DryFork(const Landscape &,bool connected=false);
+    const Delta *delta() const {return route?&*route:nullptr;}
+    bool bank(const Landscape &,bool undo);
+    bool backfill();
+    bool withdraw() {return withdrawFrom(Delta::plain);}
+    bool drainBowl() {return withdrawFrom(Delta::bowl);}
     const State &state() const {return s;}
     void advance();
     bool release(bool reverse=false);
@@ -38,10 +44,12 @@ public:
     double area(unsigned i,double y) const; // downstream face, m2
     size_t storageBytes() const;
     spatial::save::Bytes checkpoint() const;
-    static DryFork restore(const Landscape &,spatial::records::View);
+    static DryFork restore(const Landscape &,spatial::records::View,bool connected=false);
 
     // Comparative control. Same open faces, forcing and inventory.
     void advanceWithoutMomentum();
+    // Same 60 Hz forcing and observations with two internal sweeps.
+    void advanceRefined();
 private:
     static constexpr unsigned width=(x1-x0)/pitch;
     std::array<spatial::CapacityCurve,rows> volumes;
@@ -51,6 +59,9 @@ private:
     State s;
     double upstream{};
     uint32_t stamp{};
+    std::optional<Delta> route;
+    bool withdrawFrom(unsigned);
+    void connectedStep(bool moving,double seconds);
     void step(bool moving);
 };
 } // namespace formations

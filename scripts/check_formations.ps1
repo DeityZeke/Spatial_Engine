@@ -54,7 +54,7 @@ foreach($id in $rows.Keys) {
     } elseif ($v[2] -cin 'Trial','Verified') {
         if($v[3] -cnotin 'Family','Site' -or $v[4] -cnotin $empty,'Yes' -or
            $v[5] -cnotin $empty,'1','2','3','4','5' -or
-           ($v[6] -ne $empty -and $v[6] -cnotmatch '^(Base|Gorge|Red|East)(, (Base|Gorge|Red|East))*$') -or
+           ($v[6] -ne $empty -and $v[6] -cnotmatch '^(Base|Gorge|Red|East|West)(, (Base|Gorge|Red|East|West))*$') -or
            $v[7] -cnotin 'Cells','Beds','Sheet','Mixed' -or
            $v[8] -cnotin $empty,'Lab','World','Both' -or
            $v[9] -cnotin $empty,'Stock','Lab','World','Both' -or
@@ -100,6 +100,25 @@ $east=@($rows.Values | Where-Object {$_[6] -match 'East'})
 $eastOnly=@($east | Where-Object {$_[5] -eq $empty -and $_[6] -eq 'East'} | ForEach-Object {$_[0]} | Sort-Object)
 $summary+=''
 $summary+="**$($east.Count) catalogue IDs** describe variants on the eastern sheet. Of those, $($eastOnly.Count) have evidence only here. Look for $($eastOnly -join ', ')."
+$west=@($rows.Values | Where-Object {$_[6] -match 'West'} | ForEach-Object {$_[0]} | Sort-Object)
+$summary+=''
+$summary+="**$($west.Count) catalogue IDs** also occur in the [western survey](#western-survey). Look for $($west -join ', '). Count the eastern and western versions of FL-08 once in the overall total."
+
+# The western template must keep all territories in each recorded plan.
+$plans=Import-Csv -LiteralPath (Join-Path $dir '../../benchmarks/results/territories/plan.csv')
+foreach($seed in 3701,7793,9187) {
+    $cells=@($plans | Where-Object {$_.seed -eq $seed})
+    if($cells.Count -ne 16 -or ($cells | Measure-Object -Property area_m2 -Sum).Sum -ne 16000000) {
+        throw "Missing territory or area mismatch in seed $seed"
+    }
+    foreach($i in 0..15) {
+        $part=@($cells | Where-Object {$_.id -eq $i})
+        if ($part.Count -ne 1 -or $part[0].components -ne 1 -or
+            [int]$part[0].largest_m2 -ne [int]$part[0].area_m2) {
+            throw "Unexpected territory $i in seed $seed"
+        }
+    }
+}
 
 # Keep catalogue counts separate from occurrence counts. The archived
 # comparison drops one placement at a time to measure its contribution.

@@ -1,5 +1,10 @@
 # Benchmark workloads
 
+## Western ranges and connected Dry Fork
+
+Build `territories_bench` and `delta_bench` explicitly. [Template and rocks](results/Territories_CPU.md) · [Hydraulics](results/Delta_CPU.md) · [Both clients and cave timings](results/World.md). Use the default WQ4 survey for these tests. Set `SPATIAL_WQ3_TERRAIN=1` when repeating the older four-view Dry Fork study.
+
+
 ## Dry Fork and cave rendering
 
 [Hydraulic benchmark](results/Fork_CPU.md) measures travel, storage, gate response, reversal and scale. [Regional tests](results/Regional_CPU.md) measure elevation, materials, placement and readmission. Compare [world replay](results/Fork_Replay.md) with [eight paced views](results/Dry_Fork.md). The [cave study](results/Caves.md) retains two historical shaders, diagnostic variants and two clients at the same poses.

@@ -84,6 +84,8 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
     if(caveStudy)file=(caveFrames==10?"cave-":"cave-long-")+file;
     bool forkStudy=rangeStudy && g.terrain->uplands->fork() && std::getenv("SPATIAL_FORK_STUDY");
     if(forkStudy)file="fork-"+file;
+    bool worldStudy=rangeStudy && g.terrain->uplands->connected() && std::getenv("SPATIAL_WORLD_STUDY");
+    if(worldStudy)file="world-"+file;
     std::ofstream out(dir/file);
     out.exceptions(std::ios::failbit|std::ios::badbit);
     out<<"scene,pass,cap,requested,effective,frames,wall_ms,loop_fps,p50_ms,p95_ms,p99_ms,max_ms,"
@@ -110,9 +112,11 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
         }
         bool water=!caveStudy && g.terrain && (g.terrain->liquid() || g.terrain->flood() || g.terrain->uplands);
         auto wet=water?g.terrain->checkpoint(g.player):save::Bytes{};
+        unsigned torch=water?g.terrain->torch:0;
         save::Bytes reference;
         for(int pass=1;pass<=2;++pass) {
             if(water)*g.terrain=Terrain::restore(wet,g.player);
+            if(worldStudy)g.terrain->torch=torch;
             // Prime after restart too, so admission does not affect a single run.
             display.draw(g,renderer);
             renderer.retire();
@@ -178,6 +182,26 @@ void pacingStudy(Game &g,Display &display,Vulkan &renderer,const std::filesystem
             std::cout<<"Cave "<<i<<" material "<<int(g.terrain->materialAt(g.player.eye))<<std::endl;
             run(((i<4?"underground_":"entrance_")+std::to_string(i%4)).c_str());
         }
+    } else if(worldStudy) {
+        auto &s=*g.terrain;
+        s.visitWest(g.player,0);run("ice_gate");
+        s.visitWest(g.player,2);run("bend");
+        s.visitWest(g.player,5);run("karst");
+        s.visitWest(g.player,6);run("north");
+        s.visitWest(g.player,7);run("skylight");
+        s.visitWest(g.player,8);run("south");
+        s.visitFork(g.player,5);
+        s.uplands->fork()->toggleBranch();
+        s.uplands->fork()->toggleGate();
+        records::valid(s.uplands->fork()->release());
+        for(int i=0;i<7200;++i)s.advance();
+        run("bowl");
+        s.visitFork(g.player,6);
+        s.uplands->deltaKey('B',g.player.eye,s.lantern);
+        records::valid(s.uplands->fork()->delta()->cut());
+        for(int i=0;i<2400;++i)s.advance();
+        g.show=true;
+        run("spill");
     } else if(forkStudy) {
         auto &s=*g.terrain;
         s.visitEast(g.player,0);run("overview");

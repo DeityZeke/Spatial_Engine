@@ -11,11 +11,30 @@ public:
     using Map=formations::Landscape;
     using Water=formations::Lakes;
     using Fork=formations::DryFork;
+    using Delta=formations::Delta;
     using Vec=spatial::Vec;
     static constexpr unsigned edges=4+Map::count,words=edges+257;
     static constexpr unsigned forkWords=1+4*Fork::rows;
     static constexpr unsigned poses=12, regionalPoses=15, forkPoses=4;
+    static constexpr unsigned deltaWords=1+4*Delta::count,deltaPoses=4;
     unsigned tourLength() const {return channel?regionalPoses:poses;}
+    bool connected() const {return channel && channel->delta();}
+    unsigned forkTourLength() const {return forkPoses+(connected()?deltaPoses:0);}
+    static bool atDelta(Vec p) {
+        return p.x>=870 && p.x<1024 && p.z>=900 && p.z<1024;
+    }
+    template<class View> View deltaView(unsigned i) const {
+        // Along the channel, above the spillway, from the bank and over the confluence.
+        constexpr View sites[]{
+            {{893,104,986},{929,96,988}},
+            {{970,135,969},{970,95,988}},
+            {{973,105,985},{968,95.5,988}},
+            {{928,179,970},{928,95,988}}
+        };
+        static_assert(std::size(sites)==deltaPoses);
+        return sites[i%deltaPoses];
+    }
+    const char *deltaKey(int key,Vec eye,std::optional<Vec> lamp);
     static bool contains(Vec p,double margin=0) {
         return p.x>=Map::x0-margin && p.x<Map::x0+Map::edge+margin &&
                p.z>=Map::z0-margin && p.z<Map::z0+Map::edge+margin;
@@ -23,7 +42,7 @@ public:
     static bool catchment(Vec p) {
         return std::abs(p.x-1088)<128 && std::abs(p.z-1152)<128;
     }
-    explicit Uplands(const spatial::Geology &,bool regional=false);
+    explicit Uplands(const spatial::Geology &,bool regional=false,bool connected=false);
     bool live() const {return map.has_value();}
     void admit(const spatial::Geology &);
     void retire();
@@ -34,6 +53,8 @@ public:
     const Fork *fork() const {return channel?&*channel:nullptr;}
     void advance() {bodies.advance();if(channel)channel->advance();}
     double elevation(int i,int j) const;
+    // Last published station, available for a distant plan after retirement.
+    double overview(int i,int j) const;
     double top(double x,double z) const;
     spatial::Rock material(Vec) const;
     std::optional<double> first(Vec eye,Vec direction,double reach) const;
@@ -45,14 +66,14 @@ public:
     std::optional<Vec> last() const;
     size_t storageBytes() const;
     spatial::save::Bytes checkpoint() const;
-    static Uplands restore(const spatial::Geology &,spatial::records::View,bool regional=false);
+    static Uplands restore(const spatial::Geology &,spatial::records::View,bool regional=false,bool connected=false);
 
     // Read-only views into the CPU base cache and its mutable overlays.
     // Changed row spans remain stable until the next call.
     template<class Emit> void publish(Emit emit) {
         auto levels=surfaceWords();
         if(packet.empty()) {
-            packet.resize(words+(channel?forkWords:0));
+            packet.resize(words+(channel?forkWords:0)+(connected()?deltaWords:0));
             std::copy(levels.begin(),levels.end(),packet.begin());
             for(int j=0;j<Map::n;++j)for(int i=0;i<Map::n;++i)
                 packet[4+j*Map::n+i]=pack(i,j);
@@ -60,27 +81,33 @@ public:
             if(channel) {
                 auto reach=forkSurface();
                 std::copy(reach.begin(),reach.end(),packet.begin()+words);
+                if(connected()) {
+                    auto next=deltaSurface();
+                    std::copy(next.begin(),next.end(),packet.begin()+words+forkWords);
+                }
             }
             emit(0u,std::span<const uint32_t>(packet));
         } else {
-            if(channel) {
-                auto reach=forkSurface();
-                // Consecutive changing rows share an upload. A dry band
-                // between a pulse and backwater remains untouched.
-                for(unsigned i=0;i<forkWords;) {
+            // A header then four words per row or pool. Consecutive changes
+            // share an upload. Dry spans between two waves remain untouched.
+            auto update=[&](unsigned base,const auto &reach) {
+                auto dst=packet.begin()+base;
+                for(unsigned i=0;i<reach.size();) {
                     unsigned start=i;
-                    while(i<forkWords) {
+                    while(i<reach.size()) {
                         unsigned end=i?i+4:1;
-                        if(std::equal(reach.begin()+i,reach.begin()+end,packet.begin()+words+i))break;
+                        if(std::equal(reach.begin()+i,reach.begin()+end,dst+i))break;
                         i=end;
                     }
                     if(i>start) {
-                        std::copy(reach.begin()+start,reach.begin()+i,packet.begin()+words+start);
-                        emit(words+start,std::span<const uint32_t>(packet).subspan(words+start,i-start));
+                        std::copy(reach.begin()+start,reach.begin()+i,dst+start);
+                        emit(base+start,std::span<const uint32_t>(packet).subspan(base+start,i-start));
                     }
                     i+=i?4:1;
                 }
-            }
+            };
+            if(channel)update(words,forkSurface());
+            if(connected())update(words+forkWords,deltaSurface());
             if(!std::equal(levels.begin(),levels.end(),packet.begin())) {
                 std::copy(levels.begin(),levels.end(),packet.begin());
                 emit(0u,std::span<const uint32_t>(packet).first(4));
@@ -114,6 +141,7 @@ private:
     void packEdges();
     std::array<uint32_t,4> surfaceWords() const;
     std::array<uint32_t,forkWords> forkSurface() const;
+    std::array<uint32_t,deltaWords> deltaSurface() const;
     double bed(double x,double z,bool original) const;
     bool change(int i,int j,bool undo);
 };

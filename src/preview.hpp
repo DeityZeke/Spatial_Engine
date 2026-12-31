@@ -77,8 +77,9 @@ class Vulkan {
     void visibility(Visibility);
     // The construction view reserves the field buffer tail for point lights.
     size_t uploadLights(const spatial::LightField &,unsigned method);
-    // An optional writable tail after the immutable shader words. Offsets
-    // are absolute in words. Retire and validate the entire batch first.
+    // An optional writable tail after the immutable shader words. Compute-only
+    // page clients can use an empty prefix and publish all words before drawing.
+    // Offsets are absolute in words. Retire and validate the entire batch first.
     struct Write { unsigned first; std::span<const uint32_t> words; };
     void uploadWords(std::span<const Write>);
     // At a frame boundary, stage a writable tail and optional placement

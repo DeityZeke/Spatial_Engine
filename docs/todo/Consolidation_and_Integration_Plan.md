@@ -85,7 +85,9 @@ The [survey replay](../../benchmarks/results/Twin_Replay.md) checks both games a
 
 **WQ3.** [Dry Fork](../../benchmarks/results/Dry_Fork.md) carries momentum and finite inventory along a measured 128 m wash. [Three districts](../../benchmarks/results/Regional_CPU.md) extend the eastern terrain within its footprint. The [underground comparison](../../benchmarks/results/Caves.md) retains direct illumination with cached corner samples. Test frame outliers separately from static GPU cost.
 
-**Proposed next step · Route the diverted water.** Replace the isolated side collector in a comparison fixture with a real tributary or floodplain hollow. Measure travel, backwater, overtopping and recession. Lower and repair a bank only where displaced water can be accounted for. Retain the controlled wash and High Tarns as references. Test gas volume and ventilation separately on dry edited geometry before coupling wind and water.
+**WQ4.** [The western ranges and connected Dry Fork](../../benchmarks/results/World.md) put a regional plan, excavatable karst and a finite diversion in the same saved survey. [Bank trials](../../benchmarks/results/Delta_CPU.md) cover overtopping, conservative repair, return flow and recession over a designated corridor.
+
+**Proposed next step · Derive a route from the terrain.** Identify a second basin pair and a saddle from accepted stations without hand-assigning every owner. Check a seed change and a local cut that changes the preferred exit. Test agreement with the fixed control, closure, stranded water and replay. Keep the western gallery dry for independent air-path qualification before coupling wind and water.
 
 **Geology checkpoint.** Return to an environmental consumer when it can discover usable space, shared apertures and boundaries from the same authoritative support as movement, after edits and reload, without knowing the cutter history or terrain layout. Keep rotated and curved tools, regional growth, history retirement, tower fit and cold Vulkan startup as separate follow-ups.
 

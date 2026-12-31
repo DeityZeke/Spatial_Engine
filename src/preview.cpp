@@ -142,8 +142,10 @@ struct Vulkan::Device {
         auto mark=[&]{return timing?Clock::now():Clock::time_point{};};
         auto begin=mark();
         pull=pageWords!=0;
-        if(pull && storage.empty()) throw std::invalid_argument("Missing page source");
-        immutable = !storage.empty();
+        // A page-only compute client may publish the entire buffer. Mesh
+        // pull still requires its immutable source before any draws.
+        if(pull && prefix && storage.empty()) throw std::invalid_argument("Missing page source");
+        immutable = pull || !storage.empty();
         VkInstanceCreateInfo instanceInfo{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
         const char *extensions[]{VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME};
         if (window) {
@@ -280,7 +282,7 @@ struct Vulkan::Device {
                 wordAllocation=req.size;
                 wordLocal=(mem.memoryTypes[choice].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)!=0;
                 if(pull) indexCount=reservedBytes/4;
-                std::memcpy(b.data,storage.data(),nodeBytes);
+                if(nodeBytes)std::memcpy(b.data,storage.data(),nodeBytes);
             }
             bindings[i] = {i, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
             infos[i] = {b.handle, 0, buffer.size};

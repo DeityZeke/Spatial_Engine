@@ -2,6 +2,8 @@
 
 30 December 2026 · WQ3 · [Play](../../games/clearing/README.md#terrain) · [Regional generation](Regional_CPU.md) · [Water model](Fork_CPU.md) · [World replay](Fork_Replay.md) · [Cave performance](Caves.md)
 
+For this historical recipe set `SPATIAL_WQ3_TERRAIN=1` before launching. Fresh [WQ4 surveys](World.md) now send the branch into a finite bowl and floodplain.
+
 ![Looking upstream along Dry Fork during a release](fork/mesh-footFork.jpg)
 
 **Close the gate while a pulse is travelling down the wash.** The downstream section continues to drain. Water backs up on the uphill side until the gate opens or the side intake draws it off. Both games use the sloping gravel bed from the eastern terrain. The survey measures storage and transport over 128 m, using 32 sections with their own levels and signed velocities.

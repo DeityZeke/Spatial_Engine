@@ -41,6 +41,7 @@
 #include "carpentry.hpp"
 #include "windows_audio.hpp"
 #include <chrono>
+#include <charconv>
 #include <bit>
 #include <filesystem>
 #include <fstream>
@@ -168,6 +169,9 @@ void caveView(Terrain &t,Walker &w,unsigned pose) {
 }
 struct Game {
     unsigned cavePose{};
+    unsigned westPose{},atlasSeed{};
+    bool worldMap{};
+    unsigned mapLayer{};
     explicit Game(Style provider) : style(provider) {
         world.stove.emplace();
         resetContacts();
@@ -252,12 +256,40 @@ struct Game {
         if(k==VK_F12) {capture=true;return;}
         priorEye.reset();
         until=0;
+        bool west=terrain->world().regionSeed()!=0 && !rockView;
+        if(west && k==VK_OEM_3) {
+            worldMap=!worldMap;
+            return;
+        }
+        if(worldMap) {
+            if(k>='1' && k<='9') {
+                westPose=k-'1';
+                terrain->visitWest(player,westPose);
+                worldMap=false;
+            } else if(k==VK_TAB)mapLayer=(mapLayer+1)%3;
+            else if(k=='P')terrain->paused=!terrain->paused;
+            else if(k==VK_PRIOR || k==VK_HOME) {
+                worldMap=false;
+                if(k==VK_PRIOR)terrain->visitEast(player,0);
+                else terrain->visit(player,1);
+            }
+            return;
+        }
         if(k=='H') show=!show;
         else if(k==VK_F6) {
             if(!specimen)specimen.emplace();
             rockView=!rockView;
         }
         else if(rockView)rockKey(k);
+        else if(west && k==VK_PRIOR && keys[VK_SHIFT]) {
+            westPose=0;
+            terrain->visitWest(player,westPose);
+        }
+        else if(west && player.eye.x< -500 && !terrain->atReach(player) &&
+                (k==VK_OEM_COMMA || k==VK_OEM_PERIOD)) {
+            westPose=(westPose+(k==VK_OEM_PERIOD?1:Geology::westViews-1))%Geology::westViews;
+            terrain->visitWest(player,westPose);
+        }
         else if(k==VK_OEM_5)caveView(*terrain,player,cavePose++%8);
         else if(k==VK_PRIOR) {
             if(terrain->uplands)terrain->visitEast(player,0);
@@ -268,6 +300,12 @@ struct Game {
                 unsigned i=terrain->landmark>=Terrain::forkMark?terrain->landmark-Terrain::forkMark+1:0;
                 terrain->visitFork(player,i);
             } else {notice="Earlier survey    Start fresh for Dry Fork";until=GetTickCount64()+2000;}
+        }
+        else if(terrain->atFork(player.eye) && terrain->uplands->connected() &&
+                (k=='B' || k=='U' || k=='Y')) {
+            auto eye=terrain->beforeSlice?terrain->beforeSlice->eye:player.eye;
+            notice=terrain->uplands->deltaKey(k,eye,terrain->lantern);
+            until=GetTickCount64()+2200;
         }
         else if(terrain->atFork(player.eye) && (k=='F' || k=='T' || k=='R' || k=='K' ||
                                                k=='V' || k=='X' || k=='O')) {
@@ -1936,6 +1974,7 @@ struct Game {
         if(terrain) {
             terrain->advance();
             if(specimen && !rockPaused)specimen->advance();
+            if(worldMap)return;
             if(rockView) {
                 rockCamera.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*.024;
                 rockCamera.pitch=std::clamp(rockCamera.pitch+(keys[VK_UP]-keys[VK_DOWN])*.024,-1.48,1.48);
@@ -2115,7 +2154,9 @@ LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
         return 0;
     }
     case WM_KEYDOWN:
-        if (w == VK_ESCAPE)
+        if (w == VK_ESCAPE && game->worldMap)
+            game->worldMap=false;
+        else if (w == VK_ESCAPE)
             PostQuitMessage(0);
         else if (w < 256) {
             if (!game->keys[w])
@@ -2845,6 +2886,7 @@ struct Display {
 #include "spill_view.inl"
 #include "natural_view.inl"
 #include "rock_view.inl"
+#include "survey_map.inl"
 #include "terrain_view.inl"
 #include "geography_view.inl"
 #include "pipe_view.inl"
@@ -4421,13 +4463,23 @@ int play(Style style, int argc, char **argv) {
                       !v2 && !v3 && !v4 && !v5 && !v6 && !std::getenv("SPATIAL_PRIOR_TERRAIN");
             if(east) {
                 auto begin=Profiler::Clock::now();
-                g.terrain->populate(!std::getenv("SPATIAL_WQ2_TERRAIN"));
+                bool regional=!std::getenv("SPATIAL_WQ2_TERRAIN");
+                bool connected=regional && !std::getenv("SPATIAL_WQ3_TERRAIN");
+                unsigned seed=Geology::defaultSeed;
+                if(auto env=std::getenv("SPATIAL_REGION_SEED");connected && env) {
+                    auto end=env+std::strlen(env);
+                    auto [p,ec]=std::from_chars(env,end,seed);
+                    if(p!=end || ec!=std::errc() || !seed)
+                        throw std::invalid_argument("SPATIAL_REGION_SEED must be a positive 32-bit unsigned integer");
+                }
+                g.terrain->populate(regional,connected,seed);
                 g.terrain->visitEast(g.player,0);
                 std::cout<<"Eastern ranges prepare_ms "<<Profiler::elapsed(begin)<<std::endl;
             } else g.terrain->visit(g.player,1);
             auto start=Profiler::Clock::now();
             startup.terrain=start;
             assets.words=Terrain::atlas(g.terrain->world());
+            g.atlasSeed=g.terrain->world().regionSeed();
             startup.atlas=startup.mark();
             std::cout<<"Relief "<<assets.words.size()*4<<" bytes, "<<Profiler::elapsed(start)<<" ms"<<std::endl;
         }
@@ -4476,10 +4528,13 @@ int play(Style style, int argc, char **argv) {
         g.profile.right=terrain || geography;
         bool baseline = scripted || benchmark || policy==preview::Presentation::cpu;
         std::unique_ptr<Vulkan> backend;
+        std::span<const uint32_t> fixed=assets.words;
+        if(terrain)fixed={}; // F9 can switch the survey's seed and recipe.
+        size_t pages=geography?1:terrain?Terrain::mapWords+Terrain::tailWords:yard?g.inspection->yard->initialWords():0;
         startup.window=startup.mark();
         if (!baseline) {
             try {
-                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,assets.words,(modular||surfaces)?prefix.c_str():nullptr,geography?1:terrain?Terrain::tailWords:yard?g.inspection->yard->initialWords():0,modular,capacity,policy);
+                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,fixed,(modular||surfaces)?prefix.c_str():nullptr,pages,modular,capacity,policy);
             } catch (const std::exception &e) {
                 if (paceTerrain || paceOak || wallCheck || lightCheck || moduleCheck || renderBench || assetCheck || compare || yardCheck || (requested && std::string_view(requested)=="gpu"))
                     throw;
@@ -4487,7 +4542,11 @@ int play(Style style, int argc, char **argv) {
             }
         }
         if (!backend)
-            backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,assets.words,(modular||surfaces)?prefix.c_str():nullptr,geography?1:terrain?Terrain::tailWords:yard?g.inspection->yard->initialWords():0,modular,capacity);
+            backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,fixed,(modular||surfaces)?prefix.c_str():nullptr,pages,modular,capacity);
+        if(terrain) {
+            Vulkan::Write atlas{0,assets.words};
+            backend->uploadWords({&atlas,1});
+        }
         startup.backend=startup.mark();
         if(yard) {
             auto &lib=g.inspection->yard->lib;

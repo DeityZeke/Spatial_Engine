@@ -49,22 +49,33 @@ Each combination of shape, variant, placement, grid and slope has separate cuts.
 
 Open **[Microvoxel Terrain](../microvoxel/Terrain.cmd)** or **[Traditional 3D Terrain](../traditional_3d/Terrain.cmd)**. Both survey the same 4 km × 4 km landscape. The generator and transfer rules are shared. Saves are separate. This is the first site in the [reference world](../../docs/todo/Consolidation_and_Integration_Plan.md). The woodland cabin and earlier labs have their own worlds.
 
+**Field atlas.** Press **Backtick** (the key below Esc on a US keyboard). **Tab** cycles relief, the sixteen territories and the areas covered by each terrain recipe. The gold dot marks your location. The map leaves time running until you press **P**. **Esc** closes it. [Compare three seeds](../../benchmarks/results/World.md)
+
+**Western terrain.** From the atlas, choose **1** for Ice Gate, **2** for Folded Hills, **3–4** for a dry river and its abandoned bend or **5–9** for the limestone field, entrances and skylight. **Shift + Page Up** jumps west directly. **,** and **.** cycle western views. At **8**, look down, compare **M** cells with relief and try **X** and **R** on the floor. **L** changes the lamp. Use **G** near the floor for terrain following.
+
+Set `SPATIAL_REGION_SEED=7793` or `9187` before launching for another western landscape. The default is 3701. **F5** saves the regional key, excavation and active water together. **F9** restores the saved recipe, including earlier survey versions. Start fresh to explore the additions. `SPATIAL_WQ3_TERRAIN=1` and `SPATIAL_WQ2_TERRAIN=1` select the earlier experiments.
+
+
 **Eastern Ranges.** Fresh surveys start above the eastern region. **Page Up** returns. In the east, **,** and **.** cycle fifteen viewpoints. Tap **,** three times from the overview for Amber Sands, Reed Hollow and Kettle Vale. **Home** returns to the original vista. **Backslash** cycles the eight [cave performance views](../../benchmarks/results/Caves.md) with the bright lamp on. [Regional gallery and timings](../../benchmarks/results/Dry_Fork.md)
 
 ### Dry Fork
 
-Press **Space** in the east to visit the wash. Repeat to inspect the head, gate and outlet. For a repeatable run, pause with **P** first. **O** runs five seconds of ordinary terrain ticks, including sites out of view.
+In the east **Space** cycles eight views, starting with the junction. The final four follow the side channel, receiving bowl, crest and entire route. From a fresh survey press **P Space X V F**. This closes the main gate, opens the branch and feeds the upper end. **O** runs five seconds of ordinary terrain ticks including sites out of view.
+
+1. After six **O** taps, save the advancing front with **F5**. The receiving bowl is still dry.
+2. After another eighteen taps, the bowl is almost level with the crest. Press **B** to lower the bank by half a metre. Step another twelve times and compare floodplain storage at 180 seconds with a run from **F9** that leaves the bank intact.
+3. Press **K**, then **U** twice. Watch the signed flow at the bowl turn negative as water runs back through the branch. **B** repairs the crest if it was lowered. **C** at the crest shows the section.
 
 | Controls at the wash | What to watch |
 |---|---|
-| **F** then **O** six times | Release water uphill. After 30 seconds about 717 m³ is travelling through the wash. Save with **F5**. |
+| **F**, **X**, **V** | Start an upper feed, toggle the main gate, toggle the side intake. |
 | **X** then **O** twice | Close the gate. Water below the gate keeps moving. **X** again reopens the gate. |
-| **V** then **O** twice | Toggle the side intake. Even with the gate closed, water can leave through the grate. |
+| **B**, **U**, **Y** | Cut or repair the crest. Transfer up to 600 m³ from supply to the bowl or up to 200 m³ from the plain back to supply. |
 | **T**, **K**, **R** | Stop the feed, recover water and feed from the lower end. Check the gate and intake settings before repeating. **K** keeps those settings. |
 | **I**, **C**, **N** | Show depth and velocity, inspect a cross section or advance one tick. **C** again leaves the section. |
 | **F9** | Reload the moving pulse. **Tab** goes to High Tarns. |
 
-The timber and grate mark flow controls. The side collector and supply sit outside the simulated reach. Grading is locked on the sampled bed. [Measurements](../../benchmarks/results/Fork_CPU.md) · [Save replay](../../benchmarks/results/Fork_Replay.md)
+The gate and side intake are flow controls. Normal grading is locked along the route. The main exit still collects water outside the simulation. Earlier SRV8 saves retain four views and a side collector. [Measurements](../../benchmarks/results/Delta_CPU.md) · [Save replay](../../benchmarks/results/Delta_Replay.md)
 
 ### High Tarns
 

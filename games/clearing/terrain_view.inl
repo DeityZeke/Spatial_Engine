@@ -15,6 +15,14 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     auto w=g.player;
     if(g.priorEye)w.eye=t.renderEye(*g.priorEye,w.eye,g.renderFraction);
     auto &land=t.world();
+    if(g.atlasSeed!=land.regionSeed()) {
+        // The horizon is the unedited recipe. Local pages below add edits.
+        auto atlas=Terrain::atlas(Geology(land.extent(),land.depth(),land.seed(),land.regionSeed()));
+        Vulkan::Write base{0,atlas};
+        renderer.uploadWords({&base,1});
+        g.profile.pending.upload+=atlas.size()*4;
+        g.atlasSeed=land.regionSeed();
+    }
     auto start=Profiler::Clock::now();
     auto changed=t.prepare(w.eye);
     if(!changed.empty()) {
@@ -78,7 +86,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     }
     if(t.uplands) {
         auto &east=*t.uplands;
-        cam.highlight=east.fork()?2:1;
+        cam.highlight=east.connected()?3:east.fork()?2:1;
         std::vector<Vulkan::Write> writes;
         east.publish([&](unsigned offset,auto data){
             writes.push_back({Terrain::uplandStart+offset,data});
@@ -188,6 +196,11 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     }
     if(t.eastern(w.eye))cam.lamp[0]=float(t.uplands->water().state().ticks%3600)/60.f;
     beginHud(renderer.draw(cam,{},{arrows.data(),samples}));
+    if(g.worldMap) {
+        drawSurveyMap(g);
+        return;
+    }
+    if(!surveyPixels.empty())std::vector<uint32_t>().swap(surveyPixels);
     if(!g.show) return;
     constexpr auto sand=RGB(255,204,130),mint=RGB(141,237,212),cream=RGB(250,247,229);
     auto line=[&](int x,int y,COLORREF ink,const char *fmt,auto...args) {
@@ -200,7 +213,9 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         auto &east=*t.uplands;
         if(!t.atFork(w.eye))line(14,14,mint,"EAST    /    %s    /    %s",east.land().regionName(w.eye.x,w.eye.z),mode);
         line(14,46,cream,"X %.1f   Y %.1f   Z %.1f m",w.eye.x,w.eye.y,w.eye.z);
-        if(t.atFork(w.eye)) {
+        if(t.atFork(w.eye) && east.connected()) {
+#include "delta_view.inl"
+        } else if(t.atFork(w.eye)) {
             auto &q=*east.fork();
             auto &s=q.state();
             line(14,14,mint,"DRY FORK    /    %s    /    %s",mode,t.paused?"Paused":"Live");
@@ -241,7 +256,8 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             caption(14,470,"X Grade ground    R Undo    C Section    B Inspect    F5 Save    F9 Load",sand);
         }
         if(GetTickCount64()<g.until && *g.notice)caption(14,184,g.notice,sand);
-        if(east.fork())caption(14,502,"PgUp East    Tab Tarns    Space Dry Fork    , / . Tour    PgDn Chamber    Home Vista",cream);
+        if(east.connected())caption(14,502,"~ Map    Shift PgUp West    PgUp East    Tab Tarns    Space Dry Fork    , / . Tour    PgDn Chamber",cream);
+        else if(east.fork())caption(14,502,"PgUp East    Tab Tarns    Space Dry Fork    , / . Tour    PgDn Chamber    Home Vista",cream);
         else caption(14,502,"PgUp  Eastern ranges    Tab  High Tarns    , / .  Tour    PgDn Chamber    Home Vista",cream);
         caption(14,534,"WASD Fly   Q E Height   Drag / arrows Look   Shift Fast   G Follow   H Hide   Esc Exit",mint);
         return;
@@ -471,7 +487,11 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     else if(!t.section && !ridge && !twin && (!t.liquid() || wind || tool))
         line(14,405,cream,"L Inspect %s    F1 Place light    Backspace Remove    World light %s",
             !t.torch?"off":t.torch==1?"low":"high",t.lantern?"on":"off");
-    if(wind) {
+    if(land.regionSeed() && w.eye.x< -500 && !ridge) {
+        auto region=land.territory(w.eye.x,w.eye.z);
+        line(14,438,mint,"WEST    /    %s    Seed %u    ~ Map     , / . Tour     PgUp East",region.name,land.regionSeed());
+        caption(14,470,"M Cells    P Pause    N Step    B Inspect surface",sand);
+    } else if(wind) {
         caption(14,438,"F7 Ridge    F8 Roof    F11 Inside    X Open    R Return    I Stats    P Pause    N Step",mint);
         caption(14,470,"Comma Reverse    Period Turn    Minus Speed    / Arrows    M Cells    1 Vista",sand);
     } else if(basin) {

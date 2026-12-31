@@ -42,7 +42,7 @@ double bluff(double z) {
 struct Relief {
     double peak{},spur{},mesa{},gully{},fin{},knoll{},hollow{},tor{};
     double drumlin{},kettle{},hummock{},dune{};
-    void include(const P::Feature &p,double x,double z,double weather,bool raw) {
+    void include(const P::Feature &p,double x,double z,double weather,bool raw,bool connected) {
         double dx=x-p.x,dz=z-p.z;
         double u=(dx*p.ca+dz*p.sa)/p.rx,v=(dz*p.ca-dx*p.sa)/p.rz;
         if(std::max(std::abs(u),std::abs(v))>=1.)return;
@@ -95,8 +95,10 @@ struct Relief {
             // The long axis lies across the transport direction. The
             // leeward slip face is steeper than the windward ramp.
             double crest=.31+.14*std::sin(6*u)+.08*weather;
+            if(connected)crest=.07+.48*u*u+.13*std::sin(5*u+p.x)+.08*weather;
             double face=v<crest?(v+1.)/(crest+1.):(1.-v)/(1.-crest);
-            dune=std::max(dune,p.rise*face*ease(1.,.70,std::abs(u)));
+            double taper=connected?ease(1.,.24,std::abs(u)):ease(1.,.70,std::abs(u));
+            dune=std::max(dune,p.rise*face*taper);
             break;
         }
         default: valid(false);
@@ -165,7 +167,46 @@ void regionalRelief(double x,double z,double field,double macro,double w,const R
     }
 }
 
-L::Station sample(const spatial::Geology &g,int ix,int iz,std::span<const P::Feature> features,bool raw,bool regional) {
+// Proposed overflow wash. The hydraulic fixture independently measures
+// storage and wet apertures on this rounded relief, including the saddle.
+void spillway(double x,double z,double field,double &h,Rock &rock,L::Province &name) {
+    double dz=std::abs(z-988.);
+    if(x<864. || x>=1024. || dz>=44.)return;
+    if(x<876.) {
+        if(dz==0. && x>864.)h=96.1875+(x-864.)/64.;
+        return;
+    }
+    double proposed;
+    if(x<940.) {
+        if(dz>20.)return;
+        double lip=96.375-(x-876.)/64.;
+        proposed=dz==0?lip:99.25+std::max(0.,field)*.625+.13*(dz-4.);
+        h=std::lerp(proposed,h,ease(4.,20.,dz));
+        if(dz<=4.)rock=Rock::gravel;
+    } else {
+        bool plain=x>=968.;
+        double center=plain?984.:952.;
+        double dx=std::abs(x-center)/(plain || x>center?16.:12.);
+        double q=dz/20.;
+        double centerY=plain?95.125:94.875;
+        double rim=std::max(dx,q);
+        double bed=centerY+(.48+.10*field)*(sq(dx)+sq(q))+
+            (3.6+.3*field)*ease(.64,1.,rim);
+        if(dz==0. && x<1000.) {
+            if(x==940.)bed=95.375;
+            else if(x==968.)bed=95.6875;
+            else if(plain)bed=95.125+.0625*dx;
+            else bed=94.875+sq(dx)*.375;
+        }
+        if(dz>=20. || x>=1000. || ((x==940. || x==968.) && dz>0.))
+            bed=99.25+.48*(1.+field);
+        proposed=std::lerp(bed,102.5+field,ease(0.,14.,std::max(x-1000.,dz-20.)));
+        h=std::lerp(proposed,h,ease(20.,44.,std::max(x-980.,dz)));
+        if(dz<=20. && x<=1000.)rock=plain && x>=972.?Rock::clay:Rock::soil;
+    }
+    if(dz<=20. && x<=1000.)name=L::wash;
+}
+L::Station sample(const spatial::Geology &g,int ix,int iz,std::span<const P::Feature> features,bool raw,bool regional,bool connected) {
     double x=L::x0+ix*L::pitch,z=L::z0+iz*L::pitch;
     unsigned key=g.seed();
     double macro=texture(key+1,x,z,107),field=texture(key+2,x,z,48);
@@ -178,7 +219,7 @@ L::Station sample(const spatial::Geology &g,int ix,int iz,std::span<const P::Fea
     double broad=110.-.026*(z-1152.);
     double rolling=raw?9.*macro+3.5*field+.8*w+.34*chip:7.*macro+2.4*field+.5*w+.18*chip;
     Relief p;
-    for(auto &f:features)p.include(f,x,z,w,raw);
+    for(auto &f:features)p.include(f,x,z,w,raw,connected);
     double divide=(raw?164.:142.)*sq(std::max(0.,1.-mountain/(raw?270.:285.)));
     double shoulder=high*(raw?41.+29.*macro+9.*w+5.*chip:35.+23.*macro+6.*w+2.8*chip);
     double massif=divide+shoulder+p.peak+p.spur;
@@ -231,6 +272,7 @@ L::Station sample(const spatial::Geology &g,int ix,int iz,std::span<const P::Fea
         }
     }
     if(regional)regionalRelief(x,z,field,macro,w,p,h,rock,name);
+    if(connected)spillway(x,z,field,h,rock,name);
     int toEdge=std::min({ix,iz,L::n-1-ix,L::n-1-iz})*L::pitch;
     if(toEdge<148)h=std::lerp(g.relief(x,z),h,ease(0.,148.,toEdge));
     double q=std::round(16.*h);
@@ -240,7 +282,8 @@ L::Station sample(const spatial::Geology &g,int ix,int iz,std::span<const P::Fea
 } // namespace
 
 LandscapePlan::LandscapePlan(unsigned seed,Profile profile,unsigned localPercent,std::optional<unsigned> omit)
-    :key(seed),raw(profile==Profile::rough),regional(profile==Profile::regional) {
+    :key(seed),raw(profile==Profile::rough),regional(profile==Profile::regional || profile==Profile::connected),
+     connected(profile==Profile::connected) {
     valid(localPercent<=100);
     auto place=[&](unsigned addr,Form form,double x,double z,double turn,double a,double b,double h) {
         if(omit==addr || (form>=gully && randomAt(seed,addr,30)*100.>=localPercent))return;
@@ -302,7 +345,9 @@ LandscapePlan::LandscapePlan(unsigned seed,Profile profile,unsigned localPercent
     for(unsigned n=0;n<7;++n) {
         unsigned id=2240+n;
         auto r=[&](unsigned lane){return randomAt(seed,id,lane);};
-        place(id,dune,1455.+n*43.+6.*r(1),1632.+r(2)*24.,-north-.12+.11*r(3),
+        if(connected)place(id,dune,1453.+n*43.+12.*r(1),1593.+r(2)*97.,-north-.32+.46*r(3),
+              59.+56.*r(4),23.+17.*r(5),8.+12.*r(6));
+        else place(id,dune,1455.+n*43.+6.*r(1),1632.+r(2)*24.,-north-.12+.11*r(3),
               107.+24.*r(4),25.+3.*r(5),9.+7.*r(6));
     }
 }
@@ -321,12 +366,14 @@ LandscapePlan::Tile LandscapePlan::generate(const spatial::Geology &g,int tx,int
     }
     Tile result;
     for(int j=0;j<=L::tile;++j)for(int i=0;i<=L::tile;++i)
-        result[j*(L::tile+1)+i]=sample(g,tx*L::tile+i,tz*L::tile+j,cull?local:placements,raw,regional);
+        result[j*(L::tile+1)+i]=sample(g,tx*L::tile+i,tz*L::tile+j,cull?local:placements,raw,regional,connected);
     return result;
 }
 
-Landscape::Landscape(const spatial::Geology &g,bool regional)
-    :Landscape(g,LandscapePlan(g.seed(),regional?P::accepted:P::Profile::tempered)) {}
+Landscape::Landscape(const spatial::Geology &g,bool regional,bool connected)
+    :Landscape(g,LandscapePlan(g.seed(),connected?P::Profile::connected:regional?P::accepted:P::Profile::tempered)) {
+    valid(!connected || regional);
+}
 Landscape::Landscape(const spatial::Geology &g,const LandscapePlan &plan):data(count) {
     for(int j=0;j<across;++j)for(int i=0;i<across;++i) {
         auto patch=plan.generate(g,i,j);

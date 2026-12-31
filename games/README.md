@@ -1,6 +1,8 @@
 # Reference games
 
-**Send a pulse down a dry wash.** Open either [Terrain survey](clearing/README.md#terrain). **Space** visits Dry Fork and cycles four views. **F** feeds the wash. Close the gate with **X**, open the side outlet with **V** and watch what happens downstream. **K** recovers all the water. **Page Up** and three taps of **,** visit the dunes, clay shelves and gravel ridge. [Gallery](../benchmarks/results/Dry_Fork.md) · [Underground checks](../benchmarks/results/Caves.md)
+**Explore the west.** Open either [Terrain survey](clearing/README.md#terrain). Press **Backtick** for the atlas. **Tab** changes maps. Press **1** for the glacial valley or **8** for the underground skylight. **,** and **.** tour the west. [Gallery](../benchmarks/results/World.md)
+
+**Flood the side channel.** Press **Page Up** and **Space** for Dry Fork. **X** closes the gate, **V** opens the branch and **F** feeds the wash. Cycle the eight views with **Space**. Watch water cross the bank into a second hollow. Try **B** to lower the crest and **K** to recover the water.
 
 **Connect two mountain lakes.** Either Terrain launcher starts over the [Eastern Ranges](../benchmarks/results/Landscape.md). Use **,** and **.** to tour, **Tab** to reach High Tarns and **X** to lower the pass. Look down and grade the hills outside the lake district. [Controls](clearing/README.md#terrain) · [Save checks](../benchmarks/results/Eastern_Replay.md)
 

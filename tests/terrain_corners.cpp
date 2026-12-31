@@ -29,6 +29,14 @@ void inspect(const Terrain &t,const std::vector<uint32_t> &gpu) {
         auto &p=t.page(id);
         for(int i=0;i<64;++i) {
             int x=p.x+i%8,z=p.z+i/8;
+            unsigned skyline=0;
+            for(int y=t.floorY()+191;y>=t.floorY();--y) {
+                int r=(y+768)%192;
+                auto code=(p.words[256*(r/32)+4*i+(r%32)/8]>>(4*(r%8)))&15;
+                if(code && code!=11){skyline=unsigned(y-t.floorY()+1);break;}
+            }
+            if(std::floor(std::bit_cast<float>(p.words[1536+i])+.5f)>t.floorY()+192)skyline=255;
+            check((gpu.at(id*3072+i)>>24)==skyline);
             auto &next=t.page(((x+1)&127)/8+16*(((z+1)&127)/8));
             if(next.x<x-6 || next.z<z-6)continue;
             for(int y=t.floorY();y<t.floorY()+191;y+=5) {

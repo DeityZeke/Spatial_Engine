@@ -109,8 +109,18 @@ The 37 associations describe possible combinations. The [WQ2 eastern landscape](
 | Kettle Vale | RA-07 | WQ3 adds IC-06 aligned low hills, a sinuous IC-07 gravel crest, an outwash apron and IC-08 hollows. | Compare deeper deposits, stonier cores and free boulders. |
 | Amber Sands | RA-17 | Repeated DR-03 asymmetric ridges cross a DR-01 sand sheet below the older bluffs. | Compare the fixed four-metre mantle with exposed interdune bedrock. |
 | Reed Hollow | RA-26 | A dry WL-01 basin has low clay ground, WL-08 hummocks and a grassy bank. | Compare seasonal recharge and vegetation against the dry geometric control. |
+| Ice Gate | RA-05, RA-07 | The IC-01 trough has steep shoulders, lateral IC-05 gravel ridges and a breached terminal arc. | Trace loss of deposited volume across a developing outlet. |
+| Folded Hills | RA-23 | MT-12 has resistant exposed faces where asymmetric ridges meet the steeper side of a fold. | Match a traced sediment surface through every eroded face. |
+| Great Bend and Old Channel | RA-14, RA-25 | A gently graded PL-01 sediment plain has a wandering FL-06 incision, dry FL-08 levees and a nearby FL-11 clay depression. | Test whether floodwater reaches the abandoned bend, then check recession. |
+| Doline Field and Limestone Gate | RA-21 | KA-07 bowls and KA-01 entrances occur in limestone. A KA-04 chamber includes KA-11 mineral projections and a KA-06 opening to the sky. | Test ventilation through a partial shaft excavation. |
 
 The [three WQ3 trials](../../benchmarks/results/Regional_CPU.md) vary elevation, warmth tendency and moisture tendency across the existing region. Those inputs affect initial heights and the material of the top layer. The hills, sand and deposits remain in the generated material record after admission. A player excavation never reapplies a biome to the changed ground. Atmospheric and water inventories remain separate.
+
+### Territory template
+
+WQ4 overlays a [sixteen-territory plan](../../benchmarks/results/Territories_CPU.md#follow-the-plan) on the 4 × 4 km survey. The labels supply approximate regional character across different seeds. Shared, irregular transition bands feed neighbouring relief profiles in the west. The [measured widths](../../benchmarks/results/Territories_CPU.md#recognizable-width-and-transitions) and transition areas refer to dominant territory labels. The region names and warmth and moisture tendencies have no direct effect on water ownership or meteorology.
+
+The western extension uses metre cells with real soil, rock, pockets, copper and an open gallery. The eastern landscape retains its separate triangular supports. A [raised bank](../../tests/delta.cpp) on the eastern Dry Fork divides flowing water from an FL-08 floodplain, whose behaviour can be compared with the dry western controls. A landmark in one of these regions establishes only the tested variant of its association.
 
 See [repeated placements](Formation_Coverage.md#read-the-totals), [per-province area and material](../../benchmarks/results/regional/area.csv) and [shared-edge tests](../../tests/landscape.cpp). Red Basin remains an earlier [RA-18 and RA-20 comparison](../../benchmarks/results/Red_Basin.md). Volcanic and maritime trials remain open. Reed Hollow covers only the dry landforms of a wetland setting.
 

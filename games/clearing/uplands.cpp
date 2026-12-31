@@ -4,14 +4,16 @@
 namespace clearing {
 using namespace spatial;
 
-Uplands::Uplands(const Geology &g,bool regional):map(std::in_place,g,regional),bodies(*map) {
-    if(regional)channel.emplace(*map);
+Uplands::Uplands(const Geology &g,bool regional,bool connected)
+    :map(std::in_place,g,regional,connected),bodies(*map) {
+    records::valid(!connected || regional);
+    if(regional)channel.emplace(*map,connected);
 }
 void Uplands::admit(const Geology &g) {
     if(map)return;
     // Retirement keeps a CPU copy of the exact base stations. This is
     // never read back from a device. A fresh load regenerates from seed.
-    if(packet.empty())map.emplace(g,channel.has_value());
+    if(packet.empty())map.emplace(g,channel.has_value(),connected());
     else map=Map::readmit(std::span(packet).subspan(4,Map::count));
 }
 void Uplands::retire() {
@@ -24,7 +26,14 @@ size_t Uplands::storageBytes() const {
            (channel?channel->storageBytes():0);
 }
 
+double Uplands::overview(int i,int j) const {
+    records::valid(!packet.empty() && i>=0 && i<Map::n && j>=0 && j<Map::n);
+    auto word=packet[4+j*Map::n+i];
+    return (int(int16_t(word))-int(word>>24))/16.;
+}
 double Uplands::elevation(int i,int j) const {
+    if(connected() && i==(Delta::bankX-Map::x0)/Map::pitch && j==(Delta::center-Map::z0)/Map::pitch)
+        return channel->delta()->height(land(),i,j);
     double y=bodies.height(land(),i,j);
     if(!cuts.empty()) {
         auto it=cuts.find(j*Map::n+i);
@@ -91,6 +100,8 @@ bool Uplands::change(int i,int j,bool undo) {
     int px=Map::x0+i*Map::pitch,pz=Map::z0+j*Map::pitch;
     if(channel && px>=Fork::x0-Map::pitch && px<=Fork::x1+Map::pitch &&
        pz>=Fork::z0-Map::pitch && pz<=Fork::z1+Map::pitch)return false;
+    if(connected() && px>=Delta::x0-Map::pitch && px<=Delta::x2+Map::pitch &&
+       pz>=Delta::z0-Map::pitch && pz<=Delta::z1+Map::pitch)return false;
     unsigned k=j*Map::n+i;
     if(!undo && (history.size()>=historyLimit || (cuts.contains(k) && cuts.at(k)>=16)))return false;
     // A knot belongs to six triangles. Integrating its linear basis
@@ -139,6 +150,24 @@ bool Uplands::outlet(bool undo,Vec eye,std::optional<Vec> lamp) {
     if(!(undo?bodies.restoreCut(*map):bodies.cut(*map)))return false;
     dirty(Water::i0,Water::j0);dirty(Water::i0+Water::cells,Water::j0+Water::cells);
     return true;
+}
+
+const char *Uplands::deltaKey(int key,Vec eye,std::optional<Vec> lamp) {
+    if(!live() || !connected())return "Return to Dry Fork";
+    if(key=='U')return channel->backfill()?"Water added to bowl":"Check supply and bowl capacity";
+    if(key=='Y')return channel->withdraw()?"Water returned to supply":"Floodplain empty";
+    records::valid(key=='B');
+    bool undo=channel->delta()->cut();
+    // A returning station lifts six triangles. Include both the observer
+    // and any placed beacon in the clearance test before changing owners.
+    auto blocked=[&](Vec p) {
+        return std::abs(p.x-Delta::bankX)<=Map::pitch && std::abs(p.z-Delta::center)<=Map::pitch &&
+               p.y<=bed(p.x,p.z,true)+.25;
+    };
+    if(undo && (blocked(eye) || (lamp && blocked(*lamp))))return "Move clear of the bank";
+    if(!channel->bank(*map,undo))return "Bank unchanged    Check water capacity";
+    dirty((Delta::bankX-Map::x0)/Map::pitch,(Delta::center-Map::z0)/Map::pitch);
+    return undo?"Bank restored":"Spill crest lowered 500 mm    Recovered 8 m3";
 }
 
 uint32_t Uplands::pack(int i,int j) const {
@@ -204,6 +233,32 @@ std::array<uint32_t,Uplands::forkWords> Uplands::forkSurface() const {
     }
     return out;
 }
+std::array<uint32_t,Uplands::deltaWords> Uplands::deltaSurface() const {
+    auto &d=*channel->delta();
+    std::array<uint32_t,deltaWords> out{};
+    auto encode=[](double y){return std::bit_cast<uint32_t>(float(y));};
+    out[0]=unsigned(d.cut());
+    for(unsigned i=0;i<Delta::count;++i) {
+        auto y=d.level(i);
+        auto k=1+4*i;
+        out[k]=encode(y);
+        out[k+1]=encode(d.speed(i));
+        if(y<0)continue;
+        out[0]|=4u;
+        if(i<Delta::rows) {
+            // Join centre stages in presentation only. Never interpolate
+            // across a dry section, the closed intake or the bank.
+            auto prev=i?d.level(i-1):-1000.;
+            auto next=i+1<Delta::rows?d.level(i+1):-1000.;
+            out[k+2]=encode(prev>0?.5*(prev+y):y);
+            out[k+3]=encode(next>0?.5*(y+next):y);
+        }
+    }
+    out[1+4*Delta::bowl+2]=encode(d.inlet());
+    out[1+4*Delta::plain+2]=encode(d.spill());
+    out[1+4*Delta::plain+3]=encode(channel->state().diversion);
+    return out;
+}
 save::Bytes Uplands::checkpoint() const {
     records::Writer r;
     r.put(Map::version);
@@ -219,17 +274,17 @@ save::Bytes Uplands::checkpoint() const {
     records::seal(r);
     return std::move(r.data);
 }
-Uplands Uplands::restore(const Geology &g,records::View bytes,bool regional) {
+Uplands Uplands::restore(const Geology &g,records::View bytes,bool regional,bool connected) {
     auto r=records::openChecked(bytes);
     records::valid(r.get()==Map::version);
     unsigned n=r.get();
     records::valid(n<=historyLimit);
-    Uplands out(g,regional);
+    Uplands out(g,regional,connected);
     for(unsigned i=0;i<n;++i) {
         auto k=r.get();
         records::valid(k<Map::count && out.change(k%Map::n,k/Map::n,false));
     }
-    if(regional)out.channel=Fork::restore(*out.map,r.take(r.get()));
+    if(regional)out.channel=Fork::restore(*out.map,r.take(r.get()),connected);
     out.bodies=Water::restore(*out.map,r.rest);
     return out;
 }

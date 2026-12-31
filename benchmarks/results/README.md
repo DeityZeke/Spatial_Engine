@@ -1,5 +1,10 @@
 # Experimental results
 
+## Regional plan, western geology and connected diversion
+
+[Atlas, tour and timings](World.md) · [Regional and underground tests](Territories_CPU.md) · [Hydraulic histories](Delta_CPU.md) · [Live diversion replay](Delta_Replay.md) · [Combined restart](World_Replay.md)
+
+
 ## Dry Fork, new districts and underground performance
 
 [Play, pictures and pacing](Dry_Fork.md) · [Stored and moving water](Fork_CPU.md) · [Client replay](Fork_Replay.md) · [Regional terrain and readmission](Regional_CPU.md) · [Underground renderer comparison](Caves.md)

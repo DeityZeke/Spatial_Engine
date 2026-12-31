@@ -30,7 +30,7 @@ public:
     static constexpr unsigned strataStart=wetRockStart+260,strataWords=9*12000;
     static constexpr unsigned districtStart=strataStart+strataWords,districtWords=128+9*160*200;
     static constexpr unsigned uplandStart=districtStart+districtWords;
-    static constexpr unsigned stencilStart=uplandStart+Uplands::words+Uplands::forkWords;
+    static constexpr unsigned stencilStart=uplandStart+Uplands::words+Uplands::forkWords+Uplands::deltaWords;
     static constexpr unsigned stencilPage=tile*tile*height/4;
     static constexpr unsigned tailWords=stencilStart-mapWords+slots*stencilPage;
     using Cell=std::array<int,3>;
@@ -102,12 +102,15 @@ public:
     bool fullBasin=true;
     // GEO1 remains the source for the unmodified part of the world.
     const Geology &world() const {return ground;}
-    void populate(bool regional=false);
+    void populate(bool regional=false,bool connected=false,unsigned seed=Geology::defaultSeed);
+    void visitWest(Walker &,unsigned pose);
     std::optional<Uplands> uplands;
     bool eastern(Vec p) const {return uplands && Uplands::contains(p);}
     bool tarns(Vec p) const {return eastern(p) && Uplands::catchment(p);}
     bool atFork(Vec p) const {
-        return uplands && uplands->fork() && p.x>=750 && p.x<945 && p.z>=840 && p.z<1130;
+        return uplands && uplands->fork() &&
+            ((p.x>=750 && p.x<945 && p.z>=840 && p.z<1130) ||
+             (uplands->connected() && Uplands::atDelta(p)));
     }
     static constexpr unsigned forkMark=54+Uplands::regionalPoses;
     void visitFork(Walker &,unsigned pose);

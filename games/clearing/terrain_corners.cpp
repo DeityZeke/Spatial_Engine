@@ -17,6 +17,7 @@ std::vector<unsigned> Terrain::projectCorners(std::span<const unsigned> changed)
     // below the original relief so its rounded surface stays smooth.
     constexpr int column=height/8;
     std::array<uint32_t,9*9*column> field;
+    std::array<unsigned,64> firstAir;
     std::vector<unsigned> out;
     for(unsigned id=0;id<slots;++id)if(dirty[id]) {
         out.push_back(id);
@@ -33,6 +34,7 @@ std::vector<unsigned> Terrain::projectCorners(std::span<const unsigned> changed)
             bool gorge=formation() && x>=-128 && x< -64 && z>=544 && z<608;
             int ceiling=basin?-18:gorge?-12:10000;
             uint32_t extension=0;
+            unsigned daylight=0;
             for(int b=0;b<column;++b) {
                 int y=low+8*b,r=((y+768)%height)/8;
                 auto w=p.words[(r/4)*256+k*4+(r&3)];
@@ -40,6 +42,7 @@ std::vector<unsigned> Terrain::projectCorners(std::span<const unsigned> changed)
                 uint32_t same=w^0xbbbbbbbbU;
                 auto occupied=[](uint32_t a){return (a|(a>>1)|(a>>2)|(a>>3))&0x11111111u;};
                 uint32_t m=occupied(w)&occupied(same);
+                if(m)daylight=8*b+(std::bit_width(m)-1)/4+1;
                 if(y>top)m=extension;
                 else if(top<y+8) {
                     unsigned shift=4*(top-y);
@@ -51,6 +54,7 @@ std::vector<unsigned> Terrain::projectCorners(std::span<const unsigned> changed)
                     m &= (1u<<(4*std::max(0,ceiling-y)))-1;
                 bits[r]=m;
             }
+            if(i<8 && j<8)firstAir[k]=top>=low+height?255u:daylight;
         }
         // Overlap two four-level groups by one level so a single load
         // supplies both horizontal planes, including at the Y ring seam.
@@ -67,6 +71,9 @@ std::vector<unsigned> Terrain::projectCorners(std::span<const unsigned> changed)
                 dest[128*b+k+64]=(v>>16)|(next<<16);
                 v=next;
             }
+            // A lookup consumes at most 20 low bits. Keep the vertical
+            // sky threshold here so cuts and page replacement update both.
+            dest[k]=(dest[k]&0xffffffu)|(firstAir[k]<<24);
         }
     }
     return out;

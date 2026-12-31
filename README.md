@@ -4,7 +4,7 @@ A custom C++20 engine for worlds that keep changing when no one is watching. The
 
 [Progress at a glance](docs/Progress_Tracker.md) · [Playable experiments](games/README.md) · [Current development](docs/todo/Consolidation_and_Integration_Plan.md) · [Documentation map](#3-documentation-map)
 
-**Current focus.** Send a flood pulse down [Dry Fork](benchmarks/results/Dry_Fork.md) in either [Terrain survey](games/clearing/README.md#terrain). Press **Space**, then **F**. Once the water passes the midpoint, close the gate with **X**. The lower reach keeps draining. **V** opens a side intake. [Underground performance](benchmarks/results/Caves.md) · [Regional terrain](benchmarks/results/Regional_CPU.md) · [Formation coverage](docs/research/Formation_Coverage.md)
+**Explore the western ranges and divert a river.** In either [Terrain survey](games/clearing/README.md#terrain), press **Backtick** for the field atlas. **Tab** compares the regional plan with actual terrain coverage. **8** visits the limestone skylight. Return east with **Page Up** and press **Space** to try [Dry Fork’s new side channel and floodplain](benchmarks/results/World.md). [Three seeds](benchmarks/results/Territories_CPU.md) · [Bank experiments](benchmarks/results/Delta_CPU.md) · [Formation coverage](docs/research/Formation_Coverage.md)
 
 **High Tarns.** Press **Page Up**, **Tab**. Lower the divide with **X** four times, then press **U** twice to raise the eastern lake and reverse the current. **R** returns soil one layer at a time. [Play and measurements](benchmarks/results/Landscape.md)
 

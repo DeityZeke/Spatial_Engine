@@ -1,5 +1,5 @@
 #include "dry_fork.hpp"
-#include "channel_flux.hpp"
+#include "wash_detail.hpp"
 
 namespace formations {
 using namespace spatial;
@@ -9,40 +9,10 @@ constexpr int i0=(DryFork::x0-Landscape::x0)/Landscape::pitch,j0=(DryFork::z0-La
 using records::valid;
 constexpr double bankLimit=2.25;
 
-// Integrate the exact free space above each triangle. The minimum bed
-// on a row is at its exit. Reject a disconnected wet pocket rather
-// than applying a single stage to hydraulically isolated depressions.
-CapacityCurve measure(const Landscape &land,int row,double top) {
-    std::vector<SpaceRegion> parts;
-    auto point=[&](int i,int j) {
-        return Vec{double(Landscape::x0+i*Landscape::pitch),land.height(i,j),
-                   double(Landscape::z0+j*Landscape::pitch)};
-    };
-    for(int i=i0;i<i0+(DryFork::x1-DryFork::x0)/Landscape::pitch;++i) {
-        int j=j0+row;
-        auto a=point(i,j),b=point(i+1,j),c=point(i+1,j+1),d=point(i,j+1);
-        auto low=std::min({a.y,b.y,c.y,d.y});
-        if(low>=top)continue;
-        SpaceRegion part{{{a.x,low-1.,a.z},{c.x,top,c.z}},{},SpaceStatus::known,{},{}};
-        for(bool lower:{true,false}) {
-            auto prism=ConvexSpace::box(part.region);
-            valid(prism.clip(lower?Vec{-1,0,1}:Vec{1,0,-1},a));
-            auto normal=cross((lower?b:d)-a,c-a);
-            if(normal.y<0)normal=normal*(-1.);
-            auto air=prism;
-            if(air.clip(normal*(-1.),a))part.free.push_back(std::move(air));
-            valid(prism.clip(normal,a));
-            part.solids.push_back({std::move(prism),1});
-        }
-        parts.push_back(std::move(part));
-    }
-    auto v=CapacityCurve::make(parts);
-    if(!v)throw std::invalid_argument("Dry Fork needs a connected cross section");
-    return std::move(*v);
-}
 }
 
-DryFork::DryFork(const Landscape &land) {
+DryFork::DryFork(const Landscape &land,bool connected) {
+    if(connected)route.emplace().measure(land,true);
     records::Writer w;
     w.put(1);
     for(unsigned j=0;j<=rows;++j)for(unsigned i=0;i<=width;++i) {
@@ -55,13 +25,19 @@ DryFork::DryFork(const Landscape &land) {
     for(unsigned j=0;j<rows;++j) {
         auto &a=faces[j];
         for(unsigned i=0;i<=width;++i)a[i]=land.height(i0+i,j0+j+1);
+        // At the bifurcation x=876 bounds the main volume. The east
+        // channel owns everything beyond the common face.
+        if(connected && j==gate-2)
+            for(unsigned i=(Delta::x0-x0)/pitch+1;i<=width;++i)a[i]=1000.;
         auto low=*std::min_element(a.begin(),a.end());
         auto top=low+bankLimit;
-        valid(a.front()>top && a.back()>top && land.height(i0,j0+j)>top && land.height(i0+width,j0+j)>top);
+        valid(a.front()>top && a.back()>top && land.height(i0,j0+j)>top &&
+              ((connected && j==gate-1) || land.height(i0+width,j0+j)>top));
         unsigned n=0;
         for(unsigned i=0;i<=width;++i)if(a[i]==low) {mid[j]+=x0+pitch*i;++n;}
         mid[j]/=n;
-        volumes[j]=measure(land,j,top);
+        int edge=connected && (j==gate-2 || j==gate-1)?Delta::x0:x1;
+        volumes[j]=wash::measure(land,x0,z0+int(j)*pitch,edge,z0+int(j+1)*pitch,top);
         valid(bottom(j)==low && (j?bottom(j-1):upstream)>low);
         stage[j]=low;
     }
@@ -69,7 +45,8 @@ DryFork::DryFork(const Landscape &land) {
 double DryFork::area(unsigned row,double y) const {
     double sum=0;
     auto &a=faces.at(row);
-    for(unsigned i=0;i<width;++i) {
+    unsigned last=route && row==gate-2?(Delta::x0-x0)/pitch:width;
+    for(unsigned i=0;i<last;++i) {
         double lo=std::min(a[i],a[i+1]),hi=std::max(a[i],a[i+1]);
         if(y>=hi)sum+=pitch*(y-.5*(hi+lo));
         else if(y>lo)sum+=.5*pitch*(y-lo)*(y-lo)/(hi-lo);
@@ -77,7 +54,7 @@ double DryFork::area(unsigned row,double y) const {
     return sum;
 }
 size_t DryFork::storageBytes() const {
-    auto size=sizeof(*this);
+    auto size=sizeof(*this)+(route?route->storageBytes()-sizeof(Delta):0);
     for(auto &v:volumes)size+=v.storageBytes()-sizeof(v);
     return size;
 }
@@ -98,6 +75,11 @@ void DryFork::recover() {
         momentum[i]=0;stage[i]=bottom(i);
     }
     s.supply.add(s.exit);s.exit={};
+    if(route) {
+        route->water={};route->momentum={};
+        route->entry=route->over=0;
+        for(unsigned i=0;i<Delta::count;++i)route->stage[i]=route->bottom(i);
+    }
     s.supply.add(s.side);s.side={};
     s.flux=s.outflow=s.diversion=0;
 }
@@ -107,6 +89,7 @@ void DryFork::step(bool moving) {
     valid(s.ticks<UINT64_MAX);
     ++s.ticks;
     s.flux=s.diversion=s.outflow=0;
+    if(route) {connectedStep(moving,dt);return;}
     if(!s.feed && !stored())return;
     bool backfeed=s.feed<0;
     if(s.feed) {
@@ -137,44 +120,7 @@ void DryFork::step(bool moving) {
         else if(!backing && water[i].kg<.001)limit[i]=water[i].kg;
         else limit[i]=water[i].kg*std::min(1.,wave*dt/pitch);
     }
-    struct Pair {shallow::Flux main{},take{};};
-    auto crossSection=[&](const auto &a,double low,double high,double vlo,double vhi,bool block,bool gateFace) {
-        Pair sum;
-        auto &[main,take]=sum;
-        for(unsigned i=0;i<width;++i) {
-            double l=std::min(a[i],a[i+1]),h=std::max(a[i],a[i+1]);
-            if(l>=std::max(low,high))continue;
-            bool port=gateFace && s.branch && x0+pitch*i==860;
-            // Split an inclined segment at the two shorelines. Integrate
-            // normal shallow-water flux at both Gauss points per wet span.
-            auto sample=[&](double bed,double w) {
-                double da=std::max(0.,low-bed),db=std::max(0.,high-bed);
-                double ua=da?vlo:0.,ub=db?vhi:0.;
-                auto f=shallow::interfaceFlux(da,db,ua,ub,0.,block || port?0.:1.);
-                if(port) {
-                    auto split=shallow::interfaceFlux(da,0.,ua,0.,0.,1.);
-                    take.q+=w*split.q;
-                    take.left+=w*split.left;
-                    f.left=0.;
-                }
-                main.q+=w*f.q;
-                main.left+=w*f.left;
-                main.right+=w*f.right;
-            };
-            if(l==h)sample(l,pitch);
-            else {
-                double y=l;
-                for(double top:{std::min(low,high),std::max(low,high)}) {
-                    double z=std::min(top,h);
-                    if(z<=y)continue;
-                    double m=.5*(y+z),r=.5*(z-y),w=r*pitch/(h-l);
-                    sample(m-.5773502691896258*r,w);sample(m+.5773502691896258*r,w);
-                    y=z;
-                }
-            }
-        }
-        return sum;
-    };
+    using wash::crossSection;
     // Reflect at the upper end. Applied water enters with zero velocity.
     if(water[0].kg && stage[0]>upstream)
         force[0]=crossSection(faces[rows],upstream,stage[0],0.,u[0],true,false).main.right;
@@ -184,7 +130,7 @@ void DryFork::step(bool moving) {
         if(!water[j].kg && (end || !water[k].kg))continue;
         bool block=gateFace?s.closed:end && backfeed;
         auto [main,take]=crossSection(faces[j],stage[j],end?bottom(j):stage[k],
-                                      u[j],end?0.:u[k],block,gateFace);
+                                      u[j],end?0.:u[k],block,gateFace && s.branch);
         if(take.q>0.) {
             auto part=left[j].take(std::min(take.q*dt*density,limit[j]));
             limit[j]-=part.kg;
@@ -224,21 +170,27 @@ void DryFork::step(bool moving) {
 }
 save::Bytes DryFork::checkpoint() const {
     records::Writer w;
-    w.put(1);w.put(stamp);w.wide(s.ticks);
+    w.put(route?2:1);w.put(stamp);w.wide(s.ticks);
     w.put(unsigned(s.closed)+2*unsigned(s.branch)+4*unsigned(s.feed+1));
     auto pool=[&](Liquid v){w.real(v.kg);w.real(v.joules);};
-    pool(s.supply);pool(s.exit);pool(s.side);
+    pool(s.supply);pool(s.exit);if(!route)pool(s.side);
     w.real(s.flux);w.real(s.outflow);w.real(s.diversion);
     for(unsigned i=0;i<rows;++i) {
         pool(water[i]);w.real(momentum[i]);
     }
+    if(route) {
+        w.put(route->stamp);w.put(route->lowered);
+        w.real(route->entry);w.real(route->over);
+        for(auto v:route->water)pool(v);
+        for(double v:route->momentum)w.real(v);
+    }
     records::seal(w);
     return std::move(w.data);
 }
-DryFork DryFork::restore(const Landscape &land,records::View bytes) {
+DryFork DryFork::restore(const Landscape &land,records::View bytes,bool connected) {
     auto r=records::openChecked(bytes);
-    DryFork f(land);
-    valid(r.get()==1 && r.get()==f.stamp);
+    DryFork f(land,connected);
+    valid(r.get()==(connected?2u:1u) && r.get()==f.stamp);
     auto &s=f.s;
     s.ticks=r.wide();
     auto mode=r.get();
@@ -248,15 +200,33 @@ DryFork DryFork::restore(const Landscape &land,records::View bytes) {
     auto read=[&](Liquid &p) {
         p={r.real(),r.real()};p.validate();total.add(p);
     };
-    read(s.supply);read(s.exit);read(s.side);
+    read(s.supply);read(s.exit);if(!connected)read(s.side);
     s.flux=r.real();s.outflow=r.real();s.diversion=r.real();
-    valid(s.outflow>=0 && s.diversion>=0 && (!s.feed || s.supply.kg>0.));
+    valid(s.outflow>=0 && (connected || s.diversion>=0) && (!s.feed || s.supply.kg>0.));
     for(unsigned i=0;i<rows;++i) {
         read(f.water[i]);
         f.momentum[i]=r.real();
         auto kg=f.water[i].kg;
         valid(kg<=density*f.volumes[i].capacity()+1.e-8 && std::abs(f.momentum[i])<=128*kg);
         f.stage[i]=f.volumes[i].level(kg/density);
+    }
+    if(connected) {
+        auto &d=*f.route;
+        valid(r.get()==d.stamp);
+        unsigned edit=r.get();
+        valid(edit<=1);
+        if(edit)valid(f.bank(land,false));
+        d.entry=r.real();d.over=r.real();
+        for(unsigned i=0;i<Delta::count;++i) {
+            read(d.water[i]);
+            valid(d.kg(i)<=d.capacity(i)*density+1.e-8);
+            d.stage[i]=d.cells[i].level(d.kg(i)/density);
+        }
+        for(unsigned i=0;i<Delta::rows;++i) {
+            d.momentum[i]=r.real();
+            valid(std::abs(d.momentum[i])<=128*d.kg(i));
+        }
+        s.side=d.total();
     }
     valid(r.rest.empty() && std::abs(total.kg-supplyKg)<1.e-5 && std::abs(total.joules-initialJ)<1.);
     return f;

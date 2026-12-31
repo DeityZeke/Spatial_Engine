@@ -4,6 +4,15 @@
 
 The [Eastern Ranges](../benchmarks/results/Landscape.md) sample broad relief every 4 m. Elevations use a 62.5 mm increment. Faces interpolate continuously between samples. Ordinary grading drops a shared station 250 mm and affects six triangles. The pass tool applies a tapered 500 mm central drop, in multiples of 125 mm. These two tools have much larger footprints than their vertical steps.
 
+## Regional scale
+
+Use a nominal **one kilometre across** for a major biome territory in the 4 × 4 km reference world. Plan for sixteen dominant areas. Aim for roughly 900–1,100 m through their centres, with a mean near 1 km. Allow adjacent influences to overlap over roughly 100–200 m. This gives a typical total influence width near 1.1–1.2 km. Count each location once by dominant area. River corridors, coasts, mountain chains and small enclaves can have narrower crossings or span many territories.
+
+Districts describe landscape changes over tens to hundreds of metres within or between these areas. Individual features range from metres to hundreds of metres. A district can contain many features. A geological formation can also cross districts. The template guides generation and places no constraints on paging, frame transforms, material resolution or how far a physical disturbance may travel.
+
+The [three-seed survey](../benchmarks/results/Territories_CPU.md) measured 948–1,034 m equivalent widths (square root of dominant area) and 910–1,090 m central crossings at 10 m sampling. [Actual terrain coverage](../benchmarks/results/World.md) is measured separately from the plan. The legacy sites and the eastern hydraulic beds retain their original coordinates.
+
+
 ## Exact sizes
 
 [TerrainScales](../examples/terrain_scales.hpp) gives widths in metres. One microvoxel in this table spans eight engine grid increments. The counts describe lengths along one axis.

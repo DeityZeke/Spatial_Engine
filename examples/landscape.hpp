@@ -24,7 +24,7 @@ public:
 
     // WQ2 and WQ3 share the hydraulic bed and its version. The outer
     // survey envelope selects whether the surrounding terrain expands.
-    explicit Landscape(const spatial::Geology &,bool regional=true);
+    explicit Landscape(const spatial::Geology &,bool regional=true,bool connected=false);
     Landscape(const spatial::Geology &,const class LandscapePlan &);
     const Station &station(int i,int j) const;
     // In-memory base cache. The upper byte is available for overlays.
@@ -58,7 +58,7 @@ public:
         double x,z,ca,sa,rx,rz,rise;
     };
     // Controls for fixed-extent population, weathering and omission tests.
-    enum class Profile {rough,tempered,regional};
+    enum class Profile {rough,tempered,regional,connected};
     static constexpr Profile accepted=Profile::regional;
     explicit LandscapePlan(unsigned seed,Profile profile=accepted,unsigned localPercent=100,
                            std::optional<unsigned> omit={});
@@ -68,7 +68,7 @@ public:
     size_t storageBytes() const {return placements.capacity()*sizeof(Feature);}
 private:
     unsigned key;
-    bool raw,regional;
+    bool raw,regional,connected;
     std::vector<Feature> placements;
 };
 } // namespace formations

@@ -1,34 +1,11 @@
+#include "geology_noise.hpp"
 #include "geology.hpp"
 #include <set>
 #include <climits>
 
 namespace spatial {
 namespace {
-// Fixed unsigned arithmetic gives each lattice corner a value independent
-// of sampling order. All formation masks use world coordinates in metres.
-unsigned mix(unsigned n) {
-    n^=n>>16;
-    n*=0x7feb352du;
-    n^=n>>15;
-    n*=0x846ca68bu;
-    return n^(n>>16);
-}
-unsigned hash(int x,int z,unsigned seed) {
-    return mix(unsigned(x)*0x8da6b343u ^ unsigned(z)*0xd8163841u ^ seed);
-}
-double cubic(double v) {return v*v*(3-2*v);}
-double ramp(double a,double b,double t) {
-    return cubic(std::clamp((t-a)/(b-a),0.,1.));
-}
-double noise(double x,double z,double scale,unsigned seed) {
-    double u=x/scale,v=z/scale;
-    int i=int(std::floor(u)),j=int(std::floor(v));
-    auto sample=[&](int dx,int dz){return double(hash(i+dx,j+dz,seed)>>8)/8388608.-1;};
-    double fx=cubic(u-i);
-    double a=sample(0,0),b=sample(0,1);
-    return std::lerp(a+(sample(1,0)-a)*fx,b+(sample(1,1)-b)*fx,cubic(v-j));
-}
-double sq(double x) {return x*x;}
+using namespace geology_detail;
 using records::valid;
 struct Definition {
     const char *label;
@@ -73,8 +50,9 @@ double landscape(double x,double z,unsigned key) {
 }
 }
 
-Geology::Geology(int w,int depth,unsigned seed):width(w),bottom(depth),key(seed) {
+Geology::Geology(int w,int depth,unsigned seed,unsigned regions):width(w),bottom(depth),key(seed),regional(regions) {
     valid(w>=1000 && w<=64000 && !(w%2) && depth>=128 && depth<=4096);
+    valid(!regional || (w==4000 && depth==384 && seed==defaultSeed));
 }
 bool Geology::inside(int x,int z) const {
     int half=width/2;
@@ -92,16 +70,25 @@ Inventory Geology::inventory(Rock r,double volume) {
 }
 double Geology::relief(double x,double z) const {
     valid(std::abs(x)<=1.e6 && std::abs(z)<=1.e6);
+    if(regional && x< -500 && x>=-2000 && z>=-2000 && z<2000) {
+        auto w=west(x,z);
+        return std::lerp(landscape(x,z,key),w.height,w.weight);
+    }
     return landscape(x,z,key);
 }
 Geology::Column Geology::column(int i,int j) const {
     Column c{};
-    c.x=i;c.z=j;c.seed=key;c.width=width;
+    c.x=i;c.z=j;c.seed=key;c.width=width;c.regions=regional;
     if(!inside(i,j)) {c.top=-bottom;return c;}
     double x=i+.5,z=j+.5;
     double rough=noise(x,z,6,key+23),drift=noise(x,z,23,key+24);
     double layers=noise(x,z,149,key+25);
     c.elevation=landscape(x,z,key);
+    Western w{};
+    if(regional && i< -500) {
+        w=west(x,z);
+        c.elevation=std::lerp(c.elevation,w.height,w.weight);
+    }
     c.top=int(std::floor(c.elevation+.5));
     c.soil=c.top-int(std::clamp(2.8+2*drift+rough-.025*std::max(0,c.top-95),0.,6.));
     c.weather=c.soil-3-int(2*rough);
@@ -158,6 +145,29 @@ Geology::Column Geology::column(int i,int j) const {
     // A lower, independent fracture several layers down.
     if(std::abs(v+57-9*layers)<2+rough && std::abs(u)<85)
         gap(-69+.12*u+drift,7+3*rough);
+    if(w.weight>0) {
+        c.fold+=int(std::round(w.fold*w.weight));
+        if(w.weight>=.5) {
+            c.soil=c.top-w.mantle;
+            c.cover=w.cover;
+            c.weather=c.soil-1;
+            c.capBottom=w.capBottom;
+            c.cap=w.cap;
+            if(w.ore<0)c.vein=int(w.ore);
+            // Keep inherited fractures below the new surface deposits.
+            // Only the regional recipe can open them to the sky here.
+            int ceiling=std::min(c.capBottom,c.top-8);
+            unsigned keep=0;
+            for(unsigned k=0;k<c.n;++k) {
+                auto [lo,hi]=c.gaps[k];
+                hi=std::min(hi,ceiling);
+                if(lo<hi)c.gaps[keep++]={lo,hi};
+            }
+            c.n=keep;
+        }
+        if(w.hall.first<w.hall.second)c.gaps[c.n++]=w.hall;
+        if(w.shaft.first<w.shaft.second)c.gaps[c.n++]=w.shaft;
+    }
     return c;
 }
 
@@ -177,6 +187,7 @@ Rock Geology::baseline(const Column &c,int y) const {
     for(unsigned i=0;i<c.n;++i)
         if(y>=c.gaps[i].first && y<c.gaps[i].second) return Rock::air;
     if(y>=c.soil) return c.cover;
+    if(y>=c.capBottom)return c.cap;
     if(y>=c.weather) return Rock::gravel;
     if(y<c.intrusion) return Rock::granite;
     if(std::abs(y-c.vein)<9) return Rock::copper;
@@ -186,7 +197,7 @@ Rock Geology::baseline(const Column &c,int y) const {
            band==24?Rock::coal:band<36?Rock::sandstone:Rock::shale;
 }
 Rock Geology::sample(const Column &c,int y) const {
-    if(!inside(c.x,c.z) || y< -bottom || c.seed!=key || c.width!=width) return Rock::unknown;
+    if(!inside(c.x,c.z) || y< -bottom || c.seed!=key || c.width!=width || c.regions!=regional) return Rock::unknown;
     auto r=baseline(c,y);
     if(!solid(r) || removals.empty()) return r;
     return removals.contains({c.x,y,c.z})?Rock::air:r;
@@ -336,7 +347,9 @@ size_t Geology::storageBytes() const {
 save::Bytes Geology::checkpoint() const {
     records::Writer w;
     w.put(0x314f4547); // GEO1. V1 parcels are immutable, with SI properties fixed by version.
-    w.put(version);w.put(key);w.put(width);w.put(bottom);w.wide(revision());w.put(unsigned(count()));
+    w.put(regional?2:version);w.put(key);w.put(width);w.put(bottom);
+    if(regional)w.put(regional);
+    w.wide(revision());w.put(unsigned(count()));
     for(auto &[a,p]:removals) {
         for(auto n:a) w.put(unsigned(n));
         w.put(unsigned(p.rock));w.wide(p.piece->highWater());
@@ -346,9 +359,13 @@ save::Bytes Geology::checkpoint() const {
 }
 Geology Geology::restore(records::View bytes) {
     auto reader=records::openChecked(bytes);
-    valid(reader.get()==0x314f4547 && reader.get()==version);
+    valid(reader.get()==0x314f4547);
+    auto recipe=reader.get();
+    valid(recipe==version || recipe==2);
     auto seed=reader.get(),w=reader.get(),depth=reader.get();
-    Geology g(int(w),int(depth),seed);
+    auto regions=recipe==2?reader.get():0;
+    valid(recipe!=2 || regions);
+    Geology g(int(w),int(depth),seed,regions);
     auto rev=reader.wide();
     auto n=reader.get();
     valid(n<=editLimit && rev>n && (rev-1-n)%2==0 && reader.rest.size()==size_t(n)*24);

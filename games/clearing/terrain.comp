@@ -325,6 +325,11 @@ float shadow(vec3 p,float t) {
 }
 // Sample a small dome of incident sky directions. The local probes
 // see edited occupancy. A coarse horizon estimate handles longer ranges.
+float openAbove(ivec2 a,float y) {
+    ivec2 page=(a&127)>>3;
+    int k=int(projection>>2)+(page.x+16*page.y)*3072+indexInTile(a);
+    return float(y>=baseY+float(words[k]>>24));
+}
 float skyAccess(vec3 p,float t) {
     float open=0.;
     float farWeight=smoothstep(37.,53.,t);
@@ -592,6 +597,11 @@ vec3 landscape(vec3 d,out float distanceM) {
     if(m==9 || m==10) crag=mix(base,crag,apron);
     vec3 ground=mix(crag,sand,beach*slope);
     ground=mix(ground,grass,meadow*(1.-.72*soil.z));
+    bool western=populated==3u && p.x< -500.;
+    if(western) {
+        ground=mix(ground,sand*(.88+.12*grit),soil.x);
+        ground=mix(ground,mix(crag,sand,.23),soil.y);
+    }
     base=mix(base,ground,surface);
     if(eastern(p.xz)) {
         // Let grass climb the cooler slopes and thin out on the folded
@@ -616,7 +626,7 @@ vec3 landscape(vec3 d,out float distanceM) {
         base=mix(stone*(.95+.28*grit+.13*fleck),low,pasture);
         // Reed Hollow has shallow clay shelves and grass-topped hummocks.
         // This surface pigment carries no liquid inventory.
-        if(populated==2u && abs(p.x-1184.)<169. && abs(p.z-1468.)<107.) {
+        if(populated>=2u && abs(p.x-1184.)<169. && abs(p.z-1468.)<107.) {
             vec2 hollow=vec2((p.x-1184.+.22*(p.z-1468.))/180.,(p.z-1468.)/136.);
             float mask=1.-smoothstep(.44,.57,dot(hollow,hollow));
             float groundHeight=p.y+.24*fleck+.22*(tuft-.5);
@@ -669,12 +679,21 @@ vec3 landscape(vec3 d,out float distanceM) {
         outside=min(outside,.2*clear);
         if(direct>0. && !clearPath(start,sun,8.))direct=0.;
     }
+    if(western && t<47. && depth>.5 && mode!=1.) {
+        vec3 q=p+n*.8;
+        ivec2 a=ivec2(floor(q.xz-.5));
+        float sky=bilinear(vec4(openAbove(a,q.y),openAbove(a+ivec2(1,0),q.y),
+                               openAbove(a+ivec2(0,1),q.y),openAbove(a+1,q.y)),fract(q.xz-.5));
+        outside=max(outside,.82*sky*(1.-smoothstep(35.,47.,t)));
+    }
     vec3 light=vec3(.026,.033,.047)+vec3(.43,.56,.75)*facing*outside+
                vec3(1.08,.92,.694)*direct;
-    if(lamp>0. && t<22.) {
+    bool floodLamp=western && lamp==2.;
+    if(lamp>0. && t<(floodLamp?35.:22.)) {
         float beam=smoothstep(.72,.985,dot(d,forward));
-        float falloff=1.-smoothstep(5.,lamp==2.?22.:11.,t);
-        light+=vec3(1.,.89,.74)*lamp*beam*falloff*(.16+.84*max(dot(n,-d),0.))/(1.+(lamp==2.?.027:.15)*t*t);
+        if(floodLamp)beam=mix(.18,1.,beam);
+        float falloff=1.-smoothstep(5.,floodLamp?35.:lamp==2.?22.:11.,t);
+        light+=vec3(1.,.89,.74)*lamp*beam*falloff*(.16+.84*max(dot(n,-d),0.))/(1.+(floodLamp?.007:lamp==2.?.027:.15)*t*t);
     }
     if(beacon.w>0.) {
         vec3 towards=beacon.xyz-p;
@@ -871,7 +890,7 @@ void main(){
         float depth;
         c=landscape(normalize(ray),depth);
         c=tarnSurface(normalize(ray),depth,c);
-        if(populated==2u && inspectMode==0.)c=forkSurface(normalize(ray),depth,c);
+        if(populated>=2u && inspectMode==0.)c=forkSurface(normalize(ray),depth,c);
         if(probe.y<0. && inspectMode==0.)c=chamberSurface(normalize(ray),depth,c);
         if(samples>0u)c=windMarks(c,normalize(ray),depth<0.?1e6:depth);
         tile[gl_LocalInvocationIndex]=vec4(c,depth);

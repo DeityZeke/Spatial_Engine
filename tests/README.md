@@ -1,5 +1,15 @@
 # Acceptance tests
 
+## Regional terrain and connected water
+
+- [territories](territories.cpp) checks the full plan, regional order, ground and void queries, older sites, the gallery floor and three-seed reproducibility. [Measurements](../benchmarks/results/Territories_CPU.md)
+- [delta](delta.cpp) checks shared diversion, wet geometry, downstream pressure, crest changes and inventory. [Hydraulic comparison](../benchmarks/results/Delta_CPU.md)
+- [delta_replay](delta_replay.cpp) repeats the [two-client intervention](../benchmarks/results/Delta_Replay.md). Optional paths are two fresh SRV9 saves after **P Space X V F**, six **O** steps and **F5**.
+- [world_replay](world_replay.cpp) resumes an underground edit during a moving pulse, with different regional residency. [Records](../benchmarks/results/World_Replay.md) · [terrain_corners](terrain_corners.cpp) checks the packed sky threshold as well as the neighbourhood masks.
+
+For the older SRV8 and SRV7 live controls below launch fresh with `SPATIAL_WQ3_TERRAIN=1` and `SPATIAL_WQ2_TERRAIN=1` respectively.
+
+
 ## Dry Fork and cave views
 
 - [dry_fork](dry_fork.cpp) checks sloping sections, finite inventory, timing, flow controls and restart. [Measured histories](../benchmarks/results/Fork_CPU.md)
