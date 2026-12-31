@@ -67,17 +67,61 @@ void trial(unsigned seed) {
     forest::Stand stand(map,g);
     auto packet=stand.publish();
     std::array<int,Riverlands::count> stems{};
+    // Sample land area independently of the two candidate lattices.
+    // A woody stem count excludes sedges, undergrowth and scree.
+    enum Habitat {eastGrass,outerGrass,riverside,wetland,woods,other};
+    auto habitat=[](Vec v,Riverlands::Sample p) {
+        if(p.area==Riverlands::prairie) {
+            if(p.bank()<60.)return riverside;
+            return Uplands::contains(v)?eastGrass:outerGrass;
+        }
+        if(p.area==Riverlands::marsh)return wetland;
+        if(p.area==Riverlands::wetWood)return woods;
+        return other;
+    };
+    std::array<int,other+1> area{},trunks{};
+    for(int z=-1990;z<2000;z+=20)for(int x=-1990;x<2000;x+=20) {
+        auto p=plan.at(x,z);
+        if(p.bank()>0)++area[habitat({double(x),0.,double(z)},p)];
+    }
+    std::array<int,80*80> copses{};
     size_t total=0;
     for(auto &tree:stand.trees) {
         if(tree.species>=forest::reed)continue;
         auto p=plan.at(tree.p.x,tree.p.z);
         check(p.bank()>0);
+        auto h=habitat(tree.p,p);
+        ++trunks[h];
+        if(h==wetland)check(p.bank()>30.);
+        if(h==eastGrass || h==outerGrass)
+            ++copses.at(int((tree.p.x+2000)/50)+80*int((tree.p.z+2000)/50));
         ++stems[p.area];++total;
     }
     std::cout<<total<<" trees, "<<packet.size()*4<<" bytes, counts";
     for(int n:stems)std::cout<<" "<<n;
     std::cout<<std::endl;
     check(stems[Riverlands::oldGrowth]>200 && stems[Riverlands::valley]>200 && !stems[Riverlands::lake]);
+    std::cout<<"east grass, outer grass, banks, marsh, wet woodland (count @ stems/ha)";
+    auto density=[&](Habitat h){check(area[h]>0);return 25.*trunks[h]/area[h];};
+    for(auto h:{eastGrass,outerGrass,riverside,wetland,woods})
+        std::cout<<" "<<trunks[h]<<"@"<<density(h);
+    std::cout<<std::endl;
+    for(auto h:{eastGrass,outerGrass}) {
+        check(trunks[h]>0 && density(h)<2.);
+        check(density(riverside)>2.*density(h));
+    }
+    check(*std::max_element(copses.begin(),copses.end())>=4);
+    check(std::count(copses.begin(),copses.end(),1)>0);
+    check(density(wetland)<2. && density(woods)>10.);
+    for(int k=0;k<=forest::reed;++k) {
+        int index=stand.focus[k];
+        check(index>=0 && stand.trees.at(index).species==k);
+        check(t.materialAt(stand.viewpoint[k])==spatial::Rock::air);
+        if(k<forest::reed)for(bool crown:{false,true}) {
+            t.visitScenic(w,stand.inspect(forest::Species(k),crown),.5);
+            check(t.materialAt(w.eye)==spatial::Rock::air);
+        }
+    }
     // Check every tree centre is discoverable via the grid consumed by the shader.
     for(size_t i=0;i<stand.trees.size();++i) {
         auto &tree=stand.trees[i];

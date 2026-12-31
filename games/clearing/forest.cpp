@@ -327,9 +327,19 @@ Stand::Stand(const formations::Landscape &map,const spatial::Geology &g) {
     }();
     focus.fill(-1);
     regional=g.riverlands();
-    spatial::Riverlands plan{g.regionSeed()};
+    using R=spatial::Riverlands;
+    R plan{g.regionSeed()};
     std::array<std::vector<std::pair<double,int>>,types> candidates;
     unsigned seed=g.regionSeed()^0x6941;
+    // A shared world-space field keeps prairie groves together across
+    // providers. The eastern sheet samples more candidates per hectare
+    // and screens them further against the local relief and climate.
+    auto thicket=[&](double x,double z) {
+        return noise(x,z,87,seed+28)+.53*noise(x,z,27,seed+29);
+    };
+    auto prairie=[&](double patch,double wet) {
+        return std::lerp(.006+.64*ramp(.86,1.28,patch),.85,wet);
+    };
     auto surface=[&](double x,double z){
         double u=(x-M::x0)/4,v=(z-M::z0)/4;
         int i=int(u),j=int(v);
@@ -350,7 +360,8 @@ Stand::Stand(const formations::Landscape &map,const spatial::Geology &g) {
         bool shore=M::wetStation(i,j) && y>=96 && y<98;
         if(M::wetStation(i,j) && y<96)continue;
         auto zone=map.station(i,j).province;
-        if(regional && z>1160 && x<950 && plan.at(x,z).bank()<6.)continue;
+        auto region=regional?plan.at(x,z):R::Sample{};
+        if(regional && region.bank()<6.)continue;
         if(zone==M::dunes || zone==M::playa || zone==M::wash)continue;
         Random herbs{hash(x0,z0,seed+4)};
         auto cover=map.rock(i,j);
@@ -381,10 +392,22 @@ Stand::Stand(const formations::Landscape &map,const spatial::Geology &g) {
         bool wet=zone==M::marsh || zone==M::meadows;
         bool arid=zone==M::badlands || zone==M::rift || x>1440;
         double density=ramp(-.48,.56,stand)*ramp(205,142,y)*ramp(4,1.1,slope);
+        bool grassland=regional && region.area==R::prairie;
+        bool bank=grassland && region.bank()<38.;
+        if(grassland) {
+            double gallery=ramp(57.,5.,region.bank());
+            double grove=prairie(thicket(x,z),gallery);
+            // Leave local highland and tarn-margin copses amid the grass.
+            density*=std::max(grove,.08*ramp(80.,122.,y));
+            if(y<80. && cover!=spatial::Rock::clay)wet=false;
+        }
         if(rng()>density*(arid?.16:wet?.64:.84))continue;
         double roll=rng();
         Species kind;
-        if(wet && y<100) kind=roll<.49?reed:roll<.85?willow:ash;
+        if(bank && rain>.67 && warmth>.47 && roll<.35)kind=redwood;
+        else if(bank)kind=roll<.67?willow:ash;
+        else if(wet && y<100) kind=roll<.49?reed:roll<.85?willow:ash;
+        else if(grassland && y<80)kind=arid?acacia:roll<.7?oak:ash;
         else if(y>145 || warmth<.41 || zone==M::icefield)kind=roll<.55?fir:pine;
         else if(arid || rain<.3)kind=warmth>.48?acacia:pine;
         else if(rain>.67 && warmth>.47 && x<1150 && roll<.68)kind=redwood;
@@ -457,10 +480,9 @@ Stand::Stand(const formations::Landscape &map,const spatial::Geology &g) {
         }
     }
     if(!regional)return;
-    // Keep the established eastern stand and its close-up tour. Populate
-    // the other banks from their own centres on the continuous relief.
-    using R=spatial::Riverlands;
-    constexpr double density[]={.01,.76,.24,.94,.73,.11,.34,.74,.32,.013,.043,.09,.37,0.};
+    // Populate the rest on the continuous metre relief. Marsh banks stay
+    // open for emergent vegetation, unlike the wooded rivers and lake.
+    constexpr double density[]={.01,.76,.24,.94,.73,.11,.34,.74,0.,.013,.043,0.,.37,0.};
     static_assert(std::size(density)==R::count);
     for(int a=-1990;a<1990;a+=10)for(int b=-1990;b<1990;b+=10) {
         Random rng{hash(a,b,seed+58)};
@@ -474,8 +496,11 @@ Stand::Stand(const formations::Landscape &map,const spatial::Geology &g) {
         auto p=plan.at(x,z);
         if(p.bank()<3)continue;
         double wet=ramp(57.,5.,p.bank());
-        double patch=noise(x,z,87,seed+28)+.53*noise(x,z,27,seed+29);
-        if(rng()>std::lerp(density[p.area],.85,wet)*ramp(-1.05,.09,patch))continue;
+        double patch=thicket(x,z);
+        double rate=std::lerp(density[p.area],.85,wet)*ramp(-1.05,.09,patch);
+        if(p.area==R::prairie)rate=prairie(patch,wet);
+        if(p.area==R::marsh)rate=.31*ramp(.64,1.21,patch)*ramp(35.,98.,p.bank());
+        if(rng()>=rate)continue;
         double y=g.relief(x,z);
         // Rebuild the seeded stand from original ground alone. A saved cut
         // must never shift the random sequence for unrelated trees.
@@ -486,6 +511,7 @@ Stand::Stand(const formations::Landscape &map,const spatial::Geology &g) {
         double pick=rng();
         Species kind=pick<.42?oak:pick<.72?ash:birch;
         if(wet>.42 || p.area==R::marsh)kind=pick<.61?willow:pick<.86?ash:reed;
+        else if(p.area==R::prairie)kind=pick<.69?oak:ash;
         else if(p.area==R::foothills || p.area==R::uplands || y>127)kind=pick<.54?fir:pine;
         else if(p.area==R::oldGrowth)kind=pick<.67?redwood:pick<.93?oak:fir;
         else if(p.area==R::badlands || p.area==R::steppe)kind=acacia;
