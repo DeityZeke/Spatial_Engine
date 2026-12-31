@@ -680,6 +680,7 @@ if(BUILD_TESTING)
             participant_replay pitch_replay gate_replay rig_replay draft_replay support_replay
             gear_replay mill_replay seam_window activity_replay cadence_replay renewal_replay
             stream_replay
+            weather_replay
             vertex_replay region_views)
             add_executable(${name}_tests tests/${name}.cpp)
             target_link_libraries(${name}_tests PRIVATE clearing)
