@@ -93,3 +93,101 @@ void carve(const Tree &tree,Species kind,Words &out,Words &tiles) {
         }
     }
 }
+
+
+// A 4x4x4 cell canopy patch references a small stand of folded leaf blades.
+// Wrap the stamps through every face so the border gets the same coverage
+// as the middle. Otherwise horizontal slices show through a stand of trees.
+struct SprayPatch {
+    Words &out;
+    size_t offset;
+    std::array<float,32768> best;
+    explicit SprayPatch(Words &data):out(data),offset(out.size()) {
+        best.fill(99.f);
+        out.resize(offset+sprayStride);
+    }
+    template<class Shape>
+    void stamp(Vec a,Vec b,double extent,double pigment,Shape sdf){
+        int low[3],high[3];
+        for(int k=0;k<3;k++){
+            low[k]=int(std::floor(std::min(a[k],b[k])-extent-1));
+            high[k]=int(std::ceil(std::max(a[k],b[k])+extent+1));
+        }
+        for(int y=low[1];y<high[1];y++)for(int z=low[2];z<high[2];z++)for(int x=low[0];x<high[0];x++) {
+            int i=(x&31)+32*(z&31)+1024*(y&31);
+            Vec p{x+.5,y+.5,z+.5};
+            double d=sdf(p);
+            if(d>.87 || d>=best[i])continue;
+            auto slope=[&](Vec step){return sdf(p+step)-sdf(p-step);};
+            Vec g{slope({.11,0,0}),slope({0,.11,0}),slope({0,0,.11})};
+            Vec n=dot(g,g)>1.e-10?g*(1./sculpt::norm(g)):Vec{0,1,0};
+            Word v=facet(n,-d,pigment);
+            if(!v)continue;
+            best[i]=float(d);
+            unsigned shift=(i&1)*16;
+            auto &pair=out[offset+i/2];
+            pair=(pair&~(65535u<<shift))|(v<<shift);
+        }
+    }
+    // At intermediate distances a single slanted slab represents a group
+    // of blades. Retain an actual leaf orientation and pigment per group.
+    void reduce() {
+        for(int b=0;b<64;b++) {
+            int start=8*(b%4)+256*((b/4)%4)+8192*(b/16);
+            double nearest=1e3;
+            Word pick=0;
+            for(int j=0;j<512;j++) {
+                int x=j%8,z=j/8%8,y=j/64;
+                int i=start+x+z*32+y*1024;
+                Word v=(out[offset+i/2]>>(16*(i&1)))&65535;
+                if(!v || (v>>13)==0)continue;
+                double r=sq(x-3.5)+sq(y-3.5)+sq(z-3.5);
+                if(r<nearest){pick=v;nearest=r;}
+            }
+            out[offset+16384+b]=pick;
+        }
+    }
+};
+
+void bakeSprays(Words &out) {
+    auto unit=[](Vec v){return v*(1./sculpt::norm(v));};
+    for(unsigned species=0;species<reed;species++)for(int id=0;id<8;id++) {
+        SprayPatch patch(out);
+        bool needles=species==pine || species==fir || species==redwood;
+        bool weeping=species==willow;
+        Random rng{mix(193u+species*119u+id)};
+        for(int k=0;k<8;k++) {
+            double az=tau*rng();
+            Vec axis=unit(radial(az,weeping?.27:1.,weeping?-1.:needles?-.6+.85*rng():-.44+1.32*rng()));
+            Vec side=radial(az+tau*.25,1.,0.);
+            Vec lift=cross(side,axis);
+            Vec centre{16.*((k&1)+rng()),16.*(((k>>1)&1)+rng()),16.*((k>>2)+rng())};
+            Vec start=centre-axis*10.,tip=centre+axis*6.;
+            sculpt::Limb stem{start,tip,.65,.29};
+            patch.stamp(start,tip,1.,0.,[&](Vec p){return stem.distance(p);});
+            int blades=needles?17:weeping?8:6;
+            for(int j=0;j<blades;j++) {
+                double f=(j+rng()*.65)/blades;
+                Vec a=start+axis*(f*15.);
+                double roll=(j%2)*tau*.5+(rng()-.5)*(needles?2.9:1.45);
+                Vec dir=unit(axis*(.45+.95*f)+side*std::cos(roll)+lift*std::sin(roll));
+                Vec span=unit(cross(dir,lift+axis*(rng()-.5)));
+                Vec n=cross(span,dir);
+                double len=(12.+2.4*rng())*(1.-f*.37);
+                double width=(needles?1.08:weeping?1.63:species==ash?2.49:3.24)*(.86+.31*rng());
+                double bow=(rng()-.65)*3.8;
+                patch.stamp(a,a+dir*len,width+2.,.22+.78*rng(),[&](Vec p) {
+                    Vec r=p-a;
+                    double u=dot(r,dir)/len,v=std::abs(dot(r,span));
+                    double edge=4*u*(1.-u);
+                    double w=width*edge;
+                    if(species==oak)w*=.87+.13*std::cos(22.*u);
+                    // A folded sheet with a raised central rib and a pointed tip.
+                    double h=dot(r,n)-.28*v-bow*u*(1.-u);
+                    return std::max({v-w,std::abs(h)-(.21+.18*ramp(.43,0.,v)),-u*len,(u-1.)*len});
+                });
+            }
+        }
+        patch.reduce();
+    }
+}

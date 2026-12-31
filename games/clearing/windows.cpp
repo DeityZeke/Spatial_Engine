@@ -354,7 +354,7 @@ struct Game {
                 if(index<0){notice="No stand in this climate";until=GetTickCount64()+1800;return;}
                 auto &tree=grove->trees[index];
                 double r=tree.scale;
-                if(detail)terrain->visitScenic(player,grove->inspect(tree.species,inspectCrown));
+                if(detail)terrain->visitScenic(player,grove->inspect(tree.species,inspectCrown),.5);
                 else terrain->visitScenic(player,{grove->viewpoint[tree.species],
                         tree.p+Vec{0,75*r,0},forest::names[tree.species]});
                 inspectCrown=detail && !inspectCrown;

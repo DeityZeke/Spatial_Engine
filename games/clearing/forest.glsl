@@ -6,6 +6,12 @@ vec3 treeInverse(vec3 d) {
     return mix(vec3(1e8),1./d,greaterThan(abs(d),vec3(1e-8)));
 }
 struct TreePixel {uint kind;float tone,age,high;vec3 n;};
+vec3 facetNormal(uint v) {
+    vec2 xy=vec2(v&15u,(v>>4)&15u)/7.5-1.;
+    vec3 n=vec3(xy,1.-abs(xy.x)-abs(xy.y));
+    if(n.z<0.)n.xy=(1.-abs(n.yx))*sign(xy);
+    return normalize(n);
+}
 // Both visibility and shadow rays enter the same clipped microcells.
 bool fineHit(int base,int size,int stride,vec3 q,vec3 d,vec3 inv,vec3 stepSide,
              float span,out float extra,out vec3 n,out float tone) {
@@ -19,10 +25,7 @@ bool fineHit(int base,int size,int stride,vec3 q,vec3 d,vec3 inv,vec3 stepSide,
         int offset=k.x+stride*(k.z+k.y*stride);
         uint v=(words[base+(offset>>1)]>>uint(16*(offset&1)))&65535u;
         if(v!=0u) {
-            vec2 xy=vec2(v&15u,(v>>4)&15u)/7.5-1.;
-            n=vec3(xy,1.-abs(xy.x)-abs(xy.y));
-            if(n.z<0.)n.xy=(1.-abs(xy.yx))*sign(xy);
-            n=normalize(n);
+            n=facetNormal(v);
             uint code=(v>>8)&31u;
             float entry=t;
             if(code!=31u) {
@@ -103,9 +106,32 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,bool occlusion,inout float
                     v=words[tile];
                     tone=0.;
                 }
-                if(bark && s*t<75.) {
+                float range=length(start-eye)+t*s;
+                if(bark && range<70.) {
                     covered=fineHit(tile+1,4,4,local+.5,d,inv,stepSide,span,extra,n,tone);
                     tone=-tone;
+                } else if(kind<8u && tone>0. && range<124.) {
+                    uvec3 patchId=uvec3(cell)>>2;
+                    uint key=patchId.x*73856093u^patchId.y*19349663u^patchId.z*83492791u;
+                    int variant=int((key^(key>>11))&7u);
+                    ivec3 sub=cell&3;
+                    int index=lib+int(words[lib+76])+16448*(int(kind)*8+variant);
+                    float blade;
+                    if(range<13.+float(variant)) {
+                        index+=4*(sub.x+32*sub.z+1024*sub.y);
+                        covered=fineHit(index,8,32,local+.5,d,inv,stepSide,span,extra,n,blade);
+                    } else {
+                        uint mask=words[index+16384+sub.x+4*sub.z+16*sub.y];
+                        n=facetNormal(mask);
+                        float gap=dot(n,local);
+                        float facing=dot(n,d);
+                        if(gap<0.){gap=-gap;facing=-facing;}
+                        if(gap>.076)extra=facing<0.?(.076-gap)/facing:span;
+                        covered=mask!=0u && extra<span;
+                        blade=float(mask>>13)/7.;
+                    }
+                    tone=blade==0.?0.:.17+.38*tone+.45*blade;
+                    if(dot(n,d)>0.)n=-n;
                 } else if(kind<8u) {
                     n=normalize(vec3(v&63u,(v>>6)&63u,(v>>12)&63u)-31.5);
                     uint code=v>>26;

@@ -270,7 +270,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     }
     if(t.eastern(w.eye)) {
         auto &east=*t.uplands;
-        if(east.profile()==Uplands::Recipe::wild)caption(14,405,";  Tree stands     '  Landmarks     0  Crown spill     Shift 0  Cave air",mint);
+        if(east.profile()==Uplands::Recipe::wild)caption(14,405,"; Trees   Shift+; Detail   ' Landmarks   0 Spill   Shift+0 Cave air",mint);
         if(!t.atFork(w.eye) && !east.atHollow(w.eye) && !east.atCrown(w.eye))line(14,14,mint,"EAST    /    %s    /    %s",east.land().regionName(w.eye.x,w.eye.z),mode);
         line(14,46,cream,"X %.1f   Y %.1f   Z %.1f m",w.eye.x,w.eye.y,w.eye.z);
         if(east.atCrown(w.eye)) {
@@ -596,7 +596,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         auto r=spatial::Riverlands{land.regionSeed()}.at(w.eye.x,w.eye.z);
         line(14,438,mint,"RIVERLANDS    /    %s    /    Seed %u    /    Backtick  Atlas",
              spatial::Riverlands::labels[r.area].name,land.regionSeed());
-        caption(14,470,";  Tree stands     '  Landmarks     0  Crown spill     Shift 0  Cave air     Enter  Red Basin",sand);
+        caption(14,470,"; Trees   Shift+; Detail   ' Landmarks   0 Spill   Shift+0 Cave air     Enter  Red Basin",sand);
     } else if(!twin && !ridge) {
         if(!t.section) line(14,438,mint,"Enter Canyon   Del Outcrop   Ins Tower   End Mesa   Z Ridge   J Pools   7 Basin   9 Gates   B %s",views[t.diagnostic]);
         caption(14,470,"1 Vista    2 Cave    3 Chamber    4 Vein    5 Section    PgUp East    PgDn Dig chamber    L Lamp",sand);

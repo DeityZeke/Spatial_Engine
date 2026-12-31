@@ -1,9 +1,81 @@
 #include "forest.hpp"
 #include <cstdio>
 using namespace clearing::forest;
+namespace {
+Word fine(const std::vector<Word> &w,size_t base,int i) {
+    return (w.at(base+i/2)>>(16*(i&1)))&65535;
+}
+// Inspect physical cuts and voids in the live secondary payload separately
+// from the WQ7 envelope projection. Colour-only changes cannot pass this.
+bool relief(const Library &lib) {
+    const auto &w=lib.words;
+    if(w.size()+libraryOffset>maxWords || w.at(sprayBase)+8*reed*sprayStride!=w.size())return false;
+    unsigned cursor=w.at(barkBase);
+    for(int kind=0;kind<reed;kind++) {
+        unsigned carvedCells=0,incisions=0,fissures=0;
+        for(int block=0;block<11200;block++) {
+            auto p=w.at(w.at(kind)+block);
+            if(!p)continue;
+            for(int j=0;j<512;j++) {
+                auto v=w.at(p+j);
+                if(!carved(v))continue;
+                if(w.at(barkBase)+((v>>12)-1)*barkStride!=cursor)return false;
+                if(((w.at(cursor)>>18)&255)!=0 || !w.at(cursor))return false;
+                unsigned cuts=0,empty=0;
+                for(int q=0;q<64;q++) {
+                    auto micro=fine(w,cursor+1,q);
+                    auto cut=(micro>>8)&31;
+                    if(micro && !cut)return false;
+                    cuts+=cut && cut!=31;
+                    empty+=!micro;
+                }
+                ++carvedCells;
+                if(cuts && empty)++incisions;
+                if(!(w.at(cursor)>>26) && empty)++fissures;
+                cursor+=barkStride;
+            }
+        }
+        // Birch has shallow lenticels. These may stay in the surface layer.
+        if(!incisions || (kind!=birch && !fissures))return false;
+        unsigned blades=0,windows=0,layered=0;
+        for(int i=0;i<8;i++) {
+            auto base=w.at(sprayBase)+(kind*8+i)*sprayStride;
+            // Independent vertical columns through every 32^3 stamp.
+            for(int q=0;q<1024;q++) {
+                unsigned runs=0;
+                bool last=false;
+                for(int y=0;y<32;y++) {
+                    Word v=fine(w,base,q+1024*y);
+                    if(v && !((v>>8)&31))return false;
+                    if(v>>13)++blades;
+                    if(v && !last)++runs;
+                    last=v!=0;
+                }
+                windows+=!runs;
+                layered+=runs>1;
+            }
+            for(int k=0;k<64;k++) {
+                int start=8*(k%4)+256*(k/4%4)+8192*(k/16);
+                Word plate=w.at(base+16384+k);
+                bool leaf=false,match=false;
+                for(int j=0;j<512;j++) {
+                    auto v=fine(w,base,start+j%8+32*(j/8%8)+1024*(j/64));
+                    if(v>>13) {leaf=true;match|=plate==v;}
+                }
+                if(leaf?!match:plate!=0)return false;
+            }
+        }
+        std::printf("%s bark %u cut-with-gaps %u full-carved %u blade cells %u clear %u layered %u\n",
+                    names[kind],carvedCells,incisions,fissures,blades,windows,layered);
+        if(!blades || !windows || !layered || blades>8*32768/2)return false;
+    }
+    return cursor==w.at(sprayBase);
+}
+}
 int main(){
     Library specimens(true);
     std::printf("Library words %zu\n",specimens.words.size());
+    if(!relief(specimens))return 10;
     for(int i=0;i<types;++i) {
         auto s=specimens.report[i];
         std::printf("%s limbs %d sprays %d wood %d leaves %d shaped %d",names[i],s.limbs,s.sprays,s.wood,s.leaves,s.shaped);

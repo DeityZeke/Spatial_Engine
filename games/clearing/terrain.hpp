@@ -125,7 +125,7 @@ public:
     }
     static constexpr unsigned forkMark=54+Uplands::regionalPoses;
     void visitFork(Walker &,unsigned pose);
-    void visitScenic(Walker &,Geology::View);
+    void visitScenic(Walker &,Geology::View,double clearance=1.75);
     void visitEast(Walker &,unsigned pose);
     const Strata *formation() const {return layers?&*layers:nullptr;}
     Rock materialAt(Vec) const;

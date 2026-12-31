@@ -11,6 +11,7 @@ constexpr unsigned volume=width*width*height;
 constexpr unsigned libraryOffset=2*1024*1024;
 constexpr unsigned maxWords=12*1024*1024;
 constexpr unsigned barkBase=types+16*4,barkStride=33,sprayBase=barkBase+1;
+constexpr unsigned sprayStride=16384+64;
 inline bool carved(Word v){return v && !(v&4095u);}
 inline Word envelope(const std::vector<Word> &words,unsigned kind,Word v) {
     return kind<reed && carved(v)?words.at(words.at(barkBase)+((v>>12)-1)*barkStride):v;

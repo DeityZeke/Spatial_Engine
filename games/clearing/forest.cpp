@@ -305,6 +305,7 @@ Library::Library(bool qualify) {
     words[barkBase]=unsigned(words.size());
     words.insert(words.end(),tiles.begin(),tiles.end());
     words[sprayBase]=unsigned(words.size());
+    bakeSprays(words);
     valid(libraryOffset+words.size()<=maxWords);
 }
 const Library &library() {static const Library instance;return instance;}
@@ -513,6 +514,20 @@ spatial::Geology::View Stand::inspect(Species kind,bool crown) const {
         return Vec{p.x*c+p.z*s,p.y,p.z*c-p.x*s};
     };
     Vec aim=t.p+world(source.limbs[kind==fir?22:23].b)*t.scale;
+    if(kind==fir && !crown) {
+        // Look between the lowest boughs.
+        double best=-1.e9;
+        for(int j=0;j<24;j++) {
+            auto d=radial(tau*j/24,1.,0.);
+            double nearest=1e3;
+            for(auto &spray:source.leaves) {
+                auto delta=world(spray.centre)-(aim-t.p)*(1./t.scale);
+                auto q=delta-d*std::clamp(dot(delta,d),5.,13.);
+                nearest=std::min(nearest,dot(q,q)-sq(spray.radius.x));
+            }
+            if(nearest>best){best=nearest;dir=d;}
+        }
+    }
     if(crown) {
         // Pick an exposed cluster along the bright edge of this model.
         double best=-1e9;

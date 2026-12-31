@@ -78,13 +78,13 @@ void Terrain::visitWest(Walker &w,unsigned pose) {
     landmark=diagnostic=0;
     torch=pose%Geology::westViews>=6?2:0;
 }
-void Terrain::visitScenic(Walker &w,Geology::View view) {
+void Terrain::visitScenic(Walker &w,Geology::View view,double clearance) {
     uplands->admit(ground);
     survey.reset();beforeSlice.reset();
     section=follow=exact=false;
     landmark=diagnostic=0;torch=0;
     auto eye=view.eye;
-    eye.y=std::max(eye.y,uplands->top(eye.x,eye.z)+1.75);
+    eye.y=std::max(eye.y,uplands->top(eye.x,eye.z)+clearance);
     auto d=view.aim-eye;
     w={eye,std::atan2(d.x,d.z),std::atan2(d.y,std::hypot(d.x,d.z))};
 }

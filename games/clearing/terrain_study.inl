@@ -341,7 +341,7 @@ void terrainStudy(Game &g,Display &display,Vulkan &renderer,const std::filesyste
         g.terrainKey(VK_OEM_1);
         view(forest::names[i]);
         for(bool crown:{false,true}) {
-            t.visitScenic(w,g.grove->inspect(kind,crown));
+            t.visitScenic(w,g.grove->inspect(kind,crown),.5);
             view(std::string(forest::names[i])+(crown?"-spray":"-bark"));
         }
     }
