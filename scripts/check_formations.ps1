@@ -55,11 +55,15 @@ foreach($id in $rows.Keys) {
         if($v[3] -cnotin 'Family','Site' -or $v[4] -cnotin $empty,'Yes' -or
            $v[5] -cnotin $empty,'1','2','3','4','5' -or
            ($v[6] -ne $empty -and $v[6] -cnotmatch '^(Base|Gorge|Red|East|West)(, (Base|Gorge|Red|East|West))*$') -or
-           $v[7] -cnotin 'Cells','Beds','Sheet','Mixed' -or
+           $v[7] -cnotin 'Cells','Beds','Sheet','Mixed','Profile' -or
            $v[8] -cnotin $empty,'Lab','World','Both' -or
            $v[9] -cnotin $empty,'Stock','Lab','World','Both' -or
            $v[10] -cnotin $empty,'Dry','Air','Water' -or
            $v[11] -cnotin $empty,'Air','Water') {throw "Invalid capability field in $id"}
+        if ($v[7] -eq 'Profile' -and ($v[4] -ne 'Yes' -or
+            ($v[5,6,8,9,10,11] | Where-Object {$_ -ne $empty}))) {
+            throw "Unsupported profile credit in $id"
+        }
         if (($v[11] -ne $empty -and $v[10] -ne $v[11]) -or
             ($v[2] -eq 'Verified' -and ($v[4] -eq $empty -or $v[12] -notmatch '\]\(\.\./\.\./tests/')) -or
             ($v[6] -eq $empty -and ($v[8] -in 'World','Both' -or $v[9] -in 'World','Both','Stock')) -or

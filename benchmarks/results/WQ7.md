@@ -6,7 +6,7 @@
 
 Open Terrain in either game. On seed 3701 the first view is [Willow Reach](wq7/reach.jpg). Press **'** to follow the [old river bends](wq7/oxbow.jpg) and enter [Lost Ice Pass](wq7/pass.jpg). Continue over the [volcanic district](wq7/basalt.jpg), past [eroded pillars](wq7/hoodoos.jpg) and into [wind-shaped dunes](wq7/dune.jpg). On seed 1 the end of the same journey exposes a former coastline with [remnant stacks](wq7/stacks.jpg) and [branching inlets](wq7/inlets.jpg). The shoreline is dry. The landforms can be explored without running a sea simulation.
 
-The 4 km square world retains its size. The [new generator](WQ7_Landforms.md) alters about 1.235 km² of existing ground on seed 3701. Districts have broad authored locations. The seed varies relief and drainage details and selects between inland and coastal geography. The [formation survey](../../docs/research/Formation_Coverage.md) now includes 103 of 132 proposed variants in some form, with 30 verified in their specific scopes. The remaining 29 are proposals. Loaded worlds keep their earlier recipe.
+The 4 km square world retains its size. The [new generator](WQ7_Landforms.md) alters about 1.235 km² of existing ground on seed 3701. Districts have broad authored locations. The seed varies relief and drainage details and selects between inland and coastal geography. The [formation survey](../../docs/research/Formation_Coverage.md) includes 132 proposals with bounded examples, 102 represented in Terrain and 30 with checks marked Verified. The [16 geological sections](Sections.md) supply the final 29 as separate headless profiles. Loaded worlds keep their earlier recipe.
 
 ## From sculpture to the forest
 
