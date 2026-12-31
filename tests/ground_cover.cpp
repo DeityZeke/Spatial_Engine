@@ -14,7 +14,9 @@ using R=spatial::Riverlands;
 void check(bool value,std::source_location where=std::source_location::current()) {
     if(!value)throw std::runtime_error("ground cover check at line "+std::to_string(where.line()));
 }
-void decode() {
+using Heights=std::array<double,count*variants>;
+Heights decode() {
+    Heights top{};
     auto start=Clock::now();
     const auto &words=library();
     double ms=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
@@ -30,6 +32,7 @@ void decode() {
             check(cell==model.at(x+32*(z+32*y)));
             if(cell) {
                 ++occupied;
+                top[i]=(y-1)/64.;
                 check(((cell>>8)&31)>0);
                 if(((cell>>8)&31)<31)++shaped;
             }
@@ -39,9 +42,10 @@ void decode() {
     }
     check(shaped>.95*total);
     std::cout<<"library "<<ms<<" ms, "<<words.size()*4<<" B, occupied "<<total<<" clipped "<<shaped<<"\n";
+    return top;
 }
 
-void sites(unsigned seed) {
+void sites(unsigned seed,const Heights &top) {
     Terrain t;
     t.populate(true,true,seed,true,Uplands::Recipe::wild,spatial::Geology::Layout::riverlands);
     Cover cover;
@@ -54,6 +58,8 @@ void sites(unsigned seed) {
         auto dirty=cover.update(t,eye,false);
         double ms=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
         check(dirty.size()==64 && cover.update(t,eye,false).empty());
+        std::array<double,64*16> patchTop;
+        patchTop.fill(-1000.);
         int x0=int(std::floor(eye.x/8.))*8-32,z0=int(std::floor(eye.z/8.))*8-32;
         for(int k=z0*2;k<2*z0+128;++k)for(int i=x0*2;i<2*x0+128;++i) {
             unsigned page=((i&127)>>4)+8*((k&127)>>4);
@@ -66,9 +72,9 @@ void sites(unsigned seed) {
             census.at(kind)++;
             double y=std::bit_cast<float>(cover.packet[index]),scale=((info>>8)&255)*.01;
             check(y-.03125*scale>=std::bit_cast<float>(cover.packet[page*562+560])-.0001);
-            check(y+.96875*scale<=std::bit_cast<float>(cover.packet[page*562+561])+.0001);
             check(y-.03125*scale>=std::bit_cast<float>(cover.packet[first])-.0001);
-            check(y+.96875*scale<=std::bit_cast<float>(cover.packet[first+1])+.0001);
+            auto &h=patchTop[page*16+b];
+            h=std::max(h,y+top.at((info&31)-1)*scale);
             auto root=[&](int index,int strip,unsigned code){
                 unsigned split=cover.packet[first+34]>>(strip*6);
                 double edge[]={0,.3125+(split&3)*.125,.8125+((split>>2)&3)*.125,
@@ -87,6 +93,19 @@ void sites(unsigned seed) {
                 auto line=[&](int dz){return std::lerp(height(0,dz),height(1,dz),u-.5*i+.5);};
                 check(std::abs(y-std::lerp(line(0),line(1),v-.5*k+.5))<1e-4);
             }
+        }
+        // Every painted cell fits. Require tight bounds even on litter,
+        // including pages with no plants or empty patches.
+        for(unsigned page=0;page<64;++page) {
+            double hi=-1000.;
+            for(int b=0;b<16;++b) {
+                auto tip=patchTop[page*16+b];
+                auto bound=std::bit_cast<float>(cover.packet[page*562+b*35+1]);
+                check(bound>=tip && bound<tip+.002);
+                hi=std::max(hi,tip);
+            }
+            auto bound=std::bit_cast<float>(cover.packet[page*562+561]);
+            check(bound>=hi && bound<hi+.002);
         }
         std::cout<<seed<<" "<<x<<" "<<z<<" ms "<<ms<<" |";
         for(auto n:census)std::cout<<" "<<n;
@@ -144,7 +163,7 @@ void sites(unsigned seed) {
 } // namespace
 int main() {
     try {
-        decode();
-        for(unsigned seed:{3701u,7793u,1u,9187u})sites(seed);
+        auto top=decode();
+        for(unsigned seed:{3701u,7793u,1u,9187u})sites(seed,top);
     }catch(const std::exception &e){std::cerr<<e.what()<<"\n";return 1;}
 }

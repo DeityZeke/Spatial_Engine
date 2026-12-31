@@ -10,6 +10,13 @@ using namespace spatial::geology_detail;
 namespace {
 Word bits(double y){return std::bit_cast<Word>(float(y));}
 
+// The top of the occupied cells, in metres relative to the root. A short
+// clover or a fallen stick shouldn't keep a metre-high patch active.
+struct Bank {
+    std::vector<Word> data;
+    std::array<double,count*variants> top;
+};
+
 // Empty 4³ blocks cost a single directory word. Keep the clipped cells
 // of every occupied block together for the same traversal as tree detail.
 void append(std::vector<Word> &out,const Model &model,unsigned index) {
@@ -27,6 +34,24 @@ void append(std::vector<Word> &out,const Model &model,unsigned index) {
         out[index*blocks+i]=unsigned(out.size());
         out.insert(out.end(),packed.begin(),packed.end());
     }
+}
+
+const Bank &bank() {
+    static const auto packed=[] {
+        Bank b;
+        b.data.resize(count*variants*blocks);
+        for(unsigned i=0;i<count*variants;++i) {
+            auto model=sculpt(Kind(i/variants),i%variants);
+            auto last=std::find_if(model.rbegin(),model.rend(),[](Cell v){return v!=0;});
+            valid(last!=model.rend());
+            int y=int(last.base()-model.begin()-1)/(width*width);
+            b.top[i]=(y+1-2)/64.;
+            append(b.data,model,i);
+        }
+        valid(b.data.size()<=maxEnd-models);
+        return b;
+    }();
+    return packed;
 }
 
 // One mesoclimate per two metres. Select individuals independently of page
@@ -107,6 +132,7 @@ struct Ground {
 };
 
 void plant(Word *dst,int x0,int z0,const Ground &ground,R plan) {
+    const auto &top=bank().top;
     double lo=1000.,hi=-1000.;
     auto x=x0+1,z=z0+1;
     auto seed=plan.seed;
@@ -150,21 +176,15 @@ void plant(Word *dst,int x0,int z0,const Ground &ground,R plan) {
         root=bits(y);
         info=unsigned(kind*2+variant+1)|((key&7)<<5)|(stretch<<8)|(warmth<<16)|((key>>4)<<24);
         lo=std::min(lo,y-.04*stretch*.01);
-        hi=std::max(hi,y+stretch*.01);
+        // Allow for rounding both root and bound to world-space floats.
+        hi=std::max(hi,y+top[kind*variants+variant]*stretch*.01+.001);
     }
     dst[0]=bits(lo);dst[1]=bits(hi);
 }
 } // namespace
 
 const std::vector<Word> &library() {
-    static const auto words=[] {
-        std::vector<Word> data(count*variants*blocks);
-        for(unsigned i=0;i<count*variants;++i)
-            append(data,sculpt(Kind(i/variants),i%variants),i);
-        valid(data.size()<=maxEnd-models);
-        return data;
-    }();
-    return words;
+    return bank().data;
 }
 
 std::vector<unsigned> Cover::update(const Terrain &t,spatial::Vec eye,bool stationsChanged) {
