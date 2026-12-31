@@ -363,8 +363,7 @@ void Terrain::visit(Walker &w,unsigned mark) {
             {{-96,-8.02734375,708.5},0,-std::atan2(4.,.5)}};
         w=views[mark-30];
         if(!free(w.eye)) {
-            auto c=profile(w.eye);
-            w.eye.y=(c?c->height():double(ground.surface(int(std::floor(w.eye.x)),int(w.eye.z))))+2.4;
+            w.eye.y=supportHeight(w.eye.x,w.eye.z)+2.4;
         }
         exact=false;diagnostic=0;
         break;
@@ -377,8 +376,7 @@ void Terrain::visit(Walker &w,unsigned mark) {
             {{-96,19,646},3.14,-.26},{{-96,63,774},3.14,-.32}};
         w=poses[mark-20];
         if(!free(w.eye)) {
-            auto c=layers?layers->column(w.eye.x,w.eye.z):std::nullopt;
-            w.eye.y=(c?c->height():double(ground.surface(int(std::floor(w.eye.x)),int(w.eye.z))))+2.4;
+            w.eye.y=supportHeight(w.eye.x,w.eye.z)+2.4;
         }
         exact=section=false;
         diagnostic=0;
@@ -583,8 +581,7 @@ void Terrain::toggleSection(Walker &w) {
         }
         beforeSlice.reset();
     } else if(!free(w.eye)) {
-        auto col=profile(w.eye);
-        w.eye.y=(col?col->height():ground.surface(int(std::floor(w.eye.x)),int(std::floor(w.eye.z))))+2.4;
+        w.eye.y=supportHeight(w.eye.x,w.eye.z)+2.4;
     }
 }
 std::optional<Strata::Column> Terrain::profile(Vec p) const {

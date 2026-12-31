@@ -209,6 +209,7 @@ struct Game {
     std::unique_ptr<Terrain> terrain;
     std::shared_ptr<const forest::Stand> grove;
     HarvestTool axe;
+    std::optional<Vec> logCloseup;
     forest::LogPacket logPacket;
     flora::Cover cover;
     int plantStudy{}; // observer controls for --terrain-study only
@@ -274,12 +275,9 @@ struct Game {
         // Select an unobstructed flight position without editing its site.
         x=std::clamp(x,-1992.,1992.);z=std::clamp(z,-1992.,1992.);
         auto &g=terrain->world();
-        double y=g.relief(x,z);
-        if(Uplands::contains({x,0,z})) {
-            terrain->uplands->admit(g);
-            y=terrain->uplands->top(x,z);
-        }
+        if(Uplands::contains({x,0,z}))terrain->uplands->admit(g);
         terrain->visit(player,1);
+        double y=terrain->supportHeight(x,z);
         terrain->torch=0;
         terrain->exact=false;
         player={{x,std::min(550.,std::max(y,spatial::Riverlands::stage(z))+lift),z},yaw,pitch};
@@ -349,7 +347,18 @@ struct Game {
         else if(rockView)rockKey(k);
         else if(k=='X' && keys[VK_CONTROL] && terrain->world().riverlands()) {
             auto start=Profiler::Clock::now();
+            bool assisted=logCloseup && *logCloseup==player.eye && axe.settled;
+            auto previous=axe.selected;
+            auto pieces=axe.pieces;
             notice=axe.strike(*terrain,player);
+            // A recut can swing the crown through the close-up. Return the
+            // assisted camera to the side, leaving free-flight poses alone.
+            if(assisted && previous && axe.selected==previous && axe.pieces+1==pieces) {
+                auto &tree=grove->trees.at(*previous);
+                auto pose=HarvestTool::frame(*terrain,tree);
+                terrain->visitScenic(player,HarvestTool::overview(tree,pose,axe.cut.side),.65);
+                logCloseup.reset();
+            }
             profile.pending.edit+=Profiler::elapsed(start);
             until=GetTickCount64()+1800;
         }
@@ -386,6 +395,7 @@ struct Game {
                     biomePose=unsigned(tree.species)+1;
                     terrain->visitScenic(player,HarvestTool::approach(*terrain,tree),.65);
                     axe.inspect(*terrain,*population,index);
+                    logCloseup=axe.settled?std::optional{player.eye}:std::nullopt;
                 }
                 else if(detail)terrain->visitScenic(player,population->inspect(tree.species,inspectCrown),.5);
                 else terrain->visitScenic(player,{population->viewpoint[tree.species],
@@ -629,7 +639,7 @@ struct Game {
                         notice="Terrain saved";
                     } else {
                         *terrain=Terrain::restore(save::read(file),player);
-                        axe={};
+                        axe={};logCloseup.reset();
                         cover.invalidate();
                         stoneDirty=true;
                         mapLayer=terrain->world().riverlands()?7:0;

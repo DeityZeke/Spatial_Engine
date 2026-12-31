@@ -37,7 +37,7 @@ struct HarvestTool {
     }
     static Rigid frame(const Terrain &t,const forest::Instance &tree) {
         Vec foot=tree.p;
-        if(t.eastern(foot) && t.uplands->live())foot.y=t.uplands->top(foot.x,foot.z);
+        if(t.eastern(foot))foot.y=t.uplands->top(foot.x,foot.z);
         return Rigid::rotation({0,1,0},tree.angle,foot);
     }
     // View across the fall plane from clear of its sweep.
@@ -192,7 +192,7 @@ public:
         if(selected && lastMotion!=t.timber.logRevision())probe(t,stand);
     }
     bool nearby(Vec eye,const forest::Instance &tree) const {
-        return length(eye-tree.p)<7. || length(eye-anchor)<7. || (log && length(eye-wide)<7.);
+        return length(eye-tree.p)<7. || length(eye-anchor)<7. || (cut.stage==Harvest::stump && length(eye-wide)<7.);
     }
     struct Aim {unsigned index,side;bool onLog{};};
     // Called on a key press only. The player aims at the original lower
@@ -253,11 +253,12 @@ public:
         if(t.section || !t.world().riverlands())return;
         // The overview can face empty space when a log settles. Recover
         // the observed tree without treating that view as a remote hit.
-        for(auto &[key,body]:t.timber.logs()) {
-            auto &tree=stand.trees.at(body.index);
-            auto view=overview(tree,frame(t,tree),t.timber.cut(key).side);
+        for(auto &[key,entry]:t.timber.entries()) {
+            if(entry.stage!=Harvest::stump)continue;
+            auto &tree=stand.trees.at(entry.index);
+            auto view=overview(tree,frame(t,tree),entry.side);
             if(length(view.eye-w.eye)<2.) {
-                inspect(t,stand,body.index);
+                inspect(t,stand,entry.index);
                 return;
             }
         }

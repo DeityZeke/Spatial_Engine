@@ -119,6 +119,8 @@ int main() {
             check(axe.pending.empty() && t.timber.revision()==strokes);
         }
         check(!axe.log && !t.timber.logs().contains(key));
+        check(axe.nearby(wide.eye,tree));
+        resume(wide);
         w=original;
         noCredit();
     }

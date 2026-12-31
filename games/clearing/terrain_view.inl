@@ -306,6 +306,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             if(g.axe.log)caption(14,470,t.paused?"P Resume     N Step    Ctrl+;  Approach log":
                 g.axe.settled?"Ctrl+;  Approach log    Ctrl+X  Cut section    ;  Next stand":
                               "Tree falling    P  Pause    Ctrl+;  Watch fall",sand);
+            else if(cut.stage==Harvest::stump)caption(14,470,"Timber recovered    ;  Next stand    Ctrl+;  Visit stump",sand);
             else line(14,470,sand,"Cut %u / %u    Ctrl+X  Chop low trunk     Ctrl+;  Approach     ;  Next stand",cut.stage,Harvest::stump);
             caption(14,502,"WASD Move    Q E Height    Drag / arrows Look    G Follow ground    Shift+; Detail",mint);
             caption(14,534,"F5 Save    F9 Load    F3 Stats    H Hide    Backtick Atlas    Home Vista    Esc Exit",cream);
@@ -456,7 +457,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     bool gorge=t.formation() && (localStock || t.touring(w.eye));
     bool basin=t.basinTour(w.eye) && !t.touring(w.eye);
     int side=t.localRegion(w,hit);
-    line(14,14,mint,"TERRAIN    /    4 km    /    %s    %s",mode,t.section?"":basin?(t.flatFacets?"Basin facets":"Red Basin"):gorge?(t.flatFacets?"GEO2 facets":"GEO2"):local?"Wet cells":t.exact?"Cells":"Relief");
+    line(14,14,mint,"TERRAIN    /    4 km    /    %s    %s",mode,t.section?"":basin?(t.flatFacets?"Basin facets":"Red Basin"):gorge?(t.flatFacets?"GEO2 facets":"GEO2"):local?"Wet cells":t.exact?(land.riverlands()?"Parcel edges":"Cells"):"Relief");
     line(14,46,cream,"X  %.1f    Y  %.1f    Z  %.1f m",w.eye.x,w.eye.y,w.eye.z);
     if(shaping) {
         auto q=Strata::total(t.basin()->chips());
@@ -669,6 +670,6 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         caption(14,470,"1 Vista    2 Cave    3 Chamber    4 Vein    5 Section    PgUp East    PgDn Dig chamber    L Lamp",sand);
     }
     caption(14,502,t.section?"A D  Across    Q E  Height    W S  Slice depth    Shift  Fast    1 - 4  Return to 3D":
-            "WASD Fly    Q E Height    Drag / arrows Look    Shift Fast    G Follow ground    X Dig    R Replace",mint);
+            "WASD Fly    Q E Height    Drag / arrows Look    Shift Fast    G Follow ground    X Dig    R Replace    M Geometry",mint);
     caption(14,534,"C Section    F5 Save    F9 Load    F6 Rock    F7 Wind    F3 Stats    H Hide    Home Vista    Esc Exit",cream);
 }
