@@ -79,8 +79,11 @@ const vec3 mist=vec3(.794,.852,.901);
 
 // The far atlas and the near surface share the GEO1 centre samples.
 // The second atlas word carries cover and one coarse underground interval.
+// The high nibble is unused on older worlds. On Riverlands it records
+// the broad vegetation zone, with 15 reserved for the river corridor.
 vec2 atlasUV(vec2 p) {return clamp((p-.5)*.25+500.,vec2(0.),vec2(999.999));}
 int atlasIndex(ivec2 k){return 2*(k.x+k.y*1001);}
+uint chartZone(vec2 p){return words[atlasIndex(ivec2(round(atlasUV(p))))+1]>>28;}
 float bilinear(vec4 q,vec2 f){return mix(mix(q.x,q.y,f.x),mix(q.z,q.w,f.x),f.y);}
 float relief(vec2 p) {
     if(eastern(p))return regionalBed(p);
@@ -637,6 +640,20 @@ vec3 landscape(vec3 d,out float distanceM) {
         ground=mix(ground,sand*(.88+.12*grit),soil.x);
         ground=mix(ground,mix(crag,sand,.23),soil.y);
     }
+    if(styleFlags>=8. && !eastern(p.xz)){
+        uint area=chartZone(p.xz);
+        float slopeCover=slope*(1.-smoothstep(142.,201.,p.y+32.*field));
+        if(area==10u)ground=mix(ground,mix(vec3(.51,.23,.13),sand,.32+.12*sin(p.y*.49+1.4*split)+.11*field),.82);
+        if(area==11u || area==12u)ground=mix(ground,mix(sand,vec3(.74,.65,.28),field),.52*slopeCover);
+        if(area==2u || area==4u || area==5u || area==8u || area==9u)
+            ground=mix(ground,grass*vec3(.58,.73,.61),.68*slopeCover);
+        if(area==15u || area==13u) {
+            float lift=p.y-max(6.,30.-p.z*.02);
+            ground=mix(ground,mix(sand,grass,smoothstep(.5,2.9,lift+fleck)),slopeCover*.9);
+        }
+        float snow=smoothstep(181.,247.,p.y+32.*(field-.4)+14.*n.x+grit*4.);
+        ground=mix(ground,vec3(.872,.916,.946),snow*smoothstep(.25,.68,n.y));
+    }
     base=mix(base,ground,surface);
     if(eastern(p.xz)) {
         // Let grass climb the cooler slopes and thin out on the folded
@@ -697,9 +714,9 @@ vec3 landscape(vec3 d,out float distanceM) {
     float ao=shadeAround(p+n*.81,t);
     float direct=max(dot(n,sun),0.);
     if(direct>0.)direct*=shadow(p+n*.46,t);
-    if(styleFlags>=4. && t<570. && eastern(p.xz))
+    if(styleFlags>=4. && t<570. && (styleFlags>=8. || eastern(p.xz)))
         direct*=mix(groveLight(p+n*.14),1.,smoothstep(430.,570.,t));
-    if(styleFlags>=4. && t<90. && eastern(p.xz)){
+    if(styleFlags>=4. && t<90. && (styleFlags>=8. || eastern(p.xz))){
         float litter=forestFloor(p)*(1.-smoothstep(60.,90.,t));
         ao*=1.-.23*litter;
         base=mix(base,vec3(.389,.257,.114)*(.95+.64*grit),litter*(.56+.37*tuft));
@@ -917,6 +934,48 @@ vec3 tarnSurface(vec3 ray,float hit,vec3 behind) {
     return mix(water,mist,1.-exp(-.00087*t));
 }
 #include "fork.glsl"
+
+// Initial water line of the regional plan. A ray meets one sloping reach
+// and one horizontal lake. Clip to the surveyed bank and actual terrain.
+// No reservoir transfer or time advancement takes place in the renderer.
+vec3 regionalSurface(vec3 d,inout float hit,vec3 behind) {
+    float end=hit<0.?1950.:hit,t=end;
+    for(int i=0;i<2;++i) {
+        float grade=i==0?.02:0.;
+        float denom=d.y+grade*d.z;
+        if(abs(denom)<.000001)continue;
+        float q=((i==0?30.:6.)-eye.y-grade*eye.z)/denom;
+        if(q<=.001 || q>=t)continue;
+        vec3 p=eye+d*q;
+        if((p.z<1200.)!=(i==0) || max(abs(p.x),abs(p.z))>=2000.)continue;
+        if(chartZone(p.xz)!=15u || p.y<=elevation(p.xz,q))continue;
+        t=q;
+    }
+    if(t==end)return behind;
+    hit=t;
+    vec3 p=eye+d*t;
+    float deep=max(0.,p.y-elevation(p.xz,t));
+    vec2 v=vec2(dot(p.xz,vec2(.77,.64)),dot(p.xz,vec2(-.64,.77)));
+    float w=noise2(v*vec2(.31,.85))-.5;
+    float f=noise2(v*vec2(.71,2.7)+w)-.5;
+    vec3 mirror=reflect(d,normalize(vec3(.079*w,1.,.071*f)));
+    vec3 reflected=sky(mirror);
+    if(t<470.) {
+        for(float r=1.;r<359.;r=r*1.34+1.2) {
+            vec3 bank=p+mirror*r;
+            if(relief(bank.xz)>bank.y) {
+                reflected=mix(vec3(.115,.207,.139),mist,.13+.48*smoothstep(26.,345.,r));
+                break;
+            }
+        }
+    }
+    float rim=pow(1.-abs(d.y),3.);
+    vec3 water=mix(vec3(.174,.56,.49),vec3(.043,.248,.32),smoothstep(0.,5.,deep));
+    water=mix(water,reflected,.12+.69*rim)+(.11*w+.073*f);
+    water+=.16*smoothstep(.47,.89,w+f)*rim;
+    water=mix(behind,water,smoothstep(.0,1.3,deep)*.8+.2);
+    return mix(water,mist,1.-exp(-.00122*t));
+}
 bool mountain(vec3 d) {
     float t=53.;
     for(int i=0;i<410 && t<1950.;++i) {
@@ -1038,6 +1097,7 @@ void main(){
         c=landscape(normalize(ray),depth);
         float reliefDepth=depth;
         if(styleFlags>=4. && inspectMode==0.)c=forestSurface(normalize(ray),depth,c);
+        if(styleFlags>=8. && inspectMode==0.)c=regionalSurface(normalize(ray),depth,c);
         c=tarnSurface(normalize(ray),depth,c);
         if(populated>=2u && inspectMode==0.)c=forkSurface(normalize(ray),depth,c);
         if(probe.y<0. && inspectMode==0.)c=chamberSurface(normalize(ray),depth,c);

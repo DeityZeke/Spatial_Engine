@@ -1,4 +1,4 @@
-// 12 m columns index overlapping instances. Geometry is shared between
+// Spatial columns index overlapping instances. Geometry is shared between
 // rotations and sizes. Traverse empty bricks before occupied cells.
 float treeReal(int i){return uintBitsToFloat(words[i]);}
 vec3 treeVector(int i){return vec3(treeReal(i),treeReal(i+1),treeReal(i+2));}
@@ -33,7 +33,9 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,bool occlusion,inout float
     float near=max(0.,max(lo.x,lo.y)),far=min(hit,min(hi.x,hi.y));
     if(near>=far || min(o.y+near*d.y,o.y+far*d.y)>212.*s+4. ||
             max(o.y+near*d.y,o.y+far*d.y)<-12.*s-4.)return false;
-    o.y=start.y-regionalBed(base.xz);
+    // Only the eastern station sheet has live grade edits. Other regions
+    // already carry the fitted root height in the instance record.
+    if(eastern(base.xz))o.y=start.y-regionalBed(base.xz);
     o=o/s+vec3(80,12,80);
     vec2 h=(vec2(0,224)-o.y)*inv.y;
     float t=max(near/s,min(h.x,h.y));
@@ -86,19 +88,24 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,bool occlusion,inout float
     }
     return false;
 }
+// Riverlands indexes the full four kilometres. Existing forests retain
+// their original 128 by 128 directory and byte-identical instance packet.
+int forestSide(){return styleFlags>=8.?250:128;}
+float forestPitch(){return styleFlags>=8.?16.:12.;}
+vec2 forestOrigin(){return styleFlags>=8.?vec2(-2000):vec2(320,384);}
 bool groveRay(vec3 start,vec3 ray,bool occlusion,inout float hit,out TreePixel shade) {
     int base=int(projection>>2)+256*3072,lib=base+int(words[base]);
     vec2 iv=treeInverse(ray).xz;
-    vec2 origin=start.xz-vec2(320,384);
-    vec2 a=-origin*iv,b=(1536.-origin)*iv;
+    vec2 origin=start.xz-forestOrigin();
+    vec2 a=-origin*iv,b=(float(forestSide())*forestPitch()-origin)*iv;
     vec2 lo=min(a,b),hi=max(a,b);
     float t=max(0.,max(lo.x,lo.y)),end=min(hit,min(hi.x,hi.y));
     bool found=false;
     [[dont_unroll]] for(int j=0;j<84 && t<min(end,hit);j++){
-        ivec2 tileId=ivec2(floor((origin+(t+.0005)*ray.xz)/12.));
-        if(any(lessThan(tileId,ivec2(0))) || any(greaterThanEqual(tileId,ivec2(128))))break;
-        int tileBase=base+1+4*(tileId.x+128*tileId.y);
-        vec2 exitD=((vec2(tileId)+step(vec2(0),ray.xz))*12.-origin)*iv;
+        ivec2 tileId=ivec2(floor((origin+(t+.0005)*ray.xz)/forestPitch()));
+        if(any(lessThan(tileId,ivec2(0))) || any(greaterThanEqual(tileId,ivec2(forestSide()))))break;
+        int tileBase=base+1+4*(tileId.x+forestSide()*tileId.y);
+        vec2 exitD=((vec2(tileId)+step(vec2(0),ray.xz))*forestPitch()-origin)*iv;
         float next=min(end,min(exitD.x,exitD.y));
         int count=int(words[tileBase+1]);
         vec2 y=start.y+ray.y*vec2(t,next);
@@ -117,8 +124,9 @@ bool groveRay(vec3 start,vec3 ray,bool occlusion,inout float hit,out TreePixel s
 }
 float forestFloor(vec3 p) {
     int base=int(projection>>2)+256*3072;
-    ivec2 cell=ivec2((p.xz-vec2(320,384))/12.);
-    int key=base+1+4*(cell.x+128*cell.y);
+    ivec2 cell=ivec2(floor((p.xz-forestOrigin())/forestPitch()));
+    if(any(lessThan(cell,ivec2(0))) || any(greaterThanEqual(cell,ivec2(forestSide()))))return 0.;
+    int key=base+1+4*(cell.x+forestSide()*cell.y);
     int first=base+int(words[key]),count=int(words[key+1]);
     float shade=0.;
     for(int k=0;k<count;k++) {

@@ -1,4 +1,5 @@
 #include "forest.hpp"
+#include "riverlands.hpp"
 #include "geology_noise.hpp"
 #include "cell_shapes.hpp"
 #include "../../examples/sculpt.hpp"
@@ -310,6 +311,8 @@ Stand::Stand(const formations::Landscape &map,const spatial::Geology &g) {
         return tips;
     }();
     focus.fill(-1);
+    regional=g.riverlands();
+    spatial::Riverlands plan{g.regionSeed()};
     std::array<std::vector<std::pair<double,int>>,types> candidates;
     unsigned seed=g.regionSeed()^0x6941;
     auto surface=[&](double x,double z){
@@ -332,6 +335,7 @@ Stand::Stand(const formations::Landscape &map,const spatial::Geology &g) {
         bool shore=M::wetStation(i,j) && y>=96 && y<98;
         if(M::wetStation(i,j) && y<96)continue;
         auto zone=map.station(i,j).province;
+        if(regional && z>1160 && x<950 && plan.at(x,z).bank()<6.)continue;
         if(zone==M::dunes || zone==M::playa || zone==M::wash)continue;
         Random herbs{hash(x0,z0,seed+4)};
         auto cover=map.rock(i,j);
@@ -437,12 +441,64 @@ Stand::Stand(const formations::Landscape &map,const spatial::Geology &g) {
             }
         }
     }
+    if(!regional)return;
+    // Keep the established eastern stand and its close-up tour. Populate
+    // the other banks from their own centres on the continuous relief.
+    using R=spatial::Riverlands;
+    constexpr double density[]={.01,.76,.24,.94,.73,.11,.34,.74,.32,.013,.043,.09,.37,0.};
+    static_assert(std::size(density)==R::count);
+    for(int a=-1990;a<1990;a+=10)for(int b=-1990;b<1990;b+=10) {
+        Random rng{hash(a,b,seed+58)};
+        double x=a+8*rng(),z=b+8*rng();
+        if((x>=312 && x<1864 && z>=376 && z<1928) ||
+           (std::abs(x)<242 && z> -105 && z<178) ||
+           (std::abs(x+96)<118 && z>486 && z<795) ||
+           (std::abs(x-291)<32 && std::abs(z-266)<33) ||
+           (std::abs(x+880)<60 && std::abs(z-16)<60) ||
+           (std::abs(x+252)<29 && std::abs(z-1269)<29))continue;
+        auto p=plan.at(x,z);
+        if(p.bank()<3)continue;
+        double wet=ramp(57.,5.,p.bank());
+        double patch=noise(x,z,87,seed+28)+.53*noise(x,z,27,seed+29);
+        if(rng()>std::lerp(density[p.area],.85,wet)*ramp(-1.05,.09,patch))continue;
+        double y=g.relief(x,z);
+        // Rebuild the seeded stand from original ground alone. A saved cut
+        // must never shift the random sequence for unrelated trees.
+        auto core=g.column(int(std::floor(x)),int(std::floor(z)));
+        auto [lo,hi]=core.upperGap();
+        if(y>210 || (p.bank()<28 && y<plan.stage(z)+.7) || std::abs(core.top-y)>2 ||
+           (hi>lo && hi>=core.top))continue;
+        double pick=rng();
+        Species kind=pick<.42?oak:pick<.72?ash:birch;
+        if(wet>.42 || p.area==R::marsh)kind=pick<.61?willow:pick<.86?ash:reed;
+        else if(p.area==R::foothills || p.area==R::uplands || y>127)kind=pick<.54?fir:pine;
+        else if(p.area==R::oldGrowth)kind=pick<.67?redwood:pick<.93?oak:fir;
+        else if(p.area==R::badlands || p.area==R::steppe)kind=acacia;
+        else if(p.area==R::wetWood)kind=pick<.47?redwood:pick<.73?ash:willow;
+        double size=kind==reed?.015:kind==redwood?.162:kind==pine?.106:.091;
+        double scale=size*(.52+.79*rng()),angle=tau*rng();
+        if(kind<reed) {
+            double c=std::cos(angle)*scale,s=std::sin(angle)*scale;
+            // Sink the buttress into shallow slopes, retaining a bounded
+            // exposed trunk. Reject cliffs instead of suspending root tips.
+            double base=y;
+            for(auto tip:roots[kind]) {
+                double ground=g.relief(x+c*tip.x+s*tip.z,z-s*tip.x+c*tip.z);
+                base=std::min(base,ground-scale*tip.y);
+            }
+            if(y-base>scale*21.)continue;
+            y=base;
+        }
+        trees.push_back({{x,y,z},scale,angle,kind,mix(rng.state)});
+    }
 }
 
 // A tile indexes instances overlapping its column. The directory and all
 // references use relative word offsets, independent of GPU allocation.
 Words Stand::publish() const {
-    constexpr int count=tiles*tiles;
+    int across=regional?250:tiles;
+    int count=across*across;
+    double x0=regional?-2000.:320.,z0=regional?-2000.:384.,pitch=regional?16.:12.;
     struct Tile {std::vector<unsigned> refs;double low=1e4,high=-1e4;};
     std::vector<Tile> cells(count);
     Words data(1+4*count);
@@ -451,10 +507,10 @@ Words Stand::publish() const {
         data.insert(data.end(),{real(t.p.x),real(t.p.y),real(t.p.z),real(t.scale),
             real(std::cos(t.angle)),real(std::sin(t.angle)),unsigned(t.species),t.variation});
         double radius=t.scale*114;
-        auto index=[](double p){return std::clamp(int(p/12),0,tiles-1);};
-        for(int j=index(t.p.z-384-radius);j<=index(t.p.z-384+radius);++j)
-        for(int i=index(t.p.x-320-radius);i<=index(t.p.x-320+radius);++i) {
-            auto &cell=cells[i+tiles*j];
+        auto index=[&](double p){return std::clamp(int(p/pitch),0,across-1);};
+        for(int j=index(t.p.z-z0-radius);j<=index(t.p.z-z0+radius);++j)
+        for(int i=index(t.p.x-x0-radius);i<=index(t.p.x-x0+radius);++i) {
+            auto &cell=cells[i+across*j];
             cell.refs.push_back(p);
             cell.low=std::min(cell.low,t.p.y-12*t.scale-4.);
             cell.high=std::max(cell.high,t.p.y+212*t.scale+4.);

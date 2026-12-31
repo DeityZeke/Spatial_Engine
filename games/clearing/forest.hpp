@@ -18,6 +18,7 @@ struct Instance {
 };
 struct Stand {
     std::vector<Instance> trees;
+    bool regional{};
     std::array<int,types> focus{};
     std::array<Vec,types> viewpoint{};
     Stand(const formations::Landscape &,const spatial::Geology &);

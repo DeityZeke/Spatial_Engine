@@ -1,4 +1,5 @@
 #include "terrain.hpp"
+#include "forest.hpp"
 #include "riverlands.hpp"
 #include "save_file.hpp"
 #include <iostream>
@@ -54,6 +55,7 @@ void trial(unsigned seed) {
             if(n)check(z>plan.branchZ(i,(n-1)/2000.));
         }
     }
+    check(wet(-1543,1884)); // western marsh
     for(int z=1370;z<=1640;z+=10)for(int x=-108;x<=118;x+=10)check(wet(x,z));
     for(int j=0;j<map.n;++j)
         check(std::abs(map.height(0,j)-g.relief(map.x0,map.z0+map.pitch*j))<.032);
@@ -62,11 +64,35 @@ void trial(unsigned seed) {
         check(plan.at(p.x,p.z).area==k);
     }
     Walker w;
+    forest::Stand stand(map,g);
+    auto packet=stand.publish();
+    std::array<int,Riverlands::count> stems{};
+    size_t total=0;
+    for(auto &tree:stand.trees) {
+        if(tree.species>=forest::reed)continue;
+        auto p=plan.at(tree.p.x,tree.p.z);
+        check(p.bank()>0);
+        ++stems[p.area];++total;
+    }
+    std::cout<<total<<" trees, "<<packet.size()*4<<" bytes, counts";
+    for(int n:stems)std::cout<<" "<<n;
+    std::cout<<std::endl;
+    check(stems[Riverlands::oldGrowth]>200 && stems[Riverlands::valley]>200 && !stems[Riverlands::lake]);
+    // Check every tree centre is discoverable via the grid consumed by the shader.
+    for(size_t i=0;i<stand.trees.size();++i) {
+        auto &tree=stand.trees[i];
+        int cell=int((tree.p.x+2000)/16)+250*int((tree.p.z+2000)/16);
+        auto first=packet.at(1+4*cell),n=packet.at(2+4*cell);
+        check(first+n<=packet.size());
+        auto refs=std::span(packet).subspan(first,n);
+        check(std::find(refs.begin(),refs.end(),1+250*250*4+i*8)!=refs.end());
+    }
     check(t.visitGallery(w));
     auto save=t.checkpoint(w);
     Walker restored;
     auto next=Terrain::restore(save,restored);
     check(next.world().riverlands() && next.checkpoint(restored)==save);
+    check(forest::Stand(next.uplands->land(),next.world()).publish()==packet);
     auto ref=prior.checkpoint();
     check(Geology::restore(ref).checkpoint()==ref);
 }
