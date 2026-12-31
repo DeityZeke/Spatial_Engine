@@ -206,6 +206,8 @@ void replay(const char *label,SolidGeometry geometry,const save::Bytes &input) {
     m.place(43,Rigid{pose.origin+Vec{4,0,0}});
     m.place(44,Rigid{pose.origin+Vec{6,0,0}});
     auto saved=live.encode();
+    // Leave the original publication alive as the uninterrupted control.
+    auto continuous=std::move(live);
     live=MaterialCheckpoint::decode(saved);
     check(saved==live.encode() && live.application==t.checkpoint(w));
     t=Terrain::restore(live.application,w);
@@ -213,6 +215,9 @@ void replay(const char *label,SolidGeometry geometry,const save::Bytes &input) {
     for(DomainId id:{43,42,44}) {
         m.place(id,pose);
         m.join(id);
+        continuous.material.place(id,pose);
+        continuous.material.join(id);
+        check(continuous.encode()==live.encode());
         relabel(ids,id,41,cube);
         audit(m,ids);
         check(m.highWater()==44 && !m.pieces().contains(id));
@@ -223,6 +228,8 @@ void replay(const char *label,SolidGeometry geometry,const save::Bytes &input) {
     check(m.solid().fragments.size()==1 && m.solid().fragments.front().support==cube);
     // No ambient GEO1 stock entry may silently discard the excess heat.
     m.advance(41,{1.,0,{},0,1.,12.});
+    continuous.material.advance(41,{1.,0,{},0,1.,12.});
+    check(continuous.encode()==live.encode());
     audit(m,ids,false);
     near(m.budget().exported,pulse);
     t.replace(w);

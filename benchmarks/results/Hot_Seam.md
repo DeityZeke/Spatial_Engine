@@ -42,6 +42,10 @@ The held revision-3 reader initially shared the thermal arrays of all three owne
 
 Each copy made 18 ordinary C++ allocations. The beam edit made 59 and reported 512 bytes of staging capacity. The test counted requested payload in this single-threaded process, including copied application bytes and excluding allocator overhead. Final release also reclaimed the earlier publication's unshared data. The weak reference itself survived the measurement.
 
+## RUN-01 · Continuous control
+
+Keep the pre-restore assembly alive. Place and join each detached piece in both histories and then cool the reconstructed material. The full encoded bytes, including clock and survey attachment, agree after each of the three joins and the cooling step in grid, mesh and box controls. The comparison ends before the terrain return.
+
 ## Reproduction
 
 Windows x64 Release, LLVM MinGW Clang 23.1.8. CTest ran all three providers against generated terrain in 0.98 s. The second command after the build used the two local client captures.
