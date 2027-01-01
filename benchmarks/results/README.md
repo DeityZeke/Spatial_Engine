@@ -1,5 +1,7 @@
 # Experimental results
 
+[Moving terrain, sunlight and reversals](P2_Motion.md) · [Screen-tile visibility](P2_Visibility.md)
+
 [Riverlands rendering, unchanged images and movement](P2_Riverlands.md) · [Cold terrain and sliding pages](P2_Admission.md) · [Renderer reference review](../../docs/research/GPU_Rendering.md#p2-source-review)
 
 [Multiplayer bursts and river returns](P1k_Burst.md) · [Reader stalls and idle cost](P1k_Soak.md) · [Falling timber and foliage](P1k_Timber.md)

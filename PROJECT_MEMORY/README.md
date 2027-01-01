@@ -1,5 +1,13 @@
 # Spatial Engine handoff
 
+## 2026-12-31 · P2d moving Riverlands
+
+- [Motion report, captures checked, controls and raw frames](../benchmarks/results/P2_Motion.md) · [visibility comparison](../benchmarks/results/P2_Visibility.md) · [reference decisions](../docs/research/GPU_Rendering.md#p2-source-review). VIEW-22 brings the inventory to **230 behaviours, 61 live**. Read the owner-supplied PlanetSmith lighting transcript. Keep static visibility separate from moving lights and blockers.
+- Direct Terrain, embedded and TCP clients predict one approaching strip, up to 31 pages. Use `SPATIAL_STREAM=0` for blocking. Only admit matching absolute coordinates, recipe and Y band without intersecting live cuts. The atlas covers the distance. Keep exact blocking fallback for near misses and jumps until a compatible alternative is demonstrated. Straight and reversing flights used 384 and 1,600 predicted pages after cold admission. An unpaced burst used none. Prediction helps at page boundaries, with mixed results across entire flights.
+- The terrain shader now shares the shadow traversal between foliage and land. `SPATIAL_SUN=1` tests a retained far-sun bound, 1 MB extra. Mixed results including slower felling, leave off by default. It depends on the exact western taps, sun, atlas addressing and mutable bed exclusion. `SPATIAL_ROUTE_MOTION=1` extends `--riverlands-study` to 1,308 frames with 24 captures and two checkpoint lines. All default captures matched the respective controls. 229 Release tests, three CPU-only checks, TCP pair play and both embedded minimize/restore spills passed.
+- **Next P2e.** Test the screen-tile lists in a real GPU visibility pass against the current compute scene. The 70.2% flight reduction is in sampled candidate tests only. Charge construction, transfers, overflow recovery, occlusion, exact shaped hits, shadows, moving logs and disocclusion on reversal. Keep atlas and jump costs visible. Carry global structural refresh, idle water capture and asset compilation into C3.
+
+
 ## 2026-12-31 · P2 Riverlands renderer
 
 - [Run, controls, pictures and raw frames](../benchmarks/results/P2_Riverlands.md) · [atlas and packet study](../benchmarks/results/P2_Admission.md) · [primary reference decisions](../docs/research/GPU_Rendering.md#p2-source-review). VIEW-21 brings the inventory to **229 behaviours, 60 live**. Reviewed FarSampler, UltraSim's window bridge, Svet, Vercidium, Niagara, meshoptimizer, our SX1 and R1–R7 work and the public PlanetSmith devlog. Continue consulting primary material. PlanetSmith's exact lighting implementation remains unverified.
