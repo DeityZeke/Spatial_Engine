@@ -293,7 +293,7 @@ float groveLight(vec3 p) {
 float treeFade(TreePixel tree,float t) {
     return tree.kind==10u?smoothstep(210.,286.,t):tree.kind>=9u?smoothstep(126.,165.,t):smoothstep(430.,570.,t);
 }
-vec3 forestSurface(TreePixel tree,vec3 ray,float t,vec3 behind) {
+vec3 forestSurface(TreePixel tree,vec3 ray,float t,vec3 behind,float key) {
     vec3 p=eye+ray*t,n=tree.n;
     const vec3 canopy[11]=vec3[](vec3(.35,.52,.134),vec3(.64,.57,.158),vec3(.139,.362,.245),
         vec3(.439,.609,.19),vec3(.205,.401,.225),vec3(.807,.422,.102),vec3(.17,.363,.308),
@@ -326,8 +326,7 @@ vec3 forestSurface(TreePixel tree,vec3 ray,float t,vec3 behind) {
     float filtered=leaf?smoothstep(19.,96.,t):0.;
     albedo*=1.+.27*(grain-.5)*(1.-filtered);
     float side=dot(sun,n);
-    float key=shadow(p+sun*.45,t);
-    if(key>0.)key*=groveLight(p+sun*.14);
+
     float ao=mix(.55,1.,smoothstep(0.,.65,tree.high));
     vec3 fill=vec3(.5,.624,.79)*(.87+.31*n.y)*ao+vec3(.116,.095,.067)*(1.-.25*n.y);
     // Thin foliage admits some light through the back. Soften the

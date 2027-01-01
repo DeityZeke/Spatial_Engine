@@ -718,7 +718,8 @@ float bankAt(int k) {
 #include "forest.glsl"
 #include "ground_cover.glsl"
 #include "litter_view.glsl"
-vec3 landscape(vec3 d,out float distanceM,out float treeDepth,out TreePixel tree) {
+vec3 landscape(vec3 d,out float distanceM,out float treeDepth,out TreePixel tree,out float treeKey) {
+    treeKey=1.;
     uint diagnostic=uint(inspectMode);
     vec3 n;int m;
     float outdoors;
@@ -733,12 +734,13 @@ vec3 landscape(vec3 d,out float distanceM,out float treeDepth,out TreePixel tree
         float hit=distanceM<0.?570.:min(distanceM,570.);
         if(groveRay(eye,d,false,hit,tree)) {
             treeDepth=hit;
-            if(treeFade(tree,hit)==0.)return vec3(0.);
         }
     }
+    bool opaque=treeDepth>=0. && treeFade(tree,treeDepth)==0.;
+    bool showLand=distanceM>=0. && !opaque;
     float transition=0.;
     vec3 chartColour=vec3(0);
-    if(gate.t>=0. && (t<0. || gate.t<=t)) {
+    if(showLand && gate.t>=0. && (t<0. || gate.t<=t)) {
         distanceM=gate.t;
         chartColour=strataShade(gate,d);
         // Continue the surrounding dry deposits across the edge. Only
@@ -747,12 +749,33 @@ vec3 landscape(vec3 d,out float distanceM,out float treeDepth,out TreePixel tree
         vec2 extent=basinAt(q.xz)?abs(q.xz-vec2(-96,672))-32.:abs(q.xz-vec2(-96,576));
         transition=smoothstep(18.,30.,max(extent.x,extent.y)+2.*noise2(q.xz*.32))*
             (gate.part==3?1.:smoothstep(.45,.88,gate.n.y));
-        if(transition<=0. || diagnostic!=0u)return chartColour;
+        showLand=transition>0. && diagnostic==0u;
         t=gate.t;
         outdoors=t;
         m=faceCode(gate.root,gate.part==3?0:gate.part);
         n=gate.part==3?terrainNormal(q.xz,t):gate.n;
     }
+    // Share the long sun and canopy traversal between visible receivers.
+    // A fading crown can require both passes. Keep their offsets distinct.
+    float direct=showLand?max(dot(n,sun),0.):0.;
+    int receivers=int(treeDepth>=0.)+int(direct>0.);
+    [[dont_unroll]] for(int pass=0;pass<receivers;++pass) {
+        bool plant=pass==0 && treeDepth>=0.;
+        float depth=plant?treeDepth:t;
+        vec3 p=eye+depth*d;
+        vec3 axis=plant?sun:n;
+        float key=shadow(p+axis*(plant?.45:.46),depth);
+        float transmission=1.;
+        if(key>0. && (plant || (styleFlags>=4. && depth<570. && (styleFlags>=8. || eastern(p.xz)))))
+            transmission=groveLight(p+axis*.14);
+        if(plant)treeKey=key*transmission;
+        else {
+            direct*=key;
+            if(transmission!=1.)direct*=mix(transmission,1.,smoothstep(430.,570.,depth));
+        }
+    }
+    if(opaque)return vec3(0.);
+    if(!showLand && t>=0.)return chartColour;
     distanceM=t;
     if(t<0.) {
         if(diagnostic==8u) { vec3 cn; int cm; if(cells(d,cn,cm)>=0.)return vec3(.88,.28,.82); }
@@ -903,10 +926,7 @@ vec3 landscape(vec3 d,out float distanceM,out float treeDepth,out TreePixel tree
             base=fieldColour(base,p,d,n,t,zone,cover,height);
     }
     float ao=shadeAround(p+n*.81,t);
-    float direct=max(dot(n,sun),0.);
-    if(direct>0.)direct*=shadow(p+n*.46,t);
-    if(direct>0. && styleFlags>=4. && t<570. && (styleFlags>=8. || eastern(p.xz)))
-        direct*=mix(groveLight(p+n*.14),1.,smoothstep(430.,570.,t));
+
     if(styleFlags>=4. && t<90. && (styleFlags>=8. || eastern(p.xz))){
         float litter=forestFloor(p)*(1.-smoothstep(60.,90.,t));
         ao*=1.-.23*litter;
@@ -1311,10 +1331,11 @@ void main(){
         float depth;
         TreePixel tree;
         float treeDepth;
-        c=landscape(normalize(ray),depth,treeDepth,tree);
+        float treeKey;
+        c=landscape(normalize(ray),depth,treeDepth,tree,treeKey);
         float reliefDepth=depth;
         if(treeDepth>=0.) {
-            c=forestSurface(tree,normalize(ray),treeDepth,c);
+            c=forestSurface(tree,normalize(ray),treeDepth,c,treeKey);
             depth=treeDepth;
         }
         if(styleFlags>=8. && inspectMode==0. && mode==0. && hudOn!=-1.) {
