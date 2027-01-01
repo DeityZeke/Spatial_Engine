@@ -262,5 +262,5 @@ switch($item) {
         Set-MakerBrush 5 1 240 -53 31 -120
         Invoke-MakerButton 6
     }
-    default {throw "Unknown design $item"}
+    default { . (Join-Path $PSScriptRoot 'OrganicMaker.ps1') }
 }

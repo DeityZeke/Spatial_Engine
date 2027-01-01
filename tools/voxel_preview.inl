@@ -92,7 +92,8 @@ SkinList boundary(const Object &m,const std::set<Key> *dirty=nullptr) {
             if(covered==63 && solid(word))continue;
             Key p{key[0]*16+i%16,key[1]*16+i/16%16,key[2]*16+i/256};
             auto colour=m.palette.at(word&4095);
-            if(m.variation)colour=art::shade(colour,p);
+            if(m.variation && !m.field)colour=art::shade(colour,p);
+            if(m.variation && m.field)colour|=(word&4095)<<24;
             for(auto &face:hull(word)) {
                 if(face.side<6 && ((covered&(1u<<face.side))||coveredCap(face,neighbours[face.side])))continue;
                 if(result.size()>=1500000)throw std::runtime_error("Preview exceeds 1.5 million faces. Reduce the resolution.");
@@ -162,6 +163,7 @@ void editBoundary(Object &model,SkinList &sides,const Stroke &delta,bool reverse
     sides=std::move(replacement);
 }
 struct Canvas {
+    unsigned field{},pitch=128;
     int w{},h{};
     std::vector<unsigned> rgb,id;
     std::vector<float> depth;
@@ -189,10 +191,10 @@ struct Canvas {
             points[count++]=p;
             top=std::min(top,p.y);bottom=std::max(bottom,p.y);
         }
-        auto lit=[&](Vec dir) {
+        auto lit=[&](Vec dir,double modulation=1.) {
             double light=.68+.15*dot(dir,toward)+.37*dot(dir,Vec{-.39,.82,.43});
             unsigned colour=0;
-            for(int j:{0,8,16})colour|=std::min(255u,unsigned(((s.colour>>j)&255)*light))<<j;
+            for(int j:{0,8,16})colour|=std::min(255u,unsigned(((s.colour>>j)&255)*light*modulation))<<j;
             return colour;
         };
         unsigned colour=lit(n);
@@ -214,10 +216,12 @@ struct Canvas {
                 int i=y*w+x;
                 float d=float(dl+(dr-dl)*((x+.5-l)/(r-l)));
                 if(d<depth[i]-.00001f)continue;
-                if(s.finish) {
+                if(s.finish || (field && (s.colour>>24) && !overlay)) {
                     auto hit=center+right*((x+.5-w*.5)/scale)+up*((h*.5-y-.5)/scale)+toward*d;
-                    auto adjusted=art::Finish::read(s.finish).normal(hit,n);
-                    colour=mask && adjusted!=n?0x43fada:lit(adjusted);
+                    auto adjusted=s.finish?art::Finish::read(s.finish).normal(hit,n):n;
+                    double gain=field && s.colour>>24?
+                        clearing::appearance::gain(field,s.colour>>24,hit*(1./pitch),1./(scale*pitch*std::max(.12,facing))):1.;
+                    colour=mask && adjusted!=n?0x43fada:lit(adjusted,gain);
                 }
                 depth[i]=d;
                 if(overlay)rgb[i]=((colour&0xfefefe)>>1)+((rgb[i]&0xfefefe)>>1);

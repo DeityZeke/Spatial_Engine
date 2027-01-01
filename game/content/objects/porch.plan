@@ -1,0 +1,12 @@
+ROOM1 11
+1 parts/trestle.mvx 0 0 0 0
+2 seat.mvx 0 -65 0 0
+3 seat.mvx 0 65 0 0
+4 turned.mvx 0 -10 0 1
+5 wax.mvx -10 15 0 1
+6 mug-mod.mvx 10 15 1 1
+7 slate.mvx -30 -120 0 0
+8 granite.mvx -35 -160 0 0
+9 meadow.mvx 5 -135 0 0
+10 daisy.mvx 15 110 0 0
+11 urn.mvx -10 120 0 0

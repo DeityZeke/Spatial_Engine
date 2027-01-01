@@ -4922,8 +4922,17 @@ int runView(Application &app,Style style,int argc,char **argv) {
             backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,fixed,(modular||surfaces)?prefix.c_str():nullptr,pages,modular,capacity,preview::Presentation::fifo,preview::Retention::none,bins);
         if(terrain)Display::publishAtlas(g,*backend,assets.words);
         if(!objects.empty()) {
-            Vulkan::Write upload{objectStart,objects};
-            backend->uploadWords({&upload,1});
+            auto cut=g.session->fieldStart()-objectStart;
+            auto resume=cut+unsigned(std::tuple_size_v<appearance::Fields>);
+            Vulkan::Write sections[]={{objectStart,std::span(objects).first(cut)},
+                                      {objectStart+resume,std::span(objects).subspan(resume)}};
+            backend->uploadWords(sections);
+            auto start=Profiler::Clock::now();
+            const auto &field=appearance::fields();
+            auto prep=Profiler::elapsed(start);
+            Vulkan::Write tile{g.session->fieldStart(),field};
+            start=Profiler::Clock::now();backend->uploadWords({&tile,1});
+            std::cout<<"Field bytes "<<sizeof(field)<<" prepare ms "<<prep<<" mapped write ms "<<Profiler::elapsed(start)<<std::endl;
             std::cout<<"Authored scene "<<objects.size()*4<<" GPU bytes"<<std::endl;
             std::vector<uint32_t>().swap(objects);
         }

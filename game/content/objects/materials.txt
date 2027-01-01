@@ -1,4 +1,4 @@
-MATERIALS1 24
+MATERIALS1 36
 stool-g1.mvx 3 17 timber 18 timber 11 brass
 mug-g1.mvx 2 19 ceramic 20 ceramic
 flower-g1.mvx 8 20 ceramic 19 ceramic 18 timber 21 plant 22 plant 23 plant 24 plant 15 plant
@@ -23,6 +23,18 @@ blossom.mvx 8 20 ceramic 19 ceramic 18 timber 21 plant 22 plant 23 plant 24 plan
 tool-grip.mvx 2 17 timber 10 brass
 stone.mvx 1 6 ceramic
 terrace.mvx 7 17 timber 18 timber 11 brass 19 ceramic 20 ceramic 16 ceramic 24 ceramic
+parts/trestle.mvx 3 17 timber 18 timber 11 brass
+parts/bowl.mvx 2 19 ceramic 20 ceramic
+turned.mvx 2 19 ceramic 20 ceramic
+urn.mvx 2 19 ceramic 20 ceramic
+wax.mvx 4 10 brass 11 brass 19 ceramic 8 timber
+slate.mvx 1 6 ceramic
+granite.mvx 1 6 ceramic
+pebble.mvx 1 6 ceramic
+daisy.mvx 7 18 timber 19 ceramic 20 ceramic 21 plant 22 plant 15 plant 24 plant
+aster.mvx 8 18 timber 19 ceramic 20 ceramic 21 plant 22 plant 15 plant 24 plant 23 plant
+meadow.mvx 7 18 timber 19 plant 21 plant 22 plant 15 plant 24 plant 23 plant
+grain.mvx 2 17 timber 18 timber
 FOCUS1 5
 seat.mvx 0.88 0.96 0.56
 terrace.mvx 0.52 0.75 0.63

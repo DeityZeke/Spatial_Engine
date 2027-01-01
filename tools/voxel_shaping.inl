@@ -155,7 +155,7 @@ Stroke shape(const Object &model,Selection box,int tool) {
 }
 // A faceted sweep. Each transition translates the diamond section half
 // a cell per layer. The next straight run begins at the exact endpoint.
-inline unsigned sweep(Key p,Key size,unsigned slot) {
+inline unsigned sweep(Key p,Key size,unsigned slot,bool tapered=false) {
     auto [x,y,z]=p;
     auto [w,h,d]=size;
     require(w>=6 && w<=16 && w%2==0 && h>=4*w && d==2,
@@ -168,7 +168,14 @@ inline unsigned sweep(Key p,Key size,unsigned slot) {
     int mid=centre(y),step=centre(y+1)-mid;
     unsigned result=slot;
     for(int sign:{-1,1}) {
+        int end=h/4-run/2,tip=h-end;
         int gap=sign*(2*x+1+sign-mid)-std::min(0,sign*step)+2-4;
+        if(tapered && y>=tip){
+            int depth=gap/2+1;
+            auto cut=y==tip?phase(slot,sign,z?3:-3,2,depth,2):phase(slot,sign,z?3:-3,0,depth,0);
+            result=intersect(result,cut);
+            continue;
+        }
         int axis=z?3:-3;
         auto cut=step?phase(slot,sign,axis,-sign*step*2,gap,3):phase(slot,sign,axis,0,gap/2,0);
         result=intersect(result,cut);

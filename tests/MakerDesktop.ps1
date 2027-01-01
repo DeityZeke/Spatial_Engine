@@ -69,7 +69,7 @@ function Invoke-MakerClick([int]$x,[int]$y) {
     [void][MakerUI]::SendMessage($h,514,0,$p)
 }
 function Select-MakerShape([int]$id){
-    Invoke-MakerClick (47+94*($id%3)) (202+([math]::Floor($id/3)+0.5)*[math]::Floor(($height-324)/5))
+    Invoke-MakerClick (47+94*($id%3)) (268+([math]::Floor($id/3)+0.5)*[math]::Floor(($height-390)/5))
 }
 function Select-MakerMaterial([int]$id){
     Invoke-MakerClick (12+(($id-1)%12+0.5)*[math]::Floor(($width-16)/12)) ($height-101+[math]::Floor(($id-1)/12)*38)
@@ -141,8 +141,8 @@ if($Case -eq 'stove'){
     Save-MakerImage 'reference-front'
     Select-MakerMaterial 11
     Invoke-MakerButton 9
-    Invoke-MakerClick (141+$width/2) (168+($height-290)*.61)
-    if($Fitted){Invoke-MakerClick (146+$width/2) (168+($height-290)*.61)}
+    Invoke-MakerClick (141+$width/2) (234+($height-356)*.61)
+    if($Fitted){Invoke-MakerClick (146+$width/2) (234+($height-356)*.61)}
     Save-MakerImage 'stove-paint'
 }else{
     Start-Maker

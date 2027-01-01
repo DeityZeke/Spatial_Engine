@@ -1,6 +1,7 @@
-function Measure-ObjectFrames([string]$condition) {
+function Measure-ObjectFrames([string]$condition,[switch]$Orbit) {
     Send-MillKey $a 114
     foreach($key in 37,39,39,37,37,39,39,37) {
+        if($Orbit){$key=if($key -eq 37){65}else{68}}
         [SpatialMenuProbe]::Hold((Get-MillWindow $a),$key,350)
     }
     $old=@(Get-ChildItem -LiteralPath $Build -Filter 'profile-*.csv').Count

@@ -2,6 +2,7 @@
 
 #include "inspection.hpp"
 #include "spatial.hpp"
+#include "appearance.hpp"
 
 namespace clearing::authored {
 // Shared maker and game admission contract for full MVX1. Palette indices
@@ -48,6 +49,7 @@ struct Object {
     std::vector<unsigned> palette{colors.begin(),colors.end()};
     std::vector<std::string> labels{names.begin(),names.end()};
     bool variation=true;
+    unsigned field{}; // zero preserves the legacy variation path
     // Serialization preference only. Occupancy always comes from chunks.
     std::vector<mvx::Key> sourceOrder;
 

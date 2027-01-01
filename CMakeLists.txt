@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(SpatialEngine VERSION 0.1.7 LANGUAGES CXX)
+project(SpatialEngine VERSION 0.1.8 LANGUAGES CXX)
 file(STRINGS engine/version.hpp version_line REGEX "^#define SPATIAL_ENGINE_VERSION")
 if(NOT version_line MATCHES "\"([0-9]+\\.[0-9]+\\.[0-9]+):[0-9]+\"" OR
    NOT CMAKE_MATCH_1 STREQUAL PROJECT_VERSION)
@@ -542,6 +542,7 @@ if(SPATIAL_CLEARING)
         target_link_libraries(voxel_preview_tests PRIVATE voxel_mesh)
         add_test(NAME voxel_preview COMMAND voxel_preview_tests)
         add_test(NAME modular_assemblies COMMAND voxel_preview_tests --assemblies "${CMAKE_CURRENT_BINARY_DIR}/objects")
+        add_test(NAME organic COMMAND voxel_preview_tests --organic "${CMAKE_CURRENT_BINARY_DIR}/objects")
         add_test(NAME shaping COMMAND voxel_preview_tests --shaping "${CMAKE_CURRENT_BINARY_DIR}/objects")
         foreach(suite IN ITEMS modular_profiles voxel_components)
             add_executable(${suite}_tests tests/${suite}.cpp)
@@ -997,7 +998,7 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
         client/renderer/shaders/chisel.glsl client/renderer/shaders/pixel.glsl)
     set(shared_shader "${CMAKE_CURRENT_BINARY_DIR}/shared.spv")
     list(APPEND terrain_sources client/renderer/shaders/instrument.glsl client/renderer/shaders/workshop.glsl
-        client/renderer/shaders/comparison.glsl client/renderer/shaders/mill.glsl client/renderer/shaders/mvx_volume.glsl)
+        client/renderer/shaders/comparison.glsl client/renderer/shaders/appearance.glsl client/renderer/shaders/mill.glsl client/renderer/shaders/mvx_volume.glsl)
     set(bin_shaders)
     # Diagnostic variants replace the colour buffer with exact work counts.
     # Keep these off the normal build and out of performance runs.

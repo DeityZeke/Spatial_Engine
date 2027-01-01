@@ -1,6 +1,7 @@
 #include "voxel_preview.inl"
 #include "voxel_library.inl"
 #include "voxel_shaping.inl"
+#include "voxel_organic.inl"
 struct Panel {
     ComponentShelf shelf;
     HWND operation{},corner{},plane{},depthField{},mask{};
@@ -29,7 +30,7 @@ struct Panel {
     int width{},height{},lastX{},lastY{},drag{};
     bool dirty{},setting{},preview{};
     unsigned brush=17,shape{},orientation{};
-    static constexpr int top=168,bottom=122,left=282;
+    static constexpr int top=234,bottom=122,left=282;
     enum {Import=1,Create,Save,Rebuild,Undo,Home,Redo,Add,Paint,Erase,Sample,TurnX,TurnY,TurnZ,Reset,
           Front,Side,Top,Three,Preview,Stamp,Variation,Profile,Pitch};
     int mode=Add;
@@ -97,7 +98,7 @@ struct Panel {
             L"Fit cylinder",L"Fit tube",L"Slope 1:1",L"Fillet XY",L"Leaf / petal",L"Bent stem",
             L"Grip arc",L"Leaf diagonal",L"Bevel disk",
             L"Modular disk",L"Modular tube",L"Modular arch",L"Modular grip",
-            L"Modular rim",L"Tapered rod",L"Faceted knob",L"Curved rod",L"Petal cup",L"Leaf ridge"});
+            L"Modular rim",L"Tapered rod",L"Faceted knob",L"Curved rod",L"Petal cup",L"Leaf ridge",L"Turn 16 sides",L"Turn 8 sides",L"Rock cuts",L"Taper stem",L"Rising leaf",L"Rosette 8"});
         detail=combo(740,36,164,Pitch,{L"1/128 m   (7.81 mm)",L"1/256 m   (3.91 mm)"});
         vary=control(916,36,204,Variation,L"Material variation",L"BUTTON",BS_AUTOCHECKBOX);
         label(8,69,102,L"Size   X / Y / Z");
@@ -123,6 +124,31 @@ struct Panel {
         mask=control(751,135,119,73,L"Finish mask",L"BUTTON",BS_AUTOCHECKBOX);
         control(880,135,113,74,L"Select bounds");
         label(1002,135,120,L"Use Apply XYZ");
+        label(8,168,112,L"Turn  outer/inner");
+        control(120,168,470,115,L"9/0 10/0 11/7 12/8 13/9 14/10 14/11 14/11",L"EDIT",ES_AUTOHSCROLL|WS_BORDER);
+        label(595,168,294,L"Y + 1 pairs   /   Wall sets the first flat run");
+        label(907,168,99,L"Rock seed");
+        control(1005,168,88,116,L"7",L"EDIT",ES_CENTER|WS_BORDER);
+        label(8,201,54,L"Detail");
+        combo(62,201,166,75,{L"Original",L"Shared 2D",L"Shared 3D",L"Hybrid",L"Coarse 16 mm",L"Filtered",L"Fine 2 mm"});
+        combo(235,201,125,76,{L"By paint",L"Wood",L"Mineral",L"Ceramic",L"Metal",L"Foliage"});
+        label(369,201,81,L"Strength %");
+        control(449,201,56,117,L"24",L"EDIT",ES_CENTER|WS_BORDER);
+        label(515,201,62,L"Repeat");
+        combo(580,201,106,77,{L"128 mm",L"256 mm",L"512 mm"});
+        combo(694,201,96,78,{L"Along X",L"Along Y",L"Along Z"});
+        control(800,201,122,79,L"Apply look");
+        control(929,201,123,80,L"Reset look");
+    }
+    void showLook() {
+        unsigned f=model.field?model.field:clearing::appearance::defaults;
+        setting=true;
+        SendDlgItemMessageW(window,75,CB_SETCURSEL,model.field?(f&15)-2:0,0);
+        SendDlgItemMessageW(window,76,CB_SETCURSEL,(f>>4)&15,0);
+        SetDlgItemInt(window,117,(f>>8)&255,FALSE);
+        SendDlgItemMessageW(window,77,CB_SETCURSEL,(f>>16)&3,0);
+        SendDlgItemMessageW(window,78,CB_SETCURSEL,f>>18,0);
+        setting=false;
     }
     void invalidate() {
         const int op=tool();
@@ -157,7 +183,7 @@ struct Panel {
         m.each([&](Key,unsigned word){nextVolume+=fraction(word);});
         volume=nextVolume;
         brushTools();shelf.reset();firstShape=0;
-        model=std::move(m);sides=std::move(faces);source=std::move(file);
+        model=std::move(m);showLook();sides=std::move(faces);source=std::move(file);
         history.clear();future.clear();dirty=false;
         if(brush>=model.palette.size())brush=1;
         selected.reset();mode=Add;shape=orientation=0;
@@ -215,6 +241,17 @@ struct Panel {
         if(size[0]*size[1]*size[2]>131072)throw std::runtime_error("Reduce brush to 131072 cells or fewer.");
         Change result;
         auto style=SendMessageW(profile,CB_GETCURSEL,0,0);
+        std::optional<shaping::Turned> turned;
+        if(style>=23) {
+            shaping::require(action==Add,"These shape tools create new forms. Select Box to paint or erase a region.");
+            for(int i=0;i<3;++i)shaping::require(origin[i]>=-256 && origin[i]<=256-size[i],"Outside editable region.");
+            if(orientation)throw std::invalid_argument("Reset rotation before shaping.");
+            if(style==25)return shaping::weather(size,origin,model,brush,GetDlgItemInt(window,116,nullptr,FALSE));
+            if(style<=24){
+                wchar_t radii[2049]{};GetDlgItemTextW(window,115,radii,2049);
+                turned.emplace(size,value(7),style==24,radii);
+            }
+        }
         std::optional<FittedBrush> fitted;
         std::optional<ModularBrush> modular;
         if(style>=20) {
@@ -224,7 +261,12 @@ struct Panel {
         auto sq=[](double d){return d*d;};
         for(int z=0;z<size[2];++z)for(int y=0;y<size[1];++y)for(int x=0;x<size[0];++x) {
             unsigned add=brush|(shape<<12)|(orientation<<20);
-            if(style>=20) {
+            if(style>=23) {
+                Key p{x,y,z};
+                add=turned?(*turned)(p,brush):style==26?shaping::sweep(p,size,brush,true):
+                    style==27?shaping::ribbon(p,size,brush):shaping::rosette(p,size,brush);
+                if(!add)continue;
+            } else if(style>=20) {
                 add=style==20?shaping::sweep({x,y,z},size,brush):shaping::blade({x,y,z},size,brush,style==22);
                 if(!add)continue;
             } else if(modular) {
@@ -245,6 +287,7 @@ struct Panel {
             if(action==Add && !old)word=add;
             if(action==Paint && old)word=(old&~4095u)|brush;
             if(action==Erase)word=0;
+            if(old && action==Add && style>=23)throw std::invalid_argument("Move the form clear of existing cells.");
             if(old!=word)result.push_back({p,old,word,model.treatment(p),word?model.treatment(p):0});
         }
         return result;
@@ -305,6 +348,15 @@ struct Panel {
             preview=false;
         }
         if(id==Pitch && !model.cells)model.scale=SendMessageW(detail,CB_GETCURSEL,0,0)?256:128;
+        if(id==79 || id==80){
+            auto choice=[&](int i){return unsigned(SendDlgItemMessageW(window,i,CB_GETCURSEL,0,0));};
+            BOOL ok{};
+            auto intensity=GetDlgItemInt(window,117,&ok,FALSE);
+            auto next=id==80 || !choice(75)?0:clearing::appearance::pack(choice(75)+2,choice(76),ok?intensity:81,choice(77),choice(78));
+            auto temp=model;temp.field=next;temp.variation=true;
+            sides=boundary(temp);model.field=next;model.variation=true;
+            showLook();preview=false;dirty=true;message=L"Appearance applied to this object";
+        }
         if(id==Variation) {
             auto temp=model;temp.variation=!model.variation;
             sides=boundary(temp);model.variation=temp.variation;dirty=true;
@@ -358,7 +410,7 @@ struct Panel {
     int swatchW() const {return (width+left-16)/12;}
     int action(WPARAM keys) const {return (keys&MK_CONTROL)?Erase:(keys&MK_SHIFT)?Paint:mode;}
     std::optional<Key> point(int x,int y,int op) const {
-        if(tool()>=0)return {};
+        if(tool()>=0 || SendMessageW(profile,CB_GETCURSEL,0,0)>=23)return {};
         x-=left;y-=top;
         if(x<0 || y<0 || x>=view.w || y>=view.h)return {};
         if(!model.cells)return Key{0,0,0};
@@ -435,6 +487,7 @@ struct Panel {
             text(12,y,L"INCLINED PLANE",0x87dfd0);
             text(12,y+22,L"Four depths of a 2:2:1 slope");
         }
+        view.field=model.variation?model.field:0;view.pitch=model.scale;
         view.start(width,height,yaw,tilt,.72*zoom*std::min(width,height)/span,center,0x101b26);
         for(int y=0;y<height;++y)
             std::fill_n(view.rgb.begin()+width*y,width,0x101b26+(y*17/height)*0x10101);
@@ -542,7 +595,7 @@ LRESULT CALLBACK panelProc(HWND window,UINT message,WPARAM w,LPARAM l) {
             return 0;
         case WM_COMMAND:
             if(LOWORD(w)>=100) {
-                if(HIWORD(w)==EN_CHANGE && !p->setting) {
+                if(HIWORD(w)==EN_CHANGE && LOWORD(w)!=117 && !p->setting) {
                     p->hover.reset();p->preview=true;p->invalidate();
                 }
             } else if(LOWORD(w) && (HIWORD(w)==BN_CLICKED || HIWORD(w)==CBN_SELCHANGE)) {
@@ -621,7 +674,7 @@ int editor(Object model,Path source,Options cfg) {
     wc.hCursor=LoadCursorW(nullptr,MAKEINTRESOURCEW(32512));
     if(!RegisterClassW(&wc))throw std::runtime_error("Cannot register authoring window");
     auto hwnd=CreateWindowExW(0,wc.lpszClassName,L"Make Voxel Object",WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
-        CW_USEDEFAULT,CW_USEDEFAULT,1320,906,nullptr,nullptr,wc.hInstance,&p);
+        CW_USEDEFAULT,CW_USEDEFAULT,1320,972,nullptr,nullptr,wc.hInstance,&p);
     if(!hwnd)throw std::runtime_error("Cannot create authoring window");
     p.replace(std::move(model),std::move(source));
     ShowWindow(hwnd,SW_SHOW);

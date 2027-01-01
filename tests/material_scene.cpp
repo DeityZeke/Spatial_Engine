@@ -1,4 +1,4 @@
-#include "material_scene.hpp"
+#include "room_layout.hpp"
 #include "bounds_query.hpp"
 #include <chrono>
 #include <cstdlib>
@@ -63,6 +63,32 @@ void admission() {
     invalid[1]=invalid[0];
     rejects([&]{M::savePlan(path,invalid);});
     check(M::readPlan(path)==plan);
+    auto room=RoomLayout::read(Bay::folder()/"porch.plan");
+    room.write(path);
+    check(RoomLayout::read(path).props==room.props && room.props.size()==11);
+    auto original=room.project();
+    check(room.props[1].id!=room.props[2].id && room.props[1].def==room.props[2].def);
+    close(original.items[3].pose.bounds.lo.y,90./128);
+    auto edit=room;
+    ++edit.props[1].x;
+    auto moved=edit.project();
+    check(moved.items[1]!=original.items[1] && moved.items[2]==original.items[2]);
+    edit.props[3].def=RoomLayout::find("parts/bowl.mvx");
+    check(edit.project().items[3]!=original.items[3]);
+    auto reject=[&](auto modify){
+        auto draft=room;
+        modify(draft.props);
+        rejects([&]{draft.write(path);});
+        check(RoomLayout::read(path).props==room.props);
+    };
+    reject([](auto &p){p[2].z=p[1].z;});
+    reject([](auto &p){p[4].support=0;});
+    reject([](auto &p){p[3].support=2;});
+    reject([](auto &p){p[3].x=-20;});
+    reject([](auto &p){p[2].id=1;});
+    reject([](auto &p){p.erase(p.begin());});
+    reject([](auto &p){p.back().x=150;});
+    std::cout<<"Porch 11 instances, two seats, independent edit and replacement, 7 rejected drafts retained save\n";
     fs::remove(path);
     invalid[1].id++;
     rejects([&]{M::validate(invalid);}); // physical overlap despite fresh ID

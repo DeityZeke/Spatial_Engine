@@ -815,7 +815,20 @@ vec3 landscape(vec3 d,out float distanceM,out float treeDepth,out TreePixel tree
     float apron=blendAt(t);
     vec2 uv=p.xz;
     vec2 ridge=vec2(.82*uv.x+.57*uv.y,-.57*uv.x+.82*uv.y);
-    float small=grain(ridge,.042,fp), tuft=grain(uv*.91,.18,fp);
+    float small,tuft;
+#ifdef SHARED_SURVEY
+    // Studio study of the two finest fleck bands. Preserve the physical
+    // terrain, geological layers, grass geometry and coarser weathering.
+    if((words[words.length()-8]&16u)!=0u){
+        uint start=words[words.length()-2]-fieldWords+4u*12288u;
+        small=.72*sampleGray(start,ivec3(floor(ridge/.042),0),128)*(1.-smoothstep(.32,1.25,fp/.042));
+        tuft=.72*sampleGray(start,ivec3(floor(uv*.91/.18),0),128)*(1.-smoothstep(.32,1.25,fp/.18));
+    }else
+#endif
+    {
+        small=grain(ridge,.042,fp);
+        tuft=grain(uv*.91,.18,fp);
+    }
     float mosaic=noise2(uv*.083+vec2(37.,16.));
     float field=.48*noise2(uv*.021)+.27*mosaic+.25*noise2(ridge*.33);
     float fleck=.24*small+.2*tuft+.19*grain(ridge,.65,fp)+.16*grain(uv,2.25,fp)+.15*grain(ridge,6.3,fp);

@@ -23,9 +23,9 @@ class WorkshopScene {
     std::vector<Box> plinths;
     std::vector<unsigned> offsets;
     unsigned objectTable{};
-    // count followed by six pose records, each with up to eight cut keys.
+    // One shared image per definition. Studio floor drafts use up to 16 poses.
     static constexpr unsigned stride=7+3*MaterialScene::maxCuts;
-    using Packet=std::array<unsigned,1+stride*MaterialScene::capacity>;
+    using Packet=std::array<unsigned,1+stride*16+6>;
     Packet previous{};
     std::array<double,4> levels{};
 
@@ -149,6 +149,7 @@ public:
     }
     // The last word of the fixed GPU allocation points to this immutable
     // table. Multiple instances reference one native inspection image.
+    static unsigned look(const authored::Object &o){return !o.variation?1:o.field?o.field:2;}
     std::vector<uint32_t> objects(unsigned base) {
         const auto &scene=AuthoredScene::installed();
         std::vector<uint32_t> result(1+scene.instances.size()*6);
@@ -164,7 +165,7 @@ public:
             result[k++]=offsets.at(i.definition);
             for(int j=0;j<3;++j)result[k++]=std::bit_cast<unsigned>(float(i.origin[j]));
             result[k++]=i.yaw;
-            result[k++]=scene.definitions.at(i.definition).object.variation;
+            result[k++]=look(scene.definitions.at(i.definition).object);
         }
         this->offsets.clear();
         for(auto &d:MaterialScene::library().definitions) {
@@ -179,6 +180,8 @@ public:
             this->offsets.push_back(base+unsigned(result.size()));
             result.insert(result.end(),image.words.begin(),image.words.end());
         }
+        // Filled by the initial Vulkan upload, shared by all assets.
+        result.resize(result.size()+std::tuple_size_v<appearance::Fields>);
         objectTable=base+unsigned(result.size());
         previous={};
         result.insert(result.end(),previous.size(),0);
@@ -186,7 +189,9 @@ public:
         result.push_back(base);
         return result;
     }
-    void upload(preview::Vulkan &renderer,const std::optional<MaterialScene::View> &view) {
+    unsigned fieldStart() const {return objectTable-unsigned(std::tuple_size_v<appearance::Fields>);}
+    void upload(preview::Vulkan &renderer,const std::optional<MaterialScene::View> &view,
+                unsigned detail,bool dusk,Vec wick={},float flameTime=0) {
         Packet next{};
         if(view) {
             next[0]=unsigned(view->items.size());
@@ -197,14 +202,21 @@ public:
                 next.at(k++)=offsets.at(p.definition);
                 for(int j=0;j<3;++j)next.at(k++)=std::bit_cast<unsigned>(float(p.origin[j]));
                 next.at(k++)=p.yaw;
-                next.at(k++)=MaterialScene::library().definitions.at(p.definition).object.variation;
+                next.at(k++)=look(MaterialScene::library().definitions.at(p.definition).object);
                 next.at(k++)=unsigned(item.cuts.size());
                 for(auto &cut:item.cuts)for(int v:cut)next.at(k++)=unsigned(v);
                 start+=stride;
             }
         }
+        unsigned meta=unsigned(next.size())-6;
+        next[meta++]=detail;next[meta++]=dusk;
+        for(int j=0;j<3;++j)next[meta++]=std::bit_cast<unsigned>(float(wick[j]));
+        next[meta]=std::bit_cast<unsigned>(flameTime);
         if(previous!=next) {
-            preview::Vulkan::Write write{objectTable,next};
+            // A flickering wick changes only the presentation tail.
+            constexpr unsigned tail=std::tuple_size_v<Packet>-6;
+            unsigned skip=std::equal(next.begin(),next.begin()+tail,previous.begin())?tail:0;
+            preview::Vulkan::Write write{objectTable+skip,std::span(next).subspan(skip)};
             renderer.uploadWords({&write,1});
             previous=next;
         }

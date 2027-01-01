@@ -44,7 +44,7 @@ struct Library {
         unsigned count;
         // Registered definitions have a separate budget from placed objects.
         // Leave room for authored additions without replacing saved indices.
-        constexpr unsigned maxDefinitions=32;
+        constexpr unsigned maxDefinitions=40;
         expect(in>>label>>count && label=="MATERIALS1" && count && count<=maxDefinitions,"Invalid material manifest");
         // Fingerprint the parsed physical contract and native source bytes.
         // Never bind a material from an RGB value or palette label.
@@ -56,9 +56,10 @@ struct Library {
             std::string file;
             expect(in>>file>>n && n && n<=24 && file.size()>4 && file.size()<=80 && file.ends_with(".mvx") &&
                    file.find('.')==file.size()-4 &&
-                   file.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.")==std::string::npos,
+                   file.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.",file.starts_with("parts/")?6:0)==std::string::npos,
                    "Invalid material definition");
             expect(std::ranges::none_of(scene.definitions,[&](auto &d){return d.file==file;}),"Duplicate MVX definition");
+            if(file.starts_with("parts/"))expect(file.size()>10 && !std::filesystem::is_symlink(dir/"parts"),"Invalid parts folder");
             auto path=dir/file;
             expect(std::filesystem::is_regular_file(path) && !std::filesystem::is_symlink(path),"Missing "+file);
             auto asset=save::read(path,save::Budget::largeField);
@@ -119,6 +120,15 @@ struct Library {
 const Library &catalog() {static const Library c;return c;}
 Vec minimum(Vec a,Vec b) {return {std::min(a.x,b.x),std::min(a.y,b.y),std::min(a.z,b.z)};}
 Vec maximum(Vec a,Vec b) {return {std::max(a.x,b.x),std::max(a.y,b.y),std::max(a.z,b.z)};}
+// Only the pivot is serialized. Rebuild transverse bounds directly from
+// it so an off-centre cut object never drifts by a round-off step.
+void horizontal(A::Instance &item,Vec pivot) {
+    item.origin.x=pivot.x;item.origin.z=pivot.z;
+    auto local=M::library().definitions[item.definition].local;
+    auto a=item.frame().point(local.lo),b=item.frame().point(local.hi);
+    item.bounds.lo.x=std::min(a.x,b.x);item.bounds.hi.x=std::max(a.x,b.x);
+    item.bounds.lo.z=std::min(a.z,b.z);item.bounds.hi.z=std::max(a.z,b.z);
+}
 A::Instance instance(const M::Placement &p) {
     auto &defs=M::library().definitions;
     expect(p.id && p.id<=999999 && p.definition<defs.size() && p.yaw<4 &&
@@ -133,6 +143,7 @@ A::Instance instance(const M::Placement &p) {
            "Outside workshop pad (try turning a wide piece)");
     item.origin=lo-minimum(a,b);
     item.bounds={lo,hi};
+    horizontal(item,item.origin);
     return item;
 }
 mvx::Key region(mvx::Key k) {return {k[0]&~7,k[1]&~7,k[2]&~7};}
@@ -533,6 +544,7 @@ M MaterialScene::reconstruct(const View &v) {
         for(unsigned j=item.releaseAt;j<item.cuts.size();++j)remove(j);
         valid(length(current.pose.origin-item.pose.origin)<1.e-11 && close(current.speed,item.speed) &&
               close(current.kg,item.kg) && close(current.lossJ,item.lossJ));
+        horizontal(current.pose,item.pose.origin);
     }
     valid(v.revision>=events+mostTicks && next.source==v.source &&
           close(next.parcel.kg(),v.parcelKg) && close(next.stored.kg(),v.storedKg));

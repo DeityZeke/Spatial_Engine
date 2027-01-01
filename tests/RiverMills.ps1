@@ -6,10 +6,12 @@ param(
     [switch]$Traditional,
     [switch]$Objects,
     [switch]$Entry,
+    [switch]$Room,
     [switch]$Profile
 )
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'DesktopProbe.ps1')
+if($Room -and (!$Objects -or $Mode -ne 'Studio' -or $Entry)){throw 'Use -Room with Studio objects only'}
 if($Entry -and (!$Objects -or $Mode -ne 'Studio' -or $Profile)){throw 'Use -Entry with -Mode Studio -Objects'}
 if($Profile -and $Mode -ne 'Embedded' -and !($Objects -and $Mode -eq 'Studio')){throw 'Use -Profile with Embedded or Studio objects'}
 $Build=(Resolve-Path -LiteralPath $Build).Path
@@ -173,14 +175,15 @@ try {
             $game="$package/A_Simple_Little_World.exe"
             $path="$package/objects/materials.txt"
             $catalogue=[IO.File]::ReadAllText($path).Replace([string][char]13,'')
-            if(!$catalogue.StartsWith("MATERIALS1 24`n")){throw 'Unexpected catalogue'}
-            $catalogue=$catalogue.Replace('MATERIALS1 24','MATERIALS1 25').Replace('FOCUS1 5',"landing.mvx 3 17 timber 18 timber 11 brass`nFOCUS1 6`nlanding.mvx 0.5 0.23 0.50")
+            if(!$catalogue.StartsWith("MATERIALS1 36`n")){throw 'Unexpected catalogue'}
+            $catalogue=$catalogue.Replace('MATERIALS1 36','MATERIALS1 37').Replace('FOCUS1 5',"landing.mvx 3 17 timber 18 timber 11 brass`nFOCUS1 6`nlanding.mvx 0.5 0.23 0.50")
             [IO.File]::WriteAllText($path,$catalogue)
             [IO.File]::WriteAllText("$package/objects/finishes.plan","WORKSHOP1 1`n761 landing.mvx 3.65 -2.7 0`n")
         }
         $a=Start-MillViewer studio --studio
         Wait-MillEvent $a 'Generation 2'
-        if($Entry){. (Join-Path $PSScriptRoot 'EntryStudy.ps1')}
+        if($Room){. (Join-Path $PSScriptRoot 'RoomStudy.ps1')}
+        elseif($Entry){. (Join-Path $PSScriptRoot 'EntryStudy.ps1')}
         else{. (Join-Path $PSScriptRoot 'ObjectStudio.ps1')}
         Exit-MillViewer $a
         Write-Host 'Object Studio graphical checks passed'
@@ -256,7 +259,20 @@ try {
     Send-MillKey $a 76 'Result Mill load At limit'
     Send-MillKey $a 86 'Result Clutch OK'
     Send-MillKey $a 76 'Result Mill load OK'
-    if($paired) {Send-MillKey $b 88 'Result Gate OK'} else {Send-MillKey $a 88 'Result Gate OK'}
+    if($paired) {
+        # The owner's acknowledgement can precede replication to the guest.
+        # Check the actual revision before asking the guest to operate it.
+        Save-MillView $a loaded
+        foreach($attempt in 1..6) {
+            Save-MillView $b "loaded-$attempt"
+            if($b.state.id -ne $a.state.id){throw 'Guest targeting different mill'}
+            if($b.state.revision -eq $a.state.revision){break}
+        }
+        if($b.state.revision -ne $a.state.revision){throw 'Load change not replicated'}
+        Send-MillKey $b 88 'Result Gate OK'
+        Save-MillView $a opened
+        if(!$a.state.gate){throw 'Guest gate not replicated'}
+    } else {Send-MillKey $a 88 'Result Gate OK'}
     Send-MillKey $a 122 'Result Advance mill OK'
     Save-MillView $a turning
     $moving=$a.state

@@ -23,7 +23,9 @@ bool authoredRay(vec3 o,vec3 d,bool shadow,inout Hit h) {
         mvxOffset=words[k];
         vec3 offset=uintBitsToFloat(uvec3(words[k+1u],words[k+2u],words[k+3u]));
         uint yaw=words[k+4u],inverseYaw=(4u-yaw)&3u;
-        varyCells=words[k+5u]!=0u;
+        appearanceMode=words[k+5u];
+        uint forced=words[words.length()-8]&15u;
+        if(forced!=0u)appearanceMode=(appearanceMode<3u?0x11800u:appearanceMode&~15u)|forced;
         if(volume(quarterTurn(o-offset,inverseYaw),safeDirection(quarterTurn(d,inverseYaw)),vec4(0),shadow,h)){
             if(shadow)return true;
             h.normal=quarterTurn(h.normal,yaw);
@@ -34,6 +36,9 @@ bool authoredRay(vec3 o,vec3 d,bool shadow,inout Hit h) {
     return found;
 }
 vec3 objectSurface(vec3 behind,vec3 d,inout float depth) {
+    // Studio dusk is a display study in the existing daytime environment.
+    vec3 ambient=words[words.length()-7]==0u?vec3(1.):vec3(.23,.29,.43);
+    behind*=ambient;
     vec3 o=eye-siteOrigin;
     vec3 inv=1./safeDirection(d);
     vec3 a=(vec3(2.89,-.01,-4.71)-o)*inv,b=(vec3(4.46,2.76,-.84)-o)*inv;
@@ -41,7 +46,34 @@ vec3 objectSurface(vec3 behind,vec3 d,inout float depth) {
     if(max(0.,largest(min(a,b)))>=min(limit,smallest(max(a,b))))return behind;
     Hit h;
     h.t=limit;
-    if(!authoredRay(o,d,false,h))return behind;
+    bool found=authoredRay(o,d,false,h);
+    int meta=words.length()-6;
+    vec3 wick=uintBitsToFloat(uvec3(words[meta],words[meta+1],words[meta+2]));
+    float phase=uintBitsToFloat(words[meta+3]);
+    float strength=0.;
+    if(wick.y>0.){
+        float along=dot(wick+vec3(0,.019,0)-o,d);
+        strength=1.+.054*sin(phase*17.)+.031*sin(phase*33.);
+        if(along>0. && along<h.t){
+            vec3 q=o+along*d-wick;
+            if(dot(q,q)<.004){
+                vec3 side=normalize(vec3(d.z,0.,-d.x)+vec3(.0000001,0.,0.));
+                float y=q.y/max(.16,length(d.xz))+.019*(1.-1./max(.16,length(d.xz)));
+                float rise=(y+.006)/(.051*strength);
+                float bend=(.004*sin(phase*5.)+.003*sin(phase*11.))*rise;
+                float across=dot(q,side)-bend;
+                float wave=fireWave(vec2(across*78.,rise),phase*.43);
+                float radius=.012*sqrt(max(0.,1.-pow(abs(rise*2.-1.),2.)))*(1.2-.85*rise);
+                float alpha=1.-smoothstep(radius*.72,radius+.0015,abs(across)+.003*(wave-.5));
+                if(rise>0. && rise<1. && alpha>.01){
+                    depth=along;
+                    return mix(behind,mix(vec3(1.24,.44,.067),vec3(1.5,1.23,.67),
+                        clamp(alpha*1.55-rise,0.,1.)),alpha);
+                }
+            }
+        }
+    }
+    if(!found)return behind;
     depth=h.t;
     vec3 n=h.normal,p=o+d*h.t+h.geometric*.00004;
     float diffuse=max(0.,dot(n,sun));
@@ -49,7 +81,15 @@ vec3 objectSurface(vec3 behind,vec3 d,inout float depth) {
     vec3 ignore;
     if(diffuse>0. && (workshopRay(p,sun,shadow.t,ignore,true)<(reserved>>2) ||
        authoredRay(p,sun,true,shadow)))diffuse=0.;
-    return h.albedo*(.71+.17*n.y+.44*diffuse-.13*n.x)*h.ao;
+    vec3 colour=h.albedo*(.71+.17*n.y+.44*diffuse-.13*n.x)*ambient*h.ao;
+    if(wick.y>0.) {
+        vec3 lamp=wick+vec3(0,.024,0)-p;
+        float r2=dot(lamp,lamp);
+        float edge=max(0.,1.-r2/.49);
+        float bounce=.15+.85*max(dot(n,lamp*inversesqrt(max(r2,.00001))),0.);
+        colour+=vec3(1.,.47,.167)*(.07+h.albedo)*bounce*strength*edge*edge*.115/(.047+r2);
+    }
+    return colour;
 }
 vec3 comparisonScene(vec3 d,inout float hit) {
     vec3 n;

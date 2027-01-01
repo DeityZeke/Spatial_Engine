@@ -1,3 +1,8 @@
+// Both the hearth and the smaller wick use advected noise for the tip.
+float fireWave(vec2 p,float clock){
+    float wave=noise2(p+vec2(0.,-clock*5.));
+    return noise2(p*vec2(1.86,1.2)+vec2(wave*1.6,-clock*7.));
+}
 // Riverlands. Stackless traversal of the shared installation's local bounds
 // index. The host uses the same box extents for support and passage checks.
 uint installationRay(vec3 o,vec3 d,inout float hit,out vec3 normal,bool shadowRay,uint begin,uint limit) {
@@ -53,7 +58,7 @@ vec3 workshopFinish(SiteNode item,vec3 p,vec3 n,vec3 d,float heat) {
         float h=(q.y-item.lo.y)/size.y;
         vec2 flame=vec2(q.x+q.z,q.y)*vec2(12.,4.);
         float wave=noise2(flame+vec2(0.,-siteTime*5.));
-        float tips=noise2(flame*vec2(1.86,1.2)+vec2(wave*1.6,-siteTime*7.));
+        float tips=fireWave(flame,siteTime);
         float intensity=heat*(1.04-.95*h+.65*(wave-.5)+.42*(tips-.5)+.13*grain);
         vec3 red=mix(vec3(.095,.046,.034),vec3(1.22,.205,.015),smoothstep(.12,.52,intensity));
         return mix(red,vec3(1.54,1.33,.66),smoothstep(.5,.92,intensity));

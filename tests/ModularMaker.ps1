@@ -121,10 +121,10 @@ foreach($item in $Design.Split(',')) {
             Set-MakerBrush 4 1 4 7 0 0
             Invoke-MakerButton 18
             Invoke-MakerButton 6
-            Invoke-MakerClick 65 183
-            Invoke-MakerClick 200 183
+            Invoke-MakerClick 65 249
+            Invoke-MakerClick 200 249
             Save-MakerImage 'compact'
-            Invoke-MakerClick 200 183
+            Invoke-MakerClick 200 249
             Invoke-MakerButton 19
         }
         stool {
@@ -222,9 +222,9 @@ foreach($item in $Design.Split(',')) {
     Save-MakerImage "$item-final"
     if($item -in 'mug','stool','rod','knob','arch','taper','flower') {
         if($item -eq 'arch'){Invoke-MakerButton 16}else{Invoke-MakerButton 18}
-        Invoke-MakerClick 200 183
+        Invoke-MakerClick 200 249
         Save-MakerImage "$item-cells"
-        Invoke-MakerClick 200 183
+        Invoke-MakerClick 200 249
     }
     Save-MakerAsset $output
     Close-Maker

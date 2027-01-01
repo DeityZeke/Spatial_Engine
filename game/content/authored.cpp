@@ -64,6 +64,8 @@ std::string header(const Object &obj) {
     s+=R"(,"orientationLibrary":"cube-rotations-bfs-xyz-v1","mode":"full")";
     if(obj.variation)s+=R"(,"variation":true)";
     if(!obj.finish.empty())s+=R"(,"finish":"side-v1")";
+    check(appearance::valid(obj.field),"Invalid appearance field");
+    if(obj.field)s+=",\"field1\":"+std::to_string(obj.field);
     return s+"}";
 }
 unsigned metadata(Object &obj,View h,unsigned &shapes,bool &finished) {
@@ -115,6 +117,11 @@ unsigned metadata(Object &obj,View h,unsigned &shapes,bool &finished) {
     expect(R"(,"orientationLibrary":"cube-rotations-bfs-xyz-v1","mode":"full")");
     obj.variation=consume(R"(,"variation":true)");
     finished=consume(R"(,"finish":"side-v1")");
+    if(consume(",\"field1\":")){
+        auto end=std::from_chars(h.data(),h.data()+h.size(),obj.field);
+        check(end.ec==std::errc{} && obj.field && appearance::valid(obj.field),"Invalid appearance field");
+        h.remove_prefix(end.ptr-h.data());
+    }
     check(h=="}","Unsupported additional MVX metadata");
     return chunks;
 }

@@ -142,7 +142,7 @@ public:
             else line(143,y,c,"%.2f m",i==1?p.x:p.z);
             line(270,y,c,"%s"," + ");
         }
-        line(14,414,mint,"%s","B Shaping gallery    Finish / Cuts / Furniture / Patio / Workshop");
+        line(14,414,mint,"%s","V Furnish room    B Shaping gallery    Finish / Cuts / Furniture / Patio / Workshop");
         line(14,444,cream,"%s","G Next layout    Tab Select    Arrows Adjust    Insert Duplicate    Delete Remove    5 cm steps");
         line(14,474,cream,"%s","Enter Preview draft    F7 Save draft    F8 Open draft    F6 Play    PgUp Mills");
         line(14,504,mint,"%s",changed?"Preview shows previous accepted plan. Enter replaces the test world.":"Private test world    /    No edits to player saves");

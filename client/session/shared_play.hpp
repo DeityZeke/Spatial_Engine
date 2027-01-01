@@ -5,6 +5,7 @@
 #include "eye_playback.hpp"
 #include "mill_studio.hpp"
 #include "object_studio.hpp"
+#include "room_studio.hpp"
 #include <chrono>
 #include <bit>
 #include <charconv>
@@ -40,6 +41,8 @@ class SharedPlay {
     MillScenes millScene;
     MillStudio studio;
     ObjectStudio objectStudio;
+    unsigned detail{};
+    std::filesystem::path roomPath;
     unsigned nextPlacement{};
     bool atMill() const {
         return client.frame && client.frame->millVisible &&
@@ -51,6 +54,8 @@ class SharedPlay {
     }
 public:
     Client client;
+    RoomStudio room;
+    unsigned fieldStart() const {return scene.fieldStart();}
     Vec renderEye(const Terrain &terrain) {
         auto &f=*client.frame;
         auto now=std::chrono::steady_clock::now();
@@ -76,6 +81,7 @@ public:
     static constexpr int linkX=795,linkY=77,linkWidth=215;
     bool click(auto &g,int x,int y) {
         if(!g.show || !client.frame)return false;
+        if(room.active)return false;
         if(auto k=objectStudio.click(x,y)) {key(g,k);return true;}
         if(auto k=studio.click(x,y)) {key(g,k);return true;}
         if(editing())return false;
@@ -99,14 +105,19 @@ public:
                 length(f.self.pose.eye-f.workshop.origin))return millScene.project(f.mill,f.otherMills);
         }
         if(!client.frame || !client.frame->workshop.visible)return nullptr;
-        scene.upload(renderer,client.frame->objects);
-        return scene.project(client.frame->workshop,client.frame->objects);
+        auto wick=room.wick();
+        float t=wick.y>0?float(.001*(std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count()%600000)):0;
+        auto &draft=room.active?room.image:client.frame->objects;
+        scene.upload(renderer,draft,detail+(room.active && room.ground?16u:0u),room.dusk(),wick,t);
+        return scene.project(client.frame->workshop,draft);
     }
     bool editing() const {return studio.active() || objectStudio.active();}
     SharedPlay(std::uint16_t port,bool listen,Options options,Terrain &terrain)
         :local(port && !listen?nullptr:std::make_unique<Host>(options)),
          remote(port && !listen?std::make_unique<Remote>(port,terrain):nullptr),
          studio(options),objectStudio(options),
+         roomPath(options.file.parent_path()),
          client(remote?remote->channel():local->open(true)) {
         if(listen) {
             listener=std::make_unique<Listener>(*local,port);
@@ -129,13 +140,16 @@ public:
         client.frame.reset();
     }
     void visit(unsigned index,auto &g) {
-        objectStudio.leave();
+        room.leave();objectStudio.leave();
         studio.play();
         busy=!client.visit(index,*g.terrain,g.player);
     }
     void key(auto &g,int k) {
         if(k=='H'){g.show=!g.show;return;}
         if(k==VK_F12){g.capture=true;return;}
+        if(k==VK_F2 && atWorkshop()){detail=(detail+1)%9;return;}
+        if(room.active){room.key(k);return;}
+        if(k=='V' && objectStudio.active()){room.begin(roomPath);return;}
         if(studio.active() && k==VK_NEXT && client.frame && client.frame->authoring) {
             studio.play();objectStudio.open(client,g.player);return;
         }
@@ -253,6 +267,7 @@ public:
             }
         }
         auto &keys=g.keys;
+        if(room.active){room.move((keys['D']-keys['A'])*.018);return;}
         if(!editing()) {
             w.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*.024;
             w.pitch=std::clamp(w.pitch+(keys[VK_UP]-keys[VK_DOWN])*.019,-1.48,1.48);
@@ -307,6 +322,11 @@ public:
             return;
         }
         if(!f) {line(14,14,mint,"%s","Riverlands    /    Joining the survey...");return;}
+        if(atWorkshop()){
+            constexpr const char *styles[]{"Authored","Uniform","Original","Shared 2D","Shared 3D","Hybrid","Coarse 16 mm","Filtered","Fine 2 mm"};
+            line(14,534,mint,"F2 Object detail   /   %s",styles[detail]);
+        }
+        if(room.active)return room.hud(line);
         if(studio.active())return studio.hud(line);
         if(objectStudio.active())return objectStudio.hud(line);
         auto u=[](Id n){return static_cast<unsigned long long>(n);};

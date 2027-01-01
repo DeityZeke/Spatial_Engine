@@ -32,7 +32,8 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     auto &t=*g.terrain;
     auto w=g.player;
     if(g.session && g.session->client.frame) {
-        w.eye=g.session->renderEye(t);
+        if(g.session->room.active)w=g.session->room.view();
+        else w.eye=g.session->renderEye(t);
         if(g.session->comparing())return drawComparison(g,renderer,w);
     } else if(g.priorEye)w.eye=t.renderEye(*g.priorEye,w.eye,g.renderFraction);
     auto &land=t.world();
