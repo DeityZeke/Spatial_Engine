@@ -127,10 +127,16 @@ save::Bytes WorldImage::encode() const {
     return std::move(w.data);
 }
 
-WorldImage::Ptr WorldImage::decode(records::View bytes,Terrain &t) {
-    valid(bytes.size()<=limit && recipe(t));
+WorldBasis::WorldBasis(Terrain &t)
+    :seed(t.world().regionSeed()),stand(t.stand()),layers([&]{
+        valid(recipe(t) && stand);
+        return *t.formation();
+    }()) {}
+
+WorldImage::Ptr WorldImage::decode(records::View bytes,const WorldBasis &basis) {
+    valid(bytes.size()<=limit);
     auto r=records::openChecked(bytes,save::Budget::largeField);
-    unsigned seed=t.world().regionSeed();
+    unsigned seed=basis.seed;
     valid(r.get()==magic && r.get()==seed);
     auto paused=r.get();
     valid(paused<=1);
@@ -149,7 +155,7 @@ WorldImage::Ptr WorldImage::decode(records::View bytes,Terrain &t) {
         auto [x,y,z]=cell;
         Vec p{x+.5,y+.5,z+.5};
         valid(g.parcel(x,y,z) && unique.insert(cell).second && !Uplands::contains(p) &&
-              formations::BasinSite::side(p)<0 && (y< -12 || !t.layers->column(p.x,p.z)));
+              formations::BasinSite::side(p)<0 && (y< -12 || !basis.layers.column(p.x,p.z)));
     }
     auto wet=r.take(r.get());
     if(!wet.empty()) {
@@ -161,8 +167,7 @@ WorldImage::Ptr WorldImage::decode(records::View bytes,Terrain &t) {
     auto &h=image->timber;
     auto &f=h.foliage;
     if(!wood.empty() || !litter.empty()) {
-        auto stand=t.stand();
-        valid(bool(stand));
+        const auto &stand=basis.stand;
         if(!wood.empty())h=Harvest::read(wood,seed,*stand);
         if(!litter.empty()) {
             f=LeafFall::read(litter,seed,*stand,h);

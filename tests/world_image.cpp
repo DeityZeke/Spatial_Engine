@@ -22,14 +22,16 @@ template<class F> double averageUs(F f) {
 }
 void test() {
     constexpr unsigned seed=3701;
-    Terrain server,client,decoder;
+    Terrain server,client;
     check(!WorldImage::supports(server));
-    for(auto *t:{&server,&client,&decoder}) {
+    for(auto *t:{&server,&client}) {
         t->populate(true,true,seed,true,Uplands::Recipe::wild,Geology::Layout::riverlands);
         check(WorldImage::supports(*t));
         check(bool(t->stand()));
     }
+    const WorldBasis decoder(client);
     auto placements=client.stand();
+    check(decoder.stand==placements);
     auto &trees=placements->trees;
     unsigned i=0;
     while(trees.at(i).species!=forest::oak)++i;
@@ -54,7 +56,7 @@ void test() {
     auto image=WorldImage::capture(server);
     auto bytes=image->encode();
     auto external=WorldImage::decode(bytes,decoder);
-    check(external->encode()==bytes && !decoder.world().count() && !decoder.liquid());
+    check(external->encode()==bytes && !client.world().count() && !client.liquid());
     auto angle=server.timber.logs().at(id).angle;
     auto time=server.liquid()->seconds();
     auto clouds=server.timber.foliage.clouds();
@@ -87,13 +89,13 @@ void test() {
     auto before=WorldImage::capture(client)->encode();
     auto bad=bytes;
     bad.back()^=1;
-    rejected([&]{WorldImage::decode(bad,client);});
+    rejected([&]{WorldImage::decode(bad,decoder);});
     auto corrupt=[&](size_t offset) {
         records::Writer w{bytes};
         w.data.resize(bytes.size()-4);
         w.data.at(offset)^=1;
         records::seal(w);
-        rejected([&]{WorldImage::decode(w.data,client);});
+        rejected([&]{WorldImage::decode(w.data,decoder);});
     };
     corrupt(4); // valid checksum with different seed
     corrupt(9); // reserved pause bits
@@ -106,8 +108,8 @@ void test() {
     auto water=structure.take(structure.get());
     check(!water.empty());
     corrupt(size_t(water.data()-bytes.data())+24); // changed site origin
-    rejected([&]{WorldImage::decode(records::View(bytes).first(bytes.size()-1),client);});
-    rejected([&]{WorldImage::decode(save::Bytes(WorldImage::limit+1),client);});
+    rejected([&]{WorldImage::decode(records::View(bytes).first(bytes.size()-1),decoder);});
+    rejected([&]{WorldImage::decode(save::Bytes(WorldImage::limit+1),decoder);});
     check(WorldImage::capture(client)->encode()==before);
     client.lantern=w.eye;
     check(!WorldImage::supports(client));

@@ -112,13 +112,13 @@ void network(Options config,Terrain &one,Terrain &two) {
             server.service();
         }
     };
-    Remote first(server.port());
+    Remote first(server.port(),one);
     Viewer a{Client(first.channel()),one,{}};
     wait([&]{return a.read();});
     check(a.client.frame->admin && one.liquid() && one.timber.logs().size()==1 && one.paused);
     Id retired{};
     {
-        Remote other(server.port());
+        Remote other(server.port(),two);
         Viewer b{Client(other.channel()),two,{}};
         wait([&]{a.read();b.read();return b.client.frame && a.client.frame->population==2;});
         retired=b.client.frame->self.id;
@@ -143,7 +143,7 @@ void network(Options config,Terrain &one,Terrain &two) {
         check(b.w.eye.y<=pos.y+1.01);
     }
     wait([&]{a.read();return a.client.frame->population==1;});
-    Remote again(server.port());
+    Remote again(server.port(),two);
     Viewer c{Client(again.channel()),two,{}};
     wait([&]{a.read();return c.read();});
     check(c.client.frame->self.id>retired && !c.client.frame->admin && !two.liquid());

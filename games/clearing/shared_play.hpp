@@ -27,9 +27,9 @@ class SharedPlay {
     std::map<unsigned,unsigned> published;
 public:
     Client client;
-    SharedPlay(std::uint16_t port,bool listen,Options options)
+    SharedPlay(std::uint16_t port,bool listen,Options options,Terrain &terrain)
         :local(port && !listen?nullptr:std::make_unique<Host>(options)),
-         remote(port && !listen?std::make_unique<Remote>(port,options.seed):nullptr),
+         remote(port && !listen?std::make_unique<Remote>(port,terrain):nullptr),
          client(remote?remote->channel():local->open(true)) {
         if(listen) {
             listener=std::make_unique<Listener>(*local,port);

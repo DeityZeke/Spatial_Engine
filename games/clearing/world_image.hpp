@@ -4,6 +4,15 @@
 namespace clearing {
 // Immutable P1 observations. Only the authority captures. Each receiver
 // keeps its own matching seed, placement table, page cache and view.
+// Immutable seed data used to validate addresses on the socket thread.
+// The client may replace its edits and evict presentation pages concurrently.
+struct WorldBasis {
+    explicit WorldBasis(Terrain &);
+    unsigned seed;
+    std::shared_ptr<const forest::Stand> stand;
+    spatial::Strata layers;
+};
+
 struct WorldImage final {
     using Ptr=std::shared_ptr<const WorldImage>;
     static constexpr size_t limit=6*1024*1024;
@@ -11,10 +20,9 @@ struct WorldImage final {
     static Ptr capture(const Terrain &);
     void apply(Terrain &) const;
 
-    // Optional external transport. The decoder may own a separate, primed
-    // Terrain. Decoding never consults the client's previous dynamic state.
+    // External transport never consults mutable receiver state.
     spatial::save::Bytes encode() const;
-    static Ptr decode(spatial::records::View,Terrain &);
+    static Ptr decode(spatial::records::View,const WorldBasis &);
 private:
     WorldImage()=default;
     spatial::Geology ground;

@@ -1,6 +1,7 @@
 #pragma once
 #include "peer_transport.hpp"
 #include "shared_world.hpp"
+#include "world_image.hpp"
 #include <map>
 
 namespace clearing::shared {
@@ -38,9 +39,9 @@ public:
 class Remote {
     Link link=std::make_shared<Channel>();
     std::thread thread;
-    void run(std::uint16_t,unsigned);
+    void run(std::uint16_t,const WorldBasis &);
 public:
-    explicit Remote(std::uint16_t port=defaultPort,unsigned seed=3701);
+    Remote(std::uint16_t port,Terrain &);
     ~Remote();
     Link channel() const {return link;}
 };

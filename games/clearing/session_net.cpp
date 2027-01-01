@@ -49,9 +49,9 @@ void submit(net::Transport &wire,net::Peer peer,const Inputs &in) {
         send(wire,peer,w);
     }
 }
-void receiveState(const Link &link,View bytes,Terrain &decoder,Proof &decoded,Image &cache) {
+void receiveState(const Link &link,View bytes,const WorldBasis &decoder,Proof &decoded,Image &cache) {
     Reader r{bytes};
-    valid(r.get()==state && r.get()==protocol && r.get()==recipe && r.get()==decoder.world().regionSeed());
+    valid(r.get()==state && r.get()==protocol && r.get()==recipe && r.get()==decoder.seed);
     auto f=std::make_shared<Frame>();
     f->stamp=proof(r);
     auto stamp=f->stamp;
@@ -177,15 +177,14 @@ void Listener::service(unsigned timeoutMs) {
     }
 }
 
-Remote::Remote(std::uint16_t port,unsigned seed):thread([this,port,seed]{run(port,seed);}) {}
+Remote::Remote(std::uint16_t port,Terrain &client)
+    :thread([this,port,decoder=WorldBasis(client)]{run(port,decoder);}) {}
 Remote::~Remote() {link->close();thread.join();}
-void Remote::run(std::uint16_t port,unsigned seed) {
+void Remote::run(std::uint16_t port,const WorldBasis &decoder) {
     try {
-        Terrain decoder;
-        populate(decoder,seed);
         net::Transport wire;
         auto peer=wire.connect("127.0.0.1",port);
-        Writer w;w.put(hello);w.put(protocol);w.put(recipe);w.put(seed);send(wire,peer,w);
+        Writer w;w.put(hello);w.put(protocol);w.put(recipe);w.put(decoder.seed);send(wire,peer,w);
         Image cache;
         Proof decoded;
         auto last=Clock::now();
