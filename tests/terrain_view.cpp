@@ -3,6 +3,7 @@
 #include "strata_view.hpp"
 #include "basin_view.hpp"
 #include "../examples/twin_pools.hpp"
+#include <bit>
 #include <chrono>
 #include <filesystem>
 #include <source_location>
@@ -13,6 +14,21 @@ namespace {
 void check(bool ok,std::source_location at=std::source_location::current()) {
     if(!ok) throw std::runtime_error("terrain view test at "+std::to_string(at.line()));
 }
+void reliefAtlas() {
+    Geology land(Terrain::side,384,Geology::defaultSeed,3701,true,Geology::Layout::riverlands);
+    auto atlas=Terrain::atlas(land);
+    static_assert(Terrain::mapSize==1001);
+    check(atlas.size()==Terrain::mapWords);
+    // Recompute every station directly, including the clipped outer edge.
+    for(int z=0;z<=1000;++z)for(int x=0;x<=1000;++x) {
+        auto c=land.column(std::min(1999,4*x-2000),std::min(1999,4*z-2000));
+        auto k=2*(x+1001*z);
+        auto [a,b]=c.upperGap();
+        check(atlas[k]==std::bit_cast<uint32_t>(float(c.elevation)));
+        check(atlas[k+1]==(unsigned(land.sample(c,c.top-1))|
+              ((unsigned(a)&4095u)<<4)|((unsigned(b)&4095u)<<16)|(c.district<<28)));
+    }
+}
 // Replay the exact partial upload spans on a different buffer, then
 // compare every physical word to a separately admitted full window.
 void streaming() {
@@ -20,11 +36,18 @@ void streaming() {
     std::vector<uint32_t> published(Terrain::slots*Terrain::pageWords);
     auto publish=[&](Vec eye){
         size_t bytes=0;
-        for(unsigned id:t.prepare(eye)) t.page(id).ranges([&](unsigned offset,auto words){
-            check(offset+words.size()<=Terrain::pageWords);
-            bytes+=words.size_bytes();
-            std::copy(words.begin(),words.end(),published.begin()+id*Terrain::pageWords+offset);
-        });
+        std::optional<std::pair<int,int>> previous;
+        for(unsigned id:t.prepare(eye)) {
+            auto &p=t.page(id);
+            auto origin=std::pair{p.z,p.x};
+            check(!previous || *previous<origin);
+            previous=origin;
+            p.ranges([&](unsigned offset,auto words){
+                check(offset+words.size()<=Terrain::pageWords);
+                bytes+=words.size_bytes();
+                std::copy(words.begin(),words.end(),published.begin()+id*Terrain::pageWords+offset);
+            });
+        }
         for(unsigned id=0;id<Terrain::slots;id++) {
             auto &p=t.page(id);
             check(std::equal(p.words.begin(),p.words.end(),published.begin()+id*Terrain::pageWords));
@@ -35,6 +58,9 @@ void streaming() {
         return bytes;
     };
     check(publish({0,0,0})==published.size()*4);
+    check(publish({64,0,0})==published.size()*2);
+    check(publish({0,0,0})==published.size()*2);
+    check(!publish({0,0,0}));
     check(publish({0,32,0})==Terrain::slots*Terrain::slabWords*4);
     check(publish({0,31,0})==0);
     check(publish({0,-1,0})==Terrain::slots*Terrain::slabWords*4);
@@ -756,6 +782,7 @@ void compare(Terrain &t,Vec eye) {
 }
 }
 int main() {
+    reliefAtlas();
     eastMesa();
     basinSurvey();
     variableWall();

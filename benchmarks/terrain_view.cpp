@@ -1,5 +1,7 @@
 #include "terrain.hpp"
 #include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string_view>
 using namespace clearing;
@@ -7,7 +9,55 @@ using Clock=std::chrono::steady_clock;
 static double us(Clock::time_point start) {
     return std::chrono::duration<double,std::micro>(Clock::now()-start).count();
 }
-int main() {
+// Optional packet evidence is written outside every timed interval.
+static int riverlands(const char *filename) {
+    std::ofstream out;
+    if(filename) {
+        if(std::filesystem::exists(filename))throw std::invalid_argument("packet file already exists");
+        out.exceptions(std::ios::badbit|std::ios::failbit);
+        out.open(filename,std::ios::binary);
+    }
+    auto packet=[&](unsigned offset,std::span<const uint32_t> words) {
+        if(!filename)return;
+        uint32_t header[]={offset,uint32_t(words.size())};
+        out.write(reinterpret_cast<const char *>(header),sizeof header);
+        out.write(reinterpret_cast<const char *>(words.data()),std::streamsize(words.size_bytes()));
+    };
+    Terrain t;
+    t.populate(true,true,3701,true,Uplands::Recipe::wild,Geology::Layout::riverlands);
+    std::cout<<"phase,sample,pages,upload_B,prepare_us\n";
+    for(int i=0;i<3;++i) {
+        auto start=Clock::now();
+        auto map=Terrain::atlas(t.world());
+        auto elapsed=us(start);
+        packet(0,map);
+        std::cout<<"atlas,"<<i<<",0,"<<map.size()*4<<','<<elapsed<<'\n';
+    }
+    auto sample=[&](const char *name,int i,Vec eye,unsigned expected) {
+        auto start=Clock::now();
+        auto pages=t.prepare(eye);
+        auto elapsed=us(start);
+        records::valid(pages.size()==expected);
+        size_t bytes=0;
+        for(auto id:pages)t.page(id).ranges([&](unsigned offset,auto words) {
+            packet(Terrain::mapWords+id*Terrain::pageWords+offset,words);
+            bytes+=words.size_bytes();
+        });
+        std::cout<<name<<','<<i<<','<<pages.size()<<','<<bytes<<','<<elapsed<<'\n';
+    };
+    for(int i=0;i<24;++i)sample("jump",i,{-1800.+i*152,42.+32*(i%4),-200.},Terrain::slots);
+    sample("start",0,{-988.,95.,-120.},Terrain::slots);
+    for(int i=0;i<96;++i)sample("slide",i,{-980.+i*8,95.,-120.},Terrain::across);
+    for(int i=0;i<96;++i)sample("still",i,{-220.,95.,-120.},0);
+    if(filename)out.close();
+    return 0;
+}
+int main(int argc,char **argv) try {
+    if(argc>1) {
+        if(argc>3 || std::string_view(argv[1])!="--riverlands")
+            throw std::invalid_argument("usage: terrain_view_bench [--riverlands [new packet file]]");
+        return riverlands(argc==3?argv[2]:nullptr);
+    }
     std::cout<<"case,samples,pages,upload_bytes,tracked_B,save_B,mean_us,p95_us,p99_us,worst_us,check,mode,pass,p50_us,total_us\n";
     for(int pass=0;pass<3;pass++)for(int attempt=0;attempt<2;++attempt) {
         Terrain t;
@@ -90,4 +140,4 @@ int main() {
             return t.prepare(w.eye);
         });
     }
-}
+} catch(const std::exception &e) {std::cerr<<e.what()<<'\n';return 1;}

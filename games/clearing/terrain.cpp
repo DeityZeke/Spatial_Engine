@@ -2,6 +2,8 @@
 #include "strata_site.hpp"
 #include "ground_follow.hpp"
 #include <bit>
+#include <future>
+#include <thread>
 #include <numbers>
 #include <set>
 #include <type_traits>
@@ -18,6 +20,16 @@ unsigned ring(int y) {
 unsigned address(int x,int y,int z) {
     auto h=ring(y);
     return h/Terrain::slab*Terrain::slabWords+((unsigned(x)&7)+8*(unsigned(z)&7))*(Terrain::slab/8)+h%Terrain::slab/8;
+}
+// Only large cold admissions launch jobs. Each lane owns distinct rows
+// or page slots and reads the same stable geology. Join before publication.
+template<class F> void prepareRows(unsigned count,const F &run) {
+    unsigned lanes=std::clamp(std::thread::hardware_concurrency()/2,1u,4u);
+    auto rows=[&](unsigned first){for(unsigned i=first;i<count;i+=lanes)run(i);};
+    std::array<std::future<void>,3> workers;
+    for(unsigned i=1;i<lanes;++i)workers[i-1]=std::async(std::launch::async|std::launch::deferred,rows,i);
+    rows(0);
+    for(unsigned i=1;i<lanes;++i)workers[i-1].get();
 }
 }
 Terrain::Terrain(bool withStrata,bool withBasin,formations::BasinSite::Recipe recipe):pages(slots) {
@@ -155,13 +167,15 @@ void Terrain::visitFork(Walker &w,unsigned pose) {
 std::vector<uint32_t> Terrain::atlas(const Geology &g) {
     records::valid(g.extent()==side && g.seed()==Geology::defaultSeed && g.count()==0);
     std::vector<uint32_t> result(mapWords);
-    for(int z=0;z<mapSize;++z) for(int x=0;x<mapSize;++x) {
-        auto c=g.column(std::min(x*mapPitch-side/2,side/2-1),std::min(z*mapPitch-side/2,side/2-1));
-        auto [a,b]=c.upperGap();
-        unsigned k=2*(x+z*mapSize);
-        result[k]=std::bit_cast<uint32_t>(float(c.elevation));
-        result[k+1]=unsigned(g.sample(c,c.top-1)) | ((unsigned(a)&4095u)<<4) | ((unsigned(b)&4095u)<<16)|(c.district<<28);
-    }
+    prepareRows(mapSize,[&](int z) {
+        for(int x=0;x<mapSize;++x) {
+            auto c=g.column(std::min(x*mapPitch-side/2,side/2-1),std::min(z*mapPitch-side/2,side/2-1));
+            auto [a,b]=c.upperGap();
+            unsigned k=2*(x+z*mapSize);
+            result[k]=std::bit_cast<uint32_t>(float(c.elevation));
+            result[k+1]=unsigned(g.sample(c,c.top-1)) | ((unsigned(a)&4095u)<<4) | ((unsigned(b)&4095u)<<16)|(c.district<<28);
+        }
+    });
     return result;
 }
 std::vector<unsigned> Terrain::prepare(Vec eye) {
@@ -173,6 +187,11 @@ std::vector<unsigned> Terrain::prepare(Vec eye) {
     if(!reuseVertical) low=int(std::floor((eye.y+32)/64))*64-height/2;
     else if(std::abs(eye.y-(low+height/2))>=slab)
         low=int(std::floor((eye.y+slab*.5)/slab))*slab-height/2;
+    // Schedule in world order before writing the ring. Across one window
+    // slot(x,z) is one-to-one, including across either signed axis.
+    struct Incoming {int x,z;bool admit;};
+    std::array<Incoming,slots> incoming;
+    unsigned cold=0;
     int x0=base(eye.x)-span/2,z0=base(eye.z)-span/2;
     for(int z=z0;z<z0+span;z+=tile) for(int x=x0;x<x0+span;x+=tile) {
         // The aligned regional lattice owns the entire vertical column.
@@ -182,6 +201,14 @@ std::vector<unsigned> Terrain::prepare(Vec eye) {
         auto &p=pages[id];
         bool admit=!p.ready || p.x!=x || p.z!=z;
         if(!admit && !p.dirty && p.low==low) continue;
+        incoming[id]={x,z,admit};
+        changed.push_back(id);
+        cold+=admit;
+    }
+    auto preparePage=[&](unsigned job) {
+        auto id=changed[job];
+        auto [x,z,admit]=incoming[id];
+        auto &p=pages[id];
         p.changed=p.dirty;
         if(admit) p.changed|=1u<<bands;
         auto needed=[&](int y) {
@@ -213,7 +240,15 @@ std::vector<unsigned> Terrain::prepare(Vec eye) {
             }
         }
         p.x=x;p.z=z;p.low=low;p.ready=true;p.dirty=0;
-        changed.push_back(id);
+    };
+    try {
+        if(cold>=slots/2)prepareRows(unsigned(changed.size()),preparePage);
+        else for(unsigned job=0;job<changed.size();++job)preparePage(job);
+    } catch(...) {
+        // No caller has the publication list yet. Redo the complete
+        // affected set if a job could not start or finish.
+        for(auto id:changed)pages[id].ready=false;
+        throw;
     }
     return changed;
 }
