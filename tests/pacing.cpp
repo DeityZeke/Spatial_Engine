@@ -1,5 +1,6 @@
 #include "pacing.hpp"
 #include "presentation_mode.hpp"
+#include "terrain_frame.hpp"
 #include <stdexcept>
 
 using namespace std::chrono_literals;
@@ -9,7 +10,44 @@ using preview::selectPresentation;
 void check(bool ok) {
     if(!ok)throw std::runtime_error("pacing policy");
 }
+void retention() {
+    preview::TerrainFrame frame;
+    preview::Camera camera{};
+    std::array<preview::WindTrail,2> markers{};
+    auto publish=[&](std::span<const preview::WindTrail> inputs={}) {
+        check(!frame.prepare(camera,inputs));
+        frame.submitted();
+        check(frame.prepare(camera,inputs));
+    };
+    check(!frame.prepare(camera,{})); // discarded without presentation
+    publish();
+    frame.invalidate(); // new page, same view
+    check(!frame.prepare(camera,{}));
+    frame.invalidate(); // superseded before submission
+    frame.submitted();
+    publish();
+    for(float *part:{&camera.eye[0],&camera.forward[2],&camera.time,&camera.lowerExtinction,
+                     &camera.lamp[1],&camera.fire[2],&camera.rain,&camera.lit,&camera.cough}) {
+        *part=1.f;
+        publish();
+    }
+    camera.highlight+=4;
+    publish();
+    publish(markers);
+    markers[1].phase=1.f;
+    publish(markers);
+    auto one=std::span(markers).first(1);
+    publish(one);
+    markers[1].phase=2.f;
+    check(frame.prepare(camera,one));
+    markers[0].centre[2]=2.f;
+    publish(one);
+    try {frame.prepare(camera,std::array<preview::WindTrail,17>{});check(false);}
+    catch(const std::length_error &) {}
+    check(frame.prepare(camera,one));
+}
 int main() {
+    retention();
     auto frame=FrameBudget::Time{};
     auto sim=frame+3ms;
     check(FrameBudget::parse("").fps==60);

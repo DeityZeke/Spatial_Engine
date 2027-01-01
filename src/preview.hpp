@@ -11,6 +11,9 @@ namespace preview {
 // Construction buffer in woodland.comp, in floats.
 inline constexpr unsigned constructionFloats = (4 + 8 + 28 + 4 + 3 + 4 + 3) * 4;
 enum class Packing { standard, minimumPitch, adaptive };
+// The terrain shader can store one packed, pre-overlay frame in the
+// upper half of the output buffer. Other pipelines use single output.
+enum class Retention { none, terrain };
 struct WindTrail {
     float centre[3], width;
     float normal[3], height;
@@ -59,6 +62,7 @@ struct FrameStats {
     unsigned groupTests{},partTests{};
     size_t regionBytes{};
     double regionBuildMs{},selectionMs{};
+    bool reusedScene{};
 };
 class Vulkan {
     struct Device;
@@ -70,7 +74,8 @@ class Vulkan {
     // at binding 1 for a separate compute shader.
     explicit Vulkan(const char *shader, void *window = nullptr, std::span<const uint32_t> storage = {},
                     const char *rasterPrefix = nullptr,size_t pageWords = 0,bool modular = false,
-                    size_t primitiveCapacity = 32768,Presentation policy=Presentation::fifo);
+                    size_t primitiveCapacity = 32768,Presentation policy=Presentation::fifo,
+                    Retention retention=Retention::none);
     Presentation policy() const;
     size_t place(std::span<const Instance>);
     bool indirect() const;

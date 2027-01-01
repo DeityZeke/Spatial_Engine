@@ -13,7 +13,6 @@ void riverlandsStudy(Game &g,Display &display,Vulkan &renderer,const std::filesy
     log<<"scene,frame,x,y,z,yaw,pitch,mode,total_ms,step_ms,draw_ms,acquire_ms,submit_ms,present_ms,"
           "fence_ms,gpu_ms,tail_ms,hud_ms,upload_B,allocated_B,hit\n";
     bool capture=std::getenv("SPATIAL_ROUTE_PHOTOS")!=nullptr;
-    bool hits=false;
     g.show=false;
     auto frame=[&](const char *label,int index,bool advance=false,bool photo=false) {
         MSG msg;
@@ -44,7 +43,7 @@ void riverlandsStudy(Game &g,Display &display,Vulkan &renderer,const std::filesy
         log<<label<<','<<index<<','<<w.eye.x<<','<<w.eye.y<<','<<w.eye.z<<','<<w.yaw<<','<<w.pitch<<','
            <<preview::name(renderer.policy())<<','<<total<<','<<step<<','<<drawMs<<','<<s.acquireMs<<','
            <<s.submitMs<<','<<s.presentMs<<','<<s.waitMs<<','<<s.computeMs<<','<<s.transferMs<<','
-           <<s.overlayMs<<','<<g.profile.pending.upload<<','<<renderer.allocatedBytes()<<','<<hits<<'\n';
+           <<s.overlayMs<<','<<g.profile.pending.upload<<','<<renderer.allocatedBytes()<<','<<s.reusedScene<<'\n';
     };
     auto snap=[&](const char *label){if(capture)frame(label,0,false,true);};
     auto stop=[&](const char *label) {

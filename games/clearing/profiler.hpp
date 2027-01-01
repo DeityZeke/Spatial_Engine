@@ -153,7 +153,7 @@ struct Profiler {
                "panel_house,panel_inner_C,panel_outer_C,room_to_panel_W,outside_to_panel_W,"
                "room_to_panel_J,outside_to_panel_J,panel_stored_J,flow_cells,smoke_records,at_fire_C,at_fire_smoke,up_m3s,field_error_J,"
                "prepared_blocks,sleeping_cells,skipped_faces,idle_panels,field_merges,lab_series_ms,lab_control_ms,lab_experimental_ms,"
-               "app_cap,requested_present,effective_present,prior_pace_ms\n";
+               "app_cap,requested_present,effective_present,prior_pace_ms,scene_reused\n";
         for (auto i = total - std::min(total, capacity); i < total; i++) {
             auto &s = history[i % capacity];
             out << i << ',' << s.mode << ',' << s.interval << ',' << s.steps << ',' << s.advances << ','
@@ -203,7 +203,7 @@ struct Profiler {
                 << ',' << s.prepared << ',' << s.sleeping << ',' << s.skippedFaces
                 << ',' << s.idleSheets << ',' << s.fieldMerges
                 << ',' << s.labMs[0] << ',' << s.labMs[1] << ',' << s.labMs[2]
-                << ',' << cap << ',' << preview::name(requested) << ',' << preview::name(s.effective) << ',' << s.pacingMs << '\n';
+                << ',' << cap << ',' << preview::name(requested) << ',' << preview::name(s.effective) << ',' << s.pacingMs << ',' << s.render.reusedScene << '\n';
             out.precision(precision);
         }
         out.close();

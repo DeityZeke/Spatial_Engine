@@ -1,8 +1,11 @@
+#ifdef TERRAIN_REPLAY
+layout(std430,binding=0) buffer Pixels {uint pixels[];};
+#else
 layout(std430,binding=0) writeonly buffer Pixels {uint pixels[];};
+#endif
 // Zero marks transparent HUD pixels. Only nonempty 64-pixel spans are published.
 layout(std430,binding=4) readonly buffer Hud {uint hud[];};
-void outputPixel(uint pixel,vec3 rgb){
-    uint value=packUnorm4x8(vec4(rgb.bgr,1));
+void overlayPixel(uint pixel,uint value){
     if(hud[0]!=0u){
         uint offset=hud[1u+(pixel>>6)];
         if(offset!=0u){
@@ -11,4 +14,7 @@ void outputPixel(uint pixel,vec3 rgb){
         }
     }
     pixels[pixel]=value;
+}
+void outputPixel(uint pixel,vec3 rgb){
+    overlayPixel(pixel,packUnorm4x8(vec4(rgb.bgr,1)));
 }

@@ -1,6 +1,7 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_control_flow_attributes : require
+#define TERRAIN_REPLAY
 #include "pixel.glsl"
 layout(local_size_x=8,local_size_y=8) in;
 layout(std430,binding=1) readonly buffer TerrainData {uint words[];};
@@ -1232,6 +1233,14 @@ vec3 chamberSurface(vec3 d,float hit,vec3 behind) {
 }
 void main(){
     uvec2 xy=gl_GlobalInvocationID.xy;
+    uint pixel=xy.y*1920+xy.x;
+    // Uniform branch before the workgroup barrier. Direct terrain alone
+    // reserves the second plane. The HUD is fresh even on a replay.
+    const uint plane=1920u*1080u;
+    if(reserved==2u) {
+        overlayPixel(pixel,pixels[plane+pixel]);
+        return;
+    }
 #ifdef SURVEY_RAYS
     // The survey comparison shader uses the same terrain packet, frame and
     // visibility functions as normal play. The probes never enter terrain.spv.
@@ -1371,5 +1380,7 @@ void main(){
     vec2 q=abs(pix);
     if(hudOn>.5 && min(q.x,q.y)<2. && max(q.x,q.y)<11. && max(q.x,q.y)>2.)
         c=min(q.x,q.y)<1. && max(q.x,q.y)<10.?vec3(1.,.96,.755):vec3(.06,.074,.078);
-    outputPixel(xy.y*1920+xy.x,c);
+    uint packedColour=packUnorm4x8(vec4(c.bgr,1));
+    if(reserved==1u)pixels[plane+pixel]=packedColour;
+    overlayPixel(pixel,packedColour);
 }

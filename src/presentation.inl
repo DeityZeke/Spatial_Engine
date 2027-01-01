@@ -307,6 +307,7 @@ void present(std::span<uint32_t> overlay, bool capture) {
     check(vkResetFences(dev,1,&fence));
     check(vkQueueSubmit(queue,1,&work,fence));
     pending = true;
+    if(terrain)terrain->submitted();
     stats.submitMs = ms(start);
     if (show) {
         VkPresentInfoKHR present{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};

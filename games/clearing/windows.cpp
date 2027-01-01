@@ -4820,7 +4820,12 @@ int play(Style style, int argc, char **argv) {
         startup.window=startup.mark();
         if (!baseline) {
             try {
-                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,fixed,(modular||surfaces)?prefix.c_str():nullptr,pages,modular,capacity,policy);
+                // Keep legacy benchmark controls fully shaded on every draw.
+                auto option=std::getenv("SPATIAL_RETAIN");
+                bool retain=(session || route || (argc==2 && std::string_view(argv[1])=="--terrain")) &&
+                            (!option || std::string_view(option)!="0");
+                backend = std::make_unique<Vulkan>(shader.c_str(),display.win,fixed,(modular||surfaces)?prefix.c_str():nullptr,pages,modular,capacity,policy,
+                                                   retain?preview::Retention::terrain:preview::Retention::none);
             } catch (const std::exception &e) {
                 if (route || paceTerrain || paceOak || wallCheck || lightCheck || moduleCheck || renderBench || assetCheck || compare || yardCheck || (requested && std::string_view(requested)=="gpu"))
                     throw;

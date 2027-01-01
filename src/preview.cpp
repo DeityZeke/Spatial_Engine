@@ -1,4 +1,5 @@
 #include "preview.hpp"
+#include "terrain_frame.hpp"
 #include "regions.hpp"
 #include <bit>
 #include "grid_encoding.hpp"
@@ -11,6 +12,7 @@
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <string_view>
 
 namespace preview {
@@ -135,10 +137,12 @@ struct Vulkan::Device {
     bool immutable{},pull{};
     size_t wordAllocation{};
     bool wordLocal{};
+    std::optional<TerrainFrame> terrain;
     void init(const char *path, HWND window, std::span<const uint32_t> storage,const char *prefix,size_t pageWords) {
         auto startup=std::getenv("SPATIAL_STARTUP");
         bool timing=startup && std::string_view(startup)=="1" &&
-            (std::string_view(path).ends_with("terrain.spv") || std::string_view(path).ends_with("geography.spv"));
+            (std::string_view(path).ends_with("terrain.spv") || std::string_view(path).ends_with("shared.spv") ||
+             std::string_view(path).ends_with("geography.spv"));
         auto mark=[&]{return timing?Clock::now():Clock::time_point{};};
         auto begin=mark();
         pull=pageWords!=0;
@@ -235,7 +239,7 @@ struct Vulkan::Device {
                           : i == 3 ? sizeof(FieldCell) * 4096 + 16
                           : i == 2 ? sizeof(Basis) + trailBytes + maxClouds * sizeof(Cloud) + (modular ? sizeof(Camera) : 0)
                           : i      ? (immutable ? storage.size_bytes()+4*pageWords : nodeCapacity * sizeof(Node))
-                                   : width * height * 4;
+                                   : width * height * (terrain ? 8 : 4);
             buffer.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
             if(i==5) buffer.usage|=VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
             if (pull && i==1) buffer.usage|=VK_BUFFER_USAGE_INDEX_BUFFER_BIT |
@@ -397,13 +401,17 @@ struct Vulkan::Device {
             vkDestroyInstance(instance, nullptr);
     }
 };
-Vulkan::Vulkan(const char *path, void *window, std::span<const uint32_t> storage,const char *prefix,size_t pageWords,bool modular,size_t primitiveCapacity,Presentation policy)
+Vulkan::Vulkan(const char *path, void *window, std::span<const uint32_t> storage,const char *prefix,size_t pageWords,bool modular,size_t primitiveCapacity,Presentation policy,Retention retention)
     : device(std::make_unique<Device>()) {
     if(modular && (!prefix || pageWords || !storage.empty())) throw std::invalid_argument("Invalid modular scene");
     if(primitiveCapacity<maxNodes/2 || primitiveCapacity>65536) throw std::invalid_argument("Invalid preview capacity");
     device->nodeCapacity=primitiveCapacity*2;
     device->modular=modular;
     device->requested=window?policy:Presentation::cpu;
+    if(retention==Retention::terrain) {
+        if(!window || !pageWords || prefix || modular)throw std::invalid_argument("Invalid retained terrain pipeline");
+        device->terrain.emplace();
+    }
     device->init(path, static_cast<HWND>(window),storage,prefix,pageWords);
 }
 size_t Vulkan::place(std::span<const Instance> instances) { return device->place(instances); }
@@ -419,10 +427,12 @@ void Vulkan::uploadWords(std::span<const Write> writes) {
     for(auto &w:writes)
         if(!d.pull || w.first<d.nodeBytes/4 || w.first>d.indexCount || w.words.size()>d.indexCount-w.first)
             throw std::out_of_range("Invalid page write");
+    if(d.terrain && !writes.empty())d.terrain->invalidate();
     for(auto &w:writes) if(!w.words.empty())
         std::memcpy(static_cast<uint32_t *>(d.buffers[1].data)+w.first,w.words.data(),w.words.size_bytes());
 }
 Vulkan::WordStats Vulkan::publishWords(WordBatch batch,const std::function<void()> &accept) {
+    if(device->terrain)throw std::logic_error("Retained terrain uses fixed word pages");
     auto &d=*device;
     d.retire();
     VkPhysicalDeviceProperties props;
@@ -851,6 +861,22 @@ std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> 
     VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     check(vkBeginCommandBuffer(d.cmd, &begin));
     d.startTiming();
+    if(d.terrain) {
+        if(!pageProjection || !clouds.empty() || !pieces.empty())
+            throw std::logic_error("Unexpected retained terrain inputs");
+        bool replay=d.terrain->prepare(view,trails);
+        d.stats.reusedScene=replay;
+        // Terrain reserves this push-constant lane. Only the dedicated
+        // direct path allocates the second output plane.
+        view.cloudCount=replay?2u:1u;
+        if(replay) {
+            VkMemoryBarrier barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+            barrier.srcAccessMask=VK_ACCESS_SHADER_WRITE_BIT;
+            barrier.dstAccessMask=VK_ACCESS_SHADER_READ_BIT;
+            vkCmdPipelineBarrier(d.cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                 0,1,&barrier,0,nullptr,0,nullptr);
+        }
+    }
     vkCmdPushConstants(d.cmd,d.pipelineLayout,d.stages,0,sizeof(view),&view);
     bool modules=d.modular && view.highlight>=6 && !d.previous.empty();
     d.drawRaster(draws,view,modules);
