@@ -1,0 +1,68 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "terrain_push.glsl"
+#include "grove_bins.glsl"
+layout(local_size_x=32) in;
+layout(std430,binding=3) buffer Bins {uint masks[];};
+
+float scalar(int i){return uintBitsToFloat(words[i]);}
+void main() {
+    if(styleFlags<8. || inspectMode!=0. || hudOn==-3. || mode==2. || mode==3.)return;
+    // One group shares even a large near-plane rectangle. The grid
+    // extends past the longest 570 m primary ray in all four directions.
+    int group=int(gl_WorkGroupID.x);
+    ivec2 column=ivec2(floor((eye.xz+2000.)/16.))+ivec2(group%75,group/75)-37;
+    if(any(lessThan(column,ivec2(0))) || any(greaterThanEqual(column,ivec2(250))))return;
+    int tile=column.x+250*column.y;
+    vec2 lower=vec2(column)*16.-(eye.xz+2000.);
+    if(any(greaterThan(abs(lower+8.),vec2(579.))))return;
+    int base=int(projection>>2)+256*3072,head=base+1+4*tile;
+    int count=int(words[head+1]);
+    if(count==0 || count>32)return; // Larger columns always use all references.
+    int first=base+int(words[head]),lib=base+int(words[base]);
+    vec3 right=normalize(cross(vec3(0,1,0),forward)),down=cross(right,forward);
+    for(int i=0;i<count;++i) {
+        int record=base+int(words[first+i]);
+        uint kind=words[record+6]&255u;
+        uint bounds=words[lib+77+int(kind)];
+        vec3 root=vec3(scalar(record),scalar(record+1),scalar(record+2));
+        float s=scalar(record+3);
+        float extent=s*float(bounds&255u)*(abs(scalar(record+4))+abs(scalar(record+5)));
+        // Clip the rotated box to this occurrence. Include the overlap
+        // used by treeRay, world-to-local float error and mutable grade.
+        float margin=all(greaterThanEqual(root.xz,vec2(320,384))) &&
+                     all(lessThan(root.xz,vec2(1856,1920)))?4.01:.01;
+        vec3 o=root-eye;
+        vec2 lo=max(o.xz-extent,lower)-.03,hi=min(o.xz+extent,lower+16.)+.03;
+        vec3 a=vec3(lo.x,o.y-12.*s-margin,lo.y);
+        vec3 b=vec3(hi.x,o.y+(float(bounds>>8)-12.)*s+margin,hi.y);
+        if(any(greaterThan(a,b)))continue;
+        vec3 centre=(a+b)*.5,halfSize=(b-a)*.5;
+        float z=dot(forward,centre),dz=dot(abs(forward),halfSize);
+        if(z+dz<-.01 || z-dz>571.)continue;
+        // Reject boxes behind the side planes, even if they straddle
+        // the eye plane and cannot be perspective-divided safely.
+        if(abs(dot(right,centre))-dot(abs(right),halfSize)>z+dz+.03 ||
+           abs(dot(down,centre))-dot(abs(down),halfSize)>.56*(z+dz)+.03)continue;
+        // Project all eight corners when wholly in front. A box crossing
+        // the lens plane covers the full viewport conservatively.
+        vec2 low=vec2(0),high=vec2(1919,1079);
+        if(z-dz>.02) {
+            vec2 pmin=vec2(1e12),pmax=-pmin;
+            for(int j=0;j<8;++j) {
+                vec3 q=mix(a,b,bvec3(j&1,j&2,j&4));
+                vec2 p=vec2(960,540)+974.*vec2(dot(right,q),dot(down,q))/dot(forward,q);
+                pmin=min(pmin,p);pmax=max(pmax,p);
+            }
+            low=max(low,pmin-1.);
+            high=min(high,pmax+1.);
+            if(any(greaterThan(low,high)))continue;
+        }
+        uvec2 start=uvec2(low)/binSide,end=uvec2(high)/binSide;
+        uvec2 span=end-start+1u;
+        for(uint j=gl_LocalInvocationIndex;j<span.x*span.y;j+=gl_WorkGroupSize.x) {
+            uvec2 bin=start+uvec2(j%span.x,j/span.x);
+            atomicOr(masks[screenWord(bin,column)],1u<<i);
+        }
+    }
+}

@@ -39,6 +39,7 @@ vkCmdBindPipeline
 vkCmdBindDescriptorSets
 vkCmdPushConstants
 vkCmdDispatch
+vkCmdFillBuffer
 vkCmdPipelineBarrier
 vkEndCommandBuffer
 vkQueueSubmit

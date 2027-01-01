@@ -816,10 +816,25 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
     add_custom_command(OUTPUT "${geography_shader}"
         COMMAND "${GLSL_VALIDATOR}" -V "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/geography.comp" -o "${geography_shader}"
         DEPENDS games/clearing/geography.comp games/clearing/chart.glsl games/clearing/pixel.glsl VERBATIM)
-    set(terrain_sources games/clearing/terrain.comp games/clearing/forest.glsl games/clearing/ground_cover.glsl games/clearing/litter_view.glsl games/clearing/fork.glsl
+    set(terrain_sources games/clearing/terrain.comp games/clearing/forest.glsl games/clearing/ground_cover.glsl games/clearing/litter_view.glsl games/clearing/fork.glsl games/clearing/terrain_push.glsl games/clearing/grove_bins.glsl
         games/clearing/rock_view.glsl games/clearing/strata_view.glsl games/clearing/chart.glsl
         games/clearing/chisel.glsl games/clearing/pixel.glsl)
     set(shared_shader "${CMAKE_CURRENT_BINARY_DIR}/shared.spv")
+    set(bin_shaders)
+    foreach(variant IN ITEMS grove_bins terrain-bins shared-bins)
+        set(output "${CMAKE_CURRENT_BINARY_DIR}/${variant}.spv")
+        set(input terrain.comp)
+        set(options -DSCREEN_BINS=1)
+        if(variant STREQUAL grove_bins)
+            set(input grove_bins.comp)
+        elseif(variant STREQUAL shared-bins)
+            list(APPEND options -DSHARED_SURVEY=1)
+        endif()
+        add_custom_command(OUTPUT "${output}"
+            COMMAND "${GLSL_VALIDATOR}" -V ${terrain_flags} ${options} "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/${input}" -o "${output}"
+            DEPENDS ${terrain_sources} games/clearing/grove_bins.comp VERBATIM)
+        list(APPEND bin_shaders "${output}")
+    endforeach()
     add_custom_command(OUTPUT "${shared_shader}"
         COMMAND "${GLSL_VALIDATOR}" -V ${terrain_flags} -DSHARED_SURVEY=1 "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/terrain.comp" -o "${shared_shader}"
         DEPENDS ${terrain_sources} VERBATIM)
@@ -910,7 +925,7 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
         DEPENDS benchmarks/fit_hits.comp games/clearing/chart.glsl VERBATIM)
     add_executable(joint_hits EXCLUDE_FROM_ALL benchmarks/joint_hits.cpp "${joint_shader}")
     target_link_libraries(joint_hits PRIVATE preview clearing user32)
-    add_library(clearing_host games/clearing/windows.cpp "${shared_shader}" "${terrain_shader}" "${geography_shader}" "${shader}" "${inspection}" ${raster})
+    add_library(clearing_host games/clearing/windows.cpp ${bin_shaders} "${shared_shader}" "${terrain_shader}" "${geography_shader}" "${shader}" "${inspection}" ${raster})
     target_link_libraries(clearing_host PRIVATE preview shared_session gdi32 user32 psapi winmm)
     if(MINGW AND VK_INCLUDE)
         find_program(DLLTOOL NAMES llvm-dlltool REQUIRED)
@@ -937,6 +952,7 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
                 COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${shader}" "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/woodland.spv"
                 COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${terrain_shader}" "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/terrain.spv"
                 COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${shared_shader}" "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/shared.spv"
+                COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${bin_shaders} "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/"
                 COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${geography_shader}" "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/geography.spv"
                 COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${inspection}" "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/inspection.spv"
                 COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${raster} "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/"

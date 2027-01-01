@@ -24,7 +24,7 @@ unsigned timestampBits{};
 double period{};
 bool pending{}, outdated{};
 FrameStats stats;
-bool timedRaster{};
+bool timedRaster{},timedBins{};
 
 void stamp(unsigned i, VkPipelineStageFlagBits stage) {
     if (queries)
@@ -32,7 +32,7 @@ void stamp(unsigned i, VkPipelineStageFlagBits stage) {
 }
 void startTiming() {
     stats = {};
-    timedRaster=false;
+    timedRaster=timedBins=false;
     stats.nodeBytes = nodeBytes;
     stats.reservedNodeBytes = reservedBytes;
     stats.localBytes = localBytes;
@@ -46,9 +46,10 @@ void readTiming() {
     if (!queries)
         return;
     uint64_t ticks[4]{};
-    check(vkGetQueryPoolResults(dev,queries,0,timedRaster?4:3,sizeof(ticks),ticks,sizeof(uint64_t),VK_QUERY_RESULT_64_BIT));
+    check(vkGetQueryPoolResults(dev,queries,0,(timedRaster||timedBins)?4:3,sizeof(ticks),ticks,sizeof(uint64_t),VK_QUERY_RESULT_64_BIT));
     uint64_t mask = UINT64_MAX >> (64-timestampBits);
     stats.computeMs = ((ticks[1]-ticks[0]) & mask)*period/1e6;
+    if(timedBins) stats.binMs=((ticks[3]-ticks[0]) & mask)*period/1e6;
     if(timedRaster) stats.rasterMs=((ticks[3]-ticks[0]) & mask)*period/1e6;
     stats.transferMs = ((ticks[2]-ticks[1]) & mask)*period/1e6;
 }

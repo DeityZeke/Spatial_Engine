@@ -119,7 +119,10 @@ struct Vulkan::Device {
     VkQueue queue{};
     VkDescriptorSetLayout layout{};
     VkPipelineLayout pipelineLayout{};
-    VkPipeline pipeline{};
+    VkPipeline pipeline{},binPipeline{};
+    VkShaderModule binModule{};
+    unsigned binGroups{};
+    VkDeviceSize binBytes{};
     VkShaderModule shader{};
     VkDescriptorPool descriptors{};
     VkDescriptorSet set{};
@@ -138,7 +141,7 @@ struct Vulkan::Device {
     size_t wordAllocation{};
     bool wordLocal{};
     std::optional<TerrainFrame> terrain;
-    void init(const char *path, HWND window, std::span<const uint32_t> storage,const char *prefix,size_t pageWords) {
+    void init(const char *path, HWND window, std::span<const uint32_t> storage,const char *prefix,size_t pageWords,ScreenPass bins) {
         auto startup=std::getenv("SPATIAL_STARTUP");
         bool timing=startup && std::string_view(startup)=="1" &&
             (std::string_view(path).ends_with("terrain.spv") || std::string_view(path).ends_with("shared.spv") ||
@@ -241,6 +244,15 @@ struct Vulkan::Device {
                           : i      ? (immutable ? storage.size_bytes()+4*pageWords : nodeCapacity * sizeof(Node))
                                    : width * height * (terrain ? 8 : 4);
             buffer.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+            if(i==3 && bins.shader) {
+                binGroups=bins.groups;
+                binBytes=VkDeviceSize((width+bins.tile-1)/bins.tile)*((height+bins.tile-1)/bins.tile)
+                         *bins.wordsPerTile*sizeof(uint32_t);
+                if(binBytes>props.limits.maxStorageBufferRange)
+                    throw std::invalid_argument("Screen tiles exceed device storage range");
+                buffer.size=std::max(buffer.size,binBytes);
+                buffer.usage|=VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+            }
             if(i==5) buffer.usage|=VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
             if (pull && i==1) buffer.usage|=VK_BUFFER_USAGE_INDEX_BUFFER_BIT |
                 VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
@@ -258,7 +270,10 @@ struct Vulkan::Device {
             if (output)
                 flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
             unsigned preferred = i || output ? VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT : VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
-            if ((prefix && i==4) || i==5) preferred=VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
+            // All-frame verification reads back through the HUD staging
+            // buffer. Avoid thousands of uncached PCIe reads per image.
+            if (((prefix || std::getenv("SPATIAL_ROUTE_VERIFY")) && i==4) || i==5)
+                preferred=VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
             unsigned choice = mem.memoryTypeCount;
             for (unsigned j = 0; j < mem.memoryTypeCount; ++j) {
                 unsigned supported = mem.memoryTypes[j].propertyFlags;
@@ -349,7 +364,16 @@ struct Vulkan::Device {
         cp.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
         cp.stage.module = shader;
         cp.stage.pName = "main";
+        VkSpecializationMapEntry tile{0,0,sizeof(bins.tile)};
+        VkSpecializationInfo sizeInfo{1,&tile,sizeof(bins.tile),&bins.tile};
         auto pipelineStart=mark();
+        if(bins.shader) {
+            binModule=moduleFrom(bins.shader);
+            cp.stage.pSpecializationInfo=&sizeInfo;
+            cp.stage.module=binModule;
+            check(vkCreateComputePipelines(dev,VK_NULL_HANDLE,1,&cp,nullptr,&binPipeline));
+            cp.stage.module=shader;
+        }
         check(vkCreateComputePipelines(dev, VK_NULL_HANDLE, 1, &cp, nullptr, &pipeline));
         auto pipelineReady=mark();
         VkCommandPoolCreateInfo poolInfo{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
@@ -382,6 +406,8 @@ struct Vulkan::Device {
             vkDestroyPipeline(dev,cull,nullptr);
             vkDestroyShaderModule(dev,cullShader,nullptr);
             vkDestroyCommandPool(dev, pool, nullptr);
+            vkDestroyPipeline(dev,binPipeline,nullptr);
+            vkDestroyShaderModule(dev,binModule,nullptr);
             vkDestroyPipeline(dev, pipeline, nullptr);
             vkDestroyShaderModule(dev, shader, nullptr);
             vkDestroyPipelineLayout(dev, pipelineLayout, nullptr);
@@ -401,7 +427,7 @@ struct Vulkan::Device {
             vkDestroyInstance(instance, nullptr);
     }
 };
-Vulkan::Vulkan(const char *path, void *window, std::span<const uint32_t> storage,const char *prefix,size_t pageWords,bool modular,size_t primitiveCapacity,Presentation policy,Retention retention)
+Vulkan::Vulkan(const char *path, void *window, std::span<const uint32_t> storage,const char *prefix,size_t pageWords,bool modular,size_t primitiveCapacity,Presentation policy,Retention retention,ScreenPass bins)
     : device(std::make_unique<Device>()) {
     if(modular && (!prefix || pageWords || !storage.empty())) throw std::invalid_argument("Invalid modular scene");
     if(primitiveCapacity<maxNodes/2 || primitiveCapacity>65536) throw std::invalid_argument("Invalid preview capacity");
@@ -412,7 +438,10 @@ Vulkan::Vulkan(const char *path, void *window, std::span<const uint32_t> storage
         if(!window || !pageWords || prefix || modular)throw std::invalid_argument("Invalid retained terrain pipeline");
         device->terrain.emplace();
     }
-    device->init(path, static_cast<HWND>(window),storage,prefix,pageWords);
+    if(bins.shader && (!pageWords || prefix || modular || !bins.groups || bins.groups>65535 ||
+                       !bins.wordsPerTile || (bins.tile!=8 && bins.tile!=16 && bins.tile!=32)))
+        throw std::invalid_argument("Invalid screen candidate pass");
+    device->init(path, static_cast<HWND>(window),storage,prefix,pageWords,bins);
 }
 size_t Vulkan::place(std::span<const Instance> instances) { return device->place(instances); }
 bool Vulkan::indirect() const { return device->indirect; }
@@ -884,9 +913,26 @@ std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> 
         d.timedRaster=true;
         d.stamp(3,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
     }
-    vkCmdBindPipeline(d.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, d.pipeline);
-    vkCmdBindDescriptorSets(d.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, d.pipelineLayout, 0, 1, &d.set, 0,
-                            nullptr);
+    vkCmdBindDescriptorSets(d.cmd,VK_PIPELINE_BIND_POINT_COMPUTE,d.pipelineLayout,0,1,&d.set,0,nullptr);
+    if(d.binPipeline && !d.stats.reusedScene) {
+        // No host round trip. Retire the previous frame before reusing this
+        // scratch space, then publish all atomic updates to the main shader.
+        vkCmdFillBuffer(d.cmd,d.buffers[3].handle,0,d.binBytes,0);
+        VkMemoryBarrier barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+        barrier.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;
+        barrier.dstAccessMask=VK_ACCESS_SHADER_READ_BIT|VK_ACCESS_SHADER_WRITE_BIT;
+        vkCmdPipelineBarrier(d.cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                             0,1,&barrier,0,nullptr,0,nullptr);
+        vkCmdBindPipeline(d.cmd,VK_PIPELINE_BIND_POINT_COMPUTE,d.binPipeline);
+        vkCmdDispatch(d.cmd,d.binGroups,1,1);
+        barrier.srcAccessMask=VK_ACCESS_SHADER_WRITE_BIT;
+        barrier.dstAccessMask=VK_ACCESS_SHADER_READ_BIT;
+        vkCmdPipelineBarrier(d.cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                             0,1,&barrier,0,nullptr,0,nullptr);
+        d.timedBins=true;
+        d.stamp(3,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
+    }
+    vkCmdBindPipeline(d.cmd,VK_PIPELINE_BIND_POINT_COMPUTE,d.pipeline);
     vkCmdDispatch(d.cmd, width / 8, height / 8, 1);
     d.stamp(1,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
     if (d.surface)

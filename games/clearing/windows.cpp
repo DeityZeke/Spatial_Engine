@@ -4688,6 +4688,17 @@ int play(Style style, int argc, char **argv) {
         bool geography=geoStudy || (argc==2 && std::string_view(argv[1])=="--geography");
         auto shader = (dir / (session?"shared.spv":geography?"geography.spv":terrain ? "terrain.spv" : modular ? "modules.comp.spv" : yard ? "yard.comp.spv" : surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
         if(rayStudy)shader=(dir/"survey-rays.spv").string();
+        preview::ScreenPass bins;
+        auto binShader=(dir/"grove_bins.spv").string();
+        if(session || route || (argc==2 && std::string_view(argv[1])=="--terrain")) {
+            if(auto b=std::getenv("SPATIAL_SCREEN");b && std::string_view(b)!="0") {
+                std::string_view size=b;
+                if(size!="8" && size!="16" && size!="32")
+                    throw std::invalid_argument("SPATIAL_SCREEN expects 0, 8, 16 or 32");
+                shader=(dir/(session?"shared-bins.spv":"terrain-bins.spv")).string();
+                bins={binShader.c_str(),size=="8"?8u:size=="16"?16u:32u,64,75*75};
+            }
+        }
         auto prefix=(dir/(modular?"modules":yard?"yard":"surface")).string();
         if (argc == 2 && std::string(argv[1]) == "--array-bench") {
             Vulkan renderer(shader.c_str());
@@ -4834,7 +4845,7 @@ int play(Style style, int argc, char **argv) {
                 bool retain=(session || route || (argc==2 && std::string_view(argv[1])=="--terrain")) &&
                             (!option || std::string_view(option)!="0");
                 backend = std::make_unique<Vulkan>(shader.c_str(),display.win,fixed,(modular||surfaces)?prefix.c_str():nullptr,pages,modular,capacity,policy,
-                                                   retain?preview::Retention::terrain:preview::Retention::none);
+                                                   retain?preview::Retention::terrain:preview::Retention::none,bins);
             } catch (const std::exception &e) {
                 if (route || paceTerrain || paceOak || wallCheck || lightCheck || moduleCheck || renderBench || assetCheck || compare || yardCheck || (requested && std::string_view(requested)=="gpu"))
                     throw;
@@ -4842,7 +4853,7 @@ int play(Style style, int argc, char **argv) {
             }
         }
         if (!backend)
-            backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,fixed,(modular||surfaces)?prefix.c_str():nullptr,pages,modular,capacity);
+            backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,fixed,(modular||surfaces)?prefix.c_str():nullptr,pages,modular,capacity,preview::Presentation::fifo,preview::Retention::none,bins);
         if(terrain)Display::publishAtlas(g,*backend,assets.words);
         startup.backend=startup.mark();
         if(yard) {

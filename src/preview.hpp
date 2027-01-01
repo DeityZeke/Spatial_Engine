@@ -54,7 +54,7 @@ struct ScenePage {
     size_t capacity; // primitives
 };
 struct FrameStats {
-    double rasterMs{};
+    double rasterMs{},binMs{};
     double computeMs{-1}, transferMs{-1}, waitMs{}, acquireMs{}, submitMs{}, presentMs{}, overlayMs{};
     size_t nodeBytes{}, reservedNodeBytes{}, overlayBytes{}, readbackBytes{}, localBytes{};
     unsigned images{},candidates{},visible{},triangles{},coarse{};
@@ -63,6 +63,13 @@ struct FrameStats {
     size_t regionBytes{};
     double regionBuildMs{},selectionMs{};
     bool reusedScene{};
+};
+// Optional compute preparation for a page-backed view. Both modules
+// specialize constant 0 to the tile side. Binding 3 is zeroed before
+// each fresh view and is reserved for their shared candidate masks.
+struct ScreenPass {
+    const char *shader{};
+    unsigned tile{},wordsPerTile{},groups{};
 };
 class Vulkan {
     struct Device;
@@ -75,7 +82,7 @@ class Vulkan {
     explicit Vulkan(const char *shader, void *window = nullptr, std::span<const uint32_t> storage = {},
                     const char *rasterPrefix = nullptr,size_t pageWords = 0,bool modular = false,
                     size_t primitiveCapacity = 32768,Presentation policy=Presentation::fifo,
-                    Retention retention=Retention::none);
+                    Retention retention=Retention::none,ScreenPass bins={});
     Presentation policy() const;
     size_t place(std::span<const Instance>);
     bool indirect() const;

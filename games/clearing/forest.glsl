@@ -1,5 +1,9 @@
 // Spatial columns index overlapping instances. Geometry is shared between
 // rotations and sizes. Traverse empty bricks before occupied cells.
+#ifdef SCREEN_BINS
+#include "grove_bins.glsl"
+layout(std430,binding=3) readonly buffer Bins {uint masks[];};
+#endif
 float treeReal(int i){return uintBitsToFloat(words[i]);}
 vec3 treeVector(int i){return vec3(treeReal(i),treeReal(i+1),treeReal(i+2));}
 vec3 treeInverse(vec3 d) {
@@ -251,11 +255,21 @@ bool groveRay(vec3 start,vec3 ray,bool occlusion,inout float hit,out TreePixel s
         int count=int(words[tileBase+1]);
         vec2 y=start.y+ray.y*vec2(t,next);
         if(count>0 && (max(y.x,y.y)<treeReal(tileBase+2) || min(y.x,y.y)>treeReal(tileBase+3)))count=0;
+#ifdef SCREEN_BINS
+        uint possible=~0u;
+        if(!occlusion && styleFlags>=8. && count>0 && count<=32) {
+            possible=masks[screenWord(gl_GlobalInvocationID.xy/binSide,tileId)];
+            if(possible==0u)count=0;
+        }
+#endif
         int offset=felled?int(words[heads+tile]):0;
         int added=offset==0?0:int(words[heads+offset]);
         if(count+added>0) {
             int first=base+int(words[tileBase]);
             [[dont_unroll]] for(int k=0;k<count+added;k++){
+#ifdef SCREEN_BINS
+                if(k<count && (possible&(1u<<(k&31)))==0u)continue;
+#endif
                 int record;
                 if(k<count)record=base+int(words[first+k]);
                 else record=logs+int(words[heads+offset+1+k-count]);
