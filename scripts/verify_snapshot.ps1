@@ -18,5 +18,16 @@ foreach($line in $items){
     if((Get-FileHash -LiteralPath $file.FullName).Hash -ne $hash){throw "$name changed"}
     "Verified $name"
 }
+# This separate archive was created during cleanup. It does not alter the
+# signed-off contents of the original read-only directory.
+$extra=Join-Path $root 'snapshots/experimental_12_31_26_supplement.zip'
+if(Test-Path -LiteralPath $extra){
+    $item=Get-Item -LiteralPath $extra
+    if(!$item.IsReadOnly -or (Get-FileHash -LiteralPath $extra).Hash -ne 'DA5DBA1247FFF8442B67322BD4AD35798B2CE129D5C308A92843CC65F448945E'){
+        throw 'The supplemental recovery archive changed'
+    }
+    'Verified experimental_12_31_26_supplement.zip'
+}else{
+    'The separate cleanup supplement is absent. Its digest is in docs/Pre_C3.md.'
+}
 if(!$Full){'Use -Full to rehash the two local evidence archives too.'}
-
