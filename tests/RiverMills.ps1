@@ -5,10 +5,12 @@ param(
     [ValidateSet('Embedded','Listen','Dedicated','Studio')][string]$Mode='Embedded',
     [switch]$Traditional,
     [switch]$Objects,
+    [switch]$Entry,
     [switch]$Profile
 )
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'DesktopProbe.ps1')
+if($Entry -and (!$Objects -or $Mode -ne 'Studio' -or $Profile)){throw 'Use -Entry with -Mode Studio -Objects'}
 if($Profile -and $Mode -ne 'Embedded' -and !($Objects -and $Mode -eq 'Studio')){throw 'Use -Profile with Embedded or Studio objects'}
 $Build=(Resolve-Path -LiteralPath $Build).Path
 $root=New-Item -ItemType Directory -Path (Join-Path $Build ("mill-$Mode-"+[guid]::NewGuid().ToString("N")))
@@ -161,9 +163,25 @@ try {
         return
     }
     if($Mode -eq 'Studio'){
+        if($Entry){
+            # Isolate this extra binding and comparison plan from the installed game.
+            $package=New-Item -Type Directory -Path "$root/package"
+            Copy-Item -LiteralPath "$Build/objects" -Destination $package.FullName -Recurse
+            Get-ChildItem -LiteralPath $Build -File | Where-Object {
+                $_.Name -eq 'A_Simple_Little_World.exe' -or $_.Extension -in '.spv','.asl','.mills'
+            } | Copy-Item -Destination $package.FullName
+            $game="$package/A_Simple_Little_World.exe"
+            $path="$package/objects/materials.txt"
+            $catalogue=[IO.File]::ReadAllText($path).Replace([string][char]13,'')
+            if(!$catalogue.StartsWith("MATERIALS1 24`n")){throw 'Unexpected catalogue'}
+            $catalogue=$catalogue.Replace('MATERIALS1 24','MATERIALS1 25').Replace('FOCUS1 5',"landing.mvx 3 17 timber 18 timber 11 brass`nFOCUS1 6`nlanding.mvx 0.5 0.23 0.50")
+            [IO.File]::WriteAllText($path,$catalogue)
+            [IO.File]::WriteAllText("$package/objects/finishes.plan","WORKSHOP1 1`n761 landing.mvx 3.65 -2.7 0`n")
+        }
         $a=Start-MillViewer studio --studio
         Wait-MillEvent $a 'Generation 2'
-        . (Join-Path $PSScriptRoot 'ObjectStudio.ps1')
+        if($Entry){. (Join-Path $PSScriptRoot 'EntryStudy.ps1')}
+        else{. (Join-Path $PSScriptRoot 'ObjectStudio.ps1')}
         Exit-MillViewer $a
         Write-Host 'Object Studio graphical checks passed'
         return

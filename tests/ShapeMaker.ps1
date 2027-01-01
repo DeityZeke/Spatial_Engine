@@ -219,5 +219,48 @@ switch($item) {
         Select-MakerMaterial 24
         Set-MakerBrush 6 7 6 -3 110 -3
     }
+    landing {
+        # Two routes to the same quarter-metre threshold. The high X end
+        # meets the deck. Keep a 108-cell opening between the jambs.
+        Select-MakerMaterial 18
+        foreach($z in -120,-4,112){
+            Set-MakerBrush 64 26 8 -64 0 $z
+            Set-MakerBrush 10 126 8 -64 0 $z
+        }
+        foreach($x in -52,-26){Set-MakerBrush 6 10 224 $x 16 -112}
+        Select-MakerMaterial 17
+        foreach($x in -64,-48,-32,-16){
+            Set-MakerBrush 16 6 240 $x 26 -120
+        }
+        # The stair has a 16-cell intermediate step, then a flush tread.
+        foreach($x in 0,32){
+            Select-MakerMaterial 18
+            $rise=if($x){16}else{32}
+            foreach($z in -120,-4){Set-MakerBrush 32 ($rise-6) 8 $x 0 $z}
+            Set-MakerBrush 6 ($rise-6) 108 $x 0 -112
+            Select-MakerMaterial 17
+            Set-MakerBrush 32 6 124 $x ($rise-6) -120
+        }
+        Invoke-MakerButton 6
+        Save-MakerImage 'treads'
+        foreach($z in 4,62){
+            Select-MakerProfile 0
+            Select-MakerMaterial 17
+            Set-MakerBrush 64 32 58 0 0 $z
+            Invoke-MakerShapeOperation 4 64 4 1 @(64,32,58) @(0,0,$z) "ramp-$z"
+        }
+        Select-MakerProfile 0
+        foreach($z in -120,-4,112){
+            Select-MakerMaterial 17
+            Set-MakerBrush 14 5 12 -66 126 ($z-2)
+            Set-MakerBrush 14 9 12 -66 32 ($z-2)
+            Select-MakerMaterial 11
+            Set-MakerBrush 2 4 4 -54 114 ($z+2)
+        }
+        Select-MakerMaterial 18
+        Invoke-MakerButton 9
+        Set-MakerBrush 5 1 240 -53 31 -120
+        Invoke-MakerButton 6
+    }
     default {throw "Unknown design $item"}
 }

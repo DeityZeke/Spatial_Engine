@@ -11,7 +11,7 @@ void shapingControls(const Path &folder) {
         check(false);
     };
     for(auto name:{"blank","single","octagon","selected","sixteen","tool-grip","stone","seat","glazed",
-                   "half-glaze","s-stem","blade","flat-petal","cup","blossom","bowl","trestle","terrace"}) {
+                   "half-glaze","s-stem","blade","flat-petal","cup","blossom","bowl","trestle","terrace","landing"}) {
         auto m=read(name);
         auto bytes=encode(m);
         auto copy=decodeAsset(bytes);
@@ -20,6 +20,21 @@ void shapingControls(const Path &folder) {
         std::cout<<name<<" cells "<<m.cells<<" volume "<<actualVolume(m)<<" faces "<<boundary(m).size()
             <<" finished "<<m.finish.size()<<" bytes "<<bytes.size()<<" blocks "<<m.chunks.size()<<" connected groups "<<n<<'\n';
         check(n==(View(name)=="terrace"?3u:1u));
+    }
+    {
+        auto landing=read("landing");
+        Scene::Instance frame{1,0,0,{},{Vec{-1,0,-1},Vec{1,1.1,1}}};
+        auto level=[&](double x,double z,double expected) {
+            auto hit=Scene::probe(frame,landing,{},Vec{x/128.,1.,z/128.},Vec{0,-1,0},1.5);
+            check(hit && std::abs((1-hit->distance)*128-expected)<1.e-5);
+        };
+        for(int i=0;i<64;++i) {
+            double x=i+.375;
+            level(x,-40.3,i<32?32:16);
+            for(double z:{61.875,62.125})level(x,z,32-x*.5);
+        }
+        for(double z:{-40.3,61.875,62.125})level(-20.5,z,32);
+        std::cout<<"195 tread, slope seam and threshold heights passed\n";
     }
     auto m=read("blank");
     auto skin=boundary(m);
