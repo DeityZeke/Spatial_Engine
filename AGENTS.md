@@ -2,12 +2,19 @@
 
 Read the [documentation map](README.md#3-documentation-map) and the relevant sections of the [canonical master v0.3](docs/Spatial_Engine_Design_v0.3.md) and its companions. [Project memory](PROJECT_MEMORY/README.md) holds resumable notes. Check the current files before relying on a handoff.
 
+## Active product and preservation
+
+- Keep `snapshots/experimental_12_31_26` immutable. Never edit, build, format, index, migrate, package or discover tests there. [Recovery and exclusions](docs/Pre_C3.md) cover the local tag and archive. Run `scripts/verify_snapshot.ps1` on this checkout at integration boundaries. Never require a snapshot to build, run or test the product.
+- Start Spatial Engine at `0.1.0:0` in [version.hpp](engine/version.hpp). Increment the counter after the colon for tweaks, patches and tuning. A feature advances the third component and resets that counter, for example `0.1.1:0`. Keep CMake's numeric version in sync. Save, wire, asset and recipe versions evolve independently.
+- A Simple Little World is the single graphical game. Use Play.cmd and open World Laboratory with F10. Server.cmd runs its authority alone. Keep the grid and mesh modes in one client. Use real shared stations for new interactions. Keep earlier comparison scenes as controls while migrating ownership.
+- Work vertically from an actual playable action. Check [migration coverage](docs/C3_Migration.md), reuse engine services, implement only missing relationships and return to the same action. Place compiled definitions under game, authority in server/application, protocol and replication in network, and UI and renderer in client. Give new stations stable IDs, bounded physical owners, explicit reset and save semantics, and tests for passive observation, return and failure. Keep the engine independent of game recipes.
+
 ## Development scope
 
-- Use [the agreed project baseline](docs/decisions/Initial_Project_Direction.md). Start with C++20, using C where useful. Develop on Windows first and keep Linux portability from the outset. The custom renderer targets Vulkan first. Keep headless services independent and plan for eventual server authority.
-- Start each change with the selected capabilities, owners, supported operations, failure cases and guarantees. Keep both [games](games/README.md) as clients. Keep standalone mathematics, spatial services, optional modules and host integration separable.
+- Use [the agreed project baseline](docs/decisions/Initial_Project_Direction.md). Start with C++20, using C where useful. Develop on Windows first and keep Linux portability from the outset. The custom renderer targets Vulkan first. Keep headless services independent of display and input.
+- Start each change with the selected capabilities, owners, supported operations, failure cases and guarantees. Keep the [game](games/README.md) a client. Keep standalone mathematics, spatial services, optional modules and host integration separable.
 - Treat pseudocode as illustration. Choose libraries, data structures, memory layout, coordinate formats, concurrency, numerical methods and hardware acceleration by evidence. No prescribed tree, bricks, DAG, BVH, cuboid scheme, ECS, execution device, universal backend or solver. No existing engine or sibling project is required.
-- Keep weather consequences driven by [shared state and interactions](docs/Environmental_and_Resource_Systems.md#emergent-world-scenarios). The owner will select the microvoxel game's working scale after comparing the four candidates. Preserve the finer engine capability.
+- Keep weather consequences driven by [shared state and interactions](docs/Environmental_and_Resource_Systems.md#emergent-world-scenarios). The owner will select the game's working scale after comparing the four candidates. Preserve the finer engine capability.
 - Test compact large worlds and demanding local activity separately. Include conventional geometry and mixed scenes when designing shared services. Avoid allocation or update loops proportional to all possible addresses.
 
 ## Development cycle
@@ -16,15 +23,15 @@ Read the [documentation map](README.md#3-documentation-map) and the relevant sec
 2. Implement incrementally. Check correctness and failure handling, then profile the complete workload. Prefer the simplest candidate meeting the service and scaling goals. Challenge proposals when measurements warrant it.
 3. Keep [hypotheses](docs/research/README.md), [run artifacts](benchmarks/results/README.md) and [decisions](docs/Architecture_Decisions.md) separate. Preserve IDs and history. Record untested assumptions and limitations.
 4. Update the companion that owns a changed contract and the affected rows of the [implementation status register](docs/Implementation_Status.md). Link related documents to the evidence. Flag conflicts with the master for deliberate revision. Never silently weaken its guarantees.
-5. Open, play and visually inspect playable or visual changes before handing them back. Exercise shared scenarios in both games. Fix obvious issues and repeat the affected checks. Record meaningful progress, limitations and owner guidance in [project memory](PROJECT_MEMORY/README.md).
+5. Open, play and visually inspect playable or visual changes before handing them back. Exercise both geometry paths and embedded and networked authority as applicable. Fix obvious issues and repeat the affected checks. Record meaningful progress, limitations and owner guidance in [project memory](PROJECT_MEMORY/README.md).
 
 ## Engine integration for playable experiments
 
 For mechanics, consult the [spatial integration review](docs/Physics_and_Spatial_Services.md). Preserve standalone numerical controls and compare them with engine-backed trials. Reuse engine frames, addressing, geometry providers, bounds queries and change history before adding spatial facilities. Keep impulses, material response and mechanical constraints with the solver. A contact group or sleeping cache is derived work and cannot become a second authority for occupancy, object identity or world revisions.
 
-Identify engine mechanisms and application policy first. Prototype at the simplest suitable boundary and verify behaviour against a baseline. A temporary game implementation is fine if the handoff records its limits and intended extraction or replacement. Promote proven reusable mechanisms into optional engine modules, test them headlessly without a game or renderer, and have both games consume them. Keep scenario configuration, controls, art and gameplay consequences with the application. Test failures before publication across all coupled participants.
+Identify engine mechanisms and application policy first. Prototype at the simplest suitable boundary and verify behaviour against a baseline. A temporary game implementation is fine if the handoff records its limits and intended extraction or replacement. Promote proven reusable mechanisms into optional engine modules, test them headlessly without a game or renderer, and have the game consume them. Keep scenario configuration, controls, art and gameplay consequences with the application. Test failures before publication across all coupled participants.
 
-Report maturity per capability. **Explored** means an idea or experiment exists. **Demonstrated** means a playable scenario exercises it. **Integrated** means another application can call it through public engine interfaces. **Verified** means independent tests check the stated contracts within documented bounds. Running the same scenario in two games establishes demonstration only. Record remaining approximations and evidence gaps.
+Report maturity per capability. **Explored** means an idea or experiment exists. **Demonstrated** means a playable scenario exercises it. **Integrated** means another application can call it through public engine interfaces. **Verified** means independent tests check the stated contracts within documented bounds. Running the same scenario in two modes establishes demonstration only. Record remaining approximations and evidence gaps.
 
 ## Game asset authoring
 
