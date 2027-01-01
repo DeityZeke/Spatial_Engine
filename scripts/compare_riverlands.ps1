@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $ref = @(Import-Csv -LiteralPath (Join-Path $Before 'frames.csv'))
 $test = @(Import-Csv -LiteralPath (Join-Path $After 'frames.csv'))
-if ($ref.Count -ne 816 -or $ref.Count -ne $test.Count) { throw 'Incomplete Riverlands route' }
+if ($ref.Count -notin 816,1308 -or $ref.Count -ne $test.Count) { throw 'Incomplete Riverlands route' }
 for ($i=0; $i -lt $ref.Count; $i++) {
     foreach ($field in 'scene','frame','x','y','z','yaw','pitch','mode') {
         if ($ref[$i].$field -cne $test[$i].$field) { throw "Different $field at row $i" }
@@ -18,7 +18,8 @@ for ($i=0; $i -lt $ref.Count; $i++) {
 if ($Photos) {
     $a = @(Get-ChildItem -LiteralPath $Before -File -Filter '*.ppm')
     $b = @(Get-ChildItem -LiteralPath $After -File -Filter '*.ppm')
-    if ($a.Count -ne 20 -or $b.Count -ne 20) { throw 'Expected 20 captures per route' }
+    $count = if ($ref.Count -eq 1308) { 24 } else { 20 }
+    if ($a.Count -ne $count -or $b.Count -ne $count) { throw "Expected $count captures per route" }
     foreach ($image in $a) {
         $match = Join-Path $After $image.Name
         if ((Get-FileHash -LiteralPath $image.FullName).Hash -ne (Get-FileHash -LiteralPath $match).Hash) {
@@ -49,6 +50,9 @@ foreach ($version in 'before','after') {
             hits = ($samples | Measure-Object hit -Sum).Sum
             upload_B = ($samples | Measure-Object upload_B -Sum).Sum
             allocated_B = $first.allocated_B
+            predicted = if ($first.PSObject.Properties['queued']) { ($phase.Group | Measure-Object queued -Sum).Sum }
+            admitted = if ($first.PSObject.Properties['used']) { ($phase.Group | Measure-Object used -Sum).Sum }
+            discarded = if ($first.PSObject.Properties['discarded']) { ($phase.Group | Measure-Object discarded -Sum).Sum }
         }
     }
 }

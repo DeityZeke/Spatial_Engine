@@ -209,6 +209,8 @@ struct Game {
     std::optional<SpillLab> spill;
     std::optional<NaturalLab> valley;
     std::unique_ptr<Terrain> terrain;
+    Terrain::Stream terrainStream;
+    bool predictTerrain{};
     std::unique_ptr<shared::SharedPlay> session;
     std::shared_ptr<const forest::Stand> grove;
     HarvestTool axe;
@@ -4692,6 +4694,9 @@ int play(Style style, int argc, char **argv) {
         }
         TerrainStartup startup(terrain || geography);
         Game g{style};
+        const auto predict=std::getenv("SPATIAL_STREAM");
+        g.predictTerrain=(session || route || (argc==2 && std::string_view(argv[1])=="--terrain")) &&
+                         (!predict || std::string_view(predict)!="0");
         inspection::Assets assets;
         startup.game=startup.mark();
         if(geography) {

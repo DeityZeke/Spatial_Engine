@@ -3,6 +3,8 @@
 #include "ground_follow.hpp"
 #include "cold_jobs.hpp"
 #include <bit>
+#include <chrono>
+#include <limits>
 #include <numbers>
 #include <set>
 #include <type_traits>
@@ -174,7 +176,115 @@ std::vector<uint32_t> Terrain::atlas(const Geology &g) {
     });
     return result;
 }
+void Terrain::packPage(Page &p,const Geology &ground,int x,int z,int low,bool admit,bool reuse) {
+    p.changed=p.dirty;
+    if(admit) p.changed|=1u<<bands;
+    auto needed=[&](int y) {
+        return admit || (!reuse && p.low!=low) || y<p.low || y>=p.low+height ||
+               (p.dirty&(1u<<(ring(y)/slab)));
+    };
+    std::array<Rock,tile*tile*height> material;
+    for(int y=low;y<low+height;) {
+        if(!needed(y)) {y+=slab;continue;}
+        int first=y;
+        do {
+            p.changed|=1u<<(ring(y)/slab);
+            y+=slab;
+        } while(y<low+height && needed(y));
+        int h=y-first;
+        std::array<float,tile*tile> elevations;
+        ground.fill(x,first,z,tile,h,tile,std::span(material).first(tile*tile*h),
+                    admit?std::span<float>(elevations):std::span<float>{});
+        if(admit) for(unsigned a=0;a<elevations.size();a++) {
+            int i=x+int(a%tile),j=z+int(a/tile);
+            if(ground.riverlands() && (i< -2000 || i>=2000 || j< -2000 || j>=2000))
+                elevations[a]=float(station(ground,i,j));
+            p.words[bands*slabWords+a]=std::bit_cast<uint32_t>(elevations[a]);
+        }
+        for(int k=0;k<tile;k++) for(int i=0;i<tile;i++) for(int j=0;j<h;j+=8) {
+            uint32_t bits=0;
+            for(int b=0;b<8;++b) bits|=unsigned(material[i+tile*(j+b+h*k)])<<(4*b);
+            p.words[address(i,first+j,k)]=bits;
+        }
+    }
+    p.x=x;p.z=z;p.low=low;p.ready=true;p.dirty=0;
+}
 std::vector<unsigned> Terrain::prepare(Vec eye) {
+    return prepareWindow(eye,nullptr);
+}
+std::vector<unsigned> Terrain::prepareMoving(Vec eye,Stream &stream) {
+    auto &stats=stream.arrivals;
+    auto &wanted=stream.wanted;
+    auto &ready=stream.ready;
+    auto &job=stream.job;
+    unsigned pending=stats.pending;
+    stats={};
+    const Stream::Recipe recipe{ground.extent(),ground.depth(),ground.seed(),ground.regionSeed(),
+                                ground.organic(),ground.layout()};
+    auto discard=[&] {
+        stats.discarded+=unsigned(ready.size())-stats.used;
+        std::vector<Page>().swap(ready);
+        wanted.reset();
+    };
+    // Never join an unfinished strip on a miss, a reversal or a reload.
+    if(job.valid() && job.wait_for(std::chrono::seconds(0))==std::future_status::ready) {
+        try {ready=job.get();}
+        catch(const std::bad_alloc &) {stats.discarded+=pending;wanted.reset();}
+        pending=0;
+    }
+    if(!ready.empty() && wanted->recipe!=recipe)discard();
+    auto changed=prepareWindow(eye,&stream);
+    if(stats.used)discard();
+
+    auto last=stream.last;
+    stream.last=eye;
+    stats.pending=pending;
+    if(!last || job.valid())return changed;
+    auto delta=eye-*last;
+    // Jumps have no predictive value. At ordinary speeds start as soon as
+    // the view moves, before its centre crosses the next page boundary.
+    if(std::max(std::abs(delta.x),std::abs(delta.z))>tile)return changed;
+    // A diagonal view often crosses the two edges on different frames.
+    // Forecast both only when the next step into each strip is simultaneous.
+    // The exact lower boundary still belongs to the current half-open tile.
+    auto crossing=[](double p,double v){
+        if(v>1.e-6)return std::ceil((base(p)+tile-p)/v);
+        if(v< -1.e-6)return std::floor((p-base(p))/-v)+1.;
+        return std::numeric_limits<double>::infinity();
+    };
+    double tx=crossing(eye.x,delta.x),tz=crossing(eye.z,delta.z);
+    if(!std::isfinite(std::min(tx,tz)))return changed;
+    Stream::Strip next{recipe,base(eye.x)-span/2,base(eye.z)-span/2,low,
+                       tx>tz?0:(delta.x>0?tile:-tile),tz>tx?0:(delta.z>0?tile:-tile),bool(uplands)};
+    if(wanted==next)return changed;
+    if(wanted)discard();
+    // Target only the newly exposed edge(s). Absolute coordinates, not
+    // ring addresses, identify predictions on the far side of a wrap.
+    std::array<std::pair<int,int>,Stream::limit> sites;
+    unsigned n=0;
+    for(int z=next.z+next.dz;z<next.z+next.dz+span;z+=tile)
+        for(int x=next.x+next.dx;x<next.x+next.dx+span;x+=tile) {
+            if(x>=next.x && x<next.x+span && z>=next.z && z<next.z+span)continue;
+            if(uplands && Uplands::contains({double(x),0,double(z)},-tile))continue;
+            sites[n++]={x,z};
+        }
+    if(!n)return changed;
+    try {
+        job=std::async(std::launch::async,[next,sites,n]{
+            const auto &r=next.recipe;
+            const Geology source(r.extent,r.depth,r.seed,r.region,r.organic,r.layout);
+            std::vector<Page> strip(n);
+            for(unsigned i=0;i<n;++i)
+                packPage(strip[i],source,sites[i].first,sites[i].second,next.low,true,true);
+            return strip;
+        });
+        wanted=next;
+        stats.queued=stats.pending=n;
+    } catch(const std::system_error &) {} // Optional work. Caller can fill on demand.
+      catch(const std::bad_alloc &) {}
+    return changed;
+}
+std::vector<unsigned> Terrain::prepareWindow(Vec eye,Stream *stream) {
     if(uplands && Uplands::contains(eye,80))uplands->admit(ground);
     if(!archive.empty() && std::max(std::abs(eye.x+96),std::abs(eye.z-672))<220)admitBasin();
     std::vector<unsigned> changed;
@@ -185,10 +295,20 @@ std::vector<unsigned> Terrain::prepare(Vec eye) {
         low=int(std::floor((eye.y+slab*.5)/slab))*slab-height/2;
     // Schedule in world order before writing the ring. Across one window
     // slot(x,z) is one-to-one, including across either signed axis.
-    struct Incoming {int x,z;bool admit;};
+    struct Incoming {int x,z;bool admit;const Page *prediction;};
     std::array<Incoming,slots> incoming;
     unsigned cold=0;
     int x0=base(eye.x)-span/2,z0=base(eye.z)-span/2;
+    std::array<const Page *,slots> forecast{};
+    if(stream && !stream->ready.empty() &&
+       (stream->wanted->x!=x0 || stream->wanted->z!=z0)) {
+        for(auto &p:stream->ready)if(p.low==low)forecast[slot(p.x,p.z)]=&p;
+        // Predictions never contain player edits. Only pages touching
+        // current cuts need the live provider, including after a rewind.
+        for(auto [x,y,z]:cuts)
+            if(x>=x0 && x<x0+span && z>=z0 && z<z0+span && y>=low && y<low+height)
+                forecast[slot(x,z)]=nullptr;
+    }
     for(int z=z0;z<z0+span;z+=tile) for(int x=x0;x<x0+span;x+=tile) {
         // The aligned regional lattice owns the entire vertical column.
         // Leave unrelated cached GEO1 slots untouched until needed again.
@@ -197,45 +317,22 @@ std::vector<unsigned> Terrain::prepare(Vec eye) {
         auto &p=pages[id];
         bool admit=!p.ready || p.x!=x || p.z!=z;
         if(!admit && !p.dirty && p.low==low) continue;
-        incoming[id]={x,z,admit};
+        const auto *prediction=admit?forecast[id]:nullptr;
+        if(prediction && (prediction->x!=x || prediction->z!=z))prediction=nullptr;
+        if(stream && admit) {
+            if(prediction)++stream->arrivals.used;
+            else ++stream->arrivals.missed;
+        }
+        incoming[id]={x,z,admit,prediction};
         changed.push_back(id);
         cold+=admit;
     }
     auto preparePage=[&](unsigned job) {
         auto id=changed[job];
-        auto [x,z,admit]=incoming[id];
+        auto [x,z,admit,prediction]=incoming[id];
         auto &p=pages[id];
-        p.changed=p.dirty;
-        if(admit) p.changed|=1u<<bands;
-        auto needed=[&](int y) {
-            return admit || (!reuseVertical && p.low!=low) || y<p.low || y>=p.low+height ||
-                   (p.dirty&(1u<<(ring(y)/slab)));
-        };
-        std::array<Rock,tile*tile*height> material;
-        for(int y=low;y<low+height;) {
-            if(!needed(y)) {y+=slab;continue;}
-            int first=y;
-            do {
-                p.changed|=1u<<(ring(y)/slab);
-                y+=slab;
-            } while(y<low+height && needed(y));
-            int h=y-first;
-            std::array<float,tile*tile> elevations;
-            ground.fill(x,first,z,tile,h,tile,std::span(material).first(tile*tile*h),
-                        admit?std::span<float>(elevations):std::span<float>{});
-            if(admit) for(unsigned a=0;a<elevations.size();a++) {
-                int i=x+int(a%tile),j=z+int(a/tile);
-                if(ground.riverlands() && (i< -2000 || i>=2000 || j< -2000 || j>=2000))
-                    elevations[a]=float(station(ground,i,j));
-                p.words[bands*slabWords+a]=std::bit_cast<uint32_t>(elevations[a]);
-            }
-            for(int k=0;k<tile;k++) for(int i=0;i<tile;i++) for(int j=0;j<h;j+=8) {
-                uint32_t bits=0;
-                for(int b=0;b<8;++b) bits|=unsigned(material[i+tile*(j+b+h*k)])<<(4*b);
-                p.words[address(i,first+j,k)]=bits;
-            }
-        }
-        p.x=x;p.z=z;p.low=low;p.ready=true;p.dirty=0;
+        if(prediction)p=*prediction;
+        else packPage(p,ground,x,z,low,admit,reuseVertical);
     };
     try {
         if(cold>=slots/2)prepareRows(unsigned(changed.size()),preparePage);

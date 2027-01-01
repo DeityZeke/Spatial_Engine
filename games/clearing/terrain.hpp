@@ -14,6 +14,7 @@
 #include "../../examples/river_reach.hpp"
 #include <optional>
 #include <memory>
+#include <future>
 
 namespace clearing {
 // Default survey site. The atlas and cache are disposable observations.
@@ -153,6 +154,32 @@ public:
     std::vector<uint32_t> publishedChart;
     static std::vector<uint32_t> atlas(const Geology &);
     std::vector<unsigned> prepare(Vec);
+    // Owned by the display, outside the world and its copies. The single
+    // job samples an immutable recipe, never a live Terrain or GPU slot.
+    struct Stream {
+        struct Arrivals { unsigned queued{},used{},missed{},discarded{},pending{}; } arrivals;
+        static constexpr unsigned limit=across*2-1;
+    private:
+        friend class Terrain;
+        struct Recipe {
+            int extent,depth;
+            unsigned seed,region;
+            bool organic;
+            Geology::Layout layout;
+            bool operator==(const Recipe &) const=default;
+        };
+        struct Strip {
+            Recipe recipe;
+            int x,z,low,dx,dz;
+            bool regional;
+            bool operator==(const Strip &) const=default;
+        };
+        std::optional<Vec> last;
+        std::optional<Strip> wanted;
+        std::future<std::vector<Page>> job;
+        std::vector<Page> ready;
+    };
+    std::vector<unsigned> prepareMoving(Vec,Stream &);
     int floorY() const {return low;}
     const Page &page(unsigned i) const {return pages.at(i);}
     // Generated elevation at a resident column centre, as published for relief.
@@ -213,6 +240,8 @@ private:
     Cell parcelAddress(Vec p) const;
     bool selectLakes{},selectReach{};
     Geology ground;
+    static void packPage(Page &,const Geology &,int x,int z,int low,bool admit,bool reuse);
+    std::vector<unsigned> prepareWindow(Vec,Stream *);
     std::optional<Strata> layers;
     std::optional<formations::BasinSite> district;
     formations::BasinCut draft;

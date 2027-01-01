@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iostream>
 #include <string_view>
+#include <thread>
 using namespace clearing;
 using Clock=std::chrono::steady_clock;
 static double us(Clock::time_point start) {
@@ -53,7 +54,55 @@ static int riverlands(const char *filename) {
     if(filename)out.close();
     return 0;
 }
+// Time the calling thread. Pace ordinary movement at an 8 ms target so
+// generation can overlap the interval, then deliberately outrun the worker.
+// Compare every published byte after timing, independent of thread timing.
+static int moving() {
+    Terrain original;
+    original.populate(true,true,3701,true,Uplands::Recipe::wild,Geology::Layout::riverlands);
+    std::cout<<"mode,phase,frame,pages,prepare_us,queued,used,missed,discarded,pending,upload_B,max_strip_B\n";
+    using Packet=std::pair<unsigned,Terrain::Page>;
+    std::vector<std::vector<Packet>> control;
+    for(bool async:{false,true}) {
+        Terrain t=original;
+        Terrain::Stream stream;
+        size_t cursor=0;
+        auto frame=[&](const char *phase,unsigned i,Vec eye,bool pace=true) {
+            auto start=Clock::now();
+            auto changed=async?t.prepareMoving(eye,stream):t.prepare(eye);
+            auto elapsed=us(start);
+            size_t bytes=0;
+            for(unsigned id:changed)t.page(id).ranges([&](unsigned,auto words){bytes+=words.size_bytes();});
+            if(!async) {
+                auto &packets=control.emplace_back();
+                packets.reserve(changed.size());
+                for(auto id:changed)packets.emplace_back(id,t.page(id));
+            } else {
+                auto &packets=control.at(cursor++);
+                records::valid(packets.size()==changed.size());
+                for(size_t j=0;j<changed.size();++j) {
+                    auto &[id,b]=packets[j];
+                    auto &a=t.page(changed[j]);
+                    records::valid(id==changed[j] && a.words==b.words && a.changed==b.changed);
+                }
+            }
+            auto &f=stream.arrivals;
+            std::cout<<(async?"predict":"blocking")<<','<<phase<<','<<i<<','<<changed.size()<<','<<elapsed
+                     <<','<<f.queued<<','<<f.used<<','<<f.missed<<','<<f.discarded<<','<<f.pending<<','<<bytes
+                     <<','<<(async?sizeof(Terrain::Page)*Terrain::Stream::limit:0)<<'\n';
+            if(pace)std::this_thread::sleep_until(start+std::chrono::milliseconds(8));
+        };
+        frame("start",0,{-991,95,-120});
+        for(int i=1;i<=128;++i)frame("flight",i,{-991.+1.5*i,95,-120});
+        for(int i=1;i<=64;++i)frame("reverse",i,{-799.-1.5*i,95,-120});
+        for(int i=1;i<=64;++i)frame("diagonal",i,{-895.-2.*i,95,-120.+2.*i});
+        for(int i=1;i<=32;++i)frame("burst",i,{-1023.+8.*i,95,8},false);
+        frame("jump",0,{256,150,256});
+    }
+    return 0;
+}
 int main(int argc,char **argv) try {
+    if(argc==2 && std::string_view(argv[1])=="--stream")return moving();
     if(argc==2 && std::string_view(argv[1])=="--forest") {
         std::cout<<"sample,prepare_ms,bytes,checksum\n";
         for(int i=0;i<4;++i) {
@@ -68,7 +117,7 @@ int main(int argc,char **argv) try {
     }
     if(argc>1) {
         if(argc>3 || std::string_view(argv[1])!="--riverlands")
-            throw std::invalid_argument("usage: terrain_view_bench [--forest | --riverlands [new packet file]]");
+            throw std::invalid_argument("usage: terrain_view_bench [--stream | --forest | --riverlands [new packet file]]");
         return riverlands(argc==3?argv[2]:nullptr);
     }
     std::cout<<"case,samples,pages,upload_bytes,tracked_B,save_B,mean_us,p95_us,p99_us,worst_us,check,mode,pass,p50_us,total_us\n";

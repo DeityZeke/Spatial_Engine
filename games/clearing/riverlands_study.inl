@@ -11,7 +11,7 @@ void riverlandsStudy(Game &g,Display &display,Vulkan &renderer,const std::filesy
     std::ofstream log(out/"frames.csv");
     log.exceptions(std::ios::failbit|std::ios::badbit);
     log<<"scene,frame,x,y,z,yaw,pitch,mode,total_ms,step_ms,draw_ms,acquire_ms,submit_ms,present_ms,"
-          "fence_ms,gpu_ms,tail_ms,hud_ms,upload_B,allocated_B,hit\n";
+          "fence_ms,gpu_ms,tail_ms,hud_ms,upload_B,allocated_B,hit,queued,used,missed,discarded,pending\n";
     bool capture=std::getenv("SPATIAL_ROUTE_PHOTOS")!=nullptr;
     g.show=false;
     auto frame=[&](const char *label,int index,bool advance=false,bool photo=false) {
@@ -40,10 +40,12 @@ void riverlandsStudy(Game &g,Display &display,Vulkan &renderer,const std::filesy
             return;
         }
         auto step=std::chrono::duration<double,std::milli>(draw-start).count();
+        auto a=g.terrainStream.arrivals;
         log<<label<<','<<index<<','<<w.eye.x<<','<<w.eye.y<<','<<w.eye.z<<','<<w.yaw<<','<<w.pitch<<','
            <<preview::name(renderer.policy())<<','<<total<<','<<step<<','<<drawMs<<','<<s.acquireMs<<','
            <<s.submitMs<<','<<s.presentMs<<','<<s.waitMs<<','<<s.computeMs<<','<<s.transferMs<<','
-           <<s.overlayMs<<','<<g.profile.pending.upload<<','<<renderer.allocatedBytes()<<','<<s.reusedScene<<'\n';
+           <<s.overlayMs<<','<<g.profile.pending.upload<<','<<renderer.allocatedBytes()<<','<<s.reusedScene
+           <<','<<a.queued<<','<<a.used<<','<<a.missed<<','<<a.discarded<<','<<a.pending<<'\n';
     };
     auto snap=[&](const char *label){if(capture)frame(label,0,false,true);};
     auto stop=[&](const char *label) {
@@ -97,4 +99,32 @@ void riverlandsStudy(Game &g,Display &display,Vulkan &renderer,const std::filesy
     auto bytes=t.checkpoint(w);
     std::cout<<"Riverlands route seed="<<t.world().regionSeed()<<" saved_B="<<bytes.size()
              <<" checksum="<<records::checksum(bytes)<<std::endl;
+    if(!std::getenv("SPATIAL_ROUTE_MOTION"))return;
+    // The original 816 rows and their checkpoint remain a common prefix.
+    // Alternate cuts at a dry site while the flooded reach keeps advancing.
+    t.visit(w,4);
+    for(int i=0;i<48;++i) {
+        if(i%8==0) {
+            if(i%16==0)t.excavate(w);else t.replace(w);
+            records::valid(t.removed().size()==(i%16==0?2u:1u));
+        }
+        frame("edit",i,true);
+        if(i==0)snap("cut");
+        if(i==8)snap("replaced");
+    }
+    g.riverTour('O');
+    auto origin=w;
+    for(int i=0;i<384;++i) {
+        int u=i%192;
+        double f=u<=96?u:192-u;
+        w.eye=origin.eye+Vec{f*1.5,0.,f*.625};
+        w.yaw=origin.yaw+.007*i+(u>96?3.141592653589793:0.);
+        frame("reverse",i,true);
+        if(i==96)snap("outbound");
+        if(i==97)snap("inbound");
+    }
+    w=origin;
+    for(int i=0;i<60;++i)frame("watch",i,true);
+    bytes=t.checkpoint(w);
+    std::cout<<"Riverlands motion saved_B="<<bytes.size()<<" checksum="<<records::checksum(bytes)<<std::endl;
 }

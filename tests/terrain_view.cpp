@@ -7,12 +7,79 @@
 #include <chrono>
 #include <filesystem>
 #include <source_location>
+#include <thread>
 #include <string>
 using namespace clearing;
 
 namespace {
 void check(bool ok,std::source_location at=std::source_location::current()) {
     if(!ok) throw std::runtime_error("terrain view test at "+std::to_string(at.line()));
+}
+// Compare every admitted word, including any publication with only a
+// partial Y update, against the blocking path. Poll on a stationary eye to
+// exercise successful forecasts without requiring a particular thread speed.
+void movingWindow() {
+    Terrain::Stream stream;
+    Terrain live,reference;
+    auto match=[&](Vec eye) {
+        auto ids=live.prepareMoving(eye,stream);
+        check(ids==reference.prepare(eye));
+        check(stream.arrivals.queued<=Terrain::Stream::limit && stream.arrivals.pending<=Terrain::Stream::limit);
+        for(auto id:ids) {
+            auto &a=live.page(id),&b=reference.page(id);
+            check(a.x==b.x && a.z==b.z && a.low==b.low && a.changed==b.changed &&
+                  a.ready==b.ready && a.dirty==b.dirty && a.words==b.words);
+        }
+        return stream.arrivals;
+    };
+    auto settle=[&](Vec eye) {
+        auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(10);
+        while(stream.arrivals.pending) {
+            check(std::chrono::steady_clock::now()<deadline);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            match(eye);
+        }
+    };
+    match({-6,42,-12});
+    check(match({-3,42,-12}).queued==16);
+    settle({-3,42,-12});
+    check(match({.5,42,-12}).used==16);
+    settle({.5,42,-12});
+    auto reverse=match({.25,42,-14});
+    check(reverse.discarded==16 && reverse.queued==31);
+    settle({.25,42,-14});
+    check(match({-1,42,-17}).used==31);
+    settle({-1,42,-17});
+    // Same modulo slots, wrong absolute positions.
+    check(!match({-1+128,42,-25}).used);
+    match({126,42,-25});
+    settle({126,42,-25});
+    check(!match({119,159,-25}).used);
+
+    // Do not depend on whether a worker beats a rapid reversal.
+    for(int i=0;i<12;++i)match({i%2?129.:125.,159,-25});
+    settle({129,159,-25});
+    Walker w,control;
+    live.visit(w,7);reference.visit(control,7);
+    match({-271,52,-15});
+    check(match({-269,52,-15}).queued==16);
+    settle({-269,52,-15});
+    live.excavate(w);reference.excavate(control);
+    check(live.removed().size()==1);
+    auto edited=match({-263,52,-15});
+    check(edited.used==15 && edited.missed==1);
+    check(live.resident({-206,52,-15})==Rock::air);
+    live.replace(w);reference.replace(control);
+    match({-263,52,-15});
+    check(live.checkpoint(w)==reference.checkpoint(control));
+
+    // A replacement may put a different geology behind the same eye.
+    settle({-263,52,-15});
+    live=Terrain{};
+    live.populate(true,true,3701,true,Uplands::Recipe::wild,Geology::Layout::riverlands);
+    reference=live;
+    auto rebound=match({-255,52,-15});
+    check(!rebound.used && rebound.missed==Terrain::slots && rebound.discarded==16);
 }
 void reliefAtlas() {
     Geology land(Terrain::side,384,Geology::defaultSeed,3701,true,Geology::Layout::riverlands);
@@ -794,6 +861,7 @@ int main() {
     connected();
     coupled();
     streaming();
+    movingWindow();
     Terrain t(false); // Keep the SRV1 cut-order tamper test at the original offsets.
     check(t.prepare({0,53,0}).size()==256);
     check(t.prepare({.3,46,4}).empty());

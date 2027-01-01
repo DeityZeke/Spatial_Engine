@@ -25,7 +25,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         g.atlasLayout=land.layout();
     }
     auto start=Profiler::Clock::now();
-    auto changed=t.prepare(w.eye);
+    auto changed=g.predictTerrain?t.prepareMoving(w.eye,g.terrainStream):t.prepare(w.eye);
     if(!changed.empty()) {
         std::vector<Vulkan::Write> writes;
         size_t bytes=0;
