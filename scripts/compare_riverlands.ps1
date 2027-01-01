@@ -43,6 +43,13 @@ foreach ($version in 'before','after') {
     foreach ($phase in ($rows | Group-Object scene)) {
         $first = $phase.Group[0]
         $samples = @($phase.Group | Where-Object { [int]$_.frame -ge 4 })
+        $live = @($samples | Where-Object { $_.hit -eq '0' })
+        $considered = $null
+        $skipped = $null
+        if ($live.Count -gt 0 -and $first.PSObject.Properties['considered']) {
+            $considered = ($live | Measure-Object considered -Sum).Sum
+            $skipped = ($live | Measure-Object skipped -Sum).Sum
+        }
         [pscustomobject]@{
             scene = $first.scene
             version = $version
@@ -56,6 +63,9 @@ foreach ($version in 'before','after') {
             hits = ($samples | Measure-Object hit -Sum).Sum
             upload_B = ($samples | Measure-Object upload_B -Sum).Sum
             allocated_B = $first.allocated_B
+            considered = $considered
+            skipped = $skipped
+            skipped_percent = $(if ($considered) { 100 * $skipped / $considered })
             predicted = $(if ($first.PSObject.Properties['queued']) { ($phase.Group | Measure-Object queued -Sum).Sum })
             admitted = $(if ($first.PSObject.Properties['used']) { ($phase.Group | Measure-Object used -Sum).Sum })
             discarded = $(if ($first.PSObject.Properties['discarded']) { ($phase.Group | Measure-Object discarded -Sum).Sum })

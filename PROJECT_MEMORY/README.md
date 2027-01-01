@@ -1,5 +1,14 @@
 # Spatial Engine handoff
 
+## 2026-12-31 · P2e tree visibility
+
+- [Measurements, controls, repro and limits](../benchmarks/results/P2_GPU_Visibility.md) · [per-phase evidence](../benchmarks/results/p2e/phases.csv) · [primary sources](../docs/research/GPU_Rendering.md#p2-source-review). VIEW-23 and VIEW-24 bring the inventory to **232 behaviours, 63 live**, 36 locally Ready. Both new paths are live trials in Terrain, embedded and TCP. Keep the original shader as default.
+- `SPATIAL_SCREEN=8|16|32` builds conservative current-view standing tree masks in a Vulkan prepass. `SPATIAL_SCREEN=canopy` instead retains fixed-sun projection masks per stand, separate from P2d terrain `SPATIAL_SUN`. Keep moving timber live. Dense columns bypass both filters. New sun direction or larger support needs a new projection. No simulation or save changes.
+- On three Microvoxel runs per mode, flight wall p50 was 9.58 ms for control, 9.91 / 9.65 / 9.85 ms for screen sizes and 9.67 ms for canopy. Screen masks skipped 42–46% of standing references and canopy skipped 53% of shadow references. Traversal and exact hit work remain. Use `SPATIAL_ROUTE_VERIFY=1` for all-frame comparisons and add `SPATIAL_ROUTE_COUNTS=1` with the optional grove_counts target for work counts. Keep those runs out of timing.
+- All 1,308 Microvoxel frame hashes agreed per option. Checked 24 captures per comparison in both clients, TCP pair play, both embedded minimize/restore spills and both save checkpoints. 229 Release and four CPU-only checks passed.
+- **Next C3.** Address global structural refresh, idle water capture and asset compilation. Keep the flight and reversal controls for future terrain depth and empty traversal measurements. Coarse fallback for unexpected close arrivals remains open.
+
+
 ## 2026-12-31 · P2d moving Riverlands
 
 - [Motion report, captures checked, controls and raw frames](../benchmarks/results/P2_Motion.md) · [visibility comparison](../benchmarks/results/P2_Visibility.md) · [reference decisions](../docs/research/GPU_Rendering.md#p2-source-review). VIEW-22 brings the inventory to **230 behaviours, 61 live**. Read the owner-supplied PlanetSmith lighting transcript. Keep static visibility separate from moving lights and blockers.

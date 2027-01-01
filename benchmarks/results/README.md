@@ -1,6 +1,6 @@
 # Experimental results
 
-[Moving terrain, sunlight and reversals](P2_Motion.md) · [Screen-tile visibility](P2_Visibility.md)
+[GPU screen tiles and retained sun candidates](P2_GPU_Visibility.md) · [Moving terrain, sunlight and reversals](P2_Motion.md) · [Screen-tile visibility](P2_Visibility.md)
 
 [Riverlands rendering, unchanged images and movement](P2_Riverlands.md) · [Cold terrain and sliding pages](P2_Admission.md) · [Renderer reference review](../../docs/research/GPU_Rendering.md#p2-source-review)
 
