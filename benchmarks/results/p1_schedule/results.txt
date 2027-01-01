@@ -1,0 +1,25 @@
+events 128 burst 0 scan_us 58 bucket_us 10.5 arm_us 16.7 cancel_us 0.5 expire_us 4.1 schedule_B 15360
+owners 128 removed 1 manual_us 31.9 scheduled_us 10.1 evaluated 1 discovery_us 0.4 solve_us 2.4 publish_us 3.8
+ticks 216000 deliveries 216000 publications 72000 callbacks 504000 coalesced 216000 us_per_tick 0.0378051 peak_depth 3 schedule_B 488
+events 10000 burst 0 scan_us 4429.5 bucket_us 304.2 arm_us 959.4 cancel_us 62 expire_us 714.7 schedule_B 1966080
+events 10000 burst 1 scan_us 4402 bucket_us 94.8 arm_us 858.1 cancel_us 41.6 expire_us 485.5 schedule_B 1966080
+owners 10000 removed 1 manual_us 13.7 scheduled_us 10.3 evaluated 1 discovery_us 0.4 solve_us 3.1 publish_us 4.8
+owners 10000 removed 10000 manual_us 25965.3 scheduled_us 29418.6 evaluated 10000 discovery_us 1429.1 solve_us 23081.5 publish_us 4710.5
+phase together peak_jobs 3000 peak_units 48600 max_lag_ns 0 mean_us 3.25817 p95_us 0.1 p99_us 196.5 max_us 204.4
+phase id peak_jobs 50 peak_units 25000 max_lag_ns 1 mean_us 4.45467 p95_us 4.3 p99_us 29.2 max_us 30.1
+phase hash peak_jobs 69 peak_units 1908 max_lag_ns 1 mean_us 4.7 p95_us 6 p99_us 6.8 max_us 12
+phase cost peak_jobs 87 peak_units 1180 max_lag_ns 1 mean_us 4.61208 p95_us 7.3 p99_us 7.6 max_us 11
+host poll active 0 probes 1000001 commits 0 drains 9 worst_command_ns 999 replay_us 3843.9
+host periodic active 0 probes 61 commits 0 drains 6 worst_command_ns 16666666 replay_us 1.2
+host deadline active 0 probes 2 commits 0 drains 1 worst_command_ns 999999869 replay_us 0.7
+host signal active 0 probes 11 commits 0 drains 9 worst_command_ns 0 replay_us 0.8
+host poll active 1 probes 1000001 commits 60 drains 9 worst_command_ns 999 replay_us 4137.5
+host periodic active 1 probes 61 commits 60 drains 6 worst_command_ns 16666666 replay_us 1.6
+host deadline active 1 probes 61 commits 60 drains 6 worst_command_ns 16666666 replay_us 1.6
+host signal active 1 probes 70 commits 60 drains 9 worst_command_ns 0 replay_us 1.6
+dirty 1 dense_us 4.775 mask_us 0.083 list_us 0.035 split_us 6.295
+dirty 32 dense_us 5.612 mask_us 0.61 list_us 0.562 split_us 0.864
+dirty 512 dense_us 13.893 mask_us 9.056 list_us 8.96 split_us 5.08
+dirty 2000 dense_us 38.852 mask_us 34.344 list_us 34.327 split_us 17.83
+dirty 5000 dense_us 91.751 mask_us 85.693 list_us 84.226 split_us 45.634
+dirty 10000 dense_us 173.401 mask_us 169.39 list_us 167.744 split_us 124.623
