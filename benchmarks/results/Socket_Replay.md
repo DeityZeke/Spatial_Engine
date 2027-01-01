@@ -1,6 +1,6 @@
 # Recovering a wet-surface subscription
 
-[Wire format](../../games/clearing/survey_wire.hpp) · [Local UDP comparison](../../tests/socket_replay.cpp) · [Observer baseline](Observer_Replay.md)
+[Wire format](../../game/presentation/survey_wire.hpp) · [Local UDP comparison](../../tests/socket_replay.cpp) · [Observer baseline](Observer_Replay.md)
 
 **Scope.** One read-only client, one host, connected IPv4 datagrams on loopback. Both endpoints bind ephemeral ports on 127.0.0.1 in the test process. The host chooses the subscription in process. No user service, remote listener or gameplay command path is installed.
 

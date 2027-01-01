@@ -66,7 +66,7 @@ struct Link {
         return r.receive({reinterpret_cast<const uint8_t *>(buffer.data()),size_t(n)});
     }
 };
-void run(const save::Bytes &start){
+size_t run(const save::Bytes &start){
     clearing::Walker w;
     auto t=clearing::Terrain::restore(start,w);
     auto &water=*t.uplands->crown;
@@ -125,9 +125,22 @@ void run(const save::Bytes &start){
     check(!viewer.samples().empty() && resumed.checkpoint(w)==restart);
     for(auto &[id,r]:viewer.samples())check(!r.appearance && r.y==water.stage(int(id-1)));
     std::cout<<"loopback bytes "<<sent+other.bytes<<" rows after reconnect "<<viewer.samples().size()<<"\n";
+    return sent+other.bytes;
 }
 }
+#ifdef ASLW_DIAGNOSTICS
+#include <filesystem>
+namespace clearing::ui {
+std::string checkLoopback() {
+    [[maybe_unused]] Session session;
+    auto bytes=run(survey_test::origin(nullptr));
+    return "Isolated UDP comparison on loopback\n"+std::to_string(bytes)+
+           " bytes delivered\nDamage rejected and restart baseline verified.";
+}
+}
+#else
 int main(int argc,char **argv) {
     [[maybe_unused]] Session session;
     for(int i=1;i<std::max(argc,2);++i)run(survey_test::origin(argc==1?nullptr:argv[i]));
 }
+#endif

@@ -1,7 +1,7 @@
 // REN. Independent raster comparison on the same retained R-C3 quads and
 // GEO1 surface samples. Optional offscreen driver. No spatial ownership.
 #include "../examples/terrain_faces.hpp"
-#include "../games/clearing/mvx_fixture.hpp"
+#include "../game/content/mvx_fixture.hpp"
 #include <vulkan/vulkan.h>
 #ifdef REN_SURVEY
 #include "terrain.hpp"
@@ -37,9 +37,9 @@ struct Source {
 };
 // Use the same pinned MVX decoder and the same exclusions as R-C3.
 // Attach the signed block origin to every rectangle for one draw call.
-Source stove(bool cut) {
+Source stove(bool cut,const fs::path &path="examples/Cast_iron_stove.mvx") {
     using namespace clearing::mvx;
-    std::ifstream input("examples/Cast_iron_stove.mvx",std::ios::binary|std::ios::ate);
+    std::ifstream input(path,std::ios::binary|std::ios::ate);
     check(input && input.tellg()==1079179);
     Bytes bytes(1079179);
     check(bool(input.seekg(0).read(reinterpret_cast<char *>(bytes.data()),bytes.size())));
@@ -583,6 +583,41 @@ void benchmark(Raster &r,const Source &s,const fs::path &base,const std::string 
     }
 }
 }
+#ifdef ASLW_DIAGNOSTICS
+#include <filesystem>
+namespace clearing::ui {
+std::string checkFaces(const fs::path &dir,const fs::path &asset) {
+    Raster r;
+    r.init(dir);
+    std::array<unsigned,2> coverage{};
+    for(unsigned test=0;test<2;++test) {
+        Source s=test?landscape(-58,-63):stove(true,asset);
+        Words reference;
+        for(int j=0;j<3;++j) {
+            int mode=int(test)*3+j;
+            auto in=prepare(s,mode);
+            r.reserve(in);
+            r.stage(in);
+            Words result;
+            r.draw(in,mode,camera(s,1.08,false),true);
+            r.draw(in,mode,camera(s,1.08,false),false,&result);
+            if(!j)reference=result;
+            check(reference.size()==result.size());
+            for(size_t i=0;i<result.size();++i) {
+                if(!j)coverage[test]+=result[i]!=reference[0];
+                for(unsigned b=0;b<32;b+=8) {
+                    int delta=int((reference[i]>>b)&255)-int((result[i]>>b)&255);
+                    check(std::abs(delta)<=int(test));
+                }
+            }
+        }
+        check(coverage[test]>1000);
+    }
+    return "3 Vulkan layouts per scene\nCut stove    "+std::to_string(coverage[0])+
+        " pixels    exact\nTerrain    "+std::to_string(coverage[1])+" pixels    within 1 level";
+}
+}
+#else
 int main(int argc,char **argv)try{
     fs::path dir=argc>1?fs::path(argv[1]):fs::absolute(argv[0]).parent_path();
     Raster r;
@@ -609,3 +644,4 @@ int main(int argc,char **argv)try{
     std::cerr<<e.what()<<'\n';
     return 1;
 }
+#endif

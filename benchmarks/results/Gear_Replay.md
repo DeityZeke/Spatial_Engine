@@ -41,7 +41,7 @@ cancellation and checkpoint replay agree through the reversal.
 
 ## DRIVE-03 · Removing a tooth and inserting a stop
 
-After six ticks the [train](../../src/gear_train.cpp) refused a tooth
+After six ticks the [train](../../engine/simulation/mechanics/gear_train.cpp) refused a tooth
 edit while moving. At rest it removed driver tooth 17, replacing its
 16 profile vertices with the root arc. The removed mass was 0.625966 kg
 and its polar inertia was 0.0301355 kg m². The edit preserved shaft angles

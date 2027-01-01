@@ -1,6 +1,6 @@
 # W2b settled and spreading water
 
-27 December 2026 · following e23edda · [Raw runs](2026-12-27-w2b-basin-spill.csv) · [Protocol source](../basin_spill.cpp) · [Engine](../../src/basin_spill.hpp) · [Controls](../../tests/basin_spill.cpp) · [W1](Settled_Basin.md) · [W2](Finite_Spill.md)
+27 December 2026 · following e23edda · [Raw runs](2026-12-27-w2b-basin-spill.csv) · [Protocol source](../basin_spill.cpp) · [Engine](../../engine/simulation/water/basin_spill.hpp) · [Controls](../../tests/basin_spill.cpp) · [W1](Settled_Basin.md) · [W2](Finite_Spill.md)
 
 A finite W1 donor fed W2 twice. Between releases, the receiving field could hand its inventory to W1 and retire its dense tiles. **For a 2 × 2 pond on a simple 256² bed, retained storage fell from 2,362,936 to 776 bytes.** Preparing and expanding the compact owner cost more time than 20 simulated seconds of quiet updates saved. The complete run including one save took 6.60 ms versus 4.71 ms at the median.
 

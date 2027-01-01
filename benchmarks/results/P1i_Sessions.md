@@ -20,7 +20,7 @@ Use the [same build and run steps](P1i_Wire.md#reproduction). The final [first](
 
 ## What wakes the service
 
-A [transport](../../src/peer_transport.cpp) can opt into a private nonblocking loopback datagram socket in its readiness set. The [channel](../../games/clearing/shared_world.cpp) releases its lock before notifying the service. Input, application receipts and published observations can interrupt a wait. Concurrent signals share one pending notification. The mailbox holds the actual work. The socket carries a single byte, with no world state. No timer resolution setting changes. Direct embedded play has no sockets.
+A [transport](../../network/transport/peer_transport.cpp) can opt into a private nonblocking loopback datagram socket in its readiness set. The [channel](../../server/application/shared_world.cpp) releases its lock before notifying the service. Input, application receipts and published observations can interrupt a wait. Concurrent signals share one pending notification. The mailbox holds the actual work. The socket carries a single byte, with no world state. No timer resolution setting changes. Direct embedded play has no sockets.
 
 The normal service wait is bounded at 50 ms. A missing wake endpoint restores the short connected poll. A missed signal can delay work until the next timeout or ordinary socket readiness. The [transport test](../../tests/peer_transport.cpp) interrupts a two-second poll, coalesces four threads sending 4,096 notifications each, checks framed traffic, and races shutdown with late notifications. Windows passed. The POSIX implementation still needs a native run.
 

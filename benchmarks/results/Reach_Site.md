@@ -1,6 +1,6 @@
 # Three natural terraces on seed 3701
 
-I2c · 28 December 2026 · after `1038e82` · [Geology](../../src/geology.cpp) · [Terrace probe](../../src/terrain_boundary.cpp) · [Earlier twin pools](Twin_Pools.md)
+I2c · 28 December 2026 · after `1038e82` · [Geology](../../game/generation/geology.cpp) · [Terrace probe](../../game/terrain/terrain_boundary.cpp) · [Earlier twin pools](Twin_Pools.md)
 
 The selected site has **3 m of relief between the original floors**. A ridge separates the upper hollow from a pair of smaller hollows on a shared shelf. Emptying the upper terrace into the smaller hollow can raise it above the natural divide and fill the third hollow. This page records the dry geological survey. A terrace's one-layer capacity describes its first spill, regardless of how much water the player actually supplies.
 

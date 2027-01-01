@@ -1,6 +1,6 @@
 # Replaying a cut through two pools
 
-I2b · 28 December 2026 · [World driver](../../games/clearing/terrain_study.inl) · [300 observations](2026-12-28-twin-pools-tour.csv) · [Hydraulic controls](Twin_Pools.md)
+I2b · 28 December 2026 · [World driver](../../client/diagnostics/terrain_study.inl) · [300 observations](2026-12-28-twin-pools-tour.csv) · [Hydraulic controls](Twin_Pools.md)
 
 **All 300 observed world states matched their unrendered counterparts byte for byte.** Both clients produced the same water checksums at the 60 ticks they observed in common. This checks independence from two presentation schedules. The separate [bed and flow tests](../../tests/twin_pools.cpp) address physical behaviour.
 
@@ -33,7 +33,7 @@ One Windows Release pass at 1920 × 1080, nearest ranks. Draw and retire include
 
 ## Removing a hydraulic region
 
-The [owner](../../src/terrain_water.cpp) can separately unload the water, arrival rates and destination-owned packets for either side into a checked LAK1 payload. It retains the bed stencil and empty slots. Removing both releases dynamic rate and packet storage. This operation is separate from the camera test. A missing side suspends the connected patch. Advancing, global balance, snapshots, metering and edits must wait. The remaining side can still be inspected.
+The [owner](../../game/terrain/terrain_water.cpp) can separately unload the water, arrival rates and destination-owned packets for either side into a checked LAK1 payload. It retains the bed stencil and empty slots. Removing both releases dynamic rate and packet storage. This operation is separate from the camera test. A missing side suspends the connected patch. Advancing, global balance, snapshots, metering and edits must wait. The remaining side can still be inspected.
 
 The test removes both halves in both orders during the fall, then tries both reload orders. Damaged, stale and duplicate returns fail. The owner validates the slot, geology revision, tick and payload identity before committing, restoring packet order on the last return. All four combinations match uninterrupted state immediately and after another 720 steps. The payload checksum detects accidental changes. Regional return requires its original live owner. Durable restart uses the complete survey image.
 

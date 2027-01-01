@@ -1,12 +1,12 @@
 # W6d · A finite pool at the end of a moving channel
 
-27 December 2026, following 1811309. [Interface](../../src/basin_channel.hpp) · [Joint step](../../src/basin_channel.cpp) · [Face flux](../../src/channel.cpp) · [Playable fixture](../../examples/tailwater.cpp) · [Checks](../../tests/basin_channel.cpp) · [Benchmark](../basin_channel.cpp) · [51 recorded runs](2026-12-27-basin-channel.csv)
+27 December 2026, following 1811309. [Interface](../../engine/simulation/water/basin_channel.hpp) · [Joint step](../../engine/simulation/water/basin_channel.cpp) · [Face flux](../../engine/simulation/water/channel.cpp) · [Playable fixture](../../examples/tailwater.cpp) · [Checks](../../tests/basin_channel.cpp) · [Benchmark](../basin_channel.cpp) · [51 recorded runs](2026-12-27-basin-channel.csv)
 
 **The warm basin first pushes water back up the channel. After 18.15 seconds the current reverses and starts refilling it.** Retaining the basin as a single settled volume saves about 18% of the step cost against a longer resolved reach in this comparison. It also delays reversal by 2.07 s and more than halves the peak return flow. A fast response from a pool at rest comes with a measurable loss of wave behaviour.
 
 ## Try it
 
-Open Natural Water Lab in [Microvoxel](../../games/microvoxel/NaturalWaterLab.cmd) or [Traditional 3D](../../games/traditional_3d/NaturalWaterLab.cmd). Press **8** for a fresh junction and **F** for diagnostics. In the undisturbed release, positive discharge crosses the gate from left to right into the basin.
+Open Natural Water Lab in [Microvoxel](../../games/microvoxel/README.md) or [Traditional 3D](../../games/traditional_3d/README.md). Press **8** for a fresh junction and **F** for diagnostics. In the undisturbed release, positive discharge crosses the gate from left to right into the basin.
 
 | Time | Pool level | Gate discharge | Combined water |
 |---:|---:|---:|---:|
@@ -20,7 +20,7 @@ Open Natural Water Lab in [Microvoxel](../../games/microvoxel/NaturalWaterLab.cm
 
 ## What moves across the interface
 
-The [W6b channel](Channel.md) samples its bed through shared geometry queries. Its 36 sections each span one metre of length and two metres of width. The 6 × 4 m [settled basin](../../src/basin.hpp) and channel share a 1 m bed elevation in this example. Their initial water depths are 2.25 and 0.75 m respectively, with 54 m³ in each. The basin starts at 30 °C and the reach at 12 °C.
+The [W6b channel](Channel.md) samples its bed through shared geometry queries. Its 36 sections each span one metre of length and two metres of width. The 6 × 4 m [settled basin](../../engine/simulation/water/basin.hpp) and channel share a 1 m bed elevation in this example. Their initial water depths are 2.25 and 0.75 m respectively, with 54 m³ in each. The basin starts at 30 °C and the reach at 12 °C.
 
 The terminal face uses the same hydrostatic reconstruction and local Lax–Friedrichs flux as the other faces. At each substep the basin supplies its actual depth and zero longitudinal velocity. This assumes immediate dissipation of directed movement in the pool. A sill exposes only depth above the higher bed. Closed fractions reflect flow. The wave-speed limit includes the pool's depth and its storage area divided by channel width. A small elevated donor can run down without releasing water it does not have. Sub-roundoff transfers below eight double epsilons of the larger adjacent mass are skipped before any debit.
 

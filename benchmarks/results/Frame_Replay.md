@@ -38,7 +38,7 @@ failure of a connected building.
   measured impulses were 81.807 and 102.324 N·s. The independent
   check uses the potential drop to the appropriate resting face.
 * A second cuboid tumbles freely with angular momentum on three axes.
-  [Body3](../../src/rigid_body.hpp) advances the flight. A bound on total
+  [Body3](../../engine/simulation/motion/rigid_body.hpp) advances the flight. A bound on total
   angular speed requires every vertex to descend, and a tied support
   vertex is rejected. Bisection followed by a frictionless impulse
   at one corner yields contact at 0.334955 s, impulse 165.624 N·s and

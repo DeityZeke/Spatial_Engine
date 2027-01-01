@@ -14,7 +14,7 @@ The M1k mill uses a loaded upright stone and 60 Hz wind sampling. The head steer
 | retain3 | M1t regular crossing and exact flank shortcut | Same bound |
 | rim3 | Also use the nearest rim point when it lies within the opposite axial span | Same bound, isolating the cost of the distance calculation |
 | local3 | M1t flank and rim shortcuts | Verify a local 3 mrad trial against solved motion |
-| phase3 | [Retained limits from both peg rings](../../src/peg_phase.cpp) | Move within the clearance or follow a compressive constraint. Fall back to retain3 if needed |
+| phase3 | [Retained limits from both peg rings](../../engine/simulation/mechanics/peg_phase.cpp) | Move within the clearance or follow a compressive constraint. Fall back to retain3 if needed |
 | fine | Detailed pairs | Original bound, 1.5 mrad, used for history and edit comparisons |
 
 The 3 in phase3 specifies the fallback cap. An accepted phase step can travel farther. The detailed 1.5 mrad run measures sensitivity to step size within the same approximate dynamics. Only retain3 reproduced the detailed 3 mrad checkpoint throughout the comparison set. A change to the rim calculation can affect later steps through small changes in speed even with the same bound.

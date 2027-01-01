@@ -2,7 +2,7 @@
 
 Historical baseline. [M3b and early M3s](Impact.md) supersede the rejection of simultaneous shared sphere impacts for frictionless groups and add a separate support experiment. The following describes the earlier revision.
 
-27 December 2026 · following dced411 · [Interface](../../src/rigid_body.hpp) · [Implementation](../../src/rigid_body.cpp) · [Controls](../../tests/rigid_body.cpp) · [Harness](../rigid_body.cpp) · [Raw measurements](2026-12-27-m3a-rigid.csv)
+27 December 2026 · following dced411 · [Interface](../../engine/simulation/motion/rigid_body.hpp) · [Implementation](../../engine/simulation/motion/rigid_body.cpp) · [Controls](../../tests/rigid_body.cpp) · [Harness](../rigid_body.cpp) · [Raw measurements](2026-12-27-m3a-rigid.csv)
 
 **Two layouts with 500 identical impacts cost 0.199 and 0.399 ms per tick for 1,000 spheres.** A single-axis search worked well when the pairs were spread along the search axis. Moving the same pairs into separate lanes across Z increased candidate visits from 2,000 to 30,689,500 over two seconds. This is a headless numerical reference. Capacity for large connected contact groups remains unknown.
 
@@ -28,7 +28,7 @@ The [tests](../../tests/rigid_body.cpp) cover equal fall for 2 and 100 kg, torqu
 
 Equal and unequal head-on impacts at 1,000 m/s compare against the two-mass restitution formula. An oblique pair checks linear and angular momentum plus loss. An off-centre elastic box impulse checks the analytical effective mass. A drop from one metre above the plane checks first rebound height e² m for all three shapes. A 500 m/s sphere reaches and rebounds from a plane inside one step. Repeated bounces settle. Static hold, sliding, an unsupported tipping case, a skid ending at 5/7 of initial speed and rolling acceleration of 5/7 of tangential gravity are separate controls.
 
-A 16-sphere line transfers momentum through 15 successive contacts in a single call, matching after input order reversal. Fifty independent simultaneous pairs succeed. Two simultaneous impacts sharing the same centre body reject without changing any input. These controls supplement the earlier [translation](../../src/block_motion.hpp) and [disc](../../src/traction.hpp) experiments.
+A 16-sphere line transfers momentum through 15 successive contacts in a single call, matching after input order reversal. Fifty independent simultaneous pairs succeed. Two simultaneous impacts sharing the same centre body reject without changing any input. These controls supplement the earlier [translation](../../engine/simulation/mechanics/block_motion.hpp) and [disc](../../engine/simulation/mechanics/traction.hpp) experiments.
 
 ## Choosing a sweep axis
 

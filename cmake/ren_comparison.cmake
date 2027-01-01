@@ -16,7 +16,7 @@ if(TARGET clearing)
     target_compile_definitions(ren_comparison_bench PRIVATE REN_SURVEY)
 endif()
 if(MINGW AND VK_INCLUDE)
-    file(READ "${CMAKE_CURRENT_SOURCE_DIR}/src/vulkan.def" imports)
+    file(READ "${CMAKE_CURRENT_SOURCE_DIR}/client/renderer/vulkan/vulkan.def" imports)
     file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/ren.def" CONTENT "${imports}\nvkCmdCopyImageToBuffer\nvkCmdDraw\n")
     set(ren_lib "${CMAKE_CURRENT_BINARY_DIR}/ren_vulkan.a")
     add_custom_command(OUTPUT "${ren_lib}"

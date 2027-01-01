@@ -1,6 +1,6 @@
 # SX1 · Addresses, inherited positions and moving support
 
-30 December 2026 · [Arithmetic](../../src/address_prefix.hpp) · [Tests](../../tests/sx_address.cpp) · [Trials](../sx_address.cpp) · [R11j control](../spatial_prefix.cpp)
+30 December 2026 · [Arithmetic](../../engine/spatial/address_prefix.hpp) · [Tests](../../tests/sx_address.cpp) · [Trials](../sx_address.cpp) · [R11j control](../spatial_prefix.cpp)
 
 **Retain signed cell indices and the existing terrain station layout.** Dense local records can profit from inherited prefixes. A scattered coordinate can cost more to look up and store after packing. A rotating beam can change its coverage while its centre address remains constant. Keep the provider, object identity, frame and support beside the address.
 
@@ -101,7 +101,7 @@ A build, one query per point, the move batch and another query per point togethe
 
 ## Coverage beyond the centre
 
-[Quarter-turn benchmark](sx1/address_frames.csv) · [Existing domains](../../src/domains.cpp)
+[Quarter-turn benchmark](sx1/address_frames.csv) · [Existing domains](../../engine/spatial/domains.cpp)
 
 The nested beam test turns an 18 m beam in place. Its old tip leaves a query and the new tip enters another without a changed centre. A 7.125 m slide keeps the same 8 m centre prefix while changing coverage on both ends. Detaching the beam preserves its world pose and local geometry, including the hit distance of a non-unit ray. New and old support both matter.
 

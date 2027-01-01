@@ -1,6 +1,6 @@
 // Fixture reader for the archived Field Lab v0.13 wall and the cast iron stove.
 // Never execute the HTML.
-#include "../games/clearing/mvx_fixture.hpp"
+#include "../game/content/mvx_fixture.hpp"
 #include <algorithm>
 #include <array>
 #include <bit>

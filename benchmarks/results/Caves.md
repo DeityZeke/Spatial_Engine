@@ -1,6 +1,6 @@
 # Underground rendering at the two reported locations
 
-30 December 2026 · WQ3 · VIEW-16 · [Terrain](../../games/clearing/README.md#terrain) · [Projection](../../games/clearing/terrain_corners.cpp) · [Shader](../../games/clearing/terrain.comp) · [Controls](../cave_controls.ps1)
+30 December 2026 · WQ3 · VIEW-16 · [Terrain](../../games/clearing/README.md#terrain) · [Projection](../../game/terrain/terrain_corners.cpp) · [Shader](../../client/renderer/shaders/terrain.comp) · [Controls](../cave_controls.ps1)
 
 **The slowest of the eight tested views fell from 178.22 to 11.23 ms on the GPU.** All eight 1920 × 1080 Microvoxel captures matched WQ2 exactly in RGB, including the dim tunnel. [Pixel comparisons](caves/pixels.csv) cover 16,588,800 pixels before JPEG conversion. The timings apply to this RTX 4070 Ti SUPER on Windows. The original headings were unknown, so the test uses four directions at each supplied position.
 
@@ -12,7 +12,7 @@
 
 ## What was slow
 
-The old [terrain shader](../../games/clearing/terrain.comp) interpolated a field at each underground ray step and again during lighting. For each sample it had to look up four column heights and evaluate eight clamped material samples, with chart and cache checks. Empty space in the field could cost more to traverse than a nearby wall.
+The old [terrain shader](../../client/renderer/shaders/terrain.comp) interpolated a field at each underground ray step and again during lighting. For each sample it had to look up four column heights and evaluate eight clamped material samples, with chart and cache checks. Empty space in the field could cost more to traverse than a nearby wall.
 
 The [actual WQ1 shader](caves/measure-wq1.csv) already exceeded the 16.67 ms budget. Switching off the east with the [WQ2 shader](caves/measure-prior.csv) saved just 0.67 ms in the worst view. Replacing that shader with the older one saved another 25.35 ms. Terrain complexity in the active view and the cost of the compiled shader both matter. Neither a launch switch nor a count of landscape features isolates both.
 

@@ -63,6 +63,17 @@ save::Bytes advance(save::Bytes start,bool stream) {
     return bytes;
 }
 }
+#ifdef ASLW_DIAGNOSTICS
+#include <filesystem>
+namespace clearing::ui {
+std::string checkStream() {
+    auto origin=survey_test::origin(nullptr);
+    auto direct=advance(origin,false);
+    check(advance(origin,true)==direct);
+    return "Continuous and reloaded histories match.\n"+std::to_string(direct.size())+" checkpoint bytes\nCrown, gallery, limestone and runoff";
+}
+}
+#else
 int main(int argc,char **argv) {
     for(int i=1;i<std::max(argc,2);++i){
         auto bytes=survey_test::origin(argc==1?nullptr:argv[i]);
@@ -70,3 +81,4 @@ int main(int argc,char **argv) {
         check(advance(bytes,true)==continuous);
     }
 }
+#endif

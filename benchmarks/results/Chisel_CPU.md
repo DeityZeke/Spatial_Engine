@@ -6,7 +6,7 @@ At 7.8125 mm, deriving the one partial cell needed for a cut took **0.895 µs an
 
 ## One tool contact
 
-[Recipe 5](../../examples/outcrop.hpp) uses the existing chart on owner A. Its 8 × 10 × 8 m tool region spans 1,342,177,280 potential fine cells. The benchmark builds the chart once. It searches the front for a partially occupied 0.5 m cube spanning two beds, then follows the child closest to half full at every split. Each [cell](../../src/strata_cell.hpp) comes directly from the accepted chart. The next cut always starts with the preceding cut undone.
+[Recipe 5](../../examples/outcrop.hpp) uses the existing chart on owner A. Its 8 × 10 × 8 m tool region spans 1,342,177,280 potential fine cells. The benchmark builds the chart once. It searches the front for a partially occupied 0.5 m cube spanning two beds, then follows the child closest to half full at every split. Each [cell](../../game/terrain/strata_cell.hpp) comes directly from the accepted chart. The next cut always starts with the preceding cut undone.
 
 | Pitch, mm | Pieces | One cell, B | 27 cells, B | One cell, µs | 27 cells, µs | Cut and undo, µs |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

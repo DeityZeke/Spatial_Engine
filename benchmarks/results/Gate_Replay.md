@@ -83,7 +83,7 @@ and retain 647.759 and 218.902 J.
 
 ### HYD-04 · Disconnecting and reconnecting a moving wheel
 
-The [waterwheel](../../src/waterwheel.hpp) starts linked with a 2 N m
+The [waterwheel](../../engine/simulation/water/waterwheel.hpp) starts linked with a 2 N m
 brake. At tick 6 the gate is closing under live jet torque. Calling
 `link(false)` preserves both speeds, wheel angle, gate lift and total
 rotational energy. The brake follows the rotor. The detached rotor

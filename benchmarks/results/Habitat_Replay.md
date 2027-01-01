@@ -15,7 +15,7 @@ Each game reproduced its own input bytes exactly. The comparison between clients
 
 ## LAND-21 · Western relief and fragmentation
 
-The test visits the cone field, retires the eastern landscape and reads the retained overview in reverse order. It samples the same 500 × 500 pixel centres as the [survey](../../games/clearing/survey_map.inl), at 8 m spacing. For SRV9 it counts the crossed territory boundaries along each warped axis. For later versions it recomputes warmth and moisture from the sampled surface height and resolves competing habitat rules in increasing priority. These controls share the noise primitive with the generator. All local labels agreed, and climate values and western blend weights agreed within 10⁻¹².
+The test visits the cone field, retires the eastern landscape and reads the retained overview in reverse order. It samples the same 500 × 500 pixel centres as the [survey](../../client/presentation/survey_map.inl), at 8 m spacing. For SRV9 it counts the crossed territory boundaries along each warped axis. For later versions it recomputes warmth and moisture from the sampled surface height and resolves competing habitat rules in increasing priority. These controls share the noise primitive with the generator. All local labels agreed, and climate values and western blend weights agreed within 10⁻¹².
 
 | Seed | WQ4 territories | WQ5 habitats | WQ6 local / major | WQ7 local / major | High limestone groups, WQ4 / WQ5 | WQ5 eastern labels changed by using the actual sheet |
 |---|---:|---:|---:|---:|---:|---:|

@@ -1,6 +1,6 @@
 # M3d · Sliding and rolling on finite supports
 
-27 December 2026, following a971969. [Contact solve](../../src/contact_islands.cpp) · [Local support](../../src/local_support.cpp) · [Fixture](../../examples/rolling_rig.hpp) · [Checks](../../tests/rolling.cpp) · [Replay](../../tests/impact_lab.cpp) · [Benchmark](../rolling.cpp) · [60 measured cases](2026-12-27-rolling.csv)
+27 December 2026, following a971969. [Contact solve](../../engine/simulation/motion/contact_islands.cpp) · [Local support](../../engine/simulation/motion/local_support.cpp) · [Fixture](../../examples/rolling_rig.hpp) · [Checks](../../tests/rolling.cpp) · [Replay](../../tests/impact_lab.cpp) · [Benchmark](../rolling.cpp) · [60 measured cases](2026-12-27-rolling.csv)
 
 **Can a ball with friction outrun one that slides freely?** From rest the frictionless sphere travels 29.3 cm farther in one second. When both spheres get a push and topspin, friction converts some of the lower sphere’s spin into forward motion. It finishes 8.4 cm ahead even though sliding dissipates energy.
 
@@ -29,7 +29,7 @@ Measure endpoint sliding work from the final tangential velocity and the accepte
 
 ## Cost and convergence
 
-Windows x64, Ryzen 7 7800X3D, LLVM MinGW C++20 Release, single thread. Run `cmake --build build --target rolling_bench` and `build\rolling_bench.exe` from the repository root. Each row in the CSV measures one moving sphere on the shared stand across twelve one-second runs following a warm-up. The standalone [Body3::onPlane](../../src/rigid_body.cpp) control splits an aligned skid at zero relative speed. It supplies a numerical comparison independent of finite support discovery. The table shows mean CPU milliseconds per simulated second across four free and eight friction-enabled cases respectively. Error and timing tails show the largest per-case values at each rate.
+Windows x64, Ryzen 7 7800X3D, LLVM MinGW C++20 Release, single thread. Run `cmake --build build --target rolling_bench` and `build\rolling_bench.exe` from the repository root. Each row in the CSV measures one moving sphere on the shared stand across twelve one-second runs following a warm-up. The standalone [Body3::onPlane](../../engine/simulation/motion/rigid_body.cpp) control splits an aligned skid at zero relative speed. It supplies a numerical comparison independent of finite support discovery. The table shows mean CPU milliseconds per simulated second across four free and eight friction-enabled cases respectively. Error and timing tails show the largest per-case values at each rate.
 
 | Hz | Free ms/s | Friction ms/s | Position error mm | Speed error m/s | Spin error rad/s | p95 µs | p99 µs | Worst µs |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|

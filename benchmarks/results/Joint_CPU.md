@@ -27,7 +27,7 @@ On the west foot the signed height error spans 0.397 m on the refined chart and 
 
 ## Edits and inventories
 
-The [lab](../../games/clearing/geography.cpp) stages a copy of each affected tile. Each trial lowers the picked station by 0.625 m. The west and second tower edits use vertical rays at (5, −9.340059) and (−13.5, 7.195559) m in XZ. The third trial cuts the common row at the origin. The coarse cut affects nine times the projected area of the refined cut. At equal pitch the displacement affects the same projected area in both recipes. The inclined layers exposed along that displacement can differ.
+The [lab](../../game/terrain/geography.cpp) stages a copy of each affected tile. Each trial lowers the picked station by 0.625 m. The west and second tower edits use vertical rays at (5, −9.340059) and (−13.5, 7.195559) m in XZ. The third trial cuts the common row at the origin. The coarse cut affects nine times the projected area of the refined cut. At equal pitch the displacement affects the same projected area in both recipes. The inclined layers exposed along that displacement can differ.
 
 | West cut | Refined | Compound |
 | --- | ---: | ---: |
@@ -41,7 +41,7 @@ The [lab](../../games/clearing/geography.cpp) stages a copy of each affected til
 
 The compound chart starts with 1.737 m³ less material because the old interpolation bridged the slope changes. Each recipe keeps its own initial stock and history. The compound second-tower cut weighs 176.702 kg. The seam operation removes 121.528 kg of clay across the two owners. Save size is 117 bytes for one owner and 133 bytes for the pair. Reload must reproduce the checkpoint and the entire packed view byte for byte. Each undo must recover the original packed view.
 
-**Independent integration.** For each emitted floor triangle, clip its projection to positive height above each inclined interface, triangulate the clipped polygon and integrate its linear thickness. Subtract the corresponding volume under the tile bottom. Differences between successive totals give the volumes of all 15 beds, including separate occurrences of the same rock. The first bed extends to the fixed base at −8 m. Check positive winding, 1,152 m² total projected area per owner, retained inventory by rock per tile and the stock change by rock. This independently checks the [provider's integration](../../src/strata.cpp) on its emitted geometry. The authoring comparison above checks the geometry itself.
+**Independent integration.** For each emitted floor triangle, clip its projection to positive height above each inclined interface, triangulate the clipped polygon and integrate its linear thickness. Subtract the corresponding volume under the tile bottom. Differences between successive totals give the volumes of all 15 beds, including separate occurrences of the same rock. The first bed extends to the fixed base at −8 m. Check positive winding, 1,152 m² total projected area per owner, retained inventory by rock per tile and the stock change by rock. This independently checks the [provider's integration](../../game/terrain/strata.cpp) on its emitted geometry. The authoring comparison above checks the geometry itself.
 
 Across both orders and all nine cases, absolute discrepancies stayed below 9 × 10⁻¹⁰ m³ per retained rock and 10⁻¹² m³ per stock change against a 10⁻⁷ m³ threshold. The [CSV](joint/cpu.csv) labels each initial bed by rock and intercept and follows it with the volume removed from that bed. Per-bed differences below 10⁻¹⁰ m³ print as zero after checking the raw residuals.
 
@@ -62,7 +62,7 @@ Windows x86-64 Release, LLVM MinGW Clang 23.1.8, Ryzen 7 7800X3D. CPU only. The 
 | Patch pack, µs | 4.2–4.3 | 2.3–3.9 | 4.3–6.5 |
 | Load, ms | 0.77 | 5.85–6.14 | 5.61–5.91 |
 
-Ray times divide the median of seven 257-ray batches by 257, using [Strata](../../src/strata.hpp) directly on one tile. Build, full pack and load use seven trials each. Build includes generation, validation and the initial ledgers. Load starts with an existing default lab, restores the selected recipe and excludes subsequent publication. Tracked bytes count the providers, packed view and edit order capacities. The old-reader case adds each displaced tile once. Capacity can shrink when a copied tile has less spare space. Process memory, scratch peaks, allocator overhead and driver resources are outside this count.
+Ray times divide the median of seven 257-ray batches by 257, using [Strata](../../game/terrain/strata.hpp) directly on one tile. Build, full pack and load use seven trials each. Build includes generation, validation and the initial ledgers. Load starts with an existing default lab, restores the selected recipe and excludes subsequent publication. Tracked bytes count the providers, packed view and edit order capacities. The old-reader case adds each displaced tile once. Capacity can shrink when a copied tile has less spare space. Process memory, scratch peaks, allocator overhead and driver resources are outside this count.
 
 **Execution order matters.** The table below gives median cut and undo times in µs over 31 cycles. Pick runs first against a fresh revision. Cut reuses its cached aim. Pack and undo are timed separately. Each single edit writes 324 bytes, including the two-owner seam. No transfer to a device occurs here.
 

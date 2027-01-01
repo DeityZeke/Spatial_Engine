@@ -21,13 +21,13 @@ For the finest example start fresh, press **Delete** four times, **[** six times
 
 ## Evidence and bounds
 
-- The [native plane](../../src/cell_shapes.hpp) defines a 45° incline rising along local +Z. It works at every existing chisel size, in grid and centered placement. The service clips the remaining rock by layer and charges only material still present. [Half-cell masks](../../tests/wedge_cuts.cpp) check mixed histories and undo. A separate buried 500 mm pair recovered **169.921875 L** in either order. [CPU cost and independent volume checks](Wedge_CPU.md)
+- The [native plane](../../engine/geometry/cell_shapes.hpp) defines a 45° incline rising along local +Z. It works at every existing chisel size, in grid and centered placement. The service clips the remaining rock by layer and charges only material still present. [Half-cell masks](../../tests/wedge_cuts.cpp) check mixed histories and undo. A separate buried 500 mm pair recovered **169.921875 L** in either order. [CPU cost and independent volume checks](Wedge_CPU.md)
 - [Survey tests](../../tests/chisel.cpp) check contact on the incline, movement into it, clearance when restoring a cut, travel and reload. Ground following in an open shaft rises 100 mm over 100 mm of horizontal travel. A lantern in the older cavity can stay during undo. A lantern in rock about to return blocks it. Opening the section cannot bypass the return position check.
 - This is one dry 8 × 10 × 8 m patch on A. The playable budgets are 4,096 strokes and 1,024 active pieces. Horizontal beds, a fixed chart and one ramp orientation are required. Carving recovers laboratory stock. Spending it before undo, changing the substrate, curved tools and interactions with water or air remain open.
 
 ## GPU contacts and publication
 
-[Raw wedge checks](wedge/gpu.csv) · [Driver](../chisel_hits.cpp) · [Shader](../../games/clearing/chisel.glsl)
+[Raw wedge checks](wedge/gpu.csv) · [Driver](../chisel_hits.cpp) · [Shader](../../client/renderer/shaders/chisel.glsl)
 
 The GPU fixture deliberately moves the 500 mm wedge across page boundaries. The lower corners of the box and wedge are (−106, −4.5625, 629) and (−105.875, −4.6875, 629.25) m. Both orders leave eight pieces including five ramps across six pages. Each publishes 160 B. A shape bit fits into the existing 16 B record. Above 32 pieces both kinds share a page directory. The 32 → 33 → 32 transition sent 544 → 696 → 544 B. Each save command still occupies eight bytes.
 
@@ -44,7 +44,7 @@ The [earlier controls](Union.md#contact-checks) reproduced all 681,233 ray resul
 
 ## Rendering cost
 
-[Microvoxel data](wedge/grid.csv) · [Traditional 3D data](wedge/mesh.csv) · [Study driver](../../games/clearing/pacing_study.inl)
+[Microvoxel data](wedge/grid.csv) · [Traditional 3D data](wedge/mesh.csv) · [Study driver](../../client/diagnostics/pacing_study.inl)
 
 Windows 10, Ryzen 7 7800X3D, RTX 4070 Ti SUPER, Vulkan Release, 1920 × 1080, uncapped immediate presentation. Values are milliseconds. GPU time is the mean of two warm 75-tick passes per static view. Loop P95 is the higher of the two pass percentiles. The HUD is hidden. The measurement excludes input, live clipping, uploads, saving and startup.
 

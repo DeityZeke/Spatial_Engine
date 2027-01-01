@@ -1,6 +1,6 @@
 # Local beam endpoints during survey travel
 
-31 December 2026 · GEO-05 · [Driver](../../tests/vertex_replay.cpp) · [Encoding](../../src/grid_encoding.hpp)
+31 December 2026 · GEO-05 · [Driver](../../tests/vertex_replay.cpp) · [Encoding](../../engine/geometry/grid_encoding.hpp)
 
 The generated control and both saved surveys passed 144 placements each. The test moves one regular beam between two landed, continuously rotated frames 2,056.89 m apart. Each run restores the survey, confirms ground under both anchors and round-trips the unchanged survey bytes.
 

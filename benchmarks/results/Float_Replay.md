@@ -23,13 +23,13 @@ Translation along the reach, heave and pitch evolve freely at 60 Hz.
 The trial places the material at the resulting world pose every second.
 The pose and dynamics live in the headless experiment.
 
-The [engine convex clipper](../../src/space_poly.cpp) intersects the
+The [engine convex clipper](../../engine/geometry/space_poly.cpp) intersects the
 rotated prism with each occupied section and its water plane. The
 surface rises until gross capacity minus submerged volume equals the
 actual liquid volume. Buoyancy, slope force and drag act at the submerged
 centroid of each slice. Drag coefficients are 3 s⁻¹ along the stream and
 4 s⁻¹ vertically. Water receives the opposite horizontal impulse.
-The [channel face law](../../src/channel_flux.hpp) uses the displaced
+The [channel face law](../../engine/simulation/water/channel_flux.hpp) uses the displaced
 surface for pressure. Mean free cross-section fraction scales transport
 and advected momentum. No water is created by changing the pose.
 
@@ -55,7 +55,7 @@ plus a 0.65 m pulse over the first 6 m. The pulse sections start at
 ## Controls and bounds
 
 - Before immersion, 24 free-fall ticks reproduce every level and current
-  in [OpenChannel](../../src/channel.cpp). At rest a 225 mm draft balances
+  in [OpenChannel](../../engine/simulation/water/channel.cpp). At rest a 225 mm draft balances
   the full weight. Opposite initial inclinations give opposite restoring
   torques. Starting level under a pulse isolates rotation induced by flow.
 - Independent strip integration splits the rectangle at corners and water

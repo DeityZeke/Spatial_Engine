@@ -1,6 +1,6 @@
 # P1 · Causal scheduling evidence
 
-31 December 2026 · [Interface](../../src/causal_schedule.hpp) · [Dispatch](../../src/causal_schedule.cpp) · [Fixtures](../../tests/causal_schedule.cpp) · [Raw timings](p1_schedule/results.txt)
+31 December 2026 · [Interface](../../engine/runtime/causal_schedule.hpp) · [Dispatch](../../engine/runtime/causal_schedule.cpp) · [Fixtures](../../tests/causal_schedule.cpp) · [Raw timings](p1_schedule/results.txt)
 
 **Use one scheduler per owner and group related work.** Schedule the physical owner, then use the existing support journal and activation logic to locate the bodies that need work. A heap entry per dormant body would spend memory on work the engine can already discover. Preserve manual advancement for comparisons.
 
@@ -11,7 +11,7 @@
 - Multiple wakes of one dirty event keep its earliest deadline. The owner keeps distinct commands and quantities in its own ledger. Re-dirtying an already serviced event within one pump retains a later wake, at least one nanosecond past the pump time. Use a mandatory periodic stream for work required at **every** catch-up step. Event handles are process-local. Reset and fresh construction invalidate old handles. Cancelling a physical stream is prohibited. A callback failure stops dispatch until reset. The host must recover model state before resuming.
 - The defaults permit four catch-up steps **per stream** and 64 total callback opportunities per pump. Reaching the oldest stream's cap blocks later work until the next pump. Debt counts outstanding mandatory periodic steps. A caller may supply a time budget checked before starting optional work. This cannot preempt a running callback. Late counts compare the supplied pump time with the logical deadline. They exclude in-pump execution latency.
 - A simulated one-second stall at 60 Hz executes four steps and reports 56 owed. Repeated pumps at the same time retire all 60 before the last 20 Hz snapshot. Nineteen snapshots coalesce. A further second with zero optional budget suppresses all 20 observations and preserves all 60 steps. Scripted jumps of 40 years at 7.5, 10, 20, 30, 50, 60 and 120 Hz hit the exact expected deadline and count. These test integer arithmetic through replaceable streams.
-- [F-23](../../docs/Verification_and_Benchmarking.md) uses a 60 Hz producer, a one-second consumer and a 7.5 Hz observer. Start and stop callbacks at 200 and 400 ms change input after their respective integration steps. The consumer receives exactly 1,600 J once despite both endpoint powers being zero. A separate fixture rejects obsolete [evidence](../../src/evidence.hpp), a wake from another schedule and a wake from a retired generation.
+- [F-23](../../docs/Verification_and_Benchmarking.md) uses a 60 Hz producer, a one-second consumer and a 7.5 Hz observer. Start and stop callbacks at 200 and 400 ms change input after their respective integration steps. The consumer receives exactly 1,600 J once despite both endpoint powers being zero. A separate fixture rejects obsolete [evidence](../../engine/spatial/evidence.hpp), a wake from another schedule and a wake from a retired generation.
 
 ## Headless measurements
 
@@ -19,7 +19,7 @@ Windows x64, Ryzen 7 7800X3D, LLVM MinGW Clang 23.1.8, C++20, O3, static link. R
 
 One scripted hour with 216,000 physical deadlines at 60 Hz, two invalidations per step and a 20 Hz observer executed 504,000 callbacks. The run retained 216,000 dirty deliveries and 72,000 publications, merged 216,000 redundant wakes, ended with zero debt and averaged **0.038 µs per physical step** including dispatch and trivial callback bodies. Peak armed depth was three. Entry and index vector capacities stayed at 488 bytes combined, excluding callable captures, object header and allocator overhead.
 
-| 10,000 sleeping [assemblies](../../src/activation.hpp) | Manual | Scheduled | Discovery | Solve | Publication |
+| 10,000 sleeping [assemblies](../../engine/runtime/activation.hpp) | Manual | Scheduled | Discovery | Solve | Publication |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | One loses support | 13.7 µs | 10.3 µs | 0.4 µs | 3.1 µs | 4.8 µs |
 | All lose support | 25.97 ms | 29.42 ms | 1.43 ms | 23.08 ms | 4.71 ms |
@@ -43,7 +43,7 @@ For 10,000 timers across 1,024 discrete slots with 20% cancelled, a full scan co
 
 Every sixtieth job was expensive, exposing correlation with ID modulo. Spreading independent deadlines lowered spikes at higher mean cost. Preserve real simultaneous physical events.
 
-On a synthetic 32-round integer kernel with prebuilt activity, a sorted list won at one and 32 active records. At 512, one persistent worker plus the owner with static halves and a barrier took 5.08 µs versus 8.96 µs serial. At 10,000, the pair took 124.6 µs versus 167.7 µs serial. Outputs matched dense and [bitmask](../../src/activity_mask.hpp) controls for all six densities. The split timing includes the first synchronization. Neither discovery nor list construction is timed. No general parallel threshold follows. Keep physical callbacks serial until measured owner workloads justify partitioning.
+On a synthetic 32-round integer kernel with prebuilt activity, a sorted list won at one and 32 active records. At 512, one persistent worker plus the owner with static halves and a barrier took 5.08 µs versus 8.96 µs serial. At 10,000, the pair took 124.6 µs versus 167.7 µs serial. Outputs matched dense and [bitmask](../../engine/spatial/activity_mask.hpp) controls for all six densities. The split timing includes the first synchronization. Neither discovery nor list construction is timed. No general parallel threshold follows. Keep physical callbacks serial until measured owner workloads justify partitioning.
 
 ## Comparative reading and limits
 

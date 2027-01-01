@@ -6,7 +6,7 @@
 
 ## Village replay
 
-Each cell gives **control / optimized**, in milliseconds. GPU time covers the compute dispatch. Total time runs from publication through simulation, drawing, presentation and retirement. The [replay](../../games/clearing/windows.cpp) moves the street camera, changes openings, runs the heated range and switches the tank controls.
+Each cell gives **control / optimized**, in milliseconds. GPU time covers the compute dispatch. Total time runs from publication through simulation, drawing, presentation and retirement. The [replay](../../client/application/windows.cpp) moves the street camera, changes openings, runs the heated range and switches the tank controls.
 
 | Client and view | GPU p50 | GPU p95 | Total p50 | Total p95 |
 | --- | ---: | ---: | ---: | ---: |
@@ -17,11 +17,11 @@ Each cell gives **control / optimized**, in milliseconds. GPU time covers the co
 | Traditional 3D range | 6.576 / 6.833 | 6.633 / 6.892 | 8.931 / 9.164 | 9.282 / 9.604 |
 | Traditional 3D tank | 5.633 / 5.921 | 6.103 / 6.409 | 7.887 / 8.177 | 8.474 / 8.854 |
 
-The [woodland shader](../../games/clearing/woodland.comp) took longer with `-Os` in all 24 paired comparisons of GPU p50. Total p50 increased by 2.0–4.1% across the six views.
+The [woodland shader](../../client/renderer/shaders/woodland.comp) took longer with `-Os` in all 24 paired comparisons of GPU p50. Total p50 increased by 2.0–4.1% across the six views.
 
 ## Asset inspection
 
-Both clients exercise the same [native inspection kernel](../../games/clearing/inspection.comp) on authored stove and wall cells and generated shapes. Total time includes drawing and retirement. The host publishes poses before the timed frames. The last three rows count pairs of stove and wall instances.
+Both clients exercise the same [native inspection kernel](../../client/renderer/shaders/inspection.comp) on authored stove and wall cells and generated shapes. Total time includes drawing and retirement. The host publishes poses before the timed frames. The last three rows count pairs of stove and wall instances.
 
 | View | Microvoxel GPU p50 | Traditional 3D GPU p50 | Microvoxel total p50 | Traditional 3D total p50 |
 | --- | ---: | ---: | ---: | ---: |
@@ -38,7 +38,7 @@ With unrounded values, GPU p50 increased in 14 of 16 views. Changes in total tim
 
 ## Startup and output
 
-The [Vulkan timer](../../src/preview.cpp) measures the host call to `vkCreateComputePipelines`. The first pair of processes for each client is shown separately. Subsequent calls used fresh processes too. Driver caches were left intact. Previous runs may have warmed the woodland control. The first measurements cannot establish a cold compilation penalty.
+The [Vulkan timer](../../client/renderer/vulkan/preview.cpp) measures the host call to `vkCreateComputePipelines`. The first pair of processes for each client is shown separately. Subsequent calls used fresh processes too. Driver caches were left intact. Previous runs may have warmed the woodland control. The first measurements cannot establish a cold compilation penalty.
 
 | Shader and client | SPIR-V bytes | First pipeline ms | Median repeat ms |
 | --- | ---: | ---: | ---: |

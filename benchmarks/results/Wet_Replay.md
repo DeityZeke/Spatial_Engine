@@ -32,7 +32,7 @@ A separate regression starts the surface reach with 19,000 kg, cuts the channel,
 
 ## Format and scope
 
-[SRV6](../../games/clearing/terrain.cpp) wraps an unchanged SRV5 district, a district checksum, a versioned 104-byte water record, pause and optional chamber controls and return camera. Save the three liquid masses and energies, both cumulative crossing counters, last displacement, ticks and source revisions. Restore the district first, validate the paired record, remeasure geometry, reject inconsistent totals or overfill and rebuild the process-local binding. Keep the inner record with its district. Equal revision numbers alone cannot identify a branch. The outer checksum detects corruption. It provides no authentication.
+[SRV6](../../game/terrain/terrain.cpp) wraps an unchanged SRV5 district, a district checksum, a versioned 104-byte water record, pause and optional chamber controls and return camera. Save the three liquid masses and energies, both cumulative crossing counters, last displacement, ticks and source revisions. Restore the district first, validate the paired record, remeasure geometry, reject inconsistent totals or overfill and rebuild the process-local binding. Keep the inner record with its district. Equal revision numbers alone cannot identify a branch. The outer checksum detects corruption. It provides no authentication.
 
 The settled shortcut is derived again on the next tick. Recovery returns the entire charge and ends this experiment. Dry saves retain their prior format. The test covers this district on this build. Streaming a liquid owner out of memory, unobserved edits to archived geometry and cross-platform bitwise equivalence remain open.
 

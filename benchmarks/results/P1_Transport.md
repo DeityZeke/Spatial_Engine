@@ -1,6 +1,6 @@
 # P1 · Bounded transport between local processes
 
-31 December 2026 · [Implementation](../../src/peer_transport.cpp) · [Interface](../../src/peer_transport.hpp) · [Test](../../tests/peer_transport.cpp) · [Seven runs](p1_transport/echo.csv)
+31 December 2026 · [Implementation](../../network/transport/peer_transport.cpp) · [Interface](../../network/transport/peer_transport.hpp) · [Test](../../tests/peer_transport.cpp) · [Seven runs](p1_transport/echo.csv)
 
 **Use TCP for the trusted development host.** A client and the server may run in separate processes on the same machine. Both endpoints restrict addresses to `127.0.0.1` and `localhost`. These names resolve directly to IPv4 loopback without consulting DNS. The service provides no authentication, confidentiality or public hosting. Other local programs can connect. Keep this prototype on a trusted machine. Remote deployment would require a maintained secure transport, identity and authorization policy, and separate testing.
 
@@ -59,7 +59,7 @@ These numbers isolate transport cost on one machine. They exclude physical simul
 Run the [transport test](../../tests/peer_transport.cpp) seven times in an optimized build and retain the five summary lines from each invocation. The [CSV](p1_transport/echo.csv) records each line's named values in the original case order. The standalone Windows compile also passed `-Wall -Wextra -Wpedantic -Wconversion -Werror`.
 
 ```powershell
-clang++ -std=c++20 -O3 -Isrc tests/peer_transport.cpp src/peer_transport.cpp -lws2_32 -o build/peer_transport_probe.exe
+clang++ -std=c++20 -O3 -Isrc tests/peer_transport.cpp network/transport/peer_transport.cpp -lws2_32 -o build/peer_transport_probe.exe
 1..7 | ForEach-Object { & build/peer_transport_probe.exe }
 ```
 

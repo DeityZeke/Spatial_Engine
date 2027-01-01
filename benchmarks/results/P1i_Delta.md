@@ -2,7 +2,7 @@
 
 31 December 2026, Windows x64, Ryzen 7 7800X3D, LLVM-MinGW Clang 23.1.8.
 This is a bounded check of publication and reconstruction for F-08 and F-09.
-The [codec](../../src/record_delta.hpp) accepts a single immutable record of
+The [codec](../../network/replication/record_delta.hpp) accepts a single immutable record of
 up to 6 MiB. The publisher chooses a confirmed key, generation and revision
 and skips unchanged revisions. A missing baseline requests a full refresh.
 The receiver stages a new vector and must still validate the decoded values
@@ -79,6 +79,6 @@ Run in the repository root with LLVM-MinGW on PATH.
 
 ```powershell
 New-Item -ItemType Directory -Force build-p1i-delta | Out-Null
-clang++ -std=c++20 -O3 -Wall -Wextra -Wpedantic -static -I src src/record_delta.cpp tests/record_delta.cpp -o build-p1i-delta/record_delta_tests.exe
+clang++ -std=c++20 -O3 -Wall -Wextra -Wpedantic -static -I src network/replication/record_delta.cpp tests/record_delta.cpp -o build-p1i-delta/record_delta_tests.exe
 1..3 | ForEach-Object { & build-p1i-delta/record_delta_tests.exe --bench }
 ```

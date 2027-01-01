@@ -1,6 +1,6 @@
 # SpatialLab comparison guide
 
-**I3a follow-up, 29 December 2026.** Revisited the sibling's `docs/Wind-Integration.md`, `src/Spatial.Wind/HorizontalShelter.cs` and `WindAdvection.cs` read-only. Its upstream direction can remain the same under positive speed scaling. The tracer experiment distinguishes display motion from transported inventory. Our [terrain projection](../../benchmarks/results/Terrain_Air.md) keeps separate unit X and Z solutions across changes to the wind vector. Verify shelter, reversed through-flow and zero flux on a closed roof directly. Keep the [arrows](../../games/clearing/terrain_view.inl) outside that accounting. No source was copied.
+**I3a follow-up, 29 December 2026.** Revisited the sibling's `docs/Wind-Integration.md`, `src/Spatial.Wind/HorizontalShelter.cs` and `WindAdvection.cs` read-only. Its upstream direction can remain the same under positive speed scaling. The tracer experiment distinguishes display motion from transported inventory. Our [terrain projection](../../benchmarks/results/Terrain_Air.md) keeps separate unit X and Z solutions across changes to the wind vector. Verify shelter, reversed through-flow and zero flux on a closed roof directly. Keep the [arrows](../../client/presentation/terrain_view.inl) outside that accounting. No source was copied.
 
 Read-only survey on 2026-12-25 of the C# sibling `Spatial Engine` at `781dfc08c578c3c2ff0fc5ab9178723bd967d332`. Paths in code refer to that checkout. All numbers here are its authors' recorded measurements. No sibling builds, replay, extraction to disk or source adaptation were performed. The C++ [results register](../../benchmarks/results/README.md) owns our measurements.
 
@@ -55,15 +55,15 @@ The sibling's read-only `experiments/Spatial.Activity/Inventory.cs` separates fr
 
 ## Interval boundaries for R11h
 
-The sibling's read-only `docs/ED.1B.3C.2.md` records wrong-duration rejections, retained inventories and restored branches. Its `experiments/Environmental.Dynamics/Inventory.cs` intersects each source schedule with the requested time span. [R11h](../../src/README.md#configurable-atmospheric-advancement) instead ends the coupled interval at the actual intervention, so pressure, geometry and combustion all see the correct inputs. The [local tests](../../tests/README.md#configurable-atmospheric-advancement) cover rejection and retry including a failed second half. No code or timing is imported.
+The sibling's read-only `docs/ED.1B.3C.2.md` records wrong-duration rejections, retained inventories and restored branches. Its `experiments/Environmental.Dynamics/Inventory.cs` intersects each source schedule with the requested time span. [R11h](../../engine/README.md#configurable-atmospheric-advancement) instead ends the coupled interval at the actual intervention, so pressure, geometry and combustion all see the correct inputs. The [local tests](../../tests/README.md#configurable-atmospheric-advancement) cover rejection and retry including a failed second half. No code or timing is imported.
 
 ## Inventory accounting for R11g
 
-Revisited the read-only sibling's `experiments/Environmental.Dynamics/Inventory.cs`, particularly `Advance`. Its trial inventory, timed event demand and separate additions, removals and outflow motivate checking a complete balance across each intervention. [Grouped oxygen](../../src/README.md#independent-oxygen-storage) uses the existing local combustion order, including finite post-transport supply. It compares each accepted fuel receipt with retained and exported deficit and tests rejected proposals. No sibling implementation or timing was imported.
+Revisited the read-only sibling's `experiments/Environmental.Dynamics/Inventory.cs`, particularly `Advance`. Its trial inventory, timed event demand and separate additions, removals and outflow motivate checking a complete balance across each intervention. [Grouped oxygen](../../engine/README.md#independent-oxygen-storage) uses the existing local combustion order, including finite post-transport supply. It compares each accepted fuel receipt with retained and exported deficit and tests rejected proposals. No sibling implementation or timing was imported.
 
 ## Stable links for R11f
 
-The read-only sibling's `docs/EF.3C.md` separates preparing reusable spatial links from reading changing values. [R11f](../../src/README.md#sparse-atmospheric-transport) uses Spatial Engine's existing gas directory and prepared receivers, reads the post-advection amounts each step and handles fresh arrivals separately. [Local measurements](../../benchmarks/results/README.md#sparse-atmospheric-transport) cover the full coupled step. No sibling code or measurements were imported.
+The read-only sibling's `docs/EF.3C.md` separates preparing reusable spatial links from reading changing values. [R11f](../../engine/README.md#sparse-atmospheric-transport) uses Spatial Engine's existing gas directory and prepared receivers, reads the post-advection amounts each step and handles fresh arrivals separately. [Local measurements](../../benchmarks/results/README.md#sparse-atmospheric-transport) cover the full coupled step. No sibling code or measurements were imported.
 
 ## Mixing controls for R11e
 
@@ -95,11 +95,11 @@ Revisited the sibling's `docs/Sandbox.6D.md` read-only. Capturing fresh smoke an
 
 ## Optimization consolidation for R10x
 
-Rechecked the sibling's `experiments/Spatial.Activity/Inventory.cs` read-only for local offsets and changed versus occupied data. Revisited [movement reuse](#prepared-transfers-for-r10p) and the local [R10h storage](../../src/README.md#compact-atmospheric-storage) comparison. R10x retains membership through a change of packed offsets and independently tests reusing same-step movement fractions. No sibling code or dependencies imported.
+Rechecked the sibling's `experiments/Spatial.Activity/Inventory.cs` read-only for local offsets and changed versus occupied data. Revisited [movement reuse](#prepared-transfers-for-r10p) and the local [R10h storage](../../engine/README.md#compact-atmospheric-storage) comparison. R10x retains membership through a change of packed offsets and independently tests reusing same-step movement fractions. No sibling code or dependencies imported.
 
 ## Sparse intervals for R10w
 
-Revisited `experiments/Spatial.Activity/Inventory.cs` read-only. Its occupied and changed masks suggest separating the arrival of a new address from a value update. [R10w](../../src/README.md#sparse-atmospheric-evolution) uses the local C++ packed ordinal index while building intervals, admits receivers through the existing transaction and retains sorted changes. No sibling code, storage format or dependency imported.
+Revisited `experiments/Spatial.Activity/Inventory.cs` read-only. Its occupied and changed masks suggest separating the arrival of a new address from a value update. [R10w](../../engine/README.md#sparse-atmospheric-evolution) uses the local C++ packed ordinal index while building intervals, admits receivers through the existing transaction and retains sorted changes. No sibling code, storage format or dependency imported.
 
 ## Connected pressure for R10v
 
@@ -107,7 +107,7 @@ The sibling's `docs/EF.2D.md` reports that hierarchical correction helped at 0.1
 
 ## Pressure sharing for R10u
 
-Rechecked the sibling's `docs/EF.3C.md` read-only. Its heated error under frozen movement reinforces checking current local forcing, including after interruption. [R10u](../../src/README.md#equivalent-pressure-regions) instead compares separate spatial regions on the same step. No sibling code, numerical tolerances or timings were imported.
+Rechecked the sibling's `docs/EF.3C.md` read-only. Its heated error under frozen movement reinforces checking current local forcing, including after interruption. [R10u](../../engine/README.md#equivalent-pressure-regions) instead compares separate spatial regions on the same step. No sibling code, numerical tolerances or timings were imported.
 
 ## Deferred evolution for R10t
 
@@ -115,7 +115,7 @@ Revisited the sibling's `docs/EF.3C.md`, `docs/evidence/ef.3c/summary.csv` and a
 
 ## Routing changes for R10s
 
-Revisited `experiments/Spatial.Activity/Inventory.cs` read-only. The distinction between an occupancy change and a write to an already occupied address informs the insertion and revisit comparison. Also checked the engine's own [R10h compact storage](../../src/README.md#compact-atmospheric-storage) for parent handles independent of sorted traversal. [R10s](../../src/README.md#incremental-atmospheric-routing) keeps separate gas and oxygen storage. No sibling source or dependency was imported.
+Revisited `experiments/Spatial.Activity/Inventory.cs` read-only. The distinction between an occupancy change and a write to an already occupied address informs the insertion and revisit comparison. Also checked the engine's own [R10h compact storage](../../engine/README.md#compact-atmospheric-storage) for parent handles independent of sorted traversal. [R10s](../../engine/README.md#incremental-atmospheric-routing) keeps separate gas and oxygen storage. No sibling source or dependency was imported.
 
 ## Regional renewal for R10r
 

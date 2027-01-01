@@ -381,7 +381,7 @@ R11b [field test](air_field.cpp) introduces three conductivities side by side. C
 
 ## Three playable atmospheres
 
-R11a [Air Lab tests](air_lab.cpp) run grid and mesh through the [playable adapter](../src/README.md#three-playable-atmospheres). Compare the original pair and standalone R10z branch for 280 ticks through a breach while cycling views. Check matching clocks, observed versus unobserved saves, face coverage, pressure probe, oxygen deficit, gas and timber budgets, and separate timing counters.
+R11a [Air Lab tests](air_lab.cpp) run grid and mesh through the [playable adapter](../engine/README.md#three-playable-atmospheres). Compare the original pair and standalone R10z branch for 280 ticks through a breach while cycling views. Check matching clocks, observed versus unobserved saves, face coverage, pressure probe, oxygen deficit, gas and timber budgets, and separate timing counters.
 
 Move a warm panel, change wind, fire position, bundle and feed while paused. Load across geometry providers, require stale arrows to disappear, then compare after wet combustion, shaft, extinction, relight and wind reversal. Reject corruption and an older third history with a valid checksum. Force the last solver to fail and compare the pre-step save after restoring its missing material bindings. Loading a legacy pair still gives two views. The [shaft sweep](../benchmarks/README.md#three-playable-atmospheres) is a separate measurement.
 
@@ -425,7 +425,7 @@ The separate [connected replay](../benchmarks/README.md#connected-pressure-solve
 
 ## Deferred atmospheric evolution
 
-[R10t implementation](../src/README.md#deferred-atmospheric-evolution) · [Measurements](../benchmarks/results/README.md#deferred-atmospheric-evolution). In [combustion_air](combustion_air.cpp), compare predicted windows at periods 8 and 32 with eager distributed incremental evolution and an unobserved twin. Check a changing hot count during a held interval with zero temperature gathers, gas or oxygen donors, publication writes and settlements. Compare exports, appointments, totals, full-domain queries, profiles, cell-centre observations and a retained age-three reader. Reject a hot source after settling, then retry through renewal. Exercise wind, sealed geometry, relight and a bridge insertion that shifts packed addresses before joining two deferred supports. Cadence tests also run the variant with recurring guard reads.
+[R10t implementation](../engine/README.md#deferred-atmospheric-evolution) · [Measurements](../benchmarks/results/README.md#deferred-atmospheric-evolution). In [combustion_air](combustion_air.cpp), compare predicted windows at periods 8 and 32 with eager distributed incremental evolution and an unobserved twin. Check a changing hot count during a held interval with zero temperature gathers, gas or oxygen donors, publication writes and settlements. Compare exports, appointments, totals, full-domain queries, profiles, cell-centre observations and a retained age-three reader. Reject a hot source after settling, then retry through renewal. Exercise wind, sealed geometry, relight and a bridge insertion that shifts packed addresses before joining two deferred supports. Cadence tests also run the variant with recurring guard reads.
 
 [lining](lining.cpp) introduces timber contacts at age four and then vents the chamber. Compare the first interruption and later receipts, stored heat, gas, oxygen and exports exactly against eager stepping. Existing heat-only wake and changing-boundary tests exercise both variants. These tests establish local equivalence to the existing interval model on these inputs. The original full-cadence approximation gap remains open.
 
@@ -504,7 +504,7 @@ The [longer replay](../benchmarks/README.md#combustion-feedback-in-shared-air) c
 
 Run `movement_tests` or CTest `movement`. [Source](movement.cpp) checks exact pressure counts in an 8 × 4 × 4 m support, the signed 16 m² through-flow integral under reversal, and divergence below 10⁻¹⁰ m³/s on every transfer tile, including clipped supports with negative heat. The pressure solver's residual alone cannot check this reconstruction.
 
-One half-metre hole must pass the inventory predicted by its measured volume rate. Replace it with a closed panel, check all tile rates, retain the previous observation and independently run a sealed tracer and heat control. A cap at x = 26 m must stop flow measured at x = 6 m in a connected duct. Hot repartition must reject an invalid deposit atomically, rebuild without stale responses, agree with fresh projection and later reuse fits. Repeated moving releases must close the world ledger. These are bounded [headless checks](../src/README.md#independent-movement-resolution). [Dynamic benchmarks](../benchmarks/README.md#independent-movement-resolution) measure the separate risk of physically poor answers despite exact balance.
+One half-metre hole must pass the inventory predicted by its measured volume rate. Replace it with a closed panel, check all tile rates, retain the previous observation and independently run a sealed tracer and heat control. A cap at x = 26 m must stop flow measured at x = 6 m in a connected duct. Hot repartition must reject an invalid deposit atomically, rebuild without stale responses, agree with fresh projection and later reuse fits. Repeated moving releases must close the world ledger. These are bounded [headless checks](../engine/README.md#independent-movement-resolution). [Dynamic benchmarks](../benchmarks/README.md#independent-movement-resolution) measure the separate risk of physically poor answers despite exact balance.
 
 ## Analytical smoke transport
 
@@ -548,7 +548,7 @@ The [driver](../benchmarks/thermal_flow.cpp) also compares independently evolvin
 
 ## Independent atmospheric movement
 
-Run `ctest --test-dir build -R implicit_flow --output-on-failure`. [Headless checks](implicit_flow.cpp) exercise the opt-in [provider and passive inventories](../src/README.md#independent-atmospheric-movement). The reference clients retain Series.
+Run `ctest --test-dir build -R implicit_flow --output-on-failure`. [Headless checks](implicit_flow.cpp) exercise the opt-in [provider and passive inventories](../engine/README.md#independent-atmospheric-movement). The reference clients retain Series.
 
 - Check analytical calm, wind and reversal at 512 m and 10 km. Verify zero cells after queries. Compare a compact grid wall with eight conventional mesh panels and require shared solution identity. Check shelter, bypass, odd symmetry and wind rescaling. Insert a second wall 384 m away, warm only the first region and preserve the second allocation and velocity.
 - Integrate six sampled face velocities independently around each test cell, including the boundary back to background, at 0.5, 0.25 and 0.125 m. Require a signed speed sum below 1e−9 m/s. Compare through-flow along a 24 m duct with a closed end, a quarter-metre slit, both ends open and a downstream plug. Test a sealed compartment with smoke.
@@ -561,7 +561,7 @@ The [experiment](../benchmarks/results/README.md#independent-atmospheric-movemen
 
 Run `ctest --test-dir build -R "regional_pressure|pressure_reuse|air_material" --output-on-failure`. [Regional tests](regional_pressure.cpp) compare all three forcing paths with the original full Series step across 180 ticks of boundary changes, wind, regrids, source motion, restart and eviction. Require equal face fluxes and inventories every tick and identical checkpoint bytes at intervals. Check pressure work saved and wake propagation. Retain the remote trace during a source insertion 384 m away, heating and panel insertion. Verify that a fully closed patch seam blocks wakeups even across a neighbouring regrid. Removing the wall reconnects both heat and pressure.
 
-Compare approximate regional steps against fresh solves from their own starting state. Tighten the tolerance during the sequence and check the [internal face bound](../src/README.md#reusing-atmospheric-pressure) on the gentle, uncapped transfers. Reject incompatible policies. [Receiver tests](pressure_reuse.cpp) force a late material failure after staged pressure work and require the earlier cache, gas, materials and diagnostic sample to survive. [Population and numerical experiments](../benchmarks/results/README.md#regional-pressure-invalidation) measure complete costs separately.
+Compare approximate regional steps against fresh solves from their own starting state. Tighten the tolerance during the sequence and check the [internal face bound](../engine/README.md#reusing-atmospheric-pressure) on the gentle, uncapped transfers. Reject incompatible policies. [Receiver tests](pressure_reuse.cpp) force a late material failure after staged pressure work and require the earlier cache, gas, materials and diagnostic sample to survive. [Population and numerical experiments](../benchmarks/results/README.md#regional-pressure-invalidation) measure complete costs separately.
 
 ## Atmospheric pressure reuse
 
@@ -695,7 +695,7 @@ Run the two [atmosphere tests](#adaptive-atmosphere) and `build/air_field_tests.
 
 ## Adaptive atmosphere
 
-Run `ctest --test-dir build -R "air_field|draft_site" --output-on-failure`. The [engine test](air_field.cpp) supplies boxes and a burner directly. The [client test](draft_site.cpp) builds through the two hosts' common [construction interface](../games/clearing/draft_site.cpp). [Play it](../games/clearing/README.md#draft) to inspect the maps and move the source.
+Run `ctest --test-dir build -R "air_field|draft_site" --output-on-failure`. The [engine test](air_field.cpp) supplies boxes and a burner directly. The [client test](draft_site.cpp) builds through the two hosts' common [construction interface](../game/terrain/draft_site.cpp). [Play it](../games/clearing/README.md#draft) to inspect the maps and move the source.
 
 The table and reversal figures below record the original R8 run. For R8b timing and smoke results see [propagation and cooldown](#atmospheric-propagation-and-cooldown).
 
@@ -744,7 +744,7 @@ Run `ctest --test-dir build -R wall_trial --output-on-failure` and `cmake --buil
 
 - [Headless trial](wall_trial.cpp) compares all 2,220,660 cells of the west panel's bounding box against the original stamp lookup. Material classification coalesces timber and masonry independently of colour detail. Inject 10 J locally, then compare identity, mass, volume and every heat region across placement, restoration and checkpoint reload. Reject repeated moves, an occupied destination, mismatched owner IDs on load and loading into the ordinary village. Confirm the old owner and unrelated plots remain readable.
 - Check a walk and a ray through the bay. The projected west collision barrier splits into two occupied spans and condenses to one after restoration. Check the aperture, signed flow, local and remote edits, rain obstruction, airborne smoke checkpoint and furnished scene capacities. Compare two copies over 90 steps at 60 Hz. Only one has the opening. Both start with 40 m³ at 16 °C below 35 m³ at 36 °C and 1.6 units of tracer in the upper layer.
-- [Vulkan check](../games/clearing/wall_check.inl) looks down at the grass with the fireplace and panel behind the camera. Measure mean red code in a central 64 × 64 patch. Check the open image against exhaustive lights and compare the entire reinstated image against the initial frame. Repeat an edit and restoration in the overview on a neighbouring plot. Require a single instance write for each edit.
+- [Vulkan check](../client/diagnostics/wall_check.inl) looks down at the grass with the fireplace and panel behind the camera. Measure mean red code in a central 64 × 64 patch. Check the open image against exhaustive lights and compare the entire reinstated image against the initial frame. Repeat an edit and restoration in the overview on a neighbouring plot. Require a single instance write for each edit.
 
 On the development desktop, grid and mesh measured 3.846 and 3.843 m² clear area in the existing 2.4 m wall scan. The small difference comes from surrounding snapped and continuous trim. Initial exhaust was 4.76 and 4.75 m³/s. Both produced westward smoke. Mean air temperature after 1.5 s was about 23.82 °C open versus 25.16 °C closed. The sheltered bucket gained no water. Reinstallation resumed capture.
 
@@ -769,7 +769,7 @@ Run `cmake --build build --target light_check` for R6. Both clients advance 180 
 
 The [carpentry test](carpentry.cpp) runs without Vulkan. It checks retained stock against exposed quad centre samples, floor volume and inclusive edges, the vertical chimney passage, transformed bounds of both tiers, conservative edge contact, sliding door and lamp isolation, optional canopy placement, remote proxy tagging and the village record in both games.
 
-On a Windows Vulkan desktop run `cmake --build build --target module_check`. The [R5 runner](../games/clearing/module_check.inl) needs multi-draw indirect, first instance support, timestamps and direct presentation. Each client starts a fresh paused 20-house village. The seven views exercise the porch, closed door, inside with the door and window open, extended canopy, lane at night, overhead and facing away. Full issues one direct draw per part. CPU tests the transformed bounds and draws survivors directly. GPU emits one command per candidate in order with zero indices for rejected parts. GPU + LOD also chooses the simplified range if the nearest point on the bounding box exceeds 18 m.
+On a Windows Vulkan desktop run `cmake --build build --target module_check`. The [R5 runner](../client/diagnostics/module_check.inl) needs multi-draw indirect, first instance support, timestamps and direct presentation. Each client starts a fresh paused 20-house village. The seven views exercise the porch, closed door, inside with the door and window open, extended canopy, lane at night, overhead and facing away. Full issues one direct draw per part. CPU tests the transformed bounds and draws survivors directly. GPU emits one command per candidate in order with zero indices for rejected parts. GPU + LOD also chooses the simplified range if the nearest point on the bounding box exceeds 18 m.
 
 - Compare CPU and GPU selection counts and triangle counts. Compare **every pixel** with the complete full-detail image in each client. Check encoded village bytes before and after each mode. Reject invalid index counts before publication. Repeating the placement list must write zero records.
 - Log the separate LOD differences as changed pixels and as pixels with an RGB channel differing by more than four code values. The latter is a diagnostic. Turning culling on at equal detail has zero tolerance.
@@ -791,7 +791,7 @@ Submission savings varied by view. Direct CPU selection beat indirect raster tim
 
 ## Stove yard
 
-Run `cmake --build build --target yard_check` on a Windows Vulkan desktop. The [runner](../games/clearing/yard_check.inl) uses a disposable save directory in the build tree for each client. The [grid](../benchmarks/results/2026-12-24-r4-grid.csv) and [mesh](../benchmarks/results/2026-12-24-r4-mesh.csv) results replicate one experiment on the RTX 4070 Ti SUPER. [Controls and save locations](../games/clearing/README.md#stove-yard) cover ordinary play.
+Run `cmake --build build --target yard_check` on a Windows Vulkan desktop. The [runner](../client/diagnostics/yard_check.inl) uses a disposable save directory in the build tree for each client. The [grid](../benchmarks/results/2026-12-24-r4-grid.csv) and [mesh](../benchmarks/results/2026-12-24-r4-mesh.csv) results replicate one experiment on the RTX 4070 Ti SUPER. [Controls and save locations](../games/clearing/README.md#stove-yard) cover ordinary play.
 
 ### R4 correctness
 
@@ -802,7 +802,7 @@ Run `cmake --build build --target yard_check` on a Windows Vulkan desktop. The [
 
 ### R4 costs and limits
 
-The [stove loader](../games/clearing/inspection.cpp) reads one complete MVX and keeps its decoded CPU words. GPU cells use two 16-bit values per word, including palette, template and rotation. The immutable prefix occupies 4,094,360 bytes. A pose costs 16 bytes. Tree appends 3,168 bytes at 100 placements. [Surface packing](../games/clearing/yard.cpp) tests each local boundary for exact representation on the 1/128 m lattice within signed nine-bit coordinates. Axis normals fit a three-bit code. Colour and shape metadata occupy another word. The fallback retains all six floats and the colour after an escape word. Positions and normals remain independently selectable for other providers.
+The [stove loader](../game/presentation/inspection.cpp) reads one complete MVX and keeps its decoded CPU words. GPU cells use two 16-bit values per word, including palette, template and rotation. The immutable prefix occupies 4,094,360 bytes. A pose costs 16 bytes. Tree appends 3,168 bytes at 100 placements. [Surface packing](../game/gameplay/yard.cpp) tests each local boundary for exact representation on the 1/128 m lattice within signed nine-bit coordinates. Axis normals fit a three-bit code. Colour and shape metadata occupy another word. The fallback retains all six floats and the colour after an escape word. Positions and normals remain independently selectable for other providers.
 
 | Stove library | Grid vertices | Float escapes | Original indexed bytes | Packed indexed bytes |
 |---|---:|---:|---:|---:|
@@ -821,16 +821,16 @@ The first fit allocator uses a 16 MiB mapped tail. Steady explicit Vulkan alloca
 
 The cuts rebuilt eight and 21 blocks respectively, including necessary face neighbours. Each edit rewrites the edited stove's private directory and masks. Only affected surface ranges change. Switching methods rebuilds the selected representation. Publishing Faces after damage took 55.89 / 56.88 ms. Publication measures one synchronous update including any picking, file work, CPU rebuild, scheduling and mapped copies. Initial load includes decoding and packing once per game and excludes device creation. Each subsequent draw sample uses five warmups and 20 measured frames, FIFO with retirement, HUD hidden, shadows on and zero scene readback during timing. Captures are separate. These short ordered runs leave clock and filesystem cache effects uncontrolled.
 
-[Residency policy](../games/clearing/yard_view.inl) admits placements within 31 horizontal metres and retains them until 33 m. Each file contains a version, source fingerprint, placement ID, count, block indices, 512-byte masks and checksum. Restoring writes an empty 20-byte record. File columns measure actual file payload transferred through the OS. The cache can satisfy reads. There is no physical device traffic measurement. Only saved edits page in independently. Base geometry stays resident and private surfaces regenerate from the masks. The single-writer desktop experiment leaves independent property streaming, asynchronous IO, crash recovery guarantees, allocator compaction and material accounting open.
+[Residency policy](../client/presentation/yard_view.inl) admits placements within 31 horizontal metres and retains them until 33 m. Each file contains a version, source fingerprint, placement ID, count, block indices, 512-byte masks and checksum. Restoring writes an empty 20-byte record. File columns measure actual file payload transferred through the OS. The cache can satisfy reads. There is no physical device traffic measurement. Only saved edits page in independently. Base geometry stays resident and private surfaces regenerate from the masks. The single-writer desktop experiment leaves independent property streaming, asynchronous IO, crash recovery guarantees, allocator compaction and material accounting open.
 
 ## Surface comparison
 
-Run `cmake --build build --target surface_check` on the Windows desktop with Vulkan timestamps and direct presentation. The [runner](../games/clearing/surface_check.inl) opens both games. It writes `surface-grid.csv` and `surface-mesh.csv` beside the executables. See [viewer controls](../games/clearing/README.md#asset-inspection) and the [recorded runs](../benchmarks/results/README.md#surface-comparison).
+Run `cmake --build build --target surface_check` on the Windows desktop with Vulkan timestamps and direct presentation. The [runner](../client/diagnostics/surface_check.inl) opens both games. It writes `surface-grid.csv` and `surface-mesh.csv` beside the executables. See [viewer controls](../games/clearing/README.md#asset-inspection) and the [recorded runs](../benchmarks/results/README.md#surface-comparison).
 
 - Use the same 1920 × 1080 rays, light, sun shadows and poses within each view. The stove, trim, wall, rear, gallery and close curves use presets 1, 5, 2, 6, 3 and 7. The last three views keep the same high camera across one, four and twelve pairs. Interactive **R** reframes the overview.
 - Each view gets eight warmups and 40 timed draws with the HUD hidden. No scene readbacks during timing. GPU p50 includes rasterization and compute, with raster p50 reported separately. Total includes FIFO presentation and retirement. Timings exclude camera publication and the three extra diagnostic captures.
 - Use Native as the per-view reference, backed by the [independent check](#independent-surface-check). Compare object coverage, normals and ray distance on shared hits and lit colour over the entire frame. A miss has zero depth. These cameras fit in 24 bits at 10 µm per count. Count normal differences over one 8-bit level per channel, distance over 0.25 mm and colour over four levels in any channel. Fail above 0.2% coverage disagreement, 0.5% normal or depth disagreement, or 1% lighting disagreement, each relative to the reference hit count. Require at least 1,000 reference hits.
-- [CPU tests](meshing.cpp) check indices, non-degenerate triangles, alignment with face normals up to sign, and total area within 0.000001 m² per asset across Faces, Greedy and Field Lab. The two-sided pass accepts either winding. The [builder](../games/clearing/meshing.cpp) drops near-coincident template slivers below a squared cross-product magnitude of 10⁻¹² in cell units. These checks leave subpixel gaps and untested angles open.
+- [CPU tests](meshing.cpp) check indices, non-degenerate triangles, alignment with face normals up to sign, and total area within 0.000001 m² per asset across Faces, Greedy and Field Lab. The two-sided pass accepts either winding. The [builder](../game/presentation/meshing.cpp) drops near-coincident template slivers below a squared cross-product magnitude of 10⁻¹² in cell units. These checks leave subpixel gaps and untested angles open.
 
 ### R3 measurements
 
@@ -868,9 +868,9 @@ All cuts passed for both methods. They removed 256–1,440 occupied cells and re
 
 ## Native asset inspection
 
-Run `cmake --build build --target asset_check` in the configured Windows release tree. The [runner](../benchmarks/asset_check.cmake) opens both clients with `--asset-check`, forces direct presentation and compares eight lit captures and two diagnostic captures byte for byte. Both clients use the same [native tracer](../games/clearing/inspection.comp). This controls for integration differences. The independent geometric comparison follows below.
+Run `cmake --build build --target asset_check` in the configured Windows release tree. The [runner](../benchmarks/asset_check.cmake) opens both clients with `--asset-check`, forces direct presentation and compares eight lit captures and two diagnostic captures byte for byte. Both clients use the same [native tracer](../client/renderer/shaders/inspection.comp). This controls for integration differences. The independent geometric comparison follows below.
 
-The [reader](../games/clearing/inspection.cpp) accepts the pinned stove and archived wall export layouts. Validate pitch, shape library, orientation IDs, bounds, chunk keys, raw or run lengths, material references and counts before publishing. The optional scene alone reads both fixtures at launch. Keep the HTML archive and the stove in their original repository locations. Repeat the [CPU checks](#detailed-asset-checks) for layered and cache comparisons.
+The [reader](../game/presentation/inspection.cpp) accepts the pinned stove and archived wall export layouts. Validate pitch, shape library, orientation IDs, bounds, chunk keys, raw or run lengths, material references and counts before publishing. The optional scene alone reads both fixtures at launch. Keep the HTML archive and the stove in their original repository locations. Repeat the [CPU checks](#detailed-asset-checks) for layered and cache comparisons.
 
 ### R2 measurements
 
@@ -904,7 +904,7 @@ The check counts normal differences above one byte level on any channel. Its loc
 
 ## Renderer foundation
 
-From the repository root with a configured release preview build, run `cmake --build build --target renderer_check` on a Windows desktop. It opens four windows in sequence. [The runner](../benchmarks/renderer_check.cmake) pairs the retained CPU bitmap and direct FIFO paths in both games, checks trace lengths, and compares PPM and VIL1 files byte for byte beside the executables. The [workload](../games/clearing/windows.cpp) advances one tick per draw with 20 resident houses, four initial fires, muted output, no live sleep and the HUD on. Sweep the street, enter the range, then open the tank over a vessel. Toggle the window or stream blocker at measured frames 40 and 80. Each view has 20 warmups, 120 timed frames and one separate HUD-free capture. Compare the composed scene before OS scaling, plus the saved state after the same inputs. This checks six endpoints, not every event, HUD pixel or display scanout.
+From the repository root with a configured release preview build, run `cmake --build build --target renderer_check` on a Windows desktop. It opens four windows in sequence. [The runner](../benchmarks/renderer_check.cmake) pairs the retained CPU bitmap and direct FIFO paths in both games, checks trace lengths, and compares PPM and VIL1 files byte for byte beside the executables. The [workload](../client/application/windows.cpp) advances one tick per draw with 20 resident houses, four initial fires, muted output, no live sleep and the HUD on. Sweep the street, enter the range, then open the tank over a vessel. Toggle the window or stream blocker at measured frames 40 and 80. Each view has 20 warmups, 120 timed frames and one separate HUD-free capture. Compare the composed scene before OS scaling, plus the saved state after the same inputs. This checks six endpoints, not every event, HUD pixel or display scanout.
 
 On the RTX 4070 Ti SUPER, 1920 × 1080, 64 valid timestamp bits, all six pairs matched for both image and state. [Raw traces](../benchmarks/results/README.md#renderer-foundation) give the following nearest-rank times in ms. Both paths compute the scene on Vulkan. Direct additionally composites the HUD.
 
@@ -948,7 +948,7 @@ Run the [build and test commands](../README.md#build-and-play). The following ar
 | [change_tests](changes.cpp) | Parts of F-01, F-11, F-13, F-25, F-32 and F-34. Check typed dependencies, old and new extents, invalid revisions, bounded history and compact drill/restore cycles. |
 | [environment_tests](environment.cpp) | Standalone reaction, chamber, transfer, rollback and obstacle checks with no game dependency. |
 | [clearing_tests](clearing.cpp) | F-08, S-11 and S-19 subsets. Both host styles exercise the doorway, collision, repeated scene observation, foliage clearance and 100 seconds of fixed inputs. Compare flow, smoke and temperature order under wind and ventilation changes. Check 12 L stored and 0.5 L spilled from 12.5 L supplied. |
-| [Window tours](../games/clearing/windows.cpp) | Optional Windows Vulkan inspection. Use `Build.ps1 -Tours` or run each executable with `--tour output-directory`. Drive the shared window keyboard handler, verify interactions, capture the composed frames and exit. Inspect doorway, hearth, flue, ventilation, lamp, collector and creek visually. No image equality or performance claim. |
+| [Window tours](../client/application/windows.cpp) | Optional Windows Vulkan inspection. Use `Build.ps1 -Tours` or run each executable with `--tour output-directory`. Drive the shared window keyboard handler, verify interactions, capture the composed frames and exit. Inspect doorway, hearth, flue, ventilation, lamp, collector and creek visually. No image equality or performance claim. |
 
 Keep raw numerical conservation tests separate from reconciliation fault tests. There is no global ledger or automatic repair in these experiments.
 
@@ -1092,7 +1092,7 @@ In the twenty-fire runs the rising plumes have no inlet candidates. These runs m
 
 ### Village publication
 
-The [Vulkan tour](../games/clearing/windows.cpp) in both games now visits the village after the clearing tests. Run each executable with `--tour` and an output directory. It opens the window, walks across a plot boundary and compares each incremental frame with a complete rebuild of the same pages. With overlays hidden and time paused, both comparisons matched every pixel. An unchanged publication returned zero bytes. A later page exceeding capacity after staging another replacement left both the pixels and the cached identities unchanged. The [headless test](village.cpp) checks placement, capacity and retained neighbour identity.
+The [Vulkan tour](../client/application/windows.cpp) in both games now visits the village after the clearing tests. Run each executable with `--tour` and an output directory. It opens the window, walks across a plot boundary and compares each incremental frame with a complete rebuild of the same pages. With overlays hidden and time paused, both comparisons matched every pixel. An unchanged publication returned zero bytes. A later page exceeding capacity after staging another replacement left both the pixels and the cached identities unchanged. The [headless test](village.cpp) checks placement, capacity and retained neighbour identity.
 
 | Scripted geometry bytes | Initial | Window | Cross to 04 |
 |---|---:|---:|---:|
@@ -1150,7 +1150,7 @@ The latest hot-pour accent follows the difference between a fast and slow envelo
 
 The [range](../games/clearing/README.md#boil-water) uses independent random sequences for bubbles and hot-water contact. The sizzle is an audio approximation of rapid heating. It needs liquid, iron above 100 °C, a temperature gap above 45 °C and no active bulk boiling. These tuning thresholds do not affect evaporation or energy flow. A normal cold start, a rolling boil and a hot empty pan produce no sizzle. After dry-out, add one measure. Check for an immediate response that falls after one second and vanishes within eleven seconds in this trial. Compare a second of bubbling sample for sample after a previous sizzle versus silence. The revised hot pour combines a soft rush with much quieter intermittent impacts. For the fixed full-sizzle seed, require a peak between two and six times RMS. No grease simulation is involved.
 
-The [mixer](../games/clearing/woodland_sound.hpp) renders stereo signed 16-bit PCM at 24 kHz for both clearings. The [Windows player](../games/clearing/windows_audio.hpp) queues four 600-frame buffers. [Fire](../games/clearing/fire_sound.hpp) follows burn intensity, range to the listener and direction. Independent wind synthesis follows estimated air velocity at the camera. Try the [listening comparison](../games/clearing/README.md#local-wind-and-sound).
+The [mixer](../client/audio/woodland_sound.hpp) renders stereo signed 16-bit PCM at 24 kHz for both clearings. The [Windows player](../client/audio/windows_audio.hpp) queues four 600-frame buffers. [Fire](../client/audio/fire_sound.hpp) follows burn intensity, range to the listener and direction. Independent wind synthesis follows estimated air velocity at the camera. Try the [listening comparison](../games/clearing/README.md#local-wind-and-sound).
 
 Run [clearing_tests](clearing.cpp). With a cold, unlit range, measure at (1.4, 1.57, 1.25) m with door and window closed, then open both and compare with (−2, 1.57, 3.5) m. Grid and mesh both gave approximately 0.006 m/s closed, 2.48 m/s in the draft and 0.12 m/s in the corner. The shared outdoor test read 4.24 m/s in the clearing and 1.85 m/s behind an added upwind wall. Check the analytical single path, calm, wind reversal, listener rotation and unchanged saved state. These check the estimator's behaviour, without validating a physical velocity field.
 
@@ -1197,7 +1197,7 @@ Means cover only the indicated step counts. The renderer uploaded 16 bytes per c
 
 ## Afterheat
 
-These controls exercise parts of F-01, F-02, F-06, F-09, F-11, F-17, F-25, S-19 and S-24. See the [playable trial](../games/clearing/README.md#afterheat) and the [exchange contract](../src/README.md#reciprocal-radiant-exchange).
+These controls exercise parts of F-01, F-02, F-06, F-09, F-11, F-17, F-25, S-19 and S-24. See the [playable trial](../games/clearing/README.md#afterheat) and the [exchange contract](../engine/README.md#reciprocal-radiant-exchange).
 
 - [Foundation](foundation.cpp) checks reciprocity, facing, unavailable segments and invalid sampling. [Transfer](transfer.cpp) compares grid and mesh owners with no air exchange or conduction. At equal temperatures the transfer vanishes. Reversing 90 °C and 10 °C reverses it. Compare both energy changes with a separate fourth-power calculation. Test increased distance, zero emissivity, partial and full masks, a third body, a deliberately oversampled near-field contribution and rejection of stale geometry and unstable timesteps.
 - For two parallel 1 m squares separated by 1 m, multiply the analytical view factor by 0.90 × 0.65. The reference effective area is 0.116898 m². Four samples per axis per patch give 0.119159 m² (1.93% high), sixteen give 0.117035 m² (0.12% high). The hearth uses four. This comparison gives no general error bound for narrow gaps or thin screens.
@@ -1227,7 +1227,7 @@ The grid and mesh traces contain 312 and 313 frames. Placement rebuilt exposed s
 
 ## Radiant heating
 
-Run [foundation](foundation.cpp) without games, [clearing](clearing.cpp) for both geometry styles, then the two [Vulkan tours](../games/clearing/windows.cpp). These check parts of F-01, F-02, F-09, F-11, F-17, F-23, S-19 and S-24.
+Run [foundation](foundation.cpp) without games, [clearing](clearing.cpp) for both geometry styles, then the two [Vulkan tours](../client/application/windows.cpp). These check parts of F-01, F-02, F-09, F-11, F-17, F-23, S-19 and S-24.
 
 - Compare a centred two-metre square at distances 1, 2 and 8 m to the analytical solid angle `4 atan(1 / (d sqrt(d² + 2)))`. At 64 × 64 samples, relative error stayed below 0.01% for those three cases. Reverse its normal. Cover half with a box and the rest with a grid box. Reverse blocker order and test missing evidence. This tolerance applies only to those unobstructed reference views.
 - Start three 12 °C cabins with an empty pad and identical fire. Keep copper alone on the right ledge. Give one cabin an empty rack, one Stone C on the rack from the start, and one an empty rack with direct radiation off. All start with zero conductive and convective copper power. Check the instantaneous rate against the next step and verify the combustion split. After 600 ticks at 60 Hz the following results matched in both games to the precision shown.
@@ -1260,7 +1260,7 @@ All four edits published 16 B each with zero static geometry uploads. Edit time 
 
 ## Surface exposure and copper
 
-Run the standalone foundation and transfer tests, both clearing styles in `clearing_tests` and both [Vulkan tours](../games/clearing/windows.cpp). These cover subsets of F-01, F-03, F-09, F-11, S-19 and S-24.
+Run the standalone foundation and transfer tests, both clearing styles in `clearing_tests` and both [Vulkan tours](../client/application/windows.cpp). These cover subsets of F-01, F-03, F-09, F-11, S-19 and S-24.
 
 - [Foundation](foundation.cpp) checks all six directions, a sealed cube, a one-pitch gap, edge and corner touches, partial coverage, duplicate and overlapping rectangles and invalid supports. Compare every cyclic ordering of the masks against an independent 8 × 8 face count. Clip at mid-height and sample exactly on horizontal boundaries.
 - [Transfer](transfer.cpp) checks unequal couplings including zero, heat entering a solid, identical inter-solid conductance and rejection of negative, unstable or incorrectly sized input without changing owners.
@@ -1295,7 +1295,7 @@ Means use rows with one advance. The short sequential samples have different roo
 
 ## Harvested timber
 
-Run `ctest --test-dir build-cpu -R clearing -V` and both [Vulkan tours](../games/clearing/windows.cpp). These checks cover parts of F-09, F-11, F-14, F-21, S-19 and S-24.
+Run `ctest --test-dir build-cpu -R clearing -V` and both [Vulkan tours](../client/application/windows.cpp). These checks cover parts of F-09, F-11, F-14, F-21, S-19 and S-24.
 
 - [timberTest](clearing.cpp) starts with 4.5 kg, 81 kJ of sensible heat and 75.6 MJ of available chemical energy. Compare remaining material and wood-derived products after cuts, transfers and burns. A three-domain limit rejects the final cut without changing the checkpoint. A duplicate pickup, two hands in a checksummed save, double load, exhausted beam and duplicate atmosphere owner all fail. Compare fresh geometry, blockers and flat obstacle rays against incremental updates through a cleared timber page.
 - Restore after sawing, while carrying, after a partial burn and after depletion. Compare another 120 steps byte for byte. Check a synthesized HOT2 record with no timber data. Exercise a tick that consumes 175 J from a split and 175 J from the starter, then a fractional final step with 87.5 J. The boundary tests shorten the fuel inventory directly.
@@ -1340,7 +1340,7 @@ Hide the profiler, pause and save with F5. Restart, pause, press M and F9. The f
 
 These earlier measurements describe the fixed bath and placement trial at 6792aca.
 
-Run `ctest --test-dir build-cpu -R "transfer|clearing" -V` and both [Vulkan tours](../games/clearing/windows.cpp). These cover parts of F-09, F-11, F-21, F-25, S-19 and S-24.
+Run `ctest --test-dir build-cpu -R "transfer|clearing" -V` and both [Vulkan tours](../client/application/windows.cpp). These cover parts of F-09, F-11, F-21, F-25, S-19 and S-24.
 
 - [Mixed-provider contact](transfer.cpp) uses two unit cubes, 0.5 m² overlap, 1 and 2 W/(m K) conductivity and a 30 K difference. Expect 20 W and 5 J over 250 ms. Check distinct bath and input terms, reversed order, retained readers, gap, edge, corner, duplicate ID, overlap, rotation and rejected time step.
 - [Clearing](clearing.cpp) compares a flat obstacle rebuild and refreshed pages for both hosts, including rays through the old and new hearth, a rotated fence and the wall. Check the 21 kW split, external sink and aggregate stored energy over 1,800 steps. Move hot copper, compare exact resumed states after another 120 steps, restore contact and reject an empty stack, a truncated save and an invalid step. Reject duplicate atmosphere owners after thermal preparation and check the combined power at reduced oxygen.
@@ -1361,7 +1361,7 @@ These are short interactive samples including captures, pacing and queue waits. 
 
 ## Construction and live profiling
 
-Run `ctest --test-dir build-cpu -R clearing -V` and both [window tours](../games/clearing/windows.cpp). The [construction fixture](clearing.cpp) covers subsets of F-08, F-09, F-11, F-21, S-06, S-19 and S-24. See the [status register](../docs/Implementation_Status.md) for the remaining criteria.
+Run `ctest --test-dir build-cpu -R clearing -V` and both [window tours](../client/application/windows.cpp). The [construction fixture](clearing.cpp) covers subsets of F-08, F-09, F-11, F-21, S-06, S-19 and S-24. See the [status register](../docs/Implementation_Status.md) for the remaining criteria.
 
 - Compare all 16 installed subsets per host with removed count × 1.15625 m × 0.21875 m. Ray-test each row independently and check identity, mass, energy, a held layout and save/load bytes. Verify movement through the empty span and collision with installed material.
 - Try a single blocked slot, a blocked section, an out-of-range destination, a corrupted checkpoint and a restore overlapping the player. Exchange rows and turn a board onto the side fence. Confirm the fully rebuilt wall seals. Existing atmosphere tests check smoke release through a missing section under reversed wind.
@@ -1392,7 +1392,7 @@ Each case updates the first *k* records 128 times, replacing geometry or moving 
 
 Exclusive refit with no retained history took 0.2 µs for one move. For 4,096 moves it took 593.4 µs. The dense batch rebuilt the placement directory in 488.5 µs with eight retained readers. Replacing every geometry page cost 137.8 µs against 417.9 µs for a full BVH, but made 1,023 allocations against three and retained 5,619,960 B against 4,867,200 B. No universal change-fraction cutoff follows.
 
-**Adverse layout.** Permuting positions by multiplying the zero-based index by 7,919 modulo 4,096 makes adjacent IDs spatially incoherent. With eight readers and one change, four rays through shared geometry pages cost 17.4 µs against 0.5 µs on a fresh spatial tree. Shared placements cost 27.9 µs against 0.7 µs. Use the spatial tree for scattered read-heavy workloads. The [paged API](../src/README.md#incremental-immutable-publication) does not infer future query frequency.
+**Adverse layout.** Permuting positions by multiplying the zero-based index by 7,919 modulo 4,096 makes adjacent IDs spatially incoherent. With eight readers and one change, four rays through shared geometry pages cost 17.4 µs against 0.5 µs on a fresh spatial tree. Shared placements cost 27.9 µs against 0.7 µs. Use the spatial tree for scattered read-heavy workloads. The [paged API](../engine/README.md#incremental-immutable-publication) does not infer future query frequency.
 
 ### Complete transaction comparison
 
@@ -1416,7 +1416,7 @@ Tables use the first of [three local Windows Release runs per executable](../ben
 
 ### Geometry and placements
 
-Build one [local index](../src/README.md#independent-domains) of disjoint half-metre grid cubes scattered through the same 1,000 × 1,000 m footprint. Probe 200 occupied centres, downward rays and 10 × 2 × 10 m boxes. Point and region queries count closed bounding candidates. An early million-record run failed the single-owner check because the fixture permutation overflowed 32-bit multiplication. The corrected permutation uses a 64-bit product. All reported runs use the correction.
+Build one [local index](../engine/README.md#independent-domains) of disjoint half-metre grid cubes scattered through the same 1,000 × 1,000 m footprint. Probe 200 occupied centres, downward rays and 10 × 2 × 10 m boxes. Point and region queries count closed bounding candidates. An early million-record run failed the single-owner check because the fixture permutation overflowed 32-bit multiplication. The corrected permutation uses a 64-bit product. All reported runs use the correction.
 
 | Cubes | Build ms | Index bytes | Build peak bytes | Point µs | Ray µs | Region µs |
 |---:|---:|---:|---:|---:|---:|---:|
@@ -1465,7 +1465,7 @@ At 512 sources, median cut, restore and return cost 1,205, 1,067 and 1,168 µs r
 
 ### GPU publication
 
-The [Vulkan experiment](../games/clearing/windows.cpp) varies 2,048, 8,192 and 32,768 float samples in the same mapped allocation. Test zero, one, half and all heaters. After 90 initial steps and five warmup pairs, measure 100 pairs. Time host tick including change preparation, indexed writes plus acknowledgement, synchronous dispatch, full copy and synchronous redraw in that order. Compare all pixels and reject a patch with a late invalid offset without disturbing the previous image. Dispatch includes the queue wait. No GDI presentation, device-only timing or separate bus bandwidth measurement.
+The [Vulkan experiment](../client/application/windows.cpp) varies 2,048, 8,192 and 32,768 float samples in the same mapped allocation. Test zero, one, half and all heaters. After 90 initial steps and five warmup pairs, measure 100 pairs. Time host tick including change preparation, indexed writes plus acknowledgement, synchronous dispatch, full copy and synchronous redraw in that order. Compare all pixels and reject a patch with a late invalid offset without disturbing the previous image. Dispatch includes the queue wait. No GDI presentation, device-only timing or separate bus bandwidth measurement.
 
 At 32,768 samples, one powered plate wrote 1,024 bytes in 2.4 µs versus a 131,072-byte full copy in 10.1 µs. With half powered, scattered writes took 159.6 µs versus 10.2 µs for a full copy. The two median draws were about 321 µs each. Automatic mode therefore uses a full copy above a provisional 1/64 changed fraction. The benchmark forces both paths. The allocation remains fixed. Plate samples are directly indexed and these timings do not predict large 3D geometry rendering costs.
 
@@ -1586,7 +1586,7 @@ First of [three local Windows Release runs](../benchmarks/results/2026-12-22-fra
 | 16 m | 4 | 17.4 / 28.6 / 35.3 | 19.2 / 26.6 / 28.1 | 12.1 / 20 / 20 | 0.5 / 7.1 / 7.1 |
 | 16 m | 30 | 51.4 / 71 / 117.7 | 53 / 76.8 / 94.6 | 33.7 / 49.1 / 49.1 | 3 / 3.9 / 3.9 |
 
-Peak staging counts prepared destination geometry fragment and heat arrays only. See [budget exclusions](../src/README.md#exact-support-recovery). Repeating the same holes recovered one box with 26, 50 or 78 heat regions. Increasing extent at fixed cuts left the storage counts unchanged. Increasing the number of holes increased work. These fixtures leave large regions uniform and say little about fully detailed worlds. The [fixed corner control](#heated-material-transfer) has a different thermal workload and reports means.
+Peak staging counts prepared destination geometry fragment and heat arrays only. See [budget exclusions](../engine/README.md#exact-support-recovery). Repeating the same holes recovered one box with 26, 50 or 78 heat regions. Increasing extent at fixed cuts left the storage counts unchanged. Increasing the number of holes increased work. These fixtures leave large regions uniform and say little about fully detailed worlds. The [fixed corner control](#heated-material-transfer) has a different thermal workload and reports means.
 
 In a separate [playable lab](../games/clearing/README.md#divide-and-rebuild) Vulkan tour, four detached pieces and three remaining boxes used 720 bytes of grid hierarchy or 13,040 bytes of mesh hierarchy. Each published 9,584 field bytes for 299 regions plus a header. Four 48-byte placement records use the air buffer each frame. These are payload sizes. Allocated buffers, driver work and frame cost require separate measurement.
 
@@ -1661,11 +1661,11 @@ One CPU Release run gave these cumulative milliseconds over 39 changes. Timing o
 
 Separately, the existing [720-step connected trial](#instrumented-connected-trial) with the screen removed used 41.97 / 46.53 ms on airflow, 1.27 / 1.39 ms on room updates, 614.21 / 1,226.54 ms on collection and 184.16 / 315.68 ms on drift and publication (grid / triangles). The fixed-pressure control still uses one combined upper index.
 
-Both [Vulkan tours](../games/clearing/windows.cpp) verify that turning skips the screen upload and painting reuses the physical snapshot. They compare the paused frame after removing one board byte-for-byte with a fresh upload of every hierarchy. On the development GPU, fixed geometry occupied 2,237,280 / 3,757,760 bytes. The screen alone used 2,640 / 32,560 bytes after removing a board. One tour measured 3.856 / 6.639 ms for fixed geometry preparation and 0.0065 / 0.0369 ms for the edited part. These are host-side hierarchy builds and mapped buffer writes. They exclude shader execution and frame presentation. The whole small screen is replaced each time.
+Both [Vulkan tours](../client/application/windows.cpp) verify that turning skips the screen upload and painting reuses the physical snapshot. They compare the paused frame after removing one board byte-for-byte with a fresh upload of every hierarchy. On the development GPU, fixed geometry occupied 2,237,280 / 3,757,760 bytes. The screen alone used 2,640 / 32,560 bytes after removing a board. One tour measured 3.856 / 6.639 ms for fixed geometry preparation and 0.0065 / 0.0369 ms for the edited part. These are host-side hierarchy builds and mapped buffer writes. They exclude shader execution and frame presentation. The whole small screen is replaced each time.
 
 ### Parcel filter comparison
 
-Every sixth step of a separate 720-step open-screen run, [filterTrial](clearing.cpp) copies all active pools and current inlets. Run [all-pairs and grouped sampling](../src/parcels.hpp) in alternating order on identical inputs. Require exact agreement on every final parcel amount and sample receipt. The [standalone fixtures](foundation.cpp) also check oversubscribed proportional sharing and unknown space on a required visibility path.
+Every sixth step of a separate 720-step open-screen run, [filterTrial](clearing.cpp) copies all active pools and current inlets. Run [all-pairs and grouped sampling](../engine/materials/parcels.hpp) in alternating order on identical inputs. Require exact agreement on every final parcel amount and sample receipt. The [standalone fixtures](foundation.cpp) also check oversubscribed proportional sharing and unknown space on a required visibility path.
 
 | Style | All pairs | Group candidates | Positive-density visibility checks | All-pairs ms | Grouped ms |
 |---|---:|---:|---:|---:|---:|
@@ -1676,7 +1676,7 @@ These CPU Release totals include filter preparation and exclude copying the fixt
 
 ## Independent environment tests
 
-Use the [engine-only build](../src/README.md#environmental-module) to exclude both games and Vulkan. A separate 12 m³ chamber supplies its own source, temperatures and vents. Full output is 900 W. At 15% oxygen a one-second sealed step adds 450 J and 0.005 tracer units and consumes 0.001 equivalent m³ of oxygen. Zero oxygen stops the reaction. With both layers initially depleted and the vents reopened, lower-layer oxygen reached 13.38%, 17.27%, 18.67% and 19.31% at 15-second intervals. Power rose from zero to 838 W in 60 seconds.
+Use the [engine-only build](../engine/README.md#environmental-module) to exclude both games and Vulkan. A separate 12 m³ chamber supplies its own source, temperatures and vents. Full output is 900 W. At 15% oxygen a one-second sealed step adds 450 J and 0.005 tracer units and consumes 0.001 equivalent m³ of oxygen. Zero oxygen stops the reaction. With both layers initially depleted and the vents reopened, lower-layer oxygen reached 13.38%, 17.27%, 18.67% and 19.31% at 15-second intervals. Power rose from zero to 838 W in 60 seconds.
 
 Two translated chambers exchange smoke and retain one initial unit across rooms, pending emissions, active clouds and dispersion within 1e-10. Repeated read-only observations leave the replay unchanged. Reject duplicate state, a later invalid volume limit, a later negative lifetime and missing obstacle coverage during transport. Verify unchanged counters and inventories and resume against a clean replay.
 
@@ -1700,7 +1700,7 @@ At 0% the door and intake have equal external pressure in this fixture. The two-
 
 ## Layer checks
 
-- A stationary control, an insulated 5,000 J pulse, transfers at both volume limits and invalid steps exercise [layer transport](../src/layers.hpp). Check the combined energy of both air volumes and the lining. During gameplay, include fire input, net exterior heat loss, directly captured smoke and ventilated smoke.
+- A stationary control, an insulated 5,000 J pulse, transfers at both volume limits and invalid steps exercise [layer transport](../engine/materials/layers.hpp). Check the combined energy of both air volumes and the lining. During gameplay, include fire input, net exterior heat loss, directly captured smoke and ventilated smoke.
 - Night, rain, wind and a fire with the door and window closed reproduced about 0.060 smoke after 120 seconds under the old 99% capture cap. With the flue open and the original intake clear, both hosts now have zero smoke indoors throughout that run. Reducing intake area to one quarter produced over four units of smoke with fixed fire power. With oxygen coupling the same run produces about 2.41 units. After shutdown, stored heat falls.
 - Burn for 25 seconds with the door, window and damper shut. Compare eye height and transmission while paused. Extinguish the fire, keep the flue blocked, open the door and compare high and low windows from identical states. After 10 seconds the high opening left 1.141 units of smoke in both hosts. The low opening left 1.406 in the grid cabin and 1.404 in the triangle cabin. Clear areas match within each host.
 - Both window tours capture the rainy hearth, standing and crouched views, and both window positions. The rising and descending boundary and temperature probes are also checked headlessly.
@@ -1721,7 +1721,7 @@ Windows runs on 2026-12-22, daytime with default wind and the door and window cl
 | Mouth oxygen after cross ventilation | 19.416% | 19.410% |
 | Fire power after cross ventilation | 100% | 100% |
 
-In the accelerated fixture, check that oxygen strain slows the player while smoke exposure, cough and smoke strain stay zero. The [Vulkan tours](../games/clearing/windows.cpp) now check the calibrated open hearth at night in rain, including full fire, clear air, pause and cross ventilation.
+In the accelerated fixture, check that oxygen strain slows the player while smoke exposure, cough and smoke strain stay zero. The [Vulkan tours](../client/application/windows.cpp) now check the calibrated open hearth at night in rain, including full fire, clear air, pause and cross ventilation.
 
 ## Breathing and plume checks
 
@@ -1768,7 +1768,7 @@ Check the combined tracer budget every step to 1e-9. Also remove boards during t
 
 [Engine tests](environment.cpp) use equal orifice resistances in series with a known 0.62 m³/s solution, a sealed three-node loop, a dead end, reordered edges and a closed edge. Two vertically offset chambers check the direction of flow after a wind reversal and a 75% lower-layer share of one incoming band. After 600 sealed steps, check total energy to 1e-6 J, oxygen to 1e-10 equivalent m³ and tracer to 1e-10 units. Check for zero outdoor collection and no emitted parcels. Invalidating the second site's dispersion settings must leave both sites unchanged.
 
-The [connected trial](../games/clearing/ridge.cpp) adds the porch and uses the measured window for internal exchange. The [regression](clearing.cpp) uses the same buildup and 12 s observation period as the control. Airflow here is initial net window flow. Received is cumulative smoke entering the cabin. Each pair is grid / triangle.
+The [connected trial](../game/terrain/ridge.cpp) adds the porch and uses the measured window for internal exchange. The [regression](clearing.cpp) uses the same buildup and 12 s observation period as the control. Airflow here is initial net window flow. Received is cumulative smoke entering the cabin. Each pair is grid / triangle.
 
 | Screen | Free area (m²) | Airflow (m³/s) | First arrival (s) | Received |
 |---|---:|---:|---:|---:|

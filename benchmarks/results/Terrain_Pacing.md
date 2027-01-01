@@ -2,13 +2,13 @@
 
 [Later run with both additional lighting and geology experiments](Terrain_Integration.md#cost-and-remaining-work) · [26 more records](2026-12-29-terrain-expanded.csv). The current driver adds ore, placed light, arch, notch and open roof to the original terrain route. The original matrix remains below.
 
-2026-12-29 · [104 trial records](2026-12-29-pacing.csv) · [Study driver](../../games/clearing/pacing_study.inl) · [Presentation](../../src/presentation.inl) · [Policy tests](../../tests/pacing.cpp)
+2026-12-29 · [104 trial records](2026-12-29-pacing.csv) · [Study driver](../../client/diagnostics/pacing_study.inl) · [Presentation](../../client/renderer/vulkan/presentation.inl) · [Policy tests](../../tests/pacing.cpp)
 
 **The old host sleep explains the ridge's 59.7 fps.** Each loop spent 16.37 ms sleeping on average. Removing that sleep raised the ridge to 143.7 fps with FIFO and 521.5 with immediate presentation. In the cave, immediate presentation reached only 105.6 fps. There the GPU spent 8.76 ms on the terrain alone. The cost depends strongly on the view.
 
 ## Running the clients
 
-The two independent controls apply to the [Windows clients](../../games/clearing/windows.cpp). Set them in the launch shell. To try a 120 fps ceiling with mailbox presentation in one PowerShell session, run
+The two independent controls apply to the [Windows clients](../../client/application/windows.cpp). Set them in the launch shell. To try a 120 fps ceiling with mailbox presentation in one PowerShell session, run
 
 ```powershell
 $env:SPATIAL_FPS = '120'
@@ -18,7 +18,7 @@ $env:SPATIAL_PRESENT = 'mailbox'
 
 - `SPATIAL_FPS` accepts an integer ceiling from 1 to 1000, including 30, 60, 120 and 144. The default is 60. Set `0` to disable the application wait. `legacy` repeats the previous 16 ms deadline measured from just before simulation. Other values fail at startup.
 - `SPATIAL_PRESENT` defaults to `fifo`. The Vulkan host checks the available swapchain modes whenever it builds the chain. A request for `mailbox` or `immediate` falls back to FIFO if unavailable. Immediate mode can tear. The console records available options, chosen mode and image count. `gpu` requires direct FIFO. `cpu` uses the existing Vulkan-to-Windows bitmap path, also the automatic fallback on ordinary direct initialization failure. `offscreen` is limited to the two studies below.
-- **F3** shows measured loop rate, mean interval, application cap, requested and effective presentation, previous pacing wait, interval percentiles and update rate. **F2** moves the display. **F4** writes [the last 600 samples](../../games/clearing/profiler.hpp) beside the executable. The interval covers time since the previous draw finished, so `prior_pace_ms` belongs to that preceding loop. GPU timings belong to the submitted frame and become available after retirement.
+- **F3** shows measured loop rate, mean interval, application cap, requested and effective presentation, previous pacing wait, interval percentiles and update rate. **F2** moves the display. **F4** writes [the last 600 samples](../../client/diagnostics/profiler.hpp) beside the executable. The interval covers time since the previous draw finished, so `prior_pace_ms` belongs to that preceding loop. GPU timings belong to the submitted frame and become available after retirement.
 - A positive cap counts from the beginning of the frame, including prior fence wait, and waits only for remaining time via a high-resolution Windows timer where available. The fallback uses the same steady-clock deadline. Actual intervals can overshoot. Live terrain checks with **Z F Space F3** and capture/export reached 58.8 fps at a 60 cap with FIFO in Microvoxel and 115.3 fps at a 120 cap with immediate in Traditional 3D. Both showed about 60 water updates per second.
 
 Terrain movement, held controls and water still advance in 1/60 s steps. The host carries fractional credit and repays whole steps even after a slow draw. Explicit pause still permits viewing the scene. Minimization suspends advancement, discards the minimized wall-clock interval and keeps the fractional credit. An interactive key event can still land on a different tick with different input latency.

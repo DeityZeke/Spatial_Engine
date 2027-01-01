@@ -81,16 +81,19 @@ void direct(Options config,Terrain &one,Terrain &two) {
     auto original=a.client.frame;
     b.act(Action::pause);a.act(Action::pause);step();
     b.expect(Action::pause,Verdict::denied);
+    check(original->image!=a.client.frame->image && original->image->sharesTerrain(*a.client.frame->image));
     check(one.paused && two.paused);
     auto paused=world.metrics().physical;
     a.act(Action::step);step();
     check(world.metrics().physical==paused+1);
     a.act(Action::save);step();a.expect(Action::save);
     b.act(Action::restore);step();b.expect(Action::restore);
+    check(!original->image->sharesTerrain(*a.client.frame->image));
     check(one.removed().empty());
     auto epoch=world.epoch();
     a.act(Action::load);b.act(Action::cut);step();
     check(world.epoch()>epoch && two.removed().size()==1);
+    check(!original->image->sharesTerrain(*a.client.frame->image));
     b.expect(Action::cut,Verdict::stale);
     check(world.metrics().physical==paused+1 && one.paused);
     epoch=world.epoch();
@@ -113,6 +116,8 @@ void direct(Options config,Terrain &one,Terrain &two) {
     b.act(Action::plot);step();
     check(two.timber.foliage.clouds().empty());
     for(int i=0;i<4;++i){a.act(Action::chop);step();a.expect(Action::chop);}
+    check(frozen->image->sharesTerrain(*a.client.frame->image));
+    check(a.client.frame->image->encode()==WorldImage::capture(world.world(),true)->encode());
     check(two.timber.logs().size()==1 && two.timber.stock()>0.);
     a.act(Action::water);step();a.act(Action::pour);step();
     check(one.liquid() && !two.liquid() && b.client.frame->fields.litres==12000.);

@@ -1,4 +1,9 @@
-param([switch]$ToolsOnly, [switch]$Tours)
+param(
+    [switch]$ToolsOnly,
+    [switch]$Tours,
+    [string]$BuildDir='build-unified',
+    [ValidateSet('Debug','Release')][string]$Configuration='Release'
+)
 $ErrorActionPreference = 'Stop'
 $cache = Join-Path $env:LOCALAPPDATA 'SpatialEngine\tools'
 New-Item -ItemType Directory -Force -Path $cache | Out-Null
@@ -26,18 +31,23 @@ $ninja = Get-SpatialTool ninja "$gh/ninja-build/ninja/releases/download/v1.13.2/
 $glsl = Get-SpatialTool glsl "$gh/KhronosGroup/glslang/releases/download/16.7.0/glslang-16.7.0-windows-x86_64-release.zip" '33ac52645145fe2f31f4d7bd451d9b5b8843a38d43efb8945aab49cc9fe28ae1' 'bin\glslang.exe'
 $headers = Get-SpatialTool headers 'https://codeload.github.com/KhronosGroup/Vulkan-Headers/zip/refs/tags/v1.4.321' 'cace1d5832fc00287c9b10b27577c41033b2c86434e884eef5c8dcea098d5118' 'Vulkan-Headers-1.4.321\include\vulkan\vulkan.h'
 if ($ToolsOnly) { return }
-$build = Join-Path $PSScriptRoot build
+$build = if ([IO.Path]::IsPathRooted($BuildDir)) { $BuildDir } else { Join-Path $PSScriptRoot $BuildDir }
+$build = [IO.Path]::GetFullPath($build)
+$snapshot = (Join-Path $PSScriptRoot 'snapshots') + '\'
+if (($build+'\').StartsWith($snapshot,[StringComparison]::OrdinalIgnoreCase)) {
+    throw 'The snapshots folder is read only. Select a different output directory.'
+}
 $env:PATH = "$(Split-Path $compiler);$(Split-Path $ninja);$env:PATH"
 $include = Split-Path (Split-Path $headers)
-& $cmake -S $PSScriptRoot -B $build -G Ninja "-DCMAKE_CXX_COMPILER=$compiler" "-DGLSL_VALIDATOR=$glsl" "-DVK_INCLUDE=$include" -DCMAKE_BUILD_TYPE=Release
+& $cmake -S $PSScriptRoot -B $build -G Ninja "-DCMAKE_CXX_COMPILER=$compiler" "-DGLSL_VALIDATOR=$glsl" "-DVK_INCLUDE=$include" "-DCMAKE_BUILD_TYPE=$Configuration"
 if ($LASTEXITCODE) { throw 'Configuration failed' }
 & $cmake --build $build
 if ($LASTEXITCODE) { throw 'Build failed' }
 & (Join-Path (Split-Path $cmake) ctest.exe) --test-dir $build --output-on-failure
 if ($LASTEXITCODE) { throw 'Tests failed' }
 if ($Tours) {
-    foreach ($game in 'microvoxel','traditional_3d') {
-        & "$build\$game.exe" --tour "$build\$game"
-        if ($LASTEXITCODE) { throw "$game tour failed" }
-    }
+    & "$build\A_Simple_Little_World.exe" --tour "$build\microvoxel"
+    if ($LASTEXITCODE) { throw "Grid tour failed" }
+    & "$build\A_Simple_Little_World.exe" --traditional --tour "$build\traditional_3d"
+    if ($LASTEXITCODE) { throw "Mesh tour failed" }
 }

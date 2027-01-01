@@ -4,11 +4,11 @@
 
 **The sheltered rotor stalled under the same 0.2 N·m load that the open rotor carried. The full mill stopped at 12 N·m and recovered after unloading.** The fresh seed 3701 and both captured surveys passed. With the mill turning under load, withdrawing one peg forced the solver to abandon its retained crossing. Reinstalling it restored the fast search.
 
-The replay translated the [20-lot village](../../games/clearing/village.cpp) to Dry Fork's gate row at (862, 96.0625, 992) m. The village provided shelter and placement for physical shaft markers. The lever and drive network used mounts beside the first two lots. The yaw, runner and peg comparisons used local mechanical rigs with prescribed winds or torque, independent of the survey's air and water. The tests left the survey checkpoints byte-identical. They did not save new machines into the clients.
+The replay translated the [20-lot village](../../game/gameplay/village.cpp) to Dry Fork's gate row at (862, 96.0625, 992) m. The village provided shelter and placement for physical shaft markers. The lever and drive network used mounts beside the first two lots. The yaw, runner and peg comparisons used local mechanical rigs with prescribed winds or torque, independent of the survey's air and water. The tests left the survey checkpoints byte-identical. They did not save new machines into the clients.
 
 ## DRIVE-08 · Shelter and stall
 
-Each of the 24 [oak sail boards](../../games/clearing/wind_trial.cpp) sampled the first cabin's outdoor wind at its moving centre. Both mounts faced the ambient diagonal wind. The open mount was at local (−5, 1.5, −1) m and the sheltered one at (3.9, 1.5, 2.5) m. The initial torque cross-check summed the area, radius and squared local speed of each board with normal projection cos(30°) and tangential share 1/2. The axial solver used a 0.01 N·m·s viscous coefficient in addition to the load.
+Each of the 24 [oak sail boards](../../game/vegetation/wind_trial.cpp) sampled the first cabin's outdoor wind at its moving centre. Both mounts faced the ambient diagonal wind. The open mount was at local (−5, 1.5, −1) m and the sheltered one at (3.9, 1.5, 2.5) m. The initial torque cross-check summed the area, radius and squared local speed of each board with normal projection cos(30°) and tangential share 1/2. The axial solver used a 0.01 N·m·s viscous coefficient in addition to the load.
 
 | Location | Initial mean wind m/s | Initial torque N·m | Speed after 4 s, rad/s | Useful work J |
 |---|---:|---:|---:|---:|
@@ -20,14 +20,14 @@ This uses the village's five upwind obstruction probes and a prescribed density 
 
 ## DRIVE-09 and DRIVE-10 · Steering, stall and recovery
 
-The [yaw rig](../../games/clearing/yaw_lab.cpp) ran for 8 s at 14 m/s from 45°, then 8 s from −45°. Summed external moments times measured angle increments matched net supplied work. Each axis also reconciled kinetic energy and bearing heat.
+The [yaw rig](../../game/laboratories/yaw_lab.cpp) ran for 8 s at 14 m/s from 45°, then 8 s from −45°. Summed external moments times measured angle increments matched net supplied work. Each axis also reconciled kinetic energy and bearing heat.
 
 | Assembly | Error before turn | Final error | Final spin rad/s | Net work J |
 |---|---:|---:|---:|---:|
 | Vane fitted | −6.56° | −6.55° | 15.97 | 598.75 |
 | Vane removed | 179.88° | 179.99° | −16.08 | 424.11 |
 
-The [rolling mill](../../games/clearing/mill_lab.cpp) started free to steer. The wind turned 90° at 3 s. Resistance increased at 6 s and returned to its initial setting at 12 s. Wind increased from 14 to 18 m/s at 13 s. Recovery therefore includes a wind increase. The replay summed load times absolute runner travel and checked the signed path and ideal rolling constraint every tick.
+The [rolling mill](../../game/laboratories/mill_lab.cpp) started free to steer. The wind turned 90° at 3 s. Resistance increased at 6 s and returned to its initial setting at 12 s. Wind increased from 14 to 18 m/s at 13 s. Recovery therefore includes a wind increase. The replay summed load times absolute runner travel and checked the signed path and ideal rolling constraint every tick.
 
 | Interval s | Resistance N·m | Final output rad/s | Work J | Work in final second J |
 |---|---:|---:|---:|---:|
@@ -39,7 +39,7 @@ The [rolling mill](../../games/clearing/mill_lab.cpp) started free to steer. The
 
 Following the [population experiment](Mechanical_Scale.md), ten mills began turning and ten started idle. Tick 120 either changed all 20 together or began one change per tick in lot order. Moving mills turned the wind by 90° and raised resistance. Idle mills received wind. The direct and installed runs alternated execution order. All machines matched individual checkpoints every 30 ticks.
 
-Each tick used 20 bounds queries against an immutable [domain snapshot](../../src/spatial.hpp) to select the machines. One off-axis marker represented each input shaft. Only changed poses entered the next snapshot, with the first snapshot kept readable. There were 2,400 pose writes together and 2,300 staggered. Values below are medians of three run means over 180 ticks, in µs per population tick.
+Each tick used 20 bounds queries against an immutable [domain snapshot](../../engine/spatial/spatial.hpp) to select the machines. One off-axis marker represented each input shaft. Only changed poses entered the next snapshot, with the first snapshot kept readable. There were 2,400 pose writes together and 2,300 staggered. Values below are medians of three run means over 180 ticks, in µs per population tick.
 
 | Client and schedule | Direct step | Discovered machines step | Queries | Pose preparation and publication |
 |---|---:|---:|---:|---:|
@@ -52,7 +52,7 @@ The timings include lookup of known installation areas and exclude checkpoint co
 
 ## DRIVE-12 · Retracting a moving peg under load
 
-The [rotary solver](../../src/cylinder_contact.hpp) accepts an axial slide of one off-axis output cylinder between ticks. The trial shortens the roots of all twelve output dowels by 6 mm during assembly, leaving their working tips in place. An ideal guide allows each dowel to move back into that clearance. During the slide the shaft angles and speeds stay fixed. Mass, distance from the rotation axis and rotary inertia are unchanged. The fixture supplies axial motion outside the rotary energy account. Axial speed, actuation work, guide friction and machining are outside this model.
+The [rotary solver](../../engine/simulation/mechanics/cylinder_contact.hpp) accepts an axial slide of one off-axis output cylinder between ticks. The trial shortens the roots of all twelve output dowels by 6 mm during assembly, leaving their working tips in place. An ideal guide allows each dowel to move back into that clearance. During the slide the shaft angles and speeds stay fixed. Mass, distance from the rotation axis and rotary inertia are unchanged. The fixture supplies axial motion outside the rotary energy account. Axial speed, actuation work, guide friction and machining are outside this model.
 
 With the carrier locked, the input received 5 N·m of torque against 2 N·m of output resistance. At 0.416667 s the output was turning at −0.308872 rad/s. Part 6 on the output was the strongest witness in a step with end contact, nonzero reaction and positive delivered work. A 7 mm retreat would enter the board. A longer move to a clear endpoint would pass through it. Both failed without altering the live crossing, its phase profile, the last reaction or the physical checkpoint.
 
@@ -81,7 +81,7 @@ Two compatible mills shared a [2,376-byte profile](Mill_Phase.md). A third built
 
 The [guided lever](Guided_Lever.md) lifted 12 kg against an 8 kg counterweight with 0.65 m equal arms. A 60 N·m drive moved the beam from −0.48 to +0.48 rad. World-space pin travel matched the predicted 0.600313 m. Axle work was 57.6 J. The upper stop dissipated 34.0437 J. On restart the drive was removed and the return dissipated 23.5563 J at the lower stop, matching the net gravitational energy released.
 
-The [shaft network](../../src/shaft_network.hpp) used a 24-tooth drive and two 36-tooth branches under 1.5 and 3 N·m loads. After 1.5 s at 9 N·m the input speed was 0.521502 rad/s. With ratios −2/3 the reflected momentum equalled 9 N·m·s. Sliding out the second branch preserved every speed and total kinetic energy. The split survived reload.
+The [shaft network](../../engine/simulation/mechanics/shaft_network.hpp) used a 24-tooth drive and two 36-tooth branches under 1.5 and 3 N·m loads. After 1.5 s at 9 N·m the input speed was 0.521502 rad/s. With ratios −2/3 the reflected momentum equalled 9 N·m·s. Sliding out the second branch preserved every speed and total kinetic energy. The split survived reload.
 
 In the next 0.1 s the remaining drive gained 0.8 N·m·s of reflected momentum and reached 0.599655 rad/s. The isolated branch gained +0.3 N·m·s against its negative rotation, reaching −0.328679 rad/s. Its unloaded twin coasted at −0.347668 rad/s with identical speeds on the other shafts. Unsynchronised reconnection failed without changing the checkpoint. The stations use ideal spur gearing and prescribed loads.
 

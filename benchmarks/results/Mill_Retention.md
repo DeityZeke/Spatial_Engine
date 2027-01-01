@@ -1,6 +1,6 @@
 # M1t · Windmill before and after retention
 
-27 December 2026 · following 690254f · [Mill Lab](../../games/clearing/README.md#mill-lab) · [Engine](../../src/README.md#retained-peg-crossing) · [Regression tests](../../tests/mill_retention.cpp) · [Previous population measurements](Mechanical_Scale.md)
+27 December 2026 · following 690254f · [Mill Lab](../../games/clearing/README.md#mill-lab) · [Engine](../../engine/README.md#retained-peg-crossing) · [Regression tests](../../tests/mill_retention.cpp) · [Previous population measurements](Mechanical_Scale.md)
 
 **100 running windmills at 14 m/s fell from 16.56 to 8.85 ms per tick with identical saved states.** Retaining the geometry removed 96% of the candidate pairs without changing the integration steps. A second experiment used larger intervals based on actual shaft rates and analytical rim contacts. It reached 0.90 ms at a 3 mrad limit and 0.46 ms at 10 mrad. The latter changed six reconnection decisions. Keep the detailed solver as the control. Use **F** for the matched comparison. The interval experiments remain headless.
 

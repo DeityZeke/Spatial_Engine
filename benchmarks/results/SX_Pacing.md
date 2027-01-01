@@ -1,6 +1,6 @@
 # SX1 · Where the slow cave frames wait
 
-30 December 2026 · [SX1](SX1.md) · [WQ6](Regions.md#play-and-frame-timing) · [Trace collection](../../games/clearing/pacing_study.inl) · [Fence timing](../../src/presentation.inl)
+30 December 2026 · [SX1](SX1.md) · [WQ6](Regions.md#play-and-frame-timing) · [Trace collection](../../client/diagnostics/pacing_study.inl) · [Fence timing](../../client/renderer/vulkan/presentation.inl)
 
 **The long frames recur under FIFO in both clients.** The observed delay was inside the host fence wait. Its underlying cause is still open. The geometry shader's timed execution stayed near 6 ms through the first Traditional 3D spike sequence.
 

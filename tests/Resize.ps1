@@ -1,5 +1,5 @@
 # Optional interactive Windows regression. Run with the game windows visible.
-param([string]$Build = (Join-Path $PSScriptRoot '..\build'))
+param([string]$Build = (Join-Path $PSScriptRoot '..\build-unified'))
 $ErrorActionPreference='Stop'
 if (-not ('ClearingResize' -as [type])) {
     Add-Type @'
@@ -8,13 +8,14 @@ using System.Runtime.InteropServices;
 public static class ClearingResize {
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent,IntPtr after,string cls,string name);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd,uint message,IntPtr w,IntPtr l);
     public static IntPtr Window(uint game) {
         IntPtr h=IntPtr.Zero;
         while ((h=FindWindowEx(IntPtr.Zero,h,"SpatialClearing",null))!=IntPtr.Zero) {
             uint pid;
             GetWindowThreadProcessId(h,out pid);
-            if (pid==game) return h;
+            if (pid==game && IsWindowVisible(h)) return h;
         }
         return IntPtr.Zero;
     }
@@ -47,10 +48,11 @@ public static class ClearingResize {
 }
 foreach ($name in 'microvoxel','traditional_3d') {
     Write-Output $name
-    $game=Start-Process -FilePath (Join-Path $Build "$name.exe") -NoNewWindow -PassThru
+    $flags=if ($name -eq 'microvoxel') {'--clearing'} else {'--traditional --clearing'}
+    $game=Start-Process -FilePath (Join-Path $Build 'A_Simple_Little_World.exe') -ArgumentList $flags -NoNewWindow -PassThru
     $window=[IntPtr]::Zero
     try {
-        for ($i=0; $i -lt 100 -and $window -eq [IntPtr]::Zero; $i++) {
+        for ($i=0; $i -lt 450 -and $window -eq [IntPtr]::Zero; $i++) {
             Start-Sleep -Milliseconds 100
             $window=[ClearingResize]::Window($game.Id)
             if ($game.HasExited) { throw "Startup failed for $name" }
@@ -65,9 +67,11 @@ foreach ($name in 'microvoxel','traditional_3d') {
             [ClearingResize]::Probe($window)
         }
     } finally {
-        if (!$game.HasExited -and $window -ne [IntPtr]::Zero) {
-            [void][ClearingResize]::PostMessage($window,16,[IntPtr]::Zero,[IntPtr]::Zero)
-            if (!$game.WaitForExit(4000)) { throw "$name did not close" }
+        if (!$game.HasExited) {
+            if ($window -ne [IntPtr]::Zero) {
+                [void][ClearingResize]::PostMessage($window,16,[IntPtr]::Zero,[IntPtr]::Zero)
+            }
+            if (!$game.WaitForExit(4000)) { $game.Kill(); throw "$name did not close" }
         }
     }
 }

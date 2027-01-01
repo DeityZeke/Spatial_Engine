@@ -66,7 +66,7 @@ struct Plate {
         check(bool(out));
     }
 };
-void render(Plate &plate,Vec anchor,int col) {
+size_t render(Plate &plate,Vec anchor,int col) {
     int n=256>>col;
     double cells=2*n;
     std::vector<sx::Cell> content;
@@ -126,8 +126,9 @@ void render(Plate &plate,Vec anchor,int col) {
         std::cout<<"  "<<distance<<" m "<<base-top+1<<" px "<<loops<<" loop "<<rails
                  <<" rail "<<100.*both/either<<"% "<<times[2]<<" ms\n";
     }
+    return content.size();
 }
-void trial(const save::Bytes &survey,const char *file) {
+void trial(const save::Bytes &survey,const char *file,std::array<size_t,4> *sizes=nullptr) {
     Walker w;
     auto t=Terrain::restore(survey,w);
     Vec aim=t.world().westView(0).aim;
@@ -140,12 +141,32 @@ void trial(const save::Bytes &survey,const char *file) {
     for(int i=0;i<4;i++){
         Vec anchor{x+.25+.5*i,double(y),z+.5};
         check(t.materialAt(anchor)==Rock::air && Geology::solid(t.materialAt(anchor-Vec{0,pitch,0})));
-        render(plate,anchor,i);
+        auto count=render(plate,anchor,i);
+        if(sizes)(*sizes)[i]=count;
     }
     if(file)plate.save(file);
     check(t.checkpoint(w)==survey);
 }
 }
+#ifdef ASLW_DIAGNOSTICS
+#include <filesystem>
+namespace clearing::ui {
+std::string checkPitches() {
+    Terrain terrain;
+    Walker w;
+    terrain.populate(true,true,3701,true,Uplands::Recipe::wild);
+    terrain.visitEast(w,6);
+    std::array<size_t,4> sizes{};
+    trial(terrain.checkpoint(w),nullptr,&sizes);
+    std::string out;
+    for(unsigned i=0;i<sizes.size();++i) {
+        if(i)out+="\n";
+        out+=std::to_string(2u<<i)+" mm nominal    "+std::to_string(sizes[i])+" occupied cells";
+    }
+    return out;
+}
+}
+#else
 int main(int argc,char **argv) try {
     Terrain terrain;
     Walker w;
@@ -157,3 +178,4 @@ int main(int argc,char **argv) try {
     std::cerr<<e.what()<<'\n';
     return 1;
 }
+#endif

@@ -235,7 +235,7 @@ The owner's ECS analogy suggested maintaining packed references to relevant phys
 
 ## Cost of atmospheric history
 
-[R10m](../../benchmarks/results/README.md#coupled-atmospheric-histories) exposed two separate costs. The two-stop control revisits records. Fresh stops keep creating regions with small buoyant departures. After the final projection expires in the long cooldown, oxygen transport and gas publication continue in still air. Inspect the scans of all records per pressure region, region searches per donor and deficit index rebuilds in [SharedAir](../../src/shared_air.cpp) and [CombustionAir](../../src/combustion_air.cpp).
+[R10m](../../benchmarks/results/README.md#coupled-atmospheric-histories) exposed two separate costs. The two-stop control revisits records. Fresh stops keep creating regions with small buoyant departures. After the final projection expires in the long cooldown, oxygen transport and gas publication continue in still air. Inspect the scans of all records per pressure region, region searches per donor and deficit index rebuilds in [SharedAir](../../engine/simulation/air/shared_air.cpp) and [CombustionAir](../../engine/simulation/heat/combustion_air.cpp).
 
 Test spatially grouped work lists against the current packed control. First hold all physics constant. Time the unchanged and actively moving cases separately. Check exact zero-movement reuse against fresh execution after wind starts, an arriving neighbour, combustion, a moving heated panel and a reader retaining an old publication. Measure planning and invalidation as part of the advance. Bound overhead for a single fresh site. Retain weak inventories even when their process sleeps. After isolating transport costs, compare longer-term recovery with mixing and larger exterior domains.
 
@@ -321,7 +321,7 @@ The optional [Spatial-Engine reference at 781dfc08](https://github.com/DeityZeke
 
 ### Regional storage in Spatial.Core.Next
 
-For [R8o](../../src/README.md#atmospheric-patch-storage-and-activity) we inspected the local companion at the revision above, including `src/Spatial.Core.Next/README.md`, `Block.cs`, `OccupancyWorld.cs` and `docs/SPATIAL_FOUNDATION.md`. Next compares a compact list of occupied cells or holes with full occupancy masks and keeps an explicit distinction between missing and unavailable data. Its publication path checks for unchanged contents before replacing a region.
+For [R8o](../../engine/README.md#atmospheric-patch-storage-and-activity) we inspected the local companion at the revision above, including `src/Spatial.Core.Next/README.md`, `Block.cs`, `OccupancyWorld.cs` and `docs/SPATIAL_FOUNDATION.md`. Next compares a compact list of occupied cells or holes with full occupancy masks and keeps an explicit distinction between missing and unavailable data. Its publication path checks for unchanged contents before replacing a region.
 
 The independently written C++ experiment compares the byte cost of values with and without local offsets for each adaptive patch. Equality and unchanged support permit reuse. An occupancy bit cannot preserve the magnitude of residual heat or soot. We kept the existing adaptive partitions, real-valued inventories and canonical checkpoint ordering. This was a read-only conceptual review. No source translation, dependency or benchmark import.
 

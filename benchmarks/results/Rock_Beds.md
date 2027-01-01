@@ -1,6 +1,6 @@
 # Bed intersections and stacked passages
 
-29 December 2026 · [Strata](../../src/strata.cpp) · [Passage](../../src/rock_passage.cpp) · [Basin](../../examples/basin_site.hpp)
+29 December 2026 · [Strata](../../game/terrain/strata.cpp) · [Passage](../../game/terrain/rock_passage.cpp) · [Basin](../../examples/basin_site.hpp)
 
 ## What owns the rock
 
@@ -33,7 +33,7 @@ An independent check clips the **closed shell** against the bed planes and integ
 | Same opening through a partially occupied wall with inclined top and a pre-existing cavity | 12 − 1/12 m³ transferred |
 | Dry basin plug | 16.75 m³ sandstone, 3.75 m³ limestone and 1.50 m³ shale, or 52,360 kg |
 
-The [passage tests](../../tests/passage.cpp) compare the five pre-existing [native shape 5 tangent planes](../../src/cell_shapes.hpp) to both shoulders of the upper passage. Shape 2 supplies its mirrored straight chamfers through the reversible wall. The intact reference uses a 6 × 6 m rounded section, radius 1.5 m, extending 17 m on each side of the web. Its independent section integral gives about 1,192.01 m³ removed. Real portal slopes change that amount. The plug calculation uses a 3 × 4 m section with two 1 × 1 m triangular corners removed and 2 m thickness.
+The [passage tests](../../tests/passage.cpp) compare the five pre-existing [native shape 5 tangent planes](../../engine/geometry/cell_shapes.hpp) to both shoulders of the upper passage. Shape 2 supplies its mirrored straight chamfers through the reversible wall. The intact reference uses a 6 × 6 m rounded section, radius 1.5 m, extending 17 m on each side of the web. Its independent section integral gives about 1,192.01 m³ removed. Real portal slopes change that amount. The plug calculation uses a 3 × 4 m section with two 1 × 1 m triangular corners removed and 2 m thickness.
 
 The basin test checks a lower gap under the upper passage, a material seam crossing the region boundary, two isolated local edits, an unobstructed line through the opened web and restoration in both region orders. An eye or lamp in the closing space rejects the return. A valid individual chart record containing a cut in the protected corridor fails district restore.
 

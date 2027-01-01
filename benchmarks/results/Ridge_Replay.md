@@ -1,6 +1,6 @@
 # I2c · One water history with two observers
 
-28 December 2026 · [Flow and budgets](Ridge.md) · [Combined trace](2026-12-28-ridge-tour.csv) · [Client script](../../games/clearing/terrain_study.inl) · [Play](../../games/clearing/README.md#terrain)
+28 December 2026 · [Flow and budgets](Ridge.md) · [Combined trace](2026-12-28-ridge-tour.csv) · [Client script](../../client/diagnostics/terrain_study.inl) · [Play](../../games/clearing/README.md#terrain)
 
 Run `build\microvoxel.exe --reach-study` and `build\traditional_3d.exe --reach-study` separately after a Release build. Each writes a CSV and PPMs under `ridge-grid` or `ridge-mesh` by the executable. The combined file adds the client name. The images here are scaled client captures.
 

@@ -10,7 +10,7 @@ To repeat the six-district survey on a newer build, set `SPATIAL_WQ2_TERRAIN=1` 
 
 ## Try the experiment
 
-Launch [Microvoxel Terrain](../../games/microvoxel/Terrain.cmd) or [Traditional 3D Terrain](../../games/traditional_3d/Terrain.cmd). A fresh survey starts at the overview. **Page Up** brings you back. Press **Tab** within the region. Facing toward decreasing Z, the larger western tarn is on the right. A positive rate on the display means water moves east.
+Launch [Microvoxel Terrain](../../games/microvoxel/README.md) or [Traditional 3D Terrain](../../games/traditional_3d/README.md). A fresh survey starts at the overview. **Page Up** brings you back. Press **Tab** within the region. Facing toward decreasing Z, the larger western tarn is on the right. A positive rate on the display means water moves east.
 
 1. Press **P** to pause. Note the 96 m pass and the two different lake levels. **X** twice lowers the pass one metre. **N** steps the water once. **C** shows how much of the opening is below the water. Press **C** again to return.
 2. Press **X** twice more. The reported flow rises to about 18 m³/s. Press **P** to run, then **.** to get close. **,** returns to the lake view. Use **I** for net transfer.

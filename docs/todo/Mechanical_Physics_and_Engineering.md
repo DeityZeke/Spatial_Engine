@@ -26,7 +26,7 @@ Use the [optimization rounds](Consolidation_and_Integration_Plan.md#optimization
 
 ### Local support checkpoint
 
-27 December 2026. [M3s](../Physics_and_Spatial_Services.md#local-support) uses the shared placement service and change history in [Impact Lab trial 7](../../games/clearing/README.md#impact-lab). [Measurements](../../benchmarks/results/Local_Support.md) separate local activation, synchronized collapse, discovery and discrete loss. [Compound mass](../../src/compound_mass.hpp) is a separate read-only calculation. Next compare finite edge witnesses and split impact times against the bounded controls. Keep material pose, inertia and motion at the same accepted revision before extending the lab to moving stock.
+27 December 2026. [M3s](../Physics_and_Spatial_Services.md#local-support) uses the shared placement service and change history in [Impact Lab trial 7](../../games/clearing/README.md#impact-lab). [Measurements](../../benchmarks/results/Local_Support.md) separate local activation, synchronized collapse, discovery and discrete loss. [Compound mass](../../engine/simulation/motion/compound_mass.hpp) is a separate read-only calculation. Next compare finite edge witnesses and split impact times against the bounded controls. Keep material pose, inertia and motion at the same accepted revision before extending the lab to moving stock.
 
 ### Spatial integration before extending M3s
 
@@ -77,7 +77,7 @@ The original candidate was a mechanically operated sluice, now covered in part b
 
 ### M1t retained geometric transmission
 
-**Experiment completed for regular crossed peg rings, 27 December 2026.** [Results and limits](../../benchmarks/results/Mill_Retention.md) · [Engine contract](../../src/README.md#retained-peg-crossing). Press **F** in Mill Lab for the exact comparison. The retained crossing selects potential contacts from shaft phase. Motion, reaction and end contacts still require integration. The headless local interval method advances farther with measurable phase error. Automatic damage, compliance and arbitrary transmissions remain open.
+**Experiment completed for regular crossed peg rings, 27 December 2026.** [Results and limits](../../benchmarks/results/Mill_Retention.md) · [Engine contract](../../engine/README.md#retained-peg-crossing). Press **F** in Mill Lab for the exact comparison. The retained crossing selects potential contacts from shaft phase. Motion, reaction and end contacts still require integration. The headless local interval method advances farther with measurable phase error. Automatic damage, compliance and arbitrary transmissions remain open.
 
 **Original experiment brief.** Keep the [loaded M1k windmill](../../games/clearing/README.md#mill-lab) as the geometric reference and the [M1s population cases](../../benchmarks/results/Mechanical_Scale.md) as scale controls. The earlier [tooth-contact study](../../benchmarks/results/README.md#adaptive-gear-contact) supplies a comparison for conventional profiles. The peg solver still discovers its contacts geometrically.
 
@@ -115,7 +115,7 @@ The [water research sequence](../research/Water_and_Fluids.md) tracks flow, envi
 
 ### M1i progress · 27 December 2026
 
-[Yaw Lab](../../games/clearing/README.md#yaw-lab) demonstrates a freely turning head, spinning child and a tail of ordinary boards. [22 trials](../../benchmarks/results/README.md#free-yaw) include isolated vanes, steering lock, a change of wind, inertia and drag. The rotor alone can turn downwind. Initial alignment and eventual steering error are distinct. The [engine model](../../src/README.md#nested-bearings) requires intersecting axes and compatible child inertia. All mounts are explicit and the air is prescribed.
+[Yaw Lab](../../games/clearing/README.md#yaw-lab) demonstrates a freely turning head, spinning child and a tail of ordinary boards. [22 trials](../../benchmarks/results/README.md#free-yaw) include isolated vanes, steering lock, a change of wind, inertia and drag. The rotor alone can turn downwind. Initial alignment and eventual steering error are distinct. The [engine model](../../engine/README.md#nested-bearings) requires intersecting axes and compatible child inertia. All mounts are explicit and the air is prescribed.
 
 **M1j candidate.** Transfer power from a turning carrier to an independently supported vertical shaft. Start with one contact, then compare a locked head with the M1g/M1h fixtures. Use the moving peg's full velocity and apply signed angular impulses to carrier, rotor and output together. Test pure steering with the rotor held, a free and a braked stone, changing wind, disengagement and restoration. Measure which member supplied or absorbed each joule. Verify clearance through the sweep. Leave grain processing for a separate milestone.
 
@@ -133,13 +133,13 @@ The [water research sequence](../research/Water_and_Fluids.md) tracks flow, envi
 
 ### M1f progress · 26 December 2026
 
-[Peg Lab](../../games/clearing/README.md#peg-lab) exercises the first parallel-axis subset. Ordinary cylinders with offset centres carry mass and transmit load through normal contact. The [engine](../../src/README.md#cylinder-contact) receives no pitch, tooth counts, pair list or ratio. [Tests](../../tests/README.md#cylinder-contact) and [seven comparisons](../../benchmarks/results/README.md#peg-wheels) cover unequal wheels, interruptions, reversal and interference. No learned or retained relationships yet.
+[Peg Lab](../../games/clearing/README.md#peg-lab) exercises the first parallel-axis subset. Ordinary cylinders with offset centres carry mass and transmit load through normal contact. The [engine](../../engine/README.md#cylinder-contact) receives no pitch, tooth counts, pair list or ratio. [Tests](../../tests/README.md#cylinder-contact) and [seven comparisons](../../benchmarks/results/README.md#peg-wheels) cover unequal wheels, interruptions, reversal and interference. No learned or retained relationships yet.
 
 **M1g candidate.** Try perpendicular shafts for the [wooden mill](#wooden-windmill-acceptance-scenario). Start with a single off-axis encounter and a separating control. Compute the three-dimensional closest points, including ends, and project the common normal onto both axes. Check supported torque, work and reversal before a full peg circuit. Try a shifted or missing dowel and a brake without adding any wheel identity. Keep wind and grinding separate until this contact path works.
 
 ### M1e progress · 26 December 2026
 
-[Train Lab](../../games/clearing/README.md#train-lab) now puts two contacts on one shared middle shaft. [The response kernel](../../src/README.md#rotor-trains) accepts arbitrary signed moment arms. The current geometry adapter still supplies aligned spur profiles and pitch ratios. [Tests](../../tests/README.md#rotor-trains) · [Measurements](../../benchmarks/results/README.md#rotor-trains).
+[Train Lab](../../games/clearing/README.md#train-lab) now puts two contacts on one shared middle shaft. [The response kernel](../../engine/README.md#rotor-trains) accepts arbitrary signed moment arms. The current geometry adapter still supplies aligned spur profiles and pitch ratios. [Tests](../../tests/README.md#rotor-trains) · [Measurements](../../benchmarks/results/README.md#rotor-trains).
 
 **M1f candidate.** Start the unlabelled transmission experiment below. Use ordinary shaped pegs on parallel supported axes and an irregular control. Derive each signed arm by projecting the cross product of the contact offset and world normal onto its axis. Check variable leverage, missed contacts, slip, stall, reversal and energy transfer against the M1e response kernel. Withhold pitch radii, tooth counts and missing-slot masks from contact discovery. Keep retention off until a relationship can be justified from observed geometry and bounded angular support.
 
@@ -156,7 +156,7 @@ Record which relationships were discovered, where each ceased to hold, and which
 
 ### M1d progress · 26 December 2026
 
-Press **I** in [Contact Lab](../../games/clearing/README.md#contact-lab) to try retaining a ratio after observed rigid contact. The [solver](../../src/README.md#adaptive-gear-contact) uses independent angular states until qualifying teeth push. The retained interval ends before a missing slot could enter the contact strip. [Measurements](../../benchmarks/results/README.md#adaptive-gear-contact) show a large gain with stable independent pairs. The damaged overdrive still jams and backs out across all nine sensitivity controls. Impact energy partition and the arrival speed of damaged pairs remain sensitive to representation.
+Press **I** in [Contact Lab](../../games/clearing/README.md#contact-lab) to try retaining a ratio after observed rigid contact. The [solver](../../engine/README.md#adaptive-gear-contact) uses independent angular states until qualifying teeth push. The retained interval ends before a missing slot could enter the contact strip. [Measurements](../../benchmarks/results/README.md#adaptive-gear-contact) show a large gain with stable independent pairs. The damaged overdrive still jams and backs out across all nine sensitivity controls. Impact energy partition and the arrival speed of damaged pairs remain sensitive to representation.
 
 **M1e candidate.** Try three supported shafts with an interchangeable middle gear and a brake on the output. Start with the ideal inertia/work control. Give the middle rotor one owner and resolve both contacts against its same momentum. Compare both sides under reversal, load changes, a cut tooth and a jam before testing retained sections. Check order dependence and competing reactions. Avoid assigning stress or breaking teeth from M1d peak forces.
 

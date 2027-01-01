@@ -9,7 +9,7 @@ const int chartStart=49;
 #else
 const int chartStart=128;
 #endif
-#include "../games/clearing/chart.glsl"
+#include "../client/renderer/shaders/chart.glsl"
 bool hollow(vec3 p){return false;} // This patch is outside the gallery.
 #ifdef FORMATION_LAB
 ivec3 shapeGrid(bool basin){return ivec3(chartStart,words[1],words[2]);}

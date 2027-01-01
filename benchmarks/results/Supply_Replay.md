@@ -1,6 +1,6 @@
 # Heated cargo across a saved survey
 
-31 December 2026 · SP-02, SP-03, SP-04 · [Headless replay](../../tests/supply_replay.cpp) · [Rigid domains](../../src/domains.cpp) · [Change history](../../src/changes.cpp) · [Tree placement](Stand_Replay.md)
+31 December 2026 · SP-02, SP-03, SP-04 · [Headless replay](../../tests/supply_replay.cpp) · [Rigid domains](../../engine/spatial/domains.cpp) · [Change history](../../engine/spatial/changes.cpp) · [Tree placement](Stand_Replay.md)
 
 **The crate retained its pose and heat across detachment, a second move and reload.** The fresh wild survey and both saved WQ7 clients passed. The two 29,520-byte client saves contain the same world state. The trial uses shared services from a headless application. It adds no new gameplay or persistent survey format.
 

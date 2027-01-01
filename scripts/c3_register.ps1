@@ -67,6 +67,75 @@ if($old.Count -ne 232 -or $counts.Ready -ne 36 -or $counts.Trial -ne 196 -or
    $counts.Checked -ne 232 -or $counts.Live -ne 63 -or $counts.Replay -ne 169 -or
    $counts.World -ne 214 -or $families.Count -ne 16){throw 'P2e provenance or parsing changed'}
 $decision=@{Preserve='Adopt';Merge='Merge';'Reference only'='Reference'}
+# Match station definitions, not filenames. Every mapping grants a bounded
+# route only. Deliberately keep formal and production evidence separate.
+$stations=@{}
+$routes=@{}
+$diagnostics=@{}
+$flags=@{}
+$places=[Collections.Generic.List[string]]::new()
+$modes=[Collections.Generic.List[string]]::new()
+function Add-C3Route($table,[string]$id,[string]$value){
+    if(!$old.Contains($id)){throw "Station references unknown ID $id"}
+    if(!$table.ContainsKey($id)){$table[$id]=@()}
+    if($value -notin $table[$id]){$table[$id]+=$value}
+}
+foreach($path in 'game/laboratories/stations.hpp','game/laboratories/replay_stations.inl'){
+    foreach($line in [IO.File]::ReadAllLines((Join-Path $root $path))){
+        if($line -notmatch '^\s*\{Trial::'){continue}
+        if($line -notmatch '^\s*\{Trial::\w+,(-?\d+),(-?\d+),"([^"]+)","([^"]+)","([^"]+)","([^"]+)"'){
+            throw "Unparsed station $line"
+        }
+        $x,$z,$section,$title,$ids,$keys=$Matches[1],$Matches[2],$Matches[3],$Matches[4],$Matches[5],$Matches[6]
+        foreach($id in $ids.Split(' ')){Add-C3Route $stations $id $title}
+        $places.Add("| $section | $title | $x, $z | $ids | $keys |")
+    }
+}
+foreach($line in [IO.File]::ReadAllLines((Join-Path $root 'client/ui/comparison_routes.hpp'))){
+    if($line -notmatch '^\s*\{"'){continue}
+    if($line -notmatch '^\s*\{"([^"]+)",\s*"([^"]+)",\s*"--([^"]+)",\s*"([^"]+)"'){
+        throw "Unparsed comparison $line"
+    }
+    $section,$title,$flag,$ids=$Matches[1],$Matches[2],$Matches[3],$Matches[4]
+    $flags[$flag]=$title
+    $modes.Add("| $section | $title | ``--$flag`` | $ids |")
+    foreach($m in [regex]::Matches($ids,'([A-Z]+)-([0-9.,]+)')){
+        foreach($span in $m.Groups[2].Value.Split(',')){
+            $pair=$span -split '\.\.'
+            foreach($n in [int]$pair[0]..[int]$pair[-1]){
+                Add-C3Route $routes ('{0}-{1:00}' -f $m.Groups[1].Value,$n) ('`--'+$flag+'`')
+            }
+        }
+    }
+}
+foreach($line in [IO.File]::ReadAllLines((Join-Path $root 'client/diagnostics/technical.hpp'))){
+    if($line -match '^\s*\{"([^"]+)","([A-Z]+-\d+)"'){
+        Add-C3Route $diagnostics $Matches[2] $Matches[1]
+    }
+}
+# Supplemental controls reached by keyboard inside the modes above. Source
+# labels retain the exact sequence and the original independent comparison.
+$more=@{
+    terrain='SP-01 SP-14 AIR-20 AIR-21 LAND-09 LAND-11 LAND-13 LAND-14 LAND-15 LAND-16 LAND-17 LAND-18 LAND-19 LAND-20 LAND-21 LAND-22 LAND-23 LAND-25 LAND-26 LAND-27 LAND-28 LAND-29 VIEW-13 VIEW-14 VIEW-16 VIEW-17 VIEW-18 VIEW-19 VIEW-20 VIEW-21 VIEW-22'
+    clearing='GEO-01 HEAT-03 HEAT-04 FIRE-02 FIRE-04 FIRE-05 RUN-02 RUN-03 RUN-05 VIEW-02 VIEW-09'
+    'thermal-lab'='MAT-02 RUN-01'
+    'air-lab'='RUN-04'
+    village='VIEW-10'
+}
+foreach($flag in $more.Keys){
+    if(!$flags[$flag]){throw "Unknown comparison $flag"}
+    foreach($id in $more[$flag].Split(' ')){Add-C3Route $routes $id ('`--'+$flag+'`')}
+}
+$oldCommands=git -C $root grep -h -E '^call ' $base -- 'games/*/*.cmd'
+if($LASTEXITCODE -or $oldCommands.Count -ne 82){throw 'Historical shortcut audit failed'}
+foreach($line in $oldCommands){
+    $flag=$line.Trim().Split(' ')[-1]
+    if($flag -in 'microvoxel','traditional_3d'){$flag='clearing'}
+    if($flag -notin 'host','embedded','connect' -and !$flags[$flag]){throw "Missing shortcut $flag"}
+}
+$open=[Collections.Generic.List[string]]::new()
+$sessionIDs='RUN-14 RUN-15 RUN-16 RUN-17 RUN-18 RUN-19 RUN-20 LAND-03 LAND-25 LAND-26 LAND-27 LAND-28 LAND-29'.Split(' ')
+$views='VIEW-15 VIEW-21 VIEW-22 VIEW-23 VIEW-24'.Split(' ')
 $body=[Collections.Generic.List[string]]::new()
 $index=[Collections.Generic.List[string]]::new()
 foreach($family in $families.Keys){
@@ -90,10 +159,27 @@ foreach($family in $families.Keys){
         $authority='Open'
         $ordinary='Open'
         $lab='Open'
-        if($id -match '^RUN-(1[4-9]|20)$'){
-            $authority='P1'
-            $ordinary='Sessions'
+        if($routes[$id]){$route=$routes[$id] -join ' / '}
+        if($stations[$id]){
+            $authority='Trial'
+            $lab=$stations[$id] -join ' / '
+            $route=if($routes[$id]){"F10 / $route"}else{'F10'}
         }
+        if($diagnostics[$id]){
+            $route='Diagnostic / '+($diagnostics[$id] -join ' / ')
+            $authority='Control'
+        }
+        if($id -in $sessionIDs){
+            $authority='P1'
+            $ordinary=if($family -eq 'LAND'){'Shared subset'}else{'Sessions'}
+            $route=if($routes[$id]){"Play / $route"}else{'Play'}
+        }
+        if($id -in $views){
+            $authority='Observer'
+            $ordinary=if($id -in 'VIEW-23','VIEW-24'){'Opt-in'}else{'Display'}
+            $route=if($id -in 'VIEW-23','VIEW-24'){'Riverlands study'}else{'Play'}
+        }
+        if($route -eq 'Open'){$open.Add($id)}
         $body.Add("| $id | $($v[3]) | $($v[12]) | $($v[13]) | $world | $($decision[$v[9]]) | $authority | $route | $lab | $ordinary | $prior | Open |")
         $detail.Add("| $id | $(Get-C3Paths $v[4]) | $($v[7]) | $($a[4]) | $($a[5]) | $($a[6]) / $($a[14]) | $($v[10]) | $($v[8]) |")
     }
@@ -111,6 +197,10 @@ $doc=@(
     ''
     ($index -join ' / ')
     ''
+    "The catalogue has **$($places.Count) shared stations** touching **$($stations.Count) IDs** in a bounded trial or diagnostic, plus **$($modes.Count) local comparison routes** and **$($diagnostics.Count) technical controls**. **$($open.Count) rows lack an identified graphical route.** Local coverage and a partial station each fall short of full common-world qualification."
+    ''
+    '[Shared stations](#shared-stations) / [Local comparisons](#local-comparisons) / [Missing routes](#missing-routes)'
+    ''
     '## Reading each family'
     ''
     'Each family identifies the responsible services, their inputs and the missing integration work. Read the two tables together by ID. The second names each implementation and the specific scenario to repeat. The original paths and fixtures refer to the pinned commit. Follow the live links for current files and the historical measurements. An em dash indicates no separate entry in the original inventory.'
@@ -118,12 +208,38 @@ $doc=@(
     '- Local and Independent describe the historical implementation and its independent control. Live includes the persistent Terrain survey. Replay required a saved site and could use a temporary host. The control may require a GPU or desktop where stated in its evidence.'
     '- Adopt, Merge and Reference preserve the inventory decisions. A reference comparison still requires coverage of its behaviour. Shared authority, game access, a playable shared laboratory and ordinary Riverlands play are assessed separately.'
     '- P1 and Sessions indicate the existing bounded shared session implementation. Combined P2e means a scoped historical world check. Production qualification requires separate evidence. Open means no credit yet for that column, including cases where only the earlier test host demonstrates a behaviour.'
+    '- F10 selects a shared Trial by its catalogue name. It exposes at least a subset of the row in a controlled frame. It may measure only one operation or one starting condition. Play denotes a session or observation path. Opt-in renderer controls retain their experimental status. A local argument opens a separate comparison inside the application.'
+    '- Control denotes an isolated [technical diagnostic](../client/diagnostics/technical.hpp). These comparisons use local probes or workload drivers with independent state. They do not establish continuous server participation.'
     '- For an open row, use the family prerequisite and the row-specific check and limits together. Preserve the owner and original control. Run a matched headless case, then test the authorized action, departure, return and reload against it before claiming common-world coverage.'
     ''
     'Run [the generator](../scripts/c3_register.ps1) in Windows PowerShell with `-Update` after changing the mapping or moving linked source. Omit the switch to check for drift. Regeneration requires the historical commit in local Git history.'
     $body
     ''
+    '## Shared stations'
+    ''
+    'Use **F10** and select the named station. The host controls the fixture. Space starts or holds the clock, Backspace resets that isolated experiment and 1 returns to Riverlands. These are instrumented local frames with numerical readings. The settings do not transfer stock to ordinary terrain. [Station definitions](../game/laboratories/stations.hpp) / [Headless controls](../game/laboratories/replay_stations.inl) / [Station implementation](../game/laboratories/stations.cpp) / [Replay implementation](../game/laboratories/replay_station.cpp) / [Shared tests](../tests/shared_stations.cpp) / [Replay tests](../tests/replay_station.cpp).'
+    ''
+    'See [bounded station recipes](../game/laboratories/Replay_stations.md) for clock rates, stop conditions, measurement details and assumptions.'
+    ''
+    '| Section | Station | X, Z | Related IDs | Controls |'
+    '|---|---|---|---|---|'
+    $places
+    ''
+    '## Local comparisons'
+    ''
+    'The generator audits both sets of 41 historical shortcuts against the [comparison catalogue](../client/ui/comparison_routes.hpp) and the three session routes `--embedded`, `--host` and `--connect`. The old default Play opens as `--clearing`. The second oak and keyboard-only thermal and ridge experiments have explicit routes. Each local comparison retains its own boundaries, time and save semantics.'
+    ''
+    '| Section | Comparison | Direct argument | Primary IDs |'
+    '|---|---|---|---|'
+    $modes
+    ''
+    '## Missing routes'
+    ''
+    'An unexposed working part inside another solver earns no route credit here. Use each row above for its active implementation, retained control and required comparison. A diagnostic requires an actual query or measurement. A physical trial requires authoritative input, persistence and controlled observation.'
+    ''
+    $(if($open.Count){$open -join ', '}else{'Every ID has at least one candidate route. Treat the Trial, Control, Shared subset and comparison-only entries as incomplete until the row-specific combined work above passes on the active authority.'})
+    ''
 ) -join [char]10
 if($Update){[IO.File]::WriteAllText($dest,$doc,$utf8)}
-elseif([IO.File]::ReadAllText($dest) -cne $doc){throw 'C3 register is stale. Review and regenerate.'}
+elseif([IO.File]::ReadAllText($dest).Replace("`r`n","`n") -cne $doc){throw 'C3 register is stale. Review and regenerate.'}
 "Checked $($old.Count) C3 rows in $($families.Count) families at $base."

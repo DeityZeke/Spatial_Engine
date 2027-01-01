@@ -1,6 +1,6 @@
 # Western territories and the 4 km reference plan
 
-30 December 2026 · WQ4 · [Terrain scales](../../docs/Terrain_Scales.md) · [Regional associations](../../docs/research/Regional_Associations.md#regional-trials) · [Formations](../../docs/research/Formation_Coverage.md#western-survey) · [Generator](../../src/territories.cpp) · [Sampling and persistence](../../src/geology.cpp) · [Tests](../../tests/territories.cpp) · [Measurements](../territories.cpp)
+30 December 2026 · WQ4 · [Terrain scales](../../docs/Terrain_Scales.md) · [Regional associations](../../docs/research/Regional_Associations.md#regional-trials) · [Formations](../../docs/research/Formation_Coverage.md#western-survey) · [Generator](../../game/generation/territories.cpp) · [Sampling and persistence](../../game/generation/geology.cpp) · [Tests](../../tests/territories.cpp) · [Measurements](../territories.cpp)
 
 **All 16 km² have a deterministic regional plan.** The western extension contributes 5.963136 km² of new procedural terrain in the existing metre-cell provider. Together with the eastern 2.359296 km² of triangulated beds, the two regional recipes cover **8.322432 km², or 52.0152%** of the survey. This figure measures the footprint subject to those recipes, including their transition zones. The other 7.677568 km² retain prior providers including the edited Red Basin and the original caves.
 

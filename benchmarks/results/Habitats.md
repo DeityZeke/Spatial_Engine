@@ -14,7 +14,7 @@ The stops use the original survey frame. The marsh camera follows the seeded poo
 
 ## Distribution across terrain providers
 
-The [stand rules](../../games/clearing/forest.cpp) apply one grove field to both the eastern station triangles and surrounding metre columns. Streams can still support galleries of trees. The wet woodland remains wooded while marsh trees stay off the immediate banks. The [independent census](../../tests/riverlands.cpp) estimates dry land area at 20 m intervals and classifies each stem at its own coordinates. Counts exclude sedge, heather and scree.
+The [stand rules](../../game/vegetation/forest.cpp) apply one grove field to both the eastern station triangles and surrounding metre columns. Streams can still support galleries of trees. The wet woodland remains wooded while marsh trees stay off the immediate banks. The [independent census](../../tests/riverlands.cpp) estimates dry land area at 20 m intervals and classifies each stem at its own coordinates. Counts exclude sedge, heather and scree.
 
 | Seed | Regional trees before → after | Prairie before → after | Marsh before → after |
 |---:|---:|---:|---:|
@@ -27,7 +27,7 @@ Splitting stems from candidate counts matters. At seed 3701 the old eastern plac
 
 ## Branch structure and coverage
 
-The [tree authoring pass](../../games/clearing/forest.cpp) adds tapering secondary forks, attaches separate sprays to their endpoints and hangs willow trails from actual limbs. The same random sequence drives the main boughs in each comparison. Oak, willow, pine, birch and fir retain two quarters of terminal groups. Ash, redwood and acacia retain three. The chosen ash keeps the upper crown fuller. The half-density acacia fell below the source overlap target from above. These are proportions of **groups**. Each group can have a different number, size and overlap of individual sprays.
+The [tree authoring pass](../../game/vegetation/forest.cpp) adds tapering secondary forks, attaches separate sprays to their endpoints and hangs willow trails from actual limbs. The same random sequence drives the main boughs in each comparison. Oak, willow, pine, birch and fir retain two quarters of terminal groups. Ash, redwood and acacia retain three. The chosen ash keeps the upper crown fuller. The half-density acacia fell below the source overlap target from above. These are proportions of **groups**. Each group can have a different number, size and overlap of individual sprays.
 
 The [density study](habitats/density.csv) uses three fixed orthographic views per species and holds the original 3,005,451 leaf-facing rays fixed. A ray that now hits wood is separate from one that goes clear through. Counts describe parent geometry before the final fine leaf perforations. Timings include building the full packed library once per candidate in one run. They are sensitive to machine load.
 
@@ -44,9 +44,9 @@ The selected mix opens 12.46% of the old leaf hits and exposes wood on 4.99%. Th
 
 ## What owns a plant
 
-The two clients share [13 authored forms](../../games/clearing/flora.cpp), each with two variants. Stems and blades use the same clipped 16-bit cells as tree detail. The model pitch is 1/64 m before placement scaling. [Packing](../../games/clearing/ground_cover.cpp) omits vacant 4³ blocks. The complete bank takes 709,120 bytes for 82,343 occupied cells, including 82,167 clipped cells. It fits between the placement list and Crown water in the existing device allocation.
+The two clients share [13 authored forms](../../game/vegetation/flora.cpp), each with two variants. Stems and blades use the same clipped 16-bit cells as tree detail. The model pitch is 1/64 m before placement scaling. [Packing](../../game/vegetation/ground_cover.cpp) omits vacant 4³ blocks. The complete bank takes 709,120 bytes for 82,343 occupied cells, including 82,167 clipped cells. It fits between the placement list and Crown water in the existing device allocation.
 
-The cache holds 64 eight-metre pages, 143,872 bytes. Each two-metre patch owns 16 irregular supports. Ground height, slope, seed, regional intent and proximity to the reference stage select cover. Variation in the strip and clump boundaries reduces visible rows. Position within a page is implicit. The packet carries root elevation, appearance, orientation and scale. The [shader](../../games/clearing/ground_cover.glsl) skips pages, patches and model blocks using their bounds. Detailed cover fades between 12 and 22 m into a coarser surface pigment. Contact shading at plant roots is an approximation. The blades receive terrain and tree shadows.
+The cache holds 64 eight-metre pages, 143,872 bytes. Each two-metre patch owns 16 irregular supports. Ground height, slope, seed, regional intent and proximity to the reference stage select cover. Variation in the strip and clump boundaries reduces visible rows. Position within a page is implicit. The packet carries root elevation, appearance, orientation and scale. The [shader](../../client/renderer/shaders/ground_cover.glsl) skips pages, patches and model blocks using their bounds. Detailed cover fades between 12 and 22 m into a coarser surface pigment. Contact shading at plant roots is an approximation. The blades receive terrain and tree shadows.
 
 Moving eight metres along one axis republishes eight pages, 17,984 bytes. A return to the same point regenerates the same records. A changed geological revision or eastern station publication invalidates the full local cover cache. A removal near the surface suppresses that column's tufts. Replacing the soil restores them immediately. This is a visual response to existing terrain edits. The save still owns the terrain, seed and edits. Plant instances have no independent saved inventory, harvest, growth, collision or shelter. The [regional stage](Riverlands.md) remains a reference water surface. Planting does not consume liquid or follow every live hydraulic site.
 
@@ -92,7 +92,7 @@ The additional detail costs 1.20 ms on the median Microvoxel flight frame relati
 
 ### Where the time goes
 
-The [study](../../games/clearing/terrain_study.inl) switches tracing paths off one at a time, then reverses the order. Each cell is the median of ten GPU samples, excluding passes 0 and 6, shown as **Microvoxel / Traditional 3D** in ms. The four controls share the same underlying world.
+The [study](../../client/diagnostics/terrain_study.inl) switches tracing paths off one at a time, then reverses the order. Each cell is the median of ten GPU samples, excluding passes 0 and 6, shown as **Microvoxel / Traditional 3D** in ms. The four controls share the same underlying world.
 
 | View | Full | Skip ground plants | Skip tree shadows | Skip visible trees |
 |---|---:|---:|---:|---:|
@@ -117,7 +117,7 @@ ctest --test-dir build -R "ground_cover|forest|riverlands|stand_replay" --output
 
 All 216 CTest cases passed. The [regional census](habitats/rivers.txt) includes an extra run of `riverlands_tests` with both archived WQ7 save paths as arguments. Both files survived the round trip unchanged. Seed 3701 now publishes 3,004,860 bytes of stand data. Old Riverlands saves keep terrain and edits, but regenerate scenery with the new recipes. Earlier layouts still use the revised tree models.
 
-The [cover census](habitats/cover.txt) reports seed, centre X and Z, elapsed milliseconds for rebuilding the 64 pages after terrain preparation and counts in [plant order](../../games/clearing/flora.hpp). The bank took 37.30 ms to build in that run. Seed 3701 took 1.47–2.10 ms per site for a full neighbourhood. These CPU times exclude device publication and rendering.
+The [cover census](habitats/cover.txt) reports seed, centre X and Z, elapsed milliseconds for rebuilding the 64 pages after terrain preparation and counts in [plant order](../../game/vegetation/flora.hpp). The bank took 37.30 ms to build in that run. Seed 3701 took 1.47–2.10 ms per site for a full neighbourhood. These CPU times exclude device publication and rendering.
 
 In both games, we opened the map, walked the prairie, strafed, saved at the marsh, visited the forest and reloaded the same marsh pixels. We also visited the meadow, steppe, old growth, alpine overlook, oak, bark and spray. At the meadow, pause with **P**, hide the overlay with **H** and hold **Down** to look at the soil within digging reach. Use **X**, **F5**, **R**, then **F9**. Within each client the original and replaced frames matched byte for byte, as did the excavated and reloaded frames. The thumbnails show Microvoxel.
 

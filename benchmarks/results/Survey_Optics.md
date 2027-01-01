@@ -1,6 +1,6 @@
 # Looking at the same fire from two places
 
-**VIEW-08 and VIEW-09** · [Desktop check](../../games/clearing/survey_optics.inl) · [Damper and ventilation controls](Smoke_Replay.md)
+**VIEW-08 and VIEW-09** · [Desktop check](../../client/presentation/survey_optics.inl) · [Damper and ventilation controls](Smoke_Replay.md)
 
 The test advances an ordinary shelter at the Red Basin station on the saved WQ7 survey. A stationary cabin checkpoint takes the state into the local frame of each client's clearing renderer. Each view compares the cabin record before and after drawing, including airborne smoke and pending emissions. Temporary test shelters have no writeback to Terrain. These images show the clearing set, with its earlier trees.
 

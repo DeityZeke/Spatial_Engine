@@ -1,6 +1,6 @@
 # One survey sequence on two Vulkan devices
 
-**VIEW-15** · [AMD results](wq7/pace-amd.csv) · [NVIDIA results](wq7/pace-nv.csv) · [Study](../../games/clearing/pacing_study.inl) · [Earlier presentation policies](Terrain_Pacing.md)
+**VIEW-15** · [AMD results](wq7/pace-amd.csv) · [NVIDIA results](wq7/pace-nv.csv) · [Study](../../client/diagnostics/pacing_study.inl) · [Earlier presentation policies](Terrain_Pacing.md)
 
 On 31 December 2026 the Windows Release build ran the same Microvoxel survey route twice per view on two display adapters in the same machine. Both used the same desktop and monitor, 1920 × 1080, FIFO with three images and the host limit of 60 frames/s. The Radeon is the integrated GPU. The figures below are from pass two. The loop includes a limiter and fence wait. The GPU column times the main pipeline.
 

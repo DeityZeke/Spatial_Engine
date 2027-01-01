@@ -2,7 +2,7 @@
 
 31 December 2026 · Windows Release · RTX 4070 Ti SUPER · 1920 × 1080 · Riverlands seed 3701
 
-Two pines now give different outcomes depending on the order of the cuts. An oak can lose most of its shade and all of its attached leaf parents while keeping the same wood inventory. Both clients consume the same [harvest owner](../../games/clearing/harvest.cpp), [foliage owner](../../games/clearing/leaves.cpp) and [shared tree library](../../games/clearing/forest.hpp).
+Two pines now give different outcomes depending on the order of the cuts. An oak can lose most of its shade and all of its attached leaf parents while keeping the same wood inventory. Both clients consume the same [harvest owner](../../game/vegetation/harvest.cpp), [foliage owner](../../game/vegetation/leaves.cpp) and [shared tree library](../../game/vegetation/forest.hpp).
 
 ## Try the two pines
 
@@ -20,7 +20,7 @@ The shortcuts place the camera on opposite faces of two existing trees. Only the
 
 ### How it works
 
-[Timber contact](../../games/clearing/timber_contact.cpp) reuses engine domains, bounds queries, rigid frames and the mechanics cylinder distance routine. Each shared specimen has up to nine axial bands. The largest central all-wood square at each band's midpoint gives a cylinder radius and offset. Band boundaries align with the three sawn sections. A swept query finds nearby stems and already grounded logs. The falling owner bounds translation plus angular travel, advances through the measured clearance and arrests at contact. A removed support lets the hinge accelerate from rest. Restoring an old trajectory keeps the original speed law.
+[Timber contact](../../game/vegetation/timber_contact.cpp) reuses engine domains, bounds queries, rigid frames and the mechanics cylinder distance routine. Each shared specimen has up to nine axial bands. The largest central all-wood square at each band's midpoint gives a cylinder radius and offset. Band boundaries align with the three sawn sections. A swept query finds nearby stems and already grounded logs. The falling owner bounds translation plus angular travel, advances through the measured clearance and arrests at contact. A removed support lets the hinge accelerate from rest. Restoring an old trajectory keeps the original speed law.
 
 The contact directories are disposable. The planted directory is built on demand. Settled membership changes invalidate the grounded directory. The prior [terrain support](Felling.md) still governs ground contact. This is a one-plane, inelastic approximation. Branches and crown tips can intersect. It cannot yet transfer an impulse between two moving logs, support a chain of suspended trees or block the player. An indeterminate cylinder result conservatively stops approach. The sampled cores can miss real contact or hold too early.
 
@@ -44,7 +44,7 @@ The drift field starts at (3, 0, 1) m/s. An eight-metre upwind query treats rema
 
 The fixed 60 Hz world integrates active groups every third tick with drag toward a downward terminal velocity and seeded flutter. The simulation does not read the camera. Resting groups revisit supports on terrain or eastern grade revisions. The highest supporting surface wins, including on slopes. Water, cave ceilings, obstacle interception in flight and burial need more work. Changes currently recheck all resting groups. The wind query also scans detached logs after querying nearby standing stems.
 
-The [view](../../games/clearing/litter_view.cpp) publishes representative folded sheets and needle fans into existing Terrain buffer space. It fades between 31 and 40 m and retains at most 64 entries per 32-pixel tile. A stationary view of settled groups needs no repeat upload. Visibility caps have no effect on inventory. Attached crowns retain their existing geometry. Wider whole-crown spacing, finer attached conifer sprays and longer-range cover remain separate comparisons.
+The [view](../../game/presentation/litter_view.cpp) publishes representative folded sheets and needle fans into existing Terrain buffer space. It fades between 31 and 40 m and retains at most 64 entries per 32-pixel tile. A stationary view of settled groups needs no repeat upload. Visibility caps have no effect on inventory. Attached crowns retain their existing geometry. Wider whole-crown spacing, finer attached conifer sprays and longer-range cover remain separate comparisons.
 
 ## Persistence
 

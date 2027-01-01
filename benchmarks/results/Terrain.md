@@ -1,12 +1,12 @@
 # I1d · Surveying the first reference terrain
 
-28 December 2026, after `d036351`. [Play and captures](../../games/clearing/README.md#terrain) · [Owner and generation controls](Geology.md) · [Page cache](../../games/clearing/terrain.cpp) · [Vulkan shader](../../games/clearing/terrain.comp) · [Tests](../../tests/terrain_view.cpp)
+28 December 2026, after `d036351`. [Play and captures](../../games/clearing/README.md#terrain) · [Owner and generation controls](Geology.md) · [Page cache](../../game/terrain/terrain.cpp) · [Vulkan shader](../../client/renderer/shaders/terrain.comp) · [Tests](../../tests/terrain_view.cpp)
 
 **One 8 m horizontal move refreshes 16 of 256 material pages at a constant elevation. A vertical band crossing refreshes all of them.** The measured 3.8 km ground-following traverse needed 43 full refreshes among 475 moves. This explains the difference between its mean and p95. The workload makes vertical reuse a concrete candidate for a later comparison.
 
 ## Representation and ownership
 
-Seed 3701, 4,000 m square, bottom at −384 m. Both games ask the same [Geology](../../src/geology.hpp) for flight clearance, ground following, cell selection, occupancy, material transfer and restart. Flight checks a point in steps of at most 0.23 m. The survey has no contact solver. The site uses a fixed 1 m geology pitch. This makes a narrow vein or tunnel a useful visibility test without changing engine precision.
+Seed 3701, 4,000 m square, bottom at −384 m. Both games ask the same [Geology](../../game/generation/geology.hpp) for flight clearance, ground following, cell selection, occupancy, material transfer and restart. Flight checks a point in steps of at most 0.23 m. The survey has no contact solver. The site uses a fixed 1 m geology pitch. This makes a narrow vein or tunnel a useful visibility test without changing engine precision.
 
 The renderer consumes a disposable 128 × 192 × 128 sample window. Each of 256 slots holds 8 × 192 × 8 material codes at four bits per cell. Absolute tile coordinates and base height prevent reuse of aliased slots. Admission replaces only stale or newly addressed slots. An edit invalidates the matching slot. The full 1,572,864-byte device window is reserved even when the camera sees only sky. Each page takes 6,144 bytes to transfer. The generator owns all state outside this window as well.
 

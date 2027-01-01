@@ -6,7 +6,7 @@
 
 ## Pipe controls
 
-[WaterLine](../../src/water_line.hpp) has one primed circular path. Pressure response is immediate. The water is displaced in longitudinal order. Temperatures distinguish the stock. Reversal withdraws at the other end of the same sequence. The [companion transit control](../../docs/research/Water_and_Fluids.md#evidence-from-other-implementations) motivated checking arrival separately from total transfer. All numbers below are from Spatial Engine.
+[WaterLine](../../engine/simulation/water/water_line.hpp) has one primed circular path. Pressure response is immediate. The water is displaced in longitudinal order. Temperatures distinguish the stock. Reversal withdraws at the other end of the same sequence. The [companion transit control](../../docs/research/Water_and_Fluids.md#evidence-from-other-implementations) motivated checking arrival separately from total transfer. All numbers below are from Spatial Engine.
 
 - **S-09.** The 10 m × 100 mm pipe held 78.53981634 kg. Isolation preserved the full contents. A rupture delivered all mass and sensible heat once. An open valve, insufficient collection space or repeated rupture failed without an extra receipt.
 - **S-10.** A 0.25 m² donor held 200 kg and a 0.5 m² receiver held 100 kg. Both reached 0.4 m after 100 kg moved. Flow declined to zero. The integral of head loss was 294.3 J. Compare against the square of a linearly declining square root of head at 50 ms intervals and one 30 s advance.

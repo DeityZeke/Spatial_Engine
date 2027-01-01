@@ -1,6 +1,6 @@
 #include "../examples/terrain_faces.hpp"
 #include "../examples/terrain_receipts.hpp"
-#include "../games/clearing/mvx_fixture.hpp"
+#include "../game/content/mvx_fixture.hpp"
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>

@@ -24,7 +24,7 @@ The [prototype](../../examples/swell.hpp) uses linear long waves, reflecting
 ends and distinct horizontal velocities in the top 25 cm and the deeper
 water. Pressure gradients act on both. Vertical exchange follows from
 continuity in the deep layer. The gust uses the 60 Hz boundary relaxation
-of [TerrainAir](../../src/terrain_air.hpp) with a prescribed initially calm
+of [TerrainAir](../../game/terrain/terrain_air.hpp) with a prescribed initially calm
 drive. Only the drive is shared. Wind exposure across the lake is uniform
 and air receives no feedback. Surface stress in Pa is 1.2 × 0.0015 ×
 wind × |wind|. Interlayer and bed shear equal density times a coefficient

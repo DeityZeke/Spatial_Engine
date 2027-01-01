@@ -2,7 +2,7 @@
 
 28 December 2026 · [Source and population study](Sculpt_Population.md) · [G4 ownership](Oak_Stock.md) · [Earlier fixed budget](Sculpting_G3.md) · [Device trace](2026-12-28-oak-device.csv) · [Rejected mapped copy](2026-12-28-oak-mapped.csv)
 
-The [yard](../../games/clearing/yard_view.inl) keeps the immutable oak source and sizes its editable tail in MiB increments. Direct traversal begins with 1 MiB of tail and can grow for additional private pages. Mesh publication reserves enough for the common indexed surface and resident changes. Returning to direct mode drops unused mesh capacity. High-water marks and holes in the page layout count toward required space. The old 96 MiB limit remains the ceiling.
+The [yard](../../client/presentation/yard_view.inl) keeps the immutable oak source and sizes its editable tail in MiB increments. Direct traversal begins with 1 MiB of tail and can grow for additional private pages. Mesh publication reserves enough for the common indexed surface and resident changes. Returning to direct mode drops unused mesh capacity. High-water marks and holes in the page layout count toward required space. The old 96 MiB limit remains the ceiling.
 
 | Single edited placement | Live tail data, B | Tail reserve, MiB | Actual buffer allocation, B | Tracked renderer total, B |
 |---|---:|---:|---:|---:|
@@ -14,7 +14,7 @@ The direct case saves **95 MiB**. The clean and single-cove direct cases fit the
 
 ## Where the time went
 
-The [Vulkan publisher](../../src/preview.cpp) stages a replacement, waits for safe reuse, copies the required prefix, then accepts the store callback before publishing the new binding. It retires the previous allocation after success. The first version copied through a mapped CPU pointer. Reading the device buffer that way dominated switching. The selected implementation uses a GPU buffer copy with synchronization. Both versions relocate 7,048,728 B per switch in this sequence.
+The [Vulkan publisher](../../client/renderer/vulkan/preview.cpp) stages a replacement, waits for safe reuse, copies the required prefix, then accepts the store callback before publishing the new binding. It retires the previous allocation after success. The first version copied through a mapped CPU pointer. Reading the device buffer that way dominated switching. The selected implementation uses a GPU buffer copy with synchronization. Both versions relocate 7,048,728 B per switch in this sequence.
 
 | Publication, ms | Microvoxel to mesh / to direct | Traditional 3D to mesh / to direct |
 |---|---:|---:|

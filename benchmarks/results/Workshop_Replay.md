@@ -1,6 +1,6 @@
 # Shelter, fuel and wall replay
 
-31 December 2026 · [Integrated test](../../tests/workshop_replay.cpp) · [Cabin transfer](Cabin_Transfer.md) · [Board owners](../../games/clearing/workshop.cpp) · [Timber](../../games/clearing/timber.cpp) · [Wall heat](../../games/clearing/panel_heat.cpp)
+31 December 2026 · [Integrated test](../../tests/workshop_replay.cpp) · [Cabin transfer](Cabin_Transfer.md) · [Board owners](../../game/gameplay/workshop.cpp) · [Timber](../../game/gameplay/timber.cpp) · [Wall heat](../../game/gameplay/panel_heat.cpp)
 
 **Both saved clients and the generated control agreed on rain capture, wood consumption and heat transfer.** The test restored each seed 3701 survey and sampled the ground at X −87 and −67 m, Z 640 m. These two elevations supplied the world translations for the workshop and shelter steps. The original Terrain checkpoint stayed byte-identical.
 

@@ -1,6 +1,6 @@
 # A 16 m granite core beneath the ridge
 
-31 December 2026 · [Headless trial](../../tests/core_replay.cpp) · [Local provider](../../examples/thermal_core.hpp) · [Region partition](../../src/condensed.hpp) · [Summary index](../../src/summaries.hpp) · [Capability register](../../docs/Capability_Inventory.md)
+31 December 2026 · [Headless trial](../../tests/core_replay.cpp) · [Local provider](../../examples/thermal_core.hpp) · [Region partition](../../engine/spatial/condensed.hpp) · [Summary index](../../engine/spatial/summaries.hpp) · [Capability register](../../docs/Capability_Inventory.md)
 
 ## Authority and admission
 

@@ -37,7 +37,7 @@ The two [site recipes](../../examples/basin_site.hpp) begin with different volum
 | Total removed, litres | 156.250 | 156.250 |
 | Total removed, kg | 368.586 | 367.018 |
 
-Pick the station at (13.5, −27) from above. The same displacement crosses different material fractions. For each emitted triangle before and after the cut, clip against each horizontal bed base and integrate height above it over the signed projected area. Downward ceiling faces subtract the space below the roof. Check a total signed area of 8,192 m². Difference successive integrals, group by rock, then compare with [Strata](../../src/strata.cpp) retained quantities and extraction stock. Undo must recover the initial integrated volumes exactly.
+Pick the station at (13.5, −27) from above. The same displacement crosses different material fractions. For each emitted triangle before and after the cut, clip against each horizontal bed base and integrate height above it over the signed projected area. Downward ceiling faces subtract the space below the roof. Check a total signed area of 8,192 m². Difference successive integrals, group by rock, then compare with [Strata](../../game/terrain/strata.cpp) retained quantities and extraction stock. Undo must recover the initial integrated volumes exactly.
 
 This independent integration of chart surfaces agrees with retained volume within 2.3 × 10⁻¹⁰ m³ per rock. The largest absolute residual between volume change and stock is below 2.4 × 10⁻¹² m³. Both checks use 10⁻⁷ m³ tolerances. The post-bore site row uses the site's own separate passage subtraction. The independent check covers the chart before this subtraction.
 

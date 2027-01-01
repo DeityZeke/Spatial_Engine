@@ -1,12 +1,12 @@
 # I3a · Wind over a gully and through a cut in its roof
 
-29 December 2026 · [Headless test](../../tests/terrain_air.cpp) · [Survey points](../../examples/terrain_air_site.hpp) · [Engine interface](../../src/terrain_air.hpp) · [Terrain controls](../../games/clearing/README.md#terrain)
+29 December 2026 · [Headless test](../../tests/terrain_air.cpp) · [Survey points](../../examples/terrain_air_site.hpp) · [Engine interface](../../game/terrain/terrain_air.hpp) · [Terrain controls](../../games/clearing/README.md#terrain)
 
 **One cubic metre changes the circulation.** On GEO1 seed 3701, the blind end of a gully lies under a thin roof. With a 4 m/s wind in +Z, removing the rock at `(-256,47,1269)` establishes a downward flow of 8.879 m³/s through that cell. Reversing the wind draws the same volume upward after settling. Returning the rock seals the opening. The probe measures a signed flux on the horizontal square with low corner `(-256,48,1269)`, positive upward. The solver receives the revised geology and the driving wind. It has no knowledge of which cells the player intends to excavate.
 
 ## What moves
 
-The active region is the half-open box from `(-264,36,1258)` to `(-241,58,1279)` in metres, with 10,626 possible unit cells. These are GEO1 solids and voids. The dry domain excludes water, shaped surfaces, buildings and vegetation. The [response](../../src/terrain_air.cpp) reuses the [pressure projection kernel](../../src/flow_projection.hpp) and the unit response approach from [ImplicitFlow](../../src/implicit_flow.cpp).
+The active region is the half-open box from `(-264,36,1258)` to `(-241,58,1279)` in metres, with 10,626 possible unit cells. These are GEO1 solids and voids. The dry domain excludes water, shaped surfaces, buildings and vegetation. The [response](../../game/terrain/terrain_air.cpp) reuses the [pressure projection kernel](../../engine/simulation/air/flow_projection.hpp) and the unit response approach from [ImplicitFlow](../../engine/simulation/air/implicit_flow.cpp).
 
 * An interior face conducts only if both incident cells are open. A side or top boundary conducts only if its immediate exterior neighbour has a clear vertical ray to the sky. The lower boundary and truncated underground passages have zero normal flow. Unavailable geological support fails validation.
 * Each open exterior neighbour carries a prescribed potential `−U·r`, with position relative to the centre of the patch. Unit conductance connects adjacent open cells. The solve balances signed flows at every cell. A sealed component starts at rest and has no forcing. Two solutions for unit +X and +Z winds suffice because the equations are linear. A query combines them with the current horizontal drive. Each velocity component interpolates between opposing face speeds along that axis, preserving the shared normal speed on open faces.
@@ -53,7 +53,7 @@ One loaded response retains an index per possible cell in the bounded patch and 
 
 After 20 ticks of a wind reversal, the test saves the 124-byte TRA1 state. It keeps the physical tick, target, current drive, bounds, geological revision and geological checksum. Loading reconstructs the projection from matched GEO1. Stale, corrupted and mismatched records fail. A released instance retains 144 bytes, declines spatial samples and continues advancing the boundary state. After **2,100 further steps** its checkpoint matches both an observed instance queried once per tick and an unobserved instance restored from the save. Reacquisition reproduces the signed vent rate exactly. GEO1 remains available. This evidence covers a linear response with no transported inventory.
 
-The [journal](../../src/changes.hpp) must follow one geological history. Changes outside the site and its sky support reuse the response. A relevant edit or unavailable history rebuilds the entire patch. Signing the GEO1 checkpoint still touches every stored excavation at synchronization and save. Same-revision conflicts and stale revisions are rejected. A different history requires a matched restore.
+The [journal](../../engine/spatial/changes.hpp) must follow one geological history. Changes outside the site and its sky support reuse the response. A relevant edit or unavailable history rebuilds the entire patch. Signing the GEO1 checkpoint still touches every stored excavation at synchronization and save. Same-revision conflicts and stale revisions are rejected. A different history requires a matched restore.
 
 Five process runs on Windows x64, Ryzen 7 7800X3D, LLVM MinGW Clang 23.1.8, C++20 `-O3 -DNDEBUG`. Median elapsed microseconds below. Run the [test executable](../../tests/terrain_air.cpp) for per-run output. One active site, same seed, location and dimensions in both worlds.
 

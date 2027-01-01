@@ -1,6 +1,6 @@
 # Eight observers above the spring
 
-[Stage projection](../../games/clearing/survey_observer.hpp) · [Survey replay](../../tests/observer_replay.cpp) · [Earlier observer controls](Observation.md) · [Input files](WQ7_Replay.md)
+[Stage projection](../../game/presentation/survey_observer.hpp) · [Survey replay](../../tests/observer_replay.cpp) · [Earlier observer controls](Observation.md) · [Input files](WQ7_Replay.md)
 
 For a fixed Crown recipe, each wet triangle supplies a replaceable public point at its plan centroid and current water level. Its local ID survives drying and refilling. A colour field identifies the owning region and can be suppressed. Observers cannot infer inventory or edit liquid from this projection. Start a fresh publisher for each world generation.
 

@@ -1,12 +1,12 @@
 # Weighing timber and iron at two survey sites
 
-31 December 2026 · MAT-08 · [Replay](../../tests/weigh_replay.cpp) · [Mass calculation](../../src/compound_mass.hpp) · [Material transfer](../../src/transfer.cpp)
+31 December 2026 · MAT-08 · [Replay](../../tests/weigh_replay.cpp) · [Mass calculation](../../engine/simulation/motion/compound_mass.hpp) · [Material transfer](../../engine/materials/transfer.cpp)
 
 **The 28.166199 kg load split into a 27.136230 kg remainder and a 1.029968 kg offcut.** Both contained oak and iron. The offcut held 0.494385 kg of oak and 0.535583 kg of iron. Mass, centre and all six independent tensor components matched direct integration through the split, movement, reload and reassembly.
 
 ## Specimen and survey
 
-The test reads a first plank from the [workshop](../../games/clearing/workshop.cpp) BAY1 material records and an iron tile from slot 2 of the [forge](../../games/clearing/hearth.cpp) FRG1 records. The plank measures 1.15625 × 0.21875 × 0.171875 m at 600 kg/m³. The 7.8125 mm thick tile at 7,800 kg/m³ sits on its upper face, starting at local (0.8125, 0.21875, 0) m. A rectangular cut runs from (0.9375, 0.125, 0.0625) to (1.03125, 0.2265625, 0.15625) m. Its entire footprint is occupied.
+The test reads a first plank from the [workshop](../../game/gameplay/workshop.cpp) BAY1 material records and an iron tile from slot 2 of the [forge](../../game/gameplay/hearth.cpp) FRG1 records. The plank measures 1.15625 × 0.21875 × 0.171875 m at 600 kg/m³. The 7.8125 mm thick tile at 7,800 kg/m³ sits on its upper face, starting at local (0.8125, 0.21875, 0) m. A rectangular cut runs from (0.9375, 0.125, 0.0625) to (1.03125, 0.2265625, 0.15625) m. Its entire footprint is occupied.
 
 Each [WQ7 survey](Crown_Water.md) supplies Ice Gate and Great Bend terrain samples. A downward provider pick confirms the owner at each site. The station sits 1.25 m above the highest of 25 nearby columns. The initial origin was (−1358.5, 125.25, −1589.5) m. The offcut moved to (−1456.5, 44.25, 463.5) m under different yaw and tilt. A material checkpoint embeds the unchanged 29,520-byte survey record. The combined record grew from 30,200 to 31,256 bytes with the split and move. Reload reconstructed both owners and independently resampled their sites. The receipt returned to its original frame, rejoined the plank and passed another restart.
 

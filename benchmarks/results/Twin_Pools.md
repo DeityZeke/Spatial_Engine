@@ -12,7 +12,7 @@ I2b · 28 December 2026 · after `c6d7bd6` · [Headless data](2026-12-28-twin-po
 
 ## Play
 
-Open [Microvoxel Terrain](../../games/microvoxel/Terrain.cmd) or [Traditional 3D Terrain](../../games/traditional_3d/Terrain.cmd) from a fresh launch.
+Open [Microvoxel Terrain](../../games/microvoxel/README.md) or [Traditional 3D Terrain](../../games/traditional_3d/README.md) from a fresh launch.
 
 1. Press **J F X**. The left pool fills. Removing one cubic metre of soil opens the first connection. Wait several seconds.
 2. Press **F5**, then **R**. The cut closes. Each side keeps its own water. **F9** reloads the open connection.
@@ -25,11 +25,11 @@ The gallery includes an ordinary closure in Traditional 3D and a second run with
 
 The previous [hillside](Terrain_Water.md) descends past the supported area. Simply shutting its boundary would put a hidden dam across a slope. Searching the same seed for two naturally closed terraces with removable shared rim cells found a pair near (291, 266). Their floors are at 50 m, with a common first lip at 51 m. North covers 6 m², south 8 m². GEO1 already supplies both hollows. No generator changes or placed walls are involved.
 
-[Survey parameters](../../examples/twin_pools.hpp) fix the viewpoints, metering points and numerical window. The [water owner](../../src/terrain_water.cpp) checks both original terraces and their capacities, rejects overlaps and certifies continuous current bed support on a 22 × 16 m patch. All boundary beds must reach at least the original rim. The trial has a closed outer stencil and no perimeter sink. The only available supply is the combined 14,000 kg at 12 °C. Excavating extra space never creates water. The older **7** site retains its collector, previous checkpoint format and measurements. Use **T** before selecting another water site. One active site is supported per survey.
+[Survey parameters](../../examples/twin_pools.hpp) fix the viewpoints, metering points and numerical window. The [water owner](../../game/terrain/terrain_water.cpp) checks both original terraces and their capacities, rejects overlaps and certifies continuous current bed support on a 22 × 16 m patch. All boundary beds must reach at least the original rim. The trial has a closed outer stencil and no perimeter sink. The only available supply is the combined 14,000 kg at 12 °C. Excavating extra space never creates water. The older **7** site retains its collector, previous checkpoint format and measurements. Use **T** before selecting another water site. One active site is supported per survey.
 
 Both inlets meter instantaneous test pours or withdrawals up to the original rim or available liquid. Excavating (291, 50, 266) or (292, 50, 267) creates an ordinary wettable bed. One-cell returns must displace all water into immediate neighbours with space, without landing conflicts. An overfull local return fails atomically even when distant space remains. Lowering (291, 49, 267) adds 1 m³ of capacity and enough clearance for actual airborne transfers.
 
-[W6a transport](../../src/natural_water.cpp) advances at 60 Hz. Current heads over each sill and donor limits determine individual face transfers. The previous step's flow is a measurement. It never drives the next step. The HUD sums signed transfers crossing z = 267 at launch, positive to the south. A drop in flight has left its donor but has yet to reach the other surface. North and south volumes are measured on the original footprints. Other wetted beds are accounted under cuts. The solver has no directional momentum, wind or heat exchange. The [W6d control](Basin_Channel.md) retains momentum in a guided reach. This short passage uses the simpler face law with actual terrain and an independent settled-volume comparison.
+[W6a transport](../../engine/simulation/water/natural_water.cpp) advances at 60 Hz. Current heads over each sill and donor limits determine individual face transfers. The previous step's flow is a measurement. It never drives the next step. The HUD sums signed transfers crossing z = 267 at launch, positive to the south. A drop in flight has left its donor but has yet to reach the other surface. North and south volumes are measured on the original footprints. Other wetted beds are accounted under cuts. The solver has no directional momentum, wind or heat exchange. The [W6d control](Basin_Channel.md) retains momentum in a guided reach. This short passage uses the simpler face law with actual terrain and an independent settled-volume comparison.
 
 ## Results
 

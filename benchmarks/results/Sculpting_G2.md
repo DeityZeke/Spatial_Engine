@@ -11,7 +11,7 @@ The tree keeps its **7.8125 mm** pitch, palette and limb layout. The first versi
 | ![Wedges beneath the knot](sculpt-g2/trunk-pier.jpg) | ![Curved knot rim and branch](sculpt-g2/tree-knot.jpg) |
 | ![Stepped roots](sculpt-g2/trunk-key.jpg) | ![Root flares with curved transitions](sculpt-g2/tree-roots.jpg) |
 
-| [Microvoxel arch](../../games/microvoxel/Sculpt.cmd) · [Traditional 3D arch](../../games/traditional_3d/Sculpt.cmd) | [Microvoxel tree](../../games/microvoxel/Tree.cmd) · [Traditional 3D tree](../../games/traditional_3d/Tree.cmd) |
+| [Microvoxel arch](../../games/microvoxel/README.md) · [Traditional 3D arch](../../games/traditional_3d/README.md) | [Microvoxel tree](../../games/microvoxel/README.md) · [Traditional 3D tree](../../games/traditional_3d/README.md) |
 |---|---|
 | ![Stone arch at an angle](sculpt-g2/arch-full.jpg) | ![Tree at an angle](sculpt-g2/tree-full.jpg) |
 | [Front](sculpt-g2/arch-front.jpg) · [Rear](sculpt-g2/arch-rear.jpg) | [Front](sculpt-g2/tree-front.jpg) · [Rear](sculpt-g2/tree-rear.jpg) |
@@ -27,12 +27,12 @@ Exit and relaunch to inspect a saved cut. **Z** nearby restores the whole specim
 
 ## What owns the shape
 
-The [inspection builder](../../games/clearing/inspection.cpp) publishes 16³ cell blocks with palette indices and shape bounds. A cell and its optional removal bit define what can be picked, cut and displayed. The [yard](../../games/clearing/yard.cpp) derives surfaces or traverses those cells directly. The generator inputs live in the examples. Only damage is saved, keyed to the source fingerprint.
+The [inspection builder](../../game/presentation/inspection.cpp) publishes 16³ cell blocks with palette indices and shape bounds. A cell and its optional removal bit define what can be picked, cut and displayed. The [yard](../../game/gameplay/yard.cpp) derives surfaces or traverses those cells directly. The generator inputs live in the examples. Only damage is saved, keyed to the source fingerprint.
 
 * The arch starts with a temporary 272 × 294 elevation. Symmetric depth spans form five courses on each pier, chipped stone, eleven radial stones and raised trim. Exposed corners get oriented wedges. The underside and recesses are real boundaries.
 * The tree shares [G1 limb controls](../../examples/sculpt.hpp). A block list bounds the candidate tapers, allowing for blending and bark relief. Blend the two nearest limbs, bevel sawn edges, round the junction of bark and cavity, then carve shallow twisting grooves. This temporary field is discarded after authoring.
 * Fit a local clipping plane to eight lattice samples, using opposing face averages for slope and the cell mean for offset. Neighbours evaluate the same corner positions. Their independently fitted planes can leave tiny steps on a shared face. Clip against the adjacent solid to expose just the difference. Complement the fitted slopes with native five-plane rounded shoulders, oriented along the two main axes at selected ridges and lips. Most interior cells remain full.
-* Fitted planes are an **in-memory inspection extension**. The high cell bit selects a local count-and-plane record, 19 bits select its index and 12 retain the material. One unused descriptor carries the table base and count in this single-asset image. [Direct rays](../../games/clearing/inspection.comp), CPU picking and [surface extraction](../../games/clearing/meshing.cpp) consume the same half spaces. No MVX file codes change. The yard keeps 32-bit cells for this image and still packs native assets to 16 bits.
+* Fitted planes are an **in-memory inspection extension**. The high cell bit selects a local count-and-plane record, 19 bits select its index and 12 retain the material. One unused descriptor carries the table base and count in this single-asset image. [Direct rays](../../client/renderer/shaders/inspection.comp), CPU picking and [surface extraction](../../game/presentation/meshing.cpp) consume the same half spaces. No MVX file codes change. The yard keeps 32-bit cells for this image and still packs native assets to 16 bits.
 
 | Solid | Cells | Shaped | Blocks | Volume m³ | Merged triangles |
 |---|---:|---:|---:|---:|---:|

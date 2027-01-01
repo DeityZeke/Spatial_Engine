@@ -1,12 +1,12 @@
 # Shield, forge and pan at two survey sites
 
-31 December 2026 · HEAT-06 through HEAT-09 · [Replay](../../tests/hearth_replay.cpp) · [Hearth](../../games/clearing/hearth.cpp) · [Survey stations](Weigh_Replay.md)
+31 December 2026 · HEAT-06 through HEAT-09 · [Replay](../../tests/hearth_replay.cpp) · [Hearth](../../game/gameplay/hearth.cpp) · [Survey stations](Weigh_Replay.md)
 
 **A non-contact shield intercepted half the incident power. A full shutter stopped the two-plate exchange. The wax charge retained its liquid fraction through restart, and moving the hot pan reversed its contact heat flow.** All checks passed on a fresh seed 3701 survey and both [WQ7 client captures](Crown_Water.md).
 
 ## Incident radiation
 
-At Ice Gate a 0.5 m square receiver faced a point source 0.5 m above it. A similarly oriented, half-scale shield halfway along the path covered half the source's view of the receiver. The fixture used the hearth's 9 kW hemispherical budget. [Visible solid angle](../../src/surfaces.cpp) used 128 × 128 midpoint samples per rectangle.
+At Ice Gate a 0.5 m square receiver faced a point source 0.5 m above it. A similarly oriented, half-scale shield halfway along the path covered half the source's view of the receiver. The fixture used the hearth's 9 kW hemispherical budget. [Visible solid angle](../../engine/geometry/surfaces.cpp) used 128 × 128 midpoint samples per rectangle.
 
 | Incident power | W |
 |---|---:|
@@ -21,7 +21,7 @@ In the actual hearth fixture a stone moved to the shelf with positive separation
 
 ## Secondary radiation
 
-At Great Bend two iron pan specimens used the decoded range dimensions and properties. Their 0.3125 m square faces sat one side length apart, each with emissivity 0.82. There was no contact, external input or bath. With initial temperatures of 260 and 12 °C, the cold plate gained 55.26158 J in one second. The analytical parallel-square view factor and fourth-power temperature law predicted 55.19647 J, a 0.118% difference. [RadiantExchange](../../src/radiation.cpp) sampled 16 points per face axis. Swapping temperatures reversed the transfer. An opaque shutter in the gap or equal temperatures yielded zero. The sum of plate energies agreed within 10⁻⁷ J.
+At Great Bend two iron pan specimens used the decoded range dimensions and properties. Their 0.3125 m square faces sat one side length apart, each with emissivity 0.82. There was no contact, external input or bath. With initial temperatures of 260 and 12 °C, the cold plate gained 55.26158 J in one second. The analytical parallel-square view factor and fourth-power temperature law predicted 55.19647 J, a 0.118% difference. [RadiantExchange](../../engine/simulation/heat/radiation.cpp) sampled 16 points per face axis. Swapping temperatures reversed the transfer. An opaque shutter in the gap or equal temperatures yielded zero. The sum of plate energies agreed within 10⁻⁷ J.
 
 ## Partial melt and restart
 
@@ -40,7 +40,7 @@ The empty range pan sat over the centre burner for 30 s at full intensity. It mo
 | Net transfer to two air layers | 1,072.9423 |
 | Net transfer to wall | 423.0866 |
 
-At 60 Hz each step checked the change in sensible energy using the range density, specific heat, individual volumes and temperatures. The [two air layers](../../src/layers.hpp) and wall advanced with the corresponding fluxes in a closed room. Each cumulative balance stayed within 10⁻⁵ J. The pan reload was local to the hearth while the room stayed in memory.
+At 60 Hz each step checked the change in sensible energy using the range density, specific heat, individual volumes and temperatures. The [two air layers](../../engine/materials/layers.hpp) and wall advanced with the corresponding fluxes in a closed room. Each cumulative balance stayed within 10⁻⁵ J. The pan reload was local to the hearth while the room stayed in memory.
 
 ## Limits and reproduction
 

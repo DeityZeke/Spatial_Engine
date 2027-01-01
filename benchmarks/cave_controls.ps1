@@ -1,6 +1,6 @@
 # Generate shader-only references in an isolated folder. Run from the repository root.
 # The two Git revisions are needed only to repeat this historical measurement.
-param([string]$Build='build')
+param([string]$Build='build-unified')
 $ErrorActionPreference='Stop'
 $cache=Join-Path $Build 'CMakeCache.txt'
 $glsl=((Select-String -Path $cache -Pattern '^GLSL_VALIDATOR:FILEPATH=').Line -split '=',2)[1]
@@ -8,7 +8,7 @@ $dir=(New-Item -ItemType Directory -Path (Join-Path $Build 'cave-controls') -For
 foreach($variant in 'wq1','wq2','prior','breakdown') {
     $ref=if($variant -eq 'wq1'){'23d0d91'}else{'32c646e'}
     $folder=(New-Item -ItemType Directory -Path (Join-Path $dir $variant) -Force).FullName
-    Copy-Item -LiteralPath (Join-Path $Build 'microvoxel.exe') -Destination $folder
+    Copy-Item -LiteralPath (Join-Path $Build 'A_Simple_Little_World.exe') -Destination $folder
     git archive --format=zip --output="$folder/source.zip" $ref games/clearing
     if($LASTEXITCODE){throw "Missing source for $ref"}
     Expand-Archive -LiteralPath "$folder/source.zip" -DestinationPath $folder -Force

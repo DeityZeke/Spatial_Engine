@@ -45,7 +45,7 @@ struct View {
     }
 };
 
-class Trial {
+class BurstTrial {
     unsigned count;
     Terrain oracle;
     std::vector<std::unique_ptr<Terrain>> copies;
@@ -162,7 +162,7 @@ class Trial {
         }
     }
 public:
-    explicit Trial(unsigned n):count(n),host(Options{}),service(host,0,true) {
+    explicit BurstTrial(unsigned n):count(n),host(Options{}),service(host,0,true) {
         populate(oracle,3701);
         for(unsigned i=0;i<count;++i) {
             copies.push_back(std::make_unique<Terrain>());
@@ -260,7 +260,7 @@ int main(int argc,char **argv) try {
     std::cout<<"peers,phase,step,held,bytes_out,frames_out,bytes_in,queued_B,encodes,captures,capture_us,"
                 "step_us,barrier_us,installs,apply_us,max_apply_us,peak_debt,wet_copies,clouds\n"
              <<std::fixed<<std::setprecision(2);
-    Trial(arg=="8"?8:16).run();
+    BurstTrial(arg=="8"?8:16).run();
 } catch(const std::exception &e) {
     std::cerr<<e.what()<<'\n';
     return 1;

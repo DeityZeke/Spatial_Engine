@@ -233,7 +233,7 @@ Compare 1, 10, 100, 1,000 and 10,000 independent 2 kg·m² rotors over 12 simula
 
 ## Independent movement scheduling
 
-R11j · [Cadence driver](air_lab_cadence.cpp) · [Results](results/README.md#independent-movement-scheduling) · [API](../src/README.md#independent-movement-scheduling). Windows Release, clearing enabled. Run these separately with the machine otherwise idle.
+R11j · [Cadence driver](air_lab_cadence.cpp) · [Results](results/README.md#independent-movement-scheduling) · [API](../engine/README.md#independent-movement-scheduling). Windows Release, clearing enabled. Run these separately with the machine otherwise idle.
 
 ```powershell
 cmake --build build --target air_lab_cadence_profile air_lab_cadence
@@ -275,7 +275,7 @@ build/air_lab_cadence_profile.exe --owners | Set-Content -Encoding ascii build/r
 build/air_lab_cadence.exe --owners | Set-Content -Encoding ascii build/r11i-repeat.csv
 ```
 
-Use Experimental with exact oxygen grouping and both mixing coefficients enabled. Compare 20 Hz indexed, 1 and 2 m events and 2 m hybrid. The ordinary executable rotates their order over four passes. The diagnostic executable runs once with stage clocks and allocation tracking. It adds 1 m sweep on tails and chambers, 10 Hz indexed and 10 Hz outer with subcycled heat below the chamber midpoint. See [policy definitions](../src/README.md#block-owned-atmospheric-scheduling) and [measurements](results/README.md#block-owned-atmospheric-scheduling).
+Use Experimental with exact oxygen grouping and both mixing coefficients enabled. Compare 20 Hz indexed, 1 and 2 m events and 2 m hybrid. The ordinary executable rotates their order over four passes. The diagnostic executable runs once with stage clocks and allocation tracking. It adds 1 m sweep on tails and chambers, 10 Hz indexed and 10 Hz outer with subcycled heat below the chamber midpoint. See [policy definitions](../engine/README.md#block-owned-atmospheric-scheduling) and [measurements](results/README.md#block-owned-atmospheric-scheduling).
 
 - **Tails.** Seed a 512 × 4 × 4 m strip with 1,600 separate 0.04 J atmospheric inputs from combustion over 80 s before measurement. Copy the same initial state for each policy. Include the initial fuel and inventory in balances. Apply 6 J at x = 16.25 m, relax, repeat at x = 64.25 m among the tails, then give the original location 28 kJ of atmospheric fuel at 1 kg/h. Each phase lasts 10 s followed by 20 s cooling. Time starts at the beginning of seeding.
 - **Chambers.** Heat 20 s and coast 10 s in 6 and 12 m domains (only 6 m repeated). The profile also runs the sealed, slit and reopened shutter, the clipped four-source field with wind reversal, the 384 m pair over 60 s plus 120 s cooling, and an array of 20 burners at 1–4 kg/h each. The array starts 24 m apart for 5 s, then relocates to 1 m spacing for 5 s with earlier disturbances retained.
@@ -285,7 +285,7 @@ Additional fields after `metres` are per advance. `mixOwners` counts dispatched 
 
 ## Configurable atmospheric advancement
 
-R11h [driver](air_lab_cadence.cpp) · [results](results/README.md#configurable-atmospheric-advancement) · [clock contract](../src/README.md#configurable-atmospheric-advancement). Windows Release with `SPATIAL_CLEARING=ON`. Run serially.
+R11h [driver](air_lab_cadence.cpp) · [results](results/README.md#configurable-atmospheric-advancement) · [clock contract](../engine/README.md#configurable-atmospheric-advancement). Windows Release with `SPATIAL_CLEARING=ON`. Run serially.
 
 ```powershell
 cmake --build build --target air_lab_cadence_profile air_lab_cadence
@@ -309,7 +309,7 @@ Counts of new keys, solves, held windows, deferred tiles and split causes cover 
 
 ## Independent oxygen storage
 
-R11g [driver](air_lab_oxygen.cpp) · [layout](../src/README.md#independent-oxygen-storage) · [results](results/README.md#independent-oxygen-storage). Windows Release with `SPATIAL_CLEARING=ON`. Keep the two runs serial.
+R11g [driver](air_lab_oxygen.cpp) · [layout](../engine/README.md#independent-oxygen-storage) · [results](results/README.md#independent-oxygen-storage). Windows Release with `SPATIAL_CLEARING=ON`. Keep the two runs serial.
 
 ```powershell
 cmake --build build --target air_lab_oxygen
@@ -602,7 +602,7 @@ Audit fuel debit, heat, soot and missing oxygen against independent wood convers
 
 ## Regional atmospheric cadence
 
-Build Release [coupled_history_bench](coupled_history.cpp). [R10q measurements](results/README.md#regional-atmospheric-cadence) compare indexed execution with `movement` and `interval` under [these guards](../src/README.md#regional-atmospheric-cadence). All advance at 20 Hz.
+Build Release [coupled_history_bench](coupled_history.cpp). [R10q measurements](results/README.md#regional-atmospheric-cadence) compare indexed execution with `movement` and `interval` under [these guards](../engine/README.md#regional-atmospheric-cadence). All advance at 20 Hz.
 
 1. Run `residual` serially. Use the [layout trial](#selective-atmospheric-publication) with 2 or 20 separated fires for 60 s. Keep two burning, advance another 180 s outside timing and measure six 200-tick blocks in all six execution orders. The two-site case controls for overhead. Check each world's energy, soot and deficit against its own consumption and exports. Require exact agreement during initial growth and throughout the two-site case.
 2. Run `cadence`. One 6 × 4 × 6 m world per candidate, one active burner plus a disabled stock, with periods 2, 8 and 32 against indexed. Burn 60 s, cool 6,003 ticks, blow +0.75 m/s for 31, settle for 407, relight inside a newly sealed timber chamber for 120 s, vent 60 s, then extinguish for 60 s. Scan all 1,152 centres at the first and last ticks of each phase and every 20th tick. Compare heat and soot concentrations and oxygen fraction to indexed. Compare total heat, wall heat, flue flow, intensity and all ledger balances every tick. Record the first phase-local tick with upward flow above 0.001 m³/s and the first lit tick below half intensity. A missing crossing is −1. Fixed comparison order. Queries and audits are outside advance timing.
@@ -678,7 +678,7 @@ Use the [R8n wood schedule](history.cpp) in a 512 × 6 × 512 m world with a clo
 
 ## Two-way wall heat in shared air
 
-Run `lining_bench` three times in separate serial Release processes. [Source](lining.cpp) · [Chamber fixture](../tests/lining_fixture.hpp) · [Results](results/README.md#two-way-wall-heat-in-shared-air). Use the same 50 ms steps, default [fuel charge](../src/fuel.hpp), 600 g per source at 4.5 kg/h, zero wind and 12 °C ambient throughout. Each fixture starts fresh. Preserve state between its phases. Compare fine and mixed pressure. The standard coefficient is 8 W/(m² K). Each 62.5 mm panel has two 7.8125 mm skins and a 46.875 mm core. The 13 owners include removable inlet and flue covers.
+Run `lining_bench` three times in separate serial Release processes. [Source](lining.cpp) · [Chamber fixture](../tests/lining_fixture.hpp) · [Results](results/README.md#two-way-wall-heat-in-shared-air). Use the same 50 ms steps, default [fuel charge](../engine/simulation/heat/fuel.hpp), 600 g per source at 4.5 kg/h, zero wind and 12 °C ambient throughout. Each fixture starts fresh. Preserve state between its phases. Compare fine and mixed pressure. The standard coefficient is 8 W/(m² K). Each 62.5 mm panel has two 7.8125 mm skins and a 46.875 mm core. The 13 owners include removable inlet and flue covers.
 
 | Fixture | Procedure |
 | --- | --- |
@@ -710,7 +710,7 @@ Oxygen is a fraction. Local readings and intensity are for the first source, inv
 
 ## Independent movement resolution
 
-Build and run `movement_bench` in Release. [Source](movement.cpp) runs fine, nominal 1 m, nominal 2 m, mixed and core [pressure policies](../src/README.md#independent-movement-resolution) in that order. Use three separate serial invocations. Compare with the same-run 0.5 m response-fit solver. The packed direct 0.5 m inventory, 1 m halo, 0.05 K activity and 0.005 fit tolerance stay fixed. All panel-adjacent tiles remain fine. No fuel, oxygen, material exchange or physical diffusion.
+Build and run `movement_bench` in Release. [Source](movement.cpp) runs fine, nominal 1 m, nominal 2 m, mixed and core [pressure policies](../engine/README.md#independent-movement-resolution) in that order. Use three separate serial invocations. Compare with the same-run 0.5 m response-fit solver. The packed direct 0.5 m inventory, 1 m halo, 0.05 K activity and 0.005 fit tolerance stay fixed. All panel-adjacent tiles remain fine. No fuel, oxygen, material exchange or physical diffusion.
 
 Each 30 s phase has 600 steps of 50 ms. Apply 630 J and 0.13125 mg after transport for the first 100 steps at (4.25, 0.75, 2.25) m unless stated. Retain state across two phases. World size is 20 × 4 × 4 m.
 
@@ -797,7 +797,7 @@ build/thermal_flow_bench.exe
 
 Run three times serially and prepend a run number to the CSV. [Recorded results](results/README.md#continuous-thermal-feedback) include all phases, with no discarded warm-up. Each row covers the previous 600 ticks of 50 ms. Feed the source for 30 s then cool for 30 s. The source is 0.25 m above the floor, offset +0.25 m in X and Z from the centre. Supply 630 J and 0.00013125 g of soot per lit step, equivalent to the atmospheric share of the default 4.5 kg/h wood burner at full output. Series advances its actual burner with oxygen feedback and audits against its own production.
 
-- Plume uses a 4 m cube. Shaft adds four 1 m wide walls from y = 0.5 to 3.5 m around the centre. Wind uses this shaft with +0.5, −0.5, 0 and +0.25 m/s X wind in successive 15 s periods. Compare [all modes](../src/README.md#continuous-thermal-feedback) including basis with zero tolerance and fits at 0.5%, 2% and 5%. Use Series as a separate behavioural reference.
+- Plume uses a 4 m cube. Shaft adds four 1 m wide walls from y = 0.5 to 3.5 m around the centre. Wind uses this shaft with +0.5, −0.5, 0 and +0.25 m/s X wind in successive 15 s periods. Compare [all modes](../engine/README.md#continuous-thermal-feedback) including basis with zero tolerance and fits at 0.5%, 2% and 5%. Use Series as a separate behavioural reference.
 - Fixed prescribes zero exterior motion in still air. Wide expands the footprint to 6 × 6 m. Tall raises the top to 6 m. Fine halves inventory pitch to 0.25 m and divides each deposit equally among the eight children of the original source cell. Report the mean temperature in the same physical source volume. Each variant has a fresh solve control.
 - Pair runs three cycles on independent 4 m cubes centred 384 m apart in 512 m coordinates, with the second schedule delayed by 5 s. Sum heat, smoke and signed draft. Use the first source temperature. No common exterior, shared pressure or inter-box exchange is simulated.
 
@@ -843,7 +843,7 @@ Work counts sum over completed ticks. Checked cells count input comparisons, dis
 
 ## Atmospheric pressure reuse
 
-Build the optional [R10a driver](air_reuse.cpp) in Release with clearing enabled. Comparison uses Series for both runs. Only the trial enables [pressure reuse](../src/README.md#reusing-atmospheric-pressure). Neither run advances the separate AirField control. From the project root run
+Build the optional [R10a driver](air_reuse.cpp) in Release with clearing enabled. Comparison uses Series for both runs. Only the trial enables [pressure reuse](../engine/README.md#reusing-atmospheric-pressure). Neither run advances the separate AirField control. From the project root run
 
 ```powershell
 cmake --build build --target air_reuse_bench
@@ -896,7 +896,7 @@ foreach ($mode in 'local','exact') {
 build/activity_bench.exe local cooling build/r8n
 ```
 
-**Controls.** Exact runs the original series equations with new storage. Local selects [local pressure](../src/README.md#atmospheric-patch-storage-and-activity) and source-only refinement between scheduled passes. Keep the policy with the caller on restart. Run the earlier `history_bench series-replay` on each revision to compare uninstrumented step times. [Results](results/README.md#atmospheric-patch-storage-and-activity) include timings under different background loads.
+**Controls.** Exact runs the original series equations with new storage. Local selects [local pressure](../engine/README.md#atmospheric-patch-storage-and-activity) and source-only refinement between scheduled passes. Keep the policy with the caller on restart. Run the earlier `history_bench series-replay` on each revision to compare uninstrumented step times. [Results](results/README.md#atmospheric-patch-storage-and-activity) include timings under different background loads.
 
 - **History** replays 100 steps starting after minutes 1, 30 and the final cooled state, and a full minute starting after minute 60. Stationary fires turn off at 60. Moving fires return to the origin. Include reconstruction on the first step. Require exact minute 61 saves to match R8n byte for byte. Compare both methods with the stored result at 240 fixed probes. **Cooling** loads the last burning minute (60 or 63), extinguishes both fires and advances 6,000 ticks without reloading. Compare with R8n every minute. Delta columns are candidate minus control for inventories and maximum absolute probe differences for intensive values. Blank means no paired sample.
 - **Population** repeats the 144 reference wood burners at 4.5 kg/h, 6 or 1 m apart, over the same 20 seconds as R8n. **Isolated** measures 1,200 empty steps, then the sixth tick in four separate 512 × 6 × 512 m fields. After five ticks with 1, 16, 64 or 128 fires, add one fire near x = 448 m while retaining the previous snapshot. Check old bytes and compare the complete result with direct projection. The index column gives the original count. Built and reused refer to projection ranges, not the complete overlay. Single tick timing is diagnostic only.
@@ -945,11 +945,11 @@ foreach ($mode in 'coupled','plume','thermal','series') {
 build/air_field_tests.exe --fuel-room
 ```
 
-**Cycles.** Run five repetitions of 60 s burning and 60 s cooling, 50 ms steps. Start with 1 kg of [reference fuel](../src/README.md#fuel-mass-and-thermal-refinement). Side places 1 kg/h at (2.25, 0.25, 4.25) in 8 × 6 × 8 m. Centre places 4.5 kg/h at (6.25, 0.25, 6.25) in 12 × 6 × 12 m. Recovery repeats the central setup with one burn and five minutes off. The air is initially still, with open sides, open top and sealed floor. Check fuel debits and full power when lit, and declining inventory and source temperature at the end of recovery relative to shutdown.
+**Cycles.** Run five repetitions of 60 s burning and 60 s cooling, 50 ms steps. Start with 1 kg of [reference fuel](../engine/README.md#fuel-mass-and-thermal-refinement). Side places 1 kg/h at (2.25, 0.25, 4.25) in 8 × 6 × 8 m. Centre places 4.5 kg/h at (6.25, 0.25, 6.25) in 12 × 6 × 12 m. Recovery repeats the central setup with one burn and five minutes off. The air is initially still, with open sides, open top and sealed floor. Check fuel debits and full power when lit, and declining inventory and source temperature at the end of recovery relative to shutdown.
 
 Use exhaustive fixed 0.5 m AirField as the first run. Compare each independent variant at the source, 1 m across and 1.5 m up, and 5 m above the source. Record each minute's maximum absolute temperature, oxygen fraction and one-metre transmission differences and maximum whole-field energy and soot differences. Half ticks count steps from shutdown to first reaching half the shutdown inventory. Zero means burning or unreached. Times include full steps with boundary reporting and exclude probing and accounting. P99 is nearest rank within that minute. Report end-of-minute cells, smoke supports and tracked bytes counting common topology once.
 
-Plain uses local mapping with shared topology and ordinary front tests. Plume and thermal use R8k and R8l. Local and edge add the 0.025 K open-face guard to plain and plume respectively. Boundary and series apply the [mixing estimate](../src/README.md#boundary-heat-and-recovery) to external faces or all faces on plain. The plume-prefixed counterparts start from R8k. Recovery uses a subset.
+Plain uses local mapping with shared topology and ordinary front tests. Plume and thermal use R8k and R8l. Local and edge add the 0.025 K open-face guard to plain and plume respectively. Boundary and series apply the [mixing estimate](../engine/README.md#boundary-heat-and-recovery) to external faces or all faces on plain. The plume-prefixed counterparts start from R8k. Recovery uses a subset.
 
 **History.** Turn both fires off in the same coupled state, separate when needed, run 6,000 ticks and report each minute. Preserve legacy tracer units. In all atmospheric runs, compare accumulated signed boundary heat to the change in exported heat every step, within 0.0001 J. Keep the R8l ledger tolerances. Pressure columns describe a signed part of the corresponding advection column. Maximum budget and boundary check errors accumulate from the start of each run.
 
@@ -970,7 +970,7 @@ build/combustion_bench.exe weighted build/history/move60.cha
 build/combustion_bench.exe thermal-cool build/history/move60.cha
 ```
 
-- **Source sweep.** Use a single 250 g charge at (16.25, 0.25, 24.25) in a 56 × 6 × 56 m open patch. Run 60 s lit, then 180 s off. Compare each tick with local R8g using identical production and the eight R8h offsets. Use R8k, then remove only its extra oxygen test, then try [thermal refinement](../src/README.md#fuel-mass-and-thermal-refinement). Change one input at a time from the 4.5 kg/h case. Test 1 and 3 kg/h, 0.25 kg extra water per kg, zero and fourfold soot, half and double oxygen demand. Arrival is the first tick reaching 1 mg of cumulative soot export, zero if unreached. Time the candidate step alone including maintenance. Report each minute's mean and end storage with shared topology counted once. Errors are running maxima.
+- **Source sweep.** Use a single 250 g charge at (16.25, 0.25, 24.25) in a 56 × 6 × 56 m open patch. Run 60 s lit, then 180 s off. Compare each tick with local R8g using identical production and the eight R8h offsets. Use R8k, then remove only its extra oxygen test, then try [thermal refinement](../engine/README.md#fuel-mass-and-thermal-refinement). Change one input at a time from the 4.5 kg/h case. Test 1 and 3 kg/h, 0.25 kg extra water per kg, zero and fourfold soot, half and double oxygen demand. Arrival is the first tick reaching 1 mg of cumulative soot export, zero if unreached. Time the candidate step alone including maintenance. Report each minute's mean and end storage with shared topology counted once. Errors are running maxima.
 - **Fixed control.** Repeat the first minute for each base rate with a central fire in 12 × 6 × 12 m. Compare local R8g and four independent variants with an exhaustive 6,912-cell AirField at 0.5 m. Sample source, +3 and +5 m vertically, +2 and +4 m horizontally. Quarter uses a 0.025 K front scale with the same energy weight. Report final carrier cells and peak absolute errors including one-metre transmission.
 - **Cooldown.** Branch before separation from the same minute-60 checkpoint. Extinguish both legacy burners. Verify identical starting inventory and exports, unchanged production and per-step balances through five more minutes. Compare R8k, R8k with only the extra neighbour weight of eight, and the thermal policy against coupled R8i. Sample all 40 former fire positions at 0.25, 2.25 and 5.75 m each tick. Export differences are signed candidate minus coupled at report time. Tracer is in the old arbitrary units.
 - All runs use 50 ms ticks, calm air and no obstructions. Reject absolute ledger residuals ≥0.01 J or ≥10⁻⁶ in any other component's own units. The combined component residual is their largest numerical magnitude. Probe and flux comparisons are diagnostics.
@@ -1033,7 +1033,7 @@ build/history_bench.exe overlap build/history
 ```
 
 - Two finite 90 MJ, 21 kW burners operate on a 512 × 6 × 512 m field at x = 64.25 and 448.25 m, y = 0.25 m. Still uses z = 256.25 m for 60 minutes. Move starts at z = 96.25 m, goes out for the final 50 ms of each three-minute interval, then advances 16 m with fuel remaining. The twentieth move returns to site 0 for three more minutes. Sample after each 1,200 steps. Times exclude sampling and checkpoint I/O. Report nearest-rank p99, steps over 50 ms, inventories, cumulative exports, peak absolute ledger errors and left-source readings. Incoming means before that minute's first tick, after any move.
-- Report tests [merge causes](../src/README.md#atmospheric-history-and-local-graphs) at minutes 1–6 and every third minute thereafter. Site −1 is the entire domain. Other rows group cell centres inside two 16 × 16 m footprints centred at the integer coordinates of visited stops. A coarse cell can span a footprint without its centre inside. The probe is always the left burner position for that row. An individual report prints data rows only. Verify takes the **starting** minute, replays the next 1,200 ticks with scheduled source changes and fails on any byte difference from the next checkpoint.
+- Report tests [merge causes](../engine/README.md#atmospheric-history-and-local-graphs) at minutes 1–6 and every third minute thereafter. Site −1 is the entire domain. Other rows group cell centres inside two 16 × 16 m footprints centred at the integer coordinates of visited stops. A coarse cell can span a footprint without its centre inside. The probe is always the left burner position for that row. An individual report prints data rows only. Verify takes the **starting** minute, replays the next 1,200 ticks with scheduled source changes and fails on any byte difference from the next checkpoint.
 - Probe takes one step past the named minute then adds a remote burner at (16.25, 0.25, 16.25) m. Compare identical states and held allocations in 11 alternating pairs. Profile compares the next 100 steps after each checkpoint with reconstruction and reuse. Scratch includes staging, input validation, source lookup and numerical array setup. Adapt includes split decisions, graph includes building and binding, remap includes inventory transfer, solve includes flow and combustion, publication includes final cleanup. Compare end bytes. Overlap branches into old field alone, new fires on fresh ambient and new fires on the old field. Check the first step's combined stored plus exported energy, then observe five seconds. The grids and boundary exchanges can differ between branches.
 
 ## Variation driven condensation

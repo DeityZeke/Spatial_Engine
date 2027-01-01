@@ -6,7 +6,7 @@
 
 ## Try the experiment
 
-Start a fresh survey in either [Microvoxel](../../games/microvoxel/Terrain.cmd) or [Traditional 3D](../../games/traditional_3d/Terrain.cmd). Press **Page Down** to dig the [dry control](Space.md). Press **P** to pause, **F** to move 5,000 L from the tank into the room and **X** to cut the upper wedge. Press **N** for one step or **P** to run. The shaft is on the left.
+Start a fresh survey in either [Microvoxel](../../games/microvoxel/README.md) or [Traditional 3D](../../games/traditional_3d/README.md). Press **Page Down** to dig the [dry control](Space.md). Press **P** to pause, **F** to move 5,000 L from the tank into the room and **X** to cut the upper wedge. Press **N** for one step or **P** to run. The shaft is on the left.
 
 | Room filled behind the intact wall | Five seconds into transfer |
 |---|---|

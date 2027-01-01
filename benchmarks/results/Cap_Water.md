@@ -8,10 +8,10 @@ This headless comparison covers parts of S-07, S-08, S-10 and F-18. It exercises
 
 ## Owners and edit
 
-The 2 × 2 m dish has a central low point at 0 m. Four [TerrainCaps](../../src/terrain_boundary.cpp) supply bed elevation, free volume, solid displacement and the two edges on the north side. Across that side a vented, rectangular [settled basin](../../src/basin.cpp) starts at z = 1 m. Its floor is at 0 m. Both basins have a 1 m exterior rim. Each holds its own liquid mass and sensible heat at 1,000 kg/m³. The source starts with 1,000 kg at 18 °C. The receiver starts empty except in the reverse case.
+The 2 × 2 m dish has a central low point at 0 m. Four [TerrainCaps](../../game/terrain/terrain_boundary.cpp) supply bed elevation, free volume, solid displacement and the two edges on the north side. Across that side a vented, rectangular [settled basin](../../engine/simulation/water/basin.cpp) starts at z = 1 m. Its floor is at 0 m. Both basins have a 1 m exterior rim. Each holds its own liquid mass and sensible heat at 1,000 kg/m³. The source starts with 1,000 kg at 18 °C. The receiver starts empty except in the reverse case.
 
 1. Lower the middle north vertex from 1 m to 0.5 m. The missing solid measures 0.25 m³. A revisioned intact or cut state represents the wedge. No water moves during the edit. At fixed mass the water level drops to 0.923661 m because excavation adds space.
-2. Only 1/6 m³ fits below the first spill point now. The geometry still contains 1.25 m³ below the **exterior** rim. Water above the notch flows at a finite rate. Each 1/60 s step integrates the pressure difference across the submerged and free parts of the opening. The two sides exchange exactly one accepted [Liquid](../../src/water.hpp) batch. The batch carries the donor's current specific heat content. A step cannot cross the equal-level solution or lower the donor below the sill.
+2. Only 1/6 m³ fits below the first spill point now. The geometry still contains 1.25 m³ below the **exterior** rim. Water above the notch flows at a finite rate. Each 1/60 s step integrates the pressure difference across the submerged and free parts of the opening. The two sides exchange exactly one accepted [Liquid](../../engine/simulation/water/water.hpp) batch. The batch carries the donor's current specific heat content. A step cannot cross the equal-level solution or lower the donor below the sill.
 3. To return the wedge, check the intact capacity before committing the edit. A stale revision, duplicate edit or insufficient room leaves the state unchanged. The reverse case rejects a return after just one tick. Both pools remain available for replay.
 
 The control assumes immediate levelling inside each pool and direct transfer at the shared edge. The rectangular receiver has no extra outlets. There is no momentum, free-fall delay, gas compression, moving bed, erosion, solid thermal exchange or mechanical energy accounting. This is a two-state geometry trial. It provides neither general connectivity discovery nor detached wedge ownership.
@@ -33,7 +33,7 @@ The notch width is four times the elevation above the sill. Let d be the submerg
 A = 4 (d²/2 + 2dx/3 + 4x²/15)
 ```
 
-[hydraulicVolume](../../src/water.cpp) evaluates the old-head volume with effective area 0.43 A, head magnitude x and gravity 9.81 m/s². The coefficient is experimental. The tests independently sum 65,536 thin strips read from actual edge slopes. Free, submerged and reverse transfers agree within 10⁻⁹ m³ per sampled step.
+[hydraulicVolume](../../engine/simulation/water/water.cpp) evaluates the old-head volume with effective area 0.43 A, head magnitude x and gravity 9.81 m/s². The coefficient is experimental. The tests independently sum 65,536 thin strips read from actual edge slopes. Free, submerged and reverse transfers agree within 10⁻⁹ m³ per sampled step.
 
 For the wide free discharge there is also a time-dependent control. The cut triangles give V(h) = 4h³/3 − 2 max(h − 0.5, 0)³/3. With u = h − 0.5 above the sill, the derivative is 2u² + 4u + 1. Integrating the volume change divided by the discharge law gives
 

@@ -1,6 +1,6 @@
 # Cutting the cast-iron flue
 
-31 December 2026 · GEO-06, GEO-07, VIEW-04 · [Replay and Vulkan comparison](../../tests/stove_surface.cpp) · [Source stove](../../examples/Cast_iron_stove.mvx) · [Yard publication](../../games/clearing/yard.cpp)
+31 December 2026 · GEO-06, GEO-07, VIEW-04 · [Replay and Vulkan comparison](../../tests/stove_surface.cpp) · [Source stove](../../examples/Cast_iron_stove.mvx) · [Yard publication](../../game/gameplay/yard.cpp)
 
 **The patched and completely rebuilt surfaces produced identical 1920 × 1080 depth images at 2.25 and 12 m.** Comparing patched raster coverage with native traversal found zero differing pixels nearby and eight at 12 m. Both paths returned all four named palette colours exactly at both distances.
 

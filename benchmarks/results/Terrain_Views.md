@@ -1,6 +1,6 @@
 # Survey in pictures
 
-[Measurements and limits](Terrain_Refinement.md) · [Try these views](../../games/clearing/README.md#terrain) · [Camera sequence](../../games/clearing/terrain_study.inl) · [Per-frame trace](2026-12-28-terrain-tour.csv)
+[Measurements and limits](Terrain_Refinement.md) · [Try these views](../../games/clearing/README.md#terrain) · [Camera sequence](../../client/diagnostics/terrain_study.inl) · [Per-frame trace](2026-12-28-terrain-tour.csv)
 
 Both games ran the same route at 1920 × 1080. These exports compare Microvoxel at `0bc24fe` and after refinement. Select a picture to open its 800 × 450 preview. Run the tour for lossless full frames. The comparison isolates the combined change at matching poses, with the same seed and lens. The differences include geometry, materials and light.
 

@@ -80,7 +80,7 @@ double horizontal(const Strata &s,Vec p) {
     check(std::abs(s.column(start.x,z).value().ground-p.y)<1.e-9);
     return z-world(p).z;
 }
-void profiles(const Strata &old,const Strata &next) {
+void printProfiles(const Strata &old,const Strata &next) {
     std::cout<<"region,axis,n,fitted_bias_m,fitted_rms_m,fitted_peak_m,fitted_variation_m,"
                "joined_bias_m,joined_rms_m,joined_peak_m,joined_variation_m,better_gt_mm,worse_gt_mm,"
                "worst_increase_m,at_x_m,at_z_m\n";
@@ -239,7 +239,7 @@ int main(int argc,char **argv) {
     std::array modes{Recipe::fitted,Recipe::joined};
     if(argc==1) {
         BasinSite old(g,modes[0]),next(g,modes[1]);
-        profiles(old.regions[0],next.regions[0]);
+        printProfiles(old.regions[0],next.regions[0]);
         return 0;
     }
     check(argc==2);

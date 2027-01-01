@@ -26,7 +26,7 @@ The supported embankment raises the saddle by 4 m using a 64 m³ kit matched to 
 
 ## Agreement and cost
 
-The joined control uses a single accepted station array, dense liquid slots and a complete face scan. The sheet run allocates 32 × 32 m water pages independently, reconstructs internal faces from [wet rows](../../src/activity_mask.hpp), and schedules explicit north and east page boundaries. Both use the same deterministic order, sloping aperture flux and pre-step limits. Competing receivers share the donor. The spring competes with inward flow for available capacity. All participating batches are staged before any owner commits.
+The joined control uses a single accepted station array, dense liquid slots and a complete face scan. The sheet run allocates 32 × 32 m water pages independently, reconstructs internal faces from [wet rows](../../engine/spatial/activity_mask.hpp), and schedules explicit north and east page boundaries. Both use the same deterministic order, sloping aperture flux and pre-step limits. Competing receivers share the donor. The spring competes with inward flow for available capacity. All participating batches are staged before any owner commits.
 
 The 57 paired samples matched byte for byte, including through 900 s on each natural control. Sheets retired after 1 s and returned in reverse order after 30 s. The largest sampled errors were 8.39 × 10⁻⁹ kg and 0.000474 J or less. Tests separately clip wet polygons, union submerged corners at and below the spill level, inject allocation failures on the first three page admissions for seed 3701, check overfill refusal, hold an unavailable owner, reject corrupt or incompatible records and restart between sweeps. These cover bounded parts of F-08, F-11, F-12, F-18, S-08 and S-24.
 

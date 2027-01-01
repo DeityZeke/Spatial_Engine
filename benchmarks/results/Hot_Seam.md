@@ -1,6 +1,6 @@
 # Hot copper seam and retained readers
 
-31 December 2026 · [Integrated replay](../../tests/hot_seam.cpp) · [Transfer service](../../src/transfer.cpp) · [Fragment controls](../../tests/fragments.cpp) · [Publication controls](../../tests/population.cpp)
+31 December 2026 · [Integrated replay](../../tests/hot_seam.cpp) · [Transfer service](../../engine/materials/transfer.cpp) · [Fragment controls](../../tests/fragments.cpp) · [Publication controls](../../tests/population.cpp)
 
 **All three providers recovered the original cubic metre of copper ore, with every joule accounted for.** The generated box control and the grid and mesh [Crown saves](Crown_Water.md) picked the same Terrain ore cell at (0, 53, 54) on seed 3701. The test held one reader through a beam edit, stored three detached pieces with the survey, reloaded them, reassembled the ore and returned it to its original location.
 

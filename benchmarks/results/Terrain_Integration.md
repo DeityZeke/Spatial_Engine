@@ -16,7 +16,7 @@ From a fresh survey press **Z F Space K G**. Walk forward up the fall, then back
 
 ## Why a flowing waterfall could vanish
 
-[Reproduction](../../games/clearing/terrain_study.inl) · [Selected ticks](2026-12-29-falls.csv) · [Display packing](../../games/clearing/water_view.hpp) · [Hydraulics](Ridge.md)
+[Reproduction](../../client/diagnostics/terrain_study.inl) · [Selected ticks](2026-12-29-falls.csv) · [Display packing](../../game/presentation/water_view.hpp) · [Hydraulics](Ridge.md)
 
 Run either client with `--falls-study`. The camera stays at K. Fill with 19 m³, open the cut, raise the dam before tick 241, save and restore at 300 and reopen before 1,761. Observe the face from (−881,17) to (−881,18) every tick for 150 simulated seconds. The client writes the full 9,000 rows to `falls-grid/face.csv` or `falls-mesh/face.csv` beside the executable. The final column marks drawn frames. The two drawing schedules agree on every other logged column at output precision.
 
@@ -53,7 +53,7 @@ No hydraulic coefficient, launch, mass, momentum or energy transfer changed for 
 |---|---|---|---|
 | ![High sill](terrain-air/beforecut.jpg) | ![Notch](terrain-air/sheet.jpg) | ![Repaired](terrain-air/repaired.jpg) | ![Reverse in Traditional 3D](terrain-air/upward.jpg) |
 
-The [Vulkan view](../../games/clearing/rock_view.inl) packs the existing spatial median tree and shared faces on admission, reset, edit or load. The [shader](../../games/clearing/rock_view.glsl) traverses skip links, intersects local float triangles and shades the two clipped wet surfaces. A forward spill below the sill gets a short display sheet down the receiver wall while discharge is positive. That sheet owns no liquid and adds no travel delay. The player's survey and the limestone test keep separate inventories, clocks and save slots. General solids under overhangs still need a contract for partially occupied wet volumes and receiving paths before arbitrary shaped excavation can join GEO1.
+The [Vulkan view](../../client/presentation/rock_view.inl) packs the existing spatial median tree and shared faces on admission, reset, edit or load. The [shader](../../client/renderer/shaders/rock_view.glsl) traverses skip links, intersects local float triangles and shades the two clipped wet surfaces. A forward spill below the sill gets a short display sheet down the receiver wall while discharge is positive. That sheet owns no liquid and adds no travel delay. The player's survey and the limestone test keep separate inventories, clocks and save slots. General solids under overhangs still need a contract for partially occupied wet volumes and receiving paths before arbitrary shaped excavation can join GEO1.
 
 ## I3a · AIR-20 world check
 
@@ -63,7 +63,7 @@ The [Vulkan view](../../games/clearing/rock_view.inl) packs the existing spatial
 |---|---|---|---|
 | ![Vent to sky](terrain-air/caveopen.jpg) | ![Warm light](terrain-air/litvent.jpg) | ![Flow upward](terrain-air/updraft.jpg) | ![No roof flux](terrain-air/closed.jpg) |
 
-[Traditional 3D crosswind](terrain-air/airturn.jpg) · [Engine](../../src/terrain_air.cpp) · [Joint edits and save](../../games/clearing/terrain.cpp)
+[Traditional 3D crosswind](terrain-air/airturn.jpg) · [Engine](../../game/terrain/terrain_air.cpp) · [Joint edits and save](../../game/terrain/terrain.cpp)
 
 The [client test](../../tests/terrain_view.cpp) first cuts a flowing channel, then opens the distant roof and saves with water in flight and a light occupying the cut. Replacement there is rejected. One observer moves to high altitude while a restored observer stays at the gully. After 300 ticks of reversal both air and water checkpoints match byte for byte. Remove the light and return the piece in both histories. Air and water still match and all 22 channel cuts remain. The test also checks pause, a lamp-only restart and targeting from above and below. Both live clients exercised the vent, save, reversal, reload and return. Their wall-clock captures show different moments in the 0.8 s wind response.
 
@@ -81,7 +81,7 @@ Cell mode checks five local sky directions and the nearby sun segment under cove
 
 ## Cost and remaining work
 
-[Original pacing matrix](Terrain_Pacing.md) · [Expanded trials](2026-12-29-terrain-expanded.csv) · [Driver](../../games/clearing/pacing_study.inl)
+[Original pacing matrix](Terrain_Pacing.md) · [Expanded trials](2026-12-29-terrain-expanded.csv) · [Driver](../../client/diagnostics/pacing_study.inl)
 
 The independent application cap resolved the ridge ceiling. For the expanded Microvoxel run use `SPATIAL_PRESENT=immediate`, `SPATIAL_FPS=0`, `--pacing-study`. Each of the two passes per view spans 75 scheduled ticks. Columns below use the second pass. All rates measure completed loops. GPU execution and waiting for the preceding frame overlap.
 

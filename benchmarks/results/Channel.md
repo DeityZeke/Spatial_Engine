@@ -1,12 +1,12 @@
 # W6b · Dynamic open channels and backwater
 
-27 December 2026, following 639fdb8. [Solver](../../src/channel.cpp) · [API](../../src/channel.hpp) · [Reach recipe](../../examples/reach.cpp) · [Tests](../../tests/channel.cpp) · [Benchmark](../channel.cpp) · [CSV](2026-12-27-channel.csv) · [W6a comparison](Natural_Water.md).
+27 December 2026, following 639fdb8. [Solver](../../engine/simulation/water/channel.cpp) · [API](../../engine/simulation/water/channel.hpp) · [Reach recipe](../../examples/reach.cpp) · [Tests](../../tests/channel.cpp) · [Benchmark](../channel.cpp) · [CSV](2026-12-27-channel.csv) · [W6a comparison](Natural_Water.md).
 
 **A current can continue towards a higher surface before reversing.** In a closed 36 m flume the pulse normally reflects from the far wall. Shutting a gate at 27 m brought the return flow at the 19 m gauge forward from 11.17 to 7.37 s. The upstream crest rose from 2.17 to 2.61 m. Adding cold water downstream also sent water back upstream without touching the gate.
 
 ## Try it
 
-Launch [Microvoxel](../../games/microvoxel/NaturalWaterLab.cmd) or [Traditional 3D](../../games/traditional_3d/NaturalWaterLab.cmd) and press **6** for the flume. It starts at 2 s, with the surge moving to the right. Press **D** immediately and **F** for diagnostics. Use **2** for a side view or **4** to watch the gate. The gate gauge reports the signed difference in hydrostatic loads between the two sides. Impact and actuator loads are outside that reading.
+Launch [Microvoxel](../../games/microvoxel/README.md) or [Traditional 3D](../../games/traditional_3d/README.md) and press **6** for the flume. It starts at 2 s, with the surge moving to the right. Press **D** immediately and **F** for diagnostics. Use **2** for a side view or **4** to watch the gate. The gate gauge reports the signed difference in hydrostatic loads between the two sides. Impact and actuator loads are outside that reading.
 
 | Simulated time | Flow at 19 m | Observation with gate closed at 2 s |
 |---:|---:|---|
@@ -18,9 +18,9 @@ Those samples come from a repeat of the [playable recipe](../../examples/reach.c
 
 ## Motion and storage
 
-[OpenChannel](../../src/channel.hpp) queries the bed at section centres through the shared domain geometry. A horizontal rigid frame selects the axis of the reach. Section length, constant width and the one gate are inputs. The banks and two ends reflect flow. The [fixture](../../examples/reach.cpp) uses one aligned slab, 36 one-metre sections and 2 m width. The bed elevation is 1 m. Initially the first four sections have 2.25 m of water at 30 °C, the others 0.75 m at 12 °C. All start at rest.
+[OpenChannel](../../engine/simulation/water/channel.hpp) queries the bed at section centres through the shared domain geometry. A horizontal rigid frame selects the axis of the reach. Section length, constant width and the one gate are inputs. The banks and two ends reflect flow. The [fixture](../../examples/reach.cpp) uses one aligned slab, 36 one-metre sections and 2 m width. The bed elevation is 1 m. Initially the first four sections have 2.25 m of water at 30 °C, the others 0.75 m at 12 °C. All start at rest.
 
-- Each section owns one [Liquid](../../src/water.hpp) and signed longitudinal momentum in kg·m/s. Velocity is momentum divided by mass. Depth follows from the section footprint and constant density of 1,000 kg/m³. Discharge is the accepted mean volume per second crossing its right face during the last step. A changed gate clears the reading at its face. Water in transit already resides in the sections.
+- Each section owns one [Liquid](../../engine/simulation/water/water.hpp) and signed longitudinal momentum in kg·m/s. Velocity is momentum divided by mass. Depth follows from the section footprint and constant density of 1,000 kg/m³. Discharge is the accepted mean volume per second crossing its right face during the last step. A changed gate clears the reading at its face. Water in transit already resides in the sections.
 - At an interface reconstruct both depths above the higher bed, then use a first-order local Lax–Friedrichs flux for depth and momentum. The wave bound is the larger of `|u| + sqrt(g h)` on either side. Subtract each side's reconstructed hydrostatic term to preserve a still lake over a step. Reflect at impermeable faces. A partially open gate combines the two fluxes by open width. The hydrostatic gauge alone reads `ρ g (blocked width) (hLeft² − hRight²) / 2`.
 - Each 1/60 s tick substeps at a maximum Courant number of 0.45. Compute transfers from the old section state, withdraw from the old donor and pass its sensible heat to the receiver. No received stock can leave again until the next substep. Publish the full accepted tick together. A certified still state can skip further unchanged calculations. Active reaches scan every section.
 - CHN1 saves the frame, layout, bed, time, gate, liquid, momentum, discharge and external inventory totals. Restore checks these against the supplied bed, valid section limits, balances and checksum. RCH1 identifies the playable layout. Resuming a moving state preserves its direction. The rest flag can be derived again.

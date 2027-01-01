@@ -62,6 +62,10 @@ void test() {
     rejected([&]{WorldImage::decode(headers,decoder);});
     rejected([&]{WorldImage::decode(bytes,decoder,true);});
     auto root=WorldImage::decode(headers,decoder,true);
+    auto retained=WorldImage::decode(headers,decoder,true,root.get());
+    check(retained->sharesTerrain(*root) && retained->encode()==headers);
+    auto changed=WorldImage::decode(initial->encode(),decoder,true,root.get());
+    check(!changed->sharesTerrain(*root));
     LocalFields all;
     WorldImage::refresh(all,server,true,true);
     check(!all.pages.empty() && all.water && all.litres==12000.);

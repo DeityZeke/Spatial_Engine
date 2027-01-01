@@ -4,7 +4,7 @@
 
 **Keep explicit diagonals and complete edge profiles.** For the dune, shared fractional elevations produced better geometry in less space than a restricted set of native boundary cubes. On the tower, even a fitted diagonal can bridge the intersection of two slopes. Keep the [intersection control](Mesa.md) for testing that case.
 
-This is a headless experiment. It changes no [native cell ID](../../src/cell_shapes.hpp), asset, survey or save. The fitted geometry alone supplies queries and volumes during each trial. The author function supplies the input and the error reference. No fitted result here replaces an existing material inventory.
+This is a headless experiment. It changes no [native cell ID](../../engine/geometry/cell_shapes.hpp), asset, survey or save. The fitted geometry alone supplies queries and volumes during each trial. The author function supplies the input and the error reference. No fitted result here replaces an existing material inventory.
 
 ## What do four corner heights describe?
 
@@ -30,7 +30,7 @@ Here the slope rises from 0 to 1 in X and the bend magnitude is 1. Errors compar
 
 **Neighbour agreement.** The two sides must agree at the union of all edge breakpoints. Between these points both sides are linear, so this test also covers the intervals. The tests reject incompatible two- and four-segment curves even where the endpoints agree. They also test a matching edge against its subdivided coordinate sequence. Full coarse-to-fine cell reconstruction remains open.
 
-**Independent checks.** The suite covers 16 masks × two diagonals × five segment counts × five strengths × four side lengths (7.8125 mm, 125 mm, 1 m and 4 m). Across 3,200 cases, 259,200 vertical [Scene](../../src/spatial.cpp) rays check explicit triangles against direct evaluation. Winding, projected area, complemented heights and cubic volume scaling are checked separately. The volume oracle integrates the linear triangle and adds the bend integral for each non-flat triangle. For a unit footprint each such triangle contributes an extra `b × (1 − 1/n²) / 12` at n segments. The profile tests use an absolute tolerance of 1e−10 after normalization.
+**Independent checks.** The suite covers 16 masks × two diagonals × five segment counts × five strengths × four side lengths (7.8125 mm, 125 mm, 1 m and 4 m). Across 3,200 cases, 259,200 vertical [Scene](../../engine/spatial/spatial.cpp) rays check explicit triangles against direct evaluation. Winding, projected area, complemented heights and cubic volume scaling are checked separately. The volume oracle integrates the linear triangle and adds the bend integral for each non-flat triangle. For a unit footprint each such triangle contributes an extra `b × (1 − 1/n²) / 12` at n segments. The profile tests use an absolute tolerance of 1e−10 after normalization.
 
 ## Generator fitting
 

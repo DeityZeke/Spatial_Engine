@@ -9,8 +9,8 @@ same physical results and retained its original survey checkpoint.
 ## Escapement and controls
 
 The [headless example](../../examples/clock_replay.hpp) uses a
-[pendulum](../../src/pendulum.hpp) and the existing
-[rotary motion integrator](../../src/mechanics.cpp). The pendulum starts
+[pendulum](../../engine/simulation/mechanics/pendulum.hpp) and the existing
+[rotary motion integrator](../../engine/simulation/mechanics/mechanics.cpp). The pendulum starts
 at rest 0.08 rad from vertical. A crossing of the centre in the required
 direction withdraws the current locking pin. The opposite pin sits an
 odd number of half pitches away. The next tooth accelerates through half

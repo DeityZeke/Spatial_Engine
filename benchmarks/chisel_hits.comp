@@ -10,7 +10,7 @@ const float chartStart=128.,cols=0.,rows=0.,airTime=0.;
 float district;
 bool basinAt(vec2 p){return p.x>=-160. && p.x< -32. && p.y>=608. && p.y<736.;}
 #define STRATA_TRACE_ONLY
-#include "../games/clearing/strata_view.glsl"
+#include "../client/renderer/shaders/strata_view.glsl"
 
 void main() {
     uint id=gl_GlobalInvocationID.y*1920+gl_GlobalInvocationID.x;

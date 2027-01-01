@@ -6,7 +6,7 @@
 
 ## Scope and verification
 
-These checks support F-03, F-06 and F-17 within the [query contract](../../docs/Spatial_Addressing_and_Query_Contracts.md). The experiment samples [Geology](../../src/geology.hpp) once at signed metre positions from (−64, −16, −64) inclusive to (64, 112, 64) exclusive. Each 4³ page contains 64 positions in X, Y, Z order with X fastest. The uninterrupted run uses the generated discrete metre materials. The interrupted control replaces approximately 1/16 of samples with unavailable coverage and marks some occupied cells partial. Two additional batches contain 37 and 262,144 sampled pages in shuffled order, including a SIMD tail and a 16 MiB projection. Queries process that order sequentially.
+These checks support F-03, F-06 and F-17 within the [query contract](../../docs/Spatial_Addressing_and_Query_Contracts.md). The experiment samples [Geology](../../game/generation/geology.hpp) once at signed metre positions from (−64, −16, −64) inclusive to (64, 112, 64) exclusive. Each 4³ page contains 64 positions in X, Y, Z order with X fastest. The uninterrupted run uses the generated discrete metre materials. The interrupted control replaces approximately 1/16 of samples with unavailable coverage and marks some occupied cells partial. Two additional batches contain 37 and 262,144 sampled pages in shuffled order, including a SIMD tail and a 16 MiB projection. Queries process that order sequentially.
 
 The local byte codec reserves zero for empty, IDs 1–14 for a single material, 15 for unknown and bit 4 for partial occupation. Providers with more kinds or mixed materials inside one cell need a different projection or an unresolved result. The material query returns all selected limestone and unavailable candidates in a seeded footprint. It retains partial limestone. Shape contact and volume still require exact evidence.
 
@@ -61,7 +61,7 @@ Geology directory builds cost 22.9, 5.2, 3.1 and 2.9 µs respectively and used 4
 
 ## GPU publication
 
-The [existing headless Vulkan path](../../src/preview.cpp) launches the fixed 1920 × 1080 compute grid. Two 32-bit lanes process one 4³ mask. Excess lanes return immediately. For 32,768 pages only 65,536 invocations have useful work. Each row below reports 24 draws after initialization. Total includes host-coherent upload when required, dispatch, queue wait and copying useful output to a CPU array. GPU timestamps and queue wait overlap. The full run starts with the general CPU projection prepared and packed for the shader. Add the 3,491.9 µs CPU projection and a one-time 535.6 µs staging copy when starting from bytes. Device creation, shader setup and reference comparisons are excluded.
+The [existing headless Vulkan path](../../client/renderer/vulkan/preview.cpp) launches the fixed 1920 × 1080 compute grid. Two 32-bit lanes process one 4³ mask. Excess lanes return immediately. For 32,768 pages only 65,536 invocations have useful work. Each row below reports 24 draws after initialization. Total includes host-coherent upload when required, dispatch, queue wait and copying useful output to a CPU array. GPU timestamps and queue wait overlap. The full run starts with the general CPU projection prepared and packed for the shader. Add the 3,491.9 µs CPU projection and a one-time 535.6 µs staging copy when starting from bytes. Device creation, shader setup and reference comparisons are excluded.
 
 | Geology publication | Written B | Upload µs | GPU µs | Wait µs | Total p50 µs | Total p95 µs |
 |---|---:|---:|---:|---:|---:|---:|

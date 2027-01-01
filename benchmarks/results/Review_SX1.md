@@ -8,7 +8,7 @@ An independent review examined survey generation and targeting, regional water, 
 
 The old triangle test rejected the same point on both sides of a common diagonal. With front corners at (−1, −1, 0) and (−0.1, −0.3, 0), a +Z ray from (−0.55, −0.65, −1) missed the front at 1 m. The isolated panel reported **0.63 m² clear** instead of zero. With the full slab the back face at 1.1 m could hide the error. All 630,000 isolated panel opening calls failed before the fix and all passed afterwards.
 
-[Intersection](../../src/spatial.cpp) now computes sides from the shared projected endpoints. It checks plane distance first. No gap tolerance was added. [Foundation](../../tests/foundation.cpp) covers all axes, reversed winding, both directions, adjacent floating-point coordinates, oblique hits, reach and a real 2⁻⁴⁰ m gap. Results apply to these bounded floating-point cases. Degenerate inputs and other compiler contraction modes have no exactness guarantee.
+[Intersection](../../engine/spatial/spatial.cpp) now computes sides from the shared projected endpoints. It checks plane distance first. No gap tolerance was added. [Foundation](../../tests/foundation.cpp) covers all axes, reversed winding, both directions, adjacent floating-point coordinates, oblique hits, reach and a real 2⁻⁴⁰ m gap. Results apply to these bounded floating-point cases. Degenerate inputs and other compiler contraction modes have no exactness guarantee.
 
 [Panel measurements](review/panel.csv) · [Driver](../panel.cpp). Median ns/call across three runs of seven rotating passes. Each pass times 200,000 queries per ray case and 30,000 complete opening calls, including answer checks. Each entry gives old → new. The diagonal and indexed columns use a short 1.05 m segment. Original times there include missed hits on both triangulated fixtures.
 
@@ -36,7 +36,7 @@ The extra cost on an isolated triangle pair is real. An early version without se
 | Regional tick | 2.026 µs | 1.943 µs | Whole-sheet bytes matched |
 | Two half steps per due tick | 3.982 µs | 3.964 µs | Whole-sheet bytes matched |
 
-- [Survey](../../games/clearing/terrain.cpp) checks recipe compatibility before expensive work. It constructs the new landscape against temporary geology before a nonthrowing provider move and page invalidation. [Regression](../../tests/sx_pick.cpp).
+- [Survey](../../game/terrain/terrain.cpp) checks recipe compatibility before expensive work. It constructs the new landscape against temporary geology before a nonthrowing provider move and page invalidation. [Regression](../../tests/sx_pick.cpp).
 - [Recovery](../../examples/watershed.cpp) refuses the whole action while any region is suspended. Explicit load clears a temporary copy independently of that command. Invalid region numbers cannot reach a shift. [Regression](../../tests/watershed.cpp).
 - [Injected failures](review/fault.csv) in [advance](../../tests/watershed_allocation.cpp) cover first water and the first new page across a seam. One failure lost 0.0000621 kg and 3.116 J. All four original retries diverged. After admission moved ahead of debits, all seven injected positions retained exact state and retried successfully. Only the optional regional two-step control copies live pages to roll back its intermediate step. Derived scratch capacity can change. The test covers the row frontier and ordinary C++ allocations on this path.
 

@@ -12,7 +12,7 @@ The test saves and cold-restores four states per input, comparing the independen
 
 ## Geometric trace
 
-The measurement window is X [12, 56), Y [44, 64), Z [24, 48) m. The client geology supplies material runs. The [shared geometry graph](../../src/space_graph.cpp) joins only overlapping free faces with positive area. Splitting the window at X 32 m isolates the last metre of the bore. The [reachable capacity query](../../src/reachable.cpp) measures the part connected to the pocket below each horizontal test level. Reflecting the accepted vertical intervals gives the corresponding calculation for air above the level.
+The measurement window is X [12, 56), Y [44, 64), Z [24, 48) m. The client geology supplies material runs. The [shared geometry graph](../../engine/geometry/space_graph.cpp) joins only overlapping free faces with positive area. Splitting the window at X 32 m isolates the last metre of the bore. The [reachable capacity query](../../engine/geometry/reachable.cpp) measures the part connected to the pocket below each horizontal test level. Reflecting the accepted vertical intervals gives the corresponding calculation for air above the level.
 
 A separate six-neighbour flood over unreflected bulk material reads counts the available fraction of each metre cell. With the bore closed, the entire pocket flood reaches no edge of the window. This rules out a hidden path around the measured boundary. The open chamber continues outside the window, so connected volumes after excavation cover only the measured space.
 
@@ -22,7 +22,7 @@ A separate six-neighbour flood over unreflected bulk material reads counts the a
 | 53.5 m | 0.5 m² | 0.5 m² | Both |
 | 54 m | 1 m² | 0 m² | Water only |
 
-Both areas are zero with even one final block in place. At 53.5 m the reachable water-side volume rises from 1,143.5 to 2,168 m³ and the air-side volume from 896.5 to 1,416 m³. A separate [aperture query](../../src/space_flow.cpp) on the measured opening gives a potential 0.448933 m³/s for imposed heads of 53.5 and 52.5 m. Reversing the heads reverses the sign. This is a local aperture diagnostic. It omits friction along the bore, trapped gas pressure and actual fluid inventories. The playable cave stays dry.
+Both areas are zero with even one final block in place. At 53.5 m the reachable water-side volume rises from 1,143.5 to 2,168 m³ and the air-side volume from 896.5 to 1,416 m³. A separate [aperture query](../../engine/simulation/water/space_flow.cpp) on the measured opening gives a potential 0.448933 m³/s for imposed heads of 53.5 and 52.5 m. Reversing the heads reverses the sign. This is a local aperture diagnostic. It omits friction along the bore, trapped gas pressure and actual fluid inventories. The playable cave stays dry.
 
 ## Reproduction
 

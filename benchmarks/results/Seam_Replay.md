@@ -1,6 +1,6 @@
 # Signed faces and cross-boundary terrain picks
 
-[Replay](../../tests/seam_replay.cpp) · [Terrain](../../games/clearing/terrain.cpp) · [Before](wq7/pick-before.csv) · [After](wq7/pick-after.csv)
+[Replay](../../tests/seam_replay.cpp) · [Terrain](../../game/terrain/terrain.cpp) · [Before](wq7/pick-before.csv) · [After](wq7/pick-after.csv)
 
 WQ7 · Run `seam_replay_tests` alone for the fresh 2,060-byte fixture. Pass the two [Crown saves](WQ7_Replay.md) as additional arguments to repeat the same test on both 29,520-byte client records. All three passed.
 

@@ -2,7 +2,7 @@
 
 WATER-17 · I2a on the 1fdb5b5 baseline · 28 December 2026
 
-[World experiment and gallery](Terrain_Water.md) · [300 observed frames](2026-12-28-terrain-water-tour.csv) · [Client driver](../../games/clearing/terrain_study.inl) · [Simulation checks](../../tests/terrain_water.cpp) · [Host checks](../../tests/terrain_view.cpp)
+[World experiment and gallery](Terrain_Water.md) · [300 observed frames](2026-12-28-terrain-water-tour.csv) · [Client driver](../../client/diagnostics/terrain_study.inl) · [Simulation checks](../../tests/terrain_water.cpp) · [Host checks](../../tests/terrain_view.cpp)
 
 ## Verification boundary
 

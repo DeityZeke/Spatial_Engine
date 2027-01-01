@@ -1,6 +1,6 @@
 # SP-11 · Saved water and wind observations
 
-[Replay](../../tests/evidence_replay.cpp) · [Local contract](../../src/evidence.hpp) · [Earlier controls](SX1.md)
+[Replay](../../tests/evidence_replay.cpp) · [Local contract](../../engine/spatial/evidence.hpp) · [Earlier controls](SX1.md)
 
 The bounded headless reader runs on a fresh wild survey and the two paused [Crown saves](WQ7_Replay.md). All three produced the following results. The game retains its immediate physical edits and its existing provider caches. The reader uses two optional observations with the same geological journal. It does not cache changing liquid levels or wind speeds.
 

@@ -23,7 +23,7 @@ These comparisons have different scopes. A ray timing cannot predict a displayed
 
 ## Survey picking
 
-[Implementation](../../games/clearing/terrain.cpp) · [Regression](../../tests/sx_pick.cpp) · [Driver](../sx_pick.cpp) · [Raw runs](sx1/pick.csv)
+[Implementation](../../game/terrain/terrain.cpp) · [Regression](../../tests/sx_pick.cpp) · [Driver](../sx_pick.cpp) · [Raw runs](sx1/pick.csv)
 
 The CPU window already contains exact geology material codes, eight cells per word. After excluding eastern station terrain and shaped regions, the crosshair checks the page coordinates, vertical range and slab dirty bit. Any miss or unknown code goes directly to the provider. An edit invalidates the affected band before the next query. Changing the generator on a prepared survey now retires all old page identities. No pick loads a page or queries a GPU buffer. The exact shaped intersection, 14 m limit and simultaneous axis crossings remain intact.
 
@@ -45,7 +45,7 @@ The independent direct path stays selectable through `Terrain::Picking::provider
 
 ## When to rebuild
 
-[Optional engine slot](../../src/evidence.hpp) · [Provider contract](../../docs/Spatial_Information_and_Representation.md#reusing-evidence-in-sx1) · [Geology adapter](../sx_evidence.hpp) · [Benchmark](../sx_evidence.cpp) · [Raw cache runs](sx1/cache.csv)
+[Optional engine slot](../../engine/spatial/evidence.hpp) · [Provider contract](../../docs/Spatial_Information_and_Representation.md#reusing-evidence-in-sx1) · [Geology adapter](../sx_evidence.hpp) · [Benchmark](../sx_evidence.cpp) · [Raw cache runs](sx1/cache.csv)
 
 Each round edits a copper parcel or a remote underground parcel, then reads exact known, solid and copper masks for 4³ cells. Sixteen supports are eight metres apart. Direct fills on every request. Eager checks the slots on every edit and rebuilds invalid entries immediately. Dirty checks each edit and rebuilds on demand. Journal validates the source cut when read. Hot prepares support zero once after each edit burst, even if the next query is elsewhere. Read hits include ticket validation and shared ownership. The four-slot test starts each read burst at the next of sixteen supports.
 
@@ -69,7 +69,7 @@ The 16-slot array occupied 2,176 B. The CSV reports this harness reservation eve
 
 ## Regional water
 
-[Triangle masks](../../src/activity_mask.hpp) · [Reed Hollow](../../examples/watershed.cpp) · [Checks](../../tests/sx_evidence.cpp) · [Water history](sx1/water.csv)
+[Triangle masks](../../engine/spatial/activity_mask.hpp) · [Reed Hollow](../../examples/watershed.cpp) · [Checks](../../tests/sx_evidence.cpp) · [Water history](sx1/water.csv)
 
 Pack the two triangular owners per square into alternating bits. Diagonal candidates use either half. North candidates combine this row's first half and the preceding row's second half. East candidates combine the first half and the next square's second half, masking the end of the row. Visit squares in ascending order and emit diagonal, north, east. The wet side can be either participant. A stale retained stencil rebuilds on demand after a membership change. All paths read current suspension, elevations, capacity and inventories and compute flux afresh.
 

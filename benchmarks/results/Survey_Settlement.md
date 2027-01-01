@@ -1,6 +1,6 @@
 # The settlement under changing light and diagnostic load
 
-**VIEW-06, VIEW-07, VIEW-10 and RUN-05** · [Client check](../../games/clearing/survey_settlement.inl) · Timing records for [Microvoxel](wq7/settlement-grid.csv) and [Traditional 3D](wq7/settlement-mesh.csv)
+**VIEW-06, VIEW-07, VIEW-10 and RUN-05** · [Client check](../../client/presentation/survey_settlement.inl) · Timing records for [Microvoxel](wq7/settlement-grid.csv) and [Traditional 3D](wq7/settlement-mesh.csv)
 
 ![Modular settlement at night](wq7/town-street.jpg)
 

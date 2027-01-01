@@ -6,7 +6,7 @@
 
 ## From the survey to the root zone
 
-The replay rebuilt the [forest stand](../../games/clearing/forest.cpp) from the admitted landscape and saved geology. It counted woody instances by 64 m plot, excluded undergrowth and checked the committed material beneath every root. It estimated each crown's radius as 32 model cells times the instance scale. Summed projected area selected the same 73-tree plot in all three worlds. The representative weather station was at (1176, 107.8125, 1172) m.
+The replay rebuilt the [forest stand](../../game/vegetation/forest.cpp) from the admitted landscape and saved geology. It counted woody instances by 64 m plot, excluded undergrowth and checked the committed material beneath every root. It estimated each crown's radius as 32 model cells times the instance scale. Summed projected area selected the same 73-tree plot in all three worlds. The representative weather station was at (1176, 107.8125, 1172) m.
 
 The estimate converts projected crown area divided by ground area, *a*, to cover using 1 − exp(−*a*). Starting cover was 24.93%. Soil at the roots gave a 24 mm available capacity in the nominal 10 cm root layer. This is an illustrative storage model. The forest geometry supplies the initial estimate only.
 

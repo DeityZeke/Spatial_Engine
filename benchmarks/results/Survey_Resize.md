@@ -6,7 +6,7 @@
 
 ## Workload and controls
 
-Seed 3701, wild terrain, HUD hidden. The first Microvoxel process single-stepped to pause, opened the Reed Hollow spring, advanced 120 simulated seconds and saved the High Tarns viewpoint. Each client then loaded that same SRVB record with **F9** in two fresh processes. Both paths use Vulkan terrain computation. The fixed-size control reads back to a CPU bitmap and presents with GDI. The GPU run requires [direct Vulkan presentation](../../src/presentation.inl) and resizes the window. Each process also moved to Reed Hollow, required a different image and reloaded High Tarns before advancing six ticks.
+Seed 3701, wild terrain, HUD hidden. The first Microvoxel process single-stepped to pause, opened the Reed Hollow spring, advanced 120 simulated seconds and saved the High Tarns viewpoint. Each client then loaded that same SRVB record with **F9** in two fresh processes. Both paths use Vulkan terrain computation. The fixed-size control reads back to a CPU bitmap and presents with GDI. The GPU run requires [direct Vulkan presentation](../../client/renderer/vulkan/presentation.inl) and resizes the window. Each process also moved to Reed Hollow, required a different image and reloaded High Tarns before advancing six ticks.
 
 | Presentation and phase | Client pixels | Visible viewport | Mean absolute RGB channel error |
 |---|---:|---:|---:|

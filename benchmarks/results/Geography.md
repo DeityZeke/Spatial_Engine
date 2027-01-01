@@ -1,6 +1,6 @@
 # GEO2d · Geography and the mirrored ridge
 
-29 December 2026 · after `b5f9773` · [Controls](../../games/clearing/README.md#geography) · [Microvoxel](../../games/microvoxel/Geography.cmd) · [Traditional 3D](../../games/traditional_3d/Geography.cmd)
+29 December 2026 · after `b5f9773` · [Controls](../../games/clearing/README.md#geography) · [Microvoxel](../../games/microvoxel/README.md) · [Traditional 3D](../../games/traditional_3d/README.md)
 
 **The same volume can hide very different surfaces.** Reflecting a narrow straight ridge changes which grid diagonal joins its high points. The coarse pair each holds 290.78146 m³ above the apron. One crest stays level. The other dips almost three metres between peaks. Normal smoothing cannot restore missing rock.
 
@@ -12,7 +12,7 @@
 
 ## Measuring the shape
 
-The [authoring function](../../examples/ridge.hpp) derives a rounded cap from the planes of [cell shape 5](../../src/cell_shapes.hpp), mirrors the section and flares the base to a width of 8 m. It connects sections at 1 m intervals along a 32 m spine. The straight variant has a 6 m high plateau along its centreline. A notched variant and a saddle change the height and width profile. All three use a piecewise planar surface.
+The [authoring function](../../examples/ridge.hpp) derives a rounded cap from the planes of [cell shape 5](../../engine/geometry/cell_shapes.hpp), mirrors the section and flares the base to a width of 8 m. It connects sections at 1 m intervals along a 32 m spine. The straight variant has a 6 m high plateau along its centreline. A notched variant and a saddle change the height and width profile. All three use a piecewise planar surface.
 
 The **coarse** grid samples every metre in world X and Z. The **refined** grid quarters intervals spanning the projected feature along each axis. It also pays for the two crossing strips beyond the feature. The **aligned** chart keeps each authored section break and transforms queries into the feature's local frame. The 48 m square apron moves with this frame. Only the central feature and skirt are compared across placements. The two-owner lab transforms the bed slopes and intercepts to keep the geological planes fixed in world space.
 
@@ -46,7 +46,7 @@ The [other three families](../../examples/formation.hpp) offer 1 m and ⅓ m sam
 | Face normals | Triangles and join |
 | ![Plane directions](geography/labNormal.jpg) | ![Gold seam crossing the ridge](geography/labEdges.jpg) |
 
-[Strata](../../src/strata.cpp) evaluates parallel interfaces at the queried position. It subtracts their common rise when integrating rock. [Passage](../../src/rock_passage.cpp) expresses bed boundaries in its reflected section frame. The [independent check](../../tests/inclined.cpp) uses signed shell volumes for retained rock and intersections of plane triples with convex face pyramids for passage cuts. Across five gradient pairs including horizontal, two sides and 30 passage comparisons, maximum absolute per-material discrepancies were **2.13 × 10⁻¹³ m³** retained and **8.88 × 10⁻¹⁵ m³** removed by a passage. The passage cases run headless. The inspector edits exposed floors.
+[Strata](../../game/terrain/strata.cpp) evaluates parallel interfaces at the queried position. It subtracts their common rise when integrating rock. [Passage](../../game/terrain/rock_passage.cpp) expresses bed boundaries in its reflected section frame. The [independent check](../../tests/inclined.cpp) uses signed shell volumes for retained rock and intersections of plane triples with convex face pyramids for passage cuts. Across five gradient pairs including horizontal, two sides and 30 passage comparisons, maximum absolute per-material discrepancies were **2.13 × 10⁻¹³ m³** retained and **8.88 × 10⁻¹⁵ m³** removed by a passage. The passage cases run headless. The inspector edits exposed floors.
 
 ## Editing and replay
 
@@ -56,13 +56,13 @@ In a fresh specimen press **F Tab Tab J X X I**. Two cuts at the shared station 
 | --- | --- | --- |
 | ![Volume and mass by material](geography/gfStock.jpg) | ![Lowered ridge in section](geography/gfNotch.jpg) | ![Both debits survive replay](geography/meshReload.jpg) |
 
-The [client](../../games/clearing/geography.cpp) stages a copy of each affected tile with its history. An interior cut reuses the other tile. A seam cut validates the pair and commits both sides in one operation. Earlier readers retain their version. [Nine specimens](../../tests/geography.cpp) cover local and paired edits, stale input, blocked undo, invalid replay and incremental versus complete packing. A single edit updates a 3 × 3 neighbourhood including shared normals, **324 bytes** across three row writes. Multiple edits before publication trigger a complete repack. The small upload does not remove the CPU cost of copying a tile.
+The [client](../../game/terrain/geography.cpp) stages a copy of each affected tile with its history. An interior cut reuses the other tile. A seam cut validates the pair and commits both sides in one operation. Earlier readers retain their version. [Nine specimens](../../tests/geography.cpp) cover local and paired edits, stale input, blocked undo, invalid replay and incremental versus complete packing. A single edit updates a 3 × 3 neighbourhood including shared normals, **324 bytes** across three row writes. Multiple edits before publication trigger a complete repack. The small upload does not remove the CPU cost of copying a tile.
 
-Both games were played at 1920 × 1080. Checks included mirroring, switching grids, other formations, slicing, a fresh save directory, loading and undoing. After sharing the [chart traversal](../../games/clearing/chart.glsl) with Terrain, full-size captures of the lower wash, sealed wall and opened passage matched the earlier [GEO2c](Seam.md) controls byte for byte in each client.
+Both games were played at 1920 × 1080. Checks included mirroring, switching grids, other formations, slicing, a fresh save directory, loading and undoing. After sharing the [chart traversal](../../client/renderer/shaders/chart.glsl) with Terrain, full-size captures of the lower wash, sealed wall and opened passage matched the earlier [GEO2c](Seam.md) controls byte for byte in each client.
 
 ## Cost in the two clients
 
-Release · Windows · LLVM MinGW · Ryzen 7 7800X3D · GeForce RTX 4070 Ti SUPER · 1920 × 1080 · immediate presentation. The [study](../../games/clearing/geography_study.inl) hides the HUD, renders the initial frame, warms ten frames and takes two passes of 80 frames. It waits for each frame to retire. GPU time covers compute. Wall time includes presentation and the wait. Figures below average the two passes and take the larger pass p95. Entries separated by a slash give [Microvoxel](geography/grid.csv) then [Traditional 3D](geography/mesh.csv).
+Release · Windows · LLVM MinGW · Ryzen 7 7800X3D · GeForce RTX 4070 Ti SUPER · 1920 × 1080 · immediate presentation. The [study](../../client/diagnostics/geography_study.inl) hides the HUD, renders the initial frame, warms ten frames and takes two passes of 80 frames. It waits for each frame to retire. GPU time covers compute. Wall time includes presentation and the wait. Figures below average the two passes and take the larger pass p95. Entries separated by a slash give [Microvoxel](geography/grid.csv) then [Traditional 3D](geography/mesh.csv).
 
 | Scene | Both providers (B) | Packed chart (B) | GPU mean (ms) | Wall mean (ms) | Wall p95 (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -77,7 +77,7 @@ The aligned ridge used **84.6% fewer provider bytes** than the refined control a
 
 After each pass the study targets the join, cuts, renders, undoes, renders again and checks the upload length and exact restoration of the packed array. For the inclined ridge the four aligned cuts took **29–49 µs** versus **234–257 µs** refined. Aligned partial packing took **5.6–7.4 µs**. These are short samples. Cut time includes picking. Packing excludes the optional crest readout, GPU work and presentation.
 
-[Microvoxel startup](geography/microvoxel-startup.txt) and [Traditional 3D startup](geography/traditional_3d-startup.txt) used FIFO at 60 fps. The [dedicated shader](../../games/clearing/geography.comp) took about 100 ms to create its pipeline in both samples. Startup through first frame retirement was 412 and 415 ms. Both logs use the common Terrain timer label. The driver cache was left intact. The full Terrain pipeline still has a separate cold-start issue.
+[Microvoxel startup](geography/microvoxel-startup.txt) and [Traditional 3D startup](geography/traditional_3d-startup.txt) used FIFO at 60 fps. The [dedicated shader](../../client/renderer/shaders/geography.comp) took about 100 ms to create its pipeline in both samples. Startup through first frame retirement was 412 and 415 ms. Both logs use the common Terrain timer label. The driver cache was left intact. The full Terrain pipeline still has a separate cold-start issue.
 
 ## Reproduce
 

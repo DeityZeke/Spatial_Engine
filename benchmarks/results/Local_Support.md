@@ -1,15 +1,15 @@
 # M3s · Local support, wake propagation and settling error
 
-27 December 2026, following afc51f4. [Spatial ownership](../../docs/Physics_and_Spatial_Services.md) · [Implementation](../../src/local_support.cpp) · [Tests](../../tests/local_support.cpp) · [Harness](../local_support.cpp) · [Original bin](Impact.md#gravity-cost) · [Earlier moving-pair comparisons](Spatial_Discovery.md).
+27 December 2026, following afc51f4. [Spatial ownership](../../docs/Physics_and_Spatial_Services.md) · [Implementation](../../engine/simulation/motion/local_support.cpp) · [Tests](../../tests/local_support.cpp) · [Harness](../local_support.cpp) · [Original bin](Impact.md#gravity-cost) · [Earlier moving-pair comparisons](Spatial_Discovery.md).
 
 **Removing a base sphere in a packed bin woke nine of 999 remaining spheres.** The median first tick fell from 11.25 ms with eager computation to 0.113 ms with retained dependencies. All sampled positions and velocities matched the eager control. A synchronized disturbance to 10,000 spheres still produced a 59.42 ms worst tick.
 
 ## What can sleep
 
-[LocalSupport](../../src/local_support.hpp) keeps one pose per moving sphere in a paged [Domains](../../src/domains.cpp) snapshot. Its query geometry is a conservative bound. The mechanical state includes radius, density, material, velocity, angular momentum and a common time. The fixed geometry owner supplies the accepted snapshot and its [change journal](../../src/changes.hpp). Positive contact impulses identify current load paths. The solver keeps those neighbours and fixed reactions while the solution remains valid. Rebuilding from the physical records must recover the same motion.
+[LocalSupport](../../engine/simulation/motion/local_support.hpp) keeps one pose per moving sphere in a paged [Domains](../../engine/spatial/domains.cpp) snapshot. Its query geometry is a conservative bound. The mechanical state includes radius, density, material, velocity, angular momentum and a common time. The fixed geometry owner supplies the accepted snapshot and its [change journal](../../engine/spatial/changes.hpp). Positive contact impulses identify current load paths. The solver keeps those neighbours and fixed reactions while the solution remains valid. Rebuilding from the physical records must recover the same motion.
 
 1. Look up old and new changed supports against the motion placements. Include moving bodies and the loaded neighbours of removed bodies. Recheck everything on lost history or a change of step or gravity.
-2. Follow retained load paths. Qualify fixed planes through the geometry provider. Apply the same frictionless inelastic solve as the [standalone control](../../src/rigid_body.cpp).
+2. Follow retained load paths. Qualify fixed planes through the geometry provider. Apply the same frictionless inelastic solve as the [standalone control](../../engine/simulation/motion/rigid_body.cpp).
 3. Check trial motion against sleeping neighbours over the full drift. A possible new load can require a larger solve at the same starting time. Do this before publishing any motion.
 4. Update the changed placement leaves and the reactions. Advance the common time. A stopping impulse includes deceleration and can exceed the next static reaction. The initial implementation reused this impulse for rest. The eager comparison exposed the mistake. Requalifying after the stop restores the correct resting load.
 
@@ -50,7 +50,7 @@ The eager check exploits translation symmetry. It solves one falling and one sta
 
 - A three-ball arch transfers load to both footings. Removing its left restraint accelerates the left and upper spheres and changes the right support reaction even though the right sphere remains still. The test checks initial force balance analytically and verifies subsequent motion and aggregate impulse against a full solve.
 - A horizontal strike reaches a touching pair on tick 23. The moving sphere starts 3.25 m from the first centre at 6 m/s. A fourth sphere stays at rest. An RBD1 reload on tick 19 discards retained state and reproduces the trajectory.
-- A [material assembly](../../src/transfer.hpp) supplies translated grid and box geometry. Splitting and restoring an intact plate preserves support. Moving the cut plate away drops the stack. Returning it one metre lower before impact catches it again. The test also checks an unrelated placement, retired history, an unavailable page and retry without consuming a step.
+- A [material assembly](../../engine/materials/transfer.hpp) supplies translated grid and box geometry. Splitting and restoring an intact plate preserves support. Moving the cut plate away drops the stack. Returning it one metre lower before impact catches it again. The test also checks an unrelated placement, retired history, an unavailable page and retry without consuming a step.
 
 ## Persistent discovery
 
@@ -67,7 +67,7 @@ The eager check exploits translation symmetry. It solves one falling and one sta
 | Median placement tree | permuted | 0.325 | 5968.98 | 249.090 | 6133.9 |
 | Paged placements | permuted | 2.817 | 2.15 | 2.969 | 5.3 |
 
-The scan tests exact box supports. [RegionIndex](../../src/regions.hpp) uses 8 m leaves followed by item tests. Both it and the median hierarchy are retained between edits and rebuilt on each edit. Paged placements use `Domains::updated` on the changed ID. They reused 39,937 records across four edits in either 10,000-placement case. The ID-based hierarchy took substantially longer to search with spatially scattered IDs. At 100 placements the scan won on total cost. This experiment does not pick a universal index. The [earlier sweep comparison](Spatial_Discovery.md) exercised a different workload where all the participants move.
+The scan tests exact box supports. [RegionIndex](../../engine/spatial/regions.hpp) uses 8 m leaves followed by item tests. Both it and the median hierarchy are retained between edits and rebuilt on each edit. Paged placements use `Domains::updated` on the changed ID. They reused 39,937 records across four edits in either 10,000-placement case. The ID-based hierarchy took substantially longer to search with spatially scattered IDs. At 100 placements the scan won on total cost. This experiment does not pick a universal index. The [earlier sweep comparison](Spatial_Discovery.md) exercised a different workload where all the participants move.
 
 `query_us` includes the result list, excluding the independent expected-ID check. `edit_us` includes applying the fixture change and index maintenance. `tick_us` averages the combined loop over all 96 probes, including the four edits. This is a spatial trace without a physical clock. At sub-microsecond scales timer overhead and granularity matter.
 

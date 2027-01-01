@@ -1,6 +1,6 @@
 # Moving shade at the gully and the ridge
 
-**VIEW-13, VIEW-14, VIEW-16 and VIEW-17** · [Client study](../../games/clearing/survey_light.inl) · [Terrain shader](../../games/clearing/terrain.comp) · [Scalar page checks](../../tests/terrain_corners.cpp) · [Earlier illumination](Terrain_Light.md)
+**VIEW-13, VIEW-14, VIEW-16 and VIEW-17** · [Client study](../../client/presentation/survey_light.inl) · [Terrain shader](../../client/renderer/shaders/terrain.comp) · [Scalar page checks](../../tests/terrain_corners.cpp) · [Earlier illumination](Terrain_Light.md)
 
 Both Windows clients ran from their own [saved Crown survey](WQ7_Replay.md) on the RTX 4070 Ti SUPER. The comparison build compiles the ordinary functions with extra observation modes. Normal play excludes the additional rays. No camera or light movement writes back to the source file.
 

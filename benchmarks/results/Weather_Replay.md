@@ -4,7 +4,7 @@
 
 **A 42-hour cold front left 10,820.54 m³ of collected runoff in each archived survey.** At hour 18 the same water budget included 9,520.10 m³ of snow and 1,142.94 m³ of ice. Both frozen stores melted by hour 42. Volumes throughout are liquid water equivalents.
 
-The trial read the committed surface of a generated wild seed 3701 world and both saved worlds. Each of 24 × 24 plots covers 64 × 64 m. One station per plot uses the in-plot offset of the Crown pass. [Geology](../../src/territories.cpp) supplies elevation-dependent warmth and a moisture tendency. The model converts these to an explicit starting vapour inventory and a local temperature offset. Grid and mesh archives share the raised pass. The terrain saves stayed byte-identical.
+The trial read the committed surface of a generated wild seed 3701 world and both saved worlds. Each of 24 × 24 plots covers 64 × 64 m. One station per plot uses the in-plot offset of the Crown pass. [Geology](../../game/generation/territories.cpp) supplies elevation-dependent warmth and a moisture tendency. The model converts these to an explicit starting vapour inventory and a local temperature offset. Grid and mesh archives share the raised pass. The terrain saves stayed byte-identical.
 
 ## Where the water went
 
@@ -26,7 +26,7 @@ Over the full interval 3,521.073 m³ fell as rain and 9,520.099 m³ as snow. Fre
 ## Model and controls
 
 * A 1,200 m air column starts at 16 °C with relative humidity equal to 0.55 plus 0.45 times local moisture. The hourly reference temperature is 7 °C for six hours, −10 °C for twelve hours and 18 °C for a day. Local temperature adds 16 times the departure of warmth from 0.5. Some high plots therefore see snow during the first period.
-* Each hour 35% of existing cloud moves one plot east. Excess vapour above the [liquid saturation curve](../../src/water.cpp) condenses. The trial holds the 0 °C saturation endpoint below freezing. Cloud above 0.2 mm precipitates at up to 2 mm/h. Negative temperatures send precipitation to snow and freeze available film. Positive temperatures melt snow then ice. Phase change uses an illustrative 12 W/(m² K) heat transfer and 334 kJ/kg of fusion heat. Film evaporates at up to 0.12 mm/h with humidity deficit and drains above 0.75 mm.
+* Each hour 35% of existing cloud moves one plot east. Excess vapour above the [liquid saturation curve](../../engine/simulation/water/water.cpp) condenses. The trial holds the 0 °C saturation endpoint below freezing. Cloud above 0.2 mm precipitates at up to 2 mm/h. Negative temperatures send precipitation to snow and freeze available film. Positive temperatures melt snow then ice. Phase change uses an illustrative 12 W/(m² K) heat transfer and 334 kJ/kg of fusion heat. Film evaporates at up to 0.12 mm/h with humidity deficit and drains above 0.75 mm.
 * Every hour the replay reconciles the whole water budget, frozen inventory, liquid transfers and phase energy. It sums 2,257 kJ/kg of vapour and −334 kJ/kg of frozen water relative to liquid, then checks the difference against the signed latent exchange with the prescribed boundary. It omits sensible heat and atmospheric feedback.
 * An isolated half-millimetre freeze releases 167 kJ/m². The equal warm pulse melts loose snow before the underlying ice. A finite cloud pulse crosses exactly 24 plots and exits once. The empty region stays dry through cooling. A warm comparison never freezes. A malformed final store rejects the entire tick without publishing earlier changes.
 

@@ -1,6 +1,6 @@
 # P1 · Sharing nearby-player lists
 
-31 December 2026 · [Probe](../shared_observers.cpp) · [Authority and consumer](../../games/clearing/shared_world.cpp) · [First](p1_observers/comparison.csv), [second](p1_observers/comparison-2.csv) and [third](p1_observers/comparison-3.csv) runs
+31 December 2026 · [Probe](../shared_observers.cpp) · [Authority and consumer](../../server/application/shared_world.cpp) · [First](p1_observers/comparison.csv), [second](p1_observers/comparison-2.csv) and [third](p1_observers/comparison-3.csv) runs
 
 **One shared roster per occupied observer tile saves work when players gather.** With 16 observers by the river, the owner built 1,920 player entries over six simulated seconds instead of 30,720. Splitting them across three sites reduced that advantage. Two players in separate tiles had no lists to share. Every recipient still received a private frame with its own position, administrative flag and command results.
 

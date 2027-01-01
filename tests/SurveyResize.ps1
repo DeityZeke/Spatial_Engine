@@ -1,5 +1,5 @@
 # Optional VIEW-02 desktop replay. Keep the game window visible and unobscured.
-param([string]$Build = (Join-Path $PSScriptRoot '..\build'))
+param([string]$Build = (Join-Path $PSScriptRoot '..\build-unified'))
 $ErrorActionPreference = 'Stop'
 $Build = (Resolve-Path -LiteralPath $Build).Path
 $root = Join-Path $Build ('survey-resize-'+[guid]::NewGuid().ToString('N'))
@@ -134,15 +134,16 @@ foreach ($client in 'microvoxel','traditional_3d') {
         $dir=Join-Path $root $label
         [void][IO.Directory]::CreateDirectory((Join-Path $dir Terrain))
         $slot=Join-Path $dir $(if ($client -eq 'microvoxel') {'Terrain\grid.srv'} else {'Terrain\mesh.srv'})
-        foreach ($binary in "$client.exe",'terrain.spv') {
+        foreach ($binary in 'A_Simple_Little_World.exe','terrain.spv') {
             Copy-Item -LiteralPath (Join-Path $Build $binary) -Destination $dir
         }
-        $start=[Diagnostics.ProcessStartInfo]::new((Join-Path $dir "$client.exe"),'--terrain')
+        $flags=if ($client -eq 'microvoxel') {'--terrain'} else {'--traditional --terrain'}
+        $start=[Diagnostics.ProcessStartInfo]::new((Join-Path $dir 'A_Simple_Little_World.exe'),$flags)
         $start.WorkingDirectory=$dir
         $start.UseShellExecute=$false
         $start.CreateNoWindow=$true
         foreach ($key in @($start.EnvironmentVariables.Keys)) {
-            if ($key -like 'SPATIAL_*') { $start.EnvironmentVariables.Remove($key) }
+            if ($key -like 'SPATIAL_*' -or $key -like 'ASLW_*') { $start.EnvironmentVariables.Remove($key) }
         }
         $start.EnvironmentVariables['SPATIAL_PRESENT']=$mode
         $start.EnvironmentVariables['SPATIAL_SAVE_DIR']=$dir

@@ -1,12 +1,12 @@
 # W6c · Guided flotation and displacement
 
-27 December 2026, following a971969. [Solver](../../src/buoyancy.cpp) · [Interface](../../src/buoyancy.hpp) · [Tank recipe](../../examples/float_tank.cpp) · [Checks](../../tests/buoyancy.cpp) · [Benchmark](../buoyancy.cpp) · [30 recorded runs](2026-12-27-buoyancy.csv).
+27 December 2026, following a971969. [Solver](../../engine/simulation/water/buoyancy.cpp) · [Interface](../../engine/simulation/water/buoyancy.hpp) · [Tank recipe](../../examples/float_tank.cpp) · [Checks](../../tests/buoyancy.cpp) · [Benchmark](../buoyancy.cpp) · [30 recorded runs](2026-12-27-buoyancy.csv).
 
 **Two iron plates leave just 87.5 mm above water. A third sinks the assembly in 1.82 seconds.** The timber is completely submerged with two plates. The submerged portion of the iron then provides the extra displacement needed to stay afloat.
 
 ## Try the tank
 
-Launch Natural Water Lab in [Microvoxel](../../games/microvoxel/NaturalWaterLab.cmd) or [Traditional 3D](../../games/traditional_3d/NaturalWaterLab.cmd). Press **7** for a fresh tank, **2** for the profile and **F** for forces. **D** presses the timber down by up to half a metre and releases it. The unladen raft goes entirely under, raising the waterline by 46.875 mm. Watch the surface fall as the raft rises.
+Launch Natural Water Lab in [Microvoxel](../../games/microvoxel/README.md) or [Traditional 3D](../../games/traditional_3d/README.md). Press **7** for a fresh tank, **2** for the profile and **F** for forces. **D** presses the timber down by up to half a metre and releases it. The unladen raft goes entirely under, raising the waterline by 46.875 mm. Watch the surface fall as the raft rises.
 
 **B** fits a plate. Wait for the assembly to settle before the next one to reproduce these measurements. Each plate has a mass of 613.28125 kg in this model. **X** removes one. After sinking, removing just the top plate gives a slow ascent with only 54.69 kg of excess displacement capacity. **A** adds 4 m³ at 12 °C. **R** drains up to 4 m³. Try draining all the water and adding three batches. The bare raft lifts off the bed by 120.31 mm.
 
@@ -21,7 +21,7 @@ The overflow run starts by filling nine times without advancing time. After sett
 
 ## Ownership and equations
 
-One [SettledBasin](../../src/basin.hpp) owns the retained liquid and sensible heat. A separate receipt holds all spill. The [MaterialAssembly](../../src/transfer.hpp) owns local supports, density, thermal state and the shared domain pose. Its [compound mass](../../src/compound_mass.hpp) and a vertical area profile are derived on construction. Motion calls the existing placement operation, retaining local geometry and issuing pose changes. A sleeping body leaves the snapshot untouched. [MaterialCheckpoint](../../src/checkpoint.hpp) carries the material, clock and a BOY1 payload for basin bounds, speed, liquid and spill. FLT1 also checks the lab recipe when restoring.
+One [SettledBasin](../../engine/simulation/water/basin.hpp) owns the retained liquid and sensible heat. A separate receipt holds all spill. The [MaterialAssembly](../../engine/materials/transfer.hpp) owns local supports, density, thermal state and the shared domain pose. Its [compound mass](../../engine/simulation/motion/compound_mass.hpp) and a vertical area profile are derived on construction. Motion calls the existing placement operation, retaining local geometry and issuing pose changes. A sleeping body leaves the snapshot untouched. [MaterialCheckpoint](../../engine/persistence/checkpoint.hpp) carries the material, clock and a BOY1 payload for basin bounds, speed, liquid and spill. FLT1 also checks the lab recipe when restoring.
 
 The tank has area A = 24 m² and a 3 m rim. Disjoint material boxes add a horizontal section at their bottom and subtract it at their top. Integrating each constant section gives displaced volume V(d) at submerged depth d. With body bottom y above the floor and retained water volume W, solve
 

@@ -46,7 +46,7 @@ The patch uses up to 184,176 bytes of estimated persistent structure and vector 
 
 ## World composition
 
-[Three-seed sampling](watershed/area.csv) · Run `watershed_bench plan`. [WQ4](World.md) assigned sixteen distorted slots. [Recipe 3](../../src/territories.cpp) blends a glacial trough, tilted beds, an alluvial corridor and limestone relief with independent weights. A protected radius of 136 m retains the earlier excavated reach. Western influence occupies about 5.94 km². The eastern sheet covers 2.36 km². Their footprints remain bounded and visible on the coverage layer. Earlier geography still occupies the remaining area.
+[Three-seed sampling](watershed/area.csv) · Run `watershed_bench plan`. [WQ4](World.md) assigned sixteen distorted slots. [Recipe 3](../../game/generation/territories.cpp) blends a glacial trough, tilted beds, an alluvial corridor and limestone relief with independent weights. A protected radius of 136 m retains the earlier excavated reach. Western influence occupies about 5.94 km². The eastern sheet covers 2.36 km². Their footprints remain bounded and visible on the coverage layer. Earlier geography still occupies the remaining area.
 
 The atlas derives temperature and moisture tendencies from elevation, broad gradients, lee exposure and smaller variation. Nine possible habitat labels include narrow river margins. These are generation hints. They allocate no trees, weather or water. Geology supplies material and voids separately. The regional template keeps familiar locations and changes relief details with the seed. The western field, Reed Hollow and climate vary, while earlier hydraulic controls stay fixed.
 

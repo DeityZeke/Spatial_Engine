@@ -1,13 +1,13 @@
 # Opt-in desktop replay. Keep ordinary tests independent of display hardware.
 foreach(style grid mesh)
     if(style STREQUAL "grid")
-        set(game microvoxel)
+        set(option)
     else()
-        set(game traditional_3d)
+        set(option --traditional)
     endif()
     foreach(mode cpu gpu)
         set(ENV{SPATIAL_PRESENT} "${mode}")
-        execute_process(COMMAND "${bin}/${game}.exe" --renderer-bench
+        execute_process(COMMAND "${bin}/A_Simple_Little_World.exe" ${option} --renderer-bench
                         COMMAND_ERROR_IS_FATAL ANY)
         file(STRINGS "${bin}/renderer-${style}-${mode}.csv" rows)
         list(LENGTH rows count)

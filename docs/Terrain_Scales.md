@@ -38,7 +38,7 @@ A full 250 mm cube represents **0.015625 m³**, or **15.625 L**. A triangular pr
 
 ## Representation and compatibility
 
-- [Engine grid addresses](../src/spatial.hpp) retain the exact increment `2⁻¹⁰ m` or 0.9765625 mm. The survey's finest physical chisel uses `2⁻⁷ m` or 7.8125 mm. “8 mm” is shorthand for this tool width.
+- [Engine grid addresses](../engine/spatial/spatial.hpp) retain the exact increment `2⁻¹⁰ m` or 0.9765625 mm. The survey's finest physical chisel uses `2⁻⁷ m` or 7.8125 mm. “8 mm” is shorthand for this tool width.
 - The [outcrop](../examples/outcrop.hpp) keeps its original 500 mm laboratory tool and the full sequence of halvings through 7.8125 mm. Its historical `Outcrop::fine` names the serialized **microvoxel** step. `TerrainScales::fine` names the **62.5 mm** ordinary preset. Previous stroke coordinates, wedge flags, native asset dimensions and benchmark fixtures keep their original meanings.
 - A [Strata chart](Spatial_Information_and_Representation.md#bounded-shaped-support-in-the-survey) can describe broad slopes and caves compactly. Retain local cuts only where needed. A standard block spans 32³ possible microvoxels, with no requirement to allocate those 32,768 positions.
 - Geometry, material support, solver spacing, update frequency, activity, residency, observation, publication and display detail can vary independently under [master §5.5](Spatial_Engine_Design_v0.3.md#55-independent-resolution-and-accuracy-dimensions). Preserve the actual connectivity of thin barriers and apertures when deriving coarser representations. The [thin web test](../benchmarks/results/Space_CPU.md) shows how two cavities remain separate even though the measured region is 99.22% empty.

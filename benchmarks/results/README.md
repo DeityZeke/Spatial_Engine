@@ -905,7 +905,7 @@ Played both Vulkan clients at 1920 × 1080. With Experimental selected, lifting 
 
 ## Matched Air Lab replay
 
-2026-12-26 · R10z following 786636e. Windows Release, LLVM MinGW. [Protocol](../README.md#matched-air-lab-replay) · [Implementation](../../src/README.md#matched-air-lab-replay) · [Tests](../../tests/README.md#matched-air-lab-replay). Raw [grid with pressure history](2026-12-26-r10z-grid-pressure.csv), [mesh with pressure history](2026-12-26-r10z-mesh-pressure.csv) and [grid with physical quantities only](2026-12-26-r10z-grid-physical.csv). Each run covers 12,400 ticks. Grid and mesh agreed at all recorded physical samples. Indexed and experimental agreed throughout the sampled history. The installed structure keeps the pressure solve eager. This workload does not exercise the open-air scaling advantages.
+2026-12-26 · R10z following 786636e. Windows Release, LLVM MinGW. [Protocol](../README.md#matched-air-lab-replay) · [Implementation](../../engine/README.md#matched-air-lab-replay) · [Tests](../../tests/README.md#matched-air-lab-replay). Raw [grid with pressure history](2026-12-26-r10z-grid-pressure.csv), [mesh with pressure history](2026-12-26-r10z-mesh-pressure.csv) and [grid with physical quantities only](2026-12-26-r10z-grid-physical.csv). Each run covers 12,400 ticks. Grid and mesh agreed at all recorded physical samples. Indexed and experimental agreed throughout the sampled history. The installed structure keeps the pressure solve eager. This workload does not exercise the open-air scaling advantages.
 
 | Observation | Series | Control | Experimental |
 | --- | ---: | ---: | ---: |
@@ -933,7 +933,7 @@ Played both Vulkan clients at 1920 × 1080. With Experimental selected, lifting 
 
 ## Local shelter and remote activity
 
-2026-12-25 · R10y following 3d4a5b9. [Raw runs](2026-12-25-r10y-shelter.csv) · [Protocol](../README.md#local-shelter-and-remote-activity) · [Implementation](../../src/README.md#local-shelter-and-remote-activity) · [Tests](../../tests/README.md#local-shelter-and-remote-activity). Windows Release, LLVM MinGW, Ryzen 7 7800X3D. Median of three mixed means, ms per 50 ms simulation tick. Worst is the slowest individual tick across all passes.
+2026-12-25 · R10y following 3d4a5b9. [Raw runs](2026-12-25-r10y-shelter.csv) · [Protocol](../README.md#local-shelter-and-remote-activity) · [Implementation](../../engine/README.md#local-shelter-and-remote-activity) · [Tests](../../tests/README.md#local-shelter-and-remote-activity). Windows Release, LLVM MinGW, Ryzen 7 7800X3D. Median of three mixed means, ms per 50 ms simulation tick. Worst is the slowest individual tick across all passes.
 
 | Headless profile | All 640 | Structure installed, 544 | Installed, calm, 496 | Wind, 48 | Worst | Operator builds, all | Solves, all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -951,7 +951,7 @@ Played both Vulkan clients at 1920 × 1080. With Experimental selected, lifting 
 
 ## Atmospheric optimization consolidation
 
-2026-12-25 · R10x following 7a55c3d. [Protocol](../README.md#atmospheric-optimization-consolidation) · [Implementation](../../src/README.md#atmospheric-optimization-consolidation) · [Tests](../../tests/README.md#atmospheric-optimization-consolidation). Windows Release, LLVM MinGW, Ryzen 7 7800X3D. Headless still air, open terrain. All active comparisons used the expanded pressure budget. No game default changes.
+2026-12-25 · R10x following 7a55c3d. [Protocol](../README.md#atmospheric-optimization-consolidation) · [Implementation](../../engine/README.md#atmospheric-optimization-consolidation) · [Tests](../../tests/README.md#atmospheric-optimization-consolidation). Windows Release, LLVM MinGW, Ryzen 7 7800X3D. Headless still air, open terrain. All active comparisons used the expanded pressure budget. No game default changes.
 
 **Decision.** Prefer equivalent pressure sharing, separable correction where eligible and retained gas membership for further fine active-fire tests. Retain distributed renewal as the control for cooling. Sharing transfer fractions is optional. It saves calculations but adding it to retention gave no consistent further improvement. Keep changes in pressure resolution and renewal phase separate from equivalent computation.
 
@@ -995,7 +995,7 @@ At 20 distinct rates, both performed zero transfer replays. Core was faster ther
 
 ## Sparse atmospheric evolution
 
-2026-12-25 · R10w following e3a839a. [Trials](2026-12-25-r10w-coverage.csv) · [Replay](2026-12-25-r10w-replay.csv) · [144-fire phase trace](2026-12-25-r10w-burn.csv) · [Protocol](../README.md#sparse-atmospheric-evolution) · [Implementation](../../src/README.md#sparse-atmospheric-evolution) · [Tests](../../tests/README.md#sparse-atmospheric-evolution).
+2026-12-25 · R10w following e3a839a. [Trials](2026-12-25-r10w-coverage.csv) · [Replay](2026-12-25-r10w-replay.csv) · [144-fire phase trace](2026-12-25-r10w-burn.csv) · [Protocol](../README.md#sparse-atmospheric-evolution) · [Implementation](../../engine/README.md#sparse-atmospheric-evolution) · [Tests](../../tests/README.md#sparse-atmospheric-evolution).
 
 **Decision.** Retain sparse coverage as an opt-in experiment. It helps short, localized disturbances. As receivers fill in, the work can catch up and the combined R10v path can win. No change to clients or defaults.
 
@@ -1021,7 +1021,7 @@ Instrumented R10v combined at 144 fires, 6 m apart, 400 ticks. Every region cont
 
 ## Connected pressure solves
 
-2026-12-25 · R10v following 1c49f5e. [Interactive comparison](2026-12-25-r10v-connected.html) · [Summaries](2026-12-25-r10v-connected.csv) · [6 m joins and misses](2026-12-25-r10v-joins.csv) · [Instrumented ticks](2026-12-25-r10v-ticks.csv) · [Verification](2026-12-25-r10v-verification.csv) · [Protocol](../README.md#connected-pressure-solves) · [Implementation](../../src/README.md#connected-pressure-solves) · [Tests](../../tests/README.md#connected-pressure-solves).
+2026-12-25 · R10v following 1c49f5e. [Interactive comparison](2026-12-25-r10v-connected.html) · [Summaries](2026-12-25-r10v-connected.csv) · [6 m joins and misses](2026-12-25-r10v-joins.csv) · [Instrumented ticks](2026-12-25-r10v-ticks.csv) · [Verification](2026-12-25-r10v-verification.csv) · [Protocol](../README.md#connected-pressure-solves) · [Implementation](../../engine/README.md#connected-pressure-solves) · [Tests](../../tests/README.md#connected-pressure-solves).
 
 **Decision.** Keep the separable solver available for large, fine, panel-free rectangular regions. It removes most of the cost of fresh solves on the joined array. The approach relies on uniform face conductance. Keep conjugate gradient (CG) as default and fallback. No client or stock budget change.
 
@@ -1043,7 +1043,7 @@ Windows Release, LLVM MinGW, Ryzen 7 7800X3D. R10u equivalent CG → separable w
 
 ## Equivalent pressure regions
 
-2026-12-25 · R10u following e1e5a62. [Interactive comparison](2026-12-25-r10u-pressure.html) · [Pressure](2026-12-25-r10u-pressure.csv) · [Variety](2026-12-25-r10u-variety.csv) · [Profile](2026-12-25-r10u-profile.csv) · [Mixed](2026-12-25-r10u-mixed.csv) · [Protocol](../README.md#equivalent-pressure-regions) · [Implementation](../../src/README.md#equivalent-pressure-regions) · [Tests](../../tests/README.md#equivalent-pressure-regions).
+2026-12-25 · R10u following e1e5a62. [Interactive comparison](2026-12-25-r10u-pressure.html) · [Pressure](2026-12-25-r10u-pressure.csv) · [Variety](2026-12-25-r10u-variety.csv) · [Profile](2026-12-25-r10u-profile.csv) · [Mixed](2026-12-25-r10u-mixed.csv) · [Protocol](../README.md#equivalent-pressure-regions) · [Implementation](../../engine/README.md#equivalent-pressure-regions) · [Tests](../../tests/README.md#equivalent-pressure-regions).
 
 **Decision.** Use equivalent pressure regions as an opt-in candidate for repeated open-air workloads. Continue measuring against predicted. Indexed stays the default. The benefit depends on repeated inputs. There is no reliable 20 Hz guarantee for arbitrary distributions.
 
@@ -1165,7 +1165,7 @@ Extinguish after 20 or 60 seconds, cool for 180 seconds, measure a further 20 se
 
 ## Deferred atmospheric evolution
 
-2026-12-25 · R10t following 6c8606b. [Interactive comparison](2026-12-25-r10t-evolution.html) · [Summary](2026-12-25-r10t-summary.csv) · [Selected ticks](2026-12-25-r10t-ticks.csv) · [Travel histories](2026-12-25-r10t-travel.csv) · [Protocol](../README.md#deferred-atmospheric-evolution) · [Implementation](../../src/README.md#deferred-atmospheric-evolution) · [Tests](../../tests/README.md#deferred-atmospheric-evolution).
+2026-12-25 · R10t following 6c8606b. [Interactive comparison](2026-12-25-r10t-evolution.html) · [Summary](2026-12-25-r10t-summary.csv) · [Selected ticks](2026-12-25-r10t-ticks.csv) · [Travel histories](2026-12-25-r10t-travel.csv) · [Protocol](../README.md#deferred-atmospheric-evolution) · [Implementation](../../engine/README.md#deferred-atmospheric-evolution) · [Tests](../../tests/README.md#deferred-atmospheric-evolution).
 
 **Decision.** Use predicted checks for the next headless comparison. Keep indexed as default and eager distributed incremental as the control for representation changes. The 0.2 ms sustained target and [restart accuracy issue](#regional-atmospheric-cadence) remain open. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. One serial run per short fixture. Each measured minute follows four minutes of warm-up. Timers include instrumentation.
 
@@ -1213,7 +1213,7 @@ Mean time fell 33.9%. Projection now accounts for about 56% of advance time, inc
 
 ## Incremental atmospheric routing
 
-2026-12-25 · R10s following 2a8b38d. [Interactive insertion comparison](2026-12-25-r10s-routing.html) · [Serial records](2026-12-25-r10s-routing.csv) · [History records](2026-12-25-r10s-history.csv) · [Timing and work summary](2026-12-25-r10s-summary.csv) · [Paired slow ticks](2026-12-25-r10s-tails.csv) · [Protocol](../README.md#incremental-atmospheric-routing) · [Implementation](../../src/README.md#incremental-atmospheric-routing) · [Tests](../../tests/README.md#incremental-atmospheric-routing).
+2026-12-25 · R10s following 2a8b38d. [Interactive insertion comparison](2026-12-25-r10s-routing.html) · [Serial records](2026-12-25-r10s-routing.csv) · [History records](2026-12-25-r10s-history.csv) · [Timing and work summary](2026-12-25-r10s-summary.csv) · [Paired slow ticks](2026-12-25-r10s-tails.csv) · [Protocol](../README.md#incremental-atmospheric-routing) · [Implementation](../../engine/README.md#incremental-atmospheric-routing) · [Tests](../../tests/README.md#incremental-atmospheric-routing).
 
 **Decision.** Retain the incremental path as an option. It reduces the cost of changes and preserves measured physical histories. The stable tick cost remains significant. Indexed stays the default. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. Consulted [SpatialLab](../../docs/research/SpatialLab.md#routing-changes-for-r10s) and revisited [R10h](#compact-atmospheric-storage). No new dependency or physical approximation.
 
@@ -1253,7 +1253,7 @@ Each method ran one 68-minute trip followed by a separate 63-minute cooldown. Th
 
 ## Distributed regional renewal
 
-2026-12-25 · R10r following ce06ffb. [Interactive tick comparison](2026-12-25-r10r-renewal.html) · [Serial tick records](2026-12-25-r10r-renewals.csv) · [Timing summary](2026-12-25-r10r-summary.csv) · [Minute histories](2026-12-25-r10r-history.csv) · [Slowest history ticks](2026-12-25-r10r-tails.csv) · [Paired disturbances](2026-12-25-r10r-pair.csv) · [Protocol](../README.md#distributed-regional-renewal) · [Implementation](../../src/README.md#distributed-regional-renewal) · [Tests](../../tests/README.md#distributed-regional-renewal).
+2026-12-25 · R10r following ce06ffb. [Interactive tick comparison](2026-12-25-r10r-renewal.html) · [Serial tick records](2026-12-25-r10r-renewals.csv) · [Timing summary](2026-12-25-r10r-summary.csv) · [Minute histories](2026-12-25-r10r-history.csv) · [Slowest history ticks](2026-12-25-r10r-tails.csv) · [Paired disturbances](2026-12-25-r10r-pair.csv) · [Protocol](../README.md#distributed-regional-renewal) · [Implementation](../../engine/README.md#distributed-regional-renewal) · [Tests](../../tests/README.md#distributed-regional-renewal).
 
 **Decision.** Keep indexed as the headless default. Distributing eight-tick interval renewals mitigates spikes after simultaneous shutdowns. It costs a little average time in this trial, offers little on naturally spread shutdowns and leaves intermittent routing costs. The schedules remain experimental. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. One run per configuration. Timings are single-thread elapsed time subject to host interruptions.
 
@@ -1298,7 +1298,7 @@ The summary uses nearest-rank percentiles, with timings in µs except `ms_per_si
 
 ## Regional atmospheric cadence
 
-2026-12-25 · R10q following 84fb9d2. [Interactive comparison](2026-12-25-r10q-history.html) · [Minute records](2026-12-25-r10q-history.csv) · [Serial blocks](2026-12-25-r10q-residual.csv) · [Disturbances](2026-12-25-r10q-cadence.csv) · [Protocol](../README.md#regional-atmospheric-cadence) · [Implementation](../../src/README.md#regional-atmospheric-cadence) · [Tests](../../tests/README.md#regional-atmospheric-cadence).
+2026-12-25 · R10q following 84fb9d2. [Interactive comparison](2026-12-25-r10q-history.html) · [Minute records](2026-12-25-r10q-history.csv) · [Serial blocks](2026-12-25-r10q-residual.csv) · [Disturbances](2026-12-25-r10q-cadence.csv) · [Protocol](../README.md#regional-atmospheric-cadence) · [Implementation](../../engine/README.md#regional-atmospheric-cadence) · [Tests](../../tests/README.md#regional-atmospheric-cadence).
 
 **Decision.** Keep indexed as the headless control and default. For calm, weak residuals, reusing the starting transfer rates as well as airflow saved the most work. Every tick still publishes current quantities. Both experiments change numerical trajectories. The relight test exposes consequences that a conservation audit alone misses. These trials use fine pressure, Windows Release, LLVM MinGW, Ryzen 7 7800X3D.
 
@@ -1342,7 +1342,7 @@ All 471,600 history ticks met the 50 ms deadline, worst 22.091 ms. Maximum ledge
 
 ## Prepared atmospheric transfers
 
-2026-12-25 · R10p following fea883f. [Interactive comparison](2026-12-25-r10p-history.html) · [Minute records](2026-12-25-r10p-history.csv) · [Simultaneous fires](2026-12-25-r10p-transport.csv) · [Chamber](2026-12-25-r10p-chamber.csv) · [Quiet histories](2026-12-25-r10p-quiet.csv) · [Protocol](../README.md#prepared-atmospheric-transfers) · [Implementation](../../src/README.md#prepared-atmospheric-transfers) · [Tests](../../tests/README.md#prepared-atmospheric-transfers).
+2026-12-25 · R10p following fea883f. [Interactive comparison](2026-12-25-r10p-history.html) · [Minute records](2026-12-25-r10p-history.csv) · [Simultaneous fires](2026-12-25-r10p-transport.csv) · [Chamber](2026-12-25-r10p-chamber.csv) · [Quiet histories](2026-12-25-r10p-quiet.csv) · [Protocol](../README.md#prepared-atmospheric-transfers) · [Implementation](../../engine/README.md#prepared-atmospheric-transfers) · [Tests](../../tests/README.md#prepared-atmospheric-transfers).
 
 **Decision.** Use direct receiver indices for the headless fixed-volume solver. Keep R10o's selective traversal as the comparison. A second candidate records outgoing gas fractions and replays them in oxygen's own order. Its extra writes and reads offset the saved calculations. Nothing about the velocity, quantity or donor order is frozen between ticks.
 
@@ -1405,7 +1405,7 @@ Closing the shaft in reversed wind required one pressure operator build and zero
 
 ## Selective atmospheric publication
 
-2026-12-25 · R10o following ba3ec4d. [Explore the twenty-stop routes](2026-12-25-r10o-history.html) · [Minute records](2026-12-25-r10o-history.csv) · [Quiet sweep](2026-12-25-r10o-quiet.csv) · [Layout experiment](2026-12-25-r10o-layout.csv) · [Protocol](../README.md#selective-atmospheric-publication) · [Code](../../src/README.md#selective-atmospheric-publication) · [Tests](../../tests/README.md#selective-atmospheric-publication).
+2026-12-25 · R10o following ba3ec4d. [Explore the twenty-stop routes](2026-12-25-r10o-history.html) · [Minute records](2026-12-25-r10o-history.csv) · [Quiet sweep](2026-12-25-r10o-quiet.csv) · [Layout experiment](2026-12-25-r10o-layout.csv) · [Protocol](../README.md#selective-atmospheric-publication) · [Code](../../engine/README.md#selective-atmospheric-publication) · [Tests](../../tests/README.md#selective-atmospheric-publication).
 
 **One live fire beside quiet history.** The new path prepared and published exactly 1,200 slots per channel every measured tick, with zero replays. Full traversal with cached addresses wrote 1,272 to 5,368 slots per channel as remote deposits accumulated. Median of three serial means, µs per tick. With both burners disabled, every cached path bypassed all 1,200 ticks without an allocation at every population.
 
@@ -1452,7 +1452,7 @@ The archive labels the initial callback as `reader=original`. After the historie
 
 ## Localized atmospheric execution
 
-2026-12-25 · R10n following b223720. [Interactive comparison](2026-12-25-r10n-history.html) · [Minute records](2026-12-25-r10n-history.csv) · [Quiet population sweep](2026-12-25-r10n-quiet.csv) · [Protocol](../README.md#localized-atmospheric-execution) · [Implementation](../../src/README.md#localized-atmospheric-execution) · [Tests](../../tests/README.md#localized-atmospheric-execution).
+2026-12-25 · R10n following b223720. [Interactive comparison](2026-12-25-r10n-history.html) · [Minute records](2026-12-25-r10n-history.csv) · [Quiet population sweep](2026-12-25-r10n-quiet.csv) · [Protocol](../README.md#localized-atmospheric-execution) · [Implementation](../../engine/README.md#localized-atmospheric-execution) · [Tests](../../tests/README.md#localized-atmospheric-execution).
 
 **Caching addresses removed most of the repeated searches.** At minute 60 of the fine twenty-stop open run, 38 regions and 50,880 gas entries implied 1,933,440 inspections per step in the old gather. The new lists averaged 26,170 direct temperature reads. Both gas and oxygen rebound four times in 1,200 ticks. The oxygen recipient dictionary needed zero rebuilds. Projection including gathering went from 4.41 to 0.84 ms and oxygen transport from 4.47 to 0.81 ms. The same 45,562 response hits and 38 solves occurred. The complete step averaged 3.46 ms, still 17 times the 0.2 ms goal.
 
@@ -1533,7 +1533,7 @@ The moving fine timber pair spent 5.28 ms in projection and 5.45 ms transporting
 
 ## Two-way wall heat in shared air
 
-2026-12-25 · R10l following 806fdf7. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10l-lining.csv) · [Protocol](../README.md#two-way-wall-heat-in-shared-air) · [Implementation](../../src/README.md#two-way-wall-heat-in-shared-air) · [Checks](../../tests/README.md#two-way-wall-heat-in-shared-air). Median of three serial runs per timing. All 52 rows repeated outside timing. All 79 R10k rows also reproduced outside timing.
+2026-12-25 · R10l following 806fdf7. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10l-lining.csv) · [Protocol](../README.md#two-way-wall-heat-in-shared-air) · [Implementation](../../engine/README.md#two-way-wall-heat-in-shared-air) · [Checks](../../tests/README.md#two-way-wall-heat-in-shared-air). Median of three serial runs per timing. All 52 rows repeated outside timing. All 79 R10k rows also reproduced outside timing.
 
 **Stored heat sustained a draft.** Fine timber and its isolated control ended the open burn with the same 968.41 kJ in the solids and 109.61 kJ in the air. During the next 120 s without fire or wind, the coupled solids returned 44.85 kJ and absorbed 12.66 kJ, a net 32.19 kJ back to air. At 120 s the shaft carried 0.03940 m³/s upward with exchange versus 0.00866 with exchange disabled. Residual gas heat alone still produced a draft. The source tile read 15.97 versus 12.06 °C. Both recovered to about 20.9% oxygen. After relighting and another 120 s shutdown, the corresponding flows were 0.0367 and 0.0075 m³/s.
 
@@ -1564,7 +1564,7 @@ Late fine projection averaged 54.1 µs with exchange and 57.2 without. The trans
 
 ## Combustion feedback in shared air
 
-2026-12-25 · R10k following 70c68dd. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10k-combustion.csv) · [Protocol](../README.md#combustion-feedback-in-shared-air) · [Implementation](../../src/README.md#combustion-feedback-in-shared-air) · [Checks](../../tests/README.md#combustion-feedback-in-shared-air). Median timing over three serial runs. All 79 rows repeated outside timing. All 45 R10j control rows also reproduced outside timing.
+2026-12-25 · R10k following 70c68dd. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10k-combustion.csv) · [Protocol](../README.md#combustion-feedback-in-shared-air) · [Implementation](../../engine/README.md#combustion-feedback-in-shared-air) · [Checks](../../tests/README.md#combustion-feedback-in-shared-air). Median timing over three serial runs. All 79 rows repeated outside timing. All 45 R10j control rows also reproduced outside timing.
 
 **Opening the chimney alone.** In the fine enclosure, unblocking the shaft with the inlet closed left the source at 19% power. A single open face cannot carry simultaneous opposing streams in this fixed-volume model. The ten-second mean signed shaft rate was below 2 × 10⁻¹³ m³/s in magnitude. With even a partial inlet, the same shaft established upward flow and the fire recovered. The older Series control can change air density and averaged +0.1165 m³/s during the shaft-only phase. Neither is a calibrated chimney prediction.
 
@@ -1598,7 +1598,7 @@ Across all replays the largest cumulative closure errors were below 2.24 × 10�
 
 ## Independent movement resolution
 
-2026-12-25 · R10j following 94e04ea. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10j-movement.csv) · [Protocol](../README.md#independent-movement-resolution) · [Implementation](../../src/README.md#independent-movement-resolution) · [Tests](../../tests/README.md#independent-movement-resolution). Median of three serial runs per timing. All 45 rows repeated outside timing. The same-run fine solution is a numerical reference. Previous R10h and R10i protocols reproduced all physical and work counters across 66 and 15 rows respectively. Only timing and tracked bytes changed. The extra partition metadata added 176 live bytes in the single active projection control.
+2026-12-25 · R10j following 94e04ea. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10j-movement.csv) · [Protocol](../README.md#independent-movement-resolution) · [Implementation](../../engine/README.md#independent-movement-resolution) · [Tests](../../tests/README.md#independent-movement-resolution). Median of three serial runs per timing. All 45 rows repeated outside timing. The same-run fine solution is a numerical reference. Previous R10h and R10i protocols reproduced all physical and work counters across 66 and 15 rows respectively. Only timing and tracked bytes changed. The extra partition metadata added 176 live bytes in the single active projection control.
 
 **Wind-driven plume, second 30 s cycle.** Temperature differences are maximum absolute departures from three local probes over this cycle. Unknowns are time averages. Timing includes the queries in this protocol.
 
@@ -1622,7 +1622,7 @@ Maximum cumulative ledger discrepancy over all cases was below 5.5 × 10⁻⁹ J
 
 ## Analytical smoke transport
 
-2026-12-25 · R10i following c929b5d. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10i-drift.csv) · [Protocol](../README.md#analytical-smoke-transport) · [Implementation](../../src/README.md#analytical-smoke-transport) · [Checks](../../tests/README.md#analytical-smoke-transport). Medians over three serial runs. All 15 rows repeated outside timing. The R10h control separately reproduced 66 rows outside timing.
+2026-12-25 · R10i following c929b5d. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10i-drift.csv) · [Protocol](../README.md#analytical-smoke-transport) · [Implementation](../../engine/README.md#analytical-smoke-transport) · [Checks](../../tests/README.md#analytical-smoke-transport). Medians over three serial runs. All 15 rows repeated outside timing. The R10h control separately reproduced 66 rows outside timing.
 
 **Uniform wind, 384 m each way.** At reversal and on return the analytical pulse occupied one moving box. No numerical inventory, pressure cells or transfers were needed. The maximum centre error over 20,480 ticks was below 5.7 × 10⁻¹⁴ m. Width error stayed below 8.3 × 10⁻¹⁵ m. Each target contained the full gram at leg end. The numerical controls also kept almost all mass within the world, but spread it outside the target.
 
@@ -1642,7 +1642,7 @@ These times use a whole-leg replay. Timing individual analytical steps gave abou
 
 ## Compact atmospheric storage
 
-2026-12-25 · R10h following e269a3e. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10h-storage.csv) · [Protocol](../README.md#compact-atmospheric-storage) · [Implementation](../../src/README.md#compact-atmospheric-storage) · [Tests](../../tests/README.md#compact-atmospheric-storage). Median of each statistic across three serial runs. All 66 rows repeated outside timing. For each resolution the packed and compact direct modes reproduced the reference physical results, transfers and pressure work at recorded precision. The three earlier protocols reproduced all 102 rows outside timing.
+2026-12-25 · R10h following e269a3e. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10h-storage.csv) · [Protocol](../README.md#compact-atmospheric-storage) · [Implementation](../../engine/README.md#compact-atmospheric-storage) · [Tests](../../tests/README.md#compact-atmospheric-storage). Median of each statistic across three serial runs. All 66 rows repeated outside timing. For each resolution the packed and compact direct modes reproduced the reference physical results, transfers and pressure work at recorded precision. The three earlier protocols reproduced all 102 rows outside timing.
 
 **Mean complete tick in µs.** Fixed and adaptive now have equivalent direct execution choices. Compare across a row within each resolution to isolate routing and storage costs. The reference columns use the earlier fixed and rebuilding adaptive paths.
 
@@ -1674,7 +1674,7 @@ The numerical return fraction remains about 45.2% under both inventory policies.
 
 ## Persistent atmospheric addressing
 
-2026-12-25 · R10g following 8304f98. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10g-persistent.csv) · [Protocol](../README.md#persistent-atmospheric-addressing) · [Implementation](../../src/README.md#persistent-atmospheric-addressing) · [Tests](../../tests/README.md#persistent-atmospheric-addressing). Median of each statistic across three serial runs. The 33 rows repeated outside timing. All recorded physical and pressure results agreed between the two adaptive paths. The original R10e and R10f protocols separately reproduced their 33 and 36 rows outside timing.
+2026-12-25 · R10g following 8304f98. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10g-persistent.csv) · [Protocol](../README.md#persistent-atmospheric-addressing) · [Implementation](../../engine/README.md#persistent-atmospheric-addressing) · [Tests](../../tests/README.md#persistent-atmospheric-addressing). Median of each statistic across three serial runs. The 33 rows repeated outside timing. All recorded physical and pressure results agreed between the two adaptive paths. The original R10e and R10f protocols separately reproduced their 33 and 36 rows outside timing.
 
 **Complete step cost in µs.** Compare the same profiled executable throughout. The fine control uses the earlier fixed execution path. The persistent candidate combines adaptive maintenance, direct addressing, cached activation and ordered publication. This comparison cannot attribute the gain to adaptivity alone.
 
@@ -1708,7 +1708,7 @@ The numerical return fraction remains about 45.2% under both inventory policies.
 
 ## Adaptive atmospheric inventory
 
-2026-12-25 · R10f following 0f723c5. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Three raw runs](2026-12-25-r10f-inventory.csv) · [Protocol](../README.md#adaptive-atmospheric-inventory) · [Implementation](../../src/README.md#adaptive-atmospheric-inventory) · [Checks](../../tests/README.md#adaptive-atmospheric-inventory). Each statistic is the median over three serial runs. All 36 rows per run repeated at recorded precision outside timing. Largest ledger errors were below 7.3 × 10⁻¹⁰ J and 6.9 × 10⁻¹⁵ g.
+2026-12-25 · R10f following 0f723c5. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Three raw runs](2026-12-25-r10f-inventory.csv) · [Protocol](../README.md#adaptive-atmospheric-inventory) · [Implementation](../../engine/README.md#adaptive-atmospheric-inventory) · [Checks](../../tests/README.md#adaptive-atmospheric-inventory). Each statistic is the median over three serial runs. All 36 rows per run repeated at recorded precision outside timing. Largest ledger errors were below 7.3 × 10⁻¹⁰ J and 6.9 × 10⁻¹⁵ g.
 
 **Transport over 384 m each way.** All numerical modes use the limited implicit stencil where available. Each phase ran for 512 s without pressure work. The table gives the spatial profile at the end of each leg. Target mass is the largest inventory observed inside the 4 m cube during that leg.
 
@@ -1735,7 +1735,7 @@ The outbound peak occurred at 511.35 s for all three candidates. The return peak
 
 ## Shared exterior atmosphere
 
-2026-12-25 · R10e following 462a12c. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Three raw runs](2026-12-25-r10e-shared-air.csv) · [Protocol](../README.md#shared-exterior-atmosphere) · [Implementation](../../src/README.md#shared-exterior-atmosphere) · [Checks](../../tests/README.md#shared-exterior-atmosphere). Each statistic is the median over three serial runs. All non-timing columns repeated at recorded precision. Measurements cover a headless experiment.
+2026-12-25 · R10e following 462a12c. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Three raw runs](2026-12-25-r10e-shared-air.csv) · [Protocol](../README.md#shared-exterior-atmosphere) · [Implementation](../../engine/README.md#shared-exterior-atmosphere) · [Checks](../../tests/README.md#shared-exterior-atmosphere). Each statistic is the median over three serial runs. All non-timing columns repeated at recorded precision. Measurements cover a headless experiment.
 
 **Can smoke return from another building?** Yes in these fixtures. A 1 g passive pulse left the first chamber and entered the second. After 16 s the tagged branch preserved only smoke actually in the second chamber. The table reports the peak of that branch inside the first chamber during 22 s of reversed wind. The full reversal column instead follows all original smoke for 16 s after reversal, including any that never reached the second chamber.
 
@@ -1777,7 +1777,7 @@ For the same coarse exterior, fitting changed final retention by about 3.3 J. Sw
 
 ## Continuous thermal feedback
 
-2026-12-25 · R10d following 573c3cc. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Three raw runs](2026-12-25-r10d-feedback.csv) · [Protocol](../README.md#continuous-thermal-feedback) · [Implementation](../../src/README.md#continuous-thermal-feedback) · [Tests](../../tests/README.md#continuous-thermal-feedback). Medians of each statistic over three serial runs. All non-timing columns agreed at recorded precision. The experimental source supplied 12.6 kW to the air plus 0.002625 g/s soot for 30 s followed by 30 s of cooldown.
+2026-12-25 · R10d following 573c3cc. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Three raw runs](2026-12-25-r10d-feedback.csv) · [Protocol](../README.md#continuous-thermal-feedback) · [Implementation](../../engine/README.md#continuous-thermal-feedback) · [Tests](../../tests/README.md#continuous-thermal-feedback). Medians of each statistic over three serial runs. All non-timing columns agreed at recorded precision. The experimental source supplied 12.6 kW to the air plus 0.002625 g/s soot for 30 s followed by 30 s of cooldown.
 
 **Can an evolving plume reuse airflow?** Exact pattern matching saved no nonzero solves in the open plume. Allowing a small relative residual in the area-weighted buoyancy input permitted extensive reuse. The table covers the first 600 ticks of the 4 m open plume, including the first geometry build, transport, diagnostics and audit. One cold tick had zero thermal drive.
 
@@ -1817,7 +1817,7 @@ Across all scenarios the largest energy and smoke audit discrepancies were below
 
 ## Independent atmospheric movement
 
-2026-12-25 · R10c following 2faef10. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10c-flow.csv) · [Protocol](../README.md#independent-atmospheric-movement) · [Provider](../../src/README.md#independent-atmospheric-movement) · [Checks](../../tests/README.md#independent-atmospheric-movement). All 39 scenarios ran three times. Each reported statistic is the median of that statistic across runs. Non-timing columns agreed at output precision. All times below are in microseconds.
+2026-12-25 · R10c following 2faef10. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10c-flow.csv) · [Protocol](../README.md#independent-atmospheric-movement) · [Provider](../../engine/README.md#independent-atmospheric-movement) · [Checks](../../tests/README.md#independent-atmospheric-movement). All 39 scenarios ran three times. Each reported statistic is the median of that statistic across runs. Non-timing columns agreed at output precision. All times below are in microseconds.
 
 **Background and stable motion.** At 512 m and 10 km, calm, steady and reversing wind each required zero allocated movement cells, zero heap calls and zero projection rows. Updating and sampling took 0.0176–0.0185 µs per operation in batches of 1,000. The large extent exercises the background provider only. With 144 installed walls, reversing wind and sampling the first wall took 0.023 µs per operation in batches of 500. Wind-only corrections scale by signed speed. Other query locations can cost more because region lookup is linear.
 
@@ -1859,7 +1859,7 @@ Maximum absolute smoke discrepancy was below 9e−15 of a unit pulse. Signed ene
 
 ## Regional pressure invalidation
 
-2026-12-25 · R10b following 1e81fce. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10b-pressure.csv) · [Protocol](../README.md#regional-pressure-invalidation) · [Solver](../../src/README.md#regional-pressure-invalidation) · [Checks](../../tests/README.md#regional-pressure-invalidation). Timings below are medians of three run means except for one historical replay. All non-timing columns repeated at the recorded precision. Allocation tracking was active.
+2026-12-25 · R10b following 1e81fce. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10b-pressure.csv) · [Protocol](../README.md#regional-pressure-invalidation) · [Solver](../../engine/README.md#regional-pressure-invalidation) · [Checks](../../tests/README.md#regional-pressure-invalidation). Timings below are medians of three run means except for one historical replay. All non-timing columns repeated at the recorded precision. Allocation tracking was active.
 
 **How much extra work did one disturbance create?** Raise one 0.01 kg/h source to 4.5 kg/h. Subtract an otherwise identical regional run where no source changed. Counts cover 40 ticks. The same patch can count on multiple ticks. Direct refresh includes changed inputs and rebuilt support. Additional neighbours wake only when an intermediate pressure changes across a conducting interface.
 
@@ -1896,7 +1896,7 @@ At 144 the regional method refreshed 59,638 patches directly, woke 51,762 and re
 
 ## Atmospheric pressure reuse
 
-2026-12-25 · R10a following 9c6b1f8. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10a-pressure.csv) · [Protocol](../README.md#atmospheric-pressure-reuse) · [Checks](../../tests/README.md#atmospheric-pressure-reuse) · [Implementation](../../src/README.md#reusing-atmospheric-pressure).
+2026-12-25 · R10a following 9c6b1f8. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r10a-pressure.csv) · [Protocol](../README.md#atmospheric-pressure-reuse) · [Checks](../../tests/README.md#atmospheric-pressure-reuse) · [Implementation](../../engine/README.md#reusing-atmospheric-pressure).
 
 **Keep the full solve as the default.** On established shaft flow the middle tolerance skipped 832 of 1,200 solves and saved 10.1% of the step. Across the continuous 9,800-tick construction sequence it skipped 3,973 and saved 4.4%. Every step in the cap, blocked inlet, reopening, feed and wind phases required a full solve. This policy still prepares every row and transfers across all faces.
 
@@ -1992,7 +1992,7 @@ Twenty seconds after lifting the upper panel, the Series net was just +0.0035 m�
 
 ## Adaptive cabin boundaries
 
-2026-12-25 · R9a following ff8eafd. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r9a-cabin.csv) · [Reproduction](../README.md#adaptive-cabin-boundaries) · [Tests](../../tests/README.md#adaptive-cabin-boundaries) · [Model](../../src/README.md#adaptive-cabin-boundaries).
+2026-12-25 · R9a following ff8eafd. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Raw CSV](2026-12-25-r9a-cabin.csv) · [Reproduction](../README.md#adaptive-cabin-boundaries) · [Tests](../../tests/README.md#adaptive-cabin-boundaries) · [Model](../../engine/README.md#adaptive-cabin-boundaries).
 
 Both solvers held all soot inside for six minutes. Opening the chimney alone gave a weak net updraft. Removing a low panel as well restored full combustion. Each branch below starts from its own solver's six-minute state unless indicated. Flow rates are endpoint samples in m³/s. Power is the fraction of full burn at the end of the interval.
 
@@ -2014,7 +2014,7 @@ Worst absolute heat residual was below 2.6 × 10⁻⁸ J. Summing outer heat flu
 
 ## Atmospheric patch storage and activity
 
-2026-12-25 · R8o following 82a67b3. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Protocol](../README.md#atmospheric-patch-storage-and-activity) · [Implementation](../../src/README.md#atmospheric-patch-storage-and-activity) · [Checks](../../tests/README.md#atmospheric-patch-storage-and-activity).
+2026-12-25 · R8o following 82a67b3. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Protocol](../README.md#atmospheric-patch-storage-and-activity) · [Implementation](../../engine/README.md#atmospheric-patch-storage-and-activity) · [Checks](../../tests/README.md#atmospheric-patch-storage-and-activity).
 
 **Decision.** Keep the lossless patch representation and smaller face records. Leave local pressure optional. Fewer pressure iterations help old, weak disturbances but do little in an intensely active array. The current work still scans the field for transport, prepares solver arrays, periodically adapts the whole partition and rebuilds overlay information on changes. The 0.2 ms sustained goal remains open. The playable clients continue to use the panel-capable solver.
 
@@ -2126,7 +2126,7 @@ The moving runs retained 3.16 versus 1.71 legacy tracer units at the end. Conser
 
 ## Boundary heat and recovery
 
-2026-12-25 · R8m following 3c941d2. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Protocol](../README.md#boundary-heat-and-recovery) · [Implementation](../../src/README.md#boundary-heat-and-recovery) · [Checks](../../tests/README.md#boundary-heat-and-recovery). Each timing comes from a single run, with other development activity on the host. Use as an indication of cost.
+2026-12-25 · R8m following 3c941d2. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Protocol](../README.md#boundary-heat-and-recovery) · [Implementation](../../engine/README.md#boundary-heat-and-recovery) · [Checks](../../tests/README.md#boundary-heat-and-recovery). Each timing comes from a single run, with other development activity on the host. Use as an indication of cost.
 
 **[Stored-world replay](2026-12-25-r8m-history.csv).** The R8l discrepancy comes mainly from mixing across the top. Signed heat over five minutes after shutdown, in joules, from the same 2.730 MJ starting inventory.
 
@@ -2162,7 +2162,7 @@ Adding boundary refinement to plume cost 0.440 ms in the central case and left 4
 
 ## Fuel mass and thermal refinement
 
-2026-12-25 · R8l following b90ca42. Ryzen 7 7800X3D, Windows Release, LLVM MinGW. [Protocol](../README.md#fuel-mass-and-thermal-refinement) · [Model](../../src/README.md#fuel-mass-and-thermal-refinement) · [Checks](../../tests/README.md#fuel-mass-and-thermal-refinement). These are local numerical comparisons. The [external measurements](../../docs/Environmental_and_Resource_Systems.md#adaptive-atmosphere) inform inputs only. Single runs overlapped other checks, so timings are indicative.
+2026-12-25 · R8l following b90ca42. Ryzen 7 7800X3D, Windows Release, LLVM MinGW. [Protocol](../README.md#fuel-mass-and-thermal-refinement) · [Model](../../engine/README.md#fuel-mass-and-thermal-refinement) · [Checks](../../tests/README.md#fuel-mass-and-thermal-refinement). These are local numerical comparisons. The [external measurements](../../docs/Environmental_and_Resource_Systems.md#adaptive-atmosphere) inform inputs only. Single runs overlapped other checks, so timings are indicative.
 
 **One minute burning, three cooling.** Compare [R8k](2026-12-25-r8l-profiles.csv), [without its extra oxygen test](2026-12-25-r8l-unguarded.csv) and [thermal refinement](2026-12-25-r8l-thermal.csv) against local R8g. At 4.5 kg/h the first minute consumed 75 g of reference fuel and 93.3 g oxygen, producing 157.5 mg soot and releasing 1.26 MJ. The air received 756 kJ. Radiation and material receipts were 378 and 126 kJ. Adding 18.75 g water cost 48.589 kJ and reduced air delivery to 726.847 kJ. No additional evaporation source was injected into air.
 
@@ -2194,7 +2194,7 @@ Peak absolute heat balance residual stayed below 0.000003 J. Export discrepancie
 
 ## Plume accuracy and transfer maps
 
-2026-12-25 · R8k following e7934aa. Ryzen 7 7800X3D, Windows Release, LLVM MinGW. [Protocol](../README.md#plume-accuracy-and-transfer-maps) · [Implementation](../../src/README.md#plume-accuracy-and-transfer-maps) · [Checks](../../tests/README.md#plume-accuracy-and-transfer-maps). Headless, calm, open air. The existing coupled and R8j paths remain available.
+2026-12-25 · R8k following e7934aa. Ryzen 7 7800X3D, Windows Release, LLVM MinGW. [Protocol](../README.md#plume-accuracy-and-transfer-maps) · [Implementation](../../engine/README.md#plume-accuracy-and-transfer-maps) · [Checks](../../tests/README.md#plume-accuracy-and-transfer-maps). Headless, calm, open air. The existing coupled and R8j paths remain available.
 
 ### Isolating the discrepancy
 
@@ -2233,7 +2233,7 @@ Local reuse helps the changing workload. Stationary time remains similar or slig
 
 ## Independent smoke transport
 
-2026-12-24 · R8j following 037cdaf. Ryzen 7 7800X3D, Windows Release, LLVM MinGW. [Commands and columns](../README.md#independent-smoke-transport) · [Implementation](../../src/README.md#independent-smoke-transport) · [Tests](../../tests/README.md#independent-smoke-transport). This is a headless trial. Independent smoke let the air field coarsen while retaining and transporting a finer tracer. The extra storage and measured errors keep the coupled control relevant.
+2026-12-24 · R8j following 037cdaf. Ryzen 7 7800X3D, Windows Release, LLVM MinGW. [Commands and columns](../README.md#independent-smoke-transport) · [Implementation](../../engine/README.md#independent-smoke-transport) · [Tests](../../tests/README.md#independent-smoke-transport). This is a headless trial. Independent smoke let the air field coarsen while retaining and transporting a finer tracer. The extra storage and measured errors keep the coupled control relevant.
 
 ### Continuous histories
 
@@ -2290,7 +2290,7 @@ Both the carrier partition and tracer transport change. Compare frozen carrier t
 
 ## Atmospheric history and local graphs
 
-2026-12-24 · R8i following 0a9130d. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Protocol and commands](../README.md#atmospheric-history-and-local-graphs) · [Solver](../../src/README.md#atmospheric-history-and-local-graphs) · [Tests](../../tests/README.md#atmospheric-history-and-local-graphs). All results are headless and local.
+2026-12-24 · R8i following 0a9130d. Windows Release, LLVM MinGW, Ryzen 7 7800X3D. [Protocol and commands](../README.md#atmospheric-history-and-local-graphs) · [Solver](../../engine/README.md#atmospheric-history-and-local-graphs) · [Tests](../../tests/README.md#atmospheric-history-and-local-graphs). All results are headless and local.
 
 ### How long does activity leave detail behind?
 
@@ -2331,7 +2331,7 @@ After minute 59 of movement, graph construction plus transfer to the replacement
 
 ## Variation driven condensation
 
-2026-12-24 · R8h following 8d33879. Ryzen 7 7800X3D, Windows, LLVM MinGW release. [Commands](../README.md#variation-driven-condensation) · [Implementation](../../src/README.md#variation-driven-condensation) · [Checks](../../tests/README.md#variation-driven-condensation). These are independent headless experiments. The games and regional solvers retain their existing behaviour.
+2026-12-24 · R8h following 8d33879. Ryzen 7 7800X3D, Windows, LLVM MinGW release. [Commands](../README.md#variation-driven-condensation) · [Implementation](../../engine/README.md#variation-driven-condensation) · [Checks](../../tests/README.md#variation-driven-condensation). These are independent headless experiments. The games and regional solvers retain their existing behaviour.
 
 ### What kept the R8g field resident
 
@@ -2363,7 +2363,7 @@ In the [uniform test](../../tests/condensed.cpp), 125,000 two-metre scalar recor
 
 ## Local pressure scheduling
 
-2026-12-24 · R8g following 98e35e0. Windows, Ryzen 7 7800X3D, LLVM MinGW release. [Run protocol](../README.md#local-pressure-scheduling) · [Implementation](../../src/README.md#local-pressure-scheduling) · [Checks](../../tests/README.md#local-pressure-scheduling). Both policies run on the regional backend in this build. The default full control retains the previous pressure reach. Local scheduling is an approximate calm, open-air experiment.
+2026-12-24 · R8g following 98e35e0. Windows, Ryzen 7 7800X3D, LLVM MinGW release. [Run protocol](../README.md#local-pressure-scheduling) · [Implementation](../../engine/README.md#local-pressure-scheduling) · [Checks](../../tests/README.md#local-pressure-scheduling). Both policies run on the regional backend in this build. The default full control retains the previous pressure reach. Local scheduling is an approximate calm, open-air experiment.
 
 ### Propagation cost
 
@@ -2404,7 +2404,7 @@ Across the 15 paired runs the largest sampled differences were 0.00259 K, 1.82 �
 
 ## Independent air pages
 
-2026-12-24 · R8f following 7295219. Windows, Ryzen 7 7800X3D, LLVM MinGW release. [Commands](../README.md#independent-air-pages) · [Implementation](../../src/README.md#independent-air-pages) · [Checks](../../tests/README.md#independent-air-pages). R8e is the current packed multiscale control with local topology maintenance. R8f stores independent regional arrays and solves every resident pressure row. Both use the same 50 ms simulation interval. Timings are wall clock on this host.
+2026-12-24 · R8f following 7295219. Windows, Ryzen 7 7800X3D, LLVM MinGW release. [Commands](../README.md#independent-air-pages) · [Implementation](../../engine/README.md#independent-air-pages) · [Checks](../../tests/README.md#independent-air-pages). R8e is the current packed multiscale control with local topology maintenance. R8f stores independent regional arrays and solves every resident pressure row. Both use the same 50 ms simulation interval. Timings are wall clock on this host.
 
 ### One local refinement
 
@@ -2437,7 +2437,7 @@ The wide pair kept the same physical population and improved its tail. The tight
 
 ## Local air topology
 
-2026-12-24 · R8e following d7a601a. Windows, Ryzen 7 7800X3D, LLVM MinGW release. [Run instructions](../README.md#local-air-topology) · [Implementation](../../src/README.md#local-air-topology) · [Checks](../../tests/README.md#local-air-topology). This experiment changes how the multiscale field maintains faces, pressure rows and summaries. It retains the eight pressure sweeps and physical reach. A separate numerical fix scales identical inventories by eight. Sequential addition had left a 2.78 × 10⁻¹⁷ oxygen departure after merging uniform air, enough to keep otherwise empty pages alive.
+2026-12-24 · R8e following d7a601a. Windows, Ryzen 7 7800X3D, LLVM MinGW release. [Run instructions](../README.md#local-air-topology) · [Implementation](../../engine/README.md#local-air-topology) · [Checks](../../tests/README.md#local-air-topology). This experiment changes how the multiscale field maintains faces, pressure rows and summaries. It retains the eight pressure sweeps and physical reach. A separate numerical fix scales identical inventories by eight. Sequential addition had left a 2.78 × 10⁻¹⁷ oxygen departure after merging uniform air, enough to keep otherwise empty pages alive.
 
 ### One split with growing surroundings
 
@@ -2486,7 +2486,7 @@ The local run exceeded 50 ms less often. Its two slowest ticks were slower than 
 
 ## Multiscale air
 
-2026-12-24 · R8d following bd9245a. Windows, Ryzen 7 7800X3D, LLVM MinGW release. [Commands](../README.md#multiscale-air) · [Conditions](../../src/README.md#multiscale-air-experiment) · [Checks](../../tests/README.md#multiscale-air). The 2 m control volumes and cached pressure rows are optional. The games retain dense adaptive air.
+2026-12-24 · R8d following bd9245a. Windows, Ryzen 7 7800X3D, LLVM MinGW release. [Commands](../README.md#multiscale-air) · [Conditions](../../engine/README.md#multiscale-air-experiment) · [Checks](../../tests/README.md#multiscale-air). The 2 m control volumes and cached pressure rows are optional. The games retain dense adaptive air.
 
 ### Matched costs
 

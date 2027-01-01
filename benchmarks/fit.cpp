@@ -35,7 +35,7 @@ template<class F> double timeUs(F fn) {
     std::sort(repeats.begin(),repeats.end());
     return repeats[3];
 }
-void profiles(const Strata &s,std::string_view version) {
+void printProfiles(const Strata &s,std::string_view version) {
     // Follow the unsampled authoring lines, including points between
     // chart rows. Count artificial variation in the signed residual.
     for(bool branch:{false,true})for(int side:{-1,0,1}) {
@@ -118,16 +118,16 @@ int main(int argc,char **argv) {
     }
     Geology g;
     formations::BasinSite old(g,Recipe::vault),fitted(g,Recipe::fitted);
-    profiles(old.regions[0],"original");
+    printProfiles(old.regions[0],"original");
     // Isolate each change on precisely the same footprint and knot IDs.
     auto positions=fitted.regions[0].layout();
     auto splits=old.regions[0].layout();
     splits.warp=positions.warp;
     auto &w=splits.warp;
     for(size_t i=0;i<w.positions.size();++i)w.positions[i]=splits.x[w.x+i%w.width];
-    profiles(Strata(std::move(splits)),"diagonals");
+    printProfiles(Strata(std::move(splits)),"diagonals");
     positions.warp.reverse=false;
     positions.warp.diagonals.clear();
-    profiles(Strata(std::move(positions)),"positions");
-    profiles(fitted.regions[0],"fitted");
+    printProfiles(Strata(std::move(positions)),"positions");
+    printProfiles(fitted.regions[0],"fitted");
 }

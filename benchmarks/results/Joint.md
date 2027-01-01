@@ -11,7 +11,7 @@
 
 ### Try the two cases
 
-Open **Geography.cmd** for [Microvoxel](../../games/microvoxel/Geography.cmd) or [Traditional 3D](../../games/traditional_3d/Geography.cmd). Press **4 End** to see the limestone and **5 End** to look along the crest. **Tab** steps through the refined and coarse controls and back to joined slopes. Each choice has its own cuts. Use **N** for two more variants of each formation.
+Open **Geography.cmd** for [Microvoxel](../../games/microvoxel/README.md) or [Traditional 3D](../../games/traditional_3d/README.md). Press **4 End** to see the limestone and **5 End** to look along the crest. **Tab** steps through the refined and coarse controls and back to joined slopes. Each choice has its own cuts. Use **N** for two more variants of each formation.
 
 | Split mesa | Alpine arête |
 | --- | --- |
@@ -23,7 +23,7 @@ The middle row uses the original 1 m control. The last row shows the diagnostic 
 
 ## What changed
 
-The [authoring recipe](../../examples/formation.hpp) supplies two heights. [Strata](../../src/strata.cpp) retains the selected height at each station plus signed differences on the endpoints of crossing edges. The mesa takes the higher face, a union of rock rising from the same bottom. The arête takes the lower face, the intersection of its two flanks. The operation works regardless of the geological names. Clipping a triangle at the equality line gives disjoint footprints with a shared edge. There is no overlapping stock or hidden wall.
+The [authoring recipe](../../examples/formation.hpp) supplies two heights. [Strata](../../game/terrain/strata.cpp) retains the selected height at each station plus signed differences on the endpoints of crossing edges. The mesa takes the higher face, a union of rock rising from the same bottom. The arête takes the lower face, the intersection of its two flanks. The operation works regardless of the geological names. Clipping a triangle at the equality line gives disjoint footprints with a shared edge. There is no overlapping stock or hidden wall.
 
 The [earlier orientation trial](Geography.md) and [Red Basin placement trial](Fit.md) preserve narrow features by aligning the geometry. Here even the correctly placed stations can straddle a change in slope. We kept the regular grid and the previous baselines. A separate [diagonal control](Mesa.md) improved one tower face and worsened the other.
 
@@ -36,7 +36,7 @@ The [alpine recipe](../../examples/formation.hpp) joins two unequal slopes along
 | ![Two individual planes at each crossing](joint/jointFace.jpg) | ![Interpolated normals within each face](joint/jointShade.jpg) |
 | ![Flat lighting retains the limestone edge](joint/jointFlat.jpg) | ![Normal lighting retains the same edge](joint/jointWest.jpg) |
 
-An early play pass showed little triangular lighting patches where flat shading met blended shading. The [packer](../../games/clearing/strata_view.hpp) now accumulates the two contributors independently on crossed triangles. It combines the adjacent owner's normals across the join and keeps the existing angular and group checks. The [shader](../../games/clearing/geography.comp) selects the fan on the visible side. **B** also provides an entirely flat-lit view. Normals do not move the contact, shadow origin geometry, cut or material boundary. This is a local classification. A general material-transition system, artist-authored crease weights and guaranteed shading continuity at multiway junctions remain open.
+An early play pass showed little triangular lighting patches where flat shading met blended shading. The [packer](../../game/presentation/strata_view.hpp) now accumulates the two contributors independently on crossed triangles. It combines the adjacent owner's normals across the join and keeps the existing angular and group checks. The [shader](../../client/renderer/shaders/geography.comp) selects the fan on the visible side. **B** also provides an entirely flat-lit view. Normals do not move the contact, shadow origin geometry, cut or material boundary. This is a local classification. A general material-transition system, artist-authored crease weights and guaranteed shading continuity at multiway junctions remain open.
 
 ## Cut and reload
 

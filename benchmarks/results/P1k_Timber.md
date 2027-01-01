@@ -1,6 +1,6 @@
 # P1k · Falling timber and loose foliage
 
-31 December 2026 · [Probe](../timber_session.cpp) · [Wind calculation](../../games/clearing/leaves.cpp) · [Tests](../../tests/leaf_fall.cpp) · [Shared Riverlands](../../docs/Shared_Riverlands.md)
+31 December 2026 · [Probe](../timber_session.cpp) · [Wind calculation](../../game/vegetation/leaves.cpp) · [Tests](../../tests/leaf_fall.cpp) · [Shared Riverlands](../../docs/Shared_Riverlands.md)
 
 **A temporary bounds query reduced the median heavy owner step from 20.56 to 12.07 ms** with 128 falling logs and 9,046 loose groups in the isolated comparison. Both builds produced identical checkpoint bytes at every publication. One of 90 regional foliage updates still exceeded 16.67 ms. The ordinary steps between those updates took about 0.2 ms each. A separate merged build ran more slowly under concurrent load.
 
@@ -17,7 +17,7 @@ Every third physical step advances airborne groups. The table reports that compl
 
 For the combined scene, 90/90 → 1/90 regional foliage steps exceeded one 60 Hz interval. The slowest candidate took 17.60 ms. With complete images the same step fell from 20.40 to 12.04 ms at p50. These are manual owner timings. A slow individual step does not establish sustained scheduler debt. Each run covers 1.5 simulated seconds per scene and policy. At the end 124 logs still moved and 8,207 groups were airborne.
 
-The original wind calculation transformed each sample into every log's local frame. With at least 32 logs and 32 flying groups in moving air, the candidate builds a [Domains](../../src/spatial.hpp) snapshot once per active foliage update. Each log's transformed box encloses the existing radial and vertical cutoffs, including the 8 m reach. A closed point query supplies possible hits. Sorting by the low word of the common-seed tree IDs restores the original multiplication order. The same local ray, remaining crown and attenuation tests decide the result. The temporary bounds expire before the next motion. Smaller sets retain direct iteration. The thresholds are provisional, and heavily overlapping supports may still return every log.
+The original wind calculation transformed each sample into every log's local frame. With at least 32 logs and 32 flying groups in moving air, the candidate builds a [Domains](../../engine/spatial/spatial.hpp) snapshot once per active foliage update. Each log's transformed box encloses the existing radial and vertical cutoffs, including the 8 m reach. A closed point query supplies possible hits. Sorting by the low word of the common-seed tree IDs restores the original multiplication order. The same local ray, remaining crown and attenuation tests decide the result. The temporary bounds expire before the next motion. Smaller sets retain direct iteration. The thresholds are provisional, and heavily overlapping supports may still return every log.
 
 ## Publication pressure
 

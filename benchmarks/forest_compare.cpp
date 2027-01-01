@@ -2,7 +2,7 @@
 // to read its private authoring primitives without exporting a game API.
 // Link only landscape_fixture. The reference below never calls Field, the
 // generator's distance functions, or its cell-centre projection code.
-#include "../games/clearing/forest.cpp"
+#include "../game/vegetation/forest.cpp"
 #include <chrono>
 #include <filesystem>
 #include <fstream>

@@ -1,9 +1,10 @@
 # Run after a complete Build.ps1 Release build on Windows.
 [CmdletBinding()]
-param([switch]$SummarizeOnly)
+param([switch]$SummarizeOnly,[string]$BuildDir='build-unified')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$build = Join-Path $root 'build'
+$build = if ([IO.Path]::IsPathRooted($BuildDir)) { $BuildDir } else { Join-Path $root $BuildDir }
+$app = 'A_Simple_Little_World.exe'
 $audit = Join-Path $build 'w11-shader'
 $clients = @('microvoxel','traditional_3d')
 $variants = @('control','optimized')
@@ -27,22 +28,23 @@ function Invoke-AuditRuns {
     $ninja = Get-Content "$build/build.ninja"
     $cc = Get-AuditSetting CMAKE_CXX_COMPILER
     $glsl = Get-AuditSetting GLSL_VALIDATOR
-    $include = Get-AuditSetting VK_INCLUDE
     # Extend only the timing filter in a local translation unit.
-    $source = Get-Content -Raw -Encoding UTF8 "$root/src/preview.cpp"
+    $source = Get-Content -Raw -Encoding UTF8 "$root/client/renderer/vulkan/preview.cpp"
     $instrumented = $source.Replace('"terrain.spv"','"woodland.spv"').Replace('"geography.spv"','"inspection.spv"')
     if ($instrumented -eq $source) { throw 'Startup timer filter changed' }
     Set-Content -Encoding UTF8 preview.cpp $instrumented
-    Invoke-AuditTool $cc @('-O3','-DNDEBUG','-std=c++20',"-I$include","-I$root/src",'-c','preview.cpp','-o','preview.obj')
-    foreach ($client in $clients) {
-        $rule = $ninja | Select-String "^build $client\.exe: " -Context 0,5
-        $link = $rule.Context.PostContext -match '^  LINK_LIBRARIES = '
-        if ($link.Count -ne 1) { throw "Missing link rule for $client" }
-        $inputs = ($link[0] -replace '^  LINK_LIBRARIES = ','') -split '\s+' -replace '^libpreview\.a$','preview.obj'
-        foreach ($file in ($inputs -like '*.a')) { Copy-Item "$build/$file" . }
-        Copy-Item "$build/CMakeFiles/$client.dir/games/$client/main.cpp.obj" "$client.obj"
-        Invoke-AuditTool $cc (@('-static',"$client.obj",'-o',"$client.exe") + $inputs)
-    }
+    $preview = $ninja | Select-String '^build CMakeFiles/preview.dir/.+preview.cpp.obj:' -Context 0,6
+    $includeLine = $preview.Context.PostContext -match '^  INCLUDES = '
+    if ($includeLine.Count -ne 1) { throw 'Missing preview include paths in build.ninja' }
+    $includes = [regex]::Matches($includeLine[0],'-I("[^"]+"|\S+)') | ForEach-Object { $_.Value.Replace('"','') }
+    Invoke-AuditTool $cc (@('-O3','-DNDEBUG','-std=c++20','-c','preview.cpp','-o','preview.obj') + $includes)
+    $rule = $ninja | Select-String '^build A_Simple_Little_World\.exe: ' -Context 0,5
+    $link = $rule.Context.PostContext -match '^  LINK_LIBRARIES = '
+    if ($link.Count -ne 1) { throw "Missing link rule for $app" }
+    $inputs = ($link[0] -replace '^  LINK_LIBRARIES = ','') -split '\s+' -replace '^libpreview\.a$','preview.obj'
+    foreach ($file in ($inputs -like '*.a')) { Copy-Item "$build/$file" . }
+    Copy-Item "$build/CMakeFiles/a_simple_little_world.dir/apps/game_main.cpp.obj" 'game_main.obj'
+    Invoke-AuditTool $cc (@('-static','game_main.obj','-o',$app) + $inputs)
     foreach ($asset in @('examples/Cast_iron_stove.mvx','docs/research/Microvoxel_Field_Lab_v0.13.html')) {
         New-Item -ItemType Directory -Force -Path (Split-Path $asset) | Out-Null
         Copy-Item "$root/$asset" $asset
@@ -53,7 +55,7 @@ function Invoke-AuditRuns {
         if ($variant -eq 'optimized') { $options += '-Os' }
         foreach ($shader in @('woodland','inspection')) {
             $out = "$variant/$shader.spv"
-            Invoke-AuditTool $glsl ($options + @("$root/games/clearing/$shader.comp",'-o',$out))
+            Invoke-AuditTool $glsl ($options + @("$root/client/renderer/shaders/$shader.comp",'-o',$out))
             if ($variant -eq 'control' -and (Get-FileHash $out).Hash -ne (Get-FileHash "$build/$shader.spv").Hash) {
                 throw "Control differs from $shader.spv in build. Rebuild first."
             }
@@ -69,9 +71,10 @@ function Invoke-AuditRuns {
                 $variant = $variants[$order[$i]]
                 $dir = "$audit/$variant/$client-$shader-$i"
                 New-Item -ItemType Directory -Force -Path $dir | Out-Null
-                Copy-Item "$client.exe","$variant/$shader.spv" $dir
+                Copy-Item $app,"$variant/$shader.spv" $dir
                 Write-Host "$client $shader $i $variant" (Get-Date -Format T)
-                $process = Start-Process "$dir/$client.exe" "--$bench" -WorkingDirectory $dir -PassThru -Wait -WindowStyle Hidden -RedirectStandardOutput "$dir/stdout.txt" -RedirectStandardError "$dir/stderr.txt"
+                $flags = if ($client -eq 'traditional_3d') { "--traditional --$bench" } else { "--$bench" }
+                $process = Start-Process "$dir/$app" $flags -WorkingDirectory $dir -PassThru -Wait -WindowStyle Hidden -RedirectStandardOutput "$dir/stdout.txt" -RedirectStandardError "$dir/stderr.txt"
                 if ($process.ExitCode -ne 0) { throw (Get-Content "$dir/stderr.txt" -Raw) }
                 $log = Get-Content -Raw "$dir/stdout.txt"
                 if ($log -notmatch 'using immediate' -or $log -notmatch 'compute_pipeline_ms=') {
@@ -109,7 +112,8 @@ foreach ($shader in @('woodland','inspection')) {
         foreach ($run in 0..9) {
             $variant = $variants[$order[$run]]
             $dir = "$audit/$variant/$client-$shader-$run"
-            $exe = (Get-FileHash "$dir/$client.exe").Hash
+            $executable = if ($SummarizeOnly -and !(Test-Path "$dir/$app")) { "$dir/$client.exe" } else { "$dir/$app" }
+            $exe = (Get-FileHash $executable).Hash
             if ($binary -and $binary -ne $exe) { throw "Binary changed in $dir" }
             $binary = $exe
             $spv = (Get-FileHash "$dir/$shader.spv").Hash

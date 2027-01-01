@@ -8,7 +8,7 @@
 
 ## Mechanism
 
-The [engine](../../src/waterwheel.cpp) retains the [W5e](Wheel_Channel.md) two finite tanks, pressure-loaded sluice, 0.75 s channel and mean paddle interception. W5d directly linked angular travel to rack travel and is still available as the short-stroke control. The new wheel angle can accumulate independently of gate lift.
+The [engine](../../engine/simulation/water/waterwheel.cpp) retains the [W5e](Wheel_Channel.md) two finite tanks, pressure-loaded sluice, 0.75 s channel and mean paddle interception. W5d directly linked angular travel to rack travel and is still available as the short-stroke control. The new wheel angle can accumulate independently of gate lift.
 
 - The rotor carries two balanced radial sliders of combined mass M = 12 kg. A cam and guided collar expand their radius r from 105 mm by k metres per metre of gate closure x. Here k = 1. The opposing weights cancel each other's gravitational torque. An ideal 1:1 follower transfers the collar displacement to the gate. The release spring stores K x² / 2 with K = 850 N/m. Its reference is full opening.
 - Gate travel is 140 mm. A 22 kg counterweight opposes the 20 kg blade. Hydrostatic load changes the guide friction with coefficients 0.032 static and 0.025 sliding. The [winch](Winch.md) accounts for gate-side transmission inertia, friction and end stops. The radial mass contributes M k² to reflected translating mass. The shaft inertia is I = 1.6 + M r² in kg m². These represent two different velocity components. No target speed enters the solver.

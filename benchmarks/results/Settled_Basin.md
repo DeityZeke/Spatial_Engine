@@ -2,7 +2,7 @@
 
 27 December 2026 · following b8c7d46 · [CSV](2026-12-27-w1-basin.csv) · [Benchmark](../basin.cpp) · [Tests](../../tests/basin.cpp) · [Research and scope](../../docs/research/Water_and_Fluids.md)
 
-The tested [SettledBasin](../../src/basin.hpp) stores one liquid inventory in kg and sensible joules per open basin. It derives stage and gauge pressure from geometry. A level query used almost the same time at 8 and 512 distinct floors. **Rebuilding connectivity during a floor edit was the expensive operation.** At 512 columns a raise-and-revert cycle took about 532 µs, including two validations.
+The tested [SettledBasin](../../engine/simulation/water/basin.hpp) stores one liquid inventory in kg and sensible joules per open basin. It derives stage and gauge pressure from geometry. A level query used almost the same time at 8 and 512 distinct floors. **Rebuilding connectivity during a floor edit was the expensive operation.** At 512 columns a raise-and-revert cycle took about 532 µs, including two validations.
 
 ## Reproduce
 

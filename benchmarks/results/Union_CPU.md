@@ -23,7 +23,7 @@ Compare [Red Basin recipe 6](../../examples/basin_site.hpp) with a linear scan o
 | Overlap | 10,000 | 32 | 176 | 2.621–2.634 | 20.4–20.7 | 1.51–1.55 |
 | Overlap | 100,000 | 256 | 1,792 | 27.980–28.566 | 22.2–22.5 | 1.53 |
 
-[Excavation](../../src/excavation.cpp) scans boxes within the selected bucket. At 100,000 dispersed edits the busiest bucket held 201 boxes. The same depth of overlapping cuts left at most eight boxes per bucket. Mutation also copies and sorts affected covers. How the cuts are distributed matters for both workloads.
+[Excavation](../../game/terrain/excavation.cpp) scans boxes within the selected bucket. At 100,000 dispersed edits the busiest bucket held 201 boxes. The same depth of overlapping cuts left at most eight boxes per bucket. Mutation also copies and sorts affected covers. How the cuts are distributed matters for both workloads.
 
 ## Memory and recovery at 100,000 strokes
 

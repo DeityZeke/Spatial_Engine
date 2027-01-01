@@ -1,5 +1,5 @@
 #include "sx_ray.hpp"
-#include "../games/clearing/mvx_fixture.hpp"
+#include "../game/content/mvx_fixture.hpp"
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -26,9 +26,9 @@ struct Batch {
 std::mt19937 rng(1234);
 double unit() {return std::uniform_real_distribution<double>(0,1)(rng);}
 
-Batch stove(bool axial) {
+Batch stove(bool axial,std::filesystem::path path=std::filesystem::path(__FILE__).parent_path().parent_path()/"examples/Cast_iron_stove.mvx") {
     using namespace clearing::mvx;
-    auto path=std::filesystem::path(__FILE__).parent_path().parent_path()/"examples/Cast_iron_stove.mvx";
+
     std::ifstream f(path,std::ios::binary|std::ios::ate);
     check(f && f.tellg()==1079179);
     Bytes bytes(1079179);
@@ -187,6 +187,34 @@ void run(const Batch &s,bool boxes=false,bool bundle=false) {
 }
 } // namespace
 
+#ifdef ASLW_DIAGNOSTICS
+#include <filesystem>
+namespace clearing::ui {
+std::string checkRays(const std::filesystem::path &path) {
+    rng.seed(1234);
+    auto model=stove(true,path);
+    Grid directGrid(model.width,model.cells,dda);
+    Grid packedGrid(model.width,model.cells,packed);
+    Work directWork{},singleWork{},packetWork{};
+    unsigned hits=0;
+    for(int y=0;y<240;y+=4)for(int x=0;x<220;x+=4) {
+        std::array<Ray,16> rays;
+        std::array<Hit,16> group;
+        for(int i=0;i<16;++i)rays[i]={{x+(i&3)+.375,y+(i>>2)+.625,-1.},{0,0,1},258};
+        packedGrid.packet(rays,group,packetWork);
+        for(int i=0;i<16;++i) {
+            auto truth=directGrid.trace(rays[i],directWork);
+            same(group[i],truth);
+            same(packedGrid.trace(rays[i],singleWork),truth);
+            hits+=truth.value!=0;
+        }
+    }
+    check(hits>0);
+    return "Stove    "+std::to_string(model.cells.size())+" authored cells\n52800 rays    "+
+        std::to_string(hits)+" hits\nPacked single and packet hits agree with DDA.";
+}
+}
+#else
 int main() {
     std::cout<<"scenario,method,rep,cells,rays,hits,counted_B,pre_release_B,build_us,batch_us,ns_ray,"
                 "coarse_visits,cell_steps,masks,exact_candidates,shape_rejects\n";
@@ -203,3 +231,4 @@ int main() {
             coherent.rays.push_back({{x+(i&3)+.375,y+(i>>2)+.625,dz>0?-1.:257.},{0,0,dz},258});
     run(coherent,false,true);
 }
+#endif

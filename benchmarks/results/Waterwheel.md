@@ -8,9 +8,9 @@
 
 ## Setup
 
-[Waterwheel](../../src/waterwheel.cpp) connects two 1.5 m² vented columns containing 1,200 and 300 kg of water at 15 °C. The [sluice](Sluice.md) is 0.15 m wide with 0.14 m maximum lift. Its falling-head discharge uses coefficient 0.62. Both tanks are finite. Fully equalized, each holds 750 kg.
+[Waterwheel](../../engine/simulation/water/waterwheel.cpp) connects two 1.5 m² vented columns containing 1,200 and 300 kg of water at 15 °C. The [sluice](Sluice.md) is 0.15 m wide with 0.14 m maximum lift. Its falling-head discharge uses coefficient 0.62. Both tanks are finite. Fully equalized, each holds 750 kg.
 
-- In W5c the guided gate has its own actuator. It starts against a stop with the operator applying 200 N in the selected direction. The wheel turns an independent shaft with 1.6 kg m² inertia, 0.12 Nm dry and 0.08 Nm per rad/s viscous resistance, plus the requested load and brake. The [analytical rotor kernel](../../src/mechanics.cpp) resolves stopping and reversal.
+- In W5c the guided gate has its own actuator. It starts against a stop with the operator applying 200 N in the selected direction. The wheel turns an independent shaft with 1.6 kg m² inertia, 0.12 Nm dry and 0.08 Nm per rad/s viscous resistance, plus the requested load and brake. The [analytical rotor kernel](../../engine/simulation/mechanics/mechanics.cpp) resolves stopping and reversal.
 - In W5d the same flow acts on a wheel rigidly linked to the [winch](Winch.md). A 1:1 transmission and a rack with 0.64 m of travel per turn make positive flow tend to **close** the gate. Rotor inertia adds to the winch input inertia. The gate and shaft have one independent coordinate. The gate has no hand drive, and the rack replaces the standalone load. An opposed weight can backdrive the wheel. The linkage limits wheel travel to about 79° across the full stroke.
 - Both modes use a mean paddle radius of 0.38 m. Twelve blades illustrate a continuous intercepted mass fraction of 0.68. The coefficients and rotor inertia are fixture parameters. Port-to-port flow has negligible storage and delay. The illustrated tank widths, channel ribbon and blade count do not determine the flow. There is no individual blade impact, sloshing, hydraulic backpressure from a blocked wheel, cable slack or turbine efficiency curve.
 

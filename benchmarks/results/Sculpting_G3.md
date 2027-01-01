@@ -3,7 +3,7 @@
 This report preserves the initial measurements. See the follow-up [population test](Sculpt_Population.md), [on-demand device storage](Oak_Allocation.md) and [persistent stock](Oak_Stock.md) for the current Tree client.
 
 
-28 December 2026 · after `1a1892f` · [Microvoxel](../../games/microvoxel/Tree.cmd) · [Traditional 3D](../../games/traditional_3d/Tree.cmd) · [Controls and saves](../../games/clearing/README.md#sculpted-objects) · [Original trunk](Sculpting_G2.md)
+28 December 2026 · after `1a1892f` · [Microvoxel](../../games/microvoxel/README.md) · [Traditional 3D](../../games/traditional_3d/README.md) · [Controls and saves](../../games/clearing/README.md#sculpted-objects) · [Original trunk](Sculpting_G2.md)
 
 The easiest comparison is **4 X**. Both pictures use the same camera, pitch and brush radius. The original brush removed whole cells. The new one shapes the walls of the cut and exposes bands of heartwood.
 
@@ -34,9 +34,9 @@ The [oak generator](../../examples/sculpt_oak.hpp) keeps the G2 limb layout and 
 
 The authoring curves produce **1,319,218 occupied voxels**. Of the 153,256 [shaped cells](sculpt-g3/shape.jpg), 122,856 have a single slope and 30,400 use three intersecting planes. The generator estimates a slope from eight shared corners and uses the centre sample to detect convex shoulders. A hollow turns across neighbouring cells. Each individual retained piece remains convex. This is a faceted approximation. Neighbours can meet with small ledges and pigment bands still step at voxel boundaries.
 
-[Carving](../../games/clearing/yard.cpp) uses a sphere or a vertical capsule. It removes fully covered cells and clips edge cells with a supporting tangent. Existing facets and earlier cuts still constrain the wood. Each cell allows up to 12 extra planes. A rejected edit leaves the previous save and live pages intact. The HUD integrates removed cell fractions. The yard has no loose stock, mass transfer or survey collision changes.
+[Carving](../../game/gameplay/yard.cpp) uses a sphere or a vertical capsule. It removes fully covered cells and clips edge cells with a supporting tangent. Existing facets and earlier cuts still constrain the wood. Each cell allows up to 12 extra planes. A rejected edit leaves the previous save and live pages intact. The HUD integrates removed cell fractions. The yard has no loose stock, mass transfer or survey collision changes.
 
-The [picker](../../games/clearing/yard.cpp), [direct ray traversal](../../games/clearing/inspection.comp) and [derived surface](../../games/clearing/meshing.cpp) consume the same planes. Only the placement owns the removal mask and extra planes. The mesh rebuilds changed blocks and affected neighbours. The direct path republishes that placement's full edit overlay. The HUD recomputes its cumulative volume. Both can grow with the number of edits. Each partially carved block uses a private 16³ word block plus its planes. The saved record keeps the masks and local plane recipes. Native MVX files and the G2 generator are unchanged.
+The [picker](../../game/gameplay/yard.cpp), [direct ray traversal](../../client/renderer/shaders/inspection.comp) and [derived surface](../../game/presentation/meshing.cpp) consume the same planes. Only the placement owns the removal mask and extra planes. The mesh rebuilds changed blocks and affected neighbours. The direct path republishes that placement's full edit overlay. The HUD recomputes its cumulative volume. Both can grow with the number of edits. Each partially carved block uses a private 16³ word block plus its planes. The saved record keeps the masks and local plane recipes. Native MVX files and the G2 generator are unchanged.
 
 ## Checks
 

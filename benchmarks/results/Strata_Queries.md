@@ -1,6 +1,6 @@
 # GEO2 · Causeway geometry checks and CPU measurements
 
-29 December 2026, following `a8ca5d6`. [Provider](../../src/strata.hpp) · [Site](../../examples/strata_site.hpp) · [Tests](../../tests/strata.cpp) · [Benchmark](../strata.cpp) · [GEO1 control](Geology.md)
+29 December 2026, following `a8ca5d6`. [Provider](../../game/terrain/strata.hpp) · [Site](../../examples/strata_site.hpp) · [Tests](../../tests/strata.cpp) · [Benchmark](../strata.cpp) · [GEO1 control](Geology.md)
 
 The local chart preserves the sloping floor and overhang together. A direct pick is practical for occasional short rays. For repeated long rays the existing engine obstacle index repays its build cost quickly. The dense controls are fast point samplers with measurable losses at opening edges.
 

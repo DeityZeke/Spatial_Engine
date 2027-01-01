@@ -1,6 +1,6 @@
 # C2 · Wake discovery and persistent physical time
 
-28 December 2026, following `d036351`. [Engine interface](../../src/activation.hpp) · [Advancement](../../src/activation.cpp) · [Stand](../../examples/activation_fixture.hpp) · [Tests](../../tests/activation.cpp) · [Benchmark](../activation.cpp) · [99 runs](2026-12-28-activation.csv)
+28 December 2026, following `d036351`. [Engine interface](../../engine/runtime/activation.hpp) · [Advancement](../../engine/runtime/activation.cpp) · [Stand](../../examples/activation_fixture.hpp) · [Tests](../../tests/activation.cpp) · [Benchmark](../activation.cpp) · [99 runs](2026-12-28-activation.csv)
 
 **At 10,000 resting beams, withdrawing one platform took 15.2 µs for the whole tick with indexed discovery, compared with 332.5 µs checking every owner's retained support.** The cost shifts to qualification, motion and publication. The first indexed tick took 8.98 ms. With all 10,000 released together we saw an 84.32 ms tick. This is a bounded headless experiment. The existing games keep their lab controls and file formats.
 
@@ -8,16 +8,16 @@
 
 [C1](Activity.md) gave the benchmark advance knowledge of which fixture lost its support. Here the host only submits the edit to the terrain. The support solver discovers the affected owners from its existing spatial evidence.
 
-1. Each [MovingMaterial](../../src/moving_material.cpp) owns its assembly, material state, velocities and pose. A motionless upright prism under vertical gravity can certify exact rest against a complete horizontal support. The test covers the largest support sweep required for the permitted step. At rest the normal reaction equals weight. No material is restaged for this case.
-2. One derived [Domains](../../src/domains.cpp) snapshot indexes only sleeping support footprints. Equal extents share immutable local query boxes within a publication. This follows [LocalSupport](../../src/local_support.cpp). The boxes are conservative dependencies and carry no material, contacts or authoritative poses.
-3. Given a fixed snapshot and [journal](../../src/changes.cpp) from one owner, query both the old and new supports of all unseen changes except appearance. Merge hits with already active motion, swept arrival candidates and explicit loads in stable identity order. Multiple invalidations trigger one evaluation. A missing cursor forces a full check. Unavailable support or a failed solve rejects the interval.
+1. Each [MovingMaterial](../../engine/simulation/motion/moving_material.cpp) owns its assembly, material state, velocities and pose. A motionless upright prism under vertical gravity can certify exact rest against a complete horizontal support. The test covers the largest support sweep required for the permitted step. At rest the normal reaction equals weight. No material is restaged for this case.
+2. One derived [Domains](../../engine/spatial/domains.cpp) snapshot indexes only sleeping support footprints. Equal extents share immutable local query boxes within a publication. This follows [LocalSupport](../../engine/simulation/motion/local_support.cpp). The boxes are conservative dependencies and carry no material, contacts or authoritative poses.
+3. Given a fixed snapshot and [journal](../../engine/spatial/changes.cpp) from one owner, query both the old and new supports of all unseen changes except appearance. Merge hits with already active motion, swept arrival candidates and explicit loads in stable identity order. Multiple invalidations trigger one evaluation. A missing cursor forces a full check. Unavailable support or a failed solve rejects the interval.
 4. Stage only moving or forced material. Validate all proposed motion and the new index before committing the packet and its clock. Retain aggregate resting weight across untouched intervals. Terrain and other external owners remain the caller's responsibility. The caller must publish complete world-space changes to every affected support.
 
 The movement test drops a sphere onto a resting beam's actual placement snapshot. LocalSupport discovers the recipient and supplies the downward contact impulse. The beam is backed by a rigid deck. Its additional reaction matches that impulse. A swept near miss wakes the potential receiver without applying a load. This is a one-way contact input with a stationary receiver, separate from general moving-body collision.
 
 ## Time and restart
 
-- [WorldCalendar](../../src/calendar.hpp) counts 60,000 units per physical second. An accepted interval spans 1–1,000 units. The host splits at an intervening edit or load and may batch multiple intervals per frame. Pause adds no physical time. The 10× and 24× profiles affect calendar time only.
+- [WorldCalendar](../../engine/runtime/calendar.hpp) counts 60,000 units per physical second. An accepted interval spans 1–1,000 units. The host splits at an intervening edit or load and may batch multiple intervals per frame. Pause adds no physical time. The 10× and 24× profiles affect calendar time only.
 - Each owner's physical age equals the accepted packet time. Last evaluation is local. A sleeping receipt spans the interval from evaluation through current acceptance. Recheck on a dependency change. A moving owner is due each interval. A solver call counter remains diagnostic.
 - ACT1 stores the clock, ordered IDs, evaluation times and MOV1 material records. Checksum and size limits use the large-field budget. Restore discards support evidence and requalifies all owners on the first unpaused interval. The caller restores the matching terrain and pending commands. The packet has no hidden event queue, reader state or copy of the water simulation.
 

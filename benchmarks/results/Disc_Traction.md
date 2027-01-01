@@ -1,12 +1,12 @@
 # M2b friction-driven disc traction
 
-2026-12-27 · following 5ec0669 · [Trajectory CSV](2026-12-27-m2b-traction.csv) · [Population CSV](2026-12-27-m2b-population.csv) · [Solver](../../src/traction.cpp) · [Tests](../../tests/traction.cpp) · [Benchmark](../traction.cpp)
+2026-12-27 · following 5ec0669 · [Trajectory CSV](2026-12-27-m2b-traction.csv) · [Population CSV](2026-12-27-m2b-population.csv) · [Solver](../../engine/simulation/mechanics/traction.cpp) · [Tests](../../tests/traction.cpp) · [Benchmark](../traction.cpp)
 
 **Backspin reversed a moving stone without an applied drive.** The centre started at +0.72 m/s, with +14 rad/s of spin. The bottom moved to the right at 3.10 m/s. Friction slowed the centre past zero and reduced the spin until both motions agreed at −0.3133 m/s and +1.8431 rad/s. On a smooth track an unspun launch stayed unspun.
 
 ## Control and bounds
 
-[DiscRig](../../src/traction.hpp) advances one uniform solid cylinder in XY with spin about +Z, gravity toward −Y, a stationary floor at y = 0 and optional smooth end planes. A positive angle is counterclockwise. Inputs are a constant horizontal axle force F and signed couple T for the accepted interval. The bottom velocity relative to the floor is u = vx + rω. An impulse J along the floor changes this velocity by J(1/m + r²/I) = 3J/m for I = mr²/2.
+[DiscRig](../../engine/simulation/mechanics/traction.hpp) advances one uniform solid cylinder in XY with spin about +Z, gravity toward −Y, a stationary floor at y = 0 and optional smooth end planes. A positive angle is counterclockwise. Inputs are a constant horizontal axle force F and signed couple T for the accepted interval. The bottom velocity relative to the floor is u = vx + rω. An impulse J along the floor changes this velocity by J(1/m + r²/I) = 3J/m for I = mr²/2.
 
 - At zero slip, the force needed to keep rolling on the open track is −(F + 2T/r)/3. If within static grip, the centre accelerates at (F − T/r)/(1.5m). At a blocking end plane with the centre held, friction must balance −T/r. Otherwise kinetic friction opposes slip or its incipient direction.
 - Each constant-acceleration interval ends at the next landing, end stop, slip cancellation or deadline. The unforced floor does no work under exact rolling. Normal impacts are perfectly inelastic. At simultaneous corner impact the floor resolves first, then the smooth wall. The normal kinetic loss and friction work including tangential impact loss have separate accounts. A signed residual reconciles drive work with changes in kinetic and gravitational energy and these two losses.

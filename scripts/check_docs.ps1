@@ -92,8 +92,8 @@ foreach($family in $baseline.Keys) {
 }
 $blank=[string][char]0x2014
 $resultLink='\]\(\.\./benchmarks/results/[^)]+\)'
-$sourceLink='\]\(\.\./(src|games|examples|benchmarks)/[^)]+\)'
-$testLink='\]\(\.\./(tests|games|benchmarks)/[^)]+\)'
+$sourceLink='\]\(\.\./(engine|game|client|server|network|apps|games|examples|benchmarks)/[^)]+\)'
+$testLink='\]\(\.\./(tests|client|game|games|benchmarks)/[^)]+\)'
 foreach($id in $inventory.Keys) {
     $v=$inventory[$id].Split('|').Trim()
     if($v.Length -ne 16 -or $v[11] -cnotin 'Pending','Implemented','Verified' -or
@@ -189,7 +189,7 @@ foreach($id in $research.Keys){
         continue
     }
     if($v[4] -eq 'Yes'){
-        if($v[8] -notmatch '\]\(\.\./\.\./(src|games|benchmarks|examples)/(?!results/)[^)]+\)'){
+        if($v[8] -notmatch '\]\(\.\./\.\./(engine|game|client|server|network|apps|games|benchmarks|examples)/(?!results/)[^)]+\)'){
             $errors.Add("Missing experiment implementation for $id")
         }
     }elseif($v[5] -ne 'No' -or $v[6] -ne 'No' -or $v[7] -in 'Selected','Trial','Rejected'){
@@ -198,7 +198,7 @@ foreach($id in $research.Keys){
     if($v[5] -eq 'Yes' -and $v[8] -notmatch '\]\(\.\./\.\./benchmarks/results/[^)]+\)'){
         $errors.Add("Missing experiment measurement for $id")
     }
-    if($v[6] -eq 'Yes' -and $v[8] -notmatch '\]\(\.\./\.\./(tests/|games/[^)]+_check\.|benchmarks/[^/]+\.cpp)'){
+    if($v[6] -eq 'Yes' -and $v[8] -notmatch '\]\(\.\./\.\./(tests/|(?:client|game|games)/[^)]+_check\.|benchmarks/[^/]+\.cpp)'){
         $errors.Add("Missing experiment check for $id")
     }
     if($v[7] -eq 'Selected' -and ($v[3] -ne 'Read' -or $v[5] -ne 'Yes' -or $v[6] -ne 'Yes')){

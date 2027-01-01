@@ -22,8 +22,8 @@ To compare, start fresh and press **Delete I X** at the default width. The singl
 
 ## What survives an edit
 
-- [The site](../../examples/basin_site.hpp) keeps separate receipts and inverse changes. The [engine service](../../src/excavation.cpp) tests only the affected half-metre pages for new rock. A captured reader keeps the current disjoint boxes. An unloaded chart reports unknown until admitted again.
-- [The terrain projection](../../games/clearing/basin_view.hpp) has a 1,064,312 B base. A chisel change publishes 32 B of metadata and bounds plus 16 B per current box. Each box uses three lower coordinates and packed extents at 1/128 m. Above 32 boxes, add a 16 B directory header and 4 B per occupied page. The edit replaces the current cut data without rebuilding the chart. The device allocation in the pacing runs stayed at 37,025,712 B.
+- [The site](../../examples/basin_site.hpp) keeps separate receipts and inverse changes. The [engine service](../../game/terrain/excavation.cpp) tests only the affected half-metre pages for new rock. A captured reader keeps the current disjoint boxes. An unloaded chart reports unknown until admitted again.
+- [The terrain projection](../../game/presentation/basin_view.hpp) has a 1,064,312 B base. A chisel change publishes 32 B of metadata and bounds plus 16 B per current box. Each box uses three lower coordinates and packed extents at 1/128 m. Above 32 boxes, add a 16 B directory header and 4 B per occupied page. The edit replaces the current cut data without rebuilding the chart. The device allocation in the pacing runs stayed at 37,025,712 B.
 - Ten strokes merged to three boxes and published 80 B. In another run 32 → 33 → 32 boxes on edit and undo cost 544 → 704 → 544 B. At 1,031 strokes, 1,024 boxes in 485 pages needed 18,372 B. The game stops at 4,096 strokes or 1,024 current boxes, including during replay. The [headless histories](Union_CPU.md) run under a separate budget.
 - Recipe 6 is limited to cubic tools in the dry 8 × 10 × 8 m outcrop on A. Layers remain horizontal underneath the accepted slope. Undo requires clearance in the rock about to return. V5 saves retain the 128-cut disjoint rules. Both clients were played with isolated save slots, including restored V5 surveys, section switching and travel away and back.
 
@@ -35,7 +35,7 @@ Across **681,233 rays** there were zero missed hits and zero sampled material di
 
 ## Frame cost
 
-The [terrain trace](../../games/clearing/strata_view.glsl) can skip searching for cut exits when a ray from air starts outside the cutters and crosses no removed face. Both variants use the same packed boxes and directory. **Scan** calls the exit search even for those rays. **Selected** applies the early rejection. At 512 dispersed cuts this saved **46%** of GPU pipeline time in Microvoxel and **48%** in Traditional 3D. The difference is small in front of one hole.
+The [terrain trace](../../client/renderer/shaders/strata_view.glsl) can skip searching for cut exits when a ray from air starts outside the cutters and crosses no removed face. Both variants use the same packed boxes and directory. **Scan** calls the exit search even for those rays. **Selected** applies the early rejection. At 512 dispersed cuts this saved **46%** of GPU pipeline time in Microvoxel and **48%** in Traditional 3D. The difference is small in front of one hole.
 
 Windows 10, Ryzen 7 7800X3D, RTX 4070 Ti SUPER, 1920 × 1080, Vulkan Release with immediate presentation and no frame cap. All values are milliseconds. GPU columns average the two warm passes of 75 simulation ticks each (1.25 simulated seconds). P95 is the higher of the two selected loop percentiles. The static views exclude startup, publication, live HUD preview and saving. Separate launches took **25.65 and 26.32 s** to create the compute pipeline. Cold startup remains an issue.
 
@@ -55,7 +55,7 @@ Windows 10, Ryzen 7 7800X3D, RTX 4070 Ti SUPER, 1920 × 1080, Vulkan Release wit
 | scattered_128 | 5.597 | 4.309 | 5.515 | 4.271 | 5.65 | 5.68 |
 | scattered_512 | 8.610 | 4.646 | 8.585 | 4.490 | 5.83 | 5.90 |
 
-The [study](../../games/clearing/pacing_study.inl) runs the first three cuts above, undoes the third, then resets and makes the large cut directly. The close view tests a 32-stroke fine channel. The wide view samples the same overview with deterministic, separated fine cuts. Compare each group to its own uncut view. The short passes cannot resolve small timing differences reliably.
+The [study](../../client/diagnostics/pacing_study.inl) runs the first three cuts above, undoes the third, then resets and makes the large cut directly. The close view tests a 32-stroke fine channel. The wide view samples the same overview with deterministic, separated fine cuts. Compare each group to its own uncut view. The short passes cannot resolve small timing differences reliably.
 
 Raw data for Microvoxel [scan](union/scan-grid.csv) and [selected](union/grid.csv), Traditional 3D [scan](union/scan-mesh.csv) and [selected](union/mesh.csv).
 

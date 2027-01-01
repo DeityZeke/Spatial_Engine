@@ -8,7 +8,7 @@ The [front](forest-front.png), [side](forest-side.png) and [overhead](forest-top
 
 ## Measurement
 
-The [CPU comparison](../../forest_compare.cpp) reads the [generator's](../../../games/clearing/forest.cpp) original limb endpoints, radii and foliage centers. It solves a tapered frustum and two hemispherical caps per limb, plus ellipsoid intersections for the foliage. The reference takes the nearest surface across all primitives. It uses neither the generator's distance samples nor its projection masks.
+The [CPU comparison](../../forest_compare.cpp) reads the [generator's](../../../game/vegetation/forest.cpp) original limb endpoints, radii and foliage centers. It solves a tapered frustum and two hemispherical caps per limb, plus ellipsoid intersections for the foliage. The reference takes the nearest surface across all primitives. It uses neither the generator's distance samples nor its projection masks.
 
 The other path decodes nonempty bricks from the actual library, counts their occupied cells and checks the counts against the producer. It intersects each ray with the packed cell and its local clipping plane. Both paths show the canonical model above its ground line at local Y = 12. The horizontal axes are X in front, Z from the side and X from above. The overhead view has +Z up. Individual instances can have different rotations and scales in play.
 

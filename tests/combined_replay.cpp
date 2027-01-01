@@ -99,6 +99,24 @@ Outcome run(const save::Bytes &bytes,Style style,bool share,bool readers,bool sh
     return result;
 }
 }
+#ifdef ASLW_DIAGNOSTICS
+#include <filesystem>
+namespace clearing::ui {
+std::string checkCombined() {
+    auto start=survey_test::origin(nullptr);
+    std::string out="Unshared and shared histories agree.";
+    for(auto style:{Style::grid,Style::mesh}) {
+        auto baseline=run(start,style,false,true,false);
+        auto shared=run(start,style,true,true);
+        check(baseline==shared);
+        out+=style==Style::grid?"\nGrid    ":"\nMesh    ";
+        out+=std::to_string(shared.site.size())+" site bytes    "+
+             std::to_string(shared.surfaces.size())+" surfaces";
+    }
+    return out;
+}
+}
+#else
 int main(int argc,char **argv){
     for(int i=1;i<std::max(2,argc);++i){
         auto start=survey_test::origin(argc==1?nullptr:argv[i]);
@@ -111,3 +129,4 @@ int main(int argc,char **argv){
         check(shared==run(start,provider,true,false));
     }
 }
+#endif

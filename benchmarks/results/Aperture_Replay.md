@@ -14,7 +14,7 @@ Nine sight lines at the centre and one pitch inside the edges and corners check 
 
 Two temporary half-metre sliders share the pocket mouth at X 33 m. The trial checks that all three metre cells swept by the panels are open air. Each panel is one engine pitch thick, 1/1,024 m. The trial places the same local solid at two translated poses. It projects the actual translated corners into a rectangular scene for area and passage measurements.
 
-The panels alternate outward by one pitch per edit. Each of 1,024 edits checks the measured area against the rail positions, the centre of the gap and the rate through the [air pressure solver](../../src/pressure.cpp). Then 768 further single-pitch edits carry the left panel back across the opening until two disjoint slots remain. Their final widths are 0.25 m each.
+The panels alternate outward by one pitch per edit. Each of 1,024 edits checks the measured area against the rail positions, the centre of the gap and the rate through the [air pressure solver](../../engine/simulation/air/pressure.cpp). Then 768 further single-pitch edits carry the left panel back across the opening until two disjoint slots remain. Their final widths are 0.25 m each.
 
 | Clear area (m²) | Computed exchange (m³/s) |
 |---:|---:|
@@ -27,7 +27,7 @@ This is a local conductance test with an imposed pressure head per density of 2 
 
 ## GEO-03 · Moving plume
 
-The geology and both sliders occupy separate domains. Every placement reuses immutable local obstacle indices. The initial closed snapshot still blocked the centre ray after the sliders moved apart. The [plume solver](../../src/aerosol.cpp) advanced one finite puff at 120 Hz on 65 sampled placements. The puff moved more than 0.1 m east. Its unobstructed density was positive at every probe.
+The geology and both sliders occupy separate domains. Every placement reuses immutable local obstacle indices. The initial closed snapshot still blocked the centre ray after the sliders moved apart. The [plume solver](../../engine/simulation/air/aerosol.cpp) advanced one finite puff at 120 Hz on 65 sampled placements. The puff moved more than 0.1 m east. Its unobstructed density was positive at every probe.
 
 An independent finite-segment slab test scanned every geological box and both translated panels at each of 105 targets per sample. Indexed visibility and sampled plume concentration agreed on all **4,825 clear and 2,000 blocked** paths per input. Withholding the last metre of the bore at half opening invalidated the aperture, passage list and ventilation measurement. The segment and plume queries also refused incomplete coverage.
 

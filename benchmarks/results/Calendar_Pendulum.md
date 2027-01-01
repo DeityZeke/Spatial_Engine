@@ -6,13 +6,13 @@
 
 ## Clock checks
 
-[WorldCalendar](../../src/calendar.hpp) maps explicit physical durations to a calendar with integer arithmetic. The final unit before each first midnight still belonged to day zero at all five host cadences. The next unit advanced to day one at exactly 8,640 physical seconds for Normal and 3,600 for Fast. Pause, resume, an off-cadence profile switch and a paused CAL1 restart preserved the mapping. Tests also rejected overflow, an invalid rate, corruption and a valid-checksum record with unreachable counters.
+[WorldCalendar](../../engine/runtime/calendar.hpp) maps explicit physical durations to a calendar with integer arithmetic. The final unit before each first midnight still belonged to day zero at all five host cadences. The next unit advanced to day one at exactly 8,640 physical seconds for Normal and 3,600 for Fast. Pause, resume, an off-cadence profile switch and a paused CAL1 restart preserved the mapping. Tests also rejected overflow, an invalid rate, corruption and a valid-checksum record with unreachable counters.
 
 The host control used 16, 17, 20, 30 and 50 ms publication intervals. Each ran a damped pendulum for 60 physical seconds, including two signed impulses at 7 and 26 s. The pendulum advanced on a separate 240 Hz schedule. With identical physical inputs the final mechanical checkpoints matched byte for byte across both profiles and all host cadences on this build. Repeated passive reads left both checkpoints unchanged. These are isolated controls for F-02, F-08 and S-24. The game clients retain their existing time policies.
 
 ## Physical control
 
-[Pendulum](../../src/pendulum.hpp) uses a fixed pivot, uniform slender rod of mass r and length L, and point bob of mass b. The angle θ is measured in radians from the downward vertical. With inertia I = (b + r / 3) L², gravitational coefficient K = (b + r / 2) g L and viscous bearing coefficient c, the equation of motion is I θ″ = −K sin θ − c θ′. An angular impulse J changes speed by J / I. Its signed work equals the change in kinetic energy.
+[Pendulum](../../engine/simulation/mechanics/pendulum.hpp) uses a fixed pivot, uniform slender rod of mass r and length L, and point bob of mass b. The angle θ is measured in radians from the downward vertical. With inertia I = (b + r / 3) L², gravitational coefficient K = (b + r / 2) g L and viscous bearing coefficient c, the equation of motion is I θ″ = −K sin θ − c θ′. An angular impulse J changes speed by J / I. Its signed work equals the change in kinetic energy.
 
 Fourth-order Runge–Kutta advances angle, speed and the integral of bearing power c θ′². The numerical residual is release energy plus external work less present energy and integrated bearing loss. Release and current potentials use 2 K sin²(θ / 2). A call covers up to one physical second, subdividing to at most 1/240 s and further for short arms or high initial speed. The CSV frequency is the **requested** call rate. The 0.25 m fixture uses two internal steps per 240 Hz call.
 

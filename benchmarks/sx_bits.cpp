@@ -112,10 +112,12 @@ void gpuCases(const Run &r,const Planes &planes,const Words &expected,const char
     staging.run([&]{std::memcpy(packed.data()+3,planes.data.data(),planes.data.size()*8);});
     // Keep preview's device identification in stderr for CSV consumers.
     auto open=[&] {
+#ifndef ASLW_DIAGNOSTICS
         struct Redirect {
             std::streambuf *original=std::cout.rdbuf(std::cerr.rdbuf());
             ~Redirect(){std::cout.rdbuf(original);}
         } redirect;
+#endif
         return Vulkan(shader,nullptr,{},nullptr,packed.size());
     };
     auto gpu=open();
@@ -484,6 +486,27 @@ void surface(const char *shader) {
 }
 }
 
+#ifdef ASLW_DIAGNOSTICS
+#include <filesystem>
+namespace clearing::ui {
+std::string checkMasks(const std::filesystem::path &shader) {
+    constexpr unsigned side=32;
+    Pages pages(side*side*side/64);
+    std::mt19937 gen(3701);
+    size_t unresolved=0;
+    for(auto &page:pages)for(auto &cell:page) {
+        auto k=gen()%8;
+        cell=k==7?unknown:Cell(k);
+        if(k==7)++unresolved;
+        else if(k && (gen()%4)==0)cell|=partial;
+    }
+    Run r{"mixed",pages.size()};
+    frontier(r,pages,side);
+    filter(r,pages,shader.string().c_str());
+    return "32768 cells    "+std::to_string(unresolved)+" unresolved\nCPU six-neighbour masks agree with cell scans.\nVulkan full, patch and retained filters match.";
+}
+}
+#else
 int main(int argc,char **argv) {
     if(argc>2)throw std::invalid_argument("expected optional sx_bits.spv");
 #ifndef SX_BITS_GPU
@@ -492,3 +515,4 @@ int main(int argc,char **argv) {
     std::cout<<"fixture,pages4,method,input_B,output_B,reps,prep_us,p50_us,p95_us,upload_us,gpu_us,wait_us,upload_B\n";
     surface(argc==2?argv[1]:nullptr);
 }
+#endif

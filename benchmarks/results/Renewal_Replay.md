@@ -4,7 +4,7 @@
 
 **At minute 60, local execution processed 672 gas donors per tick against 1,852 in the full scan. It retained 153,624 more bytes and still published all 1,852 gas records.** Fewer simultaneous renewals also left the worst measured tick slightly slower in both archived runs.
 
-The [air service](../../src/combustion_air.cpp) ran headlessly on a fresh seed 3701 through both geometry providers and on both captured terrain archives. Each terrain checkpoint round-tripped unchanged. The route used the horizontal distance from the Crown pass to the first Dry Fork bed, 406.886 m. The village used the gate row as its origin. The other trials used prescribed local layouts, inputs and air volumes alongside those surveys. Terrain relief, live weather and client saves of these atmospheric experiments are outside the comparison.
+The [air service](../../engine/simulation/heat/combustion_air.cpp) ran headlessly on a fresh seed 3701 through both geometry providers and on both captured terrain archives. Each terrain checkpoint round-tripped unchanged. The route used the horizontal distance from the Crown pass to the first Dry Fork bed, 406.886 m. The village used the gate row as its origin. The other trials used prescribed local layouts, inputs and air volumes alongside those surveys. Terrain relief, live weather and client saves of these atmospheric experiments are outside the comparison.
 
 Windows LLVM MinGW Release, one timed run per archive, grid then mesh. Times include the solver call and any cabin rebinding in that tick. Separate controls ran serially with alternating order where noted in the code. Audits, setup and output are outside the timers. Costs vary with host load. The checks use physical observations and work counters without any time threshold.
 
@@ -46,7 +46,7 @@ Twenty-four separated sites cooled together for 100 ticks with a fresh burner ad
 
 ## STEP-04 and STEP-05 · Route repair and interrupted holds
 
-The [village](../../games/clearing/village.cpp) supplied 20 lot positions. A nearby extra deposit and a bridge added after 24 ticks joined the first pair. Incremental repair retained 19 boxes and probed 336 route tiles against 3,072 for the rebuild. It built one new oxygen adjacency row with reciprocal updates against 3,025 rebuilt rows. Gas and oxygen probes around the bridge, total inventories, exports and fuel matched over 64 ticks including wind reversal. The local box used lot positions only.
+The [village](../../game/gameplay/village.cpp) supplied 20 lot positions. A nearby extra deposit and a bridge added after 24 ticks joined the first pair. Incremental repair retained 19 boxes and probed 336 route tiles against 3,072 for the rebuild. It built one new oxygen adjacency row with reciprocal updates against 3,025 rebuilt rows. Gas and oxygen probes around the bridge, total inventories, exports and fuel matched over 64 ticks including wind reversal. The local box used lot positions only.
 
 On tick 19 the named experimental profile held 144 deferred tiles. Adding a burner and immediately saving pressure history produced 6,772 bytes. The live and restored histories matched eager settlement at all 2,048 cell centres for gas and oxygen, before and after the next tick. The live tick invalidated one hold, settled 144 tiles and burned fresh fuel. Repeated observation preserved checkpoint bytes. The explicit sparse experiment settled two tiles after its own edit and matched the sparse eager control. Only named profiles support checkpointing, so the sparse trial covers live settlement only.
 

@@ -1,6 +1,6 @@
 # Spatial Engine
 
-**Play together on one PC.** Open [Server.cmd](Server.cmd), then [Microvoxel Connect](games/microvoxel/Connect.cmd) and [Traditional 3D Connect](games/traditional_3d/Connect.cmd). For single player use **Embedded.cmd** in either game folder. See [shared Riverlands](docs/Shared_Riverlands.md) for controls, listen hosting and saves.
+**Play together on one PC.** Open [Server.cmd](Server.cmd), then [Microvoxel Connect](games/microvoxel/README.md) and [Traditional 3D Connect](games/traditional_3d/README.md). For single player use **Embedded.cmd** in either game folder. See [shared Riverlands](docs/Shared_Riverlands.md) for controls, listen hosting and saves.
 
 A custom C++20 engine for worlds that keep changing when no one is watching. The spatial library handles **where information lives, what it describes and which changes a query can rely on**. Optional services model materials, heat, air, water and motion. Two Windows clients exercise the same services with different geometry.
 
@@ -38,12 +38,12 @@ On Windows x64 with a Vulkan driver, use one of the launchers from your local ch
 
 | Try | Microvoxel | Traditional 3D |
 |---|---|---|
-| [Woodland clearing](games/clearing/README.md#try-the-cabin) · Walk with **W**, use **E** at the door and **F** at the fire. | [Play](games/microvoxel/Play.cmd) | [Play](games/traditional_3d/Play.cmd) |
-| [Terrain](games/clearing/README.md#terrain) · **Z F Space** opens the cascade. **Tab** toggles the dam. **V** diverts. | [Terrain](games/microvoxel/Terrain.cmd) | [Terrain](games/traditional_3d/Terrain.cmd) |
-| [Sculpted oak](benchmarks/results/Sculpting_G3.md) · **4** knot, **X** scoop, **V** cove, **Y** pack or unpack, **Z** return. | [Tree](games/microvoxel/Tree.cmd) | [Tree](games/traditional_3d/Tree.cmd) |
-| [Masonry](benchmarks/results/Sculpting_G2.md) · **4 X** cuts a pier, **Z** restores it. | [Arch](games/microvoxel/Sculpt.cmd) | [Arch](games/traditional_3d/Sculpt.cmd) |
-| [Drifting timber](games/clearing/README.md#drifting-timber) · Press **9, F**, wait for the beam to turn and press **X** to release it. | [Natural Water Lab](games/microvoxel/NaturalWaterLab.cmd) | [Natural Water Lab](games/traditional_3d/NaturalWaterLab.cmd) |
-| [Moving material](games/clearing/README.md#moving-material) · Press **0, P**, then **B** to split the spinning beam and **P** to continue. | [Impact Lab](games/microvoxel/ImpactLab.cmd) | [Impact Lab](games/traditional_3d/ImpactLab.cmd) |
+| [Woodland clearing](games/clearing/README.md#try-the-cabin) · Walk with **W**, use **E** at the door and **F** at the fire. | [Play](games/microvoxel/README.md) | [Play](games/traditional_3d/README.md) |
+| [Terrain](games/clearing/README.md#terrain) · **Z F Space** opens the cascade. **Tab** toggles the dam. **V** diverts. | [Terrain](games/microvoxel/README.md) | [Terrain](games/traditional_3d/README.md) |
+| [Sculpted oak](benchmarks/results/Sculpting_G3.md) · **4** knot, **X** scoop, **V** cove, **Y** pack or unpack, **Z** return. | [Tree](games/microvoxel/README.md) | [Tree](games/traditional_3d/README.md) |
+| [Masonry](benchmarks/results/Sculpting_G2.md) · **4 X** cuts a pier, **Z** restores it. | [Arch](games/microvoxel/README.md) | [Arch](games/traditional_3d/README.md) |
+| [Drifting timber](games/clearing/README.md#drifting-timber) · Press **9, F**, wait for the beam to turn and press **X** to release it. | [Natural Water Lab](games/microvoxel/README.md) | [Natural Water Lab](games/traditional_3d/README.md) |
+| [Moving material](games/clearing/README.md#moving-material) · Press **0, P**, then **B** to split the spinning beam and **P** to continue. | [Impact Lab](games/microvoxel/README.md) | [Impact Lab](games/traditional_3d/README.md) |
 
 [All launchers](games/README.md) · [Controls, saves and limits](games/clearing/README.md) · [Live profiler](games/clearing/README.md#live-profiler) · [Offline voxel scale comparison](examples/voxel_scale/index.html)
 
@@ -81,7 +81,7 @@ Choose the least expensive representation and update rate that preserve the requ
 
 | Path | Contents |
 |---|---|
-| [src](src/README.md) and [CMakeLists.txt](CMakeLists.txt) | Spatial services, optional simulation libraries, preview and build targets |
+| [src](engine/README.md) and [CMakeLists.txt](CMakeLists.txt) | Spatial services, optional simulation libraries, preview and build targets |
 | [games](games/README.md) | Two clients with shared scenarios and client-specific launchers |
 | [examples](examples/README.md) | Reusable experiment fixtures, offline scale study and [voxel art guide](examples/VOXEL_ART_DIRECTION.md) |
 | [tests](tests/README.md) and [benchmarks](benchmarks/README.md) | Executable checks, comparisons and [recorded results](benchmarks/results/README.md) |
@@ -110,4 +110,4 @@ Put an obligation in its owning contract, a deliberate selection in the decision
 
 ## 5. Recommended start
 
-Run a scenario in each client, then find its [test](tests/README.md) and [measured scope](benchmarks/results/README.md). For a first engine change, follow a single placement through [domains and queries](src/README.md#independent-domains), the [change history](src/changes.cpp) and the [support tests](tests/local_support.cpp). Compare an edited case with the eager reference and query both the old and new snapshot.
+Run a scenario in each client, then find its [test](tests/README.md) and [measured scope](benchmarks/results/README.md). For a first engine change, follow a single placement through [domains and queries](engine/README.md#independent-domains), the [change history](engine/spatial/changes.cpp) and the [support tests](tests/local_support.cpp). Compare an edited case with the eager reference and query both the old and new snapshot.

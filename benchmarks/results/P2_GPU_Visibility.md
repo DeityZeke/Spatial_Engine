@@ -6,7 +6,7 @@
 
 ## Moving frame cost
 
-Windows, RTX 4070 Ti SUPER, Release clang++ C++20, seed 3701, 1920 × 1080 Vulkan immediate, uncapped. The [route](../../games/clearing/riverlands_study.inl) draws 1,308 frames with a fixed camera path and physical steps. We ran three Microvoxel timing passes per option, varying order. Each number below is the median of three per-run statistics in milliseconds. Per phase, discard frames 0–3 for quantiles and use nearest rank. Wall time includes step, preparation, submission, presentation and fence retirement. The separate GPU bin measurement includes clearing and projecting the screen masks and is already in GPU time.
+Windows, RTX 4070 Ti SUPER, Release clang++ C++20, seed 3701, 1920 × 1080 Vulkan immediate, uncapped. The [route](../../client/diagnostics/riverlands_study.inl) draws 1,308 frames with a fixed camera path and physical steps. We ran three Microvoxel timing passes per option, varying order. Each number below is the median of three per-run statistics in milliseconds. Per phase, discard frames 0–3 for quantiles and use nearest rank. Wall time includes step, preparation, submission, presentation and fence retirement. The separate GPU bin measurement includes clearing and projecting the screen masks and is already in GPU time.
 
 | Variant | Flight bin p50 | Flight GPU p50 | Flight wall p50 | Flight wall p95 | Range of wall medians | Reversal GPU p50 | Reversal wall p95 |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -50,7 +50,7 @@ The CPU pilot's 70.2% reduction was a different sampled discovery experiment. A 
 
 ### Screen experiment · VIEW-23
 
-[Projection shader](../../games/clearing/grove_bins.comp) · [Bucket layout](../../games/clearing/grove_bins.glsl) · [Ray consumer](../../games/clearing/forest.glsl)
+[Projection shader](../../client/renderer/shaders/grove_bins.comp) · [Bucket layout](../../client/renderer/shaders/grove_bins.glsl) · [Ray consumer](../../client/renderer/shaders/forest.glsl)
 
 A fresh view clears the scratch buffer, runs a 32-lane group per world column in a 75 × 75 window, then makes those writes visible to the scene pass. The first prototype wrote projected rectangles serially. It cost 0.977 ms for preparation alone on the 32 px flight with 10.43 ms total GPU time. Sharing each rectangle across lanes and rejecting off-screen boxes early reduced the preparation median to 0.025 ms. Retained scenes skip this work.
 
@@ -58,7 +58,7 @@ Each screen tile has 64 buckets of 32 bits. Each bit identifies a possible entry
 
 ### Directional experiment · VIEW-24
 
-[Stand projection](../../games/clearing/canopy.hpp) · [Coverage tests](../../tests/forest.cpp)
+[Stand projection](../../game/vegetation/canopy.hpp) · [Coverage tests](../../tests/forest.cpp)
 
 For the current parallel sun, z + (0.317/0.80)x and y + (0.51/0.80)x stay constant along a ray. Each of 62,500 columns stores two sets of eight masks. A shadow query intersects the two masks before testing exact geometry. The projection describes possible blockers. It stores no light values. Mutable eastern ground keeps all vertical slices available. Leaf loss and cutting only shrink standing support. Logs stay separate and dense columns bypass filtering. Changing the sun, stand ordering or growing past a published envelope would require rebuilding.
 

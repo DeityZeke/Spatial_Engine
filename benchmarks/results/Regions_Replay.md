@@ -32,7 +32,7 @@ The tile array occupied 33,280 bytes. An additional 25 cm cut on a coarse sample
 
 ## Independent dry wind
 
-The existing [TerrainAir](../../src/terrain_air.cpp) solver sampled a 36 × 20 × 44 m window at the generated north arch. A 6 m/s horizontal drive was held for 35 s, saved, restored and reversed for 35 s. Only sky-qualified boundary faces can exchange air. The cutoff into the deeper cave is closed. Sampling left both the atmosphere and geology checkpoints unchanged. All sampled velocities reversed within 10⁻⁸ m/s.
+The existing [TerrainAir](../../game/terrain/terrain_air.cpp) solver sampled a 36 × 20 × 44 m window at the generated north arch. A 6 m/s horizontal drive was held for 35 s, saved, restored and reversed for 35 s. Only sky-qualified boundary faces can exchange air. The cutoff into the deeper cave is closed. Sampling left both the atmosphere and geology checkpoints unchanged. All sampled velocities reversed within 10⁻⁸ m/s.
 
 | Seed | Covered air probes at Y 94.5 m | Peak speed there m/s | Peak across sampled air m/s |
 |---|---:|---:|---:|

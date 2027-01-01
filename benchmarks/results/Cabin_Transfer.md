@@ -1,6 +1,6 @@
 # A warm wall and a new doorway
 
-31 December 2026 · [Headless world check](../../tests/cabin_transfer.cpp) · [Carpentry](../../games/clearing/carpentry.cpp) · [Panel exchange](../../games/clearing/panel_heat.cpp) · [Wall controls](../../tests/wall_trial.cpp)
+31 December 2026 · [Headless world check](../../tests/cabin_transfer.cpp) · [Carpentry](../../game/gameplay/carpentry.cpp) · [Panel exchange](../../game/gameplay/panel_heat.cpp) · [Wall controls](../../tests/wall_trial.cpp)
 
 **The transferred panel kept its material identity and stored heat. It supplied 7.74062 J to the second room in the next 1/60 s.** The first cabin's vacant wall socket accepted a sliding door. Its fine render triangles, walk barrier and air queries agreed on when the passage opened.
 

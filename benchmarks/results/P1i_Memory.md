@@ -20,7 +20,7 @@ A separate renderer-free diagnostic built the atlas and forest packet, prepared 
 
 ## First use and repeated launches
 
-The production shaders stayed untouched. Separate copies of the [Terrain kernel](../../games/clearing/terrain.comp) changed only the green channel of the bright reticle to obtain new pipeline inputs. Each series reused the same compiled shader file and launched a fresh process each time. The first embedded launch received the visit and edit commands together after a startup stall. It rejected the stale edit and remained dry. Its peak is useful for startup only. All other captures showed the wet site and opened sill.
+The production shaders stayed untouched. Separate copies of the [Terrain kernel](../../client/renderer/shaders/terrain.comp) changed only the green channel of the bright reticle to obtain new pipeline inputs. Each series reused the same compiled shader file and launched a fresh process each time. The first embedded launch received the visit and edit commands together after a startup stall. It rejected the stale edit and remained dry. Its peak is useful for startup only. All other captures showed the wet site and opened sill.
 
 | Client and launch | Retained working set | Retained private | Peak working set |
 | --- | ---: | ---: | ---: |
@@ -42,7 +42,7 @@ Before any visit input, embedded launches 2 and 3 already differed by 231.66 MiB
 4. For a new shader series, from the repository root put the path of that **isolated directory** in `$probe` and set `$glsl` to the glslang executable used by the build. Use a different small variation on later trials to avoid reusing these inputs.
 
 ```powershell
-$source = Get-Content -Raw -LiteralPath games/clearing/terrain.comp
+$source = Get-Content -Raw -LiteralPath client/renderer/shaders/terrain.comp
 $kernel = Join-Path $probe 'reticle.comp'
 $source.Replace('vec3(1.,.96,.755)', 'vec3(1.,.96613,.755)') |
     Set-Content -Path $kernel -Encoding Ascii

@@ -1,8 +1,8 @@
 # Woodland clearing
 
-[Shared Riverlands](../../docs/Shared_Riverlands.md) adds embedded and network play to both clients. The independent Terrain laboratory below keeps its own saves and controls.
+[Shared Riverlands](../../docs/Shared_Riverlands.md) is the ordinary game. This reference guide describes independent local comparisons. See the [shortcut index](../README.md) to translate historical launcher names.
 
-A first playable Windows experiment for both game consumers. Open [Microvoxel](../microvoxel/Play.cmd) or [Traditional 3D](../traditional_3d/Play.cmd) from Explorer. Both use the same controls, simulation and input script. The grid cabin has a stepped roof. The triangle cabin has planar roof slopes. Trees and the stream use shared analytical boxes in both.
+Open the clearing with `Play.cmd --clearing` or `Play.cmd --traditional --clearing` from the repository root. Both profiles use the same controls, simulation and input script. The grid cabin has a stepped roof. The triangle cabin has planar roof slopes. Trees and the stream use shared analytical boxes in both.
 
 ![Woodland clearing with the cabin open and fireplace lit](clearing.png)
 
@@ -10,7 +10,7 @@ The default render target and screenshots are **1920 × 1080**. The starting win
 
 ## Geography
 
-Launch [Microvoxel](../microvoxel/Geography.cmd) or [Traditional 3D](../traditional_3d/Geography.cmd) with the Vulkan build, or pass `--geography`. This dry lab has its own saves. [Joined slopes](../../benchmarks/results/Joint.md) · [Ridge comparison](../../benchmarks/results/Geography.md)
+Launch [Microvoxel](../microvoxel/README.md) or [Traditional 3D](../traditional_3d/README.md) with the Vulkan build, or pass `--geography`. This dry lab has its own saves. [Joined slopes](../../benchmarks/results/Joint.md) · [Ridge comparison](../../benchmarks/results/Geography.md)
 
 **Inspect a shape.** Press **6**, then **F**. The same opposite high corners can form a ridge or a valley. Watch the initial volume change from 42.667 to 21.333 m³. Press **Tab** twice for a recess and a bulge. **7** repeats the corner pattern over nine tiles. **8** assembles two outcrops from three rises. Try **V** for a side view or **C** to see the layers. [Examples and limits](../../benchmarks/results/Tower.md)
 
@@ -49,7 +49,7 @@ Each combination of shape, variant, placement, grid and slope has separate cuts.
 
 ## Terrain
 
-Open **[Microvoxel Terrain](../microvoxel/Terrain.cmd)** or **[Traditional 3D Terrain](../traditional_3d/Terrain.cmd)**. Both survey the same 4 km × 4 km landscape. The generator and transfer rules are shared. Saves are separate. This is the first site in the [reference world](../../docs/todo/Consolidation_and_Integration_Plan.md). The woodland cabin and earlier labs have their own worlds.
+Open **[Microvoxel Terrain](../microvoxel/README.md)** or **[Traditional 3D Terrain](../traditional_3d/README.md)**. Both survey the same 4 km × 4 km landscape. The generator and transfer rules are shared. Saves are separate. This is the first site in the [reference world](../../docs/todo/Consolidation_and_Integration_Plan.md). The woodland cabin and earlier labs have their own worlds.
 
 **Eastern trails.** Press **'** to tour ten [seeded landmarks](../../benchmarks/results/WQ7_Landforms.md). Press **semicolon** to cycle through oak, ash, redwood, willow, pine, birch, fir, acacia and sedge. **H** hides the survey overlay. Trees and loose scree are scenery. You can still move through them. Set `SPATIAL_REGION_SEED=1` before launch for the eroded coast and exposed seabed. The standard seed is 3701. Press **3** for the chamber with a wide beam or **4** for the ore face with a close inspection light. **L** cycles intensity.
 
@@ -267,18 +267,18 @@ Use one writer per slot. Under `%LOCALAPPDATA%\SpatialEngine\Saves`, Terrain sto
 
 ## Sculpted objects
 
-Open [Tree in Microvoxel](../microvoxel/Tree.cmd) or [Tree in Traditional 3D](../traditional_3d/Tree.cmd). The [oak gallery](../../benchmarks/results/Sculpting_G3.md) compares the cuts. Choose **1** whole tree, **2** front, **3** roots, **4** knot, **5** rear, **6** bark or **7** crown. **8** shows nine trees. **9** visits the tree to the right. **4** returns to the original. Only the tree you carve changes.
+Open [Tree in Microvoxel](../microvoxel/README.md) or [Tree in Traditional 3D](../traditional_3d/README.md). The [oak gallery](../../benchmarks/results/Sculpting_G3.md) compares the cuts. Choose **1** whole tree, **2** front, **3** roots, **4** knot, **5** rear, **6** bark or **7** crown. **8** shows nine trees. **9** visits the tree to the right. **4** returns to the original. Only the tree you carve changes.
 
 Aim within 4 m. **X** scoops out a round hollow. **V** cuts a vertical channel with rounded ends. **T** cycles the radius from 12 to 20 to 5 cells. Try **4 T V** on a fresh oak and press **C** twice to see the curved surface normals. **Z** restores the entire selected tree when nearby. **B** switches between direct traversal and a mesh. Allow about a second for the first mesh. The removed volume includes partially cut cells. No detached stock enters the survey.
 
 **Keep the shavings.** In Tree press **4 T V Y** on an untouched oak to carve a cove and pack 375 g. **Z** refuses to restore wood while a packet is out. Press **Y** to unpack, then **Z** to return the wood. The [stock](../../benchmarks/results/Oak_Stock.md) stays with that tree across restarts. There is one packet slot per oak. Switching to a mesh can pause while the [renderer changes its allocation](../../benchmarks/results/Oak_Allocation.md).
 
-The [Microvoxel arch](../microvoxel/Sculpt.cmd), [Traditional 3D arch](../traditional_3d/Sculpt.cmd) and [previous trunk](../../benchmarks/results/Sculpting_G2.md) keep whole-cell cuts. Run `Play.cmd microvoxel sculpt-tree-g2` or `Play.cmd traditional_3d sculpt-tree-g2` to revisit that trunk. **4 X** cuts a pier or trunk. **Z** restores it. All three specimens use 7.8125 mm cells. Edits autosave separately under `Sculpt` (arch), `SculptTree2` (old trunk) or `SculptTree3` (oak), then `GridYard` or `MeshYard` in the [save directory](#save-slots).
+The [Microvoxel arch](../microvoxel/README.md), [Traditional 3D arch](../traditional_3d/README.md) and [previous trunk](../../benchmarks/results/Sculpting_G2.md) keep whole-cell cuts. Run `Play.cmd microvoxel sculpt-tree-g2` or `Play.cmd traditional_3d sculpt-tree-g2` to revisit that trunk. **4 X** cuts a pier or trunk. **Z** restores it. All three specimens use 7.8125 mm cells. Edits autosave separately under `Sculpt` (arch), `SculptTree2` (old trunk) or `SculptTree3` (oak), then `GridYard` or `MeshYard` in the [save directory](#save-slots).
 
 
 ## Natural Water Lab
 
-Open [Microvoxel](../microvoxel/NaturalWaterLab.cmd) or [Traditional 3D](../traditional_3d/NaturalWaterLab.cmd). You arrive 20 seconds after filling the valley. The 280 m³ of water is finite. Press **6** for the [channel](#channel-and-gate) or **7** for the [float tank](#float-tank). Switching starts a fresh scene. Follow the stream from the upper lake on the left to the waterfall above the lower lake. Watch the total as you change the terrain. It includes water in the air.
+Open [Microvoxel](../microvoxel/README.md) or [Traditional 3D](../traditional_3d/README.md). You arrive 20 seconds after filling the valley. The 280 m³ of water is finite. Press **6** for the [channel](#channel-and-gate) or **7** for the [float tank](#float-tank). Switching starts a fresh scene. Follow the stream from the upper lake on the left to the waterfall above the lower lake. Watch the total as you change the terrain. It includes water in the air.
 
 ![The two lakes and the winding channel between them](valley.png)
 
@@ -345,7 +345,7 @@ The 36 m flume starts at 2 s with 66 m³. **Fall** is the difference between the
 
 ## Impact Lab
 
-Open [Microvoxel](../microvoxel/ImpactLab.cmd) or [Traditional 3D](../traditional_3d/ImpactLab.cmd). Press **5**, then **J**. Both rows received the same strike. Step with **.** or press **P** to see the top striker rebound while the bottom row passes the strike down the line. The only change between rows is 30 mm of space between successive targets.
+Open [Microvoxel](../microvoxel/README.md) or [Traditional 3D](../traditional_3d/README.md). Press **5**, then **J**. Both rows received the same strike. Step with **.** or press **P** to see the top striker rebound while the bottom row passes the strike down the line. The only change between rows is 30 mm of space between successive targets.
 
 ![The upper striker rebounds while the end ball leaves the lower row](impact.png)
 
@@ -408,11 +408,11 @@ Press **6, P** to see fourteen balls support each other against the rails. Press
 
 ![Balls spreading as the upper layers lose support](pyramid.png)
 
-The four-second gravity trial uses four frictionless, inelastic substeps per tick. **Contacts** counts the latest loaded constraints including walls. **Resting** means the full group reused its support result. **Lost** includes numerical dissipation. The highlighted band marks the selected ball. **J** and **E** apply to the flight trials only. Both clients use the same [engine solver](../../benchmarks/results/Impact.md). The [tray query](../../src/region_support.cpp) takes fixed supporting faces from placed geometry. Releasing the inner rails removes their domain. The visible trim is shorter than the full-height logical rails for visibility.
+The four-second gravity trial uses four frictionless, inelastic substeps per tick. **Contacts** counts the latest loaded constraints including walls. **Resting** means the full group reused its support result. **Lost** includes numerical dissipation. The highlighted band marks the selected ball. **J** and **E** apply to the flight trials only. Both clients use the same [engine solver](../../benchmarks/results/Impact.md). The [tray query](../../engine/simulation/motion/region_support.cpp) takes fixed supporting faces from placed geometry. Releasing the inner rails removes their domain. The visible trim is shorter than the full-height logical rails for visibility.
 
 ## Governor Lab
 
-Launch [Microvoxel](../microvoxel/GovernorLab.cmd) or [Traditional 3D](../traditional_3d/GovernorLab.cmd). This is a separate experiment and save slot. The [original wheel](#waterwheel-lab) retains the short rack.
+Launch [Microvoxel](../microvoxel/README.md) or [Traditional 3D](../traditional_3d/README.md). This is a separate experiment and save slot. The [original wheel](#waterwheel-lab) retains the short rack.
 
 ![Centrifugal governor on the wheel shaft](governor.png)
 
@@ -435,7 +435,7 @@ The wheel can rotate continuously through a finite gate stroke. Water and power 
 
 ## Waterwheel Lab
 
-Launch [Microvoxel](../microvoxel/WaterwheelLab.cmd) or [Traditional 3D](../traditional_3d/WaterwheelLab.cmd). The lab opens paused on **2** with a **0.75 s** channel. Press **P** to start. Watch the blue gauge fill from Gate to Wheel while the receiving tank stays at 300 L. Press **Space** after the wheel picks up speed. Water already in flight keeps driving it after the gate closes. Stored spin can keep it moving even after the channel drains.
+Launch [Microvoxel](../microvoxel/README.md) or [Traditional 3D](../traditional_3d/README.md). The lab opens paused on **2** with a **0.75 s** channel. Press **P** to start. Watch the blue gauge fill from Gate to Wheel while the receiving tank stays at 300 L. Press **Space** after the wheel picks up speed. Water already in flight keeps driving it after the gate closes. Stored spin can keep it moving even after the channel drains.
 
 **C** resets the current trial and cycles through 0, 0.25, 0.75 and 1.50 seconds of transit. Number keys keep that delay. Try **6, P** at 0.75 s and watch the gate close and reopen. Press **C** twice to reach 0 s, then **P** to compare. The same weight holds the blade partway open. **Home** restores the launch setup. [Channel tests](../../benchmarks/results/Wheel_Channel.md).
 
@@ -457,7 +457,7 @@ In 6–9 the wheel is physically linked to a short rack stroke. It can turn only
 
 ## Sluice Lab
 
-Open [Microvoxel](../microvoxel/SluiceLab.cmd) or [Traditional 3D](../traditional_3d/SluiceLab.cmd). Each number key starts a paused trial. The name at the top identifies the starting setup. Read the line below it for the blade's current motion.
+Open [Microvoxel](../microvoxel/README.md) or [Traditional 3D](../traditional_3d/README.md). Each number key starts a paused trial. The name at the top identifies the starting setup. Read the line below it for the blade's current motion.
 
 ![A raised gate transferring water between two columns](sluice.png)
 
@@ -480,7 +480,7 @@ The cutaway shows two finite water columns, a blade and a counterweight linked 1
 
 ### Geared winch
 
-[Sluice Lab for Microvoxel](../microvoxel/SluiceLab.cmd) · [Traditional 3D](../traditional_3d/SluiceLab.cmd) · [Measurements](../../benchmarks/results/Winch.md)
+[Sluice Lab for Microvoxel](../microvoxel/README.md) · [Traditional 3D](../traditional_3d/README.md) · [Measurements](../../benchmarks/results/Winch.md)
 
 ![A hand crank driving the sluice through a small pinion and a large gear](winch.png)
 
@@ -495,7 +495,7 @@ The crank uses a prescribed torque. The two gears stay engaged, and the rack lin
 
 ## Lever Lab
 
-Open [Microvoxel](../microvoxel/LeverLab.cmd) or [Traditional 3D](../traditional_3d/LeverLab.cmd). Press **0** for the water counterweight, then **P**. Each side carries 2 L of water on a 4 kg carriage. The beam starts slightly tilted and holds there. Press **Space** to connect the vessels. The higher surface sends water to the lower one. That side gets heavier and drops, increasing the difference in height.
+Open [Microvoxel](../microvoxel/README.md) or [Traditional 3D](../traditional_3d/README.md). Press **0** for the water counterweight, then **P**. Each side carries 2 L of water on a 4 kg carriage. The beam starts slightly tilted and holds there. Press **Space** to connect the vessels. The higher surface sends water to the lower one. That side gets heavier and drops, increasing the difference in height.
 
 ![Water moving left through the line as the loaded beam tips](water-lever.png)
 
@@ -507,7 +507,7 @@ Open [Microvoxel](../microvoxel/LeverLab.cmd) or [Traditional 3D](../traditional
 
 ## Pipe Lab
 
-Open [Microvoxel](../microvoxel/PipeLab.cmd) or [Traditional 3D](../traditional_3d/PipeLab.cmd). Press **P** to run. Blue is cold water and orange is hot water. The moving arrows show displacement. **Net** counts signed litres toward the right. **Total** counts litres moved in both directions.
+Open [Microvoxel](../microvoxel/README.md) or [Traditional 3D](../traditional_3d/README.md). Press **P** to run. Blue is cold water and orange is hot water. The moving arrows show displacement. **Net** counts signed litres toward the right. **Total** counts litres moved in both directions.
 
 ![The warm front is partway down the pipe while the receiving tank still fills with cold water](pipe.png)
 
@@ -523,7 +523,7 @@ Open [Microvoxel](../microvoxel/PipeLab.cmd) or [Traditional 3D](../traditional_
 
 ## Spill Lab
 
-Open [Microvoxel](../microvoxel/SpillLab.cmd) or [Traditional 3D](../traditional_3d/SpillLab.cmd). Press **P** to release the water. Watch the tank level fall, the stream cross the gap and the two pools fill. The displayed litres include water in flight and in the overflow collector. The latter is off the table.
+Open [Microvoxel](../microvoxel/README.md) or [Traditional 3D](../traditional_3d/README.md). Press **P** to release the water. Watch the tank level fall, the stream cross the gap and the two pools fill. The displayed litres include water in flight and in the overflow collector. The latter is off the table.
 
 ![A partly emptied tank feeds the divided tray and two pools](spill.png)
 
@@ -536,7 +536,7 @@ Open [Microvoxel](../microvoxel/SpillLab.cmd) or [Traditional 3D](../traditional
 
 ## Traction Lab
 
-Open [Microvoxel](../microvoxel/TractionLab.cmd) or [Traditional 3D](../traditional_3d/TractionLab.cmd). Use the [shared controls](#spill-lab). Lane A is gold and B is teal. The face marks show rotation. The red arrow shows which way the bottom of the stone slips along the rail. The two grip numbers are the static and sliding coefficients.
+Open [Microvoxel](../microvoxel/README.md) or [Traditional 3D](../traditional_3d/README.md). Use the [shared controls](#spill-lab). Lane A is gold and B is teal. The face marks show rotation. The red arrow shows which way the bottom of the stone slips along the rail. The two grip numbers are the static and sliding coefficients.
 
 ![Backspin reverses the upper stone while the lower one still slides to the right](traction.png)
 
@@ -553,7 +553,7 @@ Open [Microvoxel](../microvoxel/TractionLab.cmd) or [Traditional 3D](../traditio
 
 ## Block Lab
 
-Launch [Microvoxel](../microvoxel/BlockLab.cmd) or [Traditional 3D](../traditional_3d/BlockLab.cmd). **P** runs the selected trial. Use **T** for one-tenth speed or **.** to advance one tick while paused. A small triangle on the front marks the selected sample. **Tab** switches samples.
+Launch [Microvoxel](../microvoxel/README.md) or [Traditional 3D](../traditional_3d/README.md). **P** runs the selected trial. Use **T** for one-tenth speed or **.** to advance one tick while paused. A small triangle on the front marks the selected sample. **Tab** switches samples.
 
 ![The wooden block carries a stone on a retractable shelf](blocks.png)
 
@@ -571,11 +571,11 @@ Launch [Microvoxel](../microvoxel/BlockLab.cmd) or [Traditional 3D](../tradition
 
 **V** cycles views. Drag or use arrows to orbit, **W / S** to zoom, **H** to hide diagnostics, **Home** to reset, **Esc** to exit. **F5 / F9** save and restore paused in the client's own BlockLab slot. Step once to refresh measurements after an edit or restore.
 
-Forces are tick averages. Support acts from below, On top measures load coming from above, Side is signed horizontal contact and Floor reads the bench alone. The grip and slide coefficients apply to horizontal contacts. The stops are smooth. The blocks translate with fixed orientation. Prescribed wind reaches each broad face independently. [Model](../../src/README.md#translating-blocks) · [Measurements](../../benchmarks/results/README.md#block-motion-and-rest)
+Forces are tick averages. Support acts from below, On top measures load coming from above, Side is signed horizontal contact and Floor reads the bench alone. The grip and slide coefficients apply to horizontal contacts. The stops are smooth. The blocks translate with fixed orientation. Prescribed wind reaches each broad face independently. [Model](../../engine/README.md#translating-blocks) · [Measurements](../../benchmarks/results/README.md#block-motion-and-rest)
 
 ## Mill Lab
 
-Launch [Microvoxel](../microvoxel/MillLab.cmd) or [Traditional 3D](../traditional_3d/MillLab.cmd). Press **P**. The rotor shaft drives a pair of wooden peg gears at right angles. The vertical shaft sweeps a radial axle around a stationary basin. The upright stone rolls on that axle. Watch the light stripe on the stone turn as it travels.
+Launch [Microvoxel](../microvoxel/README.md) or [Traditional 3D](../traditional_3d/README.md). Press **P**. The rotor shaft drives a pair of wooden peg gears at right angles. The vertical shaft sweeps a radial axle around a stationary basin. The upright stone rolls on that axle. Watch the light stripe on the stone turn as it travels.
 
 ![Wind-driven machine with a tail, turning head, peg wheels, upright shaft and stone](mill.png)
 
@@ -605,7 +605,7 @@ The wind is prescribed. Bearings and rolling at the centre of the tread are idea
 
 ## Yaw Lab
 
-Launch [Microvoxel](../microvoxel/YawLab.cmd) or [Traditional 3D](../traditional_3d/YawLab.cmd). **P** runs a head that can turn on its post while the sails spin on a horizontal axle. Press **V** for an overhead view. The gold pointer marks the front of the head. The mint pointer marks where the wind comes from. The arrows travel with the air.
+Launch [Microvoxel](../microvoxel/README.md) or [Traditional 3D](../traditional_3d/README.md). **P** runs a head that can turn on its post while the sails spin on a horizontal axle. Press **V** for an overhead view. The gold pointer marks the front of the head. The mint pointer marks where the wind comes from. The arrows travel with the air.
 
 ![A spinning rotor and offset vane on a vertical pivot](yaw.png)
 
@@ -627,7 +627,7 @@ The uniform wind is external. The surrounding shop is scenery. The vertical outp
 
 ## Sail Lab
 
-Launch [Microvoxel](../microvoxel/SailLab.cmd) or [Traditional 3D](../traditional_3d/SailLab.cmd). Press **P**. Wind pushes pitched wooden boards. The horizontal shaft pushes pegs on a vertical shaft carrying a stone wheel. Watch output work accumulate against the load. Red pegs show the strongest push in the last tick. A gap can open between pushes while the stone keeps turning.
+Launch [Microvoxel](../microvoxel/README.md) or [Traditional 3D](../traditional_3d/README.md). Press **P**. Wind pushes pitched wooden boards. The horizontal shaft pushes pegs on a vertical shaft carrying a stone wheel. Watch output work accumulate against the load. Red pegs show the strongest push in the last tick. A gap can open between pushes while the stone keeps turning.
 
 ![Sail Lab running the stone wheel with four pitched arms](sails.png)
 
@@ -648,7 +648,7 @@ Try **F** once to shelter half the rotor. Torque now changes as boards enter and
 
 ## Cross Lab
 
-Launch [Microvoxel](../microvoxel/CrossLab.cmd) or [Traditional 3D](../traditional_3d/CrossLab.cmd). Press **P** to start the horizontal shaft. Its upright wooden wheel pushes the dowels on a horizontal board below it. Watch the output turn on a vertical bearing.
+Launch [Microvoxel](../microvoxel/README.md) or [Traditional 3D](../traditional_3d/README.md). Press **P** to start the horizontal shaft. Its upright wooden wheel pushes the dowels on a horizontal board below it. Watch the output turn on a vertical bearing.
 
 ![Cross Lab showing the pegs under load in red](cross.png)
 
@@ -669,11 +669,11 @@ Launch [Microvoxel](../microvoxel/CrossLab.cmd) or [Traditional 3D](../tradition
 
 **V** cycles five views, including a close view of the crossing. **T** slows time, **H** hides the overlay and highlights. The remaining [Peg Lab controls](#peg-lab) apply. **F5 / F9** use a separate Cross Lab slot for each client. **Home** restores the regular perpendicular fixture.
 
-[Contact model](../../src/README.md#oriented-cylinders) · [Nine measured layouts](../../benchmarks/results/README.md#perpendicular-shafts)
+[Contact model](../../engine/README.md#oriented-cylinders) · [Nine measured layouts](../../benchmarks/results/README.md#perpendicular-shafts)
 
 ## Peg Lab
 
-Launch [Microvoxel](../microvoxel/PegLab.cmd) or [Traditional 3D](../traditional_3d/PegLab.cmd). Press **P** to run. Watch the cream arrows on the wooden faces and the accumulated turns under each RPM reading. Both shafts start at rest. The input has 5 N·m of drive and the output has 2 N·m of resistance.
+Launch [Microvoxel](../microvoxel/README.md) or [Traditional 3D](../traditional_3d/README.md). Press **P** to run. Watch the cream arrows on the wooden faces and the accumulated turns under each RPM reading. Both shafts start at rest. The input has 5 N·m of drive and the output has 2 N·m of resistance.
 
 ![Wooden peg wheels transmitting rotation in the Microvoxel client](pegs.png)
 
@@ -695,11 +695,11 @@ Launch [Microvoxel](../microvoxel/PegLab.cmd) or [Traditional 3D](../traditional
 - **L** cycles output resistance, **B** toggles the brake. **V** cycles views. Drag or use arrows to orbit, **W S** to zoom. **H** hides the HUD and contact marker.
 - **F5 / F9** save and restore the current trial in its own per-client slot. Restore pauses and clears the last tick's indicators. **Home** resets the lab. **Esc** exits.
 
-[Contact model](../../src/README.md#cylinder-contact) · [Measured trials](../../benchmarks/results/README.md#peg-wheels)
+[Contact model](../../engine/README.md#cylinder-contact) · [Measured trials](../../benchmarks/results/README.md#peg-wheels)
 
 ## Train Lab
 
-Open [Microvoxel](../microvoxel/TrainLab.cmd) or [Traditional 3D](../traditional_3d/TrainLab.cmd). Start paused with 18 teeth on the input A, 27 on the middle shaft B and 18 on output C. A has a 6 N·m drive and C has a 2 N·m load. Both contacts act on the same middle rotor. A and C normally turn the same way.
+Open [Microvoxel](../microvoxel/README.md) or [Traditional 3D](../traditional_3d/README.md). Start paused with 18 teeth on the input A, 27 on the middle shaft B and 18 on output C. A has a 6 N·m drive and C has a 2 N·m load. Both contacts act on the same middle rotor. A and C normally turn the same way.
 
 ![Train Lab with two teeth cut on C, A-B retaining its ratio and B-C pushing through the remaining teeth](train.png)
 
@@ -724,7 +724,7 @@ The top row shows actual remaining teeth, signed RPM, inertia and kinetic energy
 
 ## Contact Lab
 
-Open [Microvoxel](../microvoxel/ContactLab.cmd) or [Traditional 3D](../traditional_3d/ContactLab.cmd). Both start paused. The same iron and brass-coloured wheels as [Gear Lab](#gear-lab) can now turn independently. Only a push between their actual tooth profiles transmits torque. Compare the ideal pair below.
+Open [Microvoxel](../microvoxel/README.md) or [Traditional 3D](../traditional_3d/README.md). Both start paused. The same iron and brass-coloured wheels as [Gear Lab](#gear-lab) can now turn independently. Only a push between their actual tooth profiles transmits torque. Compare the ideal pair below.
 
 **Try adaptive contact.** Press **I**, **L** twice and **P**. The solver starts with the tooth profiles. Watch for **Retained** and **Tooth tests 0** as the mechanism settles. The transmission still reports torque and power. Press **R** to reverse and watch geometric contact take over. **I** toggles the experiment without restarting. Home restores the full-contact default.
 
@@ -758,7 +758,7 @@ The rotating geometry uses analytical profiles with recomputed mass and inertia.
 
 ## Gear Lab
 
-Launch [Microvoxel](../microvoxel/GearLab.cmd) or [Traditional 3D](../traditional_3d/GearLab.cmd). The standalone flywheel remains available below. Both start paused. Rebuild with `Build.ps1` once if the launchers find an older executable.
+Launch [Microvoxel](../microvoxel/README.md) or [Traditional 3D](../traditional_3d/README.md). The standalone flywheel remains available below. Both start paused. Rebuild with `Build.ps1` once if the launchers find an older executable.
 
 ![The iron input turns the slower brass-coloured wheel under a 9 N·m load](gears.png)
 
@@ -788,7 +788,7 @@ The mechanics model assumes fixed supports, parallel axes and an ideal mesh. Gea
 
 ## Mechanical Lab
 
-Open [Microvoxel](../microvoxel/MechanicalLab.cmd) or [Traditional 3D](../traditional_3d/MechanicalLab.cmd). Rebuild once with `Build.ps1` if an older executable is installed. The shaft starts paused with the drive engaged at +4 N·m. The gold housing is the drive, the front housing turns red under braking, and the two green supports hold the bearings. The rail ticks are 2 cm apart.
+Open [Microvoxel](../microvoxel/README.md) or [Traditional 3D](../traditional_3d/README.md). Rebuild once with `Build.ps1` if an older executable is installed. The shaft starts paused with the drive engaged at +4 N·m. The gold housing is the drive, the front housing turns red under braking, and the two green supports hold the bearings. The rail ticks are 2 cm apart.
 
 ![The signed RPM trace crosses zero after reversing the drive](flywheel.png)
 
@@ -807,11 +807,11 @@ Open [Microvoxel](../microvoxel/MechanicalLab.cmd) or [Traditional 3D](../tradit
 
 The cream index starts along local +X. Positive RPM turns toward local +Y. Viewing from the other end reverses the apparent sense. The graph samples signed speed at 10 Hz, with zero in the middle. At high speeds the painted index can look stationary or reversed between frames. Trust the signed reading. Revolutions show net displacement. Drive shows the selected torque even when disconnected. Brake and load show maximum resistance, while net torque includes actual static reactions. Motion query reports smoothed CPU evaluation time excluding geometry and drawing.
 
-Both presentations use [the same analytical assembly](../../src/README.md#supported-shaft). These are selectable machined shapes with an illustrative finish. The bevels, bolts and trim have no independent mass. The brake and bearing heat counters record energy awaiting any future thermal receiver.
+Both presentations use [the same analytical assembly](../../engine/README.md#supported-shaft). These are selectable machined shapes with an illustrative finish. The bevels, bolts and trim have no independent mass. The brake and bearing heat counters record energy awaiting any future thermal receiver.
 
 ## Air Lab
 
-Launch [Microvoxel AirLab.cmd](../microvoxel/AirLab.cmd) or [Traditional 3D AirLab.cmd](../traditional_3d/AirLab.cmd) after rebuilding. Each opens the same 6 m construction experiment with a lit fire and a sealed box. Three atmospheres advance together. **Q** cycles Series, Control and Experimental, even while paused. Press it twice from the starting view to see Experimental. Series tracks smoke on an independent grid. Control uses the original field. Experimental uses the newer [combustion solver](../../src/README.md#three-playable-atmospheres). Each owns its fuel, oxygen, soot and panel heat. Changes in the amount burned are part of the comparison.
+Launch [Microvoxel AirLab.cmd](../microvoxel/README.md) or [Traditional 3D AirLab.cmd](../traditional_3d/README.md) after rebuilding. Each opens the same 6 m construction experiment with a lit fire and a sealed box. Three atmospheres advance together. **Q** cycles Series, Control and Experimental, even while paused. Press it twice from the starting view to see Experimental. Series tracks smoke on an independent grid. Control uses the original field. Experimental uses the newer [combustion solver](../../engine/README.md#three-playable-atmospheres). Each owns its fuel, oxygen, soot and panel heat. Changes in the amount burned are part of the comparison.
 
 ![Two-way flow through an opening in the Microvoxel Air Lab](air-lab.png)
 
@@ -873,7 +873,7 @@ This is an orbit inspection tool for rectangular sheets, with no free walking or
 
 ![Microvoxel fire seen through the inlet with heat, fuel and a section through the chimney](wood-fire.png)
 
-Start [Microvoxel WoodFire.cmd](../microvoxel/WoodFire.cmd) or [Traditional 3D WoodFire.cmd](../traditional_3d/WoodFire.cmd). Rebuild first if you have older binaries. You start facing the inlet under a working shaft. The [Draft controls](#draft) still work.
+Start [Microvoxel WoodFire.cmd](../microvoxel/README.md) or [Traditional 3D WoodFire.cmd](../traditional_3d/README.md). Rebuild first if you have older binaries. You start facing the inlet under a working shaft. The [Draft controls](#draft) still work.
 
 1. Press **P** to pause. **M** moves between three 500 g bundles with 0%, 20% and 40% added water by total mass. At the same 4.5 kg/h feed limit and ample oxygen, compare the heat reaching the air. It falls from 12.60 to 9.69 to 6.78 kW as you swap. **R** cycles the feed limit through 1, 3 and 4.5 kg/h. Return to the first bundle and press **P** again.
 2. Press **3** to seal the fire and hold **Shift** for about 14 seconds. Watch oxygen and fire power fall. **Tab** steps through heat, soot and oxygen. The soot reading samples the column above the fire at 1.75 m and estimates light through one metre of that air. The chart stays at z = 3.25 m.
@@ -882,13 +882,13 @@ Start [Microvoxel WoodFire.cmd](../microvoxel/WoodFire.cmd) or [Traditional 3D W
 
 **Fire** shows gross release and **To air** shows the share entering the field. These rates use the current oxygen supply and remaining stock. The boundary readout measures the last completed step. Radiation, direct solid heating and drying are [accounted separately](../../docs/Environmental_and_Resource_Systems.md#emergent-world-scenarios). Only the air, oxygen and soot exchanges affect this experiment directly. Panels still exchange heat with air. The [large field benchmark](../../benchmarks/results/README.md#wood-fire-and-atmospheric-scale) tests a separate solver.
 
-The [R9a headless comparison](../../benchmarks/results/README.md#adaptive-cabin-boundaries) uses the same installed sheets through [DraftSite::panelGeometry](draft_site.cpp) in grid and mesh form. Its pressure, smoke and burner state stay separate. Wood Fire and Draft continue to use AirField with material heat storage.
+The [R9a headless comparison](../../benchmarks/results/README.md#adaptive-cabin-boundaries) uses the same installed sheets through [DraftSite::panelGeometry](../../game/terrain/draft_site.cpp) in grid and mesh form. Its pressure, smoke and burner state stay separate. Wood Fire and Draft continue to use AirField with material heat storage.
 
 ## Draft
 
 ![Air rising through a player-built shaft and a section through the air field](draft.png)
 
-Run [Microvoxel Draft.cmd](../microvoxel/Draft.cmd) or [Traditional 3D Draft.cmd](../traditional_3d/Draft.cmd). Build the current previews first if you have older binaries. This separate 6 × 6 × 6 m experiment starts with a lit fire on the open foundation. Every configuration uses the same atmosphere, finite fuel and timber inventory. The [cabin](#removable-wall) remains available for comparison.
+Run [Microvoxel Draft.cmd](../microvoxel/README.md) or [Traditional 3D Draft.cmd](../traditional_3d/README.md). Build the current previews first if you have older binaries. This separate 6 × 6 × 6 m experiment starts with a lit fire on the open foundation. Every configuration uses the same atmosphere, finite fuel and timber inventory. The [cabin](#removable-wall) remains available for comparison.
 
 1. Press **1** for a windbreak, then **2** for four walls. Compare the rising heat column with the open fire. **3** adds the roof. Hold **Shift** for about eight seconds to advance two simulated minutes. Watch the oxygen fall and the fire start losing power.
 2. **4** removes a low panel. **5** opens the opposite side. **G** switches wind on or off and **B** reverses it. The arrows on the section show signed face flow. Try changing the wind while watching the gaps.
@@ -913,7 +913,7 @@ See [what the field simulates](../../docs/Environmental_and_Resource_Systems.md#
 
 ## Removable wall
 
-Open [Microvoxel Wall.cmd](../microvoxel/Wall.cmd) or [Traditional 3D Wall.cmd](../traditional_3d/Wall.cmd). You start **paused** beside the west wall of house 03. The upper air already contains warm smoke. The door is shut, the opposite window is open and wind is blowing toward the west wall. **F5/F9** save and load the entire village in a separate WallTrial slot. Save before starting to repeat the same experiment.
+Open [Microvoxel Wall.cmd](../microvoxel/README.md) or [Traditional 3D Wall.cmd](../traditional_3d/README.md). You start **paused** beside the west wall of house 03. The upper air already contains warm smoke. The door is shut, the opposite window is open and wind is blowing toward the west wall. **F5/F9** save and load the entire village in a separate WallTrial slot. Save before starting to repeat the same experiment.
 
 1. Press **Space**. Look through the opening at the range, then at the pool of light on the grass. **P** starts time. Watch the upper smoke layer and the signed gap flow. **B** reverses the wind. An inlet can draw air in without emitting smoke. **H** hides the displays.
 2. Walk through the opening. Try reinstalling the panel with **Space** while standing in its way. Step clear to finish the move. **J** returns you to the west wall.
@@ -939,7 +939,7 @@ This is a placement experiment. Each house has one movable panel with two suppor
 
 ![Firelight in the doorway and lanterns along the street](night-village.png)
 
-Open [Microvoxel NightVillage.cmd](../microvoxel/NightVillage.cmd) or [Traditional 3D NightVillage.cmd](../traditional_3d/NightVillage.cmd). These start the modular village at night with full detail and 8 m regional visibility. They share its **F5/F9 save slot**. The original Village.cmd remains the earlier lighting control.
+Open [Microvoxel NightVillage.cmd](../microvoxel/README.md) or [Traditional 3D NightVillage.cmd](../traditional_3d/README.md). These start the modular village at night with full detail and 8 m regional visibility. They share its **F5/F9 save slot**. The original Village.cmd remains the earlier lighting control.
 
 1. Press **Home** to face house 03. Switch its lamp off with **L**. Walk up to the door and turn around to look down at the path. **O** lets the firelight through or blocks it. **F** extinguishes the fire. Try it with the door behind you.
 2. Press **F1** for the whole street grid. **F11** cycles **Tiles**, **All** and **Sky**. Tiles selects nearby sources from the regional index. All checks every source. Sky removes local spill on surfaces and smoke. The flames and lantern glass remain visible. All modes leave the simulation running unless you press **P**.
@@ -953,8 +953,8 @@ All 20 porch lamps and 20 fireplaces have persistent plot-based identities. Four
 
 | Scene | Microvoxel | Traditional 3D |
 | --- | --- | --- |
-| One cabin in the woodland clearing | [ModularCabin.cmd](../microvoxel/ModularCabin.cmd) | [ModularCabin.cmd](../traditional_3d/ModularCabin.cmd) |
-| Four streets with twenty working houses | [ModularVillage.cmd](../microvoxel/ModularVillage.cmd) | [ModularVillage.cmd](../traditional_3d/ModularVillage.cmd) |
+| One cabin in the woodland clearing | [ModularCabin.cmd](../microvoxel/README.md) | [ModularCabin.cmd](../traditional_3d/README.md) |
+| Four streets with twenty working houses | [ModularVillage.cmd](../microvoxel/README.md) | [ModularVillage.cmd](../traditional_3d/README.md) |
 
 These variants share the regular scenarios' controls and **save slots** within each game. **F5 overwrites the corresponding regular save**. The original Play.cmd and Village.cmd still show the earlier buildings.
 
@@ -962,11 +962,11 @@ These variants share the regular scenarios' controls and **save slots** within e
 - In the [village](#walk-the-village), press **F1** while walking for an [overhead view](modular-overview.png). Use arrows or drag to look around. The player stays put and every house keeps running. **P** pauses time. Press **F1** again to return.
 - **F6** cycles Full, CPU, GPU, GPU + LOD and four CPU region sizes (8, 16, 32 and 64 m). The regional paths reject groups before checking individual parts. GPU + LOD drops small details beyond 18 m. In the F1 overview this changes the whole village at once when cycling modes. Use **P** and **F11** to compare lighting at fixed detail. Devices without the required indirect draw features skip the two GPU selection modes. The panel counts pieces in the view frustum, including those behind walls. **F3** opens diagnostics, **F4** exports frames and **H** hides the walking HUD.
 
-The [kit](carpentry.cpp) assembles each building from voxel parts at 128 cells per metre, including rotated roof sections. This is a visual experiment. Picking, airflow, collision and shadows still use the existing coarse shapes. The working glass, removable boards, stove, bench, collector and landscape retain their existing representations. You can move the original construction pieces. The new shell has a fixed plan and cannot yet be dismantled. See [R5 evidence](../../tests/README.md#modular-village).
+The [kit](../../game/gameplay/carpentry.cpp) assembles each building from voxel parts at 128 cells per metre, including rotated roof sections. This is a visual experiment. Picking, airflow, collision and shadows still use the existing coarse shapes. The working glass, removable boards, stove, bench, collector and landscape retain their existing representations. You can move the original construction pieces. The new shell has a fixed plan and cannot yet be dismantled. See [R5 evidence](../../tests/README.md#modular-village).
 
 ## Stove yard
 
-Launch [Microvoxel Yard.cmd](../microvoxel/Yard.cmd) or [Traditional 3D Yard.cmd](../traditional_3d/Yard.cmd). The 100 stoves share the [cast iron model](../../examples/Cast_iron_stove.mvx). Cuts autosave separately for each game. **Z** restores the selected stove to its original condition and clears all of its cuts.
+Launch [Microvoxel Yard.cmd](../microvoxel/README.md) or [Traditional 3D Yard.cmd](../traditional_3d/README.md). The 100 stoves share the [cast iron model](../../examples/Cast_iron_stove.mvx). Cuts autosave separately for each game. **Z** restores the selected stove to its original condition and clears all of its cuts.
 
 1. Start on stove 05. Press **B** once for Greedy and **X** to cut at the crosshair. Press **T** to enlarge the tool and **X** again. Look through the hole and watch the shadows as you turn the sun with **J** or **K**.
 2. Press **]** to visit the next stove, then **[** to return. **8** shows the full yard. **9** moves to the far end, where the first row leaves the resident set. The private byte count drops when the damaged stove unloads.
@@ -989,7 +989,7 @@ This is a [geometry and streaming experiment](../../tests/README.md#stove-yard).
 
 ## Asset inspection
 
-Launch [Microvoxel Assets.cmd](../microvoxel/Assets.cmd) or [Traditional 3D Assets.cmd](../traditional_3d/Assets.cmd). Both run the same Vulkan inspection scene. The [stove](../../examples/Cast_iron_stove.mvx) and [castle wall](../../docs/research/README.md#castle-wall-baseline) retain their 7.8125 mm pitch. The wall spans 2 m and the stove spans 1.6875 m. The camera can pass through the models. Use **Home** to reset.
+Launch [Microvoxel Assets.cmd](../microvoxel/README.md) or [Traditional 3D Assets.cmd](../traditional_3d/README.md). Both run the same Vulkan inspection scene. The [stove](../../examples/Cast_iron_stove.mvx) and [castle wall](../../docs/research/README.md#castle-wall-baseline) retain their 7.8125 mm pitch. The wall spans 2 m and the stove spans 1.6875 m. The camera can pass through the models. Use **Home** to reset.
 
 ![Native stove and castle wall viewed from the courtyard](assets.png)
 
@@ -1020,7 +1020,7 @@ This experiment uses a static palette, including the colours under the grate. It
 
 ![House 03, neighbouring cabins and the village profiler](village.png)
 
-Run [Microvoxel Village.cmd](../microvoxel/Village.cmd) or [Traditional 3D Village.cmd](../traditional_3d/Village.cmd). The four streets have five houses each. You start by **03**. Houses 03, 08, 13 and 18 have open doors, full fuel and 250 g of water heating on the middle plate. The other sixteen start cold. Every house advances while you walk.
+Run [Microvoxel Village.cmd](../microvoxel/README.md) or [Traditional 3D Village.cmd](../traditional_3d/README.md). The four streets have five houses each. You start by **03**. Houses 03, 08, 13 and 18 have open doors, full fuel and 250 g of water heating on the middle plate. The other sixteen start cold. Every house advances while you walk.
 
 1. Press **M** to check house 03. **Tab** switches between the range and glass. Hold **X** in this view to advance the entire village at 10×. **M** returns to walking.
 2. Follow the street to the right until the house number changes to 04. Press **Home** to face this house from its approach. **O** opens its door. Enter with **W**. In **M**, use **2** to move the skillet to the hot plate, **W** to pour, **U** to load more fuel and **F** to light the fire.
@@ -1056,7 +1056,7 @@ To save while carrying, press **M** and **F5**. Use **M** and **F9** after a res
 
 ## Cast-iron range
 
-Launch [Microvoxel Range.cmd](../microvoxel/Range.cmd) or [Traditional 3D Range.cmd](../traditional_3d/Range.cmd). The fire starts lit with three 75 g portions, a cold skillet on the right and the door and window shut. The low wall intake and flue are open.
+Launch [Microvoxel Range.cmd](../microvoxel/README.md) or [Traditional 3D Range.cmd](../traditional_3d/README.md). The fire starts lit with three 75 g portions, a cold skillet on the right and the door and window shut. The low wall intake and flue are open.
 
 ![The iron range with the brass slider open](range.png)
 
@@ -1105,7 +1105,7 @@ The [containment trial](../../tests/README.md#liquid-containment) uses upright v
 
 ![Water flowing into the smaller vessel while the other sits on the rain stand](header-tank.png)
 
-Open [Microvoxel Range](../microvoxel/Range.cmd) or [Traditional 3D Range](../traditional_3d/Range.cmd). In a village, first use **M** to work at the current range.
+Open [Microvoxel Range](../microvoxel/README.md) or [Traditional 3D Range](../traditional_3d/README.md). In a village, first use **M** to work at the current range.
 
 1. Press **T** to inspect the outdoor tank and **5** to put the selected vessel below the tap. Press **]** once for a trickle and three more times for full flow. **[** closes one step. Watch the red handle and the level behind the graduations. Each mark is 6.25 cm.
 2. Press **B** to slide a board into the stream. The tank keeps draining and **Missed** rises. Remove the board and listen to the change as water hits the vessel. Once the vessel fills, extra water counts toward **Spill**. These totals include other missed drops and overflow in this house.
@@ -1117,7 +1117,7 @@ Each new tank starts with 4 L at 12 °C. Earlier range saves receive this starte
 
 ## Forge
 
-Launch [Microvoxel Forge.cmd](../microvoxel/Forge.cmd) or [Traditional 3D Forge.cmd](../traditional_3d/Forge.cmd). Both start paused. Four portions of wood have heated the iron on the pad for 210 simulated seconds with the door and window open. The fire is now out. The iron is about 894 °C and the wax is solid. The glow now follows [three temperature-dependent spectral samples](../../docs/Environmental_and_Resource_Systems.md#reversible-melting-and-visible-heat) and fades towards red as the iron cools. The 6 kW pad still represents a prescribed transfer experiment.
+Launch [Microvoxel Forge.cmd](../microvoxel/README.md) or [Traditional 3D Forge.cmd](../traditional_3d/README.md). Both start paused. Four portions of wood have heated the iron on the pad for 210 simulated seconds with the door and window open. The fire is now out. The iron is about 894 °C and the wax is solid. The glow now follows [three temperature-dependent spectral samples](../../docs/Environmental_and_Resource_Systems.md#reversible-melting-and-visible-heat) and fades towards red as the iron cools. The 6 kW pad still represents a prescribed transfer experiment.
 
 ![The hot iron illuminates the tray on the ledge](forge-rack.png)
 
@@ -1132,7 +1132,7 @@ The two stones start on 1, iron on 2 and the contained sample on 3. Each can mov
 
 ## Afterheat
 
-Launch [Microvoxel Afterheat.cmd](../microvoxel/Afterheat.cmd) or [Traditional 3D Afterheat.cmd](../traditional_3d/Afterheat.cmd). The game pauses with Stone C hot, the fire out and a gap of about 17 cm between the stone and copper.
+Launch [Microvoxel Afterheat.cmd](../microvoxel/README.md) or [Traditional 3D Afterheat.cmd](../traditional_3d/README.md). The game pauses with Stone C hot, the fire out and a gap of about 17 cm between the stone and copper.
 
 ![A hot stone warms copper after the fire goes out](afterheat.png)
 
@@ -1166,11 +1166,11 @@ Press **M** in the clearing to look closely at the fireplace. This camera works 
 4. Watch the signed copper rate in °C/s. Put a cool stone on top of the plate with **1 → 2**. The temperature can still be climbing while the rate falls. **V** opens the window and **O** opens the door. Check how the draft changes oxygen, fuel use and air temperature.
 5. In **M**, **F5** saves the cabin and **F9** restores it. Each game uses its own `.hearth` file. The save includes fuel and ignition, solid state, boards, openings, room layers, wall temperature, smoke and pending emissions, weather switches and collected rain. The walking character, breathing and pause state stay live. Move clear of the saved construction before loading. Old piece-only saves still restore just the four solids.
 
-The [hearth](hearth.cpp) has three ledge locations and a raised rack. The piece resting directly on the centre pad draws up to 6 kW in addition to any radiation it absorbs. The room receives the remaining share of the 21 kW fire. Oxygen and fuel availability scale all three contributions together. The [contact solver](../../src/README.md#contact-between-material-owners) measures adjoining material faces each tick. The readout sums absolute power across those contacts. Two pieces can touch at equal temperatures and exchange zero watts.
+The [hearth](../../game/gameplay/hearth.cpp) has three ledge locations and a raised rack. The piece resting directly on the centre pad draws up to 6 kW in addition to any radiation it absorbs. The room receives the remaining share of the 21 kW fire. Oxygen and fuel availability scale all three contributions together. The [contact solver](../../engine/README.md#contact-between-material-owners) measures adjoining material faces each tick. The readout sums absolute power across those contacts. Two pieces can touch at equal temperatures and exchange zero watts.
 
 ### Compare copper cooling
 
-Launch [Microvoxel Copper.cmd](../microvoxel/Copper.cmd) or [Traditional 3D Copper.cmd](../traditional_3d/Copper.cmd). The game runs 108 seconds of simulation and pauses just before the final move. The trial uses its own `CopperTrial` save folder under the normal save root.
+Launch [Microvoxel Copper.cmd](../microvoxel/README.md) or [Traditional 3D Copper.cmd](../traditional_3d/README.md). The game runs 108 seconds of simulation and pauses just before the final move. The trial uses its own `CopperTrial` save folder under the normal save root.
 
 1. Check **Copper** at the top left. Its signed °C/s reading shows how quickly it would change at the current temperatures, even while paused. **Contact** is net heat conducted into copper. **To air** is heat leaving copper for air. A negative reading means heat flows in the opposite direction. Direct pad heating is separate.
 2. Press **1 → 2**. The top stone is slightly cooler than the plate. It draws some heat, but covering the upper face saves even more heat. In this setup, copper warms faster.
@@ -1204,9 +1204,9 @@ Start in the clearing and press **Q**. The four horizontal oak planks to the rig
 4. **X** moves the whole set to the front fence if any boards remain in the wall. With the wall open, **X** fills it. Check the opening returns to zero, then walk through the cleared span. A blocked section move leaves every board in place.
 5. Use **F5** in the clearing to save the four boards and **F9** to load, including after restarting. Each game has a separate `.bay` file in the [save folder](#save-and-resume). Restoring through the player is rejected. The weather, player, fire and other controls keep their current values.
 
-The [workshop](workshop.cpp) uses four independently placed material assemblies. Each owns one solid support, a stable ID, density, heat capacity, conductivity and thermal state. Their poses determine occupancy. Both games derive geometry from those poses. The grid host uses aligned boxes and the mesh host uses triangles. Movement keeps the same material and stored energy. Boards start at 12 °C and remain insulated in this slice. The separate room model still has its own lumped thermal shell.
+The [workshop](../../game/gameplay/workshop.cpp) uses four independently placed material assemblies. Each owns one solid support, a stable ID, density, heat capacity, conductivity and thermal state. Their poses determine occupancy. Both games derive geometry from those poses. The grid host uses aligned boxes and the mesh host uses triangles. Movement keeps the same material and stored energy. Boards start at 12 °C and remain insulated in this slice. The separate room model still has its own lumped thermal shell.
 
-The 12 predefined sockets accept compatible boards within 10 m of the player. Installed fence planks and posts block walking. The cabin sill stays in place, so the wall gap is too high to walk through. The [wall scan](scene.cpp) measures paths through the four existing walls after a successful edit. Installed boards obstruct smoke and direct light. Free placement, structural load, arbitrary enclosure discovery and geometry-derived chimney routing remain future experiments.
+The 12 predefined sockets accept compatible boards within 10 m of the player. Installed fence planks and posts block walking. The cabin sill stays in place, so the wall gap is too high to walk through. The [wall scan](../../game/presentation/scene.cpp) measures paths through the four existing walls after a successful edit. Installed boards obstruct smoke and direct light. Free placement, structural load, arbitrary enclosure discovery and geometry-derived chimney routing remain future experiments.
 
 ## Live profiler
 
@@ -1295,7 +1295,7 @@ To compare window heights, start with a smoky cabin, turn off the fire, leave th
 
 The player samples smoke and oxygen 7 cm below eye height every simulation step. Smoke exposure accumulates separately from two recoverable strain readings. Smoke can cause coughing and redden the edges of the view. Low oxygen darkens and desaturates the edges. The stronger strain controls movement, with up to 32% slowdown. Moving outside into a plume still counts as smoke exposure. Home moves the player and preserves both strains. P freezes the atmosphere and recovery while allowing inspection.
 
-Each opening band exports tracer according to outward airflow and the smoke concentration at that height. The chimney also receives smoke captured directly at the hearth. Clouds start within the opening, rise beneath the roof and turn around the edge. The [plume model](../../src/aerosol.cpp) probes the local structural geometry for clearance. It tracks local clouds for up to seven seconds. Dispersed smoke remains in the accounting totals and no longer affects exposure.
+Each opening band exports tracer according to outward airflow and the smoke concentration at that height. The chimney also receives smoke captured directly at the hearth. Clouds start within the opening, rise beneath the roof and turn around the edge. The [plume model](../../engine/simulation/air/aerosol.cpp) probes the local structural geometry for clearance. It tracks local clouds for up to seven seconds. Dispersed smoke remains in the accounting totals and no longer affects exposure.
 
 ## Change the overhang
 
@@ -1351,7 +1351,7 @@ These controls apply inside the **K** ridge trial. The walking scene retains its
 |---|---|
 | ![One missing board on the painted grid screen](ridge-board.png) | ![Open painted mesh screen and wind trails](ridge-local.png) |
 
-The screen has its own stable ID and local index. Changing a board rebuilds that small part and measures its opening against the fixed surroundings. The connected rooms still respond together. Paint changes only the visible finish. **Rev** counts published changes, including moves and restarts. These edits last for the current trial. See [how the engine tracks changes](../../src/README.md#change-journal).
+The screen has its own stable ID and local index. Changing a board rebuilds that small part and measures its opening against the fixed surroundings. The connected rooms still respond together. Paint changes only the visible finish. **Rev** counts published changes, including moves and restarts. These edits last for the current trial. See [how the engine tracks changes](../../engine/README.md#change-journal).
 
 ### Move the uphill cabin
 
@@ -1366,7 +1366,7 @@ In the ridge trial, **M** toggles a 3 m shift toward negative world X. **Y** tog
 |---|---|
 | ![Smoke emerging from the original uphill window](ridge-before.png) | ![Turned cabin with the previous plume left in the air](ridge-moved.png) |
 
-The preview keeps the valley, terrace and editable screen in separate GPU hierarchies. The terrace and screen receive the same pose as the [simulation](../../src/README.md#air-and-moving-frames). Only the placement changes on M or Y. The experiment uses discrete moves and assumes the structure is stationary between them. It omits motion-induced wind, displacement of outdoor air and collisions during the move.
+The preview keeps the valley, terrace and editable screen in separate GPU hierarchies. The terrace and screen receive the same pose as the [simulation](../../engine/README.md#air-and-moving-frames). Only the placement changes on M or Y. The experiment uses discrete moves and assumes the structure is stationary between them. It omits motion-induced wind, displacement of outdoor air and collisions during the move.
 
 ### Reading the ridge instruments
 
@@ -1374,7 +1374,7 @@ The preview keeps the valley, terrace and editable screen in separate GPU hierar
 - **Smoke** shows the current inventories in relative units. **Outside to porch** counts smoke drawn from outdoor clouds. **Cabin in** includes repeat crossings and **Last step** gives gross intake per second over the last step. Closing the screen stops new outdoor intake. Smoke already behind the boards can still circulate. Compare **First arrival** after fresh starts with **R**.
 - The ambient start uses 12 °C and 20.9% oxygen. The warm test initializes the unlit uphill cabin at 28 °C and 16% oxygen so heat and gas exchange are easy to see without adding another fire. Its door and low intake remain open to the exterior.
 
-The [scenario](ridge.cpp) supplies measured opening bands to the [pressure network](../../src/README.md#connected-air-volumes). The porch is an effective 3.43 m³ volume. Its outside face stays in the model when all boards are removed. Sideways wind and flow through its roof are omitted. See the [controlled results](../../tests/README.md#connected-pressure-on-the-ridge).
+The [scenario](../../game/terrain/ridge.cpp) supplies measured opening bands to the [pressure network](../../engine/README.md#connected-air-volumes). The porch is an effective 3.43 m³ volume. Its outside face stays in the model when all boards are removed. Sideways wind and flow through its roof are omitted. See the [controlled results](../../tests/README.md#connected-pressure-on-the-ridge).
 
 ## Thermal lab
 
@@ -1389,11 +1389,11 @@ Press **J** from the clearing in either game. The clearing waits while a separat
 
 ![Triangle solid moved and turned, showing local thermal resolution](heat-detail.png)
 
-Each game supplies [the same material and forcing](heat_lab.cpp). The grid uses one filled box covering 2⁴² logical sites. The mesh uses 12 surface triangles and an explicit filled interior. The [engine](../../src/README.md#independent-thermal-regions) owns the field and energy budget. This isolated test uses synthetic material constants and a distributed heat sink. The cabin fireplace and air model remain separate.
+Each game supplies [the same material and forcing](../../game/laboratories/heat_lab.cpp). The grid uses one filled box covering 2⁴² logical sites. The mesh uses 12 surface triangles and an explicit filled interior. The [engine](../../engine/README.md#independent-thermal-regions) owns the field and energy budget. This isolated test uses synthetic material constants and a distributed heat sink. The cabin fireplace and air model remain separate.
 
 ### Heat array
 
-Press **J** then **A** in either game. Each insulated plate contains 16 × 16 heat stores. Neighbours on a plate conduct heat and each store exchanges heat with a prescribed 20 °C bath. A moving heater supplies 32 J per tick to each powered plate. The scale saturates at 68 °C. The [network](../../src/README.md#selective-heat-network) keeps the actual energy.
+Press **J** then **A** in either game. Each insulated plate contains 16 × 16 heat stores. Neighbours on a plate conduct heat and each store exchanges heat with a prescribed 20 °C bath. A moving heater supplies 32 J per tick to each powered plate. The scale saturates at 68 °C. The [network](../../engine/README.md#selective-heat-network) keeps the actual energy.
 
 ![The heat array with 16 powered plates among 32 and live workload counters](heat-array.png)
 
@@ -1415,7 +1415,7 @@ The automatic mode uses a full copy above 1/64 of the display values changed. Th
 
 ![The rotated mesh piece after cooling separately from the solid](cut-cooled.png)
 
-The [transfer service](../../src/README.md#material-transfer) preserves the current state of both parts. The displayed mass uses the experiment's synthetic density of 1 kg/m³. The bath acts throughout the selected material, independent of exposed area. Motion and reattachment are controlled by the host.
+The [transfer service](../../engine/README.md#material-transfer) preserves the current state of both parts. The displayed mass uses the experiment's synthetic density of 1 kg/m³. The bath acts throughout the selected material, independent of exposed area. Motion and reattachment are controlled by the host.
 
 ### Divide and rebuild
 
@@ -1435,18 +1435,18 @@ The [transfer service](../../src/README.md#material-transfer) preserves the curr
 
 Slots live in `%LOCALAPPDATA%\SpatialEngine\Saves` as `microvoxel.spmt` and `traditional_3d.spmt`. Set `SPATIAL_SAVE_DIR` to a separate directory for isolated tests. A new survey saves as SRV5 with district recipe 2. **F5** keeps a cut's shape and **F9** restores it. A preview is temporary. Earlier SRV5 surveys retain the first basin and its fixed opening. Start fresh for an adjustable crossing. SRV4 keeps Stone gates and its original lake, without Red Basin. Loading an older SRV1–3 file preserves its original GEO1 landscape, including the unmodified lake at **9**. Start a fresh session to explore the new geology. Back up the old slot before overwriting it. A placed world light persists. The handheld lamp and following mode reset on load.
 
-Use one writer per slot. A sibling `.pending` file belongs to the writer and is never a load candidate. The [format](../../src/README.md#material-checkpoints) preserves the experiment, controls, orbit and timing. Version 2 also stores the selected piece, size and individual movement controls. Both games can open version 1 slots. Saving upgrades the slot and older builds cannot reopen it. The slot excludes woodland state, window preferences and other games.
+Use one writer per slot. A sibling `.pending` file belongs to the writer and is never a load candidate. The [format](../../engine/README.md#material-checkpoints) preserves the experiment, controls, orbit and timing. Version 2 also stores the selected piece, size and individual movement controls. Both games can open version 1 slots. Saving upgrades the slot and older builds cannot reopen it. The slot excludes woodland state, window preferences and other games.
 
 ## Scope
 
-The [scene](scene.cpp) scans four defined wall panels up to 2.4 m high through the [shared engine](../../src/README.md). A clear ray must pass through the full wall depth. The window pane blocks air even though it transmits light. Named regions identify the door, window and intake. Up to four additional clear rectangles receive flow bands automatically. Removing boards only changes geometry. The chimney has its own vertical search channel, physical damper and authored outlet elevation. Arbitrary buildings, roof holes and player-sized breaches need further work.
+The [scene](../../game/presentation/scene.cpp) scans four defined wall panels up to 2.4 m high through the [shared engine](../../engine/README.md). A clear ray must pass through the full wall depth. The window pane blocks air even though it transmits light. Named regions identify the door, window and intake. Up to four additional clear rectangles receive flow bands automatically. Removing boards only changes geometry. The chimney has its own vertical search channel, physical damper and authored outlet elevation. Arbitrary buildings, roof holes and player-sized breaches need further work.
 
-The [clearing](clearing.cpp) configures the [environment module](../../src/README.md#environmental-module) to advance a 75 m³ room at 60 Hz with two internally mixed air layers. Wind pressure and buoyancy drive exchange through individual opening bands. The simulation uses an effective 24 m² floor area and a 6 m³ minimum per layer. The camera samples a 24 cm transition across the interface. A single wall temperature stores heat during the fire and releases it during cooldown.
+The [clearing](../../game/gameplay/clearing.cpp) configures the [environment module](../../engine/README.md#environmental-module) to advance a 75 m³ room at 60 Hz with two internally mixed air layers. Wind pressure and buoyancy drive exchange through individual opening bands. The simulation uses an effective 24 m² floor area and a 6 m³ minimum per layer. The camera samples a 24 cm transition across the interface. A single wall temperature stores heat during the fire and releases it during cooldown.
 
 Balanced air volume can carry different amounts of smoke and oxygen in and out. At full power, 0.24 m³/s outward flue flow captures all new open-hearth smoke. The enclosed range has a separate capture threshold. Required flow scales with power. Weaker draft lets the balance spill into the upper layer. Smoke already in the room still needs ventilation. The walking scene has one cabin. The ridge trial and a separate [headless comparison](../../tests/README.md#smoke-re-entry) connect two cabins outdoors. Exterior oxygen stays at 20.9% even inside smoke parcels. Tree harvesting, player oxygen consumption, local eddies, breathing injury, fire spread, tree shelter and downstream water flow remain open.
 
 Rain is a prescribed external supply at 1 mm/s for demonstration. A 0.125 m² collector receives 0.125 L/s and fills its 12 L capacity in 96 simulation seconds. Overflow accumulates separately. The water surface is a visual fill indicator. The cabin checkpoint, board-only layout and thermal lab use separate slots. Multiplayer and terrain editing in the cabin scene remain open. Try excavation in [Terrain](#terrain).
 
-The [Vulkan compute renderer](../../src/preview.cpp) traces a temporary hierarchy over the display geometry into a 1920 × 1080 buffer. Direct mode composites the CPU-generated HUD in compute and transfers the result to the swapchain. The fallback combines the readback and HUD into a retained bitmap. Both scale to fit with bars on resize. The lighting and collision proxies are local to this demonstration. The clearing uses a separate placement buffer for boards, hearth pieces and harvested wood. Other scene changes such as an opening door or rising bucket water still rebuild the fixed hierarchy. The internal view size remains fixed. The presentation shader does not decide gameplay hits.
+The [Vulkan compute renderer](../../client/renderer/vulkan/preview.cpp) traces a temporary hierarchy over the display geometry into a 1920 × 1080 buffer. Direct mode composites the CPU-generated HUD in compute and transfers the result to the swapchain. The fallback combines the readback and HUD into a retained bitmap. Both scale to fit with bars on resize. The lighting and collision proxies are local to this demonstration. The clearing uses a separate placement buffer for boards, hearth pieces and harvested wood. Other scene changes such as an opening door or rising bucket water still rebuild the fixed hierarchy. The internal view size remains fixed. The presentation shader does not decide gameplay hits.
 
 See [test instructions](../../tests/README.md) for scripted playthroughs and [build instructions](../../README.md#build-and-play) for a clean checkout.

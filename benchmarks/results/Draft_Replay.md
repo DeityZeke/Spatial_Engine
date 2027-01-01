@@ -10,7 +10,7 @@ The experiments use a level floor, prescribed wind and controlled building layou
 
 ## AIR-10 · Reopening a flue
 
-Two 1 m square shafts had low intakes and outlets 3 m above the floor. One outlet closed at 0.75 s, reopened at 1.5 s and the wind changed to −0.5 m/s at 2.25 s. For 60 steps the exact [regional cache](../../src/condensed_air.cpp) and full eight-sweep solve produced identical face flows, carrier masses, inventories and exports. Every tenth checkpoint also matched. The regional path retained 18 patch instances, woke 26 and skipped 1,130 pressure rows.
+Two 1 m square shafts had low intakes and outlets 3 m above the floor. One outlet closed at 0.75 s, reopened at 1.5 s and the wind changed to −0.5 m/s at 2.25 s. For 60 steps the exact [regional cache](../../engine/simulation/air/condensed_air.cpp) and full eight-sweep solve produced identical face flows, carrier masses, inventories and exports. Every tenth checkpoint also matched. The regional path retained 18 patch instances, woke 26 and skipped 1,130 pressure rows.
 
 The closed outlet passed zero flow. The reopened outlet reached 0.0217302 m³/s before the wind change. Peak absolute inlet pressure difference in the solver's relative units was 0.009106 in both runs. The replay inferred the difference across one 0.25 m² horizontal intake tile as `(flow − wind × area) × 0.5 / (6 × area)`. It checked both cells were 0.5 m wide and bounded all six possible donor outflows below the limiter. Absolute pressures and the private iteration history were unavailable.
 
@@ -18,7 +18,7 @@ With strong sources the distant trace refreshed on the reopening step even in a 
 
 ## AIR-11 · Wind and a barrier
 
-Sampling every 0.25 m across the empty interval at 0.75 m/s required zero [movement cells](../../src/implicit_flow.cpp) and zero ordinary heap calls. A 4 m wide, 3 m tall wall stopped normal flow on its face. The table shows axial velocities at 0.75 m height, with the side probe 0.25 m beyond the edge.
+Sampling every 0.25 m across the empty interval at 0.75 m/s required zero [movement cells](../../engine/simulation/air/implicit_flow.cpp) and zero ordinary heap calls. A 4 m wide, 3 m tall wall stopped normal flow on its face. The table shows axial velocities at 0.75 m height, with the side probe 0.25 m beyond the edge.
 
 | Padding m | Movement cells | 0.25 m behind, m/s | 1 m behind, m/s | Side, m/s |
 |---:|---:|---:|---:|---:|
@@ -31,13 +31,13 @@ The far probe retained the background wind. An independent six-face sum over 0.5
 
 ## AIR-12 · Heating and cooling
 
-In a 5 m cube a 3 m shaft received 420 J per 50 ms tick for 4 s, followed by 8 s without heating. [ThermalFlow](../../src/thermal_flow.cpp) used the previous accepted inventory. Initial draft was zero. Net exhaust peaked at 0.149103 m³/s and fell to 0.093674 m³/s. The open boundaries exported 2,736.27 J of 33,600 J added.
+In a 5 m cube a 3 m shaft received 420 J per 50 ms tick for 4 s, followed by 8 s without heating. [ThermalFlow](../../engine/simulation/heat/thermal_flow.cpp) used the previous accepted inventory. Initial draft was zero. Net exhaust peaked at 0.149103 m³/s and fell to 0.093674 m³/s. The open boundaries exported 2,736.27 J of 33,600 J added.
 
 Fresh and retained operators agreed within 10⁻⁹ m³/s at the outlet every tick, each with maximum cell imbalance 2.21 × 10⁻¹¹ m³/s. The retained operator built once. A separate basis trial reused 211 patterns with maximum relative residual 0.009888 against tolerance 0.01. Its worst outlet difference was 0.000551 m³/s. This last comparison started each tick from the fresh inventory and measures one-step error.
 
 ## AIR-13 · Smoke between buildings
 
-Two roofed rooms 12 m apart shared a [24 × 8 × 16 m atmosphere](../../src/shared_air.hpp). A 1 g tracer pulse carried 30 J in a 0.75 m/s wind. The receiving room exceeded 1 mg at 7.1 s and held 0.356569 g at its peak at 16.3 s. Removing both buildings at 18 s retired all movement regions while gas remained. By 25 s, 0.284927 g had left the world.
+Two roofed rooms 12 m apart shared a [24 × 8 × 16 m atmosphere](../../engine/simulation/air/shared_air.hpp). A 1 g tracer pulse carried 30 J in a 0.75 m/s wind. The receiving room exceeded 1 mg at 7.1 s and held 0.356569 g at its peak at 16.3 s. Removing both buildings at 18 s retired all movement regions while gas remained. By 25 s, 0.284927 g had left the world.
 
 The final metre used 0.5 m cells in uniform wind. Every tick's entire export matched the previous last half-metre inventory times 0.075 for both smoke and heat. This tests the world boundary independently of internal projection cuts. Rebuilding and persistent compact addressing agreed exactly on every room receipt and total export, with 115 splits and 58 merges each.
 
@@ -50,7 +50,7 @@ The [allocation meter](../allocation_meter.hpp) counted live ordinary C++ reques
 
 ## AIR-14 · An unobstructed 1 m/s wind
 
-The [translating box](../../src/drift_air.cpp) began with 1 g in a 0.5 m cube. The numerical control used 0.5 m donors and 0.25 s steps. Arrival required more than 1 mg in a 0.5 m probe. Each donor sent half of its contents forward every step. The resulting centre variance matched the binomial prediction of 0.0625 m² per step. Reported spread adds the within-cell variance of 0.25/12 m².
+The [translating box](../../engine/simulation/air/drift_air.cpp) began with 1 g in a 0.5 m cube. The numerical control used 0.5 m donors and 0.25 s steps. Arrival required more than 1 mg in a 0.5 m probe. Each donor sent half of its contents forward every step. The resulting centre variance matched the binomial prediction of 0.0625 m² per step. Reported spread adds the within-cell variance of 0.25/12 m².
 
 | Distance m | Box arrival s | Donor arrival s | Donor standard deviation at centre crossing, m |
 |---:|---:|---:|---:|

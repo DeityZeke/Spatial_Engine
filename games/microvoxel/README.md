@@ -1,17 +1,49 @@
-# Microvoxel game
+# microvoxel comparison profile
 
-[Play the grid clearing](Play.cmd) · [Terrain](Terrain.cmd) · [All launchers for both games](../README.md) · [Controls and limits](../clearing/README.md)
+[Game guide](../README.md) / [World Laboratory](../../docs/C3_Migration.md#shared-stations) / [Detailed controls](../clearing/README.md)
 
-Open [Impact Lab](ImpactLab.cmd) and press **0** for [moving material](../clearing/README.md#moving-material). Try [Natural Water Lab](NaturalWaterLab.cmd) with **9** for [drifting timber](../clearing/README.md#drifting-timber) or [Air Lab](AirLab.cmd) for [ventilation and smoke](../clearing/README.md#air-lab).
+Use the root Play.cmd with the following arguments. Both profiles run in the same executable. The shape choice applies to comparisons that support it. The ordinary game starts from the main menu without arguments.
 
-This consumer uses compact grid-aligned solids for the cabin and props with an experimental 7.8125 mm placement pitch. The long-term goal is a destructible sandbox with trillions of logically addressable cells at the [minimum grid scale](../../docs/Spatial_Addressing_and_Query_Contracts.md#2-aligned-grid-ownership). The [stove yard](../clearing/README.md#stove-yard) supports local edits to a shared asset. The [beam trial](../clearing/README.md#moving-material) preserves material and motion through a cut. General structural failure remains open.
-
-After reviewing the [workshop yard](../../examples/voxel_scale/index.html), the owner favours nominal **8 mm** for a visible voxel look and **4 mm** for a smoother finish. Compare selective slants, crisp creases and finer local detail if the cost is justified. The owner has left the resolution open. See [voxel asset research](../../docs/research/Voxel_Assets_and_Damage.md) for the candidate approaches.
-
-Follow the [visual direction](../../docs/Reference_Game_Design.md#pixelated-detail-and-natural-silhouettes) for fine pixel detail, organic shapes and deliberate edge treatment. Compare the silhouette from a distance and the material up close. The ridge trial's arch, stone courses and ivy are early studies.
-
-The [playable world](../../docs/Reference_Game_Design.md#playable-world-goal) should eventually let players build shelter, manage fire and change the landscape. Chopping a tree could expose fresh wood progressively, separate the crown and change shelter downwind.
-
-The [shared opening](../../docs/Verification_and_Benchmarking.md#shared-opening-fixture) and [clearing checks](../../tests/README.md#cabin-ventilation-check) exercise a one-cell change, partial openings and mixed blockers. A later edit test should cut an opening in a compact wall, fit a movable shutter, restore the cut and measure remaining storage and query work.
-
-Later, detach a piece, intercept it in flight, collect part of the deposit and revisit after a save. Check that material moves once and local edits persist. Report the [actual work and populations](../../docs/Verification_and_Benchmarking.md#population-accounting) behind the scene. The full-world capacity target remains unverified.
+| Former shortcut | Root command |
+|---|---|
+| Afterheat.cmd | `Play.cmd --afterheat` |
+| AirLab.cmd | `Play.cmd --air-lab` |
+| Assets.cmd | `Play.cmd --assets` |
+| BlockLab.cmd | `Play.cmd --block-lab` |
+| Connect.cmd | `Play.cmd --connect 37641` |
+| ContactLab.cmd | `Play.cmd --contact-lab` |
+| Copper.cmd | `Play.cmd --copper` |
+| CrossLab.cmd | `Play.cmd --cross-lab` |
+| Draft.cmd | `Play.cmd --draft` |
+| Embedded.cmd | `Play.cmd --embedded` |
+| Forge.cmd | `Play.cmd --forge` |
+| GearLab.cmd | `Play.cmd --gear-lab` |
+| Geography.cmd | `Play.cmd --geography` |
+| GovernorLab.cmd | `Play.cmd --governor-lab` |
+| Host.cmd | `Play.cmd --host 37641` |
+| ImpactLab.cmd | `Play.cmd --impact-lab` |
+| LeverLab.cmd | `Play.cmd --lever-lab` |
+| MechanicalLab.cmd | `Play.cmd --mechanical-lab` |
+| MillLab.cmd | `Play.cmd --mill-lab` |
+| ModularCabin.cmd | `Play.cmd --modular-cabin` |
+| ModularVillage.cmd | `Play.cmd --modular-village` |
+| NaturalWaterLab.cmd | `Play.cmd --natural-water-lab` |
+| NightVillage.cmd | `Play.cmd --night-village` |
+| PegLab.cmd | `Play.cmd --peg-lab` |
+| PipeLab.cmd | `Play.cmd --pipe-lab` |
+| Play.cmd | `Play.cmd --clearing` |
+| Range.cmd | `Play.cmd --range` |
+| SailLab.cmd | `Play.cmd --sail-lab` |
+| Sculpt.cmd | `Play.cmd --sculpt` |
+| SluiceLab.cmd | `Play.cmd --sluice-lab` |
+| SpillLab.cmd | `Play.cmd --spill-lab` |
+| Terrain.cmd | `Play.cmd --terrain` |
+| TractionLab.cmd | `Play.cmd --traction-lab` |
+| TrainLab.cmd | `Play.cmd --train-lab` |
+| Tree.cmd | `Play.cmd --sculpt-tree` |
+| Village.cmd | `Play.cmd --village` |
+| Wall.cmd | `Play.cmd --wall-trial` |
+| WaterwheelLab.cmd | `Play.cmd --waterwheel-lab` |
+| WoodFire.cmd | `Play.cmd --wood-fire` |
+| Yard.cmd | `Play.cmd --yard` |
+| YawLab.cmd | `Play.cmd --yaw-lab` |

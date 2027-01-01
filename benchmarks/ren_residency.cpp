@@ -87,6 +87,31 @@ void run(int pass,int extent){
     step("retire",-206,-15);
 }
 }
+#ifdef ASLW_DIAGNOSTICS
+#include <filesystem>
+namespace clearing::ui {
+std::string checkLevels() {
+    Window cold,cache;
+    Geology ground(4000);
+    auto move=[&](int x) {
+        auto pages=visit(cache,ground,x,-15,0,true);
+        visit(cold,ground,x,-15,0,false);
+        valid(cold.pages==cache.pages);
+        return pages.admitted;
+    };
+    auto initial=move(-206);
+    valid(initial==total && move(-206)==0 && ground.dig(-206,52,-15));
+    auto cut=move(-206);
+    valid(cut==pitchCount);
+    auto travel=move(-169);
+    move(-206);
+    valid(ground.replace(-206,52,-15) && move(-206)==pitchCount);
+    return "7 levels    "+std::to_string(initial)+" cold pages    0 steady\nCut    "+
+        std::to_string(cut)+" refreshed    Travel    "+std::to_string(travel)+
+        "\nAll pages match the independent rebuild.";
+}
+}
+#else
 int main()try{
     std::cout<<"extent_m,pass,step,phase,x,z,min_pitch_m,fixed_atlas_payload_B,cache_B,known_samples,shared_checks,"
                "fresh_pages,reused_path_admissions,fresh_us,retained_us,probes,missing,mean_abs_m,max_abs_m\n";
@@ -95,3 +120,4 @@ int main()try{
     std::cerr<<e.what()<<'\n';
     return 1;
 }
+#endif

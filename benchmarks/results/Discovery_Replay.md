@@ -1,6 +1,6 @@
 # Tower, cabin and moving cargo
 
-31 December 2026 · [World check](../../tests/discovery_replay.cpp) · [Region index](../../src/regions.hpp) · [Visibility](../../src/visibility.hpp) · [Candidate discovery](Spatial_Discovery.md)
+31 December 2026 · [World check](../../tests/discovery_replay.cpp) · [Region index](../../engine/spatial/regions.hpp) · [Visibility](../../engine/geometry/visibility.hpp) · [Candidate discovery](Spatial_Discovery.md)
 
 **Every grouped visibility mask and every cargo candidate set agreed with exhaustive tests.** The run used a generated WQ7 control and the seed 3701 microvoxel and traditional [Crown saves](Crown_Water.md). A real ModularVillage cabin and movable siding panel shared the survey frame for these headless queries. The cabin's local origin was placed at the accepted elevation at X −87 m, Z 640 m. This placement tests discovery only. The village keeps its own save and the trial makes no construction or foundation claim.
 

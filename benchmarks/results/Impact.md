@@ -1,10 +1,10 @@
 # M3b · Simultaneous impacts and first M3s support measurements
 
-27 December 2026, following 55b9195. [Play Impact Lab](../../games/clearing/README.md#impact-lab) · [Body API](../../src/rigid_body.hpp) · [Discovery and support](../../src/rigid_body.cpp) · [Island solver](../../src/contact_islands.cpp) · [Impact CSV](2026-12-27-m3b-impact.csv) · [Settling CSV](2026-12-27-m3b-settling.csv).
+27 December 2026, following 55b9195. [Play Impact Lab](../../games/clearing/README.md#impact-lab) · [Body API](../../engine/simulation/motion/rigid_body.hpp) · [Discovery and support](../../engine/simulation/motion/rigid_body.cpp) · [Island solver](../../engine/simulation/motion/contact_islands.cpp) · [Impact CSV](2026-12-27-m3b-impact.csv) · [Settling CSV](2026-12-27-m3b-settling.csv).
 
 **The 2,197-body lattice took 0.706 ms per tick on average but 11.71 ms at impact.** The 1,000-body settling run reached 18.69 ms. An unchanged resting population cost 0.102 ms per tick with reuse. These workloads exercise distinct paths. Budget for bursts as well as typical cost.
 
-These are the original M3b and early M3s timings. The subsequent [shared discovery comparison](Spatial_Discovery.md) measures four search methods after moving broad-phase work into spatial services. The [tray](../../games/clearing/impact_lab.cpp) now derives its plane constraints from fixed domain geometry. The original plane trial remains the control.
+These are the original M3b and early M3s timings. The subsequent [shared discovery comparison](Spatial_Discovery.md) measures four search methods after moving broad-phase work into spatial services. The [tray](../../game/laboratories/impact_lab.cpp) now derives its plane constraints from fixed domain geometry. The original plane trial remains the control.
 
 ## Simultaneous impacts
 

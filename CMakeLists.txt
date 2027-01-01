@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.20)
-project(SpatialEngine LANGUAGES CXX)
+project(SpatialEngine VERSION 0.1.0 LANGUAGES CXX)
+file(STRINGS engine/version.hpp version_line REGEX "^#define SPATIAL_ENGINE_VERSION")
+if(NOT version_line MATCHES "\"([0-9]+\\.[0-9]+\\.[0-9]+):[0-9]+\"" OR
+   NOT CMAKE_MATCH_1 STREQUAL PROJECT_VERSION)
+    message(FATAL_ERROR "Keep the engine feature version in sync with CMake")
+endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -9,27 +14,52 @@ endif()
 if(NOT MSVC)
     add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
-add_library(spatial src/summaries.cpp src/regions.cpp src/spatial.cpp src/surfaces.cpp src/partition.cpp src/domains.cpp src/changes.cpp src/save_file.cpp)
-target_include_directories(spatial PUBLIC src)
+add_library(spatial
+    engine/spatial/summaries.cpp engine/spatial/regions.cpp engine/spatial/spatial.cpp
+    engine/geometry/surfaces.cpp engine/geometry/partition.cpp engine/spatial/domains.cpp
+    engine/spatial/changes.cpp engine/persistence/save_file.cpp)
+target_include_directories(spatial PUBLIC engine engine/spatial engine/geometry engine/materials
+    engine/persistence engine/runtime engine/lighting engine/simulation/air engine/simulation/heat
+    engine/simulation/water engine/simulation/motion engine/simulation/mechanics)
+add_library(spatial_engine ALIAS spatial)
 find_package(Threads REQUIRED)
-add_library(spatial_schedule src/causal_schedule.cpp)
-target_include_directories(spatial_schedule PUBLIC src)
-add_library(record_delta src/record_delta.cpp)
-target_include_directories(record_delta PUBLIC src)
-add_library(peer_transport src/peer_transport.cpp)
-target_include_directories(peer_transport PUBLIC src)
+add_library(spatial_schedule engine/runtime/causal_schedule.cpp)
+target_include_directories(spatial_schedule PUBLIC engine/runtime)
+add_library(record_delta network/replication/record_delta.cpp)
+target_include_directories(record_delta PUBLIC network/replication engine/persistence engine/spatial)
+add_library(peer_transport network/transport/peer_transport.cpp)
+target_include_directories(peer_transport PUBLIC network/transport)
 if(WIN32)
     target_link_libraries(peer_transport PUBLIC ws2_32)
 endif()
 add_executable(panel_bench EXCLUDE_FROM_ALL benchmarks/panel.cpp)
 target_link_libraries(panel_bench PRIVATE spatial)
-target_sources(spatial PRIVATE src/space_poly.cpp src/space_graph.cpp src/reachable.cpp)
-add_library(spatial_environment src/fuel.cpp src/combustion_air.cpp src/oxygen_grid.cpp src/combustion_checkpoint.cpp src/implicit_flow.cpp src/thermal_flow.cpp src/shared_air.cpp src/drift_air.cpp src/condensed_air.cpp src/regional_air.cpp src/sparse_air.cpp src/air_field.cpp src/environment.cpp src/aerosol.cpp src/pressure.cpp src/thermal.cpp src/water.cpp src/basin.cpp src/spill.cpp src/water_line.cpp src/basin_spill.cpp src/heat_network.cpp src/transfer.cpp src/radiation.cpp src/checkpoint.cpp)
+target_sources(spatial PRIVATE engine/geometry/space_poly.cpp engine/geometry/space_graph.cpp engine/geometry/reachable.cpp)
+add_library(spatial_environment
+    engine/simulation/heat/fuel.cpp engine/simulation/heat/combustion_air.cpp
+    engine/simulation/heat/oxygen_grid.cpp engine/simulation/heat/combustion_checkpoint.cpp
+    engine/simulation/air/implicit_flow.cpp engine/simulation/heat/thermal_flow.cpp
+    engine/simulation/air/shared_air.cpp engine/simulation/air/drift_air.cpp
+    engine/simulation/air/condensed_air.cpp engine/simulation/air/regional_air.cpp
+    engine/simulation/air/sparse_air.cpp engine/simulation/air/air_field.cpp
+    engine/simulation/heat/environment.cpp engine/simulation/air/aerosol.cpp engine/simulation/air/pressure.cpp
+    engine/simulation/heat/thermal.cpp engine/simulation/water/water.cpp engine/simulation/water/basin.cpp
+    engine/simulation/water/spill.cpp engine/simulation/water/water_line.cpp
+    engine/simulation/water/basin_spill.cpp engine/simulation/heat/heat_network.cpp
+    engine/materials/transfer.cpp engine/simulation/heat/radiation.cpp engine/persistence/checkpoint.cpp)
 target_link_libraries(spatial_environment PUBLIC spatial)
-target_sources(spatial_environment PRIVATE src/sluice.cpp src/natural_water.cpp src/channel.cpp src/buoyancy.cpp src/basin_channel.cpp src/geology.cpp src/terrain_boundary.cpp src/terrain_water.cpp)
+target_sources(spatial_environment PRIVATE
+    engine/simulation/water/sluice.cpp engine/simulation/water/natural_water.cpp
+    engine/simulation/water/channel.cpp engine/simulation/water/buoyancy.cpp
+    engine/simulation/water/basin_channel.cpp)
+
+# The reference world binds physical services to the specific GEO1 recipe.
+add_library(riverlands_model game/generation/geology.cpp game/terrain/terrain_boundary.cpp game/terrain/terrain_water.cpp)
+target_include_directories(riverlands_model PUBLIC game/generation game/terrain)
+target_link_libraries(riverlands_model PUBLIC spatial_environment)
 add_library(valley_fixture EXCLUDE_FROM_ALL examples/valley.cpp examples/reach.cpp examples/float_tank.cpp examples/tailwater.cpp)
 target_include_directories(valley_fixture PUBLIC examples)
-target_link_libraries(valley_fixture PUBLIC spatial_environment)
+target_link_libraries(valley_fixture PUBLIC riverlands_model)
 add_executable(basin_channel_bench EXCLUDE_FROM_ALL benchmarks/basin_channel.cpp)
 target_link_libraries(basin_channel_bench PRIVATE valley_fixture)
 add_executable(natural_water_bench EXCLUDE_FROM_ALL benchmarks/natural_water.cpp)
@@ -40,12 +70,19 @@ add_executable(buoyancy_bench EXCLUDE_FROM_ALL benchmarks/buoyancy.cpp)
 target_link_libraries(buoyancy_bench PRIVATE valley_fixture)
 add_executable(sluice_bench EXCLUDE_FROM_ALL benchmarks/sluice.cpp)
 target_link_libraries(sluice_bench PRIVATE spatial_environment)
-add_library(spatial_mechanics src/mechanics.cpp src/block_motion.cpp src/traction.cpp src/lever.cpp src/gears.cpp src/tooth_contact.cpp src/rotor_contact.cpp src/gear_train.cpp src/cylinder_contact.cpp src/bearing_pair.cpp)
+add_library(spatial_mechanics
+    engine/simulation/mechanics/mechanics.cpp engine/simulation/mechanics/block_motion.cpp
+    engine/simulation/mechanics/traction.cpp engine/simulation/mechanics/lever.cpp
+    engine/simulation/mechanics/gears.cpp engine/simulation/mechanics/tooth_contact.cpp
+    engine/simulation/mechanics/rotor_contact.cpp engine/simulation/mechanics/gear_train.cpp
+    engine/simulation/mechanics/cylinder_contact.cpp engine/simulation/mechanics/bearing_pair.cpp)
 target_link_libraries(spatial_mechanics PUBLIC spatial)
-target_sources(spatial_mechanics PRIVATE src/peg_phase.cpp)
-add_library(spatial_rigid_body src/rigid_body.cpp src/contact_islands.cpp src/region_support.cpp src/local_support.cpp)
+target_sources(spatial_mechanics PRIVATE engine/simulation/mechanics/peg_phase.cpp)
+add_library(spatial_rigid_body
+    engine/simulation/motion/rigid_body.cpp engine/simulation/motion/contact_islands.cpp
+    engine/simulation/motion/region_support.cpp engine/simulation/motion/local_support.cpp)
 target_link_libraries(spatial_rigid_body PUBLIC spatial)
-add_library(spatial_motion src/moving_material.cpp src/activation.cpp)
+add_library(spatial_motion engine/simulation/motion/moving_material.cpp engine/runtime/activation.cpp)
 target_link_libraries(spatial_motion PUBLIC spatial_environment spatial_rigid_body)
 add_library(moving_fixture EXCLUDE_FROM_ALL examples/moving_fixture.cpp)
 target_include_directories(moving_fixture PUBLIC examples)
@@ -61,47 +98,49 @@ target_link_libraries(activation_bench PRIVATE drift_fixture)
 add_executable(geology_bench EXCLUDE_FROM_ALL benchmarks/geology.cpp)
 add_executable(strata_bench EXCLUDE_FROM_ALL benchmarks/strata.cpp)
 add_executable(ridge_bench EXCLUDE_FROM_ALL benchmarks/ridge.cpp)
-target_link_libraries(ridge_bench PRIVATE spatial_environment)
+target_link_libraries(ridge_bench PRIVATE riverlands_model)
 target_include_directories(ridge_bench PRIVATE examples)
 add_executable(mesa_bench EXCLUDE_FROM_ALL benchmarks/mesa.cpp)
-target_link_libraries(mesa_bench PRIVATE spatial_environment)
+target_link_libraries(mesa_bench PRIVATE riverlands_model)
 target_include_directories(mesa_bench PRIVATE examples)
 add_executable(profiles_bench EXCLUDE_FROM_ALL benchmarks/profiles.cpp)
-target_link_libraries(profiles_bench PRIVATE spatial_environment)
+target_link_libraries(profiles_bench PRIVATE riverlands_model)
 target_include_directories(profiles_bench PRIVATE examples)
-target_link_libraries(strata_bench PRIVATE spatial_environment)
+target_link_libraries(strata_bench PRIVATE riverlands_model)
 target_include_directories(strata_bench PRIVATE examples)
-target_link_libraries(geology_bench PRIVATE spatial_environment)
+target_link_libraries(geology_bench PRIVATE riverlands_model)
 add_executable(terrain_water_bench EXCLUDE_FROM_ALL benchmarks/terrain_water.cpp)
-target_link_libraries(terrain_water_bench PRIVATE spatial_environment)
+target_link_libraries(terrain_water_bench PRIVATE riverlands_model)
 add_executable(twin_pools_bench EXCLUDE_FROM_ALL benchmarks/twin_pools.cpp)
-target_link_libraries(twin_pools_bench PRIVATE spatial_environment)
-target_sources(spatial_environment PRIVATE src/terrain_current.cpp src/terrain_air.cpp)
-target_sources(spatial_environment PRIVATE src/strata.cpp src/rock_passage.cpp src/excavation.cpp src/strata_space.cpp)
-target_sources(spatial_environment PRIVATE src/space_flow.cpp)
+target_link_libraries(twin_pools_bench PRIVATE riverlands_model)
+target_sources(riverlands_model PRIVATE game/terrain/terrain_current.cpp game/terrain/terrain_air.cpp)
+target_sources(riverlands_model PRIVATE
+    game/terrain/strata.cpp game/terrain/rock_passage.cpp game/terrain/excavation.cpp
+    game/terrain/strata_space.cpp)
+target_sources(spatial_environment PRIVATE engine/simulation/water/space_flow.cpp)
 add_library(chamber_fixture examples/chamber_water.cpp)
 target_include_directories(chamber_fixture PUBLIC examples)
-target_link_libraries(chamber_fixture PUBLIC spatial_environment)
+target_link_libraries(chamber_fixture PUBLIC riverlands_model)
 add_executable(chamber_water_bench EXCLUDE_FROM_ALL benchmarks/chamber_water.cpp)
 target_link_libraries(chamber_water_bench PRIVATE chamber_fixture)
 add_library(landscape_fixture examples/landscape.cpp examples/landforms.cpp examples/uplift.cpp)
 add_executable(section_atlas EXCLUDE_FROM_ALL benchmarks/section_atlas.cpp)
 target_link_libraries(section_atlas PRIVATE landscape_fixture)
 target_include_directories(landscape_fixture PUBLIC examples)
-target_link_libraries(landscape_fixture PUBLIC spatial_environment)
+target_link_libraries(landscape_fixture PUBLIC riverlands_model)
 add_library(lakes_fixture examples/lakes.cpp)
 target_link_libraries(lakes_fixture PUBLIC landscape_fixture)
 add_library(dry_fork_fixture examples/dry_fork.cpp examples/delta.cpp examples/watershed.cpp examples/crown_water.cpp)
 add_executable(crown_water_bench EXCLUDE_FROM_ALL benchmarks/crown_water.cpp)
 target_link_libraries(crown_water_bench PRIVATE dry_fork_fixture)
 add_library(gallery_air_fixture examples/gallery_air.cpp)
-target_link_libraries(gallery_air_fixture PUBLIC spatial_environment)
+target_link_libraries(gallery_air_fixture PUBLIC riverlands_model)
 target_include_directories(gallery_air_fixture PUBLIC examples)
 add_executable(gallery_air_bench EXCLUDE_FROM_ALL benchmarks/gallery_air.cpp)
 target_link_libraries(gallery_air_bench PRIVATE gallery_air_fixture)
 add_library(watershed_fixture ALIAS dry_fork_fixture)
-target_sources(spatial_environment PRIVATE src/territories.cpp src/riverlands.cpp)
-add_library(territories_fixture ALIAS spatial_environment)
+target_sources(riverlands_model PRIVATE game/generation/territories.cpp game/generation/riverlands.cpp)
+add_library(territories_fixture ALIAS riverlands_model)
 add_library(delta_fixture ALIAS dry_fork_fixture)
 target_link_libraries(dry_fork_fixture PUBLIC lakes_fixture spatial_hydraulics)
 foreach(name landscape lakes dry_fork territories delta watershed)
@@ -110,24 +149,24 @@ foreach(name landscape lakes dry_fork territories delta watershed)
 endforeach()
 add_library(rock_fixture EXCLUDE_FROM_ALL examples/rock_site.cpp)
 target_include_directories(rock_fixture PUBLIC examples)
-target_link_libraries(rock_fixture PUBLIC spatial_environment)
+target_link_libraries(rock_fixture PUBLIC riverlands_model)
 add_executable(rock_site_bench EXCLUDE_FROM_ALL benchmarks/rock_site.cpp)
 target_link_libraries(rock_site_bench PRIVATE rock_fixture)
 
 add_executable(reach_bench EXCLUDE_FROM_ALL benchmarks/reach.cpp)
-target_link_libraries(reach_bench PRIVATE spatial_environment)
+target_link_libraries(reach_bench PRIVATE riverlands_model)
 add_executable(ren_residency_bench EXCLUDE_FROM_ALL benchmarks/ren_residency.cpp)
-target_link_libraries(ren_residency_bench PRIVATE spatial_environment)
+target_link_libraries(ren_residency_bench PRIVATE riverlands_model)
 add_executable(sculpt_bench EXCLUDE_FROM_ALL benchmarks/sculpt.cpp)
-target_link_libraries(sculpt_bench PRIVATE spatial_environment)
+target_link_libraries(sculpt_bench PRIVATE riverlands_model)
 add_executable(cap_water_bench EXCLUDE_FROM_ALL benchmarks/cap_water.cpp)
-target_link_libraries(cap_water_bench PRIVATE spatial_environment)
+target_link_libraries(cap_water_bench PRIVATE riverlands_model)
 add_executable(mutable_stock_bench EXCLUDE_FROM_ALL benchmarks/mutable_stock.cpp)
-target_link_libraries(mutable_stock_bench PRIVATE spatial_environment)
+target_link_libraries(mutable_stock_bench PRIVATE riverlands_model)
 add_executable(terrain_boundary_bench EXCLUDE_FROM_ALL benchmarks/terrain_boundary.cpp)
-target_link_libraries(terrain_boundary_bench PRIVATE spatial_environment)
+target_link_libraries(terrain_boundary_bench PRIVATE riverlands_model)
 add_executable(terrain_storage_bench EXCLUDE_FROM_ALL benchmarks/terrain_storage.cpp)
-target_link_libraries(terrain_storage_bench PRIVATE spatial_environment)
+target_link_libraries(terrain_storage_bench PRIVATE riverlands_model)
 add_executable(observation_bench EXCLUDE_FROM_ALL benchmarks/observation.cpp)
 target_link_libraries(observation_bench PRIVATE drift_fixture)
 add_executable(activation_staging_bench EXCLUDE_FROM_ALL benchmarks/activation_staging.cpp)
@@ -150,7 +189,7 @@ target_include_directories(rolling_bench PRIVATE examples)
 target_link_libraries(rolling_bench PRIVATE spatial_rigid_body)
 add_executable(shaft_network_bench EXCLUDE_FROM_ALL benchmarks/shaft_network.cpp)
 target_link_libraries(shaft_network_bench PRIVATE spatial_mechanics)
-add_library(spatial_hydraulics src/waterwheel.cpp)
+add_library(spatial_hydraulics engine/simulation/water/waterwheel.cpp)
 target_link_libraries(spatial_hydraulics PUBLIC spatial_environment spatial_mechanics)
 add_executable(lever_bench EXCLUDE_FROM_ALL benchmarks/lever.cpp)
 target_link_libraries(lever_bench PRIVATE spatial_mechanics)
@@ -168,7 +207,7 @@ add_executable(block_bench EXCLUDE_FROM_ALL benchmarks/block_motion.cpp)
 target_link_libraries(block_bench PRIVATE spatial_mechanics)
 add_executable(mechanics_bench EXCLUDE_FROM_ALL benchmarks/mechanics.cpp)
 target_link_libraries(mechanics_bench PRIVATE spatial_mechanics)
-add_library(spatial_lighting src/lighting.cpp)
+add_library(spatial_lighting engine/lighting/lighting.cpp)
 target_link_libraries(spatial_lighting PUBLIC spatial)
 add_executable(torch_bench EXCLUDE_FROM_ALL benchmarks/torches.cpp)
 target_link_libraries(torch_bench PRIVATE spatial_lighting)
@@ -209,35 +248,50 @@ target_link_libraries(fire_bench PRIVATE spatial_environment)
 # Standalone packed-address experiment. No engine or game dependencies.
 add_executable(spatial_prefix EXCLUDE_FROM_ALL benchmarks/spatial_prefix.cpp)
 add_executable(tower_bench EXCLUDE_FROM_ALL benchmarks/tower.cpp)
-target_link_libraries(tower_bench PRIVATE spatial_environment)
+target_link_libraries(tower_bench PRIVATE riverlands_model)
 target_include_directories(tower_bench PRIVATE examples)
 add_executable(union_cuts_bench EXCLUDE_FROM_ALL benchmarks/union_cuts.cpp)
-target_link_libraries(union_cuts_bench PRIVATE spatial_environment)
+target_link_libraries(union_cuts_bench PRIVATE riverlands_model)
 target_include_directories(union_cuts_bench PRIVATE examples)
 add_executable(space_read_bench EXCLUDE_FROM_ALL benchmarks/space_read.cpp)
-target_link_libraries(space_read_bench PRIVATE spatial_environment)
+target_link_libraries(space_read_bench PRIVATE riverlands_model)
 target_include_directories(space_read_bench PRIVATE examples)
 add_executable(wedge_cuts_bench EXCLUDE_FROM_ALL benchmarks/wedge_cuts.cpp)
-target_link_libraries(wedge_cuts_bench PRIVATE spatial_environment)
+target_link_libraries(wedge_cuts_bench PRIVATE riverlands_model)
 target_include_directories(wedge_cuts_bench PRIVATE examples)
 add_executable(chisel_bench EXCLUDE_FROM_ALL benchmarks/chisel.cpp)
-target_link_libraries(chisel_bench PRIVATE spatial_environment)
+target_link_libraries(chisel_bench PRIVATE riverlands_model)
 target_include_directories(chisel_bench PRIVATE examples)
 add_executable(stack_fit_bench EXCLUDE_FROM_ALL benchmarks/stack_fit.cpp)
-target_link_libraries(stack_fit_bench PRIVATE spatial_environment)
+target_link_libraries(stack_fit_bench PRIVATE riverlands_model)
 target_include_directories(stack_fit_bench PRIVATE examples)
 
-option(SPATIAL_CLEARING "Build the woodland reference scenario" ON)
+option(SPATIAL_CLEARING "Build A Simple Little World and its server" ON)
 if(SPATIAL_CLEARING)
-    add_library(clearing games/clearing/clearing.cpp games/clearing/scene.cpp games/clearing/ridge.cpp games/clearing/heat_lab.cpp games/clearing/workshop.cpp games/clearing/hearth.cpp games/clearing/cabin_save.cpp games/clearing/timber.cpp games/clearing/village.cpp)
-    target_sources(clearing PRIVATE games/clearing/water_kit.cpp games/clearing/inspection.cpp games/clearing/meshing.cpp games/clearing/yard.cpp games/clearing/carpentry.cpp games/clearing/panel_heat.cpp games/clearing/draft_site.cpp games/clearing/experimental_air.cpp games/clearing/mechanical_lab.cpp games/clearing/gear_lab.cpp games/clearing/train_lab.cpp games/clearing/peg_lab.cpp games/clearing/wind_trial.cpp games/clearing/yaw_lab.cpp games/clearing/mill_lab.cpp games/clearing/block_lab.cpp games/clearing/spill_lab.cpp games/clearing/lever_lab.cpp games/clearing/pipe_lab.cpp games/clearing/traction_lab.cpp)
-    target_include_directories(clearing PUBLIC games/clearing)
-    target_sources(clearing PRIVATE games/clearing/impact_lab.cpp games/clearing/natural_lab.cpp games/clearing/terrain.cpp games/clearing/forest.cpp)
-    target_sources(clearing PRIVATE games/clearing/flora.cpp games/clearing/ground_cover.cpp)
-    target_sources(clearing PRIVATE games/clearing/harvest.cpp games/clearing/log_packet.cpp games/clearing/timber_contact.cpp)
-    target_sources(clearing PRIVATE games/clearing/leaves.cpp games/clearing/litter_view.cpp)
-    target_sources(clearing PRIVATE games/clearing/terrain_skin.cpp)
-    target_sources(clearing PRIVATE games/clearing/geography.cpp games/clearing/uplands.cpp games/clearing/terrain_corners.cpp)
+    add_library(clearing
+        game/gameplay/clearing.cpp game/presentation/scene.cpp game/terrain/ridge.cpp game/laboratories/heat_lab.cpp
+        game/gameplay/workshop.cpp game/gameplay/hearth.cpp game/gameplay/cabin_save.cpp game/gameplay/timber.cpp
+        game/gameplay/village.cpp)
+    target_sources(clearing PRIVATE
+        game/gameplay/water_kit.cpp game/presentation/inspection.cpp game/presentation/meshing.cpp
+        game/gameplay/yard.cpp game/gameplay/carpentry.cpp game/gameplay/panel_heat.cpp game/terrain/draft_site.cpp
+        game/laboratories/experimental_air.cpp game/laboratories/mechanical_lab.cpp game/laboratories/gear_lab.cpp
+        game/laboratories/train_lab.cpp game/laboratories/peg_lab.cpp game/vegetation/wind_trial.cpp
+        game/laboratories/yaw_lab.cpp game/laboratories/mill_lab.cpp game/laboratories/block_lab.cpp
+        game/laboratories/spill_lab.cpp game/laboratories/lever_lab.cpp game/laboratories/pipe_lab.cpp
+        game/laboratories/traction_lab.cpp)
+    target_include_directories(clearing PUBLIC game/gameplay game/content game/laboratories game/vegetation
+        game/presentation game/runtime)
+    add_library(a_simple_little_world_game ALIAS clearing)
+    target_sources(clearing PRIVATE
+        game/laboratories/impact_lab.cpp game/laboratories/natural_lab.cpp game/terrain/terrain.cpp
+        game/vegetation/forest.cpp)
+    target_sources(clearing PRIVATE game/vegetation/flora.cpp game/vegetation/ground_cover.cpp)
+    target_sources(clearing PRIVATE
+        game/vegetation/harvest.cpp game/presentation/log_packet.cpp game/vegetation/timber_contact.cpp)
+    target_sources(clearing PRIVATE game/vegetation/leaves.cpp game/presentation/litter_view.cpp)
+    target_sources(clearing PRIVATE game/terrain/terrain_skin.cpp)
+    target_sources(clearing PRIVATE game/terrain/geography.cpp game/terrain/uplands.cpp game/terrain/terrain_corners.cpp)
     add_executable(fit_bench EXCLUDE_FROM_ALL benchmarks/fit.cpp)
     target_link_libraries(fit_bench PRIVATE clearing)
     add_executable(joint_bench EXCLUDE_FROM_ALL benchmarks/joint.cpp)
@@ -257,12 +311,32 @@ if(SPATIAL_CLEARING)
     target_link_libraries(sculpt_population_bench PRIVATE clearing)
     add_executable(block_trial_bench EXCLUDE_FROM_ALL benchmarks/block_trials.cpp)
     target_link_libraries(block_trial_bench PRIVATE clearing)
-    target_sources(clearing PRIVATE games/clearing/sluice_lab.cpp games/clearing/wheel_lab.cpp)
+    target_sources(clearing PRIVATE game/laboratories/sluice_lab.cpp game/laboratories/wheel_lab.cpp)
     target_link_libraries(clearing PUBLIC Threads::Threads spatial_hydraulics chamber_fixture dry_fork_fixture gallery_air_fixture)
-    add_library(shared_session games/clearing/shared_world.cpp games/clearing/world_image.cpp games/clearing/local_fields.cpp games/clearing/session_net.cpp games/clearing/server_loop.cpp)
-    target_link_libraries(shared_session PUBLIC clearing spatial_schedule peer_transport record_delta Threads::Threads)
-    add_executable(spatial_server games/clearing/server_main.cpp)
+    add_library(shared_session server/application/shared_world.cpp server/application/server_loop.cpp
+        network/replication/world_image.cpp network/replication/local_fields.cpp network/session/session_net.cpp
+        game/laboratories/stations.cpp game/laboratories/replay_station.cpp game/laboratories/living_sites.cpp)
+    target_include_directories(shared_session PUBLIC server/application network/session network/replication)
+    target_link_libraries(shared_session PUBLIC clearing spatial_motion spatial_schedule peer_transport record_delta Threads::Threads)
+    add_executable(spatial_server apps/server_main.cpp)
     target_link_libraries(spatial_server PRIVATE shared_session)
+    set_target_properties(spatial_server PROPERTIES OUTPUT_NAME Spatial_Server)
+    if(WIN32 AND NOT CMAKE_CROSSCOMPILING AND CMAKE_BUILD_TYPE STREQUAL "Release")
+        add_executable(prepare_forest tools/prepare_forest.cpp)
+        target_link_libraries(prepare_forest PRIVATE clearing)
+        set(pack "${CMAKE_CURRENT_BINARY_DIR}/forest.asl")
+        set(manifest "${CMAKE_CURRENT_BINARY_DIR}/forest_manifest.hpp")
+        add_custom_command(OUTPUT "${pack}" "${manifest}"
+            COMMAND "$<TARGET_FILE:prepare_forest>" "${pack}"
+            COMMAND "${CMAKE_COMMAND}" "-Dpack=${pack}" "-Dheader=${manifest}"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/forest_manifest.cmake"
+            DEPENDS prepare_forest cmake/forest_manifest.cmake VERBATIM)
+        add_library(prepared_forest game/content/forest_pack.cpp "${manifest}" "${pack}")
+        target_include_directories(prepared_forest PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+        target_link_libraries(prepared_forest PUBLIC clearing PRIVATE bcrypt)
+        target_compile_definitions(prepared_forest INTERFACE ASLW_LOAD_PACK)
+        target_link_libraries(spatial_server PRIVATE prepared_forest)
+    endif()
     add_executable(shared_observer_bench EXCLUDE_FROM_ALL benchmarks/shared_observers.cpp)
     target_link_libraries(shared_observer_bench PRIVATE shared_session)
     add_executable(regional_session_bench EXCLUDE_FROM_ALL benchmarks/regional_session.cpp)
@@ -335,12 +409,16 @@ if(SPATIAL_CLEARING)
 endif()
 
 include(CTest)
+if(BUILD_TESTING)
+    add_test(NAME source_boundaries COMMAND "${CMAKE_COMMAND}" -P tests/boundaries.cmake
+             WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+endif()
 foreach(trial address ray bits evidence)
     set(provider spatial)
     if(trial STREQUAL "address")
         set(provider landscape_fixture)
     elseif(trial STREQUAL "bits")
-        set(provider spatial_environment)
+        set(provider riverlands_model)
     elseif(trial STREQUAL "evidence")
         set(provider watershed_fixture)
     endif()
@@ -362,6 +440,11 @@ if(SPATIAL_CLEARING)
         add_executable(forest_tests tests/forest.cpp)
         target_link_libraries(forest_tests PRIVATE clearing)
         add_test(NAME forest COMMAND forest_tests)
+        if(TARGET prepared_forest)
+            add_executable(forest_pack_tests tests/forest_pack.cpp)
+            target_link_libraries(forest_pack_tests PRIVATE prepared_forest)
+            add_test(NAME forest_pack COMMAND forest_pack_tests "${pack}")
+        endif()
         add_executable(land_skin_tests tests/land_skin.cpp)
         target_link_libraries(land_skin_tests PRIVATE clearing)
         add_test(NAME land_skin COMMAND land_skin_tests)
@@ -392,7 +475,13 @@ if(SPATIAL_CLEARING)
         add_executable(shared_session_tests tests/shared_session.cpp)
         target_link_libraries(shared_session_tests PRIVATE shared_session)
         add_test(NAME shared_session COMMAND shared_session_tests)
+        foreach(suite IN ITEMS shared_stations replay_station)
+            add_executable(${suite}_tests tests/${suite}.cpp)
+            target_link_libraries(${suite}_tests PRIVATE shared_session)
+            add_test(NAME ${suite} COMMAND ${suite}_tests)
+        endforeach()
         add_executable(forest_compare benchmarks/forest_compare.cpp)
+        target_include_directories(forest_compare PRIVATE game/runtime game/terrain game/content game/vegetation)
         target_link_libraries(forest_compare PRIVATE landscape_fixture Threads::Threads)
         add_test(NAME forest_silhouettes COMMAND forest_compare --check)
         add_test(NAME forest_sprays COMMAND forest_compare --sprays)
@@ -450,17 +539,17 @@ if(BUILD_TESTING)
     target_link_libraries(activation_tests PRIVATE drift_fixture)
     add_test(NAME activation COMMAND activation_tests)
     add_executable(geology_tests tests/geology.cpp)
-    target_link_libraries(geology_tests PRIVATE spatial_environment)
+    target_link_libraries(geology_tests PRIVATE riverlands_model)
     add_test(NAME geology COMMAND geology_tests)
     add_executable(strata_tests tests/strata.cpp)
-    target_link_libraries(strata_tests PRIVATE spatial_environment)
+    target_link_libraries(strata_tests PRIVATE riverlands_model)
     target_include_directories(strata_tests PRIVATE examples)
     add_test(NAME strata COMMAND strata_tests)
     add_executable(rock_beds_tests tests/rock_beds.cpp)
-    target_link_libraries(rock_beds_tests PRIVATE spatial_environment)
+    target_link_libraries(rock_beds_tests PRIVATE riverlands_model)
     add_test(NAME rock_beds COMMAND rock_beds_tests)
     add_executable(passage_tests tests/passage.cpp)
-    target_link_libraries(passage_tests PRIVATE spatial_environment)
+    target_link_libraries(passage_tests PRIVATE riverlands_model)
     target_include_directories(passage_tests PRIVATE examples)
     add_test(NAME passage COMMAND passage_tests)
     foreach(suite IN ITEMS space_poly space_graph)
@@ -471,7 +560,7 @@ if(BUILD_TESTING)
     foreach(suite IN ITEMS opening basin_quality inclined ridge stations folds profiles stack_fit strata_cell union_cuts strata_band wedge_cuts
                            strata_space space_read reachable space_flow)
         add_executable(${suite}_tests tests/${suite}.cpp)
-        target_link_libraries(${suite}_tests PRIVATE spatial_environment)
+        target_link_libraries(${suite}_tests PRIVATE riverlands_model)
         target_include_directories(${suite}_tests PRIVATE examples)
         add_test(NAME ${suite} COMMAND ${suite}_tests)
     endforeach()
@@ -502,38 +591,39 @@ if(BUILD_TESTING)
     add_executable(watershed_allocation_tests tests/watershed_allocation.cpp)
     target_link_libraries(watershed_allocation_tests PRIVATE watershed_fixture)
     add_test(NAME watershed_allocation COMMAND watershed_allocation_tests)
-    target_link_libraries(terrain_water_tests PRIVATE spatial_environment)
+    target_link_libraries(terrain_water_tests PRIVATE riverlands_model)
     add_test(NAME terrain_water COMMAND terrain_water_tests)
     add_executable(twin_pools_tests tests/twin_pools.cpp)
-    target_link_libraries(twin_pools_tests PRIVATE spatial_environment)
+    target_link_libraries(twin_pools_tests PRIVATE riverlands_model)
     add_test(NAME twin_pools COMMAND twin_pools_tests)
     add_executable(pacing_tests tests/pacing.cpp)
-    target_include_directories(pacing_tests PRIVATE src games/clearing)
+    target_include_directories(pacing_tests PRIVATE client/diagnostics client/renderer/vulkan)
+    target_link_libraries(pacing_tests PRIVATE spatial)
     add_test(NAME pacing COMMAND pacing_tests)
     add_executable(terrain_air_tests tests/terrain_air.cpp)
     target_include_directories(terrain_air_tests PRIVATE examples)
-    target_link_libraries(terrain_air_tests PRIVATE spatial_environment)
+    target_link_libraries(terrain_air_tests PRIVATE riverlands_model)
     add_test(NAME terrain_air COMMAND terrain_air_tests)
     add_executable(rock_site_tests tests/rock_site.cpp)
     target_link_libraries(rock_site_tests PRIVATE rock_fixture)
     add_test(NAME rock_site COMMAND rock_site_tests)
     add_executable(reach_tests tests/reach.cpp)
-    target_link_libraries(reach_tests PRIVATE spatial_environment)
+    target_link_libraries(reach_tests PRIVATE riverlands_model)
     add_test(NAME reach COMMAND reach_tests)
     add_executable(sculpt_tests tests/sculpt.cpp)
-    target_link_libraries(sculpt_tests PRIVATE spatial_environment)
+    target_link_libraries(sculpt_tests PRIVATE riverlands_model)
     add_test(NAME sculpt COMMAND sculpt_tests)
     add_executable(cap_water_tests tests/cap_water.cpp)
-    target_link_libraries(cap_water_tests PRIVATE spatial_environment)
+    target_link_libraries(cap_water_tests PRIVATE riverlands_model)
     add_test(NAME cap_water COMMAND cap_water_tests)
     add_executable(mutable_stock_tests tests/mutable_stock.cpp)
-    target_link_libraries(mutable_stock_tests PRIVATE spatial_environment)
+    target_link_libraries(mutable_stock_tests PRIVATE riverlands_model)
     add_test(NAME mutable_stock COMMAND mutable_stock_tests)
     add_executable(terrain_boundary_tests tests/terrain_boundary.cpp)
-    target_link_libraries(terrain_boundary_tests PRIVATE spatial_environment)
+    target_link_libraries(terrain_boundary_tests PRIVATE riverlands_model)
     add_test(NAME terrain_boundary COMMAND terrain_boundary_tests)
     add_executable(terrain_storage_tests tests/terrain_storage.cpp)
-    target_link_libraries(terrain_storage_tests PRIVATE spatial_environment)
+    target_link_libraries(terrain_storage_tests PRIVATE riverlands_model)
     add_test(NAME terrain_storage COMMAND terrain_storage_tests)
     add_executable(observation_tests tests/observation.cpp)
     target_link_libraries(observation_tests PRIVATE drift_fixture)
@@ -778,6 +868,10 @@ if(BUILD_TESTING)
         target_link_libraries(wall_trial_tests PRIVATE clearing)
         add_test(NAME wall_trial COMMAND wall_trial_tests)
         add_executable(carpentry_tests tests/carpentry.cpp)
+        foreach(view_test IN ITEMS wall_trial carpentry)
+            target_include_directories(${view_test}_tests PRIVATE client/presentation client/renderer/vulkan)
+        endforeach()
+        target_include_directories(audio_replay_tests PRIVATE client/audio)
         target_link_libraries(carpentry_tests PRIVATE clearing)
         add_test(NAME carpentry COMMAND carpentry_tests)
         if(WIN32)
@@ -790,15 +884,17 @@ if(BUILD_TESTING)
         target_link_libraries(meshing_tests PRIVATE clearing)
         add_test(NAME meshing COMMAND meshing_tests "${CMAKE_CURRENT_SOURCE_DIR}")
         add_executable(clearing_tests tests/clearing.cpp)
+        target_include_directories(clearing_tests PRIVATE client/audio)
         target_link_libraries(clearing_tests PRIVATE clearing)
         add_test(NAME clearing COMMAND clearing_tests)
         add_executable(village_tests tests/village.cpp)
+        target_include_directories(village_tests PRIVATE client/presentation client/renderer/vulkan)
         target_link_libraries(village_tests PRIVATE clearing)
         add_test(NAME village COMMAND village_tests)
     endif()
 endif()
 
-option(SPATIAL_PREVIEW "Build the Windows clearing previews" ${WIN32})
+option(SPATIAL_PREVIEW "Build the Windows Vulkan client" ${WIN32})
 if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
     if(NOT WIN32)
         message(FATAL_ERROR "Use -DSPATIAL_PREVIEW=OFF outside Windows")
@@ -814,20 +910,21 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
     set(terrain_shader "${CMAKE_CURRENT_BINARY_DIR}/terrain.spv")
     set(geography_shader "${CMAKE_CURRENT_BINARY_DIR}/geography.spv")
     add_custom_command(OUTPUT "${geography_shader}"
-        COMMAND "${GLSL_VALIDATOR}" -V "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/geography.comp" -o "${geography_shader}"
-        DEPENDS games/clearing/geography.comp games/clearing/chart.glsl games/clearing/pixel.glsl VERBATIM)
-    set(terrain_sources games/clearing/terrain.comp games/clearing/forest.glsl games/clearing/ground_cover.glsl games/clearing/litter_view.glsl games/clearing/fork.glsl games/clearing/terrain_push.glsl games/clearing/grove_bins.glsl
-        games/clearing/rock_view.glsl games/clearing/strata_view.glsl games/clearing/chart.glsl
-        games/clearing/chisel.glsl games/clearing/pixel.glsl)
+        COMMAND "${GLSL_VALIDATOR}" -V "${CMAKE_CURRENT_SOURCE_DIR}/client/renderer/shaders/geography.comp" -o "${geography_shader}"
+        DEPENDS client/renderer/shaders/geography.comp client/renderer/shaders/chart.glsl client/renderer/shaders/pixel.glsl VERBATIM)
+    set(terrain_sources client/renderer/shaders/terrain.comp client/renderer/shaders/forest.glsl client/renderer/shaders/ground_cover.glsl client/renderer/shaders/litter_view.glsl client/renderer/shaders/fork.glsl client/renderer/shaders/terrain_push.glsl client/renderer/shaders/grove_bins.glsl
+        client/renderer/shaders/rock_view.glsl client/renderer/shaders/strata_view.glsl client/renderer/shaders/chart.glsl
+        client/renderer/shaders/chisel.glsl client/renderer/shaders/pixel.glsl)
     set(shared_shader "${CMAKE_CURRENT_BINARY_DIR}/shared.spv")
+    list(APPEND terrain_sources client/renderer/shaders/instrument.glsl)
     set(bin_shaders)
     # Diagnostic variants replace the colour buffer with exact work counts.
     # Keep these off the normal build and out of performance runs.
     add_custom_target(grove_counts
         COMMAND "${GLSL_VALIDATOR}" -V ${terrain_flags} -DSCREEN_BINS=1 -DGROVE_COUNTS=1
-            "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/terrain.comp" -o "${CMAKE_CURRENT_BINARY_DIR}/count-screen.spv"
+            "${CMAKE_CURRENT_SOURCE_DIR}/client/renderer/shaders/terrain.comp" -o "${CMAKE_CURRENT_BINARY_DIR}/count-screen.spv"
         COMMAND "${GLSL_VALIDATOR}" -V ${terrain_flags} -DCANOPY_BINS=1 -DGROVE_COUNTS=1
-            "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/terrain.comp" -o "${CMAKE_CURRENT_BINARY_DIR}/count-canopy.spv"
+            "${CMAKE_CURRENT_SOURCE_DIR}/client/renderer/shaders/terrain.comp" -o "${CMAKE_CURRENT_BINARY_DIR}/count-canopy.spv"
         DEPENDS ${terrain_sources} VERBATIM)
     foreach(variant IN ITEMS grove_bins terrain-bins shared-bins terrain-canopy shared-canopy)
         set(output "${CMAKE_CURRENT_BINARY_DIR}/${variant}.spv")
@@ -842,61 +939,62 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
             list(APPEND options -DSHARED_SURVEY=1)
         endif()
         add_custom_command(OUTPUT "${output}"
-            COMMAND "${GLSL_VALIDATOR}" -V ${terrain_flags} ${options} "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/${input}" -o "${output}"
-            DEPENDS ${terrain_sources} games/clearing/grove_bins.comp VERBATIM)
+            COMMAND "${GLSL_VALIDATOR}" -V ${terrain_flags} ${options} "${CMAKE_CURRENT_SOURCE_DIR}/client/renderer/shaders/${input}" -o "${output}"
+            DEPENDS ${terrain_sources} client/renderer/shaders/grove_bins.comp VERBATIM)
         list(APPEND bin_shaders "${output}")
     endforeach()
     add_custom_command(OUTPUT "${shared_shader}"
-        COMMAND "${GLSL_VALIDATOR}" -V ${terrain_flags} -DSHARED_SURVEY=1 "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/terrain.comp" -o "${shared_shader}"
+        COMMAND "${GLSL_VALIDATOR}" -V ${terrain_flags} -DSHARED_SURVEY=1 "${CMAKE_CURRENT_SOURCE_DIR}/client/renderer/shaders/terrain.comp" -o "${shared_shader}"
         DEPENDS ${terrain_sources} VERBATIM)
     add_custom_target(survey_rays
-        COMMAND "${GLSL_VALIDATOR}" -V ${terrain_flags} -DSURVEY_RAYS=1 "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/terrain.comp"
+        COMMAND "${GLSL_VALIDATOR}" -V ${terrain_flags} -DSURVEY_RAYS=1 "${CMAKE_CURRENT_SOURCE_DIR}/client/renderer/shaders/terrain.comp"
             -o "${CMAKE_CURRENT_BINARY_DIR}/survey-rays.spv"
         DEPENDS ${terrain_sources} VERBATIM)
     add_custom_command(OUTPUT "${terrain_shader}"
-        COMMAND "${GLSL_VALIDATOR}" -V ${terrain_flags} "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/terrain.comp" -o "${terrain_shader}"
+        COMMAND "${GLSL_VALIDATOR}" -V ${terrain_flags} "${CMAKE_CURRENT_SOURCE_DIR}/client/renderer/shaders/terrain.comp" -o "${terrain_shader}"
         DEPENDS ${terrain_sources} VERBATIM)
     set(shader "${CMAKE_CURRENT_BINARY_DIR}/woodland.spv")
     set(inspection "${CMAKE_CURRENT_BINARY_DIR}/inspection.spv")
     set(raster)
     foreach(stage vert frag comp)
-        set(input "games/clearing/surface.${stage}")
+        set(input "client/renderer/shaders/surface.${stage}")
         if(stage STREQUAL comp)
-            set(input games/clearing/inspection.comp)
+            set(input client/renderer/shaders/inspection.comp)
         endif()
         set(output "${CMAKE_CURRENT_BINARY_DIR}/surface.${stage}.spv")
         add_custom_command(OUTPUT "${output}"
             COMMAND "${GLSL_VALIDATOR}" -V -DRASTER=1 "${CMAKE_CURRENT_SOURCE_DIR}/${input}" -o "${output}"
-            DEPENDS "${input}" games/clearing/pixel.glsl VERBATIM)
+            DEPENDS "${input}" client/renderer/shaders/pixel.glsl VERBATIM)
         list(APPEND raster "${output}")
         set(output "${CMAKE_CURRENT_BINARY_DIR}/yard.${stage}.spv")
         add_custom_command(OUTPUT "${output}"
             COMMAND "${GLSL_VALIDATOR}" -V -DRASTER=1 -DYARD=1 "${CMAKE_CURRENT_SOURCE_DIR}/${input}" -o "${output}"
-            DEPENDS "${input}" games/clearing/pixel.glsl VERBATIM)
+            DEPENDS "${input}" client/renderer/shaders/pixel.glsl VERBATIM)
         list(APPEND raster "${output}")
     endforeach()
     foreach(stage vert frag cull comp)
-        set(input "games/clearing/modules.vert")
+        set(input "client/renderer/shaders/modules.vert")
         if(stage STREQUAL comp)
-            set(input games/clearing/woodland.comp)
+            set(input client/renderer/shaders/woodland.comp)
         elseif(stage STREQUAL cull)
-            set(input games/clearing/modules.cull.comp)
+            set(input client/renderer/shaders/modules.cull.comp)
         elseif(stage STREQUAL frag)
-            set(input games/clearing/surface.frag)
+            set(input client/renderer/shaders/surface.frag)
         endif()
         set(output "${CMAKE_CURRENT_BINARY_DIR}/modules.${stage}.spv")
         add_custom_command(OUTPUT "${output}"
             COMMAND "${GLSL_VALIDATOR}" -V -DMODULES=1 "${CMAKE_CURRENT_SOURCE_DIR}/${input}" -o "${output}"
-            DEPENDS "${input}" games/clearing/pixel.glsl games/clearing/modules.glsl games/clearing/lights.glsl VERBATIM)
+            DEPENDS "${input}" client/renderer/shaders/pixel.glsl client/renderer/shaders/modules.glsl client/renderer/shaders/lights.glsl VERBATIM)
         list(APPEND raster "${output}")
     endforeach()
     add_custom_command(OUTPUT "${inspection}"
-        COMMAND "${GLSL_VALIDATOR}" -V "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/inspection.comp" -o "${inspection}"
-        DEPENDS games/clearing/inspection.comp games/clearing/pixel.glsl VERBATIM)
+        COMMAND "${GLSL_VALIDATOR}" -V "${CMAKE_CURRENT_SOURCE_DIR}/client/renderer/shaders/inspection.comp" -o "${inspection}"
+        DEPENDS client/renderer/shaders/inspection.comp client/renderer/shaders/pixel.glsl VERBATIM)
     add_custom_command(OUTPUT "${shader}"
-        COMMAND "${GLSL_VALIDATOR}" -V "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/woodland.comp" -o "${shader}"
-        DEPENDS games/clearing/woodland.comp games/clearing/pixel.glsl VERBATIM)
-    add_library(preview src/preview.cpp)
+        COMMAND "${GLSL_VALIDATOR}" -V "${CMAKE_CURRENT_SOURCE_DIR}/client/renderer/shaders/woodland.comp" -o "${shader}"
+        DEPENDS client/renderer/shaders/woodland.comp client/renderer/shaders/pixel.glsl VERBATIM)
+    add_library(preview client/renderer/vulkan/preview.cpp)
+    target_include_directories(preview PUBLIC client/renderer/vulkan)
     target_link_libraries(preview PUBLIC spatial)
     set(bits_shader "${CMAKE_CURRENT_BINARY_DIR}/sx_bits.spv")
     add_custom_command(OUTPUT "${bits_shader}"
@@ -921,29 +1019,31 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
     set(hit_shader "${CMAKE_CURRENT_BINARY_DIR}/fit_hits.spv")
     add_custom_command(OUTPUT "${hit_shader}"
         COMMAND "${GLSL_VALIDATOR}" -V "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/fit_hits.comp" -o "${hit_shader}"
-        DEPENDS benchmarks/fit_hits.comp games/clearing/chart.glsl VERBATIM)
+        DEPENDS benchmarks/fit_hits.comp client/renderer/shaders/chart.glsl VERBATIM)
     add_executable(fit_hits EXCLUDE_FROM_ALL benchmarks/fit_hits.cpp "${hit_shader}")
     target_link_libraries(fit_hits PRIVATE preview clearing user32)
     set(chisel_shader "${CMAKE_CURRENT_BINARY_DIR}/chisel_hits.spv")
     add_custom_command(OUTPUT "${chisel_shader}"
         COMMAND "${GLSL_VALIDATOR}" -V "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/chisel_hits.comp" -o "${chisel_shader}"
-        DEPENDS benchmarks/chisel_hits.comp games/clearing/strata_view.glsl games/clearing/chart.glsl games/clearing/chisel.glsl VERBATIM)
+        DEPENDS benchmarks/chisel_hits.comp client/renderer/shaders/strata_view.glsl client/renderer/shaders/chart.glsl client/renderer/shaders/chisel.glsl VERBATIM)
     add_executable(chisel_hits EXCLUDE_FROM_ALL benchmarks/chisel_hits.cpp "${chisel_shader}")
     target_link_libraries(chisel_hits PRIVATE preview clearing user32)
     set(joint_shader "${CMAKE_CURRENT_BINARY_DIR}/joint_hits.spv")
     add_custom_command(OUTPUT "${joint_shader}"
         COMMAND "${GLSL_VALIDATOR}" -V -DFORMATION_LAB "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/fit_hits.comp" -o "${joint_shader}"
-        DEPENDS benchmarks/fit_hits.comp games/clearing/chart.glsl VERBATIM)
+        DEPENDS benchmarks/fit_hits.comp client/renderer/shaders/chart.glsl VERBATIM)
     add_executable(joint_hits EXCLUDE_FROM_ALL benchmarks/joint_hits.cpp "${joint_shader}")
     target_link_libraries(joint_hits PRIVATE preview clearing user32)
-    add_library(clearing_host games/clearing/windows.cpp ${bin_shaders} "${shared_shader}" "${terrain_shader}" "${geography_shader}" "${shader}" "${inspection}" ${raster})
+    add_library(clearing_host client/application/windows.cpp ${bin_shaders} "${shared_shader}" "${terrain_shader}" "${geography_shader}" "${shader}" "${inspection}" ${raster})
+    target_include_directories(clearing_host PRIVATE client/audio client/diagnostics client/presentation
+        client/input client/laboratories client/ui client/session)
     target_link_libraries(clearing_host PRIVATE preview shared_session gdi32 user32 psapi winmm)
     if(MINGW AND VK_INCLUDE)
         find_program(DLLTOOL NAMES llvm-dlltool REQUIRED)
         set(lib "${CMAKE_CURRENT_BINARY_DIR}/vulkan.a")
         add_custom_command(OUTPUT "${lib}"
-            COMMAND "${DLLTOOL}" -m i386:x86-64 -d "${CMAKE_CURRENT_SOURCE_DIR}/src/vulkan.def" -l "${lib}"
-            DEPENDS src/vulkan.def VERBATIM)
+            COMMAND "${DLLTOOL}" -m i386:x86-64 -d "${CMAKE_CURRENT_SOURCE_DIR}/client/renderer/vulkan/vulkan.def" -l "${lib}"
+            DEPENDS client/renderer/vulkan/vulkan.def VERBATIM)
         add_custom_target(loader DEPENDS "${lib}")
         add_dependencies(preview loader)
         target_link_libraries(preview PRIVATE "${lib}")
@@ -954,11 +1054,38 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
         target_link_libraries(preview PRIVATE Vulkan::Vulkan)
     endif()
     include(cmake/ren_comparison.cmake)
-    foreach(game microvoxel traditional_3d)
-        add_executable(${game} games/${game}/main.cpp)
-        target_link_libraries(${game} PRIVATE clearing_host clearing)
-        if(CMAKE_CONFIGURATION_TYPES)
+    # Interactive comparisons reuse the numerical and rendering controls
+    # directly, with no child executables, live-world access or save slots.
+    add_library(technical_controls client/diagnostics/technical.cpp
+        benchmarks/sx_ray.cpp benchmarks/sx_bits.cpp benchmarks/ren_comparison.cpp
+        benchmarks/ren_residency.cpp tests/pitch_replay.cpp tests/stream_replay.cpp
+        tests/socket_replay.cpp tests/combined_replay.cpp ${ren_shaders} "${bits_shader}")
+    target_compile_definitions(technical_controls PRIVATE ASLW_DIAGNOSTICS SX_BITS_GPU)
+    if(NOT MSVC)
+        target_compile_options(technical_controls PRIVATE -Wno-missing-field-initializers)
+    endif()
+    target_link_libraries(technical_controls PRIVATE clearing preview ws2_32)
+    if(MINGW AND VK_INCLUDE)
+        add_dependencies(technical_controls ren_loader)
+        target_include_directories(technical_controls PRIVATE "${VK_INCLUDE}")
+        target_link_libraries(technical_controls PRIVATE "${ren_lib}")
+    else()
+        target_link_libraries(technical_controls PRIVATE Vulkan::Vulkan)
+    endif()
+    target_link_libraries(clearing_host PRIVATE technical_controls)
+    set(game a_simple_little_world)
+    add_executable(${game} apps/game_main.cpp)
+    foreach(asset IN ITEMS examples/Cast_iron_stove.mvx docs/research/Microvoxel_Field_Lab_v0.13.html)
+        configure_file("${asset}" "${asset}" COPYONLY)
+    endforeach()
+    set_target_properties(${game} PROPERTIES OUTPUT_NAME A_Simple_Little_World)
+    target_link_libraries(${game} PRIVATE clearing_host clearing)
+    if(TARGET prepared_forest)
+        target_link_libraries(${game} PRIVATE prepared_forest)
+    endif()
+    if(CMAKE_CONFIGURATION_TYPES)
             add_custom_target(${game}_shader
+                COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${bits_shader}" ${ren_shaders} "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/"
                 COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>"
                 COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${shader}" "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/woodland.spv"
                 COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${terrain_shader}" "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/terrain.spv"
@@ -970,33 +1097,32 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
                 DEPENDS clearing_host)
             add_dependencies(${game} ${game}_shader)
         endif()
-    endforeach()
     add_custom_target(renderer_check
-        COMMAND "${CMAKE_COMMAND}" "-Dbin=$<TARGET_FILE_DIR:microvoxel>"
+        COMMAND "${CMAKE_COMMAND}" "-Dbin=$<TARGET_FILE_DIR:a_simple_little_world>"
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/renderer_check.cmake"
-        DEPENDS microvoxel traditional_3d USES_TERMINAL VERBATIM)
+        DEPENDS a_simple_little_world USES_TERMINAL VERBATIM)
     add_custom_target(asset_check
-        COMMAND "${CMAKE_COMMAND}" "-Dbin=$<TARGET_FILE_DIR:microvoxel>"
+        COMMAND "${CMAKE_COMMAND}" "-Dbin=$<TARGET_FILE_DIR:a_simple_little_world>"
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/asset_check.cmake"
-        DEPENDS microvoxel traditional_3d USES_TERMINAL VERBATIM)
+        DEPENDS a_simple_little_world USES_TERMINAL VERBATIM)
     add_custom_target(wall_check
-        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:microvoxel>" --wall-check
-        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:traditional_3d>" --wall-check
-        DEPENDS microvoxel traditional_3d USES_TERMINAL VERBATIM)
+        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:a_simple_little_world>" --wall-check
+        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:a_simple_little_world>" --traditional --wall-check
+        DEPENDS a_simple_little_world USES_TERMINAL VERBATIM)
     add_custom_target(light_check
-        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:microvoxel>" --light-check
-        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:traditional_3d>" --light-check
-        DEPENDS microvoxel traditional_3d USES_TERMINAL VERBATIM)
+        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:a_simple_little_world>" --light-check
+        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:a_simple_little_world>" --traditional --light-check
+        DEPENDS a_simple_little_world USES_TERMINAL VERBATIM)
     add_custom_target(module_check
-        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:microvoxel>" --module-check
-        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:traditional_3d>" --module-check
-        DEPENDS microvoxel traditional_3d USES_TERMINAL VERBATIM)
+        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:a_simple_little_world>" --module-check
+        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:a_simple_little_world>" --traditional --module-check
+        DEPENDS a_simple_little_world USES_TERMINAL VERBATIM)
     add_custom_target(yard_check
-        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:microvoxel>" --yard-check
-        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:traditional_3d>" --yard-check
-        DEPENDS microvoxel traditional_3d USES_TERMINAL VERBATIM)
+        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:a_simple_little_world>" --yard-check
+        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:a_simple_little_world>" --traditional --yard-check
+        DEPENDS a_simple_little_world USES_TERMINAL VERBATIM)
     add_custom_target(surface_check
-        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:microvoxel>" --surface-check
-        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:traditional_3d>" --surface-check
-        DEPENDS microvoxel traditional_3d USES_TERMINAL VERBATIM)
+        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:a_simple_little_world>" --surface-check
+        COMMAND "${CMAKE_COMMAND}" -E env SPATIAL_PRESENT=gpu "$<TARGET_FILE:a_simple_little_world>" --traditional --surface-check
+        DEPENDS a_simple_little_world USES_TERMINAL VERBATIM)
 endif()

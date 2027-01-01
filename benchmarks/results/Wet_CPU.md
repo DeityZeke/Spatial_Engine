@@ -1,6 +1,6 @@
 # Wet chamber · Finite water through an edited wall
 
-29 December 2026 · [Benchmark](../chamber_water.cpp) · [Live geometry](../../examples/chamber_water.cpp) · [Discharge](../../src/space_flow.cpp) · [Dry chamber control](Space_CPU.md)
+29 December 2026 · [Benchmark](../chamber_water.cpp) · [Live geometry](../../examples/chamber_water.cpp) · [Discharge](../../engine/simulation/water/space_flow.cpp) · [Dry chamber control](Space_CPU.md)
 
 **The ratio of wet areas alone underestimates the flow ratio.** At a room depth of 1.25 m with an empty shaft, the rectangular opening has four times the wet area of the wedge and transfers **five times** as much water per second initially. The extra area lies low in the opening, where the pressure head is greater. Closing a lower opening can even reverse flow through the remaining upper one.
 

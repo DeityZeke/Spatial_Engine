@@ -8,7 +8,7 @@ Each captured survey survived an exact load and checkpoint comparison. The test 
 
 ## FIRE-06 · Moving a screen across the plume
 
-The [ridge](../../games/clearing/ridge.cpp) fire warmed up sealed for 30 s at Ice Gate. After 7 s with open vents and the screen parked, the replay copied the entire state. One copy kept the panel parked. In another it slid 6 m sideways across the plume, outside the porch sampling plane. The measured apertures stayed fixed and the initial pressure-driven link rates matched exactly.
+The [ridge](../../game/terrain/ridge.cpp) fire warmed up sealed for 30 s at Ice Gate. After 7 s with open vents and the screen parked, the replay copied the entire state. One copy kept the panel parked. In another it slid 6 m sideways across the plume, outside the porch sampling plane. The measured apertures stayed fixed and the initial pressure-driven link rates matched exactly.
 
 | Tracer received | Grid | Mesh |
 |---|---:|---:|
@@ -27,11 +27,11 @@ At Great Bend, prescribed 75 m³ chambers had 60 m³ lower layers, 15 m³ upper 
 
 In a separate closed triangle the first lower layer began at 32 °C and the rest at 12 °C. The links ran at heights 1.5, 1 and 0.5 m, with a fourth room on a dead-end branch. For each step the independent control computed buoyant lift as `b(T) = 9.81 (T − 12) / (273.15 + T)` and circuit head as `H = b(A) − (b(B) + b(C))/2`. Equal openings give `Q = 0.62 A_open sqrt(2 H / 3)`. Initial flow was 0.202959 m³/s. After 120 steps rooms B and C held 0.00402219 and 0.0000134599 tracer. The branch carried zero flow and its room stayed clear.
 
-Both circuits checked the [network solver](../../src/environment.cpp) against equal incoming and outgoing rates and a simultaneous update from the previous step's concentrations and temperatures. Absolute tolerance was 10⁻⁹. These are fixed-volume, lower-layer controls with a specified graph.
+Both circuits checked the [network solver](../../engine/simulation/heat/environment.cpp) against equal incoming and outgoing rates and a simultaneous update from the previous step's concentrations and temperatures. Absolute tolerance was 10⁻⁹. These are fixed-volume, lower-layer controls with a specified graph.
 
 ## FIRE-08 · Four fires among 20 buildings
 
-The [village](../../games/clearing/village.cpp) ran for 180 ticks at Great Bend under exhaustive search, filtered search and a [shared inlet index](../../src/inlets.hpp). At 2 s the test moved two existing exhaust parcels from lots 7 and 17 to the same inlet of lot 2. This prescribed displacement exercised competing sources without changing the tracer amounts or their owners. It provides no evidence for a naturally occurring gust.
+The [village](../../game/gameplay/village.cpp) ran for 180 ticks at Great Bend under exhaustive search, filtered search and a [shared inlet index](../../engine/simulation/air/inlets.hpp). At 2 s the test moved two existing exhaust parcels from lots 7 and 17 to the same inlet of lot 2. This prescribed displacement exercised competing sources without changing the tracer amounts or their owners. It provides no evidence for a naturally occurring gust.
 
 | Client | Lot 7 to 2 | Lot 17 to 2 | Exhaustive candidates | Filtered candidates | Shared candidates |
 |---|---:|---:|---:|---:|---:|

@@ -8,7 +8,7 @@ The [code review rerun](Review_SX1.md) checks rounded packet offsets and measure
 
 ## Reproduction and scope
 
-Build `sx_ray_tests` and `sx_ray_bench` in Release. Run the test, then redirect the benchmark's standard output to CSV. Both link only to `spatial`. The benchmark reads the pinned [stove](../../examples/Cast_iron_stove.mvx) with the [bounded fixture reader](../../games/clearing/mvx_fixture.hpp). It requires the original source tree at run time. The tests require no asset file.
+Build `sx_ray_tests` and `sx_ray_bench` in Release. Run the test, then redirect the benchmark's standard output to CSV. Both link only to `spatial`. The benchmark reads the pinned [stove](../../examples/Cast_iron_stove.mvx) with the [bounded fixture reader](../../game/content/mvx_fixture.hpp). It requires the original source tree at run time. The tests require no asset file.
 
 - AMD Ryzen 7 7800X3D, Windows x64, LLVM-MinGW Clang 23.1.8, C++20 Release. Single CPU thread. One warm batch followed by seven timed batches for each method, in fixed order, with the identical input rays. Report the median batch duration divided by the number of rays. The workload seed is 1234. Scheduling and cache-temperature effects remain possible.
 - Each build time is a single sample repeated on that method's CSV rows. It covers construction from decoded cells, independent of file I/O, common shape tables, fixture generation and result buffers. For boxes the input scene already exists. The measured bounds build includes its local index and placement. The packet and scalar ranked paths share one build per workload.
@@ -19,7 +19,7 @@ Build `sx_ray_tests` and `sx_ray_bench` in Release. Run the test, then redirect 
 
 The [query contract](../../docs/Spatial_Addressing_and_Query_Contracts.md#4-contact-intersection-and-traversal-semantics) distinguishes point ownership, contact and positive overlap. These trials seek the first **positive-length occupied interval** within the local box and ray segment. Inside starts return zero. Touching only at an endpoint, edge or corner has zero length. A ray parallel to a grid plane belongs to the positive side. Along a cut plane the closed shape inequality applies. A nearer unavailable cell returns unresolved at its entry. A later unavailable cell cannot invalidate a proved earlier interval. Missing cells are empty only for these complete input snapshots. There is no conclusion outside the declared support.
 
-The scene and bounds controls use [existing engine query code](../../src/spatial.cpp). Its surface-crossing convention agrees with positive overlap for the supplied box probes starting outside. The other cases use the engine's [native shape planes](../../src/cell_shapes.hpp) and the orientation order in [inspection](../../games/clearing/inspection.cpp). The benchmark uses doubles throughout. It retains material, orientation and shape in the hit word. A mask includes the entire possible cell until the exact planes qualify its interval.
+The scene and bounds controls use [existing engine query code](../../engine/spatial/spatial.cpp). Its surface-crossing convention agrees with positive overlap for the supplied box probes starting outside. The other cases use the engine's [native shape planes](../../engine/geometry/cell_shapes.hpp) and the orientation order in [inspection](../../game/presentation/inspection.cpp). The benchmark uses doubles throughout. It retains material, orientation and shape in the hit word. A mask includes the entire possible cell until the exact planes qualify its interval.
 
 | Workload | Input | Rays | Hits |
 |---|---|---:|---:|
@@ -34,7 +34,7 @@ The tile spans the full 256-cell Z range. The placement benchmark precomputes po
 
 ## Median nanoseconds per ray
 
-A dash means outside the method's tested scope. The placement and span probes use the existing exhaustive `Scene::first` and `ObstacleField` over `Obstacles`. The MVX-style control reproduces its direct directory of 16³ arrays and skips absent chunks with a hierarchical DDA. The viewer's [interactive pick](../../games/clearing/yard.cpp) also handles damage and uses different stepping. The ratio here compares the data layout under the common trial semantics.
+A dash means outside the method's tested scope. The placement and span probes use the existing exhaustive `Scene::first` and `ObstacleField` over `Obstacles`. The MVX-style control reproduces its direct directory of 16³ arrays and skips absent chunks with a hierarchical DDA. The viewer's [interactive pick](../../game/gameplay/yard.cpp) also handles damage and uses different stepping. The ratio here compares the data layout under the common trial semantics.
 
 | Method | Span | Placed | Tunnel | Stove | Axis | Tile |
 |---|---:|---:|---:|---:|---:|---:|

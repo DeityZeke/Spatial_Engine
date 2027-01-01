@@ -72,7 +72,7 @@ Both `activation` and `observation` passed Release and a separate engine-only Ad
 
 A four-beam deck moves 496 m onto a second supported group. A partial destination overlap rejects the staged falls and the clock. The corrected retry receives opposing impulses after a 375-unit interval and a swept arrival at the same owner. Nine visits produce eight evaluations. Four fall, four requalify, and intervening beams sleep. Retiring the journal during the fall preserves velocity. A separate branch removes a second geological support during the first cube's fall. Positions, velocities, impulses, impacts and losses agree with eager advancement. The moved deck affects both ends of one edit. Neither this nor the separate moving water workload demonstrates a nonlocal physical supply.
 
-The [activation loop](../../src/activation.cpp) reserves motion proposals for previously active owners. Would reserving every selected owner avoid costly vector growth on mass release? A short wake-only screen suggested 28.84 ms versus 30.30 ms current. The longer comparison failed to reproduce that saving. **Keep the existing reservation policy.** Reserving for 10,000 potential falls also requests about 4.16 MB for the proposal array even if every owner requalifies in place.
+The [activation loop](../../engine/runtime/activation.cpp) reserves motion proposals for previously active owners. Would reserving every selected owner avoid costly vector growth on mass release? A short wake-only screen suggested 28.84 ms versus 30.30 ms current. The longer comparison failed to reproduce that saving. **Keep the existing reservation policy.** Reserving for 10,000 potential falls also requests about 4.16 MB for the proposal array even if every owner requalifies in place.
 
 The driver qualifies 10,000 beams, then removes 1, 100 or 10,000 platforms, or republishes all supports unchanged. It checks 26 accepted 1/60 s steps, expected solves and impacts, physical time, total impulse and loss, and every final position and velocity along the fall. The timer covers `MaterialActivity::advance` alone. It excludes the terrain edit, independent water and save work measured in [C2](Activation.md). Four batches in current, presized, presized, current order give six values per configuration. The table uses the matched source link medians, in ms.
 
@@ -85,7 +85,7 @@ The driver qualifies 10,000 beams, then removes 1, 100 or 10,000 platforms, or r
 
 Current impact ranged from 79.80 to 104.80 ms. With the current object linked from the normal archive, median impact was 82.79 ms versus 87.51 ms for presized. The capacity rule is identical during continuous motion. Treat the variation as noise. With all platforms retained, rechecking support cost 10.65 ms current versus 11.20 ms presized. No consequence was deferred.
 
-Mass is already cached by [MovingMaterial](../../src/moving_material.cpp). The packet keeps one accepted fixed snapshot and drops proposal support references after solving. A stationary owner that loses its support can incur both the qualification query and a motion sweep. The sweeps cover different intervals and loads. Each staged mover copies its material owner, then the solver stages its motion map and placement edits. Publishing also updates the sleeping index and releases old state. The timers do not isolate individual allocations. Next compare staging only changing motion and placement while preserving rollback, held snapshots and the clock. ACT1 and GEO1 remain separate caller-coordinated saves. A moving support, delayed external input and an interrupted paired save would give a more useful transaction test than generalizing this fixture.
+Mass is already cached by [MovingMaterial](../../engine/simulation/motion/moving_material.cpp). The packet keeps one accepted fixed snapshot and drops proposal support references after solving. A stationary owner that loses its support can incur both the qualification query and a motion sweep. The sweeps cover different intervals and loads. Each staged mover copies its material owner, then the solver stages its motion map and placement edits. Publishing also updates the sleeping index and releases old state. The timers do not isolate individual allocations. Next compare staging only changing motion and placement while preserving rollback, held snapshots and the clock. ACT1 and GEO1 remain separate caller-coordinated saves. A moving support, delayed external input and an interrupted paired save would give a more useful transaction test than generalizing this fixture.
 
 ## Reproduce
 
@@ -105,11 +105,11 @@ $cc = ((Get-Content build/CMakeCache.txt | Select-String '^CMAKE_CXX_COMPILER:')
 $flags = '-Isrc','-Iexamples','-O3','-DNDEBUG','-Wall','-Wextra','-Wpedantic','-std=c++20','-static'
 $libs = 'build/libdrift_fixture.a','build/libspatial_motion.a','build/libspatial_rigid_body.a',
         'build/libvalley_fixture.a','build/libspatial_environment.a','build/libspatial.a'
-$code = Get-Content -Raw src/activation.cpp
+$code = Get-Content -Raw engine/runtime/activation.cpp
 $code.Replace('changes.reserve(expected);',
   'if(policy==Policy::selective && !all) expected=work.size(); changes.reserve(expected);') |
   Set-Content -Encoding ASCII build/presize.cpp
-& $cc @flags benchmarks/activation_staging.cpp src/activation.cpp @libs -o build/current.exe
+& $cc @flags benchmarks/activation_staging.cpp engine/runtime/activation.cpp @libs -o build/current.exe
 & $cc @flags benchmarks/activation_staging.cpp build/presize.cpp @libs -o build/presize.exe
 foreach ($mode in 'current','presize','presize','current') {
     Write-Output $mode

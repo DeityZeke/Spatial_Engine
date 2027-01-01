@@ -38,7 +38,7 @@ struct Work {
 struct Plane { Vec n; double h; };
 using Cuts=std::vector<Plane>;
 
-// Same cube-rotations-bfs-xyz-v1 convention as games/clearing/inspection.cpp.
+// Same cube-rotations-bfs-xyz-v1 convention as game/presentation/inspection.cpp.
 // Use native double planes here, without the shader's float conversion.
 inline const auto cuts=[] {
     using Basis=std::array<Vec,3>;

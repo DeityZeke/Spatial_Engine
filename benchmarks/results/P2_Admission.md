@@ -1,6 +1,6 @@
 # P2 · Preparing terrain after a cold start or camera jump
 
-31 December 2026 · [Terrain](../../games/clearing/terrain.cpp) · [Probe](../terrain_view.cpp) · [Checks](../../tests/terrain_view.cpp) · [Whole-frame comparisons](P2_Riverlands.md)
+31 December 2026 · [Terrain](../../game/terrain/terrain.cpp) · [Probe](../terrain_view.cpp) · [Checks](../../tests/terrain_view.cpp) · [Whole-frame comparisons](P2_Riverlands.md)
 
 **The Riverlands relief atlas took 250 ms instead of 891 ms at the median.** Replacing the whole near window took 4.94 ms instead of 15.88 ms. The data sent to the renderer stayed identical.
 
