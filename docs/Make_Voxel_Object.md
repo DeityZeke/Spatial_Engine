@@ -1,5 +1,7 @@
 # Make Voxel Object
 
+For the [G1d models](Asset_Library.md), open a chair or mallet, select a paint and choose **Read paint**. Set **Detail**, family, intensity, repeat and axis. **Apply look** sets a shared base for the object. **Set paint** overrides only the selected slot. Use **Original** with **Set paint** to remove one override. Switching the entire object to Original or using **Reset all** clears overrides. Toggle **Material variation** off for a reversible uniform comparison. Save and reopen to inspect both directions. For procedural plants use [Studio](Asset_Library.md#plant-recipes).
+
 ## Profiles and material detail
 
 Use **Add** with the profile list on a blank object. Switch back to **Box** for regional painting and erasing. Set dimensions and lower XYZ, preview and stamp. Rotate the camera to check the side as well as the top. Save the occupied result and reopen it. The brush parameters are working controls. The saved file does not retain an editable construction history.

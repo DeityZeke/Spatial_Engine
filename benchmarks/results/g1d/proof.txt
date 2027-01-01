@@ -1,0 +1,16 @@
+Window 33687762 1304 933
+Creating chair
+MVX1  30770 occupied cells, 96 chunks at 128 cells/m
+Window 51250070 1304 933
+Window 33228882 1304 933
+Creating crate
+MVX1  19004 occupied cells, 40 chunks at 128 cells/m
+Window 26217598 1304 933
+Window 103680820 1304 933
+Creating mallet
+MVX1  7328 occupied cells, 16 chunks at 128 cells/m
+Window 34080978 1304 933
+Window 51643286 1304 933
+Creating caddy
+MVX1  4968 occupied cells, 8 chunks at 128 cells/m
+Window 33622098 1304 933

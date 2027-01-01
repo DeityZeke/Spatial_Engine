@@ -1,0 +1,12 @@
+Window 36570180 1304 933
+Creating shale
+MVX1  17945 occupied cells, 9 chunks at 128 cells/m
+Window 53084898 1304 933
+Window 26805268 1304 933
+Creating spire
+MVX1  38873 occupied cells, 16 chunks at 128 cells/m
+Window 27264084 1304 933
+Window 32901284 1304 933
+Creating cobble
+MVX1  8493 occupied cells, 8 chunks at 128 cells/m
+Window 36963396 1304 933

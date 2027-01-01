@@ -1,5 +1,7 @@
 # Spatial Information and Representation
 
+[G1d plants](Modular_Shared_Botanical_Geometry.md#g1d-implemented-subset) retain parent sockets and metric local sections. Uniform placement scale and yaw are independent of cell pitch. The prepared hierarchy supplies bounds for visual rays. The [seven new native objects](Asset_Library.md) continue to use ordinary MVX occupancy and game bindings.
+
 [G1c surface contract](Material_Appearance.md) · A local sample coordinate is derived from the exact hit and object frame. Pitch controls occupied geometry. Repeat and detail control appearance. Both the [vessel profile](Make_Voxel_Object.md#profiles-and-material-detail) and rock strokes compile to the existing oriented cells. A cut changes occupancy and its new appearance is sampled at the resulting surface.
 
 **Companion specification:** revision 0.2 · aligned with master v0.3

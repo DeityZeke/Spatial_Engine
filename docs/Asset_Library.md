@@ -1,0 +1,43 @@
+# Workshop library and garden
+
+[Studio.cmd](../Studio.cmd) → **PgDn → V → G** opens the Riverlands workshop sample. **H** hides labels. **C** advances from the bench to the stand, selected specimen, detail, bed and original forest reference. **A/D** orbit. Press **B** to edit the furniture and **V** to leave the room. [Illustrated G1d review](../benchmarks/results/g1d/README.md) · [Maker](Make_Voxel_Object.md) · [Room controls](../game/gameplay/Authored_scene.md#room-studio)
+
+## Object register
+
+Dimensions below measure the occupied cell envelope in XYZ order, rounded to 0.1 mm. Actual solids can occupy fractions of those cells. Each new object was created, saved, reopened and inspected from several angles with the desktop Maker and the in-game Vulkan renderer. [Geometry checks](../benchmarks/results/g1d/joinery.txt) · [Maker actions](../tests/GardenMaker.ps1) · [physical bindings](../game/content/objects/materials.txt)
+
+| Key in room | Asset and envelope in mm | Structure | Appearance and material |
+| --- | --- | --- | --- |
+| Q | [Ladder chair](../game/content/objects/chair.mvx) · 406.3 × 882.8 × 406.3 | Revised copy of G1b seat with paired upright posts, slats, cross rails and pins | Oak and walnut timber, brass caps. Vertical grain on walnut. |
+| W | [Orchard crate](../game/content/objects/crate.mvx) · 421.9 × 281.3 × 312.5 | Construction study with corner posts, floorboards, open grip slots and separated plank courses | Timber, brass fixings. Vertical post grain, horizontal long boards. |
+| E | [Mallet](../game/content/objects/mallet.mvx) · 250 × 406.3 × 109.4 | Four cuts form octagonal ends. Two bands frame the head. A modular grip ends in a flared stop. | Oak head, walnut handle, brass bands. Grain changes axis at the handle. |
+| Y | [Tea caddy](../game/content/objects/caddy.mvx) · 187.5 × 218.8 × 187.5 | Hollow turned body, painted courses, stepped wood lid and knob baked into one object | Ivory and blue ceramic, timber lid and brass finial. No opening action. |
+| +/− | [Shale](../game/content/objects/shale.mvx) · 359.4 × 101.6 × 281.3 | Seed 61, low chipped slab with patches of green on the crown | Stone and foliage fields. Ceramic and plant bindings approximate stone and moss. |
+| +/− | [Spire](../game/content/objects/spire.mvx) · 250 × 406.3 × 250 | Seed 178, tall fractured stone | Shared mineral field, ceramic proxy |
+| +/− | [Cobble](../game/content/objects/cobble.mvx) · 187.5 × 164.1 × 187.5 | Seed 44, selectively sanded edges | Shared mineral field, ceramic proxy |
+
+All seven are native MVX1 at 128 cells/m. They reuse existing planes, brushes and shared appearance resources. The game registers them as physical definitions. Placing them in Room Studio gives a private composition preview. Only a new physical workshop plan can grant stock. The crate's side boards share a slot with the front boards. For a distinct cross-grain treatment, allocate a separate paint. The chair's posts share the walnut override with some earlier stool details.
+
+Earlier controls remain useful. See the [G1a mug, modular grips and arch](../benchmarks/results/g1a/README.md), [G1b seats, trestle, compound patio and entrance](../benchmarks/results/g1b/README.md), [G1c turned ware, candle, seeded rocks and stamped flowers](../benchmarks/results/g1c/README.md). The [new furniture plan](../game/content/objects/garden.plan) keeps thirteen independent placements. The trestle, stool, daisy, vase, bowl and candle reuse the earlier definitions. The crate illustrates construction joints without establishing their strength.
+
+## Plant recipes
+
+The [garden](../game/content/objects/leaves.plan) stores independent root placements. The repeated grass clump shares one preparation. Tree and ground cover rows do not grant physical stock. These analytical components have continuous positions in metres, independent of Maker cell pitch. [Measurements](../benchmarks/results/g1d/botany.txt) give actual part counts, bounds and retained data.
+
+| Add | Recipe | Retained form |
+| --- | --- | --- |
+| 1 | Oak | Wide irregular forks, dark buttresses, broad green sprays |
+| 2 | Pine | Narrowing multi-branch tiers and dark pointed needle groups |
+| 3 | Birch | Slender pale leader, ascending forks, hanging twigs and amber sprays |
+| 4 | Daisy | Two stems with inclined radial heads and pale narrow petals |
+| 5 | Poppy | Three stalks and broad scarlet petals with dark centres |
+| 6 | Grass | Tuft of stalks with narrow folded blades |
+| 7 | Reed | Tall paired blades with alternate seed heads |
+| 8 | Weed | Five flowering stems with violet florets |
+| 9 | Hazel | Low shrub using the woody fork family |
+
+In the garden editor, a number adds a specimen at its initial planting position. **Tab** selects, **+/−** changes seed, **Z/X** changes uniform size by five percentage points, **R** rotates 15°, arrows move 10 cm and **PgUp/PgDn** change height by 5 cm. **Insert** copies with a new ID and **Delete** removes the current plant. Check soil contact visually. Height is manually set relative to the pad. Plants do not snap to terrain or exclude other crowns.
+
+Use **J** for branches and stems alone. **I** cycles through examples of present component types, showing the part number, parent and section dimensions. The numbers are local to the same recipe version, species and seed. **F2** compares detail. **N** clears the temporary planting. **F7** saves `Studio/garden.flora` and **F8** reloads it. **O** restores packaged plants only. In the room, **F7/F8** operate separately on furniture in `Studio/porch.room`. **G** replaces both drafts with the packaged example. Save changes first.
+
+For a quick comparison, add an oak to a clear garden, press **C** twice, toggle **J**, then change the seed. Use **Insert** and move the copy clear to share its definition. Adjusting yaw, size or position keeps the same local branching. Change the seed again to prepare a distinct tree. The [botanical contract](Modular_Shared_Botanical_Geometry.md) explains versioning and limits. These previews do not modify the regional forest or its harvest records.

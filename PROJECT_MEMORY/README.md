@@ -1,5 +1,14 @@
 # Spatial Engine handoff
 
+## 2027-01-01 · G1d
+
+**0.1.9:0** · `c3/consolidation` from `f7de457` · implementation `0e3f4cd` · [illustrated review and frame data](../benchmarks/results/g1d/README.md). No push, merge, promotion or campaign exit. Under the new brief a tiny Riverlands sample is sufficient for review. Full cottage furnishing can wait. Preserve the entrance study. C3 stays open at 44/232 ordinary paths and no full qualifications.
+
+- **Studio.cmd → PgDn → V → G** replaces both temporary drafts. **H** hides labels. **C** cycles through the sample, stand, selected tree, detail, mixed bed and original forest. **A/D** orbit. **B** switches between plants and furniture. Save each mode separately with **F7** and reopen with **F8**. Private files are Studio/garden.flora and Studio/porch.room. [Asset register and controls](../docs/Asset_Library.md) · [replay](../tests/README.md#g1d-replay).
+- Seven desktop Maker saves add a ladder chair, crate, mallet, caddy and three stones. Preserve original catalogue order and explicit material bindings. 43 definitions, private test at 44. No extra live inventory. Retain the existing room, workshop, [shared detail comparison](../benchmarks/results/g1c/README.md) and original forest. The new [per-paint field](../docs/Material_Appearance.md) distinguishes member axes. Stamps inherit destination settings.
+- [GARDEN1](../docs/Modular_Shared_Botanical_Geometry.md#g1d-implemented-subset) stores roots, species, seeds, scales and turns. Ten placements share nine compiled definitions. The Studio packet is 1,839,788 B. The 20-placement limit and 720,000-word budget are independent. A/D orbit at the stand cost 10.48 ms median GPU planted and 6.65 ms cleared. No simulation advances. Avoid extrapolating to gameplay ticks or a regional forest. Keep the old trees. Look at crown fullness, patterned bark, moss boundaries and soil contact during owner review. Branch inspection is read-only. No persistent physical plant, weather, wind or collision.
+- Release 255/255, engine 119/119, focused Debug 17/17, desktop reproduction and graphical Studio, embedded, listen and dedicated object flows passed. [Frozen snapshot and supplement](../benchmarks/results/g1d/snapshot.txt) verified. Updated build-unified is the working package. CMake cleaned temporary Debug outputs and the remaining build-d tree went to the Recycle Bin. Prior entries were preserved.
+
 ## 2027-01-01 · G1c
 
 **0.1.8:0** · `c3/consolidation` from `36e961b` · implementation `f7f055b` · [illustrated review and data](../benchmarks/results/g1c/README.md). No push, merge, campaign acceptance or baseline promotion. C3 remains at 44/232 bounded ordinary routes with no full historical qualification.

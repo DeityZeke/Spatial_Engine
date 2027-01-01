@@ -1,0 +1,7 @@
+chair cells 30770 volume 30234.7 at 128 cells/m, size mm 406.25 882.812 406.25 groups 1 paint fields 2
+crate cells 19004 volume 19004 at 128 cells/m, size mm 421.875 281.25 312.5 groups 1 paint fields 2
+mallet cells 7328 volume 6936 at 128 cells/m, size mm 250 406.25 109.375 groups 1 paint fields 2
+caddy cells 4968 volume 3986.67 at 128 cells/m, size mm 187.5 218.75 187.5 groups 1 paint fields 2
+shale cells 17945 volume 17379.8 at 128 cells/m, size mm 359.375 101.562 281.25 groups 1 paint fields 1
+spire cells 38873 volume 37606 at 128 cells/m, size mm 250 406.25 250 groups 1 paint fields 0
+cobble cells 8493 volume 8041.33 at 128 cells/m, size mm 187.5 164.062 187.5 groups 1 paint fields 0

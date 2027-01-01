@@ -1,5 +1,11 @@
 # C3 implementation and qualification
 
+## G1d
+
+1 January 2027 · **0.1.9:0** · [Illustrated review](../benchmarks/results/g1d/README.md) · [Asset register](Asset_Library.md) · [Garden contract](Modular_Shared_Botanical_Geometry.md#g1d-implemented-subset)
+
+Seven Maker additions bring the catalogue to 43 definitions. The workshop sample reopens thirteen independent props and ten plants generated from nine definitions. It demonstrates a private authoring workflow. The regional forest, inventory and installation limits remain unchanged. Release 255/255, standalone engine 119/119 and focused Debug 17/17 passed. Campaign 01 awaits visual review. C3 remains open with 44 bounded ordinary paths among 232 historical IDs.
+
 ## G1c
 
 1 January 2027 · **0.1.8:0** · [Review and measurements](../benchmarks/results/g1c/README.md) · [Maker](Make_Voxel_Object.md#profiles-and-material-detail) · [Material contract](Material_Appearance.md) · [Room Studio](../game/gameplay/Authored_scene.md#room-studio)

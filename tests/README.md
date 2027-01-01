@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## G1d replay
+
+Use [MakerDesktop.ps1](MakerDesktop.ps1) with `-Design 'chair,crate,mallet,caddy,shale,spire,cobble' -CheckExamples`. Then run [RiverMills.ps1](RiverMills.ps1) with `-Objects -Mode Studio -Garden -Profile`. The [driver](GardenStudio.ps1) checks saved furniture and recipes against both packaged files. Run `ctest -R "botanical|joinery"` from a test build for the headless controls. [Evidence](../benchmarks/results/g1d/README.md).
+
 ## G1c replay
 
 Use a built Release package with the optional Maker. Run `ctest --test-dir build-unified -R "organic|shaping|material_scene"` where those tests were built. Run the [Maker desktop driver](MakerDesktop.ps1) with `-Design turned,urn,wax,slate,granite,pebble,shoot,sprig,corolla,daisy,aster,meadow,grain -CheckExamples`. Keep the listed order for component dependencies. In a separate run use `RiverMills.ps1 -Mode Studio -Objects -Room -Profile` for the [porch sequence](RoomStudy.ps1). Use **-Entry** instead of **-Room -Profile** for the stairs. Supply **-Build** for another build directory. Keep graphical exercises serial. [G1c report](../benchmarks/results/g1c/README.md) explains the physical boundaries and captured measurements.

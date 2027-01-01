@@ -1,5 +1,7 @@
 # A Simple Little World — Voxel Art Direction & Asset Authoring Standard
 
+[G1d workshop garden](../docs/Asset_Library.md) · Compare the oak's spreading forks, pine's tapering tiers and birch's light trunk with the current forest. Inspect both the bare framework and the full crown. Keep grounded plant bases, inclined heads, distinct silhouettes and deliberate negative space. Test material axes on posts, rails and hardware. Treat a repeated plant patch as a placement arrangement until a physical connection is established.
+
 [G1c comparisons](../benchmarks/results/g1c/README.md) show the distinction between geometric detail and material detail. Shape the silhouette and cavity first. Use coherent facets and purposeful slopes for smoothness. Preserve thin joins, negative space and deliberate hard edges. Compare new flowers beside live Riverlands vegetation. Share [grayscale fields](../docs/Material_Appearance.md) across colours and objects. Check neutral, daylight, grazing and darker views before judging intensity. Model wax and wick as solids and attach animated light separately.
 
 **Project:** Spatial Engine · **Audience:** Codex, procedural asset generators, model authors  

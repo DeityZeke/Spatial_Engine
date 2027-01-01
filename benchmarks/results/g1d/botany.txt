@@ -1,0 +1,18 @@
+garden ids 10 definitions 9 parts 22805 nodes 11871 GPU bytes 1839788 recipe bytes 281
+Oak seed 133 size 88 count 3741 height bound 7.4942 thinnest mm 17.8553 source bytes 359136 prepared bytes 304936 generation us 379.5 prepare us 1044.08
+Pine seed 169 size 94 count 8083 height bound 9.90962 thinnest mm 7.537 source bytes 775968 prepared bytes 648360 generation us 777.27 prepare us 2303.21
+Birch seed 206 size 100 count 3741 height bound 8.465 thinnest mm 9.09035 source bytes 359136 prepared bytes 304936 generation us 383.71 prepare us 1024.27
+Daisy seed 243 size 126 count 57 height bound 0.791664 thinnest mm 6.048 source bytes 5472 prepared bytes 4648 generation us 4.35 prepare us 13.45
+Poppy seed 280 size 116 count 67 height bound 0.776113 thinnest mm 5.568 source bytes 6432 prepared bytes 5288 generation us 4.58 prepare us 11.74
+Grass seed 317 size 110 count 85 height bound 0.525125 thinnest mm 4.4 source bytes 8160 prepared bytes 6440 generation us 5.55 prepare us 13.25
+Grass seed 317 size 110 count 85 height bound 0.525125 thinnest mm 4.4 source bytes 8160 prepared bytes 6440 generation us 5.82 prepare us 13.01
+Reed seed 354 size 109 count 43 height bound 1.07427 thinnest mm 4.36 source bytes 4128 prepared bytes 3240 generation us 3.11 prepare us 7.99
+Weed seed 391 size 124 count 101 height bound 0.725508 thinnest mm 4.092 source bytes 9696 prepared bytes 7784 generation us 6.33 prepare us 16.06
+Hazel seed 428 size 86 count 6887 height bound 1.45746 thinnest mm 2.17891 source bytes 661152 prepared bytes 553832 generation us 695.57 prepare us 1988.56
+shared oak x1 packet bytes 304972 build/check us 1483.34
+shared oak x10 packet bytes 305260 build/check us 1463.67
+shared oak x20 packet bytes 305580 build/check us 1455.84
+existing forest bytes 38603400 build us 1.34103e+06
+Oak limbs 805 sprays 720 blocks 1306 envelope bytes 2719488
+Pine limbs 771 sprays 576 blocks 945 envelope bytes 1980160
+Birch limbs 805 sprays 720 blocks 727 envelope bytes 1533696

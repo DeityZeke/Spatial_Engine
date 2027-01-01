@@ -1,5 +1,15 @@
 # Spatial Engine — Modular Shared Botanical Geometry
 
+## G1d implemented subset
+
+The [garden register](Asset_Library.md#plant-recipes) and [illustrated experiment](../benchmarks/results/g1d/README.md) qualify a bounded Studio preview. The longer proposal below remains prospective.
+
+[Generation and preparation](../game/content/botanical.hpp) use version **GARDEN1**. Each row stores positive planting ID, kind, seed, size percentage, yaw in degrees and local XYZ centimetres. One specimen contains parent-before-child sections, socket fractions along parent axes, oriented transverse vectors, half-widths, depth, end ratio and colour. The root frame is the specimen origin. Children grow from the corresponding point on their parent's axis. Part numbers are one-based construction order within this version, species and seed. Recipe changes may renumber branches. They are unsuitable for persistent damage without a migration rule. The file regenerates the hierarchy on demand. Changing the recipe code requires explicit version review.
+
+[Preview](../client/renderer/shaders/flora.glsl) clips rays against octagonal tapered sections and pointed four-sided sections with a midrib at 40% length. These are local analytic solids. They introduce no native MVX template. They reuse the axial taper and paired-slope ideas at different dimensions. Needle groups and leafy tree sprays stand in for finer anatomy. Short plant petals and blades can be placed individually. The material axis follows the section. Whole plants support yaw and positive uniform scale. There is no botanical mirror operator or freehand parent editor.
+
+A derived pre-order bounds index packs each unique kind and seed once per draft. A 32-byte placement record supplies the transform and ID. Up to 20 placements share a 720,000-word Studio budget. The grouping is a rendering and authoring convenience. There is no mechanical bond between neighbouring roots. [Checks](../tests/botanical.cpp) exercise parent reconstruction, prepared axes and bounds, seed reproducibility, sharing, size, overflow and rejection. This version rebuilds the bounded preview when edited. It does not replace the production forest, publish plants to other players or implement harvest, bending, fracture or detached inventory.
+
 > G1c supplies a [small authoring control](Component_Library.md) with tapered stems, mirrored leaves and repeated flower heads. Stamps bake into native cells. Only whole placed definitions share runtime geometry. Use the [comparison with wildflowers](../benchmarks/results/g1c/README.md) when testing species silhouettes. Hierarchical sharing, attachment strength, growth and branch dynamics remain proposals.
 
 > **G1b implementation note.** [The potted flower](../benchmarks/results/g1b/README.md) demonstrates a short faceted sweep, tapered ridge and cupped blade at 256 cells/m, with rotated and mirrored saved parts baked into one occupied definition. One connected sample establishes neither general junction continuity nor shared live plant structure, growth or species generation. Those remain proposals.

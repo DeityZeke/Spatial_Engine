@@ -1,0 +1,39 @@
+Test project ./build-d/debug
+      Start  38: mill_session
+      Start  16: shared_session
+      Start  39: material_session
+      Start  17: shared_history
+ 1/17 Test  #17: shared_history ...................   Passed   40.43 sec
+      Start  26: shaping
+ 2/17 Test  #16: shared_session ...................   Passed   41.83 sec
+      Start  25: botanical
+ 3/17 Test  #39: material_session .................   Passed   45.70 sec
+      Start  19: river_mill
+ 4/17 Test  #19: river_mill .......................   Passed    5.88 sec
+      Start  27: modular_profiles
+ 5/17 Test  #38: mill_session .....................   Passed   52.41 sec
+      Start  23: organic
+ 6/17 Test  #25: botanical ........................   Passed   11.16 sec
+      Start  30: material_scene
+ 7/17 Test  #26: shaping ..........................   Passed   12.79 sec
+      Start  21: voxel_preview
+ 8/17 Test  #27: modular_profiles .................   Passed    3.54 sec
+      Start  20: voxel_mesh
+ 9/17 Test  #23: organic ..........................   Passed    2.90 sec
+      Start  24: joinery
+10/17 Test  #21: voxel_preview ....................   Passed    2.25 sec
+      Start  22: modular_assemblies
+11/17 Test  #30: material_scene ...................   Passed    2.91 sec
+      Start  28: voxel_components
+12/17 Test  #22: modular_assemblies ...............   Passed    0.73 sec
+      Start  29: authored_scene
+13/17 Test  #20: voxel_mesh .......................   Passed    1.52 sec
+      Start 123: waterwheel
+14/17 Test  #28: voxel_components .................   Passed    0.80 sec
+15/17 Test  #24: joinery ..........................   Passed    1.50 sec
+16/17 Test  #29: authored_scene ...................   Passed    0.70 sec
+17/17 Test #123: waterwheel .......................   Passed    0.36 sec
+
+100% tests passed out of 17
+
+Total Test time (real) =  57.03 sec

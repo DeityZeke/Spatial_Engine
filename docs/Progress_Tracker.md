@@ -1,5 +1,7 @@
 # Capability progress
 
+1 January 2027 · **0.1.9:0** · [G1d](../benchmarks/results/g1d/README.md) adds seven MVX definitions, paint-level mapping and nine procedural plant recipes. [Asset progress](Asset_Library.md) remains separate from the historical inventory.
+
 1 January 2027 · **0.1.8:0** · [G1c](../benchmarks/results/g1c/README.md) adds material fields, editable turned profiles, botanical parts and seeded cuts. Room Studio shows eleven independent placements and a moving candle light. Campaign 01 awaits interior furnishing, garden integration and owner review. No route promotions.
 
 **C3 is in qualification.** [A Simple Little World](Application_Lifecycle.md) runs one private, listen or dedicated authority. [137 shared stations](C3_Migration.md#shared-stations) cover subsets of 186 historical IDs. [42 local comparisons](C3_Migration.md#local-comparisons) and eight isolated technical controls are also accessible. The [report](Consolidation_Report.md) distinguishes supported actions and missing integration. Older Live and Replay counts still describe the original controls.

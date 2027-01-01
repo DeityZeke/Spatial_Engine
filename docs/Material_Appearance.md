@@ -1,5 +1,11 @@
 # Shared material appearance
 
+## Per-paint mapping in G1d
+
+A shared base field can now have a `paints1` array of 24 unsigned field settings in paint order 1–24. Zero inherits the base. Nonzero entries require an existing palette slot, the same version 1 validation and a shared base. Legacy files emit no array. See [Maker controls](Make_Voxel_Object.md) and [mixed components](Asset_Library.md). The recipe changes presentation only. Registered bytes still participate in compatibility checks. A 25-word table including the unused empty slot precedes each GPU inspection image. The selected paint resolves family, intensity, repeat and axis. An F2 comparison can override its sampling style. The original and uniform paths bypass the table.
+
+The chair and hammer handle use vertical walnut grain and separate metal settings. MVX mapping follows the installed object's pose, including cuts. A baked stamp loses its source frame. When one slot covers perpendicular boards they still share one axis. The [botanical sampler](../client/renderer/shaders/flora.glsl) instead projects metres along each rotated section, across its local width and through its depth. Bark and foliage share existing families. Uniform size changes physical extent while repeat stays in metres. Segment phase restarts at each socket. This gives local alignment without continuity across joints. F2 Original uses procedural noise for analytical plants because they have no old MVX cells. The previous G1c comparison below still describes the original object-wide controls.
+
 [Maker](Make_Voxel_Object.md#profiles-and-material-detail) · [Room Studio](../game/gameplay/Authored_scene.md#room-studio) · [G1c comparison](../benchmarks/results/g1c/README.md)
 
 ## What changes the surface

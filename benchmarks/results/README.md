@@ -1,5 +1,7 @@
 # Experimental results
 
+[G1d · workshop library and modular flora](g1d/README.md) compares the prepared forest and a small Studio planting, including hierarchy cost, dimensions, graphical authoring and verification.
+
 [G1c · shared material variation, profiles and independent porch](g1c/README.md) compares changed frames, Maker costs, occupied geometry, procedural and shared fields, lighting and actual desktop replay.
 
 [G1b shaping and surface finish](g1b/README.md) includes graphical saves, Studio comparisons, matched mug runs, geometry costs and verification.
