@@ -50,9 +50,9 @@ foreach ($version in 'before','after') {
             hits = ($samples | Measure-Object hit -Sum).Sum
             upload_B = ($samples | Measure-Object upload_B -Sum).Sum
             allocated_B = $first.allocated_B
-            predicted = if ($first.PSObject.Properties['queued']) { ($phase.Group | Measure-Object queued -Sum).Sum }
-            admitted = if ($first.PSObject.Properties['used']) { ($phase.Group | Measure-Object used -Sum).Sum }
-            discarded = if ($first.PSObject.Properties['discarded']) { ($phase.Group | Measure-Object discarded -Sum).Sum }
+            predicted = $(if ($first.PSObject.Properties['queued']) { ($phase.Group | Measure-Object queued -Sum).Sum })
+            admitted = $(if ($first.PSObject.Properties['used']) { ($phase.Group | Measure-Object used -Sum).Sum })
+            discarded = $(if ($first.PSObject.Properties['discarded']) { ($phase.Group | Measure-Object discarded -Sum).Sum })
         }
     }
 }
