@@ -184,11 +184,13 @@ void Listener::receive(Connection &c,View bytes) {
     }
 }
 void Listener::publish(net::Peer peer,Connection &c) {
+    // Receipt overflow closes the channel even if a peer never confirms
+    // its last image. A closed channel has no more results to deliver.
+    if(c.link && c.link->closed){wire.close(peer);return;}
     if(!c.link || c.outstanding.serial) {
         if(Clock::now()-c.since>std::chrono::seconds(c.link?20:5))wire.close(peer);
         return;
     }
-    if(c.link->closed){wire.close(peer);return;}
     auto batch=c.link->take();
     if(!batch.frame)return;
     auto &f=*batch.frame;

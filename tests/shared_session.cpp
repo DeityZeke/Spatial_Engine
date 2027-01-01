@@ -24,6 +24,43 @@ struct Viewer {
         check(client.result && client.result->action==a && client.result->result==v);
     }
 };
+// Transport can report a departure and a pending admission before the
+// next physical deadline. A seat is reusable, a player identity is not.
+void turnover() {
+    Authority world(Options{});
+    std::array<Link,capacity> seats;
+    for(auto &link:seats)check(world.join(link=std::make_shared<Channel>()));
+    world.publish();
+    auto old=seats[3]->take().frame;
+    auto start=Clock::now();
+    unsigned refused=0,outOfReach=0,duplicate=0;
+    for(unsigned n=0;n<128;++n) {
+        seats[3]->close();
+        auto replacement=std::make_shared<Channel>();
+        if(!world.join(replacement)) {
+            ++refused;
+            world.tick();
+            replacement=std::make_shared<Channel>();
+            check(world.join(replacement));
+        }
+        seats[3]=replacement;
+        world.publish();
+        auto now=replacement->take().frame;
+        check(now && !now->admin && now->population==capacity && now->self.id>old->self.id);
+        auto target=world.world().target(now->self.pose);
+        if(!target || target->metres>14.)++outOfReach;
+        for(auto &p:*now->nearby) {
+            check(p.id!=old->self.id);
+            if(p.id!=now->self.id && p.pose.eye==now->self.pose.eye)++duplicate;
+        }
+        old=now;
+    }
+    std::cout<<"128 replacements, refused "<<refused<<" unreachable "<<outOfReach<<" coincident "<<duplicate
+             <<" total_us "<<std::chrono::duration<double,std::micro>(Clock::now()-start).count()<<'\n';
+    check(!refused && !outOfReach && !duplicate);
+    auto extra=std::make_shared<Channel>();
+    check(!world.join(extra) && extra->closed && world.metrics().population==capacity);
+}
 void direct(Options config,Terrain &one,Terrain &two) {
     Authority world(config);
     auto p=std::make_shared<Channel>(),q=std::make_shared<Channel>();
@@ -189,6 +226,27 @@ void network(Options config,Terrain &one,Terrain &two) {
         });
     }
     check(server.rejected()==2 && !first.channel()->closed && !again.channel()->closed);
+    // Stop applying, but keep sending valid requests. Once the result
+    // allowance is exhausted, the peer must not pin a slot for the 20 s
+    // acknowledgement timeout. The operator must continue receiving frames.
+    wait([&]{a.read();c.read();return host.metrics().population==2 && a.client.frame->population==2;});
+    // Receive exactly one proof without applying it. No further request
+    // after overflow should be needed to release the transport slot.
+    wait([&]{a.read();return bool(c.client.channel()->take().frame);});
+    auto begin=Clock::now();
+    auto issued=host.metrics().commands;
+    auto prior=a.client.frame->stamp.serial;
+    for(unsigned i=0;i<=backlog;++i) {
+        c.act(Action::pause);
+        if(i%4==3)wait([&]{a.read();return host.metrics().commands>=issued+i+1;});
+    }
+    while((!c.client.channel()->closed || host.metrics().population!=1) && Clock::now()-begin<std::chrono::seconds(3)){
+        a.read();server.service(5);
+    }
+    std::cout<<"held commands "<<host.metrics().commands-issued<<" remaining "<<host.metrics().population<<" held overflow closed "<<c.client.channel()->closed.load()<<" elapsed_ms "
+             <<std::chrono::duration<double,std::milli>(Clock::now()-begin).count()<<'\n';
+    check(c.client.channel()->closed && !a.client.channel()->closed && a.client.frame->stamp.serial>prior && host.metrics().population==1);
+    check(server.rejected()==2 && host.metrics().commands==issued+backlog+1);
     auto m=host.metrics();
     std::cout<<"ticks "<<m.ticks<<" physics "<<m.physical<<" peer acknowledgements "<<m.confirmed
              <<" encodes "<<server.encodes()<<" baseline hits "<<server.baselines()<<" peak debt "<<m.peakDebt<<'\n';
@@ -201,5 +259,6 @@ int main() try {
     populate(a,options.seed);populate(b,options.seed);
     direct(options,a,b);
     network(options,a,b);
+    turnover();
     std::filesystem::remove(options.file);
 } catch(const std::exception &e){std::cerr<<e.what()<<'\n';return 1;}

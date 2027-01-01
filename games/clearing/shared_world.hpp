@@ -109,6 +109,7 @@ class Authority {
     struct Seat {
         Id id{},visit=1,lastCommand{},lastLook{},expiry{};
         Link link;
+        unsigned station{};
         Walker pose;
         Look intent;
         bool admin{};
@@ -123,6 +124,7 @@ class Authority {
     Image source;
     LocalFields fields;
     bool structure=true,wet=true,leaves=true;
+    void retireClosed();
     void travel(Seat &,Action);
     Verdict execute(Seat &,const Command &);
     void simulate();

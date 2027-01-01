@@ -175,17 +175,26 @@ void Authority::travel(Seat &s,Action place) {
         t.visit(s.pose,7);
     } else {
         double x=-74.5,z=-196.5;
-        // Two different survey stations aimed at the same parcel.
-        double dx=(s.id%2?1.:-1.)*(1.25+.4*((s.id-1)/2));
+        // A bounded survey station can be reused. Session IDs cannot.
+        double dx=(s.station%2?-1.:1.)*(1.25+.4*(s.station/2));
         Vec eye{x+dx,t.supportHeight(x+dx,z-3.)+2.3,z-3.};
         s.pose={eye,std::atan2(-dx,3.),std::atan2(t.supportHeight(x,z)-eye.y,std::hypot(dx,3.))};
     }
     s.intent={};s.expiry=0;++s.visit;
 }
+void Authority::retireClosed() {
+    std::erase_if(seats,[](const Seat &s){return s.link->closed.load();});
+    counters.population=unsigned(seats.size());
+}
 bool Authority::join(Link pipe,bool admin) {
+    // A closed connection and its replacement can arrive between ticks.
+    retireClosed();
     if(seats.size()>=capacity || pipe->closed) {pipe->close("World full");return false;}
     Seat s{};
     s.link=std::move(pipe);s.id=nextId++;s.admin=admin;
+    std::array<bool,capacity> used{};
+    for(auto &other:seats)used[other.station]=true;
+    s.station=unsigned(std::find(used.begin(),used.end(),false)-used.begin());
     travel(s,Action::plot);
     seats.push_back(std::move(s));
     counters.population=unsigned(seats.size());
@@ -289,8 +298,7 @@ void Authority::simulate() {
 void Authority::tick() {
     auto start=Clock::now();
     ++counters.ticks;
-    std::erase_if(seats,[](const Seat &s){return s.link->closed.load();});
-    counters.population=unsigned(seats.size());
+    retireClosed();
     Id count=0;
     for(auto &s:seats) {
         auto in=s.link->drain(4);
@@ -388,7 +396,8 @@ Link Host::open(bool admin,Notification frames) {
 Metrics Host::metrics() const {std::lock_guard guard(mutex);return last;}
 std::string Host::error() const {std::lock_guard guard(mutex);return fault;}
 void Host::run() {
-    std::vector<Link> links;
+    // Error reporting must not extend a departed peer's mailbox lifetime.
+    std::vector<std::weak_ptr<Channel>> links;
     std::string failure;
     try {
         Authority world(options);
@@ -418,7 +427,10 @@ void Host::run() {
             }
             auto now=std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now()-zero).count();
             if(!newSeats.empty()) {
-                std::erase_if(links,[](const Link &l){return l->closed.load();});
+                std::erase_if(links,[](auto &l){
+                    auto p=l.lock();
+                    return !p || p->closed.load();
+                });
                 for(auto &[pipe,admin]:newSeats) {
                     links.push_back(pipe);
                     world.join(pipe,admin);
@@ -437,7 +449,7 @@ void Host::run() {
     std::lock_guard guard(mutex);
     fault=failure;stopping=true;
     if(failure.empty())failure="Host stopped";
-    for(auto &pipe:links)pipe->close(failure);
+    for(auto &link:links)if(auto pipe=link.lock())pipe->close(failure);
     for(auto &seat:admissions)seat.first->close(failure);
 }
 
