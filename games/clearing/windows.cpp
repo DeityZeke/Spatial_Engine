@@ -15,6 +15,7 @@
 #include "spill_lab.hpp"
 #include "natural_lab.hpp"
 #include "terrain.hpp"
+#include "sun_bounds.hpp"
 #include "forest.hpp"
 #include "harvest_view.hpp"
 #include "shared_play.hpp"
@@ -211,6 +212,7 @@ struct Game {
     std::unique_ptr<Terrain> terrain;
     Terrain::Stream terrainStream;
     bool predictTerrain{};
+    bool retainSun{};
     std::unique_ptr<shared::SharedPlay> session;
     std::shared_ptr<const forest::Stand> grove;
     HarvestTool axe;
@@ -4695,6 +4697,8 @@ int play(Style style, int argc, char **argv) {
         TerrainStartup startup(terrain || geography);
         Game g{style};
         const auto predict=std::getenv("SPATIAL_STREAM");
+        const auto sunlight=std::getenv("SPATIAL_SUN");
+        g.retainSun=sunlight && std::string_view(sunlight)=="1";
         g.predictTerrain=(session || route || (argc==2 && std::string_view(argv[1])=="--terrain")) &&
                          (!predict || std::string_view(predict)!="0");
         inspection::Assets assets;
@@ -4821,7 +4825,7 @@ int play(Style style, int argc, char **argv) {
         std::unique_ptr<Vulkan> backend;
         std::span<const uint32_t> fixed=assets.words;
         if(terrain)fixed={}; // F9 can switch the survey's seed and recipe.
-        size_t pages=geography?1:terrain?Terrain::mapWords+Terrain::tailWords+forest::maxWords:yard?g.inspection->yard->initialWords():0;
+        size_t pages=geography?1:terrain?Terrain::mapWords+Terrain::tailWords+forest::maxWords+(g.retainSun?SunBounds::count:0):yard?g.inspection->yard->initialWords():0;
         startup.window=startup.mark();
         if (!baseline) {
             try {
@@ -4839,10 +4843,7 @@ int play(Style style, int argc, char **argv) {
         }
         if (!backend)
             backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,fixed,(modular||surfaces)?prefix.c_str():nullptr,pages,modular,capacity);
-        if(terrain) {
-            Vulkan::Write atlas{0,assets.words};
-            backend->uploadWords({&atlas,1});
-        }
+        if(terrain)Display::publishAtlas(g,*backend,assets.words);
         startup.backend=startup.mark();
         if(yard) {
             auto &lib=g.inspection->yard->lib;

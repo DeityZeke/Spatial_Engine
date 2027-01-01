@@ -10,6 +10,18 @@ void publishWater(Game &g,Vulkan &renderer) {
     g.profile.pending.upload+=published.size_bytes();
     t.waterDirty=false;
 }
+static size_t publishAtlas(Game &g,Vulkan &renderer,std::span<const uint32_t> atlas) {
+    Vulkan::Write base{0,atlas};
+    renderer.uploadWords({&base,1});
+    if(!g.retainSun || !g.terrain->world().riverlands())return atlas.size_bytes();
+    static_assert(forest::maxWords==12*1024*1024 && Terrain::stencilPage==3072 && Terrain::slots==256);
+    auto start=Profiler::Clock::now();
+    auto heights=SunBounds::build(atlas);
+    Vulkan::Write sun{Terrain::mapWords+Terrain::tailWords+forest::maxWords,heights};
+    renderer.uploadWords({&sun,1});
+    std::cout<<"Sun bounds "<<heights.size()*4<<" bytes, "<<Profiler::elapsed(start)<<" ms"<<std::endl;
+    return atlas.size_bytes()+heights.size()*4;
+}
 void drawTerrain(Game &g,Vulkan &renderer) {
     auto &t=*g.terrain;
     auto w=g.player;
@@ -18,9 +30,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     if(g.atlasLayout!=land.layout() || g.atlasSeed!=land.regionSeed() || g.atlasOrganic!=land.organic()) {
         // The horizon is the unedited recipe. Local pages below add edits.
         auto atlas=Terrain::atlas(Geology(land.extent(),land.depth(),land.seed(),land.regionSeed(),land.organic(),land.layout()));
-        Vulkan::Write base{0,atlas};
-        renderer.uploadWords({&base,1});
-        g.profile.pending.upload+=atlas.size()*4;
+        g.profile.pending.upload+=publishAtlas(g,renderer,atlas);
         g.atlasSeed=land.regionSeed();g.atlasOrganic=land.organic();
         g.atlasLayout=land.layout();
     }
@@ -205,7 +215,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     if(t.lightingStudy || reference)cam.cough=t.lightingStudy?-float(t.lightingStudy):-4.f;
     cam.daylight=t.section?2.f:(local || t.exact)?1.f:0.f;
     cam.lowerExtinction=float(t.torch);
-    cam.wind=float(g.style==Style::grid)+(land.riverlands()?8.f:0.f)+(land.organic()?2.f:0.f)+
+    cam.wind=float(g.style==Style::grid)+(land.riverlands()?(g.retainSun?24.f:8.f):0.f)+(land.organic()?2.f:0.f)+
              (t.uplands && t.uplands->profile()==Uplands::Recipe::wild?4.f:0.f);
     cam.rain=g.plantStudy?-float(g.plantStudy):float(g.show);
     cam.lit=float(t.diagnostic);

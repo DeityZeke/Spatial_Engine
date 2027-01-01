@@ -452,6 +452,15 @@ float shadow(vec3 p,float t) {
             if(lit<=0.)return 0.;
         }
     }
+    // Only skip a proven clear far march. Local occupancy, trees, logs,
+    // sky probes and the live hydraulic bed still use current information.
+    if(styleFlags>=16.) {
+        ivec2 cell=ivec2(floor((p.xz+2000.)*.125));
+        if(all(lessThan(uvec2(cell),uvec2(500)))) {
+            int start=int(projection>>2)+256*3072+12*1024*1024;
+            if(p.y>=uintBitsToFloat(words[start+cell.x+500*cell.y]))return lit;
+        }
+    }
     for(float a=15.;a<520.;a*=p.x>1260.?1.089:1.23) {
         vec3 b=p+sun*a;
         lit=min(lit,smoothstep(-.100,.064,(b.y-relief(b.xz))/a));

@@ -1,4 +1,5 @@
 #include "terrain.hpp"
+#include "sun_bounds.hpp"
 #include "water_view.hpp"
 #include "strata_view.hpp"
 #include "basin_view.hpp"
@@ -81,11 +82,38 @@ void movingWindow() {
     auto rebound=match({-255,52,-15});
     check(!rebound.used && rebound.missed==Terrain::slots && rebound.discarded==16);
 }
+void verifySun(std::span<const uint32_t> atlas) {
+    auto bounds=SunBounds::build(atlas);
+    check(bounds.size()==250000);
+    auto station=[&](int x,int z){return std::bit_cast<float>(atlas[2*(x+z*1001)]);};
+    unsigned clear=0,live=0;
+    for(int z=0;z<500;z+=3)for(int x=0;x<500;x+=3) {
+        float y=std::bit_cast<float>(bounds[x+z*500]);
+        if(y>1.e10f){++live;continue;}
+        for(float dz:{0.f,3.19f,7.999f})for(float dx:{0.f,5.67f,7.999f}) {
+            float px=8*x-2000+dx,pz=8*z-2000+dz;
+            check(px<=1260);
+            for(float a=15;a<520;a*=1.23f) {
+                float q=px-a*.8f,r=pz+a*.317f;
+                check(q<320 || r<384 || q>=1856 || r>=1920);
+                float u=std::clamp((q-.5f)*.25f+500,0.f,999.999f);
+                float v=std::clamp((r-.5f)*.25f+500,0.f,999.999f);
+                int i=int(u),j=int(v);
+                auto row=[&](int b){return std::lerp(station(i,b),station(i+1,b),u-i);};
+                float h=std::lerp(row(j),row(j+1),v-j);
+                check((y+a*.51f-h)/a>=.064f);
+            }
+        }
+        clear+=station(2*x,2*z)>=y;
+    }
+    check(clear>1000 && live>1000);
+}
 void reliefAtlas() {
     Geology land(Terrain::side,384,Geology::defaultSeed,3701,true,Geology::Layout::riverlands);
     auto atlas=Terrain::atlas(land);
     static_assert(Terrain::mapSize==1001);
     check(atlas.size()==Terrain::mapWords);
+    verifySun(atlas);
     // Recompute every station directly, including the clipped outer edge.
     for(int z=0;z<=1000;++z)for(int x=0;x<=1000;++x) {
         auto c=land.column(std::min(1999,4*x-2000),std::min(1999,4*z-2000));
