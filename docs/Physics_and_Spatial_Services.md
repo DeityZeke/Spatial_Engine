@@ -23,6 +23,12 @@ The greater risk is promoting a lab's convenient input model to permanent world 
 | What changes after a split, move or repair? | [MaterialAssembly](../engine/materials/transfer.hpp) owns material, placement and publication of its parts. The host coordinates changes to coupled owners. | Recompute or invalidate derived mass, supports, witnesses and sleeping state before reuse. Do not duplicate matter in a detached physics object. |
 | What is displayed? | [Both game consumers](../games/clearing/README.md) | Faceted shells, rulers, controls and decorative components can illustrate analytical fixtures. A rendered mesh, camera or visibility list cannot authorize physical contact. |
 
+## Workshop guide
+
+The [C3i owner](../game/gameplay/material_scene.cpp) keeps the placement, aligned removal keys, bound quantities and support state together. Spatial discovery uses placed bounds. Aiming and obstruction refine against native occupied cells with removed regions excluded. Releasing the plinth reserves the fall column, rejects an occupied path and activates the existing rigid body integrator. The vertical guide fixes yaw and horizontal coordinates. The equivalent upright box shares surviving mass and the lowest contact plane. The solver advances at 60 Hz with an inelastic stop on the deck. Impact loss is recorded separately. The box cannot answer shape, cut or inventory queries.
+
+[Checks](../tests/material_scene.cpp) cover partial occupancy, failure before mutation, retained siblings, a two-body drop and restart. [Two players](../tests/material_session.cpp) check conflicts and equivalent observed and remote outcomes. Restrict this route to manufactured pieces retaining bottom support. Distributed loads, tipping, fragments, detached heat and free impacts remain separate controls.
+
 ## Review by experiment
 
 The review covers the current mechanical solvers, the engineering labs, their headless controls and the coupled systems at their boundaries. The linked files locate the code and relevant tests. Historical experiments retain their original assumptions. Only the spatial contact paths identified below were migrated.

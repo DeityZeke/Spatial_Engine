@@ -1,0 +1,4 @@
+Captures in .\build-i\sizes-87616ee69e6c4e619b9361225349c7ac
+Direction 1 over 0.836912 s, 49 frame intervals, raw changes 17, displayed changes 49, 2.415 m/s, peak 2.472 m/s
+Direction -1 over 0.836846 s, 49 frame intervals, raw changes 17, displayed changes 49, 2.404 m/s, peak 2.472 m/s
+Size comparison passed --embedded

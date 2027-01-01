@@ -40,7 +40,7 @@ Player player(Reader &r) {
 }
 bool flag(Reader &r){auto n=r.get();valid(n<=1);return n!=0;}
 int axis(Reader &r){auto n=r.get();valid(n<=2);return int(n)-1;}
-Action action(Reader &r){auto v=r.get();valid(v<=unsigned(Action::advanceMill));return Action(v);}
+Action action(Reader &r){auto v=r.get();valid(v<=unsigned(Action::depositObject));return Action(v);}
 
 // A quiet, distant installation adds nothing to the frame. Once stock has
 // moved, distant observers receive the checkout summary and edit revision.
@@ -210,7 +210,7 @@ void receiveState(const Link &link,View bytes,const WorldBasis &decoder,Decoded 
     auto decoded=cache.frame?cache.frame->stamp:Proof{};
     Reader r{bytes};
     valid(r.get()==state && r.get()==protocol && r.get()==recipe && r.get()==decoder.seed &&
-          r.wide()==AuthoredScene::installed().revision);
+          r.wide()==AuthoredScene::installed().revision && r.wide()==MaterialScene::fingerprint());
     auto f=std::make_shared<Frame>();
     f->stamp=proof(r);
     auto stamp=f->stamp;
@@ -220,6 +220,10 @@ void receiveState(const Link &link,View bytes,const WorldBasis &decoder,Decoded 
     f->admin=flag(r);f->population=r.get();f->self=player(r);
     const auto header=r.get();
     if(header&installationFlag)f->workshop=readWorkshop(r,*f);
+    if(flag(r)) {
+        valid(f->workshop.visible);
+        f->objects=MaterialScene::readView(r);
+    }
     auto mill=r.get();
     static_assert(RiverMill::capacity<=8);
     f->millCount=mill&15;f->millIndex=(mill>>4)&7;
@@ -297,7 +301,7 @@ void Listener::receive(Connection &c,View bytes) {
     auto kind=r.get();
     if(!c.link) {
         valid(kind==hello && r.get()==protocol && r.get()==recipe && r.get()==seed &&
-              r.wide()==AuthoredScene::installed().revision && r.rest.empty());
+              r.wide()==AuthoredScene::installed().revision && r.wide()==MaterialScene::fingerprint() && r.rest.empty());
         c.link=host.open(delegate,wake);
         delegate=false;
         return;
@@ -339,12 +343,15 @@ void Listener::publish(net::Peer peer,Connection &c) {
     auto &f=*batch.frame;
     Writer w;w.put(state);w.put(protocol);w.put(recipe);w.put(seed);
     w.wide(AuthoredScene::installed().revision);
+    w.wide(MaterialScene::fingerprint());
     put(w,f.stamp);
     w.wide(f.tick);w.wide(f.physical);w.wide(f.debt);
     w.put(f.admin);w.put(f.population);put(w,f.self);
     bool workshop=f.workshop.visible || f.workshop.revision;
     w.put((f.station>=0?unsigned(stations[f.station].id):0) | (workshop?installationFlag:0));
     if(workshop)putWorkshop(w,f.workshop);
+    w.put(f.objects.has_value());
+    if(f.objects)MaterialScene::writeView(w,*f.objects);
     w.put(f.millCount | f.millIndex<<4 | f.millVisible<<7 | f.carryingWater<<8 |
           f.waterWaiting<<9 | unsigned(f.otherMills.size())<<10);
     if(f.millVisible) {
@@ -457,7 +464,7 @@ void Remote::run(std::uint16_t port,const WorldBasis &decoder) {
     try {
         auto peer=wire.connect("127.0.0.1",port);
         Writer w;w.put(hello);w.put(protocol);w.put(recipe);w.put(decoder.seed);
-        w.wide(AuthoredScene::installed().revision);send(wire,peer,w);
+        w.wide(AuthoredScene::installed().revision);w.wide(MaterialScene::fingerprint());send(wire,peer,w);
         Decoded cache;
         auto last=Clock::now();
         while(!link->closed) {

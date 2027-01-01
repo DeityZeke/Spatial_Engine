@@ -1422,7 +1422,10 @@ void main(){
         // introducing nearby silhouettes, including the other players.
         if((reserved>>2)>0u) {
             if(millCount>0u)c=millSurface(c,normalize(ray),depth);
-            else c=workshopSurface(c,normalize(ray),depth);
+            else {
+                c=workshopSurface(c,normalize(ray),depth);
+                c=objectSurface(c,normalize(ray),depth);
+            }
         }
         if(samples>0u)c=windMarks(c,normalize(ray),depth<0.?1e6:depth);
 #endif

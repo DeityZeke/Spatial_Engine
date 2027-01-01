@@ -93,7 +93,7 @@ function New-CapabilityMatrix([string]$inventoryText,[string]$routes) {
         ''
         'For the [current C3 game](Consolidation_Report.md), Source indicates whether the row links an engine implementation directly or through another owner. Follow it for the exact owner and [game route](C3_Migration.md). A shared station exercises a bounded subset. Ordinary separates sessions, shared subsets, display paths and opt-in controls. Open means no credit for that column. P2e world and World check preserve earlier results, including independent local worlds.'
         ''
-        "Site identifies a checked operation in the [workshop scope](C3_Migration.md#workshop-scope). Twenty-one slices now have that check across the workshop, mills and static object bay. Ordinary covers 42 IDs, leaving 190 open. Physical, Save and Remote cover ordinary participation, persistence and multiplayer. Combined includes scoped checks. $na N/A excludes an inapplicable physical or save obligation. Qualified still requires the complete historical behaviour."
+        "Site identifies a checked operation in the [workshop scope](C3_Migration.md#workshop-scope). Twenty-three slices now have that check across the workshop, mills and authored objects. Ordinary covers 44 IDs, leaving 188 open. Physical, Save and Remote cover ordinary participation, persistence and multiplayer. Combined includes scoped checks. $na N/A excludes an inapplicable physical or save obligation. Qualified still requires the complete historical behaviour."
         ''
         "Read each column separately. $green marks the named milestone, $yellow a trial or partial check, $white pending work. $blue beside an ID marks a reference control. Its successor still needs the integrated check."
         ''

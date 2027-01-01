@@ -194,6 +194,7 @@ class FrontEnd {
             place("West pier",'7',"Press Y to set down or lift a full parcel of earth. Remove the beam first.");
             place("East pier",'8',"Press Y to set down or lift a full parcel of earth. Two piers support a beam.");
             place("Workshop cistern",'9',"T moves the cup. Z opens or closes the tap. Return the cup to the shelf, then 6 and F to pour.");
+            place("Workshop objects",VK_PRIOR,"GEO-08 MAT-03 RIG-03. PgDn cycles. Delete cuts, 5 then Home deposits. End releases the support.");
             place("Watermill",VK_F1,"X gate, C brake, V clutch and L load. A finite Riverlands supply. See HYD-03 for the lab control.");
             place("Next watermill",VK_F2,"Cycle through authored sites. T takes 250 mL after the race clears. 9 then G delivers to the cistern.");
         };

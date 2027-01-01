@@ -14,10 +14,12 @@ vec3 quarterTurn(vec3 p,uint yaw){
     return p;
 }
 bool authoredRay(vec3 o,vec3 d,bool shadow,inout Hit h) {
-    uint start=words[words.length()-1],count=words[start];
+    bool bay=mode==4.;
+    uint start=words[words.length()-(bay?1:2)],count=words[start];
     bool found=false;
     [[dont_unroll]] for(uint i=0;i<count;i++){
-        uint k=start+1u+i*6u;
+        uint k=start+1u+i*(bay?6u:31u);
+        cutDirectory=bay?0u:k+6u;
         mvxOffset=words[k];
         vec3 offset=uintBitsToFloat(uvec3(words[k+1u],words[k+2u],words[k+3u]));
         uint yaw=words[k+4u],inverseYaw=(4u-yaw)&3u;
@@ -29,6 +31,24 @@ bool authoredRay(vec3 o,vec3 d,bool shadow,inout Hit h) {
         }
     }
     return found;
+}
+vec3 objectSurface(vec3 behind,vec3 d,inout float depth) {
+    vec3 o=eye-siteOrigin;
+    vec3 inv=1./safeDirection(d);
+    vec3 a=(vec3(2.89,-.01,-4.71)-o)*inv,b=(vec3(4.46,2.76,-.84)-o)*inv;
+    float limit=depth<0.?1e6:depth;
+    if(max(0.,largest(min(a,b)))>=min(limit,smallest(max(a,b))))return behind;
+    Hit h;
+    h.t=limit;
+    if(!authoredRay(o,d,false,h))return behind;
+    depth=h.t;
+    vec3 n=h.normal,p=o+d*h.t+n*.00004;
+    float diffuse=max(0.,dot(n,sun));
+    Hit shadow;shadow.t=16.;
+    vec3 ignore;
+    if(diffuse>0. && (workshopRay(p,sun,shadow.t,ignore,true)<(reserved>>2) ||
+       authoredRay(p,sun,true,shadow)))diffuse=0.;
+    return h.albedo*(.71+.17*n.y+.44*diffuse-.13*n.x)*h.ao;
 }
 vec3 comparisonScene(vec3 d,inout float hit) {
     vec3 n;

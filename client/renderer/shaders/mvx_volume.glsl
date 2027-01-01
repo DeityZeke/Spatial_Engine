@@ -3,6 +3,7 @@
 #ifdef SHARED_SURVEY
 #define data words
 uint mvxOffset;
+uint cutDirectory;
 bool varyCells;
 const float method=1.;
 #else
@@ -27,6 +28,15 @@ uint address(vec4 pose){
 #endif
 }
 uint lookup(ivec3 i,ivec3 dims,uint palette){
+#ifdef SHARED_SURVEY
+    if(cutDirectory!=0u) {
+        ivec3 key=(i+triple(0u))&~7;
+        for(uint j=0u;j<words[cutDirectory];++j) {
+            uint at=cutDirectory+1u+j*3u;
+            if(all(equal(key,ivec3(words[at],words[at+1],words[at+2]))))return 0u;
+        }
+    }
+#endif
     ivec3 k=i>>4;
     uint base=data[mvxOffset+palette+256+uint(k.x+dims.x*(k.y+dims.y*k.z))];
     ivec3 j=i&15;
@@ -161,10 +171,23 @@ bool volume(vec3 origin,vec3 d,vec4 pose,bool shadow,inout Hit hit){
                     ivec3 k=cell+triple(id);
                     int a=abs(((k.x+5*k.y+3*k.z)&31)-16);
                     int b=abs(((3*k.x-2*k.y+7*k.z)&63)-32);
+                    int gain=240+a+b/2;
+                    if(cutDirectory!=0u){
+                        // Workshop material family from the validated binding.
+                        // Timber grain follows the authored X axis. Glaze and
+                        // metal show much less contrast than leaves or wood.
+                        uint kind=colour>>24;
+                        int wash=abs(((k.x+2*k.y-k.z)&127)-64)-32;
+                        int grain=abs(((k.x+9*k.y+4*k.z+wash/4)&31)-16)-8;
+                        if(kind==0u)gain=256+grain+wash/5+(b-16)/6;
+                        else if(kind==4u)gain=256+wash/4+(a-8)/2;
+                        else gain=256+wash/12+(b-16)/8;
+                    }
                     uvec3 c=uvec3(colour>>16,colour>>8,colour)&255u;
-                    c=min(uvec3(255),(c*uint(240+a+b/2)+128u)/256u);
+                    c=min(uvec3(255),(c*uint(gain)+128u)/256u);
                     colour=c.x*65536u+c.y*256u+c.z;
                 }
+                colour&=0xffffffu;
 #endif
                 surface(hit,n,p,cell,dims,palette,colour,shaped);
                 return true;

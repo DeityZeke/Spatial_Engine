@@ -1,0 +1,11 @@
+case,samples,p50_us,p95_us,p99_us,max_us,mean_requests,mean_requested_bytes
+place_one,1024,0.1,0.2,0.2,2,1,200
+place_pair,1024,0.3,0.4,0.4,0.6,1,400
+cut_shared_pair,1024,4.7,7.5,8.9,88.5,2,316
+cut_pair_plus_full_copy,80,3029.6,3562.8,3726.5,3726.5,502,8169484
+edited_pair_view_and_encode,1024,0.7,1.2,1.4,2.4,12,1019
+edited_pair_checked_decode,512,3.8,3.9,5.8,16.4,8,1140
+edited_pair_checkpoint,1024,1.1,1.1,1.2,5.9,12,1339
+edited_pair_restore,512,4,6,6.4,7.2,6,824
+resting_pair,8192,0,0.1,0.1,0.2,0,0
+pair_22_steps_to_contact,512,11.3,16.3,16.7,22.3,0,0

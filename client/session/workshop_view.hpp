@@ -4,6 +4,7 @@
 #include "river_mill.hpp"
 #include "size_comparison.hpp"
 #include "authored_scene.hpp"
+#include "material_scene.hpp"
 
 namespace clearing::shared {
 // Derive the same local boxes as the authority. Only changes to the shape,
@@ -19,6 +20,13 @@ class WorkshopScene {
     std::optional<RiverMill::Definition> mechanism;
     preview::TerrainInstallation site;
     size_t fixed{};
+    std::vector<Box> plinths;
+    std::vector<unsigned> offsets;
+    unsigned objectTable{};
+    // count followed by six pose records, each with up to eight cut keys.
+    static constexpr unsigned stride=7+3*MaterialScene::maxCuts;
+    using Packet=std::array<unsigned,1+stride*MaterialScene::capacity>;
+    Packet previous{};
     std::array<double,4> levels{};
 
     void append(Box b,unsigned end,unsigned colour) {
@@ -141,7 +149,7 @@ public:
     }
     // The last word of the fixed GPU allocation points to this immutable
     // table. Multiple instances reference one native inspection image.
-    static std::vector<uint32_t> objects(unsigned base) {
+    std::vector<uint32_t> objects(unsigned base) {
         const auto &scene=AuthoredScene::installed();
         std::vector<uint32_t> result(1+scene.instances.size()*6);
         result[0]=unsigned(scene.instances.size());
@@ -158,8 +166,48 @@ public:
             result[k++]=i.yaw;
             result[k++]=scene.definitions.at(i.definition).object.variation;
         }
+        this->offsets.clear();
+        for(auto &d:MaterialScene::library().definitions) {
+            auto image=d.object.inspection();
+              // Local presentation hint in the unused upper byte of RGB.
+              // Keep the authored palette and the static comparison unchanged.
+              for(unsigned slot=1;slot<d.object.palette.size();++slot) {
+                  auto kind=MaterialScene::binding(unsigned(this->offsets.size()),slot);
+                  auto &colour=image.words.at(image.words.at(7)+slot);
+                  colour=(colour&0xffffffu)|(unsigned(kind)<<24);
+              }
+            this->offsets.push_back(base+unsigned(result.size()));
+            result.insert(result.end(),image.words.begin(),image.words.end());
+        }
+        objectTable=base+unsigned(result.size());
+        previous={};
+        result.insert(result.end(),previous.size(),0);
+        result.push_back(objectTable);
         result.push_back(base);
         return result;
+    }
+    void upload(preview::Vulkan &renderer,const std::optional<MaterialScene::View> &view) {
+        Packet next{};
+        if(view) {
+            next[0]=unsigned(view->items.size());
+            unsigned start=1;
+            for(auto &item:view->items) {
+                auto &p=item.pose;
+                unsigned k=start;
+                next.at(k++)=offsets.at(p.definition);
+                for(int j=0;j<3;++j)next.at(k++)=std::bit_cast<unsigned>(float(p.origin[j]));
+                next.at(k++)=p.yaw;
+                next.at(k++)=MaterialScene::library().definitions.at(p.definition).object.variation;
+                next.at(k++)=unsigned(item.cuts.size());
+                for(auto &cut:item.cuts)for(int v:cut)next.at(k++)=unsigned(v);
+                start+=stride;
+            }
+        }
+        if(previous!=next) {
+            preview::Vulkan::Write write{objectTable,next};
+            renderer.uploadWords({&write,1});
+            previous=next;
+        }
     }
     static const preview::TerrainInstallation &comparison() {
         static const auto bench=[]{
@@ -195,14 +243,21 @@ public:
         }();
         return bench;
     }
-    const preview::TerrainInstallation *project(const WorkshopView &v) {
+    const preview::TerrainInstallation *project(const WorkshopView &v,const std::optional<MaterialScene::View> &objects={}) {
         if(!v.visible)return nullptr;
         auto &r=v.hearth;
         Shape key{v.blocks,v.bridge,r.received,r.door,r.flue,r.window,r.billet,r.burning,r.valve,r.cup,v.queued,r.made,
                   r.benchMask,r.handMask,r.fireMask};
         std::array next{r.flowKg,r.reservoirKg,r.cupKg,r.panKg};
-        if(shape!=key || levels!=next) {
-            if(shape!=key)rebuild(workshopParts(v));
+        std::vector<Box> pads;
+        if(objects)for(auto &item:objects->items)if(item.supported)pads.push_back(MaterialScene::support(item));
+        if(shape!=key || levels!=next || pads!=plinths) {
+            if(shape!=key || pads!=plinths) {
+                auto parts=workshopParts(v);
+                for(auto b:pads)parts.push_back({b,0x043c5156,8201});
+                rebuild(parts);
+                plinths=std::move(pads);
+            }
             // At most four changing liquid surfaces follow the static
             // bounds tree. They never become obstacles or solid support.
             site.nodes.resize(fixed);

@@ -12,6 +12,8 @@ Use [Make Voxel Object](../docs/Make_Voxel_Object.md) for new editable material 
 
 [The placement guide](gameplay/Authored_scene.md) covers the OBJECTS1 plan, stable instance identities and shape-aware queries. Use the [desktop regression](../tests/MakerDesktop.ps1) to exercise visible editing and inspect the results through the game. Keep definition files with the world version that uses them. The two stools share immutable occupancy. Independent poses do not entitle players to new timber.
 
+[Object Studio](../docs/Application_Lifecycle.md#development-tools) uses the separate [WORKSHOP1 plan](content/objects/workshop.plan) and [material catalogue](content/objects/materials.txt). The [scene owner](gameplay/material_scene.cpp) applies local removals, computes parcel quantities, guides vertical release and records delivery. At most six supported pieces share this pad. [Play controls](../docs/Shared_Riverlands.md#workshop-objects) and [running tests](../benchmarks/results/c3i/README.md) cover player and developer access.
+
 ## Installed example
 
 Follow [the workshop](../docs/Shared_Riverlands.md#river-workshop) from [input](../client/session/shared_play.hpp) through [host validation](../server/application/shared_world.cpp) to [parcel and timber claims](gameplay/river_workshop.cpp) and the [range owner](gameplay/River_hearth.md). Placement and the native stove consume one recovered beam in sequence. One accepted aperture controls the air, the traversable gap and the published surfaces. The client derives shapes from committed masks. It cannot spend published stock or advance the fire. Use [the common-world test](../tests/river_workshop.cpp) and [desktop route](../tests/Workshop.ps1) for the next connection.

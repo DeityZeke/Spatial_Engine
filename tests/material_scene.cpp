@@ -1,0 +1,367 @@
+#include "material_scene.hpp"
+#include "bounds_query.hpp"
+#include <chrono>
+#include <cstdlib>
+#include <iomanip>
+#include <iostream>
+#include <random>
+#include <source_location>
+
+// Match river_mill's single-threaded ordinary allocation control. This
+// counts requested bytes during each operation, not resident set size.
+namespace requests {
+bool recording{};
+size_t count{},bytes{},fail=SIZE_MAX;
+void start(size_t fault=SIZE_MAX) {recording=true;count=bytes=0;fail=fault;}
+void stop() {recording=false;}
+}
+void *operator new(std::size_t n) {
+    if(requests::recording) {
+        requests::bytes+=n;
+        if(requests::count++==requests::fail)throw std::bad_alloc();
+    }
+    if(auto p=std::malloc(n?n:1))return p;
+    throw std::bad_alloc();
+}
+void *operator new[](std::size_t n) {return ::operator new(n);}
+void operator delete(void *p) noexcept {std::free(p);}
+void operator delete(void *p,std::size_t) noexcept {std::free(p);}
+void operator delete[](void *p) noexcept {std::free(p);}
+void operator delete[](void *p,std::size_t) noexcept {std::free(p);}
+
+namespace {
+using namespace clearing;
+using namespace clearing::shared;
+using M=MaterialScene;
+using Bay=AuthoredScene;
+using Clock=std::chrono::steady_clock;
+namespace fs=std::filesystem;
+void check(bool ok,std::source_location loc=std::source_location::current()) {
+    if(!ok)throw std::runtime_error("material scene failed on line "+std::to_string(loc.line()));
+}
+void close(double a,double b,std::source_location loc=std::source_location::current()) {
+    if(std::abs(a-b)>1e-10*(1+std::abs(b))) {
+        std::cerr<<"actual "<<a<<" expected "<<b<<'\n';
+        check(false,loc);
+    }
+}
+void rejects(auto op,std::source_location loc=std::source_location::current()) {
+    try {op();} catch(const std::exception &) {return;}
+    check(false,loc);
+}
+M::Plan stoves() {return {{801,3,3.65,-3.75,1},{802,3,3.65,-1.80,3}};}
+Walker yard() {
+    auto d=Vec{.05,.42,7.44};
+    return {M::origin+Vec{-.1,1.46,-7.94},std::atan2(d.x,d.z),std::atan2(d.y,std::hypot(d.x,d.z))};
+}
+save::Bytes wire(const M::View &v) {
+    records::Writer out;
+    M::writeView(out,v);
+    return out.data;
+}
+void unchanged(const M &scene) {
+    auto bytes=scene.checkpoint();
+    for(auto player:{1,2}) {
+        auto v=scene.view(player);
+        auto data=wire(v);
+        records::Reader r{data};
+        auto next=M::readView(r);
+        check(r.rest.empty());
+        check(next==v);
+    }
+    check(scene.checkpoint()==bytes);
+    auto rebuilt=M::restore(bytes);
+    check(rebuilt.checkpoint()==bytes);
+}
+void admission() {
+    auto plan=M::defaults();
+    check(plan.size()>=2 && M::library().definitions.size()>=4);
+    auto path=fs::temp_directory_path()/("material-check-"+std::to_string(std::random_device{}())+".plan");
+    M::savePlan(path,plan);
+    check(M::readPlan(path)==plan);
+    auto invalid=plan;
+    invalid[1]=invalid[0];
+    rejects([&]{M::savePlan(path,invalid);});
+    check(M::readPlan(path)==plan);
+    fs::remove(path);
+    invalid[1].id++;
+    rejects([&]{M::validate(invalid);}); // physical overlap despite fresh ID
+    for(auto bad:std::vector<M::Placement>{{0,0,3.5,-2,0},{1,20,3.5,-2,1},{1,0,3.5,-2,4},
+            {1,0,2,-2,1},{1,3,3.5,-2,0},{1,1,3.5,NAN,0}})
+        rejects([&]{M::validate({bad});});
+    // Repeat the editor's translated, quarter-turned placements. The
+    // authored centre and the derived native pivot differ on many cells.
+    for(unsigned d=0;d<4;++d)for(unsigned turn=0;turn<4;++turn) {
+        if(d==3 && turn%2==0)continue;
+        for(unsigned j=0;j<14;++j) {
+            M shifted({{41,d,3.35+j*.05,-2.95,turn}});
+            unchanged(shifted);
+            auto at=shifted.approach(0);
+            auto hit=M::target(shifted.view(1),at);
+            check(hit && hit->id==41 && hit->definition==d);
+        }
+    }
+    M scene(plan);
+    check(!scene.active() && scene.revision()==0);
+    auto first=scene.checkpoint();
+    for(unsigned i=0;i<3000;++i)scene.advance();
+    check(first==scene.checkpoint());
+    unchanged(scene);
+    // Actual authority checks against the installed pad and structure.
+    Terrain terrain;
+    terrain.populate(true,true,3701,true,Uplands::Recipe::wild,Geology::Layout::riverlands);
+    RiverWorkshop shop(terrain);
+    check(shop.available() && shop.approach(RiverWorkshop::Visit::yard).eye==yard().eye);
+    auto workshop=shop.view(yard().eye,1);
+    auto parts=workshopParts(workshop);
+    check(workshop.visible && !parts.empty());
+    for(auto layout:{plan,stoves()}) {
+        M pieces(layout);
+        for(unsigned k=0;k<layout.size();++k) {
+            auto view=pieces.view(1);
+            auto &item=view.items[k];
+            auto w=pieces.approach(k);
+            auto hit=M::target(view,w);
+            check(hit && hit->id==layout[k].id);
+            auto probe=w.eye+w.forward()*(hit->distance+1e-6);
+            check(!shop.blocks(w.eye,probe) && !pieces.blocks(w.eye,w.eye));
+            check(pieces.blocks(w.eye,probe));
+            auto b=M::support(item);
+            b.hi.y=item.pose.bounds.hi.y;
+            for(auto &part:parts)if(part.id!=8000 && part.color>>24!=6)
+                check(!overlaps(b,part.bounds));
+            std::cout<<"id "<<item.pose.id<<" kg "<<item.kg<<" material "<<(hit->word&4095)
+                     <<" reach "<<hit->distance<<" m\n";
+        }
+        for(auto site:{RiverWorkshop::Visit::yard,RiverWorkshop::Visit::stove,RiverWorkshop::Visit::west,
+                       RiverWorkshop::Visit::east,RiverWorkshop::Visit::cistern}) {
+            auto pose=shop.approach(site);
+            check(!pieces.blocks(pose.eye,pose.eye));
+        }
+    }
+}
+void cycle(const M::Plan &plan) {
+    M scene(plan);
+    auto before=scene.view(1),witness=scene.view(2);
+    auto &piece=before.items.front();
+    auto &other=before.items.at(1);
+    auto &def=M::library().definitions[piece.pose.definition];
+    auto initial=scene.remaining(0);
+    auto bytes=authored::serialize(def.object);
+    auto w=scene.approach(0);
+    auto hit=M::target(before,w);
+    check(hit && hit->id==piece.pose.id);
+    auto test=w.eye+w.forward()*(hit->distance+1e-6);
+    check(scene.blocks(w.eye,test));
+    check(!scene.cut(0,w,piece.pose.id) && !scene.cut(1,w,other.pose.id));
+    check(!scene.cut(1,yard(),piece.pose.id));
+    check(scene.cut(1,w,piece.pose.id));
+    check(!scene.blocks(w.eye,test));
+    auto cut=scene.view(1);
+    check(cut.carrying && !cut.waiting && !scene.view(2).carrying && cut.parcelKg>0);
+    check(cut.items[0].cuts.size()==1 && cut.items[1]==other && witness==before);
+    check(authored::serialize(def.object)==bytes);
+    close(cut.items.front().kg+cut.parcelKg,piece.kg);
+    // Independent full recount from native cells outside the aligned cube.
+    auto key=cut.items[0].cuts[0];
+    std::vector<double> live(def.object.palette.size()),removed(live.size());
+    auto pitch=1./def.object.scale;
+    def.object.each([&](auto k,unsigned word) {
+        bool out=false;
+        for(int i=0;i<3;++i)out|=k[i]<key[i] || k[i]>=key[i]+8;
+        (out?live:removed)[word&4095]+=Bay::fraction(word)*pitch*pitch*pitch;
+    });
+    double mass=0,chip=0;
+    for(unsigned i=1;i<live.size();++i)if(live[i]+removed[i]>0) {
+        double density=M::density(M::binding(piece.pose.definition,i));
+        mass+=live[i]*density;
+        chip+=removed[i]*density;
+    }
+    close(mass,cut.items.front().kg);close(chip,cut.parcelKg);
+    check(!scene.cut(2,w,piece.pose.id) && !scene.deliver(2,yard()) && !scene.deliver(1,w));
+    unchanged(scene);
+    auto carried=scene.checkpoint();
+    auto restored=M::restore(carried);
+    check(restored.view(1).waiting && !restored.view(1).carrying && !restored.deliver(1,yard()));
+    scene.leave(2);check(scene.view(1).carrying);
+    scene.leave(1);
+    check(scene.view(2).waiting && !scene.collect(2,yard()));
+    check(scene.collect(2,scene.approach(0)) && !scene.collect(1,w));
+    check(scene.deliver(2,yard()) && !scene.deliver(2,yard()));
+    close(scene.delivered().kg(),chip);
+    check(!scene.view(2).source && !scene.outstanding().kg());
+    unchanged(scene);
+    auto at=scene.approach(0);
+    auto &id=piece.pose.id;
+    Vec occupied=piece.pose.origin+M::origin+(def.local.lo+def.local.hi)*.5;
+    check(!scene.release(at,id,{&occupied,1}));
+    check(scene.release(at,id,{}) && !scene.release(at,id,{}) && !scene.cut(1,at,id));
+    check(scene.active());
+    unsigned ticks=0;
+    auto prior=scene.checkpoint();
+    while(scene.active()) {
+        check(ticks<24);
+        scene.advance();++ticks;
+        auto now=scene.view(1);
+        auto &p=now.items.front();
+        check(now.items[1]==other && p.cuts==cut.items.front().cuts);
+        auto t=ticks*World::step;
+        close(p.pose.bounds.lo.y,std::max(0.,M::height-.5*9.81*t*t));
+        close(p.lossJ+.5*mass*p.speed*p.speed+mass*9.81*p.pose.bounds.lo.y,mass*9.81*M::height);
+        auto cold=M::restore(prior);
+        cold.advance();
+        check(cold.checkpoint()==scene.checkpoint());
+        prior=scene.checkpoint();
+        unchanged(scene);
+    }
+    check(ticks==22);
+    for(unsigned i=0;i<2000;++i)scene.advance();
+    check(scene.checkpoint()==prior && scene.view(1).items[0].lossJ>0);
+    // A new cut after landing must not recalculate the first impact's mass.
+    auto loss=scene.view(1).items[0].lossJ;
+    auto landed=scene.approach(0);
+    check(scene.cut(1,landed,id) && scene.deliver(1,yard()));
+    unchanged(scene);
+    close(scene.view(1).items[0].lossJ,loss);
+    for(unsigned i=0;i<initial.cubicMetres.size();++i)
+        close(initial.cubicMetres[i],scene.remaining(0).cubicMetres[i]+scene.delivered().cubicMetres[i]);
+    std::cout<<"cut "<<id<<" parcel "<<chip<<" kg remaining "<<mass<<" kg settled after "<<ticks
+             <<" ticks loss "<<loss<<" J stored after two deliveries "<<scene.delivered().kg()<<" kg\n";
+    // Correct outer checksum with false binding, claim, cut, pose, mass or deposit.
+    for(auto offset:{4,16,20,35,52,67,75,84,88,103,111,119,120,126,int(carried.size()-5)}) {
+        auto corrupt=carried;
+        corrupt.at(offset)^=0x40;
+        corrupt.resize(corrupt.size()-4);
+        records::Writer replacement{corrupt};
+        records::seal(replacement);
+        rejects([&]{M::restore(replacement.data);});
+    }
+}
+void repeated() {
+    M scene(stoves());
+    auto before=scene.checkpoint();
+    auto aim=scene.approach(0);
+    unsigned failures=0;
+    for(unsigned fail=0;fail<32;++fail) {
+        bool accepted=false;
+        requests::start(fail);
+        try {accepted=scene.cut(1,aim,801);}
+        catch(const std::bad_alloc &) {++failures;}
+        requests::stop();
+        if(accepted)break;
+        check(scene.checkpoint()==before);
+    }
+    check(failures && scene.deliver(1,yard()));
+    auto initial=M(stoves()).view(1);
+    double total=initial.items[0].kg+initial.items[1].kg;
+    for(unsigned j=1;j<2*M::maxCuts;++j) {
+        unsigned index=j%2;
+        auto prior=scene.view(1);
+        auto camera=scene.approach(index);
+        check(scene.cut(1,camera,801+index));
+        auto edited=scene.view(1);
+        check(edited.items[1-index]==prior.items[1-index] && edited.source==801+index);
+        check(scene.deliver(1,yard()));
+        close(total,scene.remaining(0).kg()+scene.remaining(1).kg()+scene.delivered().kg());
+        unchanged(scene);
+    }
+    auto full=scene.checkpoint();
+    check(!scene.cut(1,scene.approach(0),801) && scene.checkpoint()==full);
+    // Exercise both moving participants in one advance. A fall does not
+    // allocate, clone either definition or rebuild its removal list.
+    for(unsigned i:{0,1})check(scene.release(scene.approach(i),801+i,{}));
+    requests::start();
+    while(scene.active())scene.advance();
+    requests::stop();
+    check(!requests::count);
+    unchanged(scene);
+    std::cout<<"allocation failure positions "<<failures<<" pair retained cuts "<<2*M::maxCuts
+             <<" paired fall allocation requests "<<requests::count<<"\n";
+}
+
+void profile() {
+    std::cout<<"case,samples,p50_us,p95_us,p99_us,max_us,mean_requests,mean_requested_bytes\n";
+    auto bench=[](const char *name,int n,auto setup,auto operation) {
+        std::vector<double> times;
+        times.reserve(n);
+        size_t calls=0,bytes=0;
+        for(int i=0;i<n;++i) {
+            setup();
+            requests::start();
+            auto start=Clock::now();
+            operation();
+            auto end=Clock::now();
+            requests::stop();
+            times.push_back(std::chrono::duration<double,std::micro>(end-start).count());
+            calls+=requests::count;bytes+=requests::bytes;
+        }
+        std::sort(times.begin(),times.end());
+        std::cout<<name<<','<<n<<','<<times[n/2]<<','<<times[n*95/100]<<','<<times[n*99/100]<<','
+                 <<times.back()<<','<<double(calls)/n<<','<<double(bytes)/n<<'\n';
+    };
+    auto both=stoves();
+    M::Plan single{both[0]};
+    M clean(both),edit=clean;
+    auto w=clean.approach(0);
+    auto &source=M::library().definitions.at(3).object;
+    auto noop=[]{};
+    // Start both cut samples from pristine vector capacities. Reusing
+    // the last edited owner's allocation would hide the first cut cost.
+    auto setup=[&]{edit=M(both);};
+    bench("place_one",1024,noop,[&]{M m(single);check(!m.active());});
+    bench("place_pair",1024,noop,[&]{M m(both);check(!m.active());});
+    bench("cut_shared_pair",1024,setup,[&]{check(edit.cut(1,w,801));});
+    // Apply the same accepted edit and additionally detach a complete
+    // writable geometry copy. Compare its cells with the sparse scene.
+    auto accepted=edit.view(1);
+    auto key=accepted.items[0].cuts[0];
+    auto apply=[&](authored::Object &copy) {
+        for(int x=0;x<8;++x)for(int y=0;y<8;++y)for(int z=0;z<8;++z)
+            copy.put({key[0]+x,key[1]+y,key[2]+z},0);
+    };
+    bench("cut_pair_plus_full_copy",80,setup,[&]{
+        check(edit.cut(1,w,801));
+        auto copy=source;
+        apply(copy);
+        check(copy.cells<source.cells);
+    });
+    auto detached=source;
+    apply(detached);
+    for(int i=-50;i<=50;++i) {
+        auto p=w;p.yaw+=.005*i;
+        auto a=M::target(accepted,p);
+        auto b=Bay::probe(accepted.items[0].pose,detached,{},p.eye-M::origin,p.forward(),4.5);
+        if(!a || a->id!=801)check(!b);
+        else check(b && a->cell==b->cell && a->word==b->word && a->distance==b->distance);
+    }
+    auto live=wire(accepted);
+    auto saved=edit.checkpoint();
+    bench("edited_pair_view_and_encode",1024,noop,[&]{check(wire(edit.view(1))==live);});
+    bench("edited_pair_checked_decode",512,noop,[&] {
+        records::Reader r{live};check(M::readView(r)==accepted && r.rest.empty());
+    });
+    bench("edited_pair_checkpoint",1024,noop,[&]{check(edit.checkpoint()==saved);});
+    bench("edited_pair_restore",512,noop,[&]{check(M::restore(saved).revision()==1);});
+    bench("resting_pair",8192,noop,[&]{edit.advance();});
+    for(unsigned i:{0,1})check(edit.release(edit.approach(i),801+i,{}));
+    auto released=edit;
+    bench("pair_22_steps_to_contact",512,[&]{edit=released;},[&]{
+        while(edit.active())edit.advance();
+    });
+    std::cerr<<"Raw cell bytes "<<source.chunks.size()*sizeof(mvx::Block)
+             <<", checkpoint before/after "<<clean.checkpoint().size()<<"/"<<saved.size()
+             <<", view before/after "<<wire(clean.view(1)).size()<<"/"<<live.size()<<"\n";
+}
+}
+int main(int argc,char **argv) try {
+    std::cout<<std::setprecision(12);
+    if(argc==2 && std::string_view(argv[1])=="--profile"){profile();return 0;}
+    admission();
+    cycle(M::defaults());
+    cycle(stoves());
+    repeated();
+    return 0;
+} catch(const std::exception &e) {
+    std::cerr<<e.what()<<'\n';
+    return 1;
+}

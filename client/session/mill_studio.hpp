@@ -164,7 +164,7 @@ public:
         row(10,"World Z","%.0f m",d.origin.z);
         line(14,447,cream,"%s","WASD Fly    E / Q Height    Drag Look    Tab Select site    Enter Restart test");
         line(14,477,cream,"Up / Down Select field    Left / Right Adjust    Ins Duplicate nearby    Del Remove    %u max",RiverMill::capacity);
-        line(14,507,mint,"%s","F7 Save draft    F8 Load draft    F6 Edit or play     /     Each edit restarts the test world");
+        line(14,507,mint,"%s","F7 Save draft    F8 Load draft    F6 Edit or play    PgDn Object Studio");
     }
 };
 } // namespace clearing::shared

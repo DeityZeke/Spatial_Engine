@@ -4,6 +4,7 @@
 #include "workshop_view.hpp"
 #include "eye_playback.hpp"
 #include "mill_studio.hpp"
+#include "object_studio.hpp"
 #include <chrono>
 #include <bit>
 #include <charconv>
@@ -38,6 +39,8 @@ class SharedPlay {
     WorkshopScene scene;
     MillScenes millScene;
     MillStudio studio;
+    ObjectStudio objectStudio;
+    unsigned nextPlacement{};
     bool atMill() const {
         return client.frame && client.frame->millVisible &&
             length(client.frame->self.pose.eye-client.frame->mill.definition.origin)<18.;
@@ -73,8 +76,9 @@ public:
     static constexpr int linkX=795,linkY=77,linkWidth=215;
     bool click(auto &g,int x,int y) {
         if(!g.show || !client.frame)return false;
+        if(auto k=objectStudio.click(x,y)) {key(g,k);return true;}
         if(auto k=studio.click(x,y)) {key(g,k);return true;}
-        if(studio.active())return false;
+        if(editing())return false;
         int top=comparing()?14:linkY;
         if(x>=linkX && x<linkX+linkWidth && y>=top && y<top+28) {
             key(g,'0');
@@ -87,19 +91,22 @@ public:
         }
         return false;
     }
-    const preview::TerrainInstallation *installation() {
+    auto objects(unsigned base) {return scene.objects(base);}
+    const preview::TerrainInstallation *installation(preview::Vulkan &renderer) {
         if(client.frame && client.frame->millVisible) {
             auto &f=*client.frame;
             if(!f.workshop.visible || length(f.self.pose.eye-f.mill.definition.origin)<
                 length(f.self.pose.eye-f.workshop.origin))return millScene.project(f.mill,f.otherMills);
         }
-        return client.frame ? scene.project(client.frame->workshop) : nullptr;
+        if(!client.frame || !client.frame->workshop.visible)return nullptr;
+        scene.upload(renderer,client.frame->objects);
+        return scene.project(client.frame->workshop,client.frame->objects);
     }
-    bool editing() const {return studio.active();}
+    bool editing() const {return studio.active() || objectStudio.active();}
     SharedPlay(std::uint16_t port,bool listen,Options options,Terrain &terrain)
         :local(port && !listen?nullptr:std::make_unique<Host>(options)),
          remote(port && !listen?std::make_unique<Remote>(port,terrain):nullptr),
-         studio(options),
+         studio(options),objectStudio(options),
          client(remote?remote->channel():local->open(true)) {
         if(listen) {
             listener=std::make_unique<Listener>(*local,port);
@@ -122,14 +129,29 @@ public:
         client.frame.reset();
     }
     void visit(unsigned index,auto &g) {
+        objectStudio.leave();
         studio.play();
         busy=!client.visit(index,*g.terrain,g.player);
     }
     void key(auto &g,int k) {
         if(k=='H'){g.show=!g.show;return;}
         if(k==VK_F12){g.capture=true;return;}
-        if(studio.handle(client,*g.terrain,g.player,k)) {
+        if(studio.active() && k==VK_NEXT && client.frame && client.frame->authoring) {
+            studio.play();objectStudio.open(client,g.player);return;
+        }
+        if(objectStudio.active() && k==VK_PRIOR) {
+            objectStudio.leave();studio.handle(client,*g.terrain,g.player,VK_F6);return;
+        }
+        if(objectStudio.handle(client,g.player,k) ||
+           (!objectStudio.selected() && studio.handle(client,*g.terrain,g.player,k))) {
             if(k==VK_F6)g.show=true;
+            return;
+        }
+        if(k==VK_NEXT || k==VK_PRIOR) {
+            unsigned count=client.frame && client.frame->objects?unsigned(client.frame->objects->items.size()):1;
+            unsigned index=k==VK_PRIOR?0:nextPlacement%count;
+            busy=!client.objects(index,g.player);
+            if(!busy)nextPlacement=index+1;
             return;
         }
         if(k==VK_F1 || k==VK_F2 || k==VK_OEM_4 || k==VK_OEM_6) {
@@ -163,6 +185,10 @@ public:
         }
         Action value;
         switch(k) {
+        case VK_DELETE:value=Action::cutObject;break;
+        case VK_END:value=Action::dropObject;break;
+        case VK_INSERT:value=Action::reclaimObject;break;
+        case VK_HOME:value=Action::depositObject;break;
         case '1':value=Action::plot;break;
         case '2':value=Action::oak;break;
         case '3':value=Action::water;break;
@@ -204,6 +230,7 @@ public:
         auto old=client.frame;
         if(client.apply(t,w)) {
             studio.finish(client);
+            objectStudio.finish(client);
             auto &f=*client.frame;
             bool reset=!old || f.stamp.generation!=old->stamp.generation;
             if(reset || old->self.visit!=f.self.visit)
@@ -226,7 +253,7 @@ public:
             }
         }
         auto &keys=g.keys;
-        if(!studio.active()) {
+        if(!editing()) {
             w.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*.024;
             w.pitch=std::clamp(w.pitch+(keys[VK_UP]-keys[VK_DOWN])*.019,-1.48,1.48);
         }
@@ -281,6 +308,7 @@ public:
         }
         if(!f) {line(14,14,mint,"%s","Riverlands    /    Joining the survey...");return;}
         if(studio.active())return studio.hud(line);
+        if(objectStudio.active())return objectStudio.hud(line);
         auto u=[](Id n){return static_cast<unsigned long long>(n);};
         line(14,14,mint,"%s    /    P%llu    /    %u online    /    %u nearby    /    %s",
              f->authoring?"Studio  F6 Edit":listener?"Hosting":local?"Embedded":"Local TCP",u(f->self.id),f->population,unsigned(f->nearby->size()-1),
@@ -329,6 +357,29 @@ public:
             auto &r=site.hearth;
             auto open=[](bool value){return value?"open":"closed";};
             Vec pos=f->self.pose.eye-site.origin;
+            if(f->objects) {
+                auto &v=*f->objects;
+                if(auto hit=MaterialScene::target(v,f->self.pose);hit && pos.x>2.5 && pos.z<-.5) {
+                    auto &p=*std::ranges::find_if(v.items,[&](auto &i){return i.pose.id==hit->id;});
+                    auto &d=MaterialScene::library().definitions.at(hit->definition);
+                    line(14,105,mint,"#%u    %s    %.4f kg    %u cuts    %s",p.pose.id,d.file.c_str(),p.kg,
+                        unsigned(p.cuts.size()),p.supported?"On support":p.speed<0?"Falling":"Settled");
+                    auto slot=inspection::materialIndex(hit->word);
+                    auto kind=MaterialScene::binding(hit->definition,slot);
+                    line(14,135,cream,"Target %s    Cell %d %d %d    %.3f m    %.0f kg/m3",
+                        d.object.labels.at(slot).c_str(),hit->cell[0],hit->cell[1],hit->cell[2],hit->distance,
+                        MaterialScene::density(kind));
+                    if(v.source)line(14,165,cream,"Parcel from #%u    %s",v.source,
+                        v.carrying?"In hand":v.waiting?"Waiting at source":"With another player");
+                    line(14,440,sand,"%s","Delete  Cut and carry    End  Release support    PgUp First    PgDn Next");
+                    line(14,470,cream,"Rack %.5f kg     Parcel %.5f kg     %s",v.storedKg,v.parcelKg,
+                         v.carrying?"5 then Home to deposit":v.waiting?"Insert to reclaim at source":"Aim at a surface");
+                    line(14,505,mint,"%s","P Pause    N Step    F5 Save    F9 Load    F10 Laboratory    H Hide");
+                    return;
+                }
+                line(14,198,mint,"Salvage %.5f kg    %s",v.storedKg,
+                     v.carrying?"5 then Home to deposit parcel":v.waiting?"Insert at source to reclaim":"PgUp / PgDn   Workshop objects");
+            }
             if(pos.x>3 && pos.z>.1) {
                 line(14,105,mint,"Tank %.3f kg    Flow %.3f kg/s    Missed %.3f kg",r.reservoirKg,r.flowKg,r.missedKg);
                 line(14,135,cream,"Cup %.3f kg    Pan %.3f kg    Transferred %.3f kg",r.cupKg,r.panKg,r.transferKg);

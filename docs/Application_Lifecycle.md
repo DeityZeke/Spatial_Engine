@@ -34,6 +34,12 @@ The default save root is `%LOCALAPPDATA%\SpatialEngine\Saves`. For isolated runs
 
 In ordinary new games press **F1** for the first [watermill](Shared_Riverlands.md#watermills) or **F2** to cycle. F10 retains the controlled experiments.
 
+### Object Studio
+
+Open Studio, then press **PgDn** from the mill editor. This enters a disposable copy of Riverlands. Use **Tab** to select a piece, **Insert** to duplicate into free space or **Delete** to remove a placement. Select Asset, X, Z or Yaw with up/down. Click the minus or plus controls or use left/right for a definition change, 5 cm shift or quarter turn. Edits are staged. **Enter** starts a fresh private world from the validated draft. Invalid drafts leave the prior test running. **F6** switches between editing and [play](Shared_Riverlands.md#workshop-objects). Switch back to editing before using **PgUp** for the mill editor.
+
+**F7** saves the validated draft to `Studio/workshop.plan` under the save root. **F8** restores the draft, then **Enter** previews it. A draft contains placements only. Use F5 and F9 in play for physical checkpoints. To distribute a starting layout, package the reviewed draft as `objects/workshop.plan` with its exact [catalogue and assets](../game/gameplay/Authored_scene.md). Studio lists admitted definitions. Add an explicit slot binding for each used material when packaging new art. There is no runtime content download. Only the sole authorized player in local Studio can replace this test world.
+
 ## Ordinary workshop
 
 Use **5–9** from ordinary play on all host types. [Shared Riverlands](Shared_Riverlands.md#river-workshop) lists the oak, supports, range and cistern sequence. It works with laboratories disabled. Installed stock survives F9 and a detached observer. A temporary carry reservation expires on departure from the server or world replacement. The application builds the distant horizon from pristine recipe data even when the first server frame already contains edits. Near terrain uses the received edits.

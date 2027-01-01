@@ -58,8 +58,9 @@ const char *name(Action action) {
                                      "West pier","East pier","Cistern","Gather","Timber","Parcel","Sawbench",
                                      "Ignite","Door","Damper","Sash","Dose","Valve","Cup","Decant",
                                      "Size comparison","Inspect size","Mill","Next mill","Gate","Brake","Mill load",
-                                     "Clutch","Collect","Deliver","Advance mill","Preview mills"};
-    static_assert(std::size(actions)==unsigned(Action::previewMills)+1);
+                                     "Clutch","Collect","Deliver","Advance mill","Objects","Cut object","Drop object",
+                                     "Reclaim parcel","Deposit parcel","Preview mills","Preview objects"};
+    static_assert(std::size(actions)==unsigned(Action::previewObjects)+1);
     return unsigned(action)<std::size(actions)?actions[unsigned(action)]:"Unknown";
 }
 const char *name(Verdict verdict) {
@@ -149,6 +150,7 @@ Authority::Authority(Options config):options(std::move(config)) {
     // before starting the clock, even when there is no GPU client.
     (void)Harvest::grip(forest::oak,.1,3);
     (void)AuthoredScene::installed();
+    (void)MaterialScene::fingerprint();
     historicalEnvelope=!options.initialMills;
     if(options.resume)load();
     else {
@@ -157,6 +159,7 @@ Authority::Authority(Options config):options(std::move(config)) {
         records::valid(WorldImage::supports(*land));
         workshop=std::make_unique<RiverWorkshop>(*land);
         if(options.initialMills && options.seed==3701) {
+            if(workshop->available())materials=std::make_unique<MaterialScene>(MaterialScene::defaults());
             auto definitions=RiverMill::authored();
             RiverMill::validate(*land,definitions);
             for(auto &d:definitions)mills.push_back({RiverMill(d)});
@@ -165,12 +168,17 @@ Authority::Authority(Options config):options(std::move(config)) {
 }
 void Authority::save() const {
     records::Writer w;
-    unsigned version=objectSaveVersion;
-    if(historicalEnvelope && mills.empty() && !workshop->replenished())
+    unsigned version=materials?materialSaveVersion:objectSaveVersion;
+    if(historicalEnvelope && !materials && mills.empty() && !workshop->replenished())
         version=workshop->changed()?workshopSaveVersion:labs->empty()?saveVersion:stationSaveVersion;
     w.put(magic);w.put(version);w.put(recipe);w.put(options.seed);
     w.wide(counters.physical);
     if(version>=objectSaveVersion)w.wide(AuthoredScene::installed().revision);
+    if(materials) {
+        auto bytes=materials->checkpoint();
+        w.put(unsigned(bytes.size()));
+        w.data.insert(w.data.end(),bytes.begin(),bytes.end());
+    }
     if(version>=workshopSaveVersion)w.put(!labs->empty());
     if(!labs->empty())labs->write(w);
     if(version>=workshopSaveVersion) {
@@ -201,10 +209,17 @@ void Authority::load() {
     auto r=records::openChecked(bytes,budget);
     records::valid(r.get()==magic);
     auto version=r.get();
-    records::valid(version>=saveVersion && version<=objectSaveVersion &&
+    records::valid(version>=saveVersion && version<=materialSaveVersion &&
                    r.get()==recipe && r.get()==options.seed);
     Id physical=r.wide();
     if(version>=objectSaveVersion)records::valid(r.wide()==AuthoredScene::installed().revision);
+    std::unique_ptr<MaterialScene> items;
+    if(version>=materialSaveVersion) {
+        records::valid(options.seed==3701);
+        items=std::make_unique<MaterialScene>(MaterialScene::restore(r.take(r.get())));
+        auto snapshot=items->view(0);
+        for(const auto &item:snapshot.items)records::valid(item.ticks<=physical);
+    }
     auto restored=std::make_unique<Laboratory>();
     if(version==stationSaveVersion)restored->restore(r);
     if(version>=workshopSaveVersion) {
@@ -242,7 +257,7 @@ void Authority::load() {
     auto building=!plant.empty()?
         std::make_unique<RiverWorkshop>(RiverWorkshop::restore(*next,plant,physical)):
         std::make_unique<RiverWorkshop>(*next);
-    records::valid(delivered==.25*building->waterReceipts() &&
+    records::valid((!items || building->available()) && delivered==.25*building->waterReceipts() &&
                    (version>=millSaveVersion || !building->replenished()));
     if(!definitions.empty())RiverMill::validate(*next,definitions);
     auto ownersUs=elapsed(stage);stage=Clock::now();
@@ -251,6 +266,8 @@ void Authority::load() {
     WorldImage::Settled prefix;
     if(options.regional)WorldImage::refresh(local,*next,true,true,false,&prefix);
     detailDue=options.regional && next->liquid();
+    records::valid(!items || building->available());
+    materials=std::move(items);
     labs=std::move(restored);
     historicalEnvelope=version<=stationSaveVersion || (version==workshopSaveVersion && !options.initialMills);
     mills=std::move(pending);
@@ -306,6 +323,7 @@ void Authority::retireClosed() {
     std::erase_if(seats,[&](const Seat &s){
         if(!s.link->closed.load())return false;
         workshop->leave(s.id);
+        if(materials)materials->leave(s.id);
         for(auto &m:mills)if(m.carrier==s.id){m.carrier=0;++m.revision;}
         return true;
     });
@@ -333,7 +351,8 @@ unsigned Authority::closest(Vec eye) const {
     return best;
 }
 bool Authority::blocked(Vec a,Vec b) const {
-    return workshop->blocks(a,b) || std::ranges::any_of(mills,[&](auto &m){return m.owner.blocks(a,b);});
+    return workshop->blocks(a,b) || (materials && materials->blocks(a,b)) ||
+           std::ranges::any_of(mills,[&](auto &m){return m.owner.blocks(a,b);});
 }
 void Authority::preview(Seat &s,std::span<const RiverMill::Definition> defs,unsigned selected) {
     // Build the entire disposable scenario before retiring the previous one.
@@ -345,7 +364,9 @@ void Authority::preview(Seat &s,std::span<const RiverMill::Definition> defs,unsi
     for(auto &d:defs)clean.mills.push_back({RiverMill(d)});
     auto pose=clean.mills.at(selected).owner.approach();
     clean.source=WorldImage::capture(*clean.land,options.regional);
+    if(clean.workshop->available())clean.materials=std::make_unique<MaterialScene>(MaterialScene::defaults());
     land.swap(clean.land);workshop.swap(clean.workshop);labs.swap(clean.labs);mills.swap(clean.mills);
+    materials.swap(clean.materials);
     source=std::move(clean.source);fields={};settled={};
     structure=wet=leaves=detailDue=true;
     counters.physical=0;
@@ -408,6 +429,47 @@ Verdict Authority::hydraulics(Seat &s,const Command &c) {
     } catch(const std::exception &){return failed;}
 }
 
+Verdict Authority::editObject(Seat &s,const Command &c) {
+    using enum Verdict;
+    if(c.action==Action::previewObjects) {
+        if(!s.admin || !options.studio || seats.size()!=1)return denied;
+        if(!c.placements || c.target>=c.placements->size())return invalid;
+        try {
+            auto config=options;config.resume=false;
+            Authority clean(config);
+            if(!clean.workshop->available())return unavailable;
+            auto trial=std::make_unique<MaterialScene>(*c.placements);
+            auto pose=trial->approach(unsigned(c.target));
+            auto prepared=WorldImage::capture(*clean.land,options.regional);
+            land.swap(clean.land);workshop.swap(clean.workshop);labs.swap(clean.labs);
+            mills.swap(clean.mills);materials.swap(trial);
+            source=std::move(prepared);fields={};settled={};
+            structure=wet=leaves=detailDue=true;
+            counters.physical=0;
+            ++generation;++revision;
+            s.pose=pose;
+        } catch(const std::invalid_argument &) {return invalid;}
+          catch(const std::exception &) {return failed;}
+    } else if(!materials)return unavailable;
+    else if(c.action==Action::objects) {
+        if(c.target>=materials->view(s.id).items.size())return invalid;
+        s.pose=materials->approach(unsigned(c.target));
+    } else {
+        if(s.departure || s.lab>=0)return unavailable;
+        if(c.phase!=materials->revision())return conflict;
+        Walker w{s.pose.eye,c.yaw,c.pitch};
+        if(c.action==Action::depositObject)return materials->deliver(s.id,w)?accepted:unavailable;
+        if(c.action==Action::reclaimObject)return materials->collect(s.id,w)?accepted:unavailable;
+        auto hit=MaterialScene::target(materials->view(s.id),w);
+        if(!hit || hit->id!=c.target || hit->cell!=c.cell)return conflict;
+        if(c.action==Action::cutObject)return materials->cut(s.id,w,hit->id)?accepted:unavailable;
+        std::array<Vec,capacity> eyes;
+        for(size_t i=0;i<seats.size();++i)eyes[i]=seats[i].pose.eye;
+        return materials->release(w,hit->id,{eyes.data(),seats.size()})?accepted:unavailable;
+    }
+    s.lab=-1;s.departure.reset();s.intent={};s.expiry=0;s.proof={};++s.visit;
+    return accepted;
+}
 Verdict Authority::execute(Seat &s,const Command &c) {
     using enum Verdict;
     if(c.sequence<=s.lastCommand)return duplicate;
@@ -417,6 +479,8 @@ Verdict Authority::execute(Seat &s,const Command &c) {
     if(!validAim(c.yaw,c.pitch))return invalid;
     auto &t=*land;
     Walker w{s.pose.eye,c.yaw,c.pitch};
+    if((c.action>=Action::objects && c.action<=Action::depositObject) || c.action==Action::previewObjects)
+        return editObject(s,c);
     if(c.action==Action::comparison || c.action==Action::inspectSize) {
         if(c.action==Action::inspectSize) {
             auto &bay=AuthoredScene::installed();
@@ -597,6 +661,7 @@ void Authority::simulate() {
     bool moving=t.liquid() && t.liquid()->active();
     t.advance(true);
     if(workshop->active())workshop->advance();
+    if(materials && materials->active())materials->advance();
     for(auto &m:mills)if(m.owner.active())m.owner.advance();
     labs->advance();
     ++counters.physical;
@@ -711,6 +776,7 @@ void Authority::publish() {
         f->tick=counters.ticks;f->physical=counters.physical;f->debt=counters.debt;
         f->self={s.id,s.visit,s.pose};f->admin=s.admin;f->population=counters.population;
         f->workshop=workshop->view(s.pose.eye,s.id);
+        if(materials && f->workshop.visible)f->objects=materials->view(s.id);
         f->authoring=options.studio && s.admin;
         f->millCount=unsigned(mills.size());
         if(!mills.empty()) {
@@ -849,6 +915,9 @@ bool Client::act(Action a,Terrain &t,const Walker &w) {
         if(a==Action::cut) {
             if(auto hit=t.target(w))c.cell=hit->cell;
         } else if(c.phase)c.cell=t.removed().back();
+    } else if(a>=Action::cutObject && a<=Action::depositObject && frame->objects) {
+        c.phase=frame->objects->revision;
+        if(auto h=MaterialScene::target(*frame->objects,w)) {c.target=h->id;c.cell=h->cell;}
     } else if(a>=Action::gather && a<=Action::decant) {
         c.phase=frame->workshop.revision;
         if(a==Action::stone && !t.removed().empty()) {
@@ -873,6 +942,17 @@ bool Client::act(Action a,Terrain &t,const Walker &w) {
         }
     }
     return submit(c);
+}
+bool Client::objects(unsigned index,const Walker &w) {
+    if(!frame || index>=MaterialScene::capacity)return false;
+    return submit({frame->stamp.generation,frame->self.visit,sequence+1,Action::objects,w.yaw,w.pitch,{},index});
+}
+bool Client::previewObjects(MaterialScene::Plan plan,unsigned selected,const Walker &w) {
+    if(!frame || !frame->authoring || selected>=plan.size() || plan.size()>MaterialScene::capacity)return false;
+    Command cmd{frame->stamp.generation,frame->self.visit,sequence+1,Action::previewObjects,w.yaw,w.pitch};
+    cmd.target=selected;
+    cmd.placements=std::make_shared<const MaterialScene::Plan>(std::move(plan));
+    return submit(std::move(cmd));
 }
 bool Client::previewMills(std::vector<RiverMill::Definition> definitions,unsigned selected,const Walker &w) {
     if(!frame || !frame->authoring || selected>=definitions.size() || definitions.size()>RiverMill::capacity)return false;

@@ -1,0 +1,10 @@
+id 601 kg 4.72206247661 material 17 reach 0.648906849183 m
+id 602 kg 4.72206247661 material 17 reach 0.648906849183 m
+id 603 kg 0.688326237465 material 19 reach 0.262940753945 m
+id 604 kg 0.215718525724 material 21 reach 0.37730630996 m
+id 801 kg 2867.85810788 material 5 reach 3.51822770191 m
+id 802 kg 2867.85810788 material 7 reach 3.51822770191 m
+cut 601 parcel 0.010986328125 kg remaining 4.71107614849 kg settled after 22 ticks loss 30.0401770608 J stored after two deliveries 0.093132019043 kg
+cut 801 parcel 0.87890625 kg remaining 2866.97920163 kg settled after 22 ticks loss 18281.2928792 J stored after two deliveries 2.63671875 kg
+allocation failure positions 2 pair retained cuts 16 paired fall allocation requests 0
+Raw cell bytes 8142848, checkpoint before/after 284/288, view before/after 188/192

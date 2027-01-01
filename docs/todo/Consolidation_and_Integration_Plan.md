@@ -1,10 +1,11 @@
 # Consolidation and reference world
 
-**C3h-II · 0.1.4:0** · [Implementation report](../Consolidation_Report.md) · [Installed routes](../C3_Migration.md) · [Maker guide](../Make_Voxel_Object.md). The calibration bay admits four authored definitions with five placements. Riverlands has three independently authored mills.
+**C3i · 0.1.5:0** · [Implementation report](../Consolidation_Report.md#c3i) · [All 232 routes](../C3_Migration.md) · [Authoring](../Make_Voxel_Object.md) · [Evidence](../../benchmarks/results/c3i/README.md)
 
-1. **C3i candidate.** Start with detaching one editable instance from a shared definition. Check failure before publication, saved differences, observer independence and material recovery. Compare the original shared stove control. Preserve overlapping mill interest and repeat hydraulic and workshop loads for longer.
-2. Retain all original controls. Assess the remaining instrument-only physical experiments individually. The original delayed wheel and rack retain their independent reference settings. Keep 52 deliberately controlled comparisons and 30 diagnostic trials available. Reassess per ID. Physical owners must publish their occupied geometry and balances.
-3. **C3i.** Check several connected installations under load and through failure, concurrent joins and restoration, both render modes and supported historical formats. Keep production qualification and permanent baseline promotion separate. Owner approval remains required for promotion.
+1. **C3i follow-through.** Use the installed timber, ceramics and guided release as controls. Take one more existing physical operation from the register, starting with a panel or an admissible receiver for known timber parcels. Prove source identity, quantities, rejection, transport, reuse and restart. Stop before awarding heat, fuel or enclosure effects if no corresponding owner accepts the transfer.
+2. **Complete the migration review.** Retain controlled boundaries and diagnostics. For the remaining instrument cases, expose working geometry wherever the historical control has a playable physical operation. Record each disposition, owner, reference case and independent check. Keep unrelated future features outside C3.
+3. **Qualify the combined world.** Run longer simultaneous workshop, mills, edited assemblies and traffic through failure and concurrent joins. Verify remote progress, historical reads and both display paths. Profile typical and dense play at 1080p. Stop promotion until coverage, recovery and performance evidence have owner review.
+4. [WS1 and later campaigns](../research/World_Extents.md) separate variable extent and seed, G1 geometry, R9 distant views, V1 and V2 plants, A1 regional atmosphere and O1 optimization. Cost the regional recipe and retained views before expanding a playable map. Keep the 4 km compatibility case.
 
 31 December 2026 · Working plan. [Master v0.3](../Spatial_Engine_Design_v0.3.md) · [Capability inventory](../Capability_Inventory.md) · [Acceptance register](../Implementation_Status.md) · [Comparative research](../research/Comparative_Research_Register.md)
 

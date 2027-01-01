@@ -1,0 +1,21 @@
+Test project Spatial_Engine/build-i-scene
+    Start 25: shared_stations
+    Start 31: river_workshop
+    Start 32: mill_session
+1/8 Test #32: mill_session .....................   Passed   13.15 sec
+    Start 17: shared_session
+2/8 Test #31: river_workshop ...................   Passed   15.88 sec
+    Start 33: material_session
+3/8 Test #25: shared_stations ..................   Passed   22.33 sec
+    Start 18: shared_history
+4/8 Test #17: shared_session ...................   Passed   11.79 sec
+    Start 24: material_scene
+5/8 Test #33: material_session .................   Passed    9.11 sec
+    Start 23: authored_scene
+6/8 Test #23: authored_scene ...................   Passed    0.09 sec
+7/8 Test #24: material_scene ...................   Passed    0.45 sec
+8/8 Test #18: shared_history ...................   Passed    7.12 sec
+
+100% tests passed out of 8
+
+Total Test time (real) =  29.48 sec

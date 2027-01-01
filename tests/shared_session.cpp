@@ -150,7 +150,7 @@ void direct(Options config,Terrain &one,Terrain &two) {
     epoch=world.epoch();
     auto bytes=save::read(config.file,save::Budget::largeField);
     auto header=records::openChecked(bytes,save::Budget::largeField);
-    check(header.get()==0x31565253 && header.get()==objectSaveVersion);
+    check(header.get()==0x31565253 && header.get()==materialSaveVersion);
     header.get();header.get();header.wide();
     check(header.wide()==bay.revision);
     records::Writer mismatch;
@@ -164,9 +164,19 @@ void direct(Options config,Terrain &one,Terrain &two) {
     save::publish(config.file,bad,nullptr,save::Budget::largeField);
     a.act(Action::load);step();a.expect(Action::load,Verdict::failed);
     check(world.epoch()==epoch && one.removed().size()==1);
-    // Construct the previous envelope from the same accepted participants.
+    // Remove the new installation, restoring genuine v5 and v4 layouts.
+    auto payload=header.get();
+    records::Writer v5;
+    v5.data.assign(bytes.begin(),bytes.end()-4);
+    v5.data.erase(v5.data.begin()+32,v5.data.begin()+36+payload);
+    v5.data[4]=objectSaveVersion;
+    records::seal(v5,save::Budget::largeField);
+    save::publish(config.file,v5.data,nullptr,save::Budget::largeField);
+    a.act(Action::load);step();a.expect(Action::load);
+    check(world.epoch()>epoch && one.removed().size()==1 && one.paused);
+    epoch=world.epoch();
     records::Writer previous;
-    previous.data.assign(bytes.begin(),bytes.end()-4);
+    previous.data.assign(v5.data.begin(),v5.data.end()-4);
     previous.data.erase(previous.data.begin()+24,previous.data.begin()+32);
     previous.data[4]=millSaveVersion;
     records::seal(previous,save::Budget::largeField);
@@ -342,13 +352,14 @@ void network(Options config,Terrain &one,Terrain &two) {
     check(oldWater==one.liquid()->checkpoint(one.world()));
     // Unsupported wire versions, recipe mismatches and fabricated proofs
     // must close only the sender.
-    enum Fault { versionMismatch,recipeMismatch,objectsMismatch,fakeProof };
-    for(auto fault:{versionMismatch,recipeMismatch,objectsMismatch,fakeProof}) {
+    enum Fault { versionMismatch,recipeMismatch,objectsMismatch,materialsMismatch,fakeProof };
+    for(auto fault:{versionMismatch,recipeMismatch,objectsMismatch,materialsMismatch,fakeProof}) {
         net::Transport bogus;
         auto peer=bogus.connect("localhost",server.port());
         records::Writer w;w.put(1);w.put(protocol-(fault==versionMismatch));
         w.put(recipe+(fault==recipeMismatch));w.put(config.seed);
         w.wide(AuthoredScene::installed().revision^(fault==objectsMismatch));
+        w.wide(MaterialScene::fingerprint()^(fault==materialsMismatch));
         check(bogus.send(peer,w.data));
         if(fault==fakeProof) {
             records::Writer ack;ack.put(4);ack.wide(99);ack.wide(1);ack.wide(1);
@@ -360,7 +371,7 @@ void network(Options config,Terrain &one,Terrain &two) {
             return false;
         });
     }
-    check(server.rejected()==4 && !first.channel()->closed && !again.channel()->closed);
+    check(server.rejected()==5 && !first.channel()->closed && !again.channel()->closed);
     // Stop applying, but keep sending valid requests. Once the result
     // allowance is exhausted, the peer must not pin a slot for the 20 s
     // acknowledgement timeout. The operator must continue receiving frames.
@@ -381,7 +392,7 @@ void network(Options config,Terrain &one,Terrain &two) {
     std::cout<<"held commands "<<host.metrics().commands-issued<<" remaining "<<host.metrics().population<<" held overflow closed "<<c.client.channel()->closed.load()<<" elapsed_ms "
              <<std::chrono::duration<double,std::milli>(Clock::now()-begin).count()<<'\n';
     check(c.client.channel()->closed && !a.client.channel()->closed && a.client.frame->stamp.serial>prior && host.metrics().population==1);
-    check(server.rejected()==4 && host.metrics().commands==issued+backlog+1);
+    check(server.rejected()==5 && host.metrics().commands==issued+backlog+1);
     auto m=host.metrics();
     std::cout<<"ticks "<<m.ticks<<" physics "<<m.physical<<" peer acknowledgements "<<m.confirmed
              <<" encodes "<<server.encodes()<<" baseline hits "<<server.baselines()<<" peak debt "<<m.peakDebt<<'\n';

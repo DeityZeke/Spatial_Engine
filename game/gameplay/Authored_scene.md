@@ -1,5 +1,44 @@
 # Place and inspect authored MVX objects
 
+## Working objects at the Riverlands workshop
+
+In a fresh standard Riverlands world, press **Page Up** to visit the first workshop piece. **Page Down** cycles through the [installed plan](../content/objects/workshop.plan). The two stools initially share their geometry. Each has a different ID, orientation, inventory and cut history.
+
+1. Aim at the first stool and press **Delete**. Check the cut count and the parcel mass. Visit the second stool and check its untouched surface and starting mass.
+2. Press **5** to return to the yard, then **Home** to deposit the parcel. The rack holds the actual recovered materials. It cannot supply the saw’s uncut beam input.
+3. Return to the edited piece. Press **P** to pause, **End** to retract its plinth and **N** to step the fall. Resume with **P**. A host can use **F5** and **F9** to save and restore the moving piece.
+4. A parcel held at disconnection or restoration waits at its source. Visit and aim at that piece, then use **Insert** to claim it. One pending parcel is allowed across the workshop. If a cut makes the aim ray miss, revisit the piece to target remaining material.
+
+### Placement and material bindings
+
+Open [Studio.cmd](../../Studio.cmd) and press **Page Down** in the mill editor. [Object Studio](../../client/session/object_studio.hpp) edits a separate draft. **Tab** selects a piece. Use the arrow keys to choose and change the asset, X, Z or yaw. **Insert** duplicates the definition with a new ID and **Delete** removes a draft placement. **F7** saves the draft under `Studio/workshop.plan`. **F8** reopens it. **Enter** replaces the private test world with a fresh preview. Use **F6** to play or return to the draft. In play the same keys act on real material, so duplicating a template cannot duplicate recovered stock.
+
+The [shared API](material_scene.hpp) provides `MaterialScene::defaults`, `validate`, `readPlan` and `savePlan`. Each WORKSHOP1 row gives an ID from 1 to 999999, a registered filename, X, Z and zero through three positive Y quarter turns. The [validator](material_scene.cpp) accepts one to six pieces on the protected workshop pad. Coordinates are metres relative to (−210, 75.25, −275). Bounds must fit X 2.90–4.45 and Z −4.70 to −0.85 with a top at most 2.75 m above the pad. Each piece has its own approach lane along X and needs at least 20 mm clearance in Z. The editor moves in 50 mm increments. Turn the stove 90° or 270° to fit the bay.
+
+To add a full MVX1 definition, save it alongside [materials.txt](../content/objects/materials.txt) using a plain filename. Add a row and update the manifest count. Each row gives the filename, the number of bindings and pairs of palette index and physical material key. Every used nonzero slot needs an explicit binding. The loader accepts up to 12 files and 4096 chunks total. Restart both peers with the same reviewed content. Archive the previous content set first since changing any registered definition changes the compatibility check.
+
+| Physical key | Density in kg/m³ | Scope |
+|---|---:|---|
+| timber | 384 | Existing [timber contract](timber.hpp) |
+| iron | 7200 | Game recipe for cast iron |
+| brass | 8500 | Game recipe for trim |
+| ceramic | 2350 | Fired ceramic including inert red stove inserts |
+| plant | 600 | Fixed decorative plant stock |
+
+These are game inputs. Appearance variation, material names and RGB values cannot grant stock. Volume uses the actual native plane-clipped cell fraction times the cube of pitch. Each ID receives its initial supply once at admission. Source ID and ordered removed regions identify delivered stock. The last region of the pending source belongs to the carried or waiting parcel. All earlier parcels belong to the workshop rack. The rack is an inventory with no separate granular geometry, thermal simulation, crafting or combustion recipe.
+
+### Physical limits and restart
+
+A cut removes occupied whole cells in one aligned 8 × 8 × 8 region of definition space. Its extent is 62.5 mm at 128 cells/m or 31.25 mm at 256 cells/m. Each instance admits eight unique cuts. Empty regions, cuts during flight and removal of the last contact at the original base are refused. The selected pose, native shape and removal list determine both the aim ray and the authority’s movement segment check. The protected release column stays clear during motion.
+
+The retractable plinth starts 0.65 m above the pad. The [upright plane contact solver](../../engine/simulation/motion/rigid_body.cpp) uses a box with the remaining mass and occupied base height for vertical motion only. The guide prevents rotation and horizontal travel. Inelastic contact settles after 22 active 60 Hz steps. It accounts for impact loss separately from material. No further solver steps run at rest. This case assumes the remaining piece stays together, including after a cut changes its connectivity. It does not solve tipping, fracture, strength or arbitrary support.
+
+SRV1 v6 stores a MAT1 record with the material catalog fingerprint, admitted transforms, per-instance removal regions, release order, active steps, mass, impact loss, pending source and inventory. Restoration checks the actual removed quantities and replays the bounded fall before accepting the replacement. The installed draft supplies new worlds only. Earlier saves lack these grants and keep their original inventories. Wire 9 checks both catalogs. A nearby observer receives poses and removal keys and uses its matching local native definitions.
+
+See the [material tests](../../tests/material_scene.cpp), [participant tests](../../tests/material_session.cpp) and [timing evidence](../../benchmarks/results/c3i/scene/README.md).
+
+## Static comparison platform
+
 Open [Play.cmd](../../Play.cmd), enter Riverlands and press **0** for Size comparison. **O** advances to the next object. Aim at a surface to read the instance ID, file, palette label and total occupied volume of that palette entry in that object. Use the mouse to look and WASD to walk. The first stride from a worktop close-up starts on the clear front apron. Press **0** again to return.
 
 The [installed plan](../content/objects/scene.txt) contains five instances of four definitions. Stools 501 and 505 share one cell map and face different directions. The mug and flower use the worktop. The stove stands on the floor. An instance ID belongs to this bay and persists through a reload of a matching plan.
@@ -28,9 +67,9 @@ To play a reviewed draft, use an isolated development copy and publish to `game/
 
 The server uses the accepted frame and cell map for collision and checked inspection approaches. The client uses the same [query](authored_scene.hpp) for its aim label. A ray traverses populated and empty cells within the candidate bounds, clipping against the native rotated planes. The HUD reaches six metres. The counters and calibration samples limit the ray. Small decorative trim, counter legs and other players are outside the CPU occlusion test. A walker has a half-width of 0.25 m. The counter footprint is reserved. Authored cells block positive overlap with the body at the proposed step, with empty portions of cut cells passable.
 
-[ConvexSpace](../../engine/geometry/space_query.hpp) measures each cut template once per orientation. Volumes are geometric cubic metres by definition-local palette index, including partial cells. Appearance variation leaves the material index unchanged. There is no inferred mass, working machinery, combustion, damage, runtime removal or transferable stock. Placed geometry stays fixed. A separate ID and pose per stool establishes shared definition reuse. Mutable detachment and live editing remain open.
+[ConvexSpace](../../engine/geometry/space_query.hpp) measures each cut template once per orientation. Comparison volumes are geometric cubic metres by definition-local palette index, including partial cells. This static calibration fixture grants no stock and accepts no damage. Its plan and files remain separate from the workshop.
 
-[SRV1 version 5](../../server/application/shared_world.cpp) pins the ordered placements and exact referenced MVX bytes by a 64-bit content check. It stores that check after the physical clock. A mismatched check fails before replacing the running world. The earlier records lack this pin and see the currently installed static bay. Direct v1/v2 historical round trips retain their prior envelopes. Ordinary v3 and v4 loads migrate on save. The v3 workshop control can still exercise its old writer. [Wire 8](../../network/session/session_net.cpp) checks the same value at admission and in state messages. The trusted loopback application requires matching local content and provides no download or authentication.
+[SRV1 versions 5 and 6](../../server/application/shared_world.cpp) pin the ordered comparison placements and exact referenced MVX bytes by a 64-bit content check after the physical clock. A mismatched check fails before replacing the running world. Earlier records lack this pin and see the currently installed static bay. Direct v1/v2 historical round trips retain their prior envelopes. Ordinary v3 and v4 loads migrate on save. The v3 workshop control can still exercise its old writer. [Wire 9](../../network/session/session_net.cpp) retains this check at admission and in state messages. The trusted loopback application requires matching local content and provides no download or authentication.
 
 ## Evidence
 

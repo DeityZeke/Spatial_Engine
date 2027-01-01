@@ -313,7 +313,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     }
     if(t.eastern(w.eye))cam.lamp[0]=float(t.uplands->water().state().ticks%3600)/60.f;
     if(g.session)samples=g.session->surveyors(arrows,t);
-    auto site=g.session?g.session->installation():nullptr;
+    auto site=g.session?g.session->installation(renderer):nullptr;
     beginHud(renderer.draw(cam,{},{arrows.data(),samples},{1,0,0},{},{},site));
     if(g.worldMap) {
         drawSurveyMap(g);

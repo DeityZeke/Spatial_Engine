@@ -1,0 +1,23 @@
+Test project ./build-i/debug
+    Start  31: mill_session
+    Start  16: shared_session
+    Start  32: material_session
+    Start  19: river_mill
+1/9 Test  #19: river_mill .......................   Passed    5.66 sec
+    Start  23: material_scene
+2/9 Test  #23: material_scene ...................   Passed    2.29 sec
+    Start  21: voxel_preview
+3/9 Test  #21: voxel_preview ....................   Passed    1.83 sec
+    Start  20: voxel_mesh
+4/9 Test  #20: voxel_mesh .......................   Passed    1.26 sec
+    Start  22: authored_scene
+5/9 Test  #22: authored_scene ...................   Passed    0.62 sec
+    Start 116: waterwheel
+6/9 Test #116: waterwheel .......................   Passed    0.34 sec
+7/9 Test  #16: shared_session ...................   Passed   40.96 sec
+8/9 Test  #32: material_session .................   Passed   44.91 sec
+9/9 Test  #31: mill_session .....................   Passed   50.75 sec
+
+100% tests passed out of 9
+
+Total Test time (real) =  50.77 sec

@@ -1,5 +1,70 @@
 # C3 implementation and qualification
 
+## C3i
+
+1 January 2027 · **0.1.5:0** · `c3/consolidation` based on `08c2bca` · [Play](Shared_Riverlands.md#workshop-objects) · [Studio](Application_Lifecycle.md#development-tools) · [Reproduce the measurements](../benchmarks/results/c3i/README.md)
+
+**Two stools now share a definition and retain different physical histories.** A player can cut a piece from one, carry it to the yard, release the support and return after another player joins or the server restarts. The untouched stool retains its original geometry and mass. C3 still needs consolidation.
+
+| Before | Removed material in hand | Second placement |
+| --- | --- | --- |
+| ![Original seat](../benchmarks/results/c3i/world/original.png) | ![Missing front lip](../benchmarks/results/c3i/world/cut.png) | ![Intact sibling](../benchmarks/results/c3i/world/item-602.png) |
+
+### Shared geometry and material
+
+The [owner](../game/gameplay/material_scene.cpp) reads an explicit [binding table](../game/content/objects/materials.txt) and [starting plan](../game/content/objects/workshop.plan). One immutable definition can supply multiple independently funded starting placements. The grant occurs only on world creation. A filename, colour or duplicate mesh by itself supplies nothing. The server checks the requested world, player visit, revision, cell and instance against a fresh occupied hit. Accepted cuts remove the native solids inside one aligned 8³ region, up to eight nonrepeating regions per placement. The same removal keys filter ray hits, obstruction, reconstruction, shadows and rendered surfaces. The catalogue retains one copy of each source. The renderer keeps a separate derived upload per definition and changes a 748-byte table when the instance packet changes.
+
+[Owner measurements](../benchmarks/results/c3i/scene/README.md) give 4.72206248 kg initially per stool. Removing 10.98633 g from #601 leaves 4.71107615 kg. #602 stays at 4.72206248 kg. A later ceramic cut adds 19.3527 g to the same finite rack, giving [30.3391 g recovered](../benchmarks/results/c3i/materials.txt). Inventory is separated by bound material. The last undelivered parcel remains tied to its source. Lost carriers release that claim for another player to reclaim. Transport ends at the rack. The current saw accepts whole beams and the range accepts measured fuel. Neither can consume mixed debris. The catalogue does not model heat, chemical state or moisture.
+
+Release removes the individual plinth. Existing [Body3 plane contact](Physics_and_Spatial_Services.md#workshop-guide) advances an upright guide with surviving mass. The stool loses 30.04018 J at rest after 22 steps, with the same result away from the observer. The control preserves at least one original foot contact. A cut may leave disconnected cells treated as a single manufactured body. No structural breakup, frictional exchange with adjacent bodies or spin was established. The stove stress case weighs 2,868 kg under its authored solid volumes and example densities. It is not a functional stove simulation.
+
+The [two-stove comparison](../benchmarks/results/c3i/scene/profile.csv) holds 8,142,848 raw cell bytes for either one or two placements. The second owner requested 200 additional bytes. One cut added four bytes to both the saved record and the view. Median sparse cut time was 4.7 µs with 316 requested bytes. Performing the cut plus a complete writable copy took 3,029.6 µs and 8,169,484 requested bytes. The copy is a reference for avoided work. Both bodies settled in 11.3 µs median across 22 steps with no allocation requests in the measured loop.
+
+### Shape fitting and graphical authoring
+
+The [maker](Make_Voxel_Object.md#fitted-profiles) keeps the basic stamp. The new profiles fit existing rotated convex templates to 8 × 8 occupancy samples, then extrude the chosen sections. Solid and hollow sections, an open grip, a one-cell bevel course, 1:1 slopes and thin diagonal parts cover the immediate needs. A fitted section approximates a curved source. The accepted convex fractions determine occupied volume, including at the bore. General swept profiles, arbitrary slopes, continuous fillets and adaptive import remain research. Parameterized clipping and analytic assemblies were considered but have no matched runtime comparison here.
+
+[Geometry controls](../benchmarks/results/c3i/maker/README.md) compare signed preview volume and native fractions, seam crossings, a shared-face flood and 2,048 radial probes. Mug wall mean absolute error fell from 0.206 to 0.076 cells, stool seat from 0.215 to 0.066. A fine-pitch mug still has visible planar facets. The editing path prepares affected boundaries and retains unchanged work. A fitted tube mask took 69 µs median. A two-chunk tube edit on the stove fell from 7.526 to 1.450 ms median, repaint from 7.449 to 1.415 ms. These measurements omit input and desktop display. Temporary copies and the final face list still depend on model size.
+
+The table compares actual editor views with similar lighting and orbit. Framing varies. The [working views](../benchmarks/results/c3i/maker/README.md) show the intermediate operations, reopening and additional angles. Tests reproduced the four outputs byte for byte through visible controls.
+
+| Object | C3h-II | C3i | Change and in-game view |
+| --- | --- | --- | --- |
+| Mug | ![Old mug](../benchmarks/results/c3h-II/maker/mug-final.png) | ![New mug](../benchmarks/results/c3i/maker/mug-final.png) | [Open ceramic wall](../benchmarks/results/c3i/world/item-603.png), half-ellipse handle, [cut rim](../benchmarks/results/c3i/world/mugCut.png) |
+| Stool | ![Old stool](../benchmarks/results/c3h-II/maker/stool-final.png) | ![New stool](../benchmarks/results/c3i/maker/stool-final.png) | [Fitted seat](../benchmarks/results/c3i/world/original.png), bevel, connected slopes, square legs and brass pins |
+| Flower | ![Old flower](../benchmarks/results/c3h-II/maker/flower-final.png) | ![New flower](../benchmarks/results/c3i/maker/flower-final.png) | [Bent stem](../benchmarks/results/c3i/world/item-604.png), staggered thin petals and leaves |
+| Stove | ![Old stove](../benchmarks/results/c3h-II/maker/stove-final.png) | ![Edited stove](../benchmarks/results/c3i/maker/stove-final.png) | [Local paint](../benchmarks/results/c3i/maker/stove-paint.png), two changed words versus the reference, preserved silhouette and [iron removal](../benchmarks/results/c3i/world/studio-stoveCut.png) |
+
+The historical comparison retains the two-wave colour baseline. For variation-enabled workshop pieces, the shader uses a local directional pattern on timber, softer changes on ceramic and metal, and broad changes on plants. Turning or dropping a piece retains these local coordinates. Native face normals and existing occlusion remain. A selective smoothing model and wider contact shading study remain open. The [seven-format fixture](../benchmarks/results/c3i/maker/formats.csv) preserved identical occupancy for OBJ, FBX, BLEND, GLB, GLTF, STL and PLY. Mesh conversion still creates cube occupancy.
+
+[Object Studio](Application_Lifecycle.md#development-tools) shares plan admission with the runtime. The [desktop exercise](../benchmarks/results/c3i/world/studio.txt) duplicated a stool, clicked a coordinate adjustment, rotated it, saved, deleted, reopened, previewed and cut #605. It rejected an overhanging stove without replacing the previous world, then accepted a quarter turn and a supported position. Editing is restricted to six catalogue placements on the workshop pad. Adding a new physical definition still involves explicit catalogue work.
+
+### Coverage and qualification
+
+| Dimension | C3h-II | C3i |
+| --- | ---: | ---: |
+| Historical IDs / bounded independent checks | 232 / 232 | 232 / 232 |
+| Shared stations / IDs touched | 137 / 186 | 137 / 186 |
+| Controlled / instrument-only / diagnostic | 52 / 55 / 30 | 52 / 55 / 30 |
+| Local comparisons / technical controls | 42 / 8 | 42 / 8 |
+| Installed site checks | 21 | 23 |
+| Ordinary physical participation / persistence / remote | 23 / 27 / 33 | 25 / 29 / 35 |
+| Ordinary routes / lacking evidence / fully qualified | 42 / 190 / 0 | 44 / 188 / 0 |
+| Physical workshop definitions / starting placements | 0 / 0 | 4 / 4 |
+| Graphical placement editors | Mills | Mills and objects |
+
+The [232-row migration register](C3_Migration.md#workshop-scope) and [capability matrix](Capability_Progress.md) record the outstanding checks. GEO-06 retains shaped inspection. GEO-08 now includes localized changes. MAT-03 adds revision, overlap and budget checks. RIG-03 adds constrained gravitational translation only. F10 routes to the physical site. Historical Yard, transaction and spinning controls retain their original settings. No original station changed class. Cutting regions from existing shaped cells leaves the creation of new arbitrary cut facets open under GEO-11.
+
+The [verification record](../benchmarks/results/c3i/README.md) covers Release 248/248, engine only 119/119, Debug 9/9, visible embedded, listen and dedicated play, cold restore, disconnect, late join and remote progress. Competing cuts admit one transaction. Corrupted, resealed time and content records fail before replacement. SRV1 v6 saves the mutable history. Older checkpoints receive no additional stock. Wire 9 requires matching content. These are automated and agent-inspected tests. No human usability sign-off or general proof of geometric continuity is implied.
+
+With three mill definitions, active range and tap, [120 local intervals](../benchmarks/results/c3i/combined.txt) measured 32.7 µs median and 74.9 µs P99. A separate [1080p turning test](../benchmarks/results/c3i/README.md#costs-and-limits) measured 9.04 ms GPU compute before and 9.11 ms after a cut. The combined 5–8 ms target remains open. A 294.9 ms local reload spent 286.3 ms rebuilding terrain. Longer concurrent loads and matched publication, allocation and display profiles are needed.
+
+### World size and closure
+
+[WS1](research/World_Extents.md) found that the regional recipe, atlas, fixed installations, transport and presentation still depend on 4 km assumptions. Generic geology accepted 21 cases across 1, 2, 4, 8, 20, 32 and 64 km and seeds 3701, 7793 and 9187. [Equivalent local fills](../benchmarks/results/c3i/extents/README.md) remained around 53–55 µs median. Diagonal traversal grew with width. The projected 64 km flat atlas would take 2,048,256,008 bytes. This is arithmetic. Riverlands and its atlas refused the nonstandard sizes. Start with a versioned world description, independent extent and feature scale, then bounded regional data, installations, persistence, networking and display checks. Keep the 4 km reference. The botanical proposal is retained from the brief. No independent botanical asset package was imported.
+
+**Further consolidation is required.** Before a permanent baseline review, account for all open historical paths by appropriate destination, connect playable physical operations to actual owners, retain independent controls, exercise competing interactions and durable recovery, and qualify long combined workloads and display costs. In particular, trace the next timber or panel receipt through a legitimate consumer, then test enclosure and energy consequences under the same authority. Preserve the controlled conditions of physical experiments, diagnostic data and algorithm references. The [roadmap](todo/Consolidation_and_Integration_Plan.md) separates those obligations from new G1, WS1, R9, V1, V2, A1 and O1 research. The [frozen snapshot](../benchmarks/results/c3i/snapshot.txt) passed full verification. The local launcher build is in `build-unified`. No merge, push or promotion.
+
 ## C3h-II
 
 1 January 2027 · **0.1.4:0** · `c3/consolidation` from `71f7f5d` · [Editor](Make_Voxel_Object.md) · [Place objects](../game/gameplay/Authored_scene.md) · [Play](Shared_Riverlands.md#size-comparison) · [Full evidence and reproduction](../benchmarks/results/c3h-II/README.md)

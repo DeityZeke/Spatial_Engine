@@ -6,6 +6,8 @@ This index groups hypotheses and scoped trials. The [principles](../Foundational
 
 ## Landforms and regional composition
 
+[WS1 source audit and implementation plan](World_Extents.md) · [C3i extent, seed and edit-density probes](../../benchmarks/results/c3i/extents/README.md) · [Retained geographical coverage](World_Extents.md#r9--extreme-view-distance) · [Modular botanical geometry](World_Extents.md#v1-and-v2--modular-shared-botanical-geometry) · [Regional atmosphere](World_Extents.md#a1--regional-atmosphere-and-environmental-coupling)
+
 [Organic regional comparison](../../benchmarks/results/Watershed.md) · [Sprez's terrain generator and Far View research leads](Comparative_Research_Register.md#terrain-generator-and-far-view)
 
 The [formation catalogue](Geographical_Formations.md) groups 132 design entries into ten families. The [regional associations](Regional_Associations.md) suggest 37 settings and combinations. Use [coverage by ID](Formation_Coverage.md) to separate reusable recipes, lab specimens, populated terrain, edits and environmental evidence. Compare [Red Basin](../../benchmarks/results/Red_Basin.md) with the [eastern landscape](../../benchmarks/results/Landscape.md) and its [regional trials](Regional_Associations.md#regional-trials).

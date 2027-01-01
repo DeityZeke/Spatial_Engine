@@ -4900,7 +4900,7 @@ int runView(Application &app,Style style,int argc,char **argv) {
         auto objectStart=unsigned(pages);
         std::vector<uint32_t> objects;
         if(session) {
-            objects=shared::WorkshopScene::objects(objectStart);
+            objects=g.session->objects(objectStart);
             pages+=objects.size();
         }
         startup.window=startup.mark();
@@ -5273,6 +5273,17 @@ int runView(Application &app,Style style,int argc,char **argv) {
                             auto &v=f.workshop;
                             auto &r=v.hearth;
                             auto &m=f.mill;
+                            if(f.objects) {
+                                auto &v=*f.objects;
+                                auto hit=shared::MaterialScene::target(v,f.self.pose);
+                                std::cout<<"UI Objects rev="<<v.revision<<" count="<<v.items.size()
+                                    <<" hit="<<(hit?hit->id:0)<<" held="<<v.carrying<<" waiting="<<v.waiting
+                                    <<" source="<<v.source<<" parcelMg="<<std::llround(v.parcelKg*1.e6)
+                                    <<" rackMg="<<std::llround(v.storedKg*1.e6);
+                                for(auto &p:v.items)std::cout<<" id"<<p.pose.id<<"="<<std::llround(p.kg*1.e6)
+                                    <<" cuts"<<p.pose.id<<"="<<p.cuts.size()<<" ticks"<<p.pose.id<<"="<<p.ticks;
+                                std::cout<<std::endl;
+                            }
                             std::cout<<"UI Mill id="<<m.definition.id<<" revision="<<f.millRevision
                                 <<" visible="<<f.millVisible<<" index="<<f.millIndex<<" count="<<f.millCount
                                 <<" editing="<<g.session->editing()<<" studio="<<f.authoring<<" paused="<<g.terrain->paused

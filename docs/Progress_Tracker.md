@@ -4,7 +4,7 @@
 
 **[Complete capability matrix](Capability_Progress.md)** · [Research experiments](research/Comparative_Research_Register.md#experiment-status) · [Current work](todo/Consolidation_and_Integration_Plan.md) · [Play](../games/README.md) · [Audit](Documentation_Audit.md)
 
-1 January 2027 · **0.1.4:0** adds GEO-06 and the shared placement subset of GEO-08. **42 of 232** IDs have bounded ordinary routes, up from 40. **190** lack ordinary evidence. All 232 complete historical qualifications remain open. [Authoring and physical progress](Consolidation_Report.md#c3h-ii) records the limits.
+1 January 2027 · **0.1.5:0** brings [ordinary coverage](Consolidation_Report.md#c3i) to **44 of 232** IDs. **188** lack an ordinary route. Bounded material transactions (MAT-03) and guided gravity (RIG-03) join the existing geometry routes. GEO-08 now includes local detachment. All 232 complete historical qualifications remain open.
 
 The overview groups related behaviours and future goals. The matrix links each implementation, local check and world result separately. Its [source rows](Capability_Inventory.md#reading-the-register) include the remaining integrated tests.
 

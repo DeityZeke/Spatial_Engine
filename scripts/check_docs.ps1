@@ -172,7 +172,7 @@ foreach($id in $inventory.Keys) {
 if(!$inventory.Count -or !$progress){throw 'Missing preservation or progress register'}
 $researchPath='docs/research/Comparative_Research_Register.md'
 $research=Get-RegisterRows $researchPath '([A-Z]+-\d{2,})'
-$questions=@{CP=9;SL=10;LI=6;GR=14;IN=14;RW=61}
+$questions=@{CP=9;SL=10;LI=6;GR=15;IN=18;RW=61}
 foreach($family in $questions.Keys){
     foreach($i in 1..$questions[$family]){
         $id='{0}-{1:00}' -f $family,$i

@@ -288,6 +288,8 @@ The [stove yard](../tests/README.md#stove-yard) uses a stable placement ID and a
 
 ## 8. Implementation candidates and minimum vertical slice
 
+**C3i implementation example.** [Authored workshop objects](../game/gameplay/Authored_scene.md) reuse immutable occupied geometry. Each placement has its own local change history. A bound material takes the exact admitted fraction of a shaped cell. Geometric fit error is measured separately against the requested profile. The [owner checks](../benchmarks/results/c3i/scene/README.md) exercise removal, transfer and reconstruction. Bounds accelerate discovery and a constrained dynamics proxy supplies the floor response. Neither replaces occupied geometry. This example leaves the general provider contract unchanged.
+
 Start with a small exact provider (uniform regions plus explicit or sparse exceptions), a credible dense/reference provider, independent channels and a conservative domain index. Add direct typed batch access when supported. Use the same query corpus and revision/ownership semantics for every candidate. Layered and path providers follow when their workloads justify them. Compare memory, edit/query throughput, maintenance, transition costs and accuracy; do not choose the backend in advance.
 
 Exit criteria: verify moved/rotated domains; overlapping editable beams; uniform compaction; anisotropic support; independent thermal refinement; unknown vs absent; raw conservation at a mixed-resolution transfer when resource services are present; old-snapshot retirement; repeated coarsen/refine and edit/restore workloads. See [Verification](Verification_and_Benchmarking.md) for the full acceptance catalog. Storage and composition decisions remain open in [Architecture Decisions](Architecture_Decisions.md).

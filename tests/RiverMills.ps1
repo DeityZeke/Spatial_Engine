@@ -4,6 +4,7 @@ param(
     [string]$Build=(Join-Path $PSScriptRoot '..\build-unified'),
     [ValidateSet('Embedded','Listen','Dedicated','Studio')][string]$Mode='Embedded',
     [switch]$Traditional,
+    [switch]$Objects,
     [switch]$Profile
 )
 $ErrorActionPreference='Stop'
@@ -76,7 +77,8 @@ function Send-MillKey($v,[int]$key,[string]$event) {
 function Save-MillView($v,[string]$name,[switch]$Clean) {
     if($Clean){Send-MillKey $v 72}
     Start-Sleep -Milliseconds 180
-    Send-MillKey $v 123 'Mill id=.+'
+    $pattern=if($Objects){'Objects rev=.+'}else{'Mill id=.+'}
+    Send-MillKey $v 123 $pattern
     $state=@{}
     foreach($part in ($v.last -split ' ' | Select-Object -Skip 2)) {
         $field,$value=$part -split '='
@@ -104,7 +106,7 @@ foreach($key in 'ASLW_SAVE_DIR','SPATIAL_SAVE_DIR','ASLW_CAPTURE_DIR','ASLW_UI_T
 }
 try {
 
-    if($Mode -eq 'Studio') {
+    if($Mode -eq 'Studio' -and !$Objects) {
         $a=Start-MillViewer studio --studio
         Wait-MillEvent $a 'Generation 2'
         Save-MillView $a original
@@ -158,6 +160,14 @@ try {
         Write-Host 'Studio editing and playback passed'
         return
     }
+    if($Mode -eq 'Studio'){
+        $a=Start-MillViewer studio --studio
+        Wait-MillEvent $a 'Generation 2'
+        . (Join-Path $PSScriptRoot 'ObjectStudio.ps1')
+        Exit-MillViewer $a
+        Write-Host 'Object Studio graphical checks passed'
+        return
+    }
     if($Mode -eq 'Dedicated') {
         $service=Start-Process -FilePath (Join-Path $Build 'Spatial_Server.exe') -WorkingDirectory $root -ArgumentList "--allow-admin --seconds 45 --save mills.srv --port $port" -WindowStyle Hidden -PassThru -RedirectStandardOutput "$root/server.log" -RedirectStandardError "$root/errors.log"
         $null=$service.Handle
@@ -171,9 +181,17 @@ try {
     else {$a=Start-MillViewer owner --embedded}
     if($paired) {
         $b=Start-MillViewer guest --connect
-        Send-MillKey $b 112 'Result Mill OK'
+        if(!$Objects){Send-MillKey $b 112 'Result Mill OK'}
         Send-MillKey $b 122 'Result Advance mill Host only'
         Send-MillKey $b 116 'Result Save Host only'
+    }
+    if($Objects){
+        . (Join-Path $PSScriptRoot 'WorkshopObjects.ps1')
+        if($paired){Exit-MillViewer $b}
+        Exit-MillViewer $a
+        if($service -and (!$service.WaitForExit(80000) -or $service.ExitCode -ne 0)){throw 'Server did not stop cleanly'}
+        Write-Host "$Mode workshop object graphical checks passed"
+        return
     }
     # The F10 browser points to the ordinary authority and its real site.
     Send-MillKey $a 121 'World Laboratory'

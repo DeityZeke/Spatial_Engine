@@ -6,6 +6,7 @@
 #include "river_mill.hpp"
 #include "size_comparison.hpp"
 #include "authored_scene.hpp"
+#include "material_scene.hpp"
 #include <atomic>
 #include <condition_variable>
 #include <deque>
@@ -19,13 +20,14 @@ namespace shared {
 using Id=std::uint64_t;
 using Image=std::shared_ptr<const WorldImage>;
 inline constexpr unsigned capacity=16,backlog=64;
-inline constexpr unsigned protocol=8,saveVersion=1,stationSaveVersion=2,workshopSaveVersion=3,
-                          millSaveVersion=4,objectSaveVersion=5,recipe=0x52563131;
+inline constexpr unsigned protocol=9,saveVersion=1,stationSaveVersion=2,workshopSaveVersion=3,
+                          millSaveVersion=4,objectSaveVersion=5,materialSaveVersion=6,recipe=0x52563131;
 enum class Action : unsigned {
     plot,oak,water,vista,cut,restore,chop,shake,pour,recover,save,load,pause,step,turn,
     suspend,resume,visit,operate,
     workshop,bench,leftPier,rightPier,cistern,gather,timber,stone,process,ignite,door,damper,sash,dose,valve,cup,decant,
-    comparison,inspectSize,mill,millNext,gate,brake,loadMill,clutch,collect,deliver,advanceMill,previewMills
+    comparison,inspectSize,mill,millNext,gate,brake,loadMill,clutch,collect,deliver,advanceMill,
+    objects,cutObject,dropObject,reclaimObject,depositObject,previewMills,previewObjects
 };
 enum class Verdict : unsigned {
     accepted,stale,duplicate,invalid,unavailable,conflict,denied,limited,failed
@@ -47,6 +49,7 @@ struct Command {
     unsigned phase{};
     // An embedded Studio request only. No wire representation.
     std::shared_ptr<const std::vector<RiverMill::Definition>> draft{};
+    std::shared_ptr<const MaterialScene::Plan> placements{};
 };
 struct Receipt {
     Id generation{},sequence{};
@@ -72,6 +75,7 @@ struct Frame {
     Measurement sample;
     Readings readings;
     WorkshopView workshop;
+    std::optional<MaterialScene::View> objects;
     RiverMill::View mill;
     // Only the nearest mill can receive controls. Other sites within
     // the projection radius still have visible, collidable geometry.
@@ -149,6 +153,7 @@ class Authority {
     bool historicalEnvelope{}; // v1/v2 round trips and dedicated v3 workshop control
     std::unique_ptr<Terrain> land;
     std::unique_ptr<RiverWorkshop> workshop;
+    std::unique_ptr<MaterialScene> materials;
     struct Mill {
         RiverMill owner;
         unsigned revision{};
@@ -159,6 +164,7 @@ class Authority {
     unsigned closest(Vec) const;
     bool blocked(Vec,Vec) const;
     Verdict hydraulics(Seat &,const Command &);
+    Verdict editObject(Seat &,const Command &);
     void preview(Seat &,std::span<const RiverMill::Definition>,unsigned);
     std::unique_ptr<Laboratory> labs=std::make_unique<Laboratory>();
     std::vector<Seat> seats;
@@ -222,6 +228,8 @@ public:
     bool act(Action,Terrain &,const Walker &);
     bool inspectSize(unsigned choice,const Walker &);
     bool previewMills(std::vector<RiverMill::Definition>,unsigned selectedIndex,const Walker &);
+    bool previewObjects(MaterialScene::Plan,unsigned selected,const Walker &);
+    bool objects(unsigned index,const Walker &);
     bool visit(unsigned index,Terrain &,const Walker &);
     bool operate(int key,Terrain &,const Walker &);
     const Link &channel() const {return link;}

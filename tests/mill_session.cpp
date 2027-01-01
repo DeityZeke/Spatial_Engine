@@ -130,8 +130,9 @@ void run(Options config,const char *plan) {
     go(save);
     auto bytes=save::read(config.file,save::Budget::largeField);
     auto r=records::openChecked(bytes,save::Budget::largeField);
-    check(r.get()==0x31565253 && r.get()==objectSaveVersion);
-    auto damaged=bytes;damaged[52]^=1;damaged.resize(damaged.size()-4);
+    check(r.get()==0x31565253 && r.get()==materialSaveVersion);
+    r.take(24);
+    auto damaged=bytes;damaged.at(56+r.get())^=1;damaged.resize(damaged.size()-4);
     records::Writer forged{std::move(damaged)};records::seal(forged,save::Budget::largeField);
     save::publish(config.file,forged.data,nullptr,save::Budget::largeField);
     auto gen=world.epoch();
@@ -168,13 +169,14 @@ void run(Options config,const char *plan) {
     // Both wheel checkpoints remain intact. Cross-owner validation must fail.
     auto carried=save::read(config.file,save::Budget::largeField);
     auto record=records::openChecked(carried,save::Budget::largeField);
-    check(record.get()==0x31565253 && record.get()==objectSaveVersion);
+    check(record.get()==0x31565253 && record.get()==materialSaveVersion);
     record.get();record.get();record.wide();
     check(record.wide()==AuthoredScene::installed().revision);
+    auto size=record.get();record.take(size);
     check(record.get()==0 && record.get()==0 && record.get()==defs.size());
     record.get();check(record.get()==1);
     auto missing=carried;
-    missing.at(48)=0;
+    missing.at(52+size)=0;
     missing.resize(missing.size()-4);
     records::Writer unbalanced{std::move(missing)};records::seal(unbalanced,save::Budget::largeField);
     save::publish(config.file,unbalanced.data,nullptr,save::Budget::largeField);

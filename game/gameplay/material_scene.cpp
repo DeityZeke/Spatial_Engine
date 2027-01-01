@@ -1,0 +1,550 @@
+#include "material_scene.hpp"
+#include "bounds_query.hpp"
+#include "rigid_body.hpp"
+#include <iomanip>
+#include <sstream>
+
+namespace clearing::shared {
+namespace {
+using M=MaterialScene;
+using A=AuthoredScene;
+using records::valid;
+using Stock=M::Stock;
+using Material=M::Material;
+constexpr std::array<std::string_view,unsigned(Material::count)> names{"timber","iron","brass","ceramic","plant"};
+constexpr std::array<double,names.size()> densities{Timber::density,7200,8500,2350,600};
+constexpr unsigned magic=0x3154414d; // MAT1
+constexpr double gravity=9.81;
+void expect(bool ok,std::string_view why) {
+    if(!ok)throw std::invalid_argument(std::string(why));
+}
+bool close(double a,double b) {
+    return std::abs(a-b)<=1.e-11*(1+std::abs(a)+std::abs(b));
+}
+void add(Stock &to,const Stock &from) {
+    for(unsigned i=0;i<names.size();++i)to.cubicMetres[i]+=from.cubicMetres[i];
+}
+struct Recipe {
+    std::vector<Material> bindings;
+    Stock initial;
+    unsigned feet{};
+};
+struct Library {
+    A scene;
+    std::vector<Recipe> recipes;
+    Library() {
+        auto dir=A::folder();
+        auto bytes=save::read(dir/"materials.txt");
+        expect(bytes.size()<=16384,"Oversized material manifest");
+        std::istringstream in(std::string(bytes.begin(),bytes.end()));
+        in.imbue(std::locale::classic());
+        std::string label;
+        unsigned count;
+        expect(in>>label>>count && label=="MATERIALS1" && count && count<=A::capacity,"Invalid material manifest");
+        // Fingerprint the parsed physical contract and native source bytes.
+        // Never bind a material from an RGB value or palette label.
+        std::uint64_t hash=14695981039346656037ull;
+        auto append=[&](const auto &data){for(auto b:data)hash=(hash^uint8_t(b))*1099511628211ull;};
+        unsigned chunks=0;
+        for(unsigned i=0;i<count;++i) {
+            unsigned n;
+            std::string file;
+            expect(in>>file>>n && n && n<=24 && file.size()>4 && file.size()<=80 && file.ends_with(".mvx") &&
+                   file.find('.')==file.size()-4 &&
+                   file.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.")==std::string::npos,
+                   "Invalid material definition");
+            expect(std::ranges::none_of(scene.definitions,[&](auto &d){return d.file==file;}),"Duplicate MVX definition");
+            auto path=dir/file;
+            expect(std::filesystem::is_regular_file(path) && !std::filesystem::is_symlink(path),"Missing "+file);
+            auto asset=save::read(path,save::Budget::largeField);
+            auto &d=scene.definitions.emplace_back(A::decodeDefinition(file,asset));
+            chunks+=unsigned(d.object.chunks.size());
+            expect(chunks<=4096,"Workshop geometry exceeds 4096 chunks");
+            auto &recipe=recipes.emplace_back();
+            recipe.bindings.resize(d.object.palette.size(),Material::count);
+            for(unsigned j=0;j<n;++j) {
+                unsigned id;
+                expect(in>>id>>label && id && id<recipe.bindings.size() && recipe.bindings[id]==Material::count,
+                       "Invalid or duplicate material slot for "+file);
+                auto kind=std::ranges::find(names,label);
+                expect(kind!=names.end(),"Unknown physical material "+label);
+                recipe.bindings[id]=Material(kind-names.begin());
+            }
+            records::Writer spec;
+            spec.put(unsigned(file.size()));spec.put(unsigned(asset.size()));
+            for(unsigned slot=1;slot<recipe.bindings.size();++slot) {
+                auto m=recipe.bindings[slot];
+                spec.put(unsigned(m));
+                if(m==Material::count) {
+                    expect(!d.cubicMetres[slot],"Unbound slot "+std::to_string(slot)+" in "+file);
+                } else {
+                    spec.real(M::density(m));
+                    recipe.initial.cubicMetres[unsigned(m)]+=d.cubicMetres[slot];
+                }
+            }
+            append(spec.data);append(file);append(asset);
+            d.object.each([&](mvx::Key k,unsigned word) {
+                if(k[1]<=d.local.lo.y*d.object.scale &&
+                   close(k[1]+.5+A::cellBounds(word).lo.y,d.local.lo.y*d.object.scale))++recipe.feet;
+            });
+            valid(recipe.feet && recipe.initial.kg()>0);
+        }
+        in>>std::ws;
+        expect(in.eof(),"Unexpected material data");
+        scene.revision=hash;
+    }
+};
+const Library &catalog() {static const Library c;return c;}
+Vec minimum(Vec a,Vec b) {return {std::min(a.x,b.x),std::min(a.y,b.y),std::min(a.z,b.z)};}
+Vec maximum(Vec a,Vec b) {return {std::max(a.x,b.x),std::max(a.y,b.y),std::max(a.z,b.z)};}
+A::Instance instance(const M::Placement &p) {
+    auto &defs=M::library().definitions;
+    expect(p.id && p.id<=999999 && p.definition<defs.size() && p.yaw<4 &&
+           std::isfinite(p.x) && std::isfinite(p.z),"Invalid workshop placement");
+    A::Instance item{p.id,p.definition,p.yaw,{},{}};
+    auto frame=item.frame();
+    auto local=defs[p.definition].local;
+    Vec a=frame.point(local.lo),b=frame.point(local.hi);
+    auto size=maximum(a,b)-minimum(a,b);
+    auto lo=Vec{p.x-size.x*.5,M::height,p.z-size.z*.5},hi=lo+size;
+    expect(lo.x>=2.90 && hi.x<=4.45 && lo.z>=-4.70 && hi.z<=-.85 && hi.y<=2.75,
+           "Outside workshop pad (try turning a wide piece)");
+    item.origin=lo-minimum(a,b);
+    item.bounds={lo,hi};
+    return item;
+}
+mvx::Key region(mvx::Key k) {return {k[0]&~7,k[1]&~7,k[2]&~7};}
+bool intersects(Box b,Vec p,Vec unit,double &reach) {
+    double start=0,end=reach;
+    for(int k=0;k<3;++k) {
+        if(!unit[k]) {
+            if(p[k]<b.lo[k] || p[k]>b.hi[k])return false;
+        } else {
+            double a=(b.lo[k]-p[k])/unit[k],z=(b.hi[k]-p[k])/unit[k];
+            start=std::max(start,std::min(a,z));end=std::min(end,std::max(a,z));
+            if(end<start)return false;
+        }
+    }
+    reach=start;
+    return true;
+}
+Box column(const M::Item &item) {
+    auto b=item.pose.bounds;
+    b.lo.y=0;
+    return b;
+}
+bool airborne(const M::Item &item) {return !item.supported && item.pose.bounds.lo.y>0;}
+constexpr unsigned maxFallSteps=22; // ceil(60 sqrt(2 × 0.65 / 9.81))
+}
+
+const A &MaterialScene::library() {return catalog().scene;}
+M::Id MaterialScene::fingerprint() {return library().revision;}
+Material MaterialScene::binding(unsigned d,unsigned palette) {return catalog().recipes.at(d).bindings.at(palette);}
+double MaterialScene::density(Material m) {return densities.at(unsigned(m));}
+double MaterialScene::Stock::kg() const {
+    double total=0;
+    for(unsigned i=0;i<densities.size();++i)total+=cubicMetres[i]*densities[i];
+    return total;
+}
+M::Plan MaterialScene::defaults() {return readPlan(A::folder()/"workshop.plan");}
+M::Plan MaterialScene::readPlan(const Path &path) {
+    auto bytes=save::read(path);
+    expect(bytes.size()<=4096,"Oversized workshop plan");
+    std::istringstream in(std::string(bytes.begin(),bytes.end()));
+    in.imbue(std::locale::classic());
+    unsigned count;
+    std::string name;
+    expect(in>>name>>count && name=="WORKSHOP1" && count<=capacity,"Invalid workshop header");
+    Plan sites(count);
+    auto &defs=library().definitions;
+    for(auto &p:sites) {
+        expect(bool(in>>p.id>>name>>p.x>>p.z>>p.yaw),"Malformed workshop placement");
+        auto it=std::ranges::find(defs,name,&A::Definition::file);
+        expect(it!=defs.end(),"Unknown workshop definition "+name);
+        p.definition=unsigned(it-defs.begin());
+    }
+    in>>std::ws;
+    expect(in.eof(),"Unexpected workshop data");
+    validate(sites);
+    return sites;
+}
+void MaterialScene::savePlan(const Path &path,const Plan &sites) {
+    validate(sites);
+    std::ostringstream out;
+    out.imbue(std::locale::classic());
+    out<<"WORKSHOP1 "<<sites.size()<<'\n'<<std::setprecision(17);
+    for(auto &p:sites)out<<p.id<<' '<<library().definitions[p.definition].file<<' '<<p.x<<' '<<p.z<<' '<<p.yaw<<'\n';
+    auto text=out.str();
+    save::publish(path,{reinterpret_cast<const uint8_t *>(text.data()),text.size()});
+}
+void MaterialScene::validate(const Plan &sites) {
+    expect(!sites.empty() && sites.size()<=capacity,"Use 1 to 6 workshop pieces");
+    for(unsigned i=0;i<sites.size();++i) {
+        auto b=instance(sites[i]).bounds;
+        for(unsigned j=0;j<i;++j) {
+            expect(sites[j].id!=sites[i].id,"Duplicate workshop identity");
+            auto a=instance(sites[j]).bounds;
+            // Keep a separate access lane along +X even after a drop.
+            expect(a.hi.z+.02<=b.lo.z || a.lo.z>=b.hi.z+.02,"Overlap in workshop access lane");
+        }
+    }
+}
+MaterialScene::MaterialScene(const Plan &sites) {
+    validate(sites);
+    owners.reserve(sites.size());
+    for(auto &p:sites) {
+        auto &r=catalog().recipes.at(p.definition);
+        auto &owner=owners.emplace_back();
+        owner.item.pose=instance(p);
+        owner.item.kg=r.initial.kg();
+        owner.remaining=r.initial;
+        owner.feet=r.feet;
+    }
+}
+Box MaterialScene::support(const Item &item) {
+    auto b=column(item);
+    b.hi.y=height;
+    return b;
+}
+bool MaterialScene::blocks(Vec from,Vec to) const {
+    auto eye=from-origin,delta=to-from;
+    double reach=1;
+    if(!intersects({{2.9,0,-4.7},{4.45,2.75,-.85}},eye,delta,reach))return false;
+    reach=length(delta);
+    Vec unit=reach?delta*(1./reach):Vec{0,0,1};
+    for(auto &o:owners) {
+        auto &item=o.item;
+        if((item.supported && intersects(support(item),eye,unit,reach)) ||
+           (airborne(item) && intersects(column(item),eye,unit,reach)))return true;
+        if(A::probe(item.pose,library().definitions[item.pose.definition].object,item.cuts,eye,unit,reach))return true;
+    }
+    return false;
+}
+std::optional<A::Hit> MaterialScene::target(const View &v,const Walker &w) {
+    auto eye=w.eye-origin,d=w.forward();
+    if(!(eye.x>=2.8 && eye.x<=8. && eye.y>0 && eye.y<=5 && eye.z>=-5.5 && eye.z<=-.5 &&
+         std::isfinite(length(d))))return {};
+    double reach=4.5;
+    for(auto &item:v.items)if(item.supported)intersects(support(item),eye,d,reach);
+    std::optional<A::Hit> hit;
+    for(auto &item:v.items) {
+        auto &def=library().definitions.at(item.pose.definition);
+        if(auto h=A::probe(item.pose,def.object,item.cuts,eye,d,reach)) {
+            if(!hit || h->distance<reach || (h->distance==reach && h->id<hit->id)) {
+                hit=h;reach=h->distance;
+            }
+        }
+    }
+    return hit;
+}
+
+Walker MaterialScene::approach(unsigned index) const {
+    auto v=view(0);
+    auto &item=v.items.at(index);
+    auto &p=item.pose;
+    auto &d=library().definitions[p.definition];
+    auto b=p.bounds;
+    auto extent=b.hi-b.lo;
+    double size=std::max({extent.y,extent.z,.18});
+    auto mid=(b.lo+b.hi)*.5;
+    // An oblique sightline avoids coplanar rays down the central cell
+    // seam of symmetric pieces. Keep it inside the piece's access lane.
+    Vec eye{b.hi.x+size*1.35,b.hi.y+size*.35,mid.z+extent.z*.22};
+    auto aim=[&](Vec focus){
+        auto ray=focus-eye;
+        return Walker{eye+origin,std::atan2(ray.x,ray.z),std::atan2(ray.y,std::hypot(ray.x,ray.z))};
+    };
+    // Present the seat's front lip. A cut in the far stretcher would
+    // disappear behind the legs from the approach direction.
+    auto w=aim(d.file=="stool-g1.mvx" ?
+               Vec{mid.x+.38*extent.x,b.hi.y-.04*extent.y,mid.z+.06*extent.z}:mid);
+    if(auto h=target(v,w);h && h->id==p.id)return w;
+    w=aim(p.frame().point(d.focus));
+    if(auto h=target(v,w);h && h->id==p.id)return w;
+    // A deep hole can uncover the old aim point. Keep a fresh approach
+    // useful even on a narrow, partly cut piece.
+    for(auto &[chunk,block]:d.object.chunks)for(int i=0;i<4096;++i)if(block[i]) {
+        mvx::Key k{chunk[0]*16+i%16,chunk[1]*16+i/16%16,chunk[2]*16+i/256};
+        if(std::ranges::find(item.cuts,region(k))!=item.cuts.end())continue;
+        auto point=Vec{k[0]+.5,k[1]+.5,k[2]+.5}+A::cellInterior(block[i]);
+        return aim(p.frame().point(point*(1./d.object.scale)));
+    }
+    throw std::logic_error("empty workshop piece");
+}
+
+bool MaterialScene::debit(Owner &o,mvx::Key key,Stock &stock) {
+    auto &item=o.item;
+    if(item.cuts.size()>=maxCuts || region(key)!=key || airborne(item) ||
+       std::ranges::find(item.cuts,key)!=item.cuts.end())return false;
+    for(int c:key)if(c<-256 || c>248)return false;
+    auto &d=library().definitions[item.pose.definition];
+    auto &map=catalog().recipes[item.pose.definition].bindings;
+    auto &obj=d.object;
+    auto remaining=o.remaining;
+    unsigned feet=o.feet;
+    double pitch=1./obj.scale;
+    double scale=pitch*pitch*pitch;
+    Stock removed;
+    for(int z=key[2];z<key[2]+8;++z)
+    for(int y=key[1];y<key[1]+8;++y)
+    for(int x=key[0];x<key[0]+8;++x)if(auto word=obj.at({x,y,z})) {
+        auto slot=unsigned(map[inspection::materialIndex(word)]);
+        removed.cubicMetres[slot]+=A::fraction(word)*scale;
+        if(y<=d.local.lo.y*obj.scale && close(y+.5+A::cellBounds(word).lo.y,d.local.lo.y*obj.scale))--feet;
+    }
+    // A manufactured piece stays one rigid unit on the vertical guide.
+    // Preserve at least one true contact at its admitted bottom elevation.
+    if(!feet || !(removed.kg()>0))return false;
+    for(unsigned i=0;i<names.size();++i) {
+        auto &left=remaining.cubicMetres[i];
+        left-=removed.cubicMetres[i];
+        if(left< -1.e-14)return false;
+        if(left<0)left=0;
+    }
+    if(!(remaining.kg()>0))return false;
+    item.cuts.push_back(key); // last potentially throwing operation
+    o.feet=feet;
+    item.kg=remaining.kg();
+    o.remaining=remaining;
+    stock=removed;
+    return true;
+}
+
+bool MaterialScene::cut(Id player,const Walker &w,unsigned id) {
+    if(!player || source || serial>=UINT32_MAX-512)return false;
+    auto h=target(view(player),w);
+    if(!h || h->id!=id)return false;
+    for(auto &o:owners)if(o.item.pose.id==id) {
+        if(!debit(o,region(h->cell),parcel))return false;
+        source=id;
+        carrier=player;
+        ++serial;
+        return true;
+    }
+    return false;
+}
+void MaterialScene::leave(Id player) {
+    if(player && player==carrier){carrier=0;++serial;}
+}
+bool MaterialScene::collect(Id player,const Walker &w) {
+    if(!player || !source || carrier || serial>=UINT32_MAX-512)return false;
+    auto h=target(view(player),w);
+    if(!h || h->id!=source)return false;
+    carrier=player;
+    ++serial;
+    return true;
+}
+bool MaterialScene::deliver(Id player,const Walker &w) {
+    if(!player || player!=carrier)return false;
+    // The labelled salvage rack at the yard receives the exact parcel.
+    // It is not an uncut tree beam and never credits the saw's beam slots.
+    auto local=w.eye-origin;
+    auto delta=Vec{-1.85,.9,-3.25}-local;
+    if(!(local.z< -3.25 && length(delta)<=5.5 && dot(w.forward(),delta)>=.87*length(delta)))return false;
+    add(stored,parcel);
+    source=0;carrier=0;parcel={};++serial;
+    return true;
+}
+bool MaterialScene::release(const Walker &w,unsigned id,std::span<const Vec> eyes) {
+    if(serial>=UINT32_MAX-512)return false;
+    auto h=target(view(0),w);
+    if(!h || h->id!=id)return false;
+    for(auto &o:owners)if(o.item.pose.id==id) {
+        auto &item=o.item;
+        if(!item.supported)return false;
+        auto b=column(item);
+        if(b.contains(w.eye-origin))return false;
+        for(auto p:eyes)if(b.contains(p-origin))return false;
+        item.supported=false;
+        item.releaseAt=unsigned(item.cuts.size());
+        ++serial;
+        return true;
+    }
+    return false;
+}
+bool MaterialScene::active() const {
+    for(auto &o:owners)if(airborne(o.item))return true;
+    return false;
+}
+void MaterialScene::fall(Item &i) {
+    // The guide removes all rotational and horizontal degrees of freedom.
+    // A mass-equivalent upright box reaches the same horizontal plane at
+    // the actual lowest point. It never supplies ray or material quantities.
+    auto &b=i.pose.bounds;
+    mechanics::Body3 proxy;
+    proxy.id=i.pose.id;
+    proxy.material=1;
+    proxy.shape=mechanics::Solid::box;
+    proxy.size=b.hi-b.lo;
+    proxy.density=i.kg/(proxy.size.x*proxy.size.y*proxy.size.z);
+    proxy.pose.origin=(b.lo+b.hi)*.5;
+    proxy.velocity.y=i.speed;
+    auto result=proxy.onPlane(World::step,{0,-gravity,0},{0,1,0},0,{});
+    double previous=b.lo.y;
+    b.lo.y=result.hits?0:proxy.pose.origin.y-proxy.size.y*.5;
+    b.hi.y=b.lo.y+proxy.size.y;
+    i.pose.origin.y+=b.lo.y-previous;
+    i.speed=proxy.velocity.y;
+    i.lossJ+=result.lossJ+result.captureJ;
+    ++i.ticks;
+}
+void MaterialScene::advance() {
+    if(!active())return;
+    // Stage the entire moving set before changing any accepted pose.
+    std::array<Item,capacity> staged;
+    for(unsigned i=0;i<owners.size();++i)if(airborne(owners[i].item)) {
+        auto &prior=owners[i].item;
+        auto &next=staged[i];
+        next.pose=prior.pose;next.speed=prior.speed;next.kg=prior.kg;
+        next.ticks=prior.ticks;next.lossJ=prior.lossJ;
+        fall(next);
+    }
+    for(unsigned i=0;i<owners.size();++i)if(airborne(owners[i].item)) {
+        auto &to=owners[i].item;
+        auto &next=staged[i];
+        to.pose=next.pose;to.speed=next.speed;to.ticks=next.ticks;to.lossJ=next.lossJ;
+    }
+    ++serial;
+}
+M::View MaterialScene::view(Id player) const {
+    View v;
+    v.revision=serial;
+    v.items.reserve(owners.size());
+    for(auto &o:owners)v.items.push_back(o.item);
+    v.carrying=player && player==carrier;
+    v.waiting=source && !carrier;
+    v.source=source;
+    v.parcelKg=parcel.kg();
+    v.storedKg=stored.kg();
+    return v;
+}
+void MaterialScene::writeView(records::Writer &w,const View &v) {
+    w.put(v.revision);w.put(v.source);w.put(v.carrying);w.put(v.waiting);
+    w.real(v.parcelKg);w.real(v.storedKg);
+    w.put(unsigned(v.items.size()));
+    for(auto &item:v.items) {
+        auto &p=item.pose;
+        w.put(p.id);w.put(p.definition);w.put(p.yaw);
+        w.vec(p.origin);
+        w.put(item.supported);w.put(item.ticks);w.put(item.releaseAt);
+        w.real(item.kg);w.real(item.speed);w.real(item.lossJ);
+        w.put(unsigned(item.cuts.size()));
+        for(auto key:item.cuts) {
+            // 64 possible aligned cells on each axis.
+            unsigned packed=0;
+            for(int c:key)packed=packed*64+unsigned((c+256)/8);
+            w.put(packed);
+        }
+    }
+}
+namespace {
+M::View decodeView(records::Reader &r) {
+    M::View v;
+    auto flag=[&]{unsigned x=r.get();valid(x<=1);return x!=0;};
+    v.revision=r.get();v.source=r.get();v.carrying=flag();v.waiting=flag();
+    v.parcelKg=r.real();v.storedKg=r.real();
+    auto count=r.get();
+    valid(count && count<=M::capacity);
+    v.items.resize(count);
+    for(auto &item:v.items) {
+        auto &p=item.pose;
+        p.id=r.get();p.definition=r.get();p.yaw=r.get();
+        valid(p.yaw<4 && p.definition<M::library().definitions.size());
+        p.origin=r.vec();
+        item.supported=flag();item.ticks=r.get();item.releaseAt=r.get();
+        item.kg=r.real();item.speed=r.real();item.lossJ=r.real();
+        auto n=r.get();
+        valid(n<=M::maxCuts && item.ticks<=maxFallSteps && item.releaseAt<=n);
+        item.cuts.resize(n);
+        for(auto &key:item.cuts) {
+            auto word=r.get();
+            valid(word<(1u<<18));
+            for(int i=2;i>=0;--i){key[i]=int(word&63)*8-256;word>>=6;}
+        }
+    }
+    return v;
+}
+}
+
+M MaterialScene::reconstruct(const View &v) {
+    valid(v.revision<=UINT32_MAX-256 && !(v.carrying && v.waiting) &&
+          (!(v.carrying || v.waiting) || v.source));
+    Plan sites;
+    for(auto &i:v.items) {
+        auto &p=i.pose;
+        auto b=library().definitions.at(p.definition).local;
+        auto at=p.frame().point((b.lo+b.hi)*.5);
+        sites.push_back({p.id,p.definition,at.x,at.z,p.yaw});
+    }
+    M next(sites);
+    next.serial=v.revision;
+    unsigned events=0,mostTicks=0;
+    for(size_t i=0;i<v.items.size();++i) {
+        auto &item=v.items[i];
+        auto &o=next.owners[i];
+        auto &current=o.item;
+        auto remove=[&](unsigned index) {
+            Stock portion;
+            valid(debit(o,item.cuts[index],portion));
+            if(item.pose.id==v.source && index+1==item.cuts.size()) {
+                next.source=v.source;
+                next.parcel=portion;
+                ++events;
+            } else {
+                add(next.stored,portion);
+                events+=2;
+            }
+        };
+        for(unsigned j=0;j<item.releaseAt;++j)remove(j);
+        if(!item.supported) {
+            current.supported=false;
+            current.releaseAt=item.releaseAt;
+            ++events;
+            mostTicks=std::max(mostTicks,item.ticks);
+            for(unsigned k=0;k<item.ticks;++k) {
+                valid(airborne(current));
+                fall(current);
+            }
+        } else valid(!item.ticks && !item.releaseAt);
+        for(unsigned j=item.releaseAt;j<item.cuts.size();++j)remove(j);
+        valid(length(current.pose.origin-item.pose.origin)<1.e-11 && close(current.speed,item.speed) &&
+              close(current.kg,item.kg) && close(current.lossJ,item.lossJ));
+    }
+    valid(v.revision>=events+mostTicks && next.source==v.source &&
+          close(next.parcel.kg(),v.parcelKg) && close(next.stored.kg(),v.storedKg));
+    return next;
+}
+M::View MaterialScene::readView(records::Reader &r) {
+    auto v=decodeView(r);
+    auto checked=reconstruct(v).view(0);
+    checked.carrying=v.carrying;checked.waiting=v.waiting;
+    return checked;
+}
+save::Bytes MaterialScene::checkpoint() const {
+    records::Writer w;
+    w.put(magic);w.wide(fingerprint());
+    auto v=view(0);
+    v.waiting=source!=0;
+    writeView(w,v);
+    for(auto *receipt:{&parcel,&stored})for(double amount:receipt->cubicMetres)w.real(amount);
+    records::seal(w);
+    return std::move(w.data);
+}
+M MaterialScene::restore(records::View bytes) {
+    auto r=records::openChecked(bytes);
+    valid(r.get()==magic && r.wide()==fingerprint());
+    auto v=decodeView(r);
+    valid(!v.carrying && v.waiting==bool(v.source));
+    auto next=reconstruct(v);
+    // Deposits may arrive interleaved across pieces. Reconstructing by
+    // source can change the final bits of the sum. Validate against every
+    // removed region, then retain the accepted order's rounded quantities.
+    for(auto *receipt:{&next.parcel,&next.stored})for(double &amount:receipt->cubicMetres) {
+        auto saved=r.real();
+        valid(saved>=0 && std::abs(amount-saved)<=1e-13*amount);
+        amount=saved;
+    }
+    valid(r.rest.empty());
+    return next;
+}
+} // namespace clearing::shared
