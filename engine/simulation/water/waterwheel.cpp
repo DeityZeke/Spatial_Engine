@@ -83,6 +83,22 @@ Liquid Waterwheel::tank(unsigned side) const {
     }
     return b;
 }
+Liquid Waterwheel::withdraw(unsigned side,double kg) {
+    valid(side<=1 && !pending.water.kg && kg>0 && kg<=gate().water(side).kg);
+    auto next=*this;
+    auto &s=next.assembly.gate;
+    auto &pool=side?s.basin.right:s.basin.left;
+    double prior=s.energy();
+    auto liquid=pool.take(kg);
+    valid(pool.kg<gate().water(side).kg);
+    // Store the change in column potential at the installation boundary.
+    // The transferred Liquid carries its own sensible energy.
+    s.account.externalJ+=s.energy()-prior;
+    s.validate();
+    next.validate();
+    *this=std::move(next);
+    return liquid;
+}
 double Waterwheel::storedInRace() const {
     double m=pending.water.kg;
     return pending.headJ+gravity*m*(gate().level(receiver)-.5*m/(1000*gate().setup().area));

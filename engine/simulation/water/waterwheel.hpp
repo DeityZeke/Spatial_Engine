@@ -65,6 +65,9 @@ public:
     const RacePacket &transit() const {return pending;}
     unsigned destination() const {return receiver;}
     Liquid tank(unsigned side) const;
+    // Withdraw mixed water at a tank boundary. Wait for the race to
+    // drain so outstanding packets retain their reserved arrival heads.
+    Liquid withdraw(unsigned side,double kg);
     double storedInRace() const; // reserved elevation plus jet energy
     const Sluice &gate() const {return assembly.body();}
     const WinchGate &train() const {return assembly;}
@@ -98,6 +101,7 @@ public:
     double shaftWork() const {return supplied()-returned();}
     // Load work while free plus signed rack work while linked.
     double delivery() const {return spin.useful+clutch.rackBiasJ+(coupled?assembly.ledger().rackJ:0);}
+    double independentLoadJ() const {return spin.useful;}
     double mechanicalLoss() const;
     double flowLoss() const {return gate().ledger().headLossJ-pending.headJ-shaftWork();}
     double residual() const;

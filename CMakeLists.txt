@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(SpatialEngine VERSION 0.1.2 LANGUAGES CXX)
+project(SpatialEngine VERSION 0.1.3 LANGUAGES CXX)
 file(STRINGS engine/version.hpp version_line REGEX "^#define SPATIAL_ENGINE_VERSION")
 if(NOT version_line MATCHES "\"([0-9]+\\.[0-9]+\\.[0-9]+):[0-9]+\"" OR
    NOT CMAKE_MATCH_1 STREQUAL PROJECT_VERSION)
@@ -272,6 +272,7 @@ if(SPATIAL_CLEARING)
         game/gameplay/clearing.cpp game/presentation/scene.cpp game/terrain/ridge.cpp game/laboratories/heat_lab.cpp
         game/gameplay/workshop.cpp game/gameplay/hearth.cpp game/gameplay/cabin_save.cpp game/gameplay/timber.cpp
         game/gameplay/river_hearth.cpp game/gameplay/river_workshop.cpp
+        game/gameplay/river_mill.cpp game/gameplay/river_mill_parts.cpp game/gameplay/river_mill_author.cpp
         game/gameplay/village.cpp)
     target_sources(clearing PRIVATE
         game/gameplay/water_kit.cpp game/presentation/inspection.cpp game/presentation/meshing.cpp
@@ -314,6 +315,8 @@ if(SPATIAL_CLEARING)
     target_link_libraries(block_trial_bench PRIVATE clearing)
     target_sources(clearing PRIVATE game/laboratories/sluice_lab.cpp game/laboratories/wheel_lab.cpp)
     target_link_libraries(clearing PUBLIC Threads::Threads spatial_hydraulics chamber_fixture dry_fork_fixture gallery_air_fixture)
+    add_executable(mill_author EXCLUDE_FROM_ALL tools/mill_author.cpp)
+    target_link_libraries(mill_author PRIVATE clearing)
     set(stove_asset "${CMAKE_CURRENT_BINARY_DIR}/stove_asset.hpp")
     add_custom_command(OUTPUT "${stove_asset}"
         COMMAND "${CMAKE_COMMAND}" "-Dinput=${CMAKE_CURRENT_SOURCE_DIR}/examples/Cast_iron_stove.mvx"
@@ -499,6 +502,9 @@ if(SPATIAL_CLEARING)
         add_executable(river_hearth_tests tests/river_hearth.cpp)
         target_link_libraries(river_hearth_tests PRIVATE clearing)
         add_test(NAME river_hearth COMMAND river_hearth_tests)
+        add_executable(river_mill_tests tests/river_mill.cpp)
+        target_link_libraries(river_mill_tests PRIVATE clearing)
+        add_test(NAME river_mill COMMAND river_mill_tests)
         foreach(suite IN ITEMS shared_stations replay_station land_sites geometry_sites air_drive_sites station_sound river_workshop lab_transactions)
             add_executable(${suite}_tests tests/${suite}.cpp)
             target_link_libraries(${suite}_tests PRIVATE shared_session)
