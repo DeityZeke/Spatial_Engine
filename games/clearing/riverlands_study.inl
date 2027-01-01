@@ -11,8 +11,9 @@ void riverlandsStudy(Game &g,Display &display,Vulkan &renderer,const std::filesy
     std::ofstream log(out/"frames.csv");
     log.exceptions(std::ios::failbit|std::ios::badbit);
     log<<"scene,frame,x,y,z,yaw,pitch,mode,total_ms,step_ms,draw_ms,acquire_ms,submit_ms,present_ms,"
-          "fence_ms,gpu_ms,tail_ms,hud_ms,upload_B,allocated_B,hit,queued,used,missed,discarded,pending,bin_ms,frame_hash\n";
-    bool capture=std::getenv("SPATIAL_ROUTE_PHOTOS")!=nullptr;
+          "fence_ms,gpu_ms,tail_ms,hud_ms,upload_B,allocated_B,hit,queued,used,missed,discarded,pending,bin_ms,frame_hash,considered,skipped\n";
+    bool count=std::getenv("SPATIAL_ROUTE_COUNTS")!=nullptr;
+    bool capture=!count && std::getenv("SPATIAL_ROUTE_PHOTOS")!=nullptr;
     // Read back every image only on explicit correctness runs. Exclude
     // these runs from timing comparisons. Include motion and retained draws.
     bool verify=std::getenv("SPATIAL_ROUTE_VERIFY")!=nullptr;
@@ -42,12 +43,21 @@ void riverlandsStudy(Game &g,Display &display,Vulkan &renderer,const std::filesy
             g.capture=false;
             return;
         }
-        uint64_t hash=0;
+        uint64_t hash=0,considered=0,skipped=0;
         if(verify) {
             auto pixels=static_cast<const uint32_t *>(display.data);
-            hash=14695981039346656037ull;
-            for(int p=0;p<width*height;++p)
-                hash=(hash^pixels[p])*1099511628211ull;
+            if(count) {
+                for(int p=0;p<width*height;++p) {
+                    uint32_t n=pixels[p]&65535u,rejected=pixels[p]>>16;
+                    records::valid(n<65535 && rejected<=n);
+                    considered+=n;
+                    skipped+=rejected;
+                }
+            } else {
+                hash=14695981039346656037ull;
+                for(int p=0;p<width*height;++p)
+                    hash=(hash^pixels[p])*1099511628211ull;
+            }
             std::memset(display.data,0,width*height*4);
             g.capture=false;
         }
@@ -57,7 +67,7 @@ void riverlandsStudy(Game &g,Display &display,Vulkan &renderer,const std::filesy
            <<preview::name(renderer.policy())<<','<<total<<','<<step<<','<<drawMs<<','<<s.acquireMs<<','
            <<s.submitMs<<','<<s.presentMs<<','<<s.waitMs<<','<<s.computeMs<<','<<s.transferMs<<','
            <<s.overlayMs<<','<<g.profile.pending.upload<<','<<renderer.allocatedBytes()<<','<<s.reusedScene
-           <<','<<a.queued<<','<<a.used<<','<<a.missed<<','<<a.discarded<<','<<a.pending<<','<<s.binMs<<','<<hash<<'\n';
+           <<','<<a.queued<<','<<a.used<<','<<a.missed<<','<<a.discarded<<','<<a.pending<<','<<s.binMs<<','<<hash<<','<<considered<<','<<skipped<<'\n';
     };
     auto snap=[&](const char *label){if(capture)frame(label,0,false,true);};
     auto stop=[&](const char *label) {

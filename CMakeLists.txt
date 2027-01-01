@@ -821,6 +821,14 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
         games/clearing/chisel.glsl games/clearing/pixel.glsl)
     set(shared_shader "${CMAKE_CURRENT_BINARY_DIR}/shared.spv")
     set(bin_shaders)
+    # Diagnostic variants replace the colour buffer with exact work counts.
+    # Keep these off the normal build and out of performance runs.
+    add_custom_target(grove_counts
+        COMMAND "${GLSL_VALIDATOR}" -V ${terrain_flags} -DSCREEN_BINS=1 -DGROVE_COUNTS=1
+            "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/terrain.comp" -o "${CMAKE_CURRENT_BINARY_DIR}/count-screen.spv"
+        COMMAND "${GLSL_VALIDATOR}" -V ${terrain_flags} -DCANOPY_BINS=1 -DGROVE_COUNTS=1
+            "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/terrain.comp" -o "${CMAKE_CURRENT_BINARY_DIR}/count-canopy.spv"
+        DEPENDS ${terrain_sources} VERBATIM)
     foreach(variant IN ITEMS grove_bins terrain-bins shared-bins terrain-canopy shared-canopy)
         set(output "${CMAKE_CURRENT_BINARY_DIR}/${variant}.spv")
         set(input terrain.comp)

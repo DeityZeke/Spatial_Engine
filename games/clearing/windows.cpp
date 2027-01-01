@@ -4706,6 +4706,11 @@ int play(Style style, int argc, char **argv) {
                     throw std::invalid_argument("SPATIAL_SCREEN expects 0, 8, 16, 32 or canopy");
             }
         }
+        if(route && std::getenv("SPATIAL_ROUTE_COUNTS")) {
+            if(!std::getenv("SPATIAL_ROUTE_VERIFY") || !(canopyBins || bins.shader))
+                throw std::invalid_argument("Counting requires SPATIAL_ROUTE_VERIFY and a screen or canopy experiment");
+            shader=(dir/(canopyBins?"count-canopy.spv":"count-screen.spv")).string();
+        }
         auto prefix=(dir/(modular?"modules":yard?"yard":"surface")).string();
         if (argc == 2 && std::string(argv[1]) == "--array-bench") {
             Vulkan renderer(shader.c_str());

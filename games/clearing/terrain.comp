@@ -1400,6 +1400,9 @@ void main(){
     if(hudOn>.5 && min(q.x,q.y)<2. && max(q.x,q.y)<11. && max(q.x,q.y)>2.)
         c=min(q.x,q.y)<1. && max(q.x,q.y)<10.?vec3(1.,.96,.755):vec3(.06,.074,.078);
     uint packedColour=packUnorm4x8(vec4(c.bgr,1));
+#ifdef GROVE_COUNTS
+    packedColour=min(work.x,65535u)|(min(work.y,65535u)<<16);
+#endif
     if(reserved==1u)pixels[plane+pixel]=packedColour;
     overlayPixel(pixel,packedColour);
 }

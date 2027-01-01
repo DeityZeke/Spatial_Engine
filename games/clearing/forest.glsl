@@ -4,6 +4,16 @@
 #include "grove_bins.glsl"
 layout(std430,binding=3) readonly buffer Bins {uint masks[];};
 #endif
+#ifdef GROVE_COUNTS
+// Dedicated workload shaders only. Count standing references after
+// depth and column rejection, including a fully rejected column.
+uvec2 work=uvec2(0);
+#ifdef SCREEN_BINS
+#define MEASURE_RAY (!occlusion)
+#else
+#define MEASURE_RAY occlusion
+#endif
+#endif
 float treeReal(int i){return uintBitsToFloat(words[i]);}
 vec3 treeVector(int i){return vec3(treeReal(i),treeReal(i+1),treeReal(i+2));}
 vec3 treeInverse(vec3 d) {
@@ -260,7 +270,9 @@ bool groveRay(vec3 start,vec3 ray,bool occlusion,inout float hit,out TreePixel s
 #ifdef SCREEN_BINS
         if(!occlusion && styleFlags>=8. && count>0 && count<=32) {
             possible=masks[screenWord(gl_GlobalInvocationID.xy/binSide,tileId)];
+#ifndef GROVE_COUNTS
             if(possible==0u)count=0;
+#endif
         }
 #else
         if(occlusion && styleFlags>=8. && count>0 && count<=32) {
@@ -273,7 +285,9 @@ bool groveRay(vec3 start,vec3 ray,bool occlusion,inout float hit,out TreePixel s
             ivec2 slice=ivec2(clamp(8.*uv/span,vec2(0.),vec2(7.)));
             int key=base+12*1024*1024+(styleFlags>=16.?250000:0)+tile*16;
             possible=words[key+slice.x]&words[key+8+slice.y];
+#ifndef GROVE_COUNTS
             if(possible==0u)count=0;
+#endif
         }
 #endif
 #endif
@@ -283,6 +297,9 @@ bool groveRay(vec3 start,vec3 ray,bool occlusion,inout float hit,out TreePixel s
             int first=base+int(words[tileBase]);
             [[dont_unroll]] for(int k=0;k<count+added;k++){
 #if defined(SCREEN_BINS) || defined(CANOPY_BINS)
+#ifdef GROVE_COUNTS
+                if(MEASURE_RAY && k<count)work+=uvec2(1u,uint((possible&(1u<<(k&31)))==0u));
+#endif
                 if(k<count && (possible&(1u<<(k&31)))==0u)continue;
 #endif
                 int record;
