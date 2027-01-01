@@ -4,7 +4,7 @@
 
 ## Starting point
 
-[Shared Riverlands](../Shared_Riverlands.md) now has an independently scheduled owner, packet-free local access, a listen host and a dedicated process. [P1 evidence](../../benchmarks/results/P1_Sessions.md) covers both real clients. Next measure embedded heap cost and separate dirty geographic publications before expanding the shared action set. Preserve the original Terrain tools while bringing over each supported transaction. The wider renderer and regional generation tracks remain open.
+[Shared Riverlands](../Shared_Riverlands.md) now has an independently scheduled owner, packet-free local access, a listen host and a dedicated process. [P1 evidence](../../benchmarks/results/P1_Sessions.md) covers both real clients. [P1i and P1j](../../benchmarks/results/P1i_Sessions.md) split local water and moving leaf groups from shared structural edits and measured notification-driven delivery. [Cold starts](../../benchmarks/results/P1i_Memory.md) explain much of the earlier embedded memory difference. Next test many observers entering and leaving active sites together. Measure re-entry bursts, stale observations, idle CPU, owner capture and retransmission of static edits during log motion. Preserve the original Terrain tools while bringing over each supported transaction. The wider renderer and regional generation tracks remain open.
 
 Use the [matrix](../Capability_Progress.md) for current counts. [WQ7](../../benchmarks/results/WQ7.md) adds seeded landscapes, a species tour, the Crown spill and a ventilated gallery to both clients. Additional headless tools read the same saved sites. A verified relationship in a replay does not imply an interactive tool. The inventory lists the boundary and evidence for each check.
 

@@ -48,4 +48,6 @@ Shared play presents a smaller HUD and updates the wet observation at publicatio
 
 ## Remaining work
 
+**Follow-up.** [P1i and P1j](P1i_Sessions.md) cover regional replacement, first-use memory and transport wakeups. The [warm comparison](P1i_Memory.md) found a 4.26 MiB embedded working set premium and reproduced the earlier large swing with identical binaries.
+
 Keep the original Terrain controls and direct observer baseline. The next scaling question is how much global image replacement can be avoided by sharing dirty geographic records across confirmation histories. Measure cold startup, peak memory, client freshness and end-to-end tails under join bursts and active edits. The broader distant renderer, full environmental replication, persistent player accounts, Internet transport and parallel solver work remain open.

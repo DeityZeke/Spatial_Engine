@@ -1,5 +1,7 @@
 # Experimental results
 
+[Regional updates and wakeups](P1i_Sessions.md) · [Traffic](P1i_Wire.md) · [Delta codec](P1i_Delta.md) · [Memory](P1i_Memory.md)
+
 [Shared Riverlands sessions](P1_Sessions.md) · [Scheduling](P1_Scheduler.md) · [TCP transport](P1_Transport.md) · [Observer scaling](P1_Observers.md)
 
 [WQ11 · Physical vegetation](Physical_Vegetation.md) measures timber contacts, foliage release, persistence and replay in both Terrain clients. The [shader audit](Shader_Audit.md) compares village and asset compilation separately.

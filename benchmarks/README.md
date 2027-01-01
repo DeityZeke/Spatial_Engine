@@ -1,5 +1,9 @@
 # Benchmark workloads
 
+## Regional sessions
+
+Build `regional_session_bench` with Clearing, then run it with no arguments. It checks two real loopback readers against an unobserved river and oak. Save stdout for the per-step CSV and stderr for total server bytes. Use [the original and regional controls](results/P1i_Wire.md#reproduction) and [transport wake comparison](results/P1i_Sessions.md). The engine-only `record_delta_tests --bench` compares bounded sparse and full encodings on synthetic records.
+
 ## Spatial queries and evidence
 
 [Reproduction and decisions](results/SX1.md). Release targets `sx_address_bench`, `sx_bits_bench`, `sx_ray_bench`, `sx_evidence_bench` and, with Clearing, `sx_pick_bench`. Pass `water` to the evidence benchmark for Reed Hollow. The default measures edit and query policies. The optional shader and frame studies require Vulkan.

@@ -1,6 +1,6 @@
 # Acceptance tests
 
-[P1 sessions](../benchmarks/results/P1_Sessions.md) use [causal_schedule](causal_schedule.cpp), [peer_transport](peer_transport.cpp), [world_image](world_image.cpp) and [shared_session](shared_session.cpp). The last test starts a real ephemeral loopback listener and reconnects around a live world. Run all four with `ctest --test-dir build -R "^(causal_schedule|peer_transport|world_image|shared_session)$" --output-on-failure`.
+[P1 sessions](../benchmarks/results/P1_Sessions.md) use [causal_schedule](causal_schedule.cpp), [peer_transport](peer_transport.cpp), [world_image](world_image.cpp) and [shared_session](shared_session.cpp). The last test starts a real ephemeral loopback listener and reconnects around a live world. P1i adds [record_delta](record_delta.cpp) and travel with omitted water and leaves. P1j exercises socket wakeups, coalescing and shutdown. Run all five with `ctest --test-dir build -R "^(causal_schedule|record_delta|peer_transport|world_image|shared_session)$" --output-on-failure`.
 
 ## Riverlands
 

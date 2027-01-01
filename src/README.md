@@ -1,5 +1,7 @@
 # Source code
 
+[Record deltas](record_delta.hpp) encode byte ranges against an applied record, with checked growth, truncation and replacement up to 6 MiB. The application binds revisions and validates decoded values. [Peer transport](peer_transport.hpp) supports a best-effort, thread-safe readiness notification. Use a bounded wait and check the queue after waking. See the [codec controls](../benchmarks/results/P1i_Delta.md) and [Riverlands integration](../docs/Shared_Riverlands.md).
+
 [SX1](../benchmarks/results/SX1.md) adds [checked prefix arithmetic](address_prefix.hpp), [ordered activity masks](activity_mask.hpp) and a [typed evidence slot](evidence.hpp). A slot is optional derived state. Read its [lineage and support contract](../docs/Spatial_Information_and_Representation.md#reusing-evidence-in-sx1) before applying it to a provider.
 
 [Reachable capacity](reachable.hpp) isolates the part below a stage accessible from one seed. Build a retained curve for an independently settled pool only when all its positive sublevels connect. [SpaceFlow](space_flow.hpp) integrates vertical aperture polygons and transfers liquid conservatively between two curves. The [survey fixture](../examples/chamber_water.hpp) owns the boundary policy, inventories, revisions and edit transaction. See [qualification](../benchmarks/results/Wet.md).
