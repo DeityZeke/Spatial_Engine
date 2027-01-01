@@ -23,14 +23,19 @@ double furrow(Vec p,Species kind) {
     return deep*std::clamp(d,0.,1.18);
 }
 
-void carve(const Tree &tree,Species kind,Words &out,Words &tiles) {
+// Stage only changed cells. Blocks are interleaved across workers because
+// the dense root fan concentrates most of the work at the bottom.
+struct Incision {unsigned index;std::array<Word,barkStride> tile;};
+using Incisions=std::vector<Incision>;
+void carveBlocks(const Tree &tree,Species kind,const Words &out,std::vector<Incisions> &changes,
+                 unsigned first,unsigned stride) {
     std::vector<const sculpt::Limb*> nearby,candidates;
     // Surface cells in a brick reuse the same lattice faces. Cache the
     // incision at each node within this brick, independent of limb selection.
     std::vector<double> depths(33*33*33);
-    for(int b=0;b<side*side*rows;++b) {
+    for(unsigned b=first;b<changes.size();b+=stride) {
         unsigned base=out[out[kind]+b];
-        if(!base || b/(side*side)>14)continue;
+        if(!base)continue;
         std::fill(depths.begin(),depths.end(),-1.);
         Vec corner{double(b%side*8),double(b/400*8),double(b/side%side*8)};
         // The leaf-bearing twigs vastly outnumber the carved limbs. An
@@ -49,7 +54,7 @@ void carve(const Tree &tree,Species kind,Words &out,Words &tiles) {
         }
         if(candidates.empty())continue;
         for(int j=0;j<512;++j) {
-            Word &v=out[base+j];
+            Word v=out[base+j];
             if(!v || ((v>>18)&255))continue;
             Vec p=corner+Vec{double(j%8),double(j/64),double(j/8%8)};
             Vec centre=p+Vec{.5,.5,.5};
@@ -93,9 +98,24 @@ void carve(const Tree &tree,Species kind,Words &out,Words &tiles) {
             }))continue;
             // A normalized unit vector can never encode both X and Y as
             // -1. Reserve that pair as a one-based relative block reference.
-            valid((v&4095u)!=0 && tiles.size()/barkStride<1048575);
-            v=Word(1+tiles.size()/barkStride)<<12;
-            tiles.insert(tiles.end(),tile.begin(),tile.end());
+            valid((v&4095u)!=0);
+            changes[b].push_back({base+j,tile});
+        }
+    }
+}
+void carve(const Tree &tree,Species kind,Words &out,Words &tiles,bool parallel) {
+    // Carved support is 8 <= y < 120. The qualification build takes one lane.
+    static_assert(brick==8 && height>=120);
+    std::vector<Incisions> changes(side*side*15);
+    coldJobs(parallel,[&](unsigned first,unsigned stride){
+        carveBlocks(tree,kind,out,changes,first,stride);
+    });
+    // Publish relative references in the original brick and cell order.
+    for(const auto &block:changes) {
+        for(const auto &change:block) {
+            valid(tiles.size()/barkStride<1048575);
+            out[change.index]=Word(1+tiles.size()/barkStride)<<12;
+            tiles.insert(tiles.end(),change.tile.begin(),change.tile.end());
         }
     }
 }

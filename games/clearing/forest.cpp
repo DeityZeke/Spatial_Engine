@@ -1,4 +1,5 @@
 #include "forest.hpp"
+#include "cold_jobs.hpp"
 #include "land_skin.hpp"
 #include "facet.hpp"
 #include "riverlands.hpp"
@@ -348,7 +349,7 @@ Library::Library(bool qualify,Crown crown) {
         s.limbs=int(t.limbs.size());s.sprays=int(t.leaves.size());
         Field(t,qualify,i<reed).pack(words,s,qualify);
         words[sprayBase+1+i]=Word(s.halfWidth)|(Word(s.top)<<8);
-        if(i<reed)carve(t,Species(i),words,tiles);
+        if(i<reed)carve(t,Species(i),words,tiles,!qualify);
     }
     words[barkBase]=unsigned(words.size());
     words.insert(words.end(),tiles.begin(),tiles.end());

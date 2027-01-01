@@ -1,9 +1,8 @@
 #include "terrain.hpp"
 #include "strata_site.hpp"
 #include "ground_follow.hpp"
+#include "cold_jobs.hpp"
 #include <bit>
-#include <future>
-#include <thread>
 #include <numbers>
 #include <set>
 #include <type_traits>
@@ -24,12 +23,9 @@ unsigned address(int x,int y,int z) {
 // Only large cold admissions launch jobs. Each lane owns distinct rows
 // or page slots and reads the same stable geology. Join before publication.
 template<class F> void prepareRows(unsigned count,const F &run) {
-    unsigned lanes=std::clamp(std::thread::hardware_concurrency()/2,1u,4u);
-    auto rows=[&](unsigned first){for(unsigned i=first;i<count;i+=lanes)run(i);};
-    std::array<std::future<void>,3> workers;
-    for(unsigned i=1;i<lanes;++i)workers[i-1]=std::async(std::launch::async|std::launch::deferred,rows,i);
-    rows(0);
-    for(unsigned i=1;i<lanes;++i)workers[i-1].get();
+    coldJobs(true,[&](unsigned first,unsigned lanes){
+        for(unsigned i=first;i<count;i+=lanes)run(i);
+    });
 }
 }
 Terrain::Terrain(bool withStrata,bool withBasin,formations::BasinSite::Recipe recipe):pages(slots) {

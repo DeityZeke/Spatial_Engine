@@ -105,6 +105,7 @@ int main(){
         }
         if(wood!=s.wood || leaves!=s.leaves || shaped!=s.shaped)return 4;
     }
+    // Compare serial qualification against the complete production batch, including bark offsets.
     if(specimens.words!=library().words)return 5;
     using Map=formations::Landscape;
     for(auto seed:{3701u,717u,9011u}){

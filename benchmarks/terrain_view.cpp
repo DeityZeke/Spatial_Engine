@@ -1,4 +1,5 @@
 #include "terrain.hpp"
+#include "forest.hpp"
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -53,9 +54,21 @@ static int riverlands(const char *filename) {
     return 0;
 }
 int main(int argc,char **argv) try {
+    if(argc==2 && std::string_view(argv[1])=="--forest") {
+        std::cout<<"sample,prepare_ms,bytes,checksum\n";
+        for(int i=0;i<4;++i) {
+            auto start=Clock::now();
+            forest::Library models;
+            auto elapsed=us(start);
+            records::View bytes{reinterpret_cast<const uint8_t *>(models.words.data()),
+                                std::span(models.words).size_bytes()};
+            std::cout<<i<<','<<elapsed/1000<<','<<bytes.size()<<','<<records::checksum(bytes)<<'\n';
+        }
+        return 0;
+    }
     if(argc>1) {
         if(argc>3 || std::string_view(argv[1])!="--riverlands")
-            throw std::invalid_argument("usage: terrain_view_bench [--riverlands [new packet file]]");
+            throw std::invalid_argument("usage: terrain_view_bench [--forest | --riverlands [new packet file]]");
         return riverlands(argc==3?argv[2]:nullptr);
     }
     std::cout<<"case,samples,pages,upload_bytes,tracked_B,save_B,mean_us,p95_us,p99_us,worst_us,check,mode,pass,p50_us,total_us\n";
