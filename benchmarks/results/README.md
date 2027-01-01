@@ -1,5 +1,7 @@
 # Experimental results
 
+[C3 consolidation](c3/README.md) includes matched Riverlands timings, structural and field publication, fixed control files and [desktop evidence](c3/ui/README.md). The earlier results preserve the original binaries, conditions and failed alternatives. For current commands use the [implementation report](../../docs/Consolidation_Report.md).
+
 [GPU screen tiles and retained sun candidates](P2_GPU_Visibility.md) · [Moving terrain, sunlight and reversals](P2_Motion.md) · [Screen-tile visibility](P2_Visibility.md)
 
 [Riverlands rendering, unchanged images and movement](P2_Riverlands.md) · [Cold terrain and sliding pages](P2_Admission.md) · [Renderer reference review](../../docs/research/GPU_Rendering.md#p2-source-review)

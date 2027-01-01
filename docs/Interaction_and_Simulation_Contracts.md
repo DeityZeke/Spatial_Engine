@@ -1,5 +1,7 @@
 # Interaction and Simulation Contracts
 
+For the implemented 60 Hz owner clock, publication, command validation, replacement and observation boundaries see [Shared Riverlands](Shared_Riverlands.md#runtime-contract) and [controlled physical domains](../game/laboratories/README.md#boundaries-and-time). These are scoped applications of the contracts below. The private menu requests suspension through the same authority. Multiplayer menus cannot suspend that clock.
+
 **Companion specification:** revision 0.2 · aligned with master v0.3
 
 **Status:** proposed design; not an implemented or validated specification.  

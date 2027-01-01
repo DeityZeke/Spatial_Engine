@@ -4,7 +4,7 @@ The [catalogue](../../docs/C3_Migration.md#shared-stations) lists every shared s
 
 ## Visit and measure
 
-From Riverlands, press F10, select a section and choose a station. Visiting places the observer at the centre of the named metre square, five metres above the current support height. Moving more than 12 m away ends the visit. Use **1** to return to Riverlands. Press **H** to toggle the readouts.
+From Riverlands, press F10, select a section and choose a station. Visiting places the observer at the centre of the named metre square, five metres above the current support height. Moving more than 12 m away ends the visit. Flying back inside the sphere rediscovers it, even without the browser. Hosts can disable both ways in. The [survey stand](../../client/renderer/shaders/instrument.glsl) is a depth-tested instrument placed four metres ahead of the default view. On the wheel series it shows two 1,500 kg stores and the rotor angle. Other stands show the first three signed channels compressed with atan. Use the numeric panel for units and measurements. The status lamp uses amber for held, green for running and red for a fault. Terrain and leaves can occlude the stand. Fly closer or turn to see it. Use **1** to return to Riverlands. Press **H** to toggle the readouts.
 
 - **Space** arms or holds this experiment. A station starts held. The displayed seconds count accepted world intervals at this station. Some probes only change when you give them an input. Follow the keys shown in the menu and at the station.
 - **P** pauses or resumes the world. While paused, **N** advances one world interval including all armed stations. A station can be armed while the world is paused.
@@ -75,8 +75,24 @@ The [six additional comparisons](controls.hpp) use the same commands, display an
 | 134 | RUN-11 compares two in-process publication readers using eight successive flume depth rows. One may miss six frames before resynchronizing. | 10 s, historical publisher, no socket transport inside the probe |
 | 135 | RUN-06 and SP-04 update one or sixteen placements while a reader may hold the old revision. | 30 s, 128 or 1,024 placements. Logical index bytes can overlap across revisions and exclude allocator costs. |
 
+## Survey, geometry and sound
+
+The [geology and landform guide](Land_sites.md) covers ten editable surveys. The [air and mill guide](Air_drive_sites.md) covers six air experiments and two drive comparisons. Each uses its own initial conditions and the same world command and save path. The [browser guide](../../client/ui/station_guide.hpp) suggests one observation per station. Bounded experiments display their limit in station seconds. Native checkpoint experiments have no replay budget.
+
+The eight [geometry and stock stations](geometry_stations.inl) have a 60-second budget. Use the keys while held to compare mixed ray hits, probe the cast iron asset, remove and restore a rim, edit one of 100 stove instances, adjust a cabin opening or cut a pier. The heated panel pair advances while armed. Move the hot panel between rooms and check both energy readings. At **Oak and shavings** press X for a scoop and Y to pack 375 g. Compare retained, loose and packed mass. R cannot return the stock until Y unpacks it. The authoritative [geometry owners](geometry_sites.cpp) hold these edits in memory. The first oak preparation can delay command handling. [Geometry tests](../../tests/geometry_sites.cpp) cover probes, material balances, refusal and restoration.
+
+Under **Sound**, arm the station with Space. Keep the window in focus and use F7 for local mute. The host changes a shared measuring position or physical input. Each client uses the published readings to [drive its mixer](../../client/audio/station_sound.hpp). A visiting observer's own camera is independent of the measurement position.
+
+| Station | Limit | Observation |
+|---|---:|---|
+| Listen to the hearth | 60 s | V turns the listener. X moves outside. Compare fire gain, stereo direction and wind. |
+| Pan on hot iron | 180 s | A finite fire heats the iron to at least 160 °C during preparation. Press V to add cold water and follow the sizzle and boiling readings. |
+| Tap and receiver | 60 s | Move the cup with X or insert a board with B. Compare flow, retained water and the impact surface. |
+
+The [audio test](../../tests/station_sound.cpp) checks the sensor and generated stereo samples without requiring an audio device. The physical world holds no playback cursor or audio samples.
+
 ## Repeat the checks
 
-Run `ctest --test-dir build -R "^(shared_stations|shared_session|replay_station)$" --output-on-failure` after building the corresponding test targets. Adjust the build directory as needed.
+Run `ctest --test-dir build-unified -R "^(shared_stations|shared_session|replay_station|geometry_sites|land_sites|air_drive_sites|station_sound)$" --output-on-failure` after building the corresponding test targets. Adjust the build directory as needed.
 
 [Shared station tests](../../tests/shared_stations.cpp) exercise every address, cold input, advance, save, restore, continued advance with different observation counts and reset. Some keys require an earlier change before they can be accepted. Additional cases cover the controls above, material inertia and mismatched saves, an unobserved wheel against the original fixture, a guest refusal, disabled access, stale commands, malformed world replacement and loopback restoration. [Replay tests](../../tests/replay_station.cpp) isolate bounded input recipes. These checks establish specific state and delivery properties. They leave long-duration load, cross-platform numerical reproducibility and arbitrary combinations open.

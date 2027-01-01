@@ -1,5 +1,7 @@
 # Source code
 
+[Spatial Engine 0.1.0:0](version.hpp) supplies headless services. [Game generation and terrain coupling](../game/README.md) link them into Riverlands. The [build boundary check](../tests/boundaries.cmake) rejects game or client headers in the engine. Some sections below describe integration examples that now reside in the game. See the [dependency map](../docs/Consolidation_Report.md) and [current status](../docs/Implementation_Status.md).
+
 [Record deltas](../network/replication/record_delta.hpp) encode byte ranges against an applied record, with checked growth, truncation and replacement up to 6 MiB. The application binds revisions and validates decoded values. [Peer transport](../network/transport/peer_transport.hpp) supports a best-effort, thread-safe readiness notification. Use a bounded wait and check the queue after waking. See the [codec controls](../benchmarks/results/P1i_Delta.md) and [Riverlands integration](../docs/Shared_Riverlands.md).
 
 [SX1](../benchmarks/results/SX1.md) adds [checked prefix arithmetic](spatial/address_prefix.hpp), [ordered activity masks](spatial/activity_mask.hpp) and a [typed evidence slot](spatial/evidence.hpp). A slot is optional derived state. Read its [lineage and support contract](../docs/Spatial_Information_and_Representation.md#reusing-evidence-in-sx1) before applying it to a provider.

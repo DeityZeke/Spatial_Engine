@@ -1,5 +1,17 @@
 # Spatial Engine handoff
 
+## 2026-12-31 · C3 qualification
+
+Start with the [report](../docs/Consolidation_Report.md), [232-row migration register](../docs/C3_Migration.md), [desktop evidence](../benchmarks/results/c3/ui/README.md) and [workflow](../game/README.md). The read-only [experimental_12_31_26](../docs/Pre_C3.md) archive and tag pre-c3-post-p2e protect the P2e baseline. Only c3/consolidation contains the product changes. Nothing has been promoted. Use [version.hpp](../engine/version.hpp) with the owner's 0.1.0:0 scheme. Keep the initial feature number until a subsequent release.
+
+Build with Build.ps1. Play.cmd starts A Simple Little World. Server.cmd hosts trusted loopback on protocol 4. Use F10 and search the catalogue, Space to run, Backspace to reset, 1 to return. The two original profiles use one binary. Source moved to [engine](../engine/README.md), game, server, network, client and apps. Retain local comparisons and independent algorithms while bringing their missing interactions under shared authority. Preserve actual stores and clock obligations, reject partially valid loads and avoid moving observations into simulation. Recheck the [matched controls](../benchmarks/results/c3/README.md) before changing the selected Vulkan path. The owner still decides the working microvoxel scale.
+
+All 137 shared stations, 42 comparisons and eight checks were exercised in the grid client. The traditional profile passed a smaller smoke. The [test record](../benchmarks/results/c3/verification.txt) covers 238 Release tests, 119 core tests and ten focused Debug tests. The station table touches 186 of 232 inventory IDs. The registered scope of each operation matters more than menu reachability. Only the 28 runtime files are needed in build-unified to play. Build.ps1 regenerates the test tree.
+
+The owner wants a clean active folder. Keep scratch work in ignored outputs. The pre-C3 archive was reverified in full. The [recovery guide](../docs/Pre_C3.md) also identifies a small separate supplement. An old ignored build of about 121 GB was isolated at `out/retired_pre_c3_build` after bulk removal was blocked. This copy is outside the active build and contains uncatalogued raw captures in addition to reproducible files. The project never reads it.
+
+**Next** — close the remaining [authority gaps](../docs/C3_Migration.md), particularly editable landscape and stock exchange across sites. Test station horizons, contention and old readers, then rerun combined movement, server and recovery controls. Full common-world equivalence, seamless 3D machines, universal save conversion and performance qualification remain open. Earlier operational instructions below are historical.
+
 ## 2026-12-31 · P2e tree visibility
 
 - [Measurements, controls, repro and limits](../benchmarks/results/P2_GPU_Visibility.md) · [per-phase evidence](../benchmarks/results/p2e/phases.csv) · [primary sources](../docs/research/GPU_Rendering.md#p2-source-review). VIEW-23 and VIEW-24 bring the inventory to **232 behaviours, 63 live**, 36 locally Ready. Both new paths are live trials in Terrain, embedded and TCP. Keep the original shader as default.

@@ -1,5 +1,7 @@
 # Capability progress
 
+**C3 is in qualification.** [A Simple Little World](Application_Lifecycle.md) runs one private, listen or dedicated authority. [137 shared stations](C3_Migration.md#shared-stations) cover subsets of 186 historical IDs. [42 local comparisons](C3_Migration.md#local-comparisons) and eight isolated technical controls are also accessible. The [report](Consolidation_Report.md) distinguishes supported actions and missing integration. Older Live and Replay counts still describe the original controls.
+
 **[Complete capability matrix](Capability_Progress.md)** · [Research experiments](research/Comparative_Research_Register.md#experiment-status) · [Current work](todo/Consolidation_and_Integration_Plan.md) · [Play](../games/README.md) · [Audit](Documentation_Audit.md)
 
 31 December 2026 · The overview groups related behaviours and future goals. The matrix links each implementation, local check and world result separately. Its [source rows](Capability_Inventory.md#reading-the-register) include the remaining integrated tests.

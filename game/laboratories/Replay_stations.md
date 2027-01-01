@@ -17,6 +17,9 @@ Each accepted interval consumes one tick of the 60 Hz station clock, including a
 | Regional front | 42 | Each second advances one hour. V selects warm or cold forcing. R toggles eastward transport. Compare the sum of snow, ice, runoff, cloud, film, vapour and exported water. |
 | Soil and regrowth | 120 | Each second advances one day. X clears the cover. V opens a finite irrigation reserve. Observe soil, losses, regrowth and changing drag. |
 | Sleeping stock | 20 | Shift or remove a support and compare the number of sleeping, evaluated and solved owners. |
+| Wet geology and Cave ventilation | 60 | Hollow drainage advances 30 local ticks per station tick. Other sites run at their native rate except Crown earthworks below. |
+| Crown earthworks | 30 | Six local ticks per station tick give one hydraulic sweep while active. |
+| Wet window and Gravity feed | 180 | Compare the pane, movable collector and water outlet. The other [cabin and material sites](README.md) allow 60 seconds. |
 | Air transport and Air scheduling | 4 | Most models advance every third tick. Use discrete steps to inspect changes in pressure, transport or work selection. The controls below include an exception for variable cadence. |
 | Four finite fires | 2 | V changes combustion. R cycles the wind. Compare smoke and storage at source spacings of 1, 6 and 384 m. |
 | Catch up a water reader | 10 | Every eight frames, replay measured flume depth through two readers. V changes whether one reader misses the six middle frames. Its last depth must match the original flume. |
@@ -24,6 +27,18 @@ Each accepted interval consumes one tick of the 60 Hz station clock, including a
 | Other bounded recipes | 60 | Tension only cord, Shaft network, Wind waves and Settling spill run over time. The remaining probes in these recipes respond to keys immediately. |
 
 The weather region uses a 24 by 24 control surface from a Riverlands recipe with seed 3701. Its temperature and wind forcing are prescribed. Local stores, phase changes, advection and runoff are calculated each hour. This control omits later edits to ordinary terrain. Granular release preserves the survey fixture's local arithmetic origin at (−307.5, 68, 1231.5) m. Moving the same simultaneous contacts to zero changed rounded separations and could exceed the solver iteration limit. The current evidence applies to that frame and release interval.
+
+## Survey and hydrology controls
+
+The [terrain controls](terrain_controls.inl) use local survey recipes. Internal coordinates are metres at each fixture’s historical origin. No dynamic survey inventory is imported from the player’s location.
+
+- **Limestone arch** and **High tailwater at the arch** run the same V-shaped sill with different initial heads. X removes stone and admits opposite signs of discharge. Restoring the lip can fail while its support is wet.
+- **Excavated reach** starts from a 19,000 kg fill, ten settling ticks and the batched channel cut. Wait four seconds, then use B to raise a dam. Compare the level response with and without opening a bypass using X. V edits the sill. Separate displays show inventory in flight and inventory delivered.
+- **Flooded chamber** starts with 5,000 kg to one side and 4,000 kg in reserve. X removes a rectangular volume and V removes a wedge. The open areas are 0.25 and 0.125 m². Use the same key again to restore the cut. Inspect the water displaced and stone recovered.
+- **High tarns** lowers one divide 0.5 m with X. The isolated third pool should retain its inventory while the other two communicate. V adds water from a finite reserve.
+- **Dry Fork junction** uses a sloped wash with a connected side branch. F and R release water from opposite ends, or stop an existing release. G changes the gate, V changes diversion and X excavates or replaces the bank.
+- **Hollow drainage** and **Crown earthworks** calculate spill levels on the accepted terrain. F controls inflow. In the hollow, X applies or reverses the complete trench. On the summit, B places or retrieves the barrier. X cuts or restores the pass. Change back before choosing the other action. Crossings are cumulative volume and can exceed the initial supply.
+- **Gully roof** uses X to remove or replace one metre of actual geology. Compare the signed vent flow before and after reversing the wind with R. In **Limestone gallery**, close the south and shaft shutters with B and T, release a finite tracer with F, then reopen an outlet. Check that gas leaving the domain and gas remaining account for the release.
 
 ## Spatial measurements
 
@@ -51,4 +66,4 @@ The [air controls](atmosphere_controls.inl) use the original owners. Each compar
 
 A short record can require substantial computation to restore. The time caps bound the number of steps per owner. There is no general reload latency guarantee. These records depend on the recipe, numeric implementation, event order, cadence and limits. Changes to their meaning require a compatible reader, migration or a distinct ID. The corruption check offers no authentication.
 
-[Replay tests](../../tests/replay_station.cpp) cover 39 models with cold samples, command rejection, branching, an unattended horizon and restore. Analytical checks include hydrostatic pressure, support loads, tracer displacement and spread, heat inventory and event counts. The six [reference controls](controls.hpp) also use this record. The [full catalogue tests](../../tests/shared_stations.cpp) exercise the common station owner and delivery path. Compare the [original controls and remaining checks](../../docs/C3_Migration.md) before extending any claim to longer runs, other platforms or the ordinary world.
+[Replay tests](../../tests/replay_station.cpp) cover 49 models with cold samples, command rejection, branching, an unattended horizon and restore. Analytical checks include hydrostatic pressure, support loads, tracer displacement and spread, heat inventory, first discharge, stone receipts, watershed levels and event counts. The [reference controls](controls.hpp) and [living sites](living_sites.cpp) also use this record. The [full catalogue tests](../../tests/shared_stations.cpp) exercise the common station owner and delivery path. Compare the [original controls and remaining checks](../../docs/C3_Migration.md) before extending any claim to longer runs, other platforms or the ordinary world.

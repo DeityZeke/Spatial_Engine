@@ -1,5 +1,7 @@
 # Acceptance tests
 
+Run [Build.ps1](../Build.ps1) then `ctest --test-dir build-unified --output-on-failure` for the unified Release build. Replace the older build name in historical commands when using the new tree. [Source boundaries](boundaries.cmake), [prepared models](forest_pack.cpp), [pre-C3 saves](shared_history.cpp), [station authority](shared_stations.cpp), [bounded replay](replay_station.cpp), [geometry](geometry_sites.cpp), [land](land_sites.cpp), [air and drive](air_drive_sites.cpp) and [stereo output](station_sound.cpp) complement the original controls. On an interactive Windows desktop run [Menu.ps1](Menu.ps1), then [Multiplayer.ps1](Multiplayer.ps1) with and without -Listen. Use the [report](../docs/Consolidation_Report.md) for tested commands, test counts and gaps.
+
 [P1 sessions](../benchmarks/results/P1_Sessions.md) use [causal_schedule](causal_schedule.cpp), [peer_transport](peer_transport.cpp), [world_image](world_image.cpp) and [shared_session](shared_session.cpp). The last test starts a real ephemeral loopback listener and reconnects around a live world. P1i adds [record_delta](record_delta.cpp) and travel with omitted water and leaves. P1j exercises socket wakeups, coalescing and shutdown. Run all five with `ctest --test-dir build -R "^(causal_schedule|record_delta|peer_transport|world_image|shared_session)$" --output-on-failure`.
 
 ## Riverlands

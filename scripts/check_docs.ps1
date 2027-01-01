@@ -125,7 +125,7 @@ foreach($id in $inventory.Keys) {
 }
 $matrixPath='docs/Capability_Progress.md'
 if($inventory.Count -and $errors.Count -eq $beforeInventory){
-    $expected=New-CapabilityMatrix $pages['docs/Capability_Inventory.md']
+    $expected=New-CapabilityMatrix $pages['docs/Capability_Inventory.md'] $pages['docs/C3_Migration.md']
     $actual=[string]$pages[$matrixPath]
     if($actual.Replace("`r`n","`n") -cne $expected){
         if($UpdateMatrix){

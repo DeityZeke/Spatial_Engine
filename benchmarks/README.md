@@ -1,5 +1,7 @@
 # Benchmark workloads
 
+[C3 paired measurements](results/c3/README.md) describe the unified client, headless suites and [session runner](../scripts/c3_measure.ps1). Historical references to two executables identify grid and traditional geometry runs. Use [one client](../docs/Application_Lifecycle.md) for current comparisons.
+
 ## Regional sessions
 
 Build `regional_session_bench` with Clearing, then run it with no arguments. It checks two real loopback readers against an unobserved river and oak. Save stdout for the per-step CSV and stderr for total server bytes. Use [the original and regional controls](results/P1i_Wire.md#reproduction) and [transport wake comparison](results/P1i_Sessions.md). The engine-only `record_delta_tests --bench` compares bounded sparse and full encodings on synthetic records.

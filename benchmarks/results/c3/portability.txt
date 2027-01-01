@@ -1,0 +1,10 @@
+private UI --resume
+private UI Generation 2
+private UI World Laboratory
+private UI Hydraulic machinery
+private UI Station Delayed waterwheel
+private UI Captured
+private UI Result Save OK
+private UI Paused
+manual steps 120 physical 636 us/step 65.2733
+Shared to private to offline server passed

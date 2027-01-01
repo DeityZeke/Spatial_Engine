@@ -1,5 +1,7 @@
 # Consolidation and reference world
 
+**C3 checkpoint.** [Report and evidence](../Consolidation_Report.md) · [Remaining coverage by ID](../C3_Migration.md) · [Vertical development](../../game/README.md). The earlier sequence below records the rationale and original gates. The current task is to take the remaining comparison-only interactions into Riverlands one family at a time. Begin with editable survey geography, material transactions and save continuity. Prove a combined play path, its headless oracle, passive observation and restoration before expanding the next family. Recheck matched performance after each change. Broader optimization and new gameplay follow qualification.
+
 31 December 2026 · Working plan. [Master v0.3](../Spatial_Engine_Design_v0.3.md) · [Capability inventory](../Capability_Inventory.md) · [Acceptance register](../Implementation_Status.md) · [Comparative research](../research/Comparative_Research_Register.md)
 
 ## Starting point

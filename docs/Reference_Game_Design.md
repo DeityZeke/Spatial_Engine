@@ -1,5 +1,7 @@
 # Reference Game Design
 
+**Current product.** [A Simple Little World](Application_Lifecycle.md) uses one client and one authority. The two reference games in the original design now supply comparison profiles and preserve the scale decision. [Game and content ownership](../game/README.md) describes the implemented boundaries. This direction leaves the master’s guarantees unchanged.
+
 **Companion specification:** revision 0.2 · aligned with master v0.3
 
 **Status:** proposed design; not an implemented or validated specification.  

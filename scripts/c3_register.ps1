@@ -1,5 +1,5 @@
 # C3 provenance is pinned to the reviewed commit. No runtime, test or build reads it.
-# Use -Update to write. By default compare the existing register byte for byte.
+# Use -Update to write. By default compare the register ignoring newline style.
 param([switch]$Update)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
@@ -52,6 +52,18 @@ $families=[ordered]@{
     LAND=@('Terrain','Terrain recipe, edits and vegetation','Seed, recipe version, shape, stock, timber and foliage receipts','Install the named site in the shared recipe. Check deterministic discovery, edit accounting and restore after departure.')
 }
 $old=Get-C3Rows $baseline
+$extra=[IO.File]::ReadAllText((Join-Path $root 'docs/C3_Controls.md'))
+$sources=git -C $root ls-tree -r --name-only $base -- tests examples benchmarks
+if($LASTEXITCODE){throw 'Cannot enumerate historical controls'}
+$candidates=@($sources | Where-Object {$_ -match '^(tests|examples|benchmarks)/[^/]+\.(cpp|hpp|mvx)$'})
+$priorLinks=$baseline -join [char]10
+$unlisted=@($candidates | Where-Object {!$priorLinks.Contains($_)})
+if($candidates.Count -ne 448 -or $unlisted.Count -ne 227){throw 'Unexpected historical source inventory'}
+foreach($path in $unlisted){
+    if(!$extra.Contains("](../$path)") -or !(Test-Path -LiteralPath (Join-Path $root $path))){
+        throw "Historical control unaccounted for: $path"
+    }
+}
 $active=Get-C3Rows ([IO.File]::ReadAllLines((Join-Path $root $source)))
 $counts=@{Ready=0;Trial=0;Checked=0;Live=0;Replay=0;World=0}
 foreach($id in $old.Keys){
@@ -80,7 +92,17 @@ function Add-C3Route($table,[string]$id,[string]$value){
     if(!$table.ContainsKey($id)){$table[$id]=@()}
     if($value -notin $table[$id]){$table[$id]+=$value}
 }
-foreach($path in 'game/laboratories/stations.hpp','game/laboratories/replay_stations.inl'){
+$trials=@{}
+$enum=[regex]::Match([IO.File]::ReadAllText((Join-Path $root 'game/laboratories/stations.hpp')),
+                     '(?s)enum class Trial : unsigned \{(.*?)\};').Groups[1].Value
+$enum+=" " + [IO.File]::ReadAllText((Join-Path $root 'game/laboratories/replay_ids.inl'))
+foreach($m in [regex]::Matches($enum,'(\w+)\s*=\s*(\d+)')){
+    $trials.Add($m.Groups[1].Value,[int]$m.Groups[2].Value)
+}
+$assigned=[Collections.Generic.HashSet[int]]::new()
+foreach($path in 'game/laboratories/stations.hpp','game/laboratories/replay_stations.inl',
+                 'game/laboratories/land_stations.inl','game/laboratories/geometry_stations.inl',
+                 'game/laboratories/air_drive_stations.inl'){
     foreach($line in [IO.File]::ReadAllLines((Join-Path $root $path))){
         if($line -notmatch '^\s*\{Trial::'){continue}
         if($line -notmatch '^\s*\{Trial::\w+,(-?\d+),(-?\d+),"([^"]+)","([^"]+)","([^"]+)","([^"]+)"'){
@@ -88,7 +110,10 @@ foreach($path in 'game/laboratories/stations.hpp','game/laboratories/replay_stat
         }
         $x,$z,$section,$title,$ids,$keys=$Matches[1],$Matches[2],$Matches[3],$Matches[4],$Matches[5],$Matches[6]
         foreach($id in $ids.Split(' ')){Add-C3Route $stations $id $title}
-        $places.Add("| $section | $title | $x, $z | $ids | $keys |")
+        $symbol=[regex]::Match($line,'Trial::(\w+)').Groups[1].Value
+        $number=$trials[$symbol]
+        if(!$number -or !$assigned.Add($number)){throw "Bad save ID for $symbol"}
+        $places.Add("| $section | $number | $title | $x, $z | $ids | $keys |")
     }
 }
 foreach($line in [IO.File]::ReadAllLines((Join-Path $root 'client/ui/comparison_routes.hpp'))){
@@ -135,7 +160,7 @@ foreach($line in $oldCommands){
 }
 $open=[Collections.Generic.List[string]]::new()
 $sessionIDs='RUN-14 RUN-15 RUN-16 RUN-17 RUN-18 RUN-19 RUN-20 LAND-03 LAND-25 LAND-26 LAND-27 LAND-28 LAND-29'.Split(' ')
-$views='VIEW-15 VIEW-21 VIEW-22 VIEW-23 VIEW-24'.Split(' ')
+$views='VIEW-15 VIEW-18 VIEW-19 VIEW-20 VIEW-21 VIEW-22 VIEW-23 VIEW-24 RUN-05'.Split(' ')
 $body=[Collections.Generic.List[string]]::new()
 $index=[Collections.Generic.List[string]]::new()
 foreach($family in $families.Keys){
@@ -174,11 +199,18 @@ foreach($family in $families.Keys){
             $ordinary=if($family -eq 'LAND'){'Shared subset'}else{'Sessions'}
             $route=if($routes[$id]){"Play / $route"}else{'Play'}
         }
+        if($id -in 'RUN-02','RUN-03','RUN-04'){
+            $authority='Session'
+            $ordinary='Sessions'
+            $route="Play / $route"
+        }
         if($id -in $views){
             $authority='Observer'
             $ordinary=if($id -in 'VIEW-23','VIEW-24'){'Opt-in'}else{'Display'}
-            $route=if($id -in 'VIEW-23','VIEW-24'){'Riverlands study'}else{'Play'}
+            $where=if($id -in 'VIEW-23','VIEW-24'){'Riverlands study'}elseif($id -eq 'RUN-05'){'F3 then F4'}else{'Play'}
+            $route=if($routes[$id]){"$where / $route"}else{$where}
         }
+        if($family -eq 'VIEW' -and $authority -eq 'Open' -and $route -ne 'Open'){$authority='Local view'}
         if($route -eq 'Open'){$open.Add($id)}
         $body.Add("| $id | $($v[3]) | $($v[12]) | $($v[13]) | $world | $($decision[$v[9]]) | $authority | $route | $lab | $ordinary | $prior | Open |")
         $detail.Add("| $id | $(Get-C3Paths $v[4]) | $($v[7]) | $($a[4]) | $($a[5]) | $($a[6]) / $($a[14]) | $($v[10]) | $($v[8]) |")
@@ -201,13 +233,15 @@ $doc=@(
     ''
     '[Shared stations](#shared-stations) / [Local comparisons](#local-comparisons) / [Missing routes](#missing-routes)'
     ''
+    "The [supplemental audit](C3_Controls.md) maps $($unlisted.Count) additional historical controls and identifies the existing readers for local and shared saves."
+    ''
     '## Reading each family'
     ''
     'Each family identifies the responsible services, their inputs and the missing integration work. Read the two tables together by ID. The second names each implementation and the specific scenario to repeat. The original paths and fixtures refer to the pinned commit. Follow the live links for current files and the historical measurements. An em dash indicates no separate entry in the original inventory.'
     ''
     '- Local and Independent describe the historical implementation and its independent control. Live includes the persistent Terrain survey. Replay required a saved site and could use a temporary host. The control may require a GPU or desktop where stated in its evidence.'
     '- Adopt, Merge and Reference preserve the inventory decisions. A reference comparison still requires coverage of its behaviour. Shared authority, game access, a playable shared laboratory and ordinary Riverlands play are assessed separately.'
-    '- P1 and Sessions indicate the existing bounded shared session implementation. Combined P2e means a scoped historical world check. Production qualification requires separate evidence. Open means no credit yet for that column, including cases where only the earlier test host demonstrates a behaviour.'
+    '- P1 marks the original session support. Session covers atomic save publication, version checking and passive observation in the current host. Observer covers the client display and profiler. Local view means that a separate comparison is available, with no claim for that technique in the shared scene. Combined P2e means a scoped historical world check. Production qualification requires separate evidence. Open means no credit yet for that column.'
     '- F10 selects a shared Trial by its catalogue name. It exposes at least a subset of the row in a controlled frame. It may measure only one operation or one starting condition. Play denotes a session or observation path. Opt-in renderer controls retain their experimental status. A local argument opens a separate comparison inside the application.'
     '- Control denotes an isolated [technical diagnostic](../client/diagnostics/technical.hpp). These comparisons use local probes or workload drivers with independent state. They do not establish continuous server participation.'
     '- For an open row, use the family prerequisite and the row-specific check and limits together. Preserve the owner and original control. Run a matched headless case, then test the authorized action, departure, return and reload against it before claiming common-world coverage.'
@@ -221,8 +255,10 @@ $doc=@(
     ''
     'See [bounded station recipes](../game/laboratories/Replay_stations.md) for clock rates, stop conditions, measurement details and assumptions.'
     ''
-    '| Section | Station | X, Z | Related IDs | Controls |'
-    '|---|---|---|---|---|'
+    'All stations support private, listen and dedicated hosts with lab access enabled. The Trial number is the stable save and wire ID. See the [station guide](../game/laboratories/README.md) for physical boundaries, checkpoints, restrictions and resets.'
+    ''
+    '| Section | Trial | Station | X, Z | Related IDs | Controls |'
+    '|---|---|---|---|---|---|'
     $places
     ''
     '## Local comparisons'

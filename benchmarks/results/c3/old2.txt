@@ -1,0 +1,6 @@
+﻿Vulkan: NVIDIA GeForce RTX 4070 Ti SUPER
+Vulkan modes fifo mailbox immediate, requested immediate, using immediate, 3 images, 64 timestamp bits
+Startup Vulkan device_ms=147.303 presentation_ms=11.2654 buffers_layout_ms=1.3117 read_module_ms=4.5929 compute_pipeline_ms=6.3349 commands_ms=0.0175
+Startup Terrain game_ms=0.3272 terrain_ms=269.77 atlas_ms=251.701 window_ms=3.6785 backend_ms=178.948 before_draw_ms=25.8528 draw_ms=1957.24 until_retire_ms=8.7586 total_ms=2696.28 gpu_ms=8.42349 fence_ms=8.757
+Riverlands route seed=3701 saved_B=13904 checksum=2933454798
+Riverlands motion saved_B=34052 checksum=2342353703

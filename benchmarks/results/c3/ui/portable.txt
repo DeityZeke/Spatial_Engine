@@ -1,0 +1,36 @@
+Visited 6 stations in Hydraulic machinery
+Visited 7 stations in Water
+Visited 8 stations in Rigid bodies
+Visited 8 stations in Mechanical drives
+Visited 4 stations in Air and wind
+Visited 3 stations in Heat and fire
+Visited 8 stations in Structures and clocks
+Visited 6 stations in Water and climate
+Visited 8 stations in Spatial evidence
+Visited 8 stations in Air transport
+Visited 6 stations in Air scheduling
+Visited 3 stations in Frames and materials
+Visited 8 stations in Wet geology
+Visited 2 stations in Cave ventilation
+Visited 7 stations in Geology
+Visited 3 stations in Landforms
+Visited 6 stations in Air measurements
+Visited 2 stations in Mill comparisons
+Visited 8 stations in Geometry and stock
+Visited 3 stations in Sound
+Visited 2 stations in Material trials
+Visited 6 stations in Reference controls
+Visited 6 stations in Materials and shelter
+Visited 4 stations in Cabin water
+Visited 5 stations in Smoke and fire
+Completed 8 diagnostics
+Opened 5 comparisons in Terrain and water
+Opened 5 comparisons in Geometry and materials
+Opened 6 comparisons in Buildings and sound
+Opened 4 comparisons in Air and combustion
+Opened 6 comparisons in Heat and phase
+Opened 7 comparisons in Impact and machinery
+Opened 5 comparisons in Wind and power
+Opened 4 comparisons in Hydraulic machines
+Cancellation and isolated failure paths passed
+Menu lifecycle passed

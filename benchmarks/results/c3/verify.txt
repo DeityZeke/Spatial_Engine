@@ -1,0 +1,7 @@
+Verified baseline.log
+Verified evidence-files.txt
+Verified evidence.tar
+Verified project.zip
+Verified trials-files.txt
+Verified trials.tar
+Verified README.md

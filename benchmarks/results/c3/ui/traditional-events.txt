@@ -1,0 +1,65 @@
+UI Title
+UI Settings
+UI Settings
+UI Title
+UI Multiplayer
+UI Multiplayer
+UI Multiplayer
+UI Multiplayer
+UI Multiplayer
+UI Multiplayer
+UI Multiplayer
+UI Multiplayer
+UI Multiplayer
+UI Multiplayer
+UI Session ended
+UI Title
+UI --embedded
+UI Generation 1
+UI Captured
+UI Result Load Failed
+UI Result Dig OK
+UI Result Restore OK
+UI Paused
+UI Private pause held
+UI Result Suspend OK
+UI Result Save OK
+UI World Laboratory
+UI Find an experiment
+UI Find an experiment
+UI Find an experiment
+UI Find an experiment
+UI Private pause held
+UI Find an experiment
+UI World Laboratory
+UI Result Suspend OK
+UI Station Delayed waterwheel
+UI Result Visit OK
+UI Result Experiment OK
+UI Result Experiment OK
+UI Captured
+UI Result Experiment OK
+UI World Laboratory
+UI Result Suspend OK
+UI Station Riverlands
+UI Result Oak OK
+UI Result River OK
+UI Result View OK
+UI World Laboratory
+UI Local comparisons
+UI --thermal-lab
+UI Captured
+UI World Laboratory
+UI Local comparisons
+UI World Laboratory
+UI --embedded
+UI Generation 1
+UI Result Resume OK
+UI Result Plot OK
+UI Generation 2
+UI Result Load OK
+UI Paused
+UI Title
+UI --embedded
+UI Generation 1
+UI Paused

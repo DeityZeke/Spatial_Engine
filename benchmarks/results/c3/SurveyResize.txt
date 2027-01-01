@@ -1,0 +1,17 @@
+microvoxel-cpu reference 1920x1080 mean RGB error 0
+microvoxel-cpu reloaded 1920x1080 mean RGB error 0
+microvoxel-gpu reference 1920x1080 mean RGB error 0
+microvoxel-gpu maximized 2560x1377 mean RGB error 3.57
+microvoxel-gpu tall 804x701 mean RGB error 2.622
+microvoxel-gpu wide 1144x441 mean RGB error 3.207
+microvoxel-gpu restored 1144x441 mean RGB error 3.207
+microvoxel-gpu reloaded 1144x441 mean RGB error 3.207
+traditional_3d-cpu reference 1920x1080 mean RGB error 0
+traditional_3d-cpu reloaded 1920x1080 mean RGB error 0
+traditional_3d-gpu reference 1920x1080 mean RGB error 0
+traditional_3d-gpu maximized 2560x1377 mean RGB error 3.57
+traditional_3d-gpu tall 804x701 mean RGB error 2.622
+traditional_3d-gpu wide 1144x441 mean RGB error 3.207
+traditional_3d-gpu restored 1144x441 mean RGB error 3.207
+traditional_3d-gpu reloaded 1144x441 mean RGB error 3.207
+Passed 16 fixed views. Save 9BAC3DB0238AA87043F9F223A280DD44E040FC31817725DBAFF19DDD15784968. After six steps 50609A60D76333918B2EF62D1991C185714B42490CE54A60EEFB39D74448AC52.

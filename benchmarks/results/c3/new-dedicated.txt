@@ -1,0 +1,56 @@
+owner UI --connect
+owner UI Generation 1
+guest UI --connect
+guest UI Generation 1
+owner UI Captured
+guest UI Result Pause Host only
+owner UI Result Dig OK
+guest UI Captured
+guest UI Result Restore OK
+guest UI Result View OK
+owner UI Result Oak OK
+owner UI Result Leaves OK
+owner UI Result Axe OK
+owner UI Result Axe OK
+owner UI Result Axe OK
+owner UI Result Axe OK
+guest UI Captured
+owner UI Result River OK
+guest UI Result River OK
+owner UI Result Fill OK
+guest UI Captured
+owner UI Result Save OK
+guest UI Result Recover OK
+owner UI Generation 2
+guest UI Generation 2
+owner UI World Laboratory
+owner UI Hydraulic machinery
+owner UI Station Delayed waterwheel
+guest UI World Laboratory
+guest UI Hydraulic machinery
+guest UI Station Delayed waterwheel
+owner UI Result Experiment OK
+owner UI Result Experiment OK
+guest UI Captured
+owner UI Result Save OK
+Concurrent Spatial_Server peak_working_bytes 82989056 private_bytes 51924992
+Concurrent A_Simple_Little_World peak_working_bytes 242479104 private_bytes 366374912
+Concurrent A_Simple_Little_World peak_working_bytes 243736576 private_bytes 366436352
+guest UI Multiplayer
+reconnect UI --connect
+reconnect UI Generation 2
+reconnect UI World Laboratory
+reconnect UI Hydraulic machinery
+reconnect UI Station Delayed waterwheel
+reconnect UI Captured
+owner UI Result Experiment OK
+owner UI Generation 3
+reconnect UI Generation 3
+reconnect UI World Laboratory
+reconnect UI Hydraulic machinery
+reconnect UI Station Delayed waterwheel
+reconnect UI Captured
+reconnect UI Multiplayer
+owner UI Multiplayer
+Dedicated simulation advanced through 672 physical steps
+Graphical pair passed
