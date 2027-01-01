@@ -3660,6 +3660,7 @@ void benchmarkAssets(Game &g, Display &display, Vulkan &renderer, const std::fil
 // Capture checks are separate from the measured population.
 #include "terrain_study.inl"
 #include "pacing_study.inl"
+#include "riverlands_study.inl"
 #include "survey_settlement.inl"
 #include "geography_study.inl"
 
@@ -4667,6 +4668,7 @@ int play(Style style, int argc, char **argv) {
         bool night=settlement || walls || lightCheck || (argc==2 && std::string_view(argv[1])=="--night-village");
         bool town=night || (argc==2 && std::string_view(argv[1])=="--modular-village");
         bool modular=moduleCheck || town || (argc==2 && std::string_view(argv[1])=="--modular-cabin");
+        bool route=argc==2 && std::string_view(argv[1])=="--riverlands-study";
         bool survey=argc==2 && std::string_view(argv[1])=="--terrain-study";
         bool twinTour=argc==2 && std::string_view(argv[1])=="--twin-pools-study";
         bool reachTour=argc==2 && std::string_view(argv[1])=="--reach-study";
@@ -4677,7 +4679,7 @@ int play(Style style, int argc, char **argv) {
         bool online=(argc==2 || argc==3) && std::string_view(argv[1])=="--connect";
         bool listen=(argc==2 || argc==3) && std::string_view(argv[1])=="--host";
         bool session=embedded || online || listen;
-        bool terrain=session || rayStudy || paceTerrain || survey || waterTour || control || (argc==2 && std::string_view(argv[1])=="--terrain");
+        bool terrain=route || session || rayStudy || paceTerrain || survey || waterTour || control || (argc==2 && std::string_view(argv[1])=="--terrain");
         bool geoStudy=argc==2 && std::string_view(argv[1])=="--geography-study";
         bool geography=geoStudy || (argc==2 && std::string_view(argv[1])=="--geography");
         auto shader = (dir / (session?"shared.spv":geography?"geography.spv":terrain ? "terrain.spv" : modular ? "modules.comp.spv" : yard ? "yard.comp.spv" : surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
@@ -4804,7 +4806,7 @@ int play(Style style, int argc, char **argv) {
         auto requested = std::getenv("SPATIAL_PRESENT");
         auto policy=preview::presentation(requested?requested:"");
         bool offscreen=policy==preview::Presentation::offscreen;
-        if(offscreen && !(paceTerrain || paceOak))
+        if(offscreen && !(route || paceTerrain || paceOak))
             throw std::invalid_argument("Offscreen rendering is only available during a pacing study");
         FramePacer limiter;
         g.profile.requested=policy;
@@ -4820,7 +4822,7 @@ int play(Style style, int argc, char **argv) {
             try {
                 backend = std::make_unique<Vulkan>(shader.c_str(),display.win,fixed,(modular||surfaces)?prefix.c_str():nullptr,pages,modular,capacity,policy);
             } catch (const std::exception &e) {
-                if (paceTerrain || paceOak || wallCheck || lightCheck || moduleCheck || renderBench || assetCheck || compare || yardCheck || (requested && std::string_view(requested)=="gpu"))
+                if (route || paceTerrain || paceOak || wallCheck || lightCheck || moduleCheck || renderBench || assetCheck || compare || yardCheck || (requested && std::string_view(requested)=="gpu"))
                     throw;
                 std::cerr << "Vulkan presentation unavailable: " << e.what() << ". Using DIB." << std::endl;
             }
@@ -4860,6 +4862,10 @@ int play(Style style, int argc, char **argv) {
         }
         if (!scripted && !benchmark && !offscreen)
             ShowWindow(display.win, SW_SHOW);
+        if(route) {
+            riverlandsStudy(g,display,renderer,dir,startup);
+            return 0;
+        }
         if(geoStudy) {
             geographyStudy(g,display,renderer,dir,startup);
             return 0;
