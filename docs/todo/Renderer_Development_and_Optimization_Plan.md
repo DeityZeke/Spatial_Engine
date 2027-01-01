@@ -1,5 +1,7 @@
 # Renderer development and optimization plan
 
+**P2 implementation note · 31 December 2026.** [Measured route and limits](../../benchmarks/results/P2_Riverlands.md) · [CPU preparation](../../benchmarks/results/P2_Admission.md) · [source inspection and next tests](../research/GPU_Rendering.md#p2-source-review). The live Vulkan path now retains a single scene image and prepares new terrain and bark in bounded batches. Repeated pictures are cheap. Movement still runs the full shader. Nested asynchronous coverage, reusable lighting during motion and a new hybrid backend remain open.
+
 **Spatial Engine • Deferred research and implementation roadmap**  
 Version 0.1 | 25 December 2026 | Proposal, not implementation authorization
 

@@ -122,6 +122,8 @@ Run `ctest --test-dir build -R "^(strata|terrain_view)$" --output-on-failure`. [
 
 ## Terrain wind, shaped water and presentation
 
+P2 [pacing](pacing.cpp) tests the exact terrain key, interrupted submission and changed markers. [Forest](forest.cpp) checks serial qualification against production brick ordering. [Terrain view](terrain_view.cpp) compares cold admissions and retained slides. The [desktop route](../benchmarks/results/P2_Riverlands.md#repeat-the-test) compares complete frames and measurements separately from CTest.
+
 `ctest --test-dir build -R "^(terrain_view|terrain_air|rock_site|pacing)$" --output-on-failure` runs the targeted checks. The engine-only build omits the client survey test.
 
 - [Survey](terrain_view.cpp) checks camera clearance and midpoint sampling across a three-metre bed change, two waterfall visibility regressions, lamp occupancy and matching air and water histories through restart and observation changes.

@@ -201,6 +201,8 @@ For a sloping arch try **[ [ − − T T T Y X** from the default. To see both l
 
 **Frame limits.** The default is 60 fps and FIFO. Set `SPATIAL_FPS=0` to remove the application wait or use an integer cap from 1 to 1000. `SPATIAL_PRESENT` selects `fifo`, `mailbox` or `immediate` where supported. See [pacing controls and results](../../benchmarks/results/Terrain_Pacing.md).
 
+**Terrain reuse.** Direct Vulkan Terrain, embedded and TCP clients keep the last submitted 1080p scene (7.91 MiB extra) and draw a fresh HUD over it. Camera or marker changes and any terrain buffer publication force fresh shading. The world keeps advancing. Set `SPATIAL_RETAIN=0` before launch for a redraw control. The last F4 CSV column `scene_reused` reports a hit. To benchmark flight, turns, edits and stills, use [the Riverlands route](../../benchmarks/results/P2_Riverlands.md#repeat-the-test).
+
 [![View along the valley](../../benchmarks/results/terrain/refined-ridge.jpg)](../../benchmarks/results/Terrain_Views.md)
 
 **Try the cascade.** From a fresh survey press **Z**, **F**, **Space**. That puts 19 m³ in the upper pool from a finite 32 m³ reserve, then excavates 22 m³ of the ridge. **K** looks up the fall from the trench. **Z** returns to the overview. After about four seconds press **Tab** to raise a dam from the original stone. Watch the upstream rise, then press **Tab** again to release it or **V** to divert the flow. The dam can overtop. **F** tops up only the available space up to the original lip. **T** recovers water but leaves the channel open, so the next fill starts draining immediately. Small amounts and slow flow display in litres and L/s.
