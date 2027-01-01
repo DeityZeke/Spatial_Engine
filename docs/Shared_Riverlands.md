@@ -1,6 +1,6 @@
 # Shared Riverlands
 
-[A Simple Little World](Application_Lifecycle.md) has one authority for up to 16 players, including an in-process host. Build the game and server together. Wire protocol 4 requires matching peers. Shared save versions 1 and 2 have separate checks.
+[A Simple Little World](Application_Lifecycle.md) has one authority for up to 16 players, including an in-process host. Build the game and server together. Wire protocol 5 requires matching peers. Shared save versions 1, 2 and 3 have separate checks.
 
 ## Play
 
@@ -29,6 +29,21 @@ The first connection to Server.cmd gets host controls. A listen host keeps those
 
 Nearby observers appear as floating cameras with a forward lens. Two players using the same bookmark can coincide. Move apart to see each other. The peer list covers the current 32 m horizontal tile and the eight adjacent tiles. The HUD shows total participants, local neighbours, world generation, physical step and the latest action result. The original [Terrain laboratory](../games/clearing/README.md#terrain) remains available independently with its full collection of research tools.
 
+## River workshop
+
+Start **Play.cmd** in a fresh private game, or follow the same route on a listen or dedicated host. The site is on the original seed 3701, at **(−210, 75.25, −275) m**. Bookmarks set your position and aim. Wait for a receipt after each key. The shared handcart can check out one receipt at a time. Another player can use unclaimed installed equipment.
+
+| Step | Controls and result |
+|---|---|
+| Excavate and place | At **1**, press **X**, **Y**, **7**, **Y**. Repeat with **1 X Y 8 Y**. The two GEO1 parcels support a short beam. Y at an unloaded pier recovers its parcel. Y by its source returns the checkout. **R** at the cut restores only the latest unclaimed receipt. Remove the beam first. |
+| Recover wood | **2**, optionally **L**, then **C** four times. **4** overlooks the fall. After the oak settles, **2 G** targets a section and checks out 0.01171875 m³. Free timber excludes committed and carried beams. **G** while carrying wood releases the reservation. |
+| Build and dismantle | **5 V** spans both supports. Press **V** again in the yard to recover the beam. With a missing support or obstructed destination placement fails and the cart keeps its load. |
+| Process and heat | At **5** press **J** five times to deliver, saw, split, take one quarter and load it. **6 I** lights the range. **K** changes the flue, **M** the sash and **O** the door. Watch power, oxygen, smoke, signed flow and plate temperature. Another pair of J presses loads another available quarter. |
+| Move water | **9 T Z** places the cup under the tap and opens it. Watch mass rise, then **Z T** to close and return it. **6 F** transfers cup water into the range pan. **U** spends one separate 250 g dose. At the river F and T still operate the river reserve. |
+| Test continuity | Use **3** to leave. Return with **6** after several seconds. The host can **P F5**, change an opening, **F9**, return with **6**, compare readings and resume with **P**. A guest can operate the equipment but cannot save, replace or pause the world. |
+
+The [site owner](../game/gameplay/river_workshop.cpp) protects its pad from excavation. An old cut under the pad disables the site so the cut survives. There is no reset or second delivery after committing a beam to the saw. A checkout temporarily reserves source stock and returns on disconnect or world replacement. Installed material and active work persist. Physical time continues away from the site. See the [range contract and endurance limits](../game/gameplay/River_hearth.md).
+
 ## Processes and persistence
 
 The host command starts the shared session with a direct player and a loopback listener. The embedded command creates no listener. An explicit connect never starts a replacement world on failure.
@@ -56,7 +71,7 @@ cmake --build build-cpu --config Release --target spatial_server
 
 The game launchers use `%LOCALAPPDATA%\SpatialEngine\Saves\Terrain` or an override under `%ASLW_SAVE_DIR%\Terrain` or `%SPATIAL_SAVE_DIR%\Terrain` in that order. Embedded and listen modes share the corresponding **shared-grid.srv** or **shared-mesh.srv** slot. Server.cmd uses **dedicated.srv**. The bare server uses **shared-riverlands.srv** in the working directory unless given **--save**. Use one writer per slot. A new run starts fresh unless explicitly resumed or loaded. Closing never overwrites a slot.
 
-An SRV1 envelope carries a format version, frozen recipe, seed, physical step and existing terrain checkpoint with its own validation. Ordinary Terrain saves and old layouts retain their original loader and paths. Unmodified laboratory collections use the old v1 envelope. Active stations require v2 and the [versioned station readers](../game/laboratories/README.md). Older executables cannot read v2. Use the same file with the server's --save and --resume options or a copy in the private world slot. Never rename an independent survey or cabin save into that slot. A bad station prevents publication of the entire replacement. The dedicated --no-labs flag denies access, including for administrators, while restored owners continue running. The session repositions observers on successful reload. It discards old motion, preserves connection identity and command ordering, and rejects actions still addressed to the retired generation. It never stores a network session, client cache or socket in the checkpoint.
+An SRV1 envelope carries a format version, frozen recipe, seed, physical step and existing terrain checkpoint with its own validation. Ordinary Terrain saves and old layouts retain their original loader and paths. Untouched sites use v1 or v2 when carrying [changed trials](../game/laboratories/README.md). The first workshop change selects v3 with an optional trial table, a sized WRK1 and the same survey. Older executables cannot load v3. [Compatibility and fixtures](C3_Controls.md#which-reader-owns-an-older-save). Use the same file with the server's --save and --resume options or a copy in the private world slot. Never rename an independent survey or cabin save into that slot. A bad station prevents publication of the entire replacement. The dedicated --no-labs flag denies access, including for administrators, while restored owners continue running. The session repositions observers on successful reload. It discards old motion, preserves connection identity and command ordering, and rejects actions still addressed to the retired generation. It never stores a network session, client cache or socket in the checkpoint.
 
 ## Runtime contract
 
@@ -74,6 +89,7 @@ An SRV1 envelope carries a format version, frozen recipe, seed, physical step an
 |---|---|
 | Earth, timber, log poses, crown stages, wind mode and pause | All players receive the same structural changes. A distant cut can change the skyline. |
 | Water | The shared HUD reports litres transferred from supply everywhere. A nearby view receives the entire connected water body with its geological revision. |
+| Workshop | A 96 m sphere selects the cabin reading, placed supports and fuel masks. Distant observers retain the revised stock summary. Wire overhead is zero bytes at an untouched distant site, eight when edited and 148 nearby. Committed parts derive from the same recipe. |
 | Loose leaves | A 64 m horizontal tile owns each group by its current position. An observer receives the home tile and eight neighbours, covering the 42 m draw range. |
 | Nearby cameras | An independent 32 m tile and neighbours. A camera can leave the peer list while still receiving the same water. |
 
@@ -81,7 +97,7 @@ Tile ownership uses floor on both sides of zero. Water uses the tile containing 
 
 A TCP observation lists every included record in key order and names the previously applied serial within the same generation. A retained record can use unchanged bytes, a [checked byte delta](../network/replication/record_delta.hpp) or a full replacement. The encoder shares the current serialized record across peers and chooses the patch against each peer's own confirmed copy. The receiver checks the structure, site, cloud identities, positions and duplicates before exposing the new view. An omitted key retires immediately from presentation, even if the world is paused. Reload and reconnect clear every baseline. A malformed update ends that connection.
 
-TCP protocol 4 retains two protocol 3 shortcuts after the exact prior acknowledgement.
+TCP protocol 5 retains two protocol 3 shortcuts after the exact prior acknowledgement.
 
 - A zero camera count repeats the last complete nearby roster. The sender compares each ID, visit and pose. The receiver checks that the roster includes the current self at its reported pose and fits the population. Changes send the complete list.
 - Each endpoint may keep one serialized water record per peer, up to 64 KiB of payload, for up to 120 publication serials since the last included view. Extra command publications count too. Re-entry always supplies a checked patch or replacement. The receiver reconstructs water against the current geology before displaying it. Dropped leaf pages still require full replacement.

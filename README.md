@@ -18,13 +18,15 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Build.ps1
 
 The first build obtains the pinned tools. **Single Player** starts a private Riverlands world. Fly with WASD, E and Q. Drag to aim. Try X to dig and R to restore. Press 2 for the oak, 3 for water and 1 for the hillside. F5 saves, F9 reloads and Esc opens the session menu. The game starts fresh unless you select a load path. For a saved private world use `Play.cmd --resume`.
 
+Visit the [Riverlands workshop](docs/Shared_Riverlands.md#river-workshop) with **5**. Recover two parcels and fell the oak, build a supported beam, then saw it into fuel. Use **6** for the range and **9** for the tank and tap. The workshop is part of ordinary play.
+
 For trusted multiplayer on this computer, run [Server.cmd](Server.cmd) and choose **Multiplayer** then **Connect** in the game. Or choose **Host a game** in the first window. See [Shared Riverlands](docs/Shared_Riverlands.md) before giving anyone control.
 
 Use **F10** for [shared stations](game/laboratories/README.md), [local comparison worlds](games/README.md) and diagnostics. The historical grid and mesh profiles share one client. The [pre-C3 recovery guide](docs/Pre_C3.md) explains the archive. Consolidation remains under qualification. A catalogue entry establishes an access path. Check the [migration register](docs/C3_Migration.md) for the exact scope.
 
 ## 1. Project objective
 
-Build a headless spatial foundation and use it to make a world of interacting materials. The [project direction](docs/decisions/Initial_Project_Direction.md) sets C++20 with optional C, Windows first, Linux portability and Vulkan. [Development guidance](AGENTS.md) covers testing, asset work, reuse and the read-only sibling. [Engine version](engine/version.hpp) starts at **0.1.0:0**. A feature advances the third component and resets the tuning count. A minor fix, patch or tuning change increments the number after the colon.
+Build a headless spatial foundation and use it to make a world of interacting materials. The [project direction](docs/decisions/Initial_Project_Direction.md) sets C++20 with optional C, Windows first, Linux portability and Vulkan. [Development guidance](AGENTS.md) covers testing, asset work, reuse and the read-only sibling. [Engine version](engine/version.hpp) is **0.1.1:0** after **0.1.0:0**. A feature advances the third component and resets the tuning count. A minor fix, patch or tuning change increments the number after the colon.
 
 ## 2. Repository structure
 

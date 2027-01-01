@@ -1,5 +1,106 @@
 # C3 implementation and qualification
 
+## C3g · Common-world integration and material continuity
+
+1 January 2027 · Spatial Engine **0.1.1:0** · [Play](Shared_Riverlands.md#river-workshop) · [Measurements](../benchmarks/results/c3g/README.md) · [Migration](C3_Migration.md#workshop-scope)
+
+**One installed workshop now runs in ordinary Riverlands.** Two players can recover soil, move the same oak beam between construction and the range, control draft and pour water from the tap into the pan. The installation continues when everyone leaves. This is a bounded feature checkpoint. C3 remains in qualification.
+
+### A. Implementation and dependency review
+
+At e0d127e the common authority could edit ordinary geology, fell trees, recover sections, run the river and operate isolated station owners. Its gross receipts had no placement or fuel disposition. The cabin, saw, ventilation, water kit and combustion already worked within private comparison scenes. They lacked a Riverlands inlet, site, commands, published geometry and cross-owner validation. A station reset could discard its private inventory. Reusing that lifetime for imported material would have broken ownership.
+
+| Boundary | Current owner and change |
+|---|---|
+| Fixed terrain → placed material | [Geology](../game/generation/geology.hpp) keeps the original parcel. The [workshop](../game/gameplay/river_workshop.cpp) binds one address, material revision and kind to one support. Two fixed sockets require a protected pad. A rail prevents taking either support. |
+| Tree → moving log → recovered sections | [Harvest](../game/vegetation/harvest.cpp) keeps the original cut, planar fall, contacts, shed leaves and gross credits. The new query measures recovered log cells excluding notch waste. Checkout cannot carve an airborne section. No momentum is transferred from a moving body into stock. |
+| Stock → bench → finite heat | [RiverHearth](../game/gameplay/river_hearth.cpp) adapts one historical World. Its saw, split, quarter, iron, plume and two-layer room owners remain responsible for their balances. Its initial rack and starter charge are empty. The supported beam and stove inlet are alternative destinations for credited wood. |
+| Geometry, air and water | The installed shell, openings, trestle and range supply the scene and obstacle views. The door changes both traversability and draft. The head tank feeds the existing vessel model and the pan exchanges water and heat with the cabin. The independent river and wheel retain their own supplies. |
+| Ownership and time | [Authority](../server/application/shared_world.cpp) checks generation, visit, revision, aim and position before commit. The single cart is an exclusive, revocable checkout. Installed material stays committed across departure. The equipment stays cold until ignition or a water action. It then advances on each 60 Hz physical step, including during cooling and with zero readers. |
+| Observation | [Protocol 5](../network/session/session_net.cpp) sends a compact summary and optional detailed state. A [client projection](../client/session/workshop_view.hpp) reconstructs changed topology from the recipe and masks. Water levels update independently. The camera tests solid parts. The cart is indicated by the HUD. The exhaust effect indicates flow and combustion. It does not visualize every simulated parcel. |
+
+These two game adapters provide site rules and bind a finite inlet to existing numerical state. No second world solver, engine-owned recipe, content interpreter or universal scheduling layer was introduced. General shaped excavation, free construction, powered mechanisms and other houses still have independent historical controls.
+
+### B. Playable result
+
+On Windows, open [Play.cmd](../Play.cmd) and choose **Single Player**. Start a fresh seed 3701 game. For two windows use **Multiplayer → Host a game** and **Connect**, or [Server.cmd](../Server.cmd) and two connections. [Full controls and recovery](Shared_Riverlands.md#river-workshop) cover the site at (−210, 75.25, −275) m. Wait for each receipt.
+
+1. **1 X Y 7 Y**, then **1 X Y 8 Y** place two intact parcels. **2**, optional **L**, then **C** four times releases the oak. Watch from **4**. Once settled, **2 G** recovers a beam.
+2. **5 V** builds the span. A loaded pier resists removal. **V** lifts the beam. **J** five times deposits it, saws a billet, splits it, takes a quarter and loads it.
+3. **6 I** ignites. **K** closes the flue and output falls to zero. Reopen with **K**. **M** and **O** change the sash and door. Compare signed flow, oxygen, smoke and temperature.
+4. **9 T Z** opens the tap over the cup. Watch it fill. **Z T**, then **6 F** returns the cup and pours into the pan. **U** uses a separate finite dose. Leave with **3**, return with **6**, then **P F5**, change an opening, **F9**, **6** and **P** to verify and resume.
+
+![Two excavated supports carrying the recovered beam](../benchmarks/results/c3g/ui/beam.png)
+
+![The running range with a finite fuel charge](../benchmarks/results/c3g/ui/fire.png)
+
+[Tap and cup](../benchmarks/results/c3g/ui/running.png) · [Second player](../benchmarks/results/c3g/ui/guest.png) · [Reloaded state](../benchmarks/results/c3g/ui/restored.png) · [All desktop evidence](../benchmarks/results/c3g/ui/README.md)
+
+### C. One material history
+
+[Recorded values](../benchmarks/results/c3g/ledger.txt) come from [the authority test](../tests/river_workshop.cpp). The desktop route uses human-scale delays and therefore has different water and fuel readings.
+
+| State transition | Balance |
+|---|---|
+| Hillside | First parcel revision 2, soil, 1 m³ and 1,350 kg. Two cut parcels gave 2 m³ gross and two occupied sockets, leaving zero free parcels. Lifting and checking back each parcel allowed two reverse-order restorations. Final cut count and excavated mass were zero. |
+| Oak 15895687072904 | The first recovery retained 27.0573011667 m³ on the log and credited 14.0144399236 m³ to the cut history. Together they match 41.0717410903 m³. The cart reserved 0.01171875 m³, leaving 14.0027211736 m³ gross free timber including scraps. Eligibility for another beam uses only the milled portion. |
+| Construction and fire | At 384 kg/m³ the beam is 4.5 kg. Lifting and delivering it changes its owner once. Three billets supply up to twelve 0.375 kg quarters. The first loaded quarter started at 6.3 MJ. At active step 795, 0.003227564 kg had burned and 6,245,776.93 J remained in that charge. The difference equals consumed mass times 16.8 MJ/kg. Unburned wood remains on the bench or in the unsawn stock. |
+| Water at the paused save | Tank 4 → 3.708641724 kg. The cup delivered 0.291358169 kg. The pan received that transfer plus one 0.25 kg dose and retained 0.541340306 kg after exporting 0.000017863 kg. The small tank-to-cup difference includes vessel exchange. Transfer totals are historical, never added to the remaining mass. |
+
+A competing checkout, restoration of committed stock, pickup under load, a blocked destination, a missing support, an early cut request and a retired-generation edit are refused. Disconnect and reload release uncommitted reservations. Tests also reject re-sealed records with an invented rail, wrong tree, mismatched GEO1 identity or wrong material. Complete replacement validates survey, trial list, workshop and clocks before retiring the old generation.
+
+### D. Laboratory disposition
+
+[Stable trial numbers and primary purpose](C3_Migration.md#shared-stations) separate **52** deliberately controlled physical domains, **55** physical experiments still presented through instruments and **30** internal diagnostic trials. These sum to the original **137**. The additional **one** integrated physical site is outside F10. Zero original station instances were converted or removed. The separate eight technical controls and 42 historical local comparison routes remain available. Bench, range and tank are counted together at this one site. A trial can reset its own stock. No trial reset owns a workshop participant.
+
+### E. Capability accounting
+
+[Full matrix](Capability_Progress.md) · [Evidence and outstanding checks](C3_Migration.md). Counts refer to stable IDs. The earlier physical, restoration and remote columns below are reconstructed from the reviewed P1/session scope, using the same rules on both sides.
+
+| Dimension | Reviewed | Current |
+|---|---:|---:|
+| Historical locally implemented / scoped independent controls | 232 / 232 | 232 / 232 |
+| Candidate graphical access / shared trial coverage | 232 / 186 | 232 / 186 |
+| Authority or session path including isolated trials | 202 | 202 |
+| Ordinary physical participation, including existing land subsets | 6 | 16 |
+| Ordinary interaction, session or display / still missing | 25 / 207 | 35 / 197 |
+| Ordinary persistence evidence including four session functions | 10 | 20 |
+| Ordinary remote path including ten session functions | 16 | 26 |
+| Historical combined check or bounded site check | 214 | 217 |
+| Whole-capability production qualification | 0 | 0 |
+
+Newly ordinary **MAT-06, HEAT-04, HEAT-09, FIRE-01, FIRE-02, FIRE-04, FIRE-05, WATER-02, WATER-04 and WATER-05** join expanded **LAND-03, LAND-25, LAND-26 and LAND-27**. Each has a limited site path. Eleven of these 14 already had an earlier combined check. A checked range slice does not certify every pan movement, weather boundary, plume re-entry or oxygen regime in its historical row.
+
+### F. Verification and review findings
+
+- [Executed results](../benchmarks/results/c3g/verification.txt) include **241/241 Release**, **119/119 engine only** and **9/9 focused Debug**. The new suites cover the installed owner, common authority with TCP and laboratory transactions. Four v1 files and the reviewed v2 file round-tripped byte for byte. The [compatibility matrix](C3_Controls.md#shared-restoration-and-conversion-limits) distinguishes comparison-only readers and limited fixtures from shared v3.
+- The [owner control](../tests/river_hearth.cpp) compares the historical cabin directly and checks mass, energy, openings, restoration, rejection and continued steps. [Full-beam endurance](../benchmarks/results/c3g/hearth-endurance.txt) found exhaustion by step 488,701 dry and 489,301 with a quarter-kilogram pan dose. A wider intake exceeded the moisture model's temperature domain. The installed intake is restricted to one of eight notches.
+- After the same paused save and resume, 600 more steps produced identical installation checkpoint bytes with zero readers, one reader, or two readers including a departing observer at different publication rates. A live guest can change the result by operating the flue. The authority preserves station histories separately.
+- Actual Win32 input ran embedded, listen and dedicated graphical clients, including the traditional profile. The paired routes covered competing claims, host-only refusals, simultaneous views, disconnect, reconnect and replacement. The listen guest lifted and replaced a beam and changed the flue. Paused restoration matched **29 logged fields** at display precision. A fresh embedded process resumed the edited world. Desktop automation included visual inspection. No audio-quality assessment was made.
+- A first join to an already excavated live world failed because horizon preparation expected untouched geology. The backdrop now uses the pristine recipe and the foreground applies the accepted edits. Repeated reconnects passed. Tests also caught a collision gap at the centre seam of the door. Peer rendering was corrected after distant relief crossed a foreground camera. The full historical catalogue walkthrough remains prior evidence. This round reran a menu sample, cancellation and failure paths.
+
+### G. Performance
+
+[Workloads, raw captures, tails and limitations](../benchmarks/results/c3g/README.md) include matched rendering, loopback, observer and active owner costs. The original motion route retained 1,308 matching frames and 24 identical photos. Warm movement frame p50 went from 8.53 to 8.59 ms and p99 from 11.77 to 12.05 ms. The first loopback slowdown did not reproduce in reverse order. These runs establish no general speedup.
+
+In four-seat combined play, the range and cistern ran alongside river activity, edits and a separate wheel with its own supply. Complete steady-step p50 / p95 / p99 / maximum were 34.8 / 39.9 / 43.1 / 49.2 µs. Command steps are recorded separately. One save took 2.30 ms and its synchronous replacement took 751.48 ms. The hot range required 12.07 ms median GPU compute on the 123 actually redrawn host frames. Reused colour made the all-frame median much smaller.
+
+[Laboratory evidence](../benchmarks/results/c3g/labs/README.md) justified skipping off-cadence copies and retaining accepted replay prefixes. Eight active stations improved from 315.75 to 279.77 µs per interval in the paired measure. Requested bytes fell 22.7%, while peak live growth increased by 33,864 bytes. Due native owners can still be copied and rejected replay edits can require reconstruction. The [installed owner](../benchmarks/results/c3g/hearth-profile.txt) measured about 32 µs per step versus 75 µs with an unnecessary checkpoint each step. Long-lived equipment uses native continuation.
+
+### H. Repository and recovery
+
+Local branch **c3/consolidation** started at e0d127e. Verified implementation checkpoints **c2a5c9b** and **e8c6cbc** precede the evidence and handoff commit. Use `git log -1` and `git status -sb` for the exact current revision and working tree. No push, merge or promotion. The runtime contains **28 files, 124,702,006 bytes**, including A_Simple_Little_World.exe, Spatial_Server.exe, 23 shaders and three supporting files. Run Build.ps1 to rebuild development targets. The packaged server also completed 72,000 manual idle steps. This is a packaging check.
+
+The [full snapshot check](../benchmarks/results/c3g/recovery.txt) included evidence, trials and the supplemental archive. No snapshot changes were required. The historical path `out/retired_pre_c3_build` was absent on this checkout at cleanup. This round neither used nor removed it. Temporary C3g builds and duplicate captures were kept apart from committed evidence.
+
+### I. Remaining qualification
+
+**C3h** should connect a real finite inlet to the delayed wheel and receiver. Prove transit, shaft work, obstruction, stalled-reader recovery and safe disconnection before admitting a live reset. Expand construction beyond two authored sockets and one fuel delivery. Add shaped terrain edits and additional physical installations. The current intake, fixed-charge recipe, HUD cart, sheltered ambient boundary, missing second-cup level and ongoing work after activation remain limits. **C3i** still needs interacting-installation soak, mixed renderer and save coverage, workload tails and per-row review. See [the working plan](todo/Consolidation_and_Integration_Plan.md). Permanent promotion requires owner approval.
+
+---
+
+## Historical first C3 checkpoint
+
 31 December 2026 · Spatial Engine **0.1.0:0** · [A Simple Little World](Application_Lifecycle.md) · [Measurements](../benchmarks/results/c3/README.md) · [Register](C3_Migration.md)
 
 ## A. Outcome

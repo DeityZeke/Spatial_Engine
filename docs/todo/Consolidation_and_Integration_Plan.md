@@ -1,6 +1,10 @@
 # Consolidation and reference world
 
-**C3 checkpoint.** [Report and evidence](../Consolidation_Report.md) · [Remaining coverage by ID](../C3_Migration.md) · [Vertical development](../../game/README.md). The earlier sequence below records the rationale and original gates. The current task is to take the remaining comparison-only interactions into Riverlands one family at a time. Begin with editable survey geography, material transactions and save continuity. Prove a combined play path, its headless oracle, passive observation and restoration before expanding the next family. Recheck matched performance after each change. Broader optimization and new gameplay follow qualification.
+**C3g · 0.1.1:0** · [Implementation report](../Consolidation_Report.md) · [Coverage by ID](../C3_Migration.md) · [Vertical development](../../game/README.md). A single installed workshop now exercises receipt recovery, support, finite heat, ventilation and gravity-fed water. The earlier sequence below preserves the rationale.
+
+1. **C3h.** Start with an ordinary gravity-fed inlet, delayed wheel and receiver. Use an existing finite water supply with explicit transit, torque and load. Compare the independent wheel and its accepted water and work before permitting connection or reset. Extend shaped excavation and physical support beyond the fixed sockets. Check carried assemblies, energy and pending work across restart.
+2. Retain all original controls. Promote the remaining 55 instrument-only physical experiments where applicable. Keep 52 deliberately controlled comparisons and 30 diagnostic trials available. Reassess per ID. Physical owners must publish their occupied geometry and balances.
+3. **C3i.** Check several connected installations under load and through failure, concurrent joins and restoration, both render modes and supported historical formats. Keep production qualification and permanent baseline promotion separate. Owner approval remains required for promotion.
 
 31 December 2026 · Working plan. [Master v0.3](../Spatial_Engine_Design_v0.3.md) · [Capability inventory](../Capability_Inventory.md) · [Acceptance register](../Implementation_Status.md) · [Comparative research](../research/Comparative_Research_Register.md)
 

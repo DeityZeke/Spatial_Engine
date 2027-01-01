@@ -12,6 +12,13 @@ The catalogue has **137 shared stations** touching **186 IDs** in a bounded tria
 
 The [supplemental audit](C3_Controls.md) maps 227 additional historical controls and identifies the existing readers for local and shared saves.
 
+## Workshop scope
+
+The [installation](../game/gameplay/river_workshop.cpp) at 5 through 9 covers **14 bounded slices**, ten newly ordinary and four expanded. This brings ordinary access from 25 to **35** IDs. **197** lack that evidence. No whole capability has production qualification. See [the report](Consolidation_Report.md) for the ledger, independent controls and omissions.
+
+- World and Site mean only the installed path. The final three columns track physical participation, restoration and remote access for ordinary play. Session and P1 retain earlier subset evidence. N/A marks displays with no persistent physical identity, host operations with no body to install and ephemeral observer or network work that cannot be restored as world state. Open includes unassessed cases. Trial experiments have separate persistence and host controls. Combined Site is the [common-world test](../tests/river_workshop.cpp) plus [owner checks](../tests/river_hearth.cpp) and [graphical route](../tests/Workshop.ps1).
+- LAND-03/25/26/27 cover fitted terrain, intact excavation and the felled oak. MAT-06 covers saw, splitting and a finite charge. HEAT-04/09 cover exchange and the fixed range. FIRE-01/02/04/05 cover the local shaft, layers, tracer and restricted burn. WATER-02/04/05 cover pan, cup transfer and gravity discharge. Site does not certify moving a hot pan, pane runoff, regional atmosphere or general construction.
+
 ## Reading each family
 
 Each family identifies the responsible services, their inputs and the missing integration work. Read the two tables together by ID. The second names each implementation and the specific scenario to repeat. The original paths and fixtures refer to the pinned commit. Follow the live links for current files and the historical measurements. An em dash indicates no separate entry in the original inventory.
@@ -29,22 +36,22 @@ Run [the generator](../scripts/c3_register.ps1) in Windows PowerShell with `-Upd
 
 **Spatial discovery** uses addressing, domain and revision services. Inputs include signed coordinates, placements, property channels and lineage. Expose committed query witnesses before and after a seam edit. Compare the expired-history fallback to a cold query.
 
-| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| SP-01 | Map signed indices at 1/1024 m with half-open ownership and checked limits. | Ready | Verified | Live | Adopt | Trial | F10 / `--terrain` | Signed address | Open | P2e | Open |
-| SP-02 | Compose continuous nested rigid frames and detach without snapping local geometry. | Ready | Verified | Replay | Adopt | Trial | F10 | Cargo handoff | Open | P2e | Open |
-| SP-03 | Track old and new support by channel. Require fresh evidence when history expires. | Ready | Verified | Replay | Adopt | Trial | F10 | Revision check | Open | P2e | Open |
-| SP-04 | Reuse placement and local index pages across immutable revisions. | Ready | Verified | Replay | Adopt | Trial | F10 | Placement publication | Open | P2e | Open |
-| SP-05 | Refine only changed support and exactly merge equal regions per property. | Ready | Verified | Replay | Adopt | Trial | F10 | Granite core | Open | P2e | Open |
-| SP-06 | Store disjoint scalar records and summarize present support. Preserve known zero, absence and unavailable evidence. | Ready | Verified | Replay | Adopt | Trial | F10 | Granite core | Open | P2e | Open |
-| SP-07 | Prune grouped bounds without changing underlying information. | Ready | Verified | Replay | Adopt | Trial | F10 | Bounds discovery | Open | P2e | Open |
-| SP-08 | Generate closed bounds candidates with selectable sweep axis or hierarchy. Keep positive-volume overlap distinct. | Ready | Verified | Replay | Adopt | Trial | F10 | Bounds discovery | Open | P2e | Open |
-| SP-09 | Compare signed prefix masking and inherited local offsets with full coordinates. | Trial | Verified | Replay | Reference | Trial | F10 | Signed address | Open | P2e | Open |
-| SP-10 | Split and rejoin signed axes and map separate direction bits across zero. | Ready | Verified | Replay | Adopt | Trial | F10 | Signed address | Open | P2e | Open |
-| SP-11 | Validate derived results against history, support and channel before publication and reuse. | Trial | Verified | Replay | Adopt | Trial | F10 | Revision check | Open | P2e | Open |
-| SP-12 | Compare ordered, masked and packet rays through mixed shaped cells. | Trial | Verified | Replay | Reference | Control | Diagnostic / Shaped rays | Open | Open | P2e | Open |
-| SP-13 | Compare known coverage, material predicates and six-neighbour masks on CPU and Vulkan. | Trial | Verified | Replay | Reference | Control | Diagnostic / Coverage masks | Open | Open | P2e | Open |
-| SP-14 | Reuse exact prepared unit material for survey picking with direct fallback. | Ready | Verified | Live | Adopt | Trial | F10 / `--terrain` | Survey picking | Open | P2e | Open |
+| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified | Physical | Save | Remote |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| SP-01 | Map signed indices at 1/1024 m with half-open ownership and checked limits. | Ready | Verified | Live | Adopt | Trial | F10 / `--terrain` | Signed address | Open | P2e | Open | Open | Open | Open |
+| SP-02 | Compose continuous nested rigid frames and detach without snapping local geometry. | Ready | Verified | Replay | Adopt | Trial | F10 | Cargo handoff | Open | P2e | Open | Open | Open | Open |
+| SP-03 | Track old and new support by channel. Require fresh evidence when history expires. | Ready | Verified | Replay | Adopt | Trial | F10 | Revision check | Open | P2e | Open | Open | Open | Open |
+| SP-04 | Reuse placement and local index pages across immutable revisions. | Ready | Verified | Replay | Adopt | Trial | F10 | Placement publication | Open | P2e | Open | Open | Open | Open |
+| SP-05 | Refine only changed support and exactly merge equal regions per property. | Ready | Verified | Replay | Adopt | Trial | F10 | Granite core | Open | P2e | Open | Open | Open | Open |
+| SP-06 | Store disjoint scalar records and summarize present support. Preserve known zero, absence and unavailable evidence. | Ready | Verified | Replay | Adopt | Trial | F10 | Granite core | Open | P2e | Open | Open | Open | Open |
+| SP-07 | Prune grouped bounds without changing underlying information. | Ready | Verified | Replay | Adopt | Trial | F10 | Bounds discovery | Open | P2e | Open | Open | Open | Open |
+| SP-08 | Generate closed bounds candidates with selectable sweep axis or hierarchy. Keep positive-volume overlap distinct. | Ready | Verified | Replay | Adopt | Trial | F10 | Bounds discovery | Open | P2e | Open | Open | Open | Open |
+| SP-09 | Compare signed prefix masking and inherited local offsets with full coordinates. | Trial | Verified | Replay | Reference | Trial | F10 | Signed address | Open | P2e | Open | Open | Open | Open |
+| SP-10 | Split and rejoin signed axes and map separate direction bits across zero. | Ready | Verified | Replay | Adopt | Trial | F10 | Signed address | Open | P2e | Open | Open | Open | Open |
+| SP-11 | Validate derived results against history, support and channel before publication and reuse. | Trial | Verified | Replay | Adopt | Trial | F10 | Revision check | Open | P2e | Open | Open | Open | Open |
+| SP-12 | Compare ordered, masked and packet rays through mixed shaped cells. | Trial | Verified | Replay | Reference | Control | Diagnostic / Shaped rays | Open | Open | P2e | Open | Open | Open | Open |
+| SP-13 | Compare known coverage, material predicates and six-neighbour masks on CPU and Vulkan. | Trial | Verified | Replay | Reference | Control | Diagnostic / Coverage masks | Open | Open | P2e | Open | Open | Open | Open |
+| SP-14 | Reuse exact prepared unit material for survey picking with direct fallback. | Ready | Verified | Live | Adopt | Trial | F10 / `--terrain` | Survey picking | Open | P2e | Open | Open | Open | Open |
 
 | ID | P2e source | Historical fixture | Active source | Independent control | Measurement and world evidence | Required combined check | Bound or blocker |
 |---|---|---|---|---|---|---|---|
@@ -67,20 +74,20 @@ Run [the generator](../scripts/c3_register.ps1) in Windows PowerShell with `-Upd
 
 **Geometry** uses shape providers and surface extraction. Inputs include domain poses, occupancy, material IDs and boundary evidence. Install actual providers at a stable site. Compare hits, openings and retained surfaces against the unchanged controls.
 
-| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| GEO-01 | Find nearest box, aligned grid and triangle hits with stable ties and incomplete evidence. | Ready | Verified | Replay | Adopt | Trial | F10 / `--clearing` | Nearest known surface | Open | P2e | Open |
-| GEO-02 | Measure open area and disjoint passages through rectangular support. | Ready | Verified | Replay | Adopt | Trial | F10 | Panel aperture | Open | P2e | Open |
-| GEO-03 | Reuse immutable obstacle hierarchies for finite segment and cross-domain occlusion queries. | Ready | Verified | Replay | Adopt | Trial | F10 | Panel aperture | Open | P2e | Open |
-| GEO-04 | Subtract an aligned volume into disjoint remnants and restore exact count. | Ready | Verified | Replay | Adopt | Trial | F10 | Cut and transaction | Open | P2e | Open |
-| GEO-05 | Encode aligned vertices as local offsets, allowing inclusive far boundaries. | Ready | Verified | Replay | Adopt | Trial | F10 | Cargo handoff | Open | P2e | Open |
-| GEO-06 | Inspect packed voxel materials and shaped stove boundaries through the native asset path. | Trial | Verified | Replay | Adopt | Trial | F10 / `--assets` | Cast iron probe | Open | P2e | Open |
-| GEO-07 | Extract visible faces and merge compatible quads while preserving sharp and shaped boundaries. | Trial | Verified | Replay | Adopt | Trial | F10 / `--assets` | Stove surface patches | Open | P2e | Open |
-| GEO-08 | Share geometry across instances and detach only the edited instance. | Trial | Verified | Replay | Adopt | Trial | F10 / `--yard` | Shared stove stock | Open | P2e | Open |
-| GEO-09 | Assemble pitched roofs, walls and floors from reusable placed components. | Trial | Verified | Replay | Merge | Trial | F10 / `--modular-cabin` | Modular cabin openings | Open | P2e | Open |
-| GEO-10 | Remove, move and reinsert an individual panel with retained material identity. | Trial | Verified | Replay | Merge | Trial | F10 / `--wall-trial` | Heated panel exchange | Open | P2e | Open |
-| GEO-11 | Cut partial solids and reuse oriented facets for hits, volume and appearance. | Trial | Verified | Replay | Reference | Trial | F10 | Faceted gouge | Open | P2e | Open |
-| GEO-12 | Cut and restore sculpted masonry and timber, including partial-cell scoops and coves. Rebuild affected surface blocks. | Trial | Verified | Replay | Adopt | Trial | F10 / `--sculpt` / `--sculpt-tree` / `--sculpt-tree-g2` | Masonry relief / Oak and shavings | Open | P2e | Open |
+| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified | Physical | Save | Remote |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| GEO-01 | Find nearest box, aligned grid and triangle hits with stable ties and incomplete evidence. | Ready | Verified | Replay | Adopt | Trial | F10 / `--clearing` | Nearest known surface | Open | P2e | Open | Open | Open | Open |
+| GEO-02 | Measure open area and disjoint passages through rectangular support. | Ready | Verified | Replay | Adopt | Trial | F10 | Panel aperture | Open | P2e | Open | Open | Open | Open |
+| GEO-03 | Reuse immutable obstacle hierarchies for finite segment and cross-domain occlusion queries. | Ready | Verified | Replay | Adopt | Trial | F10 | Panel aperture | Open | P2e | Open | Open | Open | Open |
+| GEO-04 | Subtract an aligned volume into disjoint remnants and restore exact count. | Ready | Verified | Replay | Adopt | Trial | F10 | Cut and transaction | Open | P2e | Open | Open | Open | Open |
+| GEO-05 | Encode aligned vertices as local offsets, allowing inclusive far boundaries. | Ready | Verified | Replay | Adopt | Trial | F10 | Cargo handoff | Open | P2e | Open | Open | Open | Open |
+| GEO-06 | Inspect packed voxel materials and shaped stove boundaries through the native asset path. | Trial | Verified | Replay | Adopt | Trial | F10 / `--assets` | Cast iron probe | Open | P2e | Open | Open | Open | Open |
+| GEO-07 | Extract visible faces and merge compatible quads while preserving sharp and shaped boundaries. | Trial | Verified | Replay | Adopt | Trial | F10 / `--assets` | Stove surface patches | Open | P2e | Open | Open | Open | Open |
+| GEO-08 | Share geometry across instances and detach only the edited instance. | Trial | Verified | Replay | Adopt | Trial | F10 / `--yard` | Shared stove stock | Open | P2e | Open | Open | Open | Open |
+| GEO-09 | Assemble pitched roofs, walls and floors from reusable placed components. | Trial | Verified | Replay | Merge | Trial | F10 / `--modular-cabin` | Modular cabin openings | Open | P2e | Open | Open | Open | Open |
+| GEO-10 | Remove, move and reinsert an individual panel with retained material identity. | Trial | Verified | Replay | Merge | Trial | F10 / `--wall-trial` | Heated panel exchange | Open | P2e | Open | Open | Open | Open |
+| GEO-11 | Cut partial solids and reuse oriented facets for hits, volume and appearance. | Trial | Verified | Replay | Reference | Trial | F10 | Faceted gouge | Open | P2e | Open | Open | Open | Open |
+| GEO-12 | Cut and restore sculpted masonry and timber, including partial-cell scoops and coves. Rebuild affected surface blocks. | Trial | Verified | Replay | Adopt | Trial | F10 / `--sculpt` / `--sculpt-tree` / `--sculpt-tree-g2` | Masonry relief / Oak and shavings | Open | P2e | Open | Open | Open | Open |
 
 | ID | P2e source | Historical fixture | Active source | Independent control | Measurement and world evidence | Required combined check | Bound or blocker |
 |---|---|---|---|---|---|---|---|
@@ -101,18 +108,18 @@ Run [the generator](../scripts/c3_register.ps1) in Windows PowerShell with `-Upd
 
 **Material ownership** uses assembly and stock transactions. Inputs include unique identities, support, density, receipts and energy. Commit transfers with the parent and receiving inventory. Check failure rollback and reload before exposing the operation.
 
-| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| MAT-01 | Transfer occupied material and excess energy into a newly identified detached domain. | Ready | Verified | Replay | Adopt | Trial | F10 / `--thermal-lab` | Hot seam | Open | P2e | Open |
-| MAT-02 | Track successive fragmentation, disjoint pieces and exact reattachment. | Ready | Verified | Replay | Adopt | Trial | F10 / `--thermal-lab` | Hot seam | Open | P2e | Open |
-| MAT-03 | Validate transaction overlap, budget and revisions before publishing edited parts. | Ready | Verified | Replay | Adopt | Trial | F10 | Cut and transaction | Open | P2e | Open |
-| MAT-04 | Share immutable local material state between publications. | Ready | Verified | Replay | Adopt | Trial | F10 | Cut and transaction | Open | P2e | Open |
-| MAT-05 | Place and recover finite cabin boards and change exposure through the result. | Trial | Verified | Replay | Merge | Trial | F10 / `--clearing` | Cabin boards | Open | P2e | Open |
-| MAT-06 | Harvest, split, carry and burn a measured wood supply. | Trial | Verified | Replay | Merge | Trial | F10 / `--clearing` | Timber to hearth | Open | P2e | Open |
-| MAT-07 | Carry the thermal state of a moved wall and exchange heat through its exposed faces. | Trial | Verified | Replay | Merge | Trial | F10 / `--wall-trial` | Movable wall / Heated panel exchange | Open | P2e | Open |
-| MAT-08 | Derive mass, centre and complete inertia tensor from occupied fragments and density. | Ready | Verified | Replay | Adopt | Trial | F10 | Compound inertia | Open | P2e | Open |
-| MAT-09 | Promote an intact receipt before localized heating and restore unique ownership. | Trial | Verified | Replay | Adopt | Trial | F10 | Hot stock | Open | P2e | Open |
-| MAT-10 | Recover exact clipped oak volume as shavings. Pack, reload, unpack and return it once. | Trial | Verified | Replay | Adopt | Trial | F10 / `--sculpt-tree` | Oak and shavings | Open | P2e | Open |
+| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified | Physical | Save | Remote |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| MAT-01 | Transfer occupied material and excess energy into a newly identified detached domain. | Ready | Verified | Replay | Adopt | Trial | F10 / `--thermal-lab` | Hot seam | Open | P2e | Open | Open | Open | Open |
+| MAT-02 | Track successive fragmentation, disjoint pieces and exact reattachment. | Ready | Verified | Replay | Adopt | Trial | F10 / `--thermal-lab` | Hot seam | Open | P2e | Open | Open | Open | Open |
+| MAT-03 | Validate transaction overlap, budget and revisions before publishing edited parts. | Ready | Verified | Replay | Adopt | Trial | F10 | Cut and transaction | Open | P2e | Open | Open | Open | Open |
+| MAT-04 | Share immutable local material state between publications. | Ready | Verified | Replay | Adopt | Trial | F10 | Cut and transaction | Open | P2e | Open | Open | Open | Open |
+| MAT-05 | Place and recover finite cabin boards and change exposure through the result. | Trial | Verified | Replay | Merge | Trial | F10 / `--clearing` | Cabin boards | Open | P2e | Open | Open | Open | Open |
+| MAT-06 | Harvest, split, carry and burn a measured wood supply. | Trial | Verified | Replay | Merge | World | Yard / F10 / `--clearing` | Timber to hearth | Workshop | Site | Open | Site | Site | Site |
+| MAT-07 | Carry the thermal state of a moved wall and exchange heat through its exposed faces. | Trial | Verified | Replay | Merge | Trial | F10 / `--wall-trial` | Movable wall / Heated panel exchange | Open | P2e | Open | Open | Open | Open |
+| MAT-08 | Derive mass, centre and complete inertia tensor from occupied fragments and density. | Ready | Verified | Replay | Adopt | Trial | F10 | Compound inertia | Open | P2e | Open | Open | Open | Open |
+| MAT-09 | Promote an intact receipt before localized heating and restore unique ownership. | Trial | Verified | Replay | Adopt | Trial | F10 | Hot stock | Open | P2e | Open | Open | Open | Open |
+| MAT-10 | Recover exact clipped oak volume as shavings. Pack, reload, unpack and return it once. | Trial | Verified | Replay | Adopt | Trial | F10 / `--sculpt-tree` | Oak and shavings | Open | P2e | Open | Open | Open | Open |
 
 | ID | P2e source | Historical fixture | Active source | Independent control | Measurement and world evidence | Required combined check | Bound or blocker |
 |---|---|---|---|---|---|---|---|
@@ -131,17 +138,17 @@ Run [the generator](../scripts/c3_register.ps1) in Windows PowerShell with `-Upd
 
 **Thermal exchange** uses solid and contact energy owners. Inputs include capacity, latent energy, facing areas and accepted heat. Schedule contacts and loss against finite stores. Publish temperatures with inventory and test extinction or separation.
 
-| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| HEAT-01 | Heat one corner while preserving unchanged occupancy and independent thermal regions. | Ready | Verified | Replay | Adopt | Trial | F10 / `--thermal-lab` | Localized heat | Open | P2e | Open |
-| HEAT-02 | Advance active heat links selectively and wake cold stores on arrival. | Ready | Verified | Replay | Adopt | Trial | F10 / `--heat-array` | Selective heat links | Open | P2e | Open |
-| HEAT-03 | Move plates between stacks and exchange heat through touching faces. | Trial | Verified | Replay | Merge | Trial | F10 / `--clearing` | Copper stack | Open | P2e | Open |
-| HEAT-04 | Debit finite fire output and track two-way contact with cabin air. | Trial | Verified | Replay | Merge | Trial | F10 / `--clearing` | Copper stack | Open | P2e | Open |
-| HEAT-05 | Exclude covered area from convective exchange and expose it on separation. | Ready | Verified | Replay | Adopt | Trial | F10 / `--copper` | Copper stack | Open | P2e | Open |
-| HEAT-06 | Estimate directional fire heating with geometric shielding. | Trial | Verified | Replay | Adopt | Trial | F10 / `--copper` | Copper stack | Open | P2e | Open |
-| HEAT-07 | Exchange thermal radiation between separated hot solids after extinction. | Trial | Verified | Replay | Adopt | Trial | F10 / `--afterheat` | Finite forge | Open | P2e | Open |
-| HEAT-08 | Track melting and solidification at a transition temperature while preserving latent heat. | Ready | Verified | Replay | Adopt | Trial | F10 / `--forge` | Finite forge | Open | P2e | Open |
-| HEAT-09 | Route heat through iron range plates and a movable pan. | Trial | Verified | Replay | Merge | Trial | F10 / `--range` | Cabin range | Open | P2e | Open |
+| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified | Physical | Save | Remote |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| HEAT-01 | Heat one corner while preserving unchanged occupancy and independent thermal regions. | Ready | Verified | Replay | Adopt | Trial | F10 / `--thermal-lab` | Localized heat | Open | P2e | Open | Open | Open | Open |
+| HEAT-02 | Advance active heat links selectively and wake cold stores on arrival. | Ready | Verified | Replay | Adopt | Trial | F10 / `--heat-array` | Selective heat links | Open | P2e | Open | Open | Open | Open |
+| HEAT-03 | Move plates between stacks and exchange heat through touching faces. | Trial | Verified | Replay | Merge | Trial | F10 / `--clearing` | Copper stack | Open | P2e | Open | Open | Open | Open |
+| HEAT-04 | Debit finite fire output and track two-way contact with cabin air. | Trial | Verified | Replay | Merge | World | Yard / F10 / `--clearing` | Copper stack | Workshop | Site | Open | Site | Site | Site |
+| HEAT-05 | Exclude covered area from convective exchange and expose it on separation. | Ready | Verified | Replay | Adopt | Trial | F10 / `--copper` | Copper stack | Open | P2e | Open | Open | Open | Open |
+| HEAT-06 | Estimate directional fire heating with geometric shielding. | Trial | Verified | Replay | Adopt | Trial | F10 / `--copper` | Copper stack | Open | P2e | Open | Open | Open | Open |
+| HEAT-07 | Exchange thermal radiation between separated hot solids after extinction. | Trial | Verified | Replay | Adopt | Trial | F10 / `--afterheat` | Finite forge | Open | P2e | Open | Open | Open | Open |
+| HEAT-08 | Track melting and solidification at a transition temperature while preserving latent heat. | Ready | Verified | Replay | Adopt | Trial | F10 / `--forge` | Finite forge | Open | P2e | Open | Open | Open | Open |
+| HEAT-09 | Route heat through iron range plates and a movable pan. | Trial | Verified | Replay | Merge | World | Yard / F10 / `--range` | Cabin range | Workshop | Site | Open | Site | Site | Site |
 
 | ID | P2e source | Historical fixture | Active source | Independent control | Measurement and world evidence | Required combined check | Bound or blocker |
 |---|---|---|---|---|---|---|---|
@@ -159,17 +166,17 @@ Run [the generator](../scripts/c3_register.ps1) in Windows PowerShell with `-Upd
 
 **Combustion** uses fuel, smoke and opening flow. Inputs include charge, oxygen, enthalpy, obstacles and outside conditions. Place the burning source and connected air on one clock. Check material, soot and heat after departure and return.
 
-| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| FIRE-01 | Balance signed opening flow from measured geometry, wind and flue conditions. | Trial | Verified | Replay | Merge | Trial | F10 / `--clearing` | Hearth ventilation | Open | P2e | Open |
-| FIRE-02 | Transfer smoke, oxygen and enthalpy between upper and lower air layers. | Trial | Verified | Replay | Reference | Trial | F10 / `--clearing` | Breathing height | Open | P2e | Open |
-| FIRE-03 | Sample breathing, visibility and heat at eye height without modifying the air. | Trial | Verified | Replay | Adopt | Trial | F10 / `--clearing` | Breathing height | Open | P2e | Open |
-| FIRE-04 | Release finite tracer through openings and permit wind-driven re-entry. | Trial | Verified | Replay | Merge | Trial | F10 / `--clearing` | Hearth ventilation | Open | P2e | Open |
-| FIRE-05 | Limit heat and smoke output by oxygen supply and recover after ventilation. | Trial | Verified | Replay | Adopt | Trial | F10 / `--clearing` | Cabin range | Open | P2e | Open |
-| FIRE-06 | Advect aerosol around obstructions into a neighbouring site. | Trial | Verified | Replay | Adopt | Trial | F10 / `--ridge` | Ridge neighbours | Open | P2e | Open |
-| FIRE-07 | Solve linked pressures and transport finite quantities across connected rooms. | Trial | Verified | Replay | Reference | Trial | F10 / `--ridge` | Ridge neighbours | Open | P2e | Open |
-| FIRE-08 | Share outdoor obstruction and inlet searches across many active buildings. | Trial | Verified | Replay | Merge | Trial | F10 / `--village` | Village inlets | Open | P2e | Open |
-| FIRE-09 | Consume fuel by mass, apportion power and export soot under a declared burner model. | Ready | Verified | Replay | Adopt | Trial | F10 / `--wood-fire` | Equal wood charges | Open | P2e | Open |
+| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified | Physical | Save | Remote |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| FIRE-01 | Balance signed opening flow from measured geometry, wind and flue conditions. | Trial | Verified | Replay | Merge | World | Yard / F10 / `--clearing` | Hearth ventilation | Workshop | Site | Open | Site | Site | Site |
+| FIRE-02 | Transfer smoke, oxygen and enthalpy between upper and lower air layers. | Trial | Verified | Replay | Reference | World | Yard / F10 / `--clearing` | Breathing height | Workshop | Site | Open | Site | Site | Site |
+| FIRE-03 | Sample breathing, visibility and heat at eye height without modifying the air. | Trial | Verified | Replay | Adopt | Trial | F10 / `--clearing` | Breathing height | Open | P2e | Open | Open | Open | Open |
+| FIRE-04 | Release finite tracer through openings and permit wind-driven re-entry. | Trial | Verified | Replay | Merge | World | Yard / F10 / `--clearing` | Hearth ventilation | Workshop | Site | Open | Site | Site | Site |
+| FIRE-05 | Limit heat and smoke output by oxygen supply and recover after ventilation. | Trial | Verified | Replay | Adopt | World | Yard / F10 / `--clearing` | Cabin range | Workshop | Site | Open | Site | Site | Site |
+| FIRE-06 | Advect aerosol around obstructions into a neighbouring site. | Trial | Verified | Replay | Adopt | Trial | F10 / `--ridge` | Ridge neighbours | Open | P2e | Open | Open | Open | Open |
+| FIRE-07 | Solve linked pressures and transport finite quantities across connected rooms. | Trial | Verified | Replay | Reference | Trial | F10 / `--ridge` | Ridge neighbours | Open | P2e | Open | Open | Open | Open |
+| FIRE-08 | Share outdoor obstruction and inlet searches across many active buildings. | Trial | Verified | Replay | Merge | Trial | F10 / `--village` | Village inlets | Open | P2e | Open | Open | Open | Open |
+| FIRE-09 | Consume fuel by mass, apportion power and export soot under a declared burner model. | Ready | Verified | Replay | Adopt | Trial | F10 / `--wood-fire` | Equal wood charges | Open | P2e | Open | Open | Open | Open |
 
 | ID | P2e source | Historical fixture | Active source | Independent control | Measurement and world evidence | Required combined check | Bound or blocker |
 |---|---|---|---|---|---|---|---|
@@ -187,30 +194,30 @@ Run [the generator](../scripts/c3_register.ps1) in Windows PowerShell with `-Upd
 
 **Atmosphere** uses carrier, pressure and scalar solvers. Inputs include boundary geometry, resolution, conserved scalars and external forcing. Give each comparison its declared support and boundaries. Advance without a viewer and compare recovered inventories.
 
-| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| AIR-01 | Advance wind, buoyant flow and smoke around placed panels without room labels. | Trial | Verified | Replay | Adopt | Trial | F10 / `--draft` | Panel box and flue | Open | P2e | Open |
-| AIR-02 | Prepare reachable neighbours before front arrival and recover coarse support on cooldown. | Trial | Verified | Replay | Merge | Trial | F10 / `--draft` | Plume front and recovery | Open | P2e | Open |
-| AIR-03 | Keep ambient support implicit, evolve coarse cells, rebuild local interfaces and recover sparse state on restart. | Trial | Verified | Replay | Merge | Trial | F10 | Sparse and packed air | Open | P2e | Open |
-| AIR-04 | Keep packed regional pages stable across unrelated edits and wake pressure work locally. | Trial | Verified | Replay | Merge | Trial | F10 | Sparse and packed air | Open | P2e | Open |
-| AIR-05 | Use variation, hysteresis and reusable local graphs to refine and condense gas and heat. | Trial | Verified | Replay | Reference | Trial | F10 | Adaptive patches | Open | P2e | Open |
-| AIR-06 | Transport smoke on its own partition across carrier resolutions, retaining fine plumes where needed. | Trial | Verified | Replay | Adopt | Trial | F10 / `--air-lab` | Independent soot | Open | P2e | Open |
-| AIR-07 | Refine thermal state independently and account for series resistance across unequal cell sizes. | Trial | Verified | Replay | Reference | Trial | F10 / `--air-lab` | Thermal interfaces | Open | P2e | Open |
-| AIR-08 | Retire inactive patches and shorten qualified local pressure work. | Trial | Verified | Replay | Reference | Trial | F10 | Adaptive patches | Open | P2e | Open |
-| AIR-09 | Compile installed sheets through both clients and exchange air heat with independently owned panels. | Trial | Verified | Replay | Adopt | Trial | F10 / `--air-lab` | Three air models | Open | P2e | Open |
-| AIR-10 | Cache pressure evidence and requalify changed regions. | Trial | Verified | Replay | Reference | Trial | F10 | Pressure evidence | Open | P2e | Open |
-| AIR-11 | Represent uniform wind implicitly and project local corrections around barriers. | Trial | Verified | Replay | Adopt | Trial | F10 | Wind and barrier | Open | P2e | Open |
-| AIR-12 | Use accepted heat to drive pressure, retaining a qualified projection basis. | Trial | Verified | Replay | Merge | Trial | F10 | Thermal projection | Open | P2e | Open |
-| AIR-13 | Share sparse exterior heat and soot, adapt child support and retain neighbour addresses across edits. | Trial | Verified | Replay | Merge | Trial | F10 | Exterior plume | Open | P2e | Open |
-| AIR-14 | Translate analytical passive smoke support in uniform wind and clip departing mass. | Trial | Verified | Replay | Reference | Trial | F10 | Passive tracer | Open | P2e | Open |
-| AIR-15 | Choose movement resolution independently of stored gas support. | Trial | Verified | Replay | Merge | Trial | F10 | Movement resolution | Open | P2e | Open |
-| AIR-16 | Transport oxygen deficit, throttle finite charges and couple wall films to shared air. | Trial | Verified | Replay | Adopt | Trial | F10 / `--air-lab` | Three air models | Open | P2e | Open |
-| AIR-17 | Vary panel material, opening fraction, height and chimney length while retaining parked stock. | Trial | Verified | Replay | Adopt | Trial | F10 / `--air-lab` | Three air models | Open | P2e | Open |
-| AIR-18 | Distinguish carried from mixed flux and apply separate local heat and soot mixing on sparse faces. | Trial | Verified | Replay | Adopt | Trial | F10 / `--air-lab` | Sparse mixing | Open | P2e | Open |
-| AIR-19 | Group oxygen deficits by common address while retaining conservative split and merge. | Trial | Verified | Replay | Adopt | Trial | F10 | Oxygen grouping | Open | P2e | Open |
-| AIR-20 | Resolve wind, shelter and reversal through an excavated roof in actual geology. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Gully roof | Open | P2e | Open |
-| AIR-21 | Discover dry air connections and move a finite pulse through a shuttered limestone gallery. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Limestone gallery | Open | P2e | Open |
-| AIR-22 | Regional cloud, rain, snow, ice and thaw. | Trial | Verified | Replay | Adopt | Trial | F10 | Regional front | Open | P2e | Open |
+| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified | Physical | Save | Remote |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| AIR-01 | Advance wind, buoyant flow and smoke around placed panels without room labels. | Trial | Verified | Replay | Adopt | Trial | F10 / `--draft` | Panel box and flue | Open | P2e | Open | Open | Open | Open |
+| AIR-02 | Prepare reachable neighbours before front arrival and recover coarse support on cooldown. | Trial | Verified | Replay | Merge | Trial | F10 / `--draft` | Plume front and recovery | Open | P2e | Open | Open | Open | Open |
+| AIR-03 | Keep ambient support implicit, evolve coarse cells, rebuild local interfaces and recover sparse state on restart. | Trial | Verified | Replay | Merge | Trial | F10 | Sparse and packed air | Open | P2e | Open | Open | Open | Open |
+| AIR-04 | Keep packed regional pages stable across unrelated edits and wake pressure work locally. | Trial | Verified | Replay | Merge | Trial | F10 | Sparse and packed air | Open | P2e | Open | Open | Open | Open |
+| AIR-05 | Use variation, hysteresis and reusable local graphs to refine and condense gas and heat. | Trial | Verified | Replay | Reference | Trial | F10 | Adaptive patches | Open | P2e | Open | Open | Open | Open |
+| AIR-06 | Transport smoke on its own partition across carrier resolutions, retaining fine plumes where needed. | Trial | Verified | Replay | Adopt | Trial | F10 / `--air-lab` | Independent soot | Open | P2e | Open | Open | Open | Open |
+| AIR-07 | Refine thermal state independently and account for series resistance across unequal cell sizes. | Trial | Verified | Replay | Reference | Trial | F10 / `--air-lab` | Thermal interfaces | Open | P2e | Open | Open | Open | Open |
+| AIR-08 | Retire inactive patches and shorten qualified local pressure work. | Trial | Verified | Replay | Reference | Trial | F10 | Adaptive patches | Open | P2e | Open | Open | Open | Open |
+| AIR-09 | Compile installed sheets through both clients and exchange air heat with independently owned panels. | Trial | Verified | Replay | Adopt | Trial | F10 / `--air-lab` | Three air models | Open | P2e | Open | Open | Open | Open |
+| AIR-10 | Cache pressure evidence and requalify changed regions. | Trial | Verified | Replay | Reference | Trial | F10 | Pressure evidence | Open | P2e | Open | Open | Open | Open |
+| AIR-11 | Represent uniform wind implicitly and project local corrections around barriers. | Trial | Verified | Replay | Adopt | Trial | F10 | Wind and barrier | Open | P2e | Open | Open | Open | Open |
+| AIR-12 | Use accepted heat to drive pressure, retaining a qualified projection basis. | Trial | Verified | Replay | Merge | Trial | F10 | Thermal projection | Open | P2e | Open | Open | Open | Open |
+| AIR-13 | Share sparse exterior heat and soot, adapt child support and retain neighbour addresses across edits. | Trial | Verified | Replay | Merge | Trial | F10 | Exterior plume | Open | P2e | Open | Open | Open | Open |
+| AIR-14 | Translate analytical passive smoke support in uniform wind and clip departing mass. | Trial | Verified | Replay | Reference | Trial | F10 | Passive tracer | Open | P2e | Open | Open | Open | Open |
+| AIR-15 | Choose movement resolution independently of stored gas support. | Trial | Verified | Replay | Merge | Trial | F10 | Movement resolution | Open | P2e | Open | Open | Open | Open |
+| AIR-16 | Transport oxygen deficit, throttle finite charges and couple wall films to shared air. | Trial | Verified | Replay | Adopt | Trial | F10 / `--air-lab` | Three air models | Open | P2e | Open | Open | Open | Open |
+| AIR-17 | Vary panel material, opening fraction, height and chimney length while retaining parked stock. | Trial | Verified | Replay | Adopt | Trial | F10 / `--air-lab` | Three air models | Open | P2e | Open | Open | Open | Open |
+| AIR-18 | Distinguish carried from mixed flux and apply separate local heat and soot mixing on sparse faces. | Trial | Verified | Replay | Adopt | Trial | F10 / `--air-lab` | Sparse mixing | Open | P2e | Open | Open | Open | Open |
+| AIR-19 | Group oxygen deficits by common address while retaining conservative split and merge. | Trial | Verified | Replay | Adopt | Trial | F10 | Oxygen grouping | Open | P2e | Open | Open | Open | Open |
+| AIR-20 | Resolve wind, shelter and reversal through an excavated roof in actual geology. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Gully roof | Open | P2e | Open | Open | Open | Open |
+| AIR-21 | Discover dry air connections and move a finite pulse through a shuttered limestone gallery. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Limestone gallery | Open | P2e | Open | Open | Open | Open |
+| AIR-22 | Regional cloud, rain, snow, ice and thaw. | Trial | Verified | Replay | Adopt | Trial | F10 | Regional front | Open | P2e | Open | Open | Open | Open |
 
 | ID | P2e source | Historical fixture | Active source | Independent control | Measurement and world evidence | Required combined check | Bound or blocker |
 |---|---|---|---|---|---|---|---|
@@ -241,19 +248,19 @@ Run [the generator](../scripts/c3_register.ps1) in Windows PowerShell with `-Upd
 
 **Atmospheric scheduling** uses activation and solver work selection. Inputs include pressure evidence, arrival times, directed links and accepted inputs. Expose actual work and wake counts for the scheduled owner alongside a matched eager run.
 
-| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| STEP-01 | Retain local active work and compare with full scans over long histories. | Trial | Verified | Replay | Merge | Trial | F10 | Incremental routes | Open | P2e | Open |
-| STEP-02 | Stage only changed outputs and prepare routes and outgoing fractions for reuse. | Trial | Verified | Replay | Merge | Trial | F10 | Incremental routes | Open | P2e | Open |
-| STEP-03 | Hold weak movement for bounded intervals and distribute renewal times. | Trial | Verified | Replay | Merge | Trial | F10 | Scheduled residuals | Open | P2e | Open |
-| STEP-04 | Repair routes near a new record including reciprocal neighbours. | Trial | Verified | Replay | Merge | Trial | F10 | Incremental routes | Open | P2e | Open |
-| STEP-05 | Defer qualified scalar updates, preserving passive reads and settlement before invalidation. | Trial | Verified | Replay | Merge | Trial | F10 | Deferred movement | Open | P2e | Open |
-| STEP-06 | Reuse equivalent projections and solve connected pressure regions through one qualified operator. | Trial | Verified | Replay | Merge | Trial | F10 | Scheduled residuals | Open | P2e | Open |
-| STEP-07 | Combine selected optimizations under a named profile while preserving a separate reference and remote activity. | Trial | Verified | Replay | Adopt | Trial | F10 | Scheduled residuals | Open | P2e | Open |
-| STEP-08 | Restore matched physical histories with pressure evidence where needed. View each model passively. | Trial | Verified | Replay | Merge | Trial | F10 / `--air-lab` | Restore pressure history | Open | P2e | Open |
-| STEP-09 | Split advances at scheduled inputs and separate physical rate from host frames. | Trial | Verified | Replay | Adopt | Trial | F10 | Cadence and events | Open | P2e | Open |
-| STEP-10 | Wake block-owned transfers on arrivals with an indexed fallback for dense work. | Trial | Verified | Replay | Merge | Trial | F10 | Delivery events | Open | P2e | Open |
-| STEP-11 | Refresh movement independently from transported properties and shorten holds on thermal change. | Trial | Verified | Replay | Merge | Trial | F10 | Deferred movement | Open | P2e | Open |
+| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified | Physical | Save | Remote |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| STEP-01 | Retain local active work and compare with full scans over long histories. | Trial | Verified | Replay | Merge | Trial | F10 | Incremental routes | Open | P2e | Open | Open | Open | Open |
+| STEP-02 | Stage only changed outputs and prepare routes and outgoing fractions for reuse. | Trial | Verified | Replay | Merge | Trial | F10 | Incremental routes | Open | P2e | Open | Open | Open | Open |
+| STEP-03 | Hold weak movement for bounded intervals and distribute renewal times. | Trial | Verified | Replay | Merge | Trial | F10 | Scheduled residuals | Open | P2e | Open | Open | Open | Open |
+| STEP-04 | Repair routes near a new record including reciprocal neighbours. | Trial | Verified | Replay | Merge | Trial | F10 | Incremental routes | Open | P2e | Open | Open | Open | Open |
+| STEP-05 | Defer qualified scalar updates, preserving passive reads and settlement before invalidation. | Trial | Verified | Replay | Merge | Trial | F10 | Deferred movement | Open | P2e | Open | Open | Open | Open |
+| STEP-06 | Reuse equivalent projections and solve connected pressure regions through one qualified operator. | Trial | Verified | Replay | Merge | Trial | F10 | Scheduled residuals | Open | P2e | Open | Open | Open | Open |
+| STEP-07 | Combine selected optimizations under a named profile while preserving a separate reference and remote activity. | Trial | Verified | Replay | Adopt | Trial | F10 | Scheduled residuals | Open | P2e | Open | Open | Open | Open |
+| STEP-08 | Restore matched physical histories with pressure evidence where needed. View each model passively. | Trial | Verified | Replay | Merge | Trial | F10 / `--air-lab` | Restore pressure history | Open | P2e | Open | Open | Open | Open |
+| STEP-09 | Split advances at scheduled inputs and separate physical rate from host frames. | Trial | Verified | Replay | Adopt | Trial | F10 | Cadence and events | Open | P2e | Open | Open | Open | Open |
+| STEP-10 | Wake block-owned transfers on arrivals with an indexed fallback for dense work. | Trial | Verified | Replay | Merge | Trial | F10 | Delivery events | Open | P2e | Open | Open | Open | Open |
+| STEP-11 | Refresh movement independently from transported properties and shorten holds on thermal change. | Trial | Verified | Replay | Merge | Trial | F10 | Deferred movement | Open | P2e | Open | Open | Open | Open |
 
 | ID | P2e source | Historical fixture | Active source | Independent control | Measurement and world evidence | Required combined check | Bound or blocker |
 |---|---|---|---|---|---|---|---|
@@ -273,39 +280,39 @@ Run [the generator](../scripts/c3_register.ps1) in Windows PowerShell with `-Upd
 
 **Water** uses stores, flow and in-flight transfers. Inputs include finite mass, energy, signed current, geometry and recipient ownership. Connect the named stores and crossings to the authority. Preserve pending delivery on reset, unload and replay.
 
-| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| WATER-01 | Catch rain only on exposed receiving area, regardless of camera location. | Trial | Verified | Replay | Merge | Trial | F10 / `--range` | Rain collector | Open | P2e | Open |
-| WATER-02 | Carry sensible heat, boil a finite pool, debit latent energy and reach dry-out. | Trial | Verified | Replay | Adopt | Trial | F10 / `--range` | Cabin range | Open | P2e | Open |
-| WATER-03 | Accumulate vapour and condense it on a cool pane with a wet film. | Trial | Verified | Replay | Merge | Trial | F10 / `--range` | Wet window | Open | P2e | Open |
-| WATER-04 | Collect runoff from a wet pane into movable vessels and distinguish miss, overflow and controlled pour. | Trial | Verified | Replay | Adopt | Trial | F10 / `--range` | Wet window | Open | P2e | Open |
-| WATER-05 | Discharge by head through an aperture until liquid falls to the outlet elevation. | Trial | Verified | Replay | Adopt | Trial | F10 / `--range` | Gravity feed | Open | P2e | Open |
-| WATER-06 | Derive level, depth and hydrostatic pressure from one inventory and an irregular capacity curve. | Ready | Verified | Replay | Adopt | Trial | F10 | Irregular basin | Open | P2e | Open |
-| WATER-07 | Transport finite water and heat through flight, ledge interception, wet fronts and spill. | Trial | Verified | Replay | Adopt | Trial | F10 / `--spill-lab` | Split spillway | Open | P2e | Open |
-| WATER-08 | Qualify a settled representation with signed corrections and wake back to detailed flow. | Trial | Verified | Replay | Adopt | Trial | F10 | Settling spill | Open | P2e | Open |
-| WATER-09 | Track ordered thermal contents in a primed pipe under reversible head. | Trial | Verified | Replay | Adopt | Trial | F10 / `--pipe-lab` | Warm pulse line | Open | P2e | Open |
-| WATER-10 | Exchange water between moving vessels and apply the changing gravitational load to a lever. | Trial | Verified | Replay | Merge | Trial | F10 / `--lever-lab` | Moving water lever | Open | P2e | Open |
-| WATER-11 | Fill finite terrain patches, route downhill water and split or reconnect a flat pool after edits. | Trial | Verified | Live | Adopt | Trial | F10 / `--natural-water-lab` | Valley and falls | Open | P2e | Open |
-| WATER-12 | Carry finite batches through a waterfall and detect an edited landing during flight. | Trial | Verified | Live | Adopt | Trial | F10 / `--natural-water-lab` | Valley and falls | Open | P2e | Open |
-| WATER-13 | Carry signed momentum, mass and heat in a reach through backwater, gate closure and reversal. | Trial | Verified | Replay | Adopt | Trial | F10 / `--natural-water-lab` | Dynamic flume | Open | P2e | Open |
-| WATER-14 | Translate a material assembly vertically, exclude displaced volume and route excess over the rim. | Ready | Verified | Replay | Adopt | Trial | F10 / `--natural-water-lab` | Guided buoyancy | Open | P2e | Open |
-| WATER-15 | Reverse a signed current at a finite warm basin and route overflow once. | Trial | Verified | Replay | Adopt | Trial | F10 / `--natural-water-lab` | Warm basin junction | Open | P2e | Open |
-| WATER-16 | Rotate, ground, intercept and release moving stock. A lodged body restricts flow. | Trial | Verified | Replay | Adopt | Trial | F10 / `--natural-water-lab` | Log and obstruction | Open | P2e | Open |
-| WATER-17 | Resume a release in flight at the same tick after observer paging and checkpoint replacement. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Twin pool transfer | Open | P2e | Open |
-| WATER-18 | Breach a shared rim, seal it and open a second route. Reverse flow by changing the receiving head. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Two basins and a rim | Open | P2e | Open |
-| WATER-19 | Unload two hydraulic regions during a fall, then reload either first without double delivery. | Trial | Verified | Replay | Adopt | Trial | F10 | Twin pool transfer | Open | P2e | Open |
-| WATER-20 | Carry finite water across an editable V-shaped sill between a sloping dish and a rectangular receiver. | Trial | Verified | Live | Reference | Trial | F10 / `--terrain` | Limestone arch / High tailwater at the arch | Open | P2e | Open |
-| WATER-21 | Carry current down an excavated reach, raise a dam, release or divert the flow and spill over a natural sill. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Excavated reach | Open | P2e | Open |
-| WATER-22 | Cut a V in a closed limestone arch specimen and exchange water in either direction with a lower basin. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Limestone arch / High tailwater at the arch | Open | P2e | Open |
-| WATER-23 | Move a finite charge through shaped wall cuts, restore wet rock and separate the pools. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Flooded chamber | Open | P2e | Open |
-| WATER-24 | Discover a spill between natural depressions, lower and restore it with water present. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | High tarns | Open | P2e | Open |
-| WATER-25 | Retain in-flight inventory and axial momentum on a sloped wash through closure, diversion and reversal. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Dry Fork junction | Open | P2e | Open |
-| WATER-26 | Exchange moving water between the wash, a branch, a receiving bowl and a floodplain over an editable crest. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Dry Fork junction | Open | P2e | Open |
-| WATER-27 | Discover depressions and spill passes and divert finite water through a cut. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Hollow drainage | Open | P2e | Open |
-| WATER-28 | Advance a wet frontier across regional water owners with stable transfer addresses. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Hollow drainage | Open | P2e | Open |
-| WATER-29 | Find a natural pass, transfer across sixteen sheets and account for wet earthworks. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Crown earthworks | Open | P2e | Open |
-| WATER-30 | Wind waves and opposing layer currents. | Trial | Verified | Replay | Adopt | Trial | F10 | Wind waves | Open | P2e | Open |
-| WATER-31 | Free pitch and two-way displacement in a river. | Trial | Verified | Replay | Adopt | Trial | F10 | Pitching beam | Open | P2e | Open |
+| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified | Physical | Save | Remote |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| WATER-01 | Catch rain only on exposed receiving area, regardless of camera location. | Trial | Verified | Replay | Merge | Trial | F10 / `--range` | Rain collector | Open | P2e | Open | Open | Open | Open |
+| WATER-02 | Carry sensible heat, boil a finite pool, debit latent energy and reach dry-out. | Trial | Verified | Replay | Adopt | World | Yard / F10 / `--range` | Cabin range | Workshop | Site | Open | Site | Site | Site |
+| WATER-03 | Accumulate vapour and condense it on a cool pane with a wet film. | Trial | Verified | Replay | Merge | Trial | F10 / `--range` | Wet window | Open | P2e | Open | Open | Open | Open |
+| WATER-04 | Collect runoff from a wet pane into movable vessels and distinguish miss, overflow and controlled pour. | Trial | Verified | Replay | Adopt | World | Yard / F10 / `--range` | Wet window | Workshop | Site | Open | Site | Site | Site |
+| WATER-05 | Discharge by head through an aperture until liquid falls to the outlet elevation. | Trial | Verified | Replay | Adopt | World | Yard / F10 / `--range` | Gravity feed | Workshop | Site | Open | Site | Site | Site |
+| WATER-06 | Derive level, depth and hydrostatic pressure from one inventory and an irregular capacity curve. | Ready | Verified | Replay | Adopt | Trial | F10 | Irregular basin | Open | P2e | Open | Open | Open | Open |
+| WATER-07 | Transport finite water and heat through flight, ledge interception, wet fronts and spill. | Trial | Verified | Replay | Adopt | Trial | F10 / `--spill-lab` | Split spillway | Open | P2e | Open | Open | Open | Open |
+| WATER-08 | Qualify a settled representation with signed corrections and wake back to detailed flow. | Trial | Verified | Replay | Adopt | Trial | F10 | Settling spill | Open | P2e | Open | Open | Open | Open |
+| WATER-09 | Track ordered thermal contents in a primed pipe under reversible head. | Trial | Verified | Replay | Adopt | Trial | F10 / `--pipe-lab` | Warm pulse line | Open | P2e | Open | Open | Open | Open |
+| WATER-10 | Exchange water between moving vessels and apply the changing gravitational load to a lever. | Trial | Verified | Replay | Merge | Trial | F10 / `--lever-lab` | Moving water lever | Open | P2e | Open | Open | Open | Open |
+| WATER-11 | Fill finite terrain patches, route downhill water and split or reconnect a flat pool after edits. | Trial | Verified | Live | Adopt | Trial | F10 / `--natural-water-lab` | Valley and falls | Open | P2e | Open | Open | Open | Open |
+| WATER-12 | Carry finite batches through a waterfall and detect an edited landing during flight. | Trial | Verified | Live | Adopt | Trial | F10 / `--natural-water-lab` | Valley and falls | Open | P2e | Open | Open | Open | Open |
+| WATER-13 | Carry signed momentum, mass and heat in a reach through backwater, gate closure and reversal. | Trial | Verified | Replay | Adopt | Trial | F10 / `--natural-water-lab` | Dynamic flume | Open | P2e | Open | Open | Open | Open |
+| WATER-14 | Translate a material assembly vertically, exclude displaced volume and route excess over the rim. | Ready | Verified | Replay | Adopt | Trial | F10 / `--natural-water-lab` | Guided buoyancy | Open | P2e | Open | Open | Open | Open |
+| WATER-15 | Reverse a signed current at a finite warm basin and route overflow once. | Trial | Verified | Replay | Adopt | Trial | F10 / `--natural-water-lab` | Warm basin junction | Open | P2e | Open | Open | Open | Open |
+| WATER-16 | Rotate, ground, intercept and release moving stock. A lodged body restricts flow. | Trial | Verified | Replay | Adopt | Trial | F10 / `--natural-water-lab` | Log and obstruction | Open | P2e | Open | Open | Open | Open |
+| WATER-17 | Resume a release in flight at the same tick after observer paging and checkpoint replacement. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Twin pool transfer | Open | P2e | Open | Open | Open | Open |
+| WATER-18 | Breach a shared rim, seal it and open a second route. Reverse flow by changing the receiving head. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Two basins and a rim | Open | P2e | Open | Open | Open | Open |
+| WATER-19 | Unload two hydraulic regions during a fall, then reload either first without double delivery. | Trial | Verified | Replay | Adopt | Trial | F10 | Twin pool transfer | Open | P2e | Open | Open | Open | Open |
+| WATER-20 | Carry finite water across an editable V-shaped sill between a sloping dish and a rectangular receiver. | Trial | Verified | Live | Reference | Trial | F10 / `--terrain` | Limestone arch / High tailwater at the arch | Open | P2e | Open | Open | Open | Open |
+| WATER-21 | Carry current down an excavated reach, raise a dam, release or divert the flow and spill over a natural sill. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Excavated reach | Open | P2e | Open | Open | Open | Open |
+| WATER-22 | Cut a V in a closed limestone arch specimen and exchange water in either direction with a lower basin. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Limestone arch / High tailwater at the arch | Open | P2e | Open | Open | Open | Open |
+| WATER-23 | Move a finite charge through shaped wall cuts, restore wet rock and separate the pools. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Flooded chamber | Open | P2e | Open | Open | Open | Open |
+| WATER-24 | Discover a spill between natural depressions, lower and restore it with water present. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | High tarns | Open | P2e | Open | Open | Open | Open |
+| WATER-25 | Retain in-flight inventory and axial momentum on a sloped wash through closure, diversion and reversal. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Dry Fork junction | Open | P2e | Open | Open | Open | Open |
+| WATER-26 | Exchange moving water between the wash, a branch, a receiving bowl and a floodplain over an editable crest. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Dry Fork junction | Open | P2e | Open | Open | Open | Open |
+| WATER-27 | Discover depressions and spill passes and divert finite water through a cut. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Hollow drainage | Open | P2e | Open | Open | Open | Open |
+| WATER-28 | Advance a wet frontier across regional water owners with stable transfer addresses. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Hollow drainage | Open | P2e | Open | Open | Open | Open |
+| WATER-29 | Find a natural pass, transfer across sixteen sheets and account for wet earthworks. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Crown earthworks | Open | P2e | Open | Open | Open | Open |
+| WATER-30 | Wind waves and opposing layer currents. | Trial | Verified | Replay | Adopt | Trial | F10 | Wind waves | Open | P2e | Open | Open | Open | Open |
+| WATER-31 | Free pitch and two-way displacement in a river. | Trial | Verified | Replay | Adopt | Trial | F10 | Pitching beam | Open | P2e | Open | Open | Open | Open |
 
 | ID | P2e source | Historical fixture | Active source | Independent control | Measurement and world evidence | Required combined check | Bound or blocker |
 |---|---|---|---|---|---|---|---|
@@ -345,21 +352,21 @@ Run [the generator](../scripts/c3_register.ps1) in Windows PowerShell with `-Upd
 
 **Rigid motion** uses body integration, support and contact. Inputs include mass, frames, witnesses, impulses and changing supports. Publish body poses with their material revision. Test cuts, wakes or release across an unattended interval.
 
-| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| RIG-01 | Slide translating blocks under load, transmit momentum, remove support and retain qualified rest. | Trial | Verified | Replay | Reference | Trial | F10 / `--block-lab` | Loaded shelf | Open | P2e | Open |
-| RIG-02 | Exchange spin and translation through friction on a track. | Trial | Verified | Replay | Reference | Trial | F10 / `--traction-lab` | Spinning discs | Open | P2e | Open |
-| RIG-03 | Advance free translation, gravity, rotation, forces and moments at a body’s centre of mass. | Ready | Verified | Replay | Reference | Trial | F10 | Spinning cuboid | Open | P2e | Open |
-| RIG-04 | Resolve plane support and pair impulses with restitution and friction. | Ready | Verified | Replay | Reference | Trial | F10 | Bounce and collision | Open | P2e | Open |
-| RIG-05 | Sweep fast spheres under common gravity and solve simultaneous contact groups. | Trial | Verified | Replay | Adopt | Trial | F10 / `--impact-lab` | Opposed impact | Open | P2e | Open |
-| RIG-06 | Settle a supported stack using domain geometry and reuse a qualified rest packet. | Trial | Verified | Replay | Merge | Trial | F10 / `--impact-lab` | Ball pyramid | Open | P2e | Open |
-| RIG-07 | Propagate localized wake through loaded neighbours, edited supports and incoming sweeps. | Trial | Verified | Replay | Adopt | Trial | F10 / `--impact-lab` | Supported columns | Open | P2e | Open |
-| RIG-08 | Resolve finite, rotated face, edge and corner witnesses including redirection into a second solid. | Trial | Verified | Replay | Adopt | Trial | F10 / `--impact-lab` | Finite landing | Open | P2e | Open |
-| RIG-09 | Exchange angular and linear impulse in sliding, rolling and sticking contact. | Trial | Verified | Replay | Adopt | Trial | F10 / `--impact-lab` | Inclined tracks | Open | P2e | Open |
-| RIG-10 | Move a mixed assembly and preserve both momenta through an in-flight cut. | Trial | Verified | Replay | Adopt | Trial | F10 / `--impact-lab` | Iron tipped beam | Open | P2e | Open |
-| RIG-11 | Tie failure and pinned deck collapse. | Trial | Verified | Replay | Adopt | Trial | F10 | Pinned span | Open | P2e | Open |
-| RIG-12 | Tipping and a spinning cuboid striking stone. | Trial | Verified | Replay | Adopt | Trial | F10 | Tipping post / Spinning cuboid | Open | P2e | Open |
-| RIG-13 | Cord, loaded cloth and granular release. | Trial | Verified | Replay | Adopt | Trial | F10 | Tension only cord / Pinned fabric / Granular release | Open | P2e | Open |
+| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified | Physical | Save | Remote |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| RIG-01 | Slide translating blocks under load, transmit momentum, remove support and retain qualified rest. | Trial | Verified | Replay | Reference | Trial | F10 / `--block-lab` | Loaded shelf | Open | P2e | Open | Open | Open | Open |
+| RIG-02 | Exchange spin and translation through friction on a track. | Trial | Verified | Replay | Reference | Trial | F10 / `--traction-lab` | Spinning discs | Open | P2e | Open | Open | Open | Open |
+| RIG-03 | Advance free translation, gravity, rotation, forces and moments at a body’s centre of mass. | Ready | Verified | Replay | Reference | Trial | F10 | Spinning cuboid | Open | P2e | Open | Open | Open | Open |
+| RIG-04 | Resolve plane support and pair impulses with restitution and friction. | Ready | Verified | Replay | Reference | Trial | F10 | Bounce and collision | Open | P2e | Open | Open | Open | Open |
+| RIG-05 | Sweep fast spheres under common gravity and solve simultaneous contact groups. | Trial | Verified | Replay | Adopt | Trial | F10 / `--impact-lab` | Opposed impact | Open | P2e | Open | Open | Open | Open |
+| RIG-06 | Settle a supported stack using domain geometry and reuse a qualified rest packet. | Trial | Verified | Replay | Merge | Trial | F10 / `--impact-lab` | Ball pyramid | Open | P2e | Open | Open | Open | Open |
+| RIG-07 | Propagate localized wake through loaded neighbours, edited supports and incoming sweeps. | Trial | Verified | Replay | Adopt | Trial | F10 / `--impact-lab` | Supported columns | Open | P2e | Open | Open | Open | Open |
+| RIG-08 | Resolve finite, rotated face, edge and corner witnesses including redirection into a second solid. | Trial | Verified | Replay | Adopt | Trial | F10 / `--impact-lab` | Finite landing | Open | P2e | Open | Open | Open | Open |
+| RIG-09 | Exchange angular and linear impulse in sliding, rolling and sticking contact. | Trial | Verified | Replay | Adopt | Trial | F10 / `--impact-lab` | Inclined tracks | Open | P2e | Open | Open | Open | Open |
+| RIG-10 | Move a mixed assembly and preserve both momenta through an in-flight cut. | Trial | Verified | Replay | Adopt | Trial | F10 / `--impact-lab` | Iron tipped beam | Open | P2e | Open | Open | Open | Open |
+| RIG-11 | Tie failure and pinned deck collapse. | Trial | Verified | Replay | Adopt | Trial | F10 | Pinned span | Open | P2e | Open | Open | Open | Open |
+| RIG-12 | Tipping and a spinning cuboid striking stone. | Trial | Verified | Replay | Adopt | Trial | F10 | Tipping post / Spinning cuboid | Open | P2e | Open | Open | Open | Open |
+| RIG-13 | Cord, loaded cloth and granular release. | Trial | Verified | Replay | Adopt | Trial | F10 | Tension only cord / Pinned fabric / Granular release | Open | P2e | Open | Open | Open | Open |
 
 | ID | P2e source | Historical fixture | Active source | Independent control | Measurement and world evidence | Required combined check | Bound or blocker |
 |---|---|---|---|---|---|---|---|
@@ -381,24 +388,24 @@ Run [the generator](../scripts/c3_register.ps1) in Windows PowerShell with `-Upd
 
 **Mechanical transmission** uses shaft, bearing and contact solvers. Inputs include inertia, constraints, drive, load and work. Place the named drive under the owner clock. Exercise a load change and compare motion and work against the reference.
 
-| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| DRIVE-01 | Integrate supported shaft torque, inertia, stored rotation and brake work. | Ready | Verified | Replay | Adopt | Trial | F10 / `--mechanical-lab` | Iron flywheel | Open | P2e | Open |
-| DRIVE-02 | Mesh ideal external gears, reflect load and conserve momentum during engagement. | Ready | Verified | Replay | Reference | Trial | F10 / `--gear-lab` | Ideal gear pair | Open | P2e | Open |
-| DRIVE-03 | Discover tooth contact and gaps from profile geometry, allowing interrupted drive and jams. | Trial | Verified | Replay | Adopt | Trial | F10 / `--contact-lab` | Geometric teeth | Open | P2e | Open |
-| DRIVE-04 | Retain a qualified transmission relationship with explicit detailed fallback. | Trial | Verified | Replay | Adopt | Trial | F10 / `--contact-lab` | Geometric teeth | Open | P2e | Open |
-| DRIVE-05 | Resolve a shared middle rotor under simultaneous input and output constraints. | Trial | Verified | Replay | Adopt | Trial | F10 / `--train-lab` | Three shaft train | Open | P2e | Open |
-| DRIVE-06 | Let eccentric finite cylinders transmit force through geometric contact. | Trial | Verified | Replay | Adopt | Trial | F10 / `--peg-lab` | Parallel pegs | Open | P2e | Open |
-| DRIVE-07 | Resolve inclined or perpendicular peg contact including finite ends. | Trial | Verified | Replay | Adopt | Trial | F10 / `--cross-lab` | Crossed pegs | Open | P2e | Open |
-| DRIVE-08 | Apply signed pressure and torque from relative air velocity at two-sided sail panels. | Trial | Verified | Replay | Adopt | Trial | F10 / `--sail-lab` | Sails and grindstone | Open | P2e | Open |
-| DRIVE-09 | Let carrier yaw and nested spin respond independently to force at a tail or sail. | Trial | Verified | Replay | Adopt | Trial | F10 / `--yaw-lab` | Yawing rotor | Open | P2e | Open |
-| DRIVE-10 | Transmit power across a yawing head into a vertical runner rolling around a basin. | Trial | Verified | Replay | Merge | Trial | F10 / `--mill-lab` | Wind driven mill | Open | P2e | Open |
-| DRIVE-11 | Measure many operating and idle machines with deterministic intervention bursts. | Trial | Verified | Replay | Reference | Trial | F10 | Machine population | Open | P2e | Open |
-| DRIVE-12 | Reuse existing peg geometry across qualified motion intervals. | Trial | Verified | Replay | Adopt | Trial | F10 / `--mill-lab` | Retained peg crossings | Open | P2e | Open |
-| DRIVE-13 | Advance established motion from angle-dependent clearance and share compatible profiles. | Trial | Verified | Replay | Adopt | Trial | F10 / `--mill-lab` | Shared phase profile | Open | P2e | Open |
-| DRIVE-14 | Drive a guided lever with counterweights, axle torque and stops. | Trial | Verified | Replay | Adopt | Trial | F10 / `--lever-lab` | Counterweight lever | Open | P2e | Open |
-| DRIVE-15 | Reduce validated networks of ideal spur meshes and propagate loads through connected shafts. | Trial | Verified | Replay | Adopt | Trial | F10 | Shaft network | Open | P2e | Open |
-| DRIVE-16 | Escapement, tower and grandfather clock. | Trial | Verified | Replay | Adopt | Trial | F10 | Tower and case clocks | Open | P2e | Open |
+| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified | Physical | Save | Remote |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| DRIVE-01 | Integrate supported shaft torque, inertia, stored rotation and brake work. | Ready | Verified | Replay | Adopt | Trial | F10 / `--mechanical-lab` | Iron flywheel | Open | P2e | Open | Open | Open | Open |
+| DRIVE-02 | Mesh ideal external gears, reflect load and conserve momentum during engagement. | Ready | Verified | Replay | Reference | Trial | F10 / `--gear-lab` | Ideal gear pair | Open | P2e | Open | Open | Open | Open |
+| DRIVE-03 | Discover tooth contact and gaps from profile geometry, allowing interrupted drive and jams. | Trial | Verified | Replay | Adopt | Trial | F10 / `--contact-lab` | Geometric teeth | Open | P2e | Open | Open | Open | Open |
+| DRIVE-04 | Retain a qualified transmission relationship with explicit detailed fallback. | Trial | Verified | Replay | Adopt | Trial | F10 / `--contact-lab` | Geometric teeth | Open | P2e | Open | Open | Open | Open |
+| DRIVE-05 | Resolve a shared middle rotor under simultaneous input and output constraints. | Trial | Verified | Replay | Adopt | Trial | F10 / `--train-lab` | Three shaft train | Open | P2e | Open | Open | Open | Open |
+| DRIVE-06 | Let eccentric finite cylinders transmit force through geometric contact. | Trial | Verified | Replay | Adopt | Trial | F10 / `--peg-lab` | Parallel pegs | Open | P2e | Open | Open | Open | Open |
+| DRIVE-07 | Resolve inclined or perpendicular peg contact including finite ends. | Trial | Verified | Replay | Adopt | Trial | F10 / `--cross-lab` | Crossed pegs | Open | P2e | Open | Open | Open | Open |
+| DRIVE-08 | Apply signed pressure and torque from relative air velocity at two-sided sail panels. | Trial | Verified | Replay | Adopt | Trial | F10 / `--sail-lab` | Sails and grindstone | Open | P2e | Open | Open | Open | Open |
+| DRIVE-09 | Let carrier yaw and nested spin respond independently to force at a tail or sail. | Trial | Verified | Replay | Adopt | Trial | F10 / `--yaw-lab` | Yawing rotor | Open | P2e | Open | Open | Open | Open |
+| DRIVE-10 | Transmit power across a yawing head into a vertical runner rolling around a basin. | Trial | Verified | Replay | Merge | Trial | F10 / `--mill-lab` | Wind driven mill | Open | P2e | Open | Open | Open | Open |
+| DRIVE-11 | Measure many operating and idle machines with deterministic intervention bursts. | Trial | Verified | Replay | Reference | Trial | F10 | Machine population | Open | P2e | Open | Open | Open | Open |
+| DRIVE-12 | Reuse existing peg geometry across qualified motion intervals. | Trial | Verified | Replay | Adopt | Trial | F10 / `--mill-lab` | Retained peg crossings | Open | P2e | Open | Open | Open | Open |
+| DRIVE-13 | Advance established motion from angle-dependent clearance and share compatible profiles. | Trial | Verified | Replay | Adopt | Trial | F10 / `--mill-lab` | Shared phase profile | Open | P2e | Open | Open | Open | Open |
+| DRIVE-14 | Drive a guided lever with counterweights, axle torque and stops. | Trial | Verified | Replay | Adopt | Trial | F10 / `--lever-lab` | Counterweight lever | Open | P2e | Open | Open | Open | Open |
+| DRIVE-15 | Reduce validated networks of ideal spur meshes and propagate loads through connected shafts. | Trial | Verified | Replay | Adopt | Trial | F10 | Shaft network | Open | P2e | Open | Open | Open | Open |
+| DRIVE-16 | Escapement, tower and grandfather clock. | Trial | Verified | Replay | Adopt | Trial | F10 | Tower and case clocks | Open | P2e | Open | Open | Open | Open |
 
 | ID | P2e source | Historical fixture | Active source | Independent control | Measurement and world evidence | Required combined check | Bound or blocker |
 |---|---|---|---|---|---|---|---|
@@ -423,14 +430,14 @@ Run [the generator](../scripts/c3_register.ps1) in Windows PowerShell with `-Upd
 
 **Hydraulic machinery** uses coupled discharge and machinery. Inputs include head, packet ownership, gate geometry, torque and braking. Commit water delivery and shaft work together. Check restart with flow in transit and load applied.
 
-| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| HYD-01 | Compute wet gate load, guide friction, opening, counterweight and finite discharge together. | Trial | Verified | Replay | Adopt | Trial | F10 / `--sluice-lab` | Counterweighted sluice | Open | P2e | Open |
-| HYD-02 | Reflect gear ratio, inertia and braking through a rack-driven gate. | Trial | Verified | Replay | Adopt | Trial | F10 / `--sluice-lab` | Geared winch | Open | P2e | Open |
-| HYD-03 | Convert signed finite discharge into wheel torque and bounded work. | Trial | Verified | Replay | Adopt | Trial | F10 / `--waterwheel-lab` | Delayed waterwheel | Open | P2e | Open |
-| HYD-04 | Drive the inlet gate from the same wheel that receives the flow. | Trial | Verified | Replay | Merge | Trial | F10 / `--waterwheel-lab` | Wheel and rack | Open | P2e | Open |
-| HYD-05 | Delay hydraulic delivery and work while packets are in flight. | Trial | Verified | Replay | Merge | Trial | F10 / `--waterwheel-lab` | Delayed waterwheel | Open | P2e | Open |
-| HYD-06 | Regulate a loaded wheel through moving flyweights, spring and collar. | Trial | Verified | Replay | Adopt | Trial | F10 / `--governor-lab` | Flyweight governor | Open | P2e | Open |
+| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified | Physical | Save | Remote |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| HYD-01 | Compute wet gate load, guide friction, opening, counterweight and finite discharge together. | Trial | Verified | Replay | Adopt | Trial | F10 / `--sluice-lab` | Counterweighted sluice | Open | P2e | Open | Open | Open | Open |
+| HYD-02 | Reflect gear ratio, inertia and braking through a rack-driven gate. | Trial | Verified | Replay | Adopt | Trial | F10 / `--sluice-lab` | Geared winch | Open | P2e | Open | Open | Open | Open |
+| HYD-03 | Convert signed finite discharge into wheel torque and bounded work. | Trial | Verified | Replay | Adopt | Trial | F10 / `--waterwheel-lab` | Delayed waterwheel | Open | P2e | Open | Open | Open | Open |
+| HYD-04 | Drive the inlet gate from the same wheel that receives the flow. | Trial | Verified | Replay | Merge | Trial | F10 / `--waterwheel-lab` | Wheel and rack | Open | P2e | Open | Open | Open | Open |
+| HYD-05 | Delay hydraulic delivery and work while packets are in flight. | Trial | Verified | Replay | Merge | Trial | F10 / `--waterwheel-lab` | Delayed waterwheel | Open | P2e | Open | Open | Open | Open |
+| HYD-06 | Regulate a loaded wheel through moving flyweights, spring and collar. | Trial | Verified | Replay | Adopt | Trial | F10 / `--governor-lab` | Flyweight governor | Open | P2e | Open | Open | Open | Open |
 
 | ID | P2e source | Historical fixture | Active source | Independent control | Measurement and world evidence | Required combined check | Bound or blocker |
 |---|---|---|---|---|---|---|---|
@@ -445,10 +452,10 @@ Run [the generator](../scripts/c3_register.ps1) in Windows PowerShell with `-Upd
 
 **Time** uses clock mapping and physical oscillator. Inputs include accepted durations, forcing and deadlines. Inspect physical time separately from calendar and frame time. Test pause and resumed input history.
 
-| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| TIME-01 | Map accepted physical durations to Normal 10× or Fast 24× calendar time. Pause without adding debt. | Ready | Verified | Replay | Adopt | Trial | F10 | Tower and case clocks | Open | P2e | Open |
-| TIME-02 | Advance a physical pendulum with rod inertia, damping, gravity and timed impulses. | Trial | Verified | Replay | Adopt | Trial | F10 | Damped pendulum / Short timber pendulum / Long iron pendulum | Open | P2e | Open |
+| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified | Physical | Save | Remote |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| TIME-01 | Map accepted physical durations to Normal 10× or Fast 24× calendar time. Pause without adding debt. | Ready | Verified | Replay | Adopt | Trial | F10 | Tower and case clocks | Open | P2e | Open | Open | Open | Open |
+| TIME-02 | Advance a physical pendulum with rod inertia, damping, gravity and timed impulses. | Trial | Verified | Replay | Adopt | Trial | F10 | Damped pendulum / Short timber pendulum / Long iron pendulum | Open | P2e | Open | Open | Open | Open |
 
 | ID | P2e source | Historical fixture | Active source | Independent control | Measurement and world evidence | Required combined check | Bound or blocker |
 |---|---|---|---|---|---|---|---|
@@ -459,32 +466,32 @@ Run [the generator](../scripts/c3_register.ps1) in Windows PowerShell with `-Upd
 
 **Presentation** uses renderer and observation preparation. Inputs include committed scene, camera, invalidations, shaders and presentation clocks. Expose the comparison on the same semantic view. Record matched motion, stationary frames and invalidations.
 
-| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| VIEW-01 | Compare equal-size objects at nominal 2, 4, 8 and 16 mm pitches. | Trial | Verified | Replay | Reference | Control | Diagnostic / Four object pitches | Open | Open | P2e | Open |
-| VIEW-02 | Present the clearing through the native Vulkan path and retain a CPU comparison. | Trial | Verified | Live | Adopt | Local view | `--clearing` | Open | Open | P2e | Open |
-| VIEW-03 | Traverse detailed assets directly, skip empty support and compare surface representations. | Trial | Verified | Replay | Adopt | Local view | `--assets` | Open | Open | P2e | Open |
-| VIEW-04 | Draw indexed surfaces and measure the raster pass independently. | Trial | Verified | Replay | Adopt | Local view | `--assets` | Open | Open | P2e | Open |
-| VIEW-05 | Evict and reload private damage while retaining shared intact geometry. | Trial | Verified | Replay | Adopt | Local view | `--yard` | Open | Open | P2e | Open |
-| VIEW-06 | Cull modular instances with regional bounds and compare indirect drawing paths. | Trial | Verified | Replay | Adopt | Local view | `--modular-village` | Open | Open | P2e | Open |
-| VIEW-07 | Accumulate direct light from identified sources with attenuation, regional selection and shadow rays. | Trial | Verified | Replay | Adopt | Local view | `--night-village` | Open | Open | P2e | Open |
-| VIEW-08 | Drive hot appearance from accepted temperature even after extinguishing the source. | Trial | Verified | Replay | Adopt | Local view | `--forge` | Open | Open | P2e | Open |
-| VIEW-09 | Visualize emitted smoke, returning parcels and incoming air streaks from directional observations. | Trial | Verified | Replay | Merge | Local view | `--clearing` | Open | Open | P2e | Open |
-| VIEW-10 | Upload translated scenery and replace changed preview slots separately. | Trial | Verified | Replay | Adopt | Local view | `--village` | Open | Open | P2e | Open |
-| VIEW-11 | Reconstruct aligned faces and regular terrain strips on Vulkan. | Trial | Verified | Replay | Reference | Control | Diagnostic / Vulkan face reconstruction | Open | Open | P2e | Open |
-| VIEW-12 | Retain seven nested height grids through camera moves and edits. | Trial | Verified | Replay | Reference | Control | Diagnostic / Nested terrain grids | Open | Open | P2e | Open |
-| VIEW-13 | Estimate sky exposure and sun shelter, reconstruct distant cave openings and sample skyline coverage. | Trial | Verified | Live | Adopt | Local view | `--terrain` | Open | Open | P2e | Open |
-| VIEW-14 | Place a bounded light in the survey and test its path through nearby occupied cells. | Trial | Verified | Live | Adopt | Local view | `--terrain` | Open | Open | P2e | Open |
-| VIEW-15 | Separate presentation mode, application pacing and simulation time. | Trial | Verified | Live | Adopt | Observer | Play | Open | Display | P2e | Open |
-| VIEW-16 | Project overlapping occupancy masks for local cave shading and skip fully blocked sky directions. | Trial | Verified | Live | Adopt | Local view | `--terrain` | Open | Open | P2e | Open |
-| VIEW-17 | Retain vertical sky exposure alongside local cave occupancy and use it under western shafts. | Trial | Verified | Live | Adopt | Local view | `--terrain` | Open | Open | P2e | Open |
-| VIEW-18 | Sculpt and voxelize eight tree species and place stands by habitat. | Trial | Verified | Live | Adopt | Observer | Play / `--terrain` | Open | Display | P2e | Open |
-| VIEW-19 | Place clipped plants and debris by habitat, local relief and water depth. | Trial | Verified | Live | Adopt | Observer | Play / `--terrain` | Open | Display | Open | Open |
-| VIEW-20 | Carry rooted plants through projected clumps into seeded fields on distant hills. | Trial | Verified | Live | Adopt | Observer | Play / `--terrain` | Open | Display | Open | Open |
-| VIEW-21 | Reuse a submitted terrain image while recomposing the live HUD and advancing the world. | Trial | Verified | Live | Adopt | Observer | Play / `--terrain` | Open | Display | Open | Open |
-| VIEW-22 | Prepare the next exposed strip while the camera moves, admitting only current pages. | Trial | Verified | Live | Adopt | Observer | Play / `--terrain` | Open | Display | Open | Open |
-| VIEW-23 | Build conservative standing tree masks on the GPU for each changed view. | Trial | Verified | Live | Adopt | Observer | Riverlands study | Open | Opt-in | Open | Open |
-| VIEW-24 | Retain parallel sun candidates in stand columns across camera moves. | Trial | Verified | Live | Adopt | Observer | Riverlands study | Open | Opt-in | Open | Open |
+| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified | Physical | Save | Remote |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| VIEW-01 | Compare equal-size objects at nominal 2, 4, 8 and 16 mm pitches. | Trial | Verified | Replay | Reference | Control | Diagnostic / Four object pitches | Open | Open | P2e | Open | N/A | N/A | Open |
+| VIEW-02 | Present the clearing through the native Vulkan path and retain a CPU comparison. | Trial | Verified | Live | Adopt | Local view | `--clearing` | Open | Open | P2e | Open | N/A | N/A | Open |
+| VIEW-03 | Traverse detailed assets directly, skip empty support and compare surface representations. | Trial | Verified | Replay | Adopt | Local view | `--assets` | Open | Open | P2e | Open | N/A | N/A | Open |
+| VIEW-04 | Draw indexed surfaces and measure the raster pass independently. | Trial | Verified | Replay | Adopt | Local view | `--assets` | Open | Open | P2e | Open | N/A | N/A | Open |
+| VIEW-05 | Evict and reload private damage while retaining shared intact geometry. | Trial | Verified | Replay | Adopt | Local view | `--yard` | Open | Open | P2e | Open | N/A | N/A | Open |
+| VIEW-06 | Cull modular instances with regional bounds and compare indirect drawing paths. | Trial | Verified | Replay | Adopt | Local view | `--modular-village` | Open | Open | P2e | Open | N/A | N/A | Open |
+| VIEW-07 | Accumulate direct light from identified sources with attenuation, regional selection and shadow rays. | Trial | Verified | Replay | Adopt | Local view | `--night-village` | Open | Open | P2e | Open | N/A | N/A | Open |
+| VIEW-08 | Drive hot appearance from accepted temperature even after extinguishing the source. | Trial | Verified | Replay | Adopt | Local view | `--forge` | Open | Open | P2e | Open | N/A | N/A | Open |
+| VIEW-09 | Visualize emitted smoke, returning parcels and incoming air streaks from directional observations. | Trial | Verified | Replay | Merge | Local view | `--clearing` | Open | Open | P2e | Open | N/A | N/A | Open |
+| VIEW-10 | Upload translated scenery and replace changed preview slots separately. | Trial | Verified | Replay | Adopt | Local view | `--village` | Open | Open | P2e | Open | N/A | N/A | Open |
+| VIEW-11 | Reconstruct aligned faces and regular terrain strips on Vulkan. | Trial | Verified | Replay | Reference | Control | Diagnostic / Vulkan face reconstruction | Open | Open | P2e | Open | N/A | N/A | Open |
+| VIEW-12 | Retain seven nested height grids through camera moves and edits. | Trial | Verified | Replay | Reference | Control | Diagnostic / Nested terrain grids | Open | Open | P2e | Open | N/A | N/A | Open |
+| VIEW-13 | Estimate sky exposure and sun shelter, reconstruct distant cave openings and sample skyline coverage. | Trial | Verified | Live | Adopt | Local view | `--terrain` | Open | Open | P2e | Open | N/A | N/A | Open |
+| VIEW-14 | Place a bounded light in the survey and test its path through nearby occupied cells. | Trial | Verified | Live | Adopt | Local view | `--terrain` | Open | Open | P2e | Open | N/A | N/A | Open |
+| VIEW-15 | Separate presentation mode, application pacing and simulation time. | Trial | Verified | Live | Adopt | Observer | Play | Open | Display | P2e | Open | N/A | N/A | Open |
+| VIEW-16 | Project overlapping occupancy masks for local cave shading and skip fully blocked sky directions. | Trial | Verified | Live | Adopt | Local view | `--terrain` | Open | Open | P2e | Open | N/A | N/A | Open |
+| VIEW-17 | Retain vertical sky exposure alongside local cave occupancy and use it under western shafts. | Trial | Verified | Live | Adopt | Local view | `--terrain` | Open | Open | P2e | Open | N/A | N/A | Open |
+| VIEW-18 | Sculpt and voxelize eight tree species and place stands by habitat. | Trial | Verified | Live | Adopt | Observer | Play / `--terrain` | Open | Display | P2e | Open | N/A | N/A | Open |
+| VIEW-19 | Place clipped plants and debris by habitat, local relief and water depth. | Trial | Verified | Live | Adopt | Observer | Play / `--terrain` | Open | Display | Open | Open | N/A | N/A | Open |
+| VIEW-20 | Carry rooted plants through projected clumps into seeded fields on distant hills. | Trial | Verified | Live | Adopt | Observer | Play / `--terrain` | Open | Display | Open | Open | N/A | N/A | Open |
+| VIEW-21 | Reuse a submitted terrain image while recomposing the live HUD and advancing the world. | Trial | Verified | Live | Adopt | Observer | Play / `--terrain` | Open | Display | Open | Open | N/A | N/A | Open |
+| VIEW-22 | Prepare the next exposed strip while the camera moves, admitting only current pages. | Trial | Verified | Live | Adopt | Observer | Play / `--terrain` | Open | Display | Open | Open | N/A | N/A | Open |
+| VIEW-23 | Build conservative standing tree masks on the GPU for each changed view. | Trial | Verified | Live | Adopt | Observer | Riverlands study | Open | Opt-in | Open | Open | N/A | N/A | Open |
+| VIEW-24 | Retain parallel sun candidates in stand columns across camera moves. | Trial | Verified | Live | Adopt | Observer | Riverlands study | Open | Opt-in | Open | Open | N/A | N/A | Open |
 
 | ID | P2e source | Historical fixture | Active source | Independent control | Measurement and world evidence | Required combined check | Bound or blocker |
 |---|---|---|---|---|---|---|---|
@@ -517,12 +524,12 @@ Run [the generator](../scripts/c3_register.ps1) in Windows PowerShell with `-Upd
 
 **Sound** uses acoustic observation. Inputs include accepted emissions, listener pose, distance and material response. Publish source measurements to the listener. Compare physical history with sound on and off.
 
-| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| SND-01 | Synthesize fire crackles from burn state, distance and listener orientation. | Trial | Verified | Replay | Adopt | Trial | F10 / `--clearing` | Listen to the hearth | Open | P2e | Open |
-| SND-02 | Sample local wind at the listener independently of the hearth. | Trial | Verified | Replay | Adopt | Trial | F10 / `--clearing` | Listen to the hearth | Open | P2e | Open |
-| SND-03 | Drive bubbling from boil rate and transient sizzle from cold water contacting hot iron. | Trial | Verified | Replay | Adopt | Trial | F10 / `--range` | Pan on hot iron | Open | P2e | Open |
-| SND-04 | Derive discharge and impact sound from the tap, drop and receiving surface. | Trial | Verified | Replay | Adopt | Trial | F10 / `--range` | Tap and receiver | Open | P2e | Open |
+| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified | Physical | Save | Remote |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| SND-01 | Synthesize fire crackles from burn state, distance and listener orientation. | Trial | Verified | Replay | Adopt | Trial | F10 / `--clearing` | Listen to the hearth | Open | P2e | Open | Open | Open | Open |
+| SND-02 | Sample local wind at the listener independently of the hearth. | Trial | Verified | Replay | Adopt | Trial | F10 / `--clearing` | Listen to the hearth | Open | P2e | Open | Open | Open | Open |
+| SND-03 | Drive bubbling from boil rate and transient sizzle from cold water contacting hot iron. | Trial | Verified | Replay | Adopt | Trial | F10 / `--range` | Pan on hot iron | Open | P2e | Open | Open | Open | Open |
+| SND-04 | Derive discharge and impact sound from the tap, drop and receiving surface. | Trial | Verified | Replay | Adopt | Trial | F10 / `--range` | Tap and receiver | Open | P2e | Open | Open | Open | Open |
 
 | ID | P2e source | Historical fixture | Active source | Independent control | Measurement and world evidence | Required combined check | Bound or blocker |
 |---|---|---|---|---|---|---|---|
@@ -535,28 +542,28 @@ Run [the generator](../scripts/c3_register.ps1) in Windows PowerShell with `-Upd
 
 **Runtime** uses checkpoints, scheduling, publication and diagnostics. Inputs include generation, obligations, sessions and application acknowledgements. Exercise the named recovery or workload with an independent reader. Compare authoritative state and rejected inputs.
 
-| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| RUN-01 | Save material identity, geometry, local thermal state, clock and application payload together. | Ready | Verified | Replay | Adopt | Trial | F10 / `--thermal-lab` | Localized heat | Open | P2e | Open |
-| RUN-02 | Publish a complete generation to one save slot and recover from interrupted writes. | Ready | Verified | Replay | Adopt | Session | Play / `--clearing` | Open | Sessions | P2e | Open |
-| RUN-03 | Validate versioned saves and distinguish full state from replay by input recipe. | Ready | Verified | Replay | Merge | Session | Play / `--clearing` | Open | Sessions | P2e | Open |
-| RUN-04 | Keep passive sampling, visualization and diagnostics independent of accepted state. | Trial | Verified | Replay | Adopt | Session | Play / `--air-lab` | Open | Sessions | P2e | Open |
-| RUN-05 | Inspect frame timing, physical work and upload counters and export a bounded CSV history. | Trial | Verified | Replay | Merge | Observer | F3 then F4 / `--clearing` | Open | Display | P2e | Open |
-| RUN-06 | Separate represented volume, active changes, cold setup, publication, allocation and retained cost. | Trial | Verified | Replay | Reference | Trial | F10 | Placement publication | Open | P2e | Open |
-| RUN-07 | Compare sparse, clustered and distant sources with identical durations and declared fuel models. | Trial | Verified | Replay | Reference | Trial | F10 | Four finite fires | Open | P2e | Open |
-| RUN-08 | Skip idle owners while an unobserved current advances. | Trial | Verified | Replay | Reference | Trial | F10 | Machine population | Open | P2e | Open |
-| RUN-09 | Invalidate resting material by dependency and advance to physical deadlines. | Trial | Verified | Replay | Adopt | Trial | F10 | Sleeping stock | Open | P2e | Open |
-| RUN-10 | Stream and resume a persistent multi-system survey. | Trial | Verified | Replay | Adopt | Control | Diagnostic / Survey restart | Open | Open | P2e | Open |
-| RUN-11 | In-process observation and recovery after history expiry. | Trial | Verified | Replay | Adopt | Trial | F10 | Catch up a water reader | Open | P2e | Open |
-| RUN-12 | Network subscription and transport recovery on loopback. | Trial | Verified | Replay | Adopt | Control | Diagnostic / Loopback recovery | Open | Open | P2e | Open |
-| RUN-13 | Combined survey workload and optimization. | Trial | Verified | Replay | Adopt | Control | Diagnostic / Combined survey | Open | Open | P2e | Open |
-| RUN-14 | Advance one world on independent mandatory deadlines and wake replaceable observations. | Trial | Verified | Live | Adopt | P1 | Play | Open | Sessions | Open | Open |
-| RUN-15 | Validate shared terrain, timber and water actions against one authoritative generation. | Trial | Verified | Live | Adopt | P1 | Play | Open | Sessions | Open | Open |
-| RUN-16 | Connect two game processes and reuse a confirmed world image across nearby-player updates. | Trial | Verified | Live | Adopt | P1 | Play | Open | Sessions | Open | Open |
-| RUN-17 | Retire, update and restore nearby water and leaf pages through applied revisions. | Trial | Verified | Live | Adopt | P1 | Play | Open | Sessions | Open | Open |
-| RUN-18 | Wake a blocked socket wait when the owner or application publishes work. | Trial | Verified | Live | Adopt | P1 | Play | Open | Sessions | Open | Open |
-| RUN-19 | Reuse a departed player's plot station while issuing a fresh session identity. | Trial | Verified | Live | Adopt | P1 | Play | Open | Sessions | Open | Open |
-| RUN-20 | Reuse a confirmed camera list and bounded water bytes without exposing departed fields. | Trial | Verified | Live | Adopt | P1 | Play | Open | Sessions | Open | Open |
+| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified | Physical | Save | Remote |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| RUN-01 | Save material identity, geometry, local thermal state, clock and application payload together. | Ready | Verified | Replay | Adopt | Trial | F10 / `--thermal-lab` | Localized heat | Open | P2e | Open | Open | Open | Open |
+| RUN-02 | Publish a complete generation to one save slot and recover from interrupted writes. | Ready | Verified | Replay | Adopt | Session | Play / `--clearing` | Open | Sessions | P2e | Open | N/A | Session | Session |
+| RUN-03 | Validate versioned saves and distinguish full state from replay by input recipe. | Ready | Verified | Replay | Merge | Session | Play / `--clearing` | Open | Sessions | P2e | Open | N/A | Session | Session |
+| RUN-04 | Keep passive sampling, visualization and diagnostics independent of accepted state. | Trial | Verified | Replay | Adopt | Session | Play / `--air-lab` | Open | Sessions | P2e | Open | N/A | N/A | Session |
+| RUN-05 | Inspect frame timing, physical work and upload counters and export a bounded CSV history. | Trial | Verified | Replay | Merge | Observer | F3 then F4 / `--clearing` | Open | Display | P2e | Open | N/A | N/A | Open |
+| RUN-06 | Separate represented volume, active changes, cold setup, publication, allocation and retained cost. | Trial | Verified | Replay | Reference | Trial | F10 | Placement publication | Open | P2e | Open | Open | Open | Open |
+| RUN-07 | Compare sparse, clustered and distant sources with identical durations and declared fuel models. | Trial | Verified | Replay | Reference | Trial | F10 | Four finite fires | Open | P2e | Open | Open | Open | Open |
+| RUN-08 | Skip idle owners while an unobserved current advances. | Trial | Verified | Replay | Reference | Trial | F10 | Machine population | Open | P2e | Open | Open | Open | Open |
+| RUN-09 | Invalidate resting material by dependency and advance to physical deadlines. | Trial | Verified | Replay | Adopt | Trial | F10 | Sleeping stock | Open | P2e | Open | Open | Open | Open |
+| RUN-10 | Stream and resume a persistent multi-system survey. | Trial | Verified | Replay | Adopt | Control | Diagnostic / Survey restart | Open | Open | P2e | Open | Open | Open | Open |
+| RUN-11 | In-process observation and recovery after history expiry. | Trial | Verified | Replay | Adopt | Trial | F10 | Catch up a water reader | Open | P2e | Open | Open | Open | Open |
+| RUN-12 | Network subscription and transport recovery on loopback. | Trial | Verified | Replay | Adopt | Control | Diagnostic / Loopback recovery | Open | Open | P2e | Open | Open | Open | Open |
+| RUN-13 | Combined survey workload and optimization. | Trial | Verified | Replay | Adopt | Control | Diagnostic / Combined survey | Open | Open | P2e | Open | Open | Open | Open |
+| RUN-14 | Advance one world on independent mandatory deadlines and wake replaceable observations. | Trial | Verified | Live | Adopt | P1 | Play | Open | Sessions | Open | Open | N/A | Session | Session |
+| RUN-15 | Validate shared terrain, timber and water actions against one authoritative generation. | Trial | Verified | Live | Adopt | P1 | Play | Open | Sessions | Open | Open | N/A | Session | Session |
+| RUN-16 | Connect two game processes and reuse a confirmed world image across nearby-player updates. | Trial | Verified | Live | Adopt | P1 | Play | Open | Sessions | Open | Open | N/A | N/A | Session |
+| RUN-17 | Retire, update and restore nearby water and leaf pages through applied revisions. | Trial | Verified | Live | Adopt | P1 | Play | Open | Sessions | Open | Open | N/A | N/A | Session |
+| RUN-18 | Wake a blocked socket wait when the owner or application publishes work. | Trial | Verified | Live | Adopt | P1 | Play | Open | Sessions | Open | Open | N/A | N/A | Session |
+| RUN-19 | Reuse a departed player's plot station while issuing a fresh session identity. | Trial | Verified | Live | Adopt | P1 | Play | Open | Sessions | Open | Open | N/A | N/A | Session |
+| RUN-20 | Reuse a confirmed camera list and bounded water bytes without exposing departed fields. | Trial | Verified | Live | Adopt | P1 | Play | Open | Sessions | Open | Open | N/A | N/A | Session |
 
 | ID | P2e source | Historical fixture | Active source | Independent control | Measurement and world evidence | Required combined check | Bound or blocker |
 |---|---|---|---|---|---|---|---|
@@ -585,37 +592,37 @@ Run [the generator](../scripts/c3_register.ps1) in Windows PowerShell with `-Upd
 
 **Terrain** uses terrain recipe, edits and vegetation. Inputs include seed, recipe version, shape, stock, timber and foliage receipts. Install the named site in the shared recipe. Check deterministic discovery, edit accounting and restore after departure.
 
-| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| LAND-01 | Query versioned signed terrain at several extents. | Ready | Verified | Live | Adopt | Trial | F10 / `--terrain` | Cave connectivity | Open | P2e | Open |
-| LAND-02 | Follow a connected cave across layers to mineral deposits and sealed cavities. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Cave connectivity | Open | P2e | Open |
-| LAND-03 | Excavate and return intact material with persistent ownership. | Trial | Verified | Live | Adopt | P1 | Play / `--terrain` | Open | Shared subset | P2e | Open |
-| LAND-04 | Explore the shared terrain, inspect sections and page local edits. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Survey picking | Open | P2e | Open |
-| LAND-05 | Follow overlapping floors, inspect and excavate a persistent shaped formation. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Tower and east mesa | Open | P2e | Open |
-| LAND-06 | Traverse independently edited regions and cut a shared wall above another passage. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Cross-boundary tunnel | Open | P2e | Open |
-| LAND-07 | Aim and cut a shaped aperture across two owners. Measure the low lip and a separate dry depression. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Cross-boundary tunnel | Open | P2e | Open |
-| LAND-08 | Inspect oriented formations and edit inclined materials across paired floors. | Trial | Verified | Replay | Adopt | Trial | F10 / `--geography` | Inclined beds | Open | P2e | Open |
-| LAND-09 | Edit local ridges fitted inside a fixed district and recover the original survey geometry on reload. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Tower and east mesa | Open | P2e | Open |
-| LAND-10 | Preserve intersecting floor planes while cutting across inclined beds and reloading both owners. | Trial | Verified | Replay | Adopt | Trial | F10 / `--geography` | Inclined beds | Open | P2e | Open |
-| LAND-11 | Cut a tower at its wall and skirt intersection while keeping the cave and aligned mesa in one region. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Tower and east mesa | Open | P2e | Open |
-| LAND-12 | Compose high and low corners, diagonals and bent slopes into editable tile assemblies. | Trial | Verified | Replay | Adopt | Trial | F10 / `--geography` | Bent tiles | Open | P2e | Open |
-| LAND-13 | Cut one local volume out of shaped rock and recover only occupied material by bed. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Flooded chamber / Crossing excavations | Open | P2e | Open |
-| LAND-14 | Enlarge and cross excavations with independent material receipts, merged empty boxes and individual undo. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Crossing excavations | Open | P2e | Open |
-| LAND-15 | Excavate a ramp through layered rock, cross it with a box and reverse either sequence. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Flooded chamber / Crossing excavations | Open | P2e | Open |
-| LAND-16 | Measure material, free space, common openings and the lowest geometric pass after excavation. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Flooded chamber | Open | P2e | Open |
-| LAND-17 | Generate a continuous shaped landscape, grade and reconstruct shared terrain. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | High tarns | Open | P2e | Open |
-| LAND-18 | Blend regional landforms and recover exact base stations on return. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Regenerate survey tiles | Open | P2e | Open |
-| LAND-19 | Seed sixteen overlapping territories and generate the western relief and material field. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Western territories | Open | P2e | Open |
-| LAND-20 | Cut a roofed gallery with an open shaft into excavatable limestone. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Limestone gallery | Open | P2e | Open |
-| LAND-21 | Overlap western relief, vary cone karst and classify habitats at sampled elevation. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Western territories | Open | P2e | Open |
-| LAND-22 | Shape Crown Massif with profile-controlled uplift, incision and slope smoothing. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Crown Massif | Open | P2e | Open |
-| LAND-23 | Generate seeded relief, exposed coasts, dry volcanic basins and meanders with repeatable landmarks. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Crown Massif | Open | P2e | Open |
-| LAND-24 | Soil, canopy and climate-limited woodland regrowth. | Trial | Verified | Replay | Adopt | Trial | F10 | Soil and regrowth | Open | P2e | Open |
-| LAND-25 | Cut a seeded stem and preserve recovered wood and shelter measurements across reload. | Trial | Verified | Live | Adopt | P1 | Play / `--terrain` | Open | Shared subset | Open | Open |
-| LAND-26 | Walk, pick and edit sloping Riverlands terrain on the same parcel surfaces. | Trial | Verified | Live | Adopt | P1 | Play / `--terrain` | Open | Shared subset | Open | Open |
-| LAND-27 | Fell, save, resume and cut supported logs with one wood balance. | Trial | Verified | Live | Adopt | P1 | Play / `--terrain` | Open | Shared subset | Open | Open |
-| LAND-28 | Catch timber on standing or grounded stems and resume when support is lost. | Trial | Verified | Live | Adopt | P1 | Play / `--terrain` | Open | Shared subset | Open | Open |
-| LAND-29 | Shed, transport, land and reload leaves and needles without duplicating material. | Trial | Verified | Live | Adopt | P1 | Play / `--terrain` | Open | Shared subset | Open | Open |
+| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified | Physical | Save | Remote |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| LAND-01 | Query versioned signed terrain at several extents. | Ready | Verified | Live | Adopt | Trial | F10 / `--terrain` | Cave connectivity | Open | P2e | Open | Open | Open | Open |
+| LAND-02 | Follow a connected cave across layers to mineral deposits and sealed cavities. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Cave connectivity | Open | P2e | Open | Open | Open | Open |
+| LAND-03 | Excavate and return intact material with persistent ownership. | Trial | Verified | Live | Adopt | World | Yard / Play / `--terrain` | Open | Workshop | Site | Open | Site | Site | Site |
+| LAND-04 | Explore the shared terrain, inspect sections and page local edits. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Survey picking | Open | P2e | Open | Open | Open | Open |
+| LAND-05 | Follow overlapping floors, inspect and excavate a persistent shaped formation. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Tower and east mesa | Open | P2e | Open | Open | Open | Open |
+| LAND-06 | Traverse independently edited regions and cut a shared wall above another passage. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Cross-boundary tunnel | Open | P2e | Open | Open | Open | Open |
+| LAND-07 | Aim and cut a shaped aperture across two owners. Measure the low lip and a separate dry depression. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Cross-boundary tunnel | Open | P2e | Open | Open | Open | Open |
+| LAND-08 | Inspect oriented formations and edit inclined materials across paired floors. | Trial | Verified | Replay | Adopt | Trial | F10 / `--geography` | Inclined beds | Open | P2e | Open | Open | Open | Open |
+| LAND-09 | Edit local ridges fitted inside a fixed district and recover the original survey geometry on reload. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Tower and east mesa | Open | P2e | Open | Open | Open | Open |
+| LAND-10 | Preserve intersecting floor planes while cutting across inclined beds and reloading both owners. | Trial | Verified | Replay | Adopt | Trial | F10 / `--geography` | Inclined beds | Open | P2e | Open | Open | Open | Open |
+| LAND-11 | Cut a tower at its wall and skirt intersection while keeping the cave and aligned mesa in one region. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Tower and east mesa | Open | P2e | Open | Open | Open | Open |
+| LAND-12 | Compose high and low corners, diagonals and bent slopes into editable tile assemblies. | Trial | Verified | Replay | Adopt | Trial | F10 / `--geography` | Bent tiles | Open | P2e | Open | Open | Open | Open |
+| LAND-13 | Cut one local volume out of shaped rock and recover only occupied material by bed. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Flooded chamber / Crossing excavations | Open | P2e | Open | Open | Open | Open |
+| LAND-14 | Enlarge and cross excavations with independent material receipts, merged empty boxes and individual undo. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Crossing excavations | Open | P2e | Open | Open | Open | Open |
+| LAND-15 | Excavate a ramp through layered rock, cross it with a box and reverse either sequence. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Flooded chamber / Crossing excavations | Open | P2e | Open | Open | Open | Open |
+| LAND-16 | Measure material, free space, common openings and the lowest geometric pass after excavation. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Flooded chamber | Open | P2e | Open | Open | Open | Open |
+| LAND-17 | Generate a continuous shaped landscape, grade and reconstruct shared terrain. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | High tarns | Open | P2e | Open | Open | Open | Open |
+| LAND-18 | Blend regional landforms and recover exact base stations on return. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Regenerate survey tiles | Open | P2e | Open | Open | Open | Open |
+| LAND-19 | Seed sixteen overlapping territories and generate the western relief and material field. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Western territories | Open | P2e | Open | Open | Open | Open |
+| LAND-20 | Cut a roofed gallery with an open shaft into excavatable limestone. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Limestone gallery | Open | P2e | Open | Open | Open | Open |
+| LAND-21 | Overlap western relief, vary cone karst and classify habitats at sampled elevation. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Western territories | Open | P2e | Open | Open | Open | Open |
+| LAND-22 | Shape Crown Massif with profile-controlled uplift, incision and slope smoothing. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Crown Massif | Open | P2e | Open | Open | Open | Open |
+| LAND-23 | Generate seeded relief, exposed coasts, dry volcanic basins and meanders with repeatable landmarks. | Trial | Verified | Live | Adopt | Trial | F10 / `--terrain` | Crown Massif | Open | P2e | Open | Open | Open | Open |
+| LAND-24 | Soil, canopy and climate-limited woodland regrowth. | Trial | Verified | Replay | Adopt | Trial | F10 | Soil and regrowth | Open | P2e | Open | Open | Open | Open |
+| LAND-25 | Cut a seeded stem and preserve recovered wood and shelter measurements across reload. | Trial | Verified | Live | Adopt | World | Yard / Play / `--terrain` | Open | Workshop | Site | Open | Site | Site | Site |
+| LAND-26 | Walk, pick and edit sloping Riverlands terrain on the same parcel surfaces. | Trial | Verified | Live | Adopt | World | Yard / Play / `--terrain` | Open | Workshop | Site | Open | Site | Site | Site |
+| LAND-27 | Fell, save, resume and cut supported logs with one wood balance. | Trial | Verified | Live | Adopt | World | Yard / Play / `--terrain` | Open | Workshop | Site | Open | Site | Site | Site |
+| LAND-28 | Catch timber on standing or grounded stems and resume when support is lost. | Trial | Verified | Live | Adopt | P1 | Play / `--terrain` | Open | Shared subset | Open | Open | P1 | P1 | P1 |
+| LAND-29 | Shed, transport, land and reload leaves and needles without duplicating material. | Trial | Verified | Live | Adopt | P1 | Play / `--terrain` | Open | Shared subset | Open | Open | P1 | P1 | P1 |
 
 | ID | P2e source | Historical fixture | Active source | Independent control | Measurement and world evidence | Required combined check | Bound or blocker |
 |---|---|---|---|---|---|---|---|
@@ -657,145 +664,147 @@ See [bounded station recipes](../game/laboratories/Replay_stations.md) for clock
 
 All stations support private, listen and dedicated hosts with lab access enabled. The Trial number is the stable save and wire ID. See the [station guide](../game/laboratories/README.md) for physical boundaries, checkpoints, restrictions and resets.
 
-| Section | Trial | Station | X, Z | Related IDs | Controls |
-|---|---|---|---|---|---|
-| Hydraulic machinery | 1 | Delayed waterwheel | -820, -600 | HYD-03 HYD-05 | V Gate    F Brake    J/K Load -/+ |
-| Hydraulic machinery | 2 | Wheel and rack | -720, -600 | HYD-04 | J/K Counterweight -/+ |
-| Hydraulic machinery | 3 | Flyweight governor | -600, -605 | HYD-06 | J Obstruct    L Load    V Close gate |
-| Hydraulic machinery | 4 | Counterweighted sluice | -520, -600 | HYD-01 | V Weight    B Pin    R Swap tanks |
-| Hydraulic machinery | 5 | Geared winch | -420, -600 | HYD-02 | Z Reverse torque    F Brake    X Coast |
-| Hydraulic machinery | 6 | Moving water lever | -305, -595 | WATER-10 | V Valve    J/K Axle torque    X Coast |
-| Water | 10 | Split spillway | -820, -700 | WATER-07 | V Valve    J/K Ports    B Join    F Landing |
-| Water | 11 | Warm pulse line | -720, -700 | WATER-09 | V Valve    J/K Head    X Equalize    B Rupture when closed |
-| Water | 12 | Valley and falls | -620, -700 | WATER-11 WATER-12 | K Dam    B Bypass    L Landing    O Outlet |
-| Water | 13 | Dynamic flume | -520, -700 | WATER-13 | K Gate    J Warm pulse    B Cold tail    R Drain |
-| Water | 14 | Guided buoyancy | -420, -700 | WATER-14 | K Dip    B/X Ballast +/-    J/R Water +/- |
-| Water | 15 | Warm basin junction | -320, -700 | WATER-15 | K Gate    B Warm fill    J Cold inlet    R Drain |
-| Water | 16 | Log and obstruction | -220, -700 | WATER-16 | X Remove screen |
-| Rigid bodies | 20 | Iron tipped beam | -820, -800 | RIG-10 | B Split    X Remove platform |
-| Rigid bodies | 21 | Loaded shelf | -720, -800 | RIG-01 | G Shelf    F Grip    J/K Force -/+    X Coast |
-| Rigid bodies | 22 | Spinning discs | -620, -800 | RIG-02 | F Grip    J/K Force -/+    X Coast |
-| Rigid bodies | 23 | Opposed impact | -520, -800 | RIG-05 | Space to release opposed balls in zero gravity |
-| Rigid bodies | 24 | Ball pyramid | -420, -800 | RIG-06 | X Rails    K Tap    Both restart the trial |
-| Rigid bodies | 25 | Supported columns | -320, -800 | RIG-07 | X Pull base    K Drop striker |
-| Rigid bodies | 26 | Finite landing | -220, -800 | RIG-08 | X Pull receiver |
-| Rigid bodies | 27 | Inclined tracks | -120, -800 | RIG-09 | Space to release the rolling comparison |
-| Mechanical drives | 30 | Iron flywheel | -820, -900 | DRIVE-01 | V Drive    R Reverse    L Load    J/K Brake -/+ |
-| Mechanical drives | 31 | Ideal gear pair | -715, -910 | DRIVE-02 | V Drive    R Reverse    G Engage    L Load |
-| Mechanical drives | 32 | Geometric teeth | -620, -900 | DRIVE-03 DRIVE-04 | V Drive    G Engage    I Adaptive    M Damage at rest |
-| Mechanical drives | 33 | Three shaft train | -520, -900 | DRIVE-05 | V Drive    R Reverse    G Output    B Brake |
-| Mechanical drives | 34 | Parallel pegs | -420, -900 | DRIVE-06 | V Drive    G Supports    B Brake    L Load |
-| Mechanical drives | 35 | Crossed pegs | -320, -900 | DRIVE-07 | V Drive    G Supports    B Brake    L Load |
-| Mechanical drives | 36 | Counterweight lever | -220, -900 | DRIVE-14 | J/K Load -/+    R Swap weights |
-| Mechanical drives | 37 | Damped pendulum | -120, -900 | TIME-02 | J/K Impulse -/+ 0.2 N m s |
-| Air and wind | 40 | Sails and grindstone | -820, -1000 | DRIVE-08 | V Wind    R Reverse    F Screen    L Load |
-| Air and wind | 41 | Yawing rotor | -720, -1000 | DRIVE-09 | V Wind    R Reverse    B Lock    L Drag |
-| Air and wind | 42 | Wind driven mill | -620, -1000 | DRIVE-10 | V Wind    R Reverse    B Brake    L Load |
-| Air and wind | 43 | Three air models | -520, -1000 | AIR-09 AIR-16 AIR-17 | F Fire    B Bundle    X Panel    R Wind |
-| Heat and fire | 50 | Localized heat | -810, -1110 | HEAT-01 RUN-01 | F Pulse    C Cool    X Cut/join    B Split |
-| Heat and fire | 51 | Finite forge | -720, -1100 | HEAT-07 HEAT-08 | F Fire    G Refuel    T Flue    I Radiation |
-| Heat and fire | 52 | Cabin range | -620, -1100 | HEAT-09 WATER-02 FIRE-05 | F Fire    G Refuel    T Flue    V Water    O Door    R Rain |
-| Sound | 175 | Listen to the hearth | 180, -1000 | SND-01 SND-02 | F Fire    R Reverse wind    X Outside    V Turn    F7 Mute |
-| Sound | 176 | Pan on hot iron | 280, -1000 | SND-03 | F Fire    V Add cold water    X Outside    F7 Mute |
-| Sound | 177 | Tap and receiver | 395, -1010 | SND-04 | V Valve    X Move cup    B Board    F7 Mute |
-| Material trials | 90 | Short timber pendulum | -820, -1500 | TIME-02 | J/K Impulse -/+ 0.2 N m s    Timber bob |
-| Material trials | 91 | Long iron pendulum | -720, -1500 | TIME-02 | J/K Impulse -/+ 0.2 N m s    Iron bob |
-| Reference controls | 130 | Bounce and collision | -820, -1900 | RIG-04 | V Restitution    F Friction |
-| Reference controls | 131 | Twin pool transfer | -720, -1900 | WATER-17 WATER-19 | J/K Unload both and restore north/south first |
-| Reference controls | 132 | Machine population | -620, -1900 | DRIVE-11 RUN-08 | V Start eight shafts    B Brake all    G Gate |
-| Reference controls | 133 | Four finite fires | -520, -1900 | RUN-07 | V Combustion    R Wind    Compare three spacings |
-| Reference controls | 134 | Catch up a water reader | -420, -1900 | RUN-11 | V Miss six frames    G Gate |
-| Reference controls | 135 | Placement publication | -320, -1900 | RUN-06 SP-04 | V Update one or sixteen    X Expand    R Retain reader |
-| Materials and shelter | 160 | Hot seam | 180, -600 | MAT-01 MAT-02 | X Cut or rejoin    B Split piece    F Heat |
-| Materials and shelter | 161 | Cabin boards | 280, -600 | MAT-05 | X Move cabin boards to fence or back    R Reverse wind |
-| Materials and shelter | 162 | Timber to hearth | 380, -600 | MAT-06 | V Saw, split, take or load in order    F Fire after loading |
-| Materials and shelter | 163 | Movable wall | 480, -600 | MAT-07 | X Rack or install    F Fire    R Wind |
-| Materials and shelter | 164 | Selective heat links | 580, -600 | HEAT-02 | V One or eight sources    F Pulse    B Sweep all |
-| Materials and shelter | 165 | Copper stack | 680, -600 | HEAT-03 HEAT-04 HEAT-05 HEAT-06 | V Stack copper    X Move stone cap    F Fire    I Radiation |
-| Cabin water | 166 | Wet window | 180, -700 | WATER-03 WATER-04 | V Add pan water    X Shift collector    O Window    F Fire |
-| Cabin water | 167 | Gravity feed | 270, -685 | WATER-05 | V Valve    X Shift receiver    B Board across jet |
-| Cabin water | 174 | Rain collector | 380, -700 | WATER-01 | X Canopy    V Move cup    R Rain |
-| Cabin water | 173 | Two basins and a rim | 480, -700 | WATER-18 | X Cut or seal rim    B Bypass    V Fill or drain south |
-| Smoke and fire | 168 | Hearth ventilation | 180, -800 | FIRE-01 FIRE-04 | R Reverse wind    T Flue    O Door    F Fire |
-| Smoke and fire | 169 | Breathing height | 280, -800 | FIRE-02 FIRE-03 | V Change probe height    O Window    F Fire    T Flue |
-| Smoke and fire | 170 | Ridge neighbours | 380, -800 | FIRE-06 FIRE-07 | V Screen    R Reverse wind    X Shift cabin |
-| Smoke and fire | 171 | Village inlets | 480, -800 | FIRE-08 | V Shared or exhaustive search    R Reverse wind    F Fire |
-| Smoke and fire | 172 | Equal wood charges | 580, -800 | FIRE-09 | V Burners    R Wind    Same fuel at two rates |
-| Structures and clocks | 60 | Tower and case clocks | -820, -1200 | DRIVE-16 TIME-01 | V Calendar 10x or 24x    F Hold time |
-| Structures and clocks | 61 | Tension only cord | -720, -1200 | RIG-13 | V Gravity    F Downward pull |
-| Structures and clocks | 62 | Pinned fabric | -620, -1200 | RIG-13 | V Load centre    F Drag |
-| Structures and clocks | 63 | Pinned span | -520, -1200 | RIG-11 | V Apply load    X Thin tie |
-| Structures and clocks | 64 | Tipping post | -420, -1200 | RIG-12 | J Lean under threshold    K Lean beyond threshold |
-| Structures and clocks | 65 | Spinning cuboid | -320, -1200 | RIG-12 RIG-03 | J Drop    K Drop with rebound |
-| Structures and clocks | 66 | Granular release | -240, -1220 | RIG-13 | X Pull retaining wall |
-| Structures and clocks | 67 | Shaft network | -120, -1200 | DRIVE-15 | V Drive    L Load |
-| Water and climate | 70 | Wind waves | -820, -1300 | WATER-30 | V Wind    R Reverse |
-| Water and climate | 71 | Regional front | -720, -1300 | AIR-22 | V Warm forcing    R Wind    One hour per second |
-| Water and climate | 72 | Soil and regrowth | -620, -1300 | LAND-24 | V Irrigate    X Clear canopy    One day per second |
-| Water and climate | 73 | Pitching beam | -520, -1300 | WATER-31 | J Level release    K Tilted release |
-| Water and climate | 74 | Irregular basin | -420, -1300 | WATER-06 | J Remove water    K Add water |
-| Water and climate | 75 | Settling spill | -320, -1300 | WATER-08 | V Change head |
-| Spatial evidence | 80 | Granite core | -820, -1400 | SP-05 SP-06 | X Drill    R Repair    V Record    C Retire |
-| Spatial evidence | 81 | Signed address | -720, -1400 | SP-01 SP-09 SP-10 | J/K Move    V Wider stride    R Reflect |
-| Spatial evidence | 82 | Revision check | -615, -1420 | SP-03 SP-11 | X Local edit    F Distant edit    C Refresh |
-| Spatial evidence | 83 | Bounds discovery | -520, -1400 | SP-07 SP-08 | J/K Translate    V Change sweep |
-| Spatial evidence | 84 | Compound inertia | -420, -1400 | MAT-08 | J/K Move ballast    V Change density |
-| Spatial evidence | 85 | Hot stock | -320, -1400 | MAT-09 | F Heat corner    R Return cold parcel    B Dig |
-| Spatial evidence | 86 | Panel aperture | -220, -1400 | GEO-02 GEO-03 | J/K Slide panel |
-| Spatial evidence | 87 | Sleeping stock | -120, -1400 | RUN-09 | X Remove support    V Shift support |
-| Air transport | 100 | Sparse and packed air | -820, -1600 | AIR-03 AIR-04 | F Burner    L Local projection    V Wind    C Reload |
-| Air transport | 101 | Adaptive patches | -720, -1600 | AIR-05 AIR-08 | F Burner    V Wind |
-| Air transport | 102 | Pressure evidence | -620, -1600 | AIR-10 | F Burner    V Wind    C Discard |
-| Air transport | 103 | Wind and barrier | -520, -1600 | AIR-11 | X Panel    R Reverse    F Repeat solve |
-| Air transport | 104 | Thermal projection | -420, -1600 | AIR-12 | F Heat    V Wind |
-| Air transport | 105 | Exterior plume | -320, -1600 | AIR-13 | V Wind    F Add pulse |
-| Air transport | 106 | Passive tracer | -220, -1600 | AIR-14 | R Reverse    V Wind |
-| Air transport | 107 | Movement resolution | -120, -1600 | AIR-15 | R Reverse    V Wind |
-| Air scheduling | 108 | Oxygen grouping | -820, -1700 | AIR-19 | F Burner    V Relocate |
-| Air scheduling | 109 | Incremental routes | -720, -1700 | STEP-01 STEP-02 STEP-04 | F Burner    V Relocate |
-| Air scheduling | 110 | Scheduled residuals | -620, -1700 | STEP-03 STEP-06 STEP-07 | V Wind    R Reverse |
-| Air scheduling | 111 | Deferred movement | -520, -1700 | STEP-05 STEP-11 | V Wind    R Reverse    F Burner |
-| Air scheduling | 112 | Cadence and events | -420, -1700 | STEP-09 | F Burner    V Reverse |
-| Air scheduling | 113 | Delivery events | -320, -1700 | STEP-10 | V Mix    F Add pulse |
-| Frames and materials | 114 | Cargo handoff | -820, -1800 | SP-02 GEO-05 | X Detach or attach    J/K Move deck    V Encoding stride |
-| Frames and materials | 115 | Cut and transaction | -720, -1800 | GEO-04 MAT-03 MAT-04 | X Cut    R Return    C Refresh reader    B Invalid edit |
-| Frames and materials | 116 | Faceted gouge | -620, -1800 | GEO-11 | X Gouge or restore    V Slope or stone |
-| Wet geology | 140 | Limestone arch | 180, -1200 | WATER-20 WATER-22 | X Cut or restore the sill |
-| Wet geology | 141 | High tailwater at the arch | 280, -1200 | WATER-20 WATER-22 | X Cut or restore the sill |
-| Wet geology | 142 | Excavated reach | 380, -1200 | WATER-21 | B Dam    X Bypass    V Lower or raise sill |
-| Wet geology | 143 | Flooded chamber | 480, -1200 | LAND-13 LAND-15 LAND-16 WATER-23 | X Straight cut    V Wedge    Repeat to restore |
-| Wet geology | 144 | High tarns | 580, -1200 | LAND-17 WATER-24 | X Lower or restore divide    V Pump west |
-| Wet geology | 145 | Dry Fork junction | 675, -1210 | WATER-25 WATER-26 | F Release    R Reverse    G Gate    V Branch    X Bank |
-| Wet geology | 146 | Hollow drainage | 780, -1200 | WATER-27 WATER-28 | F Feed    X Cut or restore trench    30x |
-| Wet geology | 147 | Crown earthworks | 880, -1200 | WATER-29 | F Feed    B Barrier    X Cut    6x |
-| Cave ventilation | 148 | Gully roof | 180, -1300 | AIR-20 | X Dig or restore roof    R Reverse wind |
-| Cave ventilation | 149 | Limestone gallery | 280, -1300 | AIR-21 LAND-20 | F Tracer    B South shutter    T Shaft    R Reverse |
-| Geology | 200 | Cave connectivity | 180, -1400 | LAND-01 LAND-02 | V Extent    K Next gallery    X Dig or replace copper |
-| Geology | 201 | Survey picking | 280, -1400 | SP-14 LAND-04 | V Prepare    X Dig or restore    C Reload    T Section |
-| Geology | 202 | Cross-boundary tunnel | 380, -1400 | LAND-06 LAND-07 | X Bore or restore    V Change lip while closed |
-| Geology | 203 | Crossing excavations | 500, -1400 | LAND-13 LAND-14 LAND-15 | X Box    V Wedge    Press last cut again to undo |
-| Geology | 204 | Bent tiles | 580, -1400 | LAND-12 | V Diagonal    K Bend    J Corner mask    X Cut |
-| Geology | 205 | Inclined beds | 680, -1400 | LAND-08 LAND-10 | X Imprint    V Cut seam    C Reload paired owners |
-| Geology | 206 | Tower and east mesa | 780, -1400 | LAND-05 LAND-09 LAND-11 | X Edit    K Next landmark    C Reload |
-| Landforms | 207 | Western territories | 880, -1400 | LAND-19 LAND-21 | K Next view    V Regional seed    J Sample higher |
-| Landforms | 208 | Regenerate survey tiles | 180, -1500 | LAND-18 | K Next tile    V Placement density    C Regenerate |
-| Landforms | 209 | Crown Massif | 280, -1500 | LAND-22 LAND-23 | K Profile    V Regional seed |
-| Geometry and stock | 250 | Nearest known surface | 180, -215 | GEO-01 | V Missing sector    X Near triangle    R Reverse order |
-| Geometry and stock | 251 | Cast iron probe | 275, -200 | GEO-06 | J/K Select material    V Near or far |
-| Geometry and stock | 252 | Stove surface patches | 380, -210 | GEO-07 | X Cut or restore rim    V Faces or greedy mesh |
-| Geometry and stock | 253 | Shared stove stock | 485, -185 | GEO-08 | X Cut or restore one stove    J/K Change instance |
-| Geometry and stock | 254 | Modular cabin openings | 575, -215 | GEO-09 | V Slide door    X Canopy    B Fine or coarse surfaces |
-| Geometry and stock | 255 | Heated panel exchange | 680, -200 | GEO-10 MAT-07 | X Exchange panels    F Heat installed panel |
-| Geometry and stock | 256 | Masonry relief | 780, -200 | GEO-12 | X Cut or restore pier    V Change cutter size |
-| Geometry and stock | 257 | Oak and shavings | 880, -200 | GEO-12 MAT-10 | X Scoop or cove    Y Pack or unpack    R Restore |
-| Air measurements | 230 | Panel box and flue | 180, -900 | AIR-01 | V Intake    F Flame    R Reverse wind |
-| Air measurements | 231 | Plume front and recovery | 280, -900 | AIR-02 | V Relocate flame    F Flame    R Reverse wind |
-| Air measurements | 232 | Independent soot | 380, -900 | AIR-06 | V Move burner    F Flame    R Reverse wind |
-| Air measurements | 233 | Thermal interfaces | 480, -900 | AIR-07 | V Move burner    F Flame    R Reverse wind |
-| Air measurements | 234 | Sparse mixing | 580, -900 | AIR-18 | V Heat mixing    B Soot mixing    R Wind    X Slit |
-| Air measurements | 235 | Restore pressure history | 680, -900 | STEP-08 | C Reload pressure    V Change opening    R Reverse wind |
-| Mill comparisons | 236 | Retained peg crossings | 765, -890 | DRIVE-12 | V Retention    G Shift supports    R Reverse    L Load |
-| Mill comparisons | 237 | Shared phase profile | 880, -900 | DRIVE-13 | G Shift one support    V Share or detach    R Reverse    L Load |
+Of the 137 original trials, **52 Controlled** are intentionally bounded physical comparisons, **30 Diagnostic** probe algorithms, geometry, publication or workload, and **55 Instrument** expose physical experiments still awaiting installation. Classification follows primary purpose. All retain their instrument display. The one installed workshop is additional, outside F10.
+
+| Section | Trial | Station | X, Z | Related IDs | Controls | Purpose |
+|---|---|---|---|---|---|---|
+| Hydraulic machinery | 1 | Delayed waterwheel | -820, -600 | HYD-03 HYD-05 | V Gate    F Brake    J/K Load -/+ | Instrument |
+| Hydraulic machinery | 2 | Wheel and rack | -720, -600 | HYD-04 | J/K Counterweight -/+ | Instrument |
+| Hydraulic machinery | 3 | Flyweight governor | -600, -605 | HYD-06 | J Obstruct    L Load    V Close gate | Instrument |
+| Hydraulic machinery | 4 | Counterweighted sluice | -520, -600 | HYD-01 | V Weight    B Pin    R Swap tanks | Instrument |
+| Hydraulic machinery | 5 | Geared winch | -420, -600 | HYD-02 | Z Reverse torque    F Brake    X Coast | Instrument |
+| Hydraulic machinery | 6 | Moving water lever | -305, -595 | WATER-10 | V Valve    J/K Axle torque    X Coast | Instrument |
+| Water | 10 | Split spillway | -820, -700 | WATER-07 | V Valve    J/K Ports    B Join    F Landing | Instrument |
+| Water | 11 | Warm pulse line | -720, -700 | WATER-09 | V Valve    J/K Head    X Equalize    B Rupture when closed | Instrument |
+| Water | 12 | Valley and falls | -620, -700 | WATER-11 WATER-12 | K Dam    B Bypass    L Landing    O Outlet | Instrument |
+| Water | 13 | Dynamic flume | -520, -700 | WATER-13 | K Gate    J Warm pulse    B Cold tail    R Drain | Instrument |
+| Water | 14 | Guided buoyancy | -420, -700 | WATER-14 | K Dip    B/X Ballast +/-    J/R Water +/- | Controlled |
+| Water | 15 | Warm basin junction | -320, -700 | WATER-15 | K Gate    B Warm fill    J Cold inlet    R Drain | Instrument |
+| Water | 16 | Log and obstruction | -220, -700 | WATER-16 | X Remove screen | Instrument |
+| Rigid bodies | 20 | Iron tipped beam | -820, -800 | RIG-10 | B Split    X Remove platform | Controlled |
+| Rigid bodies | 21 | Loaded shelf | -720, -800 | RIG-01 | G Shelf    F Grip    J/K Force -/+    X Coast | Controlled |
+| Rigid bodies | 22 | Spinning discs | -620, -800 | RIG-02 | F Grip    J/K Force -/+    X Coast | Controlled |
+| Rigid bodies | 23 | Opposed impact | -520, -800 | RIG-05 | Space to release opposed balls in zero gravity | Controlled |
+| Rigid bodies | 24 | Ball pyramid | -420, -800 | RIG-06 | X Rails    K Tap    Both restart the trial | Controlled |
+| Rigid bodies | 25 | Supported columns | -320, -800 | RIG-07 | X Pull base    K Drop striker | Controlled |
+| Rigid bodies | 26 | Finite landing | -220, -800 | RIG-08 | X Pull receiver | Controlled |
+| Rigid bodies | 27 | Inclined tracks | -120, -800 | RIG-09 | Space to release the rolling comparison | Controlled |
+| Mechanical drives | 30 | Iron flywheel | -820, -900 | DRIVE-01 | V Drive    R Reverse    L Load    J/K Brake -/+ | Controlled |
+| Mechanical drives | 31 | Ideal gear pair | -715, -910 | DRIVE-02 | V Drive    R Reverse    G Engage    L Load | Controlled |
+| Mechanical drives | 32 | Geometric teeth | -620, -900 | DRIVE-03 DRIVE-04 | V Drive    G Engage    I Adaptive    M Damage at rest | Controlled |
+| Mechanical drives | 33 | Three shaft train | -520, -900 | DRIVE-05 | V Drive    R Reverse    G Output    B Brake | Controlled |
+| Mechanical drives | 34 | Parallel pegs | -420, -900 | DRIVE-06 | V Drive    G Supports    B Brake    L Load | Controlled |
+| Mechanical drives | 35 | Crossed pegs | -320, -900 | DRIVE-07 | V Drive    G Supports    B Brake    L Load | Controlled |
+| Mechanical drives | 36 | Counterweight lever | -220, -900 | DRIVE-14 | J/K Load -/+    R Swap weights | Controlled |
+| Mechanical drives | 37 | Damped pendulum | -120, -900 | TIME-02 | J/K Impulse -/+ 0.2 N m s | Controlled |
+| Air and wind | 40 | Sails and grindstone | -820, -1000 | DRIVE-08 | V Wind    R Reverse    F Screen    L Load | Instrument |
+| Air and wind | 41 | Yawing rotor | -720, -1000 | DRIVE-09 | V Wind    R Reverse    B Lock    L Drag | Instrument |
+| Air and wind | 42 | Wind driven mill | -620, -1000 | DRIVE-10 | V Wind    R Reverse    B Brake    L Load | Instrument |
+| Air and wind | 43 | Three air models | -520, -1000 | AIR-09 AIR-16 AIR-17 | F Fire    B Bundle    X Panel    R Wind | Controlled |
+| Heat and fire | 50 | Localized heat | -810, -1110 | HEAT-01 RUN-01 | F Pulse    C Cool    X Cut/join    B Split | Controlled |
+| Heat and fire | 51 | Finite forge | -720, -1100 | HEAT-07 HEAT-08 | F Fire    G Refuel    T Flue    I Radiation | Instrument |
+| Heat and fire | 52 | Cabin range | -620, -1100 | HEAT-09 WATER-02 FIRE-05 | F Fire    G Refuel    T Flue    V Water    O Door    R Rain | Instrument |
+| Sound | 175 | Listen to the hearth | 180, -1000 | SND-01 SND-02 | F Fire    R Reverse wind    X Outside    V Turn    F7 Mute | Instrument |
+| Sound | 176 | Pan on hot iron | 280, -1000 | SND-03 | F Fire    V Add cold water    X Outside    F7 Mute | Instrument |
+| Sound | 177 | Tap and receiver | 395, -1010 | SND-04 | V Valve    X Move cup    B Board    F7 Mute | Instrument |
+| Material trials | 90 | Short timber pendulum | -820, -1500 | TIME-02 | J/K Impulse -/+ 0.2 N m s    Timber bob | Controlled |
+| Material trials | 91 | Long iron pendulum | -720, -1500 | TIME-02 | J/K Impulse -/+ 0.2 N m s    Iron bob | Controlled |
+| Reference controls | 130 | Bounce and collision | -820, -1900 | RIG-04 | V Restitution    F Friction | Controlled |
+| Reference controls | 131 | Twin pool transfer | -720, -1900 | WATER-17 WATER-19 | J/K Unload both and restore north/south first | Controlled |
+| Reference controls | 132 | Machine population | -620, -1900 | DRIVE-11 RUN-08 | V Start eight shafts    B Brake all    G Gate | Controlled |
+| Reference controls | 133 | Four finite fires | -520, -1900 | RUN-07 | V Combustion    R Wind    Compare three spacings | Controlled |
+| Reference controls | 134 | Catch up a water reader | -420, -1900 | RUN-11 | V Miss six frames    G Gate | Diagnostic |
+| Reference controls | 135 | Placement publication | -320, -1900 | RUN-06 SP-04 | V Update one or sixteen    X Expand    R Retain reader | Diagnostic |
+| Materials and shelter | 160 | Hot seam | 180, -600 | MAT-01 MAT-02 | X Cut or rejoin    B Split piece    F Heat | Controlled |
+| Materials and shelter | 161 | Cabin boards | 280, -600 | MAT-05 | X Move cabin boards to fence or back    R Reverse wind | Instrument |
+| Materials and shelter | 162 | Timber to hearth | 380, -600 | MAT-06 | V Saw, split, take or load in order    F Fire after loading | Instrument |
+| Materials and shelter | 163 | Movable wall | 480, -600 | MAT-07 | X Rack or install    F Fire    R Wind | Instrument |
+| Materials and shelter | 164 | Selective heat links | 580, -600 | HEAT-02 | V One or eight sources    F Pulse    B Sweep all | Controlled |
+| Materials and shelter | 165 | Copper stack | 680, -600 | HEAT-03 HEAT-04 HEAT-05 HEAT-06 | V Stack copper    X Move stone cap    F Fire    I Radiation | Controlled |
+| Cabin water | 166 | Wet window | 180, -700 | WATER-03 WATER-04 | V Add pan water    X Shift collector    O Window    F Fire | Instrument |
+| Cabin water | 167 | Gravity feed | 270, -685 | WATER-05 | V Valve    X Shift receiver    B Board across jet | Instrument |
+| Cabin water | 174 | Rain collector | 380, -700 | WATER-01 | X Canopy    V Move cup    R Rain | Instrument |
+| Cabin water | 173 | Two basins and a rim | 480, -700 | WATER-18 | X Cut or seal rim    B Bypass    V Fill or drain south | Instrument |
+| Smoke and fire | 168 | Hearth ventilation | 180, -800 | FIRE-01 FIRE-04 | R Reverse wind    T Flue    O Door    F Fire | Instrument |
+| Smoke and fire | 169 | Breathing height | 280, -800 | FIRE-02 FIRE-03 | V Change probe height    O Window    F Fire    T Flue | Controlled |
+| Smoke and fire | 170 | Ridge neighbours | 380, -800 | FIRE-06 FIRE-07 | V Screen    R Reverse wind    X Shift cabin | Instrument |
+| Smoke and fire | 171 | Village inlets | 480, -800 | FIRE-08 | V Shared or exhaustive search    R Reverse wind    F Fire | Instrument |
+| Smoke and fire | 172 | Equal wood charges | 580, -800 | FIRE-09 | V Burners    R Wind    Same fuel at two rates | Controlled |
+| Structures and clocks | 60 | Tower and case clocks | -820, -1200 | DRIVE-16 TIME-01 | V Calendar 10x or 24x    F Hold time | Controlled |
+| Structures and clocks | 61 | Tension only cord | -720, -1200 | RIG-13 | V Gravity    F Downward pull | Controlled |
+| Structures and clocks | 62 | Pinned fabric | -620, -1200 | RIG-13 | V Load centre    F Drag | Controlled |
+| Structures and clocks | 63 | Pinned span | -520, -1200 | RIG-11 | V Apply load    X Thin tie | Controlled |
+| Structures and clocks | 64 | Tipping post | -420, -1200 | RIG-12 | J Lean under threshold    K Lean beyond threshold | Controlled |
+| Structures and clocks | 65 | Spinning cuboid | -320, -1200 | RIG-12 RIG-03 | J Drop    K Drop with rebound | Controlled |
+| Structures and clocks | 66 | Granular release | -240, -1220 | RIG-13 | X Pull retaining wall | Controlled |
+| Structures and clocks | 67 | Shaft network | -120, -1200 | DRIVE-15 | V Drive    L Load | Controlled |
+| Water and climate | 70 | Wind waves | -820, -1300 | WATER-30 | V Wind    R Reverse | Controlled |
+| Water and climate | 71 | Regional front | -720, -1300 | AIR-22 | V Warm forcing    R Wind    One hour per second | Controlled |
+| Water and climate | 72 | Soil and regrowth | -620, -1300 | LAND-24 | V Irrigate    X Clear canopy    One day per second | Instrument |
+| Water and climate | 73 | Pitching beam | -520, -1300 | WATER-31 | J Level release    K Tilted release | Controlled |
+| Water and climate | 74 | Irregular basin | -420, -1300 | WATER-06 | J Remove water    K Add water | Controlled |
+| Water and climate | 75 | Settling spill | -320, -1300 | WATER-08 | V Change head | Controlled |
+| Spatial evidence | 80 | Granite core | -820, -1400 | SP-05 SP-06 | X Drill    R Repair    V Record    C Retire | Instrument |
+| Spatial evidence | 81 | Signed address | -720, -1400 | SP-01 SP-09 SP-10 | J/K Move    V Wider stride    R Reflect | Diagnostic |
+| Spatial evidence | 82 | Revision check | -615, -1420 | SP-03 SP-11 | X Local edit    F Distant edit    C Refresh | Diagnostic |
+| Spatial evidence | 83 | Bounds discovery | -520, -1400 | SP-07 SP-08 | J/K Translate    V Change sweep | Diagnostic |
+| Spatial evidence | 84 | Compound inertia | -420, -1400 | MAT-08 | J/K Move ballast    V Change density | Diagnostic |
+| Spatial evidence | 85 | Hot stock | -320, -1400 | MAT-09 | F Heat corner    R Return cold parcel    B Dig | Instrument |
+| Spatial evidence | 86 | Panel aperture | -220, -1400 | GEO-02 GEO-03 | J/K Slide panel | Diagnostic |
+| Spatial evidence | 87 | Sleeping stock | -120, -1400 | RUN-09 | X Remove support    V Shift support | Diagnostic |
+| Air transport | 100 | Sparse and packed air | -820, -1600 | AIR-03 AIR-04 | F Burner    L Local projection    V Wind    C Reload | Diagnostic |
+| Air transport | 101 | Adaptive patches | -720, -1600 | AIR-05 AIR-08 | F Burner    V Wind | Diagnostic |
+| Air transport | 102 | Pressure evidence | -620, -1600 | AIR-10 | F Burner    V Wind    C Discard | Diagnostic |
+| Air transport | 103 | Wind and barrier | -520, -1600 | AIR-11 | X Panel    R Reverse    F Repeat solve | Controlled |
+| Air transport | 104 | Thermal projection | -420, -1600 | AIR-12 | F Heat    V Wind | Controlled |
+| Air transport | 105 | Exterior plume | -320, -1600 | AIR-13 | V Wind    F Add pulse | Controlled |
+| Air transport | 106 | Passive tracer | -220, -1600 | AIR-14 | R Reverse    V Wind | Controlled |
+| Air transport | 107 | Movement resolution | -120, -1600 | AIR-15 | R Reverse    V Wind | Diagnostic |
+| Air scheduling | 108 | Oxygen grouping | -820, -1700 | AIR-19 | F Burner    V Relocate | Diagnostic |
+| Air scheduling | 109 | Incremental routes | -720, -1700 | STEP-01 STEP-02 STEP-04 | F Burner    V Relocate | Diagnostic |
+| Air scheduling | 110 | Scheduled residuals | -620, -1700 | STEP-03 STEP-06 STEP-07 | V Wind    R Reverse | Diagnostic |
+| Air scheduling | 111 | Deferred movement | -520, -1700 | STEP-05 STEP-11 | V Wind    R Reverse    F Burner | Diagnostic |
+| Air scheduling | 112 | Cadence and events | -420, -1700 | STEP-09 | F Burner    V Reverse | Diagnostic |
+| Air scheduling | 113 | Delivery events | -320, -1700 | STEP-10 | V Mix    F Add pulse | Diagnostic |
+| Frames and materials | 114 | Cargo handoff | -820, -1800 | SP-02 GEO-05 | X Detach or attach    J/K Move deck    V Encoding stride | Instrument |
+| Frames and materials | 115 | Cut and transaction | -720, -1800 | GEO-04 MAT-03 MAT-04 | X Cut    R Return    C Refresh reader    B Invalid edit | Instrument |
+| Frames and materials | 116 | Faceted gouge | -620, -1800 | GEO-11 | X Gouge or restore    V Slope or stone | Instrument |
+| Wet geology | 140 | Limestone arch | 180, -1200 | WATER-20 WATER-22 | X Cut or restore the sill | Instrument |
+| Wet geology | 141 | High tailwater at the arch | 280, -1200 | WATER-20 WATER-22 | X Cut or restore the sill | Instrument |
+| Wet geology | 142 | Excavated reach | 380, -1200 | WATER-21 | B Dam    X Bypass    V Lower or raise sill | Instrument |
+| Wet geology | 143 | Flooded chamber | 480, -1200 | LAND-13 LAND-15 LAND-16 WATER-23 | X Straight cut    V Wedge    Repeat to restore | Instrument |
+| Wet geology | 144 | High tarns | 580, -1200 | LAND-17 WATER-24 | X Lower or restore divide    V Pump west | Instrument |
+| Wet geology | 145 | Dry Fork junction | 675, -1210 | WATER-25 WATER-26 | F Release    R Reverse    G Gate    V Branch    X Bank | Instrument |
+| Wet geology | 146 | Hollow drainage | 780, -1200 | WATER-27 WATER-28 | F Feed    X Cut or restore trench    30x | Instrument |
+| Wet geology | 147 | Crown earthworks | 880, -1200 | WATER-29 | F Feed    B Barrier    X Cut    6x | Instrument |
+| Cave ventilation | 148 | Gully roof | 180, -1300 | AIR-20 | X Dig or restore roof    R Reverse wind | Instrument |
+| Cave ventilation | 149 | Limestone gallery | 280, -1300 | AIR-21 LAND-20 | F Tracer    B South shutter    T Shaft    R Reverse | Instrument |
+| Geology | 200 | Cave connectivity | 180, -1400 | LAND-01 LAND-02 | V Extent    K Next gallery    X Dig or replace copper | Diagnostic |
+| Geology | 201 | Survey picking | 280, -1400 | SP-14 LAND-04 | V Prepare    X Dig or restore    C Reload    T Section | Diagnostic |
+| Geology | 202 | Cross-boundary tunnel | 380, -1400 | LAND-06 LAND-07 | X Bore or restore    V Change lip while closed | Instrument |
+| Geology | 203 | Crossing excavations | 500, -1400 | LAND-13 LAND-14 LAND-15 | X Box    V Wedge    Press last cut again to undo | Instrument |
+| Geology | 204 | Bent tiles | 580, -1400 | LAND-12 | V Diagonal    K Bend    J Corner mask    X Cut | Instrument |
+| Geology | 205 | Inclined beds | 680, -1400 | LAND-08 LAND-10 | X Imprint    V Cut seam    C Reload paired owners | Instrument |
+| Geology | 206 | Tower and east mesa | 780, -1400 | LAND-05 LAND-09 LAND-11 | X Edit    K Next landmark    C Reload | Instrument |
+| Landforms | 207 | Western territories | 880, -1400 | LAND-19 LAND-21 | K Next view    V Regional seed    J Sample higher | Diagnostic |
+| Landforms | 208 | Regenerate survey tiles | 180, -1500 | LAND-18 | K Next tile    V Placement density    C Regenerate | Diagnostic |
+| Landforms | 209 | Crown Massif | 280, -1500 | LAND-22 LAND-23 | K Profile    V Regional seed | Diagnostic |
+| Geometry and stock | 250 | Nearest known surface | 180, -215 | GEO-01 | V Missing sector    X Near triangle    R Reverse order | Diagnostic |
+| Geometry and stock | 251 | Cast iron probe | 275, -200 | GEO-06 | J/K Select material    V Near or far | Diagnostic |
+| Geometry and stock | 252 | Stove surface patches | 380, -210 | GEO-07 | X Cut or restore rim    V Faces or greedy mesh | Diagnostic |
+| Geometry and stock | 253 | Shared stove stock | 485, -185 | GEO-08 | X Cut or restore one stove    J/K Change instance | Diagnostic |
+| Geometry and stock | 254 | Modular cabin openings | 575, -215 | GEO-09 | V Slide door    X Canopy    B Fine or coarse surfaces | Instrument |
+| Geometry and stock | 255 | Heated panel exchange | 680, -200 | GEO-10 MAT-07 | X Exchange panels    F Heat installed panel | Instrument |
+| Geometry and stock | 256 | Masonry relief | 780, -200 | GEO-12 | X Cut or restore pier    V Change cutter size | Instrument |
+| Geometry and stock | 257 | Oak and shavings | 880, -200 | GEO-12 MAT-10 | X Scoop or cove    Y Pack or unpack    R Restore | Instrument |
+| Air measurements | 230 | Panel box and flue | 180, -900 | AIR-01 | V Intake    F Flame    R Reverse wind | Controlled |
+| Air measurements | 231 | Plume front and recovery | 280, -900 | AIR-02 | V Relocate flame    F Flame    R Reverse wind | Controlled |
+| Air measurements | 232 | Independent soot | 380, -900 | AIR-06 | V Move burner    F Flame    R Reverse wind | Controlled |
+| Air measurements | 233 | Thermal interfaces | 480, -900 | AIR-07 | V Move burner    F Flame    R Reverse wind | Controlled |
+| Air measurements | 234 | Sparse mixing | 580, -900 | AIR-18 | V Heat mixing    B Soot mixing    R Wind    X Slit | Controlled |
+| Air measurements | 235 | Restore pressure history | 680, -900 | STEP-08 | C Reload pressure    V Change opening    R Reverse wind | Diagnostic |
+| Mill comparisons | 236 | Retained peg crossings | 765, -890 | DRIVE-12 | V Retention    G Shift supports    R Reverse    L Load | Diagnostic |
+| Mill comparisons | 237 | Shared phase profile | 880, -900 | DRIVE-13 | G Shift one support    V Share or detach    R Reverse    L Load | Diagnostic |
 
 ## Local comparisons
 

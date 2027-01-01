@@ -2,6 +2,10 @@
 
 Keep observations from ordinary play here, separate from milestones and acceptance criteria. Record what the player tried, what surprised them and what would be interesting to try again. Leave room for the behaviour to change as the simulation improves.
 
+## 1 January 2027 · A second pair of hands
+
+In [two-window play](../benchmarks/results/c3g/ui/README.md), the guest took the installed beam. The host could still see the bench but could no longer feed it. After replacement the host lifted and processed the same beam. Later the guest closed the flue. The host saw output fall to zero before the guest reopened it. Test the same shared intervention with a finite inlet and delayed discharge at a working wheel. The handcart still needs a more obvious location cue.
+
 ## Watching the pan heat
 
 **Relayed in Nathan's shared review of bac4cfe, 2026-12-23.** Nathan noticed the bottom of the skillet glowing while other parts stayed dark. The review recorded his reaction as “this game is awesome”. The pleasure came from experimenting with the range and noticing where the heat seemed to go.

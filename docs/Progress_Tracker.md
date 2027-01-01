@@ -4,7 +4,9 @@
 
 **[Complete capability matrix](Capability_Progress.md)** · [Research experiments](research/Comparative_Research_Register.md#experiment-status) · [Current work](todo/Consolidation_and_Integration_Plan.md) · [Play](../games/README.md) · [Audit](Documentation_Audit.md)
 
-31 December 2026 · The overview groups related behaviours and future goals. The matrix links each implementation, local check and world result separately. Its [source rows](Capability_Inventory.md#reading-the-register) include the remaining integrated tests.
+1 January 2027 · **0.1.1:0** adds one [ordinary workshop](Shared_Riverlands.md#river-workshop). Ordinary coverage moves from 25 to **35** bounded rows. **197** still lack that route. The [matrix](Capability_Progress.md) separates installed physics, restoration and multiplayer from earlier station checks. All **232** whole-capability qualification cells remain open.
+
+The overview groups related behaviours and future goals. The matrix links each implementation, local check and world result separately. Its [source rows](Capability_Inventory.md#reading-the-register) include the remaining integrated tests.
 
 [Riverlands](../benchmarks/results/Riverlands.md) brings the regional map, land, forest stands and waterlines together in both Terrain clients. [Ground cover and tree forks](../benchmarks/results/Habitats.md) distinguish grassland, marsh and woodland at walking height. [WQ9](../benchmarks/results/Vegetation.md) preserves tree cuts and recovered wood and extends cover across the hills. [WQ10](../benchmarks/results/Felling.md) adds sloped ground parcels and logs that fall and settle. [WQ11](../benchmarks/results/Physical_Vegetation.md) adds caught timber and persistent windblown foliage. Regional wind feedback and exchange between catchments remain open.
 

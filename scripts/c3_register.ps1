@@ -99,6 +99,10 @@ $enum+=" " + [IO.File]::ReadAllText((Join-Path $root 'game/laboratories/replay_i
 foreach($m in [regex]::Matches($enum,'(\w+)\s*=\s*(\d+)')){
     $trials.Add($m.Groups[1].Value,[int]$m.Groups[2].Value)
 }
+# Classify by the purpose of the actual fixture, independently of its
+# publication route. These stable trial IDs remain isolated on the server.
+$diagnosticTrials=@(134,135,81,82,83,84,86,87,100,101,102,107,108,109,110,111,112,113,200,201,207,208,209,250,251,252,253,235,236,237)
+$domainTrials=@(14,20,21,22,23,24,25,26,27,30,31,32,33,34,35,36,37,43,50,90,91,130,131,132,133,160,164,165,169,172,60,61,62,63,64,65,66,67,70,71,73,74,75,103,104,105,106,230,231,232,233,234)
 $assigned=[Collections.Generic.HashSet[int]]::new()
 foreach($path in 'game/laboratories/stations.hpp','game/laboratories/replay_stations.inl',
                  'game/laboratories/land_stations.inl','game/laboratories/geometry_stations.inl',
@@ -113,7 +117,8 @@ foreach($path in 'game/laboratories/stations.hpp','game/laboratories/replay_stat
         $symbol=[regex]::Match($line,'Trial::(\w+)').Groups[1].Value
         $number=$trials[$symbol]
         if(!$number -or !$assigned.Add($number)){throw "Bad save ID for $symbol"}
-        $places.Add("| $section | $number | $title | $x, $z | $ids | $keys |")
+        $type=if($number -in $diagnosticTrials){'Diagnostic'}elseif($number -in $domainTrials){'Controlled'}else{'Instrument'}
+        $places.Add("| $section | $number | $title | $x, $z | $ids | $keys | $type |")
     }
 }
 foreach($line in [IO.File]::ReadAllLines((Join-Path $root 'client/ui/comparison_routes.hpp'))){
@@ -159,6 +164,10 @@ foreach($line in $oldCommands){
     if($flag -notin 'host','embedded','connect' -and !$flags[$flag]){throw "Missing shortcut $flag"}
 }
 $open=[Collections.Generic.List[string]]::new()
+$classified=@($diagnosticTrials+$domainTrials | Sort-Object -Unique)
+if($classified.Count -ne ($diagnosticTrials.Count+$domainTrials.Count) -or
+   @($classified|Where-Object {!$assigned.Contains($_)}).Count){throw 'Invalid trial classification'}
+$installed='LAND-03 LAND-25 LAND-26 LAND-27 MAT-06 HEAT-04 HEAT-09 FIRE-01 FIRE-02 FIRE-04 FIRE-05 WATER-02 WATER-04 WATER-05'.Split(' ')
 $sessionIDs='RUN-14 RUN-15 RUN-16 RUN-17 RUN-18 RUN-19 RUN-20 LAND-03 LAND-25 LAND-26 LAND-27 LAND-28 LAND-29'.Split(' ')
 $views='VIEW-15 VIEW-18 VIEW-19 VIEW-20 VIEW-21 VIEW-22 VIEW-23 VIEW-24 RUN-05'.Split(' ')
 $body=[Collections.Generic.List[string]]::new()
@@ -171,8 +180,8 @@ foreach($family in $families.Keys){
     $body.Add('')
     $body.Add("**$($info[0])** uses $($info[1].ToLowerInvariant()). Inputs include $($info[2].ToLowerInvariant().Replace('ids','IDs')). $($info[3])")
     $body.Add('')
-    $body.Add('| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified |')
-    $body.Add('|---|---|---|---|---|---|---|---|---|---|---|---|')
+    $body.Add('| ID | Demonstrated behaviour | Local | Independent | P2e world | Decision | Authority | Game route | Shared lab | Ordinary | Combined | Qualified | Physical | Save | Remote |')
+    $body.Add('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|')
     $detail=[Collections.Generic.List[string]]::new()
     foreach($id in $old.Keys){
         if(!$id.StartsWith("$family-")){continue}
@@ -211,8 +220,25 @@ foreach($family in $families.Keys){
             $route=if($routes[$id]){"$where / $route"}else{$where}
         }
         if($family -eq 'VIEW' -and $authority -eq 'Open' -and $route -ne 'Open'){$authority='Local view'}
+        $physical=$save=$remote='Open'
+        if($family -eq 'VIEW' -or $id -eq 'RUN-05'){
+            $physical=$save='N/A'
+        }elseif($ordinary -eq 'Sessions'){
+            $physical='N/A'
+            $remote='Session'
+            $save=if($id -in 'RUN-02','RUN-03','RUN-14','RUN-15'){'Session'}else{'N/A'}
+        }elseif($ordinary -eq 'Shared subset'){
+            $physical=$save=$remote='P1'
+        }
+        if($id -in $installed){
+            $ordinary='Workshop'
+            $authority='World'
+            $physical=$save=$remote='Site'
+            $prior='Site'
+            $route="Yard / $route"
+        }
         if($route -eq 'Open'){$open.Add($id)}
-        $body.Add("| $id | $($v[3]) | $($v[12]) | $($v[13]) | $world | $($decision[$v[9]]) | $authority | $route | $lab | $ordinary | $prior | Open |")
+        $body.Add("| $id | $($v[3]) | $($v[12]) | $($v[13]) | $world | $($decision[$v[9]]) | $authority | $route | $lab | $ordinary | $prior | Open | $physical | $save | $remote |")
         $detail.Add("| $id | $(Get-C3Paths $v[4]) | $($v[7]) | $($a[4]) | $($a[5]) | $($a[6]) / $($a[14]) | $($v[10]) | $($v[8]) |")
     }
     $body.Add('')
@@ -234,6 +260,13 @@ $doc=@(
     '[Shared stations](#shared-stations) / [Local comparisons](#local-comparisons) / [Missing routes](#missing-routes)'
     ''
     "The [supplemental audit](C3_Controls.md) maps $($unlisted.Count) additional historical controls and identifies the existing readers for local and shared saves."
+    ''
+    '## Workshop scope'
+    ''
+    'The [installation](../game/gameplay/river_workshop.cpp) at 5 through 9 covers **14 bounded slices**, ten newly ordinary and four expanded. This brings ordinary access from 25 to **35** IDs. **197** lack that evidence. No whole capability has production qualification. See [the report](Consolidation_Report.md) for the ledger, independent controls and omissions.'
+    ''
+    '- World and Site mean only the installed path. The final three columns track physical participation, restoration and remote access for ordinary play. Session and P1 retain earlier subset evidence. N/A marks displays with no persistent physical identity, host operations with no body to install and ephemeral observer or network work that cannot be restored as world state. Open includes unassessed cases. Trial experiments have separate persistence and host controls. Combined Site is the [common-world test](../tests/river_workshop.cpp) plus [owner checks](../tests/river_hearth.cpp) and [graphical route](../tests/Workshop.ps1).'
+    '- LAND-03/25/26/27 cover fitted terrain, intact excavation and the felled oak. MAT-06 covers saw, splitting and a finite charge. HEAT-04/09 cover exchange and the fixed range. FIRE-01/02/04/05 cover the local shaft, layers, tracer and restricted burn. WATER-02/04/05 cover pan, cup transfer and gravity discharge. Site does not certify moving a hot pan, pane runoff, regional atmosphere or general construction.'
     ''
     '## Reading each family'
     ''
@@ -257,8 +290,10 @@ $doc=@(
     ''
     'All stations support private, listen and dedicated hosts with lab access enabled. The Trial number is the stable save and wire ID. See the [station guide](../game/laboratories/README.md) for physical boundaries, checkpoints, restrictions and resets.'
     ''
-    '| Section | Trial | Station | X, Z | Related IDs | Controls |'
-    '|---|---|---|---|---|---|'
+    "Of the $($places.Count) original trials, **$($domainTrials.Count) Controlled** are intentionally bounded physical comparisons, **$($diagnosticTrials.Count) Diagnostic** probe algorithms, geometry, publication or workload, and **$($places.Count-$domainTrials.Count-$diagnosticTrials.Count) Instrument** expose physical experiments still awaiting installation. Classification follows primary purpose. All retain their instrument display. The one installed workshop is additional, outside F10."
+    ''
+    '| Section | Trial | Station | X, Z | Related IDs | Controls | Purpose |'
+    '|---|---|---|---|---|---|---|'
     $places
     ''
     '## Local comparisons'

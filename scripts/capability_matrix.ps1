@@ -10,7 +10,7 @@ function New-CapabilityMatrix([string]$inventoryText,[string]$routes) {
     foreach($line in $routes.Split([char]10)){
         if($line -notmatch '^\| [A-Z]+-\d+ \| '){continue}
         $entry=$line.Split('|').Trim()
-        if($entry.Length -ne 14){continue} # The adjacent evidence table has fewer columns.
+        if($entry.Length -ne 17){continue} # The adjacent evidence table has fewer columns.
         if($migration.ContainsKey($entry[1])){throw "Duplicate route for $($entry[1])"}
         $migration[$entry[1]]=$entry
     }
@@ -18,6 +18,7 @@ function New-CapabilityMatrix([string]$inventoryText,[string]$routes) {
     $yellow=[char]::ConvertFromUtf32(0x1F7E1)
     $blue=[char]::ConvertFromUtf32(0x1F535)
     $white=[char]0x26AA
+    $na=[char]0x2014
     $impl=@{Ready="$green Ready";Trial="$yellow Trial";Planned="$white Planned";Deferred="$blue Deferred"}
     $checks=@{Verified="$green Yes";Partial="$yellow Part";Open="$white Open"}
     $counts=@{Total=0;Ready=0;Local=0;Live=0;Replay=0;World=0}
@@ -38,8 +39,8 @@ function New-CapabilityMatrix([string]$inventoryText,[string]$routes) {
             $body.Add("")
             $body.Add("## $heading")
             $body.Add("")
-            $body.Add("| ID | Behaviour | Local | Checked | P2e world | World check | Source | Shared station | Ordinary | Limit today |")
-            $body.Add("|---|---|:---:|:---:|:---:|:---:|---|---|---|---|")
+            $body.Add("| ID | Behaviour | Local | Checked | P2e world | World check | Source | Shared station | Ordinary | Authority | Physical | Save | Remote | Combined | Qualified | Limit today |")
+            $body.Add("|---|---|:---:|:---:|:---:|:---:|---|---|---|---|---|---|---|---|---|---|")
             $first=$false
         }
         $v=$line.Split('|').Trim()
@@ -71,7 +72,16 @@ function New-CapabilityMatrix([string]$inventoryText,[string]$routes) {
         $source=if($v[4] -match '\]\(\.\./engine/'){'Engine'}else{'Adapter'}
         $lab=if($entry[9] -ne 'Open'){"$yellow $($entry[9])"}else{"$white Open"}
         $play=if($entry[10] -ne 'Open'){"$yellow $($entry[10])"}else{"$white Open"}
-        $body.Add("| $id | $($v[3]) | $local | $checked | $world | $worldCheck | [$source](C3_Migration.md#$family) | $lab | $play | $($v[8]) |")
+        $status=foreach($slot in 7,13,14,15,11,12){
+            switch($entry[$slot]){
+                'N/A' {"$na N/A"}
+                'Open' {"$white Open"}
+                'Site' {"[$green Site](C3_Migration.md#workshop-scope)"}
+                default {"$yellow $($entry[$slot])"}
+            }
+        }
+        $evidence=$status -join ' | '
+        $body.Add("| $id | $($v[3]) | $local | $checked | $world | $worldCheck | [$source](C3_Migration.md#$family) | $lab | $play | $evidence | $($v[8]) |")
     }
     @(
         '# Capability matrix'
@@ -82,6 +92,8 @@ function New-CapabilityMatrix([string]$inventoryText,[string]$routes) {
         '[Overview](Progress_Tracker.md) / [Source and update instructions](Capability_Inventory.md#reading-the-register) / [Formal acceptance](Implementation_Status.md)'
         ''
         'For the [current C3 game](Consolidation_Report.md), Source indicates whether the row links an engine implementation directly or through another owner. Follow it for the exact owner and [game route](C3_Migration.md). A shared station exercises a bounded subset. Ordinary separates sessions, shared subsets, display paths and opt-in controls. Open means no credit for that column. P2e world and World check preserve earlier results, including independent local worlds.'
+        ''
+        "Site identifies a checked operation in the [workshop scope](C3_Migration.md#workshop-scope). Fourteen slices now have that check. Ordinary covers 35 IDs, leaving 197 open. Physical, Save and Remote cover ordinary participation, persistence and multiplayer. Combined includes scoped checks. $na N/A excludes an inapplicable physical or save obligation. Qualified still requires the complete historical behaviour."
         ''
         "Read each column separately. $green marks the named milestone, $yellow a trial or partial check, $white pending work. $blue beside an ID marks a reference control. Its successor still needs the integrated check."
         ''

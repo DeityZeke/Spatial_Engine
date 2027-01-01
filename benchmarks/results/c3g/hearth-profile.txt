@@ -1,0 +1,19 @@
+held batch=10000 median_us=0.00174 p95_us=0.00175
+wet=0 bytes=11156
+advance batch=128 median_us=31.6602 p95_us=31.8844
+copy+advance batch=128 median_us=31.8617 p95_us=32.5578
+checkpoint+advance batch=128 median_us=75.4148 p95_us=76.2078
+read batch=256 median_us=3.28125 p95_us=3.3293
+static geometry batch=8 median_us=1584.06 p95_us=1605.92
+water level geometry batch=256 median_us=0.05 p95_us=0.0515625
+checkpoint batch=32 median_us=42.3406 p95_us=43.0063
+restore batch=4 median_us=4700.68 p95_us=4966.68
+wet=1 bytes=11156
+advance batch=128 median_us=31.7523 p95_us=32.0023
+copy+advance batch=128 median_us=32.1063 p95_us=32.4602
+checkpoint+advance batch=128 median_us=75.6344 p95_us=78.5297
+read batch=256 median_us=3.29648 p95_us=3.33281
+static geometry batch=8 median_us=1379.05 p95_us=1404.89
+water level geometry batch=256 median_us=0.113672 p95_us=0.116797
+checkpoint batch=32 median_us=42.3687 p95_us=48.375
+restore batch=4 median_us=4365.62 p95_us=4486.65
