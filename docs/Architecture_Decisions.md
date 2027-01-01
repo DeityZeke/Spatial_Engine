@@ -11,6 +11,8 @@
 
 ## 1. Purpose and status
 
+[P1 runtime trial](Shared_Riverlands.md) uses a single simulation writer with typed commands, immutable observations and per-connection application acknowledgement. The in-process path passes references. The dedicated path uses trusted local TCP with bounded frames. Keep the direct observer comparison and scheduled physical reference. [Session evidence](../benchmarks/results/P1_Sessions.md) leaves public deployment, regional replication and broad parallel scheduling open.
+
 This register distinguishes the design constraints already stated in master v0.3 from implementation choices that require evidence. No implementation-level architecture decision is marked accepted merely because a candidate appears in the master or a companion document. Recorded [workload results](../benchmarks/results/README.md) inform the open decisions. The decision IDs and priority/order below are proposed organizational choices to help begin development, not finalized selections.
 
 The master remains authoritative for intended guarantees. If a future decision conflicts with a master requirement, either reject it or explicitly revise the master and affected companions through a documented decision. Do not silently redefine a requirement in an ADR. Reference the [verification catalog](Verification_and_Benchmarking.md) for acceptance IDs; store experimental outputs separately under `benchmarks/results/`.

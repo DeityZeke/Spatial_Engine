@@ -1,5 +1,7 @@
 # Acceptance tests
 
+[P1 sessions](../benchmarks/results/P1_Sessions.md) use [causal_schedule](causal_schedule.cpp), [peer_transport](peer_transport.cpp), [world_image](world_image.cpp) and [shared_session](shared_session.cpp). The last test starts a real ephemeral loopback listener and reconnects around a live world. Run all four with `ctest --test-dir build -R "^(causal_schedule|peer_transport|world_image|shared_session)$" --output-on-failure`.
+
 ## Riverlands
 
 [WQ11](../benchmarks/results/Physical_Vegetation.md) compares [timber contacts](timber_contact.cpp) against a brute-force candidate list and a terrain-only control, checks both support orders, recuts and restart from rest. [Leaf fall](leaf_fall.cpp) counts source cells separately for eight species, reverses the wind, replays flight and ground, lowers a litter support, rejects malformed ownership records and covers a save over 1 MiB. [Litter projection](litter_view.cpp) checks screen bins, bounded output and retirement. The [shader audit](../benchmarks/results/Shader_Audit.md) compares two other rendering workloads.

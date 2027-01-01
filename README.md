@@ -1,5 +1,7 @@
 # Spatial Engine
 
+**Play together on one PC.** Open [Server.cmd](Server.cmd), then [Microvoxel Connect](games/microvoxel/Connect.cmd) and [Traditional 3D Connect](games/traditional_3d/Connect.cmd). For single player use **Embedded.cmd** in either game folder. See [shared Riverlands](docs/Shared_Riverlands.md) for controls, listen hosting and saves.
+
 A custom C++20 engine for worlds that keep changing when no one is watching. The spatial library handles **where information lives, what it describes and which changes a query can rely on**. Optional services model materials, heat, air, water and motion. Two Windows clients exercise the same services with different geometry.
 
 [Progress at a glance](docs/Progress_Tracker.md) · [Playable experiments](games/README.md) · [Current development](docs/todo/Consolidation_and_Integration_Plan.md) · [Documentation map](#3-documentation-map)

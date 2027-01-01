@@ -1,5 +1,7 @@
 # Woodland clearing
 
+[Shared Riverlands](../../docs/Shared_Riverlands.md) adds embedded and network play to both clients. The independent Terrain laboratory below keeps its own saves and controls.
+
 A first playable Windows experiment for both game consumers. Open [Microvoxel](../microvoxel/Play.cmd) or [Traditional 3D](../traditional_3d/Play.cmd) from Explorer. Both use the same controls, simulation and input script. The grid cabin has a stepped roof. The triangle cabin has planar roof slopes. Trees and the stream use shared analytical boxes in both.
 
 ![Woodland clearing with the cabin open and fireplace lit](clearing.png)

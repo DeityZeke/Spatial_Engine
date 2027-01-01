@@ -1,5 +1,7 @@
 # Reference games
 
+**Shared Riverlands.** In either game folder use **Embedded.cmd** to play alone, **Host.cmd** to accept local guests or **Connect.cmd** to join a host or [dedicated server](../Server.cmd). Both games can share the same world. [Play guide](../docs/Shared_Riverlands.md)
+
 **Explore the west.** Open either [Terrain survey](clearing/README.md#terrain). Press **Backtick** for the atlas. **Tab** changes maps. Press **1** for the glacial valley or **8** for the underground skylight. **,** and **.** tour the west. [Gallery](../benchmarks/results/World.md)
 
 **Visit Crown Massif.** In fresh Terrain press **Backtick**, then **M**. Compare atlas layers 02 and 07. [Profiles and controls](clearing/README.md#terrain)
