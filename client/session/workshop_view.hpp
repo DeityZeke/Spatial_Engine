@@ -47,6 +47,19 @@ class WorkshopScene {
         fixed=nodes.size();
     }
 public:
+    bool obstructed(const WorkshopView &v,Vec eye) {
+        if(!v.visible)return false;
+        auto p=eye-v.origin;
+        auto &nodes=project(v)->nodes;
+        for(size_t i=0;i<fixed;) {
+            auto &n=nodes[i];
+            if(p.x<n.low[0] || p.x>n.high[0] || p.y<n.low[1] || p.y>n.high[1] ||
+               p.z<n.low[2] || p.z>n.high[2]) {i=n.end;continue;}
+            if(n.colour && n.colour>>24!=6)return true;
+            ++i;
+        }
+        return false;
+    }
     static const preview::TerrainInstallation &comparison() {
         static const auto bench=[]{
             using S=SizeComparison;

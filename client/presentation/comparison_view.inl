@@ -3,10 +3,16 @@ void comparisonLink(bool returning) {
     caption(UI::linkX,returning?14:UI::linkY,returning?"0    Return to last position":"0    Visit size comparison",
             RGB(135,242,211),UI::linkWidth);
 }
-void drawComparison(Game &g,Vulkan &renderer) {
+void drawComparison(Game &g,Vulkan &renderer,const Walker &w) {
     using S=shared::SizeComparison;
-    const auto &w=g.player;
     auto pos=w.eye-S::origin;
+    static const bool traceMotion=std::getenv("ASLW_MOTION_TRACE")!=nullptr;
+    if(traceMotion) {
+        auto us=std::chrono::duration_cast<std::chrono::microseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+        std::cout<<"Motion "<<us<<" "<<(g.keys['W']-g.keys['S'])<<" "
+                 <<std::llround(1e6*g.player.eye.z)<<" "<<std::llround(1e6*w.eye.z)<<'\n';
+    }
     auto f=w.forward();
     preview::Camera camera{};
     camera.daylight=4; // isolated off-map scene, no terrain paging or atlas queries

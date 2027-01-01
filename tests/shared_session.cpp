@@ -81,6 +81,7 @@ void direct(Options config,Terrain &one,Terrain &two) {
     auto departure=b.w;
     b.act(Action::comparison);step();b.expect(Action::comparison);
     check(S::contains(b.w.eye) && !S::contains(a.w.eye) && a.client.frame->nearby->size()==1);
+    check(b.w.eye.y==S::standing); // no height jump on the first walking input
     b.act(Action::restore);step();b.expect(Action::restore,Verdict::unavailable);
     for(unsigned i=0;i<8;++i) {
         auto box=S::blocks[i].box();

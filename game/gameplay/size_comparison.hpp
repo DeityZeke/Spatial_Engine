@@ -34,7 +34,7 @@ struct SizeComparison {
     }
     // 0 is the overall view. 9 frames the four millimetre samples together.
     static Walker view(unsigned choice) {
-        Vec eye{-.24,1.25,-3.54},focus{-.16,.23,.28};
+        Vec eye{-.24,standing,-3.54},focus{-.16,.23,.28};
         if(choice==9) {
             eye={-1.938,.071,-.116};
             focus={-1.938,.029,.007};

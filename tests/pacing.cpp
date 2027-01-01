@@ -1,6 +1,7 @@
 #include "pacing.hpp"
 #include "presentation_mode.hpp"
 #include "terrain_frame.hpp"
+#include "eye_playback.hpp"
 #include <stdexcept>
 #include <utility>
 
@@ -67,8 +68,48 @@ void retention() {
     publish(one); // departed, identical camera and indicators
     display(); // return
 }
+void sharedCamera() {
+    // The owner walks 40 mm per tick and publishes every third tick.
+    // A delayed packet and an extra publication must not change speed.
+    using clearing::shared::EyePlayback;
+    using spatial::Vec;
+    for(int fps:{30,60,120,144}) {
+        EyePlayback playback;
+        constexpr std::uint64_t epoch=1ULL<<55;
+        int received=0;
+        for(int frame=0;frame<=fps;++frame) {
+            double t=frame*60./fps;
+            if(int(t)/3*3>received && !(t>=12 && t<13))received=int(t)/3*3;
+            if(t>=22 && t<24)received=22;
+            auto pos=playback.sample(1,2,epoch+received,{4096,0,.04*received},frame?60./fps:0.);
+            check(std::abs(pos.z-.04*std::max(0.,t-4.))<1e-10);
+        }
+    }
+    EyePlayback view;
+    Vec a{1,2,3},b{4,5,6};
+    check(view.sample(1,1,0,a,0)==a);
+    check(view.sample(1,1,3,b,3)==a);
+    check(view.sample(1,1,3,b,2)==Vec{2,3,4});
+    check(view.sample(1,1,3,b,4)==b); // no extrapolation
+    check(view.sample(1,2,6,a,1)==a); // travel or close-up
+    check(view.sample(2,2,9,b,1)==b); // new generation
+    check(view.sample(2,2,12,a,1,true)==a); // back to walking
+    check(view.sample(2,2,21,b,1)==b); // missing snapshots
+    check(view.sample(2,2,24,a,10)==a); // paused renderer
+    check(view.sample(2,2,0,b,1)==b);
+    // Early delivery must not produce a one-frame velocity spike.
+    EyePlayback early;
+    auto sample=[&](unsigned t,double dt){return early.sample(1,1,t,{double(t),0,0},dt).x;};
+    sample(0,0);
+    sample(3,3);
+    double before=sample(6,3);
+    double mid=sample(6,1);
+    double after=sample(9,1);
+    check(mid-before==1 && after-mid>=1 && after-mid<=1.031);
+}
 int main() {
     retention();
+    sharedCamera();
     auto frame=FrameBudget::Time{};
     auto sim=frame+3ms;
     check(FrameBudget::parse("").fps==60);

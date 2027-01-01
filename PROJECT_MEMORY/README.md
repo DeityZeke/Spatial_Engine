@@ -1,5 +1,11 @@
 # Spatial Engine handoff
 
+## 2027-01-01 · Smooth shared camera movement
+
+**0.1.2:2** addresses the owner's report of low apparent fps at the size bench. The renderer repeated the 20 Hz host pose at a 60 fps cap. [Playback](../docs/Shared_Riverlands.md#camera-movement) now interpolates local camera translation at draw time across all shared locations. Mouse aim remains live. Input changes are sent on the next step. Overview and walking share the same height. The display trades some latency for continuity. No prediction, peer marker smoothing or changes to authority, saves or wire format.
+
+Passed pacing, source boundaries and shared session. Windows [walk trace](../benchmarks/results/size-comparison/walk.csv) covers both directions in embedded grid and TCP mesh play. After excluding the first 200 ms per direction the raw pose moved in 67 of 197 intervals and the displayed camera moved in all 197. Peak speed was 2.472 m/s after limiting how quickly playback recovers excess delay. This measures draw inputs and leaves monitor presentation unmeasured.
+
 ## 2027-01-01 · Off-map size comparison
 
 **0.1.2:0** on **c3/consolidation** adds the [size comparison bench](../docs/Shared_Riverlands.md#size-comparison) to both play modes. Click the upper-right button or press **0** to travel and return. Use **9** to compare the smallest four together, **1–8** for individual views, **Space** for the overview and **WASD** to walk. Requested sizes are cube edges. The owner corrected the fourth edge to **1/16 m (62.5 mm)** in **0.1.2:1**. The small-set camera and spacing accommodate the larger cube. This demonstration leaves the game's working scale undecided.

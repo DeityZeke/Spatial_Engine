@@ -2,6 +2,8 @@
 #include "session_net.hpp"
 #include "harvest_view.hpp"
 #include "workshop_view.hpp"
+#include "eye_playback.hpp"
+#include <chrono>
 #include <bit>
 #include <charconv>
 
@@ -26,6 +28,10 @@ class SharedPlay {
     std::jthread service;
     bool busy{};
     unsigned intentTick{};
+    std::array<int,4> lastInput{};
+    EyePlayback playback;
+    std::chrono::steady_clock::time_point lastDraw{};
+    Vec lastEye{};
     std::map<unsigned,unsigned> published;
     WorkshopScene scene;
     bool atWorkshop() const {
@@ -34,6 +40,23 @@ class SharedPlay {
     }
 public:
     Client client;
+    Vec renderEye(const Terrain &terrain) {
+        auto &f=*client.frame;
+        auto now=std::chrono::steady_clock::now();
+        double elapsed=std::chrono::duration<double>(now-lastDraw).count();
+        lastDraw=now;
+        auto eye=f.self.pose.eye;
+        // Walking from a close-up puts you back in the aisle immediately.
+        bool cut=comparing() && eye.y==SizeComparison::standing && lastEye.y!=eye.y;
+        lastEye=eye;
+        auto p=playback.sample(f.stamp.generation,f.self.visit,f.tick,eye,elapsed/World::step,cut);
+        if(p==eye || comparing())return p;
+        if(terrain.materialAt(p)!=Rock::air || scene.obstructed(f.workshop,p)) {
+            playback={};
+            return eye;
+        }
+        return p;
+    }
     bool comparing() const {
         return client.frame && SizeComparison::contains(client.frame->self.pose.eye);
     }
@@ -76,6 +99,7 @@ public:
     // On return the new renderer needs a complete view, including tree tags.
     void forgetView() {
         published.clear();
+        playback={};
         client.frame.reset();
     }
     void visit(unsigned index,auto &g) {
@@ -166,7 +190,10 @@ public:
         auto &keys=g.keys;
         w.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*.024;
         w.pitch=std::clamp(w.pitch+(keys[VK_UP]-keys[VK_DOWN])*.019,-1.48,1.48);
-        if((intentTick++&1)==0)client.move(w,keys['W']-keys['S'],keys['D']-keys['A'],keys['E']-keys['Q'],keys[VK_SHIFT]);
+        std::array<int,4> input{keys['W']-keys['S'],keys['D']-keys['A'],keys['E']-keys['Q'],keys[VK_SHIFT]};
+        if((intentTick++&1)==0 || input!=lastInput)
+            client.move(w,input[0],input[1],input[2],input[3]);
+        lastInput=input;
     }
     unsigned surveyors(auto &out,const Terrain &land) const {
         if(!client.frame)return 0;

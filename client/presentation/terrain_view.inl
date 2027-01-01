@@ -31,8 +31,10 @@ static size_t publishAtlas(Game &g,Vulkan &renderer,std::span<const uint32_t> at
 void drawTerrain(Game &g,Vulkan &renderer) {
     auto &t=*g.terrain;
     auto w=g.player;
-    if(g.session && g.session->comparing())return drawComparison(g,renderer);
-    if(g.priorEye)w.eye=t.renderEye(*g.priorEye,w.eye,g.renderFraction);
+    if(g.session && g.session->client.frame) {
+        w.eye=g.session->renderEye(t);
+        if(g.session->comparing())return drawComparison(g,renderer,w);
+    } else if(g.priorEye)w.eye=t.renderEye(*g.priorEye,w.eye,g.renderFraction);
     auto &land=t.world();
     if(g.atlasLayout!=land.layout() || g.atlasSeed!=land.regionSeed() || g.atlasOrganic!=land.organic()) {
         auto atlas=horizon(land);
