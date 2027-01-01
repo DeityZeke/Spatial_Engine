@@ -1,5 +1,7 @@
 # Spatial Engine — Modular Shared Botanical Geometry
 
+> G1c supplies a [small authoring control](Component_Library.md) with tapered stems, mirrored leaves and repeated flower heads. Stamps bake into native cells. Only whole placed definitions share runtime geometry. Use the [comparison with wildflowers](../benchmarks/results/g1c/README.md) when testing species silhouettes. Hierarchical sharing, attachment strength, growth and branch dynamics remain proposals.
+
 > **G1b implementation note.** [The potted flower](../benchmarks/results/g1b/README.md) demonstrates a short faceted sweep, tapered ridge and cupped blade at 256 cells/m, with rotated and mirrored saved parts baked into one occupied definition. One connected sample establishes neither general junction continuity nor shared live plant structure, growth or species generation. Those remain proposals.
 
 **Reference and architectural proposal · Revision 0.1 · 1 January 2027**  

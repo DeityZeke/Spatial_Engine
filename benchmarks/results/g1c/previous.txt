@@ -1,0 +1,29 @@
+blank cells 2880 volume 2880 faces 1632 finished 0 bytes 3048 blocks 4 connected groups 1
+single cells 2775 volume 2757.5 faces 1625 finished 0 bytes 3258 blocks 4 connected groups 1
+octagon cells 2460 volume 2390 faces 1604 finished 0 bytes 4518 blocks 4 connected groups 1
+selected cells 2450 volume 2370 faces 1600 finished 0 bytes 4606 blocks 4 connected groups 1
+sixteen cells 2420 volume 2310 faces 1588 finished 0 bytes 5080 blocks 4 connected groups 1
+tool-grip cells 12592 volume 11654.7 faces 6232 finished 1848 bytes 22761 blocks 12 connected groups 1
+stone cells 16689 volume 16222.3 faces 5048 finished 460 bytes 14145 blocks 8 connected groups 1
+seat cells 26272 volume 25736.7 faces 13032 finished 0 bytes 54634 blocks 64 connected groups 1
+glazed cells 6716 volume 5594 faces 7704 finished 1416 bytes 32033 blocks 12 connected groups 1
+half-glaze cells 6716 volume 5594 faces 7704 finished 720 bytes 31713 blocks 12 connected groups 1
+s-stem cells 352 volume 240 faces 720 finished 0 bytes 3623 blocks 3 connected groups 1
+blade cells 152 volume 119 faces 342 finished 0 bytes 1585 blocks 2 connected groups 1
+flat-petal cells 66 volume 57.5 faces 180 finished 0 bytes 1454 blocks 1 connected groups 1
+cup cells 74 volume 61.5 faces 208 finished 0 bytes 1478 blocks 1 connected groups 1
+blossom cells 3062 volume 2630.67 faces 4003 finished 0 bytes 13801 blocks 20 connected groups 1
+bowl cells 1924 volume 1680 faces 2716 finished 0 bytes 8344 blocks 4 connected groups 1
+trestle cells 86536 volume 86444 faces 36368 finished 0 bytes 135872 blocks 124 connected groups 1
+ part(-26,51,-81)=26272 part(-26,51,67)=26272terrace cells 145008 volume 143121 faces 68452 finished 0 bytes 264971 blocks 232 connected groups 3
+landing cells 397440 volume 393728 faces 120116 finished 0 bytes 268060 blocks 222 connected groups 1
+195 tread, slope seam and threshold heights passed
+blank outer directions 4 area 576
+single outer directions 5 area 551.5
+octagon outer directions 8 area 478
+selected outer directions 10 area 474
+sixteen outer directions 16 area 462
+bevel volume 2276.67
+inner finish 1200 cells
+handle quadrant finish 52 cells
+Finish masks and depth, picking, shape words, display, undo and 48 transforms passed

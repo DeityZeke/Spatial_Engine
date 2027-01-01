@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## G1c replay
+
+Use a built Release package with the optional Maker. Run `ctest --test-dir build-unified -R "organic|shaping|material_scene"` where those tests were built. Run the [Maker desktop driver](MakerDesktop.ps1) with `-Design turned,urn,wax,slate,granite,pebble,shoot,sprig,corolla,daisy,aster,meadow,grain -CheckExamples`. Keep the listed order for component dependencies. In a separate run use `RiverMills.ps1 -Mode Studio -Objects -Room -Profile` for the [porch sequence](RoomStudy.ps1). Use **-Entry** instead of **-Room -Profile** for the stairs. Supply **-Build** for another build directory. Keep graphical exercises serial. [G1c report](../benchmarks/results/g1c/README.md) explains the physical boundaries and captured measurements.
+
 [G1b checks and reproduction](../benchmarks/results/g1b/README.md) cover successive clips, selective side finish, [graphical assembly](ShapeMaker.ps1) and the Studio B layouts. Run `voxel_preview_tests --shaping objects` and `voxel_preview_tests --finish-profile objects` inside the test build for correctness and timings. The latter emits timings on stdout and geometry sizes on stderr.
 
 Run [Build.ps1](../Build.ps1) then `ctest --test-dir build-unified --output-on-failure` for the unified Release build. Replace the older build name in historical commands when using the new tree. [Source boundaries](boundaries.cmake), [prepared models](forest_pack.cpp), [pre-C3 saves](shared_history.cpp), [station authority](shared_stations.cpp), [bounded replay](replay_station.cpp), [geometry](geometry_sites.cpp), [land](land_sites.cpp), [air and drive](air_drive_sites.cpp) and [stereo output](station_sound.cpp) complement the original controls. On an interactive Windows desktop run [Menu.ps1](Menu.ps1), then [Multiplayer.ps1](Multiplayer.ps1) with and without -Listen. Use the [report](../docs/Consolidation_Report.md) for tested commands, test counts and gaps.

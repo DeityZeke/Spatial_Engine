@@ -1,5 +1,11 @@
 # C3 implementation and qualification
 
+## G1c
+
+1 January 2027 · **0.1.8:0** · [Review and measurements](../benchmarks/results/g1c/README.md) · [Maker](Make_Voxel_Object.md#profiles-and-material-detail) · [Material contract](Material_Appearance.md) · [Room Studio](../game/gameplay/Authored_scene.md#room-studio)
+
+Thirteen Maker saves and the composition replay exercise the same native shapes as the previous gallery. Studio separates placement from physical inventory. The 36-entry catalogue keeps existing indices and the physical plan. The 253 Release, 119 engine and 15 focused Debug checks cover bounded guarantees. The new private layout adds no ordinary route or historical qualification. C3 and Campaign 01 stay open.
+
 ## G1b
 
 1 January 2027 · **0.1.7:0** · [Illustrated report and measurements](../benchmarks/results/g1b/README.md) · [Maker](Make_Voxel_Object.md#cut-and-finish) · [Studio](Application_Lifecycle.md#object-studio)

@@ -1,0 +1,35 @@
+Test project ./build-c/debug
+      Start  16: shared_session
+      Start  17: shared_history
+      Start  19: river_mill
+      Start  20: voxel_mesh
+ 1/15 Test  #20: voxel_mesh .......................   Passed    1.79 sec
+      Start  21: voxel_preview
+ 2/15 Test  #21: voxel_preview ....................   Passed    2.61 sec
+      Start  22: modular_assemblies
+ 3/15 Test  #22: modular_assemblies ...............   Passed    0.94 sec
+      Start  23: organic
+ 4/15 Test  #19: river_mill .......................   Passed    6.84 sec
+      Start  24: shaping
+ 5/15 Test  #23: organic ..........................   Passed    3.39 sec
+      Start  25: modular_profiles
+ 6/15 Test  #25: modular_profiles .................   Passed    4.53 sec
+      Start  26: voxel_components
+ 7/15 Test  #26: voxel_components .................   Passed    1.10 sec
+      Start  27: authored_scene
+ 8/15 Test  #27: authored_scene ...................   Passed    1.04 sec
+      Start  28: material_scene
+ 9/15 Test  #28: material_scene ...................   Passed    3.17 sec
+      Start  36: mill_session
+10/15 Test  #24: shaping ..........................   Passed   15.16 sec
+      Start  37: material_session
+11/15 Test  #17: shared_history ...................   Passed   46.22 sec
+      Start 121: waterwheel
+12/15 Test #121: waterwheel .......................   Passed    0.41 sec
+13/15 Test  #16: shared_session ...................   Passed   48.06 sec
+14/15 Test  #37: material_session .................   Passed   46.82 sec
+15/15 Test  #36: mill_session .....................   Passed   53.78 sec
+
+100% tests passed out of 15
+
+Total Test time (real) =  72.77 sec

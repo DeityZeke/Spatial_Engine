@@ -1,0 +1,27 @@
+turned cells 3980 volume 2854 faces 6460 bytes 24085 groups 1 field 8755
+urn cells 5344 volume 3809.33 faces 8056 bytes 31754 groups 1 field 78902
+wax cells 5164 volume 4524.67 faces 3620 bytes 19487 groups 1 field 71427
+slate cells 31164 volume 30351.8 faces 8331 bytes 22880 groups 1 field 85540
+granite cells 22952 volume 21856 faces 7916 bytes 32308 groups 1 field 85540
+pebble cells 10118 volume 9647.17 faces 4081 bytes 15724 groups 1 field 85540
+daisy cells 3644 volume 3176.67 faces 4596 bytes 16049 groups 1 field 8024
+aster cells 3644 volume 3176.67 faces 4596 bytes 16049 groups 1 field 8024
+meadow cells 13440 volume 12697.3 faces 14152 bytes 25283 groups 1 field 8024
+parts/sprig cells 102 volume 72 faces 316 bytes 1924 groups 1 field 0
+parts/shoot cells 436 volume 290 faces 936 bytes 4288 groups 1 field 0
+parts/corolla cells 412 volume 372 faces 1160 bytes 2707 groups 1 field 0
+grain cells 12288 volume 12288 faces 5248 bytes 2939 groups 1 field 79635
+Turned exterior 8496 cavity 5642 retained 2854
+Bank bytes 245760 first access us 25023.2
+Reopen, deterministic cutting, physical words, neutral tiles, pitch, repeat, contrast, filtering passed
+turn us median 215.7 p95 418.6 max 480.1 requests 19 bytes 198036
+weather us median 10273 p95 10426.3 max 10890.4 requests 294 bytes 5085534
+petals us median 3.7 p95 4.1 max 21.5 requests 1 bytes 11536
+canvas1 us median 1051.2 p95 1132.9 max 1149.7 requests 3 bytes 3686400
+canvas2 us median 1033.3 p95 1212.7 max 1258.6 requests 3 bytes 3686400
+canvas3 us median 4149.6 p95 4285.2 max 4445.8 requests 3 bytes 3686400
+canvas4 us median 4239.8 p95 4454.5 max 7583.4 requests 3 bytes 3686400
+canvas5 us median 4881.9 p95 5068.7 max 5313.1 requests 3 bytes 3686400
+canvas6 us median 4343.8 p95 6250.6 max 6283.3 requests 3 bytes 3686400
+canvas7 us median 9683 p95 9998.4 max 12455 requests 3 bytes 3686400
+canvas8 us median 4170.4 p95 4305.3 max 4378.3 requests 3 bytes 3686400

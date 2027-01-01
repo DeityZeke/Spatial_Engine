@@ -1,5 +1,15 @@
 # Spatial Engine handoff
 
+## 2027-01-01 · G1c
+
+**0.1.8:0** · `c3/consolidation` from `36e961b` · implementation `f7f055b` · [illustrated review and data](../benchmarks/results/g1c/README.md). No push, merge, campaign acceptance or baseline promotion. C3 remains at 44/232 bounded ordinary routes with no full historical qualification.
+
+- Open **Studio.cmd → PgDn → V** for the [independent porch](../game/gameplay/Authored_scene.md#room-studio). Use **C** twice, **J** and **L** for the candle. **F2** compares nine object modes. **K** compares two ground bands in the fifth view. **O** restores the example. **F7/F8** use Studio/porch.room privately. Up to sixteen references with simple floor and trestle support. The regular physical workshop remains limited to six items with real stock. Do not convert the preview to extra live stock. The old G1b patio and entry controls remain separate.
+- [Maker](../docs/Make_Voxel_Object.md#profiles-and-material-detail) gained turned profiles, seeded rock cuts, tapering stem, rising leaf, eight petals and [shared appearance fields](../docs/Material_Appearance.md). Thirteen graphical saves reproduced byte for byte. Keep shaping distinct from shading, pitch distinct from repeat and detail, and colour distinct from physical substance. The 36 registered files include two existing parts. Preserve order and compatible source bytes. Check off-centre pivot round trips on new definitions.
+- Retain the old procedural control. In the eleven-piece porch pass object modes clustered around 10.1–10.2 ms median changed-frame GPU time. Filtered drawing cost more CPU time in Maker. The two-band ground tile was slower in one pass and introduced directional streaks. The wick is animated presentation and local MVX light only. Dusk is a colour study. Mineral, soil and wax still use proxies.
+- Passed 253 Release, 119 engine-only and 15 focused Debug tests, seven imports, all three hosting paths, mill, workshop, size deck, Studio, historical saves, stove and [snapshot verification](../benchmarks/results/g1c/snapshot.txt). A stale mill test now waits for the guest's actual revision. Checked and refreshed the 97-file `build-unified` package. Recycled only this run's temporary `build-c` after retaining the report and evidence. Keep the frozen archive and sibling untouched.
+- Owner review should address the flared bowl, material contrast, regular bloom silhouettes, support and camera controls. Next complete a practical cottage interior corner and plant the path edge, checking clearances against the occupied doorway, stairs and ramp. The porch alone leaves those goals open. Keep player traversal and species dynamics in the planned later work.
+
 ## 2027-01-01 · G1b
 
 **0.1.7:0** · Local `c3/consolidation` from G1a `4f323c3`, implementation `2354e8a`. [Illustrated report](../benchmarks/results/g1b/README.md) and [Maker guide](../docs/Make_Voxel_Object.md#cut-and-finish). Keep the approved G1a mug and default workshop intact. No campaign exit, merge, push or permanent baseline promotion. C3 remains at 44/232 ordinary routes, all historical qualifications open.

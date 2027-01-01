@@ -1,5 +1,7 @@
 # Build an object from saved parts
 
+[G1c plants](../benchmarks/results/g1c/README.md) reuse **shoot**, **sprig** and **corolla** from the parts folder beside [corolla.mvx](../game/content/objects/parts/corolla.mvx) at 256 cells/m. Stamp the shoot centred on the pot, add short connecting cells on opposite sides at heights 16 and 34, place the rising leaf at each join with one reflected, then centre the rosette at 56. Repaint the second rosette before stamping to vary the planting. [The desktop replay](../tests/OrganicMaker.ps1) gives exact offsets. A shared face establishes geometric continuity only. Baked stamps take the [destination appearance frame](Material_Appearance.md). For independent placements that reuse definitions use [Room Studio](../game/gameplay/Authored_scene.md#room-studio).
+
 The **Library** row in [Make Voxel Object](Make_Voxel_Object.md) places the occupied cells of a saved MVX inside the current design. **Open / Import** replaces the current design. Use **Load part...** to add another object while keeping the first one.
 
 ## Reuse a finished piece

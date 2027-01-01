@@ -1,0 +1,39 @@
+# Shared material appearance
+
+[Maker](Make_Voxel_Object.md#profiles-and-material-detail) · [Room Studio](../game/gameplay/Authored_scene.md#room-studio) · [G1c comparison](../benchmarks/results/g1c/README.md)
+
+## What changes the surface
+
+| Input | Owner and effect |
+| --- | --- |
+| Cell pitch and shape | The MVX object defines occupied planes, volume, boundary and physical scale. |
+| Physical material | The game binds each used paint slot explicitly in [materials.txt](../game/content/objects/materials.txt). A different texture never grants inventory. |
+| Base colour | The palette supplies the unlit RGB. Two colours can use the same grayscale samples. |
+| Appearance family and strength | One object setting chooses a shared tile or infers one by paint slot. The percentage multiplies the signed variation. |
+| Pattern scale | Repeat spans 128, 256 or 512 mm in material coordinates. |
+| Detail | The physical sampling grid, native sample spacing and projected pixel footprint jointly limit visible resolution. A finer grid cannot recover frequencies absent from the tile. |
+| Selective finish | Optional face records adjust a shading normal on the chosen surface. A cut exposing an unrelated face does not inherit that polish. |
+| Lighting | The view uses its own lights, shadows and display conversion after colour variation. |
+
+## Version 1
+
+[CPU implementation](../game/content/appearance.hpp) and [Vulkan sampler](../client/renderer/shaders/appearance.glsl) use the same five families in order. By paint assigns wood to slots 17 and 18, mineral to 6, ceramic to 19 and 20, foliage to 21 and above, and metal elsewhere. These are artistic defaults for the standard palette. Repaint or choose an explicit family for unusual palettes. A field override affects the entire object, even pot and bloom in one assembly.
+
+MVX1 may carry a nonzero unsigned `field1` header value. Low four bits select the mode, bits 4–7 select automatic (0) or a family (1–5), bits 8–15 hold strength 0–80, bits 16–17 encode the repeat exponent 0–2 and bits 18–19 select X, Y or Z (0–2). Higher bits must be clear. Invalid fields fail admission. Without a field the previous variation flag selects the original cell shader or uniform colour. Turning variation off bypasses the field. Older readers may reject the extension. A changed registered file still requires matching content on every peer. Field selection changes no inspection words, shape, cuts or collision bounds.
+
+Each family occupies 12,288 words with four linear 8-bit samples per word, low byte first. A periodic harmonic pattern with hashed grit is centred around code 128 at initialization. One 128 × 128 plane precedes one 32 × 32 × 32 volume. A process shares the CPU bank. The shared scene reserves one copy in the existing Vulkan word buffer before the object table. Instance records refer to a setting, never a private image. Asset files carry no map bytes. This experiment assumes the same generator on both ends. Cross-library transcendental rounding has no bitwise guarantee.
+
+Take the local hit in metres including its chunk origin. Y and Z swap the indicated axis with X. The plane uses (x, y + 0.75 z) so that top and end faces keep a continuous phase. It can stretch or streak along the projection direction. Volume sampling uses all three coordinates. Movement and quarter turns preserve the object's frame. Newly exposed cuts sample the remaining solid at the new point. A stamp baked into another object, including a mirrored stamp, uses the destination field and phase. It has no independent source mapping. Adjacent instances can restart patterns. There is no joined-board UV system.
+
+| F2 | Display |
+| --- | --- |
+| 0 | Authored setting |
+| 1, 2 | Uniform, original procedural |
+| 3, 4 | Shared plane or volume sampled on a 4 mm grid |
+| 5 | Hybrid with 80% tile and 20% broad local sine |
+| 6, 8 | Crisp 16 mm or 2 mm grid |
+| 7 | Native bilinear plane or trilinear volume |
+
+Modes 5–8 use volumes for mineral and planes otherwise. Crisp sampling takes the grid midpoint then the containing texel with periodic wrap, including negative coordinates. Filtered sampling interpolates around texel centres. Contribution falls linearly to zero between one and two projected sample widths using the larger of grid spacing and native pitch. Maker estimates the footprint from orthographic zoom and incidence. Runtime approximates it from distance and incidence. There are no mip chains. For signed sample (byte − 128) / 128, multiply display RGB by the square root of one plus sample times strength fraction times fade. This approximates gamma two. Highlights can clip. It does not imply full linear-light rendering or pixel identity between views.
+
+Keep original content on its authored path. Use planes for the test boards, volume for the cut stones and compare filtered glaze on the vase. The [measurements](../benchmarks/results/g1c/README.md) cover a complete scene, with no isolated GPU sampler attribution. Studio's separate K experiment replaces two ground detail terms with world-aligned foliage samples. It leaves other terrain bands and geological classification in place. Neither study changes the production terrain default.

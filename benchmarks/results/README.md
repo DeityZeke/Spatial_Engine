@@ -1,5 +1,7 @@
 # Experimental results
 
+[G1c · shared material variation, profiles and independent porch](g1c/README.md) compares changed frames, Maker costs, occupied geometry, procedural and shared fields, lighting and actual desktop replay.
+
 [G1b shaping and surface finish](g1b/README.md) includes graphical saves, Studio comparisons, matched mug runs, geometry costs and verification.
 
 [C3 consolidation](c3/README.md) includes matched Riverlands timings, structural and field publication, fixed control files and [desktop evidence](c3/ui/README.md). The earlier results preserve the original binaries, conditions and failed alternatives. For current commands use the [implementation report](../../docs/Consolidation_Report.md).

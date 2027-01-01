@@ -1,0 +1,52 @@
+Window 27789476 1304 933
+Creating turned
+MVX1  3980 occupied cells, 12 chunks at 128 cells/m
+Window 31328816 1304 933
+Window 41879520 1304 933
+Creating urn
+MVX1  5344 occupied cells, 8 chunks at 128 cells/m
+Window 60229102 1304 933
+Window 14158360 1304 933
+Creating wax
+MVX1  5164 occupied cells, 12 chunks at 128 cells/m
+Window 28182692 1304 933
+Window 31722032 1304 933
+Creating slate
+MVX1  31164 occupied cells, 18 chunks at 128 cells/m
+Window 42272736 1304 933
+Window 60622318 1304 933
+Creating granite
+MVX1  22952 occupied cells, 16 chunks at 128 cells/m
+Window 14551576 1304 933
+Window 28575908 1304 933
+Creating pebble
+MVX1  10118 occupied cells, 8 chunks at 128 cells/m
+Window 32115248 1304 933
+Window 42665952 1304 933
+Creating shoot
+MVX1  436 occupied cells, 4 chunks at 256 cells/m
+Window 61015534 1304 933
+Window 14944792 1304 933
+Creating sprig
+MVX1  102 occupied cells, 1 chunks at 256 cells/m
+Window 28969124 1304 933
+Window 32508464 1304 933
+Creating corolla
+MVX1  412 occupied cells, 4 chunks at 256 cells/m
+Window 43059168 1304 933
+Window 61408750 1304 933
+Creating daisy
+MVX1  3644 occupied cells, 24 chunks at 256 cells/m
+Window 15338008 1304 933
+Window 29362340 1304 933
+Creating aster
+MVX1  3644 occupied cells, 24 chunks at 256 cells/m
+Window 32901680 1304 933
+Window 43452384 1304 933
+Creating meadow
+MVX1  13440 occupied cells, 48 chunks at 256 cells/m
+Window 61801966 1304 933
+Window 15731224 1304 933
+Creating grain
+MVX1  12288 occupied cells, 8 chunks at 128 cells/m
+Window 29755556 1304 933

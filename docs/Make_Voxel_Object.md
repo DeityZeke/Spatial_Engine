@@ -1,5 +1,17 @@
 # Make Voxel Object
 
+## Profiles and material detail
+
+Use **Add** with the profile list on a blank object. Switch back to **Box** for regional painting and erasing. Set dimensions and lower XYZ, preview and stamp. Rotate the camera to check the side as well as the top. Save the occupied result and reopen it. The brush parameters are working controls. The saved file does not retain an editable construction history.
+
+* For the blue-rimmed bowl use 128 cells/m, **Turn 16 sides**, 36 × 13 × 36 at −18, 0, −18 and Wall 4. Enter `9/0 9/0 10/7 11/8 12/9 13/10 14/11 15/12 16/13 17/14 18/15 18/16 18/16 18/16`. Paint the bottom and last two courses separately. Select just the upper three layers to sand the bore. See the [profile and section checks](../benchmarks/results/g1c/README.md).
+* Turn takes one **outer/inner** pair per boundary from bottom to top. Give Y + 1 pairs. Use an even square section. Wall sets the first flat run in an octant. Minimum nonzero radius is Wall for 8 sides and Wall + 3 for 16. Leave at least two cells between radii. Zero inner radius makes a solid course. The first positive inner radius opens a floor at that boundary. Keep it open thereafter. Each continuing radius changes by at most one per layer. Use separate stamps for a lid, handle or foot.
+* **Rock cuts** needs empty space, at least 12 × 8 × 12 and seed 1–65535. Compare 36 × 33 × 36 at seed 83 and 84. Keep the same blank when testing a seed. The tool tries shallower compatible cuts if a plane crosses an unsupported case. Use ordinary selective cuts to refine it.
+* At 256 cells/m try **Taper stem** 8 × 56 × 2, **Rising leaf** 15 × 6 × 6 and **Rosette 8** 28 × 2 × 28. Save each, then [assemble components](Component_Library.md). Keep the pitch identical. Check leaf contacts after mirroring.
+* **Detail** selects the pattern. Choose family, strength, repeat length and axis, then **Apply look**. **Material variation** switches it off. **Original** returns to cell variation. Inspect the same object in [Room Studio](../game/gameplay/Authored_scene.md#room-studio) with **F2**. See [material appearance](Material_Appearance.md) for sampling limits.
+
+## Earlier controls
+
 [Open MakeVoxelObject.cmd](../MakeVoxelObject.cmd) to build, assemble or voxelize an object. [Studio](Application_Lifecycle.md#object-studio) → **PgDn → G → F6 → PgUp** shows the new and previous pieces in daylight. Press **PgDn** to advance. The size deck at **0 → O** preserves earlier controls.
 
 ![Attaching a reusable handle to the open cup](../benchmarks/results/g1a/maker/joined-grip.png)

@@ -1,6 +1,6 @@
 # Spatial Engine — Game-First Master Development Roadmap
 
-> **Campaign 01 working note · G1b 0.1.7:0.** [Review the comparisons and deck setting](../benchmarks/results/g1b/README.md). The author chooses the number of facets and may round an object through successive selective cuts or retain asymmetry. Flat shading is the default. Sanding changes selected shading without changing physical geometry. The same operations could support later diegetic crafting. Owner review of assets, tools and a furnished reference scene remains open. The proposal below keeps its original scope.
+> **Campaign 01 working note · G1c 0.1.8:0.** [Inspect the independent porch study](../benchmarks/results/g1c/README.md) and [shared material controls](Material_Appearance.md). Finish a usable cottage interior and a planted transition to the path before requesting campaign acceptance. Preserve the existing entry study for Campaign 02. [Review the comparisons and deck setting](../benchmarks/results/g1b/README.md). The author chooses the number of facets and may round an object through successive selective cuts or retain asymmetry. Flat shading is the default. Sanding changes selected shading without changing physical geometry. The same operations could support later diegetic crafting. Owner review of assets, tools and a furnished reference scene remains open. The proposal below keeps its original scope.
 
 **A Simple Little World**  
 *What will you make of it?*

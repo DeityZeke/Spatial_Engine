@@ -89,6 +89,8 @@ Use **9 G** to deliver the flask at the workshop cistern. **T Z** there puts the
 
 ## River workshop
 
+Near the workshop, **F2** compares [MVX appearance modes](Material_Appearance.md) locally. To work with the independent porch composition, open Studio.cmd and use **PgDn → V**. [Room Studio](../game/gameplay/Authored_scene.md#room-studio) retains the landscape and workshop but draws a private draft over the placement area.
+
 Start **Play.cmd** in a fresh private game, or follow the same route on a listen or dedicated host. The site is on the original seed 3701, at **(−210, 75.25, −275) m**. Bookmarks set your position and aim. Wait for a receipt after each key. The shared handcart can check out one receipt at a time. Another player can use unclaimed installed equipment.
 
 | Step | Controls and result |

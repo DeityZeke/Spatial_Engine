@@ -1,5 +1,7 @@
 # A Simple Little World — Voxel Art Direction & Asset Authoring Standard
 
+[G1c comparisons](../benchmarks/results/g1c/README.md) show the distinction between geometric detail and material detail. Shape the silhouette and cavity first. Use coherent facets and purposeful slopes for smoothness. Preserve thin joins, negative space and deliberate hard edges. Compare new flowers beside live Riverlands vegetation. Share [grayscale fields](../docs/Material_Appearance.md) across colours and objects. Check neutral, daylight, grazing and darker views before judging intensity. Model wax and wick as solids and attach animated light separately.
+
 **Project:** Spatial Engine · **Audience:** Codex, procedural asset generators, model authors  
 **Status:** Working creative direction · **Reference:** `Cast_iron_stove.mvx`
 
