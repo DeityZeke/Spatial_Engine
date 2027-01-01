@@ -45,6 +45,11 @@ foreach($id in 602,603,604){
     Send-MillKey $a 34 'Result Objects OK'
     Save-MillView $a "item-$id"
     if($a.state.hit -ne $id){throw "Incorrect aim for $id"}
+    if($Profile -and $id -eq 603){
+        Measure-ObjectFrames mug
+        Send-MillKey $a 33 'Result Objects OK'
+        foreach($step in 1..2){Send-MillKey $a 34 'Result Objects OK'}
+    }
 }
 Send-MillKey $a 53 'Result Workshop OK'
 Send-MillKey $a 36 'Result Deposit parcel OK'

@@ -1,5 +1,17 @@
-MATERIALS1 4
+MATERIALS1 12
 stool-g1.mvx 3 17 timber 18 timber 11 brass
 mug-g1.mvx 2 19 ceramic 20 ceramic
 flower-g1.mvx 8 20 ceramic 19 ceramic 18 timber 21 plant 22 plant 23 plant 24 plant 15 plant
 stove-g1.mvx 16 1 iron 2 iron 3 iron 4 iron 5 iron 6 iron 7 iron 8 iron 9 brass 10 brass 11 brass 12 ceramic 13 ceramic 14 ceramic 15 ceramic 16 ceramic
+stool-mod.mvx 3 17 timber 18 timber 11 brass
+mug-mod.mvx 2 19 ceramic 20 ceramic
+flower-mod.mvx 8 20 ceramic 19 ceramic 18 timber 21 plant 22 plant 23 plant 24 plant 15 plant
+arch-mod.mvx 3 17 timber 18 timber 10 brass
+rod-mod.mvx 1 17 timber
+taper-mod.mvx 1 18 timber
+knob-mod.mvx 1 10 brass
+sections-mod.mvx 1 20 ceramic
+FOCUS1 3
+stool-g1.mvx 0.88 0.96 0.56
+stool-mod.mvx 0.88 0.96 0.56
+arch-mod.mvx 0.5 0.93 0.5

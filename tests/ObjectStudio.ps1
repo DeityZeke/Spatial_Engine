@@ -9,7 +9,7 @@ Save-MillView $a adjusted
 $path="$($a.dir)/Studio/workshop.plan"
 if(!(Test-Path $path)){throw 'No saved draft'}
 $line=Get-Content -LiteralPath $path -Tail 1
-if($line -notmatch '^605 stool-g1.mvx 3\.6\d* .* 1$'){throw "Unexpected duplicate $line"}
+if($line -notmatch '^605 stool-mod\.mvx 3\.6\d* .* 1$'){throw "Unexpected duplicate $line"}
 foreach($k in 46,119){Send-MillKey $a $k}
 foreach($i in 1..4){Send-MillKey $a 9}
 Send-MillKey $a 13 'Generation 4'
@@ -34,3 +34,31 @@ Send-MillKey $a 117
 Send-MillKey $a 46 'Result Cut object OK'
 Save-MillView $a stoveCut
 if(!$a.state.cuts601 -or !$a.state.held){throw 'No stove parcel'}
+Send-MillKey $a 117
+foreach($layout in 'compare','forms','c3i','workshop'){
+    Send-MillKey $a 71 'Generation [0-9]+'
+    Send-MillKey $a 117
+    Send-MillKey $a 33 'Result Objects OK'
+    $ids=switch($layout){
+        compare {701..706}
+        forms {711..715}
+        default {601..604}
+    }
+    $first=$true
+    foreach($id in $ids){
+        if(!$first){Send-MillKey $a 34 'Result Objects OK'}
+        Save-MillView $a "$layout-$id"
+        if($a.state.hit -ne $id){throw "Missed $id"}
+        if($layout -eq 'compare' -or $layout -eq 'forms'){
+            Save-MillView $a "clean-$id" -Clean
+        }
+        $first=$false
+    }
+    if($layout -eq 'compare'){
+        [SpatialMenuProbe]::Hold((Get-MillWindow $a),83,620)
+        [SpatialMenuProbe]::Hold((Get-MillWindow $a),69,230)
+        [SpatialMenuProbe]::Hold((Get-MillWindow $a),37,190)
+        Save-MillView $a group -Clean
+    }
+    Send-MillKey $a 117
+}

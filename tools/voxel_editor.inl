@@ -1,5 +1,14 @@
 #include "voxel_preview.inl"
+#include "voxel_library.inl"
 struct Panel {
+    ComponentShelf shelf;
+    unsigned firstShape{};
+    bool sections{};
+    double volume{};
+    static double fraction(unsigned word) {
+        if(!word)return 0;
+        return word&0xff000 ? clearing::shared::AuthoredScene::fraction(word) : 1.;
+    }
     HWND window{},resolution{},solid{},up{},rebuild{},undo{},redo{},saveAs{},profile{},detail{},vary{};
     std::array<HWND,8> fields{};
     HFONT font{};
@@ -16,7 +25,7 @@ struct Panel {
     int width{},height{},lastX{},lastY{},drag{};
     bool dirty{},setting{},preview{};
     unsigned brush=17,shape{},orientation{};
-    static constexpr int top=102,bottom=122,left=282;
+    static constexpr int top=135,bottom=122,left=282;
     enum {Import=1,Create,Save,Rebuild,Undo,Home,Redo,Add,Paint,Erase,Sample,TurnX,TurnY,TurnZ,Reset,
           Front,Side,Top,Three,Preview,Stamp,Variation,Profile,Pitch};
     int mode=Add;
@@ -82,7 +91,9 @@ struct Panel {
         label(554,36,48,L"Brush");
         profile=combo(603,36,126,Profile,{L"Box",L"Cylinder Y",L"Hollow ring Y",L"Ellipsoid",
             L"Fit cylinder",L"Fit tube",L"Slope 1:1",L"Fillet XY",L"Leaf / petal",L"Bent stem",
-            L"Grip arc",L"Leaf diagonal",L"Bevel disk"});
+            L"Grip arc",L"Leaf diagonal",L"Bevel disk",
+            L"Modular disk",L"Modular tube",L"Modular arch",L"Modular grip",
+            L"Modular rim",L"Tapered rod",L"Faceted knob"});
         detail=combo(740,36,164,Pitch,{L"1/128 m   (7.81 mm)",L"1/256 m   (3.91 mm)"});
         vary=control(916,36,204,Variation,L"Material variation",L"BUTTON",BS_AUTOCHECKBOX);
         label(8,69,102,L"Size   X / Y / Z");
@@ -95,6 +106,7 @@ struct Panel {
         control(880,69,103,Stamp,L"Apply XYZ");
         label(990,69,88,L"Wall / stem");
         fields[7]=control(1075,69,50,107,L"2",L"EDIT",ES_CENTER|ES_AUTOHSCROLL|WS_BORDER);
+        shelf.controls(control,window);
     }
     void invalidate() {
         EnableWindow(undo,!history.empty());
@@ -120,6 +132,10 @@ struct Panel {
     void replace(Object m,Path file) {
         if(m.cells && m.inspection().cells[0]!=m.cells)throw std::runtime_error("Invalid MVX cell count");
         auto faces=boundary(m);
+        double nextVolume=0;
+        m.each([&](Key,unsigned word){nextVolume+=fraction(word);});
+        volume=nextVolume;
+        shelf.reset();firstShape=0;
         model=std::move(m);sides=std::move(faces);source=std::move(file);
         history.clear();future.clear();dirty=false;
         if(brush>=model.palette.size())brush=1;
@@ -168,16 +184,22 @@ struct Panel {
         setting=false;
     }
     Change stamp(Key origin,int action) const {
+        if(shelf.active() && action==Add)return shelf.stamp(model,origin,orientation,brush);
         auto size=xyz(0);
         if(size[0]*size[1]*size[2]>131072)throw std::runtime_error("Reduce brush to 131072 cells or fewer.");
         Change result;
         auto style=SendMessageW(profile,CB_GETCURSEL,0,0);
         std::optional<FittedBrush> fitted;
-        if(style>=4)fitted.emplace(voxel::Profile(style),size,orientation,value(7),brush);
+        std::optional<ModularBrush> modular;
+        if(style>=13)modular.emplace(Modular(style),size,orientation,value(7),brush);
+        else if(style>=4)fitted.emplace(voxel::Profile(style),size,orientation,value(7),brush);
         auto sq=[](double d){return d*d;};
         for(int z=0;z<size[2];++z)for(int y=0;y<size[1];++y)for(int x=0;x<size[0];++x) {
             unsigned add=brush|(shape<<12)|(orientation<<20);
-            if(fitted) {
+            if(modular) {
+                add=(*modular)({x,y,z});
+                if(!add)continue;
+            } else if(fitted) {
                 add=(*fitted)({x,y,z});
                 if(!add)continue;
             } else if(style) {
@@ -199,6 +221,8 @@ struct Panel {
     void apply(const Change &delta,bool reverse) {
         bool first=!model.cells;
         editBoundary(model,sides,delta,reverse);
+        for(auto &e:delta)volume+=(reverse?-1.:1.)*(fraction(e.after)-fraction(e.before));
+        if(!model.cells)volume=0;
         if(first && model.cells)fit();
         selected.reset();preview=false;hover.reset();dirty=true;
         SetWindowTextW(window,L"Make Voxel Object    *");
@@ -210,6 +234,7 @@ struct Panel {
             auto word=model.at(p);
             if(!word){message=L"Pick an occupied cell";invalidate();return;}
             selected=p;brush=word&4095;shape=(word>>12)&255;orientation=word>>20;
+            shelf.reset();firstShape=shape/15*15;
             SendMessageW(profile,CB_SETCURSEL,0,0);
             mode=Add;showPoint(p);message=L"Sampled shape and material";
             hover.reset();preview=false;invalidate();return;
@@ -223,8 +248,13 @@ struct Panel {
     }
     void command(int id) {
         message.clear();hover.reset();
+        if(shelf.command(id,window,orientation,message)){mode=Add;preview=false;invalidate();return;}
+        if(id==Profile){shelf.reset();mode=Add;}
         if(id==Home){fit();return;}
-        if(id>=Add && id<=Sample)mode=id;
+        if(id>=Add && id<=Sample) {
+            mode=id;
+            if(id!=Add)shelf.reset();
+        }
         if(id>=TurnX && id<=TurnZ)orientation=art::turn(orientation,id-TurnX);
         if(id==Reset)orientation=0;
         if(id==Front || id==Side || id==Top || id==Three) {
@@ -238,7 +268,7 @@ struct Panel {
             sides=boundary(temp);model.variation=temp.variation;dirty=true;
         }
         if(id==Preview){
-            auto p=xyz(3),size=xyz(0);
+            auto p=xyz(3),size=shelf.active() && mode==Add?shelf.extent(orientation):xyz(0);
             auto hi=p;
             for(int i=0;i<3;++i)hi[i]+=size[i];
             for(auto &s:sides)for(int i=0;i<3;++i) {
@@ -298,8 +328,9 @@ struct Panel {
         int axis=0;
         for(int i=1;i<3;++i)if(std::abs(n[i])>std::abs(n[axis]))axis=i;
         int snap=value(6);
+        auto size=shelf.active()?shelf.extent(orientation):xyz(0);
         for(int i=0;i<3;++i) {
-            int dim=value(i);
+            int dim=size[i];
             int raw=s.cell[i]+(axis==i?(n[i]>0?1:-dim):-(dim-1)/2);
             p[i]=int(std::round(double(raw)/snap))*snap;
         }
@@ -309,8 +340,13 @@ struct Panel {
         if(y>=top+height && y<top+height+76 && x>=8 && x<8+12*swatchW()) {
             unsigned i=1+(x-8)/swatchW()+12*((y-top-height)/38);
             if(i<model.palette.size())brush=i;
+        } else if(y>=top && y<top+34 && x<left) {
+            if(x<160)firstShape=firstShape?0:15;
+            else sections=!sections;
         } else if(y>=top+34 && y<top+34+tileH()*5 && x<left) {
-            shape=3*((y-top-34)/tileH())+x/(left/3);
+            unsigned i=firstShape+3*((y-top-34)/tileH())+x/(left/3);
+            if(i>=art::shapeNames.size())return;
+            shelf.reset();shape=i;
             if(SendMessageW(profile,CB_GETCURSEL,0,0)>=4)SendMessageW(profile,CB_SETCURSEL,0,0);
             mode=Add;
         } else if(auto p=point(x,y,action(flags))) {
@@ -336,11 +372,13 @@ struct Panel {
             else {RECT r{x,y,x+w,y+20};DrawTextW(mem,s.c_str(),-1,&r,DT_CENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);}
         };
         block(0,top,rc.right,rc.bottom-top,0x192631);
-        text(12,top+8,L"SHAPES",0x87dfd0);
-        text(128,top+8,L"Orientation   "+std::to_wstring(orientation)+L" / 23");
+        block(2,top+2,154,29,0x285157);
+        text(12,top+8,firstShape?L"<  Modules   2 / 2":L"Shapes   1 / 2    >",0x87dfd0);
+        block(160,top+2,120,29,sections?0x236860:0x344754);
+        text(173,top+8,sections?L"Cell lines   on":L"Cell lines   off");
         Canvas icon;
-        for(unsigned i=0;i<15;++i) {
-            int x=i%3*(left/3),y=top+34+i/3*tileH();
+        for(unsigned i=firstShape;i<std::min(size_t(firstShape+15),art::shapeNames.size());++i) {
+            int x=i%3*(left/3),y=top+34+(i-firstShape)/3*tileH();
             unsigned bg=i==shape?0x236860:0x293b49;
             block(x+2,y+2,left/3-4,tileH()-4,bg);
             int side=std::min(61,tileH()-26);
@@ -348,6 +386,15 @@ struct Panel {
             for(auto &face:hull(1|(i<<12)|(orientation<<20)))icon.render({{},&face,i==shape?0xffda8dU:0xd2e4eeU},1);
             icon.display(mem,x+(left/3-side)/2,y+2+(tileH()-25-side)/2);
             text(x+1,y+tileH()-23,wide(art::shapeNames[i]),0xf1f6f8,left/3-2);
+        }
+        if(firstShape) {
+            int y=top+40+tileH()*2;
+            text(12,y,L"MODULAR BRUSHES",0x87dfd0);
+            text(12,y+24,L"Disk, tube and rod    X = Z");
+            text(12,y+46,L"Arch    X = twice Y");
+            text(12,y+68,L"Grip    Y = twice X");
+            text(12,y+90,L"Knob    X = Y = Z");
+            text(12,y+112,L"Use Top + Cell lines to inspect.");
         }
         view.start(width,height,yaw,tilt,.72*zoom*std::min(width,height)/span,center,0x101b26);
         for(int y=0;y<height;++y)
@@ -357,9 +404,16 @@ struct Panel {
             view.render(s,i+1);
         }
         auto label=message;
+        if(sections)for(int y=1;y<height;++y)for(int x=1;x<width;++x) {
+            int i=y*width+x;
+            unsigned a=view.id[i],b=view.id[i-1],c=view.id[i-width];
+            if(!a || (a==b && a==c))continue;
+            auto different=[&](unsigned p){return !p || sides[p-1].cell!=sides[a-1].cell;};
+            if(different(b)||different(c))view.rgb[i]=!b||!c?0x8bf1da:0x223143;
+        }
         std::wstring dims;
         try {
-            auto size=xyz(0);
+            auto size=shelf.active() && mode==Add?shelf.extent(orientation):xyz(0);
             wchar_t mm[120];
             double pitch=1000./model.scale;
             std::swprintf(mm,120,L"%.2f x %.2f x %.2f mm brush",size[0]*pitch,size[1]*pitch,size[2]*pitch);
@@ -382,7 +436,9 @@ struct Panel {
             text(left,top+height/2-25,L"Choose a shape and material. Click here to start at the origin.",0xe7f7fc,width);
             text(left,top+height/2+2,L"Or set the brush size and lower corner, then choose Apply XYZ.",0x86daca,width);
         }
-        text(left+14,top+12,L"1/"+std::to_wstring(model.scale)+L" m per cell    /    "+std::to_wstring(model.cells)+L" occupied    /    "+dims);
+        wchar_t amount[96];
+        std::swprintf(amount,96,L"    /    %.3f cm³    /    Rotation %u    /    ",volume*1.e6/(model.scale*model.scale*model.scale),orientation);
+        text(left+14,top+12,L"1/"+std::to_wstring(model.scale)+L" m    /    "+std::to_wstring(model.cells)+L" cells"+amount+dims);
         text(left+14,top+height-28,label,0x93efdb);
         int base=top+height;
         for(unsigned i=1;i<model.palette.size();++i) {
@@ -395,7 +451,12 @@ struct Panel {
             if(name.starts_with(L"Iron raised "))name=name.substr(5);
             text(x+29,y+11,name,0xe6eef0,swatchW()-33);
         }
-        text(12,base+79,(SendMessageW(profile,CB_GETCURSEL,0,0)>=4?L"Auto-fit edges":wide(art::shapeNames[shape]))+std::wstring(L"    /    ")+wide(model.labels[brush])+L"       Add fills empty cells only. Pick samples a cell. Shift paints. Ctrl erases.",0xa2ecdb);
+        int style=int(SendMessageW(profile,CB_GETCURSEL,0,0));
+        std::wstring tool=shelf.active() && mode==Add?L"Object placement":style>=13?L"Modular profile":
+            style>=4?L"Fitted brush":L"Stamp   "+wide(art::shapeNames[shape]);
+        text(12,base+79,tool+L"    /    "+wide(model.labels[brush])+(shelf.active() && mode==Add ?
+            L"       Original palette unless tinted. Overlap rejects the group. Step uses world cells." :
+            L"       Add fills empty cells only. Pick samples a cell. Shift paints. Ctrl erases."),0xa2ecdb);
         text(12,base+100,L"Right drag orbits     Middle drag pans     Wheel zooms     F fits     Q / E rotate Y     Ctrl+Z / Y undo / redo     Snap affects face clicks only");
         BitBlt(dc,0,top,rc.right,rc.bottom-top,mem,0,top,SRCCOPY);
         SelectObject(mem,old);DeleteObject(image);DeleteDC(mem);
@@ -415,6 +476,13 @@ LRESULT CALLBACK panelProc(HWND window,UINT message,WPARAM w,LPARAM l) {
         switch(message) {
         case WM_GETMINMAXINFO:reinterpret_cast<MINMAXINFO *>(l)->ptMinTrackSize={1150,675};return 0;
         case WM_CREATE:p->controls();return 0;
+        case WM_SIZE:
+            // Hit testing must work even before the first queued paint.
+            if(w!=SIZE_MINIMIZED) {
+                p->width=int(LOWORD(l))-Panel::left;
+                p->height=int(HIWORD(l))-Panel::top-Panel::bottom;
+            }
+            return 0;
         case WM_COMMAND:
             if(LOWORD(w)>=100) {
                 if(HIWORD(w)==EN_CHANGE && !p->setting) {
@@ -500,6 +568,7 @@ int editor(Object model,Path source,Options cfg) {
     if(!hwnd)throw std::runtime_error("Cannot create authoring window");
     p.replace(std::move(model),std::move(source));
     ShowWindow(hwnd,SW_SHOW);
+    UpdateWindow(hwnd);
     MSG msg{};
     while(GetMessageW(&msg,nullptr,0,0)>0){
         if(msg.message==WM_KEYDOWN && IsChild(hwnd,msg.hwnd)) {

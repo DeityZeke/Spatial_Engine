@@ -56,6 +56,29 @@ int main(int argc,char **argv) try {
     host.tick();host.publish();
     if(seat->take().frame->sample.steps!=60)throw std::runtime_error("v2 restart");
     std::cout<<"e0d127e.srv exact v2, resumed wheel with transit at step 59\n";
+    // C3i stock after cutting #601, depositing and releasing the guide.
+    // Loading it under an extended catalogue must never seed the new plan.
+    fs::copy_file(fs::path(argv[1])/"16ba4f3.srv",tmp);
+    for(unsigned pass=0;pass<2;++pass) {
+        Authority old(options);
+        auto user=std::make_shared<Channel>();
+        if(!old.join(user,true))throw std::runtime_error("v6 join");
+        old.publish();
+        auto start=user->take().frame;
+        if(!user->send({start->stamp.generation,start->self.visit,1,Action::objects}))
+            throw std::runtime_error("v6 workshop entry");
+        old.tick();old.publish();
+        auto frame=user->take().frame;
+        if(!frame->objects)throw std::runtime_error("missing v6 stock");
+        auto &v=*frame->objects;
+        if(v.items.size()!=4 || v.items[0].pose.definition!=0 || v.items[0].ticks!=22 ||
+           v.items[0].cuts.size()!=1 || v.items[1].pose.definition!=0 || !v.items[1].cuts.empty() ||
+           std::abs(v.storedKg-.010986328125)>1.e-10)
+            throw std::runtime_error("substituted v6 history");
+        if(!pass)old.save();
+    }
+    fs::remove(tmp);
+    std::cout<<"16ba4f3.srv resumed the original pair, damage, settlement and delivered stock twice\n";
 } catch(const std::exception &error) {
     std::cerr<<error.what()<<'\n';
     return 1;

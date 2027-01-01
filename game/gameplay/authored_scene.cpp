@@ -37,7 +37,7 @@ struct ShapeInfo {
 };
 const ShapeInfo &shape(unsigned word) {
     static const auto templates=[] {
-        std::array<ShapeInfo,15*24> result{};
+        std::array<ShapeInfo,authored::shapeNames.size()*24> result{};
         std::map<mvx::Key,mvx::Block> sample;
         sample[{}][0]=1;
         auto image=inspection::sculpt(sample,{0,1},1);

@@ -1,4 +1,4 @@
-param([string]$Build='build-ii',[string]$Destination='',[ValidateSet('stool','mug','flower','stove')][string]$Case='stool',[switch]$Fitted)
+param([string]$Build='build-unified',[string]$Destination='',[ValidateSet('stool','mug','flower','stove')][string]$Case='stool',[switch]$Fitted,[string]$Design='',[switch]$CheckExamples)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
@@ -23,7 +23,7 @@ public static IntPtr FileEdit(IntPtr d) {
     IntPtr field=IntPtr.Zero;
     EnumChildWindows(d,(h,p)=>{var s=new System.Text.StringBuilder(100);GetClassName(h,s,100);
         int id=GetDlgCtrlID(h);
-        if(s.ToString()=="Edit" && id==1001)field=h;
+        if(s.ToString()=="Edit" && (id==1001 || id==1148))field=h;
         return true;},IntPtr.Zero);return field;
 }
 public static bool SetFileName(IntPtr d,string path) {
@@ -62,7 +62,7 @@ function Invoke-MakerClick([int]$x,[int]$y) {
     [void][MakerUI]::SendMessage($h,514,0,$p)
 }
 function Select-MakerShape([int]$id){
-    Invoke-MakerClick (47+94*($id%3)) (136+([math]::Floor($id/3)+0.5)*[math]::Floor(($height-258)/5))
+    Invoke-MakerClick (47+94*($id%3)) (169+([math]::Floor($id/3)+0.5)*[math]::Floor(($height-291)/5))
 }
 function Select-MakerMaterial([int]$id){
     Invoke-MakerClick (12+(($id-1)%12+0.5)*[math]::Floor(($width-16)/12)) ($height-101+[math]::Floor(($id-1)/12)*38)
@@ -122,6 +122,10 @@ if($Fitted){$output=Join-Path $dir "$Case-g1.mvx"}
 function Set-MakerWall([int]$n){
     if(![MakerUI]::SetWindowText([MakerUI]::GetDlgItem($h,107),"$n")){throw "wall field"}
 }
+if($Design){
+    . (Join-Path $PSScriptRoot 'ModularMaker.ps1')
+    return
+}
 if($Case -eq 'stove'){
     $copy=Join-Path $dir 'reference.mvx'
     Copy-Item -LiteralPath "$PSScriptRoot/../examples/Cast_iron_stove.mvx" -Destination $copy
@@ -130,8 +134,8 @@ if($Case -eq 'stove'){
     Save-MakerImage 'reference-front'
     Select-MakerMaterial 11
     Invoke-MakerButton 9
-    Invoke-MakerClick (141+$width/2) (102+($height-224)*.61)
-    if($Fitted){Invoke-MakerClick (146+$width/2) (102+($height-224)*.61)}
+    Invoke-MakerClick (141+$width/2) (135+($height-257)*.61)
+    if($Fitted){Invoke-MakerClick (146+$width/2) (135+($height-257)*.61)}
     Save-MakerImage 'stove-paint'
 }else{
     Start-Maker

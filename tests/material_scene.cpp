@@ -86,12 +86,13 @@ void admission() {
     fs::remove(path);
     invalid[1].id++;
     rejects([&]{M::validate(invalid);}); // physical overlap despite fresh ID
-    for(auto bad:std::vector<M::Placement>{{0,0,3.5,-2,0},{1,20,3.5,-2,1},{1,0,3.5,-2,4},
+    auto unknown=unsigned(M::library().definitions.size());
+    for(auto bad:std::vector<M::Placement>{{0,0,3.5,-2,0},{1,unknown,3.5,-2,1},{1,0,3.5,-2,4},
             {1,0,2,-2,1},{1,3,3.5,-2,0},{1,1,3.5,NAN,0}})
         rejects([&]{M::validate({bad});});
     // Repeat the editor's translated, quarter-turned placements. The
     // authored centre and the derived native pivot differ on many cells.
-    for(unsigned d=0;d<4;++d)for(unsigned turn=0;turn<4;++turn) {
+    for(unsigned d=0;d<M::library().definitions.size();++d)for(unsigned turn=0;turn<4;++turn) {
         if(d==3 && turn%2==0)continue;
         for(unsigned j=0;j<14;++j) {
             M shifted({{41,d,3.35+j*.05,-2.95,turn}});
@@ -115,7 +116,7 @@ void admission() {
     auto workshop=shop.view(yard().eye,1);
     auto parts=workshopParts(workshop);
     check(workshop.visible && !parts.empty());
-    for(auto layout:{plan,stoves()}) {
+    for(auto layout:{plan,stoves(),M::readPlan(Bay::folder()/"compare.plan"),M::readPlan(Bay::folder()/"forms.plan")}) {
         M pieces(layout);
         for(unsigned k=0;k<layout.size();++k) {
             auto view=pieces.view(1);
@@ -358,6 +359,7 @@ int main(int argc,char **argv) try {
     if(argc==2 && std::string_view(argv[1])=="--profile"){profile();return 0;}
     admission();
     cycle(M::defaults());
+    cycle(M::readPlan(Bay::folder()/"c3i.plan"));
     cycle(stoves());
     repeated();
     return 0;

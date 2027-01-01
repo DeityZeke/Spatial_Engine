@@ -115,17 +115,28 @@ void templates() {
     obj.name="Fluted cup";
     obj.labels[19]="Custom glaze";
     obj.palette[19]=0x881337;
-    // Address all 360 shape/orientation pairs. Coordinates cross both
+    // Address all native shape/orientation pairs. Coordinates cross both
     // signed axes and chunk boundaries.
-    for(unsigned s=0;s<15;++s)for(unsigned r=0;r<24;++r)
+    for(unsigned s=0;s<art::shapeNames.size();++s)for(unsigned r=0;r<24;++r)
         obj.put({int(r)-12,int(s)-7,-1},(r<<20)|(s<<12)|19);
-    auto copy=decodeAsset(encode(obj));
-    check(copy.cells==360 && copy.chunks==obj.chunks && copy.scale==256 && copy.variation);
+    auto extended=encode(obj);
+    View tag="spatial-modular-v1";
+    auto first=std::search(extended.begin(),extended.end(),tag.begin(),tag.end());
+    check(first!=extended.end());
+    auto copy=decodeAsset(extended);
+    // A v2-labelled stream may never introduce an extended cell.
+    auto insertion=extended.erase(first,first+tag.size());
+    View old="microvoxel-studio-v2";
+    extended.insert(insertion,old.begin(),old.end());
+    auto length=unsigned(extended[4])+256u*extended[5]+old.size()-tag.size();
+    extended[4]=uint8_t(length);extended[5]=uint8_t(length>>8);
+    reject([&]{decodeAsset(extended);});
+    check(copy.cells==art::shapeNames.size()*24 && copy.chunks==obj.chunks && copy.scale==256 && copy.variation);
     check(copy.labels==obj.labels && copy.palette==obj.palette && copy.name==obj.name);
     auto image=copy.inspection();
-    check(image.shaped[0]==14*24 && image.words[3]==256);
-    constexpr unsigned cuts[]={0,1,1,2,1,5,16,1,1,1,1,1,1,1,1};
-    for(unsigned s=0;s<15;++s)for(unsigned r=0;r<24;++r) {
+    check(image.shaped[0]==(art::shapeNames.size()-1)*24 && image.words[3]==256);
+    constexpr unsigned cuts[]={0,1,1,2,1,5,16,1,1,1,1,1,1,1,1,1,4,2,4,1,3};
+    for(unsigned s=0;s<art::shapeNames.size();++s)for(unsigned r=0;r<24;++r) {
         auto a=clearing::inspection::planes(image.words,(s<<12)|(r<<20)|19);
         check(image.words[a]==cuts[s]);
         for(unsigned axis=0;axis<3;++axis) {
@@ -149,7 +160,7 @@ void templates() {
     }
     reject([&]{art::turn(24,0);});
     reject([&]{art::turn(0,3);});
-    for(unsigned word:{0x1000u,0xf001u,(24u<<20)|1,0x80000001u,4095u})
+    for(unsigned word:{0x1000u,0x15001u,(24u<<20)|1,0x80000001u,4095u})
         reject([&]{copy.put({0,0,0},word);});
     check(copy.chunks==obj.chunks);
     copy.scale=127;

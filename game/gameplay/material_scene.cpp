@@ -26,12 +26,14 @@ void add(Stock &to,const Stock &from) {
 }
 struct Recipe {
     std::vector<Material> bindings;
+    std::optional<Vec> focus;
     Stock initial;
     unsigned feet{};
 };
 struct Library {
     A scene;
     std::vector<Recipe> recipes;
+    std::vector<M::Id> revisions;
     Library() {
         auto dir=A::folder();
         auto bytes=save::read(dir/"materials.txt");
@@ -40,7 +42,10 @@ struct Library {
         in.imbue(std::locale::classic());
         std::string label;
         unsigned count;
-        expect(in>>label>>count && label=="MATERIALS1" && count && count<=A::capacity,"Invalid material manifest");
+        // Registered definitions have a separate budget from placed objects.
+        // Leave room for authored additions without replacing saved indices.
+        constexpr unsigned maxDefinitions=24;
+        expect(in>>label>>count && label=="MATERIALS1" && count && count<=maxDefinitions,"Invalid material manifest");
         // Fingerprint the parsed physical contract and native source bytes.
         // Never bind a material from an RGB value or palette label.
         std::uint64_t hash=14695981039346656037ull;
@@ -83,13 +88,30 @@ struct Library {
                 }
             }
             append(spec.data);append(file);append(asset);
+            revisions.push_back(hash);
             d.object.each([&](mvx::Key k,unsigned word) {
                 if(k[1]<=d.local.lo.y*d.object.scale &&
                    close(k[1]+.5+A::cellBounds(word).lo.y,d.local.lo.y*d.object.scale))++recipe.feet;
             });
             valid(recipe.feet && recipe.initial.kg()>0);
         }
+        // Optional framing in fractions of the placed bounds, measured
+        // from the approach side. This never contributes physical state.
         in>>std::ws;
+        if(!in.eof()) {
+            unsigned views;
+            expect(in>>label>>views && label=="FOCUS1" && views<=count,"Invalid focus table");
+            for(unsigned i=0;i<views;++i) {
+                Vec f;
+                expect(in>>label>>f.x>>f.y>>f.z && f.x>=0 && f.x<=1 && f.y>=0 && f.y<=1 &&
+                       f.z>=0 && f.z<=1,"Invalid framing point");
+                auto &defs=scene.definitions;
+                auto it=std::ranges::find(defs,label,&A::Definition::file);
+                expect(it!=defs.end() && !recipes[it-defs.begin()].focus,"Duplicate or unknown framing entry");
+                recipes[it-defs.begin()].focus=f;
+            }
+            in>>std::ws;
+        }
         expect(in.eof(),"Unexpected material data");
         scene.revision=hash;
     }
@@ -245,19 +267,21 @@ Walker MaterialScene::approach(unsigned index) const {
     auto &d=library().definitions[p.definition];
     auto b=p.bounds;
     auto extent=b.hi-b.lo;
-    double size=std::max({extent.y,extent.z,.18});
+    double size=std::max({extent.y,extent.z,.05});
     auto mid=(b.lo+b.hi)*.5;
     // An oblique sightline avoids coplanar rays down the central cell
     // seam of symmetric pieces. Keep it inside the piece's access lane.
-    Vec eye{b.hi.x+size*1.35,b.hi.y+size*.35,mid.z+extent.z*.22};
+    // Inspect a thin cross section from above. Leave extra framing space
+    // when a target is well above the middle, e.g. over an arch opening.
+    auto f=catalog().recipes[p.definition].focus.value_or(Vec{.5,.5,.5});
+    bool flat=extent.y<size*.25;
+    double distance=flat?.68:f.y>.8?1.72:1.35;
+    Vec eye{b.hi.x+size*distance,b.hi.y+size*(flat?1.3:.35),mid.z+extent.z*.22};
     auto aim=[&](Vec focus){
         auto ray=focus-eye;
         return Walker{eye+origin,std::atan2(ray.x,ray.z),std::atan2(ray.y,std::hypot(ray.x,ray.z))};
     };
-    // Present the seat's front lip. A cut in the far stretcher would
-    // disappear behind the legs from the approach direction.
-    auto w=aim(d.file=="stool-g1.mvx" ?
-               Vec{mid.x+.38*extent.x,b.hi.y-.04*extent.y,mid.z+.06*extent.z}:mid);
+    auto w=aim(b.lo+Vec{f.x*extent.x,f.y*extent.y,f.z*extent.z});
     if(auto h=target(v,w);h && h->id==p.id)return w;
     w=aim(p.frame().point(d.focus));
     if(auto h=target(v,w);h && h->id==p.id)return w;
@@ -532,8 +556,15 @@ save::Bytes MaterialScene::checkpoint() const {
 }
 M MaterialScene::restore(records::View bytes) {
     auto r=records::openChecked(bytes);
-    valid(r.get()==magic && r.wide()==fingerprint());
+    valid(r.get()==magic);
+    auto revision=r.wide();
+    // An append-only catalogue preserves every previous definition index.
+    // A historical save must reference only definitions covered by its pin.
+    auto &pins=catalog().revisions;
+    auto match=std::ranges::find(pins,revision);
+    valid(match!=pins.end());
     auto v=decodeView(r);
+    for(auto &item:v.items)valid(item.pose.definition<=unsigned(match-pins.begin()));
     valid(!v.carrying && v.waiting==bool(v.source));
     auto next=reconstruct(v);
     // Deposits may arrive interleaved across pieces. Reconstructing by

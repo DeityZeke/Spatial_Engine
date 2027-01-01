@@ -1,4 +1,5 @@
 #include "meshing.hpp"
+#include "cell_shapes.hpp"
 #include "mvx_fixture.hpp"
 #include "spatial.hpp"
 #include <algorithm>
@@ -88,7 +89,7 @@ struct Builder {
         return address ? w.data()+address : nullptr;
     }
     bool merge;
-    std::array<Template,360> shapes{};
+    std::array<Template,spatial::cellShapeCount*24> shapes{};
     std::unordered_map<unsigned,Template> local;
     Vec origin;
     double pitch{};

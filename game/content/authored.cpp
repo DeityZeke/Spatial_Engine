@@ -22,11 +22,11 @@ bool allowed(Key p) {
 bool valid(unsigned v,size_t palette) {
     return !v || ((v&4095) && (v&4095)<palette && ((v>>12)&255)<shapeNames.size() && (v>>20)<24);
 }
-unsigned validate(Key k,const Block &block,size_t palette) {
+unsigned validate(Key k,const Block &block,size_t palette,unsigned shapes=shapeNames.size()) {
     for(int v:k)check(v>=-16 && v<16,"MVX chunk outside supported coordinate range");
     unsigned n=0;
     for(unsigned v:block)if(v) {
-        check(valid(v,palette),"Invalid MVX material, shape or rotation");
+        check(valid(v,palette) && ((v>>12)&255)<shapes,"Invalid MVX material, shape or rotation");
         ++n;
     }
     check(n!=0,"Empty MVX chunk");
@@ -57,18 +57,23 @@ std::string header(const Object &obj) {
     }
     s+=R"(],"pivot":{"position":[0,0,0],"orientationEulerXYZDegrees":[0,0,0]},"chunkSize":16,"chunkCount":)";
     s+=std::to_string(obj.chunks.size());
-    s+=R"(,"shapeLibrary":"microvoxel-studio-v2","orientationLibrary":"cube-rotations-bfs-xyz-v1","mode":"full")";
+    // Keep the historical header byte-for-byte when all occupied words fit.
+    bool modular=std::ranges::any_of(obj.chunks,[](auto &entry) {
+        return std::ranges::any_of(entry.second,[](unsigned w){return ((w>>12)&255)>=legacyShapes;});
+    });
+    s+=modular?R"(,"shapeLibrary":"spatial-modular-v1")":R"(,"shapeLibrary":"microvoxel-studio-v2")";
+    s+=R"(,"orientationLibrary":"cube-rotations-bfs-xyz-v1","mode":"full")";
     if(obj.variation)s+=R"(,"variation":true)";
     return s+"}";
 }
-unsigned metadata(Object &obj,View h) {
+unsigned metadata(Object &obj,View h,unsigned &shapes) {
     auto consume=[&](View literal) {
         if(!h.starts_with(literal))return false;
         h.remove_prefix(literal.size());
         return true;
     };
     auto expect=[&](View literal) {
-        check(consume(literal),"Expected compact MVX1 full metadata, zero pivot and v2 shapes");
+        check(consume(literal),"Expected compact MVX1 full metadata, zero pivot and a supported shape library");
     };
     auto name=[&]() {
         auto end=h.find('"');
@@ -104,7 +109,9 @@ unsigned metadata(Object &obj,View h) {
     auto result=std::from_chars(h.data(),h.data()+h.size(),chunks);
     check(result.ec==std::errc{} && chunks && chunks<=maxChunks && h.front()!='0',"Invalid MVX chunk count");
     h.remove_prefix(result.ptr-h.data());
-    expect(R"(,"shapeLibrary":"microvoxel-studio-v2","orientationLibrary":"cube-rotations-bfs-xyz-v1","mode":"full")");
+    if(consume(R"(,"shapeLibrary":"spatial-modular-v1")"))shapes=shapeNames.size();
+    else expect(R"(,"shapeLibrary":"microvoxel-studio-v2")");
+    expect(R"(,"orientationLibrary":"cube-rotations-bfs-xyz-v1","mode":"full")");
     obj.variation=consume(R"(,"variation":true)");
     check(h=="}","Unsupported additional MVX metadata");
     return chunks;
@@ -209,13 +216,14 @@ Object decode(const mvx::Bytes &bytes) {
     auto n=r.read();
     check(n<8192 && n<=bytes.size()-8,"Invalid MVX header length");
     Object obj;
-    auto chunks=metadata(obj,{reinterpret_cast<const char *>(bytes.data()+8),n});
+    unsigned shapes=legacyShapes;
+    auto chunks=metadata(obj,{reinterpret_cast<const char *>(bytes.data()+8),n},shapes);
     r.pos+=n;
     obj.sourceOrder.reserve(chunks);
     while(chunks--) {
         auto k=r.key();
         auto block=r.block();
-        obj.cells+=validate(k,block,obj.palette.size());
+        obj.cells+=validate(k,block,obj.palette.size(),shapes);
         check(obj.cells<=maxCells && obj.chunks.emplace(k,std::move(block)).second,
               "Duplicate MVX chunk or too many cells");
         obj.sourceOrder.push_back(k);

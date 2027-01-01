@@ -1,5 +1,8 @@
 #include "voxel_mesh.hpp"
 #include "voxel_profiles.hpp"
+#include "voxel_modular.hpp"
+#include "voxel_components.hpp"
+#include "authored_scene.hpp"
 #include <cctype>
 #include <cstdlib>
 #include <iostream>

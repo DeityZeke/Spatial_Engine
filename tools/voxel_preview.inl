@@ -13,7 +13,7 @@ const Hull &hull(unsigned word) {
         seed.put({0,0,0},1);
         return seed.inspection().words;
     }();
-    static std::array<Hull,360> cache;
+    static std::array<Hull,art::shapeNames.size()*24> cache;
     auto &faces=cache.at(((word>>12)&255)*24+(word>>20));
     if(!faces.empty())return faces;
     struct Plane {Vec n;double d;};
@@ -51,6 +51,18 @@ struct Skin {
     unsigned colour;
 };
 using SkinList=std::vector<Skin>;
+// A complete cap against an adjacent shaped cell can be internal too.
+// Convexity makes testing the cap vertices sufficient. Partial contacts
+// retain the source polygon for the depth buffer, never a surface ledger.
+bool coveredCap(const Facet &face,unsigned neighbour) {
+    if(!neighbour)return false;
+    for(auto &other:hull(neighbour)) {
+        if(other.side<6)continue;
+        double limit=dot(other.normal,other.vertices.front())+1.e-7;
+        for(auto p:face.vertices)if(dot(other.normal,p-face.normal)>limit)return false;
+    }
+    return true;
+}
 SkinList boundary(const Object &m,const std::set<Key> *dirty=nullptr) {
     SkinList result;
     auto solid=[](unsigned v){return v && !(v&0xff000);};
@@ -66,12 +78,14 @@ SkinList boundary(const Object &m,const std::set<Key> *dirty=nullptr) {
             if(it!=m.chunks.end())adjacent[side]=&it->second;
         }
         for(int i=0;i<4096;++i)if(auto word=block[i]) {
-            unsigned covered=0;
+            unsigned covered=0,neighbours[6];
             for(int axis=0,stride=1;axis<3;++axis,stride*=16) {
                 int side=2*axis,local=(i/stride)&15;
                 auto lo=adjacent[side],hi=adjacent[side+1];
-                if(local?solid(block[i-stride]):lo && solid((*lo)[i+15*stride]))covered|=1u<<side;
-                if(local<15?solid(block[i+stride]):hi && solid((*hi)[i-15*stride]))covered|=2u<<side;
+                neighbours[side]=local?block[i-stride]:lo?(*lo)[i+15*stride]:0;
+                neighbours[side+1]=local<15?block[i+stride]:hi?(*hi)[i-15*stride]:0;
+                if(solid(neighbours[side]))covered|=1u<<side;
+                if(solid(neighbours[side+1]))covered|=2u<<side;
             }
             // Keep interior cut faces even when all six neighbours are full.
             if(covered==63 && solid(word))continue;
@@ -79,7 +93,7 @@ SkinList boundary(const Object &m,const std::set<Key> *dirty=nullptr) {
             auto colour=m.palette.at(word&4095);
             if(m.variation)colour=art::shade(colour,p);
             for(auto &face:hull(word)) {
-                if(face.side<6 && (covered&(1u<<face.side)))continue;
+                if(face.side<6 && ((covered&(1u<<face.side))||coveredCap(face,neighbours[face.side])))continue;
                 if(result.size()>=1500000)throw std::runtime_error("Preview exceeds 1.5 million faces. Reduce the resolution.");
                 result.push_back({p,&face,colour});
             }

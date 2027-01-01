@@ -17,9 +17,11 @@ inline constexpr std::array<const char *,25> names{
     "Oak","Walnut","Ivory ceramic","Blue ceramic","Stem","Leaf","Pink petal","Pollen"};
 // Index is the template ID from spatial::cellPlanes. Rounded shapes are
 // convex cuts with planar facets. Slab fractions denote occupied height.
-inline constexpr std::array<const char *,15> shapeNames{
+inline constexpr unsigned legacyShapes=15;
+inline constexpr std::array<const char *,21> shapeNames{
     "Cube","Half slab","Wedge","Corner ramp","Bevel","Round edge","Round corner",
-    "Low ramp","Corner cut","1/8 slab","2/8 slab","3/8 slab","5/8 slab","6/8 slab","7/8 slab"};
+    "Low ramp","Corner cut","1/8 slab","2/8 slab","3/8 slab","5/8 slab","6/8 slab","7/8 slab",
+    "High ramp","Quarter disk","Disk side","Disk corner","Simplex","Tri bevel"};
 unsigned turn(unsigned orientation,unsigned axis);
 unsigned shade(unsigned rgb,mvx::Key localCell);
 

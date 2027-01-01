@@ -37,10 +37,12 @@ void templates() {
     const double fractions[]={
         1,.5,.5,1./3,.875,.75+.5*std::tan(std::numbers::pi/40)+std::tan(std::numbers::pi/20),0,.25,5./6,
         1./8,2./8,3./8,5./8,6./8,7./8};
-    for(unsigned shape=0;shape<15;++shape) {
+    static_assert(art::shapeNames.size()==spatial::cellShapeCount);
+    for(unsigned shape=0;shape<art::shapeNames.size();++shape) {
         auto base=volume((shape<<12)|1);
         if(shape==6)check(base>.8 && base<1);
-        else check(std::abs(base-fractions[shape])<1.e-6);
+        else if(shape<art::legacyShapes)check(std::abs(base-fractions[shape])<1.e-6);
+        else check(base>0 && base<1 && std::abs(base-clearing::shared::AuthoredScene::fraction(1|(shape<<12)))<1.e-6);
         for(unsigned turn=0;turn<24;++turn)
             check(std::abs(volume((shape<<12)|(turn<<20)|1)-base)<1.e-6);
     }
@@ -74,7 +76,7 @@ void crossings() {
     for(int z=-3;z<=18;++z)for(int y=-3;y<=18;++y)for(int x=-3;x<=18;++x) {
         unsigned v=random();
         if(v%11==0)continue;
-        unsigned shape=v%5?0:(v>>8)%15;
+        unsigned shape=v%5?0:(v>>8)%art::shapeNames.size();
         sample.put({x,y,z},((v%24)<<20)|(shape<<12)|(1+v%24));
     }
     auto skin=boundary(sample);
@@ -86,7 +88,13 @@ void crossings() {
                 auto q=k;
                 q[face.side/2]+=face.side%2?1:-1;
                 unsigned n=sample.at(q);
-                if(n && !(n&0xff000))continue;
+                if(n) {
+                    auto &body=hull(n);
+                    bool hidden=true;
+                    for(auto p:face.vertices)for(auto &plane:body)
+                        if(dot(p-face.normal-plane.vertices[0],plane.normal)>1.e-7)hidden=false;
+                    if(hidden)continue;
+                }
             }
             check(i<skin.size() && skin[i].cell==k && skin[i].face==&face && skin[i].colour==rgb);
             ++i;
@@ -95,6 +103,32 @@ void crossings() {
     check(i==skin.size());
 }
 #include "voxel_profiles.inl"
+void assemblyControls(const Path &folder) {
+    bool connected=true;
+    for(std::string name:{"mug","stool","flower","arch","rod","taper","knob","sections","leg","leaf","stem","petal","handle"}) {
+        auto file=folder/(name+"-mod.mvx");
+        if(!std::filesystem::exists(file))file=folder/"parts"/(name+".mvx");
+        auto obj=open(file,{});
+        auto image=obj.inspection();
+        auto faces=boundary(obj);
+        std::cout<<name<<" scale "<<obj.scale<<" cells "<<obj.cells<<" shaped "<<image.shaped[0]
+                 <<" volume_cells "<<actualVolume(obj)<<" preview_faces "<<faces.size()
+                 <<" bytes "<<std::filesystem::file_size(file)<<" chunk_bytes "<<obj.chunks.size()*sizeof(Block);
+        auto n=linked(obj);
+        std::cout<<" components "<<n<<'\n';
+        connected&=n==(name=="sections"?3:1);
+        check(decodeAsset(encode(obj)).chunks==obj.chunks);
+        if(name=="mug") {
+            for(int i=4;i<25;++i)check(!obj.at({0,i,0}));
+            check(obj.at({0,2,0}) && !obj.at({17,13,0}));
+        }
+        if(name=="arch") {
+            for(int y=0;y<41;++y)check(!obj.at({0,y,0}));
+            check(obj.at({0,45,0}));
+        }
+    }
+    check(connected);
+}
 void profile(const Path &obj) {
     auto source=Path(__FILE__).parent_path().parent_path()/"examples/Cast_iron_stove.mvx";
     auto tmp=std::filesystem::temp_directory_path()/("preview-"+std::to_string(std::random_device{}())+".mvx");
@@ -163,11 +197,12 @@ int main(int argc,char **argv) try {
     picks();
     crossings();
     if(argc==3 && View(argv[1])=="--profile")profile(argv[2]);
+    else if(argc==3 && View(argv[1])=="--assemblies")assemblyControls(argv[2]);
     else if(argc==2 && View(argv[1])=="--edits")localChanges(true);
     else {
         localChanges(false);
         fittedControls();
-        std::cout<<"Preview volume and rotation checks on 360 template variants, wedge and slab picking and signed chunk crossings passed\n";
+        std::cout<<"Preview volume and rotation checks on "<<24*art::shapeNames.size()<<" template variants, wedge and slab picking and signed chunk crossings passed\n";
     }
 } catch(const std::exception &e) {
     std::cerr<<e.what()<<'\n';

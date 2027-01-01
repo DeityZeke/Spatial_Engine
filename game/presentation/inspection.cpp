@@ -46,8 +46,8 @@ std::vector<Basis> rotations() {
 // cell-centred coordinates, so turning a template only rotates its normals.
 void templates(Words &out) {
     auto bases=rotations();
-    out.resize(24+15*24);
-    for (int shape=0; shape<15; ++shape)
+    out.resize(24+spatial::cellShapeCount*24);
+    for (unsigned shape=0; shape<spatial::cellShapeCount; ++shape)
         for (int r=0; r<24; ++r) {
             out[24+shape*24+r]=uint32_t(out.size());
             size_t start=out.size();
@@ -94,7 +94,7 @@ void append(Assets &a, unsigned id, const Chunks &chunks, const Words &palette, 
             unsigned shape=(v>>12)&255;
             require((v&4095) && (v&4095)<palette.size());
             if(v&fitted)require(!id && w[8] && ((v&~fitted)>>12)<w[9]);
-            else require(shape<(id==1 ? 9u : 15u) && (v>>20)<24);
+            else require(shape<(id==1 ? 9u : spatial::cellShapeCount) && (v>>20)<24);
             ++a.cells[id];
             a.shaped[id]+=shape!=0 || (v&fitted);
         }
@@ -181,7 +181,7 @@ unsigned oriented(unsigned shape,int x,int y) {
         return unit[std::abs(a)-1]*(a>0?1.:-1.);
     };
     auto u=axis(x),v=axis(y);
-    if(shape<15)for(unsigned i=0;i<bases.size();++i)
+    if(shape<spatial::cellShapeCount)for(unsigned i=0;i<bases.size();++i)
         if(bases[i][0]==u && bases[i][1]==v)return (shape<<12)|(i<<20);
     throw std::invalid_argument("Invalid oriented MVX shape");
 }

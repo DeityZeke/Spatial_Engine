@@ -9,6 +9,7 @@ class ObjectStudio {
     Scene::Plan plan;
     std::filesystem::path path;
     unsigned index{},field{},highWater{};
+    unsigned preset{};
     bool editing{},enabled{},submitted{},changed{};
     Id generation{},receipt{};
     std::string status;
@@ -84,6 +85,15 @@ public:
             auto &p=plan.at(index);
             auto count=unsigned(Scene::library().definitions.size());
             switch(key) {
+            case 'G': {
+                if(changed)throw std::invalid_argument("Preview your changes with Enter first.");
+                constexpr const char *files[]{"workshop.plan","compare.plan","forms.plan","c3i.plan"};
+                auto next=(preset+1)%std::size(files);
+                auto sites=Scene::readPlan(AuthoredScene::folder()/files[next]);
+                plan.swap(sites);preset=unsigned(next);index=field=0;remember();
+                changed=true;
+                preview(client,w);break;
+            }
             case VK_UP:field=(field+3)%4;break;
             case VK_DOWN:field=(field+1)%4;break;
             case VK_LEFT:case VK_RIGHT:{
@@ -129,7 +139,7 @@ public:
             else line(143,y,c,"%.2f m",i==1?p.x:p.z);
             line(270,y,c,"%s"," + ");
         }
-        line(14,444,cream,"%s","Tab Select    Arrows Adjust    Insert Duplicate    Delete Remove    5 cm steps");
+        line(14,444,cream,"%s","G Next layout    Tab Select    Arrows Adjust    Insert Duplicate    Delete Remove    5 cm steps");
         line(14,474,cream,"%s","Enter Preview draft    F7 Save draft    F8 Open draft    F6 Play    PgUp Mills");
         line(14,504,mint,"%s",changed?"Preview shows previous accepted plan. Enter replaces the test world.":"Private test world    /    No edits to player saves");
     }
