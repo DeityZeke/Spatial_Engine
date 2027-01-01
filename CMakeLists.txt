@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(SpatialEngine VERSION 0.1.0 LANGUAGES CXX)
+project(SpatialEngine VERSION 0.1.1 LANGUAGES CXX)
 file(STRINGS engine/version.hpp version_line REGEX "^#define SPATIAL_ENGINE_VERSION")
 if(NOT version_line MATCHES "\"([0-9]+\\.[0-9]+\\.[0-9]+):[0-9]+\"" OR
    NOT CMAKE_MATCH_1 STREQUAL PROJECT_VERSION)
@@ -271,6 +271,7 @@ if(SPATIAL_CLEARING)
     add_library(clearing
         game/gameplay/clearing.cpp game/presentation/scene.cpp game/terrain/ridge.cpp game/laboratories/heat_lab.cpp
         game/gameplay/workshop.cpp game/gameplay/hearth.cpp game/gameplay/cabin_save.cpp game/gameplay/timber.cpp
+        game/gameplay/river_hearth.cpp game/gameplay/river_workshop.cpp
         game/gameplay/village.cpp)
     target_sources(clearing PRIVATE
         game/gameplay/water_kit.cpp game/presentation/inspection.cpp game/presentation/meshing.cpp
@@ -353,6 +354,8 @@ if(SPATIAL_CLEARING)
     add_executable(lab_allocations_bench EXCLUDE_FROM_ALL benchmarks/lab_transactions.cpp)
     target_compile_definitions(lab_allocations_bench PRIVATE LAB_ALLOCATIONS=1)
     target_link_libraries(lab_allocations_bench PRIVATE shared_session)
+    add_executable(river_workshop_bench EXCLUDE_FROM_ALL benchmarks/river_workshop.cpp)
+    target_link_libraries(river_workshop_bench PRIVATE shared_session)
     target_link_libraries(shared_observer_bench PRIVATE shared_session)
     add_executable(regional_session_bench EXCLUDE_FROM_ALL benchmarks/regional_session.cpp)
     target_link_libraries(regional_session_bench PRIVATE shared_session)
@@ -493,7 +496,10 @@ if(SPATIAL_CLEARING)
         add_executable(shared_history_tests tests/shared_history.cpp)
         target_link_libraries(shared_history_tests PRIVATE shared_session)
         add_test(NAME shared_history COMMAND shared_history_tests "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/shared")
-        foreach(suite IN ITEMS shared_stations replay_station land_sites geometry_sites air_drive_sites station_sound lab_transactions)
+        add_executable(river_hearth_tests tests/river_hearth.cpp)
+        target_link_libraries(river_hearth_tests PRIVATE clearing)
+        add_test(NAME river_hearth COMMAND river_hearth_tests)
+        foreach(suite IN ITEMS shared_stations replay_station land_sites geometry_sites air_drive_sites station_sound river_workshop lab_transactions)
             add_executable(${suite}_tests tests/${suite}.cpp)
             target_link_libraries(${suite}_tests PRIVATE shared_session)
             add_test(NAME ${suite} COMMAND ${suite}_tests)
@@ -935,7 +941,7 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
         client/renderer/shaders/rock_view.glsl client/renderer/shaders/strata_view.glsl client/renderer/shaders/chart.glsl
         client/renderer/shaders/chisel.glsl client/renderer/shaders/pixel.glsl)
     set(shared_shader "${CMAKE_CURRENT_BINARY_DIR}/shared.spv")
-    list(APPEND terrain_sources client/renderer/shaders/instrument.glsl)
+    list(APPEND terrain_sources client/renderer/shaders/instrument.glsl client/renderer/shaders/workshop.glsl)
     set(bin_shaders)
     # Diagnostic variants replace the colour buffer with exact work counts.
     # Keep these off the normal build and out of performance runs.

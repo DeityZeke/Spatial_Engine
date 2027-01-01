@@ -4826,7 +4826,7 @@ int runView(Application &app,Style style,int argc,char **argv) {
             }
             auto start=Profiler::Clock::now();
             startup.terrain=start;
-            assets.words=Terrain::atlas(g.terrain->world());
+            assets.words=Display::horizon(g.terrain->world());
             g.atlasSeed=g.terrain->world().regionSeed();
             g.atlasLayout=g.terrain->world().layout();
             g.atlasOrganic=g.terrain->world().organic();
@@ -5131,6 +5131,7 @@ int runView(Application &app,Style style,int argc,char **argv) {
         bool firstFrame=true;
         shared::Id receipt{},generation{};
         int previousStation=-1;
+        bool settledLog=false;
         double pacingMs=0;
         using Clock = std::chrono::steady_clock;
         auto last = Clock::now();
@@ -5235,6 +5236,31 @@ int runView(Application &app,Style style,int argc,char **argv) {
                         auto &r=*client.result;
                         receipt=r.sequence;
                         std::cout<<"UI Result "<<shared::name(r.action)<<" "<<shared::name(r.result)<<std::endl;
+                    }
+                    if(f.station<0) {
+                        auto &logs=g.terrain->timber.logs();
+                        bool settled=std::ranges::any_of(logs,[](auto &entry){return entry.second.settled;});
+                        if(settled && !settledLog)ui::trace("Settled log");
+                        settledLog=settled;
+                        if(g.capture) {
+                            // Read only the frame used for this screenshot. The
+                            // desktop check has no server or save-file access.
+                            auto &v=f.workshop;
+                            auto &r=v.hearth;
+                            std::cout<<"UI Workshop revision="<<v.revision<<" visible="<<v.visible
+                                <<" rock="<<v.carryingRock<<" wood="<<v.carryingWood<<" parcels="<<v.usedParcels
+                                <<" timberL="<<std::llround(1000*v.usedTimber)
+                                <<" west="<<unsigned(v.blocks[0])<<" east="<<unsigned(v.blocks[1])
+                                <<" bridge="<<v.bridge<<" deposit="<<r.received<<" split="<<r.made
+                                <<" bench="<<r.benchMask<<" hand="<<r.handMask<<" fire="<<r.fireMask
+                                <<" door="<<r.door<<" flue="<<r.flue<<" sash="<<r.window
+                                <<" burning="<<r.burning<<" ticks="<<r.ticks<<" watts="<<std::llround(r.watts)
+                                <<" fuelJ="<<std::llround(r.fuelJ)<<" plateMilliC="<<std::llround(1000*r.plateC)
+                                <<" outMl="<<std::llround(-1e6*r.shaftFlow)<<" valve="<<r.valve<<" tap="<<r.cup
+                                <<" tankG="<<std::llround(1000*r.reservoirKg)<<" cupG="<<std::llround(1000*r.cupKg)
+                                <<" panG="<<std::llround(1000*r.panKg)<<" transferG="<<std::llround(1000*r.transferKg)
+                                <<std::endl;
+                        }
                     }
                 }
             }

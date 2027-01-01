@@ -2,6 +2,10 @@
 
 [Play](../docs/Application_Lifecycle.md) · [Shared laboratory guide](laboratories/README.md) · [Migration register](../docs/C3_Migration.md) · [Historical controls](../games/README.md)
 
+## Installed example
+
+Follow [the workshop](../docs/Shared_Riverlands.md#river-workshop) from [input](../client/session/shared_play.hpp) through [host validation](../server/application/shared_world.cpp) to [parcel and timber claims](gameplay/river_workshop.cpp) and the [range owner](gameplay/River_hearth.md). Placement and the native stove consume one recovered beam in sequence. One accepted aperture controls the air, the traversable gap and the published surfaces. The client derives shapes from committed masks. It cannot spend published stock or advance the fire. Use [the common-world test](../tests/river_workshop.cpp) and [desktop route](../tests/Workshop.ps1) for the next connection.
+
 ## Start with a playable change
 
 Pick one action in Riverlands or a bounded fixture. Name the owners of geometry, material, time and saved identity. Write down legal inputs, supported scale, units, conservation or work checks, boundary conditions, expected refusal and an independent control before implementation. Run the action through the ordinary command path. Test headless, then play it with the overlay hidden and in a second client. Measure the complete workload before promoting a reusable part to the engine.

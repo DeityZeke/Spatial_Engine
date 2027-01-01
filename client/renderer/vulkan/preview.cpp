@@ -44,6 +44,8 @@ struct Node {
 };
 static_assert(sizeof(Node) == 80 && sizeof(Camera) == 128 && sizeof(Cloud) == 32 && sizeof(WindTrail) == 48);
 constexpr size_t maxTrails = 16, trailBytes = maxTrails * sizeof(WindTrail);
+constexpr size_t installationBytes=sizeof(TerrainInstallation::Header)
+    + TerrainInstallation::capacity*sizeof(TerrainInstallation::Node);
 using Basis = std::array<float, 4>;
 constexpr size_t maxNodes = 65536;
 struct Primitive {
@@ -240,7 +242,8 @@ struct Vulkan::Device {
             VkBufferCreateInfo buffer{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
             buffer.size = i == 5 ? visibilitySize : i == 4   ? (surface ? (pixelCount + hudHeader) * 4 : 4)
                           : i == 3 ? sizeof(FieldCell) * 4096 + 16
-                          : i == 2 ? sizeof(Basis) + trailBytes + maxClouds * sizeof(Cloud) + (modular ? sizeof(Camera) : 0)
+                          : i == 2 ? sizeof(Basis) + trailBytes + (pull && !prefix ? installationBytes :
+                                     maxClouds * sizeof(Cloud) + (modular ? sizeof(Camera) : 0))
                           : i      ? (immutable ? storage.size_bytes()+4*pageWords : nodeCapacity * sizeof(Node))
                                    : width * height * (terrain ? 8 : 4);
             buffer.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
@@ -836,7 +839,8 @@ size_t Vulkan::uploadPart(const Scene &scene) {
 std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> clouds,
                                             std::span<const WindTrail> trails, Vec secondAxis,
                                             std::span<const FieldPlacement> pieces,
-                                            std::span<const IndexRange> draws) {
+                                            std::span<const IndexRange> draws,
+                                            const TerrainInstallation *installation) {
     device->retire();
     auto &d = *device;
     if (clouds.size() > maxClouds)
@@ -881,6 +885,15 @@ std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> 
         std::memcpy(air + sizeof(basis), trails.data(), trails.size_bytes());
     if (!clouds.empty())
         std::memcpy(air + sizeof(basis) + trailBytes, clouds.data(), clouds.size_bytes());
+    if(installation) {
+        if(!pageProjection || !clouds.empty() || !pieces.empty() || installation->nodes.empty() ||
+           installation->nodes.size()>TerrainInstallation::capacity)
+            throw std::invalid_argument("Invalid terrain installation");
+        auto *target=air+sizeof(basis)+trailBytes;
+        std::memcpy(target,&installation->header,sizeof(installation->header));
+        std::memcpy(target+sizeof(installation->header),installation->nodes.data(),
+                    installation->nodes.size()*sizeof(TerrainInstallation::Node));
+    }
     // Keep the modular compute camera in the frame buffer. Reading it
     // from push constants produced small pixel changes during warm-up.
     static_assert(maxClouds==1024);
@@ -893,7 +906,7 @@ std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> 
     if(d.terrain) {
         if(!pageProjection || !clouds.empty() || !pieces.empty())
             throw std::logic_error("Unexpected retained terrain inputs");
-        bool replay=d.terrain->prepare(view,trails);
+        bool replay=d.terrain->prepare(view,trails,installation);
         d.stats.reusedScene=replay;
         // Terrain reserves this push-constant lane. Only the dedicated
         // direct path allocates the second output plane.
@@ -906,6 +919,9 @@ std::span<const std::uint32_t> Vulkan::draw(Camera view, std::span<const Cloud> 
                                  0,1,&barrier,0,nullptr,0,nullptr);
         }
     }
+    // The low two bits select frame retention. The site is also visible
+    // in the CPU presentation path, where both of those bits stay zero.
+    if(installation)view.cloudCount|=unsigned(installation->nodes.size())<<2;
     vkCmdPushConstants(d.cmd,d.pipelineLayout,d.stages,0,sizeof(view),&view);
     bool modules=d.modular && view.highlight>=6 && !d.previous.empty();
     d.drawRaster(draws,view,modules);

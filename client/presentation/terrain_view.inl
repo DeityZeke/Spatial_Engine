@@ -10,6 +10,12 @@ void publishWater(Game &g,Vulkan &renderer) {
     g.profile.pending.upload+=published.size_bytes();
     t.waterDirty=false;
 }
+// The first received image can already contain excavations, including on
+// reconnect or --resume. The horizon uses only the unedited recipe. Exact
+// cuts arrive on local pages at both startup and world replacement.
+static auto horizon(const Geology &land) {
+    return Terrain::atlas(Geology(land.extent(),land.depth(),land.seed(),land.regionSeed(),land.organic(),land.layout()));
+}
 static size_t publishAtlas(Game &g,Vulkan &renderer,std::span<const uint32_t> atlas) {
     Vulkan::Write base{0,atlas};
     renderer.uploadWords({&base,1});
@@ -28,8 +34,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     if(g.priorEye)w.eye=t.renderEye(*g.priorEye,w.eye,g.renderFraction);
     auto &land=t.world();
     if(g.atlasLayout!=land.layout() || g.atlasSeed!=land.regionSeed() || g.atlasOrganic!=land.organic()) {
-        // The horizon is the unedited recipe. Local pages below add edits.
-        auto atlas=Terrain::atlas(Geology(land.extent(),land.depth(),land.seed(),land.regionSeed(),land.organic(),land.layout()));
+        auto atlas=horizon(land);
         g.profile.pending.upload+=publishAtlas(g,renderer,atlas);
         g.atlasSeed=land.regionSeed();g.atlasOrganic=land.organic();
         g.atlasLayout=land.layout();
@@ -305,7 +310,8 @@ void drawTerrain(Game &g,Vulkan &renderer) {
     }
     if(t.eastern(w.eye))cam.lamp[0]=float(t.uplands->water().state().ticks%3600)/60.f;
     if(g.session)samples=g.session->surveyors(arrows,t);
-    beginHud(renderer.draw(cam,{},{arrows.data(),samples}));
+    auto site=g.session?g.session->installation():nullptr;
+    beginHud(renderer.draw(cam,{},{arrows.data(),samples},{1,0,0},{},{},site));
     if(g.worldMap) {
         drawSurveyMap(g);
         return;

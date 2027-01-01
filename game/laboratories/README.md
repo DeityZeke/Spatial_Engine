@@ -1,5 +1,7 @@
 # Shared world laboratories
 
+The [ordinary workshop](../../docs/Shared_Riverlands.md#river-workshop) is a persistent site outside the station table. Its saw, fire, apertures and tap use world-owned claims. No F10 action can reset them. [Trial purposes](../../docs/C3_Migration.md#shared-stations) distinguish intentionally controlled domains from instruments awaiting physical installation and internal diagnostics.
+
 The [catalogue](../../docs/C3_Migration.md#shared-stations) lists every shared station by section, address, capability and controls. Its family tables give the scope and original evidence for each capability. The stable identity is the numeric `Trial` in [stations.hpp](stations.hpp) or [replay_ids.inl](replay_ids.inl). Each address has one owner per world. Both [embedded and dedicated hosting](../../docs/Shared_Riverlands.md) use the same definitions and [authority](../../server/application/shared_world.cpp). The separate local comparisons and technical checks in the menu have their own inputs and persistence rules.
 
 ## Visit and measure

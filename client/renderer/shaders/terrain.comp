@@ -63,7 +63,19 @@ bool shapedPoint(vec3 p){
     return (p.y>=-12. && inChart(p.xz)) || (p.y>=-18. && basinAt(p.xz));
 }
 struct WindTrail {vec3 centre; float width; vec3 normal; float height; float speed,phase; vec2 pad;};
-layout(std430,binding=2) readonly buffer Indicators {vec4 basis; WindTrail streams[16];};
+#ifdef SHARED_SURVEY
+struct SiteNode {vec3 lo; uint end; vec3 hi; uint colour;};
+#endif
+layout(std430,binding=2) readonly buffer Indicators {
+    vec4 basis;
+    WindTrail streams[16];
+#ifdef SHARED_SURVEY
+    vec3 siteOrigin; float siteTime;
+    float watts,plateC,flowKg,shaftFlow;
+    float burning,sitePad,sashOpen,doorOpen;
+    SiteNode parts[];
+#endif
+};
 const vec3 sun=vec3(-.80,.51,.317);
 const vec3 mist=vec3(.794,.852,.901);
 
@@ -644,6 +656,7 @@ float lampVisibility(vec3 p,vec3 n,vec3 dir,float dist) {
 }
 #ifdef SHARED_SURVEY
 #include "instrument.glsl"
+#include "workshop.glsl"
 #endif
 vec3 windMarks(vec3 colour,vec3 d,float hit) {
 #ifdef SHARED_SURVEY
@@ -1262,7 +1275,7 @@ void main(){
     // Uniform branch before the workgroup barrier. Direct terrain alone
     // reserves the second plane. The HUD is fresh even on a replay.
     const uint plane=1920u*1080u;
-    if(reserved==2u) {
+    if((reserved&3u)==2u) {
         overlayPixel(pixel,pixels[plane+pixel]);
         return;
     }
@@ -1352,7 +1365,9 @@ void main(){
         c=tarnSurface(normalize(ray),depth,c);
         if(populated>=2u && inspectMode==0.)c=forkSurface(normalize(ray),depth,c);
         if(probe.y<0. && inspectMode==0.)c=chamberSurface(normalize(ray),depth,c);
+#ifndef SHARED_SURVEY
         if(samples>0u)c=windMarks(c,normalize(ray),depth<0.?1e6:depth);
+#endif
         tile[gl_LocalInvocationIndex]=vec4(c,reliefDepth);
         barrier();
 #ifdef SURVEY_RAYS
@@ -1386,6 +1401,12 @@ void main(){
 #endif
             }
         }
+#ifdef SHARED_SURVEY
+        // Finish subpixel coverage of the distant ridgeline before
+        // introducing nearby silhouettes, including the other players.
+        if((reserved>>2)>0u)c=workshopSurface(c,normalize(ray),depth);
+        if(samples>0u)c=windMarks(c,normalize(ray),depth<0.?1e6:depth);
+#endif
 #ifdef SURVEY_RAYS
     if(inspectMode==11. || inspectMode==12.) {
         bool closeView=inspectMode==12.;
@@ -1410,6 +1431,6 @@ void main(){
 #ifdef GROVE_COUNTS
     packedColour=min(work.x,65535u)|(min(work.y,65535u)<<16);
 #endif
-    if(reserved==1u)pixels[plane+pixel]=packedColour;
+    if((reserved&3u)==1u)pixels[plane+pixel]=packedColour;
     overlayPixel(pixel,packedColour);
 }

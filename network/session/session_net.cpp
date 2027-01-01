@@ -39,7 +39,73 @@ Player player(Reader &r) {
 }
 bool flag(Reader &r){auto n=r.get();valid(n<=1);return n!=0;}
 int axis(Reader &r){auto n=r.get();valid(n<=2);return int(n)-1;}
-Action action(Reader &r){auto v=r.get();valid(v<=unsigned(Action::operate));return Action(v);}
+Action action(Reader &r){auto v=r.get();valid(v<=unsigned(Action::decant));return Action(v);}
+
+// A quiet, distant installation adds nothing to the frame. Once stock has
+// moved, distant observers receive the checkout summary and edit revision.
+// The addresses of the installed parts derive from the shared recipe.
+constexpr unsigned installationFlag=1u<<31;
+void putWorkshop(Writer &w,const WorkshopView &v) {
+    w.put(v.revision);
+    w.put(v.visible | v.carryingWood<<1 | v.carryingRock<<2 | v.busy<<3 |
+          unsigned(std::lround(v.usedTimber/RiverWorkshop::beamVolume))<<4 | v.usedParcels<<6);
+    if(!v.visible)return;
+    const auto &s=v.hearth;
+    w.put(v.bridge | s.received<<1 | s.active<<2 | s.burning<<3 | s.door<<4 | s.flue<<5 |
+          s.window<<6 | s.billet<<7 | s.made<<8 | s.doses<<12 |
+          unsigned(v.blocks[0])<<16 | unsigned(v.blocks[1])<<20 | s.valve<<24 | s.cup<<25);
+    w.put(s.benchMask | s.handMask<<12);
+    w.put(s.fireMask);
+    w.wide(s.ticks);
+    for(double x:{s.consumedKg,s.fuelJ,s.plateC,s.roomC,s.oxygen,s.smoke,s.watts,s.panKg,s.steamKg,s.shaftFlow})
+        w.real(x);
+    for(double x:{s.reservoirKg,s.cupKg,s.flowKg,s.missedKg,s.transferKg})w.real(x);
+}
+WorkshopView readWorkshop(Reader &r,const Frame &frame) {
+    WorkshopView v;
+    v.revision=r.get();
+    auto flags=r.get();
+    v.visible=flags&1;v.carryingWood=flags&2;v.carryingRock=flags&4;v.busy=flags&8;
+    unsigned beams=(flags>>4)&3;
+    v.usedParcels=flags>>6;
+    v.usedTimber=beams*RiverWorkshop::beamVolume;
+    valid(beams<=2 && v.usedParcels<=2 && v.carryingWood+v.carryingRock+v.busy<=1 &&
+          (!v.carryingWood || beams) && (!v.carryingRock || v.usedParcels));
+    if(!v.visible)return v;
+    v.origin=RiverWorkshop::origin;
+    valid(length(frame.self.pose.eye-v.origin)<=RiverWorkshop::interest+.00001);
+    auto &s=v.hearth;
+    auto bits=r.get();
+    v.bridge=bits&1;v.beam=s.received=bits&2;s.active=bits&4;s.burning=bits&8;
+    s.door=bits&16;s.flue=bits&32;s.window=bits&64;s.billet=bits&128;
+    s.made=(bits>>8)&15;s.doses=(bits>>12)&15;
+    valid(!(bits>>26));
+    s.valve=bits&(1u<<24);s.cup=bits&(1u<<25);
+    unsigned a=(bits>>16)&15,b=(bits>>20)&15;
+    valid(a<unsigned(Rock::unknown) && b<unsigned(Rock::unknown) &&
+          (!v.bridge || (a && b)) && s.doses<=4 && s.made<=Timber::count && s.made%4==0);
+    valid(int(beams)>=v.beam+v.bridge+v.carryingWood &&
+          int(v.usedParcels)>=int(a!=0)+int(b!=0)+v.carryingRock &&
+          int(beams+v.usedParcels)==v.beam+v.bridge+int(a!=0)+int(b!=0)+v.carryingWood+v.carryingRock+v.busy);
+    v.blocks={Rock(a),Rock(b)};
+    auto wood=r.get();
+    s.benchMask=wood&4095;s.handMask=wood>>12;s.fireMask=r.get();
+    valid((s.benchMask|s.handMask|s.fireMask)<(1u<<s.made) &&
+          !(s.benchMask&s.handMask) && !((s.benchMask|s.handMask)&s.fireMask) && std::popcount(s.handMask)<=1);
+    s.ticks=r.wide();
+    valid(s.ticks<=frame.physical);
+    for(auto x:{&s.consumedKg,&s.fuelJ,&s.plateC,&s.roomC,&s.oxygen,&s.smoke,&s.watts,&s.panKg,&s.steamKg,&s.shaftFlow})
+        *x=r.real();
+    for(auto x:{&s.reservoirKg,&s.cupKg,&s.flowKg,&s.missedKg,&s.transferKg}) {
+        *x=r.real();
+        valid(*x>=0.);
+    }
+    valid(s.reservoirKg<=WaterKit::initialKg && s.cupKg<=1. && s.panKg>=0. &&
+          s.consumedKg>=0 && s.consumedKg<=RiverHearth::beamKg+.000001 && s.fuelJ>=0 &&
+          s.fuelJ<=RiverHearth::beamKg*Timber::yield && s.oxygen>=0 && s.oxygen<=1 &&
+          (!s.burning || s.active) && (v.beam || !(s.made || s.billet || s.fuelJ || s.consumedKg)));
+    return v;
+}
 void send(net::Transport &wire,net::Peer peer,const Writer &w) {
     if(!wire.send(peer,w.data))throw std::runtime_error("Peer queue full or closed");
 }
@@ -143,7 +209,9 @@ void receiveState(const Link &link,View bytes,const WorldBasis &decoder,Decoded 
           stamp.revision && stamp.revision>=decoded.revision);
     f->tick=r.wide();f->physical=r.wide();f->debt=r.wide();
     f->admin=flag(r);f->population=r.get();f->self=player(r);
-    const auto station=r.get();
+    const auto header=r.get();
+    if(header&installationFlag)f->workshop=readWorkshop(r,*f);
+    const auto station=header&~installationFlag;
     if(station) {
         f->station=stationIndex(station);
         valid(f->station>=0);
@@ -235,7 +303,9 @@ void Listener::publish(net::Peer peer,Connection &c) {
     put(w,f.stamp);
     w.wide(f.tick);w.wide(f.physical);w.wide(f.debt);
     w.put(f.admin);w.put(f.population);put(w,f.self);
-    w.put(f.station>=0?unsigned(stations[f.station].id):0);
+    bool workshop=f.workshop.visible || f.workshop.revision;
+    w.put((f.station>=0?unsigned(stations[f.station].id):0) | (workshop?installationFlag:0));
+    if(workshop)putWorkshop(w,f.workshop);
     if(f.station>=0) {
         const auto &s=f.sample;
         w.wide(s.steps);w.put(s.running);w.put(s.failed);

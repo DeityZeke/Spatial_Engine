@@ -270,6 +270,15 @@ vec3 plantSurface(vec3 ray,inout float depth,vec3 behind) {
                     bool seen;
                     if(detail)seen=plantHit(library,info,bed,low,high,ray,q,last,hit,level,n,pigment);
                     else seen=tuftSheet(library,info,bed,low,high,ray,q,last,hit,level,n,pigment);
+#ifdef SHARED_SURVEY
+                    // The root bounds in plan coincide with the pad.
+                    // Omit decorative shoots through the floor and paving.
+                    if(seen && (reserved>>2)>0u) {
+                        vec2 local=eye.xz+ray.xz*hit-siteOrigin.xz;
+                        if(all(greaterThanEqual(local,parts[0].lo.xz)) && all(lessThan(local,parts[0].hi.xz)))
+                            seen=false;
+                    }
+#endif
                     if(seen) {
                         depth=hit;
                         float fade=closeOnly?smoothstep(12.,22.,hit):smoothstep(18.,mix(reach,32.,smoothstep(.41,.84,-ray.y)),hit);

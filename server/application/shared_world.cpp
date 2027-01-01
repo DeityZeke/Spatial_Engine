@@ -54,7 +54,9 @@ constexpr auto budget=save::Budget::largeField;
 const char *name(Action action) {
     constexpr const char *actions[]{"Plot","Oak","River","View","Dig","Restore","Axe","Leaves",
                                      "Fill","Recover","Save","Load","Pause","Step","Wind",
-                                     "Suspend","Resume","Visit","Experiment"};
+                                     "Suspend","Resume","Visit","Experiment","Workshop","Range",
+                                     "West pier","East pier","Cistern","Gather","Timber","Parcel","Sawbench",
+                                     "Ignite","Door","Damper","Sash","Dose","Valve","Cup","Decant"};
     return unsigned(action)<std::size(actions)?actions[unsigned(action)]:"Unknown";
 }
 const char *name(Verdict verdict) {
@@ -148,13 +150,21 @@ Authority::Authority(Options config):options(std::move(config)) {
         land=std::make_unique<Terrain>();
         populate(*land,options.seed);
         records::valid(WorldImage::supports(*land));
+        workshop=std::make_unique<RiverWorkshop>(*land);
     }
 }
 void Authority::save() const {
     records::Writer w;
-    w.put(magic);w.put(labs->empty()?saveVersion:stationSaveVersion);w.put(recipe);w.put(options.seed);
+    unsigned version=workshop->changed()?workshopSaveVersion:labs->empty()?saveVersion:stationSaveVersion;
+    w.put(magic);w.put(version);w.put(recipe);w.put(options.seed);
     w.wide(counters.physical);
+    if(version==workshopSaveVersion)w.put(!labs->empty());
     if(!labs->empty())labs->write(w);
+    if(version==workshopSaveVersion) {
+        auto site=workshop->checkpoint();
+        w.put(unsigned(site.size()));
+        w.data.insert(w.data.end(),site.begin(),site.end());
+    }
     // Ordinary survey checkpoints contain one observer. A server has none.
     auto bytes=land->checkpoint(Walker{{-205.5,62,-17},0,-1.2});
     w.data.insert(w.data.end(),bytes.begin(),bytes.end());
@@ -168,22 +178,33 @@ void Authority::load() {
     auto r=records::openChecked(bytes,budget);
     records::valid(r.get()==magic);
     auto version=r.get();
-    records::valid((version==saveVersion || version==stationSaveVersion) &&
+    records::valid((version==saveVersion || version==stationSaveVersion || version==workshopSaveVersion) &&
                    r.get()==recipe && r.get()==options.seed);
     Id physical=r.wide();
     auto restored=std::make_unique<Laboratory>();
     if(version==stationSaveVersion)restored->restore(r);
+    if(version==workshopSaveVersion) {
+        auto present=r.get();
+        records::valid(present<=1);
+        if(present)restored->restore(r);
+    }
+    records::View plant;
+    if(version==workshopSaveVersion)plant=r.take(r.get());
     Walker ignored;
     auto next=std::make_unique<Terrain>(Terrain::restore(r.rest,ignored));
     records::valid(next->world().regionSeed()==options.seed && WorldImage::supports(*next));
     records::valid(next->removed().size()<=8192 && next->timber.entries().size()<=4096 && next->timber.foliage.clouds().size()<=64000);
     next->stand();
+    auto building=version==workshopSaveVersion?
+        std::make_unique<RiverWorkshop>(RiverWorkshop::restore(*next,plant,physical)):
+        std::make_unique<RiverWorkshop>(*next);
     auto prepared=WorldImage::capture(*next,options.regional);
     LocalFields local;
     WorldImage::Settled prefix;
     if(options.regional)WorldImage::refresh(local,*next,true,true,false,&prefix);
     detailDue=options.regional && next->liquid();
     labs=std::move(restored);
+    workshop=std::move(building);
     land=std::move(next);
     source=std::move(prepared);
     counters.physical=physical;
@@ -201,7 +222,9 @@ void Authority::load() {
 void Authority::travel(Seat &s,Action place,int lab) {
     auto &t=*land;
     s.lab=lab;
-    if(place==Action::visit) {
+    if(place>=Action::workshop && place<=Action::cistern) {
+        s.pose=workshop->approach(RiverWorkshop::Visit(unsigned(place)-unsigned(Action::workshop)));
+    } else if(place==Action::visit) {
         const auto &station=stations.at(lab);
         double x=station.x+.5,z=station.z+.5;
         s.labOrigin={x,t.supportHeight(x,z)+5.,z};
@@ -224,7 +247,11 @@ void Authority::travel(Seat &s,Action place,int lab) {
     s.intent={};s.expiry=0;++s.visit;
 }
 void Authority::retireClosed() {
-    std::erase_if(seats,[](const Seat &s){return s.link->closed.load();});
+    std::erase_if(seats,[&](const Seat &s){
+        if(!s.link->closed.load())return false;
+        workshop->leave(s.id);
+        return true;
+    });
     counters.population=unsigned(seats.size());
 }
 bool Authority::join(Link pipe,bool admin) {
@@ -251,6 +278,43 @@ Verdict Authority::execute(Seat &s,const Command &c) {
     if(!validAim(c.yaw,c.pitch))return invalid;
     auto &t=*land;
     Walker w{s.pose.eye,c.yaw,c.pitch};
+    if(c.action>=Action::workshop && c.action<=Action::cistern) {
+        if(!workshop->available())return unavailable;
+        travel(s,c.action);
+        return accepted;
+    }
+    if(c.action>=Action::gather && c.action<=Action::decant) {
+        if(s.lab>=0 || !workshop->available())return unavailable;
+        if(c.phase!=workshop->revision())return conflict;
+        std::array<Vec,capacity> positions;
+        for(size_t i=0;i<seats.size();++i)positions[i]=seats[i].pose.eye;
+        auto eyes=std::span(positions).first(seats.size());
+        using Op=RiverHearth::Operation;
+        try {
+            bool ok=false;
+            switch(c.action) {
+            case Action::gather: {
+                auto before=t.timber.logRevision();
+                ok=workshop->gather(t,s.id,c.target,w,unsigned(c.cell[0]));
+                if(before!=t.timber.logRevision())structure=leaves=true;
+                break;
+            }
+            case Action::stone:ok=workshop->stone(t,s.id,w,c.cell,c.target,eyes);break;
+            case Action::timber:ok=workshop->timber(s.id,w,eyes);break;
+            case Action::process:ok=workshop->process(s.id,w,eyes);break;
+            case Action::ignite:ok=workshop->operate(Op::fire,w,eyes);break;
+            case Action::door:ok=workshop->operate(Op::door,w,eyes);break;
+            case Action::damper:ok=workshop->operate(Op::flue,w,eyes);break;
+            case Action::sash:ok=workshop->operate(Op::window,w,eyes);break;
+            case Action::dose:ok=workshop->operate(Op::pour,w,eyes);break;
+            case Action::valve:ok=workshop->operate(Op::valve,w,eyes);break;
+            case Action::cup:ok=workshop->operate(Op::cup,w,eyes);break;
+            case Action::decant:ok=workshop->operate(Op::decant,w,eyes);break;
+            default:return invalid;
+            }
+            return ok?accepted:limited;
+        } catch(const std::exception &){return failed;}
+    }
     switch(c.action) {
     case Action::plot:case Action::water:case Action::oak:case Action::vista:
         travel(s,c.action);
@@ -286,14 +350,15 @@ Verdict Authority::execute(Seat &s,const Command &c) {
         if((hit && (hit->region>=0 || hit->shaped || hit->passage)) ||
             t.usingChisel(w,hit) || t.localStock(w,hit))return unavailable;
         auto n=t.removed().size();
-        if(c.phase!=n)return conflict;
+        if(c.phase!=n || c.target!=t.world().revision())return conflict;
         if(c.action==Action::cut) {
             if(!hit || hit->metres>14.)return unavailable;
             if(n>=8192)return limited;
             if(c.cell!=hit->cell)return conflict;
+            if(workshop->protects(c.cell) || workshop->blocks(w.eye,w.eye+w.forward()*hit->metres))return conflict;
             t.excavate(w);
         } else {
-            if(!n || c.cell!=t.removed().back())return conflict;
+            if(!n || c.cell!=t.removed().back() || workshop->reserved(c.cell))return conflict;
             auto [x,y,z]=c.cell;
             if(length(w.eye-Vec{x+.5,y+.5+t.skin(x+.5,z+.5).shift(),z+.5})>14.)return unavailable;
             for(auto &other:seats)if(t.occupies(other.pose.eye,c.cell))return conflict;
@@ -356,6 +421,7 @@ void Authority::simulate() {
     auto logs=t.timber.logRevision(),fall=t.timber.foliage.revision();
     bool moving=t.liquid() && t.liquid()->active();
     t.advance(true);
+    if(workshop->active())workshop->advance();
     labs->advance();
     ++counters.physical;
     wet|=moving;
@@ -388,7 +454,9 @@ void Authority::tick() {
         }
         auto &i=s.intent;
         if(s.expiry>counters.ticks && (i.ahead || i.right || i.up)) {
+            auto old=s.pose.eye;
             land->move(s.pose,i.ahead,i.right,i.up,(i.fast?24.:5.)*World::step);
+            if(workshop->blocks(old,s.pose.eye))s.pose.eye=old;
             if(options.laboratories && s.lab<0) {
                 s.lab=findStation(*land,s.pose.eye,s.labOrigin);
                 if(s.lab>=0)++s.visit;
@@ -455,6 +523,7 @@ void Authority::publish() {
         f->stamp={generation,serial,revision};
         f->tick=counters.ticks;f->physical=counters.physical;f->debt=counters.debt;
         f->self={s.id,s.visit,s.pose};f->admin=s.admin;f->population=counters.population;
+        f->workshop=workshop->view(s.pose.eye,s.id);
         if(s.lab>=0) {
             f->station=s.lab;
             f->sample=labs->inspect(unsigned(s.lab));
@@ -570,10 +639,23 @@ bool Client::act(Action a,Terrain &t,const Walker &w) {
     if(!frame)return false;
     Command c{frame->stamp.generation,frame->self.visit,sequence+1,a,w.yaw,w.pitch};
     if(a==Action::cut || a==Action::restore) {
+        c.target=t.world().revision();
         c.phase=unsigned(t.removed().size());
         if(a==Action::cut) {
             if(auto hit=t.target(w))c.cell=hit->cell;
         } else if(c.phase)c.cell=t.removed().back();
+    } else if(a>=Action::gather && a<=Action::decant) {
+        c.phase=frame->workshop.revision;
+        if(a==Action::stone && !t.removed().empty()) {
+            c.cell=t.removed().back();
+            auto [x,y,z]=c.cell;
+            if(auto p=t.world().parcel(x,y,z))c.target=p->highWater();
+        } else if(a==Action::gather) {
+            if(auto hit=HarvestTool::pick(t,*t.stand(),w)) {
+                c.target=treeKey(t,hit->index);
+                if(auto it=t.timber.logs().find(c.target);it!=t.timber.logs().end())c.cell[0]=int(it->second.pieces);
+            }
+        }
     } else if(a==Action::chop || a==Action::shake) {
         if(auto hit=HarvestTool::pick(t,*t.stand(),w)) {
             c.target=treeKey(t,hit->index);

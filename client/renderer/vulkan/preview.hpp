@@ -24,6 +24,24 @@ struct Cloud {
     float centre[3], radius;
     float peak, phase, age, shade;
 };
+// The terrain pipeline uses the space after the wind indicators for an
+// optional local-space installation. See Indicators in terrain.comp.
+struct TerrainInstallation {
+    struct Header {
+        float origin[3],time;
+        float watts,plateC,flowKg,shaftFlow;
+        float burning,pad,window,door;
+    } header{};
+    struct Node {
+        float low[3];
+        unsigned end;
+        float high[3];
+        unsigned colour;
+    };
+    static constexpr size_t capacity=2048;
+    std::vector<Node> nodes;
+};
+static_assert(sizeof(TerrainInstallation::Node)==32 && sizeof(TerrainInstallation::Header)==48);
 struct Camera {
     float eye[3], time;
     float forward[3], daylight;
@@ -130,6 +148,7 @@ class Vulkan {
     std::span<const std::uint32_t> draw(Camera, std::span<const Cloud>, std::span<const WindTrail>,
                                         spatial::Vec secondAxis = {1, 0, 0},
                                         std::span<const FieldPlacement> pieces = {},
-                                        std::span<const IndexRange> draws = {});
+                                        std::span<const IndexRange> draws = {},
+                                        const TerrainInstallation *installation = nullptr);
 };
 } // namespace preview

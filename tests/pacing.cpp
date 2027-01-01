@@ -48,6 +48,24 @@ void retention() {
     try {frame.prepare(camera,std::array<preview::WindTrail,17>{});check(false);}
     catch(const std::length_error &) {}
     check(frame.prepare(camera,one));
+    preview::TerrainInstallation site;
+    site.nodes.push_back({{0,0,0},1,{1,1,1},0x203040});
+    auto display=[&] {
+        check(!frame.prepare(camera,one,&site));
+        frame.submitted();
+        check(frame.prepare(camera,one,&site));
+    };
+    display();
+    site.header.watts=4500;
+    display();
+    site.nodes.front().colour+=1;
+    display();
+    site.nodes.front().high[0]=1.25f;
+    display();
+    site.nodes.push_back(site.nodes.front());
+    display();
+    publish(one); // departed, identical camera and indicators
+    display(); // return
 }
 int main() {
     retention();

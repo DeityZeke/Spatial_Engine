@@ -85,6 +85,10 @@ public:
     bool dig(int x,int y,int z);
     bool replace(int x,int y,int z);
     SolidOwner parcel(int x,int y,int z) const;
+    Rock parcelKind(int x,int y,int z) const {
+        auto it=removals.find({x,y,z});
+        return it==removals.end()?Rock::air:it->second.rock;
+    }
     size_t count() const {return removals.size();}
     size_t count(Rock r) const;
     // Sorted, exact edit evidence for cell centres in a half-open query.

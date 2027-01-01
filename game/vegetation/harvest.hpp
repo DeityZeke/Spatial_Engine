@@ -55,6 +55,8 @@ public:
     const auto &entries() const {return changes;}
     unsigned revision() const {return strokes;}
     double stock() const;
+    // Account only for credited log sections, never the notch or a moving log.
+    double milledVolume(Id,bool includeNext=false) const;
 
 private:
     friend struct WorldImage;

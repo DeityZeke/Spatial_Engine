@@ -178,6 +178,21 @@ class FrontEnd {
                 std::string(s.ids)+"    /    "+std::to_string(s.x)+", "+std::to_string(s.z)+" m"+
                 (admin?"\nSpace   Run or pause      Backspace   Reset":"\nObserve only"));
         };
+        auto addLocations=[&] {
+            auto place=[&](const char *name,int number,const char *hint) {
+                if(page==Page::locations || matches(name) || matches("Riverlands"))
+                    add(name,Event::travel,number,hint,"Riverlands    /    Press "+std::string(1,char(number))+" in the shared world");
+            };
+            place("Hillside",'1',"X digs a parcel. Y takes or returns the latest parcel. R restores free earth.");
+            place("Oak",'2',"C four times fells the oak. Wait for the log to settle, then press 2 and G to take a beam.");
+            place("River",'3',"F pours water from the reserve. T recovers it.");
+            place("Overlook",'4',"Observe the tree from a distance. 2 returns to its base.");
+            place("Workshop and sawbench",'5',"V sets a beam across two piers. J delivers a beam, then saws, splits, takes and loads fuel.");
+            place("Cabin stove",'6',"I lights the range. K adjusts the flue, O the door and M the sash. U adds water.");
+            place("West pier",'7',"Press Y to set down or lift a full parcel of earth. Remove the beam first.");
+            place("East pier",'8',"Press Y to set down or lift a full parcel of earth. Two piers support a beam.");
+            place("Workshop cistern",'9',"T moves the cup. Z opens or closes the tap. Return the cup to the shelf, then 6 and F to pour.");
+        };
         using enum Event;
         switch(page) {
         case Page::title:
@@ -226,7 +241,7 @@ class FrontEnd {
             title="World Laboratory";subtitle=comparison?"Local comparisons":"Shared world locations";
             if(comparison)add(preserved?"Return to Riverlands":"Enter Riverlands",returnToWorld);
             else {
-                add("Riverlands",locations,0,"Visit the dig site, the oak, the river or the forest overlook.");
+                add("Riverlands",locations,0,"Dig earth, fell the oak, build two piers or fuel the workshop stove.");
                 std::string_view last;
                 for(auto &station:shared::stations)if(last!=station.category) {
                     last=station.category;
@@ -244,6 +259,7 @@ class FrontEnd {
             break;
         case Page::search:
             title="Find an experiment";
+            if(!comparison)addLocations();
             if(!comparison)for(int i=0;i<int(shared::stations.size());++i) {
                 auto &s=shared::stations[i];
                 if(matches(s.title) || matches(s.ids) || matches(s.category))addStation(i);
@@ -265,10 +281,7 @@ class FrontEnd {
             break;
         case Page::locations:
             title="Riverlands";subtitle="World Laboratory";
-            add("Hillside",travel,'1',"X excavates and R restores a parcel. Watch the shared stock.","LAND-25..29");
-            add("Oak",travel,'2',"L releases leaves. Press C four times to fell the tree.","LAND-25..29");
-            add("River",travel,'3',"F pours water from the reserve. T recovers it.","WATER");
-            add("Overlook",travel,'4',"Observe the tree from a distance. 2 returns to its base.","LAND-25..29");
+            addLocations();
             addBack();
             break;
         case Page::sites:

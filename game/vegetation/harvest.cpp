@@ -541,6 +541,17 @@ void Harvest::tick(Terrain &t,bool timberContacts) {
     bedRevision=t.uplands->bedRevision();
     moving=active;
 }
+double Harvest::milledVolume(Id key,bool includeNext) const {
+    auto c=cut(key);
+    if(c.stage!=stump || !c.cells)return 0.;
+    auto it=detached.find(key);
+    unsigned delivered=3-(it==detached.end()?0u:it->second.pieces);
+    if(includeNext && delivered<3)++delivered;
+    auto &p=profile(forest::Species((key>>24)&7));
+    unsigned cells{};
+    for(unsigned i=0;i<delivered;++i)cells+=p.parts[i].wood;
+    return c.volume*(double(cells)/c.cells);
+}
 double Harvest::stock() const {
     // No second mutable balance. Iterate in stable key order on restart.
     double total=0.;

@@ -2,6 +2,7 @@
 #include "world_image.hpp"
 #include "causal_schedule.hpp"
 #include "stations.hpp"
+#include "river_workshop.hpp"
 #include <atomic>
 #include <condition_variable>
 #include <deque>
@@ -15,10 +16,11 @@ namespace shared {
 using Id=std::uint64_t;
 using Image=std::shared_ptr<const WorldImage>;
 inline constexpr unsigned capacity=16,backlog=64;
-inline constexpr unsigned protocol=4,saveVersion=1,stationSaveVersion=2,recipe=0x52563131;
+inline constexpr unsigned protocol=5,saveVersion=1,stationSaveVersion=2,workshopSaveVersion=3,recipe=0x52563131;
 enum class Action : unsigned {
     plot,oak,water,vista,cut,restore,chop,shake,pour,recover,save,load,pause,step,turn,
-    suspend,resume,visit,operate
+    suspend,resume,visit,operate,
+    workshop,bench,leftPier,rightPier,cistern,gather,timber,stone,process,ignite,door,damper,sash,dose,valve,cup,decant
 };
 enum class Verdict : unsigned {
     accepted,stale,duplicate,invalid,unavailable,conflict,denied,limited,failed
@@ -62,6 +64,7 @@ struct Frame {
     int station=-1;
     Measurement sample;
     Readings readings;
+    WorkshopView workshop;
 };
 struct Delivery {
     std::shared_ptr<const Frame> frame;
@@ -127,6 +130,7 @@ class Authority {
     };
     Options options;
     std::unique_ptr<Terrain> land;
+    std::unique_ptr<RiverWorkshop> workshop;
     std::unique_ptr<Laboratory> labs=std::make_unique<Laboratory>();
     std::vector<Seat> seats;
     Id generation=1,revision=1,serial{},nextId=1;
@@ -151,6 +155,7 @@ public:
     void save() const;
     Metrics metrics() const {return counters;}
     const Terrain &world() const {return *land;}
+    const RiverWorkshop &installation() const {return *workshop;}
     Id epoch() const {return generation;}
 };
 

@@ -1,6 +1,8 @@
 #pragma once
 #include "session_net.hpp"
 #include "harvest_view.hpp"
+#include "workshop_view.hpp"
+#include <bit>
 #include <charconv>
 
 namespace clearing::shared {
@@ -25,8 +27,16 @@ class SharedPlay {
     bool busy{};
     unsigned intentTick{};
     std::map<unsigned,unsigned> published;
+    WorkshopScene scene;
+    bool atWorkshop() const {
+        return client.frame && client.frame->workshop.visible &&
+            length(client.frame->self.pose.eye-client.frame->workshop.origin)<24.;
+    }
 public:
     Client client;
+    const preview::TerrainInstallation *installation() {
+        return client.frame ? scene.project(client.frame->workshop) : nullptr;
+    }
     SharedPlay(std::uint16_t port,bool listen,Options options,Terrain &terrain)
         :local(port && !listen?nullptr:std::make_unique<Host>(options)),
          remote(port && !listen?std::make_unique<Remote>(port,terrain):nullptr),
@@ -56,7 +66,7 @@ public:
     void key(auto &g,int k) {
         if(k=='H'){g.show=!g.show;return;}
         if(k==VK_F12){g.capture=true;return;}
-        if(auto &f=client.frame;f && f->station>=0 && (k<'1' || k>'4') && k!='P' && k!='N' && k!=VK_F5 && k!=VK_F9) {
+        if(auto &f=client.frame;f && f->station>=0 && (k<'1' || k>'9') && k!='P' && k!='N' && k!=VK_F5 && k!=VK_F9) {
             auto &s=stations.at(f->station);
             if(f->admin && (k==VK_BACK || k==VK_SPACE || (k<=127 && s.keys.find(char(k))!=std::string_view::npos)))
                 busy=!client.operate(k==VK_BACK?0:k,*g.terrain,g.player);
@@ -68,12 +78,27 @@ public:
         case '2':value=Action::oak;break;
         case '3':value=Action::water;break;
         case '4':value=Action::vista;break;
+        case '5':value=Action::workshop;break;
+        case '6':value=Action::bench;break;
+        case '7':value=Action::leftPier;break;
+        case '8':value=Action::rightPier;break;
+        case '9':value=Action::cistern;break;
+        case 'Z':value=Action::valve;break;
+        case 'G':value=Action::gather;break;
+        case 'V':value=Action::timber;break;
+        case 'Y':value=Action::stone;break;
+        case 'J':value=Action::process;break;
+        case 'I':value=Action::ignite;break;
+        case 'O':value=Action::door;break;
+        case 'K':value=Action::damper;break;
+        case 'M':value=Action::sash;break;
+        case 'U':value=Action::dose;break;
         case 'X':value=Action::cut;break;
         case 'R':value=Action::restore;break;
         case 'C':value=Action::chop;break;
         case 'L':value=Action::shake;break;
-        case 'F':value=Action::pour;break;
-        case 'T':value=Action::recover;break;
+        case 'F':value=atWorkshop()?Action::decant:Action::pour;break;
+        case 'T':value=atWorkshop()?Action::cup:Action::recover;break;
         case 'B':value=Action::turn;break;
         case 'P':value=Action::pause;break;
         case 'N':value=Action::step;break;
@@ -163,9 +188,10 @@ public:
         line(14,14,mint,"%s    /    P%llu    /    %u online    /    %u nearby    /    %s",
              listener?"Hosting":local?"Embedded":"Local TCP",u(f->self.id),f->population,unsigned(f->nearby->size()-1),
              t.paused?"Paused":"Live");
-        line(14,44,cream,"Earth %u m3    Timber %.3f m3    Logs %u    Water %.1f L",
-             unsigned(t.removed().size()),t.timber.stock(),unsigned(t.timber.logs().size()),
-             f->fields.litres);
+        auto &site=f->workshop;
+        line(14,44,cream,"Free earth %u m3    Timber %.3f m3    River %.1f L    Cart %s",
+             unsigned(t.removed().size())-site.usedParcels,t.timber.stock()-site.usedTimber,f->fields.litres,
+             site.carryingRock?"earth":site.carryingWood?"beam":site.busy?"in use":"empty");
         line(730,14,cream,"World %llu    Step %llu",u(f->stamp.generation),u(f->physical));
         if(f->debt)line(730,44,sand,"Behind %llu steps",u(f->debt));
         if(busy)line(14,74,sand,"%s","Command queue full");
@@ -182,11 +208,43 @@ public:
                 line(14,424,sand,"%s",s.controls);
                 line(14,454,cream,"%s","Space Run or pause trial    Backspace Reset trial    P Pause world    N Step    F5 Save    F9 Load");
             } else line(14,454,sand,"%s","Observing    /    Host controls the experiment");
-            line(14,504,mint,"%s","1-4 Riverlands    F10 World Laboratory    H Hide    Esc Menu");
+            line(14,504,mint,"%s","1-4 Riverlands    5-9 Workshop    F10 World Laboratory    H Hide    Esc Menu");
             return;
         }
+        if(atWorkshop()) {
+            auto &r=site.hearth;
+            auto open=[](bool value){return value?"open":"closed";};
+            Vec pos=f->self.pose.eye-site.origin;
+            if(pos.x>3 && pos.z>.1) {
+                line(14,105,mint,"Tank %.3f kg    Flow %.3f kg/s    Missed %.3f kg",r.reservoirKg,r.flowKg,r.missedKg);
+                line(14,135,cream,"Cup %.3f kg    Pan %.3f kg    Transferred %.3f kg",r.cupKg,r.panKg,r.transferKg);
+                line(14,484,sand,"T %s    Z %s valve    6 Range then F Pour cup",
+                     r.cup?"Return cup to shelf":"Move cup under tap",r.valve?"Close":"Open");
+            } else if(pos.z>.1) {
+                line(14,105,mint,"Fuel %.2f MJ    %.2f kW    Plate %.1f C    Room %.1f C",r.fuelJ*1e-6,r.watts*.001,r.plateC,r.roomC);
+                line(14,135,cream,"O2 %.2f%%    Smoke %.4f    Flue out %.2f L/s",r.oxygen*100.,r.smoke,-r.shaftFlow*1000.);
+                line(14,165,cream,"Pan %.3f kg    Cup %.3f kg    Doses %u",r.panKg,r.cupKg,r.doses);
+                line(14,484,sand,"I %s    K Flue %s    O Door %s    M Sash %s    U Dose    F Pour cup",
+                     r.burning?"Extinguish":"Ignite",open(r.flue),open(r.door),open(r.window));
+            } else {
+                line(14,105,cream,"Piers %d/2    Beam %s    Bench %d    Hand %d    Firebox %d",
+                    int(site.blocks[0]!=Rock::air)+int(site.blocks[1]!=Rock::air),site.bridge?"placed":"absent",
+                    std::popcount(r.benchMask),std::popcount(r.handMask),std::popcount(r.fireMask));
+                const char *step=!r.received?(site.carryingWood?"J Deliver beam":"2 Oak then G Gather beam"):
+                    r.handMask?"J Load firebox":r.benchMask?"J Take stick":r.billet?"J Split billet":
+                    r.made<Timber::count?"J Saw billet":"Beam processed";
+                line(14,484,sand,"V %s beam    %s    O Door %s    7 / 8 Piers then Y Place or lift earth",
+                     site.bridge?"Lift":"Place",step,open(r.door));
+            }
+            line(14,514,mint,"%s","1-4 Riverlands    5 Workshop    6 Range    9 Cistern    H Hide    F10 Laboratory    Esc Menu");
+            return;
+        }
+        const char *guide=site.carryingWood?"5 Workshop    J Deliver to sawbench    V Place beam across two piers":
+            site.carryingRock?"7 / 8 Piers    Y Place earth    1 Dig site    Y Return to stock":
+            "1 Dig site    X Dig    Y Take earth    R Restore      2 Oak    C Axe x4    L Leaves    2 then G Gather";
+        line(14,424,sand,"%s",guide);
         if(f->admin)line(14,454,sand,"%s","Host    P Pause    N Step    B Wind    F5 Save    F9 Load");
-        line(14,484,cream,"%s","1 Dig site    X Dig    R Restore      2 Oak    C Axe    L Leaves    4 Watch      3 River    F Fill    T Recover");
+        line(14,484,cream,"%s","3 River    F Fill    T Recover    4 Overlook    5 Workshop    6 Range    7 / 8 Piers    9 Cistern");
         line(14,514,mint,"%s","WASD Fly    E / Q Up or down    Shift Fast    Drag to look    F3 Stats    H Hide    F10 Laboratory    Esc Menu");
     }
 };
