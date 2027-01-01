@@ -1,0 +1,9 @@
+
+
+Algorithm : SHA256
+Hash      : 45DA954E48D5E354ABDD08EE6A3CDF41F24F09D573658A571E5A25DA148E3E8E
+Path      : .\build-b\repaint\stove-g1.mvx
+
+Algorithm : SHA256
+Hash      : 45DA954E48D5E354ABDD08EE6A3CDF41F24F09D573658A571E5A25DA148E3E8E
+Path      : .\game\content\objects\stove-g1.mvx

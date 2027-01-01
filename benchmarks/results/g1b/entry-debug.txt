@@ -1,0 +1,7 @@
+Test project ./build-b/debug
+    Start 23: shaping
+1/1 Test #23: shaping ..........................   Passed   10.16 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =  10.19 sec

@@ -1,0 +1,243 @@
+Test project ./build-b/engine
+        Start   1: source_boundaries
+        Start   2: sx_address
+        Start   3: sx_ray
+        Start   4: sx_bits
+        Start   5: sx_evidence
+        Start   6: causal_schedule
+  1/119 Test   #2: sx_address .......................   Passed    0.16 sec
+  2/119 Test   #4: sx_bits ..........................   Passed    0.11 sec
+        Start   7: record_delta
+        Start   8: peer_transport
+  3/119 Test   #1: source_boundaries ................   Passed    0.22 sec
+        Start   9: shaft_network
+  4/119 Test   #6: causal_schedule ..................   Passed    0.11 sec
+  5/119 Test   #7: record_delta .....................   Passed    0.08 sec
+        Start  10: rigid_body
+        Start  11: impact
+  6/119 Test   #9: shaft_network ....................   Passed    0.07 sec
+  7/119 Test  #10: rigid_body .......................   Passed    0.05 sec
+        Start  12: settling
+        Start  13: spatial_contact
+  8/119 Test  #11: impact ...........................   Passed    0.07 sec
+  9/119 Test  #12: settling .........................   Passed    0.05 sec
+        Start  14: local_support
+        Start  15: finite
+ 10/119 Test   #3: sx_ray ...........................   Passed    0.36 sec
+ 11/119 Test  #13: spatial_contact ..................   Passed    0.08 sec
+ 12/119 Test  #14: local_support ....................   Passed    0.05 sec
+        Start  16: rolling
+        Start  17: moving_material
+        Start  18: basin_channel
+ 13/119 Test  #15: finite ...........................   Passed    0.10 sec
+ 14/119 Test  #16: rolling ..........................   Passed    0.08 sec
+ 15/119 Test  #17: moving_material ..................   Passed    0.05 sec
+        Start  19: drift_log
+        Start  20: activation
+        Start  21: geology
+ 16/119 Test  #18: basin_channel ....................   Passed    0.10 sec
+        Start  22: strata
+ 17/119 Test  #20: activation .......................   Passed    0.10 sec
+        Start  23: rock_beds
+ 18/119 Test   #8: peer_transport ...................   Passed    0.48 sec
+        Start  24: passage
+ 19/119 Test  #23: rock_beds ........................   Passed    0.11 sec
+        Start  25: space_poly
+ 20/119 Test  #22: strata ...........................   Passed    0.18 sec
+ 21/119 Test  #19: drift_log ........................   Passed    0.26 sec
+        Start  26: space_graph
+        Start  27: opening
+ 22/119 Test  #25: space_poly .......................   Passed    0.08 sec
+ 23/119 Test  #21: geology ..........................   Passed    0.26 sec
+ 24/119 Test  #26: space_graph ......................   Passed    0.06 sec
+        Start  28: basin_quality
+        Start  29: inclined
+        Start  30: ridge
+ 25/119 Test  #29: inclined .........................   Passed    0.09 sec
+        Start  31: stations
+ 26/119 Test  #31: stations .........................   Passed    0.04 sec
+        Start  32: folds
+ 27/119 Test  #30: ridge ............................   Passed    0.13 sec
+        Start  33: profiles
+ 28/119 Test  #32: folds ............................   Passed    0.05 sec
+        Start  34: stack_fit
+ 29/119 Test  #24: passage ..........................   Passed    0.35 sec
+        Start  35: strata_cell
+ 30/119 Test  #33: profiles .........................   Passed    0.08 sec
+        Start  36: union_cuts
+ 31/119 Test  #35: strata_cell ......................   Passed    0.06 sec
+ 32/119 Test  #34: stack_fit ........................   Passed    0.09 sec
+        Start  37: strata_band
+        Start  38: wedge_cuts
+ 33/119 Test  #28: basin_quality ....................   Passed    0.36 sec
+ 34/119 Test  #37: strata_band ......................   Passed    0.05 sec
+        Start  39: strata_space
+        Start  40: space_read
+ 35/119 Test   #5: sx_evidence ......................   Passed    1.13 sec
+        Start  41: reachable
+ 36/119 Test  #36: union_cuts .......................   Passed    0.23 sec
+        Start  42: space_flow
+ 37/119 Test  #39: strata_space .....................   Passed    0.17 sec
+        Start  43: chamber_water
+ 38/119 Test  #40: space_read .......................   Passed    0.20 sec
+        Start  44: landscape
+ 39/119 Test  #43: chamber_water ....................   Passed    0.11 sec
+ 40/119 Test  #38: wedge_cuts .......................   Passed    0.31 sec
+        Start  45: lakes
+        Start  46: dry_fork
+ 41/119 Test  #42: space_flow .......................   Passed    0.19 sec
+ 42/119 Test  #41: reachable ........................   Passed    0.25 sec
+        Start  47: territories
+        Start  48: delta
+ 43/119 Test  #47: territories ......................   Passed    0.38 sec
+        Start  49: watershed
+ 44/119 Test  #45: lakes ............................   Passed    0.56 sec
+        Start  50: landforms
+ 45/119 Test  #44: landscape ........................   Passed    0.74 sec
+        Start  51: soft_beds
+ 46/119 Test  #51: soft_beds ........................   Passed    0.02 sec
+        Start  52: uplift_beds
+ 47/119 Test  #52: uplift_beds ......................   Passed    0.34 sec
+        Start  53: frozen_beds
+ 48/119 Test  #46: dry_fork .........................   Passed    1.07 sec
+        Start  54: hollow_beds
+ 49/119 Test  #27: opening ..........................   Passed    2.25 sec
+        Start  55: crown_water
+ 50/119 Test  #48: delta ............................   Passed    1.56 sec
+        Start  56: gallery_air
+ 51/119 Test  #54: hollow_beds ......................   Passed    0.60 sec
+        Start  57: watershed_allocation
+ 52/119 Test  #57: watershed_allocation .............   Passed    0.09 sec
+        Start  58: terrain_water
+ 53/119 Test  #58: terrain_water ....................   Passed    0.13 sec
+        Start  59: twin_pools
+ 54/119 Test  #59: twin_pools .......................   Passed    0.11 sec
+        Start  60: pacing
+ 55/119 Test  #53: frozen_beds ......................   Passed    1.05 sec
+        Start  61: terrain_air
+ 56/119 Test  #60: pacing ...........................   Passed    0.10 sec
+        Start  62: rock_site
+ 57/119 Test  #50: landforms ........................   Passed    1.69 sec
+        Start  63: reach
+ 58/119 Test  #61: terrain_air ......................   Passed    0.19 sec
+        Start  64: sculpt
+ 59/119 Test  #62: rock_site ........................   Passed    0.39 sec
+        Start  65: cap_water
+ 60/119 Test  #65: cap_water ........................   Passed    0.04 sec
+        Start  66: mutable_stock
+ 61/119 Test  #56: gallery_air ......................   Passed    1.06 sec
+        Start  67: terrain_boundary
+ 62/119 Test  #67: terrain_boundary .................   Passed    0.03 sec
+        Start  68: terrain_storage
+ 63/119 Test  #66: mutable_stock ....................   Passed    0.12 sec
+        Start  69: observation
+ 64/119 Test  #55: crown_water ......................   Passed    1.35 sec
+        Start  70: natural_water
+ 65/119 Test  #69: observation ......................   Passed    0.16 sec
+        Start  71: channel
+ 66/119 Test  #68: terrain_storage ..................   Passed    0.22 sec
+        Start  72: buoyancy
+ 67/119 Test  #71: channel ..........................   Passed    0.07 sec
+        Start  73: compound_mass
+ 68/119 Test  #70: natural_water ....................   Passed    0.15 sec
+        Start  74: governor
+ 69/119 Test  #73: compound_mass ....................   Passed    0.04 sec
+        Start  75: calendar
+ 70/119 Test  #72: buoyancy .........................   Passed    0.13 sec
+        Start  76: lever
+ 71/119 Test  #74: governor .........................   Passed    0.08 sec
+        Start  77: basin_spill
+ 72/119 Test  #76: lever ............................   Passed    0.04 sec
+        Start  78: water_line
+ 73/119 Test  #77: basin_spill ......................   Passed    0.04 sec
+ 74/119 Test  #75: calendar .........................   Passed    0.11 sec
+        Start  79: traction
+        Start  80: spill
+ 75/119 Test  #78: water_line .......................   Passed    0.06 sec
+ 76/119 Test  #79: traction .........................   Passed    0.04 sec
+        Start  81: block_motion
+        Start  82: settled_basin
+ 77/119 Test  #80: spill ............................   Passed    0.06 sec
+ 78/119 Test  #81: block_motion .....................   Passed    0.04 sec
+        Start  83: bearing_pair
+        Start  84: sluice
+ 79/119 Test  #82: settled_basin ....................   Passed    0.07 sec
+ 80/119 Test  #83: bearing_pair .....................   Passed    0.04 sec
+        Start  85: waterwheel
+        Start  86: cylinder_contact
+ 81/119 Test  #84: sluice ...........................   Passed    0.07 sec
+        Start  87: gear_train
+ 82/119 Test  #86: cylinder_contact .................   Passed    0.04 sec
+ 83/119 Test  #85: waterwheel .......................   Passed    0.07 sec
+        Start  88: tooth_contact
+        Start  89: gears
+ 84/119 Test  #64: sculpt ...........................   Passed    1.16 sec
+        Start  90: mechanics
+ 85/119 Test  #89: gears ............................   Passed    0.04 sec
+        Start  91: regions
+ 86/119 Test  #90: mechanics ........................   Passed    0.04 sec
+        Start  92: lighting
+ 87/119 Test  #91: regions ..........................   Passed    0.07 sec
+        Start  93: population
+ 88/119 Test  #92: lighting .........................   Passed    0.09 sec
+        Start  94: foundation
+ 89/119 Test  #94: foundation .......................   Passed    0.02 sec
+        Start  95: domains
+ 90/119 Test  #95: domains ..........................   Passed    0.05 sec
+        Start  96: changes
+ 91/119 Test  #93: population .......................   Passed    0.14 sec
+        Start  97: environment
+ 92/119 Test  #96: changes ..........................   Passed    0.04 sec
+        Start  98: summaries
+ 93/119 Test  #97: environment ......................   Passed    0.09 sec
+        Start  99: air_field
+ 94/119 Test  #98: summaries ........................   Passed    0.09 sec
+        Start 100: condensed
+ 95/119 Test  #87: gear_train .......................   Passed    0.54 sec
+        Start 101: independent_smoke
+ 96/119 Test #100: condensed ........................   Passed    0.33 sec
+        Start 102: combustion_checkpoint
+ 97/119 Test #101: independent_smoke ................   Passed    0.52 sec
+        Start 103: shelter
+ 98/119 Test #102: combustion_checkpoint ............   Passed    0.47 sec
+        Start 104: lining
+ 99/119 Test  #49: watershed ........................   Passed    4.85 sec
+        Start 105: combustion_air
+100/119 Test  #63: reach ............................   Passed    3.04 sec
+        Start 106: movement
+101/119 Test #103: shelter ..........................   Passed    0.78 sec
+        Start 107: drift_air
+102/119 Test #107: drift_air ........................   Passed    0.03 sec
+        Start 108: shared_air
+103/119 Test #106: movement .........................   Passed    0.10 sec
+        Start 109: thermal_flow
+104/119 Test #109: thermal_flow .....................   Passed    0.48 sec
+        Start 110: implicit_flow
+105/119 Test  #88: tooth_contact ....................   Passed    2.45 sec
+        Start 111: regional_pressure
+106/119 Test #110: implicit_flow ....................   Passed    0.19 sec
+        Start 112: pressure_reuse
+107/119 Test #112: pressure_reuse ...................   Passed    0.08 sec
+        Start 113: air_material
+108/119 Test #113: air_material .....................   Passed    0.11 sec
+        Start 114: cabin_air
+109/119 Test #111: regional_pressure ................   Passed    0.73 sec
+        Start 115: regional_air
+110/119 Test #108: shared_air .......................   Passed    1.62 sec
+        Start 116: thermal
+111/119 Test #115: regional_air .....................   Passed    0.93 sec
+        Start 117: transfer
+112/119 Test #116: thermal ..........................   Passed    0.68 sec
+        Start 118: fragments
+113/119 Test #118: fragments ........................   Passed    0.22 sec
+        Start 119: checkpoint
+114/119 Test #117: transfer .........................   Passed    0.48 sec
+115/119 Test #119: checkpoint .......................   Passed    1.09 sec
+116/119 Test #104: lining ...........................   Passed    4.52 sec
+117/119 Test #114: cabin_air ........................   Passed    3.43 sec
+118/119 Test  #99: air_field ........................   Passed    6.73 sec
+119/119 Test #105: combustion_air ...................   Passed   12.78 sec
+
+100% tests passed out of 119
+
+Total Test time (real) =  19.51 sec

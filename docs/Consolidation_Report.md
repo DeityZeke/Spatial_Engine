@@ -1,5 +1,17 @@
 # C3 implementation and qualification
 
+## G1b
+
+1 January 2027 · **0.1.7:0** · [Illustrated report and measurements](../benchmarks/results/g1b/README.md) · [Maker](Make_Voxel_Object.md#cut-and-finish) · [Studio](Application_Lifecycle.md#object-studio)
+
+The author chooses facet count by successive selective cuts. A 24 × 5 × 24 block reached 4, 5, 8, 10 and 16 measured directions. Four plane offsets support matched seat bevels and short swept sections. Flat shading stays the default. A sparse side treatment in the definition affects the shared display and Maker. Three identical mug geometries gave identical target, mass and recovery. The earlier mug remains in the ordinary workshop.
+
+![Furnished deck](../benchmarks/results/g1b/world/settled.png)
+
+A separate [nineteenth design](../benchmarks/results/g1b/README.md#entry-study) pairs a ramp and steps at one threshold. Its expanded shaping test passed again in Release and Debug. The initial 18 graphical saves include a grip, asymmetric prop, botanical and table parts and a combined deck setting. **Studio → PgDn → B → F6 → PgUp** begins the comparison. Furniture and tableware share one placement. The dark prop uses a ceramic binding. Arbitrary cut intersections, general bevel widths, independent tableware and the complete furnished reference environment remain open.
+
+Release passed 252/252, engine only 119/119, focused Debug 14/14. Both Studio orders, embedded, listen and dedicated object runs, seven mesh formats, mill, workshop, size motion and the full snapshot check passed. First-position changed frames peaked near 52 ms in the reversed order. Additional renderer work remains. No C3 route or qualification count changed. Owner review gates Campaign 01.
+
 ## G1a
 
 1 January 2027 · **0.1.6:0** · [Visual comparison, costs and tests](../benchmarks/results/g1a/README.md) · [Maker](Make_Voxel_Object.md#modular-profiles) · [Object Studio](Application_Lifecycle.md#object-studio)

@@ -1,0 +1,112 @@
+Workshop evidence in .\build-b\workshop-Embedded-cf714a55ca3242c681d2d92081e49e60
+owner UI --embedded
+owner UI Generation 1
+owner UI World Laboratory
+owner UI Riverlands
+owner UI Result Workshop OK
+owner UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+owner UI Captured
+owner UI Result Sawbench At limit
+owner UI Result Range OK
+owner UI Result Ignite At limit
+owner UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+owner UI Captured
+owner UI Result Plot OK
+owner UI Result Dig OK
+owner UI Result Parcel OK
+owner UI Workshop revision=1 visible=0 rock=1 wood=0 parcels=1 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=0 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=0 outMl=0 valve=0 tap=0 tankG=0 cupG=0 panG=0 transferG=0
+owner UI Captured
+owner UI Result Restore Target changed
+owner UI Result West pier OK
+owner UI Result Parcel OK
+owner UI Workshop revision=2 visible=1 rock=0 wood=0 parcels=1 timberL=0 west=1 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+owner UI Captured
+owner UI Result Plot OK
+owner UI Result Dig OK
+owner UI Result Parcel OK
+owner UI Result East pier OK
+owner UI Result Parcel OK
+owner UI Result Workshop OK
+owner UI Workshop revision=4 visible=1 rock=0 wood=0 parcels=2 timberL=0 west=1 east=1 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+owner UI Captured
+owner UI Result Oak OK
+owner UI Workshop revision=4 visible=0 rock=0 wood=0 parcels=2 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=0 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=0 outMl=0 valve=0 tap=0 tankG=0 cupG=0 panG=0 transferG=0
+owner UI Captured
+owner UI Result Axe OK
+owner UI Result Axe OK
+owner UI Result Axe OK
+owner UI Result Axe OK
+owner UI Workshop revision=4 visible=0 rock=0 wood=0 parcels=2 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=0 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=0 outMl=0 valve=0 tap=0 tankG=0 cupG=0 panG=0 transferG=0
+owner UI Captured
+owner UI Result Oak OK
+owner UI Result Gather OK
+owner UI Workshop revision=5 visible=0 rock=0 wood=1 parcels=2 timberL=12 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=0 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=0 outMl=0 valve=0 tap=0 tankG=0 cupG=0 panG=0 transferG=0
+owner UI Captured
+owner UI Result Workshop OK
+owner UI Result Timber OK
+owner UI Workshop revision=6 visible=1 rock=0 wood=0 parcels=2 timberL=12 west=1 east=1 bridge=1 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+owner UI Captured
+owner UI Result West pier OK
+owner UI Result Parcel At limit
+owner UI Result Workshop OK
+owner UI Result Timber OK
+owner UI Result Sawbench OK
+owner UI Result Sawbench OK
+owner UI Result Sawbench OK
+owner UI Workshop revision=10 visible=1 rock=0 wood=0 parcels=2 timberL=12 west=1 east=1 bridge=0 deposit=1 split=4 bench=15 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+owner UI Captured
+owner UI Result Sawbench OK
+owner UI Result Sawbench OK
+owner UI Result Range OK
+owner UI Workshop revision=12 visible=1 rock=0 wood=0 parcels=2 timberL=12 west=1 east=1 bridge=0 deposit=1 split=4 bench=14 hand=0 fire=1 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=6300000 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+owner UI Captured
+owner UI Result Ignite OK
+owner UI Workshop revision=13 visible=1 rock=0 wood=0 parcels=2 timberL=12 west=1 east=1 bridge=0 deposit=1 split=4 bench=14 hand=0 fire=1 door=0 flue=1 sash=0 burning=1 ticks=14 watts=5183 fuelJ=6298791 plateMilliC=12004 outMl=2605 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+owner UI Captured
+owner UI Result Damper OK
+owner UI Workshop revision=14 visible=1 rock=0 wood=0 parcels=2 timberL=12 west=1 east=1 bridge=0 deposit=1 split=4 bench=14 hand=0 fire=1 door=0 flue=0 sash=0 burning=1 ticks=41 watts=0 fuelJ=6297581 plateMilliC=12009 outMl=0 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+owner UI Captured
+owner UI Result Damper OK
+owner UI Result Sash OK
+owner UI Result Door OK
+owner UI Result Workshop OK
+owner UI Workshop revision=17 visible=1 rock=0 wood=0 parcels=2 timberL=12 west=1 east=1 bridge=0 deposit=1 split=4 bench=14 hand=0 fire=1 door=1 flue=1 sash=1 burning=1 ticks=77 watts=4053 fuelJ=6296263 plateMilliC=12013 outMl=2037 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+owner UI Captured
+owner UI Result Cistern OK
+owner UI Result Cup OK
+owner UI Result Valve OK
+owner UI Workshop revision=19 visible=1 rock=0 wood=0 parcels=2 timberL=12 west=1 east=1 bridge=0 deposit=1 split=4 bench=14 hand=0 fire=1 door=1 flue=1 sash=1 burning=1 ticks=164 watts=4070 fuelJ=6290375 plateMilliC=12033 outMl=2046 valve=1 tap=1 tankG=3892 cupG=108 panG=0 transferG=0
+owner UI Captured
+owner UI Result Valve OK
+owner UI Result Cup OK
+owner UI Result Range OK
+owner UI Result Decant OK
+owner UI Result Dose OK
+owner UI Workshop revision=23 visible=1 rock=0 wood=0 parcels=2 timberL=12 west=1 east=1 bridge=0 deposit=1 split=4 bench=14 hand=0 fire=1 door=1 flue=1 sash=1 burning=1 ticks=203 watts=4076 fuelJ=6287727 plateMilliC=12103 outMl=2049 valve=0 tap=0 tankG=3868 cupG=0 panG=382 transferG=132
+owner UI Captured
+owner UI Result River OK
+owner UI Workshop revision=23 visible=0 rock=0 wood=0 parcels=2 timberL=12 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=0 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=0 outMl=0 valve=0 tap=0 tankG=0 cupG=0 panG=0 transferG=0
+owner UI Captured
+owner UI Result Range OK
+owner UI Result Pause OK
+owner UI Workshop revision=23 visible=1 rock=0 wood=0 parcels=2 timberL=12 west=1 east=1 bridge=0 deposit=1 split=4 bench=14 hand=0 fire=1 door=1 flue=1 sash=1 burning=1 ticks=318 watts=4093 fuelJ=6279898 plateMilliC=12539 outMl=2057 valve=0 tap=0 tankG=3868 cupG=0 panG=382 transferG=132
+owner UI Captured
+owner UI Result Save OK
+owner UI Result Ignite OK
+owner UI Result Door OK
+owner UI Workshop revision=25 visible=1 rock=0 wood=0 parcels=2 timberL=12 west=1 east=1 bridge=0 deposit=1 split=4 bench=14 hand=0 fire=1 door=0 flue=1 sash=1 burning=0 ticks=318 watts=0 fuelJ=6279898 plateMilliC=12539 outMl=-1761 valve=0 tap=0 tankG=3868 cupG=0 panG=382 transferG=132
+owner UI Captured
+owner UI Generation 2
+owner UI Result Range OK
+owner UI Workshop revision=23 visible=1 rock=0 wood=0 parcels=2 timberL=12 west=1 east=1 bridge=0 deposit=1 split=4 bench=14 hand=0 fire=1 door=1 flue=1 sash=1 burning=1 ticks=318 watts=4093 fuelJ=6279898 plateMilliC=12539 outMl=2057 valve=0 tap=0 tankG=3868 cupG=0 panG=382 transferG=132
+owner UI Captured
+owner peak working set 366067712 bytes
+owner UI Result Pause OK
+owner UI Paused
+restart UI --resume
+restart UI Generation 2
+restart UI Result Range OK
+restart UI Workshop revision=23 visible=1 rock=0 wood=0 parcels=2 timberL=12 west=1 east=1 bridge=0 deposit=1 split=4 bench=14 hand=0 fire=1 door=1 flue=1 sash=1 burning=1 ticks=318 watts=4093 fuelJ=6279898 plateMilliC=12539 outMl=2057 valve=0 tap=0 tankG=3868 cupG=0 panG=382 transferG=132
+restart UI Captured
+restart UI Paused
+Embedded workshop graphical checks passed

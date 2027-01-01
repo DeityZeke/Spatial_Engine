@@ -4,6 +4,8 @@
 
 **[Complete capability matrix](Capability_Progress.md)** · [Research experiments](research/Comparative_Research_Register.md#experiment-status) · [Current work](todo/Consolidation_and_Integration_Plan.md) · [Play](../games/README.md) · [Audit](Documentation_Audit.md)
 
+1 January 2027 · **0.1.7:0** adds [selective shaping, side finishing and the patio study](../benchmarks/results/g1b/README.md) to Campaign 01. The 19 graphical saves include reusable plant and furniture parts and an entrance study. Owner review remains open. Historical coverage is unchanged.
+
 1 January 2027 · **0.1.6:0** adds [G1a modular geometry](../benchmarks/results/g1a/README.md), a [component library](Component_Library.md) and side-by-side workshop previews for [Campaign 01](todo/Consolidation_and_Integration_Plan.md). Coverage stays at **44/232** ordinary routes and zero complete historical qualifications. [Campaign assignments](todo/Outstanding_Work.md) preserve the remaining work.
 
 1 January 2027 · **0.1.5:0** brings [ordinary coverage](Consolidation_Report.md#c3i) to **44 of 232** IDs. **188** lack an ordinary route. Bounded material transactions (MAT-03) and guided gravity (RIG-03) join the existing geometry routes. GEO-08 now includes local detachment. All 232 complete historical qualifications remain open.

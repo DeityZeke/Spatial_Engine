@@ -67,7 +67,9 @@ These counts and colors describe this asset, not mandatory complexity budgets, p
 
 Use [Make Voxel Object](../docs/Make_Voxel_Object.md) to design from scratch or reopen a supported asset. Work on a copy of the stove. The [round-trip checks](../benchmarks/results/c3h-II/voxel/README.md) cover no-op preservation, a localized edit and the earlier 360 template and orientation pairs. A mesh import initially rasterizes full cells. Partial cells can be authored deliberately afterward.
 
-For a continuous round outline, try [modular sections](../docs/Make_Voxel_Object.md#modular-profiles). Compare their flats with the fitted control at equal pitch. Check both the dark and lit sides under [Riverlands light](../benchmarks/results/g1a/README.md). Inspect joints with Cell lines and then turn it off to judge the silhouette. Reuse the saved leg, grip or thin botanical [parts](../docs/Component_Library.md) before drawing another. The 504 oriented variants come from 21 templates. A new size or tint needs no new template.
+For a continuous round outline, try [modular sections](../docs/Make_Voxel_Object.md#modular-profiles). Compare their flats with the fitted control at equal pitch. Check both the dark and lit sides under [Riverlands light](../benchmarks/results/g1a/README.md). Inspect joints with Cell lines and then turn it off to judge the silhouette. Reuse the saved leg, grip or thin botanical [parts](../docs/Component_Library.md) before drawing another. The 600 oriented variants come from 25 templates. A new size or tint needs no new template.
+
+Choose the flats that carry the silhouette. Try cutting a corner, then shaving one or both ends of that new flat. Keep asymmetry where useful. Match lower and upper footprints before trimming a rim. Begin with flat faces. Sand only the chosen side run, compare at playing distance and restore flat around fittings, fractures and joins. Keep the approved mug as the control. [Compare the variants](../benchmarks/results/g1b/README.md).
 
 The [shape registry](../engine/geometry/cell_shapes.hpp) clips a unit cell with planes. Each row describes the template **before** rotation, with local Y pointing up.
 

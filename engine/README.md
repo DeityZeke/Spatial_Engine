@@ -1,8 +1,8 @@
 # Source code
 
-[Spatial Engine 0.1.6:0](version.hpp) supplies headless services. [Game generation and terrain coupling](../game/README.md) link them into Riverlands. The [build boundary check](../tests/boundaries.cmake) rejects game or client headers in the engine. Some sections below describe integration examples that now reside in the game. See the [dependency map](../docs/Consolidation_Report.md) and [current status](../docs/Implementation_Status.md).
+[Spatial Engine 0.1.7:0](version.hpp) supplies headless services. [Game generation and terrain coupling](../game/README.md) link them into Riverlands. The [build boundary check](../tests/boundaries.cmake) rejects game or client headers in the engine. Some sections below describe integration examples that now reside in the game. See the [dependency map](../docs/Consolidation_Report.md) and [current status](../docs/Implementation_Status.md).
 
-[Cell geometry](geometry/cell_shapes.hpp) defines 21 convex templates with 24 cube rotations. [Measured assemblies](../benchmarks/results/g1a/profiles/README.md) exercise their common planes. The graphical brushes, MVX composition and material map belong to tools and game content.
+[Cell geometry](geometry/cell_shapes.hpp) defines 25 convex templates with 24 cube rotations. [G1b](../benchmarks/results/g1b/README.md) adds four phases of a 2:2:1 plane. Surface finishing belongs to presentation. [Measured assemblies](../benchmarks/results/g1a/profiles/README.md) exercise their common planes. The graphical brushes, MVX composition and material map belong to tools and game content.
 
 [Record deltas](../network/replication/record_delta.hpp) encode byte ranges against an applied record, with checked growth, truncation and replacement up to 6 MiB. The application binds revisions and validates decoded values. [Peer transport](../network/transport/peer_transport.hpp) supports a best-effort, thread-safe readiness notification. Use a bounded wait and check the queue after waking. See the [codec controls](../benchmarks/results/P1i_Delta.md) and [Riverlands integration](../docs/Shared_Riverlands.md).
 

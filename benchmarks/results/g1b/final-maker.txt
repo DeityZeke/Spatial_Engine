@@ -1,0 +1,72 @@
+Window 63964778 1304 867
+Creating blank
+MVX1  2880 occupied cells, 4 chunks at 128 cells/m
+Window 56101676 1304 867
+Window 39914230 1304 867
+Creating single
+MVX1  2775 occupied cells, 4 chunks at 128 cells/m
+Window 25496154 1304 867
+Window 33884790 1304 867
+Creating octagon
+MVX1  2460 occupied cells, 4 chunks at 128 cells/m
+Window 64357994 1304 867
+Window 56494892 1304 867
+Creating selected
+MVX1  2450 occupied cells, 4 chunks at 128 cells/m
+Window 40307446 1304 867
+Window 25889370 1304 867
+Creating sixteen
+MVX1  2420 occupied cells, 4 chunks at 128 cells/m
+Window 34278006 1304 867
+Window 64751210 1304 867
+Creating glazed
+MVX1  6716 occupied cells, 12 chunks at 256 cells/m
+Window 56888108 1304 867
+Window 40700662 1304 867
+Creating half-glaze
+MVX1  6716 occupied cells, 12 chunks at 256 cells/m
+Window 26282586 1304 867
+Window 34671222 1304 867
+Creating seat
+MVX1  26272 occupied cells, 64 chunks at 128 cells/m
+Window 65144426 1304 867
+Window 57281324 1304 867
+Creating tool-grip
+MVX1  12592 occupied cells, 12 chunks at 128 cells/m
+Window 41093878 1304 867
+Window 26675802 1304 867
+Creating stone
+MVX1  16689 occupied cells, 8 chunks at 128 cells/m
+Window 35064438 1304 867
+Window 65537642 1304 867
+Creating s-stem
+MVX1  352 occupied cells, 3 chunks at 256 cells/m
+Window 57674540 1304 867
+Window 41487094 1304 867
+Creating blade
+MVX1  152 occupied cells, 2 chunks at 256 cells/m
+Window 27069018 1304 867
+Window 35457654 1304 867
+Creating cup
+MVX1  74 occupied cells, 1 chunks at 256 cells/m
+Window 65930858 1304 867
+Window 58067756 1304 867
+Creating flat-petal
+MVX1  66 occupied cells, 1 chunks at 256 cells/m
+Window 41880310 1304 867
+Window 27462234 1304 867
+Creating blossom
+MVX1  3062 occupied cells, 20 chunks at 256 cells/m
+Window 35850870 1304 867
+Window 66324074 1304 867
+Creating bowl
+MVX1  1924 occupied cells, 4 chunks at 128 cells/m
+Window 58460972 1304 867
+Window 42273526 1304 867
+Creating trestle
+MVX1  86536 occupied cells, 124 chunks at 128 cells/m
+Window 27855450 1304 867
+Window 36244086 1304 867
+Creating terrace
+MVX1  145008 occupied cells, 232 chunks at 128 cells/m
+Window 66717290 1304 867

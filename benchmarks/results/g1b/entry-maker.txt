@@ -1,0 +1,4 @@
+Window 15206568 1304 867
+Creating landing
+MVX1  397440 occupied cells, 222 chunks at 128 cells/m
+Window 26020696 1304 867

@@ -2,6 +2,12 @@
 
 The **Library** row in [Make Voxel Object](Make_Voxel_Object.md) places the occupied cells of a saved MVX inside the current design. **Open / Import** replaces the current design. Use **Load part...** to add another object while keeping the first one.
 
+## Reuse a finished piece
+
+Saved examples include a [swept stem](../game/content/objects/parts/s-stem.mvx), ridged blade, flat petal, cupped petal, bowl and trestle. Set the pitch before placing. The flower uses 256 cells/m. The [deck group](../game/content/objects/terrace.mvx) uses 128 cells/m and repeats the [seat](../game/content/objects/seat.mvx) and bowl twice each. Its three connected groups share a single physical instance. Save a separate placement when independent movement or inventory matters.
+
+The [component operation](../tools/voxel_components.hpp) carries finish with occupied cells, transforming the section centre, axis and face under turns and reflection. Material binding stays separate. A baked copy survives removal of its source. Treat the timings below as the original G1a measurements. See [G1b](../benchmarks/results/g1b/README.md) for finish costs.
+
 ## Make a pair of posts
 
 1. Choose **New**. Set the pitch to **1/128 m**. Choose **Box**, **Cube** and **Walnut**. Enter **5, 49, 5** for size, **0, 0, 0** for the lower corner and press **Apply XYZ**. Save to a new file such as `post.mvx`.

@@ -1,0 +1,178 @@
+Mill evidence in .\build-b\mill-Studio-c56d7311c4484c1aa9cb17e2b43e0d26
+studio UI --studio
+studio UI Generation 1
+studio UI Generation 2
+studio UI Generation 3
+studio UI Objects rev=0 count=4 hit=601 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4747028 cuts601=0 ticks601=0 id602=4747028 cuts602=0 ticks602=0 id603=783557 cuts603=0 ticks603=0 id604=208087 cuts604=0 ticks604=0
+studio UI Captured
+studio UI Objects rev=0 count=4 hit=601 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4747028 cuts601=0 ticks601=0 id602=4747028 cuts602=0 ticks602=0 id603=783557 cuts603=0 ticks603=0 id604=208087 cuts604=0 ticks604=0
+studio UI Captured
+studio UI Generation 4
+studio UI Objects rev=0 count=5 hit=605 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4747028 cuts601=0 ticks601=0 id602=4747028 cuts602=0 ticks602=0 id603=783557 cuts603=0 ticks603=0 id604=208087 cuts604=0 ticks604=0 id605=4747028 cuts605=0 ticks605=0
+studio UI Captured
+studio UI Result Cut object OK
+studio UI Objects rev=1 count=5 hit=605 held=1 waiting=0 source=605 parcelMg=10986 rackMg=0 id601=4747028 cuts601=0 ticks601=0 id602=4747028 cuts602=0 ticks602=0 id603=783557 cuts603=0 ticks603=0 id604=208087 cuts604=0 ticks604=0 id605=4736042 cuts605=1 ticks605=0
+studio UI Captured
+studio UI Objects rev=1 count=5 hit=605 held=1 waiting=0 source=605 parcelMg=10986 rackMg=0 id601=4747028 cuts601=0 ticks601=0 id602=4747028 cuts602=0 ticks602=0 id603=783557 cuts603=0 ticks603=0 id604=208087 cuts604=0 ticks604=0 id605=4736042 cuts605=1 ticks605=0
+studio UI Captured
+studio UI Generation 5
+studio UI Objects rev=0 count=1 hit=601 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=2867858108 cuts601=0 ticks601=0
+studio UI Captured
+studio UI Result Cut object OK
+studio UI Objects rev=1 count=1 hit=601 held=1 waiting=0 source=601 parcelMg=878906 rackMg=0 id601=2866979202 cuts601=1 ticks601=0
+studio UI Captured
+studio UI Generation 6
+studio UI Objects rev=0 count=3 hit=721 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id721=783557 cuts721=0 ticks721=0 id722=783557 cuts722=0 ticks722=0 id723=783557 cuts723=0 ticks723=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=3 hit=721 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id721=783557 cuts721=0 ticks721=0 id722=783557 cuts722=0 ticks722=0 id723=783557 cuts723=0 ticks723=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=3 hit=722 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id721=783557 cuts721=0 ticks721=0 id722=783557 cuts722=0 ticks722=0 id723=783557 cuts723=0 ticks723=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=3 hit=723 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id721=783557 cuts721=0 ticks721=0 id722=783557 cuts722=0 ticks722=0 id723=783557 cuts723=0 ticks723=0
+studio UI Captured
+studio UI Result Cut object OK
+studio UI Objects rev=1 count=3 hit=723 held=1 waiting=0 source=723 parcelMg=21291 rackMg=0 id721=783557 cuts721=0 ticks721=0 id722=783557 cuts722=0 ticks722=0 id723=762266 cuts723=1 ticks723=0
+studio UI Captured
+studio UI Generation 7
+studio UI Objects rev=0 count=5 hit=731 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id731=527344 cuts731=0 ticks731=0 id732=504913 cuts732=0 ticks732=0 id733=437622 cuts733=0 ticks733=0 id734=433960 cuts734=0 ticks734=0 id735=422974 cuts735=0 ticks735=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=5 hit=731 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id731=527344 cuts731=0 ticks731=0 id732=504913 cuts732=0 ticks732=0 id733=437622 cuts733=0 ticks733=0 id734=433960 cuts734=0 ticks734=0 id735=422974 cuts735=0 ticks735=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=5 hit=732 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id731=527344 cuts731=0 ticks731=0 id732=504913 cuts732=0 ticks732=0 id733=437622 cuts733=0 ticks733=0 id734=433960 cuts734=0 ticks734=0 id735=422974 cuts735=0 ticks735=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=5 hit=733 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id731=527344 cuts731=0 ticks731=0 id732=504913 cuts732=0 ticks732=0 id733=437622 cuts733=0 ticks733=0 id734=433960 cuts734=0 ticks734=0 id735=422974 cuts735=0 ticks735=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=5 hit=734 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id731=527344 cuts731=0 ticks731=0 id732=504913 cuts732=0 ticks732=0 id733=437622 cuts733=0 ticks733=0 id734=433960 cuts734=0 ticks734=0 id735=422974 cuts735=0 ticks735=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=5 hit=735 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id731=527344 cuts731=0 ticks731=0 id732=504913 cuts732=0 ticks732=0 id733=437622 cuts733=0 ticks733=0 id734=433960 cuts734=0 ticks734=0 id735=422974 cuts735=0 ticks735=0
+studio UI Captured
+studio UI Generation 8
+studio UI Objects rev=0 count=6 hit=741 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id741=4747028 cuts741=0 ticks741=0 id742=4782185 cuts742=0 ticks742=0 id743=208087 cuts743=0 ticks743=0 id744=242453 cuts744=0 ticks744=0 id745=5106201 cuts745=0 ticks745=0 id746=18178217 cuts746=0 ticks746=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=6 hit=741 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id741=4747028 cuts741=0 ticks741=0 id742=4782185 cuts742=0 ticks742=0 id743=208087 cuts743=0 ticks743=0 id744=242453 cuts744=0 ticks744=0 id745=5106201 cuts745=0 ticks745=0 id746=18178217 cuts746=0 ticks746=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=6 hit=742 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id741=4747028 cuts741=0 ticks741=0 id742=4782185 cuts742=0 ticks742=0 id743=208087 cuts743=0 ticks743=0 id744=242453 cuts744=0 ticks744=0 id745=5106201 cuts745=0 ticks745=0 id746=18178217 cuts746=0 ticks746=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=6 hit=743 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id741=4747028 cuts741=0 ticks741=0 id742=4782185 cuts742=0 ticks742=0 id743=208087 cuts743=0 ticks743=0 id744=242453 cuts744=0 ticks744=0 id745=5106201 cuts745=0 ticks745=0 id746=18178217 cuts746=0 ticks746=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=6 hit=744 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id741=4747028 cuts741=0 ticks741=0 id742=4782185 cuts742=0 ticks742=0 id743=208087 cuts743=0 ticks743=0 id744=242453 cuts744=0 ticks744=0 id745=5106201 cuts745=0 ticks745=0 id746=18178217 cuts746=0 ticks746=0
+studio UI Captured
+studio UI Objects rev=0 count=6 hit=744 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id741=4747028 cuts741=0 ticks741=0 id742=4782185 cuts742=0 ticks742=0 id743=208087 cuts743=0 ticks743=0 id744=242453 cuts744=0 ticks744=0 id745=5106201 cuts745=0 ticks745=0 id746=18178217 cuts746=0 ticks746=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=6 hit=745 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id741=4747028 cuts741=0 ticks741=0 id742=4782185 cuts742=0 ticks742=0 id743=208087 cuts743=0 ticks743=0 id744=242453 cuts744=0 ticks744=0 id745=5106201 cuts745=0 ticks745=0 id746=18178217 cuts746=0 ticks746=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=6 hit=746 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id741=4747028 cuts741=0 ticks741=0 id742=4782185 cuts742=0 ticks742=0 id743=208087 cuts743=0 ticks743=0 id744=242453 cuts744=0 ticks744=0 id745=5106201 cuts745=0 ticks745=0 id746=18178217 cuts746=0 ticks746=0
+studio UI Captured
+studio UI Generation 9
+studio UI Objects rev=0 count=1 hit=751 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id751=30968529 cuts751=0 ticks751=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=1 hit=751 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id751=30968529 cuts751=0 ticks751=0
+studio UI Captured
+studio UI Result Drop object OK
+studio UI Result Objects OK
+studio UI Objects rev=23 count=1 hit=751 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id751=30968529 cuts751=0 ticks751=22
+studio UI Captured
+studio UI Objects rev=23 count=1 hit=751 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id751=30968529 cuts751=0 ticks751=22
+studio UI Captured
+studio UI Generation 10
+studio UI Result Objects OK
+studio UI Objects rev=0 count=6 hit=701 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+studio UI Captured
+studio UI Objects rev=0 count=6 hit=701 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=6 hit=702 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+studio UI Captured
+studio UI Objects rev=0 count=6 hit=702 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=6 hit=703 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+studio UI Captured
+studio UI Objects rev=0 count=6 hit=703 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=6 hit=704 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+studio UI Captured
+studio UI Objects rev=0 count=6 hit=704 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=6 hit=705 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+studio UI Captured
+studio UI Objects rev=0 count=6 hit=705 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=6 hit=706 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+studio UI Captured
+studio UI Objects rev=0 count=6 hit=706 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+studio UI Captured
+studio UI Objects rev=0 count=6 hit=0 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+studio UI Captured
+studio UI Generation 11
+studio UI Result Objects OK
+studio UI Objects rev=0 count=5 hit=711 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id711=1143074 cuts711=0 ticks711=0 id712=514160 cuts712=0 ticks712=0 id713=1360229 cuts713=0 ticks713=0 id714=15734196 cuts714=0 ticks714=0 id715=26837 cuts715=0 ticks715=0
+studio UI Captured
+studio UI Objects rev=0 count=5 hit=711 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id711=1143074 cuts711=0 ticks711=0 id712=514160 cuts712=0 ticks712=0 id713=1360229 cuts713=0 ticks713=0 id714=15734196 cuts714=0 ticks714=0 id715=26837 cuts715=0 ticks715=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=5 hit=712 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id711=1143074 cuts711=0 ticks711=0 id712=514160 cuts712=0 ticks712=0 id713=1360229 cuts713=0 ticks713=0 id714=15734196 cuts714=0 ticks714=0 id715=26837 cuts715=0 ticks715=0
+studio UI Captured
+studio UI Objects rev=0 count=5 hit=712 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id711=1143074 cuts711=0 ticks711=0 id712=514160 cuts712=0 ticks712=0 id713=1360229 cuts713=0 ticks713=0 id714=15734196 cuts714=0 ticks714=0 id715=26837 cuts715=0 ticks715=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=5 hit=713 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id711=1143074 cuts711=0 ticks711=0 id712=514160 cuts712=0 ticks712=0 id713=1360229 cuts713=0 ticks713=0 id714=15734196 cuts714=0 ticks714=0 id715=26837 cuts715=0 ticks715=0
+studio UI Captured
+studio UI Objects rev=0 count=5 hit=713 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id711=1143074 cuts711=0 ticks711=0 id712=514160 cuts712=0 ticks712=0 id713=1360229 cuts713=0 ticks713=0 id714=15734196 cuts714=0 ticks714=0 id715=26837 cuts715=0 ticks715=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=5 hit=714 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id711=1143074 cuts711=0 ticks711=0 id712=514160 cuts712=0 ticks712=0 id713=1360229 cuts713=0 ticks713=0 id714=15734196 cuts714=0 ticks714=0 id715=26837 cuts715=0 ticks715=0
+studio UI Captured
+studio UI Objects rev=0 count=5 hit=714 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id711=1143074 cuts711=0 ticks711=0 id712=514160 cuts712=0 ticks712=0 id713=1360229 cuts713=0 ticks713=0 id714=15734196 cuts714=0 ticks714=0 id715=26837 cuts715=0 ticks715=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=5 hit=715 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id711=1143074 cuts711=0 ticks711=0 id712=514160 cuts712=0 ticks712=0 id713=1360229 cuts713=0 ticks713=0 id714=15734196 cuts714=0 ticks714=0 id715=26837 cuts715=0 ticks715=0
+studio UI Captured
+studio UI Objects rev=0 count=5 hit=715 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id711=1143074 cuts711=0 ticks711=0 id712=514160 cuts712=0 ticks712=0 id713=1360229 cuts713=0 ticks713=0 id714=15734196 cuts714=0 ticks714=0 id715=26837 cuts715=0 ticks715=0
+studio UI Captured
+studio UI Generation 12
+studio UI Result Objects OK
+studio UI Objects rev=0 count=4 hit=601 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4722062 cuts601=0 ticks601=0 id602=4722062 cuts602=0 ticks602=0 id603=688326 cuts603=0 ticks603=0 id604=215719 cuts604=0 ticks604=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=4 hit=602 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4722062 cuts601=0 ticks601=0 id602=4722062 cuts602=0 ticks602=0 id603=688326 cuts603=0 ticks603=0 id604=215719 cuts604=0 ticks604=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=4 hit=603 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4722062 cuts601=0 ticks601=0 id602=4722062 cuts602=0 ticks602=0 id603=688326 cuts603=0 ticks603=0 id604=215719 cuts604=0 ticks604=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=4 hit=604 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4722062 cuts601=0 ticks601=0 id602=4722062 cuts602=0 ticks602=0 id603=688326 cuts603=0 ticks603=0 id604=215719 cuts604=0 ticks604=0
+studio UI Captured
+studio UI Generation 13
+studio UI Result Objects OK
+studio UI Objects rev=0 count=4 hit=601 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4747028 cuts601=0 ticks601=0 id602=4747028 cuts602=0 ticks602=0 id603=783557 cuts603=0 ticks603=0 id604=208087 cuts604=0 ticks604=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=4 hit=602 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4747028 cuts601=0 ticks601=0 id602=4747028 cuts602=0 ticks602=0 id603=783557 cuts603=0 ticks603=0 id604=208087 cuts604=0 ticks604=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=4 hit=603 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4747028 cuts601=0 ticks601=0 id602=4747028 cuts602=0 ticks602=0 id603=783557 cuts603=0 ticks603=0 id604=208087 cuts604=0 ticks604=0
+studio UI Captured
+studio UI Result Objects OK
+studio UI Objects rev=0 count=4 hit=604 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4747028 cuts601=0 ticks601=0 id602=4747028 cuts602=0 ticks602=0 id603=783557 cuts603=0 ticks603=0 id604=208087 cuts604=0 ticks604=0
+studio UI Captured
+studio UI Paused
+Object Studio graphical checks passed

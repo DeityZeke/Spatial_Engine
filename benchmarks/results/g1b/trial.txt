@@ -1,0 +1,4 @@
+Window 35588650 1304 867
+Creating glazed
+MVX1  6716 occupied cells, 12 chunks at 256 cells/m
+Window 42142218 1304 867

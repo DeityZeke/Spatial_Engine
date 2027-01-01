@@ -4,6 +4,8 @@
 
 ## Shared authoring
 
+[Cut and finish](../docs/Make_Voxel_Object.md#cut-and-finish) a local MVX, assemble [saved parts](../docs/Component_Library.md) and use [Object Studio](../docs/Application_Lifecycle.md#object-studio) to compare the four B layouts. Keep the flat G1a mug and the current workshop as controls.
+
 Use existing validated operations for new content whether you are working by hand or using Codex. For a missing capability, identify its owner, extend the smallest relevant mechanism, test it, expose it through the shared tool and return to authoring the requested content with that operation. Use the CLI for repetition. Inspect visual changes in the editor and play them in the game. Provide authorized setup or stepping for important slow or rare events while preserving the actual physical path.
 
 [MillPlan](gameplay/river_mill_author.cpp) validates identity, support, stand clearance, transforms and mechanical settings for both [Studio](../Studio.cmd) and [mill_author](../tools/mill_author.cpp). Use [the recipe](gameplay/River_mill.md) to vary a placement or load. The [content diff](content/riverlands.mills) for the second site requires no solver changes. Test with [the same participant commands](../tests/mill_session.cpp) and [the Windows play check](../tests/RiverMills.ps1). Authoring initializes independent test instances. Accepted live stock belongs to a saved generation.

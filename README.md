@@ -5,6 +5,8 @@
 
 [Launch the game](Play.cmd) · [Play and settings](docs/Application_Lifecycle.md) · [Hosting](docs/Shared_Riverlands.md) · [World Laboratory](docs/C3_Migration.md#shared-stations) · [C3 report](docs/Consolidation_Report.md)
 
+[Cut and finish an object](docs/Make_Voxel_Object.md#cut-and-finish) · [G1b comparisons and furnished deck](benchmarks/results/g1b/README.md) · Open Studio.cmd and use **PgDn → B → F6 → PgUp**.
+
 [Build a modular object](docs/Make_Voxel_Object.md#modular-profiles) · [Reuse parts](docs/Component_Library.md) · [Compare the models in Studio](docs/Application_Lifecycle.md#object-studio) · [G1a results](benchmarks/results/g1a/README.md)
 
 ![Riverlands](benchmarks/results/c3/gallery/riverlands.png)
@@ -36,7 +38,7 @@ Use **F10** for [shared stations](game/laboratories/README.md), [local compariso
 
 ## 1. Project objective
 
-Build a headless spatial foundation and use it to make a world of interacting materials. The [project direction](docs/decisions/Initial_Project_Direction.md) sets C++20 with optional C, Windows first, Linux portability and Vulkan. [Development guidance](AGENTS.md) covers testing, asset work, reuse and the read-only sibling. [Engine version](engine/version.hpp) is **0.1.6:0** after **0.1.5:0**. A feature advances the third component and resets the tuning count. A minor fix, patch or tuning change increments the number after the colon.
+Build a headless spatial foundation and use it to make a world of interacting materials. The [project direction](docs/decisions/Initial_Project_Direction.md) sets C++20 with optional C, Windows first, Linux portability and Vulkan. [Development guidance](AGENTS.md) covers testing, asset work, reuse and the read-only sibling. [Engine version](engine/version.hpp) is **0.1.7:0** after **0.1.6:0**. A feature advances the third component and resets the tuning count. A minor fix, patch or tuning change increments the number after the colon.
 
 ## 2. Repository structure
 

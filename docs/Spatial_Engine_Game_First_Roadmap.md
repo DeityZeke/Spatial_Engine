@@ -1,5 +1,7 @@
 # Spatial Engine — Game-First Master Development Roadmap
 
+> **Campaign 01 working note · G1b 0.1.7:0.** [Review the comparisons and deck setting](../benchmarks/results/g1b/README.md). The author chooses the number of facets and may round an object through successive selective cuts or retain asymmetry. Flat shading is the default. Sanding changes selected shading without changing physical geometry. The same operations could support later diegetic crafting. Owner review of assets, tools and a furnished reference scene remains open. The proposal below keeps its original scope.
+
 **A Simple Little World**  
 *What will you make of it?*
 

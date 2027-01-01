@@ -1,0 +1,17 @@
+Mill evidence in .\build-b\mill-Studio-ce642ca22c3d4579864fef30b127410b
+studio UI --studio
+studio UI Generation 1
+studio UI Generation 2
+studio UI Generation 3
+studio UI Generation 4
+studio UI Result Objects OK
+studio UI Objects rev=0 count=1 hit=761 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id761=72465271 cuts761=0 ticks761=0
+studio UI Captured
+studio UI Result Drop object OK
+studio UI Result Objects OK
+studio UI Objects rev=23 count=1 hit=761 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id761=72465271 cuts761=0 ticks761=22
+studio UI Captured
+studio UI Objects rev=23 count=1 hit=761 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id761=72465271 cuts761=0 ticks761=22
+studio UI Captured
+studio UI Paused
+Object Studio graphical checks passed

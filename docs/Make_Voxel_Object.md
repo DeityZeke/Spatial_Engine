@@ -14,9 +14,30 @@
 6. **Right drag** turns the object with the mouse. **Middle drag** pans and the wheel zooms. Use **Front**, **Side**, **Top** or **3D** to reset the angle. The **X +**, **Y +** and **Z +** buttons turn every template in the brush by one positive quarter turn. **Q / E** turn around Y. **Reset** restores orientation 0.
 7. **Save MVX** or **Ctrl + S** opens Save As. **Open / Import** or **Ctrl + O** reopens the asset. Always work on a copy of a reference model. Empty scenes cannot be saved.
 
+## Cut and finish
+
+![Maker shows removed material in red on the second set of cuts](../benchmarks/results/g1b/maker/sixteen-refine.png)
+
+1. In a blank object, add an oak cube brush of size **24, 5, 24** at **0, 0, 0**. Switch to **Top**. **Select bounds** fills the coordinate fields from the whole model. For a local edit, type the lower corner and size of just the affected box.
+2. In **Shaping**, choose **Cut corner 1:1**, plane **XZ**, corner **High / High**, depth **7**. This targets the high X and high Z edge along Y. **Preview** shows removed front material in red over the retained solid. **Apply XYZ** commits. **Undo** restores the square.
+3. Choose **All corners** and apply at 7 for an octagon. Keep the same box and apply **Refine pair 2:1** at **9** for sixteen sides. Try just one quadrant first. **Cut first** and **Cut second** can shave the two ends independently. XY and ZY change the section axes. Depth is an integer threshold on inward distances u + v, 2u + v or u + 2v. An incompatible in-cell intersection refuses the entire stroke. Change the depth or trim a different region.
+4. For a sloping upper edge on that extrusion set size **24, 1, 24** at **0, 4, 0** and choose **Bevel top layer**. Check in **3D**. This trims a complete matching eight or sixteen sided XZ course by one cell in height. A broken, hollow or mismatched layer can be refused.
+5. Open a copy of [the approved mug](../game/content/objects/mug-mod.mvx). Choose **Sand outside**, XZ, **All corners**, size **26, 20, 26** at **−13, 4, −13**. Include the full diameter so the section centre is correct. Choose a quadrant or shorten the height for a smaller patch. **Finish mask** shows eligible treated faces in turquoise. Preview, apply, turn the mask off and orbit. **Sand inside** targets inward sides of a bore.
+6. **Restore flat** with size **13, 20, 26** at **0, 4, −13** clears the positive X half by box. Undo and redo, **Save MVX** to a fresh file and **Open / Import** it. A later cut clears treatment in reshaped cells. Paint keeps the finish. Return to **Use brush / part** for ordinary assembly.
+
+Use a selection up to 256 cells per axis and 131,072 cells in total. A finish covers one side class per cell. It adjusts lighting on near-radial side faces. Caps, mismatched normals and unselected surfaces stay flat. See [the comparisons and limitations](../benchmarks/results/g1b/README.md). In Studio use **PgDn → B → F6 → PgUp** and cycle with **PgDn**.
+
+### Inspect the entrance study
+
+Open [landing.mvx](../game/content/objects/landing.mvx) with **Open / Import**. This full assembly exceeds the single-part placement limit. Compare the two treads with the long slope across their shared threshold. The [entry study](../benchmarks/results/g1b/README.md#entry-study) includes an isolated Studio replay and dimensions.
+
+### Small botanical parts
+
+Try **Curved rod** at 8 × 40 × 2 (even X from 6 to 16, Y at least four times X, Z exactly 2). Use **Leaf ridge** at 18 × 2 × 8 or **Petal cup** at 13 × 2 × 6. Choose even Z of at least 4 and X at least twice Z. Y of 1 gives the flat control. Save each independently and place with the [Library](Component_Library.md). Check there is actual contact at the narrow end.
+
 ## Shapes, size and appearance
 
-The [21 cell templates](../engine/geometry/cell_shapes.hpp) use the existing 24 cube rotations. IDs 0–8 are cube, half slab, wedge, corner ramp, bevel, faceted round edge, faceted round corner, low ramp and corner cut. IDs 9–14 are 1/8, 2/8, 3/8, 5/8, 6/8 and 7/8 slabs. Click the **Shapes 1 / 2** heading to see IDs 15–20, High ramp, Quarter disk, Disk side, Disk corner, Simplex and Tri bevel. Click **Modules 2 / 2** to return. Use **Cell lines** to inspect the seams. The top readout separates occupied cell count from actual volume. The cuts change occupied volume within a cell. A rotated slab can cover a wall. Rounded edges use planar facets.
+The [25 cell templates](../engine/geometry/cell_shapes.hpp) use the existing 24 cube rotations. IDs 0–8 are cube, half slab, wedge, corner ramp, bevel, faceted round edge, faceted round corner, low ramp and corner cut. IDs 9–14 are 1/8, 2/8, 3/8, 5/8, 6/8 and 7/8 slabs. Click the **Shapes 1 / 2** heading to see IDs 15–20, High ramp, Quarter disk, Disk side, Disk corner, Simplex and Tri bevel. IDs 21–24 cut four offsets of the same 2:2:1 plane. Click **Modules 2 / 2** to return. Use **Cell lines** to inspect the seams. The top readout separates occupied cell count from actual volume. The cuts change occupied volume within a cell. A rotated slab can cover a wall. Rounded edges use planar facets.
 
 Box, vertical cylinder, hollow ring and ellipsoid are brush footprints. They repeat the selected cell template within the chosen XYZ dimensions. Ring walls are about one cell thick. Brush dimensions are bounding dimensions in cells, with a 131,072-cell box limit. A large wedge brush repeats small wedges. The asset stores one uniform pitch per file and permits partial occupancy. There is no native mixed-resolution storage or automatic simulation resolution change.
 
@@ -123,7 +144,7 @@ The launcher prefers `build-unified/voxel_object.exe` together with `voxel_blend
 
 The [converter](../tools/voxel_mesh.cpp) triangulates simple planar OBJ polygons, including concave faces and positive or negative references. It tests triangle intersection against each candidate cell. The result contains full cells with discrete palette indices. Curved and inclined source surfaces are approximated at the chosen resolution. The conversion makes no claim to preserve exact mass, microscopic seams, smooth normals or analytical planes. Colour selection does not supply a working combustion or mechanical definition.
 
-The [reader](../game/content/authored.cpp) accepts compact full-mode MVX1 with zero pivot, supported 128 or 256 pitch, either the original `microvoxel-studio-v2` shape library or `spatial-modular-v1`, the native rotation order and up to 24 plain named colours. It rejects unsupported metadata, formats or pivots. The [original stove](../examples/Cast_iron_stove.mvx) retains its own palette and pitch. The [placement guide](../game/gameplay/Authored_scene.md) describes how to admit an object into a development copy of the shared world. Saving an MVX alone only creates the reusable definition.
+The [reader](../game/content/authored.cpp) accepts compact full-mode MVX1 with zero pivot, supported 128 or 256 pitch, the original `microvoxel-studio-v2`, `spatial-modular-v1` or `spatial-shaped-v1` shape library and optional `side-v1` finish, the native rotation order and up to 24 plain named colours. It rejects unsupported metadata, formats or pivots. The [original stove](../examples/Cast_iron_stove.mvx) retains its own palette and pitch. The [placement guide](../game/gameplay/Authored_scene.md) describes how to admit an object into a development copy of the shared world. Saving an MVX alone only creates the reusable definition.
 
 The converter bounds OBJ and MVX input at 192 MiB, source scenes for Blender at 512 MiB, polygon length at 256 corners, vertex count at four million and triangle count at two million. Excessive projected work, invalid indices and degenerate faces cause an error. The interactive preview accepts up to 1.5 million exposed faces. Each edit uses coordinates from −256 through 255 on each axis, at most 8,192 chunks and ten million occupied cells. For a heavy model, isolate the desired object in Blender, triangulate it, simplify duplicate surfaces and try a lower resolution.
 

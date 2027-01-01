@@ -1,5 +1,7 @@
 # Spatial Engine — Modular Shared Botanical Geometry
 
+> **G1b implementation note.** [The potted flower](../benchmarks/results/g1b/README.md) demonstrates a short faceted sweep, tapered ridge and cupped blade at 256 cells/m, with rotated and mirrored saved parts baked into one occupied definition. One connected sample establishes neither general junction continuity nor shared live plant structure, growth or species generation. Those remain proposals.
+
 **Reference and architectural proposal · Revision 0.1 · 1 January 2027**  
 **Reference game:** *A Simple Little World* — What will you make of it?  
 **Status:** Proposed post-C3 research and development direction; not an implemented capability or a replacement for the canonical engine contracts.  

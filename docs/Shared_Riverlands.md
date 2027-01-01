@@ -52,6 +52,8 @@ The [game recipe](../game/gameplay/size_comparison.hpp) places the deck at x = 4
 
 ## Workshop objects
 
+In **Studio.cmd**, press **PgDn** to enter Object Studio. **B** cycles private layouts in this order — finishes, cuts, furniture, patio and the standard workshop. Use **F6** to play, **PgUp** to focus the first piece and **PgDn** to advance. **H** toggles the HUD. **F6** returns to editing. Each layout starts a fresh test, discarding private edits. On the patio press **End** to release the support, wait for settlement and press **PgUp** again. The table, stools and tableware move as one object. [See the comparisons](../benchmarks/results/g1b/README.md).
+
 Start a **new** Riverlands world (seed 3701). Press **PgUp** or choose **F10 → Riverlands → Workshop objects**. **PgDn** cycles between the two stools, hollow mug and flower. The static display at **0** remains a separate control. The HUD shows the targeted cell, palette label, bound density, remaining mass, source and support. New worlds use the modular pieces. A resumed C3i world keeps its original objects. [Studio](Application_Lifecycle.md#object-studio) offers both generations side by side and a second arrangement with the arch and smaller forms.
 
 | Input | Result |
