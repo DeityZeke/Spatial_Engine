@@ -3,7 +3,8 @@
 param(
     [Parameter(Mandatory=$true)][string]$Before,
     [Parameter(Mandatory=$true)][string]$After,
-    [switch]$Photos
+    [switch]$Photos,
+    [switch]$AllFrames
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -11,6 +12,10 @@ $ref = @(Import-Csv -LiteralPath (Join-Path $Before 'frames.csv'))
 $test = @(Import-Csv -LiteralPath (Join-Path $After 'frames.csv'))
 if ($ref.Count -notin 816,1308 -or $ref.Count -ne $test.Count) { throw 'Incomplete Riverlands route' }
 for ($i=0; $i -lt $ref.Count; $i++) {
+    if ($AllFrames -and ($ref[$i].frame_hash -eq '0' -or !$ref[$i].frame_hash -or
+                            $ref[$i].frame_hash -cne $test[$i].frame_hash)) {
+        throw "Missing or different frame hash at row $i ($($ref[$i].scene) $($ref[$i].frame))"
+    }
     foreach ($field in 'scene','frame','x','y','z','yaw','pitch','mode') {
         if ($ref[$i].$field -cne $test[$i].$field) { throw "Different $field at row $i" }
     }
@@ -45,6 +50,7 @@ foreach ($version in 'before','after') {
             samples = $samples.Count
             gpu_p50 = Measure-RouteQuantile $samples.gpu_ms .50
             gpu_p95 = Measure-RouteQuantile $samples.gpu_ms .95
+            bin_p50 = $(if ($first.PSObject.Properties['bin_ms']) { Measure-RouteQuantile $samples.bin_ms .50 })
             wall_p50 = Measure-RouteQuantile $samples.total_ms .50
             wall_p95 = Measure-RouteQuantile $samples.total_ms .95
             hits = ($samples | Measure-Object hit -Sum).Sum

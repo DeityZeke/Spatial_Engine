@@ -11,17 +11,20 @@ void riverlandsStudy(Game &g,Display &display,Vulkan &renderer,const std::filesy
     std::ofstream log(out/"frames.csv");
     log.exceptions(std::ios::failbit|std::ios::badbit);
     log<<"scene,frame,x,y,z,yaw,pitch,mode,total_ms,step_ms,draw_ms,acquire_ms,submit_ms,present_ms,"
-          "fence_ms,gpu_ms,tail_ms,hud_ms,upload_B,allocated_B,hit,queued,used,missed,discarded,pending\n";
+          "fence_ms,gpu_ms,tail_ms,hud_ms,upload_B,allocated_B,hit,queued,used,missed,discarded,pending,bin_ms,frame_hash\n";
     bool capture=std::getenv("SPATIAL_ROUTE_PHOTOS")!=nullptr;
+    // Read back every image only on explicit correctness runs. Exclude
+    // these runs from timing comparisons. Include motion and retained draws.
+    bool verify=std::getenv("SPATIAL_ROUTE_VERIFY")!=nullptr;
     g.show=false;
     auto frame=[&](const char *label,int index,bool advance=false,bool photo=false) {
         MSG msg;
         while(PeekMessage(&msg,nullptr,0,0,PM_REMOVE)) {
-            if(msg.message==WM_QUIT)throw std::runtime_error("Riverlands study interrupted");
+            if(msg.message==WM_QUIT || msg.message==WM_CLOSE)throw std::runtime_error("Riverlands study interrupted");
             if(msg.message==WM_PAINT || msg.message==WM_SIZE)DispatchMessage(&msg);
         }
         if(IsIconic(display.win))throw std::runtime_error("Riverlands study minimized");
-        g.capture=photo;
+        g.capture=photo || verify;
         g.profile.pending={};
         auto start=Profiler::Clock::now();
         if(advance)t.advance(true);
@@ -39,13 +42,22 @@ void riverlandsStudy(Game &g,Display &display,Vulkan &renderer,const std::filesy
             g.capture=false;
             return;
         }
+        uint64_t hash=0;
+        if(verify) {
+            auto pixels=static_cast<const uint32_t *>(display.data);
+            hash=14695981039346656037ull;
+            for(int p=0;p<width*height;++p)
+                hash=(hash^pixels[p])*1099511628211ull;
+            std::memset(display.data,0,width*height*4);
+            g.capture=false;
+        }
         auto step=std::chrono::duration<double,std::milli>(draw-start).count();
         auto a=g.terrainStream.arrivals;
         log<<label<<','<<index<<','<<w.eye.x<<','<<w.eye.y<<','<<w.eye.z<<','<<w.yaw<<','<<w.pitch<<','
            <<preview::name(renderer.policy())<<','<<total<<','<<step<<','<<drawMs<<','<<s.acquireMs<<','
            <<s.submitMs<<','<<s.presentMs<<','<<s.waitMs<<','<<s.computeMs<<','<<s.transferMs<<','
            <<s.overlayMs<<','<<g.profile.pending.upload<<','<<renderer.allocatedBytes()<<','<<s.reusedScene
-           <<','<<a.queued<<','<<a.used<<','<<a.missed<<','<<a.discarded<<','<<a.pending<<'\n';
+           <<','<<a.queued<<','<<a.used<<','<<a.missed<<','<<a.discarded<<','<<a.pending<<','<<s.binMs<<','<<hash<<'\n';
     };
     auto snap=[&](const char *label){if(capture)frame(label,0,false,true);};
     auto stop=[&](const char *label) {
