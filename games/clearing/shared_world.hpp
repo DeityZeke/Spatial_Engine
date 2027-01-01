@@ -1,5 +1,5 @@
 #pragma once
-#include "terrain.hpp"
+#include "world_image.hpp"
 #include "causal_schedule.hpp"
 #include <atomic>
 #include <condition_variable>
@@ -9,12 +9,11 @@
 #include <thread>
 
 namespace clearing {
-struct WorldImage;
 namespace shared {
 using Id=std::uint64_t;
 using Image=std::shared_ptr<const WorldImage>;
 inline constexpr unsigned capacity=16,backlog=64;
-inline constexpr unsigned protocol=1,recipe=0x52563131; // Riverlands wild, WQ11 asset order
+inline constexpr unsigned protocol=2,saveVersion=1,recipe=0x52563131; // Riverlands wild, WQ11 asset order
 enum class Action : unsigned {
     plot,oak,water,vista,cut,restore,chop,shake,pour,recover,save,load,pause,step,turn
 };
@@ -55,6 +54,8 @@ struct Frame {
     bool admin{};
     std::shared_ptr<const std::vector<Player>> nearby;
     Image image;
+    LocalFields fields;
+    bool regional=true;
 };
 struct Delivery {
     std::shared_ptr<const Frame> frame;
@@ -91,6 +92,7 @@ struct Options {
     std::filesystem::path file;
     bool resume{},sharedPlans=true;
     unsigned publicationHz=20;
+    bool regional=true; // full-image observer benchmark control
 };
 struct Metrics {
     Id ticks{},physical{},captures{},frames{},plans{},projections{},commands{},accepted{},rejected{};
@@ -114,7 +116,8 @@ class Authority {
     Id generation=1,revision=1,serial{},nextId=1;
     Metrics counters;
     Image source;
-    bool dirty=true;
+    LocalFields fields;
+    bool structure=true,wet=true,leaves=true;
     void travel(Seat &,Action);
     Verdict execute(Seat &,const Command &);
     void simulate();

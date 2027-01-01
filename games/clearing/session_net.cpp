@@ -1,5 +1,5 @@
 #include "session_net.hpp"
-#include "world_image.hpp"
+#include "record_delta.hpp"
 #include <algorithm>
 #include <bit>
 #include <set>
@@ -49,7 +49,69 @@ void submit(net::Transport &wire,net::Peer peer,const Inputs &in) {
         send(wire,peer,w);
     }
 }
-void receiveState(const Link &link,View bytes,const WorldBasis &decoder,Proof &decoded,Image &cache) {
+// 0 is the structural root, 1 the wet participant. Higher keys are
+// signed 64 m XZ leaf tiles with a bounded offset for this 4 km recipe.
+constexpr unsigned rootKey=0,waterKey=1;
+unsigned keyOf(LocalFields::Tile key) {
+    auto [x,z]=key;
+    valid(x>=-64 && x<64 && z>=-64 && z<64);
+    return 2+unsigned((x+64)*128+z+64);
+}
+LocalFields::Tile tileOf(unsigned key) {
+    valid(key>=2 && key<2+128*128);
+    return {int((key-2)/128)-64,int((key-2)%128)-64};
+}
+struct Decoded {
+    std::shared_ptr<const Frame> frame;
+    std::map<unsigned,std::shared_ptr<const save::Bytes>> records;
+};
+
+void readPages(Reader &r,Decoded &cache,const std::shared_ptr<Frame> &f,const WorldBasis &decoder) {
+    auto *old=cache.frame.get();
+    if(old && old->stamp.generation!=f->stamp.generation)old=nullptr;
+    valid(r.wide()==(old?old->stamp.serial:0));
+    auto &view=f->fields;
+    view.litres=r.real();
+    view.clock=r.wide();
+    valid(view.litres>=0 && view.litres<=1e12 && view.clock<(1ull<<48));
+    unsigned count=r.get();
+    valid(count && count<=11);
+    size_t total=0;
+    Decoded next;
+    for(unsigned i=0;i<count;++i) {
+        unsigned key=r.get();
+        valid(i?key>next.records.rbegin()->first:key==rootKey);
+        auto patch=r.take(r.get());
+        auto &entry=next.records[key];
+        if(old)if(auto it=cache.records.find(key);it!=cache.records.end())entry=it->second;
+        if(!patch.empty()) {
+            auto data=delta::decode(entry?View(*entry):View{},patch);
+            valid(!data.empty());
+            entry=std::make_shared<const save::Bytes>(std::move(data));
+        } else valid(bool(entry));
+        total+=entry->size();
+        valid(total<=WorldImage::limit);
+        if(key==rootKey) {
+            f->image=patch.empty()?old->image:WorldImage::decode(*entry,decoder,true);
+        } else if(key==waterKey) {
+            if(patch.empty() && f->image==old->image)view.water=old->fields.water;
+            else view.water=f->image->decodeWater(*entry);
+            valid(view.water->capacityKg()-view.water->balance().supply==view.litres);
+            valid(view.select(f->self.pose).water!=nullptr);
+        } else {
+            auto tile=tileOf(key);
+            valid(LocalFields::visible(tile,f->self.pose.eye));
+            if(patch.empty() && f->image==old->image)view.pages.emplace(tile,old->fields.pages.at(tile));
+            else view.pages.emplace(tile,f->image->decodeClouds(*entry,tile));
+        }
+    }
+    valid(r.rest.empty());
+    if(!old || view.pages!=old->fields.pages)f->image->checkClouds(view);
+    next.frame=f;
+    cache=std::move(next);
+}
+void receiveState(const Link &link,View bytes,const WorldBasis &decoder,Decoded &cache) {
+    auto decoded=cache.frame?cache.frame->stamp:Proof{};
     Reader r{bytes};
     valid(r.get()==state && r.get()==protocol && r.get()==recipe && r.get()==decoder.seed);
     auto f=std::make_shared<Frame>();
@@ -76,11 +138,8 @@ void receiveState(const Link &link,View bytes,const WorldBasis &decoder,Proof &d
         valid(unsigned(receipt.result)<=unsigned(Verdict::failed) && receipt.generation<=stamp.generation);
         results.push_back(receipt);
     }
-    if(!r.rest.empty())cache=WorldImage::decode(r.rest,decoder);
-    else valid(cache && decoded.generation==stamp.generation && decoded.revision==stamp.revision);
-    f->image=cache;
+    readPages(r,cache,f,decoder);
     link->deliver(std::move(f),results);
-    decoded=stamp;
 }
 }
 
@@ -144,14 +203,52 @@ void Listener::publish(net::Peer peer,Connection &c) {
         w.wide(receipt.generation);w.wide(receipt.sequence);
         w.put(unsigned(receipt.action));w.put(unsigned(receipt.result));
     }
-    // Only an application acknowledgement establishes the baseline.
-    if(f.stamp.generation!=c.applied.generation || f.stamp.revision!=c.applied.revision) {
-        if(last!=f.image) {
-            encoded=f.image->encode();
-            last=f.image;++images;
+    // The manifest is complete even when a page has no patch. Omission
+    // retires it. A returning observer therefore receives a cold refresh.
+    valid(f.regional);
+    if(encodingRevision!=f.stamp.revision) {
+        encoded.clear();
+        encodingRevision=f.stamp.revision;
+    }
+    if(c.applied.generation!=f.stamp.generation) {
+        c.sent.clear();
+        c.applied={};
+    }
+    w.wide(c.applied.serial);
+    w.real(f.fields.litres);
+    w.wide(f.fields.clock);
+    w.put(1+unsigned(bool(f.fields.water))+unsigned(f.fields.pages.size()));
+    Manifest next;
+    bool reused=true;
+    size_t total=0;
+    auto page=[&](unsigned key,const auto &source,auto encode) {
+        auto before=c.sent.find(key);
+        auto &dest=next[key];
+        w.put(key);
+        if(before!=c.sent.end() && before->second.source==source) {
+            dest=before->second;
+            w.put(0);
+        } else {
+            auto &record=encoded[key];
+            if(record.source!=source) {
+                record={source,std::make_shared<const save::Bytes>(encode())};
+                ++images;
+            }
+            dest=record;
+            auto patch=delta::encode(before==c.sent.end()?View{}:View(*before->second.bytes),*dest.bytes);
+            w.put(unsigned(patch.size()));
+            w.data.insert(w.data.end(),patch.begin(),patch.end());
+            reused=false;
         }
-        w.data.insert(w.data.end(),encoded.begin(),encoded.end());
-    } else ++reuses;
+        total+=dest.bytes->size();
+        valid(total<=WorldImage::limit);
+    };
+    page(rootKey,f.image,[&]{return f.image->encode();});
+    if(f.fields.water)page(waterKey,f.fields.water,[&]{return f.image->encodeWater(*f.fields.water);});
+    for(auto &[tile,clouds]:f.fields.pages)
+        page(keyOf(tile),clouds,[&]{return WorldImage::encodeClouds(clouds);});
+    if(reused && next.size()==c.sent.size())++reuses;
+    c.sent=std::move(next);
     send(wire,peer,w);
     c.outstanding=f.stamp;c.since=Clock::now();
 }
@@ -185,14 +282,13 @@ void Remote::run(std::uint16_t port,const WorldBasis &decoder) {
         net::Transport wire;
         auto peer=wire.connect("127.0.0.1",port);
         Writer w;w.put(hello);w.put(protocol);w.put(recipe);w.put(decoder.seed);send(wire,peer,w);
-        Image cache;
-        Proof decoded;
+        Decoded cache;
         auto last=Clock::now();
         while(!link->closed) {
             for(auto &e:wire.poll(2)) {
                 if(e.kind==net::Event::disconnected) {link->close("Server disconnected");return;}
                 if(e.kind==net::Event::frame) {
-                    receiveState(link,e.bytes,decoder,decoded,cache);
+                    receiveState(link,e.bytes,decoder,cache);
                     last=Clock::now();
                 }
             }

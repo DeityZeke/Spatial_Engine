@@ -61,6 +61,7 @@ struct View {
 void run(std::vector<std::unique_ptr<Terrain>> &copies,Oracle &oracle,unsigned count,
          bool wet,bool split,bool stall,bool sharedPlans) {
     Options options;
+    options.regional=false; // Compare complete images with the original global oracle.
     options.sharedPlans=sharedPlans;
     Authority world(options);
     std::vector<View> views;

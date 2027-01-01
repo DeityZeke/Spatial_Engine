@@ -36,6 +36,14 @@ void checkSite(records::View bytes) {
 }
 }
 
+save::Bytes WorldImage::encodeWater(const TerrainWater &w) const {
+    return w.checkpoint(ground);
+}
+std::shared_ptr<const TerrainWater> WorldImage::decodeWater(records::View bytes) const {
+    checkSite(bytes);
+    return std::make_shared<const TerrainWater>(TerrainWater::restore(bytes,ground));
+}
+
 bool WorldImage::supports(const Terrain &t) {
     // Historical imports must not quietly discard other physical edits.
     if(!recipe(t) || !t.layers->cuts().empty() || !t.district || !t.district->wedges() ||
@@ -60,15 +68,23 @@ bool WorldImage::supports(const Terrain &t) {
            !u.crown->placed() && !u.crown->excavated();
 }
 
-WorldImage::Ptr WorldImage::capture(const Terrain &t) {
+WorldImage::Ptr WorldImage::capture(const Terrain &t,bool headers) {
     valid(supports(t));
     auto image=std::shared_ptr<WorldImage>(new WorldImage);
     image->ground=t.ground;
     image->cuts=t.cuts;
-    image->water=t.water;
+    if(!headers)image->water=t.water;
     image->paused=t.paused;
     auto &h=image->timber;
-    h=t.timber;
+    if(headers) {
+        h.changes=t.timber.changes;
+        h.detached=t.timber.detached;
+        h.strokes=t.timber.strokes;
+        h.logChanges=t.timber.logChanges;
+        h.foliage.trees=t.timber.foliage.trees;
+        h.foliage.windMode=t.timber.foliage.windMode;
+        h.foliage.changes=t.timber.foliage.changes;
+    } else h=t.timber;
     // Do not pin any of the authority's derived indexes in the mailbox.
     h.stems.reset();
     h.resting.reset();
@@ -133,7 +149,7 @@ WorldBasis::WorldBasis(Terrain &t)
         return *t.formation();
     }()) {}
 
-WorldImage::Ptr WorldImage::decode(records::View bytes,const WorldBasis &basis) {
+WorldImage::Ptr WorldImage::decode(records::View bytes,const WorldBasis &basis,bool headers) {
     valid(bytes.size()<=limit);
     auto r=records::openChecked(bytes,save::Budget::largeField);
     unsigned seed=basis.seed;
@@ -159,6 +175,7 @@ WorldImage::Ptr WorldImage::decode(records::View bytes,const WorldBasis &basis) 
     }
     auto wet=r.take(r.get());
     if(!wet.empty()) {
+        valid(!headers);
         checkSite(wet);
         image->water=TerrainWater::restore(wet,g);
     }
@@ -170,7 +187,7 @@ WorldImage::Ptr WorldImage::decode(records::View bytes,const WorldBasis &basis) 
         const auto &stand=basis.stand;
         if(!wood.empty())h=Harvest::read(wood,seed,*stand);
         if(!litter.empty()) {
-            f=LeafFall::read(litter,seed,*stand,h);
+            f=LeafFall::unpack(litter,seed,*stand,h,headers);
             for(auto &[key,log]:h.detached)log.leaves-=f.missing(key,log.pieces);
             for(auto &c:f.debris)if(c.resting) {
                 c.normal=r.vec();

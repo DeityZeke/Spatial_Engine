@@ -192,6 +192,19 @@ void LeafFall::write(records::Writer &out) const {
     }
 }
 LeafFall LeafFall::read(records::View bytes,unsigned seed,const forest::Stand &stand,const Harvest &h) {
+    return unpack(bytes,seed,stand,h,false);
+}
+LeafCloud LeafFall::projected(const Harvest &h,Id key,unsigned group) const {
+    auto it=trees.find(key);
+    valid(it!=trees.end() && group<128 && group/32>=it->second.first);
+    auto log=h.logs().find(key);
+    auto retired=h.cut(key).stage!=Harvest::stump?0:log==h.logs().end()?4:4-log->second.pieces;
+    valid(group/32<retired || waveOf(group)<it->second.waves);
+    auto c=cloud(key,group);
+    valid(c.count!=0);
+    return c;
+}
+LeafFall LeafFall::unpack(records::View bytes,unsigned seed,const forest::Stand &stand,const Harvest &h,bool headers) {
     records::Reader r{bytes};
     LeafFall result;
     result.clock=r.wide();
@@ -223,6 +236,10 @@ LeafFall LeafFall::read(records::View bytes,unsigned seed,const forest::Stand &s
         ++found;
     }
     valid(found==n);
+    if(headers) {
+        valid(r.rest.empty());
+        return result;
+    }
     while(!r.rest.empty()) {
         Id key=(Id(seed)<<32)|r.get();
         auto code=r.get(),group=code&127;

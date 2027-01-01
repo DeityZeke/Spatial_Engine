@@ -17,6 +17,7 @@ struct LeafCloud {
     spatial::Vec normal{0,1,0};
     std::uint64_t tree{};
     unsigned group{};
+    bool operator==(const LeafCloud &) const=default;
 };
 
 class LeafFall {
@@ -52,6 +53,9 @@ public:
     static LeafFall read(spatial::records::View,unsigned seed,const forest::Stand &,const Harvest &);
 private:
     friend struct WorldImage;
+    // Only observer headers can omit the complete set of released groups.
+    static LeafFall unpack(spatial::records::View,unsigned,const forest::Stand &,const Harvest &,bool headers);
+    LeafCloud projected(const Harvest &,Id,unsigned group) const;
     friend class Harvest;
     friend class Terrain;
     void fit(const Terrain &,LeafCloud &) const;

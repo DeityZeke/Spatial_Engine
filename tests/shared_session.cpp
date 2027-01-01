@@ -66,11 +66,26 @@ void direct(Options config,Terrain &one,Terrain &two) {
     a.act(Action::oak);step();
     check(a.client.frame->nearby->size()==1 && b.client.frame->nearby->size()==1);
     a.act(Action::shake);step();a.expect(Action::shake);
-    check(two.timber.foliage.released()>0);
+    auto released=one.timber.foliage.released();
+    check(released && two.timber.foliage.released()==0);
+    check(!two.timber.foliage.sources().empty());
+    auto frozen=a.client.frame;
+    b.act(Action::oak);step();
+    check(b.client.frame->stamp.revision==frozen->stamp.revision &&
+          b.client.frame->fields.pages==frozen->fields.pages && two.timber.foliage.released()==released);
+    b.act(Action::plot);step();
+    check(two.timber.foliage.clouds().empty());
     for(int i=0;i<4;++i){a.act(Action::chop);step();a.expect(Action::chop);}
     check(two.timber.logs().size()==1 && two.timber.stock()>0.);
     a.act(Action::water);step();a.act(Action::pour);step();
-    check(two.liquid() && two.liquid()->balance().supply<two.liquid()->capacityKg());
+    check(one.liquid() && !two.liquid() && b.client.frame->fields.litres==12000.);
+    auto wet=a.client.frame;
+    b.act(Action::water);step();
+    check(b.client.frame->stamp.revision==wet->stamp.revision &&
+          b.client.frame->fields.water==wet->fields.water && two.liquid());
+    a.act(Action::plot);step();check(!one.liquid() && two.liquid());
+    a.act(Action::water);step();
+    check(one.liquid() && one.liquid()->checkpoint(one.world())==world.world().liquid()->checkpoint(world.world().world()));
     a.act(Action::save);step();a.expect(Action::save);
     a.act(Action::recover);step();check(!two.liquid());
     // Immutable observation survives mutation and participant retirement.
@@ -115,19 +130,20 @@ void network(Options config,Terrain &one,Terrain &two) {
     Remote first(server.port(),one);
     Viewer a{Client(first.channel()),one,{}};
     wait([&]{return a.read();});
-    check(a.client.frame->admin && one.liquid() && one.timber.logs().size()==1 && one.paused);
+    check(a.client.frame->admin && !one.liquid() && a.client.frame->fields.litres==12000. && one.timber.logs().size()==1 && one.paused);
     Id retired{};
     {
         Remote other(server.port(),two);
         Viewer b{Client(other.channel()),two,{}};
         wait([&]{a.read();b.read();return b.client.frame && a.client.frame->population==2;});
         retired=b.client.frame->self.id;
-        check(!b.client.frame->admin && two.liquid() && two.timber.logs().size()==1);
+        check(!b.client.frame->admin && !two.liquid() && b.client.frame->fields.litres==12000. && two.timber.logs().size()==1);
         check(server.encodes()==1);
         // Hold the reader with no application acknowledgement through a burst.
         auto before=host.metrics().physical;
         a.act(Action::water);
         wait([&]{return a.read() && a.client.result && a.client.result->action==Action::water;});
+        check(one.liquid() && one.timber.foliage.clouds().empty());
         a.act(Action::recover);a.act(Action::pause);
         wait([&]{a.read();return !one.paused && !one.liquid() && host.metrics().physical>=before+18;});
         check(server.baselines()>0 && !b.client.channel()->closed);
@@ -147,6 +163,15 @@ void network(Options config,Terrain &one,Terrain &two) {
     Viewer c{Client(again.channel()),two,{}};
     wait([&]{a.read();return c.read();});
     check(c.client.frame->self.id>retired && !c.client.frame->admin && !two.liquid());
+    // A new generation must not inherit water or clouds from the previous visit.
+    auto generation=a.client.frame->stamp.generation;
+    a.act(Action::load);
+    wait([&]{a.read();c.read();return a.client.frame->stamp.generation>generation &&
+        a.client.frame->stamp.generation==c.client.frame->stamp.generation;});
+    check(!one.liquid() && !two.liquid() && one.paused && c.client.frame->fields.litres==12000.);
+    a.act(Action::water);c.act(Action::oak);
+    wait([&]{a.read();c.read();return one.liquid() && !two.timber.foliage.clouds().empty();});
+    check(!two.liquid() && one.timber.foliage.clouds().empty());
     // Bad recipe and fabricated acknowledgement must close only the sender.
     for(bool badRecipe:{true,false}) {
         net::Transport bogus;

@@ -1,5 +1,4 @@
 #include "shared_world.hpp"
-#include "world_image.hpp"
 #include "harvest_view.hpp"
 #include <algorithm>
 #include <chrono>
@@ -109,7 +108,7 @@ Authority::Authority(Options config):options(std::move(config)) {
 }
 void Authority::save() const {
     records::Writer w;
-    w.put(magic);w.put(protocol);w.put(recipe);w.put(options.seed);
+    w.put(magic);w.put(saveVersion);w.put(recipe);w.put(options.seed);
     w.wide(counters.physical);
     // Ordinary survey checkpoints contain one observer. A server has none.
     auto bytes=land->checkpoint(Walker{{-205.5,62,-17},0,-1.2});
@@ -122,19 +121,22 @@ void Authority::load() {
     auto start=Clock::now();
     auto bytes=save::read(options.file,budget);
     auto r=records::openChecked(bytes,budget);
-    records::valid(r.get()==magic && r.get()==protocol && r.get()==recipe && r.get()==options.seed);
+    records::valid(r.get()==magic && r.get()==saveVersion && r.get()==recipe && r.get()==options.seed);
     Id physical=r.wide();
     Walker ignored;
     auto next=std::make_unique<Terrain>(Terrain::restore(r.rest,ignored));
     records::valid(next->world().regionSeed()==options.seed && WorldImage::supports(*next));
     records::valid(next->removed().size()<=8192 && next->timber.entries().size()<=4096 && next->timber.foliage.clouds().size()<=64000);
     next->stand();
-    auto prepared=WorldImage::capture(*next);
+    auto prepared=WorldImage::capture(*next,options.regional);
+    LocalFields local;
+    if(options.regional)WorldImage::refresh(local,*next,true,true);
     land=std::move(next);
     source=std::move(prepared);
     counters.physical=physical;
     ++generation;++revision;++counters.captures;
-    dirty=false;
+    fields=std::move(local);
+    structure=wet=leaves=false;
     for(auto &seat:seats) {
         travel(seat,Action::plot);
         seat.proof={};
@@ -245,17 +247,25 @@ Verdict Authority::execute(Seat &s,const Command &c) {
         return accepted;
     default:return invalid;
     }
-    dirty=true;
+    if(c.action==Action::pour || c.action==Action::recover)wet=true;
+    else {
+        structure=true;
+        // Water checkpoints bind the exact geological revision.
+        wet|=c.action==Action::cut || c.action==Action::restore;
+        leaves|=c.action==Action::shake || c.action==Action::chop;
+    }
     return accepted;
 }
 
 void Authority::simulate() {
     auto &t=*land;
-    auto logs=t.timber.logRevision(),leaves=t.timber.foliage.revision();
+    auto logs=t.timber.logRevision(),fall=t.timber.foliage.revision();
     bool moving=t.liquid() && t.liquid()->active();
     t.advance(true);
     ++counters.physical;
-    dirty|=moving || logs!=t.timber.logRevision() || leaves!=t.timber.foliage.revision();
+    wet|=moving;
+    structure|=logs!=t.timber.logRevision();
+    leaves|=fall!=t.timber.foliage.revision();
 }
 void Authority::tick() {
     auto start=Clock::now();
@@ -301,11 +311,12 @@ void Authority::timing(const CausalSchedule::Stats &c) {
 }
 void Authority::publish() {
     if(seats.empty())return;
-    if(dirty) {
+    if(structure || wet || leaves) {
         auto start=Clock::now();
-        source=WorldImage::capture(*land);
+        if(structure || !options.regional)source=WorldImage::capture(*land,options.regional);
+        if(options.regional)WorldImage::refresh(fields,*land,wet,leaves);
         ++revision;++counters.captures;
-        dirty=false;
+        structure=wet=leaves=false;
         counters.captureUs+=elapsed(start);
     }
     ++serial;
@@ -330,6 +341,8 @@ void Authority::publish() {
         f->tick=counters.ticks;f->physical=counters.physical;f->debt=counters.debt;
         f->self={s.id,s.visit,s.pose};f->admin=s.admin;f->population=counters.population;
         f->nearby=plan;f->image=source;
+        f->regional=options.regional;
+        if(options.regional)f->fields=fields.select(s.pose);
         s.link->deliver(std::move(f),s.receipts);
         s.receipts.clear();
         ++counters.projections;
@@ -414,7 +427,9 @@ bool Client::apply(Terrain &t,Walker &w) {
     auto &f=batch.frame;
     if(!f || (frame && f->stamp.serial<=frame->stamp.serial))return false;
     bool reset=!frame || f->stamp.generation!=frame->stamp.generation;
-    if(reset || f->stamp.revision!=frame->stamp.revision)f->image->apply(t);
+    bool changed=reset || f->image!=frame->image;
+    if(f->regional)f->image->apply(t,f->fields,changed?nullptr:&frame->fields);
+    else if(changed)f->image->apply(t);
     if(reset)result.reset();
     if(reset || f->self.visit!=frame->self.visit)w=f->self.pose;
     else w.eye=f->self.pose.eye;

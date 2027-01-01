@@ -78,7 +78,7 @@ public:
             if(reset || old->self.visit!=f.self.visit)
                 t.exact=length(w.eye-Vec{-205,52,-15})<30.;
             if(reset){g.logPacket.clear();g.litterView.clear();}
-            if(reset || f.stamp.revision!=old->stamp.revision) {
+            if(reset || f.image!=old->image) {
                 auto stand=t.stand();
                 std::map<unsigned,unsigned> tags;
                 auto tag=[&](Id id,unsigned i) {
@@ -127,7 +127,7 @@ public:
              t.paused?"Paused":"Live");
         line(14,44,cream,"Earth %u m3    Timber %.3f m3    Logs %u    Water %.1f L",
              unsigned(t.removed().size()),t.timber.stock(),unsigned(t.timber.logs().size()),
-             t.liquid()?t.liquid()->capacityKg()-t.liquid()->balance().supply:0.);
+             f->fields.litres);
         line(730,14,cream,"World %llu    Step %llu",u(f->stamp.generation),u(f->physical));
         if(f->debt)line(730,44,sand,"Behind %llu steps",u(f->debt));
         if(busy)line(14,74,sand,"%s","Command queue full");

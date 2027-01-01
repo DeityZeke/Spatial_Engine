@@ -8,11 +8,20 @@ namespace clearing::shared {
 int runServer(int argc,char **argv);
 inline constexpr std::uint16_t defaultPort=37641;
 
+// Only the last sent manifest survives per peer. It is ineligible as a
+// baseline until the application acknowledges the exact outstanding proof.
+struct EncodedPage {
+    std::shared_ptr<const void> source;
+    std::shared_ptr<const save::Bytes> bytes;
+};
+using Manifest=std::map<unsigned,EncodedPage>;
+
 // Server sockets and encoders have a single owner independent of simulation.
 class Listener {
     struct Connection {
         Link link;
         Proof outstanding{},applied{};
+        Manifest sent;
         std::chrono::steady_clock::time_point since=std::chrono::steady_clock::now();
     };
     net::Transport wire;
@@ -20,8 +29,9 @@ class Listener {
     unsigned seed;
     bool delegate;
     std::map<net::Peer,Connection> peers;
-    Image last;
-    net::Bytes encoded;
+    // One captured revision can span many admissions and observer moves.
+    Id encodingRevision{};
+    Manifest encoded;
     Id images{},reuses{},bad{};
     void receive(Connection &,records::View);
     void publish(net::Peer,Connection &);
