@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <deque>
 #include <limits>
@@ -98,6 +99,25 @@ bool setup(Descriptor fd){
     return nonblocking(fd) && setsockopt(fd,IPPROTO_TCP,TCP_NODELAY,
                                         reinterpret_cast<const char *>(&one),sizeof(one))==0;
 }
+// A connected, nonblocking loopback datagram socket can wake either poll
+// implementation. A concurrent sender may briefly outlive the transport,
+// so it retains just this socket and its own Winsock startup reference.
+struct Wake {
+    Runtime platform;
+    Socket socket;
+    std::atomic<bool> pending{};
+    explicit Wake(Socket endpoint):socket(std::move(endpoint)){}
+
+    void signal() noexcept {
+        if(!pending.exchange(true) && ::send(socket.fd,"!",1,0)!=1)pending=false;
+    }
+    void consume() noexcept {
+        char byte;
+        // One datagram covers every signal through this exchange. A later
+        // signal sends a new one for the next poll.
+        if(::recv(socket.fd,&byte,1,0)==1)pending.exchange(false);
+    }
+};
 // Charge a partially written frame in full until its storage is released.
 // Completed inbound frames move straight to this poll's result.
 struct Channel {
@@ -177,6 +197,7 @@ struct Channel {
 
 struct Transport::Impl {
     Runtime platform;
+    std::shared_ptr<Wake> wake;
     Socket listener{invalid};
     std::uint16_t port{};
     unsigned limit=peerLimit;
@@ -272,12 +293,28 @@ Peer Transport::connect(std::string_view host,std::uint16_t port){
         fail("connect");
     return s.add(std::move(endpoint),true);
 }
+std::function<void()> Transport::waker(){
+    if(!impl->wake){
+        Socket endpoint{::socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP)};
+        auto loop=address("127.0.0.1",0);
+        auto *addr=reinterpret_cast<sockaddr *>(&loop);
+        Size size=sizeof(loop);
+        if(endpoint.fd==invalid || !nonblocking(endpoint.fd) ||
+           ::bind(endpoint.fd,addr,size) || getsockname(endpoint.fd,addr,&size) ||
+           ::connect(endpoint.fd,addr,size))return {};
+        try {impl->wake=std::make_shared<Wake>(std::move(endpoint));}
+        catch(const std::runtime_error &){return {};}
+    }
+    return [weak=std::weak_ptr<Wake>(impl->wake)]() noexcept {
+        if(auto wake=weak.lock())wake->signal();
+    };
+}
 std::vector<Event> Transport::poll(unsigned timeoutMs){
     auto &s=*impl;
     std::vector<Event> events;
     events.swap(s.pending);
-    std::array<Watch,peerLimit+1> watchers;
-    std::array<Peer,peerLimit+1> ids;
+    std::array<Watch,peerLimit+2> watchers;
+    std::array<Peer,peerLimit> ids;
     unsigned count=0;
     for(auto &[id,c]:s.channels){
         short flags=readable;
@@ -285,8 +322,10 @@ std::vector<Event> Transport::poll(unsigned timeoutMs){
         ids[count]=id;
         watchers[count++]={c.socket.fd,flags,0};
     }
+    const unsigned peers=count;
     bool listening=s.listener.fd!=invalid;
     if(listening)watchers[count++]={s.listener.fd,readable,0};
+    if(s.wake)watchers[count++]={s.wake->socket.fd,readable,0};
     int delay=events.empty()?int(std::min(timeoutMs,unsigned(std::numeric_limits<int>::max()))):0;
     if(!count){
         if(delay)std::this_thread::sleep_for(std::chrono::milliseconds(delay));
@@ -298,12 +337,17 @@ std::vector<Event> Transport::poll(unsigned timeoutMs){
         fail("poll");
     }
     if(!ready)return events;
-    for(unsigned i=0;i<count-unsigned(listening);++i){
+    if(s.wake){
+        auto flags=watchers[count-1].revents;
+        if(flags&(POLLERR|POLLHUP|POLLNVAL))s.wake.reset();
+        else if(flags&readable)s.wake->consume();
+    }
+    for(unsigned i=0;i<peers;++i){
         short flags=watchers[i].revents;
         if(flags && !s.progress(ids[i],flags,events))s.drop(ids[i],events);
     }
     if(listening){
-        auto flags=watchers[count-1].revents;
+        auto flags=watchers[peers].revents;
         if(flags&(POLLERR|POLLHUP|POLLNVAL))throw std::runtime_error("listener no longer available");
         if(flags&readable)s.acceptClients(events);
     }

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <span>
 #include <string_view>
@@ -46,6 +47,11 @@ public:
     // Receive complete messages and progress writes. The timeout limits
     // readiness waiting. Busy peers have separate byte and frame quotas.
     std::vector<Event> poll(unsigned timeoutMs=0);
+    // Opt in on the owner thread. An empty function means unavailable.
+    // The returned callback may run on any thread, even after destruction.
+    // Publish work before signalling. Wakes coalesce and are best effort,
+    // so recheck the work queue after every poll and use a bounded timeout.
+    std::function<void()> waker();
     // A successful enqueue says nothing about remote application.
     bool send(Peer,std::span<const std::uint8_t>);
     // Abandon pending writes. A disconnect event follows on the next poll.

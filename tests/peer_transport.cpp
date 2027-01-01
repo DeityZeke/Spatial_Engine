@@ -13,12 +13,14 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <iostream>
 #include <numeric>
 #include <optional>
 #include <source_location>
 #include <stdexcept>
+#include <thread>
 
 namespace {
 using namespace spatial::net;
@@ -89,6 +91,79 @@ struct Raw {
 #endif
     }
 };
+
+void wakeups(){
+    using namespace std::chrono_literals;
+    std::function<void()> stale;
+    {
+        Transport service;
+        auto notify=service.waker();
+        stale=service.waker();
+        check(notify && stale);
+        // With no listener and no channels, only a wake can return early.
+        for(int i=0;i<4;++i){
+            std::atomic<bool> published{};
+            std::jthread owner([&]{
+                std::this_thread::sleep_for(15ms);
+                published=true;
+                notify();
+            });
+            auto start=Clock::now();
+            check(service.poll(2000).empty());
+            check(published && Clock::now()-start<1s);
+        }
+        {
+            std::array<std::jthread,4> posters;
+            for(auto &p:posters)p=std::jthread([&]{
+                for(int i=0;i<4096;++i)stale();
+            });
+        }
+        auto start=Clock::now();
+        check(service.poll(2000).empty() && Clock::now()-start<1s);
+        start=Clock::now();
+        check(service.poll(40).empty() && Clock::now()-start>=20ms);
+        auto stats=service.stats();
+        check(!stats.peers && !stats.framesIn && !stats.framesOut && !stats.bytesIn &&
+              !stats.bytesOut && !stats.malformed && !stats.peakQueuedBytes);
+
+        service.listen(0);
+        Raw remote(service.port());
+        notify();
+        auto id=await(service,Event::connected);
+        check(service.send(id,Bytes{5}));
+        notify();
+        within([&]{check(service.poll(50).empty());return !service.queued(id);});
+        remote.verify({1,0,0,0,5});
+        remote.bytes({1,0,0,0,6});
+        notify();
+        within([&]{
+            auto events=service.poll(50);
+            if(events.empty())return false;
+            auto &e=events.front();
+            check(events.size()==1 && e.kind==Event::frame && e.peer==id && e.bytes==Bytes{6});
+            return true;
+        });
+        stats=service.stats();
+        check(stats.peers==1 && stats.framesIn==1 && stats.framesOut==1 &&
+              stats.bytesIn==5 && stats.bytesOut==5);
+    }
+    stale();
+    // Race descriptor release with notification, then invoke the old
+    // callback while later sockets may have acquired the same handle.
+    for(int i=0;i<16;++i){
+        auto service=std::make_unique<Transport>();
+        auto notify=service->waker();
+        check(bool(notify));
+        std::jthread producer([notify](std::stop_token stop){
+            while(!stop.stop_requested())notify();
+        });
+        check(service->poll(2000).empty());
+        service.reset();
+        stale();
+        stale=notify;
+    }
+    stale();
+}
 
 void framing(){
     Transport listener;
@@ -319,6 +394,7 @@ void replay(unsigned count,bool stall,unsigned coldBytes=0){
 } // namespace
 
 int main(){
+    wakeups();
     framing();
     pressure();
     restart();
