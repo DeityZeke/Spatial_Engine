@@ -45,6 +45,9 @@ void reflectedGeometry() {
             source.put({int(id)-13,int(turn)-8,16},1|(id<<12)|(turn<<20));
             ++count;
         }
+    // The first cell is a cube. Give its positive X face an offset
+    // cylinder centre so a wrong reflection or translation is observable.
+    source.finish[{-13,-8,16}]=art::Finish{1,31,-33,1,false}.pack();
     Component part(source);
     auto axes=rotations();
     auto image=source.inspection();
@@ -64,8 +67,18 @@ void reflectedGeometry() {
         check(batch.size()==count);
         auto b=axes[i];if(mirror)b.x=b.x*-1;
         std::map<Key,unsigned> cells;
-        for(auto &[address,prior,word]:batch)
-            check(!prior && cells.emplace(address,word).second);
+        unsigned finished=0;
+        for(auto &e:batch) {
+            check(!e.before && cells.emplace(e.p,e.after).second);
+            if(!e.nextFinish)continue;
+            ++finished;
+            auto f=art::Finish::read(e.nextFinish);
+            Vec centre{e.p[0]+.5,e.p[1]+.5,e.p[2]+.5};
+            Vec expected=b.rotate({4.5,0,1});
+            auto lit=f.normal(centre+b.x*.5,b.x);
+            check(length(lit-expected*(1./length(expected)))<1.e-9);
+        }
+        check(finished==1);
         auto range=b.rotate({double(art::shapeNames.size()-1),23,0});
         source.each([&](Key key,unsigned original) {
             auto local=b.rotate({double(key[0]+13),double(key[1]+8),0});

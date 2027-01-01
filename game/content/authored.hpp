@@ -1,6 +1,7 @@
 #pragma once
 
 #include "inspection.hpp"
+#include "spatial.hpp"
 
 namespace clearing::authored {
 // Shared maker and game admission contract for full MVX1. Palette indices
@@ -18,14 +19,28 @@ inline constexpr std::array<const char *,25> names{
 // Index is the template ID from spatial::cellPlanes. Rounded shapes are
 // convex cuts with planar facets. Slab fractions denote occupied height.
 inline constexpr unsigned legacyShapes=15;
-inline constexpr std::array<const char *,21> shapeNames{
+inline constexpr std::array<const char *,25> shapeNames{
     "Cube","Half slab","Wedge","Corner ramp","Bevel","Round edge","Round corner",
     "Low ramp","Corner cut","1/8 slab","2/8 slab","3/8 slab","5/8 slab","6/8 slab","7/8 slab",
-    "High ramp","Quarter disk","Disk side","Disk corner","Simplex","Tri bevel"};
+    "High ramp","Quarter disk","Disk side","Disk corner","Simplex","Tri bevel","Incline 1","Incline 2","Incline 3","Incline 4"};
 unsigned turn(unsigned orientation,unsigned axis);
 unsigned shade(unsigned rgb,mvx::Key localCell);
 
+// An explicitly selected face on a cylindrical section. Coordinates are
+// twice the centre on the two transverse axes, in cyclic order.
+struct Finish {
+    int axis,u,v,face;
+    bool inner;
+    unsigned pack() const;
+    static Finish read(unsigned);
+    spatial::Vec normal(spatial::Vec position,spatial::Vec geometric) const;
+};
 struct Object {
+    std::map<mvx::Key,unsigned> finish;
+    unsigned treatment(mvx::Key p) const {
+        auto it=finish.find(p);
+        return it==finish.end()?0:it->second;
+    }
     std::map<mvx::Key,mvx::Block> chunks;
     unsigned cells{};
     unsigned scale=128;
@@ -39,6 +54,8 @@ struct Object {
     unsigned at(mvx::Key p) const;
     void put(mvx::Key p,unsigned word);
     inspection::Assets inspection() const;
+    inspection::Assets display() const;
+    void validateFinish() const;
     template<class F> void each(F fn) const {
         for(auto &[k,b]:chunks)
             for(int i=0;i<4096;++i)if(b[i])

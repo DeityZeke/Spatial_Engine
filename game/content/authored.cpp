@@ -58,15 +58,15 @@ std::string header(const Object &obj) {
     s+=R"(],"pivot":{"position":[0,0,0],"orientationEulerXYZDegrees":[0,0,0]},"chunkSize":16,"chunkCount":)";
     s+=std::to_string(obj.chunks.size());
     // Keep the historical header byte-for-byte when all occupied words fit.
-    bool modular=std::ranges::any_of(obj.chunks,[](auto &entry) {
-        return std::ranges::any_of(entry.second,[](unsigned w){return ((w>>12)&255)>=legacyShapes;});
-    });
-    s+=modular?R"(,"shapeLibrary":"spatial-modular-v1")":R"(,"shapeLibrary":"microvoxel-studio-v2")";
+    unsigned largest=0;
+    obj.each([&](Key,unsigned v){largest=std::max(largest,(v>>12)&255);});
+    s+=largest>=21?R"(,"shapeLibrary":"spatial-shaped-v1")":largest>=legacyShapes?R"(,"shapeLibrary":"spatial-modular-v1")":R"(,"shapeLibrary":"microvoxel-studio-v2")";
     s+=R"(,"orientationLibrary":"cube-rotations-bfs-xyz-v1","mode":"full")";
     if(obj.variation)s+=R"(,"variation":true)";
+    if(!obj.finish.empty())s+=R"(,"finish":"side-v1")";
     return s+"}";
 }
-unsigned metadata(Object &obj,View h,unsigned &shapes) {
+unsigned metadata(Object &obj,View h,unsigned &shapes,bool &finished) {
     auto consume=[&](View literal) {
         if(!h.starts_with(literal))return false;
         h.remove_prefix(literal.size());
@@ -109,10 +109,12 @@ unsigned metadata(Object &obj,View h,unsigned &shapes) {
     auto result=std::from_chars(h.data(),h.data()+h.size(),chunks);
     check(result.ec==std::errc{} && chunks && chunks<=maxChunks && h.front()!='0',"Invalid MVX chunk count");
     h.remove_prefix(result.ptr-h.data());
-    if(consume(R"(,"shapeLibrary":"spatial-modular-v1")"))shapes=shapeNames.size();
+    if(consume(R"(,"shapeLibrary":"spatial-shaped-v1")"))shapes=shapeNames.size();
+    else if(consume(R"(,"shapeLibrary":"spatial-modular-v1")"))shapes=21;
     else expect(R"(,"shapeLibrary":"microvoxel-studio-v2")");
     expect(R"(,"orientationLibrary":"cube-rotations-bfs-xyz-v1","mode":"full")");
     obj.variation=consume(R"(,"variation":true)");
+    finished=consume(R"(,"finish":"side-v1")");
     check(h=="}","Unsupported additional MVX metadata");
     return chunks;
 }
@@ -167,11 +169,66 @@ void Object::put(mvx::Key p,unsigned word) {
     auto &v=it->second[offset(p)];
     if(!v && word){check(cells<maxCells,"Cell budget exhausted");++cells;}
     if(v && !word)--cells;
+    if((v^word)&~4095u || !word)finish.erase(p);
     v=word;
     if(!word && std::ranges::none_of(it->second,[](auto x){return x!=0;}))chunks.erase(it);
 }
 inspection::Assets Object::inspection() const {
     return inspection::sculpt(chunks,palette,scale);
+}
+
+unsigned Finish::pack() const {
+    check(axis>=0 && axis<3 && u>=-1024 && u<1024 && v>=-1024 && v<1024 &&
+          face>=0 && face<=6,"Invalid side finish");
+    return 0x10000000u|unsigned(u+1024)|(unsigned(v+1024)<<11)|(axis<<22)|(face<<24)|(inner<<27);
+}
+Finish Finish::read(unsigned bits) {
+    Finish f{int((bits>>22)&3),int(bits&2047)-1024,int((bits>>11)&2047)-1024,
+             int((bits>>24)&7),bool((bits>>27)&1)};
+    check(f.pack()==bits,"Invalid side description");
+    return f;
+}
+spatial::Vec Finish::normal(spatial::Vec p,spatial::Vec n) const {
+    if(std::abs(n[axis])>.0001)return n;
+    int side=6;
+    for(int i=0;i<3;++i)if(std::abs(n[i])>.99999)side=2*i+(n[i]>0);
+    if(side!=face)return n;
+    double q[]{p.x,p.y,p.z};
+    q[axis]=0;q[(axis+1)%3]-=u*.5;q[(axis+2)%3]-=v*.5;
+    p={q[0],q[1],q[2]};
+    double l=spatial::length(p);
+    if(l<1e-6)return n;
+    auto adjusted=p*((inner?-1.:1.)/l);
+    return dot(n,adjusted)>.86?adjusted:n;
+}
+void Object::validateFinish() const {
+    check(finish.size()<=131072,"Finish exceeds 131072 cells");
+    std::set<unsigned> types;
+    for(auto &[p,value]:finish) {
+        auto f=Finish::read(value);
+        auto w=at(p);
+        check(w && (f.face<6 || (w&0xff000)),"Finish without matching geometry");
+        types.insert(value);
+        check(types.size()<=127,"Too many distinct surface treatments");
+    }
+}
+// The physical inspection stream is untouched. Only the shared display
+// renderer consumes the high seven bits and unused palette entries.
+inspection::Assets Object::display() const {
+    auto image=inspection();
+    if(finish.empty())return image;
+    validateFinish();
+    auto &w=image.words;
+    std::map<unsigned,unsigned> ids;
+    for(auto &[p,value]:finish) {
+        auto id=ids.try_emplace(value,unsigned(ids.size()+1)).first->second;
+        w.at(w[7]+32+id)=value;
+        auto k=chunk(p);
+        for(int a=0;a<3;++a)k[a]-=int32_t(w[a])/16;
+        auto base=w.at(w[7]+256+k[0]+w[4]*(k[1]+w[5]*k[2]));
+        w.at(base+offset(p))|=id<<25;
+    }
+    return image;
 }
 
 mvx::Bytes serialize(const Object &obj) {
@@ -208,6 +265,26 @@ mvx::Bytes serialize(const Object &obj) {
     }
     for(auto &[key,b]:obj.chunks)if(!written.contains(key))write(key,b);
     check(count==obj.cells,"Inconsistent MVX cell count");
+    obj.validateFinish();
+    if(!obj.finish.empty()) {
+        // Use the spare five address bits for a vertical run of 1..32
+        // cells. Sorted start coordinates give deterministic output.
+        size_t at=out.size();
+        put(0);
+        unsigned runs=0;
+        std::map<std::pair<int,int>,int> through;
+        for(auto &[p,f]:obj.finish) {
+            auto column=std::pair{p[0],p[2]};
+            if(auto it=through.find(column);it!=through.end() && p[1]<it->second)continue;
+            unsigned n=1;
+            while(n<32 && obj.treatment({p[0],p[1]+int(n),p[2]})==f)++n;
+            through[column]=p[1]+int(n);
+            put(unsigned(p[0]+256)|((p[1]+256)<<9)|((p[2]+256)<<18)|((n-1)<<27));
+            put(f);
+            ++runs;
+        }
+        for(int i=0;i<4;++i)out[at+i]=uint8_t(runs>>(8*i));
+    }
     return out;
 }
 Object decode(const mvx::Bytes &bytes) {
@@ -217,7 +294,8 @@ Object decode(const mvx::Bytes &bytes) {
     check(n<8192 && n<=bytes.size()-8,"Invalid MVX header length");
     Object obj;
     unsigned shapes=legacyShapes;
-    auto chunks=metadata(obj,{reinterpret_cast<const char *>(bytes.data()+8),n},shapes);
+    bool finished=false;
+    auto chunks=metadata(obj,{reinterpret_cast<const char *>(bytes.data()+8),n},shapes,finished);
     r.pos+=n;
     obj.sourceOrder.reserve(chunks);
     while(chunks--) {
@@ -227,6 +305,18 @@ Object decode(const mvx::Bytes &bytes) {
         check(obj.cells<=maxCells && obj.chunks.emplace(k,std::move(block)).second,
               "Duplicate MVX chunk or too many cells");
         obj.sourceOrder.push_back(k);
+    }
+    if(finished) {
+        auto count=r.read();
+        check(count && count<=131072 && count<=obj.cells,"Invalid finish count");
+        while(count--) {
+            unsigned k=r.read();
+            Key p{int(k&511)-256,int((k>>9)&511)-256,int((k>>18)&511)-256};
+            auto f=r.read();
+            for(unsigned i=0;i<=k>>27;++i,++p[1])
+                check(obj.finish.size()<131072 && obj.finish.emplace(p,f).second,"Invalid or repeated finish cell");
+        }
+        obj.validateFinish();
     }
     check(r.pos==bytes.size(),"Unsupported trailing MVX data");
     return obj;

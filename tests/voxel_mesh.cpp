@@ -120,7 +120,7 @@ void templates() {
     for(unsigned s=0;s<art::shapeNames.size();++s)for(unsigned r=0;r<24;++r)
         obj.put({int(r)-12,int(s)-7,-1},(r<<20)|(s<<12)|19);
     auto extended=encode(obj);
-    View tag="spatial-modular-v1";
+    View tag="spatial-shaped-v1";
     auto first=std::search(extended.begin(),extended.end(),tag.begin(),tag.end());
     check(first!=extended.end());
     auto copy=decodeAsset(extended);
@@ -135,7 +135,7 @@ void templates() {
     check(copy.labels==obj.labels && copy.palette==obj.palette && copy.name==obj.name);
     auto image=copy.inspection();
     check(image.shaped[0]==(art::shapeNames.size()-1)*24 && image.words[3]==256);
-    constexpr unsigned cuts[]={0,1,1,2,1,5,16,1,1,1,1,1,1,1,1,1,4,2,4,1,3};
+    constexpr unsigned cuts[]={0,1,1,2,1,5,16,1,1,1,1,1,1,1,1,1,4,2,4,1,3,1,1,1,1};
     for(unsigned s=0;s<art::shapeNames.size();++s)for(unsigned r=0;r<24;++r) {
         auto a=clearing::inspection::planes(image.words,(s<<12)|(r<<20)|19);
         check(image.words[a]==cuts[s]);
@@ -160,7 +160,7 @@ void templates() {
     }
     reject([&]{art::turn(24,0);});
     reject([&]{art::turn(0,3);});
-    for(unsigned word:{0x1000u,0x15001u,(24u<<20)|1,0x80000001u,4095u})
+    for(unsigned word:{0x1000u,0x19001u,(24u<<20)|1,0x80000001u,4095u})
         reject([&]{copy.put({0,0,0},word);});
     check(copy.chunks==obj.chunks);
     copy.scale=127;

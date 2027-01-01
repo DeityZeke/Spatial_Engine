@@ -1,4 +1,4 @@
-# Add a thirteenth physical definition in a private test package.
+# Add a twenty-fifth physical definition in a private test package.
 param([string]$Build='build-unified')
 $ErrorActionPreference='Stop'
 $dir=New-Item -ItemType Directory -Path (Join-Path $Build ('catalogue-'+[guid]::NewGuid()))
@@ -8,9 +8,9 @@ Push-Location -LiteralPath $dir.FullName
 try {
     $path=(Resolve-Path 'objects/materials.txt').Path
     $manifest=[IO.File]::ReadAllText($path).Replace([string][char]13,'')
-    if(!$manifest.StartsWith("MATERIALS1 12`n") -or !$manifest.Contains("FOCUS1 ")){throw 'Unexpected stock catalogue'}
+    if(!$manifest.StartsWith("MATERIALS1 24`n") -or !$manifest.Contains("FOCUS1 ")){throw 'Unexpected stock catalogue'}
     Copy-Item -LiteralPath objects/parts/handle.mvx -Destination objects/grip.mvx
-    $larger=$manifest.Replace('MATERIALS1 12','MATERIALS1 13').Replace('FOCUS1 ',"grip.mvx 1 20 ceramic`nFOCUS1 ")
+    $larger=$manifest.Replace('MATERIALS1 24','MATERIALS1 25').Replace('FOCUS1 ',"grip.mvx 1 20 ceramic`nFOCUS1 ")
     [IO.File]::WriteAllText($path,$larger)
     & .\material_scene_tests.exe
     if($LASTEXITCODE){throw 'Additional component rejected'}

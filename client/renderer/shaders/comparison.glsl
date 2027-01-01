@@ -27,6 +27,7 @@ bool authoredRay(vec3 o,vec3 d,bool shadow,inout Hit h) {
         if(volume(quarterTurn(o-offset,inverseYaw),safeDirection(quarterTurn(d,inverseYaw)),vec4(0),shadow,h)){
             if(shadow)return true;
             h.normal=quarterTurn(h.normal,yaw);
+            h.geometric=quarterTurn(h.geometric,yaw);
             found=true;
         }
     }
@@ -42,7 +43,7 @@ vec3 objectSurface(vec3 behind,vec3 d,inout float depth) {
     h.t=limit;
     if(!authoredRay(o,d,false,h))return behind;
     depth=h.t;
-    vec3 n=h.normal,p=o+d*h.t+n*.00004;
+    vec3 n=h.normal,p=o+d*h.t+h.geometric*.00004;
     float diffuse=max(0.,dot(n,sun));
     Hit shadow;shadow.t=16.;
     vec3 ignore;
@@ -61,7 +62,7 @@ vec3 comparisonScene(vec3 d,inout float hit) {
         vec3 normal=sampleHit.normal;
         float diffuse=max(0.,dot(normal,lamp));
         Hit shadow; shadow.t=16.;
-        if(diffuse>0. && authoredRay(eye+d*hit+normal*.00004,lamp,true,shadow))diffuse=0.;
+        if(diffuse>0. && authoredRay(eye+d*hit+sampleHit.geometric*.00004,lamp,true,shadow))diffuse=0.;
         return sampleHit.albedo*(.69+.18*normal.y+.42*diffuse-.15*normal.x)*sampleHit.ao;
     }
     if(index==(reserved>>2)) {

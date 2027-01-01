@@ -1,4 +1,5 @@
 #include "voxel_mesh.hpp"
+#include "voxel_components.hpp"
 #include "voxel_profiles.hpp"
 #include "authored_scene.hpp"
 #include <bit>
@@ -8,6 +9,7 @@
 #include <random>
 #include <source_location>
 #include <set>
+#include "ordinary_allocations.inl"
 
 namespace {
 using namespace voxel;
@@ -103,6 +105,8 @@ void crossings() {
     check(i==skin.size());
 }
 #include "voxel_profiles.inl"
+#include "voxel_shaping.inl"
+#include "shaping.inl"
 void assemblyControls(const Path &folder) {
     bool connected=true;
     for(std::string name:{"mug","stool","flower","arch","rod","taper","knob","sections","leg","leaf","stem","petal","handle"}) {
@@ -198,6 +202,8 @@ int main(int argc,char **argv) try {
     crossings();
     if(argc==3 && View(argv[1])=="--profile")profile(argv[2]);
     else if(argc==3 && View(argv[1])=="--assemblies")assemblyControls(argv[2]);
+    else if(argc==3 && View(argv[1])=="--finish-profile")finishProfile(argv[2]);
+    else if(argc==3 && View(argv[1])=="--shaping")shapingControls(argv[2]);
     else if(argc==2 && View(argv[1])=="--edits")localChanges(true);
     else {
         localChanges(false);

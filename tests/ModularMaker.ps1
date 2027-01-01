@@ -25,7 +25,9 @@ function Select-SavedPart([string]$name) {
 foreach($item in $Design.Split(',')) {
     $output=Join-Path $dir "$item.mvx"
     if(Test-Path -LiteralPath $output){throw "Output exists $output"}
-    Start-Maker
+    if($item -in 'glazed','half-glaze'){Start-Maker (Resolve-Path "$PSScriptRoot/../game/content/objects/mug-mod.mvx").Path}
+    elseif($item -eq 'seat'){Start-Maker (Resolve-Path "$PSScriptRoot/../game/content/objects/stool-mod.mvx").Path}
+    else{Start-Maker}
     Write-Host "Creating $item"
     if($item -in 'mug','flower','leaf','petal','stem','handle'){Select-MakerProfile 1 24}
     switch($item) {
@@ -119,10 +121,10 @@ foreach($item in $Design.Split(',')) {
             Set-MakerBrush 4 1 4 7 0 0
             Invoke-MakerButton 18
             Invoke-MakerButton 6
-            Invoke-MakerClick 65 150
-            Invoke-MakerClick 200 150
+            Invoke-MakerClick 65 183
+            Invoke-MakerClick 200 183
             Save-MakerImage 'compact'
-            Invoke-MakerClick 200 150
+            Invoke-MakerClick 200 183
             Invoke-MakerButton 19
         }
         stool {
@@ -214,15 +216,15 @@ foreach($item in $Design.Split(',')) {
             Select-MakerMaterial 15
             Set-MakerBrush 5 1 5 -2 53 -2
         }
-        default {throw "Unknown design $item"}
+        default {. (Join-Path $PSScriptRoot 'ShapeMaker.ps1')}
     }
     Invoke-MakerButton 6
     Save-MakerImage "$item-final"
     if($item -in 'mug','stool','rod','knob','arch','taper','flower') {
         if($item -eq 'arch'){Invoke-MakerButton 16}else{Invoke-MakerButton 18}
-        Invoke-MakerClick 200 150
+        Invoke-MakerClick 200 183
         Save-MakerImage "$item-cells"
-        Invoke-MakerClick 200 150
+        Invoke-MakerClick 200 183
     }
     Save-MakerAsset $output
     Close-Maker
@@ -230,6 +232,7 @@ foreach($item in $Design.Split(',')) {
     if($LASTEXITCODE){throw "Bad asset"}
     if($CheckExamples) {
         $expected="$PSScriptRoot/../game/content/objects/$item-mod.mvx"
+        if(!(Test-Path -LiteralPath $expected)){$expected="$PSScriptRoot/../game/content/objects/$item.mvx"}
         if(!(Test-Path -LiteralPath $expected)){$expected="$PSScriptRoot/../game/content/objects/parts/$item.mvx"}
         if((Get-FileHash -LiteralPath $output).Hash -ne (Get-FileHash -LiteralPath $expected).Hash){
             throw "Saved $item differs from the packaged MVX"

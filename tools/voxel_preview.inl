@@ -49,6 +49,7 @@ struct Skin {
     Key cell;
     const Facet *face;
     unsigned colour;
+    unsigned finish{};
 };
 using SkinList=std::vector<Skin>;
 // A complete cap against an adjacent shaped cell can be internal too.
@@ -95,13 +96,13 @@ SkinList boundary(const Object &m,const std::set<Key> *dirty=nullptr) {
             for(auto &face:hull(word)) {
                 if(face.side<6 && ((covered&(1u<<face.side))||coveredCap(face,neighbours[face.side])))continue;
                 if(result.size()>=1500000)throw std::runtime_error("Preview exceeds 1.5 million faces. Reduce the resolution.");
-                result.push_back({p,&face,colour});
+                result.push_back({p,&face,colour,m.treatment(p)});
             }
         }
     }
     return result;
 }
-struct CellEdit {Key p;unsigned before,after;};
+struct CellEdit {Key p;unsigned before,after,priorFinish{},nextFinish{};};
 using Stroke=std::vector<CellEdit>;
 // A committed preview is ordered by chunk, local cell and facet. Replace
 // only the spans affected by new words or neighbour visibility changes.
@@ -112,7 +113,11 @@ void editBoundary(Object &model,SkinList &sides,const Stroke &delta,bool reverse
     localized=localized && model.chunks.size()>=16 && delta.size()<=1024;
     for(auto &e:delta) {
         if(candidate.at(e.p)!=(reverse?e.after:e.before))throw std::runtime_error("Stale voxel edit");
+        if(candidate.treatment(e.p)!=(reverse?e.nextFinish:e.priorFinish))
+            throw std::runtime_error("Stale finish edit");
         candidate.put(e.p,reverse?e.before:e.after);
+        if(auto f=reverse?e.priorFinish:e.nextFinish)candidate.finish[e.p]=f;
+        else candidate.finish.erase(e.p);
         if(!localized)continue;
         Key k=chunk(e.p);
         dirty.insert(k);
@@ -124,6 +129,14 @@ void editBoundary(Object &model,SkinList &sides,const Stroke &delta,bool reverse
                 dirty.insert(n);
             }
         }
+    }
+    candidate.validateFinish();
+    // Only presentation changed. Retain the ordered polygons and pick IDs.
+    // A preview with no prior polygons still needs its own full boundary.
+    if(!sides.empty() && std::ranges::all_of(delta,[](auto &e){return e.before==e.after;})) {
+        model.finish.swap(candidate.finish);
+        for(auto &s:sides)s.finish=model.treatment(s.cell);
+        return;
     }
     SkinList replacement;
     if(!localized || dirty.size()*2>model.chunks.size())replacement=boundary(candidate);
@@ -160,7 +173,7 @@ struct Canvas {
         right={std::cos(yaw),0,-std::sin(yaw)};up=cross(toward,right);
         rgb.assign(w*h,background);id.assign(w*h,0);depth.assign(w*h,-1.e8f);
     }
-    void render(const Skin &s,unsigned index,bool overlay=false) {
+    void render(const Skin &s,unsigned index,bool overlay=false,bool mask=false) {
         auto n=s.face->normal;
         double facing=dot(n,toward);
         if(facing<=1.e-8)return;
@@ -176,9 +189,13 @@ struct Canvas {
             points[count++]=p;
             top=std::min(top,p.y);bottom=std::max(bottom,p.y);
         }
-        double light=.68+.15*facing+.37*dot(n,Vec{-.39,.82,.43});
-        unsigned colour=0;
-        for(int j:{0,8,16})colour|=std::min(255u,unsigned(((s.colour>>j)&255)*light))<<j;
+        auto lit=[&](Vec dir) {
+            double light=.68+.15*dot(dir,toward)+.37*dot(dir,Vec{-.39,.82,.43});
+            unsigned colour=0;
+            for(int j:{0,8,16})colour|=std::min(255u,unsigned(((s.colour>>j)&255)*light))<<j;
+            return colour;
+        };
+        unsigned colour=lit(n);
         for(int y=std::max(0,int(std::ceil(top-.5)));y<std::min(h,int(std::ceil(bottom-.5)));++y) {
             double l=1.e9,r=-1.e9,dl=0,dr=0;
             auto a=points[count-1];
@@ -197,6 +214,11 @@ struct Canvas {
                 int i=y*w+x;
                 float d=float(dl+(dr-dl)*((x+.5-l)/(r-l)));
                 if(d<depth[i]-.00001f)continue;
+                if(s.finish) {
+                    auto hit=center+right*((x+.5-w*.5)/scale)+up*((h*.5-y-.5)/scale)+toward*d;
+                    auto adjusted=art::Finish::read(s.finish).normal(hit,n);
+                    colour=mask && adjusted!=n?0x43fada:lit(adjusted);
+                }
                 depth[i]=d;
                 if(overlay)rgb[i]=((colour&0xfefefe)>>1)+((rgb[i]&0xfefefe)>>1);
                 else {rgb[i]=colour;id[i]=index;}

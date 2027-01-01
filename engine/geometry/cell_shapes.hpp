@@ -3,7 +3,7 @@
 #include <numbers>
 
 namespace spatial {
-inline constexpr unsigned cellShapeCount=21;
+inline constexpr unsigned cellShapeCount=25;
 // Native cell template cuts. The caller supplies the six cube faces,
 // orientation and scale. Inside is dot(local,normal) <= offset.
 // Template IDs and enumeration order are part of the asset contract.
@@ -49,6 +49,10 @@ template<class Emit> void cellPlanes(unsigned shape,Emit plane) {
     case 19: plane({1,1,1},-.5); break; // complement of rotated #8
     case 20: // one 1:1 chamfer for each axis pair, meeting at a vertex
         plane({1,1,0},0);plane({1,0,1},0);plane({0,1,1},0);break;
+    // Lattice phases of one 2:2:1 inclined plane, translated one
+    // integer unit between neighbouring cells of a swept section.
+    case 21: case 22: case 23: case 24:
+        plane({2,2,1},double(shape)-22.5);break;
     default:
         constexpr int eighths[]={1,2,3,5,6,7};
         plane({0,1,0},eighths[shape-9]/8.-.5);

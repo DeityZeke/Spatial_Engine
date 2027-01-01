@@ -89,13 +89,35 @@ bool clipCell(uint v,vec3 atEntry,vec3 d,inout float t,float end,inout vec3 n){
     t+=entry;
     return true;
 }
-struct Hit {float t;vec3 normal;vec3 albedo;float ao;};
+struct Hit {float t;vec3 normal;vec3 albedo;float ao;
+#ifdef SHARED_SURVEY
+    vec3 geometric;
+#endif
+};
+#ifdef SHARED_SURVEY
+vec3 finishedNormal(uint f,vec3 p,vec3 n) {
+    int axis=int(f>>22)&3;
+    if(abs(n[axis])>.0001)return n;
+    int face=6;
+    for(int i=0;i<3;i++)if(abs(n[i])>.99999)face=2*i+int(n[i]>0.);
+    if(face!=(int(f>>24)&7))return n;
+    p[axis]=0.;
+    p[(axis+1)%3]-=.5*float(int(f&2047u)-1024);
+    p[(axis+2)%3]-=.5*float(int((f>>11)&2047u)-1024);
+    if(dot(p,p)<1e-12)return n;
+    vec3 adjusted=normalize(p)*(((f>>27)&1u)!=0u?-1.:1.);
+    return dot(adjusted,n)>.86?adjusted:n;
+}
+#endif
 vec3 face(vec3 times,float t){
     return times.x==t?vec3(1,0,0):times.y==t?vec3(0,1,0):vec3(0,0,1);
 }
 float occlusion(ivec3 i,ivec3 dims,uint palette){
     if(any(lessThan(i,ivec3(0)))||any(greaterThanEqual(i,dims*16)))return 0.;
     uint v=lookup(i,dims,palette);
+#ifdef SHARED_SURVEY
+    v&=0x1ffffffu;
+#endif
     return v==0?0.:(v&0xc00ff000u)==0?1.:.5;
 }
 void surface(inout Hit hit,vec3 n,vec3 p,ivec3 cell,ivec3 dims,uint palette,uint color,bool shaped){
@@ -156,6 +178,10 @@ bool volume(vec3 origin,vec3 d,vec4 pose,bool shadow,inout Hit hit){
         vec3 times=(vec3(cell+positive)-o)*inv;
         float next=smallest(times);
         uint value=lookup(cell,dims,palette);
+#ifdef SHARED_SURVEY
+        uint finishId=value>>25;
+        value&=0x1ffffffu;
+#endif
         if(value!=0 && next>t){
             vec3 n=normal;
             float entry=t;
@@ -190,6 +216,11 @@ bool volume(vec3 origin,vec3 d,vec4 pose,bool shadow,inout Hit hit){
                 colour&=0xffffffu;
 #endif
                 surface(hit,n,p,cell,dims,palette,colour,shaped);
+#ifdef SHARED_SURVEY
+                hit.geometric=n;
+                if(finishId!=0u)
+                    hit.normal=finishedNormal(data[mvxOffset+palette+32u+finishId],p+vec3(triple(id)),n);
+#endif
                 return true;
             }
         }

@@ -7,27 +7,7 @@
 #include <random>
 #include <source_location>
 
-// Match river_mill's single-threaded ordinary allocation control. This
-// counts requested bytes during each operation, not resident set size.
-namespace requests {
-bool recording{};
-size_t count{},bytes{},fail=SIZE_MAX;
-void start(size_t fault=SIZE_MAX) {recording=true;count=bytes=0;fail=fault;}
-void stop() {recording=false;}
-}
-void *operator new(std::size_t n) {
-    if(requests::recording) {
-        requests::bytes+=n;
-        if(requests::count++==requests::fail)throw std::bad_alloc();
-    }
-    if(auto p=std::malloc(n?n:1))return p;
-    throw std::bad_alloc();
-}
-void *operator new[](std::size_t n) {return ::operator new(n);}
-void operator delete(void *p) noexcept {std::free(p);}
-void operator delete(void *p,std::size_t) noexcept {std::free(p);}
-void operator delete[](void *p) noexcept {std::free(p);}
-void operator delete[](void *p,std::size_t) noexcept {std::free(p);}
+#include "ordinary_allocations.inl"
 
 namespace {
 using namespace clearing;
@@ -94,6 +74,10 @@ void admission() {
     // authored centre and the derived native pivot differ on many cells.
     for(unsigned d=0;d<M::library().definitions.size();++d)for(unsigned turn=0;turn<4;++turn) {
         if(d==3 && turn%2==0)continue;
+        if(M::library().definitions[d].file=="terrace.mvx" && turn%2) {
+            rejects([&]{M::validate({{41,d,3.65,-2.7,turn}});});
+            continue;
+        }
         for(unsigned j=0;j<14;++j) {
             M shifted({{41,d,3.35+j*.05,-2.95,turn}});
             unchanged(shifted);
@@ -116,7 +100,9 @@ void admission() {
     auto workshop=shop.view(yard().eye,1);
     auto parts=workshopParts(workshop);
     check(workshop.visible && !parts.empty());
-    for(auto layout:{plan,stoves(),M::readPlan(Bay::folder()/"compare.plan"),M::readPlan(Bay::folder()/"forms.plan")}) {
+    for(auto layout:{plan,stoves(),M::readPlan(Bay::folder()/"compare.plan"),M::readPlan(Bay::folder()/"forms.plan"),
+                     M::readPlan(Bay::folder()/"finishes.plan"),M::readPlan(Bay::folder()/"shaping.plan"),
+                     M::readPlan(Bay::folder()/"furniture.plan"),M::readPlan(Bay::folder()/"patio.plan")}) {
         M pieces(layout);
         for(unsigned k=0;k<layout.size();++k) {
             auto view=pieces.view(1);
@@ -361,6 +347,30 @@ int main(int argc,char **argv) try {
     cycle(M::defaults());
     cycle(M::readPlan(Bay::folder()/"c3i.plan"));
     cycle(stoves());
+    // Apply the same physical request to each finish at the very same pose.
+    // All three must hit and debit exactly the same occupied material.
+    auto variants=M::readPlan(Bay::folder()/"finishes.plan");
+    check(variants.size()==3);
+    std::optional<Bay::Hit> reference;
+    double initial=0,parcel=0;
+    for(auto &variant:variants) {
+        auto d=variant.definition;
+        M::Plan pair{{901,d,3.65,-3.8,1},{902,d,3.65,-2.,1}};
+        M scene(pair);
+        auto eye=scene.approach(0);
+        auto before=scene.view(1);
+        auto h=M::target(before,eye);
+        check(h && scene.cut(1,eye,901));
+        auto after=scene.view(1);
+        if(!reference) {
+            reference=h;initial=before.items[0].kg;parcel=after.parcelKg;
+        }
+        check(h->cell==reference->cell && h->word==reference->word &&
+              h->distance==reference->distance && initial==before.items[0].kg &&
+              parcel==after.parcelKg && before.items[1]==after.items[1]);
+        unchanged(scene);
+        std::cout<<"finish "<<variant.id<<" kg "<<initial<<" parcel "<<parcel<<" distance "<<h->distance<<"\n";
+    }
     repeated();
     return 0;
 } catch(const std::exception &e) {

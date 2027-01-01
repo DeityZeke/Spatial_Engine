@@ -35,6 +35,44 @@ Send-MillKey $a 46 'Result Cut object OK'
 Save-MillView $a stoveCut
 if(!$a.state.cuts601 -or !$a.state.held){throw 'No stove parcel'}
 Send-MillKey $a 117
+foreach($layout in 'finishes','shaping','furniture','patio'){
+    Send-MillKey $a 66 'Generation [0-9]+'
+    Save-MillView $a "draft-$layout"
+    Send-MillKey $a 117
+    Send-MillKey $a 33 'Result Objects OK'
+    $ids=switch($layout){
+        finishes {721..723}
+        shaping {731..735}
+        furniture {741..746}
+        patio {751}
+    }
+    foreach($id in $ids){
+        if($id -ne $ids[0]){Send-MillKey $a 34 'Result Objects OK'}
+        Save-MillView $a "clean-$id" -Clean
+        if($a.state.hit -ne $id){throw "Missed $id"}
+        if($id -eq 744){
+            [SpatialMenuProbe]::Hold((Get-MillWindow $a),83,300)
+            Save-MillView $a 'garden' -Clean
+        }
+        if($layout -eq 'finishes' -and $Profile){
+            . (Join-Path $PSScriptRoot 'ObjectFrames.ps1')
+            Measure-ObjectFrames "mug-$id"
+        }
+    }
+    if($layout -eq 'finishes'){
+        Send-MillKey $a 46 'Result Cut object OK'
+        Save-MillView $a 'sand-cut'
+    }
+    if($layout -eq 'patio'){
+        Send-MillKey $a 35 'Result Drop object OK'
+        Start-Sleep -Milliseconds 700
+        Send-MillKey $a 33 'Result Objects OK'
+        Save-MillView $a 'settled' -Clean
+        [SpatialMenuProbe]::Hold((Get-MillWindow $a),87,250)
+        Save-MillView $a 'near' -Clean
+    }
+    Send-MillKey $a 117
+}
 foreach($layout in 'compare','forms','c3i','workshop'){
     Send-MillKey $a 71 'Generation [0-9]+'
     Send-MillKey $a 117

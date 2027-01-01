@@ -9,7 +9,7 @@ class ObjectStudio {
     Scene::Plan plan;
     std::filesystem::path path;
     unsigned index{},field{},highWater{};
-    unsigned preset{};
+    unsigned preset{},gallery{};
     bool editing{},enabled{},submitted{},changed{};
     Id generation{},receipt{};
     std::string status;
@@ -85,12 +85,15 @@ public:
             auto &p=plan.at(index);
             auto count=unsigned(Scene::library().definitions.size());
             switch(key) {
+            case 'B':
             case 'G': {
                 if(changed)throw std::invalid_argument("Preview your changes with Enter first.");
                 constexpr const char *files[]{"workshop.plan","compare.plan","forms.plan","c3i.plan"};
-                auto next=(preset+1)%std::size(files);
-                auto sites=Scene::readPlan(AuthoredScene::folder()/files[next]);
-                plan.swap(sites);preset=unsigned(next);index=field=0;remember();
+                constexpr const char *craft[]{"workshop.plan","finishes.plan","shaping.plan","furniture.plan","patio.plan"};
+                auto &current=key=='B'?gallery:preset;
+                auto next=(current+1)%(key=='B'?std::size(craft):std::size(files));
+                auto sites=Scene::readPlan(AuthoredScene::folder()/(key=='B'?craft[next]:files[next]));
+                plan.swap(sites);current=unsigned(next);index=field=0;remember();
                 changed=true;
                 preview(client,w);break;
             }
@@ -139,6 +142,7 @@ public:
             else line(143,y,c,"%.2f m",i==1?p.x:p.z);
             line(270,y,c,"%s"," + ");
         }
+        line(14,414,mint,"%s","B Shaping gallery    Finish / Cuts / Furniture / Patio / Workshop");
         line(14,444,cream,"%s","G Next layout    Tab Select    Arrows Adjust    Insert Duplicate    Delete Remove    5 cm steps");
         line(14,474,cream,"%s","Enter Preview draft    F7 Save draft    F8 Open draft    F6 Play    PgUp Mills");
         line(14,504,mint,"%s",changed?"Preview shows previous accepted plan. Enter replaces the test world.":"Private test world    /    No edits to player saves");

@@ -5,6 +5,8 @@ Add-Type @"
 using System;
 using System.Runtime.InteropServices;
 public class MakerUI {
+[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr wnd,int[] rect);
+[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr wnd,IntPtr after,int x,int y,int w,int height,uint flags);
 [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr wnd,int id);
 [DllImport("user32.dll")] public static extern IntPtr GetLastActivePopup(IntPtr wnd);
 [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr wnd,int[] rect);
@@ -47,6 +49,11 @@ function Start-Maker([string]$file=''){
     }
     if([MakerUI]::GetDlgItem($h,100) -eq [IntPtr]::Zero){throw "Maker failed to launch"}
     $r=New-Object int[] 4
+    if($Case -eq 'stove' -and !$Design){
+        # Preserve the G1 viewport and its two pixel-to-cell picks.
+        [void][MakerUI]::GetWindowRect($h,$r)
+        [void][MakerUI]::SetWindowPos($h,[IntPtr]::Zero,0,0,($r[2]-$r[0]),($r[3]-$r[1]+33),6)
+    }
     [void][MakerUI]::GetClientRect($h,$r)
     $script:width=$r[2];$script:height=$r[3]
     Write-Host "Window $h $width $height"
@@ -62,7 +69,7 @@ function Invoke-MakerClick([int]$x,[int]$y) {
     [void][MakerUI]::SendMessage($h,514,0,$p)
 }
 function Select-MakerShape([int]$id){
-    Invoke-MakerClick (47+94*($id%3)) (169+([math]::Floor($id/3)+0.5)*[math]::Floor(($height-291)/5))
+    Invoke-MakerClick (47+94*($id%3)) (202+([math]::Floor($id/3)+0.5)*[math]::Floor(($height-324)/5))
 }
 function Select-MakerMaterial([int]$id){
     Invoke-MakerClick (12+(($id-1)%12+0.5)*[math]::Floor(($width-16)/12)) ($height-101+[math]::Floor(($id-1)/12)*38)
@@ -134,8 +141,8 @@ if($Case -eq 'stove'){
     Save-MakerImage 'reference-front'
     Select-MakerMaterial 11
     Invoke-MakerButton 9
-    Invoke-MakerClick (141+$width/2) (135+($height-257)*.61)
-    if($Fitted){Invoke-MakerClick (146+$width/2) (135+($height-257)*.61)}
+    Invoke-MakerClick (141+$width/2) (168+($height-290)*.61)
+    if($Fitted){Invoke-MakerClick (146+$width/2) (168+($height-290)*.61)}
     Save-MakerImage 'stove-paint'
 }else{
     Start-Maker

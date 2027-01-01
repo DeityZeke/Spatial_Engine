@@ -16,7 +16,7 @@ struct Placement {
 };
 struct ComponentEdit {
     Key p;
-    unsigned before,after;
+    unsigned before,after,priorFinish{},nextFinish{};
     bool operator==(const ComponentEdit &) const=default;
 };
 
@@ -24,6 +24,7 @@ class Component {
     using Axes=std::array<int,3>;
     struct Cell {Key p; unsigned word;};
     std::vector<Cell> cells;
+    std::map<Key,unsigned> finishes;
     unsigned pitch{};
     Key lo{256,256,256},hi{-256,-256,-256};
     std::vector<unsigned> colors;
@@ -87,7 +88,8 @@ class Component {
     }
 public:
     static constexpr unsigned maxEdits=131072;
-    explicit Component(const Object &part):pitch(part.scale),colors(part.palette),labels(part.labels) {
+    explicit Component(const Object &part):finishes(part.finish),pitch(part.scale),colors(part.palette),labels(part.labels) {
+        part.validateFinish();
         check(part.cells>0 && part.cells<=maxEdits,"Choose a part with 1 to 131072 occupied cells.");
         check(colors.size()==labels.size() && colors.size()<=25 && (pitch==128 || pitch==256),
               "Invalid part palette or pitch.");
@@ -149,7 +151,25 @@ public:
             for(int i=0;i<3;++i)dest[std::abs(basis[i])-1]+=basis[i]<0?hi[i]-key[i]:key[i]-lo[i];
             for(unsigned copy=0;copy<p.copies;++copy) {
                 check(!target.at(dest),"Part overlaps the model. Move the lower corner.");
-                edits.push_back({dest,0,add});
+                unsigned finish=0;
+                if(auto it=finishes.find(key);it!=finishes.end()) {
+                    auto f=clearing::authored::Finish::read(it->second);
+                    // Reflect/rotate the cylinder centre relative to this
+                    // cell centre, then translate with the baked placement.
+                    Key centre{};
+                    for(int k=1;k<=2;++k) {
+                        int i=(f.axis+k)%3,dir=basis[i],j=std::abs(dir)-1;
+                        centre[j]=2*dest[j]+1+(dir>0?1:-1)*((k==1?f.u:f.v)-2*key[i]-1);
+                    }
+                    f.axis=std::abs(basis[f.axis])-1;
+                    f.u=centre[(f.axis+1)%3];f.v=centre[(f.axis+2)%3];
+                    if(f.face<6) {
+                        int dir=basis[f.face/2]*(f.face%2?1:-1);
+                        f.face=2*(std::abs(dir)-1)+(dir>0);
+                    }
+                    finish=f.pack();
+                }
+                edits.push_back({dest,0,add,0,finish});
                 for(int i=0;i<3;++i)dest[i]+=p.step[i];
             }
         }

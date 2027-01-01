@@ -155,7 +155,7 @@ public:
         result[0]=unsigned(scene.instances.size());
         std::vector<unsigned> offsets;
         for(auto &d:scene.definitions) {
-            auto image=d.object.inspection();
+            auto image=d.object.display();
             offsets.push_back(base+unsigned(result.size()));
             result.insert(result.end(),image.words.begin(),image.words.end());
         }
@@ -168,7 +168,7 @@ public:
         }
         this->offsets.clear();
         for(auto &d:MaterialScene::library().definitions) {
-            auto image=d.object.inspection();
+            auto image=d.object.display();
               // Local presentation hint in the unused upper byte of RGB.
               // Keep the authored palette and the static comparison unchanged.
               for(unsigned slot=1;slot<d.object.palette.size();++slot) {

@@ -9,7 +9,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'DesktopProbe.ps1')
-if($Profile -and $Mode -ne 'Embedded'){throw 'Use -Profile with Embedded mode'}
+if($Profile -and $Mode -ne 'Embedded' -and !($Objects -and $Mode -eq 'Studio')){throw 'Use -Profile with Embedded or Studio objects'}
 $Build=(Resolve-Path -LiteralPath $Build).Path
 $root=New-Item -ItemType Directory -Path (Join-Path $Build ("mill-$Mode-"+[guid]::NewGuid().ToString("N")))
 Write-Host "Mill evidence in $root"
