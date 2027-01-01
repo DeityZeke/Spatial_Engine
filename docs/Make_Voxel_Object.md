@@ -2,7 +2,7 @@
 
 [Launch MakeVoxelObject.cmd](../MakeVoxelObject.cmd) to build an object from cells or voxelize a mesh. [Inspect the finished examples](../game/gameplay/Authored_scene.md) in Riverlands with **0** then **O**.
 
-![Wooden stool with a round seat and brass pins](../benchmarks/results/c3h-II/maker/varied.png)
+![A ceramic mug authored with fitted sides and an open grip](../benchmarks/results/c3i/maker/mug-final.png)
 
 ## Start with a brush
 
@@ -21,6 +21,38 @@ The [15 cell templates](../engine/geometry/cell_shapes.hpp) use the existing 24 
 Box, vertical cylinder, hollow ring and ellipsoid are brush footprints. They repeat the selected cell template within the chosen XYZ dimensions. Ring walls are about one cell thick. Brush dimensions are bounding dimensions in cells, with a 131,072-cell box limit. A large wedge brush repeats small wedges. The asset stores one uniform pitch per file and permits partial occupancy. There is no native mixed-resolution storage or automatic simulation resolution change.
 
 New assets have 24 palette entries. The original iron, brass and ember tones are joined by oak, walnut, ceramic, stem, leaf, petal and pollen colours. **Material variation** toggles a correlated brightness change calculated from local coordinates. It follows rotated instances. [Compare the uniform and varied surfaces](../benchmarks/results/c3h-II/README.md). Colour and measured palette volume alone confer no mass or fuel supply.
+
+## Fitted profiles
+
+Open the **Brush** menu for fitted profiles. Select **Add**, choose a material, set the dimensions and use **Preview** before **Apply XYZ**. The fitted brush chooses native shapes and orientations along the boundary. Clicking a template in the side panel returns to the ordinary box brush. The **Wall / stem** field is measured in cells. Enter a positive integer. It sets wall width, stem width or diagonal leaf width where indicated below.
+
+**Try making a mug.** Start with **New**, pitch **1/256 m**, orientation **Reset** and wall **2**. Make the following additions in order. **Size** and **Lower corner** are XYZ triples. Choose **Fit** and look down through the open rim before adding the handle.
+
+| Brush | Material | Size | Lower corner |
+|---|---|---|---|
+| Fit cylinder | Glaze | 21, 2, 21 | −10, 0, −10 |
+| Fit cylinder | Ivory | 25, 2, 25 | −12, 2, −12 |
+| Fit tube | Ivory | 25, 19, 25 | −12, 4, −12 |
+| Fit tube | Glaze | 25, 2, 25 | −12, 23, −12 |
+| Grip arc, wall 3 | Glaze | 9, 16, 3 | 13, 5, −1 |
+
+The result has a nominal 97.66 mm outside diameter and a 7.81 mm wall. [The illustrated version](../benchmarks/results/c3i/maker/README.md) divides the top few courses into additional colour bands. The base is a separate operation. A tube alone is open at both ends.
+
+| Brush | Form at orientation 0 |
+|---|---|
+| Fit cylinder | Ellipse in XZ, extruded through Y. Equal X and Z give a circular target. |
+| Fit tube | Same outer ellipse with both inner diameters reduced by twice the requested wall. Leave room for a central opening. |
+| Slope 1:1 | Solid rising along X up to Y, repeated through Z. Use equal X and Y sizes. Reverse with quarter turns. |
+| Fillet XY | Quarter ellipse with the centre at the lower X and Y corner. X and Y set the radii and Z sets length. Try radii from 1 to 3 cells. |
+| Leaf / petal | A tapered sine outline along X, widest across Z at the centre. Use Y = 1 for a thin petal. |
+| Bent stem | An S-shaped profile along Y within the X range, extruded through Z. Wall sets stem width. |
+| Grip arc | The right half of an elliptical tube in XY. X sets reach, Y sets outside height, Z sets depth. Wall sets band width. |
+| Leaf diagonal | A tapered diagonal across a square XZ footprint, with width from the wall field and thickness from Y. Rotate about Y for other diagonals. |
+| Bevel disk | A one-cell-thick XZ disk with top chamfers on exposed full cells. Add over a cylinder to soften the rim. |
+
+Quarter turns rotate the fitted form inside the typed XYZ box. Dimensions stay on the displayed axes. For example, **X +** makes the fitted tube run along Z. Use equal X and Y for a circular opening in that orientation. Preview identifies the actual eligible cells, including the spaces that remain open. **Paint** and **Erase** affect the whole existing cell at each selected location. They cannot cut away a fraction of an existing cell. Pick or reselect a regular template when you need direct placement.
+
+The [profile fitter](../tools/voxel_profiles.hpp) samples an 8 × 8 cross-section within each cell, approximates each boundary with a single rotated convex template, then repeats it along the third axis. A 1:1 ramp instead uses exact full cells and aligned diagonal wedges. The asset stores the resulting cells. It has no live curve parameters. Facets remain visible and very narrow gaps or tapering tips can change or disappear. Check thin features from several directions. Preview and saved material quantities follow the chosen templates, so dimensions of an ideal cylinder alone do not establish its volume.
 
 ## Import and refine
 

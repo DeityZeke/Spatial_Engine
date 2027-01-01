@@ -30,6 +30,7 @@ public:
         Vec origin; // object-space (0,0,0) in the platform frame
         Box bounds;
         Rigid frame() const;
+        bool operator==(const Instance &) const=default;
     };
     struct Hit {
         unsigned id,definition,word;
@@ -45,6 +46,15 @@ public:
     static AuthoredScene savePlan(const Path &,std::span<const Placement>);
     static AuthoredScene load(const Path &path) {return admit(path.parent_path(),read(path));}
     static const AuthoredScene &installed();
+    // Shared native-cell operations. Callers own placement policy and
+    // material bindings. Each removed key names an aligned 8-cell cube.
+    static Path folder();
+    static Definition decodeDefinition(std::string filename,const mvx::Bytes &);
+    static double fraction(unsigned word);
+    static Box cellBounds(unsigned word);
+    static Vec cellInterior(unsigned word);
+    static std::optional<Hit> probe(const Instance &,const authored::Object &,std::span<const mvx::Key> removed,
+                                    Vec eye,Vec unit,double reach);
     Walker view(unsigned index) const;
     static Vec walkingPosition(Vec eye);
     std::optional<Hit> target(Vec eye,Vec direction,double reach=6) const;

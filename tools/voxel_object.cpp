@@ -1,8 +1,10 @@
 #include "voxel_mesh.hpp"
+#include "voxel_profiles.hpp"
 #include <cctype>
 #include <cstdlib>
 #include <iostream>
 #include <random>
+#include <set>
 #ifdef _WIN32
 #define NOMINMAX
 #include <windows.h>

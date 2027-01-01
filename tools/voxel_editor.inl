@@ -1,14 +1,13 @@
 #include "voxel_preview.inl"
 struct Panel {
     HWND window{},resolution{},solid{},up{},rebuild{},undo{},redo{},saveAs{},profile{},detail{},vary{};
-    std::array<HWND,7> fields{};
+    std::array<HWND,8> fields{};
     HFONT font{};
     Object model;
     Path source;
     Options options;
     SkinList sides;
-    struct Delta { Key p;unsigned before,after; };
-    using Change=std::vector<Delta>;
+    using Change=Stroke;
     std::vector<Change> history,future;
     std::optional<Key> selected,hover;
     Canvas view;
@@ -81,7 +80,9 @@ struct Panel {
         control(436,36,45,TurnZ,L"Z +");
         control(484,36,55,Reset,L"Reset");
         label(554,36,48,L"Brush");
-        profile=combo(603,36,126,Profile,{L"Box",L"Cylinder Y",L"Hollow ring Y",L"Ellipsoid"});
+        profile=combo(603,36,126,Profile,{L"Box",L"Cylinder Y",L"Hollow ring Y",L"Ellipsoid",
+            L"Fit cylinder",L"Fit tube",L"Slope 1:1",L"Fillet XY",L"Leaf / petal",L"Bent stem",
+            L"Grip arc",L"Leaf diagonal",L"Bevel disk"});
         detail=combo(740,36,164,Pitch,{L"1/128 m   (7.81 mm)",L"1/256 m   (3.91 mm)"});
         vary=control(916,36,204,Variation,L"Material variation",L"BUTTON",BS_AUTOCHECKBOX);
         label(8,69,102,L"Size   X / Y / Z");
@@ -92,7 +93,8 @@ struct Panel {
                 i>=3 && i<6?L"0":L"1",L"EDIT",ES_CENTER|ES_AUTOHSCROLL|WS_BORDER);
         control(785,69,91,Preview,L"Preview");
         control(880,69,103,Stamp,L"Apply XYZ");
-        label(1000,69,130,L"Units in cells");
+        label(990,69,88,L"Wall / stem");
+        fields[7]=control(1075,69,50,107,L"2",L"EDIT",ES_CENTER|ES_AUTOHSCROLL|WS_BORDER);
     }
     void invalidate() {
         EnableWindow(undo,!history.empty());
@@ -170,9 +172,15 @@ struct Panel {
         if(size[0]*size[1]*size[2]>131072)throw std::runtime_error("Reduce brush to 131072 cells or fewer.");
         Change result;
         auto style=SendMessageW(profile,CB_GETCURSEL,0,0);
+        std::optional<FittedBrush> fitted;
+        if(style>=4)fitted.emplace(voxel::Profile(style),size,orientation,value(7),brush);
         auto sq=[](double d){return d*d;};
         for(int z=0;z<size[2];++z)for(int y=0;y<size[1];++y)for(int x=0;x<size[0];++x) {
-            if(style) {
+            unsigned add=brush|(shape<<12)|(orientation<<20);
+            if(fitted) {
+                add=(*fitted)({x,y,z});
+                if(!add)continue;
+            } else if(style) {
                 double u=x+.5-.5*size[0],v=z+.5-.5*size[2];
                 if(sq(2*u/size[0])+sq(2*v/size[2])+(style==3?sq((2*y+1.)/size[1]-1.):0.)>1.)continue;
                 if(style==2 && size[0]>2 && size[2]>2 &&
@@ -181,7 +189,7 @@ struct Panel {
             Key p{origin[0]+x,origin[1]+y,origin[2]+z};
             for(int c:p)if(c<-256 || c>255)throw std::runtime_error("Outside the editable region.");
             unsigned old=model.at(p),word=old;
-            if(action==Add && !old)word=brush|(shape<<12)|(orientation<<20);
+            if(action==Add && !old)word=add;
             if(action==Paint && old)word=(old&~4095u)|brush;
             if(action==Erase)word=0;
             if(old!=word)result.push_back({p,old,word});
@@ -189,11 +197,8 @@ struct Panel {
         return result;
     }
     void apply(const Change &delta,bool reverse) {
-        Object candidate=model;
-        for(auto &e:delta)candidate.put(e.p,reverse?e.before:e.after);
-        auto skin=boundary(candidate);
         bool first=!model.cells;
-        model=std::move(candidate);sides=std::move(skin);
+        editBoundary(model,sides,delta,reverse);
         if(first && model.cells)fit();
         selected.reset();preview=false;hover.reset();dirty=true;
         SetWindowTextW(window,L"Make Voxel Object    *");
@@ -205,6 +210,7 @@ struct Panel {
             auto word=model.at(p);
             if(!word){message=L"Pick an occupied cell";invalidate();return;}
             selected=p;brush=word&4095;shape=(word>>12)&255;orientation=word>>20;
+            SendMessageW(profile,CB_SETCURSEL,0,0);
             mode=Add;showPoint(p);message=L"Sampled shape and material";
             hover.reset();preview=false;invalidate();return;
         }
@@ -305,6 +311,7 @@ struct Panel {
             if(i<model.palette.size())brush=i;
         } else if(y>=top+34 && y<top+34+tileH()*5 && x<left) {
             shape=3*((y-top-34)/tileH())+x/(left/3);
+            if(SendMessageW(profile,CB_GETCURSEL,0,0)>=4)SendMessageW(profile,CB_SETCURSEL,0,0);
             mode=Add;
         } else if(auto p=point(x,y,action(flags))) {
             showPoint(*p);commit(*p,action(flags));return;
@@ -388,7 +395,7 @@ struct Panel {
             if(name.starts_with(L"Iron raised "))name=name.substr(5);
             text(x+29,y+11,name,0xe6eef0,swatchW()-33);
         }
-        text(12,base+79,wide(art::shapeNames[shape])+L"    /    "+wide(model.labels[brush])+L"       Add fills empty cells only. Pick samples a cell. Shift paints. Ctrl erases.",0xa2ecdb);
+        text(12,base+79,(SendMessageW(profile,CB_GETCURSEL,0,0)>=4?L"Auto-fit edges":wide(art::shapeNames[shape]))+std::wstring(L"    /    ")+wide(model.labels[brush])+L"       Add fills empty cells only. Pick samples a cell. Shift paints. Ctrl erases.",0xa2ecdb);
         text(12,base+100,L"Right drag orbits     Middle drag pans     Wheel zooms     F fits     Q / E rotate Y     Ctrl+Z / Y undo / redo     Snap affects face clicks only");
         BitBlt(dc,0,top,rc.right,rc.bottom-top,mem,0,top,SRCCOPY);
         SelectObject(mem,old);DeleteObject(image);DeleteDC(mem);

@@ -1,10 +1,13 @@
 #include "voxel_mesh.hpp"
+#include "voxel_profiles.hpp"
+#include "authored_scene.hpp"
 #include <bit>
 #include <chrono>
 #include <iostream>
 #include <numbers>
 #include <random>
 #include <source_location>
+#include <set>
 
 namespace {
 using namespace voxel;
@@ -91,6 +94,7 @@ void crossings() {
     });
     check(i==skin.size());
 }
+#include "voxel_profiles.inl"
 void profile(const Path &obj) {
     auto source=Path(__FILE__).parent_path().parent_path()/"examples/Cast_iron_stove.mvx";
     auto tmp=std::filesystem::temp_directory_path()/("preview-"+std::to_string(std::random_device{}())+".mvx");
@@ -159,7 +163,12 @@ int main(int argc,char **argv) try {
     picks();
     crossings();
     if(argc==3 && View(argv[1])=="--profile")profile(argv[2]);
-    else std::cout<<"Preview volume and rotation checks on 360 template variants, wedge and slab picking and signed chunk crossings passed\n";
+    else if(argc==2 && View(argv[1])=="--edits")localChanges(true);
+    else {
+        localChanges(false);
+        fittedControls();
+        std::cout<<"Preview volume and rotation checks on 360 template variants, wedge and slab picking and signed chunk crossings passed\n";
+    }
 } catch(const std::exception &e) {
     std::cerr<<e.what()<<'\n';
     return 1;

@@ -51,10 +51,11 @@ struct Skin {
     unsigned colour;
 };
 using SkinList=std::vector<Skin>;
-SkinList boundary(const Object &m) {
+SkinList boundary(const Object &m,const std::set<Key> *dirty=nullptr) {
     SkinList result;
     auto solid=[](unsigned v){return v && !(v&0xff000);};
     for(auto &[key,block]:m.chunks) {
+        if(dirty && !dirty->contains(key))continue;
         // Resolve six adjacent chunk addresses once. The source map is
         // immutable during a build, so these pointers never outlive it.
         const Block *adjacent[6]{};
@@ -85,6 +86,53 @@ SkinList boundary(const Object &m) {
         }
     }
     return result;
+}
+struct CellEdit {Key p;unsigned before,after;};
+using Stroke=std::vector<CellEdit>;
+// A committed preview is ordered by chunk, local cell and facet. Replace
+// only the spans affected by new words or neighbour visibility changes.
+void editBoundary(Object &model,SkinList &sides,const Stroke &delta,bool reverse,bool localized=true) {
+    Object candidate=model;
+    std::set<Key> dirty;
+    auto chunk=[](Key p){for(auto &n:p)n>>=4;return p;};
+    localized=localized && model.chunks.size()>=16 && delta.size()<=1024;
+    for(auto &e:delta) {
+        if(candidate.at(e.p)!=(reverse?e.after:e.before))throw std::runtime_error("Stale voxel edit");
+        candidate.put(e.p,reverse?e.before:e.after);
+        if(!localized)continue;
+        Key k=chunk(e.p);
+        dirty.insert(k);
+        for(int a=0;a<3;++a) {
+            int local=e.p[a]&15;
+            if(local==0 || local==15) {
+                auto n=k;
+                n[a]+=local?1:-1;
+                dirty.insert(n);
+            }
+        }
+    }
+    SkinList replacement;
+    if(!localized || dirty.size()*2>model.chunks.size())replacement=boundary(candidate);
+    else {
+        auto changed=boundary(candidate,&dirty);
+        auto old=sides.begin(),fresh=changed.begin();
+        replacement.reserve(sides.size()+changed.size());
+        auto before=[&](const Skin &s,Key k){return chunk(s.cell)<k;};
+        auto after=[&](Key k,const Skin &s){return k<chunk(s.cell);};
+        for(auto k:dirty) {
+            auto lo=std::lower_bound(old,sides.end(),k,before);
+            replacement.insert(replacement.end(),old,lo);
+            old=std::upper_bound(lo,sides.end(),k,after);
+            auto end=std::upper_bound(fresh,changed.end(),k,after);
+            replacement.insert(replacement.end(),fresh,end);
+            fresh=end;
+        }
+        replacement.insert(replacement.end(),old,sides.end());
+        if(replacement.size()>1500000)throw std::runtime_error("Preview exceeds 1.5 million faces.");
+    }
+    // Publish once. An invalid or unaffordable operation leaves both intact.
+    model=std::move(candidate);
+    sides=std::move(replacement);
 }
 struct Canvas {
     int w{},h{};

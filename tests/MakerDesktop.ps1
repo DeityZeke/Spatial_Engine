@@ -1,4 +1,4 @@
-param([string]$Build='build-ii',[string]$Destination='',[ValidateSet('stool','mug','flower','stove')][string]$Case='stool')
+param([string]$Build='build-ii',[string]$Destination='',[ValidateSet('stool','mug','flower','stove')][string]$Case='stool',[switch]$Fitted)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
@@ -118,6 +118,10 @@ function Close-Maker {
     if(!$proc.WaitForExit(4000)){throw 'Window not closed'}
 }
 $output=Join-Path $dir "$Case.mvx"
+if($Fitted){$output=Join-Path $dir "$Case-g1.mvx"}
+function Set-MakerWall([int]$n){
+    if(![MakerUI]::SetWindowText([MakerUI]::GetDlgItem($h,107),"$n")){throw "wall field"}
+}
 if($Case -eq 'stove'){
     $copy=Join-Path $dir 'reference.mvx'
     Copy-Item -LiteralPath "$PSScriptRoot/../examples/Cast_iron_stove.mvx" -Destination $copy
@@ -127,6 +131,7 @@ if($Case -eq 'stove'){
     Select-MakerMaterial 11
     Invoke-MakerButton 9
     Invoke-MakerClick (141+$width/2) (102+($height-224)*.61)
+    if($Fitted){Invoke-MakerClick (146+$width/2) (102+($height-224)*.61)}
     Save-MakerImage 'stove-paint'
 }else{
     Start-Maker
@@ -144,16 +149,25 @@ if($Case -eq 'stool'){
     foreach($x in -17,12){Set-MakerBrush 5 7 24 $x 42 -12}
     foreach($z in -17,12){Set-MakerBrush 24 7 5 -12 42 $z}
     Select-MakerShape 2
-    foreach($z in -16,13){Set-MakerBrush 1 1 3 -12 41 $z}
+    $brace=1
+    if($Fitted){
+        # A continuous slope against both the apron and the supporting leg.
+        # The original unturned single wedges only met those at an edge.
+        $brace=4
+        Select-MakerProfile 6
+        Invoke-MakerButton 14
+        Invoke-MakerButton 14
+    }
+    foreach($z in -16,13){Set-MakerBrush $brace $brace 3 -12 (42-$brace) $z}
     Invoke-MakerButton 13
     Invoke-MakerButton 13
-    Set-MakerBrush 1 1 3 11 41 13 -Preview
+    Set-MakerBrush $brace $brace 3 (12-$brace) (42-$brace) 13 -Preview
     Save-MakerImage 'stool-frame'
     Invoke-MakerButton 21
-    Set-MakerBrush 1 1 3 11 41 -16
+    Set-MakerBrush $brace $brace 3 (12-$brace) (42-$brace) -16
     Invoke-MakerButton 15
     Select-MakerShape 0
-    Select-MakerProfile 1
+    if($Fitted){Select-MakerProfile 4}else{Select-MakerProfile 1}
     Select-MakerMaterial 18
     Set-MakerBrush 48 2 48 -24 49 -24
     Select-MakerMaterial 17
@@ -162,9 +176,15 @@ if($Case -eq 'stool'){
     Save-MakerImage 'seat-preview'
     Invoke-MakerButton 21
     Select-MakerMaterial 18
+    if($Fitted){Select-MakerProfile 12}
     Set-MakerBrush 50 1 50 -25 55 -25
     Select-MakerMaterial 17
-    Set-MakerBrush 48 1 48 -24 56 -24
+    Set-MakerBrush 48 1 48 -24 56 -24 -Preview:$Fitted
+    if($Fitted){
+        Invoke-MakerButton 20
+        Save-MakerImage 'bevel-preview'
+        Invoke-MakerButton 21
+    }
     Select-MakerMaterial 11
     Select-MakerShape 1
     foreach($x in -16,13){foreach($z in -16,13){Set-MakerBrush 3 1 3 $x 57 $z}}
@@ -176,7 +196,37 @@ if($Case -eq 'stool'){
     Invoke-MakerButton 22
     Save-MakerImage 'varied'
 }
-if($Case -eq 'mug'){
+if($Case -eq 'mug' -and $Fitted){
+    Select-MakerProfile 1 24
+    Select-MakerMaterial 20
+    Select-MakerProfile 4
+    Set-MakerBrush 21 2 21 -10 0 -10
+    Select-MakerMaterial 19
+    Set-MakerBrush 25 2 25 -12 2 -12
+    Select-MakerProfile 5
+    Set-MakerWall 2
+    Set-MakerBrush 25 16 25 -12 4 -12 -Preview
+    Invoke-MakerButton 20
+    Save-MakerImage 'mug-fit-preview'
+    Invoke-MakerButton 21
+    Select-MakerMaterial 20
+    Set-MakerBrush 25 2 25 -12 20 -12
+    Select-MakerMaterial 19
+    Set-MakerBrush 25 2 25 -12 22 -12
+    Select-MakerMaterial 20
+    Set-MakerBrush 25 1 25 -12 24 -12
+    Invoke-MakerButton 6
+    Move-MakerView 0 48
+    Save-MakerImage 'mug-open'
+    Invoke-MakerButton 19
+    Select-MakerProfile 10
+    Set-MakerWall 3
+    Set-MakerBrush 9 16 3 13 5 -1 -Preview
+    Invoke-MakerButton 20
+    Save-MakerImage 'grip-preview'
+    Invoke-MakerButton 21
+}
+if($Case -eq 'mug' -and !$Fitted){
     Select-MakerProfile 1 24
     Select-MakerMaterial 20
     Select-MakerProfile 1
@@ -214,7 +264,52 @@ if($Case -eq 'mug'){
     Invoke-MakerButton 12
     Set-MakerBrush 1 1 4 15 16 -2
 }
-if($Case -eq 'flower'){
+if($Case -eq 'flower' -and $Fitted){
+    Select-MakerProfile 1 24
+    Select-MakerMaterial 20
+    Select-MakerProfile 4
+    Set-MakerBrush 11 2 11 -5 0 -5
+    Select-MakerMaterial 19
+    Set-MakerBrush 13 6 13 -6 2 -6
+    Select-MakerMaterial 20
+    Set-MakerBrush 15 2 15 -7 8 -7
+    Select-MakerMaterial 18
+    Set-MakerBrush 13 1 13 -6 10 -6
+    Select-MakerMaterial 21
+    Select-MakerProfile 9
+    Set-MakerWall 2
+    Set-MakerBrush 7 39 2 -3 11 0 -Preview
+    Invoke-MakerButton 20
+    Save-MakerImage 'stem-preview'
+    Invoke-MakerButton 21
+    Select-MakerMaterial 22
+    Select-MakerProfile 8
+    Set-MakerBrush 16 1 7 -2 20 -3
+    Set-MakerBrush 16 1 7 -14 34 -3
+    Invoke-MakerButton 6
+    Save-MakerImage 'flower-leaves'
+    Select-MakerProfile 4
+    Select-MakerMaterial 21
+    Set-MakerBrush 7 2 7 -3 49 -3
+    Select-MakerMaterial 23
+    Select-MakerProfile 8
+    foreach($x in -12,2){Set-MakerBrush 11 1 5 $x 51 -2}
+    Invoke-MakerButton 13
+    foreach($z in -12,2){Set-MakerBrush 5 1 11 -2 51 $z}
+    Invoke-MakerButton 15
+    Select-MakerProfile 11
+    Set-MakerWall 5
+    foreach($p in @(@(1,1),@(1,-8),@(-8,-8),@(-8,1))){
+        Set-MakerBrush 9 1 9 $p[0] 52 $p[1]
+        Invoke-MakerButton 13
+    }
+    Select-MakerProfile 4
+    Select-MakerMaterial 24
+    Set-MakerBrush 7 2 7 -3 51 -3
+    Select-MakerMaterial 15
+    Set-MakerBrush 5 1 5 -2 53 -2
+}
+if($Case -eq 'flower' -and !$Fitted){
     Select-MakerProfile 1 24
     Select-MakerMaterial 20
     Select-MakerProfile 1

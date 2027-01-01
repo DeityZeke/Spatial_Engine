@@ -1,0 +1,14 @@
+Reverted GUI paint 0 82 36 1056772 -> 1056779
+Stove MVX1 occupied=843241 shaped=9332 chunks=497 metadata_equal=1 unedited_bytes_equal=1 original_bytes=1079179 encoded_bytes=1079179 localized_edit=1 decode_us=4533 encode_us=4193
+Mesh import, coverage, enclosed fill, negative space, MVX editing and publication passed
+disk diameter 25 inner 21 ideal 144.513 fitted 144.705 cubes 140 partial 122
+  cube radial abs mean 0.206085 max 0.644918 cells
+  fit radial abs mean 0.0755947 max 0.393865 cells
+disk diameter 52 inner 0 ideal 2123.72 fitted 2125.6 cubes 2128 partial 150
+  cube radial abs mean 0.214525 max 0.603468 cells
+  fit radial abs mean 0.065783 max 0.394723 cells
+mug cells 6049 shaped 2937 volume_cells 4914.13 components 1
+stool cells 25882 shaped 1220 volume_cells 25408.3 components 1
+flower cells 2501 shaped 780 volume_cells 2187.06 components 1
+stove cells 843241 shaped 9332 volume_cells 838547 changed_words 2
+Preview volume and rotation checks on 360 template variants, wedge and slab picking and signed chunk crossings passed

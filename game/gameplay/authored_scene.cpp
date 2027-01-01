@@ -145,7 +145,7 @@ struct Interval {
 };
 
 std::optional<Bay::Hit> trace(const Bay::Instance &item,const authored::Object &obj,
-                             Vec eye,Vec direction,Interval segment) {
+                             Vec eye,Vec direction,Interval segment,std::span<const mvx::Key> removed={}) {
     auto frame=item.frame();
     Vec p=frame.localPoint(eye)*obj.scale,v=frame.localDirection(direction)*obj.scale;
     auto entry=p+v*segment.start;
@@ -158,7 +158,12 @@ std::optional<Bay::Hit> trace(const Bay::Instance &item,const authored::Object &
         for(int a=0;a<3;++a)
             next[a]=v[a]==0?std::numeric_limits<double>::infinity():(cell[a]+(v[a]>0)-p[a])/v[a];
         double exit=std::min({next[0],next[1],next[2]});
-        if(unsigned word=obj.at(cell)) {
+        unsigned word=obj.at(cell);
+        if(word && !removed.empty()) {
+            mvx::Key key{cell[0]&~7,cell[1]&~7,cell[2]&~7};
+            if(std::ranges::find(removed,key)!=removed.end())word=0;
+        }
+        if(word) {
             Interval hit{segment.start,std::min(exit,segment.end)};
             if(hit.end>=hit.start) {
                 Vec relative=p-centre(cell);
@@ -198,6 +203,22 @@ fs::path installedPath() {
     return fs::path(__FILE__).parent_path().parent_path()/"content/objects/scene.txt";
 }
 } // namespace
+
+fs::path AuthoredScene::folder() {return installedPath().parent_path();}
+Bay::Definition AuthoredScene::decodeDefinition(std::string name,const mvx::Bytes &bytes) {
+    Definition d{std::move(name),authored::decode(bytes),{},{},{}};
+    measure(d);
+    return d;
+}
+double AuthoredScene::fraction(unsigned word) {return shape(word).volume;}
+Box AuthoredScene::cellBounds(unsigned word) {return shape(word).bounds;}
+Vec AuthoredScene::cellInterior(unsigned word) {return shape(word).interior;}
+std::optional<Bay::Hit> AuthoredScene::probe(const Instance &item,const authored::Object &obj,
+                                            std::span<const mvx::Key> removed,Vec eye,Vec unit,double reach) {
+    Interval span{0,reach};
+    if(!span.clip(item.bounds,eye,unit))return {};
+    return trace(item,obj,eye,unit,span,removed);
+}
 
 Rigid AuthoredScene::Instance::frame() const {
     constexpr Vec z[]={{0,0,1},{1,0,0},{0,0,-1},{-1,0,0}};
@@ -334,9 +355,7 @@ std::optional<Bay::Hit> AuthoredScene::target(Vec eye,Vec direction,double reach
     cover(SizeComparison::counter);
     for(auto &sample:SizeComparison::blocks)cover(sample.box());
     for(auto &item:instances) {
-        Interval span{0,reach};
-        if(!span.clip(item.bounds,eye,direction))continue;
-        auto h=trace(item,definitions[item.definition].object,eye,direction,span);
+        auto h=probe(item,definitions[item.definition].object,{},eye,direction,reach);
         if(h && (!nearest || h->distance<nearest->distance ||
            (h->distance==nearest->distance && h->id<nearest->id))) {
             nearest=h;
