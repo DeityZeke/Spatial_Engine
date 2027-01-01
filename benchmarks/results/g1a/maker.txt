@@ -1,0 +1,52 @@
+Window 5702744 1304 867
+Creating sections
+MVX1  29 occupied cells, 1 chunks at 128 cells/m
+Window 8783098 1304 867
+Window 31458758 1304 867
+Creating handle
+MVX1  360 occupied cells, 4 chunks at 256 cells/m
+Window 44303988 1304 867
+Window 12650664 1304 867
+Creating mug
+MVX1  6716 occupied cells, 12 chunks at 256 cells/m
+Window 6095960 1304 867
+Window 9176314 1304 867
+Creating rod
+MVX1  3168 occupied cells, 12 chunks at 128 cells/m
+Window 31851974 1304 867
+Window 44697204 1304 867
+Creating taper
+MVX1  7820 occupied cells, 8 chunks at 128 cells/m
+Window 13043880 1304 867
+Window 6489176 1304 867
+Creating knob
+MVX1  4208 occupied cells, 8 chunks at 128 cells/m
+Window 9569530 1304 867
+Window 32245190 1304 867
+Creating arch
+MVX1  6148 occupied cells, 16 chunks at 128 cells/m
+Window 45090420 1304 867
+Window 13437096 1304 867
+Creating leg
+MVX1  1225 occupied cells, 4 chunks at 128 cells/m
+Window 6882392 1304 867
+Window 9962746 1304 867
+Creating stem
+MVX1  210 occupied cells, 6 chunks at 256 cells/m
+Window 32638406 1304 867
+Window 45483636 1304 867
+Creating leaf
+MVX1  84 occupied cells, 2 chunks at 256 cells/m
+Window 13830312 1304 867
+Window 7275608 1304 867
+Creating petal
+MVX1  43 occupied cells, 2 chunks at 256 cells/m
+Window 10355962 1304 867
+Window 33031622 1304 867
+Creating stool
+MVX1  26048 occupied cells, 64 chunks at 128 cells/m
+Window 45876852 1304 867
+Window 14223528 1304 867
+Creating flower
+MVX1  2546 occupied cells, 14 chunks at 256 cells/m
+Window 7668824 1304 867

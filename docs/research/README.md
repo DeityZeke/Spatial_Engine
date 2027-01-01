@@ -4,6 +4,12 @@
 
 This index groups hypotheses and scoped trials. The [principles](../Foundational_Principles.md) and linked contracts define what must survive an optimization. The [workload plan](../Verification_and_Benchmarking.md#supplemental-workloads) defines comparisons. Keep measurements with [run artifacts](../../benchmarks/results/README.md) and record selections in [Architecture Decisions](../Architecture_Decisions.md). Individual measurements are scoped to their fixtures. Research candidates remain optional.
 
+## Compatible modular geometry
+
+[G1a · Historical terrain runs and modular sections](Modular_Profiles.md) · [GEO2f controls](../../benchmarks/results/Profiles.md) · [C3i fitted brushes](../../benchmarks/results/c3i/maker/README.md) · [G1a comparisons](../../benchmarks/results/g1a/profiles/README.md) · [Botanical proposal](../Modular_Shared_Botanical_Geometry.md)
+
+Campaign 01 asks whether coherent boundary runs improve shapes in the same physical space. Preserve the original layer, seam and cavity tests. Recheck visible profile joins, usable editor operations and accepted volume together. The [campaign crosswalk](../todo/Outstanding_Work.md) assigns downstream checks to the consumers that need them.
+
 ## Landforms and regional composition
 
 [WS1 source audit and implementation plan](World_Extents.md) · [C3i extent, seed and edit-density probes](../../benchmarks/results/c3i/extents/README.md) · [Retained geographical coverage](World_Extents.md#r9--extreme-view-distance) · [Modular botanical geometry](World_Extents.md#v1-and-v2--modular-shared-botanical-geometry) · [Regional atmosphere](World_Extents.md#a1--regional-atmosphere-and-environmental-coupling)

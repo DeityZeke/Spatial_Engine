@@ -42,7 +42,7 @@ Compare retained multilevel terrain with the [Far View leads](Comparative_Resear
 
 ## V1 and V2 · Modular shared botanical geometry
 
-This records the proposal summarized in the owner's C3i brief. No separate botanical specification was imported. Retain the existing [prepared specimens](../../game/vegetation/forest.hpp) and [felling and recovery](../../game/vegetation/harvest.cpp) as controls.
+C3i recorded the owner's summary. The [complete botanical proposal](../Modular_Shared_Botanical_Geometry.md) arrived with G1a. Its B0–B5 experiments span multiple [campaigns](../todo/Outstanding_Work.md). Campaign 01 can test [shape and component reuse](Modular_Profiles.md#botanical-consumer) on the existing map. Compare generated specimens under Campaign 05 and address physical failure in 07. Retain the existing [prepared specimens](../../game/vegetation/forest.hpp) and [felling and recovery](../../game/vegetation/harvest.cpp) as controls.
 
 **V1, structural generation.** Start with an authored flower and reusable leaf, petal and branch shapes. Compare transformed local parts, twig and branch assemblies, entire prepared specimens, distant silhouettes and clusters. A tree may contain roots, trunk, primary and secondary branches, twigs, stalks, leaves and needles. Smaller plants may have a common base, several stems, buds, flowers, petals, bulbs and seed heads. Species rules govern arrangement. Each attachment needs a stable local frame. Record physical inventories for the actual geometry and scale. A presentation batch may cover independent plants, a single multi-stem specimen or a connected colony. Grouping for display must preserve those distinctions.
 

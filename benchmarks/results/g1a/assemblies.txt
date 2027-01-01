@@ -1,0 +1,13 @@
+mug scale 256 cells 6716 shaped 2244 volume_cells 5594 preview_faces 7704 bytes 31402 chunk_bytes 196608 components 1
+stool scale 128 cells 26048 shaped 1004 volume_cells 25544.7 preview_faces 13112 bytes 53915 chunk_bytes 1048576 components 1
+flower scale 256 cells 2546 shaped 710 volume_cells 2222.16 preview_faces 3896 bytes 12140 chunk_bytes 229376 components 1
+arch scale 128 cells 6148 shaped 656 volume_cells 5820 preview_faces 4414 bytes 17519 chunk_bytes 262144 components 1
+rod scale 128 cells 3168 shaped 720 volume_cells 2808 preview_faces 2048 bytes 14457 chunk_bytes 196608 components 1
+taper scale 128 cells 7820 shaped 768 volume_cells 7428.67 preview_faces 3380 bytes 17712 chunk_bytes 131072 components 1
+knob scale 128 cells 4208 shaped 632 volume_cells 3882 preview_faces 2400 bytes 10872 chunk_bytes 131072 components 1
+sections scale 128 cells 29 shaped 16 volume_cells 23.9498 preview_faces 130 bytes 1447 chunk_bytes 16384 part(3,0,0)=9 part(7,0,0)=16 components 3
+leg scale 128 cells 1225 shaped 0 volume_cells 1225 preview_faces 1030 bytes 4260 chunk_bytes 65536 components 1
+leaf scale 256 cells 84 shaped 26 volume_cells 73.25 preview_faces 236 bytes 1533 chunk_bytes 32768 components 1
+stem scale 256 cells 210 shaped 128 volume_cells 155.164 preview_faces 602 bytes 3167 chunk_bytes 98304 components 1
+petal scale 256 cells 43 shaped 18 volume_cells 35.7909 preview_faces 154 bytes 1461 chunk_bytes 32768 components 1
+handle scale 256 cells 360 shaped 120 volume_cells 300 preview_faces 516 bytes 2915 chunk_bytes 65536 components 1

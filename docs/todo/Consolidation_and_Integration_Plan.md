@@ -1,5 +1,19 @@
 # Consolidation and reference world
 
+## Current focus
+
+**Campaign 01 · Art, assets and authoring.** [G1a 0.1.6:0](../../benchmarks/results/g1a/README.md) is the active geometry slice on `c3/consolidation`, starting from C3i `16ba4f3` (0.1.5:0). Use the [game-first roadmap](../Spatial_Engine_Game_First_Roadmap.md) for sequencing, the [campaign crosswalk](Outstanding_Work.md) for the 232 historical behaviours and 64 architectural checks, and the [current report](../Consolidation_Report.md) for actual build and verification results.
+
+- **Player outcome.** Create and reopen coherent rounded, hollow, tapered and thin components with the [graphical maker](../Make_Voxel_Object.md). Reuse the same definitions in a second arrangement. Inspect the mug, stool, flower, arch and rounded components under actual game lighting.
+- **Controls.** Compare [GEO2f and G1a](../research/Modular_Profiles.md), the original stamp and C3i fitting. Exercise GEO-06–08, GEO-11 and F-20. Revisit LAND-12 for slope construction, F-03 for shared boundaries and S-24 for persistence. Preserve the stove, seven import controls, mutable sibling edits, ordinary material claims, workshop and mills.
+- **Acceptance.** Check true occupied sections, consistent turns, joined faces, intentional negative space, ray hits and volume at comparable scales. Check saving without source components, actual placement and display, editing cost and changed-frame performance. Record failed cases and remaining limitations against B-GEO-01, B-GEO-02, B-MAT-01 and B-TOOLS-01. Owner inspection decides visual and usability acceptance.
+- **Boundary.** Prepare [botanical parts](../Modular_Shared_Botanical_Geometry.md) for later consumers. Keep full species generation, weather, broader contact, regional extent and renderer research with their respective campaigns. C3 qualification stays open. A geometry check cannot promote that baseline.
+- **Next gate.** Address demonstrated gaps in the current profiles and tools first. After owner review, use accepted components in a coherent furnished scene with usable door, stair and slope controls for Campaign 02. The full Campaign 01 exit still requires owner approval of the scene, library and authoring workflow.
+
+## Preserved C3i work
+
+These original follow-ups remain assigned in the [outstanding work register](Outstanding_Work.md#explicit-returns-from-c3i). They describe unresolved obligations, separate from the active G1a slice.
+
 **C3i · 0.1.5:0** · [Implementation report](../Consolidation_Report.md#c3i) · [All 232 routes](../C3_Migration.md) · [Authoring](../Make_Voxel_Object.md) · [Evidence](../../benchmarks/results/c3i/README.md)
 
 1. **C3i follow-through.** Use the installed timber, ceramics and guided release as controls. Take one more existing physical operation from the register, starting with a panel or an admissible receiver for known timber parcels. Prove source identity, quantities, rejection, transport, reuse and restart. Stop before awarding heat, fuel or enclosure effects if no corresponding owner accepts the transfer.

@@ -1,0 +1,96 @@
+Mill evidence in .\build-g\mill-Listen-102c5f12dde34679a29d295bcb94fae8
+owner UI --host
+owner UI Generation 1
+guest UI --connect
+guest UI Generation 1
+guest UI Result Mill OK
+guest UI Result Advance mill Host only
+guest UI Result Save Host only
+owner UI World Laboratory
+owner UI Riverlands
+owner UI Result Mill OK
+owner UI Mill id=401 revision=0 visible=1 index=0 count=3 editing=0 studio=0 paused=0 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=740 yaw=0 x=-480 z=-298 sourceG=1600000 raceG=0 basinG=200000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+owner UI Captured
+owner UI Result Pause OK
+owner UI Result Next mill OK
+owner UI Mill id=402 revision=0 visible=1 index=1 count=3 editing=0 studio=0 paused=1 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=910 yaw=90 x=-64 z=-362 sourceG=2680000 raceG=0 basinG=500000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+owner UI Captured
+owner UI Result Next mill OK
+owner UI Mill id=403 revision=0 visible=1 index=2 count=3 editing=0 studio=0 paused=1 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=660 yaw=180 x=-460 z=-318 sourceG=1860000 raceG=0 basinG=220000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+owner UI Captured
+owner UI Result Mill OK
+owner UI Result Clutch OK
+owner UI Result Mill load At limit
+owner UI Result Clutch OK
+owner UI Result Mill load OK
+guest UI Result Gate OK
+owner UI Result Advance mill OK
+owner UI Mill id=401 revision=4 visible=1 index=0 count=3 editing=0 studio=0 paused=1 gate=1 brake=0 load=1 clutch=0 ticks=60 radius=740 yaw=0 x=-480 z=-298 sourceG=1497848 raceG=74611 basinG=227541 exportG=0 angle=1031 speed=5297 work=9279 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+owner UI Captured
+owner UI Result Collect At limit
+guest UI Mill id=401 revision=4 visible=1 index=0 count=3 editing=0 studio=0 paused=1 gate=1 brake=0 load=1 clutch=0 ticks=60 radius=740 yaw=0 x=-480 z=-298 sourceG=1497848 raceG=74611 basinG=227541 exportG=0 angle=1031 speed=5297 work=9279 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+guest UI Captured
+owner UI Mill id=401 revision=4 visible=1 index=0 count=3 editing=0 studio=0 paused=1 gate=1 brake=0 load=1 clutch=0 ticks=60 radius=740 yaw=0 x=-480 z=-298 sourceG=1497848 raceG=74611 basinG=227541 exportG=0 angle=1031 speed=5297 work=9279 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+owner UI Captured
+owner UI Mill id=401 revision=4 visible=1 index=0 count=3 editing=0 studio=0 paused=1 gate=1 brake=0 load=1 clutch=0 ticks=60 radius=740 yaw=0 x=-480 z=-298 sourceG=1497848 raceG=74611 basinG=227541 exportG=0 angle=1031 speed=5297 work=9279 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+owner UI Captured
+owner UI Result Mill OK
+owner UI Result Brake OK
+owner UI Result Advance mill OK
+owner UI Mill id=401 revision=5 visible=1 index=0 count=3 editing=0 studio=0 paused=1 gate=1 brake=1 load=1 clutch=0 ticks=120 radius=740 yaw=0 x=-480 z=-298 sourceG=1360283 raceG=66718 basinG=372999 exportG=0 angle=4132 speed=2550 work=37187 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+owner UI Captured
+owner UI Result Gate OK
+owner UI Result Advance mill OK
+owner UI Result Advance mill OK
+owner UI Result Advance mill OK
+owner UI Mill id=401 revision=6 visible=1 index=0 count=3 editing=0 studio=0 paused=1 gate=0 brake=1 load=1 clutch=0 ticks=175 radius=740 yaw=0 x=-480 z=-298 sourceG=1326255 raceG=0 basinG=473745 exportG=0 angle=5765 speed=0 work=51885 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+owner UI Captured
+guest UI Result Collect OK
+guest UI Mill id=401 revision=7 visible=1 index=0 count=3 editing=0 studio=0 paused=1 gate=0 brake=1 load=1 clutch=0 ticks=175 radius=740 yaw=0 x=-480 z=-298 sourceG=1326255 raceG=0 basinG=473495 exportG=250 angle=5765 speed=0 work=51885 carrying=1 waiting=0 tankG=0 queued=0 spent=0
+guest UI Captured
+owner UI Result Collect At limit
+guest UI Multiplayer
+owner UI Mill id=401 revision=8 visible=1 index=0 count=3 editing=0 studio=0 paused=1 gate=0 brake=1 load=1 clutch=0 ticks=175 radius=740 yaw=0 x=-480 z=-298 sourceG=1326255 raceG=0 basinG=473495 exportG=250 angle=5765 speed=0 work=51885 carrying=0 waiting=1 tankG=0 queued=0 spent=0
+owner UI Captured
+owner UI Result Collect OK
+owner UI Mill id=401 revision=9 visible=1 index=0 count=3 editing=0 studio=0 paused=1 gate=0 brake=1 load=1 clutch=0 ticks=175 radius=740 yaw=0 x=-480 z=-298 sourceG=1326255 raceG=0 basinG=473495 exportG=250 angle=5765 speed=0 work=51885 carrying=1 waiting=0 tankG=0 queued=0 spent=0
+owner UI Captured
+owner UI Result Cistern OK
+owner UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=0 paused=1 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=1 waiting=0 tankG=4000 queued=0 spent=0
+owner UI Captured
+owner UI Result Deliver OK
+owner UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=0 paused=1 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4250 queued=0 spent=0
+owner UI Captured
+owner UI Result Deliver At limit
+owner UI Result Mill OK
+owner UI Result Brake OK
+owner UI Result Gate OK
+owner UI Result Advance mill OK
+owner UI Mill id=401 revision=12 visible=1 index=0 count=3 editing=0 studio=0 paused=1 gate=1 brake=0 load=1 clutch=0 ticks=235 radius=740 yaw=0 x=-480 z=-298 sourceG=1242176 raceG=57922 basinG=499653 exportG=250 angle=6542 speed=3997 work=58880 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+owner UI Captured
+owner UI Result Save OK
+owner UI Result Advance mill OK
+owner UI Mill id=401 revision=12 visible=1 index=0 count=3 editing=0 studio=0 paused=1 gate=1 brake=0 load=1 clutch=0 ticks=295 radius=740 yaw=0 x=-480 z=-298 sourceG=1139908 raceG=48871 basinG=610971 exportG=250 angle=10394 speed=3522 work=93542 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+owner UI Captured
+reconnect UI --connect
+reconnect UI Generation 1
+reconnect UI Result Mill OK
+reconnect UI Mill id=401 revision=12 visible=1 index=0 count=3 editing=0 studio=0 paused=1 gate=1 brake=0 load=1 clutch=0 ticks=295 radius=740 yaw=0 x=-480 z=-298 sourceG=1139908 raceG=48871 basinG=610971 exportG=250 angle=10394 speed=3522 work=93542 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+reconnect UI Captured
+owner UI Generation 2
+reconnect UI Generation 2
+owner UI Result Mill OK
+owner UI Mill id=401 revision=12 visible=1 index=0 count=3 editing=0 studio=0 paused=1 gate=1 brake=0 load=1 clutch=0 ticks=235 radius=740 yaw=0 x=-480 z=-298 sourceG=1242176 raceG=57922 basinG=499653 exportG=250 angle=6542 speed=3997 work=58880 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+owner UI Captured
+owner UI Result Cistern OK
+owner UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=0 paused=1 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4250 queued=0 spent=0
+owner UI Captured
+reconnect UI Result Mill OK
+reconnect UI Mill id=401 revision=12 visible=1 index=0 count=3 editing=0 studio=0 paused=1 gate=1 brake=0 load=1 clutch=0 ticks=235 radius=740 yaw=0 x=-480 z=-298 sourceG=1242176 raceG=57922 basinG=499653 exportG=250 angle=6542 speed=3997 work=58880 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+reconnect UI Captured
+reconnect UI Result Cistern OK
+reconnect UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=0 paused=1 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4250 queued=0 spent=0
+reconnect UI Captured
+reconnect UI Multiplayer
+owner UI Multiplayer
+Listen watermill graphical checks passed

@@ -45,6 +45,8 @@ These constraints are master-level commitments for their applicable profiles, no
 
 ## 3. Open implementation decision queue
 
+[G1a](../benchmarks/results/g1a/README.md) uses compatible convex templates and baked component edits for the bounded maker comparison. Treat this as a reversible authoring choice. The [representation comparison](research/Modular_Profiles.md) leaves persistent component references, subdivision and curved providers open. A selection for wider use needs equivalent occupied queries, costs after local changes, material reconciliation and recovery.
+
 Each entry still has **open work**. ADR-001, ADR-026 and ADR-027 have agreed scope recorded below. ADR-028 records the working art direction for game assets. The remaining choices are candidates to investigate. Phase labels refer to master §24.1.
 
 | ID | Decision | Candidate directions / trade-off | Evidence or acceptance IDs | Needed by |

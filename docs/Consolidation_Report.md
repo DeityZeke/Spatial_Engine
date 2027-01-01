@@ -1,5 +1,17 @@
 # C3 implementation and qualification
 
+## G1a
+
+1 January 2027 · **0.1.6:0** · [Visual comparison, costs and tests](../benchmarks/results/g1a/README.md) · [Maker](Make_Voxel_Object.md#modular-profiles) · [Object Studio](Application_Lifecycle.md#object-studio)
+
+Campaign 01 concentrates on geometry and authoring. The new brush joins compatible sections using six additional templates. At diameter 26 the modular tube had 16 measured outer directions and zero backward turns. Mean radial error increased from 0.067 to 0.114 cells. The [comparison](../benchmarks/results/g1a/profiles/README.md) keeps the cube and fitted baselines. Studio pairs the real objects. The active workshop still has four placements with independent physical histories. Old saves keep their recorded material.
+
+| C3i | G1a |
+|---|---|
+| ![Fitted mug](../benchmarks/results/g1a/world/clean-704.png) | ![Modular mug](../benchmarks/results/g1a/world/clean-703.png) |
+
+C3 remains in qualification. [Outstanding work](todo/Outstanding_Work.md) keeps all historical obligations in scope. Owner review of these shapes, the library and a future furnished scene remains open.
+
 ## C3i
 
 1 January 2027 · **0.1.5:0** · `c3/consolidation` based on `08c2bca` · [Play](Shared_Riverlands.md#workshop-objects) · [Studio](Application_Lifecycle.md#development-tools) · [Reproduce the measurements](../benchmarks/results/c3i/README.md)

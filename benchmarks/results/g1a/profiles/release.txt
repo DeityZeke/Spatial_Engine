@@ -1,0 +1,7 @@
+Test project ./build-g
+    Start 24: modular_profiles
+1/1 Test #24: modular_profiles .................   Passed    0.33 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =   0.35 sec

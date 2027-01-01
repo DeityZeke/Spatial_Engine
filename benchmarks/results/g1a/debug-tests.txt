@@ -1,0 +1,31 @@
+Test project ./build-g/debug
+      Start  34: mill_session
+      Start  35: material_session
+      Start  16: shared_session
+      Start  17: shared_history
+ 1/13 Test  #17: shared_history ...................   Passed   34.86 sec
+      Start  19: river_mill
+ 2/13 Test  #16: shared_session ...................   Passed   36.99 sec
+      Start  23: modular_profiles
+ 3/13 Test  #19: river_mill .......................   Passed    4.56 sec
+      Start  26: material_scene
+ 4/13 Test  #35: material_session .................   Passed   39.75 sec
+      Start  21: voxel_preview
+ 5/13 Test  #23: modular_profiles .................   Passed    3.06 sec
+      Start  20: voxel_mesh
+ 6/13 Test  #20: voxel_mesh .......................   Passed    1.12 sec
+      Start  22: modular_assemblies
+ 7/13 Test  #26: material_scene ...................   Passed    2.02 sec
+      Start  25: authored_scene
+ 8/13 Test  #21: voxel_preview ....................   Passed    1.92 sec
+      Start  24: voxel_components
+ 9/13 Test  #22: modular_assemblies ...............   Passed    0.63 sec
+      Start 119: waterwheel
+10/13 Test  #25: authored_scene ...................   Passed    0.62 sec
+11/13 Test #119: waterwheel .......................   Passed    0.33 sec
+12/13 Test  #24: voxel_components .................   Passed    0.62 sec
+13/13 Test  #34: mill_session .....................   Passed   44.85 sec
+
+100% tests passed out of 13
+
+Total Test time (real) =  44.86 sec

@@ -1,8 +1,8 @@
 # Make Voxel Object
 
-[Launch MakeVoxelObject.cmd](../MakeVoxelObject.cmd) to build an object from cells or voxelize a mesh. [Inspect the finished examples](../game/gameplay/Authored_scene.md) in Riverlands with **0** then **O**.
+[Open MakeVoxelObject.cmd](../MakeVoxelObject.cmd) to build, assemble or voxelize an object. [Studio](Application_Lifecycle.md#object-studio) → **PgDn → G → F6 → PgUp** shows the new and previous pieces in daylight. Press **PgDn** to advance. The size deck at **0 → O** preserves earlier controls.
 
-![A ceramic mug authored with fitted sides and an open grip](../benchmarks/results/c3i/maker/mug-final.png)
+![Attaching a reusable handle to the open cup](../benchmarks/results/g1a/maker/joined-grip.png)
 
 ## Start with a brush
 
@@ -16,11 +16,42 @@
 
 ## Shapes, size and appearance
 
-The [15 cell templates](../engine/geometry/cell_shapes.hpp) use the existing 24 cube rotations. IDs 0–8 are cube, half slab, wedge, corner ramp, bevel, faceted round edge, faceted round corner, low ramp and corner cut. IDs 9–14 are 1/8, 2/8, 3/8, 5/8, 6/8 and 7/8 slabs. The cuts change occupied volume within a cell. A rotated slab can cover a wall. Rounded edges use planar facets.
+The [21 cell templates](../engine/geometry/cell_shapes.hpp) use the existing 24 cube rotations. IDs 0–8 are cube, half slab, wedge, corner ramp, bevel, faceted round edge, faceted round corner, low ramp and corner cut. IDs 9–14 are 1/8, 2/8, 3/8, 5/8, 6/8 and 7/8 slabs. Click the **Shapes 1 / 2** heading to see IDs 15–20, High ramp, Quarter disk, Disk side, Disk corner, Simplex and Tri bevel. Click **Modules 2 / 2** to return. Use **Cell lines** to inspect the seams. The top readout separates occupied cell count from actual volume. The cuts change occupied volume within a cell. A rotated slab can cover a wall. Rounded edges use planar facets.
 
 Box, vertical cylinder, hollow ring and ellipsoid are brush footprints. They repeat the selected cell template within the chosen XYZ dimensions. Ring walls are about one cell thick. Brush dimensions are bounding dimensions in cells, with a 131,072-cell box limit. A large wedge brush repeats small wedges. The asset stores one uniform pitch per file and permits partial occupancy. There is no native mixed-resolution storage or automatic simulation resolution change.
 
 New assets have 24 palette entries. The original iron, brass and ember tones are joined by oak, walnut, ceramic, stem, leaf, petal and pollen colours. **Material variation** toggles a correlated brightness change calculated from local coordinates. It follows rotated instances. [Compare the uniform and varied surfaces](../benchmarks/results/c3h-II/README.md). Colour and measured palette volume alone confer no mass or fuel supply.
+
+## Modular profiles
+
+Choose **Brush tools** in the Library, **Add**, a swatch and a profile from **Brush**. Start at **Reset**. The table gives local sizes. With a quarter turn, enter the corresponding world XYZ extents. **Preview** shows the proposed cells. **Apply XYZ** commits them as one undo step. With a component selected the part supplies the geometry.
+
+| Brush | Size XYZ | What to try |
+| --- | --- | --- |
+| Modular disk | D, height, D | Try 2 × 1 × 2 and 3 × 1 × 3. Use Top to compare the sixteen sides. For a shaft, use 10 × 36 × 10. |
+| Modular tube | D, height, D | Wall ≥ 2. Leave a bore at least four cells across. Both ends are open. |
+| Modular arch | D, D/2, depth | Use an even D and the same wall rule. Place 48 × 24 × 8 on two six-cell posts with Wall 6. |
+| Modular grip | D/2, D, depth | Another half tube. The flat ends face −X. Try 9 × 18 × 4 with Wall 3. |
+| Modular rim | D, 1, D | A solid octagonal cap with a one-layer chamfer. Use a wider tube for an open lip. |
+| Tapered rod | D, height, D | Straight octagonal shaft, then a 1:1 taper for the final Wall layers. Try 18 × 30 × 18 with Wall 6. Wall must fit the height and stay below floor(D/2). |
+| Faceted knob | D, D, D | Intersect three octagonal sections. Try 18 × 18 × 18. The broad flats remain visible. |
+
+D is 2–256 cells, with a minimum of 4 for the rim and taper. Each axis is at most 256 and the bounding box budget is 131,072 cells. Extend a solid or hollow extrusion by starting another matching course at the first free layer. Check the shoulder when joining unlike sections. A different diameter or octagonal cap can leave an intentional step. [Actual sections and errors](../benchmarks/results/g1a/profiles/README.md).
+
+### Assemble the new mug
+
+Start at **1/256 m** and use **Modular grip**, Glaze, size 9,18,4 at 0,0,−2 with Wall 3. Save it as a part. Choose **New** and the same pitch. Work up from the foot with the following settings.
+
+| Brush | Swatch | Size | Lower corner | Wall |
+| --- | --- | --- | --- | --- |
+| Modular disk | Glaze | 22,2,22 | −11,0,−11 | — |
+| Modular disk | Ivory | 26,2,26 | −13,2,−13 | — |
+| Modular tube | Ivory | 26,16,26 | −13,4,−13 | 2 |
+| Modular tube | Glaze | 26,2,26 | −13,20,−13 | 2 |
+| Modular tube | Ivory | 26,2,26 | −13,22,−13 | 2 |
+| Modular tube | Glaze | 28,1,28 | −14,24,−14 | 3 |
+
+**Load part...** opens your saved grip. Alternatively select the packaged handle in Library. Reset rotation and use one copy at **13,4,−2**. Preview, apply and save under a different name. Reopen it and check the open bore, both joints and the space for a finger. [Repeat and mirror parts](Component_Library.md) or [inspect the finished examples](../benchmarks/results/g1a/README.md).
 
 ## Fitted profiles
 
@@ -92,7 +123,7 @@ The launcher prefers `build-unified/voxel_object.exe` together with `voxel_blend
 
 The [converter](../tools/voxel_mesh.cpp) triangulates simple planar OBJ polygons, including concave faces and positive or negative references. It tests triangle intersection against each candidate cell. The result contains full cells with discrete palette indices. Curved and inclined source surfaces are approximated at the chosen resolution. The conversion makes no claim to preserve exact mass, microscopic seams, smooth normals or analytical planes. Colour selection does not supply a working combustion or mechanical definition.
 
-The [reader](../game/content/authored.cpp) accepts compact full-mode MVX1 with zero pivot, supported 128 or 256 pitch, version 2 shape library, the native rotation order and up to 24 plain named colours. It rejects unsupported metadata, formats or pivots. The [original stove](../examples/Cast_iron_stove.mvx) retains its own palette and pitch. The [placement guide](../game/gameplay/Authored_scene.md) describes how to admit an object into a development copy of the shared world. Saving an MVX alone only creates the reusable definition.
+The [reader](../game/content/authored.cpp) accepts compact full-mode MVX1 with zero pivot, supported 128 or 256 pitch, either the original `microvoxel-studio-v2` shape library or `spatial-modular-v1`, the native rotation order and up to 24 plain named colours. It rejects unsupported metadata, formats or pivots. The [original stove](../examples/Cast_iron_stove.mvx) retains its own palette and pitch. The [placement guide](../game/gameplay/Authored_scene.md) describes how to admit an object into a development copy of the shared world. Saving an MVX alone only creates the reusable definition.
 
 The converter bounds OBJ and MVX input at 192 MiB, source scenes for Blender at 512 MiB, polygon length at 256 corners, vertex count at four million and triangle count at two million. Excessive projected work, invalid indices and degenerate faces cause an error. The interactive preview accepts up to 1.5 million exposed faces. Each edit uses coordinates from −256 through 255 on each axis, at most 8,192 chunks and ten million occupied cells. For a heavy model, isolate the desired object in Blender, triangulate it, simplify duplicate surfaces and try a lower resolution.
 

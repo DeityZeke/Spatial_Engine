@@ -1,0 +1,211 @@
+UI Items
+UI Please wait
+UI Items
+UI Please wait
+UI Items
+UI Please wait
+Relief 8016008 bytes, 260.477 ms
+UI Items
+UI Please wait
+Vulkan: NVIDIA GeForce RTX 4070 Ti SUPER
+Vulkan modes fifo mailbox immediate, requested fifo, using fifo, 3 images, 64 timestamp bits
+Authored scene 21909636 GPU bytes
+UI Items
+UI Please wait
+Application cap 60, presentation fifo
+Terrain pages 256 bytes 1638400 prepare+publish_ms 5.9375
+UI --studio
+UI Generation 1
+Terrain pages 256 bytes 1638400 prepare+publish_ms 4.7314
+UI Generation 2
+UI Result Preview mills OK
+Terrain pages 256 bytes 1638400 prepare+publish_ms 4.3281
+UI Generation 3
+UI Result Preview objects OK
+UI Objects rev=0 count=4 hit=601 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4747028 cuts601=0 ticks601=0 id602=4747028 cuts602=0 ticks602=0 id603=783557 cuts603=0 ticks603=0 id604=208087 cuts604=0 ticks604=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=1 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Objects rev=0 count=4 hit=601 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4747028 cuts601=0 ticks601=0 id602=4747028 cuts602=0 ticks602=0 id603=783557 cuts603=0 ticks603=0 id604=208087 cuts604=0 ticks604=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=1 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Generation 4
+UI Result Preview objects OK
+UI Objects rev=0 count=5 hit=605 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4747028 cuts601=0 ticks601=0 id602=4747028 cuts602=0 ticks602=0 id603=783557 cuts603=0 ticks603=0 id604=208087 cuts604=0 ticks604=0 id605=4747028 cuts605=0 ticks605=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=1 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Result Cut object OK
+UI Objects rev=1 count=5 hit=605 held=1 waiting=0 source=605 parcelMg=10986 rackMg=0 id601=4747028 cuts601=0 ticks601=0 id602=4747028 cuts602=0 ticks602=0 id603=783557 cuts603=0 ticks603=0 id604=208087 cuts604=0 ticks604=0 id605=4736042 cuts605=1 ticks605=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Objects rev=1 count=5 hit=605 held=1 waiting=0 source=605 parcelMg=10986 rackMg=0 id601=4747028 cuts601=0 ticks601=0 id602=4747028 cuts602=0 ticks602=0 id603=783557 cuts603=0 ticks603=0 id604=208087 cuts604=0 ticks604=0 id605=4736042 cuts605=1 ticks605=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=1 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Generation 5
+UI Result Preview objects OK
+UI Objects rev=0 count=1 hit=601 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=2867858108 cuts601=0 ticks601=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=1 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Result Cut object OK
+UI Objects rev=1 count=1 hit=601 held=1 waiting=0 source=601 parcelMg=878906 rackMg=0 id601=2866979202 cuts601=1 ticks601=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Generation 6
+UI Result Preview objects OK
+UI Result Objects OK
+UI Objects rev=0 count=6 hit=701 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Objects rev=0 count=6 hit=701 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Result Objects OK
+UI Objects rev=0 count=6 hit=702 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Objects rev=0 count=6 hit=702 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Result Objects OK
+UI Objects rev=0 count=6 hit=703 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Objects rev=0 count=6 hit=703 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Result Objects OK
+UI Objects rev=0 count=6 hit=704 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Objects rev=0 count=6 hit=704 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Result Objects OK
+UI Objects rev=0 count=6 hit=705 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Objects rev=0 count=6 hit=705 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Result Objects OK
+UI Objects rev=0 count=6 hit=706 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Objects rev=0 count=6 hit=706 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Objects rev=0 count=6 hit=0 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id701=4747028 cuts701=0 ticks701=0 id702=4722062 cuts702=0 ticks702=0 id703=783557 cuts703=0 ticks703=0 id704=688326 cuts704=0 ticks704=0 id705=208087 cuts705=0 ticks705=0 id706=215719 cuts706=0 ticks706=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Generation 7
+UI Result Preview objects OK
+UI Result Objects OK
+UI Objects rev=0 count=5 hit=711 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id711=1143074 cuts711=0 ticks711=0 id712=514160 cuts712=0 ticks712=0 id713=1360229 cuts713=0 ticks713=0 id714=15734196 cuts714=0 ticks714=0 id715=26837 cuts715=0 ticks715=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Objects rev=0 count=5 hit=711 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id711=1143074 cuts711=0 ticks711=0 id712=514160 cuts712=0 ticks712=0 id713=1360229 cuts713=0 ticks713=0 id714=15734196 cuts714=0 ticks714=0 id715=26837 cuts715=0 ticks715=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Result Objects OK
+UI Objects rev=0 count=5 hit=712 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id711=1143074 cuts711=0 ticks711=0 id712=514160 cuts712=0 ticks712=0 id713=1360229 cuts713=0 ticks713=0 id714=15734196 cuts714=0 ticks714=0 id715=26837 cuts715=0 ticks715=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Objects rev=0 count=5 hit=712 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id711=1143074 cuts711=0 ticks711=0 id712=514160 cuts712=0 ticks712=0 id713=1360229 cuts713=0 ticks713=0 id714=15734196 cuts714=0 ticks714=0 id715=26837 cuts715=0 ticks715=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Result Objects OK
+UI Objects rev=0 count=5 hit=713 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id711=1143074 cuts711=0 ticks711=0 id712=514160 cuts712=0 ticks712=0 id713=1360229 cuts713=0 ticks713=0 id714=15734196 cuts714=0 ticks714=0 id715=26837 cuts715=0 ticks715=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Objects rev=0 count=5 hit=713 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id711=1143074 cuts711=0 ticks711=0 id712=514160 cuts712=0 ticks712=0 id713=1360229 cuts713=0 ticks713=0 id714=15734196 cuts714=0 ticks714=0 id715=26837 cuts715=0 ticks715=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Result Objects OK
+UI Objects rev=0 count=5 hit=714 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id711=1143074 cuts711=0 ticks711=0 id712=514160 cuts712=0 ticks712=0 id713=1360229 cuts713=0 ticks713=0 id714=15734196 cuts714=0 ticks714=0 id715=26837 cuts715=0 ticks715=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Objects rev=0 count=5 hit=714 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id711=1143074 cuts711=0 ticks711=0 id712=514160 cuts712=0 ticks712=0 id713=1360229 cuts713=0 ticks713=0 id714=15734196 cuts714=0 ticks714=0 id715=26837 cuts715=0 ticks715=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Result Objects OK
+UI Objects rev=0 count=5 hit=715 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id711=1143074 cuts711=0 ticks711=0 id712=514160 cuts712=0 ticks712=0 id713=1360229 cuts713=0 ticks713=0 id714=15734196 cuts714=0 ticks714=0 id715=26837 cuts715=0 ticks715=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Objects rev=0 count=5 hit=715 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id711=1143074 cuts711=0 ticks711=0 id712=514160 cuts712=0 ticks712=0 id713=1360229 cuts713=0 ticks713=0 id714=15734196 cuts714=0 ticks714=0 id715=26837 cuts715=0 ticks715=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Generation 8
+UI Result Preview objects OK
+UI Result Objects OK
+UI Objects rev=0 count=4 hit=601 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4722062 cuts601=0 ticks601=0 id602=4722062 cuts602=0 ticks602=0 id603=688326 cuts603=0 ticks603=0 id604=215719 cuts604=0 ticks604=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Result Objects OK
+UI Objects rev=0 count=4 hit=602 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4722062 cuts601=0 ticks601=0 id602=4722062 cuts602=0 ticks602=0 id603=688326 cuts603=0 ticks603=0 id604=215719 cuts604=0 ticks604=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Result Objects OK
+UI Objects rev=0 count=4 hit=603 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4722062 cuts601=0 ticks601=0 id602=4722062 cuts602=0 ticks602=0 id603=688326 cuts603=0 ticks603=0 id604=215719 cuts604=0 ticks604=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Result Objects OK
+UI Objects rev=0 count=4 hit=604 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4722062 cuts601=0 ticks601=0 id602=4722062 cuts602=0 ticks602=0 id603=688326 cuts603=0 ticks603=0 id604=215719 cuts604=0 ticks604=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Generation 9
+UI Result Preview objects OK
+UI Result Objects OK
+UI Objects rev=0 count=4 hit=601 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4747028 cuts601=0 ticks601=0 id602=4747028 cuts602=0 ticks602=0 id603=783557 cuts603=0 ticks603=0 id604=208087 cuts604=0 ticks604=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Result Objects OK
+UI Objects rev=0 count=4 hit=602 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4747028 cuts601=0 ticks601=0 id602=4747028 cuts602=0 ticks602=0 id603=783557 cuts603=0 ticks603=0 id604=208087 cuts604=0 ticks604=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Result Objects OK
+UI Objects rev=0 count=4 hit=603 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4747028 cuts601=0 ticks601=0 id602=4747028 cuts602=0 ticks602=0 id603=783557 cuts603=0 ticks603=0 id604=208087 cuts604=0 ticks604=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Result Objects OK
+UI Objects rev=0 count=4 hit=604 held=0 waiting=0 source=0 parcelMg=0 rackMg=0 id601=4747028 cuts601=0 ticks601=0 id602=4747028 cuts602=0 ticks602=0 id603=783557 cuts603=0 ticks603=0 id604=208087 cuts604=0 ticks604=0
+UI Mill id=0 revision=0 visible=0 index=1 count=3 editing=0 studio=1 paused=0 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4000 queued=0 spent=0
+UI Workshop revision=0 visible=1 rock=0 wood=0 parcels=0 timberL=0 west=0 east=0 bridge=0 deposit=0 split=0 bench=0 hand=0 fire=0 door=0 flue=1 sash=0 burning=0 ticks=0 watts=0 fuelJ=0 plateMilliC=12000 outMl=1816 valve=0 tap=0 tankG=4000 cupG=0 panG=0 transferG=0
+UI Captured
+UI Items|Resume|World Laboratory|Save|Settings|Main menu|Exit
+UI Paused

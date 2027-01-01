@@ -81,6 +81,29 @@ foreach($id in $status.Keys){
 }
 $beforeInventory=$errors.Count
 $inventory=Get-RegisterRows 'docs/Capability_Inventory.md' '([A-Z]+-\d{2,})'
+# Every recorded capability and criterion has exactly one primary campaign.
+$assigned=@{}
+foreach($line in $pages['docs/todo/Outstanding_Work.md'].Split([char]10)){
+    if($line -notmatch '^\| [0-9]{2}[^|]*\| ([^|]+)\|'){continue}
+    foreach($entry in $Matches[1].Trim().Split(',').Trim()){
+        if($entry -cnotmatch '^([A-Z]+)-(\d{2})(?:\u2013(\d{2}))?$'){
+            $errors.Add("Invalid campaign range $entry")
+            continue
+        }
+        $family=$Matches[1]
+        $first=[int]$Matches[2]
+        $last=if($Matches[3]){[int]$Matches[3]}else{$first}
+        if($last -lt $first){$errors.Add("Reversed campaign range $entry")}
+        for($index=$first;$index -le $last;$index++){
+            $id='{0}-{1:00}' -f $family,$index
+            if($assigned[$id] -or !($inventory[$id] -or $status[$id])){$errors.Add("Duplicate or unknown campaign entry $id")}
+            $assigned[$id]=$true
+        }
+    }
+}
+foreach($id in @($inventory.Keys)+@($status.Keys)){
+    if(!$assigned[$id]){$errors.Add("Missing campaign for $id")}
+}
 # Preservation IDs are append-only. Additional families and later IDs are allowed.
 $baseline=@{SP=14;GEO=12;MAT=10;HEAT=9;FIRE=9;AIR=20;STEP=11;WATER=28
             RIG=10;DRIVE=15;HYD=6;TIME=2;VIEW=17;SND=4;RUN=9;LAND=22}
@@ -172,7 +195,7 @@ foreach($id in $inventory.Keys) {
 if(!$inventory.Count -or !$progress){throw 'Missing preservation or progress register'}
 $researchPath='docs/research/Comparative_Research_Register.md'
 $research=Get-RegisterRows $researchPath '([A-Z]+-\d{2,})'
-$questions=@{CP=9;SL=10;LI=6;GR=15;IN=18;RW=61}
+$questions=@{CP=9;SL=10;LI=6;GR=15;IN=19;RW=61}
 foreach($family in $questions.Keys){
     foreach($i in 1..$questions[$family]){
         $id='{0}-{1:00}' -f $family,$i

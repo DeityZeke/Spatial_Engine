@@ -5,6 +5,8 @@
 
 [Launch the game](Play.cmd) · [Play and settings](docs/Application_Lifecycle.md) · [Hosting](docs/Shared_Riverlands.md) · [World Laboratory](docs/C3_Migration.md#shared-stations) · [C3 report](docs/Consolidation_Report.md)
 
+[Build a modular object](docs/Make_Voxel_Object.md#modular-profiles) · [Reuse parts](docs/Component_Library.md) · [Compare the models in Studio](docs/Application_Lifecycle.md#object-studio) · [G1a results](benchmarks/results/g1a/README.md)
+
 ![Riverlands](benchmarks/results/c3/gallery/riverlands.png)
 
 ## Build and play
@@ -34,7 +36,7 @@ Use **F10** for [shared stations](game/laboratories/README.md), [local compariso
 
 ## 1. Project objective
 
-Build a headless spatial foundation and use it to make a world of interacting materials. The [project direction](docs/decisions/Initial_Project_Direction.md) sets C++20 with optional C, Windows first, Linux portability and Vulkan. [Development guidance](AGENTS.md) covers testing, asset work, reuse and the read-only sibling. [Engine version](engine/version.hpp) is **0.1.5:0** after **0.1.4:0**. A feature advances the third component and resets the tuning count. A minor fix, patch or tuning change increments the number after the colon.
+Build a headless spatial foundation and use it to make a world of interacting materials. The [project direction](docs/decisions/Initial_Project_Direction.md) sets C++20 with optional C, Windows first, Linux portability and Vulkan. [Development guidance](AGENTS.md) covers testing, asset work, reuse and the read-only sibling. [Engine version](engine/version.hpp) is **0.1.6:0** after **0.1.5:0**. A feature advances the third component and resets the tuning count. A minor fix, patch or tuning change increments the number after the colon.
 
 ## 2. Repository structure
 
@@ -55,6 +57,7 @@ Use the [canonical master v0.3](docs/Spatial_Engine_Design_v0.3.md) for intended
 |---|---|
 | Where does each behaviour run now? | [C3 register](docs/C3_Migration.md) · [Implementation report](docs/Consolidation_Report.md) |
 | What exists, what is verified and what works in a common world? | [Progress tracker](docs/Progress_Tracker.md) |
+| What comes next for the game? | [Campaigns](docs/Spatial_Engine_Game_First_Roadmap.md) · [Current focus](docs/todo/Consolidation_and_Integration_Plan.md) · [Outstanding work](docs/todo/Outstanding_Work.md) |
 | What must survive consolidation? | [Capability inventory](docs/Capability_Inventory.md) |
 | What do the formal checks require, and what passed? | [Verification and benchmarking](docs/Verification_and_Benchmarking.md) · [Evidence for 64 acceptance IDs](docs/Implementation_Status.md) |
 | What comes next? | [Consolidation and integration plan](docs/todo/Consolidation_and_Integration_Plan.md) · [Mechanics](docs/todo/Mechanical_Physics_and_Engineering.md) · [Rendering](docs/todo/Renderer_Development_and_Optimization_Plan.md) · [Observer publication proposal](docs/todo/Chunk_x_Chunk_AoI_Profile.md) |

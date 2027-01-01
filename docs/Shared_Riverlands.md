@@ -52,7 +52,7 @@ The [game recipe](../game/gameplay/size_comparison.hpp) places the deck at x = 4
 
 ## Workshop objects
 
-Start a **new** Riverlands world (seed 3701). Press **PgUp** or choose **F10 → Riverlands → Workshop objects**. **PgDn** cycles between the two stools, hollow mug and flower. The static display at **0** remains a separate control. The HUD shows the targeted cell, palette label, bound density, remaining mass, source and support.
+Start a **new** Riverlands world (seed 3701). Press **PgUp** or choose **F10 → Riverlands → Workshop objects**. **PgDn** cycles between the two stools, hollow mug and flower. The static display at **0** remains a separate control. The HUD shows the targeted cell, palette label, bound density, remaining mass, source and support. New worlds use the modular pieces. A resumed C3i world keeps its original objects. [Studio](Application_Lifecycle.md#object-studio) offers both generations side by side and a second arrangement with the arch and smaller forms.
 
 | Input | Result |
 | --- | --- |
