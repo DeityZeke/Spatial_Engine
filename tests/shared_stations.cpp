@@ -30,6 +30,7 @@ void prepare(Laboratory &a,unsigned i,char key) {
         op(' ');
     };
     switch(stations[i].id) {
+    case oakStock:op('X');break;
     case gate:play(60);break;
     case leverWater:case shelf:case traction:op('K');break;
     case pipe:op(key=='B'?'V':'J');break;
@@ -53,6 +54,7 @@ void catalogue() {
     for(unsigned i=0;i<stations.size();++i)try {
         auto &s=stations[i];
         check(seen.insert(s.id).second && sites.emplace(s.x,s.z).second);
+        for(unsigned j=0;j<i;++j)check(std::hypot(s.x-stations[j].x,s.z-stations[j].z)>24.);
         check(*s.title && *s.category && *s.ids && *s.controls);
         Laboratory a,b;
         auto cold=a.inspect(i);

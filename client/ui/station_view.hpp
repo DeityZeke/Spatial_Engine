@@ -72,6 +72,49 @@ inline void drawStation(HDC dc,const Frame &frame) {
     const char *label="Current state";
     using enum Trial;
     switch(id) {
+    case ear:
+        column(742,length(a),gold);column(886,length(b),mint);
+        label="Fire intensity / listener gain";
+        break;
+    case panSound:case jetSound:
+        column(742,length(a),gold);column(886,length(b),cyan);
+        label=id==panSound?"Sizzle / bubbling":"Stream / impact gain";
+        break;
+    case sourceAir:case residualAir:
+        pairBars(a,b);label="Relative flow magnitudes";
+        break;
+    case airPair:case wallAir:
+        pairBars(a,b);label="Relative active cell counts";
+        break;
+    case canopyAir:
+        pairBars(b,c);label="Soot / aligned cell counts";
+        break;
+    case bearingDrive:
+        pairBars(a,b);label="Relative candidate counts";
+        break;
+    case toothDrive:
+        rotor(763,271,60,a,gold);rotor(918,271,60,b,mint);
+        label="Output angles / radians";
+        break;
+    case archEdit:case stoveFaces:
+        pairBars(a,b);label="Relative triangle counts";
+        break;
+    case stoveCopies:
+        pairBars(c,d);label="Private / shared bytes";
+        break;
+    case panelMove:
+        pairBars(c,d);label="Relative face temperatures";
+        break;
+    case oakStock:
+        triple(a,b,c);label="Oak / loose / packet mass";
+        break;
+    case foldedRidge:
+        pairBars(a,b);label="Excavated volume by owner";
+        break;
+    case habitat:
+        column(742,length(f),gold);column(886,length(g),cyan);
+        label="Warmth / moisture";
+        break;
     case wheel:case feedback:case governor:
         stores(c,d,1500.);
         rotor(841,274,64,a,gold);

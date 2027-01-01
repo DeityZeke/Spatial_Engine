@@ -1,6 +1,9 @@
 #include "replay_station.hpp"
 #include "controls.hpp"
 #include "living_sites.hpp"
+#include "land_sites.hpp"
+#include "air_drive_sites.hpp"
+#include "geometry_sites.hpp"
 #include "chamber_water.hpp"
 #include "crown_water.hpp"
 #include "dry_fork.hpp"
@@ -613,7 +616,7 @@ struct Sleeping {
 #include "atmosphere_controls.inl"
 #include "spatial_controls.inl"
 #include "terrain_controls.inl"
-using Model=std::variant<Control,LivingSite,Cargo,BlockEdit,Sculpted,
+using Model=std::variant<Control,LivingSite,LandSite,AirDriveSite,GeometrySite,Cargo,BlockEdit,Sculpted,
                          survey::Arch,survey::River,survey::Chamber,survey::Tarns,survey::Fork,
                          survey::Hollow,survey::Summit,survey::Roof,survey::Passage,
                          atmosphere::Pages,atmosphere::Partition,atmosphere::Wind,atmosphere::Buoyant,
@@ -623,6 +626,9 @@ using Model=std::variant<Control,LivingSite,Cargo,BlockEdit,Sculpted,
                          FreeBeam,Basin,Settling,Core,SignedAddress,Evidence,Sweep,Mass,Stock,Shutter,Sleeping>;
 
 Model create(Trial id) {
+    if(id>=Trial::closest && id<=Trial::oakStock)return GeometrySite(id);
+    if(id>=Trial::sourceAir && id<=Trial::toothDrive)return AirDriveSite(id);
+    if(id>=Trial::caveSurvey && id<=Trial::massif)return LandSite(id);
     if(unsigned(id)>=160 && unsigned(id)<=179)return LivingSite(id);
     if(unsigned(id)>=130 && unsigned(id)<=135)return Control(id);
     switch(id) {
@@ -680,7 +686,9 @@ Model create(Trial id) {
 }
 
 unsigned horizon(Trial id) {
-    if(unsigned(id)==166 || unsigned(id)==167)return 180*60;
+    if(id>=Trial::sourceAir && id<=Trial::residualAir)return 4*60;
+    if(id==Trial::bearingDrive || id==Trial::toothDrive)return 15*60;
+    if(id==Trial::pane || id==Trial::tap || id==Trial::panSound)return 180*60;
     if(unsigned(id)>=100 && unsigned(id)<=113)return 4*60;
     switch(id) {
         case Trial::plumes:return 2*60;
@@ -772,6 +780,9 @@ ReplayStation ReplayStation::restore(Trial id,records::View bytes) {
 }
 
 std::array<std::string,2> replayLines(Trial id,const Values &v) {
+    if(id>=Trial::closest && id<=Trial::oakStock)return geometryLines(id,v);
+    if(id>=Trial::sourceAir && id<=Trial::toothDrive)return airDriveLines(id,v);
+    if(id>=Trial::caveSurvey && id<=Trial::massif)return landLines(id,v);
     if(unsigned(id)>=160 && unsigned(id)<=179)return livingLines(id,v);
     if(unsigned(id)>=130 && unsigned(id)<=135)return controlLines(id,v);
     auto line=[](const char *format,auto... args) {

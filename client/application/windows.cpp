@@ -50,6 +50,7 @@
 #include "village_lights.hpp"
 #include "carpentry.hpp"
 #include "windows_audio.hpp"
+#include "station_sound.hpp"
 #include <chrono>
 #include <charconv>
 #include <bit>
@@ -1576,6 +1577,7 @@ struct Game {
         until = GetTickCount64() + 1100;
     }
     void key(int k) {
+        if(session && k==VK_F7){muted=!muted;return;}
         if(session && k!=VK_F3 && k!=VK_F4)return session->key(*this,k);
         if(geography && k!=VK_F2 && k!=VK_F3 && k!=VK_F4)return geographyKey(k);
         if(terrain && k!=VK_F2 && k!=VK_F3 && k!=VK_F4) return terrainKey(k);
@@ -3184,7 +3186,14 @@ struct Display {
                 drawArray(*g.array, renderer);
             else
                 drawHeat(g, renderer);
-            if (g.lab) audio.play({});
+            if(g.session) {
+                SoundScene sound{};
+                auto &frame=g.session->client.frame;
+                if(frame && frame->station>=0 && !g.terrain->paused && !g.muted &&
+                   GetForegroundWindow()==win && !g.session->client.channel()->closed)
+                    sound=shared::stationSound(shared::stations.at(frame->station).id,frame->sample);
+                audio.play(sound);
+            } else if(g.lab)audio.play({});
             diagnostics(g.profile);
             RestoreDC(dc, saved);
             finishFrame(g,renderer);

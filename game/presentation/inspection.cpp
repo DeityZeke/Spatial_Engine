@@ -196,10 +196,13 @@ unsigned wedge(int normalX,int normalY,int normalZ) {
 }
 
 Assets stove(const std::filesystem::path &root) {
+    return stoveData(file(root/"examples/Cast_iron_stove.mvx",1079179));
+}
+Assets stoveData(const mvx::Bytes &data) {
     Assets a;
     templates(a.words);
     a.words.reserve(2060000);
-    native(a,0,file(root/"examples/Cast_iron_stove.mvx",1079179));
+    native(a,0,data);
     return a;
 }
 Assets load(const std::filesystem::path &root) {

@@ -1,0 +1,8 @@
+{Trial::sourceAir,180,-900,"Air measurements","Panel box and flue","AIR-01","V Intake    F Flame    R Reverse wind","VFR"},
+{Trial::airPair,280,-900,"Air measurements","Plume front and recovery","AIR-02","V Relocate flame    F Flame    R Reverse wind","VFR"},
+{Trial::canopyAir,380,-900,"Air measurements","Independent soot","AIR-06","V Move burner    F Flame    R Reverse wind","VFR"},
+{Trial::wallAir,480,-900,"Air measurements","Thermal interfaces","AIR-07","V Move burner    F Flame    R Reverse wind","VFR"},
+{Trial::fuelAir,580,-900,"Air measurements","Sparse mixing","AIR-18","V Heat mixing    B Soot mixing    R Wind    X Slit","VBRX"},
+{Trial::residualAir,680,-900,"Air measurements","Restore pressure history","STEP-08","C Reload pressure    V Change opening    R Reverse wind","CVR"},
+{Trial::bearingDrive,765,-890,"Mill comparisons","Retained peg crossings","DRIVE-12","V Retention    G Shift supports    R Reverse    L Load","VGRL"},
+{Trial::toothDrive,880,-900,"Mill comparisons","Shared phase profile","DRIVE-13","G Shift one support    V Share or detach    R Reverse    L Load","GVRL"},

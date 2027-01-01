@@ -94,6 +94,13 @@ enum class WoodEdit { carve,returnAll,togglePacket };
 struct Store {
     std::filesystem::path directory;
     explicit Store(std::filesystem::path path):directory(std::move(path)) {}
+    // A server fixture owns its checkpoint through the shared command log.
+    // Keep the same encoded receipts and checks without a second disk writer.
+    static Store memoryOnly() {
+        Store store(std::filesystem::path{});
+        store.memory.emplace();
+        return store;
+    }
     size_t reads{},writes{};
     // Single-writer yard. Account for evicted directories as well so that
     // the entire saved population still fits a fresh Native session.
@@ -112,6 +119,7 @@ private:
         bool loaded{};
     };
     std::vector<Receipt> balances;
+    std::optional<std::map<unsigned,Words>> memory;
     double whole{};
     unsigned timberSource{};
     Receipt receipt(const Library &,unsigned,const Damage &,spatial::Revision,

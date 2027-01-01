@@ -477,7 +477,7 @@ Store::Receipt Store::receipt(const Library &lib,unsigned id,const Damage &d,spa
 }
 Damage Store::load(const Library &lib,unsigned id) {
     auto path=directory/(std::to_string(id)+".yard");
-    if(!std::filesystem::exists(path)) {
+    if(memory?!memory->contains(id):!std::filesystem::exists(path)) {
         if(!balances.empty()) {
             auto &entry=balances.at(id);
             check(!entry.stock.revision);
@@ -486,13 +486,17 @@ Damage Store::load(const Library &lib,unsigned id) {
         footprint.at(id)=0;
         return {};
     }
-    std::ifstream f(path,std::ios::binary|std::ios::ate);
-    auto bytes=std::streamoff(f.tellg());
-    size_t limit=lib.source.words[8]?yardWords(true):5+129*lib.full.size();
-    check(bytes>=20 && bytes%4==0 && size_t(bytes)<=4*limit);
-    Words w(size_t(bytes)/4);
-    check(bool(f.seekg(0).read(reinterpret_cast<char*>(w.data()),bytes)));
-    reads+=bytes;
+    Words w;
+    if(memory)w=memory->at(id);
+    else {
+        std::ifstream f(path,std::ios::binary|std::ios::ate);
+        auto bytes=std::streamoff(f.tellg());
+        size_t limit=lib.source.words[8]?yardWords(true):5+129*lib.full.size();
+        check(bytes>=20 && bytes%4==0 && size_t(bytes)<=4*limit);
+        w.resize(size_t(bytes)/4);
+        check(bool(f.seekg(0).read(reinterpret_cast<char*>(w.data()),bytes)));
+    }
+    reads+=w.size()*4;
     if(!balances.empty()) {
         auto &entry=balances.at(id);
         auto owned=w.front()==timberRecord;
@@ -572,6 +576,12 @@ void Store::replace(const Library &lib,unsigned id,const Damage &d,size_t capaci
         capacityWords-=n;
     }
     if(lib.source.words[8])check(w.size()<=yardWords(true));
+    if(memory) {
+        memory->insert_or_assign(id,w);
+        footprint=staged;
+        writes+=w.size()*4;
+        return;
+    }
     std::filesystem::create_directories(directory);
     auto path=directory/(std::to_string(id)+".yard");
     auto temp=path;

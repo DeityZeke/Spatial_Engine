@@ -20,6 +20,13 @@ enum class Trial : unsigned {
     plane=130,twins=131,workshop=132,plumes=133,observer=134,population=135,
     seam=160,boards=161,firewood=162,panel=163,plates=164,copper=165,pane=166,tap=167,
     openings=168,breath=169,hillside=170,settlement=171,charges=172,breach=173,awning=174,
+    ear=175,panSound=176,jetSound=177,
+    caveSurvey=200,signedProbe=201,bore=202,outcrop=203,shapedRidge=204,foldedRidge=205,
+    fittedTower=206,habitat=207,regionalTile=208,massif=209,
+    sourceAir=230,airPair=231,canopyAir=232,wallAir=233,fuelAir=234,residualAir=235,
+    bearingDrive=236,toothDrive=237,
+    closest=250,stoveProbe=251,stoveFaces=252,stoveCopies=253,
+    cabinBuild=254,panelMove=255,archEdit=256,oakStock=257,
 #include "replay_ids.inl"
 };
 struct Station {
@@ -67,10 +74,16 @@ inline constexpr auto stations=std::to_array<Station>({
     {Trial::mill,-620,-1000,"Air and wind","Wind driven mill","DRIVE-10","V Wind    R Reverse    B Brake    L Load","VRBL"},
     {Trial::air,-520,-1000,"Air and wind","Three air models","AIR-09 AIR-16 AIR-17","F Fire    B Bundle    X Panel    R Wind","FBXR"},
 
-    {Trial::heat,-810,-1110,"Heat and fire","Localized heat","HEAT-01","F Pulse    C Cool    X Cut/join    B Split","FCXB"},
+    {Trial::heat,-810,-1110,"Heat and fire","Localized heat","HEAT-01 RUN-01","F Pulse    C Cool    X Cut/join    B Split","FCXB"},
     {Trial::forge,-720,-1100,"Heat and fire","Finite forge","HEAT-07 HEAT-08","F Fire    G Refuel    T Flue    I Radiation","FGTI"},
     {Trial::range,-620,-1100,"Heat and fire","Cabin range","HEAT-09 WATER-02 FIRE-05","F Fire    G Refuel    T Flue    V Water    O Door    R Rain","FGTVOR"},
 #include "replay_stations.inl"
+#include "land_stations.inl"
+#include "air_drive_stations.inl"
+#include "geometry_stations.inl"
+    {Trial::ear,180,-1000,"Sound","Listen to the hearth","SND-01 SND-02","F Fire    R Reverse wind    X Outside    V Turn    F7 Mute","FRXV"},
+    {Trial::panSound,280,-1000,"Sound","Pan on hot iron","SND-03","F Fire    V Add cold water    X Outside    F7 Mute","FVX"},
+    {Trial::jetSound,395,-1010,"Sound","Tap and receiver","SND-04","V Valve    X Move cup    B Board    F7 Mute","VXB"},
     {Trial::lightBob,-820,-1500,"Material trials","Short timber pendulum","TIME-02","J/K Impulse -/+ 0.2 N m s    Timber bob","JK"},
     {Trial::heavyBob,-720,-1500,"Material trials","Long iron pendulum","TIME-02","J/K Impulse -/+ 0.2 N m s    Iron bob","JK"},
     {Trial::plane,-820,-1900,"Reference controls","Bounce and collision","RIG-04","V Restitution    F Friction","VF"},

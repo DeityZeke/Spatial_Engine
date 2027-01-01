@@ -313,9 +313,17 @@ if(SPATIAL_CLEARING)
     target_link_libraries(block_trial_bench PRIVATE clearing)
     target_sources(clearing PRIVATE game/laboratories/sluice_lab.cpp game/laboratories/wheel_lab.cpp)
     target_link_libraries(clearing PUBLIC Threads::Threads spatial_hydraulics chamber_fixture dry_fork_fixture gallery_air_fixture)
+    set(stove_asset "${CMAKE_CURRENT_BINARY_DIR}/stove_asset.hpp")
+    add_custom_command(OUTPUT "${stove_asset}"
+        COMMAND "${CMAKE_COMMAND}" "-Dinput=${CMAKE_CURRENT_SOURCE_DIR}/examples/Cast_iron_stove.mvx"
+                "-Doutput=${stove_asset}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/stove_asset.cmake"
+        DEPENDS examples/Cast_iron_stove.mvx cmake/stove_asset.cmake VERBATIM)
     add_library(shared_session server/application/shared_world.cpp server/application/server_loop.cpp
         network/replication/world_image.cpp network/replication/local_fields.cpp network/session/session_net.cpp
-        game/laboratories/stations.cpp game/laboratories/replay_station.cpp game/laboratories/living_sites.cpp)
+        game/laboratories/stations.cpp game/laboratories/replay_station.cpp game/laboratories/living_sites.cpp
+        game/laboratories/air_drive_sites.cpp game/laboratories/land_sites.cpp game/laboratories/geometry_sites.cpp
+        "${stove_asset}")
+    target_include_directories(shared_session PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
     target_include_directories(shared_session PUBLIC server/application network/session network/replication)
     target_link_libraries(shared_session PUBLIC clearing spatial_motion spatial_schedule peer_transport record_delta Threads::Threads)
     add_executable(spatial_server apps/server_main.cpp)
@@ -480,11 +488,12 @@ if(SPATIAL_CLEARING)
         add_executable(shared_history_tests tests/shared_history.cpp)
         target_link_libraries(shared_history_tests PRIVATE shared_session)
         add_test(NAME shared_history COMMAND shared_history_tests "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/shared")
-        foreach(suite IN ITEMS shared_stations replay_station)
+        foreach(suite IN ITEMS shared_stations replay_station land_sites geometry_sites air_drive_sites station_sound)
             add_executable(${suite}_tests tests/${suite}.cpp)
             target_link_libraries(${suite}_tests PRIVATE shared_session)
             add_test(NAME ${suite} COMMAND ${suite}_tests)
         endforeach()
+        target_include_directories(station_sound_tests PRIVATE client/audio)
         add_executable(forest_compare benchmarks/forest_compare.cpp)
         target_include_directories(forest_compare PRIVATE game/runtime game/terrain game/content game/vegetation)
         target_link_libraries(forest_compare PRIVATE landscape_fixture Threads::Threads)

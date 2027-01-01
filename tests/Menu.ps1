@@ -169,10 +169,17 @@ try {
             if($trial -ne $trials[0]){Select-SpatialItem $section ([regex]::Escape($section))}
             Select-SpatialItem $trial ('Station '+[regex]::Escape($trial))
             Send-SpatialKey 32 'Result Experiment OK'
-            if($trial -in 'Delayed waterwheel','Breathing height','Copper stack','Gravity feed'){
+            if($trial -in 'Delayed waterwheel','Breathing height','Copper stack','Gravity feed',
+                           'Pan on hot iron','Listen to the hearth','Survey picking','Panel box and flue',
+                           'Retained peg crossings','Nearest known surface','Stove surface patches',
+                           'Modular cabin openings','Cast iron probe'){
                 Send-SpatialKey 86 'Result Experiment OK'
             }
-            if($trial -in 'Movable wall','Copper stack'){Send-SpatialKey 88 'Result Experiment OK'}
+            if($trial -in 'Movable wall','Copper stack','Oak and shavings','Inclined beds','Shared stove stock',
+                           'Heated panel exchange','Masonry relief','Stove surface patches'){
+                Send-SpatialKey 88 'Result Experiment OK'
+            }
+            if($trial -eq 'Oak and shavings'){Send-SpatialKey 89 'Result Experiment OK'}
             # Let the instruments show an initial response in the gallery.
             # Receipts above, not this delay, determine command success.
             Start-Sleep -Milliseconds 250

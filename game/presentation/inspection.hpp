@@ -42,5 +42,6 @@ unsigned wedge(int normalX,int normalY,int normalZ=0);
 // Signed, one-based world axes of local X and Y in the MVX rotation set.
 unsigned oriented(unsigned shape,int x,int y);
 Assets stove(const std::filesystem::path &root);
+Assets stoveData(const mvx::Bytes &data);
 Assets load(const std::filesystem::path &root);
 } // namespace clearing::inspection

@@ -1,0 +1,8 @@
+{Trial::closest,180,-215,"Geometry and stock","Nearest known surface","GEO-01","V Missing sector    X Near triangle    R Reverse order","VXR"},
+{Trial::stoveProbe,275,-200,"Geometry and stock","Cast iron probe","GEO-06","J/K Select material    V Near or far","JKV"},
+{Trial::stoveFaces,380,-210,"Geometry and stock","Stove surface patches","GEO-07","X Cut or restore rim    V Faces or greedy mesh","XV"},
+{Trial::stoveCopies,485,-185,"Geometry and stock","Shared stove stock","GEO-08","X Cut or restore one stove    J/K Change instance","XJK"},
+{Trial::cabinBuild,575,-215,"Geometry and stock","Modular cabin openings","GEO-09","V Slide door    X Canopy    B Fine or coarse surfaces","VXB"},
+{Trial::panelMove,680,-200,"Geometry and stock","Heated panel exchange","GEO-10 MAT-07","X Exchange panels    F Heat installed panel","XF"},
+{Trial::archEdit,780,-200,"Geometry and stock","Masonry relief","GEO-12","X Cut or restore pier    V Change cutter size","XV"},
+{Trial::oakStock,880,-200,"Geometry and stock","Oak and shavings","GEO-12 MAT-10","X Scoop or cove    Y Pack or unpack    R Restore","XYR"},

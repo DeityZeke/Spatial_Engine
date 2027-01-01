@@ -1,5 +1,6 @@
 #include "living_sites.hpp"
 #include "clearing.hpp"
+#include "sound_scene.hpp"
 #include "village.hpp"
 #include "heat_array.hpp"
 #include "heat_lab.hpp"
@@ -59,11 +60,30 @@ struct Room {
     Trial id;
     World w;
     Openings roomAir;
-    bool low=false;
+    bool low=false,outside=false,turned=false;
     void rebuild() {roomAir=build(Style::grid,w).air;}
     explicit Room(Trial t):id(t) {
         using enum Trial;
-        w.stove.emplace(false,t==pane || t==tap || t==awning);
+        w.stove.emplace(false,t==pane || t==tap || t==awning || t==panSound || t==jetSound);
+        if(t==ear)w.apply(Act::fire);
+        if(t==panSound) {
+            // Prepare a finite hot start once, with the same iron placement
+            // and fuel as the independent pan control. Each seat observes
+            // the world-owned copy. No temperature is forced on the plate.
+            static const World hot=[] {
+                World initial;
+                initial.stove.emplace(false,true);
+                initial.stove->move(2,1);
+                while(initial.refuel()){}
+                initial.apply(Act::fire);
+                auto air=build(Style::grid,initial).air;
+                for(int i=0;i<60*300 && initial.stove->temperature(Hearth::plate)<160;++i)
+                    initial.tick(air);
+                valid(initial.stove->temperature(Hearth::plate)>=160);
+                return initial;
+            }();
+            w=hot;
+        }
         if(t==firewood)w.starterJ=0;
         if(t==copper) {
             // A stone on the heated pad, the copper plate alongside.
@@ -82,7 +102,7 @@ struct Room {
             w.moisture=Moisture::initial(room.volume(),20,1,World::glassCapacity);
             w.moisture.surfaceJ=glass;
         }
-        if(t==tap) {
+        if(t==tap || t==jetSound) {
             w.vessels.valve=4;
             valid(w.vessels.move(0,WaterKit::tap));
         }
@@ -140,7 +160,12 @@ struct Room {
         case pane:
             if(k=='V')return h.pour();
             valid(v.move(0,v.slots[0]?0:1));break;
-        case tap:
+        case ear:case panSound:
+            if(k=='X')outside=!outside;
+            else if(id==ear)turned=!turned;
+            else return h.pour();
+            break;
+        case tap:case jetSound:
             if(k=='V')v.valve=v.valve?0:4;
             if(k=='X')valid(v.move(0,v.slots[0]?0:WaterKit::tap));
             if(k=='B')v.board=!v.board;
@@ -167,6 +192,18 @@ struct Room {
         auto &v=w.vessels;
         auto &a=w.airState;
         switch(id) {
+        case ear:case panSound:case jetSound: {
+            Walker listener{{1.4,1.55,outside?-2.:2.6},turned?3.14159265:0.,0.};
+            auto flow=w.draft(roomAir);
+            auto local=w.windAt(listener.eye,flow,roomAir.obstacles.get());
+            auto scene=listen(listener,local,flow.fire.intensity,&h,&v,&roomAir);
+            if(id==ear)return {scene.fire,scene.fireGain,scene.firePan,scene.windSpeed,
+                               scene.windPan,double(scene.indoors),double(turned),w.fuelJ()};
+            if(id==panSound)return {scene.sizzle,scene.bubbles,scene.panGain,scene.panDirection,
+                                    h.temperature(Hearth::plate),h.water().kg,h.boilingRate(),double(outside)};
+            return {scene.stream,scene.impactGain,scene.impactPan,double(scene.wetImpact),
+                    v.dischargeRate,v.cups[0].kg,double(v.valve),double(v.board)};
+        }
         case boards: {
             auto &kit=w.workshop;
             double moving=0,fixed=0;
@@ -364,6 +401,15 @@ std::array<std::string,2> livingLines(Trial t,const living::Values &v) {
     };
     auto &[a,b,c,d,e,f,g,h]=v;
     switch(t) {
+    case Trial::ear:return {
+        line("Fire %.2f    Gain %.2f    Pan %+.2f    Fuel %.1f kJ",a,b,c,h*.001),
+        line("Wind %.2f m/s    Pan %+.2f    %s",d,e,f?"Inside":"Outside")};
+    case Trial::panSound:return {
+        line("Iron %.1f C    Pan %.3f kg    Boiling %.2f g/s",e,f,g*1000),
+        line("Sizzle %.2f    Bubbles %.2f    Gain %.2f    Pan %+.2f",a,b,c,d)};
+    case Trial::jetSound:return {
+        line("Flow %.3f kg/s    Cup %.3f kg    %s impact",e,f,d?"Wet":"Dry"),
+        line("Stream %.2f    Gain %.2f    Pan %+.2f",a,b,c)};
     case Trial::seam:return {
         line("Root %.3f kg    Cut %.3f kg    %.0f pieces    ID %.0f",a,b,f,e),
         line("Energy %.2f + %.2f kJ    Stored %.2f kJ",c*.001,d*.001,g*.001)};
