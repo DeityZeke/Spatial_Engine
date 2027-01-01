@@ -230,8 +230,8 @@ void livingSites() {
     op(awning,'X');run(awning,60);
     check(!read(awning)[3] && read(awning)[4]==rainy[4]);
     op(breach,'X');run(breach,360);
-    auto pool=read(breach);
-    check(pool[4]>.15 && pool[1]>0 && near(pool[5],0));
+    auto basinFlow=read(breach);
+    check(basinFlow[4]>.15 && basinFlow[1]>0 && near(basinFlow[5],0));
     op(openings,'T');run(openings,360);auto wind=read(openings);
     op(openings,'R');run(openings,90);auto back=read(openings);
     check(wind[0]*back[0]<0 && back[5]>.001);

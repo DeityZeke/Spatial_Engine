@@ -133,6 +133,7 @@ class Authority {
     Metrics counters;
     Image source;
     LocalFields fields;
+    WorldImage::Settled settled;
     bool structure=true,wet=true,leaves=true,detailDue{};
     void retireClosed();
     void travel(Seat &,Action,int lab=-1);

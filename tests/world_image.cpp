@@ -174,6 +174,47 @@ void test() {
     std::fill(invalid.data.end()-24,invalid.data.end(),0);
     records::seal(invalid);
     rejected([&]{WorldImage::decode(invalid.data,decoder);});
+    // Grounded debris stays in source order. Compare each coalesced update
+    // with independent full regrouping, including both newly occupied and
+    // vacated pages. The old reader must retain its original data.
+    WorldImage::Settled cursor;
+    LocalFields cached,fresh;
+    auto compare=[&] {
+        WorldImage::refresh(cached,server,false,true,false,&cursor);
+        WorldImage::refresh(fresh,server,false,true);
+        check(cached.pages.size()==fresh.pages.size() && cached.clock==fresh.clock);
+        for(auto &[key,value]:fresh.pages)check(*value==*cached.pages.at(key));
+    };
+    compare();
+    auto prefix=cursor.size();
+    check(prefix>0 && prefix==server.timber.foliage.clouds().size());
+    auto parked=cached.pages;
+    auto sample=*parked.begin()->second;
+    // Choose a remote tree by placement. Its second release can share
+    // pages with its own first wave once that one has reached the ground.
+    auto j=i+1;
+    while(trees.at(j).species!=forest::oak || parked.contains(LocalFields::tile(trees[j].p)))++j;
+    check(server.timber.shed(server,j));
+    compare();
+    check(cursor.size()==prefix);
+    check(cached.pages.at(parked.begin()->first)==parked.begin()->second);
+    for(unsigned k=0;k<2400 && server.timber.foliage.flying();++k)server.advance();
+    compare();
+    check(cursor.size()>prefix);
+    check(server.timber.shed(server,j));
+    compare();
+    for(unsigned k=1;k<=120;++k){
+        server.advance();
+        if(k%11==0)compare();
+    }
+    check(sample==*parked.begin()->second);
+    server.excavate(w);
+    server.advance();
+    compare();
+    check(!cursor.size() || !server.timber.foliage.flying());
+    server.replace(w);
+    server.advance();
+    compare();
     for(unsigned view:{11u,14u}) {
         server.visit(w,view);
         server.pump(12000);

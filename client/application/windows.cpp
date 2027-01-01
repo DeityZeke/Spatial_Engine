@@ -2651,8 +2651,7 @@ struct Display {
               piece ? "Reattach" : "Cut corner", l.pulse ? "Stop heat" : "Heat 4 s",
               l.cooling ? "Insulate" : "Cool");
         label(26, 543, mint,
-              "P  %s    F5  Save    F9  Load    R  Reset    A  Heat array    J  Woodland    H  Hide    Esc  "
-              "Exit",
+              "P  %s    F5  Save    F9  Load    R  Reset    A  Heat array    J  Woodland    H  Hide    Esc  Menu",
               l.paused ? "Resume" : "Pause");
     }
     void drawArray(HeatArray &a, Vulkan &renderer) {

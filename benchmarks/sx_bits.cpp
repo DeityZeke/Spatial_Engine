@@ -447,7 +447,7 @@ void frontier(const Run &r,const Pages &pages,int side) {
     r.emit("adjacent_bits8",slices.size()*sizeof(Coverage),gather.size()*8,word8,prep8.p());
 }
 
-void surface(const char *shader) {
+[[maybe_unused]] void surface(const char *shader) {
     constexpr unsigned side=128,tiles=side/4;
     std::vector<spatial::Rock> raw(side*side*side);
     spatial::Geology{}.fill(-64,-16,-64,side,side,side,raw);

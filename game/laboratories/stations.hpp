@@ -31,10 +31,10 @@ struct Station {
 inline constexpr auto stations=std::to_array<Station>({
     {Trial::wheel,-820,-600,"Hydraulic machinery","Delayed waterwheel","HYD-03 HYD-05","V Gate    F Brake    J/K Load -/+","VFJK"},
     {Trial::feedback,-720,-600,"Hydraulic machinery","Wheel and rack","HYD-04","J/K Counterweight -/+","JK"},
-    {Trial::governor,-620,-600,"Hydraulic machinery","Flyweight governor","HYD-06","J Obstruct    L Load    V Close gate","JLV"},
+    {Trial::governor,-600,-605,"Hydraulic machinery","Flyweight governor","HYD-06","J Obstruct    L Load    V Close gate","JLV"},
     {Trial::gate,-520,-600,"Hydraulic machinery","Counterweighted sluice","HYD-01","V Weight    B Pin    R Swap tanks","VBR"},
     {Trial::winch,-420,-600,"Hydraulic machinery","Geared winch","HYD-02","Z Reverse torque    F Brake    X Coast","ZFX"},
-    {Trial::leverWater,-320,-600,"Hydraulic machinery","Moving water lever","WATER-10","V Valve    J/K Axle torque    X Coast","VJKX"},
+    {Trial::leverWater,-305,-595,"Hydraulic machinery","Moving water lever","WATER-10","V Valve    J/K Axle torque    X Coast","VJKX"},
 
     {Trial::spill,-820,-700,"Water","Split spillway","WATER-07","V Valve    J/K Ports    B Join    F Landing","VJKBF"},
     {Trial::pipe,-720,-700,"Water","Warm pulse line","WATER-09","V Valve    J/K Head    X Equalize    B Rupture when closed","VJKXB"},
@@ -54,7 +54,7 @@ inline constexpr auto stations=std::to_array<Station>({
     {Trial::rolling,-120,-800,"Rigid bodies","Inclined tracks","RIG-09","Space to release the rolling comparison",""},
 
     {Trial::shaft,-820,-900,"Mechanical drives","Iron flywheel","DRIVE-01","V Drive    R Reverse    L Load    J/K Brake -/+","VRLJK"},
-    {Trial::pair,-720,-900,"Mechanical drives","Ideal gear pair","DRIVE-02","V Drive    R Reverse    G Engage    L Load","VRGL"},
+    {Trial::pair,-715,-910,"Mechanical drives","Ideal gear pair","DRIVE-02","V Drive    R Reverse    G Engage    L Load","VRGL"},
     {Trial::teeth,-620,-900,"Mechanical drives","Geometric teeth","DRIVE-03 DRIVE-04","V Drive    G Engage    I Adaptive    M Damage at rest","VGIM"},
     {Trial::train,-520,-900,"Mechanical drives","Three shaft train","DRIVE-05","V Drive    R Reverse    G Output    B Brake","VRGB"},
     {Trial::pegs,-420,-900,"Mechanical drives","Parallel pegs","DRIVE-06","V Drive    G Supports    B Brake    L Load","VGBL"},
@@ -67,7 +67,7 @@ inline constexpr auto stations=std::to_array<Station>({
     {Trial::mill,-620,-1000,"Air and wind","Wind driven mill","DRIVE-10","V Wind    R Reverse    B Brake    L Load","VRBL"},
     {Trial::air,-520,-1000,"Air and wind","Three air models","AIR-09 AIR-16 AIR-17","F Fire    B Bundle    X Panel    R Wind","FBXR"},
 
-    {Trial::heat,-820,-1100,"Heat and fire","Localized heat","HEAT-01","F Pulse    C Cool    X Cut/join    B Split","FCXB"},
+    {Trial::heat,-810,-1110,"Heat and fire","Localized heat","HEAT-01","F Pulse    C Cool    X Cut/join    B Split","FCXB"},
     {Trial::forge,-720,-1100,"Heat and fire","Finite forge","HEAT-07 HEAT-08","F Fire    G Refuel    T Flue    I Radiation","FGTI"},
     {Trial::range,-620,-1100,"Heat and fire","Cabin range","HEAT-09 WATER-02 FIRE-05","F Fire    G Refuel    T Flue    V Water    O Door    R Rain","FGTVOR"},
 #include "replay_stations.inl"
@@ -86,7 +86,7 @@ inline constexpr auto stations=std::to_array<Station>({
     {Trial::plates,580,-600,"Materials and shelter","Selective heat links","HEAT-02","V One or eight sources    F Pulse    B Sweep all","VFB"},
     {Trial::copper,680,-600,"Materials and shelter","Copper stack","HEAT-03 HEAT-04 HEAT-05 HEAT-06","V Stack copper    X Move stone cap    F Fire    I Radiation","VXFI"},
     {Trial::pane,180,-700,"Cabin water","Wet window","WATER-03 WATER-04","V Add pan water    X Shift collector    O Window    F Fire","VXOF"},
-    {Trial::tap,280,-700,"Cabin water","Gravity feed","WATER-05","V Valve    X Shift receiver    B Board across jet","VXB"},
+    {Trial::tap,270,-685,"Cabin water","Gravity feed","WATER-05","V Valve    X Shift receiver    B Board across jet","VXB"},
     {Trial::awning,380,-700,"Cabin water","Rain collector","WATER-01","X Canopy    V Move cup    R Rain","XVR"},
     {Trial::breach,480,-700,"Cabin water","Two basins and a rim","WATER-18","X Cut or seal rim    B Bypass    V Fill or drain south","XBV"},
     {Trial::openings,180,-800,"Smoke and fire","Hearth ventilation","FIRE-01 FIRE-04","R Reverse wind    T Flue    O Door    F Fire","RTOF"},

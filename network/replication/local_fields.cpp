@@ -30,7 +30,8 @@ LocalFields LocalFields::select(const Walker &w) const {
     return view;
 }
 
-void WorldImage::refresh(LocalFields &out,const Terrain &t,bool liquid,bool leaves,bool detail) {
+void WorldImage::refresh(LocalFields &out,const Terrain &t,bool liquid,bool leaves,bool detail,
+                         Settled *base) {
     if(liquid) {
         out.water=t.water && detail?std::make_shared<const TerrainWater>(*t.water):nullptr;
         out.litres=t.water?t.water->capacityKg()-t.water->balance().supply:0.;
@@ -38,15 +39,39 @@ void WorldImage::refresh(LocalFields &out,const Terrain &t,bool liquid,bool leav
     if(!leaves)return;
     const auto &f=t.timber.foliage;
     out.clock=f.clock;
+    if(base && (base->ground!=f.groundStamp || base->east!=f.eastStamp ||
+                base->prefix>f.clouds().size()))*base={};
+    // Moving groups are always in the suffix, even after skipped frames.
+    // Preserve source order and drop any vacated page or old moving tail.
     std::map<LocalFields::Tile,std::vector<LeafCloud>> groups;
-    for(auto &c:f.clouds())groups[LocalFields::tile(c.p)].push_back(c);
+    for(auto &c:f.clouds().subspan(base?base->prefix:0))
+        groups[LocalFields::tile(c.p)].push_back(c);
     decltype(out.pages) pages;
+    if(base)for(auto [key,count]:base->counts) {
+        auto &old=out.pages.at(key);
+        valid(old && count<=old->size());
+        if(old->size()==count && !groups.contains(key)) {
+            pages.emplace(key,old);
+            continue;
+        }
+        auto &tail=groups[key];
+        tail.insert(tail.begin(),old->begin(),old->begin()+count);
+    }
     for(auto &[key,v]:groups) {
         auto it=out.pages.find(key);
         if(it!=out.pages.end() && *it->second==v)pages.emplace(key,it->second);
         else pages.emplace(key,std::make_shared<const std::vector<LeafCloud>>(std::move(v)));
     }
     out.pages=std::move(pages);
+    // Seal only a fully settled interval. An edit can wake any group,
+    // so support changes deliberately take the full regrouping path.
+    if(base && !f.flying() && base->prefix!=f.clouds().size()) {
+        base->ground=f.groundStamp;
+        base->east=f.eastStamp;
+        base->prefix=f.clouds().size();
+        base->counts.clear();
+        for(auto &[key,page]:out.pages)base->counts.emplace(key,page->size());
+    }
 }
 
 void WorldImage::apply(Terrain &t,const LocalFields &view,const LocalFields *previous,const WorldImage *installed) const {

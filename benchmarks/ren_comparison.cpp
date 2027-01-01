@@ -526,7 +526,7 @@ public:
 #ifdef REN_SURVEY
 #include "ren_survey.inl"
 #endif
-void benchmark(Raster &r,const Source &s,const fs::path &base,const std::string &scene,double sourceUs){
+[[maybe_unused]] void benchmark(Raster &r,const Source &s,const fs::path &base,const std::string &scene,double sourceUs){
     const char *modes[]{"indexed","quad_list","quad_instance","grid","implicit","strip","index_free","split64"};
     std::array<Words,6> reference;
     bool stove=!s.faces.empty();

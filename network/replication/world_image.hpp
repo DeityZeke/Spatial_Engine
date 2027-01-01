@@ -32,11 +32,22 @@ struct LocalFields {
 };
 
 struct WorldImage final {
+    // Owner-local cursor over an append-only generation. A page prefix
+    // stays fixed only while both support stamps are unchanged.
+    struct Settled {
+        size_t size() const {return prefix;}
+    private:
+        friend struct WorldImage;
+        std::map<LocalFields::Tile,size_t> counts;
+        size_t prefix{};
+        std::uint64_t ground{},east{};
+    };
     using Ptr=std::shared_ptr<const WorldImage>;
     static constexpr size_t limit=6*1024*1024;
     static bool supports(const Terrain &);
     static Ptr capture(const Terrain &,bool headers=false);
-    static void refresh(LocalFields &,const Terrain &,bool liquid,bool leaves,bool detail=true);
+    static void refresh(LocalFields &,const Terrain &,bool liquid,bool leaves,bool detail=true,
+                        Settled *sameGeneration=nullptr);
     void apply(Terrain &,const LocalFields &,const LocalFields *previous,const WorldImage *installed=nullptr) const;
     spatial::save::Bytes encodeWater(const spatial::TerrainWater &) const;
     std::shared_ptr<const spatial::TerrainWater> decodeWater(spatial::records::View) const;

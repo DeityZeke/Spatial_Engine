@@ -1,6 +1,6 @@
 # Run serially on an interactive Windows desktop. Each client gets a fresh
 # directory and every command goes through the normal game window.
-param([string]$Build=(Join-Path $PSScriptRoot '..\build-unified'),[switch]$Listen)
+param([string]$Build=(Join-Path $PSScriptRoot '..\build-unified'),[switch]$Listen,[string]$ResumeFrom)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'DesktopProbe.ps1')
 $Build=(Resolve-Path -LiteralPath $Build).Path
@@ -35,7 +35,12 @@ function Start-Viewer([string]$tag,[string]$mode) {
     $env:ASLW_SAVE_DIR=$env:SPATIAL_SAVE_DIR=$env:ASLW_CAPTURE_DIR=$dir.FullName
     $env:ASLW_UI_TRACE='1'
     $log=Join-Path $dir 'play.log'
-    $proc=Start-Process -FilePath $game -ArgumentList $mode,$port -WorkingDirectory $dir -PassThru -RedirectStandardOutput $log -RedirectStandardError (Join-Path $dir 'errors.log')
+    $arguments=@($mode)
+    if($mode -eq '--resume'){
+        $terrain=New-Item -ItemType Directory -Path "$dir/Terrain"
+        Copy-Item -LiteralPath $ResumeFrom -Destination "$terrain/shared-grid.srv"
+    } else {$arguments+=$port}
+    $proc=Start-Process -FilePath $game -ArgumentList $arguments -WorkingDirectory $dir -PassThru -RedirectStandardOutput $log -RedirectStandardError (Join-Path $dir 'errors.log')
     $null=$proc.Handle
     $children.Add($proc)
     $viewer=@{tag=$tag;process=$proc;log=$log;offset=0;dir=$dir}
@@ -71,8 +76,8 @@ function Visit-Wheel($v) {
     foreach($key in 36,13){[SpatialMenuProbe]::Key($window,$key)}
     Wait-PlayEvent $v 'Station Delayed waterwheel'
 }
-function Exit-Viewer($v) {
-    Invoke-PlayKey $v 27 'Multiplayer'
+function Exit-Viewer($v,[string]$menu='Multiplayer') {
+    Invoke-PlayKey $v 27 $menu
     $window=Get-PlayWindow $v SpatialFrontEnd
     foreach($key in 35,13){[SpatialMenuProbe]::Key($window,$key)}
     if(!$v.process.WaitForExit(15000)){throw "Client shutdown stalled"}
@@ -84,6 +89,17 @@ foreach($key in 'ASLW_SAVE_DIR','SPATIAL_SAVE_DIR','ASLW_CAPTURE_DIR','ASLW_UI_T
     $vars[$key]=[Environment]::GetEnvironmentVariable($key)
 }
 try {
+    if($ResumeFrom) {
+        $viewer=Start-Viewer private --resume
+        Visit-Wheel $viewer
+        Save-PlayView $viewer resumed
+        Invoke-PlayKey $viewer 116 'Result Save OK'
+        Exit-Viewer $viewer 'Paused'
+        & (Join-Path $Build 'Spatial_Server.exe') --save "$($viewer.dir)/Terrain/shared-grid.srv" --resume --ticks 120
+        if($LASTEXITCODE){throw 'Dedicated reload of private copy failed'}
+        'Shared to private to offline server passed'
+        return
+    }
     if($Listen){$a=Start-Viewer owner --host}
     else {
         $service=Start-Process -FilePath (Join-Path $Build 'Spatial_Server.exe') -WorkingDirectory $root -ArgumentList "--allow-admin --seconds 120 --save pair.srv --port $port" -WindowStyle Hidden -PassThru -RedirectStandardOutput "$root/server.log" -RedirectStandardError "$root/errors.log"
@@ -119,11 +135,20 @@ try {
     Invoke-PlayKey $a 86 'Result Experiment OK'
     Invoke-PlayKey $a 32 'Result Experiment OK'
     Save-PlayView $b wheel
+    Invoke-PlayKey $a 116 'Result Save OK'
+    foreach($proc in $children) {
+        $proc.Refresh()
+        "Concurrent $($proc.ProcessName) peak_working_bytes $($proc.PeakWorkingSet64) private_bytes $($proc.PrivateMemorySize64)"
+    }
     Exit-Viewer $b
     $c=Start-Viewer reconnect --connect
     Visit-Wheel $c
     Save-PlayView $c return
     Invoke-PlayKey $a 8 'Result Experiment OK'
+    Invoke-PlayKey $a 120 'Generation 3'
+    Wait-PlayEvent $c 'Generation 3'
+    Visit-Wheel $c
+    Save-PlayView $c restored
     Exit-Viewer $c
     Exit-Viewer $a
     if(!$Listen) {

@@ -180,7 +180,8 @@ void Authority::load() {
     next->stand();
     auto prepared=WorldImage::capture(*next,options.regional);
     LocalFields local;
-    if(options.regional)WorldImage::refresh(local,*next,true,true,false);
+    WorldImage::Settled prefix;
+    if(options.regional)WorldImage::refresh(local,*next,true,true,false,&prefix);
     detailDue=options.regional && next->liquid();
     labs=std::move(restored);
     land=std::move(next);
@@ -188,6 +189,7 @@ void Authority::load() {
     counters.physical=physical;
     ++generation;++revision;++counters.captures;
     fields=std::move(local);
+    settled=std::move(prefix);
     structure=wet=leaves=false;
     for(auto &seat:seats) {
         travel(seat,Action::plot);
@@ -422,7 +424,7 @@ void Authority::publish() {
         if(options.regional) {
             // Invalidate old detail as soon as it changes. Restore on demand
             // even if the solver settled or paused while observers were away.
-            WorldImage::refresh(fields,*land,wet || nearby,leaves,nearby);
+            WorldImage::refresh(fields,*land,wet || nearby,leaves,nearby,&settled);
             if(nearby)++counters.waterCopies;
             if(wet && water && !nearby)++counters.waterDeferred;
             detailDue=water && !fields.water;

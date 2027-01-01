@@ -19,7 +19,7 @@ Stats visit(Window &w,const Geology &g,int x,int z,int altitude,bool retain) {
     int admitted=w.refresh(g,x,z,altitude,retain);
     return {admitted,std::chrono::duration<double,std::micro>(Clock::now()-t).count()};
 }
-void run(int pass,int extent){
+[[maybe_unused]] void run(int pass,int extent){
     Window cold,cache;
     Geology g(extent);
     int index=0;

@@ -68,7 +68,7 @@ Batch stove(bool axial,std::filesystem::path path=std::filesystem::path(__FILE__
     }
     return s;
 }
-Batch tunnel() {
+[[maybe_unused]] Batch tunnel() {
     Batch s{"tunnel",64,false};
     for(int x=0;x<64;++x)for(int y=0;y<64;++y)for(int z=0;z<64;++z) {
         int r=(y-32)*(y-32)+(z-32)*(z-32);
@@ -78,7 +78,7 @@ Batch tunnel() {
         s.rays.push_back({{32,32,32},{unit()-.5,unit()-.5,unit()-.5},128});
     return s;
 }
-Batch distance(bool sparse) {
+[[maybe_unused]] Batch distance(bool sparse) {
     Batch s{sparse?"span":"placed",sparse?4096:128,false};
     for(int j=0;j<16;++j)for(int k=0;k<16;++k)
         s.cells.push_back({{s.width-1,8*j,8*k},1});
@@ -176,7 +176,7 @@ void pass(int rep,const Batch &s,const std::vector<Hit> &expected,bool boxes,boo
         }
     }
 }
-void run(const Batch &s,bool boxes=false,bool bundle=false) {
+[[maybe_unused]] void run(const Batch &s,bool boxes=false,bool bundle=false) {
     std::vector<Hit> expected;
     {
         Grid control(s.width,s.cells,dda);
