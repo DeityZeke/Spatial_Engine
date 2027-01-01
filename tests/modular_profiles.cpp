@@ -213,7 +213,7 @@ void forms() {
 }
 
 struct Radial {
-    double mean{},peak{},jump{};
+    double mean{},peak{},jump{},inward{},outward{};
     int runs{},backsteps{},count{};
     double first{},last{};
     Vec firstNormal{},previous{};
@@ -229,6 +229,8 @@ struct Radial {
         else jump=std::max(jump,std::abs(radius-last));
         last=radius;
         turn(normal);
+        inward=std::max(inward,target-radius);
+        outward=std::max(outward,radius-target);
         double error=std::abs(radius-target);
         mean+=error;
         peak=std::max(peak,error);
@@ -323,6 +325,91 @@ Object section(int d,bool tube,Strategy method) {
     });
     return method==Strategy::runs?stamp(size,ModularBrush(tube?Modular::tube:Modular::solid,size,0,2,19)):
                                   stamp(size,FittedBrush(tube?Profile::tube:Profile::solid,size,0,2,19));
+}
+// A player's nearest corner straddles the diagonal support. The outside
+// case still overlaps the broad bounds, so the clipped cells must decide.
+void outlines(bool report) {
+    if(report)std::cout<<"diameter,circle,perimeter,inward,outward,pair_us,pair_p95_us,volume_us,volume_p95_us\n";
+    for(int d:{2,3,4,8,10,16,26,52,128}) {
+        Probe p(d);
+        Polygon poly(d);
+        Scene scene;
+        scene.instances.push_back(p.item);
+        auto &obj=scene.definitions.emplace_back().object;
+        obj=section(d,false,Strategy::runs);
+        auto stats=p.measure(obj,d,false,true);
+        double diag=std::sqrt(.5);
+        double at=poly.radius(diag,diag);
+        auto walker=[&](double radius) {
+            double offset=.25+diag*radius/128.;
+            return p.centre+Vec{offset,1,offset};
+        };
+        auto contact=[&] {
+            check(scene.blocks(walker(at-.1)));
+            check(!scene.blocks(walker(at+.1)));
+        };
+        contact();
+        if(!report)continue;
+        double perimeter=0;
+        for(size_t i=1;i<poly.q.size();++i)
+            perimeter+=4*std::hypot(poly.q[i].x-poly.q[i-1].x,poly.q[i].y-poly.q[i-1].y);
+        auto pair=measure(101,contact);
+        auto occupied=measure(101,[&]{close(volume(obj),poly.area);});
+        std::cout<<d<<','<<pi*d<<','<<perimeter<<','<<stats.inward<<','<<stats.outward<<','
+                 <<pair.median<<','<<pair.p95<<','<<occupied.median<<','<<occupied.p95<<'\n';
+    }
+}
+// Compare the actual knob against the old ellipsoid mask and a stack
+// of fitted disks. Even layer widths preserve one centre across courses.
+void knobs(bool report) {
+    if(report)std::cout<<"diameter,method,templates,cells,volume,sphere,mean_error,max_error,mvx_B\n";
+    for(int d:{2,6,18}) {
+        double r=.5*d;
+        Key dims{d,d,d};
+        auto knob=stamp(dims,ModularBrush(Modular::knob,dims,0,1,10));
+        auto ball=stamp(dims,[&](Key p){
+            double x=p[0]+.5-r,y=p[1]+.5-r,z=p[2]+.5-r;
+            return x*x+y*y+z*z<=r*r?10u:0u;
+        });
+        Object layers;
+        for(int y=0;y<d;++y) {
+            double h=y+.5-r;
+            int width=2*int(std::round(std::sqrt(r*r-h*h)));
+            section(width,false,Strategy::fit).each([&](Key p,unsigned w){
+                p[1]=y-1;
+                layers.put(p,(w&~4095u)|10u);
+            });
+        }
+        Probe probe(d);
+        probe.centre.y=(r-1)/128.;
+        probe.item.bounds.hi.y=(d-1)/128.;
+        auto measureForm=[&](const Object &obj,const char *label,bool native) {
+            std::set<unsigned> shapes;
+            obj.each([&](Key,unsigned w){shapes.insert((w>>12)&255);});
+            double mean=0,peak=0;
+            int trim=std::max(1,int(std::round(d*(1-std::sqrt(.5)))));
+            for(int i=0;i<rays;++i) {
+                double y=1-2*(i+.5)/rays,h=std::sqrt(1-y*y);
+                double a=(i+.37)*pi*(3-std::sqrt(5.));
+                Vec dir{h*std::cos(a),y,h*std::sin(a)};
+                double radius=r+3-128*probe.trace(obj,dir).distance;
+                if(native) {
+                    // Intersect independent full-size axial and diagonal planes.
+                    double u=std::abs(dir.x),v=std::abs(y),w=std::abs(dir.z);
+                    close(radius,std::min(r/std::max({u,v,w}),(d-trim)/std::max({u+v,u+w,v+w})));
+                }
+                double error=std::abs(r-radius);
+                peak=std::max(peak,error);
+                mean+=error;
+            }
+            if(native && d==2)check(obj.cells==8 && shapes.size()==1);
+            if(report)std::cout<<d<<','<<label<<','<<shapes.size()<<','<<obj.cells<<','<<volume(obj)
+                <<','<<4*pi*r*r*r/3<<','<<mean/rays<<','<<peak<<','<<encode(obj).size()<<'\n';
+        };
+        measureForm(knob,"knob",true);
+        measureForm(layers,"fitted_layers",false);
+        measureForm(ball,"ellipsoid",false);
+    }
 }
 void compare(int d,bool tube,Strategy method,bool report) {
     bool modular=method==Strategy::runs;
@@ -452,6 +539,12 @@ void diagram() {
 int main(int argc,char **argv) try {
     templates();forms();
     if(argc==2 && std::string_view(argv[1])=="--diagram"){diagram();return 0;}
+    bool lengths=argc==2 && std::string_view(argv[1])=="--outlines";
+    outlines(lengths);
+    if(lengths)return 0;
+    bool spheres=argc==2 && std::string_view(argv[1])=="--knobs";
+    knobs(spheres);
+    if(spheres)return 0;
     bool controls=argc==2 && std::string_view(argv[1])=="--controls";
     parameterized(controls);
     if(controls)return 0;
