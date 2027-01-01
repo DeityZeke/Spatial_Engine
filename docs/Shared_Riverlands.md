@@ -31,7 +31,7 @@ Nearby observers appear as floating cameras with a forward lens. Two players usi
 
 ## Size comparison
 
-Click **Visit size comparison** at the upper right or press **0**. Walk with **WASD**, hold **Shift** to move faster and drag to look around. The 16 m × 16 m deck has a one-metre grid and stops you at the edge. The eight fixed cubes share a front edge on the bench. Their side lengths are 1 mm, 8 mm, 16 mm, 1/26 m (about 38.4615 mm), 0.1 m, 0.25 m, 0.5 m and 1 m.
+Click **Visit size comparison** at the upper right or press **0**. Walk with **WASD**, hold **Shift** to move faster and drag to look around. The 16 m × 16 m deck has a one-metre grid and stops you at the edge. The eight fixed cubes share a front edge on the bench. Their side lengths are 1 mm, 8 mm, 16 mm, 1/16 m (62.5 mm), 0.1 m, 0.25 m, 0.5 m and 1 m.
 
 - **Space** shows the [whole bench](../benchmarks/results/size-comparison/overview.png). Use **9** to compare the [four smallest cubes](../benchmarks/results/size-comparison/small.png) at the same scale.
 - **1–8** or the matching buttons frame one cube at a time. Each close-up changes camera distance. Walking resumes at standing height.

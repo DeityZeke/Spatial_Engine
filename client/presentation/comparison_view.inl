@@ -26,8 +26,11 @@ void drawComparison(Game &g,Vulkan &renderer) {
         if(selected<=3)std::snprintf(title,sizeof(title),"Cube %d    /    %s per side",selected,b.label);
         else std::snprintf(title,sizeof(title),"Cube %d    /    %s per side    /    %.6g mm",selected,b.label,b.side*1000);
         caption(14,46,title,ivory);
-    } else if(selected==9)caption(14,46,"Small set    /    1 mm to 38.4615 mm",ivory);
-    else caption(14,46,"One metre floor grid    /    Cubes share a front edge",ivory);
+    } else if(selected==9) {
+        char title[96];
+        std::snprintf(title,sizeof(title),"Small set    /    %s to %.6g mm",S::blocks.front().label,S::blocks[3].side*1000);
+        caption(14,46,title,ivory);
+    } else caption(14,46,"One metre floor grid    /    Cubes share a front edge",ivory);
     caption(14,489,"WASD  Walk     Shift  Faster     Drag  Look     H  Hide labels     Click a size or use its key",ivory);
 
     // Project leaders from the common top/front edge. Suppress overlapping

@@ -28,7 +28,7 @@ Use **F10** for [shared stations](game/laboratories/README.md), [local compariso
 
 ## 1. Project objective
 
-Build a headless spatial foundation and use it to make a world of interacting materials. The [project direction](docs/decisions/Initial_Project_Direction.md) sets C++20 with optional C, Windows first, Linux portability and Vulkan. [Development guidance](AGENTS.md) covers testing, asset work, reuse and the read-only sibling. [Engine version](engine/version.hpp) is **0.1.2:0** after **0.1.1:0**. A feature advances the third component and resets the tuning count. A minor fix, patch or tuning change increments the number after the colon.
+Build a headless spatial foundation and use it to make a world of interacting materials. The [project direction](docs/decisions/Initial_Project_Direction.md) sets C++20 with optional C, Windows first, Linux portability and Vulkan. [Development guidance](AGENTS.md) covers testing, asset work, reuse and the read-only sibling. [Engine version](engine/version.hpp) is **0.1.2:1** after **0.1.2:0**. A feature advances the third component and resets the tuning count. A minor fix, patch or tuning change increments the number after the colon.
 
 ## 2. Repository structure
 

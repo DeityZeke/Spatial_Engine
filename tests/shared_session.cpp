@@ -76,7 +76,7 @@ void direct(Options config,Terrain &one,Terrain &two) {
     };
     // Measured edges, local GPU precision, real walk limits and per-seat return.
     using S=SizeComparison;
-    constexpr double millimetres[]{1,8,16,1000./26,100,250,500,1000};
+    constexpr double millimetres[]{1,8,16,62.5,100,250,500,1000};
     check(S::platform.hi.x-S::platform.lo.x==16 && S::platform.hi.z-S::platform.lo.z==16);
     auto departure=b.w;
     b.act(Action::comparison);step();b.expect(Action::comparison);

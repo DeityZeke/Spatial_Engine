@@ -22,8 +22,8 @@ struct SizeComparison {
         {-2.000,.001,0xffc35c,"1 mm"},
         {-1.978,.008,0x69e2cb,"8 mm"},
         {-1.941,.016,0x6dbbff,"16 mm"},
-        {-1.875,1./26.,0xff9666,"1/26 m"},
-        {-1.68,.1,0xffc35c,"0.1 m"},
+        {-1.875,1./16.,0xff9666,"1/16 m"},
+        {-1.64,.1,0xffc35c,"0.1 m"},
         {-1.02,.25,0x69e2cb,"0.25 m"},
         {-.12,.5,0x6dbbff,"0.5 m"},
         {1.45,1.,0xff9666,"1 m"}
@@ -36,8 +36,8 @@ struct SizeComparison {
     static Walker view(unsigned choice) {
         Vec eye{-.24,1.25,-3.54},focus{-.16,.23,.28};
         if(choice==9) {
-            eye={-1.944,.055,-.100};
-            focus={-1.944,.010,.007};
+            eye={-1.938,.071,-.116};
+            focus={-1.938,.029,.007};
         } else if(choice) {
             auto &b=blocks.at(choice-1);
             eye={b.x+.78*b.side,1.45*b.side,-2.18*b.side};
