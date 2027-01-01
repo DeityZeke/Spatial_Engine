@@ -136,7 +136,9 @@ try {
     foreach($digit in $socket.LocalEndPoint.Port.ToString().ToCharArray()){Send-MenuKeys @([int]$digit) 'Multiplayer'}
     Send-MenuKeys @(13) 'Multiplayer'
     Save-SpatialMenu 'connect'
-    Send-MenuKeys @(13) 'Session ended'
+    # Desktop pointer motion while saving the screenshot can change the
+    # hovered row. Select the named action again before submitting.
+    Select-SpatialItem 'Connect' 'Session ended'
     Save-SpatialMenu 'failure'
     Send-MenuKeys @(13) 'Title'
     if($FailureChecks) {
@@ -158,6 +160,10 @@ try {
     foreach($letter in 'HYD03'.ToCharArray()){Send-MenuKeys @([int]$letter) 'Find an experiment'}
     if('Delayed waterwheel' -notin $script:items -or 'Waterwheel' -notin $script:items){throw 'Search missed a hydraulic fixture'}
     Save-SpatialMenu 'search'
+    Send-MenuKeys @(27) 'World Laboratory'
+    foreach($letter in 'SND03'.ToCharArray()){Send-MenuKeys @([int]$letter) 'Find an experiment'}
+    if($script:items[0] -ne 'Pan on hot iron'){throw 'Search missed the bounded sound experiment'}
+    Save-SpatialMenu 'sound-guide'
     Send-MenuKeys @(27) 'World Laboratory'
     $sections=@($script:items | Where-Object {$_ -notin 'Back','Local comparisons','Riverlands','Technical checks'})
     if(!$AllStations){$sections=@($sections[0])}

@@ -1,0 +1,157 @@
+#pragma once
+#include "stations.hpp"
+
+namespace clearing::ui {
+// Describe an observation, never prescribe the expected numeric answer.
+constexpr std::string_view stationGuide(shared::Trial id) {
+    using shared::Trial;
+    switch(id) {
+    case Trial::wheel:return "Follow water in flight and watch the shaft respond to a change in load.";
+    case Trial::feedback:return "Watch the rack move as the wheel turns against its counterweight.";
+    case Trial::governor:return "Obstruct the governor and compare wheel speed under load.";
+    case Trial::gate:return "See when the weight can move a sluice under water pressure.";
+    case Trial::winch:return "Compare the effect of drive torque, coasting and braking on the load.";
+    case Trial::leverWater:return "Change the water distribution and compare the turning moment.";
+    case Trial::spill:return "Redirect the same discharge and check how much each receiver collects.";
+    case Trial::pipe:return "Follow a warm pulse along the line. Close the valve before a rupture.";
+    case Trial::valley:return "Compare flow past a dam with drainage along the bypass.";
+    case Trial::flume:return "Watch a warm release meet colder water in the channel.";
+    case Trial::tank:return "Change ballast and water level to test buoyancy on a guide.";
+    case Trial::pool:return "Compare the basins as water and heat cross their junction.";
+    case Trial::timber:return "Release the obstruction and follow the log in the current.";
+    case Trial::beam:return "Compare the motion of an intact beam with its separated pieces.";
+    case Trial::shelf:return "Test whether grip can hold a load as the applied force changes.";
+    case Trial::traction:return "Compare sliding and rotation under different grip conditions.";
+    case Trial::impact:return "Watch two balls exchange momentum in a zero gravity collision.";
+    case Trial::stack:return "Check whether the pyramid stays supported after a tap.";
+    case Trial::columns:return "Disturb a supported column from above or below.";
+    case Trial::ramp:return "Remove the receiver and compare the landing with a supported run.";
+    case Trial::rolling:return "Compare the rolling bodies on their inclined tracks.";
+    case Trial::shaft:return "Apply drive and brake torque and observe shaft speed and losses.";
+    case Trial::pair:return "Compare shaft speeds before and after ideal gear engagement.";
+    case Trial::teeth:return "Compare tooth contact under load and after damage at rest.";
+    case Trial::train:return "Follow a drive reversal through three connected shafts.";
+    case Trial::pegs:return "Move the supports and compare engagement between parallel shafts.";
+    case Trial::crossed:return "Check how pegs on crossing shafts transmit load.";
+    case Trial::lever:return "Swap the end weights and observe which way the lever accelerates.";
+    case Trial::pendulum:return "Compare the decay of two swings with opposite initial impulses.";
+    case Trial::sails:return "Shelter the sails and compare the loaded grindstone response.";
+    case Trial::yaw:return "Reverse the wind and compare a free and locked rotor support.";
+    case Trial::mill:return "Follow the response of a windmill to a brake or a grinding load.";
+    case Trial::air:return "Compare three air models under the same fire and panel changes.";
+    case Trial::heat:return "Track heat and material as a corner is cut, split and rejoined.";
+    case Trial::forge:return "Compare flue and radiation settings with a finite fuel supply.";
+    case Trial::range:return "Heat water and observe the effects of the door, flue and rain.";
+    case Trial::clock:return "Compare escapement motion with the accelerated calendar.";
+    case Trial::cord:return "Compare free motion with the instant the cord takes tension.";
+    case Trial::cloth:return "Pull down at the centre and compare sag at the pinned supports.";
+    case Trial::tie:return "Change the load or thin the tie and check the support response.";
+    case Trial::tipping:return "Release the post just below or beyond the tipping threshold.";
+    case Trial::tumble:return "Compare two rotating drops with different rebound conditions.";
+    case Trial::grains:return "Remove a retaining wall and follow the released balls to rest.";
+    case Trial::gears:return "Change the drive and compare speeds through the shaft network.";
+    case Trial::swell:return "Reverse the wind and observe the response of the water surface.";
+    case Trial::weather:return "Switch forcing and track frozen, liquid and airborne water.";
+    case Trial::grove:return "Compare soil and regrowth after clearing or adding irrigation.";
+    case Trial::pitching:return "Compare displacement for a level beam and a tilted release.";
+    case Trial::basin:return "Compare water level with the volume stored over an uneven bed.";
+    case Trial::settled:return "Change the head and see when flow resumes or settles.";
+    case Trial::core:return "Drill the core, record the changes and check restoration.";
+    case Trial::address:return "Cross the origin and check how signed positions are addressed.";
+    case Trial::evidence:return "Compare the effect of a nearby edit and a distant revision.";
+    case Trial::bounds:return "Move the query and compare the candidates inside its sweep.";
+    case Trial::inertia:return "Move ballast and compare the mass distribution and inertia.";
+    case Trial::stock:return "Heat one corner, dig a parcel and account for material on return.";
+    case Trial::aperture:return "Slide the panel and check the measured opening.";
+    case Trial::activity:return "Change support and compare sleeping and active work.";
+    case Trial::lightBob:return "Apply an angular impulse and compare with the long iron pendulum.";
+    case Trial::heavyBob:return "Apply an angular impulse and compare with the short timber pendulum.";
+    case Trial::pages:return "Compare sparse and packed air after heat, wind and reload.";
+    case Trial::partition:return "Compare adaptive patch work with the full air domain.";
+    case Trial::cache:return "Discard the pressure history and observe the next solve.";
+    case Trial::barrier:return "Insert a barrier across the stream and compare repeated solves.";
+    case Trial::buoyant:return "Track heat held in gas, exported heat and the remaining reserve.";
+    case Trial::exterior:return "Follow each finite dose as wind carries it out of the region.";
+    case Trial::drift:return "Reverse a uniform wind and check the tracer centre and spread.";
+    case Trial::resolution:return "Compare transport with fine and metre scale movement solves.";
+    case Trial::oxygen:return "Move the burner and compare oxygen grouping with fixed resolution.";
+    case Trial::selective:return "Compare changed routes and inventories with a full scan.";
+    case Trial::renewals:return "Reverse the flow and compare scheduled work with a reference run.";
+    case Trial::deferred:return "Change the wind, then ignite the burner to test an early refresh.";
+    case Trial::frequency:return "Compare three update rates before and after adding heat.";
+    case Trial::diffusion:return "Compare event and index based mixing for finite pulses.";
+    case Trial::cargo:return "Detach a load, shift the deck and compare its position on return.";
+    case Trial::blockEdit:return "Compare an accepted cut with a refused edit and a refreshed reader.";
+    case Trial::sculpted:return "Compare the effect of one cutter on sloped and stone surfaces.";
+    case Trial::plane:return "Compare rebound and friction at the collision plane.";
+    case Trial::twins:return "Reverse the order of pool recovery and check the transfer balance.";
+    case Trial::workshop:return "Start several shafts and compare active work as they brake.";
+    case Trial::plumes:return "Compare four finite fires at three different spacings.";
+    case Trial::observer:return "Let a reader miss six water frames and observe recovery.";
+    case Trial::population:return "Compare small and large edits while an old image is held.";
+    case Trial::notch:return "Lower the sill and follow the resulting flow at the arch.";
+    case Trial::backwater:return "Compare the arch under a higher downstream water level.";
+    case Trial::riverCut:return "Compare a dam, a bypass and a lowered sill in one reach.";
+    case Trial::chamber:return "Compare straight and wedge cuts in a flooded chamber.";
+    case Trial::tarn:return "Change the divide between two high pools and check their levels.";
+    case Trial::forkGate:return "Change the gate and branch and compare the flow split.";
+    case Trial::hollow:return "Feed the hollow before and after excavating a trench.";
+    case Trial::summit:return "Check how a cut and a barrier change drainage near the summit.";
+    case Trial::shaftWind:return "Open a roof and measure the effect on cave ventilation.";
+    case Trial::gallery:return "Release tracer and compare the shaft with the shuttered opening.";
+    case Trial::seam:return "Split a heated piece and track the mass and energy of both parts.";
+    case Trial::boards:return "Move boards between cabin and fence and test shelter in wind.";
+    case Trial::firewood:return "Process the wood in order and load the hearth before ignition.";
+    case Trial::panel:return "Move the wall between its rack and the heated enclosure.";
+    case Trial::plates:return "Compare selective heat transfer work with a full sweep.";
+    case Trial::copper:return "Move copper and stone on the heated pad and compare temperatures.";
+    case Trial::pane:return "Observe condensation and collection as the window opens.";
+    case Trial::tap:return "Follow a finite stream to a movable receiver or an obstruction.";
+    case Trial::awning:return "Change the canopy and see how much rain reaches the cup.";
+    case Trial::breach:return "Cut a rim and compare transfer along two paths between basins.";
+    case Trial::openings:return "Compare the effect of door and flue position on the fire.";
+    case Trial::breath:return "Compare the air at two heights while the hearth burns.";
+    case Trial::hillside:return "Move a neighbouring cabin and test its shelter in reversed wind.";
+    case Trial::settlement:return "Compare shared and exhaustive inlet searches under the same wind.";
+    case Trial::charges:return "Compare burn rates with equal starting quantities of wood.";
+    case Trial::ear:return "Turn beside a fire, then step outside and compare wind and gain.";
+    case Trial::panSound:return "Pour cold water on the hot pan and listen for boiling after the sizzle.";
+    case Trial::jetSound:return "Move the cup and compare wet and dry impacts below the tap.";
+    case Trial::caveSurvey:return "Test connected passages within the selected search window.";
+    case Trial::signedProbe:return "Compare a prepared pick with a direct probe after an edit.";
+    case Trial::bore:return "Cut through a boundary and compare passage at two lip heights.";
+    case Trial::outcrop:return "Overlap box and wedge cuts, then undo the most recent cut.";
+    case Trial::shapedRidge:return "Change the tile diagonal and compare a cut across a bend.";
+    case Trial::foldedRidge:return "Cut a seam and account for the volume removed from both owners.";
+    case Trial::fittedTower:return "Compare landmark edits before and after a survey reload.";
+    case Trial::habitat:return "Compare warmth and moisture across territories and elevations.";
+    case Trial::regionalTile:return "Regenerate the selected tile and compare placement counts.";
+    case Trial::massif:return "Compare ridge profiles for two regional seeds.";
+    case Trial::sourceAir:return "Control the air intake and observe the flue response.";
+    case Trial::airPair:return "Move the flame and compare plume activity and recovery.";
+    case Trial::canopyAir:return "Move the burner and compare soot activity with aligned cells.";
+    case Trial::wallAir:return "Compare thermal activity at the interface after moving a burner.";
+    case Trial::fuelAir:return "Change heat and soot mixing separately across a slit.";
+    case Trial::residualAir:return "Reload pressure history and check how the next solve responds.";
+    case Trial::bearingDrive:return "Shift the support assembly and compare retained crossing work.";
+    case Trial::toothDrive:return "Move one support and compare shared and separate phase profiles.";
+    case Trial::closest:return "Compare tied hits and a missing sector with reversed query order.";
+    case Trial::stoveProbe:return "Aim at different stove materials and inspect the hit shape.";
+    case Trial::stoveFaces:return "Cut a rim and compare face counts with merged surface patches.";
+    case Trial::stoveCopies:return "Cut one of 100 instances and compare it with an intact neighbour.";
+    case Trial::cabinBuild:return "Slide the door and compare the measured opening and surface cost.";
+    case Trial::panelMove:return "Heat a wall, exchange it and track heat delivered to each room.";
+    case Trial::archEdit:return "Cut into a pier and compare the recess for two cutter sizes.";
+    case Trial::oakStock:return "Scoop wood, then pack 375 g. Unpack before returning the shavings.";
+    }
+    return {};
+}
+
+static_assert([] {
+    for(auto &station:shared::stations) {
+        auto guide=stationGuide(station.id);
+        if(guide.empty() || guide.size()>84)return false;
+    }
+    return true;
+}());
+}

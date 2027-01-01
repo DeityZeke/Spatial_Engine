@@ -2,6 +2,8 @@
 #include "menu_art.hpp"
 #include "comparison_routes.hpp"
 #include "stations.hpp"
+#include "station_guide.hpp"
+#include "replay_station.hpp"
 #include "technical.hpp"
 #include "version.hpp"
 #include <charconv>
@@ -111,9 +113,20 @@ class FrontEnd {
         }
         if(!rows.empty() && !rows[selected].details.empty()) {
             auto &row=rows[selected];
-            a.box(696,411,513,218,a.ink);
-            a.box(696,411,5,218,a.accent);
-            a.label(728,434,25,row.label,a.paper,FW_BOLD);
+            bool station=row.event==Event::visit;
+            int y=station?293:411;
+            a.box(696,y,513,629-y,a.ink);
+            a.box(696,y,5,629-y,a.accent);
+            a.label(728,y+23,25,row.label,a.paper,FW_BOLD);
+            if(station) {
+                auto id=shared::stations.at(row.id).id;
+                auto cap=shared::replayTickLimit(id);
+                a.label(728,364,20,stationGuide(id),a.paper,FW_NORMAL,445);
+                std::string scope="Isolated trial    /    12 m reach    /    ";
+                scope+=cap?std::to_string(cap/60)+" s limit":"Native checkpoint";
+                a.label(728,432,17,scope,a.sky,FW_SEMIBOLD);
+                a.box(728,465,445,1,RGB(49,89,84));
+            }
             a.label(728,479,20,row.details,a.soft,FW_NORMAL,445);
             a.label(728,570,17,row.keys,a.accent,FW_SEMIBOLD,445);
         }
@@ -161,7 +174,7 @@ class FrontEnd {
         };
         auto addStation=[&](int i) {
             auto &s=shared::stations[i];
-            add(s.title,Event::visit,i,std::string(s.controls)+"\nStay within 12 m to use this station.",
+            add(s.title,Event::visit,i,s.controls,
                 std::string(s.ids)+"    /    "+std::to_string(s.x)+", "+std::to_string(s.z)+" m"+
                 (admin?"\nSpace   Run or pause      Backspace   Reset":"\nObserve only"));
         };

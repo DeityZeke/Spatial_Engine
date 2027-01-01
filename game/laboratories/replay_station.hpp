@@ -2,6 +2,9 @@
 #include "stations.hpp"
 
 namespace clearing::shared {
+// Maximum 60 Hz ticks in a bounded recipe. Native checkpoints have no recipe cap.
+unsigned replayTickLimit(Trial);
+
 // A bounded input history is the persistent recipe for these isolated trials.
 // Samples are derived from the running mechanisms, never from a response table.
 class ReplayStation {

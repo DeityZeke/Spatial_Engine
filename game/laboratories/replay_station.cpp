@@ -685,7 +685,10 @@ Model create(Trial id) {
     }
 }
 
-unsigned horizon(Trial id) {
+} // namespace
+
+unsigned replayTickLimit(Trial id) {
+    if(id<=Trial::range || id==Trial::lightBob || id==Trial::heavyBob)return 0;
     if(id>=Trial::sourceAir && id<=Trial::residualAir)return 4*60;
     if(id==Trial::bearingDrive || id==Trial::toothDrive)return 15*60;
     if(id==Trial::pane || id==Trial::tap || id==Trial::panSound)return 180*60;
@@ -704,8 +707,6 @@ unsigned horizon(Trial id) {
         default:return 60*60;
     }
 }
-} // namespace
-
 struct ReplayStation::State {
     struct Event {unsigned tick,key;};
     Trial id;
@@ -740,7 +741,7 @@ bool ReplayStation::complete() const {
     auto &m=data->model;
     if(auto b=std::get_if<FreeBeam>(&m);b && b->age>=300)return true;
     if(auto g=std::get_if<Heap>(&m);g && g->released>=35)return true;
-    return data->ticks>=horizon(data->id);
+    return data->ticks>=replayTickLimit(data->id);
 }
 void ReplayStation::advance() {
     if(complete())return;
@@ -764,7 +765,7 @@ ReplayStation ReplayStation::restore(Trial id,records::View bytes) {
     auto r=records::openChecked(bytes);
     valid(r.get()==0x314c5052 && r.get()==unsigned(id));
     unsigned ticks=r.get(),count=r.get();
-    valid(ticks<=horizon(id) && count<=limit && r.rest.size()==8*count);
+    valid(ticks<=replayTickLimit(id) && count<=limit && r.rest.size()==8*count);
     ReplayStation trial(id);
     auto seek=[&](unsigned tick) {
         valid(tick>=trial.data->ticks && tick<=ticks);
