@@ -448,11 +448,13 @@ float shadow(vec3 p,float t) {
             if(lit<=0.)return 0.;
         } else if(a>=3.) {
             lit=min(lit,smoothstep(-.125,.075,(q.y-relief(q.xz))/a));
+            if(lit<=0.)return 0.;
         }
     }
     for(float a=15.;a<520.;a*=p.x>1260.?1.089:1.23) {
         vec3 b=p+sun*a;
         lit=min(lit,smoothstep(-.100,.064,(b.y-relief(b.xz))/a));
+        if(lit<=0.)return 0.;
     }
     return lit;
 }
@@ -485,6 +487,7 @@ float skyAccess(vec3 p,float t) {
             float a=smoothstep(-.36,.46,density(p+dir*2.15,t+2.15));
             float b=smoothstep(-.36,.46,density(p+dir*6.65,t+6.65));
             reach=1.-max(a,b)*(1.-smoothstep(37.,48.,t));
+            if(reach==0.){v=vec2(-v.y,v.x);continue;}
         }
         [[dont_unroll]] for(float r=24.;r<100.;r*=3.) {
             float h=relief(p.xz+v*r);
@@ -496,7 +499,7 @@ float skyAccess(vec3 p,float t) {
     if(upland)return .25*open;
     float up=1.;
     if(t<53.) {
-        [[dont_unroll]] for(float a=1.;a<16.;a*=2.3)
+        [[dont_unroll]] for(float a=1.;a<16. && up>0.;a*=2.3)
             up=min(up,1.-smoothstep(-.34,.45,density(p+vec3(0.,a,0.),t)));
     }
     // Above a local overhang the vertical probe catches the roof,
@@ -901,7 +904,7 @@ vec3 landscape(vec3 d,out float distanceM,out float treeDepth,out TreePixel tree
     float ao=shadeAround(p+n*.81,t);
     float direct=max(dot(n,sun),0.);
     if(direct>0.)direct*=shadow(p+n*.46,t);
-    if(styleFlags>=4. && t<570. && (styleFlags>=8. || eastern(p.xz)))
+    if(direct>0. && styleFlags>=4. && t<570. && (styleFlags>=8. || eastern(p.xz)))
         direct*=mix(groveLight(p+n*.14),1.,smoothstep(430.,570.,t));
     if(styleFlags>=4. && t<90. && (styleFlags>=8. || eastern(p.xz))){
         float litter=forestFloor(p)*(1.-smoothstep(60.,90.,t));
