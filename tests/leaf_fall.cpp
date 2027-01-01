@@ -1,6 +1,7 @@
 #include "terrain.hpp"
 #include "harvest_view.hpp"
 #include <chrono>
+#include <cmath>
 #include <iostream>
 #include <source_location>
 #include <set>
@@ -43,6 +44,40 @@ std::array<unsigned,4> census(unsigned kind) {
 void settle(Terrain &t,Harvest::Id id) {
     for(int i=0;i<1200 && !t.timber.logs().at(id).settled;++i)t.timber.tick(t);
     check(t.timber.logs().at(id).settled);
+}
+// Check the batch against the public exhaustive wind sample with the same
+// frozen poses. Include both the direct small case and many tilted logs.
+void checkShelter(Terrain &t,unsigned count) {
+    auto stand=t.stand();
+    auto &f=t.timber.foliage;
+    unsigned cut=0;
+    for(unsigned i=0;i<stand->trees.size() && cut<count;++i) {
+        if(stand->trees[i].species>=forest::reed)continue;
+        check(t.timber.shed(t,i));
+        for(unsigned j=0;j<Harvest::stump;++j)check(t.chop(i,cut%4));
+        ++cut;
+    }
+    check(cut==count && (count==1 || f.flying()>=32));
+    for(unsigned i=0;i<48;++i)t.timber.tick(t);
+    for(unsigned mode=0;mode<2;++mode) {
+        auto initial=f;
+        for(unsigned i=0;i<3;++i)f.tick(t);
+        unsigned tested=0;
+        for(unsigned i=0;i<f.clouds().size();++i) {
+            auto &after=f.clouds()[i];
+            if(after.resting)continue;
+            auto &c=initial.clouds()[i];
+            auto drift=initial.breeze(t,*stand,c.p);
+            double phase=f.seconds()*(3.+(c.seed&7)*.23)+double(c.seed%777);
+            bool needle=LeafFall::limit(c.species)==2;
+            double flutter=needle?.18:.47,blend=needle?.135:.21;
+            check(after.velocity.x==c.velocity.x+(drift.x+flutter*std::cos(phase)-c.velocity.x)*blend);
+            check(after.velocity.z==c.velocity.z+(drift.z+flutter*std::sin(phase*.75)-c.velocity.z)*blend);
+            ++tested;
+        }
+        check(tested>=count);
+        f.turn();
+    }
 }
 }
 int main() {
@@ -197,4 +232,8 @@ int main() {
     replay=Terrain::restore(large,loaded);
     check(replay.checkpoint(loaded)==large && replay.timber.litter()==h.litter());
     std::cout<<"large field "<<f.sources().size()<<" trees "<<large.size()<<" B"<<std::endl;
+    for(unsigned n:{1u,64u}) {
+        t=Terrain::restore(before,w);
+        checkShelter(t,n);
+    }
 }

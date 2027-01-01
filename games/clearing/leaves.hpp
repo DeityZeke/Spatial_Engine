@@ -52,6 +52,7 @@ public:
     void write(spatial::records::Writer &) const;
     static LeafFall read(spatial::records::View,unsigned seed,const forest::Stand &,const Harvest &);
 private:
+    Vec windAt(const Terrain &,const forest::Stand &,Vec,const spatial::Domains *shelter) const;
     friend struct WorldImage;
     // Only observer headers can omit the complete set of released groups.
     static LeafFall unpack(spatial::records::View,unsigned,const forest::Stand &,const Harvest &,bool headers);

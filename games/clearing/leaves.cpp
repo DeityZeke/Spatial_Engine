@@ -16,6 +16,22 @@ LeafCloud cloud(LeafFall::Id id,unsigned group) {
     return {{},{},LeafFall::layout(kind)[group].count,unsigned(kind),random,false,{0,1,0},id,group};
 }
 unsigned waveOf(unsigned group) {return (group>>3)&3u;}
+constexpr double reach=8;
+
+// Enclose the existing local radial and height tests, including reach.
+// These boxes apply only to the current poses during this foliage step.
+spatial::Domains shelterBounds(const Harvest &harvest) {
+    Scene scene;
+    scene.items.reserve(harvest.logs().size());
+    for(auto &[id,log]:harvest.logs()) {
+        double radius=reach+80*log.scale;
+        double top=forest::library().report[kindOf(id)].top*log.scale+reach;
+        auto box=log.pose.bounds({{-radius,-reach,-radius},{radius,top,radius}});
+        scene.items.push_back({unsigned(id),box,0});
+    }
+    Domain world{1,0,{},std::make_shared<const Obstacles>(scene)};
+    return Domains(1,std::span(&world,1));
+}
 }
 unsigned LeafFall::wave(unsigned x,unsigned y,unsigned z) {
     // Same patch address as the sculpted spray in forest.glsl.
@@ -71,11 +87,13 @@ void LeafFall::release(Id id,unsigned index,unsigned part,const Rigid &pose,doub
 }
 
 Vec LeafFall::breeze(const Terrain &t,const forest::Stand &stand,Vec p) const {
+    return windAt(t,stand,p,nullptr);
+}
+Vec LeafFall::windAt(const Terrain &t,const forest::Stand &stand,Vec p,const Domains *shelter) const {
     auto air=wind();
     double speed=length(air);
     if(!speed)return {};
     auto d=air*(-1/speed);
-    constexpr double reach=8;
     double through=1;
     Scene local;
     auto attenuate=[&](Id id,const Rigid &pose,double scale,unsigned pieces) {
@@ -115,7 +133,18 @@ Vec LeafFall::breeze(const Terrain &t,const forest::Stand &stand,Vec p) const {
         if(t.eastern(root))root.y=t.supportHeight(root.x,root.z);
         attenuate(key,Rigid::rotation({0,1,0},tree.angle,root),tree.scale,3);
     }
-    for(auto &[key,log]:t.timber.logs())attenuate(key,log.pose,log.scale,log.pieces);
+    auto &logs=t.timber.logs();
+    if(shelter) {
+        // All log IDs share the seed prefix. Preserve map order so the
+        // product of attenuation factors rounds exactly as in breeze().
+        auto hits=shelter->candidates({p,p},logs.size()).value();
+        std::ranges::sort(hits,{},[](const DomainItem &hit){return hit.local.id;});
+        for(auto &hit:hits) {
+            auto key=(Id(t.world().regionSeed())<<32)|hit.local.id;
+            auto &log=logs.at(key);
+            attenuate(key,log.pose,log.scale,log.pieces);
+        }
+    } else for(auto &[key,log]:logs)attenuate(key,log.pose,log.scale,log.pieces);
     return air*through;
 }
 void LeafFall::fit(const Terrain &t,LeafCloud &c) const {
@@ -145,13 +174,16 @@ void LeafFall::tick(Terrain &t) {
     if(active.empty() || ++clock%3)return;
     constexpr double dt=3*World::step;
     auto stand=t.stand();
+    std::optional<Domains> shelter;
+    if(windMode!=2 && active.size()>=32 && t.timber.logs().size()>=32)
+        shelter.emplace(shelterBounds(t.timber));
     // Stable compaction keeps integration order identical after reload.
     size_t next=0;
     for(auto i:active) {
         auto &c=debris[i];
         bool needle=limit(c.species)==2;
         double phase=seconds()*(3.+(c.seed&7)*.23)+double(c.seed%777);
-        auto drift=breeze(t,*stand,c.p);
+        auto drift=windAt(t,*stand,c.p,shelter?&*shelter:nullptr);
         double flutter=needle?.18:.47;
         Vec terminal{drift.x+flutter*std::cos(phase),-(needle?2.2:1.26)+.28*std::sin(phase),
                      drift.z+flutter*std::sin(phase*.75)};
