@@ -641,6 +641,33 @@ float lampVisibility(vec3 p,vec3 n,vec3 dir,float dist) {
     return visible;
 }
 vec3 windMarks(vec3 colour,vec3 d,float hit) {
+#ifdef SHARED_SURVEY
+    // Camera-sized observer with a forward lens. Share the indicator
+    // buffer, but depth-test against the actual terrain and vegetation.
+    for(uint i=0u;i<samples;++i) {
+        WindTrail a=streams[i];
+        vec3 dp=eye-a.centre;
+        float b=dot(dp,d);
+        if(b>-.38 || -b>hit+.25)continue;
+        vec3 radial=dp-b*d;
+        float disc=.25*.25-dot(radial,radial);
+        if(disc<=0.)continue;
+        float t=-b-sqrt(disc);
+        if(t>=hit)continue;
+        vec3 n=(dp+d*t)*4.;
+        float facing=dot(n,a.normal);
+        vec3 enamel=mix(vec3(.08,.73,.68),vec3(1.,.51,.10),a.phase);
+        vec3 body=abs(n.y)<.10 ? vec3(.10,.19,.21) : enamel;
+        if(facing>.64)body=vec3(.09,.15,.17);
+        if(facing>.73)body=vec3(.67,.87,.88);
+        if(facing>.79)body=vec3(.025,.13,.18);
+        body*=.61+.50*max(0.,dot(n,vec3(.55,.78,-.30)));
+        body+=vec3(.5)*pow(max(0.,dot(n,normalize(vec3(.5,.9,-.3)-d))),38.);
+        if(facing>.964)body=vec3(.65,1.,.97);
+        colour=body;
+        hit=t;
+    }
+#else
     for(uint i=0u;i<samples;++i) {
         WindTrail a=streams[i];
         vec3 offset=a.centre-eye;
@@ -675,6 +702,7 @@ vec3 windMarks(vec3 colour,vec3 d,float hit) {
         vec3 ink=mix(vec3(.18,.86,.96),vec3(1.,.77,.32),smoothstep(2.,7.,a.speed));
         colour=mix(colour,mix(ink,vec3(1.),pulse),edge*(.7+.28*pulse));
     }
+#endif
     return colour;
 }
 #include "strata_view.glsl"

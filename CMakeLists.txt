@@ -804,6 +804,10 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
     set(terrain_sources games/clearing/terrain.comp games/clearing/forest.glsl games/clearing/ground_cover.glsl games/clearing/litter_view.glsl games/clearing/fork.glsl
         games/clearing/rock_view.glsl games/clearing/strata_view.glsl games/clearing/chart.glsl
         games/clearing/chisel.glsl games/clearing/pixel.glsl)
+    set(shared_shader "${CMAKE_CURRENT_BINARY_DIR}/shared.spv")
+    add_custom_command(OUTPUT "${shared_shader}"
+        COMMAND "${GLSL_VALIDATOR}" -V ${terrain_flags} -DSHARED_SURVEY=1 "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/terrain.comp" -o "${shared_shader}"
+        DEPENDS ${terrain_sources} VERBATIM)
     add_custom_target(survey_rays
         COMMAND "${GLSL_VALIDATOR}" -V ${terrain_flags} -DSURVEY_RAYS=1 "${CMAKE_CURRENT_SOURCE_DIR}/games/clearing/terrain.comp"
             -o "${CMAKE_CURRENT_BINARY_DIR}/survey-rays.spv"
@@ -891,8 +895,8 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
         DEPENDS benchmarks/fit_hits.comp games/clearing/chart.glsl VERBATIM)
     add_executable(joint_hits EXCLUDE_FROM_ALL benchmarks/joint_hits.cpp "${joint_shader}")
     target_link_libraries(joint_hits PRIVATE preview clearing user32)
-    add_library(clearing_host games/clearing/windows.cpp "${terrain_shader}" "${geography_shader}" "${shader}" "${inspection}" ${raster})
-    target_link_libraries(clearing_host PRIVATE preview clearing gdi32 user32 psapi winmm)
+    add_library(clearing_host games/clearing/windows.cpp "${shared_shader}" "${terrain_shader}" "${geography_shader}" "${shader}" "${inspection}" ${raster})
+    target_link_libraries(clearing_host PRIVATE preview shared_session gdi32 user32 psapi winmm)
     if(MINGW AND VK_INCLUDE)
         find_program(DLLTOOL NAMES llvm-dlltool REQUIRED)
         set(lib "${CMAKE_CURRENT_BINARY_DIR}/vulkan.a")
@@ -917,6 +921,7 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
                 COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>"
                 COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${shader}" "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/woodland.spv"
                 COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${terrain_shader}" "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/terrain.spv"
+                COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${shared_shader}" "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/shared.spv"
                 COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${geography_shader}" "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/geography.spv"
                 COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${inspection}" "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/inspection.spv"
                 COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${raster} "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/"

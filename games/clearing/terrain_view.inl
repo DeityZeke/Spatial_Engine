@@ -227,7 +227,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         cam.fire[0]=float(s.x);cam.fire[1]=float(s.z);
         cam.fire[2]=float(s.width);cam.burn=float(s.depth);
     }
-    if(!t.liquid() && g.show && t.inspectRim(w)) {
+    if(!g.session && !t.liquid() && g.show && t.inspectRim(w)) {
         if(!t.terrace || t.terrace->revision!=land.revision()) {
             t.terrace=Terrace::inspect(land,-211,-16);
             std::array<uint32_t,16> mask{};
@@ -286,6 +286,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             probe({x+.5,double(land.surface(x,z))+1.5,z+.5});
     }
     if(t.eastern(w.eye))cam.lamp[0]=float(t.uplands->water().state().ticks%3600)/60.f;
+    if(g.session)samples=g.session->surveyors(arrows);
     beginHud(renderer.draw(cam,{},{arrows.data(),samples}));
     if(g.worldMap) {
         drawSurveyMap(g);
@@ -299,6 +300,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         std::snprintf(s,sizeof(s),fmt,args...);
         caption(x,y,s,ink);
     };
+    if(g.session)return g.session->hud(t,line);
     const char *mode=t.section?"Section":t.follow?"Surface":"Flight";
     if(g.axe.selected && g.grove && land.riverlands() && !t.section && !t.diagnostic) {
         auto &stem=g.grove->trees.at(*g.axe.selected);

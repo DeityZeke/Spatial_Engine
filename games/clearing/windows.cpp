@@ -17,6 +17,7 @@
 #include "terrain.hpp"
 #include "forest.hpp"
 #include "harvest_view.hpp"
+#include "shared_play.hpp"
 #include "ground_cover.hpp"
 #include "litter_view.hpp"
 #include "riverlands.hpp"
@@ -208,6 +209,7 @@ struct Game {
     std::optional<SpillLab> spill;
     std::optional<NaturalLab> valley;
     std::unique_ptr<Terrain> terrain;
+    std::unique_ptr<shared::SharedPlay> session;
     std::shared_ptr<const forest::Stand> grove;
     HarvestTool axe;
     std::optional<Vec> logCloseup;
@@ -1564,6 +1566,7 @@ struct Game {
         until = GetTickCount64() + 1100;
     }
     void key(int k) {
+        if(session && k!=VK_F3 && k!=VK_F4)return session->key(*this,k);
         if(geography && k!=VK_F2 && k!=VK_F3 && k!=VK_F4)return geographyKey(k);
         if(terrain && k!=VK_F2 && k!=VK_F3 && k!=VK_F4) return terrainKey(k);
         if((machine || pairedLab()) && k!=VK_F2 && k!=VK_F3 && k!=VK_F4) return machineKey(k);
@@ -2185,6 +2188,7 @@ struct Game {
         stagedUpload = false;
     }
     void tick(bool physicsOnly=false) {
+        if(session)return session->tick(*this);
         if(geography) {
             player.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*.024;
             player.pitch=std::clamp(player.pitch+(keys[VK_UP]-keys[VK_DOWN])*.019,-1.48,1.48);
@@ -4634,6 +4638,7 @@ void tour(Game &g, Display &display, Vulkan &renderer, const std::filesystem::pa
 } // namespace
 int play(Style style, int argc, char **argv) {
     try {
+        if(argc>=2 && std::string_view(argv[1])=="--server")return shared::runServer(argc-1,argv+1);
         SetProcessDPIAware();
         bool scripted = argc == 3 && std::string(argv[1]) == "--tour";
         bool opticalStudy=argc==4 && std::string_view(argv[1])=="--survey-optics";
@@ -4668,10 +4673,14 @@ int play(Style style, int argc, char **argv) {
         bool fallsTour=argc==2 && std::string_view(argv[1])=="--falls-study";
         bool waterTour=fallsTour || reachTour || twinTour || (argc==2 && std::string_view(argv[1])=="--terrain-water-study");
         bool control=strataControl || (argc==2 && std::string_view(argv[1])=="--terrain-geo1");
-        bool terrain=rayStudy || paceTerrain || survey || waterTour || control || (argc==2 && std::string_view(argv[1])=="--terrain");
+        bool embedded=argc==2 && std::string_view(argv[1])=="--embedded";
+        bool online=(argc==2 || argc==3) && std::string_view(argv[1])=="--connect";
+        bool listen=(argc==2 || argc==3) && std::string_view(argv[1])=="--host";
+        bool session=embedded || online || listen;
+        bool terrain=session || rayStudy || paceTerrain || survey || waterTour || control || (argc==2 && std::string_view(argv[1])=="--terrain");
         bool geoStudy=argc==2 && std::string_view(argv[1])=="--geography-study";
         bool geography=geoStudy || (argc==2 && std::string_view(argv[1])=="--geography");
-        auto shader = (dir / (geography?"geography.spv":terrain ? "terrain.spv" : modular ? "modules.comp.spv" : yard ? "yard.comp.spv" : surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
+        auto shader = (dir / (session?"shared.spv":geography?"geography.spv":terrain ? "terrain.spv" : modular ? "modules.comp.spv" : yard ? "yard.comp.spv" : surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
         if(rayStudy)shader=(dir/"survey-rays.spv").string();
         auto prefix=(dir/(modular?"modules":yard?"yard":"surface")).string();
         if (argc == 2 && std::string(argv[1]) == "--array-bench") {
@@ -4689,6 +4698,15 @@ int play(Style style, int argc, char **argv) {
             assets.words={1};
             startup.terrain=startup.atlas=startup.mark();
         } else if(terrain) {
+            if(session) {
+                shared::Options config;
+                config.file=g.terrainDir()/(style==Style::grid?"shared-grid.srv":"shared-mesh.srv");
+                auto port=(online || listen)?(argc==3?shared::parsePort(argv[2]):shared::defaultPort):0;
+                g.session=std::make_unique<shared::SharedPlay>(port,listen,config);
+                g.terrain=std::make_unique<Terrain>();
+                shared::populate(*g.terrain,config.seed);
+                g.terrain->visit(g.player,7);
+            } else {
             using Recipe=formations::BasinSite::Recipe;
             auto v2=std::getenv("SPATIAL_BASIN_V2");
             auto v3=std::getenv("SPATIAL_BASIN_V3");
@@ -4737,6 +4755,7 @@ int play(Style style, int argc, char **argv) {
                 else g.terrain->visitEast(g.player,0);
                 std::cout<<"Eastern ranges prepare_ms "<<Profiler::elapsed(begin)<<std::endl;
             } else g.terrain->visit(g.player,1);
+            }
             auto start=Profiler::Clock::now();
             startup.terrain=start;
             assets.words=Terrain::atlas(g.terrain->world());
@@ -5052,7 +5071,7 @@ int play(Style style, int argc, char **argv) {
             auto now = Clock::now();
             credit += std::chrono::duration<double>(now - last).count();
             last = now;
-            sample.mode = g.terrain ? "terrain" : g.valley ? "valley" : g.impact ? "impact" : g.wheel ? "waterwheel" : g.pipeLab ? "pipe" : g.lever ? "lever" : g.sluice ? "sluice" : g.spill ? "spill" : g.traction ? "traction"
+            sample.mode = g.session ? (online?"remote":listen?"host":"embedded") : g.terrain ? "terrain" : g.valley ? "valley" : g.impact ? "impact" : g.wheel ? "waterwheel" : g.pipeLab ? "pipe" : g.lever ? "lever" : g.sluice ? "sluice" : g.spill ? "spill" : g.traction ? "traction"
                           : g.blocks ? "blocks" : g.mill ? "mill" : g.yawLab ? "yaw" : g.peg ? (g.peg->field()?"sails":g.peg->perpendicular()?"cross":"pegs") : g.train ? "train" : g.gearLab ? (g.gearLab->solver()?"contact":"gears") : g.machine ? "mechanical" : g.site ? (g.site->trial?(g.site->experimental()?"air-experimental":g.site->adaptive()?"air-series":"air-control"):g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"
                           : g.array     ? "array"
                           : g.lab     ? "lab"
@@ -5063,7 +5082,7 @@ int play(Style style, int argc, char **argv) {
             sample.targetHz = g.site ? (g.keys[VK_SHIFT]?320:20) : g.lab && !g.array ? 20 : 60;
             while (credit >= World::step) {
                 ++sample.steps;
-                if (g.geography ? false : g.terrain ? (g.rockView?!g.terrain->limestonePaused:(g.terrain->liquid() || g.terrain->flood() || g.terrain->uplands || g.terrain->windField()) && !g.terrain->paused) : g.site ? false : g.array   ? !g.array->paused
+                if (g.session || g.geography ? false : g.terrain ? (g.rockView?!g.terrain->limestonePaused:(g.terrain->liquid() || g.terrain->flood() || g.terrain->uplands || g.terrain->windField()) && !g.terrain->paused) : g.site ? false : g.array   ? !g.array->paused
                     : g.lab   ? (!g.lab->paused && (g.lab->ticks + 1) % 3 == 0)
                     : g.ridge ? !g.ridgePaused
                               : !g.paused)
