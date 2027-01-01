@@ -5,6 +5,17 @@
 #include <set>
 
 namespace clearing::shared {
+records::View WaterBaseline::lookup(Proof now) const {
+    if(!bytes || now.generation!=last.generation || now.serial<last.serial ||
+       now.serial-last.serial>horizon)return {};
+    return *bytes;
+}
+void WaterBaseline::advance(Proof now,std::shared_ptr<const save::Bytes> current) {
+    if(current && current->size()<=limit) {
+        last=now;
+        bytes=std::move(current);
+    } else if(current || lookup(now).empty())bytes.reset();
+}
 namespace {
 using namespace records;
 using Clock=std::chrono::steady_clock;
@@ -14,6 +25,10 @@ Proof proof(Reader &r){return {r.wide(),r.wide(),r.wide()};}
 void put(Writer &w,const Player &p) {
     w.wide(p.id);w.wide(p.visit);
     w.vec(p.pose.eye);w.real(p.pose.yaw);w.real(p.pose.pitch);
+}
+bool samePlayer(const Player &a,const Player &b) {
+    return a.id==b.id && a.visit==b.visit && a.pose.eye==b.pose.eye &&
+           a.pose.yaw==b.pose.yaw && a.pose.pitch==b.pose.pitch;
 }
 Player player(Reader &r) {
     Player p{r.wide(),r.wide(),{r.vec(),r.real(),r.real()}};
@@ -62,6 +77,7 @@ LocalFields::Tile tileOf(unsigned key) {
     return {int((key-2)/128)-64,int((key-2)%128)-64};
 }
 struct Decoded {
+    WaterBaseline water;
     std::shared_ptr<const Frame> frame;
     std::map<unsigned,std::shared_ptr<const save::Bytes>> records;
 };
@@ -85,7 +101,11 @@ void readPages(Reader &r,Decoded &cache,const std::shared_ptr<Frame> &f,const Wo
         auto &entry=next.records[key];
         if(old)if(auto it=cache.records.find(key);it!=cache.records.end())entry=it->second;
         if(!patch.empty()) {
-            auto data=delta::decode(entry?View(*entry):View{},patch);
+            // A returning page always carries a checked patch, even if
+            // unchanged. Empty patches can only reuse visible state.
+            View base=entry?View(*entry):View{};
+            if(!entry && key==waterKey)base=cache.water.lookup(f->stamp);
+            auto data=delta::decode(base,patch);
             valid(!data.empty());
             entry=std::make_shared<const save::Bytes>(std::move(data));
         } else valid(bool(entry));
@@ -107,6 +127,8 @@ void readPages(Reader &r,Decoded &cache,const std::shared_ptr<Frame> &f,const Wo
     }
     valid(r.rest.empty());
     if(!old || view.pages!=old->fields.pages)f->image->checkClouds(view);
+    next.water=cache.water;
+    next.water.advance(f->stamp,view.water?next.records.at(waterKey):nullptr);
     next.frame=f;
     cache=std::move(next);
 }
@@ -122,15 +144,20 @@ void receiveState(const Link &link,View bytes,const WorldBasis &decoder,Decoded 
     f->tick=r.wide();f->physical=r.wide();f->debt=r.wide();
     f->admin=flag(r);f->population=r.get();f->self=player(r);
     unsigned n=r.get();
-    valid(n && n<=f->population && f->population<=capacity);
-    std::vector<Player> nearby;
-    std::set<Id> ids;
-    while(n--) {
-        nearby.push_back(player(r));
-        valid(ids.insert(nearby.back().id).second);
+    valid(n<=f->population && f->population && f->population<=capacity);
+    if(!n) {
+        valid(decoded.generation==stamp.generation && cache.frame->nearby->size()<=f->population);
+        f->nearby=cache.frame->nearby;
+    } else {
+        std::vector<Player> nearby;
+        std::set<Id> ids;
+        while(n--) {
+            nearby.push_back(player(r));
+            valid(ids.insert(nearby.back().id).second);
+        }
+        f->nearby=std::make_shared<const std::vector<Player>>(std::move(nearby));
     }
-    valid(ids.contains(f->self.id));
-    f->nearby=std::make_shared<const std::vector<Player>>(std::move(nearby));
+    valid(std::ranges::any_of(*f->nearby,[&](const Player &p){return samePlayer(p,f->self);}));
     n=r.get();valid(n<=backlog);
     std::vector<Receipt> results;
     while(n--) {
@@ -198,15 +225,22 @@ void Listener::publish(net::Peer peer,Connection &c) {
     put(w,f.stamp);
     w.wide(f.tick);w.wide(f.physical);w.wide(f.debt);
     w.put(f.admin);w.put(f.population);put(w,f.self);
-    w.put(unsigned(f.nearby->size()));
-    for(auto &p:*f.nearby)put(w,p);
+    // Zero means reuse the complete roster of the confirmed view. Even
+    // one changed pose or visit sends a new complete neighbourhood.
+    if(c.applied.generation==f.stamp.generation && c.roster &&
+       std::ranges::equal(*c.roster,*f.nearby,samePlayer))w.put(0);
+    else {
+        w.put(unsigned(f.nearby->size()));
+        for(auto &p:*f.nearby)put(w,p);
+        c.roster=f.nearby;
+    }
     w.put(unsigned(batch.receipts.size()));
     for(auto &receipt:batch.receipts) {
         w.wide(receipt.generation);w.wide(receipt.sequence);
         w.put(unsigned(receipt.action));w.put(unsigned(receipt.result));
     }
     // The manifest is complete even when a page has no patch. Omission
-    // retires it. A returning observer therefore receives a cold refresh.
+    // retires the visible page. Only bounded water bytes may survive.
     valid(f.regional);
     if(encodingRevision!=f.stamp.revision) {
         encoded.clear();
@@ -237,7 +271,13 @@ void Listener::publish(net::Peer peer,Connection &c) {
                 ++images;
             }
             dest=record;
-            auto patch=delta::encode(before==c.sent.end()?View{}:View(*before->second.bytes),*dest.bytes);
+            View base;
+            if(before!=c.sent.end())base=*before->second.bytes;
+            else if(key==waterKey) {
+                base=c.water.lookup(f.stamp);
+                if(!base.empty())++returns;
+            }
+            auto patch=delta::encode(base,*dest.bytes);
             w.put(unsigned(patch.size()));
             w.data.insert(w.data.end(),patch.begin(),patch.end());
             reused=false;
@@ -250,6 +290,7 @@ void Listener::publish(net::Peer peer,Connection &c) {
     for(auto &[tile,clouds]:f.fields.pages)
         page(keyOf(tile),clouds,[&]{return WorldImage::encodeClouds(clouds);});
     if(reused && next.size()==c.sent.size())++reuses;
+    c.water.advance(f.stamp,f.fields.water?next.at(waterKey).bytes:nullptr);
     c.sent=std::move(next);
     send(wire,peer,w);
     c.outstanding=f.stamp;c.since=Clock::now();

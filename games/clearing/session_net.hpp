@@ -16,12 +16,26 @@ struct EncodedPage {
 };
 using Manifest=std::map<unsigned,EncodedPage>;
 
+// Only serialized water bytes can outlive an omitted page. Both ends
+// derive eligibility from the same ordered manifest and publication IDs.
+class WaterBaseline {
+    Proof last{};
+    std::shared_ptr<const save::Bytes> bytes;
+public:
+    static constexpr size_t limit=64*1024;
+    static constexpr Id horizon=120;
+    records::View lookup(Proof now) const;
+    void advance(Proof,std::shared_ptr<const save::Bytes>);
+};
+
 // Server sockets and encoders have a single owner independent of simulation.
 class Listener {
     struct Connection {
         Link link;
         Proof outstanding{},applied{};
         Manifest sent;
+        WaterBaseline water;
+        std::shared_ptr<const std::vector<Player>> roster;
         std::chrono::steady_clock::time_point since=std::chrono::steady_clock::now();
     };
     net::Transport wire;
@@ -33,7 +47,7 @@ class Listener {
     // One captured revision can span many admissions and observer moves.
     Id encodingRevision{};
     Manifest encoded;
-    Id images{},reuses{},bad{};
+    Id images{},reuses{},returns{},bad{};
     void receive(Connection &,records::View);
     void publish(net::Peer,Connection &);
 public:
@@ -45,6 +59,7 @@ public:
     net::Stats stats() const {return wire.stats();}
     Id encodes() const {return images;}
     Id baselines() const {return reuses;}
+    Id waterReturns() const {return returns;}
     Id rejected() const {return bad;}
 };
 

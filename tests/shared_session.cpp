@@ -152,6 +152,21 @@ void direct(Options config,Terrain &one,Terrain &two) {
     output->deliver(fresh,{responses.receipts.data(),1});
     check(output->closed && output->take().receipts.size()==backlog);
 }
+void retention() {
+    WaterBaseline cache;
+    auto page=std::make_shared<const save::Bytes>(WaterBaseline::limit);
+    cache.advance({1,5,1},page);
+    cache.advance({1,6,1},nullptr);
+    check(cache.lookup({1,5+WaterBaseline::horizon,2}).size()==page->size());
+    check(cache.lookup({1,4,1}).empty() && cache.lookup({2,6,1}).empty());
+    cache.advance({1,6+WaterBaseline::horizon,2},nullptr);
+    check(page.use_count()==1);
+    cache.advance({1,200,3},page);
+    cache.advance({2,201,4},nullptr);
+    check(page.use_count()==1);
+    cache.advance({2,202,5},std::make_shared<const save::Bytes>(WaterBaseline::limit+1));
+    check(cache.lookup({2,203,6}).empty());
+}
 void network(Options config,Terrain &one,Terrain &two) {
     config.resume=true;
     Host host(config);
@@ -175,7 +190,18 @@ void network(Options config,Terrain &one,Terrain &two) {
         wait([&]{a.read();b.read();return b.client.frame && a.client.frame->population==2;});
         retired=b.client.frame->self.id;
         check(!b.client.frame->admin && !two.liquid() && b.client.frame->fields.litres==12000. && two.timber.logs().size()==1);
-        check(server.encodes()==1);
+        check(server.encodes()==1 && a.client.frame->nearby->size()==2);
+        auto together=a.client.frame->nearby;
+        auto turn=b.w.yaw+.2;
+        b.w.yaw=turn;
+        b.client.move(b.w,0,0,0,false);
+        wait([&]{
+            a.read();b.read();
+            for(auto &p:*a.client.frame->nearby)
+                if(p.id==retired && p.pose.yaw==turn)return true;
+            return false;
+        });
+        check(a.client.frame->nearby!=together);
         // Hold the reader with no application acknowledgement through a burst.
         auto before=host.metrics().physical;
         a.act(Action::water);
@@ -209,13 +235,29 @@ void network(Options config,Terrain &one,Terrain &two) {
     a.act(Action::water);c.act(Action::oak);
     wait([&]{a.read();c.read();return one.liquid() && !two.timber.foliage.clouds().empty();});
     check(!two.liquid() && one.timber.foliage.clouds().empty());
-    // Bad recipe and fabricated acknowledgement must close only the sender.
-    for(bool badRecipe:{true,false}) {
+    auto roster=a.client.frame->nearby;
+    auto published=a.client.frame->stamp;
+    wait([&]{a.read();c.read();return a.client.frame->stamp.serial>published.serial;});
+    check(a.client.frame->nearby==roster);
+    auto oldWater=one.liquid()->checkpoint(one.world());
+    auto priorReturns=server.waterReturns();
+    a.act(Action::plot);
+    wait([&]{a.read();c.read();return !one.liquid();});
+    check(!a.client.frame->fields.water && a.client.frame->nearby!=roster);
+    a.act(Action::water);
+    wait([&]{a.read();c.read();return one.liquid()!=nullptr;});
+    check(a.client.frame->stamp.revision==published.revision && server.waterReturns()==priorReturns+1);
+    check(oldWater==one.liquid()->checkpoint(one.world()));
+    // Unsupported wire versions, recipe mismatches and fabricated proofs
+    // must close only the sender.
+    enum Fault { versionMismatch,recipeMismatch,fakeProof };
+    for(auto fault:{versionMismatch,recipeMismatch,fakeProof}) {
         net::Transport bogus;
         auto peer=bogus.connect("localhost",server.port());
-        records::Writer w;w.put(1);w.put(protocol);w.put(recipe+badRecipe);w.put(config.seed);
+        records::Writer w;w.put(1);w.put(protocol-(fault==versionMismatch));
+        w.put(recipe+(fault==recipeMismatch));w.put(config.seed);
         check(bogus.send(peer,w.data));
-        if(!badRecipe) {
+        if(fault==fakeProof) {
             records::Writer ack;ack.put(4);ack.wide(99);ack.wide(1);ack.wide(1);
             check(bogus.send(peer,ack.data));
         }
@@ -225,7 +267,7 @@ void network(Options config,Terrain &one,Terrain &two) {
             return false;
         });
     }
-    check(server.rejected()==2 && !first.channel()->closed && !again.channel()->closed);
+    check(server.rejected()==3 && !first.channel()->closed && !again.channel()->closed);
     // Stop applying, but keep sending valid requests. Once the result
     // allowance is exhausted, the peer must not pin a slot for the 20 s
     // acknowledgement timeout. The operator must continue receiving frames.
@@ -246,7 +288,7 @@ void network(Options config,Terrain &one,Terrain &two) {
     std::cout<<"held commands "<<host.metrics().commands-issued<<" remaining "<<host.metrics().population<<" held overflow closed "<<c.client.channel()->closed.load()<<" elapsed_ms "
              <<std::chrono::duration<double,std::milli>(Clock::now()-begin).count()<<'\n';
     check(c.client.channel()->closed && !a.client.channel()->closed && a.client.frame->stamp.serial>prior && host.metrics().population==1);
-    check(server.rejected()==2 && host.metrics().commands==issued+backlog+1);
+    check(server.rejected()==3 && host.metrics().commands==issued+backlog+1);
     auto m=host.metrics();
     std::cout<<"ticks "<<m.ticks<<" physics "<<m.physical<<" peer acknowledgements "<<m.confirmed
              <<" encodes "<<server.encodes()<<" baseline hits "<<server.baselines()<<" peak debt "<<m.peakDebt<<'\n';
@@ -257,6 +299,7 @@ int main() try {
     options.file=std::filesystem::temp_directory_path()/("p1-session-"+std::to_string(Clock::now().time_since_epoch().count())+".srv");
     Terrain a,b;
     populate(a,options.seed);populate(b,options.seed);
+    retention();
     direct(options,a,b);
     network(options,a,b);
     turnover();

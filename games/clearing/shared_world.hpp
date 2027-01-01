@@ -14,7 +14,7 @@ namespace shared {
 using Id=std::uint64_t;
 using Image=std::shared_ptr<const WorldImage>;
 inline constexpr unsigned capacity=16,backlog=64;
-inline constexpr unsigned protocol=2,saveVersion=1,recipe=0x52563131; // Riverlands wild, WQ11 asset order
+inline constexpr unsigned protocol=3,saveVersion=1,recipe=0x52563131; // Riverlands wild, WQ11 asset order
 enum class Action : unsigned {
     plot,oak,water,vista,cut,restore,chop,shake,pour,recover,save,load,pause,step,turn
 };
